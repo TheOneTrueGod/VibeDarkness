@@ -58,6 +58,7 @@ import { DiggingClawsAbility } from '../card_defs/05_earth_core/0534_DiggingClaw
 import { EarthCoreThrowRock } from '../card_defs/05_earth_core/0535_EarthCoreThrowRock/0535Ability';
 import { GatherStoneAbility_0536 } from '../card_defs/05_earth_core/0536_GatherStone/0536Ability';
 import { ThornbinderBrambleAbility } from '../card_defs/0008_ThornbinderBramble/0008Ability';
+import { ThornbinderThornBurstAbility } from '../card_defs/0022_ThornbinderThornBurst/0022Ability';
 import { ThornStompAbility } from '../card_defs/0016_ThornStomp/0016Ability';
 import { LanterniteStrikeAbility } from '../card_defs/0010_LanterniteStrike/0010Ability';
 import { LanterniteNestAuraAbility } from '../card_defs/dark_animals/0014_LanterniteNestAura/0014Ability';
@@ -211,6 +212,7 @@ register(DiggingClawsAbility);
 register(EarthCoreThrowRock);
 register(GatherStoneAbility_0536);
 register(ThornbinderBrambleAbility);
+register(ThornbinderThornBurstAbility);
 register(ThornStompAbility);
 register(LanterniteStrikeAbility);
 register(LanterniteNestAuraAbility);

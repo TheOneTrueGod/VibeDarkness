@@ -12,6 +12,7 @@ import {
     pathTerrainChangeRerouteScenario,
     pathStress200Scenario,
 } from './general/pathfinding';
+import { thornbinderThornBurstFallbackScenario } from './general/thornbinderScenarios';
 import { MOVEMENT_SHOWCASE_SCENARIOS } from './general/movementShowcase';
 import { crowdSpacingPackAndAnchorsScenario } from './general/crowdSpacing';
 import { CROWD_MASS_SCENARIOS } from './general/crowdSpacingMass';
@@ -220,6 +221,7 @@ export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     npcControlScenario,
     exposedDurationExtensionScenario,
     enemyArcherShotScenario,
+    thornbinderThornBurstFallbackScenario,
     empoweredSpiritsScenario,
     swarmlingHuntAndBiteScenario,
     swarmlingSharedConstructionScenario,

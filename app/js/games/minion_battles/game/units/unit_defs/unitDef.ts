@@ -464,7 +464,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         bodyColor: 0x3d2c4a,
         displayName: 'Thornbinder',
         sprite: UNIT_SPRITE_URLS.thornbinder,
-        bestiary: { abilityIds: ['0008'] },
+        bestiary: { abilityIds: ['0008', '0022'] },
         baseSpawn: ENEMY_THORNBINDER,
         lightHate: { threshold: DarknessLevel.BRIGHT_LIGHT },
         characterSpriteKey: 'thornbinder',
@@ -476,7 +476,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         creatureType: 'dark_creature',
         onDeathVisualEffects: darkCreatureIconFlashVFX(5),
         uiDescription:
-            'Zone controller — slams bramble into the ground, slowing foes. Weakens in bright light (Light Hate).',
+            'Zone controller — slams bramble into the ground, slowing foes, and lobs thorn bursts while it recovers. Weakens in bright light (Light Hate).',
     },
     swarmling: {
         bodyColor: 0x1a1a2e,

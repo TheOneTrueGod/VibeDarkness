@@ -89,13 +89,13 @@ export const ENEMY_DISPLACER_CLONE: EnemySpawnDef = {
     unitAITreeId: 'displacerClone',
 };
 
-/** Thornbinder crawler — one bramble AoE per round, Slime Shot (0001) fallback; Light Hate. */
+/** Thornbinder crawler — one bramble AoE per round, Thorn Burst (0022) fallback; Light Hate. */
 export const ENEMY_THORNBINDER: EnemySpawnDef = {
     characterId: 'thornbinder',
     name: 'Thornbinder',
     position: { x: 0, y: 0 },
     teamId: 'enemy',
-    abilities: ['0008', '0016', '0001'],
+    abilities: ['0008', '0016', '0022'],
     aiSettings: { minRange: 80, maxRange: 320 },
     unitAITreeId: 'hunt',
 };
