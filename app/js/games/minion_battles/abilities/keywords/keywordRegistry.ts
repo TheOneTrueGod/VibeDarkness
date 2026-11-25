@@ -213,6 +213,12 @@ registerGlossaryTerm({
 });
 
 registerGlossaryTerm({
+    title: 'Constant Shield',
+    matches: ['constant shield'],
+    description: 'Shield that refills to its value after every hit, so each hit is reduced by that much. It ends when its time runs out',
+});
+
+registerGlossaryTerm({
     title: 'Stun',
     matches: ['stun', 'stuns', 'stunned'],
     description: 'Cannot move or act for that many seconds.',

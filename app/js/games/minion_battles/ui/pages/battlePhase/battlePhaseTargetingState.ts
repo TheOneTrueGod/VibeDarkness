@@ -1,5 +1,6 @@
 import type { AbilityStatic } from '../../../abilities/Ability';
 import { getAbility } from '../../../abilities/AbilityRegistry';
+import { FINAL_MOVE_LABEL } from '../../../game/interaction/finalMovePause';
 import type { BattleSession } from '../../../game/BattleSession';
 import type { WaitingForOrders, BattleOrder, GhostPlanData } from '../../../game/types';
 
@@ -56,7 +57,8 @@ export function computeTargetingState(
     const itsWaitingForTarget = itsActive
         ? (session?.getEngine()?.waitingForTargetInput ?? null)
         : null;
-    const itsShowCursor = itsActive && itsWaitingForTarget !== null;
+    // The final-move pause asks for a move (right-click), not an ability target: no ability cursor.
+    const itsShowCursor = itsActive && itsWaitingForTarget !== null && itsWaitingForTarget.label !== FINAL_MOVE_LABEL;
     const itsCurrentTargets = itsShowCursor && its
         ? Object.values(its.collectedTargets)
         : null;

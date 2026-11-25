@@ -23,6 +23,13 @@ export interface SequentialTargetingPreviewCast {
      * preview continues. Set by `beginResume`.
      */
     resumeCastStartTime?: number;
+    /**
+     * "Pause for final move" setting: pause the preview once more when the cast reaches its final-move point
+     * (`finalMovePause.ts`) so the player can queue a move. Local only; the committed order just carries the move.
+     */
+    pauseForFinalMove?: boolean;
+    /** The final-move pause was answered (Move / pass), so the lookahead does not ask again this run. */
+    finalMoveResolved?: boolean;
     /** Set once (first `cast_ended_early` event for this preview cast); the preview then plays forward to a stop point. */
     endedEarly?: { atTick: number; reason: 'interrupted' | 'fizzled' | 'preempted'; source?: KnockbackSource };
 }

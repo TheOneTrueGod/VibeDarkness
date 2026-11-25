@@ -12,6 +12,7 @@ import {
 } from '../../../game/interaction/isITSPreviewComplete';
 import { ONLY_UNDO_AT_START } from '../../../game/gameConstants';
 import { isItsUndoDisabled } from '../../components/itsUndoHotkey';
+import { isAutoPassFinalMoveEnabled } from '../../../featureFlags';
 import { syncItsAutoCommitRun } from './itsAutoCommitRun';
 import {
     ITS_AUTO_COMMIT_BLOCK_TARGETS_INCOMPLETE,
@@ -183,6 +184,11 @@ export function useInteractiveTargetingProgress({
                         ...(endedEarly.source != null ? { source: endedEarly.source } : {}),
                     });
                 }
+            }
+
+            // Debug toggle: answer the final-move pause at once, as if Move was pressed.
+            if (its.isAtFinalMovePause(eng) && isAutoPassFinalMoveEnabled()) {
+                its.resolveFinalMove(session!);
             }
 
             let nextState: 'playing' | 'paused' | 'done';

@@ -93,6 +93,7 @@ import { createAINav } from './units/unitAI/aiNav';
 import { NinjutsuManager, countNinjutsuEnemyUnits, type NinjutsuUIState } from './ninjutsu/NinjutsuManager';
 import { NINJUTSU_DEFAULT, type NinjutsuPoolConfig } from './ninjutsu/ninjutsuConfig';
 import { findImpendingSelectTargetNeed } from './interaction/selectTargetLookahead';
+import { findImpendingFinalMoveNeed } from './interaction/finalMovePause';
 import { BuffRenderEmitterSystem } from './effects/buffParticleAura';
 import { ProjectileAfterimageSystem } from './effects/projectileAfterimages';
 import { ProjectileParticleTrailSystem } from './effects/projectileParticleTrails';
@@ -1384,9 +1385,12 @@ export class GameEngine implements EngineContext {
         return worldPace === 1 ? dt : dt * worldPace;
     }
 
-    /** Phase: select-target lookahead. Returns true when the tick must stop before advancing time. */
+    /**
+     * Phase: select-target lookahead, then the ITS final-move pause (`finalMovePause.ts`). Returns true when
+     * the tick must stop before advancing time.
+     */
     private tickPauseForImpendingSelectTarget(dt: number): boolean {
-        const impendingSelectTarget = findImpendingSelectTargetNeed(this, dt);
+        const impendingSelectTarget = findImpendingSelectTargetNeed(this, dt) ?? findImpendingFinalMoveNeed(this, dt);
         if (impendingSelectTarget != null) {
             const { label, unitId, abilityId } = impendingSelectTarget;
             this.signalWaitingForTarget(label, unitId, abilityId);

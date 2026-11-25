@@ -318,6 +318,9 @@ export default function ITSTimelineControls({
         hasCollectedTargets,
     });
 
+    // Final-move pause: the plaque reads Choose Move (Pass reads Move) instead of the frame stepper.
+    const atFinalMove = sessionRef.current?.interactiveTargeting.isAtFinalMovePause(sessionRef.current.getEngine()) === true;
+
     const undoDisabledRef = useRef(undoDisabled);
     undoDisabledRef.current = undoDisabled;
 
@@ -360,13 +363,23 @@ export default function ITSTimelineControls({
                 disabled={undoDisabled}
                 onClick={performUndo}
             />
-            <ITSTimelineFrameStepper
-                startTick={startTick}
-                currentTick={displayTick}
-                highWaterTick={highWaterTick}
-                expectedDurationTicks={expectedDurationTicks}
-                framesPerPip={FRAMES_PER_PIP}
-            />
+            {atFinalMove ? (
+                <span
+                    className="min-w-0 flex-1 text-center text-sm font-bold uppercase leading-5 tracking-wide text-emerald-300"
+                    role="status"
+                    title="Right-click to queue a move, then press Move (Space)"
+                >
+                    Choose Move
+                </span>
+            ) : (
+                <ITSTimelineFrameStepper
+                    startTick={startTick}
+                    currentTick={displayTick}
+                    highWaterTick={highWaterTick}
+                    expectedDurationTicks={expectedDurationTicks}
+                    framesPerPip={FRAMES_PER_PIP}
+                />
+            )}
             {showDone ? (
                 <ItsIconButton
                     label="Done"

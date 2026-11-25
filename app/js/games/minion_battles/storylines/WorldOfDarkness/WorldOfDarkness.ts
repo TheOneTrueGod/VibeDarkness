@@ -17,6 +17,7 @@ import {
     WOD_CH2_MAP_Y_SIDE_QUEST_ROW,
 } from './chapter2Map';
 import {
+    CAMPSITE_CH2_FIRST_MISSION_ID,
     CAMPSITE_MISSION_ID,
     CAMPSITE_2_MISSION_ID,
     CAMPSITE_CH3_CROSSROADS_MISSION_ID,
@@ -138,15 +139,15 @@ export const WOD_POST_CORE_QUEST_BANK: QuestSlotBank = {
     isSideQuest: true,
 };
 
-/** Second Surface Quests picker. Unlocks right after the first picker. */
+/** Second Surface Quests picker. Unlocks after the campsite that follows the first picker. */
 export const WOD_POST_CORE_QUEST_BANK_2: QuestSlotBank = {
     id: WOD_POST_CORE_QUEST_BANK_2_ID,
     title: surfaceQuestTitle(2),
-    unlockAfterQuestBankId: WOD_POST_CORE_QUEST_BANK_ID,
+    unlockAfterMissionId: CAMPSITE_CH2_FIRST_MISSION_ID,
     requiredClears: WOD_POST_CORE_QUEST_BANK_2_REQUIRED_CLEARS,
     filters: WOD_SURFACE_QUEST_FILTERS,
     displaySlotCount: WOD_POST_CORE_QUEST_BANK_2_REQUIRED_CLEARS,
-    mapPosition: { x: WOD_CH2_MAP_X_COL1, y: WOD_CH2_MAP_Y_ROW0 },
+    mapPosition: { x: WOD_CH2_MAP_X_COL2, y: WOD_CH2_MAP_Y_ROW0 },
     isSideQuest: true,
 };
 
@@ -158,7 +159,7 @@ export const WOD_POST_CORE_QUEST_BANK_3: QuestSlotBank = {
     requiredClears: WOD_POST_CORE_QUEST_BANK_3_REQUIRED_CLEARS,
     filters: WOD_SURFACE_QUEST_FILTERS,
     displaySlotCount: WOD_POST_CORE_QUEST_BANK_3_REQUIRED_CLEARS,
-    mapPosition: { x: WOD_CH2_MAP_X_COL2, y: WOD_CH2_MAP_Y_ROW1 },
+    mapPosition: { x: WOD_CH2_MAP_X_COL3, y: WOD_CH2_MAP_Y_ROW1 },
     isSideQuest: true,
 };
 
@@ -256,8 +257,15 @@ export const WorldOfDarknessStoryline: StorylineDef = {
         { fromMissionId: 'light_empowered', result: 'victory', toMissionId: 'cave_respite' },
         { fromMissionId: 'cave_respite', result: 'victory', toMissionId: 'monster' },
         { fromMissionId: 'monster', result: 'victory', toMissionId: 'core_awakening' },
-        // Chapter 2 questline: Surface Quests 1 → Surface Quests 2 → Campsite → Surface Quests 3 → Campsite → Displacer.
+        // Chapter 2 questline: Surface Quests 1 → Campsite → Surface Quests 2 → Campsite → Surface Quests 3 → Campsite → Displacer.
         // South Gate Swarm and Crystal Corruption are side quests; Thornbinder Arena lives in the admin-only Chapter 0.
+        // Campsite sits between Surface Quests 1 and 2.
+        {
+            fromMissionId: 'core_awakening',
+            result: 'victory',
+            toMissionId: CAMPSITE_CH2_FIRST_MISSION_ID,
+            requiresQuestBankId: WOD_POST_CORE_QUEST_BANK_ID,
+        },
         // Campsite sits between Surface Quests 2 and 3.
         {
             fromMissionId: 'core_awakening',
@@ -353,7 +361,7 @@ export const WorldOfDarknessStoryline: StorylineDef = {
                 WOD_POST_CORE_QUEST_BANK_3_ID,
             ],
             missionIds: [
-                CAMPSITE_MISSION_ID, CAMPSITE_2_MISSION_ID, 'displacer',
+                CAMPSITE_CH2_FIRST_MISSION_ID, CAMPSITE_MISSION_ID, CAMPSITE_2_MISSION_ID, 'displacer',
             ],
             mapDividers: [{ y: WOD_CH2_MAP_Y_SIDE_QUEST_DIVIDER, label: 'Side Quests' }],
         },

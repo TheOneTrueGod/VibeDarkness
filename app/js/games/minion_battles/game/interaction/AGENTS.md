@@ -12,12 +12,15 @@ Player-facing battle interaction: targeting tools and the **Interactive Targetin
 
 **Combo auto-continue:** `followUpDefault` (`ConditionalCancelDef`) becomes `conditionalCancelFollowUp` on the paused cast, and `maybeAutoContinueCombo` starts the same ability's follow-up preview once per pause plane (memory on `InteractiveTargetingSession`). Pass in a follow-up preview (`isAtFollowUpPreview`) rewinds and continues the cast. Details: the doc above.
 
+**Final-move pause** ("Pause for final move" option, battle Options card next to Pass; needs playahead): the preview pauses once more when the cast reaches the end of its active frames (the Combo window frame when it has one; skipped when that Combo / Entombed decision will fire). It reuses the select pause: `waitingForTargetInput.label === FINAL_MOVE_LABEL`, right-click stores the move as `movementByLabel[FINAL_MOVE_LABEL]`, Pass reads **Move** and calls `resolveFinalMove`, the plaque reads **Choose Move**. The committed order carries the move; `unitAbilityTick` starts it on the tick the cast crosses that point (preview and committed runs alike). Engine pieces and rules: `finalMovePause.ts`. Debug Toggles has an auto-pass toggle.
+
 **ITS commit:** at commit time, `getCommitMode` returns `'in_place'` (keep the playahead state), `'plane'` (rewind only to the commit plane, the first dropped parallel pause, and form that pause as canon would) or `'rollback'` (restore the mark snapshot, with a rewind overlay). `wouldCommitInPlace` is a wrapper for `=== 'in_place'`. Host and non-host share the rules. Predicate and UX: [`docs/interactive-sequential-targeting.md`](../../../../../../docs/interactive-sequential-targeting.md). Plan that introduced commit-time in-place / rewind: [`docs/plans/done/sequential-targeting-rollback-ux.md`](../../../../../../docs/plans/done/sequential-targeting-rollback-ux.md).
 
 | Path | Owns |
 |------|------|
 | `InteractiveTargetingSession.ts` | Preview lifecycle: begin / resolveTarget / reset / replay / commit |
 | `selectTargetLookahead.ts` | Pre-tick select pause; deferred-first-select |
+| `finalMovePause.ts` | Final-move pause point, preview-only lookahead, applying the queued move |
 | `isITSPreviewComplete.ts` | Single predicate for preview Done (natural completion, conditional cancel, ended-early stop); auto-commit and missing-pick decision helpers |
 | `ghostPlanRenderPolicy.ts` | Hold inbound peer ghost plans during local ITS; merge for render after rewind |
 | `PlayerInteractionManager.ts` | Tool activation (skips upfront targeting when sequential flag is on) |

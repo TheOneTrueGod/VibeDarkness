@@ -144,8 +144,11 @@ export function useBattleAbilityBarSlots({
         && !atEndedEarlyDone
         && its != null
         && isAtFollowUpPreview(its);
-    const passEnabled = isMyTurn || atMissingPickDecision || atEndedEarlyDone || atFollowUpPreview;
-    const onWait = nonconfirmedOrder && !autoEndTurn && !atEndedEarlyDone
+    // ITS final-move pause ("Pause for final move" option): Pass reads Move and lets the preview play on,
+    // keeping any move right-clicked there. Same check as PlayerInteractionManager.handleWait.
+    const atFinalMove = canUseOrderUi && its?.isAtFinalMovePause(engine) === true;
+    const passEnabled = isMyTurn || atMissingPickDecision || atEndedEarlyDone || atFollowUpPreview || atFinalMove;
+    const onWait = nonconfirmedOrder && !autoEndTurn && !atEndedEarlyDone && !atFinalMove
         ? () => sessionRef.current?.getInteractionManager()?.handleEndTurn()
         : () => sessionRef.current?.getInteractionManager()?.handleWait();
     const waitDisabledReason =
@@ -157,7 +160,10 @@ export function useBattleAbilityBarSlots({
     const passAction: TurnIndicatorPassAction = {
         onPass: onWait,
         disabled: !passEnabled,
-        title: isReactionPause
+        ...(atFinalMove ? { label: 'Move' } : {}),
+        title: atFinalMove
+            ? 'Move: right-click to queue a move, then continue (Space)'
+            : isReactionPause
             ? 'Pass: let it land (free) (Space)'
             : atEndedEarlyDone
             ? 'Pass: commit this timeline (Space)'

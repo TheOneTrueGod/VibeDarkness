@@ -26,6 +26,7 @@ import {
     type ItsLogSnapshot,
     captureItsLogSnapshot,
     logItsButtonClick,
+    logItsFinalMoveResolved,
     logItsMovementReinput,
     logItsPreviewCancelled,
     logItsResetPausePlane,
@@ -42,6 +43,8 @@ import {
 import { itsBegin, itsBeginResume, itsReplay } from './itsBegin';
 import type { ItsCommitMode, ItsCommitPlane, ItsCommitPlaneCandidate } from './itsCommitPlane';
 import { itsCommitImpl, itsRestoreToMark } from './itsCommit';
+import { FINAL_MOVE_LABEL, isAtFinalMovePause } from './finalMovePause';
+import { isPauseForFinalMoveActive } from '../../featureFlags';
 
 export {
     type MovementReInput,
@@ -65,6 +68,12 @@ export class InteractiveTargetingSession {
     readonly collectedTargets: Record<string, ResolvedTarget> = {};
     /** Movement re-inputs collected via resolveMovement(), keyed by SelectTargetDef label. */
     collectedMovementByLabel: Record<string, MovementReInput> = {};
+    /**
+     * True once this run answered its final-move pause (`finalMovePause.ts`): Move was pressed. Survives Replay
+     * (the replayed run does not ask again); cleared at begin / Undo / `_clearActive`. A move queued there lives in
+     * `collectedMovementByLabel[FINAL_MOVE_LABEL]`.
+     */
+    _finalMoveResolved = false;
     /** Full positional targets array (lock-ons + aim pixel) supplied by UI on resolveTarget; empty for non-melee abilities. */
     _orderPositionalTargets: ResolvedTarget[] = [];
     /**
@@ -357,6 +366,33 @@ export class InteractiveTargetingSession {
         return itsBeginResume(this, unitId, session);
     }
 
+    /** Final-move fields for `engine.sequentialTargetingPreviewCast` at begin / resume / Replay. */
+    previewCastFinalMoveFields(): { pauseForFinalMove?: true; finalMoveResolved?: true } {
+        return {
+            ...(isPauseForFinalMoveActive() ? { pauseForFinalMove: true as const } : {}),
+            ...(this._finalMoveResolved ? { finalMoveResolved: true as const } : {}),
+        };
+    }
+
+    /** True while the preview is paused at its final-move pause (Pass reads "Move"). */
+    isAtFinalMovePause(engine: GameEngine | null | undefined): boolean {
+        return this._isActive && isAtFinalMovePause(engine);
+    }
+
+    /**
+     * Answer the final-move pause (the Move button / Space): keep any move right-clicked there
+     * (`resolveMovement(FINAL_MOVE_LABEL, ...)`) and let the preview play on. No-op elsewhere.
+     */
+    resolveFinalMove(session: BattleSession): void {
+        const engine = session.getEngine();
+        if (!engine || !this.isAtFinalMovePause(engine)) return;
+        this._finalMoveResolved = true;
+        if (engine.sequentialTargetingPreviewCast) engine.sequentialTargetingPreviewCast.finalMoveResolved = true;
+        engine.waitingForTargetInput = null;
+        engine.isPaused = false;
+        logItsFinalMoveResolved(session, this, this.collectedMovementByLabel[FINAL_MOVE_LABEL] != null);
+    }
+
     private _buildPreviewOrder(): BattleOrder {
         const movementByLabel = Object.keys(this.collectedMovementByLabel).length > 0
             ? { ...this.collectedMovementByLabel }
@@ -588,6 +624,7 @@ export class InteractiveTargetingSession {
         logItsResetPausePlane(session, this, 'after_restore', actionSource);
         Object.keys(this.collectedTargets).forEach((k) => delete this.collectedTargets[k]);
         this.collectedMovementByLabel = {};
+        this._finalMoveResolved = false;
         this._orderPositionalTargets = [];
         this._clearActive(session);
         logItsPreviewCancelled(session, logSnapshot, cancelReason);
@@ -739,6 +776,7 @@ export class InteractiveTargetingSession {
         this._resumeMode = false;
         this._resumeCastStartTime = null;
         this._beganAtFollowUpPause = false;
+        this._finalMoveResolved = false;
         this.previewRunId = null;
         this.assumedWaitUnitIds = new Set();
         this.assumedRemoteWaitDuringPreview = false;

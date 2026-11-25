@@ -36,6 +36,7 @@ import {
     GRAVITY_LOCUS_FIELD_RADIUS,
     GRAVITY_LOCUS_NUDGE_DISTANCE,
     GRAVITY_LOCUS_NUDGE_DURATION,
+    GRAVITY_LOCUS_PULL_NUDGE_DISTANCE,
     GRAVITY_LOCUS_PULSE_INTERVAL,
     GRAVITY_LOCUS_REPULSE_MIN_RADIUS_FRACTION,
 } from '../card_defs/09_gravity_core/gravityConstants';
@@ -203,7 +204,7 @@ export class GravityLocusFieldBuff extends Buff {
 
             if (this.mode === GRAVITY_ABILITY_MODE_PULL) {
                 if (dist < 1e-3) continue;
-                const pullDist = Math.min(GRAVITY_LOCUS_NUDGE_DISTANCE, dist);
+                const pullDist = Math.min(GRAVITY_LOCUS_PULL_NUDGE_DISTANCE, dist);
                 nudgeX = -(dx / dist) * pullDist;
                 nudgeY = -(dy / dist) * pullDist;
             } else {

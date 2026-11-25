@@ -1,6 +1,6 @@
 /**
- * Gravity Shield (0904) — ally absorb shield that lands at GRAVITY_SHIELD_HP and
- * drains to 0 over one round through the real order path.
+ * Gravity Shield (0904) — ally Constant Shield (refills to GRAVITY_SHIELD_FLOOR after every hit)
+ * that lands through the real order path and expires after one round.
  */
 
 import type { ScenarioDefinition } from '../../types';
@@ -14,12 +14,11 @@ import { initializeAbilityRuntimeForUnit } from '../../../abilities/abilityUses'
 import { Gravity } from '../../../resources/Gravity';
 import { SHIELD_BUFF_TYPE, type ShieldBuff } from '../../../buffs/ShieldBuff';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
-import { ROUND_DURATION } from '../../../game/gameConstants';
 import {
     GRAVITY_SHIELD_ACTIVE_DURATION,
-    GRAVITY_SHIELD_DURATION_ROUNDS,
+    GRAVITY_SHIELD_DURATION_SECONDS,
+    GRAVITY_SHIELD_FLOOR,
     GRAVITY_SHIELD_GRAVITY_COST,
-    GRAVITY_SHIELD_HP,
     GRAVITY_SHIELD_PREFIRE_TIME,
 } from '../../../card_defs/09_gravity_core/gravityConstants';
 import { GravityShieldAbility } from '../../../card_defs/09_gravity_core/0904_GravityShield/0904Ability';
@@ -32,7 +31,7 @@ const PLAYER_POS = { x: 2 * CELL_SIZE + CELL_SIZE / 2, y: 3 * CELL_SIZE + CELL_S
 const ALLY_POS = { x: 4 * CELL_SIZE + CELL_SIZE / 2, y: 3 * CELL_SIZE + CELL_SIZE / 2 };
 
 const SHIELD_LANDS_AT = GRAVITY_SHIELD_PREFIRE_TIME + GRAVITY_SHIELD_ACTIVE_DURATION;
-const NOMINAL_SHIELD_LIFETIME_SECONDS = GRAVITY_SHIELD_DURATION_ROUNDS * ROUND_DURATION;
+const NOMINAL_SHIELD_LIFETIME_SECONDS = GRAVITY_SHIELD_DURATION_SECONDS;
 const FINAL_CHECK_TIME = SHIELD_LANDS_AT + NOMINAL_SHIELD_LIFETIME_SECONDS + 0.15;
 const KEEP_ALIVE_TIME = FINAL_CHECK_TIME + 0.5;
 
@@ -108,7 +107,7 @@ export const gravityShieldScenario: ScenarioDefinition = {
         if (engine.gameTime < SHIELD_LANDS_AT + 0.02) return false;
 
         const shield = allyShield(engine);
-        if (shield && shield.remainingHp > GRAVITY_SHIELD_HP * 0.5) {
+        if (shield && shield.refillFloor === GRAVITY_SHIELD_FLOOR) {
             shieldWasApplied = true;
         }
 

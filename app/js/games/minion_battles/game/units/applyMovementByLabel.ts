@@ -14,6 +14,12 @@ import type { EngineContext } from '../EngineContext';
 import type { Unit } from './Unit';
 import { buildPlayerMovePathThroughWaypoints } from '../../terrain/playerMovePath';
 
+/**
+ * Reserved ITS pause label and `movementByLabel` key for the final-move pause (`game/interaction/finalMovePause.ts`).
+ * Never a SelectTargetDef label. Lives here so this module needs no import from the interaction layer.
+ */
+export const FINAL_MOVE_LABEL = '__final_move__';
+
 export type MovementByLabelEntry = {
     movePath: { col: number; row: number }[];
     moveTargetUnitId?: string;
@@ -88,7 +94,7 @@ export function applyMovementByLabelEntry(
     unit.setMovement(repath, mov.moveTargetUnitId, engine.gameTick, mov.moveTargetPixel);
 }
 
-/** Apply every remaining movementByLabel entry (repath when requested), then clear the map. */
+/** Apply every remaining movementByLabel entry (repath when requested), then clear the map. The ITS final move is kept. */
 export function flushMovementByLabel(
     unit: Unit,
     active: MovementByLabelActive,
@@ -97,10 +103,16 @@ export function flushMovementByLabel(
 ): void {
     const map = active.movementByLabel;
     if (!map) return;
+    let finalMove: MovementByLabelEntry | undefined;
     for (const label of Object.keys(map)) {
         const mov = map[label];
+        // The ITS final move has its own trigger point (`game/interaction/finalMovePause.ts`); keep it.
+        if (label === FINAL_MOVE_LABEL) {
+            finalMove = mov;
+            continue;
+        }
         if (!mov || mov.movePath.length === 0) continue;
         applyMovementByLabelEntry(unit, mov, engine, opts);
     }
-    active.movementByLabel = undefined;
+    active.movementByLabel = finalMove ? { [FINAL_MOVE_LABEL]: finalMove } : undefined;
 }

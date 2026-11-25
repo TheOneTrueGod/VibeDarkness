@@ -1,57 +1,47 @@
 /**
- * Minion Battles client feature flags.
+ * Minion Battles per-player battle options (this browser's localStorage).
  *
- * **ITS playahead (sequential targeting)** is a per-player setting kept in this browser's
- * localStorage and toggled from the Debug Console's Debug Toggles tab. On (the default): clicking
- * an ability with select steps starts an Interactive Targeting Session that plays ahead and asks
- * for each pick when the cast reaches it. Off: clicking the ability asks for every target up
- * front (`AbilityTargetingTool`) and submits one full order. It only changes how this player
- * builds orders; the engine and other players see ordinary orders either way.
+ * **ITS playahead (sequential targeting)**, toggled from the battle Options card (gear next to Pass).
+ * On (the default): clicking an ability with select steps starts an Interactive Targeting Session
+ * that plays ahead and asks for each pick when the cast reaches it. Off: clicking the ability asks
+ * for every target up front (`AbilityTargetingTool`) and submits one full order. It only changes how
+ * this player builds orders; the engine and other players see ordinary orders either way.
+ *
+ * **Pause for final move** (Options card; needs playahead): the playahead pauses once more after the
+ * cast's active frames (the Combo window frame when there is one) so the player can queue a move.
+ * See `game/interaction/finalMovePause.ts`.
+ *
+ * **Auto-pass final move** (Debug Toggles): answers that pause at once, as if Move was pressed.
  */
 
-const SEQUENTIAL_TARGETING_DISABLED_KEY = 'vibedarkness.debug.disableSequentialTargeting';
-const FLAGS_CHANGED_EVENT = 'vd-debug-flags-changed';
+import { createStoredToggle } from './storedToggle';
 
-function readStoredSequentialTargeting(): boolean {
-    try {
-        return globalThis.localStorage?.getItem(SEQUENTIAL_TARGETING_DISABLED_KEY) !== '1';
-    } catch {
-        return true;
-    }
-}
-
-/** In-memory value (also works where there is no localStorage, e.g. node tests). */
-let sequentialTargetingEnabled = readStoredSequentialTargeting();
-const listeners = new Set<() => void>();
+const sequentialTargeting = createStoredToggle('vibedarkness.debug.disableSequentialTargeting', true);
+const pauseForFinalMove = createStoredToggle('vibedarkness.options.pauseForFinalMove', false);
+const autoPassFinalMove = createStoredToggle('vibedarkness.debug.autoPassFinalMove', false);
 
 /** True when this player uses ITS playahead (default). False: all targets are picked up front. */
 export function isSequentialTargetingEnabled(): boolean {
-    return sequentialTargetingEnabled;
+    return sequentialTargeting.get();
+}
+export const setSequentialTargetingEnabled = sequentialTargeting.set;
+export const subscribeSequentialTargetingEnabled = sequentialTargeting.subscribe;
+
+/** The stored "pause for final move" choice (ignores playahead; see {@link isPauseForFinalMoveActive}). */
+export function isPauseForFinalMoveEnabled(): boolean {
+    return pauseForFinalMove.get();
+}
+export const setPauseForFinalMoveEnabled = pauseForFinalMove.set;
+export const subscribePauseForFinalMoveEnabled = pauseForFinalMove.subscribe;
+
+/** True when previews should pause for the final move: the option is on and playahead is on. */
+export function isPauseForFinalMoveActive(): boolean {
+    return sequentialTargeting.get() && pauseForFinalMove.get();
 }
 
-export function setSequentialTargetingEnabled(enabled: boolean): void {
-    sequentialTargetingEnabled = enabled;
-    try {
-        if (enabled) globalThis.localStorage?.removeItem(SEQUENTIAL_TARGETING_DISABLED_KEY);
-        else globalThis.localStorage?.setItem(SEQUENTIAL_TARGETING_DISABLED_KEY, '1');
-    } catch {
-        /* ignore */
-    }
-    listeners.forEach((listener) => listener());
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event(FLAGS_CHANGED_EVENT));
+/** Debug: answer the final-move pause at once (as if Move was pressed). */
+export function isAutoPassFinalMoveEnabled(): boolean {
+    return autoPassFinalMove.get();
 }
-
-export function subscribeSequentialTargetingEnabled(onStoreChange: () => void): () => void {
-    listeners.add(onStoreChange);
-    // Another tab changed the stored value.
-    const onStorage = (e: StorageEvent) => {
-        if (e.key !== SEQUENTIAL_TARGETING_DISABLED_KEY) return;
-        sequentialTargetingEnabled = readStoredSequentialTargeting();
-        onStoreChange();
-    };
-    if (typeof window !== 'undefined') window.addEventListener('storage', onStorage);
-    return () => {
-        listeners.delete(onStoreChange);
-        if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
-    };
-}
+export const setAutoPassFinalMoveEnabled = autoPassFinalMove.set;
+export const subscribeAutoPassFinalMoveEnabled = autoPassFinalMove.subscribe;

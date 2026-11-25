@@ -57,6 +57,7 @@ import {
     applyMovementByLabelEntry,
     flushMovementByLabel,
 } from './applyMovementByLabel';
+import { applyFinalMoveOnCompletion, applyFinalMoveOnCrossing } from '../interaction/finalMovePause';
 
 /**
  * Fire all entry-time side effects for a single timing interval:
@@ -570,6 +571,9 @@ export function tickUnitActiveAbilities(
             }
         }
 
+        // ITS final-move pause: the move queued there starts when the cast crosses that point.
+        applyFinalMoveOnCrossing(unit, active, ability, intervals, prevTime, currentTime, engine);
+
         // castBehaviours whose own start time is crossed this tick (staggered one-shots, late windows).
         startDeferredCastBehaviours(intervals, active, unit, ability, engine, prevTime, currentTime);
 
@@ -890,6 +894,7 @@ export function tickUnitActiveAbilities(
         if (ability?.clearMovementOnComplete) {
             unit.clearMovement();
         }
+        applyFinalMoveOnCompletion(unit, active, engine);
         onConjuredWeaponCastEnded(unit, active.abilityId, engine);
         onNaturalCompletion();
         unit.activeAbilities.splice(completedIndex, 1);

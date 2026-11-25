@@ -222,6 +222,21 @@ export function logItsMovementReinput(
     );
 }
 
+/** The final-move pause was answered (Move); `withMove` when a move was right-clicked there. */
+export function logItsFinalMoveResolved(
+    session: BattleSession,
+    its: InteractiveTargetingSession,
+    withMove: boolean,
+): void {
+    session.postBattleSyncLobbyLog(
+        'ITS: final move resolved',
+        itsContext(session, captureItsLogSnapshot(its, session), {
+            withMove,
+            pausePlane: captureItsPausePlaneLog(session, its),
+        }),
+    );
+}
+
 export function logItsSelectPauseEntered(
     session: BattleSession,
     its: InteractiveTargetingSession,

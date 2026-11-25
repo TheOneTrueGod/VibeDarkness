@@ -290,6 +290,7 @@ export default function MissionMapTab({
                 completedNodeKeys={completedNodeKeys}
                 inProgressQuestBankIds={inProgressQuestBankIds}
                 unlockedIds={unlockedIds}
+                unlockedQuestBankIds={unlockedQuestBankIds}
                 missionResults={missionResults}
                 questResults={questResults}
                 hoveredId={hoveredId}

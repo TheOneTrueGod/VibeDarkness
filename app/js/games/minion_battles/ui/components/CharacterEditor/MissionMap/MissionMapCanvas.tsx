@@ -24,6 +24,8 @@ interface Props {
     completedNodeKeys: Set<string>;
     /** Quest bank node ids with at least one prep/active run among their quests. */
     inProgressQuestBankIds?: Set<string>;
+    /** Quest banks whose gates are met; the rest draw locked. Omitted: every bank draws unlocked. */
+    unlockedQuestBankIds?: Set<string>;
     unlockedIds: Set<string>;
     missionResults: MissionResult[];
     questResults: QuestResult[];
@@ -54,6 +56,7 @@ export default function MissionMapCanvas({
     posMap,
     completedNodeKeys,
     inProgressQuestBankIds = new Set(),
+    unlockedQuestBankIds,
     unlockedIds,
     missionResults,
     questResults,
@@ -230,6 +233,7 @@ export default function MissionMapCanvas({
                         key={questBankMapNodeKey(bank.id)}
                         bank={bank}
                         isAdmin={isAdmin}
+                        isUnlocked={!unlockedQuestBankIds || unlockedQuestBankIds.has(bank.id)}
                         clears={countQuestBankClears(bank, questResults)}
                         finished={completedNodeKeys.has(questBankMapNodeKey(bank.id))}
                         inProgress={inProgressQuestBankIds.has(bank.id)}

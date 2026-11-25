@@ -235,6 +235,14 @@ At a Combo window you usually want the same ability again, so its follow-up prev
 
 ---
 
+## Final-move pause
+
+Optional, per player: the **Pause for final move** option in the battle Options card (gear right of Pass; it needs playahead targeting, which moved to the same card). After the preview cast's active frames (the Combo window frame when the ability has one, so both pauses sit on the same frame) the preview pauses once more. The plaque reads **Choose Move** and Pass reads **Move**. Right-click queues a move (`resolveMovement(FINAL_MOVE_LABEL, ...)`); Move or Space continues (`resolveFinalMove`), with or without one.
+
+- Lookahead: `findImpendingFinalMoveNeed`, after the select lookahead, only for the preview cast and only while `sequentialTargetingPreviewCast.pauseForFinalMove` is set and not `finalMoveResolved`. Skipped when a conditional cancel at that frame will fire (its decision pause covers it).
+- The move is stored as `movementByLabel[FINAL_MOVE_LABEL]` and committed with the order. `unitAbilityTick` applies it (repathed from the current cell) on the tick the cast crosses the point, in both runs, so in-place commits stay in step with canon (`finalMovePause.test.ts`). The lunge cooldown flush leaves it alone; `clearMovementOnComplete` abilities apply it again after the clear.
+- Replay keeps the answer (`_finalMoveResolved`); Undo clears it. Debug Toggles → **Auto-pass final move pause** answers it at once.
+
 ## Controls
 
 | Button | Colour | Action |

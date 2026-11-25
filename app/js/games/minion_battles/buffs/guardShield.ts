@@ -1,10 +1,11 @@
 /**
- * Guard Shield preset: a refilling, timed shield linked to an exiled guardian spirit.
+ * Guard Shield preset: a Constant Shield (`constantShield.ts`) linked to an exiled guardian spirit.
  * Every hit is reduced by `floor` (the shield refills to `floor` straight away), and several guard shields add.
  * When it expires, the linked spirit returns at the holder's position (`ShieldBuff.onBeforeExpire`).
  */
 
-import { ShieldBuff, type ShieldBuffSource, type ShieldResourceTrickle } from './ShieldBuff';
+import type { ShieldBuff, ShieldBuffSource, ShieldResourceTrickle } from './ShieldBuff';
+import { createConstantShield } from './constantShield';
 import { BUFF_PARTICLE_AURA_PRESETS } from '../game/effects/buffParticleAura';
 
 export interface GuardShieldParams {
@@ -23,11 +24,14 @@ export interface GuardShieldParams {
 }
 
 export function createGuardShield(params: GuardShieldParams): ShieldBuff {
-    return new ShieldBuff(params.floor, 0, 'command', 0, params.source ?? null, {
-        refillFloor: params.floor,
-        expiresAtGameTime: params.gameTime + params.seconds,
+    return createConstantShield({
+        floor: params.floor,
+        seconds: params.seconds,
+        gameTime: params.gameTime,
+        theme: 'command',
+        source: params.source,
         linkedExiledUnitId: params.guardianUnitId,
         particleAura: BUFF_PARTICLE_AURA_PRESETS.spiritMotes(),
-        resourceTrickle: params.resourceTrickle ?? null,
+        resourceTrickle: params.resourceTrickle,
     });
 }

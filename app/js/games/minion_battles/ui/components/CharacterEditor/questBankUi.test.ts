@@ -30,6 +30,7 @@ import {
     SWARMLING_SOURCE_COMPLETION_METAL,
 } from '../../../storylines/WorldOfDarkness/questMissions/questMissionConstants';
 import type { QuestRunState } from '../../../storylines/questTypes';
+import { CAMPSITE_CH2_FIRST } from '../../../storylines/WorldOfDarkness/questMissions/campsite';
 import {
     bankDisplayLabel,
     MAP_NODE_DISABLED_LABEL,
@@ -93,7 +94,15 @@ describe('questBankUnlockRequirementLabel', () => {
     it('names the gating mission or prior picker for each Surface Quests picker', () => {
         const banks = [WOD_POST_CORE_QUEST_BANK, WOD_POST_CORE_QUEST_BANK_2];
         expect(questBankUnlockRequirementLabel(WOD_POST_CORE_QUEST_BANK, banks)).toBe('Core Awakening');
-        expect(questBankUnlockRequirementLabel(WOD_POST_CORE_QUEST_BANK_2, banks)).toBe(
+        // Surface Quests 2 is gated on the campsite after picker 1.
+        expect(questBankUnlockRequirementLabel(WOD_POST_CORE_QUEST_BANK_2, banks)).toBe(CAMPSITE_CH2_FIRST.name);
+        // A picker chained straight on another picker names that picker.
+        const chainedOnPicker = {
+            ...WOD_POST_CORE_QUEST_BANK_2,
+            unlockAfterMissionId: undefined,
+            unlockAfterQuestBankId: WOD_POST_CORE_QUEST_BANK.id,
+        };
+        expect(questBankUnlockRequirementLabel(chainedOnPicker, banks)).toBe(
             bankDisplayLabel(WOD_POST_CORE_QUEST_BANK),
         );
     });

@@ -6,13 +6,15 @@
  * - Ally's turn: "<AllyName>'s Turn", yellow embossed border
  * - Playing (no one's turn): plaque shrinks, no text
  * - Awaiting server after submit: round pill, a centred spinner, and an empty slot where Pass sits
+ * - Options gear right of Pass (whenever Pass shows): opens the BattleOptionsCard, which flies up out of the plaque
  *
  * On state change, the plaque "blinks" closed then opens to the new text.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Clock } from 'lucide-react';
 import SyncStatusCard from './SyncStatusCard';
+import { BattleOptionsButton, BattleOptionsCard } from './BattleOptionsCard';
 import { AnchoredPortalTooltip } from './AnchoredPortalTooltip';
 import { ROUND_DURATION } from '../../game/gameConstants';
 import { TestIds } from '../../../../testing/testIds';
@@ -31,6 +33,8 @@ export interface TurnIndicatorPassAction {
     onPass: () => void;
     disabled: boolean;
     title: string;
+    /** Button text. Default "Pass" ("Move" at the ITS final-move pause). */
+    label?: string;
 }
 
 /** Plaque "Rd #" pill — current round with a progress-bar fill for time elapsed in it. */
@@ -94,6 +98,8 @@ interface TurnIndicatorProps {
      * the host catch-up popover in one absolute column. Pass null/undefined for nothing.
      */
     noticeSlot?: React.ReactNode;
+    /** Options card open on mount (Storybook). */
+    defaultOptionsOpen?: boolean;
 }
 
 const BLINK_DURATION_MS = 220;
@@ -115,6 +121,7 @@ export default function TurnIndicator({
     freezePresentation = false,
     sideControls = null,
     noticeSlot = null,
+    defaultOptionsOpen = false,
 }: TurnIndicatorProps) {
     const [phase, setPhase] = useState<'open' | 'closing' | 'closed' | 'opening'>(() =>
         state === 'playing' ? 'closed' : 'open',
@@ -125,6 +132,9 @@ export default function TurnIndicator({
     const [displayAllyName, setDisplayAllyName] = useState(allyName);
     const prevStateRef = useRef(state);
     const roundPillRef = useRef<HTMLDivElement | null>(null);
+    const optionsButtonRef = useRef<HTMLButtonElement | null>(null);
+    const [optionsOpen, setOptionsOpen] = useState(defaultOptionsOpen);
+    const closeOptions = useCallback(() => setOptionsOpen(false), []);
     const [showRoundTooltip, setShowRoundTooltip] = useState(false);
     const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const clearTimer = () => {
@@ -238,9 +248,9 @@ export default function TurnIndicator({
     } as const;
     const centerTextStyle = {
         width: showItsSlot
-            ? `min(${sides ? 38 : 28}rem, calc(100vw - 10rem))`
+            ? `min(${sides ? 40 : 28}rem, calc(100vw - 10rem))`
             : sides
-              ? 'min(19rem, calc(100vw - 10rem))'
+              ? 'min(21rem, calc(100vw - 10rem))'
               : 'fit-content',
         maxWidth: `min(${PLAQUE_MAX_WIDTH_PX}px, calc(100vw - 10rem))`,
     } as const;
@@ -302,9 +312,20 @@ export default function TurnIndicator({
                     : 'cursor-pointer border-emerald-500/80 bg-emerald-900/60 text-emerald-200 hover:bg-emerald-800/80'
             }`}
         >
-            Pass
+            {sides.passAction.label ?? 'Pass'}
         </button>
     ) : null;
+    const optionsButton = sides ? (
+        <BattleOptionsButton
+            open={optionsOpen}
+            onToggle={() => setOptionsOpen((o) => !o)}
+            buttonRef={optionsButtonRef}
+        />
+    ) : null;
+    // The gear unmounts with the side controls; close the card with it.
+    useEffect(() => {
+        if (!hasSides) setOptionsOpen(false);
+    }, [hasSides]);
     // Holds Pass's width (and height) while waiting, so nothing shifts when Pass returns.
     const passPlaceholder = sides ? (
         <div className={`h-6 flex-none ${SIDE_CONTROL_WIDTH_CLASS}`} aria-hidden="true" />
@@ -325,6 +346,7 @@ export default function TurnIndicator({
     return (
         <div className="relative w-full shrink-0">
             {roundTooltip}
+            <BattleOptionsCard open={optionsOpen} onClose={closeOptions} anchorRef={optionsButtonRef} />
             {(hostCatchupPopover || noticeSlot) && (
                 // One absolute column (not an in-flow row: the bottom band has a fixed height) so
                 // the notice slot and the host catch-up popover stack instead of overlapping.
@@ -434,6 +456,7 @@ export default function TurnIndicator({
                                     {roundPill}
                                     {awaitingServerSpinner}
                                     {passPlaceholder}
+                                    {optionsButton}
                                 </>
                             ) : itsControls ? (
                                 <>
@@ -445,6 +468,7 @@ export default function TurnIndicator({
                                         {itsControls}
                                     </div>
                                     {passButton}
+                                    {optionsButton}
                                 </>
                             ) : (
                                 <>
@@ -452,7 +476,10 @@ export default function TurnIndicator({
                                     // Absolute so "Your Turn" stays centred on the plaque.
                                     <div className="pointer-events-none absolute inset-y-0 left-2 right-2 flex items-center justify-between">
                                         {roundPill}
-                                        <div className="pointer-events-auto">{passButton}</div>
+                                        <div className="pointer-events-auto flex items-center gap-2">
+                                            {passButton}
+                                            {optionsButton}
+                                        </div>
                                     </div>
                                 )}
                                 <span

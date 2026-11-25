@@ -48,9 +48,9 @@ import {
     subscribeRenderVisibility,
 } from '../../../debug/renderVisibilityStore';
 import {
-    isSequentialTargetingEnabled,
-    setSequentialTargetingEnabled,
-    subscribeSequentialTargetingEnabled,
+    isAutoPassFinalMoveEnabled,
+    setAutoPassFinalMoveEnabled,
+    subscribeAutoPassFinalMoveEnabled,
 } from '../../../games/minion_battles/featureFlags';
 
 interface DebugTogglesTabProps {
@@ -127,10 +127,10 @@ export default function DebugTogglesTab({ isActive }: DebugTogglesTabProps) {
         getResourceBarDebugFill,
     );
 
-    const sequentialTargetingEnabled = useSyncExternalStore(
-        subscribeSequentialTargetingEnabled,
-        isSequentialTargetingEnabled,
-        isSequentialTargetingEnabled,
+    const autoPassFinalMove = useSyncExternalStore(
+        subscribeAutoPassFinalMoveEnabled,
+        isAutoPassFinalMoveEnabled,
+        isAutoPassFinalMoveEnabled,
     );
 
     const subscribeDebugLog = useCallback((onStoreChange: () => void) => debugLogState.subscribe(onStoreChange), []);
@@ -238,14 +238,14 @@ export default function DebugTogglesTab({ isActive }: DebugTogglesTabProps) {
                     <input
                         type="checkbox"
                         className="mt-0.5 h-4 w-4 rounded border border-border-custom bg-surface text-primary focus:ring-primary shrink-0"
-                        checked={sequentialTargetingEnabled}
-                        onChange={(e) => setSequentialTargetingEnabled(e.target.checked)}
+                        checked={autoPassFinalMove}
+                        onChange={(e) => setAutoPassFinalMoveEnabled(e.target.checked)}
                     />
-                    <span className="leading-snug">Playahead targeting (ITS)</span>
+                    <span className="leading-snug">Auto-pass final move pause</span>
                 </label>
                 <p className="text-[11px] text-muted pl-6">
-                    On: an ability plays ahead and asks for each target when the cast reaches it. Off: clicking an
-                    ability asks for every target at once. Only affects you; takes effect on your next ability click.
+                    With the "Pause for final move" option on (battle Options, gear next to Pass): answer that pause at
+                    once, as if Move was pressed. Playahead targeting itself now lives in that Options card.
                 </p>
             </div>
             {jsPerformanceTracking && (

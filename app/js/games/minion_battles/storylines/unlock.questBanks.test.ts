@@ -53,6 +53,7 @@ import {
     WOD_CH2_MAP_Y_SIDE_QUEST_ROW,
 } from './WorldOfDarkness/chapter2Map';
 import { LOCATION_PLAINS_TAG } from './WorldOfDarkness/questMissions/questMissionConstants';
+import { CAMPSITE_CH2_FIRST_MISSION_ID } from './WorldOfDarkness/questMissions/campsite';
 
 const CAMPAIGN_ID = 'world_of_darkness';
 
@@ -175,11 +176,11 @@ describe('WorldOfDarkness post–Core Awakening quest bank', () => {
     it('chains the second and third Surface Quests pickers on the campsite after the previous one', () => {
         expect(WOD_POST_CORE_QUEST_BANK_2.id).toBe(WOD_POST_CORE_QUEST_BANK_2_ID);
         // Chained through the campsite (which is gated on the previous picker), so the map line runs campsite → picker.
-        expect(WOD_POST_CORE_QUEST_BANK_2.unlockAfterQuestBankId).toBe(WOD_EXAMPLE_QUEST_BANK_ID);
-        expect(WOD_POST_CORE_QUEST_BANK_2.unlockAfterMissionId).toBeUndefined();
+        expect(WOD_POST_CORE_QUEST_BANK_2.unlockAfterMissionId).toBe(CAMPSITE_CH2_FIRST_MISSION_ID);
+        expect(WOD_POST_CORE_QUEST_BANK_2.unlockAfterQuestBankId).toBeUndefined();
         expect(WOD_POST_CORE_QUEST_BANK_2.requiredClears).toBe(2);
         expect(WOD_POST_CORE_QUEST_BANK_2.mapPosition).toEqual({
-            x: WOD_CH2_MAP_X_COL1,
+            x: WOD_CH2_MAP_X_COL2,
             y: WOD_CH2_MAP_Y_ROW0,
         });
         expect(WOD_POST_CORE_QUEST_BANK_2.filters).toEqual(WOD_SURFACE_QUEST_FILTERS);
@@ -187,7 +188,7 @@ describe('WorldOfDarkness post–Core Awakening quest bank', () => {
         expect(WOD_POST_CORE_QUEST_BANK_3.unlockAfterMissionId).toBe('campsite');
         expect(WOD_POST_CORE_QUEST_BANK_3.requiredClears).toBe(3);
         expect(WOD_POST_CORE_QUEST_BANK_3.mapPosition).toEqual({
-            x: WOD_CH2_MAP_X_COL2,
+            x: WOD_CH2_MAP_X_COL3,
             y: WOD_CH2_MAP_Y_ROW1,
         });
         expect(WOD_POST_CORE_QUEST_BANK_3.filters).toEqual(WOD_SURFACE_QUEST_FILTERS);
@@ -195,9 +196,17 @@ describe('WorldOfDarkness post–Core Awakening quest bank', () => {
         const banks = WorldOfDarknessStoryline.questSlotBanks ?? [];
         expect(isQuestSlotBankUnlocked(WOD_POST_CORE_QUEST_BANK_2, afterCore, [], banks)).toBe(false);
         const bank1Cleared = [bankVictory(SWARMLING_SOURCE.id, WOD_EXAMPLE_QUEST_BANK_ID)];
-        // Surface Quests 2 opens as soon as picker 1 is full (no campsite in between).
+        // Surface Quests 2 waits for the campsite after picker 1, even once picker 1 is full.
         expect(
             isQuestSlotBankUnlocked(WOD_POST_CORE_QUEST_BANK_2, afterCore, bank1Cleared, banks),
+        ).toBe(false);
+        expect(
+            isQuestSlotBankUnlocked(
+                WOD_POST_CORE_QUEST_BANK_2,
+                [...afterCore, victoryMission(CAMPSITE_CH2_FIRST_MISSION_ID)],
+                bank1Cleared,
+                banks,
+            ),
         ).toBe(true);
         // Picker 3 still waits for the campsite after picker 2.
         expect(

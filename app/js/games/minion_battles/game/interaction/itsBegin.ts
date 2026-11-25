@@ -68,6 +68,7 @@ export function itsBegin(its: InteractiveTargetingSession, order: BattleOrder, s
     // Clear any leftover state from a previous session.
     Object.keys(its.collectedTargets).forEach((k) => delete its.collectedTargets[k]);
     its.collectedMovementByLabel = {};
+    its._finalMoveResolved = false;
     its._orderPositionalTargets = [];
     its.heldRemoteOrders.clear();
     its._currentLabel = null;
@@ -107,6 +108,7 @@ export function itsBegin(its: InteractiveTargetingSession, order: BattleOrder, s
         startRound: engine.roundNumber,
         beganAtGameTime: engine.gameTime,
         beganAtLocalTime: casterLocalNow(engine, unitId),
+        ...its.previewCastFinalMoveFields(),
     };
 
     engine.setOnParallelBatchResolved(null);
@@ -201,6 +203,7 @@ export function itsBeginResume(its: InteractiveTargetingSession, unitId: string,
     };
     Object.keys(its.collectedTargets).forEach((k) => delete its.collectedTargets[k]);
     its.collectedMovementByLabel = {};
+    its._finalMoveResolved = false;
     its._orderPositionalTargets = [];
     its.heldRemoteOrders.clear();
     its._currentLabel = null;
@@ -233,6 +236,7 @@ export function itsBeginResume(its: InteractiveTargetingSession, unitId: string,
         beganAtGameTime: engine.gameTime,
         beganAtLocalTime: casterLocalNow(engine, unitId),
         resumeCastStartTime: active.startTime,
+        ...its.previewCastFinalMoveFields(),
     };
     engine.setOnParallelBatchResolved(null);
 
@@ -307,6 +311,7 @@ export async function itsReplay(
         ...(its._resumeMode && its._resumeCastStartTime != null
             ? { resumeCastStartTime: its._resumeCastStartTime }
             : {}),
+        ...its.previewCastFinalMoveFields(),
     };
     engine.setOnParallelBatchResolved(null);
 

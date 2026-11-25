@@ -1,10 +1,10 @@
 /**
  * Gravity Shield — wrap an ally in a short-lived crush of compressed space.
  *
- * Point-and-click peel: pick a nearby ally (including yourself) and grant a fat absorb
- * shield that dumps its armour in one round. High starting pool, fast fade — spend it
- * on the hit that is coming now, not as a standing wall. The first attack the shield absorbs
- * returns some Gravity to the caster (ON_BLOCK_SUCCESS fired by the sourced ShieldBuff).
+ * Point-and-click peel: pick a nearby ally (including yourself) and grant a Constant Shield
+ * (`buffs/constantShield.ts`) for one round: it refills to `GRAVITY_SHIELD_FLOOR` after every hit,
+ * so each hit in that round is reduced by that much. The first attack the shield absorbs returns
+ * some Gravity to the caster (ON_BLOCK_SUCCESS fired by the sourced ShieldBuff).
  */
 
 import { AbilityEventType } from '../../../abilities/Ability';
@@ -12,7 +12,7 @@ import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { spawnCasterChargeUpEffect } from '../../../abilities/casterChargeUpVisual';
-import { ShieldBuff } from '../../../buffs/ShieldBuff';
+import { createConstantShield } from '../../../buffs/constantShield';
 import { Effect } from '../../../game/effects/Effect';
 import type { EngineContext } from '../../../game/EngineContext';
 import type { Unit } from '../../../game/units/Unit';
@@ -26,11 +26,11 @@ import {
     GRAVITY_INVERSION_SHOCKWAVE_COLORS,
     GRAVITY_SHIELD_ACTIVE_DURATION,
     GRAVITY_SHIELD_COOLDOWN_DURATION,
-    GRAVITY_SHIELD_DRAIN_PER_SECOND,
     GRAVITY_SHIELD_DURATION_ROUNDS,
+    GRAVITY_SHIELD_DURATION_SECONDS,
     GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND,
+    GRAVITY_SHIELD_FLOOR,
     GRAVITY_SHIELD_GRAVITY_COST,
-    GRAVITY_SHIELD_HP,
     GRAVITY_SHIELD_IMPACT_SHOCKWAVE_SCALE,
     GRAVITY_SHIELD_MAX_RANGE,
     GRAVITY_SHIELD_PREFIRE_TIME,
@@ -112,9 +112,12 @@ export const GravityShieldAbility = defineAbility({
                 if (!targetUnit?.isAlive()) return;
 
                 targetUnit.addBuff(
-                    new ShieldBuff(GRAVITY_SHIELD_HP, GRAVITY_SHIELD_DRAIN_PER_SECOND, 'gravity', 0, {
-                        unitId: ctx.caster.id,
-                        abilityId: CARD_ID,
+                    createConstantShield({
+                        floor: GRAVITY_SHIELD_FLOOR,
+                        seconds: GRAVITY_SHIELD_DURATION_SECONDS,
+                        gameTime: eng.gameTime,
+                        theme: 'gravity',
+                        source: { unitId: ctx.caster.id, abilityId: CARD_ID },
                     }),
                     eng.gameTime,
                     eng.roundNumber,
@@ -161,7 +164,7 @@ export const GravityShieldAbility = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Shield an ally from {${GRAVITY_SHIELD_HP}} damage, draining over {${GRAVITY_SHIELD_DURATION_ROUNDS}} round`,
+            `Give an ally a {Constant Shield} of {${GRAVITY_SHIELD_FLOOR}} for {${GRAVITY_SHIELD_DURATION_ROUNDS}} round`,
             `The first time it absorbs an attack, gain {${GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND}} Gravity`,
         ];
     },

@@ -13,13 +13,11 @@ import { tryDamageOrBlock } from '../../../abilities/blockingHelpers';
 import { Gravity } from '../../../resources/Gravity';
 import type { TeamId } from '../../../game/teams';
 import type { ResolvedTarget } from '../../../game/types';
-import { ROUND_DURATION } from '../../../game/gameConstants';
 import {
-    GRAVITY_SHIELD_DRAIN_PER_SECOND,
-    GRAVITY_SHIELD_DURATION_ROUNDS,
+    GRAVITY_SHIELD_DURATION_SECONDS,
     GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND,
+    GRAVITY_SHIELD_FLOOR,
     GRAVITY_SHIELD_GRAVITY_COST,
-    GRAVITY_SHIELD_HP,
     GRAVITY_SHIELD_PREFIRE_TIME,
 } from '../gravityConstants';
 import { GravityShieldAbility } from './0904Ability';
@@ -127,7 +125,7 @@ function strike(defender: Unit, engine: EngineContext, damage: number): void {
 }
 
 describe('GravityShieldAbility', () => {
-    it('grants the target a gravity-themed ShieldBuff at the starting armour pool', () => {
+    it('grants the target a gravity-themed Constant Shield', () => {
         const caster = makeCaster(GRAVITY_SHIELD_GRAVITY_COST + 5);
         const ally = makeAlly('ally');
         const engine = makeEngine([caster, ally]);
@@ -137,9 +135,10 @@ describe('GravityShieldAbility', () => {
 
         const shield = allyShield(ally);
         expect(shield).toBeDefined();
-        expect(shield?.remainingHp).toBeCloseTo(GRAVITY_SHIELD_HP, 0);
+        expect(shield?.remainingHp).toBe(GRAVITY_SHIELD_FLOOR);
+        expect(shield?.refillFloor).toBe(GRAVITY_SHIELD_FLOOR);
         expect(shield?.theme).toBe('gravity');
-        expect(shield?.drainPerSecond).toBe(GRAVITY_SHIELD_DRAIN_PER_SECOND);
+        expect(shield?.drainPerSecond).toBe(0);
     });
 
     it('refunds Gravity to the caster the first time the shield absorbs an attack, once per shield', () => {
@@ -151,15 +150,16 @@ describe('GravityShieldAbility', () => {
         advanceSimulation([caster, ally], engine, ACTIVE_TICK_ADVANCE);
         expect(gravityOf(caster)).toBe(0);
 
+        const hpBefore = ally.hp;
         strike(ally, engine, 3);
         expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND);
-        expect(ally.hp).toBe(80);
+        expect(ally.hp).toBe(hpBefore - (3 - GRAVITY_SHIELD_FLOOR));
 
         strike(ally, engine, 3);
         expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND);
     });
 
-    it('refunds on a hit that breaks the shield and spills into HP', () => {
+    it('reduces every hit by the floor and refills instead of breaking', () => {
         const caster = makeCaster(GRAVITY_SHIELD_GRAVITY_COST);
         const ally = makeAlly('ally');
         const engine = makeEngine([caster, ally]);
@@ -167,9 +167,12 @@ describe('GravityShieldAbility', () => {
         executeUnitAbility(caster, GravityShieldAbility, targetsFor(ally), engine);
         advanceSimulation([caster, ally], engine, ACTIVE_TICK_ADVANCE);
 
-        strike(ally, engine, GRAVITY_SHIELD_HP + 10);
+        const hpBefore = ally.hp;
+        strike(ally, engine, 10);
+        strike(ally, engine, 10);
+        expect(ally.hp).toBe(hpBefore - 2 * (10 - GRAVITY_SHIELD_FLOOR));
+        expect(allyShield(ally)?.remainingHp).toBe(GRAVITY_SHIELD_FLOOR);
         expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND);
-        expect(ally.hp).toBeLessThan(80);
     });
 
     it('keeps the shield source and spent refund across serialization', () => {
@@ -189,18 +192,16 @@ describe('GravityShieldAbility', () => {
         expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND);
     });
 
-    it('drains an undamaged shield to expired over one round', () => {
+    it('lasts one round, then expires', () => {
         const caster = makeCaster(GRAVITY_SHIELD_GRAVITY_COST + 5);
         const ally = makeAlly('ally');
         const engine = makeEngine([caster, ally]);
 
         executeUnitAbility(caster, GravityShieldAbility, targetsFor(ally), engine);
-        advanceSimulation(
-            [caster, ally],
-            engine,
-            ACTIVE_TICK_ADVANCE + GRAVITY_SHIELD_DURATION_ROUNDS * ROUND_DURATION + 0.05,
-        );
+        advanceSimulation([caster, ally], engine, ACTIVE_TICK_ADVANCE + GRAVITY_SHIELD_DURATION_SECONDS - 0.2);
+        expect(allyShield(ally)).toBeDefined();
 
+        advanceSimulation([caster, ally], engine, 0.3);
         expect(allyShield(ally)).toBeUndefined();
     });
 

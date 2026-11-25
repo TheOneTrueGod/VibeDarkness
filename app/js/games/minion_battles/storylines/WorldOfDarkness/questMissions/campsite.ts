@@ -8,6 +8,7 @@ import { NINJUTSU_DISABLED } from '../../../game/ninjutsu/ninjutsuConfig';
 import {
     WOD_CH2_MAP_X_COL1,
     WOD_CH2_MAP_X_COL2,
+    WOD_CH2_MAP_X_COL3,
     WOD_CH2_MAP_Y_ROW0,
     WOD_CH2_MAP_Y_ROW1,
 } from '../chapter2Map';
@@ -37,6 +38,8 @@ export {
     CAMPSITE_RESEARCH_SLOTS,
 };
 
+/** Campsite between Surface Quests 1 and 2. */
+export const CAMPSITE_CH2_FIRST_MISSION_ID = 'campsite_ch2_first';
 /** Campsite between Surface Quests 2 and 3. */
 export const CAMPSITE_MISSION_ID = 'campsite';
 /** Campsite between Surface Quests 3 and Displacer. */
@@ -129,15 +132,21 @@ export class CampsiteMission extends BaseMissionDef {
     ninjutsuPools = { shadow: NINJUTSU_DISABLED };
 }
 
-/** Chapter 2 row 0 col 2, between Surface Quests 2 and 3. */
-export const CAMPSITE = new CampsiteMission(CAMPSITE_MISSION_ID, {
-    x: WOD_CH2_MAP_X_COL2,
+/** Chapter 2 row 0 col 1, between Surface Quests 1 and 2. */
+export const CAMPSITE_CH2_FIRST = new CampsiteMission(CAMPSITE_CH2_FIRST_MISSION_ID, {
+    x: WOD_CH2_MAP_X_COL1,
     y: WOD_CH2_MAP_Y_ROW0,
 });
 
-/** Chapter 2 row 1 col 1, between Surface Quests 3 and Displacer. */
+/** Chapter 2 row 0 col 3, between Surface Quests 2 and 3. */
+export const CAMPSITE = new CampsiteMission(CAMPSITE_MISSION_ID, {
+    x: WOD_CH2_MAP_X_COL3,
+    y: WOD_CH2_MAP_Y_ROW0,
+});
+
+/** Chapter 2 row 1 col 2, between Surface Quests 3 and Displacer. */
 export const CAMPSITE_2 = new CampsiteMission(CAMPSITE_2_MISSION_ID, {
-    x: WOD_CH2_MAP_X_COL1,
+    x: WOD_CH2_MAP_X_COL2,
     y: WOD_CH2_MAP_Y_ROW1,
 });
 

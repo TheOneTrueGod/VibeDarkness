@@ -240,6 +240,8 @@ export function MissionNode({
 export interface QuestBankNodeProps {
     bank: QuestSlotBank;
     isAdmin: boolean;
+    /** Bank gates are met. Locked banks are dimmed and unclickable for players (admins still open them). */
+    isUnlocked: boolean;
     clears: number;
     finished: boolean;
     inProgress: boolean;
@@ -255,6 +257,7 @@ export interface QuestBankNodeProps {
 export function QuestBankNode({
     bank,
     isAdmin,
+    isUnlocked,
     clears,
     finished,
     inProgress,
@@ -282,26 +285,31 @@ export function QuestBankNode({
                     const glow = '#7c3aed';
 
                     const isBankPinned = bankTooltip?.pinned && bankTooltip.bankId === bank.id;
+                    // A quest already running in a locked bank can still be continued from its picker.
+                    const viewable = isAdmin || isUnlocked || inProgress;
+                    const dimmed = !isUnlocked && !isAdmin;
 
                     return (
                         <g
                             key={nodeId}
                             transform={`translate(${pos.x}, ${pos.y})`}
-                            onClick={() => handleQuestBankClick(bank, pos.x, pos.y)}
-                            onMouseEnter={() => setHoveredId(nodeId)}
-                            onMouseLeave={() => {
+                            onClick={viewable ? () => handleQuestBankClick(bank, pos.x, pos.y) : undefined}
+                            onMouseEnter={viewable ? () => setHoveredId(nodeId) : undefined}
+                            onMouseLeave={viewable ? () => {
                                 setHoveredId((h) => (h === nodeId ? null : h));
                                 setPressedId((p) => (p === nodeId ? null : p));
-                            }}
-                            onMouseDown={() => setPressedId(nodeId)}
-                            onMouseUp={() => setPressedId(null)}
-                            tabIndex={0}
-                            role="button"
+                            } : undefined}
+                            onMouseDown={viewable ? () => setPressedId(nodeId) : undefined}
+                            onMouseUp={viewable ? () => setPressedId(null) : undefined}
+                            tabIndex={viewable ? 0 : undefined}
+                            role={viewable ? 'button' : undefined}
                             data-testid={missionMapQuestBankTestId(bank.id)}
-                            aria-label={`${label} quest bank`}
+                            aria-label={viewable ? `${label} quest bank` : `${label} quest bank (locked)`}
+                            aria-disabled={viewable ? undefined : true}
                             aria-expanded={isBankPinned || undefined}
                             style={{
-                                cursor: 'pointer',
+                                cursor: viewable ? 'pointer' : 'default',
+                                opacity: dimmed ? 0.35 : 1,
                                 outline: 'none',
                             }}
                         >
@@ -326,6 +334,16 @@ export function QuestBankNode({
                                     >
                                         side quest
                                     </text>
+                                )}
+                                {/* Outer ring for locked-but-admin-accessible */}
+                                {isAdmin && !isUnlocked && !bankDisabled && (
+                                    <circle
+                                        r={r + 3}
+                                        fill="none"
+                                        stroke={LOCKED_ADMIN_RING_COLOR}
+                                        strokeWidth={1.5}
+                                        strokeDasharray="4 3"
+                                    />
                                 )}
                                 {isAdmin && bankDisabled && (
                                     <circle

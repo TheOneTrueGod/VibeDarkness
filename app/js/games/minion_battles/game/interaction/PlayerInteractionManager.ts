@@ -3,6 +3,7 @@ import type { Unit } from '../units/Unit';
 import { getAbilityTargets } from '../../abilities/Ability';
 import type { BattleOrder, ResolvedTarget, WaitingForOrders } from '../types';
 import type { BattleSession } from '../BattleSession';
+import { isAtFinalMovePause } from './finalMovePause';
 import type { InteractionTool, PlayerInteractionContext, PlayerInteractionUIState, IPlayerInteractionManager } from './InteractionTool';
 import { DefaultTool } from './tools/DefaultTool';
 import { AbilityTargetingTool } from './tools/AbilityTargetingTool';
@@ -704,6 +705,13 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
                 blockReason,
             });
         };
+        // Move at the final-move pause: keep any move right-clicked there and let the preview play on.
+        // First, so a resumed (missing-pick) preview's final-move pause is not read as a fizzle Pass.
+        if (this.ctx?.session.interactiveTargeting.isActive && isAtFinalMovePause(this.ctx.engine)) {
+            logWait(false, 'final_move');
+            this.ctx.session.interactiveTargeting.resolveFinalMove(this.ctx.session as BattleSession);
+            return;
+        }
         // Pass at a missing-pick decision: end any resume preview (back to the pause), then submit `wait`
         // for the batch. The cast keeps running, enters the select with the pick still missing and fizzles.
         if (this.ctx && this.isAtMissingPickPause()) {

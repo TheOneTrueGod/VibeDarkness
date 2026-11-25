@@ -49,7 +49,10 @@ export const GRAVITY_LOCUS_COOLDOWN_DURATION = 0.55;
 /** How long the deployed field keeps pulsing after the cast (carried by GravityLocusFieldBuff). */
 export const GRAVITY_LOCUS_FIELD_DURATION = 4;
 export const GRAVITY_LOCUS_PULSE_INTERVAL = 0.25;
+/** Push-mode nudge per pulse (px). */
 export const GRAVITY_LOCUS_NUDGE_DISTANCE = 14;
+/** Pull-mode nudge per pulse (px): twice the push nudge. Still stops at the locus center. */
+export const GRAVITY_LOCUS_PULL_NUDGE_DISTANCE = GRAVITY_LOCUS_NUDGE_DISTANCE * 2;
 export const GRAVITY_LOCUS_NUDGE_DURATION = 0.2;
 /** Total damage the field deals to each enemy kept inside it, spread across the field's pulses. */
 export const GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE = 6;
@@ -74,15 +77,15 @@ export const GRAVITY_SHIELD_MAX_RANGE = 160;
 export const GRAVITY_SHIELD_PREFIRE_TIME = 0.3;
 export const GRAVITY_SHIELD_ACTIVE_DURATION = 0.05;
 export const GRAVITY_SHIELD_COOLDOWN_DURATION = 0.45;
-export const GRAVITY_SHIELD_HP = 20;
+/** Constant Shield value: refills to this after every hit, so each hit is reduced by this much. */
+export const GRAVITY_SHIELD_FLOOR = 2;
 export const GRAVITY_SHIELD_DURATION_ROUNDS = 1;
-/** Undamaged shield fades to 0 across GRAVITY_SHIELD_DURATION_ROUNDS of battle time. */
-export const GRAVITY_SHIELD_DRAIN_PER_SECOND =
-    GRAVITY_SHIELD_HP / (GRAVITY_SHIELD_DURATION_ROUNDS * ROUND_DURATION);
-/** Cheap peel: less than the spine abilities' cost of 5. */
-export const GRAVITY_SHIELD_GRAVITY_COST = 3;
+/** The shield lasts this long in world seconds (it never breaks: it refills every hit). */
+export const GRAVITY_SHIELD_DURATION_SECONDS = GRAVITY_SHIELD_DURATION_ROUNDS * ROUND_DURATION;
+/** Cheap peel: far below the spine abilities (Force Push 3, Gravity Locus 5); the first block refunds more than it costs. */
+export const GRAVITY_SHIELD_GRAVITY_COST = 1;
 /** Gravity the caster regains the first time the shield absorbs an attack. */
-export const GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND = 5;
+export const GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND = 4;
 export const GRAVITY_SHIELD_TARGET_LABEL = 'Ally';
 /** Visual scale for the apply-burst shockwave on the shielded ally. */
 export const GRAVITY_SHIELD_IMPACT_SHOCKWAVE_SCALE = 0.55;
@@ -137,7 +140,7 @@ export const FORCE_PUSH_WALL_STUN_DURATION = 1;
  * The shared helper scales this by that unit's tempo. There is no hitstun buff.
  */
 export const FORCE_PUSH_HIT_STOP_SECONDS = 3 * FIXED_DT;
-export const FORCE_PUSH_GRAVITY_COST = 5;
+export const FORCE_PUSH_GRAVITY_COST = 3;
 export const FORCE_PUSH_LEAN_DISTANCE = 12;
 export const FORCE_PUSH_PUNCH_DISTANCE = 16;
 export const FORCE_PUSH_PUNCH_RETURN = 6;
