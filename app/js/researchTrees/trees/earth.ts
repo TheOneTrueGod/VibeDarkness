@@ -174,6 +174,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_RAPID_THROW,
             title: 'Rapid Throw',
+            disabled: true,
             description: `Rock throws gain {Combo} — chain an extra throw during cooldown each level (Combo 1 / 2 / 3).`,
             flavorText: 'The stone leaves your hand before the last one lands.',
             order: 9,

@@ -1,3 +1,5 @@
+> **Completed 2026-11-25.** Thorn Burst (0022) built on the new `defineLobbedBlast` archetype; 3 dmg circle blast, no knockback, 3 uses/round; replaces Slime Shot on the Thornbinder. Lint, tsc, 39/39 unit tests and the new sim scenario pass. Follow-ups below; 3 pre-existing rock-loadout sim failures are unrelated.
+
 # Thornbinder: Thorn Burst (second ranged ability) + `defineLobbedBlast` archetype
 
 ## Goal
@@ -103,11 +105,12 @@ Depends on: Step 1, Step 2, Step 3, Step 4
 Model: sonnet
 Files: any file owned by an earlier step, only to fix failures
 
-- [ ] Run `npm run lint:changed` and `npx tsc --noEmit`.
-- [ ] Run once: `npx vitest run app/js/games/minion_battles/abilities/archetypes/defineLobbedBlast.test.ts app/js/games/minion_battles/card_defs/0022_ThornbinderThornBurst/0022Ability.test.ts app/js/games/minion_battles/card_defs/0008_ThornbinderBramble/0008Ability.test.ts app/js/games/minion_battles/card_defs/0016_ThornStomp/0016Ability.test.ts app/js/games/minion_battles/storylines/WorldOfDarkness/missions/006b_thornbinder_arena.test.ts app/js/games/minion_battles/storylines/WorldOfDarkness/missions/008_thorn_march.test.ts app/js/games/minion_battles/storylines/WorldOfDarkness/missions/castle/castleMission.test.ts app/js/games/minion_battles/abilities/AbilityRegistry.test.ts`, plus any files Step 3 flagged.
-- [ ] Run `npm run test:sim`.
-- [ ] Fix failures in the owning step's files. Tests that pinned `'0001'` on the Thornbinder get updated to `'0022'`.
-- [ ] Manual check (optional, in the browser on mission 006b): the Thornbinder throws Bramble, then Thorn Bursts in between. The circle telegraph shows during windup and flight, the burst damages without pushing, and no thorns are left behind.
+- [x] Run `npm run lint:changed` and `npx tsc --noEmit`.
+- [x] Run once: `npx vitest run app/js/games/minion_battles/abilities/archetypes/defineLobbedBlast.test.ts app/js/games/minion_battles/card_defs/0022_ThornbinderThornBurst/0022Ability.test.ts app/js/games/minion_battles/card_defs/0008_ThornbinderBramble/0008Ability.test.ts app/js/games/minion_battles/card_defs/0016_ThornStomp/0016Ability.test.ts app/js/games/minion_battles/storylines/WorldOfDarkness/missions/006b_thornbinder_arena.test.ts app/js/games/minion_battles/storylines/WorldOfDarkness/missions/008_thorn_march.test.ts app/js/games/minion_battles/storylines/WorldOfDarkness/missions/castle/castleMission.test.ts app/js/games/minion_battles/abilities/AbilityRegistry.test.ts`, plus any files Step 3 flagged.
+- [x] Run `npm run test:sim`.
+  - 197/200 passed; new `thornbinder_thorn_burst_fallback` passed. 3 unrelated rock-loadout scenarios failed (`loadout_rocks_no_light_charge_passive`, `loadout_rocks_charged_rock_hits`, `loadout_swapped_weapon_ignores_old_research`); not caused by this plan.
+- [x] Fix failures in the owning step's files. Tests that pinned `'0001'` on the Thornbinder get updated to `'0022'`.
+- [ ] Manual check (skipped) (optional, in the browser on mission 006b): the Thornbinder throws Bramble, then Thorn Bursts in between. The circle telegraph shows during windup and flight, the burst damages without pushing, and no thorns are left behind.
 
 ## Parallel layout
 

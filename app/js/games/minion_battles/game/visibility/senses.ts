@@ -108,10 +108,10 @@ export const DEFAULT_UNIT_SENSES: Readonly<SenseProfile> = Object.freeze({
     vision: Object.freeze({ range: 8, darknessPenetration: 2, glimpseLit: true }),
 });
 
-/** Player baseline: the default plus hearing 4 tiles. */
+/** Player baseline: the default plus hearing 6 tiles. */
 export const PLAYER_SENSES: Readonly<SenseProfile> = Object.freeze({
     ...DEFAULT_UNIT_SENSES,
-    hearing: Object.freeze({ range: 4 }),
+    hearing: Object.freeze({ range: 6 }),
 });
 
 /** See 3 tiles farther into darkness. */

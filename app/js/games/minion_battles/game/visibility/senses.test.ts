@@ -44,10 +44,10 @@ describe('sense presets', () => {
         expect(senses).toEqual(DEFAULT_UNIT_SENSES);
     });
 
-    it('player units resolve to the player senses (default + hearing 4)', () => {
+    it('player units resolve to the player senses (default + player hearing)', () => {
         const senses = getUnitSenses(makeUnit('player', 'player'));
         expect(senses).toEqual(PLAYER_SENSES);
-        expect(senses.hearing).toEqual({ range: 4 });
+        expect(senses.hearing).toEqual(PLAYER_SENSES.hearing);
         expect(senses.vision).toEqual(DEFAULT_UNIT_SENSES.vision);
     });
 
@@ -78,7 +78,7 @@ describe('mergeSenseGrants', () => {
             { kind: 'vision', range: 12 },
             { kind: 'vision', range: 5 },
         ]);
-        expect(merged.hearing).toEqual({ range: 4 });
+        expect(merged.hearing).toEqual(PLAYER_SENSES.hearing);
         expect(merged.tremorsense).toEqual({ range: 6 });
         expect(merged.vision?.range).toBe(12);
     });
@@ -125,7 +125,7 @@ describe('getUnitSenses sources', () => {
         const senses = getUnitSenses(unit);
         expect(senses.darkvision).toBe(3);
         expect(senses.tremorsense).toEqual({ range: 6 });
-        expect(senses.hearing).toEqual({ range: 4 });
+        expect(senses.hearing).toEqual(PLAYER_SENSES.hearing);
     });
 
     it('a buff grant appears and disappears with the buff', () => {

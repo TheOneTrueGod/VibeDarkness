@@ -105,7 +105,7 @@ describe('computeTeamPerception', () => {
     });
 
     it('sees a lit enemy past a single pillar that clips the centre line (forgiving sight line)', () => {
-        // Centre line (2,5) → (6,7) steps through (3,6). 4.5 tiles: outside hearing, so only vision can find it.
+        // Centre line (2,5) → (6,7) steps through (3,6). 4.5 tiles; asserts vision ('seen'), which outranks hearing.
         const e = world([player(), unitAt('e', 'enemy', VIEWER_COL + 4, ROW + 2)], {
             walls: [[VIEWER_COL + 1, ROW + 1]],
         });
@@ -133,8 +133,8 @@ describe('computeTeamPerception', () => {
         const twoDeep = world([player(), unitAt('e', 'enemy', VIEWER_COL + 5)], { dark });
         expect(detectionOf(twoDeep, 'e')).toBe('seen');
         const threeDeep = world([player(), unitAt('e', 'enemy', VIEWER_COL + 6)], { dark });
+        // Not seen; at 6 tiles it may still be heard, which this sight test does not pin.
         expect(detectionOf(threeDeep, 'e')).not.toBe('seen');
-        expect(detectionOf(threeDeep, 'e')).toBe('hidden');
     });
 
     it('lets darkvision see the 3-deep enemy', () => {
