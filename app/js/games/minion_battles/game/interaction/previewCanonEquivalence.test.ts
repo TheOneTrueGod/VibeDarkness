@@ -4,21 +4,23 @@
  *
  * Lobby 5E0F6B showed that a non-host's *kept* ITS preview timeline can execute an ability
  * differently than a fresh client applying the same finalized wire order canonically — the
- * host paused at a batch the client's kept preview never reached. Step 2 of this plan reverted
- * non-host in-place-with-playahead back to rollback-only specifically because this equivalence
- * was unverified. This file pins a deterministic, per-ability repro of that equivalence:
+ * host paused at a batch the client's kept preview never reached. That drift once forced
+ * non-host playahead into rollback-only commits. docs/plans/its-partial-rewind-to-pause-plane.md
+ * removed that rule (commit modes: in_place / plane / rollback), so this file pins both the
+ * rollback path and the kept (in-place) path as a non-host, per ability:
  *
  *   - "engine A" (canonical): a fresh `GameEngine` restored from the same paused-at-batch mark,
  *     with the finalized order applied directly via `orderMgr.applyOrder` — the path a remote
  *     client runs when it receives the wire order.
  *   - "engine B" (preview): the SAME live session driven through the full ITS flow
- *     (`begin` -> `resolveTarget` -> `commit`). Because the session is non-host and the preview
- *     always advances past the mark tick before all targets are collected, Step 2's rollback-only
- *     rule applies here too — `commit()` restores to the mark and resubmits, so "engine B" is the
- *     ITS-restored-and-resubmitted engine, not the raw kept preview.
+ *     (`begin` -> `resolveTarget` -> `commit`). In `rollback` mode the harness forces a rollback
+ *     (an assumed wait at the mark), so `commit()` restores the mark and resubmits. In `kept`
+ *     mode nothing is dropped, so the commit is `in_place` and "engine B" is the raw kept preview
+ *     timeline (the order is persisted with `skipLocalApply`).
  *
  * Both engines are stepped to their next parallel-order pause and compared: `gameTick`,
  * `waitingForOrders.atTick`, waiter unit ids, and the runtime fingerprint at the common tick.
+ * Kept-mode cases then resume both with the same pass order and compare the following pause too.
  * A case that reveals a genuine divergence is marked `test.fails` per the plan (fix tracked via a
  * `docs/TODO.md` entry) rather than patched here — the deliverable is the pinned repro.
  */
@@ -134,6 +136,8 @@ async function mountSoloSession(isHost = false): Promise<BattleSession> {
     return session;
 }
 
+type EquivalenceCommitPath = 'rollback' | 'kept';
+
 interface EquivalenceCaseSetup {
     abilityId: string;
     /** Attach resources/spawn enemies for the caster; return the ResolvedTarget for each SelectTargetDef label. */
@@ -150,7 +154,10 @@ interface EquivalenceResult {
  * (full ITS begin -> resolveTarget -> commit flow, rollback mode) from it. Returns both engines
  * stepped to their next parallel-order pause, for the caller to compare.
  */
-async function runPreviewCanonEquivalence(setup: EquivalenceCaseSetup): Promise<EquivalenceResult> {
+async function runPreviewCanonEquivalence(
+    setup: EquivalenceCaseSetup,
+    path: EquivalenceCommitPath = 'rollback',
+): Promise<EquivalenceResult> {
     const session = await mountSoloSession();
     const engine = session.getEngine()!;
     const caster = engine.getLocalPlayerUnit()!;
@@ -199,13 +206,15 @@ async function runPreviewCanonEquivalence(setup: EquivalenceCaseSetup): Promise<
     expect(engineASettled).toBe(true);
 
     // --- Engine B: full ITS flow (begin -> resolveTarget -> commit). ---
-    // Non-host + playahead past the mark forces Step 2's rollback-only path, so `commit()` restores
-    // the mark and resubmits — this mock netAdapter delivers that resubmit the way a real non-host
-    // BattleNet.submitOrder does (optimistic local apply via `session.applyRemoteOrders`, see
+    // On the rollback path `commit()` restores the mark and resubmits — this mock netAdapter delivers
+    // that resubmit the way a real non-host BattleNet.submitOrder does (optimistic local apply via `session.applyRemoteOrders`, see
     // BattleNet.ts submitOrder ~line 548-554), so the finalized order actually lands on the engine.
     session.setNetAdapter(stubNetAdapter({
         isOrderSubmitPathAvailable: () => true,
-        submitOrder: vi.fn(async (order: BattleOrder, atTick: number) => {
+        hasDeferredOrderFor: () => false,
+        submitOrder: vi.fn(async (order: BattleOrder, atTick: number, opts?: { skipLocalApply?: boolean }) => {
+            // In-place / plane commits persist with `skipLocalApply`: the engine already ran the turn.
+            if (opts?.skipLocalApply) return;
             const idHash = hashOrderId(session.getLocalPlayerId(), atTick, order);
             session.applyRemoteOrders([{ atTick, order, idHash, playerId: session.getLocalPlayerId() }]);
         }),
@@ -223,18 +232,25 @@ async function runPreviewCanonEquivalence(setup: EquivalenceCaseSetup): Promise<
         its.resolveTarget(label, labelTargets[label]!, session);
     }
 
+    // Rollback path only: an assumed wait at the mark (another player's order belongs at the mark)
+    // forces the rollback commit. The kept path leaves it unset so the commit stays in place.
+    if (path === 'rollback') {
+        its['assumedWaitUnitIds'] = new Set(['peq_remote_unit']);
+        its['assumedRemoteWaitDuringPreview'] = true;
+    }
+
     // Non-host: `freezeItsOnLocalPlayerParallelPause` means the sole local waiter's round-end
     // pause commits for real once the ability naturally finishes (it is not dropped the way a
     // host/solo ally-only preview pause is) — so unlike the host-only ITS fixtures elsewhere in
     // this file, we cannot wait for an intermediate "stop pause with waitingForOrders == null"
     // here. Just require genuine playahead past the mark tick, which is all `wouldCommitInPlace`
-    // needs to force the rollback path; `commit()` restores from `this.mark` regardless of
-    // whatever pause state the live preview has reached by then.
+    // needs; the rollback path restores from `this.mark` regardless of whatever pause state the live
+    // preview has reached by then, and the kept path keeps that timeline as is.
     const ticked = stepUntil(engine, () => engine.gameTick > markTick, 300);
     expect(ticked).toBe(true);
 
-    // Step 2 default: non-host + playahead beyond the mark forces rollback-only commit.
-    expect(its.wouldCommitInPlace(session)).toBe(false);
+    // Non-host playahead no longer forces a rollback by itself: only an assumed wait does.
+    expect(its.getCommitMode(session)).toBe(path === 'rollback' ? 'rollback' : 'in_place');
 
     await its.commit(session);
     const engineB = session.getEngine()!;
@@ -261,6 +277,28 @@ function assertPreviewCanonEquivalence(engineA: GameEngine, engineB: GameEngine)
     expect(engineB.waitingForOrders?.atTick).toBe(engineA.waitingForOrders?.atTick);
     expect(waitersB).toEqual(waitersA);
     expect(fpB).toBe(fpA);
+}
+
+/**
+ * Resume both engines with the same pass order from their first pause and compare the NEXT pause too,
+ * so a kept timeline that formed its first pause differently than canon cannot hide behind a matching
+ * first comparison.
+ */
+function assertEquivalentPastFirstPause(engineA: GameEngine, engineB: GameEngine): void {
+    const firstAtTick = engineA.waitingForOrders!.atTick;
+    const waiters = (engineA.waitingForOrders!.waiters ?? []).map((w) => w.unitId);
+    for (const engine of [engineA, engineB]) {
+        for (const unitId of waiters) {
+            engine.state.orderMgr.applyOrder({ unitId, abilityId: 'wait', targets: [], endTurn: true });
+        }
+        const settled = stepUntil(
+            engine,
+            () => engine.waitingForOrders != null && engine.waitingForOrders.atTick !== firstAtTick,
+            600,
+        );
+        expect(settled).toBe(true);
+    }
+    assertPreviewCanonEquivalence(engineA, engineB);
 }
 
 describe('preview/canon execution equivalence (Step 5)', () => {
@@ -348,6 +386,85 @@ describe('preview/canon execution equivalence (Step 5)', () => {
         });
 
         assertPreviewCanonEquivalence(engineA, engineB);
+
+        engineA.destroy();
+        engineB.destroy();
+    });
+});
+
+describe('preview/canon equivalence — non-host kept (in-place) commit, compared past the first pause', () => {
+    it('PunchNEW (0120): kept non-host commit matches the canonical run, including the next pause', async () => {
+        const { engineA, engineB } = await runPreviewCanonEquivalence(
+            {
+                abilityId: PUNCH_ABILITY_ID,
+                setup: (caster, engine) => {
+                    const enemy = createTargetDummyAtWorld(engine, caster.x + 20, caster.y, {
+                        id: 'peq_kept_punch_enemy',
+                        hp: 100,
+                    });
+                    initializeAbilityRuntimeForUnit(enemy);
+                    engine.addUnit(enemy, 'initialGameSpawn');
+                    return { [PUNCH_TARGET_LABEL]: { type: 'unit', unitId: enemy.id } };
+                },
+            },
+            'kept',
+        );
+
+        assertPreviewCanonEquivalence(engineA, engineB);
+        assertEquivalentPastFirstPause(engineA, engineB);
+
+        engineA.destroy();
+        engineB.destroy();
+    });
+
+    it('Double Punch (0116): kept non-host commit matches the canonical run, including the next pause', async () => {
+        const { engineA, engineB } = await runPreviewCanonEquivalence(
+            {
+                abilityId: DOUBLE_PUNCH_ABILITY_ID,
+                setup: (caster, engine) => {
+                    const e1 = createTargetDummyAtWorld(engine, caster.x + 42, caster.y, {
+                        id: 'peq_kept_dp_enemy_1',
+                        hp: 100,
+                    });
+                    initializeAbilityRuntimeForUnit(e1);
+                    engine.addUnit(e1, 'initialGameSpawn');
+                    const e2 = createTargetDummyAtWorld(engine, caster.x, caster.y + 45, {
+                        id: 'peq_kept_dp_enemy_2',
+                        hp: 100,
+                    });
+                    initializeAbilityRuntimeForUnit(e2);
+                    engine.addUnit(e2, 'initialGameSpawn');
+                    return {
+                        [DOUBLE_PUNCH_TARGET_1_LABEL]: { type: 'unit', unitId: e1.id },
+                        [DOUBLE_PUNCH_TARGET_2_LABEL]: { type: 'unit', unitId: e2.id },
+                    };
+                },
+            },
+            'kept',
+        );
+
+        assertPreviewCanonEquivalence(engineA, engineB);
+        assertEquivalentPastFirstPause(engineA, engineB);
+
+        engineA.destroy();
+        engineB.destroy();
+    });
+
+    it('Digging Claws (0534): kept non-host commit matches the canonical run, including the next pause', async () => {
+        const { engineA, engineB } = await runPreviewCanonEquivalence(
+            {
+                abilityId: DIGGING_CLAWS_ABILITY_ID,
+                setup: (caster, engine) => {
+                    caster.attachResource(new Movement(), engine.eventBus);
+                    const dashTarget = { x: caster.x + 60, y: caster.y };
+                    return { [DIGGING_CLAWS_DASH_LABEL]: { type: 'pixel', position: dashTarget } };
+                },
+            },
+            'kept',
+        );
+
+        assertPreviewCanonEquivalence(engineA, engineB);
+        assertEquivalentPastFirstPause(engineA, engineB);
 
         engineA.destroy();
         engineB.destroy();

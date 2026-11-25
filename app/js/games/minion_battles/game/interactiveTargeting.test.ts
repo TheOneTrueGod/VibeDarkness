@@ -1931,6 +1931,7 @@ describe('commit-time in-place decision (Step 1)', () => {
         session.setNetAdapter(stubNetAdapter({
             isOrderSubmitPathAvailable: () => true,
             submitOrder: vi.fn().mockResolvedValue(undefined),
+            saveSnapshotOnPause: vi.fn().mockResolvedValue(undefined),
             persistCommittedOrder: vi.fn((_order: BattleOrder, _atTick: number, _token?: unknown) => ({ queued: true, landed: Promise.resolve(true) })),
         }));
 
@@ -2209,7 +2210,7 @@ describe('non-host in-place commit (Fix C + Fix B)', () => {
         nonHostSession.destroy();
     });
 
-    it('wouldCommitInPlace is false for non-host playahead when other waiter lacks server proof', async () => {
+    it('non-host playahead past the mark with no dropped pause commits in_place (old non-host rollback rule removed)', async () => {
         const fixture = await mountLightBlastSessionFixture();
         const { session, remoteUnitId } = fixture;
 
@@ -2249,13 +2250,32 @@ describe('non-host in-place commit (Fix C + Fix B)', () => {
             waitingForOrders: mark.waitingForOrders,
         } as ReturnType<BattleSession['getEngine']>);
 
+        expect(its.getCommitMode(nonHostSession)).toBe('in_place');
+        expect(its.wouldCommitInPlace(nonHostSession)).toBe(true);
+
+        // A dropped other-player pause earlier in the playahead turns the same state into a plane commit.
+        its.commitPlane = {
+            gameTick: markTick + 10,
+            snapshot: mark,
+            waiters: [],
+            naturalCompletionUnitIds: [],
+        };
+        its['assumedRemoteWaitDuringPreview'] = true;
+        its.previewRunId = 7;
+        its._playaheadUncertaintyRunId = 7;
+        expect(its.getCommitMode(nonHostSession)).toBe('plane');
         expect(its.wouldCommitInPlace(nonHostSession)).toBe(false);
+
+        // A missing-pick drop first leaves no plane: rollback to the mark.
+        its.commitPlane = null;
+        its.commitPlaneUnavailable = true;
+        expect(its.getCommitMode(nonHostSession)).toBe('rollback');
 
         session.destroy();
         nonHostSession.destroy();
     });
 
-    it('rollback-only: server-confirmed other waiter in mark.orders no longer allows in-place under playahead (was EC110E exception)', async () => {
+    it('non-host: server-confirmed other waiter in mark.orders no longer forces rollback under playahead (was EC110E exception)', async () => {
         const fixture = await mountLightBlastSessionFixture();
         const { session, casterUnitId, remoteUnitId } = fixture;
 
@@ -2290,7 +2310,7 @@ describe('non-host in-place commit (Fix C + Fix B)', () => {
             waitingForOrders: mark.waitingForOrders,
         } as ReturnType<BattleSession['getEngine']>);
 
-        expect(its.wouldCommitInPlace(nonHostSession)).toBe(false);
+        expect(its.getCommitMode(nonHostSession)).toBe('in_place');
 
         session.destroy();
         nonHostSession.destroy();

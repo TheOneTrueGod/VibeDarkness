@@ -22,6 +22,32 @@ import { getCastElapsed } from '../time/actorClock';
 import type { OrderWaiter } from '../types';
 import type { Unit } from '../units/Unit';
 import type { GameEngine } from '../GameEngine';
+import type { ItsCommitPlane, MergedPauseWaiters } from '../interaction/itsCommitPlane';
+
+/**
+ * Extra data for `GameEngine.onItsParallelPauseDecision`. `mergedWaiters` / `coopCancelOwnerIds` are what a
+ * canonical run would form for this pause after the natural-completion merge (see
+ * {@link OrderPauseController.resolveMergedPauseWaiters}); nothing is cancelled to compute them.
+ */
+export interface ItsParallelPauseDecisionInfo {
+    /** Set when the waiters were missing-pick waiters dropped as an automatic pass-and-fizzle. */
+    missingPick?: true;
+    mergedWaiters: OrderWaiter[];
+    coopCancelOwnerIds: string[];
+}
+
+/** Co-op cancels one unit would take when a natural completion merges a pause (see {@link OrderPauseController}). */
+interface CoopCancelPlan {
+    unit: Unit;
+    /** Active abilities inside their co-op cooldown window. */
+    abilityIds: string[];
+    /** The unit's Wait is past its minimum time (co-op cancellable). */
+    cancelWait: boolean;
+}
+
+function compareWaiters(a: OrderWaiter, b: OrderWaiter): number {
+    return a.ownerId !== b.ownerId ? a.ownerId.localeCompare(b.ownerId) : a.unitId.localeCompare(b.unitId);
+}
 
 export class OrderPauseController {
     /**
@@ -48,6 +74,188 @@ export class OrderPauseController {
 
     clearDroppedItsPreviewPause(): void {
         this.droppedItsPreviewPause = null;
+    }
+
+    /**
+     * Remember a parallel pause the ITS preview dropped this tick (pre-merge waiters). A second drop on the
+     * same tick joins the first, so the saved pause is the one a canonical run would have formed.
+     */
+    private recordDroppedItsPreviewPause(waiters: readonly OrderWaiter[], naturalCompletionUnitIds: readonly string[]): void {
+        const { engine } = this;
+        const earlier = this.droppedItsPreviewPause;
+        if (earlier == null || earlier.gameTick !== engine.gameTick) {
+            this.droppedItsPreviewPause = {
+                gameTick: engine.gameTick,
+                waiters: [...waiters],
+                naturalCompletionUnitIds: [...naturalCompletionUnitIds],
+            };
+            return;
+        }
+        const merged = [...earlier.waiters];
+        for (const w of waiters) {
+            if (!merged.some((m) => m.unitId === w.unitId)) merged.push(w);
+        }
+        merged.sort(compareWaiters);
+        this.droppedItsPreviewPause = {
+            gameTick: engine.gameTick,
+            waiters: merged,
+            naturalCompletionUnitIds: [...new Set([...earlier.naturalCompletionUnitIds, ...naturalCompletionUnitIds])],
+        };
+    }
+
+    /**
+     * Tick tail, after {@link commitDeferredOrderPauseAfterCompletedTick} formed no pause: when the preview dropped
+     * a pause this tick, offer it as an ITS commit plane. The snapshot is only taken if the callback asks for it,
+     * so repeated drops of the same idle waiters stay cheap.
+     */
+    offerItsCommitPlaneCandidateAfterTick(): void {
+        const { engine } = this;
+        const cb = engine.onItsCommitPlaneCandidate;
+        const dropped = this.droppedItsPreviewPause;
+        if (cb == null || dropped == null || dropped.gameTick !== engine.gameTick) return;
+        if (!engine.isSequentialTargetingPreview) return;
+        cb({
+            gameTick: dropped.gameTick,
+            waiters: dropped.waiters.map((w) => ({ ...w })),
+            naturalCompletionUnitIds: [...dropped.naturalCompletionUnitIds],
+            takeSnapshot: () => engine.takeItsCommitPlaneSnapshot(),
+        });
+    }
+
+    /**
+     * The waiters a pause of `waiters` would end with after the natural-completion merge, and the owners whose
+     * units the co-op cancel would hit, computed without cancelling anything. Same rules as
+     * {@link commitDeferredOrderPauseAfterCompletedTick}, which shares the planning code below.
+     *
+     * Prediction: a unit the co-op cancel would hit is checked as if its cancelled casts (and Wait) were gone.
+     * Side effects of a real cancel (for example an on-cancel buff) are not simulated.
+     */
+    resolveMergedPauseWaiters(waiters: OrderWaiter[], naturalCompletionUnitIds: readonly string[]): MergedPauseWaiters {
+        const triggerTeamIds = this.naturalMergeTriggerTeamIds(waiters, naturalCompletionUnitIds);
+        if (triggerTeamIds == null) {
+            return { waiters: [...waiters], coopCancelOwnerIds: [] };
+        }
+        const waiterUnitIds = new Set(waiters.map((w) => w.unitId));
+        const plans = new Map<string, CoopCancelPlan>();
+        for (const unit of this.engine.units) {
+            const plan = this.planCoopCancelForUnit(unit, waiterUnitIds, triggerTeamIds);
+            if (plan) plans.set(unit.id, plan);
+        }
+        const owners = new Set<string>();
+        for (const plan of plans.values()) owners.add(plan.unit.ownerId);
+        const { orderMgr } = this.engine.state;
+        const merged = this.collectMergedWaiters(waiters, (unit) => {
+            const plan = plans.get(unit.id);
+            return plan == null
+                ? orderMgr.shouldPauseForOrders(unit)
+                : this.withCoopCancelPredicted(plan, () => orderMgr.shouldPauseForOrders(unit));
+        });
+        return { waiters: merged, coopCancelOwnerIds: [...owners].sort() };
+    }
+
+    /**
+     * Team ids whose natural completion triggers the merge (co-op cancel + extra idle waiters), or null when
+     * no merge runs: no waiter completed naturally, or the pause is mid-cast (conditional cancel, reaction,
+     * missing pick), which is never a natural completion.
+     */
+    private naturalMergeTriggerTeamIds(
+        waiters: readonly OrderWaiter[],
+        naturalCompletionUnitIds: readonly string[],
+    ): Set<string> | null {
+        if (this.waitersIncludeConditionalCancelPause(waiters) || this.waitersIncludeMissingPickPause(waiters)) {
+            return null;
+        }
+        const naturalSet = new Set(naturalCompletionUnitIds);
+        let hadNaturalWaiter = false;
+        const triggerTeamIds = new Set<string>();
+        for (const w of waiters) {
+            if (!naturalSet.has(w.unitId)) continue;
+            hadNaturalWaiter = true;
+            const u = this.engine.getUnit(w.unitId);
+            if (u) triggerTeamIds.add(u.teamId);
+        }
+        return hadNaturalWaiter ? triggerTeamIds : null;
+    }
+
+    /** Co-op cancels `unit` would take in a natural-completion merge, or null when it takes none. */
+    private planCoopCancelForUnit(
+        unit: Unit,
+        waiterUnitIds: ReadonlySet<string>,
+        triggerTeamIds: ReadonlySet<string>,
+    ): CoopCancelPlan | null {
+        const { engine } = this;
+        if (!unit.active || !unit.isAlive()) return null;
+        if (!unit.isPlayerControlled()) return null;
+        if (waiterUnitIds.has(unit.id)) return null;
+        if (!triggerTeamIds.has(unit.teamId)) return null;
+        const abilityIds: string[] = [];
+        for (const active of unit.activeAbilities) {
+            const ability = getAbility(active.abilityId);
+            if (!ability) continue;
+            const entries = resolveAbilityTimingEntries(ability, unit, engine);
+            const intervals = normalizeAbilityTimingsToIntervals(entries);
+            const elapsed = Math.max(0, getCastElapsed(unit, active, engine));
+            if (elapsedIsInCoopCooldown(elapsed, intervals)) abilityIds.push(active.abilityId);
+        }
+        // Wait action coop cancel: if the unit is past its min wait time it is in the
+        // coop-cancellable window (last 1 s of the 1.5–2.5 s wait duration).
+        const cancelWait =
+            unit.isInWaitLockout() && unit.waitMinEndTime !== null && engine.gameTime >= unit.waitMinEndTime;
+        return abilityIds.length > 0 || cancelWait ? { unit, abilityIds, cancelWait } : null;
+    }
+
+    /** Apply a co-op cancel plan for real (canonical pause formation). */
+    private applyCoopCancel(plan: CoopCancelPlan): void {
+        const { unit } = plan;
+        for (const abilityId of plan.abilityIds) {
+            this.engine.cancelActiveAbility(unit.id, abilityId);
+        }
+        if (plan.cancelWait) {
+            unit.waitMinEndTime = null;
+            unit.waitMaxEndTime = null;
+            unit.waitAbilityMode = null;
+        }
+    }
+
+    /**
+     * Run `fn` with the plan's casts and Wait temporarily removed from the unit (restored afterwards, no events),
+     * so order-owing checks see the unit as a real cancel would leave it.
+     */
+    private withCoopCancelPredicted<T>(plan: CoopCancelPlan, fn: () => T): T {
+        const { unit } = plan;
+        const savedAbilities = unit.activeAbilities;
+        const savedWaitMin = unit.waitMinEndTime;
+        const savedWaitMax = unit.waitMaxEndTime;
+        const savedWaitMode = unit.waitAbilityMode;
+        const cancelled = new Set(plan.abilityIds);
+        unit.activeAbilities = savedAbilities.filter((a) => !cancelled.has(a.abilityId));
+        if (plan.cancelWait) {
+            unit.waitMinEndTime = null;
+            unit.waitMaxEndTime = null;
+            unit.waitAbilityMode = null;
+        }
+        try {
+            return fn();
+        } finally {
+            unit.activeAbilities = savedAbilities;
+            unit.waitMinEndTime = savedWaitMin;
+            unit.waitMaxEndTime = savedWaitMax;
+            unit.waitAbilityMode = savedWaitMode;
+        }
+    }
+
+    /** `waiters` plus every other unit that owes an order (`owesOrder`), sorted by owner then unit. */
+    private collectMergedWaiters(waiters: readonly OrderWaiter[], owesOrder: (unit: Unit) => boolean): OrderWaiter[] {
+        const mergedIds = new Set(waiters.map((w) => w.unitId));
+        const merged: OrderWaiter[] = [...waiters];
+        for (const unit of this.engine.units) {
+            if (!unit.active || !unit.isAlive()) continue;
+            if (mergedIds.has(unit.id)) continue;
+            if (!owesOrder(unit)) continue;
+            mergedIds.add(unit.id);
+            merged.push({ unitId: unit.id, ownerId: unit.ownerId });
+        }
+        return merged.sort(compareWaiters);
     }
 
     /** True when any parallel-order waiter is owned by {@link localPlayerId}. */
@@ -104,7 +312,12 @@ export class OrderPauseController {
                         delete cast.awaitingPickLabel;
                     }
                 }
-                engine.onItsParallelPauseDecision?.('drop', missingPickWaiters, engine.gameTick, { missingPick: true });
+                // Mid-cast pause: never merged, so the merged list is the waiters themselves.
+                engine.onItsParallelPauseDecision?.('drop', missingPickWaiters, engine.gameTick, {
+                    missingPick: true,
+                    mergedWaiters: [...missingPickWaiters],
+                    coopCancelOwnerIds: [],
+                });
                 const remaining = engine.deferredOrderPause.waiters.filter(
                     (w) => !missingPickWaiters.some((m) => m.unitId === w.unitId),
                 );
@@ -120,90 +333,54 @@ export class OrderPauseController {
         // Interactive targeting preview: ally-only pauses are always dropped so SelectTargetDef
         // intervals can run. On non-host (`freezeItsOnLocalPlayerParallelPause`), pauses that include
         // the local player must freeze (lobby 39E984) — otherwise the sim runs past the host's order
-        // batch and deadlocks on submit. Host/solo keep legacy ITS playahead.
+        // batch and deadlocks on submit. Host/solo keep legacy ITS playahead. The freeze test uses the
+        // merged waiters: a pause that starts as [host's unit] can grow to include the local player's idle
+        // unit (lobby 5E0F6B), and canon forms it with both.
         // Conditional cancel still commits the parallel pause; ITS session ends at commit() after Done.
-        if (engine.isSequentialTargetingPreview && !isConditionalCancelPause) {
-            const freezeLocal =
-                engine.freezeItsOnLocalPlayerParallelPause &&
-                this.deferredPauseIncludesLocalPlayer(previewWaiters);
-            if (!freezeLocal) {
-                engine.onItsParallelPauseDecision?.('drop', previewWaiters, engine.gameTick);
+        if (engine.isSequentialTargetingPreview) {
+            const merged = this.resolveMergedPauseWaiters(
+                previewWaiters,
+                engine.deferredOrderPause.naturalCompletionUnitIds,
+            );
+            const info = { mergedWaiters: merged.waiters, coopCancelOwnerIds: merged.coopCancelOwnerIds };
+            const freeze =
+                isConditionalCancelPause
+                || (engine.freezeItsOnLocalPlayerParallelPause && this.deferredPauseIncludesLocalPlayer(merged.waiters));
+            if (!freeze) {
+                engine.onItsParallelPauseDecision?.('drop', previewWaiters, engine.gameTick, info);
+                this.recordDroppedItsPreviewPause(previewWaiters, engine.deferredOrderPause.naturalCompletionUnitIds);
                 engine.deferredOrderPause = null;
                 return false;
             }
-            engine.onItsParallelPauseDecision?.('freeze', previewWaiters, engine.gameTick);
-        } else if (engine.isSequentialTargetingPreview && isConditionalCancelPause) {
-            engine.onItsParallelPauseDecision?.('freeze', previewWaiters, engine.gameTick);
+            engine.onItsParallelPauseDecision?.('freeze', previewWaiters, engine.gameTick, info);
         }
         const { waiters: initialWaiters, naturalCompletionUnitIds } = engine.deferredOrderPause;
         engine.deferredOrderPause = null;
         const atTick = engine.gameTick + 1;
 
-        const naturalSet = new Set(naturalCompletionUnitIds);
-        // Conditional cancel is not a natural completion — suppress coop cancel to avoid
-        // unrelated team-ability interruptions during a single-unit decision.
-        // A missing-pick pause is likewise not a natural completion.
-        const isMidCastPause = isConditionalCancelPause || this.waitersIncludeMissingPickPause(initialWaiters);
-        const hadNaturalWaiter = !isMidCastPause && initialWaiters.some((w) => naturalSet.has(w.unitId));
+        // Conditional cancel and missing-pick pauses are not natural completions: no co-op cancel, no merge
+        // (avoids unrelated team-ability interruptions during a single-unit decision).
+        const triggerTeamIds = this.naturalMergeTriggerTeamIds(initialWaiters, naturalCompletionUnitIds);
 
         let teamworkCancelledOwnerIds: string[] | undefined;
         let waiters = [...initialWaiters];
 
-        if (hadNaturalWaiter) {
+        if (triggerTeamIds != null) {
             const initialWaiterUnitIds = new Set(initialWaiters.map((w) => w.unitId));
-            const triggerTeamIds = new Set<string>();
-            for (const w of initialWaiters) {
-                if (!naturalSet.has(w.unitId)) continue;
-                const u = engine.getUnit(w.unitId);
-                if (u) triggerTeamIds.add(u.teamId);
-            }
-
             const cancelledOwners = new Set<string>();
             for (const unit of engine.units) {
-                if (!unit.active || !unit.isAlive()) continue;
-                if (!unit.isPlayerControlled()) continue;
-                if (initialWaiterUnitIds.has(unit.id)) continue;
-                if (!triggerTeamIds.has(unit.teamId)) continue;
-                for (const active of [...unit.activeAbilities]) {
-                    const ability = getAbility(active.abilityId);
-                    if (!ability) continue;
-                    const entries = resolveAbilityTimingEntries(ability, unit, engine);
-                    const intervals = normalizeAbilityTimingsToIntervals(entries);
-                    const elapsed = Math.max(0, getCastElapsed(unit, active, engine));
-                    if (elapsedIsInCoopCooldown(elapsed, intervals)) {
-                        engine.cancelActiveAbility(unit.id, active.abilityId);
-                        cancelledOwners.add(unit.ownerId);
-                    }
-                }
-                // Wait action coop cancel: if the unit is past its min wait time it is in the
-                // coop-cancellable window (last 1 s of the 1.5–2.5 s wait duration).
-                if (unit.isInWaitLockout() && unit.waitMinEndTime !== null && engine.gameTime >= unit.waitMinEndTime) {
-                    unit.waitMinEndTime = null;
-                    unit.waitMaxEndTime = null;
-                    unit.waitAbilityMode = null;
-                    cancelledOwners.add(unit.ownerId);
-                }
+                const plan = this.planCoopCancelForUnit(unit, initialWaiterUnitIds, triggerTeamIds);
+                if (plan == null) continue;
+                this.applyCoopCancel(plan);
+                cancelledOwners.add(unit.ownerId);
             }
 
             if (cancelledOwners.size > 0) {
                 teamworkCancelledOwnerIds = [...cancelledOwners].sort();
             }
 
-            const mergedIds = new Set(waiters.map((w) => w.unitId));
-            const extras: OrderWaiter[] = [];
-            for (const unit of engine.units) {
-                if (!unit.active || !unit.isAlive()) continue;
-                if (!engine.state.orderMgr.shouldPauseForOrders(unit)) continue;
-                if (mergedIds.has(unit.id)) continue;
-                mergedIds.add(unit.id);
-                extras.push({ unitId: unit.id, ownerId: unit.ownerId });
-            }
-            extras.sort((a, b) =>
-                a.ownerId !== b.ownerId ? a.ownerId.localeCompare(b.ownerId) : a.unitId.localeCompare(b.unitId),
-            );
-            waiters = [...waiters, ...extras].sort((a, b) =>
-                a.ownerId !== b.ownerId ? a.ownerId.localeCompare(b.ownerId) : a.unitId.localeCompare(b.unitId),
-            );
+            // Same merge as resolveMergedPauseWaiters, on the state the real cancels left.
+            waiters = this.collectMergedWaiters(initialWaiters, (unit) => engine.state.orderMgr.shouldPauseForOrders(unit));
         }
 
         // Every plane gets a deterministic id from its tick and the per-battle counter.
@@ -252,9 +429,39 @@ export class OrderPauseController {
             return false;
         }
         engine.state.levelEventManager.runVictoryChecks();
-        engine.deferredOrderPause = {
-            waiters: dropped.waiters,
-            naturalCompletionUnitIds: dropped.naturalCompletionUnitIds,
+        return this.formSavedParallelPause(dropped);
+    }
+
+    /**
+     * ITS plane commit: the engine was just restored from `plane.snapshot` (end of the tick the preview first
+     * dropped a pause) and is no longer previewing. Form that pause exactly as a canonical run would.
+     *
+     * `fromJSON` infers a legacy pause from idle player units when a snapshot has none; a plane snapshot never
+     * has one, so an inferred pause is discarded here and the real one (merge, co-op cancels, `planeId`) formed.
+     *
+     * @returns true when a parallel order pause was committed.
+     */
+    formItsCommitPlanePause(plane: ItsCommitPlane): boolean {
+        const { engine } = this;
+        if (engine.isSequentialTargetingPreview) return false;
+        if (engine.gameTick !== plane.gameTick) return false;
+        if (engine.waitingForOrders != null && engine.waitingForOrders.planeId === undefined && plane.snapshot.waitingForOrders == null) {
+            engine.waitingForOrders = null;
+            engine.isPaused = false;
+        }
+        if (engine.waitingForOrders != null || engine.deferredOrderPause != null) return false;
+        engine.state.levelEventManager.runVictoryChecks();
+        return this.formSavedParallelPause({
+            waiters: plane.waiters.map((w) => ({ ...w })),
+            naturalCompletionUnitIds: plane.naturalCompletionUnitIds,
+        });
+    }
+
+    /** Form a saved (dropped) parallel pause through the canonical commit path (merge, co-op cancels, callbacks). */
+    private formSavedParallelPause(saved: { waiters: OrderWaiter[]; naturalCompletionUnitIds: readonly string[] }): boolean {
+        this.engine.deferredOrderPause = {
+            waiters: saved.waiters,
+            naturalCompletionUnitIds: saved.naturalCompletionUnitIds,
         };
         return this.commitDeferredOrderPauseAfterCompletedTick();
     }
@@ -355,12 +562,17 @@ export class OrderPauseController {
         if (engine.waitingForOrders == null) {
             const waiters = engine.state.orderMgr.collectParallelWaiters();
             // During ITS: host/solo ignore all parallel pauses (legacy playahead). Non-host only
-            // schedules pauses that include the local player (see commitDeferredOrderPause…).
+            // schedules pauses whose merged waiters include the local player (see commitDeferredOrderPause…).
+            // The merge only does work on a natural-completion tick, so repeated idle drops stay cheap.
+            const merged =
+                waiters.length > 0 && engine.isSequentialTargetingPreview
+                    ? this.resolveMergedPauseWaiters(waiters, [...engine.naturalAbilityCompletionUnitIdsThisTick])
+                    : null;
             const schedulePause =
                 waiters.length > 0 &&
-                (!engine.isSequentialTargetingPreview ||
+                (merged == null ||
                     (engine.freezeItsOnLocalPlayerParallelPause &&
-                        this.deferredPauseIncludesLocalPlayer(waiters)));
+                        this.deferredPauseIncludesLocalPlayer(merged.waiters)));
             if (schedulePause) {
                 engine.state.levelEventManager.runVictoryChecks();
                 // A mid-cast request made earlier this tick (conditional cancel, missing pick) already
@@ -394,18 +606,16 @@ export class OrderPauseController {
                 }
                 engine.naturalAbilityCompletionUnitIdsThisTick.clear();
             } else if (
-                waiters.length > 0
-                && engine.isSequentialTargetingPreview
+                merged != null
                 && !this.waitersIncludeConditionalCancelPause(waiters)
             ) {
                 // Host/solo (and non-host ally-only): parallel pause would have formed but ITS
                 // playahead skips scheduling it — same observability hook as drop in commitDeferred.
-                engine.onItsParallelPauseDecision?.('drop', waiters, engine.gameTick);
-                this.droppedItsPreviewPause = {
-                    gameTick: engine.gameTick,
-                    waiters,
-                    naturalCompletionUnitIds: [...engine.naturalAbilityCompletionUnitIdsThisTick],
-                };
+                engine.onItsParallelPauseDecision?.('drop', waiters, engine.gameTick, {
+                    mergedWaiters: merged.waiters,
+                    coopCancelOwnerIds: merged.coopCancelOwnerIds,
+                });
+                this.recordDroppedItsPreviewPause(waiters, [...engine.naturalAbilityCompletionUnitIdsThisTick]);
             }
         }
     }

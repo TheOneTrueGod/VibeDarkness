@@ -4,6 +4,7 @@ import type { ResolvedTarget } from '../types';
 import type { KnockbackSource } from '../units/unitTypes';
 import type { EndedEarlyPreviewStop } from './isITSPreviewComplete';
 import { STUCK_PAUSE_PLANE_DESYNC_MESSAGE } from '../battlenet/constants';
+import type { ItsCommitMode } from './itsCommitPlane';
 
 /** User-initiated ITS control (UI buttons or AUTO_END_TURN). */
 export type ItsActionSource =
@@ -36,6 +37,7 @@ export type ItsEndOutcome = 'submitted' | 'rejected' | 'cancelled';
 export type ItsEndDetail =
     | 'rollback'
     | 'in_place'
+    | 'plane'
     | 'stale_batch'
     | 'submit_failed'
     | 'persist_failed'
@@ -330,7 +332,7 @@ export function logItsPreviewEnded(
     snapshot: ItsLogSnapshot,
     outcome: ItsEndOutcome,
     detail: ItsEndDetail,
-    extra: Record<string, unknown> = {},
+    extra: Record<string, unknown> & { commitMode?: ItsCommitMode } = {},
 ): void {
     session.postBattleSyncLobbyLog(
         'ITS: preview ended',

@@ -34,10 +34,13 @@ import {
 import {
     type HeldRemoteOrder,
     type MovementReInput,
+    applyCollectedMovementToCast,
+    applyCollectedPickToCast,
     buildPositionalTargetsFromLabels,
     buildTargetsByLabelFromPositional,
 } from './itsOrderBuilders';
 import { itsBegin, itsBeginResume, itsReplay } from './itsBegin';
+import type { ItsCommitMode, ItsCommitPlane, ItsCommitPlaneCandidate } from './itsCommitPlane';
 import { itsCommitImpl, itsRestoreToMark } from './itsCommit';
 
 export {
@@ -46,6 +49,9 @@ export {
     isPurePassOrder,
     buildPositionalTargetsFromLabels,
     buildFinalizedSequentialTargetingOrder,
+    applyCollectedPickToCast,
+    applyCollectedMovementToCast,
+    finalizePlaneSnapshot,
 } from './itsOrderBuilders';
 
 export class InteractiveTargetingSession {
@@ -104,9 +110,23 @@ export class InteractiveTargetingSession {
     assumedWaitUnitIds: Set<string> = new Set();
     /**
      * True when another player's orders could invalidate the preview timeline (assumed wait at
-     * begin/replay, or a parallel pause involving another player during playahead). Forces rollback.
+     * begin/replay, or a dropped parallel pause involving another player during playahead; a freeze at a
+     * real pause does not count). Forces rollback unless a commit plane was captured.
      */
     assumedRemoteWaitDuringPreview = false;
+    /**
+     * `previewRunId` of the run whose playahead (a dropped pause involving another player) set
+     * {@link assumedRemoteWaitDuringPreview}. When the flag is set and this does not match the current run, the
+     * flag came from an assumed wait at begin / Replay (or a stale run), which always rolls back to the mark.
+     */
+    _playaheadUncertaintyRunId: number | null = null;
+    /**
+     * Earliest dropped parallel pause of this preview (the plane a commit can rewind to instead of the mark).
+     * Null until the first candidate is kept; cleared at begin / Replay / `_clearActive`.
+     */
+    commitPlane: ItsCommitPlane | null = null;
+    /** True when a dropped pause (missing-pick) left no clean plane snapshot, so commit rolls back to the mark. */
+    commitPlaneUnavailable = false;
     /** True while a commit is running (guards re-entry from concurrent commit triggers). */
     _commitInFlight = false;
     /** The runId of the current preview (set when entering preview, cleared when exiting). Owned by this ITS. */
@@ -140,6 +160,8 @@ export class InteractiveTargetingSession {
             markBatchAtTick: this.mark?.waitingForOrders?.atTick ?? null,
             previewOrderQueued: this._previewOrderQueued,
             assumedRemoteWait: this.assumedRemoteWaitDuringPreview,
+            commitPlaneTick: this.commitPlane?.gameTick ?? null,
+            commitPlaneUnavailable: this.commitPlaneUnavailable,
             heldRemoteCount: this.heldRemoteOrders.size,
             commitInFlight: this._commitInFlight,
             lastRestore:
@@ -254,12 +276,23 @@ export class InteractiveTargetingSession {
     }
 
     /**
-     * True when this preview skipped another player's real order (assumed pass at begin,
-     * dropped their later parallel pause, or held a remote row). Combo / Entombed follow-up
-     * must not submit on this timeline — Done / Auto End commits throw 1 only (rollback).
+     * True when a commit now could not keep this preview's timeline, so a Combo / Entombed follow-up
+     * must not chain on it: Done / Auto End commit throw 1 only, and the follow-up comes on the real
+     * pause after that commit. The session-free part of {@link getCommitMode}'s "not in_place" rules:
+     * - an assumed pass, or another player's dropped pause (`assumedRemoteWaitDuringPreview`);
+     * - a held remote row;
+     * - a commit plane, i.e. a skipped pause before this window: the real timeline stops there first
+     *   (even one with only local waiters, which leaves the flag unset);
+     * - a missing-pick drop (`commitPlaneUnavailable`).
+     * A non-host freeze at a real pause sets none of these, so a combo there chains in place.
      */
     shouldForceItsCommitAtComboWindow(): boolean {
-        return this._isActive && (this.assumedRemoteWaitDuringPreview || this.heldRemoteOrders.size > 0);
+        return this._isActive && (
+            this.assumedRemoteWaitDuringPreview
+            || this.heldRemoteOrders.size > 0
+            || this.commitPlane != null
+            || this.commitPlaneUnavailable
+        );
     }
 
     /**
@@ -272,7 +305,19 @@ export class InteractiveTargetingSession {
             return false;
         }
         this.assumedRemoteWaitDuringPreview = true;
+        this._playaheadUncertaintyRunId = this.previewRunId;
         return true;
+    }
+
+    /**
+     * True when the uncertainty flag (if set) came from this run's playahead, not from an assumed wait at
+     * begin / Replay. Begin records its assumed waits in {@link assumedWaitUnitIds}; Replay sets the flag
+     * directly, so a flag without this run's playahead tag is treated as an assumed wait.
+     */
+    private _hasAssumedWaitAtMark(): boolean {
+        if (this.assumedWaitUnitIds.size > 0) return true;
+        if (!this.assumedRemoteWaitDuringPreview) return false;
+        return this.previewRunId == null || this._playaheadUncertaintyRunId !== this.previewRunId;
     }
 
     setCurrentLabel(label: string | null): void {
@@ -382,22 +427,7 @@ export class InteractiveTargetingSession {
         } else if (caster) {
                 const active = caster.activeAbilities.find((a) => a.abilityId === this._abilityId);
                 if (active) {
-                    // Keep active.targets in sync with lock-ons + aim pixel so MeleeAttack.onSetup
-                    // reads the same list the player locked during targeting (not just the label).
-                    if (this._orderPositionalTargets.length > 0) {
-                        active.targets = this._orderPositionalTargets.map((t) => ({ ...t }));
-                    }
-                    if (!active.targetsByLabel) active.targetsByLabel = {};
-                    const primaryIdx = active.targets.findIndex(
-                        (t) => t.type === target.type
-                            && (t.type === 'unit'
-                                ? t.unitId === (target as { unitId?: string }).unitId
-                                : t.position?.x === (target as { position?: { x: number } }).position?.x
-                                    && t.position?.y === (target as { position?: { y: number } }).position?.y),
-                    );
-                    active.targetsByLabel[label] = primaryIdx >= 0
-                        ? active.targets[primaryIdx]!
-                        : target;
+                    applyCollectedPickToCast(active, label, target, this._orderPositionalTargets);
                 }
         }
 
@@ -438,8 +468,7 @@ export class InteractiveTargetingSession {
         if (!caster) return;
         const active = caster.activeAbilities.find((a) => a.abilityId === this._abilityId);
         if (active) {
-            if (!active.movementByLabel) active.movementByLabel = {};
-            active.movementByLabel[label] = { ...payload };
+            applyCollectedMovementToCast(active, label, payload);
         }
 
         // Ghost path for PreviewRenderer (deferred lunge pauses have no active cast yet).
@@ -502,33 +531,43 @@ export class InteractiveTargetingSession {
     }
 
     /**
-     * Read-only commit-time predicate: in-place when preview did not depend on another player's
-     * orders (no assumed waits, no other-player parallel pause during playahead), no held remote
-     * rows exist, and a persistence path is available (non-host playahead past mark still forces
-     * rollback-only).
+     * Read-only commit-time predicate (same rules for host and non-host):
+     * - `rollback` (restore the mark): assumed wait at begin / Replay, a dropped missing-pick pause came first
+     *   (no plane), a held remote row at a tick other than the plane's batch tick (`plane.gameTick + 1`), another
+     *   player's pause dropped with no plane captured, or no persistence path.
+     * - `plane` (restore the commit plane): a plane was captured and the preview played past its tick, or held
+     *   remote rows wait at the plane's batch tick.
+     * - `in_place` (keep the preview timeline): no plane, or the plane is on the stop tick (the in-place commit
+     *   forms that dropped pause itself).
      */
-    wouldCommitInPlace(session: BattleSession): boolean {
-        if (!this.mark || !this._unitId) return false;
+    getCommitMode(session: BattleSession): ItsCommitMode {
+        if (!this.mark || !this._unitId) return 'rollback';
+        if (!this.mark.waitingForOrders) return 'rollback';
+        if (!session.isInPlaceCommitPersistenceAvailable()) return 'rollback';
+        if (this._hasAssumedWaitAtMark()) return 'rollback';
+        if (this.commitPlaneUnavailable) return 'rollback';
 
-        if (this.assumedRemoteWaitDuringPreview) return false;
-
-        const batch = this.mark.waitingForOrders;
-        if (!batch) return false;
-
-        const engine = session.getEngine();
-        const markTick = typeof this.mark.gameTick === 'number' ? this.mark.gameTick : 0;
-        if (engine != null && !session.isHost() && engine.gameTick > markTick) {
-            // Rollback-only until preview/canon execution equivalence is verified per-ability
-            // (lobby 5E0F6B — kept preview timeline diverged from the host's canonical run of
-            // the same order); see Step 5 equivalence tests before re-enabling.
-            return false;
+        const plane = this.commitPlane;
+        const planeBatchTick = plane != null ? plane.gameTick + 1 : null;
+        for (const row of this.heldRemoteOrders.values()) {
+            if (planeBatchTick == null || row.atTick !== planeBatchTick) return 'rollback';
         }
 
-        if (!session.isInPlaceCommitPersistenceAvailable()) return false;
+        if (plane != null) {
+            const engineTick = session.getEngine()?.gameTick;
+            if (engineTick == null || engineTick < plane.gameTick) return 'rollback';
+            if (engineTick > plane.gameTick || this.heldRemoteOrders.size > 0) return 'plane';
+            return 'in_place';
+        }
 
-        if (this.heldRemoteOrders.size > 0) return false;
+        // Another player's pause was dropped but no plane snapshot was kept: the kept timeline is unsafe.
+        if (this.assumedRemoteWaitDuringPreview) return 'rollback';
+        return 'in_place';
+    }
 
-        return true;
+    /** `getCommitMode(session) === 'in_place'` (Continue label, auto-commit, combo window). */
+    wouldCommitInPlace(session: BattleSession): boolean {
+        return this.getCommitMode(session) === 'in_place';
     }
 
     /**
@@ -651,6 +690,27 @@ export class InteractiveTargetingSession {
         return captureItsLogSnapshot(this, session, this.mark?.waitingForOrders?.atTick);
     }
 
+    /**
+     * Offer a dropped pause as the commit plane. Keeps the first one only; the snapshot is taken lazily
+     * (only when kept). No-op when inactive, unavailable or a plane already exists.
+     */
+    offerCommitPlane(candidate: ItsCommitPlaneCandidate): boolean {
+        if (!this._isActive || this.commitPlaneUnavailable || this.commitPlane != null) return false;
+        this.commitPlane = {
+            gameTick: candidate.gameTick,
+            snapshot: candidate.takeSnapshot(),
+            waiters: candidate.waiters,
+            naturalCompletionUnitIds: candidate.naturalCompletionUnitIds,
+        };
+        return true;
+    }
+
+    /** A dropped pause with no clean snapshot (missing-pick) came first: commit rolls back to the mark. No-op once a plane exists. */
+    markCommitPlaneUnavailable(): void {
+        if (!this._isActive || this.commitPlane != null) return;
+        this.commitPlaneUnavailable = true;
+    }
+
     _clearActive(session?: BattleSession): void {
         // Enforce invariant: timeline must be canonical when clearing active (no preview should be orphaned).
         // This is a safety check that must pass if all exit paths properly call promote/discard.
@@ -682,5 +742,8 @@ export class InteractiveTargetingSession {
         this.previewRunId = null;
         this.assumedWaitUnitIds = new Set();
         this.assumedRemoteWaitDuringPreview = false;
+        this._playaheadUncertaintyRunId = null;
+        this.commitPlane = null;
+        this.commitPlaneUnavailable = false;
     }
 }

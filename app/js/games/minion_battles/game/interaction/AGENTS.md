@@ -12,7 +12,7 @@ Player-facing battle interaction: targeting tools and the **Interactive Targetin
 
 **Combo auto-continue:** `followUpDefault` (`ConditionalCancelDef`) becomes `conditionalCancelFollowUp` on the paused cast, and `maybeAutoContinueCombo` starts the same ability's follow-up preview once per pause plane (memory on `InteractiveTargetingSession`). Pass in a follow-up preview (`isAtFollowUpPreview`) rewinds and continues the cast. Details: the doc above.
 
-**ITS commit:** at commit time, `wouldCommitInPlace` decides **in-place** (keep the playahead state) vs **rollback** (restore the mark snapshot, with a rewind overlay). Predicate and UX: [`docs/interactive-sequential-targeting.md`](../../../../../../docs/interactive-sequential-targeting.md). Plan that introduced commit-time in-place / rewind: [`docs/plans/done/sequential-targeting-rollback-ux.md`](../../../../../../docs/plans/done/sequential-targeting-rollback-ux.md).
+**ITS commit:** at commit time, `getCommitMode` returns `'in_place'` (keep the playahead state), `'plane'` (rewind only to the commit plane, the first dropped parallel pause, and form that pause as canon would) or `'rollback'` (restore the mark snapshot, with a rewind overlay). `wouldCommitInPlace` is a wrapper for `=== 'in_place'`. Host and non-host share the rules. Predicate and UX: [`docs/interactive-sequential-targeting.md`](../../../../../../docs/interactive-sequential-targeting.md). Plan that introduced commit-time in-place / rewind: [`docs/plans/done/sequential-targeting-rollback-ux.md`](../../../../../../docs/plans/done/sequential-targeting-rollback-ux.md).
 
 | Path | Owns |
 |------|------|

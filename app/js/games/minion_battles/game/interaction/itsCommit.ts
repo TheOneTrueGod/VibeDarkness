@@ -1,4 +1,4 @@
-/** Commit and restore-to-mark paths for InteractiveTargetingSession (rollback + in-place). */
+/** Commit and restore-to-mark paths for InteractiveTargetingSession (rollback, plane and in-place). */
 
 import type { BattleOrder } from '../types';
 import type { BattleSession, SequentialTargetingRewindReason } from '../BattleSession';
@@ -8,9 +8,11 @@ import { type ItsActionSource, type ItsLogSnapshot, logItsPreviewEnded } from '.
 import {
     type HeldRemoteOrder,
     buildFinalizedSequentialTargetingOrder,
+    finalizePlaneSnapshot,
     isPurePassOrder,
 } from './itsOrderBuilders';
 import type { InteractiveTargetingSession } from './InteractiveTargetingSession';
+import type { ItsCommitMode, ItsCommitPlane } from './itsCommitPlane';
 
 /**
  * Restore engine to `mark` state, wait for the rewind crossfade (when the UI defers it),
@@ -102,10 +104,11 @@ export async function itsCommitImpl(
     if (!casterInSnapshot) return;
 
     const refresh = session.refreshRemoteOrdersBeforeInteractiveTargetingAction();
-    // In-place ruled out now stays ruled out: the refresh can only add held remote rows. Rollback is
-    // then certain, so the rewind (and its crossfade) runs while the refresh is in flight. Commit
-    // inputs are read first, while the preview engine is still live.
-    const rollbackCertain = !its.wouldCommitInPlace(session);
+    // Rollback now stays rollback: the refresh can only add held remote rows. Rollback is then certain,
+    // so the rewind (and its crossfade) runs while the refresh is in flight. Commit inputs are read
+    // first, while the preview engine is still live.
+    const modeBeforeRefresh: ItsCommitMode = its.getCommitMode(session);
+    const rollbackCertain = modeBeforeRefresh === 'rollback';
     const preRestoreInputs = rollbackCertain ? captureCommitInputs(its, session) : null;
     if (rollbackCertain) {
         // Start the restore after a microtask: commit can run inside an engine tick (terminal-outcome
@@ -167,7 +170,26 @@ export async function itsCommitImpl(
         { missingSelectLabels: inputs.missingSelectLabels },
     );
 
-    if (!rollbackCertain && its.wouldCommitInPlace(session)) {
+    // Re-check after the refresh (it may have added held rows); any change of mode falls back to rollback.
+    const mode: ItsCommitMode = rollbackCertain ? 'rollback' : its.getCommitMode(session);
+    const keptMode = mode === modeBeforeRefresh ? mode : 'rollback';
+
+    if (keptMode === 'plane' && its.commitPlane != null) {
+        await itsCommitAtPlane(its, session, {
+            plane: its.commitPlane,
+            realOrder,
+            atTick,
+            markAtTick,
+            unitId,
+            abilityId,
+            inputs,
+            heldRows,
+            actionSource,
+        });
+        return;
+    }
+
+    if (keptMode === 'in_place') {
         registerHeldPurePassDedupeKeys(session, heldRows);
         await itsCommitInPlace(its, session, {
             realOrder,
@@ -334,7 +356,11 @@ async function itsCommitInPlace(
 
     const tickAfterPersist = engine.gameTick;
     const pausedAfterPersist = engine.isPaused;
+    // Keep a pause the preview stopped on: a conditional-cancel decision (Entombed / Combo), or a real
+    // parallel pause a non-host preview froze at (`waitingForOrders` already formed, merge and co-op
+    // cancels included). Both are canonical pause planes, so the kept timeline waits there for orders.
     const preserveConditionalCancelPause = isPreviewCastConditionalCancelPaused(engine);
+    const preservePause = preserveConditionalCancelPause || engine.waitingForOrders != null;
 
     // Promote preview timeline to canonical (order already persisted by caller).
     if (its.previewRunId !== null) {
@@ -345,13 +371,13 @@ async function itsCommitInPlace(
     }
 
     engine.waitingForTargetInput = null;
-    if (!preserveConditionalCancelPause) {
+    if (!preservePause) {
         engine.isPaused = false;
     }
 
     its._clearActive(session);
 
-    if (preserveConditionalCancelPause) {
+    if (preservePause) {
         // Keep the preview's own pause plane (gameTick + 1). Promotion flushes the preview
         // checkpoint, so the host tail is already past the mark batch (lobby E27AE2).
         session.emitWaitingForOrdersIfPaused();
@@ -381,6 +407,145 @@ async function itsCommitInPlace(
     logItsPreviewEnded(session, logSnapshot, 'submitted', 'in_place', {
         atTick,
         commitMode: 'in_place',
+        actionSource: actionSource ?? null,
+    });
+}
+
+/**
+ * Plane commit: the preview dropped a pause (the commit plane) and played past it. Nothing before the plane can
+ * differ from a canonical run of the finalized order, so rewind only to the plane: patch its snapshot with the
+ * finalized order and every pick, persist the order at the mark batch without re-applying it, then restore the
+ * plane and form its pause as canon would. Held remote rows wait at the plane's batch tick and apply after that.
+ */
+async function itsCommitAtPlane(
+    its: InteractiveTargetingSession,
+    session: BattleSession,
+    ctx: {
+        plane: ItsCommitPlane;
+        realOrder: BattleOrder;
+        atTick: number;
+        markAtTick: number;
+        unitId: string;
+        abilityId: string;
+        inputs: ItsCommitInputs;
+        heldRows: HeldRemoteOrder[];
+        actionSource?: ItsActionSource;
+    },
+): Promise<void> {
+    const { plane, realOrder, atTick, markAtTick, unitId, abilityId, inputs, heldRows, actionSource } = ctx;
+    const logSnapshot = inputs.logSnapshot;
+    const markTick = typeof its.mark?.gameTick === 'number' ? its.mark.gameTick : null;
+    const planeTick = plane.gameTick;
+    const planeBatchTick = planeTick + 1;
+
+    // The plane's snapshot gets the finalized order (row at the mark batch) and every pick, including picks
+    // collected after the plane. Waiters / tick stay as captured.
+    const patchedPlane: ItsCommitPlane = {
+        ...plane,
+        snapshot: finalizePlaneSnapshot(plane.snapshot, {
+            unitId,
+            abilityId,
+            markAtTick,
+            realOrder,
+            collected: inputs.collected,
+            movementByLabel: inputs.movementByLabel,
+            positionalTargets: inputs.positionalTargetsOverride,
+        }),
+    };
+
+    // Capture-frame signal for the rewind overlay, before the engine is replaced. A zero-frame rewind
+    // (the preview stopped on the plane tick) has nothing to present.
+    const previewEngine = session.getEngine();
+    const fromTick = previewEngine?.gameTick ?? null;
+    const pausedBefore = previewEngine?.isPaused ?? null;
+    const presentationDone = fromTick === planeTick
+        ? Promise.resolve()
+        : session.emitSequentialTargetingRewind('turn_committed');
+    // Hold preview ticks under the overlay: the plane snapshot replaces this timeline.
+    if (previewEngine) previewEngine.isPaused = true;
+
+    const commitToken = its.previewRunId !== null ? session.mintCommitToken?.(its.previewRunId) : null;
+    const persist = await session.persistInPlaceCommittedTargetingOrder(realOrder, atTick, commitToken);
+    if (!persist.queued) {
+        await presentationDone;
+        // Leave the preview as it was (the player can retry); keep the held rows for that retry.
+        if (previewEngine && session.getEngine() === previewEngine && pausedBefore != null) {
+            previewEngine.isPaused = pausedBefore;
+        }
+        for (const row of heldRows) its.heldRemoteOrders.set(row.order.unitId, row);
+        session.emitOrderSubmitFailed(unitId, abilityId);
+        logItsPreviewEnded(session, logSnapshot, 'rejected', 'persist_failed', {
+            atTick,
+            commitMode: 'plane',
+            planeTick,
+            markTick,
+            actionSource: actionSource ?? null,
+        });
+        return;
+    }
+
+    // A rejected row is handled by BattleNet (soft-align / resync), so no emitOrderSubmitFailed here.
+    void persist.landed.then(
+        (landed) => {
+            if (landed) return;
+            logItsPreviewEnded(session, logSnapshot, 'rejected', 'persist_failed', {
+                atTick,
+                commitMode: 'plane',
+                planeTick,
+                markTick,
+                actionSource: actionSource ?? null,
+                background: true,
+            });
+        },
+        (err: unknown) => {
+            console.error('[ITS] plane commit persist failed', err);
+        },
+    );
+
+    await presentationDone;
+
+    // Restore the plane, make the timeline canonical and form the pause there. Returns false for a stale
+    // runId (timeline already left the preview) or when no pause formed.
+    const runId = its.previewRunId;
+    const formed = runId !== null ? session.promotePreviewAtPlane(runId, patchedPlane) : false;
+
+    // Held rows only after promotion: the formed pause replaces the one fromJSON inferred on restore.
+    // Rows that arrived during the overlay are taken too; any before the plane batch are left for redelivery.
+    const lateRows = takeHeldRemoteOrders(its);
+    const rows = [...heldRows, ...lateRows];
+    const applyRows = rows.filter((r) => r.atTick >= planeBatchTick);
+    const skippedRowTicks = rows.filter((r) => r.atTick < planeBatchTick).map((r) => r.atTick);
+    session.applyHeldRemoteOrders(applyRows);
+
+    const engine = session.getEngine();
+    session.postBattleSyncLobbyLog('diag: ITS plane commit', {
+        formed,
+        isHost: session.isHost(),
+        planeTick,
+        markTick,
+        atTick,
+        fromTick,
+        waitingForOrdersAtTick: engine?.waitingForOrders?.atTick ?? null,
+        waiters: engine?.waitingForOrders?.waiters ?? null,
+        heldRowsApplied: applyRows.length,
+        skippedRowTicks,
+    }, engine?.gameTick);
+
+    if (engine) {
+        engine.waitingForTargetInput = null;
+        session.reemitSuppressedTerminalOutcome(engine);
+    }
+
+    // Turn is confirmed for this batch: do not leave the ability as a nonconfirmed UI order.
+    session.getInteractionManager()?.clearNonconfirmedOrder();
+    its._clearActive(session);
+
+    logItsPreviewEnded(session, logSnapshot, 'submitted', 'plane', {
+        atTick,
+        commitMode: 'plane',
+        planeTick,
+        markTick,
+        formed,
         actionSource: actionSource ?? null,
     });
 }

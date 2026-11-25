@@ -109,14 +109,26 @@ export function bindEngineCallbacks(session: BattleSession, engine: GameEngine):
     });
     engine.setOnItsParallelPauseDecision((decision, waiters, gameTick, info) => {
         const localPlayerId = session.config.playerId;
-        const missingPick = info?.missingPick === true;
+        const missingPick = info.missingPick === true;
+        const its = session.interactiveTargeting;
         // A dropped missing-pick waiter is an automatic pass-and-fizzle: always mark the preview as
         // depending on another player (even for a local waiter), so the commit rewinds and the real
-        // timeline asks for the real pick.
+        // timeline asks for the real pick. It also leaves no clean plane snapshot (the cast changed first).
+        if (missingPick && decision === 'drop') its.markCommitPlaneUnavailable();
+        // Another player is involved when the pause canon would form (merged waiters) or its co-op
+        // cancel touches one of their units.
+        const involvesOtherPlayer =
+            waiters.some((w) => w.ownerId !== localPlayerId)
+            || info.mergedWaiters.some((w) => w.ownerId !== localPlayerId)
+            || info.coopCancelOwnerIds.some((ownerId) => ownerId !== localPlayerId);
+        // Only a drop makes the preview depend on another player. A freeze forms the real pause (merge,
+        // co-op cancels, planeId) and the preview stops there, so nothing past it was assumed: the
+        // commit can keep the timeline in place at that pause.
         const newlyUncertain =
-            session.interactiveTargeting.isActive
-            && (missingPick || waiters.some((w) => w.ownerId !== localPlayerId))
-            && session.interactiveTargeting.noteMultiplayerUncertaintyDuringPreview();
+            its.isActive
+            && decision === 'drop'
+            && (missingPick || involvesOtherPlayer)
+            && its.noteMultiplayerUncertaintyDuringPreview();
         const lobbyClient = typeof api.getLobbyClient === 'function' ? api.getLobbyClient() : null;
         if (!lobbyClient) return;
         if (!newlyUncertain && decision === 'drop') {
@@ -142,8 +154,14 @@ export function bindEngineCallbacks(session: BattleSession, engine: GameEngine):
                 isHost,
                 waiterOwnerIds: waiters.map((w) => w.ownerId),
                 waiterUnitIds: waiters.map((w) => w.unitId),
+                mergedWaiterUnitIds: info.mergedWaiters.map((w) => w.unitId),
+                coopCancelOwnerIds: info.coopCancelOwnerIds,
             },
         });
+    });
+    // The earliest dropped pause becomes the ITS commit plane (offerCommitPlane keeps the first only).
+    engine.setOnItsCommitPlaneCandidate((candidate) => {
+        session.interactiveTargeting.offerCommitPlane(candidate);
     });
 }
 

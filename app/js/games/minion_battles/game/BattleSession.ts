@@ -31,6 +31,7 @@ import { PERF_UI, PERF_UI_REACT, tickPerformanceTracker } from './performance/ti
 import type { SimTimeline } from './interaction/simTimeline';
 import { bumpEpoch, enterPreview, toCanonical } from './interaction/simTimeline';
 import { PreviewEmissionBuffer } from './interaction/PreviewEmissionBuffer';
+import type { ItsCommitPlane } from './interaction/itsCommitPlane';
 import { mintCanonicalToken, type CanonicalToken } from './battlenet/canonicalToken';
 import type { CommittedOrderPersist, ReactionClaimVerdict } from './battlenet/types';
 import { evaluateReactionClaimRequest } from './reactions/claimRule';
@@ -39,6 +40,7 @@ import {
     applyHeldRemoteOrdersFor,
     applyRemoteOrdersFor,
     persistInPlaceCommittedTargetingOrderFor,
+    promotePreviewAtPlaneFor,
     promotePreviewFor,
     submitCommittedTargetingOrderFor,
     submitPlayerOrderFor,
@@ -263,6 +265,15 @@ export class BattleSession implements BattleSessionHandle {
      */
     promotePreview(runId: number): void {
         return promotePreviewFor(this, runId);
+    }
+
+    /**
+     * Promote a preview timeline to canonical by rewinding to the commit plane (a shorter rewind than
+     * the mark): restores `plane.snapshot`, flushes host emissions up to the plane, and forms the
+     * pause there. Returns whether the pause formed.
+     */
+    promotePreviewAtPlane(runId: number, plane: ItsCommitPlane): boolean {
+        return promotePreviewAtPlaneFor(this, runId, plane);
     }
 
     /**

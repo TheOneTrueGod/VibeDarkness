@@ -2,7 +2,7 @@
  * Pure order-building helpers for InteractiveTargetingSession (labels + collected targets -> BattleOrder).
  */
 
-import type { BattleOrder, ResolvedTarget } from '../types';
+import type { ActiveAbility, BattleOrder, ResolvedTarget, SerializedGameState } from '../types';
 
 /** Map frozen select labels to positional targets collected so far (commit + preview orders). */
 export function buildPositionalTargetsFromLabels(
@@ -19,6 +19,88 @@ export interface MovementReInput {
     movePath: { col: number; row: number }[];
     moveTargetUnitId?: string;
     moveTargetPixel?: { x: number; y: number };
+}
+
+/**
+ * Write one collected pick into a running cast (`targets` + `targetsByLabel[label]`).
+ * Shared by `resolveTarget` (live preview) and `finalizePlaneSnapshot` so the two cannot drift.
+ */
+export function applyCollectedPickToCast(
+    active: ActiveAbility,
+    label: string,
+    target: ResolvedTarget,
+    positionalTargets: readonly ResolvedTarget[],
+): void {
+    // Keep active.targets in sync with lock-ons + aim pixel so MeleeAttack.onSetup
+    // reads the same list the player locked during targeting (not just the label).
+    if (positionalTargets.length > 0) {
+        active.targets = positionalTargets.map((t) => ({ ...t }));
+    }
+    if (!active.targetsByLabel) active.targetsByLabel = {};
+    const primaryIdx = active.targets.findIndex(
+        (t) => t.type === target.type
+            && (t.type === 'unit'
+                ? t.unitId === (target as { unitId?: string }).unitId
+                : t.position?.x === (target as { position?: { x: number } }).position?.x
+                    && t.position?.y === (target as { position?: { y: number } }).position?.y),
+    );
+    active.targetsByLabel[label] = primaryIdx >= 0
+        ? active.targets[primaryIdx]!
+        : target;
+}
+
+/** Write one collected movement re-input into a running cast (`movementByLabel[label]`). */
+export function applyCollectedMovementToCast(
+    active: ActiveAbility,
+    label: string,
+    payload: MovementReInput,
+): void {
+    if (!active.movementByLabel) active.movementByLabel = {};
+    active.movementByLabel[label] = { ...payload };
+}
+
+/**
+ * Patch a commit-plane snapshot with the finalized order. Works on a `structuredClone` (the input is
+ * never mutated): replaces the caster's order row at `markAtTick` with `realOrder`, and, when the
+ * caster in the snapshot still runs the preview cast, fills empty positional `targets` slots from
+ * `realOrder.targets` (never overwriting) and writes collected movement. Never writes `targetsByLabel`.
+ */
+export function finalizePlaneSnapshot(
+    snapshot: SerializedGameState,
+    args: {
+        unitId: string;
+        abilityId: string;
+        markAtTick: number;
+        realOrder: BattleOrder;
+        collected: Record<string, ResolvedTarget>;
+        movementByLabel?: Record<string, MovementReInput>;
+        positionalTargets?: readonly ResolvedTarget[];
+    },
+): SerializedGameState {
+    const patched = structuredClone(snapshot);
+
+    if (patched.orders) {
+        const idx = patched.orders.findIndex(
+            (row) => row.gameTick === args.markAtTick && row.order.unitId === args.unitId,
+        );
+        if (idx >= 0) patched.orders[idx] = { ...patched.orders[idx]!, order: structuredClone(args.realOrder) };
+    }
+
+    const casterData = patched.units.find((u) => u.id === args.unitId);
+    const actives = casterData?.activeAbilities as ActiveAbility[] | undefined;
+    const active = actives?.find((a) => a.abilityId === args.abilityId);
+    if (active) {
+        // `targetsByLabel` is not serialized, so the saved record of a pick is its positional slot.
+        // Fill only empty slots: earlier picks may have been downgraded to a frozen pixel mid-cast.
+        if (!active.targets) active.targets = [];
+        args.realOrder.targets.forEach((t, i) => {
+            if (active.targets[i] === undefined) active.targets[i] = { ...t };
+        });
+        for (const [label, payload] of Object.entries(args.movementByLabel ?? {})) {
+            applyCollectedMovementToCast(active, label, payload);
+        }
+    }
+    return patched;
 }
 
 /** Minimal info held for one deferred remote order row. */

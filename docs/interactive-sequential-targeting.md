@@ -43,7 +43,7 @@ Lookahead pauses again for "Target 2"
 All targets collected → UI: pill shows "Done"
 Player commits (auto if seamless, else Continue click)
   → InteractiveTargetingSession.commit()
-      • refresh remote orders, then wouldCommitInPlace()
+      • refresh remote orders, then getCommitMode() (in_place | plane | rollback)
       • in-place: keep state → persist (host merge / non-host skipLocalApply) → unpause
       • rollback: rewind overlay → restoreFromInMemorySnapshot(mark) → apply held → submit
 ```
@@ -108,26 +108,45 @@ Abilities without windup lunge (e.g. Double Punch, Light Blast) keep using pre-t
 
 ## Commit-time in-place decision
 
-`begin()` always uses the rollback-style setup: null `onParallelBatchResolved`, auto-queue assumed waits for other mark-batch waiters (units already confirmed keep their real orders). In-place vs rollback is decided at **`commit()`** via `wouldCommitInPlace(session)`.
+`begin()` always uses the rollback-style setup: null `onParallelBatchResolved`, auto-queue assumed waits for other mark-batch waiters (units already confirmed keep their real orders). The commit path is decided at **`commit()`** via `getCommitMode(session)`, which returns one of three modes: `'in_place' | 'plane' | 'rollback'`. `wouldCommitInPlace(session)` is kept as a wrapper (`getCommitMode(...) === 'in_place'`), so the Continue label, auto-commit and combo-window callers behave as before. Host and non-host follow the same rules.
 
-**In-place commit is allowed iff ALL hold:**
+### Commit plane
 
-- Preview did **not** depend on another player's orders (`assumedRemoteWaitDuringPreview` is false). The flag is set when (a) an assumed `wait` was auto-queued for another mark-batch waiter at `begin()` / **Replay**, or (b) playahead crossed a parallel order pause that included another player (drop on host, freeze on non-host). Sole-local-waiter pauses do **not** set the flag. When set, commit is **rollback only**, even when a matching pure-pass row arrives mid-preview.
-- No held remote order rows exist at commit time (any held row ⇒ rollback).
+During preview, the playahead may drop a parallel order pause that includes another player (as if they passed). Nothing before that pause can differ from the preview: other players' orders only enter at pause planes, and the local picks are the same picks the finalized order carries. So the commit only needs to rewind to the first such pause, not to the mark.
+
+- The **commit plane** (`ItsCommitPlane`: `gameTick`, `snapshot`, dropped `waiters`, `naturalCompletionUnitIds`) is the **earliest dropped pause of any kind, except a missing-pick drop**. It is offered once, at the end of the drop tick (after `TICK_END`, where `commitDeferredOrderPauseAfterCompletedTick` would have formed the pause) and captured lazily: only while the session has no plane yet, so repeated drops of the same idle waiters cost nothing.
+- A **missing-pick drop** changes the cast before the drop, so no clean snapshot exists. If one comes first, the plane is marked unavailable (`commitPlaneUnavailable`) and commit rolls back to the mark.
+- **Merged waiters:** when a pause is dropped, the waiters are resolved *after* the natural-completion merge (extra idle player units, co-op cancels), computed without mutating (`resolveMergedPauseWaiters`). The non-host freeze decision and the assumed-remote-wait check both use the merged list and the co-op cancel owners. Previously a non-host dropped a pause that started as `[host's unit]` although canon would grow it to `[host's unit, my unit]` (the likely 5E0F6B shape).
+
+**Mode rules:**
+
+- `rollback`: assumed wait at `begin()` / **Replay** (the other player's real order belongs at the mark); plane marked unavailable (missing-pick drop first); a held remote order row at a tick other than the plane's batch tick (`plane.gameTick + 1`); or no persistence path.
+- `plane`: a plane was captured and the preview has played past its tick.
+- `in_place`: no plane, or the plane is on the stop tick (the stop-tick dropped-pause path covers it).
+
+**Freeze is not uncertainty:** a non-host preview that **freezes** at a pause including another player stops on a real pause (merge, co-op cancels and `planeId` already applied), so it does not set the assumed-remote-wait flag. The commit is `in_place` and keeps that pause open and paused (`itsCommitInPlace` preserves it the same way as an Entombed / Combo decision). Only **drops** mark the preview as depending on another player.
+
+**Combo window:** `shouldForceItsCommitAtComboWindow()` is the session-free "a commit now would not be `in_place`" check: an assumed pass or dropped other-player pause, a held remote row, a commit plane (the real timeline stops at that earlier pause first, even when only local units were involved), or a missing-pick drop. Then Done / Auto End commit throw 1 and the follow-up comes on the real pause.
+
+**Removed rule:** non-host "`engine.gameTick` past the mark tick ⇒ rollback-only" no longer exists. A non-host with playahead past the mark and no dropped pause commits `in_place`; with a dropped other-player pause it commits via `plane`.
+
+**Persistence needs (all modes except `rollback`):**
+
 - A persistence path exists: host ⇒ `persistCommittedOrder`; non-host ⇒ submit with
   `skipLocalApply` (optimistic playahead). Unavailable while recovering / awaiting resync ack.
-- Non-host: `engine.gameTick` must not exceed the mark tick (playahead past mark ⇒ rollback-only).
 - No resync/engine replacement happened mid-preview (ITS is aborted in that case anyway).
 
-| | Rollback | In-place |
-|---|---|---|
-| When | Predicate false (remote-order uncertainty, held remote row, no persistence path, non-host playahead past mark, …) | Predicate true |
-| `commit()` | Rewind overlay → restore mark → apply held → submit (re-applies locally) | Keep preview state → persist only (no local re-apply) |
-| Host persist | Normal `submitOrder` after restore | `persistCommittedOrder` (append + `mergeAppliedOrdersForBatch`) |
-| Non-host persist | Normal `submitOrder` after restore | `submitOrder(..., { skipLocalApply: true })` — rides optimistic client playahead |
-| UI | Continue ⏪ (player-initiated when `AUTO_END_TURN`) | Seamless auto-commit when `AUTO_END_TURN` |
+**Plane commit:** the plane snapshot is cloned and the caster's preview order row (at the mark batch tick) is replaced with the finalized order; the preview cast is patched with every collected pick, including picks made after the plane (`finalizePlaneSnapshot`, using the same cast-injection helpers as `resolveTarget` / `resolveMovement`). The order is persisted at the mark batch tick without local re-apply, then the preview is promoted at the plane (`promotePreviewAtPlane`): restore the patched snapshot, set the timeline canonical, flush fingerprints at or before the plane tick (host: plus resolved batches; the buffered checkpoint is dropped), then `formItsCommitPlanePause` forms the pause exactly as a canonical run would (`onWaitingForOrders` and `onCheckpoint` fire there). Held rows at the plane batch tick are applied afterwards. If the plane snapshot is terminal, `reemitSuppressedTerminalOutcome` runs after the restore.
 
-**Design invariant:** once every *other* waiter is confirmed at `begin()` and preview never crosses a parallel pause involving another player, no remote order can arrive later that invalidates the previewed timeline. Crossing that boundary (or assuming a remote `wait`) forces rollback.
+| | Rollback | Plane | In-place |
+|---|---|---|---|
+| When | Assumed wait at begin/Replay, plane unavailable, held row at another tick, no persistence path | A dropped pause was captured and the preview is past it | No dropped pause, or it is on the stop tick |
+| `commit()` | Rewind overlay → restore mark → apply held → submit (re-applies locally) | Short rewind overlay → persist finalized order (no local re-apply) → restore patched plane → form the pause → apply held | Keep preview state → persist only (no local re-apply) |
+| Host persist | Normal `submitOrder` after restore | `persistCommittedOrder`, then promote at the plane | `persistCommittedOrder` (append + `mergeAppliedOrdersForBatch`) |
+| Non-host persist | Normal `submitOrder` after restore | `submitOrder(..., { skipLocalApply: true })`, then promote at the plane | `submitOrder(..., { skipLocalApply: true })` — rides optimistic client playahead |
+| UI | Continue ⏪ (player-initiated when `AUTO_END_TURN`) | Continue ⏪ (a shorter rewind; not auto-committed) | Seamless auto-commit when `AUTO_END_TURN` |
+
+**Design invariant:** once every *other* waiter is confirmed at `begin()`, no remote order can arrive that invalidates the previewed timeline *before the first pause plane that includes another player*. The commit never keeps timeline past that plane: it rewinds there and lets the engine form the pause canonically. Assuming a remote `wait` at the mark forces rollback to the mark.
 
 **Non-host optimistic path:** an in-place-committed non-host is indistinguishable, to the sync layer, from a client that legitimately ran ahead (`docs/game-sync-plan.md`). Ahead-of-host gates still apply (`submitOrder` deferral, `waiting_for_host` pause-plane). Fingerprint mismatch once the host catches up uses the existing `RecoveryCoordinator` resync (`loadFromSnapshot` aborts any active ITS).
 
@@ -222,7 +241,7 @@ At a Combo window you usually want the same ability again, so its follow-up prev
 |---|---|---|
 | **Reset** | Red | Refresh remote orders, restore to mark (rewind overlay), discard collected targets, abort the session |
 | **Replay** | Sky-blue | Refresh remote orders, restore to mark (rewind overlay), re-queue with collected targets pre-filled, replay without pausing |
-| **Continue** | Primary | Commit. Label is **Continue ⏪** when commit will rewind. When `AUTO_END_TURN` is true: auto-commit only if `wouldCommitInPlace()` (seamless); otherwise show Continue so the rewind is player-initiated. A late teammate pure-pass while sitting at Done no longer flips the predicate to in-place when assumed waits were used during preview. When seamless auto-commit fires, the status pill and buttons are hidden once all targets are collected. |
+| **Continue** | Primary | Commit. Label is **Continue ⏪** when commit will rewind (`rollback` rewinds to the mark; `plane` rewinds only part of the turn, to the first dropped pause plane). When `AUTO_END_TURN` is true: auto-commit only if `wouldCommitInPlace()` (seamless); otherwise show Continue so the rewind is player-initiated. A late teammate pure-pass while sitting at Done no longer flips the predicate to in-place when assumed waits were used during preview. When seamless auto-commit fires, the status pill and buttons are hidden once all targets are collected. |
 | **Another ability card / its number key** (while previewing) | Card | Swap: quick `'swap'` rewind to the mark, then the new ability's preview. Blocked when Undo is disabled, during a rewind, or on the card already previewed |
 | **Pass** (follow-up preview) | Pass | Stop the combo: quick rewind to the combo pause, then continue the paused cast |
 
@@ -232,7 +251,7 @@ At a Combo window you usually want the same ability again, so its follow-up prev
 
 The preview runs **only on the selecting player's engine**. Other players' engines remain at `waitingForOrders` and are unaffected — they keep full order UI at parallel pauses.
 
-**Remote orders (HTTP):** held in `InteractiveTargetingSession.heldRemoteOrders` during preview (keyed by `unitId`, latest wins). On rollback paths they are applied **after** the snapshot is restored. On in-place commit, held rows are not allowed (any held row forces rollback).
+**Remote orders (HTTP):** held in `InteractiveTargetingSession.heldRemoteOrders` during preview (keyed by `unitId`, latest wins). On rollback paths they are applied **after** the snapshot is restored. On in-place commit, held rows are not allowed (any held row forces rollback). On plane commit, held rows are applied after promotion if they sit at the plane batch tick; a held row at any other tick forces rollback.
 
 **Ghost plans (WebRTC):** cosmetic peer targeting previews. Responsibilities are split by client:
 
@@ -263,7 +282,7 @@ Interactive preview orders set `targetsByLabel: {}` (empty object, not `undefine
 | `game/interaction/selectTargetLookahead.ts` | Pre-tick impending select detection; deferred-first-select helper (`findPreviewDeferredSelectLabel`) |
 | `game/interaction/isITSPreviewComplete.ts` | Preview Done predicate (natural completion + conditional cancel) |
 | `game/units/unitAbilityTick.ts` | Entered-loop interval fire; `movementByLabel` at select entry; loud missing-label guard |
-| `game/interaction/InteractiveTargetingSession.ts` | Session lifecycle: begin / resolveTarget / reset / replay / commit; `wouldCommitInPlace` |
+| `game/interaction/InteractiveTargetingSession.ts` | Session lifecycle: begin / resolveTarget / reset / replay / commit; `getCommitMode` (`wouldCommitInPlace` wrapper) |
 | `game/BattleSession.ts` | `restoreFromInMemorySnapshot`, `persistInPlaceCommittedTargetingOrder`, held-order hold/apply, pre-action poll |
 | `game/battlenet/BattleNet.ts` | `persistCommittedOrder`; `submitOrder` `skipLocalApply`; `refreshRemoteOrdersForTargetingPreview` |
 | `game/interaction/PlayerInteractionManager.ts` | `activateAbilityTargeting` skips `AbilityTargetingTool` when flag is on; `swapItsPreviewAbility`, `maybeAutoContinueCombo` |

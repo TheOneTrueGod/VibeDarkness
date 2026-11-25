@@ -37,6 +37,8 @@ import type { ActiveDarknessStrength } from '../../../darknessStrength/resolve';
 import { deserializeEngine, serializeEngine } from './engineSerialization';
 import { wireCoreEventListeners } from './engineEventWiring';
 import { OrderPauseController } from './orderPause/OrderPauseController';
+import type { ItsParallelPauseDecisionInfo } from './orderPause/OrderPauseController';
+import type { ItsCommitPlane, ItsCommitPlaneCandidate } from './interaction/itsCommitPlane';
 import { LightingSystem } from './lighting/LightingSystem';
 import type { LightOcclusionCache } from './lighting/lightOcclusion';
 import { NpcControlRegistry } from './npcControl/NpcControlRegistry';
@@ -221,9 +223,15 @@ export class GameEngine implements EngineContext {
               decision: 'drop' | 'freeze',
               waiters: readonly OrderWaiter[],
               gameTick: number,
-              info?: { missingPick: true },
+              info: ItsParallelPauseDecisionInfo,
           ) => void)
         | null = null;
+    /**
+     * Interactive targeting preview: fired at the end of a tick on which the preview dropped a parallel pause
+     * (not missing-pick) and no pause formed. The receiver keeps the first as the ITS commit plane and calls
+     * `takeSnapshot` only then. Wiring only, never serialized. @internal read by `OrderPauseController`.
+     */
+    onItsCommitPlaneCandidate: ((candidate: ItsCommitPlaneCandidate) => void) | null = null;
     private pendingAdminReason: string | null = null;
     /** @internal reset by `engineSerialization.ts` on restore. */
     appliedRoundStartRecovery = false;
@@ -807,12 +815,17 @@ export class GameEngine implements EngineContext {
                   decision: 'drop' | 'freeze',
                   waiters: readonly OrderWaiter[],
                   gameTick: number,
-                  /** Set when the waiters were missing-pick waiters dropped as an automatic pass-and-fizzle. */
-                  info?: { missingPick: true },
+                  /** `missingPick` marks an automatic pass-and-fizzle; merged waiters are what canon would form. */
+                  info: ItsParallelPauseDecisionInfo,
               ) => void)
             | null,
     ): void {
         this.onItsParallelPauseDecision = cb;
+    }
+
+    /** See {@link onItsCommitPlaneCandidate}. */
+    setOnItsCommitPlaneCandidate(cb: ((c: ItsCommitPlaneCandidate) => void) | null): void {
+        this.onItsCommitPlaneCandidate = cb;
     }
 
     setOnRoundEnd(cb: (roundNumber: number) => void): void {
@@ -1287,6 +1300,28 @@ export class GameEngine implements EngineContext {
         return this.orderPause.commitDroppedItsPreviewPauseForStopTick();
     }
 
+    /**
+     * ITS plane commit: on an engine just restored from `plane.snapshot` with preview flags cleared, form the
+     * pause the preview dropped there, exactly as a canonical run would (merge, co-op cancels, `planeId`,
+     * `onWaitingForOrders`, `onCheckpoint`). Runs victory checks first. Declines while previewing, off the
+     * plane's tick, or when a real pause is already open or deferred.
+     *
+     * @returns true when a parallel order pause was committed.
+     */
+    formItsCommitPlanePause(plane: ItsCommitPlane): boolean {
+        return this.orderPause.formItsCommitPlanePause(plane);
+    }
+
+    /**
+     * Snapshot for an ITS commit plane: `toJSON()` plus the runtime fingerprint, so a restore continues the
+     * same fingerprint chain (as the ITS mark does).
+     */
+    takeItsCommitPlaneSnapshot(): SerializedGameState {
+        const snapshot = this.toJSON();
+        snapshot.checkpointRuntimeFingerprintHex = this.getRuntimeFingerprintHex();
+        return snapshot;
+    }
+
     /** Diagnostics: why the last {@link commitDroppedItsPreviewPauseForStopTick} did or did not form a pause. */
     getLastDroppedPauseCommitDiag(): OrderPauseController['lastDroppedPauseCommitDiag'] {
         return this.orderPause.lastDroppedPauseCommitDiag;
@@ -1556,7 +1591,10 @@ export class GameEngine implements EngineContext {
             );
         }
         this.mixRuntimeFingerprint(FingerprintEvent.TICK_END, this.gameTick >>> 0, Math.floor(this.gameTime * 1000));
-        this.commitDeferredOrderPauseAfterCompletedTick();
+        if (!this.commitDeferredOrderPauseAfterCompletedTick()) {
+            // ITS preview: offer a pause dropped this tick as the commit plane (snapshot taken lazily).
+            this.orderPause.offerItsCommitPlaneCandidateAfterTick();
+        }
         const paused =
             this.isPaused ||
             this.waitingForOrders != null ||

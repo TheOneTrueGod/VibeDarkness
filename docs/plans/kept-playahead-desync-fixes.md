@@ -164,6 +164,7 @@ No new AbilityTest scenarios: this plan is BattleNet/ITS sync plumbing plus a vi
 
 ## Follow-ups (out of scope)
 
-- Re-enable non-host in-place-with-playahead behind a verified-equivalence gate (trust-but-verify: keep the mark after an in-place commit, fp-compare at every rising `hostTick` through the kept window, quiet rollback-to-mark on first mismatch) once Step 5's `test.fails` cases are fixed.
+- **Update:** non-host kept playahead is re-enabled by `docs/plans/its-partial-rewind-to-pause-plane.md` (no verified-equivalence gate; the "playahead past mark ⇒ rollback" rule is removed). Two likely 5E0F6B causes and their fixes there: (1) the drop-vs-freeze decision used the raw waiters before the natural-completion merge, so a non-host dropped a pause canon would have grown to include its own unit (fixed: waiters are resolved after the merge); (2) a pause dropped before the stop tick was never formed on the kept timeline (fixed: the earliest dropped pause becomes the commit plane and the commit rewinds to it).
+- (Superseded, see above) Re-enable non-host in-place-with-playahead behind a verified-equivalence gate (trust-but-verify: keep the mark after an in-place commit, fp-compare at every rising `hostTick` through the kept window, quiet rollback-to-mark on first mismatch) once Step 5's `test.fails` cases are fixed.
 - Fix the engine-level preview/canon divergence(s) pinned by Step 5 (PunchNEW et al.) — likely in cast start-tick or turn-recovery scheduling during ITS preview.
 - `submitOrder` gate 4 (`isLocalPlayerExpectedToAct`) silent drop (pre-existing, carried from the previous plan).

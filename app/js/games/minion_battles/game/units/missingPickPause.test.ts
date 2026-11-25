@@ -369,7 +369,7 @@ describe('missing-pick pause', () => {
             decision: 'drop' | 'freeze';
             unitIds: string[];
             gameTick: number;
-            info?: { missingPick: true };
+            info?: { missingPick?: true };
         }> = [];
         engine.setOnItsParallelPauseDecision((decision, waiters, gameTick, info) => {
             calls.push({ decision, unitIds: waiters.map((w) => w.unitId), gameTick, info });

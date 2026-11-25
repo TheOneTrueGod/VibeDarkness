@@ -17,6 +17,7 @@ import { toCanonical } from './interaction/simTimeline';
 import { type CanonicalToken } from './battlenet/canonicalToken';
 import type { BattleSession } from './BattleSession';
 import type { CommittedOrderPersist } from './battlenet/types';
+import type { ItsCommitPlane } from './interaction/itsCommitPlane';
 import { reactionClaimOf } from './reactions/claimOrder';
 
 export function applyHeldRemoteOrdersFor(
@@ -313,6 +314,64 @@ export async function persistInPlaceCommittedTargetingOrderFor(
     }
     session.appliedRemoteOrderKeys.add(idHash);
     return { queued: true, landed: Promise.resolve(true) };
+}
+
+/**
+ * Plane-commit promotion: restore the engine to the commit plane snapshot (already finalized with the
+ * committed order), make the timeline canonical, and form the pause the canonical run would have formed
+ * there. Host flushes only the fingerprints up to the plane tick and the resolved batches; the buffered
+ * checkpoint is dropped because forming the pause fires `onCheckpoint` with the right state.
+ * Returns whether the pause formed (false also for a stale runId).
+ */
+export function promotePreviewAtPlaneFor(
+    session: BattleSession,
+    runId: number,
+    plane: ItsCommitPlane,
+): boolean {
+    const timeline = session.timeline;
+    if (timeline.kind !== 'preview' || timeline.runId !== runId) {
+        session.postBattleSyncLobbyLog(`diag: promotePreviewAtPlane stale runId=${runId}, current timeline=${timeline.kind}`, {
+            runId,
+            currentTimeline: timeline.kind,
+        });
+        return false;
+    }
+
+    const buffer = session.previewEmissionBuffer;
+    session.restoreFromInMemorySnapshot(plane.snapshot);
+
+    session.timeline = toCanonical(timeline);
+    session.previewEmissionBuffer = null;
+
+    const engine = session.engine;
+    if (engine) {
+        engine.isSequentialTargetingPreview = false;
+        engine.sequentialTargetingPreviewCast = null;
+    }
+
+    session.rebindEngineCallbacks();
+
+    if (buffer && session.config.isHost) {
+        try {
+            const token = session.mintCanonicalToken();
+            for (const fp of buffer.fingerprints) {
+                if (fp.tick > plane.gameTick) continue;
+                session.netAdapter?.queueFingerprint(fp.tick, fp.fp, fp.paused, fp.adminReason, token);
+            }
+            // Buffered checkpoint intentionally dropped: forming the pause at the plane re-emits it.
+            for (const batchAtTick of buffer.resolvedBatches) {
+                void session.netAdapter?.mergeAppliedOrdersForBatch(batchAtTick);
+            }
+        } catch (err) {
+            console.error('[BattleSession] promotePreviewAtPlane flush failed', err);
+            session.postBattleSyncLobbyLog('diag: promotePreviewAtPlane flush failed', {
+                runId,
+                error: err instanceof Error ? err.message : String(err),
+            });
+        }
+    }
+
+    return engine ? engine.formItsCommitPlanePause(plane) : false;
 }
 
 export function promotePreviewFor(

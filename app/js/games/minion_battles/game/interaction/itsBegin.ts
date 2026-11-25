@@ -74,6 +74,8 @@ export function itsBegin(its: InteractiveTargetingSession, order: BattleOrder, s
     its._previewOrderQueued = false;
     its.assumedWaitUnitIds = new Set();
     its.assumedRemoteWaitDuringPreview = false;
+    its.commitPlane = null;
+    its.commitPlaneUnavailable = false;
 
     // Snapshot the pause state (include runtime fingerprint so restore does not reset to fingerprintInitial).
     // Deep-clone: engine.toJSON() embeds live refs (aiContext, abilityNote, waiters, …). Without a
@@ -205,6 +207,8 @@ export function itsBeginResume(its: InteractiveTargetingSession, unitId: string,
     its._previewOrderQueued = false;
     its.assumedWaitUnitIds = new Set();
     its.assumedRemoteWaitDuringPreview = false;
+    its.commitPlane = null;
+    its.commitPlaneUnavailable = false;
 
     // Same mark + preview timeline setup as begin().
     const markState = structuredClone(engine.toJSON());
@@ -287,6 +291,8 @@ export async function itsReplay(
     session.enterItsPreview(its.diagBeginSeq, engine.gameTick, replayBatchAtTick);
     // Store the new runId for this replay run.
     its.previewRunId = its.diagBeginSeq;
+    its.commitPlane = null;
+    its.commitPlaneUnavailable = false;
 
     // restoreFromInMemorySnapshot creates a fresh engine (isSequentialTargetingPreview = false
     // and onParallelBatchResolved re-bound to the real callback). Re-raise the flag and
