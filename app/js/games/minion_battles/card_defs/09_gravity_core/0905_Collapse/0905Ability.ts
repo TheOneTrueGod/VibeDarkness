@@ -62,7 +62,9 @@ import {
     COLLAPSE_RELEASE_DURATION,
     COLLAPSE_STAGGER_LINGER,
     COLLAPSE_TARGET_LABEL,
+    COLLAPSE_SPELL_CIRCLE_INTENSITY,
 } from '../gravityConstants';
+import { gravitySpellCircle } from '../gravitySpellCircle';
 import { getCastElapsedAt } from '../../../game/time/actorClock';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Gravity)}05`;
@@ -278,7 +280,13 @@ export const CollapseAbility = defineAbility({
     recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: COLLAPSE_MAX_USES }],
     prefireTime: COLLAPSE_PREFIRE_TIME,
     abilityTimings: [
-        { id: 'windup', start: 0, end: RELEASE_START, abilityPhase: AbilityPhase.Windup },
+        {
+            id: 'windup',
+            start: 0,
+            end: RELEASE_START,
+            abilityPhase: AbilityPhase.Windup,
+            castBehaviours: [gravitySpellCircle(COLLAPSE_SPELL_CIRCLE_INTENSITY)],
+        },
         {
             id: 'release',
             start: RELEASE_START,

@@ -130,7 +130,7 @@ export const CAVE_RESPITE_PUNCH_CHOICES: Record<string, StoryChoiceCopy> = {
     [TRAINING_NODE_CHARGING_PUNCH]: {
         label: 'Charging Punch',
         loreTitle: 'Crystal Rhythm',
-        loreDescription: 'The crystals keep your rhythm. Each hit stores 1 Light Charge.',
+        loreDescription: 'The crystals keep your rhythm. Each hit readies your weapon for another use.',
     },
     [TRAINING_NODE_SNEAKY_PUNCH]: {
         label: 'Sneaky Punch',

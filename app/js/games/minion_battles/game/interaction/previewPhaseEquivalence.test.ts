@@ -104,6 +104,8 @@ describe('preview/canon equivalence: a phase entered by a previewed hit', () => 
                 const idHash = hashOrderId(session.getLocalPlayerId(), atTick, order);
                 session.applyRemoteOrders([{ atTick, order, idHash, playerId: session.getLocalPlayerId() }]);
             }),
+            // The commit asks whether the net layer held the order back; this fake never does.
+            hasDeferredOrderFor: () => false,
         } as unknown as Parameters<BattleSession['setNetAdapter']>[0]);
         const its = session.interactiveTargeting;
         expect(its.begin(baseOrder, session)).toBe(true);

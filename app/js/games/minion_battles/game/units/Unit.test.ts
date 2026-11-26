@@ -443,7 +443,7 @@ describe('Unit', () => {
             "senseGrants": [
               {
                 "kind": "tremorsense",
-                "range": 6,
+                "range": 10,
               },
             ],
             "softCcArmourFloor": 1,

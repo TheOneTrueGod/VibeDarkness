@@ -106,7 +106,7 @@ export const weaponsTree: ResearchTreeDef = {
             id: CHARGED_ROCKS_ROOT_NODE_ID,
             itemId: WEAPON_ITEM_CHARGED_ROCKS,
             title: 'Throw Charged Rock',
-            description: 'Hurl a rock soaked in unstable crystal energy. Passive: gain {1 lightCharge} at round start.',
+            description: 'Hurl a rock soaked in unstable crystal energy.',
             abilityId: 'throw_charged_rock',
         }),
         {

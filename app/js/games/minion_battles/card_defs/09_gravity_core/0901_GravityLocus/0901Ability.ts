@@ -32,7 +32,9 @@ import {
     GRAVITY_LOCUS_GRAVITY_COST,
     GRAVITY_LOCUS_MAX_RANGE,
     GRAVITY_LOCUS_PREFIRE_TIME,
+    GRAVITY_LOCUS_SPELL_CIRCLE_INTENSITY,
 } from '../gravityConstants';
+import { gravitySpellCircle } from '../gravitySpellCircle';
 import { GRAVITY_VIOLET } from '../../../game/effect_defs/aoeEffects';
 import { getAbilityModifier } from '../../../abilities/abilityModifierHelpers';
 
@@ -112,6 +114,7 @@ export const GravityLocusAbility = defineAbility({
             start: 0,
             end: GRAVITY_LOCUS_PREFIRE_TIME,
             abilityPhase: AbilityPhase.Windup,
+            castBehaviours: [gravitySpellCircle(GRAVITY_LOCUS_SPELL_CIRCLE_INTENSITY)],
         },
         {
             id: 'active',

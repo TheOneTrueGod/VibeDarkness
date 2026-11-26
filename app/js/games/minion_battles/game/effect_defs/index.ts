@@ -81,6 +81,7 @@ import { SPIRIT_SLASH_EFFECT_TYPE } from '../effects/slashTrail';
 import { MOTE_EFFECT_TYPE } from '../effects/motes';
 import { commandCueEffectDef, commandSpellCircleEffectDef, COMMAND_SPELL_CIRCLE_EFFECT_TYPE } from './commandEffects';
 import { moteRingSpellCircleEffectDef, MOTE_RING_SPELL_CIRCLE_EFFECT_TYPE } from './moteRingSpellCircle';
+import { gravitySpellCircleEffectDef, GRAVITY_SPELL_CIRCLE_EFFECT_TYPE } from './gravitySpellCircle';
 import { spikesRiseEffectDef } from './spikesRiseEffects';
 import { SPIKES_RISE_EFFECT_TYPE } from '../effects/spikesRise';
 import { COMMAND_CUE_EFFECT_TYPE } from '../effects/commandCue';
@@ -165,6 +166,7 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [LINKED_AREA_FIELD_EFFECT_TYPE]: linkedAreaFieldEffectDef,
     [COMMAND_SPELL_CIRCLE_EFFECT_TYPE]: commandSpellCircleEffectDef,
     [MOTE_RING_SPELL_CIRCLE_EFFECT_TYPE]: moteRingSpellCircleEffectDef,
+    [GRAVITY_SPELL_CIRCLE_EFFECT_TYPE]: gravitySpellCircleEffectDef,
     [SPIKES_RISE_EFFECT_TYPE]: spikesRiseEffectDef,
     [COMMAND_CUE_EFFECT_TYPE]: commandCueEffectDef,
     [WEAPON_ORBIT_EFFECT_TYPE]: weaponOrbitEffectDef,

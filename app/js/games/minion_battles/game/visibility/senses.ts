@@ -117,8 +117,8 @@ export const PLAYER_SENSES: Readonly<SenseProfile> = Object.freeze({
 /** See 3 tiles farther into darkness. */
 export const DARKVISION_GRANT: Readonly<Extract<SenseGrant, { kind: 'darkvision' }>> = Object.freeze({ kind: 'darkvision', amount: 3 });
 
-/** Sense units within 6 tiles through walls. */
-export const TREMORSENSE_GRANT: Readonly<Extract<SenseGrant, { kind: 'tremorsense' }>> = Object.freeze({ kind: 'tremorsense', range: 6 });
+/** Sense units within 10 tiles through walls (well past the player's 6-tile hearing). */
+export const TREMORSENSE_GRANT: Readonly<Extract<SenseGrant, { kind: 'tremorsense' }>> = Object.freeze({ kind: 'tremorsense', range: 10 });
 
 function cloneProfile(p: Readonly<SenseProfile>): SenseProfile {
     const out: SenseProfile = {};

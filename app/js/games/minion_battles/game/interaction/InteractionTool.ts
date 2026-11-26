@@ -1,4 +1,5 @@
 import type { GameEngine } from '../GameEngine';
+import type { BattleSession } from '../BattleSession';
 import type { Camera } from '../Camera';
 import type { GameRenderer } from '../GameRenderer';
 import type { AbilityStatic } from '../../abilities/Ability';
@@ -48,6 +49,8 @@ export interface PlayerInteractionSession {
         ): Promise<void>;
         /** Non-null when the preview cast ended early (interrupt / fizzle / death); Pass then commits at Done. */
         getPreviewCastEndedEarly?(engine: GameEngine): unknown;
+        /** Answer the final-move pause (Move): see `finalMovePause.ts`. */
+        resolveFinalMove?(session: BattleSession): void;
     };
 }
 

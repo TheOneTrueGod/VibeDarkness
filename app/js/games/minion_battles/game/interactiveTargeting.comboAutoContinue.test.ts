@@ -51,7 +51,9 @@ async function flush(): Promise<void> {
     for (let i = 0; i < 30; i++) await new Promise((r) => setTimeout(r, 0));
 }
 
-describe('Combo auto-continue', () => {
+// Each case loads a full BattleSession and plays real ticks (0.5-2 s alone), so under the full suite's load
+// the slowest ones can pass Vitest's 5 s default.
+describe('Combo auto-continue', { timeout: 20_000 }, () => {
     let session: BattleSession | null = null;
 
     afterEach(() => {

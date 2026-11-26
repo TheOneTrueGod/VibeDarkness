@@ -39,7 +39,9 @@ import {
     GRAVITY_INVERSION_SHOCKWAVE_COLORS,
     GRAVITY_INVERSION_SLAM_SHOCKWAVE_SCALE,
     GRAVITY_INVERSION_SLAM_DAMAGE,
+    GRAVITY_INVERSION_SPELL_CIRCLE_INTENSITY,
 } from '../gravityConstants';
+import { gravitySpellCircle } from '../gravitySpellCircle';
 import {
     GRAVITY_VIOLET,
     LIFT_COLUMN_EFFECT_TYPE,
@@ -266,6 +268,7 @@ export const GravityInversionAbility = defineAbility({
             start: 0,
             end: GRAVITY_INVERSION_PREFIRE_TIME,
             abilityPhase: AbilityPhase.Windup,
+            castBehaviours: [gravitySpellCircle(GRAVITY_INVERSION_SPELL_CIRCLE_INTENSITY)],
         },
         {
             id: 'active',

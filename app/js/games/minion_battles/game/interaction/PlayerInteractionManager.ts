@@ -709,7 +709,7 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
         // First, so a resumed (missing-pick) preview's final-move pause is not read as a fizzle Pass.
         if (this.ctx?.session.interactiveTargeting.isActive && isAtFinalMovePause(this.ctx.engine)) {
             logWait(false, 'final_move');
-            this.ctx.session.interactiveTargeting.resolveFinalMove(this.ctx.session as BattleSession);
+            this.ctx.session.interactiveTargeting.resolveFinalMove?.(this.ctx.session as BattleSession);
             return;
         }
         // Pass at a missing-pick decision: end any resume preview (back to the pause), then submit `wait`

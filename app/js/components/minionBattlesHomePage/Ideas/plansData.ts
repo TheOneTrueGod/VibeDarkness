@@ -55,12 +55,15 @@ export type PlanPaletteVariant = 'armory' | 'fx';
  * - `palette: Nightbloom`: the palette the studio starts on (default: the plan's first palette).
  * - `art: water-bar, water-core, fx:frost:unit`: art pieces (`fxArt/`) shown on the card, or as a row above
  *   the studio grid. `fx:<style>:<context>` is a plain particle scene.
+ * - `stage: grav-vortex-light`: in-game previews (`fxStages/`) the studio draws on the real battle renderers,
+ *   top-down at zoom 2.0 and 0.5 beside real units, in the studio's colours.
  */
 export interface PlanFxOptions {
     styles?: string[];
     subject?: string;
     palette?: string;
     art?: string[];
+    stage?: string[];
 }
 
 export interface PlanDoc {
@@ -84,7 +87,7 @@ const PALETTE_RE = /^>\s?\[!(FX_)?PALETTE\]\s*(.*)$/i;
 const FX_STUDIO_RE = /^>\s?\[!FX_STUDIO\]\s*(.*)$/i;
 const PALETTE_COLOR_RE = /^(primary|secondary):\s*(#[0-9a-fA-F]{6})\s*(.*)$/i;
 const QUOTE_RE = /^>\s?(.*)$/;
-const FX_OPTION_RE = /^(styles|subject|palette|art):\s*(.+)$/i;
+const FX_OPTION_RE = /^(styles|subject|palette|art|stage):\s*(.+)$/i;
 const DONE_RE = /^\[x\]\s+(.*)$/i;
 /** A heading ending in `{section}` is listed under its plan in the Plans sidebar (see {@link planSections}). */
 const SECTION_RE = /^(.*?)\s*\{section\}$/;

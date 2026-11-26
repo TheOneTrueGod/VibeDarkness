@@ -57,7 +57,9 @@ describe('sense presets', () => {
 
     it('grant presets have the planned values', () => {
         expect(DARKVISION_GRANT).toEqual({ kind: 'darkvision', amount: 3 });
-        expect(TREMORSENSE_GRANT).toEqual({ kind: 'tremorsense', range: 6 });
+        expect(TREMORSENSE_GRANT.kind).toBe('tremorsense');
+        // Tremorsense must reach past a player's hearing, or the grant adds nothing.
+        expect(TREMORSENSE_GRANT.range).toBeGreaterThan(PLAYER_SENSES.hearing!.range);
     });
 
     it('SENSE_DEFS orders vision > hearing > tremorsense', () => {
@@ -124,7 +126,7 @@ describe('getUnitSenses sources', () => {
         unit.addSenseGrant(TREMORSENSE_GRANT);
         const senses = getUnitSenses(unit);
         expect(senses.darkvision).toBe(3);
-        expect(senses.tremorsense).toEqual({ range: 6 });
+        expect(senses.tremorsense).toEqual({ range: TREMORSENSE_GRANT.range });
         expect(senses.hearing).toEqual(PLAYER_SENSES.hearing);
     });
 
@@ -133,7 +135,7 @@ describe('getUnitSenses sources', () => {
         expect(getUnitSenses(unit).tremorsense).toBeUndefined();
         const buff = new TremorsenseTestBuff({ value: 1, unit: 'rounds' });
         unit.addBuff(buff, 0, 1);
-        expect(getUnitSenses(unit).tremorsense).toEqual({ range: 6 });
+        expect(getUnitSenses(unit).tremorsense).toEqual({ range: TREMORSENSE_GRANT.range });
         unit.buffs = unit.buffs.filter((b) => b !== buff);
         expect(getUnitSenses(unit).tremorsense).toBeUndefined();
     });
@@ -148,7 +150,7 @@ describe('Unit.senseGrants serialization', () => {
         const json = JSON.parse(JSON.stringify(unit.toJSON())) as Record<string, unknown>;
         expect(json.senseGrants).toEqual([
             { kind: 'darkvision', amount: 3 },
-            { kind: 'tremorsense', range: 6 },
+            { kind: 'tremorsense', range: TREMORSENSE_GRANT.range },
             { kind: 'vision', range: 10, darknessPenetration: 1, glimpseLit: true },
         ]);
         const restored = Unit.fromJSON(json, new EventBus());

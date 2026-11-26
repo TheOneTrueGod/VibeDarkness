@@ -21,6 +21,7 @@ import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { COMMAND_THEME, EARTH_THEME, LIGHT_THEME, STORM_THEME, WATER_THEME } from '../../themes/abilityThemes';
 import { COMMAND_SPELL_CIRCLE_EFFECT_TYPE } from '../effect_defs/commandEffects';
 import { MOTE_RING_SPELL_CIRCLE_EFFECT_TYPE, type RimMoteKind } from '../effect_defs/moteRingSpellCircle';
+import { GRAVITY_SPELL_CIRCLE_EFFECT_TYPE } from '../effect_defs/gravitySpellCircle';
 import { MOTE_PRESETS } from '../effects/motes';
 import { resolveAbilityTheme, themeGlowPair } from '../../themes/abilityTheme';
 import { WEAPON_ORBIT_EFFECT_TYPE } from '../effect_defs/weaponEffects';
@@ -56,6 +57,12 @@ export interface SpellCircleSpec {
     linger?: number;
     /** Style data overrides (e.g. `boltCount` for storm, `weaponKind` for armory). */
     data?: Record<string, unknown>;
+    /**
+     * How strong the cast looks, 0..1 (default 0). Styles that read it scale their look with it (the
+     * Gravity vortex blends from its light to its heavy look); others ignore it. Keep everyday abilities
+     * well under 1 so stronger ones have room above them.
+     */
+    intensity?: number;
 }
 
 /** Fields every spell circle painter can read from `effectData`. */
@@ -69,6 +76,8 @@ export interface SpellCircleEffectData {
     castBound: CastBoundData;
     /** 0 normally; ramps to 1 when the cast is cut (see `castBoundAlpha`). */
     fizzle?: number;
+    /** 0..1, from {@link SpellCircleSpec.intensity}. */
+    intensity: number;
 }
 
 export const SPELL_CIRCLE_STYLE_STORM = 'storm';
@@ -78,6 +87,7 @@ export const SPELL_CIRCLE_STYLE_ARMORY = 'armory';
 export const SPELL_CIRCLE_STYLE_LIGHT = 'light';
 export const SPELL_CIRCLE_STYLE_COMMAND = 'command';
 export const SPELL_CIRCLE_STYLE_WATER = 'water';
+export const SPELL_CIRCLE_STYLE_GRAVITY = 'gravity';
 
 const storm = resolveAbilityTheme(STORM_THEME);
 const earth = resolveAbilityTheme(EARTH_THEME);
@@ -212,8 +222,26 @@ const WATER_STYLE: SpellCircleStyleDef = {
     },
 };
 
+/**
+ * Gravity (the vortex, Starfall): a black hole the size of the caster's body under a soft glow; violet and
+ * starlight particles spawn round the rim and spiral in, faster and smaller, until the hole swallows them. At
+ * the cast it all falls into the hole. `intensity` blends from the light look to the heavy one (denser,
+ * bigger particles, darker ground). Chosen in `docs/ideas/plans/0012_2026-11-25_gravity-spell-circle.md`; the
+ * look lives in `gravityVortex.ts`. The Starfall pair is the circle's own until the Gravity theme takes it.
+ */
+const GRAVITY_STYLE: SpellCircleStyleDef = {
+    id: SPELL_CIRCLE_STYLE_GRAVITY,
+    effectType: GRAVITY_SPELL_CIRCLE_EFFECT_TYPE,
+    radius: 1.2 * CELL_SIZE,
+    linger: 0.3,
+    data: {
+        primaryColor: 0x6d28d9,
+        secondaryColor: 0xfde68a,
+    },
+};
+
 const STYLES = new Map<string, SpellCircleStyleDef>(
-    [STORM_STYLE, EARTH_STYLE, EARTH_LIGHT_STYLE, LIGHT_STYLE, ARMORY_STYLE, COMMAND_STYLE, WATER_STYLE].map((s) => [
+    [STORM_STYLE, EARTH_STYLE, EARTH_LIGHT_STYLE, LIGHT_STYLE, ARMORY_STYLE, COMMAND_STYLE, WATER_STYLE, GRAVITY_STYLE].map((s) => [
         s.id,
         s,
     ]),
@@ -262,6 +290,7 @@ export function createSpellCircleEffect(
         ...style.data,
         ...spec.data,
         radius: spec.radius ?? style.radius,
+        intensity: Math.max(0, Math.min(1, spec.intensity ?? 0)),
         castAt,
         casterRadius: caster.radius,
         followOwner: true,

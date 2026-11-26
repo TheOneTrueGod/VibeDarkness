@@ -5,6 +5,8 @@
  *
  * Gravity builds passively from grazing — standing near enemy units and
  * projectiles fills the meter continuously, with projectiles paying out more.
+ *
+ * The max and starting amount belong to the equipped core (`ItemDef.resourceGrants`), not to Gravity.
  */
 
 import { Resource } from './Resource';
@@ -97,6 +99,9 @@ export function gravityGrazeRatePerSecond(ratePerRound: number): number {
     return ratePerRound / ROUND_DURATION;
 }
 
+/** Max of a bare Gravity resource (display metadata and tests); a core's `resourceGrants` overrides it. */
+export const GRAVITY_DEFAULT_MAX = 12;
+
 export class Gravity extends Resource {
     readonly id = 'gravity';
     readonly name = 'Gravity';
@@ -107,7 +112,7 @@ export class Gravity extends Resource {
     private _engine: EngineContext | null = null;
 
     constructor() {
-        super(0, 100);
+        super(0, GRAVITY_DEFAULT_MAX);
     }
 
     /** Live per-second graze gain from current proximity. Used by the tooltip. */

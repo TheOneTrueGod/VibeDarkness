@@ -12,6 +12,7 @@ import dogUrl from '../../../games/minion_battles/assets/characters/dog.png';
 import type { PlanFxOptions, PlanPaletteColor } from './plansData';
 import { FX_FALLBACK_PALETTE as FALLBACK, fxColors, isHex, safePalette, type FxColors, type FxPalette } from './fxColors';
 import { FX_ART_CSS, getFxArt } from './fxArt';
+import { FxStageTile } from './fxStages';
 
 export type { FxPalette } from './fxColors';
 
@@ -745,7 +746,7 @@ function ToggleButton({ active, onClick, children }: { active: boolean; onClick:
 
 /**
  * A `> [!FX_STUDIO]` block: pick one of the plan's palettes (or tweak the two colours) and see it on every
- * particle style in a ring, a trail and off a unit.
+ * particle style in a ring, a trail and off a unit, plus the plan's `stage:` previews on the real renderers.
  */
 export function FxStudio({ title, options, children }: { title: string; options?: PlanFxOptions; children?: ReactNode }) {
     const wanted = options?.styles;
@@ -807,6 +808,14 @@ export function FxStudio({ title, options, children }: { title: string; options?
                     ))}
                 </span>
             </div>
+            {options?.stage && (
+                <div className="flex flex-col gap-3 border-b border-border-custom pb-3">
+                    <p className="text-xs text-muted">In game: the real battle renderers, top-down, at the closest and farthest zoom.</p>
+                    {options.stage.map((id) => (
+                        <FxStageTile key={id} id={id} palette={palette} ground={background} />
+                    ))}
+                </div>
+            )}
             {options?.art && (
                 <div className="flex flex-wrap items-start gap-4 border-b border-border-custom pb-3">
                     {options.art.map((id) => (

@@ -1,10 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Application, Container, Graphics } from 'pixi.js';
-import { Unit } from '../../../../../games/minion_battles/game/units/Unit';
+import { useRef, type ReactNode } from 'react';
+import { EffectStage, makeStageUnit as makeUnit } from '../../effectStage/EffectStage';
 import { EventBus } from '../../../../../games/minion_battles/game/EventBus';
 import type { EngineContext } from '../../../../../games/minion_battles/game/EngineContext';
 import { DarknessLevel } from '../../../../../games/minion_battles/game/darknessLevels';
-import { renderUnit, type IUnitRenderContext } from '../../../../../games/minion_battles/game/units/unit_defs/unitDef';
 import { syncDarknessNeedles } from '../../../../../games/minion_battles/game/GameRenderer/renderers/darknessNeedleVisual';
 import {
     DARKNESS_CORRUPTION_LOOKS,
@@ -12,11 +10,6 @@ import {
 } from '../../../../../games/minion_battles/game/units/darknessCorruptionLook';
 import { createDamageTakenEffect } from '../../../../../games/minion_battles/game/createDamageTakenEffect';
 import type { Effect } from '../../../../../games/minion_battles/game/effects/Effect';
-import {
-    createEffectVisual,
-    updateEffectVisual,
-} from '../../../../../games/minion_battles/game/effect_defs';
-import type { IEffectRenderContext } from '../../../../../games/minion_battles/game/effect_defs/types';
 import {
     createSpellCircleEffect,
     listSpellCircleStyles,
@@ -32,177 +25,6 @@ import {
 type LookId = keyof typeof DARKNESS_CORRUPTION_LOOKS;
 const LOOK_IDS = Object.keys(DARKNESS_CORRUPTION_LOOKS) as LookId[];
 const SPELL_CIRCLE_STYLE_IDS = listSpellCircleStyles().map((s) => s.id);
-
-/** The battle camera's closest and farthest zoom (`Camera.ZOOM_LEVELS`). */
-const VIEWS = [
-    { zoom: 2, label: 'Zoom 2.0 · closest', far: false },
-    { zoom: 0.5, label: 'Zoom 0.5 · farthest', far: true },
-] as const;
-const VIEW_PX = 280;
-
-/** Neighbours in the far view, so an effect is judged next to other units. */
-const FAR_NEIGHBOURS = [
-    { x: -95, y: 62, characterId: 'player', ownerId: 'p2', teamId: 'player' },
-    { x: 112, y: -48, characterId: 'player', ownerId: 'p3', teamId: 'player' },
-    { x: 70, y: 125, characterId: 'target_dummy', ownerId: 'ai', teamId: 'enemy' },
-    { x: -150, y: -92, characterId: 'target_dummy', ownerId: 'ai', teamId: 'enemy' },
-] as const;
-
-function makeUnit(id: string, characterId: string, ownerId: string, teamId: string, x = 0, y = 0): Unit {
-    return new Unit({ id, x, y, hp: 1000, maxHp: 1000, speed: 100, teamId, ownerId, characterId, name: id } as ConstructorParameters<typeof Unit>[0]);
-}
-
-const UNIT_RENDER_CONTEXT: IUnitRenderContext = {
-    localTeamId: 'player',
-    getCharacterTexture: () => null,
-    getPlayerPortraitTexture: () => null,
-};
-const EFFECT_RENDER_CONTEXT: IEffectRenderContext = { getEffectTexture: () => null };
-
-/**
- * What a preview plays on the stage: one hero at the centre, effects it spawns into `effects`, and a hook to
- * draw on the hero's own visual. The stage advances effects on wall time unless paused (spell circles and
- * other world-time effects hold at a pause), and removes them when they finish.
- */
-interface EffectScene {
-    hero: Unit;
-    effects: Effect[];
-    /** Advance world state. Called every frame; `paused` mirrors the Paused control. */
-    tick(dt: number, paused: boolean): void;
-    /** Draw on the hero's visual (e.g. the darkness ring). `wallSeconds` keeps running while paused. */
-    decorateHero?(heroVisual: Container, wallSeconds: number): void;
-}
-
-/**
- * The real battle renderers in a small Pixi stage: the hero (and, in the far view, a few neighbours) drawn by
- * `renderUnit`, plus the scene's effects drawn by their registered effect defs, at zoom 2.0 and 0.5.
- * `makeScene` runs once per mount; read live control values through a ref inside it.
- */
-function EffectStage({ makeScene, isPaused }: { makeScene: () => EffectScene; isPaused: () => boolean }) {
-    const hostRef = useRef<HTMLDivElement>(null);
-    const argsRef = useRef({ makeScene, isPaused });
-    argsRef.current = { makeScene, isPaused };
-
-    useEffect(() => {
-        const host = hostRef.current;
-        if (!host) return;
-        const canvas = document.createElement('canvas');
-        canvas.style.display = 'block';
-        canvas.style.borderRadius = '6px';
-        host.appendChild(canvas);
-        const app = new Application();
-        let cancelled = false;
-        let rafId = 0;
-
-        void app
-            .init({
-                canvas,
-                width: VIEW_PX * VIEWS.length + 12 * (VIEWS.length - 1),
-                height: VIEW_PX,
-                backgroundAlpha: 0,
-                antialias: true,
-                resolution: window.devicePixelRatio || 1,
-                autoDensity: true,
-                autoStart: false,
-            })
-            .then(() => {
-                if (cancelled) {
-                    app.destroy();
-                    canvas.remove();
-                    return;
-                }
-                const scene = argsRef.current.makeScene();
-                const { hero, effects } = scene;
-
-                const views = VIEWS.map((view, i) => {
-                    const root = new Container();
-                    root.x = i * (VIEW_PX + 12);
-                    const ground = new Graphics();
-                    ground.roundRect(0, 0, VIEW_PX, VIEW_PX, 6);
-                    ground.fill({ color: 0x0a090e });
-                    root.addChild(ground);
-                    const world = new Container();
-                    world.position.set(VIEW_PX / 2, VIEW_PX / 2);
-                    world.scale.set(view.zoom);
-                    root.addChild(world);
-                    const mask = new Graphics();
-                    mask.roundRect(0, 0, VIEW_PX, VIEW_PX, 6);
-                    mask.fill({ color: 0xffffff });
-                    root.addChild(mask);
-                    world.mask = mask;
-                    if (view.far) {
-                        for (const n of FAR_NEIGHBOURS) {
-                            const u = makeUnit(`${n.ownerId}-${n.x}`, n.characterId, n.ownerId, n.teamId, n.x, n.y);
-                            const visual = renderUnit(u, UNIT_RENDER_CONTEXT);
-                            visual.position.set(n.x, n.y);
-                            world.addChild(visual);
-                        }
-                    }
-                    const heroVisual = renderUnit(hero, UNIT_RENDER_CONTEXT);
-                    world.addChild(heroVisual);
-                    const fxLayer = new Container();
-                    world.addChild(fxLayer);
-                    app.stage.addChild(root);
-                    return { heroVisual, fxLayer, fxVisuals: new Map<Effect, Container>() };
-                });
-
-                let last = performance.now();
-                const loop = (now: number) => {
-                    if (cancelled) return;
-                    const dt = Math.min(0.05, (now - last) / 1000);
-                    last = now;
-                    const paused = argsRef.current.isPaused();
-                    scene.tick(dt, paused);
-                    if (!paused) for (const fx of effects) fx.renderUpdate(dt);
-                    for (let i = effects.length - 1; i >= 0; i--) {
-                        const fx = effects[i]!;
-                        if (fx.active && fx.progress < 1) continue;
-                        effects.splice(i, 1);
-                        for (const v of views) {
-                            v.fxVisuals.get(fx)?.destroy();
-                            v.fxVisuals.delete(fx);
-                        }
-                    }
-                    for (const v of views) {
-                        scene.decorateHero?.(v.heroVisual, now / 1000);
-                        for (const fx of effects) {
-                            let visual = v.fxVisuals.get(fx);
-                            if (!visual) {
-                                visual = createEffectVisual(fx, EFFECT_RENDER_CONTEXT);
-                                v.fxVisuals.set(fx, visual);
-                                v.fxLayer.addChild(visual);
-                            }
-                            visual.position.set(fx.x - hero.x, fx.y - hero.y);
-                            updateEffectVisual(visual, fx, EFFECT_RENDER_CONTEXT);
-                        }
-                    }
-                    app.render();
-                    rafId = requestAnimationFrame(loop);
-                };
-                rafId = requestAnimationFrame(loop);
-            });
-
-        return () => {
-            cancelled = true;
-            cancelAnimationFrame(rafId);
-            if (app.renderer) app.destroy();
-            canvas.remove();
-        };
-    }, []);
-
-    return (
-        <div className="flex flex-col gap-2">
-            <div ref={hostRef} />
-            <div className="flex gap-3 text-xs text-gray-400">
-                {VIEWS.map((v) => (
-                    <span key={v.zoom} style={{ width: VIEW_PX }}>
-                        {v.label}
-                    </span>
-                ))}
-            </div>
-        </div>
-    );
-}
 
 interface DarknessProps {
     look: DarknessCorruptionLook;

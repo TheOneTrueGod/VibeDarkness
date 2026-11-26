@@ -42,10 +42,10 @@ export const GRAVITY_ABILITY_MODE_LABELS: Readonly<Record<string, string>> = {
 export const GRAVITY_LOCUS_ABILITY_ID = '0901';
 export const GRAVITY_LOCUS_MAX_RANGE = 180;
 export const GRAVITY_LOCUS_FIELD_RADIUS = 82.5;
-export const GRAVITY_LOCUS_PREFIRE_TIME = 0.35;
-/** Short deploy beat after windup; the cast totals ~1s and the field then outlives it. */
+export const GRAVITY_LOCUS_PREFIRE_TIME = 0.5;
+/** Short deploy beat after windup; the cast totals 1.5 s and the field then outlives it. */
 export const GRAVITY_LOCUS_CAST_ACTIVE_DURATION = 0.1;
-export const GRAVITY_LOCUS_COOLDOWN_DURATION = 0.55;
+export const GRAVITY_LOCUS_COOLDOWN_DURATION = 0.9;
 /** How long the deployed field keeps pulsing after the cast (carried by GravityLocusFieldBuff). */
 export const GRAVITY_LOCUS_FIELD_DURATION = 4;
 export const GRAVITY_LOCUS_PULSE_INTERVAL = 0.25;
@@ -92,10 +92,13 @@ export const GRAVITY_SHIELD_IMPACT_SHOCKWAVE_SCALE = 0.55;
 
 /** Ease Burdens (0906) — ally focal haste (tempo 2, world slows to 0.5). The speed-up comes from the time system. */
 export const EASE_BURDENS_MAX_RANGE = 160;
-export const EASE_BURDENS_PREFIRE_TIME = 0.25;
+/** Seconds from the cast to the haste landing (the whole charge, spell circle included). No cooldown after. */
+export const EASE_BURDENS_PREFIRE_TIME = 0.7;
+/** The ally is picked this far into the charge, so the last 0.4 s commits to them. */
+export const EASE_BURDENS_SELECT_AT = 0.3;
+/** The beat the haste lands in; the cast ends with it. */
 export const EASE_BURDENS_ACTIVE_DURATION = 0.05;
-export const EASE_BURDENS_COOLDOWN_DURATION = 0.4;
-export const EASE_BURDENS_GRAVITY_COST = 2;
+export const EASE_BURDENS_GRAVITY_COST = 4;
 export const EASE_BURDENS_MAX_USES = 1;
 export const EASE_BURDENS_TARGET_LABEL = 'Ally';
 /** Stacking key for the buff: re-casting on the same target refreshes instead of stacking. */
@@ -110,7 +113,7 @@ export const FORCE_PUSH_SELECT_TICK = FIXED_DT;
 export const FORCE_PUSH_LIFT_DURATION = 0.2;
 /** Caster punch after the direction is chosen. The body launches at the start of this window. */
 export const FORCE_PUSH_RELEASE_DURATION = 0.2;
-export const FORCE_PUSH_COOLDOWN_DURATION = 1.25;
+export const FORCE_PUSH_COOLDOWN_DURATION = 0.75;
 export const FORCE_PUSH_HOVER_HEIGHT_PX = 14;
 export const FORCE_PUSH_FALL_DURATION = 0.12;
 /** Matched to Rock Slide so the carry feels like that projectile. */
@@ -179,7 +182,7 @@ export const GRAVITY_INVERSION_SLAM_SHOCKWAVE_SCALE = 0.5;
 
 /** Collapse (0905) — cone gather: pulls the enemies nearest the cursor into an arc in front of the caster. */
 export const COLLAPSE_ABILITY_ID = '0905';
-export const COLLAPSE_PREFIRE_TIME = 0.3;
+export const COLLAPSE_PREFIRE_TIME = 0.25;
 /** Total flight time (air + slide) of each pulled enemy. */
 export const COLLAPSE_FLING_DURATION = 0.2;
 /** The cast ends this long before the flung enemies land, so a follow-up can start while they arrive. */
@@ -196,7 +199,7 @@ export const COLLAPSE_COMBO_COOLDOWN_MOVE_MULT = 0.8;
 /** Targets the cast must pull for the "Combos to melee" cancel to be offered. */
 export const COLLAPSE_COMBO_MIN_HITS = 1;
 export const COLLAPSE_DAMAGE = 8;
-export const COLLAPSE_GRAVITY_COST = 10;
+export const COLLAPSE_GRAVITY_COST = 1;
 export const COLLAPSE_MAX_TARGETS = 3;
 export const COLLAPSE_MAX_USES = 3;
 export const COLLAPSE_CONE_LENGTH = 110;
@@ -212,3 +215,20 @@ export const COLLAPSE_STAGGER_LINGER = 0.4;
 export const COLLAPSE_LANDING_MIN_DISTANCE = 1;
 export const COLLAPSE_LANDING_MAX_DISTANCE = COLLAPSE_CONE_LENGTH + 40;
 export const COLLAPSE_TARGET_LABEL = 'Cone';
+
+// ---------------------------------------------------------------------------
+// Spell circle (the vortex, `game/spellCircles/gravityVortex.ts`)
+// ---------------------------------------------------------------------------
+
+/**
+ * How strong each Gravity ability's vortex looks (0 light .. 1 heavy), set per ability as a design call
+ * (roughly: bigger, slower casts read heavier). Keep today's abilities under {@link GRAVITY_SPELL_CIRCLE_MAX_INTENSITY}
+ * so stronger abilities added later have room to look heavier.
+ */
+export const GRAVITY_SPELL_CIRCLE_MAX_INTENSITY = 0.5;
+export const GRAVITY_LOCUS_SPELL_CIRCLE_INTENSITY = 0.4;
+export const FORCE_PUSH_SPELL_CIRCLE_INTENSITY = 0.12;
+export const GRAVITY_INVERSION_SPELL_CIRCLE_INTENSITY = 0.2;
+export const GRAVITY_SHIELD_SPELL_CIRCLE_INTENSITY = 0.04;
+export const COLLAPSE_SPELL_CIRCLE_INTENSITY = 0.05;
+export const EASE_BURDENS_SPELL_CIRCLE_INTENSITY = 0.3;

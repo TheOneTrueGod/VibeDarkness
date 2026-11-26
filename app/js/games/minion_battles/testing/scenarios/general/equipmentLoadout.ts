@@ -7,7 +7,6 @@ import {
     placeTargetDummy,
     TINY_BATTLE_PLAYER_ID,
 } from '../../harness/buildTinyBattleEngine';
-import { initializeAbilityRuntimeForUnit } from '../../../abilities/abilityUses';
 import { CORE_ITEM_IDS } from '../../../character_defs/items';
 import { activeResearchByPlayer, resolveCharacterLoadout } from '../../../character_defs/characterLoadout';
 import { getAbility } from '../../../abilities/AbilityRegistry';
@@ -54,6 +53,13 @@ function loadoutEngine(): GameEngine {
     return buildTinyBattleEngine({ gridW: 10, gridH: 6, localPlayerId: P, grass: true });
 }
 
+/** Round-start Light Charge the unit carries from its items (Charged Rocks' legacy passive, now removed). */
+function lightChargePassive(unit: Unit | undefined): number {
+    return (unit?.roundStartRecoveryCharges ?? [])
+        .filter((c) => c.chargeType === 'lightCharge')
+        .reduce((sum, c) => sum + c.amount, 0);
+}
+
 function dummyLoss(e: GameEngine): number {
     const d = e.getUnit('target_dummy');
     return d ? d.maxHp - d.hp : 0;
@@ -69,13 +75,10 @@ function pixelOrder(e: GameEngine, abilityId: string) {
 const resolvedAbilityIds: Record<string, string[]> = {};
 
 // ---------------------------------------------------------------------------
-// Charged Rocks (item 011) gives a working Throw Charged Rock and its round-start Light Charge
-// (an item passive, not research).
+// Charged Rocks (item 011) gives a working Throw Charged Rock (and no round-start passive).
 // ---------------------------------------------------------------------------
 
 const ROCKS_ID = 'loadout_rocks_charged_rock_hits';
-/** Uses removed before the cast, so the round-start light pulse has something to recover. */
-let rocksStartUses = 0;
 
 export const loadoutRocksChargedRockHitsScenario: ScenarioDefinition = {
     id: ROCKS_ID,
@@ -85,20 +88,13 @@ export const loadoutRocksChargedRockHitsScenario: ScenarioDefinition = {
     maxDurationMs: 6000,
     buildEngine() {
         const engine = loadoutEngine();
-        const { player, abilityIds } = placePlayerFromLoadout(engine, {
+        const { abilityIds } = placePlayerFromLoadout(engine, {
             playerId: P,
             world: PLAYER_POS,
             equipment: [BASIC_CORE, CHARGED_ROCKS],
         });
         resolvedAbilityIds[ROCKS_ID] = abilityIds;
         placeTargetDummy(engine, FAR_DUMMY_POS);
-        // Leave one use spent: the Charged Rocks item passive recovers it at
-        // round start, the cast spends another, so the net is one use down from full.
-        const rt = player.abilityRuntime['throw_charged_rock'];
-        if (rt) {
-            rt.currentUses = Math.max(0, rt.maxUses - 1);
-            rocksStartUses = rt.currentUses;
-        }
         return engine;
     },
     getInitialOrders(e) {
@@ -106,23 +102,21 @@ export const loadoutRocksChargedRockHitsScenario: ScenarioDefinition = {
     },
     assertPass(e) {
         const ids = resolvedAbilityIds[ROCKS_ID] ?? [];
-        const rt = e.getLocalPlayerUnit()?.abilityRuntime['throw_charged_rock'];
         return ids.includes('throw_charged_rock')
             && !ids.includes('throw_rock')
             && !ids.includes('0103')
             && dummyLoss(e) > 0
-            // Cast spent one use, pulse recovered one: exactly the pre-cast count.
-            && rt?.currentUses === rocksStartUses;
+            // The legacy round-start Light Charge is gone.
+            && lightChargePassive(e.getLocalPlayerUnit()) === 0;
     },
     failureMessage(e) {
         const ids = resolvedAbilityIds[ROCKS_ID] ?? [];
-        const rt = e.getLocalPlayerUnit()?.abilityRuntime['throw_charged_rock'];
-        return `abilities=[${ids.join(',')}] dummy lost ${dummyLoss(e)} hp (want >0); throw_charged_rock uses=${rt?.currentUses ?? '?'} (want ${rocksStartUses}: cast -1, light pulse +1)`;
+        return `abilities=[${ids.join(',')}] dummy lost ${dummyLoss(e)} hp (want >0); round-start Light Charge=${lightChargePassive(e.getLocalPlayerUnit())} (want 0)`;
     },
 };
 
 // ---------------------------------------------------------------------------
-// Swapping weapons ignores the old weapon's research (kept in storage, inactive) and drops its passive.
+// Swapping weapons ignores the old weapon's research (kept in storage, inactive).
 // ---------------------------------------------------------------------------
 
 const STICK_ID = 'loadout_swapped_weapon_ignores_old_research';
@@ -135,7 +129,7 @@ export const loadoutSwappedWeaponIgnoresOldResearchScenario: ScenarioDefinition 
     maxDurationMs: 6000,
     buildEngine() {
         const engine = loadoutEngine();
-        const { player, abilityIds } = placePlayerFromLoadout(engine, {
+        const { abilityIds } = placePlayerFromLoadout(engine, {
             playerId: P,
             world: PLAYER_POS,
             equipment: [BASIC_CORE, STICK],
@@ -146,14 +140,6 @@ export const loadoutSwappedWeaponIgnoresOldResearchScenario: ScenarioDefinition 
         });
         resolvedAbilityIds[STICK_ID] = abilityIds;
         placeTargetDummy(engine, NEAR_DUMMY_POS);
-        // Sentinel for the light pulse: Throw Charged Rock accepts light charges while it is below
-        // max uses. It is added AFTER the loadout is recorded (the loadout itself has no rock
-        // throw). If the unit still carried the Charged Rocks passive, the round-start pulse
-        // would recover a use here.
-        player.abilities.push('throw_charged_rock');
-        initializeAbilityRuntimeForUnit(player);
-        const sentinel = player.abilityRuntime['throw_charged_rock'];
-        if (sentinel) sentinel.currentUses = 0;
         return engine;
     },
     getInitialOrders(e) {
@@ -162,19 +148,16 @@ export const loadoutSwappedWeaponIgnoresOldResearchScenario: ScenarioDefinition 
     assertPass(e) {
         const ids = resolvedAbilityIds[STICK_ID] ?? [];
         const player = e.getLocalPlayerUnit();
-        const sentinel = player?.abilityRuntime['throw_charged_rock'];
         return ids.includes('0103')
             && !ROCK_THROW_IDS.some((id) => ids.includes(id))
             && e.getPlayerResearchNodes(P, WEAPONS_TREE_ID).join(',') === STICK_ROOT_NODE_ID
             && player?.roundStartRecoveryCharges.length === 0
-            && dummyLoss(e) > 0
-            && sentinel?.currentUses === 0
-            && (sentinel.recoveryChargesByType['lightCharge'] ?? 0) === 0;
+            && dummyLoss(e) > 0;
     },
     failureMessage(e) {
         const ids = resolvedAbilityIds[STICK_ID] ?? [];
-        const sentinel = e.getLocalPlayerUnit()?.abilityRuntime['throw_charged_rock'];
-        return `abilities=[${ids.join(',')}] (want 0103, no rock throw); engine weapons tree=[${e.getPlayerResearchNodes(P, WEAPONS_TREE_ID).join(',')}] (want ${STICK_ROOT_NODE_ID} only); dummy lost ${dummyLoss(e)} hp (want >0); sentinel uses=${sentinel?.currentUses ?? '?'} lightCharge=${sentinel?.recoveryChargesByType['lightCharge'] ?? 0} (want 0/0: no Charged Rocks pulse)`;
+        const passives = e.getLocalPlayerUnit()?.roundStartRecoveryCharges.length ?? '?';
+        return `abilities=[${ids.join(',')}] (want 0103, no rock throw); engine weapons tree=[${e.getPlayerResearchNodes(P, WEAPONS_TREE_ID).join(',')}] (want ${STICK_ROOT_NODE_ID} only); dummy lost ${dummyLoss(e)} hp (want >0); round-start passives=${passives} (want 0)`;
     },
 };
 
@@ -358,31 +341,26 @@ export const loadoutEquipmentItemsYieldCardsScenario: ScenarioDefinition = {
 };
 
 // ---------------------------------------------------------------------------
-// Item passive: base Rocks has no round-start Light Charge (Charged Rocks does).
+// Base Rocks throws a plain rock (Charged Rocks is the one with the charged throw); neither has a passive.
 // ---------------------------------------------------------------------------
 
 const ROCKS_NO_PASSIVE_ID = 'loadout_rocks_no_light_charge_passive';
 
 export const loadoutRocksNoLightChargeScenario: ScenarioDefinition = {
     id: ROCKS_NO_PASSIVE_ID,
-    title: 'Loadout: base Rocks gets no round-start Light Charge (Charged Rocks does)',
+    title: 'Loadout: base Rocks throws a plain rock and hits, with no round-start Light Charge',
     category: 'general',
     generalSection: SECTION,
     maxDurationMs: 5000,
     buildEngine() {
         const engine = loadoutEngine();
-        const { player, abilityIds } = placePlayerFromLoadout(engine, {
+        const { abilityIds } = placePlayerFromLoadout(engine, {
             playerId: P,
             world: PLAYER_POS,
             equipment: [BASIC_CORE, ROCKS],
         });
         resolvedAbilityIds[ROCKS_NO_PASSIVE_ID] = abilityIds;
         placeTargetDummy(engine, FAR_DUMMY_POS);
-        // Sentinel: Throw Charged Rock accepts Light Charges while below max uses.
-        player.abilities.push('throw_charged_rock');
-        initializeAbilityRuntimeForUnit(player);
-        const sentinel = player.abilityRuntime['throw_charged_rock'];
-        if (sentinel) sentinel.currentUses = 0;
         return engine;
     },
     getInitialOrders(e) {
@@ -390,18 +368,16 @@ export const loadoutRocksNoLightChargeScenario: ScenarioDefinition = {
     },
     assertPass(e) {
         const player = e.getLocalPlayerUnit();
-        const sentinel = player?.abilityRuntime['throw_charged_rock'];
         const charged = resolveCharacterLoadout([BASIC_CORE, CHARGED_ROCKS], undefined);
-        return player?.roundStartRecoveryCharges.length === 0
-            && sentinel?.currentUses === 0
-            && (sentinel.recoveryChargesByType['lightCharge'] ?? 0) === 0
+        return lightChargePassive(player) === 0
+            && player?.roundStartRecoveryCharges.length === 0
+            // Contrast: Charged Rocks is the loadout with the charged throw.
             && charged.abilityIds.includes('throw_charged_rock')
             && dummyLoss(e) > 0;
     },
     failureMessage(e) {
         const player = e.getLocalPlayerUnit();
-        const sentinel = player?.abilityRuntime['throw_charged_rock'];
-        return `passives=${player?.roundStartRecoveryCharges.length ?? '?'} (want 0); sentinel uses=${sentinel?.currentUses ?? '?'} lightCharge=${sentinel?.recoveryChargesByType['lightCharge'] ?? 0} (want 0/0); dummy lost ${dummyLoss(e)} hp (want >0)`;
+        return `passives=${player?.roundStartRecoveryCharges.length ?? '?'} (want 0); round-start Light Charge=${lightChargePassive(player)} (want 0); dummy lost ${dummyLoss(e)} hp (want >0)`;
     },
 };
 

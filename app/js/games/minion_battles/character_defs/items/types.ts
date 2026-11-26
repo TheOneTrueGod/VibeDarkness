@@ -51,8 +51,8 @@ export interface ItemDef {
     /** Resources to attach when this item is equipped, with the item's own max and starting amount. */
     resourceGrants?: ItemResourceGrant[];
     /**
-     * Item passive: recovery charges granted to the wielder at the start of every round (e.g. Charged Rocks'
-     * +1 Light Charge). Copied onto the unit at mission start, so it is serialized with the unit.
+     * Item passive: recovery charges granted to the wielder at the start of every round (e.g. +1 Light
+     * Charge). Copied onto the unit at mission start, so it is serialized with the unit.
      */
     roundStartRecoveryCharges?: ItemRoundStartRecoveryCharge[];
     /** Icon filename under character_defs/items/assets (e.g. '001_rocks.svg'). */

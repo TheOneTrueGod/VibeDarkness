@@ -310,7 +310,7 @@ describe('GravityLocusAbility', () => {
     });
 
     it('casting spends gravity', () => {
-        const initialGravity = GRAVITY_LOCUS_GRAVITY_COST + 25;
+        const initialGravity = GRAVITY_LOCUS_GRAVITY_COST + 5;
         const caster = makeCaster(initialGravity);
         const engine = makeEngine([caster]);
 

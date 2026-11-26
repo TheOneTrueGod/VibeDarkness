@@ -255,8 +255,8 @@ describe('GameEngine', () => {
         engine.destroy();
     });
 
-    it('Charged Rocks item passive still collects a round-start Light Charge', () => {
-        expect(collectRoundStartRecoveryCharges(['011'])).toEqual([{ chargeType: 'lightCharge', amount: 1 }]);
+    it('Charged Rocks carries no round-start Light Charge passive', () => {
+        expect(collectRoundStartRecoveryCharges(['011'])).toEqual([]);
         expect(collectRoundStartRecoveryCharges([])).toEqual([]);
     });
 

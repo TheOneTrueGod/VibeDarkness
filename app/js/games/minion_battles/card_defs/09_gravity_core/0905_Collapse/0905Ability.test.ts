@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { GRAVITY_SPELL_CIRCLE_EFFECT_TYPE } from '../../../game/effect_defs/gravitySpellCircle';
 import { resetGameObjectIdCounter } from '../../../game/GameObject';
 import {
     buildTinyBattleEngine,
@@ -16,7 +17,7 @@ import { DEFAULT_UNIT_RADIUS } from '../../../game/units/unit_defs/unitConstants
 import type { TeamId } from '../../../game/teams';
 import { STAGGERED_BUFF_TYPE } from '../../../buffs/StaggeredBuff';
 import { ExposedBuff, EXPOSED_BUFF_TYPE } from '../../../buffs/ExposedBuff';
-import { Gravity } from '../../../resources/Gravity';
+import { GRAVITY_DEFAULT_MAX, Gravity } from '../../../resources/Gravity';
 import type { Effect } from '../../../game/effects/Effect';
 import {
     COLLAPSE_ARC_SPACING,
@@ -38,7 +39,8 @@ const CARD_ID = CollapseAbility.id;
 const TICK_DT = 0.01;
 const SHARED_Y = 100;
 const CURSOR = { x: 130, y: SHARED_Y };
-const START_GRAVITY = 100;
+/** A full bar. */
+const START_GRAVITY = GRAVITY_DEFAULT_MAX;
 
 function makeUnit(id: string, x: number, y: number, teamId: TeamId): Unit {
     return new Unit({
@@ -129,8 +131,8 @@ describe('CollapseAbility', () => {
         const comboPoint = COLLAPSE_PREFIRE_TIME + COLLAPSE_RELEASE_DURATION + COLLAPSE_COOLDOWN_DURATION;
         const landing = COLLAPSE_PREFIRE_TIME + COLLAPSE_FLING_DURATION;
         expect(landing - comboPoint).toBeCloseTo(COLLAPSE_FOLLOW_UP_OVERLAP, 10);
-        expect(comboPoint).toBeCloseTo(0.4, 10);
-        expect(comboPoint + COLLAPSE_COMBO_COOLDOWN).toBeCloseTo(0.8, 10);
+        expect(comboPoint).toBeCloseTo(0.35, 10);
+        expect(comboPoint + COLLAPSE_COMBO_COOLDOWN).toBeCloseTo(0.75, 10);
     });
 
     it('pulls only the 3 enemies nearest the cursor, ignoring allies and out-of-cone enemies', () => {
@@ -361,7 +363,8 @@ describe('CollapseAbility', () => {
         expect(a.hp).toBe(100);
         expect(a.x).toBeCloseTo(130, 5);
         expect(a.hasBuff(STAGGERED_BUFF_TYPE)).toBe(false);
-        expect(effects).toHaveLength(0);
+        // Only the windup's spell circle was drawn; the collapse itself never fired.
+        expect(effects.filter((e) => e.effectType !== GRAVITY_SPELL_CIRCLE_EFFECT_TYPE)).toHaveLength(0);
     });
 
     describe('Combos to melee (real order flow)', () => {

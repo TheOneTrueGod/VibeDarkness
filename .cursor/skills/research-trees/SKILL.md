@@ -9,7 +9,7 @@ description: Research tree definitions, node structure, evaluator logic, and the
 
 The **Upgrades** tab in the Character Editor displays research trees. Each tree is a set of nodes; each node has prerequisites, exclusions, requirements, a cost, and effects that modify a character's abilities or equipment.
 
-Research trees are a **meta-game** system — they belong to campaign characters, not to battles. **Design principle: apply research effects before battle starts, not during.** Round-start passives that used to be read from research in `GameEngine` (Charged Rocks' Light Charge) are now **item passives**: `ItemDef.roundStartRecoveryCharges`, copied onto the unit by `BaseMissionDef.collectRoundStartRecoveryCharges` before battle and applied by `GameEngine.applyItemRoundStartRecoveryCharges` each round start. The engine no longer looks up research for this.
+Research trees are a **meta-game** system — they belong to campaign characters, not to battles. **Design principle: apply research effects before battle starts, not during.** Round-start passives that used to be read from research in `GameEngine` are now **item passives** (Charged Rocks' old Light Charge is gone; no item uses one today): `ItemDef.roundStartRecoveryCharges`, copied onto the unit by `BaseMissionDef.collectRoundStartRecoveryCharges` before battle and applied by `GameEngine.applyItemRoundStartRecoveryCharges` each round start. The engine no longer looks up research for this.
 
 ## Equipment vs research (binding model)
 

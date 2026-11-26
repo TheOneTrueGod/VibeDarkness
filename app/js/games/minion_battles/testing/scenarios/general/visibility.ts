@@ -12,7 +12,8 @@
  *   r3   . . P . S . . . . . . . . G  .      P = player, S = seen (lit), G = glimpsed (12 tiles, lit, clear line)
  *   r4   # # # # # # # . . . . . . .  .      wall line (the tile below P must be in visibleTiles)
  *   r6   . . E . . . . . . . . . . .  .      E = heard (3 tiles, behind the wall)
- *   r8   . . T . . . . . . . . . . H  .      T = felt (5 tiles, behind the wall); H = hidden (dark, 13 tiles)
+ *   r8   . . . . . . . . . . . . . H  .      H = hidden (dark, 12 tiles)
+ *   r10  . . T . . . . . . . . . . .  .      T = felt (7 tiles, behind the wall: past hearing, inside tremorsense)
  *
  * The pillar shades the tile right of it from the lantern (walls block light), so `D` stands in full
  * darkness while the player's line to it crosses one lit tile: darkness cost 1 ≤ penetration 2 → seen.
@@ -34,7 +35,7 @@ import { TREMORSENSE_GRANT, type Detection } from '../../../game/visibility/sens
 
 const CELL = 40;
 const GRID_W = 16;
-const GRID_H = 10;
+const GRID_H = 12;
 
 const PLAYER = { col: 2, row: 3 };
 const LANTERN = { col: 2, row: 1, emission: 5, radius: 3 };
@@ -57,7 +58,7 @@ const DUMMIES: readonly ExpectedDummy[] = [
     { id: 'vis_seen_dark', col: 4, row: 1, detection: 'seen' },
     { id: 'vis_glimpsed', col: 13, row: 3, detection: 'glimpsed' },
     { id: 'vis_heard', col: 2, row: 6, detection: 'heard' },
-    { id: 'vis_felt', col: 2, row: 8, detection: 'felt' },
+    { id: 'vis_felt', col: 2, row: 10, detection: 'felt' },
     { id: 'vis_hidden', col: 13, row: 8, detection: 'hidden' },
 ];
 

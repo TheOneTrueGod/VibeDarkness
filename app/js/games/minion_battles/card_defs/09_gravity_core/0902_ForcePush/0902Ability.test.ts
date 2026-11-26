@@ -12,7 +12,7 @@ import { TerrainManager } from '../../../terrain/TerrainManager';
 import { TerrainType } from '../../../terrain/TerrainType';
 import { TerrainLayerManager } from '../../../game/TerrainLayerManager';
 import type { TeamId } from '../../../game/teams';
-import { Gravity } from '../../../resources/Gravity';
+import { GRAVITY_DEFAULT_MAX, Gravity } from '../../../resources/Gravity';
 import { FIXED_DT } from '../../../game/gameConstants';
 import { ExposedBuff } from '../../../buffs/ExposedBuff';
 import { HIT_STOP_BUFF_TYPE } from '../../../buffs/HitStopBuff';
@@ -205,7 +205,7 @@ describe('ForcePushAbility', () => {
     });
 
     it('flings an exposed boss', () => {
-        const caster = makeCaster(100);
+        const caster = makeCaster(GRAVITY_DEFAULT_MAX);
         const boss = makeUnit('boss', MOVER_START_X, SHARED_Y, 'enemy');
         boss.tags.push(UnitTag.Boss);
         boss.ccArmour.hardFloor = 2;
@@ -218,7 +218,7 @@ describe('ForcePushAbility', () => {
     });
 
     it('never lifts a structure', () => {
-        const caster = makeCaster(100);
+        const caster = makeCaster(GRAVITY_DEFAULT_MAX);
         const nest = makeUnit('nest', MOVER_START_X, SHARED_Y, 'enemy');
         nest.tags.push(UnitTag.Structure);
         const engine = makeEngine([caster, nest]);
@@ -231,7 +231,7 @@ describe('ForcePushAbility', () => {
     });
 
     it('passes through an enemy, damaging both, and hit-stops them on contact', () => {
-        const caster = makeCaster(100);
+        const caster = makeCaster(GRAVITY_DEFAULT_MAX);
         const flung = makeUnit('flung', MOVER_START_X, SHARED_Y, 'enemy');
         const struck = makeUnit('struck', STRUCK_CENTER_X, SHARED_Y, 'enemy');
         const engine = makeEngine([caster, flung, struck]);
@@ -255,7 +255,7 @@ describe('ForcePushAbility', () => {
     });
 
     it('passes through an iFrame blocker without damaging either unit', () => {
-        const caster = makeCaster(100);
+        const caster = makeCaster(GRAVITY_DEFAULT_MAX);
         const flung = makeUnit('flung', MOVER_START_X, SHARED_Y, 'enemy');
         const struck = makeUnit('struck', STRUCK_CENTER_X, SHARED_Y, 'enemy');
         vi.spyOn(struck, 'hasIFrames').mockReturnValue(true);
@@ -269,7 +269,7 @@ describe('ForcePushAbility', () => {
     });
 
     it('ricochets off an ally and damages only the flung unit', () => {
-        const caster = makeCaster(100);
+        const caster = makeCaster(GRAVITY_DEFAULT_MAX);
         const flung = makeUnit('flung', MOVER_START_X, SHARED_Y, 'enemy');
         const ally = makeUnit('ally', STRUCK_CENTER_X, SHARED_Y, 'player');
         const engine = makeEngine([caster, flung, ally]);
@@ -290,7 +290,7 @@ describe('ForcePushAbility', () => {
         const rockRow = Math.floor(SHARED_Y / CELL_SIZE);
         terrainManager.grid.set(rockCol, rockRow, TerrainType.Rock);
 
-        const caster = makeCaster(100);
+        const caster = makeCaster(GRAVITY_DEFAULT_MAX);
         const flung = makeUnit('flung', MOVER_START_X, SHARED_Y, 'enemy');
         const engine = makeEngine([caster, flung], terrainManager);
         castAt(caster, flung, engine);
@@ -304,7 +304,7 @@ describe('ForcePushAbility', () => {
     });
 
     it('travels about a rock-slide length on open ground', () => {
-        const caster = makeCaster(100);
+        const caster = makeCaster(GRAVITY_DEFAULT_MAX);
         const flung = makeUnit('flung', MOVER_START_X, SHARED_Y, 'enemy');
         const engine = makeEngine([caster, flung]);
         castAt(caster, flung, engine);
@@ -315,7 +315,7 @@ describe('ForcePushAbility', () => {
     });
 
     it('drops a lifted unit without refunding when the cast is interrupted', () => {
-        const caster = makeCaster(100);
+        const caster = makeCaster(GRAVITY_DEFAULT_MAX);
         const flung = makeUnit('flung', MOVER_START_X, SHARED_Y, 'enemy');
         const engine = makeEngine([caster, flung]);
         castAt(caster, flung, engine);
@@ -324,7 +324,7 @@ describe('ForcePushAbility', () => {
         expect(flung.hoverFlight?.phase).toBe('lift');
         expect(flung.x).toBe(MOVER_START_X);
         const spent = caster.getResource('gravity')!.current;
-        expect(spent).toBe(100 - FORCE_PUSH_GRAVITY_COST);
+        expect(spent).toBe(GRAVITY_DEFAULT_MAX - FORCE_PUSH_GRAVITY_COST);
 
         caster.interruptAllAbilities(engine);
         expect(caster.getResource('gravity')!.current).toBe(spent);
@@ -335,7 +335,7 @@ describe('ForcePushAbility', () => {
     });
 
     it('does not launch until the lift between the two selects has played', () => {
-        const caster = makeCaster(100);
+        const caster = makeCaster(GRAVITY_DEFAULT_MAX);
         const flung = makeUnit('flung', MOVER_START_X, SHARED_Y, 'enemy');
         const engine = makeEngine([caster, flung]);
         castAt(caster, flung, engine);
@@ -351,7 +351,7 @@ describe('ForcePushAbility', () => {
     it('still flings when a later select replaces the positional target list', () => {
         // Interactive targeting stores each click by label, then replaces `targets` with that
         // click's own list. After the aim click the unit is no longer targets[0].
-        const caster = makeCaster(100);
+        const caster = makeCaster(GRAVITY_DEFAULT_MAX);
         const flung = makeUnit('flung', MOVER_START_X, SHARED_Y, 'enemy');
         const struck = makeUnit('struck', STRUCK_CENTER_X, SHARED_Y, 'enemy');
         const engine = makeEngine([caster, flung, struck]);

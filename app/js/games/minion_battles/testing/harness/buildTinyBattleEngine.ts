@@ -242,7 +242,7 @@ export function placePlayerFromLoadout(
         applyResearchAbilityModifiers: true,
         terrainAccess: opts.terrainAccess,
     });
-    // Item passives (e.g. Charged Rocks' Light Charge), as BaseMissionDef copies them onto the unit.
+    // Item passives (round-start recovery charges), as BaseMissionDef copies them onto the unit.
     player.roundStartRecoveryCharges = collectRoundStartRecoveryCharges(loadout.battleEquipmentIds);
     attachResourcesFromEquipment(loadout.battleEquipmentIds, player, engine.eventBus);
     player.weaponAbilityIds = loadout.weaponAbilityIds.filter((id) => player.abilities.includes(id));

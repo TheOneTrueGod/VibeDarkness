@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     Gravity,
     computeGravityGrazeRatePerRound,
+    GRAVITY_DEFAULT_MAX,
 } from './Gravity';
 import { EventBus } from '../game/EventBus';
 import { Unit } from '../game/units/Unit';
@@ -53,10 +54,10 @@ function makeEngineContext(units: Unit[], projectiles: Projectile[] = []): Engin
 const ONE_ROUND_DT = ROUND_DURATION;
 
 describe('Gravity resource', () => {
-    it('starts at 0 with max 100', () => {
+    it('starts at 0 with the default max', () => {
         const gravity = new Gravity();
         expect(gravity.current).toBe(0);
-        expect(gravity.max).toBe(100);
+        expect(gravity.max).toBe(GRAVITY_DEFAULT_MAX);
     });
 
     it('grants floor rate when far from everything', () => {
@@ -107,10 +108,10 @@ describe('Gravity resource', () => {
         expect(projectileRate).toBeGreaterThan(unitRate);
     });
 
-    it('clamps gravity at max (100)', () => {
+    it('clamps gravity at max', () => {
         const owner = makeUnit('player', 'player', 0, 0);
         const gravity = new Gravity();
-        gravity.current = 99;
+        gravity.current = GRAVITY_DEFAULT_MAX - 1;
         owner.attachResource(gravity, new EventBus());
 
         const closeEnemy = makeUnit(
@@ -122,7 +123,7 @@ describe('Gravity resource', () => {
         const engine = makeEngineContext([owner, closeEnemy]);
 
         gravity.onTick(owner, engine, ONE_ROUND_DT);
-        expect(gravity.current).toBe(100);
+        expect(gravity.current).toBe(GRAVITY_DEFAULT_MAX);
     });
 
     it('perSecondGain reflects live graze rate for tooltip', () => {

@@ -207,6 +207,9 @@ describe('Storm Core research and loadout', () => {
             icon: RESEARCH_TREE_ICON_STORM,
             secondaryColour: '#a5f3fc',
             fontColour: '#0b1a3a',
+            // The bolt icon sits on a black disc, and the pale cyan secondary is a light surface.
+            iconBackdrop: '#000000',
+            lightSurface: true,
         });
         for (const id of [ARC_BOLT_ABILITY_ID, STATIC_STEP_ABILITY_ID, CHAIN_LIGHTNING_ABILITY_ID, THUNDERCLAP_ABILITY_ID]) {
             expect(getAbility(id), id).toBeDefined();

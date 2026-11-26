@@ -58,6 +58,7 @@ const campsiteScript: MissionScript = {
 };
 
 export const chapter2Scripts = {
+    campsite_ch2_first: campsiteScript,
     campsite: campsiteScript,
     campsite_2: campsiteScript,
     displacer: {

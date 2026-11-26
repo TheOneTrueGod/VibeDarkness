@@ -56,7 +56,9 @@ import {
     FORCE_PUSH_WALL_STUN_DURATION,
     FORCE_PUSH_WALL_TERRAIN_DAMAGE,
     FORCE_PUSH_WALL_UNIT_DAMAGE,
+    FORCE_PUSH_SPELL_CIRCLE_INTENSITY,
 } from '../gravityConstants';
+import { gravitySpellCircle } from '../gravitySpellCircle';
 import { GRAVITY_VIOLET } from '../../../game/effect_defs/aoeEffects';
 import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import {
@@ -164,6 +166,7 @@ const ABILITY_TIMINGS: AbilityTimingInterval[] = [
                 timingEnd: 'end',
                 behaviour: CastBehaviours.CasterShake({ from: 1, to: 2 }),
             },
+            gravitySpellCircle(FORCE_PUSH_SPELL_CIRCLE_INTENSITY),
         ],
     },
     {

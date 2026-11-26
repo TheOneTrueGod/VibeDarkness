@@ -101,6 +101,8 @@ describe('fx studio blocks', () => {
         });
         const [garden] = parsePlanMarkdown('> [!FX_STUDIO] Garden\n> styles: none\n> palette: Nightbloom\n> art: gh-opening');
         expect(garden).toMatchObject({ fx: { styles: ['none'], palette: 'Nightbloom', art: ['gh-opening'] } });
+        const [staged] = parsePlanMarkdown('> [!FX_STUDIO] Gravity\n> stage: grav-vortex-light, grav-vortex-heavy\n> In game.');
+        expect(staged).toMatchObject({ fx: { stage: ['grav-vortex-light', 'grav-vortex-heavy'] } });
     });
 
     it('reads option lines on [!FX_PALETTE] cards but not on armory cards', () => {

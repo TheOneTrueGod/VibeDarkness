@@ -35,7 +35,9 @@ import {
     GRAVITY_SHIELD_MAX_RANGE,
     GRAVITY_SHIELD_PREFIRE_TIME,
     GRAVITY_SHIELD_TARGET_LABEL,
+    GRAVITY_SHIELD_SPELL_CIRCLE_INTENSITY,
 } from '../gravityConstants';
+import { gravitySpellCircle } from '../gravitySpellCircle';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Gravity)}04`;
 const MAX_USES = 1;
@@ -88,6 +90,7 @@ export const GravityShieldAbility = defineAbility({
             start: 0,
             end: GRAVITY_SHIELD_PREFIRE_TIME,
             abilityPhase: AbilityPhase.Windup,
+            castBehaviours: [gravitySpellCircle(GRAVITY_SHIELD_SPELL_CIRCLE_INTENSITY)],
         },
         {
             id: 'active',

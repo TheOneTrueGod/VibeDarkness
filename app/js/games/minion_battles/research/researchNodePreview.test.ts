@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TREMORSENSE_GRANT } from '../game/visibility/senses';
 import { getAbility } from '../abilities/AbilityRegistry';
 import { getAbilityModifier } from '../abilities/abilityModifierHelpers';
 import { applyDamageModifier } from '../abilities/damageModifiers';
@@ -88,7 +89,7 @@ describe('buildResearchNodePreview', () => {
         expect(stat(tremorsense, 'sense:tremorsense')).toMatchObject({
             kind: 'text',
             before: 'Tremorsense none',
-            after: 'Tremorsense 6 tiles',
+            after: `Tremorsense ${TREMORSENSE_GRANT.range} tiles`,
         });
         expect(tremorsense.stats.filter((row) => row.id.startsWith('sense:'))).toHaveLength(1);
     });

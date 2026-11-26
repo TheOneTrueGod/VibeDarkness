@@ -1,8 +1,9 @@
 /**
  * Ease Burdens - lighten an ally's weight so they move and act at double speed.
  *
- * Point-and-click ally buff (self allowed). The ability only applies a focal TimeDilationBuff; the
- * speed-up, the world slow-down and the expiry all come from the engine's time system.
+ * Ally buff (self allowed), picked partway through a 0.7 s charge under the Gravity spell circle: the ally
+ * is chosen at 0.3 s and the haste lands at 0.7 s, with no cooldown after. The ability only applies a focal
+ * TimeDilationBuff; the speed-up, the world slow-down and the expiry all come from the engine's time system.
  */
 
 import { AbilityPhase } from '../../../abilities/abilityTimings';
@@ -24,14 +25,16 @@ import { type CardDef } from '../../types';
 import { GRAVITY_VIOLET } from '../../../game/effect_defs/aoeEffects';
 import {
     EASE_BURDENS_ACTIVE_DURATION,
-    EASE_BURDENS_COOLDOWN_DURATION,
     EASE_BURDENS_GRAVITY_COST,
     EASE_BURDENS_MAX_RANGE,
     EASE_BURDENS_MAX_USES,
     EASE_BURDENS_PREFIRE_TIME,
+    EASE_BURDENS_SELECT_AT,
     EASE_BURDENS_SOURCE_ID,
+    EASE_BURDENS_SPELL_CIRCLE_INTENSITY,
     EASE_BURDENS_TARGET_LABEL,
 } from '../gravityConstants';
+import { gravitySpellCircle } from '../gravitySpellCircle';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Gravity)}06`;
 const EASE_BURDENS_HITBOX = unitRangeHitbox(EASE_BURDENS_MAX_RANGE, 0, true);
@@ -59,15 +62,16 @@ export const EaseBurdensAbility = defineAbility({
         {
             id: 'windup',
             start: 0,
-            end: EASE_BURDENS_PREFIRE_TIME,
+            end: EASE_BURDENS_SELECT_AT,
             abilityPhase: AbilityPhase.Windup,
+            // The circle runs the whole charge, through the pick, and lands with the haste.
+            castBehaviours: [gravitySpellCircle(EASE_BURDENS_SPELL_CIRCLE_INTENSITY, EASE_BURDENS_PREFIRE_TIME)],
         },
         {
-            id: 'active',
-            start: EASE_BURDENS_PREFIRE_TIME,
-            end: EASE_BURDENS_PREFIRE_TIME + EASE_BURDENS_ACTIVE_DURATION,
+            id: 'select',
+            start: EASE_BURDENS_SELECT_AT,
+            end: EASE_BURDENS_PREFIRE_TIME,
             abilityPhase: AbilityPhase.Active,
-            doNotRefund: true,
             targetDef: {
                 kind: 'select',
                 label: EASE_BURDENS_TARGET_LABEL,
@@ -75,28 +79,38 @@ export const EaseBurdensAbility = defineAbility({
                 filter: 'ally',
                 allowMiss: false,
                 includeSelf: true,
+                // Picked 0.3 s into the charge, not before the cast.
+                pickAtEntry: true,
             },
-            behaviour: CastBehaviours.Instant((ctx) => {
-                const eng = ctx.engine as EngineContext;
-                const targetUnit = ctx.target.type === 'unit' && ctx.target.unitId
-                    ? eng.getUnit(ctx.target.unitId)
-                    : null;
-                if (!targetUnit?.isAlive()) return;
-
-                applyTimeDilationBuff(
-                    targetUnit,
-                    TimeDilationBuff.fromPreset(EASE_BURDENS_PRESET, EASE_BURDENS_SOURCE_ID),
-                    eng.gameTime,
-                    eng.roundNumber,
-                    eng.eventBus,
-                );
-            }),
         },
         {
-            id: 'cooldown',
-            start: EASE_BURDENS_PREFIRE_TIME + EASE_BURDENS_ACTIVE_DURATION,
-            end: EASE_BURDENS_PREFIRE_TIME + EASE_BURDENS_ACTIVE_DURATION + EASE_BURDENS_COOLDOWN_DURATION,
-            abilityPhase: AbilityPhase.Cooldown,
+            id: 'active',
+            start: EASE_BURDENS_PREFIRE_TIME,
+            end: EASE_BURDENS_PREFIRE_TIME + EASE_BURDENS_ACTIVE_DURATION,
+            abilityPhase: AbilityPhase.Active,
+            // Interrupted before the haste lands refunds the Gravity and the use.
+            doNotRefund: true,
+            castBehaviours: [
+                {
+                    timingStart: 'start',
+                    targetIndex: 0,
+                    behaviour: CastBehaviours.Instant((ctx) => {
+                        const eng = ctx.engine as EngineContext;
+                        const targetUnit = ctx.target.type === 'unit' && ctx.target.unitId
+                            ? eng.getUnit(ctx.target.unitId)
+                            : null;
+                        if (!targetUnit?.isAlive()) return;
+
+                        applyTimeDilationBuff(
+                            targetUnit,
+                            TimeDilationBuff.fromPreset(EASE_BURDENS_PRESET, EASE_BURDENS_SOURCE_ID),
+                            eng.gameTime,
+                            eng.roundNumber,
+                            eng.eventBus,
+                        );
+                    }),
+                },
+            ],
         },
     ],
     targets: [],

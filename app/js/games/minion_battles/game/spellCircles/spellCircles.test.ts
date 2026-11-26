@@ -23,6 +23,7 @@ import {
     readRimMotes,
 } from '../effect_defs/moteRingSpellCircle';
 import { loopingMotePose, MOTE_PRESETS } from '../effects/motes';
+import { GRAVITY_SPELL_CIRCLE_EFFECT_TYPE, gravitySpellCircleEffectDef } from '../effect_defs/gravitySpellCircle';
 import { getThemeById, resolveAbilityTheme, themeGlowPair } from '../../themes/abilityTheme';
 import type { Container, Graphics } from 'pixi.js';
 import type { IEffectRenderContext } from '../effect_defs/types';
@@ -33,6 +34,7 @@ import {
     SPELL_CIRCLE_STYLE_LIGHT,
     SPELL_CIRCLE_STYLE_STORM,
     SPELL_CIRCLE_STYLE_WATER,
+    SPELL_CIRCLE_STYLE_GRAVITY,
     createSpellCircleEffect,
     getSpellCircleStyle,
     listSpellCircleStyles,
@@ -264,6 +266,44 @@ describe('water spell circle', () => {
         expect(calls).toContain('poly');
         expect(calls).toContain('ellipse');
         expect(calls).toContain('arc');
+    });
+});
+
+describe('gravity spell circle', () => {
+    it('is registered with the vortex painter in Starfall colours, and carries the spec intensity (clamped)', () => {
+        const style = getSpellCircleStyle(SPELL_CIRCLE_STYLE_GRAVITY)!;
+        expect(style.effectType).toBe(GRAVITY_SPELL_CIRCLE_EFFECT_TYPE);
+        expect(style.data).toMatchObject({ primaryColor: 0x6d28d9, secondaryColor: 0xfde68a });
+        const at = (intensity?: number) =>
+            createSpellCircleEffect(CASTER, { style: SPELL_CIRCLE_STYLE_GRAVITY, intensity }, { castSeconds: 0.3, abilityId: '0905' })!.effectData
+                .intensity;
+        expect(at()).toBe(0);
+        expect(at(0.4)).toBe(0.4);
+        expect(at(7)).toBe(1);
+    });
+
+    it('paints the hole, glow and particles while charging, and nothing once it has fallen into the hole', () => {
+        const calls: string[] = [];
+        const record = (name: string) => (..._args: unknown[]) => {
+            calls.push(name);
+            return g;
+        };
+        const g = new Proxy({ alpha: 1 } as Record<string, unknown>, {
+            get: (target, name: string) => (name === 'alpha' ? target.alpha : record(name)),
+            set: (target, name: string, v) => {
+                target[name] = v;
+                return true;
+            },
+        }) as unknown as Graphics;
+        const effect = createSpellCircleEffect(CASTER, { style: SPELL_CIRCLE_STYLE_GRAVITY, intensity: 0.4 }, { castSeconds: 0.8, abilityId: '0905' })!;
+        effect.renderUpdate(0.6);
+        gravitySpellCircleEffectDef.updateVisual(g as unknown as Container, effect, {} as IEffectRenderContext);
+        expect(calls.filter((c) => c === 'circle').length).toBeGreaterThan(10);
+        expect(calls).toContain('fill');
+        calls.length = 0;
+        effect.renderUpdate(1.09);
+        gravitySpellCircleEffectDef.updateVisual(g as unknown as Container, effect, {} as IEffectRenderContext);
+        expect(calls).toEqual(['clear']);
     });
 });
 
