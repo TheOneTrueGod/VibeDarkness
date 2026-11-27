@@ -3,7 +3,7 @@
 namespace App\Http;
 
 /**
- * Serves one built frontend file from dist/assets with the headers browsers need to cache and
+ * Serves one built frontend file from dist/ with the headers browsers need to cache and
  * stream it: Content-Length, long-lived Cache-Control (Vite puts a content hash in every name),
  * ETag / Last-Modified revalidation, and byte-range (206) responses so <audio> can stream and seek.
  *
@@ -14,8 +14,11 @@ final class StaticAssetResponder
 {
     private const CHUNK_BYTES = 65536;
 
-    /** One year: safe because a file's name changes whenever its contents do. */
-    private const CACHE_CONTROL = 'public, max-age=31536000, immutable';
+    /** dist/assets: one year, safe because a file's name changes whenever its contents do. */
+    private const CACHE_CONTROL_HASHED = 'public, max-age=31536000, immutable';
+
+    /** dist/ root files (Vite public/, e.g. favicon.ico) keep their name, so cache briefly and revalidate. */
+    private const CACHE_CONTROL_UNHASHED = 'public, max-age=86400';
 
     private const MIME_TYPES = [
         'html' => 'text/html',
@@ -102,8 +105,11 @@ final class StaticAssetResponder
         return false;
     }
 
-    /** Send $filePath (already validated to be inside dist/assets) and end the response. */
-    public static function send(string $filePath): void
+    /**
+     * Send $filePath (already validated to be inside dist/) and end the response.
+     * $hashedName: true for dist/assets files, whose names change with their contents.
+     */
+    public static function send(string $filePath, bool $hashedName = true): void
     {
         $size = (int) filesize($filePath);
         $mtime = (int) filemtime($filePath);
@@ -117,7 +123,7 @@ final class StaticAssetResponder
         }
 
         header('Content-Type: ' . self::mimeType($filePath));
-        header('Cache-Control: ' . self::CACHE_CONTROL);
+        header('Cache-Control: ' . ($hashedName ? self::CACHE_CONTROL_HASHED : self::CACHE_CONTROL_UNHASHED));
         header('ETag: ' . $etag);
         header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $mtime) . ' GMT');
         header('Accept-Ranges: bytes');

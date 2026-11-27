@@ -47,6 +47,16 @@ if (preg_match('/^\/assets\//', $path)) {
     }
 }
 
+// Static: Vite public/ files (favicon etc.), copied to the dist/ root and requested from the site root.
+// Production Apache serves these itself (deploy/apache.htaccess); this covers `php -S`.
+if (preg_match('#^/([^/]+\.(ico|png|svg|txt|webmanifest))$#', $path, $publicMatch)) {
+    $publicFile = __DIR__ . '/dist/' . $publicMatch[1];
+    if (is_file($publicFile)) {
+        StaticAssetResponder::send($publicFile, false);
+        exit;
+    }
+}
+
 SessionHelper::start();
 
 // CORS

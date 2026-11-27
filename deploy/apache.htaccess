@@ -4,7 +4,7 @@
 # Because this file turns RewriteEngine on, the rewrite rules in public_html/.htaccess no longer
 # apply to this site, so this file must route everything itself.
 #
-# Policy: Apache serves only the built frontend assets. Every other URL (the app pages, /api/...,
+# Policy: Apache serves only the build output in dist/. Every other URL (the app pages, /api/...,
 # and any real file such as storage/*.json, backend/*.php, vendor/, deploy.zip) goes to index.php,
 # so no server-side file can be downloaded or executed by URL.
 
@@ -18,9 +18,13 @@ RewriteRule ^index\.php$ - [L]
 # Built assets: /assets/<name>-<hash>.<ext> is served by Apache from dist/assets/.
 RewriteRule ^assets/(.+)$ dist/assets/$1 [L]
 
-# Second pass of the rule above: let an existing asset file through untouched.
+# Vite public/ files (favicon etc.) are copied to the dist/ root and requested from the site root.
+RewriteRule ^([^/]+\.(ico|png|svg|txt|webmanifest))$ dist/$1 [L]
+
+# Second pass of the rules above: let an existing build file through untouched. A missing one
+# falls through to index.php, which answers 404.
 RewriteCond %{REQUEST_FILENAME} -f
-RewriteRule ^dist/assets/ - [L]
+RewriteRule ^dist/ - [L]
 
 # Everything else goes to the PHP front controller.
 RewriteRule ^ index.php [L]
