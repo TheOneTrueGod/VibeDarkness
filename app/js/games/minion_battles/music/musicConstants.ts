@@ -44,3 +44,12 @@ export const MUSIC_PLAYLIST_IDS = [
 ] as const;
 
 export type MusicPlaylistId = (typeof MUSIC_PLAYLIST_IDS)[number];
+
+/**
+ * Longest a background download may hold the one-at-a-time music download slot before the next
+ * song may start. Normally the browser's `suspend` / `error` event frees it sooner.
+ */
+export const MUSIC_DOWNLOAD_SLOT_TIMEOUT_MS = 60_000;
+
+/** Longest to wait for the browser to go idle after page load before music may start downloading. */
+export const MUSIC_LOAD_GATE_IDLE_TIMEOUT_MS = 5_000;

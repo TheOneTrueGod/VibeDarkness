@@ -28,6 +28,12 @@ const DEPLOY_FILES = [
   'global_constants.php',
 ];
 
+/** Files shipped under a different name: [source relative to project root, name in the archive]. */
+const DEPLOY_RENAMED_FILES = [
+  // Apache rules for the site root: serve dist/assets directly, route everything else to index.php.
+  ['deploy/apache.htaccess', '.htaccess'],
+];
+
 /** Directories to include in the deploy archive (relative to project root). */
 const DEPLOY_DIRS = [
   'dist',
@@ -268,7 +274,8 @@ async function uploadAndExtract(config, { migrate }) {
     console.log('Deploy: extracting on server...');
     const quotedDir = `'${remoteDir.replace(/'/g, `'\\''`)}'`;
     const quotedZip = `'${remoteZip.replace(/'/g, `'\\''`)}'`;
-    await sshExec(conn, `cd ${quotedDir} && unzip -o ${quotedZip}`);
+    // The zip lands in the web root; remove it once extracted so it is never downloadable.
+    await sshExec(conn, `cd ${quotedDir} && unzip -o ${quotedZip} && rm -f ${quotedZip}`);
     console.log('Deploy: remote extract complete.');
     if (migrate) {
       await runRemoteMigrations(conn, quotedDir, config.phpBin);
@@ -296,6 +303,9 @@ async function createDeployZip() {
       if (fs.existsSync(fullPath)) {
         archive.file(fullPath, { name });
       }
+    }
+    for (const [source, name] of DEPLOY_RENAMED_FILES) {
+      archive.file(path.join(rootDir, source), { name });
     }
     for (const name of DEPLOY_DIRS) {
       const fullPath = path.join(rootDir, name);

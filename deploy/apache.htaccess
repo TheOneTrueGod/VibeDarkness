@@ -1,0 +1,34 @@
+# Apache rules for the deployed site (public_html/darkness.jprevoe.com/.htaccess).
+# scripts/deploy.js ships this file as `.htaccess` in the site root.
+#
+# Because this file turns RewriteEngine on, the rewrite rules in public_html/.htaccess no longer
+# apply to this site, so this file must route everything itself.
+#
+# Policy: Apache serves only the built frontend assets. Every other URL (the app pages, /api/...,
+# and any real file such as storage/*.json, backend/*.php, vendor/, deploy.zip) goes to index.php,
+# so no server-side file can be downloaded or executed by URL.
+
+Options -Indexes -MultiViews +FollowSymLinks
+RewriteEngine On
+RewriteBase /
+
+# The front controller itself: stop here (prevents a rewrite loop).
+RewriteRule ^index\.php$ - [L]
+
+# Built assets: /assets/<name>-<hash>.<ext> is served by Apache from dist/assets/.
+RewriteRule ^assets/(.+)$ dist/assets/$1 [L]
+
+# Second pass of the rule above: let an existing asset file through untouched.
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^dist/assets/ - [L]
+
+# Everything else goes to the PHP front controller.
+RewriteRule ^ index.php [L]
+
+# Asset names carry a content hash, so browsers may cache them for a year without revalidating.
+# Apache already sends Content-Length, ETag, Last-Modified and supports byte ranges for these.
+<IfModule mod_headers.c>
+    <If "%{REQUEST_URI} =~ m#^/(dist/)?assets/#">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </If>
+</IfModule>

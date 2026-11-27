@@ -17,29 +17,19 @@ require __DIR__ . '/vendor/autoload.php';
 require __DIR__ . '/backend/Http/helpers.php';
 
 use App\AccountService;
+use App\Http\StaticAssetResponder;
 use App\RequestTimingLog;
 use App\SessionHelper;
-
-SessionHelper::start();
 use App\LobbyManager;
 use App\Router;
 use App\Storage\FlatFilePlayerAccountStorage;
 
-// CORS
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, PATCH, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, X-Lobby-Debug-Token, X-Client-Sent-At');
-header('Content-Type: application/json');
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
-
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $method = $_SERVER['REQUEST_METHOD'];
 
-// Static: serve built frontend assets from dist/
+// Static: serve built frontend assets from dist/. This runs before the session starts: a session
+// holds its file lock for the whole response, which would queue every other request from the same
+// browser (API polls included) behind a multi-megabyte music download.
 if (preg_match('/^\/assets\//', $path)) {
     // parse_url() leaves the path percent-encoded; decode it so names with spaces
     // (e.g. "The Britons-<hash>.mp3" requested as "The%20Britons-...") resolve.
@@ -52,23 +42,22 @@ if (preg_match('/^\/assets\//', $path)) {
         && strpos($filePath, $assetsRoot . DIRECTORY_SEPARATOR) === 0
         && is_file($filePath)
     ) {
-        $mimeTypes = [
-            'html' => 'text/html',
-            'css' => 'text/css',
-            'js' => 'application/javascript',
-            'json' => 'application/json',
-            'png' => 'image/png',
-            'jpg' => 'image/jpeg',
-            'gif' => 'image/gif',
-            'svg' => 'image/svg+xml',
-            'mp3' => 'audio/mpeg',
-        ];
-        $ext = pathinfo($filePath, PATHINFO_EXTENSION);
-        $mime = $mimeTypes[$ext] ?? 'text/plain';
-        header("Content-Type: {$mime}");
-        readfile($filePath);
+        StaticAssetResponder::send($filePath);
         exit;
     }
+}
+
+SessionHelper::start();
+
+// CORS
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, POST, PATCH, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, X-Lobby-Debug-Token, X-Client-Sent-At');
+header('Content-Type: application/json');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(200);
+    exit;
 }
 
 // SPA fallback: serve dist/index.html for app root, index, lobby deep-link, and campaign routes

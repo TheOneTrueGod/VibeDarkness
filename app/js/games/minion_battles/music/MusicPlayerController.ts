@@ -1,6 +1,7 @@
 import {
     DEFAULT_MUSIC_VOLUME,
     MUSIC_CROSSFADE_DURATION_SEC,
+    MUSIC_DOWNLOAD_SLOT_TIMEOUT_MS,
     MUSIC_PLAYBACK_PREFERENCE_AUTOPAUSE,
     MUSIC_PLAYBACK_PREFERENCE_AUTOPLAY,
     MUSIC_PLAYLIST_MENU,
@@ -15,6 +16,7 @@ import {
     resolveCrossfadeOutOffsetSec,
 } from './crossfadeTiming';
 import { loadMusicPlayerSettings, saveMusicPlayerSettings, defaultMusicPlayerSettings } from './musicPlayerSettings';
+import { whenEssentialAssetsLoaded } from './musicLoadGate';
 import { getMusicPlaylist, getMusicSong, MUSIC_PLAYLISTS, MUSIC_SONGS } from './playlists';
 import type {
     MusicAudioElement,
@@ -27,6 +29,7 @@ import type {
     MusicTransportStatus,
 } from './musicTypes';
 
+const HAVE_METADATA = 1;
 const HAVE_FUTURE_DATA = 3;
 const CHANNEL_COUNT = 2;
 const CROSSFADE_DURATION_MS = MUSIC_CROSSFADE_DURATION_SEC * 1000;
@@ -41,7 +44,14 @@ export interface MusicPlayerControllerOptions {
     audioFactory?: MusicAudioFactory;
     nowMs?: () => number;
     persistSettings?: boolean;
+    /**
+     * No music is played or downloaded until this resolves (see `whenEssentialAssetsLoaded`).
+     * Requests made before then are remembered and start when it resolves. Omit to start at once.
+     */
+    loadGate?: Promise<void>;
 }
+
+type PreloadPosition = 'front' | 'back';
 
 interface FadeState {
     from: number;
@@ -58,8 +68,10 @@ interface Channel {
 }
 
 function defaultAudioFactory(url: string): MusicAudioElement {
-    const audio = new Audio(url);
-    audio.preload = 'auto';
+    // preload is set before src so creating an element never starts a download by itself.
+    const audio = new Audio();
+    audio.preload = 'none';
+    audio.src = url;
     return audio;
 }
 
@@ -96,6 +108,10 @@ function snapshotsEqual(a: MusicPlayerPublicState, b: MusicPlayerPublicState): b
 /**
  * Dual-channel music transport: playlists, single songs, preload, and crossfades.
  * UI and game phases talk to this; they do not own HTMLAudioElement instances.
+ *
+ * Music is not essential, so it downloads politely: nothing starts before the `loadGate`
+ * resolves, and after that only one song downloads at a time (the playing song counts).
+ * Songs the current playlist needs jump to the front of the download queue.
  */
 export class MusicPlayerController {
     private readonly catalog: MusicPlayerCatalog;
@@ -127,6 +143,13 @@ export class MusicPlayerController {
     private loopStarted = false;
     private readonly trackedLoadAudio = new WeakSet<MusicAudioElement>();
     private readonly trackedEndedAudio = new WeakSet<MusicAudioElement>();
+    private gateOpen = true;
+    private preloadQueue: MusicSongId[] = [];
+    /** Elements currently holding the download slot (normally at most one). */
+    private readonly downloading = new Set<MusicAudioElement>();
+    /** Elements whose download has finished or paused; they no longer hold the slot. */
+    private readonly downloadSettled = new WeakSet<MusicAudioElement>();
+    private readonly downloadSlotTimers = new Map<MusicAudioElement, ReturnType<typeof setTimeout>>();
 
     constructor(options: MusicPlayerControllerOptions = {}) {
         this.catalog = options.catalog ?? { songs: MUSIC_SONGS, playlists: MUSIC_PLAYLISTS };
@@ -138,6 +161,10 @@ export class MusicPlayerController {
         this.muted = settings.muted;
         this.playbackPreference = settings.playbackPreference;
         this.snapshot = this.buildSnapshot();
+        if (options.loadGate) {
+            this.gateOpen = false;
+            void options.loadGate.then(() => this.openLoadGate());
+        }
     }
 
     subscribe = (listener: () => void): (() => void) => {
@@ -186,28 +213,13 @@ export class MusicPlayerController {
         return playlist.songIds.every((id) => this.isSongLoaded(id));
     }
 
+    /** Queue a song for background download; resolves once it can play. */
     preloadSong(songId: MusicSongId): Promise<void> {
-        const song = this.lookupSong(songId);
-        if (!song) return Promise.resolve();
-        if (this.isSongLoaded(songId)) return Promise.resolve();
-        const audio = this.acquireAudio(song);
-        this.attachLoadTracking(songId, audio);
-        audio.load();
-        if (this.isSongLoaded(songId)) return Promise.resolve();
-        return new Promise((resolve) => {
-            let waiters = this.loadWaiters.get(songId);
-            if (!waiters) {
-                waiters = new Set();
-                this.loadWaiters.set(songId, waiters);
-            }
-            waiters.add(resolve);
-        });
+        return this.queueSongPreload(songId, 'back');
     }
 
     preloadPlaylist(playlistId: MusicPlaylistId): Promise<void> {
-        const playlist = this.lookupPlaylist(playlistId);
-        if (!playlist) return Promise.resolve();
-        return Promise.all(playlist.songIds.map((id) => this.preloadSong(id))).then(() => undefined);
+        return this.queuePlaylistPreload(playlistId, 'back');
     }
 
     preloadAll(): Promise<void> {
@@ -225,8 +237,8 @@ export class MusicPlayerController {
         this.playlistId = playlistId;
         this.playlistIndex = 0;
         this.mode = 'playlist';
-        void this.preloadPlaylist(playlistId);
         this.startSong(playlist.songIds[0]!, this.shouldAutoPlay());
+        void this.queuePlaylistPreload(playlistId, 'front');
     }
 
     playSong(songId: MusicSongId): void {
@@ -238,7 +250,6 @@ export class MusicPlayerController {
         this.playlistId = null;
         this.playlistIndex = 0;
         this.mode = 'song';
-        void this.preloadSong(songId);
         this.startSong(songId, this.shouldAutoPlay());
     }
 
@@ -256,11 +267,7 @@ export class MusicPlayerController {
         this.status = 'playing';
         this.startLoop();
         for (const channel of this.channels) {
-            if (!channel.audio) continue;
-            void channel.audio.play().catch(() => {
-                this.status = 'paused';
-                this.emit();
-            });
+            if (channel.audio) this.playAudio(channel.audio);
         }
         this.applyGains();
         this.emit();
@@ -335,6 +342,10 @@ export class MusicPlayerController {
     dispose(): void {
         this.stopLoop();
         this.stop();
+        this.preloadQueue = [];
+        this.downloadSlotTimers.forEach((timer) => clearTimeout(timer));
+        this.downloadSlotTimers.clear();
+        this.downloading.clear();
         this.listeners.clear();
         this.loadWaiters.clear();
         this.loadedSongIds.clear();
@@ -435,10 +446,7 @@ export class MusicPlayerController {
         if (shouldPlay) {
             this.status = 'playing';
             this.startLoop();
-            void audio.play().catch(() => {
-                this.status = 'paused';
-                this.emit();
-            });
+            this.playAudio(audio);
         } else {
             this.status = 'paused';
             audio.pause();
@@ -509,13 +517,131 @@ export class MusicPlayerController {
             if (idle) return idle;
         }
         const audio = this.audioFactory(song.url);
+        // 'none' until the download queue (or playback) asks for the data.
+        audio.preload = 'none';
         audio.src = song.url;
-        audio.preload = 'auto';
         const list = this.audioPool.get(song.id) ?? [];
         list.push(audio);
         this.audioPool.set(song.id, list);
         this.attachEndedHandler(audio);
+        this.attachDownloadTracking(audio);
         return audio;
+    }
+
+    private queuePlaylistPreload(playlistId: MusicPlaylistId, position: PreloadPosition): Promise<void> {
+        const playlist = this.lookupPlaylist(playlistId);
+        if (!playlist) return Promise.resolve();
+        const loaded = playlist.songIds.map((id) => this.waitForSongLoaded(id));
+        this.enqueuePreload(playlist.songIds, position);
+        return Promise.all(loaded).then(() => undefined);
+    }
+
+    private queueSongPreload(songId: MusicSongId, position: PreloadPosition): Promise<void> {
+        const loaded = this.waitForSongLoaded(songId);
+        this.enqueuePreload([songId], position);
+        return loaded;
+    }
+
+    private waitForSongLoaded(songId: MusicSongId): Promise<void> {
+        if (!this.lookupSong(songId) || this.isSongLoaded(songId)) return Promise.resolve();
+        return new Promise((resolve) => {
+            let waiters = this.loadWaiters.get(songId);
+            if (!waiters) {
+                waiters = new Set();
+                this.loadWaiters.set(songId, waiters);
+            }
+            waiters.add(resolve);
+        });
+    }
+
+    /** 'front' moves the songs ahead of everything already queued; 'back' keeps queued songs where they are. */
+    private enqueuePreload(songIds: MusicSongId[], position: PreloadPosition): void {
+        const wanted = songIds.filter((id) => this.lookupSong(id) && !this.isSongLoaded(id));
+        if (position === 'front') {
+            this.preloadQueue = [...wanted, ...this.preloadQueue.filter((id) => !wanted.includes(id))];
+        } else {
+            this.preloadQueue = [...this.preloadQueue, ...wanted.filter((id) => !this.preloadQueue.includes(id))];
+        }
+        this.pumpPreloadQueue();
+    }
+
+    /** Start the next queued download if the gate is open and nothing else is downloading. */
+    private pumpPreloadQueue(): void {
+        if (!this.gateOpen || this.downloading.size > 0) return;
+        while (this.preloadQueue.length > 0) {
+            const songId = this.preloadQueue.shift()!;
+            const song = this.lookupSong(songId);
+            if (!song || this.isSongLoaded(songId)) continue;
+            // A song on a channel is already fetched by playback; preloading it would download it twice.
+            if (this.channels.some((channel) => channel.songId === songId)) continue;
+            const audio = this.acquireAudio(song);
+            this.attachLoadTracking(songId, audio);
+            audio.preload = 'auto';
+            this.downloadSettled.delete(audio);
+            this.claimDownloadSlot(audio);
+            audio.load();
+            return;
+        }
+    }
+
+    private playAudio(audio: MusicAudioElement): void {
+        // Before the gate opens, status already says 'playing'; openLoadGate starts the audio.
+        if (!this.gateOpen) return;
+        this.claimDownloadSlot(audio);
+        void audio.play().catch(() => {
+            this.status = 'paused';
+            this.emit();
+        });
+    }
+
+    private claimDownloadSlot(audio: MusicAudioElement): void {
+        if (this.downloading.has(audio) || this.downloadSettled.has(audio)) return;
+        this.downloading.add(audio);
+        // Safety valve: if the browser never reports suspend/error, free the slot anyway.
+        this.downloadSlotTimers.set(
+            audio,
+            setTimeout(() => this.releaseDownloadSlot(audio), MUSIC_DOWNLOAD_SLOT_TIMEOUT_MS),
+        );
+    }
+
+    private releaseDownloadSlot(audio: MusicAudioElement): void {
+        if (!this.downloading.delete(audio)) return;
+        this.downloadSettled.add(audio);
+        const timer = this.downloadSlotTimers.get(audio);
+        if (timer !== undefined) clearTimeout(timer);
+        this.downloadSlotTimers.delete(audio);
+        this.pumpPreloadQueue();
+    }
+
+    /** `suspend` fires when the browser stops fetching (finished, or buffered enough); `error` when it gives up. */
+    private attachDownloadTracking(audio: MusicAudioElement): void {
+        audio.addEventListener('suspend', () => {
+            if (audio.readyState >= HAVE_METADATA) this.releaseDownloadSlot(audio);
+        });
+        audio.addEventListener('error', () => this.releaseDownloadSlot(audio));
+    }
+
+    private openLoadGate(): void {
+        if (this.gateOpen) return;
+        this.gateOpen = true;
+        if (this.status === 'playing') {
+            const active = this.channels[this.activeChannelIndex];
+            const now = this.nowMs();
+            for (const channel of this.channels) {
+                // Nothing was audible yet, so a pending crossfade's outgoing song is simply dropped.
+                if (channel !== active) this.releaseChannel(channel);
+            }
+            this.crossfadePending = false;
+            if (active.audio) {
+                // Restart the fade-in now that the song can actually be heard.
+                active.fadeGain = 0;
+                active.fade = { from: 0, to: 1, startMs: now, durationMs: CROSSFADE_DURATION_MS };
+                this.activeSongStartedAtMs = now;
+                this.playAudio(active.audio);
+            }
+            this.applyGains();
+        }
+        this.pumpPreloadQueue();
     }
 
     private attachEndedHandler(audio: MusicAudioElement): void {
@@ -622,7 +748,7 @@ let singleton: MusicPlayerController | null = null;
 
 export function getMusicPlayer(): MusicPlayerController {
     if (!singleton) {
-        singleton = new MusicPlayerController();
+        singleton = new MusicPlayerController({ loadGate: whenEssentialAssetsLoaded() });
     }
     return singleton;
 }

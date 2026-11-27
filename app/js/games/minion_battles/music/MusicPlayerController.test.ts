@@ -21,6 +21,8 @@ const SONG_C_ID = 'song-c';
 const SONG_A_URL = 'song-a.mp3';
 const SONG_B_URL = 'song-b.mp3';
 const SONG_C_URL = 'song-c.mp3';
+const SONG_D_ID = 'song-d';
+const SONG_D_URL = 'song-d.mp3';
 const MOCK_DURATION_SEC = 10;
 
 class MockAudio implements MusicAudioElement {
@@ -32,9 +34,14 @@ class MockAudio implements MusicAudioElement {
     duration = MOCK_DURATION_SEC;
     readyState = 0;
     preload = 'auto';
+    loadCalls = 0;
     private readonly listeners = new Map<string, Set<EventListener>>();
 
-    constructor(url: string) {
+    /** With `instantLoad` false, load() only records the call; tests finish it with finishLoading(). */
+    constructor(
+        url: string,
+        private readonly instantLoad = true,
+    ) {
         this.src = url;
     }
 
@@ -48,9 +55,16 @@ class MockAudio implements MusicAudioElement {
     }
 
     load(): void {
+        this.loadCalls++;
+        if (this.instantLoad) this.finishLoading();
+    }
+
+    /** What a browser does when a download completes: data is ready, then fetching stops. */
+    finishLoading(): void {
         this.readyState = 4;
         this.dispatch('loadeddata');
         this.dispatch('canplaythrough');
+        this.dispatch('suspend');
     }
 
     addEventListener(
@@ -82,15 +96,16 @@ function testCatalog(): MusicPlayerCatalog {
         [SONG_A_ID]: { id: SONG_A_ID, title: 'Alpha', url: SONG_A_URL },
         [SONG_B_ID]: { id: SONG_B_ID, title: 'Beta', url: SONG_B_URL },
         [SONG_C_ID]: { id: SONG_C_ID, title: 'Gamma', url: SONG_C_URL },
+        [SONG_D_ID]: { id: SONG_D_ID, title: 'Delta', url: SONG_D_URL },
     };
     const playlists: Record<string, MusicPlaylistDef> = {
         [MUSIC_PLAYLIST_MENU]: { id: MUSIC_PLAYLIST_MENU, songIds: [SONG_A_ID, SONG_B_ID] },
-        [MUSIC_PLAYLIST_BATTLE]: { id: MUSIC_PLAYLIST_BATTLE, songIds: [SONG_C_ID] },
+        [MUSIC_PLAYLIST_BATTLE]: { id: MUSIC_PLAYLIST_BATTLE, songIds: [SONG_C_ID, SONG_D_ID] },
     };
     return { songs, playlists: playlists as MusicPlayerCatalog['playlists'] };
 }
 
-function createPlayer(): {
+function createPlayer(options: { instantLoad?: boolean; loadGate?: Promise<void> } = {}): {
     player: MusicPlayerController;
     created: MockAudio[];
     setNow: (ms: number) => void;
@@ -101,8 +116,9 @@ function createPlayer(): {
         catalog: testCatalog(),
         persistSettings: false,
         nowMs: () => now,
+        loadGate: options.loadGate,
         audioFactory: (url) => {
-            const audio = new MockAudio(url);
+            const audio = new MockAudio(url, options.instantLoad ?? true);
             created.push(audio);
             return audio;
         },
@@ -207,6 +223,51 @@ describe('MusicPlayerController', () => {
         expect(player.isSongLoaded(SONG_A_ID)).toBe(true);
         expect(player.isSongLoaded(SONG_B_ID)).toBe(true);
         expect(player.isPlaylistLoaded(MUSIC_PLAYLIST_MENU)).toBe(true);
+    });
+
+    it('downloads queued songs one at a time', () => {
+        const { player, created } = createPlayer({ instantLoad: false });
+        void player.preloadAll();
+        const loading = () => created.filter((audio) => audio.loadCalls > 0);
+        expect(loading().map((audio) => audio.src)).toEqual([SONG_A_URL]);
+        created[0]!.finishLoading();
+        expect(loading().map((audio) => audio.src)).toEqual([SONG_A_URL, SONG_B_URL]);
+        created[1]!.finishLoading();
+        expect(loading().map((audio) => audio.src)).toEqual([SONG_A_URL, SONG_B_URL, SONG_C_URL]);
+        created[2]!.finishLoading();
+        expect(loading().map((audio) => audio.src)).toEqual([SONG_A_URL, SONG_B_URL, SONG_C_URL, SONG_D_URL]);
+    });
+
+    it('waits for the playing song, then downloads its playlist ahead of other queued songs', () => {
+        const { player, created } = createPlayer({ instantLoad: false });
+        const find = (url: string) => created.find((audio) => audio.src === url);
+        // Song A takes the download slot; B queues behind it.
+        void player.preloadPlaylist(MUSIC_PLAYLIST_MENU);
+        // C plays (playback fetches it); D jumps ahead of B.
+        player.playPlaylist(MUSIC_PLAYLIST_BATTLE);
+        expect(find(SONG_C_URL)?.paused).toBe(false);
+        find(SONG_A_URL)!.finishLoading();
+        // The playing song still holds the slot.
+        expect(find(SONG_D_URL)).toBeUndefined();
+        find(SONG_C_URL)!.finishLoading();
+        expect(find(SONG_D_URL)?.loadCalls).toBe(1);
+        expect(find(SONG_B_URL)).toBeUndefined();
+    });
+
+    it('neither plays nor downloads until the load gate opens', async () => {
+        let openGate!: () => void;
+        const loadGate = new Promise<void>((resolve) => {
+            openGate = resolve;
+        });
+        const { player, created } = createPlayer({ loadGate });
+        void player.preloadAll();
+        player.playPlaylist(MUSIC_PLAYLIST_MENU);
+        expect(player.getSnapshot().status).toBe('playing');
+        expect(created.every((audio) => audio.paused && audio.loadCalls === 0)).toBe(true);
+        expect(created.every((audio) => audio.preload === 'none')).toBe(true);
+        openGate();
+        await loadGate;
+        expect(playingAudios(created).map((audio) => audio.src)).toEqual([SONG_A_URL]);
     });
 
     it('pauses and resumes without changing the current song', () => {
