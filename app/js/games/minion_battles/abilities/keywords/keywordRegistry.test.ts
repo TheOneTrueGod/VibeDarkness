@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { BLEED_STACKS_PER_DAMAGE } from '../../buffs/BleedBuff';
+import { GUARD_SHIELD_FLOOR, GUARD_SHIELD_MAX_HITS } from '../../card_defs/07_command_core/0712_Guard/guardConstants';
 import { BLEED_TICKS_PER_ROUND } from '../../game/dotTick';
 import {
     formatKeywordLine,
@@ -26,7 +27,7 @@ describe('keywordRegistry', () => {
     it('describes Guard Shield as a shield that refills after every hit', () => {
         expect(keywordGlossaryEntries(['Guard Shield'])).toEqual([{
             title: 'Guard Shield',
-            description: 'Shield that refills to {2} after every hit',
+            description: `Shield that refills to {${GUARD_SHIELD_FLOOR}} after every hit, for up to {${GUARD_SHIELD_MAX_HITS}} hits`,
         }]);
     });
 

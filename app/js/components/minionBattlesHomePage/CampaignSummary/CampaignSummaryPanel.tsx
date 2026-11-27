@@ -330,6 +330,7 @@ export default function CampaignSummaryPanel({ campaign, lobbyClient, onSelectMi
                 }}
                 mapDividers={layout.mapDividers}
                 background={layout.background}
+                mapScale={layout.mapScale}
                 missions={layout.missions}
                 questBanksOnMap={layout.questBanksOnMap}
                 posMap={layout.posMap}

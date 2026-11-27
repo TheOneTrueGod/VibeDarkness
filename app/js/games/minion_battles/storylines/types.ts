@@ -753,6 +753,11 @@ export interface CampaignChapterDef {
     mapDividers?: CampaignMapDividerDef[];
     /** Picture drawn under this chapter's Mission Map dividers, edges and nodes. */
     mapBackground?: CampaignMapBackgroundDef;
+    /**
+     * Fraction of the panel width this chapter's Mission Map renders at (default 1, full width).
+     * Below 1, the castle (or other picture) and its nodes shrink together and the map is centered.
+     */
+    mapScale?: number;
 }
 
 /**

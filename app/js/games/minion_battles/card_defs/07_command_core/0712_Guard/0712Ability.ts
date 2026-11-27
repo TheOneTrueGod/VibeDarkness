@@ -1,8 +1,9 @@
 /**
  * Guard - player command card. Pick an ally (or yourself) within range: the nearest free spirit is exiled
  * (`game/units/exile.ts`, reason `'guard'`) and the target gets a Guard Shield (`buffs/guardShield.ts`) that
- * refills to `GUARD_SHIELD_FLOOR` after every hit, so each hit is reduced by that much. When the shield ends
- * the spirit re-emerges from the target (`guardReturn.ts`). With no free spirit, or no valid target, it fizzles.
+ * refills to `GUARD_SHIELD_FLOOR` after every hit, so each hit is reduced by that much, for up to
+ * `GUARD_SHIELD_MAX_HITS` hits or `GUARD_SECONDS`. When the shield ends the spirit re-emerges from the
+ * target (`guardReturn.ts`). With no free spirit, or no valid target, it fizzles.
  * A clone (Displacement Strike) may guard; it returns no later than its despawn time.
  */
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
@@ -26,10 +27,11 @@ import {
     GUARD_RANGE,
     GUARD_SECONDS,
     GUARD_SHIELD_FLOOR,
+    GUARD_SHIELD_MAX_HITS,
 } from './guardConstants';
 import { guardPulse } from './guardReturn';
 
-export { GUARD_ABILITY_ID, GUARD_RANGE, GUARD_SECONDS, GUARD_SHIELD_FLOOR };
+export { GUARD_ABILITY_ID, GUARD_RANGE, GUARD_SECONDS, GUARD_SHIELD_FLOOR, GUARD_SHIELD_MAX_HITS };
 export const GUARD_TARGET_LABEL = 'Guard target';
 
 const MAX_USES = 1;
@@ -91,6 +93,7 @@ const ABILITY_TIMINGS: AbilityTimingInterval[] = [
                     target.addBuff(
                         createGuardShield({
                             floor: GUARD_SHIELD_FLOOR,
+                            maxHits: GUARD_SHIELD_MAX_HITS,
                             seconds,
                             guardianUnitId: spirit.id,
                             gameTime: eng.gameTime,
@@ -139,7 +142,7 @@ export const GuardAbility = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Your spirit shields an ally for {${GUARD_SECONDS}}s`,
+            `Your spirit shields an ally for {${GUARD_SECONDS}}s or {${GUARD_SHIELD_MAX_HITS}} hits`,
             '{Guard Shield}',
             `Recover {${GUARD_KINSHIP_RECOVERY}} Kinship over the duration`,
         ];

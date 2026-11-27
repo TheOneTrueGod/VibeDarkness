@@ -6,6 +6,7 @@ import { Unit as UnitClass } from '../game/units/Unit';
 import { applyDamageToShields } from '../game/units/unitShield';
 import { DEFAULT_HEAL_PENALTY_PCT } from '../game/units/unitHeal';
 import type { TeamId } from '../game/teams';
+import { createConstantShield } from './constantShield';
 import { createGuardShield } from './guardShield';
 import type { BuffExpireContext } from './Buff';
 import { BUFF_PARTICLE_AURA_PRESETS } from '../game/effects/buffParticleAura';
@@ -182,6 +183,7 @@ describe('ShieldBuff', () => {
 
             expect(restored.theme).toBe('command');
             expect(restored.refillFloor).toBe(2);
+            expect(restored.hitsRemaining).toBeNull();
             expect(restored.expiresAtGameTime).toBe(15);
             expect(restored.linkedExiledUnitId).toBe('spirit-1');
             expect(restored.particleAura).toEqual(BUFF_PARTICLE_AURA_PRESETS.spiritMotes());
@@ -190,12 +192,30 @@ describe('ShieldBuff', () => {
         it('a plain shield serializes without the guard fields and loads with defaults', () => {
             const json = new ShieldBuff(10, 2).toJSON();
             expect(json).not.toHaveProperty('refillFloor');
+            expect(json).not.toHaveProperty('hitsRemaining');
             expect(json).not.toHaveProperty('expiresAtGameTime');
             const restored = ShieldBuff.fromJSON(json);
             expect(restored.refillFloor).toBe(0);
+            expect(restored.hitsRemaining).toBeNull();
             expect(restored.expiresAtGameTime).toBeNull();
             expect(restored.linkedExiledUnitId).toBeNull();
             expect(restored.particleAura).toBeUndefined();
+        });
+
+        it('round-trips a hit limit, including zero hits left', () => {
+            const HIT_LIMIT = 5;
+            const HITS_LEFT = 3;
+            const limited = createConstantShield({
+                floor: 2, seconds: 10, gameTime: 0, theme: 'gravity', maxHits: HIT_LIMIT,
+            });
+            limited.hitsRemaining = HITS_LEFT;
+            const restored = ShieldBuff.fromJSON(JSON.parse(JSON.stringify(limited.toJSON())));
+            expect(restored.hitsRemaining).toBe(HITS_LEFT);
+
+            limited.hitsRemaining = 0;
+            const spent = ShieldBuff.fromJSON(limited.toJSON());
+            expect(spent.hitsRemaining).toBe(0);
+            expect(spent.isExpired(0, 1)).toBe(true);
         });
     });
 

@@ -463,7 +463,10 @@ export class OrderPauseController {
             waiters: saved.waiters,
             naturalCompletionUnitIds: saved.naturalCompletionUnitIds,
         };
-        return this.commitDeferredOrderPauseAfterCompletedTick();
+        if (!this.commitDeferredOrderPauseAfterCompletedTick()) return false;
+        // The tick's fingerprint row was recorded before this pause formed: mark it paused and re-emit it.
+        this.engine.markCompletedTickPaused();
+        return true;
     }
 
     /**

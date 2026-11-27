@@ -15,6 +15,7 @@ import { nullHitbox } from '../../../hitboxes';
 import { type CardDef } from '../../types';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { defineAbility } from '../../../abilities/defineAbility';
+import { createMovementPenaltyStates } from '../../../abilities/shieldHelpers';
 import type { Unit } from '../../../game/units/Unit';
 import type { ResolvedTarget } from '../../../game/types';
 import type { EngineContext } from '../../../game/EngineContext';
@@ -23,6 +24,7 @@ import {
     GRAVITY_ABILITY_MODE_LABELS,
     GRAVITY_ABILITY_MODE_PULL,
     GRAVITY_ABILITY_MODE_PUSH,
+    GRAVITY_CAST_MOVE_MULT,
     GRAVITY_LOCUS_CAST_ACTIVE_DURATION,
     GRAVITY_LOCUS_COOLDOWN_DURATION,
     GRAVITY_LOCUS_FIELD_DAMAGE_PER_TICK,
@@ -40,6 +42,7 @@ import { getAbilityModifier } from '../../../abilities/abilityModifierHelpers';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Gravity)}01`;
 const MAX_USES = 1;
+const LOCUS_CAST_END = GRAVITY_LOCUS_PREFIRE_TIME + GRAVITY_LOCUS_CAST_ACTIVE_DURATION + GRAVITY_LOCUS_COOLDOWN_DURATION;
 
 const GRAVITY_LOCUS_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <defs>
@@ -136,11 +139,12 @@ export const GravityLocusAbility = defineAbility({
         {
             id: 'cooldown',
             start: GRAVITY_LOCUS_PREFIRE_TIME + GRAVITY_LOCUS_CAST_ACTIVE_DURATION,
-            end: GRAVITY_LOCUS_PREFIRE_TIME + GRAVITY_LOCUS_CAST_ACTIVE_DURATION + GRAVITY_LOCUS_COOLDOWN_DURATION,
+            end: LOCUS_CAST_END,
             abilityPhase: AbilityPhase.Cooldown,
         },
     ],
     targets: [],
+    getAbilityStates: createMovementPenaltyStates(GRAVITY_CAST_MOVE_MULT, LOCUS_CAST_END),
     clearMovementOnComplete: true,
     aiSettings: { minRange: 0, maxRange: GRAVITY_LOCUS_MAX_RANGE },
 

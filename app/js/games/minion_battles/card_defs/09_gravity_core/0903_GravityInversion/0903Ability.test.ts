@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { AbilityState } from '../../../abilities/Ability';
+import { isAbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { EventBus } from '../../../game/EventBus';
 import { Unit } from '../../../game/units/Unit';
 import type { EngineContext } from '../../../game/EngineContext';
@@ -9,6 +11,7 @@ import { LIFTED_BUFF_TYPE } from '../../../buffs/LiftedBuff';
 import { Gravity } from '../../../resources/Gravity';
 import {
     GRAVITY_ABILITY_MODE_PULL,
+    GRAVITY_CAST_MOVE_MULT,
     GRAVITY_INVERSION_LIFT_DURATION,
     GRAVITY_INVERSION_MAX_TARGETS,
     GRAVITY_INVERSION_PREFIRE_TIME,
@@ -100,6 +103,14 @@ function advanceSimulation(
 }
 
 describe('GravityInversionAbility', () => {
+    it('slows the caster until the cast ends', () => {
+        const end = Math.max(...GravityInversionAbility.abilityTimings.filter(isAbilityTimingInterval).map((t) => t.end));
+        const slowed = [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: GRAVITY_CAST_MOVE_MULT } }];
+        expect(GravityInversionAbility.getAbilityStates(0)).toEqual(slowed);
+        expect(GravityInversionAbility.getAbilityStates(end - 0.001)).toEqual(slowed);
+        expect(GravityInversionAbility.getAbilityStates(end)).toEqual([]);
+    });
+
     it('is named Lift', () => {
         expect(GravityInversionAbility.name).toBe('Lift');
     });

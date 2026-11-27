@@ -7,6 +7,7 @@ import { rendKeyword } from './rendKeyword';
 import { packKeyword } from './packKeyword';
 import { pierceKeyword } from './pierceKeyword';
 import { CONDUCTIVE_MARK_DEF } from '../../buffs/marks/conductiveMark';
+import { GUARD_SHIELD_FLOOR, GUARD_SHIELD_MAX_HITS } from '../../card_defs/07_command_core/0712_Guard/guardConstants';
 import type { AbilityKeywordUse, KeywordDef, KeywordId, KeywordResolve } from './keywordTypes';
 
 const registry = new Map<KeywordId, KeywordDef>();
@@ -209,13 +210,13 @@ registerGlossaryTerm({
 registerGlossaryTerm({
     title: 'Guard Shield',
     matches: ['guard shield'],
-    description: 'Shield that refills to {2} after every hit',
+    description: `Shield that refills to {${GUARD_SHIELD_FLOOR}} after every hit, for up to {${GUARD_SHIELD_MAX_HITS}} hits`,
 });
 
 registerGlossaryTerm({
     title: 'Constant Shield',
     matches: ['constant shield'],
-    description: 'Shield that refills to its value after every hit, so each hit is reduced by that much. It ends when its time runs out',
+    description: 'Shield that refills to its value after every hit, so each hit is reduced by that much. It ends when its time runs out, or after its hit limit',
 });
 
 registerGlossaryTerm({

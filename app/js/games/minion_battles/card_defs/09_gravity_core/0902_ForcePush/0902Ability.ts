@@ -9,6 +9,7 @@
 import { AbilityEventType, type IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { defineAbility } from '../../../abilities/defineAbility';
+import { createMovementPenaltyStates } from '../../../abilities/shieldHelpers';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { CastBehaviour, CastBehaviourBaseContext } from '../../../abilities/castBehaviourTypes';
 import { resolveTargetToPoint } from '../../../abilities/targeting';
@@ -33,6 +34,7 @@ import {
     FORCE_PUSH_AIM_MIN_DISTANCE,
     FORCE_PUSH_COLLISION_GRACE_PX,
     FORCE_PUSH_COOLDOWN_DURATION,
+    GRAVITY_CAST_MOVE_MULT,
     FORCE_PUSH_DIRECTION_LABEL,
     FORCE_PUSH_ENEMY_DAMAGE,
     FORCE_PUSH_FALL_DURATION,
@@ -484,6 +486,7 @@ export const ForcePushAbility = defineAbility({
     prefireTime: FORCE_PUSH_PREFIRE_TIME,
     abilityTimings: ABILITY_TIMINGS,
     targets: [],
+    getAbilityStates: createMovementPenaltyStates(GRAVITY_CAST_MOVE_MULT, COOLDOWN_END),
     clearMovementOnComplete: true,
     aiSettings: { minRange: 0, maxRange: FORCE_PUSH_MAX_RANGE },
 

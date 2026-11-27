@@ -26,8 +26,10 @@ export type ShieldBuffTheme = 'blood' | 'gravity' | 'light' | 'command';
 /**
  * Optional extras for a shield, all data (see `buffs/guardShield.ts` for the preset that uses them):
  * - `refillFloor`: after a hit takes from this shield, its HP is set back to at least this (a refilling shield
- *   reduces every hit by the floor and never reaches 0).
- * - `expiresAtGameTime`: the shield also expires at this world time (a refilling shield never hits 0 HP).
+ *   reduces every hit by the floor and does not reach 0 from damage).
+ * - `hitsRemaining`: hits this shield can still absorb. Null means no hit limit. At 0 the shield is spent
+ *   (its HP is cleared, so it expires even if it would have refilled).
+ * - `expiresAtGameTime`: the shield also expires at this world time (a refilling shield never hits 0 HP from damage).
  * - `linkedExiledUnitId`: an exiled unit returned at the holder's position when this shield expires.
  * - `particleAura`: render-only particles the holder emits while shielded.
  * - `resourceTrickle`: a unit (usually whoever granted the shield) gains `amount` of a resource spread evenly over
@@ -35,6 +37,8 @@ export type ShieldBuffTheme = 'blood' | 'gravity' | 'light' | 'command';
  */
 export interface ShieldBuffOptions {
     refillFloor?: number;
+    /** Hits still absorbable. Null or omitted = no hit limit. */
+    hitsRemaining?: number | null;
     expiresAtGameTime?: number | null;
     linkedExiledUnitId?: string | null;
     particleAura?: BuffParticleAuraDef;
@@ -62,6 +66,7 @@ export interface ShieldBuffSerialized extends BuffSerialized {
     source?: ShieldBuffSource;
     blockRuleTriggerCounts?: Record<string, number>;
     refillFloor?: number;
+    hitsRemaining?: number;
     expiresAtGameTime?: number;
     linkedExiledUnitId?: string;
     particleAura?: BuffParticleAuraDef;
@@ -83,6 +88,8 @@ export class ShieldBuff extends Buff {
     blockRuleTriggerCounts: Record<string, number> = {};
     /** After a hit takes from this shield, `remainingHp` is raised back to at least this (0 = no refill). Per shield: floors of several shields add. */
     readonly refillFloor: number;
+    /** Hits this shield can still absorb. Null = no limit. */
+    hitsRemaining: number | null;
     /** World time at which the shield expires regardless of HP; null = HP-only expiry. */
     readonly expiresAtGameTime: number | null;
     /** Exiled unit returned at the holder's position when this shield expires; null = none. */
@@ -101,7 +108,7 @@ export class ShieldBuff extends Buff {
         source: ShieldBuffSource | null = null,
         options: ShieldBuffOptions = {},
     ) {
-        // `duration` is unused — ShieldBuff.isExpired only checks remainingHp<=0 — but the
+        // `duration` is unused — expiry is HP, hit limit, or `expiresAtGameTime` — but the
         // base class constructor requires some BuffDuration, so pass a harmless placeholder.
         super({ value: 0, unit: 'seconds' });
         this.remainingHp = Math.max(0, remainingHp);
@@ -110,6 +117,7 @@ export class ShieldBuff extends Buff {
         this.decayHealFraction = Math.max(0, decayHealFraction);
         this.source = source;
         this.refillFloor = Math.max(0, options.refillFloor ?? 0);
+        this.hitsRemaining = options.hitsRemaining == null ? null : Math.max(0, options.hitsRemaining);
         this.expiresAtGameTime = options.expiresAtGameTime ?? null;
         this.linkedExiledUnitId = options.linkedExiledUnitId ?? null;
         this.particleAura = options.particleAura;
@@ -125,8 +133,9 @@ export class ShieldBuff extends Buff {
         if (this.decayHealFraction > 0) applyHeal(unit, drained * this.decayHealFraction);
     }
 
-    /** Expired at 0 HP, or once past `expiresAtGameTime` when one is set. */
+    /** Expired at 0 HP, once its hit limit is spent, or once past `expiresAtGameTime` when one is set. */
     override isExpired(gameTime: number, _roundNumber: number): boolean {
+        if (this.hitsRemaining === 0) return true;
         if (this.remainingHp <= 0) return true;
         return this.expiresAtGameTime !== null && gameTime >= this.expiresAtGameTime;
     }
@@ -170,6 +179,7 @@ export class ShieldBuff extends Buff {
                 ? { blockRuleTriggerCounts: { ...this.blockRuleTriggerCounts } }
                 : {}),
             ...(this.refillFloor > 0 ? { refillFloor: this.refillFloor } : {}),
+            ...(this.hitsRemaining !== null ? { hitsRemaining: this.hitsRemaining } : {}),
             ...(this.expiresAtGameTime !== null ? { expiresAtGameTime: this.expiresAtGameTime } : {}),
             ...(this.linkedExiledUnitId !== null ? { linkedExiledUnitId: this.linkedExiledUnitId } : {}),
             ...(this.particleAura ? { particleAura: structuredClone(this.particleAura) } : {}),
@@ -191,6 +201,7 @@ export class ShieldBuff extends Buff {
             : null;
         const buff = new ShieldBuff(remainingHp, drainPerSecond, theme, decayHealFraction, source, {
             refillFloor: typeof d.refillFloor === 'number' ? d.refillFloor : 0,
+            hitsRemaining: typeof d.hitsRemaining === 'number' ? d.hitsRemaining : null,
             expiresAtGameTime: typeof d.expiresAtGameTime === 'number' ? d.expiresAtGameTime : null,
             linkedExiledUnitId: typeof d.linkedExiledUnitId === 'string' ? d.linkedExiledUnitId : null,
             particleAura: d.particleAura ? structuredClone(d.particleAura) : undefined,

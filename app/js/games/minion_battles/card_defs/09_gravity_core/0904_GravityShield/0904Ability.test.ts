@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { AbilityState } from '../../../abilities/Ability';
+import { isAbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { EventBus } from '../../../game/EventBus';
 import { Unit } from '../../../game/units/Unit';
 import type { EngineContext } from '../../../game/EngineContext';
@@ -17,7 +19,9 @@ import {
     GRAVITY_SHIELD_DURATION_SECONDS,
     GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND,
     GRAVITY_SHIELD_FLOOR,
+    GRAVITY_CAST_MOVE_MULT,
     GRAVITY_SHIELD_GRAVITY_COST,
+    GRAVITY_SHIELD_MAX_HITS,
     GRAVITY_SHIELD_PREFIRE_TIME,
 } from '../gravityConstants';
 import { GravityShieldAbility } from './0904Ability';
@@ -125,6 +129,14 @@ function strike(defender: Unit, engine: EngineContext, damage: number): void {
 }
 
 describe('GravityShieldAbility', () => {
+    it('slows the caster until the cast ends', () => {
+        const end = Math.max(...GravityShieldAbility.abilityTimings.filter(isAbilityTimingInterval).map((t) => t.end));
+        const slowed = [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: GRAVITY_CAST_MOVE_MULT } }];
+        expect(GravityShieldAbility.getAbilityStates(0)).toEqual(slowed);
+        expect(GravityShieldAbility.getAbilityStates(end - 0.001)).toEqual(slowed);
+        expect(GravityShieldAbility.getAbilityStates(end)).toEqual([]);
+    });
+
     it('grants the target a gravity-themed Constant Shield', () => {
         const caster = makeCaster(GRAVITY_SHIELD_GRAVITY_COST + 5);
         const ally = makeAlly('ally');
@@ -137,6 +149,7 @@ describe('GravityShieldAbility', () => {
         expect(shield).toBeDefined();
         expect(shield?.remainingHp).toBe(GRAVITY_SHIELD_FLOOR);
         expect(shield?.refillFloor).toBe(GRAVITY_SHIELD_FLOOR);
+        expect(shield?.hitsRemaining).toBe(GRAVITY_SHIELD_MAX_HITS);
         expect(shield?.theme).toBe('gravity');
         expect(shield?.drainPerSecond).toBe(0);
     });
@@ -184,15 +197,36 @@ describe('GravityShieldAbility', () => {
         advanceSimulation([caster, ally], engine, ACTIVE_TICK_ADVANCE);
         strike(ally, engine, 3);
 
+        expect(allyShield(ally)!.hitsRemaining).toBe(GRAVITY_SHIELD_MAX_HITS - 1);
         const restored = ShieldBuff.fromJSON(allyShield(ally)!.toJSON());
         expect(restored.source).toEqual({ unitId: caster.id, abilityId: CARD_ID });
+        expect(restored.hitsRemaining).toBe(GRAVITY_SHIELD_MAX_HITS - 1);
         ally.buffs = ally.buffs.map((b) => (b._type === SHIELD_BUFF_TYPE ? restored : b));
 
         strike(ally, engine, 3);
         expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND);
     });
 
-    it('lasts one round, then expires', () => {
+    it('breaks after its hit limit; the last hit is still reduced', () => {
+        const caster = makeCaster(GRAVITY_SHIELD_GRAVITY_COST);
+        const ally = makeAlly('ally');
+        const engine = makeEngine([caster, ally]);
+
+        executeUnitAbility(caster, GravityShieldAbility, targetsFor(ally), engine);
+        advanceSimulation([caster, ally], engine, ACTIVE_TICK_ADVANCE);
+
+        const hitDamage = 10;
+        const hpBefore = ally.hp;
+        for (let i = 0; i < GRAVITY_SHIELD_MAX_HITS; i++) strike(ally, engine, hitDamage);
+        expect(ally.hp).toBe(hpBefore - GRAVITY_SHIELD_MAX_HITS * (hitDamage - GRAVITY_SHIELD_FLOOR));
+        expect(allyShield(ally)?.isExpired(engine.gameTime, engine.roundNumber)).toBe(true);
+
+        const hpAfterBreak = ally.hp;
+        strike(ally, engine, hitDamage);
+        expect(ally.hp).toBe(hpAfterBreak - hitDamage);
+    });
+
+    it('lasts ten seconds, then expires', () => {
         const caster = makeCaster(GRAVITY_SHIELD_GRAVITY_COST + 5);
         const ally = makeAlly('ally');
         const engine = makeEngine([caster, ally]);

@@ -25,7 +25,7 @@ import {
     CAMPSITE_CH3_WALLS_MISSION_ID,
 } from './questMissions/campsite';
 import { TRAINING_CH3_MISSION_ID } from './questMissions/trainingStation';
-import { castleMapPosition, WOD_CH3_MAP_BACKGROUND } from './chapter3Map';
+import { castleMapPosition, WOD_CH3_MAP_BACKGROUND, WOD_CH3_MAP_SCALE } from './chapter3Map';
 import { THE_LONELY_CASTLE_MISSION_ID } from './missions/011_the_lonely_castle';
 import { THE_CASTLE_COURTYARD_MISSION_ID } from './missions/012_the_castle_courtyard';
 import { CASTLE_CROSSROADS_MISSION_ID } from './missions/014_castle_crossroads';
@@ -385,6 +385,7 @@ export const WorldOfDarknessStoryline: StorylineDef = {
                 BARRACKS_WING_MISSION_ID, WEST_WALL_WALK_MISSION_ID, ROYAL_CHAMBERS_MISSION_ID, ROYAL_BEDCHAMBER_MISSION_ID,
             ],
             mapBackground: WOD_CH3_MAP_BACKGROUND,
+            mapScale: WOD_CH3_MAP_SCALE,
         },
         {
             // Admin-only holding ground for missions not yet placed in a player chapter.

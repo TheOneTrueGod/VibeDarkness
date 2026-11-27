@@ -24,7 +24,7 @@ import {
     placePlayerFromLoadout,
     TINY_BATTLE_PLAYER_ID,
 } from '../../../testing/harness/buildTinyBattleEngine';
-import { GUARD_RANGE, GUARD_SECONDS, GUARD_SHIELD_FLOOR, GuardAbility } from './0712Ability';
+import { GUARD_RANGE, GUARD_SECONDS, GUARD_SHIELD_FLOOR, GUARD_SHIELD_MAX_HITS, GuardAbility } from './0712Ability';
 
 const CARD_ID = GuardAbility.id;
 
@@ -99,6 +99,7 @@ describe('Guard card 0712', () => {
         const shields = guardShieldsOn(player);
         expect(shields).toHaveLength(1);
         expect(shields[0]!.refillFloor).toBe(GUARD_SHIELD_FLOOR);
+        expect(shields[0]!.hitsRemaining).toBe(GUARD_SHIELD_MAX_HITS);
         expect(shields[0]!.linkedExiledUnitId).toBe(spirit!.id);
     });
 
@@ -110,6 +111,26 @@ describe('Guard card 0712', () => {
         expect(before - player.hp).toBe(3);
         player.takeDamage(5, 'enemy', engine.eventBus);
         expect(before - player.hp).toBe(6);
+    });
+
+    it('breaks after its hit limit and the spirit returns', () => {
+        const { engine, player, spirit, cast } = scene();
+        cast(player);
+        const hitDamage = 5;
+        for (let i = 0; i < GUARD_SHIELD_MAX_HITS; i++) {
+            player.takeDamage(hitDamage, 'enemy', engine.eventBus);
+        }
+        expect(guardShieldsOn(player)[0]?.hitsRemaining).toBe(0);
+        expect(guardShieldsOn(player)[0]?.isExpired(engine.gameTime, engine.roundNumber)).toBe(true);
+
+        const before = player.hp;
+        player.takeDamage(hitDamage, 'enemy', engine.eventBus);
+        expect(before - player.hp).toBe(hitDamage);
+
+        step(engine, FIXED_DT);
+        expect(engine.getExiledUnit(spirit!.id)).toBeUndefined();
+        expect(engine.units).toContain(spirit);
+        expect(guardShieldsOn(player)).toHaveLength(0);
     });
 
     it('shields an ally; the spirit re-emerges at the ally when the shield ends, then guards its owner', () => {

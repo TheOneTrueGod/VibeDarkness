@@ -1,6 +1,6 @@
 /**
  * Gravity Shield (0904) — ally Constant Shield (refills to GRAVITY_SHIELD_FLOOR after every hit)
- * that lands through the real order path and expires after one round.
+ * that lands through the real order path and expires after GRAVITY_SHIELD_DURATION_SECONDS.
  */
 
 import type { ScenarioDefinition } from '../../types';
@@ -48,7 +48,7 @@ function allyShield(engine: { getUnit(id: string): { buffs: { _type: string }[] 
 
 export const gravityShieldScenario: ScenarioDefinition = {
     id: 'gravity_shield_absorb_drain_e2e',
-    title: 'Gravity Shield (0904): grants a high-armour shield that drains in one round',
+    title: 'Gravity Shield (0904): grants a constant shield that lasts ten seconds',
     category: 'ability',
     maxDurationMs: Math.ceil((FINAL_CHECK_TIME + 1) * 1000),
 

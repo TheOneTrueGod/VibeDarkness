@@ -1,6 +1,7 @@
 /**
  * Guard Shield preset: a Constant Shield (`constantShield.ts`) linked to an exiled guardian spirit.
  * Every hit is reduced by `floor` (the shield refills to `floor` straight away), and several guard shields add.
+ * `maxHits`, when set, breaks the shield after that many absorbs; otherwise it lasts until its time runs out.
  * When it expires, the linked spirit returns at the holder's position (`ShieldBuff.onBeforeExpire`).
  */
 
@@ -13,6 +14,8 @@ export interface GuardShieldParams {
     floor: number;
     /** How long the shield lasts, in world seconds. */
     seconds: number;
+    /** Hits the shield can absorb before it breaks. Omit for no hit limit. */
+    maxHits?: number;
     /** Id of the exiled spirit returned when the shield ends. */
     guardianUnitId: string;
     /** Current `engine.gameTime`; the shield expires at `gameTime + seconds`. */
@@ -27,6 +30,7 @@ export function createGuardShield(params: GuardShieldParams): ShieldBuff {
     return createConstantShield({
         floor: params.floor,
         seconds: params.seconds,
+        maxHits: params.maxHits,
         gameTime: params.gameTime,
         theme: 'command',
         source: params.source,

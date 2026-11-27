@@ -28,13 +28,20 @@ export function applyDamageToShields(unit: Unit, incomingDamage: number): Shield
         if (remaining <= 0) break;
         if (buff._type !== SHIELD_BUFF_TYPE) continue;
         const shield = buff as ShieldBuff;
+        if (shield.hitsRemaining === 0) continue;
         const consumed = Math.min(shield.remainingHp, remaining);
         if (consumed <= 0) continue;
         shield.remainingHp -= consumed;
-        // A refilling shield (Guard) tops straight back up inside the same hit. The loop has already moved past
-        // it, so a hit is reduced once per shield; floors of several shields add, and shields without a floor
-        // keep their own HP, so extra shield is never reset down.
-        if (shield.refillFloor > 0) shield.remainingHp = Math.max(shield.remainingHp, shield.refillFloor);
+        // A hit limit counts this absorb. The last hit still reduces damage, then the shield is spent.
+        if (shield.hitsRemaining !== null) shield.hitsRemaining -= 1;
+        if (shield.hitsRemaining === 0) {
+            shield.remainingHp = 0;
+        } else if (shield.refillFloor > 0) {
+            // A refilling shield tops straight back up inside the same hit. The loop has already moved past
+            // it, so a hit is reduced once per shield; floors of several shields add, and shields without a floor
+            // keep their own HP, so extra shield is never reset down.
+            shield.remainingHp = Math.max(shield.remainingHp, shield.refillFloor);
+        }
         remaining -= consumed;
         shieldAbsorbed += consumed;
         absorbingShields.push(shield);

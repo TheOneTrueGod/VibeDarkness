@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { AbilityState } from '../../../abilities/Ability';
+import { isAbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { EventBus } from '../../../game/EventBus';
 import { Unit } from '../../../game/units/Unit';
 import type { EngineContext } from '../../../game/EngineContext';
@@ -9,6 +11,7 @@ import { Gravity } from '../../../resources/Gravity';
 import {
     GRAVITY_ABILITY_MODE_PULL,
     GRAVITY_ABILITY_MODE_PUSH,
+    GRAVITY_CAST_MOVE_MULT,
     GRAVITY_LOCUS_FIELD_DAMAGE_PER_TICK,
     GRAVITY_LOCUS_FIELD_DURATION,
     GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE,
@@ -115,6 +118,14 @@ function advanceSimulation(
 }
 
 describe('GravityLocusAbility', () => {
+    it('slows the caster until the cast ends', () => {
+        const end = Math.max(...GravityLocusAbility.abilityTimings.filter(isAbilityTimingInterval).map((t) => t.end));
+        const slowed = [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: GRAVITY_CAST_MOVE_MULT } }];
+        expect(GravityLocusAbility.getAbilityStates(0)).toEqual(slowed);
+        expect(GravityLocusAbility.getAbilityStates(end - 0.001)).toEqual(slowed);
+        expect(GravityLocusAbility.getAbilityStates(end)).toEqual([]);
+    });
+
     it('defaults to pull mode when abilityMode is omitted', () => {
         const caster = makeCaster(100);
         const enemy = makeEnemy('enemy', 140, 100);

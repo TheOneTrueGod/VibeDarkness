@@ -284,6 +284,7 @@ export default function MissionMapTab({
                 viewBox={{ vbX, vbY, vbW, vbH }}
                 mapDividers={mapDividers}
                 background={background}
+                mapScale={layout?.mapScale ?? 1}
                 missions={missions}
                 questBanksOnMap={questBanksOnMap}
                 posMap={posMap}

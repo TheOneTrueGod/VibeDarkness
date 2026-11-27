@@ -2,15 +2,17 @@
  * Gravity Shield — wrap an ally in a short-lived crush of compressed space.
  *
  * Point-and-click peel: pick a nearby ally (including yourself) and grant a Constant Shield
- * (`buffs/constantShield.ts`) for one round: it refills to `GRAVITY_SHIELD_FLOOR` after every hit,
- * so each hit in that round is reduced by that much. The first attack the shield absorbs returns
- * some Gravity to the caster (ON_BLOCK_SUCCESS fired by the sourced ShieldBuff).
+ * (`buffs/constantShield.ts`) for `GRAVITY_SHIELD_DURATION_SECONDS`: it refills to `GRAVITY_SHIELD_FLOOR`
+ * after every hit, so each hit is reduced by that much, until `GRAVITY_SHIELD_MAX_HITS` absorbs or the time ends.
+ * The first attack the shield absorbs returns some Gravity to the caster (ON_BLOCK_SUCCESS fired
+ * by the sourced ShieldBuff).
  */
 
 import { AbilityEventType } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
+import { createMovementPenaltyStates } from '../../../abilities/shieldHelpers';
 import { spawnCasterChargeUpEffect } from '../../../abilities/casterChargeUpVisual';
 import { createConstantShield } from '../../../buffs/constantShield';
 import { Effect } from '../../../game/effects/Effect';
@@ -26,10 +28,11 @@ import {
     GRAVITY_INVERSION_SHOCKWAVE_COLORS,
     GRAVITY_SHIELD_ACTIVE_DURATION,
     GRAVITY_SHIELD_COOLDOWN_DURATION,
-    GRAVITY_SHIELD_DURATION_ROUNDS,
+    GRAVITY_CAST_MOVE_MULT,
     GRAVITY_SHIELD_DURATION_SECONDS,
     GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND,
     GRAVITY_SHIELD_FLOOR,
+    GRAVITY_SHIELD_MAX_HITS,
     GRAVITY_SHIELD_GRAVITY_COST,
     GRAVITY_SHIELD_IMPACT_SHOCKWAVE_SCALE,
     GRAVITY_SHIELD_MAX_RANGE,
@@ -44,6 +47,7 @@ const MAX_USES = 1;
 const HOWL_SHOCKWAVE_EFFECT_TYPE = 'HowlShockwave';
 
 const GRAVITY_SHIELD_HITBOX = unitRangeHitbox(GRAVITY_SHIELD_MAX_RANGE, 0, true);
+const GRAVITY_SHIELD_CAST_END = GRAVITY_SHIELD_PREFIRE_TIME + GRAVITY_SHIELD_ACTIVE_DURATION + GRAVITY_SHIELD_COOLDOWN_DURATION;
 
 const GRAVITY_SHIELD_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <defs>
@@ -118,6 +122,7 @@ export const GravityShieldAbility = defineAbility({
                     createConstantShield({
                         floor: GRAVITY_SHIELD_FLOOR,
                         seconds: GRAVITY_SHIELD_DURATION_SECONDS,
+                        maxHits: GRAVITY_SHIELD_MAX_HITS,
                         gameTime: eng.gameTime,
                         theme: 'gravity',
                         source: { unitId: ctx.caster.id, abilityId: CARD_ID },
@@ -132,11 +137,12 @@ export const GravityShieldAbility = defineAbility({
         {
             id: 'cooldown',
             start: GRAVITY_SHIELD_PREFIRE_TIME + GRAVITY_SHIELD_ACTIVE_DURATION,
-            end: GRAVITY_SHIELD_PREFIRE_TIME + GRAVITY_SHIELD_ACTIVE_DURATION + GRAVITY_SHIELD_COOLDOWN_DURATION,
+            end: GRAVITY_SHIELD_CAST_END,
             abilityPhase: AbilityPhase.Cooldown,
         },
     ],
     targets: [],
+    getAbilityStates: createMovementPenaltyStates(GRAVITY_CAST_MOVE_MULT, GRAVITY_SHIELD_CAST_END),
 
     abilityEvents: {
         // Fired by the ShieldBuff (not the cast), so `maxTriggers` counts per shield.
@@ -167,7 +173,7 @@ export const GravityShieldAbility = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Give an ally a {Constant Shield} of {${GRAVITY_SHIELD_FLOOR}} for {${GRAVITY_SHIELD_DURATION_ROUNDS}} round`,
+            `Give an ally a {Constant Shield} of {${GRAVITY_SHIELD_FLOOR}} for {${GRAVITY_SHIELD_MAX_HITS}} hits or {${GRAVITY_SHIELD_DURATION_SECONDS}}s`,
             `The first time it absorbs an attack, gain {${GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND}} Gravity`,
         ];
     },

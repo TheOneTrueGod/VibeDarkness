@@ -9,6 +9,7 @@
 import { AbilityEventType } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { defineAbility } from '../../../abilities/defineAbility';
+import { createMovementPenaltyStates } from '../../../abilities/shieldHelpers';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { knockbackCtxFromEngine } from '../../../crowdControl/knockbackKeywords';
 import { tryApplyLift } from '../../../crowdControl/tryApplyLift';
@@ -27,6 +28,7 @@ import {
     GRAVITY_ABILITY_MODE_LABELS,
     GRAVITY_ABILITY_MODE_PULL,
     GRAVITY_ABILITY_MODE_PUSH,
+    GRAVITY_CAST_MOVE_MULT,
     GRAVITY_INVERSION_ACTIVE_DURATION,
     GRAVITY_INVERSION_AOE_RADIUS,
     GRAVITY_INVERSION_COOLDOWN_DURATION,
@@ -60,6 +62,7 @@ import { findMeleeAimPixelInTargets } from '../../../abilities/targeting';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Gravity)}03`;
 const MAX_USES = 2;
+const LIFT_CAST_END = GRAVITY_INVERSION_PREFIRE_TIME + GRAVITY_INVERSION_ACTIVE_DURATION + GRAVITY_INVERSION_COOLDOWN_DURATION;
 const HOWL_SHOCKWAVE_EFFECT_TYPE = 'HowlShockwave';
 
 const TOOLTIP_LINES = [
@@ -311,13 +314,12 @@ export const GravityInversionAbility = defineAbility({
         {
             id: 'cooldown',
             start: GRAVITY_INVERSION_PREFIRE_TIME + GRAVITY_INVERSION_ACTIVE_DURATION,
-            end: GRAVITY_INVERSION_PREFIRE_TIME
-                + GRAVITY_INVERSION_ACTIVE_DURATION
-                + GRAVITY_INVERSION_COOLDOWN_DURATION,
+            end: LIFT_CAST_END,
             abilityPhase: AbilityPhase.Cooldown,
         },
     ],
     targets: [],
+    getAbilityStates: createMovementPenaltyStates(GRAVITY_CAST_MOVE_MULT, LIFT_CAST_END),
     clearMovementOnComplete: true,
     aiSettings: { minRange: 0, maxRange: GRAVITY_INVERSION_MAX_RANGE },
 

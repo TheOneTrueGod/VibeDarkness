@@ -4,6 +4,7 @@ import { EventBus } from '../EventBus';
 import { applyDamageToShields, getTotalShieldHp } from './unitShield';
 import { applyDamageToUnitDetailed } from './unitDamage';
 import { ShieldBuff } from '../../buffs/ShieldBuff';
+import { createConstantShield } from '../../buffs/constantShield';
 import { createGuardShield } from '../../buffs/guardShield';
 
 function makeUnit(overrides: Partial<ConstructorParameters<typeof Unit>[0]> = {}): Unit {
@@ -150,6 +151,46 @@ describe('guard shield (refill floor)', () => {
         applyDamageToShields(unit, 3);
         expect(g.remainingHp).toBe(2);
         expect(plain.remainingHp).toBe(4);
+    });
+
+    it('a constant shield with no hit limit keeps refilling', () => {
+        const unit = makeUnit();
+        const shield = createConstantShield({ floor: 2, seconds: 10, gameTime: 0, theme: 'gravity' });
+        unit.buffs = [shield];
+        const HITS = 8;
+
+        for (let i = 0; i < HITS; i++) applyDamageToShields(unit, 5);
+
+        expect(shield.hitsRemaining).toBeNull();
+        expect(shield.remainingHp).toBe(2);
+        expect(shield.isExpired(0, 1)).toBe(false);
+    });
+
+    it('a constant shield absorbs only its hit limit, and the last hit still reduces damage', () => {
+        const unit = makeUnit();
+        const HIT_LIMIT = 2;
+        const FLOOR = 2;
+        const shield = createConstantShield({
+            floor: FLOOR, seconds: 10, gameTime: 0, theme: 'gravity', maxHits: HIT_LIMIT,
+        });
+        unit.buffs = [shield];
+
+        const first = applyDamageToShields(unit, 5);
+        expect(first.shieldAbsorbed).toBe(FLOOR);
+        expect(first.remainingDamage).toBe(3);
+        expect(shield.hitsRemaining).toBe(HIT_LIMIT - 1);
+        expect(shield.remainingHp).toBe(FLOOR);
+        expect(shield.isExpired(0, 1)).toBe(false);
+
+        const last = applyDamageToShields(unit, 5);
+        expect(last.shieldAbsorbed).toBe(FLOOR);
+        expect(last.remainingDamage).toBe(3);
+        expect(shield.hitsRemaining).toBe(0);
+        expect(shield.remainingHp).toBe(0);
+        expect(shield.isExpired(0, 1)).toBe(true);
+
+        const after = applyDamageToShields(unit, 5);
+        expect(after).toEqual({ shieldAbsorbed: 0, remainingDamage: 5, absorbingShields: [] });
     });
 
     it('a hit smaller than the floor leaves the shield at 2 (refilled, not left at 1)', () => {

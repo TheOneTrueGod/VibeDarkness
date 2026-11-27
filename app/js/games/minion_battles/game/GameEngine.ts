@@ -1244,6 +1244,31 @@ export class GameEngine implements EngineContext {
         );
     }
 
+    /**
+     * For a pause formed after this tick's fingerprint row was recorded (ITS plane / in-place commit): flip that
+     * row to `paused: true` in place and re-emit it through `onTickComplete` with the hash already stored.
+     * Never pushes a second row. Returns false (and warns) when the newest row is not this tick's.
+     */
+    markCompletedTickPaused(): boolean {
+        const entry = this.state.runtimeFingerprintRing.markLatestPaused(this.gameTick);
+        if (entry == null) {
+            const latest = this.state.runtimeFingerprintRing.latest();
+            console.warn(
+                `[GameEngine] markCompletedTickPaused: no row for tick ${this.gameTick} (latest row tick ${latest?.tick ?? 'none'})`,
+            );
+            return false;
+        }
+        const storedHex = fingerprintToHex(entry.fp);
+        const runtimeHex = this.getRuntimeFingerprintHex();
+        if (runtimeHex !== storedHex) {
+            console.warn(
+                `[GameEngine] markCompletedTickPaused: tick ${this.gameTick} runtime hash ${runtimeHex} differs from stored ${storedHex}`,
+            );
+        }
+        this.onTickComplete?.(this.gameTick, storedHex, true);
+        return true;
+    }
+
     private commitDeferredOrderPauseAfterCompletedTick(): boolean {
         return this.orderPause.commitDeferredOrderPauseAfterCompletedTick();
     }

@@ -6,6 +6,8 @@ export const GUARD_ABILITY_ID = `${formatGroupId(AbilityGroupId.Command)}12`;
 export const GUARD_EXILE_REASON = 'guard';
 /** HP the guard shield refills to after every hit: each hit is reduced by this much. */
 export const GUARD_SHIELD_FLOOR = 2;
+/** Absorbs this many hits, then breaks and the spirit returns. The last hit is still reduced. */
+export const GUARD_SHIELD_MAX_HITS = 5;
 /** How long the shield (and the spirit's absence) lasts, in world seconds. */
 export const GUARD_SECONDS = 10;
 /** Max distance (px) from the caster to the guarded unit. */

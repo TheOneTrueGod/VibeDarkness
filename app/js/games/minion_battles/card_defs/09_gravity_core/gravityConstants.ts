@@ -5,7 +5,7 @@
  * Abilities and the Gravity resource import from here — no magic numbers elsewhere.
  */
 
-import { FIXED_DT, ROUND_DURATION } from '../../game/gameConstants';
+import { FIXED_DT } from '../../game/gameConstants';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { DEFAULT_UNIT_RADIUS } from '../../game/units/unit_defs/unitConstants';
 import {
@@ -72,16 +72,23 @@ export const GRAVITY_LOCUS_REPULSE_KNOCKBACK_TIER = 2;
 /** Gravity granted at mission start when Gravity Core research is unlocked. */
 export const GRAVITY_CORE_MISSION_START_AMOUNT = 10;
 
-/** Gravity Shield (0904) — ally absorb shield that drains within one round. */
+/**
+ * Speed multiplier while Force Push, Gravity Locus, Lift, and Gravity Shield are casting,
+ * through the end of their cooldown. 0.3 = 30% speed, the same slow a throw uses while it casts.
+ */
+export const GRAVITY_CAST_MOVE_MULT = 0.3;
+
+/** Gravity Shield (0904) — ally absorb shield that lasts a short time, or until its hit limit. */
 export const GRAVITY_SHIELD_MAX_RANGE = 160;
 export const GRAVITY_SHIELD_PREFIRE_TIME = 0.3;
 export const GRAVITY_SHIELD_ACTIVE_DURATION = 0.05;
 export const GRAVITY_SHIELD_COOLDOWN_DURATION = 0.45;
 /** Constant Shield value: refills to this after every hit, so each hit is reduced by this much. */
 export const GRAVITY_SHIELD_FLOOR = 2;
-export const GRAVITY_SHIELD_DURATION_ROUNDS = 1;
-/** The shield lasts this long in world seconds (it never breaks: it refills every hit). */
-export const GRAVITY_SHIELD_DURATION_SECONDS = GRAVITY_SHIELD_DURATION_ROUNDS * ROUND_DURATION;
+/** Absorbs this many hits, then breaks. The last hit is still reduced. */
+export const GRAVITY_SHIELD_MAX_HITS = 5;
+/** How long the shield lasts, in world seconds, or until it has absorbed `GRAVITY_SHIELD_MAX_HITS`. */
+export const GRAVITY_SHIELD_DURATION_SECONDS = 10;
 /** Cheap peel: far below the spine abilities (Force Push 3, Gravity Locus 5); the first block refunds more than it costs. */
 export const GRAVITY_SHIELD_GRAVITY_COST = 1;
 /** Gravity the caster regains the first time the shield absorbs an attack. */

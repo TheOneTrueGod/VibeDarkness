@@ -99,6 +99,13 @@ export class HeartbeatTerminalReconciler {
             local.paused !== hb.hostPaused &&
             !this.ctx.isHost
         ) {
+            if (this.sr.nonHostPauseFlagMismatchBenignForFormedPlane(engineTick, hb, local)) {
+                this.sr.resetNonHostAheadStreak();
+                this.ctx.notePreviouslySyncedAnchorTick(hb.hostTick);
+                this.lastHostMismatchKey = null;
+                this.ctx.syncStatus.setStatus('synced');
+                return;
+            }
             logToLobbyLogBattleSync({
                 lobbyClient: this.ctx.api as unknown as LobbyClient,
                 lobbyId: this.ctx.lobbyId,

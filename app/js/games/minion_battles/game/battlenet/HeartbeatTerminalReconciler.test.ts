@@ -319,6 +319,79 @@ describe('HeartbeatTerminalReconciler.reconcileFingerprintsEqualHostTick', () =>
     });
 });
 
+describe('HeartbeatTerminalReconciler.reconcileFingerprintsEqualHostTick: formed plane pause (lobby 0540F9)', () => {
+    const TICK = 1708;
+    const safeSession = (overrides: Partial<BattleSessionHandle> = {}): Partial<BattleSessionHandle> => ({
+        getLatestFingerprint: () => ({ tick: TICK, fp: 'samefp', paused: true }),
+        isPausedForOrderSync: () => true,
+        getWaitingForOrdersBatch: () => ({ atTick: TICK + 1, waiters: [] }),
+        ...overrides,
+    });
+    const safeHb = (overrides: Partial<BattleNetEventMap['heartbeat']> = {}) =>
+        hb({
+            hostTick: TICK,
+            hostFingerprint: 'samefp',
+            hostPaused: false,
+            orderBatchAtTick: TICK + 1,
+            ...overrides,
+        });
+
+    it('safe shape is treated as synced and records the anchor tick', () => {
+        const { reconciler, requestResync, notePreviouslySyncedAnchorTick, syncStatusSpy } = makeHarness({
+            session: safeSession(),
+        });
+        reconciler.reconcileFingerprintsEqualHostTick(TICK, safeHb());
+        expect(requestResync).not.toHaveBeenCalled();
+        expect(syncStatusSpy).toHaveBeenLastCalledWith('synced');
+        expect(notePreviouslySyncedAnchorTick).toHaveBeenCalledWith(TICK);
+    });
+
+    it('orderBatchAtTick null still resyncs', () => {
+        const { reconciler, requestResync } = makeHarness({ session: safeSession() });
+        reconciler.reconcileFingerprintsEqualHostTick(TICK, safeHb({ orderBatchAtTick: null }));
+        expect(requestResync).toHaveBeenCalledWith('pause-flag-equal-tick-mismatch');
+    });
+
+    it('orderBatchAtTick for a different tick still resyncs', () => {
+        const { reconciler, requestResync } = makeHarness({ session: safeSession() });
+        reconciler.reconcileFingerprintsEqualHostTick(TICK, safeHb({ orderBatchAtTick: TICK + 2 }));
+        expect(requestResync).toHaveBeenCalledWith('pause-flag-equal-tick-mismatch');
+    });
+
+    it('local batch not engineTick + 1 still resyncs', () => {
+        const { reconciler, requestResync } = makeHarness({
+            session: safeSession({ getWaitingForOrdersBatch: () => ({ atTick: TICK + 5, waiters: [] }) }),
+        });
+        reconciler.reconcileFingerprintsEqualHostTick(TICK, safeHb());
+        expect(requestResync).toHaveBeenCalledWith('pause-flag-equal-tick-mismatch');
+    });
+
+    it('not paused for order sync still resyncs', () => {
+        const { reconciler, requestResync } = makeHarness({
+            session: safeSession({ isPausedForOrderSync: () => false }),
+        });
+        reconciler.reconcileFingerprintsEqualHostTick(TICK, safeHb());
+        expect(requestResync).toHaveBeenCalledWith('pause-flag-equal-tick-mismatch');
+    });
+
+    it('local running while hostPaused is true still resyncs', () => {
+        const { reconciler, requestResync } = makeHarness({
+            session: safeSession({ getLatestFingerprint: () => ({ tick: TICK, fp: 'samefp', paused: false }) }),
+        });
+        reconciler.reconcileFingerprintsEqualHostTick(TICK, safeHb({ hostPaused: true }));
+        expect(requestResync).toHaveBeenCalledWith('pause-flag-equal-tick-mismatch');
+    });
+
+    it('a different fp requests the hash-mismatch resync, not the benign path', () => {
+        const { reconciler, requestResync, notePreviouslySyncedAnchorTick } = makeHarness({
+            session: safeSession({ getLatestFingerprint: () => ({ tick: TICK, fp: 'otherfp', paused: true }) }),
+        });
+        reconciler.reconcileFingerprintsEqualHostTick(TICK, safeHb());
+        expect(requestResync).toHaveBeenCalledWith('hash-mismatch');
+        expect(notePreviouslySyncedAnchorTick).not.toHaveBeenCalled();
+    });
+});
+
 function stuckPauseContext(overrides: Partial<LocalSyncAnomalyContext> = {}): LocalSyncAnomalyContext {
     return {
         engineTick: 1244,

@@ -133,6 +133,39 @@ export class SyncReconciler {
         return true;
     }
 
+    /**
+     * Non-host equal-tick case (lobby 0540F9, plane commit): the sim hash matches and the heartbeat
+     * order batch is this very pause, but the host's stored `paused` bit for the tick was written
+     * before the pause was formed (`false`) while the local ring says `true`. Safe to treat as synced
+     * only in that one shape; every other pause-flag mismatch still resyncs.
+     */
+    nonHostPauseFlagMismatchBenignForFormedPlane(
+        engineTick: number,
+        hb: BattleNetEventMap['heartbeat'],
+        local: { tick: number; fp: string; paused: boolean },
+    ): boolean {
+        if (this.ctx.isHost) {
+            return false;
+        }
+        if (local.tick !== engineTick || hb.hostTick !== engineTick) {
+            return false;
+        }
+        if (hb.hostFingerprint == null || local.fp !== hb.hostFingerprint) {
+            return false;
+        }
+        if (!(local.paused === true && hb.hostPaused === false)) {
+            return false;
+        }
+        if (!this.ctx.session.isPausedForOrderSync()) {
+            return false;
+        }
+        const batch = this.ctx.session.getWaitingForOrdersBatch();
+        if (batch == null || batch.atTick !== engineTick + 1) {
+            return false;
+        }
+        return hb.orderBatchAtTick === engineTick + 1;
+    }
+
     isFingerprintAlignedWithHeartbeat(heartbeat: {
         hostTick: number | null;
         hostFingerprint: string | null;

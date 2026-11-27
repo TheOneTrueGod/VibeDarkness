@@ -246,6 +246,27 @@ export class FingerprintRing {
         };
     }
 
+    /**
+     * Mark the newest row paused, in place (fp, `count` and `head` unchanged). Amends only the newest row, so it
+     * cannot create a second row for a tick: when the ring is empty or the newest row is for another tick it
+     * changes nothing and returns `null`.
+     */
+    markLatestPaused(tick: number): FingerprintRingEntry | null {
+        if (this.count === 0) {
+            return null;
+        }
+        const idx = (this.head - 1 + this.capacity) % this.capacity;
+        if (this.ticks[idx] !== tick) {
+            return null;
+        }
+        this.pausedFlags[idx] = true;
+        return {
+            tick,
+            fp: [this.his[idx] >>> 0, this.los[idx] >>> 0],
+            paused: true,
+        };
+    }
+
     /** Number of live entries. */
     size(): number {
         return this.count;

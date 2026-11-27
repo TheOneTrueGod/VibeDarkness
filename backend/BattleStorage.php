@@ -1215,18 +1215,21 @@ final class BattleStorage
      * Rules:
      * - If tick is new: append.
      * - If tick exists with same fp and same paused: skip (idempotent duplicate).
-     * - If tick exists with different fp or different paused: reject (conflict), keep existing canonical row.
+     * - If tick exists with same fp, canonical paused=false and incoming paused=true: pause correction.
+     *   The row is appended (the file is never rewritten), counted in `pauseCorrections`, and becomes canonical.
+     * - If tick exists with same fp, canonical paused=true and incoming paused=false: conflict (never reverts a correction).
+     * - If tick exists with a different fp: reject (conflict), keep existing canonical hash.
      *
      * Snapshot vs fingerprint may race briefly; {@see AppendOrderHandler}/{@see BattleStorage::resolveLastCompletedTickAndFingerprint}
      * clamp last completed against `waitingForOrders.atTick`; `maxAllowedTick` covers late snapshot catch-up.
      *
      * @param list<array{tick:int|numeric-string,fp:string,paused?:bool}> $records
-     * @return array{appended:int,duplicates:int,conflicts:int}
+     * @return array{appended:int,duplicates:int,conflicts:int,pauseCorrections:int}
      */
     public function appendFingerprints(string $lobbyId, string $gameId, array $records): array
     {
         if (count($records) === 0) {
-            return ['appended' => 0, 'duplicates' => 0, 'conflicts' => 0];
+            return ['appended' => 0, 'duplicates' => 0, 'conflicts' => 0, 'pauseCorrections' => 0];
         }
         $path = $this->getGameDir($lobbyId, $gameId) . '/fingerprints.jsonl';
         $fh = fopen($path, 'c+');
@@ -1236,6 +1239,7 @@ final class BattleStorage
         $appended = 0;
         $duplicates = 0;
         $conflicts = 0;
+        $pauseCorrections = 0;
         try {
             if (!flock($fh, LOCK_EX)) {
                 throw new RuntimeException("appendFingerprints: failed to LOCK_EX {$path}");
@@ -1257,12 +1261,18 @@ final class BattleStorage
                 if (!is_string($fp) || $fp === '') {
                     continue;
                 }
-                // First-writer wins for canonical (fp, paused) per tick.
+                // First-writer wins for canonical fp per tick; a later same-fp paused line upgrades paused.
                 if (!isset($canonicalByTick[$tick])) {
                     $canonicalByTick[$tick] = [
                         'fp' => $fp,
                         'paused' => $this->fingerprintRecordPaused($rec),
                     ];
+                } elseif (
+                    !$canonicalByTick[$tick]['paused']
+                    && $canonicalByTick[$tick]['fp'] === $fp
+                    && $this->fingerprintRecordPaused($rec)
+                ) {
+                    $canonicalByTick[$tick]['paused'] = true;
                 }
             }
             fseek($fh, 0, SEEK_END);
@@ -1283,6 +1293,20 @@ final class BattleStorage
                     $canon = $canonicalByTick[$tick];
                     if ($canon['fp'] === $fp && $canon['paused'] === $paused) {
                         $duplicates++;
+                    } elseif ($canon['fp'] === $fp && !$canon['paused'] && $paused) {
+                        // Pause correction: same hash, running -> paused. Append (never rewrite);
+                        // readers upgrade the canonical row.
+                        $rowData = ['tick' => $tick, 'fp' => $fp, 'paused' => true];
+                        $encoded = json_encode($rowData, JSON_UNESCAPED_SLASHES);
+                        if ($encoded === false) {
+                            continue;
+                        }
+                        if (fwrite($fh, $encoded . "\n") === false) {
+                            flock($fh, LOCK_UN);
+                            throw new RuntimeException("appendFingerprints: failed to write to {$path}");
+                        }
+                        $canonicalByTick[$tick]['paused'] = true;
+                        $pauseCorrections++;
                     } else {
                         $conflicts++;
                         error_log(
@@ -1323,7 +1347,12 @@ final class BattleStorage
         } finally {
             fclose($fh);
         }
-        return ['appended' => $appended, 'duplicates' => $duplicates, 'conflicts' => $conflicts];
+        return [
+            'appended' => $appended,
+            'duplicates' => $duplicates,
+            'conflicts' => $conflicts,
+            'pauseCorrections' => $pauseCorrections,
+        ];
     }
 
     /**
@@ -1332,7 +1361,10 @@ final class BattleStorage
      * unbounded.
      *
      * Canonicalization rule: if multiple lines share the same tick,
-     * the first line in file order wins. Output is sorted by tick
+     * the first line in file order wins the `fp` (and `adminReason`). A later line
+     * with the same `fp` and `paused: true` upgrades a canonical `paused: false`
+     * (pause correction); a different `fp` never replaces the hash and a later
+     * `paused: false` never downgrades `paused: true`. Output is sorted by tick
      * ascending with one record per tick.
      *
      * @return list<array{tick:int,fp:string,paused:bool}>
@@ -1388,6 +1420,13 @@ final class BattleStorage
                         $row['adminReason'] = $rec['adminReason'];
                     }
                     $bestByTick[$tick] = $row;
+                } elseif (
+                    !$bestByTick[$tick]['paused']
+                    && $bestByTick[$tick]['fp'] === $fp
+                    && $this->fingerprintRecordPaused($rec)
+                ) {
+                    // Same-hash running -> paused correction: upgrade the pause flag only.
+                    $bestByTick[$tick]['paused'] = true;
                 }
             }
             @flock($fh, LOCK_UN);
@@ -1412,7 +1451,8 @@ final class BattleStorage
 
     /**
      * Return the `{tick, fp, paused}` record with the greatest tick in `fingerprints.jsonl`
-     * (append order). When several lines share that tick, the first one in file order wins.
+     * (append order). When several lines share that tick, the first one in file order wins the `fp`,
+     * except a later same-`fp` `paused: true` line upgrades a canonical `paused: false`.
      * This ignores out-of-order checkpoint replays that re-append an older tick after
      * the stream has already advanced.
      *
@@ -1449,6 +1489,17 @@ final class BattleStorage
                     continue;
                 }
                 $tick = (int) $rec['tick'];
+                if (
+                    $latest !== null
+                    && $tick === $maxTick
+                    && !$latest['paused']
+                    && $latest['fp'] === $fp
+                    && $this->fingerprintRecordPaused($rec)
+                ) {
+                    // Same-hash running -> paused correction for the current max tick.
+                    $latest['paused'] = true;
+                    continue;
+                }
                 if ($maxTick === null || $tick > $maxTick) {
                     $maxTick = $tick;
                     $row = [

@@ -10,6 +10,14 @@ import type { SegmentGridMapBackgroundDef } from '../types';
 /** Map-space edge length of one world-grid tile. */
 export const WOD_CH3_TILE_PX = 120;
 
+/**
+ * Fraction of the panel width the chapter 3 map is drawn at.
+ * The castle is taller than the mission-map panel, and the road into the gate is the south edge,
+ * so a full-width map clips that entrance. Half width shrinks the castle and every node together;
+ * positions stay on their rooms because they share this map's coordinates.
+ */
+export const WOD_CH3_MAP_SCALE = 0.5;
+
 /** World-grid address of the background's top-left tile. */
 export const WOD_CH3_MAP_COL0 = 58;
 export const WOD_CH3_MAP_ROW0 = 43;

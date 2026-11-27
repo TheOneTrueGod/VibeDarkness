@@ -18,6 +18,8 @@ interface Props {
     mapDividers: NonNullable<CampaignChapterDef['mapDividers']>;
     /** Chapter background drawn under everything else (from `buildMissionMapLayout`). */
     background?: BuiltMapBackground | null;
+    /** Fraction of the panel width to draw the map at (default 1). */
+    mapScale?: number;
     missions: { id: string; def: IBaseMissionDef | undefined; pos: { x: number; y: number }; isSide: boolean }[];
     questBanksOnMap: QuestSlotBank[];
     posMap: Map<string, { x: number; y: number }>;
@@ -51,6 +53,7 @@ export default function MissionMapCanvas({
     viewBox,
     mapDividers,
     background = null,
+    mapScale = 1,
     missions,
     questBanksOnMap,
     posMap,
@@ -77,10 +80,11 @@ export default function MissionMapCanvas({
 
     return (
             <svg
+                data-classname="MissionMapCanvas"
                 ref={svgRef}
                 viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
-                className="w-full h-auto block"
-                style={{ aspectRatio: `${vbW} / ${vbH}` }}
+                className="block h-auto mx-auto"
+                style={{ aspectRatio: `${vbW} / ${vbH}`, width: `${mapScale * 100}%` }}
                 xmlns="http://www.w3.org/2000/svg"
             >
                 <defs>

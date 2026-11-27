@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { AbilityState } from '../../../abilities/Ability';
+import { isAbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { EventBus } from '../../../game/EventBus';
 import { Unit } from '../../../game/units/Unit';
 import type { EngineContext } from '../../../game/EngineContext';
@@ -20,6 +22,7 @@ import { EARTH_CORE_STONE_HEALTH } from '../../05_earth_core/earthCoreConstants'
 import type { ResolvedTarget } from '../../../game/types';
 import {
     FORCE_PUSH_COOLDOWN_DURATION,
+    GRAVITY_CAST_MOVE_MULT,
     FORCE_PUSH_DIRECTION_LABEL,
     FORCE_PUSH_ENEMY_DAMAGE,
     FORCE_PUSH_FALL_DURATION,
@@ -182,6 +185,14 @@ function castAt(caster: Unit, flung: Unit, engine: EngineContext): void {
 }
 
 describe('ForcePushAbility', () => {
+    it('slows the caster until the cast ends', () => {
+        const end = Math.max(...ForcePushAbility.abilityTimings.filter(isAbilityTimingInterval).map((t) => t.end));
+        const slowed = [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: GRAVITY_CAST_MOVE_MULT } }];
+        expect(ForcePushAbility.getAbilityStates(0)).toEqual(slowed);
+        expect(ForcePushAbility.getAbilityStates(end - 0.001)).toEqual(slowed);
+        expect(ForcePushAbility.getAbilityStates(end)).toEqual([]);
+    });
+
     it('refills every use at round start', () => {
         const config = getAbilityUseConfig(ForcePushAbility.id);
         expect(config.maxUses).toBe(ForcePushAbility.maxUses);

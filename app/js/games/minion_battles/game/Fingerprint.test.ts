@@ -286,6 +286,48 @@ describe('FingerprintRing', () => {
         expect(ring.latest()).toEqual({ tick: 3, fp: [3, 3], paused: false });
     });
 
+    describe('markLatestPaused', () => {
+        it('amends the newest row in place and keeps a single row for the tick', () => {
+            const ring = new FingerprintRing(4);
+            ring.push(1, [1, 1]);
+            ring.push(2, [2, 3], false);
+            const amended = ring.markLatestPaused(2);
+            expect(amended).toEqual({ tick: 2, fp: [2, 3], paused: true });
+            expect(ring.size()).toBe(2);
+            expect(ring.range(2, 2)).toEqual([{ tick: 2, fp: [2, 3], paused: true }]);
+            expect(ring.getEntryAt(2)).toEqual({ tick: 2, fp: [2, 3], paused: true });
+            expect(ring.latest()).toEqual({ tick: 2, fp: [2, 3], paused: true });
+            expect(ring.getEntryAt(1)?.paused).toBe(false);
+        });
+
+        it('returns null and changes nothing for an older or newer tick', () => {
+            const ring = new FingerprintRing(4);
+            ring.push(1, [1, 1]);
+            ring.push(2, [2, 2]);
+            expect(ring.markLatestPaused(1)).toBeNull();
+            expect(ring.markLatestPaused(3)).toBeNull();
+            expect(ring.size()).toBe(2);
+            expect(ring.range(0, 10).map((e) => e.paused)).toEqual([false, false]);
+        });
+
+        it('returns null on an empty ring', () => {
+            const ring = new FingerprintRing(4);
+            expect(ring.markLatestPaused(1)).toBeNull();
+            expect(ring.size()).toBe(0);
+        });
+
+        it('after wrap-around amends the newest slot, not the oldest', () => {
+            const ring = new FingerprintRing(3);
+            for (let t = 1; t <= 5; t++) ring.push(t, [t, t]);
+            expect(ring.markLatestPaused(5)?.paused).toBe(true);
+            expect(ring.range(0, 10).map((e) => [e.tick, e.paused])).toEqual([
+                [3, false],
+                [4, false],
+                [5, true],
+            ]);
+        });
+    });
+
     it('preserves unsigned half values when reading back', () => {
         const ring = new FingerprintRing(2);
         ring.push(1, [0xffffffff, 0xfffffffe]);

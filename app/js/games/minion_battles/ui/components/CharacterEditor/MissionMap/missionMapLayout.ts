@@ -28,6 +28,8 @@ export interface MissionMapLayout {
     posMap: Map<string, { x: number; y: number }>;
     /** Chapter `mapBackground`, built from the registered segments (null when the chapter has none). */
     background: BuiltMapBackground | null;
+    /** Chapter `mapScale` (1 fills the panel width). */
+    mapScale: number;
     viewBox: { vbX: number; vbY: number; vbW: number; vbH: number };
 }
 
@@ -85,6 +87,7 @@ export function buildMissionMapLayout(
         mapDividers,
         posMap,
         background,
+        mapScale: activeChapter?.mapScale ?? 1,
         viewBox: computeViewBox(missions, questBanksOnMap, mapDividers, background?.bounds ?? null),
     };
 }

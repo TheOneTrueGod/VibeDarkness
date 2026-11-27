@@ -54,6 +54,7 @@ class AppendFingerprintsHandler
             'appended' => $result['appended'],
             'duplicates' => $result['duplicates'],
             'conflicts' => $result['conflicts'],
+            'pauseCorrections' => $result['pauseCorrections'],
             'rejectedReason' => $result['conflicts'] > 0 ? 'conflicting_fingerprint_for_tick' : null,
         ];
     }
