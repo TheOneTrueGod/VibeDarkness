@@ -104,6 +104,34 @@ trail and off a unit, with the user picking the winner in the browser.
    `[x]`. The chosen pair goes into the tree's theme; the chosen style becomes engine data, not a
    one-off painter.
 
+### Spell circles
+
+A spell circle look artbook follows the steps above, plus these rules. References: plan
+`0012_2026-11-25_gravity-spell-circle.md` (Gravity vortex) and `0013_2026-11-26_light-spell-circle.md`
+(Light, ten stackable layers).
+
+- **Intensity is a 0 to 1 sliding scale, never a fixed set of "light / heavy" pictures.** Every
+  spell circle option takes `intensity` (`SpellCircleSpec.intensity` in
+  `game/spellCircles/spellCircles.ts`) and must look right at *any* value: 0 is the faintest everyday
+  cast, 1 the strongest the tree will ever draw. Say in each option what the scale changes (count,
+  size, brightness, speed, how far it reaches) and keep it continuous: blend numbers between a 0 and
+  a 1 preset (as `vortexPresetAt` does), do not swap drawings at a threshold. Everyday abilities sit
+  under 0.5 so stronger ones have room above, so judge the look hardest between 0 and 0.5.
+- **Show the slider.** Mark an art piece that reads it with `intensity: true` (`fxArt/types.ts`);
+  the `[!FX_STUDIO]` block then draws an intensity slider (start value from an `intensity: 0.3`
+  line), and the tree's Storybook entry has an `intensity` range control. On palette cards, pin a
+  value with an `@` suffix (`art: light-halo@0.1, light-halo@0.9`) to show both ends side by side.
+- **Top-down**, as the battle camera sees it (no perspective squash), with the caster's body drawn
+  at its real size in the centre (`VORTEX_PLAYER_SHARE`: a player is 20 px in a 48 px circle).
+- **Play the whole cast on a loop**: the charge (held longer than in battle so the motion can be
+  judged), the cast beat (what happens the moment it lands) and the linger, using the same
+  `charge` / `linger` phase the in-game painters get from `spellCirclePhase`.
+- **When asked for several effects to combine, make each option a layer** with a stacking order
+  (ground, glow, particles, top) and a way to stack them: a mix card in the Storybook entry and a
+  few suggested combos as their own art pieces. Each layer must still read on its own.
+- **Once a style is built**, add `fxStages/` previews of the real circle at a few intensities (at
+  least 0, the strongest shipped ability and 1), as the Gravity stages do.
+
 ## Related
 
 - New abilities: **creating-an-ability** (and `app/js/games/minion_battles/card_defs/SKILL.md`)

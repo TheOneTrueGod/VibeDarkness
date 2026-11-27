@@ -57,6 +57,8 @@ export type PlanPaletteVariant = 'armory' | 'fx';
  *   the studio grid. `fx:<style>:<context>` is a plain particle scene.
  * - `stage: grav-vortex-light`: in-game previews (`fxStages/`) the studio draws on the real battle renderers,
  *   top-down at zoom 2.0 and 0.5 beside real units, in the studio's colours.
+ * - `intensity: 0.3`: where the studio's intensity slider starts (0..1), for art pieces that read it. An
+ *   `art:` id may pin its own value with an `@` suffix: `light-halo@0.9`.
  */
 export interface PlanFxOptions {
     styles?: string[];
@@ -64,6 +66,7 @@ export interface PlanFxOptions {
     palette?: string;
     art?: string[];
     stage?: string[];
+    intensity?: number;
 }
 
 export interface PlanDoc {
@@ -87,7 +90,7 @@ const PALETTE_RE = /^>\s?\[!(FX_)?PALETTE\]\s*(.*)$/i;
 const FX_STUDIO_RE = /^>\s?\[!FX_STUDIO\]\s*(.*)$/i;
 const PALETTE_COLOR_RE = /^(primary|secondary):\s*(#[0-9a-fA-F]{6})\s*(.*)$/i;
 const QUOTE_RE = /^>\s?(.*)$/;
-const FX_OPTION_RE = /^(styles|subject|palette|art|stage):\s*(.+)$/i;
+const FX_OPTION_RE = /^(styles|subject|palette|art|stage|intensity):\s*(.+)$/i;
 const DONE_RE = /^\[x\]\s+(.*)$/i;
 /** A heading ending in `{section}` is listed under its plan in the Plans sidebar (see {@link planSections}). */
 const SECTION_RE = /^(.*?)\s*\{section\}$/;
@@ -105,7 +108,10 @@ function takeFxOptions(lines: string[]): { fx?: PlanFxOptions; body: string[] } 
         }
         const key = option[1].toLowerCase() as keyof PlanFxOptions;
         if (key === 'subject' || key === 'palette') fx[key] = option[2].trim();
-        else fx[key] = option[2].split(',').map((v) => v.trim()).filter((v) => v !== '');
+        else if (key === 'intensity') {
+            const value = Number(option[2].trim());
+            if (Number.isFinite(value)) fx.intensity = Math.max(0, Math.min(1, value));
+        } else fx[key] = option[2].split(',').map((v) => v.trim()).filter((v) => v !== '');
     }
     return Object.keys(fx).length > 0 ? { fx, body } : { body };
 }

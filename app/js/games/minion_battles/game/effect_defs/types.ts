@@ -9,6 +9,11 @@ export interface IEffectDef {
     createVisual(effect: Effect, context: IEffectRenderContext): Container;
     /** Update the visual each frame (clear and redraw based on effect state). */
     updateVisual(visual: Container, effect: Effect, context: IEffectRenderContext): void;
+    /**
+     * Draw under units instead of over them (a spell circle's glow and shadow on the ground, with the
+     * caster's body standing on it). Default false.
+     */
+    drawUnderUnits?: boolean;
 }
 
 export interface IEffectRenderContext {

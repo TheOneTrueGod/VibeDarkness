@@ -6,6 +6,11 @@ export type FxArtBackground = 'dark' | 'ground';
 export interface FxArtProps {
     colors: FxColors;
     background: FxArtBackground;
+    /**
+     * How strong the cast looks, 0..1 (see `SpellCircleSpec.intensity`). Only pieces marked
+     * {@link FxArtPiece.intensity} read it; tiles pass 0.3 when nothing sets it.
+     */
+    intensity: number;
 }
 
 /**
@@ -21,6 +26,8 @@ export interface FxArtPiece {
     size: [number, number];
     /** Width on a palette card; the studio draws it 1.4x. */
     displayWidth: number;
+    /** True when the piece reads `intensity`: the studio then draws an intensity slider for it. */
+    intensity?: boolean;
     Render: ComponentType<FxArtProps>;
 }
 

@@ -69,6 +69,14 @@ export const COMMAND_THEME: AbilityTheme = {
 export const BLOOD_MAGE_THEME: AbilityTheme = { id: 'blood_mage', primary: '#f87171' };
 export const WEAPON_THEME: AbilityTheme = { id: 'weapon', primary: '#9ca3af' };
 export const DARKNESS_THEME: AbilityTheme = { id: 'darkness', primary: '#6366f1' };
+
+/**
+ * The world's darkness as an effect paints it when light pushes against it (the Light spell circle's
+ * shadow): not a tree's palette, so it reads as the same dark whatever colour the light is. A near-black
+ * `umbra`, a deep indigo `dusk` (smoke, falloff) and a brighter indigo `edge` (outlines), nodding at
+ * {@link DARKNESS_THEME}'s indigo without using it.
+ */
+export const WORLD_DARKNESS_TONES = { umbra: '#05040d', dusk: '#1e1b4b', edge: '#3730a3' } as const;
 export const GENERIC_THEME: AbilityTheme = { id: 'generic', primary: '#7dd3fc' };
 
 /** Every theme by id. */

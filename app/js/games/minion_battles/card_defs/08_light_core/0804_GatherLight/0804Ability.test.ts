@@ -21,7 +21,7 @@ import { buildTinyBattleEngine, placePlayerFromLoadout, TINY_BATTLE_PLAYER_ID } 
 import { CORE_ITEM_IDS } from '../../../character_defs/items';
 import { executeUnitAbility } from '../../../game/units/unitAbilityLifecycle';
 import { FIXED_DT } from '../../../game/gameConstants';
-import { LIGHT_SPELL_CIRCLE_EFFECT_TYPE } from '../../../game/effect_defs/spellCircleEffects';
+import { LAYERED_SPELL_CIRCLE_EFFECT_TYPE } from '../../../game/effect_defs/layeredSpellCircle';
 import { GATHER_LIGHT_PREFIRE_TIME } from '../../../abilities/gatherLightHelpers';
 
 void getAbility;
@@ -87,7 +87,7 @@ describe('Gather Light Light Imbuement gating', () => {
         engine.isPaused = false;
         executeUnitAbility(player, GatherLightAbility, [], engine);
         (engine as unknown as { fixedUpdate(dt: number): void }).fixedUpdate(FIXED_DT);
-        const circles = engine.state.effectManager.effects.filter((e) => e.effectType === LIGHT_SPELL_CIRCLE_EFFECT_TYPE);
+        const circles = engine.state.effectManager.effects.filter((e) => e.effectType === LAYERED_SPELL_CIRCLE_EFFECT_TYPE);
         return { player, circles };
     }
 

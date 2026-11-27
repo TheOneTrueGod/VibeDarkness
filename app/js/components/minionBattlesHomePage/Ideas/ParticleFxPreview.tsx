@@ -570,23 +570,44 @@ const isStyleId = (id: string): id is FxStyleId => STYLES.some((s) => s.id === i
 const isContextId = (id: string): id is FxContextId => id in CONTEXT_LABELS;
 const toSubject = (id: string | undefined): FxSubject => (id === 'mage' ? 'mage' : 'dog');
 
+/** Intensity a piece that reads it is drawn at when nothing sets one. */
+export const DEFAULT_FX_INTENSITY = 0.3;
+
+/** Splits an `art:` id's `@0.8` intensity suffix off (`light-halo@0.8` -> `light-halo`, 0.8). */
+export function parseArtId(raw: string): { id: string; intensity?: number } {
+    const at = /^(.*)@([0-9.]+)$/.exec(raw);
+    if (!at) return { id: raw };
+    const value = Number(at[2]);
+    return Number.isFinite(value) ? { id: at[1], intensity: Math.max(0, Math.min(1, value)) } : { id: at[1] };
+}
+
+/** True when any of these `art:` ids names a piece that reads intensity. */
+export function artReadsIntensity(ids: readonly string[] | undefined): boolean {
+    return (ids ?? []).some((raw) => getFxArt(parseArtId(raw).id)?.intensity === true);
+}
+
 /**
  * One `art:` entry: an `fxArt/` piece, or `fx:<style>:<context>` for a plain particle scene. Unknown ids
- * render a labelled placeholder so a typo in a plan shows up on the page.
+ * render a labelled placeholder so a typo in a plan shows up on the page. An `@0.8` suffix pins the
+ * intensity (it wins over the `intensity` prop) and is shown in the caption.
  */
 export function FxArtTile({
-    id,
+    id: rawId,
     palette,
     background = 'dark',
     subject = 'dog',
     scale = 1,
+    intensity,
 }: {
     id: string;
     palette: FxPalette;
     background?: FxBackground;
     subject?: FxSubject;
     scale?: number;
+    /** 0..1, for pieces that read it (default {@link DEFAULT_FX_INTENSITY}). */
+    intensity?: number;
 }) {
+    const { id, intensity: pinned } = parseArtId(rawId);
     const scene = /^fx:([a-z]+):([a-z]+)$/.exec(id);
     if (scene && isStyleId(scene[1]) && isContextId(scene[2])) {
         const styleId = scene[1];
@@ -617,10 +638,11 @@ export function FxArtTile({
                 role="img"
                 aria-label={`${piece.label} in ${palette.name || 'custom'} colours`}
             >
-                <Render colors={fxColors(palette)} background={background} />
+                <Render colors={fxColors(palette)} background={background} intensity={pinned ?? intensity ?? DEFAULT_FX_INTENSITY} />
             </svg>
             <figcaption className="text-[11px] text-muted leading-snug">
                 <span className="font-semibold text-gray-300">{piece.label}</span>
+                {piece.intensity && pinned !== undefined && <> · intensity {pinned}</>}
                 {piece.caption && <> · {piece.caption}</>}
             </figcaption>
         </figure>
@@ -758,6 +780,8 @@ export function FxStudio({ title, options, children }: { title: string; options?
     const base = palettes.find((p) => p.name === selectedName) ?? palettes[0];
     const [custom, setCustom] = useState<{ from: string; primary: string; secondary: string } | null>(null);
     const [background, setBackground] = useState<FxBackground>('dark');
+    const [intensity, setIntensity] = useState(options?.intensity ?? DEFAULT_FX_INTENSITY);
+    const showIntensity = artReadsIntensity(options?.art);
     const editing = custom && custom.from === base.name ? custom : null;
     const palette: FxPalette = editing ? { name: `${base.name} (edited)`, primary: editing.primary, secondary: editing.secondary } : base;
     const select = (name: string) => {
@@ -808,6 +832,23 @@ export function FxStudio({ title, options, children }: { title: string; options?
                     ))}
                 </span>
             </div>
+            {showIntensity && (
+                <label className="flex items-center gap-3 text-xs text-gray-300">
+                    <span className="text-muted">Intensity</span>
+                    <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        value={intensity}
+                        onChange={(e) => setIntensity(Number(e.target.value))}
+                        className="w-64 max-w-full accent-primary"
+                        aria-label="Spell intensity"
+                    />
+                    <code className="w-10 text-[12px] text-primary">{intensity.toFixed(2)}</code>
+                    <span className="text-muted">0 = the faintest everyday cast, 1 = the strongest</span>
+                </label>
+            )}
             {options?.stage && (
                 <div className="flex flex-col gap-3 border-b border-border-custom pb-3">
                     <p className="text-xs text-muted">In game: the real battle renderers, top-down, at the closest and farthest zoom.</p>
@@ -819,7 +860,7 @@ export function FxStudio({ title, options, children }: { title: string; options?
             {options?.art && (
                 <div className="flex flex-wrap items-start gap-4 border-b border-border-custom pb-3">
                     {options.art.map((id) => (
-                        <FxArtTile key={id} id={id} palette={palette} background={background} subject={subject} scale={1.4} />
+                        <FxArtTile key={id} id={id} palette={palette} background={background} subject={subject} scale={1.4} intensity={intensity} />
                     ))}
                 </div>
             )}

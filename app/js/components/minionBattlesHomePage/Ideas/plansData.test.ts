@@ -105,6 +105,14 @@ describe('fx studio blocks', () => {
         expect(staged).toMatchObject({ fx: { stage: ['grav-vortex-light', 'grav-vortex-heavy'] } });
     });
 
+    it('reads a 0..1 intensity line, clamping it and ignoring junk', () => {
+        const read = (line: string) => (parsePlanMarkdown(`> [!FX_STUDIO] Light
+> ${line}`)[0] as { fx?: { intensity?: number } }).fx?.intensity;
+        expect(read('intensity: 0.3')).toBe(0.3);
+        expect(read('intensity: 4')).toBe(1);
+        expect(read('intensity: bright')).toBeUndefined();
+    });
+
     it('reads option lines on [!FX_PALETTE] cards but not on armory cards', () => {
         const [fx] = parsePlanMarkdown('> [!FX_PALETTE] Glacier\n> primary: #0369a1 A\n> secondary: #e0f2fe B\n> art: water-core');
         expect(fx).toMatchObject({ fx: { art: ['water-core'] }, blocks: [] });

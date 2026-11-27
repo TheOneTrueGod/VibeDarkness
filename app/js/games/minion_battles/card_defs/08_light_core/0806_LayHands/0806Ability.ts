@@ -36,6 +36,7 @@ import {
     LAY_HANDS_WINDUP,
 } from './0806Constants';
 import { spawnLayHandsBlast, spawnLayHandsMotes, type LayHandsVfxEngine } from './0806Vfx';
+import { LAY_HANDS_SPELL_CIRCLE_INTENSITY, lightSpellCircle } from '../lightSpellCircle';
 
 const CARD_ID = LAY_HANDS_ABILITY_ID;
 /** Literal form of the id for the typed ability-note map (asserted equal in the test). */
@@ -179,7 +180,10 @@ export const LayHandsAbility: AbilityStatic = {
         if (timing.id === 'windup') {
             return {
                 ...timing,
-                castBehaviours: [{ timingStart: 'start' as const, behaviour: CastBehaviours.Instant(lockEmitter) }],
+                castBehaviours: [
+                    { timingStart: 'start' as const, behaviour: CastBehaviours.Instant(lockEmitter) },
+                    lightSpellCircle(LAY_HANDS_SPELL_CIRCLE_INTENSITY),
+                ],
             };
         }
         if (timing.id === 'strike' && timing.behaviour) {

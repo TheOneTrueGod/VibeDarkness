@@ -18,12 +18,11 @@ import {
 } from './stormEffects';
 import {
     EARTH_SPELL_CIRCLE_EFFECT_TYPE,
-    LIGHT_SPELL_CIRCLE_EFFECT_TYPE,
     STORM_SPELL_CIRCLE_EFFECT_TYPE,
     earthSpellCircleEffectDef,
-    lightSpellCircleEffectDef,
     stormSpellCircleEffectDef,
 } from './spellCircleEffects';
+import { LAYERED_SPELL_CIRCLE_EFFECT_TYPE, layeredSpellCircleEffectDef } from './layeredSpellCircle';
 export type { IEffectDef, IEffectRenderContext } from './types';
 import type { IEffectDef, IEffectRenderContext } from './types';
 
@@ -172,7 +171,7 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [WEAPON_ORBIT_EFFECT_TYPE]: weaponOrbitEffectDef,
     [STORM_SPELL_CIRCLE_EFFECT_TYPE]: stormSpellCircleEffectDef,
     [EARTH_SPELL_CIRCLE_EFFECT_TYPE]: earthSpellCircleEffectDef,
-    [LIGHT_SPELL_CIRCLE_EFFECT_TYPE]: lightSpellCircleEffectDef,
+    [LAYERED_SPELL_CIRCLE_EFFECT_TYPE]: layeredSpellCircleEffectDef,
     [WEAPON_DISCARD_ARC_EFFECT_TYPE]: weaponDiscardArcEffectDef,
     [WEAPON_WHIRL_EFFECT_TYPE]: weaponWhirlEffectDef,
     [ARC_SEGMENT_EFFECT_TYPE]: arcSegmentEffectDef,
@@ -186,6 +185,11 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
 /** Get the effect def for an effect type. Falls back to default. */
 export function getEffectDef(effectType: string): IEffectDef {
     return effectDefRegistry[effectType] ?? defaultEffectDef;
+}
+
+/** Whether an effect type draws under units (see `IEffectDef.drawUnderUnits`). */
+export function effectDrawsUnderUnits(effectType: string): boolean {
+    return getEffectDef(effectType).drawUnderUnits === true;
 }
 
 /**

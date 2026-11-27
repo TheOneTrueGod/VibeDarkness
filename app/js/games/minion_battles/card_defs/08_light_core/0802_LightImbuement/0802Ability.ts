@@ -20,6 +20,7 @@ import { spawnGatherLightWindupRing, type EngineWithGatherLight } from '../../..
 import { Effect } from '../../../game/effects/Effect';
 import type { Unit } from '../../../game/units/Unit';
 import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
+import { LIGHT_IMBUEMENT_SPELL_CIRCLE_INTENSITY, lightSpellCircle } from '../lightSpellCircle';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Light)}02`;
 const MAX_USES = 1;
@@ -65,7 +66,7 @@ export const LightImbuementAbility = defineAbility({
             start: 0,
             end: PREFIRE_TIME,
             abilityPhase: AbilityPhase.Windup,
-						
+            castBehaviours: [lightSpellCircle(LIGHT_IMBUEMENT_SPELL_CIRCLE_INTENSITY)],
         },
         {
             id: 'active',

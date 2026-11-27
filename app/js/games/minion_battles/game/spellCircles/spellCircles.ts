@@ -26,11 +26,9 @@ import { MOTE_PRESETS } from '../effects/motes';
 import { resolveAbilityTheme, themeGlowPair } from '../../themes/abilityTheme';
 import { WEAPON_ORBIT_EFFECT_TYPE } from '../effect_defs/weaponEffects';
 import { DEFAULT_WEAPON_ORBIT_RADIUS } from '../effect_defs/weaponOrbit';
-import {
-    EARTH_SPELL_CIRCLE_EFFECT_TYPE,
-    LIGHT_SPELL_CIRCLE_EFFECT_TYPE,
-    STORM_SPELL_CIRCLE_EFFECT_TYPE,
-} from '../effect_defs/spellCircleEffects';
+import { EARTH_SPELL_CIRCLE_EFFECT_TYPE, STORM_SPELL_CIRCLE_EFFECT_TYPE } from '../effect_defs/spellCircleEffects';
+import { LAYERED_SPELL_CIRCLE_EFFECT_TYPE } from '../effect_defs/layeredSpellCircle';
+import { CIRCLE_LAYER_STACKS } from './layeredCircle';
 
 export interface SpellCircleStyleDef {
     /** Style id, usually the theme id of the tree that owns it (`'storm'`, `'earth'`, `'armory'`). */
@@ -59,7 +57,7 @@ export interface SpellCircleSpec {
     data?: Record<string, unknown>;
     /**
      * How strong the cast looks, 0..1 (default 0). Styles that read it scale their look with it (the
-     * Gravity vortex blends from its light to its heavy look); others ignore it. Keep everyday abilities
+     * Gravity vortex blends from its light to its heavy look, Light's layers thicken); others ignore it. Keep everyday abilities
      * well under 1 so stronger ones have room above them.
      */
     intensity?: number;
@@ -152,19 +150,22 @@ const EARTH_LIGHT_STYLE: SpellCircleStyleDef = {
 };
 
 /**
- * Light: a soft glow swells around the caster under a faint halo, breathing gently, while motes of
- * light gather in mirrored pairs. At the cast it blooms outward and fades.
+ * Light ("Last light"): a breathing halo holds off a ring of darkness. Smoky tendrils creep in and burn
+ * away at the light's edge, and dark motes drawn in from outside catch light at the rim and fall to the
+ * caster as gold. At the cast the light blooms and the dark is blown back. The dark shows on every cast;
+ * `intensity` gives it more tendrils and motes and holds them further back. Chosen in
+ * `docs/ideas/plans/0013_2026-11-26_light-spell-circle.md`; the layers live in `layeredCircle.ts`.
  */
 const LIGHT_STYLE: SpellCircleStyleDef = {
     id: SPELL_CIRCLE_STYLE_LIGHT,
-    effectType: LIGHT_SPELL_CIRCLE_EFFECT_TYPE,
+    effectType: LAYERED_SPELL_CIRCLE_EFFECT_TYPE,
     radius: 1.2 * CELL_SIZE,
-    linger: 0.3,
+    linger: 0.4,
     data: {
-        color: light.primaryNum,
-        // The pale centre of the glow; the Light theme has no secondary yet.
-        coreColor: 0xfff7d6,
-        moteCount: 8,
+        layers: CIRCLE_LAYER_STACKS.lastLight,
+        primaryColor: light.primaryNum,
+        // The pale core; the Light theme has no secondary yet (plan 0013 P2.1).
+        secondaryColor: 0xfff7d6,
     },
 };
 

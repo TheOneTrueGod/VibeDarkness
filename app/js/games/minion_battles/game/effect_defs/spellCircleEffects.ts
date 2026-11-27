@@ -13,9 +13,8 @@
  *   down, hover and bob, and slam down together on the cast, kicking up a dust ring and short cracks.
  *   Data: `stoneColor`, `stoneShadeColor`, `dustColor`, `stoneCount`, `stoneScale`, and the
  *   {@link EarthCircleTiming} fields (`shakeEnd`, `lastLiftStart`, `liftTime`, `slamStart`, `liftPx`).
- * - `SpellCircleLight`: a soft glow swells around the caster under a faint halo, breathing gently, while
- *   motes of light gather in mirrored pairs and drift round it. At the cast the glow blooms outward and
- *   fades. Data: `color`, `coreColor`, `moteCount`.
+ *
+ * Light's circle is layered: `SpellCircleLayered` in `layeredSpellCircle.ts`.
  */
 import { Graphics, type Container } from 'pixi.js';
 import type { Effect } from '../effects/Effect';
@@ -25,7 +24,6 @@ import { stormHash01, stormSeedFromId, strokePolyline } from './stormEffects';
 
 export const STORM_SPELL_CIRCLE_EFFECT_TYPE = 'SpellCircleStorm';
 export const EARTH_SPELL_CIRCLE_EFFECT_TYPE = 'SpellCircleEarth';
-export const LIGHT_SPELL_CIRCLE_EFFECT_TYPE = 'SpellCircleLight';
 
 const TAU = Math.PI * 2;
 /** Angle of the top of the circle (screen y grows downward). */
@@ -389,96 +387,6 @@ export const earthSpellCircleEffectDef: IEffectDef = {
             g.ellipse(gx, gy + s.size * 0.4, s.size * 1.1 * shadowScale, s.size * 0.5 * shadowScale);
             g.fill({ color: 0x000000, alpha: 0.3 * alpha });
             drawStone(g, gx + shakeX, gy - height, s, rotation, stoneColor, shade, alpha);
-        }
-    },
-};
-
-// ---------------------------------------------------------------------------------------------------
-// Light
-// ---------------------------------------------------------------------------------------------------
-
-/** Stacked discs that fake a radial gradient (more = softer). */
-const LIGHT_GLOW_LAYERS = 9;
-/** Share of the charge the glow takes to swell to full. */
-const LIGHT_SWELL_END = 0.6;
-/** Breaths per second (owner clock). */
-const LIGHT_BREATH_HZ = 1.4;
-
-/**
- * Mote slots in join order: the top one, then mirrored pairs across the vertical axis
- * (eight motes: 0, then 1 and 7, 2 and 6, 3 and 5, then 4 at the bottom).
- */
-export function lightMoteJoinOrder(count: number): number[] {
-    const order: number[] = count > 0 ? [0] : [];
-    for (let k = 1; k <= Math.floor(count / 2); k++) {
-        order.push(k);
-        if (count - k !== k) order.push(count - k);
-    }
-    return order;
-}
-
-/** Glow strength (0..1) at a charge share, before breathing. */
-export function lightGlowStrength(charge: number): number {
-    return easeOutCubic(charge / LIGHT_SWELL_END);
-}
-
-export const lightSpellCircleEffectDef: IEffectDef = {
-    createVisual(_effect: Effect, _context: IEffectRenderContext): Graphics {
-        return new Graphics();
-    },
-    updateVisual(visual: Container, effect: Effect, _context: IEffectRenderContext): void {
-        const g = visual as Graphics;
-        g.clear();
-        const data = effect.effectData;
-        const R = num(data, 'radius', 48);
-        const color = num(data, 'color', 0xeab308);
-        const core = num(data, 'coreColor', 0xfff7d6);
-        const moteCount = Math.max(0, Math.floor(num(data, 'moteCount', 8)));
-        const { charge, linger } = spellCirclePhase(effect.progress, num(data, 'castAt', 1));
-        const t = effect.elapsed;
-        visual.alpha = castBoundAlpha(effect);
-
-        const breath = 0.9 + 0.1 * Math.sin(t * LIGHT_BREATH_HZ * TAU);
-        const swell = lightGlowStrength(charge);
-        const strength = linger > 0 ? 1 - easeOutCubic(linger) : swell * breath;
-        const glowR = R * (linger > 0 ? 1 + 0.45 * easeOutCubic(linger) : 0.55 + 0.45 * swell);
-
-        // Soft glow: stacked translucent discs, pale and brightest at the centre, warm toward the rim.
-        for (let i = LIGHT_GLOW_LAYERS; i >= 1; i--) {
-            const share = i / LIGHT_GLOW_LAYERS;
-            g.circle(0, 0, glowR * share);
-            g.fill({ color: share > 0.5 ? color : core, alpha: 0.065 * strength });
-        }
-
-        // A faint halo at the circle's edge, over a wide soft band.
-        const haloR = linger > 0 ? glowR : R;
-        g.circle(0, 0, haloR);
-        g.stroke({ color, width: 10, alpha: 0.07 * strength });
-        g.circle(0, 0, haloR);
-        g.stroke({ color: core, width: 1.5, alpha: 0.35 * strength });
-        if (linger > 0) return;
-
-        // Motes gather (top first, then mirrored pairs) and drift gently, each mirrored by its pair.
-        const order = lightMoteJoinOrder(moteCount);
-        const drift = 0.35 * Math.sin(t * 0.8);
-        for (let k = 0; k < order.length; k++) {
-            const joinAt = 0.1 + (k / Math.max(1, order.length)) * 0.6;
-            const fade = clamp01((charge - joinAt) / 0.15);
-            if (fade <= 0) continue;
-            const slot = order[k]!;
-            const base = TOP + (slot / moteCount) * TAU;
-            const offAxis = Math.sin(base - TOP);
-            // Right-hand motes drift one way and their mirrors the other; the top and bottom stay on the axis.
-            const side = Math.abs(offAxis) < 1e-6 ? 0 : offAxis > 0 ? 1 : -1;
-            const angle = base + side * drift;
-            const pairKey = Math.min(slot, moteCount - slot);
-            const r = R * (0.78 + 0.06 * Math.sin(t * 2 + pairKey));
-            const x = Math.cos(angle) * r;
-            const y = Math.sin(angle) * r - 2 * Math.sin(t * 1.6 + pairKey);
-            g.circle(x, y, 5);
-            g.fill({ color, alpha: 0.18 * fade });
-            g.circle(x, y, 2);
-            g.fill({ color: core, alpha: 0.9 * fade });
         }
     },
 };

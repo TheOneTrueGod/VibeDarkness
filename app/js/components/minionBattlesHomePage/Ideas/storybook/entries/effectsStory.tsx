@@ -80,6 +80,8 @@ interface SpellCircleProps {
     style: string;
     /** Seconds from the circle appearing to the cast landing. */
     castSeconds: number;
+    /** 0..1, for styles that read it (Gravity, Light). */
+    intensity: number;
     paused: boolean;
 }
 
@@ -105,8 +107,8 @@ function SpellCirclePreview(props: SpellCircleProps) {
                         gap -= dt;
                         if (gap > 0) return;
                         gap = SPELL_CIRCLE_GAP_SECONDS;
-                        const { style, castSeconds } = propsRef.current;
-                        const circle = createSpellCircleEffect(hero, { style }, { castSeconds, abilityId: 'storybook' });
+                        const { style, castSeconds, intensity } = propsRef.current;
+                        const circle = createSpellCircleEffect(hero, { style, intensity }, { castSeconds, abilityId: 'storybook' });
                         if (circle) effects.push(circle);
                     },
                 };
@@ -122,6 +124,7 @@ const LABEL_CLASS = 'flex items-center gap-2 text-xs text-muted';
 const DEFAULT_LOOK: LookId = 'rupture';
 const DEFAULT_FILL_PERCENT = 60;
 const DEFAULT_WINDUP_SECONDS = 1;
+const DEFAULT_CIRCLE_INTENSITY = 0.3;
 
 /** A `state` control value as a number in `[min, max]`, or `fallback` when blank or not a number. */
 function stateNumber(values: StorybookControlValues, id: string, fallback: number, min: number, max: number): number {
@@ -191,12 +194,14 @@ function DarknessCard({ values, setValue }: { values: StorybookControlValues; se
 
 function SpellCirclesCard({ values, setValue }: { values: StorybookControlValues; setValue: StorybookSetValue }) {
     const windup = stateNumber(values, 'windup', DEFAULT_WINDUP_SECONDS, 0.3, 2);
+    const intensity = stateNumber(values, 'intensity', DEFAULT_CIRCLE_INTENSITY, 0, 1);
     const paused = controlBoolean(values, 'paused');
     return (
         <EffectCard
             title="Spell circles"
-            description="Every registered spell circle style on a casting player, from the circle appearing to the cast landing and its linger, then again. Paused holds them, as at a pause plane in battle."
+            description="Every registered spell circle style on a casting player, from the circle appearing to the cast landing and its linger, then again. Intensity runs from 0 (the faintest everyday cast) to 1 (the strongest) for styles that read it (gravity, light). Paused holds them, as at a pause plane in battle."
             controls={
+                <>
                 <label className={LABEL_CLASS}>
                     Windup
                     <input
@@ -210,13 +215,28 @@ function SpellCirclesCard({ values, setValue }: { values: StorybookControlValues
                     />
                     <span className="font-mono text-white">{windup.toFixed(1)}s</span>
                 </label>
+                <label className={LABEL_CLASS}>
+                    Intensity
+                    <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={intensity}
+                        onChange={(e) => setValue('intensity', e.target.value)}
+                        className="accent-primary"
+                        aria-label="Spell circle intensity"
+                    />
+                    <span className="font-mono text-white">{intensity.toFixed(2)}</span>
+                </label>
+                </>
             }
         >
             <div className="flex flex-col gap-4">
                 {SPELL_CIRCLE_STYLE_IDS.map((style) => (
                     <div key={style} className="flex flex-col gap-1">
                         <span className="font-mono text-xs text-muted">{style}</span>
-                        <SpellCirclePreview style={style} castSeconds={windup} paused={paused} />
+                        <SpellCirclePreview style={style} castSeconds={windup} intensity={intensity} paused={paused} />
                     </div>
                 ))}
             </div>
@@ -238,6 +258,7 @@ export const EFFECTS_STORY: StorybookEntry = {
         { kind: 'state', id: 'look', defaultValue: DEFAULT_LOOK },
         { kind: 'state', id: 'fill', defaultValue: String(DEFAULT_FILL_PERCENT) },
         { kind: 'state', id: 'windup', defaultValue: String(DEFAULT_WINDUP_SECONDS) },
+        { kind: 'state', id: 'intensity', defaultValue: String(DEFAULT_CIRCLE_INTENSITY) },
     ],
     render: (values, setValue) => (
         <div className="flex flex-col gap-4">

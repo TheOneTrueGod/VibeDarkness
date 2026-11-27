@@ -44,9 +44,9 @@ describe('Lay Hands ability', () => {
         expect(LAY_HANDS_EXPLOSION_DAMAGE).toBe(6);
     });
 
-    it('adds the emitter lock at windup start and the detonation inside the strike window', () => {
+    it('adds the emitter lock (and the Light spell circle) at windup start and the detonation inside the strike window', () => {
         const timings = LayHandsAbility.abilityTimings as Array<{ id: string; castBehaviours?: unknown[] }>;
-        expect(timings.find((t) => t.id === 'windup')?.castBehaviours).toHaveLength(1);
+        expect(timings.find((t) => t.id === 'windup')?.castBehaviours).toHaveLength(2);
         expect(timings.find((t) => t.id === 'strike')?.castBehaviours).toHaveLength(2);
     });
 

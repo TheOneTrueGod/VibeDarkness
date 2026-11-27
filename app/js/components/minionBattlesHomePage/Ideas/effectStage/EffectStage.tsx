@@ -10,7 +10,7 @@ import { Application, Container, Graphics } from 'pixi.js';
 import { Unit } from '../../../../games/minion_battles/game/units/Unit';
 import { renderUnit, type IUnitRenderContext } from '../../../../games/minion_battles/game/units/unit_defs/unitDef';
 import type { Effect } from '../../../../games/minion_battles/game/effects/Effect';
-import { createEffectVisual, updateEffectVisual } from '../../../../games/minion_battles/game/effect_defs';
+import { createEffectVisual, effectDrawsUnderUnits, updateEffectVisual } from '../../../../games/minion_battles/game/effect_defs';
 import type { IEffectRenderContext } from '../../../../games/minion_battles/game/effect_defs/types';
 
 /** The battle camera's closest and farthest zoom (`Camera.ZOOM_LEVELS`). */
@@ -127,6 +127,9 @@ export function EffectStage({
                     mask.fill({ color: 0xffffff });
                     root.addChild(mask);
                     world.mask = mask;
+                    // Effects that draw under units (a spell circle's glow and shadow), as in battle.
+                    const underLayer = new Container();
+                    world.addChild(underLayer);
                     if (view.far) {
                         for (const n of FAR_NEIGHBOURS) {
                             const u = makeStageUnit(`${n.ownerId}-${n.x}`, n.characterId, n.ownerId, n.teamId, n.x, n.y);
@@ -142,7 +145,7 @@ export function EffectStage({
                     const overlay = new Container();
                     world.addChild(overlay);
                     app.stage.addChild(root);
-                    return { groundG, heroVisual, fxLayer, overlay, fxVisuals: new Map<Effect, Container>() };
+                    return { groundG, heroVisual, underLayer, fxLayer, overlay, fxVisuals: new Map<Effect, Container>() };
                 });
 
                 let last = performance.now();
@@ -179,7 +182,7 @@ export function EffectStage({
                             if (!visual) {
                                 visual = createEffectVisual(fx, EFFECT_RENDER_CONTEXT);
                                 v.fxVisuals.set(fx, visual);
-                                v.fxLayer.addChild(visual);
+                                (effectDrawsUnderUnits(fx.effectType) ? v.underLayer : v.fxLayer).addChild(visual);
                             }
                             visual.position.set(fx.x - hero.x, fx.y - hero.y);
                             updateEffectVisual(visual, fx, EFFECT_RENDER_CONTEXT);

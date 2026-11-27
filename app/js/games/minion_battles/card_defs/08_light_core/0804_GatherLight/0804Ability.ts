@@ -37,7 +37,7 @@ import {
 } from './0804Constants';
 import { spawnBrightLight, type EngineWithLight } from '../../../abilities/brightKeyword';
 import type { Unit } from '../../../game/units/Unit';
-import { SPELL_CIRCLE_STYLE_LIGHT } from '../../../game/spellCircles/spellCircles';
+import { GATHER_LIGHT_SPELL_CIRCLE_INTENSITY, lightSpellCircle } from '../lightSpellCircle';
 import type { AbilityKeywordUse } from '../../../abilities/keywords/keywordTypes';
 import {
     formatKeywordUseTooltip,
@@ -104,14 +104,7 @@ export const GatherLightAbility = defineAbility({
             abilityPhase: AbilityPhase.Windup,
             castBehaviours: [
                 // Light spell circle, only when this cast imbues the weapon (Light Imbuement research).
-                {
-                    timingStart: 'start',
-                    timingEnd: 'end',
-                    behaviour: CastBehaviours.SpellCircle({
-                        style: SPELL_CIRCLE_STYLE_LIGHT,
-                        when: (ctx) => hasLightImbuementResearch(ctx.engine, ctx.caster),
-                    }),
-                },
+                lightSpellCircle(GATHER_LIGHT_SPELL_CIRCLE_INTENSITY, (ctx) => hasLightImbuementResearch(ctx.engine, ctx.caster)),
                 {
                     timingStart: 'start',
                     behaviour: CastBehaviours.Instant((ctx) => {

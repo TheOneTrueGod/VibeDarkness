@@ -4,10 +4,7 @@ import { CAST_BOUND_FIZZLE_SECONDS, castBoundAlpha, updateCastBound } from '../e
 import { WEAPON_ORBIT_EFFECT_TYPE } from '../effect_defs/weaponEffects';
 import {
     EARTH_SPELL_CIRCLE_EFFECT_TYPE,
-    LIGHT_SPELL_CIRCLE_EFFECT_TYPE,
     STORM_SPELL_CIRCLE_EFFECT_TYPE,
-    lightGlowStrength,
-    lightMoteJoinOrder,
     DEFAULT_EARTH_CIRCLE_TIMING,
     earthStoneHeight,
     earthStoneRing,
@@ -16,6 +13,7 @@ import {
     stormBoltsAt,
 } from '../effect_defs/spellCircleEffects';
 import { effectDefRegistry } from '../effect_defs';
+import { LAYERED_SPELL_CIRCLE_EFFECT_TYPE } from '../effect_defs/layeredSpellCircle';
 import {
     MOTE_RING_SPELL_CIRCLE_EFFECT_TYPE,
     moteRingSlots,
@@ -50,7 +48,7 @@ describe('spell circle styles', () => {
         expect(ids).toEqual(expect.arrayContaining([SPELL_CIRCLE_STYLE_STORM, SPELL_CIRCLE_STYLE_EARTH, SPELL_CIRCLE_STYLE_ARMORY]));
         expect(getSpellCircleStyle(SPELL_CIRCLE_STYLE_STORM)?.effectType).toBe(STORM_SPELL_CIRCLE_EFFECT_TYPE);
         expect(getSpellCircleStyle(SPELL_CIRCLE_STYLE_EARTH)?.effectType).toBe(EARTH_SPELL_CIRCLE_EFFECT_TYPE);
-        expect(getSpellCircleStyle(SPELL_CIRCLE_STYLE_LIGHT)?.effectType).toBe(LIGHT_SPELL_CIRCLE_EFFECT_TYPE);
+        expect(getSpellCircleStyle(SPELL_CIRCLE_STYLE_LIGHT)?.effectType).toBe(LAYERED_SPELL_CIRCLE_EFFECT_TYPE);
         expect(getSpellCircleStyle(SPELL_CIRCLE_STYLE_ARMORY)?.effectType).toBe(WEAPON_ORBIT_EFFECT_TYPE);
         for (const style of listSpellCircleStyles()) {
             expect(effectDefRegistry[style.effectType], style.id).toBeDefined();
@@ -177,14 +175,6 @@ describe('spell circle shapes', () => {
         expect(earthStoneHeight(bottom, 0.3)).toBeLessThan(earthStoneHeight(top, 0.3));
         expect(earthStoneHeight(bottom, 0.7)).toBeGreaterThan(5);
         for (const s of stones) expect(earthStoneHeight(s, 1)).toBeCloseTo(0);
-    });
-
-    it('light: the glow swells over the first part of the charge and motes join top first, then in mirrored pairs', () => {
-        expect(lightGlowStrength(0)).toBe(0);
-        expect(lightGlowStrength(0.3)).toBeGreaterThan(0.5);
-        expect(lightGlowStrength(0.8)).toBe(1);
-        expect(lightMoteJoinOrder(8)).toEqual([0, 1, 7, 2, 6, 3, 5, 4]);
-        expect([...lightMoteJoinOrder(5)].sort()).toEqual([0, 1, 2, 3, 4]);
     });
 
     it('earth_light: fewer, lower stones that rise and are already falling by mid-charge', () => {

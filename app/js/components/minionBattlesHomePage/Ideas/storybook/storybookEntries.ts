@@ -6,9 +6,10 @@ import { TERRAIN_STORY } from './entries/terrainStory';
 import { EFFECTS_STORY } from './entries/effectsStory';
 import { TURN_PLAQUE_STORY } from './entries/turnPlaqueStory';
 import { GRAVITY_CIRCLES_STORY } from './entries/gravityCirclesStory';
+import { LIGHT_CIRCLES_STORY } from './entries/lightCirclesStory';
 
 /**
  * Storybook entries, in left-list order. To add one, write an `entries/<name>Story.tsx` exporting a
  * {@link StorybookEntry} (render the real game components, never copies) and list it here.
  */
-export const STORYBOOK_ENTRIES: readonly StorybookEntry[] = [RESOURCES_STORY, RESEARCH_CARDS_STORY, GARDEN_HEART_STORY, GRAVITY_CIRCLES_STORY, TERRAIN_STORY, EFFECTS_STORY, TURN_PLAQUE_STORY];
+export const STORYBOOK_ENTRIES: readonly StorybookEntry[] = [RESOURCES_STORY, RESEARCH_CARDS_STORY, GARDEN_HEART_STORY, GRAVITY_CIRCLES_STORY, LIGHT_CIRCLES_STORY, TERRAIN_STORY, EFFECTS_STORY, TURN_PLAQUE_STORY];
