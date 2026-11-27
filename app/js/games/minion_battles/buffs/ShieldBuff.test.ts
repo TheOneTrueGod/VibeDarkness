@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ShieldBuff, SHIELD_BUFF_TYPE } from './ShieldBuff';
+import { ShieldBuff, SHIELD_BUFF_TYPE, shieldHoldThenDrain } from './ShieldBuff';
 import type { Unit } from '../game/units/Unit';
 import type { EngineContext } from '../game/EngineContext';
 import { Unit as UnitClass } from '../game/units/Unit';
@@ -53,6 +53,33 @@ describe('ShieldBuff', () => {
 
         expect(buff.remainingHp).toBeCloseTo(0, 10);
         expect(buff.isExpired(0, 1)).toBe(true);
+    });
+
+    it('holds the pool until drainDelaySeconds, then drains', () => {
+        const buff = new ShieldBuff(10, 4, 'blood', 0, null, { drainDelaySeconds: 2 });
+        buff.appliedAtTime = 0;
+        const engine = { gameTime: 1 } as EngineContext;
+
+        buff.onGameTick(FAKE_UNIT, engine, 1);
+        expect(buff.remainingHp).toBe(10);
+
+        engine.gameTime = 2;
+        buff.onGameTick(FAKE_UNIT, engine, 1);
+        expect(buff.remainingHp).toBe(6);
+    });
+
+    it('round-trips drainDelaySeconds', () => {
+        const buff = new ShieldBuff(20, 4, 'light', 0, null, { drainDelaySeconds: 5 });
+        const restored = ShieldBuff.fromJSON(buff.toJSON());
+        expect(restored.drainDelaySeconds).toBe(5);
+        expect(restored.drainPerSecond).toBe(4);
+        expect(restored.theme).toBe('light');
+    });
+
+    it('shieldHoldThenDrain holds for the fraction and empties over the rest', () => {
+        expect(shieldHoldThenDrain(20, 10, 0.5)).toEqual({ drainDelaySeconds: 5, drainPerSecond: 4 });
+        expect(shieldHoldThenDrain(20, 10, 0).drainDelaySeconds).toBe(0);
+        expect(shieldHoldThenDrain(20, 10, 1).drainPerSecond).toBe(0);
     });
 
     it('does not drain when drainPerSecond is 0', () => {

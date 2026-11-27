@@ -43,6 +43,8 @@ export const PHANTOM_DECOY_SPLIT_FLICKER_FPS = 14;
 // --- Phantom Echo (passive: a decoy per projectile fired) ---------------------
 /** The spirit only conjures an echo decoy while fewer than this many decoys are alive. */
 export const PHANTOM_ECHO_MAX_DECOYS = 4;
+/** Echo decoys conjured per round: the first projectile the spirit fires that round. */
+export const PHANTOM_ECHO_FIRES_PER_ROUND = 1;
 /** Echo decoys appear in this ring around the spirit (px). */
 export const PHANTOM_ECHO_MIN_DISTANCE = 40;
 export const PHANTOM_ECHO_MAX_DISTANCE = 100;

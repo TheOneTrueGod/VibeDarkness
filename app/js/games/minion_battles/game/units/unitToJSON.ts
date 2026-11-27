@@ -152,6 +152,9 @@ export function serializeUnit(unit: Unit, currentGameTick: number): Record<strin
                     recoveryChargesByType: { ...runtime.recoveryChargesByType },
                     active: runtime.active,
                     ...(runtime.replacedAbilityId != null ? { replacedAbilityId: runtime.replacedAbilityId } : {}),
+                    ...(runtime.passiveFires != null
+                        ? { passiveFires: runtime.passiveFires, passiveFiresRound: runtime.passiveFiresRound ?? 0 }
+                        : {}),
                 },
             ]),
         ),

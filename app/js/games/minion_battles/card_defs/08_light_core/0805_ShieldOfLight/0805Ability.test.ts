@@ -8,13 +8,16 @@ import { updateUnit } from '../../../game/units/unitMovementTick';
 import { DEFAULT_UNIT_RADIUS } from '../../../game/units/unit_defs/unitConstants';
 import { getAbilityDisabledReason } from '../../../ui/components/abilityDisabledReason';
 import { getAbilityResourceCosts } from '../../../abilities/Ability';
-import { SHIELD_BUFF_TYPE, type ShieldBuff } from '../../../buffs/ShieldBuff';
+import { SHIELD_BUFF_TYPE, shieldHoldThenDrain, type ShieldBuff } from '../../../buffs/ShieldBuff';
 import { Light } from '../../../resources/Light';
 import type { TeamId } from '../../../game/teams';
 import { ROUND_DURATION } from '../../../game/gameConstants';
 import {
+    LIGHT_SHIELD_DRAIN_DELAY_SECONDS,
     LIGHT_SHIELD_DRAIN_PER_SECOND,
     LIGHT_SHIELD_DURATION_ROUNDS,
+    LIGHT_SHIELD_DURATION_SECONDS,
+    LIGHT_SHIELD_HOLD_FRACTION,
     LIGHT_SHIELD_FLARE_DAMAGE,
     LIGHT_SHIELD_FLARE_KNOCKBACK_TIER,
     LIGHT_SHIELD_FLARE_TAG,
@@ -126,6 +129,37 @@ describe('ShieldOfLightAbility', () => {
         expect(shield?.remainingHp).toBeCloseTo(LIGHT_SHIELD_HP, 0);
         expect(shield?.theme).toBe('light');
         expect(shield?.drainPerSecond).toBe(LIGHT_SHIELD_DRAIN_PER_SECOND);
+        expect(shield?.drainDelaySeconds).toBe(LIGHT_SHIELD_DRAIN_DELAY_SECONDS);
+    });
+
+    it('uses shieldHoldThenDrain for a half-round hold over a one-round life', () => {
+        expect(shieldHoldThenDrain(
+            LIGHT_SHIELD_HP,
+            LIGHT_SHIELD_DURATION_SECONDS,
+            LIGHT_SHIELD_HOLD_FRACTION,
+        )).toEqual({
+            drainDelaySeconds: LIGHT_SHIELD_DRAIN_DELAY_SECONDS,
+            drainPerSecond: LIGHT_SHIELD_DRAIN_PER_SECOND,
+        });
+    });
+
+    it('stays at full strength for half a round, then is gone by the end of the round', () => {
+        const caster = makeCaster(LIGHT_SHIELD_LIGHT_COST + 1);
+        const engine = makeEngine([caster]);
+
+        executeUnitAbility(caster, ShieldOfLightAbility, [], engine);
+        advanceSimulation([caster], engine, ACTIVE_TICK_ADVANCE);
+        expect(casterShield(caster)?.remainingHp).toBeCloseTo(LIGHT_SHIELD_HP, 1);
+
+        advanceSimulation([caster], engine, LIGHT_SHIELD_DRAIN_DELAY_SECONDS - 0.05);
+        expect(casterShield(caster)?.remainingHp).toBeCloseTo(LIGHT_SHIELD_HP, 1);
+
+        advanceSimulation(
+            [caster],
+            engine,
+            LIGHT_SHIELD_DURATION_SECONDS - LIGHT_SHIELD_DRAIN_DELAY_SECONDS + 0.15,
+        );
+        expect(casterShield(caster)).toBeUndefined();
     });
 
     it('drains an undamaged shield to expired over one round', () => {

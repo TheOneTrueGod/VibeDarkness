@@ -27,9 +27,10 @@ export class Movement extends Resource {
     attach(unit: Unit, eventBus: EventBus): void {
         super.attach(unit, eventBus);
         const newMax = unit.getMaxMovement();
-        const extra = Math.max(0, newMax - this.max);
+        const raised = Math.max(0, newMax - this.max);
         this.max = newMax;
-        if (extra > 0) this.add(extra);
+        if (raised > 0) this.add(raised);
+        else this.current = Math.min(this.current, this.max);
     }
 
     protected subscribe(_unit: Unit, _eventBus: EventBus): void {}

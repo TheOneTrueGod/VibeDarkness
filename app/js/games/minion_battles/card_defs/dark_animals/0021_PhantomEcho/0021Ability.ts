@@ -1,7 +1,8 @@
 /**
- * PhantomEcho - Displacer Spirit passive. Each time the spirit fires a projectile (its bolt, the frenzied
- * bolt, each bolt of Light Eater's ring), it conjures one decoy beside itself while fewer than
- * `PHANTOM_ECHO_MAX_DECOYS` decoys are alive. Clones never carry it, so their echoed bolts conjure nothing.
+ * PhantomEcho - Displacer Spirit passive. The first projectile the spirit fires each round (its bolt,
+ * the frenzied bolt, or the first bolt of Light Eater's ring) conjures one decoy beside itself while
+ * fewer than `PHANTOM_ECHO_MAX_DECOYS` decoys are alive. Later shots that round conjure nothing.
+ * Clones never carry it, so their echoed bolts conjure nothing.
  */
 
 import type { AbilityStatic, AbilityStateEntry } from '../../../abilities/Ability';
@@ -10,6 +11,7 @@ import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { ENEMY_DISPLACER_CLONE } from '../../../constants/enemyConstants';
 import { enemySpawnDefToSpawnDefinition } from '../../../game/units/spawning/adapters';
 import {
+    PHANTOM_ECHO_FIRES_PER_ROUND,
     PHANTOM_ECHO_MAX_DECOYS,
     PHANTOM_ECHO_MAX_DISTANCE,
     PHANTOM_ECHO_MIN_DISTANCE,
@@ -22,6 +24,7 @@ const SPIRIT_PULSE_COLORS = [0x3366cc, 0x9fc2ff, 0x112244] as const;
 
 const phantomEchoPassive: PassiveDef = {
     trigger: { type: 'onProjectileFired' },
+    maxPerRound: PHANTOM_ECHO_FIRES_PER_ROUND,
     effects: [
         {
             type: 'spawn_units',
@@ -56,7 +59,7 @@ export const PhantomEchoAbility: AbilityStatic = {
 
     getTooltipText(): string[] {
         return [
-            `Passive: each projectile the spirit fires conjures a decoy beside it, while fewer than {${PHANTOM_ECHO_MAX_DECOYS}} decoys remain`,
+            `Passive: the first projectile each round conjures a decoy beside the spirit, while fewer than {${PHANTOM_ECHO_MAX_DECOYS}} decoys remain`,
             'Decoys never conjure more decoys',
         ];
     },

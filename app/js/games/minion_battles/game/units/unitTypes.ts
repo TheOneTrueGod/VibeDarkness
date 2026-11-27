@@ -142,6 +142,10 @@ export interface UnitAbilityRuntimeState {
     active: boolean;
     /** The ability ID this ability pushed aside when it activated. Null when not currently swapped in. */
     replacedAbilityId: string | null;
+    /** Round the passive fire counter belongs to. Set only when the passive has `maxPerRound`. */
+    passiveFiresRound?: number;
+    /** Times this ability's passive has fired during `passiveFiresRound`. */
+    passiveFires?: number;
 }
 
 /** Constructor config for {@link Unit}. */

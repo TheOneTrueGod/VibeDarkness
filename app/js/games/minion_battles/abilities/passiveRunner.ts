@@ -6,6 +6,7 @@
  */
 
 import { getAbility } from './AbilityRegistry';
+import { ensureAbilityRuntimeState } from './abilityUses';
 import type { Unit } from '../game/units/Unit';
 import type { EngineContext } from '../game/EngineContext';
 import type {
@@ -255,10 +256,30 @@ export function placeTerrain(
     return toPlace;
 }
 
-function processPassive(unit: Unit, passive: PassiveDef, dt: number, engine: EngineContext): void {
-    if (shouldFire(passive.trigger, engine.gameTime, dt)) {
-        applyEffects(unit, passive.effects, engine);
+/**
+ * `true` when this fire is allowed. A `maxPerRound` passive records the fire on its ability runtime
+ * (round + count) so a later checkpoint does not grant another one.
+ */
+function consumePassiveFire(unit: Unit, abilityId: string, passive: PassiveDef, roundNumber: number): boolean {
+    const max = passive.maxPerRound;
+    if (max == null) return true;
+    if (max <= 0) return false;
+    ensureAbilityRuntimeState(unit, abilityId);
+    const runtime = unit.abilityRuntime[abilityId];
+    if (!runtime) return false;
+    if (runtime.passiveFiresRound !== roundNumber) {
+        runtime.passiveFiresRound = roundNumber;
+        runtime.passiveFires = 0;
     }
+    if ((runtime.passiveFires ?? 0) >= max) return false;
+    runtime.passiveFires = (runtime.passiveFires ?? 0) + 1;
+    return true;
+}
+
+function processPassive(unit: Unit, abilityId: string, passive: PassiveDef, dt: number, engine: EngineContext): void {
+    if (!shouldFire(passive.trigger, engine.gameTime, dt)) return;
+    if (!consumePassiveFire(unit, abilityId, passive, engine.roundNumber)) return;
+    applyEffects(unit, passive.effects, engine);
 }
 
 export function processUnitPassives(unit: Unit, dt: number, engine: EngineContext): void {
@@ -266,7 +287,7 @@ export function processUnitPassives(unit: Unit, dt: number, engine: EngineContex
     for (const abilityId of unit.abilities) {
         const ability = getAbility(abilityId);
         if (!ability?.passive) continue;
-        processPassive(unit, ability.passive, dt, engine);
+        processPassive(unit, abilityId, ability.passive, dt, engine);
     }
 }
 
@@ -276,6 +297,7 @@ export function processUnitPassiveEvent(unit: Unit, eventType: PassiveEventTrigg
     for (const abilityId of unit.abilities) {
         const passive = getAbility(abilityId)?.passive;
         if (passive?.trigger.type !== eventType) continue;
+        if (!consumePassiveFire(unit, abilityId, passive, engine.roundNumber)) continue;
         applyEffects(unit, passive.effects, engine);
     }
 }

@@ -45,7 +45,7 @@ const RECOVERIES: AbilityRecoveryRule[] = [
 ];
 const BASE_MIN_RANGE = 0;
 const BASE_MAX_RANGE = 25;
-export const SWING_BAT_BASE_DAMAGE = 12;
+export const SWING_BAT_BASE_DAMAGE = 8;
 const BASE_DAMAGE = SWING_BAT_BASE_DAMAGE;
 const DAMAGE_RESEARCH_BONUS = getApproxIntegerIncrease(BASE_DAMAGE, DescriptiveValue.Medium);
 export const SWING_BAT_EFFECT_DURATION = 0.4;

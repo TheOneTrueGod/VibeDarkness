@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { computePassiveBonuses } from './passiveBonuses';
+import { PassiveStatKey } from './types';
 import { computeAbilityModifiersFromResearch } from './evaluator';
 import { GATHER_LIGHT_ABILITY_ID } from '../games/minion_battles/card_defs/08_light_core/0804_GatherLight/0804Constants';
 import { IMBUED_BAT_ABILITY_ID } from '../games/minion_battles/card_defs/08_light_core/0803_ImbuedBat/0803Constants';
 import {
     LIGHT_CORE_FOLLOWUP_TIER,
+    LIGHT_CORE_MAX_HEALTH_ADD,
+    LIGHT_CORE_MOVEMENT_PENALTY,
     LIGHT_IMBUEMENT_TIER,
     LIGHT_GATHER_LIGHT_AMOUNT_ADD,
     LIGHT_GATHER_LIGHT_AMOUNT_PER_RANK,
@@ -33,6 +37,19 @@ describe('Gather Light research', () => {
         expect(core?.effects).toEqual(
             expect.arrayContaining([{ type: 'addCard', cardId: GATHER_LIGHT_ABILITY_ID }]),
         );
+    });
+
+    it('Light Core grants +20 max health and -1 movement', () => {
+        const core = lightTree.nodes.find((n) => n.id === LIGHT_NODE_CORE);
+        expect(core?.passiveBonus).toEqual({
+            [PassiveStatKey.MaxHealth]: { add: LIGHT_CORE_MAX_HEALTH_ADD },
+            [PassiveStatKey.MaxMovementPoints]: { add: -LIGHT_CORE_MOVEMENT_PENALTY },
+            [PassiveStatKey.MovementRegenPerRound]: { add: -LIGHT_CORE_MOVEMENT_PENALTY },
+        });
+        const bonuses = computePassiveBonuses({ [LIGHT_TREE_ID]: [LIGHT_NODE_CORE] });
+        expect(bonuses[PassiveStatKey.MaxHealth]?.add).toBe(LIGHT_CORE_MAX_HEALTH_ADD);
+        expect(bonuses[PassiveStatKey.MaxMovementPoints]?.add).toBe(-LIGHT_CORE_MOVEMENT_PENALTY);
+        expect(bonuses[PassiveStatKey.MovementRegenPerRound]?.add).toBe(-LIGHT_CORE_MOVEMENT_PENALTY);
     });
 
     it('places Light Imbuement at tier 11 and grants only Imbued Bat', () => {

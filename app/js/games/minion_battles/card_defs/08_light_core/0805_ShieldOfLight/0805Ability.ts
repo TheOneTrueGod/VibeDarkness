@@ -1,7 +1,8 @@
 /**
  * Shield of Light — wrap the caster in a short-lived yellowish absorb shield.
  *
- * Same absorb/drain rules as Gravity Shield: a fat pool that dumps its armour in one round.
+ * Same absorb rules as Gravity Shield. The pool stays full for half a round, then drains
+ * to nothing over the rest of that round (`shieldHoldThenDrain`).
  * Self-cast only. Blinding Flare research adds a darkness-only knockback explosion on cast.
  */
 
@@ -13,12 +14,13 @@ import { getAbilityModifier } from '../../../abilities/abilityModifierHelpers';
 import { damageEnemiesInCircle } from '../../../abilities/targetHelpers';
 import { tryDamageOrBlock } from '../../../abilities/blockingHelpers';
 import { spawnGatherLightWindupRing, type EngineWithGatherLight } from '../../../abilities/gatherLightHelpers';
-import { ShieldBuff } from '../../../buffs/ShieldBuff';
+import { ShieldBuff, shieldHoldThenDrain } from '../../../buffs/ShieldBuff';
 import { Effect } from '../../../game/effects/Effect';
 import type { EngineContext } from '../../../game/EngineContext';
 import type { Unit } from '../../../game/units/Unit';
 import type { KnockbackSource } from '../../../game/units/unitTypes';
 import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
+import { SHIELD_OF_LIGHT_SPELL_CIRCLE_INTENSITY, lightSpellCircle } from '../lightSpellCircle';
 import { isDarkCreatureCharacterId } from '../../../game/units/unit_defs/unitDef';
 import { knockbackCtxFromEngine, tryApplyKnockbackByTier } from '../../../crowdControl/knockbackKeywords';
 import { DescriptiveValue } from '../../../../../researchTrees/descriptiveValue';
@@ -27,8 +29,9 @@ import {
     LIGHT_SHIELD_ACTIVE_DURATION,
     LIGHT_SHIELD_COLOR,
     LIGHT_SHIELD_COOLDOWN_DURATION,
-    LIGHT_SHIELD_DRAIN_PER_SECOND,
     LIGHT_SHIELD_DURATION_ROUNDS,
+    LIGHT_SHIELD_DURATION_SECONDS,
+    LIGHT_SHIELD_HOLD_FRACTION,
     LIGHT_SHIELD_FLARE_DAMAGE,
     LIGHT_SHIELD_FLARE_KNOCKBACK_TIER,
     LIGHT_SHIELD_FLARE_RADIUS,
@@ -106,8 +109,11 @@ function applyLightShieldFlare(engine: EngineContext, caster: Unit): void {
 }
 
 function applyShieldOfLightCast(engine: EngineContext, caster: Unit): void {
+    const timing = shieldHoldThenDrain(LIGHT_SHIELD_HP, LIGHT_SHIELD_DURATION_SECONDS, LIGHT_SHIELD_HOLD_FRACTION);
     caster.addBuff(
-        new ShieldBuff(LIGHT_SHIELD_HP, LIGHT_SHIELD_DRAIN_PER_SECOND, 'light'),
+        new ShieldBuff(LIGHT_SHIELD_HP, timing.drainPerSecond, 'light', 0, null, {
+            drainDelaySeconds: timing.drainDelaySeconds,
+        }),
         engine.gameTime,
         engine.roundNumber,
         engine.eventBus,
@@ -143,6 +149,7 @@ export const ShieldOfLightAbility = defineAbility({
                         );
                     }),
                 },
+                lightSpellCircle(SHIELD_OF_LIGHT_SPELL_CIRCLE_INTENSITY),
             ],
         },
         {
@@ -186,7 +193,7 @@ export const ShieldOfLightAbility = defineAbility({
         const lines = [
             'Wrap yourself in a shield of light.',
             `Grants a {${DescriptiveValue.Large}} shield absorbing {${LIGHT_SHIELD_HP}} damage.`,
-            `The shield drains over {${LIGHT_SHIELD_DURATION_ROUNDS}} round.`,
+            `Full strength for half a round, then drains over the rest of {${LIGHT_SHIELD_DURATION_ROUNDS}} round.`,
         ];
         if (mod.addTags?.includes(LIGHT_SHIELD_FLARE_TAG)) {
             const damage = mod.explosionDamageFlat ?? LIGHT_SHIELD_FLARE_DAMAGE;

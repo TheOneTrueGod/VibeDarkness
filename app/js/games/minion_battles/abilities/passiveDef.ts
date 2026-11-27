@@ -134,4 +134,9 @@ export type PassiveEffect = PassiveAoeDamageEffect | PassivePlaceTerrainEffect |
 export interface PassiveDef {
     trigger: PassiveTrigger;
     effects: PassiveEffect[];
+    /**
+     * At most this many fires in one round. The count is stored on the ability's runtime
+     * (`passiveFires` / `passiveFiresRound`) so a checkpoint keeps it. Omit for no cap.
+     */
+    maxPerRound?: number;
 }

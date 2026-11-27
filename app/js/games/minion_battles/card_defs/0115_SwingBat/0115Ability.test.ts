@@ -10,6 +10,7 @@ import {
 } from '../../../../researchTrees/trees/training';
 import { NODE_TRAINING_REGIME, WEAPONS_TREE_ID } from '../../../../researchTrees/trees/weaponTreeIds';
 import { DescriptiveValue, getApproxIntegerIncrease } from '../../../../researchTrees/descriptiveValue';
+import { formatTooltipNumber } from '../../abilities/tooltipTokens';
 import { SWING_BAT_BASE_DAMAGE, SwingBatAbility_0115 } from './0115Ability';
 
 void getAbility;
@@ -24,7 +25,7 @@ describe('Swing Mace getTooltipText (damage tokens)', () => {
     it('without context shows base damage', () => {
         const lines = SwingBatAbility_0115.getTooltipText();
         expect(lines.some((l) => l.includes(`{${SWING_BAT_BASE_DAMAGE}}`))).toBe(true);
-        expect(lines.some((l) => l.includes(`{${Math.round(SWING_BAT_BASE_DAMAGE * MIGHTY_ONE_LEVEL_MULT)}}`))).toBe(false);
+        expect(lines.some((l) => l.includes(`{${formatTooltipNumber(SWING_BAT_BASE_DAMAGE * MIGHTY_ONE_LEVEL_MULT)}}`))).toBe(false);
         expect(lines.some((l) => l.includes('{Knockback 3}'))).toBe(true);
     });
 
@@ -36,12 +37,12 @@ describe('Swing Mace getTooltipText (damage tokens)', () => {
             }),
         };
         const lines = SwingBatAbility_0115.getTooltipText(gameState);
-        expect(lines.some((l) => l.includes(`{${Math.round(SWING_BAT_BASE_DAMAGE * MIGHTY_ONE_LEVEL_MULT)}}`))).toBe(true);
+        expect(lines.some((l) => l.includes(`{${formatTooltipNumber(SWING_BAT_BASE_DAMAGE * MIGHTY_ONE_LEVEL_MULT)}}`))).toBe(true);
         expect(lines.some((l) => l.includes(`{${SWING_BAT_BASE_DAMAGE}}`))).toBe(false);
     });
 
     it('research bag applies pipe-bat base then Mighty on the boosted base', () => {
-        const mightyOnPipeBat = Math.round(PIPE_BAT_BASE * MIGHTY_ONE_LEVEL_MULT);
+        const mightyOnPipeBat = formatTooltipNumber(PIPE_BAT_BASE * MIGHTY_ONE_LEVEL_MULT);
         const lines = SwingBatAbility_0115.getTooltipText({
             researchTrees: {
                 [WEAPONS_TREE_ID]: [NODE_TRAINING_REGIME],

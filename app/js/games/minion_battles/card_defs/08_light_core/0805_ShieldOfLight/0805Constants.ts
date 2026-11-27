@@ -8,9 +8,17 @@ export const LIGHT_SHIELD_ACTIVE_DURATION = 0.05;
 export const LIGHT_SHIELD_COOLDOWN_DURATION = 0.45;
 export const LIGHT_SHIELD_HP = 20;
 export const LIGHT_SHIELD_DURATION_ROUNDS = 1;
-/** Undamaged shield fades to 0 across LIGHT_SHIELD_DURATION_ROUNDS of battle time. */
+/**
+ * Share of the shield's life spent at full strength before it starts draining.
+ * The cast builds this with `shieldHoldThenDrain` (same inputs).
+ */
+export const LIGHT_SHIELD_HOLD_FRACTION = 0.5;
+export const LIGHT_SHIELD_DURATION_SECONDS = LIGHT_SHIELD_DURATION_ROUNDS * ROUND_DURATION;
+/** Seconds after cast before the pool starts to fall. */
+export const LIGHT_SHIELD_DRAIN_DELAY_SECONDS = LIGHT_SHIELD_DURATION_SECONDS * LIGHT_SHIELD_HOLD_FRACTION;
+/** Undamaged shield fades to 0 across the draining half of its life. */
 export const LIGHT_SHIELD_DRAIN_PER_SECOND =
-    LIGHT_SHIELD_HP / (LIGHT_SHIELD_DURATION_ROUNDS * ROUND_DURATION);
+    LIGHT_SHIELD_HP / (LIGHT_SHIELD_DURATION_SECONDS - LIGHT_SHIELD_DRAIN_DELAY_SECONDS);
 export const LIGHT_SHIELD_LIGHT_COST = 2;
 /** Yellow shell / juice shared by the buff visual and cast VFX. */
 export const LIGHT_SHIELD_COLOR = 0xffe066;

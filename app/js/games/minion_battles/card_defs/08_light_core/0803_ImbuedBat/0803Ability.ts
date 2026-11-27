@@ -49,13 +49,13 @@ const LINE_THICKNESS = 26;
 const MAX_TARGETS = 3;
 const SWING_BAT_ABILITY_ID = '0115';
 
-const PRIMARY_DAMAGE = 18;
+const PRIMARY_DAMAGE = 8;
 const KNOCKBACK_TIER = 3;
 
 /** Forward light burst from the caster; wide arc opens toward the mace swing. */
 export { LIGHT_CONE_MAX_RANGE, IMBUED_BAT_ABILITY_ID, getImbuedBatLightConeMaxRange } from './0803Constants';
 export const LIGHT_CONE_HALF_ARC_RAD = Math.PI / 4;
-export const LIGHT_CONE_DAMAGE = 12;
+export const LIGHT_CONE_DAMAGE = 8;
 const LIGHT_CONE_MAX_TARGETS = 5;
 
 const TOOLTIP_LINES = [

@@ -249,6 +249,9 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
                 recoveryChargesByType: { ...(runtime.recoveryChargesByType ?? {}) },
                 active: (runtime as any).active ?? true,          // default true for old snapshots
                 replacedAbilityId: (runtime as any).replacedAbilityId ?? null,
+                ...(typeof runtime.passiveFires === 'number'
+                    ? { passiveFires: runtime.passiveFires, passiveFiresRound: runtime.passiveFiresRound ?? 0 }
+                    : {}),
             },
         ]),
     );

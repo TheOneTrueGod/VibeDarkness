@@ -1,3 +1,4 @@
+import { statPillToken } from '../../characterStats';
 import { MISSION_REWARD_REQUIREMENT, PassiveStatKey, type ResearchTreeDef } from '../types';
 import { CORE_ITEM_IDS } from '../../games/minion_battles/character_defs/items';
 import { RESEARCH_TREE_ICON_LIGHT } from '../researchTreeChrome';
@@ -54,6 +55,10 @@ export const LIGHT_RADIANT_REACH_RANGE_MULT = 2;
 export const LIGHT_CORE_ATTUNEMENT_COST = 12;
 export const LIGHT_CORE_VIGOR_COST = 3;
 export const LIGHT_CORE_METAL_COST = 5;
+/** Flat max health granted by Light Core. */
+export const LIGHT_CORE_MAX_HEALTH_ADD = 20;
+/** Movement points (max and per-round recovery) Light Core takes away. */
+export const LIGHT_CORE_MOVEMENT_PENALTY = 1;
 
 export const LIGHT_RADIANT_REACH_ATTUNEMENT_COST = 8;
 export const LIGHT_RADIANT_REACH_VIGOR_COST = 2;
@@ -99,7 +104,7 @@ export const lightTree: ResearchTreeDef = {
         {
             id: LIGHT_NODE_CORE,
             title: 'Light Core',
-            description: `Channel the power of light into a blast of energy. Start each mission with {${LIGHT_CORE_MISSION_START_AMOUNT}} Light.`,
+            description: `Channel the power of light into a blast of energy. Start each mission with {${LIGHT_CORE_MISSION_START_AMOUNT}} Light. ${statPillToken('health', `+${LIGHT_CORE_MAX_HEALTH_ADD}`)} {-${LIGHT_CORE_MOVEMENT_PENALTY}} movement.`,
             flavorText: 'Light does not ask permission to fill the dark.',
             order: 5,
             tier: 10,
@@ -123,6 +128,11 @@ export const lightTree: ResearchTreeDef = {
                 { type: 'addCard', cardId: GATHER_LIGHT_ABILITY_ID },
                 { type: 'grantMissionStartResource', resourceId: 'light', amount: LIGHT_CORE_MISSION_START_AMOUNT },
             ],
+            passiveBonus: {
+                [PassiveStatKey.MaxHealth]: { add: LIGHT_CORE_MAX_HEALTH_ADD },
+                [PassiveStatKey.MaxMovementPoints]: { add: -LIGHT_CORE_MOVEMENT_PENALTY },
+                [PassiveStatKey.MovementRegenPerRound]: { add: -LIGHT_CORE_MOVEMENT_PENALTY },
+            },
             modifiesAbility: { from: LIGHT_BLAST_ABILITY_ID, to: LIGHT_BLAST_ABILITY_ID },
         },
         {

@@ -28,6 +28,7 @@ import {
     extractCommittedUnitIds,
 } from '../../../abilities/priorityFillHits';
 import { findMeleeAimPixelInTargets } from '../../../abilities/targeting';
+import { LIGHT_BLAST_SPELL_CIRCLE_INTENSITY, lightSpellCircle } from '../lightSpellCircle';
 import { LIGHT_BLAST_BRIGHT_MAGNITUDE, LIGHT_BLAST_ABILITY_ID, LIGHT_BLAST_RADIUS, getLightBlastRadius } from './0801Constants';
 
 const CARD_ID = LIGHT_BLAST_ABILITY_ID;
@@ -36,7 +37,7 @@ const PREFIRE_TIME = 0.4;
 export const LIGHT_BLAST_MAX_RANGE = 200;
 const MAX_RANGE = LIGHT_BLAST_MAX_RANGE;
 export { LIGHT_BLAST_RADIUS } from './0801Constants';
-export const LIGHT_BLAST_DAMAGE = 12;
+export const LIGHT_BLAST_DAMAGE = 8;
 export const LIGHT_BLAST_MAX_TARGETS = 5;
 
 const LIGHT_BLAST_HITBOX = circleAoEHitbox({
@@ -124,6 +125,7 @@ export const LightBlastAbility = defineAbility({
                 }));
 									}),
 							},
+                lightSpellCircle(LIGHT_BLAST_SPELL_CIRCLE_INTENSITY),
 					],
         },
         {

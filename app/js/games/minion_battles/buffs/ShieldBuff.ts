@@ -2,6 +2,9 @@
  * ShieldBuff — absorbs incoming damage up to `remainingHp` before it reaches the unit's HP pool.
  * Drains passively at `drainPerSecond` (can be fractional) each tick and expires once
  * `remainingHp` reaches 0 — there is no separate fixed-duration expiry.
+ * `drainDelaySeconds` holds the shield at its current pool for that long after it is applied
+ * (hits still chip it); drain starts once the delay has passed. `shieldHoldThenDrain` builds
+ * the pair for "full strength for part of a fixed life, then empty over the rest".
  * Optional `decayHealFraction` heals the unit for that fraction of whatever the passive drain removes
  * (damage absorbed by the shield never heals). Blood Mend grants this; see
  * `card_defs/03_blood_mage/AGENTS.md`.
@@ -19,6 +22,25 @@ import type { BuffParticleAuraDef } from '../game/effects/buffParticleAura';
 import { applyHeal } from '../game/units/unitHeal';
 
 export const SHIELD_BUFF_TYPE = 'shield';
+
+/**
+ * Drain schedule for a shield that stays put, then empties across the rest of a fixed life.
+ * `holdFraction` 0 drains from the first tick. 0.5 holds for half of `durationSeconds` and
+ * drains the pool to 0 over the other half. A hold of 1 never drains.
+ */
+export function shieldHoldThenDrain(
+    hp: number,
+    durationSeconds: number,
+    holdFraction: number,
+): { drainPerSecond: number; drainDelaySeconds: number } {
+    const life = Math.max(0, durationSeconds);
+    const hold = Math.min(1, Math.max(0, holdFraction));
+    const drainSeconds = life * (1 - hold);
+    return {
+        drainDelaySeconds: life * hold,
+        drainPerSecond: drainSeconds > 0 ? Math.max(0, hp) / drainSeconds : 0,
+    };
+}
 
 /** Visual palette for the shield shell. Mechanics are identical across themes. */
 export type ShieldBuffTheme = 'blood' | 'gravity' | 'light' | 'command';
@@ -40,6 +62,11 @@ export interface ShieldBuffOptions {
     /** Hits still absorbable. Null or omitted = no hit limit. */
     hitsRemaining?: number | null;
     expiresAtGameTime?: number | null;
+    /**
+     * Seconds after apply before `drainPerSecond` starts. Hits still reduce the pool during the hold.
+     * 0 (the default) drains from the first tick.
+     */
+    drainDelaySeconds?: number;
     linkedExiledUnitId?: string | null;
     particleAura?: BuffParticleAuraDef;
     resourceTrickle?: ShieldResourceTrickle | null;
@@ -68,6 +95,7 @@ export interface ShieldBuffSerialized extends BuffSerialized {
     refillFloor?: number;
     hitsRemaining?: number;
     expiresAtGameTime?: number;
+    drainDelaySeconds?: number;
     linkedExiledUnitId?: string;
     particleAura?: BuffParticleAuraDef;
     resourceTrickle?: ShieldResourceTrickle;
@@ -92,6 +120,8 @@ export class ShieldBuff extends Buff {
     hitsRemaining: number | null;
     /** World time at which the shield expires regardless of HP; null = HP-only expiry. */
     readonly expiresAtGameTime: number | null;
+    /** Seconds after apply before passive drain starts. Hits still reduce the pool during this hold. */
+    readonly drainDelaySeconds: number;
     /** Exiled unit returned at the holder's position when this shield expires; null = none. */
     readonly linkedExiledUnitId: string | null;
     override readonly particleAura: BuffParticleAuraDef | undefined;
@@ -119,6 +149,7 @@ export class ShieldBuff extends Buff {
         this.refillFloor = Math.max(0, options.refillFloor ?? 0);
         this.hitsRemaining = options.hitsRemaining == null ? null : Math.max(0, options.hitsRemaining);
         this.expiresAtGameTime = options.expiresAtGameTime ?? null;
+        this.drainDelaySeconds = Math.max(0, options.drainDelaySeconds ?? 0);
         this.linkedExiledUnitId = options.linkedExiledUnitId ?? null;
         this.particleAura = options.particleAura;
         this.resourceTrickle = options.resourceTrickle ? { ...options.resourceTrickle } : null;
@@ -127,6 +158,7 @@ export class ShieldBuff extends Buff {
     override onGameTick(unit: Unit, engine: EngineContext, dt: number): void {
         this.tickResourceTrickle(engine);
         if (this.drainPerSecond <= 0 || this.remainingHp <= 0) return;
+        if (this.drainDelaySeconds > 0 && engine.gameTime - this.appliedAtTime < this.drainDelaySeconds) return;
         const drained = Math.min(this.remainingHp, this.drainPerSecond * dt);
         this.remainingHp = Math.max(0, this.remainingHp - drained);
         // A per-tick drip: no feedback, or every tick would spawn a heal number.
@@ -181,6 +213,7 @@ export class ShieldBuff extends Buff {
             ...(this.refillFloor > 0 ? { refillFloor: this.refillFloor } : {}),
             ...(this.hitsRemaining !== null ? { hitsRemaining: this.hitsRemaining } : {}),
             ...(this.expiresAtGameTime !== null ? { expiresAtGameTime: this.expiresAtGameTime } : {}),
+            ...(this.drainDelaySeconds > 0 ? { drainDelaySeconds: this.drainDelaySeconds } : {}),
             ...(this.linkedExiledUnitId !== null ? { linkedExiledUnitId: this.linkedExiledUnitId } : {}),
             ...(this.particleAura ? { particleAura: structuredClone(this.particleAura) } : {}),
             ...(this.resourceTrickle
@@ -203,6 +236,7 @@ export class ShieldBuff extends Buff {
             refillFloor: typeof d.refillFloor === 'number' ? d.refillFloor : 0,
             hitsRemaining: typeof d.hitsRemaining === 'number' ? d.hitsRemaining : null,
             expiresAtGameTime: typeof d.expiresAtGameTime === 'number' ? d.expiresAtGameTime : null,
+            drainDelaySeconds: typeof d.drainDelaySeconds === 'number' ? d.drainDelaySeconds : 0,
             linkedExiledUnitId: typeof d.linkedExiledUnitId === 'string' ? d.linkedExiledUnitId : null,
             particleAura: d.particleAura ? structuredClone(d.particleAura) : undefined,
             resourceTrickle: d.resourceTrickle

@@ -13,6 +13,11 @@ import {
     TRAINING_NODE_EARTHEN_STRIDE,
     TRAINING_TREE_ID,
 } from '../../../researchTrees/trees/training';
+import {
+    LIGHT_CORE_MOVEMENT_PENALTY,
+    LIGHT_NODE_CORE,
+    LIGHT_TREE_ID,
+} from '../../../researchTrees/trees/light';
 
 function makeUnit(id: string): Unit {
     return new Unit({
@@ -187,6 +192,37 @@ describe('Earthen Stride movement passives', () => {
         unit.onRoundStart(1, makeEngineContext());
         expect(unit.getMovementRecoveryPerRound()).toBe(attunedRegen);
         expect(movement.current).toBe(attunedRegen);
+    });
+});
+
+describe('Light Core movement penalty', () => {
+    const penalizedMax = MOVEMENT_BASE_MAX - LIGHT_CORE_MOVEMENT_PENALTY;
+    const penalizedRegen = MOVEMENT_BASE_RECOVERY_PER_ROUND - LIGHT_CORE_MOVEMENT_PENALTY;
+
+    function makeLightCoreUnit(): Unit {
+        const unit = makeUnit('light');
+        unit.passiveBonuses = computePassiveBonuses({ [LIGHT_TREE_ID]: [LIGHT_NODE_CORE] });
+        return unit;
+    }
+
+    it('lowers max and starting current on attach', () => {
+        const unit = makeLightCoreUnit();
+        const movement = new Movement();
+        unit.attachResource(movement, new EventBus());
+        expect(unit.getMaxMovement()).toBe(penalizedMax);
+        expect(unit.getMovementRecoveryPerRound()).toBe(penalizedRegen);
+        expect(movement.max).toBe(penalizedMax);
+        expect(movement.current).toBe(penalizedMax);
+    });
+
+    it('recovers the reduced movement each round', () => {
+        const unit = makeLightCoreUnit();
+        const movement = new Movement();
+        unit.attachResource(movement, new EventBus());
+        movement.current = 0;
+
+        unit.onRoundStart(1, makeEngineContext());
+        expect(movement.current).toBe(penalizedRegen);
     });
 });
 

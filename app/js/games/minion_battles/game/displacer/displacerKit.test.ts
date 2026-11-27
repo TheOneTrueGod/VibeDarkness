@@ -1149,7 +1149,7 @@ describe('Phantom Decoy follows Light Eater; HP thresholds recover both', () => 
     });
 });
 
-describe('Phantom Echo (0021): a decoy per projectile the spirit fires', () => {
+describe('Phantom Echo (0021): one decoy the first time the spirit attacks each round', () => {
     function clonesOf(engine: GameEngine): Unit[] {
         return engine.units.filter((u) => u.isAlive() && u.characterId === DISPLACER_CLONE_ID);
     }
@@ -1185,15 +1185,36 @@ describe('Phantom Echo (0021): a decoy per projectile the spirit fires', () => {
         engine.destroy();
     });
 
-    it('never conjures past 4 decoys, even from a 12-bolt Light Eater ring', () => {
+    it('a ring of bolts in one round conjures a single decoy', () => {
         const engine = makeEngine();
         const boss = spawnEnemy(engine, ENEMY_DISPLACER_SPIRIT, cell(18), cell(8));
-        // Twelve projectiles in one tick, as the ring fires them.
         for (let i = 0; i < 12; i++) {
             const a = (i / 12) * Math.PI * 2;
             spawnDisplacerBoltProjectile(engine, boss, Math.cos(a), Math.sin(a));
         }
+        expect(clonesOf(engine)).toHaveLength(1);
+        engine.destroy();
+    });
+
+    it('conjures again on the next round, and never past the living cap', () => {
+        const engine = makeEngine();
+        const boss = spawnEnemy(engine, ENEMY_DISPLACER_SPIRIT, cell(18), cell(8));
+        spawnDisplacerBoltProjectile(engine, boss, 1, 0);
+        spawnDisplacerBoltProjectile(engine, boss, 0, 1);
+        expect(clonesOf(engine)).toHaveLength(1);
+
+        step(engine, ROUND_DURATION);
+        expect(engine.roundNumber).toBeGreaterThan(1);
+        spawnDisplacerBoltProjectile(engine, boss, 1, 0);
+        expect(clonesOf(engine)).toHaveLength(2);
+
+        engine.roundNumber += 1;
+        spawnDisplacerBoltProjectile(engine, boss, 1, 0);
+        engine.roundNumber += 1;
+        spawnDisplacerBoltProjectile(engine, boss, 1, 0);
         expect(clonesOf(engine)).toHaveLength(PHANTOM_ECHO_MAX_DECOYS);
+
+        engine.roundNumber += 1;
         spawnDisplacerBoltProjectile(engine, boss, 1, 0);
         expect(clonesOf(engine)).toHaveLength(PHANTOM_ECHO_MAX_DECOYS);
         engine.destroy();
