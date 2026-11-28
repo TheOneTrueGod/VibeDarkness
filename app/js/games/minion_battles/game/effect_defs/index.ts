@@ -83,6 +83,10 @@ import { moteRingSpellCircleEffectDef, MOTE_RING_SPELL_CIRCLE_EFFECT_TYPE } from
 import { gravitySpellCircleEffectDef, GRAVITY_SPELL_CIRCLE_EFFECT_TYPE } from './gravitySpellCircle';
 import { spikesRiseEffectDef } from './spikesRiseEffects';
 import { SPIKES_RISE_EFFECT_TYPE } from '../effects/spikesRise';
+import { particleWaveEffectDef } from './particleWaveEffects';
+import { PARTICLE_WAVE_EFFECT_TYPE } from '../effects/particleWave';
+import { speckEffectDef } from './speckEffects';
+import { SPECK_EFFECT_TYPE } from '../effects/specks';
 import { COMMAND_CUE_EFFECT_TYPE } from '../effects/commandCue';
 import { TEMPO_ORB_EFFECT_TYPE, TEMPO_SPEED_LINE_EFFECT_TYPE } from '../effects/buffParticleAura';
 import {
@@ -167,6 +171,8 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [MOTE_RING_SPELL_CIRCLE_EFFECT_TYPE]: moteRingSpellCircleEffectDef,
     [GRAVITY_SPELL_CIRCLE_EFFECT_TYPE]: gravitySpellCircleEffectDef,
     [SPIKES_RISE_EFFECT_TYPE]: spikesRiseEffectDef,
+    [PARTICLE_WAVE_EFFECT_TYPE]: particleWaveEffectDef,
+    [SPECK_EFFECT_TYPE]: speckEffectDef,
     [COMMAND_CUE_EFFECT_TYPE]: commandCueEffectDef,
     [WEAPON_ORBIT_EFFECT_TYPE]: weaponOrbitEffectDef,
     [STORM_SPELL_CIRCLE_EFFECT_TYPE]: stormSpellCircleEffectDef,

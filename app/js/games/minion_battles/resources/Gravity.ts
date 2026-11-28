@@ -102,11 +102,15 @@ export function gravityGrazeRatePerSecond(ratePerRound: number): number {
 /** Max of a bare Gravity resource (display metadata and tests); a core's `resourceGrants` overrides it. */
 export const GRAVITY_DEFAULT_MAX = 12;
 
+/** Shown under the live "+N/s" in the Gravity tooltip. */
+export const GRAVITY_TOOLTIP_NOTES: readonly string[] = ['Recovers more the closer you are to enemies'];
+
 export class Gravity extends Resource {
     readonly id = 'gravity';
     readonly name = 'Gravity';
     readonly color = '#a855f7'; // purple-500
     readonly iconName = 'Atom';
+    readonly tooltipNotes = GRAVITY_TOOLTIP_NOTES;
 
     private _unit: Unit | null = null;
     private _engine: EngineContext | null = null;

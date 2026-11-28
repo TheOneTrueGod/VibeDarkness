@@ -19,6 +19,8 @@ import { DEFAULT_UNIT_RADIUS } from '../../../game/units/unit_defs/unitConstants
 import { ROUND_DURATION } from '../../../game/gameConstants';
 import {
     GRAVITY_GRAZE_MAX_DISTANCE,
+    GRAVITY_GRAZE_BONUS_PER_ROUND_PROJECTILES,
+    GRAVITY_GRAZE_BONUS_PER_ROUND_UNITS,
     GRAVITY_GRAZE_MIN_DISTANCE,
     GRAVITY_MAX_PER_ROUND_UNITS,
     GRAVITY_MIN_PER_ROUND,
@@ -156,14 +158,19 @@ export const gravityGrazeScenario: ScenarioDefinition = {
         const enemyGain = enemyGrazer.current;
         const projectileGain = projGrazer.current;
 
-        const floorOnlyCeiling = GRAVITY_MIN_PER_ROUND * (GRAZE_SAMPLE_SECONDS / ROUND_DURATION) + 1;
-        const enemyTierFloor = GRAVITY_MAX_PER_ROUND_UNITS * 0.4 * (GRAZE_SAMPLE_SECONDS / ROUND_DURATION);
+        const rounds = GRAZE_SAMPLE_SECONDS / ROUND_DURATION;
+        const floorOnlyCeiling = GRAVITY_MIN_PER_ROUND * rounds + 1;
+        const enemyTierFloor = GRAVITY_MAX_PER_ROUND_UNITS * 0.4 * rounds;
+        // Each grazer should clear the tier below by at least half of the bonus gap between them.
+        const enemyMargin = GRAVITY_GRAZE_BONUS_PER_ROUND_UNITS * rounds * 0.5;
+        const projectileMargin =
+            (GRAVITY_GRAZE_BONUS_PER_ROUND_PROJECTILES - GRAVITY_GRAZE_BONUS_PER_ROUND_UNITS) * rounds * 0.5;
 
         return (
             floorGain <= floorOnlyCeiling
-            && enemyGain > floorGain + 3
+            && enemyGain > floorGain + enemyMargin
             && enemyGain >= enemyTierFloor
-            && projectileGain > enemyGain + 2
+            && projectileGain > enemyGain + projectileMargin
         );
     },
 
@@ -174,8 +181,8 @@ export const gravityGrazeScenario: ScenarioDefinition = {
         return [
             `t=${engine.gameTime.toFixed(2)}s`,
             `isolated=${isolated} (expected ≤${GRAVITY_MIN_PER_ROUND * (GRAZE_SAMPLE_SECONDS / ROUND_DURATION) + 1})`,
-            `enemy=${enemyGrazer} (expected > isolated + 3, ≥${GRAVITY_MAX_PER_ROUND_UNITS * 0.4 * (GRAZE_SAMPLE_SECONDS / ROUND_DURATION)})`,
-            `projectile=${projGrazer} (expected > enemy + 2)`,
+            `enemy=${enemyGrazer} (expected > isolated + half the unit bonus, ≥${GRAVITY_MAX_PER_ROUND_UNITS * 0.4 * (GRAZE_SAMPLE_SECONDS / ROUND_DURATION)})`,
+            `projectile=${projGrazer} (expected > enemy + half the projectile-over-unit bonus)`,
         ].join('; ');
     },
 };

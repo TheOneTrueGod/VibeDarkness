@@ -80,6 +80,11 @@ export function ResourceBarRow({ resource }: ResourceBarRowProps) {
                         + <span style={{ color: resource.color }}>{resource.perSecondGain.toFixed(1)}</span>/s
                     </div>
                 )}
+                {resource.tooltipNotes?.map((line, i) => (
+                    <div key={`note-${i}`} className="whitespace-nowrap text-gray-400">
+                        {line}
+                    </div>
+                ))}
             </div>
             {/* Icon with current-value badge overlaid */}
             <div className="relative shrink-0">

@@ -19,6 +19,7 @@
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { Effect } from './Effect';
 import { createMote, MOTE_PRESETS, type MoteSpec } from './motes';
+import { createSpeck, type SpeckStyle } from './specks';
 import type { Unit } from '../units/Unit';
 
 export const TEMPO_ORB_EFFECT_TYPE = 'TempoOrb';
@@ -62,16 +63,28 @@ export interface BuffAuraMotesSpec {
 }
 
 /**
+ * Specks (see `specks.ts`): short-lived palette dots that blink in and out at random points over the unit's
+ * circle, idle or moving (Gravity Shield).
+ */
+export interface BuffAuraSpecksSpec {
+    ratePerSec: number;
+    /** Spawn anywhere within this fraction of the unit's radius. */
+    spawnRadiusFrac: number;
+    style: SpeckStyle;
+}
+
+/**
  * A render-only particle aura. Declared by a buff (`Buff.particleAura`) or by a unit def
  * (`UnitDefEntry.particleAura`, for creatures that always shed particles, such as the spirit animal).
  * A buff's aura wins over the unit def's.
  */
 export interface BuffParticleAuraDef {
-    /** Colour of the idle orbs and speed lines. Motes carry their own colours. */
+    /** Colour of the idle orbs and speed lines. Motes and specks carry their own colours. */
     color: number;
     idle?: BuffAuraIdleSpec;
     moving?: BuffAuraMovingSpec;
     motes?: BuffAuraMotesSpec;
+    specks?: BuffAuraSpecksSpec;
 }
 
 /** Named presets. */
@@ -173,6 +186,7 @@ interface AuraState {
     lastY: number;
     accum: number;
     moteAccum: number;
+    speckAccum: number;
     rng: number;
     /** Frame stamp; states not touched this frame are dropped. */
     seen: number;
@@ -240,7 +254,7 @@ export class BuffRenderEmitterSystem {
             let state = this.states.get(unit.id);
             const last = state ? { x: state.lastX, y: state.lastY } : undefined;
             if (!state) {
-                state = { lastX: unit.x, lastY: unit.y, accum: 0, moteAccum: 0, rng: hashSeed(unit.id), seen: this.frame };
+                state = { lastX: unit.x, lastY: unit.y, accum: 0, moteAccum: 0, speckAccum: 0, rng: hashSeed(unit.id), seen: this.frame };
                 this.states.set(unit.id, state);
             }
             state.seen = this.frame;
@@ -248,6 +262,7 @@ export class BuffRenderEmitterSystem {
             state.lastX = unit.x;
             state.lastY = unit.y;
             if (aura.motes) this.emitMotes(unit, aura.motes, realDt, state, emit);
+            if (aura.specks) this.emitSpecks(unit, aura.specks, realDt, state, emit);
 
             const rate = motion.moving ? aura.moving?.ratePerSec ?? 0 : aura.idle?.ratePerSec ?? 0;
             if (rate <= 0) continue;
@@ -285,6 +300,26 @@ export class BuffRenderEmitterSystem {
             emit(createMote(unit.x + Math.cos(angle) * r, unit.y + Math.sin(angle) * r, motes.spec, rand));
         }
         if (state.moteAccum >= 1) state.moteAccum = state.moteAccum % 1;
+    }
+
+    private emitSpecks(
+        unit: Unit,
+        specks: BuffAuraSpecksSpec,
+        realDt: number,
+        state: AuraState,
+        emit: (fx: Effect) => void,
+    ): void {
+        state.speckAccum += specks.ratePerSec * realDt;
+        let n = 0;
+        const rand = () => nextRandom(state);
+        while (state.speckAccum >= 1 && n < MAX_EMITS_PER_FRAME) {
+            state.speckAccum -= 1;
+            n++;
+            const angle = rand() * Math.PI * 2;
+            const r = Math.sqrt(rand()) * unit.radius * specks.spawnRadiusFrac;
+            emit(createSpeck(unit.x + Math.cos(angle) * r, unit.y + Math.sin(angle) * r, specks.style, rand));
+        }
+        if (state.speckAccum >= 1) state.speckAccum = state.speckAccum % 1;
     }
 
     private spawnOrb(unit: Unit, aura: BuffParticleAuraDef, spec: BuffAuraIdleSpec, state: AuraState): Effect {

@@ -17,11 +17,17 @@ import {
 /** Floor gravity gain per round when far from enemies and projectiles. */
 export const GRAVITY_MIN_PER_ROUND = 2;
 
-/** Max gravity gain per round from grazing a nearby enemy unit. */
-export const GRAVITY_MAX_PER_ROUND_UNITS = 5;
+/** Extra gravity per round, on top of the floor, from grazing a nearby enemy unit at the closest distance. */
+export const GRAVITY_GRAZE_BONUS_PER_ROUND_UNITS = 1.5;
 
-/** Max gravity gain per round from grazing a nearby enemy projectile (higher than units). */
-export const GRAVITY_MAX_PER_ROUND_PROJECTILES = 10;
+/** Extra gravity per round, on top of the floor, from grazing a nearby enemy projectile (higher than units). */
+export const GRAVITY_GRAZE_BONUS_PER_ROUND_PROJECTILES = 4;
+
+/** Max gravity gain per round from grazing a nearby enemy unit. */
+export const GRAVITY_MAX_PER_ROUND_UNITS = GRAVITY_MIN_PER_ROUND + GRAVITY_GRAZE_BONUS_PER_ROUND_UNITS;
+
+/** Max gravity gain per round from grazing a nearby enemy projectile. */
+export const GRAVITY_MAX_PER_ROUND_PROJECTILES = GRAVITY_MIN_PER_ROUND + GRAVITY_GRAZE_BONUS_PER_ROUND_PROJECTILES;
 
 /** Edge-to-edge graze distance at/under which the max rate applies. */
 export const GRAVITY_GRAZE_MIN_DISTANCE = 10;
@@ -70,7 +76,7 @@ export const GRAVITY_LOCUS_REPULSE_EXPLOSION_DAMAGE = 12;
 export const GRAVITY_LOCUS_REPULSE_KNOCKBACK_TIER = 2;
 
 /** Gravity granted at mission start when Gravity Core research is unlocked. */
-export const GRAVITY_CORE_MISSION_START_AMOUNT = 10;
+export const GRAVITY_CORE_MISSION_START_AMOUNT = 4;
 
 /**
  * Speed multiplier while Force Push, Gravity Locus, Lift, and Gravity Shield are casting,
@@ -88,7 +94,7 @@ export const GRAVITY_SHIELD_FLOOR = 2;
 /** Absorbs this many hits, then breaks. The last hit is still reduced. */
 export const GRAVITY_SHIELD_MAX_HITS = 5;
 /** How long the shield lasts, in world seconds, or until it has absorbed `GRAVITY_SHIELD_MAX_HITS`. */
-export const GRAVITY_SHIELD_DURATION_SECONDS = 10;
+export const GRAVITY_SHIELD_DURATION_SECONDS = 6;
 /** Cheap peel: far below the spine abilities (Force Push 3, Gravity Locus 5); the first block refunds more than it costs. */
 export const GRAVITY_SHIELD_GRAVITY_COST = 1;
 /** Gravity the caster regains the first time the shield absorbs an attack. */
@@ -184,6 +190,8 @@ export const GRAVITY_INVERSION_PULL_SLAM_SPACING = 20;
 
 /** Violet palette for `howlShockwaveEffectDef` on Lift slams. */
 export const GRAVITY_INVERSION_SHOCKWAVE_COLORS = [0xc084fc, 0xa855f7, 0x6b21a8] as const;
+/** Life of the cast wave that rolls out to the edge of Lift's circle when it goes off (ring, then particles fading). */
+export const GRAVITY_INVERSION_CAST_WAVE_SECONDS = 1;
 /** Visual scale for the slam shockwave rings (1 = default HowlShockwave size). */
 export const GRAVITY_INVERSION_SLAM_SHOCKWAVE_SCALE = 0.5;
 

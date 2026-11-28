@@ -230,14 +230,17 @@ const WATER_STYLE: SpellCircleStyleDef = {
  * bigger particles, darker ground). Chosen in `docs/ideas/plans/0012_2026-11-25_gravity-spell-circle.md`; the
  * look lives in `gravityVortex.ts`. The Starfall pair is the circle's own until the Gravity theme takes it.
  */
+/** The Gravity circle's Starfall pair (violet, starlight). Other Gravity visuals (Lift's cast wave) reuse it. */
+export const GRAVITY_SPELL_CIRCLE_COLORS = { primary: 0x6d28d9, secondary: 0xfde68a } as const;
+
 const GRAVITY_STYLE: SpellCircleStyleDef = {
     id: SPELL_CIRCLE_STYLE_GRAVITY,
     effectType: GRAVITY_SPELL_CIRCLE_EFFECT_TYPE,
     radius: 1.2 * CELL_SIZE,
     linger: 0.3,
     data: {
-        primaryColor: 0x6d28d9,
-        secondaryColor: 0xfde68a,
+        primaryColor: GRAVITY_SPELL_CIRCLE_COLORS.primary,
+        secondaryColor: GRAVITY_SPELL_CIRCLE_COLORS.secondary,
     },
 };
 

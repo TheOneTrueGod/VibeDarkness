@@ -2,7 +2,7 @@ import type { ResourceDisplay } from './Resource';
 import { LIGHT_RESOURCE_COLOR, LIGHT_STARTING_MAX } from './Light';
 import { CHARGE_MAX, CHARGE_PER_ROUND, CHARGE_RESOURCE_COLOR } from './Charge';
 import { MOVEMENT_BASE_MAX } from './Movement';
-import { GRAVITY_DEFAULT_MAX } from './Gravity';
+import { GRAVITY_DEFAULT_MAX, GRAVITY_TOOLTIP_NOTES } from './Gravity';
 import { KINSHIP_EMPTY_COLOR, KINSHIP_MAX, KINSHIP_RESOURCE_COLOR, KINSHIP_TOOLTIP_LINES } from './Kinship';
 import { REFLEX_MAX, REFLEX_PER_ROUND, REFLEX_RESOURCE_COLOR } from './Reflex';
 import { STATIC_MAX, STATIC_PIP_CRACKLE_COLOR, STATIC_RESOURCE_COLOR } from './Static';
@@ -16,7 +16,7 @@ export const ALL_RESOURCE_DISPLAY_DEFS: Array<Omit<ResourceDisplay, 'current'>> 
     { id: 'light',       name: 'Light',       color: LIGHT_RESOURCE_COLOR, iconName: 'Sun',        max: LIGHT_STARTING_MAX },
     { id: 'rock',        name: 'Rock',        color: '#92400e', iconName: 'Mountain',   max: 24 },
     { id: 'ammo',        name: 'Ammo',        color: '#eab308', iconName: 'Crosshair',  max: 100 },
-    { id: 'gravity',     name: 'Gravity',     color: '#a855f7', iconName: 'Atom',       max: GRAVITY_DEFAULT_MAX },
+    { id: 'gravity',     name: 'Gravity',     color: '#a855f7', iconName: 'Atom',       max: GRAVITY_DEFAULT_MAX, tooltipNotes: GRAVITY_TOOLTIP_NOTES },
     { id: 'mana',        name: 'Mana',        color: '#3b82f6', iconName: 'Wand2',      max: 100 },
     { id: 'rage',        name: 'Rage',        color: '#ef4444', iconName: 'Flame',      max: 100 },
     { id: 'resonance',   name: 'Resonance',   color: '#84cc16', iconName: 'Layers',     max: 100 },

@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from 'react';
+import { Graphics, type Container } from 'pixi.js';
 import { EffectStage, makeStageUnit as makeUnit } from '../../effectStage/EffectStage';
 import { EventBus } from '../../../../../games/minion_battles/game/EventBus';
 import type { EngineContext } from '../../../../../games/minion_battles/game/EngineContext';
@@ -14,6 +15,27 @@ import {
     createSpellCircleEffect,
     listSpellCircleStyles,
 } from '../../../../../games/minion_battles/game/spellCircles/spellCircles';
+import {
+    GRAVITY_FORCED_MOVE_TRAIL,
+    GRAVITY_SHIELD_PARTICLE_AURA,
+    spawnGravityCastWave,
+} from '../../../../../games/minion_battles/card_defs/09_gravity_core/gravitySpellCircle';
+import {
+    FORCE_PUSH_FLIGHT_DISTANCE,
+    FORCE_PUSH_FLIGHT_SPEED,
+    GRAVITY_INVERSION_AOE_RADIUS,
+    GRAVITY_INVERSION_CAST_WAVE_SECONDS,
+} from '../../../../../games/minion_battles/card_defs/09_gravity_core/gravityConstants';
+import { createConstantShield } from '../../../../../games/minion_battles/buffs/constantShield';
+import { SHIELD_BUFF_TYPE } from '../../../../../games/minion_battles/buffs/ShieldBuff';
+import type { Buff } from '../../../../../games/minion_battles/buffs/Buff';
+import { getBuffVisualRenderer } from '../../../../../games/minion_battles/buffs/buffVisuals';
+import { BuffRenderEmitterSystem } from '../../../../../games/minion_battles/game/effects/buffParticleAura';
+import {
+    ForcedMoveTrailSystem,
+    registerForcedMoveTrail,
+} from '../../../../../games/minion_battles/game/effects/forcedMoveTrails';
+import type { KnockbackState } from '../../../../../games/minion_battles/game/units/unitTypes';
 import {
     controlBoolean,
     controlString,
@@ -114,6 +136,170 @@ function SpellCirclePreview(props: SpellCircleProps) {
                 };
             }}
         />
+    );
+}
+
+/** Lift's cast wave on a player, played again a moment after each one fades. Holds while paused. */
+function CastWavePreview({ paused }: { paused: boolean }) {
+    const pausedRef = useRef(paused);
+    pausedRef.current = paused;
+    return (
+        <EffectStage
+            isPaused={() => pausedRef.current}
+            makeScene={() => {
+                const hero = makeUnit('hero', 'player', 'p1', 'player');
+                const effects: Effect[] = [];
+                let gap = 0;
+                let clock = 0;
+                return {
+                    hero,
+                    effects,
+                    tick(dt, isPaused) {
+                        if (isPaused || effects.length > 0) return;
+                        clock += dt;
+                        gap -= dt;
+                        if (gap > 0) return;
+                        gap = SPELL_CIRCLE_GAP_SECONDS;
+                        spawnGravityCastWave(
+                            { addEffect: (fx) => effects.push(fx), gameTime: clock },
+                            hero,
+                            GRAVITY_INVERSION_AOE_RADIUS,
+                            GRAVITY_INVERSION_CAST_WAVE_SECONDS,
+                        );
+                    },
+                };
+            }}
+        />
+    );
+}
+
+/** A player under a real Gravity Shield buff: the buff's own painter on the body and its aura's specks. */
+function GravityShieldPreview({ paused }: { paused: boolean }) {
+    const pausedRef = useRef(paused);
+    pausedRef.current = paused;
+    return (
+        <EffectStage
+            isPaused={() => pausedRef.current}
+            makeScene={() => {
+                const hero = makeUnit('hero', 'player', 'p1', 'player');
+                const shield = createConstantShield({
+                    floor: 2,
+                    seconds: 1e9,
+                    gameTime: 0,
+                    theme: 'gravity',
+                    particleAura: GRAVITY_SHIELD_PARTICLE_AURA,
+                });
+                (hero as { buffs: Buff[] }).buffs = [shield];
+                const effects: Effect[] = [];
+                const emitters = new BuffRenderEmitterSystem();
+                const shells = new WeakMap<Container, Graphics>();
+                let clock = 0;
+                return {
+                    hero,
+                    effects,
+                    tick(dt, isPaused) {
+                        clock += dt;
+                        // Wall time, emitting while paused too, as in battle.
+                        emitters.update([hero], dt, (fx) => effects.push(fx), { gameTime: clock, halted: isPaused });
+                    },
+                    decorateHero(visual, wallSeconds) {
+                        let g = shells.get(visual);
+                        if (!g) {
+                            g = new Graphics();
+                            visual.addChild(g);
+                            shells.set(visual, g);
+                        }
+                        g.clear();
+                        getBuffVisualRenderer(SHIELD_BUFF_TYPE)(g, hero, shield, { gameTime: wallSeconds, wallTime: wallSeconds });
+                    },
+                };
+            }}
+        />
+    );
+}
+
+const STORYBOOK_TRAIL_ABILITY_ID = 'storybook_gravity_trail';
+registerForcedMoveTrail(STORYBOOK_TRAIL_ABILITY_ID, GRAVITY_FORCED_MOVE_TRAIL);
+
+/**
+ * A player carried like a Force Push flight, by the real trail system. The view follows the player, so the
+ * specks stream away behind it; then a pause and again.
+ */
+function ForcedMoveTrailPreview({ paused }: { paused: boolean }) {
+    const pausedRef = useRef(paused);
+    pausedRef.current = paused;
+    return (
+        <EffectStage
+            isPaused={() => pausedRef.current}
+            makeScene={() => {
+                const hero = makeUnit('hero', 'player', 'p1', 'player');
+                const effects: Effect[] = [];
+                const trails = new ForcedMoveTrailSystem();
+                let carried = 0;
+                let gap = 0;
+                return {
+                    hero,
+                    effects,
+                    tick(dt, isPaused) {
+                        if (isPaused) return;
+                        const h = hero as { x: number; knockback: KnockbackState | null };
+                        if (gap > 0) {
+                            gap -= dt;
+                            if (gap <= 0) {
+                                carried = 0;
+                                h.knockback = {
+                                    knockbackVector: { x: FORCE_PUSH_FLIGHT_DISTANCE, y: 0 },
+                                    knockbackAirTime: 1,
+                                    knockbackSlideTime: 0,
+                                    knockbackSource: { unitId: 'storybook', abilityId: STORYBOOK_TRAIL_ABILITY_ID },
+                                    knockbackElapsed: 0,
+                                };
+                            }
+                        } else if (!h.knockback) {
+                            gap = SPELL_CIRCLE_GAP_SECONDS;
+                        } else {
+                            const step = FORCE_PUSH_FLIGHT_SPEED * dt;
+                            h.x += step;
+                            carried += step;
+                            if (carried >= FORCE_PUSH_FLIGHT_DISTANCE) h.knockback = null;
+                        }
+                        trails.update([hero], (fx) => effects.push(fx));
+                    },
+                };
+            }}
+        />
+    );
+}
+
+function GravityParticlesCard({ values }: { values: StorybookControlValues }) {
+    const paused = controlBoolean(values, 'paused');
+    return (
+        <EffectCard
+            title="Gravity particles"
+            description="Gravity's loose specks, in the spell circle's violet and starlight. Shield: the violet tinge and specks blinking over a player under Gravity Shield. Trail: specks left behind a player carried at Force Push speed (Collapse's pull leaves the same trail); the view follows the player."
+        >
+            <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1">
+                    <span className="font-mono text-xs text-muted">shield</span>
+                    <GravityShieldPreview paused={paused} />
+                </div>
+                <div className="flex flex-col gap-1">
+                    <span className="font-mono text-xs text-muted">trail</span>
+                    <ForcedMoveTrailPreview paused={paused} />
+                </div>
+            </div>
+        </EffectCard>
+    );
+}
+
+function CastWaveCard({ values }: { values: StorybookControlValues }) {
+    return (
+        <EffectCard
+            title="Cast waves"
+            description="Lift going off: a Gravity ring rolls out from the caster to the edge of the circle, dropping violet and starlight particles that drift on and fade. Uses the Gravity spell circle's colours."
+        >
+            <CastWavePreview paused={controlBoolean(values, 'paused')} />
+        </EffectCard>
     );
 }
 
@@ -264,6 +450,8 @@ export const EFFECTS_STORY: StorybookEntry = {
         <div className="flex flex-col gap-4">
             <DarknessCard values={values} setValue={setValue} />
             <SpellCirclesCard values={values} setValue={setValue} />
+            <CastWaveCard values={values} />
+            <GravityParticlesCard values={values} />
         </div>
     ),
 };

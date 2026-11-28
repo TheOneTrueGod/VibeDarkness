@@ -64,7 +64,8 @@ import {
     COLLAPSE_TARGET_LABEL,
     COLLAPSE_SPELL_CIRCLE_INTENSITY,
 } from '../gravityConstants';
-import { gravitySpellCircle } from '../gravitySpellCircle';
+import { GRAVITY_FORCED_MOVE_TRAIL, gravitySpellCircle } from '../gravitySpellCircle';
+import { registerForcedMoveTrail } from '../../../game/effects/forcedMoveTrails';
 import { getCastElapsedAt } from '../../../game/time/actorClock';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Gravity)}05`;
@@ -127,6 +128,9 @@ class CollapseConeHitbox extends TruncatedConeHitboxSpec {
 }
 
 const COLLAPSE_HITBOX = new CollapseConeHitbox();
+
+// Each pulled enemy leaves Gravity specks along its path into the arc.
+registerForcedMoveTrail(CARD_ID, GRAVITY_FORCED_MOVE_TRAIL);
 
 function spawnReleaseEffects(
     engine: EngineContext,

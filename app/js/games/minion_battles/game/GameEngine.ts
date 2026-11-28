@@ -97,6 +97,7 @@ import { findImpendingFinalMoveNeed } from './interaction/finalMovePause';
 import { BuffRenderEmitterSystem } from './effects/buffParticleAura';
 import { ProjectileAfterimageSystem } from './effects/projectileAfterimages';
 import { ProjectileParticleTrailSystem } from './effects/projectileParticleTrails';
+import { ForcedMoveTrailSystem } from './effects/forcedMoveTrails';
 import { advanceUnitLocalClocks, collectUnitFocalRequests } from './time/actorClock';
 import {
     isITSPreviewComplete,
@@ -164,6 +165,8 @@ export class GameEngine implements EngineContext {
     private readonly buffRenderEmitters = new BuffRenderEmitterSystem();
     private readonly projectileAfterimages = new ProjectileAfterimageSystem();
     private readonly projectileParticleTrails = new ProjectileParticleTrailSystem();
+    /** Render-only specks behind units carried by a hover flight or knockback (`registerForcedMoveTrail`). */
+    private readonly forcedMoveTrails = new ForcedMoveTrailSystem();
 
     /**
      * Parallel order pause scheduled during a tick; committed in the **same** `fixedUpdate` after
@@ -1030,6 +1033,10 @@ export class GameEngine implements EngineContext {
                 this.state.effectManager.addEffect(fx);
             }, this.gameTime);
             this.projectileParticleTrails.update(this.projectiles, realDt, (fx) => {
+                fx.id = this.allocateEffectObjectId('fx');
+                this.state.effectManager.addEffect(fx);
+            });
+            this.forcedMoveTrails.update(this.units, (fx) => {
                 fx.id = this.allocateEffectObjectId('fx');
                 this.state.effectManager.addEffect(fx);
             });

@@ -31,6 +31,7 @@ import {
     GRAVITY_CAST_MOVE_MULT,
     GRAVITY_INVERSION_ACTIVE_DURATION,
     GRAVITY_INVERSION_AOE_RADIUS,
+    GRAVITY_INVERSION_CAST_WAVE_SECONDS,
     GRAVITY_INVERSION_COOLDOWN_DURATION,
     GRAVITY_INVERSION_GRAVITY_COST,
     GRAVITY_INVERSION_LIFT_DURATION,
@@ -43,7 +44,7 @@ import {
     GRAVITY_INVERSION_SLAM_DAMAGE,
     GRAVITY_INVERSION_SPELL_CIRCLE_INTENSITY,
 } from '../gravityConstants';
-import { gravitySpellCircle } from '../gravitySpellCircle';
+import { gravitySpellCircle, spawnGravityCastWave } from '../gravitySpellCircle';
 import {
     GRAVITY_VIOLET,
     LIFT_COLUMN_EFFECT_TYPE,
@@ -297,6 +298,9 @@ export const GravityInversionAbility = defineAbility({
 
                 const active = ctx.caster.activeAbilities.find((a) => a.abilityId === ctx.abilityId);
                 if (!active) return;
+
+                // The cast going off: a wave rolls out to the edge of the circle, hit or miss.
+                spawnGravityCastWave(eng, ctx.caster, GRAVITY_INVERSION_AOE_RADIUS, GRAVITY_INVERSION_CAST_WAVE_SECONDS);
 
                 const payload = (active.castPayload ?? {}) as GravityInversionCastPayload;
                 applyGravityInversion(

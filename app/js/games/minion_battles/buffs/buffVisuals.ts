@@ -198,13 +198,20 @@ const hpDrainBuffVisual: BuffVisualRenderer = (g, unit, _buff, ctx) => {
     g.fill({ color: 0xb91c1c, alpha: 0.85 * (1 - cycle) });
 };
 
+/** Steady violet wash over a Gravity-shielded body (drawn over the sprite; the shell pulses round it). */
+const GRAVITY_SHIELD_TINT_ALPHA = 0.18;
+
 /**
- * Gravity Shield: a pulsing violet crush-shell. No blood shimmer — Gravity's palette is
- * `#a855f7`, and the blood shader would read as Protect on a gravity cast.
+ * Gravity Shield: a slight violet tinge over the body inside a pulsing violet crush-shell. No blood
+ * shimmer — Gravity's palette is `#a855f7`, and the blood shader would read as Protect on a gravity cast.
+ * The specks blinking over the body come from the shield's particle aura (`GRAVITY_SHIELD_PARTICLE_AURA`).
  */
 const gravityShieldBuffVisual: BuffVisualRenderer = (g, unit, buff, ctx) => {
     const shield = buff as ShieldBuff;
     if (shield.remainingHp <= 0) return;
+
+    g.circle(0, 0, unit.radius);
+    g.fill({ color: GRAVITY_VIOLET, alpha: GRAVITY_SHIELD_TINT_ALPHA });
 
     const pulse = 0.55 + 0.25 * Math.sin(ctx.gameTime * 5);
     const shellRadius = unit.radius + 4;

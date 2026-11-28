@@ -38,6 +38,11 @@ export interface ResourceDisplay {
      * the live "+N/s" line. A leading "+N" on a line is drawn in the resource colour.
      */
     tooltipLines?: readonly string[];
+    /**
+     * Muted lines shown last, after the gain line (live "+N/s" or `tooltipLines`): a short note on how the
+     * gain behaves, without replacing the live number.
+     */
+    tooltipNotes?: readonly string[];
 }
 
 /**
@@ -70,7 +75,8 @@ export abstract class Resource {
     readonly barDeepColor?: string;
     /** See `ResourceDisplay.tooltipLines`. */
     readonly tooltipLines?: readonly string[];
-
+    /** See `ResourceDisplay.tooltipNotes`. */
+    readonly tooltipNotes?: readonly string[];
 
     /**
      * Render-only: the terrain tiles a `terrainSiphon` drew on during the unit's last tick (empty when it

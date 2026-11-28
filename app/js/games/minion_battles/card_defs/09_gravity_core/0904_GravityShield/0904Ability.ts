@@ -40,7 +40,7 @@ import {
     GRAVITY_SHIELD_TARGET_LABEL,
     GRAVITY_SHIELD_SPELL_CIRCLE_INTENSITY,
 } from '../gravityConstants';
-import { gravitySpellCircle } from '../gravitySpellCircle';
+import { GRAVITY_SHIELD_PARTICLE_AURA, gravitySpellCircle } from '../gravitySpellCircle';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Gravity)}04`;
 const MAX_USES = 1;
@@ -126,6 +126,7 @@ export const GravityShieldAbility = defineAbility({
                         gameTime: eng.gameTime,
                         theme: 'gravity',
                         source: { unitId: ctx.caster.id, abilityId: CARD_ID },
+                        particleAura: GRAVITY_SHIELD_PARTICLE_AURA,
                     }),
                     eng.gameTime,
                     eng.roundNumber,

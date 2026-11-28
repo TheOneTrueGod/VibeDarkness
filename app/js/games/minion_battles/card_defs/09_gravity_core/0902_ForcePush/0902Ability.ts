@@ -60,7 +60,8 @@ import {
     FORCE_PUSH_WALL_UNIT_DAMAGE,
     FORCE_PUSH_SPELL_CIRCLE_INTENSITY,
 } from '../gravityConstants';
-import { gravitySpellCircle } from '../gravitySpellCircle';
+import { GRAVITY_FORCED_MOVE_TRAIL, gravitySpellCircle } from '../gravitySpellCircle';
+import { registerForcedMoveTrail } from '../../../game/effects/forcedMoveTrails';
 import { GRAVITY_VIOLET } from '../../../game/effect_defs/aoeEffects';
 import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import {
@@ -446,6 +447,8 @@ registerHoverFlightHandler(CARD_ID, {
     onUnit: onFlingUnitHit,
     onWall: onFlingWall,
 });
+// The flung unit (and its wall bounce, a knockback from this ability) leaves Gravity specks behind it.
+registerForcedMoveTrail(CARD_ID, GRAVITY_FORCED_MOVE_TRAIL);
 
 function aimTip(
     anchor: { x: number; y: number },
