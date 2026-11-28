@@ -40,15 +40,16 @@ import {
     LIGHT_SHIELD_FLARE_TAG,
     LIGHT_SHIELD_HP,
     LIGHT_SHIELD_LIGHT_COST,
-    LIGHT_SHIELD_PREFIRE_TIME,
+    LIGHT_SHIELD_SPELL_CIRCLE_SECONDS,
     SHIELD_OF_LIGHT_ABILITY_ID,
 } from './0805Constants';
 import { ShieldOfLightAbility } from './0805Ability';
+import { SpellCircleBehaviour } from '../../../abilities/CastBehaviours/SpellCircleBehaviour';
 
 const CARD_ID = SHIELD_OF_LIGHT_ABILITY_ID;
 const AIM: ResolvedTarget = { type: 'pixel', position: { x: 130, y: 100 } };
 const TICK_DT = 0.01;
-const ACTIVE_TICK_ADVANCE = LIGHT_SHIELD_PREFIRE_TIME + 0.02;
+const ACTIVE_TICK_ADVANCE = 0.02;
 const DARK_CREATURE_CHARACTER_ID = 'slime';
 const BEAST_CHARACTER_ID = 'dog';
 
@@ -287,17 +288,20 @@ function fireRock(engine: GameEngine, fromX: number, towardX: number): void {
 }
 
 describe('Shield of Light directional block', () => {
-    it('windup carries the aim, then a block with a break-off at half way', () => {
+    it('blocks from the first frame with the aim on the block, a break-off at half way, and a short spell circle', () => {
         const intervals = ShieldOfLightAbility.abilityTimings.filter(isAbilityTimingInterval);
-        const windup = intervals.find((it) => it.id === 'windup')!;
+        expect(intervals.find((it) => it.id === 'windup')).toBeUndefined();
         const block = intervals.find((it) => it.id === 'juggernaut')!;
         const hold = intervals.find((it) => it.id === 'hold')!;
-        expect(windup.targetDef).toBeDefined();
-        expect(windup.end).toBe(LIGHT_SHIELD_PREFIRE_TIME);
-        expect(block.start).toBe(LIGHT_SHIELD_PREFIRE_TIME);
-        expect(block.end).toBeCloseTo(LIGHT_SHIELD_PREFIRE_TIME + LIGHT_SHIELD_BLOCK_INTERRUPT_AT);
+        expect(block.start).toBe(0);
+        expect(block.targetDef).toBeDefined();
+        const circle = (block.castBehaviours ?? [])
+            .map((entry) => entry.behaviour)
+            .find((b): b is SpellCircleBehaviour => b instanceof SpellCircleBehaviour);
+        expect(circle?.config.castSeconds).toBe(LIGHT_SHIELD_SPELL_CIRCLE_SECONDS);
+        expect(block.end).toBeCloseTo(LIGHT_SHIELD_BLOCK_INTERRUPT_AT);
         expect(block.conditionalCancel).toBeDefined();
-        expect(hold.end).toBeCloseTo(LIGHT_SHIELD_PREFIRE_TIME + LIGHT_SHIELD_BLOCK_DURATION);
+        expect(hold.end).toBeCloseTo(LIGHT_SHIELD_BLOCK_DURATION);
         expect(block.tags).toContain('juggernaut');
     });
 
@@ -305,7 +309,7 @@ describe('Shield of Light directional block', () => {
         const { engine, player } = blockBattle();
         placeTargetDummy(engine, { x: PLAYER.x + CELL_SIZE * 3, y: PLAYER.y }, 'attacker');
         executeUnitAbility(player, ShieldOfLightAbility, [AIM_RIGHT], engine);
-        stepSeconds(engine, LIGHT_SHIELD_PREFIRE_TIME + 0.1);
+        stepSeconds(engine, 0.1);
         const shield = casterShield(player);
         expect(shield?.remainingHp).toBeCloseTo(LIGHT_SHIELD_HP, 0);
 
@@ -324,7 +328,7 @@ describe('Shield of Light directional block', () => {
     it('using another ability at the break-off ends the block early and keeps the HP shield', () => {
         const { engine, player } = blockBattle();
         executeUnitAbility(player, ShieldOfLightAbility, [AIM_RIGHT], engine);
-        const limit = Math.ceil((LIGHT_SHIELD_PREFIRE_TIME + LIGHT_SHIELD_BLOCK_INTERRUPT_AT) / FIXED_DT) + 6;
+        const limit = Math.ceil((LIGHT_SHIELD_BLOCK_INTERRUPT_AT) / FIXED_DT) + 6;
         for (let i = 0; i < limit; i++) {
             if (player.activeAbilities.some((a) => a.conditionalCancelPaused)) break;
             engine.waitingForOrders = null;

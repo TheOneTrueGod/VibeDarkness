@@ -22,9 +22,10 @@ import {
     WORD_COMMAND_SPELL_CIRCLE_INTENSITY,
 } from './lightSpellCircle';
 
-/** The Light spell circles an ability's windup draws. */
+/** The Light spell circles an ability draws as it starts: on its windup, or on its first window when it has none. */
 function windupCircles(ability: AbilityStatic): SpellCircleBehaviour[] {
-    const windup = (ability.abilityTimings ?? []).find((t) => (t as AbilityTimingInterval).id === 'windup') as AbilityTimingInterval | undefined;
+    const timings = (ability.abilityTimings ?? []) as AbilityTimingInterval[];
+    const windup = timings.find((t) => t.id === 'windup') ?? timings.find((t) => t.start === 0);
     return (windup?.castBehaviours ?? [])
         .map((entry) => entry.behaviour)
         .filter((b): b is SpellCircleBehaviour => b instanceof SpellCircleBehaviour && b.config.style === SPELL_CIRCLE_STYLE_LIGHT);

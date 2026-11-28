@@ -232,6 +232,11 @@ export interface UnitDefEntry {
     bodyColor: number;
     /** Name shown in the Bestiary and other UI. Required for every enemy (see unitDefRegistry.test). */
     displayName?: string;
+    /**
+     * Text on the unit's in-battle HP bar label instead of its name (only large bars, i.e. player-team units,
+     * draw one; shown upper-case like every label). E.g. 'Friend' on bound Lanternites.
+     */
+    hpBarLabel?: string;
     /** Art URL for icons (Bestiary, timeline). Required for every enemy. Values come from `UNIT_SPRITE_URLS`. */
     sprite?: string;
     /** Draw the character sprite as a glowing silhouette over a translucent body (render-only). */
@@ -587,6 +592,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
     lanternite_bound: {
         bodyColor: 0x34d399,
         displayName: 'Bound Lanternite',
+        hpBarLabel: 'Friend',
         sprite: UNIT_SPRITE_URLS.lanternite,
         bestiary: { abilityIds: ['0010'], hidden: true },
         characterSpriteKey: 'lanternite',
@@ -1298,7 +1304,7 @@ class DefaultUnitDef implements IUnitDef {
 
         if (hpBarSize === 'large') {
             const style = new TextStyle({ fontSize: 8, fontWeight: 'bold', fill: 0x000000 });
-            const label = new Text({ text: unit.name.slice(0, 7).toUpperCase(), style });
+            const label = new Text({ text: (def.hpBarLabel ?? unit.name.slice(0, 7)).toUpperCase(), style });
             label.anchor.set(0.5, 0.5);
             label.x = 0;
             label.y = -unit.radius - 9;

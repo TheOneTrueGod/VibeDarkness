@@ -1,14 +1,27 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 // AbilityRegistry first (avoids the CastBehaviours import cycle).
 import '../../abilities/AbilityRegistry';
 import { CORE_ITEM_IDS } from '../../character_defs/items';
-import {
-    LIGHT_CORE_CARRIED_LIGHT_AMOUNT,
-    LIGHT_CORE_CARRIED_LIGHT_RADIUS,
-} from '../../character_defs/items/core/017_core_light';
+import type { ItemDef } from '../../character_defs/items/types';
 import { buildTinyBattleEngine, placePlayerFromLoadout, TINY_BATTLE_PLAYER_ID } from '../../testing/harness/buildTinyBattleEngine';
 import { FIXED_DT } from '../gameConstants';
 import { GameEngine } from '../GameEngine';
+import { spawnCarriedLightsFromEquipment } from './carriedLight';
+
+// No real item carries a light today, so the system is tested with a test-only lantern.
+const LANTERN = vi.hoisted(() => ({ id: 'test_lantern', lightAmount: 2, radius: 1 }));
+
+vi.mock('../../character_defs/items', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../../character_defs/items')>();
+    const lantern: ItemDef = {
+        id: LANTERN.id,
+        name: 'Test Lantern',
+        description: '',
+        slots: ['utility'],
+        carriedLight: { lightAmount: LANTERN.lightAmount, radius: LANTERN.radius },
+    } as ItemDef;
+    return { ...actual, getItemDef: (id: string) => (id === LANTERN.id ? lantern : actual.getItemDef(id)) };
+});
 
 function step(engine: GameEngine, ticks: number): void {
     for (let i = 0; i < ticks; i++) {
@@ -29,18 +42,25 @@ function battle(equipment: string[]) {
     return { engine, player };
 }
 
+/** A Basic Core player who also carries the test lantern. */
+function lanternBattle() {
+    const b = battle([CORE_ITEM_IDS.BasicCore]);
+    spawnCarriedLightsFromEquipment(b.engine, b.player, [LANTERN.id]);
+    return b;
+}
+
 const followLights = (engine: GameEngine) =>
     engine.state.lightSourceManager.lightSources.filter((ls) => ls.followUnitId !== undefined);
 
 describe('item carried light', () => {
-    it('Light Core gives the player an active, ownerless brightness-2 follow-light on their tile', () => {
-        const { engine, player } = battle([CORE_ITEM_IDS.LightCore]);
+    it('a carried-light item gives the wearer an active, ownerless follow-light on their tile', () => {
+        const { engine, player } = lanternBattle();
         const lights = followLights(engine);
         expect(lights).toHaveLength(1);
         const [ls] = lights;
         expect(ls.active).toBe(true);
-        expect(ls.lightAmount).toBe(LIGHT_CORE_CARRIED_LIGHT_AMOUNT);
-        expect(ls.radius).toBe(LIGHT_CORE_CARRIED_LIGHT_RADIUS);
+        expect(ls.lightAmount).toBe(LANTERN.lightAmount);
+        expect(ls.radius).toBe(LANTERN.radius);
         expect(ls.followUnitId).toBe(player.id);
         expect(ls.ownerUnitId).toBeUndefined();
         expect(ls.teamId).toBeUndefined();
@@ -48,8 +68,8 @@ describe('item carried light', () => {
         expect(ls.y).toBe(player.y);
     });
 
-    it('follows the player after they move', () => {
-        const { engine, player } = battle([CORE_ITEM_IDS.LightCore]);
+    it('follows the wearer after they move', () => {
+        const { engine, player } = lanternBattle();
         player.x = 300;
         player.y = 260;
         step(engine, 2);
@@ -58,8 +78,8 @@ describe('item carried light', () => {
         expect(ls.y).toBe(260);
     });
 
-    it('goes out when the player dies', () => {
-        const { engine, player } = battle([CORE_ITEM_IDS.LightCore]);
+    it('goes out when the wearer dies', () => {
+        const { engine, player } = lanternBattle();
         const [ls] = followLights(engine);
         player.takeDamage(player.maxHp * 10, null, engine.eventBus);
         expect(player.isAlive()).toBe(false);
@@ -67,17 +87,17 @@ describe('item carried light', () => {
         expect(ls.active).toBe(false);
     });
 
-    it('a loadout without a carried-light item creates none', () => {
-        const { engine } = battle([CORE_ITEM_IDS.BasicCore]);
-        expect(followLights(engine)).toHaveLength(0);
+    it('the Light Core and the Basic Core give off no light', () => {
+        expect(followLights(battle([CORE_ITEM_IDS.LightCore]).engine)).toHaveLength(0);
+        expect(followLights(battle([CORE_ITEM_IDS.BasicCore]).engine)).toHaveLength(0);
     });
 
     it('survives a checkpoint round trip without doubling', () => {
-        const { engine } = battle([CORE_ITEM_IDS.LightCore]);
+        const { engine } = lanternBattle();
         const restored = GameEngine.fromJSON(engine.toJSON(), TINY_BATTLE_PLAYER_ID, null);
         const lights = followLights(restored);
         expect(lights).toHaveLength(1);
         expect(lights[0].extinguishWithFollowedUnit).toBe(true);
-        expect(lights[0].lightAmount).toBe(LIGHT_CORE_CARRIED_LIGHT_AMOUNT);
+        expect(lights[0].lightAmount).toBe(LANTERN.lightAmount);
     });
 });

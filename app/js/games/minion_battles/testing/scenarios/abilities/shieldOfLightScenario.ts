@@ -17,7 +17,6 @@ import {
     LIGHT_SHIELD_DURATION_ROUNDS,
     LIGHT_SHIELD_HP,
     LIGHT_SHIELD_LIGHT_COST,
-    LIGHT_SHIELD_PREFIRE_TIME,
     SHIELD_OF_LIGHT_ABILITY_ID,
 } from '../../../card_defs/08_light_core/0805_ShieldOfLight/0805Constants';
 import { ShieldOfLightAbility } from '../../../card_defs/08_light_core/0805_ShieldOfLight/0805Ability';
@@ -27,7 +26,8 @@ const SHIELD_OF_LIGHT_ID = ShieldOfLightAbility.id;
 
 const PLAYER_POS = { x: 3 * CELL_SIZE + CELL_SIZE / 2, y: 3 * CELL_SIZE + CELL_SIZE / 2 };
 
-const SHIELD_LANDS_AT = LIGHT_SHIELD_PREFIRE_TIME;
+/** The block, and the HP shield with it, opens on the first frame. */
+const SHIELD_LANDS_AT = 0;
 const AIM_PIXEL = { x: PLAYER_POS.x + 4 * CELL_SIZE, y: PLAYER_POS.y };
 const NOMINAL_SHIELD_LIFETIME_SECONDS = LIGHT_SHIELD_DURATION_ROUNDS * ROUND_DURATION;
 const FINAL_CHECK_TIME = SHIELD_LANDS_AT + NOMINAL_SHIELD_LIFETIME_SECONDS + 0.15;

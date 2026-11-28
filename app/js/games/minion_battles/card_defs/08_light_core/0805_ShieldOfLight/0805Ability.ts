@@ -2,7 +2,8 @@
  * Shield of Light — wrap the caster in a short-lived yellowish absorb shield.
  *
  * A directional block (`defineDirectionalShield`, aimed at cast start) with Create Shield's break-off
- * at half the block. When the block opens it also wraps the caster in the HP shield: same absorb rules
+ * at half the block. No windup: the block opens on the first frame, while the Light spell circle plays over
+ * its first half second. When the block opens it also wraps the caster in the HP shield: same absorb rules
  * as Gravity Shield, full for half a round, then draining over the rest of that round
  * (`shieldHoldThenDrain`). Blinding Flare research adds a darkness-only knockback explosion then.
  */
@@ -39,7 +40,7 @@ import {
     LIGHT_SHIELD_FLARE_TAG,
     LIGHT_SHIELD_HP,
     LIGHT_SHIELD_LIGHT_COST,
-    LIGHT_SHIELD_PREFIRE_TIME,
+    LIGHT_SHIELD_SPELL_CIRCLE_SECONDS,
     SHIELD_OF_LIGHT_ABILITY_ID,
 } from './0805Constants';
 
@@ -133,27 +134,26 @@ export const ShieldOfLightAbility = defineDirectionalShield({
     recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 }],
     clearMovementOnComplete: true,
 
-    windup: {
-        duration: LIGHT_SHIELD_PREFIRE_TIME,
-        castBehaviours: [
-            {
-                timingStart: 'start',
-                behaviour: CastBehaviours.Instant((ctx) => {
-                    spawnGatherLightWindupRing(
-                        ctx.engine as EngineWithGatherLight,
-                        ctx.caster,
-                        LIGHT_SHIELD_COLOR,
-                    );
-                }),
-            },
-            lightSpellCircle(SHIELD_OF_LIGHT_SPELL_CIRCLE_INTENSITY),
-        ],
-    },
+    // No windup: the block (aimed at cast start) and the HP shield are up from the first frame.
     duration: LIGHT_SHIELD_BLOCK_DURATION,
     freeInterruptAt: LIGHT_SHIELD_BLOCK_INTERRUPT_AT,
     blockStartBehaviour: CastBehaviours.Instant((ctx) => {
         applyShieldOfLightCast(ctx.engine as EngineContext, ctx.caster);
     }),
+    // The gather ring and spell circle play over the start of the block, the circle for its own short length.
+    blockCastBehaviours: [
+        {
+            timingStart: 'start',
+            behaviour: CastBehaviours.Instant((ctx) => {
+                spawnGatherLightWindupRing(
+                    ctx.engine as EngineWithGatherLight,
+                    ctx.caster,
+                    LIGHT_SHIELD_COLOR,
+                );
+            }),
+        },
+        lightSpellCircle(SHIELD_OF_LIGHT_SPELL_CIRCLE_INTENSITY, { castSeconds: LIGHT_SHIELD_SPELL_CIRCLE_SECONDS }),
+    ],
     blockTags: ['juggernaut'],
     fillColor: LIGHT_SHIELD_COLOR,
     strokeColor: LIGHT_SHIELD_COLOR_INNER,
@@ -165,7 +165,7 @@ export const ShieldOfLightAbility = defineDirectionalShield({
         spawnCasterChargeUpEffect(
             engine as { addEffect(effect: Effect): void },
             caster,
-            LIGHT_SHIELD_PREFIRE_TIME + LIGHT_SHIELD_BLOCK_DURATION,
+            LIGHT_SHIELD_BLOCK_DURATION,
             { color: LIGHT_SHIELD_COLOR },
         );
     },

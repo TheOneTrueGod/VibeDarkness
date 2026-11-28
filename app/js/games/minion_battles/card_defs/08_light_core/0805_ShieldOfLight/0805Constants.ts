@@ -3,7 +3,11 @@ import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 
 export const SHIELD_OF_LIGHT_ABILITY_ID = `${formatGroupId(AbilityGroupId.Light)}05`;
 
-export const LIGHT_SHIELD_PREFIRE_TIME = 0.3;
+/**
+ * Seconds the Light spell circle plays for. The block and the HP shield do not wait for it: both start at
+ * cast start, and the circle plays over the first moments of the block.
+ */
+export const LIGHT_SHIELD_SPELL_CIRCLE_SECONDS = 0.5;
 /** Seconds the directional block lasts once the windup ends (same numbers as Create Shield). */
 export const LIGHT_SHIELD_BLOCK_DURATION = 3;
 /** Seconds into the block when the cast pauses: another ability ends it, a pass keeps blocking. */

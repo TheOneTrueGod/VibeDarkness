@@ -1,6 +1,6 @@
 /**
  * LanterniteStrike — short-range light pulse fired by Lanternite units while patrolling.
- * Quick windup, single-target projectile, no card needed (unit ability only).
+ * Quick windup, single-target projectile (a green thorn), no card needed (unit ability only).
  * Migrated to CastBehaviours.ProjectileLaunch() on the fire interval.
  */
 
@@ -21,6 +21,7 @@ import {
     type TooltipTokenBindings,
 } from '../../abilities/tooltipTokens';
 import { getCastElapsedAt } from '../../game/time/actorClock';
+import { GREEN_THORN_PROJECTILE_TYPE } from '../../game/projectiles/projectile_defs/thornDef';
 
 export { LANTERNITE_STRIKE_ID, LANTERNITE_STRIKE_ATTACKS_PER_ROUND };
 
@@ -65,6 +66,8 @@ export const LanterniteStrikeAbility: AbilityStatic = defineAbility({
             end: FIRE_END,
             abilityPhase: AbilityPhase.Active,
             behaviour: CastBehaviours.ProjectileLaunch()
+                // A green thorn, point first.
+                .withProjectileType(GREEN_THORN_PROJECTILE_TYPE)
                 .withSpeed(PROJECTILE_SPEED)
                 .withMaxRange(MAX_DISTANCE)
                 .withBaseDamage(DAMAGE),

@@ -1,26 +1,20 @@
 /**
- * Lighting scenarios for the tile darkness field and the Light Core's carried light.
+ * Lighting scenario for the tile darkness field.
  *
  * Scenario A - tile_darkness_shadow: a darkened tile between a light source and a far tile dims the far
  * tile. The control is a second engine with the same layout and no darkness; both grids are settled with
  * `applyInstantLightingPass` (the animated grid would take several real seconds to ease in), and the
  * scenario reads `engine.getLightAt` on each.
- *
- * Scenario B - light_core_carried_light: a Light Core player in a dark map lights its own tile to 2+.
  */
 
 import type { ScenarioDefinition } from '../../types';
 import type { GameEngine } from '../../../game/GameEngine';
 import {
     buildTinyBattleEngine,
-    placePlayerFromLoadout,
     spawnTinyPlayerUnit,
     TINY_BATTLE_PLAYER_ID,
 } from '../../harness/buildTinyBattleEngine';
 import { LightSource } from '../../../game/lightSources/LightSource';
-import { CORE_ITEM_IDS } from '../../../character_defs/items';
-import { LIGHT_NODE_CORE, LIGHT_TREE_ID } from '../../../../../researchTrees/trees/light';
-import { LIGHT_CORE_CARRIED_LIGHT_AMOUNT } from '../../../character_defs/items/core/017_core_light';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 
 const P = TINY_BATTLE_PLAYER_ID;
@@ -101,42 +95,4 @@ export const tileDarknessShadowScenario: ScenarioDefinition = {
     },
 };
 
-const CORE_PLAYER_TILE = { col: 4, row: 3 };
-
-export const lightCoreCarriedLightScenario: ScenarioDefinition = {
-    id: 'light_core_carried_light',
-    title: 'Light Core: the wearer lights their own tile to brightness 2 in a dark map',
-    category: 'general',
-    generalSection: SECTION,
-    renderLighting: true,
-    maxDurationMs: 2000,
-
-    buildEngine() {
-        const engine = buildTinyBattleEngine({ gridW: 9, gridH: 7, localPlayerId: P });
-        engine.setMissionLightConfig(true, 0);
-        // Carried lights spawn only through the loadout path, not `spawnTinyPlayerUnit`.
-        placePlayerFromLoadout(engine, {
-            playerId: P,
-            world: worldCenter(CORE_PLAYER_TILE.col, CORE_PLAYER_TILE.row),
-            equipment: [CORE_ITEM_IDS.LightCore],
-            researchTrees: { [LIGHT_TREE_ID]: [LIGHT_NODE_CORE] },
-        });
-        engine.applyInstantLightingPass();
-        return engine;
-    },
-
-    getInitialOrders(engine) {
-        const player = engine.getLocalPlayerUnit()!;
-        return [{ unitId: player.id, abilityId: 'wait', targets: [] }];
-    },
-
-    assertPass(engine) {
-        return lightAt(engine, CORE_PLAYER_TILE) >= LIGHT_CORE_CARRIED_LIGHT_AMOUNT;
-    },
-
-    failureMessage(engine) {
-        return `player tile light=${lightAt(engine, CORE_PLAYER_TILE)} (expected >= ${LIGHT_CORE_CARRIED_LIGHT_AMOUNT})`;
-    },
-};
-
-export const TILE_DARKNESS_SCENARIOS: ScenarioDefinition[] = [tileDarknessShadowScenario, lightCoreCarriedLightScenario];
+export const TILE_DARKNESS_SCENARIOS: ScenarioDefinition[] = [tileDarknessShadowScenario];

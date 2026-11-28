@@ -13,7 +13,7 @@ import { tetheredHookDef, TETHERED_HOOK_PROJECTILE_TYPE } from './tetheredHookDe
 import { arcBoltDef, ARC_BOLT_PROJECTILE_TYPE } from './arcBoltDef';
 import { darkShardDef, DARK_SHARD_PROJECTILE_TYPE } from './darkShardDef';
 import { burrowingDef, BURROWING_PROJECTILE_TYPE } from './burrowingDef';
-import { thornDef, THORN_PROJECTILE_TYPE } from './thornDef';
+import { GREEN_THORN_PROJECTILE_TYPE, greenThornDef, thornDef, THORN_PROJECTILE_TYPE } from './thornDef';
 import {
     DEPLOYABLE_DELIVERY_PROJECTILE_TYPE,
     LEGACY_TURRET_DELIVERY_PROJECTILE_TYPE,
@@ -34,6 +34,7 @@ const registry: Record<string, IProjectileDef> = {
     [DARK_SHARD_PROJECTILE_TYPE]: darkShardDef,
     [BURROWING_PROJECTILE_TYPE]: burrowingDef,
     [THORN_PROJECTILE_TYPE]: thornDef,
+    [GREEN_THORN_PROJECTILE_TYPE]: greenThornDef,
     [DEPLOYABLE_DELIVERY_PROJECTILE_TYPE]: foldedDeployableDef,
     [LEGACY_TURRET_DELIVERY_PROJECTILE_TYPE]: foldedDeployableDef,
 };

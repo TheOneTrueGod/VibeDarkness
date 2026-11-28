@@ -155,7 +155,7 @@ function buildTimings(hitbox: GatherHitbox): AbilityTimingInterval[] {
             abilityPhase: AbilityPhase.Windup,
             castBehaviours: [
                 // Light spell circle, only when this cast imbues the weapon (Light Imbuement research).
-                lightSpellCircle(GATHER_LIGHT_SPELL_CIRCLE_INTENSITY, (ctx) => hasLightImbuementResearch(ctx.engine, ctx.caster)),
+                lightSpellCircle(GATHER_LIGHT_SPELL_CIRCLE_INTENSITY, { when: (ctx) => hasLightImbuementResearch(ctx.engine, ctx.caster) }),
                 {
                     timingStart: 'start',
                     behaviour: CastBehaviours.Instant((ctx) => {

@@ -15,14 +15,29 @@ export const LAY_HANDS_SPELL_CIRCLE_INTENSITY = 0.3;
 export const WORD_COMMAND_SPELL_CIRCLE_INTENSITY = 0.3;
 export const LIGHT_IMBUEMENT_SPELL_CIRCLE_INTENSITY = 0.45;
 
+export interface LightSpellCircleOptions {
+    /** Draw it only when this holds at window open (visual only). */
+    when?: (ctx: CastBehaviourSetupContext) => boolean;
+    /**
+     * Seconds from window open until the circle lands, for a circle that plays over the start of a longer
+     * window (Shield of Light: the block is already up while it plays). Omitted = it lands on the window's end.
+     */
+    castSeconds?: number;
+}
+
 /**
- * The Light spell circle over a windup interval, at `intensity`. Put it in a windup timing's
- * `castBehaviours`. `when` draws it only when that holds at window open (visual only).
+ * The Light spell circle at `intensity`, opening with the timing window it is put on. By default it spans that
+ * window (put it in a windup timing's `castBehaviours`); `castSeconds` gives it its own length instead.
  */
-export function lightSpellCircle(intensity: number, when?: (ctx: CastBehaviourSetupContext) => boolean): CastBehaviourEntry {
-    return {
-        timingStart: 'start',
-        timingEnd: 'end',
-        behaviour: CastBehaviours.SpellCircle({ style: SPELL_CIRCLE_STYLE_LIGHT, intensity, ...(when ? { when } : {}) }),
-    };
+export function lightSpellCircle(intensity: number, options: LightSpellCircleOptions = {}): CastBehaviourEntry {
+    const { when, castSeconds } = options;
+    const behaviour = CastBehaviours.SpellCircle({
+        style: SPELL_CIRCLE_STYLE_LIGHT,
+        intensity,
+        ...(when ? { when } : {}),
+        ...(castSeconds !== undefined ? { castSeconds } : {}),
+    });
+    return castSeconds !== undefined
+        ? { timingStart: 'start', behaviour }
+        : { timingStart: 'start', timingEnd: 'end', behaviour };
 }

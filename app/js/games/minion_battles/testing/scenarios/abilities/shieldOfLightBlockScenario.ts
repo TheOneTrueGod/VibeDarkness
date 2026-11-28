@@ -18,7 +18,6 @@ import {
     LIGHT_SHIELD_BLOCK_INTERRUPT_AT,
     LIGHT_SHIELD_HP,
     LIGHT_SHIELD_LIGHT_COST,
-    LIGHT_SHIELD_PREFIRE_TIME,
     SHIELD_OF_LIGHT_ABILITY_ID,
 } from '../../../card_defs/08_light_core/0805_ShieldOfLight/0805Constants';
 
@@ -33,9 +32,9 @@ const ATTACKER_POS = { x: PLAYER_POS.x + 30, y: PLAYER_POS.y };
 const AIM_PIXEL = { x: PLAYER_POS.x + 4 * CELL_SIZE, y: PLAYER_POS.y };
 
 /** The punch is ordered once the block is open. */
-const ATTACK_AT = LIGHT_SHIELD_PREFIRE_TIME + 0.1;
+const ATTACK_AT = 0.1;
 /** Checked before the cast pauses at its break-off, with time for the punch to have landed. */
-const CHECK_AT = LIGHT_SHIELD_PREFIRE_TIME + LIGHT_SHIELD_BLOCK_INTERRUPT_AT - 0.2;
+const CHECK_AT = LIGHT_SHIELD_BLOCK_INTERRUPT_AT - 0.2;
 
 function toTick(seconds: number): number {
     return Math.ceil(seconds * 60);

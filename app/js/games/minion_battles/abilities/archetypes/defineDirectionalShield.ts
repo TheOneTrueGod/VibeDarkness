@@ -82,6 +82,11 @@ export interface DirectionalShieldConfig {
     windup?: { duration: number; castBehaviours?: CastBehaviourEntry[] };
     /** Runs once when the block opens (after the windup, if any). */
     blockStartBehaviour?: CastBehaviour;
+    /**
+     * More behaviours on the first block window, opening with the block (e.g. a spell circle that plays while
+     * the block is already up, with its own length via `castSeconds`).
+     */
+    blockCastBehaviours?: CastBehaviourEntry[];
     /** Tags put on every block window (e.g. `['juggernaut']`). */
     blockTags?: AbilityTimingInterval['tags'];
     /** See `AbilityStatic.clearMovementOnComplete`. */
@@ -213,6 +218,7 @@ function buildShieldBlockTimings(opts: {
     aimSelect?: ShieldAimSelect;
     blockBehaviour?: CastBehaviour;
     blockStartBehaviour?: CastBehaviour;
+    blockCastBehaviours?: CastBehaviourEntry[];
     blockTags?: AbilityTimingInterval['tags'];
     offset?: number;
     conjureEndAt?: number;
@@ -286,12 +292,13 @@ function buildShieldBlockTimings(opts: {
         ];
     }
 
-    if (opts.blockStartBehaviour) {
+    if (opts.blockStartBehaviour || opts.blockCastBehaviours?.length) {
         // The shorthand `behaviour` is ignored once `castBehaviours` is set, so spell it out.
         const { behaviour: existing, ...first } = intervals[0]!;
         const entries: CastBehaviourEntry[] = [];
         if (existing) entries.push({ timingStart: 'start', timingEnd: 'end', behaviour: existing });
-        entries.push({ timingStart: 'start', behaviour: opts.blockStartBehaviour });
+        if (opts.blockStartBehaviour) entries.push({ timingStart: 'start', behaviour: opts.blockStartBehaviour });
+        entries.push(...(opts.blockCastBehaviours ?? []));
         intervals[0] = { ...first, castBehaviours: entries };
     }
     if (opts.blockTags) {
@@ -353,6 +360,7 @@ export function defineDirectionalShield(config: DirectionalShieldConfig): Abilit
         aimSelect: config.windup ? undefined : aimSelect,
         blockBehaviour: config.blockBehaviour,
         blockStartBehaviour: config.blockStartBehaviour,
+        blockCastBehaviours: config.blockCastBehaviours,
         blockTags: config.blockTags,
         offset: windupDuration,
         conjureEndAt: config.conjureEndAt,
