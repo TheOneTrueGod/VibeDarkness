@@ -68,6 +68,7 @@ export const SneakyPunchAbility = defineMeleeStrike({
     impactAt: 0.5,
     forwardDistance: 12,
     backwardDistance: 6,
+    windupMovement: 'stopped',
     windupDuration: 0.15,
     activeDuration: 0.1,
     cooldownDuration: 1.15,

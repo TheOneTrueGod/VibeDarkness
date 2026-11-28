@@ -6,7 +6,7 @@
  * createMovementPenaltyStates + createArcTargetPreview that every shield duplicates.
  *
  * Capabilities:
- *  - Auto-generates timing intervals (active-block / optional cooldown) from durations.
+ *  - Auto-generates timing intervals (optional windup / active-block / optional cooldown) from durations.
  *  - Wires getBlockingArc, renderActivePreview, renderTargetingPreview, getAbilityStates
  *    declaratively from config.
  *  - Optional `blockBehaviour` on the block window and a `beginActiveCast` hook.
@@ -21,8 +21,9 @@ import type { AbilityAISettings, AbilityRecoveryRule, AbilityStatic, AttackBlock
 import type { Unit } from '../../game/units/Unit';
 import { Effect } from '../../game/effects/Effect';
 import { AbilityPhase } from '../abilityTimings';
+import type { WindupMovementPreset } from '../windupMovement';
 import type { AbilityTimingInterval } from '../abilityTimings';
-import type { CastBehaviour } from '../castBehaviourTypes';
+import type { CastBehaviour, CastBehaviourEntry } from '../castBehaviourTypes';
 import { createArcTargetPreview } from '../previewHelpers';
 import { nullHitbox } from '../../hitboxes';
 import {
@@ -55,7 +56,7 @@ export interface DirectionalShieldConfig {
     recoveries?: readonly AbilityRecoveryRule[];
 
     // ---- Timings ----
-    /** Duration of the active blocking window in seconds. */
+    /** Duration of the active blocking window in seconds (not counting `windup`). */
     duration: number;
     /**
      * Seconds into the block when `blockBehaviour` runs (the conjure landing).
@@ -73,10 +74,26 @@ export interface DirectionalShieldConfig {
     blockBehaviour?: CastBehaviour;
     /** Label of the aim pick (default: 'Direction to block'). */
     aimLabel?: string;
+    /**
+     * A cast-in before the block opens. The aim pick moves onto this window (direction chosen at cast
+     * start), every block window shifts later by `duration`, and the arc, preview and movement penalty
+     * start when the block does. Omitted = the block opens at cast start (historic behaviour).
+     */
+    windup?: { duration: number; castBehaviours?: CastBehaviourEntry[] };
+    /** Runs once when the block opens (after the windup, if any). */
+    blockStartBehaviour?: CastBehaviour;
+    /** Tags put on every block window (e.g. `['juggernaut']`). */
+    blockTags?: AbilityTimingInterval['tags'];
+    /** See `AbilityStatic.clearMovementOnComplete`. */
+    clearMovementOnComplete?: boolean;
 
     // ---- Movement ----
     /** Movement speed reduction while blocking (default: 0.1). */
     movementPenalty?: number;
+    /** How fast the caster walks during the windup; see `windupMovement.ts`. Omitted = the archetype's default. */
+    windupMovement?: WindupMovementPreset;
+    /** End of the windup movement window in cast seconds. Omitted = `prefireTime`. */
+    windupMovementUntil?: number;
 
     // ---- Visual ----
     /** Full blocking arc in degrees (default: 120). */
@@ -187,80 +204,101 @@ interface ShieldAimSelect {
     allowMiss: true;
 }
 
-/** Block windows. A conjure landing and a free interrupt split the block without shortening it. */
+/**
+ * Block windows. A conjure landing and a free interrupt split the block without shortening it.
+ * `offset` shifts every window (the windup length); `aimSelect` is omitted when the windup carries the aim.
+ */
 function buildShieldBlockTimings(opts: {
     duration: number;
-    aimSelect: ShieldAimSelect;
+    aimSelect?: ShieldAimSelect;
     blockBehaviour?: CastBehaviour;
+    blockStartBehaviour?: CastBehaviour;
+    blockTags?: AbilityTimingInterval['tags'];
+    offset?: number;
     conjureEndAt?: number;
     freeInterruptAt?: number;
 }): AbilityTimingInterval[] {
     const { duration, aimSelect, blockBehaviour } = opts;
+    const o = opts.offset ?? 0;
+    const aim = aimSelect ? { targetDef: aimSelect } : {};
     const conjureEnd = opts.conjureEndAt;
     const interruptAt = opts.freeInterruptAt;
     const conjureLandsEarly = conjureEnd != null && conjureEnd > 0 && conjureEnd < duration;
     const pausesMidBlock = interruptAt != null && interruptAt > 0 && interruptAt < duration
         && (!conjureLandsEarly || interruptAt > conjureEnd);
 
+    let intervals: AbilityTimingInterval[];
     if (conjureLandsEarly && pausesMidBlock && interruptAt != null && conjureEnd != null) {
-        return [
+        intervals = [
             {
                 id: 'conjure',
-                start: 0,
-                end: conjureEnd,
+                start: o,
+                end: o + conjureEnd,
                 abilityPhase: AbilityPhase.Active,
                 doNotRefund: true,
-                targetDef: aimSelect,
+                ...aim,
                 ...(blockBehaviour ? { behaviour: blockBehaviour } : {}),
             },
             {
                 id: 'juggernaut',
-                start: conjureEnd,
-                end: interruptAt,
+                start: o + conjureEnd,
+                end: o + interruptAt,
                 abilityPhase: AbilityPhase.Active,
                 conditionalCancel: { condition: () => true },
             },
             {
                 id: 'hold',
-                start: interruptAt,
-                end: duration,
+                start: o + interruptAt,
+                end: o + duration,
                 abilityPhase: AbilityPhase.Active,
             },
         ];
-    }
-
-    if (pausesMidBlock && interruptAt != null) {
-        return [
+    } else if (pausesMidBlock && interruptAt != null) {
+        intervals = [
             {
                 id: 'juggernaut',
-                start: 0,
-                end: interruptAt,
+                start: o,
+                end: o + interruptAt,
                 abilityPhase: AbilityPhase.Active,
                 doNotRefund: true,
-                targetDef: aimSelect,
+                ...aim,
                 conditionalCancel: { condition: () => true },
             },
             {
                 id: 'hold',
-                start: interruptAt,
-                end: duration,
+                start: o + interruptAt,
+                end: o + duration,
                 abilityPhase: AbilityPhase.Active,
+                ...(blockBehaviour ? { behaviour: blockBehaviour } : {}),
+            },
+        ];
+    } else {
+        intervals = [
+            {
+                id: 'juggernaut',
+                start: o,
+                end: o + duration,
+                abilityPhase: AbilityPhase.Active,
+                doNotRefund: true,
+                ...aim,
                 ...(blockBehaviour ? { behaviour: blockBehaviour } : {}),
             },
         ];
     }
 
-    return [
-        {
-            id: 'juggernaut',
-            start: 0,
-            end: duration,
-            abilityPhase: AbilityPhase.Active,
-            doNotRefund: true,
-            targetDef: aimSelect,
-            ...(blockBehaviour ? { behaviour: blockBehaviour } : {}),
-        },
-    ];
+    if (opts.blockStartBehaviour) {
+        // The shorthand `behaviour` is ignored once `castBehaviours` is set, so spell it out.
+        const { behaviour: existing, ...first } = intervals[0]!;
+        const entries: CastBehaviourEntry[] = [];
+        if (existing) entries.push({ timingStart: 'start', timingEnd: 'end', behaviour: existing });
+        entries.push({ timingStart: 'start', behaviour: opts.blockStartBehaviour });
+        intervals[0] = { ...first, castBehaviours: entries };
+    }
+    if (opts.blockTags) {
+        const tags = opts.blockTags;
+        intervals = intervals.map((it) => ({ ...it, tags }));
+    }
+    return intervals;
 }
 
 /**
@@ -297,18 +335,34 @@ export function defineDirectionalShield(config: DirectionalShieldConfig): Abilit
         filter: 'any' as const,
         allowMiss: true as const,
     };
-    const abilityTimings = buildShieldBlockTimings({
+    const windupDuration = config.windup?.duration ?? 0;
+    const blockEnd = windupDuration + duration;
+    const abilityTimings: AbilityTimingInterval[] = [];
+    if (config.windup) {
+        abilityTimings.push({
+            id: 'windup',
+            start: 0,
+            end: windupDuration,
+            abilityPhase: AbilityPhase.Windup,
+            targetDef: aimSelect,
+            ...(config.windup.castBehaviours ? { castBehaviours: config.windup.castBehaviours } : {}),
+        });
+    }
+    abilityTimings.push(...buildShieldBlockTimings({
         duration,
-        aimSelect,
+        aimSelect: config.windup ? undefined : aimSelect,
         blockBehaviour: config.blockBehaviour,
+        blockStartBehaviour: config.blockStartBehaviour,
+        blockTags: config.blockTags,
+        offset: windupDuration,
         conjureEndAt: config.conjureEndAt,
         freeInterruptAt: config.freeInterruptAt,
-    });
+    }));
     if (cooldownDuration > 0) {
         abilityTimings.push({
             id: 'cooldown',
-            start: duration,
-            end: duration + cooldownDuration,
+            start: blockEnd,
+            end: blockEnd + cooldownDuration,
             abilityPhase: AbilityPhase.Cooldown,
         });
     }
@@ -324,7 +378,9 @@ export function defineDirectionalShield(config: DirectionalShieldConfig): Abilit
         rechargeTurns: config.rechargeTurns ?? 0,
         maxUses: config.maxUses,
         recoveries: config.recoveries,
-        prefireTime: duration,
+        prefireTime: blockEnd,
+        ...(config.windupMovement !== undefined ? { windupMovement: config.windupMovement } : {}),
+        ...(config.windupMovementUntil !== undefined ? { windupMovementUntil: config.windupMovementUntil } : {}),
         targets: [],
         aiSettings: {
             minRange: config.minRange ?? 10,
@@ -336,12 +392,21 @@ export function defineDirectionalShield(config: DirectionalShieldConfig): Abilit
         getTooltipText: config.getTooltipText,
         flavorText: config.flavorText,
 
-        getAbilityStates: createMovementPenaltyStates(movementPenalty, duration),
+        ...(config.clearMovementOnComplete !== undefined
+            ? { clearMovementOnComplete: config.clearMovementOnComplete }
+            : {}),
 
-        getBlockingArc: createDirectionalBlockingArc({ blockDuration: duration, halfArcRad }),
+        getAbilityStates: createMovementPenaltyStates(movementPenalty, blockEnd),
+
+        getBlockingArc: createDirectionalBlockingArc({
+            blockStart: windupDuration,
+            blockDuration: blockEnd,
+            halfArcRad,
+        }),
 
         renderActivePreview: createShieldActivePreview({
-            blockDuration: duration,
+            blockStart: windupDuration,
+            blockDuration: blockEnd,
             halfArcRad,
             innerOffset,
             thicknessPx,

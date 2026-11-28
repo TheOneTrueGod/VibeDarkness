@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AbilityState } from '../../../abilities/Ability';
+import { getWindupMovementMultiplier } from '../../../abilities/windupMovement';
 import { isAbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { EventBus } from '../../../game/EventBus';
 import { Unit } from '../../../game/units/Unit';
@@ -187,10 +187,9 @@ function castAt(caster: Unit, flung: Unit, engine: EngineContext): void {
 describe('ForcePushAbility', () => {
     it('slows the caster until the cast ends', () => {
         const end = Math.max(...ForcePushAbility.abilityTimings.filter(isAbilityTimingInterval).map((t) => t.end));
-        const slowed = [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: GRAVITY_CAST_MOVE_MULT } }];
-        expect(ForcePushAbility.getAbilityStates(0)).toEqual(slowed);
-        expect(ForcePushAbility.getAbilityStates(end - 0.001)).toEqual(slowed);
-        expect(ForcePushAbility.getAbilityStates(end)).toEqual([]);
+        expect(getWindupMovementMultiplier(ForcePushAbility, 0)).toBe(GRAVITY_CAST_MOVE_MULT);
+        expect(getWindupMovementMultiplier(ForcePushAbility, end - 0.001)).toBe(GRAVITY_CAST_MOVE_MULT);
+        expect(getWindupMovementMultiplier(ForcePushAbility, end)).toBe(1);
     });
 
     it('refills every use at round start', () => {

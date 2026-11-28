@@ -22,6 +22,23 @@ Declarative cast timing, targeting, hitboxes, and reusable cast behaviours for M
 | `echo/` | Echo N: an ability also happens at the N closest dropped weapons of the caster (any kind), then destroys them. Burst echoes via `MeleeAttack.withEcho`, sweeps via `ArcSweep`'s `echo`; `defineThrownWeapon` and `defineConeStrike` take an `echo` config. Tooltip line `{Echo 2}` has a glossary card. |
 | `keywords/` | Reusable ability keywords (`bright`, `knockback`, `devourLight`), registry, and cast-time runner. See `keywords/AGENTS.md`. |
 
+## Windup movement
+
+How fast the caster may walk during the windup is a def field, `windupMovement` (`windupMovement.ts`), read in one place, `getUnitEffectiveSpeed`. Do not hand-roll a `MOVEMENT_PENALTY` state in `getAbilityStates` for a plain "slower until T" windup.
+
+| Preset | Speed | Shown to players |
+|--------|-------|------------------|
+| `stopped` | 0% | hidden |
+| `heavy` | 25% | hidden |
+| `medium` (default) | 50% | hidden |
+| `light` | 75% | hidden |
+| `swift` | 100% | `{Swift}` keyword, added by `getDerivedAbilityTooltipLines` |
+
+- The window is `[0, windupMovementUntil ?? prefireTime)` of cast elapsed time. No window (`prefireTime` 0 and no `windupMovementUntil`) means no effect and no Swift line.
+- Custom `MOVEMENT_PENALTY` states still work (block-hold penalties, combo cooldowns); the lowest multiplier wins.
+- `defineAbility`'s deprecated `movementLock: { until }` maps to `stopped` + `windupMovementUntil`; `AbilityBase` subclasses default to `stopped`.
+- Archetype configs pass `windupMovement` / `windupMovementUntil` straight through.
+
 ## Per-cast ability modes
 
 - `abilityModes` (`AbilityModesConfig` in `Ability.ts`) declares per-cast modes. Cards with modes show an always-visible `AbilityModeStrip` under the card (card shrinks so card + gap + strip = `ABILITY_SLOT_HEIGHT_PX`); `toggleStyle: 'segmentedAbove'` (Wait) is separate.
@@ -59,6 +76,7 @@ An ability with `swapConfig` starts hidden (`runtime.active === false`) and, whe
 
 ## Select gate and `validatePick`
 
+- A sustained behaviour window that enters and exits on the same tick gets one call with both `isFirstTick` and `isLastTick` set, so `Instant` still fires. The tick after a select gate also covers the rest of the gate tick, so a short window right after a gate (Collapse's 0.02s release) can enter and exit together.
 - A select with `start > 0` that begins inside a tick splits that tick. The cast is processed up to the start, and `processedElapsed` and `pendingSelectGate` are saved. The select enters on the next tick, and the ITS lookahead pauses before that tick. That tick force-enters the select even if it has already ended (`selectGateDeferredIds`), so a one-tick select is fine. The decision depends only on timing structure, so preview and committed runs match. Start-0 selects are not gated (`findSelectGateSplit` in `game/interaction/selectTargetLookahead.ts`), so a start-0 select still needs two ticks.
 - Snapping to cooldown clears the gate fields. Any new path that rewrites `active.startTime` must clear them too.
 - `validatePick` is checked in three places. The preview draws `renderInvalidPreview` (grey, with a cross) instead of the normal telegraph. AI `buildAiSelectTargets` returns `valid: false`, so the plan is dropped. When a select enters, a rejected pick fizzles the cast.
@@ -76,7 +94,6 @@ An ability with `swapConfig` starts hidden (`runtime.active === false`) and, whe
 - `withCollidesWithTerrain([TerrainType.Rock])` (`Projectile.collidesWithTerrain`, serialized) stops the projectile at any listed terrain type, using the same per-pixel sampling and expiry path as `stopsAtWalls`, but independent of `blocksProjectiles`. Use it to opt an ability into colliding with specific terrain (Slime Shot collides with Rock). Stonephase still traverses Rock.
 - Stonephase has priority. It traverses Rock, so the projectile keeps flying through rock, and `stopsAtWalls` stops it at the first obstruction that no modifier traverses. Stonephase is granted only to Knock (0531) today.
 - Structures (`UnitTag.Structure`, e.g. nests) cannot be pushed out of rock raised on their tile. `tickWallUnstick` calls `resolveStructureInTerrain` (`game/units/unitWallUnstick.ts`): the rock is destroyed (`TerrainManager.destroyRock`, leaving rubble) and the structure takes its def-level `terrainCrushDamage` once (default `DEFAULT_STRUCTURE_TERRAIN_CRUSH_DAMAGE` = 10 in `unitDef.ts`). Non-rock walls are left alone and deal no damage.
-- A sustained behaviour window that enters and exits on the same tick gets one call with both `isFirstTick` and `isLastTick` set, so `Instant` still fires. The tick after a select gate also covers the rest of the gate tick, so a short window right after a gate (Collapse's 0.02s release) can enter and exit together.
 - Knockback that starts inside a wall escapes it (`updateUnitKnockback` in `game/units/unitKnockback.ts`). While a tick's segment starts inside a wall, the unit moves the full segment without terrain collision and the knockback stays alive. Collision resumes once the unit is on passable ground. A knockback that ends inside the wall leaves the unit there for `tickWallUnstick`. The push must be long enough to clear the tile: from a tile centre that is half a tile. Dashes, lunges, nudges and Lifted still cannot start moving from inside a wall (`computeForcedDisplacement` returns zero).
 
 ## Visuals at a pause plane (`pauseBehaviour`)

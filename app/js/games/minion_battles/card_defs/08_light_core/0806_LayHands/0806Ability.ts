@@ -161,7 +161,8 @@ const base = defineMeleeStrike({
     windupDuration: LAY_HANDS_WINDUP,
     activeDuration: LAY_HANDS_ACTIVE,
     cooldownDuration: LAY_HANDS_COOLDOWN,
-    movementLockUntil: LAY_HANDS_WINDUP + LAY_HANDS_ACTIVE,
+    windupMovement: 'stopped',
+    windupMovementUntil: LAY_HANDS_WINDUP + LAY_HANDS_ACTIVE,
     lunge: { distance: LAY_HANDS_LUNGE_DISTANCE },
     aiMaxRange: LAY_HANDS_RANGE + LAY_HANDS_LUNGE_DISTANCE,
 

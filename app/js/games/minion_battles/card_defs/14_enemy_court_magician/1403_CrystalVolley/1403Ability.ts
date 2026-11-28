@@ -92,6 +92,7 @@ export const CrystalVolleyAbility_1403: AbilityStatic = defineAbility({
     rechargeTurns: 1,
     maxUses: 2,
     prefireTime: CRYSTAL_VOLLEY_POINT_SEC,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'point', start: 0, end: CRYSTAL_VOLLEY_POINT_SEC, abilityPhase: AbilityPhase.Windup },
         {

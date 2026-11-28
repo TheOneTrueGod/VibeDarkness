@@ -162,6 +162,7 @@ export const ChainLightningAbility_1303 = defineAbility({
     rechargeTurns: 1,
     maxUses: CHAIN_LIGHTNING_MAX_USES,
     prefireTime: CHAIN_LIGHTNING_WINDUP,
+    windupMovement: 'swift',
     aiSettings: { minRange: 0, maxRange: CHAIN_LIGHTNING_RANGE },
     clearMovementOnComplete: true,
     abilityTimings: [

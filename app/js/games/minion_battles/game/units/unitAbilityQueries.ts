@@ -5,6 +5,7 @@ import type { TerrainLayerManager } from '../TerrainLayerManager';
 import type { TerrainManager } from '../../terrain/TerrainManager';
 import { getAbility } from '../../abilities/AbilityRegistry';
 import { AbilityState, getAbilityResourceCosts, type AbilityStatic } from '../../abilities/Ability';
+import { getWindupMovementMultiplier } from '../../abilities/windupMovement';
 import { canUseAbilityNow, unitAbilityHasTag } from '../../abilities/abilityUses';
 import type { ActiveAbility } from '../types';
 import { getLivingPetsOfUnit } from './petHelpers';
@@ -39,6 +40,8 @@ export function getUnitEffectiveSpeed(unit: Unit, gameTime: number): number {
             );
             if (phase === AbilityPhase.Windup || phase === AbilityPhase.Active) return 0;
         }
+        // The windup preset (`windupMovement`); custom MOVEMENT_PENALTY states below still apply, lowest wins.
+        lowestPenalty = Math.min(lowestPenalty, getWindupMovementMultiplier(ability, currentTime));
         const states =
             ability.getAbilityStatesForActive?.(currentTime, active) ??
             ability.getAbilityStates(currentTime);

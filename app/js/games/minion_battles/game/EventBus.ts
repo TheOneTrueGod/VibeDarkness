@@ -50,7 +50,8 @@ export type GameEventType =
     | 'world_pace_changed'
     | 'fused_body_telegraph_started'
     | 'fused_body_reaction_frame'
-    | 'special_tile_activated';
+    | 'special_tile_activated'
+    | 'tile_darkness_changed';
 
 /** Optional combat VFX hint — does not change damage rules. */
 export const DAMAGE_VISUAL_KIND_DAYLIGHT = 'daylight' as const;
@@ -423,6 +424,17 @@ export interface SpecialTileActivatedEvent {
     row: number;
 }
 
+export interface TileDarknessChangedEvent {
+    col: number;
+    row: number;
+    /** Darkness added by this change. */
+    amount: number;
+    /** New total darkness on the tile. */
+    total: number;
+    unitId?: string;
+    abilityId?: string;
+}
+
 export type GameEventDataMap = {
     damage_taken: DamageTakenEvent;
     unit_healed: UnitHealedEvent;
@@ -465,6 +477,7 @@ export type GameEventDataMap = {
     /** A Reactable fused body's reaction frame opened (`reactionLeadSeconds` before the burst). */
     fused_body_reaction_frame: FusedBodyTelegraphStartedEvent;
     special_tile_activated: SpecialTileActivatedEvent;
+    tile_darkness_changed: TileDarknessChangedEvent;
 };
 
 type EventCallback<T extends GameEventType> = (data: GameEventDataMap[T]) => void;

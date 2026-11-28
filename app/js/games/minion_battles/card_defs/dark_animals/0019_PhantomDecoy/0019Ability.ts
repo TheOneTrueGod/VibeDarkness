@@ -136,6 +136,7 @@ export const PhantomDecoyAbility: AbilityStatic = defineAbility({
     maxUses: 1,
     recoveries: RECOVERIES,
     prefireTime: PHANTOM_DECOY_WINDUP,
+    windupMovement: 'swift',
     abilityTimings: withJuggernautBeforeCooldown([
         {
             id: 'conjure',

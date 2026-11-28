@@ -231,7 +231,7 @@ export const BramblePatchStrikeAbility_0706: AbilityStatic = defineAbility({
     durationJitterInSeconds: DURATION_JITTER_IN_SECONDS,
     prefireTime: WINDUP,
     // Full root for the windup so the pet cannot walk out of the slam telegraph.
-    movementLock: { until: WINDUP },
+    windupMovement: 'stopped',
     // No aiSettings — only commanded via 0707.
     targets: [],
     abilityTimings: ABILITY_TIMINGS,

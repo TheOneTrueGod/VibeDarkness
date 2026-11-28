@@ -33,6 +33,8 @@ import {
     resolveCharacterLoadout,
 } from '../../character_defs/characterLoadout';
 
+import { spawnCarriedLightsFromEquipment } from '../../game/lightSources/carriedLight';
+
 /** Ability id that does not resolve in the registry: movement-only orders still apply `movePath`. */
 export const MOVE_ONLY_ABILITY_ID = '__move_only__';
 
@@ -244,6 +246,7 @@ export function placePlayerFromLoadout(
     });
     // Item passives (round-start recovery charges), as BaseMissionDef copies them onto the unit.
     player.roundStartRecoveryCharges = collectRoundStartRecoveryCharges(loadout.battleEquipmentIds);
+    spawnCarriedLightsFromEquipment(engine, player, loadout.battleEquipmentIds);
     attachResourcesFromEquipment(loadout.battleEquipmentIds, player, engine.eventBus);
     player.weaponAbilityIds = loadout.weaponAbilityIds.filter((id) => player.abilities.includes(id));
     applyLockedAbilityModes(player, loadout);

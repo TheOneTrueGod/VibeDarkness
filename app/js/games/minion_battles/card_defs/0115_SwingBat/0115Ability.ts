@@ -10,8 +10,7 @@
  *   0.30â€“1.65  cooldown
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, AbilityStateEntry, IAbilityPreviewGraphics } from '../../abilities/Ability';
-import { AbilityState } from '../../abilities/Ability';
+import type { AbilityRecoveryRule, AbilityStatic, IAbilityPreviewGraphics } from '../../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../../abilities/abilityTimings';
 import { CastBehaviours } from '../../abilities/CastBehaviours';
 import type { Unit } from '../../game/units/Unit';
@@ -151,6 +150,10 @@ export const SwingBatAbility_0115: AbilityStatic = {
     maxUses: SWING_BAT_MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: SWING_BAT_WINDUP_END,
+    windupMovement: 'stopped',
+    getAbilityStates(): [] {
+        return [];
+    },
     abilityTimings: ABILITY_TIMINGS,
     targets: [],
     aiSettings: { minRange: BASE_MIN_RANGE, maxRange: SWING_BAT_HITBOX.maxRange + DEFAULT_MELEE_LUNGE },
@@ -171,13 +174,6 @@ export const SwingBatAbility_0115: AbilityStatic = {
 
     getRange(_caster: Unit): { minRange: number; maxRange: number } {
         return { minRange: BASE_MIN_RANGE, maxRange: SWING_BAT_HITBOX.maxRange + DEFAULT_MELEE_LUNGE };
-    },
-
-    getAbilityStates(currentTime: number): AbilityStateEntry[] {
-        if (currentTime < SWING_BAT_WINDUP_END) {
-            return [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: 0 } }];
-        }
-        return [];
     },
 
     beginActiveCast(engine: unknown, caster: Unit, targets: ResolvedTarget[], active: ActiveAbility): void {

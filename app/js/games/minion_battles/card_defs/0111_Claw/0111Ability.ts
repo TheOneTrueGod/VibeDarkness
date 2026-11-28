@@ -50,6 +50,7 @@ export const ClawAbility: AbilityStatic = {
 	rechargeTurns: 0,
 	maxUses: MAX_USES,
 	prefireTime: CLAW_DURATION,
+	windupMovement: 'swift',
 	abilityTimings: [
 		{
 			id: 'active',

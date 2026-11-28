@@ -55,6 +55,7 @@ export const SMGAbility: AbilityStatic = defineGunAbility({
     shotSpacing: (LAST_SHOT_TIME - FIRST_SHOT_TIME) / (NUM_SHOTS - 1),
     targetLabel: 'Spray direction',
     prefireTime: FIRST_SHOT_TIME,
+    windupMovement: 'swift',
     cooldownDuration: COOLDOWN_TIME,
     getTooltipText(gameState?: unknown): string[] {
         return formatTooltipLegacyLines(

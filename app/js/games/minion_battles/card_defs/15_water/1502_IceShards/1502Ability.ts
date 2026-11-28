@@ -122,6 +122,7 @@ export const IceShardsAbility_1502 = defineAbility({
     maxUses: ICE_SHARDS_MAX_USES,
     recoveries: BloodShardAbility_0304.recoveries,
     prefireTime: ICE_SHARDS_PACING.firstThrow,
+    windupMovement: 'heavy',
     aiSettings: { minRange: 0, maxRange: ICE_SHARDS_RANGE },
     abilityTimings: buildIceShardsTimings(false),
     getAbilityTimings(caster, gameState) {

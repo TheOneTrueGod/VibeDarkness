@@ -134,6 +134,7 @@ const _base: AbilityStatic = defineAbility({
     maxUses: MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: PREFIRE_TIME,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'draw', start: 0, end: LOCK_TIME, abilityPhase: AbilityPhase.Windup },
         {

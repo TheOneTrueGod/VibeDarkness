@@ -59,6 +59,7 @@ export const ChargingPunchAbility = defineMeleeStrike({
     range: MAX_RANGE,
     thickness: LINE_THICKNESS,
     impactType: 'punch',
+    windupMovement: 'stopped',
     windupDuration: 0.15,
     activeDuration: 0.1,
     cooldownDuration: 1.15,

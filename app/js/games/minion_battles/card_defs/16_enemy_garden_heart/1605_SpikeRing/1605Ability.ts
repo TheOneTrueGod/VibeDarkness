@@ -70,6 +70,7 @@ export const SpikeRingAbility_1605: AbilityStatic = defineAbility({
     resourceCost: null,
     rechargeTurns: 0,
     prefireTime: SPIKE_RING_WINDUP_SEC,
+    windupMovement: 'swift',
     abilityTimings: [
         {
             id: 'swell',

@@ -684,6 +684,25 @@ export class GameEngine implements EngineContext {
         return this.lighting.getDominantLightType(col, row);
     }
 
+    addTileDarkness(col: number, row: number, amount: number, source?: { unitId?: string; abilityId?: string }): void {
+        if (!(amount > 0)) return;
+        const grid = this.terrainManager?.grid;
+        if (grid && (col < 0 || row < 0 || col >= grid.width || row >= grid.height)) return;
+        const total = this.state.tileDarkness.add(col, row, amount);
+        this.eventBus.emit('tile_darkness_changed', {
+            col,
+            row,
+            amount,
+            total,
+            ...(source?.unitId !== undefined ? { unitId: source.unitId } : {}),
+            ...(source?.abilityId !== undefined ? { abilityId: source.abilityId } : {}),
+        });
+    }
+
+    getTileDarkness(col: number, row: number): number {
+        return this.state.tileDarkness.get(col, row);
+    }
+
     setOnEmitMessage(cb: (text: string, npcId?: string) => void): void {
         this.state.levelEventManager.setOnEmitMessage(cb);
         this.state.objectiveManager.setOnEmitMessage(cb);

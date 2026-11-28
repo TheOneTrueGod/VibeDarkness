@@ -189,6 +189,8 @@ export interface SerializedGameState {
     lightSources?: Record<string, unknown>[];
     /** Stored per-tile light levels (quadrant-organized; legacy `q` or channels-v1). */
     lightTileGrid?: LightTileGridJSON | null;
+    /** Per-tile light absorption (omitted when empty; missing = none). */
+    tileDarkness?: { col: number; row: number; amount: number }[];
     /** Ground/air terrain effect overlays (bramble, etc.). Legacy rock floor effects migrate on load. */
     terrainEffects?: Record<string, unknown>[];
     /** Sparse authoritative floor tile overrides (rock damage, rubble, summoned rock). */

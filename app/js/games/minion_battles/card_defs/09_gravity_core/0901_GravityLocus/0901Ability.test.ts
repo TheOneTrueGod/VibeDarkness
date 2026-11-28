@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AbilityState } from '../../../abilities/Ability';
+import { getWindupMovementMultiplier } from '../../../abilities/windupMovement';
 import { isAbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { EventBus } from '../../../game/EventBus';
 import { Unit } from '../../../game/units/Unit';
@@ -120,10 +120,9 @@ function advanceSimulation(
 describe('GravityLocusAbility', () => {
     it('slows the caster until the cast ends', () => {
         const end = Math.max(...GravityLocusAbility.abilityTimings.filter(isAbilityTimingInterval).map((t) => t.end));
-        const slowed = [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: GRAVITY_CAST_MOVE_MULT } }];
-        expect(GravityLocusAbility.getAbilityStates(0)).toEqual(slowed);
-        expect(GravityLocusAbility.getAbilityStates(end - 0.001)).toEqual(slowed);
-        expect(GravityLocusAbility.getAbilityStates(end)).toEqual([]);
+        expect(getWindupMovementMultiplier(GravityLocusAbility, 0)).toBe(GRAVITY_CAST_MOVE_MULT);
+        expect(getWindupMovementMultiplier(GravityLocusAbility, end - 0.001)).toBe(GRAVITY_CAST_MOVE_MULT);
+        expect(getWindupMovementMultiplier(GravityLocusAbility, end)).toBe(1);
     });
 
     it('defaults to pull mode when abilityMode is omitted', () => {

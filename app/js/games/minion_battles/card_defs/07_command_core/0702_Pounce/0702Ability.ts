@@ -8,8 +8,7 @@
  * lands: each strike goes through whichever enemy is nearest that spot (one per strike), or through thin air.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, AbilityStateEntry, IAbilityPreviewGraphics } from '../../../abilities/Ability';
-import { AbilityState } from '../../../abilities/Ability';
+import type { AbilityRecoveryRule, AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { DashBehaviour } from '../../../abilities/CastBehaviours/DashBehaviour';
 import type { CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
@@ -135,6 +134,10 @@ export const PounceAbility: AbilityStatic = {
     maxUses: 1,
     recoveries: RECOVERIES,
     prefireTime: WINDUP_TIME,
+    windupMovement: 'stopped',
+    getAbilityStates(): [] {
+        return [];
+    },
     // No aiSettings — AI never auto-queues Pounce; only Sic 'em (0704) triggers it.
     targets: [],
     abilityTimings: ABILITY_TIMINGS,
@@ -145,13 +148,6 @@ export const PounceAbility: AbilityStatic = {
             TOOLTIP_BINDINGS,
             resolveTooltipContext(gameState, { ability: { id: CARD_ID } }),
         );
-    },
-
-    getAbilityStates(currentTime: number): AbilityStateEntry[] {
-        if (currentTime < WINDUP_TIME) {
-            return [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: 0 } }];
-        }
-        return [];
     },
 
     beginActiveCast(

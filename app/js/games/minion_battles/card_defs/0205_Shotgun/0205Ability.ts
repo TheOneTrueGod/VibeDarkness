@@ -60,6 +60,7 @@ export const ShotgunAbility: AbilityStatic = defineGunAbility({
     pelletSpeedVariation: { min: 0.9, max: 1.1 },
     targetLabel: 'Blast direction',
     prefireTime: SHOT_TIME,
+    windupMovement: 'swift',
     cooldownDuration: COOLDOWN_TIME,
     getTooltipText(gameState?: unknown): string[] {
         return formatTooltipLegacyLines(

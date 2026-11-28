@@ -115,6 +115,7 @@ export const ThornFansAbility_1601: AbilityStatic = defineAbility({
     resourceCost: null,
     rechargeTurns: 0,
     prefireTime: THORN_AIM_SEC,
+    windupMovement: 'swift',
     abilityTimings: timingsFor(THORN_FAN_COUNT),
     getAbilityTimings: (_caster, gameState) => timingsFor(thornFanWaves(gameState)),
     targets: [{ type: 'pixel', label: 'Target' }] as TargetDef[],

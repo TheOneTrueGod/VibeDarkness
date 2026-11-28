@@ -216,6 +216,7 @@ export const DisplacementStrikePetAbility: AbilityStatic = defineAbility({
     maxUses: 1,
     recoveries: RECOVERIES,
     prefireTime: STRIKE_START,
+    windupMovement: 'swift',
     // No aiSettings: only the Displacement Strike card (0715) makes the spirit cast this.
     targets: [{ type: 'unit', label: 'Target' }] as TargetDef[],
     abilityTimings: ABILITY_TIMINGS,

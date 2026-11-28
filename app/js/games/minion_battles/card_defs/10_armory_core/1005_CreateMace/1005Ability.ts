@@ -41,6 +41,7 @@ export const CreateMaceAbility_1005 = defineConjure({
     recoveries: ARMORY_CREATE_RECOVERIES,
     duration: CREATE_SWORD_CAST_DURATION,
     moveMult: CREATE_SWORD_MOVE_MULT,
+    windupMovement: 'medium',
     orbit: ARMORY_CONJURE_ORBIT,
     getTooltipText(gameState?: unknown): string[] {
         return formatTooltipLegacyLines(

@@ -79,6 +79,7 @@ export const StaticStepAbility_1302 = defineAbility({
     rechargeTurns: 1,
     maxUses: STATIC_STEP_MAX_USES,
     prefireTime: STATIC_STEP_DURATION,
+    windupMovement: 'swift',
     aiSettings: { minRange: 0, maxRange: STATIC_STEP_DISTANCE },
     abilityTimings: [
         {

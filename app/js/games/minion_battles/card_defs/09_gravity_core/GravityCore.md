@@ -31,7 +31,7 @@ Force Push, Gravity Locus, and Lift share the same **Ability Mode** toggle (`'pu
 | Theme | Role in Gravity Core |
 |--------|----------------------|
 | **Grazing resource** | Proximity to enemy units and projectiles fills **gravity** continuously; projectiles pay out more than units. Constants in `gravityConstants.ts`; logic in `resources/Gravity.ts` via `Resource.onTick`. |
-| **Casting slow** | Force Push, Gravity Locus, Lift, and Gravity Shield move at `GRAVITY_CAST_MOVE_MULT` (0.3) until the cast's cooldown ends. The locus field and a Lift hang continue after that window. |
+| **Casting slow** | Force Push, Gravity Locus, Lift, and Gravity Shield move at `GRAVITY_CAST_MOVE_MULT` (0.25, the `heavy` windup preset) until the cast's cooldown ends. The locus field and a Lift hang continue after that window. |
 | **Ability Mode** | Per-cast Push ↔ Pull on abilities that declare `abilityModes`. Behaviours read mode from the **order/active ability**, never live UI state — deterministic for multiplayer replay. |
 | **Nudge** | Subtle reposition via `applyNudgeToUnit` — **not CC**: no path clear, no ability interrupt, no CC-armour gate. Visual: faint `NudgeArrowEffectDef`, **no trail**. |
 | **Repulse (Gravity Locus upgrade)** | With the `GravityRepulse` tag active, the field radius starts small and widens outward over its (shortened) lifetime — a growing ring — then `GravityLocusFieldBuff.onBeforeExpire` detonates: flat damage + knockback (tier from research) for every enemy still inside the original radius, plus a violet ring `Explosion` effect. |

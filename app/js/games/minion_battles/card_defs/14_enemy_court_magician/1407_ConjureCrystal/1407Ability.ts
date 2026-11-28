@@ -49,6 +49,7 @@ export const ConjureCrystalAbility_1407: AbilityStatic = defineAbility({
     rechargeTurns: 1,
     maxUses: 1,
     prefireTime: CONJURE_CRYSTAL_GATHER_SEC,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'gather', start: 0, end: CONJURE_CRYSTAL_GATHER_SEC, abilityPhase: AbilityPhase.Windup },
         {

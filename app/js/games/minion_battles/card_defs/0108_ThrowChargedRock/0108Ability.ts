@@ -156,6 +156,7 @@ export const ThrowChargedRock: AbilityStatic = {
     maxUses: MAX_USES,
     // No recovery rules: uses refill each round (default), with no Light Charge cost.
     prefireTime: ROCK_THROW_PROFILE.prefireTime,
+    windupMovement: 'heavy',
     abilityTimings: THROW_CHARGED_ROCK_BASE_TIMINGS,
     getAbilityTimings(caster, gameState) {
         const research = getCrystalRocksResearch(gameState as AbilityEngineContext | undefined, caster);

@@ -178,6 +178,7 @@ export const BurstAbility_0302 = defineAbility({
     maxUses: BURST_MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: WINDUP_DURATION,
+    windupMovement: 'swift',
     aiSettings: { minRange: 0, maxRange: RANGE },
     abilityTimings: [
         {

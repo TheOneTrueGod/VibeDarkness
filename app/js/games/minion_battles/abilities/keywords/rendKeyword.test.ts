@@ -21,7 +21,7 @@ describe('rend keyword', () => {
             {
                 title: 'Bright 3',
                 description:
-                    'Creates a light of brightness {4} here. It loses {1} brightness at the end of each round.',
+                    'Creates a light of brightness {3} here. It stays at full strength for {1} round, then fades out over {1} more round.',
             },
         ]);
     });

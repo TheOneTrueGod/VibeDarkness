@@ -36,6 +36,7 @@ export const BlinkAbility_1405: AbilityStatic = defineAbility({
     rechargeTurns: 1,
     maxUses: 3,
     prefireTime: BLINK_SHIMMER_SEC,
+    windupMovement: 'swift',
     abilityTimings: [
         {
             id: 'shimmer',

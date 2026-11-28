@@ -66,6 +66,7 @@ export const AnchoredTremor: AbilityStatic = {
     resourceCost: null, // TODO: Earth Core resonance cost pending balance pass.
     rechargeTurns: 1,
     prefireTime: ACTIVE_START,
+    windupMovement: 'swift',
     abilityTimings: TIMINGS,
     targets: [],
     aiSettings: { minRange: 0, maxRange: 260 },

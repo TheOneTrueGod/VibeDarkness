@@ -8,6 +8,7 @@
 
 import type { PassiveBonuses } from '../../../researchTrees/types';
 import type { TargetDef } from './targeting';
+import type { WindupMovementPreset } from './windupMovement';
 import type { ResolvedTarget } from '../game/types';
 import type { ActiveAbility } from '../game/types';
 import type { Unit } from '../game/units/Unit';
@@ -553,13 +554,20 @@ export interface AbilityStatic {
      * Time in seconds before the ability's main effect typically fires (windup / telegraph end).
      * Cast behaviours (`castBehaviours` on `abilityTimings` intervals) do the work; use this (or interval
      * ids from `abilityTimings`) for threshold checks. `AbilityBase` also uses it for the
-     * default movement penalty until `prefireTime` elapses unless `getAbilityStates` is overridden.
+     * default windup movement (`windupMovement`, medium unless set) until `prefireTime` elapses.
      * Use `0` when the main effect is immediate.
      *
      * Cast **duration** and removal of the active ability entry come from `abilityTimings`
      * (`getTotalAbilityDuration` = `max(end)`), not from `prefireTime` alone.
      */
     readonly prefireTime: number;
+    /**
+     * How fast the caster may walk during the windup (see `windupMovement.ts`); omitted = `medium`.
+     * Read in `getUnitEffectiveSpeed`; prefer this over a custom `getAbilityStates` penalty.
+     */
+    readonly windupMovement?: WindupMovementPreset;
+    /** End of the windup movement window in cast seconds; omitted = `prefireTime`. */
+    readonly windupMovementUntil?: number;
     /**
      * `abilityTimings` interval `id` after which windup target-tracking stops ("fires").
      * When set, tracking mechanics that would otherwise cut off at `prefireTime` (e.g. the

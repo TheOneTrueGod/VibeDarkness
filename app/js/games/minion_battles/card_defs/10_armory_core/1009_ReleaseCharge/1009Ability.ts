@@ -58,6 +58,7 @@ export const ReleaseChargeAbility_1009: AbilityStatic = {
     range: CONE_OF_LIGHT_RANGE,
     halfAngleRad: CONE_OF_LIGHT_HALF_ANGLE_RAD,
     damage: RELEASE_CHARGE_DAMAGE,
+    windupMovement: 'swift',
     echo: { ...ARMORY_ECHO, radius: RELEASE_CHARGE_ECHO_RADIUS },
     maxTargets: CONE_OF_LIGHT_MAX_TARGETS,
     stunSeconds: CONE_OF_LIGHT_STUN_SECONDS,

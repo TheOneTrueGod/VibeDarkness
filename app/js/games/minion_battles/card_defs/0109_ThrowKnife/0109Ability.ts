@@ -96,6 +96,7 @@ export const ThrowKnife: AbilityStatic = {
     maxUses: THROW_KNIFE_MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: 0.3,
+    windupMovement: 'heavy',
     abilityTimings: buildThrowBaseTimings({ launchBehaviour: knifeLaunchBehaviour() }),
     getAbilityTimings(caster, gameState) {
         const research = getCrystalRocksResearch(gameState as AbilityEngineContext | undefined, caster);

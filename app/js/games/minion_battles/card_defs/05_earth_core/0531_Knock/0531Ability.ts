@@ -29,6 +29,7 @@ export const KnockAbility = defineAbility({
     resourceCost: null, // TODO: Earth Core resonance cost pending balance pass.
     rechargeTurns: 1,
     prefireTime: 0.25,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'windup',   start: 0,    end: 0.25, abilityPhase: AbilityPhase.Windup },
         {

@@ -121,7 +121,7 @@ export const ChargeMaceAbility_1006 = defineAbility({
     abilityTimings: ABILITY_TIMINGS,
     aiSettings: { minRange: 0, maxRange: SWING_BAT_HITBOX.maxRange + DEFAULT_MELEE_LUNGE },
     lunge: { distance: DEFAULT_MELEE_LUNGE },
-    movementLock: { until: SWING_BAT_WINDUP_END },
+    windupMovement: 'stopped',
     abilityModes: heldWeaponAbilityModes({
         releaseAbilityId: WHIRL_ABILITY_ID,
         strikeLabel: 'Mace',

@@ -283,6 +283,7 @@ export const CollapseAbility = defineAbility({
     // All uses return each round (recovery is clamped to maxUses).
     recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: COLLAPSE_MAX_USES }],
     prefireTime: COLLAPSE_PREFIRE_TIME,
+    windupMovement: 'swift',
     abilityTimings: [
         {
             id: 'windup',

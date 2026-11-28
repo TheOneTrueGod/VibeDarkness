@@ -41,6 +41,7 @@ export const RunnerVineAbility_1604: AbilityStatic = defineAbility({
     rechargeTurns: 1,
     maxUses: 1,
     prefireTime: RUNNER_VINE_WINDUP_SEC,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'windup', start: 0, end: RUNNER_VINE_WINDUP_SEC, abilityPhase: AbilityPhase.Windup },
         {

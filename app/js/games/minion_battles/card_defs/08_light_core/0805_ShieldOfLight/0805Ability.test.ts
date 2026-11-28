@@ -1,4 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
+import { isAbilityTimingInterval } from '../../../abilities/abilityTimings';
+import { CORE_ITEM_IDS } from '../../../character_defs/items';
+import type { GameEngine } from '../../../game/GameEngine';
+import { FIXED_DT } from '../../../game/gameConstants';
+import { Projectile } from '../../../game/projectiles/Projectile';
+import type { ResolvedTarget } from '../../../game/types';
+import { CELL_SIZE } from '../../../terrain/TerrainGrid';
+import {
+    buildTinyBattleEngine,
+    placePlayerFromLoadout,
+    placeTargetDummy,
+    TINY_BATTLE_PLAYER_ID,
+} from '../../../testing/harness/buildTinyBattleEngine';
+import { LIGHT_NODE_CORE, LIGHT_NODE_SHIELD_OF_LIGHT, LIGHT_TREE_ID } from '../../../../../researchTrees/trees/light';
+import { LIGHT_BLAST_ABILITY_ID } from '../0801_LightBlast/0801Constants';
 import { EventBus } from '../../../game/EventBus';
 import { Unit } from '../../../game/units/Unit';
 import type { EngineContext } from '../../../game/EngineContext';
@@ -13,6 +28,8 @@ import { Light } from '../../../resources/Light';
 import type { TeamId } from '../../../game/teams';
 import { ROUND_DURATION } from '../../../game/gameConstants';
 import {
+    LIGHT_SHIELD_BLOCK_DURATION,
+    LIGHT_SHIELD_BLOCK_INTERRUPT_AT,
     LIGHT_SHIELD_DRAIN_DELAY_SECONDS,
     LIGHT_SHIELD_DRAIN_PER_SECOND,
     LIGHT_SHIELD_DURATION_ROUNDS,
@@ -29,6 +46,7 @@ import {
 import { ShieldOfLightAbility } from './0805Ability';
 
 const CARD_ID = SHIELD_OF_LIGHT_ABILITY_ID;
+const AIM: ResolvedTarget = { type: 'pixel', position: { x: 130, y: 100 } };
 const TICK_DT = 0.01;
 const ACTIVE_TICK_ADVANCE = LIGHT_SHIELD_PREFIRE_TIME + 0.02;
 const DARK_CREATURE_CHARACTER_ID = 'slime';
@@ -121,7 +139,7 @@ describe('ShieldOfLightAbility', () => {
         const caster = makeCaster(LIGHT_SHIELD_LIGHT_COST + 1);
         const engine = makeEngine([caster]);
 
-        executeUnitAbility(caster, ShieldOfLightAbility, [], engine);
+        executeUnitAbility(caster, ShieldOfLightAbility, [AIM], engine);
         advanceSimulation([caster], engine, ACTIVE_TICK_ADVANCE);
 
         const shield = casterShield(caster);
@@ -147,7 +165,7 @@ describe('ShieldOfLightAbility', () => {
         const caster = makeCaster(LIGHT_SHIELD_LIGHT_COST + 1);
         const engine = makeEngine([caster]);
 
-        executeUnitAbility(caster, ShieldOfLightAbility, [], engine);
+        executeUnitAbility(caster, ShieldOfLightAbility, [AIM], engine);
         advanceSimulation([caster], engine, ACTIVE_TICK_ADVANCE);
         expect(casterShield(caster)?.remainingHp).toBeCloseTo(LIGHT_SHIELD_HP, 1);
 
@@ -166,7 +184,7 @@ describe('ShieldOfLightAbility', () => {
         const caster = makeCaster(LIGHT_SHIELD_LIGHT_COST + 1);
         const engine = makeEngine([caster]);
 
-        executeUnitAbility(caster, ShieldOfLightAbility, [], engine);
+        executeUnitAbility(caster, ShieldOfLightAbility, [AIM], engine);
         advanceSimulation(
             [caster],
             engine,
@@ -216,7 +234,7 @@ describe('ShieldOfLightAbility', () => {
         const darkHpBefore = dark.hp;
         const beastHpBefore = beast.hp;
 
-        executeUnitAbility(caster, ShieldOfLightAbility, [], engine);
+        executeUnitAbility(caster, ShieldOfLightAbility, [AIM], engine);
         advanceSimulation([caster, dark, beast], engine, ACTIVE_TICK_ADVANCE);
 
         expect(dark.hp).toBe(darkHpBefore - LIGHT_SHIELD_FLARE_DAMAGE);
@@ -227,4 +245,101 @@ describe('ShieldOfLightAbility', () => {
         expect(casterShield(caster)?.theme).toBe('light');
     });
 
+});
+
+const PLAYER = { x: 200, y: 200 };
+const AIM_RIGHT: ResolvedTarget = { type: 'pixel', position: { x: PLAYER.x + 80, y: PLAYER.y } };
+
+function blockBattle(): { engine: GameEngine; player: Unit } {
+    const engine = buildTinyBattleEngine({ gridW: 20, gridH: 20, localPlayerId: TINY_BATTLE_PLAYER_ID });
+    const { player } = placePlayerFromLoadout(engine, {
+        playerId: TINY_BATTLE_PLAYER_ID,
+        world: PLAYER,
+        equipment: [CORE_ITEM_IDS.LightCore],
+        researchTrees: { [LIGHT_TREE_ID]: [LIGHT_NODE_CORE, LIGHT_NODE_SHIELD_OF_LIGHT] },
+    });
+    player.getResource('light')?.add(10);
+    engine.waitingForOrders = null;
+    engine.isPaused = false;
+    return { engine, player };
+}
+
+function stepSeconds(engine: GameEngine, seconds: number): void {
+    const ticks = Math.ceil(seconds / FIXED_DT) + 1;
+    for (let i = 0; i < ticks; i++) {
+        engine.waitingForOrders = null;
+        (engine as unknown as { fixedUpdate(dt: number): void }).fixedUpdate(FIXED_DT);
+    }
+}
+
+function fireRock(engine: GameEngine, fromX: number, towardX: number): void {
+    engine.addProjectile(new Projectile({
+        x: fromX,
+        y: PLAYER.y,
+        velocityX: towardX < fromX ? -400 : 400,
+        velocityY: 0,
+        damage: 5,
+        sourceTeamId: 'enemy' as TeamId,
+        sourceUnitId: 'attacker',
+        sourceAbilityId: 'throw_rock',
+        maxDistance: CELL_SIZE * 4,
+    }));
+}
+
+describe('Shield of Light directional block', () => {
+    it('windup carries the aim, then a block with a break-off at half way', () => {
+        const intervals = ShieldOfLightAbility.abilityTimings.filter(isAbilityTimingInterval);
+        const windup = intervals.find((it) => it.id === 'windup')!;
+        const block = intervals.find((it) => it.id === 'juggernaut')!;
+        const hold = intervals.find((it) => it.id === 'hold')!;
+        expect(windup.targetDef).toBeDefined();
+        expect(windup.end).toBe(LIGHT_SHIELD_PREFIRE_TIME);
+        expect(block.start).toBe(LIGHT_SHIELD_PREFIRE_TIME);
+        expect(block.end).toBeCloseTo(LIGHT_SHIELD_PREFIRE_TIME + LIGHT_SHIELD_BLOCK_INTERRUPT_AT);
+        expect(block.conditionalCancel).toBeDefined();
+        expect(hold.end).toBeCloseTo(LIGHT_SHIELD_PREFIRE_TIME + LIGHT_SHIELD_BLOCK_DURATION);
+        expect(block.tags).toContain('juggernaut');
+    });
+
+    it('blocks a frontal attack outright but the HP shield still soaks a rear attack', () => {
+        const { engine, player } = blockBattle();
+        placeTargetDummy(engine, { x: PLAYER.x + CELL_SIZE * 3, y: PLAYER.y }, 'attacker');
+        executeUnitAbility(player, ShieldOfLightAbility, [AIM_RIGHT], engine);
+        stepSeconds(engine, LIGHT_SHIELD_PREFIRE_TIME + 0.1);
+        const shield = casterShield(player);
+        expect(shield?.remainingHp).toBeCloseTo(LIGHT_SHIELD_HP, 0);
+
+        const hp = player.hp;
+        fireRock(engine, PLAYER.x + CELL_SIZE * 3, PLAYER.x);
+        stepSeconds(engine, 0.6);
+        expect(player.hp).toBe(hp);
+        expect(casterShield(player)?.remainingHp).toBeCloseTo(LIGHT_SHIELD_HP, 0);
+
+        fireRock(engine, PLAYER.x - CELL_SIZE * 3, PLAYER.x);
+        stepSeconds(engine, 0.6);
+        expect(player.hp).toBe(hp);
+        expect(casterShield(player)!.remainingHp).toBeLessThan(LIGHT_SHIELD_HP);
+    });
+
+    it('using another ability at the break-off ends the block early and keeps the HP shield', () => {
+        const { engine, player } = blockBattle();
+        executeUnitAbility(player, ShieldOfLightAbility, [AIM_RIGHT], engine);
+        const limit = Math.ceil((LIGHT_SHIELD_PREFIRE_TIME + LIGHT_SHIELD_BLOCK_INTERRUPT_AT) / FIXED_DT) + 6;
+        for (let i = 0; i < limit; i++) {
+            if (player.activeAbilities.some((a) => a.conditionalCancelPaused)) break;
+            engine.waitingForOrders = null;
+            (engine as unknown as { fixedUpdate(dt: number): void }).fixedUpdate(FIXED_DT);
+        }
+        expect(player.activeAbilities.some((a) => a.conditionalCancelPaused)).toBe(true);
+        expect(casterShield(player)).toBeDefined();
+
+        engine.state.orderMgr.applyOrder({
+            unitId: player.id,
+            abilityId: LIGHT_BLAST_ABILITY_ID,
+            targets: [AIM_RIGHT],
+            endTurn: true,
+        });
+        expect(player.activeAbilities.some((a) => a.abilityId === CARD_ID)).toBe(false);
+        expect(casterShield(player)).toBeDefined();
+    });
 });

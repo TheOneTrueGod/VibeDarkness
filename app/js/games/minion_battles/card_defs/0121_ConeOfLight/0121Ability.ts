@@ -67,6 +67,7 @@ export const ConeOfLightAbility: AbilityStatic = defineConeStrike({
     stunSeconds: CONE_OF_LIGHT_STUN_SECONDS,
     stunCcCharges: CONE_OF_LIGHT_STUN_CHARGES,
     windupEnd: CONE_OF_LIGHT_WINDUP_END,
+    windupMovement: 'swift',
     activeEnd: CONE_OF_LIGHT_ACTIVE_END,
     cooldownEnd: CONE_OF_LIGHT_COOLDOWN_END,
     flashDuration: CONE_OF_LIGHT_FLASH_DURATION,

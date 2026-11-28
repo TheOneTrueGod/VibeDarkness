@@ -38,6 +38,7 @@ export const DodgeAbility: AbilityStatic = {
     rechargeTurns: 0,
     maxUses: MAX_USES,
     prefireTime: DODGE_DURATION,
+    windupMovement: 'swift',
     abilityTimings: [
         {
             id: 'iframe',

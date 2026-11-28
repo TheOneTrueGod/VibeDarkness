@@ -60,6 +60,7 @@ export const ShakingGroundAbility: AbilityStatic = {
     resourceCosts: [{ resourceId: 'resonance', amount: 25 }],
     rechargeTurns: 2,
     prefireTime: 0.35,
+    windupMovement: 'swift',
     abilityTimings: TIMINGS,
     targets: [],
     getTooltipText(gameState?: unknown): string[] {

@@ -150,6 +150,7 @@ export const FlingThornAbility_0705: AbilityStatic = defineAbility({
     maxUses: MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: PREFIRE_TIME,
+    windupMovement: 'swift',
     abilityTimings: flingThornTimings(FLING_THORN_COUNT),
     // Extra thorns (`repeatCountFlat`, Thorn Volley) keep the same pace, so the cast runs longer.
     getAbilityTimings(caster) {

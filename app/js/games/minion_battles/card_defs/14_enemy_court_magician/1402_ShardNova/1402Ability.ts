@@ -134,6 +134,7 @@ const _base: AbilityStatic = defineAbility({
     rechargeTurns: 1,
     maxUses: 2,
     prefireTime: SHARD_NOVA_WINDUP_SEC,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'gather', start: 0, end: SHARD_NOVA_WINDUP_SEC, abilityPhase: AbilityPhase.Windup },
         {

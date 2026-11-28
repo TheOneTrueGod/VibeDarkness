@@ -110,7 +110,7 @@ export const ImprovisedSwordAbility = defineAbility({
     abilityTimings: ABILITY_TIMINGS,
     aiSettings: { minRange: 0, maxRange: SWING_SWORD_HITBOX.maxRange + SWING_SWORD_LUNGE },
     lunge: { distance: SWING_SWORD_LUNGE },
-    movementLock: { until: IMPROVISED_SWORD_SLASH_START },
+    windupMovement: 'stopped',
     abilityModes: heldWeaponAbilityModes({
         releaseAbilityId: THROW_SWORD_ABILITY_ID,
         strikeLabel: 'Sword',

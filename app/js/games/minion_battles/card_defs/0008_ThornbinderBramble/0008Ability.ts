@@ -122,6 +122,7 @@ export const ThornbinderBrambleAbility: AbilityStatic = {
     recoveries: RECOVERIES,
     durationJitterInSeconds: DURATION_JITTER_IN_SECONDS,
     prefireTime: STRIKE_TIME,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'windup', start: 0, end: LOCK_TIME, abilityPhase: AbilityPhase.Windup },
         {

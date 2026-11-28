@@ -202,6 +202,7 @@ export const ImbuedBatAbility = defineAbility({
     maxUses: 1,
     recoveries: [],
     prefireTime: 0.2,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'windup',   start: 0,   end: 0.2,  abilityPhase: AbilityPhase.Windup, castBehaviours: [
 					{

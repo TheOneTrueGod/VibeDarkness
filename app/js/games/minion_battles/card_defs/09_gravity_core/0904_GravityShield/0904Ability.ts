@@ -12,7 +12,6 @@ import { AbilityEventType } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
-import { createMovementPenaltyStates } from '../../../abilities/shieldHelpers';
 import { spawnCasterChargeUpEffect } from '../../../abilities/casterChargeUpVisual';
 import { createConstantShield } from '../../../buffs/constantShield';
 import { Effect } from '../../../game/effects/Effect';
@@ -28,7 +27,6 @@ import {
     GRAVITY_INVERSION_SHOCKWAVE_COLORS,
     GRAVITY_SHIELD_ACTIVE_DURATION,
     GRAVITY_SHIELD_COOLDOWN_DURATION,
-    GRAVITY_CAST_MOVE_MULT,
     GRAVITY_SHIELD_DURATION_SECONDS,
     GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND,
     GRAVITY_SHIELD_FLOOR,
@@ -143,7 +141,8 @@ export const GravityShieldAbility = defineAbility({
         },
     ],
     targets: [],
-    getAbilityStates: createMovementPenaltyStates(GRAVITY_CAST_MOVE_MULT, GRAVITY_SHIELD_CAST_END),
+    windupMovement: 'heavy',
+    windupMovementUntil: GRAVITY_SHIELD_CAST_END,
 
     abilityEvents: {
         // Fired by the ShieldBuff (not the cast), so `maxTriggers` counts per shield.

@@ -230,6 +230,7 @@ const _base: AbilityStatic = defineAbility({
     maxUses: 1,
     recoveries: RECOVERIES,
     prefireTime: LIGHT_EATER_EXPLODE_TIME,
+    windupMovement: 'swift',
     abilityTimings: withJuggernautBeforeCooldown([
         { id: 'crouch', start: 0, end: LIGHT_EATER_WINDUP_TIME, abilityPhase: AbilityPhase.Windup },
         {

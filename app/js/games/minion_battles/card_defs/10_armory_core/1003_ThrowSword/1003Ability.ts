@@ -65,6 +65,7 @@ export const ThrowSwordAbility = defineThrownWeapon({
     damage: THROW_SWORD_DAMAGE,
     speed: THROWN_WEAPON_SPEED,
     windupEnd: THROW_SWORD_WINDUP_END,
+    windupMovement: 'swift',
     activeEnd: THROW_SWORD_ACTIVE_END,
     cooldownEnd: THROW_SWORD_COOLDOWN_END,
     aimLabel: THROW_SWORD_AIM_LABEL,

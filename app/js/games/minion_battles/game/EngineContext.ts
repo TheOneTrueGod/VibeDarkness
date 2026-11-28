@@ -187,6 +187,16 @@ export interface EngineContext {
     getDominantLightType(col: number, row: number): LightType | null;
 
     /**
+     * Adds darkness to a tile for the rest of the battle: light entering it is that much dimmer
+     * (see `game/lighting/AGENTS.md`). Out-of-bounds tiles and `amount <= 0` are ignored. Fires
+     * `tile_darkness_changed`.
+     */
+    addTileDarkness(col: number, row: number, amount: number, source?: { unitId?: string; abilityId?: string }): void;
+
+    /** Darkness on a tile (0 when none). */
+    getTileDarkness(col: number, row: number): number;
+
+    /**
      * Allocate a unique id for a game entity (unit, projectile, special tile) owned by this
      * battle instance. The returned ids are serialized and compared between host and non-host.
      *

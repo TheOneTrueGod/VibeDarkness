@@ -66,6 +66,7 @@ export const EnergyBlastAbility: AbilityStatic = {
     startingUses: 0,
     recoveries: RECOVERIES,
     prefireTime: 0.2,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'windup',   start: 0,    end: 0.2,  abilityPhase: AbilityPhase.Windup },
         {

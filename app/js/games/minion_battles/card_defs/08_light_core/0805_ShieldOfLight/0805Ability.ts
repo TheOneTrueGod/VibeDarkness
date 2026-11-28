@@ -1,14 +1,15 @@
 /**
  * Shield of Light — wrap the caster in a short-lived yellowish absorb shield.
  *
- * Same absorb rules as Gravity Shield. The pool stays full for half a round, then drains
- * to nothing over the rest of that round (`shieldHoldThenDrain`).
- * Self-cast only. Blinding Flare research adds a darkness-only knockback explosion on cast.
+ * A directional block (`defineDirectionalShield`, aimed at cast start) with Create Shield's break-off
+ * at half the block. When the block opens it also wraps the caster in the HP shield: same absorb rules
+ * as Gravity Shield, full for half a round, then draining over the rest of that round
+ * (`shieldHoldThenDrain`). Blinding Flare research adds a darkness-only knockback explosion then.
  */
 
-import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
-import { defineAbility } from '../../../abilities/defineAbility';
+import { defineDirectionalShield } from '../../../abilities/archetypes/defineDirectionalShield';
+import { WINDUP_MOVEMENT_MULTIPLIERS } from '../../../abilities/windupMovement';
 import { spawnCasterChargeUpEffect } from '../../../abilities/casterChargeUpVisual';
 import { getAbilityModifier } from '../../../abilities/abilityModifierHelpers';
 import { damageEnemiesInCircle } from '../../../abilities/targetHelpers';
@@ -23,12 +24,12 @@ import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
 import { SHIELD_OF_LIGHT_SPELL_CIRCLE_INTENSITY, lightSpellCircle } from '../lightSpellCircle';
 import { isDarkCreatureCharacterId } from '../../../game/units/unit_defs/unitDef';
 import { knockbackCtxFromEngine, tryApplyKnockbackByTier } from '../../../crowdControl/knockbackKeywords';
-import { DescriptiveValue } from '../../../../../researchTrees/descriptiveValue';
 import { type CardDef } from '../../types';
 import {
-    LIGHT_SHIELD_ACTIVE_DURATION,
+    LIGHT_SHIELD_BLOCK_DURATION,
+    LIGHT_SHIELD_BLOCK_INTERRUPT_AT,
     LIGHT_SHIELD_COLOR,
-    LIGHT_SHIELD_COOLDOWN_DURATION,
+    LIGHT_SHIELD_COLOR_INNER,
     LIGHT_SHIELD_DURATION_ROUNDS,
     LIGHT_SHIELD_DURATION_SECONDS,
     LIGHT_SHIELD_HOLD_FRACTION,
@@ -122,7 +123,7 @@ function applyShieldOfLightCast(engine: EngineContext, caster: Unit): void {
     applyLightShieldFlare(engine, caster);
 }
 
-export const ShieldOfLightAbility = defineAbility({
+export const ShieldOfLightAbility = defineDirectionalShield({
     id: CARD_ID,
     name: 'Shield of Light',
     image: SHIELD_OF_LIGHT_IMAGE,
@@ -130,60 +131,41 @@ export const ShieldOfLightAbility = defineAbility({
     rechargeTurns: 1,
     maxUses: MAX_USES,
     recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 }],
-    prefireTime: LIGHT_SHIELD_PREFIRE_TIME,
     clearMovementOnComplete: true,
-    abilityTimings: [
-        {
-            id: 'windup',
-            start: 0,
-            end: LIGHT_SHIELD_PREFIRE_TIME,
-            abilityPhase: AbilityPhase.Windup,
-            castBehaviours: [
-                {
-                    timingStart: 'start',
-                    behaviour: CastBehaviours.Instant((ctx) => {
-                        spawnGatherLightWindupRing(
-                            ctx.engine as EngineWithGatherLight,
-                            ctx.caster,
-                            LIGHT_SHIELD_COLOR,
-                        );
-                    }),
-                },
-                lightSpellCircle(SHIELD_OF_LIGHT_SPELL_CIRCLE_INTENSITY),
-            ],
-        },
-        {
-            id: 'active',
-            start: LIGHT_SHIELD_PREFIRE_TIME,
-            end: LIGHT_SHIELD_PREFIRE_TIME + LIGHT_SHIELD_ACTIVE_DURATION,
-            abilityPhase: AbilityPhase.Active,
-            tags: ['juggernaut'] as const,
-            doNotRefund: true,
-            castBehaviours: [
-                {
-                    timingStart: 'start',
-                    behaviour: CastBehaviours.Instant((ctx) => {
-                        applyShieldOfLightCast(ctx.engine as EngineContext, ctx.caster);
-                    }),
-                },
-            ],
-        },
-        {
-            id: 'cooldown',
-            start: LIGHT_SHIELD_PREFIRE_TIME + LIGHT_SHIELD_ACTIVE_DURATION,
-            end: LIGHT_SHIELD_PREFIRE_TIME + LIGHT_SHIELD_ACTIVE_DURATION + LIGHT_SHIELD_COOLDOWN_DURATION,
-            abilityPhase: AbilityPhase.Cooldown,
-        },
-    ],
-    targets: [],
 
-    getRange: () => ({ minRange: 0, maxRange: 0 }),
+    windup: {
+        duration: LIGHT_SHIELD_PREFIRE_TIME,
+        castBehaviours: [
+            {
+                timingStart: 'start',
+                behaviour: CastBehaviours.Instant((ctx) => {
+                    spawnGatherLightWindupRing(
+                        ctx.engine as EngineWithGatherLight,
+                        ctx.caster,
+                        LIGHT_SHIELD_COLOR,
+                    );
+                }),
+            },
+            lightSpellCircle(SHIELD_OF_LIGHT_SPELL_CIRCLE_INTENSITY),
+        ],
+    },
+    duration: LIGHT_SHIELD_BLOCK_DURATION,
+    freeInterruptAt: LIGHT_SHIELD_BLOCK_INTERRUPT_AT,
+    blockStartBehaviour: CastBehaviours.Instant((ctx) => {
+        applyShieldOfLightCast(ctx.engine as EngineContext, ctx.caster);
+    }),
+    blockTags: ['juggernaut'],
+    fillColor: LIGHT_SHIELD_COLOR,
+    strokeColor: LIGHT_SHIELD_COLOR_INNER,
+    blockImpact: { sparkColor: LIGHT_SHIELD_COLOR },
+    movementPenalty: WINDUP_MOVEMENT_MULTIPLIERS.stopped,
+    windupMovement: 'stopped',
 
     beginActiveCast(engine: unknown, caster: Unit, _targets: ResolvedTarget[], _active: ActiveAbility): void {
         spawnCasterChargeUpEffect(
             engine as { addEffect(effect: Effect): void },
             caster,
-            LIGHT_SHIELD_PREFIRE_TIME + LIGHT_SHIELD_ACTIVE_DURATION,
+            LIGHT_SHIELD_PREFIRE_TIME + LIGHT_SHIELD_BLOCK_DURATION,
             { color: LIGHT_SHIELD_COLOR },
         );
     },
@@ -191,9 +173,8 @@ export const ShieldOfLightAbility = defineAbility({
     getTooltipText(gameState?: unknown): string[] {
         const mod = getAbilityModifier(gameState, undefined, CARD_ID);
         const lines = [
-            'Wrap yourself in a shield of light.',
-            `Grants a {${DescriptiveValue.Large}} shield absorbing {${LIGHT_SHIELD_HP}} damage.`,
-            `Full strength for half a round, then drains over the rest of {${LIGHT_SHIELD_DURATION_ROUNDS}} round.`,
+            `Block attacks from the front for {${LIGHT_SHIELD_BLOCK_DURATION}} seconds. Cancellable.`,
+            `Gain a {${LIGHT_SHIELD_HP}} health shield that lasts for {${LIGHT_SHIELD_DURATION_ROUNDS}} round`,
         ];
         if (mod.addTags?.includes(LIGHT_SHIELD_FLARE_TAG)) {
             const damage = mod.explosionDamageFlat ?? LIGHT_SHIELD_FLARE_DAMAGE;
@@ -202,10 +183,6 @@ export const ShieldOfLightAbility = defineAbility({
             lines.push(`{Knockback ${knockbackTier}}`);
         }
         return lines;
-    },
-
-    renderTargetingPreviewSelectedTargets(): void {
-        // Self-cast — no targeting preview.
     },
 });
 

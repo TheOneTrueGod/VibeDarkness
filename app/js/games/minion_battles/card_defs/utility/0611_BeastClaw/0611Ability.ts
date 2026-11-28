@@ -156,7 +156,8 @@ export const BeastClawAbility = defineAbility({
         minRange: 0,
         maxRange: HITBOX.maxRange,
     },
-    movementLock: { until: SWING2_END },
+    windupMovement: 'stopped',
+    windupMovementUntil: SWING2_END,
     getTooltipText(gameState?: unknown): string[] {
         return formatTooltipLegacyLines(
             TOOLTIP_LINES,

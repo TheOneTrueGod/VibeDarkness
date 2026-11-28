@@ -207,6 +207,7 @@ const _base: AbilityStatic = defineAbility({
     rechargeTurns: 1,
     maxUses: 1,
     prefireTime: AIM_END,
+    windupMovement: 'swift',
     requiredTags: [UnitTag.Enraged],
     // Reactable: the reaction frame is the start of the aim window, when the Time Stop has just ended.
     reactable: true,

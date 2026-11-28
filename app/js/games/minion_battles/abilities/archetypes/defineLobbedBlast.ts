@@ -21,6 +21,7 @@ import type { AbilityAISettings, AbilityRecoveryRule, AbilityStatic, IAbilityPre
 import { AbilityPhase, type AbilityTimingInterval } from '../abilityTimings';
 import { CastBehaviours } from '../CastBehaviours';
 import { defineAbility } from '../defineAbility';
+import type { WindupMovementPreset } from '../windupMovement';
 import { landAreaStrike } from '../areaStrike';
 import { tryDamageOrBlock } from '../blockingHelpers';
 import { filterCombatHitTargets } from '../combatTargetFilter';
@@ -57,6 +58,10 @@ export interface LobbedBlastConfig {
     image: string;
     /** Lock time; the projectile launches here. */
     windupSec: number;
+    /** How fast the caster walks during the windup; see `windupMovement.ts`. Omitted = the archetype's default. */
+    windupMovement?: WindupMovementPreset;
+    /** End of the windup movement window in cast seconds. Omitted = `prefireTime`. */
+    windupMovementUntil?: number;
     /** Flight time of a max-range shot; speed = range / flightSecAtMaxRange. */
     flightSecAtMaxRange: number;
     /** Cooldown after landing (strike end). */
@@ -163,6 +168,8 @@ export function defineLobbedBlast(config: LobbedBlastConfig): AbilityStatic {
         ...(config.recoveries ? { recoveries: config.recoveries } : {}),
         ...(config.durationJitterInSeconds != null ? { durationJitterInSeconds: config.durationJitterInSeconds } : {}),
         prefireTime: strikeEnd,
+        ...(config.windupMovement !== undefined ? { windupMovement: config.windupMovement } : {}),
+        ...(config.windupMovementUntil !== undefined ? { windupMovementUntil: config.windupMovementUntil } : {}),
         targets: [],
         abilityTimings,
         aiSettings: {

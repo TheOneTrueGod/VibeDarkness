@@ -273,6 +273,7 @@ export const BloodShardAbility_0304 = defineAbility({
     maxUses: BLOOD_SHARD_MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: BLOOD_SHARD_PROFILE.prefireTime,
+    windupMovement: 'heavy',
     aiSettings: { minRange: 0, maxRange: BLOOD_SHARD_RANGE },
     abilityTimings: buildBloodShardTimings(BLOOD_SPLINTER_BASE_HOSTS),
     getAbilityTimings(caster, gameState) {

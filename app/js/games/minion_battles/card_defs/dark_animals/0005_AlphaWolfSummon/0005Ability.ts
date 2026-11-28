@@ -5,7 +5,6 @@
  * Max 1 use per round.
  */
 
-import { AbilityState } from '../../../abilities/Ability';
 import type { AbilityStatic, AbilityStateEntry } from '../../../abilities/Ability';
 import { AbilityPhase, withJuggernautBeforeCooldown } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
@@ -176,10 +175,8 @@ export const AlphaWolfSummonAbility: AbilityStatic = {
         return { minRange: 0, maxRange: 0 };
     },
 
-    getAbilityStates(currentTime: number): AbilityStateEntry[] {
-        if (currentTime < PREFIRE_TIME) {
-            return [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: 0 } }];
-        }
+    windupMovement: 'stopped',
+    getAbilityStates(): AbilityStateEntry[] {
         return [];
     },
 

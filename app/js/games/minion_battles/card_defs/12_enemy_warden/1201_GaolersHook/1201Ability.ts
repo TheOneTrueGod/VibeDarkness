@@ -6,7 +6,7 @@
  */
 
 import type { AbilityRecoveryRule, AbilityStatic, AttackBlockedInfo, IAbilityPreviewGraphics } from '../../../abilities/Ability';
-import { AbilityEventType, AbilityState } from '../../../abilities/Ability';
+import { AbilityEventType } from '../../../abilities/Ability';
 import type { AbilityEventRuntimeContext } from '../../../abilities/events/AbilityEventRuntime';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import type { TargetDef } from '../../../abilities/targeting';
@@ -160,8 +160,8 @@ export const GaolersHookAbility_1201: AbilityStatic = defineAbility({
     targets: [{ type: 'pixel', label: 'Throw direction' }] as TargetDef[],
     getRange: () => ({ minRange: 0, maxRange: GAOLERS_HOOK_RANGE_PX }),
     // Planted while winding the chain; free to walk once it is thrown.
-    getAbilityStates: (currentTime: number) =>
-        currentTime < LAUNCH_END ? [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: 0 } }] : [],
+    windupMovement: 'stopped',
+    windupMovementUntil: LAUNCH_END,
     aiSettings: {
         minRange: GAOLERS_HOOK_AI_MIN_RANGE,
         maxRange: GAOLERS_HOOK_RANGE_PX - 20,

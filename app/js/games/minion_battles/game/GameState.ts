@@ -21,6 +21,7 @@ import type { MapSegmentPOI, MapSegmentZone } from '../terrain/segmentSchema';
 import { LanterniteRespawnManager } from './lanternite/LanterniteRespawnManager';
 import { OrderManager } from './managers/OrderManager';
 import type { LightTileGrid } from './lightTileGrid/LightTileGrid';
+import { TileDarknessField } from './lighting/tileDarkness';
 import { GroupManager } from './units/unitAI/groups/GroupManager';
 import { InterruptSystem } from './units/unitAI/plans/InterruptSystem';
 import { WorldModifierManager } from '../worldModifiers/WorldModifierManager';
@@ -87,6 +88,9 @@ export class GameState {
 
     /** Stored per-tile light levels, updated every LIGHT_TICK_INTERVAL engine ticks. */
     lightTileGrid: LightTileGrid | null = null;
+
+    /** Per-tile light absorption (Gather Light, shrouds). Serialized; see `game/lighting/AGENTS.md`. */
+    tileDarkness = new TileDarknessField();
 
     /** Layered terrain effects: floor (rock modifications), ground (bramble, ice), air (future). */
     terrainLayers = new TerrainLayerManager();

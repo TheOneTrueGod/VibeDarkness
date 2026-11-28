@@ -12,7 +12,7 @@
  * (the owner does this when `TerrainManager.navEpoch` moves).
  */
 
-import { isTileLineClear, type TileBlocksFn } from '../../terrain/tileLine';
+import { forEachTileOnLine, isTileLineClear, type TileBlocksFn } from '../../terrain/tileLine';
 import { roundedEuclideanDistance } from '../LightGrid';
 import { PERF_LIGHT_OCCLUSION, tickPerformanceTracker } from '../performance/tickPerformanceTracker';
 
@@ -22,14 +22,59 @@ import { PERF_LIGHT_OCCLUSION, tickPerformanceTracker } from '../performance/tic
  */
 const MAX_CACHED_MASKS = 512;
 
+/** Read-only view of the tile darkness field (`TileDarknessField`), supplied by the lighting owner. */
+export interface TileDarknessReader {
+    darknessAt(col: number, row: number): number;
+    /** Changes whenever any tile's darkness changes. */
+    darknessEpoch(): number;
+    hasDarkness(): boolean;
+}
+
 export class LightOcclusionCache {
     private masks = new Map<string, Uint8Array>();
+    private attenuations = new Map<string, Float32Array>();
+    private attenuationEpoch = -1;
 
     constructor(
         readonly width: number,
         readonly height: number,
         private readonly blocksLight: TileBlocksFn,
+        private readonly darkness?: TileDarknessReader,
     ) {}
+
+    /** Darkness on one tile (0 when there is no darkness reader). */
+    darknessAt(col: number, row: number): number {
+        return this.darkness?.darknessAt(col, row) ?? 0;
+    }
+
+    /**
+     * Row-major `width * height` light lost on the way from a source at (col, row) to each tile: the
+     * sum of tile darkness on the tile line, source tile excluded, destination tile included. Only
+     * tiles inside the source's range are filled. Null when there is no darkness anywhere (fast
+     * path). Shared array; do not mutate. Dropped whenever the darkness epoch moves (masks stay valid).
+     */
+    getAttenuation(col: number, row: number, range: number): Float32Array | null {
+        const darkness = this.darkness;
+        if (!darkness || !darkness.hasDarkness()) return null;
+        const epoch = darkness.darknessEpoch();
+        if (epoch !== this.attenuationEpoch) {
+            this.attenuations.clear();
+            this.attenuationEpoch = epoch;
+        }
+        const c0 = Math.round(col);
+        const r0 = Math.round(row);
+        const key = `${c0},${r0},${range}`;
+        const cached = this.attenuations.get(key);
+        if (cached) return cached;
+        if (this.attenuations.size >= MAX_CACHED_MASKS) this.attenuations.clear();
+        const atten = tickPerformanceTracker.measure(
+            [PERF_LIGHT_OCCLUSION],
+            () => this.buildAttenuation(c0, r0, range, darkness),
+            { level: 'verbose' },
+        );
+        this.attenuations.set(key, atten);
+        return atten;
+    }
 
     /**
      * Row-major `width * height` mask for a source at (col, row) reaching `range` tiles:
@@ -55,6 +100,30 @@ export class LightOcclusionCache {
     /** Drop every cached mask (blocking terrain changed). */
     invalidate(): void {
         this.masks.clear();
+        this.attenuations.clear();
+    }
+
+    private buildAttenuation(c0: number, r0: number, range: number, darkness: TileDarknessReader): Float32Array {
+        const { width, height } = this;
+        const atten = new Float32Array(width * height);
+        const reach = Math.ceil(range) + 1;
+        const minRow = Math.max(0, r0 - reach);
+        const maxRow = Math.min(height - 1, r0 + reach);
+        const minCol = Math.max(0, c0 - reach);
+        const maxCol = Math.min(width - 1, c0 + reach);
+        for (let row = minRow; row <= maxRow; row++) {
+            for (let col = minCol; col <= maxCol; col++) {
+                if (roundedEuclideanDistance(col, row, c0, r0) > range) continue;
+                let sum = 0;
+                forEachTileOnLine(c0, r0, col, row, (c, r) => {
+                    if (c === c0 && r === r0) return true;
+                    sum += darkness.darknessAt(c, r);
+                    return true;
+                });
+                atten[row * width + col] = sum;
+            }
+        }
+        return atten;
     }
 
     private buildMask(c0: number, r0: number, range: number): Uint8Array {

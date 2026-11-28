@@ -12,7 +12,6 @@
 import { AbilityEventType } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { defineAbility } from '../../../abilities/defineAbility';
-import { createMovementPenaltyStates } from '../../../abilities/shieldHelpers';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { knockbackCtxFromEngine } from '../../../crowdControl/knockbackKeywords';
 import { tryApplyLift } from '../../../crowdControl/tryApplyLift';
@@ -31,7 +30,6 @@ import {
     GRAVITY_ABILITY_MODE_LABELS,
     GRAVITY_ABILITY_MODE_PULL,
     GRAVITY_ABILITY_MODE_PUSH,
-    GRAVITY_CAST_MOVE_MULT,
     GRAVITY_INVERSION_ACTIVE_DURATION,
     GRAVITY_INVERSION_AOE_RADIUS,
     GRAVITY_INVERSION_CAST_WAVE_SECONDS,
@@ -285,9 +283,9 @@ export const GravityInversionAbility = defineAbility({
                 kind: 'select',
                 label: 'Target',
                 hitbox: LIFT_HITBOX,
-                confirmAtCaster: true,
                 filter: 'enemy',
                 allowMiss: true,
+                confirmAtCaster: true,
                 lockOnMode: 'strictHitbox',
             },
             behaviour: CastBehaviours.Instant((ctx) => {
@@ -318,7 +316,8 @@ export const GravityInversionAbility = defineAbility({
         },
     ],
     targets: [],
-    getAbilityStates: createMovementPenaltyStates(GRAVITY_CAST_MOVE_MULT, LIFT_CAST_END),
+    windupMovement: 'heavy',
+    windupMovementUntil: LIFT_CAST_END,
     clearMovementOnComplete: true,
     aiSettings: { minRange: 0, maxRange: GRAVITY_INVERSION_AOE_RADIUS },
 

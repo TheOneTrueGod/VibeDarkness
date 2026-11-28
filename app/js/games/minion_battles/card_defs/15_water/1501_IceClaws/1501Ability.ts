@@ -100,7 +100,8 @@ export const IceClawsAbility_1501 = defineAbility({
     prefireTime: BLOODY_CLAWS_TIMINGS.swipeLeftImpact,
     targets: [],
     abilityTimings: COMBO.abilityTimings,
-    movementLock: { until: BLOODY_CLAWS_TIMINGS.xStrikeEnd },
+    windupMovement: 'stopped',
+    windupMovementUntil: BLOODY_CLAWS_TIMINGS.xStrikeEnd,
     aiSettings: { minRange: 0, maxRange: COMBO.aiMaxRange },
     abilityModes: {
         // Blood is always the left segment of a Blood / Ice strip.

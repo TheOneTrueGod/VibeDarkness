@@ -32,6 +32,7 @@ import { CastBehaviours } from '../CastBehaviours';
 import { meleeLineHitbox } from '../../hitboxes';
 import type { HitboxSpec } from '../../hitboxes/HitboxSpec';
 import { defineAbility, type AbilityDefInput } from '../defineAbility';
+import type { WindupMovementPreset } from '../windupMovement';
 import type { WindupLungeConfig } from '../WindupLunge';
 import type { TooltipTokenBindings } from '../tooltipTokens';
 import { flatDamageFor, flatDamageGetDamage, flatDamageTooltip } from './flatDamage';
@@ -152,6 +153,10 @@ export interface MeleeStrikeConfig {
      * release during cooldown).
      */
     movementLockUntil?: number;
+    /** How fast the caster walks during the windup; see `windupMovement.ts`. Omitted = the archetype's default. */
+    windupMovement?: WindupMovementPreset;
+    /** End of the windup movement window in cast seconds. Omitted = `prefireTime`. */
+    windupMovementUntil?: number;
 
     // ---- Windup lunge ----
     /**
@@ -252,6 +257,8 @@ export function defineMeleeStrike(config: MeleeStrikeConfig): AbilityStatic {
         trackTargetUntilLabel: config.trackTargetUntilLabel,
         abilityEvents: config.abilityEvents,
         movementLock: { until: movementLockUntil },
+        ...(config.windupMovement !== undefined ? { windupMovement: config.windupMovement } : {}),
+        ...(config.windupMovementUntil !== undefined ? { windupMovementUntil: config.windupMovementUntil } : {}),
         getDamage: flatDamageGetDamage(config.id, config.damage),
         getTooltipText: flatDamageTooltip(config.id, config.damage, config.getTooltipText, config.tooltipBindings),
         ...(config.lunge ? { lunge: config.lunge } : {}),

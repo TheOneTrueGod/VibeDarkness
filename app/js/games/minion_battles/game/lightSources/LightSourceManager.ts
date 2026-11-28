@@ -7,7 +7,7 @@
 
 import type { EngineContext } from '../EngineContext';
 import type { LightSource as GridLightInput } from '../LightGrid';
-import { LightSource } from './LightSource';
+import { holdThenFadeScale, LightSource } from './LightSource';
 import type { Deployable, DeployableTag } from '../deployables/Deployable';
 import type { DeployableProvider } from '../deployables/DeployableRegistry';
 
@@ -34,17 +34,26 @@ export class LightSourceManager implements DeployableProvider {
             if (u?.isAlive()) {
                 ls.x = u.x;
                 ls.y = u.y;
+            } else if (ls.extinguishWithFollowedUnit) {
+                ls.active = false;
             }
         }
     }
 
-    /** Interval-based decay (e.g. charged crystal light). Called once per fixed update. */
+    /** World-time decays (hold-then-fade, and interval decay e.g. charged crystal light). Called once per fixed update. */
     processDecays(): void {
         const totalRoundsElapsed = this.ctx.gameTime / ROUND_DURATION;
         const eps = 1e-9;
 
         for (const ls of this.lightSources) {
             if (!ls.active) continue;
+            const fade = ls.decay.holdThenFade;
+            if (fade) {
+                const scale = holdThenFadeScale(fade, this.ctx.gameTime);
+                ls.lightAmount = ls.decay.initialLightAmount * scale;
+                if (scale <= 0) ls.active = false;
+                continue;
+            }
             const { decayRate, decayInterval } = ls.decay;
             if (decayRate == null || decayInterval == null || decayRate <= 0 || decayInterval <= 0) continue;
             if (ls.lightAmount <= 0) {
@@ -72,6 +81,7 @@ export class LightSourceManager implements DeployableProvider {
         for (const ls of this.lightSources) {
             if (!ls.active) continue;
             const d = ls.decay;
+            if (d.holdThenFade) continue;
             if (d.decayRate != null && d.decayInterval != null) continue;
             if (d.roundStepDecay != null) {
                 ls.lightAmount = Math.max(0, ls.lightAmount - d.roundStepDecay);

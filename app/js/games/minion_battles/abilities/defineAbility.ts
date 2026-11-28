@@ -10,17 +10,15 @@
  *                        `targetDef.hitbox` with a `maxRange` property. When
  *                        no such interval is found you *must* supply `getRange`
  *                        explicitly — the factory will throw at call time.
- *  - `movementLock`    — when present, generates `getAbilityStates` returning
- *                        `MOVEMENT_PENALTY { amount: 0 }` until `movementLock.until`.
+ *  - `movementLock`    — deprecated; maps to `windupMovement: 'stopped'` with
+ *                        `windupMovementUntil: movementLock.until` (unless the input sets its own).
+ *  - `getAbilityStates` — defaults to `[]`; the windup preset is read from
+ *                        `windupMovement` / `windupMovementUntil` by `getUnitEffectiveSpeed`.
  *  - `aiSettings.maxRange` — when `aiSettings` is provided without `maxRange`,
  *                        falls back to the hitbox-derived range (0 if no hitbox).
  */
 
-import {
-    AbilityState,
-    type AbilityStatic,
-    type AbilityStateEntry,
-} from './Ability';
+import type { AbilityStatic, AbilityStateEntry } from './Ability';
 import type { AbilityTimingEntry, AbilityTimingInterval } from './abilityTimings';
 import { isAbilityTimingInterval } from './abilityTimings';
 import { isSelectTargetDef } from './timingTargetDef';
@@ -48,11 +46,9 @@ export interface AbilityDefInput extends Omit<AbilityStatic, 'getRange' | 'getAb
     lunge?: WindupLungeConfig;
 
     /**
-     * Optional. When provided, `getAbilityStates` returns
-     * `MOVEMENT_PENALTY { amount: 0 }` while `currentTime < until`, then `[]`.
-     * When omitted, `getAbilityStates` always returns `[]`.
-     * Ignored when you provide `getAbilityStates` directly on this input object.
-     * @deprecated Pass `getAbilityStates` directly if you need non-trivial state logic.
+     * Optional. Maps to `windupMovement: 'stopped'` with `windupMovementUntil: until`
+     * (each only when the input does not set its own).
+     * @deprecated Set `windupMovement` / `windupMovementUntil` directly.
      */
     movementLock?: { until: number };
 
@@ -125,14 +121,6 @@ export function defineAbility(def: AbilityDefInput): AbilityStatic {
     let getAbilityStates: AbilityStatic['getAbilityStates'];
     if (def.getAbilityStates) {
         getAbilityStates = def.getAbilityStates;
-    } else if (def.movementLock) {
-        const until = def.movementLock.until;
-        getAbilityStates = (currentTime: number): AbilityStateEntry[] => {
-            if (currentTime < until) {
-                return [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: 0 } }];
-            }
-            return [];
-        };
     } else {
         getAbilityStates = (_currentTime: number): AbilityStateEntry[] => [];
     }
@@ -160,8 +148,14 @@ export function defineAbility(def: AbilityDefInput): AbilityStatic {
         aiSettings = { minRange: 0, maxRange: hitboxMaxRange };
     }
 
+    // --- windup movement: the deprecated movementLock maps onto the preset fields ---
+    const windupMovement = def.windupMovement ?? (def.movementLock ? 'stopped' : undefined);
+    const windupMovementUntil = def.windupMovementUntil ?? def.movementLock?.until;
+
     const result: AbilityStatic = {
         ...def,
+        ...(windupMovement !== undefined ? { windupMovement } : {}),
+        ...(windupMovementUntil !== undefined ? { windupMovementUntil } : {}),
         aiSettings,
         getRange,
         getAbilityStates,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AbilityState } from '../../../abilities/Ability';
+import { getWindupMovementMultiplier } from '../../../abilities/windupMovement';
 import { getAbility } from '../../../abilities/AbilityRegistry';
 import { EventBus } from '../../../game/EventBus';
 import { TerrainLayerManager } from '../../../game/TerrainLayerManager';
@@ -59,11 +59,8 @@ describe('Bramble Patch strike 0706', () => {
     it('applies a full movement lock for the entire windup', () => {
         const ability = getAbility(BRAMBLE_PATCH_STRIKE_ID);
         expect(ability).toBeDefined();
-        const duringWindup = ability!.getAbilityStates(BRAMBLE_PATCH_WINDUP - 0.01);
-        expect(duringWindup).toEqual([
-            { state: AbilityState.MOVEMENT_PENALTY, data: { amount: 0 } },
-        ]);
-        expect(ability!.getAbilityStates(BRAMBLE_PATCH_WINDUP)).toEqual([]);
+        expect(getWindupMovementMultiplier(ability!, BRAMBLE_PATCH_WINDUP - 0.01)).toBe(0);
+        expect(getWindupMovementMultiplier(ability!, BRAMBLE_PATCH_WINDUP)).toBe(1);
         expect(ability!.prefireTime).toBe(BRAMBLE_PATCH_WINDUP);
     });
 

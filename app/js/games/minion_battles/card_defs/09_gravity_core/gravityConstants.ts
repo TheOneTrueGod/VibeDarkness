@@ -5,6 +5,7 @@
  * Abilities and the Gravity resource import from here — no magic numbers elsewhere.
  */
 
+import { WINDUP_MOVEMENT_MULTIPLIERS } from '../../abilities/windupMovement';
 import { FIXED_DT } from '../../game/gameConstants';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { DEFAULT_UNIT_RADIUS } from '../../game/units/unit_defs/unitConstants';
@@ -80,9 +81,9 @@ export const GRAVITY_CORE_MISSION_START_AMOUNT = 4;
 
 /**
  * Speed multiplier while Force Push, Gravity Locus, Lift, and Gravity Shield are casting,
- * through the end of their cooldown. 0.3 = 30% speed, the same slow a throw uses while it casts.
+ * through the end of their cooldown. The `heavy` windup preset (25% speed), set on each ability with `windupMovementUntil` at the cast's end.
  */
-export const GRAVITY_CAST_MOVE_MULT = 0.3;
+export const GRAVITY_CAST_MOVE_MULT = WINDUP_MOVEMENT_MULTIPLIERS.heavy;
 
 /** Gravity Shield (0904) — ally absorb shield that lasts a short time, or until its hit limit. */
 export const GRAVITY_SHIELD_MAX_RANGE = 160;

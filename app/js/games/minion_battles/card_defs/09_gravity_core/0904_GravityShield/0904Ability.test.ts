@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AbilityState } from '../../../abilities/Ability';
+import { getWindupMovementMultiplier } from '../../../abilities/windupMovement';
 import { isAbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { EventBus } from '../../../game/EventBus';
 import { Unit } from '../../../game/units/Unit';
@@ -131,10 +131,9 @@ function strike(defender: Unit, engine: EngineContext, damage: number): void {
 describe('GravityShieldAbility', () => {
     it('slows the caster until the cast ends', () => {
         const end = Math.max(...GravityShieldAbility.abilityTimings.filter(isAbilityTimingInterval).map((t) => t.end));
-        const slowed = [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: GRAVITY_CAST_MOVE_MULT } }];
-        expect(GravityShieldAbility.getAbilityStates(0)).toEqual(slowed);
-        expect(GravityShieldAbility.getAbilityStates(end - 0.001)).toEqual(slowed);
-        expect(GravityShieldAbility.getAbilityStates(end)).toEqual([]);
+        expect(getWindupMovementMultiplier(GravityShieldAbility, 0)).toBe(GRAVITY_CAST_MOVE_MULT);
+        expect(getWindupMovementMultiplier(GravityShieldAbility, end - 0.001)).toBe(GRAVITY_CAST_MOVE_MULT);
+        expect(getWindupMovementMultiplier(GravityShieldAbility, end)).toBe(1);
     });
 
     it('grants the target a gravity-themed Constant Shield', () => {

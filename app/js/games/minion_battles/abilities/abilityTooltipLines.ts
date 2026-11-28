@@ -5,6 +5,7 @@
  */
 
 import type { AbilityStatic } from './Ability';
+import { isSwiftAbility, SWIFT_KEYWORD_TOOLTIP_LINE } from './windupMovement';
 import { getAbilityModifier } from './abilityModifierHelpers';
 import { buildTagDescriptionLines } from './abilityTagCatalog';
 import { getComboGrant } from './comboCancel/comboGrant';
@@ -14,11 +15,12 @@ export const REQUIRES_FREE_SPIRIT_TOOLTIP_LINE = 'Requires an unoccupied spirit 
 
 /** Tooltip lines that come from def fields rather than card text. */
 export function getDerivedAbilityTooltipLines(
-    ability: Pick<AbilityStatic, 'abilitySource' | 'id'>,
+    ability: Pick<AbilityStatic, 'abilitySource' | 'id' | 'prefireTime' | 'windupMovement' | 'windupMovementUntil'>,
     gameState?: unknown,
 ): string[] {
     const lines: string[] = [];
     if (ability.abilitySource?.requireFree) lines.push(REQUIRES_FREE_SPIRIT_TOOLTIP_LINE);
+    if (isSwiftAbility(ability)) lines.push(SWIFT_KEYWORD_TOOLTIP_LINE);
     if (ability.id) {
         const grant = getComboGrant(getAbilityModifier(gameState, undefined, ability.id));
         if (grant) {

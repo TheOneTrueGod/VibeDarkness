@@ -154,7 +154,8 @@ export const RepairPostAbility_1011 = defineAbility({
     prefireTime: REPAIR_POST_PLACE_WINDOW_END,
     targets: [],
     abilityTimings: ABILITY_TIMINGS,
-    movementLock: { until: REPAIR_POST_DEPLOY_WINDOW_END },
+    windupMovement: 'stopped',
+    windupMovementUntil: REPAIR_POST_DEPLOY_WINDOW_END,
     /** Played by the placed post on each pulse: the arcs burst out, then retract. */
     animation: {
         type: ACTOR_ANIMATION_TYPE_ATTACK,

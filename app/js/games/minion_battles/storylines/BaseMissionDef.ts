@@ -50,6 +50,7 @@ import { attachReflexIfKnown, playerKnowsReactions } from '../resources/Reflex';
 import { getSpecialTileDef } from './specialTileDefs';
 import { getItemDef } from '../character_defs/items';
 import type { ItemRoundStartRecoveryCharge } from '../character_defs/items/types';
+import { spawnCarriedLightsFromEquipment } from '../game/lightSources/carriedLight';
 import {
     activeResearchByPlayer,
     activeResearchNodeLevelsByPlayer,
@@ -553,6 +554,7 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
             }
             unit.attachResource(new Movement(), engine.eventBus);
             engine.addUnit(unit, 'initialGameSpawn');
+            spawnCarriedLightsFromEquipment(engine, unit, equippedIds);
 
             // Spawn pets granted by research alongside this player unit.
             const petAbilitiesById = getPetAbilitiesFromResearch(researchByPlayer[pu.playerId]);

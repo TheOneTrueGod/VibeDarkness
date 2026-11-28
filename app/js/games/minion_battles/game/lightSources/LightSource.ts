@@ -25,6 +25,30 @@ export interface LightSourceDecay {
      * Takes precedence over the roundsTotal fade.
      */
     roundStepDecay?: number;
+    /**
+     * Hold full emission for `holdSeconds` of world time from `startTime`, then fade it linearly to 0
+     * over `fadeSeconds`, then remove the source. Radius holds. Driven by `processDecays` each tick;
+     * takes precedence over every round-end decay.
+     */
+    holdThenFade?: LightHoldThenFade;
+}
+
+/** See {@link LightSourceDecay.holdThenFade}. Times are world (`gameTime`) seconds. */
+export interface LightHoldThenFade {
+    startTime: number;
+    holdSeconds: number;
+    fadeSeconds: number;
+}
+
+/**
+ * Emission scale (0..1) of a hold-then-fade light `elapsed` world seconds after it started:
+ * 1 through the hold, then linear down to 0 at the end of the fade.
+ */
+export function holdThenFadeScale(fade: LightHoldThenFade, gameTime: number): number {
+    const intoFade = gameTime - fade.startTime - fade.holdSeconds;
+    if (intoFade <= 0) return 1;
+    if (fade.fadeSeconds <= 0) return 0;
+    return Math.max(0, 1 - intoFade / fade.fadeSeconds);
 }
 
 export class LightSource {
@@ -36,6 +60,8 @@ export class LightSource {
     radius: number;
     color?: number;
     followUnitId?: string;
+    /** Follow-lights only: goes out (inactive) when the followed unit is missing or dead. */
+    extinguishWithFollowedUnit?: boolean;
     decay: LightSourceDecay;
     overlapMethod?: OverlapMethod;
     /** Typed light channel for positive emission. Defaults to FireLight. */
@@ -60,6 +86,7 @@ export class LightSource {
         radius: number;
         color?: number;
         followUnitId?: string;
+        extinguishWithFollowedUnit?: boolean;
         decay: LightSourceDecay;
         overlapMethod?: OverlapMethod;
         lightType?: LightType;
@@ -75,6 +102,7 @@ export class LightSource {
         this.radius = config.radius;
         this.color = config.color;
         this.followUnitId = config.followUnitId;
+        this.extinguishWithFollowedUnit = config.extinguishWithFollowedUnit;
         this.decay = { ...config.decay };
         this.overlapMethod = config.overlapMethod;
         this.lightType = config.lightType ?? DEFAULT_LIGHT_TYPE;
@@ -96,6 +124,7 @@ export class LightSource {
             ...(this.visualAlphaScale !== undefined ? { visualAlphaScale: this.visualAlphaScale } : {}),
             ...(this.color !== undefined ? { color: this.color } : {}),
             ...(this.followUnitId !== undefined ? { followUnitId: this.followUnitId } : {}),
+            ...(this.extinguishWithFollowedUnit ? { extinguishWithFollowedUnit: true } : {}),
             ...(this.overlapMethod !== undefined ? { overlapMethod: this.overlapMethod } : {}),
             ...(this.ownerUnitId !== undefined ? { ownerUnitId: this.ownerUnitId } : {}),
             ...(this.ownerAbilityId !== undefined ? { ownerAbilityId: this.ownerAbilityId } : {}),
@@ -113,6 +142,7 @@ export class LightSource {
             radius: data.radius as number,
             color: data.color as number | undefined,
             followUnitId: data.followUnitId as string | undefined,
+            extinguishWithFollowedUnit: data.extinguishWithFollowedUnit as boolean | undefined,
             decay: data.decay as LightSourceDecay,
             overlapMethod: data.overlapMethod as OverlapMethod | undefined,
             lightType: resolveLightType(data.lightType),

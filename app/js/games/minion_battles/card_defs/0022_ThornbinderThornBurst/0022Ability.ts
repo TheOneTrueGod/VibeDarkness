@@ -35,6 +35,7 @@ export const ThornbinderThornBurstAbility: AbilityStatic = defineLobbedBlast({
     name: 'Thorn Burst',
     image: '',
     windupSec: THORN_BURST_LOCK_TIME,
+    windupMovement: 'swift',
     flightSecAtMaxRange: THORN_BURST_FLIGHT_DURATION,
     cooldownSec: THORN_BURST_COOLDOWN,
     range: THORN_BURST_RANGE,

@@ -32,6 +32,7 @@ const { ability: DogBiteAbility, card: DogBiteCard } = BasicAttackBuilder({
     damage: DAMAGE,
     image: BITE_IMAGE,
     windupDuration: 0,
+    windupMovement: 'stopped',
     cooldownDuration: COOLDOWN_SECONDS,
     strike: { kind: 'dashThrough', trail: themedSlashTrail('command') },
 }).build();

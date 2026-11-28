@@ -132,6 +132,7 @@ export const ThornStompAbility: AbilityStatic = {
     recoveries: RECOVERIES,
     durationJitterInSeconds: DURATION_JITTER_IN_SECONDS,
     prefireTime: WINDUP_TIME,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'windup', start: 0, end: WINDUP_TIME, abilityPhase: AbilityPhase.Windup },
         {

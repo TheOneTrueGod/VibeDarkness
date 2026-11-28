@@ -68,6 +68,7 @@ export const ThrowShieldAbility_1010 = {
     damage: THROW_SHIELD_DAMAGE,
     speed: THROWN_WEAPON_SPEED,
     windupEnd: THROW_SHIELD_WINDUP_END,
+    windupMovement: 'swift',
     activeEnd: THROW_SHIELD_ACTIVE_END,
     cooldownEnd: THROW_SHIELD_COOLDOWN_END,
     aimLabel: THROW_SHIELD_AIM_LABEL,

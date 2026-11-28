@@ -14,6 +14,7 @@
 import { AbilityState, type AbilityRecoveryRule, type AbilityStateEntry, type AbilityStatic } from '../Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../abilityTimings';
 import { defineAbility } from '../defineAbility';
+import type { WindupMovementPreset } from '../windupMovement';
 import { getConjuredWeaponDef } from '../../game/conjuredWeapons/registry';
 import { equipConjuredWeaponAtEnd, startConjureCast, type ConjureOrbitShape } from './conjureCast';
 
@@ -33,6 +34,10 @@ export interface ConjureConfig {
     duration: number;
     /** Movement speed multiplier during the window. */
     moveMult: number;
+    /** How fast the caster walks during the windup; see `windupMovement.ts`. Omitted = the archetype's default. */
+    windupMovement?: WindupMovementPreset;
+    /** End of the windup movement window in cast seconds. Omitted = `prefireTime`. */
+    windupMovementUntil?: number;
     orbit?: ConjureOrbitShape;
     getTooltipText: (gameState?: unknown) => string[];
     /** Card flavour line; see `AbilityStatic.flavorText`. */
@@ -62,6 +67,8 @@ export function defineConjure(config: ConjureConfig): AbilityStatic {
         maxUses: config.maxUses,
         recoveries: config.recoveries,
         prefireTime: duration,
+        ...(config.windupMovement !== undefined ? { windupMovement: config.windupMovement } : {}),
+        ...(config.windupMovementUntil !== undefined ? { windupMovementUntil: config.windupMovementUntil } : {}),
         targets: [],
         getRange: () => ({ minRange: 0, maxRange: 0 }),
         abilityTimings,

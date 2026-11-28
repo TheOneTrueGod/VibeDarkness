@@ -2,16 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { computePassiveBonuses } from './passiveBonuses';
 import { PassiveStatKey } from './types';
 import { computeAbilityModifiersFromResearch } from './evaluator';
-import { GATHER_LIGHT_ABILITY_ID } from '../games/minion_battles/card_defs/08_light_core/0804_GatherLight/0804Constants';
+import { GATHER_LIGHT_ABILITY_ID, GATHER_LIGHT_WIDE_TAG } from '../games/minion_battles/card_defs/08_light_core/0804_GatherLight/0804Constants';
 import { IMBUED_BAT_ABILITY_ID } from '../games/minion_battles/card_defs/08_light_core/0803_ImbuedBat/0803Constants';
 import {
     LIGHT_CORE_FOLLOWUP_TIER,
     LIGHT_CORE_MAX_HEALTH_ADD,
     LIGHT_CORE_MOVEMENT_PENALTY,
     LIGHT_IMBUEMENT_TIER,
-    LIGHT_GATHER_LIGHT_AMOUNT_ADD,
-    LIGHT_GATHER_LIGHT_AMOUNT_PER_RANK,
-    LIGHT_GATHER_LIGHT_LEVELS,
     LIGHT_NODE_CORE,
     LIGHT_NODE_GATHER_LIGHT,
     LIGHT_NODE_IMBUEMENT,
@@ -20,15 +17,15 @@ import {
 } from './trees/light';
 
 describe('Gather Light research', () => {
-    it('is a two-rank Light Core upgrade that adds Gather Light yield', () => {
+    it('is a single-rank Light Core upgrade that widens the Gather Light patch', () => {
         const node = lightTree.nodes.find((n) => n.id === LIGHT_NODE_GATHER_LIGHT);
         expect(node?.tier).toBe(LIGHT_CORE_FOLLOWUP_TIER);
-        expect(node?.levels).toBe(LIGHT_GATHER_LIGHT_LEVELS);
+        expect(node?.levels).toBeUndefined();
         expect(node?.prereqNodeIds).toEqual([LIGHT_NODE_CORE]);
         expect(node?.effects).toEqual([]);
         expect(node?.abilityResearchModifiers?.[0]).toEqual({
             abilitySpecification: { type: 'abilityId', abilityId: GATHER_LIGHT_ABILITY_ID },
-            resourceGainFlat: LIGHT_GATHER_LIGHT_AMOUNT_ADD,
+            addTags: [GATHER_LIGHT_WIDE_TAG],
         });
     });
 
@@ -58,22 +55,12 @@ describe('Gather Light research', () => {
         expect(node?.effects).toEqual([{ type: 'addCard', cardId: IMBUED_BAT_ABILITY_ID }]);
     });
 
-    it('scales Gather Light resourceGainFlat by rank', () => {
-        const trees = { [LIGHT_TREE_ID]: [LIGHT_NODE_GATHER_LIGHT] };
-        const rank1 = computeAbilityModifiersFromResearch(
-            trees,
-            undefined,
-            undefined,
-            { [LIGHT_TREE_ID]: { [LIGHT_NODE_GATHER_LIGHT]: 1 } },
-        );
-        expect(rank1[GATHER_LIGHT_ABILITY_ID]?.resourceGainFlat).toBe(LIGHT_GATHER_LIGHT_AMOUNT_PER_RANK);
+    it('adds the wide-patch tag to Gather Light once researched, and not before', () => {
+        const owned = computeAbilityModifiersFromResearch({ [LIGHT_TREE_ID]: [LIGHT_NODE_GATHER_LIGHT] });
+        expect(owned[GATHER_LIGHT_ABILITY_ID]?.addTags).toContain(GATHER_LIGHT_WIDE_TAG);
+        expect(owned[GATHER_LIGHT_ABILITY_ID]?.resourceGainFlat).toBeUndefined();
 
-        const rankMax = computeAbilityModifiersFromResearch(
-            trees,
-            undefined,
-            undefined,
-            { [LIGHT_TREE_ID]: { [LIGHT_NODE_GATHER_LIGHT]: LIGHT_GATHER_LIGHT_LEVELS } },
-        );
-        expect(rankMax[GATHER_LIGHT_ABILITY_ID]?.resourceGainFlat).toBe(LIGHT_GATHER_LIGHT_AMOUNT_ADD);
+        const without = computeAbilityModifiersFromResearch({ [LIGHT_TREE_ID]: [LIGHT_NODE_CORE] });
+        expect(without[GATHER_LIGHT_ABILITY_ID]?.addTags ?? []).not.toContain(GATHER_LIGHT_WIDE_TAG);
     });
 });

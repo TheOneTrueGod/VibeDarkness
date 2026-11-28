@@ -119,7 +119,8 @@ export const BloodyClawsAbility_0306 = defineAbility({
     prefireTime: BLOODY_CLAWS_TIMINGS.swipeLeftImpact,
     targets: [],
     abilityTimings: COMBO.abilityTimings,
-    movementLock: { until: BLOODY_CLAWS_TIMINGS.xStrikeEnd },
+    windupMovement: 'stopped',
+    windupMovementUntil: BLOODY_CLAWS_TIMINGS.xStrikeEnd,
     // Step lunges extend each strike's reach (defineAbility adds the largest to getRange too).
     aiSettings: { minRange: 0, maxRange: COMBO.aiMaxRange },
     abilityEvents: {

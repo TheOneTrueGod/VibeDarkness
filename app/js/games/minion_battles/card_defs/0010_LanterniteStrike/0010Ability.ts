@@ -56,6 +56,7 @@ export const LanterniteStrikeAbility: AbilityStatic = defineAbility({
     maxUses: MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: PREFIRE_TIME,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'aim', start: 0, end: LOCK_TIME, abilityPhase: AbilityPhase.Windup },
         { id: 'charge', start: LOCK_TIME, end: PREFIRE_TIME, abilityPhase: AbilityPhase.Active, doNotRefund: true },

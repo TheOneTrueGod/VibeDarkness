@@ -16,6 +16,11 @@ import {
     listSpellCircleStyles,
 } from '../../../../../games/minion_battles/game/spellCircles/spellCircles';
 import {
+    drawTileDarknessPuffs,
+    tileDarknessSeed,
+} from '../../../../../games/minion_battles/game/GameRenderer/renderers/tileDarknessPuffs';
+import { CELL_SIZE } from '../../../../../games/minion_battles/terrain/TerrainGrid';
+import {
     GRAVITY_FORCED_MOVE_TRAIL,
     GRAVITY_SHIELD_PARTICLE_AURA,
     spawnGravityCastWave,
@@ -303,6 +308,52 @@ function CastWaveCard({ values }: { values: StorybookControlValues }) {
     );
 }
 
+interface TileDarknessProps {
+    /** Darkness on every tile of the patch. */
+    darkness: number;
+    paused: boolean;
+}
+
+/** A 3x3 patch of darkened tiles around the hero, painted by the real puff painter (the one battle uses). */
+function TileDarknessPreview(props: TileDarknessProps) {
+    const propsRef = useRef(props);
+    propsRef.current = props;
+    return (
+        <EffectStage
+            ground="ground"
+            isPaused={() => propsRef.current.paused}
+            makeScene={() => {
+                const hero = makeUnit('hero', 'player', 'p1', 'player');
+                const graphics = new Map<unknown, Graphics>();
+                let wall = 0;
+                return {
+                    hero,
+                    effects: [],
+                    tick(dt) {
+                        // Wall time keeps running while paused, as in battle.
+                        wall += dt;
+                    },
+                    paintOverlay(layer, view) {
+                        let g = graphics.get(layer);
+                        if (!g) {
+                            g = new Graphics();
+                            layer.addChild(g);
+                            graphics.set(layer, g);
+                        }
+                        g.clear();
+                        for (let dy = -1; dy <= 1; dy++) {
+                            for (let dx = -1; dx <= 1; dx++) {
+                                // Tile (dx, dy) around a centre tile that sits on the hero.
+                                drawTileDarknessPuffs(g, dx * CELL_SIZE, dy * CELL_SIZE, propsRef.current.darkness, wall, tileDarknessSeed(dx + view * 10, dy));
+                            }
+                        }
+                    },
+                };
+            }}
+        />
+    );
+}
+
 const INPUT_CLASS =
     'rounded border border-border-custom bg-dark-900 px-2 py-1 text-sm text-white focus:border-primary focus:outline-none';
 const LABEL_CLASS = 'flex items-center gap-2 text-xs text-muted';
@@ -311,6 +362,7 @@ const DEFAULT_LOOK: LookId = 'rupture';
 const DEFAULT_FILL_PERCENT = 60;
 const DEFAULT_WINDUP_SECONDS = 1;
 const DEFAULT_CIRCLE_INTENSITY = 0.3;
+const DEFAULT_TILE_DARKNESS = 1;
 
 /** A `state` control value as a number in `[min, max]`, or `fallback` when blank or not a number. */
 function stateNumber(values: StorybookControlValues, id: string, fallback: number, min: number, max: number): number {
@@ -430,6 +482,34 @@ function SpellCirclesCard({ values, setValue }: { values: StorybookControlValues
     );
 }
 
+function TileDarknessCard({ values, setValue }: { values: StorybookControlValues; setValue: StorybookSetValue }) {
+    const darkness = Math.round(stateNumber(values, 'darkness', DEFAULT_TILE_DARKNESS, 1, 4));
+    return (
+        <EffectCard
+            title="Tile darkness"
+            description="The dark puffs on tiles with Darkness (Gather Light), shown on a 3x3 patch. More darkness, more and darker puffs; wall-time motion keeps playing while paused."
+            controls={
+                <label className={LABEL_CLASS}>
+                    Darkness
+                    <input
+                        type="range"
+                        min={1}
+                        max={4}
+                        step={1}
+                        value={darkness}
+                        onChange={(e) => setValue('darkness', e.target.value)}
+                        className="accent-primary"
+                        aria-label="Tile darkness"
+                    />
+                    <span className="font-mono text-white">{darkness}</span>
+                </label>
+            }
+        >
+            <TileDarknessPreview darkness={darkness} paused={controlBoolean(values, 'paused')} />
+        </EffectCard>
+    );
+}
+
 /**
  * The Effects page: one card per effect, each with its own controls on its title row. Only Paused is in the
  * bottom panel; the per-card values are `state` controls, so a link still reopens the page the same way.
@@ -445,6 +525,7 @@ export const EFFECTS_STORY: StorybookEntry = {
         { kind: 'state', id: 'fill', defaultValue: String(DEFAULT_FILL_PERCENT) },
         { kind: 'state', id: 'windup', defaultValue: String(DEFAULT_WINDUP_SECONDS) },
         { kind: 'state', id: 'intensity', defaultValue: String(DEFAULT_CIRCLE_INTENSITY) },
+        { kind: 'state', id: 'darkness', defaultValue: String(DEFAULT_TILE_DARKNESS) },
     ],
     render: (values, setValue) => (
         <div className="flex flex-col gap-4">
@@ -452,6 +533,7 @@ export const EFFECTS_STORY: StorybookEntry = {
             <SpellCirclesCard values={values} setValue={setValue} />
             <CastWaveCard values={values} />
             <GravityParticlesCard values={values} />
+            <TileDarknessCard values={values} setValue={setValue} />
         </div>
     ),
 };

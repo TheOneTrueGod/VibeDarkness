@@ -336,7 +336,8 @@ export const StoneTomb: AbilityStatic = defineAbility({
     prefireTime: STONE_TOMB_STAGE1_TIME,
     abilityTimings: TIMINGS,
     targets: [],
-    movementLock: { until: PUNCHES_END },
+    windupMovement: 'stopped',
+    windupMovementUntil: PUNCHES_END,
     aiSettings: { minRange: 0, maxRange: STONE_TOMB_CAST_RANGE },
 
     getRange(): { minRange: number; maxRange: number } {

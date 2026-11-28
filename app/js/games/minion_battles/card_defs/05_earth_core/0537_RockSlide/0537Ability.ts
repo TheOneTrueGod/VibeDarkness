@@ -326,7 +326,8 @@ export const RockSlideAbility_0537: AbilityStatic = defineAbility({
     prefireTime: ROCK_SLIDE_AIM_START,
     abilityTimings: TIMINGS,
     targets: [],
-    movementLock: { until: ROCK_SLIDE_LAUNCH_TIME },
+    windupMovement: 'stopped',
+    windupMovementUntil: ROCK_SLIDE_LAUNCH_TIME,
     interruptPolicy: { duringCooldown: 'end' },
     aiSettings: { minRange: 0, maxRange: ROCK_SLIDE_CAST_RANGE },
 

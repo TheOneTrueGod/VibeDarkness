@@ -12,8 +12,8 @@
  *   0.30â€“1.55  cooldown
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, AbilityStateEntry } from '../../abilities/Ability';
-import { AbilityEventType, AbilityState } from '../../abilities/Ability';
+import type { AbilityRecoveryRule, AbilityStatic } from '../../abilities/Ability';
+import { AbilityEventType } from '../../abilities/Ability';
 import { setupWindupLungePayload } from '../../abilities/WindupLunge';
 import { resolveTooltipContext } from '../../abilities/abilityModifierHelpers';
 import {
@@ -123,6 +123,10 @@ export const SwingStickAbility_0103: AbilityStatic = {
     maxUses: MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: 0.2,
+    windupMovement: 'stopped',
+    getAbilityStates(): [] {
+        return [];
+    },
     targets: [],
     abilityTimings: ABILITY_TIMINGS,
     aiSettings: { minRange: 0, maxRange: SWING_STICK_HITBOX.maxRange + DEFAULT_MELEE_LUNGE },
@@ -151,13 +155,6 @@ export const SwingStickAbility_0103: AbilityStatic = {
 
     getRange(_caster: Unit): { minRange: number; maxRange: number } {
         return { minRange: 0, maxRange: SWING_STICK_HITBOX.maxRange + DEFAULT_MELEE_LUNGE };
-    },
-
-    getAbilityStates(currentTime: number): AbilityStateEntry[] {
-        if (currentTime < 0.2) {
-            return [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: 0 } }];
-        }
-        return [];
     },
 
     beginActiveCast(engine: unknown, caster: Unit, targets: ResolvedTarget[], active: ActiveAbility): void {

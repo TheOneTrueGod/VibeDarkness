@@ -13,9 +13,7 @@
  */
 
 import {
-    AbilityState,
     type AbilityStatic,
-    type AbilityStateEntry,
     type IAbilityPreviewGraphics,
 } from '../../../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
@@ -192,6 +190,10 @@ export const GatherStoneAbility_0536: AbilityStatic = {
     resourceCost: null, // TODO: Earth Core resonance cost pending balance pass.
     rechargeTurns: GATHER_STONE_RECHARGE_TURNS,
     prefireTime: GATHER_STONE_PREFIRE,
+    windupMovement: 'stopped',
+    getAbilityStates(): [] {
+        return [];
+    },
     abilityTimings: BASE_TIMINGS,
     getAbilityTimings(caster?: Unit, gameState?: unknown): AbilityTimingInterval[] {
         const eng = gameState as AbilityEngineContext | undefined;
@@ -212,13 +214,6 @@ export const GatherStoneAbility_0536: AbilityStatic = {
             `After ${GATHER_STONE_PREFIRE}s, crack each rock tile in the patch and bank ${GATHER_STONE_ROCK_RESOURCE_PER_TILE} rock per tile's worth of rock durability damaged`,
             `Grinding Debris: enemies on rubble in the patch take {${GATHER_STONE_RUBBLE_DAMAGE}} damage`,
         ];
-    },
-
-    getAbilityStates(currentTime: number): AbilityStateEntry[] {
-        if (currentTime < GATHER_STONE_PREFIRE) {
-            return [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: 0 } }];
-        }
-        return [];
     },
 
     beginActiveCast(engine: unknown, caster: Unit): void {

@@ -109,6 +109,7 @@ export const ShatterAbility = defineAbility({
     resourceCosts: [{ resourceId: 'resonance', amount: 35 }],
     rechargeTurns: 2,
     prefireTime: 0.25,
+    windupMovement: 'swift',
     abilityTimings: TIMINGS,
     targets: TARGETS,
     getTooltipText(gameState?: unknown): string[] {

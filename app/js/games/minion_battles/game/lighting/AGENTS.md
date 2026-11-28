@@ -13,7 +13,7 @@ Light transitions are gradual (proportional: 10% of remaining delta each light t
 | `DarkLight` | Dark crystals | Purple appearance; more effects later |
 | `LanternLight` | Lanternites / nests | Green appearance; more effects later |
 
-**Void darkness** (negative `emission`, e.g. Gather Light / Dark Swarm) is **not** `DarkLight`. It only reduces visibility.
+**Void darkness** (negative `emission`, e.g. Dark Swarm) is **not** `DarkLight`. It only reduces visibility.
 
 ### Emission shape
 
@@ -27,6 +27,18 @@ Beyond `radius`: linear falloff contributes to **FireLight** only (same falloff 
 | Visibility (`getLightAt` / corruption / hide-in-dark / AI) | `globalLightLevel + max(typed channels) + voidDarkness` |
 | Typed effects (DayLight DoT, etc.) | Read that channel via `getLightIntensity` — effects stack independently of the render winner |
 | Render tint / dominant color | Priority `DayLight > LanternLight ≈ DarkLight > FireLight`; Lantern vs Dark: higher intensity, tie → LanternLight (`pickRenderLightType`) |
+
+## Tile darkness
+
+A per-tile light-absorption field (`tileDarkness.ts`, `GameState.tileDarkness`). Darkness N on a tile means light entering it is N dimmer. It is additive, lasts the whole battle, and is serialized (`tileDarkness` on the checkpoint, omitted when empty).
+
+- **Rule:** each positive source's contribution to a tile drops by the total darkness on the tile line from the source to that tile (source tile skipped, destination counted), never below 0. Ambient light (`globalLightLevel` above 0) at a tile drops by that tile's own darkness, never below 0. Void darkness (negative sources) is unaffected.
+- **Where it applies:** through `LightOcclusionCache` (`getAttenuation`, cached on the darkness epoch; masks stay valid), so every caller that passes `engine.getLightOcclusion()` to `computeLightChannelGrid` sees it, including the animated grid. No occlusion object means no darkness, as with walls.
+- **One entry point:** `engine.addTileDarkness(col, row, amount, { unitId?, abilityId? })` (also on `EngineContext`). It skips out-of-bounds tiles and `amount <= 0`, and emits `tile_darkness_changed` `{ col, row, amount, total, unitId?, abilityId? }`. Read with `engine.getTileDarkness(col, row)`. Never mutate the field directly.
+
+## Timed light fades
+
+A `LightSource` with `decay.holdThenFade` (`{ startTime, holdSeconds, fadeSeconds }`, world time) holds `initialLightAmount`, then fades linearly to 0 and goes out; `LightSourceManager.processDecays` drives it every tick and round ends ignore it. Bright lights use it (`abilities/brightKeyword.ts`): Bright N is brightness N at radius 2, full for 1 round, fading over the next.
 
 ## Light emitters are deployables
 

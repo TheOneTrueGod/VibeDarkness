@@ -50,6 +50,7 @@ export const LobSeedAbility_1602: AbilityStatic = defineAbility({
     rechargeTurns: 1,
     maxUses: 1,
     prefireTime: LOB_SEED_WINDUP_SEC,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'windup', start: 0, end: LOB_SEED_WINDUP_SEC, abilityPhase: AbilityPhase.Windup },
         {

@@ -38,8 +38,15 @@ export class LightingSystem {
             this.occlusion.width !== grid.width ||
             this.occlusion.height !== grid.height
         ) {
-            this.occlusion = new LightOcclusionCache(grid.width, grid.height, (col, row) =>
-                terrain.blocksLightAt(col, row),
+            this.occlusion = new LightOcclusionCache(
+                grid.width,
+                grid.height,
+                (col, row) => terrain.blocksLightAt(col, row),
+                {
+                    darknessAt: (col, row) => this.engine.state.tileDarkness?.get(col, row) ?? 0,
+                    darknessEpoch: () => this.engine.state.tileDarkness?.epoch ?? 0,
+                    hasDarkness: () => !(this.engine.state.tileDarkness?.isEmpty() ?? true),
+                },
             );
             this.occlusionTerrain = terrain;
             this.occlusionGrid = grid;
@@ -55,11 +62,9 @@ export class LightingSystem {
         const grid = this.engine.state.lightTileGrid;
         if (!grid || !this.engine.lightLevelEnabled || !this.engine.terrainManager?.grid) return null;
         const { col, row } = this.engine.terrainManager.grid.worldToGrid(x, y);
-        return grid.getVisibility(
-            Math.max(0, Math.min(grid.gridHeight - 1, row)),
-            Math.max(0, Math.min(grid.gridWidth - 1, col)),
-            this.engine.globalLightLevel,
-        );
+        const r = Math.max(0, Math.min(grid.gridHeight - 1, row));
+        const c = Math.max(0, Math.min(grid.gridWidth - 1, col));
+        return grid.getVisibility(r, c, this.ambientAt(c, r));
     }
 
     getLightAt(col: number, row: number): number | null {
@@ -67,7 +72,14 @@ export class LightingSystem {
         const grid = this.engine.state.lightTileGrid;
         if (!grid) return this.engine.state.globalLightLevel;
         if (row < 0 || row >= grid.gridHeight || col < 0 || col >= grid.gridWidth) return null;
-        return grid.getVisibility(row, col, this.engine.globalLightLevel);
+        return grid.getVisibility(row, col, this.ambientAt(col, row));
+    }
+
+    /** Ambient light at a tile: the global level dimmed by the tile's own darkness (never below 0). */
+    private ambientAt(col: number, row: number): number {
+        const ambient = this.engine.globalLightLevel;
+        if (ambient <= 0) return ambient;
+        return Math.max(0, ambient - (this.engine.state.tileDarkness?.get(col, row) ?? 0));
     }
 
     getLightIntensity(col: number, row: number, type: LightType): number | null {

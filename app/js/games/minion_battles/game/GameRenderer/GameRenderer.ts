@@ -27,6 +27,7 @@ import { EffectRenderer } from './renderers/EffectRenderer';
 import { LightSourceRenderer } from './renderers/LightSourceRenderer';
 import { PreviewRenderer } from './renderers/PreviewRenderer';
 import { TerrainEffectRenderer } from './renderers/TerrainEffectRenderer';
+import { TileDarknessRenderer } from './renderers/TileDarknessRenderer';
 import { FloorTileRenderer } from './renderers/FloorTileRenderer';
 import { MapNetworkRenderer } from './renderers/MapNetworkRenderer';
 import { FieldObjectRenderer } from './renderers/FieldObjectRenderer';
@@ -77,6 +78,7 @@ export class GameRenderer {
 	private lightSourceRenderer!: LightSourceRenderer;
 	private previewRenderer!: PreviewRenderer;
 	private terrainEffectRenderer!: TerrainEffectRenderer;
+	private tileDarknessRenderer!: TileDarknessRenderer;
 	private floorTileRenderer!: FloorTileRenderer;
 	private mapNetworkRenderer!: MapNetworkRenderer;
 	private fieldObjectRenderer!: FieldObjectRenderer;
@@ -203,6 +205,7 @@ export class GameRenderer {
 		this.previewRenderer = new PreviewRenderer(this.gameContainer, this.assetRegistry, this.overlayRenderer);
 		this.floorTileRenderer = new FloorTileRenderer(this.gameContainer);
 		this.terrainEffectRenderer = new TerrainEffectRenderer(this.gameContainer);
+		this.tileDarknessRenderer = new TileDarknessRenderer(this.gameContainer);
 		this.mapNetworkRenderer = new MapNetworkRenderer(this.gameContainer);
 		this.fieldObjectRenderer = new FieldObjectRenderer(this.gameContainer);
 		this.senseIndicatorRenderer = new SenseIndicatorRenderer(this.gameContainer);
@@ -350,6 +353,22 @@ export class GameRenderer {
 				}
 			});
 
+			// Faint dark puffs on tiles with Darkness (Gather Light); shown with the terrain effects layer.
+			{
+				const terrainEffectsVisible = isRenderLayerVisible('terrainEffects');
+				this.tileDarknessRenderer.setLayerVisible(terrainEffectsVisible);
+				if (terrainEffectsVisible) {
+					const halfW = camera.viewportWidth / (2 * camera.zoom);
+					const halfH = camera.viewportHeight / (2 * camera.zoom);
+					this.tileDarknessRenderer.render(engine, realDt ?? 0, {
+						minX: camera.x - halfW,
+						maxX: camera.x + halfW,
+						minY: camera.y - halfH,
+						maxY: camera.y + halfH,
+					});
+				}
+			}
+
 			tickPerformanceTracker.measure([PERF_UI_CANVAS_UNITS], () => {
 				const unitsVisible = isRenderLayerVisible('units');
 				this.unitRenderer.setLayerVisible(unitsVisible);
@@ -457,6 +476,7 @@ export class GameRenderer {
 		this.overlayRenderer.destroy();
 		this.floorTileRenderer.destroy();
 		this.terrainEffectRenderer.destroy();
+		this.tileDarknessRenderer.destroy();
 		this.mapNetworkRenderer.destroy();
 		this.specialTileRenderer.destroy();
 		this.objectiveTileRenderer.destroy();

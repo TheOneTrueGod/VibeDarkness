@@ -4,7 +4,7 @@ import { CORE_ITEM_IDS } from '../../games/minion_battles/character_defs/items';
 import { RESEARCH_TREE_ICON_LIGHT } from '../researchTreeChrome';
 import { DescriptiveValue } from '../descriptiveValue';
 import { LIGHT_BLAST_ABILITY_ID } from '../../games/minion_battles/card_defs/08_light_core/0801_LightBlast/0801Constants';
-import { GATHER_LIGHT_ABILITY_ID } from '../../games/minion_battles/card_defs/08_light_core/0804_GatherLight/0804Constants';
+import { GATHER_LIGHT_ABILITY_ID, GATHER_LIGHT_WIDE_TAG } from '../../games/minion_battles/card_defs/08_light_core/0804_GatherLight/0804Constants';
 import { IMBUED_BAT_ABILITY_ID } from '../../games/minion_battles/card_defs/08_light_core/0803_ImbuedBat/0803Constants';
 import {
     LIGHT_SHIELD_FLARE_DAMAGE,
@@ -36,9 +36,6 @@ export const LIGHT_SHIELD_FLARE_TIER = 12;
 export const LIGHT_CORE_FOLLOWUP_TIER = 12;
 export const LIGHT_IMBUEMENT_TIER = 11;
 export const LIGHT_LAY_HANDS_TIER = 13;
-export const LIGHT_GATHER_LIGHT_LEVELS = 2;
-export const LIGHT_GATHER_LIGHT_AMOUNT_PER_RANK = 1;
-export const LIGHT_GATHER_LIGHT_AMOUNT_ADD = LIGHT_GATHER_LIGHT_AMOUNT_PER_RANK * LIGHT_GATHER_LIGHT_LEVELS;
 export const LIGHT_INCREASED_RADIANCE_LEVELS = 2;
 /** Light Blast radius multiplier at max rank (rank 1 is half the bonus). */
 export const LIGHT_INCREASED_RADIANCE_RANGE_MULT = 1.5;
@@ -162,7 +159,7 @@ export const lightTree: ResearchTreeDef = {
         {
             id: LIGHT_NODE_GATHER_LIGHT,
             title: 'Gather Light',
-            description: `Each rank increases Gather Light's yield ({+${LIGHT_GATHER_LIGHT_AMOUNT_PER_RANK}} Light per rank).`,
+            description: `Gather Light also takes one more tile on each side of its patch.`,
             flavorText: 'Draw ambient light from nearby tiles into yourself.',
             order: 12,
             tier: LIGHT_CORE_FOLLOWUP_TIER,
@@ -178,11 +175,10 @@ export const lightTree: ResearchTreeDef = {
                 metal: LIGHT_GATHER_LIGHT_METAL_COST,
             },
             effects: [],
-            levels: LIGHT_GATHER_LIGHT_LEVELS,
             abilityResearchModifiers: [
                 {
                     abilitySpecification: { type: 'abilityId', abilityId: GATHER_LIGHT_ABILITY_ID },
-                    resourceGainFlat: LIGHT_GATHER_LIGHT_AMOUNT_ADD,
+                    addTags: [GATHER_LIGHT_WIDE_TAG],
                 },
             ],
             modifiesAbility: { from: GATHER_LIGHT_ABILITY_ID, to: GATHER_LIGHT_ABILITY_ID },

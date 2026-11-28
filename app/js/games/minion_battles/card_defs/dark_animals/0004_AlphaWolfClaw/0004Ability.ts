@@ -106,7 +106,8 @@ export const AlphaWolfClawAbility = defineAbility({
         priority: 10,
         ninjutsu: { ignore: true },
     },
-    movementLock: { until: ACTIVE_END },
+    windupMovement: 'stopped',
+    windupMovementUntil: ACTIVE_END,
     getTooltipText(gameState?: unknown): string[] {
         return formatTooltipLegacyLines(
             TOOLTIP_LINES,

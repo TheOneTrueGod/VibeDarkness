@@ -4,8 +4,10 @@ import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 export const SHIELD_OF_LIGHT_ABILITY_ID = `${formatGroupId(AbilityGroupId.Light)}05`;
 
 export const LIGHT_SHIELD_PREFIRE_TIME = 0.3;
-export const LIGHT_SHIELD_ACTIVE_DURATION = 0.05;
-export const LIGHT_SHIELD_COOLDOWN_DURATION = 0.45;
+/** Seconds the directional block lasts once the windup ends (same numbers as Create Shield). */
+export const LIGHT_SHIELD_BLOCK_DURATION = 3;
+/** Seconds into the block when the cast pauses: another ability ends it, a pass keeps blocking. */
+export const LIGHT_SHIELD_BLOCK_INTERRUPT_AT = LIGHT_SHIELD_BLOCK_DURATION / 2;
 export const LIGHT_SHIELD_HP = 20;
 export const LIGHT_SHIELD_DURATION_ROUNDS = 1;
 /**

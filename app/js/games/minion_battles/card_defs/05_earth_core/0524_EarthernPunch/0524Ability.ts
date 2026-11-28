@@ -63,6 +63,7 @@ export const EarthernPunchAbility = defineAbility({
     resourceCost: null,
     rechargeTurns: 1,
     prefireTime: 0.2,
+    windupMovement: 'swift',
     abilityTimings: TIMINGS,
     targets: TARGETS,
     getTooltipText(gameState?: unknown): string[] {

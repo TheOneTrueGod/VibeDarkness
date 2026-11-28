@@ -8,7 +8,7 @@
  *   - One target dummy directly in front, within melee range.
  *
  * Order sequence:
- *   1. Use Gather Light (0804) — windup then grants Light + LightImbueBuff, triggering
+ *   1. Use Gather Light (0804) on a lit patch — windup then grants Light + LightImbueBuff, triggering
  *      the swap: Swing Mace hidden → Imbued Mace activated with 1 use.
  *   2. Use Imbued Mace (0803) targeting the dummy — melee swing plus light AoE fires.
  *
@@ -61,6 +61,9 @@ export const lightImbuementAndImbuedBatScenario: ScenarioDefinition = {
             },
         });
 
+        // Gather Light only works on lit tiles, so give the whole map ambient light.
+        engine.setMissionLightConfig(true, 3);
+
         const player = spawnTinyPlayerUnit(engine, {
             playerId: P,
             x: PLAYER_POS.x,
@@ -89,11 +92,12 @@ export const lightImbuementAndImbuedBatScenario: ScenarioDefinition = {
         const dummy  = engine.getUnit('imbue_dummy')!;
 
         return [
-            // 1. Cast Gather Light (self-cast, no target needed) — applies imbue with research.
+            // 1. Cast Gather Light on a patch around the caster (lit by the ambient light set in
+            //    buildEngine) — applies imbue with research.
             {
                 unitId: player.id,
                 abilityId: GATHER_LIGHT_ABILITY_ID,
-                targets: [],
+                targets: [{ type: 'pixel' as const, position: { x: player.x, y: player.y } }],
             },
             // 2. Cast Imbued Mace at the dummy (swap network will have activated it after step 1).
             {

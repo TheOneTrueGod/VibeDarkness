@@ -61,6 +61,7 @@ const _base: AbilityStatic = defineAbility({
     maxUses: MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: FRENZIED_BOLT_PREFIRE_TIME,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'draw', start: 0, end: FRENZIED_BOLT_LOCK_TIME, abilityPhase: AbilityPhase.Windup },
         {

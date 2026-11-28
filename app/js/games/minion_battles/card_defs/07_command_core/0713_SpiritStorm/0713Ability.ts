@@ -133,6 +133,7 @@ export const SpiritStormAbility: AbilityStatic = defineAbility({
     maxUses: 1,
     recoveries: RECOVERIES,
     prefireTime: SPIRIT_STORM_WINDUP,
+    windupMovement: 'swift',
     targets: [],
     abilityTimings: ABILITY_TIMINGS,
     abilitySource: { type: 'pet', selector: 'nearest', requireFree: true },

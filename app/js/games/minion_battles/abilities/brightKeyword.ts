@@ -3,6 +3,7 @@ import type { AbilityEngineContext } from './AbilityEngineContext';
 import type { LightType } from '../game/lighting/lightTypes';
 import { DEFAULT_LIGHT_TYPE } from '../game/lighting/lightTypes';
 import type { TeamId } from '../game/teams';
+import { ROUND_DURATION } from '../game/gameConstants';
 
 export type EngineWithLight = AbilityEngineContext & { addLightSource(ls: LightSource): void };
 
@@ -11,19 +12,29 @@ export interface BrightDef {
     radius: number;
 }
 
-/**
- * Bright N: brightness N + 1 at radius 2. Every Bright light loses
- * {@link BRIGHT_ROUND_END_DECAY} brightness at each round end (starting with the round it
- * was created in), keeps its radius, and is removed when brightness reaches 0.
- */
-export const BRIGHT_DEFS: Readonly<Record<number, BrightDef>> = {
-    1: { lightAmount: 2, radius: 2 },
-    2: { lightAmount: 3, radius: 2 },
-    3: { lightAmount: 4, radius: 2 },
-};
+/** Radius of every Bright light, in tiles. */
+export const BRIGHT_RADIUS = 2;
+/** How long a Bright light lasts in total, in rounds. */
+export const BRIGHT_DURATION_ROUNDS = 2;
+/** Share of the duration a Bright light holds full brightness before it fades out (the rest). */
+export const BRIGHT_HOLD_FRACTION = 0.5;
 
-/** Brightness a Bright light loses at each round end. */
-export const BRIGHT_ROUND_END_DECAY = 1;
+/**
+ * Bright N: a light of brightness N at radius {@link BRIGHT_RADIUS}. It holds full brightness for the
+ * first half of {@link BRIGHT_DURATION_ROUNDS}, then fades smoothly to 0 over the second half and is
+ * removed (`holdThenFade` decay, world time). Null for N below 1.
+ */
+export function getBrightDef(magnitude: number): BrightDef | null {
+    if (!(magnitude >= 1)) return null;
+    return { lightAmount: magnitude, radius: BRIGHT_RADIUS };
+}
+
+/** Seconds a Bright light holds full brightness, then seconds it takes to fade out. */
+export function getBrightTiming(): { holdSeconds: number; fadeSeconds: number } {
+    const total = BRIGHT_DURATION_ROUNDS * ROUND_DURATION;
+    const holdSeconds = total * BRIGHT_HOLD_FRACTION;
+    return { holdSeconds, fadeSeconds: total - holdSeconds };
+}
 
 /** Deployable ownership for a bright light. Omit for ownerless (story/environment) lights. */
 export interface BrightLightOwner {
@@ -40,8 +51,9 @@ export function spawnBrightLight(
     colorOrOpts?: number | { color?: number; lightType?: LightType; visualAlphaScale?: number },
     owner?: BrightLightOwner,
 ): void {
-    const def = BRIGHT_DEFS[magnitude];
+    const def = getBrightDef(magnitude);
     if (!def) return;
+    const timing = getBrightTiming();
     const opts =
         typeof colorOrOpts === 'number'
             ? { color: colorOrOpts, lightType: DEFAULT_LIGHT_TYPE }
@@ -65,9 +77,9 @@ export function spawnBrightLight(
             roundCreated: eng.roundNumber ?? 1,
             initialLightAmount: def.lightAmount,
             initialRadius: def.radius,
-            // Round ends survived before reaching 0 (informational; roundStepDecay drives removal).
-            roundsTotal: Math.ceil(def.lightAmount / BRIGHT_ROUND_END_DECAY),
-            roundStepDecay: BRIGHT_ROUND_END_DECAY,
+            // Informational; holdThenFade drives the fade and removal.
+            roundsTotal: BRIGHT_DURATION_ROUNDS,
+            holdThenFade: { startTime: eng.gameTime, ...timing },
         },
     }));
 }

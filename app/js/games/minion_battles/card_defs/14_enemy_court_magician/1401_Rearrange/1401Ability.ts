@@ -106,6 +106,7 @@ const _base: AbilityStatic = defineAbility({
     rechargeTurns: 1,
     maxUses: 2,
     prefireTime: GLIDE_END,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'gesture', start: 0, end: REARRANGE_GESTURE_SEC, abilityPhase: AbilityPhase.Windup },
         {

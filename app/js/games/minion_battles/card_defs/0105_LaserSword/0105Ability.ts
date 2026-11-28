@@ -6,8 +6,7 @@
  * the player holds for grouped targets or finish attempts rather than a rotation filler.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, AbilityStateEntry } from '../../abilities/Ability';
-import { AbilityState } from '../../abilities/Ability';
+import type { AbilityRecoveryRule, AbilityStatic } from '../../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../../abilities/abilityTimings';
 import { CastBehaviours } from '../../abilities/CastBehaviours';
 import { resolveTooltipContext } from '../../abilities/abilityModifierHelpers';
@@ -86,6 +85,10 @@ export const LaserSwordAbility: AbilityStatic = {
     maxUses: MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: PREFIRE_TIME,
+    windupMovement: 'stopped',
+    getAbilityStates(): [] {
+        return [];
+    },
     targets: [],
     abilityTimings: ABILITY_TIMINGS,
     aiSettings: { minRange: 0, maxRange: LASER_SWORD_HITBOX.maxRange },
@@ -100,13 +103,6 @@ export const LaserSwordAbility: AbilityStatic = {
 
     getRange(_caster: Unit): { minRange: number; maxRange: number } {
         return { minRange: 0, maxRange: LASER_SWORD_HITBOX.maxRange };
-    },
-
-    getAbilityStates(currentTime: number): AbilityStateEntry[] {
-        if (currentTime < PREFIRE_TIME) {
-            return [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: 0 } }];
-        }
-        return [];
     },
 
 };

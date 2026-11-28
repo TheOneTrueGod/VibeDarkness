@@ -13,6 +13,7 @@ import { getMissionSegmentNetwork, getMissionSegmentPlacements } from '../terrai
 import type { TerrainManager } from '../terrain/TerrainManager';
 import { NinjutsuManager } from './ninjutsu/NinjutsuManager';
 import { LightTileGrid } from './lightTileGrid/LightTileGrid';
+import { TileDarknessField } from './lighting/tileDarkness';
 import { TerrainLayerManager } from './TerrainLayerManager';
 import { DOT_TICKS_PER_ROUND } from './dotTick';
 import { clearUnitTileTransitionState } from './terrainEffects/tileTransitions';
@@ -108,6 +109,7 @@ export function serializeEngine(engine: GameEngine): SerializedGameState {
         terrainEffects: engine.state.terrainLayers.toEffectsJSON(),
         floorTiles: engine.state.terrainLayers.toFloorTilesJSON(),
         lightTileGrid: engine.state.lightTileGrid?.toJSON() ?? null,
+        ...(engine.state.tileDarkness.isEmpty() ? {} : { tileDarkness: engine.state.tileDarkness.toJSON() }),
         nextObjectId: engine.objectIdSeq,
         mapPOIs: engine.mapPOIs,
         mapZones: engine.mapZones,
@@ -326,6 +328,9 @@ export function deserializeEngine(
 
     // Restore light tile grid
     engine.state.lightTileGrid = data.lightTileGrid ? LightTileGrid.fromJSON(data.lightTileGrid) : null;
+
+    // Restore tile darkness (missing = none)
+    engine.state.tileDarkness = TileDarknessField.fromJSON(data.tileDarkness);
 
     // Restore map POIs (needed for networked lanternite nest spawning)
     engine.registerMapPOIs((data.mapPOIs ?? []) as import('../terrain/segmentSchema').MapSegmentPOI[]);

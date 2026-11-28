@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AbilityState } from '../../../abilities/Ability';
+import { getWindupMovementMultiplier } from '../../../abilities/windupMovement';
 import { isAbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { EventBus } from '../../../game/EventBus';
 import { Unit } from '../../../game/units/Unit';
@@ -111,15 +111,15 @@ function advanceSimulation(
 describe('GravityInversionAbility', () => {
     it('slows the caster until the cast ends', () => {
         const end = Math.max(...GravityInversionAbility.abilityTimings.filter(isAbilityTimingInterval).map((t) => t.end));
-        const slowed = [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: GRAVITY_CAST_MOVE_MULT } }];
-        expect(GravityInversionAbility.getAbilityStates(0)).toEqual(slowed);
-        expect(GravityInversionAbility.getAbilityStates(end - 0.001)).toEqual(slowed);
-        expect(GravityInversionAbility.getAbilityStates(end)).toEqual([]);
+        expect(getWindupMovementMultiplier(GravityInversionAbility, 0)).toBe(GRAVITY_CAST_MOVE_MULT);
+        expect(getWindupMovementMultiplier(GravityInversionAbility, end - 0.001)).toBe(GRAVITY_CAST_MOVE_MULT);
+        expect(getWindupMovementMultiplier(GravityInversionAbility, end)).toBe(1);
     });
 
     it('is named Lift', () => {
         expect(GravityInversionAbility.name).toBe('Lift');
     });
+
     it('costs 4 gravity and reaches only as far as its circle around the caster', () => {
         expect(GravityInversionAbility.resourceCost).toEqual({ resourceId: 'gravity', amount: GRAVITY_INVERSION_GRAVITY_COST });
         expect(GRAVITY_INVERSION_GRAVITY_COST).toBe(4);
@@ -193,7 +193,6 @@ describe('GravityInversionAbility', () => {
         expect(dummy.hasBuff(LIFTED_BUFF_TYPE)).toBe(false);
         engine.destroy();
     });
-
 
     it('lifted enemy cannot act for 1.5s then takes slam damage', () => {
         const caster = makeCaster(100);

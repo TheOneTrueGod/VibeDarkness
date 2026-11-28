@@ -7,7 +7,6 @@
  */
 
 import type { AbilityRecoveryRule, AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
-import { AbilityState } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import type { TargetDef } from '../../../abilities/targeting';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
@@ -170,8 +169,8 @@ export const ExecutionSlamAbility_1202: AbilityStatic = defineAbility({
     targets: [{ type: 'pixel', label: 'Slam direction' }] as TargetDef[],
     getRange: () => ({ minRange: 0, maxRange: EXECUTION_SLAM_REACH_PX }),
     // Planted from wind-up to the end of recovery: the whole cast is the punish window.
-    getAbilityStates: (currentTime: number) =>
-        currentTime < COOLDOWN_END ? [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: 0 } }] : [],
+    windupMovement: 'stopped',
+    windupMovementUntil: COOLDOWN_END,
     aiSettings: {
         minRange: 0,
         maxRange: EXECUTION_SLAM_REACH_PX,

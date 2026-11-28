@@ -118,6 +118,7 @@ export const BramblePatchCommandAbility_0707 = defineAbility({
     maxUses: MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: BRAMBLE_PATCH_WINDUP,
+    windupMovement: 'swift',
     targets: [],
     abilityTimings: bramblePatchCommandTimings(BRAMBLE_PATCH_HALF_WIDTH),
     // The owner carries the spirit's 0706 research modifier too, so the confirm matches the slam.

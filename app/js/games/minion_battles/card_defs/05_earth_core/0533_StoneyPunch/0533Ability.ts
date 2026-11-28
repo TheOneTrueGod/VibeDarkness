@@ -91,6 +91,7 @@ export const StoneyPunch: AbilityStatic = {
     resourceCost: null,
     rechargeTurns: 1,
     prefireTime: 0.22,
+    windupMovement: 'swift',
     abilityTimings: TIMINGS,
     targets: [],
     aiSettings: { minRange: 0, maxRange: MAX_RANGE },

@@ -15,7 +15,6 @@ import { nullHitbox } from '../../../hitboxes';
 import { type CardDef } from '../../types';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { defineAbility } from '../../../abilities/defineAbility';
-import { createMovementPenaltyStates } from '../../../abilities/shieldHelpers';
 import type { Unit } from '../../../game/units/Unit';
 import type { ResolvedTarget } from '../../../game/types';
 import type { EngineContext } from '../../../game/EngineContext';
@@ -24,7 +23,6 @@ import {
     GRAVITY_ABILITY_MODE_LABELS,
     GRAVITY_ABILITY_MODE_PULL,
     GRAVITY_ABILITY_MODE_PUSH,
-    GRAVITY_CAST_MOVE_MULT,
     GRAVITY_LOCUS_CAST_ACTIVE_DURATION,
     GRAVITY_LOCUS_COOLDOWN_DURATION,
     GRAVITY_LOCUS_FIELD_DAMAGE_PER_TICK,
@@ -144,7 +142,8 @@ export const GravityLocusAbility = defineAbility({
         },
     ],
     targets: [],
-    getAbilityStates: createMovementPenaltyStates(GRAVITY_CAST_MOVE_MULT, LOCUS_CAST_END),
+    windupMovement: 'heavy',
+    windupMovementUntil: LOCUS_CAST_END,
     clearMovementOnComplete: true,
     aiSettings: { minRange: 0, maxRange: GRAVITY_LOCUS_MAX_RANGE },
 

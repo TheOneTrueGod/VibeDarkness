@@ -7,6 +7,7 @@
 
 import type { AbilityRecoveryRule, AbilityStatic } from '../../../abilities/Ability';
 import { defineDirectionalShield } from '../../../abilities/archetypes/defineDirectionalShield';
+import { WINDUP_MOVEMENT_MULTIPLIERS } from '../../../abilities/windupMovement';
 import type { CardDef } from '../../types';
 import { BULWARK_ABILITY_ID, WARDEN_EMBER } from '../wardenConstants';
 
@@ -15,7 +16,7 @@ const CARD_ID = BULWARK_ABILITY_ID;
 export const BULWARK_DURATION_SEC = 2.4;
 export const BULWARK_ARC_DEG = 150;
 /** Speed multiplier while the shield is up: a slow advance, not a stop. */
-export const BULWARK_MOVEMENT_PENALTY = 0.4;
+export const BULWARK_MOVEMENT_PENALTY = WINDUP_MOVEMENT_MULTIPLIERS.medium;
 /** The AI raises the shield against enemies beyond its slam reach (closer ones get slammed). */
 export const BULWARK_AI_MIN_RANGE = 90;
 export const BULWARK_AI_MAX_RANGE = 320;
@@ -41,6 +42,7 @@ export const BulwarkAbility_1203: AbilityStatic = defineDirectionalShield({
     duration: BULWARK_DURATION_SEC,
     cooldownDuration: COOLDOWN_SEC,
     movementPenalty: BULWARK_MOVEMENT_PENALTY,
+    windupMovement: 'medium',
     arcDeg: BULWARK_ARC_DEG,
     thicknessPx: 12,
     fillColor: 0x4b5563,

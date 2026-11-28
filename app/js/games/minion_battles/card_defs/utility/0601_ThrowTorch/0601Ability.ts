@@ -49,6 +49,7 @@ export const ThrowTorchAbility = defineAbility({
     rechargeTurns: 1,
     maxUses: MAX_USES,
     prefireTime: PREFIRE_TIME,
+    windupMovement: 'swift',
     abilityTimings: [
         {
             id: 'windup',

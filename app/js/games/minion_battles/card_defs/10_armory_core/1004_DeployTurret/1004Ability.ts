@@ -212,7 +212,8 @@ export const DeployTurretAbility = defineAbility({
     prefireTime: TURRET_PLACE_WINDOW_END,
     targets: [],
     abilityTimings: ABILITY_TIMINGS,
-    movementLock: { until: TURRET_DEPLOY_WINDOW_END },
+    windupMovement: 'stopped',
+    windupMovementUntil: TURRET_DEPLOY_WINDOW_END,
     animation: {
         type: ACTOR_ANIMATION_TYPE_ATTACK,
         variant: ACTOR_ANIMATION_VARIANT_RANGED,

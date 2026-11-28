@@ -36,7 +36,6 @@ import { LIGHT_STARTING_MAX } from '../../../resources/Light';
 import { CHARGE_MAX } from '../../../resources/Charge';
 import { STATIC_MAX, STATIC_MISSION_START } from '../../../resources/Static';
 import { GATHER_LIGHT_ABILITY_ID } from '../../../card_defs/08_light_core/0804_GatherLight/0804Constants';
-import { getGatherLightAmount, GATHER_LIGHT_AMOUNT } from '../../../card_defs/08_light_core/0804_GatherLight/0804Constants';
 
 const KNOWLEDGE = { [KNOWLEDGE_RESEARCH]: true };
 
@@ -136,14 +135,13 @@ describe('Core-specific Training nodes', () => {
         }).player;
     }
 
-    it('Bright Reserves raises max Light and Gather Light\'s yield', () => {
+    it('Bright Reserves raises max Light and carries a Gather Light yield modifier', () => {
         const player = spawn([CORE_ITEM_IDS.LightCore], {
             [LIGHT_TREE_ID]: [LIGHT_NODE_CORE],
             [TRAINING_TREE_ID]: [TRAINING_NODE_BRIGHT_RESERVES],
         });
         expect(player.getResource('light')?.max).toBe(LIGHT_STARTING_MAX + BRIGHT_RESERVES_LIGHT_MAX_ADD);
         expect(player.abilityModifiers[GATHER_LIGHT_ABILITY_ID]?.resourceGainFlat).toBe(BRIGHT_RESERVES_GATHER_LIGHT_ADD);
-        expect(getGatherLightAmount(player)).toBe(GATHER_LIGHT_AMOUNT + BRIGHT_RESERVES_GATHER_LIGHT_ADD);
     });
 
     it('Spare Charge raises max Charge', () => {

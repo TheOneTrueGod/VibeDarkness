@@ -119,6 +119,7 @@ export const ArcBoltAbility_1301 = defineAbility({
     rechargeTurns: 1,
     maxUses: ARC_BOLT_MAX_USES,
     prefireTime: ARC_BOLT_PROFILE.prefireTime,
+    windupMovement: 'heavy',
     aiSettings: { minRange: 0, maxRange: ARC_BOLT_RANGE },
     abilityTimings: buildThrowBaseTimings({
         profile: ARC_BOLT_PROFILE,

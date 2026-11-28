@@ -15,6 +15,7 @@
 import type { AbilityRecoveryRule, AbilityStatic, IAbilityPreviewGraphics } from '../Ability';
 import { AbilityEventType } from '../Ability';
 import { AbilityPhase } from '../abilityTimings';
+import type { WindupMovementPreset } from '../windupMovement';
 import { CastBehaviours } from '../CastBehaviours';
 import { HitboxSpec } from '../../hitboxes/HitboxSpec';
 import type { HitboxEngineContext, HitboxPreviewCaster } from '../../hitboxes';
@@ -39,6 +40,10 @@ export interface ConeStrikeConfig {
     rechargeTurns?: number;
     maxUses?: number;
     startingUses?: number;
+    /** How fast the caster walks during the windup; see `windupMovement.ts`. Omitted = the archetype's default. */
+    windupMovement?: WindupMovementPreset;
+    /** End of the windup movement window in cast seconds. Omitted = `prefireTime`. */
+    windupMovementUntil?: number;
     recoveries?: readonly AbilityRecoveryRule[];
 
     range: number;
@@ -186,6 +191,8 @@ export function defineConeStrike(config: ConeStrikeConfig): AbilityStatic {
         ...(config.startingUses !== undefined ? { startingUses: config.startingUses } : {}),
         recoveries: config.recoveries,
         prefireTime: config.windupEnd,
+        ...(config.windupMovement !== undefined ? { windupMovement: config.windupMovement } : {}),
+        ...(config.windupMovementUntil !== undefined ? { windupMovementUntil: config.windupMovementUntil } : {}),
         abilityTimings: [
             { id: 'windup', start: 0, end: config.windupEnd, abilityPhase: AbilityPhase.Windup },
             {

@@ -1,7 +1,7 @@
 import { formatTooltipNumber } from '../tooltipTokens';
 import { BLEED_STACKS_PER_DAMAGE } from '../../buffs/BleedBuff';
 import { BLEED_TICKS_PER_ROUND } from '../../game/dotTick';
-import { BRIGHT_DEFS, BRIGHT_ROUND_END_DECAY, spawnBrightLight, type EngineWithLight } from '../brightKeyword';
+import { BRIGHT_DURATION_ROUNDS, getBrightDef, spawnBrightLight, type EngineWithLight } from '../brightKeyword';
 import { devourLightKeyword } from './devourLightKeyword';
 import { rendKeyword } from './rendKeyword';
 import { packKeyword } from './packKeyword';
@@ -122,9 +122,10 @@ registerKeyword({
     displayName: 'Bright',
     formatTooltip: (n) => `Bright ${n}`,
     describe: (n) => {
-        const def = BRIGHT_DEFS[n];
-        const brightness = def ? def.lightAmount : n + 1;
-        return `Creates a light of brightness {${brightness}} here. It loses {${BRIGHT_ROUND_END_DECAY}} brightness at the end of each round.`;
+        const brightness = getBrightDef(n)?.lightAmount ?? n;
+        const half = BRIGHT_DURATION_ROUNDS / 2;
+        const unit = half === 1 ? 'round' : 'rounds';
+        return `Creates a light of brightness {${brightness}} here. It stays at full strength for {${half}} ${unit}, then fades out over {${half}} more ${unit}.`;
     },
     resolve: (ctx, n) => {
         spawnBrightLight(ctx.engine as EngineWithLight, ctx.caster.x, ctx.caster.y, n, undefined, {
@@ -143,7 +144,7 @@ registerKeyword({
 registerGlossaryTerm({
     title: 'Bright X',
     matches: ['bright x'],
-    description: 'Creates a light on the ground. Dims over time.',
+    description: 'Creates a light on the ground. It stays at full strength for a while, then fades out.',
 });
 
 /**
@@ -190,6 +191,26 @@ registerGlossaryTerm({
     title: 'Entombed',
     matches: ['entombed'],
     description: 'Allows the ability to be used while encased in rock.',
+});
+
+/**
+ * `{Swift}`: the caster keeps full walking speed during the windup. Abilities get it from
+ * `windupMovement: 'swift'` (`windupMovement.ts`), appended by `getDerivedAbilityTooltipLines`.
+ */
+registerGlossaryTerm({
+    title: 'Swift',
+    matches: ['swift'],
+    description: 'You can move at full speed while you prepare this.',
+});
+
+/**
+ * `{Darkness N}`: a tile that dims the light passing into it (`engine.addTileDarkness`). The trailing number
+ * is stripped before matching, so every `{Darkness N}` shows this one card.
+ */
+registerGlossaryTerm({
+    title: 'Darkness',
+    matches: ['darkness'],
+    description: 'Light entering this tile is that much dimmer.',
 });
 
 registerGlossaryTerm({

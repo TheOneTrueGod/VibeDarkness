@@ -14,6 +14,7 @@ import { AbilityPhase, type AbilityTimingInterval } from '../abilityTimings';
 import { CastBehaviours } from '../CastBehaviours';
 import type { TargetDef } from '../targeting';
 import { defineAbility } from '../defineAbility';
+import type { WindupMovementPreset } from '../windupMovement';
 import type { SlashTrailColors } from '../../game/effects/slashTrail';
 import { flatDamageFor, flatDamageGetDamage, flatDamageTooltip } from './flatDamage';
 
@@ -38,6 +39,10 @@ export interface DashStrikeAttackConfig {
     aiMaxRange?: number;
     aiPriority?: number;
     aiNinjutsu?: AbilityNinjutsuConfig;
+    /** How fast the caster walks during the windup; see `windupMovement.ts`. Omitted = the archetype's default. */
+    windupMovement?: WindupMovementPreset;
+    /** End of the windup movement window in cast seconds. Omitted = `prefireTime`. */
+    windupMovementUntil?: number;
     getTooltipText: (gameState?: unknown) => string[];
 }
 
@@ -92,6 +97,8 @@ export function defineDashStrikeAttack(config: DashStrikeAttackConfig): AbilityS
         },
         // The dash moves the caster itself: hold it still (no walking) until the dash is done.
         movementLock: { until: dashEnd },
+        ...(config.windupMovement !== undefined ? { windupMovement: config.windupMovement } : {}),
+        ...(config.windupMovementUntil !== undefined ? { windupMovementUntil: config.windupMovementUntil } : {}),
         getRange: () => ({ minRange: 0, maxRange }),
         getDamage: flatDamageGetDamage(config.id, config.damage),
         getTooltipText: flatDamageTooltip(config.id, config.damage, config.getTooltipText),

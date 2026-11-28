@@ -12,7 +12,6 @@ import { tryDamageOrBlock } from '../../../abilities/blockingHelpers';
 import { spawnBrightLight, type EngineWithLight } from '../../../abilities/brightKeyword';
 import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
-import { createMovementPenaltyStates } from '../../../abilities/shieldHelpers';
 import { applyMark, spendMarkStacks } from '../../../buffs/MarkBuff';
 import { tryApplyKnockbackByTier } from '../../../crowdControl/knockbackKeywords';
 import type { EngineContext } from '../../../game/EngineContext';
@@ -180,7 +179,8 @@ export const ThunderclapAbility_1304 = defineAbility({
             abilityPhase: AbilityPhase.Cooldown,
         },
     ],
-    getAbilityStates: createMovementPenaltyStates(0.3, COOLDOWN_END),
+    windupMovement: 'heavy',
+    windupMovementUntil: COOLDOWN_END,
     targets: [],
 
     getTooltipText(gameState?: unknown): string[] {

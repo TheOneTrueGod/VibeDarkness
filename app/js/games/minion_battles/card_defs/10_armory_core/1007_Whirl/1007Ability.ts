@@ -138,7 +138,7 @@ export const WhirlAbility_1007 = defineAbility({
     targets: [],
     getRange: () => ({ minRange: 0, maxRange: MACE_WHIRL_OUTER_RADIUS }),
     abilityTimings: ABILITY_TIMINGS,
-    movementLock: { until: SWING_BAT_WINDUP_END },
+    windupMovement: 'stopped',
     getTooltipText(gameState?: unknown): string[] {
         return formatTooltipLegacyLines(
             TOOLTIP_LINES,

@@ -156,8 +156,9 @@ export const SwingSwordAbility = defineAbility({
     abilityTimings: ABILITY_TIMINGS,
     aiSettings: { minRange: 0, maxRange: SWING_SWORD_HITBOX.maxRange + SWING_SWORD_LUNGE },
     lunge: { distance: SWING_SWORD_LUNGE },
-    // movementLock: lock movement through windup; release on lunge.
-    movementLock: { until: 0.2 },
+    // Stopped through the windup; released on the lunge.
+    windupMovement: 'stopped',
+    windupMovementUntil: 0.2,
 
     // Every unit the sword hits bleeds.
     abilityEvents: {

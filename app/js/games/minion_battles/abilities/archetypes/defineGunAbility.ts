@@ -44,6 +44,7 @@ import type {
     CastBehaviourTickContext,
 } from '../castBehaviourTypes';
 import { AbilityPhase } from '../abilityTimings';
+import type { WindupMovementPreset } from '../windupMovement';
 import type { AbilityTimingInterval } from '../abilityTimings';
 import {
     fireGunShotAtTarget,
@@ -110,6 +111,10 @@ export interface GunAbilityConfig {
     // ---- Timings ----
     /** Windup duration before the first shot fires (seconds). */
     prefireTime: number;
+    /** How fast the caster walks during the windup; see `windupMovement.ts`. Omitted = the archetype's default. */
+    windupMovement?: WindupMovementPreset;
+    /** End of the windup movement window in cast seconds. Omitted = `prefireTime`. */
+    windupMovementUntil?: number;
     /** Recovery time after the last shot to ability end (seconds). */
     cooldownDuration: number;
 
@@ -291,6 +296,8 @@ export function defineGunAbility(config: GunAbilityConfig): AbilityStatic {
         recoveries: config.recoveries,
         damageModifierMultiplier: config.damageModifierMultiplier,
         prefireTime: config.prefireTime,
+        ...(config.windupMovement !== undefined ? { windupMovement: config.windupMovement } : {}),
+        ...(config.windupMovementUntil !== undefined ? { windupMovementUntil: config.windupMovementUntil } : {}),
         targets,
         abilityTimings,
         aiSettings: { minRange: 0, maxRange: config.maxDistance },

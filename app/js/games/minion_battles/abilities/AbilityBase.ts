@@ -1,11 +1,11 @@
-import {
-    AbilityState,
-    type AbilityStatic,
-    type AbilityStateEntry,
-    type AttackBlockedInfo,
-    type ResourceCost,
-    type AbilityAISettings,
-    type AbilityRecoveryRule,
+import type { WindupMovementPreset } from './windupMovement';
+import type {
+    AbilityStatic,
+    AbilityStateEntry,
+    AttackBlockedInfo,
+    ResourceCost,
+    AbilityAISettings,
+    AbilityRecoveryRule,
 } from './Ability';
 import {
     AbilityPhase,
@@ -21,6 +21,8 @@ export abstract class AbilityBase<TNote = never> implements AbilityStatic {
     abstract readonly name: string;
     abstract readonly image: string;
     abstract readonly prefireTime: number;
+    /** Class-based abilities root the caster during the windup unless they override this. */
+    readonly windupMovement: WindupMovementPreset = 'stopped';
     abstract readonly targets: TargetDef[];
 
     abstract getTooltipText(gameState?: unknown): string[];
@@ -128,11 +130,8 @@ export abstract class AbilityBase<TNote = never> implements AbilityStatic {
 
     // -- Default implementations (overridable) --------------------------------
 
-    /** Default: full movement penalty (amount: 0 = no movement) before prefireTime. */
-    getAbilityStates(currentTime: number): AbilityStateEntry[] {
-        if (currentTime < this.prefireTime) {
-            return [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: 0 } }];
-        }
+    /** Default: none. The windup preset (`windupMovement`) is read by `getUnitEffectiveSpeed`. */
+    getAbilityStates(_currentTime: number): AbilityStateEntry[] {
         return [];
     }
 

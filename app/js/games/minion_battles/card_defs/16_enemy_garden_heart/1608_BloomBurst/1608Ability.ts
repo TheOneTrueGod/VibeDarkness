@@ -64,6 +64,7 @@ export const BloomBurstAbility_1608: AbilityStatic = defineAbility({
     resourceCost: null,
     rechargeTurns: 0,
     prefireTime: WINDUP_SEC,
+    windupMovement: 'swift',
     abilityTimings: [
         {
             id: 'swell',

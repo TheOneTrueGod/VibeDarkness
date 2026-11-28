@@ -143,6 +143,7 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
     maxUses: MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: LAUNCH_END,
+    windupMovement: 'swift',
     abilityTimings: [
         { id: 'windup', start: 0, end: WINDUP_TIME, abilityPhase: AbilityPhase.Windup },
         {

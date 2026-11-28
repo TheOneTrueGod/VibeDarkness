@@ -62,6 +62,7 @@ export const PistolAbility: AbilityStatic = defineGunAbility({
     perShotTargets: true,
     targetLabels: ['First shot', 'Second shot', 'Third shot'],
     prefireTime: PREFIRE_FIRST_SHOT,
+    windupMovement: 'swift',
     cooldownDuration: POST_LAST_SHOT_COOLDOWN,
     getTooltipText(gameState?: unknown): string[] {
         return formatTooltipLegacyLines(

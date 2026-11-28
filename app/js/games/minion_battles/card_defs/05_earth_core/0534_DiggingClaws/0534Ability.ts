@@ -83,6 +83,7 @@ export const DiggingClawsAbility: AbilityStatic = {
 	rechargeTurns: 0,
 	maxUses: MAX_USES,
 	prefireTime: DASH_DURATION,
+	windupMovement: 'swift',
 	abilityTimings: [
 		{
 			id: 'dash',

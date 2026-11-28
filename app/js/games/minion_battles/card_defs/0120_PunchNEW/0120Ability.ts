@@ -69,6 +69,7 @@ export const PunchNEWAbility = defineMeleeStrike({
     // The factory generates windup + behaviour-active + cooldown; the original had
     // separate swing/punch/recoil/cooldown segments. We collapse to three segments
     // to keep the factory simple — behaviour range is 0.00–0.40 total.
+    windupMovement: 'stopped',
     windupDuration: 0.2,
     activeDuration: 0.2,
     cooldownDuration: 0.8,

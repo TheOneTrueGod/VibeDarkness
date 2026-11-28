@@ -20,6 +20,7 @@ import { AbilityPhase, type AbilityTimingInterval } from '../abilityTimings';
 import { CastBehaviours } from '../CastBehaviours';
 import type { CastBehaviourTickContext } from '../castBehaviourTypes';
 import { defineAbility } from '../defineAbility';
+import type { WindupMovementPreset } from '../windupMovement';
 import { drawClampedLine } from '../previewHelpers';
 import { nullHitbox } from '../../hitboxes';
 import { Projectile, type ProjectileHitPolicy } from '../../game/projectiles/Projectile';
@@ -57,6 +58,10 @@ export interface ThrownWeaponConfig {
     /** Max flight distance, aim-line length and AI range. Default `THROW_RANGE`. */
     range?: number;
     windupEnd: number;
+    /** How fast the caster walks during the windup; see `windupMovement.ts`. Omitted = the archetype's default. */
+    windupMovement?: WindupMovementPreset;
+    /** End of the windup movement window in cast seconds. Omitted = `prefireTime`. */
+    windupMovementUntil?: number;
     activeEnd: number;
     cooldownEnd: number;
     aimLabel: string;
@@ -127,6 +132,8 @@ export function defineThrownWeapon(config: ThrownWeaponConfig): AbilityStatic {
         maxUses: config.maxUses ?? 1,
         recoveries: [],
         prefireTime: config.windupEnd,
+        ...(config.windupMovement !== undefined ? { windupMovement: config.windupMovement } : {}),
+        ...(config.windupMovementUntil !== undefined ? { windupMovementUntil: config.windupMovementUntil } : {}),
         targets: [],
         abilityTimings,
         aiSettings: { minRange: 0, maxRange: range },

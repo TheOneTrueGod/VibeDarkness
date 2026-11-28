@@ -10,6 +10,7 @@
  */
 
 import type { AbilityStatic, AbilityNinjutsuConfig } from '../Ability';
+import type { WindupMovementPreset } from '../windupMovement';
 import type { CardDef } from '../../card_defs/types';
 import { defineMeleeStrike } from './defineMeleeStrike';
 import { defineDashStrikeAttack } from './defineDashStrikeAttack';
@@ -63,6 +64,10 @@ export interface BasicAttackConfig {
     aiNinjutsu?: AbilityNinjutsuConfig;
     /** How the hit lands. Default `{ kind: 'meleeLunge' }`. Telegraph options apply to the lunge only. */
     strike?: BasicAttackStrike;
+    /** How fast the caster walks during the windup; see `windupMovement.ts`. Omitted = the archetype's default. */
+    windupMovement?: WindupMovementPreset;
+    /** End of the windup movement window in cast seconds. Omitted = `prefireTime`. */
+    windupMovementUntil?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -107,6 +112,8 @@ class BasicAttackBuilderInstance {
                 aiMaxRange: config.aiMaxRange,
                 aiPriority: config.aiPriority ?? 0,
                 aiNinjutsu: config.aiNinjutsu,
+                windupMovement: config.windupMovement,
+                windupMovementUntil: config.windupMovementUntil,
                 getTooltipText,
             });
         }
@@ -136,6 +143,8 @@ class BasicAttackBuilderInstance {
                 ? { kind: 'growingLine', color: config.telegraphColor ?? 0xff8800, alpha: 0.3 }
                 : { kind: 'shrinkingCircle', startRadius: 18, color: config.telegraphColor ?? 0xff8800, alpha: 0.3 },
             trackTargetUntilLabel: config.trackTargetUntilLabel,
+            windupMovement: config.windupMovement,
+            windupMovementUntil: config.windupMovementUntil,
             getTooltipText,
         });
     }

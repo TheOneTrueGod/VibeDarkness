@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+// Load AbilityRegistry before ability modules so CastBehaviours finishes exporting first (circular imports).
+import { getAbility } from '../games/minion_battles/abilities/AbilityRegistry';
 import { computeAbilityModifiersFromResearch } from './evaluator';
+import { ShieldOfLightAbility } from '../games/minion_battles/card_defs/08_light_core/0805_ShieldOfLight/0805Ability';
 import {
     LIGHT_SHIELD_FLARE_DAMAGE,
     LIGHT_SHIELD_FLARE_KNOCKBACK_TIER,
@@ -79,6 +82,15 @@ describe('Shield of Light research', () => {
     });
 });
 
+describe('Shield of Light block', () => {
+    it('is a directional shield: an aimed block arc, with the break-off and the HP shield lines in its tooltip', () => {
+        expect(ShieldOfLightAbility.getBlockingArc).toBeTypeOf('function');
+        const tooltip = ShieldOfLightAbility.getTooltipText?.({}) ?? [];
+        expect(tooltip.some((line) => line.includes('use another ability or pass'))).toBe(true);
+        expect(tooltip.some((line) => line.includes('absorbing'))).toBe(true);
+    });
+});
+
 describe('Light tree campaign costs', () => {
     it('gives every node Attunement, a small Vigor cost, and an Attunement-majority total', () => {
         for (const node of lightTree.nodes) {
@@ -104,3 +116,4 @@ describe('Light tree campaign costs', () => {
         expect(resourceTotal(flare.cost)).toBeLessThan(40);
     });
 });
+void getAbility;

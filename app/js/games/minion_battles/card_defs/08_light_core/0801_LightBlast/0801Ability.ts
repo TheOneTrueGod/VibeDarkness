@@ -13,7 +13,6 @@ import { type CardDef } from '../../types';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { tryDamageOrBlock } from '../../../abilities/blockingHelpers';
-import { createMovementPenaltyStates } from '../../../abilities/shieldHelpers';
 import { areEnemies } from '../../../game/teams';
 import type { Unit } from '../../../game/units/Unit';
 import { applyHeal, DEFAULT_HEAL_PENALTY_PCT } from '../../../game/units/unitHeal';
@@ -204,7 +203,8 @@ export const LightBlastAbility = defineAbility({
             abilityPhase: AbilityPhase.Cooldown,
         },
     ],
-    getAbilityStates: createMovementPenaltyStates(0.4, PREFIRE_TIME + 0.05),
+    windupMovement: 'light',
+    windupMovementUntil: PREFIRE_TIME + 0.05,
     targets: [],
     clearMovementOnComplete: true,
     aiSettings: { minRange: 0, maxRange: MAX_RANGE },

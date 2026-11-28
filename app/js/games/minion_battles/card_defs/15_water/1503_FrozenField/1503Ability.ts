@@ -238,6 +238,7 @@ export const FrozenFieldAbility_1503 = defineAbility({
     maxUses: FROZEN_FIELD_MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: T.impactAt,
+    windupMovement: 'swift',
     aiSettings: { minRange: 0, maxRange: FROZEN_FIELD_RANGE },
     abilityTimings: ABILITY_TIMINGS,
     targets: [],

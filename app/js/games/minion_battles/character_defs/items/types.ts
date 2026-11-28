@@ -5,6 +5,7 @@
  */
 
 import type { RecoveryChargeType } from '../../abilities/Ability';
+import type { LightType } from '../../game/lighting/lightTypes';
 
 export type EquipmentSlotType = 'core' | 'weapon' | 'utility';
 
@@ -35,6 +36,15 @@ export interface ItemResourceGrant {
     startingAmount: number;
 }
 
+/** A light that follows the wearer for the whole battle and goes out when they die. */
+export interface ItemCarriedLight {
+    /** Brightness (light emission). */
+    lightAmount: number;
+    radius: number;
+    /** Light channel. Defaults to FireLight. */
+    lightType?: LightType;
+}
+
 export interface ItemDef {
     id: string;
     name: string;
@@ -55,6 +65,11 @@ export interface ItemDef {
      * Charge). Copied onto the unit at mission start, so it is serialized with the unit.
      */
     roundStartRecoveryCharges?: ItemRoundStartRecoveryCharge[];
+    /**
+     * Item passive: a light that follows the wearer for the whole battle and goes out when they die.
+     * Spawned once at mission start (see `spawnCarriedLightsFromEquipment`); ownerless, so Devour Light never eats it.
+     */
+    carriedLight?: ItemCarriedLight;
     /** Icon filename under character_defs/items/assets (e.g. '001_rocks.svg'). */
     icon: string;
     /** If set, this is a core item that defines how many weapon/utility slots the character has. */

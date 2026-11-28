@@ -29,7 +29,8 @@ const ACTIVE_DURATION = 0.05;
 const COOLDOWN_DURATION = 0.05;
 export const LIGHT_IMBUEMENT_LIGHT_COST = 0;
 export const LIGHT_IMBUEMENT_LIGHT_GENERATED = 2;
-const LIGHT_IMBUEMENT_MOVEMENT_PENALTY = 0.9;
+/** The caster cannot walk until this cast time (seconds). */
+const LIGHT_IMBUEMENT_STOPPED_UNTIL = 0.9;
 
 const LIGHT_IMBUEMENT_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <defs>
@@ -59,7 +60,8 @@ export const LightImbuementAbility = defineAbility({
     recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 }],
     prefireTime: PREFIRE_TIME,
     targets: [],
-		movementLock: { until: LIGHT_IMBUEMENT_MOVEMENT_PENALTY },
+    windupMovement: 'stopped',
+    windupMovementUntil: LIGHT_IMBUEMENT_STOPPED_UNTIL,
     abilityTimings: [
         {
             id: 'windup',

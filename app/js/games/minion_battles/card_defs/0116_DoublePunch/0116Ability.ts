@@ -103,7 +103,8 @@ export const DoublePunchAbility = defineAbility({
     targets: [],
     abilityTimings: ABILITY_TIMINGS,
     // Lock movement through both strikes; release during cooldown.
-    movementLock: { until: 0.6 },
+    windupMovement: 'stopped',
+    windupMovementUntil: 0.6,
 
     getTooltipText(gameState?: unknown): string[] {
         return formatTooltipLegacyLines(

@@ -163,8 +163,9 @@ function emptyGrid(width: number, height: number, fill = 0): number[][] {
  * Negative emission feeds the void pool only.
  *
  * With `occlusion`, a source (positive or void) only contributes to tiles its occlusion mask marks
- * reachable, so walls cast shadows; the wall tile itself is still lit. Without it, light ignores
- * terrain (map tools, previews that have no terrain).
+ * reachable, so walls cast shadows; the wall tile itself is still lit. Tile darkness (also read
+ * through `occlusion`) dims positive light by the darkness along its line and ambient light by the
+ * tile's own darkness. Without it, light ignores terrain and darkness (map tools, previews).
  */
 export function computeLightChannelGrid(
     globalLightLevel: number,
@@ -189,7 +190,9 @@ export function computeLightChannelGrid(
         const radius = Math.round(s.radius * 4) / 4;
         const range = radius + Math.abs(emission);
         const mask = occlusion ? occlusion.getMask(s.col, s.row, range) : null;
-        return { s, emission, radius, range, mask };
+        // Tile darkness: light lost on the way to each tile. Only positive light is dimmed.
+        const atten = occlusion && emission > 0 ? occlusion.getAttenuation(s.col, s.row, range) : null;
+        return { s, emission, radius, range, mask, atten };
     });
 
     for (let row = 0; row < height; row++) {
@@ -202,11 +205,12 @@ export function computeLightChannelGrid(
             };
             const voidContribs: TileContrib[] = [];
 
-            for (const { s, emission, radius, range, mask } of snapped) {
+            for (const { s, emission, radius, range, mask, atten } of snapped) {
                 const d = roundedEuclideanDistance(col, row, s.col, s.row);
                 if (d > range) continue;
                 if (mask && mask[row * width + col] === 0) continue;
-                const contrib = sourceContribution(emission, radius, d);
+                let contrib = sourceContribution(emission, radius, d);
+                if (atten && contrib > 0) contrib = Math.max(0, contrib - atten[row * width + col]!);
                 if (contrib === 0) continue;
                 const overlapMethod: OverlapMethod = s.overlapMethod ?? { method: 'max' };
 
@@ -229,7 +233,12 @@ export function computeLightChannelGrid(
             }
             const voidValue = combinePool(voidContribs, false);
             voidDarkness[row]![col] = voidValue;
-            visibility[row]![col] = visibilityFromChannels(intensities, voidValue, globalLightLevel);
+            // Ambient light is dimmed by the tile's own darkness (never below 0).
+            const ambient =
+                occlusion && globalLightLevel > 0
+                    ? Math.max(0, globalLightLevel - occlusion.darknessAt(col, row))
+                    : globalLightLevel;
+            visibility[row]![col] = visibilityFromChannels(intensities, voidValue, ambient);
         }
     }
 

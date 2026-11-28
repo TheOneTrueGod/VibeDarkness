@@ -28,6 +28,7 @@ export const DrinkLightAbility_1606: AbilityStatic = defineAbility({
     resourceCost: null,
     rechargeTurns: 0,
     prefireTime: DRINK_LIGHT_WINDUP_SEC,
+    windupMovement: 'swift',
     abilityTimings: [
         {
             id: 'drink',

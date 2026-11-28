@@ -6,6 +6,7 @@
 
 import { AbilityState, type AbilityStateEntry } from '../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../abilities/abilityTimings';
+import { WINDUP_MOVEMENT_MULTIPLIERS } from '../abilities/windupMovement';
 import { hasResearchNode } from '../abilities/abilityModifierHelpers';
 import type { AbilityEngineContext } from '../abilities/AbilityEngineContext';
 import type { CastBehaviour, CastBehaviourEntry } from '../abilities/castBehaviourTypes';
@@ -52,8 +53,8 @@ export const BASE_THROW_WINDUP_END = 0.3;
 export const BASE_THROW_ACTIVE_END = 0.4;
 export const BASE_THROW_COOLDOWN_END = 1.6;
 export const BASE_MOVEMENT_PENALTY_UNTIL = 0.6;
-/** Speed multiplier while a throw is winding up / recovering (0.3 = 30% speed). */
-export const BASE_THROW_MOVEMENT_PENALTY = 0.3;
+/** Speed multiplier while a throw is winding up / recovering: the `heavy` windup preset. */
+export const BASE_THROW_MOVEMENT_PENALTY = WINDUP_MOVEMENT_MULTIPLIERS.heavy;
 
 /**
  * Data-driven throw timeline + movement penalty. Throws never stop movement; instead the

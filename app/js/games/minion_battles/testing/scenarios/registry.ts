@@ -61,15 +61,15 @@ import { lightImbuementAndImbuedBatScenario } from './abilities/lightImbuementSc
 import { lightBlastCommittedScenario, lightBlastRangeCapScenario, lightBlastHitCapScenario } from './abilities/lightBlastScenario';
 import {
     gatherLightCommittedScenario,
-    gatherLightDevourScenario,
-    gatherLightNoDevourScenario,
-    gatherLightDevourOwnTorchOnlyScenario,
+    gatherLightWideScenario,
+    gatherLightNoLightSourceScenario,
 } from './abilities/gatherLightScenario';
 import {
     deployableBrambleFoundAndConsumedScenario,
     deployableCheckpointRoundtripScenario,
 } from './abilities/deployableScenarios';
 import { shieldOfLightScenario } from './abilities/shieldOfLightScenario';
+import { shieldOfLightBlockScenario } from './abilities/shieldOfLightBlockScenario';
 import {
     layHandsPunchAndBlastScenario,
     layHandsNoEmitterScenario,
@@ -178,6 +178,7 @@ import { TIME_DILATION_SCENARIOS } from './general/timeDilation';
 import { HUNGER_SCENARIOS } from './general/hunger';
 import { BRICK_TERRAIN_SCENARIOS } from './general/brickTerrain';
 import { GARDEN_HEART_SCENARIOS } from './general/gardenHeart';
+import { TILE_DARKNESS_SCENARIOS } from './general/tileDarknessScenario';
 
 export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     pathStraightMoveScenario,
@@ -278,10 +279,10 @@ export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     lightBlastRangeCapScenario,
     lightBlastHitCapScenario,
     gatherLightCommittedScenario,
-    gatherLightDevourScenario,
-    gatherLightNoDevourScenario,
-    gatherLightDevourOwnTorchOnlyScenario,
+    gatherLightWideScenario,
+    gatherLightNoLightSourceScenario,
     shieldOfLightScenario,
+    shieldOfLightBlockScenario,
     layHandsPunchAndBlastScenario,
     layHandsNoEmitterScenario,
     layHandsMissStillDetonatesScenario,
@@ -340,6 +341,7 @@ export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     ...HUNGER_SCENARIOS,
     ...BRICK_TERRAIN_SCENARIOS,
     ...GARDEN_HEART_SCENARIOS,
+    ...TILE_DARKNESS_SCENARIOS,
 ];
 
 export function getScenarioById(id: string): ScenarioDefinition | undefined {

@@ -2,23 +2,20 @@ import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 
 export const GATHER_LIGHT_ABILITY_ID = `${formatGroupId(AbilityGroupId.Light)}04`;
 
-export const GATHER_LIGHT_AMOUNT = 2;
-/** Extra Light gained when Devour Light succeeds. */
-export const GATHER_LIGHT_DEVOUR_BONUS = 1;
-/** Darkness applied per Light granted (negative light on each chosen tile). */
-export const GATHER_LIGHT_DARKNESS_PER_LIGHT_GAINED = 0.5;
-
-export function getGatherLightAmount(
-    caster?: { abilityModifiers?: Record<string, { resourceGainFlat?: number }> },
-): number {
-    return GATHER_LIGHT_AMOUNT + (caster?.abilityModifiers?.[GATHER_LIGHT_ABILITY_ID]?.resourceGainFlat ?? 0);
-}
-
-export function getGatherLightDarknessAmount(lightGained: number): number {
-    return -GATHER_LIGHT_DARKNESS_PER_LIGHT_GAINED * Math.max(0, lightGained);
-}
-
-/** Bright magnitude of the light source dropped at the caster (same preset as Light Blast). */
-export const GATHER_LIGHT_BRIGHT_MAGNITUDE = 1;
-/** Marker alpha multiplier for the dropped light source (+50%); render-only. */
-export const GATHER_LIGHT_BRIGHT_ALPHA_SCALE = 1.5;
+/** Light the caster gains per darkened tile (a full 3x3 patch is 4.5). */
+export const GATHER_LIGHT_LIGHT_PER_TILE = 0.5;
+/** Darkness added to each lit tile in the patch (stacks; see `engine.addTileDarkness`). */
+export const GATHER_LIGHT_TILE_DARKNESS = 1;
+/** How far the patch centre may be from the caster tile (Chebyshev tiles). */
+export const GATHER_LIGHT_MAX_TILE_OFFSET = 3;
+/** Half-width of the base patch (1 = 3x3). */
+export const GATHER_LIGHT_AREA_HALF_TILES = 1;
+/** Radius of the wide patch (`tileShapes.disc`): 2 gives the 13-tile diamond. */
+export const GATHER_LIGHT_WIDE_DISC_RADIUS = 2;
+/**
+ * Nominal px tether for the select step. The authoritative limit is `GATHER_LIGHT_MAX_TILE_OFFSET`;
+ * this is kept loose so the targeting tool's radial clamp never trims a legal far pick.
+ */
+export const GATHER_LIGHT_CAST_RANGE = 270;
+/** Research modifier tag (Gather Light research node): the patch grows to a 13-tile diamond. */
+export const GATHER_LIGHT_WIDE_TAG = 'GatherLightWide';
