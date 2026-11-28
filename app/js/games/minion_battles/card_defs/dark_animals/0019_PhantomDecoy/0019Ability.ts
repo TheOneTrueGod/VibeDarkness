@@ -2,7 +2,8 @@
  * PhantomDecoy - Displacer Spirit super ability (costs 1 super bar). The spirit conjures a ring of
  * illusory copies of itself around a player, hiding among them while the clones echo its bolts.
  * Any clones from an earlier decoy fade first, and the spirit then swaps places with one random new
- * clone. Used in the second half of every third round (rounds 0, 3, 6, ...), i.e. at 0.5, 3.5, 6.5 rounds.
+ * clone. It conjures 2 clones while the spirit is fresh, rising to 4, 6 and 8 as it loses each quarter of
+ * its health (`PHANTOM_DECOY_CLONE_COUNT`). Used in the second half of every third round (rounds 0, 3, 6, ...), i.e. at 0.5, 3.5, 6.5 rounds.
  */
 
 import type { AbilityRecoveryRule, AbilityStatic } from '../../../abilities/Ability';
@@ -20,12 +21,16 @@ import { ENEMY_DISPLACER_CLONE } from '../../../constants/enemyConstants';
 import { pickCloneSpawnPositions } from '../../../game/displacer/clonePlacement';
 import {
     PHANTOM_DECOY_CLONE_COUNT,
-    PHANTOM_DECOY_ENRAGED_CLONE_COUNT,
     DISPLACER_FADE_IN_MS,
     PHANTOM_DECOY_SPLIT_FLICKER_FPS,
     PHANTOM_DECOY_SPLIT_SEPARATION_PX,
 } from '../../../game/displacer/displacerConstants';
 import { type CardDef } from '../../types';
+import {
+    hpScaledCountAtFullHp,
+    hpScaledCountAtLowHp,
+    resolveHpScaledCount,
+} from '../../../abilities/hpScaledCount';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Enemy)}19`;
@@ -86,9 +91,8 @@ function buildDecoySpawn(): SpawnUnitsBehaviour {
                 ? { x: targetUnit.x, y: targetUnit.y }
                 : first?.position ?? { x: ctx.caster.x, y: ctx.caster.y };
             const occupied = eng.units.filter((u) => u.isAlive()).map((u) => ({ x: u.x, y: u.y }));
-            const enraged = hasUnitTag(ctx.caster, UnitTag.Enraged);
             return pickCloneSpawnPositions(center, {
-                count: enraged ? PHANTOM_DECOY_ENRAGED_CLONE_COUNT : PHANTOM_DECOY_CLONE_COUNT,
+                count: resolveHpScaledCount(PHANTOM_DECOY_CLONE_COUNT, ctx.caster),
                 isFree: (x, y) => eng.terrainManager?.isPassable(x, y) ?? true,
                 occupied,
                 randomInt: (min, max) => eng.generateRandomInteger(min, max),
@@ -177,7 +181,7 @@ export const PhantomDecoyAbility: AbilityStatic = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Spend ${PHANTOM_DECOY_SUPER_COST} super bar to conjure ${PHANTOM_DECOY_CLONE_COUNT} clones around a player (${PHANTOM_DECOY_ENRAGED_CLONE_COUNT} when enraged)`,
+            `Spend ${PHANTOM_DECOY_SUPER_COST} super bar to conjure ${hpScaledCountAtFullHp(PHANTOM_DECOY_CLONE_COUNT)} clones around a player, rising to ${hpScaledCountAtLowHp(PHANTOM_DECOY_CLONE_COUNT)} as the spirit is worn down`,
             'Clones echo Displacer Bolts and fade when the Displacer Spirit falls',
             'Targets a player at any range, even out of sight',
             'Cast right after Light Eater',

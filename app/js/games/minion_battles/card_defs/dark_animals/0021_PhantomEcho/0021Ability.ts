@@ -1,7 +1,8 @@
 /**
  * PhantomEcho - Displacer Spirit passive. The first projectile the spirit fires each round (its bolt,
  * the frenzied bolt, or the first bolt of Light Eater's ring) conjures one decoy beside itself while
- * fewer than `PHANTOM_ECHO_MAX_DECOYS` decoys are alive. Later shots that round conjure nothing.
+ * fewer than `PHANTOM_ECHO_MAX_DECOYS` decoys are alive; that cap starts at 2 and climbs to 4 as the
+ * spirit loses health. Later shots that round conjure nothing.
  * Clones never carry it, so their echoed bolts conjure nothing.
  */
 
@@ -9,6 +10,7 @@ import type { AbilityStatic, AbilityStateEntry } from '../../../abilities/Abilit
 import type { PassiveDef } from '../../../abilities/passiveDef';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { ENEMY_DISPLACER_CLONE } from '../../../constants/enemyConstants';
+import { hpScaledCountAtFullHp, hpScaledCountAtLowHp } from '../../../abilities/hpScaledCount';
 import { enemySpawnDefToSpawnDefinition } from '../../../game/units/spawning/adapters';
 import {
     PHANTOM_ECHO_FIRES_PER_ROUND,
@@ -59,7 +61,8 @@ export const PhantomEchoAbility: AbilityStatic = {
 
     getTooltipText(): string[] {
         return [
-            `Passive: the first projectile each round conjures a decoy beside the spirit, while fewer than {${PHANTOM_ECHO_MAX_DECOYS}} decoys remain`,
+            `Passive: the first projectile each round conjures a decoy beside the spirit, while fewer than {${hpScaledCountAtFullHp(PHANTOM_ECHO_MAX_DECOYS)}} decoys remain`,
+            `The cap rises to {${hpScaledCountAtLowHp(PHANTOM_ECHO_MAX_DECOYS)}} as the spirit is worn down`,
             'Decoys never conjure more decoys',
         ];
     },

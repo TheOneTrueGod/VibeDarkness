@@ -4,6 +4,8 @@
  * values shared by abilities, AI trees, and the mission.
  */
 
+import type { HpScaledCount } from '../../abilities/hpScaledCount';
+
 export const DISPLACER_SPIRIT_ID = 'displacer_spirit';
 export const DISPLACER_CLONE_ID = 'displacer_clone';
 /** Ability ids of the spirit's signature moves (as on their cards), for unit-def data such as phase grants. */
@@ -22,9 +24,11 @@ export const CLONE_MIRROR_START_DELAY_SEC = 0.2;
 export const CLONE_MIRROR_STAGGER_SEC = 0.28;
 
 // --- Phantom Decoy placement ----------------------------------------------
-/** Clones conjured per Phantom Decoy while calm; the enraged spirit conjures more. */
-export const PHANTOM_DECOY_CLONE_COUNT = 6;
-export const PHANTOM_DECOY_ENRAGED_CLONE_COUNT = 12;
+/**
+ * Clones conjured per Phantom Decoy (earlier decoys fade first, so this is also how many are alive after it),
+ * by the spirit's lost health in quarters: 2 while fresh, then 4, 6, and 8 in the last quarter.
+ */
+export const PHANTOM_DECOY_CLONE_COUNT = { byLostHp: [2, 4, 6, 8] } as const satisfies HpScaledCount;
 /** Clones appear within this many px of the targeted player. */
 export const PHANTOM_DECOY_SPAWN_RADIUS = 160;
 /** Clones keep at least this far from the targeted player so they don't land on top of them. */
@@ -41,8 +45,11 @@ export const PHANTOM_DECOY_SPLIT_SEPARATION_PX = 22;
 export const PHANTOM_DECOY_SPLIT_FLICKER_FPS = 14;
 
 // --- Phantom Echo (passive: a decoy per projectile fired) ---------------------
-/** The spirit only conjures an echo decoy while fewer than this many decoys are alive. */
-export const PHANTOM_ECHO_MAX_DECOYS = 4;
+/**
+ * The spirit only conjures an echo decoy while fewer than this many decoys are alive (Phantom Decoy's count
+ * too: they are the same unit). The cap ramps with the spirit's lost health in quarters: 2, 3, 3, 4.
+ */
+export const PHANTOM_ECHO_MAX_DECOYS = { byLostHp: [2, 3, 3, 4] } as const satisfies HpScaledCount;
 /** Echo decoys conjured per round: the first projectile the spirit fires that round. */
 export const PHANTOM_ECHO_FIRES_PER_ROUND = 1;
 /** Echo decoys appear in this ring around the spirit (px). */

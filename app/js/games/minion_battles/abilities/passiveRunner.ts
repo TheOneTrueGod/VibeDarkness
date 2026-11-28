@@ -25,6 +25,7 @@ import { rasterizeArea } from '../game/TerrainLayerManager';
 import { CELL_SIZE } from '../terrain/TerrainGrid';
 import { spawnUnitsAtPoints } from './CastBehaviours/SpawnUnitsBehaviour';
 import { pickCloneSpawnPositions } from '../game/displacer/clonePlacement';
+import { resolveHpScaledCount } from './hpScaledCount';
 
 function shouldFire(trigger: PassiveTrigger, gameTime: number, dt: number): boolean {
     if (trigger.type === 'onTick') {
@@ -88,7 +89,7 @@ function spawnUnitsAroundCaster(caster: Unit, effect: PassiveSpawnUnitsEffect, e
         const living = engine.units.filter(
             (u) => u !== caster && u.isAlive() && u.teamId === caster.teamId && u.characterId === characterId,
         ).length;
-        count = Math.min(count, effect.maxLiving - living);
+        count = Math.min(count, resolveHpScaledCount(effect.maxLiving, caster) - living);
     }
     if (count <= 0) return;
 

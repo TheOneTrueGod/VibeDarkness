@@ -8,6 +8,7 @@
 
 import type { CreatureType } from '../game/units/unit_defs/unitDef';
 import type { SpawnUnitsTemplate } from './CastBehaviours/SpawnUnitsBehaviour';
+import type { CountOrHpScaled } from './hpScaledCount';
 
 // ---- Triggers ----
 
@@ -116,9 +117,10 @@ export interface PassiveSpawnUnitsEffect {
     count: number;
     /**
      * Cap: spawn only while fewer than this many living units with `template.characterId` are on the caster's
-     * team (the caster itself never counts), and never past it. Omit for no cap.
+     * team (the caster itself never counts), and never past it. An `HpScaledCount` ramps the cap with the
+     * caster's lost health. Omit for no cap.
      */
-    maxLiving?: number;
+    maxLiving?: CountOrHpScaled;
     /** Ring around the caster (px): spawn points sit between `minDistance` and `maxDistance`, `minSpacing` apart. */
     placement: { minDistance: number; maxDistance: number; minSpacing?: number };
     /** Spawned units start at the caster's current HP fraction. */

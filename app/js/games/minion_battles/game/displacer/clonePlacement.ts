@@ -4,7 +4,6 @@
  */
 
 import {
-    PHANTOM_DECOY_CLONE_COUNT,
     PHANTOM_DECOY_MIN_DISTANCE_FROM_TARGET,
     PHANTOM_DECOY_MIN_SPACING,
     PHANTOM_DECOY_PLACEMENT_ATTEMPTS,
@@ -12,7 +11,7 @@ import {
 } from './displacerConstants';
 
 export interface ClonePlacementOptions {
-    count?: number;
+    count: number;
     radius?: number;
     minDistanceFromCenter?: number;
     minSpacing?: number;
@@ -34,7 +33,7 @@ export function pickCloneSpawnPositions(
     center: { x: number; y: number },
     opts: ClonePlacementOptions,
 ): { x: number; y: number }[] {
-    const count = opts.count ?? PHANTOM_DECOY_CLONE_COUNT;
+    const count = opts.count;
     const radius = opts.radius ?? PHANTOM_DECOY_SPAWN_RADIUS;
     const minFromCenter = opts.minDistanceFromCenter ?? PHANTOM_DECOY_MIN_DISTANCE_FROM_TARGET;
     const minSpacing = opts.minSpacing ?? PHANTOM_DECOY_MIN_SPACING;

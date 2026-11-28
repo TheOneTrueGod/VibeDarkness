@@ -40,7 +40,6 @@ import {
     DISPLACER_BOLT_ENRAGED_USES_PER_ROUND,
     DISPLACER_BOLT_USES_PER_ROUND,
     LIGHT_EATER_ENRAGED_RING_MULTIPLIER,
-    PHANTOM_DECOY_ENRAGED_CLONE_COUNT,
 } from './displacerConstants';
 import {
     LIGHT_EATER_EXPLOSION_DAMAGE,
@@ -72,6 +71,7 @@ import {
     DISPLACER_BOLT_TRAVEL_DISTANCE,
     spawnDisplacerBoltProjectile,
 } from '../../card_defs/dark_animals/0017_DisplacerBolt/0017Ability';
+import { resolveHpScaledCount } from '../../abilities/hpScaledCount';
 import { PHANTOM_ECHO_ID } from '../../card_defs/dark_animals/0021_PhantomEcho/0021Ability';
 import {
     CLONE_MIRROR_MAX_CLONES,
@@ -393,7 +393,7 @@ describe('Phantom Decoy (0019)', () => {
 
         expect(boss.getResource('super')!.current).toBe(1);
         const clones = engine.units.filter((u) => u.characterId === DISPLACER_CLONE_ID && u.isAlive());
-        expect(clones).toHaveLength(PHANTOM_DECOY_CLONE_COUNT);
+        expect(clones).toHaveLength(PHANTOM_DECOY_CLONE_COUNT.byLostHp[0]);
         for (const c of clones) {
             expect(c.tags).toContain(UnitTag.Clone);
             // One clone swapped into the boss's starting spot (see the swap test); skip its distance check.
@@ -425,7 +425,7 @@ describe('Phantom Decoy (0019)', () => {
         });
         step(engine, PHANTOM_DECOY_WINDUP + 0.2);
         const clones = engine.units.filter((u) => u.characterId === DISPLACER_CLONE_ID && u.isAlive());
-        expect(clones).toHaveLength(PHANTOM_DECOY_CLONE_COUNT);
+        expect(clones).toHaveLength(resolveHpScaledCount(PHANTOM_DECOY_CLONE_COUNT, boss));
         for (const c of clones) expect(c.hp / c.maxHp).toBeCloseTo(0.4, 5);
         engine.destroy();
     });
@@ -743,10 +743,11 @@ describe('clone placement', () => {
         };
         const center = { x: 500, y: 500 };
         const positions = pickCloneSpawnPositions(center, {
+            count: 6,
             isFree: (x) => x > 450, // west half blocked
             randomInt,
         });
-        expect(positions).toHaveLength(PHANTOM_DECOY_CLONE_COUNT);
+        expect(positions).toHaveLength(6);
         for (const p of positions) {
             expect(p.x).toBeGreaterThan(450);
             const d = Math.hypot(p.x - center.x, p.y - center.y);
@@ -756,7 +757,7 @@ describe('clone placement', () => {
     });
 
     it('returns fewer clones when the area is fully blocked', () => {
-        const positions = pickCloneSpawnPositions({ x: 0, y: 0 }, { isFree: () => false, randomInt: (min) => min });
+        const positions = pickCloneSpawnPositions({ x: 0, y: 0 }, { count: 6, isFree: () => false, randomInt: (min) => min });
         expect(positions).toEqual([]);
     });
 });
@@ -838,22 +839,27 @@ describe('Displacer Spirit enrage (half health)', () => {
         engine.destroy();
     });
 
-    it('Phantom Decoy conjures 6 clones calm and 12 enraged', () => {
-        expect(PHANTOM_DECOY_CLONE_COUNT).toBe(6);
-        expect(PHANTOM_DECOY_ENRAGED_CLONE_COUNT).toBe(12);
-        const engine = makeEngine();
-        const boss = spawnEnemy(engine, ENEMY_DISPLACER_SPIRIT, cell(18), cell(8));
-        const player = spawnPlayerTarget(engine, cell(8), cell(8));
-        addUnitTag(boss, UnitTag.Enraged);
-        engine.state.orderMgr.applyOrder({
-            unitId: boss.id,
-            abilityId: PHANTOM_DECOY_ID,
-            targets: [{ type: 'unit', unitId: player.id }],
-        });
-        step(engine, PHANTOM_DECOY_WINDUP + 0.2);
-        const clones = engine.units.filter((u) => u.characterId === DISPLACER_CLONE_ID && u.isAlive());
-        expect(clones).toHaveLength(PHANTOM_DECOY_ENRAGED_CLONE_COUNT);
-        engine.destroy();
+    it('Phantom Decoy conjures more clones the more health the spirit has lost, not by enrage', () => {
+        const conjureAt = (hpFraction: number, enraged: boolean): number => {
+            const engine = makeEngine();
+            const boss = spawnEnemy(engine, ENEMY_DISPLACER_SPIRIT, cell(18), cell(8));
+            const player = spawnPlayerTarget(engine, cell(8), cell(8));
+            boss.hp = boss.maxHp * hpFraction;
+            if (enraged) addUnitTag(boss, UnitTag.Enraged);
+            engine.state.orderMgr.applyOrder({
+                unitId: boss.id,
+                abilityId: PHANTOM_DECOY_ID,
+                targets: [{ type: 'unit', unitId: player.id }],
+            });
+            step(engine, PHANTOM_DECOY_WINDUP + 0.2);
+            const n = engine.units.filter((u) => u.characterId === DISPLACER_CLONE_ID && u.isAlive()).length;
+            engine.destroy();
+            return n;
+        };
+        const counts = [1, 0.7, 0.4, 0.15].map((hp) => conjureAt(hp, false));
+        expect(counts).toEqual([...PHANTOM_DECOY_CLONE_COUNT.byLostHp]);
+        expect(counts[0]).toBeLessThan(counts[3]!);
+        expect(conjureAt(0.4, true)).toBe(counts[2]);
     });
 
     it('swaps to the Frenzied Displacer Bolt when enraged: 30% faster, more uses per round', () => {
@@ -1208,15 +1214,33 @@ describe('Phantom Echo (0021): one decoy the first time the spirit attacks each 
         spawnDisplacerBoltProjectile(engine, boss, 1, 0);
         expect(clonesOf(engine)).toHaveLength(2);
 
+        // A fresh spirit keeps only its starting cap alive.
         engine.roundNumber += 1;
         spawnDisplacerBoltProjectile(engine, boss, 1, 0);
-        engine.roundNumber += 1;
-        spawnDisplacerBoltProjectile(engine, boss, 1, 0);
-        expect(clonesOf(engine)).toHaveLength(PHANTOM_ECHO_MAX_DECOYS);
+        expect(clonesOf(engine)).toHaveLength(PHANTOM_ECHO_MAX_DECOYS.byLostHp[0]);
+        engine.destroy();
+    });
 
-        engine.roundNumber += 1;
-        spawnDisplacerBoltProjectile(engine, boss, 1, 0);
-        expect(clonesOf(engine)).toHaveLength(PHANTOM_ECHO_MAX_DECOYS);
+    it('the living cap climbs from its fresh value to the full cap as the spirit loses health', () => {
+        const engine = makeEngine();
+        const boss = spawnEnemy(engine, ENEMY_DISPLACER_SPIRIT, cell(18), cell(8));
+        const fireEachRound = (rounds: number): void => {
+            for (let i = 0; i < rounds; i++) {
+                engine.roundNumber += 1;
+                spawnDisplacerBoltProjectile(engine, boss, 1, 0);
+            }
+        };
+
+        fireEachRound(6);
+        expect(clonesOf(engine)).toHaveLength(PHANTOM_ECHO_MAX_DECOYS.byLostHp[0]);
+
+        boss.hp = boss.maxHp * 0.5;
+        fireEachRound(6);
+        expect(clonesOf(engine)).toHaveLength(PHANTOM_ECHO_MAX_DECOYS.byLostHp[2]);
+
+        boss.hp = boss.maxHp * 0.2;
+        fireEachRound(6);
+        expect(clonesOf(engine)).toHaveLength(PHANTOM_ECHO_MAX_DECOYS.byLostHp[3]);
         engine.destroy();
     });
 

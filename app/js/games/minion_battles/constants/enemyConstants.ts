@@ -63,8 +63,8 @@ export const ENEMY_ALPHA_WOLF: EnemySpawnDef = {
 
 /**
  * Displacer Spirit boss: slime-style ranged bolt (0017, same targeting/AI range as the slime) that
- * flies twice as far as it aims, Light Eater (0018), the super-bar Phantom Decoy (0019) and the passive
- * Phantom Echo (0021: a decoy per projectile fired, up to 4 alive).
+ * flies twice as far as it aims, Light Eater (0018), the super-bar Phantom Decoy (0019: 2 to 8 clones by lost health) and the passive
+ * Phantom Echo (0021: a decoy on the first projectile each round, 2 alive at most, rising to 4 as it is hurt).
  * Baseline hp/speed/starting super bars in unit defs. Own AI tree: kites at ~70% bolt range.
  */
 export const ENEMY_DISPLACER_SPIRIT: EnemySpawnDef = {
