@@ -31,9 +31,11 @@ import {
     COLLAPSE_MAX_TARGETS,
     COLLAPSE_PREFIRE_TIME,
     COLLAPSE_RELEASE_DURATION,
+    COLLAPSE_TARGET_LABEL,
 } from '../gravityConstants';
 import { CollapseAbility } from './0905Ability';
 import { ensureAbilityRuntimeState } from '../../../abilities/abilityUses';
+import { WAIT_ABILITY_MODE_MEDIUM } from '../../../abilities/WaitAbility';
 
 const CARD_ID = CollapseAbility.id;
 const TICK_DT = 0.01;
@@ -417,6 +419,40 @@ describe('CollapseAbility', () => {
             expect(paused).toBe(false);
             expect(engine.gameTime).toBeGreaterThan(COMBO_POINT);
             expect(player.activeAbilities.some((a) => a.abilityId === CARD_ID)).toBe(false);
+            engine.destroy();
+        });
+
+        it('pulls and damages when cast mid-fight, after the game clock has drifted', () => {
+            // Live lobby 297262: a cast started at tick 110 (gameTime is a long `+= dt` sum) hit the
+            // select gate a hair before 0.25s, so the release window entered and exited on one tick.
+            resetGameObjectIdCounter(1);
+            const engine = buildTinyBattleEngine({ gridW: 12, gridH: 12, localPlayerId: TINY_BATTLE_PLAYER_ID, grass: true });
+            const y = 6 * 32 + 16;
+            const { player, dummy } = placePlayerAndDummy(engine, {
+                playerId: TINY_BATTLE_PLAYER_ID,
+                playerWorld: { x: 100, y },
+                dummyWorld: { x: 180, y },
+                abilities: [CARD_ID],
+            });
+            const gravity = new Gravity();
+            player.attachResource(gravity, engine.eventBus);
+            gravity.add(START_GRAVITY);
+            // A 'medium' wait runs the clock forward (a long `+= dt` sum) before the cast starts.
+            engine.state.orderMgr.applyOrder({ unitId: player.id, abilityId: 'wait', targets: [], abilityMode: WAIT_ABILITY_MODE_MEDIUM });
+            engine.stepSimulationFixedTicks(1);
+            for (let i = 0; i < 400 && !engine.waitingForOrders; i++) engine.stepSimulationFixedTicks(1);
+            expect(engine.waitingForOrders).not.toBeNull();
+            expect(engine.gameTime).toBeGreaterThan(1);
+            const hpBefore = dummy.hp;
+            engine.state.orderMgr.applyOrder({
+                unitId: player.id,
+                abilityId: CARD_ID,
+                targets: [{ type: 'unit', unitId: dummy.id }, { type: 'pixel', position: { x: 180, y } }],
+                targetsByLabel: { [COLLAPSE_TARGET_LABEL]: { type: 'unit', unitId: dummy.id } },
+                endTurn: true,
+            });
+            for (let i = 0; i < 30; i++) engine.stepSimulationFixedTicks(1);
+            expect(dummy.hp).toBe(hpBefore - COLLAPSE_DAMAGE);
             engine.destroy();
         });
     });

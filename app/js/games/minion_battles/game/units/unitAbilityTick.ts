@@ -324,6 +324,7 @@ export function rehydrateSustainedCastBehaviours(
                 targetDef: interval.targetDef,
                 onProjectileHit: interval.onProjectileHit,
                 fireOnHitAtFirstTick: !entry.behaviour.handlesOnProjectileHit && (interval.onProjectileHit?.length ?? 0) > 0,
+                firstTickDone: true,
             });
         }
     }
@@ -600,7 +601,10 @@ export function tickUnitActiveAbilities(
                     engine,
                     windowProgress: 1,
                     prevWindowProgress: Math.max(0, Math.min(1, (rec.intervalEnd - rec.intervalStart) > 0 ? ((currentTime - rec.intervalStart) / (rec.intervalEnd - rec.intervalStart) - windowDt / (rec.intervalEnd - rec.intervalStart)) : 1)),
-                    isFirstTick: false,
+                    // A window that entered on this same tick has not had its first tick yet. This happens to a
+                    // window shorter than a tick, or to one just after a select gate (the resumed tick also covers
+                    // the rest of the gate tick). Its exit is then its first tick too, so `Instant` still fires.
+                    isFirstTick: !rec.firstTickDone,
                     isLastTick: true,
                 };
                 entry.behaviour.onTick?.(tickCtx);
@@ -820,6 +824,7 @@ export function tickUnitActiveAbilities(
                 localDt: windowDt,
             };
             rec.entry.behaviour.onTick?.(tickCtx);
+            if (tickCtx.isFirstTick) rec.firstTickDone = true;
             if (windowEnded) unit.activeCastBehaviours.delete(behaviourKey);
             if (rec.fireOnHitAtFirstTick && tickCtx.isFirstTick && rec.onProjectileHit?.length) {
                 const contextTargetUnit =

@@ -20,7 +20,6 @@ import {
     WOD_POST_CORE_QUEST_BANK_3_ID,
     WOD_SOUTH_GATE_SWARM_BANK_ID,
     WOD_CRYSTAL_CORRUPTION_BANK_ID,
-    WOD_SCAVENGE_THE_PLAINS_BANK_ID,
     WOD_INVESTIGATE_THE_WILDLIFE_BANK_ID,
     WorldOfDarknessStoryline,
 } from './WorldOfDarkness/WorldOfDarkness';
@@ -182,7 +181,6 @@ describe('chapter composition', () => {
         expect(wodChapters[0].questBankIds ?? []).toEqual([]);
         expect(wodChapters[1].questBankIds).toEqual([
             WOD_SWARMLING_SOURCE_BANK_ID,
-            WOD_SCAVENGE_THE_PLAINS_BANK_ID,
             WOD_INVESTIGATE_THE_WILDLIFE_BANK_ID,
             WOD_SOUTH_GATE_SWARM_BANK_ID,
             WOD_CRYSTAL_CORRUPTION_BANK_ID,

@@ -28,8 +28,9 @@ const P = TINY_BATTLE_PLAYER_ID;
 const GRAVITY_INVERSION_ID = '0903';
 
 const PLAYER_POS = { x: 2 * CELL_SIZE + CELL_SIZE / 2, y: 3 * CELL_SIZE + CELL_SIZE / 2 };
-const PUSH_TARGET_POS = { x: 6 * CELL_SIZE + CELL_SIZE / 2, y: 3 * CELL_SIZE + CELL_SIZE / 2 };
-const PULL_TARGET_POS = { x: 6 * CELL_SIZE + CELL_SIZE / 2, y: 5 * CELL_SIZE + CELL_SIZE / 2 };
+// Lift is centred on the caster, so both victims stand inside its circle (both casts lift both).
+const PUSH_TARGET_POS = { x: PLAYER_POS.x + 45, y: PLAYER_POS.y };
+const PULL_TARGET_POS = { x: PLAYER_POS.x, y: PLAYER_POS.y + 50 };
 
 const LIFT_CHECK_START = GRAVITY_INVERSION_PREFIRE_TIME + 0.05;
 const LIFT_CHECK_END = GRAVITY_INVERSION_PREFIRE_TIME + GRAVITY_INVERSION_LIFT_DURATION - 0.05;

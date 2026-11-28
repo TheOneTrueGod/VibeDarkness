@@ -10,12 +10,12 @@ import {
     WOD_CH2_MAP_X_COL1,
     WOD_CH2_MAP_X_COL2,
     WOD_CH2_MAP_X_COL3,
-    WOD_CH2_MAP_X_COL4,
     WOD_CH2_MAP_Y_ROW0,
     WOD_CH2_MAP_Y_ROW1,
     WOD_CH2_MAP_Y_SIDE_QUEST_DIVIDER,
     WOD_CH2_MAP_Y_SIDE_QUEST_ROW,
 } from './chapter2Map';
+import { WOD_CH0_MAP_X_COL2, WOD_CH0_MAP_Y_ROW1 } from './chapter0Map';
 import {
     CAMPSITE_CH2_FIRST_MISSION_ID,
     CAMPSITE_MISSION_ID,
@@ -176,7 +176,7 @@ export const WOD_SWARMLING_SOURCE_BANK: QuestSlotBank = {
     questDefId: SWARMLING_SOURCE_QUEST_ID,
 };
 
-/** Map node that starts Scavenge the Plains (full quest run). */
+/** Map node that starts Scavenge the Plains (full quest run). Parked in the admin-only Chapter 0. */
 export const WOD_SCAVENGE_THE_PLAINS_BANK: QuestSlotBank = {
     id: WOD_SCAVENGE_THE_PLAINS_BANK_ID,
     title: SCAVENGE_THE_PLAINS.title,
@@ -184,25 +184,26 @@ export const WOD_SCAVENGE_THE_PLAINS_BANK: QuestSlotBank = {
     requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
     filters: {},
     displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
-    mapPosition: { x: WOD_CH2_MAP_X_COL1, y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW },
+    mapPosition: { x: WOD_CH0_MAP_X_COL2, y: WOD_CH0_MAP_Y_ROW1 },
     isSideQuest: true,
     questDefId: SCAVENGE_THE_PLAINS_QUEST_ID,
 };
 
-/** Map node that starts Investigate the Wildlife (full quest run). */
+/** Map node that starts Investigate the Wildlife (full quest run). Opens once Swarmling Source is cleared. */
 export const WOD_INVESTIGATE_THE_WILDLIFE_BANK: QuestSlotBank = {
     id: WOD_INVESTIGATE_THE_WILDLIFE_BANK_ID,
     title: INVESTIGATE_THE_WILDLIFE.title,
     unlockAfterMissionId: 'core_awakening',
+    unlockAfterQuestBankId: WOD_SWARMLING_SOURCE_BANK_ID,
     requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
     filters: {},
     displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
-    mapPosition: { x: WOD_CH2_MAP_X_COL2, y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW },
+    mapPosition: { x: WOD_CH2_MAP_X_COL1, y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW },
     isSideQuest: true,
     questDefId: INVESTIGATE_THE_WILDLIFE_QUEST_ID,
 };
 
-/** Map node that starts South Gate Swarm (not a plains quest, so no Surface Quests credit). */
+/** Map node that starts South Gate Swarm (a plains quest, so it also fills Surface Quests). */
 export const WOD_SOUTH_GATE_SWARM_BANK: QuestSlotBank = {
     id: WOD_SOUTH_GATE_SWARM_BANK_ID,
     title: SOUTH_GATE_SWARM_QUEST.title,
@@ -210,7 +211,7 @@ export const WOD_SOUTH_GATE_SWARM_BANK: QuestSlotBank = {
     requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
     filters: {},
     displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
-    mapPosition: { x: WOD_CH2_MAP_X_COL3, y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW },
+    mapPosition: { x: WOD_CH2_MAP_X_COL2, y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW },
     isSideQuest: true,
     questDefId: SOUTH_GATE_SWARM_QUEST_ID,
 };
@@ -223,7 +224,7 @@ export const WOD_CRYSTAL_CORRUPTION_BANK: QuestSlotBank = {
     requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
     filters: {},
     displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
-    mapPosition: { x: WOD_CH2_MAP_X_COL4, y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW },
+    mapPosition: { x: WOD_CH2_MAP_X_COL3, y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW },
     isSideQuest: true,
     questDefId: CRYSTAL_CORRUPTION_QUEST_ID,
 };
@@ -352,7 +353,6 @@ export const WorldOfDarknessStoryline: StorylineDef = {
             unlockAfterMissionId: 'core_awakening',
             questBankIds: [
                 WOD_SWARMLING_SOURCE_BANK_ID,
-                WOD_SCAVENGE_THE_PLAINS_BANK_ID,
                 WOD_INVESTIGATE_THE_WILDLIFE_BANK_ID,
                 WOD_SOUTH_GATE_SWARM_BANK_ID,
                 WOD_CRYSTAL_CORRUPTION_BANK_ID,
@@ -394,6 +394,7 @@ export const WorldOfDarknessStoryline: StorylineDef = {
             numeral: '0',
             title: 'Unused Missions',
             adminOnly: true,
+            questBankIds: [WOD_SCAVENGE_THE_PLAINS_BANK_ID],
             missionIds: ['thornbinder_arena', 'south_gate_swarm', 'crystal_corruption', 'the_circle', 'court_magician'],
         },
     ],

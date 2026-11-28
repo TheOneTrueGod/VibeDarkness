@@ -55,16 +55,21 @@ describe('chapter 2 mission map grid', () => {
         expect(DISPLACER.mapPosition).toEqual({ x: WOD_CH2_MAP_X_COL1, y: WOD_CH2_MAP_Y_ROW1 });
     });
 
-    it('puts dedicated side quests below a "Side Quests" divider', () => {
-        for (const bank of [
+    it('puts dedicated side quests below a "Side Quests" divider, packed from the left', () => {
+        const row = [
             WOD_SWARMLING_SOURCE_BANK,
-            WOD_SCAVENGE_THE_PLAINS_BANK,
             WOD_INVESTIGATE_THE_WILDLIFE_BANK,
             WOD_SOUTH_GATE_SWARM_BANK,
             WOD_CRYSTAL_CORRUPTION_BANK,
-        ]) {
-            expect(bank.mapPosition!.y).toBe(WOD_CH2_MAP_Y_SIDE_QUEST_ROW);
-        }
+        ];
+        const cols = [WOD_CH2_MAP_X_COL0, WOD_CH2_MAP_X_COL1, WOD_CH2_MAP_X_COL2, WOD_CH2_MAP_X_COL3];
+        row.forEach((bank, i) => {
+            expect(bank.mapPosition).toEqual({ x: cols[i], y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW });
+        });
+        // Investigate the Wildlife sits beside Swarmling Source, which it depends on (the map draws that line).
+        expect(WOD_INVESTIGATE_THE_WILDLIFE_BANK.unlockAfterQuestBankId).toBe(WOD_SWARMLING_SOURCE_BANK.id);
+        const ch2 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch2')!;
+        expect(ch2.questBankIds).toEqual([...row.map((b) => b.id), 'wod_post_core_awakening_quests', 'wod_post_core_awakening_quests_2', 'wod_post_core_awakening_quests_3']);
         expect(WOD_CH2_MAP_Y_SIDE_QUEST_DIVIDER).toBeGreaterThan(WOD_CH2_MAP_Y_ROW1);
         expect(WOD_CH2_MAP_Y_SIDE_QUEST_DIVIDER).toBeLessThan(WOD_CH2_MAP_Y_SIDE_QUEST_ROW);
         expect(WorldOfDarknessStoryline.chapters![1].mapDividers).toEqual([
@@ -94,6 +99,14 @@ describe('chapter 2 mission map grid', () => {
         for (const id of ch0.missionIds) expect(ch2).not.toContain(id);
         const targets = (WorldOfDarknessStoryline.edges ?? []).map((e) => e.toMissionId);
         for (const id of ch0.missionIds) expect(targets).not.toContain(id);
+    });
+
+    it('parks Scavenge the Plains in Chapter 0, not chapter 2', () => {
+        const ch0 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch0')!;
+        const ch2 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch2')!;
+        expect(ch0.questBankIds).toEqual([WOD_SCAVENGE_THE_PLAINS_BANK.id]);
+        expect(ch2.questBankIds).not.toContain(WOD_SCAVENGE_THE_PLAINS_BANK.id);
+        expect(WOD_SCAVENGE_THE_PLAINS_BANK.mapPosition).toEqual({ x: WOD_CH0_MAP_X_COL2, y: WOD_CH0_MAP_Y_ROW1 });
     });
 
     it('lays Chapter 0 out: Thornbinder, South Gate and the Court Magician on row 0, the rest on row 1', () => {

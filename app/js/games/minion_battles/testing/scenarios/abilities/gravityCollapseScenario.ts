@@ -5,8 +5,9 @@
  * arc in front of the caster, take damage, and are staggered (cannot act) just after landing. The 4th is untouched.
  * Beat 2: Collapse "combos to melee": when the hit cast reaches its 0.40s decision point the scenario picks Strong Punch
  * (needs the `melee` tag), which cancels Collapse and starts while the pulled enemies are still airborne.
- * Beat 3 (north): a second Collapse over two bosses (one armoured, one pre-Exposed). Neither ever gains `staggered`;
- * the armoured boss's CC armour is not consumed and the Exposed boss stays Exposed.
+ * Beat 3 (north): a second Collapse over two bosses (one armoured, one pre-Exposed), cast after the game clock has
+ * drifted. Neither ever gains `staggered`. The pull is a hard CC, so the armoured boss's CC armour absorbs it (one
+ * point spent; the Stagger is weak CC and spends none), and the Exposed boss stays Exposed.
  *
  * Note: `EXPOSED_DURATION_INCREASES_FROM_CC` is false today, so "Exposed grows" is not asserted here.
  */
@@ -237,7 +238,7 @@ export const gravityCollapseScenario: ScenarioDefinition = {
             && probe.staggerOkAtLanding
             && probe.followUpAcceptedBeforeLanding
             && !probe.bossStaggered
-            && armoured.ccArmour.hardConsumed === 0
+            && armoured.ccArmour.hardConsumed === 1
             && exposed.hasBuff(EXPOSED_BUFF_TYPE);
     },
 

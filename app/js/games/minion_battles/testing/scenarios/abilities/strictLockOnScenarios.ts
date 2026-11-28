@@ -66,21 +66,20 @@ export const liftStrictPriorityFillScenario: ScenarioDefinition = {
         player.attachResource(gravity, engine.eventBus);
         gravity.add(GRAVITY_INVERSION_GRAVITY_COST + 5);
 
-        const aim = { x: 6 * CELL + CELL / 2, y: 4 * CELL + CELL / 2 };
+        // Lift's circle is centred on the caster.
+        const centre = { x: player.x, y: player.y };
         // Leaver: committed but already outside AoE at impact.
-        addDummy(engine, 'lift_leaver', aim.x + GRAVITY_INVERSION_AOE_RADIUS + 40, aim.y);
-        addDummy(engine, 'lift_stayer', aim.x, aim.y);
-        addDummy(engine, 'lift_newcomer', aim.x + 20, aim.y);
+        addDummy(engine, 'lift_leaver', centre.x + GRAVITY_INVERSION_AOE_RADIUS + 40, centre.y);
+        addDummy(engine, 'lift_stayer', centre.x + 30, centre.y);
+        addDummy(engine, 'lift_newcomer', centre.x + 50, centre.y);
 
         return engine;
     },
 
     getInitialOrders(engine) {
         const player = engine.getLocalPlayerUnit()!;
-        const aim = {
-            x: engine.getUnit('lift_stayer')!.x,
-            y: engine.getUnit('lift_stayer')!.y,
-        };
+        // A confirmAtCaster pick aims at the caster.
+        const aim = { x: player.x, y: player.y };
         return [{
             unitId: player.id,
             abilityId: '0903',

@@ -197,4 +197,10 @@ export interface ActiveCastBehaviourRecord {
     onProjectileHit?: VisualEffectDef[];
     /** When true, fire onProjectileHit at the first sustained tick (instant abilities). */
     fireOnHitAtFirstTick?: boolean;
+    /**
+     * True once the window has had its first tick. Records rebuilt after a snapshot restore are
+     * mid-window, so they start true. The interval-exit tick reads it: a window that has not had its
+     * first tick yet (it entered and exited on one tick) gets `isFirstTick` there.
+     */
+    firstTickDone?: boolean;
 }

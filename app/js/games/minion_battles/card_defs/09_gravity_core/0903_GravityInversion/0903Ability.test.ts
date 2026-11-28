@@ -12,6 +12,8 @@ import { Gravity } from '../../../resources/Gravity';
 import {
     GRAVITY_ABILITY_MODE_PULL,
     GRAVITY_CAST_MOVE_MULT,
+    GRAVITY_INVERSION_AOE_RADIUS,
+    GRAVITY_INVERSION_GRAVITY_COST,
     GRAVITY_INVERSION_LIFT_DURATION,
     GRAVITY_INVERSION_MAX_TARGETS,
     GRAVITY_INVERSION_PREFIRE_TIME,
@@ -19,6 +21,10 @@ import {
     GRAVITY_INVERSION_SLAM_DAMAGE,
 } from '../gravityConstants';
 import { GravityInversionAbility } from './0903Ability';
+import { isSelectTargetDef } from '../../../abilities/timingTargetDef';
+import { resetGameObjectIdCounter } from '../../../game/GameObject';
+import { findPreviewDeferredSelectLabel } from '../../../game/interaction/selectTargetLookahead';
+import { buildTinyBattleEngine, placePlayerAndDummy, TINY_BATTLE_PLAYER_ID } from '../../../testing/harness/buildTinyBattleEngine';
 
 const CARD_ID = GravityInversionAbility.id;
 const TARGET = { x: 100, y: 100 };
@@ -114,6 +120,80 @@ describe('GravityInversionAbility', () => {
     it('is named Lift', () => {
         expect(GravityInversionAbility.name).toBe('Lift');
     });
+    it('costs 4 gravity and reaches only as far as its circle around the caster', () => {
+        expect(GravityInversionAbility.resourceCost).toEqual({ resourceId: 'gravity', amount: GRAVITY_INVERSION_GRAVITY_COST });
+        expect(GRAVITY_INVERSION_GRAVITY_COST).toBe(4);
+        expect(GRAVITY_INVERSION_AOE_RADIUS).toBeCloseTo(45 * 1.3, 10);
+        const caster = makeCaster(100);
+        expect(GravityInversionAbility.getRange!(caster)).toEqual({ minRange: 0, maxRange: GRAVITY_INVERSION_AOE_RADIUS });
+    });
+
+    it('confirms its targets after the windup, centred on the caster', () => {
+        const active = GravityInversionAbility.abilityTimings.find((t) => isAbilityTimingInterval(t) && t.id === 'active');
+        if (!active || !isAbilityTimingInterval(active) || !active.targetDef || !isSelectTargetDef(active.targetDef)) {
+            throw new Error('Lift active select is missing');
+        }
+        expect(active.start).toBe(GRAVITY_INVERSION_PREFIRE_TIME);
+        expect(active.targetDef.confirmAtCaster).toBe(true);
+        expect(active.targetDef.hitbox.maxRange).toBe(GRAVITY_INVERSION_AOE_RADIUS);
+    });
+
+    it('lifts the enemies around the caster wherever the pick points, and none outside the circle', () => {
+        const caster = makeCaster(100);
+        const beside = makeEnemy('beside', caster.x - 40, caster.y);
+        const atPick = makeEnemy('at_pick', caster.x + 150, caster.y);
+        const engine = makeEngine([caster, beside, atPick]);
+
+        executeUnitAbility(
+            caster,
+            GravityInversionAbility,
+            [{ type: 'pixel', position: { x: atPick.x, y: atPick.y } }],
+            engine,
+        );
+        advanceSimulation([caster, beside, atPick], engine, GRAVITY_INVERSION_PREFIRE_TIME + 0.05, [caster]);
+
+        expect(beside.hasBuff(LIFTED_BUFF_TYPE)).toBe(true);
+        expect(atPick.hasBuff(LIFTED_BUFF_TYPE)).toBe(false);
+    });
+
+    it('playahead runs the windup, then pauses to confirm the targets', () => {
+        resetGameObjectIdCounter(1);
+        const engine = buildTinyBattleEngine({ gridW: 12, gridH: 12, localPlayerId: TINY_BATTLE_PLAYER_ID, grass: true });
+        const y = 6 * 32 + 16;
+        const { player, dummy } = placePlayerAndDummy(engine, {
+            playerId: TINY_BATTLE_PLAYER_ID,
+            playerWorld: { x: 150, y },
+            dummyWorld: { x: 190, y },
+            abilities: [CARD_ID],
+        });
+        const gravity = new Gravity();
+        player.attachResource(gravity, engine.eventBus);
+        gravity.add(GRAVITY_INVERSION_GRAVITY_COST + 2);
+        // No pick is collected before the cast starts.
+        expect(findPreviewDeferredSelectLabel(GravityInversionAbility, player, engine)).toBeNull();
+
+        // A preview order (`targetsByLabel: {}`) with nothing picked yet, as ITS sends it.
+        engine.state.orderMgr.applyOrder({
+            unitId: player.id,
+            abilityId: CARD_ID,
+            targets: [],
+            targetsByLabel: {},
+            endTurn: true,
+        });
+        let paused = false;
+        for (let i = 0; i < 90 && !paused; i++) {
+            engine.stepSimulationFixedTicks(1);
+            paused = engine.waitingForTargetInput !== null;
+        }
+        expect(paused).toBe(true);
+        expect(engine.waitingForTargetInput!.label).toBe('Target');
+        const cast = player.activeAbilities.find((a) => a.abilityId === CARD_ID)!;
+        // The whole windup has played out, and nothing is lifted yet.
+        expect(engine.gameTime - cast.startTime).toBeGreaterThanOrEqual(GRAVITY_INVERSION_PREFIRE_TIME - 1e-9);
+        expect(dummy.hasBuff(LIFTED_BUFF_TYPE)).toBe(false);
+        engine.destroy();
+    });
+
 
     it('lifted enemy cannot act for 1.5s then takes slam damage', () => {
         const caster = makeCaster(100);

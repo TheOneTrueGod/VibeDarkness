@@ -1,5 +1,8 @@
 /**
- * Lift (0903) — small AoE lift that suspends enemies then slams them down.
+ * Lift (0903) — AoE lift around the caster that suspends enemies then slams them down.
+ *
+ * After the windup the cast pauses on a `confirmAtCaster` select: the circle sits on the caster and
+ * the player confirms who it holds (ITS plays the windup first, then pauses there).
  *
  * Push mode drops in place; Pull mode slams toward the caster's feet. Lift timing and
  * damage are identical in both modes. Slam also applies a small knockback wave around the
@@ -15,7 +18,7 @@ import { knockbackCtxFromEngine } from '../../../crowdControl/knockbackKeywords'
 import { tryApplyLift } from '../../../crowdControl/tryApplyLift';
 import type { LiftSlamParams } from '../../../buffs/LiftedBuff';
 import { Effect } from '../../../game/effects/Effect';
-import { circleAoEHitbox } from '../../../hitboxes';
+import { ringHitbox } from '../../../hitboxes';
 import type { HitboxEngineContext } from '../../../hitboxes/Hitbox';
 import type { EngineContext } from '../../../game/EngineContext';
 import type { UnitSlamLandedEvent } from '../../../game/EventBus';
@@ -35,7 +38,6 @@ import {
     GRAVITY_INVERSION_COOLDOWN_DURATION,
     GRAVITY_INVERSION_GRAVITY_COST,
     GRAVITY_INVERSION_LIFT_DURATION,
-    GRAVITY_INVERSION_MAX_RANGE,
     GRAVITY_INVERSION_MAX_TARGETS,
     GRAVITY_INVERSION_PREFIRE_TIME,
     GRAVITY_INVERSION_PULL_SLAM_SPACING,
@@ -59,7 +61,6 @@ import {
     collectStrictAoEHits,
     extractCommittedUnitIds,
 } from '../../../abilities/priorityFillHits';
-import { findMeleeAimPixelInTargets } from '../../../abilities/targeting';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Gravity)}03`;
 const MAX_USES = 2;
@@ -67,7 +68,7 @@ const LIFT_CAST_END = GRAVITY_INVERSION_PREFIRE_TIME + GRAVITY_INVERSION_ACTIVE_
 const HOWL_SHOCKWAVE_EFFECT_TYPE = 'HowlShockwave';
 
 const TOOLTIP_LINES = [
-    'Lift up to {{MAX_TARGETS}} enemies, then slam them for {{DAMAGE}} damage',
+    'Lift up to {{MAX_TARGETS}} enemies around you, then slam them for {{DAMAGE}} damage',
     '{Knockback 1}',
 ] as const;
 
@@ -96,9 +97,10 @@ interface GravityInversionCastPayload {
     liftedUnitIds?: string[];
 }
 
-const LIFT_HITBOX = circleAoEHitbox({
-    castRange: GRAVITY_INVERSION_MAX_RANGE,
-    aoeRadius: GRAVITY_INVERSION_AOE_RADIUS,
+/** Disc around the caster (a ring with no hole). The pointer does not move it. */
+const LIFT_HITBOX = ringHitbox({
+    innerRadius: 0,
+    outerRadius: GRAVITY_INVERSION_AOE_RADIUS,
     numTargets: GRAVITY_INVERSION_MAX_TARGETS,
     previewStyle: {
         color: GRAVITY_VIOLET,
@@ -201,7 +203,6 @@ function unsubscribeSlamListener(
 function applyGravityInversion(
     engine: EngineContext,
     caster: Unit,
-    center: { x: number; y: number },
     abilityMode: string | undefined,
     abilityId: string,
     castPayload: GravityInversionCastPayload,
@@ -211,8 +212,8 @@ function applyGravityInversion(
         hitbox: LIFT_HITBOX,
         engine: engine as unknown as HitboxEngineContext,
         caster,
-        aimX: center.x,
-        aimY: center.y,
+        aimX: caster.x,
+        aimY: caster.y,
         committedIds,
         numTargets: GRAVITY_INVERSION_MAX_TARGETS,
     });
@@ -284,18 +285,13 @@ export const GravityInversionAbility = defineAbility({
                 kind: 'select',
                 label: 'Target',
                 hitbox: LIFT_HITBOX,
+                confirmAtCaster: true,
                 filter: 'enemy',
                 allowMiss: true,
                 lockOnMode: 'strictHitbox',
             },
             behaviour: CastBehaviours.Instant((ctx) => {
                 const eng = ctx.engine as EngineContext;
-                const center = findMeleeAimPixelInTargets(ctx.allTargets)
-                    ?? (ctx.target.type === 'pixel' && ctx.target.position
-                        ? ctx.target.position
-                        : null);
-                if (!center) return;
-
                 const active = ctx.caster.activeAbilities.find((a) => a.abilityId === ctx.abilityId);
                 if (!active) return;
 
@@ -306,7 +302,6 @@ export const GravityInversionAbility = defineAbility({
                 applyGravityInversion(
                     eng,
                     ctx.caster,
-                    center,
                     ctx.abilityMode,
                     ctx.abilityId,
                     payload,
@@ -325,10 +320,10 @@ export const GravityInversionAbility = defineAbility({
     targets: [],
     getAbilityStates: createMovementPenaltyStates(GRAVITY_CAST_MOVE_MULT, LIFT_CAST_END),
     clearMovementOnComplete: true,
-    aiSettings: { minRange: 0, maxRange: GRAVITY_INVERSION_MAX_RANGE },
+    aiSettings: { minRange: 0, maxRange: GRAVITY_INVERSION_AOE_RADIUS },
 
     getRange(_caster: Unit): { minRange: number; maxRange: number } {
-        return { minRange: 0, maxRange: GRAVITY_INVERSION_MAX_RANGE };
+        return { minRange: 0, maxRange: GRAVITY_INVERSION_AOE_RADIUS };
     },
 
     getTooltipText(gameState?: unknown): string[] {

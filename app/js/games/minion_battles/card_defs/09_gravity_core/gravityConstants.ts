@@ -111,7 +111,7 @@ export const EASE_BURDENS_PREFIRE_TIME = 0.7;
 export const EASE_BURDENS_SELECT_AT = 0.3;
 /** The beat the haste lands in; the cast ends with it. */
 export const EASE_BURDENS_ACTIVE_DURATION = 0.05;
-export const EASE_BURDENS_GRAVITY_COST = 4;
+export const EASE_BURDENS_GRAVITY_COST = 3;
 export const EASE_BURDENS_MAX_USES = 1;
 export const EASE_BURDENS_TARGET_LABEL = 'Ally';
 /** Stacking key for the buff: re-casting on the same target refreshes instead of stacking. */
@@ -175,16 +175,18 @@ export const FORCE_PUSH_LANDING_MAX_DISTANCE = 126;
 export const FORCE_PUSH_LANDING_MIN_DISTANCE = 8;
 export const FORCE_PUSH_LANDING_DISTANCE_SCALE = 1.25;
 
-/** Lift (0903) — AoE lift + slam; mode changes horizontal landing only. */
-export const GRAVITY_INVERSION_MAX_RANGE = 160;
+/**
+ * Lift (0903) — AoE lift + slam centred on the caster; mode changes horizontal landing only.
+ * After the windup the cast pauses to confirm who is in the circle (a `confirmAtCaster` select).
+ */
 export const GRAVITY_INVERSION_PREFIRE_TIME = 0.4;
 export const GRAVITY_INVERSION_ACTIVE_DURATION = 0.1;
 export const GRAVITY_INVERSION_COOLDOWN_DURATION = 1;
-export const GRAVITY_INVERSION_AOE_RADIUS = 45;
+export const GRAVITY_INVERSION_AOE_RADIUS = 58.5;
 export const GRAVITY_INVERSION_MAX_TARGETS = 5;
 export const GRAVITY_INVERSION_LIFT_DURATION = 2;
 export const GRAVITY_INVERSION_SLAM_DAMAGE = 6;
-export const GRAVITY_INVERSION_GRAVITY_COST = 5;
+export const GRAVITY_INVERSION_GRAVITY_COST = 4;
 /** Extra gap (px) beyond edge-to-edge when Pull mode slams a target in front of the caster. */
 export const GRAVITY_INVERSION_PULL_SLAM_SPACING = 20;
 
@@ -217,8 +219,8 @@ export const COLLAPSE_DAMAGE = 8;
 export const COLLAPSE_GRAVITY_COST = 1;
 export const COLLAPSE_MAX_TARGETS = 3;
 export const COLLAPSE_MAX_USES = 3;
-export const COLLAPSE_CONE_LENGTH = 110;
-export const COLLAPSE_CONE_WIDTH_DEG = 70;
+export const COLLAPSE_CONE_LENGTH = 143;
+export const COLLAPSE_CONE_WIDTH_DEG = 59.5;
 /** Gap (px) between the caster's and a pulled enemy's edges once landed. */
 export const COLLAPSE_ARC_SPACING = GRAVITY_INVERSION_PULL_SLAM_SPACING;
 /** Angular offset of the outermost landing slots from the aim line. */
