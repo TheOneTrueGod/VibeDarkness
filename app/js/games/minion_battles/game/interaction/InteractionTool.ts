@@ -34,6 +34,8 @@ export interface PlayerInteractionSession {
         readonly unitId?: string | null;
         /** Targets collected so far; Undo / swap rules read whether any exist. */
         readonly collectedTargets?: Readonly<Record<string, unknown>>;
+        /** Engine tick of the mark; Undo / swap treat "still on the mark" as a pause plane. Optional for test doubles. */
+        readonly savedLocalTick?: number | null;
         shouldForceItsCommitAtComboWindow(): boolean;
         /** True while a commit is running. Optional so minimal test doubles still fit. */
         readonly isCommitInFlight?: boolean;

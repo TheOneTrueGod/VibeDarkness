@@ -219,6 +219,8 @@ export function useInteractiveTargetingProgress({
                     isRewindCrossfade: false,
                     onlyUndoAtStart: ONLY_UNDO_AT_START,
                     hasCollectedTargets: Object.keys(its.collectedTargets).length > 0,
+                    // nextState is 'done': the preview is stopped for Done.
+                    atPausePlane: true,
                 });
                 const willCommit = shouldAutoCommitItsPreview({
                     previewComplete: true,

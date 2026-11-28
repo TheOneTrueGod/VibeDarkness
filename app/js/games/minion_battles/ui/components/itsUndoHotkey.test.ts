@@ -11,6 +11,7 @@ describe('isItsUndoDisabled', () => {
             isRewindCrossfade: false,
             onlyUndoAtStart: false,
             hasCollectedTargets: true,
+            atPausePlane: true,
         })).toBe(false);
     });
 
@@ -19,6 +20,7 @@ describe('isItsUndoDisabled', () => {
             isRewindCrossfade: true,
             onlyUndoAtStart: false,
             hasCollectedTargets: false,
+            atPausePlane: true,
         })).toBe(true);
     });
 
@@ -27,12 +29,23 @@ describe('isItsUndoDisabled', () => {
             isRewindCrossfade: false,
             onlyUndoAtStart: true,
             hasCollectedTargets: true,
+            atPausePlane: true,
         })).toBe(true);
         expect(isItsUndoDisabled({
             isRewindCrossfade: false,
             onlyUndoAtStart: true,
             hasCollectedTargets: false,
+            atPausePlane: true,
         })).toBe(false);
+    });
+
+    it('disables while the playahead is playing forward (not at a pause plane)', () => {
+        expect(isItsUndoDisabled({
+            isRewindCrossfade: false,
+            onlyUndoAtStart: false,
+            hasCollectedTargets: false,
+            atPausePlane: false,
+        })).toBe(true);
     });
 });
 

@@ -7,6 +7,7 @@ export type ItsSwapBlockReason =
     | 'ended_early_done'
     | 'same_ability'
     | 'rewind_pending'
+    | 'not_at_pause_plane'
     | 'undo_disabled';
 
 export interface ItsSwapInput {
@@ -23,6 +24,8 @@ export interface ItsSwapInput {
     isRewindCrossfade: boolean;
     onlyUndoAtStart: boolean;
     hasCollectedTargets: boolean;
+    /** `isItsPreviewAtPausePlane`: false while the playahead is playing forward. */
+    atPausePlane: boolean;
 }
 
 /**
@@ -39,8 +42,10 @@ export function getItsSwapBlockReason(input: ItsSwapInput): ItsSwapBlockReason |
         isRewindCrossfade: input.isRewindCrossfade,
         onlyUndoAtStart: input.onlyUndoAtStart,
         hasCollectedTargets: input.hasCollectedTargets,
+        atPausePlane: input.atPausePlane,
     })) {
-        return input.isRewindCrossfade ? 'rewind_pending' : 'undo_disabled';
+        if (input.isRewindCrossfade) return 'rewind_pending';
+        return input.atPausePlane ? 'undo_disabled' : 'not_at_pause_plane';
     }
     return null;
 }

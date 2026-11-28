@@ -6,6 +6,7 @@ import type { GameEngine } from '../../../game/GameEngine';
 import type { BattleOrder, OrderWaiter } from '../../../game/types';
 import { getAbility } from '../../../abilities/AbilityRegistry';
 import { getItsSwapBlockReason } from '../../../game/interaction/itsSwap';
+import { isItsPreviewAtPausePlane } from '../../../game/interaction/itsUndoRules';
 import { ONLY_UNDO_AT_START } from '../../../game/gameConstants';
 import {
     getConditionalCancelDecisionCast,
@@ -133,6 +134,7 @@ export function useBattleAbilityBarSlots({
             isRewindCrossfade,
             onlyUndoAtStart: ONLY_UNDO_AT_START,
             hasCollectedTargets: Object.keys(its.collectedTargets ?? {}).length > 0,
+            atPausePlane: isItsPreviewAtPausePlane(engine, its),
         }) == null;
     };
     // Pass during a follow-up preview rewinds and continues the paused cast (same resolver as handleWait;

@@ -26,6 +26,7 @@ import {
 } from './isITSPreviewComplete';
 import { canUseAbilityNow } from '../../abilities/abilityUses';
 import { getItsSwapBlockReason } from './itsSwap';
+import { isItsPreviewAtPausePlane } from './itsUndoRules';
 import { getRewindTargetUnit, getRewindUnusableCause } from './itsHandView';
 import { ONLY_UNDO_AT_START } from '../gameConstants';
 
@@ -453,6 +454,7 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
             isRewindCrossfade: this._swapInFlight,
             onlyUndoAtStart: ONLY_UNDO_AT_START,
             hasCollectedTargets: Object.keys(its.collectedTargets ?? {}).length > 0,
+            atPausePlane: isItsPreviewAtPausePlane(this.ctx.engine, its),
         });
         if (blockReason != null) return false;
 

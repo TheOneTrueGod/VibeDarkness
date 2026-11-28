@@ -95,6 +95,11 @@ describe('ITS swap to another ability during a preview', () => {
         for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
     }
 
+    /** Play the preview's windup to its target select (a pause plane, where swaps are allowed). */
+    function stepToSelectPause(engine: GameEngine): void {
+        expect(stepUntil(engine, () => engine.waitingForTargetInput != null, 60)).toBe(true);
+    }
+
     it('rewinds to the mark and starts the new ability preview; old targets are gone', async () => {
         const { session: s, engine, mgr } = await mountSwapFixture();
         const its = s.interactiveTargeting;
@@ -105,7 +110,7 @@ describe('ITS swap to another ability during a preview', () => {
         expect(its.isActive).toBe(true);
         expect(its.abilityId).toBe(THROW_ROCK_ID);
         const throwEngine = s.getEngine()!;
-        stepUntil(throwEngine, () => throwEngine.gameTick > markTick + 3, 20);
+        stepToSelectPause(throwEngine);
         expect(throwEngine.gameTick).toBeGreaterThan(markTick);
 
         // Clicking the card on the manager the UI holds (session's current).
@@ -117,6 +122,29 @@ describe('ITS swap to another ability during a preview', () => {
         expect(Object.keys(its.collectedTargets)).toHaveLength(0);
         // The new preview began from the mark; it has not been ticked past it yet.
         expect(s.getEngine()!.gameTick).toBeLessThanOrEqual(markTick + 1);
+    });
+
+    it('refuses a swap while the preview plays forward (mid-windup, before the first select)', async () => {
+        const { session: s, mgr } = await mountSwapFixture();
+        const its = s.interactiveTargeting;
+        mgr.activateAbilityTargeting(0, getAbility(THROW_ROCK_ID)!);
+        await flush();
+        const e = s.getEngine()!;
+        stepUntil(e, () => e.gameTick > its.savedLocalTick! + 3, 20);
+        expect(e.waitingForTargetInput).toBeNull();
+
+        const cur = s.getInteractionManager() ?? mgr;
+        expect(cur.swapItsPreviewAbility(1, getAbility(PUNCH_ID)!)).toBe(false);
+        cur.activateAbilityTargeting(1, getAbility(PUNCH_ID)!);
+        await flush();
+        expect(its.abilityId).toBe(THROW_ROCK_ID);
+        expect(s.getEngine()).toBe(e);
+
+        // At the select pause the same click swaps.
+        stepToSelectPause(e);
+        (s.getInteractionManager() ?? cur).activateAbilityTargeting(1, getAbility(PUNCH_ID)!);
+        await flush();
+        expect(its.abilityId).toBe(PUNCH_ID);
     });
 
     it('swapping to the ability already being previewed is a no-op', async () => {
@@ -150,7 +178,7 @@ describe('ITS swap to another ability during a preview', () => {
         mgr.activateAbilityTargeting(0, getAbility(THROW_ROCK_ID)!);
         await flush();
         const e = s.getEngine()!;
-        stepUntil(e, () => e.gameTick > its.savedLocalTick! + 3, 20);
+        stepToSelectPause(e);
         expect(e.gameTick).toBeGreaterThan(its.savedLocalTick!);
         (s.getInteractionManager() ?? mgr).activateAbilityTargeting(1, getAbility(PUNCH_ID)!);
         await flush();
@@ -184,6 +212,7 @@ describe('ITS swap to another ability during a preview', () => {
         await flush();
         expect(its.abilityId).toBe('throw_charged_rock');
 
+        stepToSelectPause(s.getEngine()!);
         (s.getInteractionManager() ?? cur).setAbilityModeResolver(() => 'basic');
         expect((s.getInteractionManager() ?? cur).swapItsPreviewAbility(0, getAbility(THROW_ROCK_ID)!)).toBe(true);
         await flush();

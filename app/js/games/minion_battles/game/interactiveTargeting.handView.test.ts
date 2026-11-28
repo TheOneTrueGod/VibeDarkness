@@ -111,14 +111,16 @@ describe('ITS rewind view during a preview', () => {
         mgr.setWaitingForOrders(engine.waitingForOrders);
         mgr.setMyAbilityIds([THROW_ROCK_ID, PUNCH_ID]);
 
-        // Begin the Throw Rock preview and play a few frames of its windup.
+        // Begin the Throw Rock preview and play its windup to the target select (a pause plane,
+        // where Undo / swap are allowed).
         mgr.activateAbilityTargeting(0, getAbility(THROW_ROCK_ID)!);
         await flush();
         const its = session.interactiveTargeting;
         expect(its.isActive).toBe(true);
         const previewEngine = session.getEngine()!;
         const markTick = previewEngine.gameTick;
-        stepUntil(previewEngine, () => previewEngine.gameTick > markTick + 3, 20);
+        stepUntil(previewEngine, () => previewEngine.waitingForTargetInput != null, 60);
+        expect(previewEngine.gameTick).toBeGreaterThan(markTick);
         return { session, its, unitId, previewEngine, mgr: session.getInteractionManager() ?? mgr };
     }
 

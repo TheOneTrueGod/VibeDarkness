@@ -11,6 +11,7 @@ function input(over: Partial<ItsSwapInput> = {}): ItsSwapInput {
         isRewindCrossfade: false,
         onlyUndoAtStart: false,
         hasCollectedTargets: false,
+        atPausePlane: true,
         ...over,
     };
 }
@@ -30,6 +31,10 @@ describe('getItsSwapBlockReason', () => {
 
     it('blocks during a rewind crossfade', () => {
         expect(getItsSwapBlockReason(input({ isRewindCrossfade: true }))).toBe('rewind_pending');
+    });
+
+    it('blocks while the playahead is playing forward (not at a pause plane)', () => {
+        expect(getItsSwapBlockReason(input({ atPausePlane: false }))).toBe('not_at_pause_plane');
     });
 
     it('blocks when only-undo-at-start disables Undo (targets collected)', () => {

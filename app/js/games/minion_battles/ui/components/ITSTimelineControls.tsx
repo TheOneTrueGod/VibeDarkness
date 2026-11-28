@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Undo2, Check } from 'lucide-react';
 import type { BattleSession } from '../../game/BattleSession';
 import { ONLY_UNDO_AT_START } from '../../game/gameConstants';
+import { isItsPreviewAtPausePlane } from '../../game/interaction/itsUndoRules';
 import { getAbility } from '../../abilities/AbilityRegistry';
 import { getTotalAbilityDurationForCast } from '../../abilities/abilityTimings';
 import { getActorStepRate } from '../../game/time/actorClock';
@@ -163,6 +164,13 @@ function readAbilityTimelineMeta(sessionRef: React.RefObject<BattleSession | nul
     }
 }
 
+/** Live engine read of {@link isItsPreviewAtPausePlane}; false with no engine. */
+function isLiveEngineAtPausePlane(sessionRef: React.RefObject<BattleSession | null>): boolean {
+    const session = sessionRef.current;
+    const engine = session?.getEngine();
+    return session != null && engine != null && isItsPreviewAtPausePlane(engine, session.interactiveTargeting);
+}
+
 /**
  * ITS Undo / timeline / Done row that replaces “Your Turn” text in the turn indicator.
  * Height is fixed so the plaque layout does not shift.
@@ -316,6 +324,7 @@ export default function ITSTimelineControls({
         isRewindCrossfade,
         onlyUndoAtStart: ONLY_UNDO_AT_START,
         hasCollectedTargets,
+        atPausePlane: isLiveEngineAtPausePlane(sessionRef),
     });
 
     // Final-move pause: the plaque reads Choose Move (Pass reads Move) instead of the frame stepper.
@@ -325,7 +334,8 @@ export default function ITSTimelineControls({
     undoDisabledRef.current = undoDisabled;
 
     const performUndo = () => {
-        if (undoDisabledRef.current) return;
+        // Re-check the engine: the render-time flag can be a poll behind the playahead leaving a pause.
+        if (undoDisabledRef.current || !isLiveEngineAtPausePlane(sessionRef)) return;
         setOrderSubmitFailed(false);
         const s = sessionRef.current;
         if (s) void s.interactiveTargeting.reset(s);
@@ -337,7 +347,7 @@ export default function ITSTimelineControls({
             if (isKeyboardEventFromTextInput(e)) return;
             e.preventDefault();
             e.stopImmediatePropagation();
-            if (undoDisabledRef.current) return;
+            if (undoDisabledRef.current || !isLiveEngineAtPausePlane(sessionRef)) return;
             setOrderSubmitFailed(false);
             const s = sessionRef.current;
             if (s) void s.interactiveTargeting.reset(s);
