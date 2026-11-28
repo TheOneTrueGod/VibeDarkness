@@ -17,6 +17,11 @@ export interface SelectTargetDef {
     filter: 'enemy' | 'ally' | 'any';
     /** Units carrying any of these tags can never be picked (e.g. `UnitTag.Structure` for forced movement). */
     excludeUnitTags?: readonly UnitTag[];
+    /**
+     * Only units of these `characterId`s can be picked (e.g. `['lanternite_nest']` for Word: Command). Applied with
+     * `filter`, so pair it with `filter: 'any'` when the unit may be on any team.
+     */
+    requireCharacterIds?: readonly string[];
     allowMiss?: boolean;
     /**
      * Ask for this pick when the select's interval is about to enter, even when it is the cast's

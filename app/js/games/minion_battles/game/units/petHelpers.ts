@@ -9,6 +9,7 @@ import { DEFAULT_PASSIVE_MULT } from '../../../../researchTrees/passiveBonuses';
 import { mergeAbilityModifierInto } from '../../../../researchTrees/abilityModifierMerge';
 import { isUnitLingering } from './ephemeralExpiry';
 import { isCloneUnit } from './unitTag';
+import { getPetDef } from './pet_defs/petDef';
 
 /** All pets linked to the owner (living or dead). */
 export function getPetsOfUnit(owner: Unit, units: readonly Unit[]): Unit[] {
@@ -30,11 +31,13 @@ export function getCommandablePetsOfUnit(owner: Unit, units: readonly Unit[], ga
 }
 
 /**
- * Whether a dead pet may be brought back (e.g. by a heel's revive). Illusions (`UnitTag.Clone`) and pets with an
- * ephemeral lifetime never are.
+ * Whether a dead pet may be brought back (e.g. by a heel's revive). Illusions (`UnitTag.Clone`), pets with an
+ * ephemeral lifetime and pets whose def says `revivable: false` (bound Lanternites) never are.
  */
 export function isPetRevivable(pet: Unit): boolean {
-    return !isCloneUnit(pet) && pet.ephemeralDespawnAtGameTime == null;
+    if (isCloneUnit(pet) || pet.ephemeralDespawnAtGameTime != null) return false;
+    const defId = peekPetState(pet)?.defId;
+    return !defId || getPetDef(defId)?.revivable !== false;
 }
 
 /**

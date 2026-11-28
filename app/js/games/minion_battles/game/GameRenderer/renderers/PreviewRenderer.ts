@@ -141,7 +141,7 @@ export function renderSelectTargetDef(
     // crosshair snap to units (e.g. enemies for a filter:'ally' ability) that could never
     // actually be selected. Draw hitbox first — some implementations call gr.clear() internally.
     const teamFilteredUnits = filterSelectTargetCandidates(
-        engine.units, caster, selectDef.filter, selectDef.includeSelf, selectDef.excludeUnitTags,
+        engine.units, caster, selectDef.filter, selectDef.includeSelf, selectDef,
     );
     const candidates = selectDef.hitbox.renderTargetingPreview(gr, effectiveCaster, effectiveAim, teamFilteredUnits);
     const highlightUnits: Unit[] = [];

@@ -1,3 +1,22 @@
+import type { AbilityModifier } from '../../../../../researchTrees/types';
+import { LANTERNITE_STRIKE_ATTACKS_PER_ROUND, LANTERNITE_STRIKE_ID } from '../../../card_defs/0010_LanterniteStrike/0010Constants';
+
+/** Lanternite Strikes a bound Lanternite (Word: Command) gets each round. */
+export const BOUND_LANTERNITE_STRIKES_PER_ROUND = 2;
+
+/**
+ * Where a guarding pet stands relative to its owner, instead of wandering round them (see `petFormation.ts`).
+ * - `trailingArc`: the owner's pets of this def fan out on an arc behind the way the owner last walked
+ *   (`Unit.lastMoveHeading`), `distance` px from the owner, spread over `arcDegrees` (centred on straight behind).
+ *   A pet within `slotTolerance` px of its slot holds still.
+ */
+export interface PetFollowFormation {
+    kind: 'trailingArc';
+    distance: number;
+    arcDegrees: number;
+    slotTolerance: number;
+}
+
 /** Static definition of a pet kind. Registry keyed by pet id (e.g. 'dog'). */
 export interface PetDefEntry {
     id: string;
@@ -31,6 +50,15 @@ export interface PetDefEntry {
      * Each fires only while the pet is not busy with another cast.
      */
     reactions?: readonly PetReactionDef[];
+    /** Guarding pets hold a formation slot round the owner instead of wandering (see {@link PetFollowFormation}). */
+    followFormation?: PetFollowFormation;
+    /**
+     * Modifiers this pet kind always has on its abilities (flats add), merged at spawn after the owner's, e.g. one
+     * fewer Lanternite Strike per round. `maxUsesFlat` changes the pet's uses.
+     */
+    abilityModifiers?: Readonly<Record<string, AbilityModifier>>;
+    /** False: a dead pet of this kind is gone for good (never revived by a heel; dropped from its owner). Default true. */
+    revivable?: boolean;
 }
 
 /** `ownerWeaponHit`: the owner landed a hit with one of its weapon abilities; the pet casts `abilityId` at the hit unit. */
@@ -73,6 +101,26 @@ const PET_DEFS: Record<string, PetDefEntry> = {
         basicAttackAbilityId: '0701',
         autoEngage: true,
         anchorRadius: 50,
+    },
+    /**
+     * A Lanternite bound to a Light caster by Word: Command (0807). It trails behind its owner in an arc, never
+     * chases, and fires Lanternite Strike at enemies in reach, twice a round. Darkness can target and kill it.
+     */
+    lanternite: {
+        id: 'lanternite',
+        name: 'Bound Lanternite',
+        unitCharacterId: 'lanternite_bound',
+        engageLeashRange: 200,
+        returnLeashRange: 400,
+        abilityIds: [LANTERNITE_STRIKE_ID],
+        basicAttackAbilityId: LANTERNITE_STRIKE_ID,
+        autoEngage: false,
+        anchorRadius: 50,
+        followFormation: { kind: 'trailingArc', distance: 55, arcDegrees: 100, slotTolerance: 14 },
+        abilityModifiers: {
+            [LANTERNITE_STRIKE_ID]: { maxUsesFlat: BOUND_LANTERNITE_STRIKES_PER_ROUND - LANTERNITE_STRIKE_ATTACKS_PER_ROUND },
+        },
+        revivable: false,
     },
 };
 

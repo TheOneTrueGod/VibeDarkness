@@ -374,6 +374,10 @@ export function updateUnit(unit: Unit, dt: number, engine: unknown, opts?: UnitM
         return;
     }
 
+    const stepX = nextX - unit.x;
+    const stepY = nextY - unit.y;
+    const stepLen = Math.sqrt(stepX * stepX + stepY * stepY);
+    if (stepLen > 1e-6) unit.lastMoveHeading = { x: stepX / stepLen, y: stepY / stepLen };
     unit.x = nextX;
     unit.y = nextY;
 

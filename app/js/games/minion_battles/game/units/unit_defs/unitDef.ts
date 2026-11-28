@@ -177,6 +177,7 @@ export type EnemyUnitId =
     | 'displacer_clone'
     | 'lanternite'
     | 'lanternite_nest'
+    | 'lanternite_bound'
     | 'swarm_nest'
     | 'dog'
     | 'spirit_clone'
@@ -577,6 +578,26 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         participatesInMapNetwork: true,
         tags: [UnitTag.Structure],
         components: [componentSpec(LANTERNITE_COMPONENT, { role: 'nest' })],
+    },
+    /**
+     * A Lanternite bound to a Light caster by Word: Command (pet def `lanternite`). The wild Lanternite's body
+     * without its family component: no Soul Sap, no nest, no Spore Rebirth, no map network. Not ethereal, so the
+     * darkness can target and kill it (Word: Command shields it instead).
+     */
+    lanternite_bound: {
+        bodyColor: 0x34d399,
+        displayName: 'Bound Lanternite',
+        sprite: UNIT_SPRITE_URLS.lanternite,
+        bestiary: { abilityIds: ['0010'], hidden: true },
+        characterSpriteKey: 'lanternite',
+        hp: 20,
+        // Quick enough to keep its place behind a walking caster.
+        speed: 110,
+        size: 'Extra Small',
+        stamina: 1,
+        perceptionRange: 260,
+        creatureType: 'nature',
+        uiDescription: 'A Lanternite bound by a word of light — trails its caster and strikes twice each round.',
     },
     swarm_nest: {
         bodyColor: 0x3d0000,

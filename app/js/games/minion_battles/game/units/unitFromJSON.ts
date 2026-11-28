@@ -114,6 +114,10 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
         unit.walkIntent = null;
     }
 
+    const heading = data.lastMoveHeading as { x?: unknown; y?: unknown } | undefined;
+    unit.lastMoveHeading =
+        heading && typeof heading.x === 'number' && typeof heading.y === 'number' ? { x: heading.x, y: heading.y } : null;
+
     // Radius resolves from the unit def; only explicit overrides are serialized.
     // Legacy `data.radius` (pre-migration checkpoints) is intentionally ignored so def changes propagate.
     unit.radiusOverride = typeof data.radiusOverride === 'number' ? data.radiusOverride : undefined;

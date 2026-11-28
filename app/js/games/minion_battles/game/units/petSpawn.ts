@@ -4,7 +4,8 @@
  */
 import type { AbilityModifier } from '../../../../researchTrees/types';
 import { mergeAbilityModifierInto } from '../../../../researchTrees/abilityModifierMerge';
-import { initializeAbilityRuntimeForUnit } from '../../abilities/abilityUses';
+import { applyAbilityResearchModifiersToRuntime, initializeAbilityRuntimeForUnit } from '../../abilities/abilityUses';
+import { peekPetState } from './components/petComponent';
 import type { SpawnSource } from '../types';
 import type { EphemeralExpiryPolicy, Unit } from './Unit';
 import type { SpawnDefinition } from './spawning/spawnDefinition';
@@ -78,17 +79,32 @@ export function spawnPetForOwner(engine: PetSpawnEngine, owner: Unit, options: S
     if (options.inheritOwnerModifiers !== false) inheritOwnerAbilityModifiers(pet, owner);
     // The owner's Attack (Mighty, Core Training) scales every pet's damage. Always from the owner, never a copy.
     inheritOwnerAttack(pet, owner);
-    if (options.abilityModifiers) {
-        const merged: Record<string, AbilityModifier> = { ...pet.abilityModifiers };
-        for (const [abilityId, modifier] of Object.entries(options.abilityModifiers)) {
-            const entry: AbilityModifier = { ...(merged[abilityId] ?? {}) };
-            mergeAbilityModifierInto(entry, modifier);
-            merged[abilityId] = entry;
-        }
-        pet.abilityModifiers = merged;
-    }
+    // The pet kind's own modifiers (e.g. fewer strikes a round), then the caller's. A full copy of another pet's
+    // modifiers (`inheritOwnerModifiers: false`) already carries the kind's.
+    if (petDef.abilityModifiers && options.inheritOwnerModifiers !== false) mergePetModifiers(pet, petDef.abilityModifiers);
+    if (options.abilityModifiers) mergePetModifiers(pet, options.abilityModifiers);
     pet.maxHp = options.maxHp;
     pet.hp = options.maxHp;
     initializeAbilityRuntimeForUnit(pet);
+    applyAbilityResearchModifiersToRuntime(pet, pet.abilityModifiers);
     return pet;
+}
+
+function mergePetModifiers(pet: Unit, modifiers: Readonly<Record<string, AbilityModifier>>): void {
+    const merged: Record<string, AbilityModifier> = { ...pet.abilityModifiers };
+    for (const [abilityId, modifier] of Object.entries(modifiers)) {
+        const entry: AbilityModifier = { ...(merged[abilityId] ?? {}) };
+        mergeAbilityModifierInto(entry, modifier);
+        merged[abilityId] = entry;
+    }
+    pet.abilityModifiers = merged;
+}
+
+/** Living pets of `petDefId` that `owner` has on the field. */
+export function countLivingPetsOfDef(owner: Unit, units: readonly Unit[], petDefId: string): number {
+    return units.filter((u) => {
+        if (!u.isAlive()) return false;
+        const state = peekPetState(u);
+        return state?.ownerUnitId === owner.id && state.defId === petDefId;
+    }).length;
 }

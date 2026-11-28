@@ -6,7 +6,6 @@
  */
 
 import type { Unit } from '../game/units/Unit';
-import type { UnitTag } from '../game/units/unitTag';
 import type { Camera } from '../game/Camera';
 import type { ResolvedTarget } from '../game/types';
 import type { AbilityStatic, IAbilityPreviewGraphics, PetAbilitySource } from './Ability';
@@ -144,8 +143,12 @@ export function renderMeleeTrackingHighlights(gr: IAbilityPreviewGraphics, hitUn
     }
 }
 
+/** The unit-kind rules of a select step (pass the `SelectTargetDef` itself). */
+export type SelectCandidateRules = Pick<SelectTargetDef, 'excludeUnitTags' | 'requireCharacterIds'>;
+
 /**
  * Filter a candidate unit list by a `SelectTargetDef.filter` value and exclude the caster.
+ * `rules` adds the step's unit-kind rules (`excludeUnitTags`, `requireCharacterIds`).
  *
  * Call this after `HitboxSpec.renderTargetingPreview` (which does NOT self-exclude) and
  * after `HitboxSpec.resolveTargets` (which self-excludes but does NOT team-filter).
@@ -160,11 +163,14 @@ export function filterSelectTargetCandidates(
     caster: Pick<Unit, 'id' | 'teamId'>,
     filter: SelectTargetDef['filter'],
     includeSelf = false,
-    excludeUnitTags?: readonly UnitTag[],
+    rules?: SelectCandidateRules,
 ): Unit[] {
+    const excludeUnitTags = rules?.excludeUnitTags;
+    const requireCharacterIds = rules?.requireCharacterIds;
     return units.filter(u => {
         if (u.id === caster.id && !includeSelf) return false;
         if (excludeUnitTags?.some((tag) => u.tags.includes(tag))) return false;
+        if (requireCharacterIds && !requireCharacterIds.includes(u.characterId)) return false;
         if (filter === 'enemy') return areEnemies(caster.teamId, u.teamId);
         if (filter === 'ally')  return areAllies(caster.teamId, u.teamId);
         return true; // 'any'
@@ -252,9 +258,14 @@ export function resolveSelectTargetLockOnCandidates(
     originCaster.x = originX;
     originCaster.y = originY;
 
-    const raw = selectDef.hitbox.resolveTargets(originCaster, effectiveAim, engine.units as Unit[]);
+    // A required unit kind narrows the pool before the hitbox picks its nearest unit, as the preview does, so a
+    // pet standing by the nest cannot steal a Word: Command click.
+    const pool = selectDef.requireCharacterIds
+        ? (engine.units as Unit[]).filter((u) => selectDef.requireCharacterIds!.includes(u.characterId))
+        : engine.units as Unit[];
+    const raw = selectDef.hitbox.resolveTargets(originCaster, effectiveAim, pool);
     const candidates = filterSelectTargetCandidates(
-        raw, caster, selectDef.filter, selectDef.includeSelf, selectDef.excludeUnitTags,
+        raw, caster, selectDef.filter, selectDef.includeSelf, selectDef,
     );
     candidates.sort((a, b) => {
         const da = (a.x - effectiveAim.x) ** 2 + (a.y - effectiveAim.y) ** 2;
@@ -305,7 +316,7 @@ export function resolveSelectTargetCompanionLockOns(
     for (const companion of companions) {
         const raw = companion.hitbox.resolveTargets(originCaster, effectiveAim, engine.units as Unit[]);
         const filter = companion.filter ?? selectDef.filter;
-        const filtered = filterSelectTargetCandidates(raw, caster, filter, selectDef.includeSelf, selectDef.excludeUnitTags)
+        const filtered = filterSelectTargetCandidates(raw, caster, filter, selectDef.includeSelf, selectDef)
             .filter((u) => !taken.has(u.id));
         filtered.sort((a, b) => {
             const da = (a.x - effectiveAim.x) ** 2 + (a.y - effectiveAim.y) ** 2;

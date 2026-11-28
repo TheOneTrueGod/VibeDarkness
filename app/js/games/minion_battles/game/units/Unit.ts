@@ -221,6 +221,13 @@ export class Unit extends GameObject {
      */
     walkIntent: UnitWalkIntent | null = null;
 
+    /**
+     * Unit vector of the unit's last walking step (path movement only; dashes, knockback and shoves leave it).
+     * Kept after the unit stops, so it reads as "the way it last walked". Null until it first walks.
+     * Used e.g. by pet follow formations (`PetFollowFormation`) to trail behind the owner.
+     */
+    lastMoveHeading: { x: number; y: number } | null = null;
+
     /** Per-controller AI context bag (serialized via toJSON/fromJSON). */
     aiContext: UnitAIContext = {};
 

@@ -9,7 +9,7 @@ import { AbilityPhase } from '../../abilities/abilityTimings';
 import type { TargetDef } from '../../abilities/targeting';
 import type { ActiveAbility } from '../../game/types';
 import type { Unit } from '../../game/units/Unit';
-import { AbilityGroupId, formatGroupId } from '../AbilityGroupId';
+import { LANTERNITE_STRIKE_ATTACKS_PER_ROUND, LANTERNITE_STRIKE_ID } from './0010Constants';
 import { getPixelTargetPosition, getDirectionFromTo } from '../../abilities/targetHelpers';
 import { asTelegraphPayload } from '../../abilities/telegraphTracking';
 import { deactivateProjectileOnBlock } from '../../abilities/effectHelpers';
@@ -22,7 +22,7 @@ import {
 } from '../../abilities/tooltipTokens';
 import { getCastElapsedAt } from '../../game/time/actorClock';
 
-export const LANTERNITE_STRIKE_ID = `${formatGroupId(AbilityGroupId.Enemy)}10`;
+export { LANTERNITE_STRIKE_ID, LANTERNITE_STRIKE_ATTACKS_PER_ROUND };
 
 const LOCK_TIME = 0.5;
 const PREFIRE_TIME = 0.4;
@@ -33,8 +33,6 @@ const PROJECTILE_SPEED = 700;
 const MAX_DISTANCE = 200;
 const DAMAGE = 2;
 const LIGHT_COLOR = 0xffe080;
-/** Strikes per round. Round start refills all of them (stamina recovery is a full refill). */
-export const LANTERNITE_STRIKE_ATTACKS_PER_ROUND = 3;
 const MAX_USES = LANTERNITE_STRIKE_ATTACKS_PER_ROUND;
 const RECOVERIES: AbilityRecoveryRule[] = [
     { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: MAX_USES },

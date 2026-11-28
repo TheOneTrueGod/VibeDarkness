@@ -11,6 +11,8 @@
  *   nearest enemy already in that ability's range.
  * - `engageWhileGuarding` (the spirit animal): as `autoEngage`, but only while guarding (no ordered point).
  *   Pets start every mission guarding.
+ * - `followFormation` (bound Lanternites): while guarding it holds its slot in the formation round the owner
+ *   (`petFormation.ts`) instead of wandering.
  */
 
 import type { Unit } from '../../Unit';
@@ -19,7 +21,9 @@ import type { PetAITreeContext, PetNodeId } from './context';
 import { clearPetGuardWander, runPetGuardWander, type PetAnchor } from './pet_guardWander';
 import { pickPetEngageAbility } from './pet_engage';
 import { buildResolvedTargets, findEnemies, queueWaitAndEndTurn, distance, ROUND_DURATION } from '../utils';
-import { getPetDef } from '../../pet_defs/petDef';
+import { getPetDef, type PetFollowFormation } from '../../pet_defs/petDef';
+import { resolvePetFormationSlot } from './petFormation';
+import { CELL_SIZE } from '../../../../terrain/TerrainGrid';
 import { petStateOf } from '../../components/petComponent';
 
 /** Default distance (px) from the anchor the pet may wander. */
@@ -46,6 +50,29 @@ function tryRangedPotshot(unit: Unit, context: AIContext): boolean {
     context.queueOrder(context.gameTick, { unitId: unit.id, abilityId: ability.id, targets: buildResolvedTargets(ability, target) });
     context.emitTurnEnd(unit.id);
     return true;
+}
+
+/**
+ * Walk to the pet's formation slot round its owner (`followFormation`), holding still once within the slot's
+ * tolerance. A slot in a wall (or otherwise unreachable) falls back to closing in on the owner.
+ */
+function holdFormationSlot(unit: Unit, owner: Unit, formation: PetFollowFormation, context: AIContext): void {
+    const slot = resolvePetFormationSlot(unit, owner, formation, (id) => context.getUnit(id));
+    if (!slot) {
+        context.nav.chaseUnit(unit, owner, { stopRange: formation.distance });
+        return;
+    }
+    const x = Math.max(0, Math.min(context.WORLD_WIDTH, slot.x));
+    const y = Math.max(0, Math.min(context.WORLD_HEIGHT, slot.y));
+    if (distance(unit.x, unit.y, x, y) <= formation.slotTolerance) return;
+    const col = Math.floor(x / CELL_SIZE);
+    const row = Math.floor(y / CELL_SIZE);
+    const inSlotCell = Math.floor(unit.x / CELL_SIZE) === col && Math.floor(unit.y / CELL_SIZE) === row;
+    if (!inSlotCell && !context.nav.isReachable(unit, col, row)) {
+        context.nav.chaseUnit(unit, owner, { stopRange: formation.distance });
+        return;
+    }
+    context.nav.moveToPoint(unit, x, y, { exact: true });
 }
 
 export const pet_follow: AINode<'pet', PetNodeId> = {
@@ -83,7 +110,10 @@ export const pet_follow: AINode<'pet', PetNodeId> = {
             }
 
             const anchor = resolvePetAnchor(ctx, owner);
-            if (anchor) {
+            if (anchor && anchor === owner && petDef?.followFormation) {
+                clearPetGuardWander(ctx);
+                holdFormationSlot(unit, owner, petDef.followFormation, context);
+            } else if (anchor) {
                 const radius = petDef?.anchorRadius ?? DEFAULT_PET_ANCHOR_RADIUS;
                 const dist = distance(unit.x, unit.y, anchor.x, anchor.y);
                 if (dist > radius) {

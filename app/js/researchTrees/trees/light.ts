@@ -18,6 +18,11 @@ import {
     MAX_LIGHT_RECOVERY_PER_ROUND,
 } from '../../games/minion_battles/resources/Light';
 import { LAY_HANDS_ABILITY_ID } from '../../games/minion_battles/card_defs/08_light_core/0806_LayHands/0806Constants';
+import {
+    WORD_COMMAND_ABILITY_ID,
+    WORD_COMMAND_PET_COUNT,
+    WORD_COMMAND_SHIELD_HP,
+} from '../../games/minion_battles/card_defs/08_light_core/0807_WordCommand/0807Constants';
 
 export const LIGHT_TREE_ID = 'light_core';
 export const LIGHT_NODE_CORE = 'light_core';
@@ -29,6 +34,8 @@ export const LIGHT_NODE_INCREASED_RADIANCE = 'increased_radiance';
 export const LIGHT_NODE_SHIELD_OF_LIGHT = 'shield_of_light';
 export const LIGHT_NODE_BLINDING_FLARE = 'blinding_flare';
 export const LIGHT_NODE_LAY_HANDS = 'lay_hands';
+export const LIGHT_NODE_WORD_COMMAND = 'word_command';
+export const LIGHT_WORD_COMMAND_TIER = 11;
 export const LIGHT_RADIANT_REACH_LEVELS = 2;
 export const LIGHT_ATTUNED_TIER = 13;
 export const LIGHT_SHIELD_TIER = 11;
@@ -88,6 +95,10 @@ export const LIGHT_SHIELD_FLARE_METAL_COST = 10;
 export const LIGHT_LAY_HANDS_ATTUNEMENT_COST = 22;
 export const LIGHT_LAY_HANDS_VIGOR_COST = 5;
 export const LIGHT_LAY_HANDS_METAL_COST = 9;
+
+export const LIGHT_WORD_COMMAND_ATTUNEMENT_COST = 18;
+export const LIGHT_WORD_COMMAND_VIGOR_COST = 5;
+export const LIGHT_WORD_COMMAND_METAL_COST = 8;
 
 export const lightTree: ResearchTreeDef = {
     id: LIGHT_TREE_ID,
@@ -343,6 +354,30 @@ export const lightTree: ResearchTreeDef = {
                 { type: 'addCard', cardId: LAY_HANDS_ABILITY_ID },
             ],
             modifiesAbility: { from: LAY_HANDS_ABILITY_ID, to: LAY_HANDS_ABILITY_ID },
+        },
+        {
+            id: LIGHT_NODE_WORD_COMMAND,
+            title: 'Word: Command',
+            description:
+                `Speak to a Lanternite Nest to bind {${WORD_COMMAND_PET_COUNT}} Lanternites that follow you and fight, each in a {${WORD_COMMAND_SHIELD_HP}} health Shield of Light.`,
+            flavorText: 'Light has a voice. The small lights listen.',
+            order: 18,
+            tier: LIGHT_WORD_COMMAND_TIER,
+            position: { x: 420, y: 160 },
+            prereqNodeIds: [LIGHT_NODE_CORE],
+            exclusiveWithNodeIds: [],
+            requirements: [
+                { type: 'anyResearched', treeId: LIGHT_TREE_ID, nodeIds: [LIGHT_NODE_CORE] },
+            ],
+            cost: {
+                attunement: LIGHT_WORD_COMMAND_ATTUNEMENT_COST,
+                vigor: LIGHT_WORD_COMMAND_VIGOR_COST,
+                metal: LIGHT_WORD_COMMAND_METAL_COST,
+            },
+            effects: [
+                { type: 'addCard', cardId: WORD_COMMAND_ABILITY_ID },
+            ],
+            modifiesAbility: { from: WORD_COMMAND_ABILITY_ID, to: WORD_COMMAND_ABILITY_ID },
         },
     ],
 };

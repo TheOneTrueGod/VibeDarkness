@@ -11,6 +11,7 @@ import { ImbuedBatAbility } from './0803_ImbuedBat/0803Ability';
 import { GatherLightAbility } from './0804_GatherLight/0804Ability';
 import { ShieldOfLightAbility } from './0805_ShieldOfLight/0805Ability';
 import { LayHandsAbility } from './0806_LayHands/0806Ability';
+import { WordCommandAbility } from './0807_WordCommand/0807Ability';
 import {
     GATHER_LIGHT_SPELL_CIRCLE_INTENSITY,
     LAY_HANDS_SPELL_CIRCLE_INTENSITY,
@@ -18,6 +19,7 @@ import {
     LIGHT_IMBUEMENT_SPELL_CIRCLE_INTENSITY,
     LIGHT_SPELL_CIRCLE_MAX_INTENSITY,
     SHIELD_OF_LIGHT_SPELL_CIRCLE_INTENSITY,
+    WORD_COMMAND_SPELL_CIRCLE_INTENSITY,
 } from './lightSpellCircle';
 
 /** The Light spell circles an ability's windup draws. */
@@ -35,6 +37,7 @@ describe('Light spell circles on the Light cards', () => {
         ['Gather Light', GatherLightAbility, GATHER_LIGHT_SPELL_CIRCLE_INTENSITY],
         ['Shield of Light', ShieldOfLightAbility, SHIELD_OF_LIGHT_SPELL_CIRCLE_INTENSITY],
         ['Lay Hands', LayHandsAbility, LAY_HANDS_SPELL_CIRCLE_INTENSITY],
+        ['Word: Command', WordCommandAbility, WORD_COMMAND_SPELL_CIRCLE_INTENSITY],
     ] as const)('%s draws one over its windup at its intensity', (_name, ability, intensity) => {
         const circles = windupCircles(ability as AbilityStatic);
         expect(circles).toHaveLength(1);
