@@ -54,7 +54,9 @@ export interface UnitMovement {
 export interface UnitWalkIntent {
     dest: { col: number; row: number };
     /**
-     * `gameTick` when this destination was first ordered. Re-sending the same destination (the order UI
+     * Tick this destination was first ordered for: the tick its order takes effect (the batch tick while paused
+     * for orders, `OrderManager.getOrderEffectTick`), so it compares cleanly with `ActiveAbility.castTick`.
+     * Re-sending the same destination (the order UI
      * re-attaches the standing walk to every order) keeps the original tick. Absent on AI-managed goals and
      * on intents from legacy checkpoints.
      */

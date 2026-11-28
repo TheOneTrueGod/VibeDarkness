@@ -509,7 +509,13 @@ export class InteractiveTargetingSession {
 
         // Ghost path for PreviewRenderer (deferred lunge pauses have no active cast yet).
         if (payload.movePath.length > 0) {
-            caster.setMovement(payload.movePath, payload.moveTargetUnitId, engine.gameTick, payload.moveTargetPixel);
+            // Batch tick at a deferred pre-cast pause (see OrderManager.getOrderEffectTick), else the current tick.
+            caster.setMovement(
+                payload.movePath,
+                payload.moveTargetUnitId,
+                engine.state.orderMgr.getOrderEffectTick(),
+                payload.moveTargetPixel,
+            );
         }
 
         logItsMovementReinput(

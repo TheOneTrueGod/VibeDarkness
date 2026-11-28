@@ -11,6 +11,7 @@ import type { GameEngine } from '../GameEngine';
 import { Movement } from '../../resources/Movement';
 import { DodgeAbility } from '../../card_defs/0101_Dodge/0101Ability';
 import { CARD_ID as PUNCH_ID } from '../../card_defs/0120_PunchNEW/0120Ability';
+import { SWING_SWORD_HITBOX, SWING_SWORD_LUNGE, SwingSwordAbility } from '../../card_defs/0112_SwingSword/0112Ability';
 import {
     buildTinyBattleEngine,
     placePlayerAndDummy,
@@ -19,11 +20,14 @@ import {
 } from '../../testing/harness/buildTinyBattleEngine';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { resetGameObjectIdCounter } from '../GameObject';
+import { Camera } from '../Camera';
+import { DefaultTool } from '../interaction/tools/DefaultTool';
 
 const P = TINY_BATTLE_PLAYER_ID;
 const cell = (c: number) => c * CELL_SIZE + CELL_SIZE / 2;
 const START = { col: 8, row: 4 };
 const OLD_WALK = [{ col: 2, row: 4 }];
+const SWORD_ID = SwingSwordAbility.id;
 
 function buildEngine(): GameEngine {
     resetGameObjectIdCounter(1);
@@ -124,6 +128,71 @@ describe('caster displacement vs a walk ordered earlier', () => {
         const { engine, player } = punchFromGap(34);
         run(engine, 30);
         expect(player.walkIntent?.dest).toEqual(OLD_WALK[0]);
+        engine.destroy();
+    });
+
+    it('a right-click while paused, then a lunging Swing Sword: the caster lunges, then walks there', () => {
+        // Lobby AE190D tick 3814. The right-click draws the walk on the unit while the engine still sits on
+        // the tick before the batch; the sword order re-sends that walk and its cast starts on the batch tick.
+        const engine = buildEngine();
+        const { player, dummy } = placePlayerAndDummy(engine, {
+            playerId: P,
+            playerWorld: { x: cell(START.col), y: cell(START.row) },
+            // At full reach, so the windup lunge has to travel.
+            dummyWorld: { x: cell(START.col) + SWING_SWORD_HITBOX.maxRange + SWING_SWORD_LUNGE - 4, y: cell(START.row) },
+            abilities: [SWORD_ID],
+        });
+        player.attachResource(new Movement(), engine.eventBus);
+        for (let i = 0; i < 200 && !engine.waitingForOrders; i++) engine.stepSimulationFixedTicks(1);
+        const batch = engine.waitingForOrders!;
+        expect(batch.atTick).toBe(engine.gameTick + 1);
+
+        const camera = new Camera(800, 600, engine.getWorldWidth(), engine.getWorldHeight());
+        camera.x = player.x;
+        camera.y = player.y;
+        const tool = new DefaultTool();
+        const manager = {
+            canUseOrderUi: true,
+            waitingForOrders: batch,
+            // The UI sends the right-click on its own first (no end of turn), as PlayerInteractionManager does.
+            updateNonconfirmedMovement: (
+                movePath: { col: number; row: number }[],
+                _targetUnitId: string | undefined,
+                moveTargetPixel?: { x: number; y: number },
+            ) => {
+                engine.state.orderMgr.applyOrder({
+                    unitId: player.id, abilityId: 'wait', targets: [], movePath, moveTargetPixel, endTurn: false,
+                });
+            },
+        };
+        const dest = { col: 2, row: 4 };
+        const screen = camera.worldToScreen(cell(dest.col), cell(dest.row));
+        tool.onCanvasRightClick(screen.x, screen.y, false, false, { engine, camera, playerId: P } as never, manager as never);
+        expect(player.walkIntent?.dest).toEqual(dest);
+
+        const aim = { x: dummy.x, y: dummy.y };
+        engine.state.orderMgr.applyOrder({
+            unitId: player.id,
+            abilityId: SWORD_ID,
+            targets: [{ type: 'unit', unitId: dummy.id, lockRole: 'primary', stepAim: aim }, { type: 'pixel', position: aim }],
+            targetsByLabel: { Target: { type: 'unit', unitId: dummy.id, lockRole: 'primary', stepAim: aim } },
+            movePath: tool.pendingMovePath!,
+            ...(tool.pendingMoveTargetPixel ? { moveTargetPixel: tool.pendingMoveTargetPixel } : {}),
+            endTurn: true,
+        });
+        engine.tryResumeParallel();
+        const xBeforeLunge = player.x;
+        let furthestEast = player.x;
+        for (let i = 0; i < 30; i++) {
+            run(engine, 1);
+            furthestEast = Math.max(furthestEast, player.x);
+        }
+        // The lunge carried it east into the dummy, and the walk west survived it.
+        expect(furthestEast).toBeGreaterThan(xBeforeLunge + 5);
+        expect(dummy.hp).toBeLessThan(dummy.maxHp);
+        expect(player.walkIntent?.dest).toEqual(dest);
+        run(engine, 200);
+        expect(player.x).toBeLessThan(cell(START.col) - CELL_SIZE * 3);
         engine.destroy();
     });
 

@@ -150,6 +150,16 @@ export class OrderManager {
         return null;
     }
 
+    /**
+     * The tick an order given right now takes effect: the waiting batch's tick while paused for orders
+     * (`applyOrder` queues there), else the current tick. Stamp player input with this, not `gameTick`:
+     * while paused the engine sits on the tick before the batch, so a walk stamped `gameTick` reads as
+     * older than a cast ordered in the same pause (`walkIntent.issuedTick` vs `castTick`).
+     */
+    getOrderEffectTick(): number {
+        return this.waitingForOrders?.atTick ?? this.ctx.gameTick;
+    }
+
     applyOrder(order: BattleOrder): void {
         let atTick = this.ctx.gameTick;
         if (this.waitingForOrders) {

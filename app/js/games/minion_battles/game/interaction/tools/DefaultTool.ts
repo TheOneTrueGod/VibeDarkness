@@ -85,6 +85,9 @@ export class DefaultTool implements InteractionTool {
         const clampedY = Math.max(0, Math.min(worldPos.y, worldHeight));
 
         const unitGrid = grid.worldToGrid(unit.x, unit.y);
+        // Stamp the walk with the batch tick, as the order carrying it will be: a lunge cast ordered in this
+        // same pause must see the walk as its own, not as one queued before it (endWalkQueuedBeforeCast).
+        const issuedTick = engine.state.orderMgr.getOrderEffectTick();
 
         // CTRL path: snap to the centre of the clicked tile (no exact pixel target)
         if (ctrlKey) {
@@ -101,7 +104,7 @@ export class DefaultTool implements InteractionTool {
             this.pendingMovePath = fullPath;
             this.pendingMoveTargetUnitId = null;
             this.pendingMoveTargetPixel = null;
-            unit.setMovement(fullPath, undefined, engine.gameTick);
+            unit.setMovement(fullPath, undefined, issuedTick);
             publishMovement(fullPath, undefined, undefined);
             return true;
         }
@@ -127,7 +130,7 @@ export class DefaultTool implements InteractionTool {
             this.pendingMovePath = fullPath;
             this.pendingMoveTargetUnitId = clickedUnit.id;
             this.pendingMoveTargetPixel = null;
-            unit.setMovement(fullPath, clickedUnit.id, engine.gameTick);
+            unit.setMovement(fullPath, clickedUnit.id, issuedTick);
             publishMovement(fullPath, clickedUnit.id, undefined);
             return true;
         }
@@ -149,7 +152,7 @@ export class DefaultTool implements InteractionTool {
             this.pendingMovePath = fullPath;
             this.pendingMoveTargetUnitId = null;
             this.pendingMoveTargetPixel = null;
-            unit.setMovement(fullPath, undefined, engine.gameTick);
+            unit.setMovement(fullPath, undefined, issuedTick);
             publishMovement(fullPath, undefined, undefined);
             return true;
         }
@@ -177,7 +180,7 @@ export class DefaultTool implements InteractionTool {
         this.pendingMovePath = fullPath;
         this.pendingMoveTargetUnitId = null;
         this.pendingMoveTargetPixel = targetPixel ?? null;
-        unit.setMovement(fullPath, undefined, engine.gameTick, targetPixel);
+        unit.setMovement(fullPath, undefined, issuedTick, targetPixel);
         publishMovement(fullPath, undefined, targetPixel);
         return true;
     }
