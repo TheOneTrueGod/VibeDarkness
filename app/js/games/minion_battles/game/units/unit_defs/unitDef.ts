@@ -557,7 +557,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         creatureType: 'nature',
         components: [componentSpec(LANTERNITE_COMPONENT, { role: 'creature' })],
         uiDescription:
-            'Lantern-bearing creature — pulses light up to four times each round (Soul Sap) and wanders patrol routes beside its nest.',
+            'Lantern-bearing creature — strikes three times each round and wanders patrol routes beside its nest.',
         participatesInMapNetwork: true,
     },
     lanternite_nest: {

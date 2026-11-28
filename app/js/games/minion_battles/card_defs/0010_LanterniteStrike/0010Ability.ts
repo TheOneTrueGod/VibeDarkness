@@ -33,10 +33,11 @@ const PROJECTILE_SPEED = 700;
 const MAX_DISTANCE = 200;
 const DAMAGE = 2;
 const LIGHT_COLOR = 0xffe080;
-const MAX_USES = 4;
-// 4 uses banked at once, so the ability can fire up to 4 times before needing a fresh round of recovery.
+/** Strikes per round. Round start refills all of them (stamina recovery is a full refill). */
+export const LANTERNITE_STRIKE_ATTACKS_PER_ROUND = 3;
+const MAX_USES = LANTERNITE_STRIKE_ATTACKS_PER_ROUND;
 const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 4 },
+    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: MAX_USES },
 ];
 
 const TOOLTIP_LINES = [
@@ -76,7 +77,7 @@ export const LanterniteStrikeAbility: AbilityStatic = defineAbility({
     // Tracks the live target position through the aim/charge windup (freezing on evade or
     // tether-break) instead of firing at wherever the target was when the AI queued the attack.
     telegraph: { kind: 'growingLine', color: LIGHT_COLOR, trackTarget: true },
-    aiSettings: { minRange: 0, maxRange: MAX_DISTANCE },
+    aiSettings: { minRange: 0, maxRange: MAX_DISTANCE, maxUsesPerRound: MAX_USES },
     getRange: (_caster: Unit) => ({ minRange: 0, maxRange: MAX_DISTANCE }),
 
     /** Base damage per hit (before modifiers); read by damage-per-round estimates. */
