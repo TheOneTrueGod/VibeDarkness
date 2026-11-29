@@ -49,7 +49,6 @@ import {
     LIGHT_EATER_LIGHT_REDUCTION,
     LIGHT_EATER_SUPER_GAIN,
     LIGHT_EATER_FLIGHT_TIME,
-    LIGHT_EATER_HEAL,
     LIGHT_EATER_RING_PROJECTILES,
     LIGHT_EATER_LANDING_TIME,
     LIGHT_EATER_TELEGRAPH_SEC,
@@ -197,8 +196,8 @@ describe('super resource + unit defs', () => {
         expect(clone.tags).toContain(UnitTag.Clone);
         expect(clone.tags).not.toContain(UnitTag.Boss);
         expect(clone.getResource('super')).toBeUndefined();
-        expect(getUnitDisplayWiggleRadius(DISPLACER_CLONE_ID)).toBe(10);
-        expect(getUnitDisplayWiggleRadius(DISPLACER_SPIRIT_ID)).toBe(10);
+        expect(getUnitDisplayWiggleRadius(DISPLACER_CLONE_ID)).toBe(5);
+        expect(getUnitDisplayWiggleRadius(DISPLACER_SPIRIT_ID)).toBe(5);
         engine.destroy();
     });
 
@@ -228,7 +227,7 @@ describe('Light Eater (0018)', () => {
         return gr as unknown as IAbilityPreviewGraphics & { circles: typeof circles };
     }
 
-    it('flies over rocks to the nearest light, lands on it, devours (-4), heals, +1 super, then explodes', () => {
+    it('flies over rocks to the nearest light, lands on it, devours (-4), +1 super, no heal, then explodes', () => {
         const engine = makeEngine();
         addLight(engine, 'near', 6, 8, 12);
         addLight(engine, 'far', 20, 8, 12);
@@ -255,7 +254,7 @@ describe('Light Eater (0018)', () => {
         expect(boss.x).toBeGreaterThan(nearCenter.x);
         expect(engine.specialTiles.find((t) => t.id === 'near')!.emitsLight!.lightAmount).toBe(12);
 
-        // Landed exactly on the light, grounded, devoured, healed, +super.
+        // Landed exactly on the light, grounded, devoured, +super.
         step(engine, LIGHT_EATER_FLIGHT_TIME / 2 + 0.1);
         expect(isUnitAirborne(boss)).toBe(false);
         expect(boss.x).toBeCloseTo(nearCenter.x);
@@ -263,7 +262,7 @@ describe('Light Eater (0018)', () => {
         expect(engine.specialTiles.find((t) => t.id === 'near')!.emitsLight!.lightAmount).toBe(12 - LIGHT_EATER_LIGHT_REDUCTION);
         expect(engine.specialTiles.find((t) => t.id === 'far')!.emitsLight!.lightAmount).toBe(12);
         expect(boss.getResource('super')!.current).toBe(superBefore + LIGHT_EATER_SUPER_GAIN);
-        expect(boss.hp).toBe(boss.maxHp - 50 + LIGHT_EATER_HEAL);
+        expect(boss.hp).toBe(boss.maxHp - 50);
         // Telegraphed: no damage yet.
         expect(player.hp).toBe(playerHp);
 
@@ -271,8 +270,8 @@ describe('Light Eater (0018)', () => {
         // The explosion hurts; the ring bolts may add more because the player stands close.
         expect(player.hp).toBeLessThanOrEqual(playerHp - LIGHT_EATER_EXPLOSION_DAMAGE);
         expect(40).toBeLessThan(LIGHT_EATER_EXPLOSION_RADIUS);
-        // A second heal fires with the explosion.
-        expect(boss.hp).toBe(boss.maxHp - 50 + 2 * LIGHT_EATER_HEAL);
+        // Light Eater no longer heals, on landing or with the explosion.
+        expect(boss.hp).toBe(boss.maxHp - 50);
         engine.destroy();
     });
 
@@ -324,7 +323,7 @@ describe('Light Eater (0018)', () => {
         engine.destroy();
     });
 
-    it('heals (capped at max hp), including when the light is extinguished', () => {
+    it('does not heal, including when the light is extinguished', () => {
         const engine = makeEngine();
         addLight(engine, 'dim', 6, 8, LIGHT_EATER_LIGHT_REDUCTION);
         const boss = spawnEnemy(engine, ENEMY_DISPLACER_SPIRIT, cell(10), cell(8));
@@ -333,8 +332,8 @@ describe('Light Eater (0018)', () => {
         engine.state.orderMgr.applyOrder({ unitId: boss.id, abilityId: LIGHT_EATER_ID, targets: [] });
         step(engine, LIGHT_EATER_LANDING_TIME + 0.1);
         expect(engine.specialTiles.find((t) => t.id === 'dim')).toBeUndefined();
-        expect(boss.hp).toBe(boss.maxHp);
-        expect(boss.maxHp).toBe(120);
+        expect(boss.hp).toBe(boss.maxHp - 5);
+        expect(boss.maxHp).toBe(140);
         engine.destroy();
     });
 

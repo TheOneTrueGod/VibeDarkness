@@ -47,9 +47,9 @@ const MAX_USES = DISPLACER_BOLT_USES_PER_ROUND;
 const RECOVERIES: AbilityRecoveryRule[] = [
     { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: MAX_USES },
 ];
-export const DISPLACER_BOLT_PROJECTILE_RADIUS = 5;
+export const DISPLACER_BOLT_PROJECTILE_RADIUS = 2.5;
 const PROJECTILE_RADIUS = DISPLACER_BOLT_PROJECTILE_RADIUS;
-const PROJECTILE_SCALE = 0.5;
+const PROJECTILE_SCALE = 0.25;
 
 /** Targeting / use / AI range: identical to the slime's. */
 export const DISPLACER_BOLT_TARGET_RANGE = SLIME_SHOT_MAX_DISTANCE;
@@ -134,7 +134,7 @@ const _base: AbilityStatic = defineAbility({
     maxUses: MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: PREFIRE_TIME,
-    windupMovement: 'swift',
+    windupMovement: 'medium',
     abilityTimings: [
         { id: 'draw', start: 0, end: LOCK_TIME, abilityPhase: AbilityPhase.Windup },
         {

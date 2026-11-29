@@ -46,7 +46,8 @@ export const empoweredSpiritsScenario: ScenarioDefinition = {
                 abilities: ['0001'],
                 unitAITreeId: 'static_test_no_ai',
                 placement: { kind: 'fixedWorld', x: SLIME_POS.x, y },
-            });
+                // Setup spawn: no summoning sickness, so the tick-1 cast order applies.
+            }, 'initialGameSpawn');
             initializeAbilityRuntimeForUnit(slime!);
             return slime!;
         };

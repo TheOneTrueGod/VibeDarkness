@@ -1,7 +1,7 @@
 /**
  * LightEater - Displacer Spirit boss ability. The spirit crouches, then flies fast and straight
  * (over rocks and walls, using the knockback airborne mechanism) to the nearest light source, lands
- * exactly on it and devours part of it (extinguishing it if it is already dim), healing and gaining
+ * exactly on it and devours part of it (extinguishing it if it is already dim) and gaining
  * a super bar. The dark explosion is forecast with a circle at the light from the moment the cast
  * starts; it detonates a moment after landing. The AI casts it every other round (rounds 0, 2, 4, ...), second or third quarter of the round only.
  */
@@ -19,7 +19,6 @@ import type { EventBus } from '../../../game/EventBus';
 import type { SpecialTile } from '../../../game/specialTiles/SpecialTile';
 import type { LightSource } from '../../../game/lightSources/LightSource';
 import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
-import { applyHeal } from '../../../game/units/unitHeal';
 import type { Unit } from '../../../game/units/Unit';
 import {
     anyDevourableLight,
@@ -50,8 +49,6 @@ export const LIGHT_EATER_ID = CARD_ID;
 export const LIGHT_EATER_LIGHT_REDUCTION = 4;
 /** Super bars granted on landing. */
 export const LIGHT_EATER_SUPER_GAIN = 1;
-/** HP restored on landing (whether the light is reduced or extinguished). */
-export const LIGHT_EATER_HEAL = 10;
 /** Displacer Bolt projectiles fired in an evenly spaced ring at the explosion (only if a light was devoured). */
 export const LIGHT_EATER_RING_PROJECTILES = 12;
 /** Fixed (deterministic) rotation of the ring, radians. */
@@ -64,7 +61,7 @@ export const LIGHT_EATER_EXPLOSION_RADIUS = 100;
 export const LIGHT_EATER_WINDUP_TIME = 0.3;
 /** Seconds of constant-speed straight-line flight to the light (airborne, ignores terrain). */
 export const LIGHT_EATER_FLIGHT_TIME = 0.5;
-/** Cast-relative time of landing (devour, heal and +super happen here). */
+/** Cast-relative time of landing (devour and +super happen here). */
 export const LIGHT_EATER_LANDING_TIME = LIGHT_EATER_WINDUP_TIME + LIGHT_EATER_FLIGHT_TIME;
 /** Seconds between landing and the explosion. */
 export const LIGHT_EATER_TELEGRAPH_SEC = 1.2;
@@ -162,7 +159,7 @@ function lightDestination(ctx: Pick<CastBehaviourTickContext, 'castPayload'>): L
     return payload?.tileId ? payload : null;
 }
 
-/** Takeoff pulse, flight at constant speed, then land exactly on the light to devour it, heal and gain super. */
+/** Takeoff pulse, flight at constant speed, then land exactly on the light to devour it and gain super. */
 function buildLeapToLight(): LeapBehaviour {
     return CastBehaviours.Leap({
         destination: lightDestination,
@@ -176,15 +173,13 @@ function buildLeapToLight(): LeapBehaviour {
             const payload = lightDestination(ctx);
             const tile = eng.specialTiles.find((t) => t.id === payload?.tileId);
             if (tile) devourLight(eng, tile);
-            // Boss self-heal: no heal-penalty injury (penalty 0). Heals again when the blast fires.
-            applyHeal(ctx.caster, LIGHT_EATER_HEAL, 0, { eventBus: eng.eventBus, sourceUnitId: ctx.caster.id });
             ctx.caster.getResource('super')?.add(LIGHT_EATER_SUPER_GAIN);
             eng.addEffect(new Effect({ x: dest.x, y: dest.y, duration: 0.5, effectType: 'Pulse', effectData: PULSE }));
         },
     });
 }
 
-/** The dark explosion at the landing point: damage, devour nearby lights, heal and a ring of bolts. */
+/** The dark explosion at the landing point: damage, devour nearby lights and a ring of bolts. */
 function explode(ctx: CastBehaviourTickContext): void {
     const eng = ctx.engine as unknown as LightEaterEngine;
     const { caster } = ctx;
@@ -201,9 +196,8 @@ function explode(ctx: CastBehaviourTickContext): void {
     });
     // The blast also eats every other light in its radius, player-placed ones included.
     devourLightsInRadius(eng, center, LIGHT_EATER_EXPLOSION_RADIUS, payload?.tileId ?? null);
-    // Heal and ring of Displacer Bolts, only when this cast actually devoured a light.
+    // Ring of Displacer Bolts, only when this cast actually devoured a light.
     if (payload?.tileId) {
-        applyHeal(caster, LIGHT_EATER_HEAL, 0, { eventBus: eng.eventBus, sourceUnitId: caster.id });
         const ringCount = hasUnitTag(caster, UnitTag.Enraged)
             ? LIGHT_EATER_RING_PROJECTILES * LIGHT_EATER_ENRAGED_RING_MULTIPLIER
             : LIGHT_EATER_RING_PROJECTILES;
@@ -271,7 +265,7 @@ const _base: AbilityStatic = defineAbility({
     getTooltipText(): string[] {
         return [
             `Fly over the terrain to the nearest light and devour ${LIGHT_EATER_LIGHT_REDUCTION} of its strength (extinguishing weak lights)`,
-            `Heal ${LIGHT_EATER_HEAL} and gain ${LIGHT_EATER_SUPER_GAIN} super bar on landing, then detonate for ${LIGHT_EATER_EXPLOSION_DAMAGE} damage and heal ${LIGHT_EATER_HEAL} again`,
+            `Gain ${LIGHT_EATER_SUPER_GAIN} super bar on landing, then detonate for ${LIGHT_EATER_EXPLOSION_DAMAGE} damage`,
             `The blast also looses a ring of ${LIGHT_EATER_RING_PROJECTILES} Displacer Bolts (${LIGHT_EATER_RING_PROJECTILES * LIGHT_EATER_ENRAGED_RING_MULTIPLIER} when enraged)`,
             'The blast area is shown at the light as soon as the cast begins',
             `The blast also damages every other light in its radius by ${LIGHT_EATER_LIGHT_REDUCTION}, including ones the players placed`,

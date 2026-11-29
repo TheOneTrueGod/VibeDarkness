@@ -382,6 +382,8 @@ export function tryQueueAbilityOrder(
     nearbyEnemies?: Unit[],
     filter?: AbilityPickFilter,
 ): boolean {
+    // A unit that may not start casts (summoning sickness) queues nothing, so trees fall through to moving.
+    if (!unit.canStartAbilities()) return false;
     const pick = pickBestAbility(unit, candidateEnemies, context, nearbyEnemies, filter);
     if (!pick) return false;
 

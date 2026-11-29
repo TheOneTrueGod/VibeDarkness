@@ -332,6 +332,7 @@ describe('Unit', () => {
             "chainCcDecayRoundCounter": 2,
             "chainCcDecayRounds": 3,
             "chainCcResist": 2,
+            "chainCcStackGrowth": 1,
             "chainCcStackNextIncrement": 4,
             "characterId": "player",
             "combatSettings": {

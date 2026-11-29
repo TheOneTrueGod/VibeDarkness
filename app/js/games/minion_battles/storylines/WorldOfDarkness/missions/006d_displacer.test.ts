@@ -8,6 +8,7 @@ import {
     DISPLACER,
     ARENA_LIGHT_AMOUNT,
     ARENA_LIGHT_RADIUS,
+    DISPLACER_CRYSTAL_POINTS,
     DISPLACER_MISSION_ID,
     DISPLACER_PLAYER_SPAWN_ANCHOR,
     DISPLACER_PLAYER_SPAWN_POINTS,
@@ -17,6 +18,7 @@ import {
 import {
     ARENA_RING_SPAWN_POINTS,
     BOSS_ARENA_SIZE,
+    rightmostArenaRingSpawnPoints,
 } from '../MapSegments/0_0_boss_arena';
 
 registerWorldOfDarknessSegments();
@@ -54,7 +56,7 @@ describe('DisplacerMission', () => {
     it('ring lights emit exactly the configured strength (maxHp matches hp, so no light inflation)', () => {
         const engine = initMission();
         const tiles = engine.specialTiles.filter((t) => t.defId === 'DarkCrystal');
-        expect(tiles).toHaveLength(ARENA_RING_SPAWN_POINTS.length);
+        expect(tiles).toHaveLength(ARENA_RING_SPAWN_POINTS.length - 1);
         for (const t of tiles) {
             expect(t.hp).toBe(t.maxHp);
             expect(t.emitsLight!.lightAmount).toBe(ARENA_LIGHT_AMOUNT);
@@ -89,10 +91,18 @@ describe('DisplacerMission', () => {
         expect(bosses[0]!.abilities).toEqual(['0017', '0018', '0019', '0020', '0021']);
         expect(engine.units.filter((u) => u.characterId === 'dark_wolf')).toHaveLength(OPENING_WOLF_COUNT);
 
-        for (const pt of ARENA_RING_SPAWN_POINTS) {
+        for (const pt of DISPLACER_CRYSTAL_POINTS) {
             const tile = engine.specialTiles.find((t) => t.col === pt.col && t.row === pt.row);
             expect(tile?.emitsLight).toBeDefined();
         }
+        engine.destroy();
+    });
+
+    it('leaves the rightmost ring point without a crystal', () => {
+        const engine = initMission();
+        const east = rightmostArenaRingSpawnPoints(1)[0]!;
+        expect(engine.specialTiles.some((t) => t.col === east.col && t.row === east.row)).toBe(false);
+        expect(DISPLACER_CRYSTAL_POINTS).toHaveLength(ARENA_RING_SPAWN_POINTS.length - 1);
         engine.destroy();
     });
 

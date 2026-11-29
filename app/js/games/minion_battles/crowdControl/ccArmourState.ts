@@ -20,6 +20,11 @@ export interface UnitCcArmourState {
     chainDecayRounds: number;
     /** Next addend when a hard CC successfully lands and {@link chainResist} is active. Serialized for checkpoint determinism. */
     chainStackNextIncrement: number;
+    /**
+     * Added to {@link chainStackNextIncrement} after each successful hard CC land. 1 (default) makes each break add
+     * one more than the last (+1, +2, +3...); 0 makes every break add a flat +1.
+     */
+    chainStackGrowth: number;
     /** Counts round ends toward {@link chainDecayRounds} for bonus decay. */
     chainDecayRoundCounter: number;
     /** Placeholder for future soft CC gate. */
@@ -43,6 +48,7 @@ export function createCcArmourState(): UnitCcArmourState {
         chainResist: 0,
         chainDecayRounds: 1,
         chainStackNextIncrement: 1,
+        chainStackGrowth: 1,
         chainDecayRoundCounter: 0,
         softFloor: 0,
         bonusSoft: 0,
@@ -60,7 +66,7 @@ export function getEffectiveHardCcThreshold(unit: Unit): number {
 export function onSuccessfulHardCcLand(unit: Unit): void {
     if (unit.ccArmour.chainResist > 0) {
         unit.ccArmour.bonusHard += unit.ccArmour.chainStackNextIncrement;
-        unit.ccArmour.chainStackNextIncrement += 1;
+        unit.ccArmour.chainStackNextIncrement += unit.ccArmour.chainStackGrowth;
     }
 }
 
@@ -95,6 +101,7 @@ export function ccArmourStateToJSON(unit: Unit): Record<string, unknown> {
         chainCcResist: unit.ccArmour.chainResist,
         chainCcDecayRounds: unit.ccArmour.chainDecayRounds,
         chainCcStackNextIncrement: unit.ccArmour.chainStackNextIncrement,
+        chainCcStackGrowth: unit.ccArmour.chainStackGrowth,
         chainCcDecayRoundCounter: unit.ccArmour.chainDecayRoundCounter,
         softCcArmourFloor: unit.ccArmour.softFloor,
         bonusSoftCcArmour: unit.ccArmour.bonusSoft,
@@ -114,6 +121,7 @@ export function applyCcArmourStateFromJSON(unit: Unit, data: Record<string, unkn
     unit.ccArmour.chainResist = (data.chainCcResist as number | undefined) ?? 0;
     unit.ccArmour.chainDecayRounds = (data.chainCcDecayRounds as number | undefined) ?? 1;
     unit.ccArmour.chainStackNextIncrement = (data.chainCcStackNextIncrement as number | undefined) ?? 1;
+    unit.ccArmour.chainStackGrowth = (data.chainCcStackGrowth as number | undefined) ?? 1;
     unit.ccArmour.chainDecayRoundCounter = (data.chainCcDecayRoundCounter as number | undefined) ?? 0;
     unit.ccArmour.softFloor = (data.softCcArmourFloor as number | undefined) ?? 0;
     unit.ccArmour.bonusSoft = (data.bonusSoftCcArmour as number | undefined) ?? 0;

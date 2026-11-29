@@ -1,7 +1,7 @@
 /**
  * 0_0 Boss arena — encounter tile (not a World of Darkness overworld address).
  * Layout-composer missions place this by layout cell, so it can sit next to a home tile.
- * Grass field with a large dirt circle and a few interior rocks.
+ * Grass field with a large dirt circle, a few interior rocks and outer corner boulders.
  */
 
 import { TerrainType } from '../../../terrain/TerrainType';
@@ -73,6 +73,24 @@ export const BOSS_ARENA_ROCKS = [
     { col: 6, row: 13 },
 ] as const;
 
+/**
+ * Boulders on the grass ring outside the dirt circle: four small clusters in the corners
+ * (NW 3, NE 2, SE 3, SW 2 tiles). Kept clear of the west road/spawn block (cols 0-6, rows 8-14),
+ * the interior ring spawn points and their spawn radii, and every dirt tile.
+ */
+export const BOSS_ARENA_OUTER_BOULDERS = [
+    { col: 3, row: 3 },
+    { col: 4, row: 3 },
+    { col: 3, row: 4 },
+    { col: 18, row: 3 },
+    { col: 19, row: 3 },
+    { col: 18, row: 18 },
+    { col: 19, row: 18 },
+    { col: 19, row: 19 },
+    { col: 3, row: 18 },
+    { col: 4, row: 18 },
+] as const;
+
 function isInDirtCircle(col: number, row: number): boolean {
     const dc = col - BOSS_ARENA_CENTER.col;
     const dr = row - BOSS_ARENA_CENTER.row;
@@ -99,6 +117,9 @@ function buildBossArenaTerrain(): TerrainType[][] {
     }
     for (const rock of BOSS_ARENA_ROCKS) {
         rows[rock.row][rock.col] = TerrainType.Rock;
+    }
+    for (const boulder of BOSS_ARENA_OUTER_BOULDERS) {
+        rows[boulder.row][boulder.col] = TerrainType.Rock;
     }
     return rows;
 }

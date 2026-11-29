@@ -21,4 +21,5 @@ export function applyCombatCrowdControlProfile(unit: Unit): void {
     unit.ccArmour.breakStunDuration = def?.ccArmourBreakStunDuration ?? 0;
     unit.ccArmour.chainResist = def?.chainCcResist ?? (isBoss ? 1 : 0);
     unit.ccArmour.chainDecayRounds = def?.chainCcDecayRounds ?? 1;
+    unit.ccArmour.chainStackGrowth = def?.chainCcStackGrowth ?? 1;
 }

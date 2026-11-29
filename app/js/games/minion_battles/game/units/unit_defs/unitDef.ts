@@ -127,6 +127,11 @@ export type UnitCombatCcDef = {
     hardCcArmourFloor?: number;
     chainCcResist?: number;
     chainCcDecayRounds?: number;
+    /**
+     * How much the per-break chain increment grows after each landed break. Default 1 (+1, +2, +3...);
+     * 0 = every break adds a flat +1 CC resistance.
+     */
+    chainCcStackGrowth?: number;
     /** Fixed stun duration (seconds) applied when CC armour breaks. Overrides the incoming hit's duration. */
     ccArmourBreakStunDuration?: number;
     /** Subtracts from the incoming knockback tier before CC armour is checked. Default 0. */
@@ -251,6 +256,11 @@ export interface UnitDefEntry {
      * and has no unit collision (crowd spacing and pathing skip it). Feeds `Unit.isUntargetable()`.
      */
     ethereal?: boolean;
+    /**
+     * Skip summoning sickness: units of this character may start casts the moment they spawn (e.g. clones that
+     * echo a cast made the same instant). See `units/summoningSickness.ts`.
+     */
+    noSummoningSickness?: boolean;
     /**
      * Can't walk while any cast is winding up or active (its cooldown frees it), whether or not the ability
      * declares a movement lock of its own. Read by `getUnitEffectiveSpeed`; dashes and lunges still move it.
@@ -510,7 +520,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         sprite: UNIT_SPRITE_URLS.displacer_spirit,
         bestiary: { abilityIds: ['0017', '0018', '0019', '0021'] },
         characterSpriteKey: 'displacer_spirit',
-        hp: 120,
+        hp: 140,
         // Slime is 50; a bit above that (no ghost unit def exists yet — see mission notes).
         speed: 65,
         size: 'Small',
@@ -522,7 +532,14 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
             'Boss spirit that hurls long-flying bolts, eats light to explode, and conjures wiggling decoys.',
         maxPerTile: 1,
         startingResources: { super: 2 },
-        displayWiggleRadius: 10,
+        displayWiggleRadius: 5,
+        combatCc: {
+            hardCcArmourFloor: 3,
+            ccArmourBreakStunDuration: 5,
+            knockbackResistance: 2,
+            ccDurationResistPct: { ALL: 0.5 },
+            chainCcStackGrowth: 0,
+        },
         // Enrages at half health, like the alpha wolf: bigger decoys, a double-tap bolt, a denser light-eater ring.
         // At half health it also recovers Light Eater and Phantom Decoy, cast at once off schedule.
         phases: [{ ...enragePreset(0.5), grantAiCasts: [DISPLACER_LIGHT_EATER_ID, DISPLACER_PHANTOM_DECOY_ID] }],
@@ -544,9 +561,11 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         uiDescription: 'Illusory copy of the Displacer Spirit. Mimics its bolts; fragile.',
         maxPerTile: 1,
         tags: [UnitTag.Clone],
-        displayWiggleRadius: 10,
+        displayWiggleRadius: 5,
         // Decoys fade in quickly as they are conjured (display only, wall time).
         appearFadeInMs: DISPLACER_FADE_IN_MS,
+        // Bolts are echoed from the boss the instant a clone is conjured.
+        noSummoningSickness: true,
     },
     lanternite: {
         bodyColor: 0x34d399,
@@ -1474,6 +1493,11 @@ export function hasCastStateRing(characterId: string): boolean {
 /** True when the character can't walk while casting (see `UnitDefEntry.rootedWhileCasting`). */
 export function isRootedWhileCastingCharacter(characterId: string): boolean {
     return UNIT_DEFS[characterId as UnitDefId]?.rootedWhileCasting === true;
+}
+
+/** True when the character skips summoning sickness (see `UnitDefEntry.noSummoningSickness`). */
+export function isExemptFromSummoningSickness(characterId: string): boolean {
+    return UNIT_DEFS[characterId as UnitDefId]?.noSummoningSickness === true;
 }
 
 /** True when the character is ethereal (see `UnitDefEntry.ethereal`). */

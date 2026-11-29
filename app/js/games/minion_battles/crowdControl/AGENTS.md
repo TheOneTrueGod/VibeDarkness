@@ -33,7 +33,7 @@ A grab holds one unit on another. `tryApplyGrab(victim, grabber, def, abilityId,
 
 Gameplay code reads **`unit.ccArmour.*`** (`hardFloor`, `bonusHard`, `hardConsumed`, `breakStunDuration`, …). Unit defs and checkpoint JSON still use the older wire names (`hardCcArmourFloor`, `hardCcArmourConsumed`, …) via the bridge in `ccArmourState.ts`. Do not set flat fields on `Unit` for armour.
 
-Boss baselines (e.g. alpha wolf) live on `combatCc` in `game/units/unit_defs/unitDef.ts`. Ability-test coverage: `enemy_boss_stun_mechanics` in `testing/scenarios/general/enemies.ts` (see the **ability-tests** skill for the multi-order pre-queue pattern).
+Boss baselines (e.g. alpha wolf) live on `combatCc` in `game/units/unit_defs/unitDef.ts`. Chain stacking: each landed break adds `chainStackNextIncrement` to `bonusHard`, then that increment grows by `chainStackGrowth` (def `chainCcStackGrowth`, default 1 = +1, +2, +3...; 0 = every break adds a flat +1, used by the Displacer Spirit). It is serialized as `chainCcStackGrowth` and defaults to 1 for older checkpoints. Ability-test coverage: `enemy_boss_stun_mechanics` in `testing/scenarios/general/enemies.ts` (see the **ability-tests** skill for the multi-order pre-queue pattern).
 
 ## Weak CC: Stagger
 

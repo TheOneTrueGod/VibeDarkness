@@ -74,6 +74,14 @@ export abstract class Buff {
     readonly blocksActing: boolean = false;
 
     /**
+     * When true, a unit carrying this buff cannot START a cast (ability or special action) but may still
+     * walk, path and chase (read by `Unit.canStartAbilities()`, which gates AI cast picks and order
+     * application). Unlike {@link blocksActing} it leaves movement alone and does not interrupt a running
+     * cast. Subclasses override (e.g. `SummoningSicknessBuff`).
+     */
+    readonly blocksAbilities: boolean = false;
+
+    /**
      * When true, something else pins this unit's position (e.g. a grab holding it on the grabber): it is
      * exempt from CrowdSpacing and occupancy shoves, so the pin is not pushed apart. Subclasses override.
      */

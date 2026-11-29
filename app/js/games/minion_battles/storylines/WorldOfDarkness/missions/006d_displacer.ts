@@ -106,7 +106,15 @@ const DISPLACER_BOSS: EnemySpawnDef = {
     position: CENTRE_WORLD,
 };
 
-const LIGHT_TILES: SpecialTilePlacement[] = ARENA_RING_SPAWN_POINTS.map((pt) => ({
+/** The rightmost ring point has no crystal; the per-round wolves still spawn around it. */
+const EAST_RING_POINT = rightmostArenaRingSpawnPoints(1)[0]!;
+
+/** Ring points that hold a dark crystal (every ring point except the east one). */
+export const DISPLACER_CRYSTAL_POINTS = ARENA_RING_SPAWN_POINTS.filter(
+    (pt) => pt.col !== EAST_RING_POINT.col || pt.row !== EAST_RING_POINT.row,
+);
+
+const LIGHT_TILES: SpecialTilePlacement[] = DISPLACER_CRYSTAL_POINTS.map((pt) => ({
     // Dark crystal graphic only: no colorFilter and normal light, so Light Eater can still devour it.
     defId: 'DarkCrystal',
     col: pt.col,
@@ -119,8 +127,7 @@ const LIGHT_TILES: SpecialTilePlacement[] = ARENA_RING_SPAWN_POINTS.map((pt) => 
 }));
 
 function roundWolfSpawns(): SpawnWaveEntry[] {
-    const ring = rightmostArenaRingSpawnPoints(1)[0]!;
-    const world = gridToWorld(ring.col, ring.row);
+    const world = gridToWorld(EAST_RING_POINT.col, EAST_RING_POINT.row);
     return [
         {
             characterId: ENEMY_DARK_WOLF.characterId,

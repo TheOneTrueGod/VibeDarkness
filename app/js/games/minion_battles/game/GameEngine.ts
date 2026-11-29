@@ -91,6 +91,7 @@ import { CellOccupancyManager } from './managers/CellOccupancyManager';
 import { CrowdSpacingManager } from './crowdSpacing/CrowdSpacingManager';
 import { PathfindingManager } from '../pathfinding/PathfindingManager';
 import { getUnitParticleAura, getUnitSpawnDef } from './units/unit_defs/unitDef';
+import { applySummoningSickness } from './units/summoningSickness';
 import { createAINav } from './units/unitAI/aiNav';
 import { NinjutsuManager, countNinjutsuEnemyUnits, type NinjutsuUIState } from './ninjutsu/NinjutsuManager';
 import { NINJUTSU_DEFAULT, type NinjutsuPoolConfig } from './ninjutsu/ninjutsuConfig';
@@ -454,6 +455,7 @@ export class GameEngine implements EngineContext {
         // Assign NPC control before unitManager.addUnit so moveJitter uses the player branch.
         this.npcControl.tryAssignNpcControlOnSpawn(unit);
         this.state.unitManager.addUnit(unit);
+        applySummoningSickness(unit, spawnSource, this.gameTime, this.roundNumber);
         this.mixRuntimeFingerprint(FingerprintEvent.SPAWN, this.hashString32(unit.id), Math.floor(unit.x), Math.floor(unit.y));
     }
 

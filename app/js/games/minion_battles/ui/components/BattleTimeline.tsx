@@ -38,6 +38,7 @@ import {
 import { WaitAbility } from '../../abilities/WaitAbility';
 import { getUnitControlState } from '../../game/units/unitControlState';
 import { EXPOSED_BUFF_TYPE } from '../../buffs/ExposedBuff';
+import { SUMMONING_SICKNESS_BUFF_TYPE, SUMMONING_SICKNESS_LABEL } from '../../buffs/SummoningSicknessBuff';
 import { getCastElapsed } from '../../game/time/actorClock';
 import { playerKnowsReactions } from '../../game/reactions/playerKnowledge';
 import { useHudAnchorRef } from './hudAnchors';
@@ -396,16 +397,38 @@ function IdleTimelineTrack({ unit, engine, windowSeconds }: { unit: Unit | null;
     );
 }
 
-function collectExposedMarkers(engine: GameEngine): { unit: Unit; endFromNow: number }[] {
+/** A bar on the Enemies row for a timed enemy buff: Exposed, Summoning sickness. */
+interface EnemyBuffMarker {
+    unit: Unit;
+    endFromNow: number;
+    /** Hover text prefix, e.g. 'Exposed' (rendered as "Exposed for 1.0s"). */
+    label: string;
+    tone: 'amber' | 'sky';
+}
+
+/** Literal class names per tone (Tailwind cannot see built-up strings). */
+const ENEMY_BUFF_TONE_CLASSES: Record<EnemyBuffMarker['tone'], { fill: string; edge: string; icon: string }> = {
+    amber: { fill: 'bg-amber-400/20', edge: 'bg-amber-400/80', icon: 'bg-amber-500' },
+    sky: { fill: 'bg-sky-400/20', edge: 'bg-sky-400/80', icon: 'bg-sky-500' },
+};
+
+const ENEMY_BUFF_MARKER_DEFS: readonly { type: string; label: string; tone: EnemyBuffMarker['tone'] }[] = [
+    { type: EXPOSED_BUFF_TYPE, label: 'Exposed', tone: 'amber' },
+    { type: SUMMONING_SICKNESS_BUFF_TYPE, label: SUMMONING_SICKNESS_LABEL, tone: 'sky' },
+];
+
+function collectEnemyBuffMarkers(engine: GameEngine): EnemyBuffMarker[] {
     const now = engine.gameTime;
-    const result: { unit: Unit; endFromNow: number }[] = [];
+    const result: EnemyBuffMarker[] = [];
     for (const unit of engine.units) {
         if (!unit.isAlive() || unit.teamId !== 'enemy') continue;
-        const exposed = unit.buffs.find((b) => b._type === EXPOSED_BUFF_TYPE);
-        if (!exposed) continue;
-        const remaining = exposed.duration.value - (now - exposed.appliedAtTime);
-        if (remaining <= 0) continue;
-        result.push({ unit, endFromNow: remaining });
+        for (const def of ENEMY_BUFF_MARKER_DEFS) {
+            const buff = unit.buffs.find((b) => b._type === def.type);
+            if (!buff) continue;
+            const remaining = buff.duration.value - (now - buff.appliedAtTime);
+            if (remaining <= 0) continue;
+            result.push({ unit, endFromNow: remaining, label: def.label, tone: def.tone });
+        }
     }
     return result;
 }
@@ -453,7 +476,7 @@ function renderEnemyTimelineTrack(
         cooldownEndFromNow: number | null;
         reactionMarks: TimelineReactionMark[];
     }[],
-    exposedMarkers: { unit: Unit; endFromNow: number }[],
+    exposedMarkers: EnemyBuffMarker[],
     setHover: (next: TimelinePanelHover) => void,
 ): React.ReactNode {
     return (
@@ -466,20 +489,21 @@ function renderEnemyTimelineTrack(
                     const iconUrl = getUnitSpriteUrl(m.unit.characterId);
                     const markerDark = isDarkCreatureCharacterId(m.unit.characterId);
                     const nameInitial = m.unit.name?.[0]?.toUpperCase() ?? '?';
+                    const tone = ENEMY_BUFF_TONE_CLASSES[m.tone];
                     return (
-                        <React.Fragment key={`exposed-${m.unit.id}`}>
+                        <React.Fragment key={`buff-${m.label}-${m.unit.id}`}>
                             <div
                                 className="pointer-events-none absolute left-0 top-[25%] h-[50%] z-10"
                                 style={{ width: `${widthPercent}%` }}
-                                title={`Exposed for ${clampedEnd.toFixed(1)}s`}
+                                title={`${m.label} for ${clampedEnd.toFixed(1)}s`}
                             >
-                                <div className="absolute inset-0 bg-amber-400/20" />
-                                <div className="absolute inset-y-0 right-0 w-0.5 bg-amber-400/80" />
+                                <div className={`absolute inset-0 ${tone.fill}`} />
+                                <div className={`absolute inset-y-0 right-0 w-0.5 ${tone.edge}`} />
                             </div>
                             <div
-                                className="absolute top-1/2 z-30 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 pointer-events-none items-center justify-center overflow-hidden rounded-sm border border-black bg-amber-500"
+                                className={`absolute top-1/2 z-30 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 pointer-events-none items-center justify-center overflow-hidden rounded-sm border border-black ${tone.icon}`}
                                 style={{ left: `clamp(8px, ${widthPercent}%, calc(100% - 8px))` }}
-                                title={`Exposed for ${clampedEnd.toFixed(1)}s`}
+                                title={`${m.label} for ${clampedEnd.toFixed(1)}s`}
                             >
                                 {iconUrl ? (
                                     <span className="relative block h-full w-full">
@@ -668,7 +692,7 @@ function renderEnemyRow(
     localPlayerId: string,
 ): React.ReactNode {
     const markers = collectEnemyMarkers(engine, windowSeconds, localPlayerId);
-    const exposedMarkers = collectExposedMarkers(engine);
+    const exposedMarkers = collectEnemyBuffMarkers(engine);
 
     const labelRow = (
         <div className="flex min-w-0 items-center gap-2 text-xs">

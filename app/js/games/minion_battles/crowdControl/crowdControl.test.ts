@@ -6,7 +6,14 @@ import { EXPOSED_BUFF_TYPE } from '../buffs/ExposedBuff';
 import { createUnitFromSpawnConfig } from '../game/units/index';
 import { UnitTag } from '../game/units/unitTag';
 import { EventBus } from '../game/EventBus';
-import { getEffectiveHardCcThreshold, tickHardCcChainDecayAtRoundEnd } from './ccArmourState';
+import {
+    applyCcArmourStateFromJSON,
+    ccArmourStateToJSON,
+    getEffectiveHardCcThreshold,
+    tickHardCcChainDecayAtRoundEnd,
+} from './ccArmourState';
+import { applyCombatCrowdControlProfile } from '../game/units/combatCcSpawn';
+import { tryApplyKnockbackByTier } from './knockbackKeywords';
 
 /** Armour break applies Exposed, not Stun; clear it before the next armour cycle in tests. */
 function clearExposed(u: Unit): void {
@@ -201,5 +208,91 @@ describe('Alpha Wolf ALL resist', () => {
         expect(r.outcome).toBe('applied');
         if (r.outcome !== 'applied') throw new Error('expected applied');
         expect(r.effectiveDuration).toBeCloseTo(0.5);
+    });
+});
+
+describe('chain stack growth', () => {
+    function chainedUnit(growth?: number): Unit {
+        const u = baseDummyUnit();
+        u.ccArmour.hardFloor = 0;
+        u.ccArmour.chainResist = 1;
+        if (growth !== undefined) u.ccArmour.chainStackGrowth = growth;
+        return u;
+    }
+
+    function landBreaks(u: Unit, count: number): number[] {
+        const thresholds: number[] = [];
+        for (let i = 0; i < count; i++) {
+            while (tryApplyHardCcStun(u, 2, 0, 1).outcome !== 'applied') { /* absorb until it breaks */ }
+            thresholds.push(getEffectiveHardCcThreshold(u));
+            clearExposed(u);
+        }
+        return thresholds;
+    }
+
+    it('default growth of 1 keeps the +1, +2, +3 stacking', () => {
+        expect(landBreaks(chainedUnit(), 3)).toEqual([1, 3, 6]);
+    });
+
+    it('growth 0 adds a flat +1 per break', () => {
+        expect(landBreaks(chainedUnit(0), 4)).toEqual([1, 2, 3, 4]);
+    });
+
+    it('round-trips through JSON and defaults to 1 when absent (old checkpoints)', () => {
+        const u = chainedUnit(0);
+        const json = ccArmourStateToJSON(u);
+        expect(json.chainCcStackGrowth).toBe(0);
+        const copy = baseDummyUnit();
+        applyCcArmourStateFromJSON(copy, json);
+        expect(copy.ccArmour.chainStackGrowth).toBe(0);
+        const { chainCcStackGrowth: _omit, ...legacy } = json;
+        applyCcArmourStateFromJSON(copy, legacy);
+        expect(copy.ccArmour.chainStackGrowth).toBe(1);
+    });
+});
+
+describe('Displacer Spirit CC armour profile', () => {
+    function spawnSpirit(): Unit {
+        return createUnitFromSpawnConfig(
+            {
+                characterId: 'displacer_spirit',
+                name: 'Displacer',
+                x: 0,
+                y: 0,
+                teamId: 'enemy',
+                ownerId: 'ai',
+                unitTags: [UnitTag.Boss],
+            },
+            new EventBus(),
+        );
+    }
+
+    it('spawns with floor 3, 5s Exposed on break, flat +1 chain and 50% duration resist', () => {
+        const u = spawnSpirit();
+        applyCombatCrowdControlProfile(u);
+        expect(u.ccArmour.hardFloor).toBe(3);
+        expect(u.ccArmour.breakStunDuration).toBe(5);
+        expect(u.ccArmour.chainStackGrowth).toBe(0);
+        expect(u.ccArmour.durationResistPct.ALL).toBe(0.5);
+
+        for (let i = 0; i < 3; i++) expect(tryApplyHardCcStun(u, 2, 0, 1).outcome).toBe('absorbed');
+        const r = tryApplyHardCcStun(u, 2, 0, 1);
+        expect(r.outcome).toBe('applied');
+        expect(u.buffs.find((b) => b._type === EXPOSED_BUFF_TYPE)?.duration).toEqual({ value: 5, unit: 'seconds' });
+        // Only +1 resistance after the break.
+        expect(getEffectiveHardCcThreshold(u)).toBe(4);
+    });
+
+    it('fully resists tier-2 knockback', () => {
+        const u = spawnSpirit();
+        const result = tryApplyKnockbackByTier(
+            u,
+            2,
+            { type: 'unit', id: 'p' } as never,
+            -50,
+            0,
+            { gameTime: 0, roundNumber: 1, eventBus: new EventBus() },
+        );
+        expect(result.outcome).toBe('fully_resisted');
     });
 });

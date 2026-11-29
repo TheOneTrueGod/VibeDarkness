@@ -683,6 +683,14 @@ export class Unit extends GameObject {
         return this.buffs.some((b) => b.blocksActing);
     }
 
+    /**
+     * False while any buff with {@link Buff.blocksAbilities} is on this unit: it may still move, but must not
+     * start a cast. The single predicate read by AI cast picks and order application.
+     */
+    canStartAbilities(): boolean {
+        return !this.buffs.some((b) => b.blocksAbilities);
+    }
+
     /** Fast check: does this unit have a buff of the given type? */
     hasBuff(buffType: string): boolean {
         return this.buffs.some((b) => b._type === buffType);

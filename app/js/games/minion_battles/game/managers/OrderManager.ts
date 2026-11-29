@@ -584,7 +584,11 @@ export class OrderManager {
             return;
         }
 
-        if (order.specialAction) {
+        // Summoning sickness and kin (`Buff.blocksAbilities`): waiting and the walk above still apply, but no
+        // special action or cast starts.
+        const mayStartCast = unit.canStartAbilities();
+
+        if (order.specialAction && mayStartCast) {
             this.runSpecialAction(unit, order.specialAction);
         }
 
@@ -603,6 +607,7 @@ export class OrderManager {
             return;
         }
 
+        if (!mayStartCast) return;
         const ability = getAbility(order.abilityId);
         if (!ability) return;
 

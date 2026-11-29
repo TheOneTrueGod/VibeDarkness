@@ -23,6 +23,7 @@ import { HitPauseBuff, HIT_STUN_BUFF_TYPE, hitStopBuffFromJSON } from './hitPaus
 import { MarkBuff, MARK_BUFF_TYPE } from './MarkBuff';
 import { GrabbedBuff, GrabbingBuff } from './GrabBuffs';
 import { GrabImmuneBuff } from './GrabImmuneBuff';
+import { SummoningSicknessBuff, SUMMONING_SICKNESS_BUFF_TYPE } from './SummoningSicknessBuff';
 import { GRABBED_BUFF_TYPE, GRABBING_BUFF_TYPE, GRAB_IMMUNE_BUFF_TYPE } from './grabBuffTypes';
 
 type BuffDeserializer = (data: BuffSerialized) => Buff;
@@ -47,6 +48,7 @@ const registry: Record<string, BuffDeserializer> = {
     [GRABBED_BUFF_TYPE]: GrabbedBuff.fromSerialized as BuffDeserializer,
     [GRABBING_BUFF_TYPE]: GrabbingBuff.fromSerialized as BuffDeserializer,
     [GRAB_IMMUNE_BUFF_TYPE]: GrabImmuneBuff.fromJSON as BuffDeserializer,
+    [SUMMONING_SICKNESS_BUFF_TYPE]: SummoningSicknessBuff.fromJSON as BuffDeserializer,
 };
 
 /** Deserialize a buff from JSON. Returns the buff instance or throws if type unknown. */
