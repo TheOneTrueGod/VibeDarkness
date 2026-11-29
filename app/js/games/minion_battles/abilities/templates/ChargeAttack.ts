@@ -22,6 +22,8 @@ import { getDirectionFromTo } from '../targetHelpers';
 import { formatTooltipLegacyLines } from '../tooltipTokens';
 import { resolveTooltipContext } from '../abilityModifierHelpers';
 import { getCastElapsedAt } from '../../game/time/actorClock';
+import type { GrabDef } from '../../crowdControl/grab/grabTypes';
+import { unitHasActiveEvade } from '../targetLockTracking';
 
 export interface ChargeNote {
 	targetId: string;
@@ -36,6 +38,8 @@ export interface ChargeNote {
 	lungeOriginX?: number;
 	lungeOriginY?: number;
 	hitTargetIds: string[];
+	/** Set when a grab charge's grab lands (see `ChargeBehaviour.withGrab`). */
+	grabbedUnitId?: string;
 }
 
 export interface ChargeAttackConfig {
@@ -61,7 +65,18 @@ export interface ChargeAttackConfig {
 	recoveries?: readonly AbilityRecoveryRule[];
 	/** Ninjutsu pool config for this ability. Use `{ ignore: true }` for boss abilities that bypass the pool. */
 	aiNinjutsu?: AbilityNinjutsuConfig;
+	/**
+	 * Fraction (0-1) of the windup tagged `'tracking'`: the lunge keeps re-aiming at its target unit during it
+	 * (orange on the timeline), then holds its aim for the rest of the windup. Needs a unit to track (a unit
+	 * target, or a pixel aim with `trackUnitId`, which AI orders set). Default 0 (aim fixed at cast start).
+	 */
+	trackingFraction?: number;
+	/** Grab the first enemy hit instead of damaging everything crossed (see `ChargeBehaviour.withGrab`). */
+	grab?: GrabDef;
 }
+
+/** Interval id of the tracking part of a charge windup (`trackingFraction`). */
+export const CHARGE_TRACKING_INTERVAL_ID = 'windup_tracking';
 
 export class ChargeAttack extends AbilityBase<ChargeNote> {
 	readonly id: string;
@@ -95,8 +110,22 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 		const cd = config.cooldownDuration;
 		this.windupEnd = w;
 		this.prefireTime = w + l;
+		const trackEnd = w * Math.min(1, Math.max(0, config.trackingFraction ?? 0));
+		const windup: AbilityTimingInterval[] = trackEnd > 0
+			? [
+				{
+					id: CHARGE_TRACKING_INTERVAL_ID,
+					start: 0,
+					end: trackEnd,
+					abilityPhase: AbilityPhase.Windup,
+					tags: ['tracking'] as const,
+					doNotRefund: true,
+				},
+				...(trackEnd < w ? [{ id: 'windup', start: trackEnd, end: w, abilityPhase: AbilityPhase.Windup }] : []),
+			]
+			: [{ id: 'windup', start: 0, end: w, abilityPhase: AbilityPhase.Windup, doNotRefund: true }];
 		this.abilityTimings = [
-			{ id: 'windup', start: 0, end: w, abilityPhase: AbilityPhase.Windup, doNotRefund: true },
+			...windup,
 			{
 				id: 'lunge',
 				start: w,
@@ -126,10 +155,10 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 		return { abilityId: this.config.id };
 	}
 
-	/** Lunge plus path damage over the lunge window; clears the note when the lunge ends. */
+	/** Lunge plus path damage (or a grab) over the lunge window; clears the note when the lunge ends. */
 	private buildChargeBehaviour(): ChargeBehaviour<ChargeNote> {
 		const config = this.config;
-		return CastBehaviours.Charge<ChargeNote>({
+		const behaviour = CastBehaviours.Charge<ChargeNote>({
 			maxRange: config.baseMaxRange,
 			lungeDuration: config.lungeDuration,
 			capsuleRadiusMultiplier: config.capsuleRadiusMultiplier,
@@ -152,15 +181,34 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 					effectRadius: ctx.caster.radius * 2,
 				}));
 			});
+		return config.grab ? behaviour.withGrab(config.grab) : behaviour;
 	}
 
-	/** Base damage per hit (before modifiers); read by damage-per-round estimates. */
+	/** Base damage per hit (before modifiers), including a grab's release damage; read by damage-per-round estimates. */
 	getDamage(): number {
-		return this.config.damage;
+		return this.config.damage + (this.config.grab?.release.damage ?? 0);
+	}
+
+	/**
+	 * `'tracking'` windup: re-aim the lunge at the tracked unit from the caster's current position. Stops
+	 * following (aim holds) while the target is dodging, once it is gone, or when nothing is tracked.
+	 */
+	onTrackingTick(engine: unknown, caster: Unit, active: ActiveAbility): void {
+		const note = this.getChargeNote(caster, active);
+		if (!note?.targetId) return;
+		const target = (engine as AbilityEngineContext).getUnit(note.targetId);
+		if (!target?.isAlive() || target.isUntargetable() || unitHasActiveEvade(target)) return;
+		note.targetX = target.x;
+		note.targetY = target.y;
+		note.lungeStartX = caster.x;
+		note.lungeStartY = caster.y;
+		const { dirX, dirY } = computeLungeChargeDirection(caster, caster.x, caster.y, target.x, target.y);
+		note.chargeDirX = dirX;
+		note.chargeDirY = dirY;
 	}
 
 	getTooltipText(gameState?: unknown): string[] {
-		const base = this.config.damage;
+		const base = this.getDamage();
 		const template = this.config.tooltipText.includes('{{DAMAGE}}')
 			? this.config.tooltipText
 			: this.config.tooltipText.split(`{${base}}`).join('{{DAMAGE}}');
@@ -195,7 +243,7 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 		if (elapsed < 0 || elapsed >= this.prefireTime) return;
 
 		const note = this.getChargeNote(caster, activeAbility);
-		if (!note) return;
+		if (!note || note.grabbedUnitId !== undefined) return;
 
 		let ux: number;
 		let uy: number;

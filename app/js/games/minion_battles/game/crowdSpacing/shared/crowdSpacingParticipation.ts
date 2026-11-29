@@ -29,12 +29,18 @@ export function isCrowdSpacingForcedMover(unit: Unit): boolean {
 
 /**
  * Not in the CrowdSpacing grid this tick: dead / untargetable, airborne, mid dash/lunge
- * (`abilityOwnsMovementThisTick` — the caster ghosts through the pack), or tagged
- * `CrowdSpacingExempt` (fixed test-fixture probes; see UnitTag doc).
+ * (`abilityOwnsMovementThisTick` — the caster ghosts through the pack), held in place by another unit
+ * (a `bodyHeld` buff, e.g. grabbed), or tagged `CrowdSpacingExempt` (fixed test-fixture probes; see UnitTag doc).
  */
 export function isCrowdSpacingExempt(unit: Unit): boolean {
     if (!unit.isAlive() || unit.isUntargetable()) return true;
     if (isUnitAirborne(unit)) return true;
     if (unit.abilityOwnsMovementThisTick) return true;
+    if (isUnitBodyHeld(unit)) return true;
     return hasUnitTag(unit, UnitTag.CrowdSpacingExempt);
+}
+
+/** True while a `bodyHeld` buff pins this unit's position (e.g. a grab holding it on the grabber). */
+export function isUnitBodyHeld(unit: Unit): boolean {
+    return unit.buffs.some((b) => b.bodyHeld);
 }

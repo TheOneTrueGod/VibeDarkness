@@ -10,6 +10,11 @@
  * lunge origin on the first tick (the live caster position, so windup knockback keeps the lunge aligned
  * with the telegraph) and can clear the note and `castPayload` when the window ends.
  *
+ * With `withGrab(def)` the charge grabs instead of sweeping: the first enemy it touches (nearest the lunge
+ * origin) is grabbed through `tryApplyGrab` and the lunge stops there. Grabs beat blocks. Enemies that cannot be
+ * grabbed right now (held, just released) are passed through; one whose CC gate absorbs the grab is hit (no grab)
+ * and the lunge carries on.
+ *
  * Use `createCharge(config)` in `castBehaviours`; `CastBehaviours.Charge` should be the same call.
  */
 import type { Unit } from '../../game/units/Unit';
@@ -22,11 +27,16 @@ import type {
 import { LungeMovement, type LungeSegment, type LungeTarget } from '../behaviors/LungeMovement';
 import { ThickLineHitbox } from '../../hitboxes/ThickLineHitbox';
 import { tryDamageOrBlock } from '../blockingHelpers';
+import type { GrabDef } from '../../crowdControl/grab/grabTypes';
+import { isGrabImmune, tryApplyGrab } from '../../crowdControl/grab/tryApplyGrab';
+import type { EngineContext } from '../../game/EngineContext';
 
 /** The slice of a charge note the behaviour reads and writes. Abilities may keep extra fields. */
 export interface ChargeNoteLike extends LungeTarget {
     /** Unit ids already hit by this lunge; the behaviour appends to it. */
     hitTargetIds: string[];
+    /** Set by a grab charge when its grab lands; the lunge stops moving and hitting. */
+    grabbedUnitId?: string;
 }
 
 export interface ChargeConfig<TNote extends ChargeNoteLike> {
@@ -87,6 +97,7 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
     private _clearNoteOnEnd = false;
     private _onHit: ((hitUnit: Unit, ctx: CastBehaviourTickContext) => void) | null = null;
     private _onEnd: ((ctx: CastBehaviourTickContext, note: TNote) => void) | null = null;
+    private _grab: GrabDef | null = null;
 
     constructor(config: ChargeConfig<TNote>) {
         this.config = config;
@@ -136,6 +147,15 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
         return this;
     }
 
+    /**
+     * Grab instead of sweeping: the first enemy touched is grabbed with `def` and the lunge stops. Contact
+     * damage is still the config's `damage` (use 0 for a pure grab; the grab's release deals its own).
+     */
+    withGrab(def: GrabDef): this {
+        this._grab = def;
+        return this;
+    }
+
     /** Runs on the last tick after any movement and hits, before the note is cleared. */
     withOnEnd(cb: (ctx: CastBehaviourTickContext, note: TNote) => void): this {
         this._onEnd = cb;
@@ -146,7 +166,8 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
         const note = this.config.getNote(ctx);
         if (!note) return;
 
-        if (this._advanceOnLastTick || !ctx.isLastTick) {
+        // A landed grab ends the lunge: no more movement or hits for the rest of the window.
+        if (note.grabbedUnitId === undefined && (this._advanceOnLastTick || !ctx.isLastTick)) {
             if (note.lungeOriginX === undefined) {
                 note.lungeOriginX = ctx.caster.x;
                 note.lungeOriginY = ctx.caster.y;
@@ -193,10 +214,17 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
             ? approachSideAttackSource(caster, note, segment)
             : { x: caster.x, y: caster.y };
         const damage = typeof this.config.damage === 'function' ? this.config.damage(ctx) : this.config.damage;
+        const grab = this._grab;
+        if (grab) {
+            // "First unit hit" along the lunge: nearest the start of this tick's swept segment.
+            hitUnits.sort((a, b) =>
+                Math.hypot(a.x - segment.fromX, a.y - segment.fromY) - Math.hypot(b.x - segment.fromX, b.y - segment.fromY));
+        }
 
         for (const unit of hitUnits) {
             if (note.hitTargetIds.includes(unit.id)) continue;
             if (unit.hasIFrames(eng.gameTime)) continue;
+            if (grab && isGrabImmune(unit)) continue;
 
             const outcome = tryDamageOrBlock(unit, {
                 engine: eng,
@@ -208,6 +236,7 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
                 abilityId: ctx.abilityId,
                 damage,
                 attackType: 'charging',
+                beatsBlocks: grab !== null,
             });
             if (!outcome.hit) {
                 if (this._stopOnBlocked) return;
@@ -215,6 +244,13 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
             }
             note.hitTargetIds.push(unit.id);
             this._onHit?.(unit, ctx);
+            if (grab && unit.isAlive()) {
+                const result = tryApplyGrab(unit, caster, grab, ctx.abilityId, eng as unknown as EngineContext);
+                if (result.outcome === 'grabbed') {
+                    note.grabbedUnitId = unit.id;
+                    return;
+                }
+            }
         }
     }
 }

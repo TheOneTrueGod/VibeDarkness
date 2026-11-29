@@ -74,6 +74,12 @@ export abstract class Buff {
     readonly blocksActing: boolean = false;
 
     /**
+     * When true, something else pins this unit's position (e.g. a grab holding it on the grabber): it is
+     * exempt from CrowdSpacing and occupancy shoves, so the pin is not pushed apart. Subclasses override.
+     */
+    readonly bodyHeld: boolean = false;
+
+    /**
      * Clock the duration runs on (def-pattern property; subclasses override). Default `'world'`.
      * With `'owner'`, `appliedAtTime` is a local-time timestamp on the holder (see `Unit.addBuff`).
      */

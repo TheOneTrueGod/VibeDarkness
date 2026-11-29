@@ -14,6 +14,7 @@ import { normalizeAbilityTimingsToIntervals, resolveAbilityTimingEntries, getEff
 import { resolveBehaviourTimingRef } from '../../../abilities/castBehaviourTypes';
 import { resolveCastBehaviourTarget } from '../../../abilities/resolveCastBehaviourTarget';
 import { HIT_STUN_BUFF_TYPE } from '../../../buffs/hitPause';
+import { isDrawnAboveGrabPartner } from '../../../crowdControl/grab/grabRuntime';
 import {
     LIFTED_BUFF_TYPE,
     LIFTED_RENDER_MAX_HEIGHT_PX,
@@ -58,6 +59,8 @@ const Z_UNITS = 10;
 /** Hovered / targeting-highlighted units (and their HP bars) draw above the other units. */
 // Stays below terrain effects (10.5) and projectiles (11).
 const Z_UNITS_RAISED = Z_UNITS + 0.25;
+/** The smaller unit of a grab pair draws just above its partner (both share one position). */
+const Z_GRAB_ON_TOP_BONUS = 0.1;
 const Z_KNOCKBACK_SHADOW = 9;
 /** Hit flash on an invisible unit: above the darkness overlay (5), sense pulses (8) and unit bodies. */
 const Z_HIDDEN_HIT_FLASH = Z_UNITS + 0.2;
@@ -182,11 +185,21 @@ export class UnitRenderer {
         }
     }
 
+    /** Hovered / highlighted units, drawn above the rest (see `unitZIndex`). */
+    private raisedUnitIds: ReadonlySet<string> = new Set();
+
     /** Lift hovered / highlighted units above the rest; everyone else returns to the base unit layer. */
     setRaisedUnitIds(raised: ReadonlySet<string>): void {
+        this.raisedUnitIds = raised;
         for (const [unitId, visual] of this.unitVisuals) {
-            visual.zIndex = raised.has(unitId) ? Z_UNITS_RAISED : Z_UNITS;
+            visual.zIndex = this.raisedUnitIds.has(unitId) ? Z_UNITS_RAISED : Z_UNITS;
         }
+    }
+
+    /** Base unit layer, raised when hovered, plus a small lift for the smaller unit of a grab pair. */
+    private unitZIndex(unit: Unit, engine: GameEngine): number {
+        const base = this.raisedUnitIds.has(unit.id) ? Z_UNITS_RAISED : Z_UNITS;
+        return isDrawnAboveGrabPartner(unit, engine) ? base + Z_GRAB_ON_TOP_BONUS : base;
     }
 
     private renderUnits(engine: GameEngine, localTeamId: TeamId): void {
@@ -218,6 +231,8 @@ export class UnitRenderer {
                     this.unitFadeIns.set(unit.id, { startMs: nowMs, durationMs: appearFadeMs });
                 }
             }
+
+            visual.zIndex = this.unitZIndex(unit, engine);
 
             const castOffset = castRenderOffsets.get(unit.id);
             let renderOffsetX = castOffset?.x ?? 0;

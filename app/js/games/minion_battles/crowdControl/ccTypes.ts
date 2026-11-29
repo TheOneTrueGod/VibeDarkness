@@ -12,6 +12,7 @@ export type CcType =
     | 'DISARM'
     | 'SLOW'
     | 'STAGGER'
+    | 'GRAB'
     | 'CURSE';
 
 /** Keys for per-type CC resist maps (specific overrides ALL). */

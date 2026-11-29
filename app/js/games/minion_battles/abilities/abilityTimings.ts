@@ -34,8 +34,11 @@ export enum AbilityPhase {
  *   (stun, knockback, lift, interrupts) and terrain hazards (drowning, wall ejection and their damage);
  *   see `isUnitInJuggernautWindow` / `isUnitImmuneToTerrainHazards`. Tag a whole cast with
  *   {@link withJuggernautBeforeCooldown}.
+ * - `'tracking'`    — the cast keeps re-aiming at its target unit while this window runs (tooltips call it
+ *   {Tracking}); renders orange. The engine calls `AbilityStatic.onTrackingTick` every tick inside the window
+ *   (see {@link isInTrackingWindow}); once it closes, the aim holds.
  */
-export type AbilityTimingTag = 'iframe' | 'juggernaut';
+export type AbilityTimingTag = 'iframe' | 'juggernaut' | 'tracking';
 
 /**
  * Legacy sequential segment: interpreted as non-overlapping blocks in declaration order.
@@ -440,6 +443,14 @@ export function getTotalAbilityDurationFromIntervals(intervals: AbilityTimingInt
     return maxEnd;
 }
 
+/**
+ * True while `elapsed` is inside a `'tracking'`-tagged interval: the cast keeps re-aiming at its target
+ * (the engine calls `AbilityStatic.onTrackingTick`). Half-open like every timing window.
+ */
+export function isInTrackingWindow(intervals: readonly AbilityTimingInterval[], elapsed: number): boolean {
+    return intervals.some((it) => it.tags?.includes('tracking') === true && it.start <= elapsed && elapsed < it.end);
+}
+
 /** Ids of intervals active at `elapsed` (half-open: end is exclusive). */
 export function activeTimingIds(elapsed: number, intervals: AbilityTimingInterval[]): Set<string> {
     const s = new Set<string>();
@@ -532,7 +543,7 @@ export function exitedTimingIds(
     return out;
 }
 
-export type BattleTimelinePhaseId = 'startup' | 'active' | 'iFrame' | 'cooldown' | 'coopCooldown' | 'waiting' | 'defensive' | 'controlled' | 'cancel';
+export type BattleTimelinePhaseId = 'startup' | 'tracking' | 'active' | 'iFrame' | 'cooldown' | 'coopCooldown' | 'waiting' | 'defensive' | 'controlled' | 'cancel';
 
 export interface PrimaryTimelineSegment {
     start: number;
@@ -547,6 +558,7 @@ export interface PrimaryTimelineSegment {
 function abilityPhaseToTimelinePhaseId(interval: AbilityTimingInterval): BattleTimelinePhaseId {
     if (interval.tags?.includes('juggernaut')) return 'defensive';
     if (interval.tags?.includes('iframe')) return 'iFrame';
+    if (interval.tags?.includes('tracking')) return 'tracking';
     switch (interval.abilityPhase) {
         case AbilityPhase.Windup:
             return 'startup';
@@ -564,6 +576,7 @@ function abilityPhaseToTimelinePhaseId(interval: AbilityTimingInterval): BattleT
 function defaultTimelineLabel(interval: AbilityTimingInterval): string {
     if (interval.tags?.includes('juggernaut')) return 'Juggernaut';
     if (interval.tags?.includes('iframe')) return 'iFrame';
+    if (interval.tags?.includes('tracking')) return 'Tracking';
     switch (interval.abilityPhase) {
         case AbilityPhase.Windup:
             return 'Startup';
@@ -581,6 +594,7 @@ function defaultTimelineLabel(interval: AbilityTimingInterval): string {
 function defaultTimelineDescription(interval: AbilityTimingInterval): string {
     if (interval.tags?.includes('juggernaut')) return 'Strong defensive stance.';
     if (interval.tags?.includes('iframe')) return 'Invincibility frames.';
+    if (interval.tags?.includes('tracking')) return 'Still turning to follow its target.';
     switch (interval.abilityPhase) {
         case AbilityPhase.Windup:
             return 'Preparing the ability.';
@@ -910,6 +924,7 @@ export const ABILITY_PHASE_COLORS: Record<AbilityPhase, string> = {
 export const ABILITY_TIMING_TAG_COLORS: Record<AbilityTimingTag, string> = {
     iframe: '#4ade80', // green — invincibility / swiftness
     juggernaut: '#7dd3fc', // sky blue — shields / armour
+    tracking: '#fb923c', // orange — still re-aiming at the target (matches the timeline bar)
 };
 
 /** Earliest-declared covering interval at `elapsed` wins (same as timeline merge). */

@@ -61,6 +61,14 @@ export const CC_DEFINITIONS: Record<CcType, CcDefinition> = {
         description: 'Briefly unable to act. Bosses with CC armour shrug it off.',
         iconId: 'stun',
     },
+    GRAB: {
+        id: 'GRAB',
+        tier: 'hard',
+        color: '#84cc16',
+        displayName: 'Grab',
+        description: 'Held in place by the grabber until released. Goes through blocks.',
+        iconId: 'stun',
+    },
     CURSE: {
         id: 'CURSE',
         tier: 'soft',

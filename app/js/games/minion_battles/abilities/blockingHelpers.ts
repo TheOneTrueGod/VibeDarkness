@@ -223,6 +223,11 @@ export interface TryDamageOrBlockParams {
      * follow-up hits an ability's own hit handler deals (bounces, chains), so the handler does not re-enter.
      */
     fireAbilityEvents?: boolean;
+    /**
+     * When true, a facing block does not stop this attack: the blocking cast is cancelled (no block hooks fire)
+     * and the hit lands. Grabs beat blocks. Shields still absorb damage as usual.
+     */
+    beatsBlocks?: boolean;
 }
 
 export interface DamageOutcome {
@@ -273,13 +278,17 @@ export function tryDamageOrBlock(
         attackType,
         respectIFrames = true,
         fireAbilityEvents = true,
+        beatsBlocks = false,
     } = params;
     if (respectIFrames && defender.hasIFrames(gameTime)) {
         return { hit: false, amountDealt: 0 };
     }
     if (canAttackBeBlocked(defender, attackerX, attackerY, gameTime)) {
         const block = getBlockingArcForUnit(defender, gameTime);
-        if (block) {
+        if (block && beatsBlocks) {
+            (engine as { cancelActiveAbility?: (unitId: string, abilityId: string) => void })
+                .cancelActiveAbility?.(defender.id, block.abilityId);
+        } else if (block) {
             executeBlock(
                 engine,
                 defender,

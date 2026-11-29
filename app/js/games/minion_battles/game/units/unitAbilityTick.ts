@@ -20,6 +20,7 @@ import {
     getTotalAbilityDurationForCast,
     AbilityPhase,
     getEffectiveCastBehaviours,
+    isInTrackingWindow,
     type AbilityTimingInterval,
 } from '../../abilities/abilityTimings';
 import { advanceWindupLunge, type WindupLungePayload } from '../../abilities/WindupLunge';
@@ -701,6 +702,10 @@ export function tickUnitActiveAbilities(
         }
 
         updateTelegraphTracking(unit, active, ability, currentTime, engine);
+        // 'tracking'-tagged windows: the ability re-aims at its target (see AbilityTimingTag).
+        if (ability.onTrackingTick && isInTrackingWindow(intervals, currentTime)) {
+            ability.onTrackingTick(engine, unit, active);
+        }
 
         // castBehaviours: evade-break on interval enter (declarative and legacy paths)
         // TODO: remove isLegacyEvade branch when all evade abilities use declarative evadeEffect intervals

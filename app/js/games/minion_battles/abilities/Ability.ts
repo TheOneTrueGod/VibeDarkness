@@ -593,6 +593,12 @@ export interface AbilityStatic {
      * until X" mechanics beyond the telegraph.
      */
     readonly trackTargetUntilLabel?: string;
+    /**
+     * Called by the engine every tick while the cast is inside a `'tracking'`-tagged timing interval
+     * (see `isInTrackingWindow`). Re-aim the cast at its target here (e.g. update `castPayload`); once the
+     * tracking window closes the engine stops calling it and the aim holds. Runs after telegraph tracking.
+     */
+    onTrackingTick?(engine: unknown, caster: Unit, active: ActiveAbility): void;
     /** Bright N tier for light-leaving abilities (see `brightKeyword.ts`). */
     readonly bright?: number;
     /**

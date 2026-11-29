@@ -42,6 +42,8 @@ export type GameEventType =
     | 'forced_movement_unit_collision'
     | 'forced_movement_terrain_collision'
     | 'unit_slam_landed'
+    | 'unit_grabbed'
+    | 'unit_grab_released'
     | 'daylight_damage_pulse'
     | 'terrain_effects_cleared'
     | 'cast_ended_early'
@@ -349,6 +351,24 @@ export interface UnitSlamLandedEvent {
     sourceAbilityId: string;
 }
 
+/** A grab landed (`crowdControl/grab/tryApplyGrab.ts`): `victimId` is held on `grabberId` for `holdSeconds`. */
+export interface UnitGrabbedEvent {
+    victimId: string;
+    grabberId: string;
+    grabDefId: string;
+    sourceAbilityId: string;
+    holdSeconds: number;
+}
+
+/** A grab ended (`crowdControl/grab/grabRuntime.ts`). `reason: 'completed'` ran the release payload. */
+export interface UnitGrabReleasedEvent {
+    victimId: string;
+    grabberId: string;
+    grabDefId: string;
+    sourceAbilityId: string;
+    reason: import('../crowdControl/grab/grabTypes').GrabEndReason;
+}
+
 /** Fired when terrain clearing (scour / gust / blast) removed ground/air effects from cells. */
 export interface TerrainEffectsClearedEvent {
     cleared: ClearedTerrainEffect[];
@@ -467,6 +487,8 @@ export type GameEventDataMap = {
     forced_movement_unit_collision: ForcedMovementUnitCollisionEvent;
     forced_movement_terrain_collision: ForcedMovementTerrainCollisionEvent;
     unit_slam_landed: UnitSlamLandedEvent;
+    unit_grabbed: UnitGrabbedEvent;
+    unit_grab_released: UnitGrabReleasedEvent;
     daylight_damage_pulse: DayLightDamagePulseEvent;
     terrain_effects_cleared: TerrainEffectsClearedEvent;
     cast_ended_early: CastEndedEarlyEvent;

@@ -5,6 +5,7 @@
 
 import { Unit } from '../units/Unit';
 import { UnitTag } from '../units/unitTag';
+import { isUnitBodyHeld } from '../crowdSpacing/shared/crowdSpacingParticipation';
 import { PHASE_COMPONENT } from '../units/components/phaseComponent';
 import { clampHitAtPhaseThreshold, evaluateUnitPhases } from '../units/components/phaseRuntime';
 import { areAllies } from '../teams';
@@ -229,6 +230,7 @@ export class UnitManager {
             const maxPerTile = getUnitMaxPerTile(unit.characterId);
             if (maxPerTile === undefined) continue;
             if (getUnitShovePriority(unit.characterId) !== undefined) continue; // shovers self-manage
+            if (isUnitBodyHeld(unit)) continue; // pinned by another unit (e.g. grabbed): sharing its cell is the point
 
             const col = Math.floor(unit.x / CELL_SIZE);
             const row = Math.floor(unit.y / CELL_SIZE);

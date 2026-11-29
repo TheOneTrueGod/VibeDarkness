@@ -14,6 +14,16 @@ Hard CC application, duration resists, knockback keywords, and boss CC armour. S
 | `ccArmourState.ts` | Runtime `unit.ccArmour` shape, JSON bridge, and armour helpers. |
 | `resolveCcDuration.ts` | Duration resist percent/flat before armour gating. |
 | `ccDefinitions.ts` / `ccTypes.ts` / `ccConstants.ts` | Shared CC typing and constants. |
+| `grab/` | Grab CC (`'GRAB'`): `grabTypes.ts` (`GrabDef` registry via `defineGrab`, effect type ids), `tryApplyGrab.ts` (apply path), `grabRuntime.ts` (per-tick pin and validation, break / complete, draw order). |
+
+## Grab
+
+A grab holds one unit on another. `tryApplyGrab(victim, grabber, def, abilityId, engine)` goes through the hard-CC armour gate (armour charge 1, so armoured bosses absorb it), interrupts the victim (which also cancels a block), pins it on the grabber and schedules the def's hold visuals. Charges grab with `ChargeBehaviour.withGrab(def)` / `ChargeAttack` `grab` (first enemy touched; `tryDamageOrBlock` `beatsBlocks` so blocks don't stop it). First user: Husk Grasp (`card_defs/11_enemy_husk/1101_HuskGrasp`).
+
+- State is a buff pair (`buffs/GrabBuffs.ts`): `GrabbedBuff` on the victim (blocks acting, `bodyHeld` so CrowdSpacing and occupancy shoves skip it) and `GrabbingBuff` on the grabber (blocks acting). World clock. The victim's buff decides the end; the grabber's outlasts it as a safety net.
+- Each tick, from either side: the grab **breaks** (no payload, visuals cut) if either unit dies or leaves play, the grabber is hard-CC'd or displaced (stun, Exposed, lift, knockback, any other acting-blocking buff), or the victim is displaced (knockback, lift, carry). When the hold runs out it **completes**: release damage (grabber's modifiers) and the def's throw.
+- Either way the victim gets `GrabImmuneBuff` for `GRAB_IMMUNITY_TICKS` (3) and `unit_grab_released` is emitted (`unit_grabbed` on landing). Held, holding and just-released units can't be grabbed (`isGrabImmune`).
+- Rendering: the smaller unit of the pair draws on top (`isDrawnAboveGrabPartner`, read by `UnitRenderer`).
 
 ## Runtime vs wire naming
 

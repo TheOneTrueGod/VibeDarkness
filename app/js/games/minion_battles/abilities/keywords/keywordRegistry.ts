@@ -157,6 +157,23 @@ registerGlossaryTerm({
     description: 'Attacks cannot hit you while you move.',
 });
 
+/**
+ * `{Tracking}`: the windup keeps aiming at its target. Abilities get it from a `'tracking'`-tagged timing
+ * interval (`AbilityStatic.onTrackingTick`), drawn orange on the battle timeline.
+ */
+registerGlossaryTerm({
+    title: 'Tracking',
+    matches: ['tracking'],
+    description: 'Keeps turning to follow its target while the timeline is orange, then its aim holds.',
+});
+
+/** `{Grab}`: the grab CC (`crowdControl/grab/`). */
+registerGlossaryTerm({
+    title: 'Grab',
+    matches: ['grab', 'grabs', 'grabbed'],
+    description: 'Holds the target in place until released. Goes through blocks.',
+});
+
 registerKeyword({
     id: 'knockback',
     displayName: 'Knockback',

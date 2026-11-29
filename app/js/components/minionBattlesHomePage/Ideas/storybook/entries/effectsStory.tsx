@@ -41,6 +41,8 @@ import {
     registerForcedMoveTrail,
 } from '../../../../../games/minion_battles/game/effects/forcedMoveTrails';
 import type { KnockbackState } from '../../../../../games/minion_battles/game/units/unitTypes';
+import { spawnGrabHoldVisuals } from '../../../../../games/minion_battles/crowdControl/grab/tryApplyGrab';
+import { HUSK_GRASP_GRAB } from '../../../../../games/minion_battles/card_defs/11_enemy_husk/1101_HuskGrasp/1101Ability';
 import {
     controlBoolean,
     controlString,
@@ -273,6 +275,45 @@ function ForcedMoveTrailPreview({ paused }: { paused: boolean }) {
                 };
             }}
         />
+    );
+}
+
+/** Husk Grasp's hold on a player: the gas closes in, the player flashes, then a pause and again. Holds while paused. */
+function GrabHoldPreview({ paused }: { paused: boolean }) {
+    const pausedRef = useRef(paused);
+    pausedRef.current = paused;
+    return (
+        <EffectStage
+            ground="ground"
+            isPaused={() => pausedRef.current}
+            makeScene={() => {
+                const hero = makeUnit('hero', 'player', 'p1', 'player');
+                const effects: Effect[] = [];
+                let gap = 0;
+                return {
+                    hero,
+                    effects,
+                    tick(dt, isPaused) {
+                        if (isPaused || effects.length > 0) return;
+                        gap -= dt;
+                        if (gap > 0) return;
+                        gap = SPELL_CIRCLE_GAP_SECONDS;
+                        spawnGrabHoldVisuals(hero, 'storybook_husk', HUSK_GRASP_GRAB, HUSK_GRASP_GRAB.holdSeconds, (fx) => effects.push(fx));
+                    },
+                };
+            }}
+        />
+    );
+}
+
+function GrabCard({ values }: { values: StorybookControlValues }) {
+    return (
+        <EffectCard
+            title="Grab"
+            description="Husk Grasp holding a player: gas puffs close in on the held unit over the hold, then it flashes just before the release damage and throw. Paused holds it, as at a pause plane in battle."
+        >
+            <GrabHoldPreview paused={controlBoolean(values, 'paused')} />
+        </EffectCard>
     );
 }
 
@@ -534,6 +575,7 @@ export const EFFECTS_STORY: StorybookEntry = {
             <CastWaveCard values={values} />
             <GravityParticlesCard values={values} />
             <TileDarknessCard values={values} setValue={setValue} />
+            <GrabCard values={values} />
         </div>
     ),
 };

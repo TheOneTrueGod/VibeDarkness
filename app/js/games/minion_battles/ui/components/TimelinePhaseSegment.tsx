@@ -1,6 +1,6 @@
 import React from 'react';
 
-type PhaseId = 'startup' | 'active' | 'iFrame' | 'cooldown' | 'coopCooldown' | 'waiting' | 'defensive' | 'controlled' | 'cancel';
+type PhaseId = 'startup' | 'tracking' | 'active' | 'iFrame' | 'cooldown' | 'coopCooldown' | 'waiting' | 'defensive' | 'controlled' | 'cancel';
 
 export interface TimelinePhaseSegmentProps {
     phase: PhaseId;
@@ -29,6 +29,12 @@ const PHASE_STYLE: Record<
         baseHeight: 'h-[2px]',
         hoverHeight: 'group-hover:h-[4px]',
         colorClass: 'bg-white',
+    },
+    /** Orange: the windup is still re-aiming at its target (`'tracking'` timing tag). */
+    tracking: {
+        baseHeight: 'h-[3px]',
+        hoverHeight: 'group-hover:h-[5px]',
+        colorClass: 'bg-orange-400',
     },
     active: {
         baseHeight: 'h-[4px]',
