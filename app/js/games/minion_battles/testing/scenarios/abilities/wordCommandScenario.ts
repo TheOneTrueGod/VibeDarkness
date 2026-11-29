@@ -87,7 +87,7 @@ export const wordCommandScenario: ScenarioDefinition = {
         player.attachResource(light, engine.eventBus);
         light.add(WORD_COMMAND_LIGHT_COST + 2);
 
-        const nestAt = cellCentre(7, 1);
+        const nestAt = cellCentre(5, 2);
         const nest = createUnitFromSpawnConfig(
             {
                 id: NEST_ID,

@@ -14,7 +14,7 @@ export const WORD_COMMAND_PET_COUNT = 3;
 export const WORD_COMMAND_SHIELD_HP = 20;
 
 /** Max distance (px) from the caster to the nest's centre. */
-export const WORD_COMMAND_RANGE = 300;
+export const WORD_COMMAND_RANGE = 150;
 export const WORD_COMMAND_WINDUP = 0.75;
 export const WORD_COMMAND_ACTIVE = 0.05;
 /** Recovery after the word, so the new Lanternites start walking over before the caster moves on. */
