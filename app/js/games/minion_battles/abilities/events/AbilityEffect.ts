@@ -56,6 +56,19 @@ export type AbilityEffect =
         tier: number;
         sourceAbilityId: string;
     }
+    /**
+     * Non-interrupting push of the primary target (`game/units/unitNudge.ts`): no CC, no armour gate, no
+     * interrupt; units immune to forced movement ignore it. Terrain-clamped.
+     */
+    | {
+        type: 'nudgePrimaryTarget';
+        /** Push distance in px. */
+        distance: number;
+        /** Seconds the slide takes. Default 0.12. */
+        duration?: number;
+        /** 'alongProjectile' uses the hitting projectile's current velocity and falls back to 'awayFromCaster'. */
+        direction: 'awayFromCaster' | 'towardCaster' | 'alongProjectile';
+    }
     | { type: 'applyStunnedToPrimaryTarget'; duration: number; ccCharges?: number }
     /** Adds `stacks` of a mark (`buffs/marks/`, e.g. Conductive) to the unit that was hit, refreshing it. */
     | { type: 'applyMarkToPrimaryTarget'; markId: string; stacks: number }

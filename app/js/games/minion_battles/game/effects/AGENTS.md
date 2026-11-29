@@ -25,6 +25,16 @@ An effect that belongs to one cast sets `effectData.castBound = { abilityId, cas
 
 Spell circles (`game/spellCircles/spellCircles.ts`) are the main user: one style per core tree (`SpellCircleStyleDef`: effect type, radius, linger, colours), painted in `effect_defs/spellCircleEffects.ts` (storm, earth, light), `weaponEffects.ts` (the armory conjure orbit), `commandEffects.ts` (command) the data-driven `moteRingSpellCircle.ts` (`SpellCircleMoteRing`: a ring and rune band whose rim motes are a `rimMotes: { spec: MoteSpec, count }[]` list in the style data; used by `water`) and `gravitySpellCircle.ts` (`SpellCircleGravity`, the `gravity` vortex: a pure model in `spellCircles/gravityVortex.ts` that the Ideas previews draw too). A spec's `intensity` (0..1) is passed to every painter as `effectData.intensity`; the vortex blends from its light to its heavy look with it. A new circle that is "a ring shedding particles" should be a `SpellCircleMoteRing` style, not a new painter. They are owner-clocked, `'hold'` at a pause plane, and follow the caster. Spawn with `CastBehaviours.SpellCircle({ style })` or `spawnSpellCircle`.
 
+### Breeze lines, wind cut, wind scatter
+
+Render-only, hash-seeded (never engine RNG), coloured through a theme plus `WIND_GRAY` so another tree can recolour them.
+
+- **Breeze lines** (`breezeLines.ts`, painter `effect_defs/breezeLineEffects.ts`, effect type `BreezeLine`): thin streaks along the heading that slide back and fade, alternating primary and gray. `createBreezeLine(x, y, heading, style, rand)` takes the spawn point as the line's head. Presets `BREEZE_LINE_PRESETS`. Attach them with `PROJECTILE_PARTICLE_TRAIL_PRESETS.breeze()` (a `kind: 'breeze'` trail def; a def without `kind` stays a mote trail) or `BuffParticleAuraDef.breeze` (`BUFF_PARTICLE_AURA_PRESETS.breeze()` ~24/s, `.swiftBreeze()` ~8/s; emits only while moving, along the motion).
+- **Wind cut** (`windCut.ts`, painter `effect_defs/windCutEffects.ts`, type `WindCut`): a large tapered blade that sweeps once, then fades. The sweep is data (`arc`, `line` with a fading scar, `spin`); presets `WIND_CUT_PRESETS.galeArc / crossCut / cycloneSpin`. `radiusPx` is measured from the caster's centre (add `caster.radius`); angles are positive clockwise on screen; `followUnitId` makes it ride a unit. `windCutColors(themeId)` builds the colours; `createWindCutBreeze` makes the timed edge breeze lines.
+- **Wind scatter** (`createWindScatter`, type `WindScatter`): the range-end break-up of a blade. Projectile defs spawn it from the def-level `IProjectileDef.onExpire?(proj, engine)` hook, called from `Projectile.triggerExpireEffect` (after the ability expiry trigger).
+- **`resolveCastParticleAura(unit, engine)`** (`castParticleAura.ts`): the aura a unit wears because of its casting: the first active ability's `activeParticleAura`, else `swiftBreeze()` inside a Swift windup window. `GameEngine` chains it after the unit-def aura in the `BuffRenderEmitterSystem` resolver.
+- The Winddancer spell circle (`style: 'winddancer'`, layers `windWall`, `windMotes`, `windPulse` in `spellCircles/windCircleLayers.ts`, stack `eyeOfTheStorm`) is a `layeredCircle` style.
+
 ### Adding a new Effect
 
 1. Pick an `effectType` string (e.g. `'MySparkle'`).

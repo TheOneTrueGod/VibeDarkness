@@ -18,6 +18,7 @@
  * them through `data.layers` (see the `light` style in `spellCircles.ts`).
  */
 import { WORLD_DARKNESS_TONES } from '../../themes/abilityThemes';
+import { windMotes, windPulse, windWall } from './windCircleLayers';
 
 const TAU = Math.PI * 2;
 
@@ -395,6 +396,9 @@ const LAYERS = new Map<string, CircleLayerDef>(
         { id: 'halo', name: 'Halo', dark: false, draw: halo },
         { id: 'lantern', name: "Lantern's edge", dark: true, draw: lantern },
         { id: 'kindle', name: 'Kindling the dark', dark: true, draw: kindle },
+        { id: 'windWall', name: 'Cyclone wall', dark: false, draw: windWall },
+        { id: 'windMotes', name: 'Orbiting motes', dark: false, draw: windMotes },
+        { id: 'windPulse', name: 'Pressure pulse', dark: false, draw: windPulse },
     ].map((l) => [l.id, l]),
 );
 
@@ -415,6 +419,8 @@ export function listCircleLayers(): CircleLayerDef[] {
 export const CIRCLE_LAYER_STACKS = {
     /** Light (plan 0013): a breathing halo holding off a ring of darkness, dark motes kindled into gold. */
     lastLight: ['halo', 'lantern', 'kindle'],
+    /** Winddancer (plan 0014): a cyclone wall of short arcs, orbiting motes and a rippling pressure pulse. */
+    eyeOfTheStorm: ['windWall', 'windMotes', 'windPulse'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** The shapes of a stack of layers (unknown ids are skipped), each bucket in stack order. */

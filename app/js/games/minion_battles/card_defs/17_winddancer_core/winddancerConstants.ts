@@ -1,0 +1,64 @@
+/**
+ * Winddancer core numbers and ids (plan `docs/plans/done/winddancer-core.md`). All starting values; tune here.
+ */
+
+export const WIND_BLADE_ABILITY_ID = '1701';
+export const SWIFT_DASH_ABILITY_ID = '1702';
+export const WIND_SLASH_ABILITY_ID = '1703';
+export const GALE_SPIN_ABILITY_ID = '1704';
+export const WHIRLING_EDGE_ABILITY_ID = '1705';
+
+// Wind Blade
+export const WIND_BLADE_MAX_USES = 3;
+export const WIND_BLADE_DAMAGE = 4;
+export const WIND_BLADE_NUDGE_PX = 6;
+export const WIND_BLADE_MIN_RANGE = 40;
+export const WIND_BLADE_RANGE = 220;
+export const WIND_BLADE_CURVE_DEG = 28;
+export const WIND_BLADE_SPEED = 480;
+export const WIND_BLADE_OVERSHOOT_PX = 30;
+export const WIND_BLADE_WINDUP = 0.25;
+export const WIND_BLADE_SECOND_DELAY = 0.12;
+export const WIND_BLADE_DURATION = 0.75;
+
+// Swift Dash
+export const SWIFT_DASH_MAX_USES = 2;
+export const SWIFT_DASH_DISTANCE = 140;
+export const SWIFT_DASH_DURATION = 0.4;
+export const SWIFT_DASH_COLLISION_STEP = 4;
+export const SWIFT_DASH_TOW_REACH_BODY_LENGTHS = 1.25;
+export const SWIFT_DASH_TOW_FOLLOW_FRACTION = 0.5;
+
+// Wind Slash
+export const WIND_SLASH_MAX_USES = 4;
+export const WIND_SLASH_SLIDE_BODY_LENGTHS = 2;
+export const WIND_SLASH_SLIDE_DURATION = 0.18;
+export const WIND_SLASH_REACH_PX = 46;
+export const WIND_SLASH_SWEEP_DEG = 150;
+export const WIND_SLASH_DAMAGE = 5;
+export const WIND_SLASH_NUDGE_PX = 6;
+export const WIND_SLASH_COMBO = 1;
+export const WIND_SLASH_DURATION = 0.6;
+
+// Gale Spin
+export const GALE_SPIN_MAX_USES = 1;
+export const GALE_SPIN_WINDUP = 0.7;
+export const GALE_SPIN_REACH_PX = 48;
+export const GALE_SPIN_DAMAGE = 6;
+export const GALE_SPIN_NUDGE_PX = 16;
+export const GALE_SPIN_DURATION = 1.3;
+export const GALE_SPIN_SPELL_CIRCLE_INTENSITY = 0.35;
+
+// Whirling Edge
+export const WHIRLING_EDGE_MAX_USES = 2;
+export const WHIRLING_EDGE_RANGE = 160;
+export const WHIRLING_EDGE_SPEED = 360;
+export const WHIRLING_EDGE_DAMAGE = 3;
+export const WHIRLING_EDGE_NUDGE_PX = 8;
+export const WHIRLING_EDGE_MAX_HITS = 4;
+export const WHIRLING_EDGE_WINDUP = 0.3;
+
+/** Body length = the unit's diameter. */
+export function bodyLengthPx(unit: { radius: number }): number {
+    return 2 * unit.radius;
+}

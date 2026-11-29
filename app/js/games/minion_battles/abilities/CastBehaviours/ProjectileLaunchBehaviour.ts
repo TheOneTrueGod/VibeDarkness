@@ -21,9 +21,24 @@ import type { SpriteProjectileConfig } from '../../game/projectiles/projectile_d
 import type { ProjectileParticleTrailDef } from '../../game/effects/projectileParticleTrails';
 import type { Unit } from '../../game/units/Unit';
 import type { HitRule } from '../../game/hitRule';
+import { solveCurveToPoint } from '../../game/projectiles/projectileCurve';
 
 type DamageResolver = (ctx: CastBehaviourSetupContext) => number;
 type Point = { x: number; y: number };
+
+/** Resolved `withCurveToAim` options. */
+interface CurveToAimOptions {
+    launchAngleDeg: number;
+    travel: 'toAim' | 'loop';
+    overshootPx: number;
+}
+
+interface CurvedFlight {
+    dirX: number;
+    dirY: number;
+    travelDistance: number;
+    turnRate: number;
+}
 
 /** Plain JSON so it survives cast snapshots. Only written when the launch is held. */
 interface ProjectileLaunchPayload {
@@ -90,6 +105,7 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
         onEmerge?: (ctx: CastBehaviourSetupContext, host: Unit) => void;
     } | null = null;
     private hold: { onCancelled?: (ctx: CastBehaviourInterruptContext, projectile: Projectile) => void } | null = null;
+    private curve: CurveToAimOptions | null = null;
 
     withSpeed(speed: number): this {
         this.speed = speed;
@@ -223,6 +239,40 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
         return this;
     }
 
+    /**
+     * Fly a constant-turn arc through the aim point instead of a straight line (`Projectile.turnRate`,
+     * solved by `solveCurveToPoint`). The aim point is the target clamped to `withMaxRange` (with
+     * `withDirection`, the point `maxRange` along that direction).
+     *
+     * - `launchAngleDeg`: how far off the straight line the projectile leaves. **Positive =
+     *   counter-clockwise on screen** (to the left, facing the aim), so it bends clockwise back onto the
+     *   line. This is the opposite sign to `withAimOffset`. 90 makes the throw line the circle's diameter.
+     * - `travel: 'toAim'` (default): range = arc length to the aim + `overshootPx` (default 0), flying on
+     *   round the same circle past the aim. `'loop'`: one full circle back to the launch point, ending a
+     *   projectile radius short of it. Replaces `withTravelFullRange`.
+     *
+     * Composes with `withAimOffset` / `withRandomAimSpread` (the whole curve turns with the aim), with
+     * `withPierce` / `withHitPolicy` / `withPassThroughEnemies`, `withHold` and `withEmergeFrom`.
+     * Draw the matching preview with `drawCurvedShotPreview` (`abilities/curvedShotPreview.ts`).
+     */
+    withCurveToAim(opts: { launchAngleDeg: number; travel?: 'toAim' | 'loop'; overshootPx?: number }): this {
+        this.curve = {
+            launchAngleDeg: opts.launchAngleDeg,
+            travel: opts.travel ?? 'toAim',
+            overshootPx: opts.overshootPx ?? 0,
+        };
+        return this;
+    }
+
+    /** Launch direction, range and turn rate of the curved flight from `origin` through `aim`. */
+    private resolveCurvedFlight(curve: CurveToAimOptions, origin: Point, aim: Point): CurvedFlight {
+        const sol = solveCurveToPoint(origin, aim, (curve.launchAngleDeg * Math.PI) / 180, this.speed);
+        const travelDistance = curve.travel === 'loop'
+            ? Math.max(0, sol.loopLength - this.radius)
+            : sol.arcLength + curve.overshootPx;
+        return { dirX: sol.dirX, dirY: sol.dirY, travelDistance, turnRate: sol.turnRate };
+    }
+
     /** Spawn point of the projectile. Default: the caster's position. */
     withOrigin(fn: (ctx: CastBehaviourSetupContext) => Point): this {
         this.originFn = fn;
@@ -276,12 +326,18 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
             // clampToMaxRange turns a zero-length aim into a full-range line, so test the raw distance.
             if (clamped.dist === 0) continue;
             const toTarget = getDirectionFromTo(origin.x, origin.y, clamped.endX, clamped.endY);
-            const travelDistance = this.travelFullRange ? this.maxRange : Math.min(toTarget.dist, this.maxRange);
+            const curved = this.curve
+                ? this.resolveCurvedFlight(this.curve, origin, { x: clamped.endX, y: clamped.endY })
+                : null;
+            const travelDistance = curved
+                ? curved.travelDistance
+                : this.travelFullRange ? this.maxRange : Math.min(toTarget.dist, this.maxRange);
             const projectile = this.createProjectile(ctx, origin, {
-                velocityX: toTarget.dirX * this.speed,
-                velocityY: toTarget.dirY * this.speed,
+                velocityX: (curved?.dirX ?? toTarget.dirX) * this.speed,
+                velocityY: (curved?.dirY ?? toTarget.dirY) * this.speed,
                 travelDistance,
                 held: false,
+                turnRate: curved?.turnRate ?? 0,
             });
             // The host counts against the hit budget, so grant one extra damaging hit to keep the flight's own.
             projectile.hitUnitIds.add(host.id);
@@ -301,12 +357,18 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
         let dirX: number;
         let dirY: number;
         let travelDistance: number;
+        let turnRate = 0;
         if (this.directionFn) {
             const fixed = this.directionFn(ctx);
             if (!fixed || (fixed.x === 0 && fixed.y === 0)) return;
             dirX = fixed.x;
             dirY = fixed.y;
             travelDistance = this.maxRange;
+            if (this.curve) {
+                const len = Math.hypot(fixed.x, fixed.y);
+                const aim = { x: origin.x + (fixed.x / len) * this.maxRange, y: origin.y + (fixed.y / len) * this.maxRange };
+                ({ dirX, dirY, travelDistance, turnRate } = this.resolveCurvedFlight(this.curve, origin, aim));
+            }
         } else {
             const targetPos = resolveLaunchTarget(ctx);
             if (!targetPos) return;
@@ -316,6 +378,10 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
             dirX = toTarget.dirX;
             dirY = toTarget.dirY;
             travelDistance = this.travelFullRange ? this.maxRange : Math.min(toTarget.dist, this.maxRange);
+            if (this.curve) {
+                const aim = { x: clamped.endX, y: clamped.endY };
+                ({ dirX, dirY, travelDistance, turnRate } = this.resolveCurvedFlight(this.curve, origin, aim));
+            }
         }
 
         let offsetDeg = this.aimOffsetDeg;
@@ -339,6 +405,7 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
             velocityY: held ? 0 : dirY * this.speed,
             travelDistance,
             held,
+            turnRate,
         });
         // The engine assigns the projectile's id when it is added, so the payload must be written after that.
         engine.addProjectile(projectile);
@@ -351,7 +418,7 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
     private createProjectile(
         ctx: CastBehaviourSetupContext,
         origin: Point,
-        flight: { velocityX: number; velocityY: number; travelDistance: number; held: boolean },
+        flight: { velocityX: number; velocityY: number; travelDistance: number; held: boolean; turnRate: number },
     ): Projectile {
         const damage = this.resolveDamage ? this.resolveDamage(ctx) : this.baseDamage;
         const projectile = new Projectile({
@@ -359,6 +426,7 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
             y: origin.y,
             velocityX: flight.velocityX,
             velocityY: flight.velocityY,
+            ...(flight.turnRate !== 0 ? { turnRate: flight.turnRate } : {}),
             damage,
             sourceTeamId: ctx.caster.teamId,
             sourceUnitId: ctx.caster.id,

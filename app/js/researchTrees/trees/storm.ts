@@ -42,6 +42,7 @@ const CORE_SWAP_SOURCES = [
     CORE_ITEM_IDS.CommandCore,
     CORE_ITEM_IDS.BloodMageCore,
     CORE_ITEM_IDS.ArmoryCore,
+    CORE_ITEM_IDS.WinddancerCore,
 ] as const;
 
 export const stormTree: ResearchTreeDef = {

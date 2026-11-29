@@ -26,6 +26,8 @@ import type { HitboxEngineContext } from '../../hitboxes/Hitbox';
 import type { EngineContext } from '../../game/EngineContext';
 import type { TerrainLayerManager } from '../../game/TerrainLayerManager';
 import { TERRAIN_CLEARS, clearTerrainEffects } from '../../game/terrainEffects/terrainClearing';
+import { applyNudgeToUnit, clampNudgeVectorToTerrain } from '../../game/units/unitNudge';
+import type { TerrainManager } from '../../terrain/TerrainManager';
 import { applyProjectileHitStop, applyUnitHitPause, resolveHitImpactSeconds } from '../../buffs/hitPause';
 
 type CustomConditionHandler = (
@@ -81,6 +83,8 @@ interface GameEngineLike {
     addEffect?(effect: Effect): void;
     /** Required by the 'clearTerrainEffects' effect. */
     terrainLayers?: TerrainLayerManager;
+    /** Used by the 'nudgePrimaryTarget' effect to clamp the push against terrain. */
+    terrainManager?: TerrainManager | null;
 }
 
 interface CastPayloadWithAbilityEvents {
@@ -357,6 +361,20 @@ function applyEffect(effect: AbilityEffect, context: AbilityEventRuntimeContext)
             );
             return;
         }
+        case 'nudgePrimaryTarget': {
+            const target = context.primaryTarget;
+            if (!target || !target.isAlive()) return;
+            const dir = resolveNudgeDirection(context, target, effect.direction);
+            const clamped = clampNudgeVectorToTerrain(
+                target,
+                { x: dir.x * effect.distance, y: dir.y * effect.distance },
+                context.engine.terrainManager,
+                context.engine.terrainManager?.grid ?? null,
+            );
+            if (Math.hypot(clamped.x, clamped.y) < 0.01) return;
+            applyNudgeToUnit(target, clamped, effect.duration ?? 0.12);
+            return;
+        }
         case 'applyKnockbackToAllTargets': {
             for (const t of context.targets) {
                 if (t.type !== 'unit' || t.unitId == null) continue;
@@ -484,4 +502,30 @@ export function getAbilityEventFlag(active: ActiveAbility | undefined, flag: str
     if (!active?.castPayload) return false;
     const payload = active.castPayload as CastPayloadWithAbilityEvents;
     return payload.__abilityEventFlags?.[flag] ?? false;
+}
+
+/** Unit vector for a nudge. 'alongProjectile' falls back to away-from-caster without a moving projectile. */
+function resolveNudgeDirection(
+    context: AbilityEventRuntimeContext,
+    target: Unit,
+    mode: 'awayFromCaster' | 'towardCaster' | 'alongProjectile',
+): { x: number; y: number } {
+    if (mode === 'alongProjectile') {
+        const projectile = (context.projectile ?? context.attackInfo?.projectile) as
+            | { velocityX?: number; velocityY?: number }
+            | undefined;
+        const vx = projectile?.velocityX ?? 0;
+        const vy = projectile?.velocityY ?? 0;
+        const speed = Math.hypot(vx, vy);
+        if (speed > 1e-6) return { x: vx / speed, y: vy / speed };
+    }
+    let dx = target.x - context.caster.x;
+    let dy = target.y - context.caster.y;
+    if (mode === 'towardCaster') {
+        dx = -dx;
+        dy = -dy;
+    }
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-6) return { x: mode === 'towardCaster' ? -1 : 1, y: 0 };
+    return { x: dx / len, y: dy / len };
 }

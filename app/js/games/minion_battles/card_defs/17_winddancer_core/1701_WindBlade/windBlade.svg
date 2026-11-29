@@ -1,0 +1,8 @@
+<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <!-- two crescents curving in from either side to one point -->
+  <path d="M10 56 C2 36 14 16 46 14 C26 22 16 38 10 56 Z" fill="#16a34a" stroke="#bbf7d0" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M54 56 C62 36 50 16 18 14 C38 22 48 38 54 56 Z" fill="#16a34a" stroke="#bbf7d0" stroke-width="1.5" stroke-linejoin="round" opacity="0.9"/>
+  <path d="M12 50 C8 38 16 26 30 20 M52 50 C56 38 48 26 34 20" stroke="#bbf7d0" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.8"/>
+  <circle cx="32" cy="14" r="3.5" fill="#052e16" stroke="#bbf7d0" stroke-width="1.5"/>
+  <path d="M26 58 L32 50 M38 58 L32 50" stroke="#9ca3af" stroke-width="2" stroke-linecap="round" fill="none"/>
+</svg>

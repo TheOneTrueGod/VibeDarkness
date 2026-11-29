@@ -89,6 +89,10 @@ import { particleWaveEffectDef } from './particleWaveEffects';
 import { PARTICLE_WAVE_EFFECT_TYPE } from '../effects/particleWave';
 import { speckEffectDef } from './speckEffects';
 import { SPECK_EFFECT_TYPE } from '../effects/specks';
+import { breezeLineEffectDef } from './breezeLineEffects';
+import { BREEZE_LINE_EFFECT_TYPE } from '../effects/breezeLines';
+import { windCutEffectDef, windScatterEffectDef } from './windCutEffects';
+import { WIND_CUT_EFFECT_TYPE, WIND_SCATTER_EFFECT_TYPE } from '../effects/windCut';
 import { COMMAND_CUE_EFFECT_TYPE } from '../effects/commandCue';
 import { TEMPO_ORB_EFFECT_TYPE, TEMPO_SPEED_LINE_EFFECT_TYPE } from '../effects/buffParticleAura';
 import {
@@ -190,6 +194,9 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [STORM_SPARK_EFFECT_TYPE]: stormSparkEffectDef,
     [GRAB_CONVERGE_PUFF_EFFECT_TYPE]: grabConvergePuffEffectDef,
     [UNIT_FLASH_EFFECT_TYPE]: unitFlashEffectDef,
+    [BREEZE_LINE_EFFECT_TYPE]: breezeLineEffectDef,
+    [WIND_CUT_EFFECT_TYPE]: windCutEffectDef,
+    [WIND_SCATTER_EFFECT_TYPE]: windScatterEffectDef,
 };
 
 /** Get the effect def for an effect type. Falls back to default. */

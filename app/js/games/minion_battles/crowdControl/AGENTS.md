@@ -16,6 +16,10 @@ Hard CC application, duration resists, knockback keywords, and boss CC armour. S
 | `ccDefinitions.ts` / `ccTypes.ts` / `ccConstants.ts` | Shared CC typing and constants. |
 | `grab/` | Grab CC (`'GRAB'`): `grabTypes.ts` (`GrabDef` registry via `defineGrab`, effect type ids), `tryApplyGrab.ts` (apply path), `grabRuntime.ts` (per-tick pin and validation, break / complete, draw order). |
 
+## Nudge is not CC
+
+A nudge (`applyNudgeToUnit`, `game/units/unitNudge.ts`; ability effect `nudgePrimaryTarget`) is a short gentle slide that has no CC armour gate, no interrupt and no duration. Use it to reposition (Winddancer), and use knockback when the push should interrupt or be armour-gated. Structures and units immune to forced movement ignore it.
+
 ## Grab
 
 A grab holds one unit on another. `tryApplyGrab(victim, grabber, def, abilityId, engine)` goes through the hard-CC armour gate (armour charge 1, so armoured bosses absorb it), interrupts the victim (which also cancels a block), pins it on the grabber and schedules the def's hold visuals. Charges grab with `ChargeBehaviour.withGrab(def)` / `ChargeAttack` `grab` (first enemy touched; `tryDamageOrBlock` `beatsBlocks` so blocks don't stop it). First user: Husk Grasp (`card_defs/11_enemy_husk/1101_HuskGrasp`).

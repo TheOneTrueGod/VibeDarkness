@@ -168,7 +168,8 @@ describe('IceShardsAbility_1502', () => {
         advanceTo(ctx.caster, ctx.engine, ctx.projectiles, ICE_SHARDS_PACING.firstThrow + 0.05);
         const [shard] = ctx.projectiles;
         expect(JSON.stringify(shard.spriteConfig?.sprite)).toContain('ice_shard');
-        expect(shard.particleTrail?.spec.shape).toBe('frost');
+        const trail = shard.particleTrail;
+        expect(trail && 'spec' in trail ? trail.spec.shape : undefined).toBe('frost');
         expect(shard.hitPolicy.damagingHits).toBe(2);
     });
 

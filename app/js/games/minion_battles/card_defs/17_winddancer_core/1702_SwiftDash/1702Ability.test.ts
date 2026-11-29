@@ -1,0 +1,146 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { getAbility, registerAbilityForTest } from '../../../abilities/AbilityRegistry';
+import { getTotalAbilityDuration } from '../../../abilities/abilityTimings';
+import { initializeAbilityRuntimeForUnit } from '../../../abilities/abilityUses';
+import { getAbilityTooltipLines } from '../../../abilities/abilityTooltipLines';
+import { TowBehaviour } from '../../../abilities/CastBehaviours/TowBehaviour';
+import { SWIFT_KEYWORD_TOOLTIP_LINE } from '../../../abilities/windupMovement';
+import { BUFF_PARTICLE_AURA_PRESETS } from '../../../game/effects/buffParticleAura';
+import { resolveCastParticleAura } from '../../../game/effects/castParticleAura';
+import type { EngineContext } from '../../../game/EngineContext';
+import type { GameEngine } from '../../../game/GameEngine';
+import { executeUnitAbility } from '../../../game/units/unitAbilityLifecycle';
+import { unitHasIFrames } from '../../../game/units/unitAbilityQueries';
+import type { Unit } from '../../../game/units/Unit';
+import { Movement } from '../../../resources/Movement';
+import { createTargetDummyAtWorld } from '../../../testing/fixtures/targetDummies';
+import {
+    buildTinyBattleEngine,
+    placePlayerAndDummy,
+    TINY_BATTLE_PLAYER_ID,
+} from '../../../testing/harness/buildTinyBattleEngine';
+import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRunner';
+import {
+    SWIFT_DASH_ABILITY_ID,
+    SWIFT_DASH_DISTANCE,
+    SWIFT_DASH_DURATION,
+    SWIFT_DASH_MAX_USES,
+} from '../winddancerConstants';
+import { SwiftDashAbility_1702, SwiftDashCard_1702 } from './1702Ability';
+
+registerAbilityForTest(SwiftDashAbility_1702);
+
+const RADIUS = 15;
+const START = { x: 100, y: 200 };
+const AIM = { x: 500, y: 200 };
+/** Ticks run after the dash window, so a nudge queued on its last tick lands. */
+const SETTLE_TICKS = 10;
+
+let engine: GameEngine | null = null;
+
+function tick(eng: GameEngine, n: number): void {
+    for (let i = 0; i < n; i++) {
+        resolveParallelOrderPause(eng);
+        eng.stepSimulationFixedTicks(1);
+    }
+}
+
+function buildScene() {
+    const eng = buildTinyBattleEngine({ gridW: 20, gridH: 12, localPlayerId: TINY_BATTLE_PLAYER_ID, grass: true });
+    engine = eng;
+    const { player, dummy: adjacent } = placePlayerAndDummy(eng, {
+        playerId: TINY_BATTLE_PLAYER_ID,
+        playerWorld: START,
+        // Edge 16 px from the caster's edge: inside 1.25 body lengths (37.5 px).
+        dummyWorld: { x: START.x + 30, y: START.y + 35 },
+        dummyId: 'adjacent',
+        abilities: [SWIFT_DASH_ABILITY_ID],
+    });
+    // Every mission player carries Movement Points; the harness does not attach them.
+    player.attachResource(new Movement(), eng.eventBus);
+    player.radius = RADIUS;
+    adjacent.radius = RADIUS;
+    initializeAbilityRuntimeForUnit(player);
+    // 130 px off the path line at its closest: never in reach.
+    const far: Unit = createTargetDummyAtWorld(eng, START.x + 70, START.y + 130, { id: 'far' });
+    far.radius = RADIUS;
+    initializeAbilityRuntimeForUnit(far);
+    eng.addUnit(far, 'initialGameSpawn');
+    return { eng, player, adjacent, far };
+}
+
+function cast(eng: GameEngine, player: Unit): void {
+    executeUnitAbility(player, SwiftDashAbility_1702, [{ type: 'pixel', position: AIM }], eng as unknown as EngineContext);
+}
+
+afterEach(() => {
+    engine?.destroy();
+    engine = null;
+});
+
+describe('SwiftDashAbility_1702 definition', () => {
+    it('is a Swift dash with 2 uses, a Movement Point cost, a breeze aura and Dash then Tow on one interval', () => {
+        expect(SwiftDashCard_1702.abilityId).toBe(SWIFT_DASH_ABILITY_ID);
+        expect(getAbility(SWIFT_DASH_ABILITY_ID)).toBe(SwiftDashAbility_1702);
+        expect(SwiftDashAbility_1702.windupMovement).toBe('swift');
+        expect(SwiftDashAbility_1702.maxUses).toBe(SWIFT_DASH_MAX_USES);
+        expect(SwiftDashAbility_1702.resourceCost).toEqual({ resourceId: 'movement_points', amount: 1 });
+        expect(SwiftDashAbility_1702.activeParticleAura).toEqual(BUFF_PARTICLE_AURA_PRESETS.breeze());
+        expect(getTotalAbilityDuration(SwiftDashAbility_1702)).toBeCloseTo(SWIFT_DASH_DURATION);
+
+        const [interval] = SwiftDashAbility_1702.abilityTimings as Array<{
+            tags?: readonly string[]; castBehaviours?: Array<{ behaviour: unknown }>;
+        }>;
+        expect(interval.tags).toContain('iframe');
+        expect(interval.castBehaviours).toHaveLength(2);
+        expect(interval.castBehaviours![1].behaviour).toBeInstanceOf(TowBehaviour);
+    });
+
+    it('shows the Swift keyword and names the pull in its tooltip', () => {
+        const lines = getAbilityTooltipLines(SwiftDashAbility_1702);
+        expect(lines).toContain(SWIFT_KEYWORD_TOOLTIP_LINE);
+        expect(lines.some((l) => l.includes('pulled along behind you'))).toBe(true);
+    });
+});
+
+describe('SwiftDashAbility_1702 in a battle', () => {
+    it('moves the caster up to 140 px with iframes while dashing, and wears the breeze aura', () => {
+        const { eng, player } = buildScene();
+        cast(eng, player);
+        expect(player.activeAbilities.some((a) => a.abilityId === SWIFT_DASH_ABILITY_ID)).toBe(true);
+
+        tick(eng, 10);
+        expect(unitHasIFrames(player, eng.gameTime)).toBe(true);
+        expect(resolveCastParticleAura(player, eng as unknown as EngineContext)).toEqual(BUFF_PARTICLE_AURA_PRESETS.breeze());
+
+        tick(eng, Math.ceil(SWIFT_DASH_DURATION * 60) + SETTLE_TICKS);
+        const travelled = player.x - START.x;
+        expect(travelled).toBeGreaterThan(SWIFT_DASH_DISTANCE - 5);
+        expect(travelled).toBeLessThanOrEqual(SWIFT_DASH_DISTANCE + 1);
+        expect(unitHasIFrames(player, eng.gameTime)).toBe(false);
+    });
+
+    it('tows an adjacent enemy along behind the caster without interrupting it', () => {
+        const { eng, player, adjacent } = buildScene();
+        const startX = adjacent.x;
+        cast(eng, player);
+        tick(eng, Math.ceil(SWIFT_DASH_DURATION * 60) + SETTLE_TICKS);
+
+        expect(adjacent.x).toBeGreaterThan(startX + 10);
+        expect(adjacent.x).toBeLessThan(player.x - player.radius);
+        expect(Math.abs(adjacent.y - START.y)).toBeLessThan(35);
+        expect(adjacent.nudge).toBeNull();
+        expect(adjacent.activeAbilities).toHaveLength(0);
+        expect(adjacent.hp).toBe(adjacent.maxHp);
+    });
+
+    it('leaves a far enemy in place', () => {
+        const { eng, player, far } = buildScene();
+        const { x, y } = far;
+        cast(eng, player);
+        tick(eng, Math.ceil(SWIFT_DASH_DURATION * 60) + SETTLE_TICKS);
+
+        expect(far.x).toBeCloseTo(x, 6);
+        expect(far.y).toBeCloseTo(y, 6);
+    });
+});

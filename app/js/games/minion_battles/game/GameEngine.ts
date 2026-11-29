@@ -97,6 +97,7 @@ import { NINJUTSU_DEFAULT, type NinjutsuPoolConfig } from './ninjutsu/ninjutsuCo
 import { findImpendingSelectTargetNeed } from './interaction/selectTargetLookahead';
 import { findImpendingFinalMoveNeed } from './interaction/finalMovePause';
 import { BuffRenderEmitterSystem } from './effects/buffParticleAura';
+import { resolveCastParticleAura } from './effects/castParticleAura';
 import { ProjectileAfterimageSystem } from './effects/projectileAfterimages';
 import { ProjectileParticleTrailSystem } from './effects/projectileParticleTrails';
 import { ForcedMoveTrailSystem } from './effects/forcedMoveTrails';
@@ -1051,7 +1052,7 @@ export class GameEngine implements EngineContext {
             this.buffRenderEmitters.update(this.units, realDt, (fx) => {
                 fx.id = this.allocateEffectObjectId('fx');
                 this.state.effectManager.addEffect(fx);
-            }, { gameTime: this.gameTime, halted }, (u) => getUnitParticleAura(u.characterId));
+            }, { gameTime: this.gameTime, halted }, (u) => getUnitParticleAura(u.characterId) ?? resolveCastParticleAura(u, this));
             this.projectileAfterimages.update(this.projectiles, realDt, (fx) => {
                 fx.id = this.allocateEffectObjectId('fx');
                 this.state.effectManager.addEffect(fx);

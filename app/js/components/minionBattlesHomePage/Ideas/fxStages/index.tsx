@@ -8,10 +8,11 @@ import { EffectStage, type StageGround } from '../effectStage/EffectStage';
 import type { FxStagePiece } from './types';
 import { GRAVITY_STAGES } from './gravityStages';
 import { LIGHT_STAGES } from './lightStages';
+import { WINDDANCER_STAGES } from './winddancerStages';
 
 export type { FxStagePiece } from './types';
 
-const ALL_STAGES: FxStagePiece[] = [...GRAVITY_STAGES, ...LIGHT_STAGES];
+const ALL_STAGES: FxStagePiece[] = [...GRAVITY_STAGES, ...LIGHT_STAGES, ...WINDDANCER_STAGES];
 const BY_ID: ReadonlyMap<string, FxStagePiece> = new Map(ALL_STAGES.map((s) => [s.id, s]));
 
 export function getFxStage(id: string): FxStagePiece | undefined {

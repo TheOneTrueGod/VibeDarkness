@@ -49,6 +49,23 @@ export const WATER_THEME: AbilityTheme = {
     font: '#0b1a3a',
     shadeFactor: 0.5,
 };
+/**
+ * Winddancer, Highland: a highland green for mass (research border, blade bodies, breeze lines) and a pale
+ * mint for the event (blade edges, cuts, the Eye of the storm). Very dark green research text on the mint
+ * fill. Chosen in `docs/ideas/plans/0014_2026-11-28_winddancer-core-look.md`.
+ */
+export const WINDDANCER_THEME: AbilityTheme = {
+    id: 'winddancer',
+    primary: '#16a34a',
+    secondary: '#bbf7d0',
+    font: '#052e16',
+    shadeFactor: 0.5,
+};
+/**
+ * The breeze gray the Winddancer's wind effects alternate with the theme primary (plan 0014). Shared with
+ * {@link WEAPON_THEME}'s gray on purpose.
+ */
+export const WIND_GRAY = '#9ca3af';
 export const EARTH_THEME: AbilityTheme = { id: 'earth', primary: '#b45309' };
 export const LIGHT_THEME: AbilityTheme = { id: 'light', primary: '#eab308' };
 export const GRAVITY_THEME: AbilityTheme = { id: 'gravity', primary: '#a855f7' };
@@ -86,6 +103,7 @@ export const ABILITY_THEMES: Readonly<Record<string, AbilityTheme>> = Object.fro
         STORM_THEME,
         COURT_MAGIC_THEME,
         WATER_THEME,
+        WINDDANCER_THEME,
         EARTH_THEME,
         LIGHT_THEME,
         GRAVITY_THEME,
@@ -113,4 +131,5 @@ export const ABILITY_GROUP_THEMES: Readonly<Partial<Record<number, AbilityTheme>
     13: STORM_THEME, // AbilityGroupId.Storm
     14: COURT_MAGIC_THEME, // AbilityGroupId.EnemyCourtMagician
     15: WATER_THEME, // AbilityGroupId.Water
+    17: WINDDANCER_THEME, // AbilityGroupId.Winddancer
 };

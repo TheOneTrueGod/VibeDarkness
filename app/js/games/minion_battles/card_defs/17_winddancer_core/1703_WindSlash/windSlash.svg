@@ -1,0 +1,10 @@
+<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <!-- slide: a short line with breeze streaks, ending where the arc begins -->
+  <path d="M6 50 L26 40" stroke="#16a34a" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M8 40 L18 35 M10 58 L22 52" stroke="#9ca3af" stroke-width="2" stroke-linecap="round" fill="none"/>
+  <circle cx="28" cy="39" r="4" fill="#052e16" stroke="#bbf7d0" stroke-width="1.5"/>
+  <!-- slash: a sweeping crescent, thick in the middle and thin at the tips -->
+  <path d="M22 12 C48 8 60 28 54 50 C52 34 42 20 22 12 Z" fill="#16a34a" stroke="#bbf7d0" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M26 16 C44 16 52 28 51 42" stroke="#bbf7d0" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.8"/>
+  <path d="M56 22 L60 18 M58 32 L63 30" stroke="#9ca3af" stroke-width="2" stroke-linecap="round" fill="none"/>
+</svg>

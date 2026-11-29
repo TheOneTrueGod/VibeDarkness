@@ -16,6 +16,7 @@ import { coreCommandItem } from './core/020_core_command';
 import { coreBloodMageItem } from './core/022_core_blood_mage';
 import { coreArmoryItem } from './core/023_core_armory';
 import { coreStormItem } from './core/024_core_storm';
+import { coreWinddancerItem } from './core/025_core_winddancer';
 import { pistolItem } from './weapons/007_pistol';
 import { smgItem } from './weapons/008_smg';
 import { shotgunItem } from './weapons/009_shotgun';
@@ -50,6 +51,7 @@ export const CORE_ITEM_IDS = {
     BloodMageCore: coreBloodMageItem.id,
     ArmoryCore: coreArmoryItem.id,
     StormCore: coreStormItem.id,
+    WinddancerCore: coreWinddancerItem.id,
 } as const;
 
 /** Icon URL per item id (for Character Editor etc.), from `assets/<ItemDef.icon>`. */

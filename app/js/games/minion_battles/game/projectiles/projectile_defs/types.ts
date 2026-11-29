@@ -1,6 +1,7 @@
 import type { Container } from 'pixi.js';
 import type { Projectile } from '../Projectile';
 import type { Unit } from '../../units/Unit';
+import type { Effect } from '../../effects/Effect';
 
 export interface IProjectileDef {
     createVisual(proj: Projectile): Container;
@@ -10,6 +11,11 @@ export interface IProjectileDef {
         gameTime: number,
         getUnit?: (unitId: string) => Unit | undefined,
     ): void;
+    /**
+     * Render-only hook when the projectile ends (range end, wall or last hit). Must be deterministic:
+     * no Math.random, no gameplay state. Spawn visual effects through `engine.addEffect`.
+     */
+    onExpire?(proj: Projectile, engine: { addEffect?: (effect: Effect) => void }): void;
 }
 
 export type SpriteFramesDef =

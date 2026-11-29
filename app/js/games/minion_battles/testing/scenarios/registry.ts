@@ -133,6 +133,7 @@ import { gravityCollapseScenario } from './abilities/gravityCollapseScenario';
 import { gravityShieldScenario } from './abilities/gravityShieldScenario';
 import { ARMORY_SCENARIOS } from './abilities/armoryScenarios';
 import { STORM_SCENARIOS } from './abilities/stormScenarios';
+import { WINDDANCER_SCENARIOS } from './abilities/winddancerScenarios';
 import {
     energyBlastStrictPriorityFillScenario,
     imbuedBatConeStrictFillScenario,
@@ -300,6 +301,7 @@ export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     gravityShieldScenario,
     ...ARMORY_SCENARIOS,
     ...STORM_SCENARIOS,
+    ...WINDDANCER_SCENARIOS,
     liftStrictPriorityFillScenario,
     lightBlastStrictPriorityFillScenario,
     energyBlastStrictPriorityFillScenario,
@@ -369,6 +371,7 @@ const ABILITY_TREE_GROUPS: AbilityTreeSidebarGroup[] = [
     { treeId: 'gravity_core',  label: 'Gravity',        selectorKey: 'tree:gravity_core',  abilityIds: ['0901', '0902', '0903', '0904', '0905', 'gravity_core'] },
     { treeId: 'armory_core',   label: 'Armory',         selectorKey: 'tree:armory_core',   abilityIds: ['1001', '1004', '1008', '1011'] },
     { treeId: 'storm_core',    label: 'Storm',          selectorKey: 'tree:storm_core',    abilityIds: ['1303'] },
+    { treeId: 'winddancer_core', label: 'Winddancer',     selectorKey: 'tree:winddancer_core', abilityIds: ['1701', '1702', '1703', '1704', '1705'] },
     { treeId: 'blood_mage',    label: 'Blood Mage',     selectorKey: 'tree:blood_mage',    abilityIds: ['0301', '0302', '1501', '1502', '1503'] },
 ];
 
@@ -476,6 +479,11 @@ export function inferScenarioAbilityId(scenario: ScenarioDefinition): string | n
     if (id.startsWith('armory_shield_')) return '1008';
     if (id.startsWith('armory_repair_post_')) return '1011';
     if (id.startsWith('storm_')) return '1303';
+    if (id.startsWith('winddancer_swift_dash')) return '1702';
+    if (id.startsWith('winddancer_wind_slash')) return '1703';
+    if (id.startsWith('winddancer_gale_spin')) return '1704';
+    if (id.startsWith('winddancer_whirling_edge')) return '1705';
+    if (id.startsWith('winddancer_')) return '1701';
     if (id.startsWith('blood_mend_')) return '0301';
     if (id.startsWith('burst_')) return '0302';
     if (id.startsWith('blood_shard_')) return '0304';

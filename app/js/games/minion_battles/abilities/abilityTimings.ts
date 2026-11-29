@@ -821,6 +821,8 @@ export type AbilityTimingsResolvable = {
     id?: string;
     abilityTimings: AbilityTimingEntry[];
     getAbilityTimings?(caster?: unknown, gameState?: unknown): AbilityTimingEntry[];
+    /** Combo built into the card (`AbilityStatic.innateCombo`); merged with research Combo. */
+    readonly innateCombo?: number;
 };
 
 export function resolveAbilityTimingEntries(
@@ -829,7 +831,7 @@ export function resolveAbilityTimingEntries(
     gameState?: unknown,
 ): AbilityTimingEntry[] {
     const entries = ability.getAbilityTimings?.(caster, gameState) ?? ability.abilityTimings;
-    return ability.id ? applyComboGrantToTimings(entries, caster, ability.id) : entries;
+    return ability.id ? applyComboGrantToTimings(entries, caster, ability.id, ability) : entries;
 }
 
 /**

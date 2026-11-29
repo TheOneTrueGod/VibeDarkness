@@ -19,6 +19,7 @@
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { Effect } from './Effect';
 import { createMote, MOTE_PRESETS, type MoteSpec } from './motes';
+import { BREEZE_LINE_PRESETS, createBreezeLine, type BreezeLineStyle } from './breezeLines';
 import { createSpeck, type SpeckStyle } from './specks';
 import type { Unit } from '../units/Unit';
 
@@ -74,6 +75,15 @@ export interface BuffAuraSpecksSpec {
 }
 
 /**
+ * Breeze lines (see `breezeLines.ts`): thin streaks shed along the unit's motion. Emitted only while the
+ * unit moves, from just behind its centre.
+ */
+export interface BuffAuraBreezeSpec {
+    ratePerSec: number;
+    style: BreezeLineStyle;
+}
+
+/**
  * A render-only particle aura. Declared by a buff (`Buff.particleAura`) or by a unit def
  * (`UnitDefEntry.particleAura`, for creatures that always shed particles, such as the spirit animal).
  * A buff's aura wins over the unit def's.
@@ -85,6 +95,7 @@ export interface BuffParticleAuraDef {
     moving?: BuffAuraMovingSpec;
     motes?: BuffAuraMotesSpec;
     specks?: BuffAuraSpecksSpec;
+    breeze?: BuffAuraBreezeSpec;
 }
 
 /** Named presets. */
@@ -108,6 +119,16 @@ export const BUFF_PARTICLE_AURA_PRESETS = {
         const spec = MOTE_PRESETS.spirit();
         return { color: spec.color, motes: { ratePerSec: 9, spawnRadiusFrac: 0.75, spec } };
     },
+    /** Winddancer breeze lines behind a moving unit (a dash, a slide). */
+    breeze: (): BuffParticleAuraDef => ({
+        color: BREEZE_LINE_PRESETS.winddancer().colors[0]!,
+        breeze: { ratePerSec: 24, style: BREEZE_LINE_PRESETS.winddancer() },
+    }),
+    /** The Swift look: the same lines at about a third of the rate, worn by any unit moving in a Swift windup. */
+    swiftBreeze: (): BuffParticleAuraDef => ({
+        color: BREEZE_LINE_PRESETS.swift().colors[0]!,
+        breeze: { ratePerSec: 8, style: BREEZE_LINE_PRESETS.swift() },
+    }),
 } as const;
 
 /** Data stored on a TempoOrb effect. */
@@ -187,6 +208,7 @@ interface AuraState {
     accum: number;
     moteAccum: number;
     speckAccum: number;
+    breezeAccum: number;
     rng: number;
     /** Frame stamp; states not touched this frame are dropped. */
     seen: number;
@@ -254,7 +276,7 @@ export class BuffRenderEmitterSystem {
             let state = this.states.get(unit.id);
             const last = state ? { x: state.lastX, y: state.lastY } : undefined;
             if (!state) {
-                state = { lastX: unit.x, lastY: unit.y, accum: 0, moteAccum: 0, speckAccum: 0, rng: hashSeed(unit.id), seen: this.frame };
+                state = { lastX: unit.x, lastY: unit.y, accum: 0, moteAccum: 0, speckAccum: 0, breezeAccum: 0, rng: hashSeed(unit.id), seen: this.frame };
                 this.states.set(unit.id, state);
             }
             state.seen = this.frame;
@@ -263,6 +285,7 @@ export class BuffRenderEmitterSystem {
             state.lastY = unit.y;
             if (aura.motes) this.emitMotes(unit, aura.motes, realDt, state, emit);
             if (aura.specks) this.emitSpecks(unit, aura.specks, realDt, state, emit);
+            if (aura.breeze && motion.moving) this.emitBreeze(unit, aura.breeze, motion, realDt, state, emit);
 
             const rate = motion.moving ? aura.moving?.ratePerSec ?? 0 : aura.idle?.ratePerSec ?? 0;
             if (rate <= 0) continue;
@@ -320,6 +343,28 @@ export class BuffRenderEmitterSystem {
             emit(createSpeck(unit.x + Math.cos(angle) * r, unit.y + Math.sin(angle) * r, specks.style, rand));
         }
         if (state.speckAccum >= 1) state.speckAccum = state.speckAccum % 1;
+    }
+
+    private emitBreeze(
+        unit: Unit,
+        breeze: BuffAuraBreezeSpec,
+        motion: AuraMotion,
+        realDt: number,
+        state: AuraState,
+        emit: (fx: Effect) => void,
+    ): void {
+        state.breezeAccum += breeze.ratePerSec * realDt;
+        let n = 0;
+        const rand = () => nextRandom(state);
+        const heading = Math.atan2(motion.dirY, motion.dirX);
+        // Spawn a little behind the centre so the streak reads as left behind the body.
+        const behind = unit.radius * 0.4;
+        while (state.breezeAccum >= 1 && n < MAX_EMITS_PER_FRAME) {
+            state.breezeAccum -= 1;
+            n++;
+            emit(createBreezeLine(unit.x - motion.dirX * behind, unit.y - motion.dirY * behind, heading, breeze.style, rand));
+        }
+        if (state.breezeAccum >= 1) state.breezeAccum = state.breezeAccum % 1;
     }
 
     private spawnOrb(unit: Unit, aura: BuffParticleAuraDef, spec: BuffAuraIdleSpec, state: AuraState): Effect {

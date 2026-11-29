@@ -18,7 +18,7 @@
 import { Effect } from '../effects/Effect';
 import type { CastBoundData } from '../effects/castBound';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
-import { COMMAND_THEME, EARTH_THEME, LIGHT_THEME, STORM_THEME, WATER_THEME } from '../../themes/abilityThemes';
+import { COMMAND_THEME, EARTH_THEME, LIGHT_THEME, STORM_THEME, WATER_THEME, WINDDANCER_THEME } from '../../themes/abilityThemes';
 import { COMMAND_SPELL_CIRCLE_EFFECT_TYPE } from '../effect_defs/commandEffects';
 import { MOTE_RING_SPELL_CIRCLE_EFFECT_TYPE, type RimMoteKind } from '../effect_defs/moteRingSpellCircle';
 import { GRAVITY_SPELL_CIRCLE_EFFECT_TYPE } from '../effect_defs/gravitySpellCircle';
@@ -86,12 +86,14 @@ export const SPELL_CIRCLE_STYLE_LIGHT = 'light';
 export const SPELL_CIRCLE_STYLE_COMMAND = 'command';
 export const SPELL_CIRCLE_STYLE_WATER = 'water';
 export const SPELL_CIRCLE_STYLE_GRAVITY = 'gravity';
+export const SPELL_CIRCLE_STYLE_WINDDANCER = 'winddancer';
 
 const storm = resolveAbilityTheme(STORM_THEME);
 const earth = resolveAbilityTheme(EARTH_THEME);
 const light = resolveAbilityTheme(LIGHT_THEME);
 const commandGlow = themeGlowPair(resolveAbilityTheme(COMMAND_THEME));
 const water = resolveAbilityTheme(WATER_THEME);
+const winddancer = resolveAbilityTheme(WINDDANCER_THEME);
 
 /**
  * Storm: a ring of lightning crackles into being around the caster, then bolts join it one pair at a
@@ -166,6 +168,23 @@ const LIGHT_STYLE: SpellCircleStyleDef = {
         primaryColor: light.primaryNum,
         // The pale core; the Light theme has no secondary yet (plan 0013 P2.1).
         secondaryColor: 0xfff7d6,
+    },
+};
+
+/**
+ * Winddancer (plan 0014): the Eye of the storm. A cyclone wall of short fast arcs rings the caster, motes
+ * orbit on tilted paths and rings of air ripple outward; at the cast a push ring shoves the air away.
+ * Intensity adds arcs, motes and pulses. Layers live in `windCircleLayers.ts`.
+ */
+const WINDDANCER_STYLE: SpellCircleStyleDef = {
+    id: SPELL_CIRCLE_STYLE_WINDDANCER,
+    effectType: LAYERED_SPELL_CIRCLE_EFFECT_TYPE,
+    radius: 1.2 * CELL_SIZE,
+    linger: 0.3,
+    data: {
+        layers: CIRCLE_LAYER_STACKS.eyeOfTheStorm,
+        primaryColor: winddancer.primaryNum,
+        secondaryColor: winddancer.secondaryNum,
     },
 };
 
@@ -245,7 +264,7 @@ const GRAVITY_STYLE: SpellCircleStyleDef = {
 };
 
 const STYLES = new Map<string, SpellCircleStyleDef>(
-    [STORM_STYLE, EARTH_STYLE, EARTH_LIGHT_STYLE, LIGHT_STYLE, ARMORY_STYLE, COMMAND_STYLE, WATER_STYLE, GRAVITY_STYLE].map((s) => [
+    [STORM_STYLE, EARTH_STYLE, EARTH_LIGHT_STYLE, LIGHT_STYLE, WINDDANCER_STYLE, ARMORY_STYLE, COMMAND_STYLE, WATER_STYLE, GRAVITY_STYLE].map((s) => [
         s.id,
         s,
     ]),

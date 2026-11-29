@@ -1,0 +1,21 @@
+# Winddancer core (ability group 17)
+
+Winddancer is the wind core. Its cards fire curved wind blades, cut with large wind-blade swings, nudge enemies around, and lean on the **Swift** keyword (`windupMovement: 'swift'`). **Built:** `AbilityGroupId.Winddancer = 17`; five cards, registered in `abilities/AbilityRegistry.ts` and `card_defs/index.ts`; research tree `researchTrees/trees/winddancer.ts` (`winddancer_core`); core item `025`. Design, spine table and mechanics: `WinddancerCore.md` in this folder.
+
+| Card | Ability | Folder |
+|---|---|---|
+| 1701 | Wind Blade | `1701_WindBlade/` |
+| 1702 | Swift Dash (replaces Dodge) | `1702_SwiftDash/` |
+| 1703 | Wind Slash | `1703_WindSlash/` |
+| 1704 | Gale Spin | `1704_GaleSpin/` |
+| 1705 | Whirling Edge | `1705_WhirlingEdge/` |
+
+`winddancerConstants.ts` holds every id and tuning number; import names from it rather than repeating numbers. Engine code (`game/`, `resources/`, `researchTrees/` outside `trees/`) must not import this folder (`contentLayering.test.ts` guards it).
+
+**Visual identity:** look artbook `docs/ideas/plans/0014_2026-11-28_winddancer-core-look.md`; art `components/minionBattlesHomePage/Ideas/fxArt/winddancerArt.tsx` (`WIND_CHOSEN`); Storybook `/campaign/ideas/storybook/winddancer`. Highland palette (primary `#16a34a` mass, secondary `#bbf7d0` event) plus the wind gray `#9ca3af` (shared with Weapon on purpose), all read through `WINDDANCER_THEME` / `WIND_GRAY`, never as hex in painters.
+
+**Swift look:** any unit moving during a Swift windup (every tree) sheds breeze lines at low density, in Winddancer green and wind gray (`resolveCastParticleAura`, `swiftBreeze`).
+
+**Closed questions:** the group id is 17; there is no resource; pushes are nudges, not knockback; the Cross cut preset (`WIND_CUT_PRESETS.crossCut`) is built but no card uses it yet.
+
+**Build the engine, not the feature** (see `../../AGENTS.md`): curved blade path, wind cut, nudge, tow, innate Combo and breeze lines are reusable engine pieces. Their docs: `abilities/AGENTS.md` and `game/effects/AGENTS.md`.

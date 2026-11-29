@@ -5,7 +5,7 @@
  * also passes. SVGs are painted by hand; see `themes/AGENTS.md`.
  */
 import { describe, expect, it } from 'vitest';
-import { ABILITY_GROUP_THEMES } from './abilityThemes';
+import { ABILITY_GROUP_THEMES, WIND_GRAY } from './abilityThemes';
 import { resolveAbilityTheme } from './abilityTheme';
 
 const SVG_SOURCES = import.meta.glob('../card_defs/**/*.svg', {
@@ -22,6 +22,13 @@ const PER_FILE_ALLOW: Readonly<Record<string, readonly string[]>> = {
     // Ice Shards: a bead of frozen blood in the back shard and a blood drop below it (Blood Mage reds),
     // because the card still feeds on bleeding enemies (Blood Splinters). Artbook `IceShardsIcon`.
     '15_water/1502_IceShards/iceShards.svg': ['#b91c1c', '#7f1d1d'],
+    // Winddancer: the wind gray (WIND_GRAY) is the breeze-line colour beside the Highland primary, so each
+    // card icon draws its breeze streaks in it. Plan 0014 (the look the user chose).
+    '17_winddancer_core/1701_WindBlade/windBlade.svg': [WIND_GRAY],
+    '17_winddancer_core/1702_SwiftDash/swiftDash.svg': [WIND_GRAY],
+    '17_winddancer_core/1703_WindSlash/windSlash.svg': [WIND_GRAY],
+    '17_winddancer_core/1704_GaleSpin/galeSpin.svg': [WIND_GRAY],
+    '17_winddancer_core/1705_WhirlingEdge/whirlingEdge.svg': [WIND_GRAY],
 };
 
 /**

@@ -1,0 +1,50 @@
+# Winddancer Core (Ability group **17**)
+
+All Winddancer cards use 4-digit ids starting with `17` (`AbilityGroupId.Winddancer`). Shared tuning lives in `winddancerConstants.ts`; the spell circle helper is `winddancerSpellCircle.ts`. The research tree is `app/js/researchTrees/trees/winddancer.ts` (id `winddancer_core`); the core item is `character_defs/items/core/025_core_winddancer.ts`. The look artbook is `docs/ideas/plans/0014_2026-11-28_winddancer-core-look.md`; the build plan was `docs/plans/done/winddancer-core.md`.
+
+## Player profile
+
+Winddancer is the **skirmisher with blades**: dash in, cut, and push enemies off their footing. There is no resource: every card spends uses (and Swift Dash one Movement Point). Damage is modest; the core's identity is positioning. Blades curve to meet at a point, the dash drags enemies out of place, and every push is a **nudge** (no stun, no interrupt), so a Winddancer rearranges a fight without ever locking an enemy down (that is Gravity's job).
+
+## Ability spine
+
+Every card refills all its uses at round start (the engine default).
+
+| Card | Ability | Research | Cost | Uses | Role |
+|------|---------|----------|------|------|------|
+| **1701** | **Wind Blade** | Winddancer Core | free | 3 | The poke. Two Crescent blades leave 28 degrees to either side of the aim and curve back to meet at the aim point (clamped to 40..220 px); the second launches 0.12 s after the first. 4 damage each, nudges 6 px along the flight, then flies on 30 px and scatters |
+| **1702** | **Swift Dash** | Winddancer Core (replaces Dodge) | 1 Movement Point | 2 | Dodge's dash (140 px, 0.4 s, iframes, `{Swift}` windup) without the Punch restore. Breeze lines trail at full density. **Tow:** enemies whose edge comes within 1.25 body lengths of the caster's edge are pulled along behind the caster until the dash ends |
+| **1703** | **Wind Slash** | Wind Slash (rank 11) | free | 4 | The sword flurry. Slides 2 body lengths toward a pick ("Slide to"), then a second pick ("Slash") aims a Gale arc (150 degrees, 46 px past the caster's edge): 5 damage, nudges 6 px away. Built-in **Combo 1**; every other use mirrors the sweep |
+| **1704** | **Gale Spin** | Gale Spin (rank 11) | free | 1 | Answers being surrounded. A 0.7 s Swift windup under the Eye of the storm circle (intensity 0.35), then a Cyclone spin 48 px past the caster's edge: 6 damage to everything in reach, nudges each 16 px outward |
+| **1705** | **Whirling Edge** | Whirling Edge (rank 11) | free | 2 | Throws a Whirling edge disc on a returning loop (one circle whose diameter is the throw line, aim within 160 px). Passes through enemies, hits each once, up to 4: 3 damage, nudges 8 px along its flight. Swift windup 0.3 s |
+
+The Winddancer Core node adds Wind Blade and replaces Dodge (`0101`) with Swift Dash (`replaceCard`). The core item keeps the standard `cardsToAdd: ['0101', '0120', '0601']`.
+
+## Mechanics
+
+All of these are engine building blocks, not Winddancer-only code:
+
+- **Curved blades** (`ProjectileLaunch.withCurveToAim`, `game/projectiles/projectileCurve.ts`). The projectile has a serialized `turnRate` (rad/s) and `Projectile.move` follows the exact arc, so the path is the same however a tick is split. Sign convention: **positive `launchAngleDeg` / `turnRate` is counter-clockwise on screen** (the blade leaves to the caster's left when facing the aim, then bends clockwise back onto the line); this is the opposite of `withAimOffset`. `travel: 'toAim'` ends the flight `overshootPx` past the aim; `travel: 'loop'` runs one full circle (Whirling Edge uses +90 degrees, which loops clockwise on screen). `drawCurvedShotPreview` draws the same path as a preview.
+- **Nudge** (`nudgePrimaryTarget` ability effect over `applyNudgeToUnit`). A short slide with no CC armour and no interrupt; units immune to forced movement ignore it. Directions: `awayFromCaster`, `towardCaster`, `alongProjectile`.
+- **Tow** (`CastBehaviours.Tow`). Placed on the same interval as the `Dash`, after it. Each tick the towed set (sorted unit ids in the payload) is nudged toward a slot behind the caster by up to `followFraction` of the caster's movement that tick. Released on the last tick or an interrupt. A towed enemy keeps casting.
+- **Innate Combo** (`innateCombo: N` on the ability). A chain of N + 1 casts, merged with research Combo (larger wins; unlimited wins). Shows `{Combo N}`. Wind Slash uses `innateCombo` alone.
+- **Hit policy for pass-through hits** (`withHitPolicy({ damagingHits: 4, overflow: 'stop' })`). Whirling Edge uses this rather than `withPassThroughEnemies()`, which would skip all hits.
+- **Body length** is the caster's diameter (`bodyLengthPx(unit)`), computed at runtime; never a fixed px value.
+
+## Visual language (secondary `#bbf7d0`, primary `#16a34a`, wind gray `#9ca3af`)
+
+Highland palette: the green is the mass (blade bodies, ring strokes), the pale green is the event (blade edges, hit flashes), and the wind gray (`WIND_GRAY`, shared with Weapon on purpose) is the breeze.
+
+| Piece | Look |
+|-------|------|
+| Projectiles | `wind_crescent` (Wind Blade): one thin crescent facing its current velocity. `wind_whirl` (Whirling Edge): three blades spinning as a disc. Both spawn a `WindScatter` when they expire (def-level `onExpire` hook) |
+| Melee cuts | `WindCut` effect, presets `galeArc`, `crossCut` (built, used by no card yet) and `cycloneSpin`. Radius is measured from the caster's centre, so "46 px past the edge" is `caster.radius + 46` |
+| Breeze lines | `BreezeLine` particles: thin streaks that slide back opposite the motion as they fade, alternating green and gray. On projectiles (`PROJECTILE_PARTICLE_TRAIL_PRESETS.breeze()`), cuts, and units (`BUFF_PARTICLE_AURA_PRESETS.breeze()`) |
+| Swift look | Any unit moving during a Swift windup (any tree) sheds breeze lines at about a third of the dash rate (`swiftBreeze`, via `resolveCastParticleAura`), so the keyword reads as wind everywhere |
+| Spell circle | **Eye of the storm** (`style: 'winddancer'`, layers `windWall`, `windMotes`, `windPulse`). Only Gale Spin draws one, at intensity 0.35; the helper caps at 0.5 |
+
+## Where Winddancer diverges from common patterns
+
+- **No resource.** A resource may come after playtesting.
+- **Nudge, never knockback.** No Winddancer card uses knockback tiers or stuns.
+- **Copy**: player voice ("You learn to..."), talk about wind and blades; keep it low tech.

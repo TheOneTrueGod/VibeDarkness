@@ -118,6 +118,11 @@ import { ArcBoltCard_1301 } from './13_storm_core/1301_ArcBolt/1301Ability';
 import { StaticStepCard_1302 } from './13_storm_core/1302_StaticStep/1302Ability';
 import { ChainLightningCard_1303 } from './13_storm_core/1303_ChainLightning/1303Ability';
 import { ThunderclapCard_1304 } from './13_storm_core/1304_Thunderclap/1304Ability';
+import { WindBladeCard_1701 } from './17_winddancer_core/1701_WindBlade/1701Ability';
+import { SwiftDashCard_1702 } from './17_winddancer_core/1702_SwiftDash/1702Ability';
+import { WindSlashCard_1703 } from './17_winddancer_core/1703_WindSlash/1703Ability';
+import { GaleSpinCard_1704 } from './17_winddancer_core/1704_GaleSpin/1704Ability';
+import { WhirlingEdgeCard_1705 } from './17_winddancer_core/1705_WhirlingEdge/1705Ability';
 import { registerArmoryContent } from './10_armory_core/register';
 
 const cardDefs: CardDef[] = [
@@ -240,6 +245,11 @@ const cardDefs: CardDef[] = [
     StaticStepCard_1302,
     ChainLightningCard_1303,
     ThunderclapCard_1304,
+    WindBladeCard_1701,
+    SwiftDashCard_1702,
+    WindSlashCard_1703,
+    GaleSpinCard_1704,
+    WhirlingEdgeCard_1705,
 ];
 
 // Group content the cards' abilities look up at cast time (idempotent; AbilityRegistry also calls it).

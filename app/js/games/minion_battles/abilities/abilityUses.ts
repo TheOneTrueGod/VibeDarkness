@@ -128,7 +128,7 @@ export function applyAbilityResearchModifiersToRuntime(
 export function unitAbilityHasTag(unit: Unit, abilityId: string, tag: string): boolean {
     if (abilityHasTag(abilityId, tag as AbilityTag)) return true;
     if (unit.abilityModifiers[abilityId]?.addTags?.includes(tag)) return true;
-    if (tag === 'Combo' && unitComboGrant(unit, abilityId) !== null) return true;
+    if (tag === 'Combo' && unitComboGrant(unit, abilityId, getAbility(abilityId)) !== null) return true;
     return false;
 }
 

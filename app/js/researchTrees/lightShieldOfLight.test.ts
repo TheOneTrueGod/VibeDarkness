@@ -83,11 +83,11 @@ describe('Shield of Light research', () => {
 });
 
 describe('Shield of Light block', () => {
-    it('is a directional shield: an aimed block arc, with the break-off and the HP shield lines in its tooltip', () => {
+    it('is a directional shield: an aimed block arc, with the block and the HP shield lines in its tooltip', () => {
         expect(ShieldOfLightAbility.getBlockingArc).toBeTypeOf('function');
         const tooltip = ShieldOfLightAbility.getTooltipText?.({}) ?? [];
-        expect(tooltip.some((line) => line.includes('use another ability or pass'))).toBe(true);
-        expect(tooltip.some((line) => line.includes('absorbing'))).toBe(true);
+        expect(tooltip.some((line) => line.includes('Block attacks'))).toBe(true);
+        expect(tooltip.some((line) => line.includes('health shield'))).toBe(true);
     });
 });
 

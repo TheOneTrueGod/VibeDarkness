@@ -20,6 +20,7 @@ import type { PassiveDef } from './passiveDef';
 import type { WindupLungeConfig } from './WindupLunge';
 import type { AbilityKeywordUse } from './keywords/keywordTypes';
 import type { ActorAnimationRequest } from '../game/animation/actorAnimation';
+import type { BuffParticleAuraDef } from '../game/effects/buffParticleAura';
 
 /** Minimal graphics interface for drawing ability previews (Pixi Graphics–compatible). */
 export interface IAbilityPreviewGraphics {
@@ -582,6 +583,13 @@ export interface AbilityStatic {
      * Read in `getUnitEffectiveSpeed`; prefer this over a custom `getAbilityStates` penalty.
      */
     readonly windupMovement?: WindupMovementPreset;
+    /** Particle aura the caster wears while this ability is active (e.g. breeze lines on a dash). Render-only. */
+    readonly activeParticleAura?: BuffParticleAuraDef;
+    /**
+     * Combo built into the card: the number of extra chained casts its tooltip shows as {Combo N}. Merged with
+     * research Combo (larger wins; unlimited wins).
+     */
+    readonly innateCombo?: number;
     /** End of the windup movement window in cast seconds; omitted = `prefireTime`. */
     readonly windupMovementUntil?: number;
     /**

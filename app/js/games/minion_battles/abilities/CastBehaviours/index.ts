@@ -24,6 +24,7 @@ import { SwapPlaces, type SwapPlacesConfig, type SwapPlacesBehaviour } from './S
 import { SpellCircleBehaviour, type SpellCircleBehaviourConfig } from './SpellCircleBehaviour';
 import { PinwheelBehaviour, type PinwheelConfig } from './PinwheelBehaviour';
 import { DrainLightBehaviour, type DrainLightConfig } from './DrainLightBehaviour';
+import { Tow, type TowOptions, type TowBehaviour } from './TowBehaviour';
 import type { CastBehaviourTickContext } from '../castBehaviourTypes';
 
 export const CastBehaviours = {
@@ -82,6 +83,11 @@ export const CastBehaviours = {
     Pinwheel: (config: PinwheelConfig): PinwheelBehaviour => new PinwheelBehaviour(config),
     /** Picks the nearest lit light at cast start, streams it to the caster, drains it at the window's end (see `DrainLightBehaviour`). */
     DrainLight: (config: DrainLightConfig): DrainLightBehaviour => new DrainLightBehaviour(config),
+    /**
+     * Pulls units whose edge comes within `reachBodyLengths` caster diameters along behind the moving caster,
+     * by one-tick nudges (no interrupt). Put it on the same window as the caster's dash (see `TowBehaviour`).
+     */
+    Tow: (opts: TowOptions): TowBehaviour => Tow(opts),
 };
 
 export { BaseAttackBehaviour } from './BaseAttackBehaviour';

@@ -11,6 +11,7 @@ import { armoryTree } from './trees/armory';
 import { darknessUpgradesTree } from './trees/darkness_upgrades';
 import { weaponsTree } from './trees/weapons';
 import { stormTree } from './trees/storm';
+import { winddancerTree } from './trees/winddancer';
 
 export const RESEARCH_TREES: ResearchTreeDef[] = [
     trainingTree,
@@ -22,6 +23,7 @@ export const RESEARCH_TREES: ResearchTreeDef[] = [
     bloodMageTree,
     armoryTree,
     stormTree,
+    winddancerTree,
     darknessUpgradesTree,
     weaponsTree,
 ];

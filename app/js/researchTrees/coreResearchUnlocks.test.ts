@@ -6,6 +6,7 @@ import { MISSION_REWARD_REQUIREMENT } from './types';
 import { BLOOD_MAGE_NODE_CORE, BLOOD_MAGE_TREE_ID, bloodMageTree } from './trees/blood_mage';
 import { ARMORY_NODE_CORE, ARMORY_TREE_ID, armoryTree } from './trees/armory';
 import { STORM_NODE_CORE, STORM_TREE_ID, stormTree } from './trees/storm';
+import { WINDDANCER_NODE_CORE, WINDDANCER_TREE_ID, winddancerTree } from './trees/winddancer';
 import { COMMAND_CORE_NODE_LOYAL_COMPANION, COMMAND_CORE_TREE_ID, commandCoreTree } from './trees/command_core';
 import { EARTH_NODE_EARTH_CORE, EARTH_TREE_ID, earthTree } from './trees/earth';
 import { GRAVITY_NODE_CORE, GRAVITY_TREE_ID, gravityTree } from './trees/gravity';
@@ -22,6 +23,7 @@ const CORE_UNLOCKS = [
     { treeId: BLOOD_MAGE_TREE_ID, nodeId: BLOOD_MAGE_NODE_CORE, coreItemId: CORE_ITEM_IDS.BloodMageCore, tree: bloodMageTree },
     { treeId: ARMORY_TREE_ID, nodeId: ARMORY_NODE_CORE, coreItemId: CORE_ITEM_IDS.ArmoryCore, tree: armoryTree },
     { treeId: STORM_TREE_ID, nodeId: STORM_NODE_CORE, coreItemId: CORE_ITEM_IDS.StormCore, tree: stormTree },
+    { treeId: WINDDANCER_TREE_ID, nodeId: WINDDANCER_NODE_CORE, coreItemId: CORE_ITEM_IDS.WinddancerCore, tree: winddancerTree },
 ] as const;
 
 function makeCtx(equipment: string[]): ResearchContext {

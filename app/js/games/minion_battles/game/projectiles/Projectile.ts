@@ -1,5 +1,5 @@
 /**
- * Projectile - Moves in a straight line, collides with enemy units.
+ * Projectile - Moves in a straight line (or a constant-turn arc, see `turnRate`), collides with enemy units.
  *
  * Created by abilities (e.g. ThrowKnife). Travels a fixed distance,
  * dealing damage to the first enemy hit, then deactivating.
@@ -48,6 +48,8 @@ import { cellsAlongSegment } from '../../abilities/tileAreaHelpers';
 import { bulletTrailSpawnRadius, DEFAULT_BULLET_TRAIL_RADIUS } from '../effect_defs/bulletTrail';
 import { clearTerrainEffects, type TerrainClearSpec } from '../terrainEffects/terrainClearing';
 import type { TerrainLayerManager } from '../TerrainLayerManager';
+import { turnStep } from './projectileCurve';
+import { getProjectileDef } from './projectile_defs';
 
 /** Identifies the cast that is holding a projectile before launch. */
 export interface ProjectileHolder {
@@ -157,6 +159,13 @@ function cloneTerrainClear(clear: ProjectileTerrainClear): ProjectileTerrainClea
 export class Projectile extends GameObject {
     velocityX: number;
     velocityY: number;
+    /**
+     * Constant turn rate in rad/s (positive = counter-clockwise on screen, see `projectileCurve.ts`).
+     * Non-zero makes the projectile fly a circular arc: each move follows the exact arc for its own dt,
+     * so the path does not depend on how a tick is split. 0 = straight (the original code path).
+     * A bounce resets it to 0. Serialized when non-zero.
+     */
+    turnRate: number = 0;
     damage: number;
     sourceTeamId: TeamId;
     sourceUnitId: string;
@@ -307,6 +316,8 @@ export class Projectile extends GameObject {
         y: number;
         velocityX: number;
         velocityY: number;
+        /** See {@link Projectile.turnRate}. Default 0 (straight). */
+        turnRate?: number;
         damage: number;
         sourceTeamId: TeamId;
         sourceUnitId: string;
@@ -359,6 +370,7 @@ export class Projectile extends GameObject {
         super(config.id ?? generateGameObjectId('proj'), config.x, config.y);
         this.velocityX = config.velocityX;
         this.velocityY = config.velocityY;
+        if (config.turnRate) this.turnRate = config.turnRate;
         this.damage = config.damage;
         this.sourceTeamId = config.sourceTeamId;
         this.sourceUnitId = config.sourceUnitId;
@@ -550,8 +562,23 @@ export class Projectile extends GameObject {
         this.frameStartX = prevX;
         this.frameStartY = prevY;
 
-        const moveX = this.velocityX * dt;
-        const moveY = this.velocityY * dt;
+        // A curved flight moves along the exact arc for this dt and turns its velocity by its own share
+        // of the turn; a straight one (turnRate 0) keeps the original maths.
+        const curved = this.turnRate !== 0;
+        const startVX = this.velocityX;
+        const startVY = this.velocityY;
+        let moveX: number;
+        let moveY: number;
+        if (curved) {
+            const step = turnStep(startVX, startVY, this.turnRate, dt);
+            moveX = step.dx;
+            moveY = step.dy;
+            this.velocityX = step.vx;
+            this.velocityY = step.vy;
+        } else {
+            moveX = this.velocityX * dt;
+            moveY = this.velocityY * dt;
+        }
         this.x += moveX;
         this.y += moveY;
         if (this.rotationSpeed) {
@@ -586,13 +613,27 @@ export class Projectile extends GameObject {
             }
         }
         const prevDistance = this.distanceTraveled;
-        const contribution = this.calculateDistanceContribution(prevX, prevY, this.x, this.y, terrainManager);
+        let contribution = this.calculateDistanceContribution(prevX, prevY, this.x, this.y, terrainManager);
+        if (curved) {
+            // Range counts the arc flown, not the shorter chord between the step's ends.
+            const chord = Math.hypot(moveX, moveY);
+            if (chord > 0) contribution *= (Math.hypot(startVX, startVY) * dt) / chord;
+        }
         this.distanceTraveled += contribution;
         if (this.distanceTraveled >= this.maxDistance) {
             // Stop exactly at the end of range instead of overshooting it.
             const share = contribution > 0 ? Math.max(0, Math.min(1, (this.maxDistance - prevDistance) / contribution)) : 1;
-            this.x = prevX + (this.x - prevX) * share;
-            this.y = prevY + (this.y - prevY) * share;
+            if (curved) {
+                // Stop on the arc: replay the step for its share of dt.
+                const partial = turnStep(startVX, startVY, this.turnRate, dt * share);
+                this.x = prevX + partial.dx;
+                this.y = prevY + partial.dy;
+                this.velocityX = partial.vx;
+                this.velocityY = partial.vy;
+            } else {
+                this.x = prevX + (this.x - prevX) * share;
+                this.y = prevY + (this.y - prevY) * share;
+            }
             this.distanceTraveled = this.maxDistance;
             this.reachedMaxDistance = true;
         }
@@ -940,6 +981,8 @@ export class Projectile extends GameObject {
         const speed = Math.hypot(this.velocityX, this.velocityY) || 1;
         this.velocityX = (dx / len) * speed;
         this.velocityY = (dy / len) * speed;
+        // A bounce flies straight at its new target.
+        this.turnRate = 0;
         this.maxDistance = this.distanceTraveled + range;
     }
 
@@ -1021,6 +1064,7 @@ export class Projectile extends GameObject {
             active: this.active,
             velocityX: this.velocityX,
             velocityY: this.velocityY,
+            ...(this.turnRate !== 0 ? { turnRate: this.turnRate } : {}),
             damage: this.damage,
             sourceTeamId: this.sourceTeamId,
             sourceUnitId: this.sourceUnitId,
@@ -1075,6 +1119,7 @@ export class Projectile extends GameObject {
             y: data.y as number,
             velocityX: data.velocityX as number,
             velocityY: data.velocityY as number,
+            turnRate: typeof data.turnRate === 'number' ? data.turnRate : 0,
             damage: data.damage as number,
             sourceTeamId: data.sourceTeamId as TeamId,
             sourceUnitId: data.sourceUnitId as string,
@@ -1131,6 +1176,7 @@ export class Projectile extends GameObject {
     private triggerExpireEffect(engine: unknown, hitUnitId?: string): void {
         if (!this.active) return;
         triggerAbilityEventFromProjectileExpiry({ engine, projectile: this, hitUnitId });
+        getProjectileDef(this.projectileType).onExpire?.(this, engine as { addEffect?: (effect: Effect) => void });
         const caster = (engine as { getUnit?: (id: string) => Unit | undefined }).getUnit?.(this.sourceUnitId);
         if (!caster) {
             // The caster died and was cleared mid-flight: only abilities that opt in still land.
