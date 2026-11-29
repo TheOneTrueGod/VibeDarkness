@@ -22,6 +22,8 @@ import {
     GATHER_STONE_RUBBLE_DAMAGE,
 } from '../earthCoreConstants';
 import { ensureAbilityRuntimeState } from '../../../abilities/abilityUses';
+import type { Effect } from '../../../game/effects/Effect';
+import { ABSORB_PARTICLE_EFFECT_TYPE } from '../../../game/effects/absorbBurst';
 
 const CELL = 40;
 const center = (col: number, row: number) => ({ x: col * CELL + CELL / 2, y: row * CELL + CELL / 2 });
@@ -236,6 +238,24 @@ describe('Gather Stone (0536) cast behaviours', () => {
 
         expect(caster.abilityRuntime['throw_rock']!.currentUses).toBe(2);
         expect(caster.abilityRuntime['throw_charged_rock']!.currentUses).toBe(2);
+    });
+
+    it('bursts rock chips out of every broken tile toward the caster', () => {
+        const caster = makeUnit({ id: 'caster', teamId: 'player', col: 5, row: 5 });
+        caster.attachResource(new Rock(), new EventBus());
+        const { engine } = makeEngine({ terrain: { '4,5': TerrainType.Rock, '6,5': TerrainType.Rock } });
+        const effects: Effect[] = [];
+        (engine as { addEffect: (e: Effect) => void }).addEffect = (e) => effects.push(e);
+
+        gather(engine, caster, pixelTarget(5, 5));
+
+        const chips = effects.filter((e) => e.effectType === ABSORB_PARTICLE_EFFECT_TYPE);
+        const byTile = (col: number) => chips.filter((e) => Math.floor(e.x / CELL) === col);
+        for (const col of [4, 6]) {
+            expect(byTile(col).length).toBeGreaterThanOrEqual(3);
+            expect(byTile(col).length).toBeLessThanOrEqual(6);
+        }
+        expect(chips.every((e) => (e.effectData as { targetUnitId?: string }).targetUnitId === caster.id)).toBe(true);
     });
 
     it('skips out-of-bounds cells so edge-of-map voids do not grant rock', () => {

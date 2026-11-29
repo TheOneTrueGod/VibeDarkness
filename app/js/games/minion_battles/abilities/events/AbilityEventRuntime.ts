@@ -14,6 +14,8 @@ import type { Unit } from '../../game/units/Unit';
 import type { Projectile } from '../../game/projectiles/Projectile';
 import { areEnemies } from '../../game/teams';
 import { Effect } from '../../game/effects/Effect';
+import { createAbsorbBurst, resolveAbsorbBurstStyle } from '../../game/effects/absorbBurst';
+import { tileCentre } from '../tileAreaHelpers';
 import { getModifiedAbilityDamage } from '../damageModifiers';
 import type { AbilityCondition } from './AbilityCondition';
 import { createAbilityEventDispatchState, dispatchAbilityEventRules, type AbilityEventDispatchState } from './AbilityEventDispatcher';
@@ -471,6 +473,28 @@ function applyEffect(effect: AbilityEffect, context: AbilityEventRuntimeContext)
                         context.engine,
                     );
                 }
+            }
+            return;
+        }
+        case 'absorbBurst': {
+            if (!context.engine.addEffect) return;
+            const source = context.tile
+                ? tileCentre(context.tile)
+                : (context.primaryTarget ?? context.projectile);
+            if (!source) return;
+            const tick = Math.round(context.engine.gameTime * 60);
+            const seed = Math.imul(Math.round(source.x) + 7919, 73856093)
+                ^ Math.imul(Math.round(source.y) + 104729, 19349663)
+                ^ Math.imul(tick + 1, 83492791);
+            const caster = context.caster;
+            for (const fx of createAbsorbBurst({
+                x: source.x,
+                y: source.y,
+                target: { id: caster.id, x: caster.x, y: caster.y },
+                style: resolveAbsorbBurstStyle(effect.burst),
+                seed,
+            })) {
+                context.engine.addEffect(fx);
             }
             return;
         }

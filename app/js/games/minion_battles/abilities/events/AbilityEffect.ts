@@ -1,6 +1,7 @@
 import type { RecoveryChargeType } from '../abilityUses';
 import type { ExplosionEffectProperties } from '../../game/effects/effectProperties';
 import type { TerrainClearPresetName, TerrainClearSpec } from '../../game/terrainEffects/terrainClearing';
+import type { AbsorbBurstPresetName, AbsorbBurstStyle } from '../../game/effects/absorbBurst';
 
 /**
  * Declarative effect variants for ability event rules.
@@ -111,6 +112,16 @@ export type AbilityEffect =
         radiusPx: number;
         /** Circle centre. Default 'primaryTarget' (falls back to the projectile, then the caster). */
         at?: 'primaryTarget' | 'caster';
+    }
+    /**
+     * Visual only: particles burst out of the event's source, hang, then fly into the caster
+     * (`game/effects/absorbBurst.ts`). Source: the event's tile (ON_ROCK_BROKEN), else the primary target,
+     * else the projectile; no source, no burst. Seeded from the source and game time, never engine RNG.
+     */
+    | {
+        type: 'absorbBurst';
+        /** An `ABSORB_BURST_PRESETS` name, or an explicit style. */
+        burst: AbsorbBurstPresetName | AbsorbBurstStyle;
     }
     | AbilityCustomEffect;
 

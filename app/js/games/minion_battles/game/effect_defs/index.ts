@@ -93,6 +93,8 @@ import { breezeLineEffectDef } from './breezeLineEffects';
 import { BREEZE_LINE_EFFECT_TYPE } from '../effects/breezeLines';
 import { windCutEffectDef, windScatterEffectDef } from './windCutEffects';
 import { WIND_CUT_EFFECT_TYPE, WIND_SCATTER_EFFECT_TYPE } from '../effects/windCut';
+import { absorbParticleEffectDef } from './absorbBurstEffects';
+import { ABSORB_PARTICLE_EFFECT_TYPE } from '../effects/absorbBurst';
 import { COMMAND_CUE_EFFECT_TYPE } from '../effects/commandCue';
 import { TEMPO_ORB_EFFECT_TYPE, TEMPO_SPEED_LINE_EFFECT_TYPE } from '../effects/buffParticleAura';
 import {
@@ -197,6 +199,7 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [BREEZE_LINE_EFFECT_TYPE]: breezeLineEffectDef,
     [WIND_CUT_EFFECT_TYPE]: windCutEffectDef,
     [WIND_SCATTER_EFFECT_TYPE]: windScatterEffectDef,
+    [ABSORB_PARTICLE_EFFECT_TYPE]: absorbParticleEffectDef,
 };
 
 /** Get the effect def for an effect type. Falls back to default. */

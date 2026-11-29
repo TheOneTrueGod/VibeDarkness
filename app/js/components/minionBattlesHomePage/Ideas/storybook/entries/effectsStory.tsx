@@ -43,6 +43,7 @@ import {
 import type { KnockbackState } from '../../../../../games/minion_battles/game/units/unitTypes';
 import { spawnGrabHoldVisuals } from '../../../../../games/minion_battles/crowdControl/grab/tryApplyGrab';
 import { HUSK_GRASP_GRAB } from '../../../../../games/minion_battles/card_defs/11_enemy_husk/1101_HuskGrasp/1101Ability';
+import { ABSORB_BURST_PRESETS, createAbsorbBurst } from '../../../../../games/minion_battles/game/effects/absorbBurst';
 import {
     controlBoolean,
     controlString,
@@ -303,6 +304,77 @@ function GrabHoldPreview({ paused }: { paused: boolean }) {
                 };
             }}
         />
+    );
+}
+
+/** Tile (relative to the hero) the absorb burst breaks, as Gather Stone or Digging Claws would. */
+const ABSORB_TILE = { dx: 1, dy: -1 };
+const ABSORB_GAP_SECONDS = 0.6;
+
+/**
+ * Rock chips bursting out of a broken tile and flying into the player, as when Digging Claws or Gather Stone
+ * breaks rock. Holds while paused.
+ */
+function AbsorbBurstPreview({ paused }: { paused: boolean }) {
+    const pausedRef = useRef(paused);
+    pausedRef.current = paused;
+    return (
+        <EffectStage
+            ground="ground"
+            isPaused={() => pausedRef.current}
+            makeScene={() => {
+                const hero = makeUnit('hero', 'player', 'p1', 'player');
+                const effects: Effect[] = [];
+                let gap = 0;
+                let seed = 1;
+                const tileGraphics = new Map<unknown, Graphics>();
+                return {
+                    hero,
+                    effects,
+                    tick(dt, isPaused) {
+                        if (isPaused) return;
+                        if (effects.length > 0) return;
+                        gap -= dt;
+                        if (gap > 0) return;
+                        gap = ABSORB_GAP_SECONDS;
+                        const x = hero.x + ABSORB_TILE.dx * CELL_SIZE;
+                        const y = hero.y + ABSORB_TILE.dy * CELL_SIZE;
+                        for (const fx of createAbsorbBurst({
+                            x,
+                            y,
+                            target: { id: hero.id, x: hero.x, y: hero.y },
+                            style: ABSORB_BURST_PRESETS.rockChips(),
+                            seed: seed++,
+                        })) {
+                            effects.push(fx);
+                        }
+                    },
+                    paintOverlay(layer) {
+                        let g = tileGraphics.get(layer);
+                        if (!g) {
+                            g = new Graphics();
+                            layer.addChildAt(g, 0);
+                            tileGraphics.set(layer, g);
+                        }
+                        g.clear();
+                        // Where the rock stood: a gravel tile outline.
+                        g.rect(ABSORB_TILE.dx * CELL_SIZE - CELL_SIZE / 2, ABSORB_TILE.dy * CELL_SIZE - CELL_SIZE / 2, CELL_SIZE, CELL_SIZE);
+                        g.stroke({ color: 0x8a8070, width: 1, alpha: 0.6 });
+                    },
+                };
+            }}
+        />
+    );
+}
+
+function AbsorbBurstCard({ values }: { values: StorybookControlValues }) {
+    return (
+        <EffectCard
+            title="Absorb burst"
+            description="Digging Claws or Gather Stone breaking a rock tile: 3-6 chips burst out, slow to a stop about a tile away, hang for a moment, then fly into the player. The outlined tile is where the rock stood."
+        >
+            <AbsorbBurstPreview paused={controlBoolean(values, 'paused')} />
+        </EffectCard>
     );
 }
 
@@ -576,6 +648,7 @@ export const EFFECTS_STORY: StorybookEntry = {
             <GravityParticlesCard values={values} />
             <TileDarknessCard values={values} setValue={setValue} />
             <GrabCard values={values} />
+            <AbsorbBurstCard values={values} />
         </div>
     ),
 };

@@ -4,7 +4,6 @@
  */
 
 import { Effect } from '../../../game/effects/Effect';
-import { StoryHomingParticleEmitter } from '../../../game/effects/StoryHomingParticleEmitter';
 import type { Unit } from '../../../game/units/Unit';
 import type { TileCoord } from '../../../abilities/tileAreaHelpers';
 import {
@@ -16,11 +15,9 @@ import {
 const STONE_COLOR = 0x92400e;
 /** Loose rubble / debris grey. */
 const RUBBLE_COLOR = 0x9ca3af;
-const HOMING_CHIP_FLIGHT = 0.6;
 
 export interface GatherStoneVfxEngine {
     addEffect(effect: Effect): void;
-    addEffectEmitter(emitter: StoryHomingParticleEmitter): void;
     terrainManager?: {
         grid: { gridToWorld(col: number, row: number): { x: number; y: number } };
     } | null;
@@ -42,30 +39,13 @@ export function spawnGatherStonePullRing(engine: GatherStoneVfxEngine, caster: U
     }));
 }
 
-function bezierControlPoint(
-    startX: number,
-    startY: number,
-    endX: number,
-    endY: number,
-): { cx: number; cy: number } {
-    const midX = (startX + endX) / 2;
-    const midY = (startY + endY) / 2;
-    const dx = endX - startX;
-    const dy = endY - startY;
-    const len = Math.sqrt(dx * dx + dy * dy) || 1;
-    const perpX = -dy / len;
-    const perpY = dx / len;
-    const arcHeight = Math.min(40, len * 0.35);
-    return { cx: midX + perpX * arcHeight, cy: midY + perpY * arcHeight };
-}
-
 /**
- * Per damaged rock tile: a dust/crack impact, a contracting stone ring, and a
- * brown chip homing from the tile into the caster (mirrors `spawnGatherLightOrbs`).
+ * Per damaged rock tile: a dust/crack impact and a contracting stone ring. The chips flying into the caster
+ * are the ability's `absorbBurst` rule (`game/effects/absorbBurst.ts`).
  */
 export function spawnGatherStoneRockImpacts(
     engine: GatherStoneVfxEngine,
-    caster: Unit,
+    _caster: Unit,
     damagedCells: readonly TileCoord[],
 ): void {
     const grid = engine.terrainManager?.grid;
@@ -91,23 +71,6 @@ export function spawnGatherStoneRockImpacts(
                 color: STONE_COLOR,
                 radius: 18,
             },
-        }));
-
-        const { cx, cy } = bezierControlPoint(x, y, caster.x, caster.y);
-        engine.addEffectEmitter(new StoryHomingParticleEmitter({
-            x,
-            y,
-            startX: x,
-            startY: y,
-            controlX: cx,
-            controlY: cy,
-            targetUnitId: caster.id,
-            targetX: caster.x,
-            targetY: caster.y,
-            duration: HOMING_CHIP_FLIGHT,
-            tint: STONE_COLOR,
-            imageKey: 'glowOrb',
-            pulseColors: [0xb45309, 0x92400e, 0x78350f],
         }));
     }
 }

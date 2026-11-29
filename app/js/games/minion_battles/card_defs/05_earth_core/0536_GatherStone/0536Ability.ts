@@ -207,10 +207,16 @@ export const GatherStoneAbility_0536: AbilityStatic = {
     targets: [],
     aiSettings: { minRange: 0, maxRange: GATHER_STONE_CAST_RANGE },
     abilityEvents: {
-        [AbilityEventType.ON_ROCK_BROKEN]: [{
-            conditions: [{ type: 'everyNthEvent', n: GATHER_STONE_TILES_PER_THROW_REFUND }],
-            effects: [{ type: 'restoreUses', abilityIds: ROCK_THROW_ABILITY_IDS, amount: 1 }],
-        }],
+        [AbilityEventType.ON_ROCK_BROKEN]: [
+            {
+                conditions: [{ type: 'always' }],
+                effects: [{ type: 'absorbBurst', burst: 'rockChips' }],
+            },
+            {
+                conditions: [{ type: 'everyNthEvent', n: GATHER_STONE_TILES_PER_THROW_REFUND }],
+                effects: [{ type: 'restoreUses', abilityIds: ROCK_THROW_ABILITY_IDS, amount: 1 }],
+            },
+        ],
     },
 
     getRange(): { minRange: number; maxRange: number } {

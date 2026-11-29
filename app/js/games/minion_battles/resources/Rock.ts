@@ -10,6 +10,9 @@ import { Resource } from './Resource';
 import type { EventBus } from '../game/EventBus';
 import type { Unit } from '../game/units/Unit';
 
+/** Most rock a unit can hold. */
+export const ROCK_MAX = 12;
+
 export class Rock extends Resource {
     readonly id = 'rock';
     readonly name = 'Rock';
@@ -17,7 +20,7 @@ export class Rock extends Resource {
     readonly iconName = 'Mountain';
 
     constructor() {
-        super(0, 24);
+        super(0, ROCK_MAX);
     }
 
     protected subscribe(_unit: Unit, _eventBus: EventBus): void {

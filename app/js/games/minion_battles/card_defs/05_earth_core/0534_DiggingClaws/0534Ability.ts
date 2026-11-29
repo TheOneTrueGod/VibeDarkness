@@ -136,6 +136,7 @@ export const DiggingClawsAbility: AbilityStatic = {
 			effects: [
 				{ type: 'grantResource', resourceId: 'rock', amount: DIGGING_CLAWS_ROCK_GAIN_PER_TILE },
 				{ type: 'restoreUses', abilityIds: ROCK_THROW_ABILITY_IDS, amount: DIGGING_CLAWS_THROW_USES_PER_TILE },
+				{ type: 'absorbBurst', burst: 'rockChips' },
 			],
 		}],
 	},
