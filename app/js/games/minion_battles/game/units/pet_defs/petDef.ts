@@ -1,8 +1,5 @@
 import type { AbilityModifier } from '../../../../../researchTrees/types';
-import { LANTERNITE_STRIKE_ATTACKS_PER_ROUND, LANTERNITE_STRIKE_ID } from '../../../card_defs/0010_LanterniteStrike/0010Constants';
-
-/** Lanternite Strikes a bound Lanternite (Word: Command) gets each round. */
-export const BOUND_LANTERNITE_STRIKES_PER_ROUND = 2;
+import { LANTERNITE_STRIKE_ID } from '../../../card_defs/0010_LanterniteStrike/0010Constants';
 
 /**
  * Where a guarding pet stands relative to its owner, instead of wandering round them (see `petFormation.ts`).
@@ -53,8 +50,8 @@ export interface PetDefEntry {
     /** Guarding pets hold a formation slot round the owner instead of wandering (see {@link PetFollowFormation}). */
     followFormation?: PetFollowFormation;
     /**
-     * Modifiers this pet kind always has on its abilities (flats add), merged at spawn after the owner's, e.g. one
-     * fewer Lanternite Strike per round. `maxUsesFlat` changes the pet's uses.
+     * Modifiers this pet kind always has on its abilities (flats add), merged at spawn after the owner's (e.g. a
+     * weaker bite on a smaller pet). `maxUsesFlat` changes the pet's uses.
      */
     abilityModifiers?: Readonly<Record<string, AbilityModifier>>;
     /** False: a dead pet of this kind is gone for good (never revived by a heel; dropped from its owner). Default true. */
@@ -104,7 +101,8 @@ const PET_DEFS: Record<string, PetDefEntry> = {
     },
     /**
      * A Lanternite bound to a Light caster by Word: Command (0807). It trails behind its owner in an arc, never
-     * chases, and fires Lanternite Strike at enemies in reach, twice a round. Darkness can target and kill it.
+     * chases, and fires Lanternite Strike at enemies in reach, once each quarter round like a wild Lanternite.
+     * Darkness can target and kill it.
      */
     lanternite: {
         id: 'lanternite',
@@ -117,9 +115,6 @@ const PET_DEFS: Record<string, PetDefEntry> = {
         autoEngage: false,
         anchorRadius: 50,
         followFormation: { kind: 'trailingArc', distance: 55, arcDegrees: 100, slotTolerance: 14 },
-        abilityModifiers: {
-            [LANTERNITE_STRIKE_ID]: { maxUsesFlat: BOUND_LANTERNITE_STRIKES_PER_ROUND - LANTERNITE_STRIKE_ATTACKS_PER_ROUND },
-        },
         revivable: false,
     },
 };

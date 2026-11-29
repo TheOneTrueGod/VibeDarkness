@@ -332,7 +332,17 @@ export interface AbilityKeywordDefs {
     };
 }
 
-export type RecoveryChargeType = 'staminaCharge' | 'lightCharge' | 'energyCharge' | 'roundCharge' | 'commandCharge';
+/**
+ * `quarterRoundCharge`: one charge per eligible ability at 0%, 25%, 50% and 75% of every round
+ * (`grantQuarterRoundChargesToEligibleAbilities`). With one max use this paces an ability to once per quarter round.
+ */
+export type RecoveryChargeType =
+    | 'staminaCharge'
+    | 'lightCharge'
+    | 'energyCharge'
+    | 'roundCharge'
+    | 'quarterRoundCharge'
+    | 'commandCharge';
 
 export interface AbilityRecoveryRule {
     chargeType: RecoveryChargeType;

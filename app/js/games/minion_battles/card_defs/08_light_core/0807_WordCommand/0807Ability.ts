@@ -1,7 +1,7 @@
 /**
  * Word: Command - the caster speaks a word of light at a Lanternite Nest, and three Lanternites answer. They
- * trail behind the caster in an arc (pet def `lanternite`, `followFormation`), each firing Lanternite Strike twice
- * a round at enemies in reach, wrapped in a 20 health Shield of Light. The darkness can still hunt them down;
+ * trail behind the caster in an arc (pet def `lanternite`, `followFormation`), each firing Lanternite Strike once
+ * each quarter round at enemies in reach, wrapped in a 20 health Shield of Light. The darkness can still hunt them down;
  * a recast at any nest only replaces the fallen, so the caster always walks with three.
  */
 
@@ -17,7 +17,8 @@ import type { EngineContext } from '../../../game/EngineContext';
 import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
 import type { Unit } from '../../../game/units/Unit';
 import { countLivingPetsOfDef, spawnPetForOwner } from '../../../game/units/petSpawn';
-import { BOUND_LANTERNITE_STRIKES_PER_ROUND, getPetDef } from '../../../game/units/pet_defs/petDef';
+import { getPetDef } from '../../../game/units/pet_defs/petDef';
+import { LANTERNITE_STRIKE_ATTACKS_PER_ROUND } from '../../0010_LanterniteStrike/0010Constants';
 import { getDefaultHp } from '../../../game/units/unit_defs/unitDef';
 import { unitRangeHitbox } from '../../../hitboxes';
 import { applyPassiveBonusToBase } from '../../../../../researchTrees/passiveBonuses';
@@ -196,7 +197,7 @@ export const WordCommandAbility = defineAbility({
     getTooltipText(): string[] {
         return [
             `Target a Lanternite Nest to bind Lanternites until you have {${WORD_COMMAND_PET_COUNT}}`,
-            `They follow behind you and strike enemies {${BOUND_LANTERNITE_STRIKES_PER_ROUND}} times each round`,
+            `They follow behind you and strike enemies {${LANTERNITE_STRIKE_ATTACKS_PER_ROUND}} times each round, once each quarter`,
             `Each new Lanternite gains a {${WORD_COMMAND_SHIELD_HP}} health Shield of Light`,
         ];
     },

@@ -563,7 +563,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         creatureType: 'nature',
         components: [componentSpec(LANTERNITE_COMPONENT, { role: 'creature' })],
         uiDescription:
-            'Lantern-bearing creature — strikes three times each round and wanders patrol routes beside its nest.',
+            'Lantern-bearing creature — strikes once each quarter round and wanders patrol routes beside its nest.',
         participatesInMapNetwork: true,
     },
     lanternite_nest: {
@@ -603,7 +603,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         stamina: 1,
         perceptionRange: 260,
         creatureType: 'nature',
-        uiDescription: 'A Lanternite bound by a word of light — trails its caster and strikes twice each round.',
+        uiDescription: 'A Lanternite bound by a word of light — trails its caster and strikes once each quarter round.',
     },
     swarm_nest: {
         bodyColor: 0x3d0000,

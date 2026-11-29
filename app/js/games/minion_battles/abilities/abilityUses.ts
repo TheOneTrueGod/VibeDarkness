@@ -469,6 +469,19 @@ export function grantRoundChargesToEligibleAbilities(unit: Unit): void {
     syncNestedCardAbilityState(unit);
 }
 
+/** Quarter-round charges handed out each round: at 0%, 25%, 50% and 75% of the round timer. */
+export const QUARTER_ROUND_CHARGES_PER_ROUND = 4;
+
+/** One quarterRoundCharge per eligible ability (one with a `quarterRoundCharge` recovery rule), capped at max uses. */
+export function grantQuarterRoundChargesToEligibleAbilities(unit: Unit): void {
+    let granted = false;
+    for (const abilityId of unit.abilities) {
+        if (!canAbilityReceiveRecoveryCharge(unit, abilityId, 'quarterRoundCharge')) continue;
+        granted = applyRecoveryChargeToAbility(unit, abilityId, 'quarterRoundCharge', 1) || granted;
+    }
+    if (granted) syncNestedCardAbilityState(unit);
+}
+
 /** Restores `roundRecoveryFlat` uses (from research modifiers) to each of the unit's abilities. */
 function applyResearchRoundRecovery(unit: Unit): void {
     for (const abilityId of unit.abilities) {

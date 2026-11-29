@@ -1,6 +1,6 @@
 /**
  * Word: Command (0807): the cast's target must be a Lanternite Nest; the cast tops the caster up to three bound
- * Lanternites (pets of def `lanternite`), each in a 20 health Shield of Light with two Lanternite Strikes a round.
+ * Lanternites (pets of def `lanternite`), each in a 20 health Shield of Light, striking once each quarter round.
  */
 import { describe, expect, it } from 'vitest';
 import '../../../abilities/AbilityRegistry';
@@ -14,7 +14,6 @@ import { createUnitFromSpawnConfig } from '../../../game/units/index';
 import { peekPetState } from '../../../game/units/components/petComponent';
 import { isPetRevivable } from '../../../game/units/petHelpers';
 import type { Unit } from '../../../game/units/Unit';
-import { BOUND_LANTERNITE_STRIKES_PER_ROUND } from '../../../game/units/pet_defs/petDef';
 import { LANTERNITE_STRIKE_ID } from '../../0010_LanterniteStrike/0010Constants';
 import { buildTinyBattleEngine, spawnTinyPlayerUnit, TINY_BATTLE_PLAYER_ID } from '../../../testing/harness/buildTinyBattleEngine';
 import { createTargetDummyAtWorld } from '../../../testing/fixtures/targetDummies';
@@ -99,7 +98,8 @@ describe('Word: Command 0807', () => {
             const shield = pet.buffs.find((b) => b._type === SHIELD_BUFF_TYPE) as ShieldBuff | undefined;
             expect(shield?.theme).toBe('light');
             expect(shield?.remainingHp).toBe(WORD_COMMAND_SHIELD_HP);
-            expect(pet.abilityRuntime[LANTERNITE_STRIKE_ID]?.maxUses).toBe(BOUND_LANTERNITE_STRIKES_PER_ROUND);
+            // Same pacing as a wild Lanternite: one strike held, back each quarter round.
+            expect(pet.abilityRuntime[LANTERNITE_STRIKE_ID]?.maxUses).toBe(1);
             expect(isPetRevivable(pet)).toBe(false);
         }
 

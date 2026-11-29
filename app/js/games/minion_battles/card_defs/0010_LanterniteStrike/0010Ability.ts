@@ -29,14 +29,16 @@ const LOCK_TIME = 0.5;
 const PREFIRE_TIME = 0.4;
 /** Short window so ProjectileLaunch (fires at window open) lands the shot at PREFIRE_TIME, not at LOCK_TIME. */
 const FIRE_END = PREFIRE_TIME + 0.1;
-const COOLDOWN_END = 3;
+/** Recovery after the shot. Shorter than a quarter round, so each strike ends inside its own quarter. */
+const COOLDOWN_END = 2;
 const PROJECTILE_SPEED = 700;
 const MAX_DISTANCE = 200;
 const DAMAGE = 2;
 const LIGHT_COLOR = 0xffe080;
-const MAX_USES = LANTERNITE_STRIKE_ATTACKS_PER_ROUND;
+/** One strike at a time; the quarter-round charge brings it back, pacing strikes to one per quarter round. */
+const MAX_USES = 1;
 const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: MAX_USES },
+    { chargeType: 'quarterRoundCharge', chargesPerRecovery: 1, usesRecovered: 1 },
 ];
 
 const TOOLTIP_LINES = [
@@ -78,7 +80,7 @@ export const LanterniteStrikeAbility: AbilityStatic = defineAbility({
     // Tracks the live target position through the aim/charge windup (freezing on evade or
     // tether-break) instead of firing at wherever the target was when the AI queued the attack.
     telegraph: { kind: 'growingLine', color: LIGHT_COLOR, trackTarget: true },
-    aiSettings: { minRange: 0, maxRange: MAX_DISTANCE, maxUsesPerRound: MAX_USES },
+    aiSettings: { minRange: 0, maxRange: MAX_DISTANCE, maxUsesPerRound: LANTERNITE_STRIKE_ATTACKS_PER_ROUND },
     getRange: (_caster: Unit) => ({ minRange: 0, maxRange: MAX_DISTANCE }),
 
     /** Base damage per hit (before modifiers); read by damage-per-round estimates. */

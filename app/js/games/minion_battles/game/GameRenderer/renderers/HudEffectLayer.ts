@@ -68,6 +68,7 @@ const CHARGE_TYPE_MAIN_COLORS: Record<string, number> = {
     lightCharge:   0xb45309, // amber-700
     energyCharge:  0x0e7490, // cyan-700
     roundCharge:   0x111827, // gray-900
+    quarterRoundCharge: 0x374151, // gray-700
 };
 
 const CHARGE_TYPE_SOFT_COLORS: Record<string, number> = {
@@ -75,6 +76,7 @@ const CHARGE_TYPE_SOFT_COLORS: Record<string, number> = {
     lightCharge:   0xfffbeb, // amber-50
     energyCharge:  0xecfeff, // cyan-50
     roundCharge:   0xffffff, // white
+    quarterRoundCharge: 0xffffff, // white
 };
 
 function iconColor(chargeType: string): number {
@@ -607,6 +609,7 @@ export class HudEffectLayer {
                 break;
             }
             case 'roundCharge':
+            case 'quarterRoundCharge':
                 // Clock face — ring + two hands
                 g.circle(0, 0, s * 0.85);
                 g.stroke({ color, width: r * 0.13, alpha: 1 });

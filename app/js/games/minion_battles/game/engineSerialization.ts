@@ -16,6 +16,7 @@ import { LightTileGrid } from './lightTileGrid/LightTileGrid';
 import { TileDarknessField } from './lighting/tileDarkness';
 import { TerrainLayerManager } from './TerrainLayerManager';
 import { DOT_TICKS_PER_ROUND } from './dotTick';
+import { QUARTER_ROUND_CHARGES_PER_ROUND } from '../abilities/abilityUses';
 import { clearUnitTileTransitionState } from './terrainEffects/tileTransitions';
 import { PLAYER_CHARACTER_ID } from './units/unit_defs/unitDef';
 import { ROUND_DURATION } from './gameConstants';
@@ -409,6 +410,11 @@ export function deserializeEngine(
     engine.appliedRoundStartRecovery = roundTime > 0;
     engine.appliedMidRoundRecovery = roundTime >= ROUND_DURATION / 2;
     engine.appliedDotTicks = Math.min(DOT_TICKS_PER_ROUND, Math.floor(roundTime / (ROUND_DURATION / DOT_TICKS_PER_ROUND)));
+    // Slots strictly before the saved moment were granted (a slot exactly at it runs on the next tick).
+    engine.appliedQuarterRoundCharges = Math.min(
+        QUARTER_ROUND_CHARGES_PER_ROUND,
+        Math.ceil(roundTime / (ROUND_DURATION / QUARTER_ROUND_CHARGES_PER_ROUND)),
+    );
     clearUnitTileTransitionState();
     // CrowdSpacing grid is ephemeral — never restore from JSON; rebuild on first tick.
     engine.crowdSpacingManager.clear();

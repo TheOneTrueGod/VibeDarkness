@@ -1,7 +1,7 @@
 /**
  * Word: Command (0807) through the real order path: the caster speaks at a Lanternite Nest, three shielded bound
  * Lanternites appear, the caster walks right and they trail behind (to the left), and they strike an enemy in
- * reach no more than twice each within the first round.
+ * reach no more than once each quarter round within the first round.
  */
 
 import type { ScenarioDefinition } from '../../types';
@@ -20,7 +20,7 @@ import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { ROUND_DURATION } from '../../../game/gameConstants';
 import type { GameEngine } from '../../../game/GameEngine';
 import type { Unit } from '../../../game/units/Unit';
-import { BOUND_LANTERNITE_STRIKES_PER_ROUND } from '../../../game/units/pet_defs/petDef';
+import { LANTERNITE_STRIKE_ATTACKS_PER_ROUND } from '../../../card_defs/0010_LanterniteStrike/0010Constants';
 import {
     WORD_COMMAND_ABILITY_ID,
     WORD_COMMAND_ACTIVE,
@@ -40,7 +40,7 @@ const PLAYER_START_COL = 3;
 const PLAYER_END_COL = 10;
 const NEST_ID = 'word_command_nest';
 const DUMMY_ID = 'word_command_dummy';
-/** Lanternite Strike deals 2; three Lanternites at two strikes each is the most the first round may deal. */
+/** Lanternite Strike deals 2; three Lanternites at four strikes each is the most the first round may deal. */
 const STRIKE_DAMAGE = 2;
 const DUMMY_HP = 500;
 
@@ -72,7 +72,7 @@ let firstRoundDamage = 0;
 
 export const wordCommandScenario: ScenarioDefinition = {
     id: 'word_command_bind_follow_strike',
-    title: 'Word: Command (0807): binds three shielded Lanternites that trail behind and strike twice a round',
+    title: 'Word: Command (0807): binds three shielded Lanternites that trail behind and strike once each quarter round',
     category: 'ability',
     maxDurationMs: Math.ceil((KEEP_ALIVE_AT + 1) * 1000),
 
@@ -135,7 +135,7 @@ export const wordCommandScenario: ScenarioDefinition = {
         if (engine.gameTime < CHECK_AT) return false;
         const player = engine.getLocalPlayerUnit();
         if (!player) return false;
-        const maxFirstRound = WORD_COMMAND_PET_COUNT * BOUND_LANTERNITE_STRIKES_PER_ROUND * STRIKE_DAMAGE;
+        const maxFirstRound = WORD_COMMAND_PET_COUNT * LANTERNITE_STRIKE_ATTACKS_PER_ROUND * STRIKE_DAMAGE;
         return sawShieldedBatch
             && pets.length === WORD_COMMAND_PET_COUNT
             && pets.every((p) => p.x < player.x)

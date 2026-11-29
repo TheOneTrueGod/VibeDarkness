@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Clock, Sun, Zap, ShieldAlert } from 'lucide-react';
+import { Clock, Sun, Zap, ShieldAlert, Timer } from 'lucide-react';
 
 import type { AbilityRecoveryRule, RecoveryChargeType } from '../../abilities/abilityUses';
 
@@ -83,6 +83,20 @@ export const RECOVERY_CHARGE_DEFINITIONS: Record<RecoveryChargeType, RecoveryCha
         strokeWidth: 2.25,
         rowExplanation: 'Recovers uses at the start of each round.',
         mainHex: 0x111827,
+        softHex: 0xffffff,
+    },
+    quarterRoundCharge: {
+        displayName: 'quarter round',
+        howToGain: 'A use comes back every quarter of a round.',
+        fillClass: 'bg-gray-700',
+        iconCircleBorderClass: 'border-gray-700',
+        possessedBgClass: 'bg-white',
+        Icon: Timer,
+        iconClassName: 'text-white',
+        darkIconClassName: 'text-gray-700',
+        strokeWidth: 2.25,
+        rowExplanation: 'Recovers uses every quarter of a round.',
+        mainHex: 0x374151,
         softHex: 0xffffff,
     },
     commandCharge: {

@@ -52,6 +52,8 @@ import {
 import {
     addRecoveryChargeToUnitAbilities,
     getRoundChargeEligibleAbilityIds,
+    grantQuarterRoundChargesToEligibleAbilities,
+    QUARTER_ROUND_CHARGES_PER_ROUND,
     syncNestedCardAbilityState,
 } from '../abilities/abilityUses';
 import { debugSettingsSnapshot, consumeDebugAdvanceTickRequest } from '../../../debug/debugSettingsStore';
@@ -243,6 +245,8 @@ export class GameEngine implements EngineContext {
     appliedMidRoundRecovery = false;
     /** @internal reset by `engineSerialization.ts` on restore. */
     appliedDotTicks = 0;
+    /** Quarter-round charge grants done this round (0..QUARTER_ROUND_CHARGES_PER_ROUND). @internal reset on restore. */
+    appliedQuarterRoundCharges = 0;
 
     /**
      * Mission playerControl defs and group->player assignments (`npcControl/NpcControlRegistry.ts`).
@@ -812,6 +816,7 @@ export class GameEngine implements EngineContext {
         this.appliedRoundStartRecovery = false;
         this.appliedMidRoundRecovery = false;
         this.appliedDotTicks = 0;
+        this.appliedQuarterRoundCharges = 0;
         clearUnitTileTransitionState();
         this.crowdSpacingManager.clear();
         this.pathfindingManager.clear();
@@ -1528,6 +1533,7 @@ export class GameEngine implements EngineContext {
             this.appliedRoundStartRecovery = false;
             this.appliedMidRoundRecovery = false;
             this.appliedDotTicks = 0;
+            this.appliedQuarterRoundCharges = 0;
         }
     }
 
@@ -1792,7 +1798,8 @@ export class GameEngine implements EngineContext {
 
     /**
      * Round timer milestones (same cadence as UI round progress: 0% and 50%).
-     * Use refills run at round start; all DoT effects tick DOT_TICKS_PER_ROUND times per round.
+     * Use refills run at round start; quarter-round charges at 0/25/50/75%; all DoT effects tick
+     * DOT_TICKS_PER_ROUND times per round.
      */
     private processRoundProgressMilestones(roundTime: number): void {
         const bleedFx = {
@@ -1812,6 +1819,16 @@ export class GameEngine implements EngineContext {
             this.applyItemRoundStartRecoveryCharges();
             runUnitComponentRoundMilestone('round_start', this.buildUnitComponentContext(0));
             this.appliedRoundStartRecovery = true;
+        }
+        const quarter = ROUND_DURATION / QUARTER_ROUND_CHARGES_PER_ROUND;
+        while (
+            this.appliedQuarterRoundCharges < QUARTER_ROUND_CHARGES_PER_ROUND
+            && roundTime >= this.appliedQuarterRoundCharges * quarter
+        ) {
+            for (const unit of this.units) {
+                if (unit.isAlive()) grantQuarterRoundChargesToEligibleAbilities(unit);
+            }
+            this.appliedQuarterRoundCharges++;
         }
         if (!this.appliedMidRoundRecovery && roundTime >= ROUND_DURATION / 2) {
             runUnitComponentRoundMilestone('round_half', this.buildUnitComponentContext(0));
