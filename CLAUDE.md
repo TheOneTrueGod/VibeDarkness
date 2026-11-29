@@ -10,6 +10,8 @@ Tests use **Vitest**, not Jest. Never use `npx jest` — it will fail.
 
 After file create/save/delete, follow **`.cursor/rules/post-change-test-hook.mdc`**: `npm run lint:changed`, then the smallest named Vitest set. Decision tree: **`.cursor/skills/scoped-testing/SKILL.md`**.
 
+**Run only the affected test files, not the whole suite.** Pass the changed test files (and the tests of code you touched) to `npx vitest run --project unit <files…>`. The full unit suite takes many minutes; run it at most once at the end, or when the user asks. Never rerun the full suite just to read a summary line: capture the output once (e.g. filter with `grep -E "Tests|Test Files|×"`) and reuse it.
+
 Scripts:
 
 - **`npm run test`** — unit project
