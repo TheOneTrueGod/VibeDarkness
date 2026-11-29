@@ -32,6 +32,22 @@ export interface SequentialTargetingPreviewCast {
     finalMoveResolved?: boolean;
     /** Set once (first `cast_ended_early` event for this preview cast); the preview then plays forward to a stop point. */
     endedEarly?: { atTick: number; reason: 'interrupted' | 'fizzled' | 'preempted'; source?: KnockbackSource };
+    /**
+     * Set when the playahead froze on a real parallel pause it formed (`OrderPauseController`): for example an
+     * ally's mid-cast decision, a Reaction, or (non-host) a pause that includes another local unit. Nothing can
+     * resume it during the preview, so the preview is stopped for Done there (see {@link isPreviewFrozenAtPause}).
+     */
+    frozenAtPause?: { atTick: number };
+}
+
+/**
+ * True while the preview sits on the parallel pause its playahead froze at (lobby 224DE9: without this, an
+ * ally's Shield of Light break-off left the local preview with no Done, Pass or order). The commit keeps that
+ * pause, and picks the cast has not reached become `missingSelectLabels` (asked for when the real cast gets there).
+ */
+export function isPreviewFrozenAtPause(engine: GameEngine): boolean {
+    const frozen = engine.isSequentialTargetingPreview ? engine.sequentialTargetingPreviewCast?.frozenAtPause : undefined;
+    return frozen != null && engine.waitingForOrders?.atTick === frozen.atTick;
 }
 
 /**
@@ -76,7 +92,8 @@ function isPreviewCastOrderStillPending(
  *
  * Round advance alone does **not** complete the preview (lobby 10EA88): a cast mid-windup
  * can cross a round boundary while SelectTargetDef input is still ahead. Completion follows
- * caster death, cast leave-active, or conditional-cancel pause.
+ * caster death, cast leave-active, conditional-cancel pause, or a freeze at a pause formed during the
+ * playahead ({@link isPreviewFrozenAtPause}).
  */
 export function isITSPreviewComplete(engine: GameEngine): boolean {
     if (!engine.isSequentialTargetingPreview || engine.sequentialTargetingPreviewCast == null) {
@@ -90,6 +107,11 @@ export function isITSPreviewComplete(engine: GameEngine): boolean {
     const { unitId: casterId, abilityId: castAbilityId } = cast;
     const caster = engine.getUnit(casterId);
     if (!caster?.isAlive()) {
+        return true;
+    }
+
+    // Frozen on a pause formed during the playahead: no tick can run until the preview commits.
+    if (isPreviewFrozenAtPause(engine)) {
         return true;
     }
 

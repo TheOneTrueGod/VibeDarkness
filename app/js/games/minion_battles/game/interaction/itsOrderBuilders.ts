@@ -60,10 +60,20 @@ export function applyCollectedMovementToCast(
 }
 
 /**
+ * Write a finalized order's `missingSelectLabels` into the running preview cast a commit keeps, as
+ * `OrderManager` does when it starts a cast from the order. Without it the kept cast reaches the pick with
+ * the preview's empty `targetsByLabel` and stops at a select prompt, instead of the missing-pick pause.
+ */
+export function applyMissingSelectLabelsToCast(active: ActiveAbility, labels: readonly string[] | undefined): void {
+    if (labels && labels.length > 0) active.missingSelectLabels = [...labels];
+}
+
+/**
  * Patch a commit-plane snapshot with the finalized order. Works on a `structuredClone` (the input is
  * never mutated): replaces the caster's order row at `markAtTick` with `realOrder`, and, when the
  * caster in the snapshot still runs the preview cast, fills empty positional `targets` slots from
- * `realOrder.targets` (never overwriting) and writes collected movement. Never writes `targetsByLabel`.
+ * `realOrder.targets` (never overwriting) and writes collected movement and `missingSelectLabels`.
+ * Never writes `targetsByLabel`.
  */
 export function finalizePlaneSnapshot(
     snapshot: SerializedGameState,
@@ -99,6 +109,7 @@ export function finalizePlaneSnapshot(
         for (const [label, payload] of Object.entries(args.movementByLabel ?? {})) {
             applyCollectedMovementToCast(active, label, payload);
         }
+        applyMissingSelectLabelsToCast(active, args.realOrder.missingSelectLabels);
     }
     return patched;
 }

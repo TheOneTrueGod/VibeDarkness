@@ -1,6 +1,6 @@
 {
   "name": "multiplayer-lobby",
-  "version": "1.4.29",
+  "version": "1.4.30",
   "description": "Multiplayer game lobby - frontend",
   "type": "module",
   "scripts": {

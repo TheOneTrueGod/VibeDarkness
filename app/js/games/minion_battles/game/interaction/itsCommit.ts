@@ -3,10 +3,11 @@
 import type { BattleOrder } from '../types';
 import type { BattleSession, SequentialTargetingRewindReason } from '../BattleSession';
 import { getAbility } from '../../abilities/AbilityRegistry';
-import { isPreviewCastConditionalCancelPaused } from './isITSPreviewComplete';
+import { isPreviewCastConditionalCancelPaused, isPreviewFrozenAtPause } from './isITSPreviewComplete';
 import { type ItsActionSource, type ItsLogSnapshot, logItsPreviewEnded } from './itsLobbyLog';
 import {
     type HeldRemoteOrder,
+    applyMissingSelectLabelsToCast,
     buildFinalizedSequentialTargetingOrder,
     finalizePlaneSnapshot,
     isPurePassOrder,
@@ -272,11 +273,11 @@ interface ItsCommitInputs {
 function captureCommitInputs(its: InteractiveTargetingSession, session: BattleSession): ItsCommitInputs {
     const collected = { ...its.collectedTargets };
     const selectLabels = [...its._selectLabels];
-    // The preview cast ended early (interrupt / fizzle / death): commit that timeline, listing
-    // the picks it never reached.
+    // The preview cast ended early (interrupt / fizzle / death) or froze at a pause before reaching every
+    // pick: commit that timeline, listing the picks it never reached.
     const engine = session.getEngine();
     const missingSelectLabels =
-        engine != null && its.getPreviewCastEndedEarly(engine) != null
+        engine != null && (its.getPreviewCastEndedEarly(engine) != null || isPreviewFrozenAtPause(engine))
             ? selectLabels.filter((label) => !(label in collected))
             : [];
     return {
@@ -353,6 +354,10 @@ async function itsCommitInPlace(
 
     const engine = session.getEngine();
     if (!engine) return;
+
+    // The kept cast carries the picks it has not reached yet, exactly as the committed order would start it.
+    const keptCast = engine.getUnit(unitId)?.activeAbilities.find((a) => a.abilityId === abilityId);
+    if (keptCast) applyMissingSelectLabelsToCast(keptCast, realOrder.missingSelectLabels);
 
     const tickAfterPersist = engine.gameTick;
     const pausedAfterPersist = engine.isPaused;

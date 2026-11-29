@@ -126,6 +126,8 @@ During preview, the playahead may drop a parallel order pause that includes anot
 
 **Freeze is not uncertainty:** a non-host preview that **freezes** at a pause including another player stops on a real pause (merge, co-op cancels and `planeId` already applied), so it does not set the assumed-remote-wait flag. The commit is `in_place` and keeps that pause open and paused (`itsCommitInPlace` preserves it the same way as an Entombed / Combo decision). Only **drops** mark the preview as depending on another player.
 
+**A freeze stops the preview for Done:** nothing can resume a frozen preview (remote orders are held and the local player cannot order), so the freeze is a stop point like the end of the cast. Any pause formed during the playahead records `frozenAtPause` on `sequentialTargetingPreviewCast`, and `isITSPreviewComplete` is true while that pause is open (`isPreviewFrozenAtPause`). This covers every freeze: an ally's mid-cast decision (Shield of Light's break-off freezes host and non-host alike), a Reaction, and a non-host pause that includes the local player. Picks the cast has not reached go into the order's `missingSelectLabels`, so the real cast asks for them with a missing-pick pause; a commit that keeps the preview's cast (in-place, or the plane snapshot) writes the same labels onto it (`applyMissingSelectLabelsToCast`). Auto End still needs every pick, so a freeze before a pick waits for Done. History: lobby 224DE9, where an ally's Shield of Light left every long preview with no Done, Pass or order (`itsAllyPausePlane.test.ts`).
+
 **Combo window:** `shouldForceItsCommitAtComboWindow()` is the session-free "a commit now would not be `in_place`" check: an assumed pass or dropped other-player pause, a held remote row, a commit plane (the real timeline stops at that earlier pause first, even when only local units were involved), or a missing-pick drop. Then Done / Auto End commit throw 1 and the follow-up comes on the real pause.
 
 **Removed rule:** non-host "`engine.gameTick` past the mark tick ⇒ rollback-only" no longer exists. A non-host with playahead past the mark and no dropped pause commits `in_place`; with a dropped other-player pause it commits via `plane`.
@@ -181,7 +183,7 @@ The pill in the bottom-centre of the canvas reflects the current state of the pr
 |---|---|---|
 | **Playing** | Green / Play icon | Engine is running the preview animation (no input needed right now) |
 | **Paused** | Amber / Pause icon | Engine is stopped waiting for the player to click a target |
-| **Done** | Sky-blue / Stop icon | Preview complete (`isITSPreviewComplete`); player can Confirm or Replay |
+| **Done** | Sky-blue / Stop icon | Preview complete (`isITSPreviewComplete`, including a freeze at a parallel pause formed during the playahead); player can Confirm or Replay |
 | **Done (ended early)** | Sky-blue / Stop icon | The preview cast was interrupted, fizzled or its caster died; the preview played forward and stopped when the caster could act again, at a frozen parallel pause, on death, or at the frame cap (`getEndedEarlyPreviewStop`) |
 
 Preview completion (`isITSPreviewComplete` in `game/interaction/isITSPreviewComplete.ts`) is true when the preview cast has finished naturally, the round advanced, or the cast entered **conditional cancel** (e.g. Entombed in-wall). While `waitingForTargetInput` is set, completion is false.

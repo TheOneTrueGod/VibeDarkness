@@ -391,6 +391,9 @@ export class OrderPauseController {
             planeId: `${atTick}:${engine.pausePlaneCounter}`,
             ...(teamworkCancelledOwnerIds !== undefined ? { teamworkCancelledOwnerIds } : {}),
         };
+        // A pause formed during an ITS preview is a freeze: the preview stops for Done here (`isPreviewFrozenAtPause`).
+        const previewCast = engine.isSequentialTargetingPreview ? engine.sequentialTargetingPreviewCast : null;
+        if (previewCast != null) previewCast.frozenAtPause = { atTick };
         // Recorded claims that were waiting for this plane (replaying client) join it before anyone sees it.
         engine.state.orderMgr.drainReactionClaimsForPlane(engine.waitingForOrders);
         engine.isPaused = true;
