@@ -36,6 +36,7 @@ import {
     type BattleTimelinePhaseId,
 } from '../../abilities/abilityTimings';
 import { WaitAbility } from '../../abilities/WaitAbility';
+import { getUnitControlState } from '../../game/units/unitControlState';
 import { EXPOSED_BUFF_TYPE } from '../../buffs/ExposedBuff';
 import { getCastElapsed } from '../../game/time/actorClock';
 import { playerKnowsReactions } from '../../game/reactions/playerKnowledge';
@@ -362,6 +363,35 @@ function UnitRailIcon({
             style={{ backgroundColor: playerColor }}
         >
             {(unit.name || playerNameFallback)?.[0]?.toUpperCase() ?? '?'}
+        </div>
+    );
+}
+
+/**
+ * A player unit's track with no cast to show: the time ruler, plus a black controlled bar while it cannot act
+ * (stunned, grabbed, lifted, engine-piloted...), labelled with the reason. See `getUnitControlState`.
+ */
+function IdleTimelineTrack({ unit, engine, windowSeconds }: { unit: Unit | null; engine: GameEngine; windowSeconds: number }) {
+    const control = unit ? getUnitControlState(unit, engine) : null;
+    const widthPct = control
+        ? Math.min(100, Math.max(0, ((control.until - engine.gameTime) / windowSeconds) * 100))
+        : 0;
+    return (
+        <div className={`relative overflow-hidden rounded-md bg-dark-800/80 ${TIMELINE_TRACK_HEIGHT_CLASS}`}>
+            <TimelineTimeRuler windowSeconds={windowSeconds} />
+            {control && (
+                <div className="absolute inset-y-0 left-1 right-1">
+                    <TimelinePhaseSegment
+                        phase="controlled"
+                        leftPercent={0}
+                        widthPercent={widthPct}
+                        label={control.label}
+                        description="Cannot act until this ends."
+                        isHighlighted={false}
+                        onPointerEnter={() => {}}
+                    />
+                </div>
+            )}
         </div>
     );
 }
@@ -884,11 +914,6 @@ function renderPlayerUnitTimelineUnified(
         ability ?? (isWaitLockout ? WaitAbility : null) ?? (showPreview ? previewAbility : null) ?? ghostAbility ?? null;
     const hasTimeline = !!(displayAbility && segments.length > 0 && alive);
 
-    const isControlled = unit.controlled && unit.controlledUntilTime != null && alive;
-    const controlledWidthPct = isControlled
-        ? Math.min(100, Math.max(0, ((unit.controlledUntilTime! - now) / windowSeconds) * 100))
-        : 0;
-
     const track =
         hasTimeline && displayAbility
             ? renderPlayerTimelineTrack(
@@ -904,24 +929,7 @@ function renderPlayerUnitTimelineUnified(
                   setHover,
                   playaheadAbilityId,
               )
-            : (
-                  <div className={`relative overflow-hidden rounded-md bg-dark-800/80 ${TIMELINE_TRACK_HEIGHT_CLASS}`}>
-                      <TimelineTimeRuler windowSeconds={windowSeconds} />
-                      {isControlled && (
-                          <div className="absolute inset-y-0 left-1 right-1">
-                              <TimelinePhaseSegment
-                                  phase="controlled"
-                                  leftPercent={0}
-                                  widthPercent={controlledWidthPct}
-                                  label="Controlled"
-                                  description=""
-                                  isHighlighted={false}
-                                  onPointerEnter={() => {}}
-                              />
-                          </div>
-                      )}
-                  </div>
-              );
+            : <IdleTimelineTrack unit={alive ? unit : null} engine={engine} windowSeconds={windowSeconds} />;
 
     const iconEl = (
         <UnitRailIcon unit={unit} playerColor={player.color} playerNameFallback={player.name} />
@@ -1149,11 +1157,7 @@ function renderPlayerRow(
                   setHover,
                   playaheadAbilityId,
               )
-            : (
-                  <div className={`relative overflow-hidden rounded-md bg-dark-800/80 ${TIMELINE_TRACK_HEIGHT_CLASS}`}>
-                      <TimelineTimeRuler windowSeconds={windowSeconds} />
-                  </div>
-              );
+            : <IdleTimelineTrack unit={unit} engine={engine} windowSeconds={windowSeconds} />;
 
     if (layout === 'rail') {
         return (

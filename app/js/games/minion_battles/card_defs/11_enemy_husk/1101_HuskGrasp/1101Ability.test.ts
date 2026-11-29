@@ -30,6 +30,7 @@ import { isDrawnAboveGrabPartner } from '../../../crowdControl/grab/grabRuntime'
 import { tryApplyGrab } from '../../../crowdControl/grab/tryApplyGrab';
 import { GRAB_CONVERGE_PUFF_EFFECT_TYPE, GRAB_IMMUNITY_TICKS } from '../../../crowdControl/grab/grabTypes';
 import { isCrowdSpacingExempt } from '../../../game/crowdSpacing/shared/crowdSpacingParticipation';
+import { getUnitControlState } from '../../../game/units/unitControlState';
 import {
     HUSK_GRASP_ABILITY_ID,
     HUSK_GRASP_GRAB,
@@ -266,6 +267,30 @@ describe('Husk Grasp grab', () => {
         const larger = smaller === player ? husk : player;
         expect(isDrawnAboveGrabPartner(smaller, engine)).toBe(true);
         expect(isDrawnAboveGrabPartner(larger, engine)).toBe(false);
+        engine.destroy();
+    });
+
+    it('shows both units as controlled on the timeline until the release', () => {
+        const { engine, husk, player } = grabbedPair();
+        const victim = getUnitControlState(player, engine)!;
+        const holder = getUnitControlState(husk, engine)!;
+        expect(victim.label).toBe('Grabbed');
+        expect(holder.label).toBe('Grabbing');
+        expect(holder.until).toBeCloseTo(victim.until);
+        expect(victim.until - engine.gameTime).toBeGreaterThan(0);
+        expect(victim.until - engine.gameTime).toBeLessThanOrEqual(HUSK_GRASP_HOLD_SEC);
+        stepUntil(engine, () => !isGrabbed(player), HUSK_GRASP_HOLD_SEC + 0.5);
+        expect(getUnitControlState(husk, engine)).toBeNull();
+        engine.destroy();
+    });
+
+    it('labels a stunned unit Stunned on the timeline', () => {
+        const engine = setupEngine();
+        const player = addPlayer(engine, centre(HUSK_COL));
+        tryApplyHardCcStun(player, 1, engine.gameTime, engine.roundNumber, engine.eventBus);
+        const state = getUnitControlState(player, engine)!;
+        expect(state.label).toBe('Stunned');
+        expect(state.until - engine.gameTime).toBeGreaterThan(0.5);
         engine.destroy();
     });
 
