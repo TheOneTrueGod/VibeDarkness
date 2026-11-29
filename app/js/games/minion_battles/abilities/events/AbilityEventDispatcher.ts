@@ -12,6 +12,11 @@ import {
  */
 export interface AbilityEventDispatchState {
     ruleTriggerCounts: Record<string, number>;
+    /**
+     * Times each event type has fired in this scope (keyed by `AbilityEventType`), counted before its
+     * rules run. Read by the `everyNthEvent` condition. Optional so older saved states still load.
+     */
+    eventCounts?: Record<string, number>;
 }
 
 export interface AbilityEventDispatcherHandlers<TContext> {
@@ -25,7 +30,7 @@ export interface AbilityEventDispatchResult {
 
 /** Create empty rule trigger counters for a fresh cast. */
 export function createAbilityEventDispatchState(): AbilityEventDispatchState {
-    return { ruleTriggerCounts: {} };
+    return { ruleTriggerCounts: {}, eventCounts: {} };
 }
 
 /**

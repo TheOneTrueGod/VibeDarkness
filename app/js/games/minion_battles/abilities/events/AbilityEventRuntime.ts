@@ -50,6 +50,13 @@ export interface AbilityEventRuntimeContext {
     projectile?: Projectile;
     /** Populated for ON_PROJECTILE_EXPIRED: the unit struck, if the projectile hit one. */
     hitUnit?: Unit;
+    /** Populated for ON_ROCK_BROKEN: the rock tile that just broke. */
+    tile?: { col: number; row: number };
+    /**
+     * Times this event type has fired in the trigger scope, this firing included. Set by
+     * `triggerAbilityEvent`; read by the `everyNthEvent` condition.
+     */
+    eventCount?: number;
     /**
      * Trigger-count scope for events that outlive the cast (e.g. a `ShieldBuff`'s block rules).
      * Omit to count against `activeAbility`'s cast payload.
@@ -85,17 +92,22 @@ export function triggerAbilityEvent(context: AbilityEventRuntimeContext): string
     const rules = context.ability.abilityEvents?.[context.eventType] ?? [];
     if (rules.length === 0) return [];
     const state = getDispatchState(context);
+    state.eventCounts ??= {};
+    const eventCount = (state.eventCounts[context.eventType] ?? 0) + 1;
+    state.eventCounts[context.eventType] = eventCount;
     // Merge ability-level custom handlers with call-site handlers; call-site wins on collision.
-    const mergedContext: AbilityEventRuntimeContext =
-        context.ability.customEffectHandlers
+    const mergedContext: AbilityEventRuntimeContext = {
+        ...context,
+        eventCount,
+        ...(context.ability.customEffectHandlers
             ? {
-                  ...context,
                   customEffectHandlers: {
                       ...(context.ability.customEffectHandlers as Record<string, CustomEffectHandler>),
                       ...context.customEffectHandlers,
                   },
               }
-            : context;
+            : {}),
+    };
     const result = dispatchAbilityEventRules(rules, state, mergedContext, {
         evaluateCondition: evaluateCondition,
         applyEffect: applyEffect,
@@ -168,6 +180,41 @@ export function triggerAbilityEventFromProjectileExpiry(params: {
     });
 }
 
+/**
+ * Fires ON_ROCK_BROKEN on `abilityId`'s most recent cast by `caster`, once per tile in `tiles`, in
+ * order. Terrain strikes made by a cast call this (see `strikeTerrainForCast`).
+ */
+export function triggerAbilityEventFromRockBroken(params: {
+    engine: unknown;
+    caster: Unit;
+    abilityId: string;
+    tiles: readonly { col: number; row: number }[];
+}): void {
+    const eng = params.engine as GameEngineLike;
+    const { caster, abilityId, tiles } = params;
+    if (tiles.length === 0) return;
+    const ability = getAbility(abilityId);
+    if (!ability?.abilityEvents?.[AbilityEventType.ON_ROCK_BROKEN]?.length) return;
+    const activeAbility = findMostRecentActiveAbility(caster, abilityId);
+    const elapsed = activeAbility ? Math.max(0, getCastElapsed(caster, activeAbility, eng)) : 0;
+    // Without a live cast, the tiles of this one strike still share a scope, so `everyNthEvent` counts them.
+    const dispatchState = activeAbility ? undefined : createAbilityEventDispatchState();
+    for (const tile of tiles) {
+        triggerAbilityEvent({
+            engine: eng,
+            caster,
+            ability,
+            activeAbility,
+            targets: activeAbility?.targets ?? [],
+            eventType: AbilityEventType.ON_ROCK_BROKEN,
+            currentTime: elapsed,
+            prevTime: elapsed,
+            tile: { col: tile.col, row: tile.row },
+            dispatchState,
+        });
+    }
+}
+
 function findMostRecentActiveAbility(caster: Unit, abilityId: string): ActiveAbility | undefined {
     const matching = caster.activeAbilities.filter((a) => a.abilityId === abilityId);
     if (matching.length === 0) return undefined;
@@ -229,6 +276,8 @@ function evaluateCondition(condition: AbilityCondition, context: AbilityEventRun
         case 'maxTriggers':
             // Enforced by the dispatcher's trigger cap (see `getMaxTriggers`).
             return true;
+        case 'everyNthEvent':
+            return condition.n > 0 && (context.eventCount ?? 0) > 0 && (context.eventCount ?? 0) % condition.n === 0;
         case 'custom':
             return context.customConditionHandlers?.[condition.conditionId]?.(condition.params, context) ?? false;
         default:

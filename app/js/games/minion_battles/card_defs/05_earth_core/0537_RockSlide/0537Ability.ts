@@ -2,12 +2,12 @@
  * Rock Slide — Earth Core ground ability. The caster rips a rock tile out of the ground within two
  * tiles, picks one of the four tiles next to them, and punches the rock down that line as a fast
  * projectile that damages the first five enemies, knocks every enemy it touches off to the side,
- * and comes to rest as a new rock tile.
+ * and comes to rest as a new rock tile. Each cast costs `ROCK_SLIDE_ROCK_COST` rock.
  *
  * Timeline (seconds):
  *   0.00        pick the rock (interactive select; the shake starts on the windup)
  *   0.00-0.40   windup: caster shakes, chips fly from the rock into the caster
- *   0.40        the rock is destroyed (becomes rubble, caster gains 2 rock); the direction select starts here
+ *   0.40        the rock is destroyed (becomes rubble); the direction select starts here
  *   0.40-0.417  pick the direction (one-tick interactive select, entered on the tick after the gate
  *               tick; chips fly out of the caster)
  *   0.70        the rock projectile appears, held, on the picked tile
@@ -61,7 +61,7 @@ import {
     ROCK_SLIDE_PROJECTILE_RADIUS,
     ROCK_SLIDE_RECHARGE_TURNS,
     ROCK_SLIDE_MAX_USES,
-    ROCK_SLIDE_ROCK_RESOURCE_GAIN,
+    ROCK_SLIDE_ROCK_COST,
 } from '../earthCoreConstants';
 import {
     ROCK_PICK_HITBOX,
@@ -142,13 +142,12 @@ function settleRockOnTile(engine: AbilityEngineContext, tile: TileCoord): void {
     spawnRockSlideSettle(engine, centre.x, centre.y);
 }
 
-/** Step 2: the picked rock becomes rubble at the end of the windup, banking rock for the caster. */
+/** Step 2: the picked rock becomes rubble at the end of the windup (it banks no rock: the cast costs rock). */
 function destroyPickedRock(ctx: CastBehaviourTickContext): void {
     const tile = rockTileOf(ctx.caster, ctx.target);
     const tm = ctx.engine.terrainManager;
     if (!tile || !tm) return;
     if (tm.destroyRock(tile.col, tile.row, ctx.caster.id)) {
-        ctx.caster.getResource('rock')?.add(ROCK_SLIDE_ROCK_RESOURCE_GAIN);
         const c = tileCentre(tile);
         spawnRockSlideBreak(ctx.engine, c.x, c.y);
     }
@@ -320,7 +319,7 @@ export const RockSlideAbility_0537: AbilityStatic = defineAbility({
     id: ABILITY_ID,
     name: 'Rock Slide',
     image: ROCK_SLIDE_IMAGE,
-    resourceCost: null, // TODO: Earth Core resonance cost pending balance pass.
+    resourceCost: { resourceId: 'rock', amount: ROCK_SLIDE_ROCK_COST },
     rechargeTurns: ROCK_SLIDE_RECHARGE_TURNS,
     maxUses: ROCK_SLIDE_MAX_USES,
     prefireTime: ROCK_SLIDE_AIM_START,

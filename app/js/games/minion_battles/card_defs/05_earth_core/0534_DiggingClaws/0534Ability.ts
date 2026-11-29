@@ -1,9 +1,14 @@
 /**
- * Digging Claws – Earth Core card. Wall-penetrating dash that damages rock tiles in transit.
- * Built on `CastBehaviours.Dash` (pass-through-terrain, path-tile hook and a touch hitbox), so no
- * `doCardEffect` or ability note is needed. The cast ends as soon as the dash does (no cooldown). If the dash ends inside a wall, the dash's
- * conditional cancel lets the player chain another Entombed ability; otherwise the shared
- * wall-unstick system (`tickWallUnstick`) pushes the unit out.
+ * Digging Claws – Earth Core card. A dash that bores through rock, breaking every rock tile it enters.
+ * Built on `CastBehaviours.Dash` (bore-through-terrain, path-tile hook and a touch hitbox), so no
+ * `doCardEffect` or ability note is needed. The cast ends as soon as the dash does (no cooldown).
+ *
+ * The dash only bores through rock the caster may affect, so it stops at Brick (without brick access)
+ * and at any other wall, like an ordinary dash. Each rock tile it breaks fires ON_ROCK_BROKEN, whose
+ * rule below banks rock and restores a use of each rock throw.
+ *
+ * If the dash still ends inside a wall (it started in one), the dash's conditional cancel lets the
+ * player chain another Entombed ability; otherwise the shared wall-unstick system pushes the unit out.
  */
 
 import type { AbilityStatic, AbilityStateEntry } from '../../../abilities/Ability';
@@ -12,7 +17,9 @@ import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { FIXED_DT } from '../../../game/gameConstants';
 import { createPixelTargetPreview } from '../../../abilities/previewHelpers';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
-import { strikeTerrain } from '../../../abilities/CastBehaviours/TerrainStrikeBehaviour';
+import { strikeTerrainForCast } from '../../../abilities/CastBehaviours/TerrainStrikeBehaviour';
+import { ROCK_THROW_ABILITY_IDS } from '../../rockThrowFamily';
+import { DIGGING_CLAWS_ROCK_GAIN_PER_TILE, DIGGING_CLAWS_THROW_USES_PER_TILE } from '../earthCoreConstants';
 import { nullHitbox } from '../../../hitboxes';
 import type { ResolvedTarget, ActiveAbility } from '../../../game/types';
 import type { Unit } from '../../../game/units/Unit';
@@ -36,16 +43,18 @@ const DASH_DURATION = 0.4;
 const MAX_DISTANCE = 120; // playtest: -1 tile (was 160)
 const UNIT_DAMAGE = 6;
 export const DIGGING_CLAWS_MAX_TARGETS = 5;
-const ROCK_DAMAGE = 35;
 const KNOCKBACK_TIER = 2;
 
 const TOOLTIP_LINES = [
 	'Dashing attack that deals {{DAMAGE}} damage and knock back up to {{MAX_TARGETS}} enemies you touch',
+	'Breaks through rock. Each rock tile broken grants {{ROCK_GAIN}} rock and restores {{THROW_USES}} use of your rock throws',
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
 	DAMAGE: { kind: 'damage', base: UNIT_DAMAGE },
 	MAX_TARGETS: { kind: 'plain', value: DIGGING_CLAWS_MAX_TARGETS },
+	ROCK_GAIN: { kind: 'plain', value: DIGGING_CLAWS_ROCK_GAIN_PER_TILE },
+	THROW_USES: { kind: 'plain', value: DIGGING_CLAWS_THROW_USES_PER_TILE },
 };
 const AFTERIMAGE_DURATION = 6 / 60;
 
@@ -56,16 +65,18 @@ const DIGGING_CLAWS_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.or
 </svg>`;
 
 /**
- * The dash: a fixed-speed run of `MAX_DISTANCE` that ignores terrain, damages every intact rock tile
- * it enters (once per tile), and hits up to `DIGGING_CLAWS_MAX_TARGETS` enemies it touches, once each.
- * The knockback on each hit is an `abilityEvents` rule below.
+ * The dash: a fixed-speed run of `MAX_DISTANCE` that bores through rock the caster may affect (breaking
+ * each tile as the caster enters it) and stops at any other wall, hitting up to
+ * `DIGGING_CLAWS_MAX_TARGETS` enemies it touches, once each. The knockback on each hit and the
+ * rock-break reward are `abilityEvents` rules below.
  */
 const diggingDash = CastBehaviours.Dash()
 	.withMaxDistance(MAX_DISTANCE)
 	.withConstantSpeed()
-	.withPassThroughTerrain()
+	.withBoreThroughTerrain((ctx, tile) =>
+		ctx.engine.terrainManager?.canSourceAffectRockAt(tile.col, tile.row, ctx.caster.id) ?? false)
 	.withOnPathTile((ctx, tile) => {
-		strikeTerrain(ctx.engine, ctx.caster, [tile], { kind: 'damageRock', amount: ROCK_DAMAGE });
+		strikeTerrainForCast(ctx, [tile], { kind: 'breakRock' });
 	})
 	.addHitbox('caster', { shape: 'circle', range: 'caster' }, {
 		damage: UNIT_DAMAGE,
@@ -119,6 +130,13 @@ export const DiggingClawsAbility: AbilityStatic = {
 		[AbilityEventType.ON_ATTACK_HIT]: [{
 			conditions: [{ type: 'always' }],
 			effects: [{ type: 'applyKnockbackToPrimaryTarget', tier: KNOCKBACK_TIER, sourceAbilityId: CARD_ID }],
+		}],
+		[AbilityEventType.ON_ROCK_BROKEN]: [{
+			conditions: [{ type: 'always' }],
+			effects: [
+				{ type: 'grantResource', resourceId: 'rock', amount: DIGGING_CLAWS_ROCK_GAIN_PER_TILE },
+				{ type: 'restoreUses', abilityIds: ROCK_THROW_ABILITY_IDS, amount: DIGGING_CLAWS_THROW_USES_PER_TILE },
+			],
 		}],
 	},
 

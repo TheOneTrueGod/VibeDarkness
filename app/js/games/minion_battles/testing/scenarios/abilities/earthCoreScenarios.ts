@@ -13,21 +13,18 @@ import {
 } from '../../harness/buildTinyBattleEngine';
 import { createUnitFromSpawnConfig } from '../../../game/units/index';
 import { initializeAbilityRuntimeForUnit } from '../../../abilities/abilityUses';
-import { getAbilityTagsForId } from '../../../abilities/Ability';
-import { computeAbilityModifiersFromResearch } from '../../../../../researchTrees/evaluator';
 import {
     EARTH_TREE_ID,
-    EARTH_NODE_ROCK_SYNERGY_ENTOMBED,
     EARTH_NODE_EARTH_CORE,
     EARTH_NODE_GATHER_STONE,
     EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE,
 } from '../../../../../researchTrees/trees/earth';
 import {
-    EARTH_CORE_STONE_HEALTH,
-    GATHER_STONE_ROCK_DAMAGE,
     GATHER_STONE_ROCK_RESOURCE_PER_TILE,
+    DIGGING_CLAWS_ROCK_GAIN_PER_TILE,
     GATHER_STONE_RUBBLE_DAMAGE,
     ROCK_SLIDE_DAMAGE,
+    ROCK_SLIDE_ROCK_COST,
     STONE_TOMB_STAGE1_DAMAGE,
     STONE_TOMB_ROCK_COST,
 } from '../../../card_defs/05_earth_core/earthCoreConstants';
@@ -179,12 +176,12 @@ export const earthCoreShatterScenario: ScenarioDefinition = {
 // 0530 - Stone Tomb (stage 1: centre damage + centre rock; stage 2: plus damage + outer gravel)
 // ---------------------------------------------------------------------------
 
-/** Stone Tomb costs rock: give the local player a stocked rock resource. */
-function giveStoneTombRock(engine: ReturnType<typeof buildTinyBattleEngine>): void {
+/** Rock-cost abilities (Stone Tomb, Rock Slide): give the local player a rock resource holding `amount`. */
+function giveRock(engine: ReturnType<typeof buildTinyBattleEngine>, amount: number): void {
     const player = engine.getLocalPlayerUnit()!;
     const rock = new Rock();
     player.attachResource(rock, engine.eventBus);
-    rock.add(STONE_TOMB_ROCK_COST);
+    rock.add(amount);
 }
 
 export const earthCoreStoneTombScenario: ScenarioDefinition = {
@@ -200,7 +197,7 @@ export const earthCoreStoneTombScenario: ScenarioDefinition = {
             dummyWorld: DUMMY_POS,
             abilities: ['0530'],
         });
-        giveStoneTombRock(engine);
+        giveRock(engine, STONE_TOMB_ROCK_COST);
         return engine;
     },
     getInitialOrders(engine) {
@@ -249,7 +246,7 @@ export const earthCoreStoneTombCentreEscapeScenario: ScenarioDefinition = {
             dummyWorld: TOMB_ESCAPE_DUMMY_POS,
             abilities: ['0530'],
         });
-        giveStoneTombRock(engine);
+        giveRock(engine, STONE_TOMB_ROCK_COST);
         return engine;
     },
     getInitialOrders(engine) {
@@ -353,6 +350,7 @@ export const earthCoreRockSlideScoursGroundScenario: ScenarioDefinition = {
             dummyWorld: RS_DUMMY_POS,
             abilities: ['0537'],
         });
+        giveRock(engine, ROCK_SLIDE_ROCK_COST);
         return engine;
     },
     getInitialOrders(engine) {
@@ -414,7 +412,7 @@ export const earthCoreStoneTombScoursGroundScenario: ScenarioDefinition = {
             dummyWorld: DUMMY_POS,
             abilities: ['0530'],
         });
-        giveStoneTombRock(engine);
+        giveRock(engine, STONE_TOMB_ROCK_COST);
         return engine;
     },
     getInitialOrders(engine) {
@@ -585,39 +583,81 @@ export const earthCoreStoneyPunchArmourScenario: ScenarioDefinition = {
 };
 
 // ---------------------------------------------------------------------------
-// 0534 â€” Digging Claws: dash through enemy into rock, slingshot out
+// 0534 - Digging Claws: dash through an enemy into a rock wall, breaking the rock it enters
 //
-// Layout: player (col 2) â†' enemy (col 4) â†' large rock block (cols 5-6).
-// Player targets a point inside the rock. Expected behaviour:
-//   1. Enemy takes â‰¥5 damage and is knocked back without landing in the rock.
-//   2. Player penetrates the rock, reaching the target position inside it.
-//   3. Slingshot repels the player back out through the entry (left) side.
-//   4. Player ends in passable terrain to the left of the rock.
+// Layout: player (col 2) -> enemy (col 4) -> large rock block (cols 5-6, rows 2-8).
+// Player targets the centre of the first rock column. Expected behaviour:
+//   1. Enemy takes >=5 damage and is knocked back without landing in the rock.
+//   2. Player bores into the rock, breaking the tile it enters (it becomes Gravel).
+//   3. Player ends on passable ground, and banks rock for the tile it broke.
+//
+// Digging Claws can no longer leave itself inside a wall (it breaks the rock it enters and stops at
+// walls it cannot break), so the conditional-cancel scenarios below start the caster entombed in a
+// Brick tile it has no access to (`buildDiggingClawsEntombedEngine`).
 // ---------------------------------------------------------------------------
 
 const DC_ROCK_START_COL = 5;
-const DC_ROCK_END_COL   = 6; // inclusive — 2 cells wide
+const DC_ROCK_END_COL   = 6; // inclusive - 2 cells wide
 const DC_ROCK_START_ROW = 2;
-const DC_ROCK_END_ROW   = 8; // inclusive — 7 cells tall
-const DC_ROCK_LEFT_X    = DC_ROCK_START_COL * CELL; // x=200, left edge of rock (entry side)
+const DC_ROCK_END_ROW   = 8; // inclusive - 7 cells tall
+export const DC_ROCK_LEFT_X = DC_ROCK_START_COL * CELL; // x=200, left edge of rock (entry side)
 
 const DC_PLAYER_POS = { x: 2 * CELL + CELL / 2, y: 5 * CELL + CELL / 2 }; // (100, 220)
 const DC_ENEMY_POS  = { x: 4 * CELL + CELL / 2, y: 5 * CELL + CELL / 2 }; // (180, 220)
-// Target is the centre of the first rock column — 20 px inside the wall
+// Target is the centre of the first rock column - 20 px inside the wall
 const DC_TARGET_POS = { x: DC_ROCK_START_COL * CELL + CELL / 2, y: 5 * CELL + CELL / 2 }; // (220, 220)
+const DC_TARGET_TILE = { col: DC_ROCK_START_COL, row: 5 };
+
+/** Fills the Digging Claws rock block. */
+function fillDiggingClawsRock(engine: ReturnType<typeof buildTinyBattleEngine>): void {
+    for (let col = DC_ROCK_START_COL; col <= DC_ROCK_END_COL; col++) {
+        for (let row = DC_ROCK_START_ROW; row <= DC_ROCK_END_ROW; row++) {
+            engine.terrainManager!.grid.set(col, row, TerrainType.Rock);
+        }
+    }
+}
+
+/** The Brick tile the entombed caster starts in: the first rock column, middle row. */
+export const DC_ENTOMB_TILE = { col: DC_ROCK_START_COL, row: 5 };
+/** Where the entombed caster starts (the Brick tile's centre). */
+export const DC_ENTOMB_POS = { x: DC_ENTOMB_TILE.col * CELL + CELL / 2, y: DC_ENTOMB_TILE.row * CELL + CELL / 2 };
+/**
+ * A dash target inside the caster's own Brick tile, toward the open side, so the dash ends there
+ * (still entombed) about where a dash that dug in from the left would have stopped.
+ */
+export const DC_ENTOMB_DASH_TARGET = { x: DC_ENTOMB_POS.x - 10, y: DC_ENTOMB_POS.y };
+
+/**
+ * The rock block with its (col 5, row 5) tile turned to Brick, a Digging Claws caster entombed in that
+ * Brick (no access, so it cannot break it), and the dummy just outside the wall. Digging Claws cast at
+ * {@link DC_ENTOMB_DASH_TARGET} ends still inside the Brick, so its conditional cancel pauses. With
+ * `throwRockEntombed`, the caster also has Throw Rock with the Entombed tag (the chain target).
+ */
+export function buildDiggingClawsEntombedEngine(opts: { throwRockEntombed?: boolean } = {}): ReturnType<typeof buildTinyBattleEngine> {
+    const engine = buildTinyBattleEngine({ gridW: 14, gridH: 10, localPlayerId: P, grass: true });
+    fillDiggingClawsRock(engine);
+    engine.terrainManager!.grid.set(DC_ENTOMB_TILE.col, DC_ENTOMB_TILE.row, TerrainType.Brick);
+    const { player } = placePlayerAndDummy(engine, {
+        playerId: P,
+        playerWorld: DC_ENTOMB_POS,
+        dummyWorld: DC_ENEMY_POS,
+        abilities: opts.throwRockEntombed ? ['0534', 'throw_rock'] : ['0534'],
+    });
+    if (opts.throwRockEntombed) player.abilityModifiers = { throw_rock: { addTags: ['Entombed'] } };
+    // Wall-unstick pushes the caster back out the way it would have come in (the wall's open face).
+    player.wallEntryPoint = { x: DC_ROCK_LEFT_X - 1, y: DC_ENTOMB_POS.y };
+    player.attachResource(new Movement(), engine.eventBus);
+    return engine;
+}
 
 export const earthCoreDiggingClawsScenario: ScenarioDefinition = {
     id: 'earth_core_0534_digging_claws',
-    title: 'Digging Claws (0534): dash through enemy into rock, slingshot back out entry side',
+    title: 'Digging Claws (0534): dash through enemy into rock, breaking the rock it enters',
     category: 'ability',
     maxDurationMs: 5000,
     buildEngine() {
         const engine = buildTinyBattleEngine({ gridW: 14, gridH: 10, localPlayerId: P, grass: true });
-        for (let col = DC_ROCK_START_COL; col <= DC_ROCK_END_COL; col++) {
-            for (let row = DC_ROCK_START_ROW; row <= DC_ROCK_END_ROW; row++) {
-                engine.terrainManager!.grid.set(col, row, TerrainType.Rock);
-            }
-        }
+        fillDiggingClawsRock(engine);
         const { player } = placePlayerAndDummy(engine, {
             playerId: P,
             playerWorld: DC_PLAYER_POS,
@@ -625,6 +665,7 @@ export const earthCoreDiggingClawsScenario: ScenarioDefinition = {
             abilities: ['0534'],
         });
         player.attachResource(new Movement(), engine.eventBus);
+        player.attachResource(new Rock(), engine.eventBus);
         return engine;
     },
     getInitialOrders(engine) {
@@ -636,11 +677,13 @@ export const earthCoreDiggingClawsScenario: ScenarioDefinition = {
         const dummy  = engine.getUnit('target_dummy');
         const tm     = engine.terrainManager;
         if (!player || !dummy || !tm) return false;
-        const enemyDamaged       = dummy.maxHp - dummy.hp >= 5;
-        const enemyNotInRock     = tm.isPassable(dummy.x, dummy.y);
-        const playerExitedLeft   = player.x < DC_ROCK_LEFT_X;
-        const playerNotInRock    = tm.isPassable(player.x, player.y);
-        return enemyDamaged && enemyNotInRock && playerExitedLeft && playerNotInRock;
+        const enemyDamaged    = dummy.maxHp - dummy.hp >= 5;
+        const enemyNotInRock  = tm.isPassable(dummy.x, dummy.y);
+        const rockBroken      = tm.getEffectiveTerrainType(DC_TARGET_TILE.col, DC_TARGET_TILE.row) === TerrainType.Gravel;
+        const playerInTheHole = player.x > DC_ROCK_LEFT_X;
+        const playerNotInRock = tm.isPassable(player.x, player.y);
+        const rockBanked      = (player.getResource('rock')?.current ?? 0) >= DIGGING_CLAWS_ROCK_GAIN_PER_TILE;
+        return enemyDamaged && enemyNotInRock && rockBroken && playerInTheHole && playerNotInRock && rockBanked;
     },
     failureMessage(engine) {
         const player = engine.getLocalPlayerUnit();
@@ -648,10 +691,13 @@ export const earthCoreDiggingClawsScenario: ScenarioDefinition = {
         const tm     = engine.terrainManager;
         if (!player || !dummy || !tm) return 'units or terrain missing';
         const parts: string[] = [];
-        if (dummy.maxHp - dummy.hp < 5)      parts.push(`dummy lost ${(dummy.maxHp - dummy.hp).toFixed(0)} hp (expected â‰¥5)`);
+        if (dummy.maxHp - dummy.hp < 5)      parts.push(`dummy lost ${(dummy.maxHp - dummy.hp).toFixed(0)} hp (expected >=5)`);
         if (!tm.isPassable(dummy.x, dummy.y)) parts.push(`dummy stuck in wall at x=${dummy.x.toFixed(0)}`);
-        if (!(player.x < DC_ROCK_LEFT_X))     parts.push(`player at x=${player.x.toFixed(0)}, expected left of rock entry (x<${DC_ROCK_LEFT_X})`);
+        const target = tm.getEffectiveTerrainType(DC_TARGET_TILE.col, DC_TARGET_TILE.row);
+        if (target !== TerrainType.Gravel)   parts.push(`target tile is ${target} (want Gravel)`);
+        if (!(player.x > DC_ROCK_LEFT_X))     parts.push(`player at x=${player.x.toFixed(0)}, expected inside the broken rock (x>${DC_ROCK_LEFT_X})`);
         if (!tm.isPassable(player.x, player.y)) parts.push(`player stuck in wall at x=${player.x.toFixed(0)}`);
+        parts.push(`rock=${player.getResource('rock')?.current ?? '?'} (want >= ${DIGGING_CLAWS_ROCK_GAIN_PER_TILE})`);
         return parts.join('; ');
     },
 };
@@ -660,8 +706,8 @@ export const earthCoreDiggingClawsScenario: ScenarioDefinition = {
 export const diggingClawsRetargetScenarioState = { pauseY: null as number | null };
 
 /**
- * Same rock layout as {@link earthCoreDiggingClawsScenario}, but on conditional cancel the player
- * re-casts Digging Claws upward through the wall instead of continuing into slingshot.
+ * The caster starts entombed in Brick ({@link buildDiggingClawsEntombedEngine}); on conditional cancel
+ * it re-casts Digging Claws upward, boring through the rock above instead of being slingshot out.
  */
 export const earthCoreDiggingClawsRetargetScenario: ScenarioDefinition = {
     id: 'earth_core_0534_digging_claws_retarget',
@@ -670,24 +716,12 @@ export const earthCoreDiggingClawsRetargetScenario: ScenarioDefinition = {
     maxDurationMs: 4000,
     buildEngine() {
         diggingClawsRetargetScenarioState.pauseY = null;
-        const engine = buildTinyBattleEngine({ gridW: 14, gridH: 10, localPlayerId: P, grass: true });
-        for (let col = DC_ROCK_START_COL; col <= DC_ROCK_END_COL; col++) {
-            for (let row = DC_ROCK_START_ROW; row <= DC_ROCK_END_ROW; row++) {
-                engine.terrainManager!.grid.set(col, row, TerrainType.Rock);
-            }
-        }
-        const { player } = placePlayerAndDummy(engine, {
-            playerId: P,
-            playerWorld: DC_PLAYER_POS,
-            dummyWorld: DC_ENEMY_POS,
-            abilities: ['0534'],
-        });
-        player.attachResource(new Movement(), engine.eventBus);
+        const engine = buildDiggingClawsEntombedEngine();
         return engine;
     },
     getInitialOrders(engine) {
         const u = engine.getLocalPlayerUnit()!;
-        return [{ unitId: u.id, abilityId: '0534', targets: [{ type: 'pixel' as const, position: DC_TARGET_POS }] }];
+        return [{ unitId: u.id, abilityId: '0534', targets: [{ type: 'pixel' as const, position: DC_ENTOMB_DASH_TARGET }] }];
     },
     onConditionalCancelPause(engine) {
         const player = engine.getLocalPlayerUnit();
@@ -728,8 +762,9 @@ export const earthCoreDiggingClawsRetargetScenario: ScenarioDefinition = {
 export const diggingClawsThrowRockEntombScenarioState = { cancelFired: false };
 
 /**
- * Dig into rock with Digging Claws, switch to Entombed Throw Rock on conditional cancel,
- * then eject from the wall once Throw Rock enters its cooldown phase.
+ * Entombed in Brick ({@link buildDiggingClawsEntombedEngine}), Digging Claws' conditional cancel
+ * switches to Entombed Throw Rock, then the caster is ejected from the wall once Throw Rock enters its
+ * cooldown phase.
  */
 export const earthCoreDiggingClawsThrowRockEntombScenario: ScenarioDefinition = {
     id: 'earth_core_0534_entomb_chain_throw_rock',
@@ -738,39 +773,12 @@ export const earthCoreDiggingClawsThrowRockEntombScenario: ScenarioDefinition = 
     maxDurationMs: 6000,
     buildEngine() {
         diggingClawsThrowRockEntombScenarioState.cancelFired = false;
-        const researchByPlayer = {
-            [P]: { [EARTH_TREE_ID]: [EARTH_NODE_ROCK_SYNERGY_ENTOMBED] },
-        };
-        const engine = buildTinyBattleEngine({
-            gridW: 14,
-            gridH: 10,
-            localPlayerId: P,
-            grass: true,
-            playerResearchTreesByPlayer: researchByPlayer,
-        });
-        for (let col = DC_ROCK_START_COL; col <= DC_ROCK_END_COL; col++) {
-            for (let row = DC_ROCK_START_ROW; row <= DC_ROCK_END_ROW; row++) {
-                engine.terrainManager!.grid.set(col, row, TerrainType.Rock);
-            }
-        }
-        const { player } = placePlayerAndDummy(engine, {
-            playerId: P,
-            playerWorld: DC_PLAYER_POS,
-            dummyWorld: DC_ENEMY_POS,
-            abilities: ['0534', 'throw_rock'],
-            playerResearchTreesByPlayer: researchByPlayer,
-        });
-        player.abilityModifiers = computeAbilityModifiersFromResearch(
-            researchByPlayer[P],
-            getAbilityTagsForId,
-            player.abilities,
-        );
-        player.attachResource(new Movement(), engine.eventBus);
+        const engine = buildDiggingClawsEntombedEngine({ throwRockEntombed: true });
         return engine;
     },
     getInitialOrders(engine) {
         const u = engine.getLocalPlayerUnit()!;
-        return [{ unitId: u.id, abilityId: '0534', targets: [{ type: 'pixel' as const, position: DC_TARGET_POS }] }];
+        return [{ unitId: u.id, abilityId: '0534', targets: [{ type: 'pixel' as const, position: DC_ENTOMB_DASH_TARGET }] }];
     },
     onConditionalCancelPause(engine) {
         const player = engine.getLocalPlayerUnit();
@@ -985,12 +993,14 @@ const GS_PLAYER_POS = { x: 3 * CELL + CELL / 2, y: 5 * CELL + CELL / 2 }; // (14
 const GS_DUMMY_POS = { x: 4 * CELL + CELL / 2, y: 5 * CELL + CELL / 2 }; // (180, 220)
 const GS_TARGET_POS = { x: 4 * CELL + CELL / 2, y: 5 * CELL + CELL / 2 }; // region center at cell (4,5)
 const GS_ROCK_CELLS: Array<[number, number]> = [[3, 4], [4, 4], [5, 4], [4, 6]];
-/** Each tile loses GATHER_STONE_ROCK_DAMAGE of its full health, at GATHER_STONE_ROCK_RESOURCE_PER_TILE rock per full tile. */
-const GS_EXPECTED_ROCK = GS_ROCK_CELLS.length * (GATHER_STONE_ROCK_DAMAGE / EARTH_CORE_STONE_HEALTH) * GATHER_STONE_ROCK_RESOURCE_PER_TILE;
+/** Every tile breaks (its full health lost), at GATHER_STONE_ROCK_RESOURCE_PER_TILE rock per full tile. */
+const GS_EXPECTED_ROCK = GS_ROCK_CELLS.length * GATHER_STONE_ROCK_RESOURCE_PER_TILE;
 
 export const earthCoreGatherStoneRockHarvestScenario: ScenarioDefinition = {
     id: 'earth_core_0536_gather_stone_rock_harvest',
-    title: 'Gather Stone (0536) banks 1 rock per cracked tile',
+    // The Throw Rock use refund per 2 tiles is covered by 0536Ability.test.ts: round-start recovery
+    // refills every use on a scenario's first tick, so a scenario cannot start with spent throws.
+    title: 'Gather Stone (0536) breaks every rock tile in the patch and banks rock',
     category: 'ability',
     maxDurationMs: 5000,
     buildEngine() {
@@ -1013,11 +1023,19 @@ export const earthCoreGatherStoneRockHarvestScenario: ScenarioDefinition = {
     },
     assertPass(e) {
         const player = e.getLocalPlayerUnit();
-        return Boolean(player && Math.abs((player.getResource('rock')?.current ?? 0) - GS_EXPECTED_ROCK) < 1e-9);
+        const tm = e.terrainManager!;
+        return Boolean(
+            player
+            && Math.abs((player.getResource('rock')?.current ?? 0) - GS_EXPECTED_ROCK) < 1e-9
+            && GS_ROCK_CELLS.every(([col, row]) => tm.getEffectiveTerrainType(col, row) === TerrainType.Gravel),
+        );
     },
     failureMessage(e) {
         const player = e.getLocalPlayerUnit();
-        return `rock resource = ${player?.getResource('rock')?.current ?? '?'}, expected ${GS_EXPECTED_ROCK}`;
+        const tm = e.terrainManager!;
+        const tiles = GS_ROCK_CELLS.map(([col, row]) => tm.getEffectiveTerrainType(col, row)).join(',');
+        return `rock resource = ${player?.getResource('rock')?.current ?? '?'} (want ${GS_EXPECTED_ROCK}); `
+            + `tiles = ${tiles} (want all Gravel)`;
     },
 };
 
@@ -1132,6 +1150,7 @@ export const earthCoreRockSlideScenario: ScenarioDefinition = {
             dummyWorld: RS_DUMMY_POS,
             abilities: ['0537'],
         });
+        giveRock(engine, ROCK_SLIDE_ROCK_COST);
         return engine;
     },
     getInitialOrders(engine) {
@@ -1209,6 +1228,7 @@ export const earthCoreRockSlideLandsOnEnemyScenario: ScenarioDefinition = {
             dummyWorld: RS_LANDING_DUMMY_POS,
             abilities: ['0537'],
         });
+        giveRock(engine, ROCK_SLIDE_ROCK_COST);
         return engine;
     },
     getInitialOrders(engine) {

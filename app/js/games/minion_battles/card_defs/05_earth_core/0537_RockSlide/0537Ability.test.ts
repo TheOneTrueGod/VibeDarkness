@@ -23,7 +23,7 @@ import {
     ROCK_SLIDE_LAUNCH_TIME,
     ROCK_SLIDE_CAST_TIME,
     ROCK_SLIDE_DAMAGE,
-    ROCK_SLIDE_ROCK_RESOURCE_GAIN,
+    ROCK_SLIDE_ROCK_COST,
     ROCK_SLIDE_TRAVEL_TILES,
     ROCK_SLIDE_SLIDE_END_TIME,
 } from '../earthCoreConstants';
@@ -42,6 +42,13 @@ import {
 } from '../../../testing/harness/buildTinyBattleEngine';
 
 const SPAWN_TILE = { col: 4, row: 5 };
+
+/** Rock Slide costs rock: give the local player exactly one cast's worth. */
+function stockRockSlideCost(engine: GameEngine): void {
+    const rock = new Rock();
+    engine.getLocalPlayerUnit()!.attachResource(rock, engine.eventBus);
+    rock.add(ROCK_SLIDE_ROCK_COST);
+}
 
 function setup(): { engine: GameEngine; player: Unit; start: number } {
     const engine = earthCoreRockSlideScenario.buildEngine() as GameEngine;
@@ -129,23 +136,30 @@ describe('Rock Slide (0537) timeline', () => {
         for (const c of circles) expect(c.effectData.stoneCount).toBe(6);
     });
 
-    it('grants the caster rock when the picked rock is destroyed at the end of the windup', () => {
+    it('costs rock to cast and banks none when the picked rock is destroyed', () => {
+        expect(RockSlideAbility_0537.resourceCost).toEqual({ resourceId: 'rock', amount: ROCK_SLIDE_ROCK_COST });
+        // The scenario stocks exactly the cost, so the cast has spent it all.
         const { engine, player, start } = setup();
-        const rock = new Rock();
-        player.attachResource(rock, engine.eventBus);
+        const rock = player.getResource('rock')!;
         const { col, row } = ROCK_SLIDE_SCENARIO_ROCK_TILE;
-
-        stepToElapsed(engine, start, ROCK_SLIDE_AIM_START - 0.05);
-        expect(terrain(engine, col, row)).toBe(TerrainType.Rock);
         expect(rock.current).toBe(0);
 
         stepToElapsed(engine, start, ROCK_SLIDE_AIM_START + 0.05);
         expect(terrain(engine, col, row)).toBe(TerrainType.Gravel);
-        expect(rock.current).toBe(ROCK_SLIDE_ROCK_RESOURCE_GAIN);
-
-        // Granted once, not again later in the cast.
         stepToElapsed(engine, start, ROCK_SLIDE_CAST_TIME + 0.2);
-        expect(rock.current).toBe(ROCK_SLIDE_ROCK_RESOURCE_GAIN);
+        expect(rock.current).toBe(0);
+    });
+
+    it('cannot be cast without enough rock', () => {
+        const engine = earthCoreRockSlideScenario.buildEngine() as GameEngine;
+        const player = engine.getLocalPlayerUnit()!;
+        player.getResource('rock')!.spend(ROCK_SLIDE_ROCK_COST);
+        for (const order of earthCoreRockSlideScenario.getInitialOrders(engine)) {
+            engine.state.orderMgr.applyOrder(order);
+        }
+        engine.stepSimulationFixedTicks(2);
+        expect(player.activeAbilities.some((a) => a.abilityId === '0537')).toBe(false);
+        expect(terrain(engine, ROCK_SLIDE_SCENARIO_ROCK_TILE.col, ROCK_SLIDE_SCENARIO_ROCK_TILE.row)).toBe(TerrainType.Rock);
     });
 
     it('finishes after ~1.7s with the rock landed against the wall and the dummy hit once', () => {
@@ -211,9 +225,10 @@ describe('Rock Slide (0537) interrupts', () => {
         stepToElapsed(engine, start, ROCK_SLIDE_SPAWN_TIME + 0.05);
         expect(liveProjectiles(engine)).toHaveLength(1);
 
-        // The first cast used one use; top it up so the recast is legal.
+        // The first cast used one use and its rock; top both up so the recast is legal.
         const runtime = player.abilityRuntime['0537'];
         if (runtime) runtime.currentUses = Math.max(runtime.currentUses, 1);
+        player.getResource('rock')!.add(ROCK_SLIDE_ROCK_COST);
         executeUnitAbility(player, RockSlideAbility_0537, [], engine);
 
         expect(liveProjectiles(engine)).toHaveLength(0);
@@ -366,6 +381,7 @@ describe('Rock Slide (0537) wall landing', () => {
                 dummyWorld: tileCentre({ col: 1, row: 1 }),
                 abilities: ['0537'],
             });
+            stockRockSlideCost(engine);
             const player = engine.getLocalPlayerUnit()!;
             engine.state.orderMgr.applyOrder({
                 unitId: player.id,
@@ -410,6 +426,7 @@ describe('Rock Slide (0537) water', () => {
             dummyWorld: tileCentre({ col: 1, row: 1 }),
             abilities: ['0537'],
         });
+        stockRockSlideCost(engine);
         const player = engine.getLocalPlayerUnit()!;
         engine.state.orderMgr.applyOrder({
             unitId: player.id,
@@ -503,6 +520,7 @@ describe('Rock Slide (0537) range, damage and recovery tuning', () => {
             dummyWorld: tileCentre({ col: casterTile.col + 3, row: casterTile.row }),
             abilities: ['0537'],
         });
+        stockRockSlideCost(engine);
         const player = engine.getLocalPlayerUnit()!;
         engine.state.orderMgr.applyOrder({
             unitId: player.id,

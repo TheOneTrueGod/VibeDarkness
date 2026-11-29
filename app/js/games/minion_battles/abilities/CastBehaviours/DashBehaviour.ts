@@ -11,6 +11,8 @@
  *
  * Optional extensions (all off by default, so existing dashes are unchanged):
  *  - withPassThroughTerrain(): the dash ignores terrain collision (wall-penetrating dashes).
+ *  - withBoreThroughTerrain(canBore): the dash collides with terrain except tiles `canBore` accepts,
+ *    which the ability clears on entry (Digging Claws breaking rock, but not Brick it cannot affect).
  *  - withOnPathTile(cb): called once per tile the caster's centre enters along the path, so an
  *    ability can react to the ground it crosses (damage rock with `strikeTerrain`, leave a trail).
  *  - withConstantSpeed(): covers `maxDistance` over the window, so a short dash arrives early and
@@ -85,6 +87,8 @@ export class DashBehaviour implements CastBehaviour {
     private _onEndWithoutHit: ((ctx: CastBehaviourTickContext) => void) | null = null;
     /** When true the dash ignores terrain collision (see {@link withPassThroughTerrain}). */
     private _passThroughTerrain: boolean = false;
+    /** Impassable tiles the dash may still enter (see {@link withBoreThroughTerrain}); null = none. */
+    private _canBoreThrough: ((ctx: CastBehaviourSetupContext, tile: TileCoord) => boolean) | null = null;
     /** When true the dash covers `maxDistance` over the window instead of the clamped distance. */
     private _constantSpeed: boolean = false;
     private _onPathTile: ((ctx: CastBehaviourTickContext, tile: TileCoord) => void) | null = null;
@@ -129,6 +133,39 @@ export class DashBehaviour implements CastBehaviour {
     withPassThroughTerrain(enabled = true): this {
         this._passThroughTerrain = enabled;
         return this;
+    }
+
+    /**
+     * Bore through some impassable tiles: the dash collides with terrain as usual, except that a tile
+     * `canBore` accepts counts as open ground. The ability is expected to clear those tiles as the
+     * caster enters them (pair with {@link withOnPathTile}, e.g. Digging Claws breaking rock it can
+     * affect while still stopping at Brick it has no access to). The tile the caster starts in also
+     * counts as open, so a caster already inside a wall can always move out of it. The path is fixed
+     * at setup, from the terrain as it is when the dash starts. Ignored when
+     * {@link withPassThroughTerrain} is on.
+     */
+    withBoreThroughTerrain(canBore: (ctx: CastBehaviourSetupContext, tile: TileCoord) => boolean): this {
+        this._canBoreThrough = canBore;
+        return this;
+    }
+
+    /** Collision options for the dash path: none, plain terrain, or terrain plus bore-through tiles. */
+    private _collisionOptions(ctx: CastBehaviourSetupContext): Parameters<typeof computeForcedDisplacement>[5] {
+        const tm = ctx.engine.terrainManager ?? null;
+        if (this._passThroughTerrain || !tm) return { terrainManager: null, step: this._collisionStep };
+        const canBore = this._canBoreThrough;
+        if (!canBore) return { terrainManager: tm, step: this._collisionStep };
+        // A caster already inside a wall may always dig its way out of the tile it starts in.
+        const start = worldToTile(ctx.caster.x, ctx.caster.y);
+        return {
+            terrainManager: tm,
+            step: this._collisionStep,
+            passable: (x, y) => {
+                if (tm.isPassable(x, y)) return true;
+                const tile = worldToTile(x, y);
+                return (tile.col === start.col && tile.row === start.row) || canBore(ctx, tile);
+            },
+        };
     }
 
     /**
@@ -209,7 +246,7 @@ export class DashBehaviour implements CastBehaviour {
             ctx.caster.x, ctx.caster.y,
             targetX, targetY,
             this._maxDistance,
-            { terrainManager: this._passThroughTerrain ? null : (ctx.engine.terrainManager ?? null), step: this._collisionStep },
+            this._collisionOptions(ctx),
         );
         const endX = ctx.caster.x + dx;
         const endY = ctx.caster.y + dy;

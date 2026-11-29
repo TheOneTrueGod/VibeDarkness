@@ -8,12 +8,6 @@ import { resetGameObjectIdCounter } from './GameObject';
 import { CELL_SIZE } from '../terrain/TerrainGrid';
 import { TerrainType } from '../terrain/TerrainType';
 import { initializeAbilityRuntimeForUnit } from '../abilities/abilityUses';
-import { getAbilityTagsForId } from '../abilities/Ability';
-import { computeAbilityModifiersFromResearch } from '../../../researchTrees/evaluator';
-import {
-    EARTH_TREE_ID,
-    EARTH_NODE_ROCK_SYNERGY_ENTOMBED,
-} from '../../../researchTrees/trees/earth';
 import { getAbility } from '../abilities/AbilityRegistry';
 import {
     AbilityPhase,
@@ -27,8 +21,12 @@ import {
     TINY_BATTLE_PLAYER_ID,
 } from '../testing/harness/buildTinyBattleEngine';
 import { runScenarioHeadless } from '../testing/runner/SimulationRunner';
-import { earthCoreDiggingClawsScenario } from '../testing/scenarios/abilities/earthCoreScenarios';
-import { Movement } from '../resources/Movement';
+import {
+    buildDiggingClawsEntombedEngine,
+    DC_ENTOMB_DASH_TARGET,
+    DC_ROCK_LEFT_X,
+    earthCoreDiggingClawsScenario,
+} from '../testing/scenarios/abilities/earthCoreScenarios';
 
 type EnginePrivatePauseTest = {
     deferredOrderPause: {
@@ -136,25 +134,12 @@ describe('conditional cancel', () => {
 
     it('wait order resumes a paused cast without turn wait lockout', () => {
         resetGameObjectIdCounter(1);
-        const engine = buildTinyBattleEngine({ gridW: 10, gridH: 10, localPlayerId: TINY_BATTLE_PLAYER_ID, grass: true });
-        for (let col = 4; col <= 5; col++) {
-            for (let row = 2; row <= 7; row++) {
-                engine.terrainManager!.grid.set(col, row, TerrainType.Rock);
-            }
-        }
-        placePlayerAndDummy(engine, {
-            playerId: TINY_BATTLE_PLAYER_ID,
-            playerWorld: { x: 2 * CELL_SIZE + CELL_SIZE / 2, y: 5 * CELL_SIZE + CELL_SIZE / 2 },
-            dummyWorld: { x: 4 * CELL_SIZE + CELL_SIZE / 2, y: 5 * CELL_SIZE + CELL_SIZE / 2 },
-            abilities: ['0534'],
-        });
-
+        const engine = buildDiggingClawsEntombedEngine();
         const player = engine.getLocalPlayerUnit()!;
-        player.attachResource(new Movement(), engine.eventBus);
         engine.state.orderMgr.applyOrder({
             unitId: player.id,
             abilityId: '0534',
-            targets: [{ type: 'pixel', position: { x: 5 * CELL_SIZE + CELL_SIZE / 2, y: 5 * CELL_SIZE + CELL_SIZE / 2 } }],
+            targets: [{ type: 'pixel', position: DC_ENTOMB_DASH_TARGET }],
         });
 
         let pausedWithContext = false;
@@ -243,31 +228,13 @@ describe('conditional cancel', () => {
 
     it('re-casting digging claws during conditional cancel dashes toward the new target instead of slingshotting', () => {
         resetGameObjectIdCounter(1);
-        const engine = buildTinyBattleEngine({ gridW: 14, gridH: 10, localPlayerId: TINY_BATTLE_PLAYER_ID, grass: true });
-        const rockStartCol = 5;
-        const rockLeftX = rockStartCol * CELL_SIZE;
-        for (let col = rockStartCol; col <= 6; col++) {
-            for (let row = 2; row <= 8; row++) {
-                engine.terrainManager!.grid.set(col, row, TerrainType.Rock);
-            }
-        }
-        const targetInRock = {
-            x: rockStartCol * CELL_SIZE + CELL_SIZE / 2,
-            y: 5 * CELL_SIZE + CELL_SIZE / 2,
-        };
-        placePlayerAndDummy(engine, {
-            playerId: TINY_BATTLE_PLAYER_ID,
-            playerWorld: { x: 2 * CELL_SIZE + CELL_SIZE / 2, y: 5 * CELL_SIZE + CELL_SIZE / 2 },
-            dummyWorld: { x: 4 * CELL_SIZE + CELL_SIZE / 2, y: 5 * CELL_SIZE + CELL_SIZE / 2 },
-            abilities: ['0534'],
-        });
-
+        const engine = buildDiggingClawsEntombedEngine();
+        const rockLeftX = DC_ROCK_LEFT_X;
         const player = engine.getLocalPlayerUnit()!;
-        player.attachResource(new Movement(), engine.eventBus);
         engine.state.orderMgr.applyOrder({
             unitId: player.id,
             abilityId: '0534',
-            targets: [{ type: 'pixel', position: targetInRock }],
+            targets: [{ type: 'pixel', position: DC_ENTOMB_DASH_TARGET }],
         });
 
         let pauseY: number | null = null;
@@ -311,45 +278,13 @@ describe('conditional cancel', () => {
 
     it('Entomb Chain (Digging Claws & Throw Rock) ejects from rock during throw rock cooldown', () => {
         resetGameObjectIdCounter(1);
-        const researchByPlayer = {
-            [TINY_BATTLE_PLAYER_ID]: { [EARTH_TREE_ID]: [EARTH_NODE_ROCK_SYNERGY_ENTOMBED] },
-        };
-        const engine = buildTinyBattleEngine({
-            gridW: 14,
-            gridH: 10,
-            localPlayerId: TINY_BATTLE_PLAYER_ID,
-            grass: true,
-            playerResearchTreesByPlayer: researchByPlayer,
-        });
-        const rockStartCol = 5;
-        const targetInRock = {
-            x: rockStartCol * CELL_SIZE + CELL_SIZE / 2,
-            y: 5 * CELL_SIZE + CELL_SIZE / 2,
-        };
-        for (let col = rockStartCol; col <= 6; col++) {
-            for (let row = 2; row <= 8; row++) {
-                engine.terrainManager!.grid.set(col, row, TerrainType.Rock);
-            }
-        }
-        const { dummy } = placePlayerAndDummy(engine, {
-            playerId: TINY_BATTLE_PLAYER_ID,
-            playerWorld: { x: 2 * CELL_SIZE + CELL_SIZE / 2, y: 5 * CELL_SIZE + CELL_SIZE / 2 },
-            dummyWorld: { x: 4 * CELL_SIZE + CELL_SIZE / 2, y: 5 * CELL_SIZE + CELL_SIZE / 2 },
-            abilities: ['0534', 'throw_rock'],
-            playerResearchTreesByPlayer: researchByPlayer,
-        });
+        const engine = buildDiggingClawsEntombedEngine({ throwRockEntombed: true });
         const player = engine.getLocalPlayerUnit()!;
-        player.abilityModifiers = computeAbilityModifiersFromResearch(
-            researchByPlayer[TINY_BATTLE_PLAYER_ID],
-            getAbilityTagsForId,
-            player.abilities,
-        );
-        player.attachResource(new Movement(), engine.eventBus);
-
+        const dummy = engine.getUnit('target_dummy')!;
         engine.state.orderMgr.applyOrder({
             unitId: player.id,
             abilityId: '0534',
-            targets: [{ type: 'pixel', position: targetInRock }],
+            targets: [{ type: 'pixel', position: DC_ENTOMB_DASH_TARGET }],
         });
 
         let throwRockSubmitted = false;
@@ -525,45 +460,13 @@ describe('conditional cancel', () => {
 
     it('after slingshot ejects player, game pauses for player orders', () => {
         resetGameObjectIdCounter(1);
-        const researchByPlayer = {
-            [TINY_BATTLE_PLAYER_ID]: { [EARTH_TREE_ID]: [EARTH_NODE_ROCK_SYNERGY_ENTOMBED] },
-        };
-        const engine = buildTinyBattleEngine({
-            gridW: 14,
-            gridH: 10,
-            localPlayerId: TINY_BATTLE_PLAYER_ID,
-            grass: true,
-            playerResearchTreesByPlayer: researchByPlayer,
-        });
-        const rockStartCol = 5;
-        const targetInRock = {
-            x: rockStartCol * CELL_SIZE + CELL_SIZE / 2,
-            y: 5 * CELL_SIZE + CELL_SIZE / 2,
-        };
-        for (let col = rockStartCol; col <= 6; col++) {
-            for (let row = 2; row <= 8; row++) {
-                engine.terrainManager!.grid.set(col, row, TerrainType.Rock);
-            }
-        }
-        const { dummy } = placePlayerAndDummy(engine, {
-            playerId: TINY_BATTLE_PLAYER_ID,
-            playerWorld: { x: 2 * CELL_SIZE + CELL_SIZE / 2, y: 5 * CELL_SIZE + CELL_SIZE / 2 },
-            dummyWorld: { x: 4 * CELL_SIZE + CELL_SIZE / 2, y: 5 * CELL_SIZE + CELL_SIZE / 2 },
-            abilities: ['0534', 'throw_rock'],
-            playerResearchTreesByPlayer: researchByPlayer,
-        });
+        const engine = buildDiggingClawsEntombedEngine({ throwRockEntombed: true });
         const player = engine.getLocalPlayerUnit()!;
-        player.abilityModifiers = computeAbilityModifiersFromResearch(
-            researchByPlayer[TINY_BATTLE_PLAYER_ID],
-            getAbilityTagsForId,
-            player.abilities,
-        );
-        player.attachResource(new Movement(), engine.eventBus);
-
+        const dummy = engine.getUnit('target_dummy')!;
         engine.state.orderMgr.applyOrder({
             unitId: player.id,
             abilityId: '0534',
-            targets: [{ type: 'pixel', position: targetInRock }],
+            targets: [{ type: 'pixel', position: DC_ENTOMB_DASH_TARGET }],
         });
 
         // Step until conditional cancel pause fires and submit throw_rock
@@ -610,45 +513,13 @@ describe('conditional cancel', () => {
 
     it('queueOrder path (applyRemoteOrders) cancels digging claws before throw rock runs', () => {
         resetGameObjectIdCounter(1);
-        const researchByPlayer = {
-            [TINY_BATTLE_PLAYER_ID]: { [EARTH_TREE_ID]: [EARTH_NODE_ROCK_SYNERGY_ENTOMBED] },
-        };
-        const engine = buildTinyBattleEngine({
-            gridW: 14,
-            gridH: 10,
-            localPlayerId: TINY_BATTLE_PLAYER_ID,
-            grass: true,
-            playerResearchTreesByPlayer: researchByPlayer,
-        });
-        const rockStartCol = 5;
-        const targetInRock = {
-            x: rockStartCol * CELL_SIZE + CELL_SIZE / 2,
-            y: 5 * CELL_SIZE + CELL_SIZE / 2,
-        };
-        for (let col = rockStartCol; col <= 6; col++) {
-            for (let row = 2; row <= 8; row++) {
-                engine.terrainManager!.grid.set(col, row, TerrainType.Rock);
-            }
-        }
-        const { dummy } = placePlayerAndDummy(engine, {
-            playerId: TINY_BATTLE_PLAYER_ID,
-            playerWorld: { x: 2 * CELL_SIZE + CELL_SIZE / 2, y: 5 * CELL_SIZE + CELL_SIZE / 2 },
-            dummyWorld: { x: 4 * CELL_SIZE + CELL_SIZE / 2, y: 5 * CELL_SIZE + CELL_SIZE / 2 },
-            abilities: ['0534', 'throw_rock'],
-            playerResearchTreesByPlayer: researchByPlayer,
-        });
+        const engine = buildDiggingClawsEntombedEngine({ throwRockEntombed: true });
         const player = engine.getLocalPlayerUnit()!;
-        player.abilityModifiers = computeAbilityModifiersFromResearch(
-            researchByPlayer[TINY_BATTLE_PLAYER_ID],
-            getAbilityTagsForId,
-            player.abilities,
-        );
-        player.attachResource(new Movement(), engine.eventBus);
-
+        const dummy = engine.getUnit('target_dummy')!;
         engine.state.orderMgr.applyOrder({
             unitId: player.id,
             abilityId: '0534',
-            targets: [{ type: 'pixel', position: targetInRock }],
+            targets: [{ type: 'pixel', position: DC_ENTOMB_DASH_TARGET }],
         });
 
         let pauseAtTick: number | null = null;

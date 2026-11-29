@@ -3044,17 +3044,25 @@ describe('interactive sequential targeting — conditional cancel stop point', (
                 engine.terrainManager!.grid.set(col, row, TerrainType.Rock);
             }
         }
-        const playerX = 2 * CELL_SIZE + CELL_SIZE / 2;
+        // Digging Claws breaks the rock it enters, so it ends inside a wall only when it starts in one it
+        // cannot break: the caster stands in a Brick tile (no brick access) set into the rock block.
+        engine.terrainManager!.grid.set(DC_ROCK_START_COL, 5, TerrainType.Brick);
+        const playerX = DC_ROCK_START_COL * CELL_SIZE + CELL_SIZE / 2;
         const playerY = 5 * CELL_SIZE + CELL_SIZE / 2;
         const player = spawnTinyPlayerUnit(engine, {
             playerId: TINY_BATTLE_PLAYER_ID,
-            x: playerX,
+            x: 2 * CELL_SIZE + CELL_SIZE / 2,
             y: playerY,
             abilities: [DIGGING_CLAWS_ABILITY_ID],
         });
         player.attachResource(new Movement(), engine.eventBus);
+        // Run to the first order pause in the open, then entomb the caster: wall-unstick would push a
+        // unit that starts in the wall out before it could act.
+        stepUntil(engine, () => engine.waitingForOrders != null);
+        player.x = playerX;
+        player.y = playerY;
         const targetInRock = {
-            x: DC_ROCK_START_COL * CELL_SIZE + CELL_SIZE / 2,
+            x: DC_ROCK_START_COL * CELL_SIZE + CELL_SIZE / 2 - 10,
             y: playerY,
         };
         return { engine, player, targetInRock };
@@ -3120,20 +3128,26 @@ describe('interactive sequential targeting — conditional cancel stop point', (
                 engine.terrainManager!.grid.set(col, row, TerrainType.Rock);
             }
         }
+        // Digging Claws breaks the rock it enters, so it ends inside a wall only when it starts in one it
+        // cannot break: the caster stands in a Brick tile (no brick access) set into the rock block.
+        engine.terrainManager!.grid.set(DC_ROCK_START_COL, 5, TerrainType.Brick);
 
         const player = engine.getLocalPlayerUnit()!;
-        const playerX = 2 * CELL_SIZE + CELL_SIZE / 2;
+        const playerX = DC_ROCK_START_COL * CELL_SIZE + CELL_SIZE / 2;
         const playerY = 5 * CELL_SIZE + CELL_SIZE / 2;
-        player.x = playerX;
+        player.x = 2 * CELL_SIZE + CELL_SIZE / 2;
         player.y = playerY;
         player.abilities = [DIGGING_CLAWS_ABILITY_ID];
         initializeAbilityRuntimeForUnit(player);
         player.attachResource(new Movement(), engine.eventBus);
 
         stepUntil(engine, () => engine.waitingForOrders != null);
+        // Entomb the caster only now: wall-unstick would push a unit that starts in the wall out.
+        player.x = playerX;
+        player.y = playerY;
 
         const targetInRock = {
-            x: DC_ROCK_START_COL * CELL_SIZE + CELL_SIZE / 2,
+            x: DC_ROCK_START_COL * CELL_SIZE + CELL_SIZE / 2 - 10,
             y: playerY,
         };
         const its = session.interactiveTargeting;

@@ -13,5 +13,6 @@ export {
     triggerAbilityEvent,
     triggerAbilityEventFromAttack,
     triggerAbilityEventFromProjectileExpiry,
+    triggerAbilityEventFromRockBroken,
     type AbilityEventRuntimeContext,
 } from './AbilityEventRuntime';

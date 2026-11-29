@@ -3,12 +3,8 @@ import { canResearchNode, getResearchNodePurchaseCost } from './evaluator';
 import {
     earthTree,
     EARTH_NODE_ROCK_SYNERGY_DAMAGE,
-    EARTH_NODE_ROCK_SYNERGY_ENTOMBED,
     EARTH_NODE_RAPID_THROW,
     EARTH_NODE_EARTH_ATTUNED,
-    EARTH_BURIED_ARSENAL_ATTUNEMENT_COST,
-    EARTH_BURIED_ARSENAL_VIGOR_COST,
-    EARTH_BURIED_ARSENAL_METAL_COST,
     EARTH_STONE_SYNERGY_ATTUNEMENT_COST,
     EARTH_STONE_SYNERGY_VIGOR_COST,
     EARTH_STONE_SYNERGY_METAL_COST,
@@ -27,12 +23,6 @@ const STONE_SYNERGY_COST = {
     attunement: EARTH_STONE_SYNERGY_ATTUNEMENT_COST,
     vigor: EARTH_STONE_SYNERGY_VIGOR_COST,
     metal: EARTH_STONE_SYNERGY_METAL_COST,
-};
-
-const BURIED_ARSENAL_COST = {
-    attunement: EARTH_BURIED_ARSENAL_ATTUNEMENT_COST,
-    vigor: EARTH_BURIED_ARSENAL_VIGOR_COST,
-    metal: EARTH_BURIED_ARSENAL_METAL_COST,
 };
 
 const RAPID_THROW_COST = {
@@ -68,11 +58,6 @@ describe('earth tree campaign costs', () => {
             vigor: EARTH_STONE_SYNERGY_VIGOR_COST * 2,
             metal: EARTH_STONE_SYNERGY_METAL_COST * 2,
         });
-    });
-
-    it('Buried Arsenal costs a flat attunement/vigor/metal mix', () => {
-        const node = earthTree.nodes.find((n) => n.id === EARTH_NODE_ROCK_SYNERGY_ENTOMBED)!;
-        expect(getResearchNodePurchaseCost(node, 0)).toEqual(BURIED_ARSENAL_COST);
     });
 
     it('Rapid Throw costs the same mix each rank', () => {

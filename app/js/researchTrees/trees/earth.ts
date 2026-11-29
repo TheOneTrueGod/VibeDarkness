@@ -2,7 +2,10 @@ import { MISSION_REWARD_REQUIREMENT, type ResearchTreeDef } from '../types';
 import { CORE_ITEM_IDS } from '../../games/minion_battles/character_defs/items';
 import { RESEARCH_TREE_ICON_EARTH } from '../researchTreeChrome';
 import {
+    DIGGING_CLAWS_ROCK_GAIN_PER_TILE,
+    DIGGING_CLAWS_THROW_USES_PER_TILE,
     EARTH_CORE_MISSION_START_ROCK_AMOUNT,
+    GATHER_STONE_TILES_PER_THROW_REFUND,
     STONE_TOMB_STAGE1_DAMAGE,
     STONE_TOMB_STAGE2_DAMAGE,
 } from '../../games/minion_battles/card_defs/05_earth_core/earthCoreConstants';
@@ -11,7 +14,6 @@ export const EARTH_TREE_ID = 'earth';
 export const EARTH_NODE_EARTH_CORE = 'earth_core';
 export const EARTH_NODE_DIGGING_CLAWS = 'digging_claws';
 export const EARTH_NODE_ROCK_SYNERGY_DAMAGE = 'earth_rock_damage';
-export const EARTH_NODE_ROCK_SYNERGY_ENTOMBED = 'earth_rock_entombed';
 export const EARTH_NODE_RAPID_THROW = 'rapid_throw';
 export const EARTH_NODE_EARTH_ATTUNED = 'earth_attuned';
 export const EARTH_NODE_GATHER_STONE = 'earth_gather_stone';
@@ -35,10 +37,6 @@ export const EARTH_DIGGING_CLAWS_METAL_COST = 7;
 export const EARTH_STONE_SYNERGY_ATTUNEMENT_COST = 10;
 export const EARTH_STONE_SYNERGY_VIGOR_COST = 5;
 export const EARTH_STONE_SYNERGY_METAL_COST = 11;
-
-export const EARTH_BURIED_ARSENAL_ATTUNEMENT_COST = 10;
-export const EARTH_BURIED_ARSENAL_VIGOR_COST = 5;
-export const EARTH_BURIED_ARSENAL_METAL_COST = 11;
 
 export const EARTH_RAPID_THROW_ATTUNEMENT_COST = 11;
 export const EARTH_RAPID_THROW_VIGOR_COST = 5;
@@ -102,7 +100,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_DIGGING_CLAWS,
             title: 'Digging Claws',
-            description: 'Your claws grow sharp enough to carve through stone. Dash through walls, damaging rock tiles in transit.',
+            description: `Your claws grow sharp enough to carve through stone. Dash through rock, breaking it; each rock tile broken grants {${DIGGING_CLAWS_ROCK_GAIN_PER_TILE}} rock and restores {${DIGGING_CLAWS_THROW_USES_PER_TILE}} use of your rock throws.`,
             order: 6,
             tier: 11,
             position: { x: 370, y: 90 },
@@ -142,31 +140,6 @@ export const earthTree: ResearchTreeDef = {
                     abilitySpecification: { type: 'tag', tag: 'RockThrow' },
                     damageFlat: 4,
                     explosionDamageFlat: 2,
-                },
-            ],
-            modifiesAbility: { from: 'throw_rock', to: 'throw_rock' },
-        },
-        {
-            id: EARTH_NODE_ROCK_SYNERGY_ENTOMBED,
-            title: 'Buried Arsenal',
-            disabled: true,
-            description: 'Your rock throw abilities gain {Entombed}.',
-            order: 8,
-            tier: 13,
-            position: { x: 370, y: 280 },
-            prereqNodeIds: [EARTH_NODE_EARTH_CORE],
-            exclusiveWithNodeIds: [],
-            requirements: [{ type: 'anyResearched', treeId: EARTH_TREE_ID, nodeIds: [EARTH_NODE_EARTH_CORE] }],
-            cost: {
-                attunement: EARTH_BURIED_ARSENAL_ATTUNEMENT_COST,
-                vigor: EARTH_BURIED_ARSENAL_VIGOR_COST,
-                metal: EARTH_BURIED_ARSENAL_METAL_COST,
-            },
-            effects: [],
-            abilityResearchModifiers: [
-                {
-                    abilitySpecification: { type: 'tag', tag: 'RockThrow' },
-                    addTags: ['Entombed'],
                 },
             ],
             modifiesAbility: { from: 'throw_rock', to: 'throw_rock' },
@@ -227,7 +200,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_GATHER_STONE,
             title: 'Gather Stone',
-            description: 'Crack open a 3x3 patch of ground within 2 tiles, shattering intact rock into stockpiled pebbles ({1} rock per tile).',
+            description: `Shatter every rock tile in a 3x3 patch of ground within 2 tiles into stockpiled pebbles. Every {${GATHER_STONE_TILES_PER_THROW_REFUND}} tiles broken restore {1} use of your rock throws.`,
             flavorText: 'Take what the mountain already broke for you.',
             order: 11,
             tier: 13,

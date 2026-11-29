@@ -41,18 +41,24 @@ export const EARTH_CORE_STONE_DAMAGE_PER_INSTANCE = 20;
 export const EARTH_CORE_MISSION_START_ROCK_AMOUNT = 6;
 
 // ---------------------------------------------------------------------------
+// Digging Claws (0534)
+// ---------------------------------------------------------------------------
+
+/** Rock resource granted for each rock tile Digging Claws breaks. */
+export const DIGGING_CLAWS_ROCK_GAIN_PER_TILE = 1;
+
+/** Uses of each rock throw restored for each rock tile Digging Claws breaks. */
+export const DIGGING_CLAWS_THROW_USES_PER_TILE = 1;
+
+// ---------------------------------------------------------------------------
 // Gather Stone (0536)
 // ---------------------------------------------------------------------------
 
-/**
- * Durability dealt to each intact rock tile in Gather Stone's area.
- * HARDCODED at half of EARTH_CORE_STONE_HEALTH (100) and frozen here on purpose:
- * stone-health tuning must not silently rescale Gather Stone's harvest.
- */
-export const GATHER_STONE_ROCK_DAMAGE = 50;
-
-/** Rock resource granted per rock tile's full durability Gather Stone removes (two half-damaged tiles = one tile). */
+/** Rock resource granted per rock tile's full durability Gather Stone removes (a half-cracked tile counts half). */
 export const GATHER_STONE_ROCK_RESOURCE_PER_TILE = 0.5;
+
+/** Gather Stone restores one use of each rock throw for every this many rock tiles it breaks in a cast. */
+export const GATHER_STONE_TILES_PER_THROW_REFUND = 2;
 
 /** Research node 2: flat damage to an enemy standing on a rubble tile in the area. */
 export const GATHER_STONE_RUBBLE_DAMAGE = 6;
@@ -204,8 +210,8 @@ export const ROCK_SLIDE_TRAVEL_TILES = 5;
 export const ROCK_SLIDE_PROJECTILE_SPEED = 270;
 export const ROCK_SLIDE_PROJECTILE_RADIUS = 18;
 
-/** Rock resource granted when Rock Slide destroys the picked rock (end of the windup). */
-export const ROCK_SLIDE_ROCK_RESOURCE_GAIN = 2;
+/** Rock resource spent per Rock Slide cast. */
+export const ROCK_SLIDE_ROCK_COST = 1;
 
 /** Uses of Rock Slide per round. */
 export const ROCK_SLIDE_MAX_USES = 2;

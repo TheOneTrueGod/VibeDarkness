@@ -9,6 +9,11 @@
  *    caster) and Gather Stone (a tile patch).
  *  - `consumeRock(radiusTiles)`: destroys the single intact rock nearest the area's first tile
  *    within `radiusTiles` (`TerrainManager.consumeRockInRadius`). Used by Shatter.
+ *  - `breakRock()`: every intact rock tile in the area takes enough damage to break, whatever its
+ *    durability (`TerrainManager.destroyRock`). Used by Gather Stone and Digging Claws.
+ *
+ * Every rock tile a strike breaks (any effect) fires `ON_ROCK_BROKEN` on the cast's ability, so an
+ * ability rewards breaking rock declaratively in `abilityEvents` (see `strikeTerrainForCast`).
  *
  * The area comes from `atPoint(resolver)` (the tile containing the point) or `atTiles(resolver)`
  * (an explicit tile list, e.g. `TileAreaHitboxSpec.resolveCells`). With neither, it is the tile at
@@ -29,6 +34,7 @@ import type { CastBehaviour, CastBehaviourTickContext } from '../castBehaviourTy
 import type { AbilityEngineContext } from '../AbilityEngineContext';
 import { resolveTargetToPoint } from '../targeting';
 import type { TileCoord } from '../tileAreaHelpers';
+import { triggerAbilityEventFromRockBroken } from '../events';
 
 export type TerrainStrikeEffect =
     | {
@@ -40,6 +46,9 @@ export type TerrainStrikeEffect =
         kind: 'consumeRock';
         /** Tile radius around the area's first tile to search for the rock to destroy. */
         radiusTiles: number;
+    }
+    | {
+        kind: 'breakRock';
     };
 
 /**
@@ -67,17 +76,19 @@ export function strikeTerrainDetailed(
     caster: Pick<Unit, 'id'>,
     tiles: readonly TileCoord[],
     effect: TerrainStrikeEffect,
-): { struck: TileCoord[]; rockDamaged: number } {
+): { struck: TileCoord[]; rockDamaged: number; broken: TileCoord[] } {
     const tm = engine.terrainManager;
-    if (!tm || tiles.length === 0) return { struck: [], rockDamaged: 0 };
+    if (!tm || tiles.length === 0) return { struck: [], rockDamaged: 0, broken: [] };
 
     if (effect.kind === 'consumeRock') {
         const centre = tiles[0]!;
         const destroyed = tm.consumeRockInRadius(centre.col, centre.row, effect.radiusTiles, caster.id);
-        if (!destroyed) return { struck: [], rockDamaged: 0 };
+        if (!destroyed) return { struck: [], rockDamaged: 0, broken: [] };
+        const tile = { col: destroyed.col, row: destroyed.row };
         return {
-            struck: [{ col: destroyed.col, row: destroyed.row }],
+            struck: [tile],
             rockDamaged: destroyed.maxHealth > 0 ? destroyed.previousHealth / destroyed.maxHealth : 1,
+            broken: [{ ...tile }],
         };
     }
 
@@ -85,17 +96,42 @@ export function strikeTerrainDetailed(
     // or the rock is destroyed, so its return value cannot say whether a tile was struck. The check is
     // false out of bounds (edge-of-map voids never count) and on gated variants (Brick) without access.
     const struck: TileCoord[] = [];
+    const broken: TileCoord[] = [];
     let rockDamaged = 0;
     for (const tile of tiles) {
         if (!tm.canSourceAffectRockAt(tile.col, tile.row, caster.id)) continue;
         const before = tm.getRockHealth(tile.col, tile.row);
         const maxHealth = tm.getRockMaxHealth(tile.col, tile.row);
-        tm.damageRock(tile.col, tile.row, effect.amount, caster.id);
+        if (effect.kind === 'breakRock') tm.destroyRock(tile.col, tile.row, caster.id);
+        else tm.damageRock(tile.col, tile.row, effect.amount, caster.id);
         const lost = before - tm.getRockHealth(tile.col, tile.row);
         if (maxHealth > 0) rockDamaged += lost / maxHealth;
         struck.push({ col: tile.col, row: tile.row });
+        if (!tm.isIntactRockAt(tile.col, tile.row)) broken.push({ col: tile.col, row: tile.row });
     }
-    return { struck, rockDamaged };
+    return { struck, rockDamaged, broken };
+}
+
+/**
+ * {@link strikeTerrainDetailed} made by a cast: also fires `ON_ROCK_BROKEN` on `ctx.abilityId` once
+ * per broken tile, so the ability's `abilityEvents` can reward it. Use this, not `strikeTerrain`,
+ * from cast hooks (CastBehaviours, `DashBehaviour.withOnPathTile`).
+ */
+export function strikeTerrainForCast(
+    ctx: Pick<CastBehaviourTickContext, 'engine' | 'caster' | 'abilityId'>,
+    tiles: readonly TileCoord[],
+    effect: TerrainStrikeEffect,
+): { struck: TileCoord[]; rockDamaged: number; broken: TileCoord[] } {
+    const result = strikeTerrainDetailed(ctx.engine, ctx.caster, tiles, effect);
+    if (result.broken.length > 0) {
+        triggerAbilityEventFromRockBroken({
+            engine: ctx.engine,
+            caster: ctx.caster,
+            abilityId: ctx.abilityId,
+            tiles: result.broken,
+        });
+    }
+    return result;
 }
 
 export class TerrainStrikeBehaviour implements CastBehaviour {
@@ -127,6 +163,12 @@ export class TerrainStrikeBehaviour implements CastBehaviour {
         return this;
     }
 
+    /** Every intact rock tile in the area breaks outright, whatever its durability. */
+    breakRock(): this {
+        this._effect = { kind: 'breakRock' };
+        return this;
+    }
+
     /** Destroy the single nearest intact rock within `radiusTiles` of the area's first tile. */
     consumeRock(radiusTiles: number): this {
         this._effect = { kind: 'consumeRock', radiusTiles };
@@ -151,7 +193,7 @@ export class TerrainStrikeBehaviour implements CastBehaviour {
     onTick(ctx: CastBehaviourTickContext): void {
         if (this._at === 'end' ? !ctx.isLastTick : !ctx.isFirstTick) return;
         const tiles = this._resolveTiles ? this._resolveTiles(ctx) : this.defaultTiles(ctx);
-        const { struck, rockDamaged } = strikeTerrainDetailed(ctx.engine, ctx.caster, tiles, this._effect);
+        const { struck, rockDamaged } = strikeTerrainForCast(ctx, tiles, this._effect);
         if (struck.length > 0) this._onStruck?.(ctx, struck, rockDamaged);
     }
 

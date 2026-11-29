@@ -18,10 +18,10 @@ import {
     EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE,
 } from '../../../../../researchTrees/trees/earth';
 import {
-    GATHER_STONE_ROCK_DAMAGE,
     GATHER_STONE_ROCK_RESOURCE_PER_TILE,
     GATHER_STONE_RUBBLE_DAMAGE,
 } from '../earthCoreConstants';
+import { ensureAbilityRuntimeState } from '../../../abilities/abilityUses';
 
 const CELL = 40;
 const center = (col: number, row: number) => ({ x: col * CELL + CELL / 2, y: row * CELL + CELL / 2 });
@@ -46,7 +46,7 @@ interface TerrainStub {
     types: Map<string, TerrainType>;
     width: number;
     height: number;
-    damageRock: ReturnType<typeof vi.fn>;
+    destroyRock: ReturnType<typeof vi.fn>;
 }
 
 function makeEngine(opts: {
@@ -61,11 +61,12 @@ function makeEngine(opts: {
     const width = opts.gridW ?? 40;
     const height = opts.gridH ?? 40;
     const health = new Map<string, number>();
-    const damageRock = vi.fn((col: number, row: number, amount: number) => {
+    const destroyRock = vi.fn((col: number, row: number) => {
         const key = `${col},${row}`;
-        health.set(key, Math.max(0, (health.get(key) ?? STONE_HEALTH) - amount));
+        health.set(key, 0);
+        types.set(key, TerrainType.Gravel);
     });
-    const terrain: TerrainStub = { types, width, height, damageRock };
+    const terrain: TerrainStub = { types, width, height, destroyRock };
     const engine = {
         units: opts.units ?? [],
         getUnit: (id: string) => (opts.units ?? []).find((u) => u.id === id),
@@ -85,8 +86,9 @@ function makeEngine(opts: {
                 col >= 0 && row >= 0 && col < width && row < height && types.get(`${col},${row}`) === TerrainType.Rock,
             canSourceAffectRockAt: (col: number, row: number) =>
                 col >= 0 && row >= 0 && col < width && row < height && types.get(`${col},${row}`) === TerrainType.Rock,
-            damageRock,
-            getRockHealth: (col: number, row: number) => health.get(`${col},${row}`) ?? STONE_HEALTH,
+            destroyRock,
+            getRockHealth: (col: number, row: number) =>
+                types.get(`${col},${row}`) === TerrainType.Rock ? (health.get(`${col},${row}`) ?? STONE_HEALTH) : 0,
             getRockMaxHealth: () => STONE_HEALTH,
             grid: { gridToWorld: (col: number, row: number) => center(col, row) },
         },
@@ -179,13 +181,13 @@ describe('Gather Stone (0536) cast behaviours', () => {
         const { engine, terrain } = makeEngine({ terrain: { '5,5': TerrainType.Rock } });
 
         enterInterval(GatherStoneAbility_0536, 'windup', engine as AbilityEngineContext, caster, pixelTarget(5, 5));
-        expect(terrain.damageRock).not.toHaveBeenCalled();
+        expect(terrain.destroyRock).not.toHaveBeenCalled();
 
         gather(engine, caster, pixelTarget(5, 5));
-        expect(terrain.damageRock).toHaveBeenCalledTimes(1);
+        expect(terrain.destroyRock).toHaveBeenCalledTimes(1);
     });
 
-    it('cracks each intact rock tile in the 3x3 and banks 0.5 rock per full tile of durability damaged', () => {
+    it('breaks each intact rock tile in the 3x3 and banks 0.5 rock per full tile of durability removed', () => {
         const caster = makeUnit({ id: 'caster', teamId: 'player', col: 5, row: 5 });
         caster.attachResource(new Rock(), new EventBus());
         const { engine, terrain } = makeEngine({
@@ -200,12 +202,40 @@ describe('Gather Stone (0536) cast behaviours', () => {
 
         gather(engine, caster, pixelTarget(5, 5));
 
-        expect(terrain.damageRock).toHaveBeenCalledTimes(3);
+        expect(terrain.destroyRock).toHaveBeenCalledTimes(3);
         for (const c of [[4, 5], [5, 5], [6, 5]]) {
-            expect(terrain.damageRock).toHaveBeenCalledWith(c[0], c[1], GATHER_STONE_ROCK_DAMAGE, caster.id);
+            expect(terrain.destroyRock).toHaveBeenCalledWith(c[0], c[1], caster.id);
+            expect(terrain.types.get(`${c[0]},${c[1]}`)).toBe(TerrainType.Gravel);
         }
-        // Each tile loses half its durability: 3 * 0.5 tiles' worth, at 0.5 rock per tile.
-        expect(caster.getResource('rock')!.current).toBeCloseTo(3 * 0.5 * GATHER_STONE_ROCK_RESOURCE_PER_TILE);
+        expect(terrain.types.get('7,5')).toBe(TerrainType.Rock);
+        // Each tile loses all its durability: 3 tiles' worth, at 0.5 rock per tile.
+        expect(caster.getResource('rock')!.current).toBeCloseTo(3 * GATHER_STONE_ROCK_RESOURCE_PER_TILE);
+    });
+
+    it('restores one use of each rock throw for every two rock tiles broken', () => {
+        const caster = makeUnit({ id: 'caster', teamId: 'player', col: 5, row: 5 });
+        caster.attachResource(new Rock(), new EventBus());
+        caster.abilities = ['0536', 'throw_rock', 'throw_charged_rock'];
+        for (const id of ['throw_rock', 'throw_charged_rock']) {
+            ensureAbilityRuntimeState(caster, id);
+            caster.abilityRuntime[id]!.maxUses = 5;
+            caster.abilityRuntime[id]!.currentUses = 0;
+        }
+        // Five rock tiles: two full pairs, so two uses each (the odd tile restores nothing).
+        const { engine } = makeEngine({
+            terrain: {
+                '4,4': TerrainType.Rock,
+                '5,4': TerrainType.Rock,
+                '6,4': TerrainType.Rock,
+                '4,5': TerrainType.Rock,
+                '5,5': TerrainType.Rock,
+            },
+        });
+
+        gather(engine, caster, pixelTarget(5, 5));
+
+        expect(caster.abilityRuntime['throw_rock']!.currentUses).toBe(2);
+        expect(caster.abilityRuntime['throw_charged_rock']!.currentUses).toBe(2);
     });
 
     it('skips out-of-bounds cells so edge-of-map voids do not grant rock', () => {
@@ -218,9 +248,9 @@ describe('Gather Stone (0536) cast behaviours', () => {
 
         gather(engine, caster, pixelTarget(5, 5));
 
-        expect(terrain.damageRock).toHaveBeenCalledTimes(2);
-        expect(terrain.damageRock).not.toHaveBeenCalledWith(6, 5, expect.anything(), expect.anything());
-        expect(caster.getResource('rock')!.current).toBeCloseTo(2 * 0.5 * GATHER_STONE_ROCK_RESOURCE_PER_TILE);
+        expect(terrain.destroyRock).toHaveBeenCalledTimes(2);
+        expect(terrain.destroyRock).not.toHaveBeenCalledWith(6, 5, expect.anything());
+        expect(caster.getResource('rock')!.current).toBeCloseTo(2 * GATHER_STONE_ROCK_RESOURCE_PER_TILE);
     });
 
     it('does not strike rubble-standing enemies without the Grinding Debris node', () => {

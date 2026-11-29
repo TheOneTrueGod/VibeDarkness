@@ -49,6 +49,8 @@ import { LIGHT_BLAST_LIGHT_COST } from '../../card_defs/08_light_core/0801_Light
 import { knockbackCtxFromEngine, tryApplyKnockbackByTier } from '../../crowdControl/knockbackKeywords';
 import { isITSPreviewComplete } from './isITSPreviewComplete';
 import { stubNetAdapter } from '../testNetAdapter';
+import { Rock } from '../../resources/Rock';
+import { ROCK_SLIDE_ROCK_COST } from '../../card_defs/05_earth_core/earthCoreConstants';
 
 /** PunchNEW — single melee strike, implicated in the 5E0F6B incident (plan Context). */
 const PUNCH_ABILITY_ID = '0120';
@@ -378,6 +380,10 @@ describe('preview/canon execution equivalence (Step 5)', () => {
                 const east = { col: c.col + 1, row: c.row };
                 tm.grid.set(rock.col, rock.row, TerrainType.Rock);
                 tm.grid.set(east.col, east.row, TerrainType.Grass);
+                // Rock Slide costs rock.
+                const stock = new Rock();
+                caster.attachResource(stock, engine.eventBus);
+                stock.add(ROCK_SLIDE_ROCK_COST);
                 return {
                     [ROCK_SLIDE_ROCK_LABEL]: { type: 'pixel', position: tileCentre(rock) },
                     [ROCK_SLIDE_DIRECTION_LABEL]: { type: 'pixel', position: tileCentre(east) },

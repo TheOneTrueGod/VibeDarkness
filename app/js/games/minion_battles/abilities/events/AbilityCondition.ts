@@ -27,6 +27,11 @@ export type AbilityCondition =
      * ON_BLOCK_SUCCESS). The dispatcher folds it into the rule's trigger cap; lowest count wins.
      */
     | { type: 'maxTriggers'; count: number }
+    /**
+     * Passes on every `n`th time the current event type has fired in its trigger scope (the cast):
+     * the nth, 2nth, 3nth... E.g. `ON_ROCK_BROKEN` with `n: 2` rewards every second tile broken.
+     */
+    | { type: 'everyNthEvent'; n: number }
     | AbilityCustomCondition;
 
 /**

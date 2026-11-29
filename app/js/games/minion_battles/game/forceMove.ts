@@ -52,11 +52,17 @@ interface ForceMoveOptions {
      * this off and stops at anything it cannot walk on.
      */
     forced?: boolean;
+    /**
+     * Custom passability probe. When set it replaces the terrain lookups above, so a caller can
+     * widen or narrow what counts as passable (for example a dash that bores through breakable rock).
+     */
+    passable?: PassableFn | null;
 }
 
 /** Passability probe for a forced/self move, or null when there is no terrain information. */
 export function forcedMovePassableFn(options: ForceMoveOptions): PassableFn | null {
     const { terrainManager: tm, grid, forced } = options;
+    if (options.passable) return options.passable;
     if (tm) return forced ? (x, y) => tm.isForcedMovementPassable(x, y) : (x, y) => tm.isPassable(x, y);
     if (grid) return forced ? (x, y) => grid.isForcedMovementPassable(x, y) : (x, y) => grid.isPassable(x, y);
     return null;

@@ -80,6 +80,12 @@ export enum AbilityEventType {
      * `context.hitUnit` holds the unit that was struck (absent on max-range expiry).
      */
     ON_PROJECTILE_EXPIRED = 'on_projectile_expired',
+    /**
+     * Fires once for each rock tile this ability's cast breaks (into Gravel) through `TerrainStrike` or
+     * `strikeTerrainForCast`. `context.tile` holds the broken tile. Pair with `everyNthEvent` to reward
+     * every Nth tile ("per 2 tiles destroyed").
+     */
+    ON_ROCK_BROKEN = 'on_rock_broken',
 }
 
 /**

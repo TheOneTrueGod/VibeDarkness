@@ -20,7 +20,6 @@ import {
 import {
     EARTH_CORE_STONE_HEALTH,
     GATHER_STONE_CAST_TIME,
-    GATHER_STONE_ROCK_DAMAGE,
 } from '../../../card_defs/05_earth_core/earthCoreConstants';
 
 const CELL = 40;
@@ -33,7 +32,8 @@ function unitOwnedBy(engine: GameEngine, ownerId: string): Unit | undefined {
 // ---------------------------------------------------------------------------
 // brick_needs_access: two Earth Core units cast Gather Stone on a cracked Brick wall each.
 // The novice (no access) leaves its brick exactly as it was; the mason (`terrainAccess: ['brick']`)
-// breaks its brick into Gravel. Both bricks start cracked so one Gather Stone hit can finish one off.
+// breaks its brick into Gravel. Both bricks start cracked, so the novice's brick keeping that exact
+// health shows Gather Stone did not touch it.
 // ---------------------------------------------------------------------------
 
 const NOVICE_ID = TINY_BATTLE_PLAYER_ID;
@@ -45,8 +45,8 @@ const NOVICE_TARGET = { col: 3, row: 4 };
 const MASON_TARGET = { col: 10, row: 4 };
 const NOVICE_BRICK = { col: 3, row: 3 };
 const MASON_BRICK = { col: 10, row: 3 };
-/** Health each brick starts at: exactly one Gather Stone hit from breaking. */
-const CRACKED_BRICK_HEALTH = GATHER_STONE_ROCK_DAMAGE;
+/** Health each brick starts at (half cracked). */
+const CRACKED_BRICK_HEALTH = EARTH_CORE_STONE_HEALTH / 2;
 
 export const brickNeedsAccessScenario: ScenarioDefinition = {
     id: 'brick_needs_access',
