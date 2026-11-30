@@ -15,6 +15,11 @@ import type { PlayerState, AccountState, LobbyState, GameSidebarInfo } from '../
 import ObjectivePanel from '../games/minion_battles/ui/components/ObjectivePanel';
 import SidebarBattleSyncDebugCard from '../games/minion_battles/ui/components/SidebarBattleSyncDebugCard';
 import { getAlwaysShowSyncStatus, subscribeAlwaysShowSyncStatus } from '../debugFlags';
+import {
+    getBattleReplayControlSnapshot,
+    subscribeBattleReplayControl,
+    toggleBattleReplay,
+} from '../games/minion_battles/replay/battleReplayControl';
 import { LobbyClient } from '../LobbyClient';
 import { getGameById } from '../games/list';
 import { useGameSyncOptional } from '../contexts/GameSyncContext';
@@ -246,6 +251,13 @@ export default function GameScreen({
         inBattle &&
         effectiveLobbyGameType === 'minion_battles' &&
         !!effectiveLobbyGameId;
+    const battleReplayControl = useSyncExternalStore(
+        subscribeBattleReplayControl,
+        getBattleReplayControlSnapshot,
+        getBattleReplayControlSnapshot,
+    );
+    const showBattleReplay =
+        inBattle && effectiveLobbyGameType === 'minion_battles' && battleReplayControl.available;
 
     // Load game component dynamically when game type changes
     useEffect(() => {
@@ -367,6 +379,25 @@ export default function GameScreen({
     const chatHeaderLeaveButton = useMemo(
         () => (
             <div className="flex items-center gap-2">
+                {showBattleReplay ? (
+                    <button
+                        type="button"
+                        data-testid={TestIds.battleReplay}
+                        className="px-3 py-2 bg-surface-light text-white font-semibold text-xs rounded hover:bg-surface-light/80 transition-colors shrink-0 disabled:opacity-50"
+                        onClick={toggleBattleReplay}
+                        title={
+                            battleReplayControl.phase === 'idle'
+                                ? 'Watch the battle again from the start, up to now'
+                                : 'Return to the live battle'
+                        }
+                    >
+                        {battleReplayControl.phase === 'loading'
+                            ? 'Loading…'
+                            : battleReplayControl.phase === 'playing'
+                              ? 'Exit replay'
+                              : 'Replay'}
+                    </button>
+                ) : null}
                 {showAdminRestartBattle ? (
                     <button
                         type="button"
@@ -398,6 +429,7 @@ export default function GameScreen({
         ),
         [
             adminRestartLoading,
+            battleReplayControl.phase,
             handleAdminRestartBattle,
             inBattle,
             isHost,
@@ -405,6 +437,7 @@ export default function GameScreen({
             onPing,
             pingEnabled,
             showAdminRestartBattle,
+            showBattleReplay,
         ],
     );
 

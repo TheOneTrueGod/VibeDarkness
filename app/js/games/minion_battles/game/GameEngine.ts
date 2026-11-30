@@ -276,6 +276,11 @@ export class GameEngine implements EngineContext {
     /** True while an InteractiveTargetingSession preview is running. Suppresses host save/fingerprint. Ephemeral — not serialized. */
     isSequentialTargetingPreview: boolean = false;
     /**
+     * When false, completed ticks skip the process-wide `tickStateHistory` dump (and the «log every tick»
+     * console line). Off for side engines that are not the live battle, e.g. a battle replay. Ephemeral.
+     */
+    recordTickStateHistory: boolean = true;
+    /**
      * Identifies the caster, ability, and starting round number being previewed in an interactive
      * sequential targeting session. Set alongside `isSequentialTargetingPreview`; dies with the
      * preview engine on restore. Ephemeral — not serialized.
@@ -1667,15 +1672,17 @@ export class GameEngine implements EngineContext {
         this.state.runtimeFingerprintRing.push(this.gameTick, this.runtimeFingerprint, paused);
         this.onTickComplete?.(this.gameTick, this.getRuntimeFingerprintHex(), paused, this.pendingAdminReason ?? undefined);
         this.pendingAdminReason = null;
-        // Always retain the same payload the console toggle would print; dump via «Log local state».
-        const tickRecord = {
-            syncHash: this.getRuntimeFingerprintHex(),
-            gameTick: this.gameTick,
-            gameState: this.toJSON(),
-        };
-        tickStateHistory.push(tickRecord);
-        if (debugSettingsSnapshot.logEveryTick) {
-            console.log('[tick]', tickRecord);
+        if (this.recordTickStateHistory) {
+            // Always retain the same payload the console toggle would print; dump via «Log local state».
+            const tickRecord = {
+                syncHash: this.getRuntimeFingerprintHex(),
+                gameTick: this.gameTick,
+                gameState: this.toJSON(),
+            };
+            tickStateHistory.push(tickRecord);
+            if (debugSettingsSnapshot.logEveryTick) {
+                console.log('[tick]', tickRecord);
+            }
         }
     }
 

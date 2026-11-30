@@ -254,6 +254,12 @@ export interface SerializedGameState {
 export interface GameEngineFromJSONOpts {
     checkpointRuntimeFingerprintHex?: string | null;
     /**
+     * Default true: a state with no `waitingForOrders` gets one inferred for idle player units
+     * (legacy checkpoints omitted the field). Pass false to restore the state exactly as saved,
+     * e.g. a battle's tick-0 initial state, whose first order pause forms only after tick 1 runs.
+     */
+    inferMissingOrderPause?: boolean;
+    /**
      * Mission terrain segment IDs, used to rebuild `mapNetworkManager`'s graph via
      * `getMissionSegmentNetwork`. Checkpoint restore paths (`BattleSession.loadFromSnapshot`/
      * `restoreFromInMemorySnapshot`) call `GameEngine.fromJSON` directly without re-running

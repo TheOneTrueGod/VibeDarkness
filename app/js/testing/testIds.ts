@@ -104,6 +104,7 @@ export const TestIds = {
     battleAbilityCardPrefix: 'battle-ability-card-',
     battleDetails: 'battle-details',
     lobbyLeave: 'lobby-leave',
+    battleReplay: 'battle-replay',
     appLogout: 'app-logout',
 
     musicPlayer: 'music-player',

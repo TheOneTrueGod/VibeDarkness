@@ -1,37 +1,102 @@
+/**
+ * Deterministic battle replay: rebuild a battle from its tick-0 state and replay the order log.
+ *
+ * Orders feed in the way the live game receives them: an order joins the queue only once its tick is
+ * next (`atTick <= gameTick + 1`). Queueing the whole log up front would let pending orders suppress
+ * order pauses the live run formed, and the replay would drift (see `replayRoundTrip.test.ts`).
+ * When a parallel order pause forms, the queued orders resolve it at once: a replay never waits.
+ *
+ * Used by the in-battle Replay button (`useBattleReplay`) and the admin Replay tab (`ReplayUi`).
+ */
 import type { BattleOrderRecord, PlayerState } from '../../../types';
 import type { IBaseMissionDef } from '../storylines/BaseMissionDef';
-import type { SerializedGameState } from '../game/types';
-import { TerrainManager } from '../terrain/TerrainManager';
-import { GameEngine } from '../game/GameEngine';
-import { terrainContextFromSnapshot } from '../storylines/homeBase';
+import type { BattleOrder, SerializedGameState } from '../game/types';
+import type { GameEngine } from '../game/GameEngine';
+import type { TerrainManager } from '../terrain/TerrainManager';
+import { applySnapshotPortraitOverrides, buildMissionEngineFromSnapshot } from '../game/missionEngineFromSnapshot';
+import { reactionClaimOf } from '../game/reactions/claimOrder';
+
+/** Fixed simulation rate the live engine runs at. */
+export const REPLAY_TICKS_PER_SECOND = 60;
 
 export interface ReplayState {
     tick: number;
     running: boolean;
     fingerprint: string;
     speed: number;
+    /** Tick the replay stops at, or null for an open-ended replay. */
+    untilTick: number | null;
+    /** True once the replay reached `untilTick` or could not advance (missing orders, level ended). */
+    finished: boolean;
+    /** Why it finished: `reached` its target tick, or `stalled` before it. Null while still going. */
+    endReason: ReplayEndReason | null;
 }
 
-export interface ReplayConstructorArgs {
-    initialState: SerializedGameState;
-    orders: BattleOrderRecord[];
-    mission: IBaseMissionDef;
-    players: PlayerState[];
+/**
+ * `stalled`: a tick could not advance before `untilTick`. Usually an order pause the log has no order
+ * for: the replay's timing drifted from the recorded battle (ability code changed since it was played),
+ * so the pause forms on a tick where nobody gave an order. Also when the level ended early.
+ */
+export type ReplayEndReason = 'reached' | 'stalled';
+
+/** Order rows a replay consumes: the server log (`BattleOrderRecord`) or any `{ atTick, order }` list. */
+export type ReplayOrderRow = Pick<BattleOrderRecord, 'atTick'> & { order: BattleOrder | BattleOrderRecord['order'] };
+
+interface ReplaySharedArgs {
+    orders: readonly ReplayOrderRow[];
+    /** Stop on reaching this tick (the replay is then `finished`). Omit to play until the log runs out. */
+    untilTick?: number;
 }
+
+export interface ReplayMissionArgs extends ReplaySharedArgs {
+    initialState: SerializedGameState;
+    mission: IBaseMissionDef;
+    /** Whose view the replay renders (vision, camera follow). Defaults to the host in `players`. */
+    localPlayerId?: string;
+    players?: PlayerState[];
+}
+
+export interface ReplayEngineFactoryArgs extends ReplaySharedArgs {
+    /** Builds a fresh tick-0 engine (also called again on a backwards seek). */
+    createEngine: () => GameEngine;
+}
+
+export type ReplayConstructorArgs = ReplayMissionArgs | ReplayEngineFactoryArgs;
 
 type ReplayListener = (state: ReplayState) => void;
 
-function getDefaultLocalPlayerId(players: PlayerState[]): string {
-    const hostPlayer = players.find((p) => p.isHost);
-    return hostPlayer?.id ?? players[0]?.id ?? '1';
+function getDefaultLocalPlayerId(players: readonly PlayerState[] | undefined): string {
+    const hostPlayer = players?.find((p) => p.isHost);
+    return hostPlayer?.id ?? players?.[0]?.id ?? '1';
+}
+
+/** Mission engine factory for a replay: tick-0 state, mission config, portraits. */
+export function createMissionReplayEngine(args: ReplayMissionArgs): { engine: GameEngine; terrainManager: TerrainManager } {
+    const localPlayerId = args.localPlayerId ?? getDefaultLocalPlayerId(args.players);
+    // Restore tick 0 exactly as saved: the live battle's first order pause forms after tick 1 runs,
+    // so an inferred tick-1 pause would wait for an order the log does not have.
+    const { engine, terrainManager } = buildMissionEngineFromSnapshot(args.mission, args.initialState, localPlayerId, {
+        inferMissingOrderPause: false,
+    });
+    applySnapshotPortraitOverrides(engine, args.initialState);
+    // The live battle owns the debug tick history; a replay must not interleave its own ticks into it.
+    engine.recordTickStateHistory = false;
+    // A loaded snapshot may carry a pending deferred pause / accumulated time; start clean.
+    engine.clearDeferredOrderPauseAndAccumulator();
+    // Nothing un-pauses a replay engine the way the battle shell does; the replay drives it directly.
+    if (engine.waitingForOrders == null) engine.isPaused = false;
+    return { engine, terrainManager };
 }
 
 export class Replay {
-    private readonly initialState: SerializedGameState;
-    private readonly orders: BattleOrderRecord[];
-    private readonly mission: IBaseMissionDef;
-    private readonly players: PlayerState[];
+    private readonly orders: ReplayOrderRow[];
+    private readonly createEngine: () => GameEngine;
+    private readonly untilTick: number | null;
     private engine: GameEngine;
+    /** Index of the first order in {@link orders} not yet queued on {@link engine}. */
+    private nextOrderIndex = 0;
+    private finished = false;
+    private endReason: ReplayEndReason | null = null;
     private readonly listeners = new Set<ReplayListener>();
     private running = false;
     private speed = 1;
@@ -40,27 +105,13 @@ export class Replay {
     private stepRemainder = 0;
 
     constructor(args: ReplayConstructorArgs) {
-        this.initialState = args.initialState;
+        // Stable sort: rows on the same tick keep log order (a later row replaces an earlier one per unit).
         this.orders = [...args.orders].sort((a, b) => a.atTick - b.atTick);
-        this.mission = args.mission;
-        this.players = args.players;
+        this.untilTick = args.untilTick != null ? Math.max(0, Math.floor(args.untilTick)) : null;
+        this.createEngine =
+            'createEngine' in args ? args.createEngine : () => createMissionReplayEngine(args).engine;
         this.engine = this.createEngine();
         this.emit();
-    }
-
-    private createEngine(): GameEngine {
-        const terrainCtx = terrainContextFromSnapshot(this.initialState as unknown as Record<string, unknown>);
-        const terrain = this.mission.createTerrain(terrainCtx);
-        const terrainManager = new TerrainManager(terrain);
-        const localPlayerId = getDefaultLocalPlayerId(this.players);
-        const composed = this.mission.composeMap(terrainCtx);
-        const engine = GameEngine.fromJSON(this.initialState, localPlayerId, terrainManager, composed
-            ? { segmentPlacements: composed.placements, segmentNetwork: composed.network }
-            : { segmentIds: this.mission.segmentIds });
-        for (const record of this.orders) {
-            engine.state.orderMgr.queueOrder(record.atTick, record.order);
-        }
-        return engine;
     }
 
     private getState(): ReplayState {
@@ -69,6 +120,9 @@ export class Replay {
             running: this.running,
             fingerprint: this.getCurrentFingerprint(),
             speed: this.speed,
+            untilTick: this.untilTick,
+            finished: this.finished,
+            endReason: this.endReason,
         };
     }
 
@@ -77,6 +131,67 @@ export class Replay {
         for (const listener of this.listeners) {
             listener(state);
         }
+    }
+
+    /** Queue every order whose tick is next (or past): what the live game holds before running that tick. */
+    private queueDueOrders(): void {
+        const horizon = this.engine.gameTick + 1;
+        const orderMgr = this.engine.state.orderMgr;
+        while (this.nextOrderIndex < this.orders.length && this.orders[this.nextOrderIndex].atTick <= horizon) {
+            const row = this.orders[this.nextOrderIndex];
+            this.nextOrderIndex += 1;
+            const claim = reactionClaimOf(row.order);
+            if (claim) {
+                orderMgr.queueReactionClaim(row.atTick, claim.planeId, claim.unitId);
+            } else {
+                orderMgr.queueOrder(row.atTick, row.order as BattleOrder);
+            }
+        }
+    }
+
+    /** Resolve a formed order pause from the queued orders (no-op when not paused or orders are missing). */
+    private resolveOrderPause(): void {
+        if (this.engine.waitingForOrders == null) return;
+        this.queueDueOrders();
+        this.engine.tryResumeParallel();
+    }
+
+    /**
+     * Advance up to `n` ticks. Stops early (and marks the replay finished) at `untilTick`, or when a tick
+     * fails to advance: the level ended, or the log has no orders for a pause.
+     * @returns ticks actually advanced.
+     */
+    private advance(n: number): number {
+        let advanced = 0;
+        while (advanced < n && !this.finished) {
+            if (this.untilTick != null && this.engine.gameTick >= this.untilTick) {
+                this.finish('reached');
+                break;
+            }
+            this.resolveOrderPause();
+            this.queueDueOrders();
+            const before = this.engine.gameTick;
+            this.engine.stepSimulationFixedTicks(1);
+            this.resolveOrderPause();
+            if (this.engine.gameTick === before) {
+                this.finish('stalled');
+                break;
+            }
+            advanced += 1;
+        }
+        if (!this.finished && this.untilTick != null && this.engine.gameTick >= this.untilTick) {
+            this.finish('reached');
+        }
+        if (this.finished && this.running) {
+            this.running = false;
+            this.stopRaf();
+        }
+        return advanced;
+    }
+
+    private finish(reason: ReplayEndReason): void {
+        this.finished = true;
+        this.endReason = reason;
     }
 
     private stopRaf(): void {
@@ -93,16 +208,19 @@ export class Replay {
         if (this.lastFrameTimeMs == null) {
             this.lastFrameTimeMs = ts;
         }
-        const elapsedSeconds = Math.max(0, (ts - this.lastFrameTimeMs) / 1000);
+        // Cap a frame at 100 ms (tab hidden / hitch) like the live loop, so a replay never bursts ahead.
+        const elapsedSeconds = Math.min(0.1, Math.max(0, (ts - this.lastFrameTimeMs) / 1000));
         this.lastFrameTimeMs = ts;
-        this.stepRemainder += elapsedSeconds * 60 * this.speed;
+        this.stepRemainder += elapsedSeconds * REPLAY_TICKS_PER_SECOND * this.speed;
         const steps = Math.floor(this.stepRemainder);
         if (steps > 0) {
             this.stepRemainder -= steps;
-            this.engine.stepSimulationFixedTicks(steps);
+            this.advance(steps);
             this.emit();
         }
-        this.rafId = requestAnimationFrame(this.tick);
+        if (this.running) {
+            this.rafId = requestAnimationFrame(this.tick);
+        }
     };
 
     setSpeed(speed: number): void {
@@ -112,7 +230,7 @@ export class Replay {
     }
 
     play(): void {
-        if (this.running) return;
+        if (this.running || this.finished) return;
         this.running = true;
         this.lastFrameTimeMs = null;
         this.stepRemainder = 0;
@@ -130,7 +248,7 @@ export class Replay {
     step(n = 1): void {
         const safeN = Math.max(0, Math.floor(n));
         if (safeN === 0) return;
-        this.engine.stepSimulationFixedTicks(safeN);
+        this.advance(safeN);
         this.emit();
     }
 
@@ -140,12 +258,15 @@ export class Replay {
         if (safeTick < currentTick) {
             this.engine.destroy();
             this.engine = this.createEngine();
-            this.engine.stepSimulationFixedTicks(safeTick);
+            this.nextOrderIndex = 0;
+            this.finished = false;
+            this.endReason = null;
+            this.advance(safeTick);
             this.emit();
             return;
         }
         if (safeTick > currentTick) {
-            this.engine.stepSimulationFixedTicks(safeTick - currentTick);
+            this.advance(safeTick - currentTick);
             this.emit();
         }
     }
@@ -160,6 +281,14 @@ export class Replay {
 
     getSpeed(): number {
         return this.speed;
+    }
+
+    isFinished(): boolean {
+        return this.finished;
+    }
+
+    getEndReason(): ReplayEndReason | null {
+        return this.endReason;
     }
 
     subscribe(cb: ReplayListener): () => void {

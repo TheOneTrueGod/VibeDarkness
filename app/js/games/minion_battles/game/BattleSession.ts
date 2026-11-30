@@ -8,7 +8,7 @@ import type { MinionBattlesApi } from '../api/minionBattlesApi';
 import type { BattleOrder, SerializedGameState, WaitingForOrders } from './types';
 import { logToLobbyLogBattleSync, logToLobbyLogForced } from '../../../lobbyLog';
 import { GameEngine } from './GameEngine';
-import { PLAYER_CHARACTER_ID } from './units/unit_defs/unitDef';
+import { applyPlayerPortraitOverrides } from './missionEngineFromSnapshot';
 import { GameRenderer } from './GameRenderer';
 import { Camera } from './Camera';
 import { PlayerInteractionManager } from './interaction/PlayerInteractionManager';
@@ -368,12 +368,7 @@ export class BattleSession implements BattleSessionHandle {
 
     /** @internal */
     applyPlayerPortraitOverrides(engine: GameEngine, portraitIds: Record<string, string> | undefined): void {
-        if (!portraitIds) return;
-        for (const unit of engine.units) {
-            if (unit.characterId === PLAYER_CHARACTER_ID && unit.isPlayerControlled() && portraitIds[unit.ownerId]) {
-                unit.portraitId = portraitIds[unit.ownerId];
-            }
-        }
+        applyPlayerPortraitOverrides(engine, portraitIds);
     }
 
     /**

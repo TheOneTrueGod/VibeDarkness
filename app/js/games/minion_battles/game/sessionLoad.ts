@@ -6,11 +6,9 @@ import { MISSION_MAP, DARK_AWAKENING } from '../storylines';
 import { SPECTATOR_ID, isControlEnemy } from '../state';
 import { TerrainManager } from '../terrain/TerrainManager';
 import { getMissionSegmentPOIs, getMissionSegmentZones } from '../terrain/segmentRegistry';
-import { mergePartyResearch, terrainContextFromSnapshot } from '../storylines/homeBase';
+import { mergePartyResearch } from '../storylines/homeBase';
 import { activeResearchByPlayer, activeResearchNodeLevelsByPlayer } from '../character_defs/characterLoadout';
-import type { HomeResolveContext } from '../storylines/homeBase';
-import type { IBaseMissionDef } from '../storylines/BaseMissionDef';
-import type { GameEngineFromJSONOpts, SerializedGameState } from './types';
+import type { SerializedGameState } from './types';
 import { debugLog } from '../../../debugLog';
 import { logToLobbyLog } from '../../../lobbyLog';
 import { GameEngine } from './GameEngine';
@@ -22,17 +20,7 @@ import type { PassiveBonuses } from '../../../researchTrees/types';
 import type { BattleSession, BattleSessionLoadArgs } from './BattleSession';
 import { finalizeEngine } from './sessionEngineBinding';
 import { resolvePlayerKnowledgeKeysByPlayer } from './reactions/playerKnowledge';
-
-function segmentRestoreOpts(
-    mission: IBaseMissionDef,
-    ctx?: HomeResolveContext,
-): Pick<GameEngineFromJSONOpts, 'segmentIds' | 'segmentPlacements' | 'segmentNetwork'> {
-    const composed = mission.composeMap(ctx);
-    if (composed) {
-        return { segmentPlacements: composed.placements, segmentNetwork: composed.network };
-    }
-    return { segmentIds: mission.segmentIds };
-}
+import { applySnapshotPortraitOverrides, buildMissionEngineFromSnapshot } from './missionEngineFromSnapshot';
 
 const RESYNC_CAMERA_KEY = 'mb_camera_resync_state';
 
@@ -239,31 +227,18 @@ export function loadSessionFromSnapshot(
         session.renderer = renderer;
     }
     const mission = MISSION_MAP[missionId] ?? DARK_AWAKENING;
-    const terrainCtx = terrainContextFromSnapshot(gameState as unknown as Record<string, unknown>);
-    const terrainGrid = mission.createTerrain(terrainCtx);
-    const terrainManager = new TerrainManager(terrainGrid);
+    const { engine, terrainManager, terrainGrid } = buildMissionEngineFromSnapshot(mission, gameState, playerId, {
+        checkpointRuntimeFingerprintHex: opts.checkpointRuntimeFingerprintHex,
+        // Tick-0 initial state (nothing baked): restore it as saved. The live battle's first order pause
+        // forms after tick 1 runs; an inferred tick-1 pause would wait for an order no player ever sent.
+        ...(opts.ordersBakedThroughTick < 0 ? { inferMissingOrderPause: false } : {}),
+    });
     const camera = new Camera(800, 600, terrainGrid.worldWidth, terrainGrid.worldHeight);
     session.camera = camera;
     renderer.setMissionLightConfig(mission.lightLevelEnabled ?? true, mission.globalLightLevel ?? 0);
-    const engine = GameEngine.fromJSON(gameState, playerId, terrainManager, {
-        checkpointRuntimeFingerprintHex: opts.checkpointRuntimeFingerprintHex,
-        ...segmentRestoreOpts(mission, terrainCtx),
-    });
     session.ordersBakedThroughTick = opts.ordersBakedThroughTick;
     renderer.setTerrain(terrainManager);
-    // Fallback for snapshots predating ninjutsu serialization: re-init from mission config.
-    if (!engine.state.ninjutsuManager) {
-        engine.initNinjutsu(mission.ninjutsuPools);
-    }
-    engine.setMissionLightConfig(mission.lightLevelEnabled ?? true, mission.globalLightLevel ?? 0);
-    if (mission.levelEvents && mission.levelEvents.length > 0) {
-        engine.setLevelEvents(mission.levelEvents);
-    }
-    engine.setTriggers(mission.triggers ?? []);
-    const snapshotPortraitIds = (raw.characterPortraitIds ?? raw.character_portrait_ids) as
-        | Record<string, string>
-        | undefined;
-    session.applyPlayerPortraitOverrides(engine, snapshotPortraitIds);
+    applySnapshotPortraitOverrides(engine, gameState);
     finalizeEngine(session, engine);
     // Replacing the engine calls destroy() on the previous instance, which stops its rAF loop.
     // BattlePhase only calls startEngine() once on mount; async resync paths must restart here.
@@ -306,25 +281,13 @@ export function restoreSessionFromInMemorySnapshot(session: BattleSession, snaps
         session.renderer = renderer;
     }
     const mission = MISSION_MAP[missionId] ?? DARK_AWAKENING;
-    const terrainCtx = terrainContextFromSnapshot(snapshot as unknown as Record<string, unknown>);
-    const terrainGrid = mission.createTerrain(terrainCtx);
-    const terrainManager = new TerrainManager(terrainGrid);
+    const { engine, terrainManager, terrainGrid } = buildMissionEngineFromSnapshot(mission, snapshot, playerId, {
+        checkpointRuntimeFingerprintHex: snapshot.checkpointRuntimeFingerprintHex,
+    });
     const camera = new Camera(800, 600, terrainGrid.worldWidth, terrainGrid.worldHeight);
     session.camera = camera;
     renderer.setMissionLightConfig(mission.lightLevelEnabled ?? true, mission.globalLightLevel ?? 0);
-    const engine = GameEngine.fromJSON(snapshot, playerId, terrainManager, {
-        checkpointRuntimeFingerprintHex: snapshot.checkpointRuntimeFingerprintHex,
-        ...segmentRestoreOpts(mission, terrainCtx),
-    });
     renderer.setTerrain(terrainManager);
-    if (!engine.state.ninjutsuManager) {
-        engine.initNinjutsu(mission.ninjutsuPools);
-    }
-    engine.setMissionLightConfig(mission.lightLevelEnabled ?? true, mission.globalLightLevel ?? 0);
-    if (mission.levelEvents && mission.levelEvents.length > 0) {
-        engine.setLevelEvents(mission.levelEvents);
-    }
-    engine.setTriggers(mission.triggers ?? []);
     finalizeEngine(session, engine);
     for (const key of preservedRemoteOrderKeys) {
         session.appliedRemoteOrderKeys.add(key);

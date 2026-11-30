@@ -44,6 +44,8 @@ import { handleItsCanvasClick, handleItsCanvasRightClick } from '../../game/inte
 import BattleLoadingScreen from './battlePhase/BattleLoadingScreen';
 import OrderSubmitFailedBanner from './battlePhase/OrderSubmitFailedBanner';
 import RewindOverlay from './battlePhase/RewindOverlay';
+import BattleReplayOverlay from './battlePhase/BattleReplayOverlay';
+import { useBattleReplay } from './battlePhase/useBattleReplay';
 import { computeAwaitingServerAfterSubmit, computeTurnIndicatorProps } from './battlePhase/turnIndicatorState';
 import { useBossHudPolling } from './battlePhase/useBossHudPolling';
 import { useBattleDebugBridge } from './battlePhase/useBattleDebugBridge';
@@ -421,6 +423,8 @@ export default function BattlePhase({
     });
     tutorialSessionEventRef.current = tutorial.onSessionEvent;
 
+    const battleReplay = useBattleReplay({ api, sessionRef, missionId, playerId });
+
     const showHostCatchupPopover =
         !isHost &&
         isPaused &&
@@ -695,6 +699,13 @@ export default function BattlePhase({
                             )}
                             {rewindOverlay && (
                                 <RewindOverlay overlay={rewindOverlay} opaque={rewindOverlayOpaque} />
+                            )}
+                            {battleReplay.view && (
+                                <BattleReplayOverlay
+                                    view={battleReplay.view}
+                                    progress={battleReplay.progress}
+                                    onExit={battleReplay.stop}
+                                />
                             )}
                         </div>
 
