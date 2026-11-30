@@ -1,4 +1,4 @@
-import { MISSION_REWARD_REQUIREMENT, type ResearchTreeDef } from '../types';
+import { MISSION_REWARD_REQUIREMENT, PassiveStatKey, type ResearchTreeDef } from '../types';
 import { CORE_ITEM_IDS } from '../../games/minion_battles/character_defs/items';
 import { RESEARCH_TREE_ICON_WINDDANCER } from '../researchTreeChrome';
 import {
@@ -11,7 +11,7 @@ import {
 
 export const WINDDANCER_TREE_ID = 'winddancer_core';
 export const WINDDANCER_NODE_CORE = 'winddancer_core';
-export const WINDDANCER_NODE_WIND_SLASH = 'winddancer_wind_slash';
+export const WINDDANCER_NODE_SWIFT_DASH = 'winddancer_swift_dash';
 export const WINDDANCER_NODE_GALE_SPIN = 'winddancer_gale_spin';
 export const WINDDANCER_NODE_WHIRLING_EDGE = 'winddancer_whirling_edge';
 
@@ -19,10 +19,12 @@ export const WINDDANCER_NODE_WHIRLING_EDGE = 'winddancer_whirling_edge';
 export const WINDDANCER_CORE_ATTUNEMENT_COST = 10;
 export const WINDDANCER_CORE_VIGOR_COST = 8;
 export const WINDDANCER_CORE_METAL_COST = 2;
+/** Max health the Winddancer Core takes away: a light, fragile build. */
+export const WINDDANCER_CORE_MAX_HEALTH_PENALTY = 10;
 
-export const WINDDANCER_WIND_SLASH_ATTUNEMENT_COST = 10;
-export const WINDDANCER_WIND_SLASH_VIGOR_COST = 9;
-export const WINDDANCER_WIND_SLASH_METAL_COST = 3;
+export const WINDDANCER_SWIFT_DASH_ATTUNEMENT_COST = 10;
+export const WINDDANCER_SWIFT_DASH_VIGOR_COST = 9;
+export const WINDDANCER_SWIFT_DASH_METAL_COST = 3;
 
 export const WINDDANCER_GALE_SPIN_ATTUNEMENT_COST = 10;
 export const WINDDANCER_GALE_SPIN_VIGOR_COST = 9;
@@ -56,7 +58,7 @@ export const winddancerTree: ResearchTreeDef = {
         {
             id: WINDDANCER_NODE_CORE,
             title: 'Winddancer Core',
-            description: 'You learn to throw curved wind blades, and to dash in place of a dodge.',
+            description: 'You learn to throw curved wind blades and to slide in with a wide cut of wind, but your light frame has 10 less max health.',
             flavorText: 'The wind never takes the straight road, and neither will your blades.',
             order: 5,
             tier: 10,
@@ -79,15 +81,18 @@ export const winddancerTree: ResearchTreeDef = {
                     toItemId: CORE_ITEM_IDS.WinddancerCore,
                 })),
                 { type: 'addCard', cardId: WIND_BLADE_ABILITY_ID },
-                { type: 'replaceCard', fromCardId: '0101', toCardId: SWIFT_DASH_ABILITY_ID },
+                { type: 'addCard', cardId: WIND_SLASH_ABILITY_ID },
             ],
+            passiveBonus: {
+                [PassiveStatKey.MaxHealth]: { add: -WINDDANCER_CORE_MAX_HEALTH_PENALTY },
+            },
             modifiesAbility: { from: WIND_BLADE_ABILITY_ID, to: WIND_BLADE_ABILITY_ID },
         },
         {
-            id: WINDDANCER_NODE_WIND_SLASH,
-            title: 'Wind Slash',
-            description: 'You learn to slide in close and cut a wide arc of wind in any direction you choose.',
-            flavorText: 'Step in on a gust, and the blade is already behind you.',
+            id: WINDDANCER_NODE_SWIFT_DASH,
+            title: 'Swift Dash',
+            description: 'You learn to dash on the wind, towing along anyone you pass close by.',
+            flavorText: 'The gust does not wait for you to catch up.',
             order: 10,
             tier: 11,
             position: { x: 420, y: 230 },
@@ -97,12 +102,12 @@ export const winddancerTree: ResearchTreeDef = {
                 { type: 'anyResearched', treeId: WINDDANCER_TREE_ID, nodeIds: [WINDDANCER_NODE_CORE] },
             ],
             cost: {
-                attunement: WINDDANCER_WIND_SLASH_ATTUNEMENT_COST,
-                vigor: WINDDANCER_WIND_SLASH_VIGOR_COST,
-                metal: WINDDANCER_WIND_SLASH_METAL_COST,
+                attunement: WINDDANCER_SWIFT_DASH_ATTUNEMENT_COST,
+                vigor: WINDDANCER_SWIFT_DASH_VIGOR_COST,
+                metal: WINDDANCER_SWIFT_DASH_METAL_COST,
             },
-            effects: [{ type: 'addCard', cardId: WIND_SLASH_ABILITY_ID }],
-            modifiesAbility: { from: WIND_SLASH_ABILITY_ID, to: WIND_SLASH_ABILITY_ID },
+            effects: [{ type: 'addCard', cardId: SWIFT_DASH_ABILITY_ID }],
+            modifiesAbility: { from: SWIFT_DASH_ABILITY_ID, to: SWIFT_DASH_ABILITY_ID },
         },
         {
             id: WINDDANCER_NODE_GALE_SPIN,

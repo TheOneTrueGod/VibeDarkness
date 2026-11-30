@@ -1,5 +1,5 @@
 /**
- * Swift Dash - the Winddancer's replacement for Dodge.
+ * Swift Dash - the Winddancer's towing dash, granted by its own research node and held alongside Dodge.
  *
  * Design: Dodge's dash (constant-speed, iframes, a select "Dash direction", Swift windup walking), trailing
  * breeze lines at full density while it is active. A Tow behaviour on the same interval pulls any enemy that

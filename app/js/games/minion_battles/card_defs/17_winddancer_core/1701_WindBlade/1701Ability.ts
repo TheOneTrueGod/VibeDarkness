@@ -1,12 +1,13 @@
 /**
- * Wind Blade - the Winddancer's poke. Pick a point and two Crescent blades leave the caster (the second
- * 0.12 s behind the first), one curving out to the left and one to the right, then bending back so both
- * meet at the point. Each nudges what it hits along its flight, flies on a little past the point and
- * scatters. The point is clamped to 40..220 px, so the blades always have room to curve.
+ * Wind Blade - the Winddancer's poke. First pick where to slide (the Wind Slide, two body lengths), then pick
+ * a point and two Crescent blades leave the caster from where it stopped (the second 0.12 s behind the
+ * first), one curving out to the left and one to the right, then bending back so both meet at the point.
+ * Each nudges what it hits along its flight, flies on a little past the point and scatters. The point is
+ * clamped to 40..220 px from the caster, so the blades always have room to curve.
  *
- * Built from engine pieces: `ProjectileLaunch().withCurveToAim` (curved path), the `wind_crescent`
- * projectile def (visual and range-end scatter), the `nudgePrimaryTarget` ability effect and
- * `drawCurvedShotPreview`.
+ * Built from engine pieces: `windSlideInterval` (the slide), `ProjectileLaunch().withCurveToAim` (curved
+ * path), the `wind_crescent` projectile def (visual and range-end scatter), the `nudgePrimaryTarget`
+ * ability effect and `drawCurvedShotPreview`.
  */
 
 import { AbilityEventType, type IAbilityPreviewGraphics } from '../../../abilities/Ability';
@@ -21,12 +22,12 @@ import type {
 import { drawCurvedShotPreview } from '../../../abilities/curvedShotPreview';
 import { drawCrosshair } from '../../../abilities/previewHelpers';
 import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
-import type { TargetDef } from '../../../abilities/targeting';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import { PROJECTILE_PARTICLE_TRAIL_PRESETS } from '../../../game/effects/projectileParticleTrails';
 import { WIND_CRESCENT_PROJECTILE_TYPE } from '../../../game/projectiles/projectile_defs/windBladeDef';
 import type { Unit } from '../../../game/units/Unit';
 import type { ResolvedTarget } from '../../../game/types';
+import { nullHitbox } from '../../../hitboxes';
 import { getThemeById } from '../../../themes/abilityTheme';
 import { type CardDef } from '../../types';
 import {
@@ -42,18 +43,21 @@ import {
     WIND_BLADE_SECOND_DELAY,
     WIND_BLADE_SPEED,
     WIND_BLADE_WINDUP,
+    WIND_SLIDE_DURATION,
 } from '../winddancerConstants';
+import { drawWindSlidePreview, windSlideInterval, windSlideOrigin, windSlidePx } from '../windSlide';
 import WIND_BLADE_IMAGE from './windBlade.svg?raw';
 
 const CARD_ID = WIND_BLADE_ABILITY_ID;
 
+export const WIND_BLADE_THROW_LABEL = 'Throw at';
+/** The throw's startup, after the slide. */
+const WINDUP_END = WIND_SLIDE_DURATION + WIND_BLADE_WINDUP;
 /** The Active window: the second blade leaves inside it. */
-const ACTIVE_END = WIND_BLADE_WINDUP + WIND_BLADE_SECOND_DELAY + 0.12;
-
-const TARGETS: TargetDef[] = [{ type: 'pixel', label: 'Target location' }];
+const ACTIVE_END = WINDUP_END + WIND_BLADE_SECOND_DELAY + 0.12;
 
 const TOOLTIP_LINES = [
-    'Throw two blades of wind that curve in from either side and meet at the target, each dealing {{DAMAGE}} damage and nudging the enemy it hits',
+    'Slide, then throw two blades of wind that curve in from either side and meet at the target, each dealing {{DAMAGE}} damage and nudging the enemy it hits',
 ] as const;
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: WIND_BLADE_DAMAGE },
@@ -91,8 +95,8 @@ class MinRangeAim implements CastBehaviour {
     constructor(private readonly inner: CastBehaviour) {}
 
     onSetup(ctx: CastBehaviourSetupContext): void {
-        const pick = ctx.allTargets.find((t) => t.type === 'pixel' && t.position)
-            ?? (ctx.target.type === 'pixel' ? ctx.target : undefined);
+        // The throw's own pick (its timing's select step), not the slide pick before it.
+        const pick = ctx.target.type === 'pixel' ? ctx.target : undefined;
         if (!pick?.position) {
             this.inner.onSetup?.(ctx);
             return;
@@ -111,19 +115,21 @@ const LEFT_BLADE = new MinRangeAim(launchFor(WIND_BLADE_CURVE_DEG));
 const RIGHT_BLADE = new MinRangeAim(launchFor(-WIND_BLADE_CURVE_DEG));
 
 const ABILITY_TIMINGS: AbilityTimingInterval[] = [
+    windSlideInterval(),
     {
         id: 'windup',
-        start: 0,
-        end: WIND_BLADE_WINDUP,
+        start: WIND_SLIDE_DURATION,
+        end: WINDUP_END,
         abilityPhase: AbilityPhase.Windup,
         timelineLabel: 'Startup',
     },
     {
         id: 'active',
-        start: WIND_BLADE_WINDUP,
+        start: WINDUP_END,
         end: ACTIVE_END,
         abilityPhase: AbilityPhase.Active,
         doNotRefund: true,
+        targetDef: { kind: 'select', label: WIND_BLADE_THROW_LABEL, hitbox: nullHitbox, filter: 'any', allowMiss: true },
         timelineLabel: 'Throw',
         timelineDescription: 'The first blade leaves at once, the second a moment later.',
         castBehaviours: [
@@ -134,16 +140,23 @@ const ABILITY_TIMINGS: AbilityTimingInterval[] = [
     { id: 'cooldown', start: ACTIVE_END, end: WIND_BLADE_DURATION, abilityPhase: AbilityPhase.Cooldown },
 ];
 
-/** Both curves from the caster to the (clamped) pick. */
+/** First pick: the slide path. Second pick: both curves from the slide's end to the (clamped) pick. */
 function renderBladePreview(
     gr: IAbilityPreviewGraphics,
     caster: Unit,
-    _currentTargets: ResolvedTarget[],
+    currentTargets: ResolvedTarget[],
     mouseWorld: { x: number; y: number },
+    _units?: Unit[],
+    gameState?: unknown,
 ): void {
+    if (currentTargets.length === 0) {
+        drawWindSlidePreview(gr, caster, mouseWorld, gameState);
+        return;
+    }
     const color = getThemeById('winddancer').secondaryNum;
-    const aim = clampWindBladeAim(caster, mouseWorld);
-    drawCurvedShotPreview(gr, caster, aim, [WIND_BLADE_CURVE_DEG, -WIND_BLADE_CURVE_DEG], {
+    const origin = windSlideOrigin(caster, currentTargets, gameState);
+    const aim = clampWindBladeAim(origin, mouseWorld);
+    drawCurvedShotPreview(gr, origin, aim, [WIND_BLADE_CURVE_DEG, -WIND_BLADE_CURVE_DEG], {
         maxRange: WIND_BLADE_RANGE,
         overshootPx: WIND_BLADE_OVERSHOOT_PX,
         color,
@@ -162,14 +175,14 @@ export const WindBladeAbility_1701 = defineAbility({
     resourceCosts: [],
     rechargeTurns: 1,
     maxUses: WIND_BLADE_MAX_USES,
-    prefireTime: WIND_BLADE_WINDUP,
+    prefireTime: WINDUP_END,
     windupMovement: 'heavy',
     aiSettings: { minRange: WIND_BLADE_MIN_RANGE, maxRange: WIND_BLADE_RANGE },
-    targets: TARGETS,
+    targets: [],
     abilityTimings: ABILITY_TIMINGS,
 
-    getRange(): { minRange: number; maxRange: number } {
-        return { minRange: 0, maxRange: WIND_BLADE_RANGE };
+    getRange(caster: Unit): { minRange: number; maxRange: number } {
+        return { minRange: 0, maxRange: windSlidePx(caster) + WIND_BLADE_RANGE };
     },
 
     // Each hit nudges the enemy along the blade's flight (no CC, no interrupt).

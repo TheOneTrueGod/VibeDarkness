@@ -16,7 +16,8 @@ import {
 } from '../../../testing/harness/buildTinyBattleEngine';
 import { WIND_WHIRL_PROJECTILE_TYPE } from '../../../game/projectiles/projectile_defs/windBladeDef';
 import { WHIRLING_EDGE_DAMAGE, WHIRLING_EDGE_MAX_HITS, WHIRLING_EDGE_NUDGE_PX, WHIRLING_EDGE_RANGE } from '../winddancerConstants';
-import { WhirlingEdgeAbility_1705, WhirlingEdgeCard_1705 } from './1705Ability';
+import { WIND_SLIDE_LABEL, windSlidePx } from '../windSlide';
+import { WHIRLING_EDGE_THROW_LABEL, WhirlingEdgeAbility_1705, WhirlingEdgeCard_1705 } from './1705Ability';
 
 const ID = WhirlingEdgeAbility_1705.id;
 const THROW_FROM = { x: 120, y: 240 };
@@ -47,8 +48,13 @@ function build(): { eng: GameEngine; player: Unit } {
     return { eng: engine, player };
 }
 
-function throwDisc(eng: GameEngine, player: Unit): void {
-    eng.state.orderMgr.applyOrder({ unitId: player.id, abilityId: ID, targets: [px(AIM.x, AIM.y)] });
+/** Slides toward `slideTo` (the caster's own spot = no slide), then loops through `aim`. */
+function throwDisc(eng: GameEngine, player: Unit, slideTo = THROW_FROM, aim = AIM): void {
+    eng.state.orderMgr.applyOrder({
+        unitId: player.id,
+        abilityId: ID,
+        targets: [px(slideTo.x, slideTo.y), px(aim.x, aim.y)],
+    });
 }
 
 /** Steps the sim, answering the end-of-turn wait with a confirmed wait so the disc keeps flying. */
@@ -77,10 +83,28 @@ describe('Whirling Edge (1705)', () => {
         engine = null;
     });
 
-    it('is a swift two-use card that asks for one aim point', () => {
+    it('is a swift two-use card that asks where to slide, then where to loop through', () => {
         expect(WhirlingEdgeCard_1705.abilityId).toBe(ID);
         expect(WhirlingEdgeAbility_1705.windupMovement).toBe('swift');
-        expect(getSelectTargetDefsFromTimings(WhirlingEdgeAbility_1705)).toHaveLength(1);
+        const labels = getSelectTargetDefsFromTimings(WhirlingEdgeAbility_1705).map((d) => d.label);
+        expect(labels).toEqual([WIND_SLIDE_LABEL, WHIRLING_EDGE_THROW_LABEL]);
+    });
+
+    it('slides two body lengths first, then throws the loop from where it stopped', () => {
+        const { eng, player } = build();
+        // Slide west, then loop through a point the full range east of the slide's end.
+        const slideEnd = { x: THROW_FROM.x - windSlidePx(player), y: THROW_FROM.y };
+        throwDisc(eng, player, { x: 0, y: THROW_FROM.y }, { x: slideEnd.x + WHIRLING_EDGE_RANGE, y: THROW_FROM.y });
+        let thrown: Projectile | undefined;
+        let firstSeen: { x: number; y: number } | undefined;
+        for (let i = 0; i < MAX_TICKS && !(thrown && !thrown.active); i++) {
+            run(eng, 1);
+            thrown = thrown ?? disc(eng);
+            if (thrown && !firstSeen) firstSeen = { x: thrown.x, y: thrown.y };
+        }
+        expect(player.x).toBeCloseTo(slideEnd.x, 0);
+        expect(firstSeen).toBeDefined();
+        expect(Math.hypot(firstSeen!.x - slideEnd.x, firstSeen!.y - slideEnd.y)).toBeLessThan(30);
     });
 
     it('leaves to the left of the throw line and loops clockwise on screen, ending back at the throw point', () => {

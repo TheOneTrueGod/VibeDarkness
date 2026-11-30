@@ -8,9 +8,13 @@ export const WIND_SLASH_ABILITY_ID = '1703';
 export const GALE_SPIN_ABILITY_ID = '1704';
 export const WHIRLING_EDGE_ABILITY_ID = '1705';
 
+// Wind Slide: the short slide that opens Wind Blade, Wind Slash and Whirling Edge (`windSlide.ts`)
+export const WIND_SLIDE_BODY_LENGTHS = 2;
+export const WIND_SLIDE_DURATION = 0.18;
+
 // Wind Blade
 export const WIND_BLADE_MAX_USES = 3;
-export const WIND_BLADE_DAMAGE = 4;
+export const WIND_BLADE_DAMAGE = 5;
 export const WIND_BLADE_NUDGE_PX = 6;
 export const WIND_BLADE_MIN_RANGE = 40;
 export const WIND_BLADE_RANGE = 220;
@@ -19,7 +23,10 @@ export const WIND_BLADE_SPEED = 480;
 export const WIND_BLADE_OVERSHOOT_PX = 30;
 export const WIND_BLADE_WINDUP = 0.25;
 export const WIND_BLADE_SECOND_DELAY = 0.12;
-export const WIND_BLADE_DURATION = 0.75;
+/** The throw on its own, from its startup to the end of its cooldown (the slide comes before it). */
+export const WIND_BLADE_THROW_DURATION = 0.75;
+/** The whole cast: slide, then throw. */
+export const WIND_BLADE_DURATION = WIND_SLIDE_DURATION + WIND_BLADE_THROW_DURATION;
 
 // Swift Dash
 export const SWIFT_DASH_MAX_USES = 2;
@@ -31,11 +38,9 @@ export const SWIFT_DASH_TOW_FOLLOW_FRACTION = 0.5;
 
 // Wind Slash
 export const WIND_SLASH_MAX_USES = 4;
-export const WIND_SLASH_SLIDE_BODY_LENGTHS = 2;
-export const WIND_SLASH_SLIDE_DURATION = 0.18;
 export const WIND_SLASH_REACH_PX = 46;
 export const WIND_SLASH_SWEEP_DEG = 150;
-export const WIND_SLASH_DAMAGE = 5;
+export const WIND_SLASH_DAMAGE = 8;
 export const WIND_SLASH_NUDGE_PX = 6;
 export const WIND_SLASH_COMBO = 1;
 export const WIND_SLASH_DURATION = 0.6;

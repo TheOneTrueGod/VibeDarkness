@@ -8,7 +8,8 @@ import {
     WIND_BLADE_ABILITY_ID,
     WIND_SLASH_ABILITY_ID,
 } from '../games/minion_battles/card_defs/17_winddancer_core/winddancerConstants';
-import { MISSION_REWARD_REQUIREMENT } from './types';
+import { MISSION_REWARD_REQUIREMENT, PassiveStatKey } from './types';
+import { computePassiveBonuses } from './passiveBonuses';
 import { getResearchTree } from './list';
 import {
     CORE_RESEARCH_TOTAL_SLACK,
@@ -19,10 +20,11 @@ import {
     researchResourceTotal,
 } from './researchCostPolicy';
 import {
+    WINDDANCER_CORE_MAX_HEALTH_PENALTY,
     WINDDANCER_NODE_CORE,
     WINDDANCER_NODE_GALE_SPIN,
+    WINDDANCER_NODE_SWIFT_DASH,
     WINDDANCER_NODE_WHIRLING_EDGE,
-    WINDDANCER_NODE_WIND_SLASH,
     WINDDANCER_TREE_ID,
     winddancerTree,
 } from './trees/winddancer';
@@ -60,18 +62,32 @@ describe('Winddancer research tree', () => {
         }
     });
 
-    it('core node grants Wind Blade and Swift Dash in place of Dodge', () => {
+    it('core node grants Wind Blade and Wind Slash and keeps Dodge', () => {
         const without = resolveCharacterLoadout(EQUIPMENT, {});
         expect(without.abilityIds).toContain('0101');
         expect(without.abilityIds).not.toContain(WIND_BLADE_ABILITY_ID);
         const loadout = resolveCharacterLoadout(EQUIPMENT, { [WINDDANCER_TREE_ID]: [WINDDANCER_NODE_CORE] });
         expect(loadout.abilityIds).toContain(WIND_BLADE_ABILITY_ID);
+        expect(loadout.abilityIds).toContain(WIND_SLASH_ABILITY_ID);
+        expect(loadout.abilityIds).toContain('0101');
+        expect(loadout.abilityIds).not.toContain(SWIFT_DASH_ABILITY_ID);
+    });
+
+    it('core node lowers max health', () => {
+        const bonuses = computePassiveBonuses({ [WINDDANCER_TREE_ID]: [WINDDANCER_NODE_CORE] });
+        expect(bonuses[PassiveStatKey.MaxHealth]?.add).toBe(-WINDDANCER_CORE_MAX_HEALTH_PENALTY);
+    });
+
+    it('Swift Dash adds the card alongside Dodge', () => {
+        const loadout = resolveCharacterLoadout(EQUIPMENT, {
+            [WINDDANCER_TREE_ID]: [WINDDANCER_NODE_CORE, WINDDANCER_NODE_SWIFT_DASH],
+        });
         expect(loadout.abilityIds).toContain(SWIFT_DASH_ABILITY_ID);
-        expect(loadout.abilityIds).not.toContain('0101');
+        expect(loadout.abilityIds).toContain('0101');
     });
 
     it.each([
-        [WINDDANCER_NODE_WIND_SLASH, WIND_SLASH_ABILITY_ID],
+        [WINDDANCER_NODE_SWIFT_DASH, SWIFT_DASH_ABILITY_ID],
         [WINDDANCER_NODE_GALE_SPIN, GALE_SPIN_ABILITY_ID],
         [WINDDANCER_NODE_WHIRLING_EDGE, WHIRLING_EDGE_ABILITY_ID],
     ])('%s requires the core and adds card %s', (nodeId, cardId) => {

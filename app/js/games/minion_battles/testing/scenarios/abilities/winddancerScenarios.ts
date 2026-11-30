@@ -2,12 +2,12 @@
  * Winddancer Core (17xx) - one AbilityTest per card plus a loadout check, all played through the real
  * order path by a player built from `CORE_ITEM_IDS.WinddancerCore` and the tree's research nodes:
  *
- *  - Wind Blade: both curved blades meet at the aim point, so an enemy there is hit twice.
+ *  - Wind Blade: slide, then both curved blades meet at the aim point, so an enemy there is hit twice.
  *  - Swift Dash: an enemy that is mid-cast beside the dash is towed behind the caster and its cast completes.
  *  - Wind Slash: slide, slash, then exactly one chained follow-up (the Combo built into the card).
  *  - Gale Spin: three surrounding enemies are each hit once, after the windup, and pushed outward.
  *  - Whirling Edge: the disc hits an enemy on the way out and another on the way back.
- *  - Loadout: the core and its first node put Wind Blade and Swift Dash in the hand, and take Dodge out.
+ *  - Loadout: the core alone puts Wind Blade and Wind Slash in the hand and keeps Dodge (Swift Dash is its own node).
  *
  * Wind Slash's follow-up is queued from `onConditionalCancelPause` (see the ability-tests skill).
  */
@@ -29,8 +29,8 @@ import { Movement } from '../../../resources/Movement';
 import {
     WINDDANCER_NODE_CORE,
     WINDDANCER_NODE_GALE_SPIN,
+    WINDDANCER_NODE_SWIFT_DASH,
     WINDDANCER_NODE_WHIRLING_EDGE,
-    WINDDANCER_NODE_WIND_SLASH,
     WINDDANCER_TREE_ID,
 } from '../../../../../researchTrees/trees/winddancer';
 import {
@@ -52,7 +52,7 @@ import {
     WIND_SLASH_DAMAGE,
 } from '../../../card_defs/17_winddancer_core/winddancerConstants';
 import { WindBladeAbility_1701 } from '../../../card_defs/17_winddancer_core/1701_WindBlade/1701Ability';
-import { windSlashSlidePx } from '../../../card_defs/17_winddancer_core/1703_WindSlash/1703Ability';
+import { windSlidePx } from '../../../card_defs/17_winddancer_core/windSlide';
 import { WIND_WHIRL_PROJECTILE_TYPE } from '../../../game/projectiles/projectile_defs/windBladeDef';
 
 const P = TINY_BATTLE_PLAYER_ID;
@@ -60,7 +60,7 @@ const P = TINY_BATTLE_PLAYER_ID;
 const CORE_ONLY_NODES = [WINDDANCER_NODE_CORE];
 const ALL_NODES = [
     WINDDANCER_NODE_CORE,
-    WINDDANCER_NODE_WIND_SLASH,
+    WINDDANCER_NODE_SWIFT_DASH,
     WINDDANCER_NODE_GALE_SPIN,
     WINDDANCER_NODE_WHIRLING_EDGE,
 ];
@@ -89,7 +89,7 @@ function damageTaken(engine: GameEngine, unitId: string): number {
 }
 
 // ---------------------------------------------------------------------------
-// 1701 - Wind Blade: both blades meet at the aim point
+// 1701 - Wind Blade: slide, then both blades meet at the aim point
 // ---------------------------------------------------------------------------
 
 const BLADE_START = { x: 120, y: 200 };
@@ -97,7 +97,7 @@ const BLADE_AIM = { x: BLADE_START.x + Math.min(200, WIND_BLADE_RANGE), y: BLADE
 
 export const windBladeConvergeScenario: ScenarioDefinition = {
     id: 'winddancer_wind_blade_converge',
-    title: 'Wind Blade (1701): both curved blades meet at the aim point and hit it twice',
+    title: 'Wind Blade (1701): slide toward the target, then both curved blades meet at the aim point and hit it twice',
     category: 'ability',
     maxDurationMs: Math.ceil((WIND_BLADE_DURATION + 1.5) * 1000),
     buildEngine() {
@@ -108,7 +108,9 @@ export const windBladeConvergeScenario: ScenarioDefinition = {
     },
     getInitialOrders(engine) {
         const me = engine.getLocalPlayerUnit()!.id;
-        return [{ unitId: me, abilityId: WIND_BLADE_ABILITY_ID, targets: [pixel(BLADE_AIM.x, BLADE_AIM.y)] }];
+        // Slide toward the dummy (stopping two body lengths on, well short of it), then throw at it.
+        const aim = pixel(BLADE_AIM.x, BLADE_AIM.y);
+        return [{ unitId: me, abilityId: WIND_BLADE_ABILITY_ID, targets: [aim, aim] }];
     },
     assertPass(engine) {
         return damageTaken(engine, 'winddancer_blade_dummy') >= 2 * WIND_BLADE_DAMAGE;
@@ -125,7 +127,7 @@ export const windBladeConvergeScenario: ScenarioDefinition = {
 const DASH_START = { x: 100, y: 200 };
 const DASH_AIM = { x: DASH_START.x + 400, y: DASH_START.y };
 const DASH_ENEMY_ID = 'winddancer_dash_enemy';
-/** The towed enemy's own cast: Wind Blade (0.75 s), aimed away from the dash. */
+/** The towed enemy's own cast: Wind Blade, with no slide and aimed away from the dash. */
 const ENEMY_CAST_SEC = WIND_BLADE_DURATION;
 
 interface DashProgress {
@@ -167,7 +169,7 @@ export const swiftDashTowScenario: ScenarioDefinition = {
         executeUnitAbility(
             enemy,
             WindBladeAbility_1701,
-            [pixel(enemy.x, enemy.y + 100)],
+            [pixel(enemy.x, enemy.y), pixel(enemy.x, enemy.y + 100)],
             engine as unknown as EngineContext,
         );
         dashProgress.set(engine, { enemyStartX: enemy.x });
@@ -238,7 +240,7 @@ export const windSlashComboScenario: ScenarioDefinition = {
     buildEngine() {
         const engine = buildTinyBattleEngine({ gridW: 20, gridH: 10, localPlayerId: P, grass: true });
         const player = spawnWinddancer(engine, SLASH_START);
-        const slide = windSlashSlidePx(player);
+        const slide = windSlidePx(player);
         const firstEnd = SLASH_START.x + slide;
         const secondEnd = firstEnd + slide;
         // Ahead and just off the slide line: inside the first arc, then behind the second slide's end.
@@ -393,7 +395,12 @@ export const whirlingEdgeLoopScenario: ScenarioDefinition = {
     },
     getInitialOrders(engine) {
         const me = engine.getLocalPlayerUnit()!.id;
-        return [{ unitId: me, abilityId: WHIRLING_EDGE_ABILITY_ID, targets: [pixel(LOOP_AIM.x, LOOP_AIM.y)] }];
+        // No slide (the pick is the caster's own spot), then loop through the aim.
+        return [{
+            unitId: me,
+            abilityId: WHIRLING_EDGE_ABILITY_ID,
+            targets: [pixel(LOOP_FROM.x, LOOP_FROM.y), pixel(LOOP_AIM.x, LOOP_AIM.y)],
+        }];
     },
     assertPass(engine) {
         if (activeDisc(engine)) discSeen.add(engine);
@@ -405,20 +412,21 @@ export const whirlingEdgeLoopScenario: ScenarioDefinition = {
 };
 
 // ---------------------------------------------------------------------------
-// Loadout: Wind Blade and Swift Dash in, Dodge out
+// Loadout: the core alone gives Wind Blade and Wind Slash, and Dodge stays
 // ---------------------------------------------------------------------------
 
 function loadoutProblem(engine: GameEngine): string | null {
     const abilities = engine.getLocalPlayerUnit()?.abilities ?? [];
     if (!abilities.includes(WIND_BLADE_ABILITY_ID)) return `Wind Blade (${WIND_BLADE_ABILITY_ID}) is not in the hand`;
-    if (!abilities.includes(SWIFT_DASH_ABILITY_ID)) return `Swift Dash (${SWIFT_DASH_ABILITY_ID}) is not in the hand`;
-    if (abilities.includes('0101')) return 'Dodge (0101) is still in the hand';
+    if (!abilities.includes(WIND_SLASH_ABILITY_ID)) return `Wind Slash (${WIND_SLASH_ABILITY_ID}) is not in the hand`;
+    if (!abilities.includes('0101')) return 'Dodge (0101) is missing from the hand';
+    if (abilities.includes(SWIFT_DASH_ABILITY_ID)) return `Swift Dash (${SWIFT_DASH_ABILITY_ID}) came with the core, not its own node`;
     return null;
 }
 
 export const winddancerLoadoutScenario: ScenarioDefinition = {
     id: 'winddancer_loadout',
-    title: 'Winddancer Core loadout: the hand has Wind Blade and Swift Dash and no Dodge',
+    title: 'Winddancer Core loadout: the core alone gives Wind Blade and Wind Slash, and Dodge stays',
     category: 'ability',
     maxDurationMs: 2000,
     buildEngine() {

@@ -14,13 +14,9 @@ import {
     placeTargetDummy,
     TINY_BATTLE_PLAYER_ID,
 } from '../../../testing/harness/buildTinyBattleEngine';
-import { WIND_SLASH_MAX_USES, WIND_SLASH_SLIDE_BODY_LENGTHS } from '../winddancerConstants';
-import {
-    WIND_SLASH_SLASH_LABEL,
-    WIND_SLASH_SLIDE_LABEL,
-    WindSlashAbility_1703,
-    windSlashSlidePx,
-} from './1703Ability';
+import { WIND_SLASH_MAX_USES, WIND_SLIDE_BODY_LENGTHS } from '../winddancerConstants';
+import { windSlidePx } from '../windSlide';
+import { WIND_SLASH_SLASH_LABEL, WIND_SLASH_SLIDE_LABEL, WindSlashAbility_1703 } from './1703Ability';
 
 const ID = WindSlashAbility_1703.id;
 const START = { x: 120, y: 200 };
@@ -81,8 +77,8 @@ describe('Wind Slash (1703)', () => {
         run(eng, 40);
 
         const slid = player.x - START.x;
-        expect(slid).toBeCloseTo(WIND_SLASH_SLIDE_BODY_LENGTHS * 2 * player.radius, 0);
-        expect(slid).toBeCloseTo(windSlashSlidePx(player), 0);
+        expect(slid).toBeCloseTo(WIND_SLIDE_BODY_LENGTHS * 2 * player.radius, 0);
+        expect(slid).toBeCloseTo(windSlidePx(player), 0);
         expect(front.hp).toBeLessThan(frontHp);
         expect(behind.hp).toBe(behindHp);
     });

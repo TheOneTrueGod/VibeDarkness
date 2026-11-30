@@ -15,6 +15,8 @@
  *    which the ability clears on entry (Digging Claws breaking rock, but not Brick it cannot affect).
  *  - withOnPathTile(cb): called once per tile the caster's centre enters along the path, so an
  *    ability can react to the ground it crosses (damage rock with `strikeTerrain`, leave a trail).
+ *  - withMaxDistanceFn(fn): the distance is read from the caster when the dash starts (e.g. "two body
+ *    lengths"), instead of one fixed `withMaxDistance` number.
  *  - withConstantSpeed(): covers `maxDistance` over the window, so a short dash arrives early and
  *    waits instead of slowing down to fill the window.
  *  - addHitbox(..., { maxTargets }): cap on the distinct units one dash may hit.
@@ -54,6 +56,8 @@ interface DashPayload {
     endX: number;
     endY: number;
     totalDistance: number;
+    // The max distance this dash resolved at setup (set when `withMaxDistanceFn` is used).
+    maxDistance?: number;
     // Afterimage state — null when afterimages are disabled.
     afterimage: {
         bodyColor: number;
@@ -77,6 +81,7 @@ interface DashPayload {
 
 export class DashBehaviour implements CastBehaviour {
     private _maxDistance: number = 140;
+    private _maxDistanceFn: ((caster: Unit) => number) | null = null;
     private _collisionStep: number = 4;
     private _afterimagesEnabled: boolean = false;
     private _afterimageEveryNTicks: number = 2;
@@ -94,6 +99,16 @@ export class DashBehaviour implements CastBehaviour {
     private _onPathTile: ((ctx: CastBehaviourTickContext, tile: TileCoord) => void) | null = null;
     withMaxDistance(px: number): this {
         this._maxDistance = px;
+        this._maxDistanceFn = null;
+        return this;
+    }
+
+    /**
+     * Read the max distance from the caster when the dash starts, e.g. `(c) => 4 * c.radius` for "two
+     * body lengths". Overrides {@link withMaxDistance}; the value is fixed for the rest of the dash.
+     */
+    withMaxDistanceFn(fn: (caster: Unit) => number): this {
+        this._maxDistanceFn = fn;
         return this;
     }
 
@@ -240,12 +255,13 @@ export class DashBehaviour implements CastBehaviour {
         }
 
         const { x: targetX, y: targetY } = target.position;
+        const maxDistance = this._maxDistanceFn ? this._maxDistanceFn(ctx.caster) : this._maxDistance;
         const { dirX, dirY } = getDirectionFromTo(ctx.caster.x, ctx.caster.y, targetX, targetY);
 
         const { dx, dy, distance: totalDistance } = computeForcedDisplacement(
             ctx.caster.x, ctx.caster.y,
             targetX, targetY,
-            this._maxDistance,
+            maxDistance,
             this._collisionOptions(ctx),
         );
         const endX = ctx.caster.x + dx;
@@ -267,6 +283,7 @@ export class DashBehaviour implements CastBehaviour {
             endX,
             endY,
             totalDistance,
+            ...(this._maxDistanceFn ? { maxDistance } : {}),
             afterimage,
             hitIds: this._hitbox ? new Set<string>() : null,
             visitedTiles: [],
@@ -298,7 +315,7 @@ export class DashBehaviour implements CastBehaviour {
         if (stillDashing) {
             ctx.caster.claimAbilityMovement();
             const progressDelta = ctx.windowProgress - ctx.prevWindowProgress;
-            const span = this._constantSpeed ? this._maxDistance : payload.totalDistance;
+            const span = this._constantSpeed ? (payload.maxDistance ?? this._maxDistance) : payload.totalDistance;
             const moveThisTick = Math.min(progressDelta * span, distToEnd);
             if (moveThisTick > 0) {
                 ctx.caster.invalidateMovementPath();

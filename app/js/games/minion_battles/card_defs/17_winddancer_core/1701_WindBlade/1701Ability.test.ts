@@ -1,8 +1,10 @@
 /**
- * Wind Blade (1701): two curved blades that meet at the pick, the nudge on a hit and the aim clamp.
+ * Wind Blade (1701): the opening slide, two curved blades that meet at the pick, the nudge on a hit and the
+ * aim clamp.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { registerAbilityForTest } from '../../../abilities/AbilityRegistry';
+import { getSelectTargetDefsFromTimings } from '../../../abilities/targeting';
 import type { GameEngine } from '../../../game/GameEngine';
 import type { Unit } from '../../../game/units/Unit';
 import type { ResolvedTarget } from '../../../game/types';
@@ -17,7 +19,8 @@ import {
     WIND_BLADE_MIN_RANGE,
     WIND_BLADE_RANGE,
 } from '../winddancerConstants';
-import { WindBladeAbility_1701, clampWindBladeAim } from './1701Ability';
+import { WIND_SLIDE_LABEL, windSlidePx } from '../windSlide';
+import { WIND_BLADE_THROW_LABEL, WindBladeAbility_1701, clampWindBladeAim } from './1701Ability';
 
 const ID = WindBladeAbility_1701.id;
 const START = { x: 120, y: 200 };
@@ -40,8 +43,13 @@ function setup(dummyWorld: { x: number; y: number }): { engine: GameEngine; play
     return { engine, player, dummy };
 }
 
-function cast(eng: GameEngine, player: Unit, at: { x: number; y: number }): void {
-    eng.state.orderMgr.applyOrder({ unitId: player.id, abilityId: ID, targets: [px(at.x, at.y)] });
+/** Slides toward `slideTo` (the caster's own spot = no slide), then throws at `at`. */
+function cast(eng: GameEngine, player: Unit, at: { x: number; y: number }, slideTo = START): void {
+    eng.state.orderMgr.applyOrder({
+        unitId: player.id,
+        abilityId: ID,
+        targets: [px(slideTo.x, slideTo.y), px(at.x, at.y)],
+    });
     // The turn ends when the cast does, with the blades still in flight: keep waiting so they land.
     for (let i = 0; i < TICKS; i++) {
         const batch = eng.waitingForOrders;
@@ -61,6 +69,20 @@ describe('Wind Blade (1701)', () => {
     afterEach(() => {
         engine?.destroy();
         engine = null;
+    });
+
+    it('asks where to slide, then where to throw', () => {
+        const labels = getSelectTargetDefsFromTimings(WindBladeAbility_1701).map((d) => d.label);
+        expect(labels).toEqual([WIND_SLIDE_LABEL, WIND_BLADE_THROW_LABEL]);
+    });
+
+    it('slides two body lengths, then both blades meet at the pick from where it stopped', () => {
+        // Slide east toward the dummy (stopping well short of it): the blades leave from closer in.
+        const { engine: eng, player, dummy } = setup(AIM);
+        const hp = dummy.hp;
+        cast(eng, player, AIM, { x: 900, y: START.y });
+        expect(player.x).toBeCloseTo(START.x + windSlidePx(player), 0);
+        expect(hp - dummy.hp).toBe(2 * WIND_BLADE_DAMAGE);
     });
 
     it('hits an enemy at the aim point once per blade', () => {

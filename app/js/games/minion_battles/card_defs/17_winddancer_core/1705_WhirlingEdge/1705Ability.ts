@@ -1,5 +1,6 @@
 /**
- * Whirling Edge - the Winddancer's lane sweeper. Throw a three-bladed disc on a returning loop: it leaves
+ * Whirling Edge - the Winddancer's lane sweeper. It opens with the Wind Slide (the first pick: slide two body
+ * lengths toward it), then throws a three-bladed disc on a returning loop from where it stopped: it leaves
  * at 90 degrees to the aim, swings clockwise on screen through the aim point and comes back to where it
  * was thrown, so the throw line is the diameter of one circle. It passes through enemies (up to four),
  * hitting each once and nudging it along the disc's flight, which pushes a crowd sideways off the lane.
@@ -32,7 +33,9 @@ import {
     WHIRLING_EDGE_RANGE,
     WHIRLING_EDGE_SPEED,
     WHIRLING_EDGE_WINDUP,
+    WIND_SLIDE_DURATION,
 } from '../winddancerConstants';
+import { drawWindSlidePreview, windSlideInterval, windSlideOrigin, windSlidePx } from '../windSlide';
 import WHIRLING_EDGE_IMAGE from './whirlingEdge.svg?raw';
 
 const CARD_ID = WHIRLING_EDGE_ABILITY_ID;
@@ -41,28 +44,38 @@ const CARD_ID = WHIRLING_EDGE_ABILITY_ID;
 export const WHIRLING_EDGE_LAUNCH_ANGLE_DEG = 90;
 /** The disc's collision radius. */
 export const WHIRLING_EDGE_PROJECTILE_RADIUS = 12;
+export const WHIRLING_EDGE_THROW_LABEL = 'Loop through';
 const THROW_WINDOW = 0.05;
-const THROW_END = WHIRLING_EDGE_WINDUP + THROW_WINDOW;
+const WINDUP_END = WIND_SLIDE_DURATION + WHIRLING_EDGE_WINDUP;
+const THROW_END = WINDUP_END + THROW_WINDOW;
 const COOLDOWN_END = THROW_END + 0.5;
 
 const TOOLTIP_LINES = [
-    'Throw a spinning disc in a loop that returns to you, hitting up to {{HITS}} enemies once each for {{DAMAGE}} damage and pushing them sideways.',
+    'Slide, then throw a spinning disc in a loop that returns to you, hitting up to {{HITS}} enemies once each for {{DAMAGE}} damage and pushing them sideways.',
 ] as const;
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: WHIRLING_EDGE_DAMAGE },
     HITS: { kind: 'plain', value: WHIRLING_EDGE_MAX_HITS },
 };
 
+/** First pick: the slide path. Second pick: the loop from the slide's end. */
 function renderLoopPreview(
     gr: IAbilityPreviewGraphics,
     caster: Unit,
-    _currentTargets: unknown[],
+    currentTargets: unknown[],
     mouseWorld: { x: number; y: number },
+    _units?: Unit[],
+    gameState?: unknown,
 ): void {
-    const clamped = clampToMaxRange(caster, mouseWorld, WHIRLING_EDGE_RANGE);
+    if (currentTargets.length === 0) {
+        drawWindSlidePreview(gr, caster, mouseWorld, gameState);
+        return;
+    }
+    const origin = windSlideOrigin(caster, currentTargets, gameState);
+    const clamped = clampToMaxRange(origin, mouseWorld, WHIRLING_EDGE_RANGE);
     drawCurvedShotPreview(
         gr,
-        { x: caster.x, y: caster.y },
+        origin,
         { x: clamped.endX, y: clamped.endY },
         WHIRLING_EDGE_LAUNCH_ANGLE_DEG,
         {
@@ -81,24 +94,25 @@ export const WhirlingEdgeAbility_1705 = defineAbility({
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: WHIRLING_EDGE_MAX_USES,
-    prefireTime: WHIRLING_EDGE_WINDUP,
+    prefireTime: WINDUP_END,
     windupMovement: 'swift',
     aiSettings: { minRange: 0, maxRange: WHIRLING_EDGE_RANGE },
     abilityTimings: [
+        windSlideInterval(),
         {
             id: 'windup',
-            start: 0,
-            end: WHIRLING_EDGE_WINDUP,
+            start: WIND_SLIDE_DURATION,
+            end: WINDUP_END,
             abilityPhase: AbilityPhase.Windup,
         },
         {
             id: 'throw',
-            start: WHIRLING_EDGE_WINDUP,
+            start: WINDUP_END,
             end: THROW_END,
             abilityPhase: AbilityPhase.Active,
             timelineLabel: 'Throw',
             doNotRefund: true,
-            targetDef: { kind: 'select', label: 'Loop through', hitbox: nullHitbox, filter: 'any', allowMiss: true },
+            targetDef: { kind: 'select', label: WHIRLING_EDGE_THROW_LABEL, hitbox: nullHitbox, filter: 'any', allowMiss: true },
             behaviour: CastBehaviours.ProjectileLaunch()
                 .withProjectileType(WIND_WHIRL_PROJECTILE_TYPE)
                 .withSpeed(WHIRLING_EDGE_SPEED)
@@ -120,8 +134,8 @@ export const WhirlingEdgeAbility_1705 = defineAbility({
     ],
     targets: [],
 
-    getRange(_caster: Unit): { minRange: number; maxRange: number } {
-        return { minRange: 0, maxRange: WHIRLING_EDGE_RANGE };
+    getRange(caster: Unit): { minRange: number; maxRange: number } {
+        return { minRange: 0, maxRange: windSlidePx(caster) + WHIRLING_EDGE_RANGE };
     },
 
     // Every hit enemy is nudged along the disc's flight (no CC, no interrupt).
