@@ -3,7 +3,7 @@ import {
     NODE_IRON_WRISTS,
     WEAPONS_TREE_ID,
 } from '../../../../../researchTrees/trees/weaponTreeIds';
-import { SWORD_BASE_MAX_USES } from '../../../card_defs/0112_SwingSword/0112Ability';
+import { SWING_SWORD_DAMAGE, SWORD_BASE_MAX_USES } from '../../../card_defs/0112_SwingSword/0112Ability';
 import { SWING_EXTRA_USES } from '../../../abilities/abilityUses';
 import {
     buildTinyBattleEngine,
@@ -44,11 +44,11 @@ export const swingSwordNoneScenario: ScenarioDefinition = {
     },
     assertPass(engine) {
         const d = engine.getUnit('target_dummy');
-        return Boolean(d && d.maxHp - d.hp >= 10);
+        return Boolean(d && d.maxHp - d.hp >= SWING_SWORD_DAMAGE);
     },
     failureMessage(engine) {
         const d = engine.getUnit('target_dummy');
-        return `dummy lost ${d ? d.maxHp - d.hp : 0} hp, expected at least 10`;
+        return `dummy lost ${d ? d.maxHp - d.hp : 0} hp, expected at least ${SWING_SWORD_DAMAGE}`;
     },
 };
 

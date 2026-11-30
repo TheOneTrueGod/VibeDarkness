@@ -50,7 +50,7 @@ const RECOVERIES: AbilityRecoveryRule[] = [
 ];
 
 const BASE_MAX_RANGE = 48;
-export const SWING_SWORD_DAMAGE = 10;
+export const SWING_SWORD_DAMAGE = 8;
 const DAMAGE = SWING_SWORD_DAMAGE;
 export const SWING_SWORD_KNOCKBACK_TIER = 1;
 /** A bit more push than a plain tier-1 nudge. */
