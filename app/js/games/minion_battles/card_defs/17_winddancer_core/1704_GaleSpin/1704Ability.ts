@@ -2,9 +2,11 @@
  * Gale Spin - the Winddancer's answer to being surrounded.
  *
  * Design: a long charge under the Eye of the storm circle, during which the caster keeps walking at full
- * speed (Swift), then one Cyclone spin: a full-circle wind cut that damages every enemy within
- * GALE_SPIN_REACH_PX of the caster's edge and nudges each of them outward. The nudge never interrupts, so
- * it clears space rather than cancelling casts. It is the tree's one spell-circle cast.
+ * speed (Swift), then the Cyclone spin: a wind cut that goes round the caster GALE_SPIN_TURNS times. It
+ * lands at once on every enemy within GALE_SPIN_REACH_PX of the caster's edge (one hit each), nudging each
+ * of them outward; the nudge never interrupts, so it clears space rather than cancelling casts. While it
+ * turns, the blade's head blocks every enemy projectile it passes over (`SpinProjectileBlock`, following
+ * the same head curve the cut draws). It is the tree's one spell-circle cast.
  */
 
 import { AbilityEventType } from '../../../abilities/Ability';
@@ -15,17 +17,29 @@ import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers
 import { damageEnemiesInCircle } from '../../../abilities/targetHelpers';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import { moteRng } from '../../../game/effects/motes';
-import { WIND_CUT_PRESETS, createWindCut, createWindCutBreeze, windCutColors, type WindCutSpec } from '../../../game/effects/windCut';
+import {
+    WIND_CUT_PRESETS,
+    createWindCut,
+    createWindCutBreeze,
+    windCutColors,
+    windCutHeadAngle,
+    type WindCutSpec,
+} from '../../../game/effects/windCut';
+import type { Unit } from '../../../game/units/Unit';
+import { getThemeById } from '../../../themes/abilityTheme';
 import type { EngineContext } from '../../../game/EngineContext';
 import { type CardDef } from '../../types';
 import {
     GALE_SPIN_ABILITY_ID,
+    GALE_SPIN_BLOCK_REACH_PX,
     GALE_SPIN_DAMAGE,
     GALE_SPIN_DURATION,
     GALE_SPIN_MAX_USES,
     GALE_SPIN_NUDGE_PX,
     GALE_SPIN_REACH_PX,
     GALE_SPIN_SPELL_CIRCLE_INTENSITY,
+    GALE_SPIN_SPIN_SEC,
+    GALE_SPIN_TURNS,
     GALE_SPIN_WINDUP,
 } from '../winddancerConstants';
 import { winddancerSpellCircle } from '../winddancerSpellCircle';
@@ -33,11 +47,29 @@ import GALE_SPIN_IMAGE from './galeSpin.svg?raw';
 
 const CARD_ID = GALE_SPIN_ABILITY_ID;
 
-/** Seconds the hit window lasts (the spin lands at its start). */
-const SPIN_ACTIVE_SEC = 0.1;
-const SPIN_END = GALE_SPIN_WINDUP + SPIN_ACTIVE_SEC;
+/** The spin window: the damage lands at its start, and the blade turns through all of it. */
+const SPIN_END = GALE_SPIN_WINDUP + GALE_SPIN_SPIN_SEC;
 
-const TOOLTIP_LINES = ['Spin, dealing {{DAMAGE}} damage to nearby enemies and pushing them away.'] as const;
+const TOOLTIP_LINES = [
+    'Spin twice, dealing {{DAMAGE}} damage to nearby enemies and pushing them away.',
+    'The blade blocks enemy projectiles it passes through.',
+] as const;
+
+/** The blade's reach from the caster's centre (reach is measured from its edge). */
+function spinReach(caster: Pick<Unit, 'radius'>): number {
+    return caster.radius + GALE_SPIN_REACH_PX;
+}
+
+/** The Cyclone cut: drawn by the effect, and its head curve drives the projectile block. */
+function galeSpinCut(reach: number): WindCutSpec {
+    return {
+        ...WIND_CUT_PRESETS.cycloneSpin(reach, GALE_SPIN_TURNS),
+        durationSec: GALE_SPIN_SPIN_SEC,
+        facing: 0,
+        colors: windCutColors(),
+    };
+}
+
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: GALE_SPIN_DAMAGE },
@@ -75,13 +107,10 @@ export const GaleSpinAbility_1704 = defineAbility({
                         const eng = ctx.engine as unknown as EngineContext;
                         const caster = ctx.caster;
                         // Reach is measured from the caster's edge, so the circle starts at the centre.
-                        const reach = caster.radius + GALE_SPIN_REACH_PX;
-                        const spec: WindCutSpec = {
-                            ...WIND_CUT_PRESETS.cycloneSpin(reach),
-                            facing: 0,
-                            colors: windCutColors(),
-                        };
-                        eng.addEffect(createWindCut(caster.x, caster.y, spec, { followUnitId: caster.id }));
+                        const reach = spinReach(caster);
+                        const spec = galeSpinCut(reach);
+                        // On the caster's clock, so the drawn head stays on the blocking head at a pause.
+                        eng.addEffect(createWindCut(caster.x, caster.y, spec, { followUnitId: caster.id, ownerUnitId: caster.id }));
                         const rand = moteRng(Math.round(eng.gameTime * 1000) + 1704);
                         for (const line of createWindCutBreeze(caster.x, caster.y, spec, rand, 12)) eng.addEffect(line);
 
@@ -94,6 +123,18 @@ export const GaleSpinAbility_1704 = defineAbility({
                             abilityId: CARD_ID,
                             attackType: 'melee',
                         });
+                    }),
+                },
+                {
+                    timingStart: 'start',
+                    timingEnd: 'end',
+                    behaviour: CastBehaviours.SpinProjectileBlock({
+                        windowSec: GALE_SPIN_SPIN_SEC,
+                        // The angle does not depend on the reach, so any reach gives the head curve.
+                        headAngleAt: (elapsed) => windCutHeadAngle(galeSpinCut(1), elapsed),
+                        headRadius: spinReach,
+                        headReachPx: GALE_SPIN_BLOCK_REACH_PX,
+                        sparkColor: getThemeById('winddancer').primaryNum,
                     }),
                 },
             ],

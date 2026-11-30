@@ -3,7 +3,7 @@
  * order path by a player built from `CORE_ITEM_IDS.WinddancerCore` and the tree's research nodes:
  *
  *  - Wind Blade: slide, then both curved blades meet at the aim point, so an enemy there is hit twice.
- *  - Swift Dash: an enemy that is mid-cast beside the dash is towed behind the caster and its cast completes.
+ *  - Swift Dash: an enemy that is mid-cast beside the dash is swept along by a wing and its cast completes.
  *  - Wind Slash: slide, slash, then exactly one chained follow-up (the Combo built into the card).
  *  - Gale Spin: three surrounding enemies are each hit once, after the windup, and pushed outward.
  *  - Whirling Edge: the disc hits an enemy on the way out and another on the way back.
@@ -121,17 +121,18 @@ export const windBladeConvergeScenario: ScenarioDefinition = {
 };
 
 // ---------------------------------------------------------------------------
-// 1702 - Swift Dash: the tow keeps a casting enemy casting
+// 1702 - Swift Dash: a wing sweeps a casting enemy along and it keeps casting
 // ---------------------------------------------------------------------------
 
 const DASH_START = { x: 100, y: 200 };
 const DASH_AIM = { x: DASH_START.x + 400, y: DASH_START.y };
 const DASH_ENEMY_ID = 'winddancer_dash_enemy';
-/** The towed enemy's own cast: Wind Blade, with no slide and aimed away from the dash. */
+/** The swept enemy's own cast: Wind Blade, with no slide and aimed away from the dash. */
 const ENEMY_CAST_SEC = WIND_BLADE_DURATION;
 
 interface DashProgress {
     enemyStartX: number;
+    enemyStartY: number;
     /** Game time the enemy's cast ended, once it has. */
     castClearedAt?: number;
 }
@@ -147,14 +148,15 @@ function dashProblem(engine: GameEngine): string | null {
     if (p.castClearedAt < ENEMY_CAST_SEC - 0.1) {
         return `the enemy's cast ended at ${p.castClearedAt.toFixed(2)}s, before its ${ENEMY_CAST_SEC}s were up (interrupted)`;
     }
-    if (enemy.x < p.enemyStartX + 10) return `the enemy was not towed (x ${p.enemyStartX.toFixed(0)} -> ${enemy.x.toFixed(0)})`;
-    if (enemy.x > player.x - player.radius) return 'the towed enemy is not behind the caster';
+    if (enemy.x < p.enemyStartX + 40) return `the enemy was not swept along (x ${p.enemyStartX.toFixed(0)} -> ${enemy.x.toFixed(0)})`;
+    // Slid straight along the dash: still off to the side, not pulled in behind the caster.
+    if (Math.abs(enemy.y - p.enemyStartY) > 1) return `the swept enemy left its lane (y ${p.enemyStartY.toFixed(0)} -> ${enemy.y.toFixed(0)})`;
     return null;
 }
 
-export const swiftDashTowScenario: ScenarioDefinition = {
-    id: 'winddancer_swift_dash_tow',
-    title: 'Swift Dash (1702): an enemy mid-cast beside the dash is towed behind the caster and its cast completes',
+export const swiftDashWingsScenario: ScenarioDefinition = {
+    id: 'winddancer_swift_dash_wings',
+    title: 'Swift Dash (1702): an enemy mid-cast beside the dash is swept along by a wing and its cast completes',
     category: 'ability',
     maxDurationMs: 4000,
     buildEngine() {
@@ -163,7 +165,7 @@ export const swiftDashTowScenario: ScenarioDefinition = {
         // Swift Dash spends a Movement Point; missions give them, the harness does not.
         player.attachResource(new Movement(), engine.eventBus);
         const enemy = placeTargetDummy(engine, { x: DASH_START.x + 30, y: DASH_START.y }, DASH_ENEMY_ID);
-        // Just inside the tow reach: one radius of clear space between the two edges.
+        // On a wing: one caster radius of clear space between the two edges.
         enemy.y = DASH_START.y + player.radius * 2 + enemy.radius;
         // The enemy winds up its own cast, aimed away from the dash, and must still finish it.
         executeUnitAbility(
@@ -172,7 +174,7 @@ export const swiftDashTowScenario: ScenarioDefinition = {
             [pixel(enemy.x, enemy.y), pixel(enemy.x, enemy.y + 100)],
             engine as unknown as EngineContext,
         );
-        dashProgress.set(engine, { enemyStartX: enemy.x });
+        dashProgress.set(engine, { enemyStartX: enemy.x, enemyStartY: enemy.y });
         return engine;
     },
     getInitialOrders(engine) {
@@ -447,7 +449,7 @@ export const winddancerLoadoutScenario: ScenarioDefinition = {
 
 export const WINDDANCER_SCENARIOS: ScenarioDefinition[] = [
     windBladeConvergeScenario,
-    swiftDashTowScenario,
+    swiftDashWingsScenario,
     windSlashComboScenario,
     galeSpinClearsScenario,
     whirlingEdgeLoopScenario,

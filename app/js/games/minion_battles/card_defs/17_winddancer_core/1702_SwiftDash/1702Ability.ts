@@ -1,10 +1,11 @@
 /**
- * Swift Dash - the Winddancer's towing dash, granted by its own research node and held alongside Dodge.
+ * Swift Dash - the Winddancer's sweeping dash, granted by its own research node and held alongside Dodge.
  *
  * Design: Dodge's dash (constant-speed, iframes, a select "Dash direction", Swift windup walking), trailing
- * breeze lines at full density while it is active. A Tow behaviour on the same interval pulls any enemy that
- * comes within reach of the caster's edge along behind the caster, through non-interrupting nudges, and lets
- * go when the dash ends. There is no Punch restore: Swift Dash repositions and drags enemies out of place.
+ * breeze lines at full density while it is active. Two wings ride beside the caster on the same interval
+ * (`DashWings`): every enemy a wing is on slides along the dash direction with the caster, through
+ * non-interrupting nudges, until it drifts off the wing's back or the dash ends. There is no Punch restore:
+ * Swift Dash repositions and sweeps enemies out of place.
  */
 
 import { AbilityState } from '../../../abilities/Ability';
@@ -22,8 +23,9 @@ import {
     SWIFT_DASH_DISTANCE,
     SWIFT_DASH_DURATION,
     SWIFT_DASH_MAX_USES,
-    SWIFT_DASH_TOW_FOLLOW_FRACTION,
-    SWIFT_DASH_TOW_REACH_BODY_LENGTHS,
+    SWIFT_DASH_WING_LENGTH_BODY_LENGTHS,
+    SWIFT_DASH_WING_SLIDE_FRACTION,
+    SWIFT_DASH_WING_WIDTH_BODY_LENGTHS,
 } from '../winddancerConstants';
 import SWIFT_DASH_IMAGE from './swiftDash.svg?raw';
 
@@ -47,7 +49,7 @@ export const SwiftDashAbility_1702 = defineAbility({
             abilityPhase: AbilityPhase.Active,
             tags: ['iframe'] as const,
             targetDef: { kind: 'select', label: 'Dash direction', hitbox: nullHitbox, filter: 'any', allowMiss: true },
-            // Tow is listed after Dash so it follows that tick's dash movement.
+            // The wings are listed after Dash so they use that tick's dash movement.
             castBehaviours: [
                 {
                     timingStart: 'start',
@@ -60,9 +62,10 @@ export const SwiftDashAbility_1702 = defineAbility({
                 {
                     timingStart: 'start',
                     timingEnd: 'end',
-                    behaviour: CastBehaviours.Tow({
-                        reachBodyLengths: SWIFT_DASH_TOW_REACH_BODY_LENGTHS,
-                        followFraction: SWIFT_DASH_TOW_FOLLOW_FRACTION,
+                    behaviour: CastBehaviours.DashWings({
+                        lengthBodyLengths: SWIFT_DASH_WING_LENGTH_BODY_LENGTHS,
+                        widthBodyLengths: SWIFT_DASH_WING_WIDTH_BODY_LENGTHS,
+                        slideFraction: SWIFT_DASH_WING_SLIDE_FRACTION,
                         filter: 'enemy',
                     }),
                 },
@@ -76,7 +79,7 @@ export const SwiftDashAbility_1702 = defineAbility({
     getTooltipText(_gameState?: unknown): string[] {
         return [
             'Avoid attacks while {Dodging} towards a point',
-            'Enemies you pass close to are pulled along behind you',
+            'Enemies beside you are swept along in your direction',
         ];
     },
 

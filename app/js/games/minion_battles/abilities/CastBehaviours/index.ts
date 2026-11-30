@@ -17,6 +17,7 @@ import { GroundTrail, type GroundTrailConfig, type GroundTrailBehaviour } from '
 import { terrainStrike, type TerrainStrikeBehaviour } from './TerrainStrikeBehaviour';
 import { pulse, type PulseConfig, type PulseBehaviour } from './PulseBehaviour';
 import { arcSweep, type ArcSweepConfig, type ArcSweepBehaviour } from './ArcSweepBehaviour';
+import { SpinProjectileBlockBehaviour, type SpinProjectileBlockConfig } from './SpinProjectileBlockBehaviour';
 import { Arrange, type ArrangeConfig, type ArrangeBehaviour } from './ArrangeBehaviour';
 import { Teleport, type TeleportConfig, type TeleportBehaviour } from './TeleportBehaviour';
 import { Beam, type BeamConfig, type BeamBehaviour } from './BeamBehaviour';
@@ -25,6 +26,7 @@ import { SpellCircleBehaviour, type SpellCircleBehaviourConfig } from './SpellCi
 import { PinwheelBehaviour, type PinwheelConfig } from './PinwheelBehaviour';
 import { DrainLightBehaviour, type DrainLightConfig } from './DrainLightBehaviour';
 import { Tow, type TowOptions, type TowBehaviour } from './TowBehaviour';
+import { DashWings, type DashWingsOptions, type DashWingsBehaviour } from './DashWingsBehaviour';
 import type { CastBehaviourTickContext } from '../castBehaviourTypes';
 
 export const CastBehaviours = {
@@ -66,6 +68,9 @@ export const CastBehaviours = {
     Pulse: (config: PulseConfig): PulseBehaviour => pulse(config),
     /** A whirlwind: arc segments laid around the caster one after another, each a fading effect and a hitbox. Supports Echo. */
     ArcSweep: (config: ArcSweepConfig): ArcSweepBehaviour => arcSweep(config),
+    /** A blade head spinning round the caster that blocks the enemy projectiles it passes over. */
+    SpinProjectileBlock: (config: SpinProjectileBlockConfig): SpinProjectileBlockBehaviour =>
+        new SpinProjectileBlockBehaviour(config),
     /** Glides a group of other units into new positions (usually a formation) over its window. */
     Arrange: (config: ArrangeConfig): ArrangeBehaviour => Arrange(config),
     /** The caster blinks to a point on the window's first tick (snapped to open ground). */
@@ -88,6 +93,11 @@ export const CastBehaviours = {
      * by one-tick nudges (no interrupt). Put it on the same window as the caster's dash (see `TowBehaviour`).
      */
     Tow: (opts: TowOptions): TowBehaviour => Tow(opts),
+    /**
+     * Two wings beside a moving caster that slide the enemies on them along its heading, by one-tick nudges
+     * (no interrupt). Put it on the same window as the caster's dash, after it (see `DashWingsBehaviour`).
+     */
+    DashWings: (opts: DashWingsOptions): DashWingsBehaviour => DashWings(opts),
 };
 
 export { BaseAttackBehaviour } from './BaseAttackBehaviour';

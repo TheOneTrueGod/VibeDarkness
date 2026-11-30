@@ -87,8 +87,9 @@ export const WIND_CUT_PRESETS = {
         return [stroke(-50, 0), stroke(50, 0.22)];
     },
     /** Cyclone spin: one full turn round the caster. */
-    cycloneSpin(radiusPx: number): WindCutPreset {
-        return { sweep: { kind: 'spin', fromDeg: -90, turns: 1 }, radiusPx, widthPx: 14, durationSec: 0.38 };
+    /** Cyclone spin: a full circle round the caster, `turns` times (each turn takes the same time). */
+    cycloneSpin(radiusPx: number, turns = 1): WindCutPreset {
+        return { sweep: { kind: 'spin', fromDeg: -90, turns }, radiusPx, widthPx: 14, durationSec: 0.38 * turns };
     },
 } as const;
 
@@ -152,6 +153,14 @@ export function windCutPose(spec: WindCutSpec, elapsed: number): WindCutPose {
     };
 }
 
+/**
+ * World angle (radians) of the cut's head `elapsed` seconds after it starts, unbounded (a two-turn spin
+ * runs through 4 pi). Arcs and spins only; the sim uses it so a blade's gameplay follows its drawn head.
+ */
+export function windCutHeadAngle(spec: WindCutSpec, elapsed: number): number {
+    return spec.facing + (windCutPose(spec, elapsed).headDeg * Math.PI) / 180;
+}
+
 /** A point on the cut's path, relative to the caster, in the world frame, at `u` (0..1) along it. */
 export function windCutPoint(spec: WindCutSpec, u: number): { x: number; y: number } {
     const { sweep } = spec;
@@ -168,9 +177,22 @@ export function windCutPoint(spec: WindCutSpec, u: number): { x: number; y: numb
 
 /**
  * One wind cut centred on (x, y) (the caster). With `followUnitId` the painter keeps it on that unit as the
- * unit moves (a cut that starts with a slide). The effect lives for the whole sweep, fade and scar.
+ * unit moves (a cut that starts with a slide). With `ownerUnitId` it runs on that unit's clock and holds
+ * at a pause. The effect lives for the whole sweep, fade and scar.
  */
-export function createWindCut(x: number, y: number, spec: WindCutSpec, opts?: { followUnitId?: string }): Effect {
+export function createWindCut(
+    x: number,
+    y: number,
+    spec: WindCutSpec,
+    opts?: {
+        followUnitId?: string;
+        /**
+         * Run the cut on this unit's clock and hold it while the simulation is halted, so its head stays
+         * where the gameplay is (a cut whose head blocks projectiles). Default: wall time, keeps playing.
+         */
+        ownerUnitId?: string;
+    },
+): Effect {
     const data: Record<string, unknown> = { spec: { ...spec, colors: { ...spec.colors } } };
     if (opts?.followUnitId) data.followUnitId = opts.followUnitId;
     return new Effect({
@@ -179,7 +201,9 @@ export function createWindCut(x: number, y: number, spec: WindCutSpec, opts?: { 
         duration: windCutTotalSec(spec),
         delay: spec.delaySec && spec.delaySec > 0 ? spec.delaySec : undefined,
         effectType: WIND_CUT_EFFECT_TYPE,
-        pauseBehaviour: 'continue',
+        ...(opts?.ownerUnitId
+            ? { timeDomain: 'owner' as const, ownerActorId: opts.ownerUnitId, pauseBehaviour: 'hold' as const }
+            : { pauseBehaviour: 'continue' as const }),
         effectData: data,
     });
 }

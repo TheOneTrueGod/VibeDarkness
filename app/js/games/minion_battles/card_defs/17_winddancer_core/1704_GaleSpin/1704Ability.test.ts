@@ -4,7 +4,9 @@ import { getTotalAbilityDuration } from '../../../abilities/abilityTimings';
 import { SWIFT_KEYWORD_TOOLTIP_LINE } from '../../../abilities/windupMovement';
 import { getAbilityTooltipLines } from '../../../abilities/abilityTooltipLines';
 import { SpellCircleBehaviour } from '../../../abilities/CastBehaviours/SpellCircleBehaviour';
-import { WIND_CUT_EFFECT_TYPE } from '../../../game/effects/windCut';
+import { WIND_CUT_EFFECT_TYPE, type WindCutSpec } from '../../../game/effects/windCut';
+import { Projectile } from '../../../game/projectiles/Projectile';
+import type { TeamId } from '../../../game/teams';
 import { FIXED_DT } from '../../../game/gameConstants';
 import { SPELL_CIRCLE_STYLE_WINDDANCER } from '../../../game/spellCircles/spellCircles';
 import type { EngineContext } from '../../../game/EngineContext';
@@ -26,6 +28,7 @@ import {
     GALE_SPIN_NUDGE_PX,
     GALE_SPIN_REACH_PX,
     GALE_SPIN_SPELL_CIRCLE_INTENSITY,
+    GALE_SPIN_TURNS,
     GALE_SPIN_WINDUP,
 } from '../winddancerConstants';
 import { GaleSpinAbility_1704, GaleSpinCard_1704 } from './1704Ability';
@@ -125,6 +128,50 @@ describe('GaleSpinAbility_1704 in a battle', () => {
         expect(getUnitEffectiveSpeed(player, castStart + 0.1)).toBe(player.speed);
         expect(getUnitEffectiveSpeed(player, castStart + GALE_SPIN_WINDUP - 0.05)).toBe(player.speed);
         expect(getUnitEffectiveSpeed(player, castStart + GALE_SPIN_WINDUP + 0.05)).toBe(player.speed);
+    });
+
+    it('spins the blade round the caster twice', () => {
+        const { engine, player } = buildSpinEngine();
+        cast(engine, player);
+        stepSeconds(engine, GALE_SPIN_WINDUP + 0.05);
+        const cut = engine.effects.find((e) => e.effectType === WIND_CUT_EFFECT_TYPE);
+        const spec = (cut?.effectData as { spec: WindCutSpec } | undefined)?.spec;
+        expect(spec?.sweep).toMatchObject({ kind: 'spin', turns: GALE_SPIN_TURNS });
+        expect(GALE_SPIN_TURNS).toBe(2);
+    });
+
+    it('blocks enemy projectiles the blade head passes over, and leaves friendly and far ones', () => {
+        const { engine, player } = buildSpinEngine();
+        const headAt = player.radius + GALE_SPIN_REACH_PX;
+        const shot = (angle: number, dist: number, team: TeamId) => {
+            const p = new Projectile({
+                x: player.x + Math.cos(angle) * dist,
+                y: player.y + Math.sin(angle) * dist,
+                velocityX: 0,
+                velocityY: 0,
+                damage: 1,
+                sourceTeamId: team,
+                sourceUnitId: 'shooter',
+                sourceAbilityId: 'test_shot',
+                maxDistance: 1000,
+            });
+            engine.addProjectile(p);
+            return p;
+        };
+        // Hanging in the air where the head passes, round the whole circle (head on its first turn and its second).
+        const onPath = [0.5, 2.2, 3.6, 5].map((a) => shot(a, headAt, 'enemy'));
+        // Between the east and south dummies, so a friendly shot does not hang on one of them.
+        const friendly = shot(0.8, headAt, 'player');
+        const far = shot(0.8, headAt * 3, 'enemy');
+
+        cast(engine, player);
+        stepSeconds(engine, GALE_SPIN_WINDUP - 0.05);
+        expect(onPath.every((p) => p.active), 'nothing blocked during the windup').toBe(true);
+        stepSeconds(engine, GALE_SPIN_DURATION);
+
+        expect(onPath.map((p) => p.active)).toEqual([false, false, false, false]);
+        expect(friendly.active).toBe(true);
+        expect(far.active).toBe(true);
     });
 
     it('does nothing when the windup is interrupted', () => {

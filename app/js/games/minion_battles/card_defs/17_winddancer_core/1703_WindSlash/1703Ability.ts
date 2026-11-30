@@ -174,6 +174,7 @@ export const WindSlashAbility_1703 = defineAbility({
     // First pick: the slide indicator and a faint arc at its end. Second pick: the slide stays drawn
     // over the slash pick's own wedge (from the select hitbox).
     renderTargetingPreviewSelectedTargets: createWindSlideTargetPreview({
+        abilityId: CARD_ID,
         whileSliding: (gr, caster, stop) => drawArcAtSlideStop(gr, caster, stop),
     }),
 });

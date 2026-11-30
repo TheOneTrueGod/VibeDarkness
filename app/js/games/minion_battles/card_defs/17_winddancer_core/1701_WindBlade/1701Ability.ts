@@ -192,6 +192,7 @@ export const WindBladeAbility_1701 = defineAbility({
 
     // First pick: the slide indicator. Second pick: the slide stays drawn, the curves leave from its end.
     renderTargetingPreviewSelectedTargets: createWindSlideTargetPreview({
+        abilityId: CARD_ID,
         afterSlide: (gr, _caster, origin, mouseWorld) => drawBladeCurves(gr, origin, mouseWorld),
     }),
 

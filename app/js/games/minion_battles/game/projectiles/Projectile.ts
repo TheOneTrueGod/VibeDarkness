@@ -422,6 +422,15 @@ export class Projectile extends GameObject {
     }
 
     /**
+     * Remove the projectile at once, with no expire effect, no `onProjectileExpired` and no hit: it was
+     * blocked out of the air (e.g. by a spinning blade, `abilities/projectileBlock.ts`).
+     */
+    erase(): void {
+        this.heldBy = null;
+        this.active = false;
+    }
+
+    /**
      * Remove a held projectile without any expire effect or `onProjectileExpired` (the cast's
      * interrupt handler is responsible for any replacement, such as a rock). No-op when not held.
      */

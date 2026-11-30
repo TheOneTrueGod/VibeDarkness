@@ -19,6 +19,7 @@ import {
     type RenderTargetingPreviewFn,
 } from '../../abilities/previewHelpers';
 import type { ResolvedTarget } from '../../game/types';
+import { getCastElapsed } from '../../game/time/actorClock';
 import type { Unit } from '../../game/units/Unit';
 import { nullHitbox } from '../../hitboxes';
 import { getThemeById } from '../../themes/abilityTheme';
@@ -61,6 +62,8 @@ export function windSlidePick(currentTargets: readonly unknown[]): Point | null 
 type SlideStop = { endX: number; endY: number; distance: number; dx: number; dy: number };
 
 export interface WindSlideTargetPreviewOptions {
+    /** The card's ability id: a cast of it already past the slide means the caster has slid (playahead). */
+    abilityId: string;
     /** Extra drawing while the slide is being picked (e.g. Wind Slash's arc where the slide stops). */
     whileSliding?: (gr: IAbilityPreviewGraphics, caster: Unit, stop: SlideStop, gameState?: unknown) => void;
     /** The card's later picks, drawn from `origin` (where the caster stops once the slide is over). */
@@ -75,15 +78,33 @@ export interface WindSlideTargetPreviewOptions {
 }
 
 /**
+ * True when `caster` already has a cast of `abilityId` that is past its slide. That is where the
+ * interactive targeting playahead pauses for a later pick: the slide has really happened, so the caster
+ * already stands where it stopped.
+ */
+export function hasCastSlid(caster: Unit, abilityId: string, gameState?: unknown): boolean {
+    const gameTime = (gameState as { gameTime?: number } | undefined)?.gameTime;
+    if (typeof gameTime !== 'number') return false;
+    const cast = caster.activeAbilities?.find((a) => a.abilityId === abilityId);
+    return cast != null && getCastElapsed(caster, cast, { gameTime }) >= WIND_SLIDE_DURATION - 1e-6;
+}
+
+/**
  * The targeting indicator for a card that opens with the Wind Slide. Wire it as the card's
  * `renderTargetingPreviewSelectedTargets` (cards whose picks come from timing `select` targetDefs never
  * get `renderTargetingPreview` called). While the slide is being picked it draws the slide path toward
- * the mouse; after that it keeps the chosen slide drawn and hands the later picks to `afterSlide`.
+ * the mouse; after that it keeps the chosen slide drawn and hands the later picks to `afterSlide`, from
+ * the slide's end. When the cast has already slid (the playahead paused for a later pick,
+ * {@link hasCastSlid}), the slide is over: no slide is drawn and the later picks start from the caster.
  * It never clears `gr`, so it draws on top of a later pick's own hitbox preview.
  */
-export function createWindSlideTargetPreview(options: WindSlideTargetPreviewOptions = {}): RenderTargetingPreviewFn {
+export function createWindSlideTargetPreview(options: WindSlideTargetPreviewOptions): RenderTargetingPreviewFn {
     return (gr, caster, currentTargets, mouseWorld, _units, gameState) => {
         const pick = windSlidePick(currentTargets);
+        if (pick && hasCastSlid(caster, options.abilityId, gameState)) {
+            options.afterSlide?.(gr, caster, { x: caster.x, y: caster.y }, mouseWorld, currentTargets, gameState);
+            return;
+        }
         if (!pick) {
             const stop = drawWindSlidePreview(gr, caster, mouseWorld, gameState);
             options.whileSliding?.(gr, caster, stop, gameState);

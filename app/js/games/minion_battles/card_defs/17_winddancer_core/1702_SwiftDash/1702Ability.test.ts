@@ -3,7 +3,8 @@ import { getAbility, registerAbilityForTest } from '../../../abilities/AbilityRe
 import { getTotalAbilityDuration } from '../../../abilities/abilityTimings';
 import { initializeAbilityRuntimeForUnit } from '../../../abilities/abilityUses';
 import { getAbilityTooltipLines } from '../../../abilities/abilityTooltipLines';
-import { TowBehaviour } from '../../../abilities/CastBehaviours/TowBehaviour';
+import { DashWingsBehaviour, dashWingRects } from '../../../abilities/CastBehaviours/DashWingsBehaviour';
+import { unitOverlapsOrientedRect } from '../../../hitboxes/OrientedRectHitbox';
 import { SWIFT_KEYWORD_TOOLTIP_LINE } from '../../../abilities/windupMovement';
 import { BUFF_PARTICLE_AURA_PRESETS } from '../../../game/effects/buffParticleAura';
 import { resolveCastParticleAura } from '../../../game/effects/castParticleAura';
@@ -25,6 +26,8 @@ import {
     SWIFT_DASH_DISTANCE,
     SWIFT_DASH_DURATION,
     SWIFT_DASH_MAX_USES,
+    SWIFT_DASH_WING_LENGTH_BODY_LENGTHS,
+    SWIFT_DASH_WING_WIDTH_BODY_LENGTHS,
 } from '../winddancerConstants';
 import { SwiftDashAbility_1702, SwiftDashCard_1702 } from './1702Ability';
 
@@ -51,7 +54,7 @@ function buildScene() {
     const { player, dummy: adjacent } = placePlayerAndDummy(eng, {
         playerId: TINY_BATTLE_PLAYER_ID,
         playerWorld: START,
-        // Edge 16 px from the caster's edge: inside 1.25 body lengths (37.5 px).
+        // Beside the start, on the right-hand wing (35 px off the dash line, within the 30 px-wide wing).
         dummyWorld: { x: START.x + 30, y: START.y + 35 },
         dummyId: 'adjacent',
         abilities: [SWIFT_DASH_ABILITY_ID],
@@ -79,7 +82,7 @@ afterEach(() => {
 });
 
 describe('SwiftDashAbility_1702 definition', () => {
-    it('is a Swift dash with 2 uses, a Movement Point cost, a breeze aura and Dash then Tow on one interval', () => {
+    it('is a Swift dash with 2 uses, a Movement Point cost, a breeze aura and Dash then DashWings on one interval', () => {
         expect(SwiftDashCard_1702.abilityId).toBe(SWIFT_DASH_ABILITY_ID);
         expect(getAbility(SWIFT_DASH_ABILITY_ID)).toBe(SwiftDashAbility_1702);
         expect(SwiftDashAbility_1702.windupMovement).toBe('swift');
@@ -93,13 +96,26 @@ describe('SwiftDashAbility_1702 definition', () => {
         }>;
         expect(interval.tags).toContain('iframe');
         expect(interval.castBehaviours).toHaveLength(2);
-        expect(interval.castBehaviours![1].behaviour).toBeInstanceOf(TowBehaviour);
+        expect(interval.castBehaviours![1].behaviour).toBeInstanceOf(DashWingsBehaviour);
     });
 
-    it('shows the Swift keyword and names the pull in its tooltip', () => {
-        const lines = getAbilityTooltipLines(SwiftDashAbility_1702);
-        expect(lines).toContain(SWIFT_KEYWORD_TOOLTIP_LINE);
-        expect(lines.some((l) => l.includes('pulled along behind you'))).toBe(true);
+    it('shows the Swift keyword in its tooltip', () => {
+        expect(getAbilityTooltipLines(SwiftDashAbility_1702)).toContain(SWIFT_KEYWORD_TOOLTIP_LINE);
+    });
+
+    it('puts one wing on each side of the caster, touching its edge, lined up with the dash', () => {
+        const caster = { x: 0, y: 0, radius: 10 };
+        const opts = { lengthBodyLengths: SWIFT_DASH_WING_LENGTH_BODY_LENGTHS, widthBodyLengths: SWIFT_DASH_WING_WIDTH_BODY_LENGTHS };
+        const [left, right] = dashWingRects(caster, 1, 0, opts);
+        // Heading east: the wings sit north and south, each from the caster's edge out one body length.
+        expect([left.centerX, left.centerY]).toEqual([0, -20]);
+        expect([right.centerX, right.centerY]).toEqual([0, 20]);
+        expect(left.halfLength).toBe(20);
+        const beside = (x: number, y: number) => [left, right].some((w) => unitOverlapsOrientedRect(w, { x, y, radius: 1 }));
+        expect(beside(0, 25)).toBe(true);
+        expect(beside(15, -25)).toBe(true);
+        expect(beside(0, 50)).toBe(false);
+        expect(beside(40, 0)).toBe(false);
     });
 });
 
@@ -120,15 +136,16 @@ describe('SwiftDashAbility_1702 in a battle', () => {
         expect(unitHasIFrames(player, eng.gameTime)).toBe(false);
     });
 
-    it('tows an adjacent enemy along behind the caster without interrupting it', () => {
+    it('slides an enemy on a wing straight along the dash direction, without interrupting it', () => {
         const { eng, player, adjacent } = buildScene();
-        const startX = adjacent.x;
+        const { x: startX, y: startY } = adjacent;
         cast(eng, player);
         tick(eng, Math.ceil(SWIFT_DASH_DURATION * 60) + SETTLE_TICKS);
 
-        expect(adjacent.x).toBeGreaterThan(startX + 10);
-        expect(adjacent.x).toBeLessThan(player.x - player.radius);
-        expect(Math.abs(adjacent.y - START.y)).toBeLessThan(35);
+        // Swept a long way east with the caster, and kept in its own lane beside the dash.
+        expect(adjacent.x).toBeGreaterThan(startX + 40);
+        expect(adjacent.x).toBeLessThan(player.x + player.radius);
+        expect(adjacent.y).toBeCloseTo(startY, 6);
         expect(adjacent.nudge).toBeNull();
         expect(adjacent.activeAbilities).toHaveLength(0);
         expect(adjacent.hp).toBe(adjacent.maxHp);

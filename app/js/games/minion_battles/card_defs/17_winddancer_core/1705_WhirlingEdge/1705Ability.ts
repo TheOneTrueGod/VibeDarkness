@@ -150,6 +150,7 @@ export const WhirlingEdgeAbility_1705 = defineAbility({
 
     // First pick: the slide indicator. Second pick: the slide stays drawn, the loop leaves from its end.
     renderTargetingPreviewSelectedTargets: createWindSlideTargetPreview({
+        abilityId: CARD_ID,
         afterSlide: (gr, _caster, origin, mouseWorld) => drawLoop(gr, origin, mouseWorld),
     }),
 });

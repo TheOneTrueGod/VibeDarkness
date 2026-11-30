@@ -35,8 +35,11 @@ export const SWIFT_DASH_MAX_USES = 2;
 export const SWIFT_DASH_DISTANCE = 140;
 export const SWIFT_DASH_DURATION = 0.4;
 export const SWIFT_DASH_COLLISION_STEP = 4;
-export const SWIFT_DASH_TOW_REACH_BODY_LENGTHS = 1.25;
-export const SWIFT_DASH_TOW_FOLLOW_FRACTION = 0.5;
+/** The dash's wings: length along the dash (centred on the caster) and width out from its edge, in body lengths. */
+export const SWIFT_DASH_WING_LENGTH_BODY_LENGTHS = 2;
+export const SWIFT_DASH_WING_WIDTH_BODY_LENGTHS = 1;
+/** Share of the caster's movement an enemy on a wing slides each tick (below 1 it drifts off the back). */
+export const SWIFT_DASH_WING_SLIDE_FRACTION = 0.75;
 
 // Wind Slash
 export const WIND_SLASH_MAX_USES = 4;
@@ -55,7 +58,14 @@ export const GALE_SPIN_WINDUP = 0.7;
 export const GALE_SPIN_REACH_PX = 48;
 export const GALE_SPIN_DAMAGE = 6;
 export const GALE_SPIN_NUDGE_PX = 16;
-export const GALE_SPIN_DURATION = 1.3;
+/** Times the Cyclone blade goes round the caster. */
+export const GALE_SPIN_TURNS = 2;
+/** Seconds the blade takes for all its turns (the spin's Active window). */
+export const GALE_SPIN_SPIN_SEC = 0.38 * GALE_SPIN_TURNS;
+/** How far round the blade's head it swats an enemy projectile, in px (plus the projectile's radius). */
+export const GALE_SPIN_BLOCK_REACH_PX = 14;
+const GALE_SPIN_COOLDOWN = 0.5;
+export const GALE_SPIN_DURATION = GALE_SPIN_WINDUP + GALE_SPIN_SPIN_SEC + GALE_SPIN_COOLDOWN;
 export const GALE_SPIN_SPELL_CIRCLE_INTENSITY = 0.35;
 
 // Whirling Edge

@@ -9,6 +9,7 @@ import {
     WHIRLING_EDGE_ABILITY_ID,
     WIND_BLADE_ABILITY_ID,
     WIND_SLASH_ABILITY_ID,
+    WIND_SLIDE_DURATION,
 } from './winddancerConstants';
 
 type Seg = { from: { x: number; y: number }; to: { x: number; y: number } };
@@ -41,7 +42,7 @@ const pixel = (x: number, y: number): ResolvedTarget => ({ type: 'pixel', positi
 describe('Wind Slide targeting indicator', () => {
     it('draws the slide from the caster toward the mouse, capped at the slide distance', () => {
         const { gr, lines, cleared } = recorder();
-        createWindSlideTargetPreview()(gr, CASTER, [], { x: 400, y: 100 }, []);
+        createWindSlideTargetPreview({ abilityId: WIND_BLADE_ABILITY_ID })(gr, CASTER, [], { x: 400, y: 100 }, []);
         expect(lines[0]).toEqual({ from: { x: 100, y: 100 }, to: { x: 100 + windSlidePx(CASTER), y: 100 } });
         expect(cleared()).toBe(false);
     });
@@ -49,7 +50,7 @@ describe('Wind Slide targeting indicator', () => {
     it('keeps the chosen slide drawn and hands later picks its end as their origin', () => {
         const { gr, lines } = recorder();
         let origin: { x: number; y: number } | null = null;
-        createWindSlideTargetPreview({ afterSlide: (_g, _c, o) => (origin = o) })(
+        createWindSlideTargetPreview({ abilityId: WIND_BLADE_ABILITY_ID, afterSlide: (_g, _c, o) => (origin = o) })(
             gr,
             CASTER,
             [pixel(100, 400)],
@@ -59,6 +60,42 @@ describe('Wind Slide targeting indicator', () => {
         const end = { x: 100, y: 100 + windSlidePx(CASTER) };
         expect(lines[0]).toEqual({ from: { x: 100, y: 100 }, to: end });
         expect(origin).toEqual(end);
+    });
+
+    it.each([WIND_BLADE_ABILITY_ID, WIND_SLASH_ABILITY_ID, WHIRLING_EDGE_ABILITY_ID])(
+        'card %s: once its cast has slid (the playahead pause for the next pick), draws no second slide',
+        (abilityId) => {
+            // The playahead has run the slide: the caster stands where it stopped, mid-cast past the slide.
+            const slid = {
+                ...CASTER,
+                localClockActive: false,
+                activeAbilities: [{ abilityId, startTime: 0 }],
+            } as unknown as Unit;
+            const engine = { gameTime: WIND_SLIDE_DURATION + 0.1 };
+            const { gr, lines } = recorder();
+            getAbility(abilityId)!.renderTargetingPreviewSelectedTargets!(gr, slid, [pixel(400, 100)], { x: 100, y: 400 }, [], engine);
+            // Nothing is drawn along the slide pick's direction (east) from the caster.
+            const eastFromCaster = lines.filter((l) => l.from.x === 100 && l.from.y === 100 && l.to.x > 100 && l.to.y === 100);
+            expect(eastFromCaster).toEqual([]);
+        },
+    );
+
+    it('later picks start from the caster once the cast has slid', () => {
+        const slid = {
+            ...CASTER,
+            localClockActive: false,
+            activeAbilities: [{ abilityId: WIND_BLADE_ABILITY_ID, startTime: 0 }],
+        } as unknown as Unit;
+        let origin: { x: number; y: number } | null = null;
+        createWindSlideTargetPreview({ abilityId: WIND_BLADE_ABILITY_ID, afterSlide: (_g, _c, o) => (origin = o) })(
+            recorder().gr,
+            slid,
+            [pixel(400, 100)],
+            { x: 0, y: 0 },
+            [],
+            { gameTime: WIND_SLIDE_DURATION + 0.1 },
+        );
+        expect(origin).toEqual({ x: 100, y: 100 });
     });
 
     it.each([WIND_BLADE_ABILITY_ID, WIND_SLASH_ABILITY_ID, WHIRLING_EDGE_ABILITY_ID])(

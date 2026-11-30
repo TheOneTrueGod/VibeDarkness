@@ -19,8 +19,9 @@ import {
     WIND_BLADE_MAX_USES,
     WIND_BLADE_MIN_RANGE,
     WIND_BLADE_RANGE,
+    WIND_SLIDE_DURATION,
 } from '../winddancerConstants';
-import { WIND_SLIDE_LABEL, windSlidePx } from '../windSlide';
+import { WIND_SLIDE_LABEL, hasCastSlid, windSlidePx } from '../windSlide';
 import { WIND_BLADE_THROW_LABEL, WindBladeAbility_1701, clampWindBladeAim } from './1701Ability';
 
 const ID = WindBladeAbility_1701.id;
@@ -114,6 +115,16 @@ describe('Wind Blade (1701)', () => {
         cast(eng, player, AIM);
         expect(hp - dummy.hp).toBe(WIND_BLADE_DAMAGE);
         expect(aimHp - atAim.hp).toBe(2 * WIND_BLADE_DAMAGE);
+    });
+
+    it('counts as slid (for the targeting indicator) once the live cast is past its slide', () => {
+        const { engine: eng, player } = setup(AIM);
+        expect(hasCastSlid(player, ID, eng)).toBe(false);
+        eng.state.orderMgr.applyOrder({ unitId: player.id, abilityId: ID, targets: [px(900, START.y), px(AIM.x, AIM.y)] });
+        eng.stepSimulationFixedTicks(2);
+        expect(hasCastSlid(player, ID, eng)).toBe(false);
+        eng.stepSimulationFixedTicks(Math.ceil(WIND_SLIDE_DURATION * 60) + 2);
+        expect(hasCastSlid(player, ID, eng)).toBe(true);
     });
 
     it('nudges an enemy it hits along the flight', () => {
