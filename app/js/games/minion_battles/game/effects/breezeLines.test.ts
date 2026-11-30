@@ -80,6 +80,28 @@ describe('projectile particle trails', () => {
         expect(out.every((fx) => fx.effectType === BREEZE_LINE_EFFECT_TYPE)).toBe(true);
     });
 
+    it('a frozen projectile sheds the same breeze lines, behind it and along its velocity', () => {
+        const system = new ProjectileParticleTrailSystem();
+        // Frozen at a pause plane: the same position every frame, velocity still pointing south-east.
+        const proj = {
+            id: 'p1', active: true, x: 100, y: 100, velocityX: 300, velocityY: 300,
+            particleTrail: PROJECTILE_PARTICLE_TRAIL_PRESETS.breeze(),
+        } as Parameters<ProjectileParticleTrailSystem['update']>[0][number];
+        const out: Effect[] = [];
+        for (let i = 0; i < 30; i++) system.update([proj], 1 / 60, (fx) => out.push(fx));
+
+        expect(out.length).toBeGreaterThan(0);
+        expect(out.every((fx) => fx.effectType === BREEZE_LINE_EFFECT_TYPE)).toBe(true);
+        for (const fx of out) {
+            const data = fx.effectData as { dirX: number; dirY: number };
+            // Heading is the velocity's (createBreezeLine slides each line back, opposite it)...
+            expect(data.dirX).toBeCloseTo(Math.SQRT1_2, 5);
+            expect(data.dirY).toBeCloseTo(Math.SQRT1_2, 5);
+            // ...and each line starts behind the blade, on the stretch it would have flown.
+            expect((fx.x - proj.x) * data.dirX + (fx.y - proj.y) * data.dirY).toBeLessThanOrEqual(0);
+        }
+    });
+
     it('an old mote trail def (no kind) still emits motes', () => {
         const out = fly({ ratePerSec: 70, spec: MOTE_PRESETS.spiritTrail() });
         expect(out.length).toBeGreaterThan(0);

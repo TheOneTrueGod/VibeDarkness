@@ -93,6 +93,14 @@ All reusable by any tree; none import `card_defs/17_winddancer_core/`.
 - `validatePick` is checked in three places. The preview draws `renderInvalidPreview` (grey, with a cross) instead of the normal telegraph. AI `buildAiSelectTargets` returns `valid: false`, so the plan is dropped. When a select enters, a rejected pick fizzles the cast.
 - Missing select labels: a committed order lists the labels it lacks in `missingSelectLabels`, saved on the cast. At the select gate the owner is paused in the real timeline (`awaitingPickLabel`) and answers with an `updateTargets` order. Inside other players' previews the pause is dropped (automatic pass-and-fizzle). Pass, no pick, or a non-player-controlled caster fizzles the select on entry. The ITS lookahead never pauses for a missing label. These checks read only saved cast data, never `targetsByLabel`.
 
+## Frozen projectiles show their heading
+
+A projectile frozen in place (at a pause plane, or in hitstop) must still show which way it is going. The standard pattern: it keeps shedding the **same particles** as in flight, laid along the stretch one frame of its velocity would cover **behind** it, so they stream backwards against its motion. `ProjectileParticleTrailSystem` (`game/effects/projectileParticleTrails.ts`) does this for every `withParticleTrail` projectile from its `velocityX/velocityY`, so a projectile gets it for free by having a trail. When creating a projectile for an ability:
+
+- give it a particle trail (`ProjectileLaunch().withParticleTrail(PROJECTILE_PARTICLE_TRAIL_PRESETS.…)`), or it has nothing to show while frozen;
+- keep its velocity pointing the way it travels (curved shots turn it each tick), since a frozen projectile reads its heading from it;
+- a new trail kind or render-side emitter follows the same rule: no flown stretch this frame means one frame of velocity behind it, not "emit nothing".
+
 ## Held projectiles
 
 - `ProjectileLaunch().withHold()` spawns the projectile held at its origin. A held projectile does not move, count distance or collide. It is released on the window's last tick. If the cast is interrupted first, `onInterrupt` cancels it and calls `onCancelled`, which is where a cast settles the rock or effect it was carrying.

@@ -6,6 +6,10 @@
  * trail instead of clumps. Emission runs on wall time from `GameEngine.doRenderTick`, like
  * `projectileAfterimages.ts`, so a paused projectile keeps glowing.
  *
+ * A projectile frozen in place (a pause plane, hitstop) has flown no stretch, so it sheds the same particles
+ * along the stretch its velocity would cover this frame, behind it: breeze lines keep sliding back along its
+ * heading, so a frozen projectile still shows which way it is going.
+ *
  * Purely visual: nothing here is serialized (the def itself travels on the projectile) and engine RNG is
  * never touched. State is derived from the projectile list every frame, so it is reconnect-safe.
  */
@@ -52,6 +56,9 @@ interface TrailProjectile {
     active: boolean;
     x: number;
     y: number;
+    /** World px per second; gives a frozen projectile its heading. */
+    velocityX?: number;
+    velocityY?: number;
     particleTrail?: ProjectileParticleTrailDef;
 }
 
@@ -61,6 +68,18 @@ interface TrailState {
     lastY: number;
     rand: () => number;
     seen: number;
+}
+
+/**
+ * Where this frame's stretch starts: where the projectile was last frame, or, when it has not moved since
+ * (frozen at a pause plane or in hitstop), one frame of its velocity behind it.
+ */
+function trailStretchStart(proj: TrailProjectile, state: TrailState, realDt: number): { fromX: number; fromY: number } {
+    const moved = Math.hypot(proj.x - state.lastX, proj.y - state.lastY);
+    if (moved >= MIN_BREEZE_STRETCH_PX) return { fromX: state.lastX, fromY: state.lastY };
+    const vx = proj.velocityX ?? 0;
+    const vy = proj.velocityY ?? 0;
+    return { fromX: proj.x - vx * realDt, fromY: proj.y - vy * realDt };
 }
 
 /** Per-engine render-side system for projectile particle trails. Owned by `GameEngine`; never serialized. */
@@ -82,25 +101,26 @@ export class ProjectileParticleTrailSystem {
             state.seen = this.frame;
             state.accum += def.ratePerSec * realDt;
             const count = Math.min(MAX_EMITS_PER_FRAME, Math.floor(state.accum));
-            const stretch = Math.hypot(proj.x - state.lastX, proj.y - state.lastY);
-            const heading = Math.atan2(proj.y - state.lastY, proj.x - state.lastX);
+            const { fromX, fromY } = trailStretchStart(proj, state, realDt);
+            const stretch = Math.hypot(proj.x - fromX, proj.y - fromY);
+            const heading = Math.atan2(proj.y - fromY, proj.x - fromX);
             for (let i = 0; i < count; i++) {
-                // Spread along last frame's stretch (oldest first), with a little jitter off the line.
+                // Spread along this frame's stretch (oldest first), with a little jitter off the line.
                 const t = (i + state.rand()) / count;
                 if (def.kind === 'breeze') {
-                    // The stretch's own heading; a projectile that did not move sheds no lines.
+                    // The stretch's own heading; a projectile with no motion at all sheds no lines.
                     if (stretch < MIN_BREEZE_STRETCH_PX) continue;
                     emit(createBreezeLine(
-                        state.lastX + (proj.x - state.lastX) * t,
-                        state.lastY + (proj.y - state.lastY) * t,
+                        fromX + (proj.x - fromX) * t,
+                        fromY + (proj.y - fromY) * t,
                         heading,
                         def.style,
                         state.rand,
                     ));
                     continue;
                 }
-                const x = state.lastX + (proj.x - state.lastX) * t + (state.rand() - 0.5) * 3;
-                const y = state.lastY + (proj.y - state.lastY) * t + (state.rand() - 0.5) * 3;
+                const x = fromX + (proj.x - fromX) * t + (state.rand() - 0.5) * 3;
+                const y = fromY + (proj.y - fromY) * t + (state.rand() - 0.5) * 3;
                 emit(createMote(x, y, def.spec, state.rand));
             }
             state.accum -= Math.floor(state.accum);
