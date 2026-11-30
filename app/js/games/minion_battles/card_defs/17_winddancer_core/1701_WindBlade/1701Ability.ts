@@ -1,8 +1,8 @@
 /**
- * Wind Blade - the Winddancer's poke. First pick where to slide (the Wind Slide, two body lengths), then pick
+ * Wind Blade - the Winddancer's poke. First pick where to slide (the Wind Slide, 1.6 body lengths), then pick
  * a point and two Crescent blades leave the caster from where it stopped (the second 0.12 s behind the
  * first), one curving out to the left and one to the right, then bending back so both meet at the point.
- * Each nudges what it hits along its flight, flies on a little past the point and scatters. The point is
+ * Each passes through the first enemy it hits (Pierce 1) and nudges what it hits along its flight, flies on a little past the point and scatters. The point is
  * clamped to 40..220 px from the caster, so the blades always have room to curve.
  *
  * Built from engine pieces: `windSlideInterval` (the slide), `ProjectileLaunch().withCurveToAim` (curved
@@ -39,13 +39,14 @@ import {
     WIND_BLADE_MIN_RANGE,
     WIND_BLADE_NUDGE_PX,
     WIND_BLADE_OVERSHOOT_PX,
+    WIND_BLADE_PIERCE,
     WIND_BLADE_RANGE,
     WIND_BLADE_SECOND_DELAY,
     WIND_BLADE_SPEED,
     WIND_BLADE_WINDUP,
     WIND_SLIDE_DURATION,
 } from '../winddancerConstants';
-import { drawWindSlidePreview, windSlideInterval, windSlideOrigin, windSlidePx } from '../windSlide';
+import { createWindSlideTargetPreview, windSlideInterval, windSlidePx } from '../windSlide';
 import WIND_BLADE_IMAGE from './windBlade.svg?raw';
 
 const CARD_ID = WIND_BLADE_ABILITY_ID;
@@ -57,7 +58,8 @@ const WINDUP_END = WIND_SLIDE_DURATION + WIND_BLADE_WINDUP;
 const ACTIVE_END = WINDUP_END + WIND_BLADE_SECOND_DELAY + 0.12;
 
 const TOOLTIP_LINES = [
-    'Slide, then throw two blades of wind that curve in from either side and meet at the target, each dealing {{DAMAGE}} damage and nudging the enemy it hits',
+    'Slide, then throw two blades of wind that curve in from either side and meet at the target, each dealing {{DAMAGE}} damage and nudging the enemies it hits',
+    `{Pierce ${WIND_BLADE_PIERCE}}`,
 ] as const;
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: WIND_BLADE_DAMAGE },
@@ -83,6 +85,7 @@ function launchFor(angleDeg: number) {
         .withSpeed(WIND_BLADE_SPEED)
         .withMaxRange(WIND_BLADE_RANGE)
         .withBaseDamage(WIND_BLADE_DAMAGE)
+        .withPierce(WIND_BLADE_PIERCE)
         .withCurveToAim({ launchAngleDeg: angleDeg, overshootPx: WIND_BLADE_OVERSHOOT_PX })
         .withParticleTrail(PROJECTILE_PARTICLE_TRAIL_PRESETS.breeze());
 }
@@ -140,21 +143,13 @@ const ABILITY_TIMINGS: AbilityTimingInterval[] = [
     { id: 'cooldown', start: ACTIVE_END, end: WIND_BLADE_DURATION, abilityPhase: AbilityPhase.Cooldown },
 ];
 
-/** First pick: the slide path. Second pick: both curves from the slide's end to the (clamped) pick. */
-function renderBladePreview(
+/** Both curves from where the slide stops to the (clamped) throw pick. */
+function drawBladeCurves(
     gr: IAbilityPreviewGraphics,
-    caster: Unit,
-    currentTargets: ResolvedTarget[],
+    origin: { x: number; y: number },
     mouseWorld: { x: number; y: number },
-    _units?: Unit[],
-    gameState?: unknown,
 ): void {
-    if (currentTargets.length === 0) {
-        drawWindSlidePreview(gr, caster, mouseWorld, gameState);
-        return;
-    }
     const color = getThemeById('winddancer').secondaryNum;
-    const origin = windSlideOrigin(caster, currentTargets, gameState);
     const aim = clampWindBladeAim(origin, mouseWorld);
     drawCurvedShotPreview(gr, origin, aim, [WIND_BLADE_CURVE_DEG, -WIND_BLADE_CURVE_DEG], {
         maxRange: WIND_BLADE_RANGE,
@@ -195,7 +190,10 @@ export const WindBladeAbility_1701 = defineAbility({
         ],
     },
 
-    renderTargetingPreview: renderBladePreview,
+    // First pick: the slide indicator. Second pick: the slide stays drawn, the curves leave from its end.
+    renderTargetingPreviewSelectedTargets: createWindSlideTargetPreview({
+        afterSlide: (gr, _caster, origin, mouseWorld) => drawBladeCurves(gr, origin, mouseWorld),
+    }),
 
     getTooltipText(gameState?: unknown): string[] {
         return formatTooltipLegacyLines(

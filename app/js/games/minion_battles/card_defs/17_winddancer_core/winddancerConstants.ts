@@ -9,13 +9,15 @@ export const GALE_SPIN_ABILITY_ID = '1704';
 export const WHIRLING_EDGE_ABILITY_ID = '1705';
 
 // Wind Slide: the short slide that opens Wind Blade, Wind Slash and Whirling Edge (`windSlide.ts`)
-export const WIND_SLIDE_BODY_LENGTHS = 2;
-export const WIND_SLIDE_DURATION = 0.18;
+export const WIND_SLIDE_BODY_LENGTHS = 1.6;
+export const WIND_SLIDE_DURATION = 0.36;
 
 // Wind Blade
 export const WIND_BLADE_MAX_USES = 3;
 export const WIND_BLADE_DAMAGE = 5;
 export const WIND_BLADE_NUDGE_PX = 6;
+/** Enemies each blade passes through before it stops (`{Pierce 1}`: two hits per blade). */
+export const WIND_BLADE_PIERCE = 1;
 export const WIND_BLADE_MIN_RANGE = 40;
 export const WIND_BLADE_RANGE = 220;
 export const WIND_BLADE_CURVE_DEG = 28;
@@ -42,6 +44,8 @@ export const WIND_SLASH_REACH_PX = 46;
 export const WIND_SLASH_SWEEP_DEG = 150;
 export const WIND_SLASH_DAMAGE = 8;
 export const WIND_SLASH_NUDGE_PX = 6;
+/** Distinct enemies one slash can hit. */
+export const WIND_SLASH_MAX_TARGETS = 2;
 export const WIND_SLASH_COMBO = 1;
 export const WIND_SLASH_DURATION = 0.6;
 
@@ -58,7 +62,7 @@ export const GALE_SPIN_SPELL_CIRCLE_INTENSITY = 0.35;
 export const WHIRLING_EDGE_MAX_USES = 2;
 export const WHIRLING_EDGE_RANGE = 160;
 export const WHIRLING_EDGE_SPEED = 360;
-export const WHIRLING_EDGE_DAMAGE = 3;
+export const WHIRLING_EDGE_DAMAGE = 8;
 export const WHIRLING_EDGE_NUDGE_PX = 8;
 export const WHIRLING_EDGE_MAX_HITS = 4;
 export const WHIRLING_EDGE_WINDUP = 0.3;

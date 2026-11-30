@@ -11,6 +11,7 @@ import type { ResolvedTarget } from '../../../game/types';
 import {
     buildTinyBattleEngine,
     placePlayerAndDummy,
+    placeTargetDummy,
     TINY_BATTLE_PLAYER_ID,
 } from '../../../testing/harness/buildTinyBattleEngine';
 import {
@@ -76,7 +77,7 @@ describe('Wind Blade (1701)', () => {
         expect(labels).toEqual([WIND_SLIDE_LABEL, WIND_BLADE_THROW_LABEL]);
     });
 
-    it('slides two body lengths, then both blades meet at the pick from where it stopped', () => {
+    it('slides its distance, then both blades meet at the pick from where it stopped', () => {
         // Slide east toward the dummy (stopping well short of it): the blades leave from closer in.
         const { engine: eng, player, dummy } = setup(AIM);
         const hp = dummy.hp;
@@ -102,6 +103,17 @@ describe('Wind Blade (1701)', () => {
             engine = null;
             void eng;
         }
+    });
+
+    it('each blade pierces the first enemy it hits and flies on to the next', () => {
+        // One enemy inside one curve, one at the aim point: the blade that hits the first still reaches the second.
+        const { engine: eng, player, dummy } = setup({ x: 220, y: 220 });
+        const atAim = placeTargetDummy(eng, AIM, 'at_aim');
+        const hp = dummy.hp;
+        const aimHp = atAim.hp;
+        cast(eng, player, AIM);
+        expect(hp - dummy.hp).toBe(WIND_BLADE_DAMAGE);
+        expect(aimHp - atAim.hp).toBe(2 * WIND_BLADE_DAMAGE);
     });
 
     it('nudges an enemy it hits along the flight', () => {

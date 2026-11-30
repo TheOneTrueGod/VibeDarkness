@@ -108,7 +108,7 @@ export const windBladeConvergeScenario: ScenarioDefinition = {
     },
     getInitialOrders(engine) {
         const me = engine.getLocalPlayerUnit()!.id;
-        // Slide toward the dummy (stopping two body lengths on, well short of it), then throw at it.
+        // Slide toward the dummy (stopping 1.6 body lengths on, well short of it), then throw at it.
         const aim = pixel(BLADE_AIM.x, BLADE_AIM.y);
         return [{ unitId: me, abilityId: WIND_BLADE_ABILITY_ID, targets: [aim, aim] }];
     },

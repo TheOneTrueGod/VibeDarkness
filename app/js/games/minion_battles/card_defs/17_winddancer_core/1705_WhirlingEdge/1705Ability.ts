@@ -1,5 +1,5 @@
 /**
- * Whirling Edge - the Winddancer's lane sweeper. It opens with the Wind Slide (the first pick: slide two body
+ * Whirling Edge - the Winddancer's lane sweeper. It opens with the Wind Slide (the first pick: slide 1.6 body
  * lengths toward it), then throws a three-bladed disc on a returning loop from where it stopped: it leaves
  * at 90 degrees to the aim, swings clockwise on screen through the aim point and comes back to where it
  * was thrown, so the throw line is the diameter of one circle. It passes through enemies (up to four),
@@ -35,7 +35,7 @@ import {
     WHIRLING_EDGE_WINDUP,
     WIND_SLIDE_DURATION,
 } from '../winddancerConstants';
-import { drawWindSlidePreview, windSlideInterval, windSlideOrigin, windSlidePx } from '../windSlide';
+import { createWindSlideTargetPreview, windSlideInterval, windSlidePx } from '../windSlide';
 import WHIRLING_EDGE_IMAGE from './whirlingEdge.svg?raw';
 
 const CARD_ID = WHIRLING_EDGE_ABILITY_ID;
@@ -58,20 +58,12 @@ const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     HITS: { kind: 'plain', value: WHIRLING_EDGE_MAX_HITS },
 };
 
-/** First pick: the slide path. Second pick: the loop from the slide's end. */
-function renderLoopPreview(
+/** The loop from where the slide stops, through the (range-clamped) throw pick. */
+function drawLoop(
     gr: IAbilityPreviewGraphics,
-    caster: Unit,
-    currentTargets: unknown[],
+    origin: { x: number; y: number },
     mouseWorld: { x: number; y: number },
-    _units?: Unit[],
-    gameState?: unknown,
 ): void {
-    if (currentTargets.length === 0) {
-        drawWindSlidePreview(gr, caster, mouseWorld, gameState);
-        return;
-    }
-    const origin = windSlideOrigin(caster, currentTargets, gameState);
     const clamped = clampToMaxRange(origin, mouseWorld, WHIRLING_EDGE_RANGE);
     drawCurvedShotPreview(
         gr,
@@ -156,7 +148,10 @@ export const WhirlingEdgeAbility_1705 = defineAbility({
         );
     },
 
-    renderTargetingPreview: renderLoopPreview,
+    // First pick: the slide indicator. Second pick: the slide stays drawn, the loop leaves from its end.
+    renderTargetingPreviewSelectedTargets: createWindSlideTargetPreview({
+        afterSlide: (gr, _caster, origin, mouseWorld) => drawLoop(gr, origin, mouseWorld),
+    }),
 });
 
 export const WhirlingEdgeCard_1705: CardDef = {

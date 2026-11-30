@@ -1,6 +1,6 @@
 /**
- * Wind Slash - the Winddancer's sword flurry. Pick a point and slide two body lengths toward it, then pick
- * any direction and cut a wide Gale arc from where you stopped, nudging what it hits away. The card has a
+ * Wind Slash - the Winddancer's sword flurry. Pick a point and slide 1.6 body lengths toward it, then pick
+ * any direction and cut a wide Gale arc from where you stopped, striking up to two enemies and nudging them away. The card has a
  * Combo built in, so one follow-up cast chains straight off the end, and every other use sweeps the arc the
  * opposite way. It costs no Movement Point: the slide is part of the strike.
  */
@@ -30,6 +30,7 @@ import { type CardDef } from '../../types';
 import {
     WIND_SLASH_ABILITY_ID,
     WIND_SLASH_DAMAGE,
+    WIND_SLASH_MAX_TARGETS,
     WIND_SLASH_MAX_USES,
     WIND_SLASH_NUDGE_PX,
     WIND_SLASH_REACH_PX,
@@ -38,7 +39,7 @@ import {
     WIND_SLASH_DURATION,
     WIND_SLIDE_DURATION,
 } from '../winddancerConstants';
-import { WIND_SLIDE_LABEL, drawWindSlidePreview, windSlideInterval, windSlidePx } from '../windSlide';
+import { WIND_SLIDE_LABEL, createWindSlideTargetPreview, windSlideInterval, windSlidePx } from '../windSlide';
 import WIND_SLASH_IMAGE from './windSlash.svg?raw';
 
 const CARD_ID = WIND_SLASH_ABILITY_ID;
@@ -48,15 +49,14 @@ export const WIND_SLASH_SLASH_LABEL = 'Slash';
 /** Seconds the slash window lasts (the hit lands at {@link WIND_SLASH_IMPACT_AT} through it). */
 export const WIND_SLASH_ACTIVE_SEC = 0.12;
 export const WIND_SLASH_IMPACT_AT = 0.4;
-/** Distinct enemies one slash can hit. */
-export const WIND_SLASH_MAX_TARGETS = 8;
 
 const SLASH_START = WIND_SLIDE_DURATION;
 const SLASH_END = SLASH_START + WIND_SLASH_ACTIVE_SEC;
 
-const TOOLTIP_LINES = ['Slide, then slash for {{DAMAGE}} damage, nudging enemies away'] as const;
+const TOOLTIP_LINES = ['Slide, then slash up to {{TARGETS}} enemies for {{DAMAGE}} damage, nudging them away'] as const;
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: WIND_SLASH_DAMAGE },
+    TARGETS: { kind: 'plain', value: WIND_SLASH_MAX_TARGETS },
 };
 
 /**
@@ -111,19 +111,13 @@ const ABILITY_TIMINGS: AbilityTimingInterval[] = [
     { id: 'cooldown', start: SLASH_END, end: WIND_SLASH_DURATION, abilityPhase: AbilityPhase.Cooldown },
 ];
 
-/** The slide path (terrain-aware), with the arc faintly marked where the slide ends. */
-function renderSlidePreview(
+/** While the slide is picked: the arc faintly marked where the slide stops, facing along it. */
+function drawArcAtSlideStop(
     gr: IAbilityPreviewGraphics,
     caster: Unit,
-    currentTargets: readonly unknown[],
-    mouseWorld: { x: number; y: number },
-    _units: Unit[],
-    gameState?: unknown,
+    end: { endX: number; endY: number; distance: number; dx: number; dy: number },
 ): void {
-    // Only the first pick is a slide; the slash pick draws its own wedge from the select hitbox.
-    if (currentTargets.length > 0) return;
     const color = getThemeById('winddancer').primaryNum;
-    const end = drawWindSlidePreview(gr, caster, mouseWorld, gameState);
     if (end.distance <= 0) return;
     const heading = Math.atan2(end.dy, end.dx);
     drawArcWedge(gr, end.endX, end.endY, heading, (WIND_SLASH_SWEEP_DEG / 2) * (Math.PI / 180), 0, caster.radius + WIND_SLASH_REACH_PX, 16, {
@@ -177,7 +171,11 @@ export const WindSlashAbility_1703 = defineAbility({
         );
     },
 
-    renderTargetingPreview: renderSlidePreview,
+    // First pick: the slide indicator and a faint arc at its end. Second pick: the slide stays drawn
+    // over the slash pick's own wedge (from the select hitbox).
+    renderTargetingPreviewSelectedTargets: createWindSlideTargetPreview({
+        whileSliding: (gr, caster, stop) => drawArcAtSlideStop(gr, caster, stop),
+    }),
 });
 
 export const WindSlashCard_1703: CardDef = {

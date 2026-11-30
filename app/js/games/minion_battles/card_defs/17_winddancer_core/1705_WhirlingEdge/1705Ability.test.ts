@@ -90,7 +90,7 @@ describe('Whirling Edge (1705)', () => {
         expect(labels).toEqual([WIND_SLIDE_LABEL, WHIRLING_EDGE_THROW_LABEL]);
     });
 
-    it('slides two body lengths first, then throws the loop from where it stopped', () => {
+    it('slides its distance first, then throws the loop from where it stopped', () => {
         const { eng, player } = build();
         // Slide west, then loop through a point the full range east of the slide's end.
         const slideEnd = { x: THROW_FROM.x - windSlidePx(player), y: THROW_FROM.y };

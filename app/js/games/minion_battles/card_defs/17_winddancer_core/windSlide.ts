@@ -7,8 +7,8 @@
  * To give a card the slide:
  *  - make {@link windSlideInterval} its first timing and start the card's own timings at `WIND_SLIDE_DURATION`;
  *  - give the card's later beats their own `select` targetDef (so the slide pick never feeds them);
- *  - in its targeting preview, draw {@link drawWindSlidePreview} for the first pick, and draw later picks from
- *    {@link windSlideEnd} (where the caster will be once the slide is over).
+ *  - set its `renderTargetingPreviewSelectedTargets` to {@link createWindSlideTargetPreview}, which draws the
+ *    slide indicator and hands later picks the slide's end as their origin.
  */
 
 import type { IAbilityPreviewGraphics } from '../../abilities/Ability';
@@ -16,8 +16,10 @@ import { AbilityPhase, type AbilityTimingInterval } from '../../abilities/abilit
 import { CastBehaviours } from '../../abilities/CastBehaviours';
 import {
     drawTerrainAwareMovementLine,
-    resolveTerrainAwareMovementDisplacement,
+    type RenderTargetingPreviewFn,
 } from '../../abilities/previewHelpers';
+import type { ResolvedTarget } from '../../game/types';
+import type { Unit } from '../../game/units/Unit';
 import { nullHitbox } from '../../hitboxes';
 import { getThemeById } from '../../themes/abilityTheme';
 import { WIND_SLIDE_BODY_LENGTHS, WIND_SLIDE_DURATION, bodyLengthPx } from './winddancerConstants';
@@ -29,7 +31,7 @@ const WIND_SLIDE_COLLISION_STEP = 4;
 type Point = { x: number; y: number };
 type Caster = Point & { radius: number };
 
-/** Distance of one slide: two of the caster's body lengths, so it follows the caster's size. */
+/** Distance of one slide: 1.6 of the caster's body lengths, so it follows the caster's size. */
 export function windSlidePx(caster: { radius: number }): number {
     return WIND_SLIDE_BODY_LENGTHS * bodyLengthPx(caster);
 }
@@ -56,26 +58,40 @@ export function windSlidePick(currentTargets: readonly unknown[]): Point | null 
     return first?.position ?? null;
 }
 
-/** Where the caster stops when it slides toward `toward` (terrain-aware, same maths as the dash). */
-export function windSlideEnd(caster: Caster, toward: Point, gameState?: unknown): Point {
-    const { dx, dy } = resolveTerrainAwareMovementDisplacement(
-        caster.x,
-        caster.y,
-        toward.x,
-        toward.y,
-        windSlidePx(caster),
-        gameState,
-        WIND_SLIDE_COLLISION_STEP,
-    );
-    return { x: caster.x + dx, y: caster.y + dy };
+type SlideStop = { endX: number; endY: number; distance: number; dx: number; dy: number };
+
+export interface WindSlideTargetPreviewOptions {
+    /** Extra drawing while the slide is being picked (e.g. Wind Slash's arc where the slide stops). */
+    whileSliding?: (gr: IAbilityPreviewGraphics, caster: Unit, stop: SlideStop, gameState?: unknown) => void;
+    /** The card's later picks, drawn from `origin` (where the caster stops once the slide is over). */
+    afterSlide?: (
+        gr: IAbilityPreviewGraphics,
+        caster: Unit,
+        origin: Point,
+        mouseWorld: Point,
+        currentTargets: ResolvedTarget[],
+        gameState?: unknown,
+    ) => void;
 }
 
 /**
- * Where a later pick's preview should start: the end of the slide once it is picked, else the caster.
+ * The targeting indicator for a card that opens with the Wind Slide. Wire it as the card's
+ * `renderTargetingPreviewSelectedTargets` (cards whose picks come from timing `select` targetDefs never
+ * get `renderTargetingPreview` called). While the slide is being picked it draws the slide path toward
+ * the mouse; after that it keeps the chosen slide drawn and hands the later picks to `afterSlide`.
+ * It never clears `gr`, so it draws on top of a later pick's own hitbox preview.
  */
-export function windSlideOrigin(caster: Caster, currentTargets: readonly unknown[], gameState?: unknown): Point {
-    const pick = windSlidePick(currentTargets);
-    return pick ? windSlideEnd(caster, pick, gameState) : { x: caster.x, y: caster.y };
+export function createWindSlideTargetPreview(options: WindSlideTargetPreviewOptions = {}): RenderTargetingPreviewFn {
+    return (gr, caster, currentTargets, mouseWorld, _units, gameState) => {
+        const pick = windSlidePick(currentTargets);
+        if (!pick) {
+            const stop = drawWindSlidePreview(gr, caster, mouseWorld, gameState);
+            options.whileSliding?.(gr, caster, stop, gameState);
+            return;
+        }
+        const stop = drawWindSlidePreview(gr, caster, pick, gameState);
+        options.afterSlide?.(gr, caster, { x: stop.endX, y: stop.endY }, mouseWorld, currentTargets, gameState);
+    };
 }
 
 /** The slide path toward the mouse (terrain-aware), with a ring where the caster stops. Returns the stop. */
@@ -84,7 +100,7 @@ export function drawWindSlidePreview(
     caster: Caster,
     mouseWorld: Point,
     gameState?: unknown,
-): { endX: number; endY: number; distance: number; dx: number; dy: number } {
+): SlideStop {
     const color = getThemeById('winddancer').primaryNum;
     return drawTerrainAwareMovementLine(gr, caster.x, caster.y, mouseWorld.x, mouseWorld.y, windSlidePx(caster), {
         gameState,

@@ -14,7 +14,7 @@ import {
     placeTargetDummy,
     TINY_BATTLE_PLAYER_ID,
 } from '../../../testing/harness/buildTinyBattleEngine';
-import { WIND_SLASH_MAX_USES, WIND_SLIDE_BODY_LENGTHS } from '../winddancerConstants';
+import { WIND_SLASH_MAX_TARGETS, WIND_SLASH_MAX_USES, WIND_SLIDE_BODY_LENGTHS } from '../winddancerConstants';
 import { windSlidePx } from '../windSlide';
 import { WIND_SLASH_SLASH_LABEL, WIND_SLASH_SLIDE_LABEL, WindSlashAbility_1703 } from './1703Ability';
 
@@ -31,12 +31,12 @@ function setup(): { engine: GameEngine; player: Unit; front: Unit; behind: Unit 
     const { player, dummy } = placePlayerAndDummy(engine, {
         playerId: TINY_BATTLE_PLAYER_ID,
         playerWorld: START,
-        // The slide ends at x = 200 (two body lengths of a 20 px radius body); this one is 50 px ahead of that.
+        // The slide ends at x = 184 (1.6 body lengths of a 20 px radius body); this one is 66 px ahead of that.
         dummyWorld: { x: 250, y: 200 },
         abilities: [ID],
         dummyId: 'front',
     });
-    // 50 px behind the slide end, off the dash line so the slide does not pass through it.
+    // Behind the slide end, off the dash line so the slide does not pass through it.
     const behind = placeTargetDummy(engine, { x: 150, y: 225 }, 'behind');
     return { engine, player, front: dummy, behind };
 }
@@ -68,7 +68,7 @@ describe('Wind Slash (1703)', () => {
         expect(labels).toEqual([WIND_SLASH_SLIDE_LABEL, WIND_SLASH_SLASH_LABEL]);
     });
 
-    it('slides two body lengths, then hits an enemy in the slash direction but not one behind', () => {
+    it('slides its distance, then hits an enemy in the slash direction but not one behind', () => {
         const { engine: eng, player, front, behind } = setup();
         const frontHp = front.hp;
         const behindHp = behind.hp;
@@ -81,6 +81,19 @@ describe('Wind Slash (1703)', () => {
         expect(slid).toBeCloseTo(windSlidePx(player), 0);
         expect(front.hp).toBeLessThan(frontHp);
         expect(behind.hp).toBe(behindHp);
+    });
+
+    it('strikes at most its target cap when more enemies stand in the arc', () => {
+        const { engine: eng, player, front } = setup();
+        // Two more enemies inside the arc beside the front one, all within reach of the slide's end.
+        const crowd = [front, placeTargetDummy(eng, { x: 225, y: 180 }, 'left'), placeTargetDummy(eng, { x: 225, y: 220 }, 'right')];
+        const before = crowd.map((u) => u.hp);
+
+        eng.state.orderMgr.applyOrder(castOrder(player, { x: 400, y: 200 }, { x: 500, y: 200 }));
+        run(eng, 40);
+
+        const struck = crowd.filter((u, i) => u.hp < before[i]!).length;
+        expect(struck).toBe(WIND_SLASH_MAX_TARGETS);
     });
 
     it('nudges the hit enemy away from the caster', () => {
