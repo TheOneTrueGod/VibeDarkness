@@ -68,6 +68,57 @@ export function solveCurveToPoint(from: Point, to: Point, launchAngleRad: number
     };
 }
 
+/** Bisection steps for {@link launchAngleForArcLength} (far below a pixel of error). */
+const ARC_SOLVE_STEPS = 48;
+
+/**
+ * Launch angle (radians, unsigned) whose arc from one end of a `chord` px line to the other is `arcLength`
+ * px long: the θ with `chord * θ / sin θ = arcLength` (see {@link solveCurveToPoint}). A shorter chord
+ * needs a wider angle (a fatter curve), so a fixed arc length keeps the flight time the same however far
+ * the aim is. Clamped to `minRad..maxRad` (`maxRad` below π); an arc no longer than the chord gives
+ * `minRad`. Pure and deterministic (fixed bisection).
+ */
+export function launchAngleForArcLength(chord: number, arcLength: number, minRad: number, maxRad: number): number {
+    const lo0 = Math.max(0, minRad);
+    const hi0 = Math.max(lo0, Math.min(maxRad, Math.PI - 1e-6));
+    if (chord <= 0) return hi0;
+    const ratio = arcLength / chord;
+    const lengthRatio = (t: number) => (t < STRAIGHT_EPSILON ? 1 : t / Math.sin(t));
+    if (ratio <= lengthRatio(lo0)) return lo0;
+    if (ratio >= lengthRatio(hi0)) return hi0;
+    let lo = lo0;
+    let hi = hi0;
+    for (let i = 0; i < ARC_SOLVE_STEPS; i++) {
+        const mid = (lo + hi) / 2;
+        if (lengthRatio(mid) < ratio) lo = mid;
+        else hi = mid;
+    }
+    return (lo + hi) / 2;
+}
+
+/** Widest launch angle a fixed-arc-length curve opens to (a very close aim): past this it loops backwards. */
+export const DEFAULT_MAX_CURVE_LAUNCH_DEG = 135;
+
+/**
+ * The signed launch angle (degrees) a `withCurveToAim` curve uses for an aim `chord` px away. Fixed unless
+ * `arcLengthPx` is set; then it is solved so the arc is that long (wider for a closer aim), between
+ * |`launchAngleDeg`| and `maxLaunchAngleDeg`. Previews call it with the same options to match the flight.
+ */
+export function curveLaunchAngleDeg(
+    curve: { launchAngleDeg: number; arcLengthPx?: number; maxLaunchAngleDeg?: number },
+    chord: number,
+): number {
+    if (curve.arcLengthPx === undefined || curve.launchAngleDeg === 0) return curve.launchAngleDeg;
+    const toRad = Math.PI / 180;
+    const rad = launchAngleForArcLength(
+        chord,
+        curve.arcLengthPx,
+        Math.abs(curve.launchAngleDeg) * toRad,
+        (curve.maxLaunchAngleDeg ?? DEFAULT_MAX_CURVE_LAUNCH_DEG) * toRad,
+    );
+    return Math.sign(curve.launchAngleDeg) * (rad / toRad);
+}
+
 /** Displacement and end velocity of one constant-turn step. See {@link turnStep}. */
 export interface TurnStepResult {
     dx: number;

@@ -31,7 +31,8 @@ import {
     GALE_SPIN_TURNS,
     GALE_SPIN_WINDUP,
 } from '../winddancerConstants';
-import { GaleSpinAbility_1704, GaleSpinCard_1704 } from './1704Ability';
+import { GALE_SPIN_CONFIRM_LABEL, GaleSpinAbility_1704, GaleSpinCard_1704 } from './1704Ability';
+import { getInteractiveTargetDefsFromTimings } from '../../../abilities/targeting';
 
 const P = TINY_BATTLE_PLAYER_ID;
 registerAbilityForTest(GaleSpinAbility_1704);
@@ -69,7 +70,7 @@ function cast(engine: GameEngine, player: Unit): void {
 }
 
 describe('GaleSpinAbility_1704 definition', () => {
-    it('has a 0.7 s Swift windup under the Eye of the storm circle and lasts 1.3 s', () => {
+    it('has a 0.7 s Swift windup under the Eye of the storm circle', () => {
         expect(GaleSpinCard_1704.abilityId).toBe(GALE_SPIN_ABILITY_ID);
         expect(GaleSpinAbility_1704.windupMovement).toBe('swift');
         expect(GaleSpinAbility_1704.maxUses).toBe(GALE_SPIN_MAX_USES);
@@ -82,6 +83,17 @@ describe('GaleSpinAbility_1704 definition', () => {
         expect(circle.config.style).toBe(SPELL_CIRCLE_STYLE_WINDDANCER);
         expect(circle.config.intensity).toBe(GALE_SPIN_SPELL_CIRCLE_INTENSITY);
         expect(getTotalAbilityDuration(GaleSpinAbility_1704)).toBeCloseTo(GALE_SPIN_DURATION);
+    });
+
+    it('asks for a click to confirm right after the windup, just before the spin hits', () => {
+        const defs = getInteractiveTargetDefsFromTimings(GaleSpinAbility_1704);
+        expect(defs).toHaveLength(1);
+        expect(defs[0]).toMatchObject({ kind: 'confirmRadius', label: GALE_SPIN_CONFIRM_LABEL });
+        const timings = GaleSpinAbility_1704.abilityTimings as Array<{ id: string; start: number; end: number }>;
+        const confirm = timings.find((t) => t.id === 'confirm')!;
+        const spin = timings.find((t) => t.id === 'spin')!;
+        expect(confirm.start).toBe(GALE_SPIN_WINDUP);
+        expect(spin.start).toBeCloseTo(confirm.end);
     });
 
     it('shows the Swift keyword line in its tooltip', () => {

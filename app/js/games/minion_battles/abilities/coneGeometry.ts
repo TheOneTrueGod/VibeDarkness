@@ -26,8 +26,9 @@ export function pointInCone(
 }
 
 /**
- * True when a circle overlaps the cone sector. A center inside the cone counts, and so does a
- * body that only crosses the edge or the far arc.
+ * True when a circle overlaps the cone sector (the part of the ring `minR..maxR` within `halfAngleRad` of
+ * the aim). Exact: a centre inside counts, and so does a body that only crosses a side edge, the far arc
+ * or the near arc.
  */
 export function circleOverlapsCone(
     originX: number,
@@ -41,18 +42,21 @@ export function circleOverlapsCone(
     maxR: number,
     halfAngleRad: number,
 ): boolean {
-    if (pointInCone(originX, originY, cx, cy, dirX, dirY, minR, maxR, halfAngleRad)) return true;
+    const reach = Math.max(0, radius);
     const vx = cx - originX;
     const vy = cy - originY;
     const dist = Math.hypot(vx, vy);
-    const reach = Math.max(0, radius);
-    if (dist > maxR + reach) return false;
+    if (dist - reach > maxR) return false;
     if (dist + reach < minR) return false;
-    if (dist <= 1e-6) return reach >= minR;
-    const nx = vx / dist;
-    const ny = vy / dist;
-    const dot = dirX * nx + dirY * ny;
-    const pad = Math.atan2(reach, dist);
-    if (dot < Math.cos(Math.min(Math.PI, halfAngleRad + pad))) return false;
-    return dist - reach <= maxR;
+    if (dist <= 1e-9) return reach >= minR;
+    // Within the angle span: the nearest point of the sector is along the centre's own ray.
+    const dot = (dirX * vx + dirY * vy) / dist;
+    if (dot >= Math.cos(halfAngleRad)) return true;
+    // Outside it: the nearest point is on the side edge on the centre's side (a segment minR..maxR).
+    const cross = dirX * vy - dirY * vx;
+    const side = cross >= 0 ? 1 : -1;
+    const ex = dirX * Math.cos(halfAngleRad) - dirY * Math.sin(halfAngleRad) * side;
+    const ey = dirY * Math.cos(halfAngleRad) + dirX * Math.sin(halfAngleRad) * side;
+    const t = Math.min(maxR, Math.max(minR, vx * ex + vy * ey));
+    return Math.hypot(vx - ex * t, vy - ey * t) <= reach;
 }

@@ -21,7 +21,11 @@ import type { SpriteProjectileConfig } from '../../game/projectiles/projectile_d
 import type { ProjectileParticleTrailDef } from '../../game/effects/projectileParticleTrails';
 import type { Unit } from '../../game/units/Unit';
 import type { HitRule } from '../../game/hitRule';
-import { solveCurveToPoint } from '../../game/projectiles/projectileCurve';
+import {
+    DEFAULT_MAX_CURVE_LAUNCH_DEG,
+    curveLaunchAngleDeg,
+    solveCurveToPoint,
+} from '../../game/projectiles/projectileCurve';
 
 type DamageResolver = (ctx: CastBehaviourSetupContext) => number;
 type Point = { x: number; y: number };
@@ -31,6 +35,9 @@ interface CurveToAimOptions {
     launchAngleDeg: number;
     travel: 'toAim' | 'loop';
     overshootPx: number;
+    /** When set, the launch angle is solved per throw so the arc to the aim is this long. */
+    arcLengthPx?: number;
+    maxLaunchAngleDeg: number;
 }
 
 interface CurvedFlight {
@@ -251,22 +258,37 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
      *   round the same circle past the aim. `'loop'`: one full circle back to the launch point, ending a
      *   projectile radius short of it. Replaces `withTravelFullRange`.
      *
+     * - `arcLengthPx` (optional, `'toAim'` only): fix the flight instead of the angle. The launch angle is
+     *   solved per throw (`launchAngleForArcLength`) so the arc to the aim is this long: a closer aim leaves
+     *   wider and bulges further out, so every throw takes about the same time. `launchAngleDeg` is then the
+     *   narrowest angle (and gives the side), and `maxLaunchAngleDeg` (default 135) the widest.
+     *   Preview with `curveLaunchAngleDeg` so the drawn curve matches.
+     *
      * Composes with `withAimOffset` / `withRandomAimSpread` (the whole curve turns with the aim), with
      * `withPierce` / `withHitPolicy` / `withPassThroughEnemies`, `withHold` and `withEmergeFrom`.
      * Draw the matching preview with `drawCurvedShotPreview` (`abilities/curvedShotPreview.ts`).
      */
-    withCurveToAim(opts: { launchAngleDeg: number; travel?: 'toAim' | 'loop'; overshootPx?: number }): this {
+    withCurveToAim(opts: {
+        launchAngleDeg: number;
+        travel?: 'toAim' | 'loop';
+        overshootPx?: number;
+        arcLengthPx?: number;
+        maxLaunchAngleDeg?: number;
+    }): this {
         this.curve = {
             launchAngleDeg: opts.launchAngleDeg,
             travel: opts.travel ?? 'toAim',
             overshootPx: opts.overshootPx ?? 0,
+            ...(opts.arcLengthPx !== undefined ? { arcLengthPx: opts.arcLengthPx } : {}),
+            maxLaunchAngleDeg: opts.maxLaunchAngleDeg ?? DEFAULT_MAX_CURVE_LAUNCH_DEG,
         };
         return this;
     }
 
     /** Launch direction, range and turn rate of the curved flight from `origin` through `aim`. */
     private resolveCurvedFlight(curve: CurveToAimOptions, origin: Point, aim: Point): CurvedFlight {
-        const sol = solveCurveToPoint(origin, aim, (curve.launchAngleDeg * Math.PI) / 180, this.speed);
+        const deg = curveLaunchAngleDeg(curve, Math.hypot(aim.x - origin.x, aim.y - origin.y));
+        const sol = solveCurveToPoint(origin, aim, (deg * Math.PI) / 180, this.speed);
         const travelDistance = curve.travel === 'loop'
             ? Math.max(0, sol.loopLength - this.radius)
             : sol.arcLength + curve.overshootPx;

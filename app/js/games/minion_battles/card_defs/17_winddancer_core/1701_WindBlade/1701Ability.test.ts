@@ -15,14 +15,17 @@ import {
     TINY_BATTLE_PLAYER_ID,
 } from '../../../testing/harness/buildTinyBattleEngine';
 import {
+    WIND_BLADE_CURVE_DEG,
     WIND_BLADE_DAMAGE,
     WIND_BLADE_MAX_USES,
     WIND_BLADE_MIN_RANGE,
     WIND_BLADE_RANGE,
+    WIND_BLADE_SPEED,
     WIND_SLIDE_DURATION,
 } from '../winddancerConstants';
 import { WIND_SLIDE_LABEL, hasCastSlid, windSlidePx } from '../windSlide';
-import { WIND_BLADE_THROW_LABEL, WindBladeAbility_1701, clampWindBladeAim } from './1701Ability';
+import { WIND_BLADE_THROW_LABEL, WindBladeAbility_1701, clampWindBladeAim, windBladeLaunchAngleDeg } from './1701Ability';
+import { sampleCurve, solveCurveToPoint } from '../../../game/projectiles/projectileCurve';
 
 const ID = WindBladeAbility_1701.id;
 const START = { x: 120, y: 200 };
@@ -30,6 +33,17 @@ const AIM = { x: 320, y: 200 };
 const TICKS = 120;
 
 const px = (x: number, y: number): ResolvedTarget => ({ type: 'pixel', position: { x, y } });
+
+/**
+ * The widest point of one blade's curve from START to AIM (`side` 1: the left blade, curving to -y; -1: the
+ * right one), solved as the launch does it, so the dummy sits on the blade's path.
+ */
+function bulge(side: 1 | -1): { x: number; y: number } {
+    const chord = Math.hypot(AIM.x - START.x, AIM.y - START.y);
+    const angle = (windBladeLaunchAngleDeg(side * WIND_BLADE_CURVE_DEG, chord) * Math.PI) / 180;
+    const sol = solveCurveToPoint(START, AIM, angle, WIND_BLADE_SPEED);
+    return sampleCurve(START, sol, WIND_BLADE_SPEED, sol.arcLength / 2);
+}
 
 let engine: GameEngine | null = null;
 
@@ -87,6 +101,16 @@ describe('Wind Blade (1701)', () => {
         expect(hp - dummy.hp).toBe(2 * WIND_BLADE_DAMAGE);
     });
 
+    it('a closer aim opens a wider arc (same flight length), and both blades still meet at the aim', () => {
+        expect(windBladeLaunchAngleDeg(WIND_BLADE_CURVE_DEG, 80)).toBeGreaterThan(windBladeLaunchAngleDeg(WIND_BLADE_CURVE_DEG, 200));
+        expect(windBladeLaunchAngleDeg(WIND_BLADE_CURVE_DEG, WIND_BLADE_RANGE)).toBeCloseTo(WIND_BLADE_CURVE_DEG);
+        const close = { x: START.x + 80, y: START.y };
+        const { engine: eng, player, dummy } = setup(close);
+        const hp = dummy.hp;
+        cast(eng, player, close);
+        expect(hp - dummy.hp).toBe(2 * WIND_BLADE_DAMAGE);
+    });
+
     it('hits an enemy at the aim point once per blade', () => {
         const { engine: eng, player, dummy } = setup(AIM);
         const hp = dummy.hp;
@@ -94,9 +118,9 @@ describe('Wind Blade (1701)', () => {
         expect(hp - dummy.hp).toBe(2 * WIND_BLADE_DAMAGE);
     });
 
-    it('hits an enemy just off the straight line, inside one curve, once', () => {
-        for (const side of [20, -20]) {
-            const { engine: eng, player, dummy } = setup({ x: 220, y: 200 + side });
+    it('hits an enemy on one blade curve (at its widest), once', () => {
+        for (const side of [1, -1] as const) {
+            const { engine: eng, player, dummy } = setup(bulge(side));
             const hp = dummy.hp;
             cast(eng, player, AIM);
             expect(hp - dummy.hp, `side ${side}`).toBe(WIND_BLADE_DAMAGE);
@@ -107,8 +131,8 @@ describe('Wind Blade (1701)', () => {
     });
 
     it('each blade pierces the first enemy it hits and flies on to the next', () => {
-        // One enemy inside one curve, one at the aim point: the blade that hits the first still reaches the second.
-        const { engine: eng, player, dummy } = setup({ x: 220, y: 220 });
+        // One enemy on one blade's curve, one at the aim point: the blade that hits the first still reaches the second.
+        const { engine: eng, player, dummy } = setup(bulge(-1));
         const atAim = placeTargetDummy(eng, AIM, 'at_aim');
         const hp = dummy.hp;
         const aimHp = atAim.hp;

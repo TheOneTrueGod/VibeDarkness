@@ -11,7 +11,7 @@ import type { AbilityEngineContext } from '../../abilities/AbilityEngineContext'
 import type { ResolvedTarget } from '../types';
 import type { Unit } from '../units/Unit';
 import { Projectile } from './Projectile';
-import { sampleCurve, solveCurveToPoint, type Point } from './projectileCurve';
+import { curveLaunchAngleDeg, launchAngleForArcLength, sampleCurve, solveCurveToPoint, type Point } from './projectileCurve';
 import { FIXED_DT } from '../gameConstants';
 
 const deg = (d: number) => (d * Math.PI) / 180;
@@ -141,6 +141,27 @@ describe('Projectile turnRate', () => {
     });
 });
 
+describe('launchAngleForArcLength', () => {
+    it('solves the angle whose arc over the chord has the given length', () => {
+        for (const chord of [60, 120, 200]) {
+            const a = launchAngleForArcLength(chord, 230, 0, deg(170));
+            const sol = solveCurveToPoint({ x: 0, y: 0 }, { x: chord, y: 0 }, a, SPEED);
+            expect(sol.arcLength).toBeCloseTo(230, 3);
+        }
+    });
+
+    it('is wider for a shorter chord, and clamps to the min and max', () => {
+        expect(launchAngleForArcLength(60, 230, 0, deg(170))).toBeGreaterThan(launchAngleForArcLength(200, 230, 0, deg(170)));
+        expect(launchAngleForArcLength(229, 230, deg(28), deg(135))).toBe(deg(28));
+        expect(launchAngleForArcLength(10, 230, deg(28), deg(135))).toBeCloseTo(deg(135));
+    });
+
+    it('curveLaunchAngleDeg keeps the sign and leaves a fixed curve alone', () => {
+        expect(curveLaunchAngleDeg({ launchAngleDeg: -28, arcLengthPx: 230 }, 80)).toBeLessThan(-28);
+        expect(curveLaunchAngleDeg({ launchAngleDeg: 28 }, 80)).toBe(28);
+    });
+});
+
 describe('ProjectileLaunch withCurveToAim', () => {
     const caster = { id: 'caster_1', teamId: 'player', x: 0, y: 0, radius: 10 } as unknown as Unit;
 
@@ -179,6 +200,21 @@ describe('ProjectileLaunch withCurveToAim', () => {
         // Aiming +y, 90° counter-clockwise on screen leaves towards +x.
         expect(p.velocityX).toBeCloseTo(SPEED);
         expect(p.velocityY).toBeCloseTo(0);
+    });
+
+    it('with arcLengthPx, a closer aim opens wider and flies the same path length to the aim', () => {
+        const curve = { launchAngleDeg: 28, overshootPx: 30, arcLengthPx: 230, maxLaunchAngleDeg: 135 };
+        const far = launch((b) => b.withMaxRange(220).withCurveToAim(curve), { x: 210, y: 0 });
+        const near = launch((b) => b.withMaxRange(220).withCurveToAim(curve), { x: 90, y: 0 });
+        expect(far.maxDistance).toBeCloseTo(230 + 30, 3);
+        expect(near.maxDistance).toBeCloseTo(230 + 30, 3);
+        // The close throw leaves much further off the line, on the same side (counter-clockwise: -y).
+        const leaveAngle = (p: Projectile) => Math.abs(Math.atan2(p.velocityY, p.velocityX));
+        expect(leaveAngle(near)).toBeGreaterThan(leaveAngle(far) + deg(30));
+        expect(near.velocityY).toBeLessThan(0);
+        // And it still passes through the aim.
+        const sol = solveCurveToPoint({ x: 0, y: 0 }, { x: 90, y: 0 }, deg(curveLaunchAngleDeg(curve, 90)), SPEED);
+        expect(dist(sampleCurve({ x: 0, y: 0 }, sol, SPEED, sol.arcLength), { x: 90, y: 0 })).toBeLessThan(1);
     });
 
     it('without withCurveToAim the launch stays straight', () => {

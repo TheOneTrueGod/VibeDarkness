@@ -1,5 +1,6 @@
 /**
- * Cone wedge from an origin with an optional inner radius cut-off (donut-sector).
+ * Cone wedge from an origin with an optional inner radius cut-off (donut-sector). A unit is in it when
+ * its body (collision circle) overlaps the wedge anywhere, not only when its centre is inside.
  * Used when an ability needs a forward cone that does not include the near arc
  * (e.g. Imbued Mace light burst from the caster toward the bat swing).
  */
@@ -7,7 +8,7 @@
 import type { Unit } from '../game/units/Unit';
 import type { IAbilityPreviewGraphics } from '../abilities/Ability';
 import { drawArcWedge } from '../abilities/previewHelpers';
-import { pointInCone } from '../abilities/coneGeometry';
+import { circleOverlapsCone } from '../abilities/coneGeometry';
 import { areEnemies, type TeamId } from '../game/teams';
 import type { HitboxEngineContext, HitboxPreviewCaster } from './Hitbox';
 import { HitboxSpec } from './HitboxSpec';
@@ -113,7 +114,8 @@ export class TruncatedConeHitboxSpec extends HitboxSpec {
         return units.filter((u) => {
             if (u.id === caster.id || !u.isAlive()) return false;
             if (enemiesOnly && caster.teamId != null && !areEnemies(caster.teamId, u.teamId)) return false;
-            return pointInCone(originX, originY, u.x, u.y, dirX, dirY, minR, maxR, halfArcRad);
+            // Any overlap of the unit's body with the wedge counts, not just its centre.
+            return circleOverlapsCone(originX, originY, u.x, u.y, u.radius ?? 0, dirX, dirY, minR, maxR, halfArcRad);
         });
     }
 

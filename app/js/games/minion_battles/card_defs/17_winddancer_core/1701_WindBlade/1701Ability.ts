@@ -3,7 +3,9 @@
  * a point and two Crescent blades leave the caster from where it stopped (the second 0.12 s behind the
  * first), one curving out to the left and one to the right, then bending back so both meet at the point.
  * Each passes through the first enemy it hits (Pierce 1) and nudges what it hits along its flight, flies on a little past the point and scatters. The point is
- * clamped to 40..220 px from the caster, so the blades always have room to curve.
+ * clamped to 40..220 px from the caster. Each blade flies the same path length whatever the aim: a far aim
+ * gives a long, shallow arc (28 degrees off the line), a close one a short, fat arc that swings wide (up to
+ * 135 degrees), so every throw takes about the same time and the player shapes the arc by how far they aim.
  *
  * Built from engine pieces: `windSlideInterval` (the slide), `ProjectileLaunch().withCurveToAim` (curved
  * path), the `wind_crescent` projectile def (visual and range-end scatter), the `nudgePrimaryTarget`
@@ -25,6 +27,7 @@ import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import { PROJECTILE_PARTICLE_TRAIL_PRESETS } from '../../../game/effects/projectileParticleTrails';
 import { WIND_CRESCENT_PROJECTILE_TYPE } from '../../../game/projectiles/projectile_defs/windBladeDef';
+import { curveLaunchAngleDeg } from '../../../game/projectiles/projectileCurve';
 import type { Unit } from '../../../game/units/Unit';
 import type { ResolvedTarget } from '../../../game/types';
 import { nullHitbox } from '../../../hitboxes';
@@ -35,6 +38,8 @@ import {
     WIND_BLADE_CURVE_DEG,
     WIND_BLADE_DAMAGE,
     WIND_BLADE_DURATION,
+    WIND_BLADE_FLIGHT_PX,
+    WIND_BLADE_MAX_CURVE_DEG,
     WIND_BLADE_MAX_USES,
     WIND_BLADE_MIN_RANGE,
     WIND_BLADE_NUDGE_PX,
@@ -79,6 +84,21 @@ export function clampWindBladeAim(
     return { x: from.x + dirX * len, y: from.y + dirY * len };
 }
 
+/** One blade's curve: a fixed path length, so a closer aim opens a wider, fatter arc (same flight time). */
+function bladeCurve(angleDeg: number) {
+    return {
+        launchAngleDeg: angleDeg,
+        overshootPx: WIND_BLADE_OVERSHOOT_PX,
+        arcLengthPx: WIND_BLADE_FLIGHT_PX,
+        maxLaunchAngleDeg: WIND_BLADE_MAX_CURVE_DEG,
+    };
+}
+
+/** The launch angle (degrees, signed) a blade leaves at for an aim `chord` px from where it is thrown. */
+export function windBladeLaunchAngleDeg(angleDeg: number, chord: number): number {
+    return curveLaunchAngleDeg(bladeCurve(angleDeg), chord);
+}
+
 function launchFor(angleDeg: number) {
     return CastBehaviours.ProjectileLaunch()
         .withProjectileType(WIND_CRESCENT_PROJECTILE_TYPE)
@@ -86,7 +106,7 @@ function launchFor(angleDeg: number) {
         .withMaxRange(WIND_BLADE_RANGE)
         .withBaseDamage(WIND_BLADE_DAMAGE)
         .withPierce(WIND_BLADE_PIERCE)
-        .withCurveToAim({ launchAngleDeg: angleDeg, overshootPx: WIND_BLADE_OVERSHOOT_PX })
+        .withCurveToAim(bladeCurve(angleDeg))
         .withParticleTrail(PROJECTILE_PARTICLE_TRAIL_PRESETS.breeze());
 }
 
@@ -151,7 +171,8 @@ function drawBladeCurves(
 ): void {
     const color = getThemeById('winddancer').secondaryNum;
     const aim = clampWindBladeAim(origin, mouseWorld);
-    drawCurvedShotPreview(gr, origin, aim, [WIND_BLADE_CURVE_DEG, -WIND_BLADE_CURVE_DEG], {
+    const deg = windBladeLaunchAngleDeg(WIND_BLADE_CURVE_DEG, Math.hypot(aim.x - origin.x, aim.y - origin.y));
+    drawCurvedShotPreview(gr, origin, aim, [deg, -deg], {
         maxRange: WIND_BLADE_RANGE,
         overshootPx: WIND_BLADE_OVERSHOOT_PX,
         color,

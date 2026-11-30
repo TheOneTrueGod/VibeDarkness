@@ -14,7 +14,7 @@ import {
     placeTargetDummy,
     TINY_BATTLE_PLAYER_ID,
 } from '../../../testing/harness/buildTinyBattleEngine';
-import { WIND_SLASH_MAX_TARGETS, WIND_SLASH_MAX_USES, WIND_SLIDE_BODY_LENGTHS } from '../winddancerConstants';
+import { WIND_SLASH_MAX_TARGETS, WIND_SLASH_MAX_USES, WIND_SLASH_REACH_PX, WIND_SLIDE_BODY_LENGTHS } from '../winddancerConstants';
 import { windSlidePx } from '../windSlide';
 import { WIND_SLASH_SLASH_LABEL, WIND_SLASH_SLIDE_LABEL, WindSlashAbility_1703 } from './1703Ability';
 
@@ -94,6 +94,18 @@ describe('Wind Slash (1703)', () => {
 
         const struck = crowd.filter((u, i) => u.hp < before[i]!).length;
         expect(struck).toBe(WIND_SLASH_MAX_TARGETS);
+    });
+
+    it('hits an enemy whose centre is past the arc reach but whose body overlaps it', () => {
+        const { engine: eng, player, front } = setup();
+        // Slide end x = START.x + slide; the arc reaches WIND_SLASH_CONE's reach from the caster's centre.
+        const slideEndX = START.x + windSlidePx(player);
+        const reach = player.radius + WIND_SLASH_REACH_PX;
+        front.x = slideEndX + reach + front.radius - 4;
+        const hp = front.hp;
+        eng.state.orderMgr.applyOrder(castOrder(player, { x: 400, y: 200 }, { x: 500, y: 200 }));
+        run(eng, 40);
+        expect(front.hp).toBeLessThan(hp);
     });
 
     it('nudges the hit enemy away from the caster', () => {

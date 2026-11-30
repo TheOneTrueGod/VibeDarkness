@@ -4,7 +4,7 @@
  * Design: a long charge under the Eye of the storm circle, during which the caster keeps walking at full
  * speed (Swift), then the Cyclone spin: a wind cut that goes round the caster GALE_SPIN_TURNS times. It
  * lands at once on every enemy within GALE_SPIN_REACH_PX of the caster's edge (one hit each), nudging each
- * of them outward; the nudge never interrupts, so it clears space rather than cancelling casts. While it
+ * of them outward (a one-tick confirm step asks for a click just before it lands); the nudge never interrupts, so it clears space rather than cancelling casts. While it
  * turns, the blade's head blocks every enemy projectile it passes over (`SpinProjectileBlock`, following
  * the same head curve the cut draws). It is the tree's one spell-circle cast.
  */
@@ -26,18 +26,21 @@ import {
     type WindCutSpec,
 } from '../../../game/effects/windCut';
 import type { Unit } from '../../../game/units/Unit';
+import { DEFAULT_UNIT_RADIUS } from '../../../game/units/unit_defs/unitConstants';
 import { getThemeById } from '../../../themes/abilityTheme';
 import type { EngineContext } from '../../../game/EngineContext';
 import { type CardDef } from '../../types';
 import {
     GALE_SPIN_ABILITY_ID,
     GALE_SPIN_BLOCK_REACH_PX,
+    GALE_SPIN_CONFIRM_SEC,
     GALE_SPIN_DAMAGE,
     GALE_SPIN_DURATION,
     GALE_SPIN_MAX_USES,
     GALE_SPIN_NUDGE_PX,
     GALE_SPIN_REACH_PX,
     GALE_SPIN_SPELL_CIRCLE_INTENSITY,
+    GALE_SPIN_SPIN_AT,
     GALE_SPIN_SPIN_SEC,
     GALE_SPIN_TURNS,
     GALE_SPIN_WINDUP,
@@ -48,7 +51,8 @@ import GALE_SPIN_IMAGE from './galeSpin.svg?raw';
 const CARD_ID = GALE_SPIN_ABILITY_ID;
 
 /** The spin window: the damage lands at its start, and the blade turns through all of it. */
-const SPIN_END = GALE_SPIN_WINDUP + GALE_SPIN_SPIN_SEC;
+const SPIN_END = GALE_SPIN_SPIN_AT + GALE_SPIN_SPIN_SEC;
+export const GALE_SPIN_CONFIRM_LABEL = 'Confirm spin';
 
 const TOOLTIP_LINES = [
     'Spin twice, dealing {{DAMAGE}} damage to nearby enemies and pushing them away.',
@@ -95,8 +99,22 @@ export const GaleSpinAbility_1704 = defineAbility({
             castBehaviours: [winddancerSpellCircle(GALE_SPIN_SPELL_CIRCLE_INTENSITY)],
         },
         {
-            id: 'spin',
+            // Click to confirm, just before the spin hits; the circle shows the spin's reach.
+            id: 'confirm',
             start: GALE_SPIN_WINDUP,
+            end: GALE_SPIN_WINDUP + GALE_SPIN_CONFIRM_SEC,
+            abilityPhase: AbilityPhase.Active,
+            doNotRefund: true,
+            targetDef: {
+                kind: 'confirmRadius',
+                label: GALE_SPIN_CONFIRM_LABEL,
+                radius: DEFAULT_UNIT_RADIUS + GALE_SPIN_REACH_PX,
+                allowMiss: true,
+            },
+        },
+        {
+            id: 'spin',
+            start: GALE_SPIN_SPIN_AT,
             end: SPIN_END,
             abilityPhase: AbilityPhase.Active,
             timelineLabel: 'Spin',

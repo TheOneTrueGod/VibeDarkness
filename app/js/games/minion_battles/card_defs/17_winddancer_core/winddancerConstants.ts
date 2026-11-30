@@ -20,9 +20,18 @@ export const WIND_BLADE_NUDGE_PX = 6;
 export const WIND_BLADE_PIERCE = 1;
 export const WIND_BLADE_MIN_RANGE = 40;
 export const WIND_BLADE_RANGE = 220;
+/** Each blade's launch angle off the aim line at full range; closer aims open it wider (see below). */
 export const WIND_BLADE_CURVE_DEG = 28;
+/** The widest a blade opens, for the closest aims: a short, fat throw. */
+export const WIND_BLADE_MAX_CURVE_DEG = 135;
 export const WIND_BLADE_SPEED = 480;
 export const WIND_BLADE_OVERSHOOT_PX = 30;
+/**
+ * Path length of each blade to the aim: the arc of a full-range throw. Closer aims curve wider to fly the
+ * same length, so every throw takes about the same time and the arc is the player's to shape.
+ */
+export const WIND_BLADE_FLIGHT_PX =
+    (WIND_BLADE_RANGE * ((WIND_BLADE_CURVE_DEG * Math.PI) / 180)) / Math.sin((WIND_BLADE_CURVE_DEG * Math.PI) / 180);
 export const WIND_BLADE_WINDUP = 0.25;
 export const WIND_BLADE_SECOND_DELAY = 0.12;
 /** The throw on its own, from its startup to the end of its cooldown (the slide comes before it). */
@@ -64,8 +73,12 @@ export const GALE_SPIN_TURNS = 2;
 export const GALE_SPIN_SPIN_SEC = 0.38 * GALE_SPIN_TURNS;
 /** How far round the blade's head it swats an enemy projectile, in px (plus the projectile's radius). */
 export const GALE_SPIN_BLOCK_REACH_PX = 14;
+/** The click-to-confirm step right after the windup, just before the spin hits (one tick). */
+export const GALE_SPIN_CONFIRM_SEC = 1 / 60;
+/** When the spin lands: after the windup and the confirm step. */
+export const GALE_SPIN_SPIN_AT = GALE_SPIN_WINDUP + GALE_SPIN_CONFIRM_SEC;
 const GALE_SPIN_COOLDOWN = 0.5;
-export const GALE_SPIN_DURATION = GALE_SPIN_WINDUP + GALE_SPIN_SPIN_SEC + GALE_SPIN_COOLDOWN;
+export const GALE_SPIN_DURATION = GALE_SPIN_SPIN_AT + GALE_SPIN_SPIN_SEC + GALE_SPIN_COOLDOWN;
 export const GALE_SPIN_SPELL_CIRCLE_INTENSITY = 0.35;
 
 // Whirling Edge
