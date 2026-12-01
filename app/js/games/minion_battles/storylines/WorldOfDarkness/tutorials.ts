@@ -150,7 +150,9 @@ export const TUTORIAL_JUGGERNAUT_FRAMES: TutorialDef = {
     pauseGame: true,
     steps: [
         {
-            text: 'This enemy has {Juggernaut} armour, and is immune to all stuns and knockbacks.',
+            text:
+                "This enemy's blue border means it has juggernaut armour right now. " +
+                'It is immune to stuns and knockbacks while it has this.',
             pointAt: { type: 'unit', hostile: true, inJuggernautWindow: true },
             advance: { type: 'next' },
         },

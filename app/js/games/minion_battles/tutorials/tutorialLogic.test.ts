@@ -247,6 +247,10 @@ describe('boss tutorials', () => {
         expect(TUTORIAL_CC_RESISTANCE.steps).toHaveLength(2);
         expect(TUTORIAL_JUGGERNAUT_FRAMES.knowledgeKey).toBe('TutorialJuggernautFrames');
         expect(TUTORIAL_JUGGERNAUT_FRAMES.pauseGame).toBe(true);
+        expect(TUTORIAL_JUGGERNAUT_FRAMES.steps[0].text).toBe(
+            "This enemy's blue border means it has juggernaut armour right now. " +
+                'It is immune to stuns and knockbacks while it has this.',
+        );
         expect(WORLD_OF_DARKNESS_TUTORIALS).toContain(TUTORIAL_CC_RESISTANCE);
         expect(WORLD_OF_DARKNESS_TUTORIALS).toContain(TUTORIAL_JUGGERNAUT_FRAMES);
     });
