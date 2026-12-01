@@ -12,6 +12,7 @@ import { getAbility } from './AbilityRegistry';
 import type { AbilityModifier } from '../../../researchTrees/types';
 import { evaluateSwapTriggers } from './abilitySwap';
 import { unitComboGrant } from './comboCancel/comboGrant';
+import { abilityMatchesComboClassTag } from './comboCancel/comboClasses';
 
 export type { RecoveryChargeType, AbilityRecoveryRule };
 
@@ -126,6 +127,9 @@ export function applyAbilityResearchModifiersToRuntime(
 
 /** Like abilityHasTag but also checks tags added via the unit's abilityModifiers (e.g. from research). */
 export function unitAbilityHasTag(unit: Unit, abilityId: string, tag: string): boolean {
+    // Derived combo class filter ("Combos into B or C"): matches on the ability's `comboClass`, never a listed tag.
+    const comboClassMatch = abilityMatchesComboClassTag(getAbility(abilityId), tag);
+    if (comboClassMatch !== null) return comboClassMatch;
     if (abilityHasTag(abilityId, tag as AbilityTag)) return true;
     if (unit.abilityModifiers[abilityId]?.addTags?.includes(tag)) return true;
     if (tag === 'Combo' && unitComboGrant(unit, abilityId, getAbility(abilityId)) !== null) return true;

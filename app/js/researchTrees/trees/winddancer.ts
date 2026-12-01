@@ -21,6 +21,8 @@ export const WINDDANCER_CORE_VIGOR_COST = 8;
 export const WINDDANCER_CORE_METAL_COST = 2;
 /** Max health the Winddancer Core takes away: a light, fragile build. */
 export const WINDDANCER_CORE_MAX_HEALTH_PENALTY = 10;
+/** Max Movement Points the Winddancer Core takes away (its cards move you instead). */
+export const WINDDANCER_CORE_MOVEMENT_PENALTY = 1;
 
 export const WINDDANCER_SWIFT_DASH_ATTUNEMENT_COST = 10;
 export const WINDDANCER_SWIFT_DASH_VIGOR_COST = 9;
@@ -58,7 +60,7 @@ export const winddancerTree: ResearchTreeDef = {
         {
             id: WINDDANCER_NODE_CORE,
             title: 'Winddancer Core',
-            description: 'You learn to throw curved wind blades and to slide in with a wide cut of wind, but your light frame has 10 less max health.',
+            description: 'You learn to throw curved wind blades and to slide in with a wide cut of wind, but your light frame has 10 less max health and 1 less Movement Point.',
             flavorText: 'The wind never takes the straight road, and neither will your blades.',
             order: 5,
             tier: 10,
@@ -85,13 +87,14 @@ export const winddancerTree: ResearchTreeDef = {
             ],
             passiveBonus: {
                 [PassiveStatKey.MaxHealth]: { add: -WINDDANCER_CORE_MAX_HEALTH_PENALTY },
+                [PassiveStatKey.MaxMovementPoints]: { add: -WINDDANCER_CORE_MOVEMENT_PENALTY },
             },
             modifiesAbility: { from: WIND_BLADE_ABILITY_ID, to: WIND_BLADE_ABILITY_ID },
         },
         {
             id: WINDDANCER_NODE_SWIFT_DASH,
             title: 'Swift Dash',
-            description: 'You learn to dash on the wind, towing along anyone you pass close by.',
+            description: 'You learn to dash on the wind, sweeping enemies beside you along with you.',
             flavorText: 'The gust does not wait for you to catch up.',
             order: 10,
             tier: 11,

@@ -32,7 +32,7 @@ const WIND_SLIDE_COLLISION_STEP = 4;
 type Point = { x: number; y: number };
 type Caster = Point & { radius: number };
 
-/** Distance of one slide: 1.6 of the caster's body lengths, so it follows the caster's size. */
+/** Distance of one slide: 1.12 of the caster's body lengths, so it follows the caster's size. */
 export function windSlidePx(caster: { radius: number }): number {
     return WIND_SLIDE_BODY_LENGTHS * bodyLengthPx(caster);
 }

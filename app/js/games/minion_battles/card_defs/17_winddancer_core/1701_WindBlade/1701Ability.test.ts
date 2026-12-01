@@ -15,6 +15,7 @@ import {
     TINY_BATTLE_PLAYER_ID,
 } from '../../../testing/harness/buildTinyBattleEngine';
 import {
+    WIND_BLADE_BACKWARD_RANGE,
     WIND_BLADE_CURVE_DEG,
     WIND_BLADE_DAMAGE,
     WIND_BLADE_MAX_USES,
@@ -101,7 +102,16 @@ describe('Wind Blade (1701)', () => {
         expect(hp - dummy.hp).toBe(2 * WIND_BLADE_DAMAGE);
     });
 
-    it('a closer aim opens a wider arc (same flight length), and both blades still meet at the aim', () => {
+    it('only starts out backwards (past 90 degrees) at close range', () => {
+        const angle = (chord: number) => windBladeLaunchAngleDeg(WIND_BLADE_CURVE_DEG, chord);
+        for (const chord of [WIND_BLADE_MIN_RANGE, 55]) expect(angle(chord)).toBeGreaterThan(90);
+        expect(angle(WIND_BLADE_BACKWARD_RANGE)).toBeCloseTo(90);
+        for (const chord of [90, 120, 160, WIND_BLADE_RANGE]) expect(angle(chord)).toBeLessThan(90);
+        // Sideways at the switch, and the right blade mirrors the left.
+        expect(windBladeLaunchAngleDeg(-WIND_BLADE_CURVE_DEG, 55)).toBeCloseTo(-angle(55));
+    });
+
+    it('a closer aim opens a wider arc, and both blades still meet at the aim', () => {
         expect(windBladeLaunchAngleDeg(WIND_BLADE_CURVE_DEG, 80)).toBeGreaterThan(windBladeLaunchAngleDeg(WIND_BLADE_CURVE_DEG, 200));
         expect(windBladeLaunchAngleDeg(WIND_BLADE_CURVE_DEG, WIND_BLADE_RANGE)).toBeCloseTo(WIND_BLADE_CURVE_DEG);
         const close = { x: START.x + 80, y: START.y };

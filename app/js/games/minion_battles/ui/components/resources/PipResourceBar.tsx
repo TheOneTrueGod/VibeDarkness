@@ -36,6 +36,99 @@ function PawPip({ color, filled }: { color: string; filled: boolean }) {
         </svg>
     );
 }
+/** Swirl pip size (width and height), in pixels: a touch over an orb so the arms read. */
+const SWIRL_SIZE = 12;
+/** One swirl arm, from the core out to the rim (a radius-10 pip). Repeated at 0, 120 and 240 degrees. */
+const SWIRL_ARM_PATH = 'M0 0 C3 -1 5 -4 3.5 -8.6';
+/** Gust arcs turning against the arms, each at its own radius (outer, middle, inner). */
+const SWIRL_GUST_PATHS = [
+    'M8.6 -1.5 A8.7 8.7 0 0 1 5.6 6.7',
+    'M-3.3 5.3 A6.2 6.2 0 0 1 -6.1 -1.2',
+    'M-0.8 -3.9 A4 4 0 0 1 3.4 -2.1',
+] as const;
+/** Faint motes drifting round inside an empty swirl pip: [x, y, r, phase seconds]. */
+const SWIRL_MOTES = [
+    [4, -2, 0.9, 0],
+    [-3.5, 3, 0.8, 0.7],
+    [-1, -5, 0.7, 1.4],
+] as const;
+
+/** A continuous rotation for an SVG group: `dir` 1 clockwise, -1 anticlockwise. */
+function Spin({ seconds, dir }: { seconds: number; dir: 1 | -1 }) {
+    return (
+        <animateTransform
+            attributeName="transform"
+            type="rotate"
+            from="0"
+            to={String(360 * dir)}
+            dur={`${seconds}s`}
+            repeatCount="indefinite"
+        />
+    );
+}
+
+/**
+ * One swirl pip (Momentum artbook): filled, a green orb with three accent arms turning clockwise and three
+ * gust arcs at different radii turning the other way; empty, a hollow ring with faint motes drifting round.
+ */
+function SwirlPip({ color, accent, gust, filled }: { color: string; accent: string; gust: string; filled: boolean }) {
+    return (
+        <svg
+            className="shrink-0"
+            width={SWIRL_SIZE}
+            height={SWIRL_SIZE}
+            viewBox="-11 -11 22 22"
+            style={{ filter: filled ? `drop-shadow(0 0 2px ${color})` : undefined }}
+            aria-hidden
+        >
+            {filled ? (
+                <>
+                    <circle r={10} fill={color} stroke={accent} strokeOpacity={0.6} strokeWidth={1} />
+                    <g>
+                        {[0, 120, 240].map((deg) => (
+                            <path
+                                key={deg}
+                                d={SWIRL_ARM_PATH}
+                                transform={`rotate(${deg})`}
+                                fill="none"
+                                stroke={accent}
+                                strokeWidth={1.6}
+                                strokeLinecap="round"
+                            />
+                        ))}
+                        <Spin seconds={2.4} dir={1} />
+                    </g>
+                    <g>
+                        {SWIRL_GUST_PATHS.map((d) => (
+                            <path key={d} d={d} fill="none" stroke={gust} strokeWidth={1} strokeLinecap="round" opacity={0.85} />
+                        ))}
+                        <Spin seconds={3.2} dir={-1} />
+                    </g>
+                    <circle r={1.6} fill={accent} />
+                </>
+            ) : (
+                <>
+                    <circle r={10} fill="none" stroke={color} strokeWidth={1.6} />
+                    <g>
+                        {SWIRL_MOTES.map(([x, y, r, phase]) => (
+                            <circle key={`${x},${y}`} cx={x} cy={y} r={r} fill={accent} opacity={0.1}>
+                                <animate
+                                    attributeName="opacity"
+                                    values="0.08;0.4;0.08"
+                                    dur="2.2s"
+                                    begin={`-${phase}s`}
+                                    repeatCount="indefinite"
+                                />
+                            </circle>
+                        ))}
+                        <Spin seconds={6} dir={1} />
+                    </g>
+                </>
+            )}
+        </svg>
+    );
+}
+
 /** How often a crackle re-forks (ms). */
 const CRACKLE_FRAME_MS = 110;
 
@@ -84,12 +177,24 @@ function useCrackleFrame(active: boolean): number {
  * Orbs wrap onto another row when there are more than fit, so a larger max still fits the bar.
  * With `pipCrackleColor`, each filled orb has a small lightning crackle flickering over it.
  * `pipShape: 'paw'` draws paw prints instead (filled in `color`, unfilled in `pipEmptyColor`).
+ * `pipShape: 'swirl'` draws wind trapped in an orb (`SwirlPip`, coloured by `pipAccentColor` / `pipGustColor`).
  */
 export function PipResourceBar({ resource }: PipResourceBarProps) {
     const count = Math.max(0, Math.floor(resource.max));
     const filled = Math.floor(resource.current);
     const crackle = resource.pipCrackleColor;
     const frame = useCrackleFrame(crackle !== undefined && filled > 0);
+    if (resource.pipShape === 'swirl') {
+        const accent = resource.pipAccentColor ?? '#ffffff';
+        const gust = resource.pipGustColor ?? accent;
+        return (
+            <div className="flex min-h-4 flex-wrap items-center gap-[2px]">
+                {Array.from({ length: count }, (_, i) => (
+                    <SwirlPip key={i} color={resource.color} accent={accent} gust={gust} filled={i < filled} />
+                ))}
+            </div>
+        );
+    }
     if (resource.pipShape === 'paw') {
         const empty = resource.pipEmptyColor ?? resource.color;
         return (

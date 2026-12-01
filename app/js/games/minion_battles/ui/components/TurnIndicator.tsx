@@ -45,10 +45,19 @@ export interface TurnIndicatorRoundInfo {
     isPaused: boolean;
 }
 
+/** The Combo meter's "End Combo" button: Pass at the combo window, so the paused cast finishes and the chain ends. */
+export interface TurnIndicatorEndComboAction {
+    onEndCombo: () => void;
+    /** True while the game is playing; enabled only at a combo pause plane. */
+    disabled: boolean;
+    title: string;
+}
+
 /** Controls flanking the plaque text while it reads Your Turn. */
 export interface TurnIndicatorSideControls {
     passAction: TurnIndicatorPassAction;
     roundInfo: TurnIndicatorRoundInfo;
+    endComboAction: TurnIndicatorEndComboAction;
 }
 
 /** Shared width so the round pill and Pass balance either side of the plaque text. */

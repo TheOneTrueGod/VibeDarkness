@@ -234,7 +234,7 @@ registerGlossaryTerm({
     title: 'Combo',
     matches: ['combo'],
     description:
-        'At the start of its cooldown, use this or another ability instead of waiting. A number is how many more casts can chain.',
+        'At the start of its cooldown, use this or another ability instead of waiting. A number (or "Limit") is how many times this ability can appear in one chain and keep it going. "Combo A into B or C": this ability is class A, and only class B or C abilities may follow it.',
 });
 
 /** `{Brambles}`: Bramble Patch's thorn tiles (`bramble_slow`, `card_defs/07_command_core/0706_BramblePatch`). */

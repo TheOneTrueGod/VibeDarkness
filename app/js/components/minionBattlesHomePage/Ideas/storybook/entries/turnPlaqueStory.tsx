@@ -1,5 +1,6 @@
 import React from 'react';
 import TurnIndicator, { type TurnIndicatorState } from '../../../../../games/minion_battles/ui/components/TurnIndicator';
+import { ComboMeterBadge } from '../../../../../games/minion_battles/ui/components/ComboMeter';
 import { controlBoolean, controlNumber, controlString, type StorybookEntry } from '../storybookTypes';
 
 const STATES: readonly { value: TurnIndicatorState; label: string }[] = [
@@ -11,13 +12,14 @@ const STATES: readonly { value: TurnIndicatorState; label: string }[] = [
 /**
  * The battle turn plaque (`TurnIndicator`) with its round pill, Pass (or Move, at the ITS final-move
  * pause) and the Options gear, whose card flies up out of the plaque. The options in the card are the
- * real per-browser settings, so toggling them here changes them for your battles too.
+ * real per-browser settings, so toggling them here changes them for your battles too. With a combo count, the
+ * Combo meter sits above it with its End Combo button (enabled at a combo pause, disabled while playing).
  */
 export const TURN_PLAQUE_STORY: StorybookEntry = {
     id: 'turn-plaque',
     name: 'Turn Plaque',
     description:
-        'TurnIndicator: round pill, Pass / Move, and the Options gear (its card flies up out of the plaque; the options are your real settings). E.g. ?options=1 opens the card, ?pass=move shows the final-move label.',
+        'TurnIndicator: round pill, Pass / Move, and the Options gear (its card flies up out of the plaque; the options are your real settings). E.g. ?options=1 opens the card, ?pass=move shows the final-move label, ?combo=3&comboPause=1 shows the Combo meter at a combo pause.',
     controls: [
         {
             kind: 'select',
@@ -39,11 +41,19 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
         },
         { kind: 'toggle', id: 'options', label: 'Options card open', defaultValue: false },
         { kind: 'range', id: 'round', label: 'Round progress', min: 0, max: 100, defaultValue: 40, unit: '%' },
+        { kind: 'range', id: 'combo', label: 'Combo count (0 = hidden)', min: 0, max: 12, defaultValue: 0 },
+        { kind: 'toggle', id: 'comboPause', label: 'At a combo pause (End Combo enabled)', defaultValue: true },
     ],
     render: (values) => {
         const state = controlString(values, 'state') as TurnIndicatorState;
         const pass = controlString(values, 'pass');
         const optionsOpen = controlBoolean(values, 'options');
+        const combo = controlNumber(values, 'combo');
+        const endCombo = {
+            onEndCombo: () => {},
+            disabled: !controlBoolean(values, 'comboPause'),
+            title: 'End Combo: finish the current ability and stop chaining (Space)',
+        };
         return (
             // Room above for the options card, which sits over the plaque.
             <div className="flex min-h-[340px] w-full max-w-4xl items-end rounded-lg border border-border-custom bg-dark-900/60 px-2 pb-6">
@@ -52,6 +62,7 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
                     state={state}
                     allyName="Ally"
                     defaultOptionsOpen={optionsOpen}
+                    noticeSlot={combo > 0 ? <ComboMeterBadge count={combo} endCombo={endCombo} /> : undefined}
                     sideControls={{
                         passAction: {
                             onPass: () => {},
@@ -60,6 +71,7 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
                             ...(pass === 'move' ? { label: 'Move' } : {}),
                         },
                         roundInfo: { roundNumber: 3, progress: controlNumber(values, 'round') / 100, isPaused: true },
+                        endComboAction: endCombo,
                     }}
                 />
             </div>

@@ -9,6 +9,7 @@ import { isSwiftAbility, SWIFT_KEYWORD_TOOLTIP_LINE } from './windupMovement';
 import { getAbilityModifier } from './abilityModifierHelpers';
 import { buildTagDescriptionLines } from './abilityTagCatalog';
 import { abilityComboGrant } from './comboCancel/comboGrant';
+import { comboClassTooltipLine } from './comboCancel/comboClasses';
 
 /** Derived from `abilitySource.requireFree` (see `PetAbilitySource`). */
 export const REQUIRES_FREE_SPIRIT_TOOLTIP_LINE = 'Requires an unoccupied spirit animal.';
@@ -17,23 +18,31 @@ export const REQUIRES_FREE_SPIRIT_TOOLTIP_LINE = 'Requires an unoccupied spirit 
 export function getDerivedAbilityTooltipLines(
     ability: Pick<
         AbilityStatic,
-        'abilitySource' | 'id' | 'innateCombo' | 'prefireTime' | 'windupMovement' | 'windupMovementUntil'
+        | 'abilitySource'
+        | 'id'
+        | 'innateCombo'
+        | 'comboClass'
+        | 'combosInto'
+        | 'prefireTime'
+        | 'windupMovement'
+        | 'windupMovementUntil'
     >,
     gameState?: unknown,
 ): string[] {
     const lines: string[] = [];
     if (ability.abilitySource?.requireFree) lines.push(REQUIRES_FREE_SPIRIT_TOOLTIP_LINE);
     if (isSwiftAbility(ability)) lines.push(SWIFT_KEYWORD_TOOLTIP_LINE);
-    if (ability.id) {
-        // Research Combo merged with the Combo built into the card (`innateCombo`).
-        const grant = abilityComboGrant(ability, getAbilityModifier(gameState, undefined, ability.id));
-        if (grant) {
-            // Bounded Combo shows its magnitude (chained casts after the first); unlimited is bare.
-            lines.push(...buildTagDescriptionLines(
-                ['Combo'],
-                grant.max === null ? undefined : { Combo: grant.max - 1 },
-            ));
-        }
+    // Research Combo merged with the Combo built into the card (`innateCombo`).
+    const grant = ability.id ? abilityComboGrant(ability, getAbilityModifier(gameState, undefined, ability.id)) : null;
+    if (ability.comboClass) {
+        // One line for a classed card: "Combo A into B or C. Limit 1" (`comboCancel/comboClasses.ts`).
+        lines.push(comboClassTooltipLine(ability, grant === null ? undefined : grant.max === null ? null : grant.max - 1));
+    } else if (grant) {
+        // Bounded Combo shows its magnitude (chained casts after the first); unlimited is bare.
+        lines.push(...buildTagDescriptionLines(
+            ['Combo'],
+            grant.max === null ? undefined : { Combo: grant.max - 1 },
+        ));
     }
     return lines;
 }

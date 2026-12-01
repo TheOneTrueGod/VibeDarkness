@@ -10,12 +10,12 @@ Winddancer is the wind core. Its cards fire curved wind blades, cut with large w
 | 1704 | Gale Spin | `1704_GaleSpin/` |
 | 1705 | Whirling Edge | `1705_WhirlingEdge/` |
 
-`windSlide.ts` is the shared Wind Slide (the opening slide of Wind Blade, Wind Slash and Whirling Edge): `windSlideInterval()` as the first timing, `createWindSlideTargetPreview({ abilityId, ... })` as the card's `renderTargetingPreviewSelectedTargets` (given the card's id, it draws no slide once the caster's cast is past it, as at the ITS playahead pause for a later pick, where the caster has already slid) (timing-select cards never get `renderTargetingPreview` called, so a preview there never draws). `winddancerConstants.ts` holds every id and tuning number; import names from it rather than repeating numbers. Engine code (`game/`, `resources/`, `researchTrees/` outside `trees/`) must not import this folder (`contentLayering.test.ts` guards it).
+`windSlide.ts` is the shared Wind Slide (the opening slide of Wind Blade and Wind Slash): `windSlideInterval()` as the first timing, `createWindSlideTargetPreview({ abilityId, ... })` as the card's `renderTargetingPreviewSelectedTargets` (given the card's id, it draws no slide once the caster's cast is past it, as at the ITS playahead pause for a later pick, where the caster has already slid) (timing-select cards never get `renderTargetingPreview` called, so a preview there never draws). `winddancerConstants.ts` holds every id and tuning number; import names from it rather than repeating numbers. Engine code (`game/`, `resources/`, `researchTrees/` outside `trees/`) must not import this folder (`contentLayering.test.ts` guards it).
 
 **Visual identity:** look artbook `docs/ideas/plans/0014_2026-11-28_winddancer-core-look.md`; art `components/minionBattlesHomePage/Ideas/fxArt/winddancerArt.tsx` (`WIND_CHOSEN`); Storybook `/campaign/ideas/storybook/winddancer`. Highland palette (primary `#16a34a` mass, secondary `#bbf7d0` event) plus the wind gray `#9ca3af` (shared with Weapon on purpose), all read through `WINDDANCER_THEME` / `WIND_GRAY`, never as hex in painters.
 
 **Swift look:** any unit moving during a Swift windup (every tree) sheds breeze lines at low density, in Winddancer green and wind gray (`resolveCastParticleAura`, `swiftBreeze`).
 
-**Closed questions:** the group id is 17; there is no resource; pushes are nudges, not knockback; the Cross cut preset (`WIND_CUT_PRESETS.crossCut`) is built but no card uses it yet.
+**Closed questions:** the group id is 17; the resource is Momentum (`resources/Momentum.ts`, granted by the core item); pushes are nudges, not knockback; the Cross cut preset (`WIND_CUT_PRESETS.crossCut`) is built but no card uses it yet.
 
 **Build the engine, not the feature** (see `../../AGENTS.md`): curved blade path, wind cut, nudge, dash wings, tow, innate Combo and breeze lines are reusable engine pieces. Their docs: `abilities/AGENTS.md` and `game/effects/AGENTS.md`.

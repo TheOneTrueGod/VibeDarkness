@@ -194,6 +194,7 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
             ? { conditionalCancelFollowUp: a.conditionalCancelFollowUp }
             : {}),
         ...(a.comboCount !== undefined ? { comboCount: a.comboCount } : {}),
+        ...(a.comboChainIds !== undefined ? { comboChainIds: [...a.comboChainIds] } : {}),
         ...(a.missingSelectLabels !== undefined ? { missingSelectLabels: [...a.missingSelectLabels] } : {}),
         ...(a.movementByLabel !== undefined
             ? { movementByLabel: JSON.parse(JSON.stringify(a.movementByLabel)) as typeof a.movementByLabel }

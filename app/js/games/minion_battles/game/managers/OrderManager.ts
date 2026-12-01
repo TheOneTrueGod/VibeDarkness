@@ -329,6 +329,7 @@ export class OrderManager {
         }
         this.ctx.cancelActiveAbility(unit.id, cancelledAbilityId);
         unit.pendingComboCount = (pausedAbility.comboCount ?? 1) + 1;
+        unit.pendingComboChainIds = [...(pausedAbility.comboChainIds ?? []), cancelledAbilityId];
         unit.clearAbilityNote();
         return true;
     }

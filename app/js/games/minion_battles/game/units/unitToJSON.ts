@@ -79,6 +79,7 @@ export function serializeUnit(unit: Unit, currentGameTick: number): Record<strin
                 ? { conditionalCancelFollowUp: a.conditionalCancelFollowUp }
                 : {}),
             ...(a.comboCount !== undefined && a.comboCount !== 1 ? { comboCount: a.comboCount } : {}),
+            ...(a.comboChainIds !== undefined ? { comboChainIds: [...a.comboChainIds] } : {}),
             ...(a.processedElapsed !== undefined ? { processedElapsed: a.processedElapsed } : {}),
             ...(a.pendingSelectGate !== undefined ? { pendingSelectGate: a.pendingSelectGate } : {}),
             ...(a.missingSelectLabels !== undefined && a.missingSelectLabels.length > 0

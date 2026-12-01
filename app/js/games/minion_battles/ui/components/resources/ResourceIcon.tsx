@@ -30,6 +30,7 @@ import {
     CloudLightning,
     Droplet,
     PawPrint,
+    Wind,
     type LucideIcon,
 } from 'lucide-react';
 import { ALL_RESOURCE_DISPLAY_DEFS } from '../../../resources/resourceDisplayDefs';
@@ -49,6 +50,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
     CloudLightning,
     Droplet,
     PawPrint,
+    Wind,
 };
 
 const RESOURCE_DEF_BY_ID = Object.fromEntries(

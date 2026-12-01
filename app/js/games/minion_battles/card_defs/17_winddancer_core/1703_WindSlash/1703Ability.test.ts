@@ -1,5 +1,6 @@
 /**
- * Wind Slash (1703): the slide, the picked-direction arc, the nudge, the built-in Combo and the use count.
+ * Wind Slash (1703): the slide, the picked-direction arc, the nudge, the Combo tooltip and the use count.
+ * Combo chains across the Winddancer cards: `../winddancerCombos.test.ts`.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { registerAbilityForTest } from '../../../abilities/AbilityRegistry';
@@ -20,7 +21,6 @@ import { WIND_SLASH_SLASH_LABEL, WIND_SLASH_SLIDE_LABEL, WindSlashAbility_1703 }
 
 const ID = WindSlashAbility_1703.id;
 const START = { x: 120, y: 200 };
-const MAX_TICKS = 600;
 
 const px = (x: number, y: number): ResolvedTarget => ({ type: 'pixel', position: { x, y } });
 
@@ -31,7 +31,8 @@ function setup(): { engine: GameEngine; player: Unit; front: Unit; behind: Unit 
     const { player, dummy } = placePlayerAndDummy(engine, {
         playerId: TINY_BATTLE_PLAYER_ID,
         playerWorld: START,
-        // The slide ends at x = 184 (1.6 body lengths of a 20 px radius body); this one is 66 px ahead of that.
+        // The slide ends near x = 165 (1.12 body lengths of a 20 px radius body); this one stands 85 px ahead of that,
+        // its body reaching into the arc.
         dummyWorld: { x: 250, y: 200 },
         abilities: [ID],
         dummyId: 'front',
@@ -118,26 +119,10 @@ describe('Wind Slash (1703)', () => {
         expect(front.x).toBeGreaterThan(startX + 3);
     });
 
-    it('chains exactly one follow-up cast with its built-in Combo', () => {
-        const { engine: eng, player } = setup();
-        const pausedAt: number[] = [];
-        const order = castOrder(player, { x: 400, y: 200 }, { x: 500, y: 200 });
-        eng.state.orderMgr.applyOrder(order);
-        for (let i = 0; i < MAX_TICKS; i++) {
-            const paused = player.activeAbilities.find((a) => a.conditionalCancelPaused && a.abilityId === ID);
-            if (paused) {
-                pausedAt.push(paused.comboCount ?? 1);
-                eng.state.orderMgr.applyOrder({ ...castOrder(player, { x: 400, y: 200 }, { x: 500, y: 200 }), endTurn: true });
-            }
-            eng.stepSimulationFixedTicks(1);
-        }
-        // The first cast pauses once for the follow-up; the follow-up does not open another window.
-        expect(pausedAt).toEqual([1]);
-    });
-
-    it('shows {Combo 1} in its tooltip', () => {
-        const lines = getDerivedAbilityTooltipLines(WindSlashAbility_1703);
-        expect(lines.some((l) => /^\{Combo:[^}]+\} \{1\}$/.test(l))).toBe(true);
+    it('shows its combo as one line ending in Limit 1', () => {
+        const lines = getDerivedAbilityTooltipLines(WindSlashAbility_1703).filter((l) => l.startsWith('{Combo:'));
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toMatch(/\. Limit \{1:[^}]+\}$/);
     });
 
     it('starts the round with all 4 uses', () => {

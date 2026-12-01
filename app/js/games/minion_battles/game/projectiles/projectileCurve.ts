@@ -99,16 +99,54 @@ export function launchAngleForArcLength(chord: number, arcLength: number, minRad
 /** Widest launch angle a fixed-arc-length curve opens to (a very close aim): past this it loops backwards. */
 export const DEFAULT_MAX_CURVE_LAUNCH_DEG = 135;
 
+/** One point of a launch-angle-by-distance curve: aims `chordPx` away leave at `deg` (unsigned). */
+export interface CurveAngleStop {
+    chordPx: number;
+    deg: number;
+}
+
+/**
+ * Unsigned launch angle (degrees) for an aim `chord` px away, read off `stops` (sorted by `chordPx`):
+ * linear between neighbouring stops, held flat before the first and after the last. Pure.
+ */
+export function launchAngleFromStops(stops: readonly CurveAngleStop[], chord: number): number {
+    if (stops.length === 0) return 0;
+    if (chord <= stops[0]!.chordPx) return stops[0]!.deg;
+    for (let i = 1; i < stops.length; i++) {
+        const b = stops[i]!;
+        if (chord > b.chordPx) continue;
+        const a = stops[i - 1]!;
+        const span = b.chordPx - a.chordPx;
+        const t = span > 0 ? (chord - a.chordPx) / span : 1;
+        return a.deg + (b.deg - a.deg) * t;
+    }
+    return stops[stops.length - 1]!.deg;
+}
+
 /**
  * The signed launch angle (degrees) a `withCurveToAim` curve uses for an aim `chord` px away. Fixed unless
- * `arcLengthPx` is set; then it is solved so the arc is that long (wider for a closer aim), between
- * |`launchAngleDeg`| and `maxLaunchAngleDeg`. Previews call it with the same options to match the flight.
+ * `launchAngleByChord` or `arcLengthPx` is set:
+ * - `launchAngleByChord` (wins): read off those distance / angle stops, so the designer picks where the
+ *   curve opens past 90 degrees (leaving backwards) and how flat it is at range.
+ * - `arcLengthPx`: solved so the arc is that long (wider for a closer aim), between |`launchAngleDeg`| and
+ *   `maxLaunchAngleDeg`.
+ * The side always comes from the sign of `launchAngleDeg`. Previews call it with the same options to match
+ * the flight.
  */
 export function curveLaunchAngleDeg(
-    curve: { launchAngleDeg: number; arcLengthPx?: number; maxLaunchAngleDeg?: number },
+    curve: {
+        launchAngleDeg: number;
+        arcLengthPx?: number;
+        maxLaunchAngleDeg?: number;
+        launchAngleByChord?: readonly CurveAngleStop[];
+    },
     chord: number,
 ): number {
-    if (curve.arcLengthPx === undefined || curve.launchAngleDeg === 0) return curve.launchAngleDeg;
+    if (curve.launchAngleDeg === 0) return 0;
+    if (curve.launchAngleByChord) {
+        return Math.sign(curve.launchAngleDeg) * launchAngleFromStops(curve.launchAngleByChord, chord);
+    }
+    if (curve.arcLengthPx === undefined) return curve.launchAngleDeg;
     const toRad = Math.PI / 180;
     const rad = launchAngleForArcLength(
         chord,

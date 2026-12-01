@@ -521,7 +521,7 @@ export default function BattlePhase({
             noticeSlot={
                 <>
                     <BattleNoticeSlot notices={battleNotices} />
-                    <ComboMeter getEngine={getBattleEngine} />
+                    <ComboMeter getEngine={getBattleEngine} endCombo={sideControls.endComboAction} />
                     <ReactionClaimControls
                         getEngine={getBattleEngine}
                         netRef={netRef}

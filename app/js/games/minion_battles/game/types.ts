@@ -534,6 +534,11 @@ export interface ActiveAbility {
      */
     comboCount?: number;
     /**
+     * Ability ids of the earlier casts in this cast's combo chain, oldest first (absent on a fresh cast).
+     * Combo limits count appearances per ability (`comboAppearances`). Serialized.
+     */
+    comboChainIds?: readonly string[];
+    /**
      * Select-gate split state (see `findSelectGateSplit` in selectTargetLookahead.ts). Set when a
      * tick was cut short at an interactive select interval's start so that effects scheduled at or
      * before that start run first; the select itself enters on the next tick. Holds the elapsed

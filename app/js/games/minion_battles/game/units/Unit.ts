@@ -163,6 +163,8 @@ export class Unit extends GameObject {
      * Transient: combo depth for the next cast after a Combo Cancel follow-up. NOT serialized.
      */
     pendingComboCount?: number;
+    /** Transient: the chain's ability ids so far, for the next cast after a Combo Cancel follow-up. NOT serialized. */
+    pendingComboChainIds?: readonly string[];
 
     /** Note set by the currently executing ability (e.g. stored target position). Cleared when ability ends or is overwritten. */
     abilityNote: AbilityNote | null = null;

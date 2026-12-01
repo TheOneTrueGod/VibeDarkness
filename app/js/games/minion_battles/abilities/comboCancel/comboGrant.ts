@@ -49,7 +49,30 @@ export function unitComboGrant(unit: Unit, abilityId: string, ability?: InnateCo
     return abilityComboGrant(ability, unit.abilityModifiers[abilityId]);
 }
 
-/** True when a chain at `comboCount` may still open another combo window. */
-export function comboWindowOpen(grant: ComboGrant, comboCount: number): boolean {
-    return grant.max === null || comboCount < grant.max;
+/**
+ * True when an ability that has appeared `appearances` times in the chain (this cast included) may still open
+ * a combo window. `{Combo N}` (grant max N + 1) lets an ability appear N times and keep the chain going.
+ */
+export function comboWindowOpen(grant: ComboGrant, appearances: number): boolean {
+    return grant.max === null || appearances < grant.max;
+}
+
+/** The chain fields of a cast that `comboAppearances` reads (`ActiveAbility`). */
+export interface ComboChainCast {
+    abilityId: string;
+    comboCount?: number;
+    comboChainIds?: readonly string[];
+}
+
+/**
+ * How many times this cast's ability has appeared in its combo chain, this cast included. Combo limits are
+ * per ability: Slash -> Blade -> Slash is Slash's second appearance. A cast without a recorded chain (a
+ * fresh cast, or one restored from before chains were recorded) falls back to its chain depth.
+ */
+export function comboAppearances(cast: ComboChainCast | undefined): number {
+    if (!cast) return 1;
+    if (!cast.comboChainIds) return cast.comboCount ?? 1;
+    let n = 1;
+    for (const id of cast.comboChainIds) if (id === cast.abilityId) n++;
+    return n;
 }

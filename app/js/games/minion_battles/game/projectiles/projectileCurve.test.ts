@@ -11,7 +11,7 @@ import type { AbilityEngineContext } from '../../abilities/AbilityEngineContext'
 import type { ResolvedTarget } from '../types';
 import type { Unit } from '../units/Unit';
 import { Projectile } from './Projectile';
-import { curveLaunchAngleDeg, launchAngleForArcLength, sampleCurve, solveCurveToPoint, type Point } from './projectileCurve';
+import { curveLaunchAngleDeg, launchAngleForArcLength, launchAngleFromStops, sampleCurve, solveCurveToPoint, type Point } from './projectileCurve';
 import { FIXED_DT } from '../gameConstants';
 
 const deg = (d: number) => (d * Math.PI) / 180;
@@ -221,5 +221,26 @@ describe('ProjectileLaunch withCurveToAim', () => {
         const p = launch((b) => b.withMaxRange(200), { x: 100, y: 0 });
         expect(p.turnRate).toBe(0);
         expect(p.maxDistance).toBeCloseTo(100);
+    });
+});
+
+describe('launch angle by distance (launchAngleByChord)', () => {
+    const stops = [
+        { chordPx: 40, deg: 135 },
+        { chordPx: 70, deg: 90 },
+        { chordPx: 220, deg: 28 },
+    ];
+
+    it('is linear between stops and flat past the ends', () => {
+        expect(launchAngleFromStops(stops, 10)).toBe(135);
+        expect(launchAngleFromStops(stops, 55)).toBeCloseTo(112.5);
+        expect(launchAngleFromStops(stops, 70)).toBe(90);
+        expect(launchAngleFromStops(stops, 145)).toBeCloseTo(59);
+        expect(launchAngleFromStops(stops, 400)).toBe(28);
+    });
+
+    it('wins over arcLengthPx and takes its side from launchAngleDeg', () => {
+        const curve = { launchAngleDeg: -28, arcLengthPx: 999, launchAngleByChord: stops };
+        expect(curveLaunchAngleDeg(curve, 70)).toBe(-90);
     });
 });

@@ -13,6 +13,7 @@ import { Static } from './Static';
 import { Water } from './Water';
 import { Reflex } from './Reflex';
 import { Kinship } from './Kinship';
+import { Momentum } from './Momentum';
 import { isResourceId, type ResourceId } from './resourceIds';
 
 /**
@@ -34,6 +35,7 @@ const RESOURCE_FACTORIES: { [K in ResourceId]: () => Resource } = {
     water: () => new Water(),
     reflex: () => new Reflex(),
     kinship: () => new Kinship(),
+    momentum: () => new Momentum(),
 };
 
 /** Instantiate a fresh resource for checkpoint restore. Returns null for unknown IDs. */

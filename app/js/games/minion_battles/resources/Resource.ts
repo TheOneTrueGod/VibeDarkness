@@ -31,6 +31,10 @@ export interface ResourceDisplay {
     pipShape?: ResourcePipShape;
     /** `pips` bars only: CSS colour of an unfilled pip. Default: `color`, faded. */
     pipEmptyColor?: string;
+    /** `swirl` pips only: CSS colour of the swirl's arms and the empty pip's motes. Default: white. */
+    pipAccentColor?: string;
+    /** `swirl` pips only: CSS colour of the gust arcs turning against the arms. Default: `pipAccentColor`. */
+    pipGustColor?: string;
     /** `liquid` bars only: CSS colour of the deep end of the fill gradient (the tree theme's primary). Defaults to a darkened `color`. */
     barDeepColor?: string;
     /**
@@ -51,8 +55,12 @@ export interface ResourceDisplay {
  */
 export type ResourceBarStyle = 'bar' | 'pips' | 'liquid';
 
-/** `orb`: a round pip. `paw`: a paw print (Kinship). */
-export type ResourcePipShape = 'orb' | 'paw';
+/**
+ * `orb`: a round pip. `paw`: a paw print (Kinship). `swirl`: an orb with wind trapped in it (Momentum): filled,
+ * three arms turning one way and three gust arcs at different radii turning the other; empty, a hollow ring
+ * with faint motes drifting round inside.
+ */
+export type ResourcePipShape = 'orb' | 'paw' | 'swirl';
 
 export abstract class Resource {
     /** Unique resource type ID (e.g. 'rage', 'mana'). */
@@ -71,6 +79,10 @@ export abstract class Resource {
     readonly pipShape?: ResourcePipShape;
     /** See `ResourceDisplay.pipEmptyColor`. */
     readonly pipEmptyColor?: string;
+    /** See `ResourceDisplay.pipAccentColor`. */
+    readonly pipAccentColor?: string;
+    /** See `ResourceDisplay.pipGustColor`. */
+    readonly pipGustColor?: string;
     /** See `ResourceDisplay.barDeepColor`. */
     readonly barDeepColor?: string;
     /** See `ResourceDisplay.tooltipLines`. */

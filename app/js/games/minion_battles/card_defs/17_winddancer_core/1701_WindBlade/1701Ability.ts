@@ -1,11 +1,11 @@
 /**
- * Wind Blade - the Winddancer's poke. First pick where to slide (the Wind Slide, 1.6 body lengths), then pick
+ * Wind Blade - the Winddancer's poke. First pick where to slide (the Wind Slide, 1.12 body lengths), then pick
  * a point and two Crescent blades leave the caster from where it stopped (the second 0.12 s behind the
  * first), one curving out to the left and one to the right, then bending back so both meet at the point.
  * Each passes through the first enemy it hits (Pierce 1) and nudges what it hits along its flight, flies on a little past the point and scatters. The point is
- * clamped to 40..220 px from the caster. Each blade flies the same path length whatever the aim: a far aim
- * gives a long, shallow arc (28 degrees off the line), a close one a short, fat arc that swings wide (up to
- * 135 degrees), so every throw takes about the same time and the player shapes the arc by how far they aim.
+ * clamped to 40..220 px from the caster. The arc opens as the aim comes closer: a far aim gives a long,
+ * shallow arc (28 degrees off the line), and only aims inside 70 px open past 90 degrees (up to 135), so the
+ * blades start out backwards only at close range (`WIND_BLADE_ANGLE_BY_RANGE`).
  *
  * Built from engine pieces: `windSlideInterval` (the slide), `ProjectileLaunch().withCurveToAim` (curved
  * path), the `wind_crescent` projectile def (visual and range-end scatter), the `nudgePrimaryTarget`
@@ -38,8 +38,8 @@ import {
     WIND_BLADE_CURVE_DEG,
     WIND_BLADE_DAMAGE,
     WIND_BLADE_DURATION,
-    WIND_BLADE_FLIGHT_PX,
-    WIND_BLADE_MAX_CURVE_DEG,
+    WIND_BLADE_ANGLE_BY_RANGE,
+    WIND_BLADE_COMBO,
     WIND_BLADE_MAX_USES,
     WIND_BLADE_MIN_RANGE,
     WIND_BLADE_NUDGE_PX,
@@ -84,13 +84,12 @@ export function clampWindBladeAim(
     return { x: from.x + dirX * len, y: from.y + dirY * len };
 }
 
-/** One blade's curve: a fixed path length, so a closer aim opens a wider, fatter arc (same flight time). */
+/** One blade's curve: a closer aim opens a wider arc, but only the closest aims start out backwards. */
 function bladeCurve(angleDeg: number) {
     return {
         launchAngleDeg: angleDeg,
         overshootPx: WIND_BLADE_OVERSHOOT_PX,
-        arcLengthPx: WIND_BLADE_FLIGHT_PX,
-        maxLaunchAngleDeg: WIND_BLADE_MAX_CURVE_DEG,
+        launchAngleByChord: WIND_BLADE_ANGLE_BY_RANGE,
     };
 }
 
@@ -191,6 +190,9 @@ export const WindBladeAbility_1701 = defineAbility({
     resourceCosts: [],
     rechargeTurns: 1,
     maxUses: WIND_BLADE_MAX_USES,
+    innateCombo: WIND_BLADE_COMBO,
+    comboClass: 'B',
+    combosInto: ['A', 'C'],
     prefireTime: WINDUP_END,
     windupMovement: 'heavy',
     aiSettings: { minRange: WIND_BLADE_MIN_RANGE, maxRange: WIND_BLADE_RANGE },

@@ -21,6 +21,7 @@ import type { WindupLungeConfig } from './WindupLunge';
 import type { AbilityKeywordUse } from './keywords/keywordTypes';
 import type { ActorAnimationRequest } from '../game/animation/actorAnimation';
 import type { BuffParticleAuraDef } from '../game/effects/buffParticleAura';
+import type { ComboClass } from './comboCancel/comboClasses';
 
 /** Minimal graphics interface for drawing ability previews (Pixi Graphics–compatible). */
 export interface IAbilityPreviewGraphics {
@@ -586,10 +587,18 @@ export interface AbilityStatic {
     /** Particle aura the caster wears while this ability is active (e.g. breeze lines on a dash). Render-only. */
     readonly activeParticleAura?: BuffParticleAuraDef;
     /**
-     * Combo built into the card: the number of extra chained casts its tooltip shows as {Combo N}. Merged with
-     * research Combo (larger wins; unlimited wins).
+     * Combo built into the card, shown as {Combo N}: how many times this ability may appear in one combo chain
+     * and still open a combo window (its N+1th appearance ends the chain). Merged with research Combo (larger
+     * wins; unlimited wins). See `comboAppearances`.
      */
     readonly innateCombo?: number;
+    /** "Combo A": this ability's class for combo follow-ups (`comboCancel/comboClasses.ts`). */
+    readonly comboClass?: ComboClass;
+    /**
+     * "Combos into B or C": only abilities of these classes may follow at this ability's combo window. Empty:
+     * nothing may follow (the cast ends the chain). Omitted: any ability may follow.
+     */
+    readonly combosInto?: readonly ComboClass[];
     /** End of the windup movement window in cast seconds; omitted = `prefireTime`. */
     readonly windupMovementUntil?: number;
     /**

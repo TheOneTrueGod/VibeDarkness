@@ -8,12 +8,14 @@ export const WIND_SLASH_ABILITY_ID = '1703';
 export const GALE_SPIN_ABILITY_ID = '1704';
 export const WHIRLING_EDGE_ABILITY_ID = '1705';
 
-// Wind Slide: the short slide that opens Wind Blade, Wind Slash and Whirling Edge (`windSlide.ts`)
-export const WIND_SLIDE_BODY_LENGTHS = 1.6;
-export const WIND_SLIDE_DURATION = 0.36;
+// Wind Slide: the short slide that opens Wind Blade and Wind Slash (`windSlide.ts`)
+export const WIND_SLIDE_BODY_LENGTHS = 1.12;
+export const WIND_SLIDE_DURATION = 0.288;
 
 // Wind Blade
 export const WIND_BLADE_MAX_USES = 3;
+/** `{Combo 1}`: Wind Blade can appear once in a combo chain and keep it going. */
+export const WIND_BLADE_COMBO = 1;
 export const WIND_BLADE_DAMAGE = 5;
 export const WIND_BLADE_NUDGE_PX = 6;
 /** Enemies each blade passes through before it stops (`{Pierce 1}`: two hits per blade). */
@@ -22,16 +24,21 @@ export const WIND_BLADE_MIN_RANGE = 40;
 export const WIND_BLADE_RANGE = 220;
 /** Each blade's launch angle off the aim line at full range; closer aims open it wider (see below). */
 export const WIND_BLADE_CURVE_DEG = 28;
-/** The widest a blade opens, for the closest aims: a short, fat throw. */
+/** The widest a blade opens, for the closest aims: a short, fat throw that starts out backwards. */
 export const WIND_BLADE_MAX_CURVE_DEG = 135;
+/**
+ * Aims closer than this open past 90 degrees, so the blades start out backwards. Further aims leave forward
+ * of sideways, flattening towards {@link WIND_BLADE_CURVE_DEG} at full range.
+ */
+export const WIND_BLADE_BACKWARD_RANGE = 70;
+/** Launch angle by aim distance (linear between stops): backwards only inside {@link WIND_BLADE_BACKWARD_RANGE}. */
+export const WIND_BLADE_ANGLE_BY_RANGE = [
+    { chordPx: WIND_BLADE_MIN_RANGE, deg: WIND_BLADE_MAX_CURVE_DEG },
+    { chordPx: WIND_BLADE_BACKWARD_RANGE, deg: 90 },
+    { chordPx: WIND_BLADE_RANGE, deg: WIND_BLADE_CURVE_DEG },
+] as const;
 export const WIND_BLADE_SPEED = 480;
 export const WIND_BLADE_OVERSHOOT_PX = 30;
-/**
- * Path length of each blade to the aim: the arc of a full-range throw. Closer aims curve wider to fly the
- * same length, so every throw takes about the same time and the arc is the player's to shape.
- */
-export const WIND_BLADE_FLIGHT_PX =
-    (WIND_BLADE_RANGE * ((WIND_BLADE_CURVE_DEG * Math.PI) / 180)) / Math.sin((WIND_BLADE_CURVE_DEG * Math.PI) / 180);
 export const WIND_BLADE_WINDUP = 0.25;
 export const WIND_BLADE_SECOND_DELAY = 0.12;
 /** The throw on its own, from its startup to the end of its cooldown (the slide comes before it). */
@@ -63,6 +70,8 @@ export const WIND_SLASH_DURATION = 0.6;
 
 // Gale Spin
 export const GALE_SPIN_MAX_USES = 1;
+/** Momentum spent to cast Gale Spin. */
+export const GALE_SPIN_MOMENTUM_COST = 3;
 export const GALE_SPIN_WINDUP = 0.7;
 export const GALE_SPIN_REACH_PX = 48;
 export const GALE_SPIN_DAMAGE = 6;
@@ -83,12 +92,19 @@ export const GALE_SPIN_SPELL_CIRCLE_INTENSITY = 0.35;
 
 // Whirling Edge
 export const WHIRLING_EDGE_MAX_USES = 2;
+/** Momentum spent to cast Whirling Edge. */
+export const WHIRLING_EDGE_MOMENTUM_COST = 2;
+export const WHIRLING_EDGE_COMBO = 1;
+/** The light Eye of the storm under the windup (below Gale Spin's). */
+export const WHIRLING_EDGE_SPELL_CIRCLE_INTENSITY = 0.2;
 export const WHIRLING_EDGE_RANGE = 160;
 export const WHIRLING_EDGE_SPEED = 360;
 export const WHIRLING_EDGE_DAMAGE = 8;
 export const WHIRLING_EDGE_NUDGE_PX = 8;
 export const WHIRLING_EDGE_MAX_HITS = 4;
 export const WHIRLING_EDGE_WINDUP = 0.3;
+/** Seconds the disc flies after it is created, before the combo pause. */
+export const WHIRLING_EDGE_FLIGHT_BEFORE_COMBO = 0.2;
 
 /** Body length = the unit's diameter. */
 export function bodyLengthPx(unit: { radius: number }): number {

@@ -6,7 +6,8 @@
  * lands at once on every enemy within GALE_SPIN_REACH_PX of the caster's edge (one hit each), nudging each
  * of them outward (a one-tick confirm step asks for a click just before it lands); the nudge never interrupts, so it clears space rather than cancelling casts. While it
  * turns, the blade's head blocks every enemy projectile it passes over (`SpinProjectileBlock`, following
- * the same head curve the cut draws). It is the tree's one spell-circle cast.
+ * the same head curve the cut draws). Costs Momentum and ends any combo it lands in (Combo C, combos into
+ * nothing).
  */
 
 import { AbilityEventType } from '../../../abilities/Ability';
@@ -37,6 +38,7 @@ import {
     GALE_SPIN_DAMAGE,
     GALE_SPIN_DURATION,
     GALE_SPIN_MAX_USES,
+    GALE_SPIN_MOMENTUM_COST,
     GALE_SPIN_NUDGE_PX,
     GALE_SPIN_REACH_PX,
     GALE_SPIN_SPELL_CIRCLE_INTENSITY,
@@ -46,6 +48,7 @@ import {
     GALE_SPIN_WINDUP,
 } from '../winddancerConstants';
 import { winddancerSpellCircle } from '../winddancerSpellCircle';
+import { ResourceId } from '../../../resources/resourceIds';
 import GALE_SPIN_IMAGE from './galeSpin.svg?raw';
 
 const CARD_ID = GALE_SPIN_ABILITY_ID;
@@ -83,9 +86,12 @@ export const GaleSpinAbility_1704 = defineAbility({
     id: CARD_ID,
     name: 'Gale Spin',
     image: GALE_SPIN_IMAGE,
-    resourceCost: null,
+    resourceCost: { resourceId: ResourceId.Momentum, amount: GALE_SPIN_MOMENTUM_COST },
     rechargeTurns: 1,
     maxUses: GALE_SPIN_MAX_USES,
+    // A finisher: it can follow a class C link, and nothing follows it (even with research Combo).
+    comboClass: 'C',
+    combosInto: [],
     prefireTime: GALE_SPIN_WINDUP,
     windupMovement: 'swift',
     getRange: (caster) => ({ minRange: 0, maxRange: caster.radius + GALE_SPIN_REACH_PX }),

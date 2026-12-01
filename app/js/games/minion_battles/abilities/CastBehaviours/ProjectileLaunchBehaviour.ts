@@ -24,6 +24,7 @@ import type { HitRule } from '../../game/hitRule';
 import {
     DEFAULT_MAX_CURVE_LAUNCH_DEG,
     curveLaunchAngleDeg,
+    type CurveAngleStop,
     solveCurveToPoint,
 } from '../../game/projectiles/projectileCurve';
 
@@ -38,6 +39,8 @@ interface CurveToAimOptions {
     /** When set, the launch angle is solved per throw so the arc to the aim is this long. */
     arcLengthPx?: number;
     maxLaunchAngleDeg: number;
+    /** When set, the launch angle is read off these distance / angle stops (wins over `arcLengthPx`). */
+    launchAngleByChord?: readonly CurveAngleStop[];
 }
 
 interface CurvedFlight {
@@ -263,6 +266,9 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
      *   wider and bulges further out, so every throw takes about the same time. `launchAngleDeg` is then the
      *   narrowest angle (and gives the side), and `maxLaunchAngleDeg` (default 135) the widest.
      *   Preview with `curveLaunchAngleDeg` so the drawn curve matches.
+     * - `launchAngleByChord` (optional, `'toAim'` only; wins over `arcLengthPx`): the launch angle by aim
+     *   distance, as `{ chordPx, deg }` stops (linear between, flat past the ends). Use it to say exactly
+     *   where the curve opens past 90 degrees and starts out backwards. `launchAngleDeg` gives the side.
      *
      * Composes with `withAimOffset` / `withRandomAimSpread` (the whole curve turns with the aim), with
      * `withPierce` / `withHitPolicy` / `withPassThroughEnemies`, `withHold` and `withEmergeFrom`.
@@ -274,6 +280,7 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
         overshootPx?: number;
         arcLengthPx?: number;
         maxLaunchAngleDeg?: number;
+        launchAngleByChord?: readonly CurveAngleStop[];
     }): this {
         this.curve = {
             launchAngleDeg: opts.launchAngleDeg,
@@ -281,6 +288,7 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
             overshootPx: opts.overshootPx ?? 0,
             ...(opts.arcLengthPx !== undefined ? { arcLengthPx: opts.arcLengthPx } : {}),
             maxLaunchAngleDeg: opts.maxLaunchAngleDeg ?? DEFAULT_MAX_CURVE_LAUNCH_DEG,
+            ...(opts.launchAngleByChord ? { launchAngleByChord: opts.launchAngleByChord } : {}),
         };
         return this;
     }

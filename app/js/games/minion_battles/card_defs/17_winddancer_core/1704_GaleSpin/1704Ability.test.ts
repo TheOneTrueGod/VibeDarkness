@@ -33,6 +33,7 @@ import {
 } from '../winddancerConstants';
 import { GALE_SPIN_CONFIRM_LABEL, GaleSpinAbility_1704, GaleSpinCard_1704 } from './1704Ability';
 import { getInteractiveTargetDefsFromTimings } from '../../../abilities/targeting';
+import { giveMomentum } from '../winddancerTestHelpers';
 
 const P = TINY_BATTLE_PLAYER_ID;
 registerAbilityForTest(GaleSpinAbility_1704);
@@ -50,6 +51,7 @@ function stepSeconds(engine: GameEngine, seconds: number): void {
 function buildSpinEngine() {
     const engine = buildTinyBattleEngine({ gridW: 12, gridH: 12, localPlayerId: P, grass: true });
     const player = spawnTinyPlayerUnit(engine, { playerId: P, x: 200, y: 200, abilities: [GALE_SPIN_ABILITY_ID] });
+    giveMomentum(engine, player);
     const east = placeTargetDummy(engine, { x: 260, y: 200 }, 'east');
     // Centre-to-centre gap that keeps a dummy's edge well inside the reach (measured from the caster's edge).
     const gap = player.radius + east.radius + GALE_SPIN_REACH_PX / 2;

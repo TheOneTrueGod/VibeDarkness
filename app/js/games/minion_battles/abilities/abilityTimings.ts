@@ -10,6 +10,7 @@ import { isSelectTargetDef } from './timingTargetDef';
 import { getStepLungeBehaviour } from './stepLunge';
 import type { AbilityTag } from './Ability';
 import { applyComboGrantToTimings } from './comboCancel/applyComboGrant';
+import { formatComboClassList, parseComboClassFilterTag, type ComboClass, type ComboClassFilterTag, type ComboClassSource } from './comboCancel/comboClasses';
 import type { ReactionFrameDef } from '../game/reactions/reactionFrame';
 import type { Unit } from '../game/units/Unit';
 import type { EngineContext } from '../game/EngineContext';
@@ -152,10 +153,11 @@ export interface ConditionalCancelDef {
     /** Returns true to trigger the cancel decision. Evaluated at interval exit. */
     condition: (context: ConditionalCancelConditionContext) => boolean;
     /**
-     * Tags that eligible abilities must ALL have. Ineligible abilities are grayed out.
+     * Tags that eligible abilities must ALL have. Ineligible abilities are grayed out. A `ComboClassFilterTag`
+     * entry admits abilities of any of its combo classes (`comboCancel/comboClasses.ts`).
      * Undefined = no filter (all abilities selectable).
      */
-    abilityTagFilter?: readonly AbilityTag[];
+    abilityTagFilter?: readonly (AbilityTag | ComboClassFilterTag)[];
     /**
      * When set, the UI starts this follow-up preview automatically at the pause instead of waiting
      * for a card click. `'same_ability'`: the paused ability's own follow-up (e.g. Throw Knife -> Throw Knife).
@@ -732,11 +734,18 @@ export function visibleConditionalCancelMarks(
         if (duration <= 0) continue;
         const tags = cancel.abilityTagFilter;
         const description = tags != null && tags.length > 0
-            ? `An ability tagged ${tags.join(', ')} can end the rest of this cast.`
+            ? `An ability ${tags.map(describeTagFilterEntry).join(', ')} can end the rest of this cast.`
             : 'Another ability can end the rest of this cast. Passing keeps it going.';
         marks.push({ start, duration, label: TIMELINE_CANCEL_MARK_LABEL, description });
     }
     return marks;
+}
+
+/** "tagged melee", or "of combo class B or C" for a derived combo class filter. */
+function describeTagFilterEntry(tag: string): string {
+    const classes = parseComboClassFilterTag(tag);
+    if (classes === null) return `tagged ${tag}`;
+    return classes.length === 0 ? 'of no combo class' : `of combo class ${formatComboClassList(classes as ComboClass[])}`;
 }
 
 /** Timeline label for a reaction frame. */
@@ -823,7 +832,7 @@ export type AbilityTimingsResolvable = {
     getAbilityTimings?(caster?: unknown, gameState?: unknown): AbilityTimingEntry[];
     /** Combo built into the card (`AbilityStatic.innateCombo`); merged with research Combo. */
     readonly innateCombo?: number;
-};
+} & ComboClassSource;
 
 export function resolveAbilityTimingEntries(
     ability: AbilityTimingsResolvable,

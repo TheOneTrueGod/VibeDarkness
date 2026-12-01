@@ -336,12 +336,14 @@ export function executeUnitAbility(
         castBehaviourPayloads: {},
         evadeFired: false,
         comboCount: unit.pendingComboCount ?? 1,
+        ...(unit.pendingComboChainIds !== undefined ? { comboChainIds: unit.pendingComboChainIds } : {}),
         ...(orderAbilityMode !== undefined || ability.abilityModes?.defaultMode !== undefined
             ? { abilityMode: orderAbilityMode ?? ability.abilityModes!.defaultMode }
             : {}),
         ...(castPriority !== undefined ? { castPriority } : {}),
     };
     unit.pendingComboCount = undefined;
+    unit.pendingComboChainIds = undefined;
     ability.beginActiveCast?.(engine, unit, active.targets, active);
     // Generic telegraph: capture primary target position when no beginActiveCast set it.
     if (ability.telegraph && active.castPayload == null) {
@@ -363,7 +365,7 @@ export function executeUnitAbility(
     });
 
     engine.trackAbilityUse(unit.id, ability.id);
-    engine.eventBus.emit('ability_used', { unitId: unit.id, abilityId: ability.id });
+    engine.eventBus.emit('ability_used', { unitId: unit.id, abilityId: ability.id, comboCount: active.comboCount ?? 1 });
 }
 
 export function unitRoundStart(unit: Unit, engine: EngineContext): void {

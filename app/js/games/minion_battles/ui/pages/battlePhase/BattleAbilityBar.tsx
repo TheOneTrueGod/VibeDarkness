@@ -20,7 +20,7 @@ import CornerSlotPlayerStats from '../../components/battleUiSlots/CornerSlotPlay
 import RowSlotAbilities from '../../components/battleUiSlots/RowSlotAbilities';
 import CornerSlotMiscControls from '../../components/battleUiSlots/CornerSlotMiscControls';
 import type { HudEffectCanvasHandle } from '../../components/HudEffectCanvas';
-import type { TurnIndicatorPassAction, TurnIndicatorSideControls } from '../../components/TurnIndicator';
+import type { TurnIndicatorEndComboAction, TurnIndicatorPassAction, TurnIndicatorSideControls } from '../../components/TurnIndicator';
 
 interface BattleAbilityBarProps {
     sessionRef: RefObject<BattleSession | null>;
@@ -185,9 +185,20 @@ export function useBattleAbilityBarSlots({
                   ? 'Pass: end turn (Space)'
                   : 'Pass: wait (Space)',
     };
+    // End Combo: only at the combo decision itself (the game is stopped on the pause plane), never while it plays.
+    // Always the Pass handler (not End Turn), so a half-built follow-up is dropped rather than confirmed.
+    const endComboEnabled = canUseOrderUi && isConditionalCancelPause;
+    const endComboAction: TurnIndicatorEndComboAction = {
+        onEndCombo: () => sessionRef.current?.getInteractionManager()?.handleWait(),
+        disabled: !endComboEnabled,
+        title: endComboEnabled
+            ? 'End Combo: finish the current ability and stop chaining (Space)'
+            : 'End Combo is available at a combo pause',
+    };
     const sideControls: TurnIndicatorSideControls = {
         passAction,
         roundInfo: { roundNumber, progress: roundProgress, isPaused },
+        endComboAction,
     };
 
     return {

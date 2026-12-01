@@ -204,6 +204,8 @@ export interface UnitBannerEvent {
 export interface AbilityUsedEvent {
     unitId: string;
     abilityId: string;
+    /** The cast's place in its combo chain: 1 for a fresh cast, 2 for the first follow-up, and so on. */
+    comboCount: number;
 }
 
 /**

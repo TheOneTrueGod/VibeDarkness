@@ -4,6 +4,13 @@ import { CHARGE_MAX, CHARGE_PER_ROUND, CHARGE_RESOURCE_COLOR } from './Charge';
 import { MOVEMENT_BASE_MAX } from './Movement';
 import { GRAVITY_DEFAULT_MAX, GRAVITY_TOOLTIP_NOTES } from './Gravity';
 import { KINSHIP_EMPTY_COLOR, KINSHIP_MAX, KINSHIP_RESOURCE_COLOR, KINSHIP_TOOLTIP_LINES } from './Kinship';
+import {
+    MOMENTUM_MAX,
+    MOMENTUM_PIP_ACCENT_COLOR,
+    MOMENTUM_PIP_GUST_COLOR,
+    MOMENTUM_RESOURCE_COLOR,
+    MOMENTUM_TOOLTIP_LINES,
+} from './Momentum';
 import { ROCK_MAX } from './Rock';
 import { REFLEX_MAX, REFLEX_PER_ROUND, REFLEX_RESOURCE_COLOR } from './Reflex';
 import { STATIC_MAX, STATIC_PIP_CRACKLE_COLOR, STATIC_RESOURCE_COLOR } from './Static';
@@ -27,6 +34,7 @@ export const ALL_RESOURCE_DISPLAY_DEFS: Array<Omit<ResourceDisplay, 'current'>> 
     { id: 'static', name: 'Static', color: STATIC_RESOURCE_COLOR, iconName: 'CloudLightning', max: STATIC_MAX, barStyle: 'pips', pipCrackleColor: STATIC_PIP_CRACKLE_COLOR },
     { id: 'water', name: 'Water', color: WATER_RESOURCE_COLOR, iconName: 'Droplet', max: WATER_DEFAULT_MAX, barStyle: WATER_BAR_STYLE, barDeepColor: WATER_BAR_DEEP_COLOR, tooltipLines: WATER_TOOLTIP_LINES },
     { id: 'kinship', name: 'Kinship', color: KINSHIP_RESOURCE_COLOR, iconName: 'PawPrint', max: KINSHIP_MAX, tooltipLines: KINSHIP_TOOLTIP_LINES, barStyle: 'pips', pipShape: 'paw', pipEmptyColor: KINSHIP_EMPTY_COLOR },
+    { id: 'momentum', name: 'Momentum', color: MOMENTUM_RESOURCE_COLOR, iconName: 'Wind', max: MOMENTUM_MAX, tooltipLines: MOMENTUM_TOOLTIP_LINES, barStyle: 'pips', pipShape: 'swirl', pipAccentColor: MOMENTUM_PIP_ACCENT_COLOR, pipGustColor: MOMENTUM_PIP_GUST_COLOR },
     { id: 'reflex', name: 'Reflex', color: REFLEX_RESOURCE_COLOR, iconName: 'Zap', max: REFLEX_MAX, perRoundGain: REFLEX_PER_ROUND, barStyle: 'pips' },
 ];
 
