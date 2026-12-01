@@ -7,6 +7,7 @@ import { ShieldBuff } from '../../buffs/ShieldBuff';
 import {
     DARKNESS_CORRUPTION_DRAIN_RATE,
     DARKNESS_CORRUPTION_FILL_RATE,
+    DARKNESS_HIT_SECONDS,
     DARKNESS_STRIKE_OUT_SECONDS,
     DARKNESS_STRIKE_SECONDS,
     darknessCorruptionDamage,
@@ -123,6 +124,15 @@ describe('darkness pool shape', () => {
 });
 
 describe('tickUnitDarknessCorruption', () => {
+    it('deals the hit after exactly DARKNESS_HIT_SECONDS in full darkness', () => {
+        expect(1 / DARKNESS_CORRUPTION_FILL_RATE + DARKNESS_STRIKE_SECONDS).toBe(DARKNESS_HIT_SECONDS);
+
+        const unit = makeUnit();
+        unit.tickDarknessCorruption(DARKNESS_HIT_SECONDS, makeEngine(DarknessLevel.FULL_DARKNESS));
+        expect(unit.hp).toBe(STARTING_HP - darknessCorruptionDamage(0));
+        expect(unit.darknessDamageProcCount).toBe(1);
+    });
+
     it('fills the ring without dealing damage, then damages on the snap', () => {
         const unit = makeUnit();
         const engine = makeEngine(DarknessLevel.FULL_DARKNESS);

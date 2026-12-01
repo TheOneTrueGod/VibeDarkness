@@ -13,14 +13,29 @@ import {
     type DarknessPoolStyle,
 } from './darknessCorruptionLook';
 
-/** Progress gained per second in full darkness: the ring fills in 1 / rate seconds (about 1.78 s). */
-export const DARKNESS_CORRUPTION_FILL_RATE = 0.45 / 0.8;
+/** Seconds in full darkness from an empty ring until the hit lands. */
+export const DARKNESS_HIT_SECONDS = 2.5;
+
+/**
+ * Original fill (`0.8 / 0.45` s) and strike (`0.18` s hop, `0.11` s snap).
+ * The 2.5 s hit keeps this split, so the hop and snap stay the same share of the wait.
+ */
+const DARKNESS_FILL_SECONDS_BASE = 0.8 / 0.45;
+const DARKNESS_STRIKE_OUT_SECONDS_BASE = 0.18;
+const DARKNESS_STRIKE_IN_SECONDS_BASE = 0.11;
+const DARKNESS_HIT_SECONDS_BASE =
+    DARKNESS_FILL_SECONDS_BASE + DARKNESS_STRIKE_OUT_SECONDS_BASE + DARKNESS_STRIKE_IN_SECONDS_BASE;
+
+export const DARKNESS_STRIKE_OUT_SECONDS =
+    DARKNESS_HIT_SECONDS * (DARKNESS_STRIKE_OUT_SECONDS_BASE / DARKNESS_HIT_SECONDS_BASE);
+export const DARKNESS_STRIKE_IN_SECONDS =
+    DARKNESS_HIT_SECONDS * (DARKNESS_STRIKE_IN_SECONDS_BASE / DARKNESS_HIT_SECONDS_BASE);
+export const DARKNESS_STRIKE_SECONDS = DARKNESS_STRIKE_OUT_SECONDS + DARKNESS_STRIKE_IN_SECONDS;
+
+/** Progress gained per second in full darkness. An empty ring fills in `1 / rate` seconds. */
+export const DARKNESS_CORRUPTION_FILL_RATE = 1 / (DARKNESS_HIT_SECONDS - DARKNESS_STRIKE_SECONDS);
 /** Progress lost per second in any brighter light. */
 export const DARKNESS_CORRUPTION_DRAIN_RATE = 0.45;
-
-export const DARKNESS_STRIKE_OUT_SECONDS = 0.18;
-export const DARKNESS_STRIKE_IN_SECONDS = 0.11;
-export const DARKNESS_STRIKE_SECONDS = DARKNESS_STRIKE_OUT_SECONDS + DARKNESS_STRIKE_IN_SECONDS;
 
 /**
  * Hit damage is `step * (procCount + 2)`: 2 steps on the first landed strike, then one more step

@@ -191,6 +191,13 @@ export function applyDamageToUnit(
     return applyDamageToUnitDetailed(unit, amount, sourceUnitId, eventBus, opts).hpDamage;
 }
 
+/** Sub-frame slack so a tick of exactly the strike duration still lands the hit. */
+const DARKNESS_CLOCK_SLACK_SECONDS = 1e-9;
+
+function darknessStrikeComplete(elapsed: number): boolean {
+    return elapsed + DARKNESS_CLOCK_SLACK_SECONDS >= DARKNESS_STRIKE_SECONDS;
+}
+
 function landDarknessCorruptionHit(unit: Unit, engine: EngineContext): void {
     // Flat corruption damage; return value unused, so no need for the shield/armour breakdown.
     // Corruption goes through shields (`shieldShare: 0`); only armour and HP take it.
@@ -219,7 +226,7 @@ export function tickUnitDarknessCorruption(unit: Unit, dt: number, engine: Engin
     let remaining = dt;
     if (unit.darknessStrikeElapsed != null) {
         unit.darknessStrikeElapsed += remaining;
-        if (unit.darknessStrikeElapsed < DARKNESS_STRIKE_SECONDS) return;
+        if (!darknessStrikeComplete(unit.darknessStrikeElapsed)) return;
         remaining = unit.darknessStrikeElapsed - DARKNESS_STRIKE_SECONDS;
         landDarknessCorruptionHit(unit, engine);
         unit.corruptionProgress = 0;
@@ -235,7 +242,7 @@ export function tickUnitDarknessCorruption(unit: Unit, dt: number, engine: Engin
         }
         remaining -= secondsUntilFull;
         unit.corruptionProgress = 1;
-        if (remaining < DARKNESS_STRIKE_SECONDS) {
+        if (!darknessStrikeComplete(remaining)) {
             unit.darknessStrikeElapsed = remaining;
             return;
         }
