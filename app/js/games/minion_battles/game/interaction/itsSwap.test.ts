@@ -12,6 +12,7 @@ function input(over: Partial<ItsSwapInput> = {}): ItsSwapInput {
         onlyUndoAtStart: false,
         hasCollectedTargets: false,
         atPausePlane: true,
+        atFinalMovePause: false,
         ...over,
     };
 }
@@ -40,6 +41,10 @@ describe('getItsSwapBlockReason', () => {
     it('blocks when only-undo-at-start disables Undo (targets collected)', () => {
         expect(getItsSwapBlockReason(input({ onlyUndoAtStart: true, hasCollectedTargets: true }))).toBe('undo_disabled');
         expect(getItsSwapBlockReason(input({ onlyUndoAtStart: true, hasCollectedTargets: false }))).toBeNull();
+    });
+
+    it('blocks other abilities at the final-move pause (a pause plane that only takes a move)', () => {
+        expect(getItsSwapBlockReason(input({ atFinalMovePause: true }))).toBe('final_move_pause');
     });
 
     it('blocks in missing-pick resume mode and at an ended-early Done stop', () => {

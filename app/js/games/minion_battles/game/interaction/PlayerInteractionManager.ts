@@ -455,6 +455,7 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
             onlyUndoAtStart: ONLY_UNDO_AT_START,
             hasCollectedTargets: Object.keys(its.collectedTargets ?? {}).length > 0,
             atPausePlane: isItsPreviewAtPausePlane(this.ctx.engine, its),
+            atFinalMovePause: isAtFinalMovePause(this.ctx.engine),
         });
         if (blockReason != null) return false;
 

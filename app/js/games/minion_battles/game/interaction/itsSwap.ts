@@ -8,6 +8,7 @@ export type ItsSwapBlockReason =
     | 'same_ability'
     | 'rewind_pending'
     | 'not_at_pause_plane'
+    | 'final_move_pause'
     | 'undo_disabled';
 
 export interface ItsSwapInput {
@@ -26,6 +27,11 @@ export interface ItsSwapInput {
     hasCollectedTargets: boolean;
     /** `isItsPreviewAtPausePlane`: false while the playahead is playing forward. */
     atPausePlane: boolean;
+    /**
+     * `isAtFinalMovePause`: the preview is stopped at its final-move pause ("Pause for final move").
+     * That pause only takes a move (right-click) or Move; other abilities are locked there.
+     */
+    atFinalMovePause: boolean;
 }
 
 /**
@@ -38,6 +44,7 @@ export function getItsSwapBlockReason(input: ItsSwapInput): ItsSwapBlockReason |
     if (input.isResumeMode) return 'resume_mode';
     if (input.atEndedEarlyDone) return 'ended_early_done';
     if (input.itsAbilityId === input.targetAbilityId) return 'same_ability';
+    if (input.atFinalMovePause) return 'final_move_pause';
     if (isItsUndoDisabled({
         isRewindCrossfade: input.isRewindCrossfade,
         onlyUndoAtStart: input.onlyUndoAtStart,
