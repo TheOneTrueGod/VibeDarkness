@@ -18,13 +18,15 @@ function formatCountdown(seconds: number): string {
     return m > 0 ? `${m}m ${s}s` : `${s}s`;
 }
 
-function AccountCard({
+export function AccountCard({
     account,
     onSelect,
+    onToggleFavorite,
     now,
 }: {
     account: AccountState;
     onSelect: () => void;
+    onToggleFavorite: () => void;
     now: number;
 }) {
     const earSecondsLeft = account.emergencyRecoveryExpiresAt
@@ -33,25 +35,34 @@ function AccountCard({
     const inEAR = earSecondsLeft > 0;
     const favoriteCharacter = account.adminFavoriteCharacter ?? null;
     const favoritePicture = favoriteCharacter ? getPortrait(favoriteCharacter.portraitId)?.picture : undefined;
+    const trackLabel = account.adminFavorite ? 'Stop tracking this player' : 'Track this player';
 
     return (
-        <button
-            type="button"
-            onClick={onSelect}
-            className={`w-full rounded-lg border-2 px-4 py-3 text-left transition-colors ${
+        <div
+            data-classname="AccountCard"
+            className={`flex w-full items-stretch rounded-lg border-2 transition-colors ${
                 inEAR
                     ? 'border-red-500 bg-surface hover:border-red-400'
                     : 'border-border-custom bg-surface hover:border-primary'
             }`}
         >
-            <div className="flex items-center justify-between gap-3">
+            <button
+                type="button"
+                onClick={() => onToggleFavorite()}
+                className="flex shrink-0 items-center px-3 text-rose-400 hover:text-rose-300"
+                title={trackLabel}
+                aria-label={trackLabel}
+                aria-pressed={!!account.adminFavorite}
+            >
+                <Heart className="h-4 w-4" fill={account.adminFavorite ? 'currentColor' : 'none'} aria-hidden />
+            </button>
+            <button
+                type="button"
+                onClick={onSelect}
+                className="flex min-w-0 flex-1 items-center justify-between gap-3 py-3 pr-4 text-left"
+            >
                 <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 font-semibold text-white">
-                        {account.adminFavorite && (
-                            <Heart className="h-3.5 w-3.5 shrink-0 text-rose-400" fill="currentColor" aria-label="Tracked" />
-                        )}
-                        <span className="truncate">{account.name}</span>
-                    </p>
+                    <p className="truncate font-semibold text-white">{account.name}</p>
                     <p className="text-xs text-muted">
                         {account.role === 'admin' ? 'Admin' : account.role === 'manager' ? 'Manager' : account.role === 'dm' ? 'DM' : 'Player'}
                     </p>
@@ -74,8 +85,8 @@ function AccountCard({
                         #{account.id}
                     </div>
                 </div>
-            </div>
-        </button>
+            </button>
+        </div>
     );
 }
 
@@ -96,6 +107,21 @@ export default function AdminPlayersHomePanel({ lobbyClient }: AdminPlayersPanel
         ),
         [accounts],
     );
+
+    const updateAccount = useCallback((updated: AccountState) => {
+        setAccounts((prev) => prev.map((a) => (a.id === updated.id ? { ...a, ...updated } : a)));
+    }, []);
+
+    const toggleFavorite = useCallback(async (account: AccountState) => {
+        const next = !account.adminFavorite;
+        updateAccount({ ...account, adminFavorite: next });
+        try {
+            updateAccount((await lobbyClient.setAdminFavorite(account.id, { favorite: next })) as AccountState);
+        } catch (error) {
+            console.error('Failed to update favourite:', error);
+            updateAccount({ ...account, adminFavorite: !next });
+        }
+    }, [lobbyClient, updateAccount]);
 
     const loadAccounts = useCallback(async () => {
         setAccountsLoading(true);
@@ -166,6 +192,7 @@ export default function AdminPlayersHomePanel({ lobbyClient }: AdminPlayersPanel
                                 key={account.id}
                                 account={account}
                                 onSelect={() => navigate(playerCharactersPath(account.id))}
+                                onToggleFavorite={() => void toggleFavorite(account)}
                                 now={now}
                             />
                         ))}
