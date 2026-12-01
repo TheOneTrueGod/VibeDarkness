@@ -18,7 +18,7 @@ import { WEAPON_DISCARD_ARC_EFFECT_TYPE } from '../effect_defs/weaponEffects';
 import { weaponTipOffset } from '../conjuredWeapons/registry';
 import { Effect } from '../effects/Effect';
 import { getAbility } from '../../abilities/AbilityRegistry';
-import { applyHeal, DEFAULT_HEAL_PENALTY_PCT } from '../units/unitHeal';
+import { applyHeal } from '../units/unitHeal';
 import { playAbilityAnimation, readActorAnimation, type ActorAnimationState } from '../animation/actorAnimation';
 import {
     DROPPED_WEAPON_ARC_DURATION,
@@ -434,7 +434,7 @@ function healPulse(engine: FieldObjectHost, deployable: PlacedDeployable, action
         const dx = unit.x - deployable.x;
         const dy = unit.y - deployable.y;
         if (dx * dx + dy * dy > radiusSq) continue;
-        applyHeal(unit, action.heal, DEFAULT_HEAL_PENALTY_PCT, feedback);
+        applyHeal(unit, action.heal, feedback);
     }
     engine.addEffect(new Effect({
         x: deployable.x,

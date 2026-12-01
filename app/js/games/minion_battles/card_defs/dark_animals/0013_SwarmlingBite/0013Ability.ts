@@ -9,6 +9,8 @@ import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Enemy)}13`;
 const DAMAGE = 1;
+/** Share of the bite's damage a player banks as injury (shallow nips: below the default). */
+const INJURY_RATIO = 0.25;
 
 const BITE_IMAGE = `<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
   <circle cx="32" cy="32" r="22" fill="#1a1a2e" stroke="#2a1a1a" stroke-width="2"/>
@@ -21,6 +23,7 @@ const { ability: SwarmlingBiteAbility, card: SwarmlingBiteCard } = BasicAttackBu
     name: 'Swarmling Bite',
     description: `Snap at the target for {${DAMAGE}} damage.`,
     damage: DAMAGE,
+    injuryRatio: INJURY_RATIO,
     image: BITE_IMAGE,
     windupDuration: 0.75,
     cooldownDuration: 1.0,

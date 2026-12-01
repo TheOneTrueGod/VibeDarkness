@@ -88,7 +88,7 @@ import type { DamageTakenMultiplier, FlatDamageReduction } from './flatDamageRed
 import { applyDamageToUnit, applyDamageToUnitDetailed, tickUnitDarknessCorruption, type DamageBreakdown, type PendingFrozenHit } from './unitDamage';
 import type { FrozenHitPolicy } from '../time/timeConstants';
 import type { UnitTerrainHazardState } from '../terrainHazards/drowning';
-import { MIN_EFFECTIVE_MAX_HP_PCT } from './unitHeal';
+import { MIN_EFFECTIVE_MAX_HP_PCT } from './injury';
 import type { SenseGrant, SenseProfile } from '../visibility/senses';
 
 export type {
@@ -112,7 +112,7 @@ export type { UnitAIContext } from './unitAI/contextTypes';
 export class Unit extends GameObject {
     hp: number;
     maxHp: number;
-    /** Cumulative heal-penalty "lost ceiling". Never mutates maxHp — see getEffectiveMaxHp(). */
+    /** Cumulative injury from damage taken (`injury.ts`): a "lost ceiling". Never mutates maxHp — see getEffectiveMaxHp(). */
     hpInjury: number = 0;
     /**
      * Fraction of base max HP removed at fight start because the character was hungry (0, 0.25 or 0.5).
@@ -493,7 +493,7 @@ export class Unit extends GameObject {
     }
 
     /**
-     * Max HP after subtracting heal-penalty injury.
+     * Max HP after subtracting injury.
      * Injury is floored at MIN_EFFECTIVE_MAX_HP_PCT of maxHp (which already includes any hunger penalty).
      */
     getEffectiveMaxHp(): number {

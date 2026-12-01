@@ -39,11 +39,6 @@ export function mergeAbilityModifierInto(entry: AbilityModifier, modifier: Abili
         }
         entry.addTags = existing;
     }
-    if (modifier.healPenaltyPctOverride !== undefined) {
-        entry.healPenaltyPctOverride = entry.healPenaltyPctOverride !== undefined
-            ? Math.min(entry.healPenaltyPctOverride, modifier.healPenaltyPctOverride)
-            : modifier.healPenaltyPctOverride;
-    }
     /** Only one source expected (Rapid Throw); take max when multiple nodes contribute. */
     if (modifier.comboMax !== undefined) {
         entry.comboMax = Math.max(entry.comboMax ?? 0, modifier.comboMax);

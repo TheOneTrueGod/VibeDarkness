@@ -81,6 +81,11 @@ export interface DamageApplyOptions {
      * such as node-tree Severance.
      */
     ignoreTargetModifiers?: boolean;
+    /**
+     * Fraction of the HP this hit removes that a player unit banks as injury, replacing
+     * `DEFAULT_DAMAGE_INJURY_RATIO`. The target's passive bonuses still apply (see `units/injury.ts`).
+     */
+    injuryRatio?: number;
 }
 
 /**
@@ -98,6 +103,8 @@ export interface DamageRedirectedEvent {
     /** Original attacker, kept so kill credit and reactions stay correct. */
     sourceUnitId: string | null;
     visualKind?: DamageVisualKind;
+    /** `injuryRatio` of the original hit. */
+    injuryRatio?: number;
     /**
      * Set to true by the listener that applied the redirect. When nobody handles it (no listener,
      * or the linked unit is gone) the original unit keeps the share.

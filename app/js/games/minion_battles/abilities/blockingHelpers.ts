@@ -3,6 +3,7 @@
  * (e.g. Raise Shield) and for notifying the attacking ability via onAttackBlocked.
  */
 
+import { attackInjuryOptions } from '../game/units/injury';
 import { getCastElapsed } from '../game/time/actorClock';
 import type { Unit } from '../game/units/Unit';
 import type { EventBus } from '../game/EventBus';
@@ -305,7 +306,7 @@ export function tryDamageOrBlock(
     // Note: this only covers damage routed through tryDamageOrBlock (melee/projectile
     // CastBehaviours). Direct/AoE unit.takeDamage() call sites still get HP-pool shield
     // absorption (universal, in unitDamage.ts) but fire no block hooks.
-    const breakdown = defender.takeDamageDetailed(modifiedDamage, attackerId, eventBus);
+    const breakdown = defender.takeDamageDetailed(modifiedDamage, attackerId, eventBus, attackInjuryOptions(ability));
     const roundNumber = (engine as { roundNumber?: number }).roundNumber ?? 1;
     applyStrikeHitPauses(defender, attacker, ability, gameTime, roundNumber);
     const attackInfo: AttackBlockedInfo = {

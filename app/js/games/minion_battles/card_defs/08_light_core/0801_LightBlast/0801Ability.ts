@@ -15,7 +15,7 @@ import { defineAbility } from '../../../abilities/defineAbility';
 import { tryDamageOrBlock } from '../../../abilities/blockingHelpers';
 import { areEnemies } from '../../../game/teams';
 import type { Unit } from '../../../game/units/Unit';
-import { applyHeal, DEFAULT_HEAL_PENALTY_PCT } from '../../../game/units/unitHeal';
+import { applyHeal } from '../../../game/units/unitHeal';
 import { Effect } from '../../../game/effects/Effect';
 import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import {
@@ -181,12 +181,11 @@ export const LightBlastAbility = defineAbility({
                 }
 
                 // Ally heal is a separate pass — does not consume enemy damage slots.
-                const healPenaltyPct = ctx.caster.abilityModifiers[CARD_ID]?.healPenaltyPctOverride ?? DEFAULT_HEAL_PENALTY_PCT;
                 for (const unit of eng.units) {
                     if (!unit.isAlive()) continue;
                     if (areEnemies(unit.teamId, ctx.caster.teamId)) continue;
                     if (!unitOverlapsCircle(unit, pos.x, pos.y, blastRadius)) continue;
-                    applyHeal(unit, LIGHT_BLAST_HEAL, healPenaltyPct, { eventBus: eng.eventBus, sourceUnitId: ctx.caster.id });
+                    applyHeal(unit, LIGHT_BLAST_HEAL, { eventBus: eng.eventBus, sourceUnitId: ctx.caster.id });
                 }
 
                 spawnBrightLight(eng, pos.x, pos.y, LIGHT_BLAST_BRIGHT_MAGNITUDE, undefined, {

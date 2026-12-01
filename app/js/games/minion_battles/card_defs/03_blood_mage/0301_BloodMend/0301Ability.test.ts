@@ -6,7 +6,6 @@ import type { EngineContext } from '../../../game/EngineContext';
 import { executeUnitAbility } from '../../../game/units/unitAbilityLifecycle';
 import { tickUnitActiveAbilities } from '../../../game/units/unitAbilityTick';
 import { DEFAULT_UNIT_RADIUS } from '../../../game/units/unit_defs/unitConstants';
-import { DEFAULT_HEAL_PENALTY_PCT } from '../../../game/units/unitHeal';
 import { applyDamageToShields, getTotalShieldHp } from '../../../game/units/unitShield';
 import { SHIELD_BUFF_TYPE, type ShieldBuff } from '../../../buffs/ShieldBuff';
 import type { Effect } from '../../../game/effects/Effect';
@@ -222,7 +221,7 @@ describe('BloodMendAbility_0301', () => {
         expect(getTotalShieldHp(ally)).toBeCloseTo(BLOOD_MEND_SHIELD_HP, 0);
     });
 
-    it('the shield heals half of what fades, banking injury', () => {
+    it('the shield heals half of what fades, without injury', () => {
         const caster = makeCaster(100);
         const ally = makeAlly('ally', 50);
         const engine = makeEngine([caster, ally]);
@@ -240,7 +239,7 @@ describe('BloodMendAbility_0301', () => {
         expect(decayed).toBeGreaterThan(4);
         const healed = ally.hp - hpBefore;
         expect(healed).toBeCloseTo(decayed * BLOOD_MEND_DECAY_HEAL_FRACTION, 1);
-        expect(ally.hpInjury - injuryBefore).toBeCloseTo(healed * DEFAULT_HEAL_PENALTY_PCT, 1);
+        expect(ally.hpInjury).toBe(injuryBefore);
     });
 
     it('damage absorbed by the shield heals nothing', () => {

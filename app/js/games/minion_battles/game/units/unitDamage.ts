@@ -7,6 +7,7 @@ import { applyDamageToShields } from './unitShield';
 import { applyUnitDamageTakenMultipliers, applyUnitFlatReductions } from './flatDamageReduction';
 import type { ShieldBuff } from '../../buffs/ShieldBuff';
 import { applyDamageLinks } from './unitDamageLinks';
+import { applyDamageInjury } from './injury';
 import {
     DARKNESS_CORRUPTION_DRAIN_RATE,
     DARKNESS_CORRUPTION_FILL_RATE,
@@ -21,6 +22,7 @@ export interface PendingFrozenHit {
     amount: number;
     sourceUnitId: string | null;
     visualKind?: DamageApplyOptions['visualKind'];
+    injuryRatio?: number;
 }
 
 /**
@@ -42,6 +44,7 @@ export function resolvePendingFrozenHits(unit: Unit, eventBus: EventBus): void {
     for (const hit of hits) {
         applyDamageToUnitDetailed(unit, hit.amount, hit.sourceUnitId, eventBus, {
             ...(hit.visualKind !== undefined ? { visualKind: hit.visualKind } : {}),
+            ...(hit.injuryRatio !== undefined ? { injuryRatio: hit.injuryRatio } : {}),
             frozenHitPolicy: 'immediate',
         });
     }
@@ -84,6 +87,7 @@ export function applyDamageToUnitDetailed(
             amount,
             sourceUnitId,
             ...(opts?.visualKind !== undefined ? { visualKind: opts.visualKind } : {}),
+            ...(opts?.injuryRatio !== undefined ? { injuryRatio: opts.injuryRatio } : {}),
         });
         return NO_DAMAGE_BREAKDOWN;
     }
@@ -114,9 +118,10 @@ export function applyDamageToUnitDetailed(
     // Damage links move part of the remaining HP loss onto the linked unit.
     const hpLoss = opts?.skipDamageLinks
         ? armourDamage.remainingDamage
-        : applyDamageLinks(unit, armourDamage.remainingDamage, sourceUnitId, eventBus, opts?.visualKind);
+        : applyDamageLinks(unit, armourDamage.remainingDamage, sourceUnitId, eventBus, opts);
 
     let remaining = hpLoss;
+    const hpBefore = unit.hp;
     const prevStackSize = unit.stackSize;
     if (unit.stackSize > 1 && remaining >= unit.hp) {
         remaining -= unit.hp;
@@ -132,6 +137,8 @@ export function applyDamageToUnitDetailed(
         unit.hp = Math.max(0, unit.hp - remaining);
     }
     const actual = hpLoss;
+    // Overkill past the hp the unit had is not damage it took.
+    applyDamageInjury(unit, Math.min(hpLoss, hpBefore), opts?.injuryRatio);
     const membersKilled = prevStackSize - Math.max(0, unit.stackSize);
     if (membersKilled > 0 && unit.hp > 0) {
         eventBus.emit('stack_members_died', { unitId: unit.id, count: membersKilled });

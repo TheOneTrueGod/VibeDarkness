@@ -9,7 +9,7 @@
  */
 
 import type { Unit } from './Unit';
-import type { DamageRedirectedEvent, DamageVisualKind, EventBus } from '../EventBus';
+import type { DamageApplyOptions, DamageRedirectedEvent, EventBus } from '../EventBus';
 import { DAMAGE_LINK_BUFF_TYPE, type DamageLinkBuff } from '../../buffs/DamageLinkBuff';
 
 /**
@@ -22,7 +22,7 @@ export function applyDamageLinks(
     hpLoss: number,
     sourceUnitId: string | null,
     eventBus: EventBus,
-    visualKind?: DamageVisualKind,
+    opts?: Pick<DamageApplyOptions, 'visualKind' | 'injuryRatio'>,
 ): number {
     if (hpLoss <= 0) return hpLoss;
     let kept = hpLoss;
@@ -39,7 +39,8 @@ export function applyDamageLinks(
             shieldShare: link.linkedShieldShare,
             sourceUnitId,
             handled: false,
-            ...(visualKind !== undefined ? { visualKind } : {}),
+            ...(opts?.visualKind !== undefined ? { visualKind: opts.visualKind } : {}),
+            ...(opts?.injuryRatio !== undefined ? { injuryRatio: opts.injuryRatio } : {}),
         };
         eventBus.emit('damage_redirected', event);
         if (event.handled) kept -= redirected;
@@ -76,6 +77,7 @@ export function registerDamageLinkListeners(ctx: DamageLinkListenerContext): voi
         event.handled = true;
         linked.takeDamage(event.amount, event.sourceUnitId, ctx.eventBus, {
             ...(event.visualKind !== undefined ? { visualKind: event.visualKind } : {}),
+            ...(event.injuryRatio !== undefined ? { injuryRatio: event.injuryRatio } : {}),
             shieldShare: event.shieldShare,
             skipDamageLinks: true,
         });

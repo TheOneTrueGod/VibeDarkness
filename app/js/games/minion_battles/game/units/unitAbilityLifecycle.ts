@@ -379,8 +379,7 @@ export function unitRoundStart(unit: Unit, engine: EngineContext): void {
     }
     const healthRegen = unit.getHealthRegenPerRound();
     if (healthRegen > 0) {
-        // Passive regen restores, it doesn't treat a wound: no heal-penalty injury.
-        applyHeal(unit, healthRegen, 0, { eventBus: engine.eventBus, sourceUnitId: unit.id });
+        applyHeal(unit, healthRegen, { eventBus: engine.eventBus, sourceUnitId: unit.id });
     }
     for (const resource of unit.resources) {
         resource.onRoundStart?.(unit, engine);

@@ -1,0 +1,46 @@
+/**
+ * Injury: the share of HP damage a player unit loses for the rest of the battle. It lowers
+ * `Unit.getEffectiveMaxHp()` (never the real `maxHp`), so healing cannot restore it.
+ *
+ * The ratio for a hit is the attack's (`injuryRatio` on the ability or damage options, else
+ * `DEFAULT_DAMAGE_INJURY_RATIO`), then the defender's `PassiveStatKey.InjuryPct` bonus from upgrades
+ * and cores: `add` in percentage points, then `mult`. Applied by `applyDamageToUnitDetailed`.
+ */
+import { PassiveStatKey } from '../../../../researchTrees/types';
+import type { DamageApplyOptions } from '../EventBus';
+import type { Unit } from './Unit';
+
+/** Fraction of lost HP banked as injury when the attack declares no ratio of its own. */
+export const DEFAULT_DAMAGE_INJURY_RATIO = 0.3;
+
+/** Effective max HP can never be pushed below this fraction of the unit's real maxHp. */
+export const MIN_EFFECTIVE_MAX_HP_PCT = 0.5;
+
+/** Damage options carrying an attack's own injury ratio (`AbilityStatic.injuryRatio`), if it declares one. */
+export function attackInjuryOptions(attack: { injuryRatio?: number } | undefined): DamageApplyOptions | undefined {
+    return attack?.injuryRatio === undefined ? undefined : { injuryRatio: attack.injuryRatio };
+}
+
+/** The fraction of lost HP `unit` banks as injury from a hit with the given attack ratio. Never negative. */
+export function resolveInjuryRatio(
+    unit: Pick<Unit, 'passiveBonuses'>,
+    attackRatio: number = DEFAULT_DAMAGE_INJURY_RATIO,
+): number {
+    const bonus = unit.passiveBonuses?.[PassiveStatKey.InjuryPct];
+    // Not `applyPassiveBonusToBase`: that floors to integers, and ratios are fractional.
+    const ratio = bonus ? (attackRatio + bonus.add / 100) * bonus.mult : attackRatio;
+    return Math.max(0, ratio);
+}
+
+/**
+ * Bank injury for `hpLost` HP of damage. Only player-controlled units are injured. HP is clamped to the new
+ * effective max, which matters only for ratios above 1.
+ */
+export function applyDamageInjury(unit: Unit, hpLost: number, attackRatio?: number): void {
+    if (hpLost <= 0 || !unit.isPlayerControlled()) return;
+    const added = hpLost * resolveInjuryRatio(unit, attackRatio);
+    if (added <= 0) return;
+    const cap = Math.max(0, unit.maxHp) * (1 - MIN_EFFECTIVE_MAX_HP_PCT);
+    unit.hpInjury = Math.min(cap, unit.hpInjury + added);
+    unit.hp = Math.min(unit.hp, unit.getEffectiveMaxHp());
+}

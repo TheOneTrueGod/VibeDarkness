@@ -659,6 +659,12 @@ export interface AbilityStatic {
     readonly hitImpact?: HitImpact;
 
     /**
+     * Fraction of the HP this ability's attacks remove that a player unit banks as injury. Omitted =
+     * `DEFAULT_DAMAGE_INJURY_RATIO`. Passed to damage by `attackInjuryOptions` (`game/units/injury.ts`).
+     */
+    readonly injuryRatio?: number;
+
+    /**
      * Optional per-cast mode toggle (e.g. push/pull). Mode is committed on the BattleOrder and
      * copied to ActiveAbility at cast start — behaviours read `ctx.abilityMode`, not UI state.
      */

@@ -41,6 +41,8 @@ export interface BasicAttackConfig {
     /** Tooltip text. Prefer `{{DAMAGE}}` for research-aware damage; `{N}` matching `damage` is rewritten. */
     description: string;
     damage: number;
+    /** Injury ratio of the hit (`AbilityStatic.injuryRatio`). Omitted = the default. */
+    injuryRatio?: number;
     /** SVG string for the card icon. Defaults to empty string (no icon). */
     image?: string;
     /** Windup phase duration in seconds. Default 1.0. */
@@ -86,6 +88,7 @@ class BasicAttackBuilderInstance {
         const base = this.buildBase();
         const ability: AbilityStatic = {
             ...base,
+            ...(this.config.injuryRatio !== undefined ? { injuryRatio: this.config.injuryRatio } : {}),
             tags: [...(base.tags ?? []), 'free', 'basicAttack'],
         };
         return { ability, card: { abilityId: this.config.id } };

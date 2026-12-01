@@ -1,3 +1,4 @@
+import { attackInjuryOptions } from '../../game/units/injury';
 import { tryCcInterruptAbilities } from '../../crowdControl/ccInterrupt';
 import { applyBleedStack } from '../../buffs/bleedRuntime';
 import { applyMark } from '../../buffs/MarkBuff';
@@ -455,7 +456,12 @@ function applyEffect(effect: AbilityEffect, context: AbilityEventRuntimeContext)
             for (const unit of hits) {
                 const modifiedDamage = getModifiedAbilityDamage(context.caster, damage);
                 // Flat AoE explosion damage; return value unused, so no need for the shield/armour breakdown.
-                unit.takeDamage(modifiedDamage, context.caster.id, context.engine.eventBus);
+                unit.takeDamage(
+                    modifiedDamage,
+                    context.caster.id,
+                    context.engine.eventBus,
+                    attackInjuryOptions(context.ability),
+                );
                 applyUnitHitPause(
                     unit,
                     { seconds: impact.hitstunSeconds, kind: 'hit_stun' },

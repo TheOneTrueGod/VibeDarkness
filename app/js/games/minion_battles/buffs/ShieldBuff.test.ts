@@ -4,7 +4,6 @@ import type { Unit } from '../game/units/Unit';
 import type { EngineContext } from '../game/EngineContext';
 import { Unit as UnitClass } from '../game/units/Unit';
 import { applyDamageToShields } from '../game/units/unitShield';
-import { DEFAULT_HEAL_PENALTY_PCT } from '../game/units/unitHeal';
 import type { TeamId } from '../game/teams';
 import { createConstantShield } from './constantShield';
 import { createGuardShield } from './guardShield';
@@ -132,7 +131,7 @@ describe('ShieldBuff', () => {
             });
         }
 
-        it('heals the unit for the given fraction of the drained amount, banking injury', () => {
+        it('heals the unit for the given fraction of the drained amount, without injury', () => {
             const unit = makeUnit(50);
             const buff = new ShieldBuff(10, 2, 'blood', 0.5);
 
@@ -140,7 +139,7 @@ describe('ShieldBuff', () => {
 
             expect(buff.remainingHp).toBe(8);
             expect(unit.hp).toBeCloseTo(51);
-            expect(unit.hpInjury).toBeCloseTo(DEFAULT_HEAL_PENALTY_PCT);
+            expect(unit.hpInjury).toBe(0);
         });
 
         it('only heals for what was actually drained (clamped by remaining shield)', () => {

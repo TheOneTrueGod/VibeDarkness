@@ -33,7 +33,7 @@ import type { ResolvedTarget } from '../game/types';
 import type { PetAITreeContext } from '../game/units/unitAI/pet/context';
 import { createCommandCue } from '../game/effects/commandCue';
 import { grantRecoveryChargeToAbility } from './abilityUses';
-import { applyHeal, DEFAULT_HEAL_PENALTY_PCT } from '../game/units/unitHeal';
+import { applyHeal } from '../game/units/unitHeal';
 import type { AbilityEngineContext } from './AbilityEngineContext';
 import { clearPetGuardWander } from '../game/units/unitAI/pet/pet_guardWander';
 import { canPreempt } from '../game/units/castPriority';
@@ -53,8 +53,6 @@ export interface HeelOptions {
     tetherRange: number;
     /** Heel duration in game-time seconds. */
     durationSeconds: number;
-    /** Overrides DEFAULT_HEAL_PENALTY_PCT for the top-up heal. Revives never bank injury regardless. */
-    healPenaltyPct?: number;
 }
 
 interface HeelEngineCtx {
@@ -82,7 +80,6 @@ export function commandHeel(
 
         if (!pet.isAlive()) {
             pet.active = true;
-            // Revival is a heal, but always at 0% penalty — resurrecting a pet never banks hpInjury.
             pet.hp = Math.min(healAmount, pet.getEffectiveMaxHp());
             pet.clearMovement();
             pet.clearAbilityNote();
@@ -94,7 +91,6 @@ export function commandHeel(
             applyHeal(
                 pet,
                 healAmount,
-                opts.healPenaltyPct ?? DEFAULT_HEAL_PENALTY_PCT,
                 engine.eventBus ? { eventBus: engine.eventBus, sourceUnitId: owner.id } : undefined,
             );
         }

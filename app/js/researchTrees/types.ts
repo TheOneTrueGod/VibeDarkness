@@ -119,8 +119,6 @@ export interface AbilityModifier {
     resourceGainFlat?: number;
     /** Flat bonus added to this ability's primary resource cost. */
     resourceCostFlat?: number;
-    /** Overrides DEFAULT_HEAL_PENALTY_PCT for this ability's heals, down to 0 for "no penalty". */
-    healPenaltyPctOverride?: number;
 }
 
 /** Goes on a research node — specifies which ability to target and what to change. */
@@ -145,8 +143,13 @@ export enum PassiveStatKey {
     Ability0701Damage = 'ability_0701_damage',
     MaxMovementPoints = 'maxMovementPoints',
     MovementRegenPerRound = 'movementRegenPerRound',
-    /** Flat HP healed at each round start (`Unit.getHealthRegenPerRound`, no heal-penalty injury). */
+    /** Flat HP healed at each round start (`Unit.getHealthRegenPerRound`). */
     HealthRegenPerRound = 'healthRegenPerRound',
+    /**
+     * Share of HP damage a player unit banks as injury (`game/units/injury.ts`). `add` is in percentage
+     * points (-5 turns 30% into 25%); `mult` scales the result.
+     */
+    InjuryPct = 'injuryPct',
     /** Presence (add > 0) unlocks Light's tile-based per-round recovery. */
     LightRegenEnabled = 'lightRegenEnabled',
     /** Darkness upgrade: flat max health added to enemy slimes (`enemy_unit_<characterId>_<stat>`). */

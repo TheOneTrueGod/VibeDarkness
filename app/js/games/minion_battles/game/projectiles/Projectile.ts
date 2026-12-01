@@ -5,6 +5,7 @@
  * dealing damage to the first enemy hit, then deactivating.
  */
 
+import { attackInjuryOptions } from '../units/injury';
 import { GameObject, generateGameObjectId } from '../GameObject';
 import { Effect } from '../effects/Effect';
 import type { TeamId } from '../teams';
@@ -908,7 +909,7 @@ export class Projectile extends GameObject {
             );
             // Return value unused; ON_ATTACK_HIT fires unconditionally below regardless of
             // shield absorption on this direct path, so the breakdown wouldn't change anything here.
-            unit.takeDamage(modifiedDamage, this.sourceUnitId, eventBus);
+            unit.takeDamage(modifiedDamage, this.sourceUnitId, eventBus, attackInjuryOptions(sourceAbility));
             if (engine) {
                 triggerAbilityEventFromAttack({
                     engine: engine as {
