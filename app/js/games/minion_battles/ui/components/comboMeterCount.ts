@@ -9,6 +9,11 @@ const COMBO_TAG = 'Combo';
 const COMBO_METER_DIGITS = 3;
 const COMBO_METER_MAX = 10 ** COMBO_METER_DIGITS - 1;
 
+/** True for a conditional-cancel tag filter that is a Combo window (follow-ups must have the Combo tag). */
+export function isComboWindowTagFilter(tagFilter: readonly string[] | undefined): boolean {
+    return tagFilter?.includes(COMBO_TAG) ?? false;
+}
+
 /**
  * Chain depth of the local player's combo in progress, or null when there is none.
  * A combo is in progress while a cast is parked at its Combo window, or is a follow-up
@@ -22,7 +27,7 @@ export function getComboMeterCount(engine: Pick<GameEngine, 'getLocalPlayerUnit'
         const depth = active.comboCount ?? 1;
         const atComboWindow =
             active.conditionalCancelPaused === true
-            && (active.conditionalCancelTagFilter?.includes(COMBO_TAG) ?? false);
+            && isComboWindowTagFilter(active.conditionalCancelTagFilter);
         if (depth < 2 && !atComboWindow) continue;
         count = Math.max(count ?? 0, depth);
     }

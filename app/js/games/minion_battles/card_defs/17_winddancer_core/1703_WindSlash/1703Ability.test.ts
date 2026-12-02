@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { registerAbilityForTest } from '../../../abilities/AbilityRegistry';
+import { getWindupMovementMultiplier, WINDUP_MOVEMENT_MULTIPLIERS } from '../../../abilities/windupMovement';
 import { getDerivedAbilityTooltipLines } from '../../../abilities/abilityTooltipLines';
 import { getSelectTargetDefsFromTimings } from '../../../abilities/targeting';
 import type { GameEngine } from '../../../game/GameEngine';
@@ -15,9 +16,9 @@ import {
     placeTargetDummy,
     TINY_BATTLE_PLAYER_ID,
 } from '../../../testing/harness/buildTinyBattleEngine';
-import { WIND_SLASH_MAX_TARGETS, WIND_SLASH_MAX_USES, WIND_SLASH_REACH_PX, WIND_SLIDE_BODY_LENGTHS } from '../winddancerConstants';
+import { WIND_SLASH_MAX_TARGETS, WIND_SLASH_MAX_USES, WIND_SLASH_REACH_PX, WIND_SLIDE_BODY_LENGTHS, WIND_SLIDE_DURATION } from '../winddancerConstants';
 import { windSlidePx } from '../windSlide';
-import { WIND_SLASH_SLASH_LABEL, WIND_SLASH_SLIDE_LABEL, WindSlashAbility_1703 } from './1703Ability';
+import { WIND_SLASH_ACTIVE_SEC, WIND_SLASH_SLASH_LABEL, WIND_SLASH_SLIDE_LABEL, WindSlashAbility_1703 } from './1703Ability';
 
 const ID = WindSlashAbility_1703.id;
 const START = { x: 120, y: 200 };
@@ -64,9 +65,29 @@ describe('Wind Slash (1703)', () => {
         engine = null;
     });
 
+    it('walks during the slide and stands still from the end of the slide until the combo plane', () => {
+        const ability = WindSlashAbility_1703;
+        const lockEnd = WIND_SLIDE_DURATION + WIND_SLASH_ACTIVE_SEC;
+        expect(ability.windupMovement).toBe('stopped');
+        expect(ability.windupMovementFrom).toBe(WIND_SLIDE_DURATION);
+        expect(ability.windupMovementUntil).toBe(lockEnd);
+        expect(getWindupMovementMultiplier(ability, WIND_SLIDE_DURATION / 2)).toBe(1);
+        expect(getWindupMovementMultiplier(ability, WIND_SLIDE_DURATION)).toBe(WINDUP_MOVEMENT_MULTIPLIERS.stopped);
+        expect(getWindupMovementMultiplier(ability, lockEnd - 0.01)).toBe(WINDUP_MOVEMENT_MULTIPLIERS.stopped);
+        expect(getWindupMovementMultiplier(ability, lockEnd)).toBe(1);
+    });
+
     it('asks for two picks in order: where to slide, then which way to slash', () => {
         const labels = getSelectTargetDefsFromTimings(WindSlashAbility_1703).map((d) => d.label);
         expect(labels).toEqual([WIND_SLASH_SLIDE_LABEL, WIND_SLASH_SLASH_LABEL]);
+    });
+
+    it('slides its full distance even when the slide pick is closer', () => {
+        const { engine: eng, player } = setup();
+        eng.state.orderMgr.applyOrder(castOrder(player, { x: START.x + 12, y: START.y }, { x: 500, y: 200 }));
+        run(eng, 40);
+        expect(player.x - START.x).toBeCloseTo(windSlidePx(player), 0);
+        expect(player.y).toBeCloseTo(START.y, 0);
     });
 
     it('slides its distance, then hits an enemy in the slash direction but not one behind', () => {

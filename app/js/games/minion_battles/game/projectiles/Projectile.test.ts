@@ -7,7 +7,8 @@ import { Projectile, hitPolicyFromLegacyOptions } from './Projectile';
 import { TerrainGrid } from '../../terrain/TerrainGrid';
 import { TerrainType } from '../../terrain/TerrainType';
 import { TerrainManager } from '../../terrain/TerrainManager';
-import { MAX_HELD_PROJECTILE_SECONDS } from '../gameConstants';
+import { FIXED_DT, MAX_HELD_PROJECTILE_SECONDS } from '../gameConstants';
+import type { EngineContext } from '../EngineContext';
 import type { Unit } from '../units/Unit';
 import { EventBus as RealEventBus, type EventBus } from '../EventBus';
 import { TerrainLayerManager, type TerrainEffectRecord } from '../TerrainLayerManager';
@@ -581,5 +582,57 @@ describe('projectile terrain clearing', () => {
         const json = proj.toJSON();
         expect(json.clearsTerrainEffects).toBeUndefined();
         expect(Projectile.fromJSON(json).clearsTerrainEffects).toBeUndefined();
+    });
+});
+
+describe('projectile station', () => {
+    it('sits at max range, triples its radius, pulses a fraction of its damage, and round-trips', () => {
+        // Beside the end point: outside the flight radius, inside the grown one.
+        const beside = makeUnit('beside', 160, 130);
+        beside.radius = 10;
+        (beside as unknown as { activeAbilities: unknown[] }).activeAbilities = [];
+        const proj = new Projectile({
+            id: 'proj_station',
+            x: 100,
+            y: 100,
+            velocityX: 300,
+            velocityY: 0,
+            damage: 8,
+            sourceTeamId: 'player',
+            sourceUnitId: 'caster_1',
+            sourceAbilityId: 'station_test',
+            maxDistance: 60,
+            station: { durationSec: 1, pulseIntervalSec: 0.25, damageFraction: 0.25, radiusScale: 3 },
+        });
+        proj.radius = 10;
+        const ctx = {
+            units: [beside],
+            eventBus,
+            gameTime: 0,
+            getUnit: () => undefined,
+            terrainManager: null,
+        } as unknown as EngineContext;
+
+        let arrived = false;
+        for (let i = 0; i < 40 && !arrived; i++) {
+            proj.advance(FIXED_DT, ctx);
+            arrived = proj.station?.started === true;
+        }
+        expect(arrived).toBe(true);
+        expect(proj.active).toBe(true);
+        expect(proj.x).toBeCloseTo(160, 0);
+        expect(proj.radius).toBe(30);
+        expect(beside.takeDamage).toHaveBeenCalledTimes(1);
+
+        const restored = Projectile.fromJSON(JSON.parse(JSON.stringify(proj.toJSON())));
+        expect(restored.station?.started).toBe(true);
+        expect(restored.station?.pulses).toBe(1);
+        expect(restored.radius).toBe(30);
+
+        for (let i = 0; i < 80 && proj.active; i++) proj.advance(FIXED_DT, ctx);
+        expect(proj.active).toBe(false);
+        // Four pulses of a quarter of 8, and no flight hit (the unit was outside the flying radius).
+        expect(beside.takeDamage).toHaveBeenCalledTimes(4);
+        expect(beside.takeDamage).toHaveBeenLastCalledWith(2, 'caster_1', eventBus, undefined);
     });
 });

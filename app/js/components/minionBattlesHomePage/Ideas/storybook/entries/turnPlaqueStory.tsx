@@ -72,6 +72,10 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
                         },
                         roundInfo: { roundNumber: 3, progress: controlNumber(values, 'round') / 100, isPaused: true },
                         endComboAction: endCombo,
+                        // At a combo pause the plaque reads Combo instead of Your Turn.
+                        pauseLabel: combo > 0 && !endCombo.disabled
+                            ? { text: 'Combo', title: 'Combo: pick a Combo ability to chain, or End Combo to finish (Space)' }
+                            : null,
                     }}
                 />
             </div>

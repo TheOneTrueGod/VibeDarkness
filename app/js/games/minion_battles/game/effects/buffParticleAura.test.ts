@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BuffRenderEmitterSystem, resolveAuraMotion, TEMPO_ORB_EFFECT_TYPE, TEMPO_SPEED_LINE_EFFECT_TYPE } from './buffParticleAura';
+import { BUFF_PARTICLE_AURA_PRESETS, BuffRenderEmitterSystem, resolveAuraMotion, TEMPO_ORB_EFFECT_TYPE, TEMPO_SPEED_LINE_EFFECT_TYPE } from './buffParticleAura';
 import { TimeDilationBuff, TIME_DILATION_PRESETS } from '../../buffs/TimeDilationBuff';
 import type { Effect } from './Effect';
+import { BREEZE_LINE_EFFECT_TYPE } from './breezeLines';
 import type { Unit } from '../units/Unit';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 
@@ -81,6 +82,52 @@ describe('BuffRenderEmitterSystem', () => {
             fx.renderUpdate(fx.duration * 0.99);
             expect(fx.x).toBeLessThan(startX);
         }
+    });
+
+    describe('breeze wings', () => {
+        const RADIUS = 20;
+        const WINGS = { lengthBodyLengths: 2, widthBodyLengths: 1 };
+
+        /** Breeze lines from a unit moving +x at 2 px a frame, with the unit's position when each spawned. */
+        function dashLines(wings?: typeof WINGS): { fx: Effect; unitX: number; unitY: number }[] {
+            const unit = fakeUnit({ radius: RADIUS, buffs: [{ particleAura: BUFF_PARTICLE_AURA_PRESETS.breeze(wings) }] });
+            const system = new BuffRenderEmitterSystem();
+            const out: { fx: Effect; unitX: number; unitY: number }[] = [];
+            for (let i = 0; i < 60; i++) {
+                (unit as { x: number }).x += 2;
+                system.update([unit], 1 / 60, (fx) => out.push({ fx, unitX: unit.x, unitY: unit.y }));
+            }
+            return out.filter((l) => l.fx.effectType === BREEZE_LINE_EFFECT_TYPE);
+        }
+
+        /** Lines spawned beside the body rather than behind it. */
+        const besideBody = (l: { fx: Effect; unitY: number }) => Math.abs(l.fx.y - l.unitY) > RADIUS;
+
+        it('blows lines through both wings beside the unit, inside the wing rectangles', () => {
+            const wingLines = dashLines(WINGS).filter(besideBody);
+            expect(wingLines.length).toBeGreaterThan(20);
+            const body = 2 * RADIUS;
+            for (const { fx, unitX, unitY } of wingLines) {
+                expect(Math.abs(fx.y - unitY)).toBeLessThanOrEqual(RADIUS + WINGS.widthBodyLengths * body + 1e-6);
+                expect(Math.abs(fx.x - unitX)).toBeLessThanOrEqual((WINGS.lengthBodyLengths * body) / 2 + 1e-6);
+            }
+            expect(wingLines.some((l) => l.fx.y < l.unitY)).toBe(true);
+            expect(wingLines.some((l) => l.fx.y > l.unitY)).toBe(true);
+        });
+
+        it('wing lines rush forward along the motion, like wind pushing', () => {
+            for (const { fx } of dashLines(WINGS).filter(besideBody)) {
+                const startX = fx.x;
+                fx.renderUpdate(fx.duration * 0.99);
+                expect(fx.x).toBeGreaterThan(startX);
+            }
+        });
+
+        it('sheds no wing lines without the wings option', () => {
+            const lines = dashLines();
+            expect(lines.length).toBeGreaterThan(5);
+            expect(lines.filter(besideBody)).toHaveLength(0);
+        });
     });
 
     it('emits nothing for units without an aura buff', () => {

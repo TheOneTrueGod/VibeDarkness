@@ -13,7 +13,7 @@
 
 import type { AbilityStatic } from '../../abilities/Ability';
 import { getAbility } from '../../abilities/AbilityRegistry';
-import { getWindupMovementWindowEnd, isSwiftAbility } from '../../abilities/windupMovement';
+import { isSwiftMovementAt } from '../../abilities/windupMovement';
 import { getCastElapsed } from '../time/actorClock';
 import type { Unit } from '../units/Unit';
 import { BUFF_PARTICLE_AURA_PRESETS, type BuffParticleAuraDef } from './buffParticleAura';
@@ -46,9 +46,9 @@ export function resolveCastParticleAura(
     }
     for (const active of actives) {
         const ability = lookup(active.abilityId);
-        if (!ability || !isSwiftAbility(ability)) continue;
+        if (!ability) continue;
         const elapsed = getCastElapsed(unit, active, engine);
-        if (elapsed >= 0 && elapsed < getWindupMovementWindowEnd(ability)) return swiftBreezeAura();
+        if (isSwiftMovementAt(ability, elapsed)) return swiftBreezeAura();
     }
     return undefined;
 }

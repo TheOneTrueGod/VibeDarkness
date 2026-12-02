@@ -4,7 +4,7 @@ import type { EngineContext } from '../EngineContext';
 import type { TerrainLayerManager } from '../TerrainLayerManager';
 import type { TerrainManager } from '../../terrain/TerrainManager';
 import { getAbility } from '../../abilities/AbilityRegistry';
-import { AbilityState, getAbilityResourceCosts, type AbilityStatic } from '../../abilities/Ability';
+import { AbilityState, comboCostContextOfCast, getAbilityResourceCosts, type AbilityStatic } from '../../abilities/Ability';
 import { getWindupMovementMultiplier } from '../../abilities/windupMovement';
 import { canUseAbilityNow, unitAbilityHasTag } from '../../abilities/abilityUses';
 import type { ActiveAbility } from '../types';
@@ -164,13 +164,15 @@ export function hasConditionalCancelFollowUp(
     if (pausedAbility) {
         const elapsed = Math.max(0, getCastElapsed(unit, paused, engine));
         if (elapsed < getDoNotRefundCutoffElapsed(pausedAbility, unit)) {
-            for (const cost of getAbilityResourceCosts(pausedAbility, unit)) {
+            for (const cost of getAbilityResourceCosts(pausedAbility, unit, comboCostContextOfCast(paused))) {
                 refund.set(cost.resourceId, (refund.get(cost.resourceId) ?? 0) + cost.amount);
             }
         }
     }
+    // Priced as the follow-up it would be (the pause flag is not set yet while this decides it).
+    const followUpPlace = { comboCount: (paused.comboCount ?? 1) + 1, previousAbilityId: paused.abilityId };
     const canAffordAfterRefund = (ability: AbilityStatic): boolean => {
-        for (const cost of getAbilityResourceCosts(ability, unit)) {
+        for (const cost of getAbilityResourceCosts(ability, unit, followUpPlace)) {
             const resource = unit.getResource(cost.resourceId);
             if (!resource) return false;
             const available = Math.min(resource.max, resource.current + (refund.get(cost.resourceId) ?? 0));

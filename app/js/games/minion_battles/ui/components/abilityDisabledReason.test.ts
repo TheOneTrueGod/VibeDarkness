@@ -124,3 +124,24 @@ describe('requireFree pet-sourced abilities', () => {
         expect(reasonFor(owner, units, engine)?.reason_id).toBe('no_pet_source');
     });
 });
+
+describe('the ITS cast card while it is not the player turn', () => {
+    const player = makePlayer(0);
+    const reasonFor = (isTargetingThisAbility: boolean) => getAbilityDisabledReason({
+        playerUnit: player,
+        ability: getAbility(CHARGE_RECOVERED_ABILITY_ID)!,
+        abilityId: CHARGE_RECOVERED_ABILITY_ID,
+        currentUses: 1,
+        isMyTurn: false,
+        allUnits: [player],
+        isTargetingThisAbility,
+    })?.reason_id;
+
+    it('reads selecting_target for the ability being targeted', () => {
+        expect(reasonFor(true)).toBe('selecting_target');
+    });
+
+    it('keeps not_my_turn for other cards', () => {
+        expect(reasonFor(false)).toBe('not_my_turn');
+    });
+});

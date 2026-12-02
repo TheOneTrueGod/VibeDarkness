@@ -8,6 +8,12 @@ const Z_PROJECTILES = 11;
 
 export class ProjectileRenderer {
     private projectileVisuals: Map<string, Container> = new Map();
+    /**
+     * The radius each visual was drawn at. A projectile can change size after its visual is built
+     * (a station grows it), and the visual may first be built at either size (e.g. ticks ran while
+     * the tab was hidden), so scale from the drawn radius rather than from a fixed flight radius.
+     */
+    private drawnRadii: Map<string, number> = new Map();
 
     constructor(
         private readonly gameContainer: Container,
@@ -32,6 +38,7 @@ export class ProjectileRenderer {
                 visual = getProjectileDef(proj.projectileType).createVisual(proj);
                 visual.zIndex = Z_PROJECTILES;
                 this.projectileVisuals.set(proj.id, visual);
+                this.drawnRadii.set(proj.id, proj.radius);
                 this.gameContainer.addChild(visual);
             }
             visual.x = proj.x;
@@ -41,6 +48,8 @@ export class ProjectileRenderer {
             if (proj.rotationSpeed) {
                 visual.rotation = (proj.rotation * Math.PI) / 180;
             }
+            const drawnRadius = this.drawnRadii.get(proj.id) ?? 0;
+            visual.scale.set(drawnRadius > 0 ? proj.radius / drawnRadius : 1);
         }
 
         const activeProjIds = new Set(projectiles.map((p) => p.id));
@@ -49,6 +58,7 @@ export class ProjectileRenderer {
                 this.gameContainer.removeChild(visual);
                 visual.destroy();
                 this.projectileVisuals.delete(id);
+                this.drawnRadii.delete(id);
             }
         }
     }
@@ -56,5 +66,6 @@ export class ProjectileRenderer {
     destroy(): void {
         for (const visual of this.projectileVisuals.values()) visual.destroy();
         this.projectileVisuals.clear();
+        this.drawnRadii.clear();
     }
 }

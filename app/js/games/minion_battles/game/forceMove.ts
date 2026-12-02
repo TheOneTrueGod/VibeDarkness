@@ -57,6 +57,11 @@ interface ForceMoveOptions {
      * widen or narrow what counts as passable (for example a dash that bores through breakable rock).
      */
     passable?: PassableFn | null;
+    /**
+     * Travel `maxDistance` along the aim even when the aim point is closer. A zero-length aim still
+     * moves nothing. Terrain can still stop the move short.
+     */
+    travelFullDistance?: boolean;
 }
 
 /** Passability probe for a forced/self move, or null when there is no terrain information. */
@@ -102,7 +107,7 @@ export function computeForcedDisplacement(
         return { dx: 0, dy: 0, distance: 0 };
     }
 
-    const desired = Math.min(maxDistance, distToTarget);
+    const desired = options.travelFullDistance ? maxDistance : Math.min(maxDistance, distToTarget);
     const ux = dxTotal / distToTarget;
     const uy = dyTotal / distToTarget;
 
@@ -121,7 +126,10 @@ export function computeForcedDisplacement(
 
     let wallHit = false;
     if (desired < step) {
-        if (passable(towardX, towardY)) {
+        // A full-distance move ends on the ray, not on a closer aim point.
+        const probeX = options.travelFullDistance ? startX + ux * desired : towardX;
+        const probeY = options.travelFullDistance ? startY + uy * desired : towardY;
+        if (passable(probeX, probeY)) {
             safeDistance = desired;
         } else {
             wallHit = true;

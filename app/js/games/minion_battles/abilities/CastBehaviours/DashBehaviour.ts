@@ -19,6 +19,8 @@
  *    lengths"), instead of one fixed `withMaxDistance` number.
  *  - withConstantSpeed(): covers `maxDistance` over the window, so a short dash arrives early and
  *    waits instead of slowing down to fill the window.
+ *  - withTravelFullDistance(): travels the full max distance along the aim, even when the aim
+ *    point is closer. A pick with no direction stays put. Terrain can still stop the dash short.
  *  - addHitbox(..., { maxTargets }): cap on the distinct units one dash may hit.
  *  - withOnEndWithoutHit(cb): called once when the window ends and the hitbox hit nothing (a whiff),
  *    so an ability can follow up where the dash landed (Pounce's Spirit Flurry).
@@ -53,6 +55,9 @@ interface DashHitboxConfig {
 }
 
 interface DashPayload {
+    /** Where the dash began. The targeting preview draws the taken path from here once the caster has moved. */
+    startX: number;
+    startY: number;
     endX: number;
     endY: number;
     totalDistance: number;
@@ -96,6 +101,8 @@ export class DashBehaviour implements CastBehaviour {
     private _canBoreThrough: ((ctx: CastBehaviourSetupContext, tile: TileCoord) => boolean) | null = null;
     /** When true the dash covers `maxDistance` over the window instead of the clamped distance. */
     private _constantSpeed: boolean = false;
+    /** When true a closer aim does not shorten the dash (see {@link withTravelFullDistance}). */
+    private _travelFullDistance: boolean = false;
     private _onPathTile: ((ctx: CastBehaviourTickContext, tile: TileCoord) => void) | null = null;
     withMaxDistance(px: number): this {
         this._maxDistance = px;
@@ -205,6 +212,15 @@ export class DashBehaviour implements CastBehaviour {
     }
 
     /**
+     * Travel the full max distance in the aim direction, even when the aim point is closer than that.
+     * An aim with no direction (a pick on the caster) still stays put. Terrain can still stop the dash short.
+     */
+    withTravelFullDistance(enabled = true): this {
+        this._travelFullDistance = enabled;
+        return this;
+    }
+
+    /**
      * Stop dash movement after the touch hitbox registers its Nth successful hit.
      * The timing window continues to run (for afterimages, effects, etc.) but
      * no further displacement is applied. Existing dashes without this are unaffected.
@@ -250,7 +266,11 @@ export class DashBehaviour implements CastBehaviour {
     onSetup(ctx: CastBehaviourSetupContext): void {
         const target = ctx.target;
         if (target.type !== 'pixel' || !target.position) {
-            ctx.setBehaviourPayload({ endX: ctx.caster.x, endY: ctx.caster.y, totalDistance: 0, afterimage: null, hitIds: null, visitedTiles: [], stopped: false });
+            ctx.setBehaviourPayload({
+                startX: ctx.caster.x, startY: ctx.caster.y,
+                endX: ctx.caster.x, endY: ctx.caster.y,
+                totalDistance: 0, afterimage: null, hitIds: null, visitedTiles: [], stopped: false,
+            });
             return;
         }
 
@@ -262,7 +282,9 @@ export class DashBehaviour implements CastBehaviour {
             ctx.caster.x, ctx.caster.y,
             targetX, targetY,
             maxDistance,
-            this._collisionOptions(ctx),
+            this._travelFullDistance
+                ? { ...this._collisionOptions(ctx), travelFullDistance: true }
+                : this._collisionOptions(ctx),
         );
         const endX = ctx.caster.x + dx;
         const endY = ctx.caster.y + dy;
@@ -280,6 +302,8 @@ export class DashBehaviour implements CastBehaviour {
         }
 
         ctx.setBehaviourPayload({
+            startX: ctx.caster.x,
+            startY: ctx.caster.y,
             endX,
             endY,
             totalDistance,

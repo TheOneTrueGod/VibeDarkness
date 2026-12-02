@@ -1,9 +1,11 @@
 /**
- * Whirling Edge (1705): the returning clockwise loop, one hit per enemy, the four-hit cap, the nudge, the
- * Momentum cost and the spell circle.
+ * Whirling Edge (1705): a straight throw to the aim, a one-second spin there at triple size, the flight
+ * hit and the spin's extra copy of the damage, the Momentum cost and the spell circle.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { registerAbilityForTest } from '../../../abilities/AbilityRegistry';
+import { getDerivedAbilityTooltipLines } from '../../../abilities/abilityTooltipLines';
+import { getWindupMovementMultiplier, SWIFT_KEYWORD_TOOLTIP_LINE, WINDUP_MOVEMENT_MULTIPLIERS } from '../../../abilities/windupMovement';
 import { getSelectTargetDefsFromTimings } from '../../../abilities/targeting';
 import type { GameEngine } from '../../../game/GameEngine';
 import type { Projectile } from '../../../game/projectiles/Projectile';
@@ -20,34 +22,31 @@ import { WIND_WHIRL_PROJECTILE_TYPE } from '../../../game/projectiles/projectile
 import {
     WHIRLING_EDGE_DAMAGE,
     WHIRLING_EDGE_FLIGHT_BEFORE_COMBO,
-    WHIRLING_EDGE_MAX_HITS,
     WHIRLING_EDGE_MOMENTUM_COST,
-    WHIRLING_EDGE_NUDGE_PX,
     WHIRLING_EDGE_RANGE,
     WHIRLING_EDGE_SPELL_CIRCLE_INTENSITY,
+    WHIRLING_EDGE_WINDUP,
+    WHIRLING_EDGE_STATION_RADIUS_SCALE,
 } from '../winddancerConstants';
 import { SpellCircleBehaviour } from '../../../abilities/CastBehaviours/SpellCircleBehaviour';
 import { SPELL_CIRCLE_STYLE_WINDDANCER } from '../../../game/spellCircles/spellCircles';
 import { ResourceId } from '../../../resources/resourceIds';
 import { giveMomentum } from '../winddancerTestHelpers';
 import { WindSlashAbility_1703 } from '../1703_WindSlash/1703Ability';
-import { WHIRLING_EDGE_THROW_LABEL, WhirlingEdgeAbility_1705, WhirlingEdgeCard_1705 } from './1705Ability';
+import {
+    WHIRLING_EDGE_PROJECTILE_RADIUS,
+    WHIRLING_EDGE_THROW_LABEL,
+    WhirlingEdgeAbility_1705,
+    WhirlingEdgeCard_1705,
+} from './1705Ability';
 
 const ID = WhirlingEdgeAbility_1705.id;
 const THROW_FROM = { x: 120, y: 240 };
-/** Aim point: the full range east, so the loop is a circle of radius RANGE / 2 centred between the two. */
+/** Aim point: the full range east. A closer aim is used to check the disc stops at the target. */
 const AIM = { x: THROW_FROM.x + WHIRLING_EDGE_RANGE, y: THROW_FROM.y };
-const CENTER = { x: THROW_FROM.x + WHIRLING_EDGE_RANGE / 2, y: THROW_FROM.y };
-const RADIUS = WHIRLING_EDGE_RANGE / 2;
 const MAX_TICKS = 400;
 
 const px = (x: number, y: number): ResolvedTarget => ({ type: 'pixel', position: { x, y } });
-
-/** A point on the loop, by clockwise-on-screen angle from the centre (0 = east / the aim point, 90 = south). */
-function onLoop(deg: number): { x: number; y: number } {
-    const a = (deg * Math.PI) / 180;
-    return { x: CENTER.x + RADIUS * Math.cos(a), y: CENTER.y + RADIUS * Math.sin(a) };
-}
 
 let engine: GameEngine | null = null;
 
@@ -94,10 +93,18 @@ describe('Whirling Edge (1705)', () => {
         engine = null;
     });
 
-    it('is a swift two-use card with one pick, where to loop through (no slide)', () => {
+    it('is a two-use card with one pick, where to throw (no slide), heavy in the windup and stopped until the combo plane', () => {
         expect(WhirlingEdgeCard_1705.abilityId).toBe(ID);
-        expect(WhirlingEdgeAbility_1705.windupMovement).toBe('swift');
-        const labels = getSelectTargetDefsFromTimings(WhirlingEdgeAbility_1705).map((d) => d.label);
+        const ability = WhirlingEdgeAbility_1705;
+        const throwEnd = WHIRLING_EDGE_WINDUP + WHIRLING_EDGE_FLIGHT_BEFORE_COMBO;
+        expect(ability.windupMovement).toBe('heavy');
+        expect(ability.movementSpans).toEqual([{ preset: 'stopped', from: WHIRLING_EDGE_WINDUP, until: throwEnd }]);
+        expect(getDerivedAbilityTooltipLines(ability)).not.toContain(SWIFT_KEYWORD_TOOLTIP_LINE);
+        expect(getWindupMovementMultiplier(ability, WHIRLING_EDGE_WINDUP / 2)).toBe(WINDUP_MOVEMENT_MULTIPLIERS.heavy);
+        expect(getWindupMovementMultiplier(ability, WHIRLING_EDGE_WINDUP)).toBe(WINDUP_MOVEMENT_MULTIPLIERS.stopped);
+        expect(getWindupMovementMultiplier(ability, throwEnd - 0.01)).toBe(WINDUP_MOVEMENT_MULTIPLIERS.stopped);
+        expect(getWindupMovementMultiplier(ability, throwEnd)).toBe(1);
+        const labels = getSelectTargetDefsFromTimings(ability).map((d) => d.label);
         expect(labels).toEqual([WHIRLING_EDGE_THROW_LABEL]);
     });
 
@@ -123,8 +130,8 @@ describe('Whirling Edge (1705)', () => {
         throwDisc(eng, player);
         run(eng, 5);
         expect(player.activeAbilities.some((a) => a.abilityId === ID)).toBe(true);
-        // Paid 2, then the cast (combo count 1) is above the emptied pool, so it gains 1 back.
-        expect(player.getResource(ResourceId.Momentum)!.current).toBe(1);
+        // Paid its cost, and the cast gives nothing back.
+        expect(player.getResource(ResourceId.Momentum)!.current).toBe(0);
     });
 
     it('lets the disc fly for a short beat before the combo pause', () => {
@@ -155,7 +162,7 @@ describe('Whirling Edge (1705)', () => {
         expect(Math.abs(pausedAt! - spawnedAt! - WHIRLING_EDGE_FLIGHT_BEFORE_COMBO)).toBeLessThan(3 * FIXED_DT);
     });
 
-    it('throws the loop from where the caster stands', () => {
+    it('throws from where the caster stands', () => {
         const { eng, player } = build();
         throwDisc(eng, player);
         let firstSeen: { x: number; y: number } | undefined;
@@ -169,63 +176,62 @@ describe('Whirling Edge (1705)', () => {
         expect(Math.hypot(firstSeen!.x - THROW_FROM.x, firstSeen!.y - THROW_FROM.y)).toBeLessThan(30);
     });
 
-    it('leaves to the left of the throw line and loops clockwise on screen, ending back at the throw point', () => {
+    it('flies straight to the aim, sits there at triple size, then expires', () => {
         const { eng, player } = build();
         throwDisc(eng, player);
         const path: Array<{ x: number; y: number }> = [];
         let thrown: Projectile | undefined;
+        let sat = false;
         for (let i = 0; i < MAX_TICKS; i++) {
             run(eng, 1);
             thrown = thrown ?? disc(eng);
-            if (thrown) path.push({ x: thrown.x, y: thrown.y });
-            if (thrown && !thrown.active) break;
+            if (!thrown) continue;
+            path.push({ x: thrown.x, y: thrown.y });
+            if (thrown.station?.started) {
+                sat = true;
+                expect(Math.hypot(thrown.x - AIM.x, thrown.y - AIM.y)).toBeLessThan(8);
+                expect(thrown.radius).toBeCloseTo(WHIRLING_EDGE_PROJECTILE_RADIUS * WHIRLING_EDGE_STATION_RADIUS_SCALE);
+                break;
+            }
         }
-        expect(thrown).toBeDefined();
-        expect(thrown!.active).toBe(false);
-        // Aiming east, "left" is north (smaller y): the first part of the flight is above the throw line.
-        const quarter = path[Math.floor(path.length * 0.25)];
-        expect(quarter.y).toBeLessThan(THROW_FROM.y - RADIUS * 0.5);
-        // It passes the aim point, then returns along the south side.
-        const nearAim = path.some((p) => Math.hypot(p.x - AIM.x, p.y - AIM.y) < 8);
-        expect(nearAim).toBe(true);
-        const threeQuarter = path[Math.floor(path.length * 0.75)];
-        expect(threeQuarter.y).toBeGreaterThan(THROW_FROM.y + RADIUS * 0.5);
-        // The disc ends close to where it was thrown (a projectile radius short of closing the circle).
-        const end = path[path.length - 1];
-        expect(Math.hypot(end.x - THROW_FROM.x, end.y - THROW_FROM.y)).toBeLessThan(30);
+        expect(sat).toBe(true);
+        for (const p of path) expect(Math.abs(p.y - THROW_FROM.y)).toBeLessThan(4);
+        // It stays for the second, then is gone.
+        run(eng, MAX_TICKS);
+        expect(disc(eng)?.active ?? false).toBe(false);
     });
 
-    it('hits an enemy at the aim point and one on the return leg once each, and nudges them', () => {
+    it('stops at a closer aim instead of flying the whole range', () => {
+        const close = { x: THROW_FROM.x + 70, y: THROW_FROM.y };
         const { eng, player } = build();
-        const atAim = placeTargetDummy(eng, onLoop(0), 'at_aim');
-        const onReturn = placeTargetDummy(eng, onLoop(90), 'on_return');
+        throwDisc(eng, player, close);
+        let satAt: { x: number; y: number } | undefined;
+        for (let i = 0; i < MAX_TICKS && !satAt; i++) {
+            run(eng, 1);
+            const d = disc(eng);
+            if (d?.station?.started) satAt = { x: d.x, y: d.y };
+        }
+        expect(satAt).toBeDefined();
+        expect(Math.hypot(satAt!.x - close.x, satAt!.y - close.y)).toBeLessThan(8);
+        expect(Math.hypot(satAt!.x - AIM.x, satAt!.y - AIM.y)).toBeGreaterThan(40);
+    });
+
+    it('deals its damage on the way, then the same amount again to enemies in the spin', () => {
+        const { eng, player } = build();
+        // On the line, well short of where the disc sits, so the spin cannot reach it.
+        const onPath = placeTargetDummy(eng, { x: THROW_FROM.x + 50, y: THROW_FROM.y }, 'on_path');
+        // Beside the aim: outside the flying disc, inside the tripled spin.
+        const beside = placeTargetDummy(eng, { x: AIM.x, y: AIM.y + 40 }, 'beside');
+        const atAim = placeTargetDummy(eng, AIM, 'at_aim');
+        const pathHp = onPath.hp;
+        const besideHp = beside.hp;
         const aimHp = atAim.hp;
-        const returnHp = onReturn.hp;
-        const aimStart = { x: atAim.x, y: atAim.y };
 
         throwDisc(eng, player);
         run(eng, MAX_TICKS);
 
-        const damage = aimHp - atAim.hp;
-        expect(damage).toBeGreaterThan(0);
-        expect(returnHp - onReturn.hp).toBe(damage);
-        // Hit once each: a second pass or a double hit would at least double the damage.
-        expect(damage).toBeLessThanOrEqual(WHIRLING_EDGE_DAMAGE);
-        expect(Math.hypot(atAim.x - aimStart.x, atAim.y - aimStart.y)).toBeGreaterThan(WHIRLING_EDGE_NUDGE_PX / 2);
-    });
-
-    it('stops after four hits, so a fifth enemy further round the loop is untouched', () => {
-        const { eng, player } = build();
-        // In order of flight (clockwise from the throw point at 180 degrees): 240, 300, 0 (aim), 60, 120.
-        const angles = [240, 300, 0, 60, 120];
-        const dummies = angles.map((deg, i) => placeTargetDummy(eng, onLoop(deg), `loop_${i}`));
-        const startHp = dummies.map((d) => d.hp);
-
-        throwDisc(eng, player);
-        run(eng, MAX_TICKS);
-
-        const hit = dummies.filter((d, i) => d.hp < startHp[i]);
-        expect(hit).toHaveLength(WHIRLING_EDGE_MAX_HITS);
-        expect(dummies[4].hp).toBe(startHp[4]);
+        expect(pathHp - onPath.hp).toBeCloseTo(WHIRLING_EDGE_DAMAGE);
+        expect(besideHp - beside.hp).toBeCloseTo(WHIRLING_EDGE_DAMAGE);
+        expect(aimHp - atAim.hp).toBeCloseTo(WHIRLING_EDGE_DAMAGE * 2);
     });
 });

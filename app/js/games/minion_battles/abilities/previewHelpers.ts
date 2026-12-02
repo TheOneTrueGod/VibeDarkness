@@ -229,6 +229,14 @@ function dimPreviewColor(color: number, factor: number): number {
 const CHARGE_TIMING_INNER_DIM = 0.78;
 
 /**
+ * Edge-to-edge width for a charge telegraph. Hit tests use `capsuleRadius` as the distance from the
+ * path centerline; {@link drawChargeCapsuleTimingTelegraph} takes the full width.
+ */
+export function chargeCapsuleTelegraphWidth(capsuleRadius: number): number {
+    return capsuleRadius * 2;
+}
+
+/**
  * Charge-style capsule telegraph: soft fill, outer border uses the dimmed hue with alpha ramp,
  * inner timing ring is **stroke only**, stretched along the segment from the caster toward the far end as `elapsed` approaches `prefireTime`.
  */
@@ -393,6 +401,7 @@ export function resolveTerrainAwareMovementDisplacement(
     maxDistance: number,
     gameState?: unknown,
     collisionStep: number = 4,
+    travelFullDistance = false,
 ): ForcedDisplacement {
     return computeForcedDisplacement(
         originX,
@@ -400,7 +409,11 @@ export function resolveTerrainAwareMovementDisplacement(
         towardX,
         towardY,
         maxDistance,
-        { terrainManager: getTerrainManagerFromGameState(gameState), step: collisionStep },
+        {
+            terrainManager: getTerrainManagerFromGameState(gameState),
+            step: collisionStep,
+            ...(travelFullDistance ? { travelFullDistance: true } : {}),
+        },
     );
 }
 
@@ -427,6 +440,8 @@ export function drawTerrainAwareMovementLine(
         collisionStep?: number;
         style?: Partial<TerrainAwareMovementLineStyle>;
         endpointRadius?: number;
+        /** Draw the full `maxDistance` along the aim, even when the aim point is closer. */
+        travelFullDistance?: boolean;
     } = {},
 ): ForcedDisplacement & { endX: number; endY: number } {
     const { dx, dy, distance } = resolveTerrainAwareMovementDisplacement(
@@ -437,6 +452,7 @@ export function drawTerrainAwareMovementLine(
         maxDistance,
         options.gameState,
         options.collisionStep ?? 4,
+        options.travelFullDistance ?? false,
     );
     if (distance <= 0) {
         return { dx: 0, dy: 0, distance: 0, endX: originX, endY: originY };
@@ -567,7 +583,7 @@ export function createPixelTargetPreview(maxDistance: number): RenderTargetingPr
 export interface ChargeCapsuleTargetPreviewOptions {
     /** Full dash telegraph length (matches active windup capsule, e.g. radius + baseMaxRange). */
     getDashLength: (caster: Unit) => number;
-    /** Capsule thickness (matches active preview, e.g. radius * capsuleRadiusMultiplier). */
+    /** Edge-to-edge capsule width (matches the active telegraph; twice the hit radius). */
     getCapsuleThickness: (caster: Unit) => number;
     /** Fill/stroke hue; default gray so it reads as aim, not the live telegraph. */
     color?: number;

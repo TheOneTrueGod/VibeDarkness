@@ -15,6 +15,8 @@ import { ALL_RESOURCE_DISPLAY_DEFS } from '../../resources/resourceDisplayDefs';
 
 export type DisabledReasonId =
     | 'not_my_turn'
+    /** The card of the ability being targeted in an ITS preview: locked while its targets are chosen. */
+    | 'selecting_target'
     | 'cannot_afford'
     | 'no_uses_remaining'
     | 'no_pet_source'
@@ -70,6 +72,8 @@ export function getDisabledReasonDisplay(reason: DisabledReason): { title: strin
     switch (reason.reason_id) {
         case 'not_my_turn':
             return { title: 'Not Your Turn', description: 'Wait for your turn to act.' };
+        case 'selecting_target':
+            return { title: 'Selecting a target', description: 'Choose where this ability goes, or Undo to cancel it.' };
         case 'cannot_afford': {
             const name = reason.resourceId ? getResourceDisplayName(reason.resourceId) : 'Resources';
             return {
@@ -129,10 +133,12 @@ export function getAbilityDisabledReason(params: {
      * the rewind: usable now but not there is `unusable_at_rewind`; unusable now but usable there is enabled.
      */
     rewind?: { unit: Unit; abilityName: string } | null;
+    /** This card is the ability being targeted in the active ITS preview (`not_my_turn` reads `selecting_target`). */
+    isTargetingThisAbility?: boolean;
 }): DisabledReason | null {
     const { playerUnit, ability, abilityId, currentUses, isMyTurn, allUnits, engine, conditionalCancelContext, rewind } = params;
 
-    if (!isMyTurn) return { reason_id: 'not_my_turn' };
+    if (!isMyTurn) return { reason_id: params.isTargetingThisAbility ? 'selecting_target' : 'not_my_turn' };
 
     const liveCostReason = (): DisabledReason | null => {
         const affordReason = playerUnit ? getAffordabilityFailReason(playerUnit, ability) : null;

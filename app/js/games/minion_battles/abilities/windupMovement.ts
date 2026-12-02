@@ -24,27 +24,63 @@ export const WINDUP_MOVEMENT_MULTIPLIERS: Readonly<Record<WindupMovementPreset, 
 /** Preset used when an ability does not set `windupMovement`. */
 export const DEFAULT_WINDUP_MOVEMENT: WindupMovementPreset = 'medium';
 
-type WindupMovementDef = Pick<AbilityStatic, 'prefireTime' | 'windupMovement' | 'windupMovementUntil'>;
+/** One stretch of a cast where the caster walks at a preset. `until` is exclusive. */
+export interface WindupMovementSpan {
+    preset: WindupMovementPreset;
+    from: number;
+    until: number;
+}
+
+type WindupMovementDef = Pick<
+    AbilityStatic,
+    'prefireTime' | 'windupMovement' | 'windupMovementFrom' | 'windupMovementUntil' | 'movementSpans'
+>;
 
 /** The ability's preset, falling back to the default. */
 export function resolveWindupMovement(ability: WindupMovementDef): WindupMovementPreset {
     return ability.windupMovement ?? DEFAULT_WINDUP_MOVEMENT;
 }
 
-/** End of the windup window in cast seconds: `windupMovementUntil`, else `prefireTime`, else 0. */
+/** End of the primary windup window in cast seconds: `windupMovementUntil`, else `prefireTime`, else 0. */
 export function getWindupMovementWindowEnd(ability: WindupMovementDef): number {
     return ability.windupMovementUntil ?? ability.prefireTime ?? 0;
 }
 
-/** Speed multiplier from the preset at this cast elapsed time; 1 outside [0, windowEnd). */
-export function getWindupMovementMultiplier(ability: WindupMovementDef, castElapsed: number): number {
-    if (castElapsed < 0 || castElapsed >= getWindupMovementWindowEnd(ability)) return 1;
-    return WINDUP_MOVEMENT_MULTIPLIERS[resolveWindupMovement(ability)];
+/**
+ * The primary window `[windupMovementFrom ?? 0, window end)` plus any `movementSpans`.
+ * A zero-length primary window is omitted, so an ability with no windup adds nothing.
+ */
+export function windupMovementSpans(ability: WindupMovementDef): WindupMovementSpan[] {
+    const from = ability.windupMovementFrom ?? 0;
+    const until = getWindupMovementWindowEnd(ability);
+    const spans: WindupMovementSpan[] = [];
+    if (until > from) spans.push({ preset: resolveWindupMovement(ability), from, until });
+    if (ability.movementSpans) spans.push(...ability.movementSpans);
+    return spans;
 }
 
-/** True when the preset is swift and the window is longer than 0. */
+/** Speed multiplier at this cast elapsed time: the slowest covering span, or 1 when none covers it. */
+export function getWindupMovementMultiplier(ability: WindupMovementDef, castElapsed: number): number {
+    if (castElapsed < 0) return 1;
+    let lowest = 1;
+    for (const span of windupMovementSpans(ability)) {
+        if (castElapsed >= span.from && castElapsed < span.until) {
+            lowest = Math.min(lowest, WINDUP_MOVEMENT_MULTIPLIERS[span.preset]);
+        }
+    }
+    return lowest;
+}
+
+/** True when any movement span is swift and longer than 0. */
 export function isSwiftAbility(ability: WindupMovementDef): boolean {
-    return resolveWindupMovement(ability) === 'swift' && getWindupMovementWindowEnd(ability) > 0;
+    return windupMovementSpans(ability).some((span) => span.preset === 'swift' && span.until > span.from);
+}
+
+/** True when this moment sits inside a swift movement span. */
+export function isSwiftMovementAt(ability: WindupMovementDef, castElapsed: number): boolean {
+    return windupMovementSpans(ability).some(
+        (span) => span.preset === 'swift' && castElapsed >= span.from && castElapsed < span.until,
+    );
 }
 
 /** Tooltip line the Swift keyword card hangs off (see the glossary term in `keywordRegistry.ts`). */

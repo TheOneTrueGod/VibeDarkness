@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import type { Graphics } from 'pixi.js';
 import '../../../abilities/AbilityRegistry';
 import { getProjectileDef } from './index';
 import { defaultProjectileDef } from './defaultProjectileDef';
@@ -36,6 +37,17 @@ describe('wind blade projectile defs', () => {
         proj.velocityY = 100;
         def.updateVisual(visual, proj, 0.1);
         expect(visual.rotation).toBeCloseTo(Math.PI / 2);
+    });
+
+    it('draws the whirl circle at the collision radius', () => {
+        const def = getProjectileDef(WIND_WHIRL_PROJECTILE_TYPE);
+        const radius = 12;
+        const proj = { ...fakeProjectile(100, 0), radius } as Projectile;
+        const visual = def.createVisual(proj);
+        const glow = visual.children[0] as Graphics;
+        const bounds = glow.getLocalBounds();
+        expect(bounds.width).toBeCloseTo(radius * 2);
+        expect(bounds.height).toBeCloseTo(radius * 2);
     });
 
     it('spins the whirl disc over time', () => {

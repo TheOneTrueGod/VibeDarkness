@@ -8,7 +8,7 @@
 
 import type { PassiveBonuses } from '../../../researchTrees/types';
 import type { TargetDef } from './targeting';
-import type { WindupMovementPreset } from './windupMovement';
+import type { WindupMovementPreset, WindupMovementSpan } from './windupMovement';
 import type { ResolvedTarget } from '../game/types';
 import type { ActiveAbility } from '../game/types';
 import type { Unit } from '../game/units/Unit';
@@ -46,6 +46,33 @@ export interface ResourceCost {
     amount: number;
     /** If true, can be used while resource > 0, then pays full amount (may go negative). */
     allowPartialIfPositive?: boolean;
+}
+
+/**
+ * How a combo chain cheapens an ability (`AbilityStatic.comboCostDiscount`). The earlier casts in the
+ * chain ("hits") past the first `startsAfterHits` each take `ratio` off the cost, rounded down:
+ * `{ ratio: 1 }` is -1 per earlier hit, `{ ratio: 0.5 }` is -1 per two, and `startsAfterHits: 2`
+ * ignores the first two hits.
+ */
+export interface ComboCostDiscount {
+    readonly ratio: number;
+    readonly startsAfterHits?: number;
+}
+
+/** Where a cast sits in its combo chain, for combo-dependent costs. */
+export interface ComboCostContext {
+    /** 1 for a fresh cast, 2 for the first follow-up, ... (as `ActiveAbility.comboCount`). */
+    readonly comboCount: number;
+    /** The ability this cast combos out of (the chain's last link); absent on a fresh cast. */
+    readonly previousAbilityId?: string;
+}
+
+/** Cost taken off by `discount` for a cast at `comboCount` in its chain (whole points, never negative). */
+export function comboCostDiscountFor(discount: ComboCostDiscount, comboCount: number): number {
+    const earlierHits = Math.max(0, comboCount - 1);
+    const counted = Math.max(0, earlierHits - (discount.startsAfterHits ?? 0));
+    // The epsilon keeps ratios like 1/3 * 3 from rounding down to the wrong whole number.
+    return Math.max(0, Math.floor(counted * discount.ratio + 1e-9));
 }
 
 /** Possible ability states returned by getAbilityStates. */
@@ -447,6 +474,17 @@ export interface AbilityStatic {
     /** Optional multi-resource costs. If set, this takes precedence over resourceCost. */
     readonly resourceCosts?: ResourceCost[];
     /**
+     * Combo discount: the first resource cost goes down the deeper in a combo chain this ability is cast
+     * (`comboCostDiscountFor`). A fresh cast pays full price.
+     */
+    readonly comboCostDiscount?: ComboCostDiscount;
+    /**
+     * The toll for comboing out of this ability: a follow-up its combo window admits pays this on top of
+     * its own cost (merged into its cost of the same resource). A card the window will not take (the wrong
+     * combo class, or nothing, when `combosInto` is empty) does not.
+     */
+    readonly comboFollowUpCost?: ResourceCost;
+    /**
      * Optional HP cost to cast this ability (deducted manually by the ability's cast behaviour,
      * not by the generic resource-cost pipeline). See `hpCostGate` for how affordability is gated.
      */
@@ -584,6 +622,16 @@ export interface AbilityStatic {
      * Read in `getUnitEffectiveSpeed`; prefer this over a custom `getAbilityStates` penalty.
      */
     readonly windupMovement?: WindupMovementPreset;
+    /**
+     * Cast seconds the primary windup window starts. Omitted = 0, so the preset covers the opening of the
+     * cast. Set this when the lock should begin later (after a slide) and the caster walks freely before it.
+     */
+    readonly windupMovementFrom?: number;
+    /**
+     * Further movement windows after the primary one (a heavy windup, then stopped through the attack).
+     * The slowest window that covers a moment wins. See `windupMovement.ts`.
+     */
+    readonly movementSpans?: readonly WindupMovementSpan[];
     /** Particle aura the caster wears while this ability is active (e.g. breeze lines on a dash). Render-only. */
     readonly activeParticleAura?: BuffParticleAuraDef;
     /**
@@ -970,9 +1018,15 @@ export function spendAbilityCost(unit: Unit, ability: AbilityStatic): boolean {
  * `elapsed` is how far into the cast the interruption happened; if it's at or past the
  * ability's `doNotRefund` cutoff (see `getDoNotRefundCutoffElapsed`), no refund is given.
  */
-export function refundAbilityCost(unit: Unit, ability: AbilityStatic, elapsed: number): void {
+export function refundAbilityCost(
+    unit: Unit,
+    ability: AbilityStatic,
+    elapsed: number,
+    /** The cast being refunded: its combo place prices the refund. Omitted: refunds a fresh cast's cost. */
+    cast?: ComboChainPlace,
+): void {
     if (elapsed >= getDoNotRefundCutoffElapsed(ability, unit)) return;
-    for (const cost of getAbilityResourceCosts(ability, unit)) {
+    for (const cost of getAbilityResourceCosts(ability, unit, cast ? comboCostContextOfCast(cast) : null)) {
         const resource = unit.getResource(cost.resourceId);
         if (resource) resource.add(cost.amount);
     }
@@ -983,7 +1037,72 @@ export function getAbilityTargets(ability: AbilityStatic, caster?: Unit, gameSta
     return ability.getTargets ? ability.getTargets(caster, gameState) : ability.targets;
 }
 
-export function getAbilityResourceCosts(ability: AbilityStatic, unit?: Unit): ResourceCost[] {
+/** The combo fields of a cast (`ActiveAbility`) that price it. */
+export type ComboChainPlace = Pick<ActiveAbility, 'comboCount' | 'comboChainIds'>;
+
+/** The combo place a running (or paused) cast was cast at. */
+export function comboCostContextOfCast(cast: ComboChainPlace): ComboCostContext {
+    const chain = cast.comboChainIds;
+    return {
+        comboCount: cast.comboCount ?? 1,
+        ...(chain && chain.length > 0 ? { previousAbilityId: chain[chain.length - 1] } : {}),
+    };
+}
+
+/**
+ * The combo place of the unit's next cast: a follow-up already chosen (`pendingComboCount`, set by
+ * `OrderManager` once a conditional-cancel pick is made), or the one it would be while a cast is paused at
+ * its combo window (every conditional-cancel follow-up is a combo link). Null: a fresh cast.
+ */
+export function nextCastComboCostContext(unit: Unit): ComboCostContext | null {
+    if (unit.pendingComboCount !== undefined) {
+        const chain = unit.pendingComboChainIds;
+        return {
+            comboCount: unit.pendingComboCount,
+            ...(chain && chain.length > 0 ? { previousAbilityId: chain[chain.length - 1] } : {}),
+        };
+    }
+    // Optional chaining: light test doubles of a Unit may carry no cast list.
+    const paused = unit.activeAbilities?.find((a) => a.conditionalCancelPaused === true);
+    if (!paused) return null;
+    return { comboCount: (paused.comboCount ?? 1) + 1, previousAbilityId: paused.abilityId };
+}
+
+type AbilityCostLookup = (abilityId: string) => Pick<AbilityStatic, 'comboFollowUpCost' | 'combosInto'> | undefined;
+
+/**
+ * Whether a follow-up pays the previous link's combo toll. `combosInto` omitted means the window takes any
+ * ability. A list admits only those combo classes, and an empty list admits none.
+ */
+function comboTollAppliesTo(
+    previous: Pick<AbilityStatic, 'combosInto'> | undefined,
+    candidate: Pick<AbilityStatic, 'comboClass'>,
+): boolean {
+    const into = previous?.combosInto;
+    if (into === undefined) return true;
+    return candidate.comboClass !== undefined && into.includes(candidate.comboClass);
+}
+
+let abilityCostLookup: AbilityCostLookup | null = null;
+
+/** Wired from `AbilityRegistry` (like `setAbilityTagResolver`) so the previous link's combo toll can be read. */
+export function setAbilityCostLookup(lookup: AbilityCostLookup): void {
+    abilityCostLookup = lookup;
+}
+
+/**
+ * The resource costs of casting `ability`: its base cost(s), plus the unit's `resourceCostFlat`, minus its
+ * `comboCostDiscount` at this combo place, plus the previous link's `comboFollowUpCost` when this ability
+ * is one its combo window admits.
+ *
+ * `combo` is the cast's place in a combo chain. Omitted: the unit's next cast (`nextCastComboCostContext`),
+ * which is what affordability, spending and the card's cost pips want. Null: a fresh cast.
+ */
+export function getAbilityResourceCosts(
+    ability: AbilityStatic,
+    unit?: Unit,
+    combo?: ComboCostContext | null,
+): ResourceCost[] {
     const costs = ability.resourceCosts && ability.resourceCosts.length > 0
         ? ability.resourceCosts.map((cost) => ({ ...cost }))
         : ability.resourceCost
@@ -992,6 +1111,19 @@ export function getAbilityResourceCosts(ability: AbilityStatic, unit?: Unit): Re
     const extra = unit?.abilityModifiers?.[ability.id]?.resourceCostFlat ?? 0;
     if (extra !== 0 && costs.length > 0) {
         costs[0] = { ...costs[0], amount: costs[0].amount + extra };
+    }
+    const place = combo === undefined ? (unit ? nextCastComboCostContext(unit) : null) : combo;
+    if (!place) return costs;
+    if (ability.comboCostDiscount && costs.length > 0) {
+        const discount = comboCostDiscountFor(ability.comboCostDiscount, place.comboCount);
+        if (discount > 0) costs[0] = { ...costs[0], amount: Math.max(0, costs[0].amount - discount) };
+    }
+    const previous = place.previousAbilityId ? abilityCostLookup?.(place.previousAbilityId) : undefined;
+    const toll = previous?.comboFollowUpCost;
+    if (toll && toll.amount !== 0 && comboTollAppliesTo(previous, ability)) {
+        const same = costs.findIndex((cost) => cost.resourceId === toll.resourceId);
+        if (same >= 0) costs[same] = { ...costs[same], amount: costs[same].amount + toll.amount };
+        else costs.push({ ...toll });
     }
     return costs;
 }

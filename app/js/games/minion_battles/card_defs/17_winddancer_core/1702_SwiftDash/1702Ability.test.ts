@@ -31,6 +31,9 @@ import {
 } from '../winddancerConstants';
 import { SwiftDashAbility_1702, SwiftDashCard_1702 } from './1702Ability';
 
+/** The DashWings hitbox sizes: the aura's wind lines are blown through the same rectangles. */
+const WING_SIZES = { lengthBodyLengths: SWIFT_DASH_WING_LENGTH_BODY_LENGTHS, widthBodyLengths: SWIFT_DASH_WING_WIDTH_BODY_LENGTHS };
+
 registerAbilityForTest(SwiftDashAbility_1702);
 
 const RADIUS = 15;
@@ -88,7 +91,7 @@ describe('SwiftDashAbility_1702 definition', () => {
         expect(SwiftDashAbility_1702.windupMovement).toBe('swift');
         expect(SwiftDashAbility_1702.maxUses).toBe(SWIFT_DASH_MAX_USES);
         expect(SwiftDashAbility_1702.resourceCost).toEqual({ resourceId: 'movement_points', amount: 1 });
-        expect(SwiftDashAbility_1702.activeParticleAura).toEqual(BUFF_PARTICLE_AURA_PRESETS.breeze());
+        expect(SwiftDashAbility_1702.activeParticleAura).toEqual(BUFF_PARTICLE_AURA_PRESETS.breeze(WING_SIZES));
         expect(getTotalAbilityDuration(SwiftDashAbility_1702)).toBeCloseTo(SWIFT_DASH_DURATION);
 
         const [interval] = SwiftDashAbility_1702.abilityTimings as Array<{
@@ -127,7 +130,7 @@ describe('SwiftDashAbility_1702 in a battle', () => {
 
         tick(eng, 10);
         expect(unitHasIFrames(player, eng.gameTime)).toBe(true);
-        expect(resolveCastParticleAura(player, eng as unknown as EngineContext)).toEqual(BUFF_PARTICLE_AURA_PRESETS.breeze());
+        expect(resolveCastParticleAura(player, eng as unknown as EngineContext)).toEqual(BUFF_PARTICLE_AURA_PRESETS.breeze(WING_SIZES));
 
         tick(eng, Math.ceil(SWIFT_DASH_DURATION * 60) + SETTLE_TICKS);
         const travelled = player.x - START.x;

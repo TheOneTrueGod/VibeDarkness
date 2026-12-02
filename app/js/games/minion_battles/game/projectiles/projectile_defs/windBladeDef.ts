@@ -76,7 +76,9 @@ export const windWhirlDef: IProjectileDef = {
         const root = new Container();
         const r = Math.max(5, proj.radius);
         const glow = new Graphics();
-        glow.circle(0, 0, r * 1.5);
+        // The filled circle is the collision radius. The renderer scales this visual when the
+        // station grows the radius, so the circle stays on the hitbox and the aim preview.
+        glow.circle(0, 0, r);
         glow.fill({ color: EDGE, alpha: 0.14 });
         root.addChild(glow);
 
@@ -84,7 +86,7 @@ export const windWhirlDef: IProjectileDef = {
         const disc = new Graphics();
         for (let i = 0; i < WHIRL_BLADES; i++) {
             const a = (i / WHIRL_BLADES) * Math.PI * 2;
-            const tip = r * 1.1;
+            const tip = r;
             const pts = [
                 Math.cos(a) * tip, Math.sin(a) * tip,
                 Math.cos(a + 0.9) * r * 0.55, Math.sin(a + 0.9) * r * 0.55,

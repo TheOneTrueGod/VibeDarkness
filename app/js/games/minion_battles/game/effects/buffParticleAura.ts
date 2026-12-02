@@ -81,6 +81,21 @@ export interface BuffAuraSpecksSpec {
 export interface BuffAuraBreezeSpec {
     ratePerSec: number;
     style: BreezeLineStyle;
+    /** Extra lines spawned inside two wings beside the unit (shows wind that sweeps units along). */
+    wings?: BuffAuraBreezeWingsSpec;
+}
+
+/**
+ * Two rectangles either side of a moving unit, lined up with its motion: `lengthBodyLengths` long (centred
+ * on the unit) and `widthBodyLengths` wide, each touching the unit's edge. Same shape as the `DashWings`
+ * hitboxes (`dashWingRects`), so passing the same sizes draws the wind exactly where it pushes.
+ */
+export interface BuffAuraBreezeWingsSpec {
+    lengthBodyLengths: number;
+    widthBodyLengths: number;
+    /** Lines per second across both wings. */
+    ratePerSec: number;
+    style: BreezeLineStyle;
 }
 
 /**
@@ -119,10 +134,17 @@ export const BUFF_PARTICLE_AURA_PRESETS = {
         const spec = MOTE_PRESETS.spirit();
         return { color: spec.color, motes: { ratePerSec: 9, spawnRadiusFrac: 0.75, spec } };
     },
-    /** Winddancer breeze lines behind a moving unit (a dash, a slide). */
-    breeze: (): BuffParticleAuraDef => ({
+    /**
+     * Winddancer breeze lines behind a moving unit (a dash, a slide). Pass `wings` (sized like the cast's
+     * `DashWings`) to also blow forward-rushing lines through the wings that sweep enemies along.
+     */
+    breeze: (wings?: Pick<BuffAuraBreezeWingsSpec, 'lengthBodyLengths' | 'widthBodyLengths'>): BuffParticleAuraDef => ({
         color: BREEZE_LINE_PRESETS.winddancer().colors[0]!,
-        breeze: { ratePerSec: 24, style: BREEZE_LINE_PRESETS.winddancer() },
+        breeze: {
+            ratePerSec: 24,
+            style: BREEZE_LINE_PRESETS.winddancer(),
+            ...(wings ? { wings: { ...wings, ratePerSec: 40, style: BREEZE_LINE_PRESETS.windPush() } } : {}),
+        },
     }),
     /** The Swift look: the same lines at about a third of the rate, worn by any unit moving in a Swift windup. */
     swiftBreeze: (): BuffParticleAuraDef => ({
@@ -209,6 +231,7 @@ interface AuraState {
     moteAccum: number;
     speckAccum: number;
     breezeAccum: number;
+    wingAccum: number;
     rng: number;
     /** Frame stamp; states not touched this frame are dropped. */
     seen: number;
@@ -276,7 +299,7 @@ export class BuffRenderEmitterSystem {
             let state = this.states.get(unit.id);
             const last = state ? { x: state.lastX, y: state.lastY } : undefined;
             if (!state) {
-                state = { lastX: unit.x, lastY: unit.y, accum: 0, moteAccum: 0, speckAccum: 0, breezeAccum: 0, rng: hashSeed(unit.id), seen: this.frame };
+                state = { lastX: unit.x, lastY: unit.y, accum: 0, moteAccum: 0, speckAccum: 0, breezeAccum: 0, wingAccum: 0, rng: hashSeed(unit.id), seen: this.frame };
                 this.states.set(unit.id, state);
             }
             state.seen = this.frame;
@@ -365,6 +388,36 @@ export class BuffRenderEmitterSystem {
             emit(createBreezeLine(unit.x - motion.dirX * behind, unit.y - motion.dirY * behind, heading, breeze.style, rand));
         }
         if (state.breezeAccum >= 1) state.breezeAccum = state.breezeAccum % 1;
+        if (breeze.wings) this.emitBreezeWings(unit, breeze.wings, motion, realDt, state, emit);
+    }
+
+    /** Lines at random points inside the two wings (see {@link BuffAuraBreezeWingsSpec}). */
+    private emitBreezeWings(
+        unit: Unit,
+        wings: BuffAuraBreezeWingsSpec,
+        motion: AuraMotion,
+        realDt: number,
+        state: AuraState,
+        emit: (fx: Effect) => void,
+    ): void {
+        state.wingAccum += wings.ratePerSec * realDt;
+        const rand = () => nextRandom(state);
+        const heading = Math.atan2(motion.dirY, motion.dirX);
+        const body = 2 * unit.radius;
+        const length = wings.lengthBodyLengths * body;
+        const width = wings.widthBodyLengths * body;
+        let n = 0;
+        while (state.wingAccum >= 1 && n < MAX_EMITS_PER_FRAME) {
+            state.wingAccum -= 1;
+            n++;
+            const side = rand() < 0.5 ? -1 : 1;
+            const across = side * (unit.radius + width * rand());
+            const along = (rand() - 0.5) * length;
+            const x = unit.x + motion.dirX * along - motion.dirY * across;
+            const y = unit.y + motion.dirY * along + motion.dirX * across;
+            emit(createBreezeLine(x, y, heading, wings.style, rand));
+        }
+        if (state.wingAccum >= 1) state.wingAccum = state.wingAccum % 1;
     }
 
     private spawnOrb(unit: Unit, aura: BuffParticleAuraDef, spec: BuffAuraIdleSpec, state: AuraState): Effect {

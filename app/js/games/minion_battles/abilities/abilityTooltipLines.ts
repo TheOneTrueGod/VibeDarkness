@@ -25,7 +25,9 @@ export function getDerivedAbilityTooltipLines(
         | 'combosInto'
         | 'prefireTime'
         | 'windupMovement'
+        | 'windupMovementFrom'
         | 'windupMovementUntil'
+        | 'movementSpans'
     >,
     gameState?: unknown,
 ): string[] {

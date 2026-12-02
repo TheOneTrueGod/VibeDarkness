@@ -40,7 +40,11 @@ export const SwiftDashAbility_1702 = defineAbility({
     maxUses: SWIFT_DASH_MAX_USES,
     prefireTime: SWIFT_DASH_DURATION,
     windupMovement: 'swift',
-    activeParticleAura: BUFF_PARTICLE_AURA_PRESETS.breeze(),
+    // Wind lines rush forward through the wings, where enemies are swept along.
+    activeParticleAura: BUFF_PARTICLE_AURA_PRESETS.breeze({
+        lengthBodyLengths: SWIFT_DASH_WING_LENGTH_BODY_LENGTHS,
+        widthBodyLengths: SWIFT_DASH_WING_WIDTH_BODY_LENGTHS,
+    }),
     abilityTimings: [
         {
             id: 'iframe',

@@ -28,7 +28,7 @@ import {
     BATTLE_BOTTOM_ROW_PADDING_Y_PX,
     TURN_INDICATOR_GAP_Y_PX,
 } from './battleBottomBarLayout';
-import { abilityHandCardFlags, isModeStripInteractive, type ItsHandPreviewPhase } from './abilityHandCardFlags';
+import { abilityHandCardFlags, isCardForAbility, isModeStripInteractive, type ItsHandPreviewPhase } from './abilityHandCardFlags';
 
 const RECOVERY_CHARGE_TYPES: RecoveryChargeType[] = ['staminaCharge', 'lightCharge', 'energyCharge', 'roundCharge'];
 
@@ -116,6 +116,11 @@ interface RowSlotAbilitiesProps {
     /** Preview is frozen on a parallel-order pause while the poll still says `playing`. */
     itsAtParallelPause?: boolean;
     /**
+     * The ability the local player is in the middle of using (ITS cast, or a cast at a Combo pause).
+     * Its card stays yellow-selected until another card is selected (see `abilityHandCardFlags`).
+     */
+    currentCastAbilityId?: string | null;
+    /**
      * True while the local unit is at a reaction pause (`reactionPending`): the bar shows a Reaction
      * banner and the Reflex cost on each card. Pass is free (labelled by the turn indicator).
      */
@@ -143,6 +148,7 @@ export default function RowSlotAbilities({
     rewindContext = null,
     itsAbilityId = null,
     itsAtParallelPause = false,
+    currentCastAbilityId = null,
     isReactionPause = false,
 }: RowSlotAbilitiesProps) {
     // The Reactions tutorial points at the whole ability bar.
@@ -429,6 +435,10 @@ export default function RowSlotAbilities({
             engine: priorityEngine,
             conditionalCancelContext,
             rewind: rewindContext,
+            isTargetingThisAbility: isCardForAbility(
+                { cardAbilityId: card.abilityId, slotAbilityId: card.slotAbilityId },
+                itsAbilityId,
+            ),
         });
         const isHovered = hoveredCardId === card.abilityId;
         const activeAbilityIds = playerUnit.activeAbilities.map((a) => a.abilityId);
@@ -444,6 +454,7 @@ export default function RowSlotAbilities({
             itsPreviewPhase,
             itsAbilityId,
             atParallelPause: itsAtParallelPause,
+            currentCastAbilityId,
         });
         // Mode config lives on the slot's own ability (it stays put while the shown ability swaps).
         const abilityModes = card.slotAbility.abilityModes;

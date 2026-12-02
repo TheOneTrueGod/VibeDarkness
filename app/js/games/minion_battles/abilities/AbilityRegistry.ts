@@ -5,7 +5,7 @@
  * system can look them up by ID string.
  */
 
-import { setAbilityTagResolver, type AbilityStatic } from './Ability';
+import { setAbilityCostLookup, setAbilityTagResolver, type AbilityStatic } from './Ability';
 import { setCastPriorityAbilityLookup } from '../game/units/castPriority';
 import { ThrowRock } from '../card_defs/0107_ThrowRock/0107Ability';
 import { ThrowChargedRock } from '../card_defs/0108_ThrowChargedRock/0108Ability';
@@ -306,6 +306,7 @@ register(GaleSpinAbility_1704);
 register(WhirlingEdgeAbility_1705);
 
 setAbilityTagResolver((id) => ABILITY_MAP.get(id)?.tags ?? []);
+setAbilityCostLookup((id) => ABILITY_MAP.get(id));
 setCastPriorityAbilityLookup((id) => ABILITY_MAP.get(id));
 
 /** Look up an ability by its ID. */

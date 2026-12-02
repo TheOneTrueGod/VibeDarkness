@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { registerAbilityForTest } from '../../../abilities/AbilityRegistry';
+import { getWindupMovementMultiplier, WINDUP_MOVEMENT_MULTIPLIERS } from '../../../abilities/windupMovement';
 import { getSelectTargetDefsFromTimings } from '../../../abilities/targeting';
 import type { GameEngine } from '../../../game/GameEngine';
 import type { Unit } from '../../../game/units/Unit';
@@ -24,7 +25,7 @@ import {
     WIND_BLADE_SPEED,
     WIND_SLIDE_DURATION,
 } from '../winddancerConstants';
-import { WIND_SLIDE_LABEL, hasCastSlid, windSlidePx } from '../windSlide';
+import { WIND_SLIDE_INTERVAL_ID, WIND_SLIDE_LABEL, hasCastSlid, windSlidePx } from '../windSlide';
 import { WIND_BLADE_THROW_LABEL, WindBladeAbility_1701, clampWindBladeAim, windBladeLaunchAngleDeg } from './1701Ability';
 import { sampleCurve, solveCurveToPoint } from '../../../game/projectiles/projectileCurve';
 
@@ -88,9 +89,28 @@ describe('Wind Blade (1701)', () => {
         engine = null;
     });
 
+    it('walks during the slide and stands still from the end of the slide until the combo plane', () => {
+        const ability = WindBladeAbility_1701;
+        expect(ability.windupMovement).toBe('stopped');
+        expect(ability.windupMovementFrom).toBe(WIND_SLIDE_DURATION);
+        const lockEnd = ability.windupMovementUntil!;
+        expect(lockEnd).toBeGreaterThan(WIND_SLIDE_DURATION);
+        expect(getWindupMovementMultiplier(ability, WIND_SLIDE_DURATION / 2)).toBe(1);
+        expect(getWindupMovementMultiplier(ability, WIND_SLIDE_DURATION)).toBe(WINDUP_MOVEMENT_MULTIPLIERS.stopped);
+        expect(getWindupMovementMultiplier(ability, lockEnd - 0.01)).toBe(WINDUP_MOVEMENT_MULTIPLIERS.stopped);
+        expect(getWindupMovementMultiplier(ability, lockEnd)).toBe(1);
+    });
+
     it('asks where to slide, then where to throw', () => {
         const labels = getSelectTargetDefsFromTimings(WindBladeAbility_1701).map((d) => d.label);
         expect(labels).toEqual([WIND_SLIDE_LABEL, WIND_BLADE_THROW_LABEL]);
+    });
+
+    it('slides its full distance even when the slide pick is closer', () => {
+        const { engine: eng, player } = setup(AIM);
+        cast(eng, player, AIM, { x: START.x + 12, y: START.y });
+        expect(player.x).toBeCloseTo(START.x + windSlidePx(player), 0);
+        expect(player.y).toBeCloseTo(START.y, 0);
     });
 
     it('slides its distance, then both blades meet at the pick from where it stopped', () => {
@@ -155,10 +175,17 @@ describe('Wind Blade (1701)', () => {
         const { engine: eng, player } = setup(AIM);
         expect(hasCastSlid(player, ID, eng)).toBe(false);
         eng.state.orderMgr.applyOrder({ unitId: player.id, abilityId: ID, targets: [px(900, START.y), px(AIM.x, AIM.y)] });
+        const origin = { x: player.x, y: player.y };
         eng.stepSimulationFixedTicks(2);
         expect(hasCastSlid(player, ID, eng)).toBe(false);
         eng.stepSimulationFixedTicks(Math.ceil(WIND_SLIDE_DURATION * 60) + 2);
         expect(hasCastSlid(player, ID, eng)).toBe(true);
+        const slide = player.activeAbilities.find((a) => a.abilityId === ID)?.castBehaviourPayloads?.[`${WIND_SLIDE_INTERVAL_ID}_0`] as
+            { startX: number; startY: number; endX: number; endY: number } | undefined;
+        expect(slide?.startX).toBeCloseTo(origin.x);
+        expect(slide?.startY).toBeCloseTo(origin.y);
+        expect(slide?.endX).toBeCloseTo(player.x);
+        expect(slide?.endY).toBeCloseTo(player.y);
     });
 
     it('nudges an enemy it hits along the flight', () => {

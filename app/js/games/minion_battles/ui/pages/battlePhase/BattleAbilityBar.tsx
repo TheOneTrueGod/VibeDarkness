@@ -16,6 +16,8 @@ import {
 } from '../../../game/interaction/isITSPreviewComplete';
 import { getRewindTargetUnit } from '../../../game/interaction/itsHandView';
 import { useAutoEndTurn } from '../../components/useAutoEndTurn';
+import { isComboWindowTagFilter } from '../../components/comboMeterCount';
+import { getCurrentCastAbilityId } from '../../components/battleUiSlots/abilityHandCardFlags';
 import CornerSlotPlayerStats from '../../components/battleUiSlots/CornerSlotPlayerStats';
 import RowSlotAbilities from '../../components/battleUiSlots/RowSlotAbilities';
 import CornerSlotMiscControls from '../../components/battleUiSlots/CornerSlotMiscControls';
@@ -195,11 +197,22 @@ export function useBattleAbilityBarSlots({
             ? 'End Combo: finish the current ability and stop chaining (Space)'
             : 'End Combo is available at a combo pause',
     };
+    // Combo pause plane: the plaque names the decision the game is waiting on.
+    const atComboPause = endComboEnabled && isComboWindowTagFilter(pausedAbility?.conditionalCancelTagFilter);
     const sideControls: TurnIndicatorSideControls = {
         passAction,
         roundInfo: { roundNumber, progress: roundProgress, isPaused },
         endComboAction,
+        pauseLabel: atComboPause
+            ? { text: 'Combo', title: 'Combo: pick a Combo ability to chain, or End Combo to finish (Space)' }
+            : null,
     };
+    const currentCastAbilityId = canUseOrderUi
+        ? getCurrentCastAbilityId({
+              pausedCastAbilityId: pausedAbility?.abilityId,
+              itsAbilityId: its?.isActive ? its.abilityId : null,
+          })
+        : null;
 
     return {
         bottomLeftCorner: <CornerSlotPlayerStats unit={playerUnit} />,
@@ -229,6 +242,7 @@ export function useBattleAbilityBarSlots({
                 canSwapToAbility={canSwapToAbility}
                 itsAbilityId={its?.isActive ? (its.abilityId ?? null) : null}
                 itsAtParallelPause={engine.waitingForOrders != null}
+                currentCastAbilityId={currentCastAbilityId}
                 isReactionPause={isReactionPause}
             />
         ),

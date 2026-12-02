@@ -9,6 +9,7 @@ import type { ResolvedTarget } from '../../game/types';
 import {
     Projectile,
     type ProjectileHitPolicy,
+    type ProjectileStation,
     type ProjectileTerrainClear,
 } from '../../game/projectiles/Projectile';
 import type { TerrainClearSpec } from '../../game/terrainEffects/terrainClearing';
@@ -116,6 +117,7 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
     } | null = null;
     private hold: { onCancelled?: (ctx: CastBehaviourInterruptContext, projectile: Projectile) => void } | null = null;
     private curve: CurveToAimOptions | null = null;
+    private station: ProjectileStation | null = null;
 
     withSpeed(speed: number): this {
         this.speed = speed;
@@ -188,6 +190,16 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
     /** Hit policy forwarded to the spawned Projectile. Takes precedence over `withPierce`. */
     withHitPolicy(policy: ProjectileHitPolicy): this {
         this.hitPolicy = policy;
+        return this;
+    }
+
+    /**
+     * When the projectile reaches its travel end (the aim, or `withMaxRange` when the aim is farther),
+     * it stays there and pulses damage, then expires. See `ProjectileStation`. The arrival collision
+     * still runs at the flight radius before the stay grows it.
+     */
+    withStation(station: ProjectileStation): this {
+        this.station = station;
         return this;
     }
 
@@ -476,6 +488,7 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
             clearsTerrainEffects: this.terrainClear,
             ...(this.trailColor !== undefined ? { trailColor: this.trailColor } : {}),
             ...(this.hitRule ? { hitRule: this.hitRule } : {}),
+            ...(this.station ? { station: this.station } : {}),
         });
         projectile.radius = this.radius;
         if (ctx.onProjectileHit?.length) {

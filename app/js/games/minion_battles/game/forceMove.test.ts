@@ -37,6 +37,22 @@ describe('computeForcedDisplacement', () => {
         expect(distance).toBe(segmentLength);
     });
 
+    it('travels maxDistance along a closer aim when travelFullDistance is set', () => {
+        const terrainManager = makeGrassManager(20, 20);
+        const maxDistance = 40;
+        const { distance, dx } = computeForcedDisplacement(100, 100, 110, 100, maxDistance, {
+            terrainManager,
+            travelFullDistance: true,
+        });
+        expect(distance).toBeCloseTo(maxDistance);
+        expect(dx).toBeCloseTo(maxDistance);
+    });
+
+    it('stays put when travelFullDistance has no aim direction', () => {
+        const { distance } = computeForcedDisplacement(100, 100, 100, 100, 40, { travelFullDistance: true });
+        expect(distance).toBe(0);
+    });
+
     it('moves the full distance on open ground when it is not a multiple of the probe step', () => {
         const terrainManager = makeGrassManager(20, 20);
         // 7.8 px: one 4 px probe fits, the 3.8 px remainder must not be dropped.

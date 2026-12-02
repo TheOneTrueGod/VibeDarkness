@@ -1,8 +1,8 @@
 /**
- * Wind Blade - the Winddancer's poke. First pick where to slide (the Wind Slide, 1.12 body lengths), then pick
+ * Wind Blade - the Winddancer's poke. First pick a direction and always slide 1.12 body lengths that way, then pick
  * a point and two Crescent blades leave the caster from where it stopped (the second 0.12 s behind the
  * first), one curving out to the left and one to the right, then bending back so both meet at the point.
- * Each passes through the first enemy it hits (Pierce 1) and nudges what it hits along its flight, flies on a little past the point and scatters. The point is
+ * Each passes through the first enemy it hits (Pierce 1) and nudges what it hits along its flight, flies on a little past the point and scatters. After the slide the caster is stopped until the combo plane. The point is
  * clamped to 40..220 px from the caster. The arc opens as the aim comes closer: a far aim gives a long,
  * shallow arc (28 degrees off the line), and only aims inside 70 px open past 90 degrees (up to 135), so the
  * blades start out backwards only at close range (`WIND_BLADE_ANGLE_BY_RANGE`).
@@ -50,6 +50,7 @@ import {
     WIND_BLADE_SPEED,
     WIND_BLADE_WINDUP,
     WIND_SLIDE_DURATION,
+    WINDDANCER_COMBO_FOLLOW_UP_COST,
 } from '../winddancerConstants';
 import { createWindSlideTargetPreview, windSlideInterval, windSlidePx } from '../windSlide';
 import WIND_BLADE_IMAGE from './windBlade.svg?raw';
@@ -191,10 +192,14 @@ export const WindBladeAbility_1701 = defineAbility({
     rechargeTurns: 1,
     maxUses: WIND_BLADE_MAX_USES,
     innateCombo: WIND_BLADE_COMBO,
+    comboFollowUpCost: WINDDANCER_COMBO_FOLLOW_UP_COST,
     comboClass: 'B',
     combosInto: ['A', 'C'],
     prefireTime: WINDUP_END,
-    windupMovement: 'heavy',
+    // Walk during the slide. Stand still from the moment it ends until the combo plane.
+    windupMovement: 'stopped',
+    windupMovementFrom: WIND_SLIDE_DURATION,
+    windupMovementUntil: ACTIVE_END,
     aiSettings: { minRange: WIND_BLADE_MIN_RANGE, maxRange: WIND_BLADE_RANGE },
     targets: [],
     abilityTimings: ABILITY_TIMINGS,

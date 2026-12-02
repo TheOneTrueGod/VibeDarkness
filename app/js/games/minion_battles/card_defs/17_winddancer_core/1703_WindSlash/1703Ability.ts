@@ -1,5 +1,5 @@
 /**
- * Wind Slash - the Winddancer's sword flurry. Pick a point and slide 1.12 body lengths toward it, then pick
+ * Wind Slash - the Winddancer's sword flurry. Pick a direction and always slide 1.12 body lengths that way, then pick
  * any direction and cut a wide Gale arc from where you stopped, striking up to two enemies and nudging them away. The card has a
  * Combo built in (Combo A, combos into B or C), so a Wind Blade or a class C card chains straight off the end,
  * and every other use sweeps the arc the opposite way. It costs no Movement Point: the slide is part of the strike.
@@ -38,6 +38,7 @@ import {
     WIND_SLASH_COMBO,
     WIND_SLASH_DURATION,
     WIND_SLIDE_DURATION,
+    WINDDANCER_COMBO_FOLLOW_UP_COST,
 } from '../winddancerConstants';
 import { WIND_SLIDE_LABEL, createWindSlideTargetPreview, windSlideInterval, windSlidePx } from '../windSlide';
 import WIND_SLASH_IMAGE from './windSlash.svg?raw';
@@ -140,11 +141,13 @@ export const WindSlashAbility_1703 = defineAbility({
     rechargeTurns: 1,
     maxUses: WIND_SLASH_MAX_USES,
     innateCombo: WIND_SLASH_COMBO,
+    comboFollowUpCost: WINDDANCER_COMBO_FOLLOW_UP_COST,
     comboClass: 'A',
     combosInto: ['B', 'C'],
     prefireTime: SLASH_START,
-    // The slide moves the caster itself; stand still for the cut.
+    // The slide moves the caster. Stand still from the moment it ends until the combo plane.
     windupMovement: 'stopped',
+    windupMovementFrom: SLASH_START,
     windupMovementUntil: SLASH_END,
     activeParticleAura: BUFF_PARTICLE_AURA_PRESETS.breeze(),
     targets: [],

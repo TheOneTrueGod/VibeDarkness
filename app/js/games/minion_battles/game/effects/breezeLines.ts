@@ -27,7 +27,7 @@ export interface BreezeLineStyle {
     widthPx: number;
     /** Wall seconds each line lives. */
     lifeSec: number;
-    /** Pixels a line slides back, opposite the heading, over its life. */
+    /** Pixels a line slides back, opposite the heading, over its life. Negative slides it forward. */
     slidePx: number;
     /** Peak opacity (0..1). */
     alpha: number;
@@ -60,6 +60,19 @@ export const BREEZE_LINE_PRESETS = {
         slidePx: 12,
         alpha: 0.85,
         spreadPx: 5,
+    }),
+    /**
+     * Wind pushing things along: shorter-lived lines that rush forward along the heading instead of
+     * falling behind, as on Swift Dash's wings.
+     */
+    windPush: (): BreezeLineStyle => ({
+        colors: windColours(),
+        lengthPx: [8, 16],
+        widthPx: 0.9,
+        lifeSec: 0.3,
+        slidePx: -40,
+        alpha: 0.8,
+        spreadPx: 0,
     }),
     /** The same look, meant to be emitted at a low rate on any unit with Swift movement. */
     swift: (): BreezeLineStyle => ({

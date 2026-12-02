@@ -4,9 +4,9 @@
  *
  *  - Wind Blade: slide, then both curved blades meet at the aim point, so an enemy there is hit twice.
  *  - Swift Dash: an enemy that is mid-cast beside the dash is swept along by a wing and its cast completes.
- *  - Wind Slash: slide, slash, then exactly one chained follow-up (the Combo built into the card).
+ *  - Wind Slash: Slash -> Wind Blade -> Slash through the combo classes; the second Slash ends the chain (built-in Combo 1).
  *  - Gale Spin: three surrounding enemies are hit on each turn of the spin, after the windup, spun clockwise around the caster and stunned.
- *  - Whirling Edge: the disc hits an enemy on the way out and another on the way back.
+ *  - Whirling Edge: the disc flies straight, cuts an enemy on the way, then spins at the aim.
  *  - Loadout: the core alone puts Wind Blade and Wind Slash in the hand and keeps Dodge (Swift Dash is its own node).
  *
  * Wind Slash's follow-up is queued from `onConditionalCancelPause` (see the ability-tests skill).
@@ -45,7 +45,9 @@ import {
     SWIFT_DASH_ABILITY_ID,
     WHIRLING_EDGE_ABILITY_ID,
     WHIRLING_EDGE_DAMAGE,
+    WHIRLING_EDGE_MOMENTUM_COST,
     WHIRLING_EDGE_RANGE,
+    WHIRLING_EDGE_STATION_RADIUS_SCALE,
     WIND_BLADE_ABILITY_ID,
     WIND_BLADE_DAMAGE,
     WIND_BLADE_DURATION,
@@ -56,8 +58,9 @@ import {
 import { WindBladeAbility_1701 } from '../../../card_defs/17_winddancer_core/1701_WindBlade/1701Ability';
 import { windSlidePx } from '../../../card_defs/17_winddancer_core/windSlide';
 import { clockwiseAroundCasterDirection, getKnockbackTierDef, KNOCKBACK_TOTAL_DISPLACEMENT_FACTOR } from '../../../crowdControl/knockbackKeywords';
-import { giveMomentum } from '../../../card_defs/17_winddancer_core/winddancerTestHelpers';
 import { WIND_WHIRL_PROJECTILE_TYPE } from '../../../game/projectiles/projectile_defs/windBladeDef';
+import { WHIRLING_EDGE_PROJECTILE_RADIUS } from '../../../card_defs/17_winddancer_core/1705_WhirlingEdge/1705Ability';
+import { giveMomentum } from '../../../card_defs/17_winddancer_core/winddancerTestHelpers';
 
 const P = TINY_BATTLE_PLAYER_ID;
 
@@ -198,20 +201,23 @@ export const swiftDashWingsScenario: ScenarioDefinition = {
 };
 
 // ---------------------------------------------------------------------------
-// 1703 - Wind Slash: slide, slash, one chained follow-up and no more
+// 1703 - Wind Slash: Slash -> Blade -> Slash, and the second Slash ends the chain
 // ---------------------------------------------------------------------------
 
 const SLASH_START = { x: 120, y: 200 };
 const SLASH_ROW_Y = SLASH_START.y;
-const SLASH_PICK_SLIDE = { x: 500, y: SLASH_ROW_Y };
-const SLASH_PICK_CUT = { x: 700, y: SLASH_ROW_Y };
+const SLASH_PICK_SLIDE = { x: 700, y: SLASH_ROW_Y };
+const SLASH_PICK_CUT = { x: 900, y: SLASH_ROW_Y };
 const SLASH_FIRST_ID = 'winddancer_slash_first';
+const SLASH_BLADE_ID = 'winddancer_slash_blade';
 const SLASH_SECOND_ID = 'winddancer_slash_second';
+/** How far ahead of the Blade's slide end its dummy stands: inside Blade's range, far past a slash's reach. */
+const SLASH_BLADE_AHEAD_PX = 200;
 
 interface SlashProgress {
     pauses: number;
-    followUpCast: boolean;
     firstStart: { x: number; y: number };
+    bladeAim: { x: number; y: number };
 }
 
 const slashProgress = new WeakMap<GameEngine, SlashProgress>();
@@ -228,10 +234,12 @@ function slashProblem(engine: GameEngine): string | null {
     const p = slashProgress.get(engine);
     const player = engine.getLocalPlayerUnit();
     if (!p || !player) return 'scene missing';
-    if (p.pauses === 0) return 'the first cast never opened its Combo window';
-    if (p.pauses > 1) return `the chain went on: ${p.pauses} Combo windows opened, expected exactly 1`;
-    if (damageTaken(engine, SLASH_FIRST_ID) < WIND_SLASH_DAMAGE) return 'the first slash hit nothing';
-    if (damageTaken(engine, SLASH_SECOND_ID) < WIND_SLASH_DAMAGE) return 'the chained follow-up hit nothing';
+    if (p.pauses === 0) return 'the first Slash never opened its Combo window';
+    if (p.pauses === 1) return 'Wind Blade (class B) never opened its own Combo window';
+    if (p.pauses > 2) return `the chain went on: ${p.pauses} Combo windows opened, expected 2 (the second Slash ends it)`;
+    if (damageTaken(engine, SLASH_FIRST_ID) < WIND_SLASH_DAMAGE) return 'the first Slash hit nothing';
+    if (damageTaken(engine, SLASH_BLADE_ID) < WIND_BLADE_DAMAGE) return 'the chained Wind Blade hit nothing';
+    if (damageTaken(engine, SLASH_SECOND_ID) < WIND_SLASH_DAMAGE) return 'the second Slash hit nothing';
     const first = engine.getUnit(SLASH_FIRST_ID);
     if (!first || Math.hypot(first.x - p.firstStart.x, first.y - p.firstStart.y) < 3) return 'the hit enemy was not nudged';
     if (player.activeAbilities.length > 0) return 'the chain has not finished';
@@ -240,20 +248,24 @@ function slashProblem(engine: GameEngine): string | null {
 
 export const windSlashComboScenario: ScenarioDefinition = {
     id: 'winddancer_wind_slash_combo',
-    title: 'Wind Slash (1703): slide, slash, then exactly one chained follow-up (built-in Combo)',
+    title: 'Wind Slash (1703): Slash -> Wind Blade -> Slash, and its built-in Combo 1 ends the chain on the second Slash',
     category: 'ability',
-    maxDurationMs: 6000,
+    maxDurationMs: 8000,
     buildEngine() {
-        const engine = buildTinyBattleEngine({ gridW: 20, gridH: 10, localPlayerId: P, grass: true });
+        const engine = buildTinyBattleEngine({ gridW: 24, gridH: 10, localPlayerId: P, grass: true });
         const player = spawnWinddancer(engine, SLASH_START);
         const slide = windSlidePx(player);
+        // Every cast in the chain slides one slide length along the row first.
         const firstEnd = SLASH_START.x + slide;
-        const secondEnd = firstEnd + slide;
-        // Ahead and just off the slide line: inside the first arc, then behind the second slide's end.
+        const bladeEnd = firstEnd + slide;
+        const secondEnd = bladeEnd + slide;
+        // Ahead and just off the slide line: inside the first arc only.
         const first = placeTargetDummy(engine, { x: firstEnd + 20, y: SLASH_ROW_Y + 45 }, SLASH_FIRST_ID);
-        // Straight ahead of the second slide's end, and out of the first arc's reach.
+        const bladeAim = { x: bladeEnd + SLASH_BLADE_AHEAD_PX, y: SLASH_ROW_Y };
+        placeTargetDummy(engine, bladeAim, SLASH_BLADE_ID);
+        // Straight ahead of the second Slash's slide end, out of the first arc's reach.
         placeTargetDummy(engine, { x: secondEnd + 50, y: SLASH_ROW_Y }, SLASH_SECOND_ID);
-        slashProgress.set(engine, { pauses: 0, followUpCast: false, firstStart: { x: first.x, y: first.y } });
+        slashProgress.set(engine, { pauses: 0, firstStart: { x: first.x, y: first.y }, bladeAim });
         return engine;
     },
     getInitialOrders(engine) {
@@ -267,11 +279,17 @@ export const windSlashComboScenario: ScenarioDefinition = {
         if (!paused) return;
         p.pauses++;
         if (p.pauses === 1) {
-            p.followUpCast = true;
+            // Slash is class A and combos into B or C: follow it with Wind Blade (class B).
+            const aim = pixel(p.bladeAim.x, p.bladeAim.y);
+            engine.state.orderMgr.applyOrder({ unitId: player.id, abilityId: WIND_BLADE_ABILITY_ID, targets: [aim, aim], endTurn: true });
+            return;
+        }
+        if (p.pauses === 2) {
+            // Blade is class B and combos into A: Slash again, its second appearance in the chain.
             engine.state.orderMgr.applyOrder({ ...slashOrder(player.id), endTurn: true });
             return;
         }
-        // A second window means the chain did not end: stop waiting so the run can fail cleanly.
+        // A third window means the chain did not end: stop waiting so the run can fail cleanly.
         engine.state.orderMgr.applyOrder({ unitId: player.id, abilityId: 'wait', targets: [], endTurn: true });
     },
     assertPass(engine) {
@@ -360,21 +378,15 @@ export const galeSpinClearsScenario: ScenarioDefinition = {
 };
 
 // ---------------------------------------------------------------------------
-// 1705 - Whirling Edge: hit on the way out, hit again on the way back
+// 1705 - Whirling Edge: straight throw, a cut on the way, a spin at the aim
 // ---------------------------------------------------------------------------
 
-const LOOP_FROM = { x: 120, y: 240 };
-const LOOP_AIM = { x: LOOP_FROM.x + WHIRLING_EDGE_RANGE, y: LOOP_FROM.y };
-const LOOP_CENTRE = { x: LOOP_FROM.x + WHIRLING_EDGE_RANGE / 2, y: LOOP_FROM.y };
-const LOOP_RADIUS = WHIRLING_EDGE_RANGE / 2;
-const LOOP_OUT_ID = 'winddancer_loop_out';
-const LOOP_BACK_ID = 'winddancer_loop_back';
-
-/** A point on the loop by clockwise-on-screen angle from its centre (0 = the aim point, 90 = south). */
-function onLoop(deg: number): { x: number; y: number } {
-    const a = (deg * Math.PI) / 180;
-    return { x: LOOP_CENTRE.x + LOOP_RADIUS * Math.cos(a), y: LOOP_CENTRE.y + LOOP_RADIUS * Math.sin(a) };
-}
+const EDGE_FROM = { x: 120, y: 240 };
+const EDGE_AIM = { x: EDGE_FROM.x + WHIRLING_EDGE_RANGE, y: EDGE_FROM.y };
+const EDGE_PATH_ID = 'winddancer_edge_path';
+const EDGE_SPIN_ID = 'winddancer_edge_spin';
+/** Beside the aim, outside the flying disc and inside the tripled spin. */
+const EDGE_SPIN_OFFSET = WHIRLING_EDGE_PROJECTILE_RADIUS + 28;
 
 function activeDisc(engine: GameEngine): boolean {
     return engine.projectiles.some((p) => p.active && p.projectileType === WIND_WHIRL_PROJECTILE_TYPE);
@@ -382,43 +394,54 @@ function activeDisc(engine: GameEngine): boolean {
 
 const discSeen = new WeakSet<GameEngine>();
 
-function loopProblem(engine: GameEngine): string | null {
+function edgeProblem(engine: GameEngine): string | null {
     if (!discSeen.has(engine)) return 'the disc has not been thrown';
     if (activeDisc(engine)) return 'the disc is still flying';
-    for (const id of [LOOP_OUT_ID, LOOP_BACK_ID]) {
-        const hurt = damageTaken(engine, id);
-        if (hurt !== WHIRLING_EDGE_DAMAGE) return `${id} took ${hurt} damage, expected exactly ${WHIRLING_EDGE_DAMAGE} (one hit)`;
+    const onPath = damageTaken(engine, EDGE_PATH_ID);
+    const inSpin = damageTaken(engine, EDGE_SPIN_ID);
+    if (Math.abs(onPath - WHIRLING_EDGE_DAMAGE) > 0.05) {
+        return `${EDGE_PATH_ID} took ${onPath} damage, expected ${WHIRLING_EDGE_DAMAGE} from the flight`;
+    }
+    if (Math.abs(inSpin - WHIRLING_EDGE_DAMAGE) > 0.05) {
+        return `${EDGE_SPIN_ID} took ${inSpin} damage, expected ${WHIRLING_EDGE_DAMAGE} from the spin`;
+    }
+    const disc = engine.projectiles.find((p) => p.projectileType === WIND_WHIRL_PROJECTILE_TYPE);
+    if (disc && disc.radius < WHIRLING_EDGE_PROJECTILE_RADIUS * WHIRLING_EDGE_STATION_RADIUS_SCALE - 0.5) {
+        return `the disc radius is ${disc.radius}, expected it to have grown for the spin`;
     }
     return null;
 }
 
 export const whirlingEdgeLoopScenario: ScenarioDefinition = {
     id: 'winddancer_whirling_edge_loop',
-    title: 'Whirling Edge (1705): the disc hits an enemy on the way out and another on the way back, once each',
+    title: 'Whirling Edge (1705): the disc flies straight, cuts once on the way, then spins at the aim',
     category: 'ability',
     maxDurationMs: 5000,
     buildEngine() {
         const engine = buildTinyBattleEngine({ gridW: 16, gridH: 10, localPlayerId: P, grass: true });
-        spawnWinddancer(engine, LOOP_FROM);
-        placeTargetDummy(engine, onLoop(0), LOOP_OUT_ID);
-        placeTargetDummy(engine, onLoop(90), LOOP_BACK_ID);
+        const player = spawnWinddancer(engine, EDGE_FROM);
+        // Momentum starts empty. Whirling Edge spends it, so the scenario has to fill the cost first.
+        giveMomentum(engine, player, WHIRLING_EDGE_MOMENTUM_COST);
+        // On the line, short of the aim, so the spin (which sits at the aim) cannot reach it.
+        placeTargetDummy(engine, { x: EDGE_FROM.x + 50, y: EDGE_FROM.y }, EDGE_PATH_ID);
+        placeTargetDummy(engine, { x: EDGE_AIM.x, y: EDGE_AIM.y + EDGE_SPIN_OFFSET }, EDGE_SPIN_ID);
         return engine;
     },
     getInitialOrders(engine) {
         const me = engine.getLocalPlayerUnit()!.id;
-        // No slide (the pick is the caster's own spot), then loop through the aim.
+        // One pick: throw to the aim. The extra pixel is ignored; the trailing aim is the throw.
         return [{
             unitId: me,
             abilityId: WHIRLING_EDGE_ABILITY_ID,
-            targets: [pixel(LOOP_FROM.x, LOOP_FROM.y), pixel(LOOP_AIM.x, LOOP_AIM.y)],
+            targets: [pixel(EDGE_FROM.x, EDGE_FROM.y), pixel(EDGE_AIM.x, EDGE_AIM.y)],
         }];
     },
     assertPass(engine) {
         if (activeDisc(engine)) discSeen.add(engine);
-        return loopProblem(engine) === null;
+        return edgeProblem(engine) === null;
     },
     failureMessage(engine) {
-        return loopProblem(engine) ?? 'not finished';
+        return edgeProblem(engine) ?? 'not finished';
     },
 };
 

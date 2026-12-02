@@ -8,6 +8,7 @@ import { getAbility } from '../../abilities/AbilityRegistry';
 import { getTotalAbilityDurationForCast } from '../../abilities/abilityTimings';
 import { getActorStepRate } from '../../game/time/actorClock';
 import type { ItsPlayaheadTicks } from './GameTickPill';
+import type { TurnIndicatorPauseLabel } from './TurnIndicator';
 import ITSTimelineFrameStepper from './ITSTimelineFrameStepper';
 import { useAutoEndTurn } from './useAutoEndTurn';
 import {
@@ -138,6 +139,8 @@ export interface ITSTimelineControlsProps {
     }) | null;
     /** Duration of the rewind scrub animation (should match the DOM overlay fade). */
     rewindDurationMs?: number;
+    /** Named pause (e.g. "Combo") shown in place of the frame stepper; the final-move pause takes precedence. */
+    pauseLabel?: TurnIndicatorPauseLabel | null;
 }
 
 function readAbilityTimelineMeta(sessionRef: React.RefObject<BattleSession | null>): {
@@ -184,6 +187,7 @@ export default function ITSTimelineControls({
     rewindToken = null,
     rewindSeed = null,
     rewindDurationMs = DEFAULT_REWIND_SCRUB_MS,
+    pauseLabel = null,
 }: ITSTimelineControlsProps) {
     const [, forceRerender] = useReducer((x: number) => x + 1, 0);
     const highWaterRef = useRef(0);
@@ -328,7 +332,11 @@ export default function ITSTimelineControls({
     });
 
     // Final-move pause: the plaque reads Choose Move (Pass reads Move) instead of the frame stepper.
+    // Other named pauses (e.g. Combo) read their label there too.
     const atFinalMove = sessionRef.current?.interactiveTargeting.isAtFinalMovePause(sessionRef.current.getEngine()) === true;
+    const statusLabel: TurnIndicatorPauseLabel | null = atFinalMove
+        ? { text: 'Choose Move', title: 'Right-click to queue a move, then press Move (Space)' }
+        : pauseLabel;
 
     const undoDisabledRef = useRef(undoDisabled);
     undoDisabledRef.current = undoDisabled;
@@ -373,13 +381,13 @@ export default function ITSTimelineControls({
                 disabled={undoDisabled}
                 onClick={performUndo}
             />
-            {atFinalMove ? (
+            {statusLabel ? (
                 <span
                     className="min-w-0 flex-1 text-center text-sm font-bold uppercase leading-5 tracking-wide text-emerald-300"
                     role="status"
-                    title="Right-click to queue a move, then press Move (Space)"
+                    title={statusLabel.title}
                 >
-                    Choose Move
+                    {statusLabel.text}
                 </span>
             ) : (
                 <ITSTimelineFrameStepper

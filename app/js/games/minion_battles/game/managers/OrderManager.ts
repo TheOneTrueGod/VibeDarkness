@@ -325,7 +325,7 @@ export class OrderManager {
         const cancelledAbility = getAbility(cancelledAbilityId);
         if (cancelledAbility) {
             const elapsed = Math.max(0, getCastElapsed(unit, pausedAbility, this.ctx));
-            refundAbilityCost(unit, cancelledAbility, elapsed);
+            refundAbilityCost(unit, cancelledAbility, elapsed, pausedAbility);
         }
         this.ctx.cancelActiveAbility(unit.id, cancelledAbilityId);
         unit.pendingComboCount = (pausedAbility.comboCount ?? 1) + 1;
@@ -355,7 +355,7 @@ export class OrderManager {
         if (!ability || !reflex || !canUseAbilityNow(unit, ability) || !reflex.spend(1)) return false;
         for (const active of [...unit.activeAbilities]) {
             const cancelled = getAbility(active.abilityId);
-            if (cancelled) refundAbilityCost(unit, cancelled, Math.max(0, getCastElapsed(unit, active, this.ctx)));
+            if (cancelled) refundAbilityCost(unit, cancelled, Math.max(0, getCastElapsed(unit, active, this.ctx)), active);
             this.ctx.cancelActiveAbility(unit.id, active.abilityId);
         }
         unit.clearAbilityNote();

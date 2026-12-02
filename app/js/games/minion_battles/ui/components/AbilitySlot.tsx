@@ -195,6 +195,8 @@ export default function AbilitySlot({
     // logic (unit.getResource(...)), and HP isn't a generic Resource — append it here
     // purely for the card badge, never feed this array back into the economy pipeline.
     const localUnit = getLocalPlayerUnitFromGameState(gameState);
+    // In battle this is the price of casting it now: at a combo window that includes the paused cast's
+    // combo toll and this card's combo discount, so the pips change as the chain grows.
     const costs = getAbilityResourceCosts(ability, localUnit ?? undefined);
     // Battle costs already include the unit's resourceCostFlat. Out of battle (research
     // hover, Prepare) the same flat comes from the research snapshot on gameState.
@@ -209,9 +211,8 @@ export default function AbilitySlot({
     const withHp = ability.hpCost
         ? [...adjustedCosts, { resourceId: 'hp', amount: ability.hpCost }]
         : adjustedCosts;
-    const displayCosts = bagCostFlat !== 0
-        ? withHp.filter((cost) => cost.amount > 0)
-        : withHp;
+    // A cost brought to 0 (research flat, combo discount) draws no badge.
+    const displayCosts = withHp.filter((cost) => cost.amount > 0);
     const useConfig = getAbilityUseConfig(ability.id);
     const recoveryRules = useConfig.recoveries;
     const hasRecovery = recoveryRules.length > 0;

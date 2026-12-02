@@ -53,11 +53,22 @@ export interface TurnIndicatorEndComboAction {
     title: string;
 }
 
+/**
+ * Names the decision the game is paused on (e.g. "Combo" at a combo pause plane). Replaces the
+ * plaque's "Your Turn" text, or the ITS frame stepper while a preview is up.
+ */
+export interface TurnIndicatorPauseLabel {
+    text: string;
+    title: string;
+}
+
 /** Controls flanking the plaque text while it reads Your Turn. */
 export interface TurnIndicatorSideControls {
     passAction: TurnIndicatorPassAction;
     roundInfo: TurnIndicatorRoundInfo;
     endComboAction: TurnIndicatorEndComboAction;
+    /** Set while the local player is at a named pause (see {@link TurnIndicatorPauseLabel}). */
+    pauseLabel?: TurnIndicatorPauseLabel | null;
 }
 
 /** Shared width so the round pill and Pass balance either side of the plaque text. */
@@ -243,9 +254,10 @@ export default function TurnIndicator({
               ? 'bg-gradient-to-r from-amber-400/90 via-amber-400/90 to-transparent'
               : 'bg-gradient-to-r from-border-custom via-border-custom to-transparent';
 
+    const pauseLabel = sideControls?.pauseLabel ?? null;
     const text =
         displayState === 'your_turn'
-            ? 'Your Turn'
+            ? pauseLabel?.text ?? 'Your Turn'
             : displayState === 'ally_turn'
               ? `${displayAllyName}'s Turn`
               : '';
@@ -499,6 +511,7 @@ export default function TurnIndicator({
                                         ${displayState === 'playing' ? 'text-gray-400' : ''}
                                     `}
                                     style={{ opacity: isExpanded && text ? 1 : 0 }}
+                                    title={displayState === 'your_turn' ? pauseLabel?.title : undefined}
                                 >
                                     {text || (isCollapsed ? '' : '—')}
                                 </span>

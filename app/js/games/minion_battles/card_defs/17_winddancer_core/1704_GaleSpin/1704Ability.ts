@@ -46,6 +46,7 @@ import {
     GALE_SPIN_KNOCKBACK_TIER,
     GALE_SPIN_MAX_USES,
     GALE_SPIN_MOMENTUM_COST,
+    WINDDANCER_COMBO_COST_DISCOUNT,
     GALE_SPIN_REACH_PX,
     GALE_SPIN_STUN_SEC,
     GALE_SPIN_SPELL_CIRCLE_INTENSITY,
@@ -120,6 +121,7 @@ export const GaleSpinAbility_1704 = defineAbility({
     name: 'Gale Spin',
     image: GALE_SPIN_IMAGE,
     resourceCost: { resourceId: ResourceId.Momentum, amount: GALE_SPIN_MOMENTUM_COST },
+    comboCostDiscount: WINDDANCER_COMBO_COST_DISCOUNT,
     rechargeTurns: 1,
     maxUses: GALE_SPIN_MAX_USES,
     // A finisher: it can follow a class C link, and nothing follows it (even with research Combo).

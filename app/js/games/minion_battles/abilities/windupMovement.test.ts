@@ -74,6 +74,28 @@ describe('windup movement presets', () => {
         expect(getWindupMovementMultiplier({ prefireTime: 1 }, 0.5)).toBe(WINDUP_MOVEMENT_MULTIPLIERS.medium);
     });
 
+    it('windupMovementFrom starts the lock later, and movementSpans add another window', () => {
+        const afterSlide = {
+            prefireTime: 0.5,
+            windupMovement: 'stopped' as const,
+            windupMovementFrom: 0.3,
+            windupMovementUntil: 0.8,
+        };
+        expect(getWindupMovementMultiplier(afterSlide, 0.1)).toBe(1);
+        expect(getWindupMovementMultiplier(afterSlide, 0.3)).toBe(0);
+        expect(getWindupMovementMultiplier(afterSlide, 0.8)).toBe(1);
+
+        const heavyThenStopped = {
+            prefireTime: 0.5,
+            windupMovement: 'heavy' as const,
+            movementSpans: [{ preset: 'stopped' as const, from: 0.5, until: 0.9 }],
+        };
+        expect(getWindupMovementMultiplier(heavyThenStopped, 0.2)).toBe(WINDUP_MOVEMENT_MULTIPLIERS.heavy);
+        expect(getWindupMovementMultiplier(heavyThenStopped, 0.5)).toBe(0);
+        expect(getWindupMovementMultiplier(heavyThenStopped, 0.9)).toBe(1);
+        expect(isSwiftAbility(heavyThenStopped)).toBe(false);
+    });
+
     it('windupMovementUntil overrides prefireTime as the window end', () => {
         const ability = { prefireTime: 1, windupMovement: 'stopped' as const, windupMovementUntil: 2 };
         expect(getWindupMovementMultiplier(ability, 1.5)).toBe(0);

@@ -2,11 +2,29 @@
  * Winddancer core numbers and ids (plan `docs/plans/done/winddancer-core.md`). All starting values; tune here.
  */
 
+import type { ComboCostDiscount, ResourceCost } from '../../abilities/Ability';
+import { ResourceId } from '../../resources/resourceIds';
+
 export const WIND_BLADE_ABILITY_ID = '1701';
 export const SWIFT_DASH_ABILITY_ID = '1702';
 export const WIND_SLASH_ABILITY_ID = '1703';
 export const GALE_SPIN_ABILITY_ID = '1704';
 export const WHIRLING_EDGE_ABILITY_ID = '1705';
+
+// Momentum costs
+/** Momentum paid to combo out of Wind Blade, Wind Slash or Whirling Edge (on top of the follow-up's own cost). */
+export const WINDDANCER_COMBO_FOLLOW_UP_MOMENTUM = 1;
+/**
+ * How a combo cheapens Whirling Edge and Gale Spin (`ComboCostDiscount`): `ratio` Momentum off per earlier
+ * hit in the chain, rounded down, counting only hits after the first `startsAfterHits`. `{ ratio: 0.5 }`
+ * would be -1 per two hits; `startsAfterHits: 2` would start the discount from the third hit.
+ */
+export const WINDDANCER_COMBO_COST_DISCOUNT: ComboCostDiscount = { ratio: 1, startsAfterHits: 0 };
+/** The combo toll as a card's `comboFollowUpCost`. */
+export const WINDDANCER_COMBO_FOLLOW_UP_COST: ResourceCost = {
+    resourceId: ResourceId.Momentum,
+    amount: WINDDANCER_COMBO_FOLLOW_UP_MOMENTUM,
+};
 
 // Wind Slide: the short slide that opens Wind Blade and Wind Slash (`windSlide.ts`)
 export const WIND_SLIDE_BODY_LENGTHS = 1.12;
@@ -16,7 +34,7 @@ export const WIND_SLIDE_DURATION = 0.288;
 export const WIND_BLADE_MAX_USES = 3;
 /** `{Combo 1}`: Wind Blade can appear once in a combo chain and keep it going. */
 export const WIND_BLADE_COMBO = 1;
-export const WIND_BLADE_DAMAGE = 5;
+export const WIND_BLADE_DAMAGE = 3;
 export const WIND_BLADE_NUDGE_PX = 6;
 /** Enemies each blade passes through before it stops (`{Pierce 1}`: two hits per blade). */
 export const WIND_BLADE_PIERCE = 1;
@@ -42,7 +60,7 @@ export const WIND_BLADE_OVERSHOOT_PX = 30;
 export const WIND_BLADE_WINDUP = 0.25;
 export const WIND_BLADE_SECOND_DELAY = 0.12;
 /** The throw on its own, from its startup to the end of its cooldown (the slide comes before it). */
-export const WIND_BLADE_THROW_DURATION = 0.75;
+export const WIND_BLADE_THROW_DURATION = 1.5;
 /** The whole cast: slide, then throw. */
 export const WIND_BLADE_DURATION = WIND_SLIDE_DURATION + WIND_BLADE_THROW_DURATION;
 
@@ -61,16 +79,16 @@ export const SWIFT_DASH_WING_SLIDE_FRACTION = 0.75;
 export const WIND_SLASH_MAX_USES = 4;
 export const WIND_SLASH_REACH_PX = 46;
 export const WIND_SLASH_SWEEP_DEG = 150;
-export const WIND_SLASH_DAMAGE = 8;
+export const WIND_SLASH_DAMAGE = 4;
 export const WIND_SLASH_NUDGE_PX = 6;
 /** Distinct enemies one slash can hit. */
 export const WIND_SLASH_MAX_TARGETS = 2;
 export const WIND_SLASH_COMBO = 1;
-export const WIND_SLASH_DURATION = 0.6;
+export const WIND_SLASH_DURATION = 1.35;
 
 // Gale Spin
 export const GALE_SPIN_MAX_USES = 1;
-/** Momentum spent to cast Gale Spin. */
+/** Momentum spent to cast Gale Spin outside a combo (a combo takes {@link WINDDANCER_COMBO_COST_DISCOUNT} off). */
 export const GALE_SPIN_MOMENTUM_COST = 3;
 export const GALE_SPIN_WINDUP = 0.7;
 export const GALE_SPIN_REACH_PX = 48;
@@ -93,19 +111,31 @@ export const GALE_SPIN_SPELL_CIRCLE_INTENSITY = 0.35;
 
 // Whirling Edge
 export const WHIRLING_EDGE_MAX_USES = 2;
-/** Momentum spent to cast Whirling Edge. */
+/** Momentum spent to cast Whirling Edge outside a combo (a combo takes {@link WINDDANCER_COMBO_COST_DISCOUNT} off). */
 export const WHIRLING_EDGE_MOMENTUM_COST = 2;
 export const WHIRLING_EDGE_COMBO = 1;
 /** The light Eye of the storm under the windup (below Gale Spin's). */
 export const WHIRLING_EDGE_SPELL_CIRCLE_INTENSITY = 0.2;
 export const WHIRLING_EDGE_RANGE = 160;
 export const WHIRLING_EDGE_SPEED = 360;
-export const WHIRLING_EDGE_DAMAGE = 8;
+export const WHIRLING_EDGE_DAMAGE = 5;
 export const WHIRLING_EDGE_NUDGE_PX = 8;
-export const WHIRLING_EDGE_MAX_HITS = 4;
-export const WHIRLING_EDGE_WINDUP = 0.3;
+/**
+ * Enemies the flying blade can damage on the way. High enough that a straight throw reaches its
+ * aim and stations there; past this it still flies, it just stops cutting (`overflow: 'passThrough'`).
+ */
+export const WHIRLING_EDGE_FLIGHT_HITS = 24;
+/** Seconds the blade sits and spins once it reaches the aim (or max range). */
+export const WHIRLING_EDGE_STATION_SEC = 1;
+/** Seconds between station pulses. Four of these fill {@link WHIRLING_EDGE_STATION_SEC}. */
+export const WHIRLING_EDGE_STATION_PULSE_SEC = 0.25;
+/** Share of {@link WHIRLING_EDGE_DAMAGE} each station pulse deals. Four pulses add up to one more copy. */
+export const WHIRLING_EDGE_STATION_DAMAGE_FRACTION = 0.25;
+/** Collision and drawn size while the blade is sitting, relative to its flight radius. */
+export const WHIRLING_EDGE_STATION_RADIUS_SCALE = 3;
+export const WHIRLING_EDGE_WINDUP = 0.5;
 /** Seconds the disc flies after it is created, before the combo pause. */
-export const WHIRLING_EDGE_FLIGHT_BEFORE_COMBO = 0.2;
+export const WHIRLING_EDGE_FLIGHT_BEFORE_COMBO = 0.25;
 
 /** Body length = the unit's diameter. */
 export function bodyLengthPx(unit: { radius: number }): number {

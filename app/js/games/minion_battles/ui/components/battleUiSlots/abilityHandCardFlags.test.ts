@@ -102,6 +102,36 @@ describe('abilityHandCardFlags', () => {
             isActive: false,
         });
     });
+
+    it('keeps the current cast yellow at a pause plane when no card is selected', () => {
+        expect(abilityHandCardFlags({
+            ...BASE,
+            itsPreviewPhase: 'paused',
+            selectedCardIndex: null,
+            currentCastAbilityId: 'swing',
+        })).toEqual({ isSelected: true, isActive: false });
+    });
+
+    it('keeps a combo-paused cast yellow outside ITS until another card is selected', () => {
+        const combo = {
+            ...BASE,
+            isMyTurn: true,
+            itsPreviewPhase: 'inactive' as const,
+            itsAbilityId: null,
+            currentCastAbilityId: 'swing',
+        };
+        expect(abilityHandCardFlags({ ...combo, selectedCardIndex: null })).toEqual({ isSelected: true, isActive: false });
+        expect(abilityHandCardFlags({ ...combo, selectedCardIndex: 0 })).toEqual({ isSelected: false, isActive: false });
+    });
+
+    it('keeps the playahead green ahead of the current-cast yellow', () => {
+        expect(abilityHandCardFlags({
+            ...BASE,
+            itsPreviewPhase: 'playing',
+            selectedCardIndex: null,
+            currentCastAbilityId: 'swing',
+        })).toEqual({ isSelected: false, isActive: true });
+    });
 });
 
 describe('isModeStripInteractive', () => {

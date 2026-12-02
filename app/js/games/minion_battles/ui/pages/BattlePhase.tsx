@@ -558,6 +558,7 @@ export default function BattlePhase({
                             rewindToken={rewindOverlay?.token ?? null}
                             rewindSeed={rewindSeed}
                             rewindDurationMs={rewindOverlay?.fadeMs}
+                            pauseLabel={sideControls.pauseLabel}
                         />
                     )
                     : null

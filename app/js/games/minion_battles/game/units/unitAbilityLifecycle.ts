@@ -218,7 +218,7 @@ export function interruptUnitAbilities(unit: Unit, engine: EngineContext): void 
             continue;
         }
 
-        refundAbilityCost(unit, ability, elapsed);
+        refundAbilityCost(unit, ability, elapsed, active);
         fireCastEndEarly(unit, active, ability, engine, 'interrupted', 'cancelled');
         cleanupCastBehavioursForAbility(unit, active, engine);
     }
@@ -273,7 +273,7 @@ export function fizzleUnitActiveAbility(unit: Unit, active: ActiveAbility, engin
         skipActiveAbilityToCooldown(unit, active, ability, engine);
         return;
     }
-    refundAbilityCost(unit, ability, elapsed);
+    refundAbilityCost(unit, ability, elapsed, active);
     fireCastEndEarly(unit, active, ability, engine, 'fizzled', 'cancelled');
     cleanupCastBehavioursForAbility(unit, active, engine);
     const idx = unit.activeAbilities.indexOf(active);

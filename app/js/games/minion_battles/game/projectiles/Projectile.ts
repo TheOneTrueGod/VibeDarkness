@@ -66,6 +66,31 @@ export interface ProjectileHolder {
  */
 export type ProjectileOverflowPolicy = 'stop' | 'passThrough' | 'knockbackOnly';
 
+/**
+ * After a projectile reaches its travel end, it stays put and pulses damage, then expires.
+ * The first pulse is the moment it arrives. Later pulses are `pulseIntervalSec` apart.
+ * `durationSec / pulseIntervalSec` pulses of `damageFraction` should add up to one extra copy of its damage.
+ * Collision radius grows by `radiusScale` for the whole stay (the renderer scales the visual to match).
+ * Serialized, so a checkpoint mid-stay resumes the same pulses.
+ */
+export interface ProjectileStation {
+    durationSec: number;
+    pulseIntervalSec: number;
+    /** Fraction of the projectile's (modified) damage dealt on each pulse. */
+    damageFraction: number;
+    /** Collision and drawn size while stationed, relative to the radius it flew with. */
+    radiusScale: number;
+}
+
+/** {@link ProjectileStation} plus the time already spent sitting. */
+interface ProjectileStationState extends ProjectileStation {
+    elapsed: number;
+    pulses: number;
+    started: boolean;
+    /** Radius before {@link ProjectileStation.radiusScale} was applied. 0 until the stay begins. */
+    baseRadius: number;
+}
+
 /** How a projectile hits: how many units take damage, what happens after, and the hit knockback. */
 export interface ProjectileHitPolicy {
     /** Units that take damage before overflow applies. */
@@ -311,6 +336,15 @@ export class Projectile extends GameObject {
     /** Who this projectile may hit. Absent = `hostile` (units on a team hostile to the source). Serialized when set. */
     hitRule?: HitRule;
 
+    /**
+     * Stay at the end of the flight and pulse damage before expiring. Null when the projectile
+     * expires on arrival, as usual. See {@link ProjectileStation}.
+     */
+    station: ProjectileStationState | null = null;
+
+    /** Set for one step when a station's duration has elapsed, so `finishRangeExpiry` can expire it. */
+    private stationFinished = false;
+
     constructor(config: {
         id?: string;
         x: number;
@@ -367,6 +401,8 @@ export class Projectile extends GameObject {
         trailColor?: number;
         /** See {@link Projectile.hitRule}. */
         hitRule?: HitRule;
+        /** See {@link Projectile.station}. */
+        station?: ProjectileStation;
     }) {
         super(config.id ?? generateGameObjectId('proj'), config.x, config.y);
         this.velocityX = config.velocityX;
@@ -404,6 +440,18 @@ export class Projectile extends GameObject {
         if (config.trailRadius != null) this.trailRadius = config.trailRadius;
         if (config.trailTaper) this.trailTaper = true;
         if (config.trailColor != null) this.trailColor = config.trailColor;
+        if (config.station) {
+            this.station = {
+                durationSec: config.station.durationSec,
+                pulseIntervalSec: config.station.pulseIntervalSec,
+                damageFraction: config.station.damageFraction,
+                radiusScale: config.station.radiusScale,
+                elapsed: 0,
+                pulses: 0,
+                started: false,
+                baseRadius: 0,
+            };
+        }
     }
 
     /** True while the launching cast still holds this projectile (before release). */
@@ -550,11 +598,26 @@ export class Projectile extends GameObject {
         if (!opts?.deferRangeExpiry) this.finishRangeExpiry(engine);
     }
 
-    /** Expire a projectile whose last move reached `maxDistance` (if nothing it hit already ended it). */
+    /**
+     * Expire a projectile whose last move reached `maxDistance` (if nothing it hit already ended it).
+     * A station stays instead: the arrival collision has already run at the flight radius, then the
+     * stay begins and its first pulse uses the grown radius.
+     */
     private finishRangeExpiry(engine: unknown): void {
+        if (this.stationFinished) {
+            this.stationFinished = false;
+            if (!this.active) return;
+            this.triggerExpireEffect(engine);
+            this.active = false;
+            return;
+        }
         if (!this.reachedMaxDistance) return;
         this.reachedMaxDistance = false;
         if (!this.active) return;
+        if (this.station && !this.station.started) {
+            this.beginStation(engine);
+            return;
+        }
         this.triggerExpireEffect(engine);
         this.active = false;
     }
@@ -564,6 +627,11 @@ export class Projectile extends GameObject {
 
         if (this.heldBy) {
             this.updateHeld(dt, engine);
+            return;
+        }
+
+        if (this.station?.started) {
+            this.dwellInStation(dt, engine);
             return;
         }
 
@@ -806,6 +874,9 @@ export class Projectile extends GameObject {
     checkCollision(units: Unit[], eventBus: EventBus, gameTime: number, engine?: unknown): Unit | null {
         if (!this.active) return null;
         if (this.heldBy) return null;
+        // A station's pulses own the damage. The flight collision already ran, at the small radius,
+        // on the tick the stay began.
+        if (this.station?.started) return null;
         if (this.passThroughEnemies) return null;
 
         const maxHits = this.hitPolicy.damagingHits;
@@ -1118,6 +1189,7 @@ export class Projectile extends GameObject {
             ...(this.trailTaper ? { trailTaper: true } : {}),
             ...(this.trailColor != null ? { trailColor: this.trailColor } : {}),
             ...(this.hitRule ? { hitRule: cloneHitRule(this.hitRule) } : {}),
+            ...(this.station ? { station: { ...this.station } } : {}),
         };
     }
 
@@ -1180,7 +1252,134 @@ export class Projectile extends GameObject {
         if (typeof data.trailColor === 'number') proj.trailColor = data.trailColor;
         const hitRule = parseHitRuleFromJSON(data.hitRule);
         if (hitRule) proj.hitRule = hitRule;
+        const station = data.station as ProjectileStationState | undefined;
+        if (station && typeof station.durationSec === 'number') {
+            proj.station = {
+                durationSec: station.durationSec,
+                pulseIntervalSec: station.pulseIntervalSec,
+                damageFraction: station.damageFraction,
+                radiusScale: station.radiusScale,
+                elapsed: station.elapsed ?? 0,
+                pulses: station.pulses ?? 0,
+                started: station.started === true,
+                baseRadius: station.baseRadius ?? 0,
+            };
+        }
         return proj;
+    }
+
+    /** Grow to the station size and deal the arrival pulse. Heading (velocity) is kept for nudges. */
+    private beginStation(engine: unknown): void {
+        const station = this.station;
+        if (!station || station.started) return;
+        station.started = true;
+        station.baseRadius = this.radius;
+        station.elapsed = 0;
+        station.pulses = 0;
+        this.radius = station.baseRadius * station.radiusScale;
+        this.runStationPulses(engine);
+    }
+
+    /** Sit still. Local time still advances, so haste and hitstop scale the stay with the flight. */
+    private dwellInStation(dt: number, engine: unknown): void {
+        const station = this.station;
+        if (!station) return;
+        station.elapsed += dt;
+        this.runStationPulses(engine);
+        if (station.elapsed + 1e-6 >= station.durationSec) this.stationFinished = true;
+    }
+
+    /** Fire every pulse whose quarter (or whatever the interval is) has come due, including the one at elapsed 0. */
+    private runStationPulses(engine: unknown): void {
+        const station = this.station;
+        if (!station?.started || station.pulseIntervalSec <= 0) return;
+        const maxPulses = Math.round(station.durationSec / station.pulseIntervalSec);
+        while (
+            station.pulses < maxPulses
+            && station.elapsed + 1e-4 >= station.pulses * station.pulseIntervalSec
+        ) {
+            this.dealStationPulse(engine, station.damageFraction);
+            station.pulses++;
+        }
+    }
+
+    /**
+     * One pulse: every enemy overlapping the (already grown) radius takes `damageFraction` of the
+     * projectile's damage. Separate from the flight's hit-once list, so an enemy the blade already
+     * cut still takes the stay. A block on one enemy does not end the stay.
+     * No hitstop here: the pulses are a cadence, and freezing the projectile would bunch them.
+     */
+    private dealStationPulse(engine: unknown, damageFraction: number): void {
+        const eng = engine as {
+            units?: Unit[];
+            eventBus?: EventBus;
+            gameTime?: number;
+            getUnit?: (id: string) => Unit | undefined;
+        } | null;
+        const units = eng?.units;
+        const eventBus = eng?.eventBus;
+        if (!units || !eventBus) return;
+        const gameTime = eng?.gameTime ?? 0;
+        const sourceUnit = eng?.getUnit?.(this.sourceUnitId);
+        const sourceAbility = getAbility(this.sourceAbilityId);
+        const full = getModifiedAbilityDamage(sourceUnit, this.damage, sourceAbility?.damageModifierMultiplier);
+        const amount = full * damageFraction;
+        if (amount <= 0) return;
+
+        const hit: Unit[] = [];
+        for (const unit of units) {
+            if (!unit.isAlive() || unit.isUntargetable()) continue;
+            if (!canHit(this.hitRule, this.sourceTeamId, unit)) continue;
+            if (unit.hasIFrames(gameTime)) continue;
+            const dist = Math.hypot(unit.x - this.x, unit.y - this.y);
+            if (dist > this.radius + unit.radius) continue;
+            hit.push(unit);
+        }
+        hit.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+        for (const unit of hit) {
+            if (unit.activeAbilities && canAttackBeBlocked(unit, this.x, this.y, gameTime)) {
+                const block = getBlockingArcForUnit(unit, gameTime);
+                if (block) {
+                    executeBlock(
+                        engine,
+                        unit,
+                        {
+                            type: 'projectile',
+                            projectile: this,
+                            sourceUnitId: this.sourceUnitId,
+                            attackSourceX: this.x,
+                            attackSourceY: this.y,
+                        },
+                        this.sourceAbilityId,
+                        block,
+                    );
+                    continue;
+                }
+            }
+            unit.takeDamage(amount, this.sourceUnitId, eventBus, attackInjuryOptions(sourceAbility));
+            triggerAbilityEventFromAttack({
+                engine: engine as {
+                    gameTime: number;
+                    roundNumber: number;
+                    getUnit(id: string): Unit | undefined;
+                    generateRandomInteger(min: number, max: number): number;
+                    eventBus: EventBus;
+                    getPlayerResearchNodes?: (playerId: string, treeId: string) => string[];
+                    interruptUnitAndRefundAbilities?: (unit: Unit) => void;
+                },
+                attackingAbilityId: this.sourceAbilityId,
+                sourceUnitId: this.sourceUnitId,
+                eventType: AbilityEventType.ON_ATTACK_HIT,
+                hitResult: 'hit',
+                primaryTarget: unit,
+            });
+            eventBus.emit('projectile_hit', {
+                projectileId: this.id,
+                targetUnitId: unit.id,
+                damage: amount,
+            });
+        }
     }
 
     private triggerExpireEffect(engine: unknown, hitUnitId?: string): void {
