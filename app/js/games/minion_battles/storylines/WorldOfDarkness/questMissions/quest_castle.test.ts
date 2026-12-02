@@ -20,7 +20,7 @@ import { registerWorldOfDarknessSegments } from '../registerSegments';
 import {
     WOD_FORAGE_THE_GARDEN_BANK,
     WOD_FORAGE_THE_GARDEN_BANK_ID,
-    WOD_POST_CORE_QUEST_BANK,
+    WOD_POST_CORE_QUEST_BANK_2,
     WorldOfDarknessStoryline,
 } from '../WorldOfDarkness';
 import { castleMapPosition } from '../chapter3Map';
@@ -182,7 +182,7 @@ describe('chapter 3 scavenging quests', () => {
         }
         for (const quest of [FORAGE_THE_GARDEN]) {
             expect(quest.tags).toEqual([LOCATION_CASTLE_TAG]);
-            expect(bankAcceptsQuest(WOD_POST_CORE_QUEST_BANK, quest), quest.id).toBe(false);
+            expect(bankAcceptsQuest(WOD_POST_CORE_QUEST_BANK_2, quest), quest.id).toBe(false);
         }
     });
 

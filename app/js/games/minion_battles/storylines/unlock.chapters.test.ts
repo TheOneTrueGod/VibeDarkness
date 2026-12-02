@@ -15,7 +15,6 @@ import {
 import { BunkerAtTheEndStoryline } from './BunkerAtTheEnd/BunkerAtTheEnd';
 import {
     WOD_SWARMLING_SOURCE_BANK_ID,
-    WOD_POST_CORE_QUEST_BANK_ID,
     WOD_POST_CORE_QUEST_BANK_2_ID,
     WOD_POST_CORE_QUEST_BANK_3_ID,
     WOD_SOUTH_GATE_SWARM_BANK_ID,
@@ -144,20 +143,20 @@ describe('getUnlockedMissionIds — chapter gating', () => {
             placement: 'bank',
             bankId: WOD_POST_CORE_QUEST_BANK_3_ID,
         });
-        const bank2Done = [bankVictory('a'), bankVictory('b'), bankVictory('c')];
+        const bankDone = [bankVictory('a'), bankVictory('b')];
         expect(
-            getUnlockedMissionIds(WorldOfDarknessStoryline, THROUGH_CORE_AWAKENING, bank2Done.slice(0, 2)).has(
+            getUnlockedMissionIds(WorldOfDarknessStoryline, THROUGH_CORE_AWAKENING, bankDone.slice(0, 1)).has(
                 'campsite_2',
             ),
         ).toBe(false);
-        const afterBank2 = getUnlockedMissionIds(WorldOfDarknessStoryline, THROUGH_CORE_AWAKENING, bank2Done);
+        const afterBank2 = getUnlockedMissionIds(WorldOfDarknessStoryline, THROUGH_CORE_AWAKENING, bankDone);
         expect(afterBank2.has('campsite_2')).toBe(true);
         expect(afterBank2.has('displacer')).toBe(false);
         expect(afterBank2.has('thornbinder_arena')).toBe(false);
         const afterCampsite2 = getUnlockedMissionIds(
             WorldOfDarknessStoryline,
             [...THROUGH_CORE_AWAKENING, victory('campsite_2')],
-            bank2Done,
+            bankDone,
         );
         expect(afterCampsite2.has('displacer')).toBe(true);
         expect(afterCampsite2.has('thornbinder_arena')).toBe(false);
@@ -172,9 +171,11 @@ describe('getUnlockedMissionIds — chapter gating', () => {
 });
 
 describe('chapter composition', () => {
-    it('puts the Surface Quests bank in chapter 2, not chapter 1', () => {
-        expect(wodChapters[0].questBankIds ?? []).not.toContain(WOD_POST_CORE_QUEST_BANK_ID);
-        expect(wodChapters[1].questBankIds).toContain(WOD_POST_CORE_QUEST_BANK_ID);
+    it('puts the Surface Quests banks in chapter 2, not chapter 1', () => {
+        expect(wodChapters[0].questBankIds ?? []).not.toContain(WOD_POST_CORE_QUEST_BANK_2_ID);
+        expect(wodChapters[1].questBankIds).toContain(WOD_POST_CORE_QUEST_BANK_2_ID);
+        expect(wodChapters[1].questBankIds).toContain(WOD_POST_CORE_QUEST_BANK_3_ID);
+        expect(wodChapters[1].questBankIds).not.toContain('wod_post_core_awakening_quests');
     });
 
     it('puts dedicated chapter 2 side-quest nodes on chapter 2 only', () => {
@@ -184,7 +185,6 @@ describe('chapter composition', () => {
             WOD_INVESTIGATE_THE_WILDLIFE_BANK_ID,
             WOD_SOUTH_GATE_SWARM_BANK_ID,
             WOD_CRYSTAL_CORRUPTION_BANK_ID,
-            WOD_POST_CORE_QUEST_BANK_ID,
             WOD_POST_CORE_QUEST_BANK_2_ID,
             WOD_POST_CORE_QUEST_BANK_3_ID,
         ]);

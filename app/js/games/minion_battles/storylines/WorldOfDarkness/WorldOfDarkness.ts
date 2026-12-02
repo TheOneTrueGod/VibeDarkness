@@ -65,13 +65,10 @@ import {
 } from './quests/crystal_corruption';
 import { FORAGE_THE_GARDEN, FORAGE_THE_GARDEN_QUEST_ID } from './quests/forage_the_garden';
 
-/** Quest slot bank after Core Awakening (side-quest picker on the Mission Map). */
-export const WOD_POST_CORE_QUEST_BANK_ID = 'wod_post_core_awakening_quests';
-
-/** Second Surface Quests picker (after the campsite that follows the first). */
+/** Surface Quests (1/2), after the campsite that follows Swarmling Source. */
 export const WOD_POST_CORE_QUEST_BANK_2_ID = 'wod_post_core_awakening_quests_2';
 
-/** Third Surface Quests picker (after the campsite that follows the second). */
+/** Surface Quests (2/2), after the campsite that follows Surface Quests (1/2). */
 export const WOD_POST_CORE_QUEST_BANK_3_ID = 'wod_post_core_awakening_quests_3';
 
 /** Dedicated map node for Swarmling Source. */
@@ -92,14 +89,11 @@ export const WOD_CRYSTAL_CORRUPTION_BANK_ID = 'wod_crystal_corruption';
 /** Dedicated chapter 3 castle node for Forage the Garden. */
 export const WOD_FORAGE_THE_GARDEN_BANK_ID = 'wod_forage_the_garden';
 
-/** Required clears before this bank is "done" (content can raise later). */
-export const WOD_POST_CORE_QUEST_BANK_REQUIRED_CLEARS = 1;
+/** Required clears for Surface Quests (1/2). Plains clears only; Swarmling Source does not count. */
+export const WOD_POST_CORE_QUEST_BANK_2_REQUIRED_CLEARS = 1;
 
-/** Required clears for the second Surface Quests picker. */
-export const WOD_POST_CORE_QUEST_BANK_2_REQUIRED_CLEARS = 2;
-
-/** Required clears for the third Surface Quests picker. */
-export const WOD_POST_CORE_QUEST_BANK_3_REQUIRED_CLEARS = 3;
+/** Required clears for Surface Quests (2/2). Cumulative with the picker before it. */
+export const WOD_POST_CORE_QUEST_BANK_3_REQUIRED_CLEARS = 2;
 
 /** A dedicated quest node is complete after one clear of its pinned quest. */
 export const WOD_DEDICATED_QUEST_REQUIRED_CLEARS = 1;
@@ -107,42 +101,32 @@ export const WOD_DEDICATED_QUEST_REQUIRED_CLEARS = 1;
 /** Core Awakening map position (chapter 1, bottom-left of the snake). */
 export const CORE_AWAKENING_MAP_X = WOD_CH1_MAP_X_COL0;
 export const CORE_AWAKENING_MAP_Y = WOD_CH1_MAP_Y_ROW1;
-/** Legacy export; first Surface Quests picker sits on chapter 2 row 0. */
+/** Legacy export; Swarmling Source sits on chapter 2 row 0. */
 export const POST_CORE_QUEST_BANK_MAP_Y = WOD_CH2_MAP_Y_ROW0;
 
-const SURFACE_QUEST_BANK_COUNT = 3;
+const SURFACE_QUEST_BANK_COUNT = 2;
 
 function surfaceQuestTitle(index: number): string {
     return `Surface Quests (${index}/${SURFACE_QUEST_BANK_COUNT})`;
 }
 
-/** Shared picker filters: plains quests, excluding Scavenge the Plains (dedicated node only). */
+/**
+ * Shared picker filters: plains quests, excluding Scavenge the Plains and Swarmling Source.
+ * Those two have their own nodes and do not fill Surface Quests.
+ */
 export const WOD_SURFACE_QUEST_FILTERS: QuestEligibilityFilters = {
     tags: [LOCATION_PLAINS_TAG],
-    excludeQuestDefIds: [SCAVENGE_THE_PLAINS_QUEST_ID],
+    excludeQuestDefIds: [SCAVENGE_THE_PLAINS_QUEST_ID, SWARMLING_SOURCE_QUEST_ID],
 };
 
 /**
- * First Surface Quests picker, unlocked by Core Awakening. Sits on chapter 2 row 0 (col 0), the
- * start of the questline snake; dedicated quest nodes sit on the side-quest row below the divider.
- * Plains quests (including dedicated nodes, except Scavenge the Plains) count here. Clears are
- * cumulative across the pickers, so picker N needs N matching plains quest clears.
+ * Surface Quests (1/2). Unlocks after the campsite that follows Swarmling Source.
+ * Clears are cumulative across the pickers, so this one needs one matching plains quest
+ * and Surface Quests (2/2) needs two. Swarmling Source does not count.
  */
-export const WOD_POST_CORE_QUEST_BANK: QuestSlotBank = {
-    id: WOD_POST_CORE_QUEST_BANK_ID,
-    title: surfaceQuestTitle(1),
-    unlockAfterMissionId: 'core_awakening',
-    requiredClears: WOD_POST_CORE_QUEST_BANK_REQUIRED_CLEARS,
-    filters: WOD_SURFACE_QUEST_FILTERS,
-    displaySlotCount: WOD_POST_CORE_QUEST_BANK_REQUIRED_CLEARS,
-    mapPosition: { x: WOD_CH2_MAP_X_COL0, y: WOD_CH2_MAP_Y_ROW0 },
-    isSideQuest: true,
-};
-
-/** Second Surface Quests picker. Unlocks after the campsite that follows the first picker. */
 export const WOD_POST_CORE_QUEST_BANK_2: QuestSlotBank = {
     id: WOD_POST_CORE_QUEST_BANK_2_ID,
-    title: surfaceQuestTitle(2),
+    title: surfaceQuestTitle(1),
     unlockAfterMissionId: CAMPSITE_CH2_FIRST_MISSION_ID,
     requiredClears: WOD_POST_CORE_QUEST_BANK_2_REQUIRED_CLEARS,
     filters: WOD_SURFACE_QUEST_FILTERS,
@@ -151,10 +135,10 @@ export const WOD_POST_CORE_QUEST_BANK_2: QuestSlotBank = {
     isSideQuest: true,
 };
 
-/** Third Surface Quests picker. Unlocks after the campsite that follows the second picker. */
+/** Surface Quests (2/2). Unlocks after the campsite that follows Surface Quests (1/2). */
 export const WOD_POST_CORE_QUEST_BANK_3: QuestSlotBank = {
     id: WOD_POST_CORE_QUEST_BANK_3_ID,
-    title: surfaceQuestTitle(3),
+    title: surfaceQuestTitle(2),
     unlockAfterMissionId: CAMPSITE_MISSION_ID,
     requiredClears: WOD_POST_CORE_QUEST_BANK_3_REQUIRED_CLEARS,
     filters: WOD_SURFACE_QUEST_FILTERS,
@@ -163,7 +147,7 @@ export const WOD_POST_CORE_QUEST_BANK_3: QuestSlotBank = {
     isSideQuest: true,
 };
 
-/** Map node that starts Swarmling Source (full quest run). */
+/** Map node that starts Swarmling Source. First node of the chapter 2 questline. */
 export const WOD_SWARMLING_SOURCE_BANK: QuestSlotBank = {
     id: WOD_SWARMLING_SOURCE_BANK_ID,
     title: SWARMLING_SOURCE.title,
@@ -171,7 +155,7 @@ export const WOD_SWARMLING_SOURCE_BANK: QuestSlotBank = {
     requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
     filters: {},
     displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
-    mapPosition: { x: WOD_CH2_MAP_X_COL0, y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW },
+    mapPosition: { x: WOD_CH2_MAP_X_COL0, y: WOD_CH2_MAP_Y_ROW0 },
     isSideQuest: true,
     questDefId: SWARMLING_SOURCE_QUEST_ID,
 };
@@ -189,12 +173,11 @@ export const WOD_SCAVENGE_THE_PLAINS_BANK: QuestSlotBank = {
     questDefId: SCAVENGE_THE_PLAINS_QUEST_ID,
 };
 
-/** Map node that starts Investigate the Wildlife (full quest run). Opens once Swarmling Source is cleared. */
+/** Map node that starts Investigate the Wildlife (full quest run). One column in so the title fits. */
 export const WOD_INVESTIGATE_THE_WILDLIFE_BANK: QuestSlotBank = {
     id: WOD_INVESTIGATE_THE_WILDLIFE_BANK_ID,
     title: INVESTIGATE_THE_WILDLIFE.title,
     unlockAfterMissionId: 'core_awakening',
-    unlockAfterQuestBankId: WOD_SWARMLING_SOURCE_BANK_ID,
     requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
     filters: {},
     displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
@@ -242,10 +225,10 @@ export const WOD_FORAGE_THE_GARDEN_BANK: QuestSlotBank = {
     questDefId: FORAGE_THE_GARDEN_QUEST_ID,
 };
 
-/** Alias for tests that still import the old example bank names. */
-export const WOD_EXAMPLE_QUEST_BANK_ID = WOD_POST_CORE_QUEST_BANK_ID;
-export const WOD_EXAMPLE_QUEST_BANK_REQUIRED_CLEARS = WOD_POST_CORE_QUEST_BANK_REQUIRED_CLEARS;
-export const WOD_EXAMPLE_QUEST_BANK = WOD_POST_CORE_QUEST_BANK;
+/** Alias for tests that still import the old example bank names. Points at Surface Quests (1/2). */
+export const WOD_EXAMPLE_QUEST_BANK_ID = WOD_POST_CORE_QUEST_BANK_2_ID;
+export const WOD_EXAMPLE_QUEST_BANK_REQUIRED_CLEARS = WOD_POST_CORE_QUEST_BANK_2_REQUIRED_CLEARS;
+export const WOD_EXAMPLE_QUEST_BANK = WOD_POST_CORE_QUEST_BANK_2;
 
 export const WorldOfDarknessStoryline: StorylineDef = {
     id: 'world_of_darkness',
@@ -258,23 +241,23 @@ export const WorldOfDarknessStoryline: StorylineDef = {
         { fromMissionId: 'light_empowered', result: 'victory', toMissionId: 'cave_respite' },
         { fromMissionId: 'cave_respite', result: 'victory', toMissionId: 'monster' },
         { fromMissionId: 'monster', result: 'victory', toMissionId: 'core_awakening' },
-        // Chapter 2 questline: Surface Quests 1 → Campsite → Surface Quests 2 → Campsite → Surface Quests 3 → Campsite → Displacer.
+        // Chapter 2 questline: Swarmling Source → Campsite → Surface Quests (1/2) → Campsite → Surface Quests (2/2) → Campsite → Displacer.
         // South Gate Swarm and Crystal Corruption are side quests; Thornbinder Arena lives in the admin-only Chapter 0.
-        // Campsite sits between Surface Quests 1 and 2.
+        // Campsite sits between Swarmling Source and Surface Quests (1/2).
         {
             fromMissionId: 'core_awakening',
             result: 'victory',
             toMissionId: CAMPSITE_CH2_FIRST_MISSION_ID,
-            requiresQuestBankId: WOD_POST_CORE_QUEST_BANK_ID,
+            requiresQuestBankId: WOD_SWARMLING_SOURCE_BANK_ID,
         },
-        // Campsite sits between Surface Quests 2 and 3.
+        // Campsite sits between Surface Quests (1/2) and (2/2).
         {
             fromMissionId: 'core_awakening',
             result: 'victory',
             toMissionId: CAMPSITE_MISSION_ID,
             requiresQuestBankId: WOD_POST_CORE_QUEST_BANK_2_ID,
         },
-        // Campsite sits between Surface Quests 3 and Displacer.
+        // Campsite sits between Surface Quests (2/2) and Displacer.
         {
             fromMissionId: 'core_awakening',
             result: 'victory',
@@ -330,7 +313,6 @@ export const WorldOfDarknessStoryline: StorylineDef = {
         WOD_INVESTIGATE_THE_WILDLIFE_BANK,
         WOD_SOUTH_GATE_SWARM_BANK,
         WOD_CRYSTAL_CORRUPTION_BANK,
-        WOD_POST_CORE_QUEST_BANK,
         WOD_POST_CORE_QUEST_BANK_2,
         WOD_POST_CORE_QUEST_BANK_3,
         WOD_FORAGE_THE_GARDEN_BANK,
@@ -356,7 +338,6 @@ export const WorldOfDarknessStoryline: StorylineDef = {
                 WOD_INVESTIGATE_THE_WILDLIFE_BANK_ID,
                 WOD_SOUTH_GATE_SWARM_BANK_ID,
                 WOD_CRYSTAL_CORRUPTION_BANK_ID,
-                WOD_POST_CORE_QUEST_BANK_ID,
                 WOD_POST_CORE_QUEST_BANK_2_ID,
                 WOD_POST_CORE_QUEST_BANK_3_ID,
             ],

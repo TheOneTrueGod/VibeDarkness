@@ -17,7 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 const ENV_PATH = path.join(rootDir, '.env.playwright.local');
 
-const POST_CORE_BANK_ID = 'wod_post_core_awakening_quests';
+const POST_CORE_BANK_ID = 'wod_post_core_awakening_quests_2';
 const INVESTIGATE_QUEST_ID = 'investigate_the_wildlife';
 
 function loadEnvFile(filePath: string): Record<string, string> {

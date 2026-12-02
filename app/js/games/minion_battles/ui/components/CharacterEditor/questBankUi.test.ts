@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
     WOD_SWARMLING_SOURCE_BANK,
-    WOD_POST_CORE_QUEST_BANK,
     WOD_POST_CORE_QUEST_BANK_2,
+    WOD_POST_CORE_QUEST_BANK_3,
 } from '../../../storylines/WorldOfDarkness/WorldOfDarkness';
 import {
     SWARMLING_SOURCE,
@@ -47,7 +47,7 @@ import {
     questBankMapNodeKey,
 } from './questBankUi';
 
-const BANKS = [WOD_SWARMLING_SOURCE_BANK, WOD_POST_CORE_QUEST_BANK];
+const BANKS = [WOD_SWARMLING_SOURCE_BANK, WOD_POST_CORE_QUEST_BANK_2];
 
 describe('questBankHoverDescription', () => {
     it('uses dedicated quest flavor copy when unlocked', () => {
@@ -86,24 +86,25 @@ describe('questBankHoverDescription', () => {
 
 describe('bankDisplayLabel', () => {
     it('uses the Surface Quests picker title', () => {
-        expect(bankDisplayLabel(WOD_POST_CORE_QUEST_BANK)).toBe('Surface Quests (1/3)');
+        expect(bankDisplayLabel(WOD_POST_CORE_QUEST_BANK_2)).toBe('Surface Quests (1/2)');
+        expect(bankDisplayLabel(WOD_POST_CORE_QUEST_BANK_3)).toBe('Surface Quests (2/2)');
     });
 });
 
 describe('questBankUnlockRequirementLabel', () => {
     it('names the gating mission or prior picker for each Surface Quests picker', () => {
-        const banks = [WOD_POST_CORE_QUEST_BANK, WOD_POST_CORE_QUEST_BANK_2];
-        expect(questBankUnlockRequirementLabel(WOD_POST_CORE_QUEST_BANK, banks)).toBe('Core Awakening');
-        // Surface Quests 2 is gated on the campsite after picker 1.
+        const banks = [WOD_SWARMLING_SOURCE_BANK, WOD_POST_CORE_QUEST_BANK_2];
+        expect(questBankUnlockRequirementLabel(WOD_SWARMLING_SOURCE_BANK, banks)).toBe('Core Awakening');
+        // Surface Quests (1/2) is gated on the campsite after Swarmling Source.
         expect(questBankUnlockRequirementLabel(WOD_POST_CORE_QUEST_BANK_2, banks)).toBe(CAMPSITE_CH2_FIRST.name);
         // A picker chained straight on another picker names that picker.
         const chainedOnPicker = {
-            ...WOD_POST_CORE_QUEST_BANK_2,
+            ...WOD_POST_CORE_QUEST_BANK_3,
             unlockAfterMissionId: undefined,
-            unlockAfterQuestBankId: WOD_POST_CORE_QUEST_BANK.id,
+            unlockAfterQuestBankId: WOD_POST_CORE_QUEST_BANK_2.id,
         };
         expect(questBankUnlockRequirementLabel(chainedOnPicker, banks)).toBe(
-            bankDisplayLabel(WOD_POST_CORE_QUEST_BANK),
+            bankDisplayLabel(WOD_POST_CORE_QUEST_BANK_2),
         );
     });
 });
@@ -204,7 +205,7 @@ describe('mission map completion styling', () => {
     });
 
     it('a quest bank with no clears is not finished', () => {
-        expect(isQuestBankFinished(WOD_POST_CORE_QUEST_BANK, [])).toBe(false);
+        expect(isQuestBankFinished(WOD_POST_CORE_QUEST_BANK_2, [])).toBe(false);
         expect(isQuestBankFinished(WOD_SWARMLING_SOURCE_BANK, [])).toBe(false);
     });
 

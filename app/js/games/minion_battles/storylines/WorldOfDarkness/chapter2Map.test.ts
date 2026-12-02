@@ -5,7 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import {
     WOD_CH2_MAP_COL_SPACING,
+    WOD_CH2_MAP_DIVIDER_OFFSET,
     WOD_CH2_MAP_ROW_SPACING,
+    WOD_CH2_MAP_SIDE_QUEST_OFFSET,
     WOD_CH2_MAP_X_COL0,
     WOD_CH2_MAP_X_COL1,
     WOD_CH2_MAP_X_COL2,
@@ -17,7 +19,6 @@ import {
 } from './chapter2Map';
 import {
     WOD_INVESTIGATE_THE_WILDLIFE_BANK,
-    WOD_POST_CORE_QUEST_BANK,
     WOD_POST_CORE_QUEST_BANK_2,
     WOD_POST_CORE_QUEST_BANK_3,
     WOD_SOUTH_GATE_SWARM_BANK,
@@ -38,15 +39,20 @@ import { THORN_MARCH } from './missions/008_thorn_march';
 import { THE_CIRCLE } from './missions/010_circle_arena';
 
 describe('chapter 2 mission map grid', () => {
-    it('keeps 220px column spacing and 150px row spacing', () => {
+    it('keeps 220px column spacing and tightened row spacing', () => {
         expect(WOD_CH2_MAP_X_COL1 - WOD_CH2_MAP_X_COL0).toBe(WOD_CH2_MAP_COL_SPACING);
         expect(WOD_CH2_MAP_X_COL2 - WOD_CH2_MAP_X_COL1).toBe(WOD_CH2_MAP_COL_SPACING);
         expect(WOD_CH2_MAP_X_COL3 - WOD_CH2_MAP_X_COL2).toBe(WOD_CH2_MAP_COL_SPACING);
         expect(WOD_CH2_MAP_Y_ROW1 - WOD_CH2_MAP_Y_ROW0).toBe(WOD_CH2_MAP_ROW_SPACING);
+        expect(WOD_CH2_MAP_ROW_SPACING).toBe(110);
+        expect(WOD_CH2_MAP_Y_SIDE_QUEST_DIVIDER - WOD_CH2_MAP_Y_ROW1).toBe(WOD_CH2_MAP_DIVIDER_OFFSET);
+        expect(WOD_CH2_MAP_Y_SIDE_QUEST_ROW - WOD_CH2_MAP_Y_ROW1).toBe(WOD_CH2_MAP_SIDE_QUEST_OFFSET);
+        expect(WOD_CH2_MAP_DIVIDER_OFFSET).toBe(80);
+        expect(WOD_CH2_MAP_SIDE_QUEST_OFFSET).toBe(160);
     });
 
     it('snakes the questline: row 0 left to right, then wraps to row 1 moving left', () => {
-        expect(WOD_POST_CORE_QUEST_BANK.mapPosition).toEqual({ x: WOD_CH2_MAP_X_COL0, y: WOD_CH2_MAP_Y_ROW0 });
+        expect(WOD_SWARMLING_SOURCE_BANK.mapPosition).toEqual({ x: WOD_CH2_MAP_X_COL0, y: WOD_CH2_MAP_Y_ROW0 });
         expect(CAMPSITE_CH2_FIRST.mapPosition).toEqual({ x: WOD_CH2_MAP_X_COL1, y: WOD_CH2_MAP_Y_ROW0 });
         expect(WOD_POST_CORE_QUEST_BANK_2.mapPosition).toEqual({ x: WOD_CH2_MAP_X_COL2, y: WOD_CH2_MAP_Y_ROW0 });
         expect(CAMPSITE.mapPosition).toEqual({ x: WOD_CH2_MAP_X_COL3, y: WOD_CH2_MAP_Y_ROW0 });
@@ -55,21 +61,25 @@ describe('chapter 2 mission map grid', () => {
         expect(DISPLACER.mapPosition).toEqual({ x: WOD_CH2_MAP_X_COL1, y: WOD_CH2_MAP_Y_ROW1 });
     });
 
-    it('puts dedicated side quests below a "Side Quests" divider, packed from the left', () => {
+    it('puts dedicated side quests one column in, so Investigate the Wildlife\'s title fits', () => {
         const row = [
-            WOD_SWARMLING_SOURCE_BANK,
             WOD_INVESTIGATE_THE_WILDLIFE_BANK,
             WOD_SOUTH_GATE_SWARM_BANK,
             WOD_CRYSTAL_CORRUPTION_BANK,
         ];
-        const cols = [WOD_CH2_MAP_X_COL0, WOD_CH2_MAP_X_COL1, WOD_CH2_MAP_X_COL2, WOD_CH2_MAP_X_COL3];
+        const cols = [WOD_CH2_MAP_X_COL1, WOD_CH2_MAP_X_COL2, WOD_CH2_MAP_X_COL3];
         row.forEach((bank, i) => {
             expect(bank.mapPosition).toEqual({ x: cols[i], y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW });
         });
-        // Investigate the Wildlife sits beside Swarmling Source, which it depends on (the map draws that line).
-        expect(WOD_INVESTIGATE_THE_WILDLIFE_BANK.unlockAfterQuestBankId).toBe(WOD_SWARMLING_SOURCE_BANK.id);
+        // Not gated on Swarmling Source, so the map draws no line up to that node.
+        expect(WOD_INVESTIGATE_THE_WILDLIFE_BANK.unlockAfterQuestBankId).toBeUndefined();
         const ch2 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch2')!;
-        expect(ch2.questBankIds).toEqual([...row.map((b) => b.id), 'wod_post_core_awakening_quests', 'wod_post_core_awakening_quests_2', 'wod_post_core_awakening_quests_3']);
+        expect(ch2.questBankIds).toEqual([
+            WOD_SWARMLING_SOURCE_BANK.id,
+            ...row.map((b) => b.id),
+            WOD_POST_CORE_QUEST_BANK_2.id,
+            WOD_POST_CORE_QUEST_BANK_3.id,
+        ]);
         expect(WOD_CH2_MAP_Y_SIDE_QUEST_DIVIDER).toBeGreaterThan(WOD_CH2_MAP_Y_ROW1);
         expect(WOD_CH2_MAP_Y_SIDE_QUEST_DIVIDER).toBeLessThan(WOD_CH2_MAP_Y_SIDE_QUEST_ROW);
         expect(WorldOfDarknessStoryline.chapters![1].mapDividers).toEqual([
@@ -79,8 +89,8 @@ describe('chapter 2 mission map grid', () => {
 
     it('chains each node on the previous one', () => {
         const edges = WorldOfDarknessStoryline.edges ?? [];
-        expect(WOD_POST_CORE_QUEST_BANK.unlockAfterMissionId).toBe('core_awakening');
-        expect(edges.find((e) => e.toMissionId === CAMPSITE_CH2_FIRST.missionId)?.requiresQuestBankId).toBe(WOD_POST_CORE_QUEST_BANK.id);
+        expect(WOD_SWARMLING_SOURCE_BANK.unlockAfterMissionId).toBe('core_awakening');
+        expect(edges.find((e) => e.toMissionId === CAMPSITE_CH2_FIRST.missionId)?.requiresQuestBankId).toBe(WOD_SWARMLING_SOURCE_BANK.id);
         expect(WOD_POST_CORE_QUEST_BANK_2.unlockAfterMissionId).toBe(CAMPSITE_CH2_FIRST.missionId);
         expect(edges.map((e) => e.toMissionId)).not.toContain('campsite_3');
         expect(edges.map((e) => e.toMissionId)).not.toContain('campsite_4');

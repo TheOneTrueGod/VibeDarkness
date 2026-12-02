@@ -1,6 +1,6 @@
 /**
  * Swarmling Source — quest run: north push → random plains story → Swarmling Nest finale.
- * Dedicated chapter 2 map node; also matches Surface Quests (`location:plains`).
+ * Dedicated chapter 2 questline node. It does not fill the Surface Quests pickers.
  */
 
 import type { QuestDef } from '../../questTypes';

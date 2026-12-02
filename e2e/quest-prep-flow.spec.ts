@@ -22,7 +22,7 @@ const ENV_PATH = path.join(rootDir, '.env.playwright.local');
 /** Plains quest listed in the Surface Quests picker (startable even if the bank is locked). */
 const INVESTIGATE_QUEST_ID = 'investigate_the_wildlife';
 /** Picker bank node that opens the quest-bank popup. */
-const POST_CORE_BANK_ID = 'wod_post_core_awakening_quests';
+const POST_CORE_BANK_ID = 'wod_post_core_awakening_quests_2';
 
 function loadEnvFile(filePath: string): Record<string, string> {
     if (!fs.existsSync(filePath)) return {};
