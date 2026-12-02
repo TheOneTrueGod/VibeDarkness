@@ -7,15 +7,21 @@ import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRunner';
 import { registerWorldOfDarknessSegments } from '../registerSegments';
 import { WorldOfDarknessStoryline } from '../WorldOfDarkness';
-import { ENEMY_IRON_WARDEN } from '../../../constants/enemyConstants';
+import { ENEMY_DARK_WOLF, ENEMY_IRON_WARDEN, ENEMY_THORNBINDER } from '../../../constants/enemyConstants';
 import { SWARM_NEST_CHARACTER_ID } from '../../../game/lanternite/swarmNestTick';
 import { isTileInZone } from '../../../terrain/zones';
 import { CASTLE_APPROACH_ZONE } from '../MapSegments/61_49_castle_gate';
 import { TRAINING_CH3_MISSION_ID } from '../questMissions/trainingStation';
+import { SLIME } from '../../../game/units/dark_animals/slime';
 import { SWARMLING_STACK_SIZE, THE_LONELY_CASTLE_MISSION_ID, WOLF_STACK_SIZE } from './011_the_lonely_castle';
 import {
+    APPROACH_WAVE_OPENING_WOLVES,
+    APPROACH_WAVE_SLIMES,
+    APPROACH_WAVE_START_ROUND,
+    APPROACH_WAVE_WOLVES,
     BRIDGE_CAMPFIRE_CELL,
     BRIDGE_PLAYER_SPAWN_POINTS,
+    CORRIDOR_WOLF_CELLS,
     COURTYARD_ALWAYS_LIT_CRYSTALS,
     COURTYARD_MOVED_WALL_CRYSTALS,
     COURTYARD_NEST_CELLS,
@@ -150,53 +156,73 @@ describe('The Castle Courtyard (012)', () => {
         engine.destroy();
     });
 
-    it('one Thornbinder and the darkness wave rise outside the castle south of the moat', () => {
+    it('a wolf stack rises from round 1, and round 2 adds another stack plus a slime, south of the moat', () => {
         const engine = initMission();
         const zone = THE_CASTLE_COURTYARD.composeMap()!.zones.find((z) => z.id === CASTLE_APPROACH_ZONE.id)!;
         expect(zone).toBeDefined();
         const player = engine.units.find((u) => u.isPlayerControlled())!;
+        const wolves = () => engine.units.filter((u) => u.characterId === ENEMY_DARK_WOLF.characterId);
+        const inZone = (u: { x: number; y: number; characterId: string }) => {
+            const { col, row } = cellOf(u);
+            expect(isTileInZone(zone, col, row), `${u.characterId} at (${col},${row})`).toBe(true);
+        };
 
         step(engine, 2);
-        const thornbinders = () => engine.units.filter((u) => u.characterId === 'thornbinder');
+        const thornbinders = () => engine.units.filter((u) => u.characterId === ENEMY_THORNBINDER.characterId);
+        const waveWolves = () => wolves().filter((u) => {
+            const { col, row } = cellOf(u);
+            return isTileInZone(zone, col, row);
+        });
         expect(thornbinders()).toHaveLength(1);
-        const rose = cellOf(thornbinders()[0]!);
-        expect(isTileInZone(zone, rose.col, rose.row), `thornbinder at (${rose.col},${rose.row})`).toBe(true);
+        inZone(thornbinders()[0]!);
+        expect(engine.roundNumber).toBeLessThan(APPROACH_WAVE_START_ROUND);
+        expect(waveWolves()).toHaveLength(APPROACH_WAVE_OPENING_WOLVES);
+        for (const wolf of waveWolves()) expect(wolf.stackSize).toBe(WOLF_STACK_SIZE);
+        expect(engine.units.some((u) => u.characterId === SLIME.characterId)).toBe(false);
+        const openingIds = new Set(wolves().map((u) => u.id));
 
         // The lone hero would be overrun; keep them standing so the battle runs on.
         const stepAlive = () => {
             player.hp = player.maxHp;
             step(engine, 1);
         };
-        const before = new Set(engine.units.map((u) => u.id));
-        const startedAt = engine.gameTime;
         let guard = 0;
-        while (engine.gameTime < startedAt + 12 && guard++ < 3000) stepAlive();
-        expect(engine.gameTime).toBeGreaterThanOrEqual(startedAt + 12);
-        const fresh = engine.units.filter(
-            (u) => !before.has(u.id) && (u.characterId === 'dark_wolf' || u.characterId === 'slime'),
-        );
-        // Still only the one Thornbinder after more rounds: it spawns once, not every round.
+        while (engine.roundNumber < APPROACH_WAVE_START_ROUND && guard++ < 3000) stepAlive();
+        // The opening wave's next stack lands one tick after round 2 begins.
+        stepAlive();
+        expect(engine.roundNumber).toBe(APPROACH_WAVE_START_ROUND);
+
+        const arrived = wolves().filter((u) => !openingIds.has(u.id));
+        const slimes = engine.units.filter((u) => u.characterId === SLIME.characterId);
+        expect(arrived).toHaveLength(APPROACH_WAVE_OPENING_WOLVES + APPROACH_WAVE_WOLVES);
+        expect(slimes).toHaveLength(APPROACH_WAVE_SLIMES);
+        for (const wolf of arrived) expect(wolf.stackSize).toBe(WOLF_STACK_SIZE);
+        for (const u of [...arrived, ...slimes]) inZone(u);
+        // The Thornbinder rises once, on round 1, and does not join the repeating wave.
         expect(thornbinders()).toHaveLength(1);
-        expect(fresh.length).toBeGreaterThan(0);
-        for (const u of fresh) {
-            const { col, row } = cellOf(u);
-            expect(isTileInZone(zone, col, row), `${u.characterId} at (${col},${row})`).toBe(true);
-        }
-        const freshWolves = fresh.filter((u) => u.characterId === 'dark_wolf');
-        expect(freshWolves.length).toBeGreaterThan(0);
-        for (const wolf of freshWolves) expect(wolf.stackSize).toBe(WOLF_STACK_SIZE);
+        engine.destroy();
+    });
+
+    it('starts two wolves in the entrance corridor, one cell north of its husk', () => {
+        const engine = initMission();
+        const wolves = engine.units.filter((u) => u.characterId === ENEMY_DARK_WOLF.characterId);
+        expect(wolves.map(cellOf)).toEqual(expect.arrayContaining([...CORRIDOR_WOLF_CELLS]));
+        expect(wolves).toHaveLength(CORRIDOR_WOLF_CELLS.length);
+        for (const wolf of wolves) expect(wolf.stackSize ?? 1).toBe(1);
         engine.destroy();
     });
 
     it('the spawners raise swarmlings in stacks', () => {
         const engine = initMission();
         const player = engine.units.find((u) => u.isPlayerControlled())!;
+        const swarmlingsNow = () => engine.units.filter((u) => u.characterId === 'swarmling' && u.isAlive());
         let guard = 0;
-        while (engine.gameTime < 8 && guard++ < 3000) {
+        // Stop at the first burst, before the corridor wolves can thin a stack.
+        while (engine.gameTime < 8 && swarmlingsNow().length === 0 && guard++ < 3000) {
             player.hp = player.maxHp;
             step(engine, 1);
         }
-        const swarmlings = engine.units.filter((u) => u.characterId === 'swarmling' && u.isAlive());
+        const swarmlings = swarmlingsNow();
         expect(swarmlings.length).toBeGreaterThan(0);
         for (const s of swarmlings) expect(s.stackSize).toBe(SWARMLING_STACK_SIZE);
         engine.destroy();

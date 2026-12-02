@@ -4,8 +4,9 @@
  *
  * Four swarm nests are already placed: two in the courtyard's northern corners and one in each gate
  * alcove. Destroying all four wins, and the objective counts them as they fall. At the start a
- * Thornbinder rises once behind the party on the approach south of the moat, and from then on a
- * light darkness spawn keeps rising there.
+ * Thornbinder rises once behind the party on the approach south of the moat. One wolf stack rises
+ * there every round from the start; from round 2 a second wolf stack and a slime join that wave.
+ * Two wolves wait in the entrance corridor, just north of the husk that paces it.
  *
  * Husks — the castle's former residents — are there from the start, still walking their old rounds
  * in the gate yard and courtyard (`sentryPatrol` AI). They ignore the party until hurt or until
@@ -103,8 +104,22 @@ export const NEST_MAX_SWARMLINGS = 4;
 export const NEST_SPAWN_INTERVAL_SEC = ROUND_DURATION / 2;
 /** One stack of 2 per burst: the same 4 swarmlings a round as two lone ones per burst. */
 export const NEST_SPAWN_COUNT = 1;
-/** Wolf stacks in each round's darkness wave south of the moat (each `WOLF_STACK_SIZE` wolves). */
+/** One wolf stack rises every round from round 1 (each stack is `WOLF_STACK_SIZE` wolves). */
+export const APPROACH_WAVE_OPENING_START_ROUND = 1;
+export const APPROACH_WAVE_OPENING_WOLVES = 1;
+/** From round 2, a second wolf stack and the slime join, and that pair repeats every round. */
+export const APPROACH_WAVE_START_ROUND = 2;
 export const APPROACH_WAVE_WOLVES = 1;
+/** Slimes that rise with the round-2 approach wave. */
+export const APPROACH_WAVE_SLIMES = 1;
+/**
+ * Two wolves in the gate passage, one cell north of the corridor husk (local row 8).
+ * The husk stands on the seam between these columns, between the wolves and the bridge.
+ */
+export const CORRIDOR_WOLF_CELLS = [
+    onMission(GATE_SLOT.tileCol, GATE_SLOT.tileRow, { col: 10, row: 7 }),
+    onMission(GATE_SLOT.tileCol, GATE_SLOT.tileRow, { col: 11, row: 7 }),
+] as const;
 
 /** A Husk's patrol: it spawns on `from` and paces back and forth to `to` (segment-local cells). */
 export interface HuskRoute {
@@ -178,16 +193,27 @@ export const THE_CASTLE_COURTYARD_LEVEL_EVENTS: LevelEvent[] = [
         spawns: [darknessSpawn(ENEMY_THORNBINDER, 1, { spawnZoneId: CASTLE_APPROACH_ZONE.id })],
         emittedMessage: 'Something stirs in the courtyard beyond the gate.',
     },
-    // A light trickle out of the darkness outside the castle, south of the moat.
+    // One wolf stack every round from the start, south of the moat.
     {
         type: 'continuousSpawn',
-        trigger: { intervalRounds: 1 },
+        trigger: { intervalRounds: 1, startRound: APPROACH_WAVE_OPENING_START_ROUND },
         spawns: [
-            darknessSpawn(SLIME, 1, { spawnZoneId: CASTLE_APPROACH_ZONE.id }),
+            darknessSpawn(ENEMY_DARK_WOLF, APPROACH_WAVE_OPENING_WOLVES, {
+                spawnZoneId: CASTLE_APPROACH_ZONE.id,
+                stackSize: WOLF_STACK_SIZE,
+            }),
+        ],
+    },
+    // From round 2, a second wolf stack and a slime rise there every round.
+    {
+        type: 'continuousSpawn',
+        trigger: { intervalRounds: 1, startRound: APPROACH_WAVE_START_ROUND },
+        spawns: [
             darknessSpawn(ENEMY_DARK_WOLF, APPROACH_WAVE_WOLVES, {
                 spawnZoneId: CASTLE_APPROACH_ZONE.id,
                 stackSize: WOLF_STACK_SIZE,
             }),
+            darknessSpawn(SLIME, APPROACH_WAVE_SLIMES, { spawnZoneId: CASTLE_APPROACH_ZONE.id }),
         ],
     },
     {
@@ -285,6 +311,13 @@ function routePoint(route: HuskRoute, cell: { col: number; row: number }): { x: 
     return { x: (global.col + 1) * CELL_SIZE, y: centre.y };
 }
 
+function corridorWolves(): EnemySpawnDef[] {
+    return CORRIDOR_WOLF_CELLS.map((cell) => ({
+        ...ENEMY_DARK_WOLF,
+        position: cellCentre(cell),
+    }));
+}
+
 function castleHusks(): EnemySpawnDef[] {
     return HUSK_ROUTES.map((route) => ({
         ...ENEMY_HUSK,
@@ -329,6 +362,7 @@ export class TheCastleCourtyardMission extends BaseMissionDef {
         this.enemies = [
             ...COURTYARD_NEST_CELLS.map(swarmNest),
             ...castleHusks(),
+            ...corridorWolves(),
         ];
         // Dormant wall crystals along the gate and courtyard walls. Two at the gate mouth start lit.
         const grid = params.terrainManager?.grid ?? this.createTerrain();
