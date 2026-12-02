@@ -202,6 +202,21 @@ export function tryApplyPullByTier(
 }
 
 /**
+ * Unit vector perpendicular to the line from `caster` to `target`, clockwise on screen
+ * (the direction world angle increases). Null when the two positions are the same.
+ */
+export function clockwiseAroundCasterDirection(
+    caster: { x: number; y: number },
+    target: { x: number; y: number },
+): { x: number; y: number } | null {
+    const dx = target.x - caster.x;
+    const dy = target.y - caster.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1e-6) return null;
+    return { x: -dy / dist, y: dx / dist };
+}
+
+/**
  * Apply knockback along an explicit unit-vector direction rather than away from a source point.
  * Implemented by synthesising a source point one pixel behind the target along the direction,
  * so `_launchKnockback`'s away-from-source computation resolves to `direction`.

@@ -50,6 +50,12 @@ export type AbilityEffect =
         /** Knockback tier (1 = light, 3 = heavy). Unit knockbackResistance subtracts before applying. */
         tier: number;
         sourceAbilityId: string;
+        /**
+         * 'awayFromCaster' (default): straight out from the caster.
+         * 'clockwiseAroundCaster': perpendicular to the line from the caster to the target, clockwise
+         * on screen, so the target is carried around the caster.
+         */
+        direction?: 'awayFromCaster' | 'clockwiseAroundCaster';
     }
     | {
         type: 'applyKnockbackToAllTargets';

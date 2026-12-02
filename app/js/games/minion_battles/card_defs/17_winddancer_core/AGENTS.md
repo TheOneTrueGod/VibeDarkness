@@ -16,6 +16,6 @@ Winddancer is the wind core. Its cards fire curved wind blades, cut with large w
 
 **Swift look:** any unit moving during a Swift windup (every tree) sheds breeze lines at low density, in Winddancer green and wind gray (`resolveCastParticleAura`, `swiftBreeze`).
 
-**Closed questions:** the group id is 17; the resource is Momentum (`resources/Momentum.ts`, granted by the core item); pushes are nudges, not knockback; the Cross cut preset (`WIND_CUT_PRESETS.crossCut`) is built but no card uses it yet.
+**Closed questions:** the group id is 17; the resource is Momentum (`resources/Momentum.ts`, granted by the core item); pushes are nudges, except Gale Spin which knocks back clockwise around the caster and stuns; the Cross cut preset (`WIND_CUT_PRESETS.crossCut`) is built but no card uses it yet.
 
 **Build the engine, not the feature** (see `../../AGENTS.md`): curved blade path, wind cut, nudge, dash wings, tow, innate Combo and breeze lines are reusable engine pieces. Their docs: `abilities/AGENTS.md` and `game/effects/AGENTS.md`.

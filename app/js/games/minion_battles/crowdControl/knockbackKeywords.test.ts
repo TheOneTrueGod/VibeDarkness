@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+    clockwiseAroundCasterDirection,
     computeAimedKnockbackParams,
     getKnockbackTierDef,
     KNOCKBACK_TOTAL_DISPLACEMENT_FACTOR,
@@ -20,6 +21,21 @@ import { UnitTag } from '../game/units/unitTag';
 
 const TIER_3 = getKnockbackTierDef(3)!;
 const IFRAME_KNOCKBACK_TIER = 3;
+
+describe('clockwiseAroundCasterDirection', () => {
+    const CASTER = { x: 0, y: 0 };
+
+    it('points clockwise on screen, perpendicular to the line out to the target', () => {
+        // East of the caster: clockwise is down (+y). South: clockwise is left (-x).
+        const east = clockwiseAroundCasterDirection(CASTER, { x: 40, y: 0 })!;
+        const south = clockwiseAroundCasterDirection(CASTER, { x: 0, y: 40 })!;
+        expect(east.x).toBeCloseTo(0);
+        expect(east.y).toBeCloseTo(1);
+        expect(south.x).toBeCloseTo(-1);
+        expect(south.y).toBeCloseTo(0);
+        expect(clockwiseAroundCasterDirection(CASTER, CASTER)).toBeNull();
+    });
+});
 
 describe('resolveHitKnockbackDirection', () => {
     const TRAVEL_RIGHT = { x: 1, y: 0 };

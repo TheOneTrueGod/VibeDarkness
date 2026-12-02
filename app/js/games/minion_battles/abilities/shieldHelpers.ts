@@ -22,6 +22,11 @@ export const STANDARD_SHIELD_THICKNESS_PX = 10;
 export const DIRECTIONAL_SHIELD_MOVEMENT_PENALTY = 0.1;
 /** How far a direction click can sit from the caster. */
 export const DIRECTIONAL_SHIELD_AIM_RANGE = 300;
+/**
+ * Every direction. Attack angles are normalized into [-π, π], so this arc blocks the full circle
+ * (`isAngleInArc` in `blockingHelpers.ts`).
+ */
+export const FULL_BLOCK_ARC = { arcStartAngle: -Math.PI, arcEndAngle: Math.PI };
 
 // ---- createDirectionalBlockingArc ----
 

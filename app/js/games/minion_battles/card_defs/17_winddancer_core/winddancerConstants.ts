@@ -74,14 +74,15 @@ export const GALE_SPIN_MAX_USES = 1;
 export const GALE_SPIN_MOMENTUM_COST = 3;
 export const GALE_SPIN_WINDUP = 0.7;
 export const GALE_SPIN_REACH_PX = 48;
-export const GALE_SPIN_DAMAGE = 6;
-export const GALE_SPIN_NUDGE_PX = 16;
+export const GALE_SPIN_DAMAGE = 4;
+/** Light knockback, spun clockwise around the caster. */
+export const GALE_SPIN_KNOCKBACK_TIER = 1;
+/** Seconds a unit Gale Spin hits cannot move or act. */
+export const GALE_SPIN_STUN_SEC = 1;
 /** Times the Cyclone blade goes round the caster. */
-export const GALE_SPIN_TURNS = 2;
+export const GALE_SPIN_TURNS = 3;
 /** Seconds the blade takes for all its turns (the spin's Active window). */
 export const GALE_SPIN_SPIN_SEC = 0.38 * GALE_SPIN_TURNS;
-/** How far round the blade's head it swats an enemy projectile, in px (plus the projectile's radius). */
-export const GALE_SPIN_BLOCK_REACH_PX = 14;
 /** The click-to-confirm step right after the windup, just before the spin hits (one tick). */
 export const GALE_SPIN_CONFIRM_SEC = 1 / 60;
 /** When the spin lands: after the windup and the confirm step. */

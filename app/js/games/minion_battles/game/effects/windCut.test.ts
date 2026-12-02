@@ -8,7 +8,11 @@ import {
     createWindCutBreeze,
     createWindScatter,
     windCutColors,
+    WIND_CUT_ARC_OUTER_BIAS,
+    windCutOuterRadius,
+    windCutHeadAngle,
     windCutPose,
+    windCutTailAngle,
     windCutTotalSec,
     type WindCutSpec,
 } from './windCut';
@@ -58,6 +62,18 @@ describe('windCutPose', () => {
         const end = stroke.durationSec + (stroke.scarSec ?? 0) + 0.01;
         expect(windCutPose(stroke, end).alpha).toBe(0);
         expect(windCutPose(stroke, end).scarAlpha).toBe(0);
+    });
+
+    it('measures the outside of a spin as the centreline plus the outward share of the width', () => {
+        const s = spec(WIND_CUT_PRESETS.cycloneSpin(48));
+        expect(windCutOuterRadius(s)).toBeCloseTo(s.radiusPx + s.widthPx * WIND_CUT_ARC_OUTER_BIAS);
+    });
+
+    it('keeps the tail at or behind the head', () => {
+        const s = spec(WIND_CUT_PRESETS.cycloneSpin(48, 2));
+        for (let t = 0; t <= s.durationSec; t += 0.05) {
+            expect(windCutTailAngle(s, t)).toBeLessThanOrEqual(windCutHeadAngle(s, t) + 1e-9);
+        }
     });
 
     it('never has the tail ahead of the head', () => {

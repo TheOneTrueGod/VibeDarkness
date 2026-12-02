@@ -5,7 +5,7 @@
  *  - Wind Blade: slide, then both curved blades meet at the aim point, so an enemy there is hit twice.
  *  - Swift Dash: an enemy that is mid-cast beside the dash is swept along by a wing and its cast completes.
  *  - Wind Slash: slide, slash, then exactly one chained follow-up (the Combo built into the card).
- *  - Gale Spin: three surrounding enemies are each hit once, after the windup, and pushed outward.
+ *  - Gale Spin: three surrounding enemies are hit on each turn of the spin, after the windup, spun clockwise around the caster and stunned.
  *  - Whirling Edge: the disc hits an enemy on the way out and another on the way back.
  *  - Loadout: the core alone puts Wind Blade and Wind Slash in the hand and keeps Dodge (Swift Dash is its own node).
  *
@@ -37,8 +37,10 @@ import {
     GALE_SPIN_ABILITY_ID,
     GALE_SPIN_DAMAGE,
     GALE_SPIN_DURATION,
-    GALE_SPIN_NUDGE_PX,
+    GALE_SPIN_KNOCKBACK_TIER,
+    GALE_SPIN_MOMENTUM_COST,
     GALE_SPIN_REACH_PX,
+    GALE_SPIN_TURNS,
     GALE_SPIN_WINDUP,
     SWIFT_DASH_ABILITY_ID,
     WHIRLING_EDGE_ABILITY_ID,
@@ -53,6 +55,8 @@ import {
 } from '../../../card_defs/17_winddancer_core/winddancerConstants';
 import { WindBladeAbility_1701 } from '../../../card_defs/17_winddancer_core/1701_WindBlade/1701Ability';
 import { windSlidePx } from '../../../card_defs/17_winddancer_core/windSlide';
+import { clockwiseAroundCasterDirection, getKnockbackTierDef, KNOCKBACK_TOTAL_DISPLACEMENT_FACTOR } from '../../../crowdControl/knockbackKeywords';
+import { giveMomentum } from '../../../card_defs/17_winddancer_core/winddancerTestHelpers';
 import { WIND_WHIRL_PROJECTILE_TYPE } from '../../../game/projectiles/projectile_defs/windBladeDef';
 
 const P = TINY_BATTLE_PLAYER_ID;
@@ -279,59 +283,64 @@ export const windSlashComboScenario: ScenarioDefinition = {
 };
 
 // ---------------------------------------------------------------------------
-// 1704 - Gale Spin: three surrounding enemies, each hit once and pushed out
+// 1704 - Gale Spin: three surrounding enemies, each hit on every turn and spun around the caster
 // ---------------------------------------------------------------------------
 
 const SPIN_CENTRE = { x: 240, y: 200 };
 const SPIN_IDS = ['winddancer_spin_a', 'winddancer_spin_b', 'winddancer_spin_c'] as const;
 
 interface SpinProgress {
-    startDistance: Record<string, number>;
+    start: Record<string, { x: number; y: number }>;
     /** Set if anyone was hurt before the windup ended. */
     hitEarly: boolean;
 }
 
 const spinProgress = new WeakMap<GameEngine, SpinProgress>();
 
-function spinDistance(engine: GameEngine, id: string): number {
-    const player = engine.getLocalPlayerUnit();
-    const unit = engine.getUnit(id);
-    return player && unit ? Math.hypot(unit.x - player.x, unit.y - player.y) : 0;
-}
-
 function spinProblem(engine: GameEngine): string | null {
     const p = spinProgress.get(engine);
     if (!p) return 'scene missing';
     if (p.hitEarly) return 'an enemy was hurt before the windup ended';
     if (engine.gameTime < GALE_SPIN_DURATION) return 'the spin has not finished';
+    const player = engine.getLocalPlayerUnit();
+    if (!player) return 'no caster';
     for (const id of SPIN_IDS) {
         const hurt = damageTaken(engine, id);
-        if (hurt !== GALE_SPIN_DAMAGE) return `${id} took ${hurt} damage, expected exactly ${GALE_SPIN_DAMAGE}`;
-        const pushed = spinDistance(engine, id) - p.startDistance[id]!;
-        if (pushed < GALE_SPIN_NUDGE_PX * 0.8) return `${id} was pushed ${pushed.toFixed(1)} px outward, expected about ${GALE_SPIN_NUDGE_PX}`;
+        const expected = GALE_SPIN_DAMAGE * GALE_SPIN_TURNS;
+        if (hurt !== expected) return `${id} took ${hurt} damage, expected exactly ${expected}`;
+        const unit = engine.getUnit(id);
+        const start = p.start[id];
+        if (!unit || !start) return `${id} missing`;
+        const dir = clockwiseAroundCasterDirection(player, start);
+        if (!dir) return `${id} started on the caster`;
+        const along = (unit.x - start.x) * dir.x + (unit.y - start.y) * dir.y;
+        const push = getKnockbackTierDef(GALE_SPIN_KNOCKBACK_TIER)!.magnitude * KNOCKBACK_TOTAL_DISPLACEMENT_FACTOR;
+        if (along < push * 0.5) return `${id} spun ${along.toFixed(1)} px around the caster, expected about ${push.toFixed(0)}`;
     }
     return null;
 }
 
 export const galeSpinClearsScenario: ScenarioDefinition = {
     id: 'winddancer_gale_spin_clears',
-    title: 'Gale Spin (1704): after the windup, three surrounding enemies are each hit once and pushed outward',
+    title: 'Gale Spin (1704): after the windup, three surrounding enemies are hit on each turn, spun around the caster and stunned',
     category: 'ability',
     maxDurationMs: Math.ceil((GALE_SPIN_DURATION + 1) * 1000),
     buildEngine() {
         const engine = buildTinyBattleEngine({ gridW: 12, gridH: 10, localPlayerId: P, grass: true });
         const player = spawnWinddancer(engine, SPIN_CENTRE);
-        const startDistance: Record<string, number> = {};
+        // Momentum starts empty. Gale Spin spends it, so the scenario has to fill the cost first.
+        giveMomentum(engine, player, GALE_SPIN_MOMENTUM_COST);
+        const start: Record<string, { x: number; y: number }> = {};
         SPIN_IDS.forEach((id, i) => {
             const angle = (i * 2 * Math.PI) / SPIN_IDS.length + 0.4;
             const dummy = placeTargetDummy(engine, SPIN_CENTRE, id);
-            // Edge-to-edge gap of half the reach: well inside it.
+            // Edge-to-edge gap of half the reach: well inside it, so later turns still connect.
             const gap = player.radius + dummy.radius + GALE_SPIN_REACH_PX / 2;
             dummy.x = SPIN_CENTRE.x + Math.cos(angle) * gap;
             dummy.y = SPIN_CENTRE.y + Math.sin(angle) * gap;
-            startDistance[id] = gap;
+            start[id] = { x: dummy.x, y: dummy.y };
         });
-        spinProgress.set(engine, { startDistance, hitEarly: false });
+        spinProgress.set(engine, { start, hitEarly: false });
         return engine;
     },
     getInitialOrders(engine) {

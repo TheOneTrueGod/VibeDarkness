@@ -5,7 +5,14 @@
  */
 import { Graphics, type Container } from 'pixi.js';
 import type { Effect } from '../effects/Effect';
-import { windCutPoint, windCutPose, type WindCutSpec, type WindScatterData } from '../effects/windCut';
+import {
+    WIND_CUT_ARC_OUTER_BIAS,
+    WIND_CUT_LINE_OUTER_BIAS,
+    windCutPoint,
+    windCutPose,
+    type WindCutSpec,
+    type WindScatterData,
+} from '../effects/windCut';
 import type { IEffectDef, IEffectRenderContext } from './types';
 
 type Pt = { x: number; y: number };
@@ -43,7 +50,7 @@ function normalAt(spec: WindCutSpec, u: number): Pt {
 
 function drawSmear(g: Graphics, spec: WindCutSpec, uTail: number, uHead: number, alpha: number): void {
     if (uHead - uTail < 0.004 || alpha <= 0.01) return;
-    const outBias = spec.sweep.kind === 'line' ? 0.5 : 0.3;
+    const outBias = spec.sweep.kind === 'line' ? WIND_CUT_LINE_OUTER_BIAS : WIND_CUT_ARC_OUTER_BIAS;
     const outer: Pt[] = [];
     const inner: Pt[] = [];
     const halo: Pt[] = [];

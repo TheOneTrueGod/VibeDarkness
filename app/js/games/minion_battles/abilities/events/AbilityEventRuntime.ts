@@ -7,7 +7,7 @@ import { grantRecoveryChargeToRandomAbility, applyChargeSurgeToUnit, restoreAbil
 import { getAbility } from '../AbilityRegistry';
 import { AbilityEventType } from '../Ability';
 import type { AbilityStatic, AttackBlockedInfo } from '../Ability';
-import { tryApplyKnockbackByTier } from '../../crowdControl/knockbackKeywords';
+import { applyDirectionalKnockback, clockwiseAroundCasterDirection, tryApplyKnockbackByTier } from '../../crowdControl/knockbackKeywords';
 import { tryApplyHardCcStun } from '../../crowdControl/tryApplyHardCcStun';
 import type { GameEngine } from '../../game/GameEngine';
 import type { ActiveAbility, ResolvedTarget } from '../../game/types';
@@ -354,10 +354,17 @@ function applyEffect(effect: AbilityEffect, context: AbilityEventRuntimeContext)
         case 'applyKnockbackToPrimaryTarget': {
             const target = context.primaryTarget;
             if (!target) return;
+            const source = { unitId: context.caster.id, abilityId: effect.sourceAbilityId };
+            if (effect.direction === 'clockwiseAroundCaster') {
+                const dir = clockwiseAroundCasterDirection(context.caster, target);
+                if (!dir) return;
+                applyDirectionalKnockback(target, effect.tier, dir, source, context.engine);
+                return;
+            }
             tryApplyKnockbackByTier(
                 target,
                 effect.tier,
-                { unitId: context.caster.id, abilityId: effect.sourceAbilityId },
+                source,
                 context.caster.x,
                 context.caster.y,
                 context.engine,

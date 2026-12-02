@@ -86,7 +86,6 @@ export const WIND_CUT_PRESETS = {
         });
         return [stroke(-50, 0), stroke(50, 0.22)];
     },
-    /** Cyclone spin: one full turn round the caster. */
     /** Cyclone spin: a full circle round the caster, `turns` times (each turn takes the same time). */
     cycloneSpin(radiusPx: number, turns = 1): WindCutPreset {
         return { sweep: { kind: 'spin', fromDeg: -90, turns }, radiusPx, widthPx: 14, durationSec: 0.38 * turns };
@@ -102,6 +101,20 @@ const easeInOut = (u: number) => {
 
 /** Longest stretch of a spin the smear covers at once, in degrees per turn. */
 const SPIN_MAX_SPAN_DEG = 300;
+
+/**
+ * Share of `widthPx` an arc or spin smear sits outside its centreline (the painter's outer edge).
+ * A line stroke uses {@link WIND_CUT_LINE_OUTER_BIAS}.
+ */
+export const WIND_CUT_ARC_OUTER_BIAS = 0.3;
+/** Share of `widthPx` a line stroke sits outside its path. */
+export const WIND_CUT_LINE_OUTER_BIAS = 0.5;
+
+/** Distance from the caster's centre to the outside of a cut's smear. */
+export function windCutOuterRadius(spec: Pick<WindCutSpec, 'radiusPx' | 'widthPx' | 'sweep'>): number {
+    const outBias = spec.sweep.kind === 'line' ? WIND_CUT_LINE_OUTER_BIAS : WIND_CUT_ARC_OUTER_BIAS;
+    return spec.radiusPx + spec.widthPx * outBias;
+}
 
 export interface WindCutPose {
     /** Degrees (relative to facing) of the leading end of the smear. */
@@ -159,6 +172,11 @@ export function windCutPose(spec: WindCutSpec, elapsed: number): WindCutPose {
  */
 export function windCutHeadAngle(spec: WindCutSpec, elapsed: number): number {
     return spec.facing + (windCutPose(spec, elapsed).headDeg * Math.PI) / 180;
+}
+
+/** World angle (radians) of the cut's trailing edge, unbounded, matching {@link windCutHeadAngle}. */
+export function windCutTailAngle(spec: WindCutSpec, elapsed: number): number {
+    return spec.facing + (windCutPose(spec, elapsed).tailDeg * Math.PI) / 180;
 }
 
 /** A point on the cut's path, relative to the caster, in the world frame, at `u` (0..1) along it. */

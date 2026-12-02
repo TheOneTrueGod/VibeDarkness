@@ -1,22 +1,27 @@
 /**
  * Gale Spin - the Winddancer's answer to being surrounded.
  *
- * Design: a long charge under the Eye of the storm circle, during which the caster keeps walking at full
- * speed (Swift), then the Cyclone spin: a wind cut that goes round the caster GALE_SPIN_TURNS times. It
- * lands at once on every enemy within GALE_SPIN_REACH_PX of the caster's edge (one hit each), nudging each
- * of them outward (a one-tick confirm step asks for a click just before it lands); the nudge never interrupts, so it clears space rather than cancelling casts. While it
- * turns, the blade's head blocks every enemy projectile it passes over (`SpinProjectileBlock`, following
- * the same head curve the cut draws). Costs Momentum and ends any combo it lands in (Combo C, combos into
- * nothing).
+ * Design: a long charge under the Eye of the storm circle, then the Cyclone spin. The caster walks at a
+ * quarter of their speed (heavy) through the windup and the spin, and at full speed again on cooldown. The
+ * blade goes round the caster GALE_SPIN_TURNS times. At
+ * the start of each turn it hits every enemy within GALE_SPIN_REACH_PX of the caster's edge (an enemy
+ * still in reach is hit again on the next turn) for GALE_SPIN_DAMAGE, spinning each of them clockwise
+ * around the caster and stunning them (a one-tick confirm step asks for a click just before it lands). While it
+ * turns, the caster blocks attacks from every direction, and the slash wipes enemy projectiles in the cone
+ * from the caster's centre out to the outside of the current smear (`SpinProjectileBlock` sector coverage,
+ * following the same head and tail the cut draws). Costs Momentum and ends any combo it lands in (Combo C,
+ * combos into nothing).
  */
 
 import { AbilityEventType } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
+import type { CastBehaviourEntry } from '../../../abilities/castBehaviourTypes';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import { damageEnemiesInCircle } from '../../../abilities/targetHelpers';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
+import { FULL_BLOCK_ARC } from '../../../abilities/shieldHelpers';
 import { moteRng } from '../../../game/effects/motes';
 import {
     WIND_CUT_PRESETS,
@@ -24,6 +29,8 @@ import {
     createWindCutBreeze,
     windCutColors,
     windCutHeadAngle,
+    windCutOuterRadius,
+    windCutTailAngle,
     type WindCutSpec,
 } from '../../../game/effects/windCut';
 import type { Unit } from '../../../game/units/Unit';
@@ -33,14 +40,14 @@ import type { EngineContext } from '../../../game/EngineContext';
 import { type CardDef } from '../../types';
 import {
     GALE_SPIN_ABILITY_ID,
-    GALE_SPIN_BLOCK_REACH_PX,
     GALE_SPIN_CONFIRM_SEC,
     GALE_SPIN_DAMAGE,
     GALE_SPIN_DURATION,
+    GALE_SPIN_KNOCKBACK_TIER,
     GALE_SPIN_MAX_USES,
     GALE_SPIN_MOMENTUM_COST,
-    GALE_SPIN_NUDGE_PX,
     GALE_SPIN_REACH_PX,
+    GALE_SPIN_STUN_SEC,
     GALE_SPIN_SPELL_CIRCLE_INTENSITY,
     GALE_SPIN_SPIN_AT,
     GALE_SPIN_SPIN_SEC,
@@ -58,8 +65,11 @@ const SPIN_END = GALE_SPIN_SPIN_AT + GALE_SPIN_SPIN_SEC;
 export const GALE_SPIN_CONFIRM_LABEL = 'Confirm spin';
 
 const TOOLTIP_LINES = [
-    'Spin twice, dealing {{DAMAGE}} damage to nearby enemies and pushing them away.',
-    'The blade blocks enemy projectiles it passes through.',
+    'Deal {{DAMAGE}}x{{SPINS}} damage to nearby enemies.',
+    'Blocks attacks from every direction.',
+    'Wipes enemy projectiles in reach.',
+    `{Knockback ${GALE_SPIN_KNOCKBACK_TIER}}`,
+    `{Stun ${GALE_SPIN_STUN_SEC}}`,
 ] as const;
 
 /** The blade's reach from the caster's centre (reach is measured from its edge). */
@@ -78,8 +88,31 @@ function galeSpinCut(reach: number): WindCutSpec {
 }
 
 
+/**
+ * One strike at the start of each turn of the blade: every enemy in reach then is hit, including
+ * ones an earlier turn already hit.
+ */
+function turnStrikes(): CastBehaviourEntry[] {
+    return Array.from({ length: GALE_SPIN_TURNS }, (_, turn) => ({
+        timingStart: `${(turn / GALE_SPIN_TURNS) * 100}%` as const,
+        behaviour: CastBehaviours.Instant((ctx) => {
+            const caster = ctx.caster;
+            damageEnemiesInCircle({
+                engine: ctx.engine as unknown as EngineContext,
+                caster,
+                center: { x: caster.x, y: caster.y },
+                radius: spinReach(caster),
+                damage: GALE_SPIN_DAMAGE,
+                abilityId: CARD_ID,
+                attackType: 'melee',
+            });
+        }),
+    }));
+}
+
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: GALE_SPIN_DAMAGE },
+    SPINS: { kind: 'plain', value: GALE_SPIN_TURNS },
 };
 
 export const GaleSpinAbility_1704 = defineAbility({
@@ -93,7 +126,9 @@ export const GaleSpinAbility_1704 = defineAbility({
     comboClass: 'C',
     combosInto: [],
     prefireTime: GALE_SPIN_WINDUP,
-    windupMovement: 'swift',
+    windupMovement: 'heavy',
+    // Heavy through the windup and the spin. Cooldown is full speed again.
+    windupMovementUntil: SPIN_END,
     getRange: (caster) => ({ minRange: 0, maxRange: caster.radius + GALE_SPIN_REACH_PX }),
     aiSettings: { minRange: 0, maxRange: GALE_SPIN_REACH_PX },
     abilityTimings: [
@@ -137,27 +172,21 @@ export const GaleSpinAbility_1704 = defineAbility({
                         eng.addEffect(createWindCut(caster.x, caster.y, spec, { followUnitId: caster.id, ownerUnitId: caster.id }));
                         const rand = moteRng(Math.round(eng.gameTime * 1000) + 1704);
                         for (const line of createWindCutBreeze(caster.x, caster.y, spec, rand, 12)) eng.addEffect(line);
-
-                        damageEnemiesInCircle({
-                            engine: eng,
-                            caster,
-                            center: { x: caster.x, y: caster.y },
-                            radius: reach,
-                            damage: GALE_SPIN_DAMAGE,
-                            abilityId: CARD_ID,
-                            attackType: 'melee',
-                        });
                     }),
                 },
+                ...turnStrikes(),
                 {
                     timingStart: 'start',
                     timingEnd: 'end',
                     behaviour: CastBehaviours.SpinProjectileBlock({
                         windowSec: GALE_SPIN_SPIN_SEC,
-                        // The angle does not depend on the reach, so any reach gives the head curve.
+                        coverage: 'sector',
+                        // The angles do not depend on the reach, so any reach gives the slash's curve.
                         headAngleAt: (elapsed) => windCutHeadAngle(galeSpinCut(1), elapsed),
+                        tailAngleAt: (elapsed) => windCutTailAngle(galeSpinCut(1), elapsed),
                         headRadius: spinReach,
-                        headReachPx: GALE_SPIN_BLOCK_REACH_PX,
+                        headReachPx: 0,
+                        outerRadius: (caster) => windCutOuterRadius(galeSpinCut(spinReach(caster))),
                         sparkColor: getThemeById('winddancer').primaryNum,
                     }),
                 },
@@ -172,11 +201,24 @@ export const GaleSpinAbility_1704 = defineAbility({
     ],
     targets: [],
 
+    getBlockingArc(_caster, _active, currentTime) {
+        if (currentTime < GALE_SPIN_SPIN_AT || currentTime >= SPIN_END) return null;
+        return { arcStartAngle: FULL_BLOCK_ARC.arcStartAngle, arcEndAngle: FULL_BLOCK_ARC.arcEndAngle };
+    },
+
     abilityEvents: {
         [AbilityEventType.ON_ATTACK_HIT]: [
             {
                 conditions: [{ type: 'hitResultIs', result: 'hit' }],
-                effects: [{ type: 'nudgePrimaryTarget', distance: GALE_SPIN_NUDGE_PX, direction: 'awayFromCaster' }],
+                effects: [
+                    {
+                        type: 'applyKnockbackToPrimaryTarget',
+                        tier: GALE_SPIN_KNOCKBACK_TIER,
+                        sourceAbilityId: CARD_ID,
+                        direction: 'clockwiseAroundCaster',
+                    },
+                    { type: 'applyStunnedToPrimaryTarget', duration: GALE_SPIN_STUN_SEC },
+                ],
             },
         ],
     },
