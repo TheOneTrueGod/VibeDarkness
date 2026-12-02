@@ -34,8 +34,19 @@ import {
 import { getCastElapsedAt } from '../../game/time/actorClock';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Enemy)}01`;
-const LOCK_TIME = 0.5;
+export const SLIME_SHOT_LOCK_TIME = 0.5;
+const LOCK_TIME = SLIME_SHOT_LOCK_TIME;
 const PREFIRE_TIME = 1.0;
+/** Side guides open this far off the aim and close over the windup. */
+export const SLIME_AIM_SPREAD_DEG = 30;
+/** Thin, translucent stroke while the guides are still apart. */
+export const SLIME_AIM_SIDE_WIDTH = 1;
+export const SLIME_AIM_SIDE_ALPHA = 0.22;
+/** Full stroke. Drawn once, and only once the guides have met at the shot. */
+export const SLIME_AIM_LINE_WIDTH = 3;
+export const SLIME_AIM_LINE_ALPHA = 1;
+/** Below this opening the two guides have met, so one aim line replaces them. */
+export const SLIME_AIM_MERGED_ANGLE_DEG = 2;
 export const SLIME_SHOT_PROJECTILE_SPEED = 75;
 const PROJECTILE_SPEED = SLIME_SHOT_PROJECTILE_SPEED;
 export const SLIME_SHOT_MAX_DISTANCE = 200;
@@ -81,6 +92,27 @@ function getTargetPosition(caster: Unit, active: { targets: ResolvedTarget[] }):
 
 const WEDGE_RED = 0xff8a8a;
 
+/** Windup progress (0 = just aimed, 1 = the shot) for a given opening angle of the side guides. */
+export function slimeAimProgressForAngle(angleDeg: number): number {
+    return 1 - angleDeg / SLIME_AIM_SPREAD_DEG;
+}
+
+/** Windup progress where the two guides have met and the single aim line takes over. */
+const AIM_MERGED_PROGRESS = slimeAimProgressForAngle(SLIME_AIM_MERGED_ANGLE_DEG);
+
+/**
+ * How the converging aim guides are stroked. While they are apart they stay a thin, see-through
+ * stroke. There is no centre line under them. The full stroke is drawn once, at the shot, when
+ * the guides have met.
+ */
+export function getSlimeAimGuideStyle(progress: number): { width: number; alpha: number; merged: boolean } {
+    const clamped = Math.min(1, Math.max(0, progress));
+    if (clamped >= AIM_MERGED_PROGRESS) {
+        return { width: SLIME_AIM_LINE_WIDTH, alpha: SLIME_AIM_LINE_ALPHA, merged: true };
+    }
+    return { width: SLIME_AIM_SIDE_WIDTH, alpha: SLIME_AIM_SIDE_ALPHA, merged: false };
+}
+
 /** Darkness-upgrade extra projectile count for this caster (enemy team only; 0 without the bag). */
 function getWedgeCount(caster: Unit, bonuses: AbilityEngineContext['darknessUpgradeBonuses']): number {
     if (caster.teamId !== 'enemy') return 0;
@@ -122,7 +154,7 @@ const _base: AbilityStatic = defineAbility({
     resourceCost: null,
     rechargeTurns: 0,
     prefireTime: PREFIRE_TIME,
-    windupMovement: 'swift',
+    windupMovement: 'medium',
     abilityTimings: [
         { id: 'draw', start: 0, end: LOCK_TIME, abilityPhase: AbilityPhase.Windup },
         {
@@ -199,29 +231,30 @@ export const SlimeShotAbility: AbilityStatic = {
 
         {
             const progress = elapsed / LOCK_TIME;
-            const angleDeg = 30 * (1 - progress);
-            const angleRad = (angleDeg * Math.PI) / 180;
-            const cos = Math.cos(angleRad);
-            const sin = Math.sin(angleRad);
+            const style = getSlimeAimGuideStyle(progress);
+            if (style.merged) {
+                // The guides have met: one full stroke down the aim. Nothing is drawn there before this.
+                gr.moveTo(caster.x, caster.y);
+                gr.lineTo(aimEndX, aimEndY);
+                gr.stroke({ color: RED, width: style.width, alpha: style.alpha });
+            } else {
+                const angleDeg = SLIME_AIM_SPREAD_DEG * (1 - progress);
+                const angleRad = (angleDeg * Math.PI) / 180;
+                const cos = Math.cos(angleRad);
+                const sin = Math.sin(angleRad);
 
-            const mainAlpha = 0.4 + 0.6 * progress;
-            const sideAlpha = 0.2 + 0.8 * progress;
+                const leftX = cos * ux + sin * uy;
+                const leftY = -sin * ux + cos * uy;
+                gr.moveTo(caster.x, caster.y);
+                gr.lineTo(caster.x + leftX * lineLen, caster.y + leftY * lineLen);
+                gr.stroke({ color: RED, width: style.width, alpha: style.alpha });
 
-            gr.moveTo(caster.x, caster.y);
-            gr.lineTo(aimEndX, aimEndY);
-            gr.stroke({ color: RED, width: 3, alpha: mainAlpha });
-
-            const leftX = cos * ux + sin * uy;
-            const leftY = -sin * ux + cos * uy;
-            gr.moveTo(caster.x, caster.y);
-            gr.lineTo(caster.x + leftX * lineLen, caster.y + leftY * lineLen);
-            gr.stroke({ color: RED, width: 2, alpha: sideAlpha });
-
-            const rightX = cos * ux - sin * uy;
-            const rightY = sin * ux + cos * uy;
-            gr.moveTo(caster.x, caster.y);
-            gr.lineTo(caster.x + rightX * lineLen, caster.y + rightY * lineLen);
-            gr.stroke({ color: RED, width: 2, alpha: sideAlpha });
+                const rightX = cos * ux - sin * uy;
+                const rightY = sin * ux + cos * uy;
+                gr.moveTo(caster.x, caster.y);
+                gr.lineTo(caster.x + rightX * lineLen, caster.y + rightY * lineLen);
+                gr.stroke({ color: RED, width: style.width, alpha: style.alpha });
+            }
         }
 
         // Empowered Spirits: short, pale, non-narrowing lines for the extra wedge shots.
