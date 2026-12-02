@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { estimateAbilityDamagePerRound, estimateUnitDamagePerRound } from '../../abilities/abilityDamagePerRound';
+import { GameEngine } from '../../game/GameEngine';
+import { resetGameObjectIdCounter } from '../../game/GameObject';
+import { getEnemyHealthMultiplier } from '../../constants/enemyConstants';
 import { getDefaultHp } from '../../game/units/unit_defs/unitDef';
-import { CELL_SIZE } from '../../terrain/TerrainGrid';
+import { CELL_SIZE, TerrainGrid } from '../../terrain/TerrainGrid';
+import { TerrainManager } from '../../terrain/TerrainManager';
+import { TerrainType } from '../../terrain/TerrainType';
 import type { SpawnWaveEntry } from '../types';
 import { ObjectiveType } from '../objectiveTypes';
 import { MISSION_MAP, STORYLINES } from '..';
 import { groupMissionsByChapter, NO_CHAPTER_GROUP_KEY } from './missionChapterGroups';
 import { collectMissionOverlayShapes } from './missionOverlayShapes';
+import { placeMissionSpawns } from './placeMissionSpawns';
 import { summarizeMissionSpawns } from './missionSpawnSummary';
 
 const wolf = (spawnCount = 1): SpawnWaveEntry => ({ characterId: 'dark_wolf', spawnCount, unitAITreeId: 'defensePoints' });
@@ -45,16 +51,21 @@ describe('summarizeMissionSpawns', () => {
         expect(summary.rounds.map((r) => r.round)).toEqual([3]);
         // atRound 3 (2 wolves) and afterSeconds 25 (round 3) merge.
         expect(summary.rounds[0].units[0].count).toBe(3);
+        expect(summary.rounds[0].placements).toEqual([{ spawns: [wolf(2)] }, { spawns: [wolf(1)] }]);
         expect(summary.rounds[0].totalHp).toBe(3 * hp);
         expect(summary.rounds[0].totalDamagePerRound).toBeGreaterThan(0);
 
         expect(summary.continuous).toHaveLength(1);
         expect(summary.continuous[0].units[0].count).toBe(2); // every 0.5 rounds = 2 per round
+        // Spawn places one interval, not the per-round rate.
+        expect(summary.continuous[0].placements).toEqual([{ spawns: [wolf(1)] }]);
 
         expect(summary.triggered.map((g) => g.kind)).toEqual(['triggered', 'triggered']);
         expect(summary.triggered[0].detail).toContain('after trigger "gate"');
         expect(summary.triggered[1].label).toBe('Trigger "gate"');
         expect(summary.triggered[1].units[0].count).toBe(4);
+        expect(summary.triggered[0].placements[0].spawns).toEqual([wolf(1)]);
+        expect(summary.triggered[1].placements[0].spawns).toEqual([wolf(4)]);
         expect(summary.otherEffects).toContain('Trigger "gate": message "Ambush!"');
     });
 
@@ -78,6 +89,29 @@ describe('summarizeMissionSpawns', () => {
         );
         expect(summary.starting.units.find((u) => u.teamId === 'enemy')?.count).toBe(2);
         expect(summary.starting.totalHp).toBe(20);
+        expect(summary.starting.placements).toEqual([]);
+    });
+});
+
+describe('placeMissionSpawns', () => {
+    it('places the wave at full size, scaled for the player count, and visible immediately', () => {
+        resetGameObjectIdCounter(1);
+        const grid = new TerrainGrid(10, 10, CELL_SIZE, TerrainType.Grass);
+        const engine = new GameEngine();
+        engine.prepareForNewGame({
+            localPlayerId: 'p1',
+            randomSeed: 1,
+            terrainManager: new TerrainManager(grid),
+        });
+        const spawned = placeMissionSpawns(engine, [{ spawns: [wolf(2)] }], 3);
+        expect(spawned).toHaveLength(2);
+        const hp = Math.round(getDefaultHp('dark_wolf') * getEnemyHealthMultiplier(3));
+        for (const unit of spawned) {
+            expect(unit.maxHp).toBe(hp);
+            expect(unit.spawnTimer).toBe(0);
+            expect(unit.teamId).toBe('enemy');
+        }
+        engine.destroy();
     });
 });
 

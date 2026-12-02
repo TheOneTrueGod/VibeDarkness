@@ -3,6 +3,7 @@ import {
     computeTeamPerception,
     getTeamPerception,
     getUnitDetection,
+    invalidateTeamPerception,
     isDetectionVisible,
     type PerceivedUnit,
     type PerceptionEngine,
@@ -239,6 +240,18 @@ describe('getTeamPerception / getUnitDetection', () => {
         expect(getUnitDetection(e, 'player', enemy)).toBe('seen');
         debugSettingsSnapshot.revealAllUnits = false;
         debugSettingsSnapshot.darkOverlayEnabled = false;
+        expect(getUnitDetection(e, 'player', enemy)).toBe('seen');
+    });
+
+    it('recomputes after invalidateTeamPerception when a viewer moved without a tick', () => {
+        const viewer = player();
+        const enemy = unitAt('e', 'enemy', VIEWER_COL + 10);
+        const e = world([viewer, enemy], { dark: () => true });
+        expect(getUnitDetection(e, 'player', enemy)).toBe('hidden');
+        viewer.x = enemy.x;
+        viewer.y = enemy.y;
+        expect(getUnitDetection(e, 'player', enemy)).toBe('hidden');
+        invalidateTeamPerception(e);
         expect(getUnitDetection(e, 'player', enemy)).toBe('seen');
     });
 

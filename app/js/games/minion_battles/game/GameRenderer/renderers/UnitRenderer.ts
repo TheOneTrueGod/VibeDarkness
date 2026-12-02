@@ -89,6 +89,11 @@ export class UnitRenderer {
     /** Local team set each render — used by onDamageTaken to route the flash by detection. */
     private currentLocalTeamId: TeamId = 'player';
     private debugUnitOutlineId: string | null = null;
+    /**
+     * Planning views (Mission Overview) draw every unit, including enemies the local team cannot
+     * perceive. The darkness overlay is unchanged.
+     */
+    private showAllUnits = false;
 
     constructor(
         private readonly gameContainer: Container,
@@ -98,6 +103,11 @@ export class UnitRenderer {
 
     setDebugUnitOutline(unitId: string | null): void {
         this.debugUnitOutlineId = unitId;
+    }
+
+    /** Draw unit bodies even when team perception would hide them. */
+    setShowAllUnits(show: boolean): void {
+        this.showAllUnits = show;
     }
 
     private getUnitRenderContext(localTeamId: TeamId): IUnitRenderContext {
@@ -340,7 +350,8 @@ export class UnitRenderer {
             }
 
             // Team perception decides whether the body is drawn (heard / felt / hidden enemies are not).
-            const detection = getUnitDetection(engine, localTeamId, unit);
+            // Planning views opt out and draw every body at full strength.
+            const detection = this.showAllUnits ? 'seen' : getUnitDetection(engine, localTeamId, unit);
             if (!isDetectionVisible(detection)) {
                 visual.visible = false;
                 if (knockbackShadow) knockbackShadow.visible = false;
@@ -350,7 +361,7 @@ export class UnitRenderer {
             }
             const isEnemy = areEnemies(localTeamId, unit.teamId);
             let perceptionAlpha = 1;
-            if (isEnemy) {
+            if (isEnemy && !this.showAllUnits) {
                 const light = perceptionActive
                     ? this.overlayRenderer.getLightAt(Math.floor(unit.x / cellSize), Math.floor(unit.y / cellSize))
                     : null;

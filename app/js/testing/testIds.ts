@@ -131,7 +131,16 @@ export const TestIds = {
     defeatModal: 'defeat-modal',
     /** Continue / Finish Quest button in the victory popover */
     victoryPopoverContinue: 'victory-popover-continue',
-} as const;
+
+    /** Mission Overview: restore the preview map to its starting units. */
+    missionOverviewReset: 'mission-overview-reset',
+    /** Suffix with the spawn-group key. */
+    missionOverviewSpawnPrefix: 'mission-overview-spawn-',
+    /** Suffix with the spawn-group key. Round-number select on a round row. */
+    missionOverviewRoundPrefix: 'mission-overview-round-',
+    /** Mission Overview: mouse position in map pixels and tile col/row. */
+    missionOverviewPointer: 'mission-overview-pointer',
+} as const
 
 export type TestId = (typeof TestIds)[keyof typeof TestIds];
 

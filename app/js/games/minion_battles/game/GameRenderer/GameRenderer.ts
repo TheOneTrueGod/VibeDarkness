@@ -89,6 +89,8 @@ export class GameRenderer {
 
 	/** Optional debug: draw a yellow outline around this unit. */
 	private debugUnitOutlineId: string | null = null;
+	/** Planning views draw every unit body, including enemies outside the local team's vision. */
+	private showAllUnits = false;
 	/** Caller-owned world-space layer above everything else (planning / debug views). */
 	private worldOverlay: Container | null = null;
 
@@ -124,6 +126,19 @@ export class GameRenderer {
 	setWorldOverlay(layer: Container | null): void {
 		if (this.worldOverlay && this.worldOverlay !== layer) this.worldOverlay.parent?.removeChild(this.worldOverlay);
 		this.worldOverlay = layer;
+	}
+
+	/**
+	 * Draw every unit, including enemies the local team cannot see. The darkness overlay still follows
+	 * real vision. Used by Mission Overview so starting enemies and spawned waves stay on the map.
+	 */
+	setShowAllUnits(show: boolean): void {
+		this.showAllUnits = show;
+	}
+
+	/** Rebuild the darkness overlay next frame. Light can change without a game tick (Mission Overview). */
+	invalidateDarknessOverlay(): void {
+		if (this.initialized) this.overlayRenderer.reset();
 	}
 
 	/** Set the debug unit outline target (or null to clear). */
@@ -377,6 +392,7 @@ export class GameRenderer {
 				this.tetherRenderer.setLayerVisible(unitsVisible);
 				this.unitGroundMarkRenderer.setLayerVisible(unitsVisible);
 				if (unitsVisible) {
+					this.unitRenderer.setShowAllUnits(this.showAllUnits);
 					this.unitRenderer.render(engine, this.localTeamId, this.debugUnitOutlineId);
 					// Pulses for units the local team only hears or feels (their bodies are hidden above).
 					this.senseIndicatorRenderer.render(engine, this.localTeamId);

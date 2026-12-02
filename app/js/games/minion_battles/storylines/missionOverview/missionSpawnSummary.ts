@@ -15,6 +15,17 @@ import { getBaseSpawnDefs, getUnitDefEntry, resolveEnemySpawnStats, type UnitDef
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import type { EnemySpawnDef, LevelEvent, MissionBattleConfig, SpawnWaveEntry } from '../types';
 
+/** One authoring spawn the overview can drop onto the preview map (raw counts, not the per-round rate). */
+export interface MissionSpawnPlacement {
+    spawns: SpawnWaveEntry[];
+    extraEnemySpawns?: EnemySpawnDef[];
+    /**
+     * When set, entries are placed around the preview player. That player stands in for the unit
+     * that would have entered the region (`spawnWave.nearTriggeringUnit` on a trigger).
+     */
+    nearUnitRadiusTiles?: number;
+}
+
 export type SpawnGroupKind = 'start' | 'round' | 'continuous' | 'triggered';
 
 export interface SpawnSummaryUnit {
@@ -44,6 +55,11 @@ export interface SpawnSummaryGroup {
     totalDamagePerRound: number;
     /** Enemy units counted whose damage is unknown. */
     unknownDamageCount: number;
+    /**
+     * Concrete spawns behind this row. The overview's Spawn button places these on the preview map.
+     * Empty for the starting row (those units are already on the map).
+     */
+    placements: MissionSpawnPlacement[];
 }
 
 export interface MissionSpawnSummary {
@@ -113,12 +129,18 @@ function mergeUnits(units: SpawnSummaryUnit[]): SpawnSummaryUnit[] {
     return [...byKey.values()];
 }
 
+function placementOf(spawns: SpawnWaveEntry[], extra?: EnemySpawnDef[], nearUnitRadiusTiles?: number): MissionSpawnPlacement {
+    const placement: MissionSpawnPlacement = extra && extra.length > 0 ? { spawns, extraEnemySpawns: extra } : { spawns };
+    if (nearUnitRadiusTiles != null) placement.nearUnitRadiusTiles = nearUnitRadiusTiles;
+    return placement;
+}
+
 function makeGroup(
     key: string,
     kind: SpawnGroupKind,
     label: string,
     units: SpawnSummaryUnit[],
-    extra: { detail?: string; round?: number } = {},
+    extra: { detail?: string; round?: number; placements?: MissionSpawnPlacement[] } = {},
 ): SpawnSummaryGroup {
     const merged = mergeUnits(units);
     let totalHp = 0;
@@ -130,7 +152,18 @@ function makeGroup(
         if (u.damagePerRoundEach == null) unknownDamageCount += u.count;
         else totalDamagePerRound += u.damagePerRoundEach * u.count;
     }
-    return { key, kind, label, units: merged, totalHp, totalDamagePerRound, unknownDamageCount, ...extra };
+    return {
+        key,
+        kind,
+        label,
+        units: merged,
+        totalHp,
+        totalDamagePerRound,
+        unknownDamageCount,
+        detail: extra.detail,
+        round: extra.round,
+        placements: extra.placements ?? [],
+    };
 }
 
 /** Round a one-shot trigger fires in. Rounds start at 1, so `atRound: 0` fires in round 1. */
@@ -196,6 +229,7 @@ export function summarizeMissionSpawns(
     );
 
     const roundUnits = new Map<number, SpawnSummaryUnit[]>();
+    const roundPlacements = new Map<number, MissionSpawnPlacement[]>();
     const roundDetails = new Map<number, Set<string>>();
     const continuous: SpawnSummaryGroup[] = [];
     const triggered: SpawnSummaryGroup[] = [];
@@ -214,14 +248,17 @@ export function summarizeMissionSpawns(
                 const round = roundOfTrigger(evt.trigger);
                 const timing = 'afterSeconds' in evt.trigger ? `after ${evt.trigger.afterSeconds}s` : undefined;
                 const units = waveUnits(evt.spawns, evt.extraEnemySpawns);
+                const placement = placementOf(evt.spawns, evt.extraEnemySpawns);
                 if (gated) {
                     triggered.push(
                         makeGroup(`evt-${i}`, 'triggered', 'Triggered wave', units, {
                             detail: joinDetail(gates.opens, `no earlier than round ${round}`, gates.closes),
+                            placements: [placement],
                         }),
                     );
                 } else {
                     roundUnits.set(round, [...(roundUnits.get(round) ?? []), ...units]);
+                    roundPlacements.set(round, [...(roundPlacements.get(round) ?? []), placement]);
                     const details = roundDetails.get(round) ?? new Set<string>();
                     if (timing) details.add(timing);
                     if (gates.closes) details.add(gates.closes);
@@ -242,7 +279,10 @@ export function summarizeMissionSpawns(
                     gated ? 'triggered' : 'continuous',
                     `Every ${formatRounds(intervalRounds)} round${intervalRounds === 1 ? '' : 's'}`,
                     waveUnits(evt.spawns, undefined, perRound),
-                    { detail: joinDetail('per-round rate', window, gates.opens, gates.closes, cap) },
+                    {
+                        detail: joinDetail('per-round rate', window, gates.opens, gates.closes, cap),
+                        placements: [placementOf(evt.spawns)],
+                    },
                 );
                 (gated ? triggered : continuous).push(group);
                 break;
@@ -260,6 +300,7 @@ export function summarizeMissionSpawns(
                                 gates.opens,
                                 gates.closes,
                             ),
+                            placements: [placementOf(evt.spawnWaveEntries ?? [], evt.extraEnemySpawns)],
                         }),
                     );
                 }
@@ -289,8 +330,13 @@ export function summarizeMissionSpawns(
     });
 
     for (const trigger of mission.triggers ?? []) {
-        summarizeTrigger(trigger, (units, detail) => {
-            triggered.push(makeGroup(`trigger-${trigger.id}-${triggered.length}`, 'triggered', `Trigger "${trigger.id}"`, units, { detail }));
+        summarizeTrigger(trigger, (units, detail, placement) => {
+            triggered.push(
+                makeGroup(`trigger-${trigger.id}-${triggered.length}`, 'triggered', `Trigger "${trigger.id}"`, units, {
+                    detail,
+                    placements: [placement],
+                }),
+            );
         }, otherEffects, (spawns, extra) => waveUnits(spawns, extra));
     }
 
@@ -300,6 +346,7 @@ export function summarizeMissionSpawns(
             makeGroup(`round-${round}`, 'round', round === 1 ? 'Round 1 (battle start)' : `Round ${round}`, units, {
                 round,
                 detail: joinDetail(...(roundDetails.get(round) ?? [])),
+                placements: roundPlacements.get(round) ?? [],
             }),
         );
 
@@ -308,7 +355,7 @@ export function summarizeMissionSpawns(
 
 function summarizeTrigger(
     trigger: TriggerDef,
-    pushSpawn: (units: SpawnSummaryUnit[], detail: string) => void,
+    pushSpawn: (units: SpawnSummaryUnit[], detail: string, placement: MissionSpawnPlacement) => void,
     otherEffects: string[],
     waveUnits: (spawns: SpawnWaveEntry[], extra: EnemySpawnDef[] | undefined) => SpawnSummaryUnit[],
 ): void {
@@ -326,6 +373,7 @@ function summarizeTrigger(
                 pushSpawn(
                     waveUnits(action.spawns, action.extraEnemySpawns),
                     joinDetail(`when ${when}`, action.nearTriggeringUnit ? `near the triggering unit (${action.nearTriggeringUnit.radiusTiles} tiles)` : undefined, ...flags) ?? '',
+                    placementOf(action.spawns, action.extraEnemySpawns, action.nearTriggeringUnit?.radiusTiles),
                 );
                 break;
             case 'message':

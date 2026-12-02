@@ -333,6 +333,14 @@ export function getTeamPerception(engine: PerceptionEngine, teamId: TeamId): Tea
     return getCacheEntry(engine, teamId).build.perception;
 }
 
+/**
+ * Drop the cached perception for `engine`. Call this when a planning view moves units or lights
+ * without a game tick — the cache otherwise keeps the old vision until the tick or unit list changes.
+ */
+export function invalidateTeamPerception(engine: object): void {
+    perceptionCache.delete(engine);
+}
+
 /** Debug settings that make every unit `'seen'`: dark overlay off, or "Reveal all units". */
 function isPerceptionBypassed(): boolean {
     return !debugSettingsSnapshot.darkOverlayEnabled || debugSettingsSnapshot.revealAllUnits === true;

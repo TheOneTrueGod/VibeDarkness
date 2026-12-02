@@ -4,14 +4,16 @@ import { X, Zap } from 'lucide-react';
 import type { IBaseMissionDef } from '../../../games/minion_battles/storylines/BaseMissionDef';
 import {
     summarizeMissionSpawns,
+    type MissionSpawnPlacement,
     type SpawnSummaryGroup,
     type SpawnSummaryUnit,
     type StartingUnitInput,
 } from '../../../games/minion_battles/storylines/missionOverview/missionSpawnSummary';
+import { TestIds } from '../../../testing/testIds';
 import UnitSpriteIcon from '../../UnitSpriteIcon';
 
 const PLAYER_COUNTS = [1, 2, 3, 4] as const;
-const POPOVER_WIDTH = 760;
+const POPOVER_WIDTH = 920;
 const MARGIN = 8;
 
 function formatCount(n: number): string {
@@ -40,7 +42,25 @@ function UnitChip({ unit }: { unit: SpawnSummaryUnit }) {
     );
 }
 
-function GroupRow({ group }: { group: SpawnSummaryGroup }) {
+function canPlace(placements: readonly MissionSpawnPlacement[]): boolean {
+    return placements.some((p) => p.spawns.length > 0 || (p.extraEnemySpawns?.length ?? 0) > 0);
+}
+
+function GroupRow({
+    group,
+    roundNumbers,
+    placementsByRound,
+    onSpawn,
+}: {
+    group: SpawnSummaryGroup;
+    roundNumbers: readonly number[];
+    placementsByRound: ReadonlyMap<number, readonly MissionSpawnPlacement[]>;
+    onSpawn: (placements: readonly MissionSpawnPlacement[]) => void;
+}) {
+    const isRound = group.kind === 'round' && roundNumbers.length > 0;
+    const [roundNumber, setRoundNumber] = useState(group.round ?? roundNumbers[0] ?? 1);
+    const placements = isRound ? (placementsByRound.get(roundNumber) ?? group.placements) : group.placements;
+    const canSpawn = canPlace(placements);
     return (
         <tr className="border-t border-border-custom align-top">
             <td className="px-3 py-2">
@@ -73,26 +93,91 @@ function GroupRow({ group }: { group: SpawnSummaryGroup }) {
                     </span>
                 )}
             </td>
+            <td className="px-3 py-2">
+                <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                    {isRound && (
+                        <label className="flex items-center gap-1 text-[11px] text-gray-300">
+                            Round
+                            <select
+                                data-testid={`${TestIds.missionOverviewRoundPrefix}${group.key}`}
+                                aria-label="Round number"
+                                title="Round to place on the map"
+                                value={roundNumber}
+                                onChange={(e) => setRoundNumber(Number(e.target.value))}
+                                className="rounded border border-border-custom bg-dark-900 px-1.5 py-0.5 text-xs text-white"
+                            >
+                                {roundNumbers.map((n) => (
+                                    <option key={n} value={n}>
+                                        {n}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
+                    <button
+                        type="button"
+                        data-testid={`${TestIds.missionOverviewSpawnPrefix}${group.key}`}
+                        disabled={!canSpawn}
+                        title={
+                            canSpawn
+                                ? isRound
+                                    ? `Place round ${roundNumber} on the map`
+                                    : group.kind === 'continuous'
+                                      ? 'Place one interval of these spawns on the map'
+                                      : 'Place these units on the map'
+                                : group.kind === 'start'
+                                  ? 'Starting enemies are already on the map'
+                                  : 'Nothing to spawn'
+                        }
+                        onClick={() => onSpawn(placements)}
+                        className="rounded border border-border-custom bg-dark-900 px-2 py-0.5 text-xs font-medium text-white hover:bg-surface-light disabled:cursor-default disabled:opacity-40"
+                    >
+                        Spawn
+                    </button>
+                </div>
+            </td>
         </tr>
     );
 }
 
-function Section({ title, groups, emptyText }: { title: string; groups: SpawnSummaryGroup[]; emptyText: string }) {
+function Section({
+    title,
+    groups,
+    emptyText,
+    roundNumbers,
+    placementsByRound,
+    onSpawn,
+}: {
+    title: string;
+    groups: SpawnSummaryGroup[];
+    emptyText: string;
+    roundNumbers: readonly number[];
+    placementsByRound: ReadonlyMap<number, readonly MissionSpawnPlacement[]>;
+    onSpawn: (placements: readonly MissionSpawnPlacement[]) => void;
+}) {
     return (
         <>
             <tr>
-                <th colSpan={4} className="bg-dark-900/70 px-3 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-300">
+                <th colSpan={5} className="bg-dark-900/70 px-3 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-300">
                     {title}
                 </th>
             </tr>
             {groups.length === 0 ? (
                 <tr className="border-t border-border-custom">
-                    <td colSpan={4} className="px-3 py-2 text-xs text-muted">
+                    <td colSpan={5} className="px-3 py-2 text-xs text-muted">
                         {emptyText}
                     </td>
                 </tr>
             ) : (
-                groups.map((g) => <GroupRow key={g.key} group={g} />)
+                groups.map((g) => (
+                    <GroupRow
+                        key={g.key}
+                        group={g}
+                        roundNumbers={roundNumbers}
+                        placementsByRound={placementsByRound}
+                        onSpawn={onSpawn}
+                    />
+                ))
             )}
         </>
     );
@@ -104,11 +189,17 @@ export default function MissionSpawnPopover({
     startingUnits,
     anchorRef,
     onClose,
+    onSpawn,
+    onReset,
 }: {
     mission: IBaseMissionDef;
     startingUnits: readonly StartingUnitInput[];
     anchorRef: React.RefObject<HTMLElement | null>;
     onClose: () => void;
+    /** Place a row's units on the preview map, scaled for `playerCount`. */
+    onSpawn: (placements: readonly MissionSpawnPlacement[], playerCount: number) => void;
+    /** Rebuild the preview map so only the starting units remain. */
+    onReset: () => void;
 }) {
     const [playerCount, setPlayerCount] = useState<number>(1);
     const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
@@ -118,6 +209,18 @@ export default function MissionSpawnPopover({
         () => summarizeMissionSpawns(mission, { startingUnits, playerCount }),
         [mission, startingUnits, playerCount],
     );
+    const roundNumbers = useMemo(
+        () => summary.rounds.map((g) => g.round).filter((n): n is number => n != null),
+        [summary],
+    );
+    const placementsByRound = useMemo(() => {
+        const map = new Map<number, MissionSpawnPlacement[]>();
+        for (const group of summary.rounds) {
+            if (group.round != null) map.set(group.round, group.placements);
+        }
+        return map;
+    }, [summary]);
+    const spawnRow = (placements: readonly MissionSpawnPlacement[]) => onSpawn(placements, playerCount);
 
     useLayoutEffect(() => {
         const update = () => {
@@ -154,6 +257,7 @@ export default function MissionSpawnPopover({
 
     return createPortal(
         <div
+            data-classname="MissionSpawnPopover"
             ref={panelRef}
             role="dialog"
             aria-label="Spawns and triggers"
@@ -178,6 +282,14 @@ export default function MissionSpawnPopover({
                 </label>
                 <button
                     type="button"
+                    onClick={onReset}
+                    title="Clear spawned units and restore the starting map"
+                    className="rounded border border-border-custom px-2 py-0.5 text-xs font-medium text-gray-200 hover:bg-surface-light hover:text-white"
+                >
+                    Reset
+                </button>
+                <button
+                    type="button"
                     onClick={onClose}
                     aria-label="Close"
                     className="flex h-6 w-6 items-center justify-center rounded border border-border-custom text-muted hover:bg-surface-light hover:text-white"
@@ -197,13 +309,42 @@ export default function MissionSpawnPopover({
                             <th className="px-3 py-1.5 text-right font-semibold" title="Estimated damage per round added (best ability × casts per round)">
                                 +Dmg / round
                             </th>
+                            <th className="px-3 py-1.5 text-right font-semibold">Utils</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <Section title="Start" groups={[summary.starting]} emptyText="No enemies at the start." />
-                        <Section title="Spawns per round" groups={summary.rounds} emptyText="No timed waves." />
-                        <Section title="Continuous spawns (per round)" groups={summary.continuous} emptyText="No continuous spawns." />
-                        <Section title="Triggered spawns" groups={summary.triggered} emptyText="No triggered spawns." />
+                        <Section
+                            title="Start"
+                            groups={[summary.starting]}
+                            emptyText="No enemies at the start."
+                            roundNumbers={roundNumbers}
+                            placementsByRound={placementsByRound}
+                            onSpawn={spawnRow}
+                        />
+                        <Section
+                            title="Spawns per round"
+                            groups={summary.rounds}
+                            emptyText="No timed waves."
+                            roundNumbers={roundNumbers}
+                            placementsByRound={placementsByRound}
+                            onSpawn={spawnRow}
+                        />
+                        <Section
+                            title="Continuous spawns (per round)"
+                            groups={summary.continuous}
+                            emptyText="No continuous spawns."
+                            roundNumbers={roundNumbers}
+                            placementsByRound={placementsByRound}
+                            onSpawn={spawnRow}
+                        />
+                        <Section
+                            title="Triggered spawns"
+                            groups={summary.triggered}
+                            emptyText="No triggered spawns."
+                            roundNumbers={roundNumbers}
+                            placementsByRound={placementsByRound}
+                            onSpawn={spawnRow}
+                        />
                     </tbody>
                 </table>
                 <div className="border-t border-border-custom px-3 py-2">
@@ -221,7 +362,8 @@ export default function MissionSpawnPopover({
                 <p className="border-t border-border-custom px-3 py-2 text-[11px] text-muted">
                     HP is scaled for the chosen player count. Damage per round is an estimate: each enemy&apos;s best
                     ability, cast back to back including its cooldown; multi-hit abilities count one hit. Totals count
-                    the enemy team only (allies are outlined blue). Hover an icon for per-unit numbers.
+                    the enemy team only (allies are outlined blue). Hover an icon for per-unit numbers. Spawn places
+                    that row on the map (round rows use the selected round). Reset restores the starting enemies.
                 </p>
             </div>
         </div>,
