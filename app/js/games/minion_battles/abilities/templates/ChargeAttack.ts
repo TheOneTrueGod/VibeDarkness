@@ -14,6 +14,7 @@ import type { ChargeBehaviour } from '../CastBehaviours/ChargeBehaviour';
 import { Effect } from '../../game/effects/Effect';
 import { tryApplyKnockbackByTier } from '../../crowdControl/knockbackKeywords';
 import {
+	chargeCapsuleTelegraphWidth,
 	createChargeCapsuleTargetPreview,
 	drawChargeCapsuleTimingTelegraph,
 	sweepTelegraphColorForViewer,
@@ -143,7 +144,8 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 		};
 		this.renderTargetingPreview = createChargeCapsuleTargetPreview({
 			getDashLength: (caster: Unit) => config.baseMaxRange + caster.radius,
-			getCapsuleThickness: (caster: Unit) => caster.radius * config.capsuleRadiusMultiplier,
+			getCapsuleThickness: (caster: Unit) =>
+				chargeCapsuleTelegraphWidth(caster.radius * config.capsuleRadiusMultiplier),
 		});
 		if (config.requiredTags) this.requiredTags = config.requiredTags;
 		if (config.forbiddenTags) this.forbiddenTags = config.forbiddenTags;
@@ -270,7 +272,7 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 		const endX = ox + ux * lineLen;
 		const endY = oy + uy * lineLen;
 
-		const capsuleThickness = caster.radius * this.config.capsuleRadiusMultiplier;
+		const capsuleWidth = chargeCapsuleTelegraphWidth(caster.radius * this.config.capsuleRadiusMultiplier);
 		const c = sweepTelegraphColorForViewer(this.config.preview.color, note.hitTargetIds, engine);
 		drawChargeCapsuleTimingTelegraph(
 			gr,
@@ -278,7 +280,7 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 			oy,
 			endX,
 			endY,
-			capsuleThickness,
+			capsuleWidth,
 			elapsed,
 			this.windupEnd,
 			c,

@@ -1,6 +1,9 @@
 ﻿import { ChargeAttack } from '../../../abilities/templates/ChargeAttack';
 import type { AbilityRecoveryRule } from '../../../abilities/Ability';
 
+/** Path capsule radius as a multiple of the wolf's radius (1 = the body itself). */
+export const DARK_WOLF_BITE_CAPSULE_RADIUS_MULTIPLIER = 1;
+
 const MAX_USES = 4;
 const RECOVERIES: AbilityRecoveryRule[] = [
     { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
@@ -21,7 +24,7 @@ const wolfBite = new ChargeAttack({
     cooldownDuration: 2,
     baseMaxRange: 100,
     aiMaxRange: 80,
-    capsuleRadiusMultiplier: 1.0,
+    capsuleRadiusMultiplier: DARK_WOLF_BITE_CAPSULE_RADIUS_MULTIPLIER,
     knockbackTierOnBlock: 1,
     preview: { color: 0xff0000, width: 12 },
     effectType: 'bite',

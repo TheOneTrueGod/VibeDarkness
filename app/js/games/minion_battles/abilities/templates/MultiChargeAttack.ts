@@ -13,6 +13,7 @@ import { CastBehaviours } from '../CastBehaviours';
 import type { ChargeBehaviour } from '../CastBehaviours/ChargeBehaviour';
 import { Effect } from '../../game/effects/Effect';
 import {
+	chargeCapsuleTelegraphWidth,
 	createChargeCapsuleTargetPreview,
 	drawChargeCapsuleTimingTelegraph,
 	sweepTelegraphColorForViewer,
@@ -174,7 +175,8 @@ export class MultiChargeAttack extends AbilityBase<MultiChargeNote> {
 		// Match active telegraph length (always radius + baseMaxRange), not getRange().
 		this.renderTargetingPreview = createChargeCapsuleTargetPreview({
 			getDashLength: (caster: Unit) => config.baseMaxRange + caster.radius,
-			getCapsuleThickness: (caster: Unit) => caster.radius * config.capsuleRadiusMultiplier,
+			getCapsuleThickness: (caster: Unit) =>
+				chargeCapsuleTelegraphWidth(caster.radius * config.capsuleRadiusMultiplier),
 		});
 		if (config.requiredTags) this.requiredTags = config.requiredTags;
 		if (config.forbiddenTags) this.forbiddenTags = config.forbiddenTags;
@@ -273,7 +275,7 @@ export class MultiChargeAttack extends AbilityBase<MultiChargeNote> {
 			const dirX = dashNote.chargeDirX ?? d.dirX;
 			const dirY = dashNote.chargeDirY ?? d.dirY;
 			const windupDuration = phase.windupEnd - phase.windupStart;
-			const capsuleThickness = caster.radius * this.config.capsuleRadiusMultiplier;
+			const capsuleWidth = chargeCapsuleTelegraphWidth(caster.radius * this.config.capsuleRadiusMultiplier);
 
 			const inDash = elapsed >= phase.dashStart;
 			const windupLocalElapsed = inDash ? windupDuration : elapsed - phase.windupStart;
@@ -285,7 +287,7 @@ export class MultiChargeAttack extends AbilityBase<MultiChargeNote> {
 				caster.x, caster.y,
 				caster.x + dirX * lineLen,
 				caster.y + dirY * lineLen,
-				capsuleThickness,
+				capsuleWidth,
 				windupLocalElapsed,
 				windupDuration,
 				sweepTelegraphColorForViewer(this.config.preview.color, dashNote.hitTargetIds, engine),
