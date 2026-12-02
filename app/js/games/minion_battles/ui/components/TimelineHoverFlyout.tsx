@@ -4,6 +4,7 @@ import type { Unit } from '../../game/units/Unit';
 import { getUnitUiDescription } from '../../game/units/unit_defs/unitDef';
 import { getAbilityUseConfig } from '../../abilities/abilityUses';
 import { ensureSvgViewBox } from './abilityIconSvg';
+import { timelineShowsUnitName } from './timelineUnitName';
 
 function AbilityIconInBox({ html, className = '' }: { html: string; className?: string }) {
     return (
@@ -24,10 +25,11 @@ function TimelineUnitCard({ unit }: { unit: Unit }) {
     const ratio = unit.maxHp > 0 ? Math.max(0, Math.min(1, unit.hp / unit.maxHp)) : 0;
     const injuryRatio = unit.maxHp > 0 ? Math.max(0, Math.min(1, unit.hpInjury / unit.maxHp)) : 0;
     const description = getUnitUiDescription(unit.characterId);
+    const showName = timelineShowsUnitName(unit);
 
     return (
         <div className="w-[220px] rounded-lg border border-dark-500 bg-dark-800/95 px-3 py-2 shadow-lg ring-1 ring-black/40">
-            <div className="text-sm font-semibold text-gray-100">{unit.name}</div>
+            {showName ? <div className="text-sm font-semibold text-gray-100">{unit.name}</div> : null}
             <div className="mt-1.5 flex items-center gap-2">
                 <div className="relative h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-dark-900">
                     <div

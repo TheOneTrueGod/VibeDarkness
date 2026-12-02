@@ -19,6 +19,7 @@ import { getTotalShieldHp } from '../../game/units/unitShield';
 import { SHIELD_RESOURCE_COLOR } from '../../resources/resourceDisplayDefs';
 import { TimelinePhaseSegment } from './TimelinePhaseSegment';
 import { TimelineHoverFlyout, type TimelineHoverFlyoutProps } from './TimelineHoverFlyout';
+import { timelineShowsUnitName } from './timelineUnitName';
 import { ensureSvgViewBox } from './abilityIconSvg';
 import {
     AbilityPhase,
@@ -363,7 +364,9 @@ function UnitRailIcon({
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-xs font-bold text-black"
             style={{ backgroundColor: playerColor }}
         >
-            {(unit.name || playerNameFallback)?.[0]?.toUpperCase() ?? '?'}
+            {timelineShowsUnitName(unit)
+                ? (unit.name || playerNameFallback)?.[0]?.toUpperCase() ?? '?'
+                : '?'}
         </div>
     );
 }
@@ -488,7 +491,9 @@ function renderEnemyTimelineTrack(
                     const widthPercent = (clampedEnd / windowSeconds) * 100;
                     const iconUrl = getUnitSpriteUrl(m.unit.characterId);
                     const markerDark = isDarkCreatureCharacterId(m.unit.characterId);
-                    const nameInitial = m.unit.name?.[0]?.toUpperCase() ?? '?';
+                    const nameInitial = timelineShowsUnitName(m.unit)
+                        ? m.unit.name?.[0]?.toUpperCase() ?? '?'
+                        : '?';
                     const tone = ENEMY_BUFF_TONE_CLASSES[m.tone];
                     return (
                         <React.Fragment key={`buff-${m.label}-${m.unit.id}`}>
@@ -541,7 +546,9 @@ function renderEnemyTimelineTrack(
 
                     const iconUrl = getUnitSpriteUrl(marker.unit.characterId);
                     const markerDark = isDarkCreatureCharacterId(marker.unit.characterId);
-                    const nameInitial = marker.unit.name?.[0]?.toUpperCase() ?? '?';
+                    const nameInitial = timelineShowsUnitName(marker.unit)
+                        ? marker.unit.name?.[0]?.toUpperCase() ?? '?'
+                        : '?';
                     const rowKey = `enemy:${marker.unit.id}:${idx}`;
 
                     const onMarkerEnter = () => {
@@ -973,9 +980,11 @@ function renderPlayerUnitTimelineUnified(
                 />
                 <div className="relative z-10 flex min-w-0 items-center gap-2 pl-1">
                     {iconEl}
-                    <span className="min-w-0 flex-1 truncate text-[11px] text-gray-100" title={unit.name}>
-                        {unit.name}
-                    </span>
+                    {timelineShowsUnitName(unit) && (
+                        <span className="min-w-0 flex-1 truncate text-[11px] text-gray-100" title={unit.name}>
+                            {unit.name}
+                        </span>
+                    )}
                     <span className="shrink-0 text-[10px] text-gray-400">
                         ({Math.ceil(unit.hp)}/{effectiveMaxHp})
                     </span>
@@ -1000,9 +1009,11 @@ function renderPlayerUnitTimelineUnified(
             <div className="flex min-w-0 items-center justify-between gap-2">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                     {iconEl}
-                    <span className="min-w-0 truncate text-xs font-medium text-gray-100" title={unit.name}>
-                        {unit.name}
-                    </span>
+                    {timelineShowsUnitName(unit) && (
+                        <span className="min-w-0 truncate text-xs font-medium text-gray-100" title={unit.name}>
+                            {unit.name}
+                        </span>
+                    )}
                 </div>
                 {toggleRowContractOrExpand != null && (
                     <button
