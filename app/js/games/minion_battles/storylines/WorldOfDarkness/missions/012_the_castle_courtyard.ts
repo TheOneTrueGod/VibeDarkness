@@ -3,9 +3,9 @@
  * starts on the moat bridge of the castle gate (61_49), with the courtyard (61_48) beyond the gate yard.
  *
  * Four swarm nests are already placed: two in the courtyard's northern corners and one in each gate
- * alcove. Destroying all four wins, and the objective counts them as they fall. At the start a
- * Thornbinder rises once behind the party on the approach south of the moat. One wolf stack rises
- * there every round from the start; from round 2 a second wolf stack and a slime join that wave.
+ * alcove. Destroying all four wins, and the objective counts them as they fall. One wolf stack
+ * rises on the approach south of the moat every round from the start; from round 2 a second wolf
+ * stack and a slime join that wave.
  * Two wolves wait in the entrance corridor, just north of the husk that paces it.
  *
  * Husks — the castle's former residents — are there from the start, still walking their old rounds
@@ -30,7 +30,7 @@ import { ROUND_DURATION } from '../../../game/gameConstants';
 import { DarknessLevel } from '../../../game/darknessLevels';
 import { castleWallCrystals } from './castle/castleMission';
 import { WALL_CRYSTAL_TILE_DEFAULTS } from '../../specialTileDefs';
-import { ENEMY_DARK_WOLF, ENEMY_HUSK, ENEMY_THORNBINDER } from '../../../constants/enemyConstants';
+import { ENEMY_DARK_WOLF, ENEMY_HUSK } from '../../../constants/enemyConstants';
 import { SLIME } from '../../../game/units/dark_animals/slime';
 import { SWARM_NEST_CHARACTER_ID } from '../../../game/lanternite/swarmNestTick';
 import { castleMapPosition } from '../chapter3Map';
@@ -186,13 +186,6 @@ function swarmNest(cell: { col: number; row: number }): EnemySpawnDef {
 }
 
 export const THE_CASTLE_COURTYARD_LEVEL_EVENTS: LevelEvent[] = [
-    // Once only, a Thornbinder rises behind the party, outside the castle south of the moat.
-    {
-        type: 'spawnWave',
-        trigger: { atRound: 1 },
-        spawns: [darknessSpawn(ENEMY_THORNBINDER, 1, { spawnZoneId: CASTLE_APPROACH_ZONE.id })],
-        emittedMessage: 'Something stirs in the courtyard beyond the gate.',
-    },
     // One wolf stack every round from the start, south of the moat.
     {
         type: 'continuousSpawn',

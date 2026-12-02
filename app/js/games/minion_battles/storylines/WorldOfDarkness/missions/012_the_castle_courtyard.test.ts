@@ -173,8 +173,7 @@ describe('The Castle Courtyard (012)', () => {
             const { col, row } = cellOf(u);
             return isTileInZone(zone, col, row);
         });
-        expect(thornbinders()).toHaveLength(1);
-        inZone(thornbinders()[0]!);
+        expect(thornbinders()).toHaveLength(0);
         expect(engine.roundNumber).toBeLessThan(APPROACH_WAVE_START_ROUND);
         expect(waveWolves()).toHaveLength(APPROACH_WAVE_OPENING_WOLVES);
         for (const wolf of waveWolves()) expect(wolf.stackSize).toBe(WOLF_STACK_SIZE);
@@ -198,8 +197,7 @@ describe('The Castle Courtyard (012)', () => {
         expect(slimes).toHaveLength(APPROACH_WAVE_SLIMES);
         for (const wolf of arrived) expect(wolf.stackSize).toBe(WOLF_STACK_SIZE);
         for (const u of [...arrived, ...slimes]) inZone(u);
-        // The Thornbinder rises once, on round 1, and does not join the repeating wave.
-        expect(thornbinders()).toHaveLength(1);
+        expect(thornbinders()).toHaveLength(0);
         engine.destroy();
     });
 
