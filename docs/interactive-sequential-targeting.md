@@ -104,6 +104,25 @@ When deferring, **no simulation ticks run** until the player picks. After `resol
 
 Abilities without windup lunge (e.g. Double Punch, Light Blast) keep using pre-tick lookahead for the first pause.
 
+### Movement at a frame-0 pause
+
+A deferred first select pauses before any simulation tick, so that pause is the same frame as the turn the card was picked from (Swing Sword and Throw Torch are the first users). A right-click there is swallowed by `handleItsCanvasRightClick` and becomes `resolveMovement`. Without special handling it would only be stored per label for the cast's later apply point, and picking another card (a zero-frame rewind) would lose the destination.
+
+**Frame-0 predicate** (`isFrameZeroPausePlane`, `game/interaction/frameZeroMovement.ts`): ITS is active, this run is not missing-pick resume, the preview order is not queued yet, `waitingForTargetInput` is set, and `engine.gameTick === savedLocalTick`. It is a rule on the pause, not a list of abilities: a combo follow-up still on its own mark tick qualifies too, and its "initial turn" is the pause it was begun from (the mark).
+
+**What a frame-0 `resolveMovement` writes** (`propagateFrameZeroMovement`, after the existing `setMovement`, only for a non-empty path). It copies; it does not post a network order:
+
+1. `originalOrder`: `movePath`, `moveTargetUnitId`, `moveTargetPixel`. Commit and `_buildPreviewOrder` spread this order, so casting the same ability still walks with the turn. Target fields the payload omits are deleted, so a second click does not keep the previous pursuit or pixel.
+2. The caster's unit on `its.mark`: structured clones of the live unit's `movement` and `walkIntent`, taken after `setUnitMovement` ran. `issuedTick` is not re-stamped, so `endWalkQueuedBeforeCast` keeps the walk. A swap restores this snapshot, `setWaitingForOrders` seeds `DefaultTool` from the unit, and the next card's `submitOrder` copies `pendingMovePath`.
+3. A **draft** order row for this unit in `its.mark.orders` at `its.mark.waitingForOrders.atTick` (`endTurn !== true`), with the same move-field rules. No row is inserted and a row with `endTurn === true` is never touched.
+
+**Unchanged:**
+
+- `collectedMovementByLabel` (and the live ghost) is still recorded. A frame-0 click that is then cast therefore has both `movePath` (the turn walk) and `movementByLabel` (the cast's own repath, e.g. from the post-slide cell for a lunge via `applyMovementByLabel`).
+- A right-click on a **later** pause (windup already played, a second select, the final-move pause) stays a per-label re-input only. Those pauses are a different frame from the mark, so a rewind there still drops the click.
+- `checkpointRuntimeFingerprintHex` is not touched. It is a rolling mix restored from that hex, not a rehash of unit state. The mark's ghost is local, like `DefaultTool`'s `setMovement` before the batch runs; every client applies the walk when the order's `movePath` runs.
+- Out of scope: `handleItsCanvasRightClick` (no shift-waypoints, unit pursuit or pixel snap), any network submit during the preview, and the zero-frame rewind overlay.
+
 ---
 
 ## Commit-time in-place decision

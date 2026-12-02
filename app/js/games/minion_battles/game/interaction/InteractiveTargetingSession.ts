@@ -44,6 +44,7 @@ import { itsBegin, itsBeginResume, itsReplay } from './itsBegin';
 import type { ItsCommitMode, ItsCommitPlane, ItsCommitPlaneCandidate } from './itsCommitPlane';
 import { itsCommitImpl, itsRestoreToMark } from './itsCommit';
 import { FINAL_MOVE_LABEL, isAtFinalMovePause } from './finalMovePause';
+import { isFrameZeroPausePlane, propagateFrameZeroMovement } from './frameZeroMovement';
 import { isPauseForFinalMoveActive } from '../../featureFlags';
 
 export {
@@ -516,6 +517,24 @@ export class InteractiveTargetingSession {
                 engine.state.orderMgr.getOrderEffectTick(),
                 payload.moveTargetPixel,
             );
+            // Frame-0 pause: the walk also belongs to the turn, so a zero-frame rewind keeps it.
+            if (this.originalOrder && this.mark && isFrameZeroPausePlane({
+                isActive: this._isActive,
+                isResumeMode: this._resumeMode,
+                previewOrderQueued: this._previewOrderQueued,
+                savedLocalTick: this.savedLocalTick,
+                gameTick: engine.gameTick,
+                waitingForTarget: engine.waitingForTargetInput != null,
+            })) {
+                propagateFrameZeroMovement({
+                    originalOrder: this.originalOrder,
+                    mark: this.mark,
+                    unitId: this._unitId,
+                    payload,
+                    liveMovement: caster.movement,
+                    liveWalkIntent: caster.walkIntent,
+                });
+            }
         }
 
         logItsMovementReinput(
