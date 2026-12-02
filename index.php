@@ -17,6 +17,7 @@ require __DIR__ . '/vendor/autoload.php';
 require __DIR__ . '/backend/Http/helpers.php';
 
 use App\AccountService;
+use App\Http\AppPageRoute;
 use App\Http\StaticAssetResponder;
 use App\RequestTimingLog;
 use App\SessionHelper;
@@ -57,6 +58,26 @@ if (preg_match('#^/([^/]+\.(ico|png|svg|txt|webmanifest))$#', $path, $publicMatc
     }
 }
 
+// App page: every GET for a page path (not /api, /lobby_debug, /assets or a file name) gets
+// dist/index.html, so deep links to any client route load the app. See AppPageRoute.
+// "no-cache" makes browsers revalidate the page on every visit: it names the hashed asset files,
+// so after a deploy it must point at the new ones (which are themselves cached for a year).
+if (AppPageRoute::matches($method, $path)) {
+    $pageFile = __DIR__ . '/dist/index.html';
+    if (!file_exists($pageFile)) {
+        // Fallback: old app/index.html if dist is not built.
+        $pageFile = __DIR__ . '/app/index.html';
+    }
+    if (file_exists($pageFile)) {
+        header('Content-Type: text/html; charset=utf-8');
+        header('Cache-Control: no-cache');
+        if ($method !== 'HEAD') {
+            readfile($pageFile);
+        }
+        exit;
+    }
+}
+
 SessionHelper::start();
 
 // CORS
@@ -68,28 +89,6 @@ header('Content-Type: application/json');
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
     exit;
-}
-
-// SPA fallback: serve dist/index.html for app root, index, lobby deep-link, and campaign routes
-if (
-    $path === '/'
-    || $path === '/index.html'
-    || preg_match('#^/lobby/[A-Za-z0-9]+$#', $path)
-    || preg_match('#^/campaign(/|$)#', $path)
-) {
-    $distIndex = __DIR__ . '/dist/index.html';
-    if (file_exists($distIndex)) {
-        header('Content-Type: text/html');
-        readfile($distIndex);
-        exit;
-    }
-    // Fallback: serve old app/index.html if dist not built
-    $appIndex = __DIR__ . '/app/index.html';
-    if (file_exists($appIndex)) {
-        header('Content-Type: text/html');
-        readfile($appIndex);
-        exit;
-    }
 }
 
 // Legacy static: app, css, js assets (for old builds or dev fallback)
