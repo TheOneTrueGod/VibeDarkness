@@ -183,8 +183,8 @@ export interface SerializedGameState {
     storyPauseReason?: string | null;
     /** Absolute gameTime when story pause should auto-end, if any. */
     storyPauseEndsAt?: number | null;
-    /** Battle objective completion / reveal state (optional). */
-    objectives?: { completedIds: string[]; revealedIds: string[] };
+    /** Battle objective completion / reveal state, plus kill-counter unit ids (optional). */
+    objectives?: { completedIds: string[]; revealedIds: string[]; killedUnitIds?: Record<string, string[]> };
     /** Persistent in-game light sources (thrown torches, etc.). */
     lightSources?: Record<string, unknown>[];
     /** Stored per-tile light levels (quadrant-organized; legacy `q` or channels-v1). */

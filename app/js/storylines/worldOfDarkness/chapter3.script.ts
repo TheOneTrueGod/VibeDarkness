@@ -57,7 +57,7 @@ export const chapter3Scripts = {
         description:
             'Past the moat bridge, the castle gate stands open. Something in the courtyard keeps the dark alive.',
         objectives: {
-            destroy_spawners: 'Destroy the two swarmling spawners',
+            destroy_spawners: 'Destroy Spawners',
         },
     },
     // TODO(story): placeholder copy for the castle's main path.

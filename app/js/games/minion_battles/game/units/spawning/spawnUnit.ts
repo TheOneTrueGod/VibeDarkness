@@ -565,6 +565,7 @@ function applyAiHookup(ctx: SpawnUnitContext, unit: Unit, hookup: SpawnAiHookup 
                 noticeRangePx: hookup.noticeRangePx,
                 alertRadiusPx: hookup.alertRadiusPx,
                 wakeOn: hookup.wakeOn,
+                exactWaypoints: hookup.exactWaypoints,
             };
             return;
         }

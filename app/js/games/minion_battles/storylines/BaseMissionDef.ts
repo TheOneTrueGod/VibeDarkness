@@ -668,6 +668,7 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
                 };
                 if (p.protectRadius !== undefined) tile.protectRadius = p.protectRadius;
                 if (p.colorFilter !== undefined) tile.colorFilter = p.colorFilter;
+                if (p.dormant !== undefined) tile.dormant = p.dormant;
                 engine.addSpecialTile(tile);
             }
         }

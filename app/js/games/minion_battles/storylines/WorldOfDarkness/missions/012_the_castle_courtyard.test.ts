@@ -7,6 +7,7 @@ import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRunner';
 import { registerWorldOfDarknessSegments } from '../registerSegments';
 import { WorldOfDarknessStoryline } from '../WorldOfDarkness';
+import { ENEMY_IRON_WARDEN } from '../../../constants/enemyConstants';
 import { SWARM_NEST_CHARACTER_ID } from '../../../game/lanternite/swarmNestTick';
 import { isTileInZone } from '../../../terrain/zones';
 import { CASTLE_APPROACH_ZONE } from '../MapSegments/61_49_castle_gate';
@@ -15,8 +16,12 @@ import { SWARMLING_STACK_SIZE, THE_LONELY_CASTLE_MISSION_ID, WOLF_STACK_SIZE } f
 import {
     BRIDGE_CAMPFIRE_CELL,
     BRIDGE_PLAYER_SPAWN_POINTS,
-    NORTHEAST_NEST_CELL,
-    NORTHWEST_NEST_CELL,
+    COURTYARD_ALWAYS_LIT_CRYSTALS,
+    COURTYARD_MOVED_WALL_CRYSTALS,
+    COURTYARD_NEST_CELLS,
+    COURTYARD_PINNED_WALL_CRYSTALS,
+    COURTYARD_POOL_COLUMN_LIGHTS,
+    COURTYARD_SPAWNER_TOTAL,
     OBJECTIVE_DESTROY_SPAWNERS,
     THE_CASTLE_COURTYARD,
     THE_CASTLE_COURTYARD_MISSION_ID,
@@ -64,7 +69,7 @@ describe('The Castle Courtyard (012)', () => {
         );
     });
 
-    it('lays out courtyard over gate, with the campfire and spawns on the bridge and the nests on open ground', () => {
+    it('lays out courtyard over gate, with the spawns on the bridge and the nests on open ground', () => {
         const composed = THE_CASTLE_COURTYARD.composeMap()!;
         expect(composed.cols).toBe(22);
         expect(composed.rows).toBe(44);
@@ -73,49 +78,73 @@ describe('The Castle Courtyard (012)', () => {
         for (const sp of BRIDGE_PLAYER_SPAWN_POINTS) {
             expect(terrain.get(sp.col, sp.row), `spawn (${sp.col},${sp.row})`).toBe(TerrainType.Dirt);
         }
-        for (const cell of [NORTHWEST_NEST_CELL, NORTHEAST_NEST_CELL]) {
-            expect(TERRAIN_PROPERTIES[terrain.get(cell.col, cell.row)].passable).toBe(true);
+        for (const cell of COURTYARD_NEST_CELLS) {
+            expect(TERRAIN_PROPERTIES[terrain.get(cell.col, cell.row)].passable, `(${cell.col},${cell.row})`).toBe(true);
         }
     });
 
-    it('starts the party on the bridge beside a decaying campfire', () => {
+    it('starts the party on the bridge, with no campfire and no Iron Warden', () => {
         const engine = initMission(7, 4);
         const players = engine.units.filter((u) => u.isPlayerControlled());
         expect(players).toHaveLength(4);
         for (const p of players) {
             expect(BRIDGE_PLAYER_SPAWN_POINTS).toContainEqual(cellOf(p));
         }
-        const fires = engine.specialTiles.filter((t) => t.defId === 'Campfire');
-        expect(fires).toHaveLength(1);
-        expect(fires[0]).toMatchObject({ col: BRIDGE_CAMPFIRE_CELL.col, row: BRIDGE_CAMPFIRE_CELL.row });
-        expect(fires[0]!.emitsLight?.decayRate).toBeGreaterThan(0);
+        expect(engine.specialTiles.filter((t) => t.defId === 'Campfire')).toHaveLength(0);
+        expect(engine.units.some((u) => u.characterId === ENEMY_IRON_WARDEN.characterId)).toBe(false);
         engine.destroy();
     });
 
-    it('spreads dormant wall crystals along the walls', () => {
+    it('spreads dormant wall crystals along the walls, with the pinned cells and without the moved-away ones', () => {
         const engine = initMission();
         const crystals = engine.specialTiles.filter((t) => t.defId === 'WallCrystal');
         expect(crystals.length).toBeGreaterThan(5);
+        const keys = crystals.map((c) => `${c.col},${c.row}`);
+        expect(new Set(keys).size).toBe(keys.length);
+        const alwaysLit = new Set(COURTYARD_ALWAYS_LIT_CRYSTALS.map((c) => `${c.col},${c.row}`));
         for (const c of crystals) {
-            expect(c.dormant).toBe(true);
+            const key = `${c.col},${c.row}`;
+            if (alwaysLit.has(key)) {
+                expect(c.dormant, key).toBe(false);
+                expect(c.emitsLight?.decayRate ?? 0, key).toBe(0);
+            } else {
+                expect(c.dormant, key).toBe(true);
+            }
             expect(engine.terrainManager!.grid.isPassable(c.col * CELL_SIZE + 1, c.row * CELL_SIZE + 1)).toBe(false);
         }
+        for (const cell of [...COURTYARD_PINNED_WALL_CRYSTALS, ...COURTYARD_ALWAYS_LIT_CRYSTALS]) {
+            expect(keys, `(${cell.col},${cell.row})`).toContain(`${cell.col},${cell.row}`);
+        }
+        for (const move of COURTYARD_MOVED_WALL_CRYSTALS) {
+            expect(keys).not.toContain(`${move.from.col},${move.from.row}`);
+        }
+        expect(COURTYARD_POOL_COLUMN_LIGHTS).toHaveLength(6);
+        expect(COURTYARD_ALWAYS_LIT_CRYSTALS).toHaveLength(2);
         engine.destroy();
     });
 
-    it('has both spawners in the courtyard from the start; destroying them wins', () => {
+    it('has four spawners from the start; the objective counts each kill, and destroying them wins', () => {
         const engine = initMission();
         step(engine, 2);
         const nests = engine.units.filter((u) => u.characterId === SWARM_NEST_CHARACTER_ID && u.isAlive());
-        expect(nests.map(cellOf)).toEqual(expect.arrayContaining([NORTHWEST_NEST_CELL, NORTHEAST_NEST_CELL]));
-        expect(nests).toHaveLength(2);
+        expect(nests.map(cellOf)).toEqual(expect.arrayContaining([...COURTYARD_NEST_CELLS]));
+        expect(nests).toHaveLength(COURTYARD_SPAWNER_TOTAL);
+        const label = () => engine.getBattleObjectiveRows().find((r) => r.id === OBJECTIVE_DESTROY_SPAWNERS)?.label;
+        const base = THE_CASTLE_COURTYARD.battleObjectives?.[0]?.label;
+        expect(label()).toBe(`${base} (0/${COURTYARD_SPAWNER_TOTAL})`);
         expect(engine.isObjectiveCompleted(OBJECTIVE_DESTROY_SPAWNERS)).toBe(false);
         expect(engine.state.levelEventManager.isTerminal).toBe(false);
 
-        for (const nest of nests) nest.takeDamage(10_000, null, engine.eventBus);
+        nests[0]!.takeDamage(10_000, null, engine.eventBus);
+        step(engine, 2);
+        expect(label()).toBe(`${base} (1/${COURTYARD_SPAWNER_TOTAL})`);
+        expect(engine.isObjectiveCompleted(OBJECTIVE_DESTROY_SPAWNERS)).toBe(false);
+
+        for (const nest of nests) if (nest.isAlive()) nest.takeDamage(10_000, null, engine.eventBus);
         expect(nests.every((n) => !n.isAlive())).toBe(true);
         let guard = 0;
         while (!engine.state.levelEventManager.isTerminal && guard++ < 60) step(engine, 1);
+        expect(label()).toBe(`${base} (${COURTYARD_SPAWNER_TOTAL}/${COURTYARD_SPAWNER_TOTAL})`);
         expect(engine.isObjectiveCompleted(OBJECTIVE_DESTROY_SPAWNERS)).toBe(true);
         expect(engine.state.levelEventManager.getTerminalOutcome()).toEqual({ kind: 'victory', missionResult: 'victory' });
         engine.destroy();

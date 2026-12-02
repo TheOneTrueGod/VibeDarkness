@@ -101,6 +101,7 @@ describe('sentryPatrol patrol', () => {
         runUnitAI(s, SENTRY_PATROL_AI_TREE, makeContext(units));
         expect(state(s)).toBe('sentryPatrol_patrol');
         expect(s.walkIntent?.dest).toEqual(cellOf(b));
+        expect(s.walkIntent?.targetPixel).toBeUndefined();
 
         s.x = b.x;
         s.y = b.y;
@@ -113,6 +114,15 @@ describe('sentryPatrol patrol', () => {
         const units = [s, player('h', 150, 100)];
         runUnitAI(s, SENTRY_PATROL_AI_TREE, makeContext(units, { los: false }));
         expect(state(s)).toBe('sentryPatrol_patrol');
+    });
+
+    it('with exactWaypoints, aims at the waypoint pixel rather than the tile centre', () => {
+        const a = { x: 440, y: 200 };
+        const b = { x: 440, y: 600 };
+        const s = sentry('s1', a.x, a.y, [a, b]);
+        (s.aiContext as SentryPatrolAITreeContext).exactWaypoints = true;
+        runUnitAI(s, SENTRY_PATROL_AI_TREE, makeContext([s, player('h', 1400, 1000)]));
+        expect(s.walkIntent?.targetPixel).toEqual(b);
     });
 });
 

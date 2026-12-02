@@ -83,7 +83,12 @@ export const sentryPatrol_patrol: AINode<'sentryPatrol', SentryPatrolNodeId> = {
                     index = (index + 1) % waypoints.length;
                 }
                 ctx.waypointIndex = index;
-                context.nav.moveToPoint(unit, waypoints[index]!.x, waypoints[index]!.y);
+                context.nav.moveToPoint(
+                    unit,
+                    waypoints[index]!.x,
+                    waypoints[index]!.y,
+                    ctx.exactWaypoints ? { exact: true } : undefined,
+                );
             }
             queueWaitAndEndTurn(unit, context);
         },

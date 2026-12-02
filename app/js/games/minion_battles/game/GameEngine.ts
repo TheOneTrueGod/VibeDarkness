@@ -1613,6 +1613,8 @@ export class GameEngine implements EngineContext {
     /** Phase: remove inactive units, projectiles, effects, light sources and expired terrain effects. */
     private tickCleanup(): void {
         tickPerformanceTracker.measure([PERF_ENGINE_CLEANUP], () => {
+            // Record kill-counter deaths while the bodies are still in the unit list.
+            this.state.objectiveManager.noteFallenTargets();
             this.state.unitManager.cleanupInactive();
             this.state.projectileManager.cleanupInactive();
             this.state.effectManager.cleanupInactive();

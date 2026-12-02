@@ -50,12 +50,27 @@ describe('The Castle Courtyard (012) Husks', () => {
     it('routes start and end on walkable castle ground', () => {
         const terrain = THE_CASTLE_COURTYARD.createTerrain();
         for (const route of HUSK_ROUTES) {
-            for (const cell of [route.from, route.to]) {
+            for (const cell of [route.from, route.to, ...(route.also ?? [])]) {
                 const col = route.slot.tileCol * SEGMENT_SIZE + cell.col;
                 const row = route.slot.tileRow * SEGMENT_SIZE + cell.row;
                 expect(TERRAIN_PROPERTIES[terrain.get(col, row)].passable).toBe(true);
             }
         }
+    });
+
+    it('walks the entrance corridor down its centre line', () => {
+        const route = HUSK_ROUTES.find((r) => r.alongCorridorCenter);
+        expect(route).toBeDefined();
+        const engine = initMission();
+        const seam = (route!.slot.tileCol * SEGMENT_SIZE + route!.from.col + 1) * CELL_SIZE;
+        const corridor = husks(engine).find((h) => h.x === seam);
+        expect(corridor).toBeDefined();
+        const ctx = corridor!.aiContext as SentryPatrolAITreeContext;
+        expect(ctx.exactWaypoints).toBe(true);
+        expect(ctx.waypoints).toHaveLength(2);
+        expect(ctx.waypoints?.every((p) => p.x === seam)).toBe(true);
+        expect(Math.floor(corridor!.y / CELL_SIZE)).toBe(route!.slot.tileRow * SEGMENT_SIZE + route!.from.row);
+        engine.destroy();
     });
 
     it('places one sleeping sentry Husk per route, with a two-point patrol', () => {

@@ -24,6 +24,11 @@ export interface SentryPatrolConfig {
     waypoints: { x: number; y: number }[];
     /** Default true. */
     startAtSpawn?: boolean;
+    /**
+     * Walk to each waypoint's exact pixel instead of the tile centre. For a route that is not on a
+     * cell centre, such as the middle of a 2-wide corridor.
+     */
+    exactWaypoints?: boolean;
     /** Overrides `DEFAULT_SENTRY_NOTICE_RANGE_PX`. */
     noticeRangePx?: number;
     /** Overrides `DEFAULT_SENTRY_ALERT_RADIUS_PX`. */
@@ -41,6 +46,8 @@ export interface SentryPatrolAITreeContext extends UnitAIContextBase {
     waypoints?: { x: number; y: number }[];
     /** Index into `waypoints` of the point currently being walked to. */
     waypointIndex?: number;
+    /** When set, each leg finishes on the waypoint pixel instead of the tile centre. */
+    exactWaypoints?: boolean;
     /** An enemy within this many px (with line of sight) disturbs the sentry. */
     noticeRangePx?: number;
     /** Per-spawn wake triggers; falls back to the unit def's `sentryWakeOn`, then the default. */

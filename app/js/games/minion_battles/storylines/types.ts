@@ -253,10 +253,23 @@ export interface ShowObjectiveTiles {
     tiles?: { col: number; row: number }[];
 }
 
+/**
+ * Live tally drawn after an objective label, e.g. "Destroy Spawners (1/4)".
+ * `killed` is the number of distinct units of `unitCharacterId` that have died.
+ */
+export interface ObjectiveUnitsKilledProgress {
+    type: 'unitsKilled';
+    unitCharacterId: string;
+    /** Denominator. The numerator is capped at this. */
+    total: number;
+}
+
+export type ObjectiveProgress = ObjectiveUnitsKilledProgress;
+
 /** In-battle objective shown in ObjectivePanel; evaluated each tick on the host sim. */
 export interface BattleObjectiveDef {
     id: string;
-    /** Player-facing line in the objectives list. */
+    /** Player-facing line in the objectives list. A `progress` counter is appended when set. */
     label: string;
     /**
      * What the objective asks the player to do. Picks the default hints via `OBJECTIVE_TYPE_DEFS`
@@ -270,6 +283,8 @@ export interface BattleObjectiveDef {
     /** If set, hidden in UI until that objective id is completed. */
     requiresCompletedId?: string;
     toComplete: VictoryCondition;
+    /** When set, the objectives list appends `(current/total)` and updates it as the count changes. */
+    progress?: ObjectiveProgress;
     onComplete?: ObjectiveOnCompleteEffect[];
     /** When set, renders a yellow exclamation marker above the target during battle. */
     showObjectiveMarker?: ShowObjectiveMarker;
@@ -534,6 +549,11 @@ export interface SpecialTilePlacement {
     protectRadius?: number;
     /** For DarkCrystal: purple color filter in a square area. Tile distance (Chebyshev) from center. */
     colorFilter?: { color: number; alpha: number; filterRadius: number };
+    /**
+     * Override the def's starting state. `false` on a wall crystal starts it awake and lit,
+     * instead of dormant until a hero stands nearby.
+     */
+    dormant?: boolean;
 }
 
 /** Grid-based player spawn point (col/row on the terrain grid). */

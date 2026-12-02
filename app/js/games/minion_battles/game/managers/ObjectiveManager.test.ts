@@ -76,6 +76,65 @@ describe('ObjectiveManager', () => {
         expect(rows.find((r) => r.id === 'mop_up')?.completed).toBe(true);
     });
 
+    it('counts killed targets in the label and keeps the count after the bodies are removed', () => {
+        resetGameObjectIdCounter(1);
+        const grid = new TerrainGrid(20, 20, CELL_SIZE, TerrainType.Grass);
+        const tm = new TerrainManager(grid);
+        const engine = new GameEngine();
+        engine.prepareForNewGame({ localPlayerId: 'p1', randomSeed: 1, terrainManager: tm });
+
+        const spawnBoar = (x: number) => {
+            const boar = createUnitFromSpawnConfig(
+                {
+                    characterId: ENEMY_BOAR.characterId,
+                    name: ENEMY_BOAR.name,
+                    x,
+                    y: 100,
+                    teamId: 'enemy',
+                    ownerId: 'ai',
+                    abilities: ENEMY_BOAR.abilities,
+                    aiSettings: ENEMY_BOAR.aiSettings ?? null,
+                },
+                engine.eventBus,
+                engine,
+            );
+            engine.addUnit(boar, 'initialGameSpawn');
+            return boar;
+        };
+        const boarTotal = 2;
+        const first = spawnBoar(100);
+        const second = spawnBoar(200);
+        const killBoars = {
+            id: 'kill_boars',
+            objectiveType: ObjectiveType.KillTarget,
+            label: 'Hunt',
+            toComplete: { type: 'unitDead' as const, unitCharacterId: ENEMY_BOAR.characterId },
+            progress: { type: 'unitsKilled' as const, unitCharacterId: ENEMY_BOAR.characterId, total: boarTotal },
+        };
+
+        engine.registerBattleObjectives([killBoars]);
+        expect(engine.getBattleObjectiveRows()[0]?.label).toBe(`Hunt (0/${boarTotal})`);
+        expect(second.isAlive()).toBe(true);
+
+        first.hp = 0;
+        first.active = false;
+        engine.state.objectiveManager.processObjectives();
+        expect(engine.getBattleObjectiveRows()[0]?.label).toBe(`Hunt (1/${boarTotal})`);
+        expect(engine.isObjectiveCompleted('kill_boars')).toBe(false);
+
+        engine.state.unitManager.cleanupInactive();
+        expect(engine.units.some((u) => u.id === first.id)).toBe(false);
+        expect(engine.getBattleObjectiveRows()[0]?.label).toBe(`Hunt (1/${boarTotal})`);
+
+        const json = engine.toJSON();
+        const restored = GameEngine.fromJSON(json, 'p1', null);
+        restored.registerBattleObjectives([killBoars]);
+        expect(restored.getBattleObjectiveRows()[0]?.label).toBe(`Hunt (1/${boarTotal})`);
+
+        restored.destroy();
+        engine.destroy();
+    });
+
     it('atLeastRound gates eliminate objective until the round threshold', () => {
         resetGameObjectIdCounter(1);
         const grid = new TerrainGrid(20, 20, CELL_SIZE, TerrainType.Grass);
