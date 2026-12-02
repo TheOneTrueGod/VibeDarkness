@@ -10,8 +10,8 @@ import {
     type MissionPreview,
 } from '../../../games/minion_battles/storylines/missionOverview/buildMissionPreviewEngine';
 import {
+    collectHuskPatrolShapes,
     collectMissionOverlayShapes,
-    MISSION_OVERLAY_LAYERS,
     type MissionOverlayLayer,
 } from '../../../games/minion_battles/storylines/missionOverview/missionOverlayShapes';
 import { applyPreviewMapClick } from '../../../games/minion_battles/storylines/missionOverview/previewMapPointer';
@@ -22,6 +22,7 @@ import type {
 } from '../../../games/minion_battles/storylines/missionOverview/missionSpawnSummary';
 import { TestIds } from '../../../testing/testIds';
 import { buildMissionOverlayContainer } from './missionOverlayGraphics';
+import MissionOverlaySidebar from './MissionOverlaySidebar';
 import MissionSpawnPopover from './MissionSpawnPopover';
 
 interface ViewState {
@@ -29,10 +30,28 @@ interface ViewState {
     camera: Camera;
 }
 
-const DEFAULT_LAYERS: ReadonlySet<MissionOverlayLayer> = new Set(['triggerZones', 'objectiveAreas']);
+const DEFAULT_LAYERS: ReadonlySet<MissionOverlayLayer> = new Set(['triggerZones', 'objectiveAreas', 'huskPatrols']);
 
-function toHex(color: number): string {
-    return `#${color.toString(16).padStart(6, '0')}`;
+/** Copy `text`, falling back to a hidden textarea where the async clipboard API is refused. */
+async function copyText(text: string): Promise<boolean> {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        try {
+            const area = document.createElement('textarea');
+            area.value = text;
+            area.style.position = 'fixed';
+            area.style.opacity = '0';
+            document.body.appendChild(area);
+            area.select();
+            const ok = document.execCommand('copy');
+            area.remove();
+            return ok;
+        } catch {
+            return false;
+        }
+    }
 }
 
 /**
@@ -48,8 +67,10 @@ export default function MissionMapView({ mission }: { mission: IBaseMissionDef }
     const [layers, setLayers] = useState<ReadonlySet<MissionOverlayLayer>>(DEFAULT_LAYERS);
     const [popoverOpen, setPopoverOpen] = useState(false);
     const [mapGeneration, setMapGeneration] = useState(0);
+    const [unitRevision, setUnitRevision] = useState(0);
     const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
     const [pointer, setPointer] = useState<{ x: number; y: number; col: number; row: number } | null>(null);
+    const [copied, setCopied] = useState<string | null>(null);
     const spawnsButtonRef = useRef<HTMLButtonElement>(null);
     const missionHasDarkness = mission.lightLevelEnabled ?? true;
 
@@ -64,6 +85,7 @@ export default function MissionMapView({ mission }: { mission: IBaseMissionDef }
     useEffect(() => {
         setSelectedUnitId(null);
         setPointer(null);
+        setCopied(null);
         renderer.setDebugUnitOutline(null);
         const preview = buildMissionPreviewEngine(mission);
         const grid = preview.terrainManager.grid;
@@ -84,10 +106,15 @@ export default function MissionMapView({ mission }: { mission: IBaseMissionDef }
         renderer.setMissionLightConfig(missionHasDarkness && lightOn, mission.globalLightLevel ?? 0);
     }, [renderer, missionHasDarkness, lightOn, mission.globalLightLevel, view]);
 
-    const shapes = useMemo(
-        () => (view ? collectMissionOverlayShapes(mission, { pois: view.preview.engine.mapPOIs, zones: view.preview.engine.mapZones }) : []),
-        [mission, view],
-    );
+    const shapes = useMemo(() => {
+        // Spawn adds units in place, so `unitRevision` is what makes this re-read them.
+        if (!view || unitRevision < 0) return [];
+        const engine = view.preview.engine;
+        return [
+            ...collectMissionOverlayShapes(mission, { pois: engine.mapPOIs, zones: engine.mapZones }),
+            ...collectHuskPatrolShapes(engine.getUnits()),
+        ];
+    }, [mission, view, unitRevision]);
 
     useEffect(() => {
         if (!view) return;
@@ -133,12 +160,16 @@ export default function MissionMapView({ mission }: { mission: IBaseMissionDef }
     const onCanvasClick = (screenX: number, screenY: number) => {
         if (!view) return;
         const world = view.camera.screenToWorld(screenX, screenY);
-        const result = applyPreviewMapClick(view.preview.engine, world, selectedUnitId);
+        const result = applyPreviewMapClick(view.preview.engine, world, selectedUnitId, mission.name);
         if (result.selectedUnitId !== selectedUnitId) {
             setSelectedUnitId(result.selectedUnitId);
             renderer.setDebugUnitOutline(result.selectedUnitId);
         }
         if (result.changedLight) renderer.invalidateDarknessOverlay();
+        if (result.groundLabel) {
+            const label = result.groundLabel;
+            void copyText(label).then((ok) => setCopied(ok ? `Copied ${label}` : label));
+        }
     };
 
     const onCanvasMouseMove = (screenX: number, screenY: number) => {
@@ -152,6 +183,7 @@ export default function MissionMapView({ mission }: { mission: IBaseMissionDef }
         const engine = view?.preview.engine;
         if (!engine) return;
         placeMissionSpawns(engine, placements, playerCount);
+        setUnitRevision((n) => n + 1);
     };
 
     return (
@@ -172,24 +204,6 @@ export default function MissionMapView({ mission }: { mission: IBaseMissionDef }
                     {missionHasDarkness && lightOn ? <Moon size={14} /> : <Sun size={14} />}
                     {missionHasDarkness ? `Light layer: ${lightOn ? 'on' : 'off'}` : 'No darkness'}
                 </button>
-                <span className="mx-1 h-5 w-px bg-border-custom" />
-                {MISSION_OVERLAY_LAYERS.map((layer) => {
-                    const on = layers.has(layer.id);
-                    const count = layerCounts.get(layer.id) ?? 0;
-                    return (
-                        <label
-                            key={layer.id}
-                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-xs transition-colors ${
-                                on ? 'border-border-custom bg-surface-light text-white' : 'border-transparent text-gray-400 hover:text-gray-200'
-                            } ${count === 0 ? 'opacity-50' : ''}`}
-                        >
-                            <input type="checkbox" checked={on} onChange={() => toggleLayer(layer.id)} className="sr-only" />
-                            <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: toHex(layer.color), opacity: on ? 1 : 0.4 }} />
-                            {layer.label}
-                            <span className="tabular-nums text-muted">{count}</span>
-                        </label>
-                    );
-                })}
                 <button
                     type="button"
                     data-testid={TestIds.missionOverviewReset}
@@ -210,7 +224,8 @@ export default function MissionMapView({ mission }: { mission: IBaseMissionDef }
                     Spawns &amp; triggers
                 </button>
             </div>
-            <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+            <div className="flex min-h-0 flex-1">
+                <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 {view ? (
                     <BattleCanvas
                         engine={view.preview.engine}
@@ -223,17 +238,29 @@ export default function MissionMapView({ mission }: { mission: IBaseMissionDef }
                 ) : (
                     <div className="flex-1 flex items-center justify-center text-sm text-muted">Building map…</div>
                 )}
-                <p
-                    data-testid={TestIds.missionOverviewPointer}
-                    className="pointer-events-none absolute left-3 top-2 rounded bg-black/60 px-2 py-0.5 font-mono text-[11px] tabular-nums text-gray-200"
-                >
-                    {pointer
-                        ? `map ${Math.round(pointer.x)}, ${Math.round(pointer.y)} · col ${pointer.col}, row ${pointer.row}`
-                        : 'map — · col —, row —'}
-                </p>
+                <div className="pointer-events-none absolute left-3 top-2 flex flex-col gap-1">
+                    <p
+                        data-testid={TestIds.missionOverviewPointer}
+                        className="rounded bg-black/60 px-2 py-0.5 font-mono text-[11px] tabular-nums text-gray-200"
+                    >
+                        {pointer
+                            ? `map ${Math.round(pointer.x)}, ${Math.round(pointer.y)} · col ${pointer.col}, row ${pointer.row}`
+                            : 'map — · col —, row —'}
+                    </p>
+                    {copied && (
+                        <p
+                            data-testid={TestIds.missionOverviewCopied}
+                            className="pointer-events-auto select-text rounded bg-black/60 px-2 py-0.5 font-mono text-[11px] text-gray-200"
+                        >
+                            {copied}
+                        </p>
+                    )}
+                </div>
                 <p className="pointer-events-none absolute bottom-2 left-3 rounded bg-black/60 px-2 py-0.5 text-[11px] text-gray-300">
-                    Drag to pan · click a token, then click to move it · click a crystal to toggle its light
+                    Drag to pan · click a token to select it, click it again to clear · click open ground to move and copy · click a crystal to toggle its light
                 </p>
+                </div>
+                <MissionOverlaySidebar layers={layers} counts={layerCounts} onToggle={toggleLayer} />
             </div>
             {popoverOpen && (
                 <MissionSpawnPopover

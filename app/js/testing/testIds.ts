@@ -140,6 +140,10 @@ export const TestIds = {
     missionOverviewRoundPrefix: 'mission-overview-round-',
     /** Mission Overview: mouse position in map pixels and tile col/row. */
     missionOverviewPointer: 'mission-overview-pointer',
+    /** Mission Overview: last open-ground click copied to the clipboard. */
+    missionOverviewCopied: 'mission-overview-copied',
+    /** Suffix with a MissionOverlayLayer id. Layer toggle in the overview sidebar. */
+    missionOverviewLayerPrefix: 'mission-overview-layer-',
 } as const
 
 export type TestId = (typeof TestIds)[keyof typeof TestIds];

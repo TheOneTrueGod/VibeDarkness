@@ -23,6 +23,12 @@ export interface PreviewMapClickResult {
     selectedUnitId: string | null;
     /** True when crystal light or a moved follower changed the light grid. */
     changedLight: boolean;
+    /**
+     * Map name and that map's own tile, when the click is open ground.
+     * A segment uses its id and segment-local col/row. A mission with no segment uses `mapName`
+     * and the mission grid.
+     */
+    groundLabel: string | null;
 }
 
 function defaultCrystalLight(defId: string): NonNullable<SpecialTile['emitsLight']> {
@@ -60,6 +66,22 @@ function crystalAt(engine: GameEngine, x: number, y: number): SpecialTile | null
         if (CRYSTAL_DEF_IDS.has(tile.defId)) return tile;
     }
     return null;
+}
+
+/** Map name plus that map's col/row for an on-map click. Null when the point is off the grid. */
+export function openGroundLabel(engine: GameEngine, world: { x: number; y: number }, mapName: string): string | null {
+    const terrain = engine.terrainManager;
+    const grid = terrain?.grid;
+    if (!grid) return null;
+    const { col, row } = grid.worldToGrid(world.x, world.y);
+    if (col < 0 || row < 0 || col >= grid.width || row >= grid.height) return null;
+    const placement = terrain.segmentPlacements.find(
+        (p) => col >= p.originCol && col < p.originCol + p.width && row >= p.originRow && row < p.originRow + p.height,
+    );
+    if (placement) {
+        return `${placement.id} col ${col - placement.originCol}, row ${row - placement.originRow}`;
+    }
+    return `${mapName} col ${col}, row ${row}`;
 }
 
 function refreshLight(engine: GameEngine): void {
@@ -113,25 +135,30 @@ export function movePreviewUnit(engine: GameEngine, unit: Unit, x: number, y: nu
 
 /**
  * Left click on the preview map.
- * A token selects (it does not move). A crystal toggles its light. Empty ground moves the selected token.
+ * A token selects, or clears the selection when it is already selected. A crystal toggles its light.
+ * Open ground copies its map name and tile, and moves the selected token there.
  */
 export function applyPreviewMapClick(
     engine: GameEngine,
     world: { x: number; y: number },
     selectedUnitId: string | null,
+    mapName: string,
 ): PreviewMapClickResult {
     const token = unitAt(engine.units, world.x, world.y);
-    if (token) return { selectedUnitId: token.id, changedLight: false };
+    if (token) {
+        return { selectedUnitId: token.id === selectedUnitId ? null : token.id, changedLight: false, groundLabel: null };
+    }
 
     const crystal = crystalAt(engine, world.x, world.y);
     if (crystal) {
-        return { selectedUnitId, changedLight: togglePreviewCrystalLight(engine, crystal) };
+        return { selectedUnitId, changedLight: togglePreviewCrystalLight(engine, crystal), groundLabel: null };
     }
 
+    const groundLabel = openGroundLabel(engine, world, mapName);
     const selected = selectedUnitId ? engine.getUnit(selectedUnitId) : undefined;
     if (selected && selected.active && selected.isAlive()) {
         movePreviewUnit(engine, selected, world.x, world.y);
-        return { selectedUnitId, changedLight: true };
+        return { selectedUnitId, changedLight: true, groundLabel };
     }
-    return { selectedUnitId, changedLight: false };
+    return { selectedUnitId, changedLight: false, groundLabel };
 }

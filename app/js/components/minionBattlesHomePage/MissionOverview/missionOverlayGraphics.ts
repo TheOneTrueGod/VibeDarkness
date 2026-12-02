@@ -1,11 +1,14 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import {
+    HUSK_PATROL_PATH_ALPHA,
     MISSION_OVERLAY_LAYERS,
     type MissionOverlayLayer,
     type MissionOverlayShape,
 } from '../../../games/minion_battles/storylines/missionOverview/missionOverlayShapes';
 
 const MARKER_RADIUS = 10;
+/** World-pixel width of a Husk patrol line. Thin so the translucent stroke stays quiet at the default zoom. */
+const HUSK_PATROL_STROKE_WIDTH = 3;
 /** Large enough to read at the default 0.5 zoom. */
 const LABEL_STYLE = { fontSize: 22, fill: 0xffffff, fontFamily: 'sans-serif', stroke: { color: 0x000000, width: 3 } };
 
@@ -23,6 +26,14 @@ export function buildMissionOverlayContainer(
         if (!enabled.has(shape.layer)) continue;
         const color = colorOf.get(shape.layer) ?? 0xffffff;
         const geo = shape.geometry;
+        if (geo.type === 'path') {
+            const [first, ...rest] = geo.points;
+            if (!first || rest.length === 0) continue;
+            g.moveTo(first.x, first.y);
+            for (const point of rest) g.lineTo(point.x, point.y);
+            g.stroke({ width: HUSK_PATROL_STROKE_WIDTH, color, alpha: HUSK_PATROL_PATH_ALPHA, cap: 'round', join: 'round' });
+            continue;
+        }
         let labelX: number;
         let labelY: number;
         switch (geo.type) {

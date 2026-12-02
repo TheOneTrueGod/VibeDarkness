@@ -2,24 +2,32 @@
  * World-space shapes for the Mission Overview map overlays, read from mission data and the preview
  * engine's map POIs / zones. Each shape belongs to one toggleable layer.
  */
+import { ENEMY_HUSK } from '../../constants/enemyConstants';
 import type { TriggerRegion } from '../../game/triggers/triggerTypes';
+import type { UnitAIContext } from '../../game/units/unitAI/contextTypes';
 import type { MapSegmentPOI, MapSegmentZone } from '../../terrain/segmentSchema';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import type { MissionBattleConfig, SpawnWaveEntry } from '../types';
 
-export type MissionOverlayLayer = 'triggerZones' | 'objectiveAreas' | 'spawnAreas' | 'otherEffects';
+export type MissionOverlayLayer = 'triggerZones' | 'objectiveAreas' | 'spawnAreas' | 'otherEffects' | 'huskPatrols';
+
+/** Gray stroke for a Husk's patrol line. Drawn translucent so the path stays in the background. */
+export const HUSK_PATROL_PATH_COLOR = 0x9ca3af;
+export const HUSK_PATROL_PATH_ALPHA = 0.35;
 
 export const MISSION_OVERLAY_LAYERS: readonly { id: MissionOverlayLayer; label: string; color: number }[] = [
     { id: 'triggerZones', label: 'Trigger zones', color: 0xf97316 },
     { id: 'objectiveAreas', label: 'Objective areas', color: 0x22c55e },
     { id: 'spawnAreas', label: 'Enemy spawn areas', color: 0xef4444 },
     { id: 'otherEffects', label: 'Other triggered effects', color: 0xa855f7 },
+    { id: 'huskPatrols', label: 'Husk patrols', color: HUSK_PATROL_PATH_COLOR },
 ];
 
 export type MissionOverlayGeometry =
     | { type: 'rect'; x: number; y: number; width: number; height: number }
     | { type: 'ellipse'; x: number; y: number; rx: number; ry: number }
-    | { type: 'marker'; x: number; y: number };
+    | { type: 'marker'; x: number; y: number }
+    | { type: 'path'; points: { x: number; y: number }[] };
 
 export interface MissionOverlayShape {
     layer: MissionOverlayLayer;
@@ -149,6 +157,30 @@ export function collectMissionOverlayShapes(
     }
 
     return mergeIdenticalShapes(shapes);
+}
+
+function patrolWaypoints(ctx: UnitAIContext): { x: number; y: number }[] | null {
+    if (ctx.aiTree !== 'sentryPatrol' || !ctx.waypoints || ctx.waypoints.length < 2) return null;
+    return ctx.waypoints;
+}
+
+/**
+ * One gray polyline per Husk that is walking a route. Two waypoints are a back-and-forth
+ * (one segment). A longer loop closes back to the first point, matching the sentry patrol walk.
+ */
+export function collectHuskPatrolShapes(
+    units: readonly { characterId: string; aiContext: UnitAIContext }[],
+): MissionOverlayShape[] {
+    const shapes: MissionOverlayShape[] = [];
+    for (const unit of units) {
+        if (unit.characterId !== ENEMY_HUSK.characterId) continue;
+        const waypoints = patrolWaypoints(unit.aiContext);
+        if (!waypoints) continue;
+        const points = waypoints.map((p) => ({ x: p.x, y: p.y }));
+        if (points.length > 2) points.push(points[0]!);
+        shapes.push({ layer: 'huskPatrols', label: '', geometry: { type: 'path', points } });
+    }
+    return shapes;
 }
 
 const MAX_MERGED_LABELS = 3;
