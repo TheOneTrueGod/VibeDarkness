@@ -10,11 +10,11 @@
  * `withStation`, so it keeps spinning after the cast has moved on.
  */
 
-import { AbilityEventType, type IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import { AbilityEventType, nextCastComboCostContext, type IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
-import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
+import { getAbilityModifier, resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import { getCasterAbilityModifier } from '../../../abilities/abilityModifierScales';
 import { clampToMaxRange, drawClampedLine } from '../../../abilities/previewHelpers';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
@@ -29,6 +29,7 @@ import {
     WHIRLING_EDGE_DAMAGE,
     WHIRLING_EDGE_FLIGHT_BEFORE_COMBO,
     WHIRLING_EDGE_FLIGHT_HITS,
+    WHIRLING_EDGE_SECOND_THROW_COMBO_ABOVE,
     WHIRLING_EDGE_SECOND_THROW_DELAY,
     WHIRLING_EDGE_MAX_USES,
     WHIRLING_EDGE_MOMENTUM_COST,
@@ -45,6 +46,7 @@ import {
     WINDDANCER_COMBO_FOLLOW_UP_COST,
 } from '../winddancerConstants';
 import { winddancerSpellCircle } from '../winddancerSpellCircle';
+import type { Unit } from '../../../game/units/Unit';
 import { ResourceId } from '../../../resources/resourceIds';
 import WHIRLING_EDGE_IMAGE from './whirlingEdge.svg?raw';
 
@@ -61,9 +63,23 @@ const WINDUP_END = WHIRLING_EDGE_WINDUP;
 const THROW_END = WINDUP_END + WHIRLING_EDGE_FLIGHT_BEFORE_COMBO;
 const COOLDOWN_LEN = 0.5;
 
-/** Extra discs Second Edge adds. The base card throws one. */
-function extraThrows(caster: Parameters<typeof getCasterAbilityModifier>[0]): number {
-    return Math.max(0, getCasterAbilityModifier(caster, CARD_ID)?.repeatCountFlat ?? 0);
+/**
+ * Combo count of this Whirling Edge: the running cast's count, or the count the next cast would have
+ * (a follow-up already chosen, or the open combo window). A fresh cast is 1.
+ */
+function whirlingComboCount(caster: Unit | undefined): number {
+    if (!caster) return 1;
+    const running = caster.activeAbilities?.find((a) => a.abilityId === CARD_ID);
+    if (running) return running.comboCount ?? 1;
+    return nextCastComboCostContext(caster)?.comboCount ?? 1;
+}
+
+/** Extra discs Second Edge adds. The base card throws one, and the extra throw needs a deep enough combo. */
+function extraThrows(caster: Unit | undefined): number {
+    const extra = Math.max(0, getCasterAbilityModifier(caster, CARD_ID)?.repeatCountFlat ?? 0);
+    if (extra <= 0) return 0;
+    if (whirlingComboCount(caster) <= WHIRLING_EDGE_SECOND_THROW_COMBO_ABOVE) return 0;
+    return extra;
 }
 
 function whirlLaunch() {
@@ -84,8 +100,9 @@ function whirlLaunch() {
 }
 
 /**
- * One throw, then (with Second Edge) a new aim pause {@link WHIRLING_EDGE_SECOND_THROW_DELAY} after the
- * first disc leaves, and a flight beat before the combo pause.
+ * One throw, then (with Second Edge, when this cast's combo count is above
+ * {@link WHIRLING_EDGE_SECOND_THROW_COMBO_ABOVE}) a new aim pause {@link WHIRLING_EDGE_SECOND_THROW_DELAY}
+ * after the first disc leaves, and a flight beat before the combo pause.
  */
 function whirlingSchedule(extra: number): { windows: Array<{ id: string; start: number; end: number; label: string; later: boolean }>; stoppedUntil: number } {
     if (extra <= 0) {
@@ -232,9 +249,13 @@ export const WhirlingEdgeAbility_1705 = defineAbility({
 
     getTooltipText(gameState?: unknown): string[] {
         const tipCtx = resolveTooltipContext(gameState, { ability: { id: CARD_ID } });
-        const throws = 1 + extraThrows(tipCtx.attacker);
+        const mod = getAbilityModifier(gameState, tipCtx.attacker, CARD_ID);
+        const granted = Math.max(0, mod.repeatCountFlat ?? 0);
+        // A live unit shows the second blade only once the combo is deep enough. The upgrade preview has
+        // no combo, so it shows the blade the upgrade adds.
+        const throws = tipCtx.attacker ? 1 + extraThrows(tipCtx.attacker) : 1 + granted;
         const lines = throws > 1
-            ? [`Throws {{THROWS}} rotation blades, each dealing {{DAMAGE}} damage on the way to its target, then spinning dealing {{DAMAGE}} damage over ${WHIRLING_EDGE_STATION_SEC} second${WHIRLING_EDGE_STATION_SEC === 1 ? '' : 's'}`]
+            ? [`Throw {{THROWS}} rotation blades, each dealing {{DAMAGE}} damage on the way to its target, then spinning dealing {{DAMAGE}} damage over ${WHIRLING_EDGE_STATION_SEC} second${WHIRLING_EDGE_STATION_SEC === 1 ? '' : 's'}`]
             : [...TOOLTIP_LINES];
         return formatTooltipLegacyLines(
             lines,

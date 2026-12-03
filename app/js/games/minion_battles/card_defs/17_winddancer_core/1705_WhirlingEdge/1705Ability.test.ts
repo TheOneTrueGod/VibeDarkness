@@ -23,6 +23,7 @@ import {
     WHIRLING_EDGE_DAMAGE,
     WHIRLING_EDGE_EXTRA_THROWS,
     WHIRLING_EDGE_FLIGHT_BEFORE_COMBO,
+    WHIRLING_EDGE_SECOND_THROW_COMBO_ABOVE,
     WHIRLING_EDGE_SECOND_THROW_DELAY,
     WHIRLING_EDGE_MOMENTUM_COST,
     WHIRLING_EDGE_RANGE,
@@ -111,9 +112,54 @@ describe('Whirling Edge (1705)', () => {
         expect(labels).toEqual([WHIRLING_EDGE_THROW_LABEL]);
     });
 
-    it('Second Edge pauses for a second aim just after the first disc leaves, then throws another', () => {
+    function selectLabels(player: Unit): string[] {
+        const timings = WhirlingEdgeAbility_1705.getAbilityTimings!(player);
+        return timings.filter((t) => t.targetDef?.kind === 'select').map((t) => (
+            t.targetDef && 'label' in t.targetDef ? t.targetDef.label : ''
+        ));
+    }
+
+    it('Second Edge throws once unless this cast\'s combo count is above the threshold', () => {
         const { eng, player } = build();
         player.abilityModifiers = { [ID]: { repeatCountFlat: WHIRLING_EDGE_EXTRA_THROWS } };
+        expect(selectLabels(player)).toEqual([WHIRLING_EDGE_THROW_LABEL]);
+
+        player.pendingComboCount = WHIRLING_EDGE_SECOND_THROW_COMBO_ABOVE;
+        expect(selectLabels(player)).toEqual([WHIRLING_EDGE_THROW_LABEL]);
+        const shallowTip = WhirlingEdgeAbility_1705.getTooltipText!({ getLocalPlayerUnit: () => player }).join(' ');
+        expect(shallowTip).not.toContain('rotation blades');
+
+        throwDisc(eng, player);
+        const seen = new Set<string>();
+        let castCombo: number | undefined;
+        let pausedForSecond = false;
+        for (let i = 0; i < MAX_TICKS; i++) {
+            const cast = player.activeAbilities.find((a) => a.abilityId === ID);
+            if (cast) castCombo = cast.comboCount;
+            if (cast?.awaitingPickLabel === WHIRLING_EDGE_SECOND_THROW_LABEL) pausedForSecond = true;
+            for (const p of eng.projectiles) {
+                if (p.projectileType === WIND_WHIRL_PROJECTILE_TYPE) seen.add(p.id);
+            }
+            if (!cast && seen.size > 0) break;
+            if (eng.waitingForOrders) {
+                for (const w of eng.waitingForOrders.waiters) {
+                    eng.state.orderMgr.applyOrder({ unitId: w.unitId, abilityId: 'wait', targets: [], endTurn: true });
+                }
+                eng.tryResumeParallel();
+            }
+            eng.stepSimulationFixedTicks(1);
+        }
+        expect(castCombo).toBe(WHIRLING_EDGE_SECOND_THROW_COMBO_ABOVE);
+        expect(pausedForSecond).toBe(false);
+        expect(seen.size).toBe(1);
+    });
+
+    it('Second Edge pauses for a second aim just after the first disc leaves, then throws another, when the combo count is above the threshold', () => {
+        const { eng, player } = build();
+        player.abilityModifiers = { [ID]: { repeatCountFlat: WHIRLING_EDGE_EXTRA_THROWS } };
+        player.pendingComboCount = WHIRLING_EDGE_SECOND_THROW_COMBO_ABOVE + 1;
+        const deepTip = WhirlingEdgeAbility_1705.getTooltipText!({ getLocalPlayerUnit: () => player }).join(' ');
+        expect(deepTip).toContain(`Throw {${1 + WHIRLING_EDGE_EXTRA_THROWS}} rotation blades`);
         const timings = WhirlingEdgeAbility_1705.getAbilityTimings!(player);
         const selects = timings.filter((t) => t.targetDef?.kind === 'select');
         expect(selects.map((t) => t.targetDef && 'label' in t.targetDef ? t.targetDef.label : '')).toEqual([

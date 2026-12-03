@@ -116,8 +116,13 @@ describe('Wind Slash (1703)', () => {
 
     it('strikes at most its target cap when more enemies stand in the arc', () => {
         const { engine: eng, player, front } = setup();
-        // Two more enemies inside the arc beside the front one, all within reach of the slide's end.
-        const crowd = [front, placeTargetDummy(eng, { x: 225, y: 180 }, 'left'), placeTargetDummy(eng, { x: 225, y: 220 }, 'right')];
+        // Three more enemies inside the arc beside the front one, one past the base cap.
+        const crowd = [
+            front,
+            placeTargetDummy(eng, { x: 225, y: 180 }, 'left'),
+            placeTargetDummy(eng, { x: 225, y: 220 }, 'right'),
+            placeTargetDummy(eng, { x: 210, y: 190 }, 'near'),
+        ];
         const before = crowd.map((u) => u.hp);
 
         eng.state.orderMgr.applyOrder(castOrder(player, { x: 400, y: 200 }, { x: 500, y: 200 }));
@@ -125,6 +130,7 @@ describe('Wind Slash (1703)', () => {
 
         const struck = crowd.filter((u, i) => u.hp < before[i]!).length;
         expect(struck).toBe(WIND_SLASH_MAX_TARGETS);
+        expect(crowd.length).toBe(WIND_SLASH_MAX_TARGETS + WIND_SLASH_STRONG_EXTRA_TARGETS);
     });
 
     it('Stronger Slash hits one more enemy for the raised damage', () => {
@@ -132,7 +138,12 @@ describe('Wind Slash (1703)', () => {
         player.abilityModifiers = {
             [ID]: { damageFlat: WIND_SLASH_STRONG_DAMAGE_ADD, maxTargetsFlat: WIND_SLASH_STRONG_EXTRA_TARGETS },
         };
-        const crowd = [front, placeTargetDummy(eng, { x: 225, y: 180 }, 'left'), placeTargetDummy(eng, { x: 225, y: 220 }, 'right')];
+        const crowd = [
+            front,
+            placeTargetDummy(eng, { x: 225, y: 180 }, 'left'),
+            placeTargetDummy(eng, { x: 225, y: 220 }, 'right'),
+            placeTargetDummy(eng, { x: 210, y: 190 }, 'near'),
+        ];
         const before = crowd.map((u) => u.hp);
         const dealt = WIND_SLASH_DAMAGE + WIND_SLASH_STRONG_DAMAGE_ADD;
 

@@ -16,6 +16,7 @@ import {
     GALE_SPIN_EXTRA_TURNS,
     WHIRLING_EDGE_ABILITY_ID,
     WHIRLING_EDGE_EXTRA_THROWS,
+    WHIRLING_EDGE_SECOND_THROW_COMBO_ABOVE,
     WIND_BLADE_ABILITY_ID,
     WIND_BLADE_EXTRA_BLADES,
     WIND_SLASH_ABILITY_ID,
@@ -438,7 +439,7 @@ export const trainingTree: ResearchTreeDef = {
         {
             id: TRAINING_NODE_SECOND_EDGE,
             title: 'Second Edge',
-            description: 'Throw a second Whirling Edge.',
+            description: `Throw a second Whirling Edge if your combo count is > {${WHIRLING_EDGE_SECOND_THROW_COMBO_ABOVE}}.`,
             flavorText: 'The first disc leaves. The next one chooses.',
             order: 88,
             tier: TRAINING_STATION_TIER,

@@ -25,7 +25,7 @@ import type {
 import { drawCurvedShotPreview } from '../../../abilities/curvedShotPreview';
 import { drawCrosshair } from '../../../abilities/previewHelpers';
 import { getCasterAbilityModifier } from '../../../abilities/abilityModifierScales';
-import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
+import { getAbilityModifier, resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import { PROJECTILE_PARTICLE_TRAIL_PRESETS } from '../../../game/effects/projectileParticleTrails';
 import { WIND_CRESCENT_PROJECTILE_TYPE } from '../../../game/projectiles/projectile_defs/windBladeDef';
@@ -44,6 +44,7 @@ import {
     windBladeExtraMeetShortfall,
     WIND_BLADE_ANGLE_BY_RANGE,
     WIND_BLADE_COMBO,
+    WIND_BLADE_COUNT,
     WIND_BLADE_MAX_USES,
     WIND_BLADE_MIN_RANGE,
     WIND_BLADE_NUDGE_PX,
@@ -107,7 +108,7 @@ export function windBladeLaunchAngleDeg(angleDeg: number, chord: number): number
     return curveLaunchAngleDeg(bladeCurve(angleDeg), chord);
 }
 
-/** Extra blades More Blades adds. The base card throws two. */
+/** Extra blades More Blades adds. The base card throws {@link WIND_BLADE_COUNT}. */
 function extraBladeCount(caster: { abilityModifiers?: Record<string, { repeatCountFlat?: number }> } | undefined): number {
     return Math.max(0, getCasterAbilityModifier(caster, CARD_ID)?.repeatCountFlat ?? 0);
 }
@@ -301,7 +302,8 @@ export const WindBladeAbility_1701 = defineAbility({
 
     getTooltipText(gameState?: unknown): string[] {
         const tipCtx = resolveTooltipContext(gameState, { ability: { id: CARD_ID } });
-        const blades = 2 + extraBladeCount(tipCtx.attacker);
+        const mod = getAbilityModifier(gameState, tipCtx.attacker, CARD_ID);
+        const blades = WIND_BLADE_COUNT + Math.max(0, mod.repeatCountFlat ?? 0);
         return formatTooltipLegacyLines(
             TOOLTIP_LINES,
             { ...TOOLTIP_BINDINGS, BLADES: { kind: 'plain', value: blades } },

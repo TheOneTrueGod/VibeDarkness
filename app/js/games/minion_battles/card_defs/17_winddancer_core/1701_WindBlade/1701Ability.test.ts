@@ -17,6 +17,7 @@ import {
 } from '../../../testing/harness/buildTinyBattleEngine';
 import {
     WIND_BLADE_BACKWARD_RANGE,
+    WIND_BLADE_COUNT,
     WIND_BLADE_CURVE_DEG,
     WIND_BLADE_DAMAGE,
     WIND_BLADE_EXTRA_ANGLE_BY_RANGE,
@@ -245,12 +246,12 @@ describe('Wind Blade (1701)', () => {
             }
             eng.stepSimulationFixedTicks(1);
         }
-        expect(seen.size).toBe(2 + WIND_BLADE_EXTRA_BLADES);
+        expect(seen.size).toBe(WIND_BLADE_COUNT + WIND_BLADE_EXTRA_BLADES);
         const shots = [...seen.values()];
         const baseSol = solveCurveToPoint(START, AIM, (baseAngle * Math.PI) / 180, WIND_BLADE_SPEED);
         const wideSol = solveCurveToPoint(START, meet, (wideAngle * Math.PI) / 180, WIND_BLADE_SPEED);
         const near = (rate: number, expected: number) => Math.abs(rate - expected) < 0.05 || Math.abs(rate + expected) < 0.05;
-        expect(shots.filter((s) => near(s.turnRate, baseSol.turnRate))).toHaveLength(2);
+        expect(shots.filter((s) => near(s.turnRate, baseSol.turnRate))).toHaveLength(WIND_BLADE_COUNT);
         expect(shots.filter((s) => near(s.turnRate, wideSol.turnRate))).toHaveLength(WIND_BLADE_EXTRA_BLADES);
         expect(shots.filter((s) => s.vy < 0)).toHaveLength(2);
         expect(shots.filter((s) => s.vy > 0)).toHaveLength(2);

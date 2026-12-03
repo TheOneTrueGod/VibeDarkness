@@ -55,6 +55,8 @@ export const WIND_BLADE_ANGLE_BY_RANGE = [
     { chordPx: WIND_BLADE_BACKWARD_RANGE, deg: 90 },
     { chordPx: WIND_BLADE_RANGE, deg: WIND_BLADE_CURVE_DEG },
 ] as const;
+/** Blades the base card throws. More Blades adds {@link WIND_BLADE_EXTRA_BLADES}. */
+export const WIND_BLADE_COUNT = 2;
 export const WIND_BLADE_SPEED = 480;
 export const WIND_BLADE_OVERSHOOT_PX = 30;
 export const WIND_BLADE_WINDUP = 0.25;
@@ -101,8 +103,8 @@ export const WIND_SLASH_REACH_PX = 46;
 export const WIND_SLASH_SWEEP_DEG = 150;
 export const WIND_SLASH_DAMAGE = 4;
 export const WIND_SLASH_NUDGE_PX = 6;
-/** Distinct enemies one slash can hit. */
-export const WIND_SLASH_MAX_TARGETS = 2;
+/** Distinct enemies one slash can hit. Stronger Slash adds {@link WIND_SLASH_STRONG_EXTRA_TARGETS}. */
+export const WIND_SLASH_MAX_TARGETS = 3;
 /** Stronger Slash: one more enemy, and this much more damage. */
 export const WIND_SLASH_STRONG_EXTRA_TARGETS = 1;
 export const WIND_SLASH_STRONG_DAMAGE_ADD = 2;
@@ -171,6 +173,11 @@ export const WHIRLING_EDGE_FLIGHT_BEFORE_COMBO = 0.25;
 /** Second Edge: one more disc, aimed on its own pause this long after the first is thrown. */
 export const WHIRLING_EDGE_EXTRA_THROWS = 1;
 export const WHIRLING_EDGE_SECOND_THROW_DELAY = 0.2;
+/**
+ * Second Edge throws that extra disc only when this cast's combo count is above this.
+ * A fresh cast is 1, the first follow-up is 2.
+ */
+export const WHIRLING_EDGE_SECOND_THROW_COMBO_ABOVE = 2;
 
 /** Body length = the unit's diameter. */
 export function bodyLengthPx(unit: { radius: number }): number {

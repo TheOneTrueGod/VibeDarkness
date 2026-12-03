@@ -18,7 +18,7 @@ import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abi
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { CastBehaviourEntry } from '../../../abilities/castBehaviourTypes';
 import { defineAbility } from '../../../abilities/defineAbility';
-import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
+import { getAbilityModifier, resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import { getCasterAbilityModifier, getRepeatCount } from '../../../abilities/abilityModifierScales';
 import { damageEnemiesInCircle } from '../../../abilities/targetHelpers';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
@@ -252,9 +252,10 @@ export const GaleSpinAbility_1704 = defineAbility({
 
     getTooltipText(gameState?: unknown): string[] {
         const tipCtx = resolveTooltipContext(gameState, { ability: { id: CARD_ID } });
+        const mod = getAbilityModifier(gameState, tipCtx.attacker, CARD_ID);
         const bindings: TooltipTokenBindings = {
             DAMAGE: { kind: 'damage', base: GALE_SPIN_DAMAGE },
-            SPINS: { kind: 'plain', value: spinTurns(tipCtx.attacker) },
+            SPINS: { kind: 'plain', value: getRepeatCount(GALE_SPIN_TURNS, mod) },
         };
         return formatTooltipLegacyLines(TOOLTIP_LINES, bindings, tipCtx);
     },

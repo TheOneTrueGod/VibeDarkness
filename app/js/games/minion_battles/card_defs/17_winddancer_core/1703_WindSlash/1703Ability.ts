@@ -1,6 +1,6 @@
 /**
  * Wind Slash - the Winddancer's sword flurry. Pick a direction and always slide 1.12 body lengths that way, then pick
- * any direction and cut a wide Gale arc from where you stopped, striking up to two enemies and nudging them away. The card has a
+ * any direction and cut a wide Gale arc from where you stopped, striking up to three enemies and nudging them away. The card has a
  * Combo built in (Combo A, combos into B or C), so a Wind Blade or a class C card chains straight off the end,
  * and every other use sweeps the arc the opposite way. It costs no Movement Point: the slide is part of the strike.
  */
@@ -11,9 +11,8 @@ import { defineAbility } from '../../../abilities/defineAbility';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
 import { drawArcWedge } from '../../../abilities/previewHelpers';
-import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
+import { getAbilityModifier, resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import { getCasterAbilityModifier, getMaxTargets } from '../../../abilities/abilityModifierScales';
-import { flatDamageFor } from '../../../abilities/archetypes/flatDamage';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import { BUFF_PARTICLE_AURA_PRESETS } from '../../../game/effects/buffParticleAura';
 import { hashMoteSeed, moteRng } from '../../../game/effects/motes';
@@ -105,7 +104,7 @@ function slashTimings(maxTargets: number): AbilityTimingInterval[] {
         .withOwnTargetOnly()
         .withLockOnMode('strictHitbox')
         .withImpactVFX((ctx, _hitUnits, aimX, aimY) => spawnGaleArc(ctx, aimX, aimY))
-        .withDamage((ctx) => flatDamageFor(CARD_ID, WIND_SLASH_DAMAGE, ctx.caster));
+        .withDamage((ctx) => WIND_SLASH_DAMAGE + (getCasterAbilityModifier(ctx.caster, CARD_ID)?.damageFlat ?? 0));
     return [
         windSlideInterval(),
         {
@@ -193,9 +192,10 @@ export const WindSlashAbility_1703 = defineAbility({
 
     getTooltipText(gameState?: unknown): string[] {
         const tipCtx = resolveTooltipContext(gameState, { ability: { id: CARD_ID } });
+        const mod = getAbilityModifier(gameState, tipCtx.attacker, CARD_ID);
         const bindings: TooltipTokenBindings = {
-            DAMAGE: { kind: 'damage', base: flatDamageFor(CARD_ID, WIND_SLASH_DAMAGE, tipCtx.attacker) },
-            TARGETS: { kind: 'plain', value: slashTargets(tipCtx.attacker) },
+            DAMAGE: { kind: 'damage', base: WIND_SLASH_DAMAGE + (mod.damageFlat ?? 0) },
+            TARGETS: { kind: 'plain', value: getMaxTargets(WIND_SLASH_MAX_TARGETS, mod) },
         };
         return formatTooltipLegacyLines(TOOLTIP_LINES, bindings, tipCtx);
     },
