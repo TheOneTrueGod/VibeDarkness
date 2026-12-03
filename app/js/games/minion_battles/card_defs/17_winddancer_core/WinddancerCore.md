@@ -4,7 +4,7 @@ All Winddancer cards use 4-digit ids starting with `17` (`AbilityGroupId.Winddan
 
 ## Player profile
 
-Winddancer is the **skirmisher with blades**: dash in, cut, and push enemies off their footing. Its resource is **Momentum** (`resources/Momentum.ts`, max 3, starts full and refills to full at every round start; a cast never gives any back). Comboing out of Wind Blade, Wind Slash or Whirling Edge costs 1 Momentum (`comboFollowUpCost`, `WINDDANCER_COMBO_FOLLOW_UP_MOMENTUM`). Gale Spin and Whirling Edge spend it, 1 less per earlier hit in the combo (`comboCostDiscount`, `WINDDANCER_COMBO_COST_DISCOUNT`; tune the ratio or the hits it starts after there), and the card's cost pips show the discounted price. Damage is modest; the core's identity is positioning. Wind Blade's blades curve to meet at a point, the dash drags enemies out of place, and most pushes are a **nudge** (no stun, no interrupt). Gale Spin is the exception: it knocks back and stuns.
+Winddancer is the **skirmisher with blades**: dash in, cut, and push enemies off their footing. Its resource is **Momentum** (`resources/Momentum.ts`, max 4, starts full and refills to full at every round start; a cast never gives any back). Comboing out of Wind Blade, Wind Slash or Whirling Edge costs 1 Momentum (`comboFollowUpCost`, `WINDDANCER_COMBO_FOLLOW_UP_MOMENTUM`). Gale Spin and Whirling Edge spend it, 1 less per earlier hit in the combo (`comboCostDiscount`, `WINDDANCER_COMBO_COST_DISCOUNT`; tune the ratio or the hits it starts after there), and the card's cost pips show the discounted price. Damage is modest; the core's identity is positioning. Wind Blade's blades curve to meet at a point, the dash drags enemies out of place, and most pushes are a **nudge** (no stun, no interrupt). Gale Spin is the exception: it knocks back and stuns.
 
 ## Ability spine
 
@@ -19,6 +19,15 @@ Every card refills all its uses at round start (the engine default).
 | **1705** | **Whirling Edge** | Whirling Edge (rank 11) | 2 Momentum (-1 per earlier combo hit) | 2 | No slide: a heavy attack. A 0.5 s windup at quarter speed under a light Eye of the storm (intensity 0.2), then ("Throw to") throws a Whirling edge disc straight at the aim (clamped to 160 px). The caster is stopped while it flies, for 0.25 s, until the combo pause. It cuts each enemy it flies through once for 5 damage and nudges 8 px along its flight, and when it reaches the aim it sits and spins for 1 s (`ProjectileLaunch.withStation`): the disc and its hit circle triple, and every 0.25 s it deals a quarter of its damage (four pulses, 5 more). Enemies already cut on the way still take the spin. **Combo 1**, Combo C, combos into A |
 
 The Winddancer Core node adds Wind Blade and Wind Slash and takes 10 max health and 1 max Movement Point (`passiveBonus`, a light frame). Dodge (`0101`) stays: Swift Dash is its own node and adds the card alongside it. The core item keeps the standard `cardsToAdd: ['0101', '0120', '0601']`.
+
+Training-station upgrades (Training tree, rank 11, wind chrome) modify cards the character already has:
+
+| Node | Needs | Change |
+|------|--------|--------|
+| More Blades | Winddancer Core | Wind Blade throws 2 more blades after the first pair, at a wider angle, meeting 20 px short of a full-range aim (less as the aim comes closer) |
+| Stronger Slash | Winddancer Core | Wind Slash hits 3 enemies for 6 damage |
+| Longer Gale | Gale Spin | Gale Spin turns 2 more times, and the spin lasts that much longer |
+| Second Edge | Whirling Edge | A second disc, with its own aim pause 0.2 s after the first is thrown |
 
 ## Mechanics
 
@@ -48,6 +57,6 @@ Highland palette: the green is the mass (blade bodies, ring strokes), the pale g
 
 ## Where Winddancer diverges from common patterns
 
-- **Momentum** is a per-round budget: 3 each round, and nothing gives it back mid-round. Comboing out of Blade, Slash or Edge costs 1, and Edge and Gale Spin are cheaper the deeper in the chain they land (Slash A -> B/C, Blade B -> A/C, Whirling Edge C -> A, Gale Spin C ends the chain).
+- **Momentum** is a per-round budget: 4 each round, and nothing gives it back mid-round. Comboing out of Blade, Slash or Edge costs 1, and Edge and Gale Spin are cheaper the deeper in the chain they land (Slash A -> B/C, Blade B -> A/C, Whirling Edge C -> A, Gale Spin C ends the chain).
 - **Nudge, except Gale Spin.** Blade, Slash and Whirling Edge nudge. Gale Spin uses `{Knockback 1}` (clockwise around the caster, perpendicular to the line out to the target) and `{Stun 1}`.
 - **Copy**: player voice ("You learn to..."), talk about wind and blades; keep it low tech.

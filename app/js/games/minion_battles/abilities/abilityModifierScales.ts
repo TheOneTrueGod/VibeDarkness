@@ -32,3 +32,8 @@ export function getPackCount(base: number, modifier: AbilityModifier | undefined
 export function getTileAreaHalfWidth(base: number, modifier: AbilityModifier | undefined): number {
     return Math.max(0, base + (modifier?.tileAreaRadiusFlat ?? 0));
 }
+
+/** Distinct targets one strike can hit: `base` plus `maxTargetsFlat`, never below 1. */
+export function getMaxTargets(base: number, modifier: AbilityModifier | undefined): number {
+    return Math.max(1, base + (modifier?.maxTargetsFlat ?? 0));
+}

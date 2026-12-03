@@ -26,6 +26,7 @@ import {
     DEFAULT_MAX_CURVE_LAUNCH_DEG,
     curveLaunchAngleDeg,
     type CurveAngleStop,
+    retreatAim,
     solveCurveToPoint,
 } from '../../game/projectiles/projectileCurve';
 
@@ -42,6 +43,11 @@ interface CurveToAimOptions {
     maxLaunchAngleDeg: number;
     /** When set, the launch angle is read off these distance / angle stops (wins over `arcLengthPx`). */
     launchAngleByChord?: readonly CurveAngleStop[];
+    /**
+     * The curve is solved through a point this far short of the aim (px), so a pair can meet before the
+     * cursor. A function receives the aim's straight-line distance. The launch angle still uses the aim.
+     */
+    meetShortOfAimPx?: number | ((chordPx: number) => number);
 }
 
 interface CurvedFlight {
@@ -293,6 +299,8 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
         arcLengthPx?: number;
         maxLaunchAngleDeg?: number;
         launchAngleByChord?: readonly CurveAngleStop[];
+        /** Pull the curve's meeting point this far back toward the caster. The launch angle still uses the aim. */
+        meetShortOfAimPx?: number | ((chordPx: number) => number);
     }): this {
         this.curve = {
             launchAngleDeg: opts.launchAngleDeg,
@@ -301,14 +309,21 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
             ...(opts.arcLengthPx !== undefined ? { arcLengthPx: opts.arcLengthPx } : {}),
             maxLaunchAngleDeg: opts.maxLaunchAngleDeg ?? DEFAULT_MAX_CURVE_LAUNCH_DEG,
             ...(opts.launchAngleByChord ? { launchAngleByChord: opts.launchAngleByChord } : {}),
+            ...(opts.meetShortOfAimPx !== undefined ? { meetShortOfAimPx: opts.meetShortOfAimPx } : {}),
         };
         return this;
     }
 
     /** Launch direction, range and turn rate of the curved flight from `origin` through `aim`. */
     private resolveCurvedFlight(curve: CurveToAimOptions, origin: Point, aim: Point): CurvedFlight {
-        const deg = curveLaunchAngleDeg(curve, Math.hypot(aim.x - origin.x, aim.y - origin.y));
-        const sol = solveCurveToPoint(origin, aim, (deg * Math.PI) / 180, this.speed);
+        const chord = Math.hypot(aim.x - origin.x, aim.y - origin.y);
+        const shortfall = typeof curve.meetShortOfAimPx === 'function'
+            ? curve.meetShortOfAimPx(chord)
+            : (curve.meetShortOfAimPx ?? 0);
+        // The angle follows the aim the player chose. The arc is solved through the point short of it.
+        const meet = retreatAim(origin, aim, shortfall);
+        const deg = curveLaunchAngleDeg(curve, chord);
+        const sol = solveCurveToPoint(origin, meet, (deg * Math.PI) / 180, this.speed);
         const travelDistance = curve.travel === 'loop'
             ? Math.max(0, sol.loopLength - this.radius)
             : sol.arcLength + curve.overshootPx;

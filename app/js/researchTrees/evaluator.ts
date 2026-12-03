@@ -798,6 +798,10 @@ function scaleAbilityResearchModifierByLevel(
     if (fields.tileAreaRadiusFlat !== undefined) {
         scaled.tileAreaRadiusFlat = fields.tileAreaRadiusFlat * level;
     }
+    if (fields.maxTargetsFlat !== undefined) {
+        // Per-rank unit, like repeatCountFlat.
+        scaled.maxTargetsFlat = fields.maxTargetsFlat * level;
+    }
     if (fields.resourceGainFlat !== undefined) {
         scaled.resourceGainFlat = getAddAtLevel(fields.resourceGainFlat, level, maxLevels);
     }

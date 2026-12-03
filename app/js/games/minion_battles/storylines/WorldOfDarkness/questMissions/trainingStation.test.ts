@@ -16,9 +16,13 @@ import {
     TRAINING_NODE_EARTHEN_STRIDE,
     TRAINING_NODE_EMPOWER_PET,
     TRAINING_NODE_HEALTHY,
+    TRAINING_NODE_LONGER_GALE,
     TRAINING_NODE_MIGHTY,
+    TRAINING_NODE_MORE_BLADES,
+    TRAINING_NODE_SECOND_EDGE,
     TRAINING_NODE_SPARE_CHARGE,
     TRAINING_NODE_STORED_STATIC,
+    TRAINING_NODE_STRONGER_SLASH,
     TRAINING_TREE_ID,
     trainingTree,
 } from '../../../../../researchTrees/trees/training';
@@ -36,6 +40,23 @@ import { LIGHT_STARTING_MAX } from '../../../resources/Light';
 import { CHARGE_MAX } from '../../../resources/Charge';
 import { STATIC_MAX, STATIC_MISSION_START } from '../../../resources/Static';
 import { GATHER_LIGHT_ABILITY_ID } from '../../../card_defs/08_light_core/0804_GatherLight/0804Constants';
+import {
+    GALE_SPIN_ABILITY_ID,
+    GALE_SPIN_EXTRA_TURNS,
+    WHIRLING_EDGE_ABILITY_ID,
+    WHIRLING_EDGE_EXTRA_THROWS,
+    WIND_BLADE_ABILITY_ID,
+    WIND_BLADE_EXTRA_BLADES,
+    WIND_SLASH_ABILITY_ID,
+    WIND_SLASH_STRONG_DAMAGE_ADD,
+    WIND_SLASH_STRONG_EXTRA_TARGETS,
+} from '../../../card_defs/17_winddancer_core/winddancerConstants';
+import {
+    WINDDANCER_NODE_CORE,
+    WINDDANCER_NODE_GALE_SPIN,
+    WINDDANCER_NODE_WHIRLING_EDGE,
+    WINDDANCER_TREE_ID,
+} from '../../../../../researchTrees/trees/winddancer';
 
 const KNOWLEDGE = { [KNOWLEDGE_RESEARCH]: true };
 
@@ -90,6 +111,33 @@ describe('Chapter 3 Training station', () => {
             offeredNodeIds({ [COMMAND_CORE_TREE_ID]: [COMMAND_CORE_NODE_LOYAL_COMPANION] }, [CORE_ITEM_IDS.CommandCore]),
         ).toContain(TRAINING_NODE_EMPOWER_PET);
         expect(offeredNodeIds({}, [CORE_ITEM_IDS.BasicCore]).sort()).toEqual([TRAINING_NODE_HEALTHY, TRAINING_NODE_MIGHTY].sort());
+
+        const windCore = offeredNodeIds({ [WINDDANCER_TREE_ID]: [WINDDANCER_NODE_CORE] }, [CORE_ITEM_IDS.WinddancerCore]);
+        expect(windCore.sort()).toEqual([
+            TRAINING_NODE_HEALTHY,
+            TRAINING_NODE_MIGHTY,
+            TRAINING_NODE_MORE_BLADES,
+            TRAINING_NODE_STRONGER_SLASH,
+        ].sort());
+    });
+
+    it('offers Longer Gale and Second Edge once those Winddancer cards are researched', () => {
+        const research = {
+            [WINDDANCER_TREE_ID]: [WINDDANCER_NODE_CORE, WINDDANCER_NODE_GALE_SPIN, WINDDANCER_NODE_WHIRLING_EDGE],
+        };
+        const expected = [
+            TRAINING_NODE_HEALTHY,
+            TRAINING_NODE_MIGHTY,
+            TRAINING_NODE_MORE_BLADES,
+            TRAINING_NODE_STRONGER_SLASH,
+            TRAINING_NODE_LONGER_GALE,
+            TRAINING_NODE_SECOND_EDGE,
+        ];
+        const seen = new Set<string>();
+        for (let i = 0; i < 40; i++) {
+            for (const id of offeredNodeIds(research, [CORE_ITEM_IDS.WinddancerCore], `wind-${i}`)) seen.add(id);
+        }
+        expect([...seen].sort()).toEqual([...expected].sort());
     });
 
     it('does not re-offer the first pick before the server echoes it back', () => {
@@ -117,6 +165,10 @@ describe('Core-specific Training nodes', () => {
             [TRAINING_NODE_BRIGHT_RESERVES]: LIGHT_TREE_ID,
             [TRAINING_NODE_SPARE_CHARGE]: ARMORY_TREE_ID,
             [TRAINING_NODE_STORED_STATIC]: STORM_TREE_ID,
+            [TRAINING_NODE_MORE_BLADES]: WINDDANCER_TREE_ID,
+            [TRAINING_NODE_STRONGER_SLASH]: WINDDANCER_TREE_ID,
+            [TRAINING_NODE_LONGER_GALE]: WINDDANCER_TREE_ID,
+            [TRAINING_NODE_SECOND_EDGE]: WINDDANCER_TREE_ID,
         };
         for (const [nodeId, treeId] of Object.entries(expected)) {
             const node = trainingTree.nodes.find((n) => n.id === nodeId)!;
@@ -160,5 +212,22 @@ describe('Core-specific Training nodes', () => {
         const staticRes = player.getResource('static');
         expect(staticRes?.max).toBe(STATIC_MAX + STORED_STATIC_ADD);
         expect(staticRes?.current).toBe(STATIC_MISSION_START + STORED_STATIC_ADD);
+    });
+
+    it('Winddancer Training nodes modify the cards the core already grants', () => {
+        const player = spawn([CORE_ITEM_IDS.WinddancerCore], {
+            [WINDDANCER_TREE_ID]: [WINDDANCER_NODE_CORE, WINDDANCER_NODE_GALE_SPIN, WINDDANCER_NODE_WHIRLING_EDGE],
+            [TRAINING_TREE_ID]: [
+                TRAINING_NODE_MORE_BLADES,
+                TRAINING_NODE_STRONGER_SLASH,
+                TRAINING_NODE_LONGER_GALE,
+                TRAINING_NODE_SECOND_EDGE,
+            ],
+        });
+        expect(player.abilityModifiers[WIND_BLADE_ABILITY_ID]?.repeatCountFlat).toBe(WIND_BLADE_EXTRA_BLADES);
+        expect(player.abilityModifiers[WIND_SLASH_ABILITY_ID]?.damageFlat).toBe(WIND_SLASH_STRONG_DAMAGE_ADD);
+        expect(player.abilityModifiers[WIND_SLASH_ABILITY_ID]?.maxTargetsFlat).toBe(WIND_SLASH_STRONG_EXTRA_TARGETS);
+        expect(player.abilityModifiers[GALE_SPIN_ABILITY_ID]?.repeatCountFlat).toBe(GALE_SPIN_EXTRA_TURNS);
+        expect(player.abilityModifiers[WHIRLING_EDGE_ABILITY_ID]?.repeatCountFlat).toBe(WHIRLING_EDGE_EXTRA_THROWS);
     });
 });

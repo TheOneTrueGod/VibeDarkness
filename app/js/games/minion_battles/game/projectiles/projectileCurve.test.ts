@@ -11,7 +11,7 @@ import type { AbilityEngineContext } from '../../abilities/AbilityEngineContext'
 import type { ResolvedTarget } from '../types';
 import type { Unit } from '../units/Unit';
 import { Projectile } from './Projectile';
-import { curveLaunchAngleDeg, launchAngleForArcLength, launchAngleFromStops, sampleCurve, solveCurveToPoint, type Point } from './projectileCurve';
+import { curveLaunchAngleDeg, launchAngleForArcLength, launchAngleFromStops, retreatAim, sampleCurve, solveCurveToPoint, type Point } from './projectileCurve';
 import { FIXED_DT } from '../gameConstants';
 
 const deg = (d: number) => (d * Math.PI) / 180;
@@ -215,6 +215,22 @@ describe('ProjectileLaunch withCurveToAim', () => {
         // And it still passes through the aim.
         const sol = solveCurveToPoint({ x: 0, y: 0 }, { x: 90, y: 0 }, deg(curveLaunchAngleDeg(curve, 90)), SPEED);
         expect(dist(sampleCurve({ x: 0, y: 0 }, sol, SPEED, sol.arcLength), { x: 90, y: 0 })).toBeLessThan(1);
+    });
+
+    it('meetShortOfAimPx solves the arc through a point short of the aim and keeps the aim angle', () => {
+        const aim = { x: 200, y: 0 };
+        const short = 20;
+        const meet = retreatAim({ x: 0, y: 0 }, aim, short);
+        expect(meet.x).toBeCloseTo(180);
+        const p = launch(
+            (b) => b.withMaxRange(220).withCurveToAim({ launchAngleDeg: 28, overshootPx: 30, meetShortOfAimPx: short }),
+            aim,
+        );
+        const sol = solveCurveToPoint({ x: 0, y: 0 }, meet, deg(28), SPEED);
+        expect(p.turnRate).toBeCloseTo(sol.turnRate);
+        expect(p.maxDistance).toBeCloseTo(sol.arcLength + 30);
+        // A closer aim shortens the pull when the shortfall is a fraction of the distance.
+        expect(retreatAim({ x: 0, y: 0 }, { x: 100, y: 0 }, 20).x).toBeCloseTo(80);
     });
 
     it('without withCurveToAim the launch stays straight', () => {

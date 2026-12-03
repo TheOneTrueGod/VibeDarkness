@@ -12,6 +12,8 @@ import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
 import { drawArcWedge } from '../../../abilities/previewHelpers';
 import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
+import { getCasterAbilityModifier, getMaxTargets } from '../../../abilities/abilityModifierScales';
+import { flatDamageFor } from '../../../abilities/archetypes/flatDamage';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import { BUFF_PARTICLE_AURA_PRESETS } from '../../../game/effects/buffParticleAura';
 import { hashMoteSeed, moteRng } from '../../../game/effects/motes';
@@ -55,24 +57,30 @@ const SLASH_START = WIND_SLIDE_DURATION;
 const SLASH_END = SLASH_START + WIND_SLASH_ACTIVE_SEC;
 
 const TOOLTIP_LINES = ['Slide, then slash up to {{TARGETS}} enemies for {{DAMAGE}} damage, nudging them away'] as const;
-const TOOLTIP_BINDINGS: TooltipTokenBindings = {
-    DAMAGE: { kind: 'damage', base: WIND_SLASH_DAMAGE },
-    TARGETS: { kind: 'plain', value: WIND_SLASH_MAX_TARGETS },
-};
+
+/** How many enemies one slash can hit for this caster (Stronger Slash adds targets). */
+function slashTargets(caster: Parameters<typeof getCasterAbilityModifier>[0]): number {
+    return getMaxTargets(WIND_SLASH_MAX_TARGETS, getCasterAbilityModifier(caster, CARD_ID));
+}
 
 /**
  * The Gale arc's hit area: a wedge from the caster's centre reaching {@link WIND_SLASH_REACH_PX} past its
  * edge and sweeping {@link WIND_SLASH_SWEEP_DEG}, aimed at the pick.
  */
-export const WIND_SLASH_CONE = new TruncatedConeHitboxSpec(
-    DEFAULT_UNIT_RADIUS + WIND_SLASH_REACH_PX,
-    (WIND_SLASH_SWEEP_DEG / 2) * (Math.PI / 180),
-    () => 0,
-    WIND_SLASH_MAX_TARGETS,
-    undefined,
-    undefined,
-    (caster) => (caster.radius ?? DEFAULT_UNIT_RADIUS) + WIND_SLASH_REACH_PX,
-);
+function slashCone(maxTargets: number): TruncatedConeHitboxSpec {
+    return new TruncatedConeHitboxSpec(
+        DEFAULT_UNIT_RADIUS + WIND_SLASH_REACH_PX,
+        (WIND_SLASH_SWEEP_DEG / 2) * (Math.PI / 180),
+        () => 0,
+        maxTargets,
+        undefined,
+        undefined,
+        (caster) => (caster.radius ?? DEFAULT_UNIT_RADIUS) + WIND_SLASH_REACH_PX,
+    );
+}
+
+/** The base arc. Stronger Slash builds the same wedge with a higher target cap. */
+export const WIND_SLASH_CONE = slashCone(WIND_SLASH_MAX_TARGETS);
 
 /** The Gale arc and the breeze along its edge. Every other use runs the sweep the other way. */
 function spawnGaleArc(ctx: CastBehaviourTickContext, aimX: number, aimY: number): void {
@@ -88,29 +96,41 @@ function spawnGaleArc(ctx: CastBehaviourTickContext, aimX: number, aimY: number)
     for (const breeze of createWindCutBreeze(caster.x, caster.y, spec, rand)) ctx.engine.addEffect(breeze);
 }
 
-const slashBehaviour = CastBehaviours.MeleeAttack()
-    .withHitbox(WIND_SLASH_CONE)
-    .withSlide({ forwardDistance: 0, backwardDistance: 0 })
-    .withImpactAt(WIND_SLASH_IMPACT_AT)
-    .withOwnTargetOnly()
-    .withLockOnMode('strictHitbox')
-    .withImpactVFX((ctx, _hitUnits, aimX, aimY) => spawnGaleArc(ctx, aimX, aimY))
-    .withDamage(WIND_SLASH_DAMAGE);
+function slashTimings(maxTargets: number): AbilityTimingInterval[] {
+    const cone = maxTargets === WIND_SLASH_MAX_TARGETS ? WIND_SLASH_CONE : slashCone(maxTargets);
+    const slashBehaviour = CastBehaviours.MeleeAttack()
+        .withHitbox(cone)
+        .withSlide({ forwardDistance: 0, backwardDistance: 0 })
+        .withImpactAt(WIND_SLASH_IMPACT_AT)
+        .withOwnTargetOnly()
+        .withLockOnMode('strictHitbox')
+        .withImpactVFX((ctx, _hitUnits, aimX, aimY) => spawnGaleArc(ctx, aimX, aimY))
+        .withDamage((ctx) => flatDamageFor(CARD_ID, WIND_SLASH_DAMAGE, ctx.caster));
+    return [
+        windSlideInterval(),
+        {
+            id: 'slash',
+            start: SLASH_START,
+            end: SLASH_END,
+            abilityPhase: AbilityPhase.Active,
+            timelineLabel: 'Slash',
+            doNotRefund: true,
+            targetDef: { kind: 'select', label: WIND_SLASH_SLASH_LABEL, hitbox: cone, filter: 'enemy', allowMiss: true },
+            behaviour: slashBehaviour,
+        },
+        { id: 'cooldown', start: SLASH_END, end: WIND_SLASH_DURATION, abilityPhase: AbilityPhase.Cooldown },
+    ];
+}
 
-const ABILITY_TIMINGS: AbilityTimingInterval[] = [
-    windSlideInterval(),
-    {
-        id: 'slash',
-        start: SLASH_START,
-        end: SLASH_END,
-        abilityPhase: AbilityPhase.Active,
-        timelineLabel: 'Slash',
-        doNotRefund: true,
-        targetDef: { kind: 'select', label: WIND_SLASH_SLASH_LABEL, hitbox: WIND_SLASH_CONE, filter: 'enemy', allowMiss: true },
-        behaviour: slashBehaviour,
-    },
-    { id: 'cooldown', start: SLASH_END, end: WIND_SLASH_DURATION, abilityPhase: AbilityPhase.Cooldown },
-];
+const timingsByTargets = new Map<number, AbilityTimingInterval[]>();
+function cachedSlashTimings(maxTargets: number): AbilityTimingInterval[] {
+    let timings = timingsByTargets.get(maxTargets);
+    if (!timings) {
+        timings = slashTimings(maxTargets);
+        timingsByTargets.set(maxTargets, timings);
+    }
+    return timings;
+}
 
 /** While the slide is picked: the arc faintly marked where the slide stops, facing along it. */
 function drawArcAtSlideStop(
@@ -151,7 +171,10 @@ export const WindSlashAbility_1703 = defineAbility({
     windupMovementUntil: SLASH_END,
     activeParticleAura: BUFF_PARTICLE_AURA_PRESETS.breeze(),
     targets: [],
-    abilityTimings: ABILITY_TIMINGS,
+    abilityTimings: cachedSlashTimings(WIND_SLASH_MAX_TARGETS),
+    getAbilityTimings(caster) {
+        return cachedSlashTimings(slashTargets(caster));
+    },
     aiSettings: { minRange: 0, maxRange: windSlidePx({ radius: DEFAULT_UNIT_RADIUS }) + WIND_SLASH_CONE.maxRange },
 
     getRange(caster: Unit): { minRange: number; maxRange: number } {
@@ -169,11 +192,12 @@ export const WindSlashAbility_1703 = defineAbility({
     },
 
     getTooltipText(gameState?: unknown): string[] {
-        return formatTooltipLegacyLines(
-            TOOLTIP_LINES,
-            TOOLTIP_BINDINGS,
-            resolveTooltipContext(gameState, { ability: { id: CARD_ID } }),
-        );
+        const tipCtx = resolveTooltipContext(gameState, { ability: { id: CARD_ID } });
+        const bindings: TooltipTokenBindings = {
+            DAMAGE: { kind: 'damage', base: flatDamageFor(CARD_ID, WIND_SLASH_DAMAGE, tipCtx.attacker) },
+            TARGETS: { kind: 'plain', value: slashTargets(tipCtx.attacker) },
+        };
+        return formatTooltipLegacyLines(TOOLTIP_LINES, bindings, tipCtx);
     },
 
     // First pick: the slide indicator and a faint arc at its end. Second pick: the slide stays drawn

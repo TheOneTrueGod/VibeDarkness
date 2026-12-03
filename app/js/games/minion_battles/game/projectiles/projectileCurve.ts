@@ -157,6 +157,20 @@ export function curveLaunchAngleDeg(
     return Math.sign(curve.launchAngleDeg) * (rad / toRad);
 }
 
+/**
+ * Point on the segment from `from` to `aim`, `shortfallPx` short of `aim`.
+ * A non-positive shortfall, or a zero-length aim, returns `aim`. The result never passes `from`.
+ */
+export function retreatAim(from: Point, aim: Point, shortfallPx: number): Point {
+    const dx = aim.x - from.x;
+    const dy = aim.y - from.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= 0 || shortfallPx <= 0) return { x: aim.x, y: aim.y };
+    const keep = Math.max(0, dist - shortfallPx);
+    const scale = keep / dist;
+    return { x: from.x + dx * scale, y: from.y + dy * scale };
+}
+
 /** Displacement and end velocity of one constant-turn step. See {@link turnStep}. */
 export interface TurnStepResult {
     dx: number;

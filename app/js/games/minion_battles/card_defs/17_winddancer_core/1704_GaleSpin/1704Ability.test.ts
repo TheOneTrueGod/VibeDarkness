@@ -26,6 +26,8 @@ import { getKnockbackTierDef, KNOCKBACK_TOTAL_DISPLACEMENT_FACTOR } from '../../
 import {
     GALE_SPIN_ABILITY_ID,
     GALE_SPIN_DAMAGE,
+    GALE_SPIN_EXTRA_TURNS,
+    galeSpinSeconds,
     GALE_SPIN_DURATION,
     GALE_SPIN_KNOCKBACK_TIER,
     GALE_SPIN_MAX_USES,
@@ -205,6 +207,26 @@ describe('GaleSpinAbility_1704 in a battle', () => {
         const spec = (cut?.effectData as { spec: WindCutSpec } | undefined)?.spec;
         expect(spec?.sweep).toMatchObject({ kind: 'spin', turns: GALE_SPIN_TURNS });
         expect(GALE_SPIN_TURNS).toBe(3);
+    });
+
+    it('Longer Gale adds two turns, hits on each, and keeps the caster heavy until the longer spin ends', () => {
+        const turns = GALE_SPIN_TURNS + GALE_SPIN_EXTRA_TURNS;
+        const { engine, player, ring } = buildSpinEngine();
+        player.abilityModifiers = { [GALE_SPIN_ABILITY_ID]: { repeatCountFlat: GALE_SPIN_EXTRA_TURNS } };
+        const startHp = new Map(Object.entries(ring).map(([id, u]) => [id, u.hp]));
+        cast(engine, player);
+        stepUntilCast(engine, player, GALE_SPIN_WINDUP + 0.05);
+        const cut = engine.effects.find((e) => e.effectType === WIND_CUT_EFFECT_TYPE);
+        const spec = (cut?.effectData as { spec: WindCutSpec } | undefined)?.spec;
+        expect(spec?.sweep).toMatchObject({ kind: 'spin', turns });
+        stepUntilCast(engine, player, GALE_SPIN_SPIN_AT + galeSpinSeconds(turns) + 0.05);
+
+        for (const [id, unit] of Object.entries(ring)) {
+            expect(unit.hp, `${id} hit on every extra turn`).toBe(startHp.get(id)! - GALE_SPIN_DAMAGE * turns);
+        }
+        expect(getUnitEffectiveSpeed(player, engine.gameTime)).toBe(player.speed);
+        expect(GaleSpinAbility_1704.getWindupMovementUntil!(player)).toBeCloseTo(GALE_SPIN_SPIN_AT + galeSpinSeconds(turns));
+        expect(getTotalAbilityDuration(GaleSpinAbility_1704)).toBeCloseTo(GALE_SPIN_DURATION);
     });
 
     it('blocks attacks from every direction while the spin is turning, and not during the windup', () => {

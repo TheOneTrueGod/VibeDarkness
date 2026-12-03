@@ -19,6 +19,10 @@ import {
     WIND_BLADE_BACKWARD_RANGE,
     WIND_BLADE_CURVE_DEG,
     WIND_BLADE_DAMAGE,
+    WIND_BLADE_EXTRA_ANGLE_BY_RANGE,
+    WIND_BLADE_EXTRA_BLADES,
+    WIND_BLADE_EXTRA_MEET_SHORT_PX,
+    windBladeExtraMeetShortfall,
     WIND_BLADE_MAX_USES,
     WIND_BLADE_MIN_RANGE,
     WIND_BLADE_RANGE,
@@ -26,8 +30,9 @@ import {
     WIND_SLIDE_DURATION,
 } from '../winddancerConstants';
 import { WIND_SLIDE_INTERVAL_ID, WIND_SLIDE_LABEL, hasCastSlid, windSlidePx } from '../windSlide';
-import { WIND_BLADE_THROW_LABEL, WindBladeAbility_1701, clampWindBladeAim, windBladeLaunchAngleDeg } from './1701Ability';
-import { sampleCurve, solveCurveToPoint } from '../../../game/projectiles/projectileCurve';
+import { WIND_BLADE_THROW_LABEL, WindBladeAbility_1701, clampWindBladeAim, windBladeExtraMeetPoint, windBladeLaunchAngleDeg } from './1701Ability';
+import { curveLaunchAngleDeg, sampleCurve, solveCurveToPoint } from '../../../game/projectiles/projectileCurve';
+import { WIND_CRESCENT_PROJECTILE_TYPE } from '../../../game/projectiles/projectile_defs/windBladeDef';
 
 const ID = WindBladeAbility_1701.id;
 const START = { x: 120, y: 200 };
@@ -207,5 +212,52 @@ describe('Wind Blade (1701)', () => {
     it('starts the round with all 3 uses', () => {
         const { player } = setup(AIM);
         expect(player.abilityRuntime[ID]?.currentUses).toBe(WIND_BLADE_MAX_USES);
+    });
+
+    it('More Blades throws two wider blades that meet short of the aim, and the caster stays stopped until they leave', () => {
+        const { engine: eng, player } = setup({ x: 40, y: 40 });
+        player.abilityModifiers = { [ID]: { repeatCountFlat: WIND_BLADE_EXTRA_BLADES } };
+        const chord = AIM.x - START.x;
+        const baseAngle = windBladeLaunchAngleDeg(WIND_BLADE_CURVE_DEG, chord);
+        const wideAngle = curveLaunchAngleDeg(
+            { launchAngleDeg: WIND_BLADE_CURVE_DEG, launchAngleByChord: WIND_BLADE_EXTRA_ANGLE_BY_RANGE },
+            chord,
+        );
+        const meet = windBladeExtraMeetPoint(START, AIM);
+        expect(START.x + chord - meet.x).toBeCloseTo(windBladeExtraMeetShortfall(chord));
+        expect(windBladeExtraMeetShortfall(chord)).toBeCloseTo(WIND_BLADE_EXTRA_MEET_SHORT_PX * chord / WIND_BLADE_RANGE);
+
+        const seen = new Map<string, { turnRate: number; vy: number }>();
+        eng.state.orderMgr.applyOrder({
+            unitId: player.id,
+            abilityId: ID,
+            targets: [px(START.x, START.y), px(AIM.x, AIM.y)],
+        });
+        for (let i = 0; i < TICKS; i++) {
+            for (const p of eng.projectiles) {
+                if (p.projectileType !== WIND_CRESCENT_PROJECTILE_TYPE || seen.has(p.id)) continue;
+                seen.set(p.id, { turnRate: p.turnRate, vy: p.velocityY });
+            }
+            const batch = eng.waitingForOrders;
+            if (batch) {
+                for (const w of batch.waiters) eng.state.orderMgr.applyOrder({ unitId: w.unitId, abilityId: 'wait', targets: [], endTurn: true });
+                eng.tryResumeParallel();
+            }
+            eng.stepSimulationFixedTicks(1);
+        }
+        expect(seen.size).toBe(2 + WIND_BLADE_EXTRA_BLADES);
+        const shots = [...seen.values()];
+        const baseSol = solveCurveToPoint(START, AIM, (baseAngle * Math.PI) / 180, WIND_BLADE_SPEED);
+        const wideSol = solveCurveToPoint(START, meet, (wideAngle * Math.PI) / 180, WIND_BLADE_SPEED);
+        const near = (rate: number, expected: number) => Math.abs(rate - expected) < 0.05 || Math.abs(rate + expected) < 0.05;
+        expect(shots.filter((s) => near(s.turnRate, baseSol.turnRate))).toHaveLength(2);
+        expect(shots.filter((s) => near(s.turnRate, wideSol.turnRate))).toHaveLength(WIND_BLADE_EXTRA_BLADES);
+        expect(shots.filter((s) => s.vy < 0)).toHaveLength(2);
+        expect(shots.filter((s) => s.vy > 0)).toHaveLength(2);
+
+        const throwEnd = WindBladeAbility_1701.getWindupMovementUntil!(player)!;
+        expect(throwEnd).toBeGreaterThan(WindBladeAbility_1701.windupMovementUntil!);
+        expect(getWindupMovementMultiplier(WindBladeAbility_1701, throwEnd - 0.01, player)).toBe(WINDUP_MOVEMENT_MULTIPLIERS.stopped);
+        expect(getWindupMovementMultiplier(WindBladeAbility_1701, throwEnd, player)).toBe(1);
     });
 });

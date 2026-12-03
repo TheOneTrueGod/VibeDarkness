@@ -21,7 +21,9 @@ import { FIXED_DT } from '../../../game/gameConstants';
 import { WIND_WHIRL_PROJECTILE_TYPE } from '../../../game/projectiles/projectile_defs/windBladeDef';
 import {
     WHIRLING_EDGE_DAMAGE,
+    WHIRLING_EDGE_EXTRA_THROWS,
     WHIRLING_EDGE_FLIGHT_BEFORE_COMBO,
+    WHIRLING_EDGE_SECOND_THROW_DELAY,
     WHIRLING_EDGE_MOMENTUM_COST,
     WHIRLING_EDGE_RANGE,
     WHIRLING_EDGE_SPELL_CIRCLE_INTENSITY,
@@ -35,6 +37,7 @@ import { giveMomentum } from '../winddancerTestHelpers';
 import { WindSlashAbility_1703 } from '../1703_WindSlash/1703Ability';
 import {
     WHIRLING_EDGE_PROJECTILE_RADIUS,
+    WHIRLING_EDGE_SECOND_THROW_LABEL,
     WHIRLING_EDGE_THROW_LABEL,
     WhirlingEdgeAbility_1705,
     WhirlingEdgeCard_1705,
@@ -106,6 +109,84 @@ describe('Whirling Edge (1705)', () => {
         expect(getWindupMovementMultiplier(ability, throwEnd)).toBe(1);
         const labels = getSelectTargetDefsFromTimings(ability).map((d) => d.label);
         expect(labels).toEqual([WHIRLING_EDGE_THROW_LABEL]);
+    });
+
+    it('Second Edge pauses for a second aim just after the first disc leaves, then throws another', () => {
+        const { eng, player } = build();
+        player.abilityModifiers = { [ID]: { repeatCountFlat: WHIRLING_EDGE_EXTRA_THROWS } };
+        const timings = WhirlingEdgeAbility_1705.getAbilityTimings!(player);
+        const selects = timings.filter((t) => t.targetDef?.kind === 'select');
+        expect(selects.map((t) => t.targetDef && 'label' in t.targetDef ? t.targetDef.label : '')).toEqual([
+            WHIRLING_EDGE_THROW_LABEL,
+            WHIRLING_EDGE_SECOND_THROW_LABEL,
+        ]);
+        expect(selects[1]!.start - selects[0]!.start).toBeCloseTo(WHIRLING_EDGE_SECOND_THROW_DELAY);
+        const stoppedUntil = WHIRLING_EDGE_WINDUP + WHIRLING_EDGE_SECOND_THROW_DELAY + WHIRLING_EDGE_FLIGHT_BEFORE_COMBO;
+        expect(getWindupMovementMultiplier(WhirlingEdgeAbility_1705, stoppedUntil - 0.01, player)).toBe(WINDUP_MOVEMENT_MULTIPLIERS.stopped);
+        expect(getWindupMovementMultiplier(WhirlingEdgeAbility_1705, stoppedUntil, player)).toBe(1);
+
+        const secondAim = { x: THROW_FROM.x, y: THROW_FROM.y - WHIRLING_EDGE_RANGE };
+        eng.state.orderMgr.applyOrder({
+            unitId: player.id,
+            abilityId: ID,
+            targets: [px(AIM.x, AIM.y)],
+            targetsByLabel: { [WHIRLING_EDGE_THROW_LABEL]: px(AIM.x, AIM.y) },
+            missingSelectLabels: [WHIRLING_EDGE_SECOND_THROW_LABEL],
+            endTurn: true,
+        });
+        let spawnedAt: number | undefined;
+        let pausedAt: number | undefined;
+        const seen = new Set<string>();
+        for (let i = 0; i < MAX_TICKS && pausedAt === undefined; i++) {
+            const cast = player.activeAbilities.find((a) => a.abilityId === ID);
+            for (const p of eng.projectiles) {
+                if (p.projectileType === WIND_WHIRL_PROJECTILE_TYPE) seen.add(p.id);
+            }
+            if (spawnedAt === undefined && seen.size > 0) spawnedAt = eng.tickTime;
+            if (eng.waitingForOrders && cast?.awaitingPickLabel === WHIRLING_EDGE_SECOND_THROW_LABEL) {
+                pausedAt = eng.tickTime;
+                break;
+            }
+            if (eng.waitingForOrders) {
+                for (const w of eng.waitingForOrders.waiters) {
+                    eng.state.orderMgr.applyOrder({ unitId: w.unitId, abilityId: 'wait', targets: [], endTurn: true });
+                }
+                eng.tryResumeParallel();
+            }
+            eng.stepSimulationFixedTicks(1);
+        }
+        expect(seen.size).toBe(1);
+        expect(spawnedAt).toBeDefined();
+        expect(pausedAt).toBeDefined();
+        expect(Math.abs(pausedAt! - spawnedAt! - WHIRLING_EDGE_SECOND_THROW_DELAY)).toBeLessThan(3 * FIXED_DT);
+
+        eng.state.orderMgr.applyOrder({
+            unitId: player.id,
+            abilityId: ID,
+            targets: [px(AIM.x, AIM.y), px(secondAim.x, secondAim.y)],
+            targetsByLabel: {
+                [WHIRLING_EDGE_THROW_LABEL]: px(AIM.x, AIM.y),
+                [WHIRLING_EDGE_SECOND_THROW_LABEL]: px(secondAim.x, secondAim.y),
+            },
+            updateTargets: true,
+            endTurn: true,
+        });
+        for (let i = 0; i < MAX_TICKS && seen.size < 2; i++) {
+            for (const p of eng.projectiles) {
+                if (p.projectileType === WIND_WHIRL_PROJECTILE_TYPE) {
+                    seen.add(p.id);
+                    if (p.velocityY < 0) expect(Math.abs(p.velocityX)).toBeLessThan(Math.abs(p.velocityY));
+                }
+            }
+            if (eng.waitingForOrders) {
+                for (const w of eng.waitingForOrders.waiters) {
+                    eng.state.orderMgr.applyOrder({ unitId: w.unitId, abilityId: 'wait', targets: [], endTurn: true });
+                }
+                eng.tryResumeParallel();
+            }
+            eng.stepSimulationFixedTicks(1);
+        }
+        expect(seen.size).toBe(1 + WHIRLING_EDGE_EXTRA_THROWS);
     });
 
     it('draws a light Winddancer spell circle over its windup', () => {

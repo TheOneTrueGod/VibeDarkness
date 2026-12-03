@@ -16,7 +16,16 @@ import {
     placeTargetDummy,
     TINY_BATTLE_PLAYER_ID,
 } from '../../../testing/harness/buildTinyBattleEngine';
-import { WIND_SLASH_MAX_TARGETS, WIND_SLASH_MAX_USES, WIND_SLASH_REACH_PX, WIND_SLIDE_BODY_LENGTHS, WIND_SLIDE_DURATION } from '../winddancerConstants';
+import {
+    WIND_SLASH_DAMAGE,
+    WIND_SLASH_MAX_TARGETS,
+    WIND_SLASH_MAX_USES,
+    WIND_SLASH_REACH_PX,
+    WIND_SLASH_STRONG_DAMAGE_ADD,
+    WIND_SLASH_STRONG_EXTRA_TARGETS,
+    WIND_SLIDE_BODY_LENGTHS,
+    WIND_SLIDE_DURATION,
+} from '../winddancerConstants';
 import { windSlidePx } from '../windSlide';
 import { WIND_SLASH_ACTIVE_SEC, WIND_SLASH_SLASH_LABEL, WIND_SLASH_SLIDE_LABEL, WindSlashAbility_1703 } from './1703Ability';
 
@@ -116,6 +125,23 @@ describe('Wind Slash (1703)', () => {
 
         const struck = crowd.filter((u, i) => u.hp < before[i]!).length;
         expect(struck).toBe(WIND_SLASH_MAX_TARGETS);
+    });
+
+    it('Stronger Slash hits one more enemy for the raised damage', () => {
+        const { engine: eng, player, front } = setup();
+        player.abilityModifiers = {
+            [ID]: { damageFlat: WIND_SLASH_STRONG_DAMAGE_ADD, maxTargetsFlat: WIND_SLASH_STRONG_EXTRA_TARGETS },
+        };
+        const crowd = [front, placeTargetDummy(eng, { x: 225, y: 180 }, 'left'), placeTargetDummy(eng, { x: 225, y: 220 }, 'right')];
+        const before = crowd.map((u) => u.hp);
+        const dealt = WIND_SLASH_DAMAGE + WIND_SLASH_STRONG_DAMAGE_ADD;
+
+        eng.state.orderMgr.applyOrder(castOrder(player, { x: 400, y: 200 }, { x: 500, y: 200 }));
+        run(eng, 40);
+
+        for (let i = 0; i < crowd.length; i++) {
+            expect(before[i]! - crowd[i]!.hp).toBe(dealt);
+        }
     });
 
     it('hits an enemy whose centre is past the arc reach but whose body overlaps it', () => {

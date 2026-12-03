@@ -14,11 +14,12 @@
  */
 
 import { AbilityEventType } from '../../../abilities/Ability';
-import { AbilityPhase } from '../../../abilities/abilityTimings';
+import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { CastBehaviourEntry } from '../../../abilities/castBehaviourTypes';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
+import { getCasterAbilityModifier, getRepeatCount } from '../../../abilities/abilityModifierScales';
 import { damageEnemiesInCircle } from '../../../abilities/targetHelpers';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import { FULL_BLOCK_ARC } from '../../../abilities/shieldHelpers';
@@ -42,7 +43,6 @@ import {
     GALE_SPIN_ABILITY_ID,
     GALE_SPIN_CONFIRM_SEC,
     GALE_SPIN_DAMAGE,
-    GALE_SPIN_DURATION,
     GALE_SPIN_KNOCKBACK_TIER,
     GALE_SPIN_MAX_USES,
     GALE_SPIN_MOMENTUM_COST,
@@ -50,10 +50,12 @@ import {
     GALE_SPIN_REACH_PX,
     GALE_SPIN_STUN_SEC,
     GALE_SPIN_SPELL_CIRCLE_INTENSITY,
+    GALE_SPIN_COOLDOWN,
     GALE_SPIN_SPIN_AT,
     GALE_SPIN_SPIN_SEC,
     GALE_SPIN_TURNS,
     GALE_SPIN_WINDUP,
+    galeSpinSeconds,
 } from '../winddancerConstants';
 import { winddancerSpellCircle } from '../winddancerSpellCircle';
 import { ResourceId } from '../../../resources/resourceIds';
@@ -61,7 +63,7 @@ import GALE_SPIN_IMAGE from './galeSpin.svg?raw';
 
 const CARD_ID = GALE_SPIN_ABILITY_ID;
 
-/** The spin window: the damage lands at its start, and the blade turns through all of it. */
+/** The base spin window: the damage lands at its start, and the blade turns through all of it. */
 const SPIN_END = GALE_SPIN_SPIN_AT + GALE_SPIN_SPIN_SEC;
 export const GALE_SPIN_CONFIRM_LABEL = 'Confirm spin';
 
@@ -73,16 +75,25 @@ const TOOLTIP_LINES = [
     `{Stun ${GALE_SPIN_STUN_SEC}}`,
 ] as const;
 
+/** Turns this caster's gale goes round (Longer Gale adds turns). */
+function spinTurns(caster: Parameters<typeof getCasterAbilityModifier>[0]): number {
+    return getRepeatCount(GALE_SPIN_TURNS, getCasterAbilityModifier(caster, CARD_ID));
+}
+
+function spinEndFor(turns: number): number {
+    return GALE_SPIN_SPIN_AT + galeSpinSeconds(turns);
+}
+
 /** The blade's reach from the caster's centre (reach is measured from its edge). */
 function spinReach(caster: Pick<Unit, 'radius'>): number {
     return caster.radius + GALE_SPIN_REACH_PX;
 }
 
 /** The Cyclone cut: drawn by the effect, and its head curve drives the projectile block. */
-function galeSpinCut(reach: number): WindCutSpec {
+function galeSpinCut(reach: number, turns: number): WindCutSpec {
     return {
-        ...WIND_CUT_PRESETS.cycloneSpin(reach, GALE_SPIN_TURNS),
-        durationSec: GALE_SPIN_SPIN_SEC,
+        ...WIND_CUT_PRESETS.cycloneSpin(reach, turns),
+        durationSec: galeSpinSeconds(turns),
         facing: 0,
         colors: windCutColors(),
     };
@@ -93,9 +104,9 @@ function galeSpinCut(reach: number): WindCutSpec {
  * One strike at the start of each turn of the blade: every enemy in reach then is hit, including
  * ones an earlier turn already hit.
  */
-function turnStrikes(): CastBehaviourEntry[] {
-    return Array.from({ length: GALE_SPIN_TURNS }, (_, turn) => ({
-        timingStart: `${(turn / GALE_SPIN_TURNS) * 100}%` as const,
+function turnStrikes(turns: number): CastBehaviourEntry[] {
+    return Array.from({ length: turns }, (_, turn) => ({
+        timingStart: `${(turn / turns) * 100}%` as const,
         behaviour: CastBehaviours.Instant((ctx) => {
             const caster = ctx.caster;
             damageEnemiesInCircle({
@@ -111,10 +122,84 @@ function turnStrikes(): CastBehaviourEntry[] {
     }));
 }
 
-const TOOLTIP_BINDINGS: TooltipTokenBindings = {
-    DAMAGE: { kind: 'damage', base: GALE_SPIN_DAMAGE },
-    SPINS: { kind: 'plain', value: GALE_SPIN_TURNS },
-};
+function galeSpinTimings(turns: number): AbilityTimingInterval[] {
+    const spinSec = galeSpinSeconds(turns);
+    const spinEnd = spinEndFor(turns);
+    return [
+        {
+            id: 'windup',
+            start: 0,
+            end: GALE_SPIN_WINDUP,
+            abilityPhase: AbilityPhase.Windup,
+            castBehaviours: [winddancerSpellCircle(GALE_SPIN_SPELL_CIRCLE_INTENSITY)],
+        },
+        {
+            id: 'confirm',
+            start: GALE_SPIN_WINDUP,
+            end: GALE_SPIN_WINDUP + GALE_SPIN_CONFIRM_SEC,
+            abilityPhase: AbilityPhase.Active,
+            doNotRefund: true,
+            targetDef: {
+                kind: 'confirmRadius',
+                label: GALE_SPIN_CONFIRM_LABEL,
+                radius: DEFAULT_UNIT_RADIUS + GALE_SPIN_REACH_PX,
+                allowMiss: true,
+            },
+        },
+        {
+            id: 'spin',
+            start: GALE_SPIN_SPIN_AT,
+            end: spinEnd,
+            abilityPhase: AbilityPhase.Active,
+            timelineLabel: 'Spin',
+            castBehaviours: [
+                {
+                    timingStart: 'start',
+                    behaviour: CastBehaviours.Instant((ctx) => {
+                        const eng = ctx.engine as unknown as EngineContext;
+                        const caster = ctx.caster;
+                        const reach = spinReach(caster);
+                        const spec = galeSpinCut(reach, turns);
+                        eng.addEffect(createWindCut(caster.x, caster.y, spec, { followUnitId: caster.id, ownerUnitId: caster.id }));
+                        const rand = moteRng(Math.round(eng.gameTime * 1000) + 1704);
+                        for (const line of createWindCutBreeze(caster.x, caster.y, spec, rand, 12)) eng.addEffect(line);
+                    }),
+                },
+                ...turnStrikes(turns),
+                {
+                    timingStart: 'start',
+                    timingEnd: 'end',
+                    behaviour: CastBehaviours.SpinProjectileBlock({
+                        windowSec: spinSec,
+                        coverage: 'sector',
+                        headAngleAt: (elapsed) => windCutHeadAngle(galeSpinCut(1, turns), elapsed),
+                        tailAngleAt: (elapsed) => windCutTailAngle(galeSpinCut(1, turns), elapsed),
+                        headRadius: spinReach,
+                        headReachPx: 0,
+                        outerRadius: (caster) => windCutOuterRadius(galeSpinCut(spinReach(caster), turns)),
+                        sparkColor: getThemeById('winddancer').primaryNum,
+                    }),
+                },
+            ],
+        },
+        {
+            id: 'cooldown',
+            start: spinEnd,
+            end: spinEnd + GALE_SPIN_COOLDOWN,
+            abilityPhase: AbilityPhase.Cooldown,
+        },
+    ];
+}
+
+const timingsByTurns = new Map<number, AbilityTimingInterval[]>();
+function cachedGaleTimings(turns: number): AbilityTimingInterval[] {
+    let timings = timingsByTurns.get(turns);
+    if (!timings) {
+        timings = galeSpinTimings(turns);
+        timingsByTurns.set(turns, timings);
+    }
+    return timings;
+}
 
 export const GaleSpinAbility_1704 = defineAbility({
     id: CARD_ID,
@@ -131,80 +216,20 @@ export const GaleSpinAbility_1704 = defineAbility({
     windupMovement: 'heavy',
     // Heavy through the windup and the spin. Cooldown is full speed again.
     windupMovementUntil: SPIN_END,
+    getWindupMovementUntil(caster) {
+        return spinEndFor(spinTurns(caster));
+    },
     getRange: (caster) => ({ minRange: 0, maxRange: caster.radius + GALE_SPIN_REACH_PX }),
     aiSettings: { minRange: 0, maxRange: GALE_SPIN_REACH_PX },
-    abilityTimings: [
-        {
-            id: 'windup',
-            start: 0,
-            end: GALE_SPIN_WINDUP,
-            abilityPhase: AbilityPhase.Windup,
-            castBehaviours: [winddancerSpellCircle(GALE_SPIN_SPELL_CIRCLE_INTENSITY)],
-        },
-        {
-            // Click to confirm, just before the spin hits; the circle shows the spin's reach.
-            id: 'confirm',
-            start: GALE_SPIN_WINDUP,
-            end: GALE_SPIN_WINDUP + GALE_SPIN_CONFIRM_SEC,
-            abilityPhase: AbilityPhase.Active,
-            doNotRefund: true,
-            targetDef: {
-                kind: 'confirmRadius',
-                label: GALE_SPIN_CONFIRM_LABEL,
-                radius: DEFAULT_UNIT_RADIUS + GALE_SPIN_REACH_PX,
-                allowMiss: true,
-            },
-        },
-        {
-            id: 'spin',
-            start: GALE_SPIN_SPIN_AT,
-            end: SPIN_END,
-            abilityPhase: AbilityPhase.Active,
-            timelineLabel: 'Spin',
-            castBehaviours: [
-                {
-                    timingStart: 'start',
-                    behaviour: CastBehaviours.Instant((ctx) => {
-                        const eng = ctx.engine as unknown as EngineContext;
-                        const caster = ctx.caster;
-                        // Reach is measured from the caster's edge, so the circle starts at the centre.
-                        const reach = spinReach(caster);
-                        const spec = galeSpinCut(reach);
-                        // On the caster's clock, so the drawn head stays on the blocking head at a pause.
-                        eng.addEffect(createWindCut(caster.x, caster.y, spec, { followUnitId: caster.id, ownerUnitId: caster.id }));
-                        const rand = moteRng(Math.round(eng.gameTime * 1000) + 1704);
-                        for (const line of createWindCutBreeze(caster.x, caster.y, spec, rand, 12)) eng.addEffect(line);
-                    }),
-                },
-                ...turnStrikes(),
-                {
-                    timingStart: 'start',
-                    timingEnd: 'end',
-                    behaviour: CastBehaviours.SpinProjectileBlock({
-                        windowSec: GALE_SPIN_SPIN_SEC,
-                        coverage: 'sector',
-                        // The angles do not depend on the reach, so any reach gives the slash's curve.
-                        headAngleAt: (elapsed) => windCutHeadAngle(galeSpinCut(1), elapsed),
-                        tailAngleAt: (elapsed) => windCutTailAngle(galeSpinCut(1), elapsed),
-                        headRadius: spinReach,
-                        headReachPx: 0,
-                        outerRadius: (caster) => windCutOuterRadius(galeSpinCut(spinReach(caster))),
-                        sparkColor: getThemeById('winddancer').primaryNum,
-                    }),
-                },
-            ],
-        },
-        {
-            id: 'cooldown',
-            start: SPIN_END,
-            end: GALE_SPIN_DURATION,
-            abilityPhase: AbilityPhase.Cooldown,
-        },
-    ],
+    abilityTimings: cachedGaleTimings(GALE_SPIN_TURNS),
+    getAbilityTimings(caster) {
+        return cachedGaleTimings(spinTurns(caster));
+    },
     targets: [],
 
-    getBlockingArc(_caster, _active, currentTime) {
-        if (currentTime < GALE_SPIN_SPIN_AT || currentTime >= SPIN_END) return null;
+    getBlockingArc(caster, _active, currentTime) {
+        const end = spinEndFor(spinTurns(caster));
+        if (currentTime < GALE_SPIN_SPIN_AT || currentTime >= end) return null;
         return { arcStartAngle: FULL_BLOCK_ARC.arcStartAngle, arcEndAngle: FULL_BLOCK_ARC.arcEndAngle };
     },
 
@@ -226,11 +251,12 @@ export const GaleSpinAbility_1704 = defineAbility({
     },
 
     getTooltipText(gameState?: unknown): string[] {
-        return formatTooltipLegacyLines(
-            TOOLTIP_LINES,
-            TOOLTIP_BINDINGS,
-            resolveTooltipContext(gameState, { ability: { id: CARD_ID } }),
-        );
+        const tipCtx = resolveTooltipContext(gameState, { ability: { id: CARD_ID } });
+        const bindings: TooltipTokenBindings = {
+            DAMAGE: { kind: 'damage', base: GALE_SPIN_DAMAGE },
+            SPINS: { kind: 'plain', value: spinTurns(tipCtx.attacker) },
+        };
+        return formatTooltipLegacyLines(TOOLTIP_LINES, bindings, tipCtx);
     },
 });
 

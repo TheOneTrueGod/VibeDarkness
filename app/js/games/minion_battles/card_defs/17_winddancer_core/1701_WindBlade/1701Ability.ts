@@ -18,16 +18,18 @@ import { defineAbility } from '../../../abilities/defineAbility';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type {
     CastBehaviour,
+    CastBehaviourEntry,
     CastBehaviourSetupContext,
     CastBehaviourTickContext,
 } from '../../../abilities/castBehaviourTypes';
 import { drawCurvedShotPreview } from '../../../abilities/curvedShotPreview';
 import { drawCrosshair } from '../../../abilities/previewHelpers';
+import { getCasterAbilityModifier } from '../../../abilities/abilityModifierScales';
 import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import { PROJECTILE_PARTICLE_TRAIL_PRESETS } from '../../../game/effects/projectileParticleTrails';
 import { WIND_CRESCENT_PROJECTILE_TYPE } from '../../../game/projectiles/projectile_defs/windBladeDef';
-import { curveLaunchAngleDeg } from '../../../game/projectiles/projectileCurve';
+import { curveLaunchAngleDeg, retreatAim } from '../../../game/projectiles/projectileCurve';
 import type { Unit } from '../../../game/units/Unit';
 import type { ResolvedTarget } from '../../../game/types';
 import { nullHitbox } from '../../../hitboxes';
@@ -38,6 +40,8 @@ import {
     WIND_BLADE_CURVE_DEG,
     WIND_BLADE_DAMAGE,
     WIND_BLADE_DURATION,
+    WIND_BLADE_EXTRA_ANGLE_BY_RANGE,
+    windBladeExtraMeetShortfall,
     WIND_BLADE_ANGLE_BY_RANGE,
     WIND_BLADE_COMBO,
     WIND_BLADE_MAX_USES,
@@ -60,11 +64,15 @@ const CARD_ID = WIND_BLADE_ABILITY_ID;
 export const WIND_BLADE_THROW_LABEL = 'Throw at';
 /** The throw's startup, after the slide. */
 const WINDUP_END = WIND_SLIDE_DURATION + WIND_BLADE_WINDUP;
-/** The Active window: the second blade leaves inside it. */
-const ACTIVE_END = WINDUP_END + WIND_BLADE_SECOND_DELAY + 0.12;
+/** How long the throw window stays open after the last blade leaves. */
+const THROW_TAIL = 0.12;
+/** The base throw: two blades, the second {@link WIND_BLADE_SECOND_DELAY} after the first. */
+const BASE_ACTIVE_END = WINDUP_END + WIND_BLADE_SECOND_DELAY + THROW_TAIL;
+/** The recovery beat after the throw. Extra blades lengthen the throw; this beat stays the same. */
+const COOLDOWN_LEN = WIND_BLADE_DURATION - BASE_ACTIVE_END;
 
 const TOOLTIP_LINES = [
-    'Slide, then throw two blades of wind that curve in from either side and meet at the target, each dealing {{DAMAGE}} damage and nudging the enemies it hits',
+    'Slide, then throw {{BLADES}} blades of wind that curve in from either side and meet at the target, each dealing {{DAMAGE}} damage and nudging the enemies it hits',
     `{Pierce ${WIND_BLADE_PIERCE}}`,
 ] as const;
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
@@ -99,14 +107,32 @@ export function windBladeLaunchAngleDeg(angleDeg: number, chord: number): number
     return curveLaunchAngleDeg(bladeCurve(angleDeg), chord);
 }
 
-function launchFor(angleDeg: number) {
+/** Extra blades More Blades adds. The base card throws two. */
+function extraBladeCount(caster: { abilityModifiers?: Record<string, { repeatCountFlat?: number }> } | undefined): number {
+    return Math.max(0, getCasterAbilityModifier(caster, CARD_ID)?.repeatCountFlat ?? 0);
+}
+
+/** The throw window ends this long after the slide, once every blade has left. */
+function windBladeActiveEnd(extra: number): number {
+    const lastDelay = WIND_BLADE_SECOND_DELAY * (1 + extra);
+    return WINDUP_END + lastDelay + THROW_TAIL;
+}
+
+function launchFor(angleDeg: number, extra = false) {
     return CastBehaviours.ProjectileLaunch()
         .withProjectileType(WIND_CRESCENT_PROJECTILE_TYPE)
         .withSpeed(WIND_BLADE_SPEED)
         .withMaxRange(WIND_BLADE_RANGE)
         .withBaseDamage(WIND_BLADE_DAMAGE)
         .withPierce(WIND_BLADE_PIERCE)
-        .withCurveToAim(bladeCurve(angleDeg))
+        .withCurveToAim(extra
+            ? {
+                launchAngleDeg: angleDeg,
+                overshootPx: WIND_BLADE_OVERSHOOT_PX,
+                launchAngleByChord: WIND_BLADE_EXTRA_ANGLE_BY_RANGE,
+                meetShortOfAimPx: windBladeExtraMeetShortfall,
+            }
+            : bladeCurve(angleDeg))
         .withParticleTrail(PROJECTILE_PARTICLE_TRAIL_PRESETS.breeze());
 }
 
@@ -137,48 +163,91 @@ class MinRangeAim implements CastBehaviour {
 const LEFT_BLADE = new MinRangeAim(launchFor(WIND_BLADE_CURVE_DEG));
 const RIGHT_BLADE = new MinRangeAim(launchFor(-WIND_BLADE_CURVE_DEG));
 
-const ABILITY_TIMINGS: AbilityTimingInterval[] = [
-    windSlideInterval(),
-    {
-        id: 'windup',
-        start: WIND_SLIDE_DURATION,
-        end: WINDUP_END,
-        abilityPhase: AbilityPhase.Windup,
-        timelineLabel: 'Startup',
-    },
-    {
-        id: 'active',
-        start: WINDUP_END,
-        end: ACTIVE_END,
-        abilityPhase: AbilityPhase.Active,
-        doNotRefund: true,
-        targetDef: { kind: 'select', label: WIND_BLADE_THROW_LABEL, hitbox: nullHitbox, filter: 'any', allowMiss: true },
-        timelineLabel: 'Throw',
-        timelineDescription: 'The first blade leaves at once, the second a moment later.',
-        castBehaviours: [
-            { timingStart: 'start', targetIndex: 0, behaviour: LEFT_BLADE },
-            { timingStart: WIND_BLADE_SECOND_DELAY, targetIndex: 0, behaviour: RIGHT_BLADE },
-        ],
-    },
-    { id: 'cooldown', start: ACTIVE_END, end: WIND_BLADE_DURATION, abilityPhase: AbilityPhase.Cooldown },
-];
+/** One wider blade. Even indexes leave left, odd indexes right, each a beat after the last. */
+function extraBlade(index: number): MinRangeAim {
+    const side = index % 2 === 0 ? 1 : -1;
+    return new MinRangeAim(launchFor(side * WIND_BLADE_CURVE_DEG, true));
+}
 
-/** Both curves from where the slide stops to the (clamped) throw pick. */
+function windBladeTimings(extra: number): AbilityTimingInterval[] {
+    const activeEnd = windBladeActiveEnd(extra);
+    const shots: CastBehaviourEntry[] = [
+        { timingStart: 'start', targetIndex: 0, behaviour: LEFT_BLADE },
+        { timingStart: WIND_BLADE_SECOND_DELAY, targetIndex: 0, behaviour: RIGHT_BLADE },
+    ];
+    for (let i = 0; i < extra; i++) {
+        shots.push({
+            timingStart: WIND_BLADE_SECOND_DELAY * (2 + i),
+            targetIndex: 0,
+            behaviour: extraBlade(i),
+        });
+    }
+    return [
+        windSlideInterval(),
+        {
+            id: 'windup',
+            start: WIND_SLIDE_DURATION,
+            end: WINDUP_END,
+            abilityPhase: AbilityPhase.Windup,
+            timelineLabel: 'Startup',
+        },
+        {
+            id: 'active',
+            start: WINDUP_END,
+            end: activeEnd,
+            abilityPhase: AbilityPhase.Active,
+            doNotRefund: true,
+            targetDef: { kind: 'select', label: WIND_BLADE_THROW_LABEL, hitbox: nullHitbox, filter: 'any', allowMiss: true },
+            timelineLabel: 'Throw',
+            timelineDescription: extra > 0
+                ? 'The first blade leaves at once. Later blades follow, the last pair wider and meeting short of the aim.'
+                : 'The first blade leaves at once, the second a moment later.',
+            castBehaviours: shots,
+        },
+        { id: 'cooldown', start: activeEnd, end: activeEnd + COOLDOWN_LEN, abilityPhase: AbilityPhase.Cooldown },
+    ];
+}
+
+const timingsByExtra = new Map<number, AbilityTimingInterval[]>();
+function cachedWindBladeTimings(extra: number): AbilityTimingInterval[] {
+    let timings = timingsByExtra.get(extra);
+    if (!timings) {
+        timings = windBladeTimings(extra);
+        timingsByExtra.set(extra, timings);
+    }
+    return timings;
+}
+
+/** Where the extra blades meet: short of the clamped aim, less so as the aim comes closer. */
+export function windBladeExtraMeetPoint(
+    from: { x: number; y: number },
+    aim: { x: number; y: number },
+): { x: number; y: number } {
+    const chord = Math.hypot(aim.x - from.x, aim.y - from.y);
+    return retreatAim(from, aim, windBladeExtraMeetShortfall(chord));
+}
+
+/** Both curves from where the slide stops to the (clamped) throw pick. Extra blades meet short of it. */
 function drawBladeCurves(
     gr: IAbilityPreviewGraphics,
     origin: { x: number; y: number },
     mouseWorld: { x: number; y: number },
+    extra: number,
 ): void {
     const color = getThemeById('winddancer').secondaryNum;
     const aim = clampWindBladeAim(origin, mouseWorld);
-    const deg = windBladeLaunchAngleDeg(WIND_BLADE_CURVE_DEG, Math.hypot(aim.x - origin.x, aim.y - origin.y));
-    drawCurvedShotPreview(gr, origin, aim, [deg, -deg], {
-        maxRange: WIND_BLADE_RANGE,
-        overshootPx: WIND_BLADE_OVERSHOOT_PX,
-        color,
-        width: 2,
-        alpha: 0.7,
-    });
+    const chord = Math.hypot(aim.x - origin.x, aim.y - origin.y);
+    const deg = windBladeLaunchAngleDeg(WIND_BLADE_CURVE_DEG, chord);
+    const preview = { maxRange: WIND_BLADE_RANGE, overshootPx: WIND_BLADE_OVERSHOOT_PX, color, width: 2, alpha: 0.7 };
+    drawCurvedShotPreview(gr, origin, aim, [deg, -deg], preview);
+    if (extra > 0) {
+        const wide = curveLaunchAngleDeg(
+            { launchAngleDeg: WIND_BLADE_CURVE_DEG, launchAngleByChord: WIND_BLADE_EXTRA_ANGLE_BY_RANGE },
+            chord,
+        );
+        const angles = Array.from({ length: extra }, (_, i) => (i % 2 === 0 ? 1 : -1) * Math.abs(wide));
+        drawCurvedShotPreview(gr, origin, windBladeExtraMeetPoint(origin, aim), angles, { ...preview, alpha: 0.45 });
+    }
     drawCrosshair(gr, aim.x, aim.y, 10, { color, width: 2, alpha: 0.95 });
 }
 
@@ -199,10 +268,16 @@ export const WindBladeAbility_1701 = defineAbility({
     // Walk during the slide. Stand still from the moment it ends until the combo plane.
     windupMovement: 'stopped',
     windupMovementFrom: WIND_SLIDE_DURATION,
-    windupMovementUntil: ACTIVE_END,
+    windupMovementUntil: BASE_ACTIVE_END,
+    getWindupMovementUntil(caster) {
+        return windBladeActiveEnd(extraBladeCount(caster as Parameters<typeof extraBladeCount>[0]));
+    },
     aiSettings: { minRange: WIND_BLADE_MIN_RANGE, maxRange: WIND_BLADE_RANGE },
     targets: [],
-    abilityTimings: ABILITY_TIMINGS,
+    abilityTimings: cachedWindBladeTimings(0),
+    getAbilityTimings(caster) {
+        return cachedWindBladeTimings(extraBladeCount(caster as Parameters<typeof extraBladeCount>[0]));
+    },
 
     getRange(caster: Unit): { minRange: number; maxRange: number } {
         return { minRange: 0, maxRange: windSlidePx(caster) + WIND_BLADE_RANGE };
@@ -221,14 +296,16 @@ export const WindBladeAbility_1701 = defineAbility({
     // First pick: the slide indicator. Second pick: the slide stays drawn, the curves leave from its end.
     renderTargetingPreviewSelectedTargets: createWindSlideTargetPreview({
         abilityId: CARD_ID,
-        afterSlide: (gr, _caster, origin, mouseWorld) => drawBladeCurves(gr, origin, mouseWorld),
+        afterSlide: (gr, caster, origin, mouseWorld) => drawBladeCurves(gr, origin, mouseWorld, extraBladeCount(caster)),
     }),
 
     getTooltipText(gameState?: unknown): string[] {
+        const tipCtx = resolveTooltipContext(gameState, { ability: { id: CARD_ID } });
+        const blades = 2 + extraBladeCount(tipCtx.attacker);
         return formatTooltipLegacyLines(
             TOOLTIP_LINES,
-            TOOLTIP_BINDINGS,
-            resolveTooltipContext(gameState, { ability: { id: CARD_ID } }),
+            { ...TOOLTIP_BINDINGS, BLADES: { kind: 'plain', value: blades } },
+            tipCtx,
         );
     },
 });

@@ -59,6 +59,26 @@ export const WIND_BLADE_SPEED = 480;
 export const WIND_BLADE_OVERSHOOT_PX = 30;
 export const WIND_BLADE_WINDUP = 0.25;
 export const WIND_BLADE_SECOND_DELAY = 0.12;
+/** Extra blades More Blades adds, fired after the first pair at a wider angle. */
+export const WIND_BLADE_EXTRA_BLADES = 2;
+/** Degrees added to each stop of {@link WIND_BLADE_ANGLE_BY_RANGE} for those extra blades, capped at the max. */
+export const WIND_BLADE_EXTRA_ANGLE_DEG = 20;
+/**
+ * How far short of a full-range aim the extra blades meet. The shortfall shrinks in proportion to the
+ * aim distance, so a closer target pulls them back by less.
+ */
+export const WIND_BLADE_EXTRA_MEET_SHORT_PX = 20;
+/** Launch-angle stops for the extra blades: the base curve, opened by {@link WIND_BLADE_EXTRA_ANGLE_DEG}. */
+export const WIND_BLADE_EXTRA_ANGLE_BY_RANGE = WIND_BLADE_ANGLE_BY_RANGE.map((stop) => ({
+    chordPx: stop.chordPx,
+    deg: Math.min(WIND_BLADE_MAX_CURVE_DEG, stop.deg + WIND_BLADE_EXTRA_ANGLE_DEG),
+}));
+
+/** Px the extra blades meet short of an aim `chordPx` from the caster. Full range is {@link WIND_BLADE_EXTRA_MEET_SHORT_PX}. */
+export function windBladeExtraMeetShortfall(chordPx: number): number {
+    if (chordPx <= 0 || WIND_BLADE_RANGE <= 0) return 0;
+    return Math.min(WIND_BLADE_EXTRA_MEET_SHORT_PX * (chordPx / WIND_BLADE_RANGE), chordPx);
+}
 /** The throw on its own, from its startup to the end of its cooldown (the slide comes before it). */
 export const WIND_BLADE_THROW_DURATION = 1.5;
 /** The whole cast: slide, then throw. */
@@ -83,6 +103,9 @@ export const WIND_SLASH_DAMAGE = 4;
 export const WIND_SLASH_NUDGE_PX = 6;
 /** Distinct enemies one slash can hit. */
 export const WIND_SLASH_MAX_TARGETS = 2;
+/** Stronger Slash: one more enemy, and this much more damage. */
+export const WIND_SLASH_STRONG_EXTRA_TARGETS = 1;
+export const WIND_SLASH_STRONG_DAMAGE_ADD = 2;
 export const WIND_SLASH_COMBO = 1;
 export const WIND_SLASH_DURATION = 1.35;
 
@@ -99,13 +122,22 @@ export const GALE_SPIN_KNOCKBACK_TIER = 1;
 export const GALE_SPIN_STUN_SEC = 1;
 /** Times the Cyclone blade goes round the caster. */
 export const GALE_SPIN_TURNS = 3;
-/** Seconds the blade takes for all its turns (the spin's Active window). */
-export const GALE_SPIN_SPIN_SEC = 0.38 * GALE_SPIN_TURNS;
+/** Longer Gale: extra turns, each taking {@link GALE_SPIN_SEC_PER_TURN}. */
+export const GALE_SPIN_EXTRA_TURNS = 2;
+/** Seconds one turn of the blade takes. The spin window is this times the turn count. */
+export const GALE_SPIN_SEC_PER_TURN = 0.38;
+/** Seconds the blade takes for `turns` (the spin's Active window). */
+export function galeSpinSeconds(turns: number): number {
+    return GALE_SPIN_SEC_PER_TURN * turns;
+}
+/** Seconds the blade takes for all its base turns (the spin's Active window). */
+export const GALE_SPIN_SPIN_SEC = galeSpinSeconds(GALE_SPIN_TURNS);
+/** Seconds of full-speed cooldown after the spin. */
+export const GALE_SPIN_COOLDOWN = 0.5;
 /** The click-to-confirm step right after the windup, just before the spin hits (one tick). */
 export const GALE_SPIN_CONFIRM_SEC = 1 / 60;
 /** When the spin lands: after the windup and the confirm step. */
 export const GALE_SPIN_SPIN_AT = GALE_SPIN_WINDUP + GALE_SPIN_CONFIRM_SEC;
-const GALE_SPIN_COOLDOWN = 0.5;
 export const GALE_SPIN_DURATION = GALE_SPIN_SPIN_AT + GALE_SPIN_SPIN_SEC + GALE_SPIN_COOLDOWN;
 export const GALE_SPIN_SPELL_CIRCLE_INTENSITY = 0.35;
 
@@ -136,6 +168,9 @@ export const WHIRLING_EDGE_STATION_RADIUS_SCALE = 3;
 export const WHIRLING_EDGE_WINDUP = 0.5;
 /** Seconds the disc flies after it is created, before the combo pause. */
 export const WHIRLING_EDGE_FLIGHT_BEFORE_COMBO = 0.25;
+/** Second Edge: one more disc, aimed on its own pause this long after the first is thrown. */
+export const WHIRLING_EDGE_EXTRA_THROWS = 1;
+export const WHIRLING_EDGE_SECOND_THROW_DELAY = 0.2;
 
 /** Body length = the unit's diameter. */
 export function bodyLengthPx(unit: { radius: number }): number {

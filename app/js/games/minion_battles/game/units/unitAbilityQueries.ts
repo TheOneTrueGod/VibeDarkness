@@ -41,7 +41,7 @@ export function getUnitEffectiveSpeed(unit: Unit, gameTime: number): number {
             if (phase === AbilityPhase.Windup || phase === AbilityPhase.Active) return 0;
         }
         // The windup preset (`windupMovement`); custom MOVEMENT_PENALTY states below still apply, lowest wins.
-        lowestPenalty = Math.min(lowestPenalty, getWindupMovementMultiplier(ability, currentTime));
+        lowestPenalty = Math.min(lowestPenalty, getWindupMovementMultiplier(ability, currentTime, unit));
         const states =
             ability.getAbilityStatesForActive?.(currentTime, active) ??
             ability.getAbilityStates(currentTime);

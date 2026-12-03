@@ -25,6 +25,9 @@ export function mergeAbilityModifierInto(entry: AbilityModifier, modifier: Abili
     if (modifier.tileAreaRadiusFlat !== undefined) {
         entry.tileAreaRadiusFlat = (entry.tileAreaRadiusFlat ?? 0) + modifier.tileAreaRadiusFlat;
     }
+    if (modifier.maxTargetsFlat !== undefined) {
+        entry.maxTargetsFlat = (entry.maxTargetsFlat ?? 0) + modifier.maxTargetsFlat;
+    }
     if (modifier.resourceGainFlat !== undefined) {
         entry.resourceGainFlat = (entry.resourceGainFlat ?? 0) + modifier.resourceGainFlat;
     }

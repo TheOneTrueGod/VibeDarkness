@@ -11,10 +11,11 @@
  */
 
 import { AbilityEventType, type IAbilityPreviewGraphics } from '../../../abilities/Ability';
-import { AbilityPhase } from '../../../abilities/abilityTimings';
+import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
+import { getCasterAbilityModifier } from '../../../abilities/abilityModifierScales';
 import { clampToMaxRange, drawClampedLine } from '../../../abilities/previewHelpers';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import { PROJECTILE_PARTICLE_TRAIL_PRESETS } from '../../../game/effects/projectileParticleTrails';
@@ -28,6 +29,7 @@ import {
     WHIRLING_EDGE_DAMAGE,
     WHIRLING_EDGE_FLIGHT_BEFORE_COMBO,
     WHIRLING_EDGE_FLIGHT_HITS,
+    WHIRLING_EDGE_SECOND_THROW_DELAY,
     WHIRLING_EDGE_MAX_USES,
     WHIRLING_EDGE_MOMENTUM_COST,
     WHIRLING_EDGE_NUDGE_PX,
@@ -51,12 +53,117 @@ const CARD_ID = WHIRLING_EDGE_ABILITY_ID;
 /** The disc's collision radius while it is flying. The station triples it. */
 export const WHIRLING_EDGE_PROJECTILE_RADIUS = 12;
 export const WHIRLING_EDGE_THROW_LABEL = 'Throw to';
+export const WHIRLING_EDGE_SECOND_THROW_LABEL = 'Throw again';
 /** The circle drawn at the aim: the disc's size once it sits and spins. */
 export const WHIRLING_EDGE_STATION_RADIUS = WHIRLING_EDGE_PROJECTILE_RADIUS * WHIRLING_EDGE_STATION_RADIUS_SCALE;
 const WINDUP_END = WHIRLING_EDGE_WINDUP;
 /** The throw window is the flight before the combo pause: the disc is created as it opens. */
 const THROW_END = WINDUP_END + WHIRLING_EDGE_FLIGHT_BEFORE_COMBO;
-const COOLDOWN_END = THROW_END + 0.5;
+const COOLDOWN_LEN = 0.5;
+
+/** Extra discs Second Edge adds. The base card throws one. */
+function extraThrows(caster: Parameters<typeof getCasterAbilityModifier>[0]): number {
+    return Math.max(0, getCasterAbilityModifier(caster, CARD_ID)?.repeatCountFlat ?? 0);
+}
+
+function whirlLaunch() {
+    return CastBehaviours.ProjectileLaunch()
+        .withProjectileType(WIND_WHIRL_PROJECTILE_TYPE)
+        .withSpeed(WHIRLING_EDGE_SPEED)
+        .withRadius(WHIRLING_EDGE_PROJECTILE_RADIUS)
+        .withMaxRange(WHIRLING_EDGE_RANGE)
+        .withBaseDamage(WHIRLING_EDGE_DAMAGE)
+        .withHitPolicy({ damagingHits: WHIRLING_EDGE_FLIGHT_HITS, overflow: 'passThrough' })
+        .withStation({
+            durationSec: WHIRLING_EDGE_STATION_SEC,
+            pulseIntervalSec: WHIRLING_EDGE_STATION_PULSE_SEC,
+            damageFraction: WHIRLING_EDGE_STATION_DAMAGE_FRACTION,
+            radiusScale: WHIRLING_EDGE_STATION_RADIUS_SCALE,
+        })
+        .withParticleTrail(PROJECTILE_PARTICLE_TRAIL_PRESETS.breeze());
+}
+
+/**
+ * One throw, then (with Second Edge) a new aim pause {@link WHIRLING_EDGE_SECOND_THROW_DELAY} after the
+ * first disc leaves, and a flight beat before the combo pause.
+ */
+function whirlingSchedule(extra: number): { windows: Array<{ id: string; start: number; end: number; label: string; later: boolean }>; stoppedUntil: number } {
+    if (extra <= 0) {
+        return {
+            windows: [{ id: 'throw', start: WINDUP_END, end: THROW_END, label: WHIRLING_EDGE_THROW_LABEL, later: false }],
+            stoppedUntil: THROW_END,
+        };
+    }
+    const windows = [{
+        id: 'throw',
+        start: WINDUP_END,
+        end: WINDUP_END + WHIRLING_EDGE_SECOND_THROW_DELAY,
+        label: WHIRLING_EDGE_THROW_LABEL,
+        later: false,
+    }];
+    let cursor = WINDUP_END + WHIRLING_EDGE_SECOND_THROW_DELAY;
+    for (let i = 0; i < extra; i++) {
+        const end = cursor + WHIRLING_EDGE_FLIGHT_BEFORE_COMBO;
+        windows.push({
+            id: `throw_${i + 2}`,
+            start: cursor,
+            end,
+            label: i === 0 ? WHIRLING_EDGE_SECOND_THROW_LABEL : `${WHIRLING_EDGE_SECOND_THROW_LABEL} ${i + 1}`,
+            later: true,
+        });
+        cursor = end;
+    }
+    return { windows, stoppedUntil: cursor };
+}
+
+function whirlingTimings(extra: number): AbilityTimingInterval[] {
+    const { windows, stoppedUntil } = whirlingSchedule(extra);
+    return [
+        {
+            id: 'windup',
+            start: 0,
+            end: WINDUP_END,
+            abilityPhase: AbilityPhase.Windup,
+            castBehaviours: [winddancerSpellCircle(WHIRLING_EDGE_SPELL_CIRCLE_INTENSITY)],
+        },
+        ...windows.map((window): AbilityTimingInterval => ({
+            id: window.id,
+            start: window.start,
+            end: window.end,
+            abilityPhase: AbilityPhase.Active,
+            timelineLabel: 'Throw',
+            timelineDescription: window.later
+                ? 'A second disc, aimed on its own, leaves when this pause confirms.'
+                : 'The disc leaves at once and flies straight until the combo pause.',
+            doNotRefund: true,
+            targetDef: {
+                kind: 'select',
+                label: window.label,
+                hitbox: nullHitbox,
+                filter: 'any',
+                allowMiss: true,
+                ...(window.later ? { pickAtEntry: true } : {}),
+            },
+            behaviour: whirlLaunch(),
+        })),
+        {
+            id: 'cooldown',
+            start: stoppedUntil,
+            end: stoppedUntil + COOLDOWN_LEN,
+            abilityPhase: AbilityPhase.Cooldown,
+        },
+    ];
+}
+
+const timingsByExtra = new Map<number, AbilityTimingInterval[]>();
+function cachedWhirlingTimings(extra: number): AbilityTimingInterval[] {
+    let timings = timingsByExtra.get(extra);
+    if (!timings) {
+        timings = whirlingTimings(extra);
+        timingsByExtra.set(extra, timings);
+    }
+    return timings;
+}
 
 const TOOLTIP_LINES = [
     `Throws a rotation blade that deals {{DAMAGE}} damage on the way to its target, then spins dealing {{DAMAGE}} damage over ${WHIRLING_EDGE_STATION_SEC} second${WHIRLING_EDGE_STATION_SEC === 1 ? '' : 's'}`,
@@ -97,47 +204,16 @@ export const WhirlingEdgeAbility_1705 = defineAbility({
     windupMovement: 'heavy',
     // Stopped for the throw, until the combo plane. Cooldown is full speed again.
     movementSpans: [{ preset: 'stopped', from: WINDUP_END, until: THROW_END }],
+    getMovementSpans(caster) {
+        const extra = extraThrows(caster);
+        if (extra <= 0) return undefined;
+        return [{ preset: 'stopped' as const, from: WINDUP_END, until: whirlingSchedule(extra).stoppedUntil }];
+    },
     aiSettings: { minRange: 0, maxRange: WHIRLING_EDGE_RANGE },
-    abilityTimings: [
-        {
-            id: 'windup',
-            start: 0,
-            end: WINDUP_END,
-            abilityPhase: AbilityPhase.Windup,
-            castBehaviours: [winddancerSpellCircle(WHIRLING_EDGE_SPELL_CIRCLE_INTENSITY)],
-        },
-        {
-            id: 'throw',
-            start: WINDUP_END,
-            end: THROW_END,
-            abilityPhase: AbilityPhase.Active,
-            timelineLabel: 'Throw',
-            timelineDescription: 'The disc leaves at once and flies straight until the combo pause.',
-            doNotRefund: true,
-            targetDef: { kind: 'select', label: WHIRLING_EDGE_THROW_LABEL, hitbox: nullHitbox, filter: 'any', allowMiss: true },
-            behaviour: CastBehaviours.ProjectileLaunch()
-                .withProjectileType(WIND_WHIRL_PROJECTILE_TYPE)
-                .withSpeed(WHIRLING_EDGE_SPEED)
-                .withRadius(WHIRLING_EDGE_PROJECTILE_RADIUS)
-                .withMaxRange(WHIRLING_EDGE_RANGE)
-                .withBaseDamage(WHIRLING_EDGE_DAMAGE)
-                // Each enemy once on the way, and the disc still reaches the aim (a stop would skip the spin).
-                .withHitPolicy({ damagingHits: WHIRLING_EDGE_FLIGHT_HITS, overflow: 'passThrough' })
-                .withStation({
-                    durationSec: WHIRLING_EDGE_STATION_SEC,
-                    pulseIntervalSec: WHIRLING_EDGE_STATION_PULSE_SEC,
-                    damageFraction: WHIRLING_EDGE_STATION_DAMAGE_FRACTION,
-                    radiusScale: WHIRLING_EDGE_STATION_RADIUS_SCALE,
-                })
-                .withParticleTrail(PROJECTILE_PARTICLE_TRAIL_PRESETS.breeze()),
-        },
-        {
-            id: 'cooldown',
-            start: THROW_END,
-            end: COOLDOWN_END,
-            abilityPhase: AbilityPhase.Cooldown,
-        },
-    ],
+    abilityTimings: cachedWhirlingTimings(0),
+    getAbilityTimings(caster) {
+        return cachedWhirlingTimings(extraThrows(caster));
+    },
     targets: [],
 
     getRange(): { minRange: number; maxRange: number } {
@@ -155,10 +231,15 @@ export const WhirlingEdgeAbility_1705 = defineAbility({
     },
 
     getTooltipText(gameState?: unknown): string[] {
+        const tipCtx = resolveTooltipContext(gameState, { ability: { id: CARD_ID } });
+        const throws = 1 + extraThrows(tipCtx.attacker);
+        const lines = throws > 1
+            ? [`Throws {{THROWS}} rotation blades, each dealing {{DAMAGE}} damage on the way to its target, then spinning dealing {{DAMAGE}} damage over ${WHIRLING_EDGE_STATION_SEC} second${WHIRLING_EDGE_STATION_SEC === 1 ? '' : 's'}`]
+            : [...TOOLTIP_LINES];
         return formatTooltipLegacyLines(
-            TOOLTIP_LINES,
-            TOOLTIP_BINDINGS,
-            resolveTooltipContext(gameState, { ability: { id: CARD_ID } }),
+            lines,
+            { ...TOOLTIP_BINDINGS, THROWS: { kind: 'plain', value: throws } },
+            tipCtx,
         );
     },
 

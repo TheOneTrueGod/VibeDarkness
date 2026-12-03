@@ -10,6 +10,20 @@ import { EARTH_TREE_ID } from './earth';
 import { LIGHT_TREE_ID } from './light';
 import { ARMORY_TREE_ID } from './armory';
 import { STORM_TREE_ID } from './storm';
+import { WINDDANCER_TREE_ID, WINDDANCER_NODE_CORE, WINDDANCER_NODE_GALE_SPIN, WINDDANCER_NODE_WHIRLING_EDGE } from './winddancer';
+import {
+    GALE_SPIN_ABILITY_ID,
+    GALE_SPIN_EXTRA_TURNS,
+    WHIRLING_EDGE_ABILITY_ID,
+    WHIRLING_EDGE_EXTRA_THROWS,
+    WIND_BLADE_ABILITY_ID,
+    WIND_BLADE_EXTRA_BLADES,
+    WIND_SLASH_ABILITY_ID,
+    WIND_SLASH_DAMAGE,
+    WIND_SLASH_MAX_TARGETS,
+    WIND_SLASH_STRONG_DAMAGE_ADD,
+    WIND_SLASH_STRONG_EXTRA_TARGETS,
+} from '../../games/minion_battles/card_defs/17_winddancer_core/winddancerConstants';
 import {
     COMMAND_CORE_NODE_EMPOWER_PET,
     COMMAND_CORE_NODE_LOYAL_COMPANION,
@@ -47,6 +61,11 @@ export const TRAINING_NODE_EMPOWER_PET = COMMAND_CORE_NODE_EMPOWER_PET;
 export const TRAINING_NODE_BRIGHT_RESERVES = 'bright_reserves';
 export const TRAINING_NODE_SPARE_CHARGE = 'spare_charge';
 export const TRAINING_NODE_STORED_STATIC = 'stored_static';
+/** Winddancer Training nodes: upgrades for cards the core (or its later nodes) already grants. */
+export const TRAINING_NODE_MORE_BLADES = 'more_blades';
+export const TRAINING_NODE_STRONGER_SLASH = 'stronger_slash';
+export const TRAINING_NODE_LONGER_GALE = 'longer_gale';
+export const TRAINING_NODE_SECOND_EDGE = 'second_edge';
 
 /** Rank Training stations offer. */
 export const TRAINING_STATION_TIER = 11;
@@ -341,6 +360,103 @@ export const trainingTree: ResearchTreeDef = {
             effects: [
                 { type: 'increaseResourceMax', resourceId: 'static', amount: STORED_STATIC_ADD },
                 { type: 'grantMissionStartResource', resourceId: 'static', amount: STORED_STATIC_ADD },
+            ],
+        },
+        {
+            id: TRAINING_NODE_MORE_BLADES,
+            title: 'More Blades',
+            description: `Wind Blade throws {${WIND_BLADE_EXTRA_BLADES}} more blades.`,
+            flavorText: 'The wind does not stop at a pair.',
+            order: 85,
+            tier: TRAINING_STATION_TIER,
+            position: { x: 40, y: 870 },
+            prereqNodeIds: [],
+            exclusiveWithNodeIds: [],
+            chromeTreeId: WINDDANCER_TREE_ID,
+            requirements: [
+                { type: 'characterHasEquippedItem', itemId: CORE_ITEM_IDS.WinddancerCore },
+                { type: 'anyResearched', treeId: WINDDANCER_TREE_ID, nodeIds: [WINDDANCER_NODE_CORE] },
+            ],
+            cost: TRAINING_CORE_NODE_COST,
+            effects: [],
+            abilityResearchModifiers: [
+                {
+                    abilitySpecification: { type: 'abilityId', abilityId: WIND_BLADE_ABILITY_ID },
+                    repeatCountFlat: WIND_BLADE_EXTRA_BLADES,
+                },
+            ],
+        },
+        {
+            id: TRAINING_NODE_STRONGER_SLASH,
+            title: 'Stronger Slash',
+            description: `Wind Slash hits {${WIND_SLASH_MAX_TARGETS + WIND_SLASH_STRONG_EXTRA_TARGETS}} enemies for {${WIND_SLASH_DAMAGE + WIND_SLASH_STRONG_DAMAGE_ADD}} damage.`,
+            flavorText: 'A deeper cut, and it finds one more.',
+            order: 86,
+            tier: TRAINING_STATION_TIER,
+            position: { x: 40, y: 980 },
+            prereqNodeIds: [],
+            exclusiveWithNodeIds: [],
+            chromeTreeId: WINDDANCER_TREE_ID,
+            requirements: [
+                { type: 'characterHasEquippedItem', itemId: CORE_ITEM_IDS.WinddancerCore },
+                { type: 'anyResearched', treeId: WINDDANCER_TREE_ID, nodeIds: [WINDDANCER_NODE_CORE] },
+            ],
+            cost: TRAINING_CORE_NODE_COST,
+            effects: [],
+            abilityResearchModifiers: [
+                {
+                    abilitySpecification: { type: 'abilityId', abilityId: WIND_SLASH_ABILITY_ID },
+                    damageFlat: WIND_SLASH_STRONG_DAMAGE_ADD,
+                    maxTargetsFlat: WIND_SLASH_STRONG_EXTRA_TARGETS,
+                },
+            ],
+        },
+        {
+            id: TRAINING_NODE_LONGER_GALE,
+            title: 'Longer Gale',
+            description: `Gale Spin turns {${GALE_SPIN_EXTRA_TURNS}} more times.`,
+            flavorText: 'Once it is spinning, it stays.',
+            order: 87,
+            tier: TRAINING_STATION_TIER,
+            position: { x: 40, y: 1090 },
+            prereqNodeIds: [],
+            exclusiveWithNodeIds: [],
+            chromeTreeId: WINDDANCER_TREE_ID,
+            requirements: [
+                { type: 'characterHasEquippedItem', itemId: CORE_ITEM_IDS.WinddancerCore },
+                { type: 'anyResearched', treeId: WINDDANCER_TREE_ID, nodeIds: [WINDDANCER_NODE_GALE_SPIN] },
+            ],
+            cost: TRAINING_CORE_NODE_COST,
+            effects: [],
+            abilityResearchModifiers: [
+                {
+                    abilitySpecification: { type: 'abilityId', abilityId: GALE_SPIN_ABILITY_ID },
+                    repeatCountFlat: GALE_SPIN_EXTRA_TURNS,
+                },
+            ],
+        },
+        {
+            id: TRAINING_NODE_SECOND_EDGE,
+            title: 'Second Edge',
+            description: 'Throw a second Whirling Edge.',
+            flavorText: 'The first disc leaves. The next one chooses.',
+            order: 88,
+            tier: TRAINING_STATION_TIER,
+            position: { x: 40, y: 1200 },
+            prereqNodeIds: [],
+            exclusiveWithNodeIds: [],
+            chromeTreeId: WINDDANCER_TREE_ID,
+            requirements: [
+                { type: 'characterHasEquippedItem', itemId: CORE_ITEM_IDS.WinddancerCore },
+                { type: 'anyResearched', treeId: WINDDANCER_TREE_ID, nodeIds: [WINDDANCER_NODE_WHIRLING_EDGE] },
+            ],
+            cost: TRAINING_CORE_NODE_COST,
+            effects: [],
+            abilityResearchModifiers: [
+                {
+                    abilitySpecification: { type: 'abilityId', abilityId: WHIRLING_EDGE_ABILITY_ID },
+                    repeatCountFlat: WHIRLING_EDGE_EXTRA_THROWS,
+                },
             ],
         },
         {

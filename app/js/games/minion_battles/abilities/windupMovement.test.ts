@@ -96,6 +96,30 @@ describe('windup movement presets', () => {
         expect(isSwiftAbility(heavyThenStopped)).toBe(false);
     });
 
+    it('a caster hook can lengthen the stopped window past the static spans', () => {
+        const ability = makeAbility('wm_test_spans', {
+            prefireTime: 0.5,
+            windupMovement: 'heavy',
+            movementSpans: [{ preset: 'stopped', from: 0.5, until: 0.8 }],
+            getMovementSpans: () => [{ preset: 'stopped', from: 0.5, until: 1.4 }],
+        });
+        const unit = castingUnit(ability.id);
+        expect(getUnitEffectiveSpeed(unit, 1)).toBe(0);
+        expect(getUnitEffectiveSpeed(unit, 1.4)).toBe(SPEED);
+    });
+
+    it('getWindupMovementUntil lengthens the primary window for that caster', () => {
+        const ability = makeAbility('wm_test_until', {
+            prefireTime: 1,
+            windupMovement: 'heavy',
+            windupMovementUntil: 1,
+            getWindupMovementUntil: () => 2,
+        });
+        const unit = castingUnit(ability.id);
+        expect(getUnitEffectiveSpeed(unit, 1.5)).toBe(SPEED * WINDUP_MOVEMENT_MULTIPLIERS.heavy);
+        expect(getUnitEffectiveSpeed(unit, 2)).toBe(SPEED);
+    });
+
     it('windupMovementUntil overrides prefireTime as the window end', () => {
         const ability = { prefireTime: 1, windupMovement: 'stopped' as const, windupMovementUntil: 2 };
         expect(getWindupMovementMultiplier(ability, 1.5)).toBe(0);

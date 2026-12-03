@@ -119,6 +119,11 @@ export interface AbilityModifier {
     resourceGainFlat?: number;
     /** Flat bonus added to this ability's primary resource cost. */
     resourceCostFlat?: number;
+    /**
+     * Extra targets a strike can hit (`numTargets` on its hitbox). Additive merge.
+     * Read with `getMaxTargets` (`abilities/abilityModifierScales.ts`).
+     */
+    maxTargetsFlat?: number;
 }
 
 /** Goes on a research node — specifies which ability to target and what to change. */

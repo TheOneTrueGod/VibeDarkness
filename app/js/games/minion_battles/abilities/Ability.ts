@@ -650,6 +650,16 @@ export interface AbilityStatic {
     /** End of the windup movement window in cast seconds; omitted = `prefireTime`. */
     readonly windupMovementUntil?: number;
     /**
+     * Cast-seconds end of the primary movement window for this caster (research that lengthens a spin
+     * or a throw). When it returns a number, it replaces `windupMovementUntil` for that caster.
+     */
+    getWindupMovementUntil?(caster: unknown): number | undefined;
+    /**
+     * Extra movement windows for this caster, in place of `movementSpans` (a second aimed throw that
+     * keeps the caster stopped longer). Return nothing to keep the static spans.
+     */
+    getMovementSpans?(caster: unknown): readonly WindupMovementSpan[] | undefined;
+    /**
      * `abilityTimings` interval `id` after which windup target-tracking stops ("fires").
      * When set, tracking mechanics that would otherwise cut off at `prefireTime` (e.g. the
      * telegraph aim in `telegraphTracking.ts`) instead freeze once the named interval starts.

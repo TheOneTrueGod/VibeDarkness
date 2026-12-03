@@ -33,7 +33,13 @@ export interface WindupMovementSpan {
 
 type WindupMovementDef = Pick<
     AbilityStatic,
-    'prefireTime' | 'windupMovement' | 'windupMovementFrom' | 'windupMovementUntil' | 'movementSpans'
+    | 'prefireTime'
+    | 'windupMovement'
+    | 'windupMovementFrom'
+    | 'windupMovementUntil'
+    | 'movementSpans'
+    | 'getWindupMovementUntil'
+    | 'getMovementSpans'
 >;
 
 /** The ability's preset, falling back to the default. */
@@ -41,29 +47,36 @@ export function resolveWindupMovement(ability: WindupMovementDef): WindupMovemen
     return ability.windupMovement ?? DEFAULT_WINDUP_MOVEMENT;
 }
 
-/** End of the primary windup window in cast seconds: `windupMovementUntil`, else `prefireTime`, else 0. */
-export function getWindupMovementWindowEnd(ability: WindupMovementDef): number {
+/** End of the primary windup window in cast seconds: the caster hook, else `windupMovementUntil`, else `prefireTime`, else 0. */
+export function getWindupMovementWindowEnd(ability: WindupMovementDef, caster?: unknown): number {
+    if (caster !== undefined && ability.getWindupMovementUntil) {
+        const dynamic = ability.getWindupMovementUntil(caster);
+        if (dynamic !== undefined) return dynamic;
+    }
     return ability.windupMovementUntil ?? ability.prefireTime ?? 0;
 }
 
 /**
  * The primary window `[windupMovementFrom ?? 0, window end)` plus any `movementSpans`.
  * A zero-length primary window is omitted, so an ability with no windup adds nothing.
+ * `getMovementSpans` replaces the static spans for that caster.
  */
-export function windupMovementSpans(ability: WindupMovementDef): WindupMovementSpan[] {
+export function windupMovementSpans(ability: WindupMovementDef, caster?: unknown): WindupMovementSpan[] {
     const from = ability.windupMovementFrom ?? 0;
-    const until = getWindupMovementWindowEnd(ability);
+    const until = getWindupMovementWindowEnd(ability, caster);
     const spans: WindupMovementSpan[] = [];
     if (until > from) spans.push({ preset: resolveWindupMovement(ability), from, until });
-    if (ability.movementSpans) spans.push(...ability.movementSpans);
+    const dynamic = caster !== undefined ? ability.getMovementSpans?.(caster) : undefined;
+    if (dynamic && dynamic.length > 0) spans.push(...dynamic);
+    else if (ability.movementSpans) spans.push(...ability.movementSpans);
     return spans;
 }
 
 /** Speed multiplier at this cast elapsed time: the slowest covering span, or 1 when none covers it. */
-export function getWindupMovementMultiplier(ability: WindupMovementDef, castElapsed: number): number {
+export function getWindupMovementMultiplier(ability: WindupMovementDef, castElapsed: number, caster?: unknown): number {
     if (castElapsed < 0) return 1;
     let lowest = 1;
-    for (const span of windupMovementSpans(ability)) {
+    for (const span of windupMovementSpans(ability, caster)) {
         if (castElapsed >= span.from && castElapsed < span.until) {
             lowest = Math.min(lowest, WINDUP_MOVEMENT_MULTIPLIERS[span.preset]);
         }
