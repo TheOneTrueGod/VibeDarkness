@@ -4,6 +4,7 @@ import type { Unit } from '../../../game/units/Unit';
 import { PLAYER_CHARACTER_ID } from '../../../game/units/unit_defs/unitDef';
 import { getPortrait } from '../../../character_defs/portraits';
 import { HealthSegmentBar } from './HealthSegmentBar';
+import { UnitBuffIconRow } from '../buffs/BuffIconRow';
 import { ResourceBarRow } from './ResourceBarRow';
 import type { ResourceDisplay } from '../../../resources/Resource';
 import { ALL_RESOURCE_DISPLAY_DEFS, SHIELD_RESOURCE_COLOR } from '../../../resources/resourceDisplayDefs';
@@ -19,9 +20,12 @@ import {
 
 interface UnitResourcePanelProps {
     unit: Unit | null;
+    /** World time the buff durations count against. Omit and the buff row stays hidden. */
+    gameTime?: number;
+    roundNumber?: number;
 }
 
-export function UnitResourcePanel({ unit }: UnitResourcePanelProps) {
+export function UnitResourcePanel({ unit, gameTime, roundNumber }: UnitResourcePanelProps) {
     const debugEnabled = useSyncExternalStore(
         subscribeResourceBarDebug,
         getResourceBarDebugEnabled,
@@ -66,7 +70,7 @@ export function UnitResourcePanel({ unit }: UnitResourcePanelProps) {
     const comboCount = comboActive?.comboCount;
 
     return (
-        <div className="flex w-full flex-row gap-3 bg-dark-900/60">
+        <div data-classname="UnitResourcePanel" className="flex w-full flex-row gap-3 bg-dark-900/60">
             {/* Portrait + health bar below */}
             <div className="flex w-[100px] shrink-0 flex-col gap-2">
                 <div className="relative h-[100px] w-[100px] overflow-hidden rounded-lg bg-dark-800">
@@ -145,6 +149,9 @@ export function UnitResourcePanel({ unit }: UnitResourcePanelProps) {
                             shieldHp={totalShieldHp}
                         />
                     </div>
+                    {gameTime !== undefined && roundNumber !== undefined && (
+                        <UnitBuffIconRow unit={unit} gameTime={gameTime} roundNumber={roundNumber} align="start" />
+                    )}
                 </div>
             </div>
 

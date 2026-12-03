@@ -8,12 +8,14 @@ import { UnitResourcePanel } from '../resources/UnitResourcePanel';
 
 interface CornerSlotPlayerStatsProps {
     unit: Unit | null;
+    gameTime: number;
+    roundNumber: number;
 }
 
-export default function CornerSlotPlayerStats({ unit }: CornerSlotPlayerStatsProps) {
+export default function CornerSlotPlayerStats({ unit, gameTime, roundNumber }: CornerSlotPlayerStatsProps) {
     return (
-        <div className="flex h-full w-full items-start">
-            <UnitResourcePanel unit={unit} />
+        <div data-classname="CornerSlotPlayerStats" className="flex h-full w-full items-start">
+            <UnitResourcePanel unit={unit} gameTime={gameTime} roundNumber={roundNumber} />
         </div>
     );
 }

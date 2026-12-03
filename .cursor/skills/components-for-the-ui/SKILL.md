@@ -30,6 +30,7 @@ This skill keeps a **list of component names** and a **one-line description** of
 | **LocationCardPill** | Location card mountain icon + name in a bordered pill; opens a tooltip on hover showing description, flavour text, and modifications. Accepts `size` (`small` / `medium` / `default`), optional `count`, and instance data. Lives in `minion_battles/ui/components/`. |
 | **AbilitySlotPreview** | Read-only ability card (same AbilitySlot chrome as battle and Prepare Carefully). Pass `tooltipContext` so its tooltip uses that research snapshot. Research-node hover uses this for Unlocks and before/after. |
 | **ResearchAbilityPreview** | Research-node hover comparison: stat before/after, an Unlocks row, and ability upgrade pairs. |
+| **BuffIcon** | Small circular buff or debuff: icon, fill, polarity border (green buff, red debuff), remaining time, and a hover tooltip from the buff def's `description`. `BuffIconRow` lines them up and overlaps them when the row is narrow. The slow uses a clock. |
 
 ## When to use
 

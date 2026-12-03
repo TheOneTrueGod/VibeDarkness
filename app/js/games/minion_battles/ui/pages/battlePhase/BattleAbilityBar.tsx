@@ -215,7 +215,13 @@ export function useBattleAbilityBarSlots({
         : null;
 
     return {
-        bottomLeftCorner: <CornerSlotPlayerStats unit={playerUnit} />,
+        bottomLeftCorner: (
+            <CornerSlotPlayerStats
+                unit={playerUnit}
+                gameTime={engine.gameTime}
+                roundNumber={engine.roundNumber}
+            />
+        ),
         bottomRow: (
             <RowSlotAbilities
                 abilityIds={myAbilityIds}

@@ -19,6 +19,7 @@ import { getTotalShieldHp } from '../../game/units/unitShield';
 import { SHIELD_RESOURCE_COLOR } from '../../resources/resourceDisplayDefs';
 import { TimelinePhaseSegment } from './TimelinePhaseSegment';
 import { TimelineHoverFlyout, type TimelineHoverFlyoutProps } from './TimelineHoverFlyout';
+import { UnitBuffIconRow } from './buffs/BuffIconRow';
 import { timelineShowsUnitName } from './timelineUnitName';
 import { ensureSvgViewBox } from './abilityIconSvg';
 import {
@@ -981,10 +982,18 @@ function renderPlayerUnitTimelineUnified(
                 <div className="relative z-10 flex min-w-0 items-center gap-2 pl-1">
                     {iconEl}
                     {timelineShowsUnitName(unit) && (
-                        <span className="min-w-0 flex-1 truncate text-[11px] text-gray-100" title={unit.name}>
+                        <span className="min-w-0 max-w-[45%] shrink truncate text-[11px] text-gray-100" title={unit.name}>
                             {unit.name}
                         </span>
                     )}
+                    <div className="min-w-0 flex-1">
+                        <UnitBuffIconRow
+                            unit={unit}
+                            gameTime={engine.gameTime}
+                            roundNumber={engine.roundNumber}
+                            align="end"
+                        />
+                    </div>
                     <span className="shrink-0 text-[10px] text-gray-400">
                         ({Math.ceil(unit.hp)}/{effectiveMaxHp})
                     </span>
@@ -1006,14 +1015,20 @@ function renderPlayerUnitTimelineUnified(
 
     return (
         <div key={unit.id} className="flex min-w-0 flex-col gap-1 border-b border-dark-700/40 pb-2 last:border-b-0">
-            <div className="flex min-w-0 items-center justify-between gap-2">
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                    {iconEl}
-                    {timelineShowsUnitName(unit) && (
-                        <span className="min-w-0 truncate text-xs font-medium text-gray-100" title={unit.name}>
-                            {unit.name}
-                        </span>
-                    )}
+            <div className="flex min-w-0 items-center gap-2">
+                {iconEl}
+                {timelineShowsUnitName(unit) && (
+                    <span className="min-w-0 max-w-[45%] shrink truncate text-xs font-medium text-gray-100" title={unit.name}>
+                        {unit.name}
+                    </span>
+                )}
+                <div className="min-w-0 flex-1">
+                    <UnitBuffIconRow
+                        unit={unit}
+                        gameTime={engine.gameTime}
+                        roundNumber={engine.roundNumber}
+                        align="end"
+                    />
                 </div>
                 {toggleRowContractOrExpand != null && (
                     <button

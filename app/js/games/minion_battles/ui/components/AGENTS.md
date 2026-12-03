@@ -11,6 +11,7 @@ Reusable React widgets for battle and lobby-adjacent Minion Battles UI. Paths be
 | `CharacterEditor/` | Campaign character editor tabs and panels. |
 | `characters/` | Campaign-home Characters tab: list pull-out, character cards, campaign data. |
 | `resources/` | Resource / cost icons and unit resource panel. |
+| `buffs/` | Battle HUD buff and debuff icons (`BuffIcon`, `BuffIconRow`). |
 | `boss/` | Boss fight HUD pieces. |
 | `objectivesPopover/` | Mission objectives popover (see below). |
 

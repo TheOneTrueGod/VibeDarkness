@@ -97,6 +97,11 @@ export const TestIds = {
     storyChoiceDisabledTooltip: 'story-choice-disabled-tooltip',
     headerMissionId: 'header-mission-id',
 
+    /** One circular buff or debuff icon. */
+    buffIcon: 'buff-icon',
+    /** A row of buff icons on a nameplate or under the HP bar. */
+    buffIconRow: 'buff-icon-row',
+
     battleWait: 'battle-wait',
     battleAbilityModeStrip: 'battle-ability-mode-strip',
     battlePass: 'battle-pass',
