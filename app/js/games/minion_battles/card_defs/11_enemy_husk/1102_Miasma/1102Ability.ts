@@ -1,7 +1,7 @@
 /*
  * Miasma — passive gas trail. Every time the Husk steps into a new cell it exhales one cell of
  * `miasma` on the air layer, lasting `MIASMA_DURATION_SEC`: on its own cell, or — when that cell already
- * holds miasma — on a random adjacent cell that doesn't. With every neighbour gassed, nothing spawns. The cloud itself (damage, who it hurts) is defined
+ * holds miasma — on a random adjacent cell that doesn't. With every neighbour gassed, nothing spawns. The cloud itself (who it slows, and for how long) is defined
  * by the `miasma` terrain effect def; this ability only decides where and when it appears.
  */
 
@@ -9,10 +9,10 @@ import type { AbilityStatic, AbilityStateEntry } from '../../../abilities/Abilit
 import type { PassiveDef } from '../../../abilities/passiveDef';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import {
-    MIASMA_DAMAGE,
+    MIASMA_CLOUD_SLOW_SEC,
     MIASMA_DURATION_SEC,
     MIASMA_EFFECT_TYPE,
-    MIASMA_INTERVAL_SEC,
+    MIASMA_SLOW_TEMPO,
 } from '../../../game/terrainEffects/terrainEffectDefs';
 
 export const MIASMA_ABILITY_ID = `${formatGroupId(AbilityGroupId.EnemyHusk)}02`;
@@ -50,7 +50,7 @@ export const MiasmaAbility: AbilityStatic = {
 
     getTooltipText(): string[] {
         return [
-            `Passive: each step leaves a cloud of foul gas behind the Husk for {${MIASMA_DURATION_SEC}s}. Anything but a darkness creature standing in it takes {${MIASMA_DAMAGE}} damage every {${MIASMA_INTERVAL_SEC}s}.`,
+            `Each step leaves gas for {${MIASMA_DURATION_SEC}s}. Enemies in it run at {${MIASMA_SLOW_TEMPO * 100}%} time for {${MIASMA_CLOUD_SLOW_SEC}s}.`,
         ];
     },
 

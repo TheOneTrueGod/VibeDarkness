@@ -8,7 +8,9 @@ import type { UnitAIContextBase } from '../contextBase';
  * What can disturb a patrolling sentry:
  * - `hurt`: it lost HP (blames the nearest enemy).
  * - `sight`: an enemy came within `noticeRangePx` with line of sight.
- * - `bump`: an enemy physically pressed against it (crowd-spacing contact).
+ * - `bump`: an enemy physically pressed against it (crowd-spacing contact). The resolver pushes
+ *   the bodies apart the same tick, so the contact is only visible then — including while the
+ *   sentry is waiting and would otherwise not think.
  */
 export type SentryWakeTrigger = 'hurt' | 'sight' | 'bump';
 

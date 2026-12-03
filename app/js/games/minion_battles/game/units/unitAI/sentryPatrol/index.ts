@@ -10,7 +10,13 @@ import { sentryPatrol_hostile } from './sentryPatrol_hostile';
 
 export type { SentryPatrolNodeId, SentryPatrolAITreeContext, SentryWakeTrigger } from './context';
 export { DEFAULT_SENTRY_WAKE_ON } from './context';
-export { wakeSentries, isSleepingSentry, DEFAULT_SENTRY_ALERT_RADIUS_PX } from './sentryPatrolAlert';
+export {
+    bumpingEnemy,
+    isSleepingSentry,
+    wakeSentries,
+    wakeSleepingSentryFromHostileBump,
+    DEFAULT_SENTRY_ALERT_RADIUS_PX,
+} from './sentryPatrolAlert';
 export { DEFAULT_SENTRY_NOTICE_RANGE_PX } from './sentryPatrol_patrol';
 
 export const SENTRY_PATROL_AI_TREE: UnitAITree<'sentryPatrol', SentryPatrolNodeId> = {

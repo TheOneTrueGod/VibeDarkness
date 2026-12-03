@@ -5,6 +5,9 @@
  * tick, an enemy within `noticeRangePx` with line of sight, or an enemy bumping into it. Which
  * triggers apply comes from the spawn's `wakeOn`, else the unit def's `sentryWakeOn`, else
  * `DEFAULT_SENTRY_WAKE_ON`. Disturbance wakes this sentry and its nearby fellows (see sentryPatrolAlert.ts).
+ * A bump is the crowd-spacing contact from this tick; the resolver then pushes the bodies apart, so
+ * a sentry that cannot act (it is waiting) is woken from that contact in `UnitManager` before this
+ * node runs.
  */
 
 import type { Unit } from '../../Unit';
@@ -12,7 +15,7 @@ import type { AIContext, AINode } from '../types';
 import { distance, findEnemies, queueWaitAndEndTurn, ROUND_DURATION } from '../utils';
 import { getSentryWakeOn } from '../../unit_defs/unitDef';
 import { DEFAULT_SENTRY_WAKE_ON, type SentryPatrolAITreeContext, type SentryPatrolNodeId } from './context';
-import { wakeSentries } from './sentryPatrolAlert';
+import { bumpingEnemy, wakeSentries } from './sentryPatrolAlert';
 
 /** Default px within which a sentry notices an enemy it can see. */
 export const DEFAULT_SENTRY_NOTICE_RANGE_PX = 160;
@@ -45,11 +48,8 @@ function findDisturbance(unit: Unit, ctx: SentryPatrolAITreeContext, context: AI
     const enemies = findEnemies(unit, context.getUnits());
     if (wasHurt && wakeOn.includes('hurt')) return nearestEnemy(unit, enemies) ?? null;
 
-    if (wakeOn.includes('bump')) {
-        const bumped = new Set(context.getBumpedUnitIds?.(unit.id) ?? []);
-        const bumper = nearestEnemy(unit, enemies.filter((e) => bumped.has(e.id)));
-        if (bumper) return bumper;
-    }
+    const bumper = bumpingEnemy(unit, context);
+    if (bumper) return bumper;
 
     if (!wakeOn.includes('sight')) return undefined;
 

@@ -49,11 +49,22 @@ export interface GrabThrowDef {
     direction: 'random';
 }
 
+/** A world-time tempo debuff applied when a hold completes. */
+export interface GrabReleaseSlowDef {
+    sourceId: string;
+    tempo: number;
+    /** World seconds. A longer duration of this same source already on the victim is kept. */
+    durationSec: number;
+    auraColor?: number;
+}
+
 /** What happens to the victim when a hold runs its full length. A broken grab skips this. */
 export interface GrabReleaseDef {
     /** Damage dealt at release (the grabber's attacker modifiers apply). */
     damage: number;
     throw?: GrabThrowDef;
+    /** Tempo debuff applied after the damage, while the victim is still alive. */
+    slow?: GrabReleaseSlowDef;
 }
 
 export interface GrabDef {

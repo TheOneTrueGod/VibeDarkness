@@ -9,6 +9,12 @@ import { ChargeAttack } from '../../../abilities/templates/ChargeAttack';
 import type { AbilityRecoveryRule } from '../../../abilities/Ability';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { defineGrab } from '../../../crowdControl/grab/grabTypes';
+import {
+    MIASMA_GRAB_SLOW_SEC,
+    MIASMA_SLOW_AURA_COLOR,
+    MIASMA_SLOW_SOURCE_ID,
+    MIASMA_SLOW_TEMPO,
+} from '../../../game/terrainEffects/terrainEffectDefs';
 
 export const HUSK_GRASP_ABILITY_ID = `${formatGroupId(AbilityGroupId.EnemyHusk)}01`;
 
@@ -23,7 +29,7 @@ const HUSK_GRASP_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2
 </svg>`;
 
 /** Damage the grabbed unit takes when the Husk lets go. */
-export const HUSK_GRASP_GRAB_DAMAGE = 8;
+export const HUSK_GRASP_GRAB_DAMAGE = 5;
 /** Seconds the Husk holds its victim while the gas closes in. */
 export const HUSK_GRASP_HOLD_SEC = 1.2;
 /** Ground distance (px) the victim is thrown on release. */
@@ -40,6 +46,12 @@ export const HUSK_GRASP_GRAB = defineGrab({
     release: {
         damage: HUSK_GRASP_GRAB_DAMAGE,
         throw: { distancePx: HUSK_GRASP_THROW_PX, airTime: 0.25, slideTime: 0.15, direction: 'random' },
+        slow: {
+            sourceId: MIASMA_SLOW_SOURCE_ID,
+            tempo: MIASMA_SLOW_TEMPO,
+            durationSec: MIASMA_GRAB_SLOW_SEC,
+            auraColor: MIASMA_SLOW_AURA_COLOR,
+        },
     },
 });
 
@@ -59,7 +71,7 @@ const huskGrasp = new ChargeAttack({
     preview: { color: 0x8fa35a, width: 14 },
     effectType: 'bite',
     effectDuration: 0.25,
-    tooltipText: `{Tracking}. {Grab} the first enemy hit for {${HUSK_GRASP_GRAB_DAMAGE}} damage`,
+    tooltipText: `{Tracking}. {Grab} the first enemy hit for {${HUSK_GRASP_GRAB_DAMAGE}} damage. Their time runs at {${MIASMA_SLOW_TEMPO * 100}%} for {${MIASMA_GRAB_SLOW_SEC}s}`,
     maxUses: MAX_USES,
     recoveries: RECOVERIES,
 });

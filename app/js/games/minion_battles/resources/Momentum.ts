@@ -15,7 +15,7 @@ import type { Unit } from '../game/units/Unit';
 import { ResourceId } from './resourceIds';
 import { WIND_GRAY, WINDDANCER_THEME } from '../themes/abilityThemes';
 
-export const MOMENTUM_MAX = 3;
+export const MOMENTUM_MAX = 4;
 export const MOMENTUM_STARTING_AMOUNT = MOMENTUM_MAX;
 
 /** Filled orb and empty ring: the Winddancer primary (highland green). */

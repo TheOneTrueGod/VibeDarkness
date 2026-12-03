@@ -22,6 +22,8 @@ import {
 } from '../../../abilities/abilityTimings';
 import { CHARGE_TRACKING_INTERVAL_ID } from '../../../abilities/templates/ChargeAttack';
 import { GRABBED_BUFF_TYPE, GRABBING_BUFF_TYPE, GRAB_IMMUNE_BUFF_TYPE } from '../../../buffs/grabBuffTypes';
+import { TIME_DILATION_BUFF_TYPE, type TimeDilationBuff } from '../../../buffs/TimeDilationBuff';
+import { MIASMA_GRAB_SLOW_SEC, MIASMA_SLOW_SOURCE_ID, MIASMA_SLOW_TEMPO } from '../../../game/terrainEffects/terrainEffectDefs';
 import { buffFromJSON } from '../../../buffs/buffRegistry';
 import { GrabbedBuff } from '../../../buffs/GrabBuffs';
 import { tryApplyHardCcStun } from '../../../crowdControl/tryApplyHardCcStun';
@@ -178,6 +180,12 @@ describe('Husk Grasp grab', () => {
 
         stepUntil(engine, () => !isGrabbed(player), HUSK_GRASP_HOLD_SEC + 0.5);
         expect(player.hp).toBe(hp0 - HUSK_GRASP_GRAB_DAMAGE);
+        const slow = player.buffs.find((b) => b._type === TIME_DILATION_BUFF_TYPE) as TimeDilationBuff;
+        expect(slow.sourceId).toBe(MIASMA_SLOW_SOURCE_ID);
+        expect(slow.timeModifier.tempo).toBe(MIASMA_SLOW_TEMPO);
+        expect(slow.timeModifier.focal).toBeUndefined();
+        expect(slow.duration).toEqual({ value: MIASMA_GRAB_SLOW_SEC, unit: 'seconds' });
+        expect(slow.clock).toBe('world');
         expect(husk.hasBuff(GRABBING_BUFF_TYPE)).toBe(false);
         expect(player.isInKnockback()).toBe(true);
         stepSeconds(engine, 0.6);

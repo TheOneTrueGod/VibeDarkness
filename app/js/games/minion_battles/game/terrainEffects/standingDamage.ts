@@ -29,16 +29,25 @@ export interface StandingDamageEngine {
 
 const LAYERS = ['ground', 'air'] as const;
 
-/** True when a standing hazard's `hurts` includes this unit (team-aware for `'enemiesOfOwner'`). */
+/** True when a standing hazard's target filter includes this unit (team-aware for `'enemiesOfOwner'`). */
+export function unitMatchesStandingTargets(
+    targets: StandingDamageDef['hurts'],
+    effect: Pick<TerrainEffectRecord, 'teamId'>,
+    unit: Unit,
+): boolean {
+    if (targets === 'enemiesOfOwner') {
+        return effect.teamId !== undefined && areEnemies(effect.teamId, unit.teamId);
+    }
+    return unitMatchesCreatureFilter(targets, unit);
+}
+
+/** True when a standing hazard's `hurts` includes this unit. */
 export function unitIsHurtByStandingDamage(
     standing: StandingDamageDef,
     effect: Pick<TerrainEffectRecord, 'teamId'>,
     unit: Unit,
 ): boolean {
-    if (standing.hurts === 'enemiesOfOwner') {
-        return effect.teamId !== undefined && areEnemies(effect.teamId, unit.teamId);
-    }
-    return unitMatchesCreatureFilter(standing.hurts, unit);
+    return unitMatchesStandingTargets(standing.hurts, effect, unit);
 }
 
 /** Damage per pulse: the record's `params.damage` when the def allows it, else the def's damage. */

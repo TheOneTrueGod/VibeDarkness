@@ -18,6 +18,7 @@ import type { Effect } from '../game/effects/Effect';
 import type { TimeModifier } from '../game/time/TimeModifier';
 import type { BuffParticleAuraDef, BuffRenderEmitContext } from '../game/effects/buffParticleAura';
 import type { SenseGrant } from '../game/visibility/senses';
+import type { BuffHudDef } from './buffHudDef';
 
 /**
  * Which clock a timed buff's duration runs on. `'world'` (default): `engine.gameTime`. `'owner'`: the
@@ -110,6 +111,14 @@ export abstract class Buff {
      * Merged by `getUnitSenses`, so the grant appears and disappears with the buff. See `game/visibility/senses.ts`.
      */
     readonly senseGrants?: readonly SenseGrant[];
+
+    /**
+     * Sidebar icon and tooltip. Default none: the buff stays off the HUD until a subclass returns a def.
+     * Not serialized; the copy is fixed by the buff type (and, for tempo, by the modifier it already carries).
+     */
+    get hudDef(): BuffHudDef | undefined {
+        return undefined;
+    }
 
     /**
      * Optional render-time visual emission for state the buff represents (e.g. a field). Called every render frame

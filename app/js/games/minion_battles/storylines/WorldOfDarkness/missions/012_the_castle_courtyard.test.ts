@@ -13,7 +13,7 @@ import { isTileInZone } from '../../../terrain/zones';
 import { CASTLE_APPROACH_ZONE } from '../MapSegments/61_49_castle_gate';
 import { TRAINING_CH3_MISSION_ID } from '../questMissions/trainingStation';
 import { SLIME } from '../../../game/units/dark_animals/slime';
-import { SWARMLING_STACK_SIZE, THE_LONELY_CASTLE_MISSION_ID, WOLF_STACK_SIZE } from './011_the_lonely_castle';
+import { THE_LONELY_CASTLE_MISSION_ID, WOLF_STACK_SIZE } from './011_the_lonely_castle';
 import {
     APPROACH_WAVE_OPENING_WOLVES,
     APPROACH_WAVE_SLIMES,
@@ -28,6 +28,7 @@ import {
     COURTYARD_PINNED_WALL_CRYSTALS,
     COURTYARD_POOL_COLUMN_LIGHTS,
     COURTYARD_SPAWNER_TOTAL,
+    NEST_SWARMLING_STACK_SIZE,
     OBJECTIVE_DESTROY_SPAWNERS,
     THE_CASTLE_COURTYARD,
     THE_CASTLE_COURTYARD_MISSION_ID,
@@ -222,7 +223,7 @@ describe('The Castle Courtyard (012)', () => {
         }
         const swarmlings = swarmlingsNow();
         expect(swarmlings.length).toBeGreaterThan(0);
-        for (const s of swarmlings) expect(s.stackSize).toBe(SWARMLING_STACK_SIZE);
+        for (const s of swarmlings) expect(s.stackSize).toBe(NEST_SWARMLING_STACK_SIZE);
         engine.destroy();
     });
 });

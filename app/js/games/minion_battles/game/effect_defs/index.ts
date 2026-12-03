@@ -24,6 +24,7 @@ import {
 } from './spellCircleEffects';
 import { LAYERED_SPELL_CIRCLE_EFFECT_TYPE, layeredSpellCircleEffectDef } from './layeredSpellCircle';
 import { grabConvergePuffEffectDef, unitFlashEffectDef } from './grabEffects';
+import { alertMarkEffectDef } from './alertMarkEffects';
 import { GRAB_CONVERGE_PUFF_EFFECT_TYPE, UNIT_FLASH_EFFECT_TYPE } from '../../crowdControl/grab/grabTypes';
 export type { IEffectDef, IEffectRenderContext } from './types';
 import type { IEffectDef, IEffectRenderContext } from './types';
@@ -132,6 +133,7 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     ConeFlash: coneFlashEffectDef,
     Pulse: pulseEffectDef,
     HowlShockwave: howlShockwaveEffectDef,
+    AlertMark: alertMarkEffectDef,
     CritShockwave: critShockwaveEffectDef,
     EnrageBurst: enrageBurstEffectDef,
     ChargeUpEffect: chargeUpEffectDef,

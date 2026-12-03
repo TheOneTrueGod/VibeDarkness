@@ -10,8 +10,11 @@ import { runUnitAI, SENTRY_PATROL_AI_TREE, createAINav } from '../index';
 import { TerrainGrid, CELL_SIZE } from '../../../../terrain/TerrainGrid';
 import { TerrainManager } from '../../../../terrain/TerrainManager';
 import { TerrainType } from '../../../../terrain/TerrainType';
-import { WORLD_WIDTH, WORLD_HEIGHT } from '../../../GameEngine';
+import { GameEngine, WORLD_WIDTH, WORLD_HEIGHT } from '../../../GameEngine';
+import { resetGameObjectIdCounter } from '../../../GameObject';
 import { DEFAULT_SENTRY_ALERT_RADIUS_PX, DEFAULT_SENTRY_NOTICE_RANGE_PX } from './index';
+import type { Effect } from '../../../effects/Effect';
+import { SENTRY_ALERT_HOWL_EFFECT_TYPE, SENTRY_ALERT_MARK_EFFECT_TYPE } from './sentryAlertCue';
 
 function makeTerrain(): TerrainManager {
     return new TerrainManager(new TerrainGrid(40, 30, CELL_SIZE, TerrainType.Grass));
@@ -62,7 +65,7 @@ function player(id: string, x: number, y: number): Unit {
 
 function makeContext(
     units: Unit[],
-    opts: { gameTime?: number; los?: boolean; bumps?: Record<string, string[]> } = {},
+    opts: { gameTime?: number; los?: boolean; bumps?: Record<string, string[]>; addEffect?: (effect: Effect) => void } = {},
 ): AIContext {
     const terrainManager = makeTerrain();
     return {
@@ -84,6 +87,7 @@ function makeContext(
         cancelActiveAbility: () => {},
         getAbilityUsesThisRound: () => 0,
         getBumpedUnitIds: (id) => opts.bumps?.[id] ?? [],
+        addEffect: opts.addEffect,
     };
 }
 
@@ -171,6 +175,23 @@ describe('sentryPatrol disturbance', () => {
         expect(state(far)).toBeUndefined();
         expect(otherTree.aiContext.aiState).toBeUndefined();
     });
+
+    it('howls out to the alert radius and raises an exclamation on each sentry it wakes', () => {
+        const effects: Effect[] = [];
+        const s = sentry('s1', 100, 100);
+        const near = sentry('near', 100 + DEFAULT_SENTRY_ALERT_RADIUS_PX - 20, 100);
+        const far = sentry('far', 100 + DEFAULT_SENTRY_ALERT_RADIUS_PX + 20, 100);
+        const hero = player('h', 150, 100);
+        runUnitAI(s, SENTRY_PATROL_AI_TREE, makeContext([s, near, far, hero], { addEffect: (e) => effects.push(e) }));
+
+        const howls = effects.filter((e) => e.effectType === SENTRY_ALERT_HOWL_EFFECT_TYPE);
+        const marks = effects.filter((e) => e.effectType === SENTRY_ALERT_MARK_EFFECT_TYPE);
+        expect(howls.map((e) => e.effectData.radius)).toEqual([
+            DEFAULT_SENTRY_ALERT_RADIUS_PX,
+            DEFAULT_SENTRY_ALERT_RADIUS_PX,
+        ]);
+        expect(marks.map((e) => e.effectData.followUnitId).sort()).toEqual(['near', 's1']);
+    });
 });
 
 describe('sentryPatrol wake triggers', () => {
@@ -231,5 +252,76 @@ describe('sentryPatrol wake triggers', () => {
         const hero = player('h', 1400, 1000);
         runUnitAI(bumped, SENTRY_PATROL_AI_TREE, makeContext([bumped, hero], { los: false, bumps: { s2: ['h'] } }));
         expect(state(bumped)).toBe('sentryPatrol_patrol');
+    });
+});
+
+/** Far enough ahead of one tick that a wait lockout is still holding. */
+const WAIT_STILL_LOCKED_SEC = 100;
+/** Fraction of the sleeper's radius between centers, so the circles overlap and crowd spacing separates them. */
+const OVERLAP_CENTER_FRACTION = 0.5;
+
+function lockWait(unit: Unit): void {
+    unit.waitMinEndTime = WAIT_STILL_LOCKED_SEC;
+    unit.waitMaxEndTime = WAIT_STILL_LOCKED_SEC;
+}
+
+function engineWith(units: Unit[]): GameEngine {
+    resetGameObjectIdCounter(1);
+    const engine = new GameEngine();
+    engine.prepareForNewGame({ localPlayerId: 'p1', randomSeed: 1, terrainManager: makeTerrain() });
+    for (const unit of units) engine.state.unitManager.addUnit(unit);
+    engine.isPaused = false;
+    return engine;
+}
+
+describe('sentryPatrol hostile touch', () => {
+    it('wakes a waiting Husk when a hostile unit overlaps it and the crowd pushes them apart', () => {
+        const s = sentry('s1', 300, 300);
+        s.characterId = 'husk';
+        const near = sentry('near', s.x + DEFAULT_SENTRY_ALERT_RADIUS_PX / 2, s.y);
+        near.characterId = 'husk';
+        const hero = player('h', s.x + s.radius * OVERLAP_CENTER_FRACTION, s.y);
+        lockWait(s);
+        lockWait(near);
+        const engine = engineWith([s, near, hero]);
+        try {
+            engine.stepSimulationFixedTicks(1);
+            expect(state(s)).toBe('sentryPatrol_hostile');
+            expect(s.aiContext.targetUnitId).toBe(hero.id);
+            expect(state(near)).toBe('sentryPatrol_hostile');
+            expect(s.waitMinEndTime).toBeNull();
+        } finally {
+            engine.destroy();
+        }
+    });
+
+    it('does not wake a waiting Husk touched by another Husk', () => {
+        const s = sentry('s1', 300, 300);
+        s.characterId = 'husk';
+        const other = sentry('s2', s.x + s.radius * OVERLAP_CENTER_FRACTION, s.y);
+        other.characterId = 'husk';
+        lockWait(s);
+        lockWait(other);
+        const engine = engineWith([s, other]);
+        try {
+            engine.stepSimulationFixedTicks(1);
+            expect(state(s)).not.toBe('sentryPatrol_hostile');
+            expect(state(other)).not.toBe('sentryPatrol_hostile');
+        } finally {
+            engine.destroy();
+        }
+    });
+
+    it('does not wake a waiting sentry whose triggers omit bump', () => {
+        const s = sentry('s1', 300, 300);
+        const hero = player('h', s.x + s.radius * OVERLAP_CENTER_FRACTION, s.y);
+        lockWait(s);
+        const engine = engineWith([s, hero]);
+        try {
+            engine.stepSimulationFixedTicks(1);
+            expect(state(s)).not.toBe('sentryPatrol_hostile');
+        } finally {
+            engine.destroy();
+        }
     });
 });

@@ -1,7 +1,7 @@
 /**
  * Grab runtime: validation and the position pin every tick, and the two ways a grab ends.
  *
- * - **Completed** (the held unit's {@link GrabbedBuff} expires): the def's release payload runs (damage, throw).
+ * - **Completed** (the held unit's {@link GrabbedBuff} expires): the def's release payload runs (damage, throw, slow).
  * - **Broken** (either side dies or leaves play, the grabber is hard-CC'd or displaced, the held unit is
  *   displaced by another force): both are freed, no payload, and the hold visuals are cut.
  *
@@ -19,6 +19,7 @@ import { FIXED_DT } from '../../game/gameConstants';
 import { getModifiedAbilityDamage } from '../../abilities/damageModifiers';
 import { KNOCKBACK_TOTAL_DISPLACEMENT_FACTOR } from '../knockbackKeywords';
 import { GRAB_IMMUNITY_TICKS, getGrabDef, type GrabEndReason } from './grabTypes';
+import { applyTimeSlow } from '../../buffs/TimeDilationBuff';
 
 
 export function findGrabbedBuff(unit: Unit): GrabbedBuff | undefined {
@@ -134,6 +135,9 @@ export function completeGrab(victim: Unit, buff: GrabbedBuff, engine: EngineCont
     if (release.damage > 0) {
         const damage = getModifiedAbilityDamage(grabber, release.damage);
         victim.takeDamage(damage, buff.grabberId, engine.eventBus);
+    }
+    if (release.slow && victim.isAlive()) {
+        applyTimeSlow(victim, release.slow, engine.gameTime, engine.roundNumber, engine.eventBus);
     }
     if (release.throw && victim.isAlive()) {
         const angle = (engine.generateRandomInteger(0, 359) * Math.PI) / 180;

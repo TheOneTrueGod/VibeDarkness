@@ -19,6 +19,7 @@ import '../../../abilities/AbilityRegistry';
 import {
     DISEASE_CLOUD_ABILITY_ID,
     DISEASE_CLOUD_ANGLE_RAD,
+    DISEASE_CLOUD_COOLDOWN_SEC,
     DISEASE_CLOUD_DAMAGE,
     DISEASE_CLOUD_DURATION_SEC,
     DISEASE_CLOUD_PROJECTILE_COUNT,
@@ -134,6 +135,12 @@ describe('resolveAngledLine', () => {
 describe('Husk Disease Cloud (1103)', () => {
     it('is on the Husk spawn template', () => {
         expect(ENEMY_HUSK.abilities).toContain(DISEASE_CLOUD_ABILITY_ID);
+    });
+
+    it('recovers in half a second and is heavily slowed while winding up', () => {
+        const cooldown = DiseaseCloudAbility.abilityTimings!.find((t) => 'id' in t && t.id === 'cooldown')!;
+        expect(cooldown.end - cooldown.start).toBe(DISEASE_CLOUD_COOLDOWN_SEC);
+        expect(DiseaseCloudAbility.windupMovement).toBe('heavy');
     });
 
     it('lobs three projectiles that land in a line beside the target, not on it', () => {

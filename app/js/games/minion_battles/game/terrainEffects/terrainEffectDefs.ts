@@ -114,10 +114,34 @@ export interface StandingDamageDef {
     damageFromRecord?: boolean;
 }
 
-/** Miasma (Husk gas): damage per pulse to non-darkness units standing in it. */
-export const MIASMA_DAMAGE = 1;
-/** Seconds between Miasma pulses. */
-export const MIASMA_INTERVAL_SEC = 1;
+/**
+ * Lingering time slow: while a matching unit stands in a cell the effect owns, it gains a world-time
+ * tempo debuff (`standingTimeSlow.ts`). Air effects include airborne units; ground effects skip them.
+ * The debuff's own countdown is world time, so the unit's slowed clock does not stretch it.
+ */
+export interface StandingTimeSlowDef {
+    /** Who is slowed. `'enemiesOfOwner'` needs the record's `teamId`; an ownerless record slows nobody. */
+    affects: StandingDamageTargets;
+    /** Stacking key. The same id refreshes; a longer duration already on the unit is left in place. */
+    sourceId: string;
+    /** Local-time rate. `0.8` is 20% slower. No focal: the world does not slow with them. */
+    tempo: number;
+    /** World seconds the debuff lasts from each application. */
+    durationSec: number;
+    /** Tempo-aura colour. Omit for the default violet. */
+    auraColor?: number;
+}
+
+/** Shared id for every Miasma time slow (the cloud and Husk Grasp). They do not stack. */
+export const MIASMA_SLOW_SOURCE_ID = 'miasma_slow';
+/** Local time per world second while Miasma-slowed: 20% slower. */
+export const MIASMA_SLOW_TEMPO = 0.8;
+/** World seconds of slow from standing in a Miasma cloud. */
+export const MIASMA_CLOUD_SLOW_SEC = 1;
+/** World seconds of slow from Husk Grasp's release. */
+export const MIASMA_GRAB_SLOW_SEC = 5;
+/** Tempo aura for the Miasma slow: the husk's gas green, not the violet haste aura. */
+export const MIASMA_SLOW_AURA_COLOR = 0x8fa35a;
 /** How long a cell of Miasma lingers, in seconds, whichever Husk ability placed it. */
 export const MIASMA_DURATION_SEC = 4;
 
@@ -146,6 +170,8 @@ export interface TerrainEffectDef {
     thorns?: ThornsDef;
     /** Present on lingering hazards that hurt units standing inside them. */
     standingDamage?: StandingDamageDef;
+    /** Present on lingering clouds that apply a world-time tempo debuff to matching units. */
+    standingTimeSlow?: StandingTimeSlowDef;
     /**
      * Effective terrain this effect cannot exist on. Cells of these types are skipped when the
      * effect is placed, and the effect is wiped from a cell whose floor becomes one of them
@@ -191,10 +217,12 @@ export const TERRAIN_EFFECT_DEFS: Readonly<Record<string, TerrainEffectDef>> = {
     [MIASMA_EFFECT_TYPE]: {
         effectType: MIASMA_EFFECT_TYPE,
         layer: 'air',
-        standingDamage: {
-            hurts: { except: ['dark_creature'] },
-            damage: MIASMA_DAMAGE,
-            intervalSec: MIASMA_INTERVAL_SEC,
+        standingTimeSlow: {
+            affects: 'enemiesOfOwner',
+            sourceId: MIASMA_SLOW_SOURCE_ID,
+            tempo: MIASMA_SLOW_TEMPO,
+            durationSec: MIASMA_CLOUD_SLOW_SEC,
+            auraColor: MIASMA_SLOW_AURA_COLOR,
         },
     },
     [FROZEN_FIELD_EFFECT_TYPE]: {

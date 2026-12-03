@@ -19,7 +19,8 @@ import { localNow } from '../time/actorClock';
 import { shouldEphemeralUnitExpire } from './ephemeralExpiry';
 import { slideAlongTethers, type TetherUnitLookup } from '../tethers/tether';
 
-function clearWaitLockout(unit: Unit): void {
+/** End a wait lockout immediately so the unit can act again. */
+export function clearWaitLockout(unit: Unit): void {
     unit.waitMinEndTime = null;
     unit.waitMaxEndTime = null;
     unit.waitAbilityMode = null;
@@ -432,7 +433,9 @@ export function getUnitTravelSpeedPx(unit: Unit, engine: EngineContext): number 
     if (!unit.movement || unit.movement.path.length === 0) return 0;
     let speed = unit.getEffectiveSpeed(engine.gameTime);
     const layers = (engine as { terrainLayers?: TerrainLayerManager }).terrainLayers;
-    if (layers) speed *= layers.getGroundMovementMultiplier(unit.x, unit.y);
+    if (layers) {
+        speed *= layers.getGroundMovementMultiplier(unit.x, unit.y);
+    }
     if (engine.terrainManager) speed *= engine.terrainManager.getSpeedMultiplier(unit.x, unit.y);
     if (debugSettingsSnapshot.superSpeedEnabled && unit.isPlayerControlled()) speed *= 10;
     return Math.max(0, speed);

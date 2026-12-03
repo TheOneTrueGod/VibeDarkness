@@ -4,6 +4,7 @@
  */
 
 import type { Unit } from '../Unit';
+import type { Effect } from '../../effects/Effect';
 import type { SpecialTile } from '../../specialTiles/SpecialTile';
 import type { BattleOrder } from '../../types';
 import type { MapSegmentPOI } from '../../../terrain/segmentSchema';
@@ -51,6 +52,8 @@ export interface AIContext {
      * without crowd spacing (and most tests) omit it, meaning nobody ever bumps.
      */
     getBumpedUnitIds?(unitId: string): readonly string[];
+    /** Spawn a purely visual effect (the sentry alert howl and mark). Omitted in tests that do not render. */
+    addEffect?(effect: Effect): void;
     getAbilityUsesThisRound?(unitId: string, abilityId: string): number;
     /** Map POIs available for AI targeting (e.g. nest sites for swarmlings). Optional — not all engines provide this. */
     mapPOIs?: readonly MapSegmentPOI[];

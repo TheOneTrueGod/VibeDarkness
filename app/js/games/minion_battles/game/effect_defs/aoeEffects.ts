@@ -234,14 +234,22 @@ export const howlShockwaveEffectDef: IEffectDef = {
         const g = visual as Graphics;
         g.clear();
         const progress = effect.progress;
-        const data = (effect.effectData ?? {}) as { colors?: number[]; scale?: number };
+        const data = (effect.effectData ?? {}) as { colors?: number[]; scale?: number; radius?: number };
         const colors = data.colors ?? [0xc4a574, 0x8b6914, 0x3d2914];
         const scale = data.scale ?? 1;
-        const rings: RingPulseSpec[] = [
-            { delay: 0, startRadius: 12 * scale, endRadius: 112 * scale, width: 4 * scale, opacityMul: 1 },
-            { delay: 0.06, startRadius: 12 * scale, endRadius: 100 * scale, width: 3 * scale, opacityMul: 0.85 },
-            { delay: 0.12, startRadius: 12 * scale, endRadius: 88 * scale, width: 2 * scale, opacityMul: 0.7 },
-        ];
+        // `radius` is the reach of the cry (a sentry's alert radius). Without it, the wolf howl's fixed rings.
+        const reach = typeof data.radius === 'number' ? data.radius : undefined;
+        const rings: RingPulseSpec[] = reach != null
+            ? [
+                { delay: 0, startRadius: 10, endRadius: reach, width: 3.5, opacityMul: 1 },
+                { delay: 0.07, startRadius: 10, endRadius: reach * 0.86, width: 2.5, opacityMul: 0.8 },
+                { delay: 0.14, startRadius: 10, endRadius: reach * 0.72, width: 1.5, opacityMul: 0.6 },
+            ]
+            : [
+                { delay: 0, startRadius: 12 * scale, endRadius: 112 * scale, width: 4 * scale, opacityMul: 1 },
+                { delay: 0.06, startRadius: 12 * scale, endRadius: 100 * scale, width: 3 * scale, opacityMul: 0.85 },
+                { delay: 0.12, startRadius: 12 * scale, endRadius: 88 * scale, width: 2 * scale, opacityMul: 0.7 },
+            ];
         drawRingBursts(g, progress, colors, rings, (effectiveProgress, ring) =>
             0.92 * ring.opacityMul * (1 - effectiveProgress * 1.05),
         );

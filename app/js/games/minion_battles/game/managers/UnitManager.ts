@@ -11,12 +11,12 @@ import { clampHitAtPhaseThreshold, evaluateUnitPhases } from '../units/component
 import { areAllies } from '../teams';
 import type { EngineContext } from '../EngineContext';
 import type { EventBus } from '../EventBus';
-import { runUnitAI, getUnitAITree } from '../units/unitAI';
+import { runUnitAI, getUnitAITree, wakeSleepingSentryFromHostileBump } from '../units/unitAI';
 import { isUnitHeldByCast } from '../units/castHold';
 import { isUnitLingering } from '../units/ephemeralExpiry';
 import { tickSpawnAnimation } from '../units/spawnAnimation';
 import { tickTerrainHazard } from '../terrainHazards/drowning';
-import { getUnitTravelSpeedPx, tickUnitFrozenUpkeep } from '../units/unitMovementTick';
+import { clearWaitLockout, getUnitTravelSpeedPx, tickUnitFrozenUpkeep } from '../units/unitMovementTick';
 import { collectAbilityBoundaryOffsets } from '../units/unitAbilityTick';
 import { resolvePendingFrozenHits } from '../units/unitDamage';
 import { isSinglePieceStep, planStepPieces } from '../time/stepPieces';
@@ -40,6 +40,7 @@ import type { CellOccupancyManager } from './CellOccupancyManager';
 import { refreshActiveTargets } from '../../abilities/targetDowngrade';
 import { processUnitTileTransition } from '../terrainEffects/tileTransitions';
 import { tickStandingTerrainDamage } from '../terrainEffects/standingDamage';
+import { tickStandingTimeSlow } from '../terrainEffects/standingTimeSlow';
 import {
     PERF_UNITS_ABILITIES,
     PERF_UNITS_AI,
@@ -349,6 +350,7 @@ export class UnitManager {
                 if (!unit.active) continue;
                 processUnitPassives(unit, dt, engine);
                 tickStandingTerrainDamage(unit, dt, engine);
+                tickStandingTimeSlow(unit, engine);
             }
         });
         // Phase 1b: active ability tick (piece 0)
@@ -419,11 +421,17 @@ export class UnitManager {
         // Phase 3: AI decisions (all positions settled). Once per tick; frozen units do not think, and
         // neither do units another unit's cast is holding (e.g. a pet pinned by its owner's Spirit Storm), nor
         // lingering units (past their ephemeral time, only finishing a cast; see `units/ephemeralExpiry.ts`).
+        // A sleeping sentry's hostile crowd-spacing touch is handled even during a wait: the resolver
+        // pushes the bodies apart the same tick, so the contact is gone before the wait ends.
         tickPerformanceTracker.measure([PERF_UNITS_AI], () => {
             for (const unit of this.units) {
-                if (!unit.active || unit.localFrozen || unit.isPlayerControlled() || !unit.canAct() || !unit.isAlive() || unit.isSpawning()) continue;
+                if (!unit.active || unit.localFrozen || unit.isPlayerControlled() || !unit.isAlive() || unit.isSpawning()) continue;
                 if (isUnitHeldByCast(unit, this.units)) continue;
                 if (isUnitLingering(unit, engine.gameTime)) continue;
+                if (!unit.canAct() && wakeSleepingSentryFromHostileBump(unit, aiContext)) {
+                    clearWaitLockout(unit);
+                }
+                if (!unit.canAct()) continue;
                 const tree = getUnitAITree(unit.unitAITreeId);
                 if (tree) runUnitAI(unit, tree, aiContext);
                 unit.pendingInterrupts.clear();

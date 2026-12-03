@@ -42,6 +42,8 @@ import {
 } from '../../../../../games/minion_battles/game/effects/forcedMoveTrails';
 import type { KnockbackState } from '../../../../../games/minion_battles/game/units/unitTypes';
 import { spawnGrabHoldVisuals } from '../../../../../games/minion_battles/crowdControl/grab/tryApplyGrab';
+import { spawnSentryAlertCue } from '../../../../../games/minion_battles/game/units/unitAI/sentryPatrol/sentryAlertCue';
+import { DEFAULT_SENTRY_ALERT_RADIUS_PX } from '../../../../../games/minion_battles/game/units/unitAI/sentryPatrol/sentryPatrolAlert';
 import { HUSK_GRASP_GRAB } from '../../../../../games/minion_battles/card_defs/11_enemy_husk/1101_HuskGrasp/1101Ability';
 import { ABSORB_BURST_PRESETS, createAbsorbBurst } from '../../../../../games/minion_battles/game/effects/absorbBurst';
 import {
@@ -378,6 +380,46 @@ function AbsorbBurstCard({ values }: { values: StorybookControlValues }) {
     );
 }
 
+/** A woken sentry's cry: the howl expands to the alert radius, and a red ! pops off the unit. */
+function SentryAlertPreview({ paused }: { paused: boolean }) {
+    const pausedRef = useRef(paused);
+    pausedRef.current = paused;
+    return (
+        <EffectStage
+            ground="ground"
+            isPaused={() => pausedRef.current}
+            makeScene={() => {
+                const hero = makeUnit('husk', 'husk', 'ai', 'enemy');
+                const effects: Effect[] = [];
+                let gap = 0;
+                return {
+                    hero,
+                    effects,
+                    tick(dt, isPaused) {
+                        if (isPaused || effects.length > 0) return;
+                        gap -= dt;
+                        if (gap > 0) return;
+                        gap = 1.2;
+                        spawnSentryAlertCue(hero, DEFAULT_SENTRY_ALERT_RADIUS_PX, (fx) => effects.push(fx));
+                    },
+                };
+            }}
+        />
+    );
+}
+
+function SentryAlertCard({ values }: { values: StorybookControlValues }) {
+    return (
+        <EffectCard
+            dataClassname="SentryAlertCard"
+            title="Sentry alert"
+            description={`A husk waking: a howl expands to the ${DEFAULT_SENTRY_ALERT_RADIUS_PX}px alert radius, and a red exclamation pops up off the unit.`}
+        >
+            <SentryAlertPreview paused={controlBoolean(values, 'paused')} />
+        </EffectCard>
+    );
+}
+
 function GrabCard({ values }: { values: StorybookControlValues }) {
     return (
         <EffectCard
@@ -485,9 +527,9 @@ function stateNumber(values: StorybookControlValues, id: string, fallback: numbe
 }
 
 /** One effect on the Effects page: a titled card with the effect's own controls on its title row. */
-function EffectCard({ title, description, controls, children }: { title: string; description: string; controls?: ReactNode; children: ReactNode }) {
+function EffectCard({ title, description, controls, children, dataClassname }: { title: string; description: string; controls?: ReactNode; children: ReactNode; dataClassname?: string }) {
     return (
-        <section className="flex flex-col gap-3 rounded-lg border border-border-custom bg-dark-900/40 p-3">
+        <section data-classname={dataClassname} className="flex flex-col gap-3 rounded-lg border border-border-custom bg-dark-900/40 p-3">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <h3 className="text-base font-semibold text-white">{title}</h3>
                 {controls}
@@ -648,6 +690,7 @@ export const EFFECTS_STORY: StorybookEntry = {
             <GravityParticlesCard values={values} />
             <TileDarknessCard values={values} setValue={setValue} />
             <GrabCard values={values} />
+            <SentryAlertCard values={values} />
             <AbsorbBurstCard values={values} />
         </div>
     ),

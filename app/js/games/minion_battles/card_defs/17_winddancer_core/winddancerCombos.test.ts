@@ -234,8 +234,8 @@ describe('Winddancer combo chains', () => {
         expect(momentumOf(player)).toBe(MOMENTUM_MAX - price);
     });
 
-    it('refills Momentum to its cap of 3 at the start of each round', () => {
-        expect(MOMENTUM_MAX).toBe(3);
+    it('refills Momentum to its cap at the start of each round', () => {
+        expect(MOMENTUM_MAX).toBe(4);
         const { eng, player } = build(0);
         player.onRoundStart(2, eng as unknown as EngineContext);
         expect(momentumOf(player)).toBe(MOMENTUM_MAX);

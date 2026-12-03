@@ -2,10 +2,11 @@
  * Husk Disease Cloud — a zone-control lob, not an attack on the target. The Husk spits three
  * globs in a line that runs beside its target (turned a fixed angle left or right of it), centred on
  * the target's distance. Each lands as a 3x3 patch of the same `miasma` the Husk trails as it walks
- * and deals a little damage to every enemy caught in the patch on impact.
+ * and deals a little damage to every enemy caught in the patch on impact. The gas that stays
+ * does not tick damage: it slows the local time of units hostile to the Husk.
  *
  * The Husk takes the side that already holds less miasma, so repeated casts close in on the target
- * from both sides, narrowing where it can safely walk. Cloud rules (who it hurts, how often) are the
+ * from both sides, narrowing where it can safely walk. Cloud rules (who it slows, for how long) are the
  * `miasma` terrain def; this file decides where the clouds land and the impact damage.
  */
 
@@ -32,7 +33,7 @@ import type { EngineContext } from '../../../game/EngineContext';
 import type { Projectile } from '../../../game/projectiles/Projectile';
 import type { ResolvedTarget } from '../../../game/types';
 import type { Unit } from '../../../game/units/Unit';
-import { MIASMA_DURATION_SEC, MIASMA_EFFECT_TYPE } from '../../../game/terrainEffects/terrainEffectDefs';
+import { MIASMA_CLOUD_SLOW_SEC, MIASMA_DURATION_SEC, MIASMA_EFFECT_TYPE, MIASMA_SLOW_TEMPO } from '../../../game/terrainEffects/terrainEffectDefs';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { type CardDef } from '../../types';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
@@ -54,11 +55,13 @@ export const DISEASE_CLOUD_DURATION_SEC = MIASMA_DURATION_SEC;
 export const DISEASE_CLOUD_TARGETING_RANGE = 280;
 /** Inside this the Husk is better off grasping; the cloud is for keeping distance. */
 export const DISEASE_CLOUD_MIN_AI_RANGE = 90;
+/** Lock after the globs launch. Short, so a close target is not stuck behind a long recovery. */
+export const DISEASE_CLOUD_COOLDOWN_SEC = 0.5;
 
 const WINDUP_TIME = 1.2;
 const LAUNCH_WINDOW = 0.2;
 const LAUNCH_END = WINDUP_TIME + LAUNCH_WINDOW;
-const COOLDOWN_END = LAUNCH_END + 2.0;
+const COOLDOWN_END = LAUNCH_END + DISEASE_CLOUD_COOLDOWN_SEC;
 const PROJECTILE_SPEED = 180;
 const PROJECTILE_RADIUS = 6;
 const ARC_HEIGHT = 80;
@@ -143,7 +146,7 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
     maxUses: MAX_USES,
     recoveries: RECOVERIES,
     prefireTime: LAUNCH_END,
-    windupMovement: 'swift',
+    windupMovement: 'heavy',
     abilityTimings: [
         { id: 'windup', start: 0, end: WINDUP_TIME, abilityPhase: AbilityPhase.Windup },
         {
@@ -182,7 +185,7 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Lob {${DISEASE_CLOUD_PROJECTILE_COUNT}} globs in a line beside the target, each leaving a 3x3 cloud of miasma for {${DISEASE_CLOUD_DURATION_SEC}s} and dealing {${DISEASE_CLOUD_DAMAGE}} damage to enemies it lands on`,
+            `Lob {${DISEASE_CLOUD_PROJECTILE_COUNT}} globs in a line beside the target, each dealing {${DISEASE_CLOUD_DAMAGE}} damage where it lands and leaving gas for {${DISEASE_CLOUD_DURATION_SEC}s}. Enemies in the gas run at {${MIASMA_SLOW_TEMPO * 100}%} time for {${MIASMA_CLOUD_SLOW_SEC}s}`,
             'Favours the side with less miasma, closing in on the target over repeated casts',
         ];
     },

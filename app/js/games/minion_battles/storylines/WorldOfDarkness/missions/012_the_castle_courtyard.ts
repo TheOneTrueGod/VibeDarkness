@@ -49,7 +49,6 @@ import {
     darknessSpawn,
     onMission,
     SEGMENT_SIZE,
-    SWARMLING_STACK_SIZE,
     WOLF_STACK_SIZE,
 } from './011_the_lonely_castle';
 
@@ -98,11 +97,13 @@ export const BRIDGE_PLAYER_SPAWN_POINTS: PlayerSpawnPoint[] = [
 ];
 
 // --- Tuning --------------------------------------------------------------
-/** Nests spawn swarmling stacks (tokens of `SWARMLING_STACK_SIZE`); the cap counts tokens. 4 × 2 = 8 swarmlings. */
+/** Tokens a nest will keep alive. Each token is `NEST_SWARMLING_STACK_SIZE` swarmlings. */
 export const NEST_MAX_SWARMLINGS = 4;
 /** Each nest bursts twice per round. */
 export const NEST_SPAWN_INTERVAL_SEC = ROUND_DURATION / 2;
-/** One stack of 2 per burst: the same 4 swarmlings a round as two lone ones per burst. */
+/** Swarmlings in each token a nest raises. */
+export const NEST_SWARMLING_STACK_SIZE = 1;
+/** Tokens per burst. */
 export const NEST_SPAWN_COUNT = 1;
 /** One wolf stack rises every round from round 1 (each stack is `WOLF_STACK_SIZE` wolves). */
 export const APPROACH_WAVE_OPENING_START_ROUND = 1;
@@ -179,7 +180,7 @@ function swarmNest(cell: { col: number; row: number }): EnemySpawnDef {
             maxSwarmlings: NEST_MAX_SWARMLINGS,
             spawnIntervalSec: NEST_SPAWN_INTERVAL_SEC,
             spawnCount: NEST_SPAWN_COUNT,
-            spawnStackSize: SWARMLING_STACK_SIZE,
+            spawnStackSize: NEST_SWARMLING_STACK_SIZE,
             spawnAITreeId: 'hunt',
         },
     };
