@@ -7,6 +7,7 @@ import { registerAbilityForTest } from '../../../abilities/AbilityRegistry';
 import { getDerivedAbilityTooltipLines } from '../../../abilities/abilityTooltipLines';
 import { getWindupMovementMultiplier, SWIFT_KEYWORD_TOOLTIP_LINE, WINDUP_MOVEMENT_MULTIPLIERS } from '../../../abilities/windupMovement';
 import { getSelectTargetDefsFromTimings } from '../../../abilities/targeting';
+import { findPreviewDeferredSelectLabel } from '../../../game/interaction/selectTargetLookahead';
 import type { GameEngine } from '../../../game/GameEngine';
 import type { Projectile } from '../../../game/projectiles/Projectile';
 import type { ResolvedTarget } from '../../../game/types';
@@ -233,6 +234,28 @@ describe('Whirling Edge (1705)', () => {
             eng.stepSimulationFixedTicks(1);
         }
         expect(seen.size).toBe(1 + WHIRLING_EDGE_EXTRA_THROWS);
+    });
+
+    it('asks for the aim after the windup, just before the disc leaves, not before the cast', () => {
+        const { eng, player } = build();
+        expect(findPreviewDeferredSelectLabel(WhirlingEdgeAbility_1705, player, eng)).toBeNull();
+        eng.state.orderMgr.applyOrder({
+            unitId: player.id,
+            abilityId: ID,
+            targets: [],
+            targetsByLabel: {},
+            endTurn: true,
+        });
+        const startedAt = eng.tickTime;
+        let pausedAt: number | undefined;
+        for (let i = 0; i < MAX_TICKS && pausedAt === undefined; i++) {
+            eng.stepSimulationFixedTicks(1);
+            const cast = player.activeAbilities.find((a) => a.abilityId === ID);
+            if (cast?.awaitingPickLabel === WHIRLING_EDGE_THROW_LABEL || eng.waitingForTargetInput) pausedAt = eng.tickTime;
+        }
+        expect(pausedAt).toBeDefined();
+        expect(Math.abs(pausedAt! - startedAt - WHIRLING_EDGE_WINDUP)).toBeLessThan(3 * FIXED_DT);
+        expect(disc(eng)).toBeUndefined();
     });
 
     it('draws a light Winddancer spell circle over its windup', () => {

@@ -1,6 +1,6 @@
 /**
- * Whirling Edge - the Winddancer's lane sweeper. A short windup under a light Eye of the storm circle, then
- * it throws a three-bladed disc straight at the aim (clamped to {@link WHIRLING_EDGE_RANGE}). It cuts each
+ * Whirling Edge - the Winddancer's lane sweeper. A short windup under a light Eye of the storm circle, a
+ * pause to pick the aim, then it throws a three-bladed disc straight at that aim (clamped to {@link WHIRLING_EDGE_RANGE}). It cuts each
  * enemy it flies through once, and when it reaches that aim it sits and spins for a second: the disc and
  * its hit circle triple in size, and every quarter second it deals a quarter of its damage again (four
  * pulses, one more copy of the damage). Enemies already cut on the way still take the spin.
@@ -59,7 +59,7 @@ export const WHIRLING_EDGE_SECOND_THROW_LABEL = 'Throw again';
 /** The circle drawn at the aim: the disc's size once it sits and spins. */
 export const WHIRLING_EDGE_STATION_RADIUS = WHIRLING_EDGE_PROJECTILE_RADIUS * WHIRLING_EDGE_STATION_RADIUS_SCALE;
 const WINDUP_END = WHIRLING_EDGE_WINDUP;
-/** The throw window is the flight before the combo pause: the disc is created as it opens. */
+/** The throw window is the flight before the combo pause: the aim is picked and the disc created as it opens. */
 const THROW_END = WINDUP_END + WHIRLING_EDGE_FLIGHT_BEFORE_COMBO;
 const COOLDOWN_LEN = 0.5;
 
@@ -151,7 +151,7 @@ function whirlingTimings(extra: number): AbilityTimingInterval[] {
             timelineLabel: 'Throw',
             timelineDescription: window.later
                 ? 'A second disc, aimed on its own, leaves when this pause confirms.'
-                : 'The disc leaves at once and flies straight until the combo pause.',
+                : 'Aimed once the windup ends. The disc flies straight until the combo pause.',
             doNotRefund: true,
             targetDef: {
                 kind: 'select',
@@ -159,7 +159,8 @@ function whirlingTimings(extra: number): AbilityTimingInterval[] {
                 hitbox: nullHitbox,
                 filter: 'any',
                 allowMiss: true,
-                ...(window.later ? { pickAtEntry: true } : {}),
+                // Aimed after the windup's spell circle, as the disc is about to leave.
+                pickAtEntry: true,
             },
             behaviour: whirlLaunch(),
         })),
