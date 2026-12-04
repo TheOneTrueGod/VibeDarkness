@@ -15,7 +15,8 @@
  * `surround(core)`. A custom shape is a list of offsets. `cellsAroundTile` applies a shape to any anchor
  * tile (e.g. a projectile's landing tile), so non-select effects share the same tile footprint as their
  * previews. `shapeFor` replaces the static shape in previews and `resolveCells` when the footprint turns
- * with the aim (a wall across the caster's front).
+ * with the aim (a wall across the caster's front). `zonesFor` splits the footprint into zones, each
+ * telegraphed in its own style (a dark-red stone core inside a light-red gravel ring).
  * Cell order is shape order, so `plus()` puts the centre first.
  */
 
@@ -28,7 +29,7 @@ import {
     tileCentre,
     type TileCoord,
 } from '../abilities/tileAreaHelpers';
-import { drawArrow, drawTileAreaTelegraph } from '../abilities/previewHelpers';
+import { drawArrow, drawTileAreaTelegraph, drawTileAreaZones } from '../abilities/previewHelpers';
 import { TELEGRAPH_STYLES, type TelegraphStyle } from '../abilities/telegraphStyles';
 import { CELL_SIZE } from '../terrain/TerrainGrid';
 import type { HitboxEngineContext, HitboxPreviewCaster } from './Hitbox';
@@ -132,6 +133,13 @@ export const tileShapes = {
     },
 };
 
+/** Part of a tile-area footprint telegraphed in its own style. */
+export interface TileAreaZone {
+    shape: readonly TileOffset[];
+    /** Overrides on the hitbox's style for this zone. */
+    style?: Partial<TelegraphStyle>;
+}
+
 export type TileAreaAnchor =
     | { kind: 'chebyshev'; maxTileOffset: number }
     | { kind: 'adjacentCardinal' };
@@ -152,6 +160,11 @@ export interface TileAreaHitboxOptions {
      * `shape` remains the fallback for `cellsAround`, which has no aim.
      */
     shapeFor?: (caster: { x: number; y: number }, aim: { x: number; y: number }) => readonly TileOffset[];
+    /**
+     * Footprint for this aim split into zones, each drawn in its own style. Takes precedence over
+     * `shapeFor`: the footprint (and `resolveCells`) is every zone's shape, in zone order.
+     */
+    zonesFor?: (caster: { x: number; y: number }, aim: { x: number; y: number }) => readonly TileAreaZone[];
 }
 
 export class TileAreaHitboxSpec extends HitboxSpec {
@@ -166,6 +179,7 @@ export class TileAreaHitboxSpec extends HitboxSpec {
     readonly gridLines: boolean;
     readonly directionArrow: boolean;
     private readonly shapeFor?: (caster: { x: number; y: number }, aim: { x: number; y: number }) => readonly TileOffset[];
+    private readonly zonesFor?: (caster: { x: number; y: number }, aim: { x: number; y: number }) => readonly TileAreaZone[];
     private readonly style: TelegraphStyle;
 
     constructor(opts: TileAreaHitboxOptions) {
@@ -180,11 +194,13 @@ export class TileAreaHitboxSpec extends HitboxSpec {
         this.gridLines = opts.gridLines ?? false;
         this.directionArrow = opts.directionArrow ?? false;
         this.shapeFor = opts.shapeFor;
+        this.zonesFor = opts.zonesFor;
         this.style = { ...TELEGRAPH_STYLES.danger, ...opts.style };
     }
 
-    /** The footprint for this aim: `shapeFor` when set, otherwise the static shape. */
+    /** The footprint for this aim: every zone (`zonesFor`), else `shapeFor`, else the static shape. */
     private shapeAt(caster: { x: number; y: number }, aim: { x: number; y: number }): readonly TileOffset[] {
+        if (this.zonesFor) return this.zonesFor(caster, aim).flatMap((zone) => zone.shape);
         return this.shapeFor?.(caster, aim) ?? this.shape;
     }
 
@@ -228,7 +244,15 @@ export class TileAreaHitboxSpec extends HitboxSpec {
         gr.clear();
         const anchor = this.resolveAnchor(caster, mouseWorld);
         if (!anchor) return [];
-        drawTileAreaTelegraph(gr, cellsAroundTile(anchor, this.shapeAt(caster, mouseWorld)), this.style, { gridLines: this.gridLines });
+        if (this.zonesFor) {
+            const zones = this.zonesFor(caster, mouseWorld).map((zone) => ({
+                cells: cellsAroundTile(anchor, zone.shape),
+                style: { ...this.style, ...zone.style },
+            }));
+            drawTileAreaZones(gr, zones, { gridLines: this.gridLines });
+        } else {
+            drawTileAreaTelegraph(gr, cellsAroundTile(anchor, this.shapeAt(caster, mouseWorld)), this.style, { gridLines: this.gridLines });
+        }
         if (this.directionArrow) {
             const from = worldToTile(caster.x, caster.y);
             drawArrow(gr, tileCentre(anchor), anchor.col - from.col, anchor.row - from.row, this.style.color);

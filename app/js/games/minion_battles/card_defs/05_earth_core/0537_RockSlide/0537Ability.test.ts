@@ -605,22 +605,88 @@ describe('Rock Slide Impact Wall', () => {
         expect(createOrMarkRock.mock.calls).toEqual([[6, 5]]);
     });
 
-    it('lays a 3x1 wall across an eastward slide, and one tile when the rock never travelled', () => {
+    it('settles only the tile each rock stops on, with or without Impact Wall', () => {
         const walled = settleEngine([EARTH_NODE_SLIDE_WALL]);
         RockSlideAbility_0537.onProjectileExpired!(walled.engine, caster, landed(6, 5, 1, 0));
-        expect(walled.createOrMarkRock.mock.calls.map(([col, row]) => `${col},${row}`).sort())
-            .toEqual(['6,4', '6,5', '6,6']);
-        expect(walled.createOrMarkRock).toHaveBeenCalledTimes(STONE_WALL_LENGTH);
+        expect(walled.createOrMarkRock.mock.calls).toEqual([[6, 5]]);
 
-        const held = settleEngine([EARTH_NODE_SLIDE_WALL]);
-        RockSlideAbility_0537.onProjectileExpired!(held.engine, caster, landed(6, 5, 0, 0));
-        expect(held.createOrMarkRock.mock.calls).toEqual([[6, 5]]);
+        const sunk = settleEngine([EARTH_NODE_SLIDE_WALL]);
+        RockSlideAbility_0537.onProjectileExpired!(sunk.engine, caster, landed(3, 4, 0, 1, true));
+        expect(sunk.createOrMarkRock.mock.calls).toEqual([[3, 4]]);
     });
 
-    it('centres the wall on the water tile the rock sinks into', () => {
-        const { engine, createOrMarkRock } = settleEngine([EARTH_NODE_SLIDE_WALL]);
-        RockSlideAbility_0537.onProjectileExpired!(engine, caster, landed(3, 4, 0, 1, true));
-        expect(createOrMarkRock.mock.calls.map(([col, row]) => `${col},${row}`).sort())
-            .toEqual(['2,4', '3,4', '4,4']);
+    describe('in a live cast', () => {
+        function walledSetup(): { engine: GameEngine; player: Unit; start: number } {
+            const engine = earthCoreRockSlideScenario.buildEngine() as GameEngine;
+            engine.getPlayerResearchNodes = (_playerId: string, treeId: string) =>
+                treeId === EARTH_TREE_ID ? [EARTH_NODE_SLIDE_WALL] : [];
+            // Impact Wall costs extra rock.
+            engine.getLocalPlayerUnit()!.getResource('rock')!.add(ROCK_SLIDE_ROCK_COST * 2);
+            for (const order of earthCoreRockSlideScenario.getInitialOrders(engine)) {
+                engine.state.orderMgr.applyOrder(order);
+            }
+            engine.stepSimulationFixedTicks(1);
+            const player = engine.getLocalPlayerUnit()!;
+            const active = player.activeAbilities.find((a) => a.abilityId === '0537');
+            expect(active).toBeTruthy();
+            return { engine, player, start: active!.startTime };
+        }
+
+        function addDummy(engine: GameEngine, id: string, x: number, y: number): Unit {
+            const dummy = createTargetDummyAtWorld(engine, x, y, { id });
+            initializeAbilityRuntimeForUnit(dummy);
+            engine.addUnit(dummy, 'initialGameSpawn');
+            return dummy;
+        }
+
+        it('holds three rocks side by side across the slide and releases them together', () => {
+            const { engine, start } = walledSetup();
+            stepToElapsed(engine, start, ROCK_SLIDE_SPAWN_TIME + 0.05);
+            const held = liveProjectiles(engine);
+            expect(held).toHaveLength(STONE_WALL_LENGTH);
+            expect(held.every((p) => p.isHeld)).toBe(true);
+            expect(held.map((p) => `${Math.floor(p.x / CELL_SIZE)},${Math.floor(p.y / CELL_SIZE)}`).sort())
+                .toEqual(['4,4', '4,5', '4,6']);
+
+            stepToElapsed(engine, start, ROCK_SLIDE_LAUNCH_TIME + 0.05);
+            const flying = liveProjectiles(engine);
+            expect(flying).toHaveLength(STONE_WALL_LENGTH);
+            for (const p of flying) {
+                expect(p.isHeld).toBe(false);
+                expect(p.velocityX).toBeGreaterThan(0);
+                expect(p.velocityY).toBe(0);
+            }
+        });
+
+        it('every rock deals the full hit, each enemy is hit once, and each rock rests where it stops', () => {
+            const { engine, start } = walledSetup();
+            const north = addDummy(engine, 'north_lane', 6 * CELL_SIZE + 20, 4 * CELL_SIZE + 20);
+            const south = addDummy(engine, 'south_lane', 6 * CELL_SIZE + 20, 6 * CELL_SIZE + 20);
+            // On the line between the centre and south lanes: both rocks overlap it.
+            const between = addDummy(engine, 'between', 5 * CELL_SIZE + 20, 6 * CELL_SIZE);
+            const hits: Array<{ targetUnitId: string; damage: number }> = [];
+            engine.eventBus.on('projectile_hit', (d) => hits.push(d as { targetUnitId: string; damage: number }));
+
+            stepToElapsed(engine, start, ROCK_SLIDE_CAST_TIME + 0.3);
+
+            const hitsOn = (id: string) => hits.filter((h) => h.targetUnitId === id);
+            for (const id of [north.id, south.id, between.id, 'target_dummy']) {
+                expect(hitsOn(id)).toHaveLength(1);
+                expect(hitsOn(id)[0]!.damage).toBe(ROCK_SLIDE_DAMAGE);
+            }
+            // The centre rock stops against the wall; the side rocks fly their full range.
+            expect(terrain(engine, ROCK_SLIDE_SCENARIO_LANDING_TILE.col, ROCK_SLIDE_SCENARIO_LANDING_TILE.row)).toBe(TerrainType.Rock);
+            const sideRest = 4 + ROCK_SLIDE_TRAVEL_TILES;
+            expect(terrain(engine, sideRest, 4)).toBe(TerrainType.Rock);
+            expect(terrain(engine, sideRest, 6)).toBe(TerrainType.Rock);
+            expect(liveProjectiles(engine)).toHaveLength(0);
+        });
+
+        it('skips a side rock whose start tile is not open ground', () => {
+            const { engine, start } = walledSetup();
+            engine.terrainManager!.grid.set(4, 4, TerrainType.Rock);
+            stepToElapsed(engine, start, ROCK_SLIDE_SPAWN_TIME + 0.05);
+            expect(liveProjectiles(engine).map((p) => Math.floor(p.y / CELL_SIZE)).sort()).toEqual([5, 6]);
+        });
     });
 });

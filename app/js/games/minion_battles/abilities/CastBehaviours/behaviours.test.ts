@@ -249,7 +249,7 @@ describe('ProjectileLaunch held state', () => {
         expect(projectile.y).toBe(origin.y);
         expect(projectile.velocityX).toBe(0);
         expect(projectile.velocityY).toBe(0);
-        expect(getPayload()).toMatchObject({ projectileId: projectile.id, dirX: 1, dirY: 0 });
+        expect(getPayload()).toMatchObject({ projectileIds: [projectile.id], dirX: 1, dirY: 0 });
     });
 
     it('stays held on a mid-window tick', () => {

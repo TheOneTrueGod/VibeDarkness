@@ -304,7 +304,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_SLIDE_WALL,
             title: 'Impact Wall',
-            description: `Rock Slide leaves a {${STONE_WALL_LENGTH}x1} stone wall where it stops, and costs {50%} more rock.`,
+            description: `Rock Slide launches {${STONE_WALL_LENGTH}} rocks side by side, each enemy hit once, and costs {50%} more rock.`,
             flavorText: 'The stone does not lie down where it lands.',
             order: 15,
             tier: EARTH_CHAPTER3_UPGRADE_TIER,

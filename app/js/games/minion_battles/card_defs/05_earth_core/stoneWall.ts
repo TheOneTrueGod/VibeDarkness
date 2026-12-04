@@ -1,6 +1,6 @@
 /**
  * A 3-long line of stone standing across an approach, plus the gravel that rings it.
- * Stone Tomb's Tomb Wall and Rock Slide's Impact Wall both place one.
+ * Stone Tomb's Tomb Wall places one.
  */
 
 import { tileCentre, wallAxisAcross, type TileCoord } from '../../abilities/tileAreaHelpers';
@@ -30,16 +30,24 @@ export function stoneWallAt(
     };
 }
 
+/** Offsets of the wall's stone and its gravel ring, relative to the anchor tile. */
+export function stoneWallOffsets(
+    from: { x: number; y: number },
+    toward: { x: number; y: number },
+): { stone: { dCol: number; dRow: number }[]; gravel: { dCol: number; dRow: number }[] } {
+    const foot = stoneWallAt(from, toward, { col: 0, row: 0 });
+    const toOffset = (cell: TileCoord) => ({ dCol: cell.col, dRow: cell.row });
+    return { stone: foot.stone.map(toOffset), gravel: foot.gravel.map(toOffset) };
+}
+
 /** Offsets of the wall (stone, then the gravel ring) for a hitbox `shapeFor`. */
 export function stoneWallShape(
     from: { x: number; y: number },
     toward: { x: number; y: number },
 ): { dCol: number; dRow: number }[] {
-    const anchor = { col: 0, row: 0 };
-    const foot = stoneWallAt(from, toward, anchor);
-    // Offsets relative to the anchor, stone first so the centre stays first.
-    const toOffset = (cell: TileCoord) => ({ dCol: cell.col - anchor.col, dRow: cell.row - anchor.row });
-    return [...foot.stone.map(toOffset), ...foot.gravel.map(toOffset)];
+    // Stone first so the centre stays first.
+    const { stone, gravel } = stoneWallOffsets(from, toward);
+    return [...stone, ...gravel];
 }
 
 /** World point at the centre of a wall's anchor, for aiming the axis. */

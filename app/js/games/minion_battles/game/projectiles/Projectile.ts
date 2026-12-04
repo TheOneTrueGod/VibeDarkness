@@ -327,6 +327,20 @@ export class Projectile extends GameObject {
     /** Unit IDs that got a knockback-only hit this flight (overflow `knockbackOnly`). Serialized like `hitUnitIds`. */
     readonly knockbackOnlyUnitIds: Set<string> = new Set();
 
+    /**
+     * Projectiles sharing a hit group (e.g. the parallel lanes of one launch) strike each unit once
+     * between them: a contact by one is copied into every live sibling's `groupHitUnitIds`.
+     * Serialized when set.
+     */
+    hitGroupId?: string;
+
+    /**
+     * Units a sibling in this projectile's hit group already struck (damage or knockback-only).
+     * Skipped like `hitUnitIds`, but does not count against this projectile's damaging-hit budget.
+     * Serialized like `hitUnitIds`.
+     */
+    readonly groupHitUnitIds: Set<string> = new Set();
+
     /** When set, erases matching ground/air effects from tiles along the flight path. Serialized. */
     clearsTerrainEffects?: ProjectileTerrainClear;
 
@@ -906,7 +920,7 @@ export class Projectile extends GameObject {
             for (const unit of units) {
                 if (!unit.isAlive() || unit.isUntargetable()) continue;
                 if (!canHit(this.hitRule, this.sourceTeamId, unit)) continue;
-                if (this.hitUnitIds.has(unit.id) || this.knockbackOnlyUnitIds.has(unit.id)) continue;
+                if (this.hasStruck(unit.id)) continue;
                 const relX = unit.x - this.frameStartX;
                 const relY = unit.y - this.frameStartY;
                 const along = relX * dirX + relY * dirY;
@@ -920,7 +934,7 @@ export class Projectile extends GameObject {
             for (const unit of units) {
                 if (!unit.isAlive() || unit.isUntargetable()) continue;
                 if (!canHit(this.hitRule, this.sourceTeamId, unit)) continue;
-                if (this.hitUnitIds.has(unit.id) || this.knockbackOnlyUnitIds.has(unit.id)) continue;
+                if (this.hasStruck(unit.id)) continue;
                 const dx = unit.x - this.x;
                 const dy = unit.y - this.y;
                 const dist = Math.sqrt(dx * dx + dy * dy);
@@ -942,6 +956,7 @@ export class Projectile extends GameObject {
             for (const { unit } of candidates.slice(toHit.length)) {
                 if (unit.hasIFrames(gameTime)) continue;
                 this.knockbackOnlyUnitIds.add(unit.id);
+                this.shareHitWithGroup(unit.id, engine);
                 this.applyHitKnockback(unit, engine);
                 this.applyStrikeContactPauses(unit, gameTime, engine);
             }
@@ -1010,6 +1025,7 @@ export class Projectile extends GameObject {
             });
 
             this.hitUnitIds.add(unit.id);
+            this.shareHitWithGroup(unit.id, engine);
             lastHit = unit;
         }
 
@@ -1027,6 +1043,20 @@ export class Projectile extends GameObject {
         }
 
         return lastHit;
+    }
+
+    /** True when this projectile, or a sibling in its hit group, already struck `unitId`. */
+    private hasStruck(unitId: string): boolean {
+        return this.hitUnitIds.has(unitId) || this.knockbackOnlyUnitIds.has(unitId) || this.groupHitUnitIds.has(unitId);
+    }
+
+    /** Tells every live projectile in this one's hit group that `unitId` has been struck. */
+    private shareHitWithGroup(unitId: string, engine: unknown): void {
+        if (!this.hitGroupId) return;
+        const projectiles = (engine as { projectiles?: readonly Projectile[] } | undefined)?.projectiles ?? [];
+        for (const other of projectiles) {
+            if (other !== this && other.active && other.hitGroupId === this.hitGroupId) other.groupHitUnitIds.add(unitId);
+        }
     }
 
     /**
@@ -1174,6 +1204,7 @@ export class Projectile extends GameObject {
                 : this.nextBuffSeq > 0 ? { nextBuffSeq: this.nextBuffSeq } : {}),
             hitUnitIds: [...this.hitUnitIds],
             knockbackOnlyUnitIds: [...this.knockbackOnlyUnitIds],
+            ...(this.hitGroupId ? { hitGroupId: this.hitGroupId, groupHitUnitIds: [...this.groupHitUnitIds] } : {}),
             ...(this.clearsTerrainEffects
                 ? {
                     clearsTerrainEffects: cloneTerrainClear(this.clearsTerrainEffects),
@@ -1227,6 +1258,8 @@ export class Projectile extends GameObject {
         proj.nextBuffSeq = (data.nextBuffSeq as number | undefined) ?? 0;
         for (const id of (data.hitUnitIds as string[] | undefined) ?? []) proj.hitUnitIds.add(id);
         for (const id of (data.knockbackOnlyUnitIds as string[] | undefined) ?? []) proj.knockbackOnlyUnitIds.add(id);
+        if (typeof data.hitGroupId === 'string') proj.hitGroupId = data.hitGroupId;
+        for (const id of (data.groupHitUnitIds as string[] | undefined) ?? []) proj.groupHitUnitIds.add(id);
         for (const key of (data.clearedTerrainCells as string[] | undefined) ?? []) proj.clearedTerrainCells.add(key);
         proj.active = data.active as boolean;
         proj.distanceTraveled = data.distanceTraveled as number;

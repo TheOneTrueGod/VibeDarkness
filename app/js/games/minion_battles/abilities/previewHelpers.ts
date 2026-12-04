@@ -74,6 +74,24 @@ export function drawTileAreaTelegraph(
     }
 }
 
+/** A group of cells drawn in one telegraph style (one zone of a multi-zone tile area). */
+export interface TileAreaZoneCells {
+    cells: readonly TileCoord[];
+    style: TelegraphStyle;
+}
+
+/**
+ * Draws each zone with {@link drawTileAreaTelegraph} in its own style. Zones draw last to first, so
+ * the first zone (the core) sits on top and its outline wins on a shared border.
+ */
+export function drawTileAreaZones(
+    gr: IAbilityPreviewGraphics,
+    zones: readonly TileAreaZoneCells[],
+    opts?: { gridLines?: boolean },
+): void {
+    for (let i = zones.length - 1; i >= 0; i--) drawTileAreaTelegraph(gr, zones[i]!.cells, zones[i]!.style, opts);
+}
+
 /**
  * Filled arrow centred on `center` (world px) pointing along the unit direction (dirCol, dirRow).
  * Used by direction picks to show where a slide or punch will go.

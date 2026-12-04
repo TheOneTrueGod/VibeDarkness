@@ -43,7 +43,7 @@ import { type CardDef } from '../../types';
 import { tileAreaHitbox, tileShapes } from '../../../hitboxes/TileAreaHitboxSpec';
 import { getUnitsInTiles, tileCentre, type TileCoord } from '../../../abilities/tileAreaHelpers';
 import { SPELL_CIRCLE_STYLE_EARTH } from '../../../game/spellCircles/spellCircles';
-import { drawTileAreaTelegraph } from '../../../abilities/previewHelpers';
+import { drawTileAreaTelegraph, drawTileAreaZones } from '../../../abilities/previewHelpers';
 import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { TERRAIN_CLEARS, clearTerrainEffects } from '../../../game/terrainEffects/terrainClearing';
@@ -73,7 +73,7 @@ import { getCastElapsedAt } from '../../../game/time/actorClock';
 import { getCastHitIds, recordCastHits } from '../../../abilities/castHitMemory';
 import { hasResearchNode } from '../../../abilities/abilityModifierHelpers';
 import { EARTH_NODE_TOMB_WALL, EARTH_TREE_ID } from '../../../../../researchTrees/trees/earth';
-import { stoneWallAt, stoneWallShape, wallAimPoint } from '../stoneWall';
+import { stoneWallAt, stoneWallOffsets, wallAimPoint } from '../stoneWall';
 
 const ABILITY_ID = '0530';
 const TOMB_LABEL = 'Tomb location';
@@ -90,11 +90,20 @@ const STONE_TOMB_HITBOX = tileAreaHitbox({
     style: TELEGRAPH_STYLES.danger,
 });
 
-/** Tomb Wall: the same anchor, but a 3x1 stone line across the caster's front, gravel around it. */
+/**
+ * Tomb Wall: the same anchor, but a 3x1 stone line across the caster's front, gravel around it.
+ * The stone is telegraphed in dark red and the gravel in light red.
+ */
 const STONE_TOMB_WALL_HITBOX = tileAreaHitbox({
     anchor: { kind: 'chebyshev', maxTileOffset: STONE_TOMB_MAX_TILE_OFFSET },
     shape: tileShapes.plus(),
-    shapeFor: (caster, aim) => stoneWallShape(caster, aim),
+    zonesFor: (caster, aim) => {
+        const { stone, gravel } = stoneWallOffsets(caster, aim);
+        return [
+            { shape: stone, style: TELEGRAPH_STYLES.dangerCore },
+            { shape: gravel, style: TELEGRAPH_STYLES.dangerOuter },
+        ];
+    },
     castRange: STONE_TOMB_CAST_RANGE,
     style: TELEGRAPH_STYLES.danger,
 });
@@ -424,7 +433,14 @@ export const StoneTomb: AbilityStatic = defineAbility({
         const walled = (activeAbility.castPayload as { tombWall?: boolean } | undefined)?.tombWall === true;
         const foot = tombFootprint(caster, aim, walled);
         if (!foot) return;
-        drawTileAreaTelegraph(gr, [...foot.stone, ...foot.gravel], TELEGRAPH_STYLES.danger);
+        if (walled) {
+            drawTileAreaZones(gr, [
+                { cells: foot.stone, style: TELEGRAPH_STYLES.dangerCore },
+                { cells: foot.gravel, style: TELEGRAPH_STYLES.dangerOuter },
+            ]);
+        } else {
+            drawTileAreaTelegraph(gr, [...foot.stone, ...foot.gravel], TELEGRAPH_STYLES.danger);
+        }
     },
 });
 

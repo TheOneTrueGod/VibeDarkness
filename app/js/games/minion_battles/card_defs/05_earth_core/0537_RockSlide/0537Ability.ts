@@ -2,8 +2,10 @@
  * Rock Slide — Earth Core ground ability. The caster rips a rock tile out of the ground within two
  * tiles, picks one of the four tiles next to them, and punches the rock down that line as a fast
  * projectile that damages the first five enemies, knocks every enemy it touches off to the side,
- * and comes to rest as a new rock tile. Impact Wall (research) lays that rest as a 3x1 stone line
- * across the travel direction. Each cast costs `ROCK_SLIDE_ROCK_COST` rock.
+ * and comes to rest as a new rock tile. Impact Wall (research) punches three rocks side by side
+ * (the picked tile and the two beside it, across the slide). Each has the full effect, but the volley
+ * strikes each unit once between them, and each comes to rest as its own rock tile. A side rock whose
+ * start tile is not spawnable is skipped. Each cast costs `ROCK_SLIDE_ROCK_COST` rock.
  *
  * Timeline (seconds):
  *   0.00        pick the rock (interactive select; the shake starts on the windup)
@@ -39,6 +41,7 @@ import type { Projectile } from '../../../game/projectiles/Projectile';
 import type { TerrainManager } from '../../../terrain/TerrainManager';
 import { type CardDef } from '../../types';
 import { tileCentre, worldToTile, type TileCoord } from '../../../abilities/tileAreaHelpers';
+import { parallelLaneOrigins } from '../../../abilities/CastBehaviours/ProjectileLaunchBehaviour';
 import { drawArrow, drawTileAreaTelegraph } from '../../../abilities/previewHelpers';
 import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
@@ -67,9 +70,11 @@ import {
 import {
     ROCK_PICK_HITBOX,
     DIRECTION_PICK_HITBOX,
+    DIRECTION_PICK_WALL_HITBOX,
     resolveRockTile,
     resolveSlideDirection,
     isSlideSpawnTile,
+    slideLaneTiles,
 } from './rockSlideHelpers';
 import {
     spawnRockSlideInwardChips,
@@ -81,7 +86,6 @@ import { getCastElapsedAt } from '../../../game/time/actorClock';
 import { hasResearchNode } from '../../../abilities/abilityModifierHelpers';
 import { EARTH_NODE_SLIDE_WALL, EARTH_TREE_ID } from '../../../../../researchTrees/trees/earth';
 import { STONE_WALL_LENGTH } from '../earthCoreConstants';
-import { stoneWallAt } from '../stoneWall';
 
 const ABILITY_ID = '0537';
 const ROCK_LABEL = 'Rock';
@@ -131,34 +135,33 @@ function pickPosition(active: ActiveAbility, label: string, index: number): Poin
     return pixelOf(active.targetsByLabel?.[label] ?? active.targets[index]);
 }
 
-/**
- * Rock settling into the tile under a point, used when a held projectile is cancelled or lands.
- * A projectile stopped by a wall rests on the last free point before it, so this is the tile in
- * front of the wall. The settle effect is centred on that tile, not on the wall face.
- */
+/** Impact Wall: three rocks side by side instead of one. */
 function slideIsWall(engine: AbilityEngineContext | undefined, caster: Unit | undefined): boolean {
     return hasResearchNode(engine, caster, EARTH_TREE_ID, EARTH_NODE_SLIDE_WALL);
 }
 
 /**
- * Where the rock comes to rest. Impact Wall lays a 3x1 line across the travel direction;
- * with no travel (a held rock that never aimed) it is still the one tile.
+ * Rock settling into the tile under a point, used when a held projectile is cancelled or lands.
+ * A projectile stopped by a wall rests on the last free point before it, so this is the tile in
+ * front of the wall. The settle effect is centred on that tile, not on the wall face.
+ * Each rock of an Impact Wall volley settles its own tile.
  */
-function settleRockAt(
-    engine: AbilityEngineContext,
-    caster: Unit,
-    x: number,
-    y: number,
-    travel: Point | null,
-): void {
+function settleRockAt(engine: AbilityEngineContext, x: number, y: number): void {
     const tile = worldToTile(x, y);
-    const moving = travel !== null && (travel.x !== 0 || travel.y !== 0);
-    const tiles = slideIsWall(engine, caster) && moving
-        ? stoneWallAt({ x: tileCentre(tile).x - travel.x, y: tileCentre(tile).y - travel.y }, tileCentre(tile), tile).stone
-        : [tile];
-    for (const cell of tiles) engine.terrainManager?.createOrMarkRock(cell.col, cell.row);
+    engine.terrainManager?.createOrMarkRock(tile.col, tile.row);
     const centre = tileCentre(tile);
     spawnRockSlideSettle(engine, centre.x, centre.y);
+}
+
+/**
+ * Launch lanes: the picked tile, and with Impact Wall the tiles beside it across the slide. A side
+ * lane whose tile is not spawnable (rock, wall, water...) does not fire.
+ */
+function slideLanes(ctx: CastBehaviourSetupContext, origin: Point, dir: Point): Point[] {
+    if (!slideIsWall(ctx.engine, ctx.caster)) return [origin];
+    const tm = ctx.engine.terrainManager;
+    const [centre, ...sides] = parallelLaneOrigins(origin, dir, STONE_WALL_LENGTH, CELL_SIZE);
+    return [centre!, ...sides.filter((p) => tm != null && isSlideSpawnTile(tm, worldToTile(p.x, p.y)))];
 }
 
 /** Step 2: the picked rock becomes rubble at the end of the windup (it banks no rock: the cast costs rock). */
@@ -197,17 +200,9 @@ function rockLaunch(): ProjectileLaunchBehaviour {
             const dir = directionOf(ctx.caster, ctx.target);
             return dir ? { x: dir.dirCol, y: dir.dirRow } : null;
         })
+        .withLanes(slideLanes)
         .withHold({
-            onCancelled: (ctx, projectile) => {
-                const dir = directionOf(ctx.caster, ctx.target);
-                settleRockAt(
-                    ctx.engine,
-                    ctx.caster,
-                    projectile.x,
-                    projectile.y,
-                    dir ? { x: dir.dirCol, y: dir.dirRow } : null,
-                );
-            },
+            onCancelled: (ctx, projectile) => settleRockAt(ctx.engine, projectile.x, projectile.y),
         });
 }
 
@@ -362,24 +357,39 @@ export const RockSlideAbility_0537: AbilityStatic = defineAbility({
         return { minRange: 0, maxRange: ROCK_SLIDE_CAST_RANGE };
     },
 
-    getTooltipText(gameState): string[] {
-        const walled = slideIsWall(gameState as AbilityEngineContext | undefined, undefined);
-        const line = `Rip up a nearby rocky surface and launch it, dealing {${ROCK_SLIDE_DAMAGE}} damage to each enemy in the way`;
-        if (!walled) return [line];
-        return [line, `Where it stops, it stands as a {${STONE_WALL_LENGTH}x1} wall of stone`];
+    getAbilityTimings(caster, gameState) {
+        if (!slideIsWall(gameState as AbilityEngineContext | undefined, caster)) return TIMINGS;
+        // Impact Wall: the direction pick telegraphs all three lanes.
+        return TIMINGS.map((interval) => interval.id === 'pickDirection' && interval.targetDef?.kind === 'select'
+            ? { ...interval, targetDef: { ...interval.targetDef, hitbox: DIRECTION_PICK_WALL_HITBOX } }
+            : interval);
     },
 
-    onProjectileExpired(engine: unknown, caster: Unit, projectile: Projectile): void {
+    beginActiveCast(engine, caster, _targets, active) {
+        active.castPayload = { slideWall: slideIsWall(engine as AbilityEngineContext, caster) };
+    },
+
+    getTooltipText(gameState): string[] {
+        const walled = slideIsWall(gameState as AbilityEngineContext | undefined, undefined);
+        if (!walled) {
+            return [`Rip up a nearby rocky surface and launch it, dealing {${ROCK_SLIDE_DAMAGE}} damage to each enemy in the way`];
+        }
+        return [
+            `Rip up a nearby rocky surface and launch {${STONE_WALL_LENGTH}} rocks side by side, dealing {${ROCK_SLIDE_DAMAGE}} damage to each enemy in the way`,
+            'Each enemy is hit once',
+        ];
+    },
+
+    onProjectileExpired(engine: unknown, _caster: Unit, projectile: Projectile): void {
         const eng = engine as AbilityEngineContext;
-        const travel = { x: projectile.velocityX, y: projectile.velocityY };
         const hit = projectile.stoppedAtTerrain;
         if (hit && WATER_TERRAIN_TYPES.includes(hit.terrainType)) {
-            // Reached water: the rock sinks into that tile (and, with Impact Wall, the tiles beside it).
-            settleRockAt(eng, caster, tileCentre(hit).x, tileCentre(hit).y, travel);
+            // Reached water: the rock sinks into that tile.
+            settleRockAt(eng, tileCentre(hit).x, tileCentre(hit).y);
             return;
         }
         // Hit a wall or ran out of range: the rock comes to rest on the tile it stopped over.
-        settleRockAt(eng, caster, projectile.x, projectile.y, travel);
+        settleRockAt(eng, projectile.x, projectile.y);
     },
 
     /** Keeps the picks visible after they are made: the rock tile until it is destroyed, the arrow until launch. */
@@ -401,7 +411,8 @@ export const RockSlideAbility_0537: AbilityStatic = defineAbility({
             const aimPos = pickPosition(active, DIRECTION_LABEL, DIRECTION_TARGET_INDEX);
             const dir = aimPos ? resolveSlideDirection(caster, aimPos) : null;
             if (dir) {
-                drawTileAreaTelegraph(gr, [dir.tile], TELEGRAPH_STYLES.danger);
+                const walled = (active.castPayload as { slideWall?: boolean } | undefined)?.slideWall === true;
+                drawTileAreaTelegraph(gr, slideLaneTiles(dir, walled), TELEGRAPH_STYLES.danger);
                 drawArrow(gr, tileCentre(dir.tile), dir.dirCol, dir.dirRow, TELEGRAPH_STYLES.danger.color);
             }
         }

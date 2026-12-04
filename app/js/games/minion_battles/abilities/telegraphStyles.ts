@@ -15,11 +15,17 @@ export interface TelegraphStyle {
 
 export const TELEGRAPH_STYLES: {
     readonly danger: TelegraphStyle;
+    readonly dangerCore: TelegraphStyle;
+    readonly dangerOuter: TelegraphStyle;
     readonly earth: TelegraphStyle;
     readonly invalid: TelegraphStyle;
 } = {
     /** Red telegraph used by Stone Tomb and Rock Slide. */
     danger: { color: 0xff2a2a, lineWidth: 2, fillAlpha: 0.12, strokeAlpha: 0.9 },
+    /** Darker red for the hardest-hitting zone of a two-zone telegraph (e.g. Tomb Wall's stone). */
+    dangerCore: { color: 0xb00e0e, lineWidth: 2, fillAlpha: 0.3, strokeAlpha: 0.95 },
+    /** Lighter red for the weaker outer zone of a two-zone telegraph (e.g. Tomb Wall's gravel). */
+    dangerOuter: { color: 0xff8a8a, lineWidth: 2, fillAlpha: 0.1, strokeAlpha: 0.75 },
     /** Amber telegraph used by Gather Stone. */
     earth: { color: getThemeById('earth').primaryNum, lineWidth: 2, fillAlpha: 0.14, strokeAlpha: 0.6 },
     /** Grey preview for a pick the ability would reject (`validatePick` false). */

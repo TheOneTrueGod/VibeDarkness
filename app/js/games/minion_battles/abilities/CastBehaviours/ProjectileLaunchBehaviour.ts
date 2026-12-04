@@ -59,6 +59,9 @@ interface CurvedFlight {
 
 /** Plain JSON so it survives cast snapshots. Only written when the launch is held. */
 interface ProjectileLaunchPayload {
+    /** Every held lane, centre lane first. */
+    projectileIds?: string[];
+    /** Snapshots from before lanes held a single projectile here. */
     projectileId?: string;
     /** Unit direction the projectile is released along. */
     dirX?: number;
@@ -81,6 +84,28 @@ function resolveLaunchTarget(ctx: CastBehaviourSetupContext): { x: number; y: nu
 
 function findProjectile(engine: AbilityEngineContext, id: string): Projectile | undefined {
     return engine.projectiles?.find((p) => p.id === id);
+}
+
+function heldIdsOf(payload: ProjectileLaunchPayload | undefined): string[] {
+    if (payload?.projectileIds) return payload.projectileIds;
+    return payload?.projectileId ? [payload.projectileId] : [];
+}
+
+/**
+ * Lane origins for {@link ProjectileLaunchBehaviour.withLanes}: `count` points in a line through
+ * `origin`, `spacing` px apart, across the unit direction `dir`. The centre lane comes first, then
+ * alternating sides (left of travel first).
+ */
+export function parallelLaneOrigins(origin: Point, dir: Point, count: number, spacing: number): Point[] {
+    const len = Math.hypot(dir.x, dir.y) || 1;
+    const perpX = -dir.y / len;
+    const perpY = dir.x / len;
+    const out: Point[] = [{ x: origin.x, y: origin.y }];
+    for (let i = 1; out.length < count; i++) {
+        out.push({ x: origin.x - perpX * spacing * i, y: origin.y - perpY * spacing * i });
+        if (out.length < count) out.push({ x: origin.x + perpX * spacing * i, y: origin.y + perpY * spacing * i });
+    }
+    return out;
 }
 
 /**
@@ -126,6 +151,7 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
     private hold: { onCancelled?: (ctx: CastBehaviourInterruptContext, projectile: Projectile) => void } | null = null;
     private curve: CurveToAimOptions | null = null;
     private station: ProjectileStation | null = null;
+    private lanesFn: ((ctx: CastBehaviourSetupContext, origin: Point, dir: Point) => Point[]) | null = null;
 
     withSpeed(speed: number): this {
         this.speed = speed;
@@ -368,6 +394,19 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
     }
 
     /**
+     * Fires one projectile per lane origin `fn` returns, all flying parallel along the launch
+     * direction with the same stats (each keeps its own hit budget). When more than one lane fires
+     * they share a hit group, so the volley strikes each unit at most once. `fn` receives the
+     * launch's origin and unit direction; return `[origin]` for a single shot, and leave out lanes
+     * that should not fire (e.g. inside a wall). {@link parallelLaneOrigins} builds a side-by-side line.
+     * Held launches hold and release every lane together. Not supported with `withEmergeFrom`.
+     */
+    withLanes(fn: (ctx: CastBehaviourSetupContext, origin: Point, dir: Point) => Point[]): this {
+        this.lanesFn = fn;
+        return this;
+    }
+
+    /**
      * Launches one projectile out of each unit `select` returns (in that order) instead of one from
      * the caster. Each starts at its host and flies host -> launch target, clamped to `maxRange` from
      * the host. The host is pre-marked in `hitUnitIds`, so the flight never hits the unit it emerged
@@ -467,18 +506,24 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
         }
 
         const held = this.hold !== null;
-        const projectile = this.createProjectile(ctx, origin, {
-            // A held projectile sits still until released; its direction is kept in the payload.
-            velocityX: held ? 0 : dirX * this.speed,
-            velocityY: held ? 0 : dirY * this.speed,
-            travelDistance,
-            held,
-            turnRate,
-        });
-        // The engine assigns the projectile's id when it is added, so the payload must be written after that.
-        engine.addProjectile(projectile);
-        if (held) {
-            const payload: ProjectileLaunchPayload = { projectileId: projectile.id, dirX, dirY };
+        const origins = this.lanesFn ? this.lanesFn(ctx, origin, { x: dirX, y: dirY }) : [origin];
+        const launched: Projectile[] = [];
+        for (const laneOrigin of origins) {
+            const projectile = this.createProjectile(ctx, laneOrigin, {
+                // A held projectile sits still until released; its direction is kept in the payload.
+                velocityX: held ? 0 : dirX * this.speed,
+                velocityY: held ? 0 : dirY * this.speed,
+                travelDistance,
+                held,
+                turnRate,
+            });
+            engine.addProjectile(projectile);
+            launched.push(projectile);
+        }
+        // The engine assigns ids on add; the volley's hit group is the centre lane's id.
+        if (launched.length > 1) for (const p of launched) p.hitGroupId = launched[0]!.id;
+        if (held && launched.length > 0) {
+            const payload: ProjectileLaunchPayload = { projectileIds: launched.map((p) => p.id), dirX, dirY };
             ctx.setBehaviourPayload(payload);
         }
     }
@@ -527,20 +572,22 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
     onTick(ctx: CastBehaviourTickContext): void {
         if (!this.hold || !ctx.isLastTick) return;
         const payload = ctx.behaviourPayload as ProjectileLaunchPayload | undefined;
-        if (!payload?.projectileId || payload.dirX == null || payload.dirY == null) return;
-        const projectile = findProjectile(ctx.engine, payload.projectileId);
-        if (!projectile?.isHeld) return;
-        projectile.release(payload.dirX * this.speed, payload.dirY * this.speed);
+        if (!payload || payload.dirX == null || payload.dirY == null) return;
+        for (const id of heldIdsOf(payload)) {
+            const projectile = findProjectile(ctx.engine, id);
+            if (projectile?.isHeld) projectile.release(payload.dirX * this.speed, payload.dirY * this.speed);
+        }
     }
 
-    /** Cancels a still-held projectile, then runs the hold's `onCancelled`. No-op once released. */
+    /** Cancels each still-held lane, then runs the hold's `onCancelled` for it. No-op once released. */
     onInterrupt(ctx: CastBehaviourInterruptContext): void {
         if (!this.hold) return;
         const payload = ctx.behaviourPayload as ProjectileLaunchPayload | undefined;
-        if (!payload?.projectileId) return;
-        const projectile = findProjectile(ctx.engine, payload.projectileId);
-        if (!projectile?.isHeld) return;
-        projectile.cancelHeld();
-        this.hold.onCancelled?.(ctx, projectile);
+        for (const id of heldIdsOf(payload)) {
+            const projectile = findProjectile(ctx.engine, id);
+            if (!projectile?.isHeld) continue;
+            projectile.cancelHeld();
+            this.hold.onCancelled?.(ctx, projectile);
+        }
     }
 }

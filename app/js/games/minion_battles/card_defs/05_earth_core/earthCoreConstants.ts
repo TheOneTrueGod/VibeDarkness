@@ -149,7 +149,7 @@ export const STONE_TOMB_ROCK_COST = 2; // playtest: was 3
 /** Tomb Wall: extra rock, half the base cost. */
 export const STONE_TOMB_WALL_ROCK_COST_FLAT = STONE_TOMB_ROCK_COST / 2;
 
-/** Tiles of stone in a Tomb Wall or Impact Wall (a line across the caster's front). */
+/** Tiles of stone in a Tomb Wall (a line across the caster's front), and rocks in an Impact Wall volley. */
 export const STONE_WALL_LENGTH = 3;
 
 // ---------------------------------------------------------------------------
