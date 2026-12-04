@@ -162,7 +162,7 @@ export class TowBehaviour implements CastBehaviour {
                 null,
             );
             if (Math.hypot(vector.x, vector.y) <= TOW_MIN_STEP_PX) continue;
-            applyNudgeToUnit(unit, vector, FIXED_DT);
+            applyNudgeToUnit(unit, vector, FIXED_DT, ctx.engine.gameTime);
         }
     }
 

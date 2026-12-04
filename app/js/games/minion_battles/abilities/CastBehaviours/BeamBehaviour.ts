@@ -242,7 +242,7 @@ export class BeamBehaviour implements CastBehaviour {
                 attackType: 'melee',
             });
             const push = outcome.hit ? (this.config.pushPx ?? 0) : (this.config.pushOnBlockPx ?? 0);
-            if (push > 0 && unit.isAlive()) applyNudgeToUnit(unit, { x: dir.x * push, y: dir.y * push }, pushSec);
+            if (push > 0 && unit.isAlive()) applyNudgeToUnit(unit, { x: dir.x * push, y: dir.y * push }, pushSec, ctx.engine.gameTime);
             this.config.onHit?.(ctx, unit, outcome);
         }
         this.chipRock(ctx, rays);

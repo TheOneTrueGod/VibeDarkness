@@ -162,6 +162,7 @@ export function applyDamageToUnitDetailed(
         sourceUnitId,
         incomingDamage: amount,
         hpDamage: actual,
+        hpBefore,
         armourRemoved: armourDamage.armourRemoved,
         shieldAbsorbed: shieldDamage.shieldAbsorbed,
         ...(resisted > 0 ? { resisted } : {}),

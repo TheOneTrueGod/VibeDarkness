@@ -72,6 +72,8 @@ export function clearTerrainEffects(
     target: TileCoord[] | TerrainEffectArea,
     spec: TerrainClearSpec,
     source?: TerrainClearSource,
+    /** Extra per-record condition on top of `spec` (for filters that need live objects). */
+    where?: (record: TerrainEffectRecord) => boolean,
 ): ClearedTerrainEffect[] {
     // Nest under the caller's active scope (e.g. engine.projectiles); otherwise under the engine root.
     const path = tickPerformanceTracker.isInScope() ? [PERF_TERRAIN_CLEAR] : [PERF_ENGINE, PERF_TERRAIN_CLEAR];
@@ -79,7 +81,7 @@ export function clearTerrainEffects(
         path,
         () => {
             const cells = Array.isArray(target) ? target : rasterizeArea(target);
-            const cleared = ctx.terrainLayers.clearCells(cells, (record) => matchesClearSpec(record, spec));
+            const cleared = ctx.terrainLayers.clearCells(cells, (record) => matchesClearSpec(record, spec) && (where?.(record) ?? true));
             if (cleared.length > 0) {
                 ctx.eventBus.emit('terrain_effects_cleared', { cleared, source });
             }

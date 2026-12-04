@@ -382,7 +382,7 @@ function applyEffect(effect: AbilityEffect, context: AbilityEventRuntimeContext)
                 context.engine.terrainManager?.grid ?? null,
             );
             if (Math.hypot(clamped.x, clamped.y) < 0.01) return;
-            applyNudgeToUnit(target, clamped, effect.duration ?? 0.12);
+            applyNudgeToUnit(target, clamped, effect.duration ?? 0.12, context.engine.gameTime);
             return;
         }
         case 'applyKnockbackToAllTargets': {

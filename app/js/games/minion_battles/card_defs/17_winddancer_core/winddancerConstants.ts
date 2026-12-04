@@ -91,6 +91,8 @@ export const SWIFT_DASH_MAX_USES = 2;
 export const SWIFT_DASH_DISTANCE = 140;
 export const SWIFT_DASH_DURATION = 0.4;
 export const SWIFT_DASH_COLLISION_STEP = 4;
+/** Swift Dash blows away hostile terrain effects this far ahead of the caster, in body lengths. */
+export const SWIFT_DASH_CLEAR_AHEAD_BODY_LENGTHS = 1;
 /** The dash's wings: length along the dash (centred on the caster) and width out from its edge, in body lengths. */
 export const SWIFT_DASH_WING_LENGTH_BODY_LENGTHS = 2;
 export const SWIFT_DASH_WING_WIDTH_BODY_LENGTHS = 1;

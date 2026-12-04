@@ -100,7 +100,7 @@ export class DashWingsBehaviour implements CastBehaviour {
         for (const unit of inWings) {
             const vector = clampNudgeVectorToTerrain(unit, { x: headingX * slide, y: headingY * slide }, terrainManager, null);
             if (Math.hypot(vector.x, vector.y) <= MIN_SLIDE_PX) continue;
-            applyNudgeToUnit(unit, vector, FIXED_DT);
+            applyNudgeToUnit(unit, vector, FIXED_DT, ctx.engine.gameTime);
         }
     }
 }

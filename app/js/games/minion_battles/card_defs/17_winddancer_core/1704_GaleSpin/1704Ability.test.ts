@@ -127,6 +127,33 @@ describe('GaleSpinAbility_1704 definition', () => {
 });
 
 describe('GaleSpinAbility_1704 in a battle', () => {
+    it('destroys effects hostile to the caster within reach, leaving friendly and distant ones', () => {
+        const { engine, player } = buildSpinEngine();
+        const place = (effectType: string, layer: 'ground' | 'air', col: number, row: number, teamId: TeamId) =>
+            engine.terrainLayers.add({
+                id: `${effectType}_${col}_${row}`,
+                layer,
+                effectType,
+                placedAtGameTime: 0,
+                teamId,
+                area: { type: 'cell', col, row },
+                params: {},
+            });
+        place('dark_thorn', 'ground', 5, 4, 'enemy');
+        place('miasma', 'air', 4, 5, 'enemy');
+        place('miasma', 'air', 4, 4, 'player');
+        place('bramble_slow', 'ground', 5, 5, 'player');
+        place('dark_thorn', 'ground', 9, 5, 'enemy');
+        cast(engine, player);
+        stepUntilCast(engine, player, GALE_SPIN_SPIN_AT + 0.1);
+
+        expect(engine.terrainLayers.getEffectAt('ground', 5, 4)).toBeFalsy();
+        expect(engine.terrainLayers.getEffectAt('air', 4, 5)).toBeFalsy();
+        expect(engine.terrainLayers.getEffectAt('air', 4, 4)?.effectType).toBe('miasma');
+        expect(engine.terrainLayers.getEffectAt('ground', 5, 5)?.effectType).toBe('bramble_slow');
+        expect(engine.terrainLayers.getEffectAt('ground', 9, 5)?.effectType).toBe('dark_thorn');
+    });
+
     it('first turn hits every enemy in reach once, spins them clockwise around the caster and stuns them, leaving a far enemy alone', () => {
         const { engine, player, ring, far } = buildSpinEngine();
         const start = new Map(Object.entries(ring).map(([id, u]) => [id, { x: u.x, y: u.y, hp: u.hp }]));

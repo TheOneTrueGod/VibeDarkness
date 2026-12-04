@@ -563,8 +563,8 @@ export class Unit extends GameObject {
     }
 
     /** Apply a non-interrupting nudge displacement (no CC gate, no path clear, no ability interrupt). */
-    applyNudge(vector: { x: number; y: number }, durationSeconds: number): void {
-        applyNudgeToUnit(this, vector, durationSeconds);
+    applyNudge(vector: { x: number; y: number }, durationSeconds: number, gameTime: number): boolean {
+        return applyNudgeToUnit(this, vector, durationSeconds, gameTime);
     }
 
     /** Whether the unit is currently being knocked back (cannot move or act). */

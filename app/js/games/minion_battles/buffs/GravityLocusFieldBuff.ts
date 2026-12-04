@@ -225,11 +225,13 @@ export class GravityLocusFieldBuff extends Buff {
             );
             if (Math.hypot(clamped.x, clamped.y) < 0.5) continue;
 
-            applyNudgeToUnit(
+            const nudged = applyNudgeToUnit(
                 target,
                 clamped,
                 GRAVITY_LOCUS_NUDGE_DURATION,
+                engine.gameTime,
             );
+            if (!nudged) continue;
 
             const angle = Math.atan2(clamped.y, clamped.x);
             engine.addEffect(new Effect({

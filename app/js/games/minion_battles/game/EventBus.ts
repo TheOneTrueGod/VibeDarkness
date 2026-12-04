@@ -120,6 +120,8 @@ export interface DamageTakenEvent {
     incomingDamage?: number;
     /** HP damage applied after armour absorption. */
     hpDamage?: number;
+    /** Unit hp just before this instance; damage numbers show the change in rounded hp from here. */
+    hpBefore?: number;
     /** Armour removed by this damage instance. */
     armourRemoved?: number;
     /** Shield-buff hp absorbed by this damage instance (consumed before armour). */

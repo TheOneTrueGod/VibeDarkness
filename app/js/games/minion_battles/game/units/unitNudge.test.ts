@@ -17,6 +17,11 @@ import { TerrainLayerManager } from '../TerrainLayerManager';
 import type { KnockbackSource } from './unitTypes';
 import { UnitTag } from './unitTag';
 import { applyKnockbackToUnit } from './unitKnockback';
+import {
+    LIGHT_EATER_EXPLODE_TIME,
+    LIGHT_EATER_ID,
+    LIGHT_EATER_LANDING_TIME,
+} from '../../card_defs/dark_animals/0018_LightEater/0018Ability';
 
 const PULL_SOURCE: KnockbackSource = { unitId: 'caster', abilityId: '0903' };
 
@@ -72,7 +77,7 @@ describe('applyNudgeToUnit', () => {
         unit.setMovement([{ col: 5, row: 2 }], undefined, 0);
         const pathBefore = unit.movement!.path.length;
 
-        applyNudgeToUnit(unit, { x: 24, y: 0 }, 0.2);
+        applyNudgeToUnit(unit, { x: 24, y: 0 }, 0.2, 0);
         expect(unit.movement).not.toBeNull();
         expect(unit.movement!.path.length).toBe(pathBefore);
 
@@ -91,7 +96,7 @@ describe('applyNudgeToUnit', () => {
             fired: false,
         }];
 
-        applyNudgeToUnit(unit, { x: 12, y: 0 }, 0.15);
+        applyNudgeToUnit(unit, { x: 12, y: 0 }, 0.15, 0);
         updateUnitNudge(unit, 0.15, null, null);
 
         expect(unit.activeAbilities).toHaveLength(1);
@@ -104,7 +109,7 @@ describe('applyNudgeToUnit', () => {
         const grid = terrainManager.grid;
 
         const unit = makeUnit({ x: CELL_SIZE * 1.5, y: CELL_SIZE * 2.5 });
-        applyNudgeToUnit(unit, { x: 200, y: 0 }, 0.5);
+        applyNudgeToUnit(unit, { x: 200, y: 0 }, 0.5, 0);
 
         while (unit.nudge) {
             updateUnitNudge(unit, 0.02, grid, terrainManager);
@@ -126,7 +131,7 @@ describe('applyNudgeToUnit', () => {
         expect(clamped.x).toBeLessThan(200);
         expect(clamped.y).toBe(0);
 
-        applyNudgeToUnit(unit, clamped, 0.2);
+        applyNudgeToUnit(unit, clamped, 0.2, 0);
         updateUnitNudge(unit, 0.2, grid, terrainManager);
         expect(terrainManager.isPassable(unit.x, unit.y)).toBe(true);
     });
@@ -187,12 +192,38 @@ describe('tryApplyPullByTier', () => {
     });
 });
 
+describe('juggernaut nudge immunity', () => {
+    function makeDevouringUnit(): Unit {
+        const unit = makeUnit();
+        unit.activeAbilities = [{ abilityId: LIGHT_EATER_ID, startTime: 0, targets: [], fired: false }];
+        return unit;
+    }
+
+    it('does not nudge a unit inside a juggernaut window', () => {
+        const unit = makeDevouringUnit();
+
+        const applied = applyNudgeToUnit(unit, { x: 24, y: 0 }, 0.2, LIGHT_EATER_LANDING_TIME);
+
+        expect(applied).toBe(false);
+        expect(unit.nudge).toBeNull();
+    });
+
+    it('nudges the same unit once the cast reaches its cooldown', () => {
+        const unit = makeDevouringUnit();
+
+        const applied = applyNudgeToUnit(unit, { x: 24, y: 0 }, 0.2, LIGHT_EATER_EXPLODE_TIME + 0.2);
+
+        expect(applied).toBe(true);
+        expect(unit.nudge).not.toBeNull();
+    });
+});
+
 describe('structure forced-movement immunity', () => {
     it('does not apply a nudge to a Structure-tagged unit', () => {
         const unit = makeUnit();
         unit.tags = [UnitTag.Structure];
 
-        applyNudgeToUnit(unit, { x: 24, y: 0 }, 0.2);
+        applyNudgeToUnit(unit, { x: 24, y: 0 }, 0.2, 0);
         expect(unit.nudge).toBeNull();
         expect(unit.x).toBe(100);
         expect(unit.y).toBe(100);
@@ -228,7 +259,7 @@ describe('nudge during unit movement tick', () => {
     it('continues path following while nudge is active', () => {
         const unit = makeUnit({ x: CELL_SIZE * 1.5, y: CELL_SIZE * 1.5, speed: 200 });
         unit.setMovement([{ col: 3, row: 1 }], undefined, 0);
-        applyNudgeToUnit(unit, { x: 8, y: 0 }, 0.1);
+        applyNudgeToUnit(unit, { x: 8, y: 0 }, 0.1, 0);
 
         const engine = {
             gameTime: 0,

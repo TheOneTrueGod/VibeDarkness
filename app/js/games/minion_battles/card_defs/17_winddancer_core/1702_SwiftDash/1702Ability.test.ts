@@ -10,6 +10,7 @@ import { BUFF_PARTICLE_AURA_PRESETS } from '../../../game/effects/buffParticleAu
 import { resolveCastParticleAura } from '../../../game/effects/castParticleAura';
 import type { EngineContext } from '../../../game/EngineContext';
 import type { GameEngine } from '../../../game/GameEngine';
+import type { TeamId } from '../../../game/teams';
 import { executeUnitAbility } from '../../../game/units/unitAbilityLifecycle';
 import { unitHasIFrames } from '../../../game/units/unitAbilityQueries';
 import type { Unit } from '../../../game/units/Unit';
@@ -79,6 +80,18 @@ function cast(eng: GameEngine, player: Unit): void {
     executeUnitAbility(player, SwiftDashAbility_1702, [{ type: 'pixel', position: AIM }], eng as unknown as EngineContext);
 }
 
+function placeEffect(eng: GameEngine, effectType: string, layer: 'ground' | 'air', col: number, row: number, teamId?: TeamId): void {
+    eng.terrainLayers.add({
+        id: `${effectType}_${col}_${row}`,
+        layer,
+        effectType,
+        placedAtGameTime: 0,
+        teamId,
+        area: { type: 'cell', col, row },
+        params: {},
+    });
+}
+
 afterEach(() => {
     engine?.destroy();
     engine = null;
@@ -98,7 +111,7 @@ describe('SwiftDashAbility_1702 definition', () => {
             tags?: readonly string[]; castBehaviours?: Array<{ behaviour: unknown }>;
         }>;
         expect(interval.tags).toContain('iframe');
-        expect(interval.castBehaviours).toHaveLength(2);
+        expect(interval.castBehaviours).toHaveLength(3);
         expect(interval.castBehaviours![1].behaviour).toBeInstanceOf(DashWingsBehaviour);
     });
 
@@ -152,6 +165,23 @@ describe('SwiftDashAbility_1702 in a battle', () => {
         expect(adjacent.nudge).toBeNull();
         expect(adjacent.activeAbilities).toHaveLength(0);
         expect(adjacent.hp).toBe(adjacent.maxHp);
+    });
+
+    it('destroys hostile effects ahead and on its wings before suffering them, leaving friendly and distant ones', () => {
+        const { eng, player } = buildScene();
+        placeEffect(eng, 'dark_thorn', 'ground', 4, 5);
+        placeEffect(eng, 'miasma', 'air', 5, 4, 'enemy');
+        placeEffect(eng, 'bramble_slow', 'ground', 3, 5);
+        placeEffect(eng, 'dark_thorn', 'ground', 4, 8);
+        tick(eng, 1);
+        cast(eng, player);
+        tick(eng, Math.ceil(SWIFT_DASH_DURATION * 60) + SETTLE_TICKS);
+
+        expect(eng.terrainLayers.getEffectAt('ground', 4, 5)).toBeFalsy();
+        expect(eng.terrainLayers.getEffectAt('air', 5, 4)).toBeFalsy();
+        expect(eng.terrainLayers.getEffectAt('ground', 3, 5)?.effectType).toBe('bramble_slow');
+        expect(eng.terrainLayers.getEffectAt('ground', 4, 8)?.effectType).toBe('dark_thorn');
+        expect(player.hp).toBe(player.maxHp);
     });
 
     it('leaves a far enemy in place', () => {

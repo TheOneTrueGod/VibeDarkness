@@ -6,12 +6,15 @@
  * (`DashWings`): every enemy a wing is on slides along the dash direction with the caster, through
  * non-interrupting nudges, until it drifts off the wing's back or the dash ends. There is no Punch restore:
  * Swift Dash repositions and sweeps enemies out of place.
+ * Ground and air effects hostile to the caster are destroyed ahead of it and under the wings
+ * (`ClearHostileTerrain`), so it does not suffer them.
  */
 
 import { AbilityState } from '../../../abilities/Ability';
 import type { AbilityStateEntry } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
+import { hostileClearAheadOfMovement } from '../../../abilities/CastBehaviours/ClearHostileTerrainBehaviour';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { createMovementTargetPreview } from '../../../abilities/previewHelpers';
 import { BUFF_PARTICLE_AURA_PRESETS } from '../../../game/effects/buffParticleAura';
@@ -19,6 +22,7 @@ import { nullHitbox } from '../../../hitboxes';
 import { type CardDef } from '../../types';
 import {
     SWIFT_DASH_ABILITY_ID,
+    SWIFT_DASH_CLEAR_AHEAD_BODY_LENGTHS,
     SWIFT_DASH_COLLISION_STEP,
     SWIFT_DASH_DISTANCE,
     SWIFT_DASH_DURATION,
@@ -73,6 +77,17 @@ export const SwiftDashAbility_1702 = defineAbility({
                         filter: 'enemy',
                     }),
                 },
+                {
+                    timingStart: 'start',
+                    timingEnd: 'end',
+                    behaviour: CastBehaviours.ClearHostileTerrain(
+                        hostileClearAheadOfMovement({
+                            aheadBodyLengths: SWIFT_DASH_CLEAR_AHEAD_BODY_LENGTHS,
+                            lengthBodyLengths: SWIFT_DASH_WING_LENGTH_BODY_LENGTHS,
+                            widthBodyLengths: SWIFT_DASH_WING_WIDTH_BODY_LENGTHS,
+                        }),
+                    ),
+                },
             ],
         },
     ],
@@ -84,6 +99,7 @@ export const SwiftDashAbility_1702 = defineAbility({
         return [
             'Avoid attacks while {Dodging} towards a point',
             'Enemies beside you are swept along in your direction',
+            'Blows away harmful ground and air effects ahead of and beside you',
         ];
     },
 

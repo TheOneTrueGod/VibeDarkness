@@ -36,20 +36,24 @@ export function clampNudgeVectorToTerrain(
 /**
  * Apply a non-interrupting nudge to a unit. Does not clear movement path or active abilities;
  * bypasses CC armour entirely (callers apply directly — no tier/CC gate).
+ * Units immune to forced movement and units inside a juggernaut window at `gameTime` are not nudged.
+ * Returns true if the nudge was applied.
  */
 export function applyNudgeToUnit(
     unit: Unit,
     vector: { x: number; y: number },
     durationSeconds: number,
-): void {
-    if (isImmuneToForcedMovement(unit)) {
-        return;
+    gameTime: number,
+): boolean {
+    if (isImmuneToForcedMovement(unit) || unit.isInJuggernautWindow(gameTime)) {
+        return false;
     }
     unit.nudge = {
         nudgeVector: { ...vector },
         nudgeDuration: durationSeconds,
         nudgeElapsed: 0,
     };
+    return true;
 }
 
 /**

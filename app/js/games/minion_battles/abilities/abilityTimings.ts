@@ -32,7 +32,7 @@ export enum AbilityPhase {
  * Modifier tags on a timing interval that refine how it behaves and displays.
  * - `'iframe'`      — invincibility frames (unit cannot be hit; `unitHasIFrames` reads the tag); renders green. Tooltips call it {Dodge}.
  * - `'juggernaut'`  — defensive stance (shield active); renders sky-blue. The caster ignores hard CC
- *   (stun, knockback, lift, interrupts) and terrain hazards (drowning, wall ejection and their damage);
+ *   (stun, knockback, lift, interrupts), nudges, and terrain hazards (drowning, wall ejection and their damage);
  *   see `isUnitInJuggernautWindow` / `isUnitImmuneToTerrainHazards`. Tag a whole cast with
  *   {@link withJuggernautBeforeCooldown}.
  * - `'tracking'`    — the cast keeps re-aiming at its target unit while this window runs (tooltips call it

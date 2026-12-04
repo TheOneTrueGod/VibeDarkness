@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createDamageTakenEffect, type DamageTakenEffectContext } from './createDamageTakenEffect';
-import { DAMAGE_VISUAL_KIND_DARKNESS, DAMAGE_VISUAL_KIND_DAYLIGHT, type DamageTakenEvent } from './EventBus';
+import { DAMAGE_VISUAL_KIND_DARKNESS, DAMAGE_VISUAL_KIND_DAYLIGHT, EventBus, type DamageTakenEvent } from './EventBus';
+import type { Effect } from './effects/Effect';
 import { DAMAGE_VISUAL_KIND_DEFS } from './damageVisualKinds';
 import { DARKNESS_RUPTURE_EFFECT_TYPE } from './effect_defs/darknessRuptureEffects';
 import { Unit } from './units/Unit';
@@ -163,6 +164,51 @@ describe('createDamageTakenEffect', () => {
         );
         expect(fullFx.map((e) => e.effectType)).toEqual(['ResistedDamageNumber']);
         expect(fullFx[0]!.effectData.amount).toBe(0);
+    });
+
+    function makeDamageRig(hp: number) {
+        const eventBus = new EventBus();
+        const effects: Effect[] = [];
+        const unit = new Unit({
+            id: 'v1',
+            x: 100,
+            y: 200,
+            hp,
+            maxHp: 50,
+            speed: 80,
+            teamId: 'enemy',
+            ownerId: 'e1',
+            characterId: 'target_dummy',
+            portraitId: 'warrior',
+            name: 'Victim',
+        });
+        const ctx: DamageTakenEffectContext = {
+            addEffect: (e) => effects.push(e),
+            generateRandomInteger: (a, _b) => a,
+            getUnit: () => unit,
+        };
+        eventBus.on('damage_taken', (ev) => createDamageTakenEffect(ctx, ev));
+        const shown = () => effects.map((e) => (e.effectData as { amount: number }).amount);
+        return { unit, eventBus, shown };
+    }
+
+    it('shows the change in rounded health for fractional damage ticks', () => {
+        const { unit, eventBus, shown } = makeDamageRig(20);
+        for (let i = 0; i < 4; i++) unit.takeDamage(1.25, null, eventBus);
+        expect(unit.hp).toBe(15);
+        expect(shown()).toEqual([1, 1, 2, 1]);
+    });
+
+    it('shows no number for a hit that leaves rounded health unchanged', () => {
+        const { unit, eventBus, shown } = makeDamageRig(20);
+        unit.takeDamage(0.25, null, eventBus);
+        expect(shown()).toEqual([]);
+    });
+
+    it('keeps overkill in the number on a killing hit', () => {
+        const { unit, eventBus, shown } = makeDamageRig(5);
+        unit.takeDamage(20, null, eventBus);
+        expect(shown()).toEqual([20]);
     });
 
     it('does nothing when amount is 0', () => {

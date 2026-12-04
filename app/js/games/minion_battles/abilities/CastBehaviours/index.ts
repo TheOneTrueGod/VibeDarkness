@@ -27,9 +27,12 @@ import { PinwheelBehaviour, type PinwheelConfig } from './PinwheelBehaviour';
 import { DrainLightBehaviour, type DrainLightConfig } from './DrainLightBehaviour';
 import { Tow, type TowOptions, type TowBehaviour } from './TowBehaviour';
 import { DashWings, type DashWingsOptions, type DashWingsBehaviour } from './DashWingsBehaviour';
+import { ClearHostileTerrainBehaviour, type HostileClearCells } from './ClearHostileTerrainBehaviour';
 import type { CastBehaviourTickContext } from '../castBehaviourTypes';
 
 export const CastBehaviours = {
+    /** Destroys ground/air effects hostile to the caster on the tiles `cells` picks each tick. */
+    ClearHostileTerrain: (cells: HostileClearCells): ClearHostileTerrainBehaviour => new ClearHostileTerrainBehaviour(cells),
     MeleeAttack: (): MeleeAttackBehaviour => new MeleeAttackBehaviour(),
     Dash: (): DashBehaviour => new DashBehaviour(),
     /** Blink beside a unit target and dash through it, hitting only it (see DashStrikeBehaviour). */

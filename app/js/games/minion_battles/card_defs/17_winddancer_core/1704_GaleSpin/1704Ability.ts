@@ -9,13 +9,15 @@
  * around the caster and stunning them (a one-tick confirm step asks for a click just before it lands). While it
  * turns, the caster blocks attacks from every direction, and the slash wipes enemy projectiles in the cone
  * from the caster's centre out to the outside of the current smear (`SpinProjectileBlock` sector coverage,
- * following the same head and tail the cut draws). Costs Momentum and ends any combo it lands in (Combo C,
+ * following the same head and tail the cut draws). The spin also destroys ground and air effects hostile
+ * to the caster within its reach (`ClearHostileTerrain`). Costs Momentum and ends any combo it lands in (Combo C,
  * combos into nothing).
  */
 
 import { AbilityEventType } from '../../../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
+import { hostileClearAround } from '../../../abilities/CastBehaviours/ClearHostileTerrainBehaviour';
 import type { CastBehaviourEntry } from '../../../abilities/castBehaviourTypes';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { getAbilityModifier, resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
@@ -71,6 +73,7 @@ const TOOLTIP_LINES = [
     'Deal {{DAMAGE}}x{{SPINS}} damage to nearby enemies.',
     'Blocks attacks from every direction.',
     'Wipes enemy projectiles in reach.',
+    'Blows away harmful ground and air effects in reach.',
     `{Knockback ${GALE_SPIN_KNOCKBACK_TIER}}`,
     `{Stun ${GALE_SPIN_STUN_SEC}}`,
 ] as const;
@@ -166,6 +169,11 @@ function galeSpinTimings(turns: number): AbilityTimingInterval[] {
                     }),
                 },
                 ...turnStrikes(turns),
+                {
+                    timingStart: 'start',
+                    timingEnd: 'end',
+                    behaviour: CastBehaviours.ClearHostileTerrain(hostileClearAround(spinReach)),
+                },
                 {
                     timingStart: 'start',
                     timingEnd: 'end',

@@ -1,5 +1,5 @@
 /**
- * Global HP feedback: floating damage numbers for any HP loss from Unit.takeDamage, and green
+ * Global HP feedback: whole-number floating damage numbers for HP loss from Unit.takeDamage, and green
  * "+N" numbers for heals that report through `applyHeal`'s feedback.
  */
 
@@ -61,7 +61,17 @@ function spawnDamageNumberEffect(
 }
 
 /**
- * Spawn VFX for combat damage: a parabolic DamageNumber at the victim.
+ * The whole number to show for an HP loss: the change in rounded hp, so numbers over several
+ * fractional hits add up to what the rounded hp lost. Overkill is not clipped at 0 hp.
+ */
+export function shownDamageAmount(ev: Pick<DamageTakenEvent, 'amount' | 'hpBefore'>): number {
+    if (ev.hpBefore === undefined) return Math.round(ev.amount);
+    return Math.round(ev.hpBefore) - Math.round(ev.hpBefore - ev.amount);
+}
+
+/**
+ * Spawn VFX for combat damage: a parabolic DamageNumber at the victim, showing
+ * {@link shownDamageAmount} (no number when that is 0).
  * Uses source unit position for flight direction when `sourceUnitId` resolves to a live unit.
  */
 export function createDamageTakenEffect(ctx: DamageTakenEffectContext, ev: DamageTakenEvent): void {
@@ -77,9 +87,10 @@ export function createDamageTakenEffect(ctx: DamageTakenEffectContext, ev: Damag
             from = { x: src.x, y: src.y };
         }
     }
+    const shown = shownDamageAmount(ev);
     if (resisted > 0) {
         // Reduced hit: grey, small, slow number showing damage actually dealt, instead of the normal pop.
-        spawnDamageNumberEffect(ctx, unit, Math.max(0, ev.amount), RESISTED_DAMAGE_NUMBER_COLOR, from, undefined, {
+        spawnDamageNumberEffect(ctx, unit, Math.max(0, shown), RESISTED_DAMAGE_NUMBER_COLOR, from, undefined, {
             effectType: 'ResistedDamageNumber',
             duration: RESISTED_DAMAGE_NUMBER_DURATION_SEC,
         });
@@ -87,7 +98,7 @@ export function createDamageTakenEffect(ctx: DamageTakenEffectContext, ev: Damag
     }
 
     const color = pickDamageNumberColor(unit, ev.visualKind);
-    spawnDamageNumberEffect(ctx, unit, ev.amount, color, from);
+    if (shown > 0) spawnDamageNumberEffect(ctx, unit, shown, color, from);
     const impact = ev.visualKind ? DAMAGE_VISUAL_KIND_DEFS[ev.visualKind].impact : undefined;
     if (impact) {
         ctx.addEffect(
