@@ -15,8 +15,9 @@ import { TRAINING_CH3_MISSION_ID } from '../questMissions/trainingStation';
 import { SLIME } from '../../../game/units/dark_animals/slime';
 import { THE_LONELY_CASTLE_MISSION_ID, WOLF_STACK_SIZE } from './011_the_lonely_castle';
 import {
+    APPROACH_WAVE_OPENING_INTERVAL_ROUNDS,
+    APPROACH_WAVE_OPENING_START_ROUND,
     APPROACH_WAVE_OPENING_WOLVES,
-    APPROACH_WAVE_SLIMES,
     APPROACH_WAVE_START_ROUND,
     APPROACH_WAVE_WOLVES,
     BRIDGE_CAMPFIRE_CELL,
@@ -157,7 +158,7 @@ describe('The Castle Courtyard (012)', () => {
         engine.destroy();
     });
 
-    it('a wolf stack rises from round 1, and round 2 adds another stack plus a slime, south of the moat', () => {
+    it('a wolf stack rises every other round from round 2, and from round 3 another stack every round, and no slimes', () => {
         const engine = initMission();
         const zone = THE_CASTLE_COURTYARD.composeMap()!.zones.find((z) => z.id === CASTLE_APPROACH_ZONE.id)!;
         expect(zone).toBeDefined();
@@ -167,37 +168,62 @@ describe('The Castle Courtyard (012)', () => {
             const { col, row } = cellOf(u);
             expect(isTileInZone(zone, col, row), `${u.characterId} at (${col},${row})`).toBe(true);
         };
-
-        step(engine, 2);
         const thornbinders = () => engine.units.filter((u) => u.characterId === ENEMY_THORNBINDER.characterId);
         const waveWolves = () => wolves().filter((u) => {
             const { col, row } = cellOf(u);
             return isTileInZone(zone, col, row);
         });
-        expect(thornbinders()).toHaveLength(0);
-        expect(engine.roundNumber).toBeLessThan(APPROACH_WAVE_START_ROUND);
-        expect(waveWolves()).toHaveLength(APPROACH_WAVE_OPENING_WOLVES);
-        for (const wolf of waveWolves()) expect(wolf.stackSize).toBe(WOLF_STACK_SIZE);
-        expect(engine.units.some((u) => u.characterId === SLIME.characterId)).toBe(false);
-        const openingIds = new Set(wolves().map((u) => u.id));
-
         // The lone hero would be overrun; keep them standing so the battle runs on.
         const stepAlive = () => {
             player.hp = player.maxHp;
             step(engine, 1);
         };
+
+        step(engine, 2);
+        expect(thornbinders()).toHaveLength(0);
+        expect(engine.roundNumber).toBeLessThan(APPROACH_WAVE_OPENING_START_ROUND);
+        expect(waveWolves()).toHaveLength(0);
+        expect(engine.units.some((u) => u.characterId === SLIME.characterId)).toBe(false);
+        const beforeOpening = new Set(wolves().map((u) => u.id));
+
         let guard = 0;
+        while (engine.roundNumber < APPROACH_WAVE_OPENING_START_ROUND && guard++ < 3000) stepAlive();
+        // The opening stack lands one tick after round 2 begins.
+        stepAlive();
+        expect(engine.roundNumber).toBe(APPROACH_WAVE_OPENING_START_ROUND);
+        const opening = wolves().filter((u) => !beforeOpening.has(u.id));
+        expect(opening).toHaveLength(APPROACH_WAVE_OPENING_WOLVES);
+        for (const wolf of opening) {
+            expect(wolf.stackSize).toBe(WOLF_STACK_SIZE);
+            inZone(wolf);
+        }
+        expect(engine.units.some((u) => u.characterId === SLIME.characterId)).toBe(false);
+        const afterOpening = new Set(wolves().map((u) => u.id));
+
+        guard = 0;
         while (engine.roundNumber < APPROACH_WAVE_START_ROUND && guard++ < 3000) stepAlive();
-        // The opening wave's next stack lands one tick after round 2 begins.
+        // The follow-up wave lands one tick after round 3 begins; the opening wave skips round 3.
         stepAlive();
         expect(engine.roundNumber).toBe(APPROACH_WAVE_START_ROUND);
+        expect(APPROACH_WAVE_START_ROUND).toBe(APPROACH_WAVE_OPENING_START_ROUND + 1);
 
-        const arrived = wolves().filter((u) => !openingIds.has(u.id));
-        const slimes = engine.units.filter((u) => u.characterId === SLIME.characterId);
-        expect(arrived).toHaveLength(APPROACH_WAVE_OPENING_WOLVES + APPROACH_WAVE_WOLVES);
-        expect(slimes).toHaveLength(APPROACH_WAVE_SLIMES);
+        const arrived = wolves().filter((u) => !afterOpening.has(u.id));
+        expect(arrived).toHaveLength(APPROACH_WAVE_WOLVES);
+        expect(engine.units.some((u) => u.characterId === SLIME.characterId)).toBe(false);
         for (const wolf of arrived) expect(wolf.stackSize).toBe(WOLF_STACK_SIZE);
-        for (const u of [...arrived, ...slimes]) inZone(u);
+        for (const u of arrived) inZone(u);
+        const afterRound3 = new Set(wolves().map((u) => u.id));
+
+        // The opening wave's next round: both waves rise together.
+        const bothRound = APPROACH_WAVE_OPENING_START_ROUND + APPROACH_WAVE_OPENING_INTERVAL_ROUNDS;
+        guard = 0;
+        while (engine.roundNumber < bothRound && guard++ < 3000) stepAlive();
+        stepAlive();
+        expect(engine.roundNumber).toBe(bothRound);
+        const both = wolves().filter((u) => !afterRound3.has(u.id));
+        expect(both).toHaveLength(APPROACH_WAVE_OPENING_WOLVES + APPROACH_WAVE_WOLVES);
+        for (const u of both) inZone(u);
+        expect(engine.units.some((u) => u.characterId === SLIME.characterId)).toBe(false);
         expect(thornbinders()).toHaveLength(0);
         engine.destroy();
     });

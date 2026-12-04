@@ -4,8 +4,8 @@
  *
  * Four swarm nests are already placed: two in the courtyard's northern corners and one in each gate
  * alcove. Destroying all four wins, and the objective counts them as they fall. One wolf stack
- * rises on the approach south of the moat every round from the start; from round 2 a second wolf
- * stack and a slime join that wave.
+ * rises on the approach south of the moat every other round from round 2; from round 3 a second wolf
+ * stack rises there every round (wolf stacks: R2 1, R3 1, R4 2, R5 1, ...).
  * Two wolves wait in the entrance corridor, just north of the husk that paces it.
  *
  * Husks — the castle's former residents — are there from the start, still walking their old rounds
@@ -31,7 +31,6 @@ import { DarknessLevel } from '../../../game/darknessLevels';
 import { castleWallCrystals } from './castle/castleMission';
 import { WALL_CRYSTAL_TILE_DEFAULTS } from '../../specialTileDefs';
 import { ENEMY_DARK_WOLF, ENEMY_HUSK } from '../../../constants/enemyConstants';
-import { SLIME } from '../../../game/units/dark_animals/slime';
 import { SWARM_NEST_CHARACTER_ID } from '../../../game/lanternite/swarmNestTick';
 import { castleMapPosition } from '../chapter3Map';
 import {
@@ -105,14 +104,13 @@ export const NEST_SPAWN_INTERVAL_SEC = ROUND_DURATION / 2;
 export const NEST_SWARMLING_STACK_SIZE = 1;
 /** Tokens per burst. */
 export const NEST_SPAWN_COUNT = 1;
-/** One wolf stack rises every round from round 1 (each stack is `WOLF_STACK_SIZE` wolves). */
-export const APPROACH_WAVE_OPENING_START_ROUND = 1;
+/** One wolf stack rises every other round from round 2 (each stack is `WOLF_STACK_SIZE` wolves). */
+export const APPROACH_WAVE_OPENING_START_ROUND = 2;
+export const APPROACH_WAVE_OPENING_INTERVAL_ROUNDS = 2;
 export const APPROACH_WAVE_OPENING_WOLVES = 1;
-/** From round 2, a second wolf stack and the slime join, and that pair repeats every round. */
-export const APPROACH_WAVE_START_ROUND = 2;
+/** From round 3, a second wolf stack rises every round. */
+export const APPROACH_WAVE_START_ROUND = 3;
 export const APPROACH_WAVE_WOLVES = 1;
-/** Slimes that rise with the round-2 approach wave. */
-export const APPROACH_WAVE_SLIMES = 1;
 /**
  * Two wolves in the gate passage, one cell north of the corridor husk (local row 8).
  * The husk stands on the seam between these columns, between the wolves and the bridge.
@@ -187,10 +185,10 @@ function swarmNest(cell: { col: number; row: number }): EnemySpawnDef {
 }
 
 export const THE_CASTLE_COURTYARD_LEVEL_EVENTS: LevelEvent[] = [
-    // One wolf stack every round from the start, south of the moat.
+    // One wolf stack every other round from round 2, south of the moat.
     {
         type: 'continuousSpawn',
-        trigger: { intervalRounds: 1, startRound: APPROACH_WAVE_OPENING_START_ROUND },
+        trigger: { intervalRounds: APPROACH_WAVE_OPENING_INTERVAL_ROUNDS, startRound: APPROACH_WAVE_OPENING_START_ROUND },
         spawns: [
             darknessSpawn(ENEMY_DARK_WOLF, APPROACH_WAVE_OPENING_WOLVES, {
                 spawnZoneId: CASTLE_APPROACH_ZONE.id,
@@ -198,7 +196,7 @@ export const THE_CASTLE_COURTYARD_LEVEL_EVENTS: LevelEvent[] = [
             }),
         ],
     },
-    // From round 2, a second wolf stack and a slime rise there every round.
+    // From round 3, a second wolf stack rises there every round.
     {
         type: 'continuousSpawn',
         trigger: { intervalRounds: 1, startRound: APPROACH_WAVE_START_ROUND },
@@ -207,7 +205,6 @@ export const THE_CASTLE_COURTYARD_LEVEL_EVENTS: LevelEvent[] = [
                 spawnZoneId: CASTLE_APPROACH_ZONE.id,
                 stackSize: WOLF_STACK_SIZE,
             }),
-            darknessSpawn(SLIME, APPROACH_WAVE_SLIMES, { spawnZoneId: CASTLE_APPROACH_ZONE.id }),
         ],
     },
     {

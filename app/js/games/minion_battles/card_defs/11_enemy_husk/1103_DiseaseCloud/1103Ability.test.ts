@@ -1,6 +1,7 @@
 /**
  * Husk Disease Cloud: three lobs in a line beside the target. Each landing leaves a 3x3 patch of
- * miasma and damages enemies in it; the line takes the side holding less miasma.
+ * miasma and deals no damage; the line takes the side holding less miasma. Windup and in-flight
+ * previews telegraph the arcs and the exact gas tiles (Thornbinder Bramble pattern).
  */
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../../../game/EventBus';
@@ -9,23 +10,58 @@ import { Unit } from '../../../game/units/Unit';
 import type { EngineContext } from '../../../game/EngineContext';
 import type { AbilityEngineContext } from '../../../abilities/AbilityEngineContext';
 import type { CastBehaviourSetupContext } from '../../../abilities/castBehaviourTypes';
+import type { IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import type { ActiveAbility } from '../../../game/types';
 import { Projectile } from '../../../game/projectiles/Projectile';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { MIASMA_EFFECT_TYPE } from '../../../game/terrainEffects/terrainEffectDefs';
 import { ENEMY_HUSK } from '../../../constants/enemyConstants';
 import { resolveAngledLine } from '../../../abilities/projectileLine';
 import { getEffectiveCastBehaviours } from '../../../abilities/abilityTimings';
+import { getWindupMovementMultiplier, WINDUP_MOVEMENT_MULTIPLIERS } from '../../../abilities/windupMovement';
+import { worldToTile } from '../../../abilities/tileAreaHelpers';
 import '../../../abilities/AbilityRegistry';
 import {
     DISEASE_CLOUD_ABILITY_ID,
     DISEASE_CLOUD_ANGLE_RAD,
     DISEASE_CLOUD_COOLDOWN_SEC,
-    DISEASE_CLOUD_DAMAGE,
     DISEASE_CLOUD_DURATION_SEC,
     DISEASE_CLOUD_PROJECTILE_COUNT,
     DISEASE_CLOUD_SPACING,
+    DISEASE_CLOUD_WINDUP_SEC,
     DiseaseCloudAbility,
+    resolveDiseaseCloudImpactCells,
+    resolveDiseaseCloudLandings,
 } from './1103Ability';
+
+function makeGraphicsRecorder(): IAbilityPreviewGraphics & {
+    circles: { x: number; y: number; radius: number }[];
+    lineToCalls: number;
+    filledTiles: Set<string>;
+} {
+    const circles: { x: number; y: number; radius: number }[] = [];
+    const filledTiles = new Set<string>();
+    let lineToCalls = 0;
+    let lastMove = { x: 0, y: 0 };
+    return {
+        circles,
+        filledTiles,
+        get lineToCalls() { return lineToCalls; },
+        clear: () => {},
+        moveTo: (x, y) => { lastMove = { x, y }; },
+        lineTo: () => { lineToCalls += 1; },
+        circle: (x, y, radius) => { circles.push({ x, y, radius }); },
+        fill: () => { filledTiles.add(`${Math.round(lastMove.x / CELL_SIZE)},${Math.round(lastMove.y / CELL_SIZE)}`); },
+        stroke: () => {},
+    };
+}
+
+function keysOf(cells: { col: number; row: number }[]): Set<string> {
+    return new Set(cells.map((c) => `${c.col},${c.row}`));
+}
+
+/** Heading-only speed for reconstructing landings in the in-flight preview test. */
+const PROJECTILE_SPEED_FOR_TEST = 180;
 
 function makeUnit(id: string, teamId: 'enemy' | 'player', x: number, y: number): Unit {
     return new Unit({
@@ -137,10 +173,19 @@ describe('Husk Disease Cloud (1103)', () => {
         expect(ENEMY_HUSK.abilities).toContain(DISEASE_CLOUD_ABILITY_ID);
     });
 
-    it('recovers in half a second and is heavily slowed while winding up', () => {
+    it('recovers in half a second and is heavily slowed only until the globs launch', () => {
         const cooldown = DiseaseCloudAbility.abilityTimings!.find((t) => 'id' in t && t.id === 'cooldown')!;
         expect(cooldown.end - cooldown.start).toBe(DISEASE_CLOUD_COOLDOWN_SEC);
         expect(DiseaseCloudAbility.windupMovement).toBe('heavy');
+        const launchAt = DiseaseCloudAbility.prefireTime;
+        expect(getWindupMovementMultiplier(DiseaseCloudAbility, launchAt - 0.01)).toBe(
+            WINDUP_MOVEMENT_MULTIPLIERS.heavy,
+        );
+        // The penalty ends when the globs leave. The gas they leave behind does not slow the Husk.
+        expect(getWindupMovementMultiplier(DiseaseCloudAbility, launchAt)).toBe(WINDUP_MOVEMENT_MULTIPLIERS.swift);
+        expect(getWindupMovementMultiplier(DiseaseCloudAbility, launchAt + DISEASE_CLOUD_DURATION_SEC)).toBe(
+            WINDUP_MOVEMENT_MULTIPLIERS.swift,
+        );
     });
 
     it('lobs three projectiles that land in a line beside the target, not on it', () => {
@@ -179,7 +224,7 @@ describe('Husk Disease Cloud (1103)', () => {
         expect(second.projectiles.every((p) => p.velocityY > 0)).toBe(true);
     });
 
-    it('on landing leaves a 3x3 miasma patch and damages enemies inside it', () => {
+    it('on landing leaves a 3x3 miasma patch and deals no damage', () => {
         const husk = makeUnit('husk1', 'enemy', CELL_SIZE * 2.5, CELL_SIZE * 2.5);
         const victim = makeUnit('p1', 'player', CELL_SIZE * 10.5, CELL_SIZE * 10.5);
         const bystander = makeUnit('p2', 'player', CELL_SIZE * 13.5, CELL_SIZE * 10.5);
@@ -199,7 +244,7 @@ describe('Husk Disease Cloud (1103)', () => {
         });
         DiseaseCloudAbility.onProjectileExpired!(engine as unknown as EngineContext, husk, projectile);
 
-        expect(victim.hp).toBe(50 - DISEASE_CLOUD_DAMAGE);
+        expect(victim.hp).toBe(50);
         expect(bystander.hp).toBe(50);
         expect(ally.hp).toBe(50);
 
@@ -212,5 +257,107 @@ describe('Husk Disease Cloud (1103)', () => {
                 expect(rec?.expiresAtGameTime).toBe(3 + DISEASE_CLOUD_DURATION_SEC);
             }
         }
+    });
+});
+
+describe('Husk Disease Cloud renderActivePreview (pre-launch windup)', () => {
+    it('draws arcs and the exact gas tiles during windup, and nothing once launched', () => {
+        const husk = makeUnit('husk1', 'enemy', CELL_SIZE * 5.5, CELL_SIZE * 5.5);
+        const aim = { x: husk.x + CELL_SIZE * 5, y: husk.y };
+        const activeAbility: ActiveAbility = {
+            abilityId: DISEASE_CLOUD_ABILITY_ID,
+            startTime: 0,
+            targets: [{ type: 'pixel', position: aim }],
+        };
+        const landings = resolveDiseaseCloudLandings(
+            { x: husk.x, y: husk.y },
+            aim,
+            null,
+            () => -1,
+        );
+        const expectedTiles = keysOf(landings.flatMap(resolveDiseaseCloudImpactCells));
+
+        const duringWindup = makeGraphicsRecorder();
+        DiseaseCloudAbility.renderActivePreview!(
+            duringWindup,
+            husk,
+            activeAbility,
+            DISEASE_CLOUD_WINDUP_SEC / 2,
+        );
+        expect(duringWindup.lineToCalls).toBeGreaterThan(0);
+        expect(duringWindup.circles.length).toBe(0);
+        expect(duringWindup.filledTiles).toEqual(expectedTiles);
+
+        const afterLaunch = makeGraphicsRecorder();
+        DiseaseCloudAbility.renderActivePreview!(
+            afterLaunch,
+            husk,
+            activeAbility,
+            DISEASE_CLOUD_WINDUP_SEC + 0.01,
+        );
+        expect(afterLaunch.lineToCalls).toBe(0);
+        expect(afterLaunch.filledTiles.size).toBe(0);
+    });
+
+    it('favours the less-gassed side in the windup telegraph', () => {
+        const husk = makeUnit('husk1', 'enemy', CELL_SIZE * 5.5, CELL_SIZE * 5.5);
+        const aim = { x: husk.x + CELL_SIZE * 5, y: husk.y };
+        const { engine } = makeEngine([husk]);
+        // Gas the stable tie side (-y) so the telegraph should flip to +y.
+        resolveDiseaseCloudLandings({ x: husk.x, y: husk.y }, aim, null, () => -1).forEach((p) =>
+            gasAround(engine, p),
+        );
+
+        const activeAbility: ActiveAbility = {
+            abilityId: DISEASE_CLOUD_ABILITY_ID,
+            startTime: 0,
+            targets: [{ type: 'pixel', position: aim }],
+        };
+        const expected = resolveDiseaseCloudLandings(
+            { x: husk.x, y: husk.y },
+            aim,
+            engine.terrainLayers,
+            () => -1,
+        );
+        expect(expected.every((p) => p.y > husk.y)).toBe(true);
+
+        const gr = makeGraphicsRecorder();
+        DiseaseCloudAbility.renderActivePreview!(
+            gr,
+            husk,
+            activeAbility,
+            DISEASE_CLOUD_WINDUP_SEC / 2,
+            engine,
+        );
+        expect(gr.filledTiles).toEqual(keysOf(expected.flatMap(resolveDiseaseCloudImpactCells)));
+    });
+});
+
+describe('Husk Disease Cloud renderProjectilePreview (in-flight)', () => {
+    it('telegraphs the 3x3 around the reconstructed landing, not the projectile position', () => {
+        const originX = CELL_SIZE * 5.5;
+        const originY = CELL_SIZE * 5.5;
+        const maxDistance = CELL_SIZE * 5;
+        const traveled = maxDistance / 2;
+        const proj = new Projectile({
+            x: originX + traveled,
+            y: originY,
+            velocityX: PROJECTILE_SPEED_FOR_TEST,
+            velocityY: 0,
+            damage: 0,
+            sourceTeamId: 'enemy',
+            sourceUnitId: 'husk1',
+            sourceAbilityId: DISEASE_CLOUD_ABILITY_ID,
+            maxDistance,
+        });
+        proj.distanceTraveled = traveled;
+
+        const gr = makeGraphicsRecorder();
+        DiseaseCloudAbility.renderProjectilePreview!(gr, proj, 0);
+
+        const landing = { x: originX + maxDistance, y: originY };
+        expect(gr.filledTiles).toEqual(keysOf(resolveDiseaseCloudImpactCells(landing)));
+        const landingTile = worldToTile(landing.x, landing.y);
+        expect(gr.filledTiles.has(`${landingTile.col},${landingTile.row}`)).toBe(true);
     });
 });
