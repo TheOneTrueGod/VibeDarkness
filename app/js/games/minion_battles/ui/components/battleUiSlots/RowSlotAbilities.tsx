@@ -19,6 +19,7 @@ import { battleAbilityCardTestId } from '../../../../../testing/testIds';
 import AbilityTooltip from '../AbilityTooltip';
 import { getAbilityUseConfig, type RecoveryChargeType } from '../../../abilities/abilityUses';
 import { getAbilityTooltipLines } from '../../../abilities/abilityTooltipLines';
+import { comboFollowUpStatus } from '../../../abilities/comboCancel/comboFollowUpStatus';
 import { asCastPriorityEngine } from '../../../abilities/abilitySourceUnits';
 import { recoveryGlossaryEntries } from '../recoveryChargeDefinitions';
 import { getAbilityBarLayoutKey, splitAbilityRows } from '../../../abilities/abilityBarLayout';
@@ -125,6 +126,11 @@ interface RowSlotAbilitiesProps {
      * banner and the Reflex cost on each card. Pass is free (labelled by the turn indicator).
      */
     isReactionPause?: boolean;
+    /**
+     * Set at a combo pause plane: the chain a follow-up would join (the paused cast's earlier links, then the
+     * paused cast). Each usable card then shows whether it continues the combo or finishes it.
+     */
+    comboPauseChainIds?: readonly string[] | null;
 }
 
 export default function RowSlotAbilities({
@@ -150,6 +156,7 @@ export default function RowSlotAbilities({
     itsAtParallelPause = false,
     currentCastAbilityId = null,
     isReactionPause = false,
+    comboPauseChainIds = null,
 }: RowSlotAbilitiesProps) {
     // The Reactions tutorial points at the whole ability bar.
     const abilityBarAnchorRef = useHudAnchorRef('abilityBar');
@@ -440,6 +447,9 @@ export default function RowSlotAbilities({
                 itsAbilityId,
             ),
         });
+        const comboLink = comboPauseChainIds && disabledReason == null
+            ? comboFollowUpStatus(card.abilityId, card.ability, playerUnit.abilityModifiers[card.abilityId], comboPauseChainIds)
+            : null;
         const isHovered = hoveredCardId === card.abilityId;
         const activeAbilityIds = playerUnit.activeAbilities.map((a) => a.abilityId);
         const activeHandIndex = handCards.findIndex((c) => activeAbilityIds.includes(c.abilityId));
@@ -536,6 +546,7 @@ export default function RowSlotAbilities({
                             : undefined
                     }
                     modeStripInteractive={isModeStripInteractive({ isMyTurn, isSwapTarget: isSwapTarget || canSwapViaMode })}
+                    comboLink={comboLink}
                 />
                 {isReactionPause && (
                     <span

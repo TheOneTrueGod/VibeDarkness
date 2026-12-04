@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatComboMeterCount, getComboMeterCount } from './comboMeterCount';
 
-type Active = { abilityId: string; comboCount?: number; conditionalCancelPaused?: boolean; conditionalCancelTagFilter?: string[] };
+type Active = { abilityId: string; comboCount?: number; conditionalCancelPaused?: boolean; conditionalCancelTagFilter?: string[]; conditionalCancelFollowUp?: 'same_ability' };
 
 function engineWith(activeAbilities: Active[] | null) {
     return {
@@ -22,6 +22,19 @@ describe('getComboMeterCount', () => {
             abilityId: 'throw_rock',
             conditionalCancelPaused: true,
             conditionalCancelTagFilter: ['Combo'],
+        }]))).toBe(1);
+    });
+
+    it('shows 1 at a combo class window and at a Combo grant window', () => {
+        expect(getComboMeterCount(engineWith([{
+            abilityId: 'wind_slash',
+            conditionalCancelPaused: true,
+            conditionalCancelTagFilter: ['ComboClass:B|C'],
+        }]))).toBe(1);
+        expect(getComboMeterCount(engineWith([{
+            abilityId: 'wind_blade',
+            conditionalCancelPaused: true,
+            conditionalCancelFollowUp: 'same_ability',
         }]))).toBe(1);
     });
 

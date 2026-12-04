@@ -16,7 +16,8 @@ import {
 } from '../../../game/interaction/isITSPreviewComplete';
 import { getRewindTargetUnit } from '../../../game/interaction/itsHandView';
 import { useAutoEndTurn } from '../../components/useAutoEndTurn';
-import { isComboWindowTagFilter } from '../../components/comboMeterCount';
+import { isComboWindowCast } from '../../components/comboMeterCount';
+import { comboChainAfter } from '../../../abilities/comboCancel/comboFollowUpStatus';
 import { getCurrentCastAbilityId } from '../../components/battleUiSlots/abilityHandCardFlags';
 import CornerSlotPlayerStats from '../../components/battleUiSlots/CornerSlotPlayerStats';
 import RowSlotAbilities from '../../components/battleUiSlots/RowSlotAbilities';
@@ -208,7 +209,7 @@ export function useBattleAbilityBarSlots({
         },
     };
     // Combo pause plane: the plaque names the decision the game is waiting on.
-    const atComboPause = endComboEnabled && isComboWindowTagFilter(pausedAbility?.conditionalCancelTagFilter);
+    const atComboPause = endComboEnabled && isComboWindowCast(pausedAbility);
     const sideControls: TurnIndicatorSideControls = {
         passAction,
         roundInfo: { roundNumber, progress: roundProgress, isPaused },
@@ -261,6 +262,7 @@ export function useBattleAbilityBarSlots({
                 itsAtParallelPause={engine.waitingForOrders != null}
                 currentCastAbilityId={currentCastAbilityId}
                 isReactionPause={isReactionPause}
+                comboPauseChainIds={atComboPause && pausedAbility ? comboChainAfter(pausedAbility) : null}
             />
         ),
         bottomRightCorner: (

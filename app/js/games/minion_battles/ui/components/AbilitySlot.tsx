@@ -31,6 +31,8 @@ import {
 import { AbilityModeStrip } from './AbilityModeStrip';
 import { getUseDiamondStates, type UseDiamondState } from './abilityUseDiamondStates';
 import { ensureSvgViewBox } from './abilityIconSvg';
+import { ComboLinkBadge } from './ComboLinkBadge';
+import type { ComboFollowUpStatus } from '../../abilities/comboCancel/comboFollowUpStatus';
 
 /** Fixed card width in the ability bar (must match the card `width` style below). */
 export const ABILITY_SLOT_WIDTH_PX = 108;
@@ -149,6 +151,11 @@ interface AbilitySlotProps {
     heightPx?: number;
     /** Slide the card up on hover/select (battle hand). Off for Quest Prep / character-select previews. */
     liftOnHover?: boolean;
+    /**
+     * At a combo pause plane, what picking this card does to the combo ("COMBO 0/1" or "FINISHER"), drawn
+     * between the icon and the name. Null / omitted: no badge (not at a combo pause, or the card is unusable).
+     */
+    comboLink?: ComboFollowUpStatus | null;
 }
 
 export default function AbilitySlot({
@@ -175,6 +182,7 @@ export default function AbilitySlot({
     modeStripInteractive = false,
     heightPx = ABILITY_SLOT_HEIGHT_PX,
     liftOnHover = true,
+    comboLink = null,
 }: AbilitySlotProps) {
     const cardRef = useRef<HTMLDivElement | null>(null);
     const isDisabled = disabledReason !== null;
@@ -366,6 +374,12 @@ export default function AbilitySlot({
                             style={{ width: ABILITY_SLOT_ICON_SIZE_PX, height: ABILITY_SLOT_ICON_SIZE_PX }}
                             dangerouslySetInnerHTML={{ __html: ensureSvgViewBox(ability.image) }}
                         />
+                        {/* In the gap under the icon, so the card keeps its size. */}
+                        {comboLink && (
+                            <div className="absolute bottom-0 left-1/2 z-10 -translate-x-1/2">
+                                <ComboLinkBadge status={comboLink} />
+                            </div>
+                        )}
                     </div>
 
                     <span
