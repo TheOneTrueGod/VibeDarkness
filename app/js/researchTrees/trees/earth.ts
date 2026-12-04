@@ -196,7 +196,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_EARTH_ATTUNED,
             title: 'Earth Attuned',
-            // The movement point it used to grant now lives in Training (Earthen Stride).
+            // The movement point it used to grant now comes from the Earth Core item itself.
             description: `+{${EARTH_ATTUNED_CLAW_USES_PER_RANK}} uses to bone claws per rank.`,
             flavorText: 'The stone underfoot starts giving back the steps you take.',
             order: 10,

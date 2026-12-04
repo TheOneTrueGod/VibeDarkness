@@ -6,6 +6,7 @@
 
 import type { RecoveryChargeType } from '../../abilities/Ability';
 import type { LightType } from '../../game/lighting/lightTypes';
+import type { PassiveBonusMap } from '../../../../researchTrees/types';
 
 export type EquipmentSlotType = 'core' | 'weapon' | 'utility';
 
@@ -70,6 +71,11 @@ export interface ItemDef {
      * Spawned once at mission start (see `spawnCarriedLightsFromEquipment`); ownerless, so Devour Light never eats it.
      */
     carriedLight?: ItemCarriedLight;
+    /**
+     * Item passive: stat bonuses while equipped (e.g. +1 max movement), in the same bag shape as research
+     * `passiveBonus`. Merged with research passives at mission start (see `computeItemPassiveBonuses`).
+     */
+    passiveBonus?: PassiveBonusMap;
     /** Icon filename under character_defs/items/assets (e.g. '001_rocks.svg'). */
     icon: string;
     /** If set, this is a core item that defines how many weapon/utility slots the character has. */

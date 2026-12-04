@@ -24,7 +24,6 @@ import {
     gravityTree,
 } from '../../../researchTrees/trees/gravity';
 import {
-    EARTHEN_STRIDE_MOVEMENT_ADD,
     TRAINING_HEALTHY_LEVELS,
     TRAINING_HEALTHY_MAX_HEALTH_ADD,
     TRAINING_MIGHTY_ATTACK_ADD,
@@ -33,7 +32,6 @@ import {
     TRAINING_NODE_CORE,
     TRAINING_NODE_DARKVISION,
     TRAINING_NODE_DOUBLE_PUNCH,
-    TRAINING_NODE_EARTHEN_STRIDE,
     TRAINING_NODE_HEALTHY,
     TRAINING_NODE_MIGHTY,
     TRAINING_NODE_TREMORSENSE,
@@ -43,6 +41,7 @@ import {
     TRAINING_CORE_MAX_HEALTH_ADD,
 } from '../../../researchTrees/trees/training';
 import { getItemDef } from '../character_defs/items';
+import { LIGHT_CORE_MOVEMENT_PENALTY, LIGHT_NODE_CORE, LIGHT_TREE_ID, lightTree } from '../../../researchTrees/trees/light';
 import {
     NODE_MORE_ROCK,
     SHIELD_ROOT_NODE_ID,
@@ -273,16 +272,16 @@ describe('buildResearchNodePreview', () => {
         );
     });
 
-    it('shows the movement a Training stat node adds', () => {
+    it('shows the movement a node changes', () => {
         const preview = buildResearchNodePreview({
-            treeId: TRAINING_TREE_ID,
-            node: nodeById(trainingTree, TRAINING_NODE_EARTHEN_STRIDE),
+            treeId: LIGHT_TREE_ID,
+            node: nodeById(lightTree, LIGHT_NODE_CORE),
         });
         expect(stat(preview, 'maxMovement')).toMatchObject({
             kind: 'battle',
             resourceId: 'movement_points',
             before: String(MOVEMENT_BASE_MAX),
-            after: String(MOVEMENT_BASE_MAX + EARTHEN_STRIDE_MOVEMENT_ADD),
+            after: String(MOVEMENT_BASE_MAX - LIGHT_CORE_MOVEMENT_PENALTY),
         });
     });
 });

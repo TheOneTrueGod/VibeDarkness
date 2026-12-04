@@ -64,6 +64,7 @@ import {
     getOutgoingDamageMultiplier,
 } from '../../../researchTrees/passiveBonuses';
 import { compileStatBags, mergePassiveBonuses } from '../../../darknessStrength/compile';
+import { computeItemPassiveBonuses } from '../character_defs/items/itemPassiveBonuses';
 import {
     applyChargedRocksEquipmentToAbilityRuntime,
     applyStickSwordResearchToAbilityRuntime,
@@ -490,8 +491,11 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
             const dsPlayerBag = compileStatBags(engine.activeDarknessStrengths, {
                 characterId: PLAYER_CHARACTER_ID,
             }).player;
+            // Equipped items' passives (e.g. Earth Core's +1 movement) stack with research.
+            const itemPassives = computeItemPassiveBonuses(equippedIds);
             const passiveBonuses =
-                mergePassiveBonuses(researchPassives, dsPlayerBag) ?? researchPassives;
+                mergePassiveBonuses(mergePassiveBonuses(researchPassives, itemPassives), dsPlayerBag)
+                ?? researchPassives;
             const baseHp = getDefaultHp(PLAYER_CHARACTER_ID);
             const maxHp = applyPassiveBonusToBase(baseHp, passiveBonuses.maxHealth);
             const damageMultiplier = getOutgoingDamageMultiplier(passiveBonuses);

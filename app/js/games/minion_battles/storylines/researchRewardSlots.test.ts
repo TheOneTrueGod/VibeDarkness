@@ -209,9 +209,9 @@ describe('resolveResearchRewardSlots - stat (Training) slots', () => {
         expect(seen.has(EARTH_NODE_ROCK_SYNERGY_DAMAGE)).toBe(false);
     });
 
-    it('offers Earthen Stride (not Earth Attuned) as a stat upgrade to an Earth Core character', () => {
+    it('offers neither the disabled Earthen Stride nor Earth Attuned as a stat upgrade to an Earth Core character', () => {
         const seen = offeredStatNodeIds(CHIP_RESEARCH, CHIP_EQUIPMENT, { accountKnowledge: KNOWS_RESEARCH });
-        expect(seen.has(TRAINING_NODE_EARTHEN_STRIDE)).toBe(true);
+        expect(seen.has(TRAINING_NODE_EARTHEN_STRIDE)).toBe(false);
         expect(seen.has(EARTH_NODE_EARTH_ATTUNED)).toBe(false);
     });
 

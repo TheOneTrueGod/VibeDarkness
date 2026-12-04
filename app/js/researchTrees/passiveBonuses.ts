@@ -9,6 +9,7 @@ import {
     ATTACK_DAMAGE_MULT_PER_POINT,
     PassiveStatKey,
     type PassiveBonusEntry,
+    type PassiveBonusMap,
     type PassiveBonuses,
     type ResearchNodeDef,
     type ResearchNodeLevels,
@@ -135,7 +136,28 @@ export function computePassiveBonuses(
         }
     }
 
-    // Drop keys that ended up as zero contribution.
+    pruneZeroEntries(result);
+    return result;
+}
+
+/**
+ * Aggregate single-level passive maps (e.g. equipped items' `passiveBonus`) into one bag,
+ * stacking the same way as research nodes at full level.
+ */
+export function computePassiveBonusesFromMaps(maps: readonly PassiveBonusMap[]): PassiveBonuses {
+    const result: PassiveBonuses = {};
+    for (const map of maps) {
+        for (const [rawKey, entry] of Object.entries(map)) {
+            if (!entry) continue;
+            contributeEntry(result, rawKey as PassiveStatKey, entry, 1, 1);
+        }
+    }
+    pruneZeroEntries(result);
+    return result;
+}
+
+/** Drop keys that ended up as zero contribution. */
+function pruneZeroEntries(result: PassiveBonuses): void {
     for (const key of Object.keys(result) as PassiveStatKey[]) {
         const entry = result[key];
         if (!entry) continue;
@@ -143,8 +165,6 @@ export function computePassiveBonuses(
             delete result[key];
         }
     }
-
-    return result;
 }
 
 /**

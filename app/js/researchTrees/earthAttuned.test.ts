@@ -42,7 +42,7 @@ describe('Earth Attuned research', () => {
         expect(node?.prereqNodeIds).toEqual([EARTH_NODE_EARTH_CORE]);
     });
 
-    it('no longer grants movement (Earthen Stride in Training does)', () => {
+    it('no longer grants movement (the Earth Core item does)', () => {
         const rankMax = computePassiveBonuses({ [EARTH_TREE_ID]: [EARTH_NODE_EARTH_ATTUNED] }, {
             [EARTH_TREE_ID]: { [EARTH_NODE_EARTH_ATTUNED]: EARTH_ATTUNED_LEVELS },
         });

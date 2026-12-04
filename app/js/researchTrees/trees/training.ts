@@ -268,6 +268,9 @@ export const trainingTree: ResearchTreeDef = {
         {
             id: TRAINING_NODE_EARTHEN_STRIDE,
             title: 'Earthen Stride',
+            // Retired: the Earth Core item now grants this movement point itself. No bonus here,
+            // so characters who already researched it do not stack a second point.
+            disabled: true,
             description: `+{${EARTHEN_STRIDE_MOVEMENT_ADD}} movement point per round.`,
             flavorText: 'Let the ground carry you a step further each turn.',
             order: 80,
@@ -279,10 +282,6 @@ export const trainingTree: ResearchTreeDef = {
             requirements: [{ type: 'characterHasEquippedItem', itemId: CORE_ITEM_IDS.EarthCore }],
             cost: TRAINING_CORE_NODE_COST,
             effects: [],
-            passiveBonus: {
-                [PassiveStatKey.MaxMovementPoints]: { add: EARTHEN_STRIDE_MOVEMENT_ADD },
-                [PassiveStatKey.MovementRegenPerRound]: { add: EARTHEN_STRIDE_MOVEMENT_ADD },
-            },
         },
         {
             id: TRAINING_NODE_EMPOWER_PET,

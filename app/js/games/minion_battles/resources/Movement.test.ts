@@ -8,11 +8,9 @@ import { canAffordAbility } from '../abilities/Ability';
 import { DodgeAbility } from '../card_defs/0101_Dodge/0101Ability';
 import { ClawAbility } from '../card_defs/0111_Claw/0111Ability';
 import { computePassiveBonuses } from '../../../researchTrees/passiveBonuses';
-import {
-    EARTHEN_STRIDE_MOVEMENT_ADD,
-    TRAINING_NODE_EARTHEN_STRIDE,
-    TRAINING_TREE_ID,
-} from '../../../researchTrees/trees/training';
+import { computeItemPassiveBonuses } from '../character_defs/items/itemPassiveBonuses';
+import { CORE_ITEM_IDS } from '../character_defs/items';
+import { EARTH_CORE_MOVEMENT_ADD } from '../character_defs/items/core/019_core_earth';
 import {
     LIGHT_CORE_MOVEMENT_PENALTY,
     LIGHT_NODE_CORE,
@@ -164,13 +162,13 @@ describe('Movement recovery at round start', () => {
     });
 });
 
-describe('Earthen Stride movement passives', () => {
-    const attunedMax = MOVEMENT_BASE_MAX + EARTHEN_STRIDE_MOVEMENT_ADD;
-    const attunedRegen = MOVEMENT_BASE_RECOVERY_PER_ROUND + EARTHEN_STRIDE_MOVEMENT_ADD;
+describe('Earth Core movement passive', () => {
+    const attunedMax = MOVEMENT_BASE_MAX + EARTH_CORE_MOVEMENT_ADD;
+    const attunedRegen = MOVEMENT_BASE_RECOVERY_PER_ROUND + EARTH_CORE_MOVEMENT_ADD;
 
     function makeAttunedUnit(): Unit {
         const unit = makeUnit('attuned');
-        unit.passiveBonuses = computePassiveBonuses({ [TRAINING_TREE_ID]: [TRAINING_NODE_EARTHEN_STRIDE] });
+        unit.passiveBonuses = computeItemPassiveBonuses([CORE_ITEM_IDS.EarthCore]);
         return unit;
     }
 
