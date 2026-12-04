@@ -99,6 +99,20 @@ describe('getMissionSegmentNetwork', () => {
         warnSpy.mockRestore();
     });
 
+    it('drops an edge to a node on a registered segment outside the mission without warning', () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        // Only segment A: its edge to nodeB (on segment B) leaves the mission and is dropped quietly;
+        // the edge to nodeUnknown is defined nowhere and still warns.
+        const { edges } = getMissionSegmentNetwork(['net_test_seg_a']);
+
+        expect(edges).toEqual([]);
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+        expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('nodeUnknown'));
+
+        warnSpy.mockRestore();
+    });
+
     it('returns an empty network for an empty segmentIds list', () => {
         expect(getMissionSegmentNetwork([])).toEqual({ nodes: [], edges: [] });
     });

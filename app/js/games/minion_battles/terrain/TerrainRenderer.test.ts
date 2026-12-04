@@ -122,6 +122,27 @@ describe('TerrainRenderer change detection', () => {
 
         expect(repaintedCells(repaint)).toContain('1,1');
     });
+
+    it('builds a fresh sprite for a different map instead of reusing the old one (Mission Overview switching missions)', () => {
+        const renderer = new TerrainRenderer();
+        const first = renderer.buildSprite(makeTerrainManager());
+
+        const bigger = new TerrainManager(TerrainGrid.createFilledTerrain(20, 12, CELL_SIZE, TerrainType.Grass));
+        bigger.setTerrainLayers(new TerrainLayerManager());
+        const second = renderer.buildSprite(bigger);
+
+        expect(second).not.toBe(first);
+        // The new map is painted whole at build, so the first frame repaints nothing.
+        const repaint = vi.spyOn(renderer as unknown as { repaintCell: () => void }, 'repaintCell');
+        renderer.update(bigger);
+        expect(repaint).not.toHaveBeenCalled();
+    });
+
+    it('reuses the cached sprite for the same map', () => {
+        const tm = makeTerrainManager();
+        const renderer = new TerrainRenderer();
+        expect(renderer.buildSprite(tm)).toBe(renderer.buildSprite(tm));
+    });
 });
 
 /** One stroked path: its style and the line segments it drew. */

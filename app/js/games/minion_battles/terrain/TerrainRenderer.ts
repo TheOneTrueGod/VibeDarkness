@@ -35,6 +35,8 @@ function cellKey(col: number, row: number): string {
 
 export class TerrainRenderer {
     private cachedSprite: Sprite | null = null;
+    /** TerrainManager the cached sprite was built from. */
+    private builtTm: TerrainManager | null = null;
     private canvas: HTMLCanvasElement | null = null;
     private ctx: CanvasRenderingContext2D | null = null;
     private gridWidth: number = 0;
@@ -65,11 +67,14 @@ export class TerrainRenderer {
     }
 
     /**
-     * Build the terrain sprite. Call once when the battle starts.
+     * Build the terrain sprite for `tm`. Returns the cached sprite when it was built for this same
+     * TerrainManager; a different one (another mission, or a rebuilt preview on a renderer that
+     * outlives it) gets a fresh sprite, since the old canvas has the old map's size and terrain.
      * Returns a PixiJS Sprite that should be added at the bottom of the scene.
      */
     buildSprite(tm: TerrainManager): Sprite {
-        if (this.cachedSprite) return this.cachedSprite;
+        if (this.cachedSprite && this.builtTm === tm) return this.cachedSprite;
+        if (this.cachedSprite) this.destroy();
 
         const { grid } = tm;
         const worldW = grid.width * grid.cellSize;
@@ -78,7 +83,9 @@ export class TerrainRenderer {
         const canvas = document.createElement('canvas');
         canvas.width = worldW;
         canvas.height = worldH;
-        const ctx = canvas.getContext('2d')!;
+        // The noise pass reads pixels back (getImageData) on build and on every repainted cell, so
+        // keep this offscreen canvas in CPU memory, where readback is cheap.
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
 
         // Base layer: fill with dirt
         ctx.fillStyle = TERRAIN_PROPERTIES[TerrainType.Dirt].color;
@@ -101,6 +108,7 @@ export class TerrainRenderer {
         sprite.label = 'terrain';
 
         this.cachedSprite = sprite;
+        this.builtTm = tm;
         this.canvas = canvas;
         this.ctx = ctx;
         this.gridWidth = grid.width;
@@ -328,6 +336,7 @@ export class TerrainRenderer {
             this.cachedSprite.destroy();
             this.cachedSprite = null;
         }
+        this.builtTm = null;
         this.canvas = null;
         this.ctx = null;
         this.dirtyTiles.clear();

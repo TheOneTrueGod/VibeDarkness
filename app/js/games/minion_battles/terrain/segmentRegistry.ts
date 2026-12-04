@@ -178,14 +178,43 @@ function resolveNetworkNodePosition(
     };
 }
 
+/** Every network node id declared on any registered segment. */
+function allRegisteredNodeIds(): Set<string> {
+    const ids = new Set<string>();
+    for (const seg of registry.values()) {
+        for (const node of seg.network?.nodes ?? []) ids.add(node.id);
+    }
+    return ids;
+}
+
+/**
+ * Keeps the edges whose two ends are both among `nodes`. Segments link to their neighbours, so an
+ * edge whose missing end is a node on a registered segment outside the mission is expected and
+ * dropped quietly; one whose missing end is defined nowhere (a typo) is dropped with a warn.
+ */
+function filterMissionEdges(nodes: ResolvedNetworkNode[], rawEdges: NetworkEdgeDef[]): NetworkEdgeDef[] {
+    const nodeIds = new Set(nodes.map((n) => n.id));
+    let knownIds: Set<string> | null = null;
+    return rawEdges.filter(([a, b]: NetworkEdgeDef): boolean => {
+        if (nodeIds.has(a) && nodeIds.has(b)) return true;
+        knownIds ??= allRegisteredNodeIds();
+        const unknown = [a, b].filter((id) => !knownIds!.has(id));
+        if (unknown.length > 0) {
+            console.warn(
+                `[segmentRegistry] Dropping network edge [${a}, ${b}]: no segment defines node id(s) ${unknown.join(', ')}`,
+            );
+        }
+        return false;
+    });
+}
+
 /**
  * Resolves every network node declared on the given segments into mission-global pixel
  * coordinates, and every edge whose endpoints both resolved. Mirrors `getMissionSegmentZones`'s
  * origin math exactly: `originCol = (gridCol - minCol) * width`, `originRow = (gridRow - minRow) *
  * height`, computed once across `segmentIds`; segments not currently registered are skipped
- * (same behavior as `getMissionSegmentZones`). An edge referencing a node id that wasn't
- * collected (e.g. a typo, or a node defined on a segment not included in `segmentIds`) is
- * dropped with a `console.warn`, matching `parseAndRegisterSegment`'s warn-on-invalid pattern.
+ * (same behavior as `getMissionSegmentZones`). An edge to a node outside `segmentIds` is dropped;
+ * see `filterMissionEdges` for when that warns.
  */
 export function getMissionSegmentNetwork(segmentIds: string[]): {
     nodes: ResolvedNetworkNode[];
@@ -220,14 +249,7 @@ export function getMissionSegmentNetwork(segmentIds: string[]): {
         rawEdges.push(...network.edges);
     }
 
-    const nodeIds = new Set(nodes.map((n) => n.id));
-    const edges = rawEdges.filter(([a, b]: NetworkEdgeDef): boolean => {
-        if (nodeIds.has(a) && nodeIds.has(b)) return true;
-        console.warn(`[segmentRegistry] Dropping network edge with unknown node id(s): [${a}, ${b}]`);
-        return false;
-    });
-
-    return { nodes, edges };
+    return { nodes, edges: filterMissionEdges(nodes, rawEdges) };
 }
 
 /**
@@ -261,14 +283,7 @@ export function getMissionSegmentNetworkFromPlacements(
         rawEdges.push(...network.edges);
     }
 
-    const nodeIds = new Set(nodes.map((n) => n.id));
-    const edges = rawEdges.filter(([a, b]: NetworkEdgeDef): boolean => {
-        if (nodeIds.has(a) && nodeIds.has(b)) return true;
-        console.warn(`[segmentRegistry] Dropping network edge with unknown node id(s): [${a}, ${b}]`);
-        return false;
-    });
-
-    return { nodes, edges };
+    return { nodes, edges: filterMissionEdges(nodes, rawEdges) };
 }
 
 /**
