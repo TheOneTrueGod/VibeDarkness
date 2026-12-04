@@ -139,6 +139,11 @@ function cellSquareAround(anchor: Point, cellRadius: number): Array<{ col: numbe
 
 /** Candidate cells for a place_terrain effect: a cell square around the caster, or a px circle. */
 function placeTerrainCandidates(anchor: Point, effect: PassivePlaceTerrainEffect): Array<{ col: number; row: number }> {
+    if (effect.shape) {
+        const col = Math.floor(anchor.x / CELL_SIZE);
+        const row = Math.floor(anchor.y / CELL_SIZE);
+        return effect.shape.map((o) => ({ col: col + o.dCol, row: row + o.dRow }));
+    }
     if (effect.cellRadius !== undefined) return cellSquareAround(anchor, effect.cellRadius);
     return rasterizeArea({ type: 'circle', x: anchor.x, y: anchor.y, radiusPx: effect.range ?? 0 });
 }

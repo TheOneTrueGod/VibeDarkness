@@ -1,7 +1,7 @@
 /*
  * Husk Disease Cloud — a zone-control lob, not an attack on the target. The Husk spits three
  * globs in a line that runs beside its target (turned a fixed angle left or right of it), centred on
- * the target's distance. Each lands as a 3x3 patch of the same `miasma` the Husk trails as it walks.
+ * the target's distance. Each lands as a 2x2 patch of the same `miasma` the Husk trails as it walks.
  * The landing deals no damage. The gas that stays slows the local time of units hostile to the
  * Husk; the Husk's own side, including itself, is left alone. The Husk is heavily slowed only
  * while winding up the lob (`windupMovement`), which ends when the globs launch — not for the
@@ -38,8 +38,8 @@ import {
 } from '../../../abilities/projectileLine';
 import { drawTileAreaTelegraph } from '../../../abilities/previewHelpers';
 import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
-import { tileCentre, worldToTile, type TileCoord } from '../../../abilities/tileAreaHelpers';
-import { cellsAroundPoint, tileShapes } from '../../../hitboxes/TileAreaHitboxSpec';
+import type { TileCoord } from '../../../abilities/tileAreaHelpers';
+import { cellsAroundPoint, rectFootprintAnchor, tileShapes } from '../../../hitboxes/TileAreaHitboxSpec';
 import type { EngineContext } from '../../../game/EngineContext';
 import type { Projectile } from '../../../game/projectiles/Projectile';
 import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
@@ -54,10 +54,11 @@ export const DISEASE_CLOUD_ABILITY_ID = `${formatGroupId(AbilityGroupId.EnemyHus
 
 /** Projectiles per cast, landing in a line. */
 export const DISEASE_CLOUD_PROJECTILE_COUNT = 3;
-/** A 3x3 patch: one cell either side of the landing cell. */
-export const DISEASE_CLOUD_CELL_RADIUS = 1;
-/** Neighbouring patches touch edge to edge, so the three form one continuous 3x9 band. */
-export const DISEASE_CLOUD_SPACING = CELL_SIZE * (2 * DISEASE_CLOUD_CELL_RADIUS + 1);
+/** Side of each square patch, in cells (2x2), centred on the grid corner nearest the landing. */
+export const DISEASE_CLOUD_PATCH_CELLS = 2;
+/** Neighbouring patches touch edge to edge, so the three form one continuous band. */
+export const DISEASE_CLOUD_SPACING = CELL_SIZE * DISEASE_CLOUD_PATCH_CELLS;
+const DISEASE_CLOUD_SHAPE = tileShapes.rect(DISEASE_CLOUD_PATCH_CELLS, DISEASE_CLOUD_PATCH_CELLS);
 /** How far the line is turned away from the target, so the middle patch lands beside it, not on it. */
 export const DISEASE_CLOUD_ANGLE_RAD = (35 * Math.PI) / 180;
 /** Same lifetime as the Husk's walking trail: all miasma lasts `MIASMA_DURATION_SEC`. */
@@ -94,7 +95,7 @@ const DISEASE_CLOUD_PATCH: PassivePlaceTerrainEffect = {
     type: 'place_terrain',
     effectType: MIASMA_EFFECT_TYPE,
     layer: 'air',
-    cellRadius: DISEASE_CLOUD_CELL_RADIUS,
+    shape: DISEASE_CLOUD_SHAPE,
     durationSec: DISEASE_CLOUD_DURATION_SEC,
     // A fresh cast renews cloud that is already there instead of leaving it to run down.
     onExisting: 'refresh',
@@ -115,9 +116,14 @@ function resolveAim(ctx: CastBehaviourSetupContext): Point | null {
     return getPixelTargetPosition(ctx.allTargets, 0);
 }
 
-/** The 3x3 cells a glob landing at `point` covers (damage/preview/placement share this). */
+/** Where a glob landing at `point` anchors its patch: the grid corner nearest it. */
+export function diseaseCloudPatchAnchor(point: Point): Point {
+    return rectFootprintAnchor(point, DISEASE_CLOUD_PATCH_CELLS, DISEASE_CLOUD_PATCH_CELLS);
+}
+
+/** The 2x2 cells a glob landing at `point` covers (preview/placement/side choice share this). */
 export function resolveDiseaseCloudImpactCells(point: Point): TileCoord[] {
-    return cellsAroundPoint(point, tileShapes.square(DISEASE_CLOUD_CELL_RADIUS));
+    return cellsAroundPoint(diseaseCloudPatchAnchor(point), DISEASE_CLOUD_SHAPE);
 }
 
 function lineFor(origin: Point, aim: Point, side: LineSide): Point[] {
@@ -260,9 +266,8 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
     onProjectileExpired(engine: unknown, caster: Unit, projectile: unknown): void {
         const eng = engine as EngineContext;
         const proj = projectile as Projectile;
-        // Snap the landing to its tile so the 3x3 patch sits on whole cells.
-        const landing = tileCentre(worldToTile(proj.x, proj.y));
-        placeTerrain(caster, DISEASE_CLOUD_PATCH, eng, landing);
+        // Snap the landing to the nearest grid corner so the 2x2 patch sits on whole cells.
+        placeTerrain(caster, DISEASE_CLOUD_PATCH, eng, diseaseCloudPatchAnchor({ x: proj.x, y: proj.y }));
     },
 
     onAttackBlocked(_engine: unknown, _defender: Unit, _attackInfo: AttackBlockedInfo): void {},
@@ -304,7 +309,7 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
         });
     },
 
-    // Post-launch: each glob telegraphs its own 3x3 at the projected landing, brightening as it nears.
+    // Post-launch: each glob telegraphs its own 2x2 at the projected landing, brightening as it nears.
     projectileRendersActivePreview: true,
     renderProjectilePreview(gr: IAbilityPreviewGraphics, projectile: unknown, _gameTime: number): void {
         const proj = projectile as Projectile;

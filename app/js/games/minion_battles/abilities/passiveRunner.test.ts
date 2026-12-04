@@ -8,6 +8,7 @@ import { TerrainManager } from '../terrain/TerrainManager';
 import { TerrainType } from '../terrain/TerrainType';
 import type { PassivePlaceTerrainEffect } from './passiveDef';
 import { placeTerrain } from './passiveRunner';
+import { tileShapes } from '../hitboxes/TileAreaHitboxSpec';
 
 function husk(col: number, row: number): Unit {
     return new Unit({
@@ -44,6 +45,17 @@ const GAS: PassivePlaceTerrainEffect = {
     durationSec: 10,
     onExisting: 'refresh',
 };
+
+describe('place_terrain with shape', () => {
+    it('places exactly the shape cells around the anchor tile, over cellRadius', () => {
+        const e = engine(0);
+        placeTerrain(husk(5, 5), { ...GAS, shape: tileShapes.rect(2, 2) }, e, { x: CELL_SIZE * 5, y: CELL_SIZE * 5 });
+        expect(e.terrainLayers.allEffects.size).toBe(4);
+        for (const [col, row] of [[4, 4], [5, 4], [4, 5], [5, 5]]) {
+            expect(e.terrainLayers.getAirEffectAt(col!, row!)?.effectType).toBe('miasma');
+        }
+    });
+});
 
 describe('place_terrain with cellRadius', () => {
     it('covers the 3x3 square around the caster on the air layer with an expiry', () => {

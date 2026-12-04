@@ -1,5 +1,5 @@
 /**
- * Husk Disease Cloud: three lobs in a line beside the target. Each landing leaves a 3x3 patch of
+ * Husk Disease Cloud: three lobs in a line beside the target. Each landing leaves a 2x2 patch of
  * miasma and deals no damage; the line takes the side holding less miasma. Windup and in-flight
  * previews telegraph the arcs and the exact gas tiles (Thornbinder Bramble pattern).
  */
@@ -224,16 +224,17 @@ describe('Husk Disease Cloud (1103)', () => {
         expect(second.projectiles.every((p) => p.velocityY > 0)).toBe(true);
     });
 
-    it('on landing leaves a 3x3 miasma patch and deals no damage', () => {
+    it('on landing leaves a 2x2 miasma patch around the nearest grid corner and deals no damage', () => {
         const husk = makeUnit('husk1', 'enemy', CELL_SIZE * 2.5, CELL_SIZE * 2.5);
         const victim = makeUnit('p1', 'player', CELL_SIZE * 10.5, CELL_SIZE * 10.5);
         const bystander = makeUnit('p2', 'player', CELL_SIZE * 13.5, CELL_SIZE * 10.5);
         const ally = makeUnit('husk2', 'enemy', CELL_SIZE * 11.5, CELL_SIZE * 9.5);
         const { engine } = makeEngine([husk, victim, bystander, ally]);
 
+        // Nearest grid corner is (11, 11): the patch is cols 10-11, rows 10-11.
         const projectile = new Projectile({
-            x: CELL_SIZE * 10.5,
-            y: CELL_SIZE * 10.5,
+            x: CELL_SIZE * 10.8,
+            y: CELL_SIZE * 10.7,
             velocityX: 0,
             velocityY: 0,
             damage: 0,
@@ -248,9 +249,9 @@ describe('Husk Disease Cloud (1103)', () => {
         expect(bystander.hp).toBe(50);
         expect(ally.hp).toBe(50);
 
-        expect(engine.terrainLayers.allEffects.size).toBe(9);
-        for (let row = 9; row <= 11; row++) {
-            for (let col = 9; col <= 11; col++) {
+        expect(engine.terrainLayers.allEffects.size).toBe(4);
+        for (let row = 10; row <= 11; row++) {
+            for (let col = 10; col <= 11; col++) {
                 const rec = engine.terrainLayers.getAirEffectAt(col, row);
                 expect(rec?.effectType).toBe(MIASMA_EFFECT_TYPE);
                 expect(rec?.ownerUnitId).toBe('husk1');
@@ -334,7 +335,7 @@ describe('Husk Disease Cloud renderActivePreview (pre-launch windup)', () => {
 });
 
 describe('Husk Disease Cloud renderProjectilePreview (in-flight)', () => {
-    it('telegraphs the 3x3 around the reconstructed landing, not the projectile position', () => {
+    it('telegraphs the 2x2 around the reconstructed landing, not the projectile position', () => {
         const originX = CELL_SIZE * 5.5;
         const originY = CELL_SIZE * 5.5;
         const maxDistance = CELL_SIZE * 5;

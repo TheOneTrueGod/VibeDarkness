@@ -102,7 +102,7 @@ export const ENEMY_THORNBINDER: EnemySpawnDef = {
 
 /**
  * Husk: slow, tough former castle resident. Grasp (1101) up close; Miasma (1102) leaves a gas
- * cloud wherever it walks; Disease Cloud (1103) lobs three 3x3 clouds beside a distant target to fence it in.
+ * cloud wherever it walks; Disease Cloud (1103) lobs three 2x2 clouds beside a distant target to fence it in.
  * Usually placed with `unitAITreeId: 'sentryPatrol'` and a `sentryPatrol` route so it walks its old rounds until disturbed.
  */
 export const ENEMY_HUSK: EnemySpawnDef = {

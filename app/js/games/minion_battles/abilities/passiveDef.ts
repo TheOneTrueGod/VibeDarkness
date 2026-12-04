@@ -9,6 +9,7 @@
 import type { CreatureType } from '../game/units/unit_defs/unitDef';
 import type { SpawnUnitsTemplate } from './CastBehaviours/SpawnUnitsBehaviour';
 import type { CountOrHpScaled } from './hpScaledCount';
+import type { TileOffset } from '../hitboxes/TileAreaHitboxSpec';
 
 // ---- Triggers ----
 
@@ -82,6 +83,11 @@ export interface PassivePlaceTerrainEffect {
     range?: number;
     /** Chebyshev cell radius around the caster's cell (0 = own cell, 1 = 3x3). Takes precedence over `range`. */
     cellRadius?: number;
+    /**
+     * Exact cells around the anchor's tile (e.g. `tileShapes.rect(2, 2)`). Takes precedence over
+     * `cellRadius` and `range`. For an even-sided rect, anchor on `rectFootprintAnchor`.
+     */
+    shape?: readonly TileOffset[];
     /** How many tiles to convert per trigger, nearest first. Omit to convert every eligible tile. */
     count?: number;
     /** Lifetime of each placed tile in seconds (world clock). Omit for permanent. */
