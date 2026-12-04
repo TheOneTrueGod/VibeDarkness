@@ -206,6 +206,7 @@ describe('juggernaut nudge immunity', () => {
 
         expect(applied).toBe(false);
         expect(unit.nudge).toBeNull();
+        expect(unit.pushedSinceAiPhase).toBeFalsy();
     });
 
     it('nudges the same unit once the cast reaches its cooldown', () => {
