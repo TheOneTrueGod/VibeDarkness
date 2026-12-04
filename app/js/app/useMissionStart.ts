@@ -23,6 +23,7 @@ import type { CampaignCharacter } from '../games/minion_battles/character_defs/C
 import type { LobbyState, PlayerState, AccountState, GameStatePayload } from '../types';
 import { resolveCampaignInstanceId } from '../resolveCampaignInstanceId';
 import { LOBBY_PATH_PREFIX } from './constants';
+import { hostCharacterSelectionPatch } from './hostCharacterSelection';
 import type { LobbySessionSetters, ShowToast, UserDataUser } from './types';
 
 interface UseMissionStartArgs extends Pick<LobbySessionSetters, 'setScreen' | 'setCurrentLobby' | 'setCurrentPlayer' | 'setCurrentAccount' | 'setPlayers' | 'setChatMessages' | 'setChatEnabled' | 'setClicks' | 'setConnectionStatus' | 'setLobbyPageState' | 'setLobbyGameId' | 'setLobbyGameType' | 'setLobbyGameData' | 'setCurrentCampaignId' | 'setLastPollMessageId' | 'setPollMessagesReady'> {
@@ -138,7 +139,7 @@ export function useMissionStart({
      * Anyone can join; quest-party reservation does not apply to a standalone mission.
      */
     const handleStartMissionForCharacter = useCallback(
-        async (missionId: string, _character: CampaignCharacter, _ownerAccount: AccountState) => {
+        async (missionId: string, character: CampaignCharacter, ownerAccount: AccountState) => {
             if (!user?.id) return;
             setCurrentCampaignId(resolveCampaignInstanceId(null, user.campaignIds));
             const missionDef = MISSION_MAP[missionId];
@@ -161,6 +162,7 @@ export function useMissionStart({
                     await lobbyClient.updateGameState(lobby.id, gameId, player.id, {
                         gamePhase: 'character_select',
                         selectedMissionId: missionId,
+                        ...(hostCharacterSelectionPatch(player.id, character, ownerAccount.id, user.id) ?? {}),
                     });
                 }
 
