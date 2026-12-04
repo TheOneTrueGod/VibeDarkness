@@ -153,6 +153,11 @@ export type ResearchRewardSlot =
         random?: boolean;
         minTier?: number;
         maxTier?: number;
+        /**
+         * Only the highest rank among the matching nodes is drawn from (rank of the level a node
+         * would grant next), so a slot ranged 11–12 offers rank 12 whenever any rank 12 node is left.
+         */
+        preferHighestTier?: boolean;
         loreTitle?: string;
         loreDescription?: string;
         respectRequirements?: boolean;

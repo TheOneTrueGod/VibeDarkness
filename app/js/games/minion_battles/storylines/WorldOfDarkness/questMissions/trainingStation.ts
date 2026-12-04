@@ -1,7 +1,9 @@
 /**
  * Training station — special story node, a sibling of the campsite. Skips battle and lets the player
  * pick several free Training upgrades in a row (one choice phrase per pick), each from the Training tree
- * at a set rank. Core-specific Training nodes only show up for characters with that core.
+ * at a set rank. Core-specific Training nodes only show up for characters with that core. Each pick
+ * also offers core research (tag `core`) at the chapter 3 campsite ranks, some slots preferring the
+ * highest rank left.
  */
 
 import { BaseMissionDef } from '../../BaseMissionDef';
@@ -18,6 +20,7 @@ import {
     TRAINING_STATION_PICKS,
     trainingStationChoiceId,
 } from '../../../../../storylines/worldOfDarkness/chapter3.script';
+import { CAMPSITE_CH3_RESEARCH_MAX_TIER, CAMPSITE_CH3_RESEARCH_MIN_TIER } from './campsite';
 import type { PostMissionPhrase, PostMissionStoryDef, ResearchRewardSlot } from '../../storyTypes';
 
 export { TRAINING_STATION_INTRO_TEXT, TRAINING_STATION_PICKS, trainingStationChoiceId };
@@ -30,6 +33,41 @@ export interface TrainingStationConfig {
     offersPerPick?: number;
     /** Rank of the Training nodes offered (default {@link TRAINING_STATION_TIER}). */
     tier?: number;
+    /** Core research offers per pick (default {@link TRAINING_STATION_CORE_OFFERS_PER_PICK}). */
+    coreOffersPerPick?: number;
+    /**
+     * How many of those core offers draw only from the highest rank left
+     * (default {@link TRAINING_STATION_CORE_HIGH_RANK_OFFERS}).
+     */
+    coreHighRankOffers?: number;
+    /** Rank range of the core offers (default the chapter 3 campsite range, 11–12). */
+    coreMinTier?: number;
+    coreMaxTier?: number;
+}
+
+/** Core research offers per Training station pick. */
+export const TRAINING_STATION_CORE_OFFERS_PER_PICK = 3;
+/** Of those, how many prefer the highest rank (rank 12 over 11). */
+export const TRAINING_STATION_CORE_HIGH_RANK_OFFERS = 2;
+
+/**
+ * Random core-research slots: the first `highRank` prefer the highest rank among their matches, so
+ * they claim the top-rank nodes before the plain slots draw from the whole range.
+ */
+export function trainingStationCoreSlots(
+    offers: number,
+    highRank: number,
+    minTier: number,
+    maxTier: number,
+): ResearchRewardSlot[] {
+    return Array.from({ length: offers }, (_, i) => ({
+        tag: 'core' as const,
+        random: true,
+        omitWhenUnavailable: true,
+        minTier,
+        maxTier,
+        ...(i < highRank ? { preferHighestTier: true } : {}),
+    }));
 }
 
 /** Random Training-tree slots at one rank; a slot with nothing left is dropped. */
@@ -48,7 +86,10 @@ function createTerrain(): TerrainGrid {
 }
 
 function buildPostMissionStory(config: Required<TrainingStationConfig>): PostMissionStoryDef {
-    const slots = trainingStationSlots(config.offersPerPick, config.tier);
+    const slots = [
+        ...trainingStationCoreSlots(config.coreOffersPerPick, config.coreHighRankOffers, config.coreMinTier, config.coreMaxTier),
+        ...trainingStationSlots(config.offersPerPick, config.tier),
+    ];
     const picks: PostMissionPhrase[] = Array.from({ length: config.picks }, (_, i) => ({
         type: 'choice',
         choiceId: trainingStationChoiceId(i + 1),
@@ -93,6 +134,10 @@ export class TrainingStationMission extends BaseMissionDef {
             picks: config.picks ?? TRAINING_STATION_PICKS,
             offersPerPick: config.offersPerPick ?? TRAINING_STATION_OFFERS_PER_PICK,
             tier: config.tier ?? TRAINING_STATION_TIER,
+            coreOffersPerPick: config.coreOffersPerPick ?? TRAINING_STATION_CORE_OFFERS_PER_PICK,
+            coreHighRankOffers: config.coreHighRankOffers ?? TRAINING_STATION_CORE_HIGH_RANK_OFFERS,
+            coreMinTier: config.coreMinTier ?? CAMPSITE_CH3_RESEARCH_MIN_TIER,
+            coreMaxTier: config.coreMaxTier ?? CAMPSITE_CH3_RESEARCH_MAX_TIER,
         });
     }
 
@@ -110,7 +155,8 @@ export class TrainingStationMission extends BaseMissionDef {
 }
 
 /**
- * Chapter 3's first node, on the 59_50 east cave, before the Lonely Castle: two Training picks.
+ * Chapter 3's first node, on the 59_50 east cave, before the Lonely Castle: two picks, each of
+ * Training upgrades plus core research.
  * Keeps the id of the campsite it replaced so old saves' results still count. (Not `campsite_3`:
  * that id was a removed chapter 2 campsite and may sit in old saves.)
  */

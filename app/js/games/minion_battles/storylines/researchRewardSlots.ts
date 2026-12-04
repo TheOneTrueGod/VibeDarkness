@@ -32,6 +32,8 @@ export interface ResearchRewardContext {
 interface NodeCandidate {
     treeId: string;
     node: ResearchNodeDef;
+    /** Rank of the level this node would grant next. */
+    rank: number;
 }
 
 function sortCandidatesDeterministic(candidates: NodeCandidate[]): NodeCandidate[] {
@@ -56,6 +58,8 @@ function sortCandidatesDeterministic(candidates: NodeCandidate[]): NodeCandidate
  * - Filter slots may also require a `tag` (see `ResearchTag`). With `random: true` the slot picks a
  *   seeded-random candidate (seed = `randomSeed` + slot index, so the same state gives the same
  *   offer) and uses the strict eligibility rules (`requirementsStrictlyMet`, `treeOpenForRandomReward`).
+ *
+ * - A filter slot with `preferHighestTier` only draws from the highest rank among its matches.
  *
  * - A filter slot with `omitWhenUnavailable` is left out when nothing matches, instead of a disabled row.
  *
@@ -150,11 +154,13 @@ export function resolveResearchRewardSlots(
                     : nodeRequirementsMet(node, strict.equippedSet, researched);
                 if (!requirementsMet) continue;
                 if ((slot.random || checkStructural) && !nodeStructurallyAvailable(node, researchedSet, allResearchedNodeIds)) continue;
-                candidates.push({ treeId: tree.id, node });
+                candidates.push({ treeId: tree.id, node, rank: nextRank });
             }
         }
 
-        const sorted = sortCandidatesDeterministic(candidates);
+        const topRank = Math.max(...candidates.map((c) => c.rank));
+        const pool = slot.preferHighestTier ? candidates.filter((c) => c.rank === topRank) : candidates;
+        const sorted = sortCandidatesDeterministic(pool);
         const picked = slot.random
             ? sorted[Math.floor(mulberry32(hashSeed(`${randomSeed}:${index}`))() * sorted.length)]
             : sorted[0];

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import '../../../abilities/AbilityRegistry';
-import { TRAINING_CH3, TRAINING_CH3_MISSION_ID, TRAINING_STATION_PICKS, trainingStationChoiceId } from './trainingStation';
+import {
+    TRAINING_CH3,
+    TRAINING_CH3_MISSION_ID,
+    TRAINING_STATION_CORE_HIGH_RANK_OFFERS,
+    TRAINING_STATION_CORE_OFFERS_PER_PICK,
+    TRAINING_STATION_PICKS,
+    trainingStationChoiceId,
+} from './trainingStation';
 import { MISSION_MAP } from '../../index';
 import { overlayPendingResearchGrants, resolveResearchRewardSlots } from '../../researchRewardSlots';
 import type { ChoicePhrase } from '../../storyTypes';
@@ -26,7 +33,16 @@ import {
     TRAINING_TREE_ID,
     trainingTree,
 } from '../../../../../researchTrees/trees/training';
-import { EARTH_TREE_ID, EARTH_NODE_EARTH_CORE } from '../../../../../researchTrees/trees/earth';
+import {
+    EARTH_CHAPTER3_UPGRADE_TIER,
+    EARTH_NODE_CLAW_HURL,
+    EARTH_NODE_EARTH_CORE,
+    EARTH_NODE_SLIDE_WALL,
+    EARTH_NODE_STONE_TOMB,
+    EARTH_NODE_TOMB_WALL,
+    EARTH_TREE_ID,
+    earthTree,
+} from '../../../../../researchTrees/trees/earth';
 import { LIGHT_NODE_CORE, LIGHT_TREE_ID } from '../../../../../researchTrees/trees/light';
 import { ARMORY_NODE_CORE, ARMORY_TREE_ID } from '../../../../../researchTrees/trees/armory';
 import { STORM_NODE_CORE, STORM_TREE_ID } from '../../../../../researchTrees/trees/storm';
@@ -64,21 +80,41 @@ function choicePhrases(): ChoicePhrase[] {
     return TRAINING_CH3.postMissionStory.phrases.filter((p): p is ChoicePhrase => p.type === 'choice');
 }
 
-function offeredNodeIds(
+const CORE_SLOT_COUNT = TRAINING_STATION_CORE_OFFERS_PER_PICK;
+
+function offeredRows(
     researchTrees: Record<string, string[]>,
     equipment: string[],
     seed = 'seed',
     researchNodeLevels = {},
-): string[] {
+): { slotIndex: number; treeId: string; nodeId: string }[] {
     const slots = choicePhrases()[0].researchRewardSlots ?? [];
     return resolveResearchRewardSlots(slots, researchTrees, equipment, seed, {
         accountKnowledge: KNOWLEDGE,
         researchNodeLevels,
     }).map((row) => {
         const action = row.action as { treeId: string; nodeId: string };
-        expect(action.treeId).toBe(TRAINING_TREE_ID);
-        return action.nodeId;
+        return { slotIndex: Number(row.id.replace('slot_', '')), treeId: action.treeId, nodeId: action.nodeId };
     });
+}
+
+/** Training-tree offers only (the core slots come first and are checked on their own). */
+function offeredNodeIds(
+    researchTrees: Record<string, string[]>,
+    equipment: string[],
+    seed = 'seed',
+    researchNodeLevels = {},
+): string[] {
+    return offeredRows(researchTrees, equipment, seed, researchNodeLevels)
+        .filter((row) => row.slotIndex >= CORE_SLOT_COUNT)
+        .map((row) => {
+            expect(row.treeId).toBe(TRAINING_TREE_ID);
+            return row.nodeId;
+        });
+}
+
+function rankOf(nodeId: string): number | undefined {
+    return earthTree.nodes.find((n) => n.id === nodeId)?.tier;
 }
 
 describe('Chapter 3 Training station', () => {
@@ -89,15 +125,50 @@ describe('Chapter 3 Training station', () => {
         expect(TRAINING_CH3.skipBattle).toBe(true);
     });
 
-    it('asks for two picks, each from rank 11 of the Training tree', () => {
+    it('asks for two picks, each of rank 11–12 core research then rank 11 Training', () => {
         const picks = choicePhrases();
         expect(picks).toHaveLength(TRAINING_STATION_PICKS);
         expect(picks.map((p) => p.choiceId)).toEqual([trainingStationChoiceId(1), trainingStationChoiceId(2)]);
         for (const pick of picks) {
-            for (const slot of pick.researchRewardSlots ?? []) {
+            const slots = pick.researchRewardSlots ?? [];
+            slots.slice(0, CORE_SLOT_COUNT).forEach((slot, i) => {
+                expect(slot).toMatchObject({ tag: 'core', random: true, minTier: 11, maxTier: 12 });
+                expect('preferHighestTier' in slot && slot.preferHighestTier === true)
+                    .toBe(i < TRAINING_STATION_CORE_HIGH_RANK_OFFERS);
+            });
+            for (const slot of slots.slice(CORE_SLOT_COUNT)) {
                 expect(slot).toMatchObject({ treeId: TRAINING_TREE_ID, random: true, minTier: 11, maxTier: 11 });
             }
         }
+    });
+
+    it('offers Earth core upgrades, the high-rank slots only at rank 12 while any is left', () => {
+        const research = { [EARTH_TREE_ID]: [EARTH_NODE_EARTH_CORE, EARTH_NODE_STONE_TOMB] };
+        const rank12 = new Set([EARTH_NODE_TOMB_WALL, EARTH_NODE_SLIDE_WALL, EARTH_NODE_CLAW_HURL]);
+        const seenRank12 = new Set<string>();
+        for (let i = 0; i < 40; i++) {
+            const core = offeredRows(research, [CORE_ITEM_IDS.EarthCore], `earth-${i}`)
+                .filter((row) => row.slotIndex < CORE_SLOT_COUNT);
+            expect(core).toHaveLength(CORE_SLOT_COUNT);
+            for (const row of core) {
+                expect(row.treeId).toBe(EARTH_TREE_ID);
+                if (row.slotIndex < TRAINING_STATION_CORE_HIGH_RANK_OFFERS) {
+                    expect(rankOf(row.nodeId), row.nodeId).toBe(EARTH_CHAPTER3_UPGRADE_TIER);
+                    seenRank12.add(row.nodeId);
+                }
+            }
+        }
+        expect([...seenRank12].sort()).toEqual([...rank12].sort());
+    });
+
+    it('lets a high-rank slot fall back to rank 11 once no rank 12 node is left', () => {
+        // Earth Core alone: Impact Wall and Hurling Claws are the only rank 12 nodes, so two high-rank slots use them up.
+        const rows = offeredRows({ [EARTH_TREE_ID]: [EARTH_NODE_EARTH_CORE] }, [CORE_ITEM_IDS.EarthCore])
+            .filter((row) => row.slotIndex < CORE_SLOT_COUNT);
+        const highRank = rows.filter((row) => row.slotIndex < TRAINING_STATION_CORE_HIGH_RANK_OFFERS).map((r) => r.nodeId);
+        expect(highRank.sort()).toEqual([EARTH_NODE_CLAW_HURL, EARTH_NODE_SLIDE_WALL].sort());
+        const plain = rows.find((row) => row.slotIndex === CORE_SLOT_COUNT - 1);
+        expect(rankOf(plain!.nodeId)).toBe(11);
     });
 
     it('offers Healthy and Mighty to anyone, and only the equipped core\'s Training node', () => {
