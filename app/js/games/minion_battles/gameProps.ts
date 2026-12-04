@@ -43,4 +43,7 @@ export interface MinionBattlesGameProps extends Pick<GameComponentProps, 'minion
     onBattleStartStatusChange?: (starting: boolean) => void;
     /** Client-only: join the next lobby that the host created after a victory. */
     onJoinNextLobby?: (lobbyId: string) => Promise<void>;
+    /** Retry after a defeat: claims (or joins) the party's shared retry lobby, which skips the
+     *  pre-mission story. Returns true on success. */
+    onRetryMission?: () => Promise<boolean>;
 }

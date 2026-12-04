@@ -1,22 +1,27 @@
-/** Defeat modal shown after a lost battle (Retry Mission / Abandon Quest / Leave). */
-import React from 'react';
+/** Defeat modal shown after a lost battle (Retry / Abandon Quest / Leave). */
+import React, { useState } from 'react';
 import { TestIds } from '../../../../testing/testIds';
 import type { QuestLobbyFields } from '../../storylines';
 import {
     abandonQuestAndLeave,
     leaveAfterDefeat,
-    retryMission,
+    retryAfterDefeat,
     type ModalActionsContext,
 } from '../../phaseHandlers/modalActions';
 
 interface DefeatModalProps {
     questLobbyFields: QuestLobbyFields | null;
-    isHost: boolean;
-    selectedMissionId: string | null;
     modalCtx: ModalActionsContext;
 }
 
-export default function DefeatModal({ questLobbyFields, isHost, selectedMissionId, modalCtx }: DefeatModalProps) {
+export default function DefeatModal({ questLobbyFields, modalCtx }: DefeatModalProps) {
+    const [retrying, setRetrying] = useState(false);
+    const canRetry = modalCtx.onRetryMission != null;
+    const handleRetry = async () => {
+        setRetrying(true);
+        const entered = await retryAfterDefeat(modalCtx);
+        if (!entered) setRetrying(false);
+    };
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" data-testid={TestIds.defeatModal}>
             <div className="bg-surface-light border border-border-custom rounded-lg shadow-xl p-10 mx-4 text-center min-h-[35vh] w-[min(90%, 28rem)] flex flex-col justify-center">
@@ -28,13 +33,16 @@ export default function DefeatModal({ questLobbyFields, isHost, selectedMissionI
                     </p>
                 ) : null}
                 <div className="flex flex-wrap justify-center gap-3">
-                    {questLobbyFields && isHost !== false && selectedMissionId && (
+                    {canRetry && (
                         <button
                             type="button"
-                            className="px-4 py-2 bg-primary hover:bg-primary-hover text-secondary font-medium rounded transition-colors"
-                            onClick={() => retryMission(modalCtx, questLobbyFields, selectedMissionId)}
+                            data-testid={TestIds.defeatModalRetry}
+                            className="px-4 py-2 bg-primary hover:bg-primary-hover text-secondary font-medium rounded transition-colors disabled:opacity-60 disabled:cursor-wait"
+                            disabled={retrying}
+                            title="Start this battle again with the same party and characters, skipping the story"
+                            onClick={() => void handleRetry()}
                         >
-                            Retry Mission
+                            {retrying ? 'Retrying…' : 'Retry'}
                         </button>
                     )}
                     {questLobbyFields && (

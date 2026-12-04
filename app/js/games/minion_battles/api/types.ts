@@ -102,6 +102,12 @@ export interface MinionBattlesGameStatePayload {
      * this to know when to show the "Continue" button.
      */
     nextLobbyId?: string;
+    /** Retry lobby claimed after a defeat (server-stamped); every party member's Retry joins it. */
+    retryLobbyId?: string;
+    /** Set on a defeat-retry lobby: Character Select starts the battle without the pre-mission story. */
+    skipPreMissionStory?: boolean;
+    /** On a defeat-retry lobby: the lobby whose lost battle is being retried. */
+    retryOfLobbyId?: string;
     /**
      * Active quest mission chain (optional). When set, continue/retry use the
      * character's `activeQuestRun` resolved slots instead of storyline edges.

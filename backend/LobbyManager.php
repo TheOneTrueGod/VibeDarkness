@@ -313,6 +313,161 @@ class LobbyManager
     }
 
     /**
+     * Mission-setup keys a retry lobby copies from the lost lobby, so the retry plays with the same
+     * mission, characters, loadouts, quest stamp and story outcomes (story grants included).
+     *
+     * @var list<string>
+     */
+    private const RETRY_COPIED_GAME_STATE_KEYS = [
+        'selectedMissionId',
+        'characterSelections',
+        'characterPortraitIds',
+        'characterDisplayNames',
+        'questDefId',
+        'questRunId',
+        'questSlotIndex',
+        'questRunSeed',
+        'questResolvedSlots',
+        'questPrepLoadoutsByPlayer',
+        'questAbilityLoadoutsByCharacterId',
+        'missionPrepLoadoutsByPlayer',
+        'playerStoryChoices',
+        'playerEquippedItems',
+        'groupVoteVotes',
+        'groupVoteApplied',
+        'storyGrantedEquipment',
+        'storyGrantsApplied',
+    ];
+
+    /**
+     * Idempotent mission retry after a defeat: claim or create one retry lobby for the whole party.
+     * The first caller creates it and stamps `retryLobbyId` on the lost lobby; later callers join it.
+     * The retry lobby is private, sized to the lost lobby's players, keeps their characters and
+     * loadouts, starts with everyone ready, and skips the pre-mission story, so the host moves
+     * straight into battle once the whole party has arrived.
+     *
+     * @return array{lobby: array, player: array, created: bool}|array{error: string}
+     */
+    public function claimMissionRetryLobby(string $sourceLobbyId, string $playerId, string $playerName): array
+    {
+        $sourceLobby = $this->getLobby($sourceLobbyId);
+        if ($sourceLobby === null) {
+            return ['error' => 'Source lobby not found'];
+        }
+        if ($sourceLobby->getPlayer($playerId) === null) {
+            return ['error' => 'Not a member of the source lobby'];
+        }
+
+        $lockPath = $this->lobbyDir($sourceLobbyId) . '/retry_claim.lock';
+        $fp = fopen($lockPath, 'c+');
+        if ($fp === false || !flock($fp, LOCK_EX)) {
+            if ($fp !== false) {
+                fclose($fp);
+            }
+            return ['error' => 'Failed to lock mission retry'];
+        }
+
+        try {
+            // Re-load under lock — another party member may have claimed already.
+            $sourceLobby = $this->getLobby($sourceLobbyId);
+            if ($sourceLobby === null) {
+                return ['error' => 'Source lobby not found'];
+            }
+            $sourceGameId = $sourceLobby->getGameId();
+            if ($sourceGameId === null || $sourceGameId === '') {
+                return ['error' => 'Source lobby has no active game'];
+            }
+            $sourceState = $this->readMissionGamePayload($sourceLobbyId, $sourceGameId);
+            if ($sourceState === null) {
+                return ['error' => 'Source game state missing'];
+            }
+
+            $existingRetryId = $sourceState['retryLobbyId'] ?? null;
+            if (is_string($existingRetryId) && $existingRetryId !== '' && $this->getLobby($existingRetryId) !== null) {
+                $join = $this->joinLobby($existingRetryId, $playerId, $playerName);
+                if ($join === null) {
+                    return ['error' => 'Retry lobby not found'];
+                }
+                if (isset($join['error'])) {
+                    return ['error' => (string) $join['error']];
+                }
+                return ['lobby' => $join['lobby'], 'player' => $join['player'], 'created' => false];
+            }
+
+            $missionId = $sourceState['selectedMissionId'] ?? $sourceState['selected_mission_id'] ?? null;
+            if (!is_string($missionId) || $missionId === '') {
+                return ['error' => 'Source lobby has no mission to retry'];
+            }
+
+            $gamePatch = [];
+            foreach (self::RETRY_COPIED_GAME_STATE_KEYS as $key) {
+                if (array_key_exists($key, $sourceState) && $sourceState[$key] !== null) {
+                    $gamePatch[$key] = $sourceState[$key];
+                }
+            }
+            $gamePatch['selectedMissionId'] = $missionId;
+            $selections = $sourceState['characterSelections'] ?? $sourceState['character_selections'] ?? [];
+            $selections = is_array($selections) ? $selections : [];
+            $gamePatch['characterSelections'] = $selections;
+
+            // The party is the lost lobby's players: each is pre-readied, and each one playing a
+            // character is required, so the host waits for the whole party before starting.
+            $partyPlayerIds = [];
+            $requiredPlayers = [];
+            foreach ($sourceLobby->getPlayers() as $pid => $player) {
+                $pid = (string) $pid;
+                $partyPlayerIds[] = $pid;
+                $characterId = $selections[$pid] ?? null;
+                if (is_string($characterId) && !$this->isNonCharacterSelection($characterId)) {
+                    $requiredPlayers[] = ['playerName' => $player->getName(), 'characterId' => $characterId];
+                }
+            }
+            $sourceRequired = $sourceState['requiredPlayers'] ?? null;
+            $gamePatch['requiredPlayers'] = is_array($sourceRequired) && $sourceRequired !== []
+                ? $sourceRequired
+                : $requiredPlayers;
+            $gamePatch['characterSelectReadyPlayerIds'] = $partyPlayerIds;
+            $gamePatch['gamePhase'] = 'character_select';
+            $gamePatch['skipPreMissionStory'] = true;
+            $gamePatch['retryOfLobbyId'] = $sourceLobbyId;
+
+            $lobbyName = 'Retry: ' . $sourceLobby->getName();
+            $maxPlayers = max(count($partyPlayerIds), 1);
+            $created = $this->createLobby($lobbyName, $playerId, $playerName, $maxPlayers, false);
+            $newLobbyId = (string) $created['lobby']['id'];
+
+            if (!$this->setLobbyState($newLobbyId, $playerId, 'in_game', 'minion_battles')) {
+                return ['error' => 'Failed to start retry game'];
+            }
+            $newLobby = $this->getLobby($newLobbyId);
+            $newGameId = $newLobby?->getGameId();
+            if ($newGameId === null || $newGameId === '') {
+                return ['error' => 'Retry lobby missing game'];
+            }
+            if (!$this->mergeGameStateUnchecked($newLobbyId, $newGameId, $gamePatch)) {
+                return ['error' => 'Failed to configure retry lobby'];
+            }
+            if (!$this->mergeGameStateUnchecked($sourceLobbyId, $sourceGameId, ['retryLobbyId' => $newLobbyId])) {
+                return ['error' => 'Failed to stamp retryLobbyId on source lobby'];
+            }
+
+            $freshLobby = $this->getLobby($newLobbyId);
+            $freshPlayer = $freshLobby?->getPlayer($playerId);
+            if ($freshLobby === null || $freshPlayer === null) {
+                return ['error' => 'Retry lobby unavailable after create'];
+            }
+            return [
+                'lobby' => $freshLobby->toArray(true),
+                'player' => $freshPlayer->toArray(true),
+                'created' => true,
+            ];
+        } finally {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+        }
+    }
+
+    /**
      * Quest-party join gate. Applies only to the second and later missions of a quest
      * (questSlotIndex >= QUEST_PARTY_RESERVATION_MIN_SLOT_INDEX), and only when
      * ALLOW_JOIN_MID_QUEST is false. Opening missions and ordinary lobbies stay open

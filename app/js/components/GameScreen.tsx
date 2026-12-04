@@ -97,6 +97,8 @@ export interface GameComponentProps {
     ) => Promise<boolean>;
     /** Client-only: join the next lobby that the host created after a victory. */
     onJoinNextLobby?: (nextLobbyId: string) => Promise<void>;
+    /** Retry after a defeat: claims (or joins) the party's shared retry lobby. Returns true on success. */
+    onRetryMission?: () => Promise<boolean>;
     /** Called when host sends an emitted message (e.g. NPC chat) so the UI can show it immediately. */
     onEmittedChatMessage?: (entry: MessageEntry) => void;
     /** Called when the game is about to enter battle so the lobby UI can switch immediately. */
@@ -161,6 +163,8 @@ interface GameScreenProps {
     ) => Promise<boolean>;
     /** Client-only: join the next lobby that the host created after a victory. */
     onJoinNextLobby?: (nextLobbyId: string) => Promise<void>;
+    /** Retry after a defeat: claims (or joins) the party's shared retry lobby. Returns true on success. */
+    onRetryMission?: () => Promise<boolean>;
     /** Called when the game sends an emitted message (e.g. NPC chat) so the UI can show it immediately. */
     onEmittedChatMessage?: (entry: MessageEntry) => void;
     /** Sends a WebRTC ping event to other players. */
@@ -192,6 +196,7 @@ export default function GameScreen({
     onLoadDarknessUpgrades,
     onTryAgain,
     onJoinNextLobby,
+    onRetryMission,
     onEmittedChatMessage,
     onPing,
     flashingPlayerIds,
@@ -564,6 +569,7 @@ export default function GameScreen({
                                     onContinue={onContinue}
                                     onTryAgain={onTryAgain}
                                     onJoinNextLobby={onJoinNextLobby}
+                                    onRetryMission={onRetryMission}
                                     onEmittedChatMessage={onEmittedChatMessage}
                                     onBattleStartStatusChange={setBattlePlayerListHidden}
                                     onBattleNetResyncingChange={setBattleNetResyncing}
@@ -631,6 +637,7 @@ export default function GameScreen({
             minionBattlesApi,
             onEmittedChatMessage,
             onJoinNextLobby,
+            onRetryMission,
             onLeave,
             onRecordMissionResult,
             onDarknessStrengthMissionEnd,
@@ -769,6 +776,7 @@ export default function GameScreen({
                         onContinue={onContinue}
                         onTryAgain={onTryAgain}
                         onJoinNextLobby={onJoinNextLobby}
+                        onRetryMission={onRetryMission}
                         onEmittedChatMessage={onEmittedChatMessage}
                         onBattleStartStatusChange={setBattlePlayerListHidden}
                         onBattleNetResyncingChange={setBattleNetResyncing}

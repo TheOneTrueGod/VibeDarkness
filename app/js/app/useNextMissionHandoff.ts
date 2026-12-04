@@ -61,6 +61,49 @@ export function useNextMissionHandoff({
     setPollMessagesReady,
 }: UseNextMissionHandoffArgs) {
     /**
+     * Move into a lobby a server claim already put this player in (quest continue, defeat retry):
+     * leave the finished lobby, load the claimed lobby's state, and start polling it.
+     */
+    const enterClaimedLobby = useCallback(
+        async (
+            result: { lobby: unknown; player: unknown; account: unknown },
+            oldLobbyId: string,
+            oldPlayerId: string,
+        ): Promise<void> => {
+            const newLobby = result.lobby as LobbyState;
+            const newPlayer = result.player as PlayerState;
+            const newAccount = result.account as AccountState;
+
+            // Leave the finished lobby (non-fatal); the claim already put us in the new one.
+            lobbyClient.leaveLobby(oldLobbyId, oldPlayerId).catch((error) => {
+                console.error('Error leaving lobby after a lobby claim:', error);
+            });
+
+            const { gameState: finalState } = await lobbyClient.getLobbyState(newLobby.id, newPlayer.id);
+            loadGameState(finalState as unknown as GameStatePayload);
+
+            setCurrentAccount(newAccount);
+            setCurrentLobby(newLobby);
+            setCurrentPlayer(newPlayer);
+            setConnectionStatus('connecting');
+            setChatEnabled(false);
+            setPlayers({ [newPlayer.id]: { ...newPlayer, isConnected: false } });
+            setScreen('game');
+            navigate(`${LOBBY_PATH_PREFIX}${newLobby.id}`, { replace: true });
+
+            setPollMessagesReady(false);
+            setLastPollMessageId(null);
+            markLobbyForAutoReady(newLobby.id);
+            await startInLobby(newLobby, newPlayer);
+        },
+        [
+            lobbyClient, loadGameState, startInLobby, navigate, setChatEnabled, setConnectionStatus,
+            setCurrentAccount, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setPlayers,
+            setPollMessagesReady, setScreen,
+        ],
+    );
+
+    /**
      * Continue to the next mission lobby.
      *
      * Quest (non-terminus): any party member may call this. Server claim is race-safe —
@@ -146,34 +189,7 @@ export function useNextMissionHandoff({
                         questAbilityLoadoutsByCharacterId,
                     });
                     const result = await lobbyClient.claimQuestContinuation(oldLobbyId, claimPayload);
-                    const newLobby = result.lobby as LobbyState;
-                    const newPlayer = result.player as PlayerState;
-                    const newAccount = result.account as AccountState;
-
-                    // Leave the finished lobby (non-fatal); claim already put us in the next one.
-                    lobbyClient.leaveLobby(oldLobbyId, oldPlayerId).catch((error) => {
-                        console.error('Error leaving lobby during quest continue:', error);
-                    });
-
-                    const { gameState: finalState } = await lobbyClient.getLobbyState(
-                        newLobby.id,
-                        newPlayer.id,
-                    );
-                    loadGameState(finalState as unknown as GameStatePayload);
-
-                    setCurrentAccount(newAccount);
-                    setCurrentLobby(newLobby);
-                    setCurrentPlayer(newPlayer);
-                    setConnectionStatus('connecting');
-                    setChatEnabled(false);
-                    setPlayers({ [newPlayer.id]: { ...newPlayer, isConnected: false } });
-                    setScreen('game');
-                    navigate(`${LOBBY_PATH_PREFIX}${newLobby.id}`, { replace: true });
-
-                    setPollMessagesReady(false);
-                    setLastPollMessageId(null);
-                    markLobbyForAutoReady(newLobby.id);
-                    await startInLobby(newLobby, newPlayer);
+                    await enterClaimedLobby(result, oldLobbyId, oldPlayerId);
                     return true;
                 }
 
@@ -234,6 +250,7 @@ export function useNextMissionHandoff({
         },
         [
             currentLobby,
+            enterClaimedLobby,
             currentPlayer,
             lobbyGameDataRef,
             lobbyGameIdRef,
@@ -312,5 +329,30 @@ export function useNextMissionHandoff({
         [isAdmin, currentLobby, currentPlayer, lobbyClient, showToast, startInLobby, navigate, setChatEnabled, setChatMessages, setClicks, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setLobbyGameData, setLobbyGameId, setLobbyGameType, setLobbyPageState, setPlayers, setPollMessagesReady, setScreen]
     );
 
-    return { handleHostContinueToNextMission, handleClientJoinNextLobby };
+    /**
+     * Retry the lost mission. Any party member may call this: the server claim is race-safe, so the
+     * first caller creates the retry lobby (same mission, characters and loadouts, everyone ready,
+     * pre-mission story skipped) and everyone else joins that same lobby.
+     */
+    const handleRetryMission = useCallback(async (): Promise<boolean> => {
+        const oldLobbyId = currentLobby?.id ?? null;
+        const oldPlayerId = currentPlayer?.id ?? null;
+        if (!oldLobbyId || !oldPlayerId) {
+            showToast('Cannot retry: missing lobby context', 'error');
+            return false;
+        }
+        try {
+            const result = await lobbyClient.claimMissionRetry(oldLobbyId);
+            await enterClaimedLobby(result, oldLobbyId, oldPlayerId);
+            return true;
+        } catch (error) {
+            showToast(
+                'Failed to retry mission: ' + (error instanceof Error ? error.message : 'Unknown error'),
+                'error',
+            );
+            return false;
+        }
+    }, [currentLobby, currentPlayer, lobbyClient, enterClaimedLobby, showToast]);
+
+    return { handleHostContinueToNextMission, handleClientJoinNextLobby, handleRetryMission };
 }

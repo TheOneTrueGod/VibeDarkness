@@ -134,6 +134,7 @@ export const TestIds = {
     victoryPopover: 'victory-popover',
     /** Defeat modal root (Retry Mission / Abandon Quest / Leave). */
     defeatModal: 'defeat-modal',
+    defeatModalRetry: 'defeat-modal-retry',
     /** Continue / Finish Quest button in the victory popover */
     victoryPopoverContinue: 'victory-popover-continue',
 

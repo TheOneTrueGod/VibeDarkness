@@ -388,6 +388,23 @@ export class LobbyClient {
         };
     }
 
+    /**
+     * Race-safe retry after a defeat: the first party member creates the retry lobby (same mission,
+     * characters and loadouts, pre-mission story skipped); everyone else joins that same lobby.
+     */
+    async claimMissionRetry(sourceLobbyId: string): Promise<CreateLobbyResult & { created: boolean }> {
+        const data = await this.request(`/api/lobbies/${sourceLobbyId}/retry-mission`, {
+            method: 'POST',
+            body: JSON.stringify({}),
+        });
+        return {
+            lobby: data.lobby as LobbyState,
+            player: data.player as PlayerInfo,
+            account: data.account as AccountInfo,
+            created: Boolean(data.created),
+        };
+    }
+
     async leaveLobby(lobbyId: string, playerId: string): Promise<void> {
         await this.request(`/api/lobbies/${lobbyId}/leave`, {
             method: 'POST',

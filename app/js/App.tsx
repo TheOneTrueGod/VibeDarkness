@@ -187,7 +187,7 @@ function AppInner() {
         setPollMessagesReady,
         });
 
-    const { handleHostContinueToNextMission, handleClientJoinNextLobby } = useNextMissionHandoff({
+    const { handleHostContinueToNextMission, handleClientJoinNextLobby, handleRetryMission } = useNextMissionHandoff({
         navigate,
         showToast,
         user,
@@ -458,6 +458,7 @@ function AppInner() {
                             )
                         }
                         onJoinNextLobby={handleClientJoinNextLobby}
+                        onRetryMission={handleRetryMission}
                         onEmittedChatMessage={handleEmittedChatMessage}
                         onPing={() => {
                             if (ENABLE_WEBRTC_LOBBY && currentPlayer) {

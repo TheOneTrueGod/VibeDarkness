@@ -4,10 +4,6 @@ import {
     getNextVictoryMissionId,
     getChapterIdAfterVictory,
     isLastMissionInChapter,
-    planQuestDefeatRetry,
-    questRunMatchesLobby,
-    coalesceActiveQuestRunsFromWire,
-    findRunById,
     type QuestLobbyFields,
 } from '../storylines';
 import { SPECTATOR_ID, isControlEnemy } from '../state';
@@ -35,52 +31,20 @@ export interface ModalActionsContext
         previousCharacterSelections: Record<string, string>,
         questLobby?: QuestLobbyFields | null,
     ) => Promise<boolean>;
+    /** Claims (or joins) the party's shared retry lobby after a defeat; true once moved into it. */
+    onRetryMission?: () => Promise<boolean>;
     handleAbandonQuest: () => Promise<void>;
 }
 
-export async function retryMission(
-    ctx: ModalActionsContext,
-    questLobbyFields: QuestLobbyFields,
-    selectedMissionId: string,
-): Promise<void> {
-    const { api, playerId, effectiveSelections, characterSelections, setDefeatModalOpen, onLeave, onTryAgain } = ctx;
-    setDefeatModalOpen(false);
-    if (!onTryAgain) {
-        const sel = (effectiveSelections as Record<string, string>)[playerId];
-        const characterId =
-            sel && sel !== SPECTATOR_ID && !isControlEnemy(sel) ? sel : undefined;
-        onLeave?.(characterId);
-        return;
-    }
-    const sel = (effectiveSelections as Record<string, string>)?.[playerId];
-    let lobbyStamp: QuestLobbyFields = questLobbyFields;
-    let missionId = selectedMissionId;
-    if (sel && sel !== SPECTATOR_ID && !isControlEnemy(sel)) {
-        try {
-            const rawChar = await api.getCharacter(sel);
-            const wireRuns = coalesceActiveQuestRunsFromWire(rawChar);
-            const run =
-                questLobbyFields.questRunId != null
-                    ? findRunById(wireRuns, questLobbyFields.questRunId) ?? null
-                    : null;
-            if (questRunMatchesLobby(run, questLobbyFields)) {
-                const retry = planQuestDefeatRetry(run!);
-                missionId = retry.missionId;
-                lobbyStamp = retry.lobbyFields;
-            }
-        } catch (e) {
-            console.warn('Failed to plan quest defeat retry:', e);
-        }
-    }
-    const created = await onTryAgain(missionId, characterSelections, lobbyStamp);
-    if (!created) {
-        const leaveSel = (effectiveSelections as Record<string, string>)[playerId];
-        const characterId =
-            leaveSel && leaveSel !== SPECTATOR_ID && !isControlEnemy(leaveSel)
-                ? leaveSel
-                : undefined;
-        onLeave?.(characterId);
-    }
+/**
+ * Retry the lost mission in the party's shared retry lobby (same characters, story skipped).
+ * Returns false when no retry handler is wired or the claim failed; the modal stays open then.
+ */
+export async function retryAfterDefeat(ctx: ModalActionsContext): Promise<boolean> {
+    if (!ctx.onRetryMission) return false;
+    const entered = await ctx.onRetryMission();
+    if (entered) ctx.setDefeatModalOpen(false);
+    return entered;
 }
 
 export async function abandonQuestAndLeave(ctx: ModalActionsContext): Promise<void> {

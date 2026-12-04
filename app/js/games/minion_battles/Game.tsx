@@ -75,6 +75,7 @@ export default function MinionBattlesGame({
     onBattleStartStatusChange,
     onBattleNetResyncingChange,
     onJoinNextLobby,
+    onRetryMission,
     headerSlot,
     chatSlot,
     centerOverlay,
@@ -200,6 +201,8 @@ export default function MinionBattlesGame({
 
     const missionDef = selectedMissionId ? MISSION_MAP[selectedMissionId] : undefined;
     const preMissionStory = missionDef?.preMissionStory ?? null;
+    /** Defeat-retry lobbies skip the pre-mission story: Character Select goes straight to battle. */
+    const skipPreMissionStory = raw.skipPreMissionStory === true;
     const postMissionStory = missionDef?.postMissionStory ?? null;
 
     const locationCardModifications = useMemo((): LocationCardModification[] | undefined => {
@@ -405,6 +408,7 @@ export default function MinionBattlesGame({
         onLeave,
         onContinue,
         onTryAgain,
+        onRetryMission,
         handleAbandonQuest,
     };
 
@@ -432,7 +436,7 @@ export default function MinionBattlesGame({
                     missionId={selectedMissionId ?? ''}
                     campaignId={missionDef?.campaignId}
                     missionDef={missionDef ?? null}
-                    preMissionStory={preMissionStory}
+                    preMissionStory={skipPreMissionStory ? null : preMissionStory}
                     requiredPlayers={requiredPlayers}
                     questLobbyFields={questLobbyFields}
                     questPrepLoadoutsByPlayer={questPrepLoadoutsByPlayer}
@@ -552,8 +556,6 @@ export default function MinionBattlesGame({
             {defeatModalOpen && (
                 <DefeatModal
                     questLobbyFields={questLobbyFields}
-                    isHost={isHost}
-                    selectedMissionId={selectedMissionId}
                     modalCtx={modalCtx}
                 />
             )}
