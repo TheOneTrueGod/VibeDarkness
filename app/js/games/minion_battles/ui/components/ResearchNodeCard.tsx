@@ -14,6 +14,8 @@ import ResearchTreeIcon from '../../../../components/ResearchTreeIcon';
 import { formatStatPillText, parseStatPillToken, statRemindersInText, type CharacterStatKey } from '../../../../characterStats';
 import { TestIds } from '../../../../testing/testIds';
 import ResearchAbilityPreview from './ResearchAbilityPreview';
+import { KeywordCard } from './AbilityTooltip';
+import { keywordGlossaryEntries } from '../../abilities/keywords/keywordRegistry';
 import { buildResearchNodePreview, researchPreviewIsEmpty } from '../../research/researchNodePreview';
 import { AnchoredPortalTooltip, PORTAL_TOOLTIP_SURFACE_CLASS } from './AnchoredPortalTooltip';
 import { useCurrentUser } from '../../../../user/useCurrentUser';
@@ -285,8 +287,15 @@ export default function ResearchNodeCard({
     const hasHoverPreview = hoverPreview != null && !researchPreviewIsEmpty(hoverPreview);
     // What each stat in the description means (e.g. Attack), shown beside the tooltip like ability keyword cards.
     const statReminders = useMemo(() => statRemindersInText(node.description), [node.description]);
+    // Keywords and glossary terms highlighted in the description (e.g. {Lanternite Affinity}) get their reminder cards too.
+    const keywordReminders = useMemo(
+        () => keywordGlossaryEntries(
+            parseHighlightedSegments(node.description).filter((s) => s.highlighted).map((s) => s.text),
+        ),
+        [node.description],
+    );
     const hasMainTooltipContent = Boolean(node.flavorText || selectionReason || hasHoverPreview);
-    const hasTooltipContent = hasMainTooltipContent || statReminders.length > 0;
+    const hasTooltipContent = hasMainTooltipContent || statReminders.length > 0 || keywordReminders.length > 0;
 
     const anchorRef = useRef<HTMLDivElement>(null);
     const [flavorHover, setFlavorHover] = useState(false);
@@ -534,8 +543,8 @@ export default function ResearchNodeCard({
                     )}
                 </div>
             )}
-            {statReminders.length > 0 && (
-                // Reminder cards for the stats in the description, like keyword cards beside ability tooltips.
+            {(statReminders.length > 0 || keywordReminders.length > 0) && (
+                // Reminder cards for the stats and keywords in the description, like keyword cards beside ability tooltips.
                 <div className="flex shrink-0 flex-col gap-2" style={{ width: STAT_REMINDER_CARD_WIDTH }}>
                     {statReminders.map((entry) => (
                         <div
@@ -548,6 +557,9 @@ export default function ResearchNodeCard({
                                 <DescriptionText text={entry.reminder} keyPrefix={`${node.id}-${entry.key}-reminder`} textClass="text-gray-200" />
                             </div>
                         </div>
+                    ))}
+                    {keywordReminders.map((entry) => (
+                        <KeywordCard key={`keyword:${entry.title}`} entry={entry} />
                     ))}
                 </div>
             )}

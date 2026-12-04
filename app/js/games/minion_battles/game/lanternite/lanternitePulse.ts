@@ -8,8 +8,7 @@ import { LightSource } from '../lightSources/LightSource';
 import { isLanterniteCreature, isLanterniteNest, lanterniteStateOf } from '../units/components/lanterniteComponent';
 import { createSpawnerState } from '../units/components/spawnerCore';
 
-export const LANTERNITE_CHARACTER_ID = 'lanternite';
-export const LANTERNITE_NEST_CHARACTER_ID = 'lanternite_nest';
+export { LANTERNITE_CHARACTER_ID, LANTERNITE_NEST_CHARACTER_ID } from './lanterniteIds';
 export const LANTERNITE_SOUL_SAP_MAX_HP_FRACTION = 0.07;
 export const LANTERNITE_RESPAWN_DELAY_SEC = 3;
 export const LANTERNITE_TORCH_LIGHT = 4;

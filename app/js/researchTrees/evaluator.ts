@@ -28,6 +28,7 @@ import { getNodeResearchSources } from './researchSources';
 import { mergeAbilityModifierInto } from './abilityModifierMerge';
 import { resolveSpecifiedAbilityIds } from './abilitySpecification';
 import type { SenseGrant } from '../games/minion_battles/game/visibility/senses';
+import type { CharacterKeywordId } from '../games/minion_battles/research/characterKeywords';
 import { getCharacterTreeLevel, requiredTreeLevelForNode } from './treeLevels';
 
 export interface ResearchContext {
@@ -666,6 +667,27 @@ export function getSenseGrantsFromResearch(
         }
     }
     return grants;
+}
+
+/**
+ * Returns character keywords from `grantKeyword` effects in researched nodes, once each, in deterministic
+ * node order. Applied to the player unit at mission start (`applyCharacterKeywordsAtMissionStart`).
+ */
+export function getKeywordsFromResearch(
+    researchTrees: Record<string, string[]> | undefined,
+): CharacterKeywordId[] {
+    const trees = researchTrees ?? {};
+    const keywords: CharacterKeywordId[] = [];
+    for (const tree of RESEARCH_TREES) {
+        const researchedSet = new Set(trees[tree.id] ?? []);
+        const researchedNodes = sortNodesDeterministic(tree.nodes.filter((n) => researchedSet.has(n.id)));
+        for (const node of researchedNodes) {
+            for (const eff of node.effects) {
+                if (eff.type === 'grantKeyword' && !keywords.includes(eff.keyword)) keywords.push(eff.keyword);
+            }
+        }
+    }
+    return keywords;
 }
 
 /**

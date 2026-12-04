@@ -1,6 +1,7 @@
 export type { CampaignResourceKey } from '../types';
 import type { CampaignResourceKey } from '../types';
 import type { SenseGrant } from '../games/minion_battles/game/visibility/senses';
+import type { CharacterKeywordId } from '../games/minion_battles/research/characterKeywords';
 
 export type CampaignResourceCost = Partial<Record<CampaignResourceKey, number>>;
 
@@ -52,7 +53,12 @@ export type ResearchEffect =
      * Adds a sense grant (darkvision, tremorsense, ...) to the player unit at mission start
      * (`Unit.addSenseGrant`). Merge rules live in `game/visibility/senses.ts`.
      */
-    | { type: 'grantSense'; grant: SenseGrant };
+    | { type: 'grantSense'; grant: SenseGrant }
+    /**
+     * Gives the character a keyword (`games/minion_battles/research/characterKeywords.ts`): a named trait
+     * with a reminder card and mission-start behaviour (e.g. Lanternite Affinity's nest).
+     */
+    | { type: 'grantKeyword'; keyword: CharacterKeywordId };
 
 /**
  * Specifies which abilities a modifier targets.

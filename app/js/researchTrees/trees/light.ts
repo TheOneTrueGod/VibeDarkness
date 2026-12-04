@@ -360,7 +360,7 @@ export const lightTree: ResearchTreeDef = {
             id: LIGHT_NODE_WORD_COMMAND,
             title: 'Word: Command',
             description:
-                `Speak to a Lanternite Nest to bind {${WORD_COMMAND_PET_COUNT}} Lanternites that follow you and fight, each in a {${WORD_COMMAND_SHIELD_HP}} health Shield of Light.`,
+                `Speak to a Lanternite Nest to bind {${WORD_COMMAND_PET_COUNT}} Lanternites that follow you and fight, each in a {${WORD_COMMAND_SHIELD_HP}} health Shield of Light. {Lanternite Affinity}`,
             flavorText: 'Light has a voice. The small lights listen.',
             order: 18,
             tier: LIGHT_WORD_COMMAND_TIER,
@@ -377,6 +377,7 @@ export const lightTree: ResearchTreeDef = {
             },
             effects: [
                 { type: 'addCard', cardId: WORD_COMMAND_ABILITY_ID },
+                { type: 'grantKeyword', keyword: 'lanterniteAffinity' },
             ],
             modifiesAbility: { from: WORD_COMMAND_ABILITY_ID, to: WORD_COMMAND_ABILITY_ID },
         },

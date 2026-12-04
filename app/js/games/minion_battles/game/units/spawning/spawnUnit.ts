@@ -28,6 +28,7 @@ import { lanterniteStateOf } from '../components/lanterniteComponent';
 import { swarmStateOf } from '../components/swarmComponent';
 import { petStateOf } from '../components/petComponent';
 import { initTreeContext } from '../unitAI/contextTypes';
+import { pickTileTowardNearestEdge } from './towardNearestEdge';
 
 /**
  * Narrow, structural context spawnUnit needs. `GameEngine` (which implements `EngineContext`)
@@ -528,7 +529,43 @@ function resolvePlacements(ctx: SpawnUnitContext, placement: SpawnPlacement, cou
     if (placement.kind === 'networkNearestOwnedLeaf') {
         return resolveNetworkNearestOwnedLeafPositions(ctx, terrainManager, occupiedCells, count, placement);
     }
+    if (placement.kind === 'towardNearestEdge') {
+        return resolveTowardNearestEdgePositions(ctx, terrainManager, count, placement);
+    }
     return [];
+}
+
+/** Tiles holding a living unit's centre: a placement that must not stack on anyone skips them. */
+function collectUnitOccupiedCells(ctx: SpawnUnitContext, terrainManager: TerrainManager): Set<string> {
+    const cells = new Set<string>();
+    for (const u of ctx.units) {
+        if (!u.isAlive()) continue;
+        const { col, row } = terrainManager.grid.worldToGrid(u.x, u.y);
+        cells.add(`${col},${row}`);
+    }
+    return cells;
+}
+
+function resolveTowardNearestEdgePositions(
+    ctx: SpawnUnitContext,
+    terrainManager: TerrainManager,
+    count: number,
+    placement: Extract<SpawnPlacement, { kind: 'towardNearestEdge' }>,
+): WorldPos[] {
+    const grid = terrainManager.grid;
+    const from = grid.worldToGrid(placement.from.x, placement.from.y);
+    const occupied = collectUnitOccupiedCells(ctx, terrainManager);
+    occupied.add(`${from.col},${from.row}`);
+    const positions: WorldPos[] = [];
+    for (let i = 0; i < count; i++) {
+        const cell = pickTileTowardNearestEdge(grid.width, grid.height, from, placement.distanceTiles, (col, row) =>
+            isValidSpawnCell(ctx, terrainManager, occupied, col, row, false),
+        );
+        if (!cell) break;
+        occupied.add(`${cell.col},${cell.row}`);
+        positions.push(grid.gridToWorld(cell.col, cell.row));
+    }
+    return positions;
 }
 
 /**

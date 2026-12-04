@@ -71,7 +71,8 @@ import {
     applyAbilityResearchModifiersToRuntime,
     initializeAbilityRuntimeForUnit,
 } from '../abilities/abilityUses';
-import { computeAbilityModifiersFromResearch, getPetsFromResearch, getPetAbilitiesFromResearch, getMissionStartResourcesFromResearch, getResourceMaxIncreasesFromResearch, getSenseGrantsFromResearch } from '../../../researchTrees/evaluator';
+import { computeAbilityModifiersFromResearch, getPetsFromResearch, getPetAbilitiesFromResearch, getMissionStartResourcesFromResearch, getResourceMaxIncreasesFromResearch, getSenseGrantsFromResearch, getKeywordsFromResearch } from '../../../researchTrees/evaluator';
+import { applyCharacterKeywordsAtMissionStart, type CharacterKeywordId } from '../research/characterKeywords';
 import { expandAttachedAbilityIds, mapPrepPicksThroughReplacements } from './questPrepLoadout';
 import { getAbility } from '../abilities/AbilityRegistry';
 import type { CharacterLoadout } from '../character_defs/characterLoadout';
@@ -439,6 +440,8 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
         const spawnPoints = this.playerSpawnPoints ?? composed?.playerSpawnPoints;
         const researchByPlayer = activeResearchByPlayerMap;
         const researchLevelsByPlayer = activeResearchLevelsByPlayerMap;
+        // Character keywords run once every player is placed, so their spawns avoid all player tiles.
+        const keywordOwners: { unit: Unit; keywords: CharacterKeywordId[] }[] = [];
         for (let i = 0; i < playerCount; i++) {
             const pu = params.playerUnits[i];
             // Abilities come only from equipment + research (see resolveCharacterLoadout).
@@ -559,6 +562,7 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
             unit.attachResource(new Movement(), engine.eventBus);
             engine.addUnit(unit, 'initialGameSpawn');
             spawnCarriedLightsFromEquipment(engine, unit, equippedIds);
+            keywordOwners.push({ unit, keywords: getKeywordsFromResearch(researchByPlayer[pu.playerId]) });
 
             // Spawn pets granted by research alongside this player unit.
             const petAbilitiesById = getPetAbilitiesFromResearch(researchByPlayer[pu.playerId]);
@@ -587,6 +591,8 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
                 });
             }
         }
+
+        applyCharacterKeywordsAtMissionStart(engine, keywordOwners);
 
         // Register level events (if any)
         if (this.levelEvents && this.levelEvents.length > 0) {

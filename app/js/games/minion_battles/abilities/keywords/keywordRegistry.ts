@@ -9,6 +9,7 @@ import { pierceKeyword } from './pierceKeyword';
 import { CONDUCTIVE_MARK_DEF } from '../../buffs/marks/conductiveMark';
 import { GUARD_SHIELD_FLOOR, GUARD_SHIELD_MAX_HITS } from '../../card_defs/07_command_core/0712_Guard/guardConstants';
 import type { AbilityKeywordUse, KeywordDef, KeywordId, KeywordResolve } from './keywordTypes';
+import { listCharacterKeywords } from '../../research/characterKeywords';
 
 const registry = new Map<KeywordId, KeywordDef>();
 
@@ -262,3 +263,8 @@ registerGlossaryTerm({
     matches: ['stun', 'stuns', 'stunned'],
     description: 'Cannot move or act for that many seconds.',
 });
+
+/** Character keywords (`research/characterKeywords.ts`, e.g. `{Lanternite Affinity}`) get a reminder card. */
+for (const def of listCharacterKeywords()) {
+    registerGlossaryTerm({ title: def.displayName, matches: [def.displayName], description: def.reminder });
+}

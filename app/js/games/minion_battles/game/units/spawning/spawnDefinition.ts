@@ -55,6 +55,16 @@ export type SpawnPlacement =
           maxRadiusPx: number;
           /** Explicit fixed offset instead of a random annulus draw, when set. */
           fixedOffset?: { dx: number; dy: number };
+      }
+    | {
+          /**
+           * `distanceTiles` from `from` toward the map edge nearest `from` (`towardNearestEdge.ts`).
+           * Falls back to the nearest in-bounds, passable tile with no unit on it; `from`'s own tile never
+           * counts. Each unit of a stacked spawn takes its own tile.
+           */
+          kind: 'towardNearestEdge';
+          from: { x: number; y: number };
+          distanceTiles: number;
       };
 
 /**
