@@ -146,6 +146,12 @@ export const STONE_TOMB_MAX_USES = 2;
 /** Rock resource spent per cast. */
 export const STONE_TOMB_ROCK_COST = 2; // playtest: was 3
 
+/** Tomb Wall: extra rock, half the base cost. */
+export const STONE_TOMB_WALL_ROCK_COST_FLAT = STONE_TOMB_ROCK_COST / 2;
+
+/** Tiles of stone in a Tomb Wall or Impact Wall (a line across the caster's front). */
+export const STONE_WALL_LENGTH = 3;
+
 // ---------------------------------------------------------------------------
 // Rock Slide (0537)
 // ---------------------------------------------------------------------------
@@ -212,6 +218,9 @@ export const ROCK_SLIDE_PROJECTILE_RADIUS = 18;
 
 /** Rock resource spent per Rock Slide cast. */
 export const ROCK_SLIDE_ROCK_COST = 1;
+
+/** Impact Wall: extra rock, half the base cost. */
+export const ROCK_SLIDE_WALL_ROCK_COST_FLAT = ROCK_SLIDE_ROCK_COST / 2;
 
 /** Uses of Rock Slide per round. */
 export const ROCK_SLIDE_MAX_USES = 2;

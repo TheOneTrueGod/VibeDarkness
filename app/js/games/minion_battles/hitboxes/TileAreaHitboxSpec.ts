@@ -11,9 +11,11 @@
  * - `adjacentCardinal`: the caster-adjacent tile the aim points at, by dominant axis. Null when the
  *   aim sits exactly on the caster.
  *
- * Shapes (`tileShapes`): `single()`, `square(half)`, `plus()`, `disc(radiusTiles)`. A custom shape is a
- * list of offsets. `cellsAroundTile` applies a shape to any anchor tile (e.g. a projectile's landing
- * tile), so non-select effects share the same tile footprint as their previews.
+ * Shapes (`tileShapes`): `single()`, `square(half)`, `rect(width, height)`, `plus()`, `disc(radiusTiles)`, `wall(length, axis)`,
+ * `surround(core)`. A custom shape is a list of offsets. `cellsAroundTile` applies a shape to any anchor
+ * tile (e.g. a projectile's landing tile), so non-select effects share the same tile footprint as their
+ * previews. `shapeFor` replaces the static shape in previews and `resolveCells` when the footprint turns
+ * with the aim (a wall across the caster's front).
  * Cell order is shape order, so `plus()` puts the centre first.
  */
 
@@ -56,6 +58,21 @@ export const tileShapes = {
         return offsets;
     },
     /**
+     * A `width` x `height` block, row-major. Odd sides are centred on the anchor tile; an even side
+     * covers the anchor and the cells before it (up / left), so it is centred on the anchor tile's
+     * top-left corner. Pair with {@link rectFootprintAnchor} to centre the block on a point.
+     * e.g. rect(3, 3) = square(1); rect(2, 2) = the anchor and its west, north and north-west cells.
+     */
+    rect(width: number, height: number): TileOffset[] {
+        const w = Math.max(1, Math.floor(width));
+        const h = Math.max(1, Math.floor(height));
+        const offsets: TileOffset[] = [];
+        for (let dRow = -Math.floor(h / 2); dRow < Math.ceil(h / 2); dRow++) {
+            for (let dCol = -Math.floor(w / 2); dCol < Math.ceil(w / 2); dCol++) offsets.push({ dCol, dRow });
+        }
+        return offsets;
+    },
+    /**
      * Every cell whose centre lies within `radiusTiles` (in tiles, centre to centre) of the anchor
      * tile's centre: the tile-snapped equivalent of a circle AoE centred on a tile. Centre first.
      * e.g. disc(1.5) = 3x3, disc(2) = 13-cell diamond, disc(2.375) = 5x5 minus corners.
@@ -82,6 +99,37 @@ export const tileShapes = {
             { dCol: -1, dRow: 0 },
         ];
     },
+    /**
+     * A line of `length` tiles through the anchor (centre first, then alternating sides).
+     * `horizontal` runs along the row; `vertical` runs along the column. Odd lengths keep the anchor centred.
+     */
+    wall(length: number, axis: 'horizontal' | 'vertical'): TileOffset[] {
+        const span = Math.max(0, Math.floor((Math.max(1, length) - 1) / 2));
+        const offsets: TileOffset[] = [{ dCol: 0, dRow: 0 }];
+        for (let i = 1; i <= span; i++) {
+            if (axis === 'horizontal') offsets.push({ dCol: -i, dRow: 0 }, { dCol: i, dRow: 0 });
+            else offsets.push({ dCol: 0, dRow: -i }, { dCol: 0, dRow: i });
+        }
+        return offsets;
+    },
+    /** Every cell that touches `core` (8-neighbour), excluding the core itself. */
+    surround(core: readonly TileOffset[]): TileOffset[] {
+        const coreKeys = new Set(core.map((o) => `${o.dCol},${o.dRow}`));
+        const out: TileOffset[] = [];
+        const seen = new Set<string>();
+        for (const cell of core) {
+            for (let dRow = -1; dRow <= 1; dRow++) {
+                for (let dCol = -1; dCol <= 1; dCol++) {
+                    if (dCol === 0 && dRow === 0) continue;
+                    const key = `${cell.dCol + dCol},${cell.dRow + dRow}`;
+                    if (coreKeys.has(key) || seen.has(key)) continue;
+                    seen.add(key);
+                    out.push({ dCol: cell.dCol + dCol, dRow: cell.dRow + dRow });
+                }
+            }
+        }
+        return out;
+    },
 };
 
 export type TileAreaAnchor =
@@ -99,6 +147,11 @@ export interface TileAreaHitboxOptions {
     gridLines?: boolean;
     /** Draw an arrow from the caster toward the anchor tile. Requires an `adjacentCardinal` anchor. */
     directionArrow?: boolean;
+    /**
+     * Footprint for this aim, used by previews and `resolveCells` instead of `shape`.
+     * `shape` remains the fallback for `cellsAround`, which has no aim.
+     */
+    shapeFor?: (caster: { x: number; y: number }, aim: { x: number; y: number }) => readonly TileOffset[];
 }
 
 export class TileAreaHitboxSpec extends HitboxSpec {
@@ -112,6 +165,7 @@ export class TileAreaHitboxSpec extends HitboxSpec {
     readonly castRange: number;
     readonly gridLines: boolean;
     readonly directionArrow: boolean;
+    private readonly shapeFor?: (caster: { x: number; y: number }, aim: { x: number; y: number }) => readonly TileOffset[];
     private readonly style: TelegraphStyle;
 
     constructor(opts: TileAreaHitboxOptions) {
@@ -125,7 +179,13 @@ export class TileAreaHitboxSpec extends HitboxSpec {
         this.castRange = opts.castRange;
         this.gridLines = opts.gridLines ?? false;
         this.directionArrow = opts.directionArrow ?? false;
+        this.shapeFor = opts.shapeFor;
         this.style = { ...TELEGRAPH_STYLES.danger, ...opts.style };
+    }
+
+    /** The footprint for this aim: `shapeFor` when set, otherwise the static shape. */
+    private shapeAt(caster: { x: number; y: number }, aim: { x: number; y: number }): readonly TileOffset[] {
+        return this.shapeFor?.(caster, aim) ?? this.shape;
     }
 
     get maxRange(): number {
@@ -156,7 +216,7 @@ export class TileAreaHitboxSpec extends HitboxSpec {
     /** Cells covered for an aim point, or an empty list when there is no anchor. */
     resolveCells(caster: { x: number; y: number }, aim: { x: number; y: number }): TileCoord[] {
         const anchor = this.resolveAnchor(caster, aim);
-        return anchor ? this.cellsAround(anchor) : [];
+        return anchor ? cellsAroundTile(anchor, this.shapeAt(caster, aim)) : [];
     }
 
     renderTargetingPreview(
@@ -168,7 +228,7 @@ export class TileAreaHitboxSpec extends HitboxSpec {
         gr.clear();
         const anchor = this.resolveAnchor(caster, mouseWorld);
         if (!anchor) return [];
-        drawTileAreaTelegraph(gr, this.cellsAround(anchor), this.style, { gridLines: this.gridLines });
+        drawTileAreaTelegraph(gr, cellsAroundTile(anchor, this.shapeAt(caster, mouseWorld)), this.style, { gridLines: this.gridLines });
         if (this.directionArrow) {
             const from = worldToTile(caster.x, caster.y);
             drawArrow(gr, tileCentre(anchor), anchor.col - from.col, anchor.row - from.row, this.style.color);
@@ -190,7 +250,7 @@ export class TileAreaHitboxSpec extends HitboxSpec {
             drawInvalidPickCross(gr, aim.x, aim.y);
             return;
         }
-        drawTileAreaTelegraph(gr, this.cellsAround(anchor), TELEGRAPH_STYLES.invalid);
+        drawTileAreaTelegraph(gr, cellsAroundTile(anchor, this.shapeAt(caster, aim)), TELEGRAPH_STYLES.invalid);
         const centre = tileCentre(anchor);
         drawInvalidPickCross(gr, centre.x, centre.y, CELL_SIZE / 2 - INVALID_TILE_CROSS_INSET);
     }
@@ -213,6 +273,18 @@ export class TileAreaHitboxSpec extends HitboxSpec {
 /** The cells `shape` covers around `anchor` (not bounds-filtered). */
 export function cellsAroundTile(anchor: TileCoord, shape: readonly TileOffset[]): TileCoord[] {
     return shape.map((o) => ({ col: anchor.col + o.dCol, row: anchor.row + o.dRow }));
+}
+
+/**
+ * Where to anchor a `tileShapes.rect(width, height)` so the block sits on whole cells nearest to
+ * `point`: an odd side snaps to the centre of the tile it is in, an even side to the nearest grid line.
+ */
+export function rectFootprintAnchor(point: { x: number; y: number }, width: number, height: number): { x: number; y: number } {
+    const snap = (v: number, size: number): number =>
+        Math.floor(size) % 2 === 0
+            ? Math.round(v / CELL_SIZE) * CELL_SIZE
+            : Math.floor(v / CELL_SIZE) * CELL_SIZE + CELL_SIZE / 2;
+    return { x: snap(point.x, width), y: snap(point.y, height) };
 }
 
 /** The cells `shape` covers around the tile containing world point `point`. */

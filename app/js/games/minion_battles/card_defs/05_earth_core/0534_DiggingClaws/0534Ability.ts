@@ -13,7 +13,7 @@
 
 import type { AbilityStatic, AbilityStateEntry } from '../../../abilities/Ability';
 import { AbilityState, AbilityEventType } from '../../../abilities/Ability';
-import { AbilityPhase } from '../../../abilities/abilityTimings';
+import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { FIXED_DT } from '../../../game/gameConstants';
 import { createPixelTargetPreview } from '../../../abilities/previewHelpers';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
@@ -30,7 +30,9 @@ import { getBodyColorForUnit, getCharacterSpriteKey } from '../../../game/units/
 import { ContinuousEmitter, IntervalEmitter } from '../../../game/effects/EffectEmitter';
 import type { AbilityEngineContext } from '../../../abilities/AbilityEngineContext';
 import { TerrainType } from '../../../terrain/TerrainType';
-import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
+import { hasResearchNode, resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
+import { EARTH_NODE_CLAW_HURL, EARTH_TREE_ID } from '../../../../../researchTrees/trees/earth';
+import { clawDashWithHurl, clawHurlDashEnd } from '../clawHurl';
 import {
 	formatTooltipLegacyLines,
 	type TooltipTokenBindings,
@@ -49,6 +51,9 @@ const TOOLTIP_LINES = [
 	'Dashing attack that deals {{DAMAGE}} damage and knock back up to {{MAX_TARGETS}} enemies you touch',
 	'Breaks through rock. Each rock tile broken grants {{ROCK_GAIN}} rock and restores {{THROW_USES}} use of your rock throws',
 ] as const;
+
+const HURL_TOOLTIP_LINE = 'Throw a charged rock from halfway through the dash';
+const DASH_LABEL = 'Direction to dash';
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
 	DAMAGE: { kind: 'damage', base: UNIT_DAMAGE },
@@ -70,20 +75,34 @@ const DIGGING_CLAWS_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.or
  * `DIGGING_CLAWS_MAX_TARGETS` enemies it touches, once each. The knockback on each hit and the
  * rock-break reward are `abilityEvents` rules below.
  */
-const diggingDash = CastBehaviours.Dash()
-	.withMaxDistance(MAX_DISTANCE)
-	.withConstantSpeed()
-	.withBoreThroughTerrain((ctx, tile) =>
-		ctx.engine.terrainManager?.canSourceAffectRockAt(tile.col, tile.row, ctx.caster.id) ?? false)
-	.withOnPathTile((ctx, tile) => {
-		strikeTerrainForCast(ctx, [tile], { kind: 'breakRock' });
-	})
-	.addHitbox('caster', { shape: 'circle', range: 'caster' }, {
-		damage: UNIT_DAMAGE,
-		attackType: 'melee',
-		filter: 'enemy',
-		maxTargets: DIGGING_CLAWS_MAX_TARGETS,
-	});
+function makeDiggingDash(maxDistance: number) {
+	return CastBehaviours.Dash()
+		.withMaxDistance(maxDistance)
+		.withConstantSpeed()
+		.withBoreThroughTerrain((ctx, tile) =>
+			ctx.engine.terrainManager?.canSourceAffectRockAt(tile.col, tile.row, ctx.caster.id) ?? false)
+		.withOnPathTile((ctx, tile) => {
+			strikeTerrainForCast(ctx, [tile], { kind: 'breakRock' });
+		})
+		.addHitbox('caster', { shape: 'circle', range: 'caster' }, {
+			damage: UNIT_DAMAGE,
+			attackType: 'melee',
+			filter: 'enemy',
+			maxTargets: DIGGING_CLAWS_MAX_TARGETS,
+		});
+}
+
+const DIGGING_WALL_CANCEL: AbilityTimingInterval['conditionalCancel'] = {
+	condition: ({ caster, engine }) => {
+		const terrain = engine.terrainManager;
+		return terrain != null && !terrain.isPassable(caster.x, caster.y);
+	},
+	abilityTagFilter: ['Entombed'],
+};
+
+function diggingHurlResearched(engine: AbilityEngineContext | undefined, caster: Unit | undefined): boolean {
+	return hasResearchNode(engine, caster, EARTH_TREE_ID, EARTH_NODE_CLAW_HURL);
+}
 
 export const DiggingClawsAbility: AbilityStatic = {
 	id: CARD_ID,
@@ -103,15 +122,9 @@ export const DiggingClawsAbility: AbilityStatic = {
 			abilityPhase: AbilityPhase.Active,
 			doNotRefund: true,
 			tags: ['iframe'] as const,
-			targetDef: { kind: 'select', label: 'Direction to dash', hitbox: nullHitbox, filter: 'any', allowMiss: true },
-			behaviour: diggingDash,
-			conditionalCancel: {
-				condition: ({ caster, engine }) => {
-					const terrain = engine.terrainManager;
-					return terrain != null && !terrain.isPassable(caster.x, caster.y);
-				},
-				abilityTagFilter: ['Entombed'],
-			},
+			targetDef: { kind: 'select', label: DASH_LABEL, hitbox: nullHitbox, filter: 'any', allowMiss: true },
+			behaviour: makeDiggingDash(MAX_DISTANCE),
+			conditionalCancel: DIGGING_WALL_CANCEL,
 		},
 		{
 			// One tick past the dash, so the cast still covers the tick the dash ends on. Wall-unstick runs
@@ -141,9 +154,37 @@ export const DiggingClawsAbility: AbilityStatic = {
 		}],
 	},
 
+	getAbilityTimings(caster, gameState) {
+		if (!diggingHurlResearched(gameState as AbilityEngineContext | undefined, caster)) {
+			return DiggingClawsAbility.abilityTimings;
+		}
+		const dash = DiggingClawsAbility.abilityTimings[0];
+		if (!dash || !('targetDef' in dash) || !dash.targetDef || dash.targetDef.kind !== 'select') {
+			return DiggingClawsAbility.abilityTimings;
+		}
+		return clawDashWithHurl({
+			duration: DASH_DURATION,
+			fullDistance: MAX_DISTANCE,
+			dashLabel: DASH_LABEL,
+			dashSelect: dash.targetDef,
+			makeDash: makeDiggingDash,
+			conditionalCancel: DIGGING_WALL_CANCEL,
+			after: (dashEnd) => [{
+				id: 'dashEnd',
+				start: dashEnd,
+				end: dashEnd + FIXED_DT,
+				abilityPhase: AbilityPhase.Active,
+				doNotRefund: true,
+			}],
+		});
+	},
+
 	getTooltipText(gameState?: unknown): string[] {
+		const lines = diggingHurlResearched(gameState as AbilityEngineContext | undefined, undefined)
+			? [...TOOLTIP_LINES, HURL_TOOLTIP_LINE]
+			: TOOLTIP_LINES;
 		return formatTooltipLegacyLines(
-			TOOLTIP_LINES,
+			lines,
 			TOOLTIP_BINDINGS,
 			resolveTooltipContext(gameState, { ability: { id: CARD_ID } }),
 		);
@@ -156,17 +197,26 @@ export const DiggingClawsAbility: AbilityStatic = {
 		return [];
 	},
 
+	getAbilityStatesForActive(currentTime, active): AbilityStateEntry[] {
+		const hurl = (active.castPayload as { hurl?: boolean } | undefined)?.hurl === true;
+		const end = hurl ? clawHurlDashEnd(DASH_DURATION) : DASH_DURATION;
+		if (currentTime < end) return [{ state: AbilityState.IFRAMES }];
+		return [];
+	},
+
 	beginActiveCast(engine: unknown, caster: Unit, _targets: ResolvedTarget[], active: ActiveAbility): void {
 		const eng = engine as AbilityEngineContext;
 		const bodyColor = getBodyColorForUnit(caster);
 		const radius = caster.radius;
 		const characterSpriteKey = getCharacterSpriteKey(caster.characterId);
 
+		const hurl = diggingHurlResearched(eng, caster);
+		const trailEnd = hurl ? clawHurlDashEnd(DASH_DURATION) : DASH_DURATION;
 		const emitter = new ContinuousEmitter({
 			x: caster.x,
 			y: caster.y,
 			attachedToUnitId: caster.id,
-			lifetime: DASH_DURATION,
+			lifetime: trailEnd,
 			emitIntervalFrames: 2,
 			factory: (em) => {
 				const effectData: Record<string, unknown> = { bodyColor, radius, characterSpriteKey };
@@ -192,7 +242,7 @@ export const DiggingClawsAbility: AbilityStatic = {
 			x: caster.x,
 			y: caster.y,
 			attachedToUnitId: caster.id,
-			lifetime: DASH_DURATION,
+			lifetime: trailEnd,
 			intervalSeconds: 0.08,
 			fireImmediately: true,
 			terrainCondition: [TerrainType.Rock],
@@ -221,7 +271,10 @@ export const DiggingClawsAbility: AbilityStatic = {
 		});
 		eng.addEffectEmitter(rockDebrisEmitter);
 
-		active.castPayload = { afterimageEmitter: emitter };
+		active.castPayload = {
+			afterimageEmitter: emitter,
+			hurl,
+		};
 	},
 
 	renderTargetingPreviewSelectedTargets: createPixelTargetPreview(MAX_DISTANCE),

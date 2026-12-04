@@ -6,8 +6,11 @@ import {
     DIGGING_CLAWS_THROW_USES_PER_TILE,
     EARTH_CORE_MISSION_START_ROCK_AMOUNT,
     GATHER_STONE_TILES_PER_THROW_REFUND,
+    ROCK_SLIDE_WALL_ROCK_COST_FLAT,
     STONE_TOMB_STAGE1_DAMAGE,
     STONE_TOMB_STAGE2_DAMAGE,
+    STONE_TOMB_WALL_ROCK_COST_FLAT,
+    STONE_WALL_LENGTH,
 } from '../../games/minion_battles/card_defs/05_earth_core/earthCoreConstants';
 
 export const EARTH_TREE_ID = 'earth';
@@ -19,6 +22,9 @@ export const EARTH_NODE_EARTH_ATTUNED = 'earth_attuned';
 export const EARTH_NODE_GATHER_STONE = 'earth_gather_stone';
 export const EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE = 'earth_gather_stone_rubble_strike';
 export const EARTH_NODE_STONE_TOMB = 'earth_stone_tomb';
+export const EARTH_NODE_TOMB_WALL = 'earth_tomb_wall';
+export const EARTH_NODE_SLIDE_WALL = 'earth_slide_wall';
+export const EARTH_NODE_CLAW_HURL = 'earth_claw_hurl';
 export const EARTH_RAPID_THROW_LEVELS = 3;
 export const EARTH_ATTUNED_LEVELS = 2;
 /** Per rank: extra max uses and uses restored each round for Bone Claws (0111) and Digging Claws (0534). */
@@ -50,9 +56,24 @@ export const EARTH_GATHER_STONE_ATTUNEMENT_COST = 11;
 export const EARTH_GATHER_STONE_VIGOR_COST = 6;
 export const EARTH_GATHER_STONE_METAL_COST = 10;
 
-export const EARTH_GRINDING_DEBRIS_ATTUNEMENT_COST = 12;
+export const EARTH_GRINDING_DEBRIS_ATTUNEMENT_COST = 11;
 export const EARTH_GRINDING_DEBRIS_VIGOR_COST = 5;
-export const EARTH_GRINDING_DEBRIS_METAL_COST = 12;
+export const EARTH_GRINDING_DEBRIS_METAL_COST = 8;
+
+/** Rank chapter 3 campsites offer (tag `core`, tiers 11–12), including the training-ring campsite. */
+export const EARTH_CHAPTER3_UPGRADE_TIER = 12;
+
+export const EARTH_TOMB_WALL_ATTUNEMENT_COST = 10;
+export const EARTH_TOMB_WALL_VIGOR_COST = 5;
+export const EARTH_TOMB_WALL_METAL_COST = 9;
+
+export const EARTH_SLIDE_WALL_ATTUNEMENT_COST = 11;
+export const EARTH_SLIDE_WALL_VIGOR_COST = 6;
+export const EARTH_SLIDE_WALL_METAL_COST = 7;
+
+export const EARTH_CLAW_HURL_ATTUNEMENT_COST = 10;
+export const EARTH_CLAW_HURL_VIGOR_COST = 6;
+export const EARTH_CLAW_HURL_METAL_COST = 8;
 
 export const EARTH_STONE_TOMB_ATTUNEMENT_COST = 10;
 export const EARTH_STONE_TOMB_VIGOR_COST = 5;
@@ -220,11 +241,10 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE,
             title: 'Grinding Debris',
-            disabled: true,
             description: 'Gather Stone also grinds loose rubble: enemies standing on a rubble tile in the area take {6} damage (each enemy once per cast).',
             flavorText: 'The gravel bites back.',
             order: 12,
-            tier: 14,
+            tier: EARTH_CHAPTER3_UPGRADE_TIER,
             position: { x: 370, y: 470 },
             prereqNodeIds: [EARTH_NODE_GATHER_STONE],
             exclusiveWithNodeIds: [],
@@ -255,6 +275,75 @@ export const earthTree: ResearchTreeDef = {
             },
             effects: [{ type: 'addCard', cardId: '0530' }],
             modifiesAbility: { from: '0530', to: '0530' },
+        },
+        {
+            id: EARTH_NODE_TOMB_WALL,
+            title: 'Tomb Wall',
+            description: `Stone Tomb raises a {${STONE_WALL_LENGTH}x1} stone wall across your front, gravel around it, and costs {50%} more rock.`,
+            flavorText: 'The ground stands up between you and what is coming.',
+            order: 14,
+            tier: EARTH_CHAPTER3_UPGRADE_TIER,
+            position: { x: 870, y: 470 },
+            prereqNodeIds: [EARTH_NODE_STONE_TOMB],
+            exclusiveWithNodeIds: [],
+            requirements: [{ type: 'anyResearched', treeId: EARTH_TREE_ID, nodeIds: [EARTH_NODE_STONE_TOMB] }],
+            cost: {
+                attunement: EARTH_TOMB_WALL_ATTUNEMENT_COST,
+                vigor: EARTH_TOMB_WALL_VIGOR_COST,
+                metal: EARTH_TOMB_WALL_METAL_COST,
+            },
+            effects: [],
+            abilityResearchModifiers: [
+                {
+                    abilitySpecification: { type: 'abilityId', abilityId: '0530' },
+                    resourceCostFlat: STONE_TOMB_WALL_ROCK_COST_FLAT,
+                },
+            ],
+            modifiesAbility: { from: '0530', to: '0530' },
+        },
+        {
+            id: EARTH_NODE_SLIDE_WALL,
+            title: 'Impact Wall',
+            description: `Rock Slide leaves a {${STONE_WALL_LENGTH}x1} stone wall where it stops, and costs {50%} more rock.`,
+            flavorText: 'The stone does not lie down where it lands.',
+            order: 15,
+            tier: EARTH_CHAPTER3_UPGRADE_TIER,
+            position: { x: 870, y: 280 },
+            prereqNodeIds: [EARTH_NODE_EARTH_CORE],
+            exclusiveWithNodeIds: [],
+            requirements: [{ type: 'anyResearched', treeId: EARTH_TREE_ID, nodeIds: [EARTH_NODE_EARTH_CORE] }],
+            cost: {
+                attunement: EARTH_SLIDE_WALL_ATTUNEMENT_COST,
+                vigor: EARTH_SLIDE_WALL_VIGOR_COST,
+                metal: EARTH_SLIDE_WALL_METAL_COST,
+            },
+            effects: [],
+            abilityResearchModifiers: [
+                {
+                    abilitySpecification: { type: 'abilityId', abilityId: '0537' },
+                    resourceCostFlat: ROCK_SLIDE_WALL_ROCK_COST_FLAT,
+                },
+            ],
+            modifiesAbility: { from: '0537', to: '0537' },
+        },
+        {
+            id: EARTH_NODE_CLAW_HURL,
+            title: 'Hurling Claws',
+            description: 'Throw a charged rock from halfway through your claw dash.',
+            flavorText: 'The dash is the windup. The rock leaves at the turn.',
+            order: 16,
+            tier: EARTH_CHAPTER3_UPGRADE_TIER,
+            position: { x: 870, y: 90 },
+            prereqNodeIds: [EARTH_NODE_EARTH_CORE],
+            exclusiveWithNodeIds: [],
+            requirements: [{ type: 'anyResearched', treeId: EARTH_TREE_ID, nodeIds: [EARTH_NODE_EARTH_CORE] }],
+            cost: {
+                attunement: EARTH_CLAW_HURL_ATTUNEMENT_COST,
+                vigor: EARTH_CLAW_HURL_VIGOR_COST,
+                metal: EARTH_CLAW_HURL_METAL_COST,
+            },
+            effects: [],
+            modifiesAbility: { from: '0111', to: '0111' },
         },
     ],
 };

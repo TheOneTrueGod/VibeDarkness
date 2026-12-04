@@ -240,6 +240,20 @@ export function snapAdjacentCardinalTile(
     return { col: caster.col, row: caster.row + (dy > 0 ? 1 : -1) };
 }
 
+/**
+ * Which way a wall runs so it stands across the approach from `from` toward `toward`.
+ * An east-west approach (the caster is beside the anchor) gets a north-south wall, and the reverse.
+ * A tie, including no direction, runs the wall vertically.
+ */
+export function wallAxisAcross(
+    from: { x: number; y: number },
+    toward: { x: number; y: number },
+): 'horizontal' | 'vertical' {
+    const dx = toward.x - from.x;
+    const dy = toward.y - from.y;
+    return Math.abs(dx) >= Math.abs(dy) ? 'vertical' : 'horizontal';
+}
+
 function cornerKey(c: TileCorner): string {
     return `${c.col},${c.row}`;
 }

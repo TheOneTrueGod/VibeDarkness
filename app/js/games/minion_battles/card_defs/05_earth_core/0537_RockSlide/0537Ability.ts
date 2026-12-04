@@ -2,7 +2,8 @@
  * Rock Slide — Earth Core ground ability. The caster rips a rock tile out of the ground within two
  * tiles, picks one of the four tiles next to them, and punches the rock down that line as a fast
  * projectile that damages the first five enemies, knocks every enemy it touches off to the side,
- * and comes to rest as a new rock tile. Each cast costs `ROCK_SLIDE_ROCK_COST` rock.
+ * and comes to rest as a new rock tile. Impact Wall (research) lays that rest as a 3x1 stone line
+ * across the travel direction. Each cast costs `ROCK_SLIDE_ROCK_COST` rock.
  *
  * Timeline (seconds):
  *   0.00        pick the rock (interactive select; the shake starts on the windup)
@@ -77,6 +78,10 @@ import {
     spawnRockSlideSettle,
 } from './rockSlideVfx';
 import { getCastElapsedAt } from '../../../game/time/actorClock';
+import { hasResearchNode } from '../../../abilities/abilityModifierHelpers';
+import { EARTH_NODE_SLIDE_WALL, EARTH_TREE_ID } from '../../../../../researchTrees/trees/earth';
+import { STONE_WALL_LENGTH } from '../earthCoreConstants';
+import { stoneWallAt } from '../stoneWall';
 
 const ABILITY_ID = '0537';
 const ROCK_LABEL = 'Rock';
@@ -131,13 +136,27 @@ function pickPosition(active: ActiveAbility, label: string, index: number): Poin
  * A projectile stopped by a wall rests on the last free point before it, so this is the tile in
  * front of the wall. The settle effect is centred on that tile, not on the wall face.
  */
-function settleRockAt(engine: AbilityEngineContext, x: number, y: number): void {
-    settleRockOnTile(engine, worldToTile(x, y));
+function slideIsWall(engine: AbilityEngineContext | undefined, caster: Unit | undefined): boolean {
+    return hasResearchNode(engine, caster, EARTH_TREE_ID, EARTH_NODE_SLIDE_WALL);
 }
 
-/** Raise the rock on a tile. On water, `createOrMarkRock` raises the ground two water levels instead. */
-function settleRockOnTile(engine: AbilityEngineContext, tile: TileCoord): void {
-    engine.terrainManager?.createOrMarkRock(tile.col, tile.row);
+/**
+ * Where the rock comes to rest. Impact Wall lays a 3x1 line across the travel direction;
+ * with no travel (a held rock that never aimed) it is still the one tile.
+ */
+function settleRockAt(
+    engine: AbilityEngineContext,
+    caster: Unit,
+    x: number,
+    y: number,
+    travel: Point | null,
+): void {
+    const tile = worldToTile(x, y);
+    const moving = travel !== null && (travel.x !== 0 || travel.y !== 0);
+    const tiles = slideIsWall(engine, caster) && moving
+        ? stoneWallAt({ x: tileCentre(tile).x - travel.x, y: tileCentre(tile).y - travel.y }, tileCentre(tile), tile).stone
+        : [tile];
+    for (const cell of tiles) engine.terrainManager?.createOrMarkRock(cell.col, cell.row);
     const centre = tileCentre(tile);
     spawnRockSlideSettle(engine, centre.x, centre.y);
 }
@@ -179,7 +198,16 @@ function rockLaunch(): ProjectileLaunchBehaviour {
             return dir ? { x: dir.dirCol, y: dir.dirRow } : null;
         })
         .withHold({
-            onCancelled: (ctx, projectile) => settleRockAt(ctx.engine, projectile.x, projectile.y),
+            onCancelled: (ctx, projectile) => {
+                const dir = directionOf(ctx.caster, ctx.target);
+                settleRockAt(
+                    ctx.engine,
+                    ctx.caster,
+                    projectile.x,
+                    projectile.y,
+                    dir ? { x: dir.dirCol, y: dir.dirRow } : null,
+                );
+            },
         });
 }
 
@@ -334,22 +362,24 @@ export const RockSlideAbility_0537: AbilityStatic = defineAbility({
         return { minRange: 0, maxRange: ROCK_SLIDE_CAST_RANGE };
     },
 
-    getTooltipText(): string[] {
-        return [
-            `Rip up a nearby rocky surface and launch it, dealing {${ROCK_SLIDE_DAMAGE}} damage to each enemy in the way`,
-        ];
+    getTooltipText(gameState): string[] {
+        const walled = slideIsWall(gameState as AbilityEngineContext | undefined, undefined);
+        const line = `Rip up a nearby rocky surface and launch it, dealing {${ROCK_SLIDE_DAMAGE}} damage to each enemy in the way`;
+        if (!walled) return [line];
+        return [line, `Where it stops, it stands as a {${STONE_WALL_LENGTH}x1} wall of stone`];
     },
 
-    onProjectileExpired(engine: unknown, _caster: Unit, projectile: Projectile): void {
+    onProjectileExpired(engine: unknown, caster: Unit, projectile: Projectile): void {
         const eng = engine as AbilityEngineContext;
+        const travel = { x: projectile.velocityX, y: projectile.velocityY };
         const hit = projectile.stoppedAtTerrain;
         if (hit && WATER_TERRAIN_TYPES.includes(hit.terrainType)) {
-            // Reached water: the rock is lost and raises that tile's ground (deep -> shallow, else gravel).
-            settleRockOnTile(eng, hit);
+            // Reached water: the rock sinks into that tile (and, with Impact Wall, the tiles beside it).
+            settleRockAt(eng, caster, tileCentre(hit).x, tileCentre(hit).y, travel);
             return;
         }
         // Hit a wall or ran out of range: the rock comes to rest on the tile it stopped over.
-        settleRockAt(eng, projectile.x, projectile.y);
+        settleRockAt(eng, caster, projectile.x, projectile.y, travel);
     },
 
     /** Keeps the picks visible after they are made: the rock tile until it is destroyed, the arrow until launch. */

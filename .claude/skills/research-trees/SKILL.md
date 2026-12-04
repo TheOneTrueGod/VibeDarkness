@@ -69,9 +69,9 @@ A node's `tier` is its **rank** in trees tagged `core`:
 |------|----------|
 | 10 | The tree's core (mission reward only). Command Core's Loyal Companion also grants Heel and Sic 'Em. |
 | 11 | First set of abilities (Storm: Thunderclap, Static Step; Earth: Digging Claws, Stone Tomb; Command: Mimic Thorn, Mimic Brambles; Light: Imbuement, Shield of Light; Gravity: Collapse, Lift, Locus; Blood: Claws, Burst, Pact; Armory: Mace, Shield, Repair Post) |
-| 12 | Upgrades to those abilities (Forked Lightning, Blood Splinters, Repulse, Radiant Reach, Blinding Flare, Empower Pet) |
+| 12 | Upgrades to those abilities, and the Earth upgrades chapter 3 campsites offer (Tomb Wall, Impact Wall, Hurling Claws, Grinding Debris). Also Forked Lightning, Blood Splinters, Repulse, Radiant Reach, Blinding Flare, Empower Pet |
 | 13 | Remaining nodes (Earth's others, Light's Gather Light / Increased Radiance / Attuned / Lay Hands, Ease Burdens) |
-| 14 | Upgrades to rank-13 abilities (Grinding Debris) |
+| 14 | Upgrades to rank-13 abilities |
 
 Each character has a **tree level** per core tree (`CampaignCharacter.researchTreeLevels`, PHP `Character::researchTreeLevels`). Rank `N` needs tree level `N - 10`; `canResearchNode` returns `tree_level_too_low` otherwise (`researchTrees/treeLevels.ts`). A missing stored level counts as 2 when the tree's core is researched (legacy saves), else 0. Core Awakening's options carry `setTreeLevel: 2`, sent in the `STORY_CHOICE` message and applied by `LobbyManager::grantQuestResearchToCharacter` (chapter skip applies it client-side). Admins see and set the level beside **Reset research** in the tree view. Mission and quest rewards bypass the gate. Chapter 2 campsites use `minTier: 11, maxTier: 11` filter slots. Costs follow `researchCostPolicy.ts` by rank.
 

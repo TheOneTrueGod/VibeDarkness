@@ -96,6 +96,8 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
     private speed: number = 400;
     private radius: number = 5;
     private projectileType: string = 'default';
+    /** When set, hits and expiry belong to this ability instead of the cast that launched it. */
+    private sourceAbilityId: string | null = null;
     private spriteConfig?: SpriteProjectileConfig;
     private particleTrail?: ProjectileParticleTrailDef;
     private aimOffsetDeg = 0;
@@ -137,6 +139,15 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
 
     withProjectileType(type: string): this {
         this.projectileType = type;
+        return this;
+    }
+
+    /**
+     * Report the projectile as belonging to another ability, so that ability's hit events and
+     * `onProjectileExpired` run (a dash that throws a charged rock). The holding cast stays the launcher.
+     */
+    withSourceAbilityId(abilityId: string): this {
+        this.sourceAbilityId = abilityId;
         return this;
     }
 
@@ -487,7 +498,7 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
             damage,
             sourceTeamId: ctx.caster.teamId,
             sourceUnitId: ctx.caster.id,
-            sourceAbilityId: ctx.abilityId,
+            sourceAbilityId: this.sourceAbilityId ?? ctx.abilityId,
             maxDistance: flight.travelDistance,
             projectileType: this.projectileType,
             arcHeight: this.arcHeight,

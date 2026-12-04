@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tileAreaHitbox, tileShapes } from './TileAreaHitboxSpec';
+import { cellsAroundPoint, rectFootprintAnchor, tileAreaHitbox, tileShapes } from './TileAreaHitboxSpec';
 import { getTileAreaEdges, getTileAreaOutlineLoops } from '../abilities/tileAreaHelpers';
 import { CELL_SIZE } from '../terrain/TerrainGrid';
 import type { Unit } from '../game/units/Unit';
@@ -65,6 +65,65 @@ describe('TileAreaHitboxSpec cells per preset', () => {
         expect(cells[0]).toEqual({ col: 6, row: 4 });
         expect(cells[4]).toEqual({ col: 7, row: 5 });
         expect(cells[8]).toEqual({ col: 8, row: 6 });
+    });
+
+    it('rect matches square for odd sides, and an even side sits up / left of the anchor', () => {
+        expect(tileShapes.rect(3, 3)).toEqual(tileShapes.square(1));
+        expect(tileShapes.rect(2, 2)).toEqual([
+            { dCol: -1, dRow: -1 },
+            { dCol: 0, dRow: -1 },
+            { dCol: -1, dRow: 0 },
+            { dCol: 0, dRow: 0 },
+        ]);
+    });
+
+    it('rectFootprintAnchor centres an even rect on the nearest grid corner and an odd one on its tile', () => {
+        const point = { x: CELL_SIZE * 4.8, y: CELL_SIZE * 7.2 };
+        const even = rectFootprintAnchor(point, 2, 2);
+        expect(even).toEqual({ x: CELL_SIZE * 5, y: CELL_SIZE * 7 });
+        expect(cellsAroundPoint(even, tileShapes.rect(2, 2))).toEqual([
+            { col: 4, row: 6 },
+            { col: 5, row: 6 },
+            { col: 4, row: 7 },
+            { col: 5, row: 7 },
+        ]);
+        expect(rectFootprintAnchor(point, 3, 3)).toEqual({ x: CELL_SIZE * 4.5, y: CELL_SIZE * 7.5 });
+    });
+
+    it('wall is a centred line, centre first, then alternating sides', () => {
+        expect(tileShapes.wall(3, 'horizontal')).toEqual([
+            { dCol: 0, dRow: 0 },
+            { dCol: -1, dRow: 0 },
+            { dCol: 1, dRow: 0 },
+        ]);
+        expect(tileShapes.wall(3, 'vertical')).toEqual([
+            { dCol: 0, dRow: 0 },
+            { dCol: 0, dRow: -1 },
+            { dCol: 0, dRow: 1 },
+        ]);
+    });
+
+    it('surround is the ring of cells that touch the core, and none of the core', () => {
+        const core = tileShapes.wall(3, 'horizontal');
+        const ring = tileShapes.surround(core);
+        expect(ring).toHaveLength(12);
+        const coreKeys = new Set(core.map((o) => `${o.dCol},${o.dRow}`));
+        for (const cell of ring) expect(coreKeys.has(`${cell.dCol},${cell.dRow}`)).toBe(false);
+    });
+
+    it('shapeFor replaces the static shape in resolveCells and leaves cellsAround on the static shape', () => {
+        const hb = tileAreaHitbox({
+            anchor: { kind: 'chebyshev', maxTileOffset: 4 },
+            shape: tileShapes.single(),
+            shapeFor: () => tileShapes.wall(3, 'horizontal'),
+            castRange: 200,
+        });
+        expect(hb.resolveCells(at(5, 9), at(5, 5))).toEqual([
+            { col: 5, row: 5 },
+            { col: 4, row: 5 },
+            { col: 6, row: 5 },
+        ]);
+        expect(hb.cellsAround({ col: 5, row: 5 })).toEqual([{ col: 5, row: 5 }]);
     });
 
     it('plus is 5 cells with the centre first, then N, E, S, W', () => {

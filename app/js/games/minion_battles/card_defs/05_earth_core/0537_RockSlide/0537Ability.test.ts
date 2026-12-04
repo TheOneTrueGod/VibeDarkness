@@ -1,9 +1,11 @@
 import '../../../abilities/AbilityRegistry';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RockSlideAbility_0537 } from './0537Ability';
 import { EARTH_SPELL_CIRCLE_EFFECT_TYPE } from '../../../game/effect_defs/spellCircleEffects';
 import type { GameEngine } from '../../../game/GameEngine';
-import type { Unit } from '../../../game/units/Unit';
+import { Unit } from '../../../game/units/Unit';
+import type { Projectile } from '../../../game/projectiles/Projectile';
+import { EARTH_NODE_SLIDE_WALL, EARTH_TREE_ID } from '../../../../../researchTrees/trees/earth';
 import { executeUnitAbility } from '../../../game/units/unitAbilityLifecycle';
 import { TerrainType } from '../../../terrain/TerrainType';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
@@ -26,6 +28,7 @@ import {
     ROCK_SLIDE_ROCK_COST,
     ROCK_SLIDE_TRAVEL_TILES,
     ROCK_SLIDE_SLIDE_END_TIME,
+    STONE_WALL_LENGTH,
 } from '../earthCoreConstants';
 import { getUnitEffectiveSpeed } from '../../../game/units/unitAbilityQueries';
 import { Rock } from '../../../resources/Rock';
@@ -566,5 +569,58 @@ describe('Rock Slide (0537) range, damage and recovery tuning', () => {
         // The caster is free to move during the cooldown.
         expect(sawFullSpeedInCooldown).toBe(true);
         engine.destroy();
+    });
+});
+
+describe('Rock Slide Impact Wall', () => {
+    function settleEngine(nodeIds: string[]) {
+        const createOrMarkRock = vi.fn();
+        const engine = {
+            researchTrees: { [EARTH_TREE_ID]: nodeIds },
+            addEffect: () => {},
+            terrainManager: { createOrMarkRock },
+        };
+        return { engine, createOrMarkRock };
+    }
+
+    function landed(col: number, row: number, velocityX: number, velocityY: number, water = false): Projectile {
+        const { x, y } = tileCentre({ col, row });
+        return {
+            x,
+            y,
+            velocityX,
+            velocityY,
+            stoppedAtTerrain: water ? { col, row, terrainType: TerrainType.Water } : null,
+        } as Projectile;
+    }
+
+    const caster = new Unit({
+        x: 0, y: 0, hp: 100, speed: 100, teamId: 'player',
+        ownerId: 'p1', characterId: 'player', name: 'c',
+    });
+
+    it('settles one tile when Impact Wall is not researched', () => {
+        const { engine, createOrMarkRock } = settleEngine([]);
+        RockSlideAbility_0537.onProjectileExpired!(engine, caster, landed(6, 5, 1, 0));
+        expect(createOrMarkRock.mock.calls).toEqual([[6, 5]]);
+    });
+
+    it('lays a 3x1 wall across an eastward slide, and one tile when the rock never travelled', () => {
+        const walled = settleEngine([EARTH_NODE_SLIDE_WALL]);
+        RockSlideAbility_0537.onProjectileExpired!(walled.engine, caster, landed(6, 5, 1, 0));
+        expect(walled.createOrMarkRock.mock.calls.map(([col, row]) => `${col},${row}`).sort())
+            .toEqual(['6,4', '6,5', '6,6']);
+        expect(walled.createOrMarkRock).toHaveBeenCalledTimes(STONE_WALL_LENGTH);
+
+        const held = settleEngine([EARTH_NODE_SLIDE_WALL]);
+        RockSlideAbility_0537.onProjectileExpired!(held.engine, caster, landed(6, 5, 0, 0));
+        expect(held.createOrMarkRock.mock.calls).toEqual([[6, 5]]);
+    });
+
+    it('centres the wall on the water tile the rock sinks into', () => {
+        const { engine, createOrMarkRock } = settleEngine([EARTH_NODE_SLIDE_WALL]);
+        RockSlideAbility_0537.onProjectileExpired!(engine, caster, landed(3, 4, 0, 1, true));
+        expect(createOrMarkRock.mock.calls.map(([col, row]) => `${col},${row}`).sort())
+            .toEqual(['2,4', '3,4', '4,4']);
     });
 });

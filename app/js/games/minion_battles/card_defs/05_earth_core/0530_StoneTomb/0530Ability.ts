@@ -12,6 +12,8 @@
  * cast: anyone already struck by stage 1 (even if knocked into the gravel) is skipped.
  *
  * Costs 2 rock; 2 uses per round. Centre may sit up to 6 tiles (Chebyshev) from the caster.
+ * Tomb Wall (research) replaces the plus with a 3x1 stone line across the caster's front and gravel
+ * on every tile that touches that line. Stone tiles deal the centre damage; gravel deals the outer damage.
  *
  * Timeline (seconds):
  *   0.00-0.85   windup: caster shakes; the Earth spell circle lifts stones, which slam down at stage 1
@@ -49,6 +51,7 @@ import { getAbility } from '../../../abilities/AbilityRegistry';
 import { knockbackCtxFromEngine, tryApplyKnockbackByTier } from '../../../crowdControl/knockbackKeywords';
 import { applyUnitHitPause, resolveHitImpactSeconds } from '../../../buffs/hitPause';
 import {
+    STONE_WALL_LENGTH,
     STONE_TOMB_MAX_TILE_OFFSET,
     STONE_TOMB_CAST_RANGE,
     STONE_TOMB_PICK_TIME,
@@ -68,6 +71,9 @@ import {
 import { stoneTombRumble } from './stoneTombVfx';
 import { getCastElapsedAt } from '../../../game/time/actorClock';
 import { getCastHitIds, recordCastHits } from '../../../abilities/castHitMemory';
+import { hasResearchNode } from '../../../abilities/abilityModifierHelpers';
+import { EARTH_NODE_TOMB_WALL, EARTH_TREE_ID } from '../../../../../researchTrees/trees/earth';
+import { stoneWallAt, stoneWallShape, wallAimPoint } from '../stoneWall';
 
 const ABILITY_ID = '0530';
 const TOMB_LABEL = 'Tomb location';
@@ -80,6 +86,15 @@ const IMPACT_COLOR = 0x27d3c8;
 const STONE_TOMB_HITBOX = tileAreaHitbox({
     anchor: { kind: 'chebyshev', maxTileOffset: STONE_TOMB_MAX_TILE_OFFSET },
     shape: tileShapes.plus(),
+    castRange: STONE_TOMB_CAST_RANGE,
+    style: TELEGRAPH_STYLES.danger,
+});
+
+/** Tomb Wall: the same anchor, but a 3x1 stone line across the caster's front, gravel around it. */
+const STONE_TOMB_WALL_HITBOX = tileAreaHitbox({
+    anchor: { kind: 'chebyshev', maxTileOffset: STONE_TOMB_MAX_TILE_OFFSET },
+    shape: tileShapes.plus(),
+    shapeFor: (caster, aim) => stoneWallShape(caster, aim),
     castRange: STONE_TOMB_CAST_RANGE,
     style: TELEGRAPH_STYLES.danger,
 });
@@ -98,6 +113,19 @@ function pixelOf(target: ResolvedTarget | undefined): Point | null {
 /** The tomb pick: by label (interactive runs), falling back to its positional slot (committed runs). */
 function tombPickPosition(active: ActiveAbility): Point | null {
     return pixelOf(active.targetsByLabel?.[TOMB_LABEL] ?? active.targets[0]);
+}
+
+function tombIsWall(engine: AbilityEngineContext | undefined, caster: Unit | undefined): boolean {
+    return hasResearchNode(engine, caster, EARTH_TREE_ID, EARTH_NODE_TOMB_WALL);
+}
+
+/** Stone tiles (centre first) and the gravel around them. The plus is one centre stone and four gravel arms. */
+function tombFootprint(caster: Unit, aim: Point, walled: boolean): { stone: TileCoord[]; gravel: TileCoord[] } | null {
+    const anchor = STONE_TOMB_HITBOX.resolveAnchor(caster, aim);
+    if (!anchor) return null;
+    if (walled) return stoneWallAt(caster, wallAimPoint(anchor), anchor);
+    const cells = STONE_TOMB_HITBOX.resolveCells(caster, aim);
+    return { stone: cells.slice(0, 1), gravel: cells.slice(1) };
 }
 
 /** Enemies (or allies, when `enemies` is false) standing on any of `tiles`, alive only. */
@@ -141,16 +169,16 @@ function scourTiles(engine: AbilityEngineContext, caster: Unit, tiles: TileCoord
     );
 }
 
-/** Stage 1: centre-tile damage and knockback for everyone there, then the centre rock. */
+/** Stage 1: damage and knockback on the stone tiles, then those tiles become rock. */
 function stageOne(ctx: CastBehaviourTickContext): void {
     const aim = pixelOf(ctx.target);
     if (!aim) return;
-    const center = STONE_TOMB_HITBOX.resolveAnchor(ctx.caster, aim);
-    if (!center) return;
+    const foot = tombFootprint(ctx.caster, aim, tombIsWall(ctx.engine, ctx.caster));
+    if (!foot || foot.stone.length === 0) return;
 
     const engine = ctx.engine;
     const caster = ctx.caster;
-    const centerWorld = tileCentre(center);
+    const centerWorld = tileCentre(foot.stone[0]!);
     // knockbackCtxFromEngine carries the engine's interrupt hook, so knocked-back units lose their casts.
     const knockbackCtx = knockbackCtxFromEngine(engine);
     const knockback = (unit: Unit): void => {
@@ -161,7 +189,7 @@ function stageOne(ctx: CastBehaviourTickContext): void {
             knockbackCtx,
         );
     };
-    const struck = unitsOnTiles(engine, caster, [center], true);
+    const struck = unitsOnTiles(engine, caster, foot.stone, true);
     recordCastHits(caster, ABILITY_ID, struck.map((u) => u.id));
     for (const unit of struck) {
         // Flat, unblockable environment-style hit; return value unused (see 0532).
@@ -170,10 +198,12 @@ function stageOne(ctx: CastBehaviourTickContext): void {
         knockback(unit);
     }
     // Allies (and the caster) standing in the centre tile are shoved clear too, undamaged.
-    for (const unit of unitsOnTiles(engine, caster, [center], false)) knockback(unit);
-    scourTiles(engine, caster, [center]);
-    engine.terrainManager?.createOrMarkRock(center.col, center.row);
-    spawnTileImpact(engine, center);
+    for (const unit of unitsOnTiles(engine, caster, foot.stone, false)) knockback(unit);
+    scourTiles(engine, caster, foot.stone);
+    for (const cell of foot.stone) {
+        engine.terrainManager?.createOrMarkRock(cell.col, cell.row);
+        spawnTileImpact(engine, cell);
+    }
 }
 
 /**
@@ -183,29 +213,34 @@ function stageOne(ctx: CastBehaviourTickContext): void {
 function stageTwo(ctx: CastBehaviourTickContext): void {
     const aim = pixelOf(ctx.target);
     if (!aim) return;
-    const cells = STONE_TOMB_HITBOX.resolveCells(ctx.caster, aim);
-    if (cells.length === 0) return;
+    const walled = tombIsWall(ctx.engine, ctx.caster);
+    const foot = tombFootprint(ctx.caster, aim, walled);
+    if (!foot) return;
+    // The plus still strikes the centre at 9 if stage 1 missed it. A wall's stone already struck for 15.
+    const damageTiles = walled ? foot.gravel : [...foot.stone, ...foot.gravel];
+    if (damageTiles.length === 0 && foot.gravel.length === 0) return;
 
     const engine = ctx.engine;
     // Each enemy takes the tomb's damage once: skip anyone stage 1 already struck.
     const alreadyHit = getCastHitIds(ctx.caster, ABILITY_ID);
-    for (const unit of unitsOnTiles(engine, ctx.caster, cells, true)) {
+    for (const unit of unitsOnTiles(engine, ctx.caster, damageTiles, true)) {
         if (alreadyHit.has(unit.id)) continue;
         unit.takeDamage(STONE_TOMB_STAGE2_DAMAGE, ctx.caster.id, engine.eventBus);
         applyTombStrikePauses(engine, ctx.caster, unit);
     }
-    scourTiles(engine, ctx.caster, cells);
-    // cells[0] is the centre (plus() puts it first), whose rock was raised in stage 1.
-    for (const cell of cells.slice(1)) {
+    scourTiles(engine, ctx.caster, [...foot.stone, ...foot.gravel]);
+    for (const cell of foot.gravel) {
         engine.terrainManager?.createRubble(cell.col, cell.row);
         spawnTileImpact(engine, cell);
     }
 }
 
-/** The plus cells a cast target points at (empty when the target is not a pixel). */
+/** The tiles a cast target covers (empty when the target is not a pixel). */
 function tombCellsOf(ctx: CastBehaviourTickContext): TileCoord[] {
     const aim = pixelOf(ctx.target);
-    return aim ? STONE_TOMB_HITBOX.resolveCells(ctx.caster, aim) : [];
+    if (!aim) return [];
+    const foot = tombFootprint(ctx.caster, aim, tombIsWall(ctx.engine, ctx.caster));
+    return foot ? [...foot.stone, ...foot.gravel] : [];
 }
 
 /** Render-only punch direction: from the caster toward the centre of the tomb tile. */
@@ -344,7 +379,33 @@ export const StoneTomb: AbilityStatic = defineAbility({
         return { minRange: 0, maxRange: STONE_TOMB_CAST_RANGE };
     },
 
-    getTooltipText(): string[] {
+    getAbilityTimings(caster, gameState) {
+        if (!tombIsWall(gameState as AbilityEngineContext | undefined, caster)) return TIMINGS;
+        return TIMINGS.map((interval) => interval.id === 'pickTomb'
+            ? {
+                ...interval,
+                targetDef: {
+                    kind: 'select' as const,
+                    label: TOMB_LABEL,
+                    hitbox: STONE_TOMB_WALL_HITBOX,
+                    filter: 'any' as const,
+                    allowMiss: true,
+                },
+            }
+            : interval);
+    },
+
+    beginActiveCast(engine, caster, _targets, active) {
+        active.castPayload = { tombWall: tombIsWall(engine as AbilityEngineContext, caster) };
+    },
+
+    getTooltipText(gameState): string[] {
+        const walled = tombIsWall(gameState as AbilityEngineContext | undefined, undefined);
+        if (walled) {
+            return [
+                `A {${STONE_WALL_LENGTH}x1} wall of stone rises across your front, dealing {${STONE_TOMB_STAGE1_DAMAGE}} damage on the stone and {${STONE_TOMB_STAGE2_DAMAGE}} on the gravel around it`,
+            ];
+        }
         return [
             `Stones erupt out of the ground, dealing {${STONE_TOMB_STAGE1_DAMAGE}} damage to enemies in the centre, and {${STONE_TOMB_STAGE2_DAMAGE}} to enemies farther away`,
         ];
@@ -360,7 +421,10 @@ export const StoneTomb: AbilityStatic = defineAbility({
         if (elapsed >= STAGE2_TIME) return;
         const aim = tombPickPosition(activeAbility);
         if (!aim) return;
-        drawTileAreaTelegraph(gr, STONE_TOMB_HITBOX.resolveCells(caster, aim), TELEGRAPH_STYLES.danger);
+        const walled = (activeAbility.castPayload as { tombWall?: boolean } | undefined)?.tombWall === true;
+        const foot = tombFootprint(caster, aim, walled);
+        if (!foot) return;
+        drawTileAreaTelegraph(gr, [...foot.stone, ...foot.gravel], TELEGRAPH_STYLES.danger);
     },
 });
 

@@ -5,9 +5,9 @@
 
 import { AbilityState, AbilityEventType } from '../../abilities/Ability';
 import type { AbilityStatic, AbilityStateEntry, AttackBlockedInfo } from '../../abilities/Ability';
-import { AbilityPhase } from '../../abilities/abilityTimings';
+import { AbilityPhase, isAbilityTimingInterval } from '../../abilities/abilityTimings';
 import { createMovementTargetPreview } from '../../abilities/previewHelpers';
-import { resolveTooltipContext } from '../../abilities/abilityModifierHelpers';
+import { hasResearchNode, resolveTooltipContext } from '../../abilities/abilityModifierHelpers';
 import {
 	formatTooltipLegacyLines,
 	type TooltipTokenBindings,
@@ -17,6 +17,9 @@ import { type CardDef } from '../types';
 import { AbilityGroupId, formatGroupId } from '../AbilityGroupId';
 import { CastBehaviours } from '../../abilities/CastBehaviours';
 import { nullHitbox } from '../../hitboxes';
+import type { AbilityEngineContext } from '../../abilities/AbilityEngineContext';
+import { EARTH_NODE_CLAW_HURL, EARTH_TREE_ID } from '../../../../researchTrees/trees/earth';
+import { clawDashWithHurl, clawHurlDashEnd } from '../05_earth_core/clawHurl';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Warrior)}11` as '0111';
 const MAX_USES = 2;
@@ -32,6 +35,10 @@ const TOOLTIP_LINES = [
 	'Deal {{DAMAGE}} damage and knock back enemies you touch',
 ] as const;
 
+const HURL_TOOLTIP_LINE = 'Throw a charged rock from halfway through the dash';
+
+const DASH_LABEL = 'Dash direction';
+
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
 	DAMAGE: { kind: 'damage', base: DAMAGE },
 };
@@ -40,6 +47,21 @@ const CLAW_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/sv
   <path d="M20 44 L28 32 L36 40 L44 28 M24 48 L32 36 L40 44" stroke="#6b5b4f" stroke-width="3" fill="none" stroke-linecap="round"/>
   <circle cx="32" cy="32" r="14" fill="#2d2d2d" stroke="#1a1a1a"/>
 </svg>`;
+
+function makeClawDash(maxDistance: number) {
+	return CastBehaviours.Dash()
+		.withMaxDistance(maxDistance)
+		.withCollisionStep(CLAW_COLLISION_STEP)
+		.withAfterimages(true)
+		.addHitbox('caster', { shape: 'circle', range: 'caster' }, {
+			damage: DAMAGE,
+			attackType: 'melee',
+		});
+}
+
+function clawHurlResearched(engine: AbilityEngineContext | undefined, caster: Unit | undefined): boolean {
+	return hasResearchNode(engine, caster, EARTH_TREE_ID, EARTH_NODE_CLAW_HURL);
+}
 
 export const ClawAbility: AbilityStatic = {
 	id: CARD_ID,
@@ -59,15 +81,8 @@ export const ClawAbility: AbilityStatic = {
 			abilityPhase: AbilityPhase.Active,
 			doNotRefund: true,
 			tags: ['iframe'] as const,
-			targetDef: { kind: 'select', label: 'Dash direction', hitbox: nullHitbox, filter: 'any', allowMiss: true },
-			behaviour: CastBehaviours.Dash()
-				.withMaxDistance(CLAW_MAX_DISTANCE)
-				.withCollisionStep(CLAW_COLLISION_STEP)
-				.withAfterimages(true)
-				.addHitbox('caster', { shape: 'circle', range: 'caster' }, {
-					damage: DAMAGE,
-					attackType: 'melee',
-				}),
+			targetDef: { kind: 'select', label: DASH_LABEL, hitbox: nullHitbox, filter: 'any', allowMiss: true },
+			behaviour: makeClawDash(CLAW_MAX_DISTANCE),
 			emitterDef: {
 				mode: 'instant',
 				spriteEffectId: 'clawFlash',
@@ -88,9 +103,46 @@ export const ClawAbility: AbilityStatic = {
 		],
 	},
 
+	getAbilityTimings(caster, gameState) {
+		if (!clawHurlResearched(gameState as AbilityEngineContext | undefined, caster)) {
+			return ClawAbility.abilityTimings;
+		}
+		const dash = ClawAbility.abilityTimings[0];
+		if (!dash || !('targetDef' in dash) || !dash.targetDef || dash.targetDef.kind !== 'select') {
+			return ClawAbility.abilityTimings;
+		}
+		const found = ClawAbility.abilityTimings.find(
+			(entry) => isAbilityTimingInterval(entry) && entry.id === 'cooldown',
+		);
+		const cooldown = found && isAbilityTimingInterval(found) ? found : undefined;
+		return clawDashWithHurl({
+			duration: CLAW_DURATION,
+			fullDistance: CLAW_MAX_DISTANCE,
+			dashLabel: DASH_LABEL,
+			dashSelect: dash.targetDef,
+			makeDash: makeClawDash,
+			firstHalf: { emitterDef: dash.emitterDef },
+			after: (dashEnd) => cooldown
+				? [{
+					id: 'cooldown',
+					start: dashEnd,
+					end: dashEnd + (cooldown.end - cooldown.start),
+					abilityPhase: AbilityPhase.Cooldown,
+				}]
+				: [],
+		});
+	},
+
+	beginActiveCast(engine, caster, _targets, active) {
+		active.castPayload = { hurl: clawHurlResearched(engine as AbilityEngineContext, caster) };
+	},
+
 	getTooltipText(gameState?: unknown): string[] {
+		const lines = clawHurlResearched(gameState as AbilityEngineContext | undefined, undefined)
+			? [...TOOLTIP_LINES, HURL_TOOLTIP_LINE]
+			: TOOLTIP_LINES;
 		return formatTooltipLegacyLines(
-			TOOLTIP_LINES,
+			lines,
 			TOOLTIP_BINDINGS,
 			resolveTooltipContext(gameState, { ability: { id: CARD_ID } }),
 		);
@@ -100,6 +152,13 @@ export const ClawAbility: AbilityStatic = {
 		if (currentTime < CLAW_DURATION) {
 			return [{ state: AbilityState.IFRAMES }];
 		}
+		return [];
+	},
+
+	getAbilityStatesForActive(currentTime, active): AbilityStateEntry[] {
+		const hurl = (active.castPayload as { hurl?: boolean } | undefined)?.hurl === true;
+		const end = hurl ? clawHurlDashEnd(CLAW_DURATION) : CLAW_DURATION;
+		if (currentTime < end) return [{ state: AbilityState.IFRAMES }];
 		return [];
 	},
 

@@ -23,9 +23,11 @@ import {
     STONE_TOMB_STAGE_GAP,
     STONE_TOMB_ROCK_COST,
     STONE_TOMB_MAX_TILE_OFFSET,
+    STONE_WALL_LENGTH,
 } from '../earthCoreConstants';
 import type { Effect } from '../../../game/effects/Effect';
 import { EARTH_SPELL_CIRCLE_EFFECT_TYPE } from '../../../game/effect_defs/spellCircleEffects';
+import { EARTH_NODE_TOMB_WALL, EARTH_TREE_ID } from '../../../../../researchTrees/trees/earth';
 import type { GameEngine } from '../../../game/GameEngine';
 import { executeUnitAbility } from '../../../game/units/unitAbilityLifecycle';
 import { FIXED_DT } from '../../../game/gameConstants';
@@ -393,6 +395,41 @@ describe('Stone Tomb (0530)', () => {
         const { engine, createOrMarkRock } = setup([caster]);
         enterInterval('stage1', engine, caster, target(5, 0));
         expect(createOrMarkRock).toHaveBeenCalledWith(5, 12 - STONE_TOMB_MAX_TILE_OFFSET);
+    });
+});
+
+describe('Stone Tomb Tomb Wall', () => {
+    function withWall(units: Unit[]) {
+        const built = setup(units);
+        (built.engine as unknown as { researchTrees: Record<string, string[]> }).researchTrees = {
+            [EARTH_TREE_ID]: [EARTH_NODE_TOMB_WALL],
+        };
+        return built;
+    }
+
+    it('raises a 3x1 stone wall across the caster front, 15 on the stone and 9 on the gravel around it', () => {
+        const caster = makeUnit('c', 'player', 5, 9);
+        const onStone = makeUnit('a', 'enemy', 5, 5);
+        const onGravel = makeUnit('b', 'enemy', 5, 4);
+        const { engine, createOrMarkRock, createRubble } = withWall([caster, onStone, onGravel]);
+
+        enterInterval('stage1', engine, caster, target(5, 5));
+        expect(onStone.hp).toBe(100 - STONE_TOMB_STAGE1_DAMAGE);
+        expect(onGravel.hp).toBe(100);
+        const stone = createOrMarkRock.mock.calls.map(([col, row]) => `${col},${row}`).sort();
+        expect(stone).toEqual(['4,5', '5,5', '6,5']);
+        expect(stone).toHaveLength(STONE_WALL_LENGTH);
+
+        enterInterval('stage2', engine, caster, target(5, 5));
+        expect(onStone.hp).toBe(100 - STONE_TOMB_STAGE1_DAMAGE);
+        expect(onGravel.hp).toBe(100 - STONE_TOMB_STAGE2_DAMAGE);
+        const gravel = createRubble.mock.calls.map(([col, row]) => `${col},${row}`).sort();
+        expect(gravel).toHaveLength(12);
+        expect(gravel).toContain('5,4');
+        expect(gravel).not.toContain('5,5');
+        expect(gravel).not.toContain('4,5');
+        expect(gravel).not.toContain('6,5');
+        expect(createOrMarkRock).toHaveBeenCalledTimes(STONE_WALL_LENGTH);
     });
 });
 
