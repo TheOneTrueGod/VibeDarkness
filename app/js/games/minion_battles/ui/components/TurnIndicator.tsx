@@ -11,6 +11,7 @@
  * On state change, the plaque "blinks" closed then opens to the new text.
  */
 
+import type { BattleNoticeActions } from './battleNotices';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Clock } from 'lucide-react';
 import SyncStatusCard from './SyncStatusCard';
@@ -67,6 +68,8 @@ export interface TurnIndicatorSideControls {
     passAction: TurnIndicatorPassAction;
     roundInfo: TurnIndicatorRoundInfo;
     endComboAction: TurnIndicatorEndComboAction;
+    /** Handlers for the notice buttons above the plaque (e.g. Continue on Interrupted). */
+    noticeActions?: BattleNoticeActions;
     /** Set while the local player is at a named pause (see {@link TurnIndicatorPauseLabel}). */
     pauseLabel?: TurnIndicatorPauseLabel | null;
 }

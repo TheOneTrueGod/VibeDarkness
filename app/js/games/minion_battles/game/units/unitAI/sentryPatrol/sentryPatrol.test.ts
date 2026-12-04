@@ -325,3 +325,54 @@ describe('sentryPatrol hostile touch', () => {
         }
     });
 });
+
+describe('sentryPatrol contact triggers while waiting', () => {
+    it('wakes a waiting Husk the tick it loses HP', () => {
+        const s = sentry('s1', 300, 300);
+        s.characterId = 'husk';
+        const hero = player('h', 900, 300);
+        const engine = engineWith([s, hero]);
+        try {
+            // As after a patrol tick that queued the wait it is now in.
+            (s.aiContext as SentryPatrolAITreeContext).lastSeenHp = s.hp;
+            lockWait(s);
+            s.takeDamage(3, hero.id, engine.eventBus);
+            engine.stepSimulationFixedTicks(1);
+            expect(state(s)).toBe('sentryPatrol_hostile');
+            expect(s.aiContext.targetUnitId).toBe(hero.id);
+            expect(s.waitMinEndTime).toBeNull();
+        } finally {
+            engine.destroy();
+        }
+    });
+
+    it('wakes a waiting Husk that is nudged, even by a one-tick nudge', () => {
+        const s = sentry('s1', 300, 300);
+        s.characterId = 'husk';
+        const hero = player('h', 900, 300);
+        const engine = engineWith([s, hero]);
+        try {
+            lockWait(s);
+            s.applyNudge({ x: 4, y: 0 }, 0.001, 0);
+            engine.stepSimulationFixedTicks(1);
+            expect(state(s)).toBe('sentryPatrol_hostile');
+            expect(s.waitMinEndTime).toBeNull();
+            expect(s.pushedSinceAiPhase).toBe(false);
+        } finally {
+            engine.destroy();
+        }
+    });
+
+    it('does not wake a nudged sentry whose triggers omit push', () => {
+        const s = sentry('s1', 300, 300);
+        const engine = engineWith([s, player('h', 900, 300)]);
+        try {
+            lockWait(s);
+            s.applyNudge({ x: 4, y: 0 }, 0.001, 0);
+            engine.stepSimulationFixedTicks(1);
+            expect(state(s)).not.toBe('sentryPatrol_hostile');
+        } finally {
+            engine.destroy();
+        }
+    });
+});

@@ -1,6 +1,6 @@
 /**
- * SentryPatrol UnitAITree - Walk a waypoint loop oblivious to the world; once disturbed (hurt, or
- * an enemy seen close by), turn hostile for good and wake nearby sentries on the same tree.
+ * SentryPatrol UnitAITree - Walk a waypoint loop oblivious to the world; once disturbed (hurt, bumped,
+ * pushed, or an enemy seen close by; see `SentryWakeTrigger`), turn hostile for good and wake nearby sentries on the same tree.
  */
 
 import type { UnitAITree } from '../types';
@@ -14,7 +14,7 @@ export {
     bumpingEnemy,
     isSleepingSentry,
     wakeSentries,
-    wakeSleepingSentryFromHostileBump,
+    wakeSleepingSentryFromContact,
     DEFAULT_SENTRY_ALERT_RADIUS_PX,
 } from './sentryPatrolAlert';
 export { DEFAULT_SENTRY_NOTICE_RANGE_PX } from './sentryPatrol_patrol';

@@ -347,6 +347,12 @@ export class Unit extends GameObject {
     knockback: KnockbackState | null = null;
 
     /**
+     * Set when a knockback or nudge is applied; cleared after each tick's AI phase. Lets AI react to being
+     * pushed even when the push (a one-tick nudge) has already ended by the time it thinks.
+     */
+    pushedSinceAiPhase = false;
+
+    /**
      * Low hover carry (lift, fast flight, fall). Omitted from checkpoints while null.
      * While set, the unit cannot walk or take orders.
      */

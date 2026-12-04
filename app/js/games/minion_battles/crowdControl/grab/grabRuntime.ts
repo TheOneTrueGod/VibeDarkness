@@ -148,6 +148,7 @@ export function completeGrab(victim: Unit, buff: GrabbedBuff, engine: EngineCont
                 knockbackAirTime: release.throw.airTime,
                 knockbackSlideTime: release.throw.slideTime,
                 knockbackSource: { unitId: buff.grabberId, abilityId: buff.sourceAbilityId },
+                iFramesWhileAirborne: release.throw.iFramesUntilLanded ?? true,
             },
             engine.eventBus,
         );

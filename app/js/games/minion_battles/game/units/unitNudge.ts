@@ -53,6 +53,7 @@ export function applyNudgeToUnit(
         nudgeDuration: durationSeconds,
         nudgeElapsed: 0,
     };
+    unit.pushedSinceAiPhase = true;
     return true;
 }
 

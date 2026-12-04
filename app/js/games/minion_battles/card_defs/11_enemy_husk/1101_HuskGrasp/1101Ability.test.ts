@@ -193,6 +193,17 @@ describe('Husk Grasp grab', () => {
         engine.destroy();
     });
 
+    it('leaves the thrown victim unhittable until it lands, then hittable again', () => {
+        const { engine, player } = grabbedPair();
+        stepUntil(engine, () => !isGrabbed(player), HUSK_GRASP_HOLD_SEC + 0.5);
+        const airTime = HUSK_GRASP_GRAB.release.throw!.airTime;
+        expect(player.knockback?.iFramesWhileAirborne).toBe(true);
+        expect(player.hasIFrames(engine.gameTime)).toBe(true);
+        stepUntil(engine, () => (player.knockback?.knockbackElapsed ?? Infinity) >= airTime, airTime + 0.2);
+        expect(player.hasIFrames(engine.gameTime)).toBe(false);
+        engine.destroy();
+    });
+
     it('beats a block: a shield raised toward the Husk is cancelled and the grab lands', () => {
         const engine = setupEngine();
         const husk = addHusk(engine);

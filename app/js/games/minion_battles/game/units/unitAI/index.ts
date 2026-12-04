@@ -72,7 +72,7 @@ export { SWARMLING_NETWORK_AI_TREE } from './swarmlingNetwork/index';
 export type { SwarmlingNetworkAITreeContext, SwarmlingNetworkNodeId } from './swarmlingNetwork/index';
 export { NETWORK_HUNT_AI_TREE } from './networkHunt/index';
 export type { NetworkHuntAITreeContext, NetworkHuntNodeId } from './networkHunt/index';
-export { SENTRY_PATROL_AI_TREE, wakeSleepingSentryFromHostileBump } from './sentryPatrol/index';
+export { SENTRY_PATROL_AI_TREE, wakeSleepingSentryFromContact } from './sentryPatrol/index';
 export type { SentryPatrolAITreeContext, SentryPatrolNodeId } from './sentryPatrol/index';
 
 /** Registry: tree ID -> tree. */

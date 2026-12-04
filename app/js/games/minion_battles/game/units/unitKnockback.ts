@@ -48,7 +48,9 @@ export function applyKnockbackToUnit(
         collideWithUnits: params.collideWithUnits,
         bounceOffTerrain: params.bounceOffTerrain,
         unitCollisionStartFraction: params.unitCollisionStartFraction,
+        ...(params.iFramesWhileAirborne ? { iFramesWhileAirborne: true } : {}),
     };
+    unit.pushedSinceAiPhase = true;
     unit.invalidateMovementPath();
     onApplied?.(unit);
     return true;

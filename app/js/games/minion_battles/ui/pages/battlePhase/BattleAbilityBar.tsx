@@ -23,6 +23,7 @@ import RowSlotAbilities from '../../components/battleUiSlots/RowSlotAbilities';
 import CornerSlotMiscControls from '../../components/battleUiSlots/CornerSlotMiscControls';
 import type { HudEffectCanvasHandle } from '../../components/HudEffectCanvas';
 import type { TurnIndicatorEndComboAction, TurnIndicatorPassAction, TurnIndicatorSideControls } from '../../components/TurnIndicator';
+import type { BattleNoticeActions } from '../../components/battleNotices';
 
 interface BattleAbilityBarProps {
     sessionRef: RefObject<BattleSession | null>;
@@ -197,12 +198,22 @@ export function useBattleAbilityBarSlots({
             ? 'End Combo: finish the current ability and stop chaining (Space)'
             : 'End Combo is available at a combo pause',
     };
+    // Continue on an ended-early notice (Interrupted, Fizzled, Defeated): Pass at the Done stop commits that timeline.
+    const continueEnabled = canUseOrderUi && atEndedEarlyDone;
+    const noticeActions: BattleNoticeActions = {
+        continue: {
+            onClick: () => sessionRef.current?.getInteractionManager()?.handleWait(),
+            disabled: !continueEnabled,
+            title: continueEnabled ? 'Continue: commit this timeline (Space)' : 'Nothing to continue',
+        },
+    };
     // Combo pause plane: the plaque names the decision the game is waiting on.
     const atComboPause = endComboEnabled && isComboWindowTagFilter(pausedAbility?.conditionalCancelTagFilter);
     const sideControls: TurnIndicatorSideControls = {
         passAction,
         roundInfo: { roundNumber, progress: roundProgress, isPaused },
         endComboAction,
+        noticeActions,
         pauseLabel: atComboPause
             ? { text: 'Combo', title: 'Combo: pick a Combo ability to chain, or End Combo to finish (Space)' }
             : null,

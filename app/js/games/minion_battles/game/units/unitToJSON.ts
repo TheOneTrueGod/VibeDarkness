@@ -125,6 +125,7 @@ export function serializeUnit(unit: Unit, currentGameTick: number): Record<strin
         ...(unit.darknessStrikeElapsed != null ? { darknessStrikeElapsed: unit.darknessStrikeElapsed } : {}),
         ...ccArmourStateToJSON(unit),
         wallStuckTime: unit.wallStuckTime,
+        ...(unit.pushedSinceAiPhase ? { pushedSinceAiPhase: true } : {}),
         knockback: unit.knockback ? {
             knockbackVector: { ...unit.knockback.knockbackVector },
             knockbackAirTime: unit.knockback.knockbackAirTime,
@@ -134,6 +135,7 @@ export function serializeUnit(unit: Unit, currentGameTick: number): Record<strin
             ...(unit.knockback.passThroughTerrain ? { passThroughTerrain: true } : {}),
             ...(unit.knockback.collideWithUnits ? { collideWithUnits: true } : {}),
             ...(unit.knockback.bounceOffTerrain ? { bounceOffTerrain: true } : {}),
+            ...(unit.knockback.iFramesWhileAirborne ? { iFramesWhileAirborne: true } : {}),
             ...(unit.knockback.unitCollisionStartFraction != null && unit.knockback.unitCollisionStartFraction > 0
                 ? { unitCollisionStartFraction: unit.knockback.unitCollisionStartFraction }
                 : {}),

@@ -6,30 +6,53 @@
  * BATTLE_NOTICE_PRESETS rather than new UI.
  */
 
+/** A button a notice can carry. The handler for each id is supplied by the battle page (see BattleNoticeSlot). */
+export type BattleNoticeActionId = 'continue';
+
+/** Button text per action id. */
+export const BATTLE_NOTICE_ACTION_LABELS: Record<BattleNoticeActionId, string> = {
+    continue: 'Continue',
+};
+
+/** Handler and state for one notice action button. */
+export interface BattleNoticeAction {
+    onClick: () => void;
+    /** Shown disabled (e.g. the notice lingers after the decision it was for has passed). */
+    disabled: boolean;
+    title: string;
+}
+
+export type BattleNoticeActions = Partial<Record<BattleNoticeActionId, BattleNoticeAction>>;
+
 export interface BattleNotice {
     id: string;
     title: string;
     detail?: string;
     /** Minimum time the notice stays visible after `show`, even if released sooner. */
     minVisibleMs: number;
+    /** Button along the bottom of the notice; shown only when the page supplies a handler for it. */
+    action?: BattleNoticeActionId;
 }
 
 export const DEFAULT_BATTLE_NOTICE_MIN_VISIBLE_MS = 1500;
 
-/** Reusable notice presets (data only). */
+/** Reusable notice presets (data only). The ended-early notices carry Continue, which commits the timeline. */
 export const BATTLE_NOTICE_PRESETS = {
     cast_interrupted: {
         id: 'cast_interrupted',
+        action: 'continue',
         title: 'Interrupted',
         minVisibleMs: DEFAULT_BATTLE_NOTICE_MIN_VISIBLE_MS,
     },
     cast_fizzled: {
         id: 'cast_fizzled',
+        action: 'continue',
         title: 'Fizzled',
         minVisibleMs: DEFAULT_BATTLE_NOTICE_MIN_VISIBLE_MS,
     },
     caster_defeated: {
         id: 'caster_defeated',
+        action: 'continue',
         title: 'Defeated',
         minVisibleMs: DEFAULT_BATTLE_NOTICE_MIN_VISIBLE_MS,
     },

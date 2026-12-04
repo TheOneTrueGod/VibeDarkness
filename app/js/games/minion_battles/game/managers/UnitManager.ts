@@ -11,7 +11,7 @@ import { clampHitAtPhaseThreshold, evaluateUnitPhases } from '../units/component
 import { areAllies } from '../teams';
 import type { EngineContext } from '../EngineContext';
 import type { EventBus } from '../EventBus';
-import { runUnitAI, getUnitAITree, wakeSleepingSentryFromHostileBump } from '../units/unitAI';
+import { runUnitAI, getUnitAITree, wakeSleepingSentryFromContact } from '../units/unitAI';
 import { isUnitHeldByCast } from '../units/castHold';
 import { isUnitLingering } from '../units/ephemeralExpiry';
 import { tickSpawnAnimation } from '../units/spawnAnimation';
@@ -421,14 +421,14 @@ export class UnitManager {
         // Phase 3: AI decisions (all positions settled). Once per tick; frozen units do not think, and
         // neither do units another unit's cast is holding (e.g. a pet pinned by its owner's Spirit Storm), nor
         // lingering units (past their ephemeral time, only finishing a cast; see `units/ephemeralExpiry.ts`).
-        // A sleeping sentry's hostile crowd-spacing touch is handled even during a wait: the resolver
-        // pushes the bodies apart the same tick, so the contact is gone before the wait ends.
+        // A sleeping sentry's contact disturbances (hurt, hostile crowd-spacing touch, pushed) are handled even
+        // during a wait: the touch and a one-tick nudge are gone by the next tick, and a wait can last a round.
         tickPerformanceTracker.measure([PERF_UNITS_AI], () => {
             for (const unit of this.units) {
                 if (!unit.active || unit.localFrozen || unit.isPlayerControlled() || !unit.isAlive() || unit.isSpawning()) continue;
                 if (isUnitHeldByCast(unit, this.units)) continue;
                 if (isUnitLingering(unit, engine.gameTime)) continue;
-                if (!unit.canAct() && wakeSleepingSentryFromHostileBump(unit, aiContext)) {
+                if (!unit.canAct() && wakeSleepingSentryFromContact(unit, aiContext)) {
                     clearWaitLockout(unit);
                 }
                 if (!unit.canAct()) continue;
@@ -436,6 +436,7 @@ export class UnitManager {
                 if (tree) runUnitAI(unit, tree, aiContext);
                 unit.pendingInterrupts.clear();
             }
+            for (const unit of this.units) unit.pushedSinceAiPhase = false;
         });
         // Phase 3b: resolve deferred ninjutsu attack grants — units that registered requests in Phase 3
         // have their orders queued here, ordered by ability priority with ties broken randomly.

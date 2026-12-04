@@ -105,6 +105,11 @@ export interface KnockbackState {
      * activates. Terrain collision is unaffected. Omitted or 0 = check from first tick.
      */
     unitCollisionStartFraction?: number;
+    /**
+     * When true, the unit has combat iFrames while airborne (until the air phase ends and it lands);
+     * the slide after landing is hittable again. Used by grab release throws.
+     */
+    iFramesWhileAirborne?: boolean;
 }
 
 /** Parameters for applying knockback to a unit. */
@@ -124,6 +129,11 @@ export interface ApplyKnockbackParams {
      * activates. Terrain collision is unaffected. Omitted or 0 = check from first tick.
      */
     unitCollisionStartFraction?: number;
+    /**
+     * When true, the unit has combat iFrames while airborne (until the air phase ends and it lands);
+     * the slide after landing is hittable again. Used by grab release throws.
+     */
+    iFramesWhileAirborne?: boolean;
 }
 
 /** Non-interrupting nudge state on a unit. Serializable. */

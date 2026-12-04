@@ -62,6 +62,7 @@ export function getUnitEffectiveSpeed(unit: Unit, gameTime: number): number {
  * When true, projectiles should not deal damage to this unit.
  */
 export function unitHasIFrames(unit: Unit, gameTime: number): boolean {
+    if (isAirborneWithIFrames(unit)) return true;
     for (const active of unit.activeAbilities) {
         const ability = getAbility(active.abilityId);
         if (!ability) continue;
@@ -80,6 +81,12 @@ export function unitHasIFrames(unit: Unit, gameTime: number): boolean {
         }
     }
     return false;
+}
+
+/** True while a knockback flagged `iFramesWhileAirborne` is still in its air phase (the unit has not landed). */
+export function isAirborneWithIFrames(unit: Unit): boolean {
+    const k = unit.knockback;
+    return !!k?.iFramesWhileAirborne && k.knockbackElapsed < k.knockbackAirTime;
 }
 
 /** True while the unit is executing a timing interval tagged 'juggernaut' (immune to CC interruption). */

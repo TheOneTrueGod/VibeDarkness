@@ -165,6 +165,7 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
             ...(kb.passThroughTerrain ? { passThroughTerrain: true } : {}),
             ...(kb.collideWithUnits ? { collideWithUnits: true } : {}),
             ...(kb.bounceOffTerrain ? { bounceOffTerrain: true } : {}),
+            ...(kb.iFramesWhileAirborne ? { iFramesWhileAirborne: true } : {}),
             ...(typeof kb.unitCollisionStartFraction === 'number' && kb.unitCollisionStartFraction > 0
                 ? { unitCollisionStartFraction: kb.unitCollisionStartFraction }
                 : {}),
@@ -180,6 +181,7 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
         };
     }
     unit.wallStuckTime = typeof data.wallStuckTime === 'number' ? data.wallStuckTime : 0;
+    unit.pushedSinceAiPhase = data.pushedSinceAiPhase === true;
     unit.activeAbilities = ((data.activeAbilities as ActiveAbility[]) ?? []).map((a) => ({
         ...a,
         targets: a.targets.map((t) => ({ ...t })),

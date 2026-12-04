@@ -11,8 +11,12 @@ import type { UnitAIContextBase } from '../contextBase';
  * - `bump`: an enemy physically pressed against it (crowd-spacing contact). The resolver pushes
  *   the bodies apart the same tick, so the contact is only visible then — including while the
  *   sentry is waiting and would otherwise not think.
+ * - `push`: it was knocked back or nudged (`Unit.pushedSinceAiPhase`). Blames the knockback's source when it
+ *   is an enemy, else the nearest enemy.
+ *
+ * `hurt`, `bump` and `push` are contact triggers: they wake a sentry the same tick even while it waits.
  */
-export type SentryWakeTrigger = 'hurt' | 'sight' | 'bump';
+export type SentryWakeTrigger = 'hurt' | 'sight' | 'bump' | 'push';
 
 /** Used when neither the spawn config nor the unit def names its wake triggers. */
 export const DEFAULT_SENTRY_WAKE_ON: readonly SentryWakeTrigger[] = ['hurt', 'sight'];

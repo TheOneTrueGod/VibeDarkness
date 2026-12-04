@@ -47,6 +47,11 @@ export interface GrabThrowDef {
     slideTime: number;
     /** `'random'`: a random direction from the engine RNG (deterministic). */
     direction: 'random';
+    /**
+     * When true (default), the thrown unit has combat iFrames until it lands (end of `airTime`), so other
+     * attacks cannot follow up on the throw. Set false to leave it hittable in the air.
+     */
+    iFramesUntilLanded?: boolean;
 }
 
 /** A world-time tempo debuff applied when a hold completes. */

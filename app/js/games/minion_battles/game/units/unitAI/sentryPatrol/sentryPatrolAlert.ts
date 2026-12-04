@@ -7,7 +7,7 @@ import type { Unit } from '../../Unit';
 import type { AIContext } from '../types';
 import { distance, findEnemies } from '../utils';
 import { getSentryWakeOn } from '../../unit_defs/unitDef';
-import { DEFAULT_SENTRY_WAKE_ON, type SentryPatrolAITreeContext } from './context';
+import { DEFAULT_SENTRY_WAKE_ON, type SentryPatrolAITreeContext, type SentryWakeTrigger } from './context';
 import { spawnSentryAlertCue } from './sentryAlertCue';
 
 /** Default px radius within which a disturbed sentry wakes its fellows. The alert howl expands to this. */
@@ -26,8 +26,7 @@ export function isSleepingSentry(unit: Unit): boolean {
  * next tick.
  */
 export function bumpingEnemy(unit: Unit, context: AIContext): Unit | undefined {
-    const ctx = unit.aiContext as Partial<SentryPatrolAITreeContext>;
-    const wakeOn = ctx.wakeOn ?? getSentryWakeOn(unit.characterId) ?? DEFAULT_SENTRY_WAKE_ON;
+    const wakeOn = sentryWakeTriggers(unit);
     if (!wakeOn.includes('bump')) return undefined;
     const bumpedIds = context.getBumpedUnitIds?.(unit.id);
     if (!bumpedIds || bumpedIds.length === 0) return undefined;
@@ -45,16 +44,58 @@ export function bumpingEnemy(unit: Unit, context: AIContext): Unit | undefined {
     return best;
 }
 
+/** The enemy closest to `unit`, or undefined when there are none. */
+export function nearestEnemy(unit: Unit, enemies: Unit[]): Unit | undefined {
+    let best: Unit | undefined;
+    let bestDist = Infinity;
+    for (const e of enemies) {
+        const d = distance(unit.x, unit.y, e.x, e.y);
+        if (d < bestDist) {
+            best = e;
+            bestDist = d;
+        }
+    }
+    return best;
+}
+
+/** The sentry's wake triggers: the spawn's `wakeOn`, else the unit def's `sentryWakeOn`, else the default. */
+export function sentryWakeTriggers(unit: Unit): readonly SentryWakeTrigger[] {
+    const ctx = unit.aiContext as Partial<SentryPatrolAITreeContext>;
+    return ctx.wakeOn ?? getSentryWakeOn(unit.characterId) ?? DEFAULT_SENTRY_WAKE_ON;
+}
+
 /**
- * Wake a sleeping sentry from a hostile crowd-spacing touch. Returns true when it woke.
- * Callers that skip AI while the unit cannot act (a wait lockout) use this so the one-tick
- * contact is not lost when the bodies are pushed apart.
+ * The contact disturbance (`hurt`, `bump`, `push`) this tick: the enemy to blame, `null` when disturbed but
+ * no enemy is left to blame, or `undefined` when undisturbed. Records the HP it saw for the next `hurt` check.
  */
-export function wakeSleepingSentryFromHostileBump(unit: Unit, context: AIContext): boolean {
-    if (!isSleepingSentry(unit)) return false;
+export function findContactDisturbance(unit: Unit, context: AIContext): Unit | null | undefined {
+    const ctx = unit.aiContext as SentryPatrolAITreeContext;
+    const wakeOn = sentryWakeTriggers(unit);
+    const wasHurt = ctx.lastSeenHp !== undefined && unit.hp < ctx.lastSeenHp;
+    ctx.lastSeenHp = unit.hp;
+    const enemies = findEnemies(unit, context.getUnits());
+    if (wasHurt && wakeOn.includes('hurt')) return nearestEnemy(unit, enemies) ?? null;
+
     const bumper = bumpingEnemy(unit, context);
-    if (!bumper) return false;
-    wakeSentries(unit, bumper.id, context);
+    if (bumper) return bumper;
+
+    if (unit.pushedSinceAiPhase && wakeOn.includes('push')) {
+        const sourceId = unit.knockback?.knockbackSource.unitId;
+        return enemies.find((e) => e.id === sourceId) ?? nearestEnemy(unit, enemies) ?? null;
+    }
+    return undefined;
+}
+
+/**
+ * Wake a sleeping sentry from a contact disturbance (hurt, hostile crowd-spacing touch, pushed). Returns true
+ * when it woke. Callers that skip AI while the unit cannot act (a wait lockout, a knockback) use this so the
+ * one-tick contact is not lost and a hit is answered at once rather than when the wait ends.
+ */
+export function wakeSleepingSentryFromContact(unit: Unit, context: AIContext): boolean {
+    if (!isSleepingSentry(unit)) return false;
+    const disturbance = findContactDisturbance(unit, context);
+    if (disturbance === undefined) return false;
+    wakeSentries(unit, disturbance?.id, context);
     return true;
 }
 
