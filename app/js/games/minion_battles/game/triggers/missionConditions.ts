@@ -9,11 +9,28 @@ import type { VictoryCondition } from '../../storylines/types';
 import { isTileInNearPositionArea } from '../../storylines/nearPositionArea';
 import { getBattleVariable } from '../battleVariables';
 import type { TriggerCondition } from './triggerTypes';
+import type { SpecialTile } from '../specialTiles/SpecialTile';
 
 export type MissionConditionContext = Pick<
     EngineContext,
     'units' | 'terrainManager' | 'roundNumber' | 'isObjectiveCompleted' | 'battleVariables'
->;
+> &
+    Partial<Pick<EngineContext, 'specialTiles'>>;
+
+/** Standing special tiles of `defId`, and how many of them are awake (not dormant). */
+export function countActiveSpecialTiles(
+    tiles: readonly SpecialTile[] | undefined,
+    defId: string,
+): { active: number; total: number } {
+    let active = 0;
+    let total = 0;
+    for (const tile of tiles ?? []) {
+        if (tile.defId !== defId || tile.hp <= 0) continue;
+        total++;
+        if (!tile.dormant) active++;
+    }
+    return { active, total };
+}
 
 export function evaluateVictoryCondition(ctx: MissionConditionContext, cond: VictoryCondition): boolean {
     if (cond.type === 'eliminateAllEnemies') {
@@ -37,6 +54,13 @@ export function evaluateVictoryCondition(ctx: MissionConditionContext, cond: Vic
             (u) => u.isAlive() && u.characterId === cond.unitCharacterId,
         );
         return !hasTargetAlive;
+    }
+    if (cond.type === 'noLivingUnitWithTag') {
+        return !ctx.units.some((u) => u.isAlive() && u.tags.includes(cond.tag));
+    }
+    if (cond.type === 'allSpecialTilesActive') {
+        const { active, total } = countActiveSpecialTiles(ctx.specialTiles, cond.defId);
+        return total > 0 && active === total;
     }
     if (cond.type === 'atLeastRound') {
         return ctx.roundNumber >= cond.round;

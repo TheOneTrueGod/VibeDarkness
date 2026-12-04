@@ -180,6 +180,7 @@ import { TIME_DILATION_SCENARIOS } from './general/timeDilation';
 import { HUNGER_SCENARIOS } from './general/hunger';
 import { BRICK_TERRAIN_SCENARIOS } from './general/brickTerrain';
 import { GARDEN_HEART_SCENARIOS } from './general/gardenHeart';
+import { GARDEN_NODES_STANDALONE_SCENARIOS } from './general/gardenNodesStandalone';
 import { TILE_DARKNESS_SCENARIOS } from './general/tileDarknessScenario';
 
 export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
@@ -345,6 +346,7 @@ export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     ...HUNGER_SCENARIOS,
     ...BRICK_TERRAIN_SCENARIOS,
     ...GARDEN_HEART_SCENARIOS,
+    ...GARDEN_NODES_STANDALONE_SCENARIOS,
     ...TILE_DARKNESS_SCENARIOS,
 ];
 
@@ -412,6 +414,7 @@ const GENERAL_GROUP_ORDER: { slug: string; section: string }[] = [
     { slug: 'hunger', section: 'Hunger' },
     { slug: 'terrain', section: 'Terrain' },
     { slug: 'garden-heart', section: 'Garden Heart' },
+    { slug: 'garden-nodes', section: 'Garden Nodes' },
 ];
 
 export interface GeneralTestSidebarGroup {

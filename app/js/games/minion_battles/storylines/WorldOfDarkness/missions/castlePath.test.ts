@@ -70,13 +70,12 @@ registerWorldOfDarknessSegments();
 
 type Cell = { col: number; row: number };
 
-/** Walking missions: from the entry to the exit. */
+/** Walking missions: from the entry to the exit. (The Overgrown Garden has no exit: see `019_overgrown_garden.test.ts`.) */
 const WALKS: { mission: CastleMission; script: { objectives: { reach_exit: string } } }[] = [
     { mission: CASTLE_CROSSROADS, script: chapter3Scripts.castle_crossroads },
     { mission: GREAT_HALL, script: chapter3Scripts.great_hall },
     { mission: TRAINING_GROUNDS, script: chapter3Scripts.training_grounds },
     { mission: KENNELS_AND_RANGE, script: chapter3Scripts.kennels_and_range },
-    { mission: OVERGROWN_GARDEN, script: chapter3Scripts.overgrown_garden },
     { mission: CHAPEL_WING, script: chapter3Scripts.chapel_wing },
     { mission: EAST_WALL_WALK, script: chapter3Scripts.east_wall_walk },
     { mission: BARRACKS_WING, script: chapter3Scripts.barracks_wing },

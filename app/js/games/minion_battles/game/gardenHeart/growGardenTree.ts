@@ -1,6 +1,8 @@
 /**
  * Growing and dismissing a Garden Heart tree. `growGardenTree` turns a phase's layout table (`gardenTreeLayouts.ts`)
  * into linked, tethered units around the Heart; `dismissGardenTree` kills a whole tree so its Stems become Briar.
+ * `growGroundedGardenTree` grows any layout from a fixed ground point instead (no Heart): its parentless nodes are
+ * tethered to the ground (`anchorNodeToGround`), so nodes and chains can stand alone as ordinary enemies.
  * The mission wires them to the phase burrow (`gardenDismissTree` at the sink stage, `gardenGrowTree` at the rise
  * stage; see `gardenHeartRegistrations.ts`), but both are plain functions a mission or test can call directly.
  *
@@ -13,9 +15,17 @@ import type { TeamId } from '../teams';
 import { getEnemyHealthMultiplier } from '../../constants/enemyConstants';
 import { getDefaultHp, getUnitDefEntry } from '../units/unit_defs/unitDef';
 import { spawnNodeChild } from '../units/components/nodeTreeSpawn';
-import { getNodeChildIds, getNodeLayoutKey, markNodeDismissed, peekNodeTreeState, setNodeLayoutKey } from '../units/components/nodeTree';
+import {
+    anchorNodeToGround,
+    getNodeChildIds,
+    getNodeLayoutKey,
+    markNodeDismissed,
+    peekNodeTreeState,
+    setNodeLayoutKey,
+    type GroundStemDeath,
+} from '../units/components/nodeTree';
 import type { SpawnDefinition } from '../units/spawning/spawnDefinition';
-import type { SpawnUnitContext } from '../units/spawning/spawnUnit';
+import { spawnUnit, type SpawnUnitContext } from '../units/spawning/spawnUnit';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { GARDEN_GROWTH_PHASE_VARIABLE, STEM_LEASH_PX } from '../../card_defs/16_enemy_garden_heart/gardenHeartConstants';
 import { setBattleVariable } from '../battleVariables';
@@ -63,6 +73,34 @@ function buildNodeSpawn(
         hp,
         placement: { kind: 'fixedWorld', x: at.x, y: at.y },
     };
+}
+
+/**
+ * Spawn one node of a layout: stand it where its spec says from `from` (turned by `turnDeg`, nudged to passable
+ * ground), give it the usual Stem leash, then link it under `parent`, or tether it to the ground at `from` when
+ * `parent` is null and `groundStemDeath` is given. Tags it with its layout key.
+ */
+function spawnLayoutNode(
+    ctx: GardenGrowContext,
+    spec: GardenNodeSpec,
+    teamId: TeamId,
+    from: { x: number; y: number },
+    turnDeg: number,
+    link: { parent: Unit } | { groundStemDeath: GroundStemDeath },
+): Unit | undefined {
+    const wanted = nodeWantedPoint(from, { angleDeg: spec.angleDeg + turnDeg, distancePx: spec.distancePx });
+    const at = nearestPassablePoint(ctx.terrainManager, wanted.x, wanted.y);
+    const def = buildNodeSpawn(spec, teamId, ctx.enemyScalingPlayerCount, at);
+    const tetherMaxLength = Math.max(STEM_LEASH_PX, Math.hypot(at.x - from.x, at.y - from.y) + CELL_SIZE);
+    let unit: Unit | undefined;
+    if ('parent' in link) {
+        unit = spawnNodeChild(ctx, link.parent, def, { tetherMaxLength });
+    } else {
+        unit = spawnUnit(ctx, def, 'abilitySpawn')[0];
+        if (unit) anchorNodeToGround(unit, from, { tetherMaxLength, stemDeath: link.groundStemDeath });
+    }
+    if (unit) setNodeLayoutKey(unit, spec.key);
+    return unit;
 }
 
 export interface GrowGardenTreeOptions {
@@ -142,17 +180,46 @@ export function growGardenTree(
             if (options.onlyMissing) continue; // its parent is missing too and was not grown (limit): wait for it
             throw new Error(`growGardenTree: node "${spec.key}" names parent "${spec.parent}" that is not earlier in the table`);
         }
-        const anchor = spec.parent === null ? origin : { x: parent.x, y: parent.y };
-        const wanted = nodeWantedPoint(anchor, { angleDeg: spec.angleDeg + turnDeg, distancePx: spec.distancePx });
-        const at = nearestPassablePoint(ctx.terrainManager, wanted.x, wanted.y);
-        const unit = spawnNodeChild(ctx, parent, buildNodeSpawn(spec, heart.teamId, ctx.enemyScalingPlayerCount, at), {
-            tetherMaxLength: Math.max(STEM_LEASH_PX, Math.hypot(at.x - anchor.x, at.y - anchor.y) + CELL_SIZE),
-        });
+        const unit = spawnLayoutNode(ctx, spec, heart.teamId, spec.parent === null ? origin : { x: parent.x, y: parent.y }, turnDeg, { parent });
         if (unit) {
-            setNodeLayoutKey(unit, spec.key);
             grown.set(spec.key, unit);
             if (byKey !== grown) byKey.set(spec.key, unit);
         }
+    }
+    return grown;
+}
+
+export interface GrowGroundedGardenTreeOptions {
+    /** Team of every node. Default 'enemy'. */
+    teamId?: TeamId;
+    /** How the top node's Stem breaks when it dies. Default 'wither'. */
+    stemDeath?: GroundStemDeath;
+    /** Turn the layout so 0 degrees points from the anchor at this spot. */
+    faceToward?: { x: number; y: number };
+}
+
+/**
+ * Grow `layout` from a ground point: specs with `parent: null` are anchored to `anchor` (`anchorNodeToGround`), the rest
+ * link to their parent as in the Heart's tree. A top node with `distancePx: 0` stands on its anchor. Never sets the
+ * growth-phase battle variable. Returns the units by layout key.
+ */
+export function growGroundedGardenTree(
+    ctx: GardenGrowContext,
+    anchor: { x: number; y: number },
+    layout: readonly GardenNodeSpec[],
+    options: GrowGroundedGardenTreeOptions = {},
+): Map<string, Unit> {
+    const grown = new Map<string, Unit>();
+    const teamId = options.teamId ?? 'enemy';
+    const turnDeg = treeFacingTurnDeg(anchor, options.faceToward);
+    for (const spec of layout) {
+        const parent = spec.parent === null ? null : grown.get(spec.parent);
+        if (parent === undefined) {
+            throw new Error(`growGroundedGardenTree: node "${spec.key}" names parent "${spec.parent}" that is not earlier in the layout`);
+        }
+        const link = parent ? { parent } : { groundStemDeath: options.stemDeath ?? 'wither' };
+        const unit = spawnLayoutNode(ctx, spec, teamId, parent ? { x: parent.x, y: parent.y } : anchor, turnDeg, link);
+        if (unit) grown.set(spec.key, unit);
     }
     return grown;
 }

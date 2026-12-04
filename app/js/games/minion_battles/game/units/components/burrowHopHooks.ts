@@ -17,7 +17,7 @@ import {
 } from './burrowHop';
 import { advanceBurrow, beginBurrow } from './phaseBurrow';
 import { peekPhaseState } from './phaseComponent';
-import { hasLeashSlack, peekNodeTreeState } from './nodeTree';
+import { hasLeashSlack, nodeTreeTopPoint, peekNodeTreeState } from './nodeTree';
 import { areEnemies } from '../../teams';
 import { distanceToSegment } from '../../tethers/tether';
 import { UnitTag, addUnitTag, hasUnitTag, removeUnitTag } from '../unitTag';
@@ -38,24 +38,13 @@ export function registerHopPointRule(id: string, rule: HopPointRule): () => void
     };
 }
 
-/** The top of the unit's node tree (itself when it has no living parent). */
-function nodeTreeRoot(unit: Unit, engine: Pick<EngineContext, 'getUnit'>): Unit {
-    let node = unit;
-    for (let guard = 0; guard < 64; guard++) {
-        const parentId = peekNodeTreeState(node)?.parentId;
-        const parent = parentId ? engine.getUnit(parentId) : undefined;
-        if (!parent?.isAlive()) return node;
-        node = parent;
-    }
-    return node;
-}
-
 /**
- * Get between the tree's root and the party: the point closest to the line from the root (e.g. the Garden Heart) to
- * the party member nearest it. With no party, the first point. First in list wins a tie.
+ * Get between the tree's root and the party: the point closest to the line from the root (e.g. the Garden Heart, or
+ * the ground anchor of a grounded tree: `nodeTreeTopPoint`) to the party member nearest it. With no party, the first
+ * point. First in list wins a tie.
  */
 registerHopPointRule(BETWEEN_ROOT_AND_PARTY_RULE, (candidates, unit, engine) => {
-    const root = nodeTreeRoot(unit, engine);
+    const root = nodeTreeTopPoint(unit, (id) => engine.getUnit(id));
     let target: Unit | undefined;
     let targetDist = Infinity;
     for (const u of engine.units) {
@@ -90,10 +79,14 @@ function scheduleNextHop(state: BurrowHopState, options: BurrowHopOptions, gameT
     state.nextHopAtGameTime = gameTime + rollHopInterval(options, rng);
 }
 
-/** True when standing at (x, y) keeps every tether this unit is part of within its leash. */
+/** True when standing at (x, y) keeps every tether this unit is part of (a ground anchor's too) within its leash. */
 export function hopKeepsTethers(unit: Unit, x: number, y: number, engine: Pick<EngineContext, 'getUnit'>): boolean {
     const tree = peekNodeTreeState(unit);
     if (!tree) return true;
+    const anchor = tree.parentId === null ? tree.groundAnchor : null;
+    if (anchor && tree.tetherMaxLength !== null && Math.hypot(anchor.x - x, anchor.y - y) > tree.tetherMaxLength) {
+        return false;
+    }
     if (tree.parentId !== null && tree.tetherMaxLength !== null) {
         const parent = engine.getUnit(tree.parentId);
         if (parent?.isAlive() && Math.hypot(parent.x - x, parent.y - y) > tree.tetherMaxLength) return false;
@@ -116,7 +109,8 @@ const RECONNECT_LEASH_SHARE = 0.85;
  * Normally the points are `minDistancePx`-`maxDistancePx` from the unit and must keep every Stem within its leash.
  * A unit whose own Stem has slack (its parent burrowed away from it, `hasLeashSlack`) RECONNECTS instead: the points
  * are around its parent, within its normal leash, however far that is from the unit, and its own children are not
- * checked (their Stems take up slack while it burrows).
+ * checked (their Stems take up slack while it burrows). Reconnecting needs a living parent UNIT: a grounded node never
+ * has slack (its anchor never moves).
  */
 export function chooseHopPoint(
     unit: Unit,

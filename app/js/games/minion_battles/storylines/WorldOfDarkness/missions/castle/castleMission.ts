@@ -14,6 +14,8 @@
  *   opening enemies at the rooms' `enemySpawn` POIs;
  * - dormant wall crystals spread along the walls (`CASTLE_WALL_CRYSTAL_SPOTS`, placed from the
  *   composed terrain at battle start; heroes wake them by standing near);
+ * - grounded Garden node trees (`groundedNodeTrees`): Thornspitters, Pod Mortars and the like rooted in the ground
+ *   at POIs and grown at battle start, as ordinary enemies for tag-based objectives (no Garden Heart);
  * - full darkness, and the Mission Map position (the centre of the rooms, or `mapNode`; none for
  *   `mapNode: null`, as quest missions use).
  *
@@ -36,6 +38,9 @@ import type {
 } from '../../../types';
 import type { PostMissionStoryDef, PreMissionStoryDef } from '../../../storyTypes';
 import type { TriggerDef } from '../../../../game/triggers/triggerTypes';
+import { growGroundedGardenTree, type GardenGrowContext } from '../../../../game/gardenHeart/growGardenTree';
+import type { GardenNodeSpec } from '../../../../game/gardenHeart/gardenTreeLayouts';
+import type { GroundStemDeath } from '../../../../game/units/components/nodeTree';
 import type { MapSegmentPOI } from '../../../../terrain/segmentSchema';
 import { CELL_SIZE, type TerrainGrid } from '../../../../terrain/TerrainGrid';
 import { DarknessLevel } from '../../../../game/darknessLevels';
@@ -80,6 +85,15 @@ export type CastleBossSpec =
     /** Any other boss: `setup` gets the mission-global cell of `poi` (e.g. `courtMagicianBossSetup`). */
     | { kind: 'custom'; poi: CastlePoiRef; setup: (centre: GridCell) => CastleBossSetup };
 
+/** A tree of Garden nodes tethered to the ground at a castle cell. */
+export interface CastleGroundedNodeTreeSpec {
+    /** Where the tree is rooted (segment-local POI ref with `room`, like every other castle cell). */
+    at: CastlePoiRef;
+    /** The tree, as in the Garden Heart's layouts; `parent: null` nodes are tethered to the ground at `at`. */
+    layout: readonly GardenNodeSpec[];
+    stemDeath?: GroundStemDeath;
+}
+
 export interface CastleMissionConfig {
     id: string;
     name: string;
@@ -96,6 +110,8 @@ export interface CastleMissionConfig {
     objectives?: readonly CastleObjectiveSpec[];
     spawnPreset: CastleSpawnPresetId;
     boss?: CastleBossSpec;
+    /** Garden nodes rooted in the ground, grown at battle start (`growGroundedGardenTree`). */
+    groundedNodeTrees?: readonly CastleGroundedNodeTreeSpec[];
     /**
      * World-grid tile (fractions allowed) for the Mission Map node. Default: centre of the rooms.
      * `null`: no node on the campaign map (quest-only missions, played through a quest bank).
@@ -276,6 +292,8 @@ export class CastleMission extends BaseMissionDef {
     readonly exitCell: GridCell | null;
     readonly bossCell: GridCell | null;
     private readonly bossSetup: CastleBossSetup | null;
+    /** Grounded node trees with their mission-global root cells. */
+    private readonly groundedTrees: readonly { cell: GridCell; spec: CastleGroundedNodeTreeSpec }[];
     /** Special tiles from the config; wall crystals are added to these at battle start. */
     private readonly configSpecialTiles: readonly SpecialTilePlacement[];
     private readonly wallCrystalSpots: Omit<WallLightSpotOptions, 'existingLights'> | null;
@@ -314,6 +332,10 @@ export class CastleMission extends BaseMissionDef {
         this.exitCell = config.exit ? castlePoiCell(this.rooms, config.exit) : null;
         this.bossCell = config.boss ? castlePoiCell(this.rooms, config.boss.poi) : null;
         this.bossSetup = this.resolveBoss(config.boss);
+        this.groundedTrees = (config.groundedNodeTrees ?? []).map((spec) => ({
+            cell: castlePoiCell(this.rooms, spec.at),
+            spec,
+        }));
         this.missionType = this.bossSetup ? 'boss' : 'battle';
 
         const objectives: BattleObjectiveDef[] = [];
@@ -348,6 +370,18 @@ export class CastleMission extends BaseMissionDef {
         return boss.setup(this.bossCell);
     }
 
+    /** Grows the grounded node trees at their cells, turned to face the party's entry. */
+    private growGroundedTrees(engine: GameEngine): void {
+        if (this.groundedTrees.length === 0) return;
+        const faceToward = cellCentre(this.entryCell);
+        for (const { cell, spec } of this.groundedTrees) {
+            growGroundedGardenTree(engine as unknown as GardenGrowContext, cellCentre(cell), spec.layout, {
+                stemDeath: spec.stemDeath,
+                faceToward,
+            });
+        }
+    }
+
     override initializeGameState(engine: GameEngine, params: InitializeGameStateParams): void {
         const grid = params.terrainManager?.grid ?? this.createTerrain();
         this.playerSpawnPoints = openCellsNear(grid, this.entryCell, CASTLE_PARTY_SPAWN_COUNT, PARTY_BLOCK_OFFSETS);
@@ -364,6 +398,7 @@ export class CastleMission extends BaseMissionDef {
             ...castleOpeningEnemies(this.spawnPreset, spawnCells, this.entryCell),
         ]);
         super.initializeGameState(engine, params);
+        this.growGroundedTrees(engine);
         this.bossSetup?.onMissionStart?.(engine);
     }
 }

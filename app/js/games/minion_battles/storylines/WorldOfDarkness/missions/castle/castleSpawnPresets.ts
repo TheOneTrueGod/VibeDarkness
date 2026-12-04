@@ -61,17 +61,25 @@ export const ROAD_WAVE_WOLVES = 1;
 export const ROAD_WAVE_SWARMLINGS = 1;
 export const ROAD_WAVE_SLIMES = 1;
 
-/** The Lonely Castle's per-round darkness wave: a wolf stack, a lone swarmling and a slime. */
-export function roadDarknessWave(): SpawnWaveEntry[] {
+/**
+ * The Lonely Castle's per-round darkness wave: a wolf stack, a swarmling and a slime. The swarmling is a lone unit
+ * unless `swarmlingStackSize` (> 1) makes it a stack.
+ */
+export function roadDarknessWave(opts: { swarmlingStackSize?: number } = {}): SpawnWaveEntry[] {
     return [
         darknessSpawn(ENEMY_DARK_WOLF, ROAD_WAVE_WOLVES, { stackSize: WOLF_STACK_SIZE }),
-        darknessSpawn(ENEMY_SWARMLING, ROAD_WAVE_SWARMLINGS),
+        darknessSpawn(ENEMY_SWARMLING, ROAD_WAVE_SWARMLINGS, { stackSize: opts.swarmlingStackSize }),
         darknessSpawn(SLIME, ROAD_WAVE_SLIMES),
     ];
 }
 
 // --- Presets -------------------------------------------------------------
-export type CastleSpawnPresetId = 'castle_standard' | 'castle_explore' | 'castle_boss' | 'castle_boss_alone';
+export type CastleSpawnPresetId =
+    | 'castle_standard'
+    | 'castle_garden'
+    | 'castle_explore'
+    | 'castle_boss'
+    | 'castle_boss_alone';
 
 /** One repeating darkness wave: `spawns` rise every `intervalRounds` rounds. */
 export interface CastleWaveDef {
@@ -111,6 +119,23 @@ export const CASTLE_SPAWN_PRESETS: Readonly<Record<CastleSpawnPresetId, CastleSp
         id: 'castle_standard',
         waves: [
             { intervalRounds: 1, spawns: roadDarknessWave() },
+            {
+                intervalRounds: CASTLE_STANDARD_THORNBINDER_INTERVAL_ROUNDS,
+                spawns: [darknessSpawn(ENEMY_THORNBINDER, 1)],
+            },
+        ],
+        opening: [{ template: ENEMY_DARK_WOLF, stackSize: WOLF_STACK_SIZE }, { template: SLIME }],
+        openingMax: 2,
+        openingMinDistanceFromEntryTiles: OPENING_MIN_DISTANCE_FROM_ENTRY_TILES,
+    },
+    /**
+     * `castle_standard`'s waves and opening, but the road wave's swarmling comes as a stack of `SWARMLING_STACK_SIZE`
+     * (wolves stay at `WOLF_STACK_SIZE`): the garden's plants are the objective, so the wave presses harder.
+     */
+    castle_garden: {
+        id: 'castle_garden',
+        waves: [
+            { intervalRounds: 1, spawns: roadDarknessWave({ swarmlingStackSize: SWARMLING_STACK_SIZE }) },
             {
                 intervalRounds: CASTLE_STANDARD_THORNBINDER_INTERVAL_ROUNDS,
                 spawns: [darknessSpawn(ENEMY_THORNBINDER, 1)],

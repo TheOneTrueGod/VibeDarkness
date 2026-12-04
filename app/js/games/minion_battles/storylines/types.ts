@@ -205,7 +205,27 @@ export interface VictoryConditionObjectiveCompleted {
     objectiveId: string;
 }
 
+/**
+ * True when every special tile of `defId` that still stands has woken from dormancy (e.g. every
+ * WallCrystal attuned). False while none exist.
+ */
+export interface VictoryConditionAllSpecialTilesActive {
+    type: 'allSpecialTilesActive';
+    defId: string;
+}
+
+/**
+ * True when no living unit carries `tag`. Also true when none ever existed, so the tagged units must
+ * exist from battle start (spawned before the first objective pass).
+ */
+export interface VictoryConditionNoLivingUnitWithTag {
+    type: 'noLivingUnitWithTag';
+    tag: UnitTag;
+}
+
 export type VictoryCondition =
+    | VictoryConditionNoLivingUnitWithTag
+    | VictoryConditionAllSpecialTilesActive
     | VictoryConditionEliminateAllEnemies
     | VictoryConditionObjectiveCompleted
     | VictoryConditionAllUnitsNearPosition
@@ -221,7 +241,11 @@ export type ObjectiveOnCompleteEffect =
 /** World-position or unit-tag target for an objective marker. */
 export type ObjectiveMarkerTarget =
     | { type: 'position'; x: number; y: number }
-    | { type: 'unitTag'; tag: UnitTag };
+    | { type: 'unitTag'; tag: UnitTag }
+    /** One marker above every living unit with this characterId (e.g. each spawner to destroy). */
+    | { type: 'unitCharacterId'; characterId: string }
+    /** One marker above the living unit with this tag nearest the local hero; moves on as it dies. */
+    | { type: 'nearestUnitTag'; tag: UnitTag };
 
 /** Configuration for an in-world exclamation-mark marker shown above an objective target. */
 export interface ShowObjectiveMarker {
@@ -264,7 +288,30 @@ export interface ObjectiveUnitsKilledProgress {
     total: number;
 }
 
-export type ObjectiveProgress = ObjectiveUnitsKilledProgress;
+/**
+ * Live tally of special tiles of `defId` that are awake (not dormant), e.g. "Attune all of the
+ * crystals (3/12)". The denominator is the number of those tiles still standing.
+ */
+export interface ObjectiveSpecialTilesActiveProgress {
+    type: 'specialTilesActive';
+    defId: string;
+}
+
+/**
+ * Live tally of dead units carrying `tag`, e.g. "Clean up the garden (3/8)". Without `total`, the
+ * denominator is the number of distinct tagged units seen so far (alive or dead).
+ */
+export interface ObjectiveUnitsWithTagKilledProgress {
+    type: 'unitsWithTagKilled';
+    tag: UnitTag;
+    /** Fixed denominator. The numerator is capped at this. */
+    total?: number;
+}
+
+export type ObjectiveProgress =
+    | ObjectiveUnitsKilledProgress
+    | ObjectiveSpecialTilesActiveProgress
+    | ObjectiveUnitsWithTagKilledProgress;
 
 /** In-battle objective shown in ObjectivePanel; evaluated each tick on the host sim. */
 export interface BattleObjectiveDef {
@@ -282,6 +329,11 @@ export interface BattleObjectiveDef {
     revealedInitially?: boolean;
     /** If set, hidden in UI until that objective id is completed. */
     requiresCompletedId?: string;
+    /**
+     * Optional (side) objective: listed and checked off like any other, but never needed to win.
+     * Whether it was completed is recorded on the mission result (`MissionResult.optionalObjectives`).
+     */
+    optional?: boolean;
     toComplete: VictoryCondition;
     /** When set, the objectives list appends `(current/total)` and updates it as the count changes. */
     progress?: ObjectiveProgress;

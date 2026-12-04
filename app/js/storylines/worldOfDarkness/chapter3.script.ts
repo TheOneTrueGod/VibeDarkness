@@ -58,6 +58,7 @@ export const chapter3Scripts = {
             'Past the moat bridge, the castle gate stands open. Something in the courtyard keeps the dark alive.',
         objectives: {
             destroy_spawners: 'Destroy Spawners',
+            attune_crystals: 'Attune all of the crystals',
         },
     },
     // TODO(story): placeholder copy for the castle's main path.
@@ -109,7 +110,7 @@ export const chapter3Scripts = {
         name: 'The Overgrown Garden',
         description: "East of the courtyard, the castle's gardens have run wild. Paths wind through the herb beds and the orchard.",
         objectives: {
-            reach_exit: 'Cross the orchard to the conservatory',
+            clean_up: 'Clean up the garden',
         },
         preMissionStory: preMissionLine('Through the east door the herb beds have grown over the paths. Something rustles in the orchard.'),
     },

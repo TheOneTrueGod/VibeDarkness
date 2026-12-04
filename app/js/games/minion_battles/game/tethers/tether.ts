@@ -5,9 +5,12 @@
  * live positions of the parent and the child, so it follows them and serializes with the units. Everything here is
  * pure geometry plus lookups; the leash clamp and the conversion to Briar run from `nodeTreeHooks.ts`.
  *
+ * A GROUNDED node (no parent, a `groundAnchor`; see `nodeTree.ts`) has a tether too: its top end is the fixed anchor
+ * point and its `parentId` is null. It behaves like any other Stem (blocks walking, leashes, sways, breaks on death).
+ *
  * What a living tether does
  * - Blocks WALKING along its whole length (`isTetherStepBlocked`, called by the movement tick). The two ends'
- *   own units are exempt, so a Bud is never trapped by its own stem.
+ *   own units are exempt, so a Bud is never trapped by its own stem (a grounded Stem has only the child to exempt).
  * - Does NOT block projectiles, beams or hitboxes (they never ask), and does not block forced movement
  *   (knockback, nudge, hover) which does not go through the walk step.
  * - Keeps the child within `tetherMaxLength` of the parent (the Bud's leash; `clampToLeash`).
@@ -29,7 +32,8 @@ export const TETHER_HALF_WIDTH = 6;
 export interface TetherSegment {
     /** The child end (the unit that owns the tether). */
     childId: string;
-    parentId: string;
+    /** The parent end's unit, or null when the top end is a ground anchor. `ax`/`ay` is the top end either way. */
+    parentId: string | null;
     ax: number;
     ay: number;
     bx: number;
@@ -42,11 +46,27 @@ export interface TetherUnitLookup {
     getUnit(id: string): Unit | undefined;
 }
 
-/** The segment for a child's tether, or undefined when it has none or either end is gone. */
+/**
+ * The segment for a child's tether, or undefined when it has none or either end is gone. A grounded node's segment
+ * runs from its anchor (`parentId: null`).
+ */
 export function getTetherSegment(lookup: Pick<TetherUnitLookup, 'getUnit'>, child: Unit): TetherSegment | undefined {
     const state = peekNodeTreeState(child);
-    if (!state || state.parentId === null || state.tetherMaxLength === null) return undefined;
+    if (!state || state.tetherMaxLength === null) return undefined;
     if (!child.active || !child.isAlive()) return undefined;
+    if (state.parentId === null) {
+        const anchor = state.groundAnchor;
+        if (!anchor) return undefined;
+        return {
+            childId: child.id,
+            parentId: null,
+            ax: anchor.x,
+            ay: anchor.y,
+            bx: child.x,
+            by: child.y,
+            maxLength: effectiveLeashLength(state) ?? state.tetherMaxLength,
+        };
+    }
     const parent = lookup.getUnit(state.parentId);
     if (!parent || !parent.active || !parent.isAlive()) return undefined;
     return {
@@ -113,7 +133,7 @@ export function isStepBlockedByTether(
     return after < reach && after < before;
 }
 
-/** Walk step through any living tether? The two units at the tether's ends are exempt. */
+/** Walk step through any living tether? The two units at the tether's ends are exempt (a ground end has none). */
 export function isTetherStepBlocked(
     lookup: TetherUnitLookup,
     walker: Unit,

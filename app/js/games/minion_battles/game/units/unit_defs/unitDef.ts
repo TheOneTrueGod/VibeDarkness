@@ -725,8 +725,8 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         stamina: 1,
         perceptionRange: 300,
         creatureType: 'dark_creature',
-        // Oblivious on patrol: only being hurt or bumped into wakes a Husk.
-        sentryWakeOn: ['hurt', 'bump'],
+        // Oblivious on patrol: only being hurt, bumped into or pushed wakes a Husk.
+        sentryWakeOn: ['hurt', 'bump', 'push'],
         onDeathVisualEffects: darkCreatureParticleBurstVFX(5),
         uiDescription:
             'Hollowed former resident of the castle — slow and hard to put down, it trails a cloud of choking miasma wherever it walks.',
@@ -941,7 +941,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         stamina: 1,
         perceptionRange: 520,
         creatureType: 'nature',
-        tags: [UnitTag.Structure, UnitTag.BleedImmune, UnitTag.GardenKin],
+        tags: [UnitTag.Structure, UnitTag.BleedImmune, UnitTag.GardenKin, UnitTag.GardenNode],
         flatDamageReductions: [SHELL_REDUCTION],
         renderOptions: gardenNodeLook('turret'),
         components: [
@@ -965,7 +965,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         stamina: 1,
         perceptionRange: 520,
         creatureType: 'nature',
-        tags: [UnitTag.Structure, UnitTag.BleedImmune, UnitTag.GardenKin],
+        tags: [UnitTag.Structure, UnitTag.BleedImmune, UnitTag.GardenKin, UnitTag.GardenNode],
         flatDamageReductions: [SHELL_REDUCTION],
         renderOptions: gardenNodeLook('mortar'),
         components: [
@@ -989,7 +989,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         stamina: 1,
         perceptionRange: 520,
         creatureType: 'nature',
-        tags: [UnitTag.Structure, UnitTag.BleedImmune, UnitTag.GardenKin],
+        tags: [UnitTag.Structure, UnitTag.BleedImmune, UnitTag.GardenKin, UnitTag.GardenNode],
         flatDamageReductions: [SHELL_REDUCTION],
         renderOptions: gardenNodeLook('lily'),
         components: [
@@ -1013,7 +1013,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         stamina: 1,
         perceptionRange: 520,
         creatureType: 'nature',
-        tags: [UnitTag.Structure, UnitTag.BleedImmune, UnitTag.GardenKin],
+        tags: [UnitTag.Structure, UnitTag.BleedImmune, UnitTag.GardenKin, UnitTag.GardenNode],
         flatDamageReductions: [SHELL_REDUCTION],
         renderOptions: gardenNodeLook('gourd'),
         components: [
@@ -1045,7 +1045,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         stamina: 1,
         perceptionRange: 520,
         creatureType: 'nature',
-        tags: [UnitTag.Structure, UnitTag.BleedImmune, UnitTag.GardenKin],
+        tags: [UnitTag.Structure, UnitTag.BleedImmune, UnitTag.GardenKin, UnitTag.GardenNode],
         flatDamageReductions: [SHELL_REDUCTION],
         renderOptions: gardenNodeLook('creeper'),
         components: [

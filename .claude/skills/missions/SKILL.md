@@ -61,6 +61,21 @@ When instructed to have enemies "start spawned" or "spawn at the start", both ph
 - **Victory from objectives:** a `victoryCheck` with `{ type: 'objectiveCompleted', objectiveId }`, so the win follows the objective chain.
 - **Exact-position spawns mid-battle** (e.g. swarm nests with their config): `spawnWave.extraEnemySpawns`, like `proximitySpawn`.
 - An objective revealed in a pass is first evaluated on the next tick, after level events react to the completion that revealed it. So a "kill the spawners" objective revealed by "reach the bridge" does not complete before the spawners exist. A `unitDead` objective that is revealed from the start completes at once if no such unit exists yet, so pre-place those targets in `enemies`.
+- **Tag-based objectives** (kill "all of a kind" without hard-coding ids or counts), keyed by a `UnitTag` (`game/units/unitTag.ts`):
+  - `toComplete: { type: 'noLivingUnitWithTag', tag }`: true when no living unit carries the tag. The tagged units must exist from battle start (spawn them in `initializeGameState`, or the objective is complete at once).
+  - `progress: { type: 'unitsWithTagKilled', tag, total? }`: appends `(killed/total)` to the label. Without `total`, the denominator is the number of distinct tagged units **seen so far** (alive or dead), so the mission need not hard-code it; give `total` only for a fixed count.
+  - `showObjectiveMarker.target: { type: 'nearestUnitTag', tag }`: one "!" over the living tagged unit nearest the local hero (falls back to the first living player unit); it moves on as that unit dies.
+  ```ts
+  {
+      id: 'clean_up_garden',
+      objectiveType: ObjectiveType.KillTarget,
+      label: SCRIPT.objectives.clean_up,
+      toComplete: { type: 'noLivingUnitWithTag', tag: UnitTag.GardenNode },
+      progress: { type: 'unitsWithTagKilled', tag: UnitTag.GardenNode },
+      showObjectiveMarker: { enable: true, target: { type: 'nearestUnitTag', tag: UnitTag.GardenNode }, showOffscreen: true },
+  }
+  ```
+  Example: The Overgrown Garden (`019_overgrown_garden.ts`), whose plants are grounded Garden nodes (castle `AGENTS.md`).
 - Examples: `WorldOfDarkness/missions/011_the_lonely_castle.ts` (trigger + `untilObjective` spawns, win on reaching a location) and `012_the_castle_courtyard.ts` (pre-placed kill targets).
 
 ## Movement targets and story text

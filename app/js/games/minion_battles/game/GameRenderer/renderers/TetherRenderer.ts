@@ -14,9 +14,9 @@ const VINE_CORE_WIDTH = 3;
 const LEAF_SIZE = 4;
 
 /**
- * Draws Stem tethers (`game/tethers/tether.ts`) as a segmented vine with a travelling wave, from the parent end to
- * the child end. Runs on wall time so the sway keeps going while the game is paused, and hides a vine when the
- * local team cannot see either end.
+ * Draws Stem tethers (`game/tethers/tether.ts`) as a segmented vine with a travelling wave, from the parent end (or a
+ * grounded node's anchor) to the child end. Runs on wall time so the sway keeps going while the game is paused, and
+ * hides a vine when the local team cannot see either end unit (a grounded vine: when it cannot see the child).
  */
 export class TetherRenderer {
     private readonly graphics: Graphics = new Graphics();
@@ -40,14 +40,13 @@ export class TetherRenderer {
 
         for (const seg of listLiveTethers(engine)) {
             const child = engine.getUnit(seg.childId);
-            const parent = engine.getUnit(seg.parentId);
-            if (!child || !parent) continue;
-            if (
-                !isDetectionVisible(getUnitDetection(engine, localTeamId, child))
-                && !isDetectionVisible(getUnitDetection(engine, localTeamId, parent))
-            ) {
-                continue;
-            }
+            if (!child) continue;
+            // A grounded Stem (`parentId` null) has no parent unit: only the child decides whether it shows.
+            const parent = seg.parentId !== null ? engine.getUnit(seg.parentId) : null;
+            if (parent === undefined) continue;
+            const childSeen = isDetectionVisible(getUnitDetection(engine, localTeamId, child));
+            const parentSeen = parent !== null && isDetectionVisible(getUnitDetection(engine, localTeamId, parent));
+            if (!childSeen && !parentSeen) continue;
             const points = tetherVinePoints(seg, timeSec);
 
             g.moveTo(points[0].x, points[0].y);

@@ -4,8 +4,7 @@
  */
 
 import type { EngineContext } from '../EngineContext';
-import { UnitTag } from '../units/unitTag';
-import { getNearPositionAreaTiles, isTileInNearPositionArea } from '../../storylines/nearPositionArea';
+import { getNearPositionAreaTiles } from '../../storylines/nearPositionArea';
 import {
     DEFAULT_OBJECTIVE_TILES_ALPHA,
     type BattleObjectiveDef,
@@ -14,6 +13,7 @@ import {
 } from '../../storylines/types';
 import { getObjectiveTypeDef } from '../../storylines/objectiveTypes';
 import type { EffectImageKey } from '../effectImages';
+import { countActiveSpecialTiles, evaluateVictoryCondition } from '../triggers/missionConditions';
 
 export interface ObjectiveTileMarker {
     id: string;
@@ -38,13 +38,17 @@ export interface SerializedObjectiveState {
     revealedIds: string[];
     /** Unit ids already counted for a `unitsKilled` progress counter, keyed by objective id. */
     killedUnitIds?: Record<string, string[]>;
+    /** Unit ids seen for a `unitsWithTagKilled` counter, keyed by objective id. */
+    seenTaggedUnitIds?: Record<string, string[]>;
 }
 
-function labelWithProgress(def: BattleObjectiveDef, killed: number): string {
-    const progress = def.progress;
-    if (!progress || progress.type !== 'unitsKilled') return def.label;
-    const shown = Math.min(killed, progress.total);
-    return `${def.label} (${shown}/${progress.total})`;
+/** One line of the objectives list. */
+export interface BattleObjectiveRow {
+    id: string;
+    label: string;
+    completed: boolean;
+    /** Side objective: not needed to win (see `BattleObjectiveDef.optional`). */
+    optional?: boolean;
 }
 
 export class ObjectiveManager {
@@ -54,6 +58,8 @@ export class ObjectiveManager {
     private revealedIds = new Set<string>();
     /** Objective id → unit ids already counted toward its kill counter. Survives body cleanup. */
     private killedUnitIds = new Map<string, Set<string>>();
+    /** Objective id → every tagged unit id seen for a `unitsWithTagKilled` counter (the default denominator). */
+    private seenTaggedUnitIds = new Map<string, Set<string>>();
     private snapshotImport: SerializedObjectiveState | null = null;
     private onEmitMessage: ((text: string, npcId?: string) => void) | null = null;
 
@@ -77,7 +83,13 @@ export class ObjectiveManager {
             ? (o.revealedIds as unknown[]).filter((x): x is string => typeof x === 'string')
             : [];
         const killedUnitIds = parseKilledUnitIds(o.killedUnitIds);
-        this.snapshotImport = { completedIds, revealedIds, ...(killedUnitIds ? { killedUnitIds } : {}) };
+        const seenTaggedUnitIds = parseKilledUnitIds(o.seenTaggedUnitIds);
+        this.snapshotImport = {
+            completedIds,
+            revealedIds,
+            ...(killedUnitIds ? { killedUnitIds } : {}),
+            ...(seenTaggedUnitIds ? { seenTaggedUnitIds } : {}),
+        };
     }
 
     /** Replace defs and init or merge checkpoint state. */
@@ -87,6 +99,7 @@ export class ObjectiveManager {
         this.completedIds.clear();
         this.revealedIds.clear();
         this.killedUnitIds.clear();
+        this.seenTaggedUnitIds.clear();
 
         if (this.snapshotImport) {
             for (const id of this.snapshotImport.completedIds) {
@@ -98,6 +111,11 @@ export class ObjectiveManager {
             if (this.snapshotImport.killedUnitIds) {
                 for (const [id, unitIds] of Object.entries(this.snapshotImport.killedUnitIds)) {
                     if (this.defById.has(id)) this.killedUnitIds.set(id, new Set(unitIds));
+                }
+            }
+            if (this.snapshotImport.seenTaggedUnitIds) {
+                for (const [id, unitIds] of Object.entries(this.snapshotImport.seenTaggedUnitIds)) {
+                    if (this.defById.has(id)) this.seenTaggedUnitIds.set(id, new Set(unitIds));
                 }
             }
             this.snapshotImport = null;
@@ -134,17 +152,47 @@ export class ObjectiveManager {
         return this.revealedIds.has(id) && !this.completedIds.has(id);
     }
 
-    getDisplayRows(): { id: string; label: string; completed: boolean }[] {
-        const rows: { id: string; label: string; completed: boolean }[] = [];
+    getDisplayRows(): BattleObjectiveRow[] {
+        const rows: BattleObjectiveRow[] = [];
         for (const d of this.defs) {
             if (!this.revealedIds.has(d.id)) continue;
             rows.push({
                 id: d.id,
-                label: labelWithProgress(d, this.killedUnitIds.get(d.id)?.size ?? 0),
+                label: this.labelWithProgress(d),
                 completed: this.completedIds.has(d.id),
+                ...(d.optional ? { optional: true } : {}),
             });
         }
         return rows;
+    }
+
+    /** Every optional objective of the mission (revealed or not) and whether it was completed. */
+    getOptionalObjectiveRows(): BattleObjectiveRow[] {
+        return this.defs
+            .filter((d) => d.optional)
+            .map((d) => ({
+                id: d.id,
+                label: d.label,
+                completed: this.completedIds.has(d.id),
+                optional: true,
+            }));
+    }
+
+    /** The label with its `(current/total)` counter appended when the objective has `progress`. */
+    private labelWithProgress(def: BattleObjectiveDef): string {
+        const progress = def.progress;
+        if (!progress) return def.label;
+        if (progress.type === 'unitsKilled') {
+            const killed = this.killedUnitIds.get(def.id)?.size ?? 0;
+            return `${def.label} (${Math.min(killed, progress.total)}/${progress.total})`;
+        }
+        if (progress.type === 'unitsWithTagKilled') {
+            const killed = this.killedUnitIds.get(def.id)?.size ?? 0;
+            const total = progress.total ?? Math.max(this.seenTaggedUnitIds.get(def.id)?.size ?? 0, killed);
+            return `${def.label} (${Math.min(killed, total)}/${total})`;
+        }
+        const { active, total } = countActiveSpecialTiles(this.ctx.specialTiles, progress.defId);
+        return `${def.label} (${active}/${total})`;
     }
 
     /**
@@ -193,16 +241,31 @@ export class ObjectiveManager {
     noteFallenTargets(): void {
         for (const d of this.defs) {
             const progress = d.progress;
-            if (!progress || progress.type !== 'unitsKilled') continue;
-            let ids = this.killedUnitIds.get(d.id);
-            if (!ids) {
-                ids = new Set();
-                this.killedUnitIds.set(d.id, ids);
-            }
-            for (const u of this.ctx.units) {
-                if (u.characterId === progress.unitCharacterId && !u.isAlive()) ids.add(u.id);
+            if (!progress) continue;
+            if (progress.type === 'unitsKilled') {
+                const ids = this.idSetFor(this.killedUnitIds, d.id);
+                for (const u of this.ctx.units) {
+                    if (u.characterId === progress.unitCharacterId && !u.isAlive()) ids.add(u.id);
+                }
+            } else if (progress.type === 'unitsWithTagKilled') {
+                const killed = this.idSetFor(this.killedUnitIds, d.id);
+                const seen = this.idSetFor(this.seenTaggedUnitIds, d.id);
+                for (const u of this.ctx.units) {
+                    if (!u.tags.includes(progress.tag)) continue;
+                    seen.add(u.id);
+                    if (!u.isAlive()) killed.add(u.id);
+                }
             }
         }
+    }
+
+    private idSetFor(map: Map<string, Set<string>>, objectiveId: string): Set<string> {
+        let ids = map.get(objectiveId);
+        if (!ids) {
+            ids = new Set();
+            map.set(objectiveId, ids);
+        }
+        return ids;
     }
 
     /** Run after level events; respects story pause like other mission logic. */
@@ -226,39 +289,9 @@ export class ObjectiveManager {
     }
 
     private evaluateCondition(cond: VictoryCondition): boolean {
-        if (cond.type === 'eliminateAllEnemies') {
-            const hasEnemies = this.ctx.units.some((u) => u.isAlive() && u.teamId === 'enemy' && !u.tags.includes(UnitTag.Clone));
-            return !hasEnemies;
-        }
-        if (cond.type === 'allUnitsNearPosition') {
-            const alivePlayers = this.ctx.units.filter((u) => u.isPlayerControlled() && u.isAlive());
-            if (alivePlayers.length === 0) return false;
-            const grid = this.ctx.terrainManager?.grid;
-            if (!grid) return false;
-            return alivePlayers.every((u) => {
-                const { col: uc, row: ur } = grid.worldToGrid(u.x, u.y);
-                return isTileInNearPositionArea(cond, uc, ur);
-            });
-        }
-        if (cond.type === 'unitDead') {
-            const hasTargetAlive = this.ctx.units.some(
-                (u) => u.isAlive() && u.characterId === cond.unitCharacterId,
-            );
-            return !hasTargetAlive;
-        }
-        if (cond.type === 'atLeastRound') {
-            return this.ctx.roundNumber >= cond.round;
-        }
-        if (cond.type === 'objectiveCompleted') {
-            return this.completedIds.has(cond.objectiveId);
-        }
-        if (cond.type === 'aliveUnitCount') {
-            const count = this.ctx.units.filter(
-                (u) => u.isAlive() && u.characterId === cond.characterId,
-            ).length;
-            return count >= cond.minCount;
-        }
-        return false;
+        // Read this manager's own set: the condition may name an objective completed earlier this pass.
+        if (cond.type === 'objectiveCompleted') return this.completedIds.has(cond.objectiveId);
+        return evaluateVictoryCondition(this.ctx, cond);
     }
 
     private applyOnComplete(effects: ObjectiveOnCompleteEffect[] | undefined): void {
@@ -273,15 +306,13 @@ export class ObjectiveManager {
     }
 
     toJSON(): SerializedObjectiveState {
-        const killedUnitIds: Record<string, string[]> = {};
-        for (const [id, unitIds] of this.killedUnitIds) {
-            if (unitIds.size === 0) continue;
-            killedUnitIds[id] = [...unitIds].sort();
-        }
+        const killedUnitIds = serializeIdSets(this.killedUnitIds);
+        const seenTaggedUnitIds = serializeIdSets(this.seenTaggedUnitIds);
         return {
             completedIds: [...this.completedIds],
             revealedIds: [...this.revealedIds],
             ...(Object.keys(killedUnitIds).length > 0 ? { killedUnitIds } : {}),
+            ...(Object.keys(seenTaggedUnitIds).length > 0 ? { seenTaggedUnitIds } : {}),
         };
     }
 
@@ -300,8 +331,24 @@ export class ObjectiveManager {
                 if (this.defById.has(id)) this.killedUnitIds.set(id, new Set(unitIds));
             }
         }
+        const seen = parseKilledUnitIds(data.seenTaggedUnitIds);
+        if (seen) {
+            this.seenTaggedUnitIds.clear();
+            for (const [id, unitIds] of Object.entries(seen)) {
+                if (this.defById.has(id)) this.seenTaggedUnitIds.set(id, new Set(unitIds));
+            }
+        }
         this.syncRevealedFromPrerequisites();
     }
+}
+
+function serializeIdSets(map: Map<string, Set<string>>): Record<string, string[]> {
+    const out: Record<string, string[]> = {};
+    for (const [id, unitIds] of map) {
+        if (unitIds.size === 0) continue;
+        out[id] = [...unitIds].sort();
+    }
+    return out;
 }
 
 function parseKilledUnitIds(raw: unknown): Record<string, string[]> | undefined {

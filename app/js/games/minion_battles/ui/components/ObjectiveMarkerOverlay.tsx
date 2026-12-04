@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useMemo } from 'react';
 import type { GameEngine } from '../../game/GameEngine';
 import type { Camera } from '../../game/Camera';
-import type { BattleObjectiveDef } from '../../storylines/types';
-import { UnitTag } from '../../game/units/unitTag';
+import type { BattleObjectiveDef, ObjectiveMarkerTarget } from '../../storylines/types';
 
 interface ObjectiveMarkerOverlayProps {
     engine: GameEngine;
@@ -20,6 +19,54 @@ const EDGE_PADDING = 44;
 const ARROW_RADIUS = 26;
 const ARROW_SIZE = 12;
 const MARKER_COLOR = '#facc15';
+/** Most markers one objective can draw (a `unitCharacterId` target marks every matching unit). */
+const MAX_MARKERS_PER_OBJECTIVE = 8;
+
+interface MarkerPoint {
+    /** World point used for the fade distance. */
+    x: number;
+    y: number;
+    /** World y the "!" is drawn at (above a unit's head). */
+    displayY: number;
+}
+
+function markerSlots(target: ObjectiveMarkerTarget): number {
+    return target.type === 'unitCharacterId' ? MAX_MARKERS_PER_OBJECTIVE : 1;
+}
+
+/** Where each "!" of an objective goes this frame. */
+export function resolveObjectiveMarkerPoints(engine: GameEngine, target: ObjectiveMarkerTarget): MarkerPoint[] {
+    if (target.type === 'position') return [{ x: target.x, y: target.y, displayY: target.y }];
+    if (target.type === 'nearestUnitTag') {
+        const tagged = engine.units.filter((u) => u.isAlive() && u.tags.includes(target.tag));
+        if (tagged.length === 0) return [];
+        const from =
+            engine.getLocalPlayerUnit() ?? engine.units.find((u) => u.isAlive() && u.isPlayerControlled());
+        let nearest = tagged[0];
+        if (from) {
+            let best = Infinity;
+            for (const u of tagged) {
+                const d = (u.x - from.x) ** 2 + (u.y - from.y) ** 2;
+                if (d < best) {
+                    best = d;
+                    nearest = u;
+                }
+            }
+        }
+        return [{ x: nearest.x, y: nearest.y, displayY: nearest.y - nearest.radius - 20 }];
+    }
+    const matches = engine.units.filter((u) =>
+        u.isAlive() &&
+        (target.type === 'unitTag' ? u.tags.includes(target.tag) : u.characterId === target.characterId),
+    );
+    // A tag target keeps its old one-marker behaviour; a characterId target marks every match.
+    const units = target.type === 'unitTag' ? matches.slice(0, 1) : matches.slice(0, MAX_MARKERS_PER_OBJECTIVE);
+    return units.map((u) => ({ x: u.x, y: u.y, displayY: u.y - u.radius - 20 }));
+}
+
+function slotKey(objectiveId: string, index: number): string {
+    return `${objectiveId}#${index}`;
+}
 
 export default function ObjectiveMarkerOverlay({
     engine,
@@ -39,115 +86,110 @@ export default function ObjectiveMarkerOverlay({
 
         let rafId: number;
 
-        const update = () => {
+        const placeMarker = (
+            el: HTMLDivElement,
+            arrow: SVGSVGElement | null,
+            point: MarkerPoint,
+            showOffscreen: boolean,
+        ) => {
             const localUnit = engine.getLocalPlayerUnit();
+            const { x: targetX, y: targetY, displayY } = point;
+            el.style.display = '';
+
+            // Proximity opacity — distance from local player to the actual target world position
+            let opacity = 1;
+            if (localUnit) {
+                const dx = localUnit.x - targetX;
+                const dy = localUnit.y - targetY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist <= FADE_END_PX) {
+                    opacity = 0;
+                } else if (dist < FADE_START_PX) {
+                    opacity = (dist - FADE_END_PX) / (FADE_START_PX - FADE_END_PX);
+                }
+            }
+
+            if (opacity === 0) {
+                el.style.opacity = '0';
+                return;
+            }
+
+            const screen = camera.worldToScreen(targetX, displayY);
+            const vw = camera.viewportWidth;
+            const vh = camera.viewportHeight;
+
+            const onScreen =
+                screen.x >= 0 && screen.x <= vw && screen.y >= 0 && screen.y <= vh;
+
+            let finalX: number;
+            let finalY: number;
+
+            if (onScreen) {
+                finalX = screen.x - ICON_HALF_W;
+                finalY = screen.y - ICON_HALF_H;
+            } else if (showOffscreen) {
+                // Clamp to viewport edge: project the ray from center through the target screen pos
+                const cx = vw / 2;
+                const cy = vh / 2;
+                const dx = screen.x - cx;
+                const dy = screen.y - cy;
+                if (dx === 0 && dy === 0) {
+                    finalX = cx - ICON_HALF_W;
+                    finalY = EDGE_PADDING - ICON_HALF_H;
+                } else {
+                    const maxX = cx - EDGE_PADDING;
+                    const maxY = cy - EDGE_PADDING;
+                    const scaleX = maxX / Math.abs(dx);
+                    const scaleY = maxY / Math.abs(dy);
+                    const scale = Math.min(scaleX, scaleY);
+                    finalX = cx + dx * scale - ICON_HALF_W;
+                    finalY = cy + dy * scale - ICON_HALF_H;
+                }
+                if (arrow) {
+                    // Point from the clamped icon centre towards the real target.
+                    const angle = Math.atan2(
+                        screen.y - (finalY + ICON_HALF_H),
+                        screen.x - (finalX + ICON_HALF_W),
+                    );
+                    const ax = ICON_HALF_W + Math.cos(angle) * ARROW_RADIUS - ARROW_SIZE / 2;
+                    const ay = ICON_HALF_H + Math.sin(angle) * ARROW_RADIUS - ARROW_SIZE / 2;
+                    arrow.style.display = '';
+                    arrow.style.left = `${ax}px`;
+                    arrow.style.top = `${ay}px`;
+                    arrow.style.transform = `rotate(${angle}rad)`;
+                }
+            } else {
+                el.style.display = 'none';
+                return;
+            }
+
+            el.style.left = `${finalX}px`;
+            el.style.top = `${finalY}px`;
+            el.style.opacity = String(opacity);
+        };
+
+        const update = () => {
 
             for (const obj of markersWithConfig) {
-                const el = markerRefs.current.get(obj.id);
-                if (!el) continue;
-                const arrow = arrowRefs.current.get(obj.id);
-                if (arrow) arrow.style.display = 'none';
-
-                // Only objectives listed (and incomplete) in the objectives panel get a marker.
-                if (!engine.isBattleObjectiveActive(obj.id)) {
-                    el.style.display = 'none';
-                    continue;
-                }
-
                 const markerConfig = obj.showObjectiveMarker!;
-                let targetX: number;
-                let targetY: number;
-                let displayY: number;
-
-                if (markerConfig.target.type === 'position') {
-                    targetX = markerConfig.target.x;
-                    targetY = markerConfig.target.y;
-                    displayY = targetY;
-                } else {
-                    const unit = engine.units.find(
-                        (u) => u.isAlive() && u.tags.includes((markerConfig.target as { tag: UnitTag }).tag),
-                    );
-                    if (!unit) {
+                const slots = markerSlots(markerConfig.target);
+                // Only objectives listed (and incomplete) in the objectives panel get a marker.
+                const points = engine.isBattleObjectiveActive(obj.id)
+                    ? resolveObjectiveMarkerPoints(engine, markerConfig.target)
+                    : [];
+                for (let i = 0; i < slots; i++) {
+                    const key = slotKey(obj.id, i);
+                    const el = markerRefs.current.get(key);
+                    if (!el) continue;
+                    const arrow = arrowRefs.current.get(key);
+                    if (arrow) arrow.style.display = 'none';
+                    const point = points[i];
+                    if (!point) {
                         el.style.display = 'none';
                         continue;
                     }
-                    targetX = unit.x;
-                    targetY = unit.y;
-                    displayY = unit.y - unit.radius - 20;
+                    placeMarker(el, arrow ?? null, point, markerConfig.showOffscreen);
                 }
-
-                el.style.display = '';
-
-                // Proximity opacity — distance from local player to the actual target world position
-                let opacity = 1;
-                if (localUnit) {
-                    const dx = localUnit.x - targetX;
-                    const dy = localUnit.y - targetY;
-                    const dist = Math.sqrt(dx * dx + dy * dy);
-                    if (dist <= FADE_END_PX) {
-                        opacity = 0;
-                    } else if (dist < FADE_START_PX) {
-                        opacity = (dist - FADE_END_PX) / (FADE_START_PX - FADE_END_PX);
-                    }
-                }
-
-                if (opacity === 0) {
-                    el.style.opacity = '0';
-                    continue;
-                }
-
-                const screen = camera.worldToScreen(targetX, displayY);
-                const vw = camera.viewportWidth;
-                const vh = camera.viewportHeight;
-
-                const onScreen =
-                    screen.x >= 0 && screen.x <= vw && screen.y >= 0 && screen.y <= vh;
-
-                let finalX: number;
-                let finalY: number;
-
-                if (onScreen) {
-                    finalX = screen.x - ICON_HALF_W;
-                    finalY = screen.y - ICON_HALF_H;
-                } else if (markerConfig.showOffscreen) {
-                    // Clamp to viewport edge: project the ray from center through the target screen pos
-                    const cx = vw / 2;
-                    const cy = vh / 2;
-                    const dx = screen.x - cx;
-                    const dy = screen.y - cy;
-                    if (dx === 0 && dy === 0) {
-                        finalX = cx - ICON_HALF_W;
-                        finalY = EDGE_PADDING - ICON_HALF_H;
-                    } else {
-                        const maxX = cx - EDGE_PADDING;
-                        const maxY = cy - EDGE_PADDING;
-                        const scaleX = maxX / Math.abs(dx);
-                        const scaleY = maxY / Math.abs(dy);
-                        const scale = Math.min(scaleX, scaleY);
-                        finalX = cx + dx * scale - ICON_HALF_W;
-                        finalY = cy + dy * scale - ICON_HALF_H;
-                    }
-                    if (arrow) {
-                        // Point from the clamped icon centre towards the real target.
-                        const angle = Math.atan2(
-                            screen.y - (finalY + ICON_HALF_H),
-                            screen.x - (finalX + ICON_HALF_W),
-                        );
-                        const ax = ICON_HALF_W + Math.cos(angle) * ARROW_RADIUS - ARROW_SIZE / 2;
-                        const ay = ICON_HALF_H + Math.sin(angle) * ARROW_RADIUS - ARROW_SIZE / 2;
-                        arrow.style.display = '';
-                        arrow.style.left = `${ax}px`;
-                        arrow.style.top = `${ay}px`;
-                        arrow.style.transform = `rotate(${angle}rad)`;
-                    }
-                } else {
-                    el.style.display = 'none';
-                    continue;
-                }
-
-                el.style.left = `${finalX}px`;
-                el.style.top = `${finalY}px`;
-                el.style.opacity = String(opacity);
             }
 
             rafId = requestAnimationFrame(update);
@@ -161,14 +203,17 @@ export default function ObjectiveMarkerOverlay({
 
     return (
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
-            {markersWithConfig.map((obj) => (
+            {markersWithConfig.flatMap((obj) =>
+                Array.from({ length: markerSlots(obj.showObjectiveMarker!.target) }, (_, i) => slotKey(obj.id, i)),
+            ).map((key) => (
                 <div
-                    key={obj.id}
+                    key={key}
                     ref={(el) => {
-                        markerRefs.current.set(obj.id, el);
+                        markerRefs.current.set(key, el);
                     }}
                     className="absolute animate-pulse select-none"
                     style={{
+                        display: 'none',
                         willChange: 'left, top, opacity',
                         color: MARKER_COLOR,
                         fontSize: '36px',
@@ -181,7 +226,7 @@ export default function ObjectiveMarkerOverlay({
                     !
                     <svg
                         ref={(svg) => {
-                            arrowRefs.current.set(obj.id, svg);
+                            arrowRefs.current.set(key, svg);
                         }}
                         width={ARROW_SIZE}
                         height={ARROW_SIZE}

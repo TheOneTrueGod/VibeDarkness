@@ -53,6 +53,8 @@ export enum UnitTag {
      * `allExceptKin` hit rule (Wild attacks), which spares units carrying it. See `game/hitRule.ts`.
      */
     GardenKin = 'gardenKin',
+    /** A Garden Heart node kind (Thornspitter, Pod Mortar, Gloam Lily, Hive Gourd, Creeper); objective and marker targeting. */
+    GardenNode = 'gardenNode',
 }
 
 /** Bosses hide their world HP bar (they use the boss HUD) unless tagged {@link UnitTag.ShowHpBar}. */
