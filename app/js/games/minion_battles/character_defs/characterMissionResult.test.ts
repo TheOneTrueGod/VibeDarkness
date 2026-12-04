@@ -72,6 +72,24 @@ describe('upsertCharacterMissionResultList', () => {
         const existing = [victory({ resourceDelta: { hunger: -HUNGER_LOST } })];
         expect(upsertCharacterMissionResultList(existing, MISSION_ID, 'defeat', REPLAY_TS)).toBeNull();
     });
+
+    it('records optional objectives on a win, and a replay that misses one keeps it completed', () => {
+        const first = upsertCharacterMissionResultList([], MISSION_ID, 'victory', VICTORY_TS, {
+            optionalObjectives: [{ id: 'side', completed: true }],
+        });
+        expect(first?.[0]?.optionalObjectives).toEqual([{ id: 'side', completed: true }]);
+        const replay = upsertCharacterMissionResultList(first!, MISSION_ID, 'victory', REPLAY_TS, {
+            optionalObjectives: [{ id: 'side', completed: false }],
+        });
+        expect(replay?.[0]?.optionalObjectives).toEqual([{ id: 'side', completed: true }]);
+    });
+
+    it('records a missed optional objective as not completed', () => {
+        const next = upsertCharacterMissionResultList([], MISSION_ID, 'victory', VICTORY_TS, {
+            optionalObjectives: [{ id: 'side', completed: false }],
+        });
+        expect(next?.[0]?.optionalObjectives).toEqual([{ id: 'side', completed: false }]);
+    });
 });
 
 describe('applyHungerCapToExtras', () => {

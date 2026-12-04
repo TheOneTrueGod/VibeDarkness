@@ -7,7 +7,7 @@ import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRunner';
 import { registerWorldOfDarknessSegments } from '../registerSegments';
 import { WorldOfDarknessStoryline } from '../WorldOfDarkness';
-import { ENEMY_DARK_WOLF, ENEMY_IRON_WARDEN, ENEMY_THORNBINDER } from '../../../constants/enemyConstants';
+import { ENEMY_DARK_WOLF, ENEMY_HUSK, ENEMY_IRON_WARDEN, ENEMY_THORNBINDER } from '../../../constants/enemyConstants';
 import { SWARM_NEST_CHARACTER_ID } from '../../../game/lanternite/swarmNestTick';
 import { isTileInZone } from '../../../terrain/zones';
 import { CASTLE_APPROACH_ZONE } from '../MapSegments/61_49_castle_gate';
@@ -30,6 +30,9 @@ import {
     COURTYARD_POOL_COLUMN_LIGHTS,
     COURTYARD_SPAWNER_TOTAL,
     NEST_SWARMLING_STACK_SIZE,
+    NORTHEAST_NEST_CELL,
+    NORTHWEST_NEST_CELL,
+    OBJECTIVE_ATTUNE_CRYSTALS,
     OBJECTIVE_DESTROY_SPAWNERS,
     THE_CASTLE_COURTYARD,
     THE_CASTLE_COURTYARD_MISSION_ID,
@@ -131,14 +134,24 @@ describe('The Castle Courtyard (012)', () => {
         engine.destroy();
     });
 
-    it('has four spawners from the start; the objective counts each kill, and destroying them wins', () => {
+    it('places only the two northern courtyard spawners, each marked with a "!"', () => {
+        expect(COURTYARD_NEST_CELLS).toEqual([NORTHWEST_NEST_CELL, NORTHEAST_NEST_CELL]);
+        expect(COURTYARD_SPAWNER_TOTAL).toBe(2);
+        const destroy = THE_CASTLE_COURTYARD.battleObjectives?.find((o) => o.id === OBJECTIVE_DESTROY_SPAWNERS);
+        expect(destroy?.showObjectiveMarker).toMatchObject({
+            enable: true,
+            target: { type: 'unitCharacterId', characterId: SWARM_NEST_CHARACTER_ID },
+        });
+    });
+
+    it('has two spawners from the start; the objective counts each kill, and destroying them wins', () => {
         const engine = initMission();
         step(engine, 2);
         const nests = engine.units.filter((u) => u.characterId === SWARM_NEST_CHARACTER_ID && u.isAlive());
         expect(nests.map(cellOf)).toEqual(expect.arrayContaining([...COURTYARD_NEST_CELLS]));
         expect(nests).toHaveLength(COURTYARD_SPAWNER_TOTAL);
         const label = () => engine.getBattleObjectiveRows().find((r) => r.id === OBJECTIVE_DESTROY_SPAWNERS)?.label;
-        const base = THE_CASTLE_COURTYARD.battleObjectives?.[0]?.label;
+        const base = THE_CASTLE_COURTYARD.battleObjectives?.find((o) => o.id === OBJECTIVE_DESTROY_SPAWNERS)?.label;
         expect(label()).toBe(`${base} (0/${COURTYARD_SPAWNER_TOTAL})`);
         expect(engine.isObjectiveCompleted(OBJECTIVE_DESTROY_SPAWNERS)).toBe(false);
         expect(engine.state.levelEventManager.isTerminal).toBe(false);
@@ -155,6 +168,29 @@ describe('The Castle Courtyard (012)', () => {
         expect(label()).toBe(`${base} (${COURTYARD_SPAWNER_TOTAL}/${COURTYARD_SPAWNER_TOTAL})`);
         expect(engine.isObjectiveCompleted(OBJECTIVE_DESTROY_SPAWNERS)).toBe(true);
         expect(engine.state.levelEventManager.getTerminalOutcome()).toEqual({ kind: 'victory', missionResult: 'victory' });
+        // The optional objective was never done, and the win did not need it.
+        expect(engine.isObjectiveCompleted(OBJECTIVE_ATTUNE_CRYSTALS)).toBe(false);
+        engine.destroy();
+    });
+
+    it('lists "attune all of the crystals" as an optional objective from the start, and checks it off once every crystal is awake', () => {
+        const engine = initMission();
+        step(engine, 2);
+        const row = () => engine.getBattleObjectiveRows().find((r) => r.id === OBJECTIVE_ATTUNE_CRYSTALS);
+        const crystals = engine.specialTiles.filter((t) => t.defId === 'WallCrystal');
+        const lit = crystals.filter((c) => !c.dormant).length;
+        expect(row()).toMatchObject({ optional: true, completed: false });
+        expect(row()?.label.endsWith(`(${lit}/${crystals.length})`)).toBe(true);
+
+        for (const c of crystals) c.dormant = false;
+        step(engine, 2);
+        expect(row()?.completed).toBe(true);
+        expect(row()?.label.endsWith(`(${crystals.length}/${crystals.length})`)).toBe(true);
+        expect(engine.getOptionalObjectiveRows()).toEqual([
+            expect.objectContaining({ id: OBJECTIVE_ATTUNE_CRYSTALS, completed: true }),
+        ]);
+        // Optional only: the spawners still stand, so the mission is not won.
+        expect(engine.state.levelEventManager.isTerminal).toBe(false);
         engine.destroy();
     });
 
@@ -228,12 +264,28 @@ describe('The Castle Courtyard (012)', () => {
         engine.destroy();
     });
 
-    it('starts two wolves in the entrance corridor, one cell north of its husk', () => {
+    it('starts two wolves in the entrance corridor, with its husk one cell north of them, heading south first', () => {
         const engine = initMission();
         const wolves = engine.units.filter((u) => u.characterId === ENEMY_DARK_WOLF.characterId);
         expect(wolves.map(cellOf)).toEqual(expect.arrayContaining([...CORRIDOR_WOLF_CELLS]));
         expect(wolves).toHaveLength(CORRIDOR_WOLF_CELLS.length);
         for (const wolf of wolves) expect(wolf.stackSize ?? 1).toBe(1);
+
+        // The husk stands on the seam between the wolves' columns, one row north of them.
+        const wolfRow = CORRIDOR_WOLF_CELLS[0].row;
+        const seamX = (CORRIDOR_WOLF_CELLS[0].col + 1) * CELL_SIZE;
+        const husk = engine.units.find(
+            (u) => u.characterId === ENEMY_HUSK.characterId && u.x === seamX && cellOf(u).row === wolfRow - 1,
+        );
+        expect(husk).toBeDefined();
+        // Its first patrol leg leads south, past the wolves towards the bridge.
+        const ctx = husk!.aiContext as { waypoints?: { x: number; y: number }[]; waypointIndex?: number };
+        const waypoints = ctx.waypoints ?? [];
+        const first = waypoints[ctx.waypointIndex ?? 0];
+        const next = first && first.y === husk!.y ? waypoints[((ctx.waypointIndex ?? 0) + 1) % waypoints.length] : first;
+        expect(next!.x).toBe(seamX);
+        expect(next!.y).toBeGreaterThan(husk!.y);
+        expect(Math.floor(next!.y / CELL_SIZE)).toBeGreaterThan(wolfRow);
         engine.destroy();
     });
 

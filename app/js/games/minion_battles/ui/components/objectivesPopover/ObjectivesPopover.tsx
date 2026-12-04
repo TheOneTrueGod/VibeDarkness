@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TestIds } from '../../../../../testing/testIds';
 import { getHudAnchorRect } from '../hudAnchors';
+import { OPTIONAL_OBJECTIVES_HEADING, splitOptionalObjectives } from '../objectiveSections';
 import {
     OBJECTIVES_POPOVER_ENABLED,
     OBJECTIVES_POPOVER_TIMINGS,
@@ -170,6 +171,7 @@ export default function ObjectivesPopover({
 
     const completedNow = new Set(state.activeDiff?.newlyCompleted ?? []);
     const revealedNow = new Set(state.activeDiff?.newlyRevealed ?? []);
+    const sections = splitOptionalObjectives(state.displayRows);
 
     return createPortal(
         <div
@@ -187,20 +189,33 @@ export default function ObjectivesPopover({
                 className="relative w-[min(420px,90vw)] rounded-lg border border-white bg-dark-800 px-4 py-3 shadow-2xl"
                 style={{ transform, opacity, transition: transitionCss, transformOrigin: 'top left' }}
             >
-                <div className="mb-2 h-5 text-xs font-semibold uppercase tracking-wide text-gray-500">Objectives</div>
-                <ul className="flex flex-col gap-1">
-                    {state.displayRows.map((row) => (
-                        <PopoverRow
-                            key={row.id}
-                            row={row}
-                            animateCheck={(phase === 'checking' || phase === 'sliding') && completedNow.has(row.id)}
-                            checkDelayMs={0}
-                            sliding={phase === 'sliding' && completedNow.has(row.id)}
-                            fadeIn={phase === 'revealing' && revealedNow.has(row.id)}
-                            reduced={reduced}
-                        />
+                {[
+                    { heading: 'Objectives', rows: sections.required },
+                    { heading: OPTIONAL_OBJECTIVES_HEADING, rows: sections.optional },
+                ]
+                    .filter((section, i) => i === 0 || section.rows.length > 0)
+                    .map((section, i) => (
+                        <React.Fragment key={section.heading}>
+                            <div
+                                className={`mb-2 h-5 text-xs font-semibold uppercase tracking-wide text-gray-500 ${i > 0 ? 'mt-3' : ''}`}
+                            >
+                                {section.heading}
+                            </div>
+                            <ul className="flex flex-col gap-1">
+                                {section.rows.map((row) => (
+                                    <PopoverRow
+                                        key={row.id}
+                                        row={row}
+                                        animateCheck={(phase === 'checking' || phase === 'sliding') && completedNow.has(row.id)}
+                                        checkDelayMs={0}
+                                        sliding={phase === 'sliding' && completedNow.has(row.id)}
+                                        fadeIn={phase === 'revealing' && revealedNow.has(row.id)}
+                                        reduced={reduced}
+                                    />
+                                ))}
+                            </ul>
+                        </React.Fragment>
                     ))}
-                </ul>
                 {phase === 'intro' && (
                     <div className="mt-3 flex justify-end">
                         <button

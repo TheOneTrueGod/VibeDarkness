@@ -16,6 +16,8 @@ export enum ObjectiveType {
     Survive = 'survive',
     /** Keep allied/neutral units or structures safe while they act (e.g. lanternites building nests). */
     Protect = 'protect',
+    /** Wake or attune objects on the map (e.g. every wall crystal). */
+    Activate = 'activate',
 }
 
 export interface ObjectiveTypeDef {
@@ -32,6 +34,7 @@ export const OBJECTIVE_TYPE_DEFS: Record<ObjectiveType, ObjectiveTypeDef> = {
     [ObjectiveType.KillTarget]: { tileImage: null },
     [ObjectiveType.Survive]: { tileImage: null },
     [ObjectiveType.Protect]: { tileImage: null },
+    [ObjectiveType.Activate]: { tileImage: null },
 };
 
 export function getObjectiveTypeDef(type: ObjectiveType): ObjectiveTypeDef {

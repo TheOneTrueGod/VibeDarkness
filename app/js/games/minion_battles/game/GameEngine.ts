@@ -22,6 +22,7 @@ import { Effect } from './effects/Effect';
 import type { TeamId } from './teams';
 import type { TerrainManager } from '../terrain/TerrainManager';
 import type { BattleObjectiveDef, LevelEvent, PlayerControlDef } from '../storylines/types';
+import type { BattleObjectiveRow } from './managers/ObjectiveManager';
 import type { TriggerDef } from './triggers/triggerTypes';
 import type { SpecialTile } from './specialTiles/SpecialTile';
 import { isTileDefendPoint } from './specialTiles/SpecialTile';
@@ -613,8 +614,13 @@ export class GameEngine implements EngineContext {
         this.state.objectiveManager.setDefs(defs);
     }
 
-    getBattleObjectiveRows(): { id: string; label: string; completed: boolean }[] {
+    getBattleObjectiveRows(): BattleObjectiveRow[] {
         return this.state.objectiveManager.getDisplayRows();
+    }
+
+    /** Every optional objective and whether it was completed (for mission results). */
+    getOptionalObjectiveRows(): BattleObjectiveRow[] {
+        return this.state.objectiveManager.getOptionalObjectiveRows();
     }
 
     /** True when the objective is revealed in the objectives panel and not yet completed. */

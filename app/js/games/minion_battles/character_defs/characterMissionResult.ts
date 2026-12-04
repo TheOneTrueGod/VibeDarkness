@@ -1,4 +1,9 @@
-import type { CampaignResourceKey, MissionResearchRewardEntry, MissionResult } from '../../../types';
+import type {
+    CampaignResourceKey,
+    MissionOptionalObjectiveResult,
+    MissionResearchRewardEntry,
+    MissionResult,
+} from '../../../types';
 import type { MissionVictoryRecord } from '../storylines/missionVictoryRecord';
 import { applyOrderedHungerChanges, withHungerDelta } from '../storylines/matchHunger';
 import {
@@ -23,6 +28,8 @@ export type CharacterMissionResultExtras = {
     healthRestored?: number;
     /** Victory popover record (victory only); see `missionVictoryRecord.ts`. */
     victory?: MissionVictoryRecord;
+    /** Optional objectives and whether each was completed (victory only). */
+    optionalObjectives?: MissionOptionalObjectiveResult[];
 };
 
 export function buildCharacterMissionResultEntry(
@@ -51,6 +58,9 @@ export function buildCharacterMissionResultEntry(
     if (result === 'victory' && extras?.victory) {
         entry.victory = extras.victory;
     }
+    if (result === 'victory' && extras?.optionalObjectives && extras.optionalObjectives.length > 0) {
+        entry.optionalObjectives = extras.optionalObjectives;
+    }
     return entry;
 }
 
@@ -70,7 +80,26 @@ export function upsertCharacterMissionResultList(
         return null;
     }
     const newEntry = buildCharacterMissionResultEntry(missionId, result, timestamp, extras);
+    const optionalObjectives = mergeOptionalObjectives(existingEntry?.optionalObjectives, newEntry.optionalObjectives);
+    if (optionalObjectives) newEntry.optionalObjectives = optionalObjectives;
     return [...existingList.filter((r) => r.missionId !== missionId), newEntry];
+}
+
+/**
+ * Optional objectives across wins: an objective completed in an earlier win stays completed, and ids
+ * only the earlier win knew are kept. Undefined when neither side has any.
+ */
+export function mergeOptionalObjectives(
+    previous: readonly MissionOptionalObjectiveResult[] | undefined,
+    next: readonly MissionOptionalObjectiveResult[] | undefined,
+): MissionOptionalObjectiveResult[] | undefined {
+    if (!previous?.length && !next?.length) return undefined;
+    const byId = new Map<string, MissionOptionalObjectiveResult>();
+    for (const o of previous ?? []) byId.set(o.id, { id: o.id, completed: o.completed === true });
+    for (const o of next ?? []) {
+        byId.set(o.id, { id: o.id, completed: o.completed === true || byId.get(o.id)?.completed === true });
+    }
+    return [...byId.values()];
 }
 
 /** Cap match-end Hunger loss so it cannot push the character's Hunger below 0. */

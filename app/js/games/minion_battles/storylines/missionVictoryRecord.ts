@@ -10,6 +10,22 @@ import type { QuestLobbyFields, QuestVictoryContinuePlan } from './questLobby';
 import type { VictoryHealthConversion } from './victoryHealthConversion';
 import { HUNGER_RESOURCE_KEY, withHungerDelta } from './matchHunger';
 
+/** One objective line on the victory popover. */
+export interface VictoryObjectiveRecordRow {
+    id: string;
+    label: string;
+    /** Side objective; `completed` is only meaningful (and only set) on these. */
+    optional?: boolean;
+    completed?: boolean;
+}
+
+/** Optional objectives of a win and whether each was completed (what `MissionResult.optionalObjectives` stores). */
+export function optionalObjectiveOutcomes(
+    objectives: readonly VictoryObjectiveRecordRow[],
+): Array<{ id: string; completed: boolean }> {
+    return objectives.filter((o) => o.optional).map((o) => ({ id: o.id, completed: o.completed === true }));
+}
+
 /** Mission Results shown on the victory popover. */
 export interface MissionVictoryRewards {
     resourceDelta?: Partial<Record<CampaignResourceKey, number>>;
@@ -42,8 +58,11 @@ export type StoredQuestVictory =
 export interface MissionVictoryRecord {
     /** Lobby the win happened in. A replayed victory in the same lobby reuses this record. */
     lobbyId: string;
-    /** Objective rows still open at victory, crossed off at the start of the popover. */
-    objectives: Array<{ id: string; label: string }>;
+    /**
+     * Objective rows still open at victory, crossed off at the start of the popover. Optional objectives
+     * (`optional: true`) are always listed, with `completed` saying whether the party did them.
+     */
+    objectives: VictoryObjectiveRecordRow[];
     /** Hunger to HP conversion; null when nothing converts (no Hunger change, spectator). */
     conversion: VictoryHealthConversion | null;
     /** Null for spectators and NPC controllers (no rewards). */

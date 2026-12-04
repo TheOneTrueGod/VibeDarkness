@@ -330,7 +330,7 @@ export default function BattlePhase({
                 missionResult,
                 hungerLoss,
                 snapshot
-                    ? { ...snapshot, objectives: snapshot.objectives.filter((r) => !dismissed.has(r.id)) }
+                    ? { ...snapshot, objectives: snapshot.objectives.filter((r) => r.optional || !dismissed.has(r.id)) }
                     : undefined,
             );
         },

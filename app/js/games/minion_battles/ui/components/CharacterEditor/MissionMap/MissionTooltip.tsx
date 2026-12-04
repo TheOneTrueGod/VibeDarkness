@@ -12,6 +12,7 @@ import { getItemDef } from '../../../../character_defs/items';
 import { TestIds } from '../../../../../../testing/testIds';
 import { MAP_NODE_DISABLED_LABEL } from '../questBankUi';
 import MapTooltipCloseButton from './MapTooltipCloseButton';
+import { OPTIONAL_OBJECTIVES_HEADING } from '../../objectiveSections';
 import { CIRCLE_R, getStatusLabel, type TooltipData } from './missionMapHelpers';
 
 export default function MissionTooltip({
@@ -53,6 +54,16 @@ export default function MissionTooltip({
         ...(result?.itemId ? [result.itemId] : []),
     ], [result]);
     const hasRewards = gainedResources.length > 0 || gainedResearchRewards.length > 0 || gainedItemCardIds.length > 0;
+    const optionalObjectives = useMemo(() => {
+        if (result?.result !== 'victory') return [];
+        return (def?.battleObjectives ?? [])
+            .filter((o) => o.optional)
+            .map((o) => ({
+                id: o.id,
+                label: o.label,
+                completed: result.optionalObjectives?.some((r) => r.id === o.id && r.completed) === true,
+            }));
+    }, [def, result]);
 
     const TOOLTIP_W = 300;
     const TOOLTIP_APPROX_H = 160;
@@ -152,6 +163,25 @@ export default function MissionTooltip({
                             </div>
                         ) : (
                             <p className="text-[12px] text-zinc-500 italic">None</p>
+                        )}
+                        {optionalObjectives.length > 0 && (
+                            <p className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wide mt-2.5 mb-1">
+                                {OPTIONAL_OBJECTIVES_HEADING}
+                            </p>
+                        )}
+                        {optionalObjectives.length > 0 && (
+                            <ul className="flex flex-col gap-0.5" aria-label="Optional objectives">
+                                {optionalObjectives.map((o) => (
+                                    <li
+                                        key={o.id}
+                                        className={`text-[12px] leading-snug ${o.completed ? 'text-green-400' : 'text-zinc-500'}`}
+                                    >
+                                        {o.completed ? '✓ ' : ''}
+                                        {o.label}
+                                        {o.completed ? '' : ' (not completed)'}
+                                    </li>
+                                ))}
+                            </ul>
                         )}
                     </div>
                 )}

@@ -15,6 +15,8 @@ export interface ObjectivePresentationRow {
     id: string;
     label: string;
     completed: boolean;
+    /** Side objective: not needed to win. */
+    optional?: boolean;
 }
 
 export interface ObjectiveRowsDiff {

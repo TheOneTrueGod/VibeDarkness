@@ -9,6 +9,7 @@ import { TestIds } from '../../../../../testing/testIds';
 import { getFastVictorySequence, subscribeFastVictorySequence } from '../../../../../debugFlags';
 import type { CampaignRewardsPayload } from '../../../storylines/questRun';
 import type { VictoryHealthConversion } from '../../../storylines/victoryHealthConversion';
+import { OPTIONAL_OBJECTIVES_HEADING, splitOptionalObjectives } from '../objectiveSections';
 import HungerToHealthConversion from './HungerToHealthConversion';
 import VictoryRewardSections, { type VictoryMissionRewards } from './VictoryRewardSections';
 import { useVictorySequence } from './useVictorySequence';
@@ -23,6 +24,9 @@ import {
 export interface VictoryObjectiveRow {
     id: string;
     label: string;
+    /** Side objective: crossed off only when `completed`, otherwise shown as missed. */
+    optional?: boolean;
+    completed?: boolean;
 }
 
 interface VictoryPopoverProps {
@@ -115,12 +119,15 @@ function ObjectiveCrossOffRow({
     staggerMs: number;
     instant: boolean;
 }) {
-    const [armed, setArmed] = useState(instant);
+    const [armedRaw, setArmed] = useState(instant);
     useEffect(() => {
-        if (armed) return undefined;
+        if (armedRaw) return undefined;
         const id = requestAnimationFrame(() => requestAnimationFrame(() => setArmed(true)));
         return () => cancelAnimationFrame(id);
-    }, [armed]);
+    }, [armedRaw]);
+    // A missed optional objective is never crossed off.
+    const missed = row.optional === true && row.completed !== true;
+    const armed = armedRaw && !missed;
     const delay = armed && !instant ? index * staggerMs : 0;
     return (
         <li
@@ -140,8 +147,55 @@ function ObjectiveCrossOffRow({
             >
                 {armed ? '✓' : ''}
             </span>
-            <span className={armed ? 'line-through' : ''}>{row.label}</span>
+            <span className={armed ? 'line-through' : missed ? 'text-gray-400' : ''}>
+                {row.label}
+                {missed ? <span className="ml-1.5 text-xs italic text-gray-500">(not completed)</span> : null}
+            </span>
         </li>
+    );
+}
+
+/** The victory popover's objective rows: required ones cross off in turn; a missed optional one stays open. */
+export function VictoryObjectiveList({
+    objectives,
+    staggerMs,
+    instant,
+}: {
+    objectives: readonly VictoryObjectiveRow[];
+    staggerMs: number;
+    instant: boolean;
+}) {
+    const { required, optional } = splitOptionalObjectives(objectives);
+    return (
+        <div className="flex flex-col gap-1">
+            {required.length > 0 ? (
+                <ul className="flex flex-col gap-1" aria-label="Objectives">
+                    {required.map((row, i) => (
+                        <ObjectiveCrossOffRow key={row.id} row={row} index={i} staggerMs={staggerMs} instant={instant} />
+                    ))}
+                </ul>
+            ) : null}
+            {optional.length > 0 ? (
+                <>
+                    <div
+                        className={`px-1.5 text-left text-[10px] font-semibold uppercase tracking-wide text-gray-500 ${required.length > 0 ? 'mt-2' : ''}`}
+                    >
+                        {OPTIONAL_OBJECTIVES_HEADING}
+                    </div>
+                    <ul className="flex flex-col gap-1" aria-label="Optional objectives">
+                        {optional.map((row, i) => (
+                            <ObjectiveCrossOffRow
+                                key={row.id}
+                                row={row}
+                                index={required.length + i}
+                                staggerMs={staggerMs}
+                                instant={instant}
+                            />
+                        ))}
+                    </ul>
+                </>
+            ) : null}
+        </div>
     );
 }
 
@@ -216,17 +270,11 @@ export default function VictoryPopover({
                         {hasObjectives || hasConversion ? (
                             <div className="mb-4 flex flex-col gap-3 rounded-lg border border-border-custom bg-surface px-4 py-3">
                                 {hasObjectives ? (
-                                    <ul className="flex flex-col gap-1" aria-label="Objectives">
-                                        {objectives.map((row, i) => (
-                                            <ObjectiveCrossOffRow
-                                                key={row.id}
-                                                row={row}
-                                                index={i}
-                                                staggerMs={VICTORY_OBJECTIVE_STAGGER_MS / speedMultiplier}
-                                                instant={reducedMotion}
-                                            />
-                                        ))}
-                                    </ul>
+                                    <VictoryObjectiveList
+                                        objectives={objectives}
+                                        staggerMs={VICTORY_OBJECTIVE_STAGGER_MS / speedMultiplier}
+                                        instant={reducedMotion}
+                                    />
                                 ) : null}
                                 {conversion && showConversion ? (
                                     <Reveal durationMs={stageDurationMs('conversion') * 0.3}>

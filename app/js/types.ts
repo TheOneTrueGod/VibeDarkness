@@ -88,6 +88,17 @@ export interface MissionResult {
     healthRestored?: number;
     /** What the victory popover showed for this win (victory only); rebuilds the popover after a reload. */
     victory?: MissionVictoryRecord;
+    /**
+     * The mission's optional (side) objectives and whether each was completed (victory only; omitted when
+     * the mission has none). Once completed, a later win that misses it keeps it completed.
+     */
+    optionalObjectives?: MissionOptionalObjectiveResult[];
+}
+
+/** One optional objective on a mission result. */
+export interface MissionOptionalObjectiveResult {
+    id: string;
+    completed: boolean;
 }
 
 /** Resource keys come from the `CAMPAIGN_RESOURCE_DEFS` table in `campaignResources.ts`. */

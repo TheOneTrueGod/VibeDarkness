@@ -2,8 +2,11 @@
 
 /** Battle-layer facts captured at the moment of victory and handed up with `onVictory`. */
 export interface VictorySnapshot {
-    /** Objective rows of the mission (label + completed), in display order. */
-    objectives: Array<{ id: string; label: string; completed: boolean }>;
+    /**
+     * Objective rows of the mission (label + completed), in display order: the listed required rows,
+     * then every optional objective (`optional: true`) whether or not it was listed.
+     */
+    objectives: Array<{ id: string; label: string; completed: boolean; optional?: boolean }>;
     /** Local player unit at match end; null for spectators / NPC controllers / no unit. */
     playerHp: { hp: number; maxHp: number } | null;
 }

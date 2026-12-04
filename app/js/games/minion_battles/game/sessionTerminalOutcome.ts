@@ -76,8 +76,10 @@ export function victorySnapshotFor(engine: GameEngine): VictorySnapshot {
         engine.localPlayerId,
         engine.getLocalPlayerUnit(),
     );
+    // Required rows as listed; every optional objective (listed or not) with whether it was done.
+    const required = engine.getBattleObjectiveRows().filter((r) => !r.optional);
     return {
-        objectives: engine.getBattleObjectiveRows(),
+        objectives: [...required, ...engine.getOptionalObjectiveRows()],
         playerHp: unit ? { hp: unit.hp, maxHp: unit.maxHp } : null,
     };
 }

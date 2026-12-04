@@ -116,7 +116,9 @@ export default function MinionBattlesGame({
     /** Objective rows and player HP captured at victory (survives the post-mission story phase). */
     const victorySnapshotRef = useRef<VictorySnapshot | null>(null);
     const snapshotVictoryObjectives = (): MissionVictoryRecord['objectives'] =>
-        victorySnapshotRef.current?.objectives.map(({ id, label }) => ({ id, label })) ?? [];
+        victorySnapshotRef.current?.objectives.map(({ id, label, optional, completed }) =>
+            optional ? { id, label, optional, completed } : { id, label },
+        ) ?? [];
     /** Bare record (title, objectives, Continue) when the win could not be recorded at all. */
     const fallbackVictoryRecord = (): MissionVictoryRecord => ({
         lobbyId,

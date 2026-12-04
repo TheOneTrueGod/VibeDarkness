@@ -2,11 +2,13 @@
  * The Castle Courtyard — Chapter 3, second mission. Picks up where The Lonely Castle ends: the party
  * starts on the moat bridge of the castle gate (61_49), with the courtyard (61_48) beyond the gate yard.
  *
- * Four swarm nests are already placed: two in the courtyard's northern corners and one in each gate
- * alcove. Destroying all four wins, and the objective counts them as they fall. One wolf stack
+ * Two swarm nests are already placed, in the courtyard's northern corners, each marked with a "!".
+ * Destroying both wins, and the objective counts them as they fall. Attuning every wall crystal is an
+ * optional objective: tracked and recorded on the mission result, but not needed to win. One wolf stack
  * rises on the approach south of the moat every other round from round 2; from round 3 a second wolf
  * stack rises there every round (wolf stacks: R2 1, R3 1, R4 2, R5 1, ...).
- * Two wolves wait in the entrance corridor, just north of the husk that paces it.
+ * Two wolves wait in the entrance corridor, with the husk that paces it just north of them. The husk
+ * sets off south first, so the wolves charge the party on the bridge with the husk following behind.
  *
  * Husks — the castle's former residents — are there from the start, still walking their old rounds
  * in the gate yard and courtyard (`sentryPatrol` AI). They ignore the party until hurt or until
@@ -70,17 +72,8 @@ const GATE_SLOT = { tileCol: 0, tileRow: 1 } as const;
 export const BRIDGE_CAMPFIRE_CELL = onMission(GATE_SLOT.tileCol, GATE_SLOT.tileRow, MOAT_BRIDGE);
 export const NORTHWEST_NEST_CELL = onMission(COURTYARD_SLOT.tileCol, COURTYARD_SLOT.tileRow, COURTYARD_NORTHWEST);
 export const NORTHEAST_NEST_CELL = onMission(COURTYARD_SLOT.tileCol, COURTYARD_SLOT.tileRow, COURTYARD_NORTHEAST);
-/** Centre of the west gate alcove (global col 3, row 29). */
-export const WEST_ALCOVE_NEST_CELL = onMission(GATE_SLOT.tileCol, GATE_SLOT.tileRow, { col: 3, row: 7 });
-/** Centre of the east gate alcove (global col 17, row 29). */
-export const EAST_ALCOVE_NEST_CELL = onMission(GATE_SLOT.tileCol, GATE_SLOT.tileRow, { col: 17, row: 7 });
 /** Every swarm nest the party has to destroy. */
-export const COURTYARD_NEST_CELLS = [
-    NORTHWEST_NEST_CELL,
-    NORTHEAST_NEST_CELL,
-    WEST_ALCOVE_NEST_CELL,
-    EAST_ALCOVE_NEST_CELL,
-] as const;
+export const COURTYARD_NEST_CELLS = [NORTHWEST_NEST_CELL, NORTHEAST_NEST_CELL] as const;
 /** Denominator on the Destroy Spawners objective. */
 export const COURTYARD_SPAWNER_TOTAL = COURTYARD_NEST_CELLS.length;
 
@@ -112,13 +105,18 @@ export const APPROACH_WAVE_OPENING_WOLVES = 1;
 export const APPROACH_WAVE_START_ROUND = 3;
 export const APPROACH_WAVE_WOLVES = 1;
 /**
- * Two wolves in the gate passage, one cell north of the corridor husk (local row 8).
- * The husk stands on the seam between these columns, between the wolves and the bridge.
+ * Two wolves in the gate passage (local row 7). The corridor husk starts one cell north of them, on
+ * the seam between these columns, and walks south first.
  */
 export const CORRIDOR_WOLF_CELLS = [
     onMission(GATE_SLOT.tileCol, GATE_SLOT.tileRow, { col: 10, row: 7 }),
     onMission(GATE_SLOT.tileCol, GATE_SLOT.tileRow, { col: 11, row: 7 }),
 ] as const;
+
+/** Corridor husk: starts one row north of the corridor wolves (segment-local; the seam east of col 10). */
+export const CORRIDOR_HUSK_START = { col: 10, row: 6 } as const;
+/** South end of the corridor husk's patrol, by the gate mouth; its first leg. */
+export const CORRIDOR_HUSK_SOUTH_END = { col: 10, row: 11 } as const;
 
 /** A Husk's patrol: it spawns on `from` and paces back and forth to `to` (segment-local cells). */
 export interface HuskRoute {
@@ -141,15 +139,9 @@ export const HUSK_ROUTES: readonly HuskRoute[] = [
     // East alcove, the mirror of the west.
     { slot: GATE_SLOT, from: { col: 19, row: 5 }, to: { col: 16, row: 5 } },
     { slot: GATE_SLOT, from: { col: 15, row: 6 }, to: { col: 15, row: 8 } },
-    // Entrance corridor: spawn on the centre line near global row 30, and pace the gate passage.
-    {
-        slot: GATE_SLOT,
-        from: { col: 10, row: 8 },
-        to: { col: 10, row: 6 },
-        also: [{ col: 10, row: 11 }],
-        alongCorridorCenter: true,
-        startAtSpawn: false,
-    },
+    // Entrance corridor: spawn on the centre line just north of the corridor wolves, walk south
+    // behind them towards the bridge first, then pace back north.
+    { slot: GATE_SLOT, from: CORRIDOR_HUSK_START, to: CORRIDOR_HUSK_SOUTH_END, alongCorridorCenter: true },
     // Courtyard: one down each aisle beside the fountain (starting at opposite ends), one along the keep wall.
     { slot: COURTYARD_SLOT, from: { col: 7, row: 19 }, to: { col: 7, row: 4 } },
     { slot: COURTYARD_SLOT, from: { col: 14, row: 4 }, to: { col: 14, row: 19 } },
@@ -164,6 +156,8 @@ export const HUSK_ROUTES: readonly HuskRoute[] = [
 ];
 
 export const OBJECTIVE_DESTROY_SPAWNERS = 'destroy_spawners';
+/** Optional: wake every wall crystal in the gate and courtyard. */
+export const OBJECTIVE_ATTUNE_CRYSTALS = 'attune_crystals';
 
 function swarmNest(cell: { col: number; row: number }): EnemySpawnDef {
     return {
@@ -225,6 +219,19 @@ export const THE_CASTLE_COURTYARD_OBJECTIVES: BattleObjectiveDef[] = [
             total: COURTYARD_SPAWNER_TOTAL,
         },
         toComplete: { type: 'unitDead', unitCharacterId: SWARM_NEST_CHARACTER_ID },
+        showObjectiveMarker: {
+            enable: true,
+            target: { type: 'unitCharacterId', characterId: SWARM_NEST_CHARACTER_ID },
+            showOffscreen: true,
+        },
+    },
+    {
+        id: OBJECTIVE_ATTUNE_CRYSTALS,
+        objectiveType: ObjectiveType.Activate,
+        label: chapter3Scripts.the_castle_courtyard.objectives.attune_crystals,
+        optional: true,
+        progress: { type: 'specialTilesActive', defId: 'WallCrystal' },
+        toComplete: { type: 'allSpecialTilesActive', defId: 'WallCrystal' },
     },
 ];
 

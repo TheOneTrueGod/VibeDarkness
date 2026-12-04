@@ -32,6 +32,7 @@ import {
 import { computeVictoryHealthConversion, type VictorySnapshot } from './storylines/victoryHealthConversion';
 import {
     findLobbyVictoryRecord,
+    optionalObjectiveOutcomes,
     storedQuestVictoryFromPlan,
     withRecordedHunger,
     type MissionVictoryRecord,
@@ -130,7 +131,13 @@ export function useQuestFlow({
                         quest: victory.quest,
                     };
                     const healthRestored = conversion ? Math.round(conversion.hpAfter - conversion.hpBefore) : 0;
-                    nextExtras = { ...nextExtras, ...(healthRestored > 0 ? { healthRestored } : {}), victory: record };
+                    const optionalObjectives = optionalObjectiveOutcomes(victory.objectives);
+                    nextExtras = {
+                        ...nextExtras,
+                        ...(healthRestored > 0 ? { healthRestored } : {}),
+                        ...(optionalObjectives.length > 0 ? { optionalObjectives } : {}),
+                        victory: record,
+                    };
                 }
                 const existingMap: Record<string, MissionResult[]> = rawChar.missionResults ?? {};
                 const existingList = existingMap[campaignId] ?? [];

@@ -12,6 +12,7 @@ import { TerrainType } from '../../terrain/TerrainType';
 import { ObjectiveType } from '../../storylines/objectiveTypes';
 import { getObjectiveTilesImage } from './ObjectiveManager';
 import type { BattleObjectiveDef } from '../../storylines/types';
+import type { SpecialTile } from '../specialTiles/SpecialTile';
 
 describe('ObjectiveManager', () => {
     it('hides chained objective until prerequisite completes, then completes when condition is met', () => {
@@ -253,6 +254,47 @@ describe('objective tile markers by objectiveType', () => {
         expect(markers.map((m) => m.id)).toEqual(['go']);
         expect(markers[0]!.image).toBe('footprint');
         expect(markers[0]!.tiles).toHaveLength(9);
+        engine.destroy();
+    });
+
+    it('an optional objective counts awake special tiles, completes when all are awake, and is listed as optional', () => {
+        const engine = new GameEngine();
+        engine.prepareForNewGame({ localPlayerId: 'p1', randomSeed: 1 });
+        const crystal = (id: string, col: number): SpecialTile => ({
+            id,
+            defId: 'WallCrystal',
+            col,
+            row: 1,
+            hp: 1,
+            maxHp: 1,
+            dormant: true,
+        });
+        const a = crystal('c1', 1);
+        const b = crystal('c2', 3);
+        engine.addSpecialTile(a);
+        engine.addSpecialTile(b);
+        engine.registerBattleObjectives([
+            {
+                id: 'attune',
+                label: 'Attune',
+                objectiveType: ObjectiveType.Activate,
+                optional: true,
+                progress: { type: 'specialTilesActive', defId: 'WallCrystal' },
+                toComplete: { type: 'allSpecialTilesActive', defId: 'WallCrystal' },
+            },
+        ]);
+        const row = () => engine.getBattleObjectiveRows()[0];
+        expect(row()).toEqual({ id: 'attune', label: 'Attune (0/2)', completed: false, optional: true });
+
+        a.dormant = false;
+        engine.state.objectiveManager.processObjectives();
+        expect(row()).toMatchObject({ label: 'Attune (1/2)', completed: false });
+        expect(engine.getOptionalObjectiveRows()).toEqual([{ id: 'attune', label: 'Attune', completed: false, optional: true }]);
+
+        b.dormant = false;
+        engine.state.objectiveManager.processObjectives();
+        expect(row()).toMatchObject({ label: 'Attune (2/2)', completed: true });
+        expect(engine.getOptionalObjectiveRows()[0]?.completed).toBe(true);
         engine.destroy();
     });
 });
