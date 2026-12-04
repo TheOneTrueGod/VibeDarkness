@@ -72,6 +72,22 @@ export function resolveSlideDirection(
     return { tile, dirCol: tile.col - c.col, dirRow: tile.row - c.row };
 }
 
+/**
+ * Source tiles Rock Slide draws from without breaking: any caster may pick them, whatever its access,
+ * and they stay standing.
+ */
+export const UNBROKEN_SLIDE_SOURCE_TYPES: readonly TerrainType[] = [TerrainType.Brick];
+
+/** True when `tile` is a source the slide uses but leaves standing (Brick). */
+export function isUnbrokenSlideSource(tm: TerrainManager, tile: TileCoord): boolean {
+    return tm.isInBounds(tile.col, tile.row) && UNBROKEN_SLIDE_SOURCE_TYPES.includes(tm.getEffectiveTerrainType(tile.col, tile.row));
+}
+
+/** A legal rock pick: rock the caster may break, or an unbroken source (Brick). */
+export function isSlideSourceTile(tm: TerrainManager, tile: TileCoord, casterId: string): boolean {
+    return isUnbrokenSlideSource(tm, tile) || tm.canSourceAffectRockAt(tile.col, tile.row, casterId);
+}
+
 /** The rock may spawn on `tile` iff it is in bounds, not rock (or a Rock variant) and otherwise walkable. */
 export function isSlideSpawnTile(tm: TerrainManager, tile: TileCoord): boolean {
     if (!tm.isInBounds(tile.col, tile.row)) return false;

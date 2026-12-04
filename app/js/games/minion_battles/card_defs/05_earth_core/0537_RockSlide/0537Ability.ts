@@ -5,7 +5,8 @@
  * and comes to rest as a new rock tile. Impact Wall (research) punches three rocks side by side
  * (the picked tile and the two beside it, across the slide). Each has the full effect, but the volley
  * strikes each unit once between them, and each comes to rest as its own rock tile. A side rock whose
- * start tile is not spawnable is skipped. Each cast costs `ROCK_SLIDE_ROCK_COST` rock.
+ * start tile is not spawnable is skipped. Each cast costs `ROCK_SLIDE_ROCK_COST` rock (2 with Impact Wall).
+ * The source may be a Brick tile, with or without brick access: the slide uses it and leaves it standing.
  *
  * Timeline (seconds):
  *   0.00        pick the rock (interactive select; the shake starts on the windup)
@@ -74,6 +75,8 @@ import {
     resolveRockTile,
     resolveSlideDirection,
     isSlideSpawnTile,
+    isSlideSourceTile,
+    isUnbrokenSlideSource,
     slideLaneTiles,
 } from './rockSlideHelpers';
 import {
@@ -164,11 +167,14 @@ function slideLanes(ctx: CastBehaviourSetupContext, origin: Point, dir: Point): 
     return [centre!, ...sides.filter((p) => tm != null && isSlideSpawnTile(tm, worldToTile(p.x, p.y)))];
 }
 
-/** Step 2: the picked rock becomes rubble at the end of the windup (it banks no rock: the cast costs rock). */
+/**
+ * Step 2: the picked rock becomes rubble at the end of the windup (it banks no rock: the cast costs rock).
+ * A Brick source is left standing.
+ */
 function destroyPickedRock(ctx: CastBehaviourTickContext): void {
     const tile = rockTileOf(ctx.caster, ctx.target);
     const tm = ctx.engine.terrainManager;
-    if (!tile || !tm) return;
+    if (!tile || !tm || isUnbrokenSlideSource(tm, tile)) return;
     if (tm.destroyRock(tile.col, tile.row, ctx.caster.id)) {
         const c = tileCentre(tile);
         spawnRockSlideBreak(ctx.engine, c.x, c.y);
@@ -232,8 +238,8 @@ const TIMINGS: AbilityTimingInterval[] = [
             validatePick({ caster, engine, pick }) {
                 const tm = terrainOf(engine);
                 const tile = pick.type === 'pixel' && pick.position ? resolveRockTile(caster, pick.position) : null;
-                // Gated rock (Brick) is pickable only by a caster with access.
-                return tm !== null && tile !== null && tm.canSourceAffectRockAt(tile.col, tile.row, caster.id);
+                // Rock the caster may break, or Brick (which any caster may use; it is left standing).
+                return tm !== null && tile !== null && isSlideSourceTile(tm, tile, caster.id);
             },
         },
     },

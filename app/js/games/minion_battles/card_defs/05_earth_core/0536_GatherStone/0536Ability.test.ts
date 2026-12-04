@@ -19,6 +19,7 @@ import {
 } from '../../../../../researchTrees/trees/earth';
 import {
     GATHER_STONE_ROCK_RESOURCE_PER_TILE,
+    GATHER_STONE_BRICK_TILE_WORTH,
     GATHER_STONE_RUBBLE_DAMAGE,
 } from '../earthCoreConstants';
 import { ensureAbilityRuntimeState } from '../../../abilities/abilityUses';
@@ -256,6 +257,40 @@ describe('Gather Stone (0536) cast behaviours', () => {
             expect(byTile(col).length).toBeLessThanOrEqual(6);
         }
         expect(chips.every((e) => (e.effectData as { targetUnitId?: string }).targetUnitId === caster.id)).toBe(true);
+    });
+
+    it('leaves brick standing, even with brick access, and banks a quarter tile of rock for each', () => {
+        const caster = makeUnit({ id: 'caster', teamId: 'player', col: 5, row: 5 });
+        caster.attachResource(new Rock(), new EventBus());
+        const { engine, terrain } = makeEngine({
+            terrain: { '4,5': TerrainType.Brick, '6,5': TerrainType.Brick, '5,4': TerrainType.Rock },
+        });
+        // A caster with brick access could otherwise break it.
+        const tm = (engine as { terrainManager: Record<string, unknown> }).terrainManager;
+        tm.canSourceAffectRockAt = (col: number, row: number) =>
+            [TerrainType.Rock, TerrainType.Brick].includes(terrain.types.get(`${col},${row}`)!);
+
+        gather(engine, caster, pixelTarget(5, 5));
+
+        expect(terrain.destroyRock).toHaveBeenCalledTimes(1);
+        expect(terrain.destroyRock).toHaveBeenCalledWith(5, 4, caster.id);
+        expect(terrain.types.get('4,5')).toBe(TerrainType.Brick);
+        expect(terrain.types.get('6,5')).toBe(TerrainType.Brick);
+        // One rock tile plus two bricks at a quarter tile each: 1.5 tiles' worth.
+        expect(caster.getResource('rock')!.current)
+            .toBeCloseTo((1 + 2 * GATHER_STONE_BRICK_TILE_WORTH) * GATHER_STONE_ROCK_RESOURCE_PER_TILE);
+    });
+
+    it('banks rock from a patch of only brick', () => {
+        const caster = makeUnit({ id: 'caster', teamId: 'player', col: 5, row: 5 });
+        caster.attachResource(new Rock(), new EventBus());
+        const { engine, terrain } = makeEngine({ terrain: { '5,5': TerrainType.Brick } });
+
+        gather(engine, caster, pixelTarget(5, 5));
+
+        expect(terrain.destroyRock).not.toHaveBeenCalled();
+        expect(caster.getResource('rock')!.current)
+            .toBeCloseTo(GATHER_STONE_BRICK_TILE_WORTH * GATHER_STONE_ROCK_RESOURCE_PER_TILE);
     });
 
     it('skips out-of-bounds cells so edge-of-map voids do not grant rock', () => {

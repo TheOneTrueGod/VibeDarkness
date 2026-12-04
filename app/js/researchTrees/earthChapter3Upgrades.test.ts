@@ -77,9 +77,9 @@ describe('Earth chapter 3 upgrades', () => {
         expect(node(EARTH_NODE_CLAW_HURL).prereqNodeIds).toEqual([EARTH_NODE_EARTH_CORE]);
     });
 
-    it('charges half again as much rock for the wall upgrades', () => {
+    it('charges extra rock for the wall upgrades: half again for Tomb Wall, 2 in all for Impact Wall', () => {
         expect(STONE_TOMB_WALL_ROCK_COST_FLAT).toBe(STONE_TOMB_ROCK_COST / 2);
-        expect(ROCK_SLIDE_WALL_ROCK_COST_FLAT).toBe(ROCK_SLIDE_ROCK_COST / 2);
+        expect(ROCK_SLIDE_ROCK_COST + ROCK_SLIDE_WALL_ROCK_COST_FLAT).toBe(2);
         expect(node(EARTH_NODE_TOMB_WALL).abilityResearchModifiers?.[0]?.resourceCostFlat)
             .toBe(STONE_TOMB_WALL_ROCK_COST_FLAT);
         expect(node(EARTH_NODE_SLIDE_WALL).abilityResearchModifiers?.[0]?.resourceCostFlat)

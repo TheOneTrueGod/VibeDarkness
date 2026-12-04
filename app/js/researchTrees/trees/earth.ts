@@ -7,6 +7,7 @@ import {
     EARTH_CORE_MISSION_START_ROCK_AMOUNT,
     GATHER_STONE_TILES_PER_THROW_REFUND,
     ROCK_SLIDE_WALL_ROCK_COST_FLAT,
+    ROCK_SLIDE_ROCK_COST,
     STONE_TOMB_STAGE1_DAMAGE,
     STONE_TOMB_STAGE2_DAMAGE,
     STONE_TOMB_WALL_ROCK_COST_FLAT,
@@ -304,7 +305,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_SLIDE_WALL,
             title: 'Impact Wall',
-            description: `Rock Slide launches {${STONE_WALL_LENGTH}} rocks side by side, each enemy hit once, and costs {50%} more rock.`,
+            description: `Rock Slide launches {${STONE_WALL_LENGTH}} rocks side by side, each enemy hit once, and costs {${ROCK_SLIDE_ROCK_COST + ROCK_SLIDE_WALL_ROCK_COST_FLAT}} rock.`,
             flavorText: 'The stone does not lie down where it lands.',
             order: 15,
             tier: EARTH_CHAPTER3_UPGRADE_TIER,

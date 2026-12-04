@@ -2,7 +2,8 @@
  * Gather Stone — Earth Core ground ability. The caster marks a 3x3 tile patch up to
  * two tiles away and, half a second later, breaks every intact rock tile in it, banking half a rock per
  * full tile of durability removed (and feeding Resonance to nearby Earth allies for free via the
- * stone-damage event). Every second tile broken restores a use of each rock throw (an ON_ROCK_BROKEN
+ * stone-damage event). Brick in the patch is never damaged, but each Brick tile counts as a quarter of
+ * a tile toward the rock banked (`TerrainStrike.siphon`). Every second tile broken restores a use of each rock throw (an ON_ROCK_BROKEN
  * rule). The "Grinding Debris"
  * research node adds a bite: enemies standing on rubble in the patch take 6 damage,
  * once each, and that hit can be blocked. It is stationary space control that turns cleared
@@ -36,6 +37,7 @@ import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
 import { EARTH_TREE_ID, EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE } from '../../../../../researchTrees/trees/earth';
 import {
     GATHER_STONE_ROCK_RESOURCE_PER_TILE,
+    GATHER_STONE_BRICK_TILE_WORTH,
     GATHER_STONE_TILES_PER_THROW_REFUND,
     GATHER_STONE_RUBBLE_DAMAGE,
     GATHER_STONE_MAX_TILE_OFFSET,
@@ -78,10 +80,12 @@ function gatherCells(ctx: CastBehaviourTickContext): TileCoord[] {
 /**
  * Rock harvest: every intact rock tile in the patch breaks and banks rock
  * (feeding Resonance to nearby Earth allies for free via the stone-damage event).
+ * Brick is left standing and counts a quarter tile each.
  */
 const gatherHarvest = CastBehaviours.TerrainStrike()
     .atTiles(gatherCells)
     .breakRock()
+    .siphon([TerrainType.Brick], GATHER_STONE_BRICK_TILE_WORTH)
     .onStruck((ctx, struck, rockDamaged) => {
         ctx.caster.getResource('rock')?.add(rockDamaged * GATHER_STONE_ROCK_RESOURCE_PER_TILE);
         spawnGatherStoneRockImpacts(ctx.engine, ctx.caster, struck);
@@ -227,6 +231,7 @@ export const GatherStoneAbility_0536: AbilityStatic = {
         return [
             `Mark a 3x3 patch of ground within ${GATHER_STONE_MAX_TILE_OFFSET} tiles`,
             `After ${GATHER_STONE_PREFIRE}s, break each rock tile in the patch and bank ${GATHER_STONE_ROCK_RESOURCE_PER_TILE} rock per tile's worth of rock durability removed`,
+            `Brick is left standing, but counts as {${GATHER_STONE_BRICK_TILE_WORTH * 100}%} of a tile`,
             `Every ${GATHER_STONE_TILES_PER_THROW_REFUND} rock tiles broken restore {1} use of your rock throws`,
             `Grinding Debris: enemies on rubble in the patch take {${GATHER_STONE_RUBBLE_DAMAGE}} damage`,
         ];

@@ -12,6 +12,9 @@
  *  - `breakRock()`: every intact rock tile in the area takes enough damage to break, whatever its
  *    durability (`TerrainManager.destroyRock`). Used by Gather Stone and Digging Claws.
  *
+ * `siphon(types, tilesWorth)` leaves tiles of `types` untouched (no damage, whatever the caster's
+ * access) but counts each as `tilesWorth` of a tile toward `rockDamaged`. Gather Stone siphons Brick.
+ *
  * Every rock tile a strike breaks (any effect) fires `ON_ROCK_BROKEN` on the cast's ability, so an
  * ability rewards breaking rock declaratively in `abilityEvents` (see `strikeTerrainForCast`).
  *
@@ -35,6 +38,13 @@ import type { AbilityEngineContext } from '../AbilityEngineContext';
 import { resolveTargetToPoint } from '../targeting';
 import type { TileCoord } from '../tileAreaHelpers';
 import { triggerAbilityEventFromRockBroken } from '../events';
+import type { TerrainType } from '../../terrain/TerrainType';
+
+/** Terrain a strike draws from without harming it: each tile of `types` counts `tilesWorth` toward `rockDamaged`. */
+export interface TerrainStrikeSiphon {
+    types: readonly TerrainType[];
+    tilesWorth: number;
+}
 
 export type TerrainStrikeEffect =
     | {
@@ -66,29 +76,41 @@ export function strikeTerrain(
     return strikeTerrainDetailed(engine, caster, tiles, effect).struck;
 }
 
+/** Result of a strike. `siphoned` is empty unless a siphon was given. */
+export interface TerrainStrikeResult {
+    struck: TileCoord[];
+    rockDamaged: number;
+    broken: TileCoord[];
+    /** Siphoned tiles: left intact, each counted `tilesWorth` in `rockDamaged`. */
+    siphoned: TileCoord[];
+}
+
 /**
  * {@link strikeTerrain} that also reports `rockDamaged`: the rock durability actually removed, in tiles'
  * worth of full HP (1 = a full tile's durability). A tile that had less than the hit left only counts
- * what it lost. `consumeRock` counts the destroyed tile's remaining durability.
+ * what it lost. `consumeRock` counts the destroyed tile's remaining durability. With a `siphon`, tiles
+ * of its types are skipped by the effect (never damaged) and add `tilesWorth` each instead.
  */
 export function strikeTerrainDetailed(
     engine: Pick<AbilityEngineContext, 'terrainManager'>,
     caster: Pick<Unit, 'id'>,
     tiles: readonly TileCoord[],
     effect: TerrainStrikeEffect,
-): { struck: TileCoord[]; rockDamaged: number; broken: TileCoord[] } {
+    siphon?: TerrainStrikeSiphon,
+): TerrainStrikeResult {
     const tm = engine.terrainManager;
-    if (!tm || tiles.length === 0) return { struck: [], rockDamaged: 0, broken: [] };
+    if (!tm || tiles.length === 0) return { struck: [], rockDamaged: 0, broken: [], siphoned: [] };
 
     if (effect.kind === 'consumeRock') {
         const centre = tiles[0]!;
         const destroyed = tm.consumeRockInRadius(centre.col, centre.row, effect.radiusTiles, caster.id);
-        if (!destroyed) return { struck: [], rockDamaged: 0, broken: [] };
+        if (!destroyed) return { struck: [], rockDamaged: 0, broken: [], siphoned: [] };
         const tile = { col: destroyed.col, row: destroyed.row };
         return {
             struck: [tile],
             rockDamaged: destroyed.maxHealth > 0 ? destroyed.previousHealth / destroyed.maxHealth : 1,
             broken: [{ ...tile }],
+            siphoned: [],
         };
     }
 
@@ -97,8 +119,15 @@ export function strikeTerrainDetailed(
     // false out of bounds (edge-of-map voids never count) and on gated variants (Brick) without access.
     const struck: TileCoord[] = [];
     const broken: TileCoord[] = [];
+    const siphoned: TileCoord[] = [];
     let rockDamaged = 0;
     for (const tile of tiles) {
+        if (siphon && tm.isInBounds(tile.col, tile.row)
+            && siphon.types.includes(tm.getEffectiveTerrainType(tile.col, tile.row))) {
+            rockDamaged += siphon.tilesWorth;
+            siphoned.push({ col: tile.col, row: tile.row });
+            continue;
+        }
         if (!tm.canSourceAffectRockAt(tile.col, tile.row, caster.id)) continue;
         const before = tm.getRockHealth(tile.col, tile.row);
         const maxHealth = tm.getRockMaxHealth(tile.col, tile.row);
@@ -109,7 +138,7 @@ export function strikeTerrainDetailed(
         struck.push({ col: tile.col, row: tile.row });
         if (!tm.isIntactRockAt(tile.col, tile.row)) broken.push({ col: tile.col, row: tile.row });
     }
-    return { struck, rockDamaged, broken };
+    return { struck, rockDamaged, broken, siphoned };
 }
 
 /**
@@ -121,8 +150,9 @@ export function strikeTerrainForCast(
     ctx: Pick<CastBehaviourTickContext, 'engine' | 'caster' | 'abilityId'>,
     tiles: readonly TileCoord[],
     effect: TerrainStrikeEffect,
-): { struck: TileCoord[]; rockDamaged: number; broken: TileCoord[] } {
-    const result = strikeTerrainDetailed(ctx.engine, ctx.caster, tiles, effect);
+    siphon?: TerrainStrikeSiphon,
+): TerrainStrikeResult {
+    const result = strikeTerrainDetailed(ctx.engine, ctx.caster, tiles, effect, siphon);
     if (result.broken.length > 0) {
         triggerAbilityEventFromRockBroken({
             engine: ctx.engine,
@@ -138,6 +168,7 @@ export class TerrainStrikeBehaviour implements CastBehaviour {
     private _resolveTiles: ((ctx: CastBehaviourTickContext) => TileCoord[]) | null = null;
     private _effect: TerrainStrikeEffect = { kind: 'damageRock' };
     private _at: 'start' | 'end' = 'start';
+    private _siphon: TerrainStrikeSiphon | undefined;
     private _onStruck: ((ctx: CastBehaviourTickContext, struck: TileCoord[], rockDamaged: number) => void) | null = null;
 
     /** Strike the tile containing the point `resolver` returns (null skips the strike). */
@@ -175,6 +206,15 @@ export class TerrainStrikeBehaviour implements CastBehaviour {
         return this;
     }
 
+    /**
+     * Tiles of `types` are never damaged by this strike (whatever the caster's access), but each
+     * counts as `tilesWorth` of a tile toward `rockDamaged` and is passed to `onStruck`.
+     */
+    siphon(types: readonly TerrainType[], tilesWorth: number): this {
+        this._siphon = { types, tilesWorth };
+        return this;
+    }
+
     /** `'start'` (default) strikes on the window's first tick, `'end'` on its last. */
     at(when: 'start' | 'end'): this {
         this._at = when;
@@ -182,8 +222,9 @@ export class TerrainStrikeBehaviour implements CastBehaviour {
     }
 
     /**
-     * Called once after the strike with the tiles that were struck (skipped when none were), and the rock
-     * durability removed in full-tile units (see {@link strikeTerrainDetailed}).
+     * Called once after the strike with the tiles that were struck or siphoned (skipped when there were
+     * none), and the rock durability removed in full-tile units, siphon credit included
+     * (see {@link strikeTerrainDetailed}).
      */
     onStruck(fn: (ctx: CastBehaviourTickContext, struck: TileCoord[], rockDamaged: number) => void): this {
         this._onStruck = fn;
@@ -193,8 +234,8 @@ export class TerrainStrikeBehaviour implements CastBehaviour {
     onTick(ctx: CastBehaviourTickContext): void {
         if (this._at === 'end' ? !ctx.isLastTick : !ctx.isFirstTick) return;
         const tiles = this._resolveTiles ? this._resolveTiles(ctx) : this.defaultTiles(ctx);
-        const { struck, rockDamaged } = strikeTerrainForCast(ctx, tiles, this._effect);
-        if (struck.length > 0) this._onStruck?.(ctx, struck, rockDamaged);
+        const { struck, rockDamaged, siphoned } = strikeTerrainForCast(ctx, tiles, this._effect, this._siphon);
+        if (struck.length > 0 || siphoned.length > 0) this._onStruck?.(ctx, [...struck, ...siphoned], rockDamaged);
     }
 
     /** The cast's target point, falling back to the caster's own position. */

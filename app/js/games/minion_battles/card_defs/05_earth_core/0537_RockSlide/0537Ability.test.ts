@@ -6,6 +6,7 @@ import type { GameEngine } from '../../../game/GameEngine';
 import { Unit } from '../../../game/units/Unit';
 import type { Projectile } from '../../../game/projectiles/Projectile';
 import { EARTH_NODE_SLIDE_WALL, EARTH_TREE_ID } from '../../../../../researchTrees/trees/earth';
+import { computeAbilityModifiersFromResearch } from '../../../../../researchTrees/evaluator';
 import { executeUnitAbility } from '../../../game/units/unitAbilityLifecycle';
 import { TerrainType } from '../../../terrain/TerrainType';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
@@ -173,6 +174,28 @@ describe('Rock Slide (0537) timeline', () => {
         expect(terrain(engine, ROCK_SLIDE_SCENARIO_LANDING_TILE.col, ROCK_SLIDE_SCENARIO_LANDING_TILE.row)).toBe(TerrainType.Rock);
         expect(liveProjectiles(engine)).toHaveLength(0);
         expect(engine.getLocalPlayerUnit()!.activeAbilities.some((a) => a.abilityId === '0537')).toBe(false);
+    });
+});
+
+describe('Rock Slide (0537) brick source', () => {
+    it('picks brick without brick access, leaves it standing, and still launches the rock', () => {
+        const engine = earthCoreRockSlideScenario.buildEngine() as GameEngine;
+        const { col, row } = ROCK_SLIDE_SCENARIO_ROCK_TILE;
+        engine.terrainManager!.grid.set(col, row, TerrainType.Brick);
+        const player = engine.getLocalPlayerUnit()!;
+        expect(engine.terrainManager!.canSourceAffectRockAt(col, row, player.id)).toBe(false);
+        for (const order of earthCoreRockSlideScenario.getInitialOrders(engine)) {
+            engine.state.orderMgr.applyOrder(order);
+        }
+        engine.stepSimulationFixedTicks(1);
+        const start = player.activeAbilities.find((a) => a.abilityId === '0537')!.startTime;
+
+        stepToElapsed(engine, start, ROCK_SLIDE_CAST_TIME + 0.2);
+
+        expect(terrain(engine, col, row)).toBe(TerrainType.Brick);
+        const dummy = engine.getUnit('target_dummy')!;
+        expect(dummy.maxHp - dummy.hp).toBe(ROCK_SLIDE_DAMAGE);
+        expect(terrain(engine, ROCK_SLIDE_SCENARIO_LANDING_TILE.col, ROCK_SLIDE_SCENARIO_LANDING_TILE.row)).toBe(TerrainType.Rock);
     });
 });
 
@@ -616,12 +639,16 @@ describe('Rock Slide Impact Wall', () => {
     });
 
     describe('in a live cast', () => {
-        function walledSetup(): { engine: GameEngine; player: Unit; start: number } {
+        /** Impact Wall cast; the scenario stocks one base cost, `extraRock` tops it up. */
+        function walledSetup(extraRock = 1): { engine: GameEngine; player: Unit; start: number } {
             const engine = earthCoreRockSlideScenario.buildEngine() as GameEngine;
             engine.getPlayerResearchNodes = (_playerId: string, treeId: string) =>
                 treeId === EARTH_TREE_ID ? [EARTH_NODE_SLIDE_WALL] : [];
-            // Impact Wall costs extra rock.
-            engine.getLocalPlayerUnit()!.getResource('rock')!.add(ROCK_SLIDE_ROCK_COST * 2);
+            // Research cost modifiers live on the unit, as at mission start.
+            engine.getLocalPlayerUnit()!.abilityModifiers = computeAbilityModifiersFromResearch(
+                { [EARTH_TREE_ID]: [EARTH_NODE_SLIDE_WALL] }, undefined, ['0537'],
+            );
+            if (extraRock > 0) engine.getLocalPlayerUnit()!.getResource('rock')!.add(extraRock);
             for (const order of earthCoreRockSlideScenario.getInitialOrders(engine)) {
                 engine.state.orderMgr.applyOrder(order);
             }
@@ -638,6 +665,11 @@ describe('Rock Slide Impact Wall', () => {
             engine.addUnit(dummy, 'initialGameSpawn');
             return dummy;
         }
+
+        it('costs 2 rock', () => {
+            const { player } = walledSetup(2 - ROCK_SLIDE_ROCK_COST);
+            expect(player.getResource('rock')!.current).toBe(0);
+        });
 
         it('holds three rocks side by side across the slide and releases them together', () => {
             const { engine, start } = walledSetup();
