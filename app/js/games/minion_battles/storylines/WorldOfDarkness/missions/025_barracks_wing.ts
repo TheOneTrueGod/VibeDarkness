@@ -9,12 +9,14 @@ import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapt
 import { SEGMENT_59_46_PORTCULLIS_HALL } from '../MapSegments/castle/59_46_portcullis_hall';
 import { SEGMENT_60_46_BARRACKS } from '../MapSegments/castle/60_46_barracks';
 import { castlePoi, defineCastleMission } from './castle/castleMission';
+import { MISSION_MAP_DISABLED } from '../../types';
 
 export const BARRACKS_WING_MISSION_ID = 'barracks_wing';
 
 const SCRIPT = chapter3Scripts.barracks_wing;
 
 export const BARRACKS_WING = defineCastleMission({
+    disabled: MISSION_MAP_DISABLED,
     id: BARRACKS_WING_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

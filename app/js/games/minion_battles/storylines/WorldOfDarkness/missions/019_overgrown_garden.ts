@@ -8,12 +8,14 @@ import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapt
 import { SEGMENT_62_48_HERB_GARDEN } from '../MapSegments/castle/62_48_herb_garden';
 import { SEGMENT_63_48_ORCHARD } from '../MapSegments/castle/63_48_orchard';
 import { castlePoi, defineCastleMission } from './castle/castleMission';
+import { MISSION_MAP_DISABLED } from '../../types';
 
 export const OVERGROWN_GARDEN_MISSION_ID = 'overgrown_garden';
 
 const SCRIPT = chapter3Scripts.overgrown_garden;
 
 export const OVERGROWN_GARDEN = defineCastleMission({
+    disabled: MISSION_MAP_DISABLED,
     id: OVERGROWN_GARDEN_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

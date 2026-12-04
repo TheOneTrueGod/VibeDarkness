@@ -102,6 +102,8 @@ export interface CastleMissionConfig {
      */
     mapNode?: GridCell | null;
     isSideMission?: boolean;
+    /** Unfinished: non-admins cannot select or host it from the Mission Map (pass `MISSION_MAP_DISABLED`). */
+    disabled?: boolean;
     /** Draw the Mission Map node as this type (fill and icon); see `IBaseMissionDef.mapNodeType`. */
     mapNodeType?: MissionType;
     /** Story shown before the battle (copy lives in the chapter or quest script). */
@@ -284,6 +286,7 @@ export class CastleMission extends BaseMissionDef {
         this.name = config.name;
         this.description = config.description;
         this.isSideMission = config.isSideMission;
+        this.disabled = config.disabled;
         this.mapNodeType = config.mapNodeType;
         this.preMissionStory = config.preMissionStory;
         this.postMissionStory = config.postMissionStory;

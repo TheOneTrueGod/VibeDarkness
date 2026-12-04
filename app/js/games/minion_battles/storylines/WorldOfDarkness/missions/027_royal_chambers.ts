@@ -11,12 +11,14 @@ import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapt
 import { SEGMENT_59_44_MASTER_BEDROOM } from '../MapSegments/castle/59_44_master_bedroom';
 import { SEGMENT_59_45_ROYAL_BATHS } from '../MapSegments/castle/59_45_royal_baths';
 import { castlePoi, defineCastleMission } from './castle/castleMission';
+import { MISSION_MAP_DISABLED } from '../../types';
 
 export const ROYAL_CHAMBERS_MISSION_ID = 'royal_chambers';
 
 const SCRIPT = chapter3Scripts.royal_chambers;
 
 export const ROYAL_CHAMBERS = defineCastleMission({
+    disabled: MISSION_MAP_DISABLED,
     id: ROYAL_CHAMBERS_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

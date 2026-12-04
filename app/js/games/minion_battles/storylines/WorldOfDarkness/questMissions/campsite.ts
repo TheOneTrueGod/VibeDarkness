@@ -28,6 +28,7 @@ import {
     chapter2Scripts,
 } from '../../../../../storylines/worldOfDarkness/chapter2.script';
 import type { PostMissionStoryDef, ResearchRewardSlot } from '../../storyTypes';
+import { MISSION_MAP_DISABLED } from '../../types';
 
 export {
     CAMPSITE_CHOICE_ID,
@@ -104,17 +105,20 @@ export class CampsiteMission extends BaseMissionDef {
 
     /**
      * Each campsite needs its own `missionId` so their results never collide. `researchSlots`
-     * sets which ranks it grants (default: the chapter 2 rank 11 slots).
+     * sets which ranks it grants (default: the chapter 2 rank 11 slots). `options.disabled` hides
+     * an unfinished campsite from non-admins on the Mission Map.
      */
     constructor(
         missionId: string,
         mapPosition: { x: number; y: number },
         researchSlots: ResearchRewardSlot[] = CAMPSITE_RESEARCH_SLOTS,
+        options: { disabled?: boolean } = {},
     ) {
         super();
         this.missionId = missionId;
         this.mapPosition = mapPosition;
         this.postMissionStory = buildPostMissionStory(researchSlots);
+        this.disabled = options.disabled;
     }
 
     missionType = 'campsite' as const;
@@ -159,6 +163,7 @@ export const CAMPSITE_CH3_CROSSROADS = new CampsiteMission(
     CAMPSITE_CH3_CROSSROADS_MISSION_ID,
     castleMapPosition(61.42, 46.5),
     campsiteResearchSlots(CAMPSITE_CH3_RESEARCH_MIN_TIER, CAMPSITE_CH3_RESEARCH_MAX_TIER),
+    { disabled: MISSION_MAP_DISABLED },
 );
 
 /** Midway between the archery green's two campfire POIs (59_47), after Kennels and Range. */
@@ -169,6 +174,7 @@ export const CAMPSITE_CH3_TRAINING = new CampsiteMission(
     CAMPSITE_CH3_TRAINING_MISSION_ID,
     { x: (TRAINING_WEST_FIRE.x + TRAINING_EAST_FIRE.x) / 2, y: (TRAINING_WEST_FIRE.y + TRAINING_EAST_FIRE.y) / 2 },
     campsiteResearchSlots(CAMPSITE_CH3_RESEARCH_MIN_TIER, CAMPSITE_CH3_RESEARCH_MAX_TIER),
+    { disabled: MISSION_MAP_DISABLED },
 );
 
 /**
@@ -179,4 +185,5 @@ export const CAMPSITE_CH3_WALLS = new CampsiteMission(
     CAMPSITE_CH3_WALLS_MISSION_ID,
     castleMapPosition(61, 43),
     campsiteResearchSlots(CAMPSITE_CH3_RESEARCH_MIN_TIER, CAMPSITE_CH3_RESEARCH_MAX_TIER),
+    { disabled: MISSION_MAP_DISABLED },
 );

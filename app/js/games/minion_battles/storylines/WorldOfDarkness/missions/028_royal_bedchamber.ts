@@ -15,12 +15,14 @@ import { SEGMENT_59_45_ROYAL_BATHS } from '../MapSegments/castle/59_45_royal_bat
 import { SEGMENT_60_44_ROYAL_SOLAR } from '../MapSegments/castle/60_44_royal_solar';
 import { SEGMENT_60_45_PRIVY_CHAMBER } from '../MapSegments/castle/60_45_privy_chamber';
 import { castlePoi, defineCastleMission } from './castle/castleMission';
+import { MISSION_MAP_DISABLED } from '../../types';
 
 export const ROYAL_BEDCHAMBER_MISSION_ID = 'royal_bedchamber';
 
 const SCRIPT = chapter3Scripts.royal_bedchamber;
 
 export const ROYAL_BEDCHAMBER = defineCastleMission({
+    disabled: MISSION_MAP_DISABLED,
     id: ROYAL_BEDCHAMBER_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

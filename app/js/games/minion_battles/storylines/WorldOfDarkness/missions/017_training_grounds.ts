@@ -19,6 +19,7 @@ import type { PreMissionStoryDef } from '../../storyTypes';
 import { SEGMENT_60_47_TRAINING_RING } from '../MapSegments/castle/60_47_training_ring';
 import { SEGMENT_60_48_SPARRING_PIT } from '../MapSegments/castle/60_48_sparring_pit';
 import { castlePoi, defineCastleMission } from './castle/castleMission';
+import { MISSION_MAP_DISABLED } from '../../types';
 
 export const TRAINING_GROUNDS_MISSION_ID = 'training_grounds';
 
@@ -38,6 +39,7 @@ const PRE_MISSION_STORY: PreMissionStoryDef = {
 };
 
 export const TRAINING_GROUNDS = defineCastleMission({
+    disabled: MISSION_MAP_DISABLED,
     id: TRAINING_GROUNDS_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

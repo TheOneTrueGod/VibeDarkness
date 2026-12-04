@@ -8,12 +8,14 @@ import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapt
 import { SEGMENT_62_46_CHAPEL_NAVE } from '../MapSegments/castle/62_46_chapel_nave';
 import { SEGMENT_63_46_CHAPEL_ALTAR } from '../MapSegments/castle/63_46_chapel_altar';
 import { castlePoi, defineCastleMission } from './castle/castleMission';
+import { MISSION_MAP_DISABLED } from '../../types';
 
 export const CHAPEL_WING_MISSION_ID = 'chapel_wing';
 
 const SCRIPT = chapter3Scripts.chapel_wing;
 
 export const CHAPEL_WING = defineCastleMission({
+    disabled: MISSION_MAP_DISABLED,
     id: CHAPEL_WING_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

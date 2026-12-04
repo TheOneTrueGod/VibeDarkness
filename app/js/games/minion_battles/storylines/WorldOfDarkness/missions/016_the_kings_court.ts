@@ -7,12 +7,14 @@
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
 import { SEGMENT_61_44_THRONE_ROOM } from '../MapSegments/castle/61_44_throne_room';
 import { castlePoi, defineCastleMission } from './castle/castleMission';
+import { MISSION_MAP_DISABLED } from '../../types';
 
 export const THE_KINGS_COURT_MISSION_ID = 'the_kings_court';
 
 const SCRIPT = chapter3Scripts.the_kings_court;
 
 export const THE_KINGS_COURT = defineCastleMission({
+    disabled: MISSION_MAP_DISABLED,
     id: THE_KINGS_COURT_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

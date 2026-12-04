@@ -12,12 +12,14 @@ import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapt
 import { SEGMENT_63_44_ALCHEMY_LAB } from '../MapSegments/castle/63_44_alchemy_lab';
 import { SEGMENT_63_45_SUMMONING_CIRCLE } from '../MapSegments/castle/63_45_summoning_circle';
 import { castlePoi, defineCastleMission } from './castle/castleMission';
+import { MISSION_MAP_DISABLED } from '../../types';
 
 export const WIZARDS_TOWER_MISSION_ID = 'wizards_tower';
 
 const SCRIPT = chapter3Scripts.wizards_tower;
 
 export const WIZARDS_TOWER = defineCastleMission({
+    disabled: MISSION_MAP_DISABLED,
     id: WIZARDS_TOWER_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

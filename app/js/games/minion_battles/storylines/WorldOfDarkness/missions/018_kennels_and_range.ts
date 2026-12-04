@@ -12,12 +12,14 @@ import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapt
 import { SEGMENT_59_47_ARCHERY_GREEN } from '../MapSegments/castle/59_47_archery_green';
 import { SEGMENT_59_48_KENNEL_YARD } from '../MapSegments/castle/59_48_kennel_yard';
 import { castlePoi, defineCastleMission } from './castle/castleMission';
+import { MISSION_MAP_DISABLED } from '../../types';
 
 export const KENNELS_AND_RANGE_MISSION_ID = 'kennels_and_range';
 
 const SCRIPT = chapter3Scripts.kennels_and_range;
 
 export const KENNELS_AND_RANGE = defineCastleMission({
+    disabled: MISSION_MAP_DISABLED,
     id: KENNELS_AND_RANGE_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

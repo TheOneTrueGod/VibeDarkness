@@ -10,12 +10,14 @@ import { SEGMENT_58_44_WEST_WALL_WALK_GUARDROOM } from '../MapSegments/castle/58
 import { SEGMENT_58_45_WEST_WALL_WALK_MURDER_HOLES } from '../MapSegments/castle/58_45_west_wall_walk_murder_holes';
 import { SEGMENT_58_46_WEST_SALLY_PORT } from '../MapSegments/castle/58_46_west_sally_port';
 import { castlePoi, defineCastleMission } from './castle/castleMission';
+import { MISSION_MAP_DISABLED } from '../../types';
 
 export const WEST_WALL_WALK_MISSION_ID = 'west_wall_walk';
 
 const SCRIPT = chapter3Scripts.west_wall_walk;
 
 export const WEST_WALL_WALK = defineCastleMission({
+    disabled: MISSION_MAP_DISABLED,
     id: WEST_WALL_WALK_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,
