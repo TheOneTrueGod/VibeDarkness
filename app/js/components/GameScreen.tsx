@@ -28,6 +28,7 @@ import { useCurrentUser } from '../user/useCurrentUser';
 import { useToast } from '../contexts/ToastContext';
 import { MinionBattlesApi } from '../games/minion_battles/api/minionBattlesApi';
 import { useWebRtcMeshOptional } from '../contexts/WebRtcMeshContext';
+import { campaignCharacterIdFromSelection } from '../games/minion_battles/state';
 import HeaderSlotLobbyInfo from './battleUILayout/HeaderSlotLobbyInfo';
 import ColumnSlotChat from './battleUILayout/ColumnSlotChat';
 import { TestIds } from '../testing/testIds';
@@ -131,7 +132,8 @@ interface GameScreenProps {
     currentCampaignId?: string | null;
     onSendChat: (message: string) => void;
     onCanvasClick: (x: number, y: number) => void;
-    onLeave: () => void;
+    /** Leave the lobby; a campaign character id returns to that character's page. */
+    onLeave: (characterId?: string) => void;
     onContinue?: (characterId: string | undefined, missionMapChapterId?: string | null) => void;
     onSelectGame: (gameId: string) => void;
     onRecordMissionResult?: (
@@ -230,6 +232,13 @@ export default function GameScreen({
             })
         );
     }, [basePlayers, webRtcPeerConnected, player.id]);
+
+    /** Campaign character this player has selected, so Leave returns to that character's page. */
+    const myCampaignCharacterId = campaignCharacterIdFromSelection(
+        ((effectiveLobbyGameData?.characterSelections ?? effectiveLobbyGameData?.character_selections) as
+            | Record<string, string>
+            | undefined)?.[player.id],
+    );
 
     const minionBattlesApi = useMemo((): MinionBattlesApi | undefined => {
         if (effectiveLobbyGameType !== 'minion_battles') return undefined;
@@ -426,7 +435,7 @@ export default function GameScreen({
                     type="button"
                     data-testid={TestIds.lobbyLeave}
                     className="px-4 py-2 bg-danger text-white font-semibold text-sm rounded hover:bg-danger-hover transition-colors shrink-0"
-                    onClick={isHost && inBattle ? () => { window.location.href = '/'; } : () => onLeave()}
+                    onClick={isHost && inBattle ? () => { window.location.href = '/'; } : () => onLeave(myCampaignCharacterId ?? undefined)}
                 >
                     Leave
                 </button>
@@ -438,6 +447,7 @@ export default function GameScreen({
             handleAdminRestartBattle,
             inBattle,
             isHost,
+            myCampaignCharacterId,
             onLeave,
             onPing,
             pingEnabled,

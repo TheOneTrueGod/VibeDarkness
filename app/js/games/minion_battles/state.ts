@@ -34,6 +34,12 @@ export function isControlEnemy(characterId: string | undefined | null): boolean 
     return characterId.startsWith(CONTROL_ENEMY_PREFIX);
 }
 
+/** The campaign character id a selection plays, or null for no selection, spectating or NPC control. */
+export function campaignCharacterIdFromSelection(sel: string | undefined | null): string | null {
+    if (sel == null || sel === '' || isSpectator(sel) || isControlEnemy(sel)) return null;
+    return sel;
+}
+
 /**
  * Resolved control group id for a selection, or null if not an NPC-control selection.
  * Legacy {@link CONTROL_ENEMY_ALPHA_WOLF} maps to `'boss'`.
