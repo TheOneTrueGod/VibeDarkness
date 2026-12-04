@@ -14,6 +14,7 @@
  *   opening enemies at the rooms' `enemySpawn` POIs;
  * - dormant wall crystals spread along the walls (`CASTLE_WALL_CRYSTAL_SPOTS`, placed from the
  *   composed terrain at battle start; heroes wake them by standing near);
+ * - placed enemies (`placedEnemies`): enemies waiting at fixed POI cells, alongside the preset's opening;
  * - grounded Garden node trees (`groundedNodeTrees`): Thornspitters, Pod Mortars and the like rooted in the ground
  *   at POIs and grown at battle start, as ordinary enemies for tag-based objectives (no Garden Heart);
  * - full darkness, and the Mission Map position (the centre of the rooms, or `mapNode`; none for
@@ -94,6 +95,15 @@ export interface CastleGroundedNodeTreeSpec {
     stemDeath?: GroundStemDeath;
 }
 
+/** An enemy waiting at a castle cell when the battle starts (e.g. Thornbinders guarding a cluster of plants). */
+export interface CastlePlacedEnemySpec {
+    /** Where it stands (segment-local POI ref with `room`). Moved to the nearest open cell if blocked. */
+    at: CastlePoiRef;
+    template: EnemySpawnDef;
+    /** Creatures in the token (a unit stack) when > 1. */
+    stackSize?: number;
+}
+
 export interface CastleMissionConfig {
     id: string;
     name: string;
@@ -112,6 +122,8 @@ export interface CastleMissionConfig {
     boss?: CastleBossSpec;
     /** Garden nodes rooted in the ground, grown at battle start (`growGroundedGardenTree`). */
     groundedNodeTrees?: readonly CastleGroundedNodeTreeSpec[];
+    /** Enemies placed at fixed cells at battle start, on top of the spawn preset's opening enemies. */
+    placedEnemies?: readonly CastlePlacedEnemySpec[];
     /**
      * World-grid tile (fractions allowed) for the Mission Map node. Default: centre of the rooms.
      * `null`: no node on the campaign map (quest-only missions, played through a quest bank).
@@ -135,6 +147,11 @@ export interface CastleMissionConfig {
      * `CASTLE_WALL_CRYSTAL_SPOTS`; pass options to override parts of it, or `false` for none.
      */
     wallCrystals?: Partial<WallLightSpotOptions> | false;
+    /**
+     * Wall crystals within this many tiles (Chebyshev) of the party's entry start awake and lit, so the party
+     * arrives in light. Default: none (every wall crystal starts dormant).
+     */
+    litWallCrystalsNearEntryTiles?: number;
     /** Level events added after the preset's waves and before the victory check (e.g. a trigger-gated continuous spawn). */
     levelEvents?: readonly LevelEvent[];
     /** Mission triggers (see `game/triggers/`); level events can gate on them with `afterTrigger`. */
@@ -296,7 +313,10 @@ export class CastleMission extends BaseMissionDef {
     private readonly groundedTrees: readonly { cell: GridCell; spec: CastleGroundedNodeTreeSpec }[];
     /** Special tiles from the config; wall crystals are added to these at battle start. */
     private readonly configSpecialTiles: readonly SpecialTilePlacement[];
+    /** Placed enemies with their mission-global positions. */
+    private readonly placedEnemies: readonly EnemySpawnDef[];
     private readonly wallCrystalSpots: Omit<WallLightSpotOptions, 'existingLights'> | null;
+    private readonly litWallCrystalsNearEntryTiles: number | null;
 
     constructor(config: CastleMissionConfig) {
         super();
@@ -313,6 +333,7 @@ export class CastleMission extends BaseMissionDef {
         if (this.configSpecialTiles.length) this.specialTiles = [...this.configSpecialTiles];
         this.wallCrystalSpots =
             config.wallCrystals === false ? null : { ...CASTLE_WALL_CRYSTAL_SPOTS, ...config.wallCrystals };
+        this.litWallCrystalsNearEntryTiles = config.litWallCrystalsNearEntryTiles ?? null;
 
         this.rooms = castleRoomLayout(config.rooms);
         this.mapLayout = this.rooms.layout;
@@ -335,6 +356,11 @@ export class CastleMission extends BaseMissionDef {
         this.groundedTrees = (config.groundedNodeTrees ?? []).map((spec) => ({
             cell: castlePoiCell(this.rooms, spec.at),
             spec,
+        }));
+        this.placedEnemies = (config.placedEnemies ?? []).map(({ at, template, stackSize }) => ({
+            ...template,
+            position: cellCentre(castlePoiCell(this.rooms, at)),
+            ...(stackSize != null && stackSize > 1 ? { stackSize } : {}),
         }));
         this.missionType = this.bossSetup ? 'boss' : 'battle';
 
@@ -382,12 +408,22 @@ export class CastleMission extends BaseMissionDef {
         }
     }
 
+    /** Wall crystals within `litWallCrystalsNearEntryTiles` of the entry, set to start awake. */
+    private lightCrystalsNearEntry(crystals: SpecialTilePlacement[]): SpecialTilePlacement[] {
+        const range = this.litWallCrystalsNearEntryTiles;
+        if (range == null) return crystals;
+        const { col, row } = this.entryCell;
+        return crystals.map((c) =>
+            Math.max(Math.abs(c.col - col), Math.abs(c.row - row)) <= range ? { ...c, dormant: false } : c,
+        );
+    }
+
     override initializeGameState(engine: GameEngine, params: InitializeGameStateParams): void {
         const grid = params.terrainManager?.grid ?? this.createTerrain();
         this.playerSpawnPoints = openCellsNear(grid, this.entryCell, CASTLE_PARTY_SPAWN_COUNT, PARTY_BLOCK_OFFSETS);
         // Rebuilt every battle from the composed terrain (the mission def is shared across battles).
         const wallCrystals = this.wallCrystalSpots
-            ? castleWallCrystals(grid, this.wallCrystalSpots, this.configSpecialTiles)
+            ? this.lightCrystalsNearEntry(castleWallCrystals(grid, this.wallCrystalSpots, this.configSpecialTiles))
             : [];
         const tiles = [...this.configSpecialTiles, ...wallCrystals];
         this.specialTiles = tiles.length ? tiles : undefined;
@@ -396,6 +432,7 @@ export class CastleMission extends BaseMissionDef {
         this.enemies = onOpenGround(grid, [
             ...(this.bossSetup?.enemies ?? []),
             ...castleOpeningEnemies(this.spawnPreset, spawnCells, this.entryCell),
+            ...this.placedEnemies,
         ]);
         super.initializeGameState(engine, params);
         this.growGroundedTrees(engine);

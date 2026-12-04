@@ -1,13 +1,14 @@
 /**
- * The Overgrown Garden: eight grounded Garden plants, cleaned up for the win, under the `castle_garden` cadence.
+ * The Overgrown Garden: grounded Garden plants, cleaned up for the win, under the `castle_garden` cadence.
  */
 import { describe, it, expect } from 'vitest';
 import { GameEngine } from '../../../game/GameEngine';
 import { resetGameObjectIdCounter } from '../../../game/GameObject';
 import { TerrainManager } from '../../../terrain/TerrainManager';
+import { POD_MORTAR_ID } from '../../../card_defs/16_enemy_garden_heart/gardenHeartConstants';
 import { getNodeGroundAnchor } from '../../../game/units/components/nodeTree';
 import { UnitTag } from '../../../game/units/unitTag';
-import { ENEMY_DARK_WOLF, ENEMY_SWARMLING } from '../../../constants/enemyConstants';
+import { ENEMY_DARK_WOLF, ENEMY_SWARMLING, ENEMY_THORNBINDER } from '../../../constants/enemyConstants';
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
 import { resolveObjectiveMarkerPoints } from '../../../ui/components/ObjectiveMarkerOverlay';
 import { registerWorldOfDarknessSegments } from '../registerSegments';
@@ -16,6 +17,8 @@ import { CASTLE_SPAWN_PRESETS } from './castle/castleSpawnPresets';
 import {
     OVERGROWN_GARDEN,
     OVERGROWN_GARDEN_CLEAN_UP_OBJECTIVE_ID,
+    OVERGROWN_GARDEN_LIT_CRYSTAL_RANGE_TILES,
+    OVERGROWN_GARDEN_PLACED_ENEMIES,
     OVERGROWN_GARDEN_TREES,
 } from './019_overgrown_garden';
 import '../../../abilities/AbilityRegistry';
@@ -50,11 +53,10 @@ function plantsOf(engine: GameEngine) {
 }
 
 describe('The Overgrown Garden', () => {
-    it('plants eight Garden nodes on passable ground, with a grounded top for every tree', () => {
+    it('plants every Garden node on passable ground, with a grounded top for every tree', () => {
         const { engine, plants } = startBattle();
         const grid = OVERGROWN_GARDEN.createTerrain();
-        expect(PLANT_COUNT).toBe(8);
-        expect(plants).toHaveLength(8);
+        expect(plants).toHaveLength(PLANT_COUNT);
         expect(engine.units.some((u) => u.characterId === 'garden_heart')).toBe(false);
         for (const u of plants) expect(grid.isPassable(u.x, u.y), u.characterId).toBe(true);
         const tops = OVERGROWN_GARDEN_TREES.reduce((n, t) => n + t.layout.filter((s) => s.parent === null).length, 0);
@@ -62,12 +64,12 @@ describe('The Overgrown Garden', () => {
         engine.destroy();
     });
 
-    it('has no exit: the only objective is the clean-up, counted from 0/8, with a marker on the nearest plant', () => {
+    it('has no exit: the only objective is the clean-up, counted from 0, with a marker on the nearest plant', () => {
         const { engine } = startBattle();
         expect(OVERGROWN_GARDEN.exitCell).toBeNull();
         expect(OVERGROWN_GARDEN.battleObjectives.map((o) => o.id)).toEqual([OVERGROWN_GARDEN_CLEAN_UP_OBJECTIVE_ID]);
         expect(OVERGROWN_GARDEN.battleObjectives.some((o) => o.id === CASTLE_EXIT_OBJECTIVE_ID)).toBe(false);
-        expect(engine.getBattleObjectiveRows()[0]?.label).toBe(`${SCRIPT.objectives.clean_up} (0/8)`);
+        expect(engine.getBattleObjectiveRows()[0]?.label).toBe(`${SCRIPT.objectives.clean_up} (0/${PLANT_COUNT})`);
         expect(engine.isObjectiveCompleted(OVERGROWN_GARDEN_CLEAN_UP_OBJECTIVE_ID)).toBe(false);
 
         const marker = OVERGROWN_GARDEN.battleObjectives[0]!.showObjectiveMarker;
@@ -85,7 +87,7 @@ describe('The Overgrown Garden', () => {
             engine.state.objectiveManager.processObjectives();
         }
         expect(engine.isObjectiveCompleted(OVERGROWN_GARDEN_CLEAN_UP_OBJECTIVE_ID)).toBe(true);
-        expect(engine.getBattleObjectiveRows()[0]?.label).toBe(`${SCRIPT.objectives.clean_up} (8/8)`);
+        expect(engine.getBattleObjectiveRows()[0]?.label).toBe(`${SCRIPT.objectives.clean_up} (${PLANT_COUNT}/${PLANT_COUNT})`);
 
         const victory = OVERGROWN_GARDEN.levelEvents.find((e) => e.type === 'victoryCheck')!;
         const conditions = (victory as { conditions: { type: string; objectiveId: string }[] }).conditions;
@@ -101,5 +103,47 @@ describe('The Overgrown Garden', () => {
             expect(roadWave.spawns.find((s) => s.characterId === id)!.stackSize, id).toBe(2);
         }
         expect(OVERGROWN_GARDEN.levelEvents.some((e) => e.type === 'continuousSpawn')).toBe(true);
+    });
+
+    it('starts the wall crystals beside the entry lit and the rest dormant', () => {
+        const { engine } = startBattle();
+        const entry = OVERGROWN_GARDEN.entryCell;
+        const crystals = OVERGROWN_GARDEN.specialTiles!.filter((t) => t.defId === 'WallCrystal');
+        const near = (t: { col: number; row: number }) =>
+            Math.max(Math.abs(t.col - entry.col), Math.abs(t.row - entry.row)) <= OVERGROWN_GARDEN_LIT_CRYSTAL_RANGE_TILES;
+        expect(crystals.filter(near).length).toBeGreaterThan(0);
+        const live = engine.state.specialTileManager.specialTiles.filter((t) => t.defId === 'WallCrystal');
+        expect(live).toHaveLength(crystals.length);
+        for (const t of live) expect(t.dormant, `${t.col},${t.row}`).toBe(!near(t));
+        engine.destroy();
+    });
+
+    it('opens with the wolves waiting as a stack of 2', () => {
+        const { engine } = startBattle();
+        const wolves = engine.units.filter((u) => u.characterId === ENEMY_DARK_WOLF.characterId);
+        expect(wolves.length).toBeGreaterThan(0);
+        for (const w of wolves) expect(w.stackSize).toBe(2);
+        engine.destroy();
+    });
+
+    it('grows Pod Mortars only from the middle of the map eastward', () => {
+        const { engine, plants } = startBattle();
+        const midX = OVERGROWN_GARDEN.worldWidth / 2;
+        const mortars = plants.filter((u) => u.characterId === POD_MORTAR_ID);
+        expect(mortars.length).toBeGreaterThan(0);
+        for (const m of mortars) expect(m.x, m.id).toBeGreaterThanOrEqual(midX);
+        engine.destroy();
+    });
+
+    it('places the Thornbinders at their cells; they do not count toward the clean-up', () => {
+        const { engine } = startBattle();
+        const grid = OVERGROWN_GARDEN.createTerrain();
+        const binders = engine.units.filter((u) => u.characterId === ENEMY_THORNBINDER.characterId);
+        expect(binders).toHaveLength(OVERGROWN_GARDEN_PLACED_ENEMIES.length);
+        for (const b of binders) {
+            expect(grid.isPassable(b.x, b.y)).toBe(true);
+            expect(b.tags.includes(UnitTag.GardenNode)).toBe(false);
+        }
+        engine.destroy();
     });
 });
