@@ -4,16 +4,12 @@ import {
     earthTree,
     EARTH_NODE_ROCK_SYNERGY_DAMAGE,
     EARTH_NODE_RAPID_THROW,
-    EARTH_NODE_EARTH_ATTUNED,
     EARTH_STONE_SYNERGY_ATTUNEMENT_COST,
     EARTH_STONE_SYNERGY_VIGOR_COST,
     EARTH_STONE_SYNERGY_METAL_COST,
     EARTH_RAPID_THROW_ATTUNEMENT_COST,
     EARTH_RAPID_THROW_VIGOR_COST,
     EARTH_RAPID_THROW_METAL_COST,
-    EARTH_ATTUNED_ATTUNEMENT_COST,
-    EARTH_ATTUNED_VIGOR_COST,
-    EARTH_ATTUNED_METAL_COST,
     EARTH_TREE_ID,
 } from './trees/earth';
 import type { CampaignCharacter } from '../games/minion_battles/character_defs/CampaignCharacter';
@@ -29,12 +25,6 @@ const RAPID_THROW_COST = {
     attunement: EARTH_RAPID_THROW_ATTUNEMENT_COST,
     vigor: EARTH_RAPID_THROW_VIGOR_COST,
     metal: EARTH_RAPID_THROW_METAL_COST,
-};
-
-const ATTUNED_COST = {
-    attunement: EARTH_ATTUNED_ATTUNEMENT_COST,
-    vigor: EARTH_ATTUNED_VIGOR_COST,
-    metal: EARTH_ATTUNED_METAL_COST,
 };
 
 function makeCtx(resources: CampaignResources, research: Record<string, string[]> = {}, levels = {}) {
@@ -64,12 +54,6 @@ describe('earth tree campaign costs', () => {
         const node = earthTree.nodes.find((n) => n.id === EARTH_NODE_RAPID_THROW)!;
         expect(getResearchNodePurchaseCost(node, 0)).toEqual(RAPID_THROW_COST);
         expect(getResearchNodePurchaseCost(node, 1)).toEqual(RAPID_THROW_COST);
-    });
-
-    it('Earth Attuned costs the same mix each rank', () => {
-        const node = earthTree.nodes.find((n) => n.id === EARTH_NODE_EARTH_ATTUNED)!;
-        expect(getResearchNodePurchaseCost(node, 0)).toEqual(ATTUNED_COST);
-        expect(getResearchNodePurchaseCost(node, 1)).toEqual(ATTUNED_COST);
     });
 
     it('canResearchNode rejects Stone Synergy when metal is below the scaled cost', () => {

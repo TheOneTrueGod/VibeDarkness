@@ -3,17 +3,17 @@ import '../../../abilities/AbilityRegistry';
 import { buildTinyBattleEngine, spawnTinyPlayerUnit } from '../../../testing/harness/buildTinyBattleEngine';
 import {
 	EARTH_NODE_DIGGING_CLAWS,
-	EARTH_NODE_EARTH_ATTUNED,
 	EARTH_NODE_EARTH_CORE,
 	EARTH_TREE_ID,
 } from '../../../../../researchTrees/trees/earth';
+import { TRAINING_NODE_EARTH_ATTUNED, TRAINING_TREE_ID } from '../../../../../researchTrees/trees/training';
 
 const P = 'p1';
 const CARD_ID = '0534';
 
 /** Spawns a Digging Claws player with no uses left; the engine's first tick applies round-1 start recovery. */
-function usesAfterRoundStart(nodes: string[]): number {
-	const research = { [P]: { [EARTH_TREE_ID]: nodes } };
+function usesAfterRoundStart(nodes: string[], trainingNodes: string[] = []): number {
+	const research = { [P]: { [EARTH_TREE_ID]: nodes, [TRAINING_TREE_ID]: trainingNodes } };
 	const engine = buildTinyBattleEngine({ gridW: 10, gridH: 10, localPlayerId: P, playerResearchTreesByPlayer: research });
 	const player = spawnTinyPlayerUnit(engine, {
 		playerId: P, x: 100, y: 100, abilities: [CARD_ID],
@@ -29,7 +29,7 @@ describe('Digging Claws round-start recovery (engine)', () => {
 		expect(usesAfterRoundStart([EARTH_NODE_EARTH_CORE, EARTH_NODE_DIGGING_CLAWS])).toBe(2);
 	});
 
-	it('recovers 3 uses at round start with one rank of Earth Attuned', () => {
-		expect(usesAfterRoundStart([EARTH_NODE_EARTH_CORE, EARTH_NODE_DIGGING_CLAWS, EARTH_NODE_EARTH_ATTUNED])).toBe(3);
+	it('recovers 3 uses at round start with Earth Attuned', () => {
+		expect(usesAfterRoundStart([EARTH_NODE_EARTH_CORE, EARTH_NODE_DIGGING_CLAWS], [TRAINING_NODE_EARTH_ATTUNED])).toBe(3);
 	});
 });

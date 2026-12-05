@@ -6,7 +6,7 @@ import { WEAPON_ITEM_CHARGED_ROCKS } from './weaponTreeIds';
 import { statPillToken } from '../../characterStats';
 import { CORE_ITEM_IDS } from '../../games/minion_battles/character_defs/items';
 import { GATHER_LIGHT_ABILITY_ID } from '../../games/minion_battles/card_defs/08_light_core/0804_GatherLight/0804Constants';
-import { EARTH_TREE_ID } from './earth';
+import { EARTH_NODE_EARTH_CORE, EARTH_TREE_ID } from './earth';
 import { LIGHT_TREE_ID } from './light';
 import { ARMORY_TREE_ID } from './armory';
 import { STORM_TREE_ID } from './storm';
@@ -55,9 +55,10 @@ export const TRAINING_NODE_DARKVISION = 'darkvision';
 export const TRAINING_NODE_TREMORSENSE = 'tremorsense';
 /**
  * Core-specific Training nodes: each needs its core (or core research) and is drawn in that core's
- * chrome (`chromeTreeId`). Empower Pet keeps its old id; it moved here from Command Core (save v6 migration).
+ * chrome (`chromeTreeId`). Empower Pet and Earth Attuned keep their old ids; they moved here from
+ * Command Core (character save v7) and Earth (character save v8).
  */
-export const TRAINING_NODE_EARTHEN_STRIDE = 'earthen_stride';
+export const TRAINING_NODE_EARTH_ATTUNED = 'earth_attuned';
 export const TRAINING_NODE_EMPOWER_PET = COMMAND_CORE_NODE_EMPOWER_PET;
 export const TRAINING_NODE_BRIGHT_RESERVES = 'bright_reserves';
 export const TRAINING_NODE_SPARE_CHARGE = 'spare_charge';
@@ -71,8 +72,11 @@ export const TRAINING_NODE_SECOND_EDGE = 'second_edge';
 /** Rank Training stations offer. */
 export const TRAINING_STATION_TIER = 11;
 
-/** Earthen Stride: extra max movement points and movement recovered per round. */
-export const EARTHEN_STRIDE_MOVEMENT_ADD = 1;
+/** Earth Attuned: extra max uses and uses restored each round for Bone Claws (0111) and Digging Claws (0534). */
+export const EARTH_ATTUNED_CLAW_USES = 1;
+/** Card ids Earth Attuned boosts: Bone Claws and its Digging Claws upgrade. */
+export const EARTH_ATTUNED_CLAW_ABILITY_IDS = ['0111', '0534'] as const;
+export const EARTH_ATTUNED_COST = { attunement: 10, vigor: 5, metal: 9 };
 /** Bright Reserves: extra max Light, and extra Light per Gather Light. */
 export const BRIGHT_RESERVES_LIGHT_MAX_ADD = 2;
 export const BRIGHT_RESERVES_GATHER_LIGHT_ADD = 1;
@@ -266,22 +270,27 @@ export const trainingTree: ResearchTreeDef = {
             },
         },
         {
-            id: TRAINING_NODE_EARTHEN_STRIDE,
-            title: 'Earthen Stride',
-            // Retired: the Earth Core item now grants this movement point itself. No bonus here,
-            // so characters who already researched it do not stack a second point.
-            disabled: true,
-            description: `+{${EARTHEN_STRIDE_MOVEMENT_ADD}} movement point per round.`,
-            flavorText: 'Let the ground carry you a step further each turn.',
+            id: TRAINING_NODE_EARTH_ATTUNED,
+            title: 'Earth Attuned',
+            description: `{+${EARTH_ATTUNED_CLAW_USES}} claw use per round`,
+            flavorText: 'The stone underfoot starts giving back the steps you take.',
             order: 80,
             tier: TRAINING_STATION_TIER,
             position: { x: 40, y: 320 },
             prereqNodeIds: [],
             exclusiveWithNodeIds: [],
             chromeTreeId: EARTH_TREE_ID,
-            requirements: [{ type: 'characterHasEquippedItem', itemId: CORE_ITEM_IDS.EarthCore }],
-            cost: TRAINING_CORE_NODE_COST,
+            requirements: [
+                { type: 'characterHasEquippedItem', itemId: CORE_ITEM_IDS.EarthCore },
+                { type: 'anyResearched', treeId: EARTH_TREE_ID, nodeIds: [EARTH_NODE_EARTH_CORE] },
+            ],
+            cost: EARTH_ATTUNED_COST,
             effects: [],
+            abilityResearchModifiers: EARTH_ATTUNED_CLAW_ABILITY_IDS.map((abilityId) => ({
+                abilitySpecification: { type: 'abilityId' as const, abilityId },
+                maxUsesFlat: EARTH_ATTUNED_CLAW_USES,
+                roundRecoveryFlat: EARTH_ATTUNED_CLAW_USES,
+            })),
         },
         {
             id: TRAINING_NODE_EMPOWER_PET,

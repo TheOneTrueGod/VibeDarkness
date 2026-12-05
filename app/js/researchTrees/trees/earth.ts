@@ -19,7 +19,6 @@ export const EARTH_NODE_EARTH_CORE = 'earth_core';
 export const EARTH_NODE_DIGGING_CLAWS = 'digging_claws';
 export const EARTH_NODE_ROCK_SYNERGY_DAMAGE = 'earth_rock_damage';
 export const EARTH_NODE_RAPID_THROW = 'rapid_throw';
-export const EARTH_NODE_EARTH_ATTUNED = 'earth_attuned';
 export const EARTH_NODE_GATHER_STONE = 'earth_gather_stone';
 export const EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE = 'earth_gather_stone_rubble_strike';
 export const EARTH_NODE_STONE_TOMB = 'earth_stone_tomb';
@@ -27,11 +26,6 @@ export const EARTH_NODE_TOMB_WALL = 'earth_tomb_wall';
 export const EARTH_NODE_SLIDE_WALL = 'earth_slide_wall';
 export const EARTH_NODE_CLAW_HURL = 'earth_claw_hurl';
 export const EARTH_RAPID_THROW_LEVELS = 3;
-export const EARTH_ATTUNED_LEVELS = 2;
-/** Per rank: extra max uses and uses restored each round for Bone Claws (0111) and Digging Claws (0534). */
-export const EARTH_ATTUNED_CLAW_USES_PER_RANK = 1;
-/** Card ids Earth Attuned boosts: Bone Claws and its Digging Claws upgrade. */
-export const EARTH_ATTUNED_CLAW_ABILITY_IDS = ['0111', '0534'] as const;
 
 export const EARTH_CORE_ATTUNEMENT_COST = 10;
 export const EARTH_CORE_VIGOR_COST = 5;
@@ -48,10 +42,6 @@ export const EARTH_STONE_SYNERGY_METAL_COST = 11;
 export const EARTH_RAPID_THROW_ATTUNEMENT_COST = 11;
 export const EARTH_RAPID_THROW_VIGOR_COST = 5;
 export const EARTH_RAPID_THROW_METAL_COST = 11;
-
-export const EARTH_ATTUNED_ATTUNEMENT_COST = 10;
-export const EARTH_ATTUNED_VIGOR_COST = 5;
-export const EARTH_ATTUNED_METAL_COST = 9;
 
 export const EARTH_GATHER_STONE_ATTUNEMENT_COST = 11;
 export const EARTH_GATHER_STONE_VIGOR_COST = 6;
@@ -193,32 +183,6 @@ export const earthTree: ResearchTreeDef = {
                 },
             ],
             modifiesAbility: { from: 'throw_rock', to: 'throw_charged_rock' },
-        },
-        {
-            id: EARTH_NODE_EARTH_ATTUNED,
-            title: 'Earth Attuned',
-            // The movement point it used to grant now comes from the Earth Core item itself.
-            description: `+{${EARTH_ATTUNED_CLAW_USES_PER_RANK}} uses to bone claws per rank.`,
-            flavorText: 'The stone underfoot starts giving back the steps you take.',
-            order: 10,
-            tier: 11,
-            levelTiers: [11, 13],
-            position: { x: 620, y: 90 },
-            prereqNodeIds: [EARTH_NODE_EARTH_CORE],
-            exclusiveWithNodeIds: [],
-            requirements: [{ type: 'anyResearched', treeId: EARTH_TREE_ID, nodeIds: [EARTH_NODE_EARTH_CORE] }],
-            cost: {
-                attunement: EARTH_ATTUNED_ATTUNEMENT_COST,
-                vigor: EARTH_ATTUNED_VIGOR_COST,
-                metal: EARTH_ATTUNED_METAL_COST,
-            },
-            effects: [],
-            levels: EARTH_ATTUNED_LEVELS,
-            abilityResearchModifiers: EARTH_ATTUNED_CLAW_ABILITY_IDS.map((abilityId) => ({
-                abilitySpecification: { type: 'abilityId' as const, abilityId },
-                maxUsesFlat: EARTH_ATTUNED_CLAW_USES_PER_RANK,
-                roundRecoveryFlat: EARTH_ATTUNED_CLAW_USES_PER_RANK,
-            })),
         },
         {
             id: EARTH_NODE_GATHER_STONE,

@@ -62,13 +62,16 @@ export const ROAD_WAVE_SWARMLINGS = 1;
 export const ROAD_WAVE_SLIMES = 1;
 
 /**
- * The Lonely Castle's per-round darkness wave: a wolf stack, a swarmling and a slime. The swarmling is a lone unit
- * unless `swarmlingStackSize` (> 1) makes it a stack.
+ * The Lonely Castle's per-round darkness wave: a wolf stack, a swarmling and a slime. `swarmlings` overrides the
+ * swarmling token count (`0` leaves them out); each is a lone unit unless `swarmlingStackSize` (> 1) makes it a stack.
  */
-export function roadDarknessWave(opts: { swarmlingStackSize?: number } = {}): SpawnWaveEntry[] {
+export function roadDarknessWave(opts: { swarmlings?: number; swarmlingStackSize?: number } = {}): SpawnWaveEntry[] {
+    const swarmlings = opts.swarmlings ?? ROAD_WAVE_SWARMLINGS;
     return [
         darknessSpawn(ENEMY_DARK_WOLF, ROAD_WAVE_WOLVES, { stackSize: WOLF_STACK_SIZE }),
-        darknessSpawn(ENEMY_SWARMLING, ROAD_WAVE_SWARMLINGS, { stackSize: opts.swarmlingStackSize }),
+        ...(swarmlings > 0
+            ? [darknessSpawn(ENEMY_SWARMLING, swarmlings, { stackSize: opts.swarmlingStackSize })]
+            : []),
         darknessSpawn(SLIME, ROAD_WAVE_SLIMES),
     ];
 }
@@ -129,18 +132,12 @@ export const CASTLE_SPAWN_PRESETS: Readonly<Record<CastleSpawnPresetId, CastleSp
         openingMinDistanceFromEntryTiles: OPENING_MIN_DISTANCE_FROM_ENTRY_TILES,
     },
     /**
-     * `castle_standard`'s waves and opening, but the road wave's swarmling comes as a stack of `SWARMLING_STACK_SIZE`
-     * (wolves stay at `WOLF_STACK_SIZE`): the garden's plants are the objective, so the wave presses harder.
+     * `castle_standard`'s opening and road wave every round, but with no swarmlings and no Thornbinders: the wolf
+     * stack and slime only.
      */
     castle_garden: {
         id: 'castle_garden',
-        waves: [
-            { intervalRounds: 1, spawns: roadDarknessWave({ swarmlingStackSize: SWARMLING_STACK_SIZE }) },
-            {
-                intervalRounds: CASTLE_STANDARD_THORNBINDER_INTERVAL_ROUNDS,
-                spawns: [darknessSpawn(ENEMY_THORNBINDER, 1)],
-            },
-        ],
+        waves: [{ intervalRounds: 1, spawns: roadDarknessWave({ swarmlings: 0 }) }],
         opening: [{ template: ENEMY_DARK_WOLF, stackSize: WOLF_STACK_SIZE }, { template: SLIME }],
         openingMax: 2,
         openingMinDistanceFromEntryTiles: OPENING_MIN_DISTANCE_FROM_ENTRY_TILES,

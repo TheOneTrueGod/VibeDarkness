@@ -3,8 +3,6 @@ import { computeItemPassiveBonuses } from './itemPassiveBonuses';
 import { CORE_ITEM_IDS } from './index';
 import { EARTH_CORE_MOVEMENT_ADD } from './core/019_core_earth';
 import { PassiveStatKey } from '../../../../researchTrees/types';
-import { computePassiveBonuses } from '../../../../researchTrees/passiveBonuses';
-import { TRAINING_NODE_EARTHEN_STRIDE, TRAINING_TREE_ID, trainingTree } from '../../../../researchTrees/trees/training';
 import { GameEngine } from '../../game/GameEngine';
 import { resetGameObjectIdCounter } from '../../game/GameObject';
 import { DARK_AWAKENING } from '../../storylines/WorldOfDarkness/missions/001_dark_awakening';
@@ -54,24 +52,6 @@ describe('item passive bonuses', () => {
     it('a hero without the Earth Core keeps base movement', () => {
         const { engine, hero } = startHero([CORE_ITEM_IDS.BasicCore]);
         expect(hero.getMaxMovement()).toBe(MOVEMENT_BASE_MAX);
-        engine.destroy();
-    });
-});
-
-describe('Earthen Stride (retired)', () => {
-    it('is disabled and grants no movement, so owners do not stack it with the Earth Core', () => {
-        const node = trainingTree.nodes.find((n) => n.id === TRAINING_NODE_EARTHEN_STRIDE);
-        expect(node?.disabled).toBe(true);
-        const bag = computePassiveBonuses({ [TRAINING_TREE_ID]: [TRAINING_NODE_EARTHEN_STRIDE] });
-        expect(bag[PassiveStatKey.MaxMovementPoints]).toBeUndefined();
-        expect(bag[PassiveStatKey.MovementRegenPerRound]).toBeUndefined();
-    });
-
-    it('an Earth Core hero who owns Earthen Stride still gets only +1', () => {
-        const { engine, hero } = startHero([CORE_ITEM_IDS.EarthCore], {
-            [TRAINING_TREE_ID]: [TRAINING_NODE_EARTHEN_STRIDE],
-        });
-        expect(hero.getMaxMovement()).toBe(MOVEMENT_BASE_MAX + EARTH_CORE_MOVEMENT_ADD);
         engine.destroy();
     });
 });

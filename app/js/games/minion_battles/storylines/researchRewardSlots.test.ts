@@ -17,13 +17,11 @@ import {
     TRAINING_HEALTHY_LEVELS,
     TRAINING_MIGHTY_LEVELS,
     TRAINING_NODE_CORE,
-    TRAINING_NODE_EARTHEN_STRIDE,
     TRAINING_NODE_HEALTHY,
     TRAINING_NODE_MIGHTY,
     TRAINING_TREE_ID,
 } from '../../../researchTrees/trees/training';
 import {
-    EARTH_NODE_EARTH_ATTUNED,
     EARTH_NODE_ROCK_SYNERGY_DAMAGE,
     EARTH_TREE_ID,
 } from '../../../researchTrees/trees/earth';
@@ -207,12 +205,6 @@ describe('resolveResearchRewardSlots - stat (Training) slots', () => {
     it('does not offer the disabled Stone Synergy stat upgrade', () => {
         const seen = offeredStatNodeIds(CHIP_RESEARCH, CHIP_EQUIPMENT, { accountKnowledge: KNOWS_RESEARCH });
         expect(seen.has(EARTH_NODE_ROCK_SYNERGY_DAMAGE)).toBe(false);
-    });
-
-    it('offers neither the disabled Earthen Stride nor Earth Attuned as a stat upgrade to an Earth Core character', () => {
-        const seen = offeredStatNodeIds(CHIP_RESEARCH, CHIP_EQUIPMENT, { accountKnowledge: KNOWS_RESEARCH });
-        expect(seen.has(TRAINING_NODE_EARTHEN_STRIDE)).toBe(false);
-        expect(seen.has(EARTH_NODE_EARTH_ATTUNED)).toBe(false);
     });
 
     it('never offers a single-level node that is already researched', () => {

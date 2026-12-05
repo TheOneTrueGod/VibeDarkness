@@ -18,7 +18,6 @@ import {
     OVERGROWN_GARDEN,
     OVERGROWN_GARDEN_CLEAN_UP_OBJECTIVE_ID,
     OVERGROWN_GARDEN_LIT_CRYSTAL_RANGE_TILES,
-    OVERGROWN_GARDEN_PLACED_ENEMIES,
     OVERGROWN_GARDEN_TREES,
 } from './019_overgrown_garden';
 import '../../../abilities/AbilityRegistry';
@@ -96,11 +95,13 @@ describe('The Overgrown Garden', () => {
         engine.destroy();
     });
 
-    it('runs the castle_garden cadence: wolves and swarmlings arrive in stacks of 2', () => {
+    it('runs the castle_garden cadence: wolves in stacks of 2, and no swarmlings or Thornbinders', () => {
         expect(OVERGROWN_GARDEN.spawnPreset).toBe(CASTLE_SPAWN_PRESETS.castle_garden);
         const roadWave = OVERGROWN_GARDEN.spawnPreset.waves.find((w) => w.intervalRounds === 1)!;
-        for (const id of [ENEMY_DARK_WOLF.characterId, ENEMY_SWARMLING.characterId]) {
-            expect(roadWave.spawns.find((s) => s.characterId === id)!.stackSize, id).toBe(2);
+        expect(roadWave.spawns.find((s) => s.characterId === ENEMY_DARK_WOLF.characterId)!.stackSize).toBe(2);
+        for (const wave of OVERGROWN_GARDEN.spawnPreset.waves) {
+            expect(wave.spawns.some((s) => s.characterId === ENEMY_SWARMLING.characterId)).toBe(false);
+            expect(wave.spawns.some((s) => s.characterId === ENEMY_THORNBINDER.characterId)).toBe(false);
         }
         expect(OVERGROWN_GARDEN.levelEvents.some((e) => e.type === 'continuousSpawn')).toBe(true);
     });
@@ -135,15 +136,10 @@ describe('The Overgrown Garden', () => {
         engine.destroy();
     });
 
-    it('places the Thornbinders at their cells; they do not count toward the clean-up', () => {
+    it('starts with no Thornbinders waiting in the garden', () => {
         const { engine } = startBattle();
-        const grid = OVERGROWN_GARDEN.createTerrain();
         const binders = engine.units.filter((u) => u.characterId === ENEMY_THORNBINDER.characterId);
-        expect(binders).toHaveLength(OVERGROWN_GARDEN_PLACED_ENEMIES.length);
-        for (const b of binders) {
-            expect(grid.isPassable(b.x, b.y)).toBe(true);
-            expect(b.tags.includes(UnitTag.GardenNode)).toBe(false);
-        }
+        expect(binders).toHaveLength(0);
         engine.destroy();
     });
 });

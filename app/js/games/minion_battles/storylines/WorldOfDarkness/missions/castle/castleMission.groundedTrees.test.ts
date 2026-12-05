@@ -1,6 +1,6 @@
 /**
  * Grounded node trees on a castle mission: they grow at battle start with grounded tops and no Garden Heart, and the
- * `castle_garden` preset stacks the road wave's swarmling without changing `castle_standard`.
+ * `castle_garden` preset drops the road wave's swarmling without changing `castle_standard`.
  */
 import { describe, it, expect } from 'vitest';
 import { GameEngine } from '../../../../game/GameEngine';
@@ -89,14 +89,12 @@ describe('castle groundedNodeTrees', () => {
         ).toThrow(/not one of the rooms/);
     });
 
-    it('castle_garden stacks both the wolf and the swarmling at 2', () => {
-        const roadWave = CASTLE_SPAWN_PRESETS.castle_garden.waves.find((w) => w.intervalRounds === 1)!;
-        const wolf = roadWave.spawns.find((s) => s.characterId === ENEMY_DARK_WOLF.characterId)!;
-        const swarmling = roadWave.spawns.find((s) => s.characterId === ENEMY_SWARMLING.characterId)!;
-        expect(wolf.stackSize).toBe(WOLF_STACK_SIZE);
-        expect(swarmling.stackSize).toBe(SWARMLING_STACK_SIZE);
-        expect(WOLF_STACK_SIZE).toBe(2);
-        expect(SWARMLING_STACK_SIZE).toBe(2);
+    it('roadDarknessWave leaves the swarmling out when asked for none, and stacks it when asked', () => {
+        const none = roadDarknessWave({ swarmlings: 0 });
+        expect(none.some((s) => s.characterId === ENEMY_SWARMLING.characterId)).toBe(false);
+        expect(none.find((s) => s.characterId === ENEMY_DARK_WOLF.characterId)!.stackSize).toBe(WOLF_STACK_SIZE);
+        const stacked = roadDarknessWave({ swarmlingStackSize: SWARMLING_STACK_SIZE });
+        expect(stacked.find((s) => s.characterId === ENEMY_SWARMLING.characterId)!.stackSize).toBe(SWARMLING_STACK_SIZE);
     });
 
     it('castle_standard keeps its lone swarmling', () => {

@@ -19,10 +19,12 @@ namespace App\SaveData;
  * v6: Multiple active quest runs. Singular `activeQuestRun` moves into `activeQuestRuns[runId]`; empty stays `{}`.
  * v7: Training stations. Empower Pet moves from `command_core` to `training` (node id, levels and sources kept),
  *     on the character and every active quest snapshot; mission/quest `researchRewards` rows are re-pointed.
+ * v8: Earth Attuned moves from `earth` to `training` and drops to one level (stored rank removed); the
+ *     retired Earthen Stride (`training`) is removed. Same scope as v7.
  */
 final class CharacterMigrations
 {
-    public const CURRENT_VERSION = 7;
+    public const CURRENT_VERSION = 8;
 
     /**
      * Frozen (v3): swap research node => [old tree, upgrade item, base item it replaces]. Within a base item
@@ -73,6 +75,21 @@ final class CharacterMigrations
         'empower_pet' => ['command_core', 'training'],
     ];
 
+    /** Frozen (v8): Earth Attuned moves from the Earth tree to Training. Mirrors trees/training.ts. */
+    public const V8_MOVED_NODES = [
+        'earth_attuned' => ['earth', 'training'],
+    ];
+
+    /** Frozen (v8): nodes that became single-level: node id => tree (their stored rank is dropped). */
+    public const V8_SINGLE_LEVEL_NODES = [
+        'earth_attuned' => 'training',
+    ];
+
+    /** Frozen (v8): research nodes deleted outright: node id => tree. */
+    public const V8_REMOVED_NODES = [
+        'earthen_stride' => 'training',
+    ];
+
     /** Frozen: retired upgrade item -> base weapon. */
     public const LEGACY_ITEM_TO_BASE = [
         '013' => '001', '016' => '001',
@@ -104,6 +121,7 @@ final class CharacterMigrations
             4 => [self::class, 'v4ToV5'],
             5 => [self::class, 'v5ToV6'],
             6 => [self::class, 'v6ToV7'],
+            7 => [self::class, 'v7ToV8'],
         ];
     }
 
@@ -550,6 +568,64 @@ final class CharacterMigrations
         foreach (['missionResults', 'questResults'] as $key) {
             if (array_key_exists($key, $data)) {
                 $data[$key] = self::remapMovedResearchRewards($data[$key], $moves);
+            }
+        }
+        return $data;
+    }
+
+    /**
+     * Drop research nodes from one character-shaped array, with their levels and sources. Idempotent.
+     *
+     * @param array<string, mixed> $c
+     * @param array<string, string> $nodes node id => tree
+     * @param bool $levelsOnly true: keep the node owned and only drop its stored level
+     * @return array<string, mixed>
+     */
+    public static function dropResearchNodes(array $c, array $nodes, bool $levelsOnly = false): array
+    {
+        $keys = $levelsOnly ? ['researchNodeLevels'] : ['researchTrees', 'researchNodeLevels', 'researchSources'];
+        foreach ($nodes as $nodeId => $treeId) {
+            foreach ($keys as $key) {
+                if (!is_array($c[$key][$treeId] ?? null)) {
+                    continue;
+                }
+                if ($key === 'researchTrees') {
+                    $c[$key][$treeId] = array_values(array_diff($c[$key][$treeId], [$nodeId]));
+                    continue;
+                }
+                unset($c[$key][$treeId][$nodeId]);
+                if ($c[$key][$treeId] === []) {
+                    unset($c[$key][$treeId]);
+                }
+            }
+        }
+        return $c;
+    }
+
+    /**
+     * @param array<string, mixed> $c
+     * @return array<string, mixed>
+     */
+    private static function v8Character(array $c): array
+    {
+        $c = self::moveResearchNodes($c, self::V8_MOVED_NODES);
+        $c = self::dropResearchNodes($c, self::V8_SINGLE_LEVEL_NODES, true);
+        return self::dropResearchNodes($c, self::V8_REMOVED_NODES);
+    }
+
+    public static function v7ToV8(array $data): array
+    {
+        $data = self::v8Character($data);
+        if (is_array($data['activeQuestRuns'] ?? null)) {
+            foreach ($data['activeQuestRuns'] as $runId => $run) {
+                if (is_array($run) && is_array($run['questCharacter'] ?? null)) {
+                    $data['activeQuestRuns'][$runId]['questCharacter'] = self::v8Character($run['questCharacter']);
+                }
+            }
+        }
+        foreach (['missionResults', 'questResults'] as $key) {
+            if (array_key_exists($key, $data)) {
+                $data[$key] = self::remapMovedResearchRewards($data[$key], self::V8_MOVED_NODES);
             }
         }
         return $data;

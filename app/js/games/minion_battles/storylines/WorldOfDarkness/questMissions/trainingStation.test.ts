@@ -20,7 +20,7 @@ import {
     SPARE_CHARGE_MAX_ADD,
     STORED_STATIC_ADD,
     TRAINING_NODE_BRIGHT_RESERVES,
-    TRAINING_NODE_EARTHEN_STRIDE,
+    TRAINING_NODE_EARTH_ATTUNED,
     TRAINING_NODE_EMPOWER_PET,
     TRAINING_NODE_HEALTHY,
     TRAINING_NODE_LONGER_GALE,
@@ -173,7 +173,7 @@ describe('Chapter 3 Training station', () => {
 
     it('offers Healthy and Mighty to anyone, and only the equipped core\'s Training node', () => {
         const earth = offeredNodeIds({ [EARTH_TREE_ID]: [EARTH_NODE_EARTH_CORE] }, [CORE_ITEM_IDS.EarthCore]);
-        expect(earth.sort()).toEqual([TRAINING_NODE_EARTHEN_STRIDE, TRAINING_NODE_HEALTHY, TRAINING_NODE_MIGHTY].sort());
+        expect(earth.sort()).toEqual([TRAINING_NODE_HEALTHY, TRAINING_NODE_MIGHTY, TRAINING_NODE_EARTH_ATTUNED].sort());
 
         expect(offeredNodeIds({ [LIGHT_TREE_ID]: [LIGHT_NODE_CORE] }, [CORE_ITEM_IDS.LightCore])).toContain(TRAINING_NODE_BRIGHT_RESERVES);
         expect(offeredNodeIds({ [ARMORY_TREE_ID]: [ARMORY_NODE_CORE] }, [CORE_ITEM_IDS.ArmoryCore])).toContain(TRAINING_NODE_SPARE_CHARGE);
@@ -214,10 +214,10 @@ describe('Chapter 3 Training station', () => {
     it('does not re-offer the first pick before the server echoes it back', () => {
         const stored = { researchTrees: { [EARTH_TREE_ID]: [EARTH_NODE_EARTH_CORE] }, researchNodeLevels: {} };
         const research = overlayPendingResearchGrants(stored, stored, [
-            { treeId: TRAINING_TREE_ID, nodeId: TRAINING_NODE_EARTHEN_STRIDE },
+            { treeId: TRAINING_TREE_ID, nodeId: TRAINING_NODE_EARTH_ATTUNED },
         ]);
         expect(offeredNodeIds(research.researchTrees, [CORE_ITEM_IDS.EarthCore], 'seed', research.researchNodeLevels))
-            .not.toContain(TRAINING_NODE_EARTHEN_STRIDE);
+            .not.toContain(TRAINING_NODE_EARTH_ATTUNED);
         // Once the server has applied it, the overlay does not add a second level.
         const echoed = overlayPendingResearchGrants(
             { researchTrees: { [TRAINING_TREE_ID]: [TRAINING_NODE_HEALTHY] }, researchNodeLevels: { [TRAINING_TREE_ID]: { [TRAINING_NODE_HEALTHY]: 1 } } },
@@ -231,7 +231,7 @@ describe('Chapter 3 Training station', () => {
 describe('Core-specific Training nodes', () => {
     it('draw in their core tree\'s chrome but live in Training', () => {
         const expected: Record<string, string> = {
-            [TRAINING_NODE_EARTHEN_STRIDE]: EARTH_TREE_ID,
+            [TRAINING_NODE_EARTH_ATTUNED]: EARTH_TREE_ID,
             [TRAINING_NODE_EMPOWER_PET]: COMMAND_CORE_TREE_ID,
             [TRAINING_NODE_BRIGHT_RESERVES]: LIGHT_TREE_ID,
             [TRAINING_NODE_SPARE_CHARGE]: ARMORY_TREE_ID,

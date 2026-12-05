@@ -3,14 +3,14 @@ import '../games/minion_battles/abilities/AbilityRegistry';
 import { computePassiveBonuses } from './passiveBonuses';
 import { computeAbilityModifiersFromResearch } from './evaluator';
 import { PassiveStatKey, type AbilityModifier } from './types';
+import { EARTH_NODE_EARTH_CORE, EARTH_TREE_ID, earthTree } from './trees/earth';
 import {
-    EARTH_ATTUNED_CLAW_USES_PER_RANK,
-    EARTH_ATTUNED_LEVELS,
-    EARTH_NODE_EARTH_ATTUNED,
-    EARTH_NODE_EARTH_CORE,
-    EARTH_TREE_ID,
-    earthTree,
-} from './trees/earth';
+    EARTH_ATTUNED_CLAW_USES,
+    TRAINING_NODE_EARTH_ATTUNED,
+    TRAINING_TREE_ID,
+    trainingTree,
+} from './trees/training';
+import { CORE_ITEM_IDS } from '../games/minion_battles/character_defs/items';
 import { Unit } from '../games/minion_battles/game/units/Unit';
 import {
     applyAbilityResearchModifiersToRuntime,
@@ -34,38 +34,30 @@ function makeClawUnit(abilityId: string, modifiers: Record<string, AbilityModifi
 }
 
 describe('Earth Attuned research', () => {
-    it('is a two-rank node: rank 1 is tier 11, rank 2 is tier 13', () => {
-        const node = earthTree.nodes.find((n) => n.id === EARTH_NODE_EARTH_ATTUNED);
-        expect(node?.tier).toBe(11);
-        expect(node?.levelTiers).toEqual([11, 13]);
-        expect(node?.levels).toBe(EARTH_ATTUNED_LEVELS);
-        expect(node?.prereqNodeIds).toEqual([EARTH_NODE_EARTH_CORE]);
+    it('is a single-level Training node gated on the Earth Core, drawn in Earth chrome', () => {
+        expect(earthTree.nodes.some((n) => n.id === TRAINING_NODE_EARTH_ATTUNED)).toBe(false);
+        const node = trainingTree.nodes.find((n) => n.id === TRAINING_NODE_EARTH_ATTUNED);
+        expect(node?.levels ?? 1).toBe(1);
+        expect(node?.levelTiers).toBeUndefined();
+        expect(node?.chromeTreeId).toBe(EARTH_TREE_ID);
+        expect(node?.requirements).toEqual(expect.arrayContaining([
+            { type: 'characterHasEquippedItem', itemId: CORE_ITEM_IDS.EarthCore },
+            { type: 'anyResearched', treeId: EARTH_TREE_ID, nodeIds: [EARTH_NODE_EARTH_CORE] },
+        ]));
     });
 
-    it('no longer grants movement (the Earth Core item does)', () => {
-        const rankMax = computePassiveBonuses({ [EARTH_TREE_ID]: [EARTH_NODE_EARTH_ATTUNED] }, {
-            [EARTH_TREE_ID]: { [EARTH_NODE_EARTH_ATTUNED]: EARTH_ATTUNED_LEVELS },
-        });
-        expect(rankMax[PassiveStatKey.MaxMovementPoints]).toBeUndefined();
-        expect(rankMax[PassiveStatKey.MovementRegenPerRound]).toBeUndefined();
+    it('does not grant movement (the Earth Core item does)', () => {
+        const bag = computePassiveBonuses({ [TRAINING_TREE_ID]: [TRAINING_NODE_EARTH_ATTUNED] });
+        expect(bag[PassiveStatKey.MaxMovementPoints]).toBeUndefined();
+        expect(bag[PassiveStatKey.MovementRegenPerRound]).toBeUndefined();
     });
 
-    it('gives Bone Claws and Digging Claws +1 max use and +1 use per round, per rank', () => {
-        const trees = { [EARTH_TREE_ID]: [EARTH_NODE_EARTH_ATTUNED] };
-        for (const rank of [1, EARTH_ATTUNED_LEVELS]) {
-            const mods = computeAbilityModifiersFromResearch(trees, undefined, undefined, {
-                [EARTH_TREE_ID]: { [EARTH_NODE_EARTH_ATTUNED]: rank },
-            });
-            for (const id of CLAW_IDS) {
-                expect(mods[id]?.maxUsesFlat).toBe(rank * EARTH_ATTUNED_CLAW_USES_PER_RANK);
-                expect(mods[id]?.roundRecoveryFlat).toBe(rank * EARTH_ATTUNED_CLAW_USES_PER_RANK);
-            }
+    it('gives Bone Claws and Digging Claws +1 max use and +1 use per round', () => {
+        const mods = computeAbilityModifiersFromResearch({ [TRAINING_TREE_ID]: [TRAINING_NODE_EARTH_ATTUNED] });
+        for (const id of CLAW_IDS) {
+            expect(mods[id]?.maxUsesFlat).toBe(EARTH_ATTUNED_CLAW_USES);
+            expect(mods[id]?.roundRecoveryFlat).toBe(EARTH_ATTUNED_CLAW_USES);
         }
-    });
-
-    it('describes the claw bonus', () => {
-        const node = earthTree.nodes.find((n) => n.id === EARTH_NODE_EARTH_ATTUNED)!;
-        expect(node.description).toBe('+{1} uses to bone claws per rank.');
     });
 });
 

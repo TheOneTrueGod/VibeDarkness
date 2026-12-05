@@ -11,6 +11,8 @@ import {
 import { canResearchNode } from './evaluator';
 import { STORM_TREE_ID, STORM_NODE_CORE, STORM_NODE_THUNDERCLAP, STORM_NODE_FORKED_LIGHTNING, stormTree } from './trees/storm';
 import { earthTree } from './trees/earth';
+import type { ResearchTreeDef } from './types';
+import { RESEARCH_TREE_ICON_GENERIC } from './researchTreeChrome';
 import type { AccountState, CampaignResources } from '../types';
 import type { CampaignCharacter } from '../games/minion_battles/character_defs/CampaignCharacter';
 
@@ -71,24 +73,41 @@ describe('canResearchNode tree level gate', () => {
     });
 });
 
+/** Synthetic core tree with a two-level node whose second level sits at rank 13. */
+const LEVELED_TREE: ResearchTreeDef = {
+    id: 'leveled',
+    title: 'Leveled',
+    theme: 'generic',
+    icon: RESEARCH_TREE_ICON_GENERIC,
+    tags: ['core'],
+    accessRequirements: [],
+    nodes: [
+        { id: 'core', title: 'Core', description: '', order: 1, tier: 10, position: { x: 0, y: 0 }, prereqNodeIds: [], exclusiveWithNodeIds: [], requirements: [], cost: {}, effects: [] },
+        {
+            id: 'ranked', title: 'Ranked', description: '', order: 2, tier: 11, levelTiers: [11, 13], levels: 2,
+            position: { x: 0, y: 0 }, prereqNodeIds: ['core'], exclusiveWithNodeIds: [], requirements: [], cost: {}, effects: [],
+        },
+    ],
+};
+
 describe('per-level ranks', () => {
     it('gates each level of a multi-level node by its own rank', () => {
-        const node = earthTree.nodes.find((n) => n.id === 'earth_attuned')!;
+        const node = LEVELED_TREE.nodes.find((n) => n.id === 'ranked')!;
         expect(getNodeRankForLevel(node, 1)).toBe(11);
         expect(getNodeRankForLevel(node, 2)).toBe(13);
-        expect(requiredTreeLevelForNode(earthTree, node, 1)).toBe(1);
-        expect(requiredTreeLevelForNode(earthTree, node, 2)).toBe(3);
+        expect(requiredTreeLevelForNode(LEVELED_TREE, node, 1)).toBe(1);
+        expect(requiredTreeLevelForNode(LEVELED_TREE, node, 2)).toBe(3);
     });
 
-    it('blocks the second level of Earth Attuned until tree level 3', () => {
-        const base = { equipment: [], traits: [], researchTrees: { earth: ['earth_core', 'earth_attuned'] }, researchNodeLevels: { earth: { earth_attuned: 1 } }, researchSources: {} };
+    it('blocks the second level until tree level 3', () => {
+        const base = { equipment: [], traits: [], researchTrees: { leveled: ['core', 'ranked'] }, researchNodeLevels: { leveled: { ranked: 1 } }, researchSources: {} };
         const mk = (lvl: number) => ({
             account: { id: 1, name: 'a', role: 'user', knowledge: {} } as unknown as AccountState,
-            character: { ...base, researchTreeLevels: { earth: lvl } } as unknown as CampaignCharacter,
+            character: { ...base, researchTreeLevels: { leveled: lvl } } as unknown as CampaignCharacter,
             campaignResources: { vigor: 99, metal: 99, attunement: 99, hunger: 0 } as unknown as CampaignResources,
         });
-        expect(canResearchNode(earthTree, 'earth_attuned', mk(2), { skipCostCheck: true }).missing).toEqual(['tree_level_too_low']);
-        expect(canResearchNode(earthTree, 'earth_attuned', mk(3), { skipCostCheck: true }).ok).toBe(true);
+        expect(canResearchNode(LEVELED_TREE, 'ranked', mk(2), { skipCostCheck: true }).missing).toEqual(['tree_level_too_low']);
+        expect(canResearchNode(LEVELED_TREE, 'ranked', mk(3), { skipCostCheck: true }).ok).toBe(true);
     });
 });
 

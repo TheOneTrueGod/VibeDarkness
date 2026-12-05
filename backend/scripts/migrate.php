@@ -561,6 +561,27 @@ function runSelfTest(): int
         removeDir($store);
     }
 
+    // --- Character v8: Earth Attuned -> Training (one level), Earthen Stride removed ----------------
+    $v8 = $charTo([
+        'id' => 'e', 'version' => 7,
+        'researchTrees' => ['earth' => ['earth_core', 'earth_attuned'], 'training' => ['earthen_stride', 'mighty']],
+        'researchNodeLevels' => ['earth' => ['earth_attuned' => 2], 'training' => ['mighty' => 3]],
+        'researchSources' => ['earth' => ['earth_attuned' => ['campsite']], 'training' => ['earthen_stride' => ['station']]],
+        'activeQuestRuns' => ['r' => ['questCharacter' => ['researchTrees' => ['earth' => ['earth_attuned']]]]],
+        'missionResults' => ['camp' => [['researchRewards' => [['treeId' => 'earth', 'nodeId' => 'earth_attuned']]]]],
+    ], 8);
+    $vd = $v8['data'];
+    $check('character v8: earth_attuned moved to training, earthen_stride dropped',
+        $vd['researchTrees'] === ['earth' => ['earth_core'], 'training' => ['mighty', 'earth_attuned']], json_encode($vd['researchTrees']));
+    $check('character v8: earth_attuned rank dropped, other levels kept',
+        $vd['researchNodeLevels'] === ['training' => ['mighty' => 3]], json_encode($vd['researchNodeLevels']));
+    $check('character v8: sources moved and dropped',
+        $vd['researchSources'] === ['training' => ['earth_attuned' => ['campsite']]], json_encode($vd['researchSources']));
+    $check('character v8: quest snapshot and reward rows re-pointed',
+        $vd['activeQuestRuns']['r']['questCharacter']['researchTrees'] === ['earth' => [], 'training' => ['earth_attuned']]
+        && $vd['missionResults']['camp'][0]['researchRewards'][0]['treeId'] === 'training' && $vd['version'] === 8);
+    $check('character v8: idempotent', $charTo($vd, 8)['changed'] === false);
+
     echo $fail === 0 ? "Self-test passed.\n" : "Self-test FAILED ({$fail}).\n";
     return $fail === 0 ? 0 : 1;
 }

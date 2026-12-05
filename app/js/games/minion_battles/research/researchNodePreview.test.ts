@@ -15,7 +15,7 @@ import { getDefaultHp, PLAYER_CHARACTER_ID } from '../game/units/unit_defs/unitD
 import { getAddAtLevel, getMultBonusAtLevel } from '../../../researchTrees/passiveBonuses';
 import { PASSIVE_STAT_LABELS } from '../../../researchTrees/passiveStatLabels';
 import { PassiveStatKey, type ResearchNodeDef, type ResearchTreeDef } from '../../../researchTrees/types';
-import { earthTree, EARTH_ATTUNED_CLAW_ABILITY_IDS, EARTH_NODE_EARTH_ATTUNED, EARTH_NODE_ROCK_SYNERGY_DAMAGE, EARTH_TREE_ID } from '../../../researchTrees/trees/earth';
+import { earthTree, EARTH_NODE_ROCK_SYNERGY_DAMAGE, EARTH_TREE_ID } from '../../../researchTrees/trees/earth';
 import {
     GRAVITY_NODE_COLLAPSE,
     GRAVITY_NODE_CORE,
@@ -32,6 +32,7 @@ import {
     TRAINING_NODE_CORE,
     TRAINING_NODE_DARKVISION,
     TRAINING_NODE_DOUBLE_PUNCH,
+    TRAINING_NODE_EARTH_ATTUNED,
     TRAINING_NODE_HEALTHY,
     TRAINING_NODE_MIGHTY,
     TRAINING_NODE_TREMORSENSE,
@@ -39,6 +40,7 @@ import {
     trainingTree,
     TRAINING_CORE_ATTACK_ADD,
     TRAINING_CORE_MAX_HEALTH_ADD,
+    EARTH_ATTUNED_CLAW_ABILITY_IDS,
 } from '../../../researchTrees/trees/training';
 import { getItemDef } from '../character_defs/items';
 import { LIGHT_CORE_MOVEMENT_PENALTY, LIGHT_NODE_CORE, LIGHT_TREE_ID, lightTree } from '../../../researchTrees/trees/light';
@@ -263,8 +265,8 @@ describe('buildResearchNodePreview', () => {
 
     it('lists each ability a node modifies', () => {
         const preview = buildResearchNodePreview({
-            treeId: EARTH_TREE_ID,
-            node: nodeById(earthTree, EARTH_NODE_EARTH_ATTUNED),
+            treeId: TRAINING_TREE_ID,
+            node: nodeById(trainingTree, TRAINING_NODE_EARTH_ATTUNED),
         });
         expect(stat(preview, 'maxMovement')).toBeUndefined();
         expect(preview.upgrades.map((pair) => pair.afterAbilityId).sort()).toEqual(
