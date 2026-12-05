@@ -30,6 +30,9 @@
  * `strikeTerrain` is the same logic as a plain function, for hooks that are not a behaviour (for
  * example `DashBehaviour.withOnPathTile`).
  *
+ * `previewTerrainStrike` (and the behaviour's `preview`) forecasts a strike without changing terrain,
+ * so a targeting preview can show what the cast will yield (e.g. Gather Stone's rock label).
+ *
  * Usage:
  *   behaviour: terrainStrike().atPoint((ctx) => ctx.caster).damageRock()   // CastBehaviours.TerrainStrike() once indexed
  */
@@ -41,6 +44,7 @@ import { resolveTargetToPoint } from '../targeting';
 import type { TileCoord } from '../tileAreaHelpers';
 import { triggerAbilityEventFromRockBroken } from '../events';
 import type { TerrainType } from '../../terrain/TerrainType';
+import { EARTH_CORE_STONE_DAMAGE_PER_INSTANCE } from '../../card_defs/05_earth_core/earthCoreConstants';
 
 /**
  * Terrain a strike draws from instead of striking: each tile of `types` counts `tilesWorth` toward
@@ -153,6 +157,42 @@ export function strikeTerrainDetailed(
 }
 
 /**
+ * What {@link strikeTerrainDetailed} would do to `tiles` right now, without changing anything: the same
+ * `struck` / `broken` / `siphoned` tiles and `rockDamaged`. For targeting previews. `consumeRock` is not
+ * forecast (it returns an empty result): it picks its rock by a search only the terrain manager runs.
+ */
+export function previewTerrainStrike(
+    engine: Pick<AbilityEngineContext, 'terrainManager'>,
+    caster: Pick<Unit, 'id'>,
+    tiles: readonly TileCoord[],
+    effect: TerrainStrikeEffect,
+    siphons: readonly TerrainStrikeSiphon[] = [],
+): TerrainStrikeResult {
+    const result: TerrainStrikeResult = { struck: [], rockDamaged: 0, broken: [], siphoned: [] };
+    const tm = engine.terrainManager;
+    if (!tm || tiles.length === 0 || effect.kind === 'consumeRock') return result;
+    for (const tile of tiles) {
+        const siphon = siphons.length > 0 && tm.isInBounds(tile.col, tile.row)
+            ? siphons.find((s) => s.types.includes(tm.getEffectiveTerrainType(tile.col, tile.row)))
+            : undefined;
+        if (siphon) {
+            result.rockDamaged += siphon.tilesWorth;
+            result.siphoned.push({ col: tile.col, row: tile.row });
+            continue;
+        }
+        if (!tm.canSourceAffectRockAt(tile.col, tile.row, caster.id)) continue;
+        const before = tm.getRockHealth(tile.col, tile.row);
+        const maxHealth = tm.getRockMaxHealth(tile.col, tile.row);
+        const hit = effect.kind === 'breakRock' ? before : (effect.amount ?? EARTH_CORE_STONE_DAMAGE_PER_INSTANCE);
+        const lost = Math.min(before, Math.max(0, hit));
+        if (maxHealth > 0) result.rockDamaged += lost / maxHealth;
+        result.struck.push({ col: tile.col, row: tile.row });
+        if (lost >= before) result.broken.push({ col: tile.col, row: tile.row });
+    }
+    return result;
+}
+
+/**
  * {@link strikeTerrainDetailed} made by a cast: also fires `ON_ROCK_BROKEN` on `ctx.abilityId` once
  * per broken tile, so the ability's `abilityEvents` can reward it. Use this, not `strikeTerrain`,
  * from cast hooks (CastBehaviours, `DashBehaviour.withOnPathTile`).
@@ -241,6 +281,18 @@ export class TerrainStrikeBehaviour implements CastBehaviour {
     onStruck(fn: (ctx: CastBehaviourTickContext, struck: TileCoord[], rockDamaged: number) => void): this {
         this._onStruck = fn;
         return this;
+    }
+
+    /**
+     * Forecast of this strike on `tiles` (effect and siphons as configured), without changing terrain.
+     * See {@link previewTerrainStrike}.
+     */
+    preview(
+        engine: Pick<AbilityEngineContext, 'terrainManager'>,
+        caster: Pick<Unit, 'id'>,
+        tiles: readonly TileCoord[],
+    ): TerrainStrikeResult {
+        return previewTerrainStrike(engine, caster, tiles, this._effect, this._siphons);
     }
 
     onTick(ctx: CastBehaviourTickContext): void {

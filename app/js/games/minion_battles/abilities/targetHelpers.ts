@@ -84,6 +84,28 @@ function toHitboxEngine(eng: AoEEngine): HitboxEngineContext {
 }
 
 /**
+ * The enemies {@link damageEnemiesInTiles} would hit on `tiles` right now: hostile to `caster`, active,
+ * alive, targetable, centre on one of the tiles, combat iFrames filtered. Read-only, so a targeting
+ * preview can ring the same units the cast will hit.
+ */
+export function enemiesInTiles(
+    engine: Pick<AoEEngine, 'units' | 'gameTime'>,
+    caster: Pick<Unit, 'id' | 'teamId'>,
+    tiles: readonly TileCoord[],
+): Unit[] {
+    return filterCombatHitTargets(
+        getUnitsInTiles(engine.units, tiles, (unit) =>
+            unit.active
+            && unit.isAlive()
+            && !unit.isUntargetable()
+            && unit.id !== caster.id
+            && areEnemies(caster.teamId, unit.teamId),
+        ),
+        engine.gameTime,
+    );
+}
+
+/**
  * Tile-based twin of {@link damageEnemiesInCircle}: damages enemies standing on any of `tiles`
  * (hostile to caster, alive, not spawning; combat iFrames filtered). Pair with `cellsAroundPoint` /
  * `tileShapes` so the effect and its tile telegraph share one footprint. `onHit` replaces the
@@ -102,16 +124,7 @@ export function damageEnemiesInTiles(options: {
     onHit?: (unit: Unit) => void;
 }): void {
     const { engine: eng, caster, tiles, origin, damage, abilityId, attackType = 'melee', onHit } = options;
-    const candidates = filterCombatHitTargets(
-        getUnitsInTiles(eng.units, tiles, (unit) =>
-            unit.active
-            && unit.isAlive()
-            && !unit.isUntargetable()
-            && unit.id !== caster.id
-            && areEnemies(caster.teamId, unit.teamId),
-        ),
-        eng.gameTime,
-    );
+    const candidates = enemiesInTiles(eng, caster, tiles);
     for (const unit of candidates) {
         if (onHit) {
             onHit(unit);

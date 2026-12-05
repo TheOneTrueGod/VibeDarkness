@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import '../AbilityRegistry';
-import { strikeTerrain, terrainStrike } from './TerrainStrikeBehaviour';
+import { previewTerrainStrike, strikeTerrain, strikeTerrainDetailed, terrainStrike, type TerrainStrikeEffect } from './TerrainStrikeBehaviour';
 import { TerrainGrid } from '../../terrain/TerrainGrid';
 import { TerrainManager } from '../../terrain/TerrainManager';
 import { TerrainLayerManager } from '../../game/TerrainLayerManager';
@@ -87,5 +87,28 @@ describe('TerrainStrikeBehaviour', () => {
         expect(tm.isIntactRockAt(2, 2)).toBe(true);
         terrainStrike().atPoint(() => ({ x: 100, y: 100 })).damageRock(9999).onTick(tick(tm, target, { first: true, last: true }));
         expect(tm.isIntactRockAt(2, 2)).toBe(false);
+    });
+});
+
+describe('previewTerrainStrike', () => {
+    const tiles = [{ col: 1, row: 1 }, { col: 2, row: 1 }, { col: 3, row: 3 }];
+
+    it.each<TerrainStrikeEffect>([
+        { kind: 'damageRock', amount: 10 },
+        { kind: 'damageRock', amount: 9999 },
+        { kind: 'breakRock' },
+    ])('forecasts what %o will do, and changes nothing', (effect) => {
+        const forecastWorld = makeWorld([[1, 1], [2, 1]]);
+        // Chip one tile first, so the forecast has to read its remaining durability.
+        forecastWorld.damageRock(1, 1, 30, caster.id);
+        const forecast = previewTerrainStrike({ terrainManager: forecastWorld }, caster, tiles, effect);
+        expect(forecastWorld.getRockHealth(2, 1)).toBe(forecastWorld.getRockMaxHealth(2, 1));
+
+        const realWorld = makeWorld([[1, 1], [2, 1]]);
+        realWorld.damageRock(1, 1, 30, caster.id);
+        const real = strikeTerrainDetailed({ terrainManager: realWorld }, caster, tiles, effect);
+        expect(forecast.struck).toEqual(real.struck);
+        expect(forecast.broken).toEqual(real.broken);
+        expect(forecast.rockDamaged).toBeCloseTo(real.rockDamaged);
     });
 });

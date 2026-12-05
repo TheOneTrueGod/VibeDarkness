@@ -51,6 +51,8 @@ import { FaultHarvest } from '../card_defs/05_earth_core/0528_FaultHarvest/0528A
 import { SeismicGuard } from '../card_defs/05_earth_core/0529_SeismicGuard/0529Ability';
 import { StoneTomb } from '../card_defs/05_earth_core/0530_StoneTomb/0530Ability';
 import { RockSlideAbility_0537 } from '../card_defs/05_earth_core/0537_RockSlide/0537Ability';
+import { ImpactWallAbility_0538 } from '../card_defs/05_earth_core/0538_ImpactWall/0538Ability';
+import { TombWallAbility_0539 } from '../card_defs/05_earth_core/0539_TombWall/0539Ability';
 import { KnockAbility } from '../card_defs/05_earth_core/0531_Knock/0531Ability';
 import { AnchoredTremor } from '../card_defs/05_earth_core/0532_AnchoredTremor/0532Ability';
 import { StoneyPunch } from '../card_defs/05_earth_core/0533_StoneyPunch/0533Ability';
@@ -211,6 +213,8 @@ register(FaultHarvest);
 register(SeismicGuard);
 register(StoneTomb);
 register(RockSlideAbility_0537);
+register(ImpactWallAbility_0538);
+register(TombWallAbility_0539);
 register(KnockAbility);
 register(AnchoredTremor);
 register(StoneyPunch);

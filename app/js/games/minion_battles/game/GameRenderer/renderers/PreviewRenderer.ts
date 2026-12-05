@@ -192,6 +192,7 @@ export function renderSelectTargetDef(
     if (highlightUnits.length > 0) {
         renderMeleeTrackingHighlights(gr, highlightUnits);
     }
+    selectDef.renderPreviewExtras?.(gr, { caster, aim: effectiveAim, engine });
 
     // Lunge indicator on top (must come after hitbox draw).
     if (state) {

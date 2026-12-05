@@ -3,10 +3,6 @@ import { CORE_ITEM_IDS } from '../../games/minion_battles/character_defs/items';
 import { RESEARCH_TREE_ICON_EARTH } from '../researchTreeChrome';
 import {
     EARTH_CORE_MISSION_START_ROCK_AMOUNT,
-    ROCK_SLIDE_WALL_ROCK_COST_FLAT,
-    ROCK_SLIDE_ROCK_COST,
-    ROCK_SLIDE_WALL_EXTRA_USES,
-    STONE_TOMB_WALL_ROCK_COST_FLAT,
     STONE_WALL_LENGTH,
 } from '../../games/minion_battles/card_defs/05_earth_core/earthCoreConstants';
 
@@ -240,7 +236,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_TOMB_WALL,
             title: 'Tomb Wall',
-            description: `Stone Tomb raises a {${STONE_WALL_LENGTH}x1} wall and costs {50%} more rock`,
+            description: `Gain Tomb Wall, which raises a {${STONE_WALL_LENGTH}x1} stone wall. It swaps with Stone Tomb in battle`,
             flavorText: 'The ground stands up between you and what is coming.',
             order: 14,
             tier: EARTH_CHAPTER3_UPGRADE_TIER,
@@ -253,19 +249,12 @@ export const earthTree: ResearchTreeDef = {
                 vigor: EARTH_TOMB_WALL_VIGOR_COST,
                 metal: EARTH_TOMB_WALL_METAL_COST,
             },
-            effects: [],
-            abilityResearchModifiers: [
-                {
-                    abilitySpecification: { type: 'abilityId', abilityId: '0530' },
-                    resourceCostFlat: STONE_TOMB_WALL_ROCK_COST_FLAT,
-                },
-            ],
-            modifiesAbility: { from: '0530', to: '0530' },
+            effects: [{ type: 'replaceCard', fromCardId: '0530', toCardId: '0539' }],
         },
         {
             id: EARTH_NODE_SLIDE_WALL,
             title: 'Impact Wall',
-            description: `Rock Slide launches {${STONE_WALL_LENGTH}} stones, gains {+${ROCK_SLIDE_WALL_EXTRA_USES}} use per round and costs {${ROCK_SLIDE_ROCK_COST + ROCK_SLIDE_WALL_ROCK_COST_FLAT}} rock`,
+            description: `Gain Impact Wall, which launches {${STONE_WALL_LENGTH}} stones side by side. It swaps with Rock Slide in battle`,
             flavorText: 'The stone does not lie down where it lands.',
             order: 15,
             tier: EARTH_CHAPTER3_UPGRADE_TIER,
@@ -278,16 +267,7 @@ export const earthTree: ResearchTreeDef = {
                 vigor: EARTH_SLIDE_WALL_VIGOR_COST,
                 metal: EARTH_SLIDE_WALL_METAL_COST,
             },
-            effects: [],
-            abilityResearchModifiers: [
-                {
-                    abilitySpecification: { type: 'abilityId', abilityId: '0537' },
-                    resourceCostFlat: ROCK_SLIDE_WALL_ROCK_COST_FLAT,
-                    maxUsesFlat: ROCK_SLIDE_WALL_EXTRA_USES,
-                    roundRecoveryFlat: ROCK_SLIDE_WALL_EXTRA_USES,
-                },
-            ],
-            modifiesAbility: { from: '0537', to: '0537' },
+            effects: [{ type: 'replaceCard', fromCardId: '0537', toCardId: '0538' }],
         },
         {
             id: EARTH_NODE_CLAW_HURL,

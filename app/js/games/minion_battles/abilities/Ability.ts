@@ -32,7 +32,17 @@ export interface IAbilityPreviewGraphics {
     fill(options: { color: number; alpha?: number }): void;
     stroke(options: { color: number; width: number; alpha?: number }): void;
     /** World-space label. Omitted by recorders that only care about shapes. */
-    label?(text: string, x: number, y: number, color: number): void;
+    label?(text: string, x: number, y: number, color: number, options?: PreviewLabelOptions): void;
+}
+
+/** Optional styling for {@link IAbilityPreviewGraphics.label}. */
+export interface PreviewLabelOptions {
+    /** Resource id (e.g. `'rock'`) whose badge icon (as `ResourceIcon` draws it) follows the text. */
+    resourceIcon?: string;
+    /** Font size in world px. Defaults to the renderer's preview label size. */
+    fontPx?: number;
+    /** `'top'` (default): (x, y) is the label's top centre. `'center'`: (x, y) is its middle. */
+    anchor?: 'top' | 'center';
 }
 
 export interface AbilityRenderOffset {

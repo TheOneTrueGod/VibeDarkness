@@ -14,6 +14,10 @@
  * Built on `TerrainStrike` (the rock harvest) with no `doCardEffect`. Grinding Debris follows the
  * research-variant pattern of Throw Rock: `getAbilityTimings` returns the base timings, or the same
  * timings with a second behaviour attached to the gather window when the node is owned.
+ *
+ * The aim preview forecasts the cast (`renderPreviewExtras` on the `mark` select): a label centred in
+ * the patch ("+N" and the rock icon) says how much rock it will bank (`TerrainStrike.preview`, capped at the caster's room), and
+ * with Grinding Debris the enemies the rubble strike will hit get the red hit ring.
  */
 
 import {
@@ -32,9 +36,12 @@ import { tileAreaHitbox, tileShapes } from '../../../hitboxes/TileAreaHitboxSpec
 import { tileCentre, type TileCoord } from '../../../abilities/tileAreaHelpers';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { CastBehaviourEntry, CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
-import { damageEnemiesInTiles } from '../../../abilities/targetHelpers';
+import { damageEnemiesInTiles, enemiesInTiles } from '../../../abilities/targetHelpers';
+import { renderMeleeTrackingHighlights } from '../../../abilities/targeting';
+import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { tryDamageOrBlock } from '../../../abilities/blockingHelpers';
 import { drawTileAreaTelegraph } from '../../../abilities/previewHelpers';
+import type { TerrainManager } from '../../../terrain/TerrainManager';
 import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
 import { EARTH_TREE_ID, EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE } from '../../../../../researchTrees/trees/earth';
 import {
@@ -74,6 +81,16 @@ const GATHER_STONE_IMAGE = `<svg width="40" height="40" xmlns="http://www.w3.org
 
 const MARK_INTERVAL = 1 / 60;
 
+/** Colour of the "+N" rock forecast in the aimed patch (light earth, readable on dark ground). */
+const ROCK_FORECAST_LABEL_COLOR = 0xfcd34d;
+/** Font size (world px) of the rock forecast; a little under the default preview label. */
+const ROCK_FORECAST_FONT_PX = 10;
+
+/** Rock banked for `rockDamaged` tiles' worth of stone (siphon credit included). */
+function rockForTiles(rockDamaged: number): number {
+    return rockDamaged * GATHER_STONE_ROCK_RESOURCE_PER_TILE;
+}
+
 /** The patch of tiles the cast marked (the `mark` select's pixel, snapped by the hitbox), or none. */
 function gatherCells(ctx: CastBehaviourTickContext): TileCoord[] {
     const pixel = getPixelTargetPosition([ctx.target], 0);
@@ -93,7 +110,7 @@ const gatherHarvest = CastBehaviours.TerrainStrike()
         convertTo: TerrainType.Dirt,
     })
     .onStruck((ctx, struck, rockDamaged) => {
-        ctx.caster.getResource('rock')?.add(rockDamaged * GATHER_STONE_ROCK_RESOURCE_PER_TILE);
+        ctx.caster.getResource('rock')?.add(rockForTiles(rockDamaged));
         spawnGatherStoneRockImpacts(ctx.engine, ctx.caster, struck);
     });
 
@@ -102,16 +119,20 @@ const gatherHarvest = CastBehaviours.TerrainStrike()
  * before the harvest (which scrapes gravel down to dirt), so it reads the rubble as it stood, plus the
  * rock the harvest is about to break into rubble (Brick excepted: it stays standing).
  */
+function rubbleCellsOf(tm: TerrainManager, caster: Pick<Unit, 'id'>, cells: readonly TileCoord[]): TileCoord[] {
+    return cells.filter((cell) => {
+        if (!tm.isInBounds(cell.col, cell.row)) return false;
+        const type = tm.getEffectiveTerrainType(cell.col, cell.row);
+        if (type === TerrainType.Gravel) return true;
+        return type !== TerrainType.Brick && tm.canSourceAffectRockAt(cell.col, cell.row, caster.id);
+    });
+}
+
 const rubbleStrike = CastBehaviours.Instant((ctx) => {
     const tm = ctx.engine.terrainManager;
     const pixel = getPixelTargetPosition([ctx.target], 0);
     if (!tm || !pixel) return;
-    const rubbleCells = gatherCells(ctx).filter((cell) => {
-        if (!tm.isInBounds(cell.col, cell.row)) return false;
-        const type = tm.getEffectiveTerrainType(cell.col, cell.row);
-        if (type === TerrainType.Gravel) return true;
-        return type !== TerrainType.Brick && tm.canSourceAffectRockAt(cell.col, cell.row, ctx.caster.id);
-    });
+    const rubbleCells = rubbleCellsOf(tm, ctx.caster, gatherCells(ctx));
     const anchor = GATHER_STONE_HITBOX.resolveAnchor(ctx.caster, pixel);
     const origin = anchor ? tileCentre(anchor) : { x: ctx.caster.x, y: ctx.caster.y };
     damageEnemiesInTiles({
@@ -139,6 +160,48 @@ const rubbleStrike = CastBehaviours.Instant((ctx) => {
     });
 });
 
+/** "+1.5": at most two decimals, trailing zeros dropped. The rock icon follows it. */
+function formatRockForecast(amount: number): string {
+    return `+${Math.round(amount * 100) / 100}`;
+}
+
+/**
+ * Aim forecast for the `mark` select: the rock the harvest would bank at `aim` (capped at the caster's
+ * room), labelled under the patch, and with Grinding Debris a red ring on each enemy the rubble strike
+ * would hit. Reads the same cells and rules as the cast.
+ */
+function renderGatherForecast(withRubbleStrike: boolean) {
+    return (
+        gr: IAbilityPreviewGraphics,
+        { caster, aim, engine }: { caster: Unit; aim: { x: number; y: number }; engine: unknown },
+    ): void => {
+        const eng = engine as AbilityEngineContext;
+        const tm = eng.terrainManager;
+        if (!tm) return;
+        const cells = GATHER_STONE_HITBOX.resolveCells(caster, aim);
+        if (cells.length === 0) return;
+
+        if (withRubbleStrike) {
+            renderMeleeTrackingHighlights(gr, enemiesInTiles(eng, caster, rubbleCellsOf(tm, caster, cells)));
+        }
+
+        const gain = rockForTiles(gatherHarvest.preview(eng, caster, cells).rockDamaged);
+        const rock = caster.getResource('rock');
+        const banked = rock ? Math.max(0, Math.min(gain, rock.max - rock.current)) : gain;
+        const minCol = Math.min(...cells.map((c) => c.col));
+        const maxCol = Math.max(...cells.map((c) => c.col));
+        const minRow = Math.min(...cells.map((c) => c.row));
+        const maxRow = Math.max(...cells.map((c) => c.row));
+        gr.label?.(
+            formatRockForecast(banked),
+            ((minCol + maxCol + 1) / 2) * CELL_SIZE,
+            ((minRow + maxRow + 1) / 2) * CELL_SIZE,
+            ROCK_FORECAST_LABEL_COLOR,
+            { resourceIcon: 'rock', fontPx: ROCK_FORECAST_FONT_PX, anchor: 'center' },
+        );
+    };
+}
+
 function buildTimings(withRubbleStrike: boolean): AbilityTimingInterval[] {
     // The rubble strike reads the patch before the harvest changes it.
     const gatherBehaviours: CastBehaviourEntry[] = [
@@ -160,6 +223,7 @@ function buildTimings(withRubbleStrike: boolean): AbilityTimingInterval[] {
                 hitbox: GATHER_STONE_HITBOX,
                 filter: 'any',
                 allowMiss: true,
+                renderPreviewExtras: renderGatherForecast(withRubbleStrike),
             },
         },
         {

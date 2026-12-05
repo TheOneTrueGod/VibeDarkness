@@ -57,6 +57,13 @@ const RESOURCE_DEF_BY_ID = Object.fromEntries(
     ALL_RESOURCE_DISPLAY_DEFS.map((d) => [d.id, d]),
 );
 
+/** The resource's display def and its Lucide icon (null when `iconName` is an image URL). */
+export function getResourceIconParts(resourceId: string): { color: string; Icon: LucideIcon | null } | null {
+    const def = RESOURCE_DEF_BY_ID[resourceId];
+    if (!def) return null;
+    return { color: def.color, Icon: ICON_MAP[def.iconName] ?? null };
+}
+
 interface ResourceIconProps {
     resourceId: string;
     /** Diameter in px; defaults to 22 */

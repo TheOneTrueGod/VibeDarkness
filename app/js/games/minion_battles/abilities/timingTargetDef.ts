@@ -1,4 +1,5 @@
 import type { HitboxSpec } from '../hitboxes/HitboxSpec';
+import type { IAbilityPreviewGraphics } from './Ability';
 import type { Unit } from '../game/units/Unit';
 import type { ResolvedTarget } from '../game/types';
 import type { SelectStepLunge } from './stepLunge';
@@ -133,6 +134,16 @@ export interface SelectTargetDef {
      * applies to lock-on, preview and the committed aim alike (`constrainSelectAim`).
      */
     turnLimit?: SelectTurnLimit;
+    /**
+     * Extra drawing for this step's preview at the current aim, on top of the hitbox: both while
+     * targeting and for committed-order ghosts (`renderSelectTargetDef`). Use it to forecast what the
+     * pick will do there, e.g. Gather Stone's rock label and the enemies Grinding Debris will hit.
+     * Must only read `engine` state; `aim` is the hitbox's aim (after lunge and turn-limit clamps).
+     */
+    renderPreviewExtras?(
+        gr: IAbilityPreviewGraphics,
+        ctx: { caster: Unit; aim: { x: number; y: number }; engine: unknown },
+    ): void;
     /**
      * Step lunge: at the start of this step's interval the caster physically steps toward this step's
      * own target (up to `distance` px, over `duration` s, only as far as needed to bring it within the

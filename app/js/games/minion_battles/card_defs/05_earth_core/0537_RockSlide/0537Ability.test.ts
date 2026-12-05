@@ -1,12 +1,13 @@
 import '../../../abilities/AbilityRegistry';
 import { describe, expect, it, vi } from 'vitest';
 import { RockSlideAbility_0537 } from './0537Ability';
+import { ImpactWallAbility_0538 } from '../0538_ImpactWall/0538Ability';
+import { applyLockedAbilityModes } from '../../../storylines/BaseMissionDef';
+import { getAvailableModes, resolveEffectiveMode } from '../../../abilities/resolveAbilityMode';
 import { EARTH_SPELL_CIRCLE_EFFECT_TYPE } from '../../../game/effect_defs/spellCircleEffects';
 import type { GameEngine } from '../../../game/GameEngine';
 import { Unit } from '../../../game/units/Unit';
 import type { Projectile } from '../../../game/projectiles/Projectile';
-import { EARTH_NODE_SLIDE_WALL, EARTH_TREE_ID } from '../../../../../researchTrees/trees/earth';
-import { computeAbilityModifiersFromResearch } from '../../../../../researchTrees/evaluator';
 import { executeUnitAbility } from '../../../game/units/unitAbilityLifecycle';
 import { TerrainType } from '../../../terrain/TerrainType';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
@@ -26,7 +27,10 @@ import {
     ROCK_SLIDE_LAUNCH_TIME,
     ROCK_SLIDE_CAST_TIME,
     ROCK_SLIDE_DAMAGE,
-    ROCK_SLIDE_WALL_DAMAGE,
+    IMPACT_WALL_DAMAGE,
+    IMPACT_WALL_MAX_USES,
+    IMPACT_WALL_ROCK_COST,
+    ROCK_SLIDE_MAX_USES,
     ROCK_SLIDE_ROCK_COST,
     ROCK_SLIDE_TRAVEL_TILES,
     ROCK_SLIDE_SLIDE_END_TIME,
@@ -596,11 +600,12 @@ describe('Rock Slide (0537) range, damage and recovery tuning', () => {
     });
 });
 
-describe('Rock Slide Impact Wall', () => {
-    function settleEngine(nodeIds: string[]) {
+describe('Impact Wall (0538)', () => {
+    const IMPACT_ID = ImpactWallAbility_0538.id;
+
+    function settleEngine() {
         const createOrMarkRock = vi.fn();
         const engine = {
-            researchTrees: { [EARTH_TREE_ID]: nodeIds },
             addEffect: () => {},
             terrainManager: { createOrMarkRock },
         };
@@ -623,42 +628,84 @@ describe('Rock Slide Impact Wall', () => {
         ownerId: 'p1', characterId: 'player', name: 'c',
     });
 
-    it('settles one tile when Impact Wall is not researched', () => {
-        const { engine, createOrMarkRock } = settleEngine([]);
-        RockSlideAbility_0537.onProjectileExpired!(engine, caster, landed(6, 5, 1, 0));
-        expect(createOrMarkRock.mock.calls).toEqual([[6, 5]]);
+    it('is its own card with its own cost and uses, and swaps to Rock Slide', () => {
+        expect(ImpactWallAbility_0538.name).toBe('Impact Wall');
+        expect(ImpactWallAbility_0538.resourceCost).toEqual({ resourceId: 'rock', amount: IMPACT_WALL_ROCK_COST });
+        expect(ImpactWallAbility_0538.maxUses).toBe(IMPACT_WALL_MAX_USES);
+        expect(RockSlideAbility_0537.resourceCost).toEqual({ resourceId: 'rock', amount: ROCK_SLIDE_ROCK_COST });
+        expect(RockSlideAbility_0537.maxUses).toBe(ROCK_SLIDE_MAX_USES);
+        const modes = ImpactWallAbility_0538.abilityModes!;
+        expect(modes.defaultMode).toBe('wall');
+        expect(modes.modeAbilityIds).toEqual({ slide: RockSlideAbility_0537.id });
+        expect(modes.fallbackMode).toBe('slide');
+        expect(modes.ownedCardModes).toEqual(['slide']);
+        expect(RockSlideAbility_0537.abilityModes).toBeUndefined();
     });
 
-    it('settles only the tile each rock stops on, with or without Impact Wall', () => {
-        const walled = settleEngine([EARTH_NODE_SLIDE_WALL]);
-        RockSlideAbility_0537.onProjectileExpired!(walled.engine, caster, landed(6, 5, 1, 0));
-        expect(walled.createOrMarkRock.mock.calls).toEqual([[6, 5]]);
+    it('settles only the tile each rock stops on, for both cards', () => {
+        for (const ability of [RockSlideAbility_0537, ImpactWallAbility_0538]) {
+            const dry = settleEngine();
+            ability.onProjectileExpired!(dry.engine, caster, landed(6, 5, 1, 0));
+            expect(dry.createOrMarkRock.mock.calls).toEqual([[6, 5]]);
 
-        const sunk = settleEngine([EARTH_NODE_SLIDE_WALL]);
-        RockSlideAbility_0537.onProjectileExpired!(sunk.engine, caster, landed(3, 4, 0, 1, true));
-        expect(sunk.createOrMarkRock.mock.calls).toEqual([[3, 4]]);
+            const sunk = settleEngine();
+            ability.onProjectileExpired!(sunk.engine, caster, landed(3, 4, 0, 1, true));
+            expect(sunk.createOrMarkRock.mock.calls).toEqual([[3, 4]]);
+        }
     });
 
     describe('in a live cast', () => {
-        /** Impact Wall cast; the scenario stocks one base cost, `extraRock` tops it up. */
-        function walledSetup(extraRock = 1): { engine: GameEngine; player: Unit; start: number } {
+        /**
+         * The Rock Slide scenario with the Impact Wall card in the slot (Rock Slide owned, as after the
+         * research replaced it). The scenario stocks one Rock Slide cost; `extraRock` tops it up.
+         */
+        function wallEngine(extraRock: number): { engine: GameEngine; player: Unit } {
             const engine = earthCoreRockSlideScenario.buildEngine() as GameEngine;
-            engine.getPlayerResearchNodes = (_playerId: string, treeId: string) =>
-                treeId === EARTH_TREE_ID ? [EARTH_NODE_SLIDE_WALL] : [];
-            // Research cost modifiers live on the unit, as at mission start.
-            engine.getLocalPlayerUnit()!.abilityModifiers = computeAbilityModifiersFromResearch(
-                { [EARTH_TREE_ID]: [EARTH_NODE_SLIDE_WALL] }, undefined, ['0537'],
-            );
-            if (extraRock > 0) engine.getLocalPlayerUnit()!.getResource('rock')!.add(extraRock);
-            for (const order of earthCoreRockSlideScenario.getInitialOrders(engine)) {
-                engine.state.orderMgr.applyOrder(order);
-            }
-            engine.stepSimulationFixedTicks(1);
             const player = engine.getLocalPlayerUnit()!;
-            const active = player.activeAbilities.find((a) => a.abilityId === '0537');
-            expect(active).toBeTruthy();
+            player.abilities = [IMPACT_ID];
+            initializeAbilityRuntimeForUnit(player);
+            applyLockedAbilityModes(player, { abilityIds: [IMPACT_ID], replacedCardIds: [RockSlideAbility_0537.id] });
+            if (extraRock > 0) player.getResource('rock')!.add(extraRock);
+            return { engine, player };
+        }
+
+        /**
+         * Orders the slot (the scenario's rock and direction picks) and returns the cast it started, with
+         * each card's uses right after the order (the first stepped tick is round start, which refills them).
+         */
+        function castSlot(engine: GameEngine, player: Unit) {
+            for (const order of earthCoreRockSlideScenario.getInitialOrders(engine)) {
+                engine.state.orderMgr.applyOrder({ ...order, abilityId: IMPACT_ID });
+            }
+            const uses = (id: string) => player.abilityRuntime[id]?.currentUses;
+            const usesAfterOrder = { slide: uses(RockSlideAbility_0537.id), wall: uses(IMPACT_ID) };
+            engine.stepSimulationFixedTicks(1);
+            return { active: player.activeAbilities[0], usesAfterOrder };
+        }
+
+        function walledSetup(extraRock = IMPACT_WALL_ROCK_COST - ROCK_SLIDE_ROCK_COST): { engine: GameEngine; player: Unit; start: number } {
+            const { engine, player } = wallEngine(extraRock);
+            const { active, usesAfterOrder } = castSlot(engine, player);
+            expect(active?.abilityId).toBe(IMPACT_ID);
+            // Its own uses, not Rock Slide's.
+            expect(usesAfterOrder).toEqual({ slide: ROCK_SLIDE_MAX_USES, wall: IMPACT_WALL_MAX_USES - 1 });
             return { engine, player, start: active!.startTime };
         }
+
+        it('has both modes when Rock Slide was owned', () => {
+            const { player } = wallEngine(0);
+            expect(getAvailableModes(player, ImpactWallAbility_0538)).toEqual(['slide', 'wall']);
+        });
+
+        it('falls back to Rock Slide (its own cost and uses) when the wall cannot be paid for', () => {
+            const { engine, player } = wallEngine(0);
+            expect(resolveEffectiveMode(player, ImpactWallAbility_0538, 'wall')).toBe('slide');
+            const { active, usesAfterOrder } = castSlot(engine, player);
+            expect(active?.abilityId).toBe(RockSlideAbility_0537.id);
+            expect(player.getResource('rock')!.current).toBe(0);
+            expect(usesAfterOrder).toEqual({ slide: ROCK_SLIDE_MAX_USES - 1, wall: IMPACT_WALL_MAX_USES });
+            engine.destroy();
+        });
 
         function addDummy(engine: GameEngine, id: string, x: number, y: number): Unit {
             const dummy = createTargetDummyAtWorld(engine, x, y, { id });
@@ -667,9 +714,10 @@ describe('Rock Slide Impact Wall', () => {
             return dummy;
         }
 
-        it('costs 2 rock', () => {
-            const { player } = walledSetup(2 - ROCK_SLIDE_ROCK_COST);
+        it('costs its own rock', () => {
+            const { engine, player } = walledSetup();
             expect(player.getResource('rock')!.current).toBe(0);
+            engine.destroy();
         });
 
         it('holds three rocks side by side across the slide and releases them together', () => {
@@ -705,7 +753,7 @@ describe('Rock Slide Impact Wall', () => {
             const hitsOn = (id: string) => hits.filter((h) => h.targetUnitId === id);
             for (const id of [north.id, south.id, between.id, 'target_dummy']) {
                 expect(hitsOn(id)).toHaveLength(1);
-                expect(hitsOn(id)[0]!.damage).toBe(ROCK_SLIDE_WALL_DAMAGE);
+                expect(hitsOn(id)[0]!.damage).toBe(IMPACT_WALL_DAMAGE);
             }
             // The centre rock stops against the wall; the side rocks fly their full range.
             expect(terrain(engine, ROCK_SLIDE_SCENARIO_LANDING_TILE.col, ROCK_SLIDE_SCENARIO_LANDING_TILE.row)).toBe(TerrainType.Rock);

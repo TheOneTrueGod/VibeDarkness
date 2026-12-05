@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import '../../../abilities/AbilityRegistry';
 import { StoneTomb } from './0530Ability';
+import { TombWallAbility_0539 } from '../0539_TombWall/0539Ability';
+import type { AbilityStatic } from '../../../abilities/Ability';
 import { Unit } from '../../../game/units/Unit';
 import { EventBus } from '../../../game/EventBus';
 import type { ResolvedTarget } from '../../../game/types';
@@ -24,10 +26,11 @@ import {
     STONE_TOMB_ROCK_COST,
     STONE_TOMB_MAX_TILE_OFFSET,
     STONE_WALL_LENGTH,
+    STONE_TOMB_MAX_USES,
+    TOMB_WALL_ROCK_COST,
 } from '../earthCoreConstants';
 import type { Effect } from '../../../game/effects/Effect';
 import { EARTH_SPELL_CIRCLE_EFFECT_TYPE } from '../../../game/effect_defs/spellCircleEffects';
-import { EARTH_NODE_TOMB_WALL, EARTH_TREE_ID } from '../../../../../researchTrees/trees/earth';
 import type { GameEngine } from '../../../game/GameEngine';
 import { executeUnitAbility } from '../../../game/units/unitAbilityLifecycle';
 import { FIXED_DT } from '../../../game/gameConstants';
@@ -76,20 +79,26 @@ const target = (col: number, row: number): ResolvedTarget[] => [
     { type: 'pixel', position: center(col, row) } as ResolvedTarget,
 ];
 
-function intervalById(id: string): AbilityTimingInterval {
-    const found = StoneTomb.abilityTimings.find(
+function intervalById(id: string, ability: AbilityStatic = StoneTomb): AbilityTimingInterval {
+    const found = ability.abilityTimings.find(
         (e): e is AbilityTimingInterval => isAbilityTimingInterval(e) && e.id === id,
     );
-    if (!found) throw new Error(`Stone Tomb has no interval "${id}"`);
+    if (!found) throw new Error(`${ability.name} has no interval "${id}"`);
     return found;
 }
 
 /** Runs an interval's cast behaviours on its first tick, as the engine does when the window is entered. */
-function enterInterval(id: string, engine: AbilityEngineContext, caster: Unit, targets: ResolvedTarget[]): void {
-    for (const entry of getEffectiveCastBehaviours(intervalById(id)) ?? []) {
+function enterInterval(
+    id: string,
+    engine: AbilityEngineContext,
+    caster: Unit,
+    targets: ResolvedTarget[],
+    ability: AbilityStatic = StoneTomb,
+): void {
+    for (const entry of getEffectiveCastBehaviours(intervalById(id, ability)) ?? []) {
         const ctx: CastBehaviourTickContext = {
             caster,
-            abilityId: '0530',
+            abilityId: ability.id,
             target: targets[0],
             allTargets: targets,
             castPayload: {},
@@ -398,29 +407,41 @@ describe('Stone Tomb (0530)', () => {
     });
 });
 
-describe('Stone Tomb Tomb Wall', () => {
-    function withWall(units: Unit[]) {
-        const built = setup(units);
-        (built.engine as unknown as { researchTrees: Record<string, string[]> }).researchTrees = {
-            [EARTH_TREE_ID]: [EARTH_NODE_TOMB_WALL],
-        };
-        return built;
-    }
+describe('Tomb Wall (0539)', () => {
+    it('is its own card with its own rock cost, and swaps to Stone Tomb', () => {
+        expect(TombWallAbility_0539.name).toBe('Tomb Wall');
+        expect(TombWallAbility_0539.resourceCost).toEqual({ resourceId: 'rock', amount: TOMB_WALL_ROCK_COST });
+        expect(TOMB_WALL_ROCK_COST).toBe(STONE_TOMB_ROCK_COST * 1.5);
+        expect(TombWallAbility_0539.maxUses).toBe(STONE_TOMB_MAX_USES);
+        expect(StoneTomb.resourceCost).toEqual({ resourceId: 'rock', amount: STONE_TOMB_ROCK_COST });
+        const modes = TombWallAbility_0539.abilityModes!;
+        expect(modes.defaultMode).toBe('wall');
+        expect(modes.modeAbilityIds).toEqual({ tomb: StoneTomb.id });
+        expect(modes.fallbackMode).toBe('tomb');
+        expect(modes.ownedCardModes).toEqual(['tomb']);
+        expect(StoneTomb.abilityModes).toBeUndefined();
+    });
+
+    it('telegraphs its stone line and gravel; Stone Tomb keeps the plus', () => {
+        const wallPick = intervalById('pickTomb', TombWallAbility_0539).targetDef;
+        const plusPick = intervalById('pickTomb').targetDef;
+        expect(wallPick?.kind === 'select' && plusPick?.kind === 'select' && wallPick.hitbox !== plusPick.hitbox).toBe(true);
+    });
 
     it('raises a 3x1 stone wall across the caster front, 15 on the stone and 9 on the gravel around it', () => {
         const caster = makeUnit('c', 'player', 5, 9);
         const onStone = makeUnit('a', 'enemy', 5, 5);
         const onGravel = makeUnit('b', 'enemy', 5, 4);
-        const { engine, createOrMarkRock, createRubble } = withWall([caster, onStone, onGravel]);
+        const { engine, createOrMarkRock, createRubble } = setup([caster, onStone, onGravel]);
 
-        enterInterval('stage1', engine, caster, target(5, 5));
+        enterInterval('stage1', engine, caster, target(5, 5), TombWallAbility_0539);
         expect(onStone.hp).toBe(100 - STONE_TOMB_STAGE1_DAMAGE);
         expect(onGravel.hp).toBe(100);
         const stone = createOrMarkRock.mock.calls.map(([col, row]) => `${col},${row}`).sort();
         expect(stone).toEqual(['4,5', '5,5', '6,5']);
         expect(stone).toHaveLength(STONE_WALL_LENGTH);
 
-        enterInterval('stage2', engine, caster, target(5, 5));
+        enterInterval('stage2', engine, caster, target(5, 5), TombWallAbility_0539);
         expect(onStone.hp).toBe(100 - STONE_TOMB_STAGE1_DAMAGE);
         expect(onGravel.hp).toBe(100 - STONE_TOMB_STAGE2_DAMAGE);
         const gravel = createRubble.mock.calls.map(([col, row]) => `${col},${row}`).sort();

@@ -737,6 +737,8 @@ const GENERIC_HARNESS_UNSUPPORTED_ABILITY_IDS: Record<string, string> = {
     [ROCK_SLIDE_ABILITY_ID]: 'Rock Slide needs an intact rock tile for its first pick (validatePick); '
         + 'the generic harness aims at a dummy on open ground, so the cast fizzles. Covered by the '
         + 'dedicated Rock Slide case above.',
+    '0538': 'Impact Wall is the Rock Slide cast (buildRockSlideAbility) and needs the same intact rock tile '
+        + 'for its first pick; covered by the dedicated Rock Slide case above.',
 };
 
 describe('preview/canon execution equivalence — all registered abilities (Step 5, generalized)', () => {

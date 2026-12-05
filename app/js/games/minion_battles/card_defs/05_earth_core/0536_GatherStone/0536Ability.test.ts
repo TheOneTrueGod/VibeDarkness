@@ -368,3 +368,81 @@ describe('Gather Stone (0536) cast behaviours', () => {
         expect(() => gather(engine, caster, pixelTarget(5, 5))).not.toThrow();
     });
 });
+
+/** The `mark` select's preview forecast, drawn into a recorder: labels and the centres of rings. */
+function forecast(engine: unknown, caster: Unit, col: number, row: number) {
+    const mark = timingsFor(GatherStoneAbility_0536, caster, engine).find((i) => i.id === 'mark');
+    const def = mark?.targetDef;
+    if (!def || def.kind !== 'select' || !def.renderPreviewExtras) throw new Error('mark select has no forecast');
+    const labels: string[] = [];
+    const rings: { x: number; y: number }[] = [];
+    const gr = {
+        clear: () => {},
+        moveTo: () => {},
+        lineTo: () => {},
+        circle: (x: number, y: number) => rings.push({ x, y }),
+        fill: () => {},
+        stroke: () => {},
+        label: (text: string, _x: number, _y: number, _color: number, options?: { resourceIcon?: string }) =>
+            labels.push(`${text} ${options?.resourceIcon ?? ''}`.trim()),
+    };
+    def.renderPreviewExtras(gr, { caster, aim: center(col, row), engine });
+    return { labels, rings };
+}
+
+describe('Gather Stone (0536) aim forecast', () => {
+    const MIXED_PATCH = {
+        '4,4': TerrainType.Rock,
+        '5,4': TerrainType.Rock,
+        '6,4': TerrainType.Brick,
+        '4,6': TerrainType.Gravel,
+    };
+
+    it('labels the rock the cast then banks with the rock icon, without touching the terrain', () => {
+        const caster = makeUnit({ id: 'caster', teamId: 'player', col: 5, row: 5 });
+        caster.attachResource(new Rock(), new EventBus());
+        const { engine, terrain } = makeEngine({ terrain: MIXED_PATCH });
+
+        const { labels } = forecast(engine, caster, 5, 5);
+        expect(terrain.destroyRock).not.toHaveBeenCalled();
+        expect(terrain.types.get('4,6')).toBe(TerrainType.Gravel);
+
+        gather(engine, caster, pixelTarget(5, 5));
+        const banked = caster.getResource('rock')!.current;
+        expect(banked).toBe(2 * GATHER_STONE_ROCK_RESOURCE_PER_TILE + GATHER_STONE_BRICK_ROCK_RESOURCE + GATHER_STONE_GRAVEL_ROCK_RESOURCE);
+        expect(labels).toEqual([`+${banked} rock`]);
+    });
+
+    it('caps the label at the rock the caster has room for', () => {
+        const caster = makeUnit({ id: 'caster', teamId: 'player', col: 5, row: 5 });
+        const rock = new Rock();
+        rock.current = rock.max - 0.5;
+        caster.attachResource(rock, new EventBus());
+        const { engine } = makeEngine({ terrain: MIXED_PATCH });
+
+        expect(forecast(engine, caster, 5, 5).labels).toEqual(['+0.5 rock']);
+    });
+
+    it('with Grinding Debris, rings only the enemies the rubble strike will hit', () => {
+        const caster = makeUnit({ id: 'caster', teamId: 'player', col: 5, row: 5 });
+        caster.attachResource(new Rock(), new EventBus());
+        const onGravel = makeUnit({ id: 'on_gravel', teamId: 'enemy', col: 4, row: 6 });
+        const onRock = makeUnit({ id: 'on_rock', teamId: 'enemy', col: 4, row: 4 });
+        const onBrick = makeUnit({ id: 'on_brick', teamId: 'enemy', col: 6, row: 4 });
+        const onGrass = makeUnit({ id: 'on_grass', teamId: 'enemy', col: 6, row: 6 });
+        const allyOnGravel = makeUnit({ id: 'ally', teamId: 'player', col: 5, row: 6 });
+        const units = [caster, onGravel, onRock, onBrick, onGrass, allyOnGravel];
+        const terrain = { ...MIXED_PATCH, '5,6': TerrainType.Gravel };
+
+        const without = makeEngine({ terrain, units });
+        expect(forecast(without.engine, caster, 5, 5).rings).toEqual([]);
+
+        const withNode = makeEngine({ terrain, units, researchNodes: [EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE] });
+        const { rings } = forecast(withNode.engine, caster, 5, 5);
+        expect(rings).toHaveLength(2);
+        expect(rings).toEqual(expect.arrayContaining([
+            { x: onGravel.x, y: onGravel.y },
+            { x: onRock.x, y: onRock.y },
+        ]));
+    });
+});

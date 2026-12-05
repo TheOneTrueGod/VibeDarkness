@@ -152,8 +152,8 @@ export const STONE_TOMB_MAX_USES = 2;
 /** Rock resource spent per cast. */
 export const STONE_TOMB_ROCK_COST = 2; // playtest: was 3
 
-/** Tomb Wall: extra rock, half the base cost. */
-export const STONE_TOMB_WALL_ROCK_COST_FLAT = STONE_TOMB_ROCK_COST / 2;
+/** Tomb Wall (0539): rock per cast, half again Stone Tomb's cost. */
+export const TOMB_WALL_ROCK_COST = STONE_TOMB_ROCK_COST * 1.5;
 
 /** Tiles of stone in a Tomb Wall (a line across the caster's front), and rocks in an Impact Wall volley. */
 export const STONE_WALL_LENGTH = 3;
@@ -225,17 +225,17 @@ export const ROCK_SLIDE_PROJECTILE_RADIUS = 18;
 /** Rock resource spent per Rock Slide cast. */
 export const ROCK_SLIDE_ROCK_COST = 1;
 
-/** Impact Wall: damage per rock hit (each of the three rocks; lower than a single slide's ROCK_SLIDE_DAMAGE). */
-export const ROCK_SLIDE_WALL_DAMAGE = 10;
+/** Impact Wall (0538): damage per rock hit (each of the three rocks; lower than a single slide's ROCK_SLIDE_DAMAGE). */
+export const IMPACT_WALL_DAMAGE = 10;
 
-/** Impact Wall: extra Rock Slide uses per round (max uses, and uses recovered each round). */
-export const ROCK_SLIDE_WALL_EXTRA_USES = 1;
-
-/** Impact Wall: extra rock, so an Impact Wall cast costs 2 rock in all. */
-export const ROCK_SLIDE_WALL_ROCK_COST_FLAT = 2 - ROCK_SLIDE_ROCK_COST;
+/** Impact Wall: rock per cast. */
+export const IMPACT_WALL_ROCK_COST = 2;
 
 /** Uses of Rock Slide per round. */
 export const ROCK_SLIDE_MAX_USES = 2;
+
+/** Uses of Impact Wall per round (refilled each round), one more than Rock Slide. */
+export const IMPACT_WALL_MAX_USES = ROCK_SLIDE_MAX_USES + 1;
 
 /** Rounds before Rock Slide can be recast. */
 export const ROCK_SLIDE_RECHARGE_TURNS = 2;
