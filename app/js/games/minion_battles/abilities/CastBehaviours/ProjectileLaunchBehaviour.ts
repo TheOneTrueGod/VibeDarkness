@@ -143,6 +143,8 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
     private trailColor?: number;
     private hitRule?: HitRule;
     private originFn: ((ctx: CastBehaviourSetupContext) => Point) | null = null;
+    /** When set, each projectile starts this many caster radii out from its origin, along its own flight direction. */
+    private spawnOffsetCasterRadii = 0;
     private directionFn: ((ctx: CastBehaviourSetupContext) => Point | null) | null = null;
     private emerge: {
         select: (ctx: CastBehaviourSetupContext) => Unit[];
@@ -374,6 +376,17 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
     }
 
     /**
+     * Spawns each projectile `radii` caster radii out from its origin, along its own (post aim-offset)
+     * flight direction: 1 puts it on the edge of the caster's circle, so a fan leaves the body's rim
+     * instead of its centre. Without `withTravelFullRange` the flight is shortened by the same amount, so
+     * it still ends at the aim point. Straight flights only (ignored with `withCurveToAim` / `withEmergeFrom`).
+     */
+    withSpawnAtCasterEdge(radii: number = 1): this {
+        this.spawnOffsetCasterRadii = radii;
+        return this;
+    }
+
+    /**
      * Fixed unit direction for the projectile. Replaces aiming at the target: the projectile flies
      * `maxRange` along it. Returning null (or a zero vector) skips the launch.
      * Default: toward the target.
@@ -459,7 +472,8 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
             return;
         }
         const engine = ctx.engine as AbilityEngineContext;
-        const origin = this.originFn ? this.originFn(ctx) : { x: ctx.caster.x, y: ctx.caster.y };
+        const from = this.originFn ? this.originFn(ctx) : ctx.caster;
+        const origin = { x: from.x, y: from.y };
 
         let dirX: number;
         let dirY: number;
@@ -503,6 +517,14 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
             const rx = dirX * cos - dirY * sin;
             dirY = dirX * sin + dirY * cos;
             dirX = rx;
+        }
+
+        if (this.spawnOffsetCasterRadii !== 0 && !this.curve) {
+            const len = Math.hypot(dirX, dirY) || 1;
+            const push = ctx.caster.radius * this.spawnOffsetCasterRadii;
+            origin.x += (dirX / len) * push;
+            origin.y += (dirY / len) * push;
+            if (!this.travelFullRange && !this.directionFn) travelDistance = Math.max(0, travelDistance - push);
         }
 
         const held = this.hold !== null;

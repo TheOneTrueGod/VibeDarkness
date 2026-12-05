@@ -102,6 +102,7 @@ function buildTimings(fanCount: number): AbilityTimingInterval[] {
                     .withRadius(THORN_RADIUS)
                     .withProjectileType(THORN_PROJECTILE_TYPE)
                     .withAimOffset(deg + thornWaveTurn(fan, fanCount))
+                    .withSpawnAtCasterEdge()
                     .withCollidesWithTerrain([TerrainType.Rock])
                     .withHitRule(GARDEN_WILD_HIT_RULE),
             })),
