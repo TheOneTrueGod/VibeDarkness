@@ -34,3 +34,16 @@ export function hitStunShakeOffset(nowMs: number, unitId: string): { x: number; 
         y: HIT_STUN_SHAKE_AMPLITUDE_PX * Math.cos(angle),
     };
 }
+
+/** Cycles per second of the pre-burrow shake: a fast rattle. */
+export const BURROW_WINDUP_SHAKE_FREQUENCY_HZ = 16;
+
+/**
+ * Display-only rattle for a unit about to burrow (`BurrowRender.windup`): mostly side to side, `amplitudePx` at peak.
+ * `nowMs` is wall time; the caller adds it to the render offset and never writes `unit.x` / `unit.y`.
+ */
+export function burrowWindupShakeOffset(nowMs: number, unitId: string, amplitudePx: number): { x: number; y: number } {
+    if (amplitudePx <= 0) return { x: 0, y: 0 };
+    const angle = unitShakePhase(unitId) + 2 * Math.PI * BURROW_WINDUP_SHAKE_FREQUENCY_HZ * (nowMs / 1000);
+    return { x: amplitudePx * Math.sin(angle), y: amplitudePx * 0.35 * Math.sin(angle * 1.7) };
+}

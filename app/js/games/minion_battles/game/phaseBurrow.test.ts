@@ -314,3 +314,44 @@ describe('burrow transition', () => {
         restored.destroy();
     });
 });
+
+describe('burrow windup', () => {
+    const WINDUP_BURROW: BurrowTransitionDef = { ...BURROW, closeSeconds: 0.5, windup: { shakePx: 3, debrisCount: 8 } };
+    const chips = (engine: GameEngine): number => engine.effects.filter((e) => e.effectType === 'RockChipParticle').length;
+
+    it('throws its rock chips over the close stage and marks the burrow for the renderer, surviving a checkpoint', () => {
+        const engine = makeEngine();
+        const unit = spawnPhased(engine, [burrowPhase(WINDUP_BURROW)]);
+        hit(engine, unit, 30);
+        const b = peekPhaseState(unit)!.burrow!;
+        expect(b.stage).toBe('close');
+        expect(b.windupShakePx).toBe(3);
+
+        step(engine, 0.25);
+        const midway = chips(engine);
+        expect(midway).toBeGreaterThan(0);
+        expect(midway).toBeLessThan(8);
+
+        const restored = GameEngine.fromJSON(JSON.parse(JSON.stringify(engine.toJSON())), P, engine.terrainManager, {
+            checkpointRuntimeFingerprintHex: engine.getRuntimeFingerprintHex(),
+        });
+        const rUnit = restored.getUnit(unit.id)!;
+        expect(peekPhaseState(rUnit)!.burrow).toEqual(peekPhaseState(unit)!.burrow);
+
+        step(engine, 0.3);
+        expect(peekPhaseState(unit)!.burrow!.stage).toBe('sink');
+        expect(peekPhaseState(unit)!.burrow!.windupDebrisThrown).toBe(8);
+        engine.destroy();
+        restored.destroy();
+    });
+
+    it('a burrow without a windup throws nothing before it sinks', () => {
+        const engine = makeEngine();
+        const unit = spawnPhased(engine, [burrowPhase()]);
+        hit(engine, unit, 30);
+        step(engine, BURROW.closeSeconds);
+        expect(chips(engine)).toBe(0);
+        expect(peekPhaseState(unit)!.burrow!.windupShakePx).toBeUndefined();
+        engine.destroy();
+    });
+});

@@ -9,6 +9,9 @@
  *  - point rules (`registerSproutPointRule`): pick the resurfacing point from the candidates. Ships `farthestFromParty`
  *    and `nearestToParty`.
  *
+ * `windup` (plain data on the def) turns the `close` stage into a tell: the unit shakes (renderer), rock chips arc out
+ * from under it (`throwWindupDebris`, here) and the hole opens beneath it (renderer).
+ *
  * `terraform` (plain data on the def) reshapes the ground around the sprout point as stages begin: see
  * `terraformTiles` and `TerrainManager.reshapeTerrain`.
  *  - exclusion sources (`registerSproutExclusionSource`): zones to keep away from, computed when choosing (old Briar).
@@ -278,6 +281,7 @@ export function beginBurrow(
         toX: to.x,
         toY: to.y,
         ...eruptionTelegraphFields(def, unit),
+        ...(def.windup ? { windupShakePx: Math.max(0, def.windup.shakePx) } : {}),
     };
     claimUnit(unit, state.burrow, def, engine);
     applyTerraform(def, 'close', state.burrow, engine);
@@ -361,6 +365,7 @@ function advanceStages(unit: Unit, state: BurrowHolder, def: BurrowTransitionDef
         const b = state.burrow;
         if (!b) return;
         if (b.stage === 'travel') applyTravelPosition(unit, b, engine.tickTime);
+        if (b.stage === 'close') throwWindupDebris(unit, b, def, engine);
         if (engine.tickTime < b.stageEndsAtTickTime) return;
 
         const next = BURROW_STAGES[BURROW_STAGES.indexOf(b.stage) + 1];
@@ -446,6 +451,42 @@ function throwRockShower(engine: EngineContext, x: number, y: number, radius: nu
             }),
         );
     }
+}
+
+/**
+ * Windup chips due by now: `debrisCount` spread evenly over the close stage, each popped out from under the unit's
+ * feet and arcing up and away under gravity. Visual only; the spread is index-based (no RNG).
+ */
+function throwWindupDebris(unit: Unit, b: ActiveBurrow, def: BurrowTransitionDef, engine: EngineContext): void {
+    const count = def.windup?.debrisCount ?? 0;
+    if (count <= 0) return;
+    const due = Math.min(count, Math.ceil(stageProgress(b, engine.tickTime) * count));
+    const r = unit.radius;
+    for (let i = b.windupDebrisThrown ?? 0; i < due; i++) {
+        const jitter = ((i * 7919) % 97) / 97;
+        // Golden-angle steps so consecutive chips fly to opposite sides.
+        const angle = i * 2.39996 + jitter * 0.5;
+        const dirX = Math.cos(angle);
+        const dirY = Math.sin(angle);
+        const speed = r * (1.6 + jitter * 1.4);
+        engine.addEffect(
+            new Effect({
+                x: unit.x + dirX * r * 0.5,
+                y: unit.y + r * 0.7 + dirY * r * 0.2,
+                duration: 0.5 + jitter * 0.25,
+                effectType: 'RockChipParticle',
+                effectData: {
+                    imageKey: 'rockChip',
+                    vx: dirX * speed,
+                    vy: dirY * speed * 0.35 - (150 + jitter * 90),
+                    ay: 640,
+                    dampingK: 0.6,
+                    scale: 0.3 + jitter * 0.3,
+                },
+            }),
+        );
+    }
+    b.windupDebrisThrown = Math.max(b.windupDebrisThrown ?? 0, due);
 }
 
 function stageProgress(b: ActiveBurrow, tickTime: number): number {

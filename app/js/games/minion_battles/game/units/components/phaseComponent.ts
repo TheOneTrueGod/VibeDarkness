@@ -33,6 +33,10 @@ export interface ActiveBurrow {
     eruptionRadiusPx?: number;
     /** Set when the eruption's circle shows from the travel stage on (`BurrowEruptionDef.telegraphFrom`). */
     eruptionTelegraphFromTravel?: boolean;
+    /** Set when the def has a `windup` (`BurrowWindupDef`): its peak shake. The hole opens over the `close` stage. */
+    windupShakePx?: number;
+    /** Windup rock chips thrown so far (they are thrown over the `close` stage). */
+    windupDebrisThrown?: number;
 }
 
 export interface UnitPhaseState {
@@ -119,6 +123,8 @@ export function parseActiveBurrow(raw: unknown): ActiveBurrow | null {
                   toY: b.toY,
                   ...(typeof b.eruptionRadiusPx === 'number' ? { eruptionRadiusPx: b.eruptionRadiusPx } : {}),
                   ...(b.eruptionTelegraphFromTravel === true ? { eruptionTelegraphFromTravel: true } : {}),
+                  ...(typeof b.windupShakePx === 'number' ? { windupShakePx: b.windupShakePx } : {}),
+                  ...(typeof b.windupDebrisThrown === 'number' ? { windupDebrisThrown: b.windupDebrisThrown } : {}),
               }
             : null;
 }

@@ -72,10 +72,12 @@ export const STEM_LEASH_PX = 6 * CELL_SIZE;
 /**
  * Nodes never walk. Every 6 s (plus or minus 1), after finishing any cast in progress, they burrow and come up within
  * 5 tiles (keeping their Stems within the leash), as close as they can get to the line between the Heart and the
- * nearest player. Where they come up is a blast 4x the node's own size, marked in red from the moment they start
+ * nearest player. First they rattle for half a second, throwing rock chips as the hole opens under them. Where they come up is a blast 4x the node's own size, marked in red from the moment they start
  * moving underground, with a shower of rock chips. Stage lengths and damage are placeholder tuning.
  */
 export const GARDEN_NODE_HOP_DAMAGE = 6;
+/** How long a node takes to come up (the blast's telegraph fill): long enough for the party to step out of the circle. */
+export const GARDEN_NODE_RISE_SECONDS = 0.9;
 /** Blast radius as a multiple of the node's radius. */
 export const GARDEN_NODE_HOP_BLAST_RADII = 4;
 export const GARDEN_NODE_HOP: BurrowHopOptions = {
@@ -84,10 +86,12 @@ export const GARDEN_NODE_HOP: BurrowHopOptions = {
     minDistancePx: 2 * CELL_SIZE,
     pointRule: BETWEEN_ROOT_AND_PARTY_RULE,
     burrow: {
-        closeSeconds: 0.2,
+        // The windup is the tell: half a second of rattling, rock chips and the hole opening before it goes under.
+        closeSeconds: 0.5,
         sinkSeconds: 0.4,
         travelSeconds: 0.6,
-        riseSeconds: 0.4,
+        riseSeconds: GARDEN_NODE_RISE_SECONDS,
+        windup: { shakePx: 3, debrisCount: 12 },
         eruption: {
             radiusUnitRadii: GARDEN_NODE_HOP_BLAST_RADII,
             damage: GARDEN_NODE_HOP_DAMAGE,
@@ -202,7 +206,7 @@ export const GARDEN_TRICKLE_RULE_ID = 'gardenTrickleRegrow';
  * The tree's entry when the Heart surfaces with a new phase: once the Heart has risen, each node burrows out to its
  * spot (from the Heart, or from its parent once the parent is up) and surfaces in a hop's blast. Tick-time seconds per node.
  */
-export const GARDEN_NODE_EMERGE = { travelSeconds: 0.45, riseSeconds: 0.3 } as const;
+export const GARDEN_NODE_EMERGE = { travelSeconds: 0.45, riseSeconds: GARDEN_NODE_RISE_SECONDS } as const;
 /** Health of each growth phase (base, one player). The Heart's max HP is the sum; the retreat thresholds follow from them. */
 export const GARDEN_HEART_HEALTH_POOLS: readonly number[] = [35, 60, 160, 240];
 /** Node-regrowth callback id (the component's `regrowCallback`): grows the missing nodes of the current phase's tree. */

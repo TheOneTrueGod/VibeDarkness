@@ -103,6 +103,19 @@ export interface BurrowTransitionDef {
     callbacks?: Partial<Record<BurrowStage, string>>;
     /** Optional eruption where the unit rises. See `BurrowEruptionDef`. */
     eruption?: BurrowEruptionDef;
+    /** Optional tell over the `close` stage that the unit is about to go under. See `BurrowWindupDef`. */
+    windup?: BurrowWindupDef;
+}
+
+/**
+ * A visible tell that a unit is about to burrow, played over the `close` stage (so `closeSeconds` is its length):
+ * the unit shakes, rock chips arc out from underneath it, and the hole opens up beneath it. Visual only.
+ */
+export interface BurrowWindupDef {
+    /** Peak sprite shake (px); it builds up over the stage. 0 = no shake. */
+    shakePx: number;
+    /** Rock chips thrown out from under the unit, spread evenly over the stage. Default 0. */
+    debrisCount?: number;
 }
 
 /** A shape around the sprout point, in tiles. */

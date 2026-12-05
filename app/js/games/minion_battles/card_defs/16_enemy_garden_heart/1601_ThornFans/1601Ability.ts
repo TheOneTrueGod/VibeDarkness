@@ -8,6 +8,9 @@
  * variable (`THORN_FAN_WAVES_BY_PHASE`: 2 in phase 1 up to 5 in phase 4), which the Garden Heart sets as it regrows.
  * Unset (no Heart), it fires `THORN_FAN_COUNT`. The timeline is per cast (`getAbilityTimings`), so the cast is only as
  * long as its waves.
+ *
+ * Each fan is told before it fires (`aimLines` telegraph): sap gathers at the barrel's mouth and short red lines show
+ * the five lanes that wave will take.
  */
 
 import type { AbilityStatic } from '../../../abilities/Ability';
@@ -38,7 +41,11 @@ import {
     THORN_SPEED,
     THORN_FANS_ABILITY_ID,
 } from '../gardenHeartConstants';
+import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
 import IMAGE from './thornFans.svg?raw';
+
+/** Where the Thornspitter's barrel ends, in node radii (the turret art's muzzle, 28 of 22 art units). */
+const THORNSPITTER_MUZZLE_RADII = 28 / 22;
 
 /** Aim offsets (degrees) of one fan, evenly spread and centred on the aim (`[-spread, 0, +spread]` for three). */
 export function thornFanOffsets(size: number = THORN_FAN_SIZE, spreadDeg: number = THORN_FAN_SPREAD_DEG): number[] {
@@ -118,6 +125,18 @@ export const ThornFansAbility_1601: AbilityStatic = defineAbility({
     windupMovement: 'swift',
     abilityTimings: timingsFor(THORN_FAN_COUNT),
     getAbilityTimings: (_caster, gameState) => timingsFor(thornFanWaves(gameState)),
+    // Before each fan: short red lines along each thorn's lane, and sap gathering in the barrel's mouth.
+    telegraph: {
+        kind: 'aimLines',
+        color: TELEGRAPH_STYLES.danger.color,
+        lengthPx: 44,
+        muzzleRadii: THORNSPITTER_MUZZLE_RADII,
+        muzzleParticles: { color: 0xff6a4d, count: 9 },
+        offsetsDeg: (volley, gameState) => {
+            const waves = thornFanWaves(gameState);
+            return thornFanOffsets().map((deg) => deg + thornWaveTurn(volley, waves));
+        },
+    },
     targets: [{ type: 'pixel', label: 'Target' }] as TargetDef[],
     aiSettings: { minRange: 0, maxRange: THORN_AI_RANGE },
     getRange: () => ({ minRange: 0, maxRange: THORN_AI_RANGE }),

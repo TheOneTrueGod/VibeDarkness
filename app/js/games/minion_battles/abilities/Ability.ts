@@ -315,7 +315,36 @@ interface GrowingLineTelegraph {
     trackTarget?: boolean;
 }
 
-export type AbilityTelegraph = ShrinkingCircleTelegraph | GrowingLineTelegraph;
+/**
+ * Short lines out from the caster's muzzle along each direction its next volley will fly (the aim turned by each
+ * offset), with particles gathering at the muzzle. Drawn over every windup interval that leads straight into an active
+ * interval, so a multi-volley cast tells each volley in turn. For fans and spreads whose shots fly past the target.
+ * Drawn by `drawAimLinesTelegraph` (`aimLinesTelegraph.ts`).
+ */
+export interface AimLinesTelegraph {
+    kind: 'aimLines';
+    /** Pixi tint of the lines. */
+    color: number;
+    /** Overall opacity multiplier (0–1). Default 1. */
+    alpha?: number;
+    /** Line stroke width in pixels. Default 2. */
+    lineWidth?: number;
+    /**
+     * Aim offsets in degrees, one line each. A function when they change per volley (`volley` is 0-based, counting
+     * the cast's active intervals) or with the battle (`gameState` is the engine).
+     */
+    offsetsDeg: readonly number[] | ((volley: number, gameState: unknown) => readonly number[]);
+    /** Length of each line at full windup (px); the lines grow to it. */
+    lengthPx: number;
+    /** Where the lines start, in caster radii from its centre (the muzzle). Default 1. */
+    muzzleRadii?: number;
+    /** Motes gathering into the muzzle over the windup. Omit for none. */
+    muzzleParticles?: { color: number; count?: number };
+    /** When true, the aim follows the target unit until lock breaks. Default false. */
+    trackTarget?: boolean;
+}
+
+export type AbilityTelegraph = ShrinkingCircleTelegraph | GrowingLineTelegraph | AimLinesTelegraph;
 
 /**
  * Simple capability / classification tags on an ability (distinct from structured `keywords` like nestedCard).

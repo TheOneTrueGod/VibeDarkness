@@ -19,6 +19,7 @@ import type { Unit } from './Unit';
 import { isFlatReductionActive } from './flatDamageReduction';
 import { getUnitDefEntry } from './unit_defs/unitDef';
 import { peekPhaseState } from './components/phaseComponent';
+import { asTelegraphPayload } from '../../abilities/telegraphTracking';
 import { getBurrowVisual, type BurrowHolder, type BurrowVisual } from './components/phaseBurrow';
 import { peekBurrowHopState } from './components/burrowHop';
 import { peekBurrowEmergeState } from './components/burrowEmerge';
@@ -128,13 +129,22 @@ export function resolvePlantForm(unit: Unit): PlantFormLook | null {
 }
 
 /**
- * Where an aiming form points (radians, 0 = +x, screen y down): at the unit's AI target when it has one alive,
- * else null (keep the last aim). `getUnit` looks a unit up by id.
+ * Where an aiming form points (radians, 0 = +x, screen y down): at the target of a cast in progress that telegraphs
+ * one (`castPayload.telegraphTarget*`), so the barrel lines up with its telegraph; else at the unit's AI target when
+ * it has one alive; else null (keep the last aim). `getUnit` looks a unit up by id.
  */
 export function resolvePlantAim(
     unit: Unit,
     getUnit: (id: string) => { x: number; y: number; isAlive(): boolean } | undefined,
 ): number | null {
+    // Mid cast with a telegraphed target: point where the shots will actually go.
+    for (const active of unit.activeAbilities) {
+        const payload = asTelegraphPayload(active.castPayload);
+        if (!payload) continue;
+        const dx = payload.telegraphTargetX - unit.x;
+        const dy = payload.telegraphTargetY - unit.y;
+        if (dx !== 0 || dy !== 0) return Math.atan2(dy, dx);
+    }
     const targetId = (unit.aiContext as { targetUnitId?: string } | undefined)?.targetUnitId;
     const target = targetId ? getUnit(targetId) : undefined;
     if (!target?.isAlive()) return null;
@@ -162,6 +172,11 @@ export interface BurrowRender {
     groundLineY: number;
     /** The resprout eruption's blast circle, only while the unit is rising (`BurrowTransitionDef.eruption`). */
     eruption: FusedBodyTelegraph | null;
+    /**
+     * The pre-burrow tell (`BurrowTransitionDef.windup`), or null without one. `shakePx` is the sprite shake now
+     * (building over the close stage, 0 after it); with a windup the hole is already open when the unit starts to sink.
+     */
+    windup: { shakePx: number } | null;
 }
 
 /** The burrow this unit is in, from a phase transition, a hop (`burrowHop`), an emergence or carried move (`burrowEmerge`) or a round hop (`roundHop`); undefined when none. */
@@ -192,9 +207,14 @@ export function resolveBurrowRender(unit: Unit, tickTime: number): BurrowRender 
                   color: DEFAULT_TELEGRAPH_COLOR,
               }
             : null;
+    const windup =
+        burrow && burrow.windupShakePx !== undefined
+            ? { shakePx: burrow.stage === 'close' ? burrow.windupShakePx * (0.35 + 0.65 * visual.stageProgress) : 0 }
+            : null;
     return {
         visual,
         eruption,
+        windup,
         dirtColor: getUnitRenderOptions(unit.characterId)?.burrow?.dirtColor ?? DEFAULT_BURROW_DIRT_COLOR,
         sinkY: visual.depth * unit.radius * BURROW_SINK_RADII,
         groundLineY: unit.y + unit.radius * BURROW_GROUND_LINE_RADII,

@@ -75,6 +75,10 @@ import {
     STEM_LEASH_PX,
 } from '../../card_defs/16_enemy_garden_heart/gardenHeartConstants';
 import { thornFanOffsets, thornFanWaves, thornWaveTurn } from '../../card_defs/16_enemy_garden_heart/1601_ThornFans/1601Ability';
+import { aimLinesOffsets, drawAimLinesTelegraph, volleyWindupAt } from '../../abilities/aimLinesTelegraph';
+import { asTelegraphPayload } from '../../abilities/telegraphTracking';
+import { normalizeAbilityTimingsToIntervals, resolveAbilityTimingEntries } from '../../abilities/abilityTimings';
+import { getCastElapsed } from '../time/actorClock';
 import { getBattleVariable, setBattleVariable } from '../battleVariables';
 import { trailTiles } from '../../abilities/CastBehaviours/GroundTrailBehaviour';
 import { gardenSpikeRingRate } from '../../card_defs/16_enemy_garden_heart/1605_SpikeRing/1605Ability';
@@ -275,6 +279,61 @@ describe('Shell on node units', () => {
 });
 
 describe('Thornspitter', () => {
+    it('tells each fan before it fires: lines along exactly the lanes that wave of thorns then flies', () => {
+        setupEngine();
+        const spitter = addEnemy(ENEMY_THORNSPITTER, centre(5), centre(20));
+        const player = addPlayer(centre(20), centre(20));
+        cast(spitter, THORN_FANS_ABILITY_ID, at(player));
+        const ability = getAbility(THORN_FANS_ABILITY_ID)!;
+        const telegraph = ability.telegraph;
+        expect(telegraph?.kind).toBe('aimLines');
+        if (telegraph?.kind !== 'aimLines') return;
+
+        // Record the lines drawn during every volley's windup, keyed by volley.
+        const told = new Map<number, number[]>();
+        const recordTick = (): void => {
+            const active = spitter.activeAbilities.find((a) => a.abilityId === THORN_FANS_ABILITY_ID);
+            if (!active) return;
+            const payload = asTelegraphPayload(active.castPayload)!;
+            expect(payload).not.toBeNull();
+            const intervals = normalizeAbilityTimingsToIntervals(resolveAbilityTimingEntries(ability, spitter, engine));
+            const windup = volleyWindupAt(intervals, getCastElapsed(spitter, active, engine));
+            if (!windup || told.has(windup.volley)) return;
+            const aim = Math.atan2(payload.telegraphTargetY - spitter.y, payload.telegraphTargetX - spitter.x);
+            const angles: number[] = [];
+            let from: { x: number; y: number } | null = null;
+            drawAimLinesTelegraph(
+                {
+                    clear() {},
+                    moveTo(x, y) { from = { x, y }; },
+                    lineTo(x, y) { angles.push((Math.atan2(y - from!.y, x - from!.x) * 180) / Math.PI); },
+                    circle() {},
+                    fill() {},
+                    stroke() {},
+                },
+                telegraph,
+                spitter,
+                aim,
+                aimLinesOffsets(telegraph, windup.volley, engine),
+                windup.progress,
+                0,
+            );
+            told.set(windup.volley, angles.sort((a, b) => a - b));
+        };
+        recordTick();
+        stepSeconds(1.9, () => {
+            player.hp = player.maxHp;
+            recordTick();
+        });
+
+        const thorns = engine.projectiles.filter((p) => p.sourceUnitId === spitter.id);
+        expect(told.size).toBe(THORN_FAN_COUNT);
+        const toldAll = [...told.values()].flat().sort((a, b) => a - b);
+        const flown = thorns.map((p) => (Math.atan2(p.velocityY, p.velocityX) * 180) / Math.PI).sort((a, b) => a - b);
+        expect(toldAll).toHaveLength(flown.length);
+        toldAll.forEach((a, i) => expect(a).toBeCloseTo(flown[i]!, 0));
+    });
+
     it('spits two fans of five thorn-shaped thorns at a player, each fan symmetric around the aim', () => {
         setupEngine();
         const spitter = addEnemy(ENEMY_THORNSPITTER, centre(5), centre(20));

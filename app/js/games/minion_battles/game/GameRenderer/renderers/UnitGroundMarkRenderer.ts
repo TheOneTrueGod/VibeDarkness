@@ -81,8 +81,17 @@ export class UnitGroundMarkRenderer {
 
         // Sinking or rising: a dark hole at the ground line with a dirt lip over it, sized to the body.
         const progress = b.visual.stageProgress;
+        // With a windup the hole opens under the unit over the close stage and stays open while it sinks.
         const hole =
-            stage === 'close' ? 0 : stage === 'sink' ? Math.min(1, b.visual.depth * 3) : Math.min(1, (1 - progress) * 3 + 0.4);
+            stage === 'close'
+                ? b.windup
+                    ? progress
+                    : 0
+                : stage === 'sink'
+                  ? b.windup
+                      ? 1
+                      : Math.min(1, b.visual.depth * 3)
+                  : Math.min(1, (1 - progress) * 3 + 0.4);
         if (hole <= 0) return;
         const cx = unit.x;
         const cy = b.groundLineY;

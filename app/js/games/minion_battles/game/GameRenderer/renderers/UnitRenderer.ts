@@ -42,7 +42,7 @@ import { DisplayWiggle } from '../displayWiggle';
 import { shouldShowJuggernautRing, syncJuggernautRing } from './juggernautRing';
 import { syncCastStateRing } from './castStateRingVisual';
 import { getCastStateRing } from '../../units/castStateRing';
-import { hitStunShakeOffset } from './hitStunShake';
+import { burrowWindupShakeOffset, hitStunShakeOffset } from './hitStunShake';
 import { getBuffVisualRenderer } from '../../../buffs/buffVisuals';
 import type { DamageTakenEvent, UnitFadeInEvent } from '../../EventBus';
 import { isUnitFadeInDone, unitFadeInAlpha, type UnitFadeInState } from './unitFadeIn';
@@ -319,6 +319,16 @@ export class UnitRenderer {
                 const shake = hitStunShakeOffset(nowMs, unit.id);
                 renderOffsetX += shake.x;
                 renderOffsetY += shake.y;
+            }
+
+            // Pre-burrow rattle (`BurrowTransitionDef.windup`). Held still on the order screen like the hitstun shake.
+            if (!engine.isPaused) {
+                const windupShake = resolveBurrowRender(unit, engine.tickTime)?.windup?.shakePx ?? 0;
+                if (windupShake > 0) {
+                    const shake = burrowWindupShakeOffset(nowMs, unit.id, windupShake);
+                    renderOffsetX += shake.x;
+                    renderOffsetY += shake.y;
+                }
             }
 
             const spawnState = getSpawnRenderState(unit);

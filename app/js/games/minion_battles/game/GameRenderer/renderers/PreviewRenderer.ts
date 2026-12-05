@@ -34,6 +34,8 @@ import type { AssetRegistry } from '../AssetRegistry';
 import type { OverlayRenderer } from './OverlayRenderer';
 import type { AbilityStatic, AbilityTelegraph, IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { asTelegraphPayload, telegraphWindupProgress } from '../../../abilities/telegraphTracking';
+import { aimLinesOffsets, drawAimLinesTelegraph, volleyWindupAt } from '../../../abilities/aimLinesTelegraph';
+import { normalizeAbilityTimingsToIntervals, resolveAbilityTimingEntries } from '../../../abilities/abilityTimings';
 import { LitClippingPreviewGraphics } from './LitClippingPreviewGraphics';
 import { LabelledPreviewGraphics } from './labelledPreviewGraphics';
 import type { ResolvedTarget, GhostPlanData, ActiveAbility } from '../../types';
@@ -741,7 +743,7 @@ export class PreviewRenderer {
                 if (ability.renderActivePreview) {
                     ability.renderActivePreview(gr, unit, active, localNow(unit, engine.gameTime), engine);
                 } else if (ability.telegraph) {
-                    this.renderTelegraphPreview(gr, ability.telegraph, ability.prefireTime, unit, active, localNow(unit, engine.gameTime));
+                    this.renderTelegraphPreview(gr, ability, ability.telegraph, unit, active, localNow(unit, engine.gameTime), engine);
                 }
             }
         }
@@ -775,16 +777,29 @@ export class PreviewRenderer {
 
     private renderTelegraphPreview(
         gr: IAbilityPreviewGraphics,
+        ability: AbilityStatic,
         telegraph: AbilityTelegraph,
-        prefireTime: number,
         caster: Unit,
         active: ActiveAbility,
         gameTime: number,
+        engine: GameEngine,
     ): void {
         const payload = asTelegraphPayload(active.castPayload);
         if (payload == null) return;
         const targetX = payload.telegraphTargetX;
         const targetY = payload.telegraphTargetY;
+        const prefireTime = ability.prefireTime;
+
+        if (telegraph.kind === 'aimLines') {
+            // Every volley's windup, not just the prefire.
+            const intervals = normalizeAbilityTimingsToIntervals(resolveAbilityTimingEntries(ability, caster, engine));
+            const windup = volleyWindupAt(intervals, getCastElapsedAt(active, gameTime));
+            if (!windup || (targetX === caster.x && targetY === caster.y)) return;
+            const aim = Math.atan2(targetY - caster.y, targetX - caster.x);
+            const offsets = aimLinesOffsets(telegraph, windup.volley, engine);
+            drawAimLinesTelegraph(gr, telegraph, caster, aim, offsets, windup.progress, gameTime);
+            return;
+        }
 
         // Windup only: once the attack goes through, the telegraph is gone (not drawn through strike/cooldown).
         const progress = telegraphWindupProgress(prefireTime, getCastElapsedAt(active, gameTime));
