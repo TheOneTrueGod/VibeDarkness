@@ -13,6 +13,7 @@ import {
 } from '../../storylines/types';
 import { getObjectiveTypeDef } from '../../storylines/objectiveTypes';
 import type { EffectImageKey } from '../effectImages';
+import type { UnitTag } from '../units/unitTag';
 import { countActiveSpecialTiles, evaluateVictoryCondition } from '../triggers/missionConditions';
 
 export interface ObjectiveTileMarker {
@@ -188,7 +189,7 @@ export class ObjectiveManager {
         }
         if (progress.type === 'unitsWithTagKilled') {
             const killed = this.killedUnitIds.get(def.id)?.size ?? 0;
-            const total = progress.total ?? Math.max(this.seenTaggedUnitIds.get(def.id)?.size ?? 0, killed);
+            const total = progress.total ?? Math.max(this.taggedUnitsSeenOrPresent(def.id, progress.tag), killed);
             return `${def.label} (${Math.min(killed, total)}/${total})`;
         }
         const { active, total } = countActiveSpecialTiles(this.ctx.specialTiles, progress.defId);
@@ -257,6 +258,18 @@ export class ObjectiveManager {
                 }
             }
         }
+    }
+
+    /**
+     * Tagged units counted so far plus any on the map now. The seen set only fills during a tick, so
+     * without the live units the label reads (0/0) before the battle's first tick.
+     */
+    private taggedUnitsSeenOrPresent(objectiveId: string, tag: UnitTag): number {
+        const ids = new Set(this.seenTaggedUnitIds.get(objectiveId));
+        for (const u of this.ctx.units) {
+            if (u.tags.includes(tag)) ids.add(u.id);
+        }
+        return ids.size;
     }
 
     private idSetFor(map: Map<string, Set<string>>, objectiveId: string): Set<string> {

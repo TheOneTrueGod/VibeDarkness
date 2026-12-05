@@ -85,6 +85,15 @@ describe('tag-based objectives', () => {
         engine.destroy();
     });
 
+    it('counts the tagged units already on the map before the first objective pass', () => {
+        const engine = makeEngine();
+        [100, 200, 300].forEach((x) => spawn(engine, x, 100, { tag: UnitTag.GardenNode }));
+        engine.registerBattleObjectives([cleanUp]);
+
+        expect(engine.getBattleObjectiveRows()[0]?.label).toBe('Clean up (0/3)');
+        engine.destroy();
+    });
+
     it('uses a fixed total and keeps the seen set across a checkpoint', () => {
         const engine = makeEngine();
         const nodes = [100, 200].map((x) => spawn(engine, x, 100, { tag: UnitTag.GardenNode }));

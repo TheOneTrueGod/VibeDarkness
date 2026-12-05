@@ -6,6 +6,7 @@ import {
     OBJECTIVES_POPOVER_ENABLED,
     OBJECTIVES_POPOVER_TIMINGS,
     diffObjectiveRows,
+    objectiveLabelsChanged,
     initialObjectivesPopoverState,
     objectivesPopoverReducer,
 } from '../../components/objectivesPopover/objectivePresentation';
@@ -118,6 +119,8 @@ export function useObjectivesPresenter(input: UseObjectivesPresenterInput): UseO
             const diff = diffObjectiveRows(prevRows, rows);
             if (diff.newlyCompleted.length || diff.newlyRevealed.length || diff.removed.length) {
                 dispatch({ type: 'objectivesChanged', diff, rows });
+            } else if (objectiveLabelsChanged(prevRows, rows)) {
+                dispatch({ type: 'labelsChanged', rows });
             }
         };
         poll();

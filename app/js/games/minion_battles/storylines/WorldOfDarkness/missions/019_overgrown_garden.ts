@@ -16,8 +16,9 @@ import { CREEPER_ID, POD_MORTAR_ID, THORNSPITTER_ID } from '../../../card_defs/1
 import { ObjectiveType } from '../../objectiveTypes';
 import { SEGMENT_62_48_HERB_GARDEN } from '../MapSegments/castle/62_48_herb_garden';
 import { SEGMENT_63_48_ORCHARD } from '../MapSegments/castle/63_48_orchard';
-import { castlePoi, defineCastleMission, type CastleGroundedNodeTreeSpec, type CastlePoiRef } from './castle/castleMission';
+import { castlePoi, castlePoiCell, castleRoomLayout, defineCastleMission, type CastleGroundedNodeTreeSpec, type CastlePoiRef } from './castle/castleMission';
 import { MISSION_MAP_DISABLED } from '../../types';
+import { WALL_CRYSTAL_TILE_DEFAULTS } from '../../specialTileDefs';
 
 export const OVERGROWN_GARDEN_MISSION_ID = 'overgrown_garden';
 export const OVERGROWN_GARDEN_CLEAN_UP_OBJECTIVE_ID = 'clean_up_garden';
@@ -26,6 +27,16 @@ const SCRIPT = chapter3Scripts.overgrown_garden;
 
 /** Wall crystals this close (tiles) to the entry start lit: the two beside the courtyard door. */
 export const OVERGROWN_GARDEN_LIT_CRYSTAL_RANGE_TILES = 4;
+
+const ROOMS = [SEGMENT_62_48_HERB_GARDEN.id, SEGMENT_63_48_ORCHARD.id];
+
+/**
+ * Mission-global cells of the herb garden's walk crystals (segment `crystal` POIs, set in lone rocks
+ * on the gravel walks), so the west side has lights to wake.
+ */
+export const OVERGROWN_GARDEN_WALK_CRYSTAL_CELLS = SEGMENT_62_48_HERB_GARDEN.pointsOfInterest
+    .filter((p) => p.type === 'crystal')
+    .map((p) => castlePoiCell(castleRoomLayout(ROOMS), castlePoi(SEGMENT_62_48_HERB_GARDEN, p.id)));
 
 /** A plant spot: a segment-local cell in one of the garden rooms. */
 function spot(room: { id: string }, id: string, col: number, row: number): CastlePoiRef {
@@ -69,10 +80,12 @@ export const OVERGROWN_GARDEN = defineCastleMission({
     name: SCRIPT.name,
     description: SCRIPT.description,
     preMissionStory: SCRIPT.preMissionStory,
-    rooms: [SEGMENT_62_48_HERB_GARDEN.id, SEGMENT_63_48_ORCHARD.id],
+    rooms: ROOMS,
     entry: castlePoi(SEGMENT_62_48_HERB_GARDEN, '62_48_entry_west'),
     spawnPreset: 'castle_garden',
     litWallCrystalsNearEntryTiles: OVERGROWN_GARDEN_LIT_CRYSTAL_RANGE_TILES,
+    // The walk crystals start dormant, like the wall crystals: heroes wake them by standing near.
+    specialTiles: OVERGROWN_GARDEN_WALK_CRYSTAL_CELLS.map((cell) => ({ ...WALL_CRYSTAL_TILE_DEFAULTS, ...cell, dormant: true })),
     groundedNodeTrees: OVERGROWN_GARDEN_TREES,
     objectives: [
         {

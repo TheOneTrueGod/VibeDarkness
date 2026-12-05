@@ -70,6 +70,8 @@ export type ObjectivesPopoverAction =
     /** Intro not shown (resumed battle, already dismissed, opted out): go straight to docked. */
     | { type: 'skipIntro'; rows: ObjectivePresentationRow[] }
     | { type: 'objectivesChanged'; diff: ObjectiveRowsDiff; rows: ObjectivePresentationRow[] }
+    /** Only label text changed (e.g. a `(current/total)` counter): update it in place, in any phase. */
+    | { type: 'labelsChanged'; rows: ObjectivePresentationRow[] }
     /** Mission won: the victory popover takes over, so the objectives card disappears at once. */
     | { type: 'victory' }
     | { type: 'phaseElapsed' }
@@ -102,6 +104,15 @@ export function diffObjectiveRows(
     }
     const removed = prev.filter((r) => !nextIds.has(r.id)).map((r) => r.id);
     return { newlyCompleted, newlyRevealed, removed };
+}
+
+/** True when a row present in both snapshots has different label text (counters ticking, a total filling in). */
+export function objectiveLabelsChanged(
+    prev: readonly ObjectivePresentationRow[],
+    next: readonly ObjectivePresentationRow[],
+): boolean {
+    const prevLabels = new Map(prev.map((r) => [r.id, r.label]));
+    return next.some((r) => prevLabels.has(r.id) && prevLabels.get(r.id) !== r.label);
 }
 
 export function isDiffEmpty(diff: ObjectiveRowsDiff): boolean {
@@ -274,6 +285,19 @@ export function objectivesPopoverReducer(
                 ...state,
                 latestRows: action.rows,
                 pendingDiff: mergeDiffs(state.pendingDiff, action.diff),
+            };
+        }
+
+        case 'labelsChanged': {
+            const labels = new Map(action.rows.map((r) => [r.id, r.label]));
+            const relabel = (r: ObjectivePresentationRow) => {
+                const label = labels.get(r.id);
+                return label === undefined || label === r.label ? r : { ...r, label };
+            };
+            return {
+                ...state,
+                displayRows: state.displayRows.map(relabel),
+                latestRows: state.latestRows.map(relabel),
             };
         }
 

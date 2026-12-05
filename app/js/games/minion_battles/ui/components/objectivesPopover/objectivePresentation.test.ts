@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     diffObjectiveRows,
     initialObjectivesPopoverState,
+    objectiveLabelsChanged,
     objectivesPopoverReducer,
     type ObjectivePresentationRow,
     type ObjectivesPopoverAction,
@@ -130,5 +131,35 @@ describe('objectivesPopoverReducer', () => {
         expect(s.phase).toBe('docked');
         expect(s.displayRows).toEqual([row('b')]);
         expect(s.activeDiff).toBeNull();
+    });
+});
+
+describe('label changes', () => {
+    const counted = (label: string): ObjectivePresentationRow => ({ id: 'clean', label, completed: false });
+
+    it('detects a label change on a row in both snapshots only', () => {
+        expect(objectiveLabelsChanged([counted('Clean (0/0)')], [counted('Clean (0/12)')])).toBe(true);
+        expect(objectiveLabelsChanged([counted('Clean (0/12)')], [counted('Clean (0/12)')])).toBe(false);
+        expect(objectiveLabelsChanged([], [counted('Clean (0/12)')])).toBe(false);
+    });
+
+    it('updates the intro card text in place without leaving the intro', () => {
+        const intro = run(initialObjectivesPopoverState, { type: 'showIntro', rows: [counted('Clean (0/0)')] });
+        const next = run(intro, { type: 'labelsChanged', rows: [counted('Clean (0/12)')] });
+        expect(next.phase).toBe('intro');
+        expect(next.displayRows.map((r) => r.label)).toEqual(['Clean (0/12)']);
+        expect(next.latestRows.map((r) => r.label)).toEqual(['Clean (0/12)']);
+    });
+
+    it('keeps mid-sequence ticks while relabelling', () => {
+        const checking = run(
+            docked([row('a'), row('b')]),
+            { type: 'objectivesChanged', diff: { newlyCompleted: ['a'], newlyRevealed: [], removed: [] }, rows: [row('a', true), row('b')] },
+            elapsed,
+        );
+        expect(checking.phase).toBe('checking');
+        const next = run(checking, { type: 'labelsChanged', rows: [row('a', true), { ...row('b'), label: 'B (1/2)' }] });
+        expect(next.phase).toBe('checking');
+        expect(next.displayRows).toEqual([row('a', true), { ...row('b'), label: 'B (1/2)' }]);
     });
 });
