@@ -13,6 +13,16 @@ import { chapter2Scripts } from './chapter2.script';
 /** Every campsite shares one script (`CampsiteMission` reads chapter 2's). */
 const campsiteScript = chapter2Scripts.campsite;
 
+/** Description of a campsite that only recovers Hunger (no research), e.g. the training campsite. */
+export function restCampsiteDescription(hungerRecovery: number): string {
+    return `A place to rest. Recover ${hungerRecovery} Hunger.`;
+}
+
+/** Description of a campsite that recovers Hunger and offers one Training upgrade, e.g. the kennels campsite. */
+export function trainingCampsiteDescription(hungerRecovery: number): string {
+    return `A place to rest. Recover ${hungerRecovery} Hunger and pick one Training upgrade.`;
+}
+
 /** Upgrades picked, one after another, at a Training station (`TrainingStationMission`). */
 export const TRAINING_STATION_PICKS = 2;
 /** Offers shown per pick, at most (a slot with nothing left is dropped). */
@@ -89,20 +99,25 @@ export const chapter3Scripts = {
     },
     // TODO(story): placeholder copy for the optional training branch.
     kennels_and_range: {
-        name: 'Kennels and Range',
-        description: 'North of the storerooms, past the empty kennels, two old fire pits by the archery green could still hold a camp.',
+        name: 'The Kennels',
+        description: "The castle's kennels have gone dark. A corrupted crystal pulses in each one, and the hounds that come out of them are no longer hounds.",
         objectives: {
-            reach_exit: 'Reach the fire pits by the archery green',
+            purify_crystals: 'Purify the corrupted crystals',
+            defeat_wolves: 'Defeat the wolves',
         },
-        preMissionStory: preMissionLine('Out of the storerooms, the kennels stand open and empty. Beyond them, by the archery targets, there are two fire pits.'),
+        preMissionStory: preMissionLine('You hear howls coming from the yard.  From the kennels come shadowy simulacrum of the former tenants.'),
     },
     training_grounds: {
         name: 'The Training Grounds',
-        description: "East of the archery green, the castle's old training ring lies overgrown. Learn to chain your attacks into Combos here.",
+        description: "The castle's old sparring pit, where soldiers once drilled. Learn to chain your attacks into Combos here.",
         objectives: {
-            reach_exit: "Reach the courtyard's west door",
+            defeat_wolves: 'Defeat the wolves',
         },
-        preMissionStory: preMissionLine('Past the archery green the grass grows tall over a ring of wooden dummies. Old drills are still scratched into the posts.'),
+        preMissionStory: preMissionLine(
+            'The darkness grows thicker the deeper you go into the castle. More creatures pour out of it every time you stop to catch your breath.',
+            'Single blows are no longer enough. You have had to work out new techniques to keep up: strikes that flow one into the next.',
+            "The old sparring pit is as good a place as any to put them to the test. The crystals around the rim still burn, and the wolves have found you.",
+        ),
     },
     campsite_ch3_training_a: campsiteScript,
     // TODO(story): placeholder copy for the garden branch.

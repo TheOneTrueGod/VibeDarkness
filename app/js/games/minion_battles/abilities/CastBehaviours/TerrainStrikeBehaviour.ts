@@ -12,8 +12,10 @@
  *  - `breakRock()`: every intact rock tile in the area takes enough damage to break, whatever its
  *    durability (`TerrainManager.destroyRock`). Used by Gather Stone and Digging Claws.
  *
- * `siphon(types, tilesWorth)` leaves tiles of `types` untouched (no damage, whatever the caster's
- * access) but counts each as `tilesWorth` of a tile toward `rockDamaged`. Gather Stone siphons Brick.
+ * `siphon(types, tilesWorth, { convertTo })` skips tiles of `types` (no damage, whatever the caster's
+ * access) and counts each as `tilesWorth` of a tile toward `rockDamaged`; with `convertTo` the tile
+ * becomes that terrain. Several siphons may be set. Gather Stone siphons Brick (left standing) and
+ * Gravel (scraped down to Dirt).
  *
  * Every rock tile a strike breaks (any effect) fires `ON_ROCK_BROKEN` on the cast's ability, so an
  * ability rewards breaking rock declaratively in `abilityEvents` (see `strikeTerrainForCast`).
@@ -40,10 +42,14 @@ import type { TileCoord } from '../tileAreaHelpers';
 import { triggerAbilityEventFromRockBroken } from '../events';
 import type { TerrainType } from '../../terrain/TerrainType';
 
-/** Terrain a strike draws from without harming it: each tile of `types` counts `tilesWorth` toward `rockDamaged`. */
+/**
+ * Terrain a strike draws from instead of striking: each tile of `types` counts `tilesWorth` toward
+ * `rockDamaged`, and becomes `convertTo` when set (otherwise it is left as it is).
+ */
 export interface TerrainStrikeSiphon {
     types: readonly TerrainType[];
     tilesWorth: number;
+    convertTo?: TerrainType;
 }
 
 export type TerrainStrikeEffect =
@@ -81,22 +87,24 @@ export interface TerrainStrikeResult {
     struck: TileCoord[];
     rockDamaged: number;
     broken: TileCoord[];
-    /** Siphoned tiles: left intact, each counted `tilesWorth` in `rockDamaged`. */
+    /** Siphoned tiles: never damaged (converted when the siphon says so), each counted `tilesWorth` in `rockDamaged`. */
     siphoned: TileCoord[];
 }
 
 /**
  * {@link strikeTerrain} that also reports `rockDamaged`: the rock durability actually removed, in tiles'
  * worth of full HP (1 = a full tile's durability). A tile that had less than the hit left only counts
- * what it lost. `consumeRock` counts the destroyed tile's remaining durability. With a `siphon`, tiles
- * of its types are skipped by the effect (never damaged) and add `tilesWorth` each instead.
+ * what it lost. `consumeRock` counts the destroyed tile's remaining durability. With `siphons`, tiles
+ * of a siphon's types are skipped by the effect (never damaged), add its `tilesWorth` each instead, and
+ * become its `convertTo` terrain when set. Each tile is read once, before any change this strike makes,
+ * so rock broken into gravel here is not also siphoned as gravel.
  */
 export function strikeTerrainDetailed(
     engine: Pick<AbilityEngineContext, 'terrainManager'>,
     caster: Pick<Unit, 'id'>,
     tiles: readonly TileCoord[],
     effect: TerrainStrikeEffect,
-    siphon?: TerrainStrikeSiphon,
+    siphons: readonly TerrainStrikeSiphon[] = [],
 ): TerrainStrikeResult {
     const tm = engine.terrainManager;
     if (!tm || tiles.length === 0) return { struck: [], rockDamaged: 0, broken: [], siphoned: [] };
@@ -122,10 +130,13 @@ export function strikeTerrainDetailed(
     const siphoned: TileCoord[] = [];
     let rockDamaged = 0;
     for (const tile of tiles) {
-        if (siphon && tm.isInBounds(tile.col, tile.row)
-            && siphon.types.includes(tm.getEffectiveTerrainType(tile.col, tile.row))) {
+        const siphon = siphons.length > 0 && tm.isInBounds(tile.col, tile.row)
+            ? siphons.find((s) => s.types.includes(tm.getEffectiveTerrainType(tile.col, tile.row)))
+            : undefined;
+        if (siphon) {
             rockDamaged += siphon.tilesWorth;
             siphoned.push({ col: tile.col, row: tile.row });
+            if (siphon.convertTo !== undefined) tm.convertFloorTile(tile.col, tile.row, siphon.convertTo);
             continue;
         }
         if (!tm.canSourceAffectRockAt(tile.col, tile.row, caster.id)) continue;
@@ -150,9 +161,9 @@ export function strikeTerrainForCast(
     ctx: Pick<CastBehaviourTickContext, 'engine' | 'caster' | 'abilityId'>,
     tiles: readonly TileCoord[],
     effect: TerrainStrikeEffect,
-    siphon?: TerrainStrikeSiphon,
+    siphons: readonly TerrainStrikeSiphon[] = [],
 ): TerrainStrikeResult {
-    const result = strikeTerrainDetailed(ctx.engine, ctx.caster, tiles, effect, siphon);
+    const result = strikeTerrainDetailed(ctx.engine, ctx.caster, tiles, effect, siphons);
     if (result.broken.length > 0) {
         triggerAbilityEventFromRockBroken({
             engine: ctx.engine,
@@ -168,7 +179,7 @@ export class TerrainStrikeBehaviour implements CastBehaviour {
     private _resolveTiles: ((ctx: CastBehaviourTickContext) => TileCoord[]) | null = null;
     private _effect: TerrainStrikeEffect = { kind: 'damageRock' };
     private _at: 'start' | 'end' = 'start';
-    private _siphon: TerrainStrikeSiphon | undefined;
+    private _siphons: TerrainStrikeSiphon[] = [];
     private _onStruck: ((ctx: CastBehaviourTickContext, struck: TileCoord[], rockDamaged: number) => void) | null = null;
 
     /** Strike the tile containing the point `resolver` returns (null skips the strike). */
@@ -208,10 +219,11 @@ export class TerrainStrikeBehaviour implements CastBehaviour {
 
     /**
      * Tiles of `types` are never damaged by this strike (whatever the caster's access), but each
-     * counts as `tilesWorth` of a tile toward `rockDamaged` and is passed to `onStruck`.
+     * counts as `tilesWorth` of a tile toward `rockDamaged` and is passed to `onStruck`. With
+     * `convertTo`, the tile becomes that terrain. Call again to add another siphon.
      */
-    siphon(types: readonly TerrainType[], tilesWorth: number): this {
-        this._siphon = { types, tilesWorth };
+    siphon(types: readonly TerrainType[], tilesWorth: number, opts?: { convertTo?: TerrainType }): this {
+        this._siphons.push({ types, tilesWorth, ...(opts?.convertTo !== undefined ? { convertTo: opts.convertTo } : {}) });
         return this;
     }
 
@@ -234,7 +246,7 @@ export class TerrainStrikeBehaviour implements CastBehaviour {
     onTick(ctx: CastBehaviourTickContext): void {
         if (this._at === 'end' ? !ctx.isLastTick : !ctx.isFirstTick) return;
         const tiles = this._resolveTiles ? this._resolveTiles(ctx) : this.defaultTiles(ctx);
-        const { struck, rockDamaged, siphoned } = strikeTerrainForCast(ctx, tiles, this._effect, this._siphon);
+        const { struck, rockDamaged, siphoned } = strikeTerrainForCast(ctx, tiles, this._effect, this._siphons);
         if (struck.length > 0 || siphoned.length > 0) this._onStruck?.(ctx, [...struck, ...siphoned], rockDamaged);
     }
 

@@ -32,7 +32,6 @@ import type { HitboxEngineContext, HitboxPreviewCaster } from '../../hitboxes';
 import { knockbackCtxFromEngine, tryApplyKnockbackByTier } from '../../crowdControl/knockbackKeywords';
 import { tryApplyHardCcStun } from '../../crowdControl/tryApplyHardCcStun';
 import { Effect } from '../../game/effects/Effect';
-import type { EngineContext } from '../../game/EngineContext';
 import type { EventBus } from '../../game/EventBus';
 import { canHit } from '../../game/hitRule';
 import type { Projectile } from '../../game/projectiles/Projectile';
@@ -313,8 +312,7 @@ function strikeWithoutCaster(
         );
     }
     if (strike.stunSeconds != null) {
-        const stun = tryApplyHardCcStun(unit, strike.stunSeconds, eng.gameTime, eng.roundNumber ?? 0, eng.eventBus, 1);
-        if (stun.outcome === 'applied') unit.interruptAllAbilities(eng as unknown as EngineContext);
+        tryApplyHardCcStun(unit, strike.stunSeconds, eng);
     }
 }
 

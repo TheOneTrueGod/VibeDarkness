@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Unit } from '../game/units/Unit';
 import { resolveCcDuration } from './resolveCcDuration';
 import { tryApplyHardCcStun } from './tryApplyHardCcStun';
@@ -51,6 +51,35 @@ describe('resolveCcDuration', () => {
     });
 });
 
+describe('tryApplyHardCcStun interrupts', () => {
+    it('interrupts the target whenever the stun lands', () => {
+        const u = baseDummyUnit();
+        const interrupt = vi.fn();
+        expect(tryApplyHardCcStun(u, 1, { gameTime: 0, roundNumber: 1, interruptUnitAndRefundAbilities: interrupt }).outcome)
+            .toBe('applied');
+        expect(interrupt).toHaveBeenCalledWith(u);
+    });
+
+    it('does not interrupt when armour absorbs the stun', () => {
+        const u = baseDummyUnit();
+        u.ccArmour.hardFloor = 2;
+        const interrupt = vi.fn();
+        expect(tryApplyHardCcStun(u, 1, { gameTime: 0, roundNumber: 1, interruptUnitAndRefundAbilities: interrupt }).outcome)
+            .toBe('absorbed');
+        expect(interrupt).not.toHaveBeenCalled();
+    });
+
+    it('does not interrupt a unit in a juggernaut window', () => {
+        const u = baseDummyUnit();
+        vi.spyOn(u, 'isInJuggernautWindow').mockReturnValue(true);
+        const interrupt = vi.fn();
+        expect(tryApplyHardCcStun(u, 1, { gameTime: 0, roundNumber: 1, interruptUnitAndRefundAbilities: interrupt }).outcome)
+            .toBe('absorbed');
+        expect(u.hasBuff('stunned')).toBe(false);
+        expect(interrupt).not.toHaveBeenCalled();
+    });
+});
+
 describe('tryApplyHardCcStun threshold', () => {
     it('absorbs until threshold then applies stun (floor 2 → 3 attempts)', () => {
         const u = baseDummyUnit();
@@ -58,11 +87,11 @@ describe('tryApplyHardCcStun threshold', () => {
         u.ccArmour.bonusHard = 0;
         u.ccArmour.chainResist = 0;
 
-        expect(tryApplyHardCcStun(u, 2, 0, 1).outcome).toBe('absorbed');
+        expect(tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 }).outcome).toBe('absorbed');
         expect(u.ccArmour.hardConsumed).toBe(1);
-        expect(tryApplyHardCcStun(u, 2, 0, 1).outcome).toBe('absorbed');
+        expect(tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 }).outcome).toBe('absorbed');
         expect(u.ccArmour.hardConsumed).toBe(2);
-        const r = tryApplyHardCcStun(u, 2, 0, 1);
+        const r = tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 });
         expect(r.outcome).toBe('applied');
         if (r.outcome !== 'applied') throw new Error('expected applied');
         expect(r.effectiveDuration).toBe(2);
@@ -77,11 +106,11 @@ describe('tryApplyHardCcStun threshold', () => {
         u.ccArmour.chainResist = 0;
 
         // First hit: 0+2=2 <= 2 → absorbed, consumed becomes 2
-        expect(tryApplyHardCcStun(u, 2, 0, 1, undefined, 2).outcome).toBe('absorbed');
+        expect(tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 }, { ccCharges: 2 }).outcome).toBe('absorbed');
         expect(u.ccArmour.hardConsumed).toBe(2);
 
         // Second hit: 2+2=4 > 2 → breaks armour
-        const r = tryApplyHardCcStun(u, 2, 0, 1, undefined, 2);
+        const r = tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 }, { ccCharges: 2 });
         expect(r.outcome).toBe('applied');
         expect(u.ccArmour.hardConsumed).toBe(0);
         expect(u.hasBuff(EXPOSED_BUFF_TYPE)).toBe(true);
@@ -94,18 +123,18 @@ describe('tryApplyHardCcStun threshold', () => {
         u.ccArmour.chainResist = 0;
 
         // Prime with 1 regular charge
-        expect(tryApplyHardCcStun(u, 2, 0, 1).outcome).toBe('absorbed');
+        expect(tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 }).outcome).toBe('absorbed');
         expect(u.ccArmour.hardConsumed).toBe(1);
 
         // Cone of Light: 1+2=3 > 2 → breaks armour
-        const r = tryApplyHardCcStun(u, 2, 0, 1, undefined, 2);
+        const r = tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 }, { ccCharges: 2 });
         expect(r.outcome).toBe('applied');
         expect(u.hasBuff(EXPOSED_BUFF_TYPE)).toBe(true);
     });
 
     it('ccCharges=2 on a normal unit (threshold=0) still applies direct stun', () => {
         const u = baseDummyUnit();
-        const r = tryApplyHardCcStun(u, 2, 0, 1, undefined, 2);
+        const r = tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 }, { ccCharges: 2 });
         expect(r.outcome).toBe('applied');
         expect(u.hasBuff('stunned')).toBe(true);
     });
@@ -113,7 +142,7 @@ describe('tryApplyHardCcStun threshold', () => {
     it('treats effective duration below potency as no_potency', () => {
         const u = baseDummyUnit();
         u.ccArmour.durationResistPct = { ALL: 0.9 };
-        const r = tryApplyHardCcStun(u, 2, 0, 1);
+        const r = tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 });
         expect(r.outcome).toBe('no_potency');
         expect(u.buffs.some((b) => b._type === EXPOSED_BUFF_TYPE)).toBe(false);
     });
@@ -126,7 +155,7 @@ describe('chain CC golden scenario (stacking + decay)', () => {
         u.ccArmour.chainResist = 2;
         u.ccArmour.chainDecayRounds = 1;
 
-        const hit = () => tryApplyHardCcStun(u, 2, 0, 1);
+        const hit = () => tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 });
 
         // Cycle 1 — effective 2: absorb ×2, land on 3rd
         expect(hit().outcome).toBe('absorbed');
@@ -149,7 +178,7 @@ describe('chain CC golden scenario (stacking + decay)', () => {
         u.ccArmour.hardFloor = 2;
         u.ccArmour.chainResist = 2;
         u.ccArmour.chainDecayRounds = 1;
-        const hit = () => tryApplyHardCcStun(u, 2, 0, 1);
+        const hit = () => tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 });
         expect(hit().outcome).toBe('absorbed');
         expect(hit().outcome).toBe('absorbed');
         expect(hit().outcome).toBe('applied');
@@ -171,7 +200,7 @@ describe('chain CC golden scenario (stacking + decay)', () => {
         const u = baseDummyUnit();
         u.ccArmour.hardFloor = 2;
         u.ccArmour.chainResist = 2;
-        const hit = () => tryApplyHardCcStun(u, 2, 0, 1);
+        const hit = () => tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 });
         expect(hit().outcome).toBe('absorbed');
         expect(hit().outcome).toBe('absorbed');
         expect(hit().outcome).toBe('applied');
@@ -204,7 +233,7 @@ describe('Alpha Wolf ALL resist', () => {
         wolf.ccArmour.hardFloor = 0;
         wolf.ccArmour.bonusHard = 0;
 
-        const r = tryApplyHardCcStun(wolf, 1, 0, 1);
+        const r = tryApplyHardCcStun(wolf, 1, { gameTime: 0, roundNumber: 1 });
         expect(r.outcome).toBe('applied');
         if (r.outcome !== 'applied') throw new Error('expected applied');
         expect(r.effectiveDuration).toBeCloseTo(0.5);
@@ -223,7 +252,7 @@ describe('chain stack growth', () => {
     function landBreaks(u: Unit, count: number): number[] {
         const thresholds: number[] = [];
         for (let i = 0; i < count; i++) {
-            while (tryApplyHardCcStun(u, 2, 0, 1).outcome !== 'applied') { /* absorb until it breaks */ }
+            while (tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 }).outcome !== 'applied') { /* absorb until it breaks */ }
             thresholds.push(getEffectiveHardCcThreshold(u));
             clearExposed(u);
         }
@@ -275,8 +304,8 @@ describe('Displacer Spirit CC armour profile', () => {
         expect(u.ccArmour.chainStackGrowth).toBe(0);
         expect(u.ccArmour.durationResistPct.ALL).toBe(0.5);
 
-        for (let i = 0; i < 3; i++) expect(tryApplyHardCcStun(u, 2, 0, 1).outcome).toBe('absorbed');
-        const r = tryApplyHardCcStun(u, 2, 0, 1);
+        for (let i = 0; i < 3; i++) expect(tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 }).outcome).toBe('absorbed');
+        const r = tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 });
         expect(r.outcome).toBe('applied');
         expect(u.buffs.find((b) => b._type === EXPOSED_BUFF_TYPE)?.duration).toEqual({ value: 5, unit: 'seconds' });
         // Only +1 resistance after the break.

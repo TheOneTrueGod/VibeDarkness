@@ -156,6 +156,8 @@ export interface SerializedGameState {
     orders?: OrderAtTick[];
     /** Special tiles (defend points, etc.) with runtime state. */
     specialTiles?: SerializedSpecialTile[];
+    /** Map doodads still standing (see `DoodadManager`). Omitted when none. */
+    doodads?: import('./managers/DoodadManager').Doodad[];
     /** Conjured weapons left on the ground. Omitted when empty. No expiry. */
     droppedWeapons?: import('./fieldObjects/FieldObjectManager').DroppedWeapon[];
     /** Placed deployables (turrets, repair posts). Omitted when empty. */

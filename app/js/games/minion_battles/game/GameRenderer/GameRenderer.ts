@@ -20,6 +20,7 @@ import type { ResolvedTarget, GhostPlanData } from '../types';
 import { AssetRegistry } from './AssetRegistry';
 import { UnitRenderer } from './renderers/UnitRenderer';
 import { OverlayRenderer } from './renderers/OverlayRenderer';
+import { DoodadRenderer } from './renderers/DoodadRenderer';
 import { SpecialTileRenderer } from './renderers/SpecialTileRenderer';
 import { ObjectiveTileRenderer } from './renderers/ObjectiveTileRenderer';
 import { ProjectileRenderer } from './renderers/ProjectileRenderer';
@@ -72,6 +73,7 @@ export class GameRenderer {
 	private unitRenderer!: UnitRenderer;
 	private overlayRenderer!: OverlayRenderer;
 	private specialTileRenderer!: SpecialTileRenderer;
+	private doodadRenderer!: DoodadRenderer;
 	private objectiveTileRenderer!: ObjectiveTileRenderer;
 	private projectileRenderer!: ProjectileRenderer;
 	private effectRenderer!: EffectRenderer;
@@ -213,6 +215,7 @@ export class GameRenderer {
 		this.overlayRenderer = new OverlayRenderer(this.gameContainer, this.assetRegistry);
 		this.unitRenderer = new UnitRenderer(this.gameContainer, this.assetRegistry, this.overlayRenderer);
 		this.specialTileRenderer = new SpecialTileRenderer(this.gameContainer, this.assetRegistry);
+		this.doodadRenderer = new DoodadRenderer(this.gameContainer, this.assetRegistry);
 		this.objectiveTileRenderer = new ObjectiveTileRenderer(this.gameContainer, this.assetRegistry);
 		this.projectileRenderer = new ProjectileRenderer(this.gameContainer, this.assetRegistry);
 		this.effectRenderer = new EffectRenderer(this.gameContainer, this.assetRegistry);
@@ -407,6 +410,10 @@ export class GameRenderer {
 
 			this.objectiveTileRenderer.render(engine);
 
+			const doodadsVisible = isRenderLayerVisible('doodads');
+			this.doodadRenderer.setLayerVisible(doodadsVisible);
+			if (doodadsVisible) this.doodadRenderer.render(engine.doodads);
+
 			tickPerformanceTracker.measure([PERF_UI_CANVAS_SPECIAL_TILES], () => {
 				const specialTilesVisible = isRenderLayerVisible('specialTiles');
 				this.specialTileRenderer.setLayerVisible(specialTilesVisible);
@@ -495,6 +502,7 @@ export class GameRenderer {
 		this.tileDarknessRenderer.destroy();
 		this.mapNetworkRenderer.destroy();
 		this.specialTileRenderer.destroy();
+		this.doodadRenderer.destroy();
 		this.objectiveTileRenderer.destroy();
 		this.projectileRenderer.destroy();
 		this.effectRenderer.destroy();

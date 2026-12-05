@@ -242,7 +242,7 @@ describe('Husk Grasp grab', () => {
     it('lets go when the Husk is stunned', () => {
         const { engine, husk, player } = grabbedPair();
         const hp0 = player.hp;
-        expect(tryApplyHardCcStun(husk, 1, engine.gameTime, engine.roundNumber, engine.eventBus).outcome).toBe('applied');
+        expect(tryApplyHardCcStun(husk, 1, engine).outcome).toBe('applied');
         stepTicks(engine, 1);
         expect(isGrabbed(player)).toBe(false);
         expect(husk.hasBuff(GRABBING_BUFF_TYPE)).toBe(false);
@@ -306,7 +306,7 @@ describe('Husk Grasp grab', () => {
     it('labels a stunned unit Stunned on the timeline', () => {
         const engine = setupEngine();
         const player = addPlayer(engine, centre(HUSK_COL));
-        tryApplyHardCcStun(player, 1, engine.gameTime, engine.roundNumber, engine.eventBus);
+        tryApplyHardCcStun(player, 1, engine);
         const state = getUnitControlState(player, engine)!;
         expect(state.label).toBe('Stunned');
         expect(state.until - engine.gameTime).toBeGreaterThan(0.5);

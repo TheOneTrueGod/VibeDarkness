@@ -25,6 +25,7 @@ import {
 } from '../games/minion_battles/storylines/WorldOfDarkness/questMissions/campsite';
 import { resolveResearchRewardSlots } from '../games/minion_battles/storylines/researchRewardSlots';
 import { CORE_ITEM_IDS } from '../games/minion_battles/character_defs/items';
+import { computeAbilityModifiersFromResearch } from './evaluator';
 
 const CHAPTER3_UPGRADES = [
     EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE,
@@ -84,6 +85,12 @@ describe('Earth chapter 3 upgrades', () => {
             .toBe(STONE_TOMB_WALL_ROCK_COST_FLAT);
         expect(node(EARTH_NODE_SLIDE_WALL).abilityResearchModifiers?.[0]?.resourceCostFlat)
             .toBe(ROCK_SLIDE_WALL_ROCK_COST_FLAT);
+    });
+
+    it('Impact Wall gives Rock Slide one more use per round', () => {
+        const mods = computeAbilityModifiersFromResearch({ [EARTH_TREE_ID]: [EARTH_NODE_SLIDE_WALL] }, undefined, ['0537']);
+        expect(mods['0537']?.maxUsesFlat).toBe(1);
+        expect(mods['0537']?.roundRecoveryFlat).toBe(1);
     });
 
     it('shows up among chapter 3 training-camp offers once its prerequisites are owned', () => {

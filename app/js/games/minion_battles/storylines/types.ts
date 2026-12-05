@@ -223,7 +223,15 @@ export interface VictoryConditionNoLivingUnitWithTag {
     tag: UnitTag;
 }
 
+/** True once at least `count` standing special tiles of `defId` are awake (e.g. two of three crystals purified). */
+export interface VictoryConditionSpecialTilesActiveAtLeast {
+    type: 'specialTilesActiveAtLeast';
+    defId: string;
+    count: number;
+}
+
 export type VictoryCondition =
+    | VictoryConditionSpecialTilesActiveAtLeast
     | VictoryConditionNoLivingUnitWithTag
     | VictoryConditionAllSpecialTilesActive
     | VictoryConditionEliminateAllEnemies
@@ -684,6 +692,8 @@ export interface MissionBattleConfig {
     }) => TerrainGrid;
     /** Optional special tiles (Campfire, Crystal, etc.) placed on the map. */
     specialTiles?: SpecialTilePlacement[];
+    /** Optional map doodads (flavour pictures, e.g. a kennel cage) on mission-global cells. */
+    doodads?: import('../game/managers/DoodadManager').DoodadPlacement[];
     /**
      * Optional grid-based player spawn points.
      * When provided, players spawn at the index derived from their playerId.

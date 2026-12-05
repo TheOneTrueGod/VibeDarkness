@@ -2,14 +2,10 @@ import { MISSION_REWARD_REQUIREMENT, type ResearchTreeDef } from '../types';
 import { CORE_ITEM_IDS } from '../../games/minion_battles/character_defs/items';
 import { RESEARCH_TREE_ICON_EARTH } from '../researchTreeChrome';
 import {
-    DIGGING_CLAWS_ROCK_GAIN_PER_TILE,
-    DIGGING_CLAWS_THROW_USES_PER_TILE,
     EARTH_CORE_MISSION_START_ROCK_AMOUNT,
-    GATHER_STONE_TILES_PER_THROW_REFUND,
     ROCK_SLIDE_WALL_ROCK_COST_FLAT,
     ROCK_SLIDE_ROCK_COST,
-    STONE_TOMB_STAGE1_DAMAGE,
-    STONE_TOMB_STAGE2_DAMAGE,
+    ROCK_SLIDE_WALL_EXTRA_USES,
     STONE_TOMB_WALL_ROCK_COST_FLAT,
     STONE_WALL_LENGTH,
 } from '../../games/minion_battles/card_defs/05_earth_core/earthCoreConstants';
@@ -82,7 +78,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_EARTH_CORE,
             title: 'Craft Bone Claws',
-            description: 'Your body resonates with the earth. You can dash through enemies with a powerful claw strike.',
+            description: 'Gain Bone Claws and Rock Slide',
             flavorText: 'The ground remembers every root that ever broke it.',
             order: 5,
             tier: 10,
@@ -113,7 +109,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_DIGGING_CLAWS,
             title: 'Digging Claws',
-            description: `Your claws grow sharp enough to carve through stone. Dash through rock, breaking it; each rock tile broken grants {${DIGGING_CLAWS_ROCK_GAIN_PER_TILE}} rock and restores {${DIGGING_CLAWS_THROW_USES_PER_TILE}} use of your rock throws.`,
+            description: 'Bone Claws become Digging Claws',
             order: 6,
             tier: 11,
             position: { x: 370, y: 90 },
@@ -132,7 +128,7 @@ export const earthTree: ResearchTreeDef = {
             id: EARTH_NODE_ROCK_SYNERGY_DAMAGE,
             title: 'Stone Synergy',
             disabled: true,
-            description: 'Earth resonance strengthens your throws. Rock throws deal {+4} damage; charged rock explosions deal {+2} damage.',
+            description: 'Rock throws deal {+4} damage, charged explosions {+2}',
             // Also a stat upgrade (on top of the tree's `core` tag), e.g. for campsite stat slots.
             tags: ['stat'],
             order: 7,
@@ -161,7 +157,7 @@ export const earthTree: ResearchTreeDef = {
             id: EARTH_NODE_RAPID_THROW,
             title: 'Rapid Throw',
             disabled: true,
-            description: `Rock throws gain {Combo} — chain an extra throw during cooldown each level (Combo 1 / 2 / 3).`,
+            description: 'Rock throws gain {Combo}',
             flavorText: 'The stone leaves your hand before the last one lands.',
             order: 9,
             tier: 13,
@@ -187,7 +183,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_GATHER_STONE,
             title: 'Gather Stone',
-            description: `Shatter every rock tile in a 3x3 patch of ground within 2 tiles into stockpiled pebbles. Every {${GATHER_STONE_TILES_PER_THROW_REFUND}} tiles broken restore {1} use of your rock throws.`,
+            description: 'Gain Gather Stone',
             flavorText: 'Take what the mountain already broke for you.',
             order: 11,
             tier: 13,
@@ -206,7 +202,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE,
             title: 'Grinding Debris',
-            description: 'Gather Stone also grinds loose rubble: enemies standing on a rubble tile in the area take {6} damage (each enemy once per cast).',
+            description: 'Gather Stone deals {6} damage to enemies on rubble',
             flavorText: 'The gravel bites back.',
             order: 12,
             tier: EARTH_CHAPTER3_UPGRADE_TIER,
@@ -225,7 +221,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_STONE_TOMB,
             title: 'Stone Tomb',
-            description: `Stones erupt out of the ground, dealing {${STONE_TOMB_STAGE1_DAMAGE}} damage to enemies in the centre, and {${STONE_TOMB_STAGE2_DAMAGE}} to enemies farther away.`,
+            description: 'Gain Stone Tomb',
             flavorText: 'The ground closes like a fist.',
             order: 13,
             tier: 11,
@@ -244,7 +240,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_TOMB_WALL,
             title: 'Tomb Wall',
-            description: `Stone Tomb raises a {${STONE_WALL_LENGTH}x1} stone wall across your front, gravel around it, and costs {50%} more rock.`,
+            description: `Stone Tomb raises a {${STONE_WALL_LENGTH}x1} wall and costs {50%} more rock`,
             flavorText: 'The ground stands up between you and what is coming.',
             order: 14,
             tier: EARTH_CHAPTER3_UPGRADE_TIER,
@@ -269,7 +265,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_SLIDE_WALL,
             title: 'Impact Wall',
-            description: `Rock Slide launches {${STONE_WALL_LENGTH}} rocks side by side, each enemy hit once, and costs {${ROCK_SLIDE_ROCK_COST + ROCK_SLIDE_WALL_ROCK_COST_FLAT}} rock.`,
+            description: `Rock Slide launches {${STONE_WALL_LENGTH}} stones, gains {+${ROCK_SLIDE_WALL_EXTRA_USES}} use per round and costs {${ROCK_SLIDE_ROCK_COST + ROCK_SLIDE_WALL_ROCK_COST_FLAT}} rock`,
             flavorText: 'The stone does not lie down where it lands.',
             order: 15,
             tier: EARTH_CHAPTER3_UPGRADE_TIER,
@@ -287,6 +283,8 @@ export const earthTree: ResearchTreeDef = {
                 {
                     abilitySpecification: { type: 'abilityId', abilityId: '0537' },
                     resourceCostFlat: ROCK_SLIDE_WALL_ROCK_COST_FLAT,
+                    maxUsesFlat: ROCK_SLIDE_WALL_EXTRA_USES,
+                    roundRecoveryFlat: ROCK_SLIDE_WALL_EXTRA_USES,
                 },
             ],
             modifiesAbility: { from: '0537', to: '0537' },
@@ -294,7 +292,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_CLAW_HURL,
             title: 'Hurling Claws',
-            description: 'Throw a charged rock from halfway through your claw dash.',
+            description: 'Throw a charged rock mid-dash',
             flavorText: 'The dash is the windup. The rock leaves at the turn.',
             order: 16,
             tier: EARTH_CHAPTER3_UPGRADE_TIER,

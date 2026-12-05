@@ -75,6 +75,7 @@ export function serializeEngine(engine: GameEngine): SerializedGameState {
             : null,
         orders: engine.pendingOrders.map((o) => ({ gameTick: o.gameTick, order: { ...o.order, targets: o.order.targets.map((t) => ({ ...t })) } })),
         specialTiles: engine.state.specialTileManager.toJSON() as unknown as import('./types').SerializedSpecialTile[],
+        ...(engine.state.doodadManager.doodads.length > 0 ? { doodads: engine.state.doodadManager.toJSON() } : {}),
         ...fieldObjectsJSON(engine),
         aiControllerId: engine.aiControllerId,
         firedEventIndices: levelEventData.firedEventIndices,
@@ -313,6 +314,7 @@ export function deserializeEngine(
 
     // Restore special tiles AFTER terrain layers and crystal provider setup
     engine.state.specialTileManager.restoreFromJSON(data.specialTiles ?? []);
+    engine.state.doodadManager.restoreFromJSON(data.doodads ?? []);
     engine.state.fieldObjects.restoreFromJSON({
         droppedWeapons: data.droppedWeapons ?? [],
         placedDeployables: data.placedDeployables ?? [],

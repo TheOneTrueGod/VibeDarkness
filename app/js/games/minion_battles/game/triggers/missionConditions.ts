@@ -62,6 +62,9 @@ export function evaluateVictoryCondition(ctx: MissionConditionContext, cond: Vic
         const { active, total } = countActiveSpecialTiles(ctx.specialTiles, cond.defId);
         return total > 0 && active === total;
     }
+    if (cond.type === 'specialTilesActiveAtLeast') {
+        return countActiveSpecialTiles(ctx.specialTiles, cond.defId).active >= cond.count;
+    }
     if (cond.type === 'atLeastRound') {
         return ctx.roundNumber >= cond.round;
     }

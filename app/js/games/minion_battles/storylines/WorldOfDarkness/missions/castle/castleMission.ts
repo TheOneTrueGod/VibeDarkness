@@ -39,6 +39,7 @@ import type {
 } from '../../../types';
 import type { PostMissionStoryDef, PreMissionStoryDef } from '../../../storyTypes';
 import type { TriggerDef } from '../../../../game/triggers/triggerTypes';
+import type { DoodadPlacement } from '../../../../game/managers/DoodadManager';
 import { growGroundedGardenTree, type GardenGrowContext } from '../../../../game/gardenHeart/growGardenTree';
 import type { GardenNodeSpec } from '../../../../game/gardenHeart/gardenTreeLayouts';
 import type { GroundStemDeath } from '../../../../game/units/components/nodeTree';
@@ -129,6 +130,8 @@ export interface CastleMissionConfig {
      * `null`: no node on the campaign map (quest-only missions, played through a quest bank).
      */
     mapNode?: GridCell | null;
+    /** Put the Mission Map node on this POI's cell instead (wins over `mapNode`), e.g. the middle of a pit. */
+    mapNodePoi?: CastlePoiRef;
     isSideMission?: boolean;
     /** Unfinished: non-admins cannot select or host it from the Mission Map (pass `MISSION_MAP_DISABLED`). */
     disabled?: boolean;
@@ -142,6 +145,8 @@ export interface CastleMissionConfig {
     startRewards?: { knowledgeKeys?: string[] };
     /** Special tiles (lights, crystals) on mission-global cells, e.g. from `mirrorFourWays`. */
     specialTiles?: readonly SpecialTilePlacement[];
+    /** Map doodads (flavour pictures) on mission-global cells, e.g. kennel cages on their huts. */
+    doodads?: readonly DoodadPlacement[];
     /**
      * Dormant wall crystals along the walls (heroes wake them by standing near). Default
      * `CASTLE_WALL_CRYSTAL_SPOTS`; pass options to override parts of it, or `false` for none.
@@ -176,7 +181,10 @@ export function castleWallCrystals(
     existing: readonly SpecialTilePlacement[] = [],
 ): SpecialTilePlacement[] {
     const existingLights = existing.filter((t) => t.emitsLight).map((t) => ({ col: t.col, row: t.row }));
-    return wallLightSpots(grid, { ...options, existingLights }).map((cell) => ({
+    const taken = new Set(existing.map((t) => `${t.col},${t.row}`));
+    // A wall crystal never shares a cell with a tile the mission placed (e.g. a crystal set in a hut wall).
+    const spots = wallLightSpots(grid, { ...options, existingLights }).filter((c) => !taken.has(`${c.col},${c.row}`));
+    return spots.map((cell) => ({
         ...WALL_CRYSTAL_TILE_DEFAULTS,
         col: cell.col,
         row: cell.row,
@@ -331,6 +339,7 @@ export class CastleMission extends BaseMissionDef {
         this.startRewards = config.startRewards;
         this.configSpecialTiles = config.specialTiles ?? [];
         if (this.configSpecialTiles.length) this.specialTiles = [...this.configSpecialTiles];
+        if (config.doodads?.length) this.doodads = [...config.doodads];
         this.wallCrystalSpots =
             config.wallCrystals === false ? null : { ...CASTLE_WALL_CRYSTAL_SPOTS, ...config.wallCrystals };
         this.litWallCrystalsNearEntryTiles = config.litWallCrystalsNearEntryTiles ?? null;
@@ -340,7 +349,9 @@ export class CastleMission extends BaseMissionDef {
         this.segmentIds = [...config.rooms];
         this.worldWidth = this.rooms.cols * SEGMENT_SIZE * CELL_SIZE;
         this.worldHeight = this.rooms.rows * SEGMENT_SIZE * CELL_SIZE;
-        if (config.mapNode !== null) {
+        if (config.mapNodePoi) {
+            this.mapPosition = castlePoiMapPosition(config.mapNodePoi);
+        } else if (config.mapNode !== null) {
             const addresses = config.rooms.map((id) => parseSegmentAddress(id)!);
             const centre = config.mapNode ?? {
                 col: addresses.reduce((n, a) => n + a.col, 0) / addresses.length,

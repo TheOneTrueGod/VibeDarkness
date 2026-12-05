@@ -26,6 +26,7 @@ import {
     ROCK_SLIDE_LAUNCH_TIME,
     ROCK_SLIDE_CAST_TIME,
     ROCK_SLIDE_DAMAGE,
+    ROCK_SLIDE_WALL_DAMAGE,
     ROCK_SLIDE_ROCK_COST,
     ROCK_SLIDE_TRAVEL_TILES,
     ROCK_SLIDE_SLIDE_END_TIME,
@@ -690,7 +691,7 @@ describe('Rock Slide Impact Wall', () => {
             }
         });
 
-        it('every rock deals the full hit, each enemy is hit once, and each rock rests where it stops', () => {
+        it('every rock deals the Impact Wall hit, each enemy is hit once, and each rock rests where it stops', () => {
             const { engine, start } = walledSetup();
             const north = addDummy(engine, 'north_lane', 6 * CELL_SIZE + 20, 4 * CELL_SIZE + 20);
             const south = addDummy(engine, 'south_lane', 6 * CELL_SIZE + 20, 6 * CELL_SIZE + 20);
@@ -704,7 +705,7 @@ describe('Rock Slide Impact Wall', () => {
             const hitsOn = (id: string) => hits.filter((h) => h.targetUnitId === id);
             for (const id of [north.id, south.id, between.id, 'target_dummy']) {
                 expect(hitsOn(id)).toHaveLength(1);
-                expect(hitsOn(id)[0]!.damage).toBe(ROCK_SLIDE_DAMAGE);
+                expect(hitsOn(id)[0]!.damage).toBe(ROCK_SLIDE_WALL_DAMAGE);
             }
             // The centre rock stops against the wall; the side rocks fly their full range.
             expect(terrain(engine, ROCK_SLIDE_SCENARIO_LANDING_TILE.col, ROCK_SLIDE_SCENARIO_LANDING_TILE.row)).toBe(TerrainType.Rock);

@@ -31,11 +31,11 @@ const DAMAGE = CLAW_DAMAGE;
 const KNOCKBACK_TIER = 2;
 
 const TOOLTIP_LINES = [
-	'Dash toward a point with iframes',
-	'Deal {{DAMAGE}} damage and knock back enemies you touch',
+	'Invulnerable dash that deals {{DAMAGE}} damage to enemies you touch',
+	`{Knockback ${KNOCKBACK_TIER}}`,
 ] as const;
 
-const HURL_TOOLTIP_LINE = 'Throw a charged rock from halfway through the dash';
+const HURL_TOOLTIP_LINE = 'Throw a charged rock mid-dash';
 
 const DASH_LABEL = 'Dash direction';
 
@@ -67,6 +67,7 @@ export const ClawAbility: AbilityStatic = {
 	id: CARD_ID,
 	tags: ['melee'],
 	name: 'Claw',
+	flavorText: 'Bone first, then whatever is behind it.',
 	image: CLAW_IMAGE,
 	resourceCost: { resourceId: 'movement_points', amount: 1 },
 	rechargeTurns: 0,

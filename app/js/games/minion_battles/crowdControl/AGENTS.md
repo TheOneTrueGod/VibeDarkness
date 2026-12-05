@@ -1,6 +1,6 @@
 # crowdControl/
 
-Hard CC application, duration resists, knockback keywords, and boss CC armour. Stun/launch/knockback entry points share the hard-CC armour gate so bosses absorb hits before a stun lands. Units tagged `UnitTag.Structure` fully resist knockback, pull, nudge, and lift (no armour consumed).
+Hard CC application, duration resists, knockback keywords, and boss CC armour. Stun/launch/knockback entry points share the hard-CC armour gate so bosses absorb hits before a stun lands. Every stun that lands (or breaks armour) interrupts the target inside `tryApplyHardCcStun`, so callers pass the engine and never interrupt separately. Units tagged `UnitTag.Structure` (nests, Garden Heart nodes) fully resist knockback, pull, nudge, lift, and every armour-gated hard CC: stun, stagger and grab (`isImmuneToHardCc`, checked at the top of `applyCcThroughArmourGate`; no armour consumed, never Exposed). Plain CC interrupts still reach them.
 
 ## Folder map
 

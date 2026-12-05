@@ -4,7 +4,6 @@
  * Echo bursts and arc sweeps share it so a strike feels the same wherever it lands.
  */
 import type { EventBus } from '../game/EventBus';
-import type { EngineContext } from '../game/EngineContext';
 import type { Unit } from '../game/units/Unit';
 import { tryDamageOrBlock } from './blockingHelpers';
 import { knockbackCtxFromEngine, tryApplyKnockbackByTier } from '../crowdControl/knockbackKeywords';
@@ -60,15 +59,7 @@ export function landAreaStrike(
         );
     }
     if (strike.stunSeconds != null) {
-        const stun = tryApplyHardCcStun(
-            unit,
-            strike.stunSeconds,
-            eng.gameTime,
-            eng.roundNumber ?? 0,
-            eng.eventBus,
-            strike.stunCcCharges ?? 1,
-        );
-        if (stun.outcome === 'applied') unit.interruptAllAbilities(engine as EngineContext);
+        tryApplyHardCcStun(unit, strike.stunSeconds, eng, { ccCharges: strike.stunCcCharges ?? 1 });
     }
     return true;
 }

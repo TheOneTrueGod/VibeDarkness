@@ -1,0 +1,53 @@
+import { Container, Sprite } from 'pixi.js';
+import { CELL_SIZE } from '../../../terrain/TerrainGrid';
+import { getDoodadDef } from '../../doodads/doodadDefs';
+import type { Doodad } from '../../managers/DoodadManager';
+import type { AssetRegistry } from '../AssetRegistry';
+
+/** Just above the terrain (0) and crystal auras (2), under the darkness overlay (5) and special tiles (6). */
+const Z_DOODADS = 3;
+
+/** Map doodads: one sprite per doodad, stretched over its cells; removed as the doodad goes. */
+export class DoodadRenderer {
+    private container = new Container();
+    private sprites = new Map<string, Sprite>();
+
+    constructor(gameContainer: Container, private readonly assets: AssetRegistry) {
+        this.container.zIndex = Z_DOODADS;
+        this.container.eventMode = 'none';
+        gameContainer.addChild(this.container);
+    }
+
+    setLayerVisible(visible: boolean): void {
+        this.container.visible = visible;
+    }
+
+    render(doodads: readonly Doodad[]): void {
+        const live = new Set<string>();
+        for (const d of doodads) {
+            live.add(d.id);
+            if (this.sprites.has(d.id)) continue;
+            const def = getDoodadDef(d.defId);
+            const texture = this.assets.getDoodadTexture(d.defId);
+            if (!def || !texture) continue; // Texture still loading: try again next frame.
+            const sprite = new Sprite(texture);
+            sprite.x = d.col * CELL_SIZE;
+            sprite.y = d.row * CELL_SIZE;
+            sprite.width = def.cols * CELL_SIZE;
+            sprite.height = def.rows * CELL_SIZE;
+            this.sprites.set(d.id, sprite);
+            this.container.addChild(sprite);
+        }
+        for (const [id, sprite] of this.sprites) {
+            if (live.has(id)) continue;
+            sprite.destroy();
+            this.sprites.delete(id);
+        }
+    }
+
+    destroy(): void {
+        for (const sprite of this.sprites.values()) sprite.destroy();
+        this.sprites.clear();
+        this.container.destroy();
+    }
+}

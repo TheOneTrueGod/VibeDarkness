@@ -5,7 +5,6 @@ import {
     TRAINING_CH3_MISSION_ID,
     TRAINING_STATION_CORE_HIGH_RANK_OFFERS,
     TRAINING_STATION_CORE_OFFERS_PER_PICK,
-    TRAINING_STATION_PICKS,
     trainingStationChoiceId,
 } from './trainingStation';
 import { MISSION_MAP } from '../../index';
@@ -125,10 +124,9 @@ describe('Chapter 3 Training station', () => {
         expect(TRAINING_CH3.skipBattle).toBe(true);
     });
 
-    it('asks for two picks, each of rank 11–12 core research then rank 11 Training', () => {
+    it('asks for a single pick of rank 11–12 core research then rank 11 Training', () => {
         const picks = choicePhrases();
-        expect(picks).toHaveLength(TRAINING_STATION_PICKS);
-        expect(picks.map((p) => p.choiceId)).toEqual([trainingStationChoiceId(1), trainingStationChoiceId(2)]);
+        expect(picks.map((p) => p.choiceId)).toEqual([trainingStationChoiceId(1)]);
         for (const pick of picks) {
             const slots = pick.researchRewardSlots ?? [];
             slots.slice(0, CORE_SLOT_COUNT).forEach((slot, i) => {

@@ -59,6 +59,7 @@ import {
     ROCK_SLIDE_CAST_TIME,
     ROCK_SLIDE_PUNCH_DISTANCE,
     ROCK_SLIDE_DAMAGE,
+    ROCK_SLIDE_WALL_DAMAGE,
     ROCK_SLIDE_MAX_DAMAGE_TARGETS,
     ROCK_SLIDE_KNOCKBACK_TIER,
     ROCK_SLIDE_TRAVEL_TILES,
@@ -188,7 +189,8 @@ function rockLaunch(): ProjectileLaunchBehaviour {
         .withRadius(ROCK_SLIDE_PROJECTILE_RADIUS)
         .withSpeed(ROCK_SLIDE_PROJECTILE_SPEED)
         .withMaxRange(ROCK_SLIDE_TRAVEL_TILES * CELL_SIZE)
-        .withBaseDamage(ROCK_SLIDE_DAMAGE)
+        // Impact Wall's three rocks hit a little lighter each.
+        .withResolveDamage((ctx) => (slideIsWall(ctx.engine, ctx.caster) ? ROCK_SLIDE_WALL_DAMAGE : ROCK_SLIDE_DAMAGE))
         .withHitPolicy({
             damagingHits: ROCK_SLIDE_MAX_DAMAGE_TARGETS,
             overflow: 'knockbackOnly',
@@ -347,6 +349,7 @@ const TIMINGS: AbilityTimingInterval[] = [
 export const RockSlideAbility_0537: AbilityStatic = defineAbility({
     id: ABILITY_ID,
     name: 'Rock Slide',
+    flavorText: 'The hillside comes down where you point.',
     image: ROCK_SLIDE_IMAGE,
     resourceCost: { resourceId: 'rock', amount: ROCK_SLIDE_ROCK_COST },
     rechargeTurns: ROCK_SLIDE_RECHARGE_TURNS,
@@ -377,12 +380,13 @@ export const RockSlideAbility_0537: AbilityStatic = defineAbility({
 
     getTooltipText(gameState): string[] {
         const walled = slideIsWall(gameState as AbilityEngineContext | undefined, undefined);
+        const knockback = `{Knockback ${ROCK_SLIDE_KNOCKBACK_TIER}}`;
         if (!walled) {
-            return [`Rip up a nearby rocky surface and launch it, dealing {${ROCK_SLIDE_DAMAGE}} damage to each enemy in the way`];
+            return [`Launch nearby stone, dealing {${ROCK_SLIDE_DAMAGE}} damage to up to {${ROCK_SLIDE_MAX_DAMAGE_TARGETS}} enemies`, knockback];
         }
         return [
-            `Rip up a nearby rocky surface and launch {${STONE_WALL_LENGTH}} rocks side by side, dealing {${ROCK_SLIDE_DAMAGE}} damage to each enemy in the way`,
-            'Each enemy is hit once',
+            `Launch {${STONE_WALL_LENGTH}} stones side by side, dealing {${ROCK_SLIDE_WALL_DAMAGE}} damage to each enemy once`,
+            knockback,
         ];
     },
 

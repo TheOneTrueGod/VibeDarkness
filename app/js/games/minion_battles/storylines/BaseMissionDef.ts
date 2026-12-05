@@ -332,6 +332,8 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
     startingHungerFraction?: number;
     /** Optional special tiles (Campfire, Crystal, etc.) placed on the map. */
     specialTiles?: import('./types').SpecialTilePlacement[];
+    /** Optional map doodads, placed at battle start over the composed terrain (see `DoodadManager`). */
+    doodads?: import('../game/managers/DoodadManager').DoodadPlacement[];
     /** Optional grid-based player spawn points. */
     playerSpawnPoints?: PlayerSpawnPoint[];
     /** AI controller for enemy units; see `MissionBattleConfig`. */
@@ -683,6 +685,7 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
             }
         }
         this.placeHomeCampfiresFromLayout(engine, composed);
+        for (const d of this.doodads ?? []) engine.state.doodadManager.addDoodad(d);
 
         // Base implementation adds no projectiles or effects.
         // Subclasses may override to add initial projectiles/effects.

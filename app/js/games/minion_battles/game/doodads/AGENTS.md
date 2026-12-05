@@ -1,0 +1,16 @@
+# Map doodads
+
+Small pictures that give an area flavour (a kennel cage, later carts, crates, bones). Pure decoration: they never block movement, light, vision or targeting, and units ignore them.
+
+| File | Owns |
+|------|------|
+| `doodadDefs.ts` | `DOODAD_DEFS`: each doodad's SVG (as a data URL), footprint (`cols` x `rows` cells from its top-left cell) and default `tiedToTerrain`. |
+| `kennelCageSvg.ts` | The kennel cage art (2x2, iron bars over a brick floor). One file per larger SVG. |
+| `../managers/DoodadManager.ts` | The doodads in play (`engine.state.doodadManager`, `engine.doodads`): placing, the per-tick terrain check, checkpoints (`doodads` on the serialized state, omitted when empty). |
+| `../GameRenderer/renderers/DoodadRenderer.ts` | One sprite per doodad, stretched over its cells, at z 3 (above terrain, under darkness and special tiles). Textures load in `AssetRegistry` from every def. Render-layer toggle `doodads`. |
+
+**Tied to its tiles:** a tied doodad records the effective terrain of every covered cell when placed (`anchors`). Each tick, if any of those cells differs, it is removed for good (it does not return if the terrain is later restored). Damaged-but-standing Brick keeps its type, so only breaking or changing a cell removes the doodad. A placement can override the def with `tiedToTerrain`.
+
+**Placing:** `doodads: DoodadPlacement[]` on a mission (`BaseMissionDef`, placed in `initializeGameState` after special tiles) or on a castle mission config. Cells are mission-global.
+
+**Adding one:** add the SVG (its own file if it is more than a few lines), add a `DOODAD_DEFS` entry, and place it. Size the SVG's viewBox to its footprint (40 px per cell, `CELL_SIZE`).

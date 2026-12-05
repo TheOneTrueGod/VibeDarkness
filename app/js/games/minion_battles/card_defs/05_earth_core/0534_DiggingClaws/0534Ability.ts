@@ -46,20 +46,24 @@ const MAX_DISTANCE = 120; // playtest: -1 tile (was 160)
 const UNIT_DAMAGE = 6;
 export const DIGGING_CLAWS_MAX_TARGETS = 5;
 const KNOCKBACK_TIER = 2;
+/**
+ * The claws reach this far ahead of the body along the dash, so a head-on collision with a charging
+ * unit lands Digging Claws (and its knockback) before the charger's own contact hit.
+ */
+const HITBOX_FORWARD_REACH = 10;
 
 const TOOLTIP_LINES = [
-	'Dashing attack that deals {{DAMAGE}} damage and knock back up to {{MAX_TARGETS}} enemies you touch',
-	'Breaks through rock. Each rock tile broken grants {{ROCK_GAIN}} rock and restores {{THROW_USES}} use of your rock throws',
+	'Dashing attack that deals {{DAMAGE}} damage to up to {{MAX_TARGETS}} enemies',
+	'Breaks stone, granting rock and throw rock uses',
+	`{Knockback ${KNOCKBACK_TIER}}`,
 ] as const;
 
-const HURL_TOOLTIP_LINE = 'Throw a charged rock from halfway through the dash';
+const HURL_TOOLTIP_LINE = 'Throw a charged rock mid-dash';
 const DASH_LABEL = 'Direction to dash';
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
 	DAMAGE: { kind: 'damage', base: UNIT_DAMAGE },
 	MAX_TARGETS: { kind: 'plain', value: DIGGING_CLAWS_MAX_TARGETS },
-	ROCK_GAIN: { kind: 'plain', value: DIGGING_CLAWS_ROCK_GAIN_PER_TILE },
-	THROW_USES: { kind: 'plain', value: DIGGING_CLAWS_THROW_USES_PER_TILE },
 };
 const AFTERIMAGE_DURATION = 6 / 60;
 
@@ -89,6 +93,7 @@ function makeDiggingDash(maxDistance: number) {
 			attackType: 'melee',
 			filter: 'enemy',
 			maxTargets: DIGGING_CLAWS_MAX_TARGETS,
+			forwardOffset: HITBOX_FORWARD_REACH,
 		});
 }
 
@@ -107,6 +112,7 @@ function diggingHurlResearched(engine: AbilityEngineContext | undefined, caster:
 export const DiggingClawsAbility: AbilityStatic = {
 	id: CARD_ID,
 	name: 'Digging Claws',
+	flavorText: 'Rock gives way like soft earth.',
 	image: DIGGING_CLAWS_IMAGE,
 	tags: ['Entombed'],
 	resourceCost: { resourceId: 'movement_points', amount: 1 },

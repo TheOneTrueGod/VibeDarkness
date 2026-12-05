@@ -2,8 +2,10 @@
  * Gather Stone — Earth Core ground ability. The caster marks a 3x3 tile patch up to
  * two tiles away and, half a second later, breaks every intact rock tile in it, banking half a rock per
  * full tile of durability removed (and feeding Resonance to nearby Earth allies for free via the
- * stone-damage event). Brick in the patch is never damaged, but each Brick tile counts as a quarter of
- * a tile toward the rock banked (`TerrainStrike.siphon`). Every second tile broken restores a use of each rock throw (an ON_ROCK_BROKEN
+ * stone-damage event). Brick in the patch is never damaged, but each Brick tile banks
+ * `GATHER_STONE_BRICK_ROCK_RESOURCE` rock, and each Gravel tile banks `GATHER_STONE_GRAVEL_ROCK_RESOURCE` rock and
+ * becomes Dirt (`TerrainStrike.siphon`). Gravel the harvest itself leaves is not gathered in the same
+ * cast. Every second tile broken restores a use of each rock throw (an ON_ROCK_BROKEN
  * rule). The "Grinding Debris"
  * research node adds a bite: enemies standing on rubble in the patch take 6 damage,
  * once each, and that hit can be blocked. It is stationary space control that turns cleared
@@ -37,7 +39,8 @@ import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
 import { EARTH_TREE_ID, EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE } from '../../../../../researchTrees/trees/earth';
 import {
     GATHER_STONE_ROCK_RESOURCE_PER_TILE,
-    GATHER_STONE_BRICK_TILE_WORTH,
+    GATHER_STONE_BRICK_ROCK_RESOURCE,
+    GATHER_STONE_GRAVEL_ROCK_RESOURCE,
     GATHER_STONE_TILES_PER_THROW_REFUND,
     GATHER_STONE_RUBBLE_DAMAGE,
     GATHER_STONE_MAX_TILE_OFFSET,
@@ -80,12 +83,15 @@ function gatherCells(ctx: CastBehaviourTickContext): TileCoord[] {
 /**
  * Rock harvest: every intact rock tile in the patch breaks and banks rock
  * (feeding Resonance to nearby Earth allies for free via the stone-damage event).
- * Brick is left standing and counts a quarter tile each.
+ * Brick is left standing and gravel becomes dirt; each banks its own rock amount.
  */
 const gatherHarvest = CastBehaviours.TerrainStrike()
     .atTiles(gatherCells)
     .breakRock()
-    .siphon([TerrainType.Brick], GATHER_STONE_BRICK_TILE_WORTH)
+    .siphon([TerrainType.Brick], GATHER_STONE_BRICK_ROCK_RESOURCE / GATHER_STONE_ROCK_RESOURCE_PER_TILE)
+    .siphon([TerrainType.Gravel], GATHER_STONE_GRAVEL_ROCK_RESOURCE / GATHER_STONE_ROCK_RESOURCE_PER_TILE, {
+        convertTo: TerrainType.Dirt,
+    })
     .onStruck((ctx, struck, rockDamaged) => {
         ctx.caster.getResource('rock')?.add(rockDamaged * GATHER_STONE_ROCK_RESOURCE_PER_TILE);
         spawnGatherStoneRockImpacts(ctx.engine, ctx.caster, struck);
@@ -93,14 +99,19 @@ const gatherHarvest = CastBehaviours.TerrainStrike()
 
 /**
  * Grinding Debris: enemies standing on rubble in the patch take a hit that can be blocked. It runs
- * after the harvest, so rock the harvest just broke counts as rubble.
+ * before the harvest (which scrapes gravel down to dirt), so it reads the rubble as it stood, plus the
+ * rock the harvest is about to break into rubble (Brick excepted: it stays standing).
  */
 const rubbleStrike = CastBehaviours.Instant((ctx) => {
     const tm = ctx.engine.terrainManager;
     const pixel = getPixelTargetPosition([ctx.target], 0);
     if (!tm || !pixel) return;
-    const rubbleCells = gatherCells(ctx).filter((cell) =>
-        tm.isInBounds(cell.col, cell.row) && tm.getEffectiveTerrainType(cell.col, cell.row) === TerrainType.Gravel);
+    const rubbleCells = gatherCells(ctx).filter((cell) => {
+        if (!tm.isInBounds(cell.col, cell.row)) return false;
+        const type = tm.getEffectiveTerrainType(cell.col, cell.row);
+        if (type === TerrainType.Gravel) return true;
+        return type !== TerrainType.Brick && tm.canSourceAffectRockAt(cell.col, cell.row, ctx.caster.id);
+    });
     const anchor = GATHER_STONE_HITBOX.resolveAnchor(ctx.caster, pixel);
     const origin = anchor ? tileCentre(anchor) : { x: ctx.caster.x, y: ctx.caster.y };
     damageEnemiesInTiles({
@@ -129,9 +140,10 @@ const rubbleStrike = CastBehaviours.Instant((ctx) => {
 });
 
 function buildTimings(withRubbleStrike: boolean): AbilityTimingInterval[] {
+    // The rubble strike reads the patch before the harvest changes it.
     const gatherBehaviours: CastBehaviourEntry[] = [
-        { timingStart: 'start', timingEnd: 'end', behaviour: gatherHarvest },
         ...(withRubbleStrike ? [{ timingStart: 'start', timingEnd: 'end', behaviour: rubbleStrike } as CastBehaviourEntry] : []),
+        { timingStart: 'start', timingEnd: 'end', behaviour: gatherHarvest },
     ];
     return [
         {
@@ -193,6 +205,7 @@ function casterHasResearchNode(eng: AbilityEngineContext, caster: Unit, nodeId: 
 export const GatherStoneAbility_0536: AbilityStatic = {
     id: ABILITY_ID,
     name: 'Gather Stone',
+    flavorText: 'Take what the mountain already broke for you.',
     image: GATHER_STONE_IMAGE,
     resourceCost: null, // TODO: Earth Core resonance cost pending balance pass.
     rechargeTurns: GATHER_STONE_RECHARGE_TURNS,
@@ -227,14 +240,18 @@ export const GatherStoneAbility_0536: AbilityStatic = {
         return { minRange: 0, maxRange: GATHER_STONE_CAST_RANGE };
     },
 
-    getTooltipText(): string[] {
-        return [
-            `Mark a 3x3 patch of ground within ${GATHER_STONE_MAX_TILE_OFFSET} tiles`,
-            `After ${GATHER_STONE_PREFIRE}s, break each rock tile in the patch and bank ${GATHER_STONE_ROCK_RESOURCE_PER_TILE} rock per tile's worth of rock durability removed`,
-            `Brick is left standing, but counts as {${GATHER_STONE_BRICK_TILE_WORTH * 100}%} of a tile`,
-            `Every ${GATHER_STONE_TILES_PER_THROW_REFUND} rock tiles broken restore {1} use of your rock throws`,
-            `Grinding Debris: enemies on rubble in the patch take {${GATHER_STONE_RUBBLE_DAMAGE}} damage`,
+    getTooltipText(gameState?: unknown): string[] {
+        const lines = [
+            'Break all stone in a 3x3 area, granting rock and throw rock uses',
+            `Gravel grants {${GATHER_STONE_GRAVEL_ROCK_RESOURCE}} rock and turns to dirt`,
+            `Brick grants {${GATHER_STONE_BRICK_ROCK_RESOURCE}} rock and stays standing`,
         ];
+        const eng = gameState as AbilityEngineContext | undefined;
+        const ownerId = eng?.localPlayerId;
+        if (ownerId && eng?.getPlayerResearchNodes?.(ownerId, EARTH_TREE_ID).includes(EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE)) {
+            lines.push(`Enemies on rubble take {${GATHER_STONE_RUBBLE_DAMAGE}} damage`);
+        }
+        return lines;
     },
 
     beginActiveCast(engine: unknown, caster: Unit): void {

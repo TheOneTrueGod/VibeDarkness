@@ -24,6 +24,7 @@ import type { TerrainManager } from '../terrain/TerrainManager';
 import type { BattleObjectiveDef, LevelEvent, PlayerControlDef } from '../storylines/types';
 import type { BattleObjectiveRow } from './managers/ObjectiveManager';
 import type { TriggerDef } from './triggers/triggerTypes';
+import type { Doodad } from './managers/DoodadManager';
 import type { SpecialTile } from './specialTiles/SpecialTile';
 import { isTileDefendPoint } from './specialTiles/SpecialTile';
 import type { AIContext, AILightSource } from './units/unitAI';
@@ -445,6 +446,7 @@ export class GameEngine implements EngineContext {
     get projectiles(): Projectile[] { return this.state.projectileManager.projectiles; }
     get effects(): Effect[] { return this.state.effectManager.effects; }
     get specialTiles(): SpecialTile[] { return this.state.specialTileManager.specialTiles; }
+    get doodads(): Doodad[] { return this.state.doodadManager.doodads; }
     get terrainLayers(): TerrainLayerManager { return this.state.terrainLayers; }
 
     get playerResearchTreesByPlayer(): Record<string, Record<string, string[]>> { return this.state.researchManager.playerResearchTreesByPlayer; }
@@ -1577,6 +1579,7 @@ export class GameEngine implements EngineContext {
             this.state.unitManager.processCrystalAura();
             this.state.specialTileManager.gameTick(this.units, this);
             this.state.specialTileManager.tickProximityActivations(this.units, worldDt);
+            this.state.doodadManager.tick();
         }
     }
 
@@ -1950,6 +1953,7 @@ export class GameEngine implements EngineContext {
         this.state.effectManager.effects = [];
         this.state.effectEmitterManager.emitters = [];
         this.state.specialTileManager.specialTiles = [];
+        this.state.doodadManager.doodads = [];
         this.terrainManager?.markNavDirty();
     }
 }

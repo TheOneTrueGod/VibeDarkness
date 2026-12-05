@@ -20,7 +20,7 @@ import {
     TRAINING_STATION_PICKS,
     trainingStationChoiceId,
 } from '../../../../../storylines/worldOfDarkness/chapter3.script';
-import { CAMPSITE_CH3_RESEARCH_MAX_TIER, CAMPSITE_CH3_RESEARCH_MIN_TIER } from './campsite';
+import { CAMPSITE_CH3_RESEARCH_MAX_TIER, CAMPSITE_CH3_RESEARCH_MIN_TIER, randomTreeResearchSlots } from './campsite';
 import type { PostMissionPhrase, PostMissionStoryDef, ResearchRewardSlot } from '../../storyTypes';
 
 export { TRAINING_STATION_INTRO_TEXT, TRAINING_STATION_PICKS, trainingStationChoiceId };
@@ -72,13 +72,7 @@ export function trainingStationCoreSlots(
 
 /** Random Training-tree slots at one rank; a slot with nothing left is dropped. */
 export function trainingStationSlots(offers: number, tier: number): ResearchRewardSlot[] {
-    return Array.from({ length: offers }, () => ({
-        treeId: TRAINING_TREE_ID,
-        random: true,
-        omitWhenUnavailable: true,
-        minTier: tier,
-        maxTier: tier,
-    }));
+    return randomTreeResearchSlots(TRAINING_TREE_ID, offers, tier, tier);
 }
 
 function createTerrain(): TerrainGrid {
@@ -155,11 +149,11 @@ export class TrainingStationMission extends BaseMissionDef {
 }
 
 /**
- * Chapter 3's first node, on the 59_50 east cave, before the Lonely Castle: two picks, each of
+ * Chapter 3's first node, on the 59_50 east cave, before the Lonely Castle: a single pick of
  * Training upgrades plus core research.
  * Keeps the id of the campsite it replaced so old saves' results still count. (Not `campsite_3`:
  * that id was a removed chapter 2 campsite and may sit in old saves.)
  */
 export const TRAINING_CH3_MISSION_ID = 'campsite_ch3';
 
-export const TRAINING_CH3 = new TrainingStationMission(TRAINING_CH3_MISSION_ID, castleMapPosition(59, 50));
+export const TRAINING_CH3 = new TrainingStationMission(TRAINING_CH3_MISSION_ID, castleMapPosition(59, 50), { picks: 1 });

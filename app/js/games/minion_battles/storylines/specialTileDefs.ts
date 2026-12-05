@@ -6,6 +6,7 @@
  */
 
 import type { SpecialTilePlacement } from './types';
+import { ROUND_DURATION } from '../game/gameConstants';
 
 /**
  * Proximity activation: the tile starts dormant and wakes once player-controlled units have stood
@@ -57,7 +58,16 @@ export interface WallCrystalDef extends SpecialTileDefBase {
     id: 'WallCrystal';
 }
 
-export type SpecialTileDef = CampfireDef | CrystalDef | DarkCrystalDef | WallCrystalDef;
+/**
+ * Corrupted Crystal: a dark crystal the party purifies by standing near it (proximity activation).
+ * It gives no light either way; purifying it is the point (pair it with the
+ * `allSpecialTilesActive` objective).
+ */
+export interface CorruptedCrystalDef extends SpecialTileDefBase {
+    id: 'CorruptedCrystal';
+}
+
+export type SpecialTileDef = CampfireDef | CrystalDef | DarkCrystalDef | WallCrystalDef | CorruptedCrystalDef;
 
 /** Inline campfire SVG: two logs and a small flame. */
 const CAMPFIRE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
@@ -128,6 +138,18 @@ export const WALL_CRYSTAL_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row
     },
 };
 
+/** Purifying a corrupted crystal: one round within 2 tiles. Progress keeps when the party steps away. */
+export const CORRUPTED_CRYSTAL_ACTIVATION: ProximityActivationSpec = {
+    radiusTiles: 2,
+    durationSeconds: ROUND_DURATION,
+    drainPerSecond: 0,
+};
+
+/** Placement fields for a corrupted crystal (add `col` / `row`). No light, before or after. */
+export const CORRUPTED_CRYSTAL_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row'> = {
+    defId: 'CorruptedCrystal',
+};
+
 /** Registry of special tile definitions by ID. Light and maxHp come from mission placement. */
 export const SPECIAL_TILE_DEFS: Record<string, SpecialTileDef> = {
     Campfire: { id: 'Campfire', image: CAMPFIRE_DATA_URL },
@@ -137,6 +159,12 @@ export const SPECIAL_TILE_DEFS: Record<string, SpecialTileDef> = {
         id: 'WallCrystal',
         image: WALL_CRYSTAL_DATA_URL,
         proximityActivation: WALL_CRYSTAL_ACTIVATION,
+        visibleInDarkness: true,
+    },
+    CorruptedCrystal: {
+        id: 'CorruptedCrystal',
+        image: DARK_CRYSTAL_DATA_URL,
+        proximityActivation: CORRUPTED_CRYSTAL_ACTIVATION,
         visibleInDarkness: true,
     },
 };

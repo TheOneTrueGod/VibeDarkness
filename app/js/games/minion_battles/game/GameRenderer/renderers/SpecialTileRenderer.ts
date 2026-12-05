@@ -22,6 +22,12 @@ const WALL_CRYSTAL_GLOW_LABEL = 'wallCrystalGlow';
 const WALL_CRYSTAL_DORMANT_ALPHA = 0.9;
 const WALL_CRYSTAL_DORMANT_TINT = 0x9aa4b0;
 
+/** Corrupted crystal look: dormant (dark violet, corrupted) vs purified (pale, no glow: it gives no light). */
+const CORRUPTED_CRYSTAL_LABEL = 'corruptedCrystal';
+const CORRUPTED_CRYSTAL_BODY_COLOR = 0xe6efff;
+const CORRUPTED_CRYSTAL_EDGE_COLOR = 0x9fb4d8;
+const CORRUPTED_CRYSTAL_CORRUPT_TINT = 0x4a2470;
+
 export class SpecialTileRenderer {
     private specialTilesContainer: Container = new Container();
     private aboveDarknessContainer: Container = new Container();
@@ -76,6 +82,7 @@ export class SpecialTileRenderer {
                     }
                 }
                 syncWallCrystalLook(visual, tile);
+                syncCorruptedCrystalLook(visual, tile);
                 syncActivationRing(visual, tile);
             }
         }
@@ -136,6 +143,24 @@ export class SpecialTileRenderer {
             g.closePath();
             g.fill({ color: 0xfff1c9, alpha: 0.8 });
             container.addChild(g);
+        } else if (tile.defId === 'CorruptedCrystal') {
+            // Drawn pale and tinted dark while corrupted, so purifying only clears the tint.
+            const g = new Graphics();
+            g.label = CORRUPTED_CRYSTAL_LABEL;
+            g.moveTo(0, -11);
+            g.lineTo(7, -1);
+            g.lineTo(0, 11);
+            g.lineTo(-7, -1);
+            g.closePath();
+            g.fill({ color: CORRUPTED_CRYSTAL_BODY_COLOR });
+            g.stroke({ color: CORRUPTED_CRYSTAL_EDGE_COLOR, width: 1.5 });
+            g.moveTo(0, -6);
+            g.lineTo(3, -1);
+            g.lineTo(0, 6);
+            g.lineTo(-3, -1);
+            g.closePath();
+            g.fill({ color: 0xffffff, alpha: 0.7 });
+            container.addChild(g);
         } else if (tile.defId === 'DarkCrystal') {
             const g = new Graphics();
             g.label = 'darkCrystal';
@@ -171,6 +196,13 @@ function syncWallCrystalLook(visual: Container, tile: SpecialTile): void {
     crystal.tint = dormant ? WALL_CRYSTAL_DORMANT_TINT : 0xffffff;
     const glow = visual.children.find((c) => c.label === WALL_CRYSTAL_GLOW_LABEL);
     if (glow) glow.visible = !dormant;
+}
+
+/** Corrupted crystals are dark violet until purified, then pale. */
+function syncCorruptedCrystalLook(visual: Container, tile: SpecialTile): void {
+    const crystal = visual.children.find((c) => c.label === CORRUPTED_CRYSTAL_LABEL) as Graphics | undefined;
+    if (!crystal) return;
+    crystal.tint = tile.dormant === true ? CORRUPTED_CRYSTAL_CORRUPT_TINT : 0xffffff;
 }
 
 /** Circular progress ring around a dormant tile while its proximity activation fills. */

@@ -16,7 +16,8 @@ import { CastBehaviours } from '../../abilities/CastBehaviours';
 import { getAbility } from '../../abilities/AbilityRegistry';
 import { getModifiedAbilityDamage } from '../../abilities/damageModifiers';
 import { applyProjectileHitStop, applyUnitHitPause, resolveHitImpactSeconds } from '../../buffs/hitPause';
-import { knockbackCtxFromEngine, tryApplyKnockbackByTier } from '../../crowdControl/knockbackKeywords';
+import { tryApplyHardCcStun } from '../../crowdControl/tryApplyHardCcStun';
+import { nudgeUnitAwayFrom } from '../../game/units/unitNudge';
 import { type CardDef } from '../types';
 import {
     beginThrowCastPayload,
@@ -74,7 +75,11 @@ export const THROW_CHARGED_ROCK_MORE_POWER_EXPLOSION_DAMAGE = 8;
 const MORE_POWER_EXPLOSION_DAMAGE = THROW_CHARGED_ROCK_MORE_POWER_EXPLOSION_DAMAGE;
 const MORE_POWER_MAX_TARGETS = 6;
 
-const KNOCKBACK_TIER = 1;
+/** Seconds the explosion stuns its primary target (the unit the rock hit, else the first unit picked). */
+export const THROW_CHARGED_ROCK_STUN_SECONDS = 1;
+/** Px the explosion nudges every other unit it hits, away from the blast (non-interrupting). */
+export const THROW_CHARGED_ROCK_NUDGE_PX = 48;
+const NUDGE_SECONDS = 0.25;
 const PREVIEW_TEAL = 0x2dd4bf;
 const BRIGHT_MAGNITUDE = 2;
 
@@ -221,7 +226,8 @@ export const ThrowChargedRock: AbilityStatic = {
         const lines = formatTooltipLegacyLines(
             [
                 firstLine,
-                'Explodes, dealing {{DAMAGE_EXPLOSION}} to up to {{MAX_TARGETS}} enemies.',
+                'Explodes, dealing {{DAMAGE_EXPLOSION}} to up to {{MAX_TARGETS}} enemies and nudging them away',
+                `{Stun ${THROW_CHARGED_ROCK_STUN_SECONDS}}: the target`,
                 '{Bright 2}',
             ],
             bindings,
@@ -252,7 +258,7 @@ export const ThrowChargedRock: AbilityStatic = {
         deactivateProjectileOnBlock(attackInfo);
     },
 
-    onProjectileExpired(engine, caster, projectile, _hitUnitId?: string): void {
+    onProjectileExpired(engine, caster, projectile, hitUnitId?: string): void {
         const eng = engine as AbilityEngineContext;
         const proj = projectile as Projectile;
         const sourceUnit = eng.getUnit(caster.id);
@@ -295,14 +301,20 @@ export const ThrowChargedRock: AbilityStatic = {
         const matching = sourceUnit.activeAbilities.filter((a) => a.abilityId === CARD_ID);
         matching.sort((a, b) => b.startTime - a.startTime);
         const activeTargets: ResolvedTarget[] = matching[0]?.targets ?? [];
+        const committedIds = extractCommittedUnitIds(activeTargets);
         const units = explodeAtPointWithPriorityFill({
             engine: eng as unknown as HitboxEngineContext,
             caster: sourceUnit,
             center: { x: proj.x, y: proj.y },
             radius: explosionRadius,
-            committedIds: extractCommittedUnitIds(activeTargets),
+            committedIds,
             numTargets: maxTargets,
         });
+        // Primary target: the unit the rock struck, else the first picked unit caught in the blast.
+        const caughtIds = new Set(units.map((u) => u.id));
+        const primaryId = hitUnitId && caughtIds.has(hitUnitId)
+            ? hitUnitId
+            : [...committedIds].find((id) => caughtIds.has(id));
 
         // The rock is the striking body, so hitstop freezes the projectile. `eng.gameTime` is world time.
         const impact = resolveHitImpactSeconds(getAbility(CARD_ID));
@@ -313,14 +325,11 @@ export const ThrowChargedRock: AbilityStatic = {
             unit.takeDamage(modifiedDamage, sourceUnit.id, eng.eventBus);
             applyUnitHitPause(unit, { seconds: impact.hitstunSeconds, kind: 'hit_stun' }, eng.gameTime, roundNumber);
             applyProjectileHitStop(proj, impact.hitstopSeconds, eng.gameTime);
-            tryApplyKnockbackByTier(
-                unit,
-                KNOCKBACK_TIER,
-                { unitId: sourceUnit.id, abilityId: CARD_ID },
-                proj.x,
-                proj.y,
-                knockbackCtxFromEngine(eng),
-            );
+            if (unit.id === primaryId) {
+                tryApplyHardCcStun(unit, THROW_CHARGED_ROCK_STUN_SECONDS, eng);
+            } else {
+                nudgeUnitAwayFrom(unit, proj, THROW_CHARGED_ROCK_NUDGE_PX, NUDGE_SECONDS, eng, sourceUnit);
+            }
         }
     },
 

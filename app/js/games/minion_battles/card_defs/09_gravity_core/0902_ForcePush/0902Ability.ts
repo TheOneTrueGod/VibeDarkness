@@ -431,13 +431,7 @@ function onFlingWall(contact: HoverFlightWallContact, engine: HoverFlightEngine)
         source,
         knockbackCtxFromEngine(engine),
     );
-    tryApplyHardCcStun(
-        contact.mover,
-        FORCE_PUSH_WALL_STUN_DURATION,
-        engine.gameTime,
-        round,
-        engine.eventBus,
-    );
+    tryApplyHardCcStun(contact.mover, FORCE_PUSH_WALL_STUN_DURATION, engine);
     applyForcePushHitStop(contact.mover, engine.gameTime, round);
 }
 

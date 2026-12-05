@@ -372,6 +372,7 @@ const TIMINGS: AbilityTimingInterval[] = [
 export const StoneTomb: AbilityStatic = defineAbility({
     id: ABILITY_ID,
     name: 'Stone Tomb',
+    flavorText: 'The ground closes like a fist.',
     image: STONE_TOMB_IMAGE,
     // Not `Entombed`: that tag means "usable in walls", and Stone Tomb must not be cast from inside rock.
     resourceCost: { resourceId: 'rock', amount: STONE_TOMB_ROCK_COST },
@@ -412,11 +413,13 @@ export const StoneTomb: AbilityStatic = defineAbility({
         const walled = tombIsWall(gameState as AbilityEngineContext | undefined, undefined);
         if (walled) {
             return [
-                `A {${STONE_WALL_LENGTH}x1} wall of stone rises across your front, dealing {${STONE_TOMB_STAGE1_DAMAGE}} damage on the stone and {${STONE_TOMB_STAGE2_DAMAGE}} on the gravel around it`,
+                `Raise a {${STONE_WALL_LENGTH}x1} stone wall, dealing {${STONE_TOMB_STAGE1_DAMAGE}} damage on it and {${STONE_TOMB_STAGE2_DAMAGE}} around it`,
+                `{Knockback ${STONE_TOMB_KNOCKBACK_TIER}}`,
             ];
         }
         return [
-            `Stones erupt out of the ground, dealing {${STONE_TOMB_STAGE1_DAMAGE}} damage to enemies in the centre, and {${STONE_TOMB_STAGE2_DAMAGE}} to enemies farther away`,
+            `Raise stone, dealing {${STONE_TOMB_STAGE1_DAMAGE}} damage in the centre and {${STONE_TOMB_STAGE2_DAMAGE}} around it`,
+            `{Knockback ${STONE_TOMB_KNOCKBACK_TIER}}`,
         ];
     },
 

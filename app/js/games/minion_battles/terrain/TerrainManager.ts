@@ -564,6 +564,21 @@ export class TerrainManager {
         return true;
     }
 
+    /**
+     * Turn a passable floor tile into `terrainType` (e.g. Gather Stone scraping gravel down to dirt).
+     * Impassable tiles (rock, walls) are left alone; use the rock methods for those. Returns true
+     * when the tile changed.
+     */
+    convertFloorTile(col: number, row: number, terrainType: TerrainType): boolean {
+        if (!this.terrainLayers) return false;
+        if (!this.isInBounds(col, row)) return false;
+        const current = this.getEffectiveTerrainType(col, row);
+        if (current === terrainType || !TERRAIN_PROPERTIES[current].passable) return false;
+        this.writeFloorTile(col, row, { terrainType });
+        this.notifyNavChanged(col, row);
+        return true;
+    }
+
     // -------------------------------------------------------------------------
     // Water draining — floor tile layer
     // -------------------------------------------------------------------------

@@ -16,9 +16,9 @@ export enum UnitTag {
     Invincible = 'invincible',
     /** Boss is enraged — triggers alternate ability set and increased aggression. */
     Enraged = 'enraged',
-    /** Stationary structure (e.g. a lanternite_nest or swarm_nest) — AI targeting plus
+    /** Stationary structure (e.g. a lanternite_nest, swarm_nest or Garden Heart node) — AI targeting plus
      *  CrowdSpacing anchor (occupies space, never displaced). Immune to knockback and
-     *  other forced movement. */
+     *  other forced movement, and to stuns and every other hard CC (see {@link isImmuneToHardCc}). */
     Structure = 'structure',
     /**
      * Heavy / boss-scale unit that occupies CrowdSpacing space but is never displaced by it.
@@ -91,6 +91,15 @@ export function isImmuneToForcedMovement(unit: Unit): boolean {
 /** Units that ignore all crowd control ({@link UnitTag.CcImmune}); checked at the top of every shared CC gate. */
 export function isCcImmune(unit: Unit): boolean {
     return hasUnitTag(unit, UnitTag.CcImmune);
+}
+
+/**
+ * Units no hard CC (stun, stagger, grab, lift) can land on: {@link UnitTag.CcImmune} units and structures.
+ * Checked at the top of the shared hard-CC gate, so no armour is spent and `ExposedBuff` never applies.
+ * Unlike `CcImmune`, a structure can still be interrupted by a plain CC interrupt.
+ */
+export function isImmuneToHardCc(unit: Unit): boolean {
+    return isCcImmune(unit) || hasUnitTag(unit, UnitTag.Structure);
 }
 
 /** Units that never take bleed stacks ({@link UnitTag.BleedImmune}). */

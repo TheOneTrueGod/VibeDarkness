@@ -6,7 +6,9 @@ import type { SerializedSpecialTile } from '../types';
 import type { Unit } from '../units/Unit';
 import { isTileDefendPoint, type SpecialTile } from '../specialTiles/SpecialTile';
 import { CELL_SIZE, TerrainGrid } from '../../terrain/TerrainGrid';
+import { ROUND_DURATION } from '../gameConstants';
 import {
+    CORRUPTED_CRYSTAL_TILE_DEFAULTS,
     WALL_CRYSTAL_LIGHT_AMOUNT,
     WALL_CRYSTAL_LIGHT_RADIUS,
     WALL_CRYSTAL_TILE_DEFAULTS,
@@ -14,20 +16,20 @@ import {
 
 const DT = 0.05;
 
-function setup() {
+function setup(defaults: { defId: string; emitsLight?: SpecialTile['emitsLight'] } = WALL_CRYSTAL_TILE_DEFAULTS) {
     const eventBus = new EventBus();
     const ctx = { terrainManager: { grid: new TerrainGrid(20, 20) }, eventBus } as unknown as EngineContext;
     const mgr = new SpecialTileManager(ctx);
     const activated: SpecialTileActivatedEvent[] = [];
     eventBus.on('special_tile_activated', (e) => activated.push(e));
     const tile: SpecialTile = {
-        id: 'special_WallCrystal_10_10',
-        defId: WALL_CRYSTAL_TILE_DEFAULTS.defId,
+        id: `special_${defaults.defId}_10_10`,
+        defId: defaults.defId,
         col: 10,
         row: 10,
         hp: 1,
         maxHp: 1,
-        emitsLight: { ...WALL_CRYSTAL_TILE_DEFAULTS.emitsLight! },
+        ...(defaults.emitsLight ? { emitsLight: { ...defaults.emitsLight } } : {}),
     };
     mgr.addSpecialTile(tile);
     return { mgr, tile, activated };
@@ -105,5 +107,27 @@ describe('special tile proximity activation (wall crystal)', () => {
         expect(JSON.parse(JSON.stringify(restored.toJSON()))).toEqual(json);
         expect(restored.specialTiles[0]!.dormant).toBe(true);
         expect(restored.specialTiles[0]!.activationProgress).toBeCloseTo(tile.activationProgress!, 9);
+    });
+});
+
+describe('proximity activation (corrupted crystal)', () => {
+    it('purifies after one round with a hero within 2 tiles, and gives no light before or after', () => {
+        const { mgr, tile, activated } = setup(CORRUPTED_CRYSTAL_TILE_DEFAULTS);
+        expect(tile.dormant).toBe(true);
+        runFor(mgr, [unitAt(12, 10)], ROUND_DURATION - 0.5);
+        expect(tile.dormant).toBe(true);
+        runFor(mgr, [unitAt(12, 10)], 0.55);
+        expect(tile.dormant).toBe(false);
+        expect(activated).toEqual([{ tileId: tile.id, defId: 'CorruptedCrystal', col: 10, row: 10 }]);
+        expect(mgr.buildLightSourcesFromSpecialTiles()).toEqual([]);
+    });
+
+    it('keeps its progress when the hero steps away, and finishes from there', () => {
+        const { mgr, tile } = setup(CORRUPTED_CRYSTAL_TILE_DEFAULTS);
+        runFor(mgr, [unitAt(10, 11)], ROUND_DURATION / 2);
+        runFor(mgr, [], ROUND_DURATION * 3);
+        expect(tile.activationProgress).toBeCloseTo(0.5, 5);
+        runFor(mgr, [unitAt(10, 11)], ROUND_DURATION / 2 + 0.05);
+        expect(tile.dormant).toBe(false);
     });
 });

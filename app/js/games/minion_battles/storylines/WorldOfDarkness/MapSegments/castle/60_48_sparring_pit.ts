@@ -4,7 +4,8 @@
  * South-east quarter of the training ring: a round dirt sparring pit with a gravel rim and four
  * corner posts. 4-wide door east to the courtyard (61_48), the training ring's only way in;
  * 2-wide door south to the west guardhouse (60_49).
- * No light spots unless listed in the POIs: the castle is meant to be dark.
+ * No light spots unless listed in the POIs: the castle is meant to be dark. The pit's `crystal` POIs are
+ * lit only by missions that place them (The Training Grounds).
  * Generated with terrain/mapTools-style painting on one castle-wide canvas, so seams always line up.
  */
 
@@ -49,6 +50,13 @@ export const SEGMENT_60_48_SPARRING_PIT: CastleSegment = {
     pointsOfInterest: [
         // Middle of the pit.
         { id: '60_48_pit', label: 'Sparring Pit', col: 10, row: 10, type: 'patrol_point' },
+        // Crystal lights over the pit: one at its centre and one at each corner of the gravel rim, so the
+        // whole pit is lit (The Training Grounds places them, lit; see `SPARRING_PIT_CRYSTAL_POI_IDS`).
+        { id: '60_48_pit_crystal_centre', label: 'Pit Crystal (centre)', col: 9, row: 8, type: 'crystal' },
+        { id: '60_48_pit_crystal_northwest', label: 'Pit Crystal (north-west)', col: 4, row: 6, type: 'crystal' },
+        { id: '60_48_pit_crystal_northeast', label: 'Pit Crystal (north-east)', col: 15, row: 6, type: 'crystal' },
+        { id: '60_48_pit_crystal_southwest', label: 'Pit Crystal (south-west)', col: 4, row: 13, type: 'crystal' },
+        { id: '60_48_pit_crystal_southeast', label: 'Pit Crystal (south-east)', col: 15, row: 13, type: 'crystal' },
         // Grass north-west of the pit.
         { id: '60_48_pit_northwest', label: 'North-west of the Pit', col: 2, row: 3, type: 'enemySpawn' },
         // Grass south-east of the pit.

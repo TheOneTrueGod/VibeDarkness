@@ -1,0 +1,35 @@
+/**
+ * Map doodads: small pictures that give an area flavour (a kennel cage, a cart, a pile of crates).
+ * Pure decoration: they never block movement, light, vision or targeting.
+ *
+ * A doodad covers `cols` x `rows` cells from its top-left cell. When it is tied to its tiles
+ * (`tiedToTerrain`, the def's default or the placement's override) it records the terrain under
+ * every covered cell when placed, and is removed for good once any of those cells changes (e.g. the
+ * brick under a kennel cage is broken). See `DoodadManager`.
+ */
+
+import { KENNEL_CAGE_SVG } from './kennelCageSvg';
+
+export interface DoodadDef {
+    id: string;
+    /** SVG image URL (data URL or file URL), drawn stretched over the doodad's cells. */
+    image: string;
+    /** Cells covered (and, when tied, watched), from the placement's top-left cell. */
+    cols: number;
+    rows: number;
+    /** Default for placements: removed once the terrain under any covered cell changes. */
+    tiedToTerrain: boolean;
+}
+
+function svgDataUrl(svg: string): string {
+    return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
+}
+
+export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
+    /** An iron cage on a brick floor; sits on a 2x2 Brick kennel hut and goes when the hut breaks. */
+    KennelCage: { id: 'KennelCage', image: svgDataUrl(KENNEL_CAGE_SVG), cols: 2, rows: 2, tiedToTerrain: true },
+};
+
+export function getDoodadDef(id: string): DoodadDef | undefined {
+    return DOODAD_DEFS[id];
+}

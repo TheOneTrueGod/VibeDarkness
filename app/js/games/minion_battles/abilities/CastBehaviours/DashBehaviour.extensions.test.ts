@@ -98,4 +98,27 @@ describe('DashBehaviour extensions', () => {
         expect(hit.filter((d) => d === 0)).toHaveLength(1);
         expect(e3.maxHp - e3.hp).toBe(0);
     });
+
+    it('addHitbox forwardOffset reaches ahead of the caster along the dash, not behind it', () => {
+        const dashTo: ResolvedTarget = { type: 'pixel', position: { x: 30, y: 20 } };
+        const hitbox = { shape: 'circle', range: 'caster' } as const;
+        const setup = () => {
+            const caster = makeUnit('c', 20, 20, 'player');
+            const reach = caster.radius * 2 + 5; // 5px past touch range at the dash end (x = 30), inside the 10px reach
+            const ahead = makeUnit('ahead', 30 + reach, 20, 'enemy');
+            const behind = makeUnit('behind', 30 - reach, 20, 'enemy');
+            return { caster, ahead, behind, units: [caster, ahead, behind] };
+        };
+
+        const plain = setup();
+        runDash(new DashBehaviour().withMaxDistance(10).addHitbox('caster', hitbox, { damage: 5, attackType: 'melee' }),
+            plain.caster, plain.units, dashTo);
+        expect(plain.ahead.hp).toBe(plain.ahead.maxHp);
+
+        const reaching = setup();
+        runDash(new DashBehaviour().withMaxDistance(10).addHitbox('caster', hitbox, { damage: 5, attackType: 'melee', forwardOffset: 10 }),
+            reaching.caster, reaching.units, dashTo);
+        expect(reaching.ahead.maxHp - reaching.ahead.hp).toBe(5);
+        expect(reaching.behind.hp).toBe(reaching.behind.maxHp);
+    });
 });

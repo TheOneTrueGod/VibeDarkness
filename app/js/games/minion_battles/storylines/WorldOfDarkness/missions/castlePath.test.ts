@@ -20,8 +20,7 @@ import { registerWorldOfDarknessSegments } from '../registerSegments';
 import { WorldOfDarknessStoryline } from '../WorldOfDarkness';
 import { TUTORIAL_COMBOS } from '../tutorials';
 import { castleMapPosition, sideBySideMapPositions, WOD_CH3_MIN_NODE_GAP_PX } from '../chapter3Map';
-import { SEGMENT_59_48_KENNEL_YARD } from '../MapSegments/castle/59_48_kennel_yard';
-import { SEGMENT_60_47_TRAINING_RING } from '../MapSegments/castle/60_47_training_ring';
+import { KENNEL_YARD_HUTS, SEGMENT_59_48_KENNEL_YARD } from '../MapSegments/castle/59_48_kennel_yard';
 import { SEGMENT_60_48_SPARRING_PIT } from '../MapSegments/castle/60_48_sparring_pit';
 import { SEGMENT_59_47_ARCHERY_GREEN } from '../MapSegments/castle/59_47_archery_green';
 import { SEGMENT_63_45_SUMMONING_CIRCLE } from '../MapSegments/castle/63_45_summoning_circle';
@@ -38,10 +37,12 @@ import {
     CAMPSITE_CH3_WALLS,
     CAMPSITE_CH3_WALLS_MISSION_ID,
     type CampsiteMission,
+    CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY,
+    CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS,
 } from '../questMissions/campsite';
+import { TRAINING_STATION_TIER, TRAINING_TREE_ID } from '../../../../../researchTrees/trees/training';
 import {
     CASTLE_EXIT_OBJECTIVE_ID,
-    CASTLE_REACH_RADIUS_TILES,
     castlePoi,
     castlePoiCell,
     castlePoiMapPosition,
@@ -53,8 +54,15 @@ import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRun
 import { CASTLE_CROSSROADS, CASTLE_CROSSROADS_MISSION_ID } from './014_castle_crossroads';
 import { GREAT_HALL, GREAT_HALL_MISSION_ID } from './015_great_hall';
 import { THE_KINGS_COURT, THE_KINGS_COURT_MISSION_ID } from './016_the_kings_court';
-import { TRAINING_GROUNDS, TRAINING_GROUNDS_MISSION_ID } from './017_training_grounds';
-import { KENNELS_AND_RANGE, KENNELS_AND_RANGE_MISSION_ID } from './018_kennels_and_range';
+import {
+    TRAINING_GROUNDS,
+    TRAINING_GROUNDS_CRYSTAL_CELLS,
+    TRAINING_GROUNDS_MISSION_ID,
+    TRAINING_GROUNDS_WOLF_CELLS,
+    TRAINING_GROUNDS_WOLF_STACK_SIZE,
+    TRAINING_GROUNDS_WOLF_STACKS,
+} from './017_training_grounds';
+import { KENNEL_CRYSTAL_CELLS, KENNELS_AND_RANGE, KENNELS_AND_RANGE_MISSION_ID } from './018_kennels_and_range';
 import { OVERGROWN_GARDEN, OVERGROWN_GARDEN_MISSION_ID } from './019_overgrown_garden';
 import { GARDEN_HEART, GARDEN_HEART_MISSION_ID } from './020_garden_heart';
 import { CHAPEL_WING, CHAPEL_WING_MISSION_ID } from './021_chapel_wing';
@@ -70,12 +78,10 @@ registerWorldOfDarknessSegments();
 
 type Cell = { col: number; row: number };
 
-/** Walking missions: from the entry to the exit. (The Overgrown Garden has no exit: see `019_overgrown_garden.test.ts`.) */
+/** Walking missions: from the entry to the exit. (The Overgrown Garden and The Training Grounds have no exit.) */
 const WALKS: { mission: CastleMission; script: { objectives: { reach_exit: string } } }[] = [
     { mission: CASTLE_CROSSROADS, script: chapter3Scripts.castle_crossroads },
     { mission: GREAT_HALL, script: chapter3Scripts.great_hall },
-    { mission: TRAINING_GROUNDS, script: chapter3Scripts.training_grounds },
-    { mission: KENNELS_AND_RANGE, script: chapter3Scripts.kennels_and_range },
     { mission: CHAPEL_WING, script: chapter3Scripts.chapel_wing },
     { mission: EAST_WALL_WALK, script: chapter3Scripts.east_wall_walk },
     { mission: BARRACKS_WING, script: chapter3Scripts.barracks_wing },
@@ -147,8 +153,8 @@ describe('chapter 3 castle main path', () => {
         }
         for (const mission of CASTLE_MISSIONS) {
             const composed = mission.composeMap()!;
-            expect(composed.cols, mission.missionId).toBe(mission.rooms.cols * 22);
-            expect(composed.rows, mission.missionId).toBe(mission.rooms.rows * 22);
+            expect(composed.cols, mission.missionId).toBe(mission.worldWidth / CELL_SIZE);
+            expect(composed.rows, mission.missionId).toBe(mission.worldHeight / CELL_SIZE);
             const grid = mission.createTerrain();
             expect(grid.width).toBe(composed.cols);
             expect(TERRAIN_PROPERTIES[grid.get(mission.entryCell.col, mission.entryCell.row)].passable, mission.missionId).toBe(true);
@@ -215,13 +221,38 @@ describe('chapter 3 castle main path', () => {
         ]));
     });
 
-    it('every chapter 3 castle campsite grants rank 11-12 core research', () => {
-        for (const campsite of CH3_CAMPSITES) {
+    it('every chapter 3 castle campsite but the training one grants rank 11-12 core research', () => {
+        for (const campsite of CH3_CAMPSITES.filter((c) => c !== CAMPSITE_CH3_TRAINING)) {
             const slots = campsite.postMissionStory.phrases.flatMap((p) => (p.type === 'choice' ? p.researchRewardSlots ?? [] : []));
             expect(slots.length, campsite.missionId).toBeGreaterThan(0);
             for (const slot of slots) {
                 expect(slot).toMatchObject({ tag: 'core', minTier: CAMPSITE_CH3_RESEARCH_MIN_TIER, maxTier: CAMPSITE_CH3_RESEARCH_MAX_TIER });
             }
+        }
+    });
+
+    it('the training campsite recovers 50 Hunger, then offers up to six Training upgrades to pick one from', () => {
+        const phrases = CAMPSITE_CH3_TRAINING.postMissionStory.phrases.filter((p) => p.type !== 'dialogue');
+        expect(phrases.map((p) => p.type)).toEqual(['recover_hunger_auto', 'choice']);
+        expect(phrases[0]).toEqual({ type: 'recover_hunger_auto', amount: CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY });
+        expect(CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY).toBe(50);
+        const slots = phrases[1]!.type === 'choice' ? phrases[1]!.researchRewardSlots ?? [] : [];
+        expect(slots).toHaveLength(CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS);
+        expect(CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS).toBe(6);
+        for (const slot of slots) {
+            expect(slot).toMatchObject({
+                treeId: TRAINING_TREE_ID,
+                random: true,
+                omitWhenUnavailable: true,
+                minTier: TRAINING_STATION_TIER,
+                maxTier: TRAINING_STATION_TIER,
+            });
+        }
+    });
+
+    it('the kennels, the training grounds and the training campsite are playable from the Mission Map', () => {
+        for (const mission of [KENNELS_AND_RANGE, TRAINING_GROUNDS, CAMPSITE_CH3_TRAINING]) {
+            expect(mission.disabled, mission.missionId).toBeFalsy();
         }
     });
 
@@ -244,14 +275,16 @@ describe('chapter 3 castle main path', () => {
 
         // Continue after the crossroads goes on up the main path, not to the campsite.
         expect(getNextVictoryMissionId(CASTLE_CROSSROADS_MISSION_ID, [WorldOfDarknessStoryline])).toBe(GREAT_HALL_MISSION_ID);
-        expect(getNextVictoryMissionId('the_castle_courtyard', [WorldOfDarknessStoryline])).toBe(CASTLE_CROSSROADS_MISSION_ID);
+        expect(getNextVictoryMissionId('the_castle_courtyard', [WorldOfDarknessStoryline])).toBe(KENNELS_AND_RANGE_MISSION_ID);
     });
 
-    it('the training branch is optional: Continue after the courtyard still goes to the crossroads', () => {
+    it('Continue after the courtyard goes to Kennels and Range, which goes on to the training grounds', () => {
         expect(TRAINING_GROUNDS.isSideMission).toBe(true);
-        expect(KENNELS_AND_RANGE.isSideMission).toBe(true);
+        expect(KENNELS_AND_RANGE.isSideMission).toBeFalsy();
+        expect(KENNELS_AND_RANGE.missionType).toBe('battle');
+        expect(KENNELS_AND_RANGE.mapNodeType).toBeUndefined();
         expect(getSideMissionIds('the_castle_courtyard', [WorldOfDarknessStoryline])).toEqual([]);
-        expect(getNextVictoryMissionId('the_castle_courtyard', [WorldOfDarknessStoryline])).toBe(CASTLE_CROSSROADS_MISSION_ID);
+        expect(getNextVictoryMissionId('the_castle_courtyard', [WorldOfDarknessStoryline])).toBe(KENNELS_AND_RANGE_MISSION_ID);
         expect(getNextVictoryMissionId(KENNELS_AND_RANGE_MISSION_ID, [WorldOfDarknessStoryline])).toBe(TRAINING_GROUNDS_MISSION_ID);
     });
 
@@ -274,10 +307,35 @@ describe('chapter 3 castle main path', () => {
         expect(gates).toEqual([{ fromMissionId: 'the_castle_courtyard', result: 'victory', toMissionId: KENNELS_AND_RANGE_MISSION_ID }]);
     });
 
-    it('kennels and range starts at the south door by the storerooms; the training grounds runs from the green to the west door', () => {
-        expect(KENNELS_AND_RANGE.entryCell).toEqual(castlePoiCell(KENNELS_AND_RANGE.rooms, castlePoi(SEGMENT_59_48_KENNEL_YARD, '59_48_entry_south')));
-        expect(TRAINING_GROUNDS.entryCell).toEqual(castlePoiCell(TRAINING_GROUNDS.rooms, castlePoi(SEGMENT_60_47_TRAINING_RING, '60_47_entry_west')));
-        expect(TRAINING_GROUNDS.exitCell).toEqual(castlePoiCell(TRAINING_GROUNDS.rooms, castlePoi(SEGMENT_60_48_SPARRING_PIT, '60_48_west_door')));
+    it('the kennels starts in the north-east of the kennel yard; the training grounds starts in the middle of the sparring pit', () => {
+        expect(KENNELS_AND_RANGE.entryCell).toEqual(castlePoiCell(KENNELS_AND_RANGE.rooms, castlePoi(SEGMENT_59_48_KENNEL_YARD, '59_48_entry_northeast')));
+        expect(TRAINING_GROUNDS.segmentIds).toEqual([SEGMENT_60_48_SPARRING_PIT.id]);
+        expect(TRAINING_GROUNDS.entryCell).toEqual(castlePoiCell(TRAINING_GROUNDS.rooms, castlePoi(SEGMENT_60_48_SPARRING_PIT, '60_48_pit')));
+        expect(TRAINING_GROUNDS.exitCell).toBeNull();
+    });
+
+    it('the training grounds is a lit wolf fight: lit pit crystals, waiting wolf stacks, no waves, defeat the wolves', () => {
+        const engine = initMission(TRAINING_GROUNDS);
+        const tiles = engine.state.specialTileManager.specialTiles;
+        expect(tiles.length).toBeGreaterThan(TRAINING_GROUNDS_CRYSTAL_CELLS.length);
+        for (const cell of TRAINING_GROUNDS_CRYSTAL_CELLS) {
+            const tile = tiles.find((t) => t.col === cell.col && t.row === cell.row);
+            expect(tile, `crystal at ${cell.col},${cell.row}`).toBeDefined();
+        }
+        // Every crystal starts lit.
+        expect(tiles.every((t) => !t.dormant)).toBe(true);
+
+        expect(TRAINING_GROUNDS.spawnPreset.waves).toEqual([]);
+        expect(TRAINING_GROUNDS.levelEvents.filter((e) => e.type === 'spawnWave' || e.type === 'continuousSpawn')).toEqual([]);
+        const wolves = engine.units.filter((u) => u.teamId !== 'player');
+        expect(wolves).toHaveLength(TRAINING_GROUNDS_WOLF_STACKS);
+        for (const w of wolves) expect(w.stackSize).toBe(TRAINING_GROUNDS_WOLF_STACK_SIZE);
+        // Every stack stands on the pit's dirt floor, one per cell.
+        const pit = SEGMENT_60_48_SPARRING_PIT.terrain;
+        for (const c of TRAINING_GROUNDS_WOLF_CELLS) expect(pit[c.row]![c.col], `${c.col},${c.row}`).toBe(TerrainType.Dirt);
+        expect(new Set(TRAINING_GROUNDS_WOLF_CELLS.map((c) => `${c.col},${c.row}`)).size).toBe(TRAINING_GROUNDS_WOLF_STACKS);
+        expect(TRAINING_GROUNDS.battleObjectives.map((o) => o.toComplete)).toEqual([{ type: 'eliminateAllEnemies' }]);
+        engine.destroy();
     });
 
     it('the training grounds unlocks Combos: knowledge at battle start, Flurry before it, and the Combos tutorial', () => {
@@ -312,23 +370,135 @@ describe('chapter 3 castle main path', () => {
         }
     });
 
-    it('kennels and range ends at the two campfires', () => {
-        const exit = KENNELS_AND_RANGE.exitCell!;
-        for (const id of ['59_47_campfire_west', '59_47_campfire_east']) {
-            const fire = castlePoiCell(KENNELS_AND_RANGE.rooms, castlePoi(SEGMENT_59_47_ARCHERY_GREEN, id));
-            expect(Math.max(Math.abs(fire.col - exit.col), Math.abs(fire.row - exit.row)), id).toBeLessThanOrEqual(CASTLE_REACH_RADIUS_TILES);
+    it('the kennels: a corrupted crystal at each west kennel, won by purifying them all, wolves only', () => {
+        expect(KENNELS_AND_RANGE.segmentIds).toEqual([SEGMENT_59_48_KENNEL_YARD.id]);
+        const engine = initMission(KENNELS_AND_RANGE);
+        const grid = KENNELS_AND_RANGE.createTerrain();
+        const crystals = engine.state.specialTileManager.specialTiles.filter((t) => t.defId === 'CorruptedCrystal');
+        expect(crystals.map((t) => ({ col: t.col, row: t.row }))).toEqual(KENNEL_CRYSTAL_CELLS);
+        for (const c of crystals) {
+            expect(c.dormant).toBe(true);
+            // At the foot of its kennel's run, beside the hut.
+            expect(grid.get(c.col, c.row)).toBe(TerrainType.Dirt);
+            expect(grid.get(c.col - 1, c.row)).toBe(TerrainType.Brick);
+            // No wall crystal shares the cell.
+            expect(engine.state.specialTileManager.specialTiles.filter((t) => t.col === c.col && t.row === c.row)).toHaveLength(1);
+        }
+        expect(KENNELS_AND_RANGE.battleObjectives.map((o) => o.toComplete)).toEqual([
+            { type: 'allSpecialTilesActive', defId: 'CorruptedCrystal' },
+            { type: 'eliminateAllEnemies' },
+        ]);
+        expect(engine.units.filter((u) => u.teamId !== 'player').every((u) => u.characterId === 'dark_wolf')).toBe(true);
+        engine.destroy();
+    });
+
+    it('the kennels: a cage doodad on each hut, removed when its brick changes', () => {
+        const engine = initMission(KENNELS_AND_RANGE);
+        expect(engine.doodads.map((d) => [d.defId, d.col, d.row])).toEqual(KENNEL_YARD_HUTS.map((h) => ['KennelCage', h.col, h.row]));
+        for (const d of engine.doodads) expect(new Set(d.anchors)).toEqual(new Set([TerrainType.Brick]));
+        engine.state.doodadManager.tick();
+        expect(engine.doodads).toHaveLength(KENNEL_YARD_HUTS.length);
+        // Break one brick of the first hut: only its cage goes.
+        const hut = KENNEL_YARD_HUTS[0];
+        engine.terrainManager!.grid.set(hut.col, hut.row, TerrainType.Gravel);
+        engine.state.doodadManager.tick();
+        expect(engine.doodads.map((d) => d.col * 100 + d.row)).toEqual(KENNEL_YARD_HUTS.slice(1).map((h) => h.col * 100 + h.row));
+        engine.destroy();
+    });
+
+    it('the kennels: packs of 6 wolves burst from kennels 1 and 3, then 2 and 3, onto open ground, whatever the crystals', () => {
+        const packs = KENNELS_AND_RANGE.levelEvents.filter((e) => e.type === 'spawnWave');
+        expect(packs.map((e) => e.trigger)).toEqual([{ atRound: 2 }, { atRound: 3 }]);
+        for (const e of packs) {
+            expect(e.untilObjective, 'packs always come').toBeUndefined();
+            expect(e.untilTrigger, 'packs always come').toBeUndefined();
+        }
+        const grid = KENNELS_AND_RANGE.createTerrain();
+        const runs = [1, 2, 3].map((n) => castlePoiCell(KENNELS_AND_RANGE.rooms, castlePoi(SEGMENT_59_48_KENNEL_YARD, `59_48_kennel_${n}_run`)));
+        const cellOf = (p: { x: number; y: number }) => grid.worldToGrid(p.x, p.y);
+        expect(packs.map((e) => e.extraEnemySpawns!.map((s) => cellOf(s.position)))).toEqual([
+            [runs[0], runs[2]],
+            [runs[1], runs[2]],
+        ]);
+        for (const e of packs) {
+            for (const s of e.extraEnemySpawns!) {
+                expect(s.stackSize).toBe(6);
+                expect(grid.isPassable(s.position.x, s.position.y)).toBe(true);
+            }
         }
     });
 
-    it('training nodes sit on their tiles, with the campsite between the two campfires', () => {
-        expect(TRAINING_GROUNDS.mapPosition).toEqual(castleMapPosition(60, 47.5));
+    it('the kennels: den wolves every half round, slower with each crystal purified, none once all are', () => {
+        expect(KENNELS_AND_RANGE.spawnPreset.waves).toEqual([]);
+        const waves = KENNELS_AND_RANGE.levelEvents.filter((e) => e.type === 'continuousSpawn');
+        expect(waves.map((w) => [w.trigger.intervalRounds, w.afterTrigger, w.untilTrigger, w.untilObjective])).toEqual([
+            [0.5, undefined, 'kennel_crystals_purified_1', undefined],
+            [1, 'kennel_crystals_purified_1', 'kennel_crystals_purified_2', undefined],
+            [2, 'kennel_crystals_purified_2', undefined, 'purify_crystals'],
+        ]);
+        for (const w of waves) {
+            expect(w.spawns).toEqual([
+                expect.objectContaining({
+                    characterId: 'dark_wolf',
+                    stackSize: 2,
+                    spawnBehaviour: 'closestEnemySpawnPoint',
+                    enemySpawnPointConfig: { matchesTags: ['wolf_den'], radius: 1, inDarkness: true },
+                }),
+            ]);
+        }
+        const triggers = new Map((KENNELS_AND_RANGE.triggers ?? []).map((t) => [t.id, t]));
+        for (const n of [1, 2]) {
+            expect(triggers.get(`kennel_crystals_purified_${n}`)?.conditions).toEqual([
+                { type: 'specialTilesActiveAtLeast', defId: 'CorruptedCrystal', count: n },
+            ]);
+        }
+        const dens = SEGMENT_59_48_KENNEL_YARD.pointsOfInterest.filter((p) => p.tags?.includes('wolf_den'));
+        expect(dens.map((p) => p.type)).toEqual(['enemySpawn', 'enemySpawn', 'enemySpawn']);
+        // Each den is the run of one of the three kennels without a crystal.
+        for (const [i, den] of dens.entries()) {
+            const hut = KENNEL_YARD_HUTS[3 + i]!;
+            expect({ col: den.col, row: den.row }).toEqual({ col: hut.col + 2, row: hut.row });
+        }
+    });
+
+    it('the kennels: "Defeat the wolves" appears once the crystals are purified and the last pack is out; both are needed to win', () => {
+        const defeat = KENNELS_AND_RANGE.battleObjectives.find((o) => o.id === 'defeat_wolves')!;
+        expect(defeat).toMatchObject({
+            label: chapter3Scripts.kennels_and_range.objectives.defeat_wolves,
+            revealedInitially: false,
+            toComplete: { type: 'eliminateAllEnemies' },
+        });
+        const reveal = (KENNELS_AND_RANGE.triggers ?? []).find((t) => t.id === 'kennel_last_pack_out')!;
+        expect(reveal.conditions).toEqual([
+            { type: 'objectiveCompleted', objectiveId: 'purify_crystals' },
+            { type: 'atLeastRound', round: 3 },
+        ]);
+        expect(reveal.actions).toEqual([{ type: 'revealObjectives', objectiveIds: ['defeat_wolves'] }]);
+        const victory = KENNELS_AND_RANGE.levelEvents.find((e) => e.type === 'victoryCheck');
+        expect(victory?.type === 'victoryCheck' && victory.conditions).toEqual([
+            { type: 'objectiveCompleted', objectiveId: 'purify_crystals' },
+            { type: 'objectiveCompleted', objectiveId: 'defeat_wolves' },
+        ]);
+    });
+
+    it('the kennels has Rock, Gravel and Water for the cores to draw on', () => {
+        const cells = SEGMENT_59_48_KENNEL_YARD.terrain.flat();
+        for (const t of [TerrainType.Rock, TerrainType.Gravel, TerrainType.Water, TerrainType.ShallowWater]) {
+            expect(cells, TerrainType[t]).toContain(t);
+        }
+    });
+
+    it('training nodes: the training grounds over the pit, the campsite just north of the campfires', () => {
+        // Over the middle of the sparring pit.
+        expect(TRAINING_GROUNDS.mapPosition).toEqual(castlePoiMapPosition(castlePoi(SEGMENT_60_48_SPARRING_PIT, '60_48_pit_crystal_centre')));
         expect(KENNELS_AND_RANGE.mapPosition).toEqual(castleMapPosition(59, 48));
 
+        // Between the archery green's campfires, nudged north.
         const west = castlePoiMapPosition(castlePoi(SEGMENT_59_47_ARCHERY_GREEN, '59_47_campfire_west'));
         const east = castlePoiMapPosition(castlePoi(SEGMENT_59_47_ARCHERY_GREEN, '59_47_campfire_east'));
         const camp = CAMPSITE_CH3_TRAINING.mapPosition;
         expect(camp.x).toBeCloseTo((west.x + east.x) / 2);
-        expect(camp.y).toBeCloseTo((west.y + east.y) / 2);
+        expect(camp.y).toBeLessThan((west.y + east.y) / 2);
         // Every node on the training branch is at least a node gap from the others.
         const nodes = [TRAINING_GROUNDS.mapPosition, KENNELS_AND_RANGE.mapPosition, camp];
         for (let i = 0; i < nodes.length; i++) {
@@ -350,10 +520,10 @@ describe('chapter 3 castle main path', () => {
         expect(sideBySideMapPositions({ x: 5, y: 5 }, { x: 5, y: 5 }, 40)).toEqual([{ x: -15, y: 5 }, { x: 25, y: 5 }]);
     });
 
-    it('the garden branch: courtyard -> overgrown garden -> garden heart, and Continue after the courtyard still goes to the crossroads', () => {
+    it('the garden branch: courtyard -> overgrown garden -> garden heart', () => {
         const unlockedAfter = (results: MissionResult[]) => getUnlockedMissionIds(WorldOfDarknessStoryline, results);
         expect(OVERGROWN_GARDEN.isSideMission).toBeFalsy();
-        expect(getNextVictoryMissionId('the_castle_courtyard', [WorldOfDarknessStoryline])).toBe(CASTLE_CROSSROADS_MISSION_ID);
+        expect(getNextVictoryMissionId('the_castle_courtyard', [WorldOfDarknessStoryline])).toBe(KENNELS_AND_RANGE_MISSION_ID);
         expect(getNextVictoryMissionId(OVERGROWN_GARDEN_MISSION_ID, [WorldOfDarknessStoryline])).toBe(GARDEN_HEART_MISSION_ID);
 
         let unlocked = unlockedAfter(THROUGH_COURTYARD);

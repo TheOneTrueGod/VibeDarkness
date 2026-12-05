@@ -9,6 +9,7 @@ import { ProjectileManager } from './managers/ProjectileManager';
 import { EffectManager } from './effects/EffectManager';
 import { AbilityUseTracker } from './managers/AbilityUseTracker';
 import { ResearchManager } from './managers/ResearchManager';
+import { DoodadManager } from './managers/DoodadManager';
 import { SpecialTileManager } from './managers/SpecialTileManager';
 import { LevelEventManager } from './managers/LevelEventManager';
 import { ObjectiveManager } from './managers/ObjectiveManager';
@@ -69,6 +70,8 @@ export class GameState {
     readonly abilityUseTracker: AbilityUseTracker;
     readonly researchManager: ResearchManager;
     readonly specialTileManager: SpecialTileManager;
+    /** Map doodads (flavour pictures), dropped when the tiles they are tied to change. */
+    readonly doodadManager: DoodadManager;
     readonly levelEventManager: LevelEventManager;
     readonly objectiveManager: ObjectiveManager;
     readonly lightSourceManager: LightSourceManager;
@@ -172,6 +175,7 @@ export class GameState {
         this.abilityUseTracker = new AbilityUseTracker();
         this.researchManager = new ResearchManager();
         this.specialTileManager = new SpecialTileManager(ctx);
+        this.doodadManager = new DoodadManager(ctx);
         this.levelEventManager = new LevelEventManager(ctx);
         this.objectiveManager = new ObjectiveManager(ctx);
         this.lightSourceManager = new LightSourceManager(ctx);

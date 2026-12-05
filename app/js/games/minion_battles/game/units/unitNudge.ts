@@ -58,6 +58,37 @@ export function applyNudgeToUnit(
 }
 
 /**
+ * Nudge `unit` `distance` px straight away from `origin` over `durationSeconds`, clamped to terrain
+ * (e.g. the edge of a blast). A unit standing on `origin` is nudged away from `fallbackFrom` instead.
+ * Non-interrupting, like {@link applyNudgeToUnit}. Returns true if the nudge was applied.
+ */
+export function nudgeUnitAwayFrom(
+    unit: Unit,
+    origin: { x: number; y: number },
+    distance: number,
+    durationSeconds: number,
+    engine: { gameTime: number; terrainManager?: TerrainManager | null },
+    fallbackFrom?: { x: number; y: number },
+): boolean {
+    let dx = unit.x - origin.x;
+    let dy = unit.y - origin.y;
+    if (Math.hypot(dx, dy) < 1e-6 && fallbackFrom) {
+        dx = unit.x - fallbackFrom.x;
+        dy = unit.y - fallbackFrom.y;
+    }
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-6 || distance <= 0) return false;
+    const clamped = clampNudgeVectorToTerrain(
+        unit,
+        { x: (dx / len) * distance, y: (dy / len) * distance },
+        engine.terrainManager,
+        engine.terrainManager?.grid ?? null,
+    );
+    if (Math.hypot(clamped.x, clamped.y) < 0.01) return false;
+    return applyNudgeToUnit(unit, clamped, durationSeconds, engine.gameTime);
+}
+
+/**
  * Advance nudge state: apply linear displacement over nudgeDuration with terrain clamping.
  * Does not block normal movement path following (caller should not return early after this).
  */

@@ -18,6 +18,12 @@ The building blocks every chapter 3 castle mission is made from, so a mission fi
 
 **Placed enemies (`placedEnemies`):** `{ at, template, stackSize? }[]`: enemies waiting at fixed POI cells at battle start, on top of the preset's opening enemies (moved to open ground if blocked). The Overgrown Garden uses it for the Thornbinders guarding its east cluster.
 
+**Purify objectives (`CorruptedCrystal`):** place `CORRUPTED_CRYSTAL_TILE_DEFAULTS` tiles via `specialTiles` and pair them with `allSpecialTilesActive` / `specialTilesActive`. Heroes purify one by standing within 2 tiles for a round; progress keeps when they step away (`drainPerSecond: 0`). It gives no light. Wall crystals never land on a cell a configured special tile already uses. The Kennels (`018`) is the first user.
+
+**Map doodads (`doodads`):** flavour pictures on mission-global cells (see `game/doodads/AGENTS.md`). The Kennels puts a `KennelCage` on each Brick hut.
+
+**`castle_scripted` preset:** no waves and no opening: the mission brings its own spawn events (`levelEvents`, often gated on `triggers`) and waiting enemies (`placedEnemies`). `wolfDenSpawn(count)` is a wolf stack out of the nearest dark wolf den (`enemySpawn` POIs tagged `CASTLE_WOLF_DEN_TAG`, e.g. the kennel yard's three dens; a lit den is skipped). The Kennels uses both, stepping its den waves down with `specialTilesActiveAtLeast` triggers as crystals are purified.
+
 **`castle_garden` preset:** `castle_standard`'s waves and opening, with the per-round road swarmling as a stack of `SWARMLING_STACK_SIZE` (2) instead of a lone one; wolves already come as stacks of 2. Built from `roadDarknessWave({ swarmlingStackSize })`, whose default is unchanged.
 
 Mission POIs (`entry` / `exit` / `boss` / `explore` tags, `enemySpawn`) live in the castle segments under `MapSegments/castle/`. Map positions come from `chapter3Map.ts`.

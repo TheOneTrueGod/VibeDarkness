@@ -270,21 +270,21 @@ export const WorldOfDarknessStoryline: StorylineDef = {
         { fromMissionId: 'displacer', result: 'victory', toMissionId: TRAINING_CH3_MISSION_ID },
         { fromMissionId: TRAINING_CH3_MISSION_ID, result: 'victory', toMissionId: THE_LONELY_CASTLE_MISSION_ID },
         { fromMissionId: THE_LONELY_CASTLE_MISSION_ID, result: 'victory', toMissionId: THE_CASTLE_COURTYARD_MISSION_ID },
+        // Optional training branch: the courtyard -> Kennels and Range, which forks to The Training
+        // Grounds (where Combos unlock) and a campsite on the archery green's campfires.
+        // Listed first, so Continue after the courtyard goes to Kennels and Range.
+        { fromMissionId: THE_CASTLE_COURTYARD_MISSION_ID, result: 'victory', toMissionId: KENNELS_AND_RANGE_MISSION_ID },
         // Castle main path: crossroads -> great hall -> the king (no gate on it yet).
         { fromMissionId: THE_CASTLE_COURTYARD_MISSION_ID, result: 'victory', toMissionId: CASTLE_CROSSROADS_MISSION_ID },
         { fromMissionId: CASTLE_CROSSROADS_MISSION_ID, result: 'victory', toMissionId: GREAT_HALL_MISSION_ID },
         { fromMissionId: GREAT_HALL_MISSION_ID, result: 'victory', toMissionId: THE_KINGS_COURT_MISSION_ID },
         // Listed after the great hall edge, so Continue after the crossroads goes on to the great hall.
         { fromMissionId: CASTLE_CROSSROADS_MISSION_ID, result: 'victory', toMissionId: CAMPSITE_CH3_CROSSROADS_MISSION_ID },
-        // Optional training branch: the courtyard -> Kennels and Range, which forks to The Training
-        // Grounds (where Combos unlock) and a campsite on the archery green's campfires.
-        // Listed after the crossroads edge, so Continue after the courtyard still goes to the crossroads.
-        { fromMissionId: THE_CASTLE_COURTYARD_MISSION_ID, result: 'victory', toMissionId: KENNELS_AND_RANGE_MISSION_ID },
         // Training Grounds first, so Continue after the kennels goes on into the training ring.
         { fromMissionId: KENNELS_AND_RANGE_MISSION_ID, result: 'victory', toMissionId: TRAINING_GROUNDS_MISSION_ID },
         { fromMissionId: KENNELS_AND_RANGE_MISSION_ID, result: 'victory', toMissionId: CAMPSITE_CH3_TRAINING_MISSION_ID },
         // Garden branch through the courtyard's east door, to a placeholder boss. Listed after the
-        // crossroads edge, so Continue after the courtyard still goes to the crossroads.
+        // kennels edge, so Continue after the courtyard goes to Kennels and Range.
         { fromMissionId: THE_CASTLE_COURTYARD_MISSION_ID, result: 'victory', toMissionId: OVERGROWN_GARDEN_MISSION_ID },
         { fromMissionId: OVERGROWN_GARDEN_MISSION_ID, result: 'victory', toMissionId: GARDEN_HEART_MISSION_ID },
         // Wizard tower branch east from the crossroads: chapel -> east wall walk -> tower -> magician.

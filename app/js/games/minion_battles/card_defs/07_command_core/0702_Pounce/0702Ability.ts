@@ -79,7 +79,7 @@ const pounceDash = new DashBehaviour()
                 (ctx.engine as { interruptUnitAndRefundAbilities?(u: Unit): void }).interruptUnitAndRefundAbilities?.(u),
         };
         // Hold the victim in place for the flurry (no knockback: the spirit locks on instead).
-        tryApplyHardCcStun(hitUnit, STUN_DURATION, ctx.engine.gameTime, knockbackEngine.roundNumber, ctx.engine.eventBus);
+        tryApplyHardCcStun(hitUnit, STUN_DURATION, knockbackEngine);
         startFlurry(ctx, { type: 'unit', unitId: hitUnit.id });
     })
     // A whiff still flurries, on the spot where the pounce landed.

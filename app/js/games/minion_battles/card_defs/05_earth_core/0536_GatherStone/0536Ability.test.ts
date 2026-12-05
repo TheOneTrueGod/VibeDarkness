@@ -19,7 +19,8 @@ import {
 } from '../../../../../researchTrees/trees/earth';
 import {
     GATHER_STONE_ROCK_RESOURCE_PER_TILE,
-    GATHER_STONE_BRICK_TILE_WORTH,
+    GATHER_STONE_BRICK_ROCK_RESOURCE,
+    GATHER_STONE_GRAVEL_ROCK_RESOURCE,
     GATHER_STONE_RUBBLE_DAMAGE,
 } from '../earthCoreConstants';
 import { ensureAbilityRuntimeState } from '../../../abilities/abilityUses';
@@ -90,6 +91,10 @@ function makeEngine(opts: {
             canSourceAffectRockAt: (col: number, row: number) =>
                 col >= 0 && row >= 0 && col < width && row < height && types.get(`${col},${row}`) === TerrainType.Rock,
             destroyRock,
+            convertFloorTile: (col: number, row: number, type: TerrainType) => {
+                types.set(`${col},${row}`, type);
+                return true;
+            },
             getRockHealth: (col: number, row: number) =>
                 types.get(`${col},${row}`) === TerrainType.Rock ? (health.get(`${col},${row}`) ?? STONE_HEALTH) : 0,
             getRockMaxHealth: () => STONE_HEALTH,
@@ -259,7 +264,7 @@ describe('Gather Stone (0536) cast behaviours', () => {
         expect(chips.every((e) => (e.effectData as { targetUnitId?: string }).targetUnitId === caster.id)).toBe(true);
     });
 
-    it('leaves brick standing, even with brick access, and banks a quarter tile of rock for each', () => {
+    it('leaves brick standing, even with brick access, and banks its own rock amount for each', () => {
         const caster = makeUnit({ id: 'caster', teamId: 'player', col: 5, row: 5 });
         caster.attachResource(new Rock(), new EventBus());
         const { engine, terrain } = makeEngine({
@@ -276,9 +281,26 @@ describe('Gather Stone (0536) cast behaviours', () => {
         expect(terrain.destroyRock).toHaveBeenCalledWith(5, 4, caster.id);
         expect(terrain.types.get('4,5')).toBe(TerrainType.Brick);
         expect(terrain.types.get('6,5')).toBe(TerrainType.Brick);
-        // One rock tile plus two bricks at a quarter tile each: 1.5 tiles' worth.
+        // One rock tile plus two bricks.
         expect(caster.getResource('rock')!.current)
-            .toBeCloseTo((1 + 2 * GATHER_STONE_BRICK_TILE_WORTH) * GATHER_STONE_ROCK_RESOURCE_PER_TILE);
+            .toBeCloseTo(GATHER_STONE_ROCK_RESOURCE_PER_TILE + 2 * GATHER_STONE_BRICK_ROCK_RESOURCE);
+    });
+
+    it('gathers gravel for its own rock amount and scrapes it down to dirt', () => {
+        const caster = makeUnit({ id: 'caster', teamId: 'player', col: 5, row: 5 });
+        caster.attachResource(new Rock(), new EventBus());
+        const { engine, terrain } = makeEngine({
+            terrain: { '4,5': TerrainType.Gravel, '6,5': TerrainType.Gravel, '5,4': TerrainType.Rock },
+        });
+
+        gather(engine, caster, pixelTarget(5, 5));
+
+        expect(terrain.types.get('4,5')).toBe(TerrainType.Dirt);
+        expect(terrain.types.get('6,5')).toBe(TerrainType.Dirt);
+        // The rock it broke this cast is left as gravel, not gathered again.
+        expect(terrain.types.get('5,4')).toBe(TerrainType.Gravel);
+        expect(caster.getResource('rock')!.current)
+            .toBeCloseTo(GATHER_STONE_ROCK_RESOURCE_PER_TILE + 2 * GATHER_STONE_GRAVEL_ROCK_RESOURCE);
     });
 
     it('banks rock from a patch of only brick', () => {
@@ -290,7 +312,7 @@ describe('Gather Stone (0536) cast behaviours', () => {
 
         expect(terrain.destroyRock).not.toHaveBeenCalled();
         expect(caster.getResource('rock')!.current)
-            .toBeCloseTo(GATHER_STONE_BRICK_TILE_WORTH * GATHER_STONE_ROCK_RESOURCE_PER_TILE);
+            .toBeCloseTo(GATHER_STONE_BRICK_ROCK_RESOURCE);
     });
 
     it('skips out-of-bounds cells so edge-of-map voids do not grant rock', () => {

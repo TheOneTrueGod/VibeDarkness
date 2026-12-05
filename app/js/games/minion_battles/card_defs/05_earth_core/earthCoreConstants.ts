@@ -57,8 +57,11 @@ export const DIGGING_CLAWS_THROW_USES_PER_TILE = 1;
 /** Rock resource granted per rock tile's full durability Gather Stone removes (a half-cracked tile counts half). */
 export const GATHER_STONE_ROCK_RESOURCE_PER_TILE = 0.5;
 
-/** Tiles' worth of rock Gather Stone credits for each Brick tile in its patch (the brick itself is left unharmed). */
-export const GATHER_STONE_BRICK_TILE_WORTH = 0.25;
+/** Rock resource Gather Stone banks for each Brick tile in its patch (the brick itself is left unharmed). */
+export const GATHER_STONE_BRICK_ROCK_RESOURCE = 0.25;
+
+/** Rock resource Gather Stone banks for each Gravel tile in its patch (the gravel is scraped down to Dirt). */
+export const GATHER_STONE_GRAVEL_ROCK_RESOURCE = 0.5;
 
 /** Gather Stone restores one use of each rock throw for every this many rock tiles it breaks in a cast. */
 export const GATHER_STONE_TILES_PER_THROW_REFUND = 2;
@@ -221,6 +224,12 @@ export const ROCK_SLIDE_PROJECTILE_RADIUS = 18;
 
 /** Rock resource spent per Rock Slide cast. */
 export const ROCK_SLIDE_ROCK_COST = 1;
+
+/** Impact Wall: damage per rock hit (each of the three rocks; lower than a single slide's ROCK_SLIDE_DAMAGE). */
+export const ROCK_SLIDE_WALL_DAMAGE = 10;
+
+/** Impact Wall: extra Rock Slide uses per round (max uses, and uses recovered each round). */
+export const ROCK_SLIDE_WALL_EXTRA_USES = 1;
 
 /** Impact Wall: extra rock, so an Impact Wall cast costs 2 rock in all. */
 export const ROCK_SLIDE_WALL_ROCK_COST_FLAT = 2 - ROCK_SLIDE_ROCK_COST;

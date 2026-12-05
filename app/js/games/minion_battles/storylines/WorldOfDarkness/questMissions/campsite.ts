@@ -1,6 +1,10 @@
 /**
  * Campsite — special story node. Skips battle, recovers Hunger, and offers up to six random free
  * core research picks. Weapon and stat research is not offered here.
+ *
+ * A rest-only campsite (`researchSlots: []`) skips the research choice and only recovers Hunger
+ * (`options.hungerRecovery`). Slots can come from one tree instead of the core picks
+ * (`randomTreeResearchSlots`), e.g. the chapter 3 training campsite's Training upgrades.
  */
 
 import { BaseMissionDef } from '../../BaseMissionDef';
@@ -12,7 +16,7 @@ import {
     WOD_CH2_MAP_Y_ROW0,
     WOD_CH2_MAP_Y_ROW1,
 } from '../chapter2Map';
-import { castleMapPosition } from '../chapter3Map';
+import { castleMapPosition, WOD_CH3_TILE_PX } from '../chapter3Map';
 import { SEGMENT_59_47_ARCHERY_GREEN } from '../MapSegments/castle/59_47_archery_green';
 import { castlePoi, castlePoiMapPosition } from '../missions/castle/castleMission';
 import { STORY_BACKGROUNDS } from '../../../assets/story';
@@ -27,6 +31,11 @@ import {
     CAMPSITE_RESEARCH_SLOTS,
     chapter2Scripts,
 } from '../../../../../storylines/worldOfDarkness/chapter2.script';
+import {
+    restCampsiteDescription,
+    trainingCampsiteDescription,
+} from '../../../../../storylines/worldOfDarkness/chapter3.script';
+import { TRAINING_STATION_TIER, TRAINING_TREE_ID } from '../../../../../researchTrees/trees/training';
 import type { PostMissionStoryDef, ResearchRewardSlot } from '../../storyTypes';
 import { MISSION_MAP_DISABLED } from '../../types';
 
@@ -48,7 +57,7 @@ export const CAMPSITE_2_MISSION_ID = 'campsite_2';
 /** Chapter 3 campsite on the 61_47 crossroads, after The Crossroads. */
 export const CAMPSITE_CH3_CROSSROADS_MISSION_ID = 'campsite_ch3_crossroads';
 /**
- * Chapter 3 training-ring campsite on the 59_47 campfires, after Kennels and Range. The id keeps its
+ * Chapter 3 training campsite by the 59_47 campfires, after The Kennels. The id keeps its
  * old `_a` suffix (there used to be two) so saved results still match.
  */
 export const CAMPSITE_CH3_TRAINING_MISSION_ID = 'campsite_ch3_training_a';
@@ -70,12 +79,37 @@ function campsiteResearchSlots(minTier: number, maxTier: number): ResearchReward
     }));
 }
 
+/** `offers` random slots from one research tree, ranks `minTier`–`maxTier`; a slot with nothing left is dropped. */
+export function randomTreeResearchSlots(treeId: string, offers: number, minTier: number, maxTier: number): ResearchRewardSlot[] {
+    return Array.from({ length: offers }, () => ({
+        treeId,
+        random: true,
+        omitWhenUnavailable: true,
+        minTier,
+        maxTier,
+    }));
+}
+
 function createTerrain(): TerrainGrid {
     return TerrainGrid.createTerrainFromArray(1, 1, CELL_SIZE, [[TerrainType.Grass]], TerrainType.Grass);
 }
 
-/** Order matters: recovery is applied before the research pick, in story order. */
-function buildPostMissionStory(researchRewardSlots: ResearchRewardSlot[]): PostMissionStoryDef {
+/**
+ * Order matters: recovery is applied before the research pick, in story order. With no research
+ * slots the choice is left out and the campsite only recovers Hunger.
+ */
+function buildPostMissionStory(researchRewardSlots: ResearchRewardSlot[], hungerRecovery: number): PostMissionStoryDef {
+    const researchChoice: PostMissionStoryDef['phrases'] = researchRewardSlots.length
+        ? [
+              {
+                  type: 'choice',
+                  choiceId: CAMPSITE_CHOICE_ID,
+                  backgroundImage: STORY_BACKGROUNDS.campfire,
+                  options: [],
+                  researchRewardSlots,
+              },
+          ]
+        : [];
     return {
         phrases: [
             {
@@ -85,14 +119,8 @@ function buildPostMissionStory(researchRewardSlots: ResearchRewardSlot[]): PostM
                 portraitSide: 'left',
                 backgroundImage: STORY_BACKGROUNDS.campfire,
             },
-            { type: 'recover_hunger_auto', amount: CAMPSITE_HUNGER_RECOVERY },
-            {
-                type: 'choice',
-                choiceId: CAMPSITE_CHOICE_ID,
-                backgroundImage: STORY_BACKGROUNDS.campfire,
-                options: [],
-                researchRewardSlots,
-            },
+            { type: 'recover_hunger_auto', amount: hungerRecovery },
+            ...researchChoice,
         ],
     };
 }
@@ -105,24 +133,29 @@ export class CampsiteMission extends BaseMissionDef {
 
     /**
      * Each campsite needs its own `missionId` so their results never collide. `researchSlots`
-     * sets which ranks it grants (default: the chapter 2 rank 11 slots). `options.disabled` hides
-     * an unfinished campsite from non-admins on the Mission Map.
+     * sets which ranks it grants (default: the chapter 2 rank 11 slots; `[]` for a rest-only campsite).
+     * `options.hungerRecovery` is the Hunger recovered (default `CAMPSITE_HUNGER_RECOVERY`).
+     * `options.description` replaces the default copy (needed when the slots are not the core picks).
+     * `options.disabled` hides an unfinished campsite from non-admins on the Mission Map.
      */
     constructor(
         missionId: string,
         mapPosition: { x: number; y: number },
         researchSlots: ResearchRewardSlot[] = CAMPSITE_RESEARCH_SLOTS,
-        options: { disabled?: boolean } = {},
+        options: { disabled?: boolean; hungerRecovery?: number; description?: string } = {},
     ) {
         super();
+        const hungerRecovery = options.hungerRecovery ?? CAMPSITE_HUNGER_RECOVERY;
         this.missionId = missionId;
         this.mapPosition = mapPosition;
-        this.postMissionStory = buildPostMissionStory(researchSlots);
+        this.postMissionStory = buildPostMissionStory(researchSlots, hungerRecovery);
+        this.description =
+            options.description ?? (researchSlots.length ? CAMPSITE_SCRIPT.description : restCampsiteDescription(hungerRecovery));
         this.disabled = options.disabled;
     }
 
     missionType = 'campsite' as const;
-    description = CAMPSITE_SCRIPT.description;
+    description: string;
     campaignId = 'world_of_darkness';
     name = CAMPSITE_SCRIPT.name;
     worldWidth = CELL_SIZE;
@@ -166,15 +199,28 @@ export const CAMPSITE_CH3_CROSSROADS = new CampsiteMission(
     { disabled: MISSION_MAP_DISABLED },
 );
 
-/** Midway between the archery green's two campfire POIs (59_47), after Kennels and Range. */
+/** Hunger (food) the training campsite recovers. */
+export const CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY = 50;
+/** Training upgrades (Training tree, Training station rank) offered at the training campsite; the player picks one. */
+export const CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS = 6;
+/** How far north of the campfires (tiles) the training campsite's node sits, to clear the kennels' node. */
+const CAMPSITE_CH3_TRAINING_NORTH_SHIFT_TILES = 0.25;
+
+/** Between the archery green's two campfire POIs (59_47), nudged north; after The Kennels. Hunger and one Training upgrade. */
 const TRAINING_WEST_FIRE = castlePoiMapPosition(castlePoi(SEGMENT_59_47_ARCHERY_GREEN, '59_47_campfire_west'));
 const TRAINING_EAST_FIRE = castlePoiMapPosition(castlePoi(SEGMENT_59_47_ARCHERY_GREEN, '59_47_campfire_east'));
 
 export const CAMPSITE_CH3_TRAINING = new CampsiteMission(
     CAMPSITE_CH3_TRAINING_MISSION_ID,
-    { x: (TRAINING_WEST_FIRE.x + TRAINING_EAST_FIRE.x) / 2, y: (TRAINING_WEST_FIRE.y + TRAINING_EAST_FIRE.y) / 2 },
-    campsiteResearchSlots(CAMPSITE_CH3_RESEARCH_MIN_TIER, CAMPSITE_CH3_RESEARCH_MAX_TIER),
-    { disabled: MISSION_MAP_DISABLED },
+    {
+        x: (TRAINING_WEST_FIRE.x + TRAINING_EAST_FIRE.x) / 2,
+        y: (TRAINING_WEST_FIRE.y + TRAINING_EAST_FIRE.y) / 2 - CAMPSITE_CH3_TRAINING_NORTH_SHIFT_TILES * WOD_CH3_TILE_PX,
+    },
+    randomTreeResearchSlots(TRAINING_TREE_ID, CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS, TRAINING_STATION_TIER, TRAINING_STATION_TIER),
+    {
+        hungerRecovery: CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY,
+        description: trainingCampsiteDescription(CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY),
+    },
 );
 
 /**

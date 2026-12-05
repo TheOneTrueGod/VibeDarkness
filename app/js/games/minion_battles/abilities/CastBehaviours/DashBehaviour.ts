@@ -22,6 +22,8 @@
  *  - withTravelFullDistance(): travels the full max distance along the aim, even when the aim
  *    point is closer. A pick with no direction stays put. Terrain can still stop the dash short.
  *  - addHitbox(..., { maxTargets }): cap on the distinct units one dash may hit.
+ *  - addHitbox(..., { forwardOffset }): push the hitbox centre ahead of the caster along the dash, so
+ *    the dash connects before the bodies meet (Digging Claws striking a charger before it lands).
  *  - withOnEndWithoutHit(cb): called once when the window ends and the hitbox hit nothing (a whiff),
  *    so an ability can follow up where the dash landed (Pounce's Spirit Flurry).
  */
@@ -52,6 +54,8 @@ interface DashHitboxConfig {
     filter: 'enemy' | 'ally' | 'any';
     /** Cap on distinct units hit across the whole dash; null = unlimited. */
     maxTargets: number | null;
+    /** Pixels the hitbox centre sits ahead of the caster, along the dash direction. */
+    forwardOffset: number;
 }
 
 interface DashPayload {
@@ -251,6 +255,8 @@ export class DashBehaviour implements CastBehaviour {
             filter?: 'enemy' | 'ally' | 'any';
             /** Cap on distinct units hit across the whole dash; the nearest are hit first when more touch at once. */
             maxTargets?: number;
+            /** Pixels to push the hitbox centre ahead of the caster along the dash direction (default 0). */
+            forwardOffset?: number;
         },
     ): this {
         this._hitbox = {
@@ -259,6 +265,7 @@ export class DashBehaviour implements CastBehaviour {
             attackType: attack.attackType,
             filter: attack.filter ?? 'enemy',
             maxTargets: attack.maxTargets ?? null,
+            forwardOffset: attack.forwardOffset ?? 0,
         };
         return this;
     }
@@ -376,10 +383,17 @@ export class DashBehaviour implements CastBehaviour {
     }
 
     private _processHitbox(ctx: CastBehaviourTickContext, payload: DashPayload): void {
-        const { def, damage: damageOrFn, attackType, filter, maxTargets } = this._hitbox!;
+        const { def, damage: damageOrFn, attackType, filter, maxTargets, forwardOffset } = this._hitbox!;
         const hitRadius = def.shape === 'circle'
             ? (def.range === 'caster' ? ctx.caster.radius : def.range) * (def.rangeScale ?? 1)
             : ctx.caster.radius;
+        // Hitbox centre: the caster, pushed `forwardOffset` px along the dash (start -> end).
+        let hitX = ctx.caster.x;
+        let hitY = ctx.caster.y;
+        if (forwardOffset !== 0 && payload.totalDistance > 0) {
+            hitX += ((payload.endX - payload.startX) / payload.totalDistance) * forwardOffset;
+            hitY += ((payload.endY - payload.startY) / payload.totalDistance) * forwardOffset;
+        }
 
         const candidates: Unit[] = [];
         for (const unit of ctx.engine.units) {
@@ -390,7 +404,7 @@ export class DashBehaviour implements CastBehaviour {
             if (payload.hitIds!.has(unit.id)) continue;
             if (unit.hasIFrames(ctx.engine.gameTime)) continue;
 
-            const dist = Math.hypot(unit.x - ctx.caster.x, unit.y - ctx.caster.y);
+            const dist = Math.hypot(unit.x - hitX, unit.y - hitY);
             if (dist > hitRadius + unit.radius) continue;
             candidates.push(unit);
         }
@@ -399,7 +413,7 @@ export class DashBehaviour implements CastBehaviour {
         const slotsRemaining = maxTargets !== null ? maxTargets - payload.hitIds!.size : Infinity;
         const toHit = candidates.length > slotsRemaining
             ? candidates
-                .map((unit) => ({ unit, distSq: (unit.x - ctx.caster.x) ** 2 + (unit.y - ctx.caster.y) ** 2 }))
+                .map((unit) => ({ unit, distSq: (unit.x - hitX) ** 2 + (unit.y - hitY) ** 2 }))
                 .sort((a, b) => a.distSq - b.distSq)
                 .slice(0, Math.max(0, slotsRemaining))
                 .map((entry) => entry.unit)

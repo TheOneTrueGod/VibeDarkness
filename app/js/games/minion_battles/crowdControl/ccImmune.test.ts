@@ -37,9 +37,9 @@ describe('UnitTag.CcImmune', () => {
     it('ignores stun without spending armour or gaining Exposed', () => {
         const u = makeUnit([UnitTag.CcImmune]);
         u.ccArmour.hardFloor = 1;
-        const r = tryApplyHardCcStun(u, 2, 1, 1);
+        const r = tryApplyHardCcStun(u, 2, { gameTime: 1, roundNumber: 1 });
         // A second attempt would break armour on a normal unit.
-        tryApplyHardCcStun(u, 2, 1, 1);
+        tryApplyHardCcStun(u, 2, { gameTime: 1, roundNumber: 1 });
         expect(r.outcome).toBe('absorbed');
         expect(u.ccArmour.hardConsumed).toBe(0);
         expect(u.hasBuff(EXPOSED_BUFF_TYPE)).toBe(false);
@@ -81,7 +81,7 @@ describe('UnitTag.CcImmune', () => {
 
     it('leaves a unit without the tag unchanged', () => {
         const u = makeUnit();
-        expect(tryApplyHardCcStun(u, 2, 1, 1).outcome).toBe('applied');
+        expect(tryApplyHardCcStun(u, 2, { gameTime: 1, roundNumber: 1 }).outcome).toBe('applied');
         expect(canCcInterrupt(makeUnit(), 1)).toBe(true);
         const k = makeUnit();
         expect(tryApplyKnockbackByTier(k, 3, SOURCE, 0, 0, ctx()).outcome).toBe('applied');

@@ -82,7 +82,8 @@ export type CastleSpawnPresetId =
     | 'castle_garden'
     | 'castle_explore'
     | 'castle_boss'
-    | 'castle_boss_alone';
+    | 'castle_boss_alone'
+    | 'castle_scripted';
 
 /** One repeating darkness wave: `spawns` rise every `intervalRounds` rounds. */
 export interface CastleWaveDef {
@@ -113,6 +114,24 @@ const OPENING_MIN_DISTANCE_FROM_ENTRY_TILES = 8;
 
 /** A Thornbinder rises with every third `castle_standard` round. */
 export const CASTLE_STANDARD_THORNBINDER_INTERVAL_ROUNDS = 3;
+/** Tag on the `enemySpawn` POIs `wolfDenSpawn` raises its wolves at (e.g. the kennel yard's dens). */
+export const CASTLE_WOLF_DEN_TAG = 'wolf_den';
+
+/**
+ * A wolf stack coming out of the dark den (`enemySpawn` POI tagged `CASTLE_WOLF_DEN_TAG`) nearest the party, within
+ * a tile of it. A lit den is passed over for the next nearest; with every den lit, none come.
+ */
+export function wolfDenSpawn(count: number): SpawnWaveEntry {
+    return {
+        characterId: ENEMY_DARK_WOLF.characterId,
+        name: ENEMY_DARK_WOLF.name,
+        spawnBehaviour: 'closestEnemySpawnPoint',
+        enemySpawnPointConfig: { matchesTags: [CASTLE_WOLF_DEN_TAG], radius: 1, inDarkness: true },
+        stackSize: WOLF_STACK_SIZE,
+        spawnCount: count,
+        unitAITreeId: ENEMY_DARK_WOLF.unitAITreeId,
+    };
+}
 /** `castle_explore` raises the road wave every second round. */
 export const CASTLE_EXPLORE_WAVE_INTERVAL_ROUNDS = 2;
 
@@ -148,6 +167,17 @@ export const CASTLE_SPAWN_PRESETS: Readonly<Record<CastleSpawnPresetId, CastleSp
         waves: [{ intervalRounds: CASTLE_EXPLORE_WAVE_INTERVAL_ROUNDS, spawns: roadDarknessWave() }],
         opening: [{ template: ENEMY_DARK_WOLF, stackSize: WOLF_STACK_SIZE }, { template: SLIME }],
         openingMax: 2,
+        openingMinDistanceFromEntryTiles: OPENING_MIN_DISTANCE_FROM_ENTRY_TILES,
+    },
+    /**
+     * No preset waves or opening: the mission brings its own spawn events (`levelEvents`, e.g. gated on triggers)
+     * and waiting enemies (`placedEnemies`). The Kennels uses it.
+     */
+    castle_scripted: {
+        id: 'castle_scripted',
+        waves: [],
+        opening: [],
+        openingMax: 0,
         openingMinDistanceFromEntryTiles: OPENING_MIN_DISTANCE_FROM_ENTRY_TILES,
     },
     /** No waves and no escort: the boss fight is the boss alone (the Garden Heart's plant is the fight). */

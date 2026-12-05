@@ -2,6 +2,7 @@ import { Assets, Texture } from 'pixi.js';
 import type { EffectImageKey } from '../effectImages';
 import { EFFECT_IMAGE_SOURCES } from '../effectImages';
 import { getSpecialTileDef } from '../../storylines/specialTileDefs';
+import { DOODAD_DEFS } from '../doodads/doodadDefs';
 import { UNIT_SPRITE_URLS } from '../units/unit_defs/unitSprites';
 import { getPortraitIds, PORTRAITS } from '../../character_defs/portraitLoader';
 
@@ -12,6 +13,7 @@ export class AssetRegistry {
     private campfireTexture: Texture | null = null;
     private effectTextures: Partial<Record<EffectImageKey, Texture>> = {};
     private playerPortraitTextures: Map<string, Texture> = new Map();
+    private doodadTextures: Map<string, Texture> = new Map();
 
     /** Set to true after load() completes so UnitRenderer can sync deferred character sprites. */
     pendingUnitSync: boolean = false;
@@ -26,6 +28,10 @@ export class AssetRegistry {
 
     getEffectTexture(key: EffectImageKey): Texture | null {
         return this.effectTextures[key] ?? null;
+    }
+
+    getDoodadTexture(defId: string): Texture | null {
+        return this.doodadTextures.get(defId) ?? null;
     }
 
     getCampfireTexture(): Texture | null {
@@ -48,6 +54,10 @@ export class AssetRegistry {
         const campfireDef = getSpecialTileDef('Campfire');
         if (campfireDef?.image) {
             await loadOne('Campfire tile', campfireDef.image, (t) => { this.campfireTexture = t; });
+        }
+
+        for (const def of Object.values(DOODAD_DEFS)) {
+            await loadOne(`${def.id} doodad`, def.image, (t) => { this.doodadTextures.set(def.id, t); });
         }
 
         for (const [key, src] of Object.entries(EFFECT_IMAGE_SOURCES) as [EffectImageKey, string][]) {
@@ -77,5 +87,6 @@ export class AssetRegistry {
         this.campfireTexture = null;
         this.effectTextures = {};
         this.playerPortraitTextures.clear();
+        this.doodadTextures.clear();
     }
 }

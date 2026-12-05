@@ -80,8 +80,7 @@ export function tickStandingTerrainDamage(unit: Unit, dt: number, engine: Standi
         unit.takeDamage(getStandingDamageAmount(standing, effect), effect.ownerUnitId ?? null, engine.eventBus);
         if (!unit.isAlive()) return;
         if (standing.stunSec !== undefined && standing.stunSec > 0) {
-            const stun = tryApplyHardCcStun(unit, standing.stunSec, engine.gameTime, engine.roundNumber, engine.eventBus);
-            if (stun.outcome === 'applied') engine.interruptUnitAndRefundAbilities?.(unit);
+            tryApplyHardCcStun(unit, standing.stunSec, engine);
         }
     }
 }
