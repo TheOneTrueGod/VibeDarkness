@@ -18,7 +18,6 @@ import {
     GRAVITY_LOCUS_GRAVITY_COST,
     GRAVITY_LOCUS_PREFIRE_TIME,
     GRAVITY_LOCUS_PULSE_INTERVAL,
-    GRAVITY_LOCUS_REPULSE_DURATION_MULT,
     GRAVITY_LOCUS_REPULSE_EXPLOSION_DAMAGE,
     GRAVITY_LOCUS_REPULSE_KNOCKBACK_TIER,
 } from '../gravityConstants';
@@ -216,10 +215,9 @@ describe('GravityLocusAbility', () => {
         expect(enemy.x).toBeLessThan(CELL_SIZE * 5);
     });
 
-    it('Repulse: shortens the field and detonates on expiry, damaging and knocking back enemies inside', () => {
+    it('Repulse: keeps the full field duration and detonates on expiry, damaging and knocking back enemies inside', () => {
         const caster = makeCaster(100);
         caster.abilityModifiers[CARD_ID] = {
-            durationMult: GRAVITY_LOCUS_REPULSE_DURATION_MULT,
             explosionDamageFlat: GRAVITY_LOCUS_REPULSE_EXPLOSION_DAMAGE,
             knockbackTier: GRAVITY_LOCUS_REPULSE_KNOCKBACK_TIER,
             addTags: ['GravityRepulse'],
@@ -235,14 +233,14 @@ describe('GravityLocusAbility', () => {
             GRAVITY_ABILITY_MODE_PULL,
         );
 
-        const shortenedDuration = GRAVITY_LOCUS_FIELD_DURATION * GRAVITY_LOCUS_REPULSE_DURATION_MULT;
+        const fieldDuration = GRAVITY_LOCUS_FIELD_DURATION;
         const startHp = enemy.hp;
 
-        // Just before the shortened field ends: pulled in, not yet detonated (field damage only).
+        // Just before the field ends: pulled in, not yet detonated (field damage only).
         advanceSimulation(
             [caster, enemy],
             engine,
-            GRAVITY_LOCUS_PREFIRE_TIME + shortenedDuration - 0.05,
+            GRAVITY_LOCUS_PREFIRE_TIME + fieldDuration - 0.05,
             [caster],
         );
         expect(startHp - enemy.hp).toBeLessThanOrEqual(GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE);

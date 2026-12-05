@@ -124,7 +124,10 @@ export interface AbilityModifier {
     comboMax?: number;
     /** Combo with no chain limit; wins over `comboMax`. */
     comboUnlimited?: boolean;
-    /** Flat bonus added to resources this ability grants (e.g. Gather Light). */
+    /**
+     * Flat bonus added to resources this ability grants (e.g. Gather Light). `abilityEvents` `grantResource`
+     * effects add it automatically.
+     */
     resourceGainFlat?: number;
     /** Flat bonus added to this ability's primary resource cost. */
     resourceCostFlat?: number;
@@ -133,6 +136,16 @@ export interface AbilityModifier {
      * Read with `getMaxTargets` (`abilities/abilityModifierScales.ts`).
      */
     maxTargetsFlat?: number;
+    /**
+     * Flat bonus to the shield value the ability grants (a Constant Shield's floor). Additive merge.
+     * Read with `getShieldValue` (`abilities/abilityModifierScales.ts`).
+     */
+    shieldFlat?: number;
+    /**
+     * Extra hits a hit-limited shield from the ability absorbs before it breaks. Additive merge.
+     * Read with `getShieldMaxHits` (`abilities/abilityModifierScales.ts`).
+     */
+    shieldHitsFlat?: number;
 }
 
 /** Goes on a research node — specifies which ability to target and what to change. */

@@ -5,6 +5,9 @@
  * cone (up to COLLAPSE_MAX_TARGETS) are pulled into an arc in front of the caster, take flat damage and
  * are briefly Staggered. The cast ends COLLAPSE_FOLLOW_UP_OVERLAP before the pulled enemies land.
  *
+ * Research: `damageFlat` adds damage, `maxTargetsFlat` pulls more enemies, and `rangeMult` lengthens the cone
+ * (and the landing clamp with it).
+ *
  * Reusable pieces: `selectNearestToPointInCone` / `computeArcLandingSlots` (abilities/gatherHelpers),
  * aimed knockback with `durationOverride`, `tryApplyStagger`, and the ConeCollapse / TetherRibbon effects.
  */
@@ -18,7 +21,9 @@ import { computeArcLandingSlots, selectNearestToPointInCone } from '../../../abi
 import { drawConeSlice } from '../../../abilities/previewHelpers';
 import { getDirectionFromTo } from '../../../abilities/targetHelpers';
 import { resolveTargetToPoint } from '../../../abilities/targeting';
-import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
+import { getAbilityModifier, resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
+import { getMaxTargets } from '../../../abilities/abilityModifierScales';
+import type { AbilityModifier } from '../../../../../researchTrees/types';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import { getAbility } from '../../../abilities/AbilityRegistry';
 import { applyUnitHitPause, resolveHitImpactSeconds } from '../../../buffs/hitPause';
@@ -54,8 +59,8 @@ import {
     COLLAPSE_FLING_DURATION,
     COLLAPSE_GRAVITY_COST,
     COLLAPSE_KNOCKBACK_TIER,
-    COLLAPSE_LANDING_MAX_DISTANCE,
     COLLAPSE_LANDING_MIN_DISTANCE,
+    COLLAPSE_LANDING_SLACK,
     COLLAPSE_MAX_TARGETS,
     COLLAPSE_MAX_USES,
     COLLAPSE_PREFIRE_TIME,
@@ -86,10 +91,28 @@ const TOOLTIP_LINES = [
     '{Knockback 3}',
 ] as const;
 
-const TOOLTIP_BINDINGS: TooltipTokenBindings = {
-    MAX_TARGETS: { kind: 'plain', value: COLLAPSE_MAX_TARGETS },
-    DAMAGE: { kind: 'damage', base: COLLAPSE_DAMAGE },
-};
+type CollapseModifierHolder = { abilityModifiers?: { [abilityId: string]: Pick<AbilityModifier, 'rangeMult' | 'maxTargetsFlat'> } };
+
+function collapseModifier(caster: CollapseModifierHolder | undefined): Pick<AbilityModifier, 'rangeMult' | 'maxTargetsFlat'> | undefined {
+    return caster?.abilityModifiers?.[CARD_ID];
+}
+
+/** Cone reach after the caster's `rangeMult` research. */
+function collapseConeLength(caster: CollapseModifierHolder | undefined): number {
+    return COLLAPSE_CONE_LENGTH * (collapseModifier(caster)?.rangeMult ?? 1);
+}
+
+/** Enemies one release pulls after the caster's `maxTargetsFlat` research. */
+function collapseMaxTargets(caster: CollapseModifierHolder | undefined): number {
+    return getMaxTargets(COLLAPSE_MAX_TARGETS, collapseModifier(caster));
+}
+
+function tooltipBindings(mod: AbilityModifier): TooltipTokenBindings {
+    return {
+        MAX_TARGETS: { kind: 'plain', value: getMaxTargets(COLLAPSE_MAX_TARGETS, mod) },
+        DAMAGE: { kind: 'damage', base: COLLAPSE_DAMAGE + (mod.damageFlat ?? 0) },
+    };
+}
 
 const COLLAPSE_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <path d="M8 12 L56 28 L56 36 L8 52 Z" fill="#1e1033" stroke="#a855f7" stroke-width="2" opacity="0.85"/>
@@ -100,7 +123,15 @@ const COLLAPSE_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/200
 /** Cone targeting preview in Gravity violet (same geometry the release uses). */
 class CollapseConeHitbox extends TruncatedConeHitboxSpec {
     constructor() {
-        super(COLLAPSE_CONE_LENGTH, COLLAPSE_HALF_ARC_RAD, () => 0, COLLAPSE_MAX_TARGETS);
+        super(
+            COLLAPSE_CONE_LENGTH,
+            COLLAPSE_HALF_ARC_RAD,
+            () => 0,
+            COLLAPSE_MAX_TARGETS,
+            undefined,
+            undefined,
+            (caster) => collapseConeLength(caster),
+        );
     }
 
     override renderTargetingPreview(
@@ -123,7 +154,7 @@ class CollapseConeHitbox extends TruncatedConeHitboxSpec {
                         ((b.x - mouseWorld.x) ** 2 + (b.y - mouseWorld.y) ** 2) ||
                     (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
             )
-            .slice(0, COLLAPSE_MAX_TARGETS);
+            .slice(0, collapseMaxTargets(caster));
     }
 }
 
@@ -136,6 +167,7 @@ function spawnReleaseEffects(
     engine: EngineContext,
     caster: Unit,
     aim: { x: number; y: number },
+    length: number,
 ): void {
     const { dirX, dirY } = getDirectionFromTo(caster.x, caster.y, aim.x, aim.y);
     engine.addEffect(new Effect({
@@ -145,7 +177,7 @@ function spawnReleaseEffects(
         effectType: CONE_COLLAPSE_EFFECT_TYPE,
         effectData: {
             color: GRAVITY_VIOLET,
-            length: COLLAPSE_CONE_LENGTH,
+            length,
             widthDeg: COLLAPSE_CONE_WIDTH_DEG,
             direction: Math.atan2(dirY, dirX),
         },
@@ -207,16 +239,18 @@ function spawnArrivalEffects(engine: EngineContext, slot: { x: number; y: number
  */
 function releaseCollapse(engine: EngineContext, caster: Unit, aim: { x: number; y: number }, abilityId: string): void {
     let pulled = 0;
-    spawnReleaseEffects(engine, caster, aim);
+    const length = collapseConeLength(caster);
+    const damage = COLLAPSE_DAMAGE + (caster.abilityModifiers?.[abilityId]?.damageFlat ?? 0);
+    spawnReleaseEffects(engine, caster, aim, length);
 
     const targets = selectNearestToPointInCone({
         caster,
         units: engine.units,
         aim,
         cursor: aim,
-        length: COLLAPSE_CONE_LENGTH,
+        length,
         widthDeg: COLLAPSE_CONE_WIDTH_DEG,
-        maxTargets: COLLAPSE_MAX_TARGETS,
+        maxTargets: collapseMaxTargets(caster),
         gameTime: engine.gameTime,
     });
     if (targets.length === 0) return;
@@ -245,7 +279,7 @@ function releaseCollapse(engine: EngineContext, caster: Unit, aim: { x: number; 
             knockbackEngine,
             {
                 landingMinDistance: COLLAPSE_LANDING_MIN_DISTANCE,
-                landingMaxDistance: COLLAPSE_LANDING_MAX_DISTANCE,
+                landingMaxDistance: length + COLLAPSE_LANDING_SLACK,
                 distanceScale: 1,
                 durationOverride: COLLAPSE_FLING_DURATION,
             },
@@ -256,7 +290,7 @@ function releaseCollapse(engine: EngineContext, caster: Unit, aim: { x: number; 
         if (result.outcome === 'fully_resisted') return;
         pulled++;
 
-        target.takeDamage(COLLAPSE_DAMAGE, caster.id, engine.eventBus);
+        target.takeDamage(damage, caster.id, engine.eventBus);
         applyUnitHitPause(target, { seconds: impact.hitstunSeconds, kind: 'hit_stun' }, engine.gameTime, engine.roundNumber);
         applyUnitHitPause(caster, { seconds: impact.hitstopSeconds, kind: 'hit_stop' }, engine.gameTime, engine.roundNumber);
         tryApplyStagger(
@@ -345,14 +379,14 @@ export const CollapseAbility = defineAbility({
     clearMovementOnComplete: true,
     aiSettings: { minRange: 0, maxRange: COLLAPSE_CONE_LENGTH },
 
-    getRange(_caster: Unit): { minRange: number; maxRange: number } {
-        return { minRange: 0, maxRange: COLLAPSE_CONE_LENGTH };
+    getRange(caster: Unit): { minRange: number; maxRange: number } {
+        return { minRange: 0, maxRange: collapseConeLength(caster) };
     },
 
     getTooltipText(gameState?: unknown): string[] {
         return formatTooltipLegacyLines(
             TOOLTIP_LINES,
-            TOOLTIP_BINDINGS,
+            tooltipBindings(getAbilityModifier(gameState, undefined, CARD_ID)),
             resolveTooltipContext(gameState, { ability: { id: CARD_ID } }),
         );
     },
@@ -371,11 +405,12 @@ export const CollapseAbility = defineAbility({
         const { dirX, dirY } = getDirectionFromTo(caster.x, caster.y, target.position.x, target.position.y);
         const t = Math.max(0, Math.min(1, elapsed / RELEASE_START));
         const shrink = 1 - 0.55 * t;
+        const length = collapseConeLength(caster);
         drawConvergeStreams(gr, {
             originX: caster.x,
             originY: caster.y,
             color: GRAVITY_VIOLET,
-            length: COLLAPSE_CONE_LENGTH,
+            length,
             widthDeg: COLLAPSE_CONE_WIDTH_DEG * 0.9,
             direction: Math.atan2(dirY, dirX),
             progress: t,
@@ -388,7 +423,7 @@ export const CollapseAbility = defineAbility({
             Math.atan2(dirY, dirX),
             COLLAPSE_HALF_ARC_RAD * shrink,
             0,
-            COLLAPSE_CONE_LENGTH * shrink,
+            length * shrink,
             {
                 fillColor: GRAVITY_VIOLET,
                 fillAlpha: 0.1 + 0.2 * t,

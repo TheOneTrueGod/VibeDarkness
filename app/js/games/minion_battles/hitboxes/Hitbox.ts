@@ -19,7 +19,7 @@ export interface HitboxPreviewCaster {
     /** Body radius when the preview caster is a unit. Ring inner edges read this. */
     radius?: number;
     /** Copied onto lunge virtual casters so cone/range previews can read research mods. */
-    abilityModifiers?: { [abilityId: string]: { rangeMult?: number } };
+    abilityModifiers?: { [abilityId: string]: { rangeMult?: number; maxTargetsFlat?: number } };
 }
 
 /**

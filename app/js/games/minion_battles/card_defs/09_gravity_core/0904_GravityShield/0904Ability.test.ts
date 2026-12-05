@@ -25,6 +25,12 @@ import {
     GRAVITY_SHIELD_PREFIRE_TIME,
 } from '../gravityConstants';
 import { GravityShieldAbility } from './0904Ability';
+import { computeAbilityModifiersFromResearch } from '../../../../../researchTrees/evaluator';
+import {
+    GRAVITY_NODE_CORE,
+    GRAVITY_NODE_LEADEN_SHIELD,
+    GRAVITY_TREE_ID,
+} from '../../../../../researchTrees/trees/gravity';
 
 const CARD_ID = GravityShieldAbility.id;
 const TICK_DT = 0.01;
@@ -297,5 +303,42 @@ describe('GravityShieldAbility', () => {
             GravityShieldAbility, caster, selectDef, { x: enemy.x, y: enemy.y }, engine,
         );
         expect(clickOnEnemy).toEqual([]);
+    });
+
+    describe('Leaden Shield research', () => {
+        const research = { [GRAVITY_TREE_ID]: [GRAVITY_NODE_CORE, GRAVITY_NODE_LEADEN_SHIELD] };
+
+        function upgradedCaster(): Unit {
+            const caster = makeCaster(GRAVITY_SHIELD_GRAVITY_COST);
+            caster.abilityModifiers = computeAbilityModifiersFromResearch(research, undefined, [CARD_ID]);
+            return caster;
+        }
+
+        it('raises the shield to 3, the first-block Gravity to 6 and the hit limit to 7', () => {
+            const caster = upgradedCaster();
+            const ally = makeAlly('ally');
+            const engine = makeEngine([caster, ally]);
+
+            executeUnitAbility(caster, GravityShieldAbility, targetsFor(ally), engine);
+            advanceSimulation([caster, ally], engine, ACTIVE_TICK_ADVANCE);
+            expect(allyShield(ally)?.refillFloor).toBe(3);
+
+            const hitDamage = 10;
+            const hpBefore = ally.hp;
+            strike(ally, engine, hitDamage);
+            expect(gravityOf(caster)).toBe(6);
+            for (let i = 1; i < 7; i++) strike(ally, engine, hitDamage);
+            expect(ally.hp).toBe(hpBefore - 7 * (hitDamage - 3));
+            expect(gravityOf(caster)).toBe(6);
+            expect(allyShield(ally)?.isExpired(engine.gameTime, engine.roundNumber)).toBe(true);
+        });
+
+        it('shows the upgraded numbers in the tooltip', () => {
+            const caster = upgradedCaster();
+            const text = GravityShieldAbility.getTooltipText({ getLocalPlayerUnit: () => caster }).join(' ');
+            expect(text).toContain('{3}');
+            expect(text).toContain('{7} hits');
+            expect(text).toContain('{6} Gravity');
+        });
     });
 });

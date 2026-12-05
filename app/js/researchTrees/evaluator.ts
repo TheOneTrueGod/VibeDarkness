@@ -825,6 +825,14 @@ function scaleAbilityResearchModifierByLevel(
         // Per-rank unit, like repeatCountFlat.
         scaled.maxTargetsFlat = fields.maxTargetsFlat * level;
     }
+    if (fields.shieldFlat !== undefined) {
+        // Per-rank unit, like repeatCountFlat.
+        scaled.shieldFlat = fields.shieldFlat * level;
+    }
+    if (fields.shieldHitsFlat !== undefined) {
+        // Per-rank unit, like repeatCountFlat.
+        scaled.shieldHitsFlat = fields.shieldHitsFlat * level;
+    }
     if (fields.resourceGainFlat !== undefined) {
         scaled.resourceGainFlat = getAddAtLevel(fields.resourceGainFlat, level, maxLevels);
     }

@@ -37,3 +37,13 @@ export function getTileAreaHalfWidth(base: number, modifier: AbilityModifier | u
 export function getMaxTargets(base: number, modifier: AbilityModifier | undefined): number {
     return Math.max(1, base + (modifier?.maxTargetsFlat ?? 0));
 }
+
+/** Shield value (e.g. a Constant Shield's floor): `base` plus `shieldFlat`, never below 0. */
+export function getShieldValue(base: number, modifier: AbilityModifier | undefined): number {
+    return Math.max(0, base + (modifier?.shieldFlat ?? 0));
+}
+
+/** Hits a hit-limited shield absorbs: `base` plus `shieldHitsFlat`, never below 1. */
+export function getShieldMaxHits(base: number, modifier: AbilityModifier | undefined): number {
+    return Math.max(1, base + (modifier?.shieldHitsFlat ?? 0));
+}

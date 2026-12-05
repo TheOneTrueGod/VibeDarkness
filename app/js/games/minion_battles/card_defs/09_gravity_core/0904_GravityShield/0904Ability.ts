@@ -6,6 +6,9 @@
  * after every hit, so each hit is reduced by that much, until `GRAVITY_SHIELD_MAX_HITS` absorbs or the time ends.
  * The first attack the shield absorbs returns some Gravity to the caster (ON_BLOCK_SUCCESS fired
  * by the sourced ShieldBuff).
+ *
+ * Research: `shieldFlat` raises the floor, `shieldHitsFlat` the hit limit, and `resourceGainFlat` the refund
+ * (added by the `grantResource` effect itself).
  */
 
 import { AbilityEventType } from '../../../abilities/Ability';
@@ -13,6 +16,8 @@ import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { spawnCasterChargeUpEffect } from '../../../abilities/casterChargeUpVisual';
+import { getAbilityModifier } from '../../../abilities/abilityModifierHelpers';
+import { getCasterAbilityModifier, getShieldMaxHits, getShieldValue } from '../../../abilities/abilityModifierScales';
 import { createConstantShield } from '../../../buffs/constantShield';
 import { Effect } from '../../../game/effects/Effect';
 import type { EngineContext } from '../../../game/EngineContext';
@@ -116,11 +121,12 @@ export const GravityShieldAbility = defineAbility({
                     : null;
                 if (!targetUnit?.isAlive()) return;
 
+                const mod = getCasterAbilityModifier(ctx.caster, CARD_ID);
                 targetUnit.addBuff(
                     createConstantShield({
-                        floor: GRAVITY_SHIELD_FLOOR,
+                        floor: getShieldValue(GRAVITY_SHIELD_FLOOR, mod),
                         seconds: GRAVITY_SHIELD_DURATION_SECONDS,
-                        maxHits: GRAVITY_SHIELD_MAX_HITS,
+                        maxHits: getShieldMaxHits(GRAVITY_SHIELD_MAX_HITS, mod),
                         gameTime: eng.gameTime,
                         theme: 'gravity',
                         source: { unitId: ctx.caster.id, abilityId: CARD_ID },
@@ -171,10 +177,14 @@ export const GravityShieldAbility = defineAbility({
         );
     },
 
-    getTooltipText(): string[] {
+    getTooltipText(gameState?: unknown): string[] {
+        const mod = getAbilityModifier(gameState, undefined, CARD_ID);
+        const floor = getShieldValue(GRAVITY_SHIELD_FLOOR, mod);
+        const hits = getShieldMaxHits(GRAVITY_SHIELD_MAX_HITS, mod);
+        const refund = GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND + (mod.resourceGainFlat ?? 0);
         return [
-            `Give an ally a {Constant Shield} of {${GRAVITY_SHIELD_FLOOR}} for {${GRAVITY_SHIELD_MAX_HITS}} hits or {${GRAVITY_SHIELD_DURATION_SECONDS}}s`,
-            `The first time it absorbs an attack, gain {${GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND}} Gravity`,
+            `Give an ally a {Constant Shield} of {${floor}} for {${hits}} hits or {${GRAVITY_SHIELD_DURATION_SECONDS}}s`,
+            `The first time it absorbs an attack, gain {${refund}} Gravity`,
         ];
     },
 });

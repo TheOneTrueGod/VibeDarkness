@@ -22,6 +22,7 @@ import type { Effect } from '../../../game/effects/Effect';
 import {
     COLLAPSE_ARC_SPACING,
     COLLAPSE_COMBO_COOLDOWN,
+    COLLAPSE_CONE_LENGTH,
     COLLAPSE_COMBO_COOLDOWN_MOVE_MULT,
     COLLAPSE_COOLDOWN_DURATION,
     COLLAPSE_DAMAGE,
@@ -34,6 +35,13 @@ import {
     COLLAPSE_TARGET_LABEL,
 } from '../gravityConstants';
 import { CollapseAbility } from './0905Ability';
+import { computeAbilityModifiersFromResearch } from '../../../../../researchTrees/evaluator';
+import {
+    GRAVITY_NODE_COLLAPSE,
+    GRAVITY_NODE_CORE,
+    GRAVITY_NODE_LANDSLIDE,
+    GRAVITY_TREE_ID,
+} from '../../../../../researchTrees/trees/gravity';
 import { ensureAbilityRuntimeState } from '../../../abilities/abilityUses';
 import { WAIT_ABILITY_MODE_MEDIUM } from '../../../abilities/WaitAbility';
 
@@ -454,6 +462,50 @@ describe('CollapseAbility', () => {
             for (let i = 0; i < 30; i++) engine.stepSimulationFixedTicks(1);
             expect(dummy.hp).toBe(hpBefore - COLLAPSE_DAMAGE);
             engine.destroy();
+        });
+    });
+
+    describe('Landslide research', () => {
+        const research = { [GRAVITY_TREE_ID]: [GRAVITY_NODE_CORE, GRAVITY_NODE_COLLAPSE, GRAVITY_NODE_LANDSLIDE] };
+
+        function upgradedCaster(): Unit {
+            const caster = makeCaster();
+            caster.abilityModifiers = computeAbilityModifiersFromResearch(research, undefined, [CARD_ID]);
+            return caster;
+        }
+
+        it('pulls 5 enemies for 12 damage each, from up to 1.5x the cone length', () => {
+            const caster = upgradedCaster();
+            // All on the aim line; the farthest sits past the base cone but inside the upgraded one.
+            const beyondBase = caster.x + COLLAPSE_CONE_LENGTH * 1.3;
+            const enemies = [
+                makeUnit('e1', 120, SHARED_Y, 'enemy'),
+                makeUnit('e2', 140, SHARED_Y, 'enemy'),
+                makeUnit('e3', 160, SHARED_Y, 'enemy'),
+                makeUnit('e4', 180, SHARED_Y, 'enemy'),
+                makeUnit('e5', beyondBase, SHARED_Y, 'enemy'),
+                makeUnit('sixth', 200, SHARED_Y, 'enemy'),
+            ];
+            const units = [caster, ...enemies];
+            const { engine } = makeEngine(units);
+
+            // Cursor on the far enemy so the 5 nearest it include it and leave the closest (e1) behind.
+            executeUnitAbility(caster, CollapseAbility, [{ type: 'pixel', position: { x: beyondBase, y: SHARED_Y } }], engine);
+            advance(units, engine, AFTER_LANDING, [caster]);
+
+            const hit = enemies.filter((u) => u.hp < 100);
+            expect(hit).toHaveLength(5);
+            for (const u of hit) expect(u.hp).toBe(100 - 12);
+            expect(enemies[4].hp).toBe(100 - 12);
+            expect(enemies[0].hp).toBe(100);
+        });
+
+        it('reports the longer range and the upgraded tooltip numbers', () => {
+            const caster = upgradedCaster();
+            expect(CollapseAbility.getRange!(caster).maxRange).toBeCloseTo(COLLAPSE_CONE_LENGTH * 1.5, 5);
+            const text = CollapseAbility.getTooltipText({ getLocalPlayerUnit: () => caster }).join(' ');
+            expect(text).toContain('{5} enemies');
+            expect(text).toContain('{12} damage');
         });
     });
 });

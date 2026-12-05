@@ -31,7 +31,7 @@ export type AbilityEffect =
         type: 'grantResource';
         /** Resource on the caster (e.g. `ResourceId.Charge`). No-op when the caster lacks it. */
         resourceId: string;
-        /** Added to the pool, clamped to its max. */
+        /** Added to the pool, clamped to its max. The ability's research `resourceGainFlat` adds to it. */
         amount: number;
     }
     | {

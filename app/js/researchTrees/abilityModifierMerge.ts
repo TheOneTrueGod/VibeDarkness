@@ -28,6 +28,12 @@ export function mergeAbilityModifierInto(entry: AbilityModifier, modifier: Abili
     if (modifier.maxTargetsFlat !== undefined) {
         entry.maxTargetsFlat = (entry.maxTargetsFlat ?? 0) + modifier.maxTargetsFlat;
     }
+    if (modifier.shieldFlat !== undefined) {
+        entry.shieldFlat = (entry.shieldFlat ?? 0) + modifier.shieldFlat;
+    }
+    if (modifier.shieldHitsFlat !== undefined) {
+        entry.shieldHitsFlat = (entry.shieldHitsFlat ?? 0) + modifier.shieldHitsFlat;
+    }
     if (modifier.resourceGainFlat !== undefined) {
         entry.resourceGainFlat = (entry.resourceGainFlat ?? 0) + modifier.resourceGainFlat;
     }

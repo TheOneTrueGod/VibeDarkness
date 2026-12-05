@@ -69,8 +69,7 @@ export const GRAVITY_LOCUS_GRAVITY_COST = 5;
 /** Visual alpha multiplier for the sustained field emitter (lower = less distracting). */
 export const GRAVITY_LOCUS_FIELD_ALPHA = 0.4;
 
-/** Repulse (Gravity Locus tier-3 upgrade) — the field widens outward as a ring, then detonates. */
-export const GRAVITY_LOCUS_REPULSE_DURATION_MULT = 0.5;
+/** Repulse (Gravity Locus tier-12 upgrade) — the field widens outward as a ring over its full life, then detonates. */
 /** Field radius starts at this fraction of GRAVITY_LOCUS_FIELD_RADIUS and expands to full radius by the time it detonates. */
 export const GRAVITY_LOCUS_REPULSE_MIN_RADIUS_FRACTION = 0.2;
 export const GRAVITY_LOCUS_REPULSE_EXPLOSION_DAMAGE = 12;
@@ -103,6 +102,11 @@ export const GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND = 4;
 export const GRAVITY_SHIELD_TARGET_LABEL = 'Ally';
 /** Visual scale for the apply-burst shockwave on the shielded ally. */
 export const GRAVITY_SHIELD_IMPACT_SHOCKWAVE_SCALE = 0.55;
+
+/** Gravity Shield upgrade research node: shield 2 -> 3, refund 4 -> 6, hits 5 -> 7. */
+export const GRAVITY_SHIELD_UPGRADE_SHIELD_FLAT = 1;
+export const GRAVITY_SHIELD_UPGRADE_REFUND_FLAT = 2;
+export const GRAVITY_SHIELD_UPGRADE_HITS_FLAT = 2;
 
 /** Ease Burdens (0906) — ally focal haste (tempo 2, world slows to 0.5). The speed-up comes from the time system. */
 export const EASE_BURDENS_MAX_RANGE = 160;
@@ -231,8 +235,13 @@ export const COLLAPSE_KNOCKBACK_TIER = 3;
 export const COLLAPSE_STAGGER_LINGER = 0.4;
 /** Landing pixel distance clamps for the aimed pull (cone length plus slack). */
 export const COLLAPSE_LANDING_MIN_DISTANCE = 1;
-export const COLLAPSE_LANDING_MAX_DISTANCE = COLLAPSE_CONE_LENGTH + 40;
+/** Added to the (research-scaled) cone length for the landing max-distance clamp. */
+export const COLLAPSE_LANDING_SLACK = 40;
 export const COLLAPSE_TARGET_LABEL = 'Cone';
+/** Collapse tier-12 upgrade research node: damage 8 -> 12, targets 3 -> 5, cone reach +50%. */
+export const COLLAPSE_UPGRADE_DAMAGE_FLAT = 4;
+export const COLLAPSE_UPGRADE_MAX_TARGETS_FLAT = 2;
+export const COLLAPSE_UPGRADE_RANGE_MULT = 1.5;
 
 // ---------------------------------------------------------------------------
 // Spell circle (the vortex, `game/spellCircles/gravityVortex.ts`)
