@@ -260,7 +260,7 @@ describe('GameEngine', () => {
         expect(collectRoundStartRecoveryCharges([])).toEqual([]);
     });
 
-    it('Throw Charged Rock refills to max uses at round_start without any Light Charge', () => {
+    it('Throw Charged Rock recovers 2 uses at round_start without any Light Charge', () => {
         const engine = new GameEngine();
         engine.prepareForNewGame({ localPlayerId: 'p1', randomSeed: 1 });
         const unit = new Unit({
@@ -286,7 +286,8 @@ describe('GameEngine', () => {
         engine.addUnit(unit);
 
         engine.stepSimulationFixedTicks(1);
-        expect(unit.abilityRuntime.throw_charged_rock?.currentUses).toBe(3);
+        // Round recovery is 2 uses, not a full refill (max 3).
+        expect(unit.abilityRuntime.throw_charged_rock?.currentUses).toBe(2);
 
         engine.destroy();
     });

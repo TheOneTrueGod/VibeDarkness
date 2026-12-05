@@ -117,7 +117,10 @@ export interface AbilityModifier {
     knockbackTier?: number;
     /** Tags to add to this ability for this unit (e.g. 'Entombed'). String to avoid circular imports — use AbilityTag values. */
     addTags?: readonly string[];
-    /** Max casts per Combo Cancel chain (research-granted, e.g. Rapid Throw). */
+    /**
+     * Max casts per Combo Cancel chain (research-granted, e.g. Rapid Throw). On a research node's
+     * `abilityResearchModifiers` it is `{Combo N}` per rank instead: the evaluator scales it to N * level + 1.
+     */
     comboMax?: number;
     /** Combo with no chain limit; wins over `comboMax`. */
     comboUnlimited?: boolean;

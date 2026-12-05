@@ -10,7 +10,8 @@ import {
 import { KNOWLEDGE_COMBOS } from '../accountKnowledge';
 import { meetsRequirement, type ResearchContext } from './evaluator';
 import { fromCampaignCharacterData } from '../games/minion_battles/character_defs/CampaignCharacter';
-import { weaponsTree } from './trees/weapons';
+import { FLURRY_COMBO, weaponsTree } from './trees/weapons';
+import { getComboGrant } from '../games/minion_battles/abilities/comboCancel/comboGrant';
 import { NODE_KNIFE_COMBO, NODE_MORE_ROCK, WEAPONS_TREE_ID } from './trees/weaponTreeIds';
 import { isVirtualRootNode } from './types';
 import type { AccountState, CampaignResources } from '../types';
@@ -105,19 +106,25 @@ describe('Flurry (knife combo research node)', () => {
         };
     }
 
-    it("Flurry grants unlimited Combo to every weapon's basic ability (each virtual root)", () => {
+    /** `{Combo 2}`: a chain of 3 casts, with no unlimited grant. */
+    function expectFlurryCombo(mod: AbilityModifier | undefined, abilityId: string): void {
+        expect(getComboGrant(mod), abilityId).toEqual({ max: FLURRY_COMBO + 1 });
+        expect(mod?.comboUnlimited, abilityId).toBeUndefined();
+    }
+
+    it("Flurry grants Combo 2 to every weapon's basic ability (each virtual root)", () => {
         const rootAbilityIds = weaponsTree.nodes.filter(isVirtualRootNode).map((n) => n.modifiesAbility!.to);
         expect(rootAbilityIds).toEqual(expect.arrayContaining([THROW_KNIFE_ABILITY_ID, THROW_ROCK_ABILITY_ID, '0103']));
         const modifiers = computeAbilityModifiersFromResearch({ [WEAPONS_TREE_ID]: [NODE_KNIFE_COMBO] });
         for (const abilityId of rootAbilityIds) {
-            expect(modifiers[abilityId]?.comboUnlimited, abilityId).toBe(true);
+            expectFlurryCombo(modifiers[abilityId], abilityId);
         }
     });
 
-    it('Flurry grants unlimited Combo to Punch and every punch that replaces it', () => {
+    it('Flurry grants Combo 2 to Punch and every punch that replaces it', () => {
         const modifiers = computeAbilityModifiersFromResearch({ [WEAPONS_TREE_ID]: [NODE_KNIFE_COMBO] });
         for (const abilityId of ['0120', '0116', '0117', '0118', '0119']) {
-            expect(modifiers[abilityId]?.comboUnlimited, abilityId).toBe(true);
+            expectFlurryCombo(modifiers[abilityId], abilityId);
         }
     });
 
@@ -128,7 +135,7 @@ describe('Flurry (knife combo research node)', () => {
         for (const node of higherTier) {
             const id = node.modifiesAbility!.to;
             if (rootAbilityIds.has(id)) continue;
-            expect(modifiers[id]?.comboUnlimited, `${node.id} -> ${id}`).toBeUndefined();
+            expect(modifiers[id]?.comboMax, `${node.id} -> ${id}`).toBeUndefined();
         }
         expect(weaponsTree.nodes.find((n) => n.id === NODE_MORE_ROCK)!.tier).toBeGreaterThan(1);
     });

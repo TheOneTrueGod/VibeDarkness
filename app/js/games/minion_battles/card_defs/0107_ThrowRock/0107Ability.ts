@@ -28,6 +28,7 @@ import {
     hasMoreRockResearch,
     ONE_PIXEL_TARGET,
     ROCK_THROW_PROFILE,
+    ROCK_THROW_ROUND_RECOVERIES,
     THROW_PROJECTILE_SPEED,
     THROW_RANGE,
     THROW_ROCK_SPRITE_CONFIG,
@@ -214,7 +215,7 @@ export const ThrowRock = buildThrowRockAbility({
     tags: ['RockThrow'],
     resourceCost: null,
     maxUses: THROW_ROCK_MAX_USES,
-    recoveries: RECOVERIES,
+    recoveries: ROCK_THROW_ROUND_RECOVERIES,
 });
 
 export const ThrowRockCard: CardDef = {

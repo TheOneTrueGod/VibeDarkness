@@ -29,6 +29,7 @@ import {
     THROW_PROJECTILE_SPEED,
     THROW_RANGE,
     ROCK_THROW_PROFILE,
+    ROCK_THROW_ROUND_RECOVERIES,
     throwMovementPenaltyStates,
     throwMovementPenaltyStatesForActive,
     TWO_PIXEL_TARGETS,
@@ -156,7 +157,7 @@ export const ThrowChargedRock: AbilityStatic = {
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    // No recovery rules: uses refill each round (default), with no Light Charge cost.
+    recoveries: ROCK_THROW_ROUND_RECOVERIES,
     prefireTime: ROCK_THROW_PROFILE.prefireTime,
     windupMovement: 'heavy',
     abilityTimings: THROW_CHARGED_ROCK_BASE_TIMINGS,

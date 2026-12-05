@@ -201,7 +201,7 @@ export const TUTORIAL_COMBOS: TutorialDef = {
     trigger: { type: 'battleStart', missionId: TRAINING_GROUNDS_MISSION_ID },
     steps: [
         {
-            text: "Your weapon's basic ability and your punch now have {Combo}.",
+            text: "Your weapon's basic ability and your punch now have {Combo 2}.",
             pointAt: {
                 type: 'abilityCard',
                 abilityIds: [
@@ -214,7 +214,7 @@ export const TUTORIAL_COMBOS: TutorialDef = {
         {
             text:
                 'When a {Combo} attack finishes, you can use it again right away instead of waiting. ' +
-                'Each follow-up chains on, so you can keep attacking.',
+                '{Combo 2} lets you chain up to two follow-ups before the combo ends.',
             advance: { type: 'next', label: 'Got it' },
         },
     ],

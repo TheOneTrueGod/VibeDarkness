@@ -14,7 +14,11 @@ import { initializeAbilityRuntimeForUnit } from '../abilities/abilityUses';
 import { FIXED_DT } from './gameConstants';
 import { TINY_BATTLE_PLAYER_ID } from '../testing/harness/buildTinyBattleEngine';
 import { ONE_PIXEL_TARGET } from '../card_defs/throwSharedTimings';
-import { isAtConditionalCancelDecision, isAtFollowUpPreview } from './interaction/isITSPreviewComplete';
+import {
+    isAtConditionalCancelDecision,
+    isAtFollowUpPreview,
+    isEndComboEnabled,
+} from './interaction/isITSPreviewComplete';
 
 const KNIFE_ID = 'throw_knife';
 const ROCK_ID = 'throw_rock';
@@ -149,6 +153,26 @@ describe('Combo auto-continue', { timeout: 20_000 }, () => {
         expect(its.abilityId).toBe(KNIFE_ID);
         expect(its.savedLocalTick).toBe(pauseTick);
         expect(Object.keys(its.collectedTargets)).toHaveLength(0);
+    });
+
+    it('keeps End Combo enabled once the follow-up preview auto-starts on the combo pause', async () => {
+        const f = await mountFixture();
+        const { its, eng } = await playKnifeOneToComboPause(f);
+        const endComboAt = () =>
+            isEndComboEnabled({
+                canUseOrderUi: true,
+                atConditionalCancelDecision: isAtConditionalCancelDecision(eng, f.unitId, its),
+                atFollowUpPreview: isAtFollowUpPreview(its),
+            });
+        expect(endComboAt()).toBe(true);
+
+        const mgr = f.session.getInteractionManager() ?? f.mgr;
+        expect(mgr.maybeAutoContinueCombo()).toBe(true);
+        await flush();
+
+        // The auto-started preview hides the decision itself; End Combo must still act (it Passes).
+        expect(isAtConditionalCancelDecision(eng, f.unitId, its)).toBe(false);
+        expect(endComboAt()).toBe(true);
     });
 
     it('Undo returns to the pause and does not restart the preview', async () => {

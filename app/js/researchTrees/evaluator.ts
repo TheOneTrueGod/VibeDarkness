@@ -792,8 +792,9 @@ function scaleAbilityResearchModifierByLevel(
     const { abilitySpecification: _spec, ...fields } = modifier;
     const scaled: AbilityModifier = { ...fields };
     if (fields.comboMax !== undefined) {
-        // Template comboMax is per-level unit (1); chain allows (level + 1) throws total.
-        scaled.comboMax = fields.comboMax * (level + 1);
+        // Template comboMax is `{Combo N}` per rank: the chain allows N * level + 1 casts total
+        // (Rapid Throw's 1 gives level + 1; Flurry's 2 at rank 1 gives 3, i.e. {Combo 2}).
+        scaled.comboMax = fields.comboMax * level + 1;
     }
     if (fields.maxUsesFlat !== undefined) {
         // Template maxUsesFlat is the per-rank unit; total grows by that much each rank.

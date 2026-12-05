@@ -13,6 +13,7 @@ import {
     getConditionalCancelDecisionCast,
     isAtFollowUpPreview,
     isAtMissingPickDecision,
+    isEndComboEnabled,
 } from '../../../game/interaction/isITSPreviewComplete';
 import { getRewindTargetUnit } from '../../../game/interaction/itsHandView';
 import { useAutoEndTurn } from '../../components/useAutoEndTurn';
@@ -189,9 +190,14 @@ export function useBattleAbilityBarSlots({
                   ? 'Pass: end turn (Space)'
                   : 'Pass: wait (Space)',
     };
-    // End Combo: only at the combo decision itself (the game is stopped on the pause plane), never while it plays.
-    // Always the Pass handler (not End Turn), so a half-built follow-up is dropped rather than confirmed.
-    const endComboEnabled = canUseOrderUi && isConditionalCancelPause;
+    // End Combo: at the combo decision, or in the follow-up preview started on it (a self-following Combo grant
+    // auto-starts that preview on the pause plane). Always the Pass handler (not End Turn), so a half-built
+    // follow-up is dropped rather than confirmed.
+    const endComboEnabled = isEndComboEnabled({
+        canUseOrderUi,
+        atConditionalCancelDecision: isConditionalCancelPause,
+        atFollowUpPreview,
+    });
     const endComboAction: TurnIndicatorEndComboAction = {
         onEndCombo: () => sessionRef.current?.getInteractionManager()?.handleWait(),
         disabled: !endComboEnabled,
@@ -209,7 +215,7 @@ export function useBattleAbilityBarSlots({
         },
     };
     // Combo pause plane: the plaque names the decision the game is waiting on.
-    const atComboPause = endComboEnabled && isComboWindowCast(pausedAbility);
+    const atComboPause = canUseOrderUi && isConditionalCancelPause && isComboWindowCast(pausedAbility);
     const sideControls: TurnIndicatorSideControls = {
         passAction,
         roundInfo: { roundNumber, progress: roundProgress, isPaused },

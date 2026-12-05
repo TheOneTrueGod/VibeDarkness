@@ -238,6 +238,20 @@ export function isAtFollowUpPreview(its: { isActive: boolean; _beganAtFollowUpPa
     return its.isActive && its._beganAtFollowUpPause === true;
 }
 
+/**
+ * True when End Combo acts: at the Combo / Entombed decision itself, or in a follow-up preview that began
+ * on that pause. A Combo grant that follows itself (e.g. Flurry) auto-starts the follow-up preview the
+ * moment the pause plane is reached, so the decision alone would leave End Combo disabled there.
+ * Both cases go through `handleWait`, the same handler as Pass.
+ */
+export function isEndComboEnabled(p: {
+    canUseOrderUi: boolean;
+    atConditionalCancelDecision: boolean;
+    atFollowUpPreview: boolean;
+}): boolean {
+    return p.canUseOrderUi && (p.atConditionalCancelDecision || p.atFollowUpPreview);
+}
+
 /** True when the local order UI is at a Combo / Entombed decision point for `unitId` (see {@link getConditionalCancelDecisionCast}). */
 export function isAtConditionalCancelDecision(
     engine: GameEngine,

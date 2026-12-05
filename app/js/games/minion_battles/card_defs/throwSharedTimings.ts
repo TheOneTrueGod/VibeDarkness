@@ -4,7 +4,7 @@
  * `QUICK_THROW_PROFILE` pace via `dualThrowPacing`).
  */
 
-import { AbilityState, type AbilityStateEntry } from '../abilities/Ability';
+import { AbilityState, type AbilityRecoveryRule, type AbilityStateEntry } from '../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../abilities/abilityTimings';
 import { WINDUP_MOVEMENT_MULTIPLIERS } from '../abilities/windupMovement';
 import { hasResearchNode } from '../abilities/abilityModifierHelpers';
@@ -95,6 +95,11 @@ const ROCK_THROW_WINDUP_EXTRA = BASE_THROW_WINDUP_END * (ROCK_THROW_WINDUP_SCALE
  * (0.3s -> 0.36s, rest of the timeline shifted) and the windup slow is heavier (15% speed
  * instead of 30%). Movement is never stopped outright.
  */
+/** Throw Rock and Throw Charged Rock recover 2 uses each round (not a full refill). */
+export const ROCK_THROW_ROUND_RECOVERIES: AbilityRecoveryRule[] = [
+    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 2 },
+];
+
 export const ROCK_THROW_PROFILE: ThrowTimingProfile = {
     windupEnd: BASE_THROW_WINDUP_END + ROCK_THROW_WINDUP_EXTRA,
     activeEnd: BASE_THROW_ACTIVE_END + ROCK_THROW_WINDUP_EXTRA,
