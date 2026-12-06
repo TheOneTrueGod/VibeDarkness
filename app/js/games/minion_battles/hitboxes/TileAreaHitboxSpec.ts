@@ -28,6 +28,7 @@ import {
     worldToTile,
     tileCentre,
     type TileCoord,
+    type WallAxis,
 } from '../abilities/tileAreaHelpers';
 import { drawArrow, drawTileAreaTelegraph, drawTileAreaZones } from '../abilities/previewHelpers';
 import { TELEGRAPH_STYLES, type TelegraphStyle } from '../abilities/telegraphStyles';
@@ -44,6 +45,14 @@ export interface TileOffset {
     dCol: number;
     dRow: number;
 }
+
+/** One tile's step along each wall axis (the `+` side; the `-` side mirrors it). */
+const WALL_AXIS_STEP: Record<WallAxis, TileOffset> = {
+    horizontal: { dCol: 1, dRow: 0 },
+    vertical: { dCol: 0, dRow: 1 },
+    diagonalRising: { dCol: 1, dRow: -1 },
+    diagonalFalling: { dCol: 1, dRow: 1 },
+};
 
 export const tileShapes = {
     /** The anchor tile only. */
@@ -102,14 +111,17 @@ export const tileShapes = {
     },
     /**
      * A line of `length` tiles through the anchor (centre first, then alternating sides).
-     * `horizontal` runs along the row; `vertical` runs along the column. Odd lengths keep the anchor centred.
+     * `horizontal` runs along the row; `vertical` runs along the column; the diagonals step one column
+     * and one row per tile (`diagonalRising` "/" up-right, `diagonalFalling` "\" down-right), so a
+     * diagonal wall has the same number of tiles. Odd lengths keep the anchor centred.
      */
-    wall(length: number, axis: 'horizontal' | 'vertical'): TileOffset[] {
+    wall(length: number, axis: WallAxis): TileOffset[] {
         const span = Math.max(0, Math.floor((Math.max(1, length) - 1) / 2));
+        const step = WALL_AXIS_STEP[axis];
         const offsets: TileOffset[] = [{ dCol: 0, dRow: 0 }];
         for (let i = 1; i <= span; i++) {
-            if (axis === 'horizontal') offsets.push({ dCol: -i, dRow: 0 }, { dCol: i, dRow: 0 });
-            else offsets.push({ dCol: 0, dRow: -i }, { dCol: 0, dRow: i });
+            // `0 -` keeps the unused axis +0 rather than -0.
+            offsets.push({ dCol: 0 - i * step.dCol, dRow: 0 - i * step.dRow }, { dCol: i * step.dCol, dRow: i * step.dRow });
         }
         return offsets;
     },

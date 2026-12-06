@@ -452,6 +452,33 @@ describe('Tomb Wall (0539)', () => {
         expect(gravel).not.toContain('6,5');
         expect(createOrMarkRock).toHaveBeenCalledTimes(STONE_WALL_LENGTH);
     });
+
+    it.each([
+        { name: 'north-east', casterCol: 2, casterRow: 9, stone: ['4,5', '5,6', '6,7'] },
+        { name: 'south-east', casterCol: 2, casterRow: 3, stone: ['4,7', '5,6', '6,5'] },
+    ])('aimed $name, raises the same 3 stones on the diagonal across the approach, gravel on every tile touching them', ({ casterCol, casterRow, stone: expected }) => {
+        const caster = makeUnit('c', 'player', casterCol, casterRow);
+        const { engine, createOrMarkRock, createRubble } = setup([caster]);
+
+        enterInterval('stage1', engine, caster, target(5, 6), TombWallAbility_0539);
+        const stone = createOrMarkRock.mock.calls.map(([col, row]) => `${col},${row}`).sort();
+        expect(stone).toEqual(expected);
+        expect(stone).toHaveLength(STONE_WALL_LENGTH);
+
+        enterInterval('stage2', engine, caster, target(5, 6), TombWallAbility_0539);
+        const gravel = createRubble.mock.calls.map(([col, row]) => `${col},${row}`);
+        expect(gravel).toHaveLength(16);
+        for (const cell of expected) expect(gravel).not.toContain(cell);
+    });
+
+    it('previews the diagonal wall the cast raises', () => {
+        const caster = makeUnit('c', 'player', 2, 9);
+        const pick = intervalById('pickTomb', TombWallAbility_0539).targetDef;
+        if (pick?.kind !== 'select') throw new Error('no tomb pick');
+        const cells = (pick.hitbox as unknown as { resolveCells(c: Unit, a: { x: number; y: number }): { col: number; row: number }[] })
+            .resolveCells(caster, target(5, 6)[0]!.position!);
+        expect(cells.slice(0, STONE_WALL_LENGTH).map((c) => `${c.col},${c.row}`).sort()).toEqual(['4,5', '5,6', '6,7']);
+    });
 });
 
 describe('Stone Tomb while entombed', () => {

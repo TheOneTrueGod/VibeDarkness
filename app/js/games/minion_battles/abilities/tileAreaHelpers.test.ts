@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CELL_SIZE } from '../terrain/TerrainGrid';
-import { cellsAlongSegment } from './tileAreaHelpers';
+import { cellsAlongSegment, wallAxisAcrossWithDiagonals } from './tileAreaHelpers';
 
 /** World point at the centre of tile (col, row). */
 function centre(col: number, row: number): { x: number; y: number } {
@@ -78,5 +78,23 @@ describe('cellsAlongSegment', () => {
     it('width > 0, zero-length segment covers the tiles within the radius', () => {
         const cells = cellsAlongSegment(centre(2, 2), centre(2, 2), 18);
         expect(keys(cells)).toEqual(['2,2']);
+    });
+});
+
+describe('wallAxisAcrossWithDiagonals', () => {
+    const o = { x: 0, y: 0 };
+    it('stands straight walls across approaches within 22.5° of an axis', () => {
+        expect(wallAxisAcrossWithDiagonals(o, { x: 10, y: 0 })).toBe('vertical');
+        expect(wallAxisAcrossWithDiagonals(o, { x: 10, y: 4 })).toBe('vertical'); // ~21.8°
+        expect(wallAxisAcrossWithDiagonals(o, { x: -3, y: -10 })).toBe('horizontal');
+        expect(wallAxisAcrossWithDiagonals(o, o)).toBe('vertical');
+    });
+
+    it('stands diagonal walls across diagonal approaches', () => {
+        // South-east and north-west approaches get a "/" wall; north-east and south-west a "\" wall.
+        expect(wallAxisAcrossWithDiagonals(o, { x: 10, y: 10 })).toBe('diagonalRising');
+        expect(wallAxisAcrossWithDiagonals(o, { x: -10, y: -5 })).toBe('diagonalRising'); // ~26.6°
+        expect(wallAxisAcrossWithDiagonals(o, { x: 10, y: -10 })).toBe('diagonalFalling');
+        expect(wallAxisAcrossWithDiagonals(o, { x: -5, y: 10 })).toBe('diagonalFalling');
     });
 });

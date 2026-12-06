@@ -89,14 +89,17 @@ const STONE_TOMB_HITBOX = tileAreaHitbox({
 });
 
 /**
- * Tomb Wall: the same anchor, but a 3x1 stone line across the caster's front, gravel around it.
+ * Tomb Wall: the same anchor, but a 3x1 stone line across the caster's front (diagonal when the
+ * anchor is diagonal from the caster), gravel around it.
  * The stone is telegraphed in dark red and the gravel in light red.
  */
 const TOMB_WALL_HITBOX = tileAreaHitbox({
     anchor: { kind: 'chebyshev', maxTileOffset: STONE_TOMB_MAX_TILE_OFFSET },
     shape: tileShapes.plus(),
     zonesFor: (caster, aim) => {
-        const { stone, gravel } = stoneWallOffsets(caster, aim);
+        // Turn the wall on the anchor tile, as the cast does (`tombFootprint`), not the raw cursor.
+        const anchor = STONE_TOMB_HITBOX.resolveAnchor(caster, aim);
+        const { stone, gravel } = stoneWallOffsets(caster, anchor ? wallAimPoint(anchor) : aim);
         return [
             { shape: stone, style: TELEGRAPH_STYLES.dangerCore },
             { shape: gravel, style: TELEGRAPH_STYLES.dangerOuter },

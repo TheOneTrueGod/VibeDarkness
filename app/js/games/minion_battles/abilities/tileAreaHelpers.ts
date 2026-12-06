@@ -254,6 +254,33 @@ export function wallAxisAcross(
     return Math.abs(dx) >= Math.abs(dy) ? 'vertical' : 'horizontal';
 }
 
+/**
+ * Which way a wall runs, for `tileShapes.wall`: the two straight axes, or a diagonal. `diagonalRising`
+ * runs "/" on screen (up-right to down-left), `diagonalFalling` runs "\".
+ */
+export type WallAxis = 'horizontal' | 'vertical' | 'diagonalRising' | 'diagonalFalling';
+
+/** tan(22.5°): an approach closer than this to an axis counts as straight, otherwise as diagonal. */
+const DIAGONAL_APPROACH_TAN = Math.tan(Math.PI / 8);
+
+/**
+ * {@link wallAxisAcross} with diagonals: the approach snaps to the nearest of 8 directions, and a
+ * diagonal approach (within 22.5° of one) gets a diagonal wall standing across it. A south-east
+ * approach gets a "/" wall (`diagonalRising`), a north-east one a "\" wall. No direction runs vertically.
+ */
+export function wallAxisAcrossWithDiagonals(
+    from: { x: number; y: number },
+    toward: { x: number; y: number },
+): WallAxis {
+    const dx = toward.x - from.x;
+    const dy = toward.y - from.y;
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    // `<=` sends no direction (0, 0) to the straight rule, which runs it vertically.
+    if (Math.min(ax, ay) <= Math.max(ax, ay) * DIAGONAL_APPROACH_TAN) return wallAxisAcross(from, toward);
+    return dx * dy > 0 ? 'diagonalRising' : 'diagonalFalling';
+}
+
 function cornerKey(c: TileCorner): string {
     return `${c.col},${c.row}`;
 }

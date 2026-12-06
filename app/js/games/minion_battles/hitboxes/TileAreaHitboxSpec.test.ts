@@ -101,6 +101,17 @@ describe('TileAreaHitboxSpec cells per preset', () => {
             { dCol: 0, dRow: -1 },
             { dCol: 0, dRow: 1 },
         ]);
+        // Diagonals keep the same number of tiles, one column and one row per step.
+        expect(tileShapes.wall(3, 'diagonalRising')).toEqual([
+            { dCol: 0, dRow: 0 },
+            { dCol: -1, dRow: 1 },
+            { dCol: 1, dRow: -1 },
+        ]);
+        expect(tileShapes.wall(3, 'diagonalFalling')).toEqual([
+            { dCol: 0, dRow: 0 },
+            { dCol: -1, dRow: -1 },
+            { dCol: 1, dRow: 1 },
+        ]);
     });
 
     it('surround is the ring of cells that touch the core, and none of the core', () => {

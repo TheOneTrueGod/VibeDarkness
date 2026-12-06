@@ -1,9 +1,10 @@
 /**
  * A 3-long line of stone standing across an approach, plus the gravel that rings it.
- * Stone Tomb's Tomb Wall places one.
+ * Stone Tomb's Tomb Wall places one. A diagonal approach (within 22.5° of one) gets a diagonal line
+ * of the same 3 stones (`wallAxisAcrossWithDiagonals`); its gravel ring is every tile touching it.
  */
 
-import { tileCentre, wallAxisAcross, type TileCoord } from '../../abilities/tileAreaHelpers';
+import { tileCentre, wallAxisAcrossWithDiagonals, type TileCoord } from '../../abilities/tileAreaHelpers';
 import { cellsAroundTile, tileShapes } from '../../hitboxes/TileAreaHitboxSpec';
 import { STONE_WALL_LENGTH } from './earthCoreConstants';
 
@@ -23,7 +24,7 @@ export function stoneWallAt(
     toward: { x: number; y: number },
     anchor: TileCoord,
 ): StoneWallFootprint {
-    const stoneOff = tileShapes.wall(STONE_WALL_LENGTH, wallAxisAcross(from, toward));
+    const stoneOff = tileShapes.wall(STONE_WALL_LENGTH, wallAxisAcrossWithDiagonals(from, toward));
     return {
         stone: cellsAroundTile(anchor, stoneOff),
         gravel: cellsAroundTile(anchor, tileShapes.surround(stoneOff)),
