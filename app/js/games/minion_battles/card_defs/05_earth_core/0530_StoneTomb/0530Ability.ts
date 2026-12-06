@@ -12,7 +12,7 @@
  * cast: anyone already struck by stage 1 (even if knocked into the gravel) is skipped.
  *
  * Costs 2 rock; 2 uses per round. Centre may sit up to 6 tiles (Chebyshev) from the caster.
- * `buildStoneTombAbility` builds the whole cast from a `StoneTombVariant`; Tomb Wall (0539) is the
+ * `buildStoneTombAbility` builds the whole cast from a `StoneTombVariant`; Rock Wall (0539) is the
  * `wall` variant: a 3x1 stone line across the caster's front and gravel on every tile that touches
  * that line. Stone tiles deal the centre damage; gravel deals the outer damage.
  *
@@ -89,11 +89,11 @@ const STONE_TOMB_HITBOX = tileAreaHitbox({
 });
 
 /**
- * Tomb Wall: the same anchor, but a 3x1 stone line across the caster's front (diagonal when the
+ * Rock Wall: the same anchor, but a 3x1 stone line across the caster's front (diagonal when the
  * anchor is diagonal from the caster), gravel around it.
  * The stone is telegraphed in dark red and the gravel in light red.
  */
-const TOMB_WALL_HITBOX = tileAreaHitbox({
+const ROCK_WALL_HITBOX = tileAreaHitbox({
     anchor: { kind: 'chebyshev', maxTileOffset: STONE_TOMB_MAX_TILE_OFFSET },
     shape: tileShapes.plus(),
     zonesFor: (caster, aim) => {
@@ -321,7 +321,7 @@ function buildTimings(variant: StoneTombVariant): AbilityTimingInterval[] {
                 kind: 'select',
                 label: TOMB_LABEL,
                 // The wall variant telegraphs its stone line and gravel.
-                hitbox: variant.wall ? TOMB_WALL_HITBOX : STONE_TOMB_HITBOX,
+                hitbox: variant.wall ? ROCK_WALL_HITBOX : STONE_TOMB_HITBOX,
                 filter: 'any',
                 allowMiss: true,
             },
@@ -373,7 +373,7 @@ function buildTimings(variant: StoneTombVariant): AbilityTimingInterval[] {
     ];
 }
 
-/** What sets one Stone Tomb card apart from another (Stone Tomb 0530, Tomb Wall 0539). */
+/** What sets one Stone Tomb card apart from another (Stone Tomb 0530, Rock Wall 0539). */
 export interface StoneTombVariant {
     id: string;
     name: string;

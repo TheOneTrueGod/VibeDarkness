@@ -13,7 +13,7 @@ import { createCharge, type ChargeConfig, type ChargeNoteLike, type ChargeBehavi
 import { SpawnUnits, type SpawnUnitsConfig, type SpawnUnitsBehaviour } from './SpawnUnitsBehaviour';
 import { Leap, type LeapConfig, type LeapBehaviour } from './LeapBehaviour';
 import { GroundPatch, type GroundPatchConfig, type GroundPatchBehaviour } from './GroundPatchBehaviour';
-import { GroundTrail, type GroundTrailConfig, type GroundTrailBehaviour } from './GroundTrailBehaviour';
+import { GroundTrail, GroundTrailPlanner, type GroundTrailConfig, type GroundTrailBehaviour, type GroundTrailPlannerBehaviour } from './GroundTrailBehaviour';
 import { terrainStrike, type TerrainStrikeBehaviour } from './TerrainStrikeBehaviour';
 import { pulse, type PulseConfig, type PulseBehaviour } from './PulseBehaviour';
 import { arcSweep, type ArcSweepConfig, type ArcSweepBehaviour } from './ArcSweepBehaviour';
@@ -65,6 +65,8 @@ export const CastBehaviours = {
     GroundPatch: (config: GroundPatchConfig): GroundPatchBehaviour => GroundPatch(config),
     /** A runner head that lays a ground effect tile by tile along a heading over its window (the Creeper's thorn trail). */
     GroundTrail: (config: GroundTrailConfig): GroundTrailBehaviour => GroundTrail(config),
+    /** Plans a `GroundTrail` (same config) at the start of its interval, e.g. the windup, so its tiles and rolled length are known before the first one is laid and a `groundTiles` telegraph can show them. */
+    GroundTrailPlanner: (config: GroundTrailConfig): GroundTrailPlannerBehaviour => GroundTrailPlanner(config),
     /** Fluent terrain interaction (damage / consume rock, etc.) at a chosen point or tile area. Chain `.atPoint(...)`, `.damageRock()`, ... */
     TerrainStrike: (): TerrainStrikeBehaviour => terrainStrike(),
     /** Repeated pulses through its window; the damage function receives the pulse number. */

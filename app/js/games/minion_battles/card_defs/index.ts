@@ -67,9 +67,9 @@ import { ShatterCard } from './05_earth_core/0526_Shatter/0526Ability';
 import { FaultHarvestCard } from './05_earth_core/0528_FaultHarvest/0528Ability';
 import { SeismicGuardCard } from './05_earth_core/0529_SeismicGuard/0529Ability';
 import { StoneTombCard } from './05_earth_core/0530_StoneTomb/0530Ability';
-import { RockSlideCard } from './05_earth_core/0537_RockSlide/0537Ability';
+import { RockSpikeCard } from './05_earth_core/0537_RockSpike/0537Ability';
 import { ImpactWallCard } from './05_earth_core/0538_ImpactWall/0538Ability';
-import { TombWallCard } from './05_earth_core/0539_TombWall/0539Ability';
+import { RockWallCard } from './05_earth_core/0539_RockWall/0539Ability';
 import { KnockCard } from './05_earth_core/0531_Knock/0531Ability';
 import { AnchoredTremorCard } from './05_earth_core/0532_AnchoredTremor/0532Ability';
 import { StoneyPunchCard } from './05_earth_core/0533_StoneyPunch/0533Ability';
@@ -196,9 +196,9 @@ const cardDefs: CardDef[] = [
     FaultHarvestCard,
     SeismicGuardCard,
     StoneTombCard,
-    RockSlideCard,
+    RockSpikeCard,
     ImpactWallCard,
-    TombWallCard,
+    RockWallCard,
     KnockCard,
     AnchoredTremorCard,
     StoneyPunchCard,

@@ -14,6 +14,7 @@ import { getItemDef } from './items';
 import { LIGHT_TREE_ID, LIGHT_NODE_CORE } from '../../../researchTrees/trees/light';
 import { coreLightItem } from './items/core/017_core_light';
 import { normalizeResearchSources } from '../../../researchTrees/researchSources';
+import { applyResearchNodeIdAliases } from '../../../researchTrees/researchNodeIdAliases';
 import type { ResearchNodeSources } from '../../../researchTrees/types';
 import { getCharacterHunger, getCharacterMaxHunger } from './characterHunger';
 
@@ -131,7 +132,7 @@ export class CampaignCharacter {
         const rawEquipment = Array.isArray(data.equipment) ? [...data.equipment] : [];
         const rawResearchTrees =
             data.researchTrees && typeof data.researchTrees === 'object'
-                ? (data.researchTrees as Record<string, string[]>)
+                ? applyResearchNodeIdAliases(data.researchTrees as Record<string, string[]>)
                 : {};
         this.equipment = migrateLightCoreEquipment(rawEquipment, rawResearchTrees);
         this.knowledge =
@@ -145,8 +146,8 @@ export class CampaignCharacter {
         this.campaignId = typeof data.campaignId === 'string' ? data.campaignId : '';
         this.missionId = typeof data.missionId === 'string' ? data.missionId : '';
         this.researchTrees = rawResearchTrees;
-        this.researchNodeLevels = normalizeResearchNodeLevels(data.researchNodeLevels);
-        this.researchSources = normalizeResearchSources(data.researchSources);
+        this.researchNodeLevels = applyResearchNodeIdAliases(normalizeResearchNodeLevels(data.researchNodeLevels));
+        this.researchSources = applyResearchNodeIdAliases(normalizeResearchSources(data.researchSources));
         this.researchTreeLevels = normalizeResearchTreeLevels(data.researchTreeLevels);
         this.startingHungerFraction =
             typeof data.startingHungerFraction === 'number' && Number.isFinite(data.startingHungerFraction)

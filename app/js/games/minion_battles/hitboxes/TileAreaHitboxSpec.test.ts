@@ -204,7 +204,7 @@ describe('TileAreaHitboxSpec construction and contract', () => {
     });
 
     it('preview draws the telegraph and an arrow for a direction pick, and returns no candidates', () => {
-        // The arrow is opt-in (Rock Slide's direction pick sets it), so this case enables it explicitly.
+        // The arrow is opt-in (Rock Spike's direction pick sets it), so this case enables it explicitly.
         const hb = tileAreaHitbox({
             anchor: { kind: 'adjacentCardinal' },
             shape: tileShapes.single(),

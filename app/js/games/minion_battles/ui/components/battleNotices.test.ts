@@ -71,8 +71,8 @@ describe('createBattleNoticeStore', () => {
 
 describe('buildPresetNotice', () => {
     it('fills the ability name into pick_required', () => {
-        const n = buildPresetNotice('pick_required', { abilityName: 'Rock Slide' });
-        expect(n.detail).toContain('Rock Slide');
+        const n = buildPresetNotice('pick_required', { abilityName: 'Rock Spike' });
+        expect(n.detail).toContain('Rock Spike');
         expect(n.title).toBe('Target needed');
     });
 });

@@ -35,6 +35,7 @@ import type { OverlayRenderer } from './OverlayRenderer';
 import type { AbilityStatic, AbilityTelegraph, IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { asTelegraphPayload, telegraphWindupProgress } from '../../../abilities/telegraphTracking';
 import { aimLinesOffsets, drawAimLinesTelegraph, volleyWindupAt } from '../../../abilities/aimLinesTelegraph';
+import { collectPlannedTiles, drawGroundTilesTelegraph } from '../../../abilities/groundTilesTelegraph';
 import { normalizeAbilityTimingsToIntervals, resolveAbilityTimingEntries } from '../../../abilities/abilityTimings';
 import { LitClippingPreviewGraphics } from './LitClippingPreviewGraphics';
 import { LabelledPreviewGraphics } from './labelledPreviewGraphics';
@@ -799,6 +800,14 @@ export class PreviewRenderer {
             const aim = Math.atan2(targetY - caster.y, targetX - caster.x);
             const offsets = aimLinesOffsets(telegraph, windup.volley, engine);
             drawAimLinesTelegraph(gr, telegraph, caster, aim, offsets, windup.progress, gameTime);
+            return;
+        }
+
+        if (telegraph.kind === 'groundTiles') {
+            // The cast's planned tiles, each told over its own lead (not tied to the windup).
+            const intervals = normalizeAbilityTimingsToIntervals(resolveAbilityTimingEntries(ability, caster, engine));
+            const tiles = collectPlannedTiles(intervals, active.castPayload, active.castBehaviourPayloads);
+            drawGroundTilesTelegraph(gr, telegraph, tiles, getCastElapsedAt(active, gameTime), gameTime);
             return;
         }
 

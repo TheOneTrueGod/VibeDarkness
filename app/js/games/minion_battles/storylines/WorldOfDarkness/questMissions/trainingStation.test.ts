@@ -38,7 +38,7 @@ import {
     EARTH_NODE_EARTH_CORE,
     EARTH_NODE_SLIDE_WALL,
     EARTH_NODE_STONE_TOMB,
-    EARTH_NODE_TOMB_WALL,
+    EARTH_NODE_ROCK_WALL,
     EARTH_TREE_ID,
     earthTree,
 } from '../../../../../researchTrees/trees/earth';
@@ -142,7 +142,7 @@ describe('Chapter 3 Training station', () => {
 
     it('offers Earth core upgrades, the high-rank slots only at rank 12 while any is left', () => {
         const research = { [EARTH_TREE_ID]: [EARTH_NODE_EARTH_CORE, EARTH_NODE_STONE_TOMB] };
-        const rank12 = new Set([EARTH_NODE_TOMB_WALL, EARTH_NODE_SLIDE_WALL, EARTH_NODE_CLAW_HURL]);
+        const rank12 = new Set([EARTH_NODE_ROCK_WALL, EARTH_NODE_SLIDE_WALL, EARTH_NODE_CLAW_HURL]);
         const seenRank12 = new Set<string>();
         for (let i = 0; i < 40; i++) {
             const core = offeredRows(research, [CORE_ITEM_IDS.EarthCore], `earth-${i}`)

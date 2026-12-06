@@ -313,7 +313,7 @@ describe('ForcePushAbility', () => {
             .toBe(EARTH_CORE_STONE_HEALTH - FORCE_PUSH_WALL_TERRAIN_DAMAGE);
     });
 
-    it('travels about a rock-slide length on open ground', () => {
+    it('travels about a rock-spike length on open ground', () => {
         const caster = makeCaster(GRAVITY_DEFAULT_MAX);
         const flung = makeUnit('flung', MOVER_START_X, SHARED_Y, 'enemy');
         const engine = makeEngine([caster, flung]);

@@ -10,9 +10,9 @@ import { FIXED_DT } from '../../game/gameConstants';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { DEFAULT_UNIT_RADIUS } from '../../game/units/unit_defs/unitConstants';
 import {
-    ROCK_SLIDE_PROJECTILE_RADIUS,
-    ROCK_SLIDE_PROJECTILE_SPEED,
-    ROCK_SLIDE_TRAVEL_TILES,
+    ROCK_SPIKE_PROJECTILE_RADIUS,
+    ROCK_SPIKE_PROJECTILE_SPEED,
+    ROCK_SPIKE_TRAVEL_TILES,
 } from '../05_earth_core/earthCoreConstants';
 
 /** Floor gravity gain per round when far from enemies and projectiles. */
@@ -134,11 +134,11 @@ export const FORCE_PUSH_RELEASE_DURATION = 0.2;
 export const FORCE_PUSH_COOLDOWN_DURATION = 0.75;
 export const FORCE_PUSH_HOVER_HEIGHT_PX = 14;
 export const FORCE_PUSH_FALL_DURATION = 0.12;
-/** Matched to Rock Slide so the carry feels like that projectile. */
-export const FORCE_PUSH_FLIGHT_SPEED = ROCK_SLIDE_PROJECTILE_SPEED;
-export const FORCE_PUSH_FLIGHT_DISTANCE = ROCK_SLIDE_TRAVEL_TILES * CELL_SIZE;
-/** Minimum sweep thickness, matched to Rock Slide's projectile. Larger bodies use their own radius. */
-export const FORCE_PUSH_HIT_RADIUS = ROCK_SLIDE_PROJECTILE_RADIUS;
+/** Matched to Rock Spike so the carry feels like that projectile. */
+export const FORCE_PUSH_FLIGHT_SPEED = ROCK_SPIKE_PROJECTILE_SPEED;
+export const FORCE_PUSH_FLIGHT_DISTANCE = ROCK_SPIKE_TRAVEL_TILES * CELL_SIZE;
+/** Minimum sweep thickness, matched to Rock Spike's projectile. Larger bodies use their own radius. */
+export const FORCE_PUSH_HIT_RADIUS = ROCK_SPIKE_PROJECTILE_RADIUS;
 /** Skip overlaps that already exist at the start of the carry. */
 export const FORCE_PUSH_COLLISION_GRACE_PX = DEFAULT_UNIT_RADIUS;
 /** Knockback on enemies the body passes through, and the bounce off a wall. */

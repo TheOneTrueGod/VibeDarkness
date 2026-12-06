@@ -152,90 +152,90 @@ export const STONE_TOMB_MAX_USES = 2;
 /** Rock resource spent per cast. */
 export const STONE_TOMB_ROCK_COST = 2; // playtest: was 3
 
-/** Tomb Wall (0539): rock per cast, half again Stone Tomb's cost. */
-export const TOMB_WALL_ROCK_COST = STONE_TOMB_ROCK_COST * 1.5;
+/** Rock Wall (0539): rock per cast. */
+export const ROCK_WALL_ROCK_COST = 5;
 
-/** Tiles of stone in a Tomb Wall (a line across the caster's front), and rocks in an Impact Wall volley. */
+/** Tiles of stone in a Rock Wall (a line across the caster's front), and rocks in an Impact Wall volley. */
 export const STONE_WALL_LENGTH = 3;
 
 // ---------------------------------------------------------------------------
-// Rock Slide (0537)
+// Rock Spike (0537)
 // ---------------------------------------------------------------------------
 
 /** Chebyshev tile distance within which the rock to rip up must sit. */
-export const ROCK_SLIDE_ROCK_MAX_TILE_OFFSET = 2;
+export const ROCK_SPIKE_ROCK_MAX_TILE_OFFSET = 2;
 
 /** Loose px tether for both select steps; the tile-snap helpers are the authoritative limits. */
-export const ROCK_SLIDE_CAST_RANGE = 160;
+export const ROCK_SPIKE_CAST_RANGE = 160;
 
 /**
  * The rock pick is an interactive select at t=0. It lasts two ticks: a one-tick interval is active
  * on no tick (the first tick's elapsed time already equals its end), so it would never enter, and
  * its pick would never be validated. Start-0 selects are not gated, so the gate's forced entry
- * (which lets ROCK_SLIDE_AIM_END stay one tick) does not apply here.
+ * (which lets ROCK_SPIKE_AIM_END stay one tick) does not apply here.
  */
-export const ROCK_SLIDE_PICK_END = 2 * FIXED_DT;
+export const ROCK_SPIKE_PICK_END = 2 * FIXED_DT;
 
 /**
  * The windup ends here: the picked rock is destroyed at this moment, and the aim (direction) select
  * starts here. The select gate (see `findSelectGateSplit`) processes everything scheduled at or
  * before this time before the player is asked for the direction, so the rubble is already there.
  */
-export const ROCK_SLIDE_AIM_START = 0.4;
+export const ROCK_SPIKE_AIM_START = 0.4;
 
 /**
  * The direction select lasts one tick. As a gated select it enters on the tick after the gate tick,
  * which force-enters it even though it has already ended by then (see `selectGateDeferredIds`).
  */
-export const ROCK_SLIDE_AIM_END = ROCK_SLIDE_AIM_START + FIXED_DT;
+export const ROCK_SPIKE_AIM_END = ROCK_SPIKE_AIM_START + FIXED_DT;
 
 /** Rock projectile appears (end of the 0.3s outward-particle beat). */
-export const ROCK_SLIDE_SPAWN_TIME = 0.7;
+export const ROCK_SPIKE_SPAWN_TIME = 0.7;
 
 /** Slide-in ends and the projectile starts flying. */
-export const ROCK_SLIDE_LAUNCH_TIME = 0.85;
+export const ROCK_SPIKE_LAUNCH_TIME = 0.85;
 
 /** Slide-out ends; cooldown starts. */
-export const ROCK_SLIDE_SLIDE_END_TIME = 1.0;
+export const ROCK_SPIKE_SLIDE_END_TIME = 1.0;
 
 /**
- * Total cast time. The cooldown (from ROCK_SLIDE_SLIDE_END_TIME) runs until slightly after a
+ * Total cast time. The cooldown (from ROCK_SPIKE_SLIDE_END_TIME) runs until slightly after a
  * full-range flight lands: launch 0.85s + 5 tiles (200px) / 270px/s ~= 1.59s, so 1.7s.
  * Movement is free during the cooldown (`movementLock` ends at launch). Approximate on purpose:
  * not derived from the travel constants. (playtest: was 1.4)
  */
-export const ROCK_SLIDE_CAST_TIME = 1.7;
+export const ROCK_SPIKE_CAST_TIME = 1.7;
 
 /** Px the caster lunges toward the rock during the punch. */
-export const ROCK_SLIDE_PUNCH_DISTANCE = 14;
+export const ROCK_SPIKE_PUNCH_DISTANCE = 14;
 
-export const ROCK_SLIDE_DAMAGE = 12; // playtest: was 10
+export const ROCK_SPIKE_DAMAGE = 12; // playtest: was 10
 /** Enemies damaged per flight; further enemies are still knocked back. */
-export const ROCK_SLIDE_MAX_DAMAGE_TARGETS = 5;
-export const ROCK_SLIDE_KNOCKBACK_TIER = 3;
+export const ROCK_SPIKE_MAX_DAMAGE_TARGETS = 5;
+export const ROCK_SPIKE_KNOCKBACK_TIER = 3;
 /**
  * Max tiles the rock flies from its spawn tile before it settles (if no wall stops it first).
  * playtest: was 6. A future upgrade is expected to extend it.
  */
-export const ROCK_SLIDE_TRAVEL_TILES = 5;
-/** Px/s; slow enough to dodge. The projectile still travels the full ROCK_SLIDE_TRAVEL_TILES. */
-export const ROCK_SLIDE_PROJECTILE_SPEED = 270;
-export const ROCK_SLIDE_PROJECTILE_RADIUS = 18;
+export const ROCK_SPIKE_TRAVEL_TILES = 5;
+/** Px/s; slow enough to dodge. The projectile still travels the full ROCK_SPIKE_TRAVEL_TILES. */
+export const ROCK_SPIKE_PROJECTILE_SPEED = 270;
+export const ROCK_SPIKE_PROJECTILE_RADIUS = 18;
 
-/** Rock resource spent per Rock Slide cast. */
-export const ROCK_SLIDE_ROCK_COST = 1;
+/** Rock resource spent per Rock Spike cast. */
+export const ROCK_SPIKE_ROCK_COST = 1;
 
-/** Impact Wall (0538): damage per rock hit (each of the three rocks; lower than a single slide's ROCK_SLIDE_DAMAGE). */
+/** Impact Wall (0538): damage per rock hit (each of the three rocks; lower than a single slide's ROCK_SPIKE_DAMAGE). */
 export const IMPACT_WALL_DAMAGE = 10;
 
 /** Impact Wall: rock per cast. */
 export const IMPACT_WALL_ROCK_COST = 2;
 
-/** Uses of Rock Slide per round. */
-export const ROCK_SLIDE_MAX_USES = 2;
+/** Uses of Rock Spike per round. */
+export const ROCK_SPIKE_MAX_USES = 2;
 
-/** Uses of Impact Wall per round (refilled each round), one more than Rock Slide. */
-export const IMPACT_WALL_MAX_USES = ROCK_SLIDE_MAX_USES + 1;
+/** Uses of Impact Wall per round (refilled each round), one more than Rock Spike. */
+export const IMPACT_WALL_MAX_USES = ROCK_SPIKE_MAX_USES + 1;
 
-/** Rounds before Rock Slide can be recast. */
-export const ROCK_SLIDE_RECHARGE_TURNS = 2;
+/** Rounds before Rock Spike can be recast. */
+export const ROCK_SPIKE_RECHARGE_TURNS = 2;

@@ -120,6 +120,18 @@ export interface CastBehaviour {
      * skip it, so it starts no cast of its own until the window ends. See `isUnitHeldByCast`.
      */
     getHeldUnitIds?(behaviourPayload: unknown): readonly string[];
+    /**
+     * Ground tiles this behaviour will act on, each with the cast-elapsed second it does, once they are known (null
+     * before that). Read by the `groundTiles` ability telegraph so a tile can be told ahead of time. `windowStart` /
+     * `windowEnd` are this entry's resolved window in cast-elapsed seconds. Must be derived from the same rule the
+     * behaviour acts by (see `groundTrailSchedule`), never recomputed separately.
+     */
+    getTileSchedule?(context: {
+        castPayload: unknown;
+        behaviourPayload: unknown;
+        windowStart: number;
+        windowEnd: number;
+    }): readonly PlannedTile[] | null;
 }
 
 /** A render-only offset for one unit (see `CastBehaviour.getUnitRenderOffsets`). */
@@ -127,4 +139,10 @@ export interface UnitRenderOffset {
     unitId: string;
     x: number;
     y: number;
+}
+
+/** A ground tile a cast behaviour will act on at `layAt` (cast-elapsed seconds). */
+export interface PlannedTile {
+    tile: { col: number; row: number };
+    layAt: number;
 }

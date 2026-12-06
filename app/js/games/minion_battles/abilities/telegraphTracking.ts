@@ -68,7 +68,8 @@ export function getAbilityHitboxMaxRange(ability: AbilityStatic, caster: Unit, e
 }
 
 function shouldTrackTelegraph(ability: AbilityStatic): boolean {
-    return ability.telegraph?.trackTarget === true;
+    const telegraph = ability.telegraph;
+    return telegraph !== undefined && 'trackTarget' in telegraph && telegraph.trackTarget === true;
 }
 
 /**

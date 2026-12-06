@@ -152,16 +152,16 @@ describe('Projectile', () => {
             damage: 10,
             sourceTeamId: 'player',
             sourceUnitId: 'caster_1',
-            sourceAbilityId: 'rock_slide',
+            sourceAbilityId: 'rock_spike',
             maxDistance: 500,
-            heldBy: { unitId: 'caster_1', abilityId: 'rock_slide' },
+            heldBy: { unitId: 'caster_1', abilityId: 'rock_spike' },
         });
         proj.update(0.5, {});
 
         const restored = Projectile.fromJSON(JSON.parse(JSON.stringify(proj.toJSON())));
 
         expect(restored.isHeld).toBe(true);
-        expect(restored.heldBy).toEqual({ unitId: 'caster_1', abilityId: 'rock_slide' });
+        expect(restored.heldBy).toEqual({ unitId: 'caster_1', abilityId: 'rock_spike' });
         expect(restored.heldTime).toBeCloseTo(0.5, 5);
     });
 
@@ -201,9 +201,9 @@ describe('held projectiles', () => {
             damage: 10,
             sourceTeamId: 'player',
             sourceUnitId: 'caster_1',
-            sourceAbilityId: 'rock_slide',
+            sourceAbilityId: 'rock_spike',
             maxDistance: 500,
-            heldBy: { unitId: 'caster_1', abilityId: 'rock_slide' },
+            heldBy: { unitId: 'caster_1', abilityId: 'rock_spike' },
         });
         const unit = makeUnit('enemy_1', 110, 100);
 
@@ -224,9 +224,9 @@ describe('held projectiles', () => {
             damage: 10,
             sourceTeamId: 'player',
             sourceUnitId: 'caster_1',
-            sourceAbilityId: 'rock_slide',
+            sourceAbilityId: 'rock_spike',
             maxDistance: 500,
-            heldBy: { unitId: 'caster_1', abilityId: 'rock_slide' },
+            heldBy: { unitId: 'caster_1', abilityId: 'rock_spike' },
         });
         const unit = makeUnit('enemy_1', 110, 100);
 
@@ -249,9 +249,9 @@ describe('held projectiles', () => {
             damage: 10,
             sourceTeamId: 'player',
             sourceUnitId: 'caster_1',
-            sourceAbilityId: 'rock_slide',
+            sourceAbilityId: 'rock_spike',
             maxDistance: 500,
-            heldBy: { unitId: 'caster_1', abilityId: 'rock_slide' },
+            heldBy: { unitId: 'caster_1', abilityId: 'rock_spike' },
         });
 
         proj.cancelHeld();
@@ -271,9 +271,9 @@ describe('held projectiles', () => {
                 damage: 10,
                 sourceTeamId: 'player',
                 sourceUnitId: 'caster_1',
-                sourceAbilityId: 'rock_slide',
+                sourceAbilityId: 'rock_spike',
                 maxDistance: 500,
-                heldBy: { unitId: 'caster_1', abilityId: 'rock_slide' },
+                heldBy: { unitId: 'caster_1', abilityId: 'rock_spike' },
             });
             const engine = { gameTick: 42, gameTime: 7.5, getUnit: () => undefined };
 
@@ -287,10 +287,10 @@ describe('held projectiles', () => {
             const [message, details] = warn.mock.calls[0];
             expect(String(message)).toContain('[Projectile] held projectile orphaned');
             expect(String(message)).toContain('caster_1');
-            expect(String(message)).toContain('rock_slide');
+            expect(String(message)).toContain('rock_spike');
             expect(details).toMatchObject({
                 projectileId: proj.id,
-                heldBy: { unitId: 'caster_1', abilityId: 'rock_slide' },
+                heldBy: { unitId: 'caster_1', abilityId: 'rock_spike' },
                 holderExists: false,
                 gameTick: 42,
             });
@@ -316,7 +316,7 @@ describe('projectile wall stops and stonephase', () => {
             damage: 10,
             sourceTeamId: 'player',
             sourceUnitId: 'unit_1',
-            sourceAbilityId: 'rock_slide',
+            sourceAbilityId: 'rock_spike',
             maxDistance: 1000,
             modifiers: ['stopsAtWalls'],
         });
@@ -376,7 +376,7 @@ describe('projectile wall stops and stonephase', () => {
             damage: 10,
             sourceTeamId: 'player',
             sourceUnitId: 'unit_1',
-            sourceAbilityId: 'rock_slide',
+            sourceAbilityId: 'rock_spike',
             maxDistance: 1000,
             modifiers: ['stonephase', 'stopsAtWalls'],
         });
@@ -404,7 +404,7 @@ describe('projectile wall stops and stonephase', () => {
             damage: 10,
             sourceTeamId: 'player',
             sourceUnitId: 'unit_1',
-            sourceAbilityId: 'rock_slide',
+            sourceAbilityId: 'rock_spike',
             maxDistance: 15,
             modifiers: ['stonephase', 'stopsAtWalls'],
         });
@@ -425,7 +425,7 @@ describe('projectile wall stops and stonephase', () => {
             damage: 0,
             sourceTeamId: 'player',
             sourceUnitId: 'unit_1',
-            sourceAbilityId: 'rock_slide',
+            sourceAbilityId: 'rock_spike',
             maxDistance: 100,
             modifiers: ['stopsAtWalls'],
         });
@@ -477,7 +477,7 @@ describe('projectile terrain clearing', () => {
             damage: 0,
             sourceTeamId: 'player',
             sourceUnitId: 'caster_1',
-            sourceAbilityId: 'rock_slide',
+            sourceAbilityId: 'rock_spike',
             maxDistance: 10000,
             clearsTerrainEffects: { spec: TERRAIN_CLEARS.scour },
             ...extra,
@@ -501,7 +501,7 @@ describe('projectile terrain clearing', () => {
         expect(terrainLayers.getGroundEffectAt(2, 1)?.id).toBe('beside');
         expect(terrainLayers.getAirEffectAt(1, 0)?.id).toBe('air');
         expect(clearedEvents.length).toBeGreaterThan(0);
-        expect(clearedEvents[0]).toMatchObject({ source: { unitId: 'caster_1', abilityId: 'rock_slide' } });
+        expect(clearedEvents[0]).toMatchObject({ source: { unitId: 'caster_1', abilityId: 'rock_spike' } });
     });
 
     it('a wide sweep on an off-grid path reaches tiles a narrow one misses', () => {
@@ -533,7 +533,7 @@ describe('projectile terrain clearing', () => {
         terrainLayers.add(brambleAt('spawn', 0, 0));
         const proj = makeClearingProjectile(20, {
             velocityX: 0,
-            heldBy: { unitId: 'caster_1', abilityId: 'rock_slide' },
+            heldBy: { unitId: 'caster_1', abilityId: 'rock_spike' },
         });
 
         proj.update(1 / 60, engine);

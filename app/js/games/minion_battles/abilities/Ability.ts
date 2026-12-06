@@ -12,6 +12,7 @@ import type { WindupMovementPreset, WindupMovementSpan } from './windupMovement'
 import type { ResolvedTarget } from '../game/types';
 import type { ActiveAbility } from '../game/types';
 import type { Unit } from '../game/units/Unit';
+import type { RootbreakStyle } from './rootbreakTelegraph';
 import type { AbilityTimingEntry } from './abilityTimings';
 import { getDoNotRefundCutoffElapsed } from './abilityTimings';
 import type { AbilityEventRule } from './events/AbilityEventRule';
@@ -354,7 +355,22 @@ export interface AimLinesTelegraph {
     trackTarget?: boolean;
 }
 
-export type AbilityTelegraph = ShrinkingCircleTelegraph | GrowingLineTelegraph | AimLinesTelegraph;
+/**
+ * A tell on every ground tile a cast is about to act on, each over its own lead before the tile's moment. The tiles
+ * and their times come from the cast's own behaviours (any cast behaviour with `getTileSchedule`, e.g. `GroundTrail`
+ * planned by a `GroundTrailPlanner`), so what is told is exactly what is laid. Tiles staggered closer than `leadSec`
+ * show at once, each at its own stage. Drawn by `drawGroundTilesTelegraph` (`groundTilesTelegraph.ts`) with the
+ * Rootbreak tile painter (`rootbreakTelegraph.ts`); nothing is drawn until the plan exists.
+ */
+export interface GroundTilesTelegraph {
+    kind: 'groundTiles';
+    /** Seconds each tile is told before its moment. Default `ROOTBREAK_LEAD_SEC` (0.75). */
+    leadSec?: number;
+    /** Colours of the Rootbreak tell (e.g. `ROOTBREAK_GARDEN_STYLE`). */
+    style: RootbreakStyle;
+}
+
+export type AbilityTelegraph = ShrinkingCircleTelegraph | GrowingLineTelegraph | AimLinesTelegraph | GroundTilesTelegraph;
 
 /**
  * Simple capability / classification tags on an ability (distinct from structured `keywords` like nestedCard).

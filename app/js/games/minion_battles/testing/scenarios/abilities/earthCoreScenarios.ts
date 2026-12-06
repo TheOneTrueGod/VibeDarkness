@@ -23,8 +23,8 @@ import {
     GATHER_STONE_ROCK_RESOURCE_PER_TILE,
     DIGGING_CLAWS_ROCK_GAIN_PER_TILE,
     GATHER_STONE_RUBBLE_DAMAGE,
-    ROCK_SLIDE_DAMAGE,
-    ROCK_SLIDE_ROCK_COST,
+    ROCK_SPIKE_DAMAGE,
+    ROCK_SPIKE_ROCK_COST,
     STONE_TOMB_STAGE1_DAMAGE,
     STONE_TOMB_ROCK_COST,
 } from '../../../card_defs/05_earth_core/earthCoreConstants';
@@ -176,7 +176,7 @@ export const earthCoreShatterScenario: ScenarioDefinition = {
 // 0530 - Stone Tomb (stage 1: centre damage + centre rock; stage 2: plus damage + outer gravel)
 // ---------------------------------------------------------------------------
 
-/** Rock-cost abilities (Stone Tomb, Rock Slide): give the local player a rock resource holding `amount`. */
+/** Rock-cost abilities (Stone Tomb, Rock Spike): give the local player a rock resource holding `amount`. */
 function giveRock(engine: ReturnType<typeof buildTinyBattleEngine>, amount: number): void {
     const player = engine.getLocalPlayerUnit()!;
     const rock = new Rock();
@@ -307,9 +307,9 @@ function hasGroundEffect(engine: EarthEngine, col: number, row: number): boolean
 }
 
 // ---------------------------------------------------------------------------
-// 0537 - Rock Slide scours the ground layer along its path (projectile sweep + scour preset + layer filter)
+// 0537 - Rock Spike scours the ground layer along its path (projectile sweep + scour preset + layer filter)
 //
-// Same geometry as earthCoreRockSlideScenario: the rock flies east along row 5 from (4, 5) and rests
+// Same geometry as earthCoreRockSpikeScenario: the rock flies east along row 5 from (4, 5) and rests
 // at (8, 5). Brambles sit on the spawn tile and two path tiles; one more sits on (6, 6), whose nearest
 // edge is 20px from the path centre line (rock radius 18), so the sweep must not reach it.
 // ---------------------------------------------------------------------------
@@ -324,16 +324,16 @@ const RS_SCOUR_SIDE_TILE = { col: 6, row: 6 };
 const RS_SCOUR_AIR_TILE = { col: 6, row: 5 };
 const RS_SCOUR_AIR_EFFECT_ID = 'scour_air_marker';
 
-export const earthCoreRockSlideScoursGroundScenario: ScenarioDefinition = {
-    id: 'earth_core_0537_rock_slide_scours_ground',
-    title: 'Rock Slide (0537) erases ground effects along its path, leaving a side tile and the air layer alone',
+export const earthCoreRockSpikeScoursGroundScenario: ScenarioDefinition = {
+    id: 'earth_core_0537_rock_spike_scours_ground',
+    title: 'Rock Spike (0537) erases ground effects along its path, leaving a side tile and the air layer alone',
     category: 'ability',
     maxDurationMs: 6000,
     buildEngine() {
         const engine = buildTinyBattleEngine({ gridW: 12, gridH: 10, localPlayerId: P, grass: true });
         const grid = engine.terrainManager!.grid;
-        grid.set(ROCK_SLIDE_SCENARIO_ROCK_TILE.col, ROCK_SLIDE_SCENARIO_ROCK_TILE.row, TerrainType.Rock);
-        grid.set(ROCK_SLIDE_SCENARIO_WALL_TILE.col, ROCK_SLIDE_SCENARIO_WALL_TILE.row, TerrainType.Rock);
+        grid.set(ROCK_SPIKE_SCENARIO_ROCK_TILE.col, ROCK_SPIKE_SCENARIO_ROCK_TILE.row, TerrainType.Rock);
+        grid.set(ROCK_SPIKE_SCENARIO_WALL_TILE.col, ROCK_SPIKE_SCENARIO_WALL_TILE.row, TerrainType.Rock);
         for (const t of RS_SCOUR_PATH_TILES) placeEnemyBramble(engine, t.col, t.row);
         placeEnemyBramble(engine, RS_SCOUR_SIDE_TILE.col, RS_SCOUR_SIDE_TILE.row);
         engine.terrainLayers.add({
@@ -350,7 +350,7 @@ export const earthCoreRockSlideScoursGroundScenario: ScenarioDefinition = {
             dummyWorld: RS_DUMMY_POS,
             abilities: ['0537'],
         });
-        giveRock(engine, ROCK_SLIDE_ROCK_COST);
+        giveRock(engine, ROCK_SPIKE_ROCK_COST);
         return engine;
     },
     getInitialOrders(engine) {
@@ -366,7 +366,7 @@ export const earthCoreRockSlideScoursGroundScenario: ScenarioDefinition = {
     },
     assertPass(e) {
         const tm = e.terrainManager!;
-        const { col: lc, row: lr } = ROCK_SLIDE_SCENARIO_LANDING_TILE;
+        const { col: lc, row: lr } = ROCK_SPIKE_SCENARIO_LANDING_TILE;
         return RS_SCOUR_PATH_TILES.every((t) => !hasGroundEffect(e, t.col, t.row))
             && hasGroundEffect(e, RS_SCOUR_SIDE_TILE.col, RS_SCOUR_SIDE_TILE.row)
             && e.terrainLayers.getAirEffectAt(RS_SCOUR_AIR_TILE.col, RS_SCOUR_AIR_TILE.row)?.id === RS_SCOUR_AIR_EFFECT_ID
@@ -375,7 +375,7 @@ export const earthCoreRockSlideScoursGroundScenario: ScenarioDefinition = {
     },
     failureMessage(e) {
         const tm = e.terrainManager!;
-        const { col: lc, row: lr } = ROCK_SLIDE_SCENARIO_LANDING_TILE;
+        const { col: lc, row: lr } = ROCK_SPIKE_SCENARIO_LANDING_TILE;
         const path = RS_SCOUR_PATH_TILES.map((t) => `(${t.col},${t.row})=${hasGroundEffect(e, t.col, t.row) ? 'bramble' : 'clear'}`).join(' ');
         return `path tiles (want all clear): ${path}; side tile (${RS_SCOUR_SIDE_TILE.col},${RS_SCOUR_SIDE_TILE.row}) bramble=${hasGroundEffect(e, RS_SCOUR_SIDE_TILE.col, RS_SCOUR_SIDE_TILE.row)} (want true); air marker kept=${e.terrainLayers.getAirEffectAt(RS_SCOUR_AIR_TILE.col, RS_SCOUR_AIR_TILE.row)?.id === RS_SCOUR_AIR_EFFECT_ID} (want true); landing tile=${tm.getEffectiveTerrainType(lc, lr)} (want Rock); live projectiles=${e.projectiles.filter((p) => p.active).length}`;
     },
@@ -1120,37 +1120,37 @@ export const earthCoreGatherStoneNoRubbleStrikeWithoutResearchScenario: Scenario
 };
 
 // ---------------------------------------------------------------------------
-// 0537 - Rock Slide (rip up a rock, punch it east along row 5 into a wall)
+// 0537 - Rock Spike (rip up a rock, punch it east along row 5 into a wall)
 // ---------------------------------------------------------------------------
 
-export const ROCK_SLIDE_SCENARIO_ROCK_TILE = { col: 3, row: 3 };
-export const ROCK_SLIDE_SCENARIO_WALL_TILE = { col: 9, row: 5 };
-export const ROCK_SLIDE_SCENARIO_LANDING_TILE = { col: 8, row: 5 };
+export const ROCK_SPIKE_SCENARIO_ROCK_TILE = { col: 3, row: 3 };
+export const ROCK_SPIKE_SCENARIO_WALL_TILE = { col: 9, row: 5 };
+export const ROCK_SPIKE_SCENARIO_LANDING_TILE = { col: 8, row: 5 };
 const RS_PLAYER_POS = { x: 3 * CELL + CELL / 2, y: 5 * CELL + CELL / 2 };
 const RS_DUMMY_POS = { x: 7 * CELL + CELL / 2, y: 5 * CELL + CELL / 2 };
 const RS_ROCK_PICK = {
-    x: ROCK_SLIDE_SCENARIO_ROCK_TILE.col * CELL + CELL / 2,
-    y: ROCK_SLIDE_SCENARIO_ROCK_TILE.row * CELL + CELL / 2,
+    x: ROCK_SPIKE_SCENARIO_ROCK_TILE.col * CELL + CELL / 2,
+    y: ROCK_SPIKE_SCENARIO_ROCK_TILE.row * CELL + CELL / 2,
 };
 const RS_EAST_PICK = { x: 4 * CELL + CELL / 2, y: 5 * CELL + CELL / 2 };
 
-export const earthCoreRockSlideScenario: ScenarioDefinition = {
-    id: 'earth_core_0537_rock_slide',
-    title: `Rock Slide (0537) destroys the rock, hits the dummy for ${ROCK_SLIDE_DAMAGE}, and lands as rock at the wall`,
+export const earthCoreRockSpikeScenario: ScenarioDefinition = {
+    id: 'earth_core_0537_rock_spike',
+    title: `Rock Spike (0537) destroys the rock, hits the dummy for ${ROCK_SPIKE_DAMAGE}, and lands as rock at the wall`,
     category: 'ability',
     maxDurationMs: 6000,
     buildEngine() {
         const engine = buildTinyBattleEngine({ gridW: 12, gridH: 10, localPlayerId: P, grass: true });
         const grid = engine.terrainManager!.grid;
-        grid.set(ROCK_SLIDE_SCENARIO_ROCK_TILE.col, ROCK_SLIDE_SCENARIO_ROCK_TILE.row, TerrainType.Rock);
-        grid.set(ROCK_SLIDE_SCENARIO_WALL_TILE.col, ROCK_SLIDE_SCENARIO_WALL_TILE.row, TerrainType.Rock);
+        grid.set(ROCK_SPIKE_SCENARIO_ROCK_TILE.col, ROCK_SPIKE_SCENARIO_ROCK_TILE.row, TerrainType.Rock);
+        grid.set(ROCK_SPIKE_SCENARIO_WALL_TILE.col, ROCK_SPIKE_SCENARIO_WALL_TILE.row, TerrainType.Rock);
         placePlayerAndDummy(engine, {
             playerId: P,
             playerWorld: RS_PLAYER_POS,
             dummyWorld: RS_DUMMY_POS,
             abilities: ['0537'],
         });
-        giveRock(engine, ROCK_SLIDE_ROCK_COST);
+        giveRock(engine, ROCK_SPIKE_ROCK_COST);
         return engine;
     },
     getInitialOrders(engine) {
@@ -1167,11 +1167,11 @@ export const earthCoreRockSlideScenario: ScenarioDefinition = {
     assertPass(e) {
         const tm = e.terrainManager!;
         const d = e.getUnit('target_dummy');
-        const { col: rc, row: rr } = ROCK_SLIDE_SCENARIO_ROCK_TILE;
-        const { col: lc, row: lr } = ROCK_SLIDE_SCENARIO_LANDING_TILE;
+        const { col: rc, row: rr } = ROCK_SPIKE_SCENARIO_ROCK_TILE;
+        const { col: lc, row: lr } = ROCK_SPIKE_SCENARIO_LANDING_TILE;
         return Boolean(
             d
-            && d.maxHp - d.hp === ROCK_SLIDE_DAMAGE
+            && d.maxHp - d.hp === ROCK_SPIKE_DAMAGE
             && tm.getEffectiveTerrainType(rc, rr) === TerrainType.Gravel
             && tm.getEffectiveTerrainType(lc, lr) === TerrainType.Rock
             && e.projectiles.every((p) => !p.active),
@@ -1180,20 +1180,20 @@ export const earthCoreRockSlideScenario: ScenarioDefinition = {
     failureMessage(e) {
         const tm = e.terrainManager!;
         const d = e.getUnit('target_dummy');
-        const { col: rc, row: rr } = ROCK_SLIDE_SCENARIO_ROCK_TILE;
-        const { col: lc, row: lr } = ROCK_SLIDE_SCENARIO_LANDING_TILE;
-        return `dummy lost ${d ? d.maxHp - d.hp : '?'} hp (want ${ROCK_SLIDE_DAMAGE}); source tile=${tm.getEffectiveTerrainType(rc, rr)} (want Rubble); landing tile=${tm.getEffectiveTerrainType(lc, lr)} (want Rock); live projectiles=${e.projectiles.filter((p) => p.active).length}`;
+        const { col: rc, row: rr } = ROCK_SPIKE_SCENARIO_ROCK_TILE;
+        const { col: lc, row: lr } = ROCK_SPIKE_SCENARIO_LANDING_TILE;
+        return `dummy lost ${d ? d.maxHp - d.hp : '?'} hp (want ${ROCK_SPIKE_DAMAGE}); source tile=${tm.getEffectiveTerrainType(rc, rr)} (want Rubble); landing tile=${tm.getEffectiveTerrainType(lc, lr)} (want Rock); live projectiles=${e.projectiles.filter((p) => p.active).length}`;
     },
 };
 
 // ---------------------------------------------------------------------------
-// 0537 - Rock Slide lands on an enemy (the wall stop raises rock under a dummy, which is then freed)
+// 0537 - Rock Spike lands on an enemy (the wall stop raises rock under a dummy, which is then freed)
 // ---------------------------------------------------------------------------
 
 // The dummy stands on the resting tile, one tile short of the wall at (9, 5).
 const RS_LANDING_DUMMY_POS = {
-    x: ROCK_SLIDE_SCENARIO_LANDING_TILE.col * CELL + CELL / 2,
-    y: ROCK_SLIDE_SCENARIO_LANDING_TILE.row * CELL + CELL / 2,
+    x: ROCK_SPIKE_SCENARIO_LANDING_TILE.col * CELL + CELL / 2,
+    y: ROCK_SPIKE_SCENARIO_LANDING_TILE.row * CELL + CELL / 2,
 };
 
 /**
@@ -1211,16 +1211,16 @@ const RS_LANDING_BOX_TILES = [
 /** Damage from one controlled wall-unstick bounce (`tickControlledSlingshot`) or generic eject. */
 const WALL_UNSTICK_BOUNCE_DAMAGE = 5;
 
-export const earthCoreRockSlideLandsOnEnemyScenario: ScenarioDefinition = {
-    id: 'earth_core_0537_rock_slide_lands_on_enemy',
-    title: 'Rock Slide (0537) settles as rock under a dummy on its resting tile, and wall-unstick frees the dummy',
+export const earthCoreRockSpikeLandsOnEnemyScenario: ScenarioDefinition = {
+    id: 'earth_core_0537_rock_spike_lands_on_enemy',
+    title: 'Rock Spike (0537) settles as rock under a dummy on its resting tile, and wall-unstick frees the dummy',
     category: 'ability',
     maxDurationMs: 6000,
     buildEngine() {
         const engine = buildTinyBattleEngine({ gridW: 12, gridH: 10, localPlayerId: P, grass: true });
         const grid = engine.terrainManager!.grid;
-        grid.set(ROCK_SLIDE_SCENARIO_ROCK_TILE.col, ROCK_SLIDE_SCENARIO_ROCK_TILE.row, TerrainType.Rock);
-        grid.set(ROCK_SLIDE_SCENARIO_WALL_TILE.col, ROCK_SLIDE_SCENARIO_WALL_TILE.row, TerrainType.Rock);
+        grid.set(ROCK_SPIKE_SCENARIO_ROCK_TILE.col, ROCK_SPIKE_SCENARIO_ROCK_TILE.row, TerrainType.Rock);
+        grid.set(ROCK_SPIKE_SCENARIO_WALL_TILE.col, ROCK_SPIKE_SCENARIO_WALL_TILE.row, TerrainType.Rock);
         for (const t of RS_LANDING_BOX_TILES) grid.set(t.col, t.row, TerrainType.Rock);
         placePlayerAndDummy(engine, {
             playerId: P,
@@ -1228,7 +1228,7 @@ export const earthCoreRockSlideLandsOnEnemyScenario: ScenarioDefinition = {
             dummyWorld: RS_LANDING_DUMMY_POS,
             abilities: ['0537'],
         });
-        giveRock(engine, ROCK_SLIDE_ROCK_COST);
+        giveRock(engine, ROCK_SPIKE_ROCK_COST);
         return engine;
     },
     getInitialOrders(engine) {
@@ -1246,12 +1246,12 @@ export const earthCoreRockSlideLandsOnEnemyScenario: ScenarioDefinition = {
         const tm = e.terrainManager;
         const d = e.getUnit('target_dummy');
         if (!tm || !d || !d.isAlive()) return false;
-        const { col: lc, row: lr } = ROCK_SLIDE_SCENARIO_LANDING_TILE;
+        const { col: lc, row: lr } = ROCK_SPIKE_SCENARIO_LANDING_TILE;
         const dCol = Math.floor(d.x / CELL);
         const dRow = Math.floor(d.y / CELL);
         // The rock's hit plus at least one wall-unstick bounce: proves the dummy was inside the
         // settled rock and the unstick hand-off freed it.
-        return d.maxHp - d.hp >= ROCK_SLIDE_DAMAGE + WALL_UNSTICK_BOUNCE_DAMAGE
+        return d.maxHp - d.hp >= ROCK_SPIKE_DAMAGE + WALL_UNSTICK_BOUNCE_DAMAGE
             && tm.getEffectiveTerrainType(lc, lr) === TerrainType.Rock
             && tm.isPassable(d.x, d.y)
             && (dCol !== lc || dRow !== lr)
@@ -1260,9 +1260,9 @@ export const earthCoreRockSlideLandsOnEnemyScenario: ScenarioDefinition = {
     failureMessage(e) {
         const tm = e.terrainManager;
         const d = e.getUnit('target_dummy');
-        const { col: lc, row: lr } = ROCK_SLIDE_SCENARIO_LANDING_TILE;
+        const { col: lc, row: lr } = ROCK_SPIKE_SCENARIO_LANDING_TILE;
         const dCol = d ? Math.floor(d.x / CELL) : '?';
         const dRow = d ? Math.floor(d.y / CELL) : '?';
-        return `dummy alive=${d?.isAlive() ?? false} lost ${d ? d.maxHp - d.hp : '?'} hp (want >=${ROCK_SLIDE_DAMAGE + WALL_UNSTICK_BOUNCE_DAMAGE}: the hit plus a wall-unstick bounce) tile=(${dCol}, ${dRow}) terrain=${d ? tm?.getEffectiveTerrainType(Number(dCol), Number(dRow)) : '?'} (want passable, off the resting tile); resting tile=${tm?.getEffectiveTerrainType(lc, lr)} (want Rock); live projectiles=${e.projectiles.filter((p) => p.active).length}`;
+        return `dummy alive=${d?.isAlive() ?? false} lost ${d ? d.maxHp - d.hp : '?'} hp (want >=${ROCK_SPIKE_DAMAGE + WALL_UNSTICK_BOUNCE_DAMAGE}: the hit plus a wall-unstick bounce) tile=(${dCol}, ${dRow}) terrain=${d ? tm?.getEffectiveTerrainType(Number(dCol), Number(dRow)) : '?'} (want passable, off the resting tile); resting tile=${tm?.getEffectiveTerrainType(lc, lr)} (want Rock); live projectiles=${e.projectiles.filter((p) => p.active).length}`;
     },
 };

@@ -1,10 +1,10 @@
 /**
- * Rock Slide — Earth Core ground ability. The caster rips a rock tile out of the ground within two
+ * Rock Spike — Earth Core ground ability. The caster rips a rock tile out of the ground within two
  * tiles, picks one of the four tiles next to them, and punches the rock down that line as a fast
  * projectile that damages the first five enemies, knocks every enemy it touches off to the side,
- * and comes to rest as a new rock tile. Each cast costs `ROCK_SLIDE_ROCK_COST` rock.
+ * and comes to rest as a new rock tile. Each cast costs `ROCK_SPIKE_ROCK_COST` rock.
  *
- * `buildRockSlideAbility` builds the whole cast from a `RockSlideVariant`; Impact Wall (0538) is the
+ * `buildRockSpikeAbility` builds the whole cast from a `RockSpikeVariant`; Impact Wall (0538) is the
  * `wall` variant: it punches three rocks side by side (the picked tile and the two beside it, across
  * the slide). Each has the full effect, but the volley strikes each unit once between them, and each
  * comes to rest as its own rock tile. A side rock whose start tile is not spawnable is skipped.
@@ -51,24 +51,24 @@ import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { WATER_TERRAIN_TYPES } from '../../../terrain/TerrainType';
 import { TERRAIN_CLEARS } from '../../../game/terrainEffects/terrainClearing';
 import {
-    ROCK_SLIDE_CAST_RANGE,
-    ROCK_SLIDE_PICK_END,
-    ROCK_SLIDE_AIM_START,
-    ROCK_SLIDE_AIM_END,
-    ROCK_SLIDE_SPAWN_TIME,
-    ROCK_SLIDE_LAUNCH_TIME,
-    ROCK_SLIDE_SLIDE_END_TIME,
-    ROCK_SLIDE_CAST_TIME,
-    ROCK_SLIDE_PUNCH_DISTANCE,
-    ROCK_SLIDE_DAMAGE,
-    ROCK_SLIDE_MAX_DAMAGE_TARGETS,
-    ROCK_SLIDE_KNOCKBACK_TIER,
-    ROCK_SLIDE_TRAVEL_TILES,
-    ROCK_SLIDE_PROJECTILE_SPEED,
-    ROCK_SLIDE_PROJECTILE_RADIUS,
-    ROCK_SLIDE_RECHARGE_TURNS,
-    ROCK_SLIDE_MAX_USES,
-    ROCK_SLIDE_ROCK_COST,
+    ROCK_SPIKE_CAST_RANGE,
+    ROCK_SPIKE_PICK_END,
+    ROCK_SPIKE_AIM_START,
+    ROCK_SPIKE_AIM_END,
+    ROCK_SPIKE_SPAWN_TIME,
+    ROCK_SPIKE_LAUNCH_TIME,
+    ROCK_SPIKE_SLIDE_END_TIME,
+    ROCK_SPIKE_CAST_TIME,
+    ROCK_SPIKE_PUNCH_DISTANCE,
+    ROCK_SPIKE_DAMAGE,
+    ROCK_SPIKE_MAX_DAMAGE_TARGETS,
+    ROCK_SPIKE_KNOCKBACK_TIER,
+    ROCK_SPIKE_TRAVEL_TILES,
+    ROCK_SPIKE_PROJECTILE_SPEED,
+    ROCK_SPIKE_PROJECTILE_RADIUS,
+    ROCK_SPIKE_RECHARGE_TURNS,
+    ROCK_SPIKE_MAX_USES,
+    ROCK_SPIKE_ROCK_COST,
 } from '../earthCoreConstants';
 import {
     ROCK_PICK_HITBOX,
@@ -80,13 +80,13 @@ import {
     isSlideSourceTile,
     isUnbrokenSlideSource,
     slideLaneTiles,
-} from './rockSlideHelpers';
+} from './rockSpikeHelpers';
 import {
-    spawnRockSlideInwardChips,
-    spawnRockSlideOutwardChips,
-    spawnRockSlideBreak,
-    spawnRockSlideSettle,
-} from './rockSlideVfx';
+    spawnRockSpikeInwardChips,
+    spawnRockSpikeOutwardChips,
+    spawnRockSpikeBreak,
+    spawnRockSpikeSettle,
+} from './rockSpikeVfx';
 import { getCastElapsedAt } from '../../../game/time/actorClock';
 import { STONE_WALL_LENGTH } from '../earthCoreConstants';
 
@@ -98,9 +98,9 @@ const DIRECTION_LABEL = 'Direction';
 const DIRECTION_TARGET_INDEX = 1;
 
 /** Fraction of the punch window at which the caster reaches the rock (the launch). */
-const PUNCH_IMPACT_AT = (ROCK_SLIDE_LAUNCH_TIME - ROCK_SLIDE_SPAWN_TIME) / (ROCK_SLIDE_SLIDE_END_TIME - ROCK_SLIDE_SPAWN_TIME);
+const PUNCH_IMPACT_AT = (ROCK_SPIKE_LAUNCH_TIME - ROCK_SPIKE_SPAWN_TIME) / (ROCK_SPIKE_SLIDE_END_TIME - ROCK_SPIKE_SPAWN_TIME);
 
-const ROCK_SLIDE_IMAGE = `<svg width="40" height="40" xmlns="http://www.w3.org/2000/svg">
+const ROCK_SPIKE_IMAGE = `<svg width="40" height="40" xmlns="http://www.w3.org/2000/svg">
   <rect x="5" y="9" width="22" height="22" rx="3" fill="#757575" stroke="#4a4a4a" stroke-width="2"/>
   <path d="M10 16 L16 22 L13 28" fill="none" stroke="#3c3c3c" stroke-width="2"/>
   <path d="M29 14 L36 20 L29 26" fill="none" stroke="#e5e7eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
@@ -148,7 +148,7 @@ function settleRockAt(engine: AbilityEngineContext, x: number, y: number): void 
     const tile = worldToTile(x, y);
     engine.terrainManager?.createOrMarkRock(tile.col, tile.row);
     const centre = tileCentre(tile);
-    spawnRockSlideSettle(engine, centre.x, centre.y);
+    spawnRockSpikeSettle(engine, centre.x, centre.y);
 }
 
 /**
@@ -171,22 +171,22 @@ function destroyPickedRock(ctx: CastBehaviourTickContext): void {
     if (!tile || !tm || isUnbrokenSlideSource(tm, tile)) return;
     if (tm.destroyRock(tile.col, tile.row, ctx.caster.id)) {
         const c = tileCentre(tile);
-        spawnRockSlideBreak(ctx.engine, c.x, c.y);
+        spawnRockSpikeBreak(ctx.engine, c.x, c.y);
     }
 }
 
 /** The held projectile: starts on the spawn tile, flies along the direction, and stops at walls. */
-function rockLaunch(variant: RockSlideVariant): ProjectileLaunchBehaviour {
+function rockLaunch(variant: RockSpikeVariant): ProjectileLaunchBehaviour {
     const launch = CastBehaviours.ProjectileLaunch()
-        .withProjectileType('rock_slide')
-        .withRadius(ROCK_SLIDE_PROJECTILE_RADIUS)
-        .withSpeed(ROCK_SLIDE_PROJECTILE_SPEED)
-        .withMaxRange(ROCK_SLIDE_TRAVEL_TILES * CELL_SIZE)
+        .withProjectileType('rock_spike')
+        .withRadius(ROCK_SPIKE_PROJECTILE_RADIUS)
+        .withSpeed(ROCK_SPIKE_PROJECTILE_SPEED)
+        .withMaxRange(ROCK_SPIKE_TRAVEL_TILES * CELL_SIZE)
         .withResolveDamage(() => variant.damage)
         .withHitPolicy({
-            damagingHits: ROCK_SLIDE_MAX_DAMAGE_TARGETS,
+            damagingHits: ROCK_SPIKE_MAX_DAMAGE_TARGETS,
             overflow: 'knockbackOnly',
-            knockback: { tier: ROCK_SLIDE_KNOCKBACK_TIER, direction: { kind: 'sideOfTravel', angleDeg: 45 } },
+            knockback: { tier: ROCK_SPIKE_KNOCKBACK_TIER, direction: { kind: 'sideOfTravel', angleDeg: 45 } },
         })
         .withModifiers(['stopsAtWalls'])
         // Slides along the ground, so any water (shallow included) stops it; the rock sinks into that tile.
@@ -216,13 +216,13 @@ function punchDirection(ctx: CastBehaviourBaseContext): Point | null {
     return dir ? { x: dir.dirCol, y: dir.dirRow } : null;
 }
 
-function buildTimings(variant: RockSlideVariant): AbilityTimingInterval[] {
+function buildTimings(variant: RockSpikeVariant): AbilityTimingInterval[] {
     return [
         {
             // One-tick select at t=0: the rock is chosen before any cast time elapses (deferred first select).
             id: 'pickRock',
             start: 0,
-            end: ROCK_SLIDE_PICK_END,
+            end: ROCK_SPIKE_PICK_END,
             abilityPhase: AbilityPhase.Active,
             targetDef: {
                 kind: 'select',
@@ -240,8 +240,8 @@ function buildTimings(variant: RockSlideVariant): AbilityTimingInterval[] {
         },
         {
             id: 'windup',
-            start: ROCK_SLIDE_PICK_END,
-            end: ROCK_SLIDE_AIM_START,
+            start: ROCK_SPIKE_PICK_END,
+            end: ROCK_SPIKE_AIM_START,
             abilityPhase: AbilityPhase.Windup,
             targetDef: { kind: 'hit', labels: [ROCK_LABEL] },
             castBehaviours: [
@@ -249,7 +249,7 @@ function buildTimings(variant: RockSlideVariant): AbilityTimingInterval[] {
                     timingStart: 'start',
                     behaviour: CastBehaviours.Instant((ctx) => {
                         const tile = rockTileOf(ctx.caster, ctx.target);
-                        if (tile) spawnRockSlideInwardChips(ctx.engine, ctx.caster, tileCentre(tile));
+                        if (tile) spawnRockSpikeInwardChips(ctx.engine, ctx.caster, tileCentre(tile));
                     }),
                 },
                 {
@@ -268,8 +268,8 @@ function buildTimings(variant: RockSlideVariant): AbilityTimingInterval[] {
         },
         {
             id: 'pickDirection',
-            start: ROCK_SLIDE_AIM_START,
-            end: ROCK_SLIDE_AIM_END,
+            start: ROCK_SPIKE_AIM_START,
+            end: ROCK_SPIKE_AIM_END,
             abilityPhase: AbilityPhase.Active,
             doNotRefund: true,
             targetDef: {
@@ -291,15 +291,15 @@ function buildTimings(variant: RockSlideVariant): AbilityTimingInterval[] {
                     timingStart: 'start',
                     behaviour: CastBehaviours.Instant((ctx) => {
                         const dir = directionOf(ctx.caster, ctx.target);
-                        if (dir) spawnRockSlideOutwardChips(ctx.engine, ctx.caster, dir.dirCol, dir.dirRow);
+                        if (dir) spawnRockSpikeOutwardChips(ctx.engine, ctx.caster, dir.dirCol, dir.dirRow);
                     }),
                 },
             ],
         },
         {
             id: 'charge',
-            start: ROCK_SLIDE_AIM_END,
-            end: ROCK_SLIDE_SPAWN_TIME,
+            start: ROCK_SPIKE_AIM_END,
+            end: ROCK_SPIKE_SPAWN_TIME,
             abilityPhase: AbilityPhase.Active,
             doNotRefund: true,
             castBehaviours: [
@@ -309,8 +309,8 @@ function buildTimings(variant: RockSlideVariant): AbilityTimingInterval[] {
         },
         {
             id: 'punch',
-            start: ROCK_SLIDE_SPAWN_TIME,
-            end: ROCK_SLIDE_SLIDE_END_TIME,
+            start: ROCK_SPIKE_SPAWN_TIME,
+            end: ROCK_SPIKE_SLIDE_END_TIME,
             abilityPhase: AbilityPhase.Active,
             doNotRefund: true,
             targetDef: { kind: 'hit', labels: [DIRECTION_LABEL] },
@@ -318,7 +318,7 @@ function buildTimings(variant: RockSlideVariant): AbilityTimingInterval[] {
                 {
                     // The projectile is held from the start of the punch and released when the slide-in ends.
                     timingStart: 'start',
-                    timingEnd: ROCK_SLIDE_LAUNCH_TIME - ROCK_SLIDE_SPAWN_TIME,
+                    timingEnd: ROCK_SPIKE_LAUNCH_TIME - ROCK_SPIKE_SPAWN_TIME,
                     targetIndex: DIRECTION_TARGET_INDEX,
                     behaviour: rockLaunch(variant),
                 },
@@ -327,7 +327,7 @@ function buildTimings(variant: RockSlideVariant): AbilityTimingInterval[] {
                     timingEnd: 'end',
                     targetIndex: DIRECTION_TARGET_INDEX,
                     behaviour: CastBehaviours.CasterSlide({
-                        forwardDistance: ROCK_SLIDE_PUNCH_DISTANCE,
+                        forwardDistance: ROCK_SPIKE_PUNCH_DISTANCE,
                         backwardDistance: 0,
                         impactAt: PUNCH_IMPACT_AT,
                         direction: punchDirection,
@@ -335,14 +335,14 @@ function buildTimings(variant: RockSlideVariant): AbilityTimingInterval[] {
                 },
             ],
         },
-        { id: 'cooldown', start: ROCK_SLIDE_SLIDE_END_TIME, end: ROCK_SLIDE_CAST_TIME, abilityPhase: AbilityPhase.Cooldown },
+        { id: 'cooldown', start: ROCK_SPIKE_SLIDE_END_TIME, end: ROCK_SPIKE_CAST_TIME, abilityPhase: AbilityPhase.Cooldown },
     ];
 }
 
 // ---- Ability ----
 
-/** What sets one Rock Slide card apart from another (Rock Slide 0537, Impact Wall 0538). */
-export interface RockSlideVariant {
+/** What sets one Rock Spike card apart from another (Rock Spike 0537, Impact Wall 0538). */
+export interface RockSpikeVariant {
     id: string;
     name: string;
     flavorText: string;
@@ -357,27 +357,27 @@ export interface RockSlideVariant {
     abilityModes?: AbilityStatic['abilityModes'];
 }
 
-/** A Rock Slide card: the shared cast (rock pick, direction pick, held launch) for one variant. */
-export function buildRockSlideAbility(variant: RockSlideVariant): AbilityStatic {
+/** A Rock Spike card: the shared cast (rock pick, direction pick, held launch) for one variant. */
+export function buildRockSpikeAbility(variant: RockSpikeVariant): AbilityStatic {
     return defineAbility({
         id: variant.id,
         name: variant.name,
         flavorText: variant.flavorText,
         image: variant.image,
         resourceCost: { resourceId: 'rock', amount: variant.rockCost },
-        rechargeTurns: ROCK_SLIDE_RECHARGE_TURNS,
+        rechargeTurns: ROCK_SPIKE_RECHARGE_TURNS,
         maxUses: variant.maxUses,
-        prefireTime: ROCK_SLIDE_AIM_START,
+        prefireTime: ROCK_SPIKE_AIM_START,
         abilityTimings: buildTimings(variant),
         targets: [],
         windupMovement: 'stopped',
-        windupMovementUntil: ROCK_SLIDE_LAUNCH_TIME,
+        windupMovementUntil: ROCK_SPIKE_LAUNCH_TIME,
         interruptPolicy: { duringCooldown: 'end' },
-        aiSettings: { minRange: 0, maxRange: ROCK_SLIDE_CAST_RANGE },
+        aiSettings: { minRange: 0, maxRange: ROCK_SPIKE_CAST_RANGE },
         ...(variant.abilityModes ? { abilityModes: variant.abilityModes } : {}),
 
         getRange(): { minRange: number; maxRange: number } {
-            return { minRange: 0, maxRange: ROCK_SLIDE_CAST_RANGE };
+            return { minRange: 0, maxRange: ROCK_SPIKE_CAST_RANGE };
         },
 
         getTooltipText(): string[] {
@@ -404,14 +404,14 @@ export function buildRockSlideAbility(variant: RockSlideVariant): AbilityStatic 
             gameTime: number,
         ): void {
             const elapsed = getCastElapsedAt(active, gameTime);
-            if (elapsed < ROCK_SLIDE_AIM_START) {
+            if (elapsed < ROCK_SPIKE_AIM_START) {
                 const rockPos = pickPosition(active, ROCK_LABEL, 0);
                 const rockTile = rockPos ? resolveRockTile(caster, rockPos) : null;
                 if (rockTile) {
                     drawTileAreaTelegraph(gr, [rockTile], { ...TELEGRAPH_STYLES.danger, fillAlpha: 0.2 });
                 }
             }
-            if (elapsed >= ROCK_SLIDE_AIM_START && elapsed < ROCK_SLIDE_LAUNCH_TIME) {
+            if (elapsed >= ROCK_SPIKE_AIM_START && elapsed < ROCK_SPIKE_LAUNCH_TIME) {
                 const aimPos = pickPosition(active, DIRECTION_LABEL, DIRECTION_TARGET_INDEX);
                 const dir = aimPos ? resolveSlideDirection(caster, aimPos) : null;
                 if (dir) {
@@ -423,21 +423,21 @@ export function buildRockSlideAbility(variant: RockSlideVariant): AbilityStatic 
     });
 }
 
-export const RockSlideAbility_0537: AbilityStatic = buildRockSlideAbility({
+export const RockSpikeAbility_0537: AbilityStatic = buildRockSpikeAbility({
     id: ABILITY_ID,
-    name: 'Rock Slide',
+    name: 'Rock Spike',
     flavorText: 'The hillside comes down where you point.',
-    image: ROCK_SLIDE_IMAGE,
+    image: ROCK_SPIKE_IMAGE,
     wall: false,
-    damage: ROCK_SLIDE_DAMAGE,
-    rockCost: ROCK_SLIDE_ROCK_COST,
-    maxUses: ROCK_SLIDE_MAX_USES,
+    damage: ROCK_SPIKE_DAMAGE,
+    rockCost: ROCK_SPIKE_ROCK_COST,
+    maxUses: ROCK_SPIKE_MAX_USES,
     tooltip: [
-        `Launch nearby stone, dealing {${ROCK_SLIDE_DAMAGE}} damage to up to {${ROCK_SLIDE_MAX_DAMAGE_TARGETS}} enemies`,
-        `{Knockback ${ROCK_SLIDE_KNOCKBACK_TIER}}`,
+        `Launch nearby stone, dealing {${ROCK_SPIKE_DAMAGE}} damage to up to {${ROCK_SPIKE_MAX_DAMAGE_TARGETS}} enemies`,
+        `{Knockback ${ROCK_SPIKE_KNOCKBACK_TIER}}`,
     ],
 });
 
-export const RockSlideCard: CardDef = {
+export const RockSpikeCard: CardDef = {
     abilityId: ABILITY_ID,
 };

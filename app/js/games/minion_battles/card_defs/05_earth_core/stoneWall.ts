@@ -1,6 +1,6 @@
 /**
  * A 3-long line of stone standing across an approach, plus the gravel that rings it.
- * Stone Tomb's Tomb Wall places one. A diagonal approach (within 22.5° of one) gets a diagonal line
+ * Stone Tomb's Rock Wall places one. A diagonal approach (within 22.5° of one) gets a diagonal line
  * of the same 3 stones (`wallAxisAcrossWithDiagonals`); its gravel ring is every tile touching it.
  */
 

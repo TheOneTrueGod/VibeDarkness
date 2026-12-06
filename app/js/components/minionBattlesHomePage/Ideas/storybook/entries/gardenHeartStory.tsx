@@ -6,6 +6,7 @@ import {
     GARDEN_HEART_STYLES,
     type GardenHeartPaletteOption,
 } from '../../fxArt/gardenHeartArt';
+import { RootbreakSection } from './rootbreakStory';
 import { controlBoolean, controlString, type StorybookControlValues, type StorybookEntry } from '../storybookTypes';
 
 const ALL = 'all';
@@ -63,6 +64,7 @@ function render(values: StorybookControlValues) {
     return (
         <div className="flex flex-col gap-6">
             <FxStyleSheet />
+            <RootbreakSection values={values} />
             <Section title="Selected look" note="The look the plan settled on (plan 0006, The garden boss: The look).">
                 <div className="flex flex-wrap items-start gap-4 rounded-md border border-primary bg-surface-light px-4 py-3">
                     <FxArtTile id={`gh-heart-${CHOSEN_STYLE.id}`} palette={toPalette(CHOSEN_PALETTE)} background={background} scale={1.3} />
@@ -172,6 +174,9 @@ export const GARDEN_HEART_STORY: StorybookEntry = {
             defaultValue: 'dark',
         },
         { kind: 'toggle', id: 'chosenOnly', label: 'Selected only', defaultValue: false },
+        { kind: 'range', id: 'progress', label: 'Rootbreak progress', min: 0, max: 100, step: 1, defaultValue: 60, unit: '%' },
+        { kind: 'toggle', id: 'paused', label: 'Freeze trail', defaultValue: false },
+        { kind: 'range', id: 'at', label: 'Trail time', min: 0, max: 2.6, step: 0.05, defaultValue: 1.2, unit: 's' },
     ],
     render,
 };

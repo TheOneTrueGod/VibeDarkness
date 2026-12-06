@@ -1,5 +1,5 @@
 /**
- * Rock Slide (0537) pick geometry. Imports no ability modules so the ability, its preview and its
+ * Rock Spike (0537) pick geometry. Imports no ability modules so the ability, its preview and its
  * tests all share one definition of where the picks land.
  *
  * Terrain checks live on TerrainManager (`isIntactRockAt`, `isInBounds`, `getEffectiveTerrainType`),
@@ -11,13 +11,13 @@ import type { TerrainManager } from '../../../terrain/TerrainManager';
 import { wallAxisAcross, worldToTile, type TileCoord } from '../../../abilities/tileAreaHelpers';
 import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
 import { cellsAroundTile, tileAreaHitbox, tileShapes } from '../../../hitboxes/TileAreaHitboxSpec';
-import { ROCK_SLIDE_ROCK_MAX_TILE_OFFSET, ROCK_SLIDE_CAST_RANGE, STONE_WALL_LENGTH } from '../earthCoreConstants';
+import { ROCK_SPIKE_ROCK_MAX_TILE_OFFSET, ROCK_SPIKE_CAST_RANGE, STONE_WALL_LENGTH } from '../earthCoreConstants';
 
 /** Rock pick: one tile within 2 tiles (Chebyshev) of the caster. */
 export const ROCK_PICK_HITBOX = tileAreaHitbox({
-    anchor: { kind: 'chebyshev', maxTileOffset: ROCK_SLIDE_ROCK_MAX_TILE_OFFSET },
+    anchor: { kind: 'chebyshev', maxTileOffset: ROCK_SPIKE_ROCK_MAX_TILE_OFFSET },
     shape: tileShapes.single(),
-    castRange: ROCK_SLIDE_CAST_RANGE,
+    castRange: ROCK_SPIKE_CAST_RANGE,
     style: TELEGRAPH_STYLES.danger,
 });
 
@@ -25,7 +25,7 @@ export const ROCK_PICK_HITBOX = tileAreaHitbox({
 export const DIRECTION_PICK_HITBOX = tileAreaHitbox({
     anchor: { kind: 'adjacentCardinal' },
     shape: tileShapes.single(),
-    castRange: ROCK_SLIDE_CAST_RANGE,
+    castRange: ROCK_SPIKE_CAST_RANGE,
     style: TELEGRAPH_STYLES.danger,
     directionArrow: true,
 });
@@ -43,7 +43,7 @@ export const DIRECTION_PICK_WALL_HITBOX = tileAreaHitbox({
         const dir = resolveSlideDirection(caster, aim);
         return dir ? laneOffsets(dir.dirCol, dir.dirRow) : tileShapes.single();
     },
-    castRange: ROCK_SLIDE_CAST_RANGE,
+    castRange: ROCK_SPIKE_CAST_RANGE,
     style: TELEGRAPH_STYLES.danger,
     directionArrow: true,
 });
@@ -73,7 +73,7 @@ export function resolveSlideDirection(
 }
 
 /**
- * Source tiles Rock Slide draws from without breaking: any caster may pick them, whatever its access,
+ * Source tiles Rock Spike draws from without breaking: any caster may pick them, whatever its access,
  * and they stay standing.
  */
 export const UNBROKEN_SLIDE_SOURCE_TYPES: readonly TerrainType[] = [TerrainType.Brick];

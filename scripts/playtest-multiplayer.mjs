@@ -45,7 +45,7 @@ const HEADED = process.env.PLAYTEST_HEADED === '1';
 const SOLO = process.env.PLAYTEST_SOLO === '1';
 const ACCOUNTS = process.env.PLAYTEST_ACCOUNTS ?? 'playwright';
 const REJOIN_LOBBY = process.env.PLAYTEST_LOBBY ?? null;
-/** Rock Slide's first pick is a rock tile, which the enemy-clicking autoplay can't answer. */
+/** Rock Spike's first pick is a rock tile, which the enemy-clicking autoplay can't answer. */
 const DEFAULT_SKIP_ABILITIES = ['0537'];
 const SKIP_ABILITIES = (process.env.PLAYTEST_SKIP_ABILITIES ?? DEFAULT_SKIP_ABILITIES.join(','))
     .split(',')

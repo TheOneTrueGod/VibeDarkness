@@ -1,6 +1,6 @@
 /**
  * The cached terrain sprite must repaint tiles whose effective terrain changes without a
- * `terrain_stone_damaged` event, e.g. rock raised by `createOrMarkRock` (Rock Slide landing,
+ * `terrain_stone_damaged` event, e.g. rock raised by `createOrMarkRock` (Rock Spike landing,
  * Stone Tomb) or rock removed by a checkpoint restore.
  */
 import { GRAVEL_CHIP_COLORS } from './gravelSpeckle';

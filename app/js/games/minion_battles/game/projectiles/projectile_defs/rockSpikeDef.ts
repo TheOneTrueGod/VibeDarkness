@@ -4,7 +4,7 @@ import type { IProjectileDef } from './types';
 /** A flying rock terrain tile: tile-sized square in the Rock terrain colour (#757575) with cracks. */
 const HALF = 18;
 
-export const rockSlideDef: IProjectileDef = {
+export const rockSpikeDef: IProjectileDef = {
     createVisual() {
         const g = new Graphics();
         g.roundRect(-HALF, -HALF, HALF * 2, HALF * 2, 3);

@@ -151,7 +151,7 @@ describe('resolveResearchRewardSlots - stat (Training) slots', () => {
     const CHIP_EQUIPMENT = [ROCKS, CORE_ITEM_IDS.EarthCore];
     const CHIP_RESEARCH = {
         [WEAPONS_TREE_ID]: ['throw_rock'],
-        [EARTH_TREE_ID]: ['earth_core', 'digging_claws', 'earth_rock_slide', 'earth_stone_tomb', 'rapid_throw'],
+        [EARTH_TREE_ID]: ['earth_core', 'digging_claws', 'earth_rock_spike', 'earth_stone_tomb', 'rapid_throw'],
     };
 
     function offeredStatNodeIds(

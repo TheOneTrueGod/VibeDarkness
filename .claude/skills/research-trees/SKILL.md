@@ -69,7 +69,7 @@ A node's `tier` is its **rank** in trees tagged `core`:
 |------|----------|
 | 10 | The tree's core (mission reward only). Command Core's Loyal Companion also grants Heel and Sic 'Em. |
 | 11 | First set of abilities (Storm: Thunderclap, Static Step; Earth: Digging Claws, Stone Tomb; Command: Mimic Thorn, Mimic Brambles; Light: Imbuement, Shield of Light; Gravity: Collapse, Lift, Locus; Blood: Claws, Burst, Pact; Armory: Mace, Shield, Repair Post) |
-| 12 | Upgrades to those abilities, and the Earth upgrades chapter 3 campsites offer (Tomb Wall, Impact Wall, Hurling Claws, Grinding Debris). Also Forked Lightning, Blood Splinters, Repulse, Radiant Reach, Blinding Flare, Empower Pet |
+| 12 | Upgrades to those abilities, and the Earth upgrades chapter 3 campsites offer (Rock Wall, Impact Wall, Hurling Claws, Grinding Debris). Also Forked Lightning, Blood Splinters, Repulse, Radiant Reach, Blinding Flare, Empower Pet |
 | 13 | Remaining nodes (Earth's others, Light's Gather Light / Increased Radiance / Attuned / Lay Hands, Ease Burdens) |
 | 14 | Upgrades to rank-13 abilities |
 

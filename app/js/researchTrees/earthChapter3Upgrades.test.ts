@@ -9,7 +9,7 @@ import {
     EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE,
     EARTH_NODE_SLIDE_WALL,
     EARTH_NODE_STONE_TOMB,
-    EARTH_NODE_TOMB_WALL,
+    EARTH_NODE_ROCK_WALL,
     EARTH_TREE_ID,
 } from './trees/earth';
 import { resolveCharacterLoadout } from '../games/minion_battles/character_defs/characterLoadout';
@@ -23,7 +23,7 @@ import { CORE_ITEM_IDS } from '../games/minion_battles/character_defs/items';
 
 const CHAPTER3_UPGRADES = [
     EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE,
-    EARTH_NODE_TOMB_WALL,
+    EARTH_NODE_ROCK_WALL,
     EARTH_NODE_SLIDE_WALL,
     EARTH_NODE_CLAW_HURL,
 ] as const;
@@ -67,13 +67,13 @@ describe('Earth chapter 3 upgrades', () => {
             expect(getResearchNodeTags(earthTree, entry), id).toContain('core');
         }
         expect(node(EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE).prereqNodeIds).toEqual([EARTH_NODE_GATHER_STONE]);
-        expect(node(EARTH_NODE_TOMB_WALL).prereqNodeIds).toEqual([EARTH_NODE_STONE_TOMB]);
+        expect(node(EARTH_NODE_ROCK_WALL).prereqNodeIds).toEqual([EARTH_NODE_STONE_TOMB]);
         expect(node(EARTH_NODE_SLIDE_WALL).prereqNodeIds).toEqual([EARTH_NODE_EARTH_CORE]);
         expect(node(EARTH_NODE_CLAW_HURL).prereqNodeIds).toEqual([EARTH_NODE_EARTH_CORE]);
     });
 
     it.each([
-        { nodeId: EARTH_NODE_TOMB_WALL, baseCardId: '0530', wallCardId: '0539', research: [EARTH_NODE_EARTH_CORE, EARTH_NODE_STONE_TOMB] },
+        { nodeId: EARTH_NODE_ROCK_WALL, baseCardId: '0530', wallCardId: '0539', research: [EARTH_NODE_EARTH_CORE, EARTH_NODE_STONE_TOMB] },
         { nodeId: EARTH_NODE_SLIDE_WALL, baseCardId: '0537', wallCardId: '0538', research: [EARTH_NODE_EARTH_CORE] },
     ])('$nodeId replaces card $baseCardId with its own wall card $wallCardId, and modifies neither', ({ nodeId, baseCardId, wallCardId, research }) => {
         const entry = node(nodeId);
@@ -102,7 +102,7 @@ describe('Earth chapter 3 upgrades', () => {
         const coreOnly = offeredIds([EARTH_NODE_EARTH_CORE], 400);
         expect(coreOnly.has(EARTH_NODE_SLIDE_WALL)).toBe(true);
         expect(coreOnly.has(EARTH_NODE_CLAW_HURL)).toBe(true);
-        expect(coreOnly.has(EARTH_NODE_TOMB_WALL)).toBe(false);
+        expect(coreOnly.has(EARTH_NODE_ROCK_WALL)).toBe(false);
         expect(coreOnly.has(EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE)).toBe(false);
     });
 });

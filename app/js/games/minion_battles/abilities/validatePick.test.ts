@@ -1,6 +1,6 @@
 import './AbilityRegistry';
 import { describe, expect, it } from 'vitest';
-import { RockSlideAbility_0537 } from '../card_defs/05_earth_core/0537_RockSlide/0537Ability';
+import { RockSpikeAbility_0537 } from '../card_defs/05_earth_core/0537_RockSpike/0537Ability';
 import type { GameEngine } from '../game/GameEngine';
 import type { HitboxPreviewCaster } from '../hitboxes/Hitbox';
 import { nullHitbox } from '../hitboxes/HitboxSpec';
@@ -10,7 +10,7 @@ import { buildAiSelectTargets } from './targeting';
 import { worldToTile, tileCentre } from './tileAreaHelpers';
 import { TerrainType } from '../terrain/TerrainType';
 import { CELL_SIZE } from '../terrain/TerrainGrid';
-import { earthCoreRockSlideScenario, ROCK_SLIDE_SCENARIO_ROCK_TILE } from '../testing/scenarios/abilities/earthCoreScenarios';
+import { earthCoreRockSpikeScenario, ROCK_SPIKE_SCENARIO_ROCK_TILE } from '../testing/scenarios/abilities/earthCoreScenarios';
 
 /** Mirrors the headless runner: once nobody is mid-cast the engine waits for orders, so answer with a wait. */
 function resolveOrderPause(engine: GameEngine): void {
@@ -42,29 +42,29 @@ function recordingGraphics(): { gr: IAbilityPreviewGraphics; calls: string[] } {
 }
 
 describe('AI select plans respect validatePick', () => {
-    it('marks the Rock Slide plan unusable when the enemy is not on a rock within reach', () => {
-        const engine = earthCoreRockSlideScenario.buildEngine() as GameEngine;
+    it('marks the Rock Spike plan unusable when the enemy is not on a rock within reach', () => {
+        const engine = earthCoreRockSpikeScenario.buildEngine() as GameEngine;
         const player = engine.getLocalPlayerUnit()!;
         const dummy = engine.getUnit('target_dummy')!;
         const dummyTile = worldToTile(dummy.x, dummy.y);
         // Precondition: the enemy stands on grass, so the rock pick must be rejected.
         expect(engine.terrainManager!.getEffectiveTerrainType(dummyTile.col, dummyTile.row)).not.toBe(TerrainType.Rock);
 
-        const built = buildAiSelectTargets(player, RockSlideAbility_0537, dummy, engine);
+        const built = buildAiSelectTargets(player, RockSpikeAbility_0537, dummy, engine);
         expect(built.targets).toHaveLength(2);
         expect(built.valid).toBe(false);
     });
 });
 
-describe('Rock Slide fizzles when its committed rock is gone', () => {
+describe('Rock Spike fizzles when its committed rock is gone', () => {
     it('a committed rock pick that is no longer rock ends the cast with no projectile', () => {
-        const engine = earthCoreRockSlideScenario.buildEngine() as GameEngine;
-        const { col, row } = ROCK_SLIDE_SCENARIO_ROCK_TILE;
+        const engine = earthCoreRockSpikeScenario.buildEngine() as GameEngine;
+        const { col, row } = ROCK_SPIKE_SCENARIO_ROCK_TILE;
         expect(engine.terrainManager!.getEffectiveTerrainType(col, row)).toBe(TerrainType.Rock);
         // The rock is removed before the order runs, so the committed pick is illegal when its interval enters.
         expect(engine.terrainManager!.destroyRock(col, row)).not.toBeNull();
 
-        for (const order of earthCoreRockSlideScenario.getInitialOrders(engine)) {
+        for (const order of earthCoreRockSpikeScenario.getInitialOrders(engine)) {
             engine.state.orderMgr.applyOrder(order);
         }
         for (let i = 0; i < 5; i++) tick(engine);

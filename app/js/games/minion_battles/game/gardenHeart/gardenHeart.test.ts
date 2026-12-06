@@ -60,6 +60,7 @@ import {
     SPIKE_RING_RATES,
     RUNNER_VINE_MAX_TILES,
     RUNNER_VINE_MIN_TILES,
+    RUNNER_VINE_WINDUP_SEC,
     THORNSPITTER_ID,
     THORN_FANS_ABILITY_ID,
     THORN_FAN_COUNT,
@@ -81,6 +82,8 @@ import { normalizeAbilityTimingsToIntervals, resolveAbilityTimingEntries } from 
 import { getCastElapsed } from '../time/actorClock';
 import { getBattleVariable, setBattleVariable } from '../battleVariables';
 import { trailTiles } from '../../abilities/CastBehaviours/GroundTrailBehaviour';
+import { collectPlannedTiles } from '../../abilities/groundTilesTelegraph';
+import { ROOTBREAK_LEAD_SEC } from '../../abilities/rootbreakTelegraph';
 import { gardenSpikeRingRate } from '../../card_defs/16_enemy_garden_heart/1605_SpikeRing/1605Ability';
 import { peekPhaseState } from '../units/components/phaseComponent';
 import { ROUND_DURATION } from '../gameConstants';
@@ -513,6 +516,9 @@ describe('Hive Gourd', () => {
 });
 
 describe('Creeper', () => {
+    const thornEffects = () => [...engine.terrainLayers.allEffects.values()].filter((e) => e.effectType === GARDEN_THORN_EFFECT_TYPE);
+    const thornCells = () => thornEffects().map((e) => e.area as { col: number; row: number });
+
     it('lays dark thorns along a straight line toward the target, a few tiles, and they stay after it pulls back', () => {
         setupEngine();
         const creeper = addEnemy(ENEMY_CREEPER, centre(5), centre(20));
@@ -530,6 +536,54 @@ describe('Creeper', () => {
         const cols = cells.map((c) => c.col).sort((a, b) => a - b);
         expect(cols[0]).toBeGreaterThanOrEqual(5);
         for (let i = 1; i < cols.length; i++) expect(cols[i]! - cols[i - 1]!).toBe(1);
+    });
+
+    it('plans the trail at cast start (one roll), tells each tile ahead of time, and lays each tile when its tell ends', () => {
+        setupEngine();
+        const rolls: number[] = [];
+        const roll = engine.generateRandomInteger.bind(engine);
+        engine.generateRandomInteger = (min: number, max: number) => {
+            const v = roll(min, max);
+            if (min === RUNNER_VINE_MIN_TILES && max === RUNNER_VINE_MAX_TILES) rolls.push(v);
+            return v;
+        };
+        const creeper = addEnemy(ENEMY_CREEPER, centre(5), centre(20));
+        const player = addPlayer(centre(25), centre(20));
+        const ability = getAbility(RUNNER_VINE_ABILITY_ID)!;
+        cast(creeper, RUNNER_VINE_ABILITY_ID, at(player));
+        const active = creeper.activeAbilities.find((a) => a.abilityId === RUNNER_VINE_ABILITY_ID)!;
+        const intervals = normalizeAbilityTimingsToIntervals(resolveAbilityTimingEntries(ability, creeper, engine));
+        const planned = () => collectPlannedTiles(intervals, active.castPayload, active.castBehaviourPayloads);
+
+        // Nothing planned before the first tick; after it the whole plan is known, long before any thorn is laid.
+        expect(planned()).toEqual([]);
+        stepSeconds(0.1, () => (player.hp = player.maxHp));
+        const plan = planned();
+        expect(rolls).toHaveLength(1);
+        expect(plan).toHaveLength(rolls[0]!);
+        expect(thornCells()).toHaveLength(0);
+        const startTime = engine.gameTime - getCastElapsed(creeper, active, engine);
+
+        // A mid-cast save carries the plan, so a restored cast tells and lays the same tiles.
+        const saved = (serializeUnit(creeper, engine.gameTick) as unknown as { activeAbilities: Array<{ castPayload: unknown; castBehaviourPayloads: unknown }> }).activeAbilities[0]!;
+        const restored = collectPlannedTiles(intervals, saved.castPayload, saved.castBehaviourPayloads as Record<string, unknown>);
+        expect(restored).toEqual(plan);
+
+        // The first tile's tell ends as the grow window opens; the tells overlap (a new tile starts before the last ends).
+        expect(plan[0]!.layAt).toBeCloseTo(RUNNER_VINE_WINDUP_SEC, 6);
+        expect(plan[1]!.layAt - plan[0]!.layAt).toBeLessThan(ROOTBREAK_LEAD_SEC);
+
+        // Every thorn lands within a couple of ticks of its scheduled second, on its planned tile.
+        stepSeconds(3, () => (player.hp = player.maxHp));
+        expect(rolls).toHaveLength(1);
+        const laid = thornEffects();
+        expect(laid).toHaveLength(plan.length);
+        for (const { tile, layAt } of plan) {
+            const e = laid.find((t) => (t.area as { col: number; row: number }).col === tile.col && (t.area as { row: number }).row === tile.row)!;
+            expect(e, `tile ${tile.col},${tile.row}`).toBeDefined();
+            expect(e.placedAtGameTime - startTime).toBeGreaterThanOrEqual(layAt - 1e-6);
+            expect(e.placedAtGameTime - startTime - layAt).toBeLessThan(0.1);
+        }
     });
 
     it('trailTiles walks outward one tile at a time with no repeats, even on a diagonal', () => {

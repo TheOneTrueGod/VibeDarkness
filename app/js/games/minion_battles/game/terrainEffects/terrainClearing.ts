@@ -28,7 +28,7 @@ export interface TerrainClearSpec {
 }
 
 export const TERRAIN_CLEARS = {
-    /** Ground layer only (rock slides, stone strikes). */
+    /** Ground layer only (rock spikes, stone strikes). */
     scour: { layers: ['ground'] },
     /** Air layer only (wind). */
     gust: { layers: ['air'] },

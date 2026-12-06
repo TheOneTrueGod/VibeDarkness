@@ -1,5 +1,5 @@
 /**
- * Rock Slide (0537) visual effects. Deterministic geometry only (no Math.random).
+ * Rock Spike (0537) visual effects. Deterministic geometry only (no Math.random).
  */
 
 import { Effect } from '../../../game/effects/Effect';
@@ -7,12 +7,12 @@ import { StoryHomingParticleEmitter } from '../../../game/effects/StoryHomingPar
 import type { Unit } from '../../../game/units/Unit';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { FIXED_DT } from '../../../game/gameConstants';
-import { ROCK_SLIDE_SPAWN_TIME, ROCK_SLIDE_AIM_START } from '../earthCoreConstants';
+import { ROCK_SPIKE_SPAWN_TIME, ROCK_SPIKE_AIM_START } from '../earthCoreConstants';
 
 const CHIP_COUNT = 4;
 const CHIP_TINTS = [0x9ca3af, 0x757575, 0xb0b0b0, 0x6b5b4f];
 
-export interface RockSlideVfxEngine {
+export interface RockSpikeVfxEngine {
     addEffect(effect: Effect): void;
     addEffectEmitter(emitter: StoryHomingParticleEmitter): void;
 }
@@ -21,12 +21,12 @@ export interface RockSlideVfxEngine {
  * Flight time of the chips that fly from the ripped-up rock into the caster. They start on the first
  * windup tick and land 0.05s before the rock is destroyed at the end of the windup.
  */
-const INWARD_FLIGHT = ROCK_SLIDE_AIM_START - FIXED_DT - 0.05;
+const INWARD_FLIGHT = ROCK_SPIKE_AIM_START - FIXED_DT - 0.05;
 /** Flight time of the chips that fly out of the caster along the slide direction. */
-const OUTWARD_FLIGHT = ROCK_SLIDE_SPAWN_TIME - ROCK_SLIDE_AIM_START;
+const OUTWARD_FLIGHT = ROCK_SPIKE_SPAWN_TIME - ROCK_SPIKE_AIM_START;
 
 function emitChip(
-    engine: RockSlideVfxEngine,
+    engine: RockSpikeVfxEngine,
     from: { x: number; y: number },
     to: { x: number; y: number },
     index: number,
@@ -60,15 +60,15 @@ function emitChip(
 }
 
 /** Step 1: chips tear loose from the picked rock and stream into the caster. */
-export function spawnRockSlideInwardChips(engine: RockSlideVfxEngine, caster: Unit, rock: { x: number; y: number }): void {
+export function spawnRockSpikeInwardChips(engine: RockSpikeVfxEngine, caster: Unit, rock: { x: number; y: number }): void {
     for (let i = 0; i < CHIP_COUNT; i++) {
         emitChip(engine, rock, { x: caster.x, y: caster.y }, i, INWARD_FLIGHT, caster.id);
     }
 }
 
 /** Step 4: chips burst out of the caster toward the chosen direction. */
-export function spawnRockSlideOutwardChips(
-    engine: RockSlideVfxEngine,
+export function spawnRockSpikeOutwardChips(
+    engine: RockSpikeVfxEngine,
     caster: Unit,
     dirCol: number,
     dirRow: number,
@@ -86,12 +86,12 @@ export function spawnRockSlideOutwardChips(
 }
 
 /** Step 2: dust and a crack where the rock was destroyed. */
-export function spawnRockSlideBreak(engine: RockSlideVfxEngine, x: number, y: number): void {
+export function spawnRockSpikeBreak(engine: RockSpikeVfxEngine, x: number, y: number): void {
     engine.addEffect(new Effect({ x, y, duration: 0.3, effectType: 'TerrainImpact' }));
 }
 
 /** A rock settling into the ground (projectile landing, or cancelled before launch). */
-export function spawnRockSlideSettle(engine: RockSlideVfxEngine, x: number, y: number): void {
+export function spawnRockSpikeSettle(engine: RockSpikeVfxEngine, x: number, y: number): void {
     engine.addEffect(new Effect({ x, y, duration: 0.3, effectType: 'TerrainImpact' }));
     engine.addEffect(new Effect({
         x,

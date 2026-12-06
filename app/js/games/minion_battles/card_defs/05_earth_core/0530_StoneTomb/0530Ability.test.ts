@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import '../../../abilities/AbilityRegistry';
 import { StoneTomb } from './0530Ability';
-import { TombWallAbility_0539 } from '../0539_TombWall/0539Ability';
+import { RockWallAbility_0539 } from '../0539_RockWall/0539Ability';
 import type { AbilityStatic } from '../../../abilities/Ability';
 import { Unit } from '../../../game/units/Unit';
 import { EventBus } from '../../../game/EventBus';
@@ -27,7 +27,7 @@ import {
     STONE_TOMB_MAX_TILE_OFFSET,
     STONE_WALL_LENGTH,
     STONE_TOMB_MAX_USES,
-    TOMB_WALL_ROCK_COST,
+    ROCK_WALL_ROCK_COST,
 } from '../earthCoreConstants';
 import type { Effect } from '../../../game/effects/Effect';
 import { EARTH_SPELL_CIRCLE_EFFECT_TYPE } from '../../../game/effect_defs/spellCircleEffects';
@@ -407,14 +407,14 @@ describe('Stone Tomb (0530)', () => {
     });
 });
 
-describe('Tomb Wall (0539)', () => {
+describe('Rock Wall (0539)', () => {
     it('is its own card with its own rock cost, and swaps to Stone Tomb', () => {
-        expect(TombWallAbility_0539.name).toBe('Tomb Wall');
-        expect(TombWallAbility_0539.resourceCost).toEqual({ resourceId: 'rock', amount: TOMB_WALL_ROCK_COST });
-        expect(TOMB_WALL_ROCK_COST).toBe(STONE_TOMB_ROCK_COST * 1.5);
-        expect(TombWallAbility_0539.maxUses).toBe(STONE_TOMB_MAX_USES);
+        expect(RockWallAbility_0539.name).toBe('Rock Wall');
+        expect(RockWallAbility_0539.resourceCost).toEqual({ resourceId: 'rock', amount: ROCK_WALL_ROCK_COST });
+        expect(ROCK_WALL_ROCK_COST).toBe(5);
+        expect(RockWallAbility_0539.maxUses).toBe(STONE_TOMB_MAX_USES);
         expect(StoneTomb.resourceCost).toEqual({ resourceId: 'rock', amount: STONE_TOMB_ROCK_COST });
-        const modes = TombWallAbility_0539.abilityModes!;
+        const modes = RockWallAbility_0539.abilityModes!;
         expect(modes.defaultMode).toBe('wall');
         expect(modes.modeAbilityIds).toEqual({ tomb: StoneTomb.id });
         expect(modes.fallbackMode).toBe('tomb');
@@ -423,7 +423,7 @@ describe('Tomb Wall (0539)', () => {
     });
 
     it('telegraphs its stone line and gravel; Stone Tomb keeps the plus', () => {
-        const wallPick = intervalById('pickTomb', TombWallAbility_0539).targetDef;
+        const wallPick = intervalById('pickTomb', RockWallAbility_0539).targetDef;
         const plusPick = intervalById('pickTomb').targetDef;
         expect(wallPick?.kind === 'select' && plusPick?.kind === 'select' && wallPick.hitbox !== plusPick.hitbox).toBe(true);
     });
@@ -434,14 +434,14 @@ describe('Tomb Wall (0539)', () => {
         const onGravel = makeUnit('b', 'enemy', 5, 4);
         const { engine, createOrMarkRock, createRubble } = setup([caster, onStone, onGravel]);
 
-        enterInterval('stage1', engine, caster, target(5, 5), TombWallAbility_0539);
+        enterInterval('stage1', engine, caster, target(5, 5), RockWallAbility_0539);
         expect(onStone.hp).toBe(100 - STONE_TOMB_STAGE1_DAMAGE);
         expect(onGravel.hp).toBe(100);
         const stone = createOrMarkRock.mock.calls.map(([col, row]) => `${col},${row}`).sort();
         expect(stone).toEqual(['4,5', '5,5', '6,5']);
         expect(stone).toHaveLength(STONE_WALL_LENGTH);
 
-        enterInterval('stage2', engine, caster, target(5, 5), TombWallAbility_0539);
+        enterInterval('stage2', engine, caster, target(5, 5), RockWallAbility_0539);
         expect(onStone.hp).toBe(100 - STONE_TOMB_STAGE1_DAMAGE);
         expect(onGravel.hp).toBe(100 - STONE_TOMB_STAGE2_DAMAGE);
         const gravel = createRubble.mock.calls.map(([col, row]) => `${col},${row}`).sort();
@@ -460,12 +460,12 @@ describe('Tomb Wall (0539)', () => {
         const caster = makeUnit('c', 'player', casterCol, casterRow);
         const { engine, createOrMarkRock, createRubble } = setup([caster]);
 
-        enterInterval('stage1', engine, caster, target(5, 6), TombWallAbility_0539);
+        enterInterval('stage1', engine, caster, target(5, 6), RockWallAbility_0539);
         const stone = createOrMarkRock.mock.calls.map(([col, row]) => `${col},${row}`).sort();
         expect(stone).toEqual(expected);
         expect(stone).toHaveLength(STONE_WALL_LENGTH);
 
-        enterInterval('stage2', engine, caster, target(5, 6), TombWallAbility_0539);
+        enterInterval('stage2', engine, caster, target(5, 6), RockWallAbility_0539);
         const gravel = createRubble.mock.calls.map(([col, row]) => `${col},${row}`);
         expect(gravel).toHaveLength(16);
         for (const cell of expected) expect(gravel).not.toContain(cell);
@@ -473,7 +473,7 @@ describe('Tomb Wall (0539)', () => {
 
     it('previews the diagonal wall the cast raises', () => {
         const caster = makeUnit('c', 'player', 2, 9);
-        const pick = intervalById('pickTomb', TombWallAbility_0539).targetDef;
+        const pick = intervalById('pickTomb', RockWallAbility_0539).targetDef;
         if (pick?.kind !== 'select') throw new Error('no tomb pick');
         const cells = (pick.hitbox as unknown as { resolveCells(c: Unit, a: { x: number; y: number }): { col: number; row: number }[] })
             .resolveCells(caster, target(5, 6)[0]!.position!);

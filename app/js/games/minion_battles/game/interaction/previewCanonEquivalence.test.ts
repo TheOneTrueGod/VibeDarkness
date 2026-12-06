@@ -50,7 +50,7 @@ import { knockbackCtxFromEngine, tryApplyKnockbackByTier } from '../../crowdCont
 import { isITSPreviewComplete } from './isITSPreviewComplete';
 import { stubNetAdapter } from '../testNetAdapter';
 import { Rock } from '../../resources/Rock';
-import { ROCK_SLIDE_ROCK_COST } from '../../card_defs/05_earth_core/earthCoreConstants';
+import { ROCK_SPIKE_ROCK_COST } from '../../card_defs/05_earth_core/earthCoreConstants';
 
 /** PunchNEW — single melee strike, implicated in the 5E0F6B incident (plan Context). */
 const PUNCH_ABILITY_ID = '0120';
@@ -62,10 +62,10 @@ const DOUBLE_PUNCH_TARGET_2_LABEL = 'Target 2';
 /** Digging Claws — wall-penetrating dash; earlier preview/canon offender (commit 36cfe8a). */
 const DIGGING_CLAWS_ABILITY_ID = '0534';
 const DIGGING_CLAWS_DASH_LABEL = 'Direction to dash';
-/** Rock Slide — two gated selects (Rock at t=0, Direction mid-cast) and a held projectile. */
-const ROCK_SLIDE_ABILITY_ID = '0537';
-const ROCK_SLIDE_ROCK_LABEL = 'Rock';
-const ROCK_SLIDE_DIRECTION_LABEL = 'Direction';
+/** Rock Spike — two gated selects (Rock at t=0, Direction mid-cast) and a held projectile. */
+const ROCK_SPIKE_ABILITY_ID = '0537';
+const ROCK_SPIKE_ROCK_LABEL = 'Rock';
+const ROCK_SPIKE_DIRECTION_LABEL = 'Direction';
 
 const SOLO_PLAYER_ID = 'p1';
 
@@ -369,9 +369,9 @@ describe('preview/canon execution equivalence (Step 5)', () => {
         engineB.destroy();
     });
 
-    it('Rock Slide (0537): rollback-committed ITS run matches the canonical wire-order run', async () => {
+    it('Rock Spike (0537): rollback-committed ITS run matches the canonical wire-order run', async () => {
         const { engineA, engineB } = await runPreviewCanonEquivalence({
-            abilityId: ROCK_SLIDE_ABILITY_ID,
+            abilityId: ROCK_SPIKE_ABILITY_ID,
             setup: (caster, engine) => {
                 const tm = engine.terrainManager!;
                 const c = worldToTile(caster.x, caster.y);
@@ -380,13 +380,13 @@ describe('preview/canon execution equivalence (Step 5)', () => {
                 const east = { col: c.col + 1, row: c.row };
                 tm.grid.set(rock.col, rock.row, TerrainType.Rock);
                 tm.grid.set(east.col, east.row, TerrainType.Grass);
-                // Rock Slide costs rock.
+                // Rock Spike costs rock.
                 const stock = new Rock();
                 caster.attachResource(stock, engine.eventBus);
-                stock.add(ROCK_SLIDE_ROCK_COST);
+                stock.add(ROCK_SPIKE_ROCK_COST);
                 return {
-                    [ROCK_SLIDE_ROCK_LABEL]: { type: 'pixel', position: tileCentre(rock) },
-                    [ROCK_SLIDE_DIRECTION_LABEL]: { type: 'pixel', position: tileCentre(east) },
+                    [ROCK_SPIKE_ROCK_LABEL]: { type: 'pixel', position: tileCentre(rock) },
+                    [ROCK_SPIKE_DIRECTION_LABEL]: { type: 'pixel', position: tileCentre(east) },
                 };
             },
         });
@@ -734,11 +734,11 @@ const GENERIC_HARNESS_UNSUPPORTED_ABILITY_IDS: Record<string, string> = {
     '0611': "Beast Claw declares two separate 'Target' select windows (slash1/slash2) sharing one "
         + "label; the harness's single label->pause->resolve loop can't disambiguate the second "
         + "window from the first (see card_defs/utility/0611_BeastClaw/0611Ability.ts).",
-    [ROCK_SLIDE_ABILITY_ID]: 'Rock Slide needs an intact rock tile for its first pick (validatePick); '
+    [ROCK_SPIKE_ABILITY_ID]: 'Rock Spike needs an intact rock tile for its first pick (validatePick); '
         + 'the generic harness aims at a dummy on open ground, so the cast fizzles. Covered by the '
-        + 'dedicated Rock Slide case above.',
-    '0538': 'Impact Wall is the Rock Slide cast (buildRockSlideAbility) and needs the same intact rock tile '
-        + 'for its first pick; covered by the dedicated Rock Slide case above.',
+        + 'dedicated Rock Spike case above.',
+    '0538': 'Impact Wall is the Rock Spike cast (buildRockSpikeAbility) and needs the same intact rock tile '
+        + 'for its first pick; covered by the dedicated Rock Spike case above.',
 };
 
 describe('preview/canon execution equivalence — all registered abilities (Step 5, generalized)', () => {

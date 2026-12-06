@@ -132,7 +132,7 @@ const EARTH_STYLE: SpellCircleStyleDef = {
 
 /**
  * Earth, light: the same stones, fewer and smaller, that hop up and drop back quickly. For short
- * charge beats (Rock Slide draws one before the rock breaks and another before it flies).
+ * charge beats (Rock Spike draws one before the rock breaks and another before it flies).
  */
 const EARTH_LIGHT_STYLE: SpellCircleStyleDef = {
     id: SPELL_CIRCLE_STYLE_EARTH_LIGHT,

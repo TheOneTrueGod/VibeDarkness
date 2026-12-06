@@ -1,6 +1,6 @@
 import '../../../abilities/AbilityRegistry';
 import { describe, expect, it, vi } from 'vitest';
-import { RockSlideAbility_0537 } from './0537Ability';
+import { RockSpikeAbility_0537 } from './0537Ability';
 import { ImpactWallAbility_0538 } from '../0538_ImpactWall/0538Ability';
 import { applyLockedAbilityModes } from '../../../storylines/BaseMissionDef';
 import { getAvailableModes, resolveEffectiveMode } from '../../../abilities/resolveAbilityMode';
@@ -15,25 +15,25 @@ import { createTargetDummyAtWorld } from '../../../testing/fixtures/targetDummie
 import { initializeAbilityRuntimeForUnit } from '../../../abilities/abilityUses';
 import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRunner';
 import {
-    earthCoreRockSlideScenario,
-    ROCK_SLIDE_SCENARIO_ROCK_TILE,
-    ROCK_SLIDE_SCENARIO_LANDING_TILE,
+    earthCoreRockSpikeScenario,
+    ROCK_SPIKE_SCENARIO_ROCK_TILE,
+    ROCK_SPIKE_SCENARIO_LANDING_TILE,
 } from '../../../testing/scenarios/abilities/earthCoreScenarios';
 import {
-    ROCK_SLIDE_AIM_START,
-    ROCK_SLIDE_AIM_END,
-    ROCK_SLIDE_PICK_END,
-    ROCK_SLIDE_SPAWN_TIME,
-    ROCK_SLIDE_LAUNCH_TIME,
-    ROCK_SLIDE_CAST_TIME,
-    ROCK_SLIDE_DAMAGE,
+    ROCK_SPIKE_AIM_START,
+    ROCK_SPIKE_AIM_END,
+    ROCK_SPIKE_PICK_END,
+    ROCK_SPIKE_SPAWN_TIME,
+    ROCK_SPIKE_LAUNCH_TIME,
+    ROCK_SPIKE_CAST_TIME,
+    ROCK_SPIKE_DAMAGE,
     IMPACT_WALL_DAMAGE,
     IMPACT_WALL_MAX_USES,
     IMPACT_WALL_ROCK_COST,
-    ROCK_SLIDE_MAX_USES,
-    ROCK_SLIDE_ROCK_COST,
-    ROCK_SLIDE_TRAVEL_TILES,
-    ROCK_SLIDE_SLIDE_END_TIME,
+    ROCK_SPIKE_MAX_USES,
+    ROCK_SPIKE_ROCK_COST,
+    ROCK_SPIKE_TRAVEL_TILES,
+    ROCK_SPIKE_SLIDE_END_TIME,
     STONE_WALL_LENGTH,
 } from '../earthCoreConstants';
 import { getUnitEffectiveSpeed } from '../../../game/units/unitAbilityQueries';
@@ -42,7 +42,7 @@ import {
     isSlideSpawnTile,
     resolveRockTile,
     resolveSlideDirection,
-} from './rockSlideHelpers';
+} from './rockSpikeHelpers';
 import { snapAdjacentCardinalTile, tileCentre } from '../../../abilities/tileAreaHelpers';
 import {
     buildTinyBattleEngine,
@@ -52,16 +52,16 @@ import {
 
 const SPAWN_TILE = { col: 4, row: 5 };
 
-/** Rock Slide costs rock: give the local player exactly one cast's worth. */
-function stockRockSlideCost(engine: GameEngine): void {
+/** Rock Spike costs rock: give the local player exactly one cast's worth. */
+function stockRockSpikeCost(engine: GameEngine): void {
     const rock = new Rock();
     engine.getLocalPlayerUnit()!.attachResource(rock, engine.eventBus);
-    rock.add(ROCK_SLIDE_ROCK_COST);
+    rock.add(ROCK_SPIKE_ROCK_COST);
 }
 
 function setup(): { engine: GameEngine; player: Unit; start: number } {
-    const engine = earthCoreRockSlideScenario.buildEngine() as GameEngine;
-    for (const order of earthCoreRockSlideScenario.getInitialOrders(engine)) {
+    const engine = earthCoreRockSpikeScenario.buildEngine() as GameEngine;
+    for (const order of earthCoreRockSpikeScenario.getInitialOrders(engine)) {
         engine.state.orderMgr.applyOrder(order);
     }
     // The order starts the cast on the first stepped tick.
@@ -99,24 +99,24 @@ function pixelAt(col: number, row: number) {
     };
 }
 
-describe('Rock Slide (0537) timeline', () => {
+describe('Rock Spike (0537) timeline', () => {
     it('plays the steps in order and the caster stays put until the slide', () => {
         const { engine, player, start } = setup();
         const startPos = { x: player.x, y: player.y };
-        const { col, row } = ROCK_SLIDE_SCENARIO_ROCK_TILE;
+        const { col, row } = ROCK_SPIKE_SCENARIO_ROCK_TILE;
 
-        stepToElapsed(engine, start, ROCK_SLIDE_AIM_START - 0.05);
+        stepToElapsed(engine, start, ROCK_SPIKE_AIM_START - 0.05);
         expect(terrain(engine, col, row)).toBe(TerrainType.Rock);
         expect(liveProjectiles(engine)).toHaveLength(0);
 
-        stepToElapsed(engine, start, ROCK_SLIDE_AIM_START + 0.05);
+        stepToElapsed(engine, start, ROCK_SPIKE_AIM_START + 0.05);
         expect(terrain(engine, col, row)).toBe(TerrainType.Gravel);
         expect(liveProjectiles(engine)).toHaveLength(0);
 
-        stepToElapsed(engine, start, ROCK_SLIDE_SPAWN_TIME + 0.05);
+        stepToElapsed(engine, start, ROCK_SPIKE_SPAWN_TIME + 0.05);
         const held = liveProjectiles(engine);
         expect(held).toHaveLength(1);
-        expect(held[0]!.projectileType).toBe('rock_slide');
+        expect(held[0]!.projectileType).toBe('rock_spike');
         expect(held[0]!.isHeld).toBe(true);
         expect(held[0]!.heldBy).toEqual({ unitId: player.id, abilityId: '0537' });
         expect(held[0]!.x).toBeCloseTo((SPAWN_TILE.col + 0.5) * CELL_SIZE);
@@ -124,7 +124,7 @@ describe('Rock Slide (0537) timeline', () => {
         expect(player.x).toBe(startPos.x);
         expect(player.y).toBe(startPos.y);
 
-        stepToElapsed(engine, start, ROCK_SLIDE_LAUNCH_TIME + 0.05);
+        stepToElapsed(engine, start, ROCK_SPIKE_LAUNCH_TIME + 0.05);
         const flying = liveProjectiles(engine)[0]!;
         expect(flying.isHeld).toBe(false);
         expect(flying.velocityX).toBeGreaterThan(0);
@@ -134,83 +134,83 @@ describe('Rock Slide (0537) timeline', () => {
 
     it('draws a light Earth spell circle in two parts: one landing as the rock breaks, one as it appears', () => {
         const { engine, player, start } = setup();
-        stepToElapsed(engine, start, ROCK_SLIDE_SPAWN_TIME + 0.05);
+        stepToElapsed(engine, start, ROCK_SPIKE_SPAWN_TIME + 0.05);
         const circles = engine.state.effectManager.effects.filter(
             (e) => e.effectType === EARTH_SPELL_CIRCLE_EFFECT_TYPE && e.ownerActorId === player.id,
         );
         expect(circles).toHaveLength(2);
         const landsAfter = circles.map((e) => (e.effectData.castAt as number) * e.duration);
-        expect(landsAfter[0]).toBeCloseTo(ROCK_SLIDE_AIM_START - ROCK_SLIDE_PICK_END, 2);
-        expect(landsAfter[1]).toBeCloseTo(ROCK_SLIDE_SPAWN_TIME - ROCK_SLIDE_AIM_END, 2);
+        expect(landsAfter[0]).toBeCloseTo(ROCK_SPIKE_AIM_START - ROCK_SPIKE_PICK_END, 2);
+        expect(landsAfter[1]).toBeCloseTo(ROCK_SPIKE_SPAWN_TIME - ROCK_SPIKE_AIM_END, 2);
         for (const c of circles) expect(c.effectData.stoneCount).toBe(6);
     });
 
     it('costs rock to cast and banks none when the picked rock is destroyed', () => {
-        expect(RockSlideAbility_0537.resourceCost).toEqual({ resourceId: 'rock', amount: ROCK_SLIDE_ROCK_COST });
+        expect(RockSpikeAbility_0537.resourceCost).toEqual({ resourceId: 'rock', amount: ROCK_SPIKE_ROCK_COST });
         // The scenario stocks exactly the cost, so the cast has spent it all.
         const { engine, player, start } = setup();
         const rock = player.getResource('rock')!;
-        const { col, row } = ROCK_SLIDE_SCENARIO_ROCK_TILE;
+        const { col, row } = ROCK_SPIKE_SCENARIO_ROCK_TILE;
         expect(rock.current).toBe(0);
 
-        stepToElapsed(engine, start, ROCK_SLIDE_AIM_START + 0.05);
+        stepToElapsed(engine, start, ROCK_SPIKE_AIM_START + 0.05);
         expect(terrain(engine, col, row)).toBe(TerrainType.Gravel);
-        stepToElapsed(engine, start, ROCK_SLIDE_CAST_TIME + 0.2);
+        stepToElapsed(engine, start, ROCK_SPIKE_CAST_TIME + 0.2);
         expect(rock.current).toBe(0);
     });
 
     it('cannot be cast without enough rock', () => {
-        const engine = earthCoreRockSlideScenario.buildEngine() as GameEngine;
+        const engine = earthCoreRockSpikeScenario.buildEngine() as GameEngine;
         const player = engine.getLocalPlayerUnit()!;
-        player.getResource('rock')!.spend(ROCK_SLIDE_ROCK_COST);
-        for (const order of earthCoreRockSlideScenario.getInitialOrders(engine)) {
+        player.getResource('rock')!.spend(ROCK_SPIKE_ROCK_COST);
+        for (const order of earthCoreRockSpikeScenario.getInitialOrders(engine)) {
             engine.state.orderMgr.applyOrder(order);
         }
         engine.stepSimulationFixedTicks(2);
         expect(player.activeAbilities.some((a) => a.abilityId === '0537')).toBe(false);
-        expect(terrain(engine, ROCK_SLIDE_SCENARIO_ROCK_TILE.col, ROCK_SLIDE_SCENARIO_ROCK_TILE.row)).toBe(TerrainType.Rock);
+        expect(terrain(engine, ROCK_SPIKE_SCENARIO_ROCK_TILE.col, ROCK_SPIKE_SCENARIO_ROCK_TILE.row)).toBe(TerrainType.Rock);
     });
 
     it('finishes after ~1.7s with the rock landed against the wall and the dummy hit once', () => {
         const { engine, start } = setup();
-        stepToElapsed(engine, start, ROCK_SLIDE_CAST_TIME + 0.2);
+        stepToElapsed(engine, start, ROCK_SPIKE_CAST_TIME + 0.2);
         const dummy = engine.getUnit('target_dummy')!;
-        expect(dummy.maxHp - dummy.hp).toBe(ROCK_SLIDE_DAMAGE);
-        expect(terrain(engine, ROCK_SLIDE_SCENARIO_LANDING_TILE.col, ROCK_SLIDE_SCENARIO_LANDING_TILE.row)).toBe(TerrainType.Rock);
+        expect(dummy.maxHp - dummy.hp).toBe(ROCK_SPIKE_DAMAGE);
+        expect(terrain(engine, ROCK_SPIKE_SCENARIO_LANDING_TILE.col, ROCK_SPIKE_SCENARIO_LANDING_TILE.row)).toBe(TerrainType.Rock);
         expect(liveProjectiles(engine)).toHaveLength(0);
         expect(engine.getLocalPlayerUnit()!.activeAbilities.some((a) => a.abilityId === '0537')).toBe(false);
     });
 });
 
-describe('Rock Slide (0537) brick source', () => {
+describe('Rock Spike (0537) brick source', () => {
     it('picks brick without brick access, leaves it standing, and still launches the rock', () => {
-        const engine = earthCoreRockSlideScenario.buildEngine() as GameEngine;
-        const { col, row } = ROCK_SLIDE_SCENARIO_ROCK_TILE;
+        const engine = earthCoreRockSpikeScenario.buildEngine() as GameEngine;
+        const { col, row } = ROCK_SPIKE_SCENARIO_ROCK_TILE;
         engine.terrainManager!.grid.set(col, row, TerrainType.Brick);
         const player = engine.getLocalPlayerUnit()!;
         expect(engine.terrainManager!.canSourceAffectRockAt(col, row, player.id)).toBe(false);
-        for (const order of earthCoreRockSlideScenario.getInitialOrders(engine)) {
+        for (const order of earthCoreRockSpikeScenario.getInitialOrders(engine)) {
             engine.state.orderMgr.applyOrder(order);
         }
         engine.stepSimulationFixedTicks(1);
         const start = player.activeAbilities.find((a) => a.abilityId === '0537')!.startTime;
 
-        stepToElapsed(engine, start, ROCK_SLIDE_CAST_TIME + 0.2);
+        stepToElapsed(engine, start, ROCK_SPIKE_CAST_TIME + 0.2);
 
         expect(terrain(engine, col, row)).toBe(TerrainType.Brick);
         const dummy = engine.getUnit('target_dummy')!;
-        expect(dummy.maxHp - dummy.hp).toBe(ROCK_SLIDE_DAMAGE);
-        expect(terrain(engine, ROCK_SLIDE_SCENARIO_LANDING_TILE.col, ROCK_SLIDE_SCENARIO_LANDING_TILE.row)).toBe(TerrainType.Rock);
+        expect(dummy.maxHp - dummy.hp).toBe(ROCK_SPIKE_DAMAGE);
+        expect(terrain(engine, ROCK_SPIKE_SCENARIO_LANDING_TILE.col, ROCK_SPIKE_SCENARIO_LANDING_TILE.row)).toBe(TerrainType.Rock);
     });
 });
 
-describe('Rock Slide (0537) interrupts', () => {
+describe('Rock Spike (0537) interrupts', () => {
     it('interrupted after the rock is destroyed (before the projectile): rock stays destroyed, nothing spawns', () => {
         const { engine, player, start } = setup();
-        stepToElapsed(engine, start, ROCK_SLIDE_AIM_START + 0.1);
+        stepToElapsed(engine, start, ROCK_SPIKE_AIM_START + 0.1);
         engine.interruptUnitAndRefundAbilities(player);
-        stepToElapsed(engine, start, ROCK_SLIDE_CAST_TIME);
-        const { col, row } = ROCK_SLIDE_SCENARIO_ROCK_TILE;
+        stepToElapsed(engine, start, ROCK_SPIKE_CAST_TIME);
+        const { col, row } = ROCK_SPIKE_SCENARIO_ROCK_TILE;
         expect(terrain(engine, col, row)).toBe(TerrainType.Gravel);
         expect(engine.projectiles).toHaveLength(0);
         const dummy = engine.getUnit('target_dummy')!;
@@ -219,7 +219,7 @@ describe('Rock Slide (0537) interrupts', () => {
 
     it('interrupted after the projectile spawns but before it launches: tile becomes rock, projectile deleted and never moves', () => {
         const { engine, player, start } = setup();
-        stepToElapsed(engine, start, ROCK_SLIDE_SPAWN_TIME + 0.05);
+        stepToElapsed(engine, start, ROCK_SPIKE_SPAWN_TIME + 0.05);
         expect(liveProjectiles(engine)).toHaveLength(1);
         expect(terrain(engine, SPAWN_TILE.col, SPAWN_TILE.row)).not.toBe(TerrainType.Rock);
 
@@ -227,7 +227,7 @@ describe('Rock Slide (0537) interrupts', () => {
         expect(liveProjectiles(engine)).toHaveLength(0);
         expect(terrain(engine, SPAWN_TILE.col, SPAWN_TILE.row)).toBe(TerrainType.Rock);
 
-        stepToElapsed(engine, start, ROCK_SLIDE_CAST_TIME + 0.3);
+        stepToElapsed(engine, start, ROCK_SPIKE_CAST_TIME + 0.3);
         expect(engine.projectiles.filter((p) => p.active)).toHaveLength(0);
         const dummy = engine.getUnit('target_dummy')!;
         expect(dummy.hp).toBe(dummy.maxHp);
@@ -235,12 +235,12 @@ describe('Rock Slide (0537) interrupts', () => {
 
     it('interrupted after launch: the projectile still flies, hits and lands', () => {
         const { engine, player, start } = setup();
-        stepToElapsed(engine, start, ROCK_SLIDE_LAUNCH_TIME + 0.05);
+        stepToElapsed(engine, start, ROCK_SPIKE_LAUNCH_TIME + 0.05);
         engine.interruptUnitAndRefundAbilities(player);
-        stepToElapsed(engine, start, ROCK_SLIDE_CAST_TIME + 0.3);
+        stepToElapsed(engine, start, ROCK_SPIKE_CAST_TIME + 0.3);
         const dummy = engine.getUnit('target_dummy')!;
-        expect(dummy.maxHp - dummy.hp).toBe(ROCK_SLIDE_DAMAGE);
-        expect(terrain(engine, ROCK_SLIDE_SCENARIO_LANDING_TILE.col, ROCK_SLIDE_SCENARIO_LANDING_TILE.row)).toBe(TerrainType.Rock);
+        expect(dummy.maxHp - dummy.hp).toBe(ROCK_SPIKE_DAMAGE);
+        expect(terrain(engine, ROCK_SPIKE_SCENARIO_LANDING_TILE.col, ROCK_SPIKE_SCENARIO_LANDING_TILE.row)).toBe(TerrainType.Rock);
     });
 
     it('interrupted during cooldown: the cast ends immediately instead of running out the cooldown', () => {
@@ -253,27 +253,27 @@ describe('Rock Slide (0537) interrupts', () => {
 
     it('a same-id recast while the rock is held puts the rock back on the spawn tile and removes the projectile', () => {
         const { engine, player, start } = setup();
-        stepToElapsed(engine, start, ROCK_SLIDE_SPAWN_TIME + 0.05);
+        stepToElapsed(engine, start, ROCK_SPIKE_SPAWN_TIME + 0.05);
         expect(liveProjectiles(engine)).toHaveLength(1);
 
         // The first cast used one use and its rock; top both up so the recast is legal.
         const runtime = player.abilityRuntime['0537'];
         if (runtime) runtime.currentUses = Math.max(runtime.currentUses, 1);
-        player.getResource('rock')!.add(ROCK_SLIDE_ROCK_COST);
-        executeUnitAbility(player, RockSlideAbility_0537, [], engine);
+        player.getResource('rock')!.add(ROCK_SPIKE_ROCK_COST);
+        executeUnitAbility(player, RockSpikeAbility_0537, [], engine);
 
         expect(liveProjectiles(engine)).toHaveLength(0);
         expect(terrain(engine, SPAWN_TILE.col, SPAWN_TILE.row)).toBe(TerrainType.Rock);
     });
 });
 
-describe('Rock Slide (0537) interactive targeting', () => {
+describe('Rock Spike (0537) interactive targeting', () => {
     it('pauses for the direction only after the picked rock is already rubble, then the punch resumes with the pick', () => {
-        const engine = earthCoreRockSlideScenario.buildEngine() as GameEngine;
+        const engine = earthCoreRockSpikeScenario.buildEngine() as GameEngine;
         const player = engine.getLocalPlayerUnit()!;
-        const { col, row } = ROCK_SLIDE_SCENARIO_ROCK_TILE;
+        const { col, row } = ROCK_SPIKE_SCENARIO_ROCK_TILE;
 
-        executeUnitAbility(player, RockSlideAbility_0537, [], engine);
+        executeUnitAbility(player, RockSpikeAbility_0537, [], engine);
         const active = player.activeAbilities.find((a) => a.abilityId === '0537')!;
         // Interactive run: the rock is picked up front, the direction is not yet known.
         active.targetsByLabel = { Rock: pixelAt(col, row) };
@@ -284,20 +284,20 @@ describe('Rock Slide (0537) interactive targeting', () => {
 
         expect(engine.waitingForTargetInput?.label).toBe('Direction');
         expect(terrain(engine, col, row)).toBe(TerrainType.Gravel);
-        expect(engine.gameTime - start).toBeGreaterThanOrEqual(ROCK_SLIDE_AIM_START - 1e-6);
-        expect(engine.gameTime - start).toBeLessThan(ROCK_SLIDE_AIM_START + 0.05);
+        expect(engine.gameTime - start).toBeGreaterThanOrEqual(ROCK_SPIKE_AIM_START - 1e-6);
+        expect(engine.gameTime - start).toBeLessThan(ROCK_SPIKE_AIM_START + 0.05);
 
         // Answer the direction prompt the way the UI does, then the punch launches the held rock.
         engine.waitingForTargetInput = null;
         active.targetsByLabel = { Rock: pixelAt(col, row), Direction: pixelAt(SPAWN_TILE.col, SPAWN_TILE.row) };
-        stepToElapsed(engine, start, ROCK_SLIDE_SPAWN_TIME + 0.05);
+        stepToElapsed(engine, start, ROCK_SPIKE_SPAWN_TIME + 0.05);
         const held = liveProjectiles(engine);
         expect(held).toHaveLength(1);
         expect(held[0]!.isHeld).toBe(true);
     });
 });
 
-describe('Rock Slide (0537) projectile hits', () => {
+describe('Rock Spike (0537) projectile hits', () => {
     function addDummy(engine: GameEngine, id: string, x: number, y: number): Unit {
         const dummy = createTargetDummyAtWorld(engine, x, y, { id });
         initializeAbilityRuntimeForUnit(dummy);
@@ -312,7 +312,7 @@ describe('Rock Slide (0537) projectile hits', () => {
         const below = addDummy(engine, 'below', 6 * CELL_SIZE + 20, rowY + 8);
         const seen: Record<string, { x: number; y: number }> = {};
         let guard = 0;
-        while (engine.gameTime - start < ROCK_SLIDE_CAST_TIME && guard++ < 400) {
+        while (engine.gameTime - start < ROCK_SPIKE_CAST_TIME && guard++ < 400) {
             tick(engine);
             for (const u of [above, below]) {
                 if (u.knockback && !seen[u.id]) seen[u.id] = { ...u.knockback.knockbackVector };
@@ -344,20 +344,20 @@ describe('Rock Slide (0537) projectile hits', () => {
         const hits: Array<{ targetUnitId: string; damage: number }> = [];
         engine.eventBus.on('projectile_hit', (d) => hits.push(d as { targetUnitId: string; damage: number }));
         let guard = 0;
-        while (engine.gameTime - start < ROCK_SLIDE_CAST_TIME + 0.2 && guard++ < 500) {
+        while (engine.gameTime - start < ROCK_SPIKE_CAST_TIME + 0.2 && guard++ < 500) {
             tick(engine);
             for (const u of everyone) if (u.knockback) knocked.add(u.id);
         }
         // Exactly five damaging hits (units may also take incidental knockback-collision damage).
         expect(hits).toHaveLength(5);
-        for (const h of hits) expect(h.damage).toBe(ROCK_SLIDE_DAMAGE);
+        for (const h of hits) expect(h.damage).toBe(ROCK_SPIKE_DAMAGE);
         expect(new Set(hits.map((h) => h.targetUnitId)).size).toBe(5);
         // ...but all seven units in the path were knocked back, including the two past the limit.
         expect(knocked.size).toBe(everyone.length);
     });
 });
 
-describe('Rock Slide (0537) terrain clearing', () => {
+describe('Rock Spike (0537) terrain clearing', () => {
     it('scours ground effects on the spawn tile and along its path, but not beside it', () => {
         const { engine, start } = setup();
         const place = (id: string, col: number, row: number): void => {
@@ -375,7 +375,7 @@ describe('Rock Slide (0537) terrain clearing', () => {
         place('path-b', 7, 5);
         place('side', 6, 6);
 
-        stepToElapsed(engine, start, ROCK_SLIDE_CAST_TIME + 0.2);
+        stepToElapsed(engine, start, ROCK_SPIKE_CAST_TIME + 0.2);
 
         const ground = (col: number, row: number) => engine.terrainLayers.getGroundEffectAt(col, row);
         expect(ground(SPAWN_TILE.col, SPAWN_TILE.row)).toBeNull();
@@ -385,7 +385,7 @@ describe('Rock Slide (0537) terrain clearing', () => {
     });
 });
 
-describe('Rock Slide (0537) wall landing', () => {
+describe('Rock Spike (0537) wall landing', () => {
     const DIRS = [
         { name: 'east', dc: 1, dr: 0 },
         { name: 'west', dc: -1, dr: 0 },
@@ -412,7 +412,7 @@ describe('Rock Slide (0537) wall landing', () => {
                 dummyWorld: tileCentre({ col: 1, row: 1 }),
                 abilities: ['0537'],
             });
-            stockRockSlideCost(engine);
+            stockRockSpikeCost(engine);
             const player = engine.getLocalPlayerUnit()!;
             engine.state.orderMgr.applyOrder({
                 unitId: player.id,
@@ -434,7 +434,7 @@ describe('Rock Slide (0537) wall landing', () => {
     }
 });
 
-describe('Rock Slide (0537) water', () => {
+describe('Rock Spike (0537) water', () => {
     it.each([
         [TerrainType.ShallowWater, TerrainType.Gravel],
         [TerrainType.Water, TerrainType.Gravel],
@@ -457,7 +457,7 @@ describe('Rock Slide (0537) water', () => {
             dummyWorld: tileCentre({ col: 1, row: 1 }),
             abilities: ['0537'],
         });
-        stockRockSlideCost(engine);
+        stockRockSpikeCost(engine);
         const player = engine.getLocalPlayerUnit()!;
         engine.state.orderMgr.applyOrder({
             unitId: player.id,
@@ -478,8 +478,8 @@ describe('Rock Slide (0537) water', () => {
     });
 });
 
-describe('Rock Slide (0537) pick validation', () => {
-    const selectDefs = RockSlideAbility_0537.abilityTimings
+describe('Rock Spike (0537) pick validation', () => {
+    const selectDefs = RockSpikeAbility_0537.abilityTimings
         .map((t) => ('targetDef' in t ? t.targetDef : undefined))
         .filter((d) => d?.kind === 'select');
     const rockDef = selectDefs[0]!;
@@ -487,7 +487,7 @@ describe('Rock Slide (0537) pick validation', () => {
     if (rockDef.kind !== 'select' || dirDef.kind !== 'select') throw new Error('expected select defs');
 
     function world() {
-        const engine = earthCoreRockSlideScenario.buildEngine() as GameEngine;
+        const engine = earthCoreRockSpikeScenario.buildEngine() as GameEngine;
         return { engine, caster: engine.getLocalPlayerUnit()! };
     }
 
@@ -536,10 +536,10 @@ describe('Rock Slide (0537) pick validation', () => {
     });
 });
 
-describe('Rock Slide (0537) range, damage and recovery tuning', () => {
+describe('Rock Spike (0537) range, damage and recovery tuning', () => {
     it('flies 5 tiles in the open, deals 12, and the cooldown ends shortly after it lands while the caster can move', () => {
-        expect(ROCK_SLIDE_TRAVEL_TILES).toBe(5);
-        expect(ROCK_SLIDE_DAMAGE).toBe(12);
+        expect(ROCK_SPIKE_TRAVEL_TILES).toBe(5);
+        expect(ROCK_SPIKE_DAMAGE).toBe(12);
 
         const engine = buildTinyBattleEngine({ gridW: 24, gridH: 21, localPlayerId: TINY_BATTLE_PLAYER_ID, grass: true });
         const casterTile = { col: 5, row: 10 };
@@ -551,7 +551,7 @@ describe('Rock Slide (0537) range, damage and recovery tuning', () => {
             dummyWorld: tileCentre({ col: casterTile.col + 3, row: casterTile.row }),
             abilities: ['0537'],
         });
-        stockRockSlideCost(engine);
+        stockRockSpikeCost(engine);
         const player = engine.getLocalPlayerUnit()!;
         engine.state.orderMgr.applyOrder({
             unitId: player.id,
@@ -570,17 +570,17 @@ describe('Rock Slide (0537) range, damage and recovery tuning', () => {
             tick(engine);
             const elapsed = engine.gameTime - start;
             const casting = player.activeAbilities.some((a) => a.abilityId === '0537');
-            if (landedAt === null && elapsed > ROCK_SLIDE_LAUNCH_TIME && liveProjectiles(engine).length === 0) {
+            if (landedAt === null && elapsed > ROCK_SPIKE_LAUNCH_TIME && liveProjectiles(engine).length === 0) {
                 landedAt = elapsed;
             }
-            if (casting && elapsed > ROCK_SLIDE_SLIDE_END_TIME + 0.05) {
+            if (casting && elapsed > ROCK_SPIKE_SLIDE_END_TIME + 0.05) {
                 if (getUnitEffectiveSpeed(player, engine.gameTime) === player.speed) sawFullSpeedInCooldown = true;
             }
             if (!casting) castEndedAt = elapsed;
         }
 
         // Spawn tile is next to the caster; the rock settles 5 tiles further on.
-        const landing = { col: casterTile.col + 1 + ROCK_SLIDE_TRAVEL_TILES, row: casterTile.row };
+        const landing = { col: casterTile.col + 1 + ROCK_SPIKE_TRAVEL_TILES, row: casterTile.row };
         expect(terrain(engine, landing.col, landing.row)).toBe(TerrainType.Rock);
         expect(terrain(engine, landing.col + 1, landing.row)).not.toBe(TerrainType.Rock);
 
@@ -592,7 +592,7 @@ describe('Rock Slide (0537) range, damage and recovery tuning', () => {
         expect(castEndedAt).not.toBeNull();
         expect(castEndedAt!).toBeGreaterThanOrEqual(landedAt!);
         expect(castEndedAt! - landedAt!).toBeLessThan(0.3);
-        expect(castEndedAt!).toBeCloseTo(ROCK_SLIDE_CAST_TIME, 1);
+        expect(castEndedAt!).toBeCloseTo(ROCK_SPIKE_CAST_TIME, 1);
 
         // The caster is free to move during the cooldown.
         expect(sawFullSpeedInCooldown).toBe(true);
@@ -628,22 +628,22 @@ describe('Impact Wall (0538)', () => {
         ownerId: 'p1', characterId: 'player', name: 'c',
     });
 
-    it('is its own card with its own cost and uses, and swaps to Rock Slide', () => {
+    it('is its own card with its own cost and uses, and swaps to Rock Spike', () => {
         expect(ImpactWallAbility_0538.name).toBe('Impact Wall');
         expect(ImpactWallAbility_0538.resourceCost).toEqual({ resourceId: 'rock', amount: IMPACT_WALL_ROCK_COST });
         expect(ImpactWallAbility_0538.maxUses).toBe(IMPACT_WALL_MAX_USES);
-        expect(RockSlideAbility_0537.resourceCost).toEqual({ resourceId: 'rock', amount: ROCK_SLIDE_ROCK_COST });
-        expect(RockSlideAbility_0537.maxUses).toBe(ROCK_SLIDE_MAX_USES);
+        expect(RockSpikeAbility_0537.resourceCost).toEqual({ resourceId: 'rock', amount: ROCK_SPIKE_ROCK_COST });
+        expect(RockSpikeAbility_0537.maxUses).toBe(ROCK_SPIKE_MAX_USES);
         const modes = ImpactWallAbility_0538.abilityModes!;
         expect(modes.defaultMode).toBe('wall');
-        expect(modes.modeAbilityIds).toEqual({ slide: RockSlideAbility_0537.id });
+        expect(modes.modeAbilityIds).toEqual({ slide: RockSpikeAbility_0537.id });
         expect(modes.fallbackMode).toBe('slide');
         expect(modes.ownedCardModes).toEqual(['slide']);
-        expect(RockSlideAbility_0537.abilityModes).toBeUndefined();
+        expect(RockSpikeAbility_0537.abilityModes).toBeUndefined();
     });
 
     it('settles only the tile each rock stops on, for both cards', () => {
-        for (const ability of [RockSlideAbility_0537, ImpactWallAbility_0538]) {
+        for (const ability of [RockSpikeAbility_0537, ImpactWallAbility_0538]) {
             const dry = settleEngine();
             ability.onProjectileExpired!(dry.engine, caster, landed(6, 5, 1, 0));
             expect(dry.createOrMarkRock.mock.calls).toEqual([[6, 5]]);
@@ -656,15 +656,15 @@ describe('Impact Wall (0538)', () => {
 
     describe('in a live cast', () => {
         /**
-         * The Rock Slide scenario with the Impact Wall card in the slot (Rock Slide owned, as after the
-         * research replaced it). The scenario stocks one Rock Slide cost; `extraRock` tops it up.
+         * The Rock Spike scenario with the Impact Wall card in the slot (Rock Spike owned, as after the
+         * research replaced it). The scenario stocks one Rock Spike cost; `extraRock` tops it up.
          */
         function wallEngine(extraRock: number): { engine: GameEngine; player: Unit } {
-            const engine = earthCoreRockSlideScenario.buildEngine() as GameEngine;
+            const engine = earthCoreRockSpikeScenario.buildEngine() as GameEngine;
             const player = engine.getLocalPlayerUnit()!;
             player.abilities = [IMPACT_ID];
             initializeAbilityRuntimeForUnit(player);
-            applyLockedAbilityModes(player, { abilityIds: [IMPACT_ID], replacedCardIds: [RockSlideAbility_0537.id] });
+            applyLockedAbilityModes(player, { abilityIds: [IMPACT_ID], replacedCardIds: [RockSpikeAbility_0537.id] });
             if (extraRock > 0) player.getResource('rock')!.add(extraRock);
             return { engine, player };
         }
@@ -674,36 +674,36 @@ describe('Impact Wall (0538)', () => {
          * each card's uses right after the order (the first stepped tick is round start, which refills them).
          */
         function castSlot(engine: GameEngine, player: Unit) {
-            for (const order of earthCoreRockSlideScenario.getInitialOrders(engine)) {
+            for (const order of earthCoreRockSpikeScenario.getInitialOrders(engine)) {
                 engine.state.orderMgr.applyOrder({ ...order, abilityId: IMPACT_ID });
             }
             const uses = (id: string) => player.abilityRuntime[id]?.currentUses;
-            const usesAfterOrder = { slide: uses(RockSlideAbility_0537.id), wall: uses(IMPACT_ID) };
+            const usesAfterOrder = { slide: uses(RockSpikeAbility_0537.id), wall: uses(IMPACT_ID) };
             engine.stepSimulationFixedTicks(1);
             return { active: player.activeAbilities[0], usesAfterOrder };
         }
 
-        function walledSetup(extraRock = IMPACT_WALL_ROCK_COST - ROCK_SLIDE_ROCK_COST): { engine: GameEngine; player: Unit; start: number } {
+        function walledSetup(extraRock = IMPACT_WALL_ROCK_COST - ROCK_SPIKE_ROCK_COST): { engine: GameEngine; player: Unit; start: number } {
             const { engine, player } = wallEngine(extraRock);
             const { active, usesAfterOrder } = castSlot(engine, player);
             expect(active?.abilityId).toBe(IMPACT_ID);
-            // Its own uses, not Rock Slide's.
-            expect(usesAfterOrder).toEqual({ slide: ROCK_SLIDE_MAX_USES, wall: IMPACT_WALL_MAX_USES - 1 });
+            // Its own uses, not Rock Spike's.
+            expect(usesAfterOrder).toEqual({ slide: ROCK_SPIKE_MAX_USES, wall: IMPACT_WALL_MAX_USES - 1 });
             return { engine, player, start: active!.startTime };
         }
 
-        it('has both modes when Rock Slide was owned', () => {
+        it('has both modes when Rock Spike was owned', () => {
             const { player } = wallEngine(0);
             expect(getAvailableModes(player, ImpactWallAbility_0538)).toEqual(['slide', 'wall']);
         });
 
-        it('falls back to Rock Slide (its own cost and uses) when the wall cannot be paid for', () => {
+        it('falls back to Rock Spike (its own cost and uses) when the wall cannot be paid for', () => {
             const { engine, player } = wallEngine(0);
             expect(resolveEffectiveMode(player, ImpactWallAbility_0538, 'wall')).toBe('slide');
             const { active, usesAfterOrder } = castSlot(engine, player);
-            expect(active?.abilityId).toBe(RockSlideAbility_0537.id);
+            expect(active?.abilityId).toBe(RockSpikeAbility_0537.id);
             expect(player.getResource('rock')!.current).toBe(0);
-            expect(usesAfterOrder).toEqual({ slide: ROCK_SLIDE_MAX_USES - 1, wall: IMPACT_WALL_MAX_USES });
+            expect(usesAfterOrder).toEqual({ slide: ROCK_SPIKE_MAX_USES - 1, wall: IMPACT_WALL_MAX_USES });
             engine.destroy();
         });
 
@@ -722,14 +722,14 @@ describe('Impact Wall (0538)', () => {
 
         it('holds three rocks side by side across the slide and releases them together', () => {
             const { engine, start } = walledSetup();
-            stepToElapsed(engine, start, ROCK_SLIDE_SPAWN_TIME + 0.05);
+            stepToElapsed(engine, start, ROCK_SPIKE_SPAWN_TIME + 0.05);
             const held = liveProjectiles(engine);
             expect(held).toHaveLength(STONE_WALL_LENGTH);
             expect(held.every((p) => p.isHeld)).toBe(true);
             expect(held.map((p) => `${Math.floor(p.x / CELL_SIZE)},${Math.floor(p.y / CELL_SIZE)}`).sort())
                 .toEqual(['4,4', '4,5', '4,6']);
 
-            stepToElapsed(engine, start, ROCK_SLIDE_LAUNCH_TIME + 0.05);
+            stepToElapsed(engine, start, ROCK_SPIKE_LAUNCH_TIME + 0.05);
             const flying = liveProjectiles(engine);
             expect(flying).toHaveLength(STONE_WALL_LENGTH);
             for (const p of flying) {
@@ -748,7 +748,7 @@ describe('Impact Wall (0538)', () => {
             const hits: Array<{ targetUnitId: string; damage: number }> = [];
             engine.eventBus.on('projectile_hit', (d) => hits.push(d as { targetUnitId: string; damage: number }));
 
-            stepToElapsed(engine, start, ROCK_SLIDE_CAST_TIME + 0.3);
+            stepToElapsed(engine, start, ROCK_SPIKE_CAST_TIME + 0.3);
 
             const hitsOn = (id: string) => hits.filter((h) => h.targetUnitId === id);
             for (const id of [north.id, south.id, between.id, 'target_dummy']) {
@@ -756,8 +756,8 @@ describe('Impact Wall (0538)', () => {
                 expect(hitsOn(id)[0]!.damage).toBe(IMPACT_WALL_DAMAGE);
             }
             // The centre rock stops against the wall; the side rocks fly their full range.
-            expect(terrain(engine, ROCK_SLIDE_SCENARIO_LANDING_TILE.col, ROCK_SLIDE_SCENARIO_LANDING_TILE.row)).toBe(TerrainType.Rock);
-            const sideRest = 4 + ROCK_SLIDE_TRAVEL_TILES;
+            expect(terrain(engine, ROCK_SPIKE_SCENARIO_LANDING_TILE.col, ROCK_SPIKE_SCENARIO_LANDING_TILE.row)).toBe(TerrainType.Rock);
+            const sideRest = 4 + ROCK_SPIKE_TRAVEL_TILES;
             expect(terrain(engine, sideRest, 4)).toBe(TerrainType.Rock);
             expect(terrain(engine, sideRest, 6)).toBe(TerrainType.Rock);
             expect(liveProjectiles(engine)).toHaveLength(0);
@@ -766,7 +766,7 @@ describe('Impact Wall (0538)', () => {
         it('skips a side rock whose start tile is not open ground', () => {
             const { engine, start } = walledSetup();
             engine.terrainManager!.grid.set(4, 4, TerrainType.Rock);
-            stepToElapsed(engine, start, ROCK_SLIDE_SPAWN_TIME + 0.05);
+            stepToElapsed(engine, start, ROCK_SPIKE_SPAWN_TIME + 0.05);
             expect(liveProjectiles(engine).map((p) => Math.floor(p.y / CELL_SIZE)).sort()).toEqual([5, 6]);
         });
     });

@@ -252,7 +252,9 @@ export function defineMeleeStrike(config: MeleeStrikeConfig): AbilityStatic {
         abilityTimings: ABILITY_TIMINGS,
         aiSettings,
         telegraph: config.telegraph
-            ? { ...config.telegraph, trackTarget: config.telegraph.trackTarget ?? true }
+            ? config.telegraph.kind === 'groundTiles'
+                ? config.telegraph
+                : { ...config.telegraph, trackTarget: config.telegraph.trackTarget ?? true }
             : undefined,
         trackTargetUntilLabel: config.trackTargetUntilLabel,
         abilityEvents: config.abilityEvents,

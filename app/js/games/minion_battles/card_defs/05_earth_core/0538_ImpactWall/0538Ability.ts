@@ -1,20 +1,20 @@
 /**
- * Impact Wall — the wall variant of Rock Slide (0537), granted by the Impact Wall research, which
- * replaces the Rock Slide card. Same cast (`buildRockSlideAbility`), but three rocks launch side by
+ * Impact Wall — the wall variant of Rock Spike (0537), granted by the Impact Wall research, which
+ * replaces the Rock Spike card. Same cast (`buildRockSpikeAbility`), but three rocks launch side by
  * side across the slide, each lands a slightly lighter hit, and the volley strikes each unit once.
  *
- * The slot has a Slide / Wall mode strip: Slide casts Rock Slide (its own uses and rock cost). When
- * Wall can't be paid for, the slot casts Rock Slide instead.
+ * The slot has a Slide / Wall mode strip: Slide casts Rock Spike (its own uses and rock cost). When
+ * Wall can't be paid for, the slot casts Rock Spike instead.
  */
 
 import type { AbilityStatic } from '../../../abilities/Ability';
 import { type CardDef } from '../../types';
-import { buildRockSlideAbility, RockSlideAbility_0537 } from '../0537_RockSlide/0537Ability';
+import { buildRockSpikeAbility, RockSpikeAbility_0537 } from '../0537_RockSpike/0537Ability';
 import {
     IMPACT_WALL_DAMAGE,
     IMPACT_WALL_MAX_USES,
     IMPACT_WALL_ROCK_COST,
-    ROCK_SLIDE_KNOCKBACK_TIER,
+    ROCK_SPIKE_KNOCKBACK_TIER,
     STONE_WALL_LENGTH,
 } from '../earthCoreConstants';
 
@@ -31,7 +31,7 @@ const IMPACT_WALL_IMAGE = `<svg width="40" height="40" xmlns="http://www.w3.org/
   <path d="M22 8 L34 8 M30 4 L34 8 L30 12 M22 20 L34 20 M30 16 L34 20 L30 24 M22 32 L34 32 M30 28 L34 32 L30 36" fill="none" stroke="#e5e7eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 
-export const ImpactWallAbility_0538: AbilityStatic = buildRockSlideAbility({
+export const ImpactWallAbility_0538: AbilityStatic = buildRockSpikeAbility({
     id: ABILITY_ID,
     name: 'Impact Wall',
     flavorText: 'The stone does not lie down where it lands.',
@@ -42,19 +42,19 @@ export const ImpactWallAbility_0538: AbilityStatic = buildRockSlideAbility({
     maxUses: IMPACT_WALL_MAX_USES,
     tooltip: [
         `Launch {${STONE_WALL_LENGTH}} stones side by side, dealing {${IMPACT_WALL_DAMAGE}} damage to each enemy once`,
-        `{Knockback ${ROCK_SLIDE_KNOCKBACK_TIER}}`,
-        `When you can't pay for it, the slot casts Rock Slide instead.`,
+        `{Knockback ${ROCK_SPIKE_KNOCKBACK_TIER}}`,
+        `When you can't pay for it, the slot casts Rock Spike instead.`,
     ],
     abilityModes: {
         // The base card is always the left segment.
         modes: [IMPACT_WALL_SLIDE_MODE, IMPACT_WALL_WALL_MODE],
         defaultMode: IMPACT_WALL_WALL_MODE,
         toggleStyle: 'cycle',
-        modeAbilityIds: { [IMPACT_WALL_SLIDE_MODE]: RockSlideAbility_0537.id },
+        modeAbilityIds: { [IMPACT_WALL_SLIDE_MODE]: RockSpikeAbility_0537.id },
         modeLabels: { [IMPACT_WALL_WALL_MODE]: 'Wall', [IMPACT_WALL_SLIDE_MODE]: 'Slide' },
         modeDescriptions: {
             [IMPACT_WALL_WALL_MODE]: `Launch ${STONE_WALL_LENGTH} stones side by side`,
-            [IMPACT_WALL_SLIDE_MODE]: 'Cast Rock Slide instead',
+            [IMPACT_WALL_SLIDE_MODE]: 'Cast Rock Spike instead',
         },
         fallbackMode: IMPACT_WALL_SLIDE_MODE,
         ownedCardModes: [IMPACT_WALL_SLIDE_MODE],

@@ -14,7 +14,7 @@ export const EARTH_NODE_RAPID_THROW = 'rapid_throw';
 export const EARTH_NODE_GATHER_STONE = 'earth_gather_stone';
 export const EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE = 'earth_gather_stone_rubble_strike';
 export const EARTH_NODE_STONE_TOMB = 'earth_stone_tomb';
-export const EARTH_NODE_TOMB_WALL = 'earth_tomb_wall';
+export const EARTH_NODE_ROCK_WALL = 'earth_rock_wall';
 export const EARTH_NODE_SLIDE_WALL = 'earth_slide_wall';
 export const EARTH_NODE_CLAW_HURL = 'earth_claw_hurl';
 export const EARTH_RAPID_THROW_LEVELS = 3;
@@ -46,9 +46,9 @@ export const EARTH_GRINDING_DEBRIS_METAL_COST = 8;
 /** Rank chapter 3 campsites offer (tag `core`, tiers 11–12), including the training-ring campsite. */
 export const EARTH_CHAPTER3_UPGRADE_TIER = 12;
 
-export const EARTH_TOMB_WALL_ATTUNEMENT_COST = 10;
-export const EARTH_TOMB_WALL_VIGOR_COST = 5;
-export const EARTH_TOMB_WALL_METAL_COST = 9;
+export const EARTH_ROCK_WALL_ATTUNEMENT_COST = 10;
+export const EARTH_ROCK_WALL_VIGOR_COST = 5;
+export const EARTH_ROCK_WALL_METAL_COST = 9;
 
 export const EARTH_SLIDE_WALL_ATTUNEMENT_COST = 11;
 export const EARTH_SLIDE_WALL_VIGOR_COST = 6;
@@ -74,7 +74,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_EARTH_CORE,
             title: 'Craft Bone Claws',
-            description: 'Gain Bone Claws and Rock Slide',
+            description: 'Gain Bone Claws and Rock Spike',
             flavorText: 'The ground remembers every root that ever broke it.',
             order: 5,
             tier: 10,
@@ -234,9 +234,9 @@ export const earthTree: ResearchTreeDef = {
             modifiesAbility: { from: '0530', to: '0530' },
         },
         {
-            id: EARTH_NODE_TOMB_WALL,
-            title: 'Tomb Wall',
-            description: `Gain Tomb Wall, which raises a {${STONE_WALL_LENGTH}x1} stone wall. It swaps with Stone Tomb in battle`,
+            id: EARTH_NODE_ROCK_WALL,
+            title: 'Rock Wall',
+            description: `Gain Rock Wall, which raises a {${STONE_WALL_LENGTH}x1} stone wall. It swaps with Stone Tomb in battle`,
             flavorText: 'The ground stands up between you and what is coming.',
             order: 14,
             tier: EARTH_CHAPTER3_UPGRADE_TIER,
@@ -245,16 +245,16 @@ export const earthTree: ResearchTreeDef = {
             exclusiveWithNodeIds: [],
             requirements: [{ type: 'anyResearched', treeId: EARTH_TREE_ID, nodeIds: [EARTH_NODE_STONE_TOMB] }],
             cost: {
-                attunement: EARTH_TOMB_WALL_ATTUNEMENT_COST,
-                vigor: EARTH_TOMB_WALL_VIGOR_COST,
-                metal: EARTH_TOMB_WALL_METAL_COST,
+                attunement: EARTH_ROCK_WALL_ATTUNEMENT_COST,
+                vigor: EARTH_ROCK_WALL_VIGOR_COST,
+                metal: EARTH_ROCK_WALL_METAL_COST,
             },
             effects: [{ type: 'replaceCard', fromCardId: '0530', toCardId: '0539' }],
         },
         {
             id: EARTH_NODE_SLIDE_WALL,
             title: 'Impact Wall',
-            description: `Gain Impact Wall, which launches {${STONE_WALL_LENGTH}} stones side by side. It swaps with Rock Slide in battle`,
+            description: `Gain Impact Wall, which launches {${STONE_WALL_LENGTH}} stones side by side. It swaps with Rock Spike in battle`,
             flavorText: 'The stone does not lie down where it lands.',
             order: 15,
             tier: EARTH_CHAPTER3_UPGRADE_TIER,
