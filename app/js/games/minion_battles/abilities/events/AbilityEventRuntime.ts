@@ -115,10 +115,12 @@ export function triggerAbilityEvent(context: AbilityEventRuntimeContext): string
               }
             : {}),
     };
+    // Research `triggerCapFlat` on the ability lets each capped rule fire that many more times.
+    const extraTriggers = context.caster.abilityModifiers?.[context.ability.id]?.triggerCapFlat ?? 0;
     const result = dispatchAbilityEventRules(rules, state, mergedContext, {
         evaluateCondition: evaluateCondition,
         applyEffect: applyEffect,
-    });
+    }, extraTriggers);
     return result.matchedRuleIds;
 }
 

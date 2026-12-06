@@ -18,6 +18,16 @@ export function getAreaRadiusScale(modifier: AbilityModifier | undefined): numbe
     return Math.sqrt(Math.max(0, modifier?.areaMult ?? 1));
 }
 
+/** Factor for an aimed shape's length (along the aim). 1 when unset. */
+export function getLengthScale(modifier: AbilityModifier | undefined): number {
+    return Math.max(0, modifier?.lengthMult ?? 1);
+}
+
+/** Factor for a shape's width (across the aim), and for a round shape's radius. 1 when unset. */
+export function getWidthScale(modifier: AbilityModifier | undefined): number {
+    return Math.max(0, modifier?.widthMult ?? 1);
+}
+
 /** `base` repeats plus `repeatCountFlat`, never below 1. */
 export function getRepeatCount(base: number, modifier: AbilityModifier | undefined): number {
     return Math.max(1, base + (modifier?.repeatCountFlat ?? 0));

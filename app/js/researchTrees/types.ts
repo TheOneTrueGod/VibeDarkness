@@ -99,6 +99,17 @@ export interface AbilityModifier {
      */
     areaMult?: number;
     /**
+     * Multiplier on an aimed shape's extent along the aim (a rectangle's length). The shape decides where it
+     * grows (e.g. Gravity Locus's Push field keeps its back edge and grows forward). Merged by product.
+     * Read with `getLengthScale` (`abilities/abilityModifierScales.ts`).
+     */
+    lengthMult?: number;
+    /**
+     * Multiplier on a shape's extent across the aim (a rectangle's width). Round shapes have no aim, so their
+     * radius takes this one. Merged by product. Read with `getWidthScale` (`abilities/abilityModifierScales.ts`).
+     */
+    widthMult?: number;
+    /**
      * Extra repeats of the ability's repeated element (dash strikes, thorns, pulses...). Each ability decides
      * how its timeline absorbs them (e.g. Spirit Flurry keeps its total time, Fling Thorns runs longer).
      */
@@ -146,6 +157,11 @@ export interface AbilityModifier {
      * Read with `getShieldMaxHits` (`abilities/abilityModifierScales.ts`).
      */
     shieldHitsFlat?: number;
+    /**
+     * Extra fires for each of this ability's capped event rules (`maxTriggers` conditions), e.g. a shield's
+     * "first block" refund paying out on more blocks. Additive merge; uncapped rules are unaffected.
+     */
+    triggerCapFlat?: number;
 }
 
 /** Goes on a research node — specifies which ability to target and what to change. */

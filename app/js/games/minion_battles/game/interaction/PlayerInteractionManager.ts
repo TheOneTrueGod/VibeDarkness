@@ -139,7 +139,7 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
         const slotAbilityId = this.myAbilityIds[index];
         const slotAbility = slotAbilityId ? getAbility(slotAbilityId) : null;
         if (!slotAbility) return null;
-        return getAbility(resolveModeAbilityId(slotAbility, this.effectiveAbilityMode(slotAbility.id))) ?? slotAbility;
+        return getAbility(resolveModeAbilityId(slotAbility, this.getEffectiveAbilityMode(slotAbility.id))) ?? slotAbility;
     }
 
     /** `${unitId}:${atTick}` of the pause plane the local order UI is at (engine truth, then the pushed one). */
@@ -198,7 +198,7 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
      * The mode the slot actually shows/casts (`resolveSlotMode`): the mode picked on the strip, or with no
      * pick the default / its fallback, so orders and previews match the shown card.
      */
-    private effectiveAbilityMode(abilityId: string): string | undefined {
+    getEffectiveAbilityMode(abilityId: string): string | undefined {
         const picked = this.resolveAbilityMode?.(abilityId);
         const slotAbility = getAbility(abilityId);
         if (!slotAbility?.abilityModes) return picked;
@@ -215,7 +215,7 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
     refreshNonconfirmedAbilityMode(abilityId: string): void {
         const order = this.uiState.nonconfirmedOrder;
         if (!order || order.abilityId !== abilityId || !this.ctx) return;
-        const mode = this.effectiveAbilityMode(abilityId);
+        const mode = this.getEffectiveAbilityMode(abilityId);
         const updated: BattleOrder = {
             ...order,
             ...(mode !== undefined ? { abilityMode: mode } : {}),
@@ -621,7 +621,7 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
             return;
         }
 
-        const effectiveMode = this.effectiveAbilityMode(abilityId);
+        const effectiveMode = this.getEffectiveAbilityMode(abilityId);
         order = {
             unitId: active.unitId,
             abilityId,

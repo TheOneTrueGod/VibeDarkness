@@ -7,8 +7,8 @@
  * The first attack the shield absorbs returns some Gravity to the caster (ON_BLOCK_SUCCESS fired
  * by the sourced ShieldBuff).
  *
- * Research: `shieldFlat` raises the floor, `shieldHitsFlat` the hit limit, and `resourceGainFlat` the refund
- * (added by the `grantResource` effect itself).
+ * Research: `shieldFlat` raises the floor, `shieldHitsFlat` the hit limit, `resourceGainFlat` the refund
+ * (added by the `grantResource` effect itself), and `triggerCapFlat` how many blocks refund (the event's `maxTriggers`).
  */
 
 import { AbilityEventType } from '../../../abilities/Ability';
@@ -182,9 +182,12 @@ export const GravityShieldAbility = defineAbility({
         const floor = getShieldValue(GRAVITY_SHIELD_FLOOR, mod);
         const hits = getShieldMaxHits(GRAVITY_SHIELD_MAX_HITS, mod);
         const refund = GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND + (mod.resourceGainFlat ?? 0);
+        const refundBlocks = 1 + (mod.triggerCapFlat ?? 0);
         return [
             `Give an ally a {Constant Shield} of {${floor}} for {${hits}} hits or {${GRAVITY_SHIELD_DURATION_SECONDS}}s`,
-            `The first time it absorbs an attack, gain {${refund}} Gravity`,
+            refundBlocks > 1
+                ? `The first {${refundBlocks}} times it absorbs an attack, gain {${refund}} Gravity each time`
+                : `The first time it absorbs an attack, gain {${refund}} Gravity`,
         ];
     },
 });

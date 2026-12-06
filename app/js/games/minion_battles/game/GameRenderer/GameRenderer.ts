@@ -305,6 +305,8 @@ export class GameRenderer {
 			waitingForOrders: { unitId?: string } | null;
 			previewOrderUnitId?: string | null;
 			ghostPlans?: Record<string, GhostPlanData>;
+			/** Mode the selected ability will cast in, for mode-dependent previews. */
+			abilityMode?: string;
 		} | null,
 		realDt?: number,
 	): void {

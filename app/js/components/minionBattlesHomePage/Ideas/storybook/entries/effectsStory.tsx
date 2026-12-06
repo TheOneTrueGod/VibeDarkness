@@ -28,10 +28,19 @@ import {
 import {
     FORCE_PUSH_FLIGHT_DISTANCE,
     FORCE_PUSH_FLIGHT_SPEED,
+    GRAVITY_ABILITY_MODE_PULL,
+    GRAVITY_ABILITY_MODE_PUSH,
+    GRAVITY_LOCUS_FIELD_DURATION,
+    GRAVITY_LOCUS_WIDE_LENGTH_MULT,
+    GRAVITY_LOCUS_WIDE_WIDTH_MULT,
     GRAVITY_INVERSION_AOE_RADIUS,
     GRAVITY_INVERSION_CAST_WAVE_SECONDS,
 } from '../../../../../games/minion_battles/card_defs/09_gravity_core/gravityConstants';
 import { createConstantShield } from '../../../../../games/minion_battles/buffs/constantShield';
+import {
+    buildGravityLocusFieldGeometry,
+    GravityLocusFieldBuff,
+} from '../../../../../games/minion_battles/buffs/GravityLocusFieldBuff';
 import { SHIELD_BUFF_TYPE } from '../../../../../games/minion_battles/buffs/ShieldBuff';
 import type { Buff } from '../../../../../games/minion_battles/buffs/Buff';
 import { getBuffVisualRenderer } from '../../../../../games/minion_battles/buffs/buffVisuals';
@@ -452,6 +461,95 @@ function GravityParticlesCard({ values }: { values: StorybookControlValues }) {
     );
 }
 
+/** Gravity Locus field variants: the two modes, and each under Wide Locus. */
+const LOCUS_FIELD_VARIANTS = {
+    pull: { mode: GRAVITY_ABILITY_MODE_PULL, wide: false },
+    push: { mode: GRAVITY_ABILITY_MODE_PUSH, wide: false },
+    'wide-pull': { mode: GRAVITY_ABILITY_MODE_PULL, wide: true },
+    'wide-push': { mode: GRAVITY_ABILITY_MODE_PUSH, wide: true },
+} as const;
+type LocusFieldVariant = keyof typeof LOCUS_FIELD_VARIANTS;
+const LOCUS_FIELD_VARIANT_IDS = Object.keys(LOCUS_FIELD_VARIANTS) as LocusFieldVariant[];
+const DEFAULT_LOCUS_FIELD_VARIANT: LocusFieldVariant = 'push';
+
+/**
+ * A real Gravity Locus field buff laid on the hero, aimed up the page (the caster stands below, off the stage),
+ * re-cast when it runs out. Its own render emitter paints the field; its pulses add the Push waves. No enemies,
+ * so nothing is nudged.
+ */
+function GravityLocusFieldPreview({ variant, paused }: { variant: LocusFieldVariant; paused: boolean }) {
+    const pausedRef = useRef(paused);
+    pausedRef.current = paused;
+    return (
+        <EffectStage
+            isPaused={() => pausedRef.current}
+            makeScene={() => {
+                const hero = makeUnit('hero', 'player', 'p1', 'player');
+                const caster = makeUnit('caster', 'player', 'p1', 'player', 0, 120);
+                const { mode, wide } = LOCUS_FIELD_VARIANTS[variant];
+                const effects: Effect[] = [];
+                const emitters = new BuffRenderEmitterSystem();
+                let clock = 0;
+                let field: GravityLocusFieldBuff | null = null;
+                const engine = {
+                    get gameTime() { return clock; },
+                    units: [] as unknown[],
+                    terrainManager: null,
+                    eventBus: new EventBus(),
+                    addEffect: (fx: Effect) => effects.push(fx),
+                } as unknown as EngineContext;
+                return {
+                    hero,
+                    effects,
+                    tick(dt, isPaused) {
+                        if (!isPaused) clock += dt;
+                        if (!field || field.isExpired(clock, 1)) {
+                            const locus = { x: hero.x, y: hero.y };
+                            field = new GravityLocusFieldBuff(locus, mode, GRAVITY_LOCUS_FIELD_DURATION, undefined, undefined,
+                                buildGravityLocusFieldGeometry({
+                                    locus,
+                                    mode,
+                                    aimFrom: caster,
+                                    lengthScale: wide ? GRAVITY_LOCUS_WIDE_LENGTH_MULT : 1,
+                                    widthScale: wide ? GRAVITY_LOCUS_WIDE_WIDTH_MULT : 1,
+                                }));
+                            field.appliedAtTime = clock;
+                            (caster as { buffs: Buff[] }).buffs = [field];
+                        }
+                        if (!isPaused) field.onGameTick(caster, engine, dt);
+                        emitters.update([caster], dt, (fx) => effects.push(fx), { gameTime: clock, halted: isPaused });
+                    },
+                };
+            }}
+        />
+    );
+}
+
+function GravityLocusFieldCard({ values, setValue }: { values: StorybookControlValues; setValue: StorybookSetValue }) {
+    const raw = controlString(values, 'locusField') as LocusFieldVariant;
+    const variant: LocusFieldVariant = LOCUS_FIELD_VARIANT_IDS.includes(raw) ? raw : DEFAULT_LOCUS_FIELD_VARIANT;
+    return (
+        <EffectCard
+            title="Gravity Locus field"
+            description="The deployed Gravity Locus field, aimed up the page. Pull: inward streams in a circle. Push: a square split down the aim line, with lines sweeping out to its sides and a bold wave on each 0.5s pulse. Wide variants are the Wide Locus research (Push grows forward only)."
+            controls={
+                <label className={LABEL_CLASS}>
+                    Field
+                    <select value={variant} onChange={(e) => setValue('locusField', e.target.value)} className={INPUT_CLASS}>
+                        {LOCUS_FIELD_VARIANT_IDS.map((id) => (
+                            <option key={id} value={id}>
+                                {id}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            }
+        >
+            <GravityLocusFieldPreview key={variant} variant={variant} paused={controlBoolean(values, 'paused')} />
+        </EffectCard>
+    );
+}
+
 function CastWaveCard({ values }: { values: StorybookControlValues }) {
     return (
         <EffectCard
@@ -665,6 +763,22 @@ function TileDarknessCard({ values, setValue }: { values: StorybookControlValues
     );
 }
 
+/** The Effects page's cards in order; `id` is the `card` control value that shows one alone. */
+const EFFECT_CARDS: readonly {
+    id: string;
+    Card: (props: { values: StorybookControlValues; setValue: StorybookSetValue }) => ReactNode;
+}[] = [
+    { id: 'darkness', Card: DarknessCard },
+    { id: 'spell-circles', Card: SpellCirclesCard },
+    { id: 'cast-waves', Card: CastWaveCard },
+    { id: 'gravity-particles', Card: GravityParticlesCard },
+    { id: 'gravity-locus', Card: GravityLocusFieldCard },
+    { id: 'tile-darkness', Card: TileDarknessCard },
+    { id: 'grab', Card: GrabCard },
+    { id: 'sentry-alert', Card: SentryAlertCard },
+    { id: 'absorb-burst', Card: AbsorbBurstCard },
+];
+
 /**
  * The Effects page: one card per effect, each with its own controls on its title row. Only Paused is in the
  * bottom panel; the per-card values are `state` controls, so a link still reopens the page the same way.
@@ -681,17 +795,20 @@ export const EFFECTS_STORY: StorybookEntry = {
         { kind: 'state', id: 'windup', defaultValue: String(DEFAULT_WINDUP_SECONDS) },
         { kind: 'state', id: 'intensity', defaultValue: String(DEFAULT_CIRCLE_INTENSITY) },
         { kind: 'state', id: 'darkness', defaultValue: String(DEFAULT_TILE_DARKNESS) },
+        { kind: 'state', id: 'locusField', defaultValue: DEFAULT_LOCUS_FIELD_VARIANT },
+        { kind: 'state', id: 'card', defaultValue: '' },
     ],
-    render: (values, setValue) => (
-        <div className="flex flex-col gap-4">
-            <DarknessCard values={values} setValue={setValue} />
-            <SpellCirclesCard values={values} setValue={setValue} />
-            <CastWaveCard values={values} />
-            <GravityParticlesCard values={values} />
-            <TileDarknessCard values={values} setValue={setValue} />
-            <GrabCard values={values} />
-            <SentryAlertCard values={values} />
-            <AbsorbBurstCard values={values} />
-        </div>
-    ),
+    render: (values, setValue) => {
+        // `card=<id>` shows that card alone, for a link straight to one effect. (Every stage only holds its
+        // WebGL context while near the viewport, so the full page stays live too.)
+        const only = controlString(values, 'card');
+        const shown = EFFECT_CARDS.filter((c) => !only || c.id === only);
+        return (
+            <div className="flex flex-col gap-4">
+                {(shown.length > 0 ? shown : EFFECT_CARDS).map((c) => (
+                    <c.Card key={c.id} values={values} setValue={setValue} />
+                ))}
+            </div>
+        );
+    },
 };

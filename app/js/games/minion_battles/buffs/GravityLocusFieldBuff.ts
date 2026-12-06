@@ -1,20 +1,24 @@
 /**
  * GravityLocusFieldBuff — a deployed Gravity Locus field, carried by the caster.
  *
- * The Gravity Locus cast itself is short (~1s); this buff keeps the field alive at
- * the locus for GRAVITY_LOCUS_FIELD_DURATION seconds, pulsing non-interrupting
- * nudges on enemies inside the field radius and re-emitting the field visual each
- * game tick. Serialized with the unit so the field survives checkpoint restore.
+ * The Gravity Locus cast itself is short (~1s); this buff keeps the field alive for its duration,
+ * pulsing non-interrupting nudges on enemies inside it and re-emitting the field visual each frame.
+ * Serialized with the unit so the field survives checkpoint restore.
+ *
+ * The field is data ({@link GravityLocusFieldGeometry}): a world-space `FieldShape` (`game/fieldShapes.ts`),
+ * which way it nudges, how far and how often. Pull mode is a circle that draws enemies in; Push mode is a
+ * square split down the aim line that shoves them sideways, away from it. {@link buildGravityLocusFieldGeometry}
+ * builds both, with research length / width scales.
  *
  * Field damage: when `fieldDamage` is set, enemies inside the field take `perTick` damage on
  * every few pulses, spaced so `total` lands within the buff's duration (see
  * `getSpreadDamageForPulse`). The schedule is derived from elapsed time, so it survives
  * checkpoint restore without extra counters.
  *
- * Repulse upgrade: when `repulse` is set (Gravity Locus research modifier), the field
- * radius starts small and expands outward over the (shortened) buff duration — a
- * widening ring — then detonates on expiry via `onBeforeExpire`, damaging and knocking
- * back enemies still caught inside the original field radius.
+ * Repulse upgrade: when `repulse` is set, the field ends with one stronger final pulse:
+ * - `detonate` (Pull): the circle starts small and widens over the buff's life, then detonates on expiry,
+ *   damaging and knocking back (by tier) enemies inside its full radius.
+ * - `finalPulse` (Push): the last pulse deals the explosion damage and nudges `finalNudgeMult` times as far.
  */
 
 import { getAbility } from '../abilities/AbilityRegistry';
@@ -29,20 +33,32 @@ import { areEnemies } from '../game/teams';
 import { applyNudgeToUnit, clampNudgeVectorToTerrain } from '../game/units/unitNudge';
 import { knockbackCtxFromEngine, tryApplyKnockbackByTier } from '../crowdControl/knockbackKeywords';
 import {
+    fieldShapeCentre,
+    fieldShapeContains,
+    fieldShapeNudge,
+    rectFieldFromBackEdge,
+    type FieldNudgeDirection,
+    type FieldShape,
+} from '../game/fieldShapes';
+import {
     GRAVITY_ABILITY_MODE_PULL,
     GRAVITY_LOCUS_ABILITY_ID,
     GRAVITY_LOCUS_FIELD_ALPHA,
     GRAVITY_LOCUS_FIELD_DURATION,
     GRAVITY_LOCUS_FIELD_RADIUS,
-    GRAVITY_LOCUS_NUDGE_DISTANCE,
     GRAVITY_LOCUS_NUDGE_DURATION,
     GRAVITY_LOCUS_PULL_NUDGE_DISTANCE,
     GRAVITY_LOCUS_PULSE_INTERVAL,
+    GRAVITY_LOCUS_PUSH_LENGTH,
+    GRAVITY_LOCUS_PUSH_NUDGE_DISTANCE,
+    GRAVITY_LOCUS_PUSH_PULSE_INTERVAL,
+    GRAVITY_LOCUS_PUSH_WIDTH,
     GRAVITY_LOCUS_REPULSE_MIN_RADIUS_FRACTION,
 } from '../card_defs/09_gravity_core/gravityConstants';
 import {
     GRAVITY_FIELD_EFFECT_TYPE,
     GRAVITY_VIOLET,
+    type GravityFieldEffectData,
 } from '../game/effect_defs/aoeEffects';
 import { NUDGE_ARROW_EFFECT_TYPE } from '../game/effect_defs/movementEffects';
 
@@ -71,10 +87,73 @@ export function getSpreadDamageForPulse(
     return (ticksBy(pulseIndex) - ticksBy(pulseIndex - 1)) * config.perTick;
 }
 
-/** Repulse upgrade parameters — set when Gravity Locus research grants the detonation. */
+/** How the field ends under Repulse. */
+export type GravityLocusRepulseFinish = 'detonate' | 'finalPulse';
+
+/** Repulse upgrade parameters — set when Gravity Locus research grants the stronger final pulse. */
 export interface GravityLocusRepulseConfig {
     explosionDamage: number;
     knockbackTier: number;
+    /** Default `detonate` (the growing ring and knockback burst). */
+    finish?: GravityLocusRepulseFinish;
+    /** `finalPulse` only: the final nudge is this many times the field's nudge distance. Default 1. */
+    finalNudgeMult?: number;
+}
+
+/** The field's area and how it moves what is inside. Plain JSON. */
+export interface GravityLocusFieldGeometry {
+    shape: FieldShape;
+    nudgeDirection: FieldNudgeDirection;
+    /** Seconds between pulses. */
+    pulseInterval: number;
+    /** Nudge per pulse (px). */
+    nudgeDistance: number;
+}
+
+/**
+ * The field for a Gravity Locus cast at `locus` in `mode`, aimed from `aimFrom` (the caster).
+ * Pull: a circle that draws enemies in; its radius takes `widthScale`.
+ * Push: a square centred on the locus, facing away from `aimFrom`, that shoves enemies away from the aim line;
+ * `lengthScale` grows it forward only (its back edge stays put) and `widthScale` widens it.
+ * With no usable aim the square faces +x.
+ */
+export function buildGravityLocusFieldGeometry(params: {
+    locus: { x: number; y: number };
+    mode: string;
+    aimFrom?: { x: number; y: number };
+    lengthScale?: number;
+    widthScale?: number;
+}): GravityLocusFieldGeometry {
+    const { locus, mode } = params;
+    const lengthScale = params.lengthScale ?? 1;
+    const widthScale = params.widthScale ?? 1;
+    if (mode === GRAVITY_ABILITY_MODE_PULL) {
+        return {
+            shape: { kind: 'circle', x: locus.x, y: locus.y, radius: GRAVITY_LOCUS_FIELD_RADIUS * widthScale },
+            nudgeDirection: 'towardCentre',
+            pulseInterval: GRAVITY_LOCUS_PULSE_INTERVAL,
+            nudgeDistance: GRAVITY_LOCUS_PULL_NUDGE_DISTANCE,
+        };
+    }
+    let dir = { x: 1, y: 0 };
+    if (params.aimFrom) {
+        const dx = locus.x - params.aimFrom.x;
+        const dy = locus.y - params.aimFrom.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 1e-6) dir = { x: dx / dist, y: dy / dist };
+    }
+    return {
+        shape: rectFieldFromBackEdge(
+            locus,
+            dir,
+            GRAVITY_LOCUS_PUSH_LENGTH,
+            GRAVITY_LOCUS_PUSH_LENGTH * lengthScale,
+            GRAVITY_LOCUS_PUSH_WIDTH * widthScale,
+        ),
+        nudgeDirection: 'awayFromAxis',
+        pulseInterval: GRAVITY_LOCUS_PUSH_PULSE_INTERVAL,
+        nudgeDistance: GRAVITY_LOCUS_PUSH_NUDGE_DISTANCE,
+    };
 }
 
 interface GravityLocusFieldBuffSerialized extends BuffSerialized {
@@ -83,12 +162,18 @@ interface GravityLocusFieldBuffSerialized extends BuffSerialized {
     mode: string;
     repulseExplosionDamage?: number;
     repulseKnockbackTier?: number;
+    repulseFinish?: GravityLocusRepulseFinish;
+    repulseFinalNudgeMult?: number;
     fieldDamageTotal?: number;
     fieldDamagePerTick?: number;
+    /** Absent on fields saved before field shapes: rebuilt from `mode` around the locus. */
+    geometry?: GravityLocusFieldGeometry;
 }
 
 /** Wall seconds between field visual effects (one per frame at 60 fps, as when it was emitted per tick). */
 const FIELD_VISUAL_INTERVAL_SEC = 1 / 60;
+/** Life of the wave a Push pulse sends out to the field's sides. */
+const PULSE_WAVE_SECONDS = 0.45;
 
 export class GravityLocusFieldBuff extends Buff {
     readonly _type = GRAVITY_LOCUS_FIELD_BUFF_TYPE;
@@ -101,6 +186,8 @@ export class GravityLocusFieldBuff extends Buff {
     readonly repulse?: GravityLocusRepulseConfig;
     /** Damage the field deals to enemies inside it, spread across its pulses. */
     readonly fieldDamage?: FieldPulseDamageConfig;
+    /** The field's area, nudge direction, distance and pulse rate. */
+    readonly geometry: GravityLocusFieldGeometry;
 
     constructor(
         locus: { x: number; y: number },
@@ -108,6 +195,7 @@ export class GravityLocusFieldBuff extends Buff {
         durationSeconds: number = GRAVITY_LOCUS_FIELD_DURATION,
         repulse?: GravityLocusRepulseConfig,
         fieldDamage?: FieldPulseDamageConfig,
+        geometry?: GravityLocusFieldGeometry,
     ) {
         super({ value: durationSeconds, unit: 'seconds' });
         this.locusX = locus.x;
@@ -115,21 +203,28 @@ export class GravityLocusFieldBuff extends Buff {
         this.mode = mode;
         this.repulse = repulse;
         this.fieldDamage = fieldDamage;
+        this.geometry = geometry ?? buildGravityLocusFieldGeometry({ locus, mode });
+    }
+
+    private get repulseFinish(): GravityLocusRepulseFinish | null {
+        if (!this.repulse) return null;
+        return this.repulse.finish ?? 'detonate';
     }
 
     /** Number of pulses the field fires over its full duration. */
     private getTotalPulses(): number {
-        return Math.max(1, Math.floor(this.duration.value / GRAVITY_LOCUS_PULSE_INTERVAL + 1e-9));
+        return Math.max(1, Math.floor(this.duration.value / this.geometry.pulseInterval + 1e-9));
     }
 
-    /** Current field radius — fixed unless Repulse is expanding it toward detonation. */
-    private getFieldRadius(gameTime: number): number {
-        if (!this.repulse) return GRAVITY_LOCUS_FIELD_RADIUS;
+    /** The field's shape now: fixed, unless a detonating Repulse circle is still widening toward full size. */
+    getShapeAt(gameTime: number): FieldShape {
+        const shape = this.geometry.shape;
+        if (this.repulseFinish !== 'detonate' || shape.kind !== 'circle') return shape;
         const progress = this.duration.value > 0
             ? Math.min(1, (gameTime - this.appliedAtTime) / this.duration.value)
             : 1;
-        const minRadius = GRAVITY_LOCUS_FIELD_RADIUS * GRAVITY_LOCUS_REPULSE_MIN_RADIUS_FRACTION;
-        return minRadius + (GRAVITY_LOCUS_FIELD_RADIUS - minRadius) * progress;
+        const minRadius = shape.radius * GRAVITY_LOCUS_REPULSE_MIN_RADIUS_FRACTION;
+        return { ...shape, radius: minRadius + (shape.radius - minRadius) * progress };
     }
 
     /** Transient render cadence for the field visual (not serialized). */
@@ -141,85 +236,94 @@ export class GravityLocusFieldBuff extends Buff {
      */
     override renderEmit(_unit: Unit, ctx: BuffRenderEmitContext): void {
         this.fieldVisualAccum += ctx.realDt;
-        const radius = this.getFieldRadius(ctx.gameTime);
+        const shape = this.getShapeAt(ctx.gameTime);
         let n = 0;
         while (this.fieldVisualAccum >= FIELD_VISUAL_INTERVAL_SEC && n < 4) {
             this.fieldVisualAccum -= FIELD_VISUAL_INTERVAL_SEC;
             n++;
-            ctx.emit(new Effect({
-                x: this.locusX,
-                y: this.locusY,
-                duration: 1,
-                effectType: GRAVITY_FIELD_EFFECT_TYPE,
-                pauseBehaviour: 'continue',
-                effectData: {
-                    color: GRAVITY_VIOLET,
-                    radius,
-                    alpha: GRAVITY_LOCUS_FIELD_ALPHA,
-                    direction: this.mode === GRAVITY_ABILITY_MODE_PULL ? 'in' : 'out',
-                },
-            }));
+            ctx.emit(this.makeFieldEffect(shape, 1, GRAVITY_LOCUS_FIELD_ALPHA, 'continue'));
         }
         if (this.fieldVisualAccum >= FIELD_VISUAL_INTERVAL_SEC) this.fieldVisualAccum %= FIELD_VISUAL_INTERVAL_SEC;
+    }
+
+    private makeFieldEffect(
+        shape: FieldShape,
+        duration: number,
+        alpha: number,
+        pauseBehaviour?: 'continue',
+        pulse = false,
+    ): Effect {
+        const centre = fieldShapeCentre(shape);
+        const effectData: GravityFieldEffectData = shape.kind === 'circle'
+            ? {
+                color: GRAVITY_VIOLET,
+                radius: shape.radius,
+                alpha,
+                direction: this.geometry.nudgeDirection === 'towardCentre' ? 'in' : 'out',
+            }
+            : {
+                color: GRAVITY_VIOLET,
+                alpha,
+                direction: 'part',
+                pulse,
+                rect: { dirX: shape.dirX, dirY: shape.dirY, halfLength: shape.length / 2, halfWidth: shape.width / 2 },
+            };
+        return new Effect({
+            x: centre.x,
+            y: centre.y,
+            duration,
+            effectType: GRAVITY_FIELD_EFFECT_TYPE,
+            ...(pauseBehaviour ? { pauseBehaviour } : {}),
+            effectData: effectData as unknown as Record<string, unknown>,
+        });
     }
 
     override onGameTick(unit: Unit, engine: EngineContext, dt: number): void {
         if (!unit.isAlive()) return;
 
-        const radius = this.getFieldRadius(engine.gameTime);
-
+        const shape = this.getShapeAt(engine.gameTime);
+        const interval = this.geometry.pulseInterval;
         const elapsed = engine.gameTime - this.appliedAtTime;
         const prevElapsed = Math.max(0, elapsed - dt);
-        const firstPulse = Math.floor(prevElapsed / GRAVITY_LOCUS_PULSE_INTERVAL) + 1;
-        const lastPulse = Math.floor(elapsed / GRAVITY_LOCUS_PULSE_INTERVAL);
+        const firstPulse = Math.floor(prevElapsed / interval) + 1;
         const totalPulses = this.getTotalPulses();
+        // A Repulse final pulse replaces the field's last regular pulse (it fires on expiry instead).
+        const lastRegularPulse = this.repulseFinish === 'finalPulse' ? totalPulses - 1 : totalPulses;
+        const lastPulse = Math.min(Math.floor(elapsed / interval), lastRegularPulse);
         for (let pulseIndex = firstPulse; pulseIndex <= lastPulse; pulseIndex++) {
             const damage = this.fieldDamage
                 ? getSpreadDamageForPulse(this.fieldDamage, pulseIndex, totalPulses)
                 : 0;
-            this.applyPulse(unit, engine, radius, damage);
+            this.applyPulse(unit, engine, shape, damage, this.geometry.nudgeDistance);
         }
     }
 
-    private applyPulse(caster: Unit, engine: EngineContext, radius: number, damage: number): void {
-        const radiusSq = radius * radius;
-
+    /** Damages and nudges every enemy inside `shape`. Returns the enemies it hit. */
+    private applyPulse(
+        caster: Unit,
+        engine: EngineContext,
+        shape: FieldShape,
+        damage: number,
+        nudgeDistance: number,
+    ): Unit[] {
+        const hit: Unit[] = [];
         for (const target of engine.units) {
             if (!target.isAlive()) continue;
             if (!areEnemies(caster.teamId, target.teamId)) continue;
-
-            const dx = target.x - this.locusX;
-            const dy = target.y - this.locusY;
-            const distSq = dx * dx + dy * dy;
-            if (distSq > radiusSq) continue;
+            if (!fieldShapeContains(shape, target.x, target.y)) continue;
+            hit.push(target);
 
             if (damage > 0) {
                 target.takeDamage(damage, caster.id, engine.eventBus);
                 if (!target.isAlive()) continue;
             }
 
-            const dist = Math.sqrt(distSq);
-            let nudgeX: number;
-            let nudgeY: number;
-
-            if (this.mode === GRAVITY_ABILITY_MODE_PULL) {
-                if (dist < 1e-3) continue;
-                const pullDist = Math.min(GRAVITY_LOCUS_PULL_NUDGE_DISTANCE, dist);
-                nudgeX = -(dx / dist) * pullDist;
-                nudgeY = -(dy / dist) * pullDist;
-            } else {
-                if (dist < 1e-3) {
-                    nudgeX = GRAVITY_LOCUS_NUDGE_DISTANCE;
-                    nudgeY = 0;
-                } else {
-                    nudgeX = (dx / dist) * GRAVITY_LOCUS_NUDGE_DISTANCE;
-                    nudgeY = (dy / dist) * GRAVITY_LOCUS_NUDGE_DISTANCE;
-                }
-            }
+            const nudge = fieldShapeNudge(shape, this.geometry.nudgeDirection, target.x, target.y, nudgeDistance);
+            if (!nudge) continue;
 
             const clamped = clampNudgeVectorToTerrain(
                 target,
-                { x: nudgeX, y: nudgeY },
+                nudge,
                 engine.terrainManager,
                 engine.terrainManager?.grid ?? null,
             );
@@ -242,14 +346,38 @@ export class GravityLocusFieldBuff extends Buff {
                 effectData: { direction: angle, color: GRAVITY_VIOLET },
             }));
         }
+        if (shape.kind === 'rect') {
+            engine.addEffect(this.makeFieldEffect(shape, PULSE_WAVE_SECONDS, 1, undefined, true));
+        }
+        return hit;
     }
 
-    /** Repulse detonation: damage + knockback for every enemy still inside the original field radius. */
+    /** Repulse: the stronger final pulse (detonation for Pull, a doubled sideways shove for Push). */
     override onBeforeExpire(unit: Unit, ctx: BuffExpireContext): void {
-        if (!this.repulse || !unit.isAlive()) return;
+        const finish = this.repulseFinish;
+        if (!this.repulse || !finish || !unit.isAlive()) return;
 
-        const radiusSq = GRAVITY_LOCUS_FIELD_RADIUS * GRAVITY_LOCUS_FIELD_RADIUS;
         const impact = resolveHitImpactSeconds(getAbility(GRAVITY_LOCUS_ABILITY_ID));
+        const applyImpact = (target: Unit) => {
+            applyUnitHitPause(target, { seconds: impact.hitstunSeconds, kind: 'hit_stun' }, ctx.gameTime, ctx.roundNumber);
+            applyUnitHitPause(unit, { seconds: impact.hitstopSeconds, kind: 'hit_stop' }, ctx.gameTime, ctx.roundNumber);
+        };
+
+        if (finish === 'finalPulse') {
+            if (!ctx.engine) return;
+            const hit = this.applyPulse(
+                unit,
+                ctx.engine,
+                this.geometry.shape,
+                this.repulse.explosionDamage,
+                this.geometry.nudgeDistance * (this.repulse.finalNudgeMult ?? 1),
+            );
+            for (const target of hit) if (target.isAlive()) applyImpact(target);
+            return;
+        }
+
+        const shape = this.geometry.shape;
+        const centre = fieldShapeCentre(shape);
         const source: KnockbackSource = { unitId: unit.id, abilityId: GRAVITY_LOCUS_ABILITY_ID };
         const knockbackEngine = knockbackCtxFromEngine({
             gameTime: ctx.gameTime,
@@ -261,36 +389,32 @@ export class GravityLocusFieldBuff extends Buff {
         for (const target of ctx.units ?? []) {
             if (!target.isAlive()) continue;
             if (!areEnemies(unit.teamId, target.teamId)) continue;
-
-            const dx = target.x - this.locusX;
-            const dy = target.y - this.locusY;
-            if (dx * dx + dy * dy > radiusSq) continue;
+            if (!fieldShapeContains(shape, target.x, target.y)) continue;
 
             // Flat explosion damage; return value unused, so no need for the shield/armour breakdown.
             // `ctx.gameTime` is world time. The caster is the striking unit; each enemy is a victim.
             target.takeDamage(this.repulse.explosionDamage, unit.id, ctx.eventBus);
-            applyUnitHitPause(target, { seconds: impact.hitstunSeconds, kind: 'hit_stun' }, ctx.gameTime, ctx.roundNumber);
-            applyUnitHitPause(unit, { seconds: impact.hitstopSeconds, kind: 'hit_stop' }, ctx.gameTime, ctx.roundNumber);
+            applyImpact(target);
             tryApplyKnockbackByTier(
                 target,
                 this.repulse.knockbackTier,
                 source,
-                this.locusX,
-                this.locusY,
+                centre.x,
+                centre.y,
                 knockbackEngine,
             );
         }
 
         ctx.addEffect?.(new Effect({
-            x: this.locusX,
-            y: this.locusY,
+            x: centre.x,
+            y: centre.y,
             duration: 0.45,
             effectType: 'Explosion',
             effectProperties: {
                 color: GRAVITY_VIOLET,
                 direction: 'expand',
                 shape: 'ring',
-                radius: GRAVITY_LOCUS_FIELD_RADIUS,
+                radius: shape.kind === 'circle' ? shape.radius : Math.max(shape.length, shape.width) / 2,
             },
         }));
     }
@@ -303,8 +427,11 @@ export class GravityLocusFieldBuff extends Buff {
             mode: this.mode,
             repulseExplosionDamage: this.repulse?.explosionDamage,
             repulseKnockbackTier: this.repulse?.knockbackTier,
+            repulseFinish: this.repulse?.finish,
+            repulseFinalNudgeMult: this.repulse?.finalNudgeMult,
             fieldDamageTotal: this.fieldDamage?.total,
             fieldDamagePerTick: this.fieldDamage?.perTick,
+            geometry: { ...this.geometry, shape: { ...this.geometry.shape } },
         };
     }
 
@@ -312,7 +439,12 @@ export class GravityLocusFieldBuff extends Buff {
         const d = data as GravityLocusFieldBuffSerialized;
         const repulse: GravityLocusRepulseConfig | undefined =
             d.repulseExplosionDamage !== undefined && d.repulseKnockbackTier !== undefined
-                ? { explosionDamage: d.repulseExplosionDamage, knockbackTier: d.repulseKnockbackTier }
+                ? {
+                    explosionDamage: d.repulseExplosionDamage,
+                    knockbackTier: d.repulseKnockbackTier,
+                    ...(d.repulseFinish !== undefined ? { finish: d.repulseFinish } : {}),
+                    ...(d.repulseFinalNudgeMult !== undefined ? { finalNudgeMult: d.repulseFinalNudgeMult } : {}),
+                }
                 : undefined;
         const fieldDamage: FieldPulseDamageConfig | undefined =
             d.fieldDamageTotal !== undefined && d.fieldDamagePerTick !== undefined
@@ -324,6 +456,7 @@ export class GravityLocusFieldBuff extends Buff {
             data.durationValue,
             repulse,
             fieldDamage,
+            d.geometry,
         );
         buff.appliedAtTime = data.appliedAtTime ?? 0;
         buff.appliedAtRound = data.appliedAtRound ?? 1;

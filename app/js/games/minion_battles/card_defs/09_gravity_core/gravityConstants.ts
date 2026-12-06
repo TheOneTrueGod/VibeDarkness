@@ -55,13 +55,22 @@ export const GRAVITY_LOCUS_CAST_ACTIVE_DURATION = 0.1;
 export const GRAVITY_LOCUS_COOLDOWN_DURATION = 0.9;
 /** How long the deployed field keeps pulsing after the cast (carried by GravityLocusFieldBuff). */
 export const GRAVITY_LOCUS_FIELD_DURATION = 4;
+/** Pull-mode seconds between pulses. */
 export const GRAVITY_LOCUS_PULSE_INTERVAL = 0.25;
-/** Push-mode nudge per pulse (px). */
-export const GRAVITY_LOCUS_NUDGE_DISTANCE = 14;
-/** Pull-mode nudge per pulse (px): twice the push nudge. Still stops at the locus center. */
-export const GRAVITY_LOCUS_PULL_NUDGE_DISTANCE = GRAVITY_LOCUS_NUDGE_DISTANCE * 2;
+/** Pull-mode nudge per pulse (px). Stops at the locus center. */
+export const GRAVITY_LOCUS_PULL_NUDGE_DISTANCE = 28;
+/**
+ * Push mode: a square (two halves split down the aim line) centred on the locus and turned to face the aim.
+ * Each pulse shoves enemies inside sideways, away from the aim line ("parting the waves").
+ */
+export const GRAVITY_LOCUS_PUSH_LENGTH = GRAVITY_LOCUS_FIELD_RADIUS * 2;
+export const GRAVITY_LOCUS_PUSH_WIDTH = GRAVITY_LOCUS_FIELD_RADIUS * 2;
+/** Push-mode seconds between pulses. */
+export const GRAVITY_LOCUS_PUSH_PULSE_INTERVAL = 0.5;
+/** Push-mode sideways nudge per pulse (px). */
+export const GRAVITY_LOCUS_PUSH_NUDGE_DISTANCE = 20;
 export const GRAVITY_LOCUS_NUDGE_DURATION = 0.2;
-/** Total damage the field deals to each enemy kept inside it, spread across the field's pulses. */
+/** Total damage the field deals to each enemy kept inside it, spread across the field's pulses (both modes). */
 export const GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE = 6;
 /** Damage per field damage tick — ticks land on every few pulses so the total arrives within the duration. */
 export const GRAVITY_LOCUS_FIELD_DAMAGE_PER_TICK = 1;
@@ -69,11 +78,21 @@ export const GRAVITY_LOCUS_GRAVITY_COST = 5;
 /** Visual alpha multiplier for the sustained field emitter (lower = less distracting). */
 export const GRAVITY_LOCUS_FIELD_ALPHA = 0.4;
 
-/** Repulse (Gravity Locus tier-12 upgrade) — the field widens outward as a ring over its full life, then detonates. */
-/** Field radius starts at this fraction of GRAVITY_LOCUS_FIELD_RADIUS and expands to full radius by the time it detonates. */
+/**
+ * Repulse (Gravity Locus tier-12 upgrade) — the field ends with one stronger final pulse.
+ * Pull: the field widens outward as a ring over its full life, then detonates (damage + knockback tier).
+ * Push: a last sideways pulse for the explosion damage, shoving twice as far as the others.
+ */
+/** Field radius starts at this fraction of the full radius and expands to full radius by the time it detonates. */
 export const GRAVITY_LOCUS_REPULSE_MIN_RADIUS_FRACTION = 0.2;
 export const GRAVITY_LOCUS_REPULSE_EXPLOSION_DAMAGE = 12;
 export const GRAVITY_LOCUS_REPULSE_KNOCKBACK_TIER = 2;
+/** Push-mode final pulse shoves this many times the normal push nudge. */
+export const GRAVITY_LOCUS_REPULSE_FINAL_NUDGE_MULT = 2;
+
+/** Wide Locus (Gravity Locus tier-12 upgrade): Pull radius x1.5; Push 2x as long (forward only) and 1.5x as wide. */
+export const GRAVITY_LOCUS_WIDE_LENGTH_MULT = 2;
+export const GRAVITY_LOCUS_WIDE_WIDTH_MULT = 1.5;
 
 /** Gravity granted at mission start when Gravity Core research is unlocked. */
 export const GRAVITY_CORE_MISSION_START_AMOUNT = 4;
@@ -103,10 +122,14 @@ export const GRAVITY_SHIELD_TARGET_LABEL = 'Ally';
 /** Visual scale for the apply-burst shockwave on the shielded ally. */
 export const GRAVITY_SHIELD_IMPACT_SHOCKWAVE_SCALE = 0.55;
 
-/** Gravity Shield upgrade research node: shield 2 -> 3, refund 4 -> 6, hits 5 -> 7. */
+/**
+ * Leaden Shield (Gravity Shield upgrade research node): shield 2 -> 3, hits 5 -> 7, and the
+ * {@link GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND} refund pays out on the first 4 absorbed hits instead of the first.
+ */
 export const GRAVITY_SHIELD_UPGRADE_SHIELD_FLAT = 1;
-export const GRAVITY_SHIELD_UPGRADE_REFUND_FLAT = 2;
 export const GRAVITY_SHIELD_UPGRADE_HITS_FLAT = 2;
+/** Extra refunding blocks (`triggerCapFlat`): 1 -> 4. */
+export const GRAVITY_SHIELD_UPGRADE_REFUND_BLOCKS_FLAT = 3;
 
 /** Ease Burdens (0906) — ally focal haste (tempo 2, world slows to 0.5). The speed-up comes from the time system. */
 export const EASE_BURDENS_MAX_RANGE = 160;

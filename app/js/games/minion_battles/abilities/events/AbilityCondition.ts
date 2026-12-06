@@ -24,7 +24,8 @@ export type AbilityCondition =
     /**
      * Passes while this rule has fired fewer than `count` times in its trigger scope: the active
      * cast for cast events, or the source buff for buff-owned events (e.g. a `ShieldBuff`'s
-     * ON_BLOCK_SUCCESS). The dispatcher folds it into the rule's trigger cap; lowest count wins.
+     * ON_BLOCK_SUCCESS). The dispatcher folds it into the rule's trigger cap; lowest count wins. The
+     * ability's research `triggerCapFlat` adds to the count.
      */
     | { type: 'maxTriggers'; count: number }
     /**

@@ -387,6 +387,7 @@ export class PreviewRenderer {
             waitingForOrders: { unitId?: string } | null;
             previewOrderUnitId?: string | null;
             ghostPlans?: Record<string, GhostPlanData>;
+            abilityMode?: string;
         } | null,
     ): void {
         this.raisedUnitIds.clear();
@@ -591,7 +592,7 @@ export class PreviewRenderer {
             if (!ability.renderTargetingPreview) continue;
             ability.renderTargetingPreview(previewGr, unit, entry.order.targets, mouseWorld, engine.units, engine);
             if (ability.renderTargetingPreviewSelectedTargets) {
-                ability.renderTargetingPreviewSelectedTargets(previewGr, unit, entry.order.targets, mouseWorld, engine.units, engine);
+                ability.renderTargetingPreviewSelectedTargets(previewGr, unit, entry.order.targets, mouseWorld, engine.units, engine, entry.order.abilityMode);
             }
         }
     }
@@ -852,6 +853,8 @@ export class PreviewRenderer {
             mouseWorld: { x: number; y: number };
             waitingForOrders: { unitId?: string } | null;
             previewOrderUnitId?: string | null;
+            /** Mode the selected ability will cast in (see `BattleTargetingState.abilityMode`). */
+            abilityMode?: string;
         } | null,
     ): void {
         const ts = targetingState;
@@ -911,7 +914,7 @@ export class PreviewRenderer {
                 }
             }
             if (ability.renderTargetingPreviewSelectedTargets) {
-                ability.renderTargetingPreviewSelectedTargets(gr, caster, ts.currentTargets, ts.mouseWorld, engine.units, engine);
+                ability.renderTargetingPreviewSelectedTargets(gr, caster, ts.currentTargets, ts.mouseWorld, engine.units, engine, ts.abilityMode);
             }
             return;
         }
@@ -919,7 +922,7 @@ export class PreviewRenderer {
         if (!ability.renderTargetingPreview) return;
         ability.renderTargetingPreview(gr, caster, ts.currentTargets, ts.mouseWorld, engine.units, engine);
         if (ability.renderTargetingPreviewSelectedTargets) {
-            ability.renderTargetingPreviewSelectedTargets(gr, caster, ts.currentTargets, ts.mouseWorld, engine.units, engine);
+            ability.renderTargetingPreviewSelectedTargets(gr, caster, ts.currentTargets, ts.mouseWorld, engine.units, engine, ts.abilityMode);
         }
     }
 

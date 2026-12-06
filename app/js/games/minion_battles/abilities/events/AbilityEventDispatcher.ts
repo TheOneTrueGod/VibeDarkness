@@ -47,6 +47,8 @@ export function dispatchAbilityEventRules<TContext>(
     state: AbilityEventDispatchState,
     context: TContext,
     handlers: AbilityEventDispatcherHandlers<TContext>,
+    /** Added to every capped rule's `maxTriggers` (research `triggerCapFlat`). Uncapped rules stay uncapped. */
+    extraTriggers: number = 0,
 ): AbilityEventDispatchResult {
     const processedRuleKeys = new Set<string>();
 
@@ -54,7 +56,7 @@ export function dispatchAbilityEventRules<TContext>(
         (rule) => ({
             id: rule.id,
             priority: rule.priority,
-            maxTriggers: getMaxTriggers(rule),
+            maxTriggers: getMaxTriggers(rule, extraTriggers),
             conditions: rule.conditions,
             effects: rule.effects,
         }),
@@ -82,11 +84,11 @@ export function dispatchAbilityEventRules<TContext>(
     return { matchedRuleIds: result.matchedRuleIds };
 }
 
-/** Lowest `maxTriggers` condition on the rule; unlimited when it has none. */
-function getMaxTriggers(rule: AbilityEventRule): number {
+/** Lowest `maxTriggers` condition on the rule plus `extra`; unlimited when it has none. */
+function getMaxTriggers(rule: AbilityEventRule, extra: number): number {
     let max = Number.POSITIVE_INFINITY;
     for (const condition of rule.conditions) {
-        if (condition.type === 'maxTriggers') max = Math.min(max, Math.max(0, condition.count));
+        if (condition.type === 'maxTriggers') max = Math.min(max, Math.max(0, condition.count + extra));
     }
     return max;
 }

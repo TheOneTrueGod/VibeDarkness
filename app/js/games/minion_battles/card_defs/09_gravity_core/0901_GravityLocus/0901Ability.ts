@@ -3,9 +3,13 @@
  *
  * The cast itself is short (~1s); the field is carried by GravityLocusFieldBuff on the
  * caster and keeps pulsing for GRAVITY_LOCUS_FIELD_DURATION seconds after the cast.
- * Push mode repels enemies from the locus; Pull mode draws them inward (stopping at the center).
- * Uses non-interrupting nudges — enemy windups are unaffected. Enemies inside the field
- * also take GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE spread across the field's pulses.
+ * Pull mode is a circle that draws enemies inward (stopping at the center). Push mode is a square
+ * centred on the locus, facing the aim, split down the aim line: each pulse shoves enemies sideways,
+ * away from that line. Uses non-interrupting nudges — enemy windups are unaffected. Enemies inside the
+ * field also take GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE spread across the field's pulses, in either mode.
+ *
+ * Research: Repulse (`GravityRepulse` tag) ends the field with a stronger final pulse; Wide Locus
+ * (`lengthMult` / `widthMult`) grows Push forward and wider, and Pull's radius by the width scale.
  */
 
 import { AbilityPhase } from '../../../abilities/abilityTimings';
@@ -18,7 +22,14 @@ import { defineAbility } from '../../../abilities/defineAbility';
 import type { Unit } from '../../../game/units/Unit';
 import type { ResolvedTarget } from '../../../game/types';
 import type { EngineContext } from '../../../game/EngineContext';
-import { GravityLocusFieldBuff, type GravityLocusRepulseConfig } from '../../../buffs/GravityLocusFieldBuff';
+import {
+    buildGravityLocusFieldGeometry,
+    GravityLocusFieldBuff,
+    type GravityLocusRepulseConfig,
+} from '../../../buffs/GravityLocusFieldBuff';
+import { fieldShapeCentre, rectFieldGeometry } from '../../../game/fieldShapes';
+import { getLengthScale, getWidthScale } from '../../../abilities/abilityModifierScales';
+import type { AbilityModifier } from '../../../../../researchTrees/types';
 import {
     GRAVITY_ABILITY_MODE_LABELS,
     GRAVITY_ABILITY_MODE_PULL,
@@ -30,6 +41,10 @@ import {
     GRAVITY_LOCUS_FIELD_DURATION,
     GRAVITY_LOCUS_FIELD_RADIUS,
     GRAVITY_LOCUS_GRAVITY_COST,
+    GRAVITY_LOCUS_PUSH_LENGTH,
+    GRAVITY_LOCUS_PUSH_PULSE_INTERVAL,
+    GRAVITY_LOCUS_PUSH_WIDTH,
+    GRAVITY_LOCUS_REPULSE_FINAL_NUDGE_MULT,
     GRAVITY_LOCUS_MAX_RANGE,
     GRAVITY_LOCUS_PREFIRE_TIME,
     GRAVITY_LOCUS_SPELL_CIRCLE_INTENSITY,
@@ -64,6 +79,22 @@ function getPixelTargetPosition(
     return target.position;
 }
 
+/** The field a cast in `mode` from `caster` at `locus` lays down, with the caster's research scales. */
+function locusFieldGeometry(
+    caster: { x: number; y: number },
+    locus: { x: number; y: number },
+    mode: string,
+    mod: AbilityModifier,
+) {
+    return buildGravityLocusFieldGeometry({
+        locus,
+        mode,
+        aimFrom: caster,
+        lengthScale: getLengthScale(mod),
+        widthScale: getWidthScale(mod),
+    });
+}
+
 /** Adds the Gravity Locus field buff to the caster at the picked point, with the ability's mode and modifiers. */
 function deployLocusField(ctx: CastBehaviourTickContext): void {
     const locus = getPixelTargetPosition(ctx.allTargets, 0);
@@ -71,18 +102,26 @@ function deployLocusField(ctx: CastBehaviourTickContext): void {
 
     const engine = ctx.engine as unknown as EngineContext;
     const mod = ctx.caster.abilityModifiers[CARD_ID] ?? {};
+    const mode = ctx.abilityMode ?? GRAVITY_ABILITY_MODE_PULL;
     const duration = GRAVITY_LOCUS_FIELD_DURATION * (mod.durationMult ?? 1);
     const repulse: GravityLocusRepulseConfig | undefined = mod.addTags?.includes('GravityRepulse')
-        ? { explosionDamage: mod.explosionDamageFlat ?? 0, knockbackTier: mod.knockbackTier ?? 1 }
+        ? {
+            explosionDamage: mod.explosionDamageFlat ?? 0,
+            knockbackTier: mod.knockbackTier ?? 1,
+            ...(mode === GRAVITY_ABILITY_MODE_PULL
+                ? { finish: 'detonate' as const }
+                : { finish: 'finalPulse' as const, finalNudgeMult: GRAVITY_LOCUS_REPULSE_FINAL_NUDGE_MULT }),
+        }
         : undefined;
 
     ctx.caster.addBuff(
         new GravityLocusFieldBuff(
             locus,
-            ctx.abilityMode ?? GRAVITY_ABILITY_MODE_PULL,
+            mode,
             duration,
             repulse,
             { total: GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE, perTick: GRAVITY_LOCUS_FIELD_DAMAGE_PER_TICK },
+            locusFieldGeometry(ctx.caster, locus, mode, mod),
         ),
         engine.gameTime,
         engine.roundNumber,
@@ -106,7 +145,7 @@ export const GravityLocusAbility = defineAbility({
         modeLabels: GRAVITY_ABILITY_MODE_LABELS,
         modeDescriptions: {
             [GRAVITY_ABILITY_MODE_PULL]: 'Pull enemies towards the center',
-            [GRAVITY_ABILITY_MODE_PUSH]: 'Push enemies from the center',
+            [GRAVITY_ABILITY_MODE_PUSH]: 'Push enemies aside, away from your aim line',
         },
     },
     abilityTimings: [
@@ -154,34 +193,60 @@ export const GravityLocusAbility = defineAbility({
     getTooltipText(gameState?: unknown): string[] {
         const mod = getAbilityModifier(gameState, undefined, CARD_ID);
         const duration = GRAVITY_LOCUS_FIELD_DURATION * (mod.durationMult ?? 1);
+        const lengthScale = getLengthScale(mod);
+        const widthScale = getWidthScale(mod);
         const lines = [
-            `Create a field for {${duration}}s that pulls or pushes enemies and deals {${GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE}} damage`,
+            `Create a field for {${duration}}s that deals {${GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE}} damage to enemies inside it`,
+            `Pull: a circle of radius {${round1(GRAVITY_LOCUS_FIELD_RADIUS * widthScale)}} that draws enemies to its center`,
+            `Push: a {${round1(GRAVITY_LOCUS_PUSH_LENGTH * lengthScale)}} by {${round1(GRAVITY_LOCUS_PUSH_WIDTH * widthScale)}} area that pulses every {${GRAVITY_LOCUS_PUSH_PULSE_INTERVAL}}s, shoving enemies aside`,
         ];
         if (mod.addTags?.includes('GravityRepulse')) {
             lines.push(
-                `Repulse: it bursts at the end for {${mod.explosionDamageFlat ?? 0}} damage and knocks enemies back`,
+                `Repulse: it ends with a final pulse for {${mod.explosionDamageFlat ?? 0}} damage that throws enemies clear`,
             );
         }
         return lines;
     },
 
-    renderTargetingPreviewSelectedTargets(gr, caster, _targets, mouseWorld): void {
+    renderTargetingPreviewSelectedTargets(gr, caster, _targets, mouseWorld, _units, gameState, abilityMode): void {
         gr.clear();
         const dx = mouseWorld.x - caster.x;
         const dy = mouseWorld.y - caster.y;
         const dist = Math.hypot(dx, dy);
         const scale = dist > GRAVITY_LOCUS_MAX_RANGE ? GRAVITY_LOCUS_MAX_RANGE / dist : 1;
-        const tx = caster.x + dx * scale;
-        const ty = caster.y + dy * scale;
+        const locus = { x: caster.x + dx * scale, y: caster.y + dy * scale };
 
         gr.moveTo(caster.x, caster.y);
-        gr.lineTo(tx, ty);
+        gr.lineTo(locus.x, locus.y);
         gr.stroke({ color: GRAVITY_VIOLET, alpha: 0.45, width: 1 });
 
-        gr.circle(tx, ty, GRAVITY_LOCUS_FIELD_RADIUS);
+        const mod = getAbilityModifier(gameState, caster, CARD_ID);
+        const mode = abilityMode ?? GravityLocusAbility.abilityModes?.defaultMode ?? GRAVITY_ABILITY_MODE_PULL;
+        const { shape } = locusFieldGeometry(caster, locus, mode, mod);
+        if (shape.kind === 'circle') {
+            gr.circle(shape.x, shape.y, shape.radius);
+            gr.stroke({ color: GRAVITY_VIOLET, alpha: 0.35, width: 2 });
+            return;
+        }
+        const rect = rectFieldGeometry(shape);
+        const [a, b, c, d] = rect.corners;
+        gr.moveTo(a.x, a.y);
+        gr.lineTo(b.x, b.y);
+        gr.lineTo(c.x, c.y);
+        gr.lineTo(d.x, d.y);
+        gr.lineTo(a.x, a.y);
         gr.stroke({ color: GRAVITY_VIOLET, alpha: 0.35, width: 2 });
+        // The aim line the halves part from.
+        const centre = fieldShapeCentre(shape);
+        gr.moveTo(centre.x - rect.dirX * rect.halfLength, centre.y - rect.dirY * rect.halfLength);
+        gr.lineTo(centre.x + rect.dirX * rect.halfLength, centre.y + rect.dirY * rect.halfLength);
+        gr.stroke({ color: GRAVITY_VIOLET, alpha: 0.25, width: 1 });
     },
 });
+
+function round1(value: number): number {
+    return Math.round(value * 10) / 10;
+}
 
 export const GravityLocusCard: CardDef = {
     abilityId: CARD_ID,

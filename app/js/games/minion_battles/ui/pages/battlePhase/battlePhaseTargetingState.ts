@@ -15,6 +15,11 @@ export interface BattleTargetingState {
     ghostPlans?: Record<string, GhostPlanData>;
     /** Nonconfirmed order (submitted to engine without endTurn: true). Used for stable ghost plan broadcast. */
     nonconfirmedOrder: BattleOrder | null;
+    /**
+     * Mode the selected ability will cast in: the running cast's committed mode during ITS, else the slot's
+     * picked (or default) mode. Lets mode-dependent previews (Gravity Locus Push vs Pull) draw the right shape.
+     */
+    abilityMode?: string;
 }
 
 /**
@@ -63,8 +68,13 @@ export function computeTargetingState(
         ? Object.values(its.collectedTargets)
         : null;
 
+    const selectedAbility = itsShowCursor && itsAbility ? itsAbility : (itsUiState?.selectedAbility ?? null);
+    const abilityMode = itsShowCursor && itsAbilityId && itsUnitId
+        ? session?.getEngine()?.getUnit(itsUnitId)?.activeAbilities.find((a) => a.abilityId === itsAbilityId)?.abilityMode
+        : (selectedAbility ? itsManager?.getEffectiveAbilityMode(selectedAbility.id) : undefined);
+
     return {
-        selectedAbility: itsShowCursor && itsAbility ? itsAbility : (itsUiState?.selectedAbility ?? null),
+        selectedAbility,
         currentTargets: itsShowCursor && itsCurrentTargets !== null
             ? itsCurrentTargets
             : (itsUiState?.currentTargets ?? []),
@@ -73,5 +83,6 @@ export function computeTargetingState(
         previewOrderUnitId: itsActive && itsUnitId ? itsUnitId : (itsUiState?.previewOrderUnitId ?? activeLocalWaiterUnitId ?? null),
         ghostPlans,
         nonconfirmedOrder: itsUiState?.nonconfirmedOrder ?? null,
+        ...(abilityMode !== undefined ? { abilityMode } : {}),
     };
 }

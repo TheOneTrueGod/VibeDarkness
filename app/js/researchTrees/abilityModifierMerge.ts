@@ -16,6 +16,8 @@ export function mergeAbilityModifierInto(entry: AbilityModifier, modifier: Abili
     if (modifier.durationMult !== undefined) entry.durationMult = (entry.durationMult ?? 1) * modifier.durationMult;
     if (modifier.rangeMult !== undefined) entry.rangeMult = (entry.rangeMult ?? 1) * modifier.rangeMult;
     if (modifier.areaMult !== undefined) entry.areaMult = (entry.areaMult ?? 1) * modifier.areaMult;
+    if (modifier.lengthMult !== undefined) entry.lengthMult = (entry.lengthMult ?? 1) * modifier.lengthMult;
+    if (modifier.widthMult !== undefined) entry.widthMult = (entry.widthMult ?? 1) * modifier.widthMult;
     if (modifier.repeatCountFlat !== undefined) {
         entry.repeatCountFlat = (entry.repeatCountFlat ?? 0) + modifier.repeatCountFlat;
     }
@@ -33,6 +35,9 @@ export function mergeAbilityModifierInto(entry: AbilityModifier, modifier: Abili
     }
     if (modifier.shieldHitsFlat !== undefined) {
         entry.shieldHitsFlat = (entry.shieldHitsFlat ?? 0) + modifier.shieldHitsFlat;
+    }
+    if (modifier.triggerCapFlat !== undefined) {
+        entry.triggerCapFlat = (entry.triggerCapFlat ?? 0) + modifier.triggerCapFlat;
     }
     if (modifier.resourceGainFlat !== undefined) {
         entry.resourceGainFlat = (entry.resourceGainFlat ?? 0) + modifier.resourceGainFlat;

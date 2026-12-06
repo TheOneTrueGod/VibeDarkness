@@ -943,6 +943,8 @@ export interface AbilityStatic {
     /**
      * Optional. Render additional targeting preview for already-selected targets (for multi-target abilities).
      * Called immediately after renderTargetingPreview, once per frame while selecting targets.
+     * `abilityMode` is the mode the cast will use (the slot's picked mode, or the order's / cast's committed
+     * one) when known, so mode-dependent shapes preview correctly; undefined means the default mode.
      */
     renderTargetingPreviewSelectedTargets?(
         gr: IAbilityPreviewGraphics,
@@ -951,6 +953,7 @@ export interface AbilityStatic {
         mouseWorld: { x: number; y: number },
         units: Unit[],
         gameState?: unknown,
+        abilityMode?: string,
     ): void;
 
     /**

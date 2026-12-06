@@ -90,8 +90,25 @@ export function orientedRectAt(
         dirY = DEFAULT_DIR.y;
     }
     const centreDist = Math.min(dist, Math.max(0, maxRange));
-    const centerX = caster.x + dirX * centreDist;
-    const centerY = caster.y + dirY * centreDist;
+    return orientedRectFromCentre(
+        { x: caster.x + dirX * centreDist, y: caster.y + dirY * centreDist },
+        { x: dirX, y: dirY },
+        length,
+        width,
+    );
+}
+
+/** The rectangle centred on `centre`, with its length along the unit vector `dir`. */
+export function orientedRectFromCentre(
+    centre: { x: number; y: number },
+    dir: { x: number; y: number },
+    length: number,
+    width: number,
+): OrientedRect {
+    const centerX = centre.x;
+    const centerY = centre.y;
+    const dirX = dir.x;
+    const dirY = dir.y;
     const halfLength = length / 2;
     const halfWidth = width / 2;
     // Across-axis (screen space, y down): dir (1,0) -> (0,1).
@@ -117,8 +134,8 @@ export function orientedRectAt(
     };
 }
 
-/** `(px, py)` in the rectangle's local frame: `along` the length, `across` the width. */
-function toLocal(rect: OrientedRect, px: number, py: number): { along: number; across: number } {
+/** `(px, py)` in the rectangle's local frame: `along` the length, `across` the width (+ is `(-dirY, dirX)`). */
+export function toOrientedRectLocal(rect: OrientedRect, px: number, py: number): { along: number; across: number } {
     const rx = px - rect.centerX;
     const ry = py - rect.centerY;
     return {
@@ -129,7 +146,7 @@ function toLocal(rect: OrientedRect, px: number, py: number): { along: number; a
 
 /** True when the point lies inside the rectangle (edges included). */
 export function pointInOrientedRect(rect: OrientedRect, px: number, py: number): boolean {
-    const { along, across } = toLocal(rect, px, py);
+    const { along, across } = toOrientedRectLocal(rect, px, py);
     return Math.abs(along) <= rect.halfLength + 1e-9 && Math.abs(across) <= rect.halfWidth + 1e-9;
 }
 
@@ -138,7 +155,7 @@ export function unitOverlapsOrientedRect(
     rect: OrientedRect,
     unit: Pick<Unit, 'x' | 'y' | 'radius'>,
 ): boolean {
-    const { along, across } = toLocal(rect, unit.x, unit.y);
+    const { along, across } = toOrientedRectLocal(rect, unit.x, unit.y);
     const outAlong = Math.max(0, Math.abs(along) - rect.halfLength);
     const outAcross = Math.max(0, Math.abs(across) - rect.halfWidth);
     return outAlong * outAlong + outAcross * outAcross <= unit.radius * unit.radius + 1e-9;

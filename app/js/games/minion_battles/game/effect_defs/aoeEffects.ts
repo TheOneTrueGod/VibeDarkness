@@ -10,11 +10,16 @@ export const GRAVITY_FIELD_EFFECT_TYPE = 'GravityField';
 export const LIFT_COLUMN_EFFECT_TYPE = 'LiftColumn';
 
 export interface GravityFieldEffectData {
-    direction?: 'in' | 'out';
+    /** `in`: pull streams. `out`: push rings. `part`: waves moving away from a rectangle's length axis. */
+    direction?: 'in' | 'out' | 'part';
     color?: number;
     radius?: number;
     /** Global alpha multiplier for the field visual (default 1). */
     alpha?: number;
+    /** `part` only: the rectangle, centred on the effect, length along the unit vector (`dirX`, `dirY`). */
+    rect?: { dirX: number; dirY: number; halfLength: number; halfWidth: number };
+    /** `part` only: a pulse wave (bold chevrons) rather than the faint continuous field. */
+    pulse?: boolean;
 }
 
 export interface LiftColumnEffectData {
@@ -50,6 +55,53 @@ function drawOutwardGravityField(
         g.moveTo(Math.cos(angle) * innerR, Math.sin(angle) * innerR);
         g.lineTo(Math.cos(angle) * outerR, Math.sin(angle) * outerR);
         g.stroke({ color, width: 1.5, alpha: crackAlpha });
+    }
+}
+
+/**
+ * Parting field: the rectangle's outline plus lines sweeping from the length axis out to both long sides.
+ * A pulse draws bold outward chevrons instead, so each shove reads as a wave.
+ */
+function drawPartingGravityField(
+    g: Graphics,
+    progress: number,
+    rect: NonNullable<GravityFieldEffectData['rect']>,
+    color: number,
+    alphaMul: number,
+    pulse: boolean,
+): void {
+    const { dirX, dirY, halfLength, halfWidth } = rect;
+    const at = (along: number, across: number): [number, number] => [
+        dirX * along - dirY * across,
+        dirY * along + dirX * across,
+    ];
+    const line = (points: [number, number][], width: number, alpha: number) => {
+        g.moveTo(points[0]![0], points[0]![1]);
+        for (let i = 1; i < points.length; i++) g.lineTo(points[i]![0], points[i]![1]);
+        g.stroke({ color, width, alpha });
+    };
+
+    if (pulse) {
+        const alpha = Math.max(0, alphaMul * 0.75 * (1 - progress));
+        const reach = halfWidth * (0.15 + 0.85 * progress);
+        for (const side of [-1, 1]) {
+            line([
+                at(-halfLength * 0.85, side * reach * 0.6),
+                at(0, side * reach),
+                at(halfLength * 0.85, side * reach * 0.6),
+            ], 2.5, alpha);
+        }
+        line([at(-halfLength, 0), at(halfLength, 0)], 1.5, alpha * 0.6);
+        return;
+    }
+
+    // ~60 of these overlap at once (one per frame for a second), so each draws faintly.
+    const corners = [at(-halfLength, -halfWidth), at(halfLength, -halfWidth), at(halfLength, halfWidth), at(-halfLength, halfWidth)];
+    line([...corners, corners[0]!], 1.5, alphaMul * 0.05);
+    const sweepAlpha = Math.max(0, alphaMul * 0.4 * (1 - progress * 0.6));
+    const across = halfWidth * progress;
+    for (const side of [-1, 1]) {
+        line([at(-halfLength, side * across), at(halfLength, side * across)], 1, sweepAlpha);
     }
 }
 
@@ -256,7 +308,7 @@ export const howlShockwaveEffectDef: IEffectDef = {
     },
 };
 
-/** Gravity Locus field: inward streams (pull) or outward rings/cracks (push). */
+/** Gravity Locus field: inward streams (pull), outward rings/cracks, or parting waves across a rectangle (push). */
 export const gravityFieldEffectDef: IEffectDef = {
     createVisual(_effect: Effect, _context: IEffectRenderContext): Graphics {
         return new Graphics();
@@ -269,7 +321,9 @@ export const gravityFieldEffectDef: IEffectDef = {
         const color = data.color ?? GRAVITY_VIOLET;
         const radius = data.radius ?? effect.effectRadius ?? 60;
         const alphaMul = data.alpha ?? 1;
-        if (direction === 'out') {
+        if (direction === 'part' && data.rect) {
+            drawPartingGravityField(g, effect.progress, data.rect, color, alphaMul, data.pulse === true);
+        } else if (direction === 'out') {
             drawOutwardGravityField(g, effect.progress, radius, color, alphaMul);
         } else {
             drawInwardGravityField(g, effect.progress, radius, color, alphaMul);

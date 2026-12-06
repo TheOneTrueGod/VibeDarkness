@@ -810,6 +810,12 @@ function scaleAbilityResearchModifierByLevel(
     if (fields.areaMult !== undefined) {
         scaled.areaMult = DEFAULT_PASSIVE_MULT + getMultBonusAtLevel(fields.areaMult, level, maxLevels);
     }
+    if (fields.lengthMult !== undefined) {
+        scaled.lengthMult = DEFAULT_PASSIVE_MULT + getMultBonusAtLevel(fields.lengthMult, level, maxLevels);
+    }
+    if (fields.widthMult !== undefined) {
+        scaled.widthMult = DEFAULT_PASSIVE_MULT + getMultBonusAtLevel(fields.widthMult, level, maxLevels);
+    }
     if (fields.repeatCountFlat !== undefined) {
         // Per-rank unit, like maxUsesFlat.
         scaled.repeatCountFlat = fields.repeatCountFlat * level;
@@ -832,6 +838,10 @@ function scaleAbilityResearchModifierByLevel(
     if (fields.shieldHitsFlat !== undefined) {
         // Per-rank unit, like repeatCountFlat.
         scaled.shieldHitsFlat = fields.shieldHitsFlat * level;
+    }
+    if (fields.triggerCapFlat !== undefined) {
+        // Per-rank unit, like shieldHitsFlat.
+        scaled.triggerCapFlat = fields.triggerCapFlat * level;
     }
     if (fields.resourceGainFlat !== undefined) {
         scaled.resourceGainFlat = getAddAtLevel(fields.resourceGainFlat, level, maxLevels);

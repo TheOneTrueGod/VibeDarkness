@@ -11,8 +11,10 @@ import {
     GRAVITY_LOCUS_ABILITY_ID,
     GRAVITY_LOCUS_REPULSE_EXPLOSION_DAMAGE,
     GRAVITY_LOCUS_REPULSE_KNOCKBACK_TIER,
+    GRAVITY_LOCUS_WIDE_LENGTH_MULT,
+    GRAVITY_LOCUS_WIDE_WIDTH_MULT,
     GRAVITY_SHIELD_UPGRADE_HITS_FLAT,
-    GRAVITY_SHIELD_UPGRADE_REFUND_FLAT,
+    GRAVITY_SHIELD_UPGRADE_REFUND_BLOCKS_FLAT,
     GRAVITY_SHIELD_UPGRADE_SHIELD_FLAT,
 } from '../../games/minion_battles/card_defs/09_gravity_core/gravityConstants';
 
@@ -25,6 +27,7 @@ export const GRAVITY_NODE_REPULSE = 'gravity_repulse';
 export const GRAVITY_NODE_COLLAPSE = 'gravity_collapse';
 export const GRAVITY_NODE_LEADEN_SHIELD = 'gravity_leaden_shield';
 export const GRAVITY_NODE_LANDSLIDE = 'gravity_landslide';
+export const GRAVITY_NODE_WIDE_LOCUS = 'gravity_wide_locus';
 
 const GRAVITY_SHIELD_ABILITY_ID = '0904';
 
@@ -59,6 +62,10 @@ export const GRAVITY_LEADEN_SHIELD_METAL_COST = 1;
 export const GRAVITY_LANDSLIDE_ATTUNEMENT_COST = 18;
 export const GRAVITY_LANDSLIDE_VIGOR_COST = 5;
 export const GRAVITY_LANDSLIDE_METAL_COST = 1;
+
+export const GRAVITY_WIDE_LOCUS_ATTUNEMENT_COST = 18;
+export const GRAVITY_WIDE_LOCUS_VIGOR_COST = 5;
+export const GRAVITY_WIDE_LOCUS_METAL_COST = 1;
 
 export const gravityTree: ResearchTreeDef = {
     id: GRAVITY_TREE_ID,
@@ -129,7 +136,7 @@ export const gravityTree: ResearchTreeDef = {
             id: GRAVITY_NODE_REPULSE,
             title: 'Repulse',
             description:
-                "You learn to let Gravity Locus's pull snap outward when it ends, throwing enemies clear.",
+                "You learn to end Gravity Locus with one last, stronger pulse that throws enemies clear.",
             flavorText: 'What was pulled together does not stay together.',
             order: 11,
             tier: 12,
@@ -226,7 +233,7 @@ export const gravityTree: ResearchTreeDef = {
             id: GRAVITY_NODE_LEADEN_SHIELD,
             title: 'Leaden Shield',
             description:
-                'You learn to pull the air around an ally tighter still. Gravity Shield blocks more of each hit, lasts more hits, and gives back more Gravity.',
+                'You learn to pull the air around an ally tighter still. Gravity Shield blocks more of each hit, lasts more hits, and gives back Gravity on its first 4 blocks.',
             flavorText: 'Blades sink into it like stones into mud.',
             order: 14,
             tier: 11,
@@ -247,7 +254,7 @@ export const gravityTree: ResearchTreeDef = {
                     abilitySpecification: { type: 'abilityId', abilityId: GRAVITY_SHIELD_ABILITY_ID },
                     shieldFlat: GRAVITY_SHIELD_UPGRADE_SHIELD_FLAT,
                     shieldHitsFlat: GRAVITY_SHIELD_UPGRADE_HITS_FLAT,
-                    resourceGainFlat: GRAVITY_SHIELD_UPGRADE_REFUND_FLAT,
+                    triggerCapFlat: GRAVITY_SHIELD_UPGRADE_REFUND_BLOCKS_FLAT,
                 },
             ],
             modifiesAbility: { from: GRAVITY_SHIELD_ABILITY_ID, to: GRAVITY_SHIELD_ABILITY_ID },
@@ -281,6 +288,35 @@ export const gravityTree: ResearchTreeDef = {
                 },
             ],
             modifiesAbility: { from: COLLAPSE_ABILITY_ID, to: COLLAPSE_ABILITY_ID },
+        },
+        {
+            id: GRAVITY_NODE_WIDE_LOCUS,
+            title: 'Wide Locus',
+            description:
+                "You learn to spread Gravity Locus's hold. Pull reaches further from its center, and Push runs twice as far ahead and wider.",
+            flavorText: 'The ground bends a little further every time.',
+            order: 17,
+            tier: 12,
+            position: { x: 620, y: 160 },
+            prereqNodeIds: [GRAVITY_NODE_GRAVITY_LOCUS],
+            exclusiveWithNodeIds: [],
+            requirements: [
+                { type: 'anyResearched', treeId: GRAVITY_TREE_ID, nodeIds: [GRAVITY_NODE_GRAVITY_LOCUS] },
+            ],
+            cost: {
+                attunement: GRAVITY_WIDE_LOCUS_ATTUNEMENT_COST,
+                vigor: GRAVITY_WIDE_LOCUS_VIGOR_COST,
+                metal: GRAVITY_WIDE_LOCUS_METAL_COST,
+            },
+            effects: [],
+            abilityResearchModifiers: [
+                {
+                    abilitySpecification: { type: 'abilityId', abilityId: GRAVITY_LOCUS_ABILITY_ID },
+                    lengthMult: GRAVITY_LOCUS_WIDE_LENGTH_MULT,
+                    widthMult: GRAVITY_LOCUS_WIDE_WIDTH_MULT,
+                },
+            ],
+            modifiesAbility: { from: GRAVITY_LOCUS_ABILITY_ID, to: GRAVITY_LOCUS_ABILITY_ID },
         },
     ],
 };

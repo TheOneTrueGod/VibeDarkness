@@ -314,8 +314,10 @@ describe('GravityShieldAbility', () => {
             return caster;
         }
 
-        it('raises the shield to 3, the first-block Gravity to 6 and the hit limit to 7', () => {
+        it('raises the shield to 3 and the hit limit to 7, and refunds 4 Gravity on each of the first 4 blocks', () => {
             const caster = upgradedCaster();
+            // Room for all four refunds above the default pool max.
+            caster.getResource('gravity')!.max = 100;
             const ally = makeAlly('ally');
             const engine = makeEngine([caster, ally]);
 
@@ -325,11 +327,13 @@ describe('GravityShieldAbility', () => {
 
             const hitDamage = 10;
             const hpBefore = ally.hp;
-            strike(ally, engine, hitDamage);
-            expect(gravityOf(caster)).toBe(6);
-            for (let i = 1; i < 7; i++) strike(ally, engine, hitDamage);
+            for (let i = 1; i <= 4; i++) {
+                strike(ally, engine, hitDamage);
+                expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND * i);
+            }
+            for (let i = 5; i <= 7; i++) strike(ally, engine, hitDamage);
             expect(ally.hp).toBe(hpBefore - 7 * (hitDamage - 3));
-            expect(gravityOf(caster)).toBe(6);
+            expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND * 4);
             expect(allyShield(ally)?.isExpired(engine.gameTime, engine.roundNumber)).toBe(true);
         });
 
@@ -338,7 +342,8 @@ describe('GravityShieldAbility', () => {
             const text = GravityShieldAbility.getTooltipText({ getLocalPlayerUnit: () => caster }).join(' ');
             expect(text).toContain('{3}');
             expect(text).toContain('{7} hits');
-            expect(text).toContain('{6} Gravity');
+            expect(text).toContain('first {4} times');
+            expect(text).toContain(`{${GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND}} Gravity each time`);
         });
     });
 });

@@ -1,9 +1,9 @@
 /**
- * Gravity Locus (0901) — push repels from the locus; pull mode draws inward.
+ * Gravity Locus (0901) — push parts enemies sideways from the aim line; pull mode draws inward.
  *
- * Two-beat pattern: a push cast at tick 0 shoves the enemy out of the first field,
- * then a pull cast (after the ~1s cast lock ends) captures the pushed position and
- * draws the enemy to the second locus. The pull locus is placed so it can only
+ * Two-beat pattern: a push cast at tick 0 (aimed along +x) shoves the enemy, which starts just
+ * below the aim line, further down (+y). Then a pull cast (after the ~1s cast lock ends) captures
+ * the pushed position and draws the enemy to the second locus. The pull locus is placed so it can only
  * capture the enemy if the push actually moved it — the final assert covers both beats.
  *
  * Nudge non-interruption (enemy windups survive pulses) is covered by the co-located
@@ -31,15 +31,17 @@ import {
 const P = TINY_BATTLE_PLAYER_ID;
 const GRAVITY_LOCUS_ID = '0901';
 
-const PLAYER_POS = { x: 3 * CELL_SIZE + CELL_SIZE / 2, y: 3 * CELL_SIZE + CELL_SIZE / 2 };
-const PUSH_LOCUS_POS = { x: 7 * CELL_SIZE + CELL_SIZE / 2, y: 3 * CELL_SIZE + CELL_SIZE / 2 };
-/** Inside the push field — push repels left (decreasing x). */
-const ENEMY_START_X = PUSH_LOCUS_POS.x - 30;
+const PLAYER_POS = { x: 5 * CELL_SIZE + CELL_SIZE / 2, y: 3 * CELL_SIZE + CELL_SIZE / 2 };
+/** Straight ahead of the player along +x, so the push square's aim line is the row y = PLAYER_POS.y. */
+const PUSH_LOCUS_POS = { x: 7 * CELL_SIZE + CELL_SIZE / 2, y: PLAYER_POS.y };
+/** Inside the push square, just below the aim line — push shoves it further down (+y). */
+const ENEMY_START = { x: PUSH_LOCUS_POS.x, y: PUSH_LOCUS_POS.y + 30 };
 /**
- * Within field radius (82.5) of the enemy's pushed-out resting spot (~push locus - 86),
- * but OUT of range of ENEMY_START_X — the pull can only land if the push happened.
+ * Below the push square. Within pull radius (82.5) of the enemy once two push pulses have moved it
+ * (~start + 40) as the pull field lands, but OUT of reach of ENEMY_START (100 away): the pull can only land
+ * if the push happened.
  */
-const PULL_LOCUS_POS = { x: 4 * CELL_SIZE + CELL_SIZE / 2, y: 3 * CELL_SIZE + CELL_SIZE / 2 };
+const PULL_LOCUS_POS = { x: PUSH_LOCUS_POS.x, y: ENEMY_START.y + 100 };
 
 /** Pull mode clamps at the locus center; small slack for pulse discreteness. */
 const PULL_LAND_TOLERANCE = 6;
@@ -52,7 +54,7 @@ const FINAL_CHECK_START_SECONDS = PULL_CAST_TICK / 60 + GRAVITY_LOCUS_PREFIRE_TI
 
 export const gravityLocusScenario: ScenarioDefinition = {
     id: 'gravity_locus_push_pull_e2e',
-    title: 'Gravity Locus (0901): push repels from the locus; pull draws inward',
+    title: 'Gravity Locus (0901): push parts enemies from the aim line; pull draws inward',
     category: 'ability',
     maxDurationMs: 8000,
 
@@ -82,7 +84,7 @@ export const gravityLocusScenario: ScenarioDefinition = {
             locusRuntime.currentUses = 2;
         }
 
-        const enemy = createTargetDummyAtWorld(engine, ENEMY_START_X, PUSH_LOCUS_POS.y, {
+        const enemy = createTargetDummyAtWorld(engine, ENEMY_START.x, ENEMY_START.y, {
             id: 'locus_enemy',
             hp: 100,
         });
@@ -131,7 +133,7 @@ export const gravityLocusScenario: ScenarioDefinition = {
         const dist = enemy ? Math.hypot(enemy.x - PULL_LOCUS_POS.x, enemy.y - PULL_LOCUS_POS.y) : -1;
         return [
             `t=${engine.gameTime.toFixed(2)}s (final check from ${FINAL_CHECK_START_SECONDS.toFixed(2)}s)`,
-            `enemy.x=${enemy?.x?.toFixed(1) ?? '?'} start=${ENEMY_START_X}`,
+            `enemy=(${enemy?.x?.toFixed(1) ?? '?'}, ${enemy?.y?.toFixed(1) ?? '?'}) start=(${ENEMY_START.x}, ${ENEMY_START.y})`,
             `distToPullLocus=${dist?.toFixed(1)} (expected <${PULL_LAND_TOLERANCE})`,
         ].join('; ');
     },

@@ -4,8 +4,13 @@
  * battle camera's closest and farthest zoom. Used by the Storybook's Effects entry and by plan pages
  * (`[!FX_STUDIO]` `stage:` lines, see `fxStages/`), so a look can be judged at true game scale, top-down,
  * beside real units, before it is built.
+ *
+ * A stage only holds a Pixi app (and its WebGL context) while it is on screen or close to it: the browser
+ * keeps about 16 contexts and drops the oldest past that, so a page with many stages would go blank. Off
+ * screen, the app is destroyed (which releases the context) and the stage keeps its size as an empty box;
+ * scrolling back builds a fresh scene.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Application, Container, Graphics } from 'pixi.js';
 import { Unit } from '../../../../games/minion_battles/game/units/Unit';
 import { renderUnit, type IUnitRenderContext } from '../../../../games/minion_battles/game/units/unit_defs/unitDef';
@@ -20,6 +25,9 @@ const VIEWS = [
 ] as const;
 const VIEW_PX = 280;
 const VIEW_GAP = 12;
+const STAGE_WIDTH = VIEW_PX * VIEWS.length + VIEW_GAP * (VIEWS.length - 1);
+/** How far outside the viewport a stage starts (and keeps) its Pixi app, so it is drawing before it scrolls in. */
+const LIVE_MARGIN = '300px 0px';
 
 /** Ground colours a stage can sit on. `dark` is the battle's unlit floor. */
 export const STAGE_GROUNDS = { dark: 0x0a090e, ground: 0x3a4433 } as const;
@@ -63,9 +71,43 @@ export interface EffectScene {
     paintOverlay?(layer: Container, view: number): void;
 }
 
+/** The nearest ancestor that scrolls vertically, or null for the page itself. */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+        if (/(auto|scroll|overlay)/.test(getComputedStyle(p).overflowY)) return p;
+    }
+    return null;
+}
+
 /**
- * The real battle renderers in a small Pixi stage, at zoom 2.0 and 0.5. `makeScene` runs once per mount;
- * read live control values through a ref inside it. `ground` may change while mounted.
+ * True while `ref`'s element is on screen or within `margin` of it. The margin is measured from the
+ * nearest scrolling panel (the Storybook and plan pages scroll an inner panel, and an observer's margin
+ * only widens its root, not the panels that clip it). Without IntersectionObserver (old browsers, jsdom)
+ * it is always true.
+ */
+function useNearViewport(ref: RefObject<HTMLElement | null>, margin: string): boolean {
+    const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
+    useEffect(() => {
+        const el = ref.current;
+        if (!el || typeof IntersectionObserver === 'undefined') return;
+        const observer = new IntersectionObserver(
+            (entries) => {
+                const entry = entries[entries.length - 1];
+                if (entry) setNear(entry.isIntersecting);
+            },
+            { root: scrollParent(el), rootMargin: margin },
+        );
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [ref, margin]);
+    return near;
+}
+
+/**
+ * The real battle renderers in a small Pixi stage, at zoom 2.0 and 0.5. The stage is live only near the
+ * viewport (see the file header); `makeScene` runs each time it goes live, so read live control values
+ * through a ref inside it and keep no state there that must survive scrolling away. `ground` may change
+ * while mounted.
  */
 export function EffectStage({
     makeScene,
@@ -79,10 +121,11 @@ export function EffectStage({
     const hostRef = useRef<HTMLDivElement>(null);
     const argsRef = useRef({ makeScene, isPaused, ground });
     argsRef.current = { makeScene, isPaused, ground };
+    const live = useNearViewport(hostRef, LIVE_MARGIN);
 
     useEffect(() => {
         const host = hostRef.current;
-        if (!host) return;
+        if (!host || !live) return;
         const canvas = document.createElement('canvas');
         canvas.style.display = 'block';
         canvas.style.borderRadius = '6px';
@@ -95,7 +138,7 @@ export function EffectStage({
         void app
             .init({
                 canvas,
-                width: VIEW_PX * VIEWS.length + VIEW_GAP * (VIEWS.length - 1),
+                width: STAGE_WIDTH,
                 height: VIEW_PX,
                 backgroundAlpha: 0,
                 antialias: true,
@@ -200,11 +243,11 @@ export function EffectStage({
             if (app.renderer) app.destroy();
             canvas.remove();
         };
-    }, []);
+    }, [live]);
 
     return (
         <div className="flex flex-col gap-2">
-            <div ref={hostRef} />
+            <div ref={hostRef} style={{ width: STAGE_WIDTH, maxWidth: '100%', minHeight: VIEW_PX }} />
             <div className="flex text-xs text-gray-400" style={{ gap: VIEW_GAP }}>
                 {VIEWS.map((v) => (
                     <span key={v.zoom} style={{ width: VIEW_PX }}>
