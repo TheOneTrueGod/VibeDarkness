@@ -822,9 +822,10 @@ export function tickUnitActiveAbilities(
                 engine,
                 windowProgress: Math.max(0, Math.min(1, rawProgress)),
                 prevWindowProgress: Math.max(0, Math.min(1, rawPrevProgress)),
-                // (t + dt) - t is a hair above dt once t is nonzero. The previous sample then
-                // sits just inside a window that has not really been ticked yet.
-                isFirstTick: safePrevTime <= rec.intervalStart + BOUNDARY_EPSILON && rawProgress > 0,
+                // The record's own flag, not the clock: cast elapsed is a long `+= dt` sum, so a tick can land a
+                // hair past the window start. A time test (`prev <= start + epsilon`) then also passes on the next
+                // tick, and a one-shot `at('start')` behaviour fired twice (Gather Stone: rock -> gravel -> dirt).
+                isFirstTick: !rec.firstTickDone && rawProgress > 0,
                 isLastTick: windowEnded,
                 localDt: windowDt,
             };
