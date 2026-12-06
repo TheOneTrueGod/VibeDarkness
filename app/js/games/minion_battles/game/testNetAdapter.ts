@@ -15,6 +15,8 @@ export function stubNetAdapter(overrides: Record<string, unknown> = {}): StubNet
         isReactionClaimUndecidedFor: () => false,
         // Plane-close notifications (Reaction claimants giving up) are a no-op unless a test spies on them.
         handleParallelPlaneClosed: () => {},
+        // The host queues a fingerprint on every completed tick; a no-op unless a test spies on it.
+        queueFingerprint: () => {},
         ...overrides,
     } as unknown as StubNetAdapter;
 }

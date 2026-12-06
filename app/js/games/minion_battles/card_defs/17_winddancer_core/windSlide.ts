@@ -141,7 +141,7 @@ function takenSlide(caster: Unit, abilityId: string): TakenSlide | null {
  * The slide that already happened, drawn from its start to where it stopped. Drawing from the caster
  * toward the old pick would start a second slide, because the playahead has already moved the caster.
  */
-function drawTakenSlide(gr: IAbilityPreviewGraphics, caster: Caster, abilityId: string): void {
+function drawTakenSlide(gr: IAbilityPreviewGraphics, caster: Unit, abilityId: string): void {
     const slide = takenSlide(caster, abilityId);
     if (!slide) return;
     const color = getThemeById('winddancer').primaryNum;

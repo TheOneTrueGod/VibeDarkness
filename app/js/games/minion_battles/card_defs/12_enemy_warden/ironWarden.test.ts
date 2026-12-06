@@ -13,7 +13,7 @@ import { createUnitFromSpawnConfig } from '../../game/units';
 import type { Unit } from '../../game/units/Unit';
 import { executeUnitAbility } from '../../game/units/unitAbilityLifecycle';
 import { getAbility } from '../../abilities/AbilityRegistry';
-import { AbilityState } from '../../abilities/Ability';
+import { getWindupMovementMultiplier } from '../../abilities/windupMovement';
 import { canAttackBeBlocked } from '../../abilities/blockingHelpers';
 import { pickBestAbility } from '../../game/units/unitAI/utils';
 import { resolveParallelOrderPause } from '../../testing/runner/SimulationRunner';
@@ -181,10 +181,10 @@ describe('Execution Slam (1202)', () => {
     });
 
     it('keeps the Warden planted from wind-up through its recovery', () => {
-        const zeroSpeed = [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount: 0 } }];
-        expect(ExecutionSlamAbility_1202.getAbilityStates(0.1)).toEqual(zeroSpeed);
-        expect(ExecutionSlamAbility_1202.getAbilityStates(EXECUTION_SLAM_WINDUP_SEC + 1)).toEqual(zeroSpeed);
-        expect(ExecutionSlamAbility_1202.getAbilityStates(EXECUTION_SLAM_WINDUP_SEC + 2)).toEqual([]);
+        // The windup movement preset (`stopped` until the cooldown ends) is what roots it.
+        expect(getWindupMovementMultiplier(ExecutionSlamAbility_1202, 0.1)).toBe(0);
+        expect(getWindupMovementMultiplier(ExecutionSlamAbility_1202, EXECUTION_SLAM_WINDUP_SEC + 1)).toBe(0);
+        expect(getWindupMovementMultiplier(ExecutionSlamAbility_1202, EXECUTION_SLAM_WINDUP_SEC + 2)).toBe(1);
     });
 });
 

@@ -5,11 +5,9 @@
  * like Rock for everyone) and who may *change* it (only units with `'brick'` terrain access).
  */
 import type { ScenarioDefinition } from '../../types';
-import type { GameEngine } from '../../../game/GameEngine';
 import type { Unit } from '../../../game/units/Unit';
 import { Projectile } from '../../../game/projectiles/Projectile';
 import { TerrainType } from '../../../terrain/TerrainType';
-import { Rock } from '../../../resources/Rock';
 import {
     buildTinyBattleEngine,
     MOVE_ONLY_ABILITY_ID,
@@ -19,43 +17,58 @@ import {
 } from '../../harness/buildTinyBattleEngine';
 import {
     EARTH_CORE_STONE_HEALTH,
-    GATHER_STONE_CAST_TIME,
 } from '../../../card_defs/05_earth_core/earthCoreConstants';
 
 const CELL = 40;
 const cellCentre = (col: number, row: number) => ({ x: col * CELL + CELL / 2, y: row * CELL + CELL / 2 });
 
-function unitOwnedBy(engine: GameEngine, ownerId: string): Unit | undefined {
-    return engine.units.find((u) => u.ownerId === ownerId);
-}
-
 // ---------------------------------------------------------------------------
-// brick_needs_access: two Earth Core units cast Gather Stone on a cracked Brick wall each.
-// The novice (no access) leaves its brick exactly as it was; the mason (`terrainAccess: ['brick']`)
-// breaks its brick into Gravel. Both bricks start cracked, so the novice's brick keeping that exact
-// health shows Gather Stone did not touch it.
+// brick_needs_access: two units each fire a one-hit rock-breaking shot (`rockHitsToBreak: 1`) east into a
+// cracked Brick tile in their own lane. The novice (no access) leaves its brick exactly as it was; the mason
+// (`terrainAccess: ['brick']`) breaks its brick. Both bricks start cracked, so the novice's brick keeping that
+// exact health shows the shot did not touch it. (Gather Stone no longer tests this: it never breaks brick,
+// with or without access, and banks a quarter tile of rock instead.)
 // ---------------------------------------------------------------------------
 
 const NOVICE_ID = TINY_BATTLE_PLAYER_ID;
 const MASON_ID = 'tiny_mason';
-const NOVICE_CELL = { col: 2, row: 4 };
-const MASON_CELL = { col: 9, row: 4 };
-/** Gather Stone's 3x3 patch is centred one tile east of each caster; the brick sits in its top row. */
-const NOVICE_TARGET = { col: 3, row: 4 };
-const MASON_TARGET = { col: 10, row: 4 };
-const NOVICE_BRICK = { col: 3, row: 3 };
-const MASON_BRICK = { col: 10, row: 3 };
+const NOVICE_CELL = { col: 2, row: 2 };
+const MASON_CELL = { col: 2, row: 5 };
+const NOVICE_BRICK = { col: 6, row: 2 };
+const MASON_BRICK = { col: 6, row: 5 };
 /** Health each brick starts at (half cracked). */
 const CRACKED_BRICK_HEALTH = EARTH_CORE_STONE_HEALTH / 2;
 
+/** The two shots, kept for the assertions (reset in `buildEngine`). */
+const brickNeedsAccessState = { shots: [] as Projectile[] };
+
+function brickShot(id: string, from: { col: number; row: number }, shooter: Unit): Projectile {
+    const at = cellCentre(from.col + 1, from.row);
+    return new Projectile({
+        id,
+        x: at.x,
+        y: at.y,
+        velocityX: 300,
+        velocityY: 0,
+        damage: 0,
+        sourceTeamId: 'player',
+        sourceUnitId: shooter.id,
+        sourceAbilityId: 'brick_needs_access',
+        maxDistance: 8 * CELL,
+        collidesWithTerrain: [TerrainType.Rock],
+        rockHitsToBreak: 1,
+    });
+}
+
 export const brickNeedsAccessScenario: ScenarioDefinition = {
     id: 'brick_needs_access',
-    title: 'Brick: Gather Stone breaks cracked Brick into Gravel only for a unit with brick access',
+    title: 'Brick: a rock-breaking shot breaks cracked Brick only when fired by a unit with brick access',
     category: 'general',
     generalSection: 'Terrain',
     maxDurationMs: 3000,
     buildEngine() {
-        const engine = buildTinyBattleEngine({ gridW: 13, gridH: 7, localPlayerId: NOVICE_ID, grass: true });
+        brickNeedsAccessState.shots = [];
+        const engine = buildTinyBattleEngine({ gridW: 10, gridH: 8, localPlayerId: NOVICE_ID, grass: true });
         const tm = engine.terrainManager!;
         tm.grid.set(NOVICE_BRICK.col, NOVICE_BRICK.row, TerrainType.Brick);
         tm.grid.set(MASON_BRICK.col, MASON_BRICK.row, TerrainType.Brick);
@@ -73,48 +86,40 @@ export const brickNeedsAccessScenario: ScenarioDefinition = {
             abilities: ['0536'],
             terrainAccess: ['brick'],
         });
-        novice.attachResource(new Rock(), engine.eventBus);
-        mason.attachResource(new Rock(), engine.eventBus);
+        novice.unitAITreeId = 'static_test_no_ai';
+        mason.unitAITreeId = 'static_test_no_ai';
 
         // Crack both bricks (the mason's access is what lets setup chip them at all).
         const crack = EARTH_CORE_STONE_HEALTH - CRACKED_BRICK_HEALTH;
         tm.damageRock(NOVICE_BRICK.col, NOVICE_BRICK.row, crack, mason.id);
         tm.damageRock(MASON_BRICK.col, MASON_BRICK.row, crack, mason.id);
+
+        const shots = [brickShot('novice_brick_shot', NOVICE_CELL, novice), brickShot('mason_brick_shot', MASON_CELL, mason)];
+        for (const shot of shots) engine.addProjectile(shot);
+        brickNeedsAccessState.shots = shots;
         return engine;
     },
-    getInitialOrders(engine) {
-        const novice = unitOwnedBy(engine, NOVICE_ID)!;
-        const mason = unitOwnedBy(engine, MASON_ID)!;
-        return [
-            { unitId: novice.id, abilityId: '0536', targets: [{ type: 'pixel' as const, position: cellCentre(NOVICE_TARGET.col, NOVICE_TARGET.row) }] },
-            { unitId: mason.id, abilityId: '0536', targets: [{ type: 'pixel' as const, position: cellCentre(MASON_TARGET.col, MASON_TARGET.row) }] },
-        ];
+    getInitialOrders() {
+        return [];
     },
     assertPass(e) {
         const tm = e.terrainManager!;
-        const novice = unitOwnedBy(e, NOVICE_ID);
-        const mason = unitOwnedBy(e, MASON_ID);
-        return Boolean(
-            novice
-            && mason
-            // Both casts have finished, so the novice had its full chance to break the brick.
-            && e.gameTime >= GATHER_STONE_CAST_TIME
+        const { shots } = brickNeedsAccessState;
+        const masonBrick = tm.getEffectiveTerrainType(MASON_BRICK.col, MASON_BRICK.row);
+        return shots.length === 2
+            && shots.every((s) => !s.active)
             && tm.getEffectiveTerrainType(NOVICE_BRICK.col, NOVICE_BRICK.row) === TerrainType.Brick
             && tm.getRockHealth(NOVICE_BRICK.col, NOVICE_BRICK.row) === CRACKED_BRICK_HEALTH
-            && (novice.getResource('rock')?.current ?? 0) === 0
-            && tm.getEffectiveTerrainType(MASON_BRICK.col, MASON_BRICK.row) === TerrainType.Gravel
-            && (mason.getResource('rock')?.current ?? 0) > 0,
-        );
+            && masonBrick !== TerrainType.Brick
+            && masonBrick !== TerrainType.Rock;
     },
     failureMessage(e) {
         const tm = e.terrainManager!;
-        const novice = unitOwnedBy(e, NOVICE_ID);
-        const mason = unitOwnedBy(e, MASON_ID);
-        return `t=${e.gameTime.toFixed(2)}s; novice brick=${tm.getEffectiveTerrainType(NOVICE_BRICK.col, NOVICE_BRICK.row)} `
+        const { shots } = brickNeedsAccessState;
+        return `t=${e.gameTime.toFixed(2)}s; shots active=${shots.map((s) => s.active).join(',')} (want all false); `
+            + `novice brick=${tm.getEffectiveTerrainType(NOVICE_BRICK.col, NOVICE_BRICK.row)} `
             + `hp=${tm.getRockHealth(NOVICE_BRICK.col, NOVICE_BRICK.row)} (want Brick, ${CRACKED_BRICK_HEALTH}); `
-            + `novice rock=${novice?.getResource('rock')?.current ?? '?'} (want 0); `
-            + `mason brick=${tm.getEffectiveTerrainType(MASON_BRICK.col, MASON_BRICK.row)} (want Gravel); `
-            + `mason rock=${mason?.getResource('rock')?.current ?? '?'} (want > 0)`;
+            + `mason brick=${tm.getEffectiveTerrainType(MASON_BRICK.col, MASON_BRICK.row)} (want broken: not Brick or Rock)`;
     },
 };
 

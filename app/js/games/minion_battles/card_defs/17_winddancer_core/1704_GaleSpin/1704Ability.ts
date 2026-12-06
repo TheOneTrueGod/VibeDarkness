@@ -225,7 +225,7 @@ export const GaleSpinAbility_1704 = defineAbility({
     // Heavy through the windup and the spin. Cooldown is full speed again.
     windupMovementUntil: SPIN_END,
     getWindupMovementUntil(caster) {
-        return spinEndFor(spinTurns(caster));
+        return spinEndFor(spinTurns(caster as Unit));
     },
     getRange: (caster) => ({ minRange: 0, maxRange: caster.radius + GALE_SPIN_REACH_PX }),
     aiSettings: { minRange: 0, maxRange: GALE_SPIN_REACH_PX },

@@ -14,7 +14,8 @@ import {
 const P = TINY_BATTLE_PLAYER_ID;
 const THROW_KNIFE_ABILITY_ID = ThrowKnife.id!;
 const BURST_ABILITY_ID = BurstAbility_0302.id!;
-const KNIFE_CHAIN_PAUSES = 3;
+/** Flurry grants Combo 2: two chained casts after the first, so two Combo pauses (Knife, Knife, Burst). */
+const KNIFE_CHAIN_PAUSES = 2;
 const BURST_COMBO_COUNT = KNIFE_CHAIN_PAUSES + 1;
 
 export const throwKnifeComboScenarioState = {
@@ -24,7 +25,7 @@ export const throwKnifeComboScenarioState = {
     burstPaused: false,
 };
 
-/** Flurry (unlimited Throw Knife Combo): Knife x3 then Burst; the chain ends at Burst (no Combo). */
+/** Flurry (Throw Knife Combo 2): Knife x2 then Burst; the chain ends at Burst (no further Combo pause). */
 export const throwKnifeComboScenario: ScenarioDefinition = {
     id: 'weapons_throw_knife_combo_chain',
     title: 'Throw Knife Combo Chain (Flurry into Burst)',

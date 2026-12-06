@@ -223,7 +223,7 @@ export const WhirlingEdgeAbility_1705 = defineAbility({
     // Stopped for the throw, until the combo plane. Cooldown is full speed again.
     movementSpans: [{ preset: 'stopped', from: WINDUP_END, until: THROW_END }],
     getMovementSpans(caster) {
-        const extra = extraThrows(caster);
+        const extra = extraThrows(caster as Unit);
         if (extra <= 0) return undefined;
         return [{ preset: 'stopped' as const, from: WINDUP_END, until: whirlingSchedule(extra).stoppedUntil }];
     },

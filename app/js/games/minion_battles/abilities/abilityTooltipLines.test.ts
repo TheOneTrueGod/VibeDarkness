@@ -15,8 +15,10 @@ describe('getAbilityTooltipLines', () => {
         (id) => {
             const ability = getAbility(id)!;
             const lines = getAbilityTooltipLines(ability);
-            expect(lines.slice(0, -1)).toEqual(ability.getTooltipText());
-            expect(lines[lines.length - 1]).toBe(REQUIRES_FREE_SPIRIT_TOOLTIP_LINE);
+            const own = ability.getTooltipText();
+            // The free-spirit line is the first derived line (others, e.g. Swift, may follow it).
+            expect(lines.slice(0, own.length)).toEqual(own);
+            expect(lines[own.length]).toBe(REQUIRES_FREE_SPIRIT_TOOLTIP_LINE);
         },
     );
 

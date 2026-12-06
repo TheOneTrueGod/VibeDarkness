@@ -196,7 +196,11 @@ describe('castle segments (58-64 x 43-49)', () => {
             const at = (col: number, row: number) => segmentBlockCell(BLOCK, SIZE, s.gridCol, s.gridRow, { col, row });
             for (const poi of s.pointsOfInterest) {
                 const cell = at(poi.col, poi.row);
-                expect(reached[cell.row][cell.col], poi.id).toBe(true);
+                // A POI set into a lone rock (the herb garden's walk crystals) only needs a walkable neighbour.
+                const reachable = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(
+                    ([dc, dr]) => reached[cell.row + dr]?.[cell.col + dc] === true,
+                );
+                expect(reachable, poi.id).toBe(true);
             }
             for (const node of s.network.nodes) {
                 if (node.position.kind !== 'gridPoint') continue;

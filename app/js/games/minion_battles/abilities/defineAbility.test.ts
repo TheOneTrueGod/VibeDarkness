@@ -9,6 +9,7 @@
  *  - explicit getRange / getAbilityStates override still honoured
  */
 
+import { getWindupMovementMultiplier } from './windupMovement';
 import { describe, expect, it } from 'vitest';
 import { defineAbility, type AbilityDefInput } from './defineAbility';
 import { AbilityState } from './Ability';
@@ -119,19 +120,19 @@ describe('defineAbility — getRange from hitbox', () => {
 // Tests: movementLock → getAbilityStates
 // ---------------------------------------------------------------------------
 
-describe('defineAbility — movementLock generates getAbilityStates', () => {
-    it('returns MOVEMENT_PENALTY while currentTime < until', () => {
+describe('defineAbility — movementLock maps onto the stopped windup preset', () => {
+    it('roots the caster while currentTime < until', () => {
         const ability = defineAbility(makeMinimalDef({ movementLock: { until: 0.4 } }));
-        const states = ability.getAbilityStates(0.2);
-        expect(states).toHaveLength(1);
-        expect(states[0].state).toBe(AbilityState.MOVEMENT_PENALTY);
-        expect((states[0] as { data: { amount: number } }).data.amount).toBe(0);
+        expect(ability.windupMovement).toBe('stopped');
+        expect(ability.windupMovementUntil).toBe(0.4);
+        expect(getWindupMovementMultiplier(ability, 0.2)).toBe(0);
+        expect(ability.getAbilityStates(0.2)).toEqual([]);
     });
 
-    it('returns [] once currentTime >= until', () => {
+    it('frees the caster once currentTime >= until', () => {
         const ability = defineAbility(makeMinimalDef({ movementLock: { until: 0.4 } }));
-        expect(ability.getAbilityStates(0.4)).toEqual([]);
-        expect(ability.getAbilityStates(1.0)).toEqual([]);
+        expect(getWindupMovementMultiplier(ability, 0.4)).toBe(1);
+        expect(getWindupMovementMultiplier(ability, 1.0)).toBe(1);
     });
 
     it('returns [] at every time when movementLock is omitted', () => {
