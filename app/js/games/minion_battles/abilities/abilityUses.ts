@@ -463,10 +463,12 @@ export function getRoundChargeEligibleAbilityIds(unit: Unit): string[] {
 /**
  * One roundCharge per eligible ability at round start (not random pool distribution), then the
  * research `roundRecoveryFlat` uses (e.g. Earth Attuned on the claws), capped at max uses.
+ * Mode-swap abilities (e.g. Throw Rock attached to Throw Charged Rock) recover too, though they
+ * hold no slot of their own.
  */
 export function grantRoundChargesToEligibleAbilities(unit: Unit): void {
-    const roundChargeAbilityIds = getRoundChargeEligibleAbilityIds(unit);
-    for (const abilityId of roundChargeAbilityIds) {
+    for (const abilityId of getAbilityIdsEligibleForRecovery(unit)) {
+        if (!canAbilityReceiveRecoveryCharge(unit, abilityId, 'roundCharge')) continue;
         applyRecoveryChargeToAbility(unit, abilityId, 'roundCharge', 1);
     }
     applyResearchRoundRecovery(unit);
@@ -476,10 +478,10 @@ export function grantRoundChargesToEligibleAbilities(unit: Unit): void {
 /** Quarter-round charges handed out each round: at 0%, 25%, 50% and 75% of the round timer. */
 export const QUARTER_ROUND_CHARGES_PER_ROUND = 4;
 
-/** One quarterRoundCharge per eligible ability (one with a `quarterRoundCharge` recovery rule), capped at max uses. */
+/** One quarterRoundCharge per eligible ability (one with a `quarterRoundCharge` recovery rule, mode-swap abilities included), capped at max uses. */
 export function grantQuarterRoundChargesToEligibleAbilities(unit: Unit): void {
     let granted = false;
-    for (const abilityId of unit.abilities) {
+    for (const abilityId of getAbilityIdsEligibleForRecovery(unit)) {
         if (!canAbilityReceiveRecoveryCharge(unit, abilityId, 'quarterRoundCharge')) continue;
         granted = applyRecoveryChargeToAbility(unit, abilityId, 'quarterRoundCharge', 1) || granted;
     }

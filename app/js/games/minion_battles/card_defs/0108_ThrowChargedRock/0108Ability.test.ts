@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ThrowChargedRock, THROW_CHARGED_ROCK_NUDGE_PX } from './0108Ability';
 import { Projectile } from '../../game/projectiles/Projectile';
 import { createTargetDummyAtWorld } from '../../testing/fixtures/targetDummies';
-import { initializeAbilityRuntimeForUnit } from '../../abilities/abilityUses';
+import { grantRoundChargesToEligibleAbilities, initializeAbilityRuntimeForUnit } from '../../abilities/abilityUses';
 import { buildTinyBattleEngine, placePlayerAndDummy, TINY_BATTLE_PLAYER_ID } from '../../testing/harness/buildTinyBattleEngine';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import type { GameEngine } from '../../game/GameEngine';
@@ -69,5 +69,21 @@ describe('Throw Charged Rock explosion', () => {
         expect(primary.hasBuff('stunned')).toBe(false);
         expect(other.hasBuff('stunned')).toBe(false);
         expect(other.nudge).toBeTruthy();
+    });
+});
+
+describe('Throw Charged Rock round recovery', () => {
+    it('recovers 2 uses of both Throw Charged Rock and its attached Throw Rock at round start', () => {
+        const { player } = setup();
+        for (const id of ['throw_charged_rock', 'throw_rock']) {
+            const runtime = player.abilityRuntime[id]!;
+            runtime.maxUses = 4;
+            runtime.currentUses = 0;
+        }
+
+        grantRoundChargesToEligibleAbilities(player);
+
+        expect(player.abilityRuntime['throw_charged_rock']!.currentUses).toBe(2);
+        expect(player.abilityRuntime['throw_rock']!.currentUses).toBe(2);
     });
 });

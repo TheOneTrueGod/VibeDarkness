@@ -52,11 +52,13 @@ describe('migrated ability use configs', () => {
         ]);
     });
 
-    it('gives Throw Charged Rock three uses that refill each round, with no charge cost', () => {
-        const config = getAbilityUseConfig('throw_charged_rock');
-        expect(config.maxUses).toBe(3);
-        expect(config.refillsEachRound).toBe(true);
-        expect(config.recoveries).toEqual([]);
+    it('gives Throw Charged Rock and Throw Rock 2 uses back each round rather than a full refill', () => {
+        const charged = getAbilityUseConfig('throw_charged_rock');
+        expect(charged.maxUses).toBe(3);
+        for (const config of [charged, getAbilityUseConfig('throw_rock')]) {
+            expect(config.refillsEachRound).toBe(false);
+            expect(config.recoveries).toEqual([{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 2 }]);
+        }
     });
 
     it("gives Sic 'em two uses that refill each round", () => {
