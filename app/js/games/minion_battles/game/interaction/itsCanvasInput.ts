@@ -8,7 +8,7 @@ import {
 } from '../../abilities/targeting';
 import type { InteractiveTargetDef, SelectTargetDef } from '../../abilities/timingTargetDef';
 import { isConfirmRadiusTargetDef, isSelectTargetDef } from '../../abilities/timingTargetDef';
-import { buildPlayerMovePathThroughWaypoints } from '../../terrain/playerMovePath';
+import { buildPlayerMovePathThroughWaypoints, buildPlayerPixelMove } from '../../terrain/playerMovePath';
 import type { Unit } from '../units/Unit';
 import type { ResolvedTarget } from '../types';
 import type { GameEngine } from '../GameEngine';
@@ -178,18 +178,23 @@ export function handleItsCanvasRightClick(
             const worldPos = camera.screenToWorld(screenX, screenY);
             const clampedX = Math.max(0, Math.min(worldPos.x, engine.getWorldWidth()));
             const clampedY = Math.max(0, Math.min(worldPos.y, engine.getWorldHeight()));
-            const unitGrid = grid.worldToGrid(caster.x, caster.y);
+            // Same rules as DefaultTool: plain click moves to the exact pixel (own cell included);
+            // ctrl snaps to the clicked tile's centre.
             if (ctrlKey) {
-                const destGrid = grid.worldToGrid(clampedX, clampedY);
-                const fullPath = buildPlayerMovePathThroughWaypoints(engine.terrainManager, unitGrid.col, unitGrid.row, [destGrid]);
-                if (fullPath !== null) {
-                    its.resolveMovement(label, { movePath: fullPath, moveTargetPixel: { x: clampedX, y: clampedY } }, session);
-                }
-            } else {
+                const unitGrid = grid.worldToGrid(caster.x, caster.y);
                 const destGrid = grid.worldToGrid(clampedX, clampedY);
                 const fullPath = buildPlayerMovePathThroughWaypoints(engine.terrainManager, unitGrid.col, unitGrid.row, [destGrid]);
                 if (fullPath !== null) {
                     its.resolveMovement(label, { movePath: fullPath }, session);
+                }
+            } else {
+                const move = buildPlayerPixelMove(engine.terrainManager, caster.x, caster.y, { x: clampedX, y: clampedY });
+                if (move !== null && move.path.length > 0) {
+                    its.resolveMovement(
+                        label,
+                        { movePath: move.path, ...(move.targetPixel ? { moveTargetPixel: move.targetPixel } : {}) },
+                        session,
+                    );
                 }
             }
         }

@@ -100,6 +100,32 @@ export function resolvePlayerMoveTargetPixel(
 }
 
 /**
+ * The default right-click move: a path to the clicked pixel's cell, plus the exact pixel to stop on.
+ * A click in the unit's own cell still moves it, as a one-cell path to that cell carrying the pixel.
+ * The pixel is dropped (unit ends on the final cell's centre) when {@link resolvePlayerMoveTargetPixel}
+ * rejects it, e.g. an unwalkable click that snapped to a neighbouring cell. Null when no path exists;
+ * an empty path when there is nothing to walk (own cell and no usable pixel).
+ */
+export function buildPlayerPixelMove(
+    terrain: TerrainManager,
+    unitX: number,
+    unitY: number,
+    pixel: { x: number; y: number },
+): { path: GridCell[]; targetPixel: { x: number; y: number } | undefined } | null {
+    const unitCol = Math.floor(unitX / CELL_SIZE);
+    const unitRow = Math.floor(unitY / CELL_SIZE);
+    const dest = { col: Math.floor(pixel.x / CELL_SIZE), row: Math.floor(pixel.y / CELL_SIZE) };
+    let path = buildPlayerMovePathThroughWaypoints(terrain, unitCol, unitRow, [dest]);
+    if (path === null) return null;
+    if (path.length === 0) path = [{ col: unitCol, row: unitRow }];
+    const targetPixel = resolvePlayerMoveTargetPixel(terrain, path, pixel, unitX, unitY);
+    if (!targetPixel && path.length === 1 && path[0]!.col === unitCol && path[0]!.row === unitRow) {
+        return { path: [], targetPixel: undefined };
+    }
+    return { path, targetPixel };
+}
+
+/**
  * Concatenate A→B and B→C segments (8‑connected grid paths), dropping a duplicate junction cell.
  */
 export function concatGridMoveSegments(a: GridCell[], b: GridCell[]): GridCell[] {

@@ -63,6 +63,7 @@ describe('PlayerInteractionManager wait confirms client-side move', () => {
         manager: PlayerInteractionManager;
         submitted: BattleOrder[];
         rightClickToward: (col: number, row: number) => void;
+        rightClickWorld: (x: number, y: number, ctrlKey?: boolean) => void;
         defaultTool: DefaultTool;
     } {
         const engine = buildTinyBattleEngine({
@@ -135,8 +136,32 @@ describe('PlayerInteractionManager wait confirms client-side move', () => {
                 const screen = camera.worldToScreen(dest.x, dest.y);
                 manager.onCanvasRightClick(screen.x, screen.y, false, false);
             },
+            rightClickWorld(x: number, y: number, ctrlKey = false) {
+                const screen = camera.worldToScreen(x, y);
+                manager.onCanvasRightClick(screen.x, screen.y, false, ctrlKey);
+            },
         };
     }
+
+    it('right-click moves to the exact clicked pixel', () => {
+        const { engine, unitId, rightClickWorld } = mountPausedManager();
+        const px = { x: 6 * CELL_SIZE + 5, y: 4 * CELL_SIZE + CELL_SIZE - 6 };
+        rightClickWorld(px.x, px.y);
+        const movement = engine.getUnit(unitId)?.movement;
+        expect(movement?.path[movement.path.length - 1]).toEqual({ col: 6, row: 4 });
+        expect(movement?.targetPixel?.x).toBeCloseTo(px.x, 3);
+        expect(movement?.targetPixel?.y).toBeCloseTo(px.y, 3);
+    });
+
+    it("right-click inside the unit's own cell still sets a pixel move target", () => {
+        const { engine, unitId, rightClickWorld } = mountPausedManager();
+        const px = { x: 2 * CELL_SIZE + 4, y: 4 * CELL_SIZE + 5 };
+        rightClickWorld(px.x, px.y);
+        const movement = engine.getUnit(unitId)?.movement;
+        expect(movement?.path).toEqual([{ col: 2, row: 4 }]);
+        expect(movement?.targetPixel?.x).toBeCloseTo(px.x, 3);
+        expect(movement?.targetPixel?.y).toBeCloseTo(px.y, 3);
+    });
 
     it('Space/wait after a right-click move submits wait with that path and endTurn', async () => {
         const { manager, submitted, rightClickToward } = mountPausedManager();

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { resetGameObjectIdCounter } from '../GameObject';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { getAbility } from '../../abilities/AbilityRegistry';
@@ -12,7 +12,14 @@ import {
 } from '../../testing/harness/buildTinyBattleEngine';
 import { createTargetDummyAtWorld } from '../../testing/fixtures/targetDummies';
 import { initializeAbilityRuntimeForUnit } from '../../abilities/abilityUses';
-import { resolveItsSelectTargetForClick, shouldDeferItsCanvasInputToOrderUi } from './itsCanvasInput';
+import {
+    handleItsCanvasRightClick,
+    resolveItsSelectTargetForClick,
+    shouldDeferItsCanvasInputToOrderUi,
+} from './itsCanvasInput';
+import { Camera } from '../Camera';
+import type { BattleSession } from '../BattleSession';
+import type { MovementReInput } from './itsOrderBuilders';
 
 const SWING_BAT_ID = SwingBatCard.abilityId;
 const FORCE_PUSH_ID = ForcePushCard.abilityId;
@@ -383,6 +390,63 @@ describe('shouldDeferItsCanvasInputToOrderUi', () => {
             }),
         ).toBe(false);
 
+        engine.destroy();
+    });
+});
+
+describe('handleItsCanvasRightClick', () => {
+    function mountItsPausePlane() {
+        resetGameObjectIdCounter(1);
+        const engine = buildTinyBattleEngine({ gridW: 12, gridH: 8, localPlayerId: TINY_BATTLE_PLAYER_ID, grass: true });
+        const player = spawnTinyPlayerUnit(engine, {
+            playerId: TINY_BATTLE_PLAYER_ID,
+            x: 2 * CELL_SIZE + CELL_SIZE / 2,
+            y: 4 * CELL_SIZE + CELL_SIZE / 2,
+            abilities: [SWING_BAT_ID],
+        });
+        engine.waitingForTargetInput = { label: 'move', unitId: player.id, abilityId: SWING_BAT_ID };
+        const camera = new Camera(800, 600, engine.getWorldWidth(), engine.getWorldHeight());
+        camera.x = player.x;
+        camera.y = player.y;
+        const resolveMovement = vi.fn<(label: string, payload: MovementReInput) => void>();
+        const session = {
+            interactiveTargeting: { isActive: true, unitId: player.id, previewOrderQueued: false, resolveMovement },
+            getEngine: () => engine,
+            getCamera: () => camera,
+        } as unknown as BattleSession;
+        const rightClickWorld = (x: number, y: number, ctrlKey = false) => {
+            const screen = camera.worldToScreen(x, y);
+            handleItsCanvasRightClick(session, screen.x, screen.y, false, ctrlKey);
+        };
+        return { engine, resolveMovement, rightClickWorld };
+    }
+
+    it('targets the exact clicked pixel', () => {
+        const { engine, resolveMovement, rightClickWorld } = mountItsPausePlane();
+        const px = { x: 7 * CELL_SIZE + 6, y: 4 * CELL_SIZE + 31 };
+        rightClickWorld(px.x, px.y);
+        const payload = resolveMovement.mock.calls[0]![1];
+        expect(payload.movePath[payload.movePath.length - 1]).toEqual({ col: 7, row: 4 });
+        expect(payload.moveTargetPixel?.x).toBeCloseTo(px.x, 3);
+        expect(payload.moveTargetPixel?.y).toBeCloseTo(px.y, 3);
+        engine.destroy();
+    });
+
+    it("targets a pixel inside the caster's own cell", () => {
+        const { engine, resolveMovement, rightClickWorld } = mountItsPausePlane();
+        const px = { x: 2 * CELL_SIZE + 3, y: 4 * CELL_SIZE + 4 };
+        rightClickWorld(px.x, px.y);
+        const payload = resolveMovement.mock.calls[0]![1];
+        expect(payload.movePath).toEqual([{ col: 2, row: 4 }]);
+        expect(payload.moveTargetPixel?.x).toBeCloseTo(px.x, 3);
+        expect(payload.moveTargetPixel?.y).toBeCloseTo(px.y, 3);
+        engine.destroy();
+    });
+
+    it('ctrl snaps to the tile centre (no pixel)', () => {
+        const { engine, resolveMovement, rightClickWorld } = mountItsPausePlane();
+        rightClickWorld(7 * CELL_SIZE + 6, 4 * CELL_SIZE + 31, true);
+        expect(resolveMovement.mock.calls[0]![1].moveTargetPixel).toBeUndefined();
         engine.destroy();
     });
 });

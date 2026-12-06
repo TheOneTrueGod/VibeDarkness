@@ -6,6 +6,7 @@ import { TerrainLayerManager } from '../game/TerrainLayerManager';
 import {
     bresenhamGridLine,
     buildPlayerMovePathThroughWaypoints,
+    buildPlayerPixelMove,
     concatGridMoveSegments,
     isDirectGridLineTraversable,
     resolvePlayerMoveSegment,
@@ -145,5 +146,33 @@ describe('buildPlayerMovePathThroughWaypoints', () => {
             { col: 2, row: 1 },
         ]);
         expect(path).toEqual([{ col: 2, row: 0 }, { col: 2, row: 1 }]);
+    });
+});
+
+describe('buildPlayerPixelMove', () => {
+    const grass = TerrainType.Grass;
+    const rows = [
+        [grass, grass, grass],
+        [grass, TerrainType.Rock, grass],
+        [grass, grass, grass],
+    ];
+
+    it('moves to the exact pixel in another cell', () => {
+        const tm = managerFromTypes(rows);
+        const px = { x: 2 * 40 + 7, y: 0 * 40 + 33 };
+        expect(buildPlayerPixelMove(tm, 20, 20, px)).toEqual({ path: [{ col: 2, row: 0 }], targetPixel: px });
+    });
+
+    it("moves to the exact pixel inside the unit's own cell", () => {
+        const tm = managerFromTypes(rows);
+        const px = { x: 5, y: 35 };
+        expect(buildPlayerPixelMove(tm, 20, 20, px)).toEqual({ path: [{ col: 0, row: 0 }], targetPixel: px });
+    });
+
+    it('drops the pixel when the clicked cell is unwalkable', () => {
+        const tm = managerFromTypes(rows);
+        const move = buildPlayerPixelMove(tm, 20, 60, { x: 60, y: 60 });
+        expect(move?.path.length).toBeGreaterThan(0);
+        expect(move?.targetPixel).toBeUndefined();
     });
 });

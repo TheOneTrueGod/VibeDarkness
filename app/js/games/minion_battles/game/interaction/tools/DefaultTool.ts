@@ -2,13 +2,13 @@ import type { InteractionTool, PlayerInteractionContext, IPlayerInteractionManag
 import {
     PLAYER_MOVE_WAYPOINT_MAX,
     buildPlayerMovePathThroughWaypoints,
-    resolvePlayerMoveTargetPixel,
+    buildPlayerPixelMove,
 } from '../../../terrain/playerMovePath';
 import type { Unit } from '../../units/Unit';
 
 const UNIT_HIT_RADIUS = 20;
 
-/** Handles right-click movement, shift waypoints, ctrl pixel-precision, and unit pursuit. */
+/** Handles right-click movement (exact clicked pixel), shift waypoints, ctrl tile-centre snap, and unit pursuit. */
 export class DefaultTool implements InteractionTool {
     pendingMovePath: { col: number; row: number }[] | null = null;
     pendingMoveWaypoints: { col: number; row: number }[] = [];
@@ -157,25 +157,11 @@ export class DefaultTool implements InteractionTool {
             return true;
         }
 
-        // Default path: single-waypoint move to the exact clicked pixel
+        // Default path: single-waypoint move to the exact clicked pixel (own cell included).
+        const move = buildPlayerPixelMove(engine.terrainManager, unit.x, unit.y, { x: clampedX, y: clampedY });
+        if (move === null || move.path.length === 0) return true;
+        const { path: fullPath, targetPixel } = move;
         const waypoints = [{ ...destGrid }];
-        const fullPath = buildPlayerMovePathThroughWaypoints(
-            engine.terrainManager,
-            unitGrid.col,
-            unitGrid.row,
-            waypoints,
-        );
-        if (fullPath === null) return true;
-
-        // An unwalkable click snaps the path to the nearest walkable tile; drop the pixel so the unit
-        // ends on that tile's centre instead of steering into the blocked spot.
-        const targetPixel = resolvePlayerMoveTargetPixel(
-            engine.terrainManager,
-            fullPath,
-            { x: clampedX, y: clampedY },
-            unit.x,
-            unit.y,
-        );
         this.pendingMoveWaypoints = waypoints;
         this.pendingMovePath = fullPath;
         this.pendingMoveTargetUnitId = null;
