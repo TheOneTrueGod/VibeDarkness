@@ -47,8 +47,7 @@ describe('campsite mission', () => {
 
     it('opens with a single intro line, then recovers 20 Hunger, then offers research slots', () => {
         const phrases = CAMPSITE.postMissionStory!.phrases;
-        expect(phrases[0]).toMatchObject({ type: 'dialogue', text: 'You have discovered a campsite' });
-        expect(CAMPSITE_INTRO_TEXT).toBe('You have discovered a campsite');
+        expect(phrases[0]).toMatchObject({ type: 'dialogue', text: CAMPSITE_INTRO_TEXT });
         expect(phrases[1]).toEqual({ type: 'recover_hunger_auto', amount: 20 });
         expect(CAMPSITE_HUNGER_RECOVERY).toBe(20);
         expect(phrases[2]).toMatchObject({

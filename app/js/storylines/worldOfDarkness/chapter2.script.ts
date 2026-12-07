@@ -4,8 +4,12 @@
  */
 
 import type { MissionScript } from '../missionScript';
-import { STORY_BACKGROUNDS } from '../../games/minion_battles/assets/story';
-import type { PostMissionStoryDef, ResearchRewardSlot } from '../../games/minion_battles/storylines/storyTypes';
+import { STORY_BACKGROUND_SETS } from '../../games/minion_battles/assets/story';
+import type {
+    PostMissionStoryDef,
+    ResearchRewardSlot,
+    StoryPhraseBackgroundFields,
+} from '../../games/minion_battles/storylines/storyTypes';
 
 export const CAMPSITE_CHOICE_ID = 'campsite_research_choice';
 export const CAMPSITE_HUNGER_RECOVERY = 20;
@@ -29,7 +33,12 @@ export const CAMPSITE_RESEARCH_SLOTS: ResearchRewardSlot[] = Array.from(
     }),
 );
 export const CAMPSITE_RESEARCH_OPTION_COUNT = CAMPSITE_RESEARCH_SLOTS.length;
-export const CAMPSITE_INTRO_TEXT = 'You have discovered a campsite';
+export const CAMPSITE_INTRO_TEXT = 'You have found a rest spot';
+/** A rest spot's backdrop: one of the rest photos per lobby, shown whole over a blurred fill. */
+export const REST_SPOT_BACKGROUND: StoryPhraseBackgroundFields = {
+    backgroundImageChoices: STORY_BACKGROUND_SETS.restSpot,
+    backgroundFit: 'letterbox',
+};
 
 const CAMPSITE_POST: PostMissionStoryDef = {
     phrases: [
@@ -38,13 +47,13 @@ const CAMPSITE_POST: PostMissionStoryDef = {
             speakerId: '1',
             text: CAMPSITE_INTRO_TEXT,
             portraitSide: 'left',
-            backgroundImage: STORY_BACKGROUNDS.campfire,
+            ...REST_SPOT_BACKGROUND,
         },
         { type: 'recover_hunger_auto', amount: CAMPSITE_HUNGER_RECOVERY },
         {
             type: 'choice',
             choiceId: CAMPSITE_CHOICE_ID,
-            backgroundImage: STORY_BACKGROUNDS.campfire,
+            ...REST_SPOT_BACKGROUND,
             options: [],
             researchRewardSlots: CAMPSITE_RESEARCH_SLOTS,
         },
@@ -52,7 +61,7 @@ const CAMPSITE_POST: PostMissionStoryDef = {
 };
 
 const campsiteScript: MissionScript = {
-    name: 'Campsite',
+    name: 'Rest Spot',
     description: `A place to rest. Recover ${CAMPSITE_HUNGER_RECOVERY} Hunger and pick one of ${CAMPSITE_RESEARCH_OPTION_COUNT} free upgrades (weapon, stat or core).`,
     postMissionStory: CAMPSITE_POST,
 };

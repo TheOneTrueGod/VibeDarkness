@@ -8,6 +8,10 @@ import surfaceMetalDepositUrl from './surface_metal_deposit.jpg';
 import foundBerriesUrl from './found_berries.jpg';
 import whiskyCaveUrl from './whisky_cave.webp';
 import forestLightUrl from './forest_light.webp';
+import restFireMetalUrl from './rest_FireMetal.jpg';
+import restMountainLakeUrl from './rest_MountainLake.jpg';
+import restRuinsUrl from './rest_Ruins.jpg';
+import restRiverUrl from './rest_River.jpg';
 
 export const STORY_BACKGROUNDS = {
     campfire: campfireUrl,
@@ -22,3 +26,9 @@ export const STORY_BACKGROUNDS = {
     /** Core Awakening: light through the trees, behind the story and the core choice. */
     forestLight: forestLightUrl,
 } as const;
+
+/** Sets of backdrops a story picks one of per lobby (`backgroundImageChoices`). */
+export const STORY_BACKGROUND_SETS = {
+    /** Rest spots (campsite missions). */
+    restSpot: [restFireMetalUrl, restMountainLakeUrl, restRuinsUrl, restRiverUrl],
+} as const satisfies Record<string, readonly string[]>;

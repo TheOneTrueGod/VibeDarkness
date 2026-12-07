@@ -19,8 +19,28 @@ export interface PortraitLayout {
 /** Reusable text effect for dialogue (e.g. title_bounce = large, centered, purple, per-char bounce). */
 export type StoryTextEffect = 'title_bounce';
 
+/**
+ * How a story backdrop fills the story centre. `cover` crops it to fill; `letterbox` shows the whole
+ * image (a landscape image spans the full width, a portrait one the full height) over a blurred,
+ * enlarged copy of itself that fills the bars.
+ */
+export type StoryBackgroundFit = 'cover' | 'letterbox';
+
+/** Backdrop fields shared by dialogue and choice phrases. */
+export interface StoryPhraseBackgroundFields {
+    /** Full-screen background image URL; fades when changing. */
+    backgroundImage?: string;
+    /**
+     * Images to pick the backdrop from instead of `backgroundImage`: one is picked per lobby and
+     * mission, so every player sees the same one and every phrase of the story keeps it.
+     */
+    backgroundImageChoices?: readonly string[];
+    /** How the backdrop fills the story centre (default `cover`). */
+    backgroundFit?: StoryBackgroundFit;
+}
+
 /** Dialogue phrase: a single line from a character. */
-export interface DialoguePhrase {
+export interface DialoguePhrase extends StoryPhraseBackgroundFields {
     type: 'dialogue';
     speakerId: string;
     text: string;
@@ -28,8 +48,6 @@ export interface DialoguePhrase {
     portraitSlot?: number;
     /** Which NPC IDs to show (left/right arrays, max 4 total). */
     portraits?: PortraitLayout;
-    /** Full-screen background image URL; fades when changing. */
-    backgroundImage?: string;
     /** Optional named text effect (e.g. title_bounce) instead of default dialogue box. */
     textEffect?: StoryTextEffect;
 }
@@ -171,7 +189,7 @@ export type ResearchRewardSlot =
     };
 
 /** Choice phrase: player selects one option; action is applied (e.g. equip item). */
-export interface ChoicePhrase {
+export interface ChoicePhrase extends StoryPhraseBackgroundFields {
     type: 'choice';
     choiceId: string;
     /**
@@ -185,8 +203,6 @@ export interface ChoicePhrase {
      * granting a research node. No `getPostMissionChoiceOptions` override needed.
      */
     researchRewardSlots?: ResearchRewardSlot[];
-    /** Full-screen background while the choice grid is shown; fades when changing. */
-    backgroundImage?: string;
 }
 
 /**

@@ -456,6 +456,7 @@ export default function MinionBattlesGame({
             {selectedMissionId && gamePhase === 'post_mission_story' && postMissionStory && (
                 <PostMissionStoryPhase
                     api={api}
+                    lobbyId={lobbyId}
                     playerId={playerId}
                     missionId={selectedMissionId ?? ''}
                     players={players}
@@ -498,6 +499,7 @@ export default function MinionBattlesGame({
             {selectedMissionId && gamePhase === 'pre_mission_story' && preMissionStory && (
                 <PreMissionStoryPhase
                     api={api}
+                    lobbyId={lobbyId}
                     playerId={playerId}
                     isHost={isHost}
                     missionId={selectedMissionId ?? ''}

@@ -1,5 +1,5 @@
 /**
- * Campsite — special story node. Skips battle, recovers Hunger, and offers up to six random free
+ * Campsite (shown to players as a "Rest Spot") — special story node. Skips battle, recovers Hunger, and offers up to six random free
  * core research picks. Weapon and stat research is not offered here.
  *
  * A rest-only campsite (`researchSlots: []`) skips the research choice and only recovers Hunger
@@ -19,7 +19,6 @@ import {
 import { castleMapPosition, WOD_CH3_TILE_PX } from '../chapter3Map';
 import { SEGMENT_59_47_ARCHERY_GREEN } from '../MapSegments/castle/59_47_archery_green';
 import { castlePoi, castlePoiMapPosition } from '../missions/castle/castleMission';
-import { STORY_BACKGROUNDS } from '../../../assets/story';
 import { TerrainGrid, CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { TerrainType } from '../../../terrain/TerrainType';
 import {
@@ -29,6 +28,7 @@ import {
     CAMPSITE_INTRO_TEXT,
     CAMPSITE_RESEARCH_OPTION_COUNT,
     CAMPSITE_RESEARCH_SLOTS,
+    REST_SPOT_BACKGROUND,
     chapter2Scripts,
 } from '../../../../../storylines/worldOfDarkness/chapter2.script';
 import {
@@ -104,7 +104,7 @@ function buildPostMissionStory(researchRewardSlots: ResearchRewardSlot[], hunger
               {
                   type: 'choice',
                   choiceId: CAMPSITE_CHOICE_ID,
-                  backgroundImage: STORY_BACKGROUNDS.campfire,
+                  ...REST_SPOT_BACKGROUND,
                   options: [],
                   researchRewardSlots,
               },
@@ -117,7 +117,7 @@ function buildPostMissionStory(researchRewardSlots: ResearchRewardSlot[], hunger
                 speakerId: '1',
                 text: CAMPSITE_INTRO_TEXT,
                 portraitSide: 'left',
-                backgroundImage: STORY_BACKGROUNDS.campfire,
+                ...REST_SPOT_BACKGROUND,
             },
             { type: 'recover_hunger_auto', amount: hungerRecovery },
             ...researchChoice,

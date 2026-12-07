@@ -70,10 +70,10 @@ export const MISSION_MAP_NODE_THEMES: Record<MissionMapNodeKind, MissionMapNodeT
         edge: '#374151',
     },
     campsite: {
-        label: 'Campsite',
+        label: 'Rest Spot',
         icon: Tent,
         fill: '#f59e0b', // amber-500
-        ring: null,
+        ring: '#c2410c', // orange-700
         glow: '#f59e0b',
         accent: '#fbbf24',
         edge: '#374151',

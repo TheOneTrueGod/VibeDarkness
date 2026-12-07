@@ -44,7 +44,7 @@ import {
     type StoryNav,
 } from './preMissionStory/storyNavigation';
 import { STORY_CHOICE_BOTTOM_ROW_CLASS } from './preMissionStory/storyChoiceGrid';
-import { storyPhraseBackgroundUrl } from './preMissionStory/storyPhraseBackground';
+import { storyBackgroundSeed, storyPhraseBackground } from './preMissionStory/storyPhraseBackground';
 import {
     autoResearchRewardId,
     sendAutoResearchGrant,
@@ -129,6 +129,8 @@ function resolveResearchReward(treeId: string, nodeId: string): ResolvedChoiceRe
 }
 
 interface PostMissionStoryPhaseProps {
+    /** Lobby id; seeds per-lobby backdrop picks (`backgroundImageChoices`). */
+    lobbyId?: string;
     api: MinionBattlesApi;
     playerId: string;
     missionId: string;
@@ -164,6 +166,7 @@ interface PostMissionStoryPhaseProps {
 }
 
 export default function PostMissionStoryPhase({
+    lobbyId,
     api,
     playerId,
     missionId,
@@ -227,7 +230,8 @@ export default function PostMissionStoryPhase({
 
     const phrases: PostMissionPhrase[] = postMissionStory.phrases;
     const currentPhrase = phrases[phraseIndex];
-    const phraseBackgroundUrl = storyPhraseBackgroundUrl(currentPhrase);
+    const phraseBackground = storyPhraseBackground(currentPhrase, storyBackgroundSeed(lobbyId, missionId));
+    const phraseBackgroundUrl = phraseBackground?.url;
     const isEnd = phraseIndex >= phrases.length;
     const amSpectator = (characterSelections[playerId] ?? '') === SPECTATOR_ID;
     const amNpcController = isControlEnemy(characterSelections[playerId]);
@@ -696,6 +700,7 @@ export default function PostMissionStoryPhase({
     return (
         <PreMissionStoryLayout
             backgroundImage={layerBackground}
+            backgroundFit={phraseBackground?.fit}
             bgOpacity={bgOpacity}
             headerSlot={headerSlot}
             chatSlot={chatSlot}

@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import BattleUISlotLayout from '../../../../../components/battleUILayout/BattleUISlotLayout';
+import type { StoryBackgroundFit } from '../../../storylines/storyTypes';
 
 interface PreMissionStoryLayoutProps {
     backgroundImage?: string;
+    /** How the backdrop fills the centre (default `cover`); see {@link StoryBackgroundFit}. */
+    backgroundFit?: StoryBackgroundFit;
     bgOpacity: number;
     /** Dialogue/VN text stays bottom-aligned; group votes center in the scroll area. Defaults to 'center'. */
     contentJustify?: 'end' | 'center';
@@ -33,6 +36,7 @@ interface PreMissionStoryLayoutProps {
 
 export default function PreMissionStoryLayout({
     backgroundImage,
+    backgroundFit = 'cover',
     bgOpacity,
     contentJustify = 'center',
     headerSlot,
@@ -62,7 +66,10 @@ export default function PreMissionStoryLayout({
             bottomRowClassName={bottomRowClassName}
             center={
                 <div className="w-full h-full flex flex-col overflow-hidden bg-black relative">
-                    {backgroundImage && (
+                    {backgroundImage && backgroundFit === 'letterbox' && (
+                        <LetterboxBackdrop key={backgroundImage} url={backgroundImage} opacity={bgOpacity} />
+                    )}
+                    {backgroundImage && backgroundFit === 'cover' && (
                         <div
                             className="absolute inset-0 bg-cover bg-center transition-opacity duration-500 z-0"
                             style={{
@@ -85,5 +92,37 @@ export default function PreMissionStoryLayout({
                 </div>
             }
         />
+    );
+}
+
+/**
+ * The whole image over a blurred, enlarged copy of itself: a landscape image spans the full width,
+ * a portrait one the full height, and the blur fills the bars either side.
+ */
+function LetterboxBackdrop({ url, opacity }: { url: string; opacity: number }) {
+    const [portrait, setPortrait] = useState(false);
+    return (
+        <div
+            className="absolute inset-0 z-0 overflow-hidden transition-opacity duration-500"
+            style={{ opacity }}
+            data-testid="story-backdrop-letterbox"
+        >
+            <div
+                className="absolute -inset-8 bg-cover bg-center scale-110 blur-2xl brightness-75"
+                style={{ backgroundImage: `url("${url}")` }}
+            />
+            <div className="absolute inset-0 flex items-center justify-center">
+                <img
+                    src={url}
+                    alt=""
+                    draggable={false}
+                    className={portrait ? 'h-full w-auto max-w-none' : 'w-full h-auto max-h-none'}
+                    onLoad={(e) => {
+                        const img = e.currentTarget;
+                        setPortrait(img.naturalHeight > img.naturalWidth);
+                    }}
+                />
+            </div>
+        </div>
     );
 }

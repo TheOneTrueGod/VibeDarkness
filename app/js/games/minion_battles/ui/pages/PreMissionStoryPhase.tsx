@@ -36,10 +36,12 @@ import {
 } from './preMissionStory/preMissionStoryTypeGuards';
 import { sendAutoResearchGrant, shouldSkipAutoResearchGrant } from './preMissionStory/autoResearchGrant';
 import { STORY_CHOICE_BOTTOM_ROW_CLASS } from './preMissionStory/storyChoiceGrid';
-import { storyPhraseBackgroundUrl } from './preMissionStory/storyPhraseBackground';
+import { storyBackgroundSeed, storyPhraseBackground } from './preMissionStory/storyPhraseBackground';
 import { TestIds } from '../../../../testing/testIds';
 
 interface PreMissionStoryPhaseProps {
+    /** Lobby id; seeds per-lobby backdrop picks (`backgroundImageChoices`). */
+    lobbyId?: string;
     api: MinionBattlesApi;
     playerId: string;
     isHost: boolean;
@@ -77,6 +79,7 @@ interface PreMissionStoryPhaseProps {
 }
 
 export default function PreMissionStoryPhase({
+    lobbyId,
     api,
     playerId,
     isHost,
@@ -106,7 +109,8 @@ export default function PreMissionStoryPhase({
 
     const phrases = preMissionStory.phrases;
     const currentPhrase = phrases[phraseIndex];
-    const phraseBackgroundUrl = storyPhraseBackgroundUrl(currentPhrase);
+    const phraseBackground = storyPhraseBackground(currentPhrase, storyBackgroundSeed(lobbyId, missionId));
+    const phraseBackgroundUrl = phraseBackground?.url;
     const isEnd = phraseIndex >= phrases.length;
     const amSpectator = (characterSelections[playerId] ?? '') === SPECTATOR_ID;
 
@@ -391,6 +395,7 @@ export default function PreMissionStoryPhase({
     return (
         <PreMissionStoryLayout
             backgroundImage={phraseBackgroundUrl}
+            backgroundFit={phraseBackground?.fit}
             bgOpacity={bgOpacity}
             headerSlot={headerSlot}
             chatSlot={chatSlot}
