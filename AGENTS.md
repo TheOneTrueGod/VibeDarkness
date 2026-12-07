@@ -14,6 +14,16 @@ Scripts:
 
 Vitest discovery lives in `vitest.workspace.ts` (unit + sim). Root `vite.config.ts` keeps shared `globals` / `environment` / `setupFiles` only.
 
+## Committing
+
+**Commit only your own files, by path:** `git commit -m "<message>" -- <file> <file> …` (paths after `--` mean `--only`). Never `git add` then a bare `git commit`.
+
+Other agents may be working in this same checkout while you commit, and may have their own changes staged. A bare `git commit` takes everything in the index, so it sweeps their half-finished work into your commit (often a commit that does not build on its own). With paths, git commits just those files from the working tree and leaves everyone else's staged changes staged.
+
+- It is per file: if another agent also edited a file you list, their edits to it go in too. Check `git diff -- <file>` first when unsure.
+- For a rename or move, list both the old and the new path.
+- Check `git show --stat HEAD` afterwards. If something foreign got in, `git reset --soft HEAD~1` (only before pushing) and commit again with paths.
+
 ## Debugging behavior bugs
 
 **Write a failing test first** before tracing code paths. Engine bugs show up as test failures. If the test passes, the engine is correct and the bug is in the BattleNet/UI layer. Deep static analysis of the engine is rarely the right first move for a "game isn't pausing" or "player can't act" report.
