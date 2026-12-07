@@ -8,6 +8,7 @@ import { applyUnitDamageTakenMultipliers, applyUnitFlatReductions } from './flat
 import type { ShieldBuff } from '../../buffs/ShieldBuff';
 import { applyDamageLinks } from './unitDamageLinks';
 import { applyDamageInjury } from './injury';
+import { isInCutscene } from './unitTag';
 import {
     DARKNESS_CORRUPTION_DRAIN_RATE,
     DARKNESS_CORRUPTION_FILL_RATE,
@@ -92,6 +93,8 @@ export function applyDamageToUnitDetailed(
         return NO_DAMAGE_BREAKDOWN;
     }
     if (unit.isInvincible()) return NO_DAMAGE_BREAKDOWN;
+    // Cutscene units (mission finales) lose no HP to anything, DoTs included.
+    if (isInCutscene(unit)) return NO_DAMAGE_BREAKDOWN;
     if (unit.isUntargetable()) return NO_DAMAGE_BREAKDOWN;
 
     // God mode: prevent HP loss for player-controlled units.

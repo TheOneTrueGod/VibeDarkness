@@ -55,6 +55,17 @@ export enum UnitTag {
     GardenKin = 'gardenKin',
     /** A Garden Heart node kind (Thornspitter, Pod Mortar, Gloam Lily, Hive Gourd, Creeper); objective and marker targeting. */
     GardenNode = 'gardenNode',
+    /**
+     * The unit is in a scripted cutscene (e.g. a mission finale): it takes no damage or HP loss of any kind
+     * (hits, DoTs, HP drains) and never owes orders, so the battle plays on without pausing for it.
+     * See {@link isInCutscene}. Applied by the `addUnitTag` trigger action.
+     */
+    Cutscene = 'cutscene',
+}
+
+/** True while the unit carries {@link UnitTag.Cutscene}: immune to all HP loss and never owes orders. */
+export function isInCutscene(unit: Pick<Unit, 'tags'>): boolean {
+    return unit.tags.includes(UnitTag.Cutscene);
 }
 
 /** Bosses hide their world HP bar (they use the boss HUD) unless tagged {@link UnitTag.ShowHpBar}. */

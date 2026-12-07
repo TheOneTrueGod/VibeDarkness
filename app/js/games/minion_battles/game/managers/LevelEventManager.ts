@@ -69,6 +69,14 @@ export class LevelEventManager {
             },
             emitMessage: (text, npcId) => this.emitMessage(text, npcId),
             revealObjectives: (ids) => this.ctx.revealBattleObjectives(ids),
+            addEffect: (effect) => this.ctx.addEffect(effect),
+            killUnit: (unit) => {
+                if (!unit.isAlive()) return;
+                unit.hp = 0;
+                unit.active = false;
+                this.ctx.eventBus.emit('unit_died', { unitId: unit.id, killerUnitId: null });
+            },
+            declareVictory: (missionResult) => this.declareVictory(missionResult),
         };
     }
 
@@ -430,13 +438,16 @@ export class LevelEventManager {
         }
 
         const allPass = evt.conditions.every((cond) => evaluateVictoryCondition(this.ctx, cond));
-        if (allPass) {
-            this.victoryFired = true;
-            this.victorious = true;
-            const missionResult = evt.missionResult ?? 'victory';
-            this.lastMissionResult = missionResult;
-            this.onVictory?.(missionResult);
-        }
+        if (allPass) this.declareVictory(evt.missionResult ?? 'victory');
+    }
+
+    /** End the battle in victory (once): victory checks and the `victory` trigger action both land here. */
+    private declareVictory(missionResult: string): void {
+        if (this.victoryFired) return;
+        this.victoryFired = true;
+        this.victorious = true;
+        this.lastMissionResult = missionResult;
+        this.onVictory?.(missionResult);
     }
 
     /** If all hero-team player units are dead, fire defeat once and pause. */

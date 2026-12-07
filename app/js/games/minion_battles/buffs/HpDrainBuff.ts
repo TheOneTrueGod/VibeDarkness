@@ -8,6 +8,7 @@
 import { Buff, type BuffSerialized } from './Buff';
 import type { Unit } from '../game/units/Unit';
 import type { EngineContext } from '../game/EngineContext';
+import { isInCutscene } from '../game/units/unitTag';
 
 export const HP_DRAIN_BUFF_TYPE = 'hp_drain';
 
@@ -30,6 +31,7 @@ export class HpDrainBuff extends Buff {
 
     override onGameTick(unit: Unit, engine: EngineContext, _dt: number): void {
         if (!unit.isAlive() || this.drained >= this.totalAmount) return;
+        if (isInCutscene(unit)) return;
         const duration = this.duration.value;
         const progress = duration > 0 ? Math.min(1, (engine.gameTime - this.appliedAtTime) / duration) : 1;
         const due = this.totalAmount * progress - this.drained;

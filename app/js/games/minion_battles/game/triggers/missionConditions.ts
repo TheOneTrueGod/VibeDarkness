@@ -15,7 +15,7 @@ export type MissionConditionContext = Pick<
     EngineContext,
     'units' | 'terrainManager' | 'roundNumber' | 'isObjectiveCompleted' | 'battleVariables'
 > &
-    Partial<Pick<EngineContext, 'specialTiles'>>;
+    Partial<Pick<EngineContext, 'specialTiles' | 'gameTime'>>;
 
 /** Standing special tiles of `defId`, and how many of them are awake (not dormant). */
 export function countActiveSpecialTiles(
@@ -83,7 +83,8 @@ export function evaluateVictoryCondition(ctx: MissionConditionContext, cond: Vic
 export function evaluateTriggerCondition(
     ctx: MissionConditionContext,
     cond: TriggerCondition,
-    hasTriggerFired: (triggerId: string) => boolean,
+    /** Whether the trigger has fired (and, with `afterSeconds`, at least that long ago). */
+    hasTriggerFired: (triggerId: string, afterSeconds?: number) => boolean,
 ): boolean {
     switch (cond.type) {
         case 'and':
@@ -93,7 +94,7 @@ export function evaluateTriggerCondition(
         case 'not':
             return !evaluateTriggerCondition(ctx, cond.condition, hasTriggerFired);
         case 'triggerFired':
-            return hasTriggerFired(cond.triggerId);
+            return hasTriggerFired(cond.triggerId, cond.afterSeconds);
         case 'battleVariableAtLeast':
             return getBattleVariable(ctx, cond.variable) >= cond.value;
         default:

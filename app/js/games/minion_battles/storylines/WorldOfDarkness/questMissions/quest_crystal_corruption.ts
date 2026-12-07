@@ -7,6 +7,9 @@
 
 import type { BattleObjectiveDef, LevelEvent, SpecialTilePlacement } from '../../types';
 import { ObjectiveType } from '../../objectiveTypes';
+import type { TriggerDef } from '../../../game/triggers/triggerTypes';
+import { UnitTag } from '../../../game/units/unitTag';
+import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { gentleDayLightModifier } from '../../../worldModifiers/presets';
 import { CRYSTAL_POINTS, darkCrystalSpecialTilesAt } from '../MapSegments/50_50_crystal_cave';
 import { questScripts } from '../../../../../storylines/worldOfDarkness/quests.script';
@@ -14,11 +17,11 @@ import {
     CrystalCorruptionMission,
     CRYSTAL_CORRUPTION_CAMPFIRE,
     CRYSTAL_CORRUPTION_CAVE_COL,
-    CRYSTAL_CORRUPTION_COMBAT_EVENTS,
     CRYSTAL_CORRUPTION_PLAYER_SPAWN_POINTS,
     CRYSTAL_ORDER,
     RESTORED_CRYSTAL_REPLACEMENT,
     crystalConversionEvents,
+    crystalCorruptionCombatEvents,
 } from '../missions/004b_crystal_corruption';
 
 export const QUEST_CRYSTAL_CORRUPTION_MISSION_ID = 'quest_crystal_corruption';
@@ -28,6 +31,12 @@ export const QUEST_CRYSTAL_COUNT = Object.keys(CRYSTAL_POINTS).length;
 
 /** Round the first crystal purifies; it fills its ring through round 1, so all start corrupted. */
 export const QUEST_CRYSTAL_FIRST_PURIFY_ROUND = 2;
+
+/** Last round of the hold-out: the final crystal fills its ring, then purifies as the next round starts. */
+export const QUEST_CRYSTAL_LAST_HOLD_OUT_ROUND = QUEST_CRYSTAL_FIRST_PURIFY_ROUND + QUEST_CRYSTAL_COUNT - 2;
+
+/** Enemies stop spawning just before the hold-out's last round, so the party can clear the cave. */
+export const QUEST_CRYSTAL_LAST_SPAWN_ROUND = QUEST_CRYSTAL_LAST_HOLD_OUT_ROUND - 1;
 
 /**
  * "Inside" is the middle of the cave chamber, where the party spawns: the centroid of the player
@@ -53,7 +62,8 @@ const SPECIAL_TILES: SpecialTilePlacement[] = [
 ];
 
 const LEVEL_EVENTS: LevelEvent[] = [
-    ...CRYSTAL_CORRUPTION_COMBAT_EVENTS,
+    // No victory check: the finale triggers end the mission once the last crystal purifies.
+    ...crystalCorruptionCombatEvents({ lastSpawnRound: QUEST_CRYSTAL_LAST_SPAWN_ROUND, victoryCheck: false }),
     ...crystalConversionEvents('Crystal', RESTORED_CRYSTAL_REPLACEMENT, {
         order: QUEST_CRYSTAL_PURIFY_ORDER,
         firstRound: QUEST_CRYSTAL_FIRST_PURIFY_ROUND,
@@ -64,7 +74,6 @@ const LEVEL_EVENTS: LevelEvent[] = [
 const QUEST_CRYSTAL_SCRIPT = questScripts.quest_crystal_corruption;
 
 export const QUEST_CRYSTAL_OBJECTIVE_HOLD_OUT = 'hold_out';
-export const QUEST_CRYSTAL_OBJECTIVE_ELIMINATE = 'eliminate';
 
 const BATTLE_OBJECTIVES: BattleObjectiveDef[] = [
     {
@@ -73,14 +82,46 @@ const BATTLE_OBJECTIVES: BattleObjectiveDef[] = [
         label: QUEST_CRYSTAL_SCRIPT.objectives.hold_out,
         progress: { type: 'specialTilesActive', defId: 'Crystal', total: QUEST_CRYSTAL_COUNT },
         toComplete: { type: 'specialTilesActiveAtLeast', defId: 'Crystal', count: QUEST_CRYSTAL_COUNT },
-        onComplete: [{ type: 'revealObjective', id: QUEST_CRYSTAL_OBJECTIVE_ELIMINATE }],
+    },
+];
+
+/** Each purified crystal's wave of light reaches this far (px) ... */
+export const QUEST_CRYSTAL_FINALE_WAVE_RADIUS = 10 * CELL_SIZE;
+/** ... over this many seconds. */
+export const QUEST_CRYSTAL_FINALE_WAVE_SECONDS = 0.8;
+/** The mission ends this long after the last crystal purifies. */
+export const QUEST_CRYSTAL_FINALE_SECONDS = 1;
+
+export const QUEST_CRYSTAL_FINALE_TRIGGER = 'crystals_purified_finale';
+
+/**
+ * Finale: once every crystal is pure, the heroes enter a cutscene (no damage, no orders), each
+ * crystal releases a wave of light that destroys the dark creatures it reaches, and a second later
+ * the mission ends in victory.
+ */
+const TRIGGERS: TriggerDef[] = [
+    {
+        id: QUEST_CRYSTAL_FINALE_TRIGGER,
+        events: [{ type: 'everyTick' }],
+        conditions: [{ type: 'objectiveCompleted', objectiveId: QUEST_CRYSTAL_OBJECTIVE_HOLD_OUT }],
+        actions: [
+            { type: 'addUnitTag', units: { owner: 'anyPlayer' }, tag: UnitTag.Cutscene },
+            {
+                type: 'lightWave',
+                fromSpecialTiles: 'Crystal',
+                radiusPx: QUEST_CRYSTAL_FINALE_WAVE_RADIUS,
+                durationSeconds: QUEST_CRYSTAL_FINALE_WAVE_SECONDS,
+                destroysDarkCreatures: true,
+            },
+        ],
     },
     {
-        id: QUEST_CRYSTAL_OBJECTIVE_ELIMINATE,
-        objectiveType: ObjectiveType.EliminateAll,
-        label: QUEST_CRYSTAL_SCRIPT.objectives.eliminate,
-        requiresCompletedId: QUEST_CRYSTAL_OBJECTIVE_HOLD_OUT,
-        toComplete: { type: 'eliminateAllEnemies' },
+        id: 'crystals_purified_victory',
+        events: [{ type: 'everyTick' }],
+        conditions: [
+            { type: 'triggerFired', triggerId: QUEST_CRYSTAL_FINALE_TRIGGER, afterSeconds: QUEST_CRYSTAL_FINALE_SECONDS },
+        ],
+        actions: [{ type: 'victory' }],
     },
 ];
 
@@ -95,6 +136,7 @@ export class QuestCrystalCorruptionMission extends CrystalCorruptionMission {
     override specialTiles = SPECIAL_TILES;
     override levelEvents = LEVEL_EVENTS;
     override battleObjectives = BATTLE_OBJECTIVES;
+    override triggers = TRIGGERS;
     /** The purified crystals light the cave but do not burn the dark creatures. */
     override worldModifiers = [gentleDayLightModifier()];
     override preMissionStory = QUEST_CRYSTAL_SCRIPT.preMissionStory;

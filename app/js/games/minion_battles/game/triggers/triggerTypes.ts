@@ -69,7 +69,11 @@ export type TriggerCondition =
     | { type: 'and'; conditions: TriggerCondition[] }
     | { type: 'or'; conditions: TriggerCondition[] }
     | { type: 'not'; condition: TriggerCondition }
-    | { type: 'triggerFired'; triggerId: string }
+    /**
+     * The trigger has fired. With `afterSeconds`, only once that much battle time has passed since it
+     * first fired (chains timed beats, e.g. end the mission 1s after a finale starts).
+     */
+    | { type: 'triggerFired'; triggerId: string; afterSeconds?: number }
     /** A battle variable (`game/battleVariables.ts`) has reached `value` (unset variables read 0). */
     | { type: 'battleVariableAtLeast'; variable: string; value: number };
 
@@ -89,11 +93,32 @@ export interface TriggerActionSpawnWave {
     nearTriggeringUnit?: { radiusTiles: number };
 }
 
+/**
+ * Release a wave of light from every standing special tile of `fromSpecialTiles`. Each wave front
+ * grows linearly from 0 to `radiusPx` over `durationSeconds` of battle time (the `LightWave` effect
+ * draws the same front), and with `destroysDarkCreatures` every dark creature it reaches dies.
+ * Wave progress is serialized with the trigger state.
+ */
+export interface TriggerActionLightWave {
+    type: 'lightWave';
+    fromSpecialTiles: string;
+    radiusPx: number;
+    durationSeconds: number;
+    destroysDarkCreatures?: boolean;
+    /** Wave colour (default pale crystal light). */
+    color?: number;
+}
+
 export type TriggerAction =
     | TriggerActionSpawnWave
+    | TriggerActionLightWave
     | { type: 'message'; text: string; npcId?: string }
     | { type: 'revealObjectives'; objectiveIds: string[] }
-    | { type: 'setTriggerEnabled'; triggerId: string; enabled: boolean };
+    | { type: 'setTriggerEnabled'; triggerId: string; enabled: boolean }
+    /** Add `tag` to every living unit matching `units` (e.g. `UnitTag.Cutscene` on the heroes for a finale). */
+    | { type: 'addUnitTag'; units?: TriggerUnitFilter; tag: UnitTag }
+    /** End the battle in victory now, recording `missionResult` (default 'victory'). */
+    | { type: 'victory'; missionResult?: string };
 
 // ---- Trigger --------------------------------------------------------------
 

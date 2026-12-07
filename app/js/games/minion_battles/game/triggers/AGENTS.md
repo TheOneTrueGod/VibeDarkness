@@ -22,6 +22,9 @@ Mission triggers in the Warcraft III style: a mission lists `TriggerDef`s (plain
 
 - `everyTick` fires once per tick with no triggering unit; with conditions such as `battleVariableAtLeast` (a battle variable has reached a value) and the default `fireOnce`, the trigger fires the first tick they hold. Level events then gate on it with `afterTrigger`.
 
+- `triggerFired` takes an optional `afterSeconds`: true only once that much battle time has passed since the trigger first fired (`firedAt`, serialized). Chain timed beats with it.
+- Finale building blocks: `addUnitTag` (e.g. `UnitTag.Cutscene` on the heroes: no HP loss of any kind, never owes orders), `lightWave` (a `LightWave` effect per standing special tile of a def; with `destroysDarkCreatures` its front kills each dark creature it reaches; waves in flight are serialized), and `victory`. Quest: Crystal Corruption's finale uses all three.
+
 ## Adding to the system
 
 - **Event:** add a member to `TriggerEvent` and a `case` in `TriggerManager.collectEventFirings`. Any per-event memory goes in serialized state, keyed `${triggerId}#${eventIndex}`.

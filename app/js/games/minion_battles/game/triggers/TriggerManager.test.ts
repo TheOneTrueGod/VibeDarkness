@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import type { Unit } from '../units/Unit';
 import { TriggerManager, type TriggerActionHost } from './TriggerManager';
+import { UnitTag } from '../units/unitTag';
 import type { MissionConditionContext } from './missionConditions';
 import type { TriggerDef } from './triggerTypes';
 
@@ -41,12 +42,17 @@ function setup(triggers: TriggerDef[], units: FakeUnit[]) {
         units: units.map(asUnit),
         terrainManager: null,
         roundNumber: 1,
+        gameTime: 0,
+        specialTiles: [] as { defId: string; col: number; row: number; hp: number }[],
         isObjectiveCompleted: () => false,
-    } as unknown as MissionConditionContext;
+    } as unknown as MissionConditionContext & { gameTime: number; specialTiles: { defId: string; col: number; row: number; hp: number }[] };
     const host: TriggerActionHost = {
         spawnWave: vi.fn(),
         emitMessage: vi.fn(),
         revealObjectives: vi.fn(),
+        addEffect: vi.fn(),
+        killUnit: vi.fn((unit: Unit) => { (unit as unknown as FakeUnit).hp = 0; }),
+        declareVictory: vi.fn(),
     };
     const manager = new TriggerManager(ctx);
     manager.registerTriggers(triggers);
@@ -195,6 +201,88 @@ describe('TriggerManager', () => {
             const { manager, host } = setup([gated()], []);
             manager.process(host);
             expect(manager.hasFired('growth_2')).toBe(false);
+        });
+    });
+
+    describe('finale actions', () => {
+        const everyTick = { type: 'everyTick' } as const;
+
+        it('addUnitTag tags only living matching units, once', () => {
+            const hero = fakeUnit('hero', 1, 1);
+            const wolf = fakeUnit('wolf', 2, 2, 'ai');
+            const { manager, host } = setup(
+                [{ id: 'cut', events: [everyTick], actions: [{ type: 'addUnitTag', units: { owner: 'anyPlayer' }, tag: UnitTag.Cutscene }] }],
+                [hero, wolf],
+            );
+            manager.process(host);
+            manager.process(host);
+            expect(hero.tags).toEqual([UnitTag.Cutscene]);
+            expect(wolf.tags).toEqual([]);
+        });
+
+        it('triggerFired.afterSeconds waits that long after the first firing, and survives a checkpoint', () => {
+            const { manager, host, ctx } = setup(
+                [
+                    { id: 'start', events: [everyTick], actions: [] },
+                    {
+                        id: 'end',
+                        events: [everyTick],
+                        conditions: [{ type: 'triggerFired', triggerId: 'start', afterSeconds: 1 }],
+                        actions: [{ type: 'victory', missionResult: 'done' }],
+                    },
+                ],
+                [],
+            );
+            ctx.gameTime = 5;
+            manager.process(host);
+            ctx.gameTime = 5.9;
+            manager.process(host);
+            expect(host.declareVictory).not.toHaveBeenCalled();
+
+            const restored = new TriggerManager(ctx);
+            restored.setTriggers([
+                { id: 'start', events: [everyTick], actions: [] },
+                {
+                    id: 'end',
+                    events: [everyTick],
+                    conditions: [{ type: 'triggerFired', triggerId: 'start', afterSeconds: 1 }],
+                    actions: [{ type: 'victory', missionResult: 'done' }],
+                },
+            ]);
+            restored.restoreFromJSON(JSON.parse(JSON.stringify(manager.toJSON())));
+            ctx.gameTime = 6;
+            restored.process(host);
+            expect(host.declareVictory).toHaveBeenCalledWith('done');
+        });
+
+        it('lightWave shows an effect per tile and kills dark creatures as its front reaches them', () => {
+            const near = fakeUnit('near', 3, 0, 'ai'); // 3 tiles from the crystal
+            const far = fakeUnit('far', 9, 0, 'ai'); // 9 tiles
+            const hero = fakeUnit('hero', 4, 0);
+            const { manager, host, ctx } = setup(
+                [{
+                    id: 'wave',
+                    events: [everyTick],
+                    actions: [{ type: 'lightWave', fromSpecialTiles: 'Crystal', radiusPx: 6 * CELL_SIZE, durationSeconds: 1, destroysDarkCreatures: true }],
+                }],
+                [near, far, hero],
+            );
+            ctx.specialTiles.push({ defId: 'Crystal', col: 0, row: 0, hp: 1 }, { defId: 'DarkCrystal', col: 20, row: 0, hp: 1 });
+
+            manager.process(host);
+            expect(host.addEffect).toHaveBeenCalledTimes(1);
+            expect(near.hp).toBe(10);
+
+            ctx.gameTime = 0.5; // front at 3 tiles
+            manager.process(host);
+            expect(near.hp).toBe(0);
+            expect(far.hp).toBe(10);
+            expect(hero.hp).toBe(10);
+
+            ctx.gameTime = 1; // front stops at 6 tiles: the far wolf is out of reach
+            manager.process(host);
+            expect(far.hp).toBe(10);
+            expect(manager.toJSON().lightWaves).toBeUndefined();
         });
     });
 });

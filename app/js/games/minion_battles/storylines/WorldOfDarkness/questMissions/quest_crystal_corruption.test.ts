@@ -3,17 +3,28 @@ import {
     QUEST_CRYSTAL_CORRUPTION,
     QUEST_CRYSTAL_COUNT,
     QUEST_CRYSTAL_FIRST_PURIFY_ROUND,
-    QUEST_CRYSTAL_OBJECTIVE_ELIMINATE,
+    QUEST_CRYSTAL_LAST_HOLD_OUT_ROUND,
+    QUEST_CRYSTAL_LAST_SPAWN_ROUND,
+    QUEST_CRYSTAL_FINALE_SECONDS,
+    QUEST_CRYSTAL_FINALE_WAVE_RADIUS,
+    QUEST_CRYSTAL_FINALE_WAVE_SECONDS,
     QUEST_CRYSTAL_OBJECTIVE_HOLD_OUT,
     QUEST_CRYSTAL_PURIFY_ORDER,
 } from './quest_crystal_corruption';
-import { CRYSTAL_CORRUPTION, CRYSTAL_CORRUPTION_CAVE_COL } from '../missions/004b_crystal_corruption';
+import {
+    CRYSTAL_CORRUPTION,
+    CRYSTAL_CORRUPTION_CAVE_COL,
+    CRYSTAL_CORRUPTION_LAST_SPAWN_ROUND,
+} from '../missions/004b_crystal_corruption';
 import { CRYSTAL_POINTS } from '../MapSegments/50_50_crystal_cave';
-import type { LevelEventConvertSpecialTile } from '../../types';
+import type { LevelEventContinuousSpawn, LevelEventConvertSpecialTile } from '../../types';
 import { GameEngine } from '../../../game/GameEngine';
 import { resetGameObjectIdCounter } from '../../../game/GameObject';
 import { TerrainManager } from '../../../terrain/TerrainManager';
 import { ROUND_DURATION } from '../../../game/gameConstants';
+import { CELL_SIZE } from '../../../terrain/TerrainGrid';
+import { UnitTag } from '../../../game/units/unitTag';
+import { isDarkCreatureCharacterId } from '../../../game/units/unit_defs/unitDef';
 import { registerWorldOfDarknessSegments } from '../registerSegments';
 import '../../../abilities/AbilityRegistry';
 
@@ -67,6 +78,21 @@ describe('QuestCrystalCorruptionMission', () => {
         expect(CRYSTAL_CORRUPTION.worldModifiers ?? []).toHaveLength(0);
     });
 
+    it('stops spawning enemies just before the last hold-out round; the side mission keeps its spawns', () => {
+        const spawnEnds = (events: typeof CRYSTAL_CORRUPTION.levelEvents) =>
+            (events ?? [])
+                .filter((e): e is LevelEventContinuousSpawn => e.type === 'continuousSpawn')
+                .map((e) => e.trigger.endRound);
+        const lastPurifyRound = Math.max(...conversions(QUEST_CRYSTAL_CORRUPTION.levelEvents).map((e) => e.trigger.atRound));
+        expect(QUEST_CRYSTAL_LAST_HOLD_OUT_ROUND).toBe(lastPurifyRound - 1);
+        expect(QUEST_CRYSTAL_LAST_SPAWN_ROUND).toBe(QUEST_CRYSTAL_LAST_HOLD_OUT_ROUND - 1);
+
+        const questEnds = spawnEnds(QUEST_CRYSTAL_CORRUPTION.levelEvents);
+        expect(questEnds.length).toBeGreaterThan(0);
+        expect(questEnds.every((r) => r === QUEST_CRYSTAL_LAST_SPAWN_ROUND)).toBe(true);
+        expect(spawnEnds(CRYSTAL_CORRUPTION.levelEvents).every((r) => r === CRYSTAL_CORRUPTION_LAST_SPAWN_ROUND)).toBe(true);
+    });
+
     it('purifies from the inside out: nearest the party spawn first, farthest last', () => {
         const spawns = QUEST_CRYSTAL_CORRUPTION.playerSpawnPoints ?? [];
         const centre = {
@@ -109,8 +135,50 @@ describe('QuestCrystalCorruptionMission', () => {
             expect(engine.isObjectiveCompleted(QUEST_CRYSTAL_OBJECTIVE_HOLD_OUT)).toBe(i === QUEST_CRYSTAL_COUNT - 1);
         }
 
-        expect(engine.getBattleObjectiveRows().some((r) => r.id === QUEST_CRYSTAL_OBJECTIVE_ELIMINATE)).toBe(true);
+        expect(engine.getBattleObjectiveRows().map((r) => r.id)).toEqual([QUEST_CRYSTAL_OBJECTIVE_HOLD_OUT]);
         expect(messages).toEqual([]);
+        engine.destroy();
+    });
+
+    it('finale: heroes enter a cutscene, each crystal light wave destroys dark creatures, and the mission ends a second later', () => {
+        const { engine } = startBattle();
+        for (let r = 0; r <= QUEST_CRYSTAL_LAST_HOLD_OUT_ROUND; r++) setClock(engine, r);
+        expect(engine.isObjectiveCompleted(QUEST_CRYSTAL_OBJECTIVE_HOLD_OUT)).toBe(true);
+
+        // Park a dark creature two tiles from a crystal and one far outside every wave.
+        const darkCreatures = engine.units.filter((u) => u.isAlive() && isDarkCreatureCharacterId(u.characterId));
+        expect(darkCreatures.length).toBeGreaterThanOrEqual(2);
+        const crystal = tileAt(engine, QUEST_CRYSTAL_PURIFY_ORDER[0]!)!;
+        const [near, far] = darkCreatures;
+        near!.x = (crystal.col + 2.5) * CELL_SIZE;
+        near!.y = (crystal.row + 0.5) * CELL_SIZE;
+        far!.x = -10 * QUEST_CRYSTAL_FINALE_WAVE_RADIUS;
+        far!.y = -10 * QUEST_CRYSTAL_FINALE_WAVE_RADIUS;
+
+        const start = engine.gameTime;
+        const step = (seconds: number) => {
+            engine.gameTime = start + seconds;
+            engine.state.levelEventManager.processLevelEvents();
+        };
+        step(0.01);
+        const heroes = engine.units.filter((u) => u.isPlayerControlled());
+        expect(heroes.length).toBeGreaterThan(0);
+        for (const hero of heroes) {
+            expect(hero.tags).toContain(UnitTag.Cutscene);
+            const hp = hero.hp;
+            hero.takeDamage(50, null, engine.eventBus);
+            expect(hero.hp).toBe(hp);
+            expect(engine.state.orderMgr.shouldPauseForOrders(hero)).toBe(false);
+        }
+
+        // The finale fired at +0.01s.
+        step(0.01 + QUEST_CRYSTAL_FINALE_WAVE_SECONDS);
+        expect(near!.isAlive()).toBe(false);
+        expect(far!.isAlive()).toBe(true);
+        expect(engine.state.levelEventManager.getTerminalOutcome()).toBeNull();
+
+        step(0.01 + QUEST_CRYSTAL_FINALE_SECONDS);
+        expect(engine.state.levelEventManager.getTerminalOutcome()).toEqual({ kind: 'victory', missionResult: 'victory' });
         engine.destroy();
     });
 });

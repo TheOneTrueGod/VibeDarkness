@@ -8,10 +8,14 @@
 
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import type { Unit } from '../units/Unit';
+import { Effect } from '../effects/Effect';
+import { LIGHT_WAVE_EFFECT_TYPE } from '../effect_defs/dayLightEffects';
+import { isDarkCreatureCharacterId } from '../units/unit_defs/unitDef';
 import type { EnemySpawnDef, SpawnWaveEntry } from '../../storylines/types';
 import { evaluateTriggerCondition, type MissionConditionContext } from './missionConditions';
 import type {
     TriggerAction,
+    TriggerActionLightWave,
     TriggerActionSpawnWave,
     TriggerDef,
     TriggerEvent,
@@ -24,6 +28,27 @@ export interface TriggerActionHost {
     spawnWave(spawns: SpawnWaveEntry[], extraEnemySpawns: EnemySpawnDef[] | undefined): void;
     emitMessage(text: string, npcId?: string): void;
     revealObjectives(ids: readonly string[]): void;
+    /** Show a visual effect (render-only). */
+    addEffect(effect: Effect): void;
+    /** Kill a unit outright (no damage roll; shields and armour do not apply). */
+    killUnit(unit: Unit): void;
+    /** End the battle in victory with this mission result. */
+    declareVictory(missionResult: string): void;
+}
+
+/** A light wave in flight (from a `lightWave` action). Plain data: serialized with the trigger state. */
+export interface ActiveLightWave {
+    origins: { x: number; y: number }[];
+    startTime: number;
+    radiusPx: number;
+    durationSeconds: number;
+    destroysDarkCreatures: boolean;
+}
+
+/** Radius of a light wave's front `elapsed` seconds after release. */
+export function lightWaveFrontRadius(wave: Pick<ActiveLightWave, 'radiusPx' | 'durationSeconds'>, elapsed: number): number {
+    if (wave.durationSeconds <= 0) return wave.radiusPx;
+    return wave.radiusPx * Math.min(1, Math.max(0, elapsed / wave.durationSeconds));
 }
 
 /** One occurrence of an event, with the unit that caused it (if any). */
@@ -36,6 +61,9 @@ export interface SerializedTriggerState {
     enabledOverrides: Record<string, boolean>;
     /** `${triggerId}#${eventIndex}` -> unit ids inside that event's region at the last check. */
     insideUnitIds: Record<string, string[]>;
+    /** Battle time each trigger first fired (for `triggerFired.afterSeconds`). */
+    firedAt?: Record<string, number>;
+    lightWaves?: ActiveLightWave[];
 }
 
 export function isUnitInRegion(unit: Pick<Unit, 'x' | 'y'>, region: TriggerRegion): boolean {
@@ -73,6 +101,8 @@ export class TriggerManager {
     private fireCounts: Record<string, number> = {};
     private enabledOverrides: Record<string, boolean> = {};
     private insideUnitIds: Record<string, Set<string>> = {};
+    private firedAt: Record<string, number> = {};
+    private lightWaves: ActiveLightWave[] = [];
 
     constructor(private readonly ctx: MissionConditionContext) {}
 
@@ -82,6 +112,8 @@ export class TriggerManager {
         this.fireCounts = {};
         this.enabledOverrides = {};
         this.insideUnitIds = {};
+        this.firedAt = {};
+        this.lightWaves = [];
     }
 
     /** Checkpoint restore: set definitions, keep the restored runtime state. */
@@ -89,8 +121,16 @@ export class TriggerManager {
         this.triggers = triggers;
     }
 
-    hasFired(triggerId: string): boolean {
-        return (this.fireCounts[triggerId] ?? 0) > 0;
+    /** Whether the trigger has fired; with `afterSeconds`, at least that much battle time ago. */
+    hasFired(triggerId: string, afterSeconds?: number): boolean {
+        if ((this.fireCounts[triggerId] ?? 0) <= 0) return false;
+        if (afterSeconds === undefined) return true;
+        const at = this.firedAt[triggerId];
+        return at !== undefined && this.now() - at >= afterSeconds;
+    }
+
+    private now(): number {
+        return this.ctx.gameTime ?? 0;
     }
 
     isEnabled(trigger: TriggerDef): boolean {
@@ -106,9 +146,11 @@ export class TriggerManager {
                 if (trigger.fireOnce !== false && this.hasFired(trigger.id)) break;
                 if (!this.conditionsHold(trigger)) continue;
                 this.fireCounts[trigger.id] = (this.fireCounts[trigger.id] ?? 0) + 1;
+                this.firedAt[trigger.id] ??= this.now();
                 for (const action of trigger.actions) this.runAction(action, firing, host);
             }
         }
+        this.advanceLightWaves(host);
     }
 
     /**
@@ -145,7 +187,7 @@ export class TriggerManager {
 
     private conditionsHold(trigger: TriggerDef): boolean {
         return (trigger.conditions ?? []).every((c) =>
-            evaluateTriggerCondition(this.ctx, c, (id) => this.hasFired(id)),
+            evaluateTriggerCondition(this.ctx, c, (id, afterSeconds) => this.hasFired(id, afterSeconds)),
         );
     }
 
@@ -163,7 +205,59 @@ export class TriggerManager {
             case 'setTriggerEnabled':
                 this.enabledOverrides[action.triggerId] = action.enabled;
                 return;
+            case 'addUnitTag':
+                for (const unit of this.ctx.units) {
+                    if (!unit.isAlive() || !unitMatchesTriggerFilter(unit, action.units)) continue;
+                    if (!unit.tags.includes(action.tag)) unit.tags = [...unit.tags, action.tag];
+                }
+                return;
+            case 'lightWave':
+                this.startLightWave(action, host);
+                return;
+            case 'victory':
+                host.declareVictory(action.missionResult ?? 'victory');
+                return;
         }
+    }
+
+    private startLightWave(action: TriggerActionLightWave, host: TriggerActionHost): void {
+        const origins = (this.ctx.specialTiles ?? [])
+            .filter((t) => t.defId === action.fromSpecialTiles && t.hp > 0)
+            .map((t) => ({ x: t.col * CELL_SIZE + CELL_SIZE / 2, y: t.row * CELL_SIZE + CELL_SIZE / 2 }));
+        if (origins.length === 0) return;
+        this.lightWaves.push({
+            origins,
+            startTime: this.now(),
+            radiusPx: action.radiusPx,
+            durationSeconds: action.durationSeconds,
+            destroysDarkCreatures: action.destroysDarkCreatures === true,
+        });
+        for (const origin of origins) {
+            host.addEffect(new Effect({
+                x: origin.x,
+                y: origin.y,
+                duration: action.durationSeconds,
+                effectType: LIGHT_WAVE_EFFECT_TYPE,
+                effectData: { maxRadius: action.radiusPx, ...(action.color !== undefined ? { color: action.color } : {}) },
+            }));
+        }
+    }
+
+    /** Grow each wave's front; dark creatures it has reached die. Finished waves are dropped. */
+    private advanceLightWaves(host: TriggerActionHost): void {
+        if (this.lightWaves.length === 0) return;
+        const now = this.now();
+        for (const wave of this.lightWaves) {
+            if (!wave.destroysDarkCreatures) continue;
+            const front = lightWaveFrontRadius(wave, now - wave.startTime);
+            for (const unit of this.ctx.units) {
+                if (!unit.isAlive() || !isDarkCreatureCharacterId(unit.characterId)) continue;
+                const reach = front + (unit.radius ?? 0);
+                const hit = wave.origins.some((o) => (unit.x - o.x) ** 2 + (unit.y - o.y) ** 2 <= reach * reach);
+                if (hit) host.killUnit(unit);
+            }
+        }
+        this.lightWaves = this.lightWaves.filter((w) => now - w.startTime < w.durationSeconds);
     }
 
     private resolveSpawns(action: TriggerActionSpawnWave, firing: TriggerFiring): SpawnWaveEntry[] {
@@ -178,6 +272,10 @@ export class TriggerManager {
             insideUnitIds: Object.fromEntries(
                 Object.entries(this.insideUnitIds).map(([k, ids]) => [k, [...ids].sort()]),
             ),
+            ...(Object.keys(this.firedAt).length > 0 ? { firedAt: { ...this.firedAt } } : {}),
+            ...(this.lightWaves.length > 0
+                ? { lightWaves: this.lightWaves.map((w) => ({ ...w, origins: w.origins.map((o) => ({ ...o })) })) }
+                : {}),
         };
     }
 
@@ -187,5 +285,7 @@ export class TriggerManager {
         this.insideUnitIds = Object.fromEntries(
             Object.entries(data?.insideUnitIds ?? {}).map(([k, ids]) => [k, new Set(ids)]),
         );
+        this.firedAt = { ...(data?.firedAt ?? {}) };
+        this.lightWaves = (data?.lightWaves ?? []).map((w) => ({ ...w, origins: w.origins.map((o) => ({ ...o })) }));
     }
 }

@@ -35,3 +35,48 @@ export const daylightSearEffectDef: IEffectDef = {
         );
     },
 };
+
+export const LIGHT_WAVE_EFFECT_TYPE = 'LightWave';
+
+/** Pale crystal light (default wave colour). */
+const LIGHT_WAVE_DEFAULT_COLOR = 0xe0f2fe;
+const LIGHT_WAVE_CORE = 0xffffff;
+
+/** `effectData` for {@link LIGHT_WAVE_EFFECT_TYPE}. */
+export interface LightWaveEffectData {
+    /** Radius (px) the wave front reaches at the end of the effect. It grows linearly with progress. */
+    maxRadius: number;
+    color?: number;
+}
+
+/**
+ * A wave of light released from a point: a bright front ring grows linearly from 0 to `maxRadius`
+ * over the effect's duration (so it lines up with a sim front moving at the same rate), trailing a
+ * soft wash that fades as it goes. Used by the `lightWave` trigger action.
+ */
+export const lightWaveEffectDef: IEffectDef = {
+    createVisual(_effect: Effect): Container {
+        return new Graphics();
+    },
+    updateVisual(visual: Container, effect: Effect): void {
+        const g = visual as Graphics;
+        g.clear();
+        const p = effect.progress;
+        const data = (effect.effectData ?? {}) as Partial<LightWaveEffectData>;
+        const maxRadius = data.maxRadius ?? 200;
+        const color = data.color ?? LIGHT_WAVE_DEFAULT_COLOR;
+        const radius = Math.max(1, p * maxRadius);
+        const fade = p > 0.8 ? Math.max(0, (1 - p) / 0.2) : 1;
+        g.circle(0, 0, radius);
+        g.fill({ color, alpha: 0.18 * (1 - p) });
+        g.circle(0, 0, radius);
+        g.stroke({ color, width: 10, alpha: 0.35 * fade });
+        g.circle(0, 0, radius);
+        g.stroke({ color: LIGHT_WAVE_CORE, width: 3, alpha: 0.9 * fade });
+        // A bright flash at the source as the wave leaves it.
+        if (p < 0.25) {
+            g.circle(0, 0, 18 * (1 - p / 0.25) + 6);
+            g.fill({ color: LIGHT_WAVE_CORE, alpha: 0.7 * (1 - p / 0.25) });
+        }
+    },
+};

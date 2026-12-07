@@ -117,31 +117,50 @@ const INITIAL_ENEMIES = [
     { ...SLIME, position: pathCell(19, 12), unitAITreeId: 'hunt' },
 ];
 
+/** Last round the side mission's spawn waves run (inclusive). */
+export const CRYSTAL_CORRUPTION_LAST_SPAWN_ROUND = 5;
+
+export interface CrystalCorruptionCombatOptions {
+    /** Last round the spawn waves run (inclusive). Default {@link CRYSTAL_CORRUPTION_LAST_SPAWN_ROUND}. */
+    lastSpawnRound?: number;
+    /** Include the round-6 "kill every enemy" victory check. Default true. */
+    victoryCheck?: boolean;
+}
+
 /** Spawn waves and the round-6 victory check, shared with the quest copy. */
-export const CRYSTAL_CORRUPTION_COMBAT_EVENTS: LevelEvent[] = [
-    // --- Periodic wolf waves every 0.5 rounds ---
-    {
-        type: 'continuousSpawn',
-        trigger: { intervalRounds: 0.5, startRound: 1, endRound: 5 },
-        spawns: [
-            { characterId: 'dark_wolf', spawnBehaviour: 'anywhere', inDarkness: true, spawnCount: 2, unitAITreeId: 'hunt' },
-            { characterId: 'swarmling', spawnBehaviour: 'anywhere', inDarkness: true, spawnCount: 2, unitAITreeId: 'hunt' },
-        ],
-    },
-    // --- Periodic slime waves every 0.5 rounds ---
-    {
-        type: 'continuousSpawn',
-        trigger: { intervalRounds: 1, startRound: 1, endRound: 5 },
-        spawns: [{ characterId: 'slime', spawnBehaviour: 'edgeOfMap', spawnCount: 1, unitAITreeId: 'hunt' }],
-    },
-    // --- Victory after round 6: eliminate all remaining enemies ---
-    {
-        type: 'victoryCheck',
-        trigger: { afterRound: 6 },
-        conditions: [{ type: 'eliminateAllEnemies' }],
-        missionResult: 'victory',
-    },
-];
+export function crystalCorruptionCombatEvents(options: CrystalCorruptionCombatOptions = {}): LevelEvent[] {
+    const { lastSpawnRound = CRYSTAL_CORRUPTION_LAST_SPAWN_ROUND, victoryCheck = true } = options;
+    const events: LevelEvent[] = [
+        // --- Periodic wolf waves every 0.5 rounds ---
+        {
+            type: 'continuousSpawn',
+            trigger: { intervalRounds: 0.5, startRound: 1, endRound: lastSpawnRound },
+            spawns: [
+                { characterId: 'dark_wolf', spawnBehaviour: 'anywhere', inDarkness: true, spawnCount: 2, unitAITreeId: 'hunt' },
+                { characterId: 'swarmling', spawnBehaviour: 'anywhere', inDarkness: true, spawnCount: 2, unitAITreeId: 'hunt' },
+            ],
+        },
+        // --- Periodic slime waves every 0.5 rounds ---
+        {
+            type: 'continuousSpawn',
+            trigger: { intervalRounds: 1, startRound: 1, endRound: lastSpawnRound },
+            spawns: [{ characterId: 'slime', spawnBehaviour: 'edgeOfMap', spawnCount: 1, unitAITreeId: 'hunt' }],
+        },
+    ];
+    if (victoryCheck) {
+        // --- Victory after round 6: eliminate all remaining enemies ---
+        events.push({
+            type: 'victoryCheck',
+            trigger: { afterRound: 6 },
+            conditions: [{ type: 'eliminateAllEnemies' }],
+            missionResult: 'victory',
+        });
+    }
+    return events;
+}
+
+/** The side mission's combat events (spawns through round 5). */
+export const CRYSTAL_CORRUPTION_COMBAT_EVENTS: LevelEvent[] = crystalCorruptionCombatEvents();
 
 const LEVEL_EVENTS: LevelEvent[] = [
     ...CRYSTAL_CORRUPTION_COMBAT_EVENTS,

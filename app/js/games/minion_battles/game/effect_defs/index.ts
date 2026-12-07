@@ -53,7 +53,12 @@ import {
 import { damageNumberEffectDef, floatingTextEffectDef, resistedDamageNumberEffectDef } from './textEffects';
 import { corruptionOrbEffectDef, torchProjectileEffectDef } from './corruptionEffects';
 import { lanterniteConstParticleEffectDef, auraPulseEffectDef } from './lanterniteEffects';
-import { daylightSearEffectDef, DAYLIGHT_SEAR_EFFECT_TYPE } from './dayLightEffects';
+import {
+    daylightSearEffectDef,
+    DAYLIGHT_SEAR_EFFECT_TYPE,
+    lightWaveEffectDef,
+    LIGHT_WAVE_EFFECT_TYPE,
+} from './dayLightEffects';
 import { darknessRuptureEffectDef, DARKNESS_RUPTURE_EFFECT_TYPE } from './darknessRuptureEffects';
 import { brambleExplosionEffectDef } from './brambleEffects';
 import { spriteEffectDef } from './spriteEffectDefs';
@@ -157,6 +162,7 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     LanterniteConstParticle: lanterniteConstParticleEffectDef,
     AuraPulse: auraPulseEffectDef,
     [DAYLIGHT_SEAR_EFFECT_TYPE]: daylightSearEffectDef,
+    [LIGHT_WAVE_EFFECT_TYPE]: lightWaveEffectDef,
     [DARKNESS_RUPTURE_EFFECT_TYPE]: darknessRuptureEffectDef,
     BrambleExplosion: brambleExplosionEffectDef,
     SpriteEffect: spriteEffectDef,

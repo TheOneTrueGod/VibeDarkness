@@ -14,6 +14,7 @@ import type {
     ResolvedTarget,
 } from '../types';
 import type { Unit } from '../units/Unit';
+import { isInCutscene } from '../units/unitTag';
 import { getAbility } from '../../abilities/AbilityRegistry';
 import { getSelectTargetDefsFromTimings } from '../../abilities/targeting';
 import { refundAbilityCost } from '../../abilities/Ability';
@@ -118,6 +119,8 @@ export class OrderManager {
         if (!unit.isPlayerControlled() || !unit.canAct() || !unit.isAlive()) return false;
         // A frozen unit (tempo 0) cannot act, so it never owes an order (see game/time/AGENTS.md).
         if (unit.localFrozen) return false;
+        // A unit in a cutscene is not under player control, so the battle plays on without it.
+        if (isInCutscene(unit)) return false;
         // Use "any" semantics: if something is queued (even a draft), don't pause again.
         return !this.hasAnyPendingOrderForUnit(unit.id);
     }

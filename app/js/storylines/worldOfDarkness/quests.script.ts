@@ -178,7 +178,6 @@ export const questScripts = {
         description: 'The cave crystals have turned dark. Hold the cave while they recover, one by one.',
         objectives: {
             hold_out: 'Hold out while the crystals purify',
-            eliminate: 'Kill the remaining enemies',
         },
         preMissionStory: {
             phrases: [
