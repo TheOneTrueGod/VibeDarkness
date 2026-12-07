@@ -1,8 +1,9 @@
 /**
  * Collapse (0905) — single-click cone gather.
  *
- * Windup shows a violet cone that tightens inward. On release the enemies nearest the cursor inside the
- * cone (up to COLLAPSE_MAX_TARGETS) are pulled into an arc in front of the caster, take flat damage and
+ * Windup shows a violet cone that tightens inward. The cone faces the clicked point (never swings toward a
+ * locked unit). On release the units locked on at the click that are still inside the cone come first, then
+ * the enemies nearest the cursor inside the cone fill the rest (up to COLLAPSE_MAX_TARGETS); all are pulled into an arc in front of the caster, take flat damage and
  * are briefly Staggered. The cast ends COLLAPSE_FOLLOW_UP_OVERLAP before the pulled enemies land.
  *
  * Research: `damageFlat` adds damage, `maxTargetsFlat` pulls more enemies, and `rangeMult` lengthens the cone
@@ -20,7 +21,7 @@ import { buildComboToTagCancelDef, castHitAtLeast, recordCastHits } from '../../
 import { computeArcLandingSlots, selectNearestToPointInCone } from '../../../abilities/gatherHelpers';
 import { drawConeSlice } from '../../../abilities/previewHelpers';
 import { getDirectionFromTo } from '../../../abilities/targetHelpers';
-import { resolveTargetToPoint } from '../../../abilities/targeting';
+import { resolveSelectStepAim, selectStepLockOnUnitIds } from '../../../abilities/targeting';
 import { getAbilityModifier, resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import { getMaxTargets } from '../../../abilities/abilityModifierScales';
 import type { AbilityModifier } from '../../../../../researchTrees/types';
@@ -240,10 +241,16 @@ function spawnArrivalEffects(engine: EngineContext, slot: { x: number; y: number
 }
 
 /**
- * Select the enemies nearest the cursor in the cone, pull each into its arc slot, damage and stagger.
- * Slot spacing uses the largest selected target's radius so differently sized units do not overlap.
+ * Select the committed lock-ons still in the cone, then the enemies nearest the cursor, pull each into its
+ * arc slot, damage and stagger. Slot spacing uses the largest selected target's radius so differently sized units do not overlap.
  */
-function releaseCollapse(engine: EngineContext, caster: Unit, aim: { x: number; y: number }, abilityId: string): void {
+function releaseCollapse(
+    engine: EngineContext,
+    caster: Unit,
+    aim: { x: number; y: number },
+    lockedUnitIds: readonly string[],
+    abilityId: string,
+): void {
     let pulled = 0;
     const length = collapseConeLength(caster);
     const damage = COLLAPSE_DAMAGE + (caster.abilityModifiers?.[abilityId]?.damageFlat ?? 0);
@@ -258,6 +265,7 @@ function releaseCollapse(engine: EngineContext, caster: Unit, aim: { x: number; 
         widthDeg: COLLAPSE_CONE_WIDTH_DEG,
         minRadius: collapseConeInnerRadius(caster),
         maxTargets: collapseMaxTargets(caster),
+        priorityUnitIds: lockedUnitIds,
         gameTime: engine.gameTime,
     });
     if (targets.length === 0) return;
@@ -350,9 +358,10 @@ export const CollapseAbility = defineAbility({
             },
             behaviour: CastBehaviours.Instant((ctx) => {
                 const eng = ctx.engine as EngineContext;
-                const aim = resolveTargetToPoint(ctx.target, eng);
+                // Face the clicked point; the click's lock-ons are hit first if they are still in the cone.
+                const aim = resolveSelectStepAim(ctx.target, ctx.allTargets, eng);
                 if (!aim) return;
-                releaseCollapse(eng, ctx.caster, aim, ctx.abilityId);
+                releaseCollapse(eng, ctx.caster, aim, selectStepLockOnUnitIds(ctx.target), ctx.abilityId);
             }),
         },
         {
@@ -410,8 +419,10 @@ export const CollapseAbility = defineAbility({
         const elapsed = getCastElapsedAt(activeAbility, gameTime);
         if (elapsed >= RELEASE_START) return;
         const target = activeAbility.targets[0];
-        if (!target || target.type !== 'pixel' || !target.position) return;
-        const { dirX, dirY } = getDirectionFromTo(caster.x, caster.y, target.position.x, target.position.y);
+        // Clicked aim only: the telegraph never follows a locked unit.
+        const aim = target ? resolveSelectStepAim(target, activeAbility.targets, { getUnit: () => null }) : null;
+        if (!aim) return;
+        const { dirX, dirY } = getDirectionFromTo(caster.x, caster.y, aim.x, aim.y);
         const t = Math.max(0, Math.min(1, elapsed / RELEASE_START));
         const shrink = 1 - 0.55 * t;
         const length = collapseConeLength(caster);

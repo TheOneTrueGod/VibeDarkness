@@ -416,6 +416,27 @@ export function buildMeleeSelectOrderTargets(
     return [primary, ...additionalLockOns, ...companionLockOns, aimPixel];
 }
 
+/**
+ * Where a select step was aimed: its recorded click (`stepAim`), its ground pick, else the trailing aim
+ * pixel in `allTargets`, else the locked unit's live position. Use this rather than `resolveTargetToPoint`
+ * when the step's shape should face the clicked point and not swing toward its first lock-on (Collapse).
+ */
+export function resolveSelectStepAim(
+    target: ResolvedTarget,
+    allTargets: readonly ResolvedTarget[],
+    engine: { getUnit(id: string): { x: number; y: number } | undefined | null },
+): { x: number; y: number } | null {
+    if (target.stepAim) return target.stepAim;
+    if (target.type === 'pixel' && target.position) return target.position;
+    return findMeleeAimPixelInTargets(allTargets as ResolvedTarget[]) ?? resolveTargetToPoint(target, engine);
+}
+
+/** The units a select step locked onto, in commit order: its primary, then its other lock-ons (`stepLockOnUnitIds`). */
+export function selectStepLockOnUnitIds(target: ResolvedTarget): string[] {
+    if (target.type !== 'unit' || target.unitId == null) return [];
+    return [target.unitId, ...(target.stepLockOnUnitIds ?? [])];
+}
+
 /** Convert a committed `ResolvedTarget` to a world-space point, or null if unresolvable. */
 export function resolveTargetToPoint(
     target: ResolvedTarget,

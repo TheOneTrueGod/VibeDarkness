@@ -19,6 +19,7 @@ import { STAGGERED_BUFF_TYPE } from '../../../buffs/StaggeredBuff';
 import { ExposedBuff, EXPOSED_BUFF_TYPE } from '../../../buffs/ExposedBuff';
 import { GRAVITY_DEFAULT_MAX, Gravity } from '../../../resources/Gravity';
 import type { Effect } from '../../../game/effects/Effect';
+import type { ResolvedTarget } from '../../../game/types';
 import {
     COLLAPSE_ARC_SPACING,
     COLLAPSE_COMBO_COOLDOWN,
@@ -170,6 +171,64 @@ describe('CollapseAbility', () => {
             expect(u.y).toBeCloseTo(start.get(u.id)!.y, 5);
             expect(u.hp).toBe(100);
         }
+    });
+
+    /** Order targets for a click at CURSOR that locked onto `lockedIds` (select lock-on convention). */
+    function lockedOrderTargets(lockedIds: string[]): ResolvedTarget[] {
+        return [
+            {
+                type: 'unit',
+                unitId: lockedIds[0]!,
+                lockRole: 'primary',
+                stepAim: { ...CURSOR },
+                ...(lockedIds.length > 1 ? { stepLockOnUnitIds: lockedIds.slice(1) } : {}),
+            },
+            ...lockedIds.slice(1).map((unitId) => ({ type: 'unit' as const, unitId, lockRole: 'primary' as const })),
+            { type: 'pixel', position: { ...CURSOR } },
+        ];
+    }
+
+    function releaseDirection(effects: Effect[]): number | undefined {
+        const release = effects.find((e) => e.effectType === 'ConeCollapse');
+        return (release?.effectData as { direction?: number } | undefined)?.direction;
+    }
+
+    it('aims at the clicked point (not the locked unit) and pulls the locked unit first', () => {
+        const caster = makeCaster();
+        const locked = makeUnit('locked', 110, 125, 'enemy'); // in cone, 4th nearest to the cursor
+        const a = makeUnit('a', 130, SHARED_Y, 'enemy');
+        const b = makeUnit('b', 140, SHARED_Y, 'enemy');
+        const c = makeUnit('c', 120, SHARED_Y, 'enemy');
+        const units = [caster, locked, a, b, c];
+        const { engine, effects } = makeEngine(units);
+
+        executeUnitAbility(caster, CollapseAbility, lockedOrderTargets(['locked']), engine);
+        advance(units, engine, AFTER_LANDING, [caster]);
+
+        expect(releaseDirection(effects)).toBeCloseTo(0, 5);
+        expect(locked.hp).toBe(100 - COLLAPSE_DAMAGE);
+        expect(a.hp).toBe(100 - COLLAPSE_DAMAGE);
+        // b and c tie on distance to the cursor; the id tie-break picks b.
+        expect(b.hp).toBe(100 - COLLAPSE_DAMAGE);
+        expect(c.hp).toBe(100);
+    });
+
+    it('ignores a locked unit that left the cone and fills from the others', () => {
+        const caster = makeCaster();
+        const locked = makeUnit('locked', 50, 170, 'enemy'); // ~90 degrees off the aim line
+        const a = makeUnit('a', 130, SHARED_Y, 'enemy');
+        const b = makeUnit('b', 140, SHARED_Y, 'enemy');
+        const units = [caster, locked, a, b];
+        const { engine, effects } = makeEngine(units);
+
+        executeUnitAbility(caster, CollapseAbility, lockedOrderTargets(['locked', 'a']), engine);
+        advance(units, engine, AFTER_LANDING, [caster]);
+
+        expect(releaseDirection(effects)).toBeCloseTo(0, 5);
+        expect(locked.hp).toBe(100);
+        expect(locked.x).toBeCloseTo(50, 5);
+        expect(a.hp).toBe(100 - COLLAPSE_DAMAGE);
+        expect(b.hp).toBe(100 - COLLAPSE_DAMAGE);
     });
 
     it('skips an enemy whose whole body sits within the inner gap of the cone', () => {
@@ -569,7 +628,7 @@ describe('CollapseAbility', () => {
 
         it('reports the longer range and the upgraded tooltip numbers', () => {
             const caster = upgradedCaster();
-            expect(CollapseAbility.getRange!(caster).maxRange).toBeCloseTo(COLLAPSE_CONE_LENGTH * 1.5, 5);
+            expect(CollapseAbility.getRange!(caster)!.maxRange).toBeCloseTo(COLLAPSE_CONE_LENGTH * 1.5, 5);
             const text = CollapseAbility.getTooltipText({ getLocalPlayerUnit: () => caster }).join(' ');
             expect(text).toContain('{5} enemies');
             expect(text).toContain('{12} damage');

@@ -8,6 +8,7 @@ import { areEnemies } from '../game/teams';
 import { circleOverlapsCone } from './coneGeometry';
 import { filterCombatHitTargets } from './combatTargetFilter';
 import { getDirectionFromTo } from './targetHelpers';
+import { priorityFillHits } from './priorityFillHits';
 
 export interface SelectNearestToPointInConeOptions {
     caster: Pick<Unit, 'x' | 'y' | 'teamId'>;
@@ -24,6 +25,11 @@ export interface SelectNearestToPointInConeOptions {
     /** Inner cut-off in px from caster centre: units nearer than this are skipped. Default 0. */
     minRadius?: number;
     maxTargets: number;
+    /**
+     * Units the player committed to (select lock-ons, in commit order). Those still in the cone take the
+     * first slots; the rest fill nearest the cursor. A committed unit outside the cone is ignored.
+     */
+    priorityUnitIds?: readonly string[];
     /** Extra predicate applied after the default enemy/alive filter. */
     filter?: (unit: Unit) => boolean;
     /** When set, units with active iFrames (and dead/inactive/spawning units) are excluded. */
@@ -32,10 +38,11 @@ export interface SelectNearestToPointInConeOptions {
 
 /**
  * Enemies whose body (collision circle) overlaps the cone, the same test TruncatedConeHitboxSpec previews
- * with, sorted by distance to `cursor` (ties broken by unit id), capped at maxTargets.
+ * with, sorted by distance to `cursor` (ties broken by unit id), capped at maxTargets. `priorityUnitIds`
+ * still in the cone go first (priority fill, as strict-hitbox lock-ons do).
  */
 export function selectNearestToPointInCone(options: SelectNearestToPointInConeOptions): Unit[] {
-    const { caster, units, aim, cursor, length, widthDeg, minRadius = 0, maxTargets, filter, gameTime } = options;
+    const { caster, units, aim, cursor, length, widthDeg, minRadius = 0, maxTargets, priorityUnitIds = [], filter, gameTime } = options;
     const { dirX, dirY } = getDirectionFromTo(caster.x, caster.y, aim.x, aim.y);
     const half = ((widthDeg / 2) * Math.PI) / 180;
     let candidates = units.filter(
@@ -46,11 +53,11 @@ export function selectNearestToPointInCone(options: SelectNearestToPointInConeOp
             (!filter || filter(u)),
     );
     if (gameTime != null) candidates = filterCombatHitTargets(candidates, gameTime);
-    return candidates
+    const byCursor = candidates
         .map((unit) => ({ unit, d: (unit.x - cursor.x) ** 2 + (unit.y - cursor.y) ** 2 }))
         .sort((a, b) => a.d - b.d || (a.unit.id < b.unit.id ? -1 : a.unit.id > b.unit.id ? 1 : 0))
-        .slice(0, Math.max(0, maxTargets))
         .map((e) => e.unit);
+    return priorityFillHits(priorityUnitIds, byCursor, maxTargets);
 }
 
 export interface ComputeArcLandingSlotsOptions {
