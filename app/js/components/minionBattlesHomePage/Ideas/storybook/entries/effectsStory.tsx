@@ -35,13 +35,20 @@ import {
     GRAVITY_LOCUS_WIDE_WIDTH_MULT,
     GRAVITY_INVERSION_AOE_RADIUS,
     GRAVITY_INVERSION_CAST_WAVE_SECONDS,
+    GRAVITY_SHIELD_DURATION_SECONDS,
+    GRAVITY_SHIELD_FLOOR,
 } from '../../../../../games/minion_battles/card_defs/09_gravity_core/gravityConstants';
 import { createConstantShield } from '../../../../../games/minion_battles/buffs/constantShield';
 import {
     buildGravityLocusFieldGeometry,
     GravityLocusFieldBuff,
 } from '../../../../../games/minion_battles/buffs/GravityLocusFieldBuff';
-import { SHIELD_BUFF_TYPE } from '../../../../../games/minion_battles/buffs/ShieldBuff';
+import { SHIELD_BUFF_TYPE, SHIELD_THEME_HUD } from '../../../../../games/minion_battles/buffs/ShieldBuff';
+import { syncBuffBadges } from '../../../../../games/minion_battles/game/GameRenderer/renderers/unitBuffBadges';
+import { getHpBarTopY, updateUnitHpBar } from '../../../../../games/minion_battles/game/units/unit_defs/unitDef';
+import { BuffIcon } from '../../../../../games/minion_battles/ui/components/buffs/BuffIcon';
+import { buffIconForeground, type BuffHudIconModel } from '../../../../../games/minion_battles/ui/components/buffs/buffHud';
+import { numberToCssHex } from '../../../../../games/minion_battles/themes/colorUtils';
 import type { Buff } from '../../../../../games/minion_battles/buffs/Buff';
 import { getBuffVisualRenderer } from '../../../../../games/minion_battles/buffs/buffVisuals';
 import { BuffRenderEmitterSystem } from '../../../../../games/minion_battles/game/effects/buffParticleAura';
@@ -375,6 +382,80 @@ function AbsorbBurstPreview({ paused }: { paused: boolean }) {
                 };
             }}
         />
+    );
+}
+
+/** A player with Gravity Shield: the map's buff badge above the health bar, refreshed as it runs out. */
+function BuffBadgePreview({ paused }: { paused: boolean }) {
+    const pausedRef = useRef(paused);
+    pausedRef.current = paused;
+    return (
+        <EffectStage
+            isPaused={() => pausedRef.current}
+            makeScene={() => {
+                const hero = makeUnit('hero', 'player', 'p1', 'player');
+                let clock = 0;
+                const freshShield = () => {
+                    const shield = createConstantShield({
+                        floor: GRAVITY_SHIELD_FLOOR,
+                        seconds: GRAVITY_SHIELD_DURATION_SECONDS,
+                        gameTime: clock,
+                        theme: 'gravity',
+                        source: { unitId: 'caster', abilityId: '0904' },
+                    });
+                    shield.appliedAtTime = clock;
+                    (hero as { buffs: Buff[] }).buffs = [shield];
+                    return shield;
+                };
+                let shield = freshShield();
+                return {
+                    hero,
+                    effects: [],
+                    tick(dt, isPaused) {
+                        if (isPaused) return;
+                        clock += dt;
+                        if (shield.isExpired(clock, 1)) shield = freshShield();
+                    },
+                    decorateHero(visual) {
+                        updateUnitHpBar(visual, hero);
+                        syncBuffBadges(visual, hero, clock, getHpBarTopY(hero));
+                    },
+                };
+            }}
+        />
+    );
+}
+
+/** The HUD icon for the same buff, for side-by-side comparison with the map badge. */
+function gravityShieldHudIcon(): BuffHudIconModel {
+    const hud = SHIELD_THEME_HUD.gravity!;
+    return {
+        key: 'hud-gravity-shield',
+        polarity: hud.polarity,
+        backgroundColor: numberToCssHex(hud.backgroundColor),
+        icon: hud.icon,
+        remainingSeconds: GRAVITY_SHIELD_DURATION_SECONDS,
+        label: hud.label,
+        description: hud.description,
+        foreground: buffIconForeground(hud.backgroundColor),
+    };
+}
+
+function BuffBadgeCard({ values }: { values: StorybookControlValues }) {
+    return (
+        <EffectCard
+            dataClassname="BuffBadgeCard"
+            title="Buff badge"
+            description={`The battle map's buff badge above a player's health bar (Gravity Shield, ${GRAVITY_SHIELD_DURATION_SECONDS}s, refreshed as it runs out): the green border drains as the countdown. The HUD icon it mirrors is on the right.`}
+        >
+            <div className="flex items-center gap-4">
+                <BuffBadgePreview paused={controlBoolean(values, 'paused')} />
+                <div className="flex flex-col items-center gap-1">
+                    <BuffIcon icon={gravityShieldHudIcon()} />
+                    <span className="text-[10px] text-gray-400">HUD</span>
+                </div>
+            </div>
+        </EffectCard>
     );
 }
 
@@ -777,6 +858,7 @@ const EFFECT_CARDS: readonly {
     { id: 'grab', Card: GrabCard },
     { id: 'sentry-alert', Card: SentryAlertCard },
     { id: 'absorb-burst', Card: AbsorbBurstCard },
+    { id: 'buff-badge', Card: BuffBadgeCard },
 ];
 
 /**

@@ -16,6 +16,7 @@
  */
 
 import { Buff, type BuffExpireContext, type BuffSerialized } from './Buff';
+import type { BuffHudDef } from './buffHudDef';
 import type { Unit } from '../game/units/Unit';
 import type { EngineContext } from '../game/EngineContext';
 import type { BuffParticleAuraDef } from '../game/effects/buffParticleAura';
@@ -44,6 +45,20 @@ export function shieldHoldThenDrain(
 
 /** Visual palette for the shield shell. Mechanics are identical across themes. */
 export type ShieldBuffTheme = 'blood' | 'gravity' | 'light' | 'command';
+
+/**
+ * HUD presentation per shield theme (the battle-map buff badge and the HUD icon). A theme without an
+ * entry stays off the HUD. The theme is serialized, so the presentation survives checkpoints.
+ */
+export const SHIELD_THEME_HUD: Partial<Record<ShieldBuffTheme, Omit<BuffHudDef, 'key'>>> = {
+    gravity: {
+        polarity: 'buff',
+        icon: 'shield',
+        backgroundColor: 0x7c3aed,
+        label: 'Gravity Shield',
+        description: 'Heavy air reduces each hit by the shield value, for a few hits or until it runs out.',
+    },
+};
 
 /**
  * Optional extras for a shield, all data (see `buffs/guardShield.ts` for the preset that uses them):
@@ -163,6 +178,19 @@ export class ShieldBuff extends Buff {
         this.remainingHp = Math.max(0, this.remainingHp - drained);
         // A per-tick drip: no feedback, or every tick would spawn a heal number.
         if (this.decayHealFraction > 0) applyHeal(unit, drained * this.decayHealFraction);
+    }
+
+    /** From {@link SHIELD_THEME_HUD}; keyed by theme and source so two casters' shields show apart. */
+    override get hudDef(): BuffHudDef | undefined {
+        const hud = SHIELD_THEME_HUD[this.theme];
+        if (!hud) return undefined;
+        return { ...hud, key: `shield:${this.theme}:${this.source?.unitId ?? ''}:${this.appliedAtTime}` };
+    }
+
+    /** A timed shield's clock is `expiresAtGameTime` (its `duration` is a placeholder). */
+    override hudTimer(gameTime: number): { remaining: number; total: number } | null {
+        if (this.expiresAtGameTime === null) return null;
+        return { remaining: this.expiresAtGameTime - gameTime, total: this.expiresAtGameTime - this.appliedAtTime };
     }
 
     /** Expired at 0 HP, once its hit limit is spent, or once past `expiresAtGameTime` when one is set. */

@@ -29,6 +29,7 @@ import { GRAVITY_GAIN_SPELL_CIRCLE } from '../gravitySpellCircle';
 import { GRAVITY_SPELL_CIRCLE_EFFECT_TYPE } from '../../../game/effect_defs/gravitySpellCircle';
 import type { Effect } from '../../../game/effects/Effect';
 import { castBoundAlpha } from '../../../game/effects/castBound';
+import { buffBadgeModels } from '../../../game/GameRenderer/renderers/unitBuffBadges';
 import { getAbilityTheme } from '../../../themes/abilityTheme';
 import { GRAVITY_VIOLET } from '../../../game/effect_defs/aoeEffects';
 import type { UnitRangeHitboxSpec } from '../../../hitboxes/UnitRangeHitboxSpec';
@@ -273,7 +274,7 @@ describe('GravityShieldAbility', () => {
         expect(ally.hp).toBe(hpAfterBreak - hitDamage);
     });
 
-    it('lasts ten seconds, then expires', () => {
+    it('lasts its duration (4 seconds), then expires', () => {
         const caster = makeCaster(GRAVITY_SHIELD_GRAVITY_COST + 5);
         const ally = makeAlly('ally');
         const engine = makeEngine([caster, ally]);
@@ -286,30 +287,50 @@ describe('GravityShieldAbility', () => {
         expect(allyShield(ally)).toBeUndefined();
     });
 
-    it('is disabled without enough gravity and castable at the medium cost', () => {
-        const broke = makeCaster(GRAVITY_SHIELD_GRAVITY_COST - 1);
-        const funded = makeCaster(GRAVITY_SHIELD_GRAVITY_COST);
+    it('is free: no Gravity cost, castable with an empty bar', () => {
+        expect(GRAVITY_SHIELD_GRAVITY_COST).toBe(0);
+        expect(GravityShieldAbility.resourceCost).toBeNull();
+        const broke = makeCaster(0);
         const ally = makeAlly('ally');
-
         expect(getAbilityDisabledReason({
             playerUnit: broke,
             ability: GravityShieldAbility,
             abilityId: CARD_ID,
             currentUses: 1,
             isMyTurn: true,
-            allUnits: [broke, funded, ally],
-            conditionalCancelContext: null,
-        })).toEqual({ reason_id: 'cannot_afford', resourceId: 'gravity' });
-
-        expect(getAbilityDisabledReason({
-            playerUnit: funded,
-            ability: GravityShieldAbility,
-            abilityId: CARD_ID,
-            currentUses: 1,
-            isMyTurn: true,
-            allUnits: [broke, funded, ally],
+            allUnits: [broke, ally],
             conditionalCancelContext: null,
         })).toBeNull();
+    });
+
+    it('shows as a "Gravity Shield" buff with a draining timer, and as a badge above player units only', () => {
+        const caster = makeCaster(0);
+        const ally = makeAlly('ally');
+        const engine = makeEngine([caster, ally]);
+        executeUnitAbility(caster, GravityShieldAbility, targetsFor(ally), engine);
+        advanceSimulation([caster, ally], engine, ACTIVE_TICK_ADVANCE);
+
+        const shield = allyShield(ally)!;
+        expect(shield.hudDef?.label).toBe('Gravity Shield');
+        const atStart = shield.hudTimer(engine.gameTime)!;
+        expect(atStart.total).toBeCloseTo(GRAVITY_SHIELD_DURATION_SECONDS, 5);
+
+        advanceSimulation([caster, ally], engine, 1);
+        const later = shield.hudTimer(engine.gameTime)!;
+        expect(later.remaining).toBeCloseTo(atStart.remaining - 1, 1);
+
+        const badges = buffBadgeModels(ally, engine.gameTime);
+        expect(badges).toHaveLength(1);
+        expect(badges[0]!.icon).toBe('shield');
+        expect(badges[0]!.fraction).toBeCloseTo(later.remaining / later.total, 5);
+
+        // An AI-owned unit with the same shield gets no badge.
+        const enemyLike = new Unit({
+            id: 'npc', x: 0, y: 0, hp: 50, maxHp: 50, speed: 100, teamId: 'player', ownerId: 'ai',
+            characterId: 'player', name: 'npc', radius: DEFAULT_UNIT_RADIUS,
+        });
+        enemyLike.addBuff(ShieldBuff.fromJSON(shield.toJSON()), engine.gameTime, engine.roundNumber, engine.eventBus);
+        expect(buffBadgeModels(enemyLike, engine.gameTime)).toEqual([]);
     });
 
     it('click-based targeting lets the caster select themselves and other allies, never enemies', () => {

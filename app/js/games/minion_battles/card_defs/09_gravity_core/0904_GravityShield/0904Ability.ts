@@ -36,7 +36,6 @@ import {
     GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND,
     GRAVITY_SHIELD_FLOOR,
     GRAVITY_SHIELD_MAX_HITS,
-    GRAVITY_SHIELD_GRAVITY_COST,
     GRAVITY_SHIELD_IMPACT_SHOCKWAVE_SCALE,
     GRAVITY_SHIELD_MAX_RANGE,
     GRAVITY_SHIELD_PREFIRE_TIME,
@@ -88,7 +87,8 @@ export const GravityShieldAbility = defineAbility({
     name: 'Gravity Shield',
     flavorText: 'You pull the air tight around them, heavy enough to turn a blade.',
     image: GRAVITY_SHIELD_IMAGE,
-    resourceCost: { resourceId: 'gravity', amount: GRAVITY_SHIELD_GRAVITY_COST },
+    // Free (GRAVITY_SHIELD_GRAVITY_COST is 0), so the card shows no Gravity cost.
+    resourceCost: null,
     rechargeTurns: 1,
     maxUses: MAX_USES,
     recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 }],

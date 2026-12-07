@@ -9,6 +9,7 @@ import type { OverlayRenderer } from './OverlayRenderer';
 import type { TeamId } from '../../teams';
 import { areEnemies } from '../../teams';
 import { hidesWorldHpBar } from '../../units/unitTag';
+import { syncBuffBadges } from './unitBuffBadges';
 import { getAbility } from '../../../abilities/AbilityRegistry';
 import { normalizeAbilityTimingsToIntervals, resolveAbilityTimingEntries, getEffectiveCastBehaviours } from '../../../abilities/abilityTimings';
 import { resolveBehaviourTimingRef } from '../../../abilities/castBehaviourTypes';
@@ -26,6 +27,7 @@ import { GRAVITY_VIOLET } from '../../effect_defs/aoeEffects';
 import {
     renderUnit,
     updateUnitHpBar,
+    getHpBarTopY,
     paintUnitBody,
     syncUnitCharacterSpriteIfNeeded,
     CHARACTER_SPRITE_SCALE,
@@ -420,6 +422,8 @@ export class UnitRenderer {
             syncPlatedLook(visual, unit, nowMs / 1000, resolvePlantAim(unit, (id) => engine.getUnit(id)));
             // Timer ring (`renderOptions.timerRing`): a thin arc outside the body draining over a status window (world time).
             syncTimerRing(visual, unit, engine.gameTime);
+            // Player units: timed buffs with a HUD presentation (e.g. Gravity Shield) above the health bar.
+            syncBuffBadges(visual, unit, engine.gameTime, getHpBarTopY(unit));
 
             // Crystal corruption bar
             let crystalCorruptBar = visual.children.find((c) => c.label === 'crystalCorruptBar') as Graphics | undefined;

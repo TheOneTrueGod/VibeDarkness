@@ -6,7 +6,7 @@
 export type BuffHudPolarity = 'buff' | 'debuff';
 
 /** Icon the HUD knows how to draw. Add a case in `BuffIcon` when a buff needs a new glyph. */
-export type BuffHudIconId = 'clock';
+export type BuffHudIconId = 'clock' | 'shield';
 
 export interface BuffHudDef {
     /** Stable key. Include a source id when the same buff type can sit on a unit more than once. */

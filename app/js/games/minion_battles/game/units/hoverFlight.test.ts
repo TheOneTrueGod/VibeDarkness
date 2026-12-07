@@ -7,6 +7,7 @@ import { TerrainManager } from '../../terrain/TerrainManager';
 import { TerrainType } from '../../terrain/TerrainType';
 import { TerrainLayerManager } from '../TerrainLayerManager';
 import { DEFAULT_UNIT_RADIUS } from './unit_defs/unitConstants';
+import { EARTH_CORE_STONE_HEALTH } from '../../card_defs/05_earth_core/earthCoreConstants';
 import { FIXED_DT } from '../gameConstants';
 import {
     beginHoverLift,
@@ -167,6 +168,35 @@ describe('hoverFlight', () => {
         launchHoverFlight(flung, { x: 1, y: 0 }, SPEED, DISTANCE);
         fly(flung, DISTANCE / SPEED, engineFor([flung, nest]));
         expect(nest.hp).toBe(100);
+    });
+
+    it('damages the wall it hits by wallImpactDamage, and leaves it alone without', () => {
+        const rockCol = 4;
+        const rockRow = Math.floor(100 / CELL_SIZE);
+        const run = (wallImpactDamage?: number) => {
+            const terrainManager = new TerrainManager(
+                TerrainGrid.createFilledTerrain(12, 6, CELL_SIZE, TerrainType.Grass),
+            );
+            terrainManager.setTerrainLayers(new TerrainLayerManager());
+            terrainManager.grid.set(rockCol, rockRow, TerrainType.Rock);
+            const flung = makeUnit('flung', 100);
+            beginHoverLift(flung, {
+                hoverHeight: HOVER_HEIGHT,
+                liftDuration: LIFT_DURATION,
+                fallDuration: FALL_DURATION,
+                collisionRadius: DEFAULT_UNIT_RADIUS,
+                collisionGrace: DEFAULT_UNIT_RADIUS,
+                source: { unitId: 'caster', abilityId: 'test_hover' },
+                casterTeamId: 'player',
+                ...(wallImpactDamage ? { wallImpactDamage } : {}),
+            });
+            launchHoverFlight(flung, { x: 1, y: 0 }, SPEED, DISTANCE);
+            const engine = engineFor([flung], terrainManager);
+            fly(flung, DISTANCE / SPEED, engine);
+            return terrainManager.getFloorTile(rockCol, rockRow)?.destructible?.health;
+        };
+        expect(run(30)).toBe(EARTH_CORE_STONE_HEALTH - 30);
+        expect(run()).toBeUndefined();
     });
 
     it('a cancelled lift falls in place', () => {

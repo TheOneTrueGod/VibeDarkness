@@ -39,11 +39,7 @@ import {
     GRAVITY_LOCUS_FIELD_DAMAGE_PER_TICK,
     GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE,
     GRAVITY_LOCUS_FIELD_DURATION,
-    GRAVITY_LOCUS_FIELD_RADIUS,
     GRAVITY_LOCUS_GRAVITY_COST,
-    GRAVITY_LOCUS_PUSH_LENGTH,
-    GRAVITY_LOCUS_PUSH_PULSE_INTERVAL,
-    GRAVITY_LOCUS_PUSH_WIDTH,
     GRAVITY_LOCUS_REPULSE_FINAL_NUDGE_MULT,
     GRAVITY_LOCUS_MAX_RANGE,
     GRAVITY_LOCUS_PREFIRE_TIME,
@@ -193,12 +189,8 @@ export const GravityLocusAbility = defineAbility({
     getTooltipText(gameState?: unknown): string[] {
         const mod = getAbilityModifier(gameState, undefined, CARD_ID);
         const duration = GRAVITY_LOCUS_FIELD_DURATION * (mod.durationMult ?? 1);
-        const lengthScale = getLengthScale(mod);
-        const widthScale = getWidthScale(mod);
         const lines = [
-            `Create a field for {${duration}}s that deals {${GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE}} damage to enemies inside it`,
-            `Pull: a circle of radius {${round1(GRAVITY_LOCUS_FIELD_RADIUS * widthScale)}} that draws enemies to its center`,
-            `Push: a {${round1(GRAVITY_LOCUS_PUSH_LENGTH * lengthScale)}} by {${round1(GRAVITY_LOCUS_PUSH_WIDTH * widthScale)}} area that pulses every {${GRAVITY_LOCUS_PUSH_PULSE_INTERVAL}}s, shoving enemies aside`,
+            `Creates a field that deals {${GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE}} damage over {${duration}} seconds while pushing enemies away, or pulling them in.`,
         ];
         if (mod.addTags?.includes('GravityRepulse')) {
             lines.push(
@@ -243,10 +235,6 @@ export const GravityLocusAbility = defineAbility({
         gr.stroke({ color: GRAVITY_VIOLET, alpha: 0.25, width: 1 });
     },
 });
-
-function round1(value: number): number {
-    return Math.round(value * 10) / 10;
-}
 
 export const GravityLocusCard: CardDef = {
     abilityId: CARD_ID,

@@ -33,7 +33,7 @@ const LUMA_B = 0.114;
 
 export type BuffHudPolarity = 'buff' | 'debuff';
 
-export type BuffHudIconId = 'clock';
+export type BuffHudIconId = 'clock' | 'shield';
 
 /** Light or dark foreground, chosen so the icon reads on {@link BuffHudIconModel.backgroundColor}. */
 export type BuffHudForeground = 'light' | 'dark';
@@ -89,9 +89,7 @@ export function buffIconForeground(color: number): BuffHudForeground {
  * Round-based buffs have no seconds reading and return null.
  */
 export function buffRemainingSeconds(buff: Buff, now: BuffHudNow): number | null {
-    if (buff.duration.unit !== 'seconds') return null;
-    const t = buff.clock === 'owner' ? now.ownerLocalTime : now.gameTime;
-    return buff.duration.value - (t - buff.appliedAtTime);
+    return buff.hudTimer(now.gameTime, now.ownerLocalTime)?.remaining ?? null;
 }
 
 function presentBuff(buff: Buff, remainingSeconds: number): BuffHudIconModel | null {

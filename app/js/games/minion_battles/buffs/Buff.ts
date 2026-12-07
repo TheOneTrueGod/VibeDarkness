@@ -121,6 +121,16 @@ export abstract class Buff {
     }
 
     /**
+     * Seconds left and the full span, for HUD timers (icon text, draining rings). Default: a seconds
+     * duration on the buff's own clock. Null when the buff has no seconds timer (rounds, permanent).
+     */
+    hudTimer(gameTime: number, ownerLocalTime?: number): { remaining: number; total: number } | null {
+        if (this.duration.unit !== 'seconds') return null;
+        const now = this.clock === 'owner' && ownerLocalTime !== undefined ? ownerLocalTime : gameTime;
+        return { remaining: this.duration.value - (now - this.appliedAtTime), total: this.duration.value };
+    }
+
+    /**
      * Optional render-time visual emission for state the buff represents (e.g. a field). Called every render frame
      * on wall time, including while the simulation is halted, so the state stays readable at a pause plane.
      * Purely visual: must not change game state or use engine RNG. Default none.

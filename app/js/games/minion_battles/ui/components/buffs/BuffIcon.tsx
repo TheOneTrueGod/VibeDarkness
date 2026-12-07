@@ -4,7 +4,7 @@
  * The only size for now is `small`.
  */
 import { useRef, useState } from 'react';
-import { Clock } from 'lucide-react';
+import { Clock, Shield } from 'lucide-react';
 import { TestIds } from '../../../../../testing/testIds';
 import { AnchoredPortalTooltip } from '../AnchoredPortalTooltip';
 import {
@@ -22,6 +22,7 @@ const SIZE_PX: Record<BuffIconSize, number> = {
 
 const ICON_BY_ID: Record<BuffHudIconId, typeof Clock> = {
     clock: Clock,
+    shield: Shield,
 };
 
 interface BuffIconProps {

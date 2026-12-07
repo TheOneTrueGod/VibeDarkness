@@ -43,6 +43,11 @@ export interface HoverFlightState {
      * Credited to `source.unitId`. Omit for flights that leave structures unharmed.
      */
     structureImpactDamage?: number;
+    /**
+     * Damage the flight itself deals to a terrain wall (rock) it slams into. Credited to
+     * `source.unitId`. Omit for flights that leave walls unharmed.
+     */
+    wallImpactDamage?: number;
 }
 
 export interface HoverFlightEngine {
@@ -98,6 +103,8 @@ export interface BeginHoverLiftParams {
     casterTeamId: TeamId;
     /** See `HoverFlightState.structureImpactDamage`. */
     structureImpactDamage?: number;
+    /** See `HoverFlightState.wallImpactDamage`. */
+    wallImpactDamage?: number;
 }
 
 /** Start the rise. Structures never leave the ground. Replaces any flight already on the unit. */
@@ -121,6 +128,7 @@ export function beginHoverLift(unit: Unit, params: BeginHoverLiftParams): boolea
         casterTeamId: params.casterTeamId,
         passedUnitIds: [],
         ...(params.structureImpactDamage ? { structureImpactDamage: params.structureImpactDamage } : {}),
+        ...(params.wallImpactDamage ? { wallImpactDamage: params.wallImpactDamage } : {}),
     };
     unit.invalidateMovementPath();
     return true;
@@ -202,6 +210,9 @@ export function hoverFlightFromJSON(raw: unknown): HoverFlightState | null {
             : [],
         ...(typeof data.structureImpactDamage === 'number' && data.structureImpactDamage > 0
             ? { structureImpactDamage: data.structureImpactDamage }
+            : {}),
+        ...(typeof data.wallImpactDamage === 'number' && data.wallImpactDamage > 0
+            ? { wallImpactDamage: data.wallImpactDamage }
             : {}),
     };
 }
@@ -314,11 +325,13 @@ export function updateHoverFlight(unit: Unit, dt: number, engine: HoverFlightEng
     state.distanceRemaining = Math.max(0, state.distanceRemaining - disp.distance);
 
     if (blocked) {
+        const wallTile = blockingTile(startX, startY, ux, uy, disp.distance);
+        damageStruckWall(wallTile, state, engine);
         finishOnSolid(unit, state, engine, {
             impact: { x: unit.x, y: unit.y },
             reflectedDir: reflectedTerrainDir(state.vx, state.vy, ux * step, uy * step),
             kind: 'terrain',
-            tile: blockingTile(startX, startY, ux, uy, disp.distance),
+            tile: wallTile,
         });
         return;
     }
@@ -340,6 +353,13 @@ function damageStruckStructure(other: Unit, state: HoverFlightState, engine: Hov
     const damage = state.structureImpactDamage ?? 0;
     if (damage <= 0 || !hasUnitTag(other, UnitTag.Structure)) return;
     other.takeDamage(damage, state.source.unitId, engine.eventBus);
+}
+
+/** Apply the flight's `wallImpactDamage` to the terrain wall that stopped it. */
+function damageStruckWall(tile: { col: number; row: number }, state: HoverFlightState, engine: HoverFlightEngine): void {
+    const damage = state.wallImpactDamage ?? 0;
+    if (damage <= 0) return;
+    engine.terrainManager?.damageRock(tile.col, tile.row, damage, state.source.unitId);
 }
 
 function finishOnSolid(

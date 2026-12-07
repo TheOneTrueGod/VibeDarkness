@@ -477,13 +477,6 @@ describe('GravityLocusAbility', () => {
             expect(behind.hp).toBe(behind.maxHp);
         });
 
-        it('shows the bigger sizes in the tooltip', () => {
-            const caster = wideCaster();
-            const text = GravityLocusAbility.getTooltipText({ getLocalPlayerUnit: () => caster }).join(' ');
-            expect(text).toContain('radius {123.8}');
-            expect(text).toContain('{330} by {247.5}');
-        });
-
         it('sits at tier 12 after Gravity Locus, beside Repulse', () => {
             const node = gravityTree.nodes.find((n) => n.id === GRAVITY_NODE_WIDE_LOCUS);
             const repulse = gravityTree.nodes.find((n) => n.id === GRAVITY_NODE_REPULSE);

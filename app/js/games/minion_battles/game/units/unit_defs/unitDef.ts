@@ -114,6 +114,11 @@ export type SpawnAnimationDef =
 
 type HpBarSize = 'large' | 'small' | 'hidden';
 
+/** Top of the unit's world health bar, in its visual's local space (the bar sits above the body). */
+export function getHpBarTopY(unit: Unit): number {
+    return getHpBarSize(unit) === 'large' ? -unit.radius - 14 : -unit.radius - 8;
+}
+
 function getHpBarSize(unit: Unit): HpBarSize {
     // Ethereal units (spirits) take no damage, so they get no bar and no name label.
     if (hidesWorldHpBar(unit) || isEtherealCharacter(unit.characterId)) return 'hidden';

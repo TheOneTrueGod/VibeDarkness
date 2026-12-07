@@ -7,6 +7,7 @@
 
 import { WINDUP_MOVEMENT_MULTIPLIERS } from '../../abilities/windupMovement';
 import { FIXED_DT } from '../../game/gameConstants';
+import { EARTH_CORE_STONE_HEALTH } from '../05_earth_core/earthCoreConstants';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { DEFAULT_UNIT_RADIUS } from '../../game/units/unit_defs/unitConstants';
 import {
@@ -113,9 +114,9 @@ export const GRAVITY_SHIELD_FLOOR = 2;
 /** Absorbs this many hits, then breaks. The last hit is still reduced. */
 export const GRAVITY_SHIELD_MAX_HITS = 5;
 /** How long the shield lasts, in world seconds, or until it has absorbed `GRAVITY_SHIELD_MAX_HITS`. */
-export const GRAVITY_SHIELD_DURATION_SECONDS = 6;
-/** Cheap peel: far below the spine abilities (Force Push 3, Gravity Locus 5); the first block refunds more than it costs. */
-export const GRAVITY_SHIELD_GRAVITY_COST = 1;
+export const GRAVITY_SHIELD_DURATION_SECONDS = 4;
+/** Free peel: Gravity Shield costs no Gravity (the first block still refunds some). */
+export const GRAVITY_SHIELD_GRAVITY_COST = 0;
 /** Gravity the caster regains the first time the shield absorbs an attack. */
 export const GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND = 4;
 export const GRAVITY_SHIELD_TARGET_LABEL = 'Ally';
@@ -174,11 +175,8 @@ export const FORCE_PUSH_FLUNG_HIT_DAMAGE = 2;
 export const FORCE_PUSH_WALL_UNIT_DAMAGE = 8;
 /** Damage to a structure the flung unit hits (it takes the wall hit too). */
 export const FORCE_PUSH_WALL_STRUCTURE_DAMAGE = FORCE_PUSH_WALL_UNIT_DAMAGE;
-/**
- * Damage to the wall itself. A fresh wall has 100 health, so two hits destroy it.
- * Kept as its own number from the damage the flung unit takes.
- */
-export const FORCE_PUSH_WALL_TERRAIN_DAMAGE = 50;
+/** Damage to the wall itself: half of a fresh wall's health, so two hits destroy it. */
+export const FORCE_PUSH_WALL_TERRAIN_DAMAGE = EARTH_CORE_STONE_HEALTH / 2;
 /** Stun applied to the flung unit when they hit a wall. */
 export const FORCE_PUSH_WALL_STUN_DURATION = 1;
 /**
@@ -246,7 +244,7 @@ export const COLLAPSE_COMBO_COOLDOWN_MOVE_MULT = 0.8;
 /** Targets the cast must pull for the "Combos to melee" cancel to be offered. */
 export const COLLAPSE_COMBO_MIN_HITS = 1;
 export const COLLAPSE_DAMAGE = 8;
-export const COLLAPSE_GRAVITY_COST = 1;
+export const COLLAPSE_GRAVITY_COST = 2;
 export const COLLAPSE_MAX_TARGETS = 3;
 export const COLLAPSE_MAX_USES = 3;
 /** Cone reach (px from the caster's centre); 143 cut by 20%. */

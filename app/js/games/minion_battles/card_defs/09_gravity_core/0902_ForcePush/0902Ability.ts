@@ -100,7 +100,7 @@ const PUNCH_IMPACT_AT = 0.35;
 
 const TOOLTIP_LINES = [
     'Fling an enemy. It deals {{ENEMY_DAMAGE}} damage to enemies it hits and takes {{FLUNG_DAMAGE}}',
-    'Walls deal {{WALL_DAMAGE}} damage and stun it. Structures it hits take {{STRUCTURE_DAMAGE}}',
+    'Takes {{WALL_DAMAGE}} damage on collision with a wall',
     `{Knockback ${FORCE_PUSH_KNOCKBACK_TIER}}`,
 ] as const;
 
@@ -108,7 +108,6 @@ const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     ENEMY_DAMAGE: { kind: 'damage', base: FORCE_PUSH_ENEMY_DAMAGE },
     FLUNG_DAMAGE: { kind: 'damage', base: FORCE_PUSH_FLUNG_HIT_DAMAGE },
     WALL_DAMAGE: { kind: 'damage', base: FORCE_PUSH_WALL_UNIT_DAMAGE },
-    STRUCTURE_DAMAGE: { kind: 'damage', base: FORCE_PUSH_WALL_STRUCTURE_DAMAGE },
 };
 
 const FORCE_PUSH_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
@@ -149,6 +148,7 @@ const liftCarry: CastBehaviour = {
             source: { unitId: ctx.caster.id, abilityId: ctx.abilityId },
             casterTeamId: ctx.caster.teamId,
             structureImpactDamage: FORCE_PUSH_WALL_STRUCTURE_DAMAGE,
+            wallImpactDamage: FORCE_PUSH_WALL_TERRAIN_DAMAGE,
         });
         if (!started) return;
         eng.interruptUnitAndRefundAbilities?.(target);
@@ -408,12 +408,6 @@ function onFlingWall(contact: HoverFlightWallContact, engine: HoverFlightEngine)
         contact.mover.takeDamage(FORCE_PUSH_WALL_UNIT_DAMAGE, source.unitId, engine.eventBus);
     }
     if (contact.kind === 'terrain') {
-        engine.terrainManager?.damageRock(
-            contact.tile.col,
-            contact.tile.row,
-            FORCE_PUSH_WALL_TERRAIN_DAMAGE,
-            source.unitId,
-        );
         engine.addEffect?.(new Effect({
             x: contact.impact.x,
             y: contact.impact.y,
