@@ -165,7 +165,7 @@ export const gravityTree: ResearchTreeDef = {
         {
             id: GRAVITY_NODE_GRAVITY_INVERSION,
             title: 'Lift',
-            description: "You learn to loosen the ground's hold on enemies, then slam them back down.",
+            description: 'Reverse gravity under their feet, then bring them crashing back down.',
             flavorText: 'For a moment, the ground forgets them.',
             order: 12,
             tier: 11,
@@ -210,7 +210,7 @@ export const gravityTree: ResearchTreeDef = {
             id: GRAVITY_NODE_COLLAPSE,
             title: 'Collapse',
             description:
-                'You learn to haul a group of enemies in front of you, ready for your next strike.',
+                'Use your mastery of gravity to pull them in, setting them up for the followup strike.',
             flavorText: 'Everything leans toward you, and then it lands.',
             order: 13,
             tier: 11,
@@ -236,7 +236,7 @@ export const gravityTree: ResearchTreeDef = {
                 'You learn to pull the air around an ally tighter still. Gravity Shield blocks more of each hit, lasts more hits, and gives back Gravity on its first 4 blocks.',
             flavorText: 'Blades sink into it like stones into mud.',
             order: 14,
-            tier: 11,
+            tier: 12,
             position: { x: 420, y: 160 },
             prereqNodeIds: [GRAVITY_NODE_CORE],
             exclusiveWithNodeIds: [],

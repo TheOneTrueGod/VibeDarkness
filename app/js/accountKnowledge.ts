@@ -40,6 +40,9 @@ export const KNOWLEDGE_RESOURCE_FOOD = 'ResourceFood';
 /** Research system: the Research trees (and their nodes) are closed to a player without it. */
 export const KNOWLEDGE_RESEARCH = 'Research';
 
+/** Friend of the Forest. Granted by clearing the "Investigate the Wildlife" quest. Reserved: nothing checks it yet. */
+export const KNOWLEDGE_FRIEND_OF_THE_FOREST = 'FriendOfTheForest';
+
 /** Forging. Reserved: nothing checks it yet. */
 export const KNOWLEDGE_FORGING = 'Forging';
 
@@ -219,6 +222,13 @@ export const ACCOUNT_KNOWLEDGE: readonly AccountKnowledgeDef[] = [
         type: 'systems',
         tier: 3,
         description: 'Unlocks research that gives abilities the Combo keyword.',
+    },
+    {
+        key: KNOWLEDGE_FRIEND_OF_THE_FOREST,
+        label: 'Friend of the Forest',
+        type: 'other',
+        tier: 2,
+        description: 'Granted by clearing Investigate the Wildlife: the forest creatures know you. Nothing checks it yet.',
     },
     {
         key: KNOWLEDGE_COMPLETED_CHAPTER_1,

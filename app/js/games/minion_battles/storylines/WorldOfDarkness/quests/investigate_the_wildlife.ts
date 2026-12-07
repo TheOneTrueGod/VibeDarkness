@@ -5,6 +5,7 @@
 
 import type { QuestDef } from '../../questTypes';
 import { STORY_BACKGROUNDS } from '../../../assets/story';
+import { KNOWLEDGE_FRIEND_OF_THE_FOREST } from '../../../../../accountKnowledge';
 import {
     FOUND_BERRIES_LOCATION_CARD_ID,
     INVESTIGATE_THE_WILDLIFE_COMPLETION_ATTUNEMENT,
@@ -51,5 +52,6 @@ export const INVESTIGATE_THE_WILDLIFE: QuestDef = {
         },
         // Grants Found Berries location card.
         locationCardIds: [FOUND_BERRIES_LOCATION_CARD_ID],
+        knowledgeKeys: [KNOWLEDGE_FRIEND_OF_THE_FOREST],
     },
 };

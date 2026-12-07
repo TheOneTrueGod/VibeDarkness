@@ -70,6 +70,7 @@ describe('locationCards.questFlow — grant and deck building', () => {
 
         const completed = completeQuestRun(run, INVESTIGATE_THE_WILDLIFE);
         expect(completed.campaignRewardsToApply.locationCardIds).toEqual([1]);
+        expect(completed.campaignRewardsToApply.knowledgeKeys).toContain('FriendOfTheForest');
 
         // Grant to deck
         const deck = addLocationCardsToDeck(undefined, [1], () => 'i1');
