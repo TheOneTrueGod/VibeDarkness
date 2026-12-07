@@ -11,6 +11,7 @@ const TERRAIN_TYPES: TerrainType[] = [
     TerrainType.Dirt,
     TerrainType.Grass,
     TerrainType.ThickGrass,
+    TerrainType.Flowers,
     TerrainType.Rock,
     TerrainType.Brick,
     TerrainType.Gravel,

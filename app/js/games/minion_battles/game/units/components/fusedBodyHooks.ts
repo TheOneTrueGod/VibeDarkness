@@ -14,6 +14,7 @@
 
 import type { Unit } from '../Unit';
 import { canHit } from '../../hitRule';
+import { applyTerrainGrow } from '../../../terrain/terrainGrowth';
 import { applyVisualEffectDefs } from '../../effects/applyVisualEffectDefs';
 import type { UnitComponentContext, UnitComponentHooks } from './unitComponentHooks';
 import {
@@ -61,6 +62,10 @@ registerFusedBodyEffect(FUSED_BODY_EFFECT_AREA_DAMAGE, (unit, ctx, spec, options
 function fireEffect(unit: Unit, ctx: UnitComponentContext, spec: FusedBodyEffectSpec, options: FusedBodyOptions): void {
     if (spec.visuals?.length) applyVisualEffectDefs([...spec.visuals], unit, ctx.engine);
     EFFECTS.get(spec.effectId)?.(unit, ctx, spec, options);
+    applyTerrainGrow(ctx.engine.terrainManager, spec.grow, unit.x, unit.y, options.radiusPx, {
+        sourceUnitId: unit.id,
+        seed: ctx.engine.gameTick,
+    });
 }
 
 function resolve(unit: Unit, ctx: UnitComponentContext, options: FusedBodyOptions, outcome: FusedBodyOutcome): void {

@@ -25,6 +25,7 @@
  */
 
 import type { VisualEffectDef } from '../../effects/visualEffectDef';
+import type { TerrainGrowSpec } from '../../../terrain/terrainGrowth';
 import type { HitRule } from '../../hitRule';
 import type { Unit } from '../Unit';
 import { defineUnitComponent, findComponentState, getComponentOptions } from './unitComponent';
@@ -45,6 +46,8 @@ export interface FusedBodyEffectSpec {
     hitRule?: HitRule;
     /** Render-only visuals played at the body when the effect fires. */
     visuals?: readonly VisualEffectDef[];
+    /** Ground the effect grows along the `growsInto` chain, whatever its `effectId` (own area: `radiusPx`). */
+    grow?: TerrainGrowSpec;
 }
 
 export interface FusedBodyOptions {

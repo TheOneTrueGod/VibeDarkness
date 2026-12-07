@@ -20,6 +20,7 @@
  * The renderer reads `getBurrowVisual` (stage, progress, trail line) to draw the ground mask and the trail.
  */
 
+import { applyTerrainGrow } from '../../../terrain/terrainGrowth';
 import type { EngineContext } from '../../EngineContext';
 import type { Unit } from '../Unit';
 import { areEnemies } from '../../teams';
@@ -423,6 +424,10 @@ function landEruption(unit: Unit, b: ActiveBurrow, def: BurrowTransitionDef, eng
         new Effect({ x: unit.x, y: unit.y, duration: 0.6, effectType: 'Pulse', effectData: { colors: [0xe9d5ff] } }),
     );
     if (eruption.rockShower) throwRockShower(engine, unit.x, unit.y, radius, eruption.rockShower.count);
+    applyTerrainGrow(engine.terrainManager, eruption.grow, unit.x, unit.y, radius, {
+        sourceUnitId: unit.id,
+        seed: engine.gameTick,
+    });
 }
 
 /**

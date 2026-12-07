@@ -23,6 +23,8 @@ export const SEGMENT_PREVIEW_PRIORITY: Record<TerrainType, number> = {
     [TerrainType.Tangle]: 1,
     [TerrainType.Impassable]: 2,
     [TerrainType.ThickGrass]: 1,
+    // Same as Thick Grass: Flowers is a Thick Grass variant.
+    [TerrainType.Flowers]: 1,
     [TerrainType.Grass]: 0,
 };
 

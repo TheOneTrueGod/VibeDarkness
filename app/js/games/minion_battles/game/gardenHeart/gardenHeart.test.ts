@@ -113,6 +113,7 @@ import { getBurrowVisual } from '../units/components/phaseBurrow';
 import { UnitTag, hasUnitTag, isCcImmune } from '../units/unitTag';
 import { isBurrowEmerging } from '../units/components/burrowEmergeHooks';
 import { peekRoundHopState } from '../units/components/roundHop';
+import { spawnFusedBody } from '../units/components/fusedBodySpawn';
 
 import { ellipseOrbitPoint } from '../geometry/ellipseOrbit';
 import { gardenOrbitClockwiseTiles } from '../../card_defs/16_enemy_garden_heart/gardenHeartRegistrations';
@@ -1390,5 +1391,77 @@ describe('Wild garden attacks', () => {
         const plant = addEnemy(ENEMY_GLOAM_LILY, centre(8), centre(8));
         expect(unitIsHurtByThorns(thorns, wolf)).toBe(true);
         expect(unitIsHurtByThorns(thorns, plant)).toBe(false);
+    });
+});
+
+describe('garden growth: the fight turns the ground to flowers', () => {
+    /** Tiles whose effective terrain differs from Grass (the test grid's fill). */
+    const grownCells = (): Array<{ col: number; row: number; type: TerrainType }> => {
+        const out: Array<{ col: number; row: number; type: TerrainType }> = [];
+        const tm = engine.terrainManager!;
+        for (let row = 0; row < GRID; row++) {
+            for (let col = 0; col < GRID; col++) {
+                const type = tm.getEffectiveTerrainType(col, row);
+                if (type !== TerrainType.Grass) out.push({ col, row, type });
+            }
+        }
+        return out;
+    };
+    const within = (cells: Array<{ col: number; row: number }>, x: number, y: number, radius: number): boolean =>
+        cells.every((c) => Math.hypot(centre(c.col) - x, centre(c.row) - y) <= radius + 1e-6);
+
+    it('a node bursting up grows the ground inside its blast one tier, and fires terrain_grown', () => {
+        setupEngine();
+        const bud = addEnemy(ENEMY_THORNSPITTER, centre(20), centre(20));
+        addPlayer(centre(38), centre(38));
+        const bursts: Array<{ sourceUnitId: string | null }> = [];
+        engine.eventBus.on('terrain_grown', (e) => bursts.push(e));
+        stepSeconds(1 / TICKS_PER_SEC);
+        const state = peekBurrowHopState(bud)!;
+        state.nextHopAtGameTime = engine.gameTime;
+        let guard = 0;
+        while (!state.burrow && guard++ < TICKS_PER_SEC) stepSeconds(1 / TICKS_PER_SEC);
+        expect(grownCells()).toEqual([]);
+        guard = 0;
+        while (state.burrow && guard++ < TICKS_PER_SEC * 5) stepSeconds(1 / TICKS_PER_SEC);
+
+        const grown = grownCells();
+        expect(grown.length).toBeGreaterThan(0);
+        expect(grown.every((c) => c.type === TerrainType.ThickGrass)).toBe(true);
+        expect(within(grown, bud.x, bud.y, GARDEN_NODE_HOP_BLAST_RADII * bud.radius + CELL_SIZE)).toBe(true);
+        expect(bursts).toHaveLength(1);
+        expect(bursts[0]!.sourceUnitId).toBe(bud.id);
+    });
+
+    it('a Pod Seed bursting grows the ground in its blast; one shot down first grows nothing', () => {
+        setupEngine();
+        addPlayer(centre(38), centre(38));
+        const radius = (getUnitDefEntry(POD_SEED_ID)!.components![0]!.options as { radiusPx: number }).radiusPx;
+        const killed = spawnFusedBody(engine, { characterId: POD_SEED_ID, x: centre(5), y: centre(5), teamId: 'enemy' })!;
+        killed.takeDamage(9999, undefined, engine.eventBus);
+        const seed = spawnFusedBody(engine, { characterId: POD_SEED_ID, x: centre(20), y: centre(20), teamId: 'enemy' })!;
+        stepSeconds(6);
+        expect(seed.isAlive()).toBe(false);
+
+        const grown = grownCells();
+        expect(grown.length).toBeGreaterThan(0);
+        expect(within(grown, centre(20), centre(20), radius + CELL_SIZE)).toBe(true);
+    });
+
+    it('a Runner Vine grows every tile it lays thorns on', () => {
+        setupEngine();
+        const creeper = addEnemy(ENEMY_CREEPER, centre(5), centre(20));
+        const player = addPlayer(centre(25), centre(20));
+        cast(creeper, RUNNER_VINE_ABILITY_ID, at(player));
+        stepSeconds(3, () => {
+            player.hp = player.maxHp;
+        });
+        const thornCells = [...engine.terrainLayers.allEffects.values()]
+            .filter((e) => e.effectType === GARDEN_THORN_EFFECT_TYPE)
+            .map((e) => e.area as { col: number; row: number });
+        expect(thornCells.length).toBeGreaterThan(0);
+        const grown = grownCells();
+        expect(grown.map((c) => `${c.col},${c.row}`).sort()).toEqual(thornCells.map((c) => `${c.col},${c.row}`).sort());
+        expect(grown.every((c) => c.type === TerrainType.ThickGrass)).toBe(true);
     });
 });

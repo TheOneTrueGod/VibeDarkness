@@ -25,6 +25,7 @@ export const TERRAIN_ASCII: Record<TerrainType, string> = {
     [TerrainType.Brick]: 'B',
     [TerrainType.Briar]: '&',
     [TerrainType.Tangle]: '*',
+    [TerrainType.Flowers]: '+',
 };
 
 /** Segment-file shorthand consts (`const _ = TerrainType.Grass` etc.), as used across `MapSegments/`. */
@@ -38,6 +39,7 @@ export const TERRAIN_TS_SHORTHAND: Partial<Record<TerrainType, string>> = {
     [TerrainType.ShallowWater]: 'SW',
     [TerrainType.DeepWater]: 'DW',
     [TerrainType.Brick]: 'B',
+    [TerrainType.Flowers]: 'F',
 };
 
 /** Cells drawn with one character on top of the terrain (later marks win). */

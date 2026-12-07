@@ -21,6 +21,7 @@ import {
     GARDEN_GROW_TREE_CALLBACK_ID,
     GARDEN_HEART_HEALTH_POOLS,
     GARDEN_PHASE_ORBIT_RULE_ID,
+    GARDEN_GROWTH,
     GARDEN_WILD_HIT_RULE,
 } from './gardenHeartConstants';
 
@@ -48,7 +49,7 @@ const GARDEN_BURROW_BASE: Omit<BurrowTransitionDef, 'sproutPoints'> = {
     minDistanceFromExclusions: 2 * CELL_SIZE,
     exclusionSources: [GARDEN_BRIAR_EXCLUSION_SOURCE_ID],
     callbacks: { sink: GARDEN_DISMISS_TREE_CALLBACK_ID, rise: GARDEN_GROW_TREE_CALLBACK_ID },
-    eruption: { radiusPx: GARDEN_ERUPTION_RADIUS_PX, damage: GARDEN_ERUPTION_DAMAGE, reactable: true, label: 'garden_eruption', hitRule: GARDEN_WILD_HIT_RULE },
+    eruption: { radiusPx: GARDEN_ERUPTION_RADIUS_PX, damage: GARDEN_ERUPTION_DAMAGE, reactable: true, label: 'garden_eruption', hitRule: GARDEN_WILD_HIT_RULE, grow: GARDEN_GROWTH },
 };
 
 const GARDEN_PHASE_LABELS: Readonly<Record<2 | 3 | 4, string>> = { 2: 'Second growth', 3: 'Third growth', 4: 'Last growth' };

@@ -10,6 +10,7 @@ import {
     baseTerrainOf,
     canUnitAffectTerrain,
     GROUND_RAISE,
+    grownTerrainOf,
     lowerWaterLevel,
     raiseGround,
     TerrainType,
@@ -21,6 +22,7 @@ import {
     EARTH_CORE_STONE_HEALTH,
 } from '../card_defs/05_earth_core/earthCoreConstants';
 import type { FloorTile, TerrainStoneDamagedTransition, TerrainWaterDrainedTransition } from './FloorTile';
+import { hashCell } from './gravelSpeckle';
 import type { ResolvedSegmentPlacement } from './segmentRegistry';
 import {
     DAMAGE_TIER_NONE,
@@ -50,6 +52,38 @@ export type { DurableTerrainTransition } from './durableTerrain';
 /** Water left at or below this counts as drained (absorbs float error from many per-tick fractions). */
 const WATER_DRAINED_EPSILON = 1e-9;
 
+/** One tile that grew a tier (`TerrainManager.growTerrain`). */
+export interface TerrainGrowth {
+    col: number;
+    row: number;
+    previousTerrainType: TerrainType;
+    terrainType: TerrainType;
+}
+
+/** One growth burst (`TerrainManager.growTerrainInRadius`); emitted as `terrain_grown` when any tile changed. */
+export interface TerrainGrownTransition {
+    /** Centre of the burst, world px. */
+    worldX: number;
+    worldY: number;
+    /** Every tier step taken, in order (a tile grown 2 steps appears twice). */
+    growths: TerrainGrowth[];
+    sourceUnitId: string | null;
+}
+
+/** Options for `TerrainManager.growTerrainInRadius`. */
+export interface GrowTerrainOptions {
+    /** Tiers each chosen tile grows. Default 1. */
+    steps?: number;
+    /**
+     * Fraction (0-1) of tiles in the area that grow, picked by hashing each tile with `seed` (no RNG draw, so the
+     * simulation's random stream is untouched). Default 1 (every tile).
+     */
+    chance?: number;
+    /** Varies which tiles a `chance` below 1 picks; pass something that changes per burst (e.g. the game tick). */
+    seed?: number;
+    sourceUnitId?: string | null;
+}
+
 /** Looks up a unit's terrain access grants (`Unit.terrainAccess`) by id; null when the unit is unknown. */
 export type TerrainAccessResolver = (unitId: string) => ReadonlySet<TerrainAccessId> | null;
 
@@ -59,6 +93,7 @@ export class TerrainManager {
     private terrainLayers: TerrainLayerManager | null = null;
     private onStoneDamaged?: (event: TerrainStoneDamagedTransition) => void;
     private onWaterDrained?: (event: TerrainWaterDrainedTransition) => void;
+    private onTerrainGrown?: (event: TerrainGrownTransition) => void;
     private onTerrainEffectsCleared?: (cleared: ClearedTerrainEffect[]) => void;
     private lastRockDamageSourceUnitId: string | null = null;
     /** Unit id -> terrain access, wired by the engine (see `setTerrainAccessResolver`). */
@@ -641,6 +676,96 @@ export class TerrainManager {
             this.onWaterDrained?.(event);
         }
         return event;
+    }
+
+    // -------------------------------------------------------------------------
+    // Growth — the `growsInto` chain (water drains, rock crumbles, ground greens, grass blooms)
+    // -------------------------------------------------------------------------
+
+    /**
+     * Grow the tile one tier along `TerrainProperties.growsInto`: deep water -> water -> shallow -> dirt -> grass
+     * -> thick grass -> flowers, and rock -> gravel -> dirt. Rock crumbles through `destroyRock` and water drains
+     * through `drainWater`, so their own events (`terrain_stone_damaged`, `terrain_water_drained`) still fire and
+     * gated variants (Brick) are refused without access. Returns the step taken, or null when nothing grew
+     * (off-grid, top of the chain, `growsWhenSurroundedBy` not met, refused).
+     */
+    growTerrain(col: number, row: number, sourceUnitId?: string | null): TerrainGrowth | null {
+        if (!this.terrainLayers || !this.isInBounds(col, row)) return null;
+        const previousTerrainType = this.getEffectiveTerrainType(col, row);
+        const grown = grownTerrainOf(previousTerrainType);
+        if (grown === null || !this.canSourceAffectTerrainAt(col, row, sourceUnitId)) return null;
+        const surroundedBy = TERRAIN_PROPERTIES[previousTerrainType].growsWhenSurroundedBy;
+        if (surroundedBy !== undefined && !this.isSurroundedBy(col, row, surroundedBy)) return null;
+
+        if (this.isIntactRockAt(col, row)) {
+            if (!this.destroyRock(col, row, sourceUnitId)) return null;
+        } else if (lowerWaterLevel(previousTerrainType) !== null) {
+            // A full level's worth always drops exactly one level, even on a part-drained tile.
+            if (!this.drainWater(col, row, WATER_TILE_HEALTH, sourceUnitId)?.levelDropped) return null;
+        } else {
+            this.writeFloorTile(col, row, { terrainType: grown });
+            // Movement cost changes along the chain, and the terrain sprite repaints on navEpoch.
+            this.notifyNavChanged(col, row);
+        }
+        return { col, row, previousTerrainType, terrainType: this.getEffectiveTerrainType(col, row) };
+    }
+
+    /**
+     * The growth entry point: grow every tile whose centre is within `radiusPx` of (x, y) (always the tile under
+     * the point itself) by `steps` tiers, or the `chance` share of them. Emits one `terrain_grown` when any tile
+     * changed and returns the burst (empty `growths` when nothing did).
+     */
+    growTerrainInRadius(x: number, y: number, radiusPx: number, options: GrowTerrainOptions = {}): TerrainGrownTransition {
+        const sourceUnitId = options.sourceUnitId ?? null;
+        const burst: TerrainGrownTransition = { worldX: x, worldY: y, growths: [], sourceUnitId };
+        if (!this.terrainLayers) return burst;
+        const steps = Math.max(0, Math.round(options.steps ?? 1));
+        const chance = options.chance ?? 1;
+        const seed = options.seed ?? 0;
+        for (const { col, row } of this.tilesInRadius(x, y, radiusPx)) {
+            if (chance < 1 && (hashCell(col, row, seed) % 10000) / 10000 >= chance) continue;
+            for (let i = 0; i < steps; i++) {
+                const growth = this.growTerrain(col, row, sourceUnitId);
+                if (!growth) break;
+                burst.growths.push(growth);
+            }
+        }
+        if (burst.growths.length > 0) this.onTerrainGrown?.(burst);
+        return burst;
+    }
+
+    /** True when all 8 neighbours of (col, row) are on the grid and behave as `base` (`baseTerrainOf`). */
+    private isSurroundedBy(col: number, row: number, base: TerrainType): boolean {
+        for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+                if (dc === 0 && dr === 0) continue;
+                const c = col + dc;
+                const r = row + dr;
+                if (!this.isInBounds(c, r) || baseTerrainOf(this.getEffectiveTerrainType(c, r)) !== base) return false;
+            }
+        }
+        return true;
+    }
+
+    /** In-bounds tiles whose centre is within `radiusPx` of (x, y), plus the tile under the point. Row-major. */
+    private tilesInRadius(x: number, y: number, radiusPx: number): { col: number; row: number }[] {
+        const cs = this.grid.cellSize;
+        const c0 = Math.floor(x / cs);
+        const r0 = Math.floor(y / cs);
+        const span = Math.ceil(Math.max(0, radiusPx) / cs) + 1;
+        const out: { col: number; row: number }[] = [];
+        for (let row = r0 - span; row <= r0 + span; row++) {
+            for (let col = c0 - span; col <= c0 + span; col++) {
+                if (!this.isInBounds(col, row)) continue;
+                const inside = Math.hypot((col + 0.5) * cs - x, (row + 0.5) * cs - y) <= radiusPx + 1e-9;
+                if (inside || (col === c0 && row === r0)) out.push({ col, row });
+            }
+        }
+        return out;
+    }
+
+    setTerrainGrownEmitter(emitter: ((event: TerrainGrownTransition) => void) | undefined): void {
+        this.onTerrainGrown = emitter;
     }
 
     // -------------------------------------------------------------------------

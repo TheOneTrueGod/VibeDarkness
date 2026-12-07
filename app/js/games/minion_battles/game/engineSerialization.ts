@@ -151,6 +151,9 @@ export function deserializeEngine(
     engine.terrainManager?.setWaterDrainedEmitter((event) => {
         engine.eventBus.emit('terrain_water_drained', event);
     });
+    engine.terrainManager?.setTerrainGrownEmitter((event) => {
+        engine.eventBus.emit('terrain_grown', event);
+    });
     engine.terrainManager?.setTerrainEffectsClearedEmitter((cleared) => {
         engine.eventBus.emit('terrain_effects_cleared', { cleared });
     });

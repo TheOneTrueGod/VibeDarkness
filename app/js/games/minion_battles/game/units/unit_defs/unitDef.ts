@@ -95,6 +95,7 @@ import {
     GARDEN_TRICKLE_RULE_ID,
     GARDEN_NODE_RENDER_OPTIONS,
     gardenNodeLook,
+    GARDEN_GROWTH,
     GARDEN_WILD_HIT_RULE,
     DRINK_LIGHT_ABILITY_ID,
     GLOAM_LILY_HP,
@@ -857,6 +858,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
                     effectId: 'areaDamage',
                     params: { damage: 12 },
                     hitRule: GARDEN_WILD_HIT_RULE,
+                    grow: GARDEN_GROWTH,
                     visuals: [{ type: 'particleRing', imageKey: 'darkBlob', count: 10 }],
                 },
                 onDeath: {

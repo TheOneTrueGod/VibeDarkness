@@ -1,7 +1,7 @@
 /**
  * Runner Vine - Creeper node. After a windup a slow runner vine grows from the Creeper toward a player and lays dark
  * thorns on each tile it crosses (4 to 6 tiles, rolled per cast), then pulls back. The thorns stay until they wear
- * out or are walked on, so the trail is area denial, not a hit. The growing is the generic `GroundTrail` cast behaviour.
+ * out or are walked on, so the trail is area denial, not a hit. Each tile it crosses also grows a tier (garden growth). The growing is the generic `GroundTrail` cast behaviour.
  */
 
 import type { AbilityStatic } from '../../../abilities/Ability';
@@ -16,6 +16,7 @@ import { GARDEN_THORN_EFFECT_TYPE } from '../../../game/terrainEffects/terrainEf
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import type { CardDef } from '../../types';
 import {
+    GARDEN_TRAIL_GROWTH,
     NIGHTBLOOM_SECONDARY,
     RUNNER_VINE_ABILITY_ID,
     RUNNER_VINE_AI_RANGE,
@@ -45,6 +46,7 @@ const RUNNER_VINE_TRAIL: GroundTrailConfig = {
     lifetimeSec: RUNNER_VINE_THORN_LIFETIME_SEC,
     params: { slowMult: THORN_SLOW_MULT },
     idPrefix: 'runnervine',
+    grow: GARDEN_TRAIL_GROWTH,
     onTile: (ctx, tile) => {
         ctx.engine.addEffect(
             new Effect({

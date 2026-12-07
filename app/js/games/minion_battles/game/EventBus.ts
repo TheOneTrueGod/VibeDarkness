@@ -1,5 +1,6 @@
 import type { TerrainType } from '../terrain/TerrainType';
 import type { TerrainWaterDrainedTransition } from '../terrain/FloorTile';
+import type { TerrainGrownTransition } from '../terrain/TerrainManager';
 import type { KnockbackSource } from './units/unitTypes';
 import type { ClearedTerrainEffect } from './TerrainLayerManager';
 
@@ -32,6 +33,7 @@ export type GameEventType =
     | 'pet_attack_hit'
     | 'terrain_stone_damaged'
     | 'terrain_water_drained'
+    | 'terrain_grown'
     | 'nearby_stone_damaged'
     | 'recovery_charge_granted'
     | 'stack_members_died'
@@ -283,6 +285,12 @@ export interface TerrainStoneDamagedEvent {
  */
 export type TerrainWaterDrainedEvent = TerrainWaterDrainedTransition;
 
+/**
+ * Tiles grew along the `growsInto` chain (`TerrainManager.growTerrainInRadius`), e.g. Garden Heart growth turning
+ * ground to grass and flowers. One event per burst. Rock and water steps also fire their own stone / water events.
+ */
+export type TerrainGrownEvent = TerrainGrownTransition;
+
 export interface RecoveryChargeGrantedEvent {
     /** Unit that received the charge(s). */
     unitId: string;
@@ -488,6 +496,7 @@ export type GameEventDataMap = {
     pet_attack_hit: PetAttackHitEvent;
     terrain_stone_damaged: TerrainStoneDamagedEvent;
     terrain_water_drained: TerrainWaterDrainedEvent;
+    terrain_grown: TerrainGrownEvent;
     nearby_stone_damaged: NearbyStoneDamagedEvent;
     recovery_charge_granted: RecoveryChargeGrantedEvent;
     stack_members_died: StackMembersDiedEvent;

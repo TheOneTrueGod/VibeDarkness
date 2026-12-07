@@ -11,6 +11,7 @@
  * This module is types and pure helpers only (no engine imports), so unit defs can import it freely.
  */
 
+import type { TerrainGrowSpec } from '../../../terrain/terrainGrowth';
 import type { TeamId } from '../../teams';
 import type { HitRule } from '../../hitRule';
 import type { TerrainType } from '../../../terrain/TerrainType';
@@ -157,6 +158,8 @@ export interface BurrowEruptionDef {
     telegraphFrom?: 'rise' | 'travel';
     /** Rock chips thrown up when the burst lands (visual only). */
     rockShower?: { count: number };
+    /** Ground the burst grows along the `growsInto` chain when it lands (own area: the blast radius). */
+    grow?: TerrainGrowSpec;
     /** Open a reaction frame at the start of the rise. Default true. */
     reactable?: boolean;
     /** Stored as the reaction's `abilityId` label. Default `'burrow_eruption'`. */

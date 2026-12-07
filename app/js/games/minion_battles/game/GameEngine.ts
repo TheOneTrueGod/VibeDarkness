@@ -811,6 +811,9 @@ export class GameEngine implements EngineContext {
         this.terrainManager?.setWaterDrainedEmitter((event) => {
             this.eventBus.emit('terrain_water_drained', event);
         });
+        this.terrainManager?.setTerrainGrownEmitter((event) => {
+            this.eventBus.emit('terrain_grown', event);
+        });
         this.terrainManager?.setTerrainEffectsClearedEmitter((cleared) => {
             this.eventBus.emit('terrain_effects_cleared', { cleared });
         });
@@ -1942,6 +1945,7 @@ export class GameEngine implements EngineContext {
         this.deferredOrderPause = null;
         this.terrainManager?.setStoneDamagedEmitter(undefined);
         this.terrainManager?.setWaterDrainedEmitter(undefined);
+        this.terrainManager?.setTerrainGrownEmitter(undefined);
         this.terrainManager?.setTerrainEffectsClearedEmitter(undefined);
         for (const unit of this.units) {
             unit.detachAllResources(this.eventBus);

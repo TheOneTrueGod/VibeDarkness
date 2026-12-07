@@ -9,6 +9,7 @@ import type { EllipseOrbitDef } from '../../game/geometry/ellipseOrbit';
 import type { RoundHopOptions } from '../../game/units/components/roundHop';
 import { ROUND_DURATION } from '../../game/gameConstants';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
+import type { TerrainGrowSpec } from '../../terrain/terrainGrowth';
 import { AbilityGroupId, formatGroupId } from '../AbilityGroupId';
 import type { PlantFormId, UnitRenderOptions } from '../../game/units/unitRenderOptions';
 import type { PinwheelPresetId } from '../../abilities/pinwheelPresets';
@@ -50,6 +51,15 @@ export const SHELL_REDUCTION = { amount: 16, floor: 1, condition: 'hasLivingChil
 export const HEART_SHELL_REDUCTION = { amount: 100, floor: 0, condition: 'hasLivingChildren' } as const;
 /** Garden soil: the churned earth of every burrow in the fight (the Heart, node hops, Lob Seed's growth). */
 export const GARDEN_DIRT_COLOR = 0x5a4120;
+/**
+ * Garden growth: every Garden Heart event that churns the ground (a node or the Heart bursting up, a Pod Seed bursting)
+ * grows the tiles it covers one tier along the `growsInto` chain (water drains, rock crumbles to gravel, dirt greens,
+ * deep grass blooms into Flowers), so the arena slowly fills with flowers as the fight goes on. Three tiles in four
+ * grow each time, so the meadow spreads in patches rather than perfect circles.
+ */
+export const GARDEN_GROWTH: TerrainGrowSpec = { chance: 0.75 };
+/** Runner Vine growth: every tile the vine lays thorns on grows one tier. */
+export const GARDEN_TRAIL_GROWTH: TerrainGrowSpec = {};
 /** Render options every node kind shares: the plated Shell look (closed while the Shell is up, open core after) and the burrow dirt. */
 export const GARDEN_NODE_RENDER_OPTIONS: UnitRenderOptions = {
     plated: { plateColor: NIGHTBLOOM_PRIMARY, seamColor: 0x0b2f2c, coreColor: NIGHTBLOOM_SECONDARY },
@@ -100,6 +110,7 @@ export const GARDEN_NODE_HOP: BurrowHopOptions = {
             telegraphFrom: 'travel',
             rockShower: { count: 10 },
             hitRule: GARDEN_WILD_HIT_RULE,
+            grow: GARDEN_GROWTH,
         },
     },
 };
@@ -293,6 +304,7 @@ export const GARDEN_HEART_ROUND_HOP: RoundHopOptions = {
             telegraphFrom: 'travel',
             rockShower: { count: 14 },
             hitRule: GARDEN_WILD_HIT_RULE,
+            grow: GARDEN_GROWTH,
         },
     },
 };

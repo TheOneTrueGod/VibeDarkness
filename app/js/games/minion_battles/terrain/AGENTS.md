@@ -62,7 +62,15 @@ Two helpers in `TerrainType.ts` answer the two questions. Never compare to `Terr
 
 **Soft corners.** Marching-squares layers spread into any corner they touch, except at rock corners (`marchingSquareCase` keeps dirt from running along a wall face). Two rules keep that tidy: a layer on **both** of a cell's sides at a rock corner wraps around the rock and covers that corner (no lower-layer sliver pointing at the rock), and a cell whose four corners would all go to higher layers (`isCellFullyCoveredByHigherLayers`: a lone shallow tile in water, a one-tile grass strip between dirt rows) gets them as separate corner triangles, so it stays visible as a diamond. Check both at `/campaign/ideas/storybook/terrain?layout=water`.
 
-**Future variants fit without new checks.** Flowers: `variantOf: Grass`, no `access`; abilities that care read `type === Flowers`. River: `variantOf: ShallowWater` plus a future push property. Neither is built yet.
+**Future variants fit without new checks.** Flowers (built): `variantOf: ThickGrass`, no `access`, drawn with `surfacePattern: 'flowers'`; abilities that care read `type === Flowers`. River: `variantOf: ShallowWater` plus a future push property, not built yet.
+
+**Soft surface patterns.** `surfacePattern` is the marching-squares counterpart of `hardEdgePattern`: `MarchingSquaresLayerRenderer.drawSurfacePattern` draws it on cells of the layer's own type. `flowers` (`flowerPattern.ts`) builds every world cell's own pixel layout from a hash (no stamp set to repeat) and drifts colour and density across two offset 3x3-cell patch grids. A flower may spill a few px into a neighbour: each cell draws the pixels of its 3x3 block that land inside it, so a repaint matches a full build. Check it at `/campaign/ideas/storybook/terrain?layout=meadow`.
+
+## Growth (`growsInto`)
+
+`TerrainProperties.growsInto` is the growth chain: deep water -> water -> shallow -> dirt -> grass -> thick grass -> flowers, and rock -> gravel -> dirt. Brick, Briar, Tangle, Impassable and Flowers do not grow. `TerrainManager.growTerrain(col, row, source)` takes one step (rock through `destroyRock`, water through `drainWater`, so their events still fire and gated rock is refused); `growTerrainInRadius(x, y, radiusPx, { steps, chance, seed, sourceUnitId })` is the entry point and emits one `terrain_grown` per burst. `chance` picks tiles by `hashCell(col, row, seed)`, never the sim RNG. A tier can be gated with `growsWhenSurroundedBy`: Thick Grass only blooms when all 8 neighbours are on the grid and have base type Thick Grass (Flowers count), so meadows spread out from the middle of deep-grass stands.
+
+Content opts in with a `TerrainGrowSpec` (`terrainGrowth.ts`: `radiusPx` / `radiusScale` / `steps` / `chance`, applied by `applyTerrainGrow` relative to the caller's own area) on `BurrowEruptionDef.grow` (blast radius), `FusedBodyEffectSpec.grow` (`radiusPx`) and `GroundTrailConfig.grow` (each laid tile, grown before its effect is laid). The Garden Heart uses `GARDEN_GROWTH` (node hops and emergence, the Heart's round hop and resprout, Pod Seed bursts) and `GARDEN_TRAIL_GROWTH` (Runner Vine).
 
 ## Durable terrain (Briar, Tangle)
 

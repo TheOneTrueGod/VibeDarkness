@@ -1,6 +1,7 @@
 import type { CastBehaviour, CastBehaviourBaseContext, CastBehaviourSetupContext, CastBehaviourTickContext } from '../castBehaviourTypes';
 import type { TerrainLayerName } from '../../game/TerrainLayerManager';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
+import { applyTerrainGrow, type TerrainGrowSpec } from '../../terrain/terrainGrowth';
 import { getDirectionFromTo, getPixelTargetPosition } from '../targetHelpers';
 import { worldToTile, type TileCoord } from '../tileAreaHelpers';
 
@@ -30,6 +31,11 @@ export interface GroundTrailConfig {
      * `GroundTrailPlanner` stores its plan under, so a planner and a layer built from one config find each other.
      */
     idPrefix: string;
+    /**
+     * Ground each laid tile grows along the `growsInto` chain, before its effect is laid (so a drained or crumbled
+     * tile can take the effect). Own area: the tile itself.
+     */
+    grow?: TerrainGrowSpec;
     /** Called when the head reaches a new tile (index 0 is the first tile), for visuals. Render-only side effects. */
     onTile?: (ctx: CastBehaviourTickContext, tile: TileCoord, index: number) => void;
     /** Called once, the tick the trail has been fully laid (the head "retracts" from here). */
@@ -197,6 +203,12 @@ export class GroundTrailBehaviour implements CastBehaviour {
         const { config } = this;
         for (let index = payload.laid; index < due; index++) {
             const tile = plan.tiles[index]!;
+            if (config.grow) {
+                applyTerrainGrow(eng.terrainManager, config.grow, (tile.col + 0.5) * CELL_SIZE, (tile.row + 0.5) * CELL_SIZE, 0, {
+                    sourceUnitId: ctx.caster.id,
+                    seed: eng.gameTick ?? 0,
+                });
+            }
             eng.terrainLayers.add({
                 id: `${config.idPrefix}-${ctx.caster.id}-${eng.gameTime}-${tile.col}-${tile.row}`,
                 layer: config.layer ?? 'ground',

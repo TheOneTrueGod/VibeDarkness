@@ -47,6 +47,11 @@ export enum TerrainType {
      * stops projectiles, each stopped projectile wearing it (`projectileWear`) until it becomes Grass.
      */
     Tangle = 11,
+    /**
+     * Deep grass in bloom: a Thick Grass variant (`variantOf`) drawn with pixel flowers (`surfacePattern: 'flowers'`).
+     * The top of the growth chain (`growsInto`): Garden Heart growth turns the arena to flowers over a fight.
+     */
+    Flowers = 12,
     // Append new types only; checkpoints store these numbers, so never renumber.
 }
 
@@ -67,6 +72,13 @@ export type TerrainRenderStrategy = 'marching-squares' | 'hard-edge';
  * chips and a faint per-cell tint, varied by world cell so the tile grid does not repeat (`gravelSpeckle.ts`).
  */
 export type HardEdgePatternId = 'running-bond' | 'speckle';
+
+/**
+ * Surface pattern a `marching-squares` layer draws over its fill on cells of its own type (drawn by
+ * `MarchingSquaresLayerRenderer`). `flowers`: pixel flowers scattered per world cell, with no repeating tile
+ * (`flowerPattern.ts`).
+ */
+export type SoftSurfacePatternId = 'flowers';
 
 /** Health of one Briar tile. */
 export const BRIAR_HEALTH = 30;
@@ -127,6 +139,20 @@ export interface TerrainProperties {
     hardEdgeFamily: TerrainType[];
     /** Optional pattern a `hard-edge` layer draws over its fill (Brick's mortar). Omit for a plain fill. */
     hardEdgePattern?: HardEdgePatternId;
+    /** Optional pattern a `marching-squares` layer draws over its own cells (Flowers). Omit for a plain fill. */
+    surfacePattern?: SoftSurfacePatternId;
+    /**
+     * What this terrain becomes when it grows one tier (`TerrainManager.growTerrain`): water drains a level, rock
+     * crumbles to gravel, bare ground greens up, deep grass blooms. Omit for terrain that does not grow (the top
+     * of the chain, walls of laid stone, runtime vine terrain).
+     */
+    growsInto?: TerrainType;
+    /**
+     * Growth gate: this terrain only grows (`growsInto`) when all 8 neighbouring tiles are on the grid and behave as
+     * this base type (`baseTerrainOf`, so variants count: Flowers count as Thick Grass). Thick Grass uses it so flowers
+     * bloom only deep inside a stand of deep grass and the meadow spreads inward-out rather than speckling the arena.
+     */
+    growsWhenSurroundedBy?: TerrainType;
     /**
      * Base type this terrain is a variant of (Brick -> Rock). Gameplay "what is it" checks read
      * `baseTerrainOf`, so a variant matches every list, rule and render path of its base. Omitted on
@@ -185,6 +211,7 @@ export const TERRAIN_PROPERTIES: Record<TerrainType, TerrainProperties> = {
         renderStrategy: 'marching-squares',
         blocksBleed: false,
         hardEdgeFamily: [],
+        growsInto: TerrainType.Grass,
     },
     [TerrainType.Grass]: {
         name: 'Grass',
@@ -200,6 +227,7 @@ export const TERRAIN_PROPERTIES: Record<TerrainType, TerrainProperties> = {
         renderStrategy: 'marching-squares',
         blocksBleed: false,
         hardEdgeFamily: [],
+        growsInto: TerrainType.ThickGrass,
     },
     [TerrainType.ThickGrass]: {
         name: 'Thick Grass',
@@ -215,6 +243,8 @@ export const TERRAIN_PROPERTIES: Record<TerrainType, TerrainProperties> = {
         renderStrategy: 'marching-squares',
         blocksBleed: false,
         hardEdgeFamily: [],
+        growsInto: TerrainType.Flowers,
+        growsWhenSurroundedBy: TerrainType.ThickGrass,
     },
     [TerrainType.Rock]: {
         name: 'Rock',
@@ -230,6 +260,7 @@ export const TERRAIN_PROPERTIES: Record<TerrainType, TerrainProperties> = {
         renderStrategy: 'hard-edge',
         blocksBleed: true,
         hardEdgeFamily: [TerrainType.Brick],
+        growsInto: TerrainType.Gravel,
     },
     [TerrainType.Gravel]: {
         name: 'Gravel',
@@ -246,6 +277,7 @@ export const TERRAIN_PROPERTIES: Record<TerrainType, TerrainProperties> = {
         renderStrategy: 'hard-edge',
         blocksBleed: true,
         hardEdgeFamily: [TerrainType.Rock, TerrainType.Brick],
+        growsInto: TerrainType.Dirt,
         hardEdgePattern: 'speckle',
     },
     [TerrainType.Impassable]: {
@@ -283,6 +315,7 @@ export const TERRAIN_PROPERTIES: Record<TerrainType, TerrainProperties> = {
         renderStrategy: 'marching-squares',
         blocksBleed: false,
         hardEdgeFamily: [],
+        growsInto: TerrainType.ShallowWater,
     },
     [TerrainType.ShallowWater]: {
         name: 'Shallow Water',
@@ -299,6 +332,7 @@ export const TERRAIN_PROPERTIES: Record<TerrainType, TerrainProperties> = {
         renderStrategy: 'marching-squares',
         blocksBleed: false,
         hardEdgeFamily: [],
+        growsInto: TerrainType.Dirt,
     },
     [TerrainType.DeepWater]: {
         name: 'Deep Water',
@@ -316,6 +350,7 @@ export const TERRAIN_PROPERTIES: Record<TerrainType, TerrainProperties> = {
         renderStrategy: 'marching-squares',
         blocksBleed: false,
         hardEdgeFamily: [],
+        growsInto: TerrainType.Water,
     },
     [TerrainType.Brick]: {
         // Rock copy (see `variantOf`); only the name, colour, mortar pattern and access gate differ.
@@ -372,6 +407,24 @@ export const TERRAIN_PROPERTIES: Record<TerrainType, TerrainProperties> = {
         hardEdgeFamily: [],
         variantOf: TerrainType.ThickGrass,
         projectileWear: { hits: TANGLE_PROJECTILE_HITS, becomes: TerrainType.Grass },
+    },
+    [TerrainType.Flowers]: {
+        // Thick Grass copy (see `variantOf`): same colour, so a meadow edge reads as deep grass in bloom.
+        name: 'Flowers',
+        color: '#2E7D32',
+        passable: true,
+        forcedMovementPassable: true,
+        speedMultiplier: 0.75,
+        pathfindingWeight: 1.5,
+        projectilePassable: true,
+        blocksProjectiles: false,
+        blocksVision: false,
+        blocksLight: false,
+        renderStrategy: 'marching-squares',
+        blocksBleed: false,
+        hardEdgeFamily: [],
+        surfacePattern: 'flowers',
+        variantOf: TerrainType.ThickGrass,
     },
 };
 
@@ -459,4 +512,9 @@ export function lowerWaterLevel(type: TerrainType): TerrainType | null {
     const level = TERRAIN_PROPERTIES[type].waterLevel;
     if (!level) return null;
     return level <= 1 ? DRAINED_DRY_TERRAIN : TERRAIN_FOR_WATER_LEVEL[level - 1];
+}
+
+/** What `type` becomes when it grows one tier (`TerrainProperties.growsInto`), or null when it does not grow. */
+export function grownTerrainOf(type: TerrainType): TerrainType | null {
+    return TERRAIN_PROPERTIES[type]?.growsInto ?? null;
 }

@@ -14,6 +14,8 @@ const W = TerrainType.Grass;
 const A = TerrainType.Water;
 const S = TerrainType.ShallowWater;
 const P = TerrainType.DeepWater;
+const T = TerrainType.ThickGrass;
+const F = TerrainType.Flowers;
 
 /** Hand-made patches: one big gravel floor with neighbours, and a castle-room strip. */
 const LAYOUTS: Record<string, readonly (readonly TerrainType[])[]> = {
@@ -64,6 +66,18 @@ const LAYOUTS: Record<string, readonly (readonly TerrainType[])[]> = {
         [W, D, W, D, W, W, W, W, W, W, W, W],
         [W, R, D, W, W, W, W, W, W, W, W, W],
     ],
+    /** Garden growth (`growsInto`): a flower meadow (no repeating tile) fading through thick grass, grass and dirt to water and rock. */
+    meadow: [
+        [F, F, F, F, F, F, F, T, T, W, D, A],
+        [F, F, F, F, F, F, F, F, T, W, D, A],
+        [F, F, F, F, F, F, F, F, T, W, S, A],
+        [F, F, F, F, F, F, F, T, T, W, D, P],
+        [F, F, F, F, F, F, F, T, W, W, D, A],
+        [T, F, F, F, F, F, T, T, W, D, G, R],
+        [T, T, F, F, T, F, T, W, W, D, G, R],
+        [W, T, T, F, T, T, W, W, D, G, R, R],
+        [W, W, T, T, T, W, W, D, D, G, R, R],
+    ],
 };
 
 /** Terrain types the paint palette offers: every type the renderer draws, in draw order. */
@@ -74,6 +88,7 @@ const DEFAULT_BRUSH = TerrainType.Gravel;
 const COPY_LETTERS: Partial<Record<TerrainType, string>> = {
     [TerrainType.Grass]: 'g',
     [TerrainType.ThickGrass]: 't',
+    [TerrainType.Flowers]: 'f',
     [TerrainType.Tangle]: 'n',
     [TerrainType.Dirt]: 'd',
     [TerrainType.ShallowWater]: 's',
@@ -305,6 +320,7 @@ export const TERRAIN_STORY: StorybookEntry = {
                 { value: 'castle', label: 'Castle room' },
                 { value: 'corners', label: 'Corner cuts' },
                 { value: 'water', label: 'Soft corners & lone tiles' },
+                { value: 'meadow', label: 'Flower meadow (growth chain)' },
             ],
             defaultValue: 'floor',
         },

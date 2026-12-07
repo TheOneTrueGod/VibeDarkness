@@ -1,6 +1,7 @@
 import { TerrainLayerRenderer } from './TerrainLayerRenderer';
 import { TerrainType, TERRAIN_PROPERTIES } from './TerrainType';
 import { LAYER_ORDER } from './terrainLayerOrder';
+import { FLOWER_PIXEL_PX, flowerCellPixels } from './flowerPattern';
 
 /** Four cells that share vertex (vx, vy): NW, NE, SW, SE. */
 const VERTEX_CELL_OFFSETS = [
@@ -187,6 +188,7 @@ export class MarchingSquaresLayerRenderer extends TerrainLayerRenderer {
                 const caseIdx = marchingSquareCase(col, row, terrainType, getTypeAt, isInBounds);
                 if (caseIdx === MARCHING_SQUARE_NONE) continue;
                 this.drawCellCase(ctx, col * cs, row * cs, cs, col, row, caseIdx, getTypeAt, isInBounds);
+                this.drawSurfacePattern(ctx, col, row, cs, getTypeAt, isInBounds);
             }
         }
     }
@@ -218,6 +220,43 @@ export class MarchingSquaresLayerRenderer extends TerrainLayerRenderer {
 
         ctx.fillStyle = TERRAIN_PROPERTIES[this.terrainType].color;
         this.drawCellCase(ctx, x, y, _cellSize, col, row, caseIdx, getTypeAt, isInBounds);
+        this.drawSurfacePattern(ctx, col, row, _cellSize, getTypeAt, isInBounds);
+    }
+
+    /**
+     * Draw this layer's `surfacePattern` (Flowers) into cell (col, row): the art pixels of every cell of this type in
+     * the 3x3 block around it that land inside this cell. Each pixel belongs to exactly one cell, so a full build and a
+     * single repainted cell draw the same thing, and a flower may spill a little past its own cell. Restores this
+     * layer's fill colour afterwards.
+     */
+    private drawSurfacePattern(
+        ctx: CanvasRenderingContext2D,
+        col: number,
+        row: number,
+        cs: number,
+        getTypeAt: (c: number, r: number) => TerrainType,
+        isInBounds: (c: number, r: number) => boolean,
+    ): void {
+        if (TERRAIN_PROPERTIES[this.terrainType].surfacePattern !== 'flowers') return;
+        const x0 = col * cs;
+        const y0 = row * cs;
+        for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+                const sc = col + dc;
+                const sr = row + dr;
+                if (!isInBounds(sc, sr) || getTypeAt(sc, sr) !== this.terrainType) continue;
+                const ox = sc * cs;
+                const oy = sr * cs;
+                for (const p of flowerCellPixels(sc, sr, cs)) {
+                    const px = ox + p.x;
+                    const py = oy + p.y;
+                    if (px < x0 || py < y0 || px + FLOWER_PIXEL_PX > x0 + cs || py + FLOWER_PIXEL_PX > y0 + cs) continue;
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(px, py, FLOWER_PIXEL_PX, FLOWER_PIXEL_PX);
+                }
+            }
+        }
+        ctx.fillStyle = TERRAIN_PROPERTIES[this.terrainType].color;
     }
 
     /**

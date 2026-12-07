@@ -43,7 +43,8 @@ export interface GravelCellLook {
     tint: number;
 }
 
-function seededRng(seed: number): () => number {
+/** Small LCG for deterministic per-cell layouts (no simulation RNG). */
+export function seededRng(seed: number): () => number {
     let s = seed >>> 0;
     return () => {
         s = (Math.imul(s, 1664525) + 1013904223) >>> 0;

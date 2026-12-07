@@ -9,6 +9,7 @@ import { TerrainType } from './TerrainType';
 export const LAYER_ORDER: readonly TerrainType[] = [
     TerrainType.Grass,
     TerrainType.ThickGrass,
+    TerrainType.Flowers,
     TerrainType.Tangle,
     TerrainType.Dirt,
     TerrainType.ShallowWater,
