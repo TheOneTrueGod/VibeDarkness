@@ -309,6 +309,8 @@ function releaseCollapse(engine: EngineContext, caster: Unit, aim: { x: number; 
 export const CollapseAbility = defineAbility({
     id: CARD_ID,
     name: 'Collapse',
+    // Flurry's Combo shares the "Combos to melee" decision as the pulled enemies arrive (still in the air).
+    tags: ['weaponCombo'],
     flavorText: 'You haul on everything in front of you at once.',
     image: COLLAPSE_IMAGE,
     resourceCost: { resourceId: 'gravity', amount: COLLAPSE_GRAVITY_COST },

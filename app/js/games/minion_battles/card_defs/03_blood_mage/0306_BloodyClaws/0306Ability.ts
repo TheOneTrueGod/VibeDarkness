@@ -107,7 +107,7 @@ const TOOLTIP_BINDINGS: TooltipTokenBindings = {
 
 export const BloodyClawsAbility_0306 = defineAbility({
     id: CARD_ID,
-    tags: ['melee'],
+    tags: ['melee', 'weaponCombo'],
     name: 'Bloody Claws',
     image: BLOODY_CLAWS_IMAGE,
     resourceCost: null,

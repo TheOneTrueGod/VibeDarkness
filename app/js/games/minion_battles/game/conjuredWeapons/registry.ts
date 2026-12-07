@@ -46,10 +46,17 @@ export interface HeldConjuredWeaponState {
 
 const CONJURED_WEAPONS = new Map<string, ConjuredWeaponDef>();
 const BY_TOKEN_KIND = new Map<string, ConjuredWeaponDef>();
+const BY_CONJURE_ABILITY = new Map<string, ConjuredWeaponDef>();
 
 export function registerConjuredWeapon(def: ConjuredWeaponDef): void {
     CONJURED_WEAPONS.set(def.id, def);
     BY_TOKEN_KIND.set(def.tokenKind, def);
+    BY_CONJURE_ABILITY.set(def.conjureAbilityId, def);
+}
+
+/** The weapon a conjure card (Create Sword, say) makes, or undefined for any other ability. */
+export function getConjuredWeaponDefByConjureAbility(abilityId: string): ConjuredWeaponDef | undefined {
+    return BY_CONJURE_ABILITY.get(abilityId);
 }
 
 export function getConjuredWeaponDef(id: string): ConjuredWeaponDef | undefined {

@@ -107,7 +107,7 @@ const ABILITY_TIMINGS: AbilityTimingInterval[] = [
 
 export const ChargeMaceAbility_1006 = defineAbility({
     id: CHARGE_MACE_ABILITY_ID,
-    tags: ['melee'],
+    tags: ['melee', 'weaponCombo'],
     name: 'Charge Mace',
     flavorText: 'You built it heavy. Every swing lands like a falling cliff.',
     image: chargeMaceSvg,

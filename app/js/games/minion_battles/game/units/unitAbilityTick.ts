@@ -21,6 +21,7 @@ import {
     AbilityPhase,
     getEffectiveCastBehaviours,
     isInTrackingWindow,
+    firstFiringConditionalCancel,
     type AbilityTimingInterval,
 } from '../../abilities/abilityTimings';
 import { advanceWindupLunge, type WindupLungePayload } from '../../abilities/WindupLunge';
@@ -635,20 +636,21 @@ export function tickUnitActiveAbilities(
                 if (!exited.has(interval.id)) continue;
                 const cc = interval.conditionalCancel;
                 if (!cc) continue;
-                if (cc.condition({
-                    caster: unit,
-                    engine,
-                    targets: active.targets,
-                    abilityId: active.abilityId,
-                })) {
-                    // No eligible follow-up: skip the pause (same outcome as Pass).
-                    if (!hasConditionalCancelFollowUp(unit, active, cc.abilityTagFilter, engine)) break;
+                // The first def in the `orElse` chain that holds and has an eligible follow-up pauses the cast.
+                const { def: fired, conditionMet } = firstFiringConditionalCancel(
+                    cc,
+                    { caster: unit, engine, targets: active.targets, abilityId: active.abilityId },
+                    (def) => hasConditionalCancelFollowUp(unit, active, def.abilityTagFilter, engine),
+                );
+                if (fired) {
                     active.conditionalCancelPaused = true;
-                    active.conditionalCancelTagFilter = cc.abilityTagFilter ? [...cc.abilityTagFilter] : undefined;
-                    active.conditionalCancelFollowUp = cc.followUpDefault;
+                    active.conditionalCancelTagFilter = fired.abilityTagFilter ? [...fired.abilityTagFilter] : undefined;
+                    active.conditionalCancelFollowUp = fired.followUpDefault;
                     engine.requestConditionalCancelPause(unit);
                     break;
                 }
+                // A condition held but nothing may follow: skip the pause (same outcome as Pass).
+                if (conditionMet) break;
             }
         }
 

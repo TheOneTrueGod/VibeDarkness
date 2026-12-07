@@ -72,6 +72,7 @@ export const ThrowShieldAbility_1010 = {
     activeEnd: THROW_SHIELD_ACTIVE_END,
     cooldownEnd: THROW_SHIELD_COOLDOWN_END,
     aimLabel: THROW_SHIELD_AIM_LABEL,
+    tags: ['weaponCombo'],
     sprite: THROW_SHIELD_SPRITE,
     maxUses: SHIELD_FOLLOWUP_USES,
     hitPolicy: { damagingHits: THROW_SHIELD_HIT_COUNT, overflow: 'stop' },

@@ -16,6 +16,7 @@ export type AbilityTagSettingsByTag = {
     basicAttack: PriorityTagSettings;
     melee: PriorityTagSettings;
     sword: PriorityTagSettings;
+    weaponCombo: PriorityTagSettings;
     secondary: PriorityTagSettings;
     GravityRepulse: PriorityTagSettings;
     LightShieldFlare: PriorityTagSettings;
@@ -69,6 +70,7 @@ export const ABILITY_TAG_CATALOG: AbilityTagCatalog = {
     },
     melee: { hint: 'Melee weapon strike', displayName: 'Melee' },
     sword: { hint: 'Sword', displayName: 'Sword' },
+    weaponCombo: { hint: "Shares your weapon's Combo", displayName: 'Weapon Combo' },
     secondary: {
         hint: 'Granted by another ability',
         displayName: 'Secondary',

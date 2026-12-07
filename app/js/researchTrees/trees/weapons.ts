@@ -45,6 +45,12 @@ export const FLURRY_COMBO = 2;
 /** Punch and every Training punch that replaces it (Flurry's second target). */
 export const PUNCH_LINE_SPEC: AbilitySpecification = { type: 'abilityLine', abilityId: PUNCH_ABILITY_ID };
 
+/**
+ * Abilities that inherit the Combo of the player's basic weapon attacks (`weaponCombo` tag): conjured weapon
+ * strikes, claws, Collapse. Flurry's third target; resolved over the unit's abilities.
+ */
+export const WEAPON_COMBO_TAG_SPEC: AbilitySpecification = { type: 'tag', tag: 'weaponCombo' };
+
 /** Every weapon's basic ability (Flurry's target). Resolve with `staticSpecifiedAbilityIds`. */
 export const WEAPON_BASIC_ABILITIES_SPEC: AbilitySpecification = {
     type: 'researchTreeTier',
@@ -150,12 +156,13 @@ export const weaponsTree: ResearchTreeDef = {
             abilityId: 'throw_knife',
         }),
         {
-            // Every weapon's basic ability (its tier 1 virtual root) and Punch (any version) gain Combo 2. Depends on no root, so
+            // Every weapon's basic ability (its tier 1 virtual root), Punch (any version) and every
+            // `weaponCombo` ability (conjured weapon strikes, claws, Collapse) gain Combo 2. Depends on no root, so
             // it sits in the tree's trailing row and stays active whatever weapon is equipped. Granted at
             // the start of The Training Grounds.
             id: NODE_KNIFE_COMBO,
             title: 'Flurry',
-            description: "Each weapon's basic ability and your punch gain {Combo 2}.",
+            description: 'Your weapon attacks and your punch gain {Combo 2}.',
             flavorText: 'The next strike is already on its way.',
             order: 25,
             tier: 13,
@@ -168,6 +175,7 @@ export const weaponsTree: ResearchTreeDef = {
                 // {Combo 2}: comboMax is per rank, scaled to a 3-cast chain (see scaleAbilityResearchModifierByLevel).
                 { abilitySpecification: WEAPON_BASIC_ABILITIES_SPEC, comboMax: FLURRY_COMBO },
                 { abilitySpecification: PUNCH_LINE_SPEC, comboMax: FLURRY_COMBO },
+                { abilitySpecification: WEAPON_COMBO_TAG_SPEC, comboMax: FLURRY_COMBO },
             ],
         },
 

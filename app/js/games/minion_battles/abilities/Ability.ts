@@ -389,6 +389,11 @@ export type AbilityTag =
     | 'melee'
     /** Sword-family strike. Shared by Swing Sword and conjured swords; modifiers stay per ability. */
     | 'sword'
+    /**
+     * Inherits the Combo of the player's basic weapon attacks: research that gives every weapon's basic ability
+     * Combo (Flurry) gives it to these too. Conjured weapon strikes, claws, Collapse.
+     */
+    | 'weaponCombo'
     /** Gravity Locus detonates its field on expiry instead of just fading (Repulse research). */
     | 'GravityRepulse'
     /** Shield of Light burst on cast that knocks back darkness creatures (Blinding Flare research). */

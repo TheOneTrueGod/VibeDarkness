@@ -16,6 +16,7 @@
 import {
     AbilityPhase,
     computeTickElapsed,
+    firstFiringConditionalCancel,
     normalizeAbilityTimingsToIntervals,
     resolveAbilityTimingEntries,
     type AbilityTimingInterval,
@@ -66,7 +67,8 @@ function conditionalCancelFiresAt(
 ): boolean {
     for (const interval of intervals) {
         if (interval.end !== p || !interval.conditionalCancel) continue;
-        if (interval.conditionalCancel.condition({ caster: unit, engine, targets: active.targets, abilityId: active.abilityId })) {
+        const context = { caster: unit, engine, targets: active.targets, abilityId: active.abilityId };
+        if (firstFiringConditionalCancel(interval.conditionalCancel, context).conditionMet) {
             return true;
         }
     }

@@ -96,7 +96,7 @@ const ABILITY_TIMINGS: AbilityTimingInterval[] = [
 
 export const ImprovisedSwordAbility = defineAbility({
     id: IMPROVISED_SWORD_ABILITY_ID,
-    tags: ['melee', 'sword'],
+    tags: ['melee', 'sword', 'weaponCombo'],
     name: 'Charge Sword',
     flavorText: 'You made this edge a moment ago. It already knows where to cut.',
     image: chargeSwordSvg,

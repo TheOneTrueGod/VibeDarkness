@@ -3,6 +3,7 @@ import { computeAbilityModifiersFromResearch } from './evaluator';
 import { mergeAbilityModifierInto } from './abilityModifierMerge';
 import type { AbilityModifier } from './types';
 import { expandAbilityIdsForResearchModifiers } from '../games/minion_battles/abilities/abilityModifierHelpers';
+import { getAbilityTagsForId } from '../games/minion_battles/abilities/Ability';
 import {
     EARTH_NODE_RAPID_THROW,
     EARTH_TREE_ID,
@@ -138,6 +139,24 @@ describe('Flurry (knife combo research node)', () => {
             expect(modifiers[id]?.comboMax, `${node.id} -> ${id}`).toBeUndefined();
         }
         expect(weaponsTree.nodes.find((n) => n.id === NODE_MORE_ROCK)!.tier).toBeGreaterThan(1);
+    });
+
+    it('Flurry grants Combo 2 to weaponCombo abilities: claws, Collapse, and conjured weapon strikes held from a Create card', () => {
+        // Create Sword, Create Mace, Create Shield, Bloody Claws, Ice Claws, Collapse on the bar.
+        const bar = ['1001', '1005', '1008', '0306', '1501', '0905'];
+        const modifiers = computeAbilityModifiersFromResearch(
+            { [WEAPONS_TREE_ID]: [NODE_KNIFE_COMBO] },
+            getAbilityTagsForId,
+            expandAbilityIdsForResearchModifiers(bar),
+        );
+        // Charge Sword, Charge Mace, Throw Shield (held strikes), then the claws and Collapse.
+        for (const abilityId of ['1002', '1006', '1010', '0306', '1501', '0905']) {
+            expectFlurryCombo(modifiers[abilityId], abilityId);
+        }
+        // The Create cards themselves are not weapon attacks.
+        for (const abilityId of ['1001', '1005', '1008']) {
+            expect(modifiers[abilityId]?.comboMax, abilityId).toBeUndefined();
+        }
     });
 
     it('requires only Knowledge: Combos (no weapon root)', () => {

@@ -6,6 +6,7 @@ import { getAbilityTagsForId } from './Ability';
 import { buildDamageModifierFromResearch } from './damageModifiers';
 import type { TooltipResolveContext } from './tooltipTokens';
 import { getAbility } from './AbilityRegistry';
+import { getConjuredWeaponDefByConjureAbility } from '../game/conjuredWeapons/registry';
 
 /**
  * Returns a `getResearchNodes(treeId)` function bound to the local player, suitable for
@@ -134,8 +135,9 @@ export function hasResearchNode(
 }
 
 /**
- * Bar slots plus nested-card fallbacks and attached companions — needed so research
- * modifiers (e.g. Rapid Throw comboMax) apply to Throw Rock when only Charged Rock is equipped.
+ * Bar slots plus nested-card fallbacks, attached companions, mode swaps and the strikes a conjure card's weapon
+ * grants — needed so research modifiers (e.g. Rapid Throw comboMax) apply to Throw Rock when only Charged
+ * Rock is equipped, and so a held weapon strike (Charge Sword) gets Flurry's Combo through its tag.
  */
 export function expandAbilityIdsForResearchModifiers(unitAbilityIds: readonly string[]): string[] {
     const out: string[] = [];
@@ -150,6 +152,12 @@ export function expandAbilityIdsForResearchModifiers(unitAbilityIds: readonly st
         if (fallbackId && !out.includes(fallbackId)) out.push(fallbackId);
         for (const swappedId of Object.values(ability.abilityModes?.modeAbilityIds ?? {})) {
             if (!out.includes(swappedId)) out.push(swappedId);
+        }
+        const weapon = getConjuredWeaponDefByConjureAbility(id);
+        if (weapon) {
+            for (const weaponAbilityId of [weapon.heldAbilityId, weapon.releaseAbilityId]) {
+                if (!out.includes(weaponAbilityId)) out.push(weaponAbilityId);
+            }
         }
     }
     return out;

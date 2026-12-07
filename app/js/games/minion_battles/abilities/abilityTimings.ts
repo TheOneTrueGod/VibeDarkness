@@ -164,6 +164,30 @@ export interface ConditionalCancelDef {
      * Copied onto the paused cast as `conditionalCancelFollowUp`. Undefined = no auto-start.
      */
     followUpDefault?: 'same_ability';
+    /**
+     * Tried when this def does not fire (its condition fails, or no ability may follow it): one interval exit,
+     * one decision pause. A Combo grant placed on an interval that already has a cancel (Collapse's "Combos to
+     * melee") goes first, with that cancel as its `orElse`, so the two never pause back to back.
+     */
+    orElse?: ConditionalCancelDef;
+}
+
+/**
+ * The first def in `cc`'s `orElse` chain whose condition holds and that `accept` admits (default: any).
+ * `conditionMet` reports whether any def's condition held, accepted or not.
+ */
+export function firstFiringConditionalCancel(
+    cc: ConditionalCancelDef,
+    context: ConditionalCancelConditionContext,
+    accept?: (def: ConditionalCancelDef) => boolean,
+): { def: ConditionalCancelDef | null; conditionMet: boolean } {
+    let conditionMet = false;
+    for (let def: ConditionalCancelDef | undefined = cc; def; def = def.orElse) {
+        if (!def.condition(context)) continue;
+        conditionMet = true;
+        if (!accept || accept(def)) return { def, conditionMet };
+    }
+    return { def: null, conditionMet };
 }
 
 /**

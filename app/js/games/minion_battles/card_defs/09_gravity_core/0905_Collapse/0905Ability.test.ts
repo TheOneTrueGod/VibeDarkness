@@ -42,6 +42,8 @@ import {
     GRAVITY_NODE_LANDSLIDE,
     GRAVITY_TREE_ID,
 } from '../../../../../researchTrees/trees/gravity';
+import { NODE_KNIFE_COMBO, WEAPONS_TREE_ID } from '../../../../../researchTrees/trees/weaponTreeIds';
+import { getAbilityTagsForId } from '../../../abilities/Ability';
 import { ensureAbilityRuntimeState } from '../../../abilities/abilityUses';
 import { WAIT_ABILITY_MODE_MEDIUM } from '../../../abilities/WaitAbility';
 
@@ -225,6 +227,31 @@ describe('CollapseAbility', () => {
         expect(active.conditionalCancelTagFilter).toEqual(['melee']);
         expect(engine.requestConditionalCancelPause).toHaveBeenCalledTimes(1);
         // Landing is still ~0.1s away.
+        expect(a.knockback).toBeTruthy();
+    });
+
+    it('with Flurry, opens one Combo pause (any ability, Collapse again by default) at the same in-air point', () => {
+        const caster = makeCasterWithMeleeFollowUp();
+        caster.abilityModifiers = computeAbilityModifiersFromResearch(
+            { [WEAPONS_TREE_ID]: [NODE_KNIFE_COMBO] },
+            getAbilityTagsForId,
+            caster.abilities,
+        );
+        const a = makeUnit('a', 130, SHARED_Y, 'enemy');
+        const units = [caster, a];
+        const { engine } = makeEngine(units);
+        cast(caster, engine);
+
+        advance(units, engine, COMBO_POINT - 0.03, [caster]);
+        expect(caster.activeAbilities[0]?.conditionalCancelPaused).toBeFalsy();
+
+        advance(units, engine, 0.05, [caster]);
+        const active = caster.activeAbilities[0]!;
+        expect(active.conditionalCancelPaused).toBe(true);
+        expect(active.conditionalCancelTagFilter).toBeUndefined();
+        expect(active.conditionalCancelFollowUp).toBe('same_ability');
+        expect(engine.requestConditionalCancelPause).toHaveBeenCalledTimes(1);
+        // The pulled enemy is still in the air beside the caster.
         expect(a.knockback).toBeTruthy();
     });
 

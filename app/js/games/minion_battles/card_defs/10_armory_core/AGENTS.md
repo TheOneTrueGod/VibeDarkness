@@ -8,6 +8,10 @@ The Armory Core player draws energy and materials out of the terrain around them
 
 How swords and maces should differ — speed, hit band, lunge, bleed, knockback, stun — is in `../../../../researchTrees/trees/Weapons.md`. Read that before adding or retuning a conjured weapon. The shield's slot ability is Throw Shield, with one use, and Burst (Release Charge) is its other mode. A weapon whose held ability should leave nothing sets `leaveTokenWhenHeldUsesEnd: false`. While a weapon is held, its Create card's slot is that held ability, and the other mode (Throw Sword, Whirl, Burst) never takes a slot of its own. Equipping selects that card's first mode. Equipped weapon abilities stay on the bar. A weapon whose every held strike should leave a token (sword, mace) sets `dropTokenEachHeldUse` and calls `landHeldWeaponStrike` on the impact frame. Charge Sword follows Swing Sword, and Charge Mace follows Swing Mace.
 
+## Combo
+
+Weapon abilities from this tree inherit the Combo of the player's basic weapon attacks: tag each one `weaponCombo`, and Flurry (the Weapons tree's Combo research) gives it the same `{Combo N}` as Swing Sword or Swing Mace. Its window opens where its last Cooldown starts, so put that right after the first hit. Charge Sword, Charge Mace and Throw Shield carry the tag. The other modes (Throw Sword, Whirl, Burst) deliberately do not. The held strikes get research modifiers because `expandAbilityIdsForResearchModifiers` adds each conjure card's held and release abilities.
+
 A discarded or thrown sword is a real field object on the frame it is created: the slash impact, or the moment a thrown sword hits or reaches max range. Its resting picture stays hidden until the flight effect finishes. Game time and wall time both count, so an order pause does not freeze the picture. That hide-until-arrival check is `ConcealedArrivalClock` in `game/fieldObjects/concealedArrival.ts`. `FieldObjectManager` creates the object and its flight together.
 
 ## How it is built

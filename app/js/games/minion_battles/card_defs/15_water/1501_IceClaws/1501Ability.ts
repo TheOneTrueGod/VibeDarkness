@@ -88,7 +88,7 @@ const TOOLTIP_BINDINGS: TooltipTokenBindings = {
 
 export const IceClawsAbility_1501 = defineAbility({
     id: CARD_ID,
-    tags: ['melee'],
+    tags: ['melee', 'weaponCombo'],
     name: 'Ice Claws',
     image: iceClawsSvg,
     flavorText: 'Frost runs down your fingers and sets into talons.',
