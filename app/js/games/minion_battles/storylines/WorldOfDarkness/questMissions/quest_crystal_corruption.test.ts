@@ -60,6 +60,13 @@ describe('QuestCrystalCorruptionMission', () => {
         expect(QUEST_CRYSTAL_CORRUPTION.disabled).toBe(false);
     });
 
+    it('turns off DayLight damage through a world modifier, and only in this mission', () => {
+        const { engine } = startBattle();
+        engine.state.worldModifierManager.install(QUEST_CRYSTAL_CORRUPTION.worldModifiers ?? []);
+        expect(engine.state.worldModifierManager.getDayLightDamageMultiplier(1)).toBe(0);
+        expect(CRYSTAL_CORRUPTION.worldModifiers ?? []).toHaveLength(0);
+    });
+
     it('purifies from the inside out: nearest the party spawn first, farthest last', () => {
         const spawns = QUEST_CRYSTAL_CORRUPTION.playerSpawnPoints ?? [];
         const centre = {

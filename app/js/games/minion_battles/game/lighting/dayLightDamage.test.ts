@@ -19,10 +19,14 @@ function mockUnit(overrides: Partial<Unit> & { characterId: string }): Unit {
     } as unknown as Unit;
 }
 
-function mockEngine(intensity: number) {
+function mockEngine(intensity: number, dayLightDamageMultiplier?: number) {
     return {
         eventBus: { emit: vi.fn() },
         getLightIntensity: vi.fn().mockReturnValue(intensity),
+        roundNumber: 1,
+        ...(dayLightDamageMultiplier !== undefined
+            ? { worldModifierManager: { getDayLightDamageMultiplier: () => dayLightDamageMultiplier } }
+            : {}),
     } as unknown as EngineContext;
 }
 
@@ -78,6 +82,28 @@ describe('tickDayLightDamage', () => {
         tickDayLightDamage([unit], engine, 0);
         expect(unit.takeDamage).toHaveBeenCalledWith(
             Math.floor(DAYLIGHT_DAMAGE_PER_INTENSITY * 1.4),
+            null,
+            engine.eventBus,
+            DAYLIGHT_DAMAGE_OPTS,
+        );
+    });
+
+    it('deals no damage and no pulse when world modifiers set the multiplier to 0', () => {
+        const unit = mockUnit({ characterId: 'dark_wolf' });
+        const engine = mockEngine(3, 0);
+
+        tickDayLightDamage([unit], engine, 0);
+        expect(unit.takeDamage).not.toHaveBeenCalled();
+        expect(engine.eventBus.emit).not.toHaveBeenCalled();
+    });
+
+    it('scales damage by the world-modifier multiplier', () => {
+        const unit = mockUnit({ characterId: 'dark_wolf' });
+        const engine = mockEngine(3, 0.5);
+
+        tickDayLightDamage([unit], engine, 0);
+        expect(unit.takeDamage).toHaveBeenCalledWith(
+            Math.floor(DAYLIGHT_DAMAGE_PER_INTENSITY * 3 * 0.5),
             null,
             engine.eventBus,
             DAYLIGHT_DAMAGE_OPTS,

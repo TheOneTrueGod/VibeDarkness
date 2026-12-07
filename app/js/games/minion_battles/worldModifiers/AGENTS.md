@@ -36,6 +36,7 @@ Optional fields:
 | `startsDisabled` | Instance begins disabled; enable later via manager API or `setWorldModifierDisabled` effect. |
 | `ambient` | Always-on effects stub (not implemented in v1; reserve the field for Rainy Storm follow-up). |
 | `resourceGainMultipliers` | `{ [resourceId]: mult }` while active; several modifiers multiply. Resources opt in by calling `WorldModifierManager.getResourceGainMultiplier(id, round)` in their gain code (Static scales its passive recovery; Rainy Storm doubles it). |
+| `dayLightDamageMultiplier` | Scales DayLight damage to dark creatures while active (0 turns it off); several modifiers multiply. Read by `tickDayLightDamage` through `WorldModifierManager.getDayLightDamageMultiplier(round)`. |
 | `rules` | Map of `WorldEventType → WorldEventRule[]`. This is where behavior lives. |
 
 ### `overrideEffect` — per-effect-type stacking policy
@@ -167,6 +168,10 @@ Rain overlay stub + `on_round_start` counter for mid-battle add tests. Ambient r
 | `startsDisabled` | *(omitted)* | Instance begins disabled when `true` |
 
 Includes `ambient: [{ type: 'rain_overlay' }]`, doubles Static gain (`resourceGainMultipliers`), and increments `storm_ticks` on each `on_round_start` while active.
+
+### `gentleDayLightModifier(opts?)`
+
+DayLight still lights the battle but does not burn dark creatures (`dayLightDamageMultiplier`, default 0). Options: `id` (default `'gentle_daylight'`), `damageMultiplier`. Used by Quest: Crystal Corruption.
 
 ---
 

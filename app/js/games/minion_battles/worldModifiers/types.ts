@@ -66,6 +66,12 @@ export interface WorldModifierDef {
     resourceGainMultipliers?: Readonly<Record<string, number>>;
 
     /**
+     * Multiplier on DayLight damage to dark creatures while this modifier is active (0 turns it off).
+     * Read through `WorldModifierManager.getDayLightDamageMultiplier`; several active modifiers multiply.
+     */
+    dayLightDamageMultiplier?: number;
+
+    /**
      * Per-effect-type stacking policy when multiple world modifier effects target the same position.
      * - 'stack'   (default for spawnLightSource): add new source alongside existing ones.
      * - 'replace': deactivate world-modifier-spawned sources at the same grid cell, then spawn new.

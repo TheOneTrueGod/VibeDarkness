@@ -7,6 +7,7 @@
 
 import type { BattleObjectiveDef, LevelEvent, SpecialTilePlacement } from '../../types';
 import { ObjectiveType } from '../../objectiveTypes';
+import { gentleDayLightModifier } from '../../../worldModifiers/presets';
 import { CRYSTAL_POINTS, darkCrystalSpecialTilesAt } from '../MapSegments/50_50_crystal_cave';
 import { questScripts } from '../../../../../storylines/worldOfDarkness/quests.script';
 import {
@@ -94,6 +95,8 @@ export class QuestCrystalCorruptionMission extends CrystalCorruptionMission {
     override specialTiles = SPECIAL_TILES;
     override levelEvents = LEVEL_EVENTS;
     override battleObjectives = BATTLE_OBJECTIVES;
+    /** The purified crystals light the cave but do not burn the dark creatures. */
+    override worldModifiers = [gentleDayLightModifier()];
     override preMissionStory = QUEST_CRYSTAL_SCRIPT.preMissionStory;
     override postMissionStory = QUEST_CRYSTAL_SCRIPT.postMissionStory;
 }

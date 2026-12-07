@@ -277,6 +277,17 @@ export class WorldModifierManager {
         return mult;
     }
 
+    /** Product of `dayLightDamageMultiplier` across every active modifier (1 when none set one). */
+    getDayLightDamageMultiplier(roundNumber: number): number {
+        let mult = 1;
+        for (const inst of this.instances.values()) {
+            const m = inst.def.dayLightDamageMultiplier;
+            if (m === undefined || inst.disabled || !this.isModifierActive(inst.def, roundNumber)) continue;
+            mult *= m;
+        }
+        return mult;
+    }
+
     getActiveModifiersForUI(roundNumber: number): WorldModifierDef[] {
         const active: WorldModifierDef[] = [];
         for (const inst of this.instances.values()) {

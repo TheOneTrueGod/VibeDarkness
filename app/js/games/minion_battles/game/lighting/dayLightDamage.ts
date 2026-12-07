@@ -31,6 +31,9 @@ export function tickDayLightDamage(
     dotMilestoneIndex: number,
 ): void {
     if (dotMilestoneIndex % DAYLIGHT_DAMAGE_DOT_STRIDE !== 0) return;
+    // World modifiers can scale or switch off DayLight damage (e.g. gentleDayLightModifier).
+    const mult = engine.worldModifierManager?.getDayLightDamageMultiplier(engine.roundNumber) ?? 1;
+    if (mult <= 0) return;
 
     let damagedAny = false;
     for (const unit of units) {
@@ -42,7 +45,7 @@ export function tickDayLightDamage(
         const intensity = engine.getLightIntensity(col, row, 'DayLight');
         if (intensity == null || intensity <= 0) continue;
 
-        const damage = Math.floor(DAYLIGHT_DAMAGE_PER_INTENSITY * intensity);
+        const damage = Math.floor(DAYLIGHT_DAMAGE_PER_INTENSITY * intensity * mult);
         if (damage <= 0) continue;
         unit.takeDamage(damage, null, engine.eventBus, { visualKind: DAMAGE_VISUAL_KIND_DAYLIGHT });
         damagedAny = true;
