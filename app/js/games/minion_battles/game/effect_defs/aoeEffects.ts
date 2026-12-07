@@ -2,9 +2,11 @@ import { Container, Graphics } from 'pixi.js';
 import type { Effect } from '../effects/Effect';
 import type { IEffectDef, IEffectRenderContext } from './types';
 import { drawRingBursts, type RingPulseSpec } from './helpers';
+import { GRAVITY_THEME } from '../../themes/abilityThemes';
+import { resolveAbilityTheme } from '../../themes/abilityTheme';
 
-/** Default gravity kit violet (`#a855f7`). */
-export const GRAVITY_VIOLET = 0xa855f7;
+/** Default gravity kit violet: the Gravity theme's primary (`#a855f7`). */
+export const GRAVITY_VIOLET = resolveAbilityTheme(GRAVITY_THEME).primaryNum;
 
 export const GRAVITY_FIELD_EFFECT_TYPE = 'GravityField';
 export const LIFT_COLUMN_EFFECT_TYPE = 'LiftColumn';

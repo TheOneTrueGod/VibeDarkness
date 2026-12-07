@@ -2,6 +2,7 @@ import type { RecoveryChargeType } from '../abilityUses';
 import type { ExplosionEffectProperties } from '../../game/effects/effectProperties';
 import type { TerrainClearPresetName, TerrainClearSpec } from '../../game/terrainEffects/terrainClearing';
 import type { AbsorbBurstPresetName, AbsorbBurstStyle } from '../../game/effects/absorbBurst';
+import type { SpellCircleFlashSpec } from '../../game/spellCircles/spellCircles';
 
 /**
  * Declarative effect variants for ability event rules.
@@ -33,6 +34,11 @@ export type AbilityEffect =
         resourceId: string;
         /** Added to the pool, clamped to its max. The ability's research `resourceGainFlat` adds to it. */
         amount: number;
+        /**
+         * Visual only: a spell circle flashed on the unit that gains the resource (usually faint and brief,
+         * e.g. `GRAVITY_GAIN_SPELL_CIRCLE`). Skipped when nothing is granted.
+         */
+        spellCircle?: SpellCircleFlashSpec;
     }
     | {
         type: 'grantChargeToNearbyAllies';

@@ -35,6 +35,7 @@ import {
 } from '../MapSegments/50_49_cliff_path_north';
 import type { TerrainManager } from '../../../terrain/TerrainManager';
 import { getTerrainForSegment } from '../../../terrain/segmentRegistry';
+import { WALL_CRYSTAL_TILE_DEFAULTS } from '../../specialTileDefs';
 
 export const QUEST_PUSH_NORTH_MISSION_ID = 'quest_push_north';
 
@@ -256,25 +257,24 @@ const BATTLE_OBJECTIVES: BattleObjectiveDef[] = [
     },
 ];
 
-/** 50_49 is the top segment (origin 0,0) — segment-local campfire coords are global here. */
-const CLIFF_PATH_CAMPFIRES: SpecialTilePlacement[] = CLIFF_PATH_CAMPFIRE_POINTS.map(({ col, row }) => ({
-    defId: 'Campfire' as const,
-    col,
-    row,
-    hp: 5,
-    emitsLight: { lightAmount: 4, radius: 2, lightType: 'FireLight' },
-}));
+/** A lit (awake) crystal light, like the castle missions' wall crystals. */
+function litCrystalLight(col: number, row: number): SpecialTilePlacement {
+    return { ...WALL_CRYSTAL_TILE_DEFAULTS, col, row, dormant: false };
+}
+
+/** 50_49 is the top segment (origin 0,0) — segment-local light coords are global here. */
+const CLIFF_PATH_LIGHTS: SpecialTilePlacement[] = CLIFF_PATH_CAMPFIRE_POINTS.map(({ col, row }) =>
+    litCrystalLight(col, row),
+);
+
+/** Lit crystal set into the rock wall on the east side of the cave's north opening (global grid). */
+export const QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT = { col: 12, row: BOTTOM_OFFSET_ROW } as const;
 
 const SPECIAL_TILES: SpecialTilePlacement[] = [
-    {
-        defId: 'Campfire',
-        col: CAVE_CAMPFIRE.col,
-        row: CAVE_CAMPFIRE.row + BOTTOM_OFFSET_ROW,
-        hp: 5,
-        emitsLight: { lightAmount: 4, radius: 2 },
-    },
+    litCrystalLight(CAVE_CAMPFIRE.col, CAVE_CAMPFIRE.row + BOTTOM_OFFSET_ROW),
     ...crystalSpecialTilesAt(0, BOTTOM_OFFSET_ROW),
-    ...CLIFF_PATH_CAMPFIRES,
+    ...CLIFF_PATH_LIGHTS,
+    litCrystalLight(QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT.col, QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT.row),
 ];
 
 const QUEST_PUSH_NORTH_SCRIPT = questScripts.quest_push_north;

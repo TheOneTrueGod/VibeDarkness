@@ -86,6 +86,11 @@ export function ringBurstWaveTimeSec(waveIndex: number): number {
 }
 /** Spawn radius (tiles) around the randomly chosen Arena Ring point. */
 export const RING_BURST_SPAWN_RADIUS_TILES = 2;
+/**
+ * Slimes join every Nth burst wave (swarmlings still join every wave), so the
+ * slime rate is halved: 8 waves -> 4 slimes over the window.
+ */
+export const RING_BURST_SLIME_WAVE_EVERY = 2;
 
 // --- Swarm nest ------------------------------------------------------------
 export const SWARM_NEST_MAX_SWARMLINGS = 8;
@@ -143,37 +148,42 @@ function buildSwarmNest(): EnemySpawnDef {
     };
 }
 
-/** One burst wave: a slime + a swarmling at a random Arena Ring point, fired at `atSeconds`. */
-function ringBurstWave(engine: GameEngine, atSeconds: number): LevelEvent {
+/**
+ * One burst wave at a random Arena Ring point, fired at `atSeconds`: a swarmling,
+ * plus a slime when `includeSlime` is set.
+ */
+function ringBurstWave(engine: GameEngine, atSeconds: number, includeSlime: boolean): LevelEvent {
     const ring =
         ARENA_RING_SPAWN_POINTS[
             engine.generateRandomInteger(0, ARENA_RING_SPAWN_POINTS.length - 1)
         ]!;
     const world = gridToWorld(ring.col, ring.row);
     const spawnTarget = { x: world.x, y: world.y, radius: RING_BURST_SPAWN_RADIUS_TILES };
-    const spawns: SpawnWaveEntry[] = [
-        {
+    const spawns: SpawnWaveEntry[] = [];
+    if (includeSlime) {
+        spawns.push({
             characterId: 'slime',
             spawnBehaviour: 'anywhere',
             spawnTarget,
             spawnCount: 1,
             unitAITreeId: 'hunt',
-        },
-        {
-            characterId: 'swarmling',
-            spawnBehaviour: 'anywhere',
-            spawnTarget,
-            spawnCount: 1,
-            unitAITreeId: 'hunt',
-        },
-    ];
+        });
+    }
+    spawns.push({
+        characterId: 'swarmling',
+        spawnBehaviour: 'anywhere',
+        spawnTarget,
+        spawnCount: 1,
+        unitAITreeId: 'hunt',
+    });
     return { type: 'spawnWave', trigger: { afterSeconds: atSeconds }, spawns };
 }
 
 function buildRingBurstWaves(engine: GameEngine): LevelEvent[] {
     const waves: LevelEvent[] = [];
     for (let i = 0; i < RING_BURST_WAVE_COUNT; i++) {
-        waves.push(ringBurstWave(engine, ringBurstWaveTimeSec(i)));
+        const includeSlime = i % RING_BURST_SLIME_WAVE_EVERY === 0;
+        waves.push(ringBurstWave(engine, ringBurstWaveTimeSec(i), includeSlime));
     }
     return waves;
 }

@@ -279,7 +279,7 @@ function applyAction(
                 const amount = action[key];
                 if (amount) acc.resourceDelta[key] = (acc.resourceDelta[key] ?? 0) + amount;
             }
-            return state;
+            return action.alsoGrantResearch ? grant(state, action.alsoGrantResearch.treeId, action.alsoGrantResearch.nodeId) : state;
         default:
             // heal_wounds etc. only affect a live match.
             return state;

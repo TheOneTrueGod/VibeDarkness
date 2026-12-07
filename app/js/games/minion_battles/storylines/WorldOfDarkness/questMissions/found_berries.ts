@@ -4,6 +4,7 @@
  * and the shared Search for loose metals pick.
  */
 
+import { KNOWLEDGE_SYSTEM_CAMPAIGN_RESOURCES } from '../../../../../accountKnowledge';
 import { BaseMissionDef } from '../../BaseMissionDef';
 import { NINJUTSU_DISABLED } from '../../../game/ninjutsu/ninjutsuConfig';
 import { TerrainGrid, CELL_SIZE } from '../../../terrain/TerrainGrid';
@@ -51,6 +52,7 @@ export class FoundBerriesMission extends BaseMissionDef {
     challengeRating = PLAINS_STORY_CHALLENGE_RATING;
     tags = [LOCATION_PLAINS_TAG];
     randomStoryPool = true;
+    completionRewards = { knowledgeKeys: [KNOWLEDGE_SYSTEM_CAMPAIGN_RESOURCES] };
 }
 
 export const FOUND_BERRIES = new FoundBerriesMission();

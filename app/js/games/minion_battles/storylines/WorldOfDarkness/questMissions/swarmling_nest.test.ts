@@ -11,6 +11,7 @@ import {
     CENTRE_SWARMLING_COUNT,
     CENTRE_WOLF_COUNT,
     RING_BURST_INTERVAL_SEC,
+    RING_BURST_SLIME_WAVE_EVERY,
     RING_BURST_WAVE_COUNT,
     RING_BURST_WINDOW_SEC,
     ringBurstWaveTimeSec,
@@ -113,10 +114,12 @@ describe('SwarmlingNestMission', () => {
             x: p.col * cellSize + cellSize / 2,
             y: p.row * cellSize + cellSize / 2,
         }));
-        for (const wave of waves) {
+        waves.forEach((wave, i) => {
             if (wave.type !== 'spawnWave') throw new Error('bad wave');
             const characterIds = wave.spawns.map((s) => s.characterId).sort();
-            expect(characterIds).toEqual(['slime', 'swarmling']);
+            const expectedIds =
+                i % RING_BURST_SLIME_WAVE_EVERY === 0 ? ['slime', 'swarmling'] : ['swarmling'];
+            expect(characterIds).toEqual(expectedIds);
             for (const spawn of wave.spawns) {
                 expect(spawn.spawnBehaviour).toBe('anywhere');
                 const onRing = ringWorld.some(
@@ -124,7 +127,7 @@ describe('SwarmlingNestMission', () => {
                 );
                 expect(onRing).toBe(true);
             }
-        }
+        });
         engine.destroy();
     });
 

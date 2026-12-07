@@ -172,6 +172,8 @@ export const FORCE_PUSH_ENEMY_DAMAGE = 8;
 export const FORCE_PUSH_FLUNG_HIT_DAMAGE = 2;
 /** Damage to the flung unit when they hit a wall. */
 export const FORCE_PUSH_WALL_UNIT_DAMAGE = 8;
+/** Damage to a structure the flung unit hits (it takes the wall hit too). */
+export const FORCE_PUSH_WALL_STRUCTURE_DAMAGE = FORCE_PUSH_WALL_UNIT_DAMAGE;
 /**
  * Damage to the wall itself. A fresh wall has 100 health, so two hits destroy it.
  * Kept as its own number from the damage the flung unit takes.

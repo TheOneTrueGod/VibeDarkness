@@ -8,7 +8,7 @@ export function researchGrantFromStoryAction(
     if (action.type === 'grant_research_to_player') {
         return { treeId: action.treeId, nodeId: action.nodeId };
     }
-    if (action.type === 'equip_item' && action.alsoGrantResearch) {
+    if ((action.type === 'equip_item' || action.type === 'grant_resources') && action.alsoGrantResearch) {
         return action.alsoGrantResearch;
     }
     return undefined;

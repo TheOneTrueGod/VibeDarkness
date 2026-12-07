@@ -16,6 +16,7 @@ import type { Projectile } from '../../game/projectiles/Projectile';
 import { areEnemies } from '../../game/teams';
 import { Effect } from '../../game/effects/Effect';
 import { createAbsorbBurst, resolveAbsorbBurstStyle } from '../../game/effects/absorbBurst';
+import { spawnSpellCircleFlash } from '../../game/spellCircles/spellCircles';
 import { tileCentre } from '../tileAreaHelpers';
 import { getModifiedAbilityDamage } from '../damageModifiers';
 import type { AbilityCondition } from './AbilityCondition';
@@ -327,7 +328,12 @@ function applyEffect(effect: AbilityEffect, context: AbilityEventRuntimeContext)
             const bonus = context.caster.abilityModifiers?.[context.ability.id]?.resourceGainFlat ?? 0;
             const amount = effect.amount + bonus;
             if (amount <= 0) return;
-            context.caster.getResource(effect.resourceId)?.add(amount);
+            const resource = context.caster.getResource(effect.resourceId);
+            if (!resource) return;
+            resource.add(amount);
+            if (effect.spellCircle && context.engine.addEffect) {
+                spawnSpellCircleFlash(context.engine, context.caster, effect.spellCircle);
+            }
             return;
         }
         case 'grantChargeToNearbyAllies': {

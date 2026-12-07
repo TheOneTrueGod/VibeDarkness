@@ -7,6 +7,7 @@ import {
     FOUND_BERRIES_OPTION_EAT,
     FOUND_BERRIES_OPTION_KEEP,
 } from './found_berries';
+import { KNOWLEDGE_SYSTEM_CAMPAIGN_RESOURCES } from '../../../../../accountKnowledge';
 import { searchForLooseMetalsText } from '../../../../../storylines/worldOfDarkness/quests.script';
 import {
     FOUND_BERRIES_EAT_HUNGER_RECOVERY,
@@ -56,5 +57,11 @@ describe('Found Berries choices', () => {
             type: 'grant_resources',
             metal: SURFACE_METAL_HARVEST_METAL,
         });
+    });
+});
+
+describe('Found Berries grants', () => {
+    it('grants knowledge of campaign resources on completion', () => {
+        expect(FOUND_BERRIES.completionRewards?.knowledgeKeys).toContain(KNOWLEDGE_SYSTEM_CAMPAIGN_RESOURCES);
     });
 });

@@ -5,7 +5,7 @@
  * (`buffs/constantShield.ts`) for `GRAVITY_SHIELD_DURATION_SECONDS`: it refills to `GRAVITY_SHIELD_FLOOR`
  * after every hit, so each hit is reduced by that much, until `GRAVITY_SHIELD_MAX_HITS` absorbs or the time ends.
  * The first attack the shield absorbs returns some Gravity to the caster (ON_BLOCK_SUCCESS fired
- * by the sourced ShieldBuff).
+ * by the sourced ShieldBuff), with a faint Gravity spell circle flashed on the caster.
  *
  * Research: `shieldFlat` raises the floor, `shieldHitsFlat` the hit limit, `resourceGainFlat` the refund
  * (added by the `grantResource` effect itself), and `triggerCapFlat` how many blocks refund (the event's `maxTriggers`).
@@ -43,13 +43,17 @@ import {
     GRAVITY_SHIELD_TARGET_LABEL,
     GRAVITY_SHIELD_SPELL_CIRCLE_INTENSITY,
 } from '../gravityConstants';
-import { GRAVITY_SHIELD_PARTICLE_AURA, gravitySpellCircle } from '../gravitySpellCircle';
+import { GRAVITY_GAIN_SPELL_CIRCLE, GRAVITY_SHIELD_PARTICLE_AURA, gravitySpellCircle } from '../gravitySpellCircle';
+import { getAbilityTheme } from '../../../themes/abilityTheme';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Gravity)}04`;
 const MAX_USES = 1;
 const HOWL_SHOCKWAVE_EFFECT_TYPE = 'HowlShockwave';
 
-const GRAVITY_SHIELD_HITBOX = unitRangeHitbox(GRAVITY_SHIELD_MAX_RANGE, 0, true);
+// The Gravity theme's primary, the same purple as Force Push's aim.
+const GRAVITY_SHIELD_HITBOX = unitRangeHitbox(GRAVITY_SHIELD_MAX_RANGE, 0, true, {
+    color: getAbilityTheme(CARD_ID).primaryNum,
+});
 const GRAVITY_SHIELD_CAST_END = GRAVITY_SHIELD_PREFIRE_TIME + GRAVITY_SHIELD_ACTIVE_DURATION + GRAVITY_SHIELD_COOLDOWN_DURATION;
 
 const GRAVITY_SHIELD_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
@@ -159,6 +163,7 @@ export const GravityShieldAbility = defineAbility({
                     type: 'grantResource',
                     resourceId: ResourceId.Gravity,
                     amount: GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND,
+                    spellCircle: GRAVITY_GAIN_SPELL_CIRCLE,
                 }],
             },
         ],

@@ -51,6 +51,8 @@ export interface StoryChoiceActionGrantResources extends MissionBonusResourceDel
      * to wait until all players have chosen before finalizing rewards.
      */
     alsoGrantToOthers?: MissionBonusResourceDelta;
+    /** Also grants this research node to the choosing player's campaign character (as `equip_item`'s does). */
+    alsoGrantResearch?: { treeId: string; nodeId: string };
 }
 
 /** Choice action: grant one research node to the player's selected campaign character. */

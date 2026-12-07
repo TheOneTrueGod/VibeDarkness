@@ -38,6 +38,11 @@ export interface HoverFlightState {
     casterTeamId: TeamId;
     /** Enemies already passed through this flight. */
     passedUnitIds: string[];
+    /**
+     * Damage the flight itself deals to a structure it slams into (the structure stops it).
+     * Credited to `source.unitId`. Omit for flights that leave structures unharmed.
+     */
+    structureImpactDamage?: number;
 }
 
 export interface HoverFlightEngine {
@@ -67,6 +72,8 @@ export interface HoverFlightWallContact {
     /** Unit vector the body should bounce along. */
     reflectedDir: { x: number; y: number };
     kind: 'terrain' | 'structure';
+    /** The structure (or other immovable unit) that stopped the body, when `kind` is 'structure'. */
+    struck?: Unit;
 }
 
 export interface HoverFlightHandler {
@@ -89,6 +96,8 @@ export interface BeginHoverLiftParams {
     collisionGrace: number;
     source: KnockbackSource;
     casterTeamId: TeamId;
+    /** See `HoverFlightState.structureImpactDamage`. */
+    structureImpactDamage?: number;
 }
 
 /** Start the rise. Structures never leave the ground. Replaces any flight already on the unit. */
@@ -111,6 +120,7 @@ export function beginHoverLift(unit: Unit, params: BeginHoverLiftParams): boolea
         source: { ...params.source },
         casterTeamId: params.casterTeamId,
         passedUnitIds: [],
+        ...(params.structureImpactDamage ? { structureImpactDamage: params.structureImpactDamage } : {}),
     };
     unit.invalidateMovementPath();
     return true;
@@ -190,6 +200,9 @@ export function hoverFlightFromJSON(raw: unknown): HoverFlightState | null {
         passedUnitIds: Array.isArray(data.passedUnitIds)
             ? data.passedUnitIds.filter((id): id is string => typeof id === 'string')
             : [],
+        ...(typeof data.structureImpactDamage === 'number' && data.structureImpactDamage > 0
+            ? { structureImpactDamage: data.structureImpactDamage }
+            : {}),
     };
 }
 
@@ -266,11 +279,13 @@ export function updateHoverFlight(unit: Unit, dt: number, engine: HoverFlightEng
         if (contact.kind === 'stop') {
             unit.x = contact.contactX;
             unit.y = contact.contactY;
+            damageStruckStructure(contact.other, state, engine);
             finishOnSolid(unit, state, engine, {
                 impact: { x: contact.contactX, y: contact.contactY },
                 reflectedDir: reflectOffNormal(state.vx, state.vy, contact.nx, contact.ny),
                 kind: 'structure',
                 tile: tileOf(contact.contactX, contact.contactY),
+                struck: contact.other,
             });
             return;
         }
@@ -318,6 +333,13 @@ function beginFall(state: HoverFlightState): void {
     state.vy = 0;
     state.speed = 0;
     state.distanceRemaining = 0;
+}
+
+/** Apply the flight's `structureImpactDamage` to a structure that stopped it. */
+function damageStruckStructure(other: Unit, state: HoverFlightState, engine: HoverFlightEngine): void {
+    const damage = state.structureImpactDamage ?? 0;
+    if (damage <= 0 || !hasUnitTag(other, UnitTag.Structure)) return;
+    other.takeDamage(damage, state.source.unitId, engine.eventBus);
 }
 
 function finishOnSolid(

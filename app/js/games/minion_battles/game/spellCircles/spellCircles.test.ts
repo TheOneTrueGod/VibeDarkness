@@ -38,6 +38,7 @@ import {
     listSpellCircleStyles,
     registerSpellCircleStyle,
     spawnSpellCircle,
+    spawnSpellCircleFlash,
 } from './spellCircles';
 
 const CASTER = { id: 'caster', x: 100, y: 50, radius: 20 };
@@ -92,6 +93,25 @@ describe('spell circle styles', () => {
         expect(added).toHaveLength(1);
         expect(added[0]!.effectData.radius).toBe(33);
         expect(added[0]!.duration).toBe(1);
+    });
+
+    it('flashes a circle that belongs to no cast, faded by its opacity', () => {
+        const added: Effect[] = [];
+        const sink = { addEffect: (e: Effect) => added.push(e) };
+        expect(spawnSpellCircleFlash(sink, CASTER, {
+            style: SPELL_CIRCLE_STYLE_GRAVITY, opacity: 0.25, seconds: 0.3, linger: 0.2,
+        })).toBe(true);
+        const flash = added[0]!;
+        expect(flash.duration).toBeCloseTo(0.5);
+        expect(flash.effectData.castBound).toBeUndefined();
+        expect(castBoundAlpha(flash)).toBeCloseTo(0.25);
+        // Nothing to fizzle it: the owner casting nothing does not cut it.
+        expect(updateCastBound(flash, 0.1, () => ({ activeAbilities: [] }))).toBe(false);
+    });
+
+    it('defaults to full opacity', () => {
+        const effect = createSpellCircleEffect(CASTER, { style: SPELL_CIRCLE_STYLE_GRAVITY }, { castSeconds: 1, abilityId: 'x' })!;
+        expect(castBoundAlpha(effect)).toBe(1);
     });
 });
 

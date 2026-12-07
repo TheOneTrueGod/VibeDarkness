@@ -137,6 +137,38 @@ describe('hoverFlight', () => {
         expect(unit.x).toBeLessThan(rockCol * CELL_SIZE);
     });
 
+    it('stops on a structure and deals its structureImpactDamage to it', () => {
+        const flung = makeUnit('flung', 100);
+        const nest = makeUnit('nest', 180);
+        nest.tags.push(UnitTag.Structure);
+        beginHoverLift(flung, {
+            hoverHeight: HOVER_HEIGHT,
+            liftDuration: LIFT_DURATION,
+            fallDuration: FALL_DURATION,
+            collisionRadius: DEFAULT_UNIT_RADIUS,
+            collisionGrace: DEFAULT_UNIT_RADIUS,
+            source: { unitId: 'caster', abilityId: 'test_hover' },
+            casterTeamId: 'player',
+            structureImpactDamage: 8,
+        });
+        launchHoverFlight(flung, { x: 1, y: 0 }, SPEED, DISTANCE);
+        const engine = engineFor([flung, nest]);
+        fly(flung, DISTANCE / SPEED, engine);
+        expect(flung.hoverFlight).toBeNull();
+        expect(flung.x).toBeLessThan(nest.x);
+        expect(nest.hp).toBe(100 - 8);
+    });
+
+    it('leaves a structure unharmed without structureImpactDamage', () => {
+        const flung = makeUnit('flung', 100);
+        const nest = makeUnit('nest', 180);
+        nest.tags.push(UnitTag.Structure);
+        lift(flung);
+        launchHoverFlight(flung, { x: 1, y: 0 }, SPEED, DISTANCE);
+        fly(flung, DISTANCE / SPEED, engineFor([flung, nest]));
+        expect(nest.hp).toBe(100);
+    });
+
     it('a cancelled lift falls in place', () => {
         const unit = makeUnit('flung', 100);
         lift(unit);
@@ -152,6 +184,7 @@ describe('hoverFlight', () => {
         lift(unit);
         launchHoverFlight(unit, { x: 3, y: 4 }, SPEED, DISTANCE);
         unit.hoverFlight!.passedUnitIds.push('already');
+        unit.hoverFlight!.structureImpactDamage = 8;
         const restored = hoverFlightFromJSON(serializeHoverFlight(unit.hoverFlight!));
         expect(restored).toEqual(unit.hoverFlight);
         expect(restored?.passedUnitIds).not.toBe(unit.hoverFlight?.passedUnitIds);

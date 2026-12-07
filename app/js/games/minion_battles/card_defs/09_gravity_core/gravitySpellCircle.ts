@@ -1,6 +1,10 @@
 import { CastBehaviours } from '../../abilities/CastBehaviours';
 import type { CastBehaviourEntry } from '../../abilities/castBehaviourTypes';
-import { GRAVITY_SPELL_CIRCLE_COLORS, SPELL_CIRCLE_STYLE_GRAVITY } from '../../game/spellCircles/spellCircles';
+import {
+    GRAVITY_SPELL_CIRCLE_COLORS,
+    SPELL_CIRCLE_STYLE_GRAVITY,
+    type SpellCircleFlashSpec,
+} from '../../game/spellCircles/spellCircles';
 import type { Effect } from '../../game/effects/Effect';
 import { createParticleWave, type ParticleWaveStyle } from '../../game/effects/particleWave';
 import type { SpeckStyle } from '../../game/effects/specks';
@@ -28,6 +32,18 @@ export const GRAVITY_FORCED_MOVE_TRAIL: ForcedMoveTrailSpec = {
     perPx: 0.3,
     spreadFrac: 0.6,
     style: { ...GRAVITY_SPECK_STYLE, seconds: [0.5, 0.9], driftPx: 5 },
+};
+
+/**
+ * A faint, brief Gravity vortex on a unit that gains Gravity outside a cast (Gravity Shield's refund). Put it
+ * on a `grantResource` effect's `spellCircle`.
+ */
+export const GRAVITY_GAIN_SPELL_CIRCLE: SpellCircleFlashSpec = {
+    style: SPELL_CIRCLE_STYLE_GRAVITY,
+    intensity: 0,
+    opacity: 0.3,
+    seconds: 0.25,
+    linger: 0.2,
 };
 
 /**

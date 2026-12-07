@@ -40,9 +40,14 @@ export function castBoundFizzle(effect: Effect): number {
     return typeof value === 'number' ? Math.min(1, Math.max(0, value)) : 0;
 }
 
-/** Alpha multiplier for a cast-bound effect's painter. */
+/**
+ * Alpha multiplier for a cast-bound effect's painter: the fizzle fade times `effectData.opacity` (default 1;
+ * a spell circle's `SpellCircleSpec.opacity`).
+ */
 export function castBoundAlpha(effect: Effect): number {
-    return 1 - castBoundFizzle(effect);
+    const opacity = effect.effectData?.opacity;
+    const base = typeof opacity === 'number' ? Math.min(1, Math.max(0, opacity)) : 1;
+    return base * (1 - castBoundFizzle(effect));
 }
 
 /**

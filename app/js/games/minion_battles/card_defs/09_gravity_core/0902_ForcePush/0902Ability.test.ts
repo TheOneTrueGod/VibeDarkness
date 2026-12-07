@@ -35,6 +35,7 @@ import {
     FORCE_PUSH_RELEASE_DURATION,
     FORCE_PUSH_SELECT_TICK,
     FORCE_PUSH_TARGET_LABEL,
+    FORCE_PUSH_WALL_STRUCTURE_DAMAGE,
     FORCE_PUSH_WALL_TERRAIN_DAMAGE,
     FORCE_PUSH_WALL_UNIT_DAMAGE,
 } from '../gravityConstants';
@@ -311,6 +312,20 @@ describe('ForcePushAbility', () => {
         expect(flung.x).toBeLessThan(rockCol * CELL_SIZE);
         expect(terrainManager.getFloorTile(rockCol, rockRow)?.destructible?.health)
             .toBe(EARTH_CORE_STONE_HEALTH - FORCE_PUSH_WALL_TERRAIN_DAMAGE);
+    });
+
+    it('a structure hit damages the structure as well as the flung unit', () => {
+        const caster = makeCaster(GRAVITY_DEFAULT_MAX);
+        const flung = makeUnit('flung', MOVER_START_X, SHARED_Y, 'enemy');
+        const nest = makeUnit('nest', STRUCK_CENTER_X, SHARED_Y, 'enemy');
+        nest.tags.push(UnitTag.Structure);
+        const engine = makeEngine([caster, flung, nest]);
+        castAt(caster, flung, engine);
+        advanceSimulation([caster, flung, nest], engine, LAUNCH_AT + FLIGHT_TIME, [caster]);
+
+        expect(flung.hp).toBe(100 - FORCE_PUSH_WALL_UNIT_DAMAGE);
+        expect(nest.hp).toBe(100 - FORCE_PUSH_WALL_STRUCTURE_DAMAGE);
+        expect(flung.x).toBeLessThan(nest.x);
     });
 
     it('travels about a rock-spike length on open ground', () => {

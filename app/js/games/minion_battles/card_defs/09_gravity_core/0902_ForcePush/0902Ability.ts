@@ -53,6 +53,7 @@ import {
     FORCE_PUSH_RELEASE_DURATION,
     FORCE_PUSH_SELECT_TICK,
     FORCE_PUSH_TARGET_LABEL,
+    FORCE_PUSH_WALL_STRUCTURE_DAMAGE,
     FORCE_PUSH_WALL_STUN_DURATION,
     FORCE_PUSH_WALL_TERRAIN_DAMAGE,
     FORCE_PUSH_WALL_UNIT_DAMAGE,
@@ -61,6 +62,7 @@ import {
 import { GRAVITY_FORCED_MOVE_TRAIL, gravitySpellCircle } from '../gravitySpellCircle';
 import { registerForcedMoveTrail } from '../../../game/effects/forcedMoveTrails';
 import { GRAVITY_VIOLET } from '../../../game/effect_defs/aoeEffects';
+import { getAbilityTheme } from '../../../themes/abilityTheme';
 import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import {
     formatTooltipLegacyLines,
@@ -98,7 +100,7 @@ const PUNCH_IMPACT_AT = 0.35;
 
 const TOOLTIP_LINES = [
     'Fling an enemy. It deals {{ENEMY_DAMAGE}} damage to enemies it hits and takes {{FLUNG_DAMAGE}}',
-    'Walls deal {{WALL_DAMAGE}} damage and stun it',
+    'Walls deal {{WALL_DAMAGE}} damage and stun it. Structures it hits take {{STRUCTURE_DAMAGE}}',
     `{Knockback ${FORCE_PUSH_KNOCKBACK_TIER}}`,
 ] as const;
 
@@ -106,6 +108,7 @@ const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     ENEMY_DAMAGE: { kind: 'damage', base: FORCE_PUSH_ENEMY_DAMAGE },
     FLUNG_DAMAGE: { kind: 'damage', base: FORCE_PUSH_FLUNG_HIT_DAMAGE },
     WALL_DAMAGE: { kind: 'damage', base: FORCE_PUSH_WALL_UNIT_DAMAGE },
+    STRUCTURE_DAMAGE: { kind: 'damage', base: FORCE_PUSH_WALL_STRUCTURE_DAMAGE },
 };
 
 const FORCE_PUSH_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
@@ -145,6 +148,7 @@ const liftCarry: CastBehaviour = {
             collisionGrace: FORCE_PUSH_COLLISION_GRACE_PX,
             source: { unitId: ctx.caster.id, abilityId: ctx.abilityId },
             casterTeamId: ctx.caster.teamId,
+            structureImpactDamage: FORCE_PUSH_WALL_STRUCTURE_DAMAGE,
         });
         if (!started) return;
         eng.interruptUnitAndRefundAbilities?.(target);
@@ -539,14 +543,16 @@ export const ForcePushAbility = defineAbility({
         if (!anchor) return;
         const tip = aimTip(anchor, mouseWorld, eng);
         const width = FORCE_PUSH_HIT_RADIUS * 2;
+        // The Gravity theme's primary; Gravity Shield's pick rings use the same entry.
+        const color = getAbilityTheme(CARD_ID).primaryNum;
         gr.moveTo(anchor.x, anchor.y);
         gr.lineTo(tip.x, tip.y);
-        gr.stroke({ color: GRAVITY_VIOLET, width, alpha: 0.22 });
+        gr.stroke({ color, width, alpha: 0.22 });
         gr.moveTo(anchor.x, anchor.y);
         gr.lineTo(tip.x, tip.y);
-        gr.stroke({ color: GRAVITY_VIOLET, width: 2, alpha: 0.85 });
+        gr.stroke({ color, width: 2, alpha: 0.85 });
         gr.circle(tip.x, tip.y, FORCE_PUSH_HIT_RADIUS);
-        gr.stroke({ color: GRAVITY_VIOLET, width: 2, alpha: 0.7 });
+        gr.stroke({ color, width: 2, alpha: 0.7 });
     },
 });
 

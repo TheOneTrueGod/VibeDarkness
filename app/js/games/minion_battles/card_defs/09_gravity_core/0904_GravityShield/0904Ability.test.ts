@@ -25,6 +25,13 @@ import {
     GRAVITY_SHIELD_PREFIRE_TIME,
 } from '../gravityConstants';
 import { GravityShieldAbility } from './0904Ability';
+import { GRAVITY_GAIN_SPELL_CIRCLE } from '../gravitySpellCircle';
+import { GRAVITY_SPELL_CIRCLE_EFFECT_TYPE } from '../../../game/effect_defs/gravitySpellCircle';
+import type { Effect } from '../../../game/effects/Effect';
+import { castBoundAlpha } from '../../../game/effects/castBound';
+import { getAbilityTheme } from '../../../themes/abilityTheme';
+import { GRAVITY_VIOLET } from '../../../game/effect_defs/aoeEffects';
+import type { UnitRangeHitboxSpec } from '../../../hitboxes/UnitRangeHitboxSpec';
 import { computeAbilityModifiersFromResearch } from '../../../../../researchTrees/evaluator';
 import {
     GRAVITY_NODE_CORE,
@@ -175,6 +182,41 @@ describe('GravityShieldAbility', () => {
 
         strike(ally, engine, 3);
         expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND);
+    });
+
+    it('flashes a faint Gravity spell circle on the caster when the refund lands, not tied to any cast', () => {
+        const caster = makeCaster(GRAVITY_SHIELD_GRAVITY_COST);
+        const ally = makeAlly('ally');
+        const engine = makeEngine([caster, ally]);
+        const gravityCircles = (): Effect[] => (engine.addEffect as ReturnType<typeof vi.fn>).mock.calls
+            .map((c) => c[0] as Effect)
+            .filter((e) => e.effectType === GRAVITY_SPELL_CIRCLE_EFFECT_TYPE);
+
+        executeUnitAbility(caster, GravityShieldAbility, targetsFor(ally), engine);
+        advanceSimulation([caster, ally], engine, ACTIVE_TICK_ADVANCE + 1);
+        const before = gravityCircles().length;
+
+        strike(ally, engine, 3);
+        const flashes = gravityCircles().slice(before);
+        expect(flashes).toHaveLength(1);
+        const flash = flashes[0]!;
+        expect(flash.ownerActorId).toBe(caster.id);
+        expect(flash.effectData.castBound).toBeUndefined();
+        expect(castBoundAlpha(flash)).toBeCloseTo(GRAVITY_GAIN_SPELL_CIRCLE.opacity!);
+        expect(castBoundAlpha(flash)).toBeLessThan(0.5);
+        expect(flash.duration).toBeLessThan(1);
+
+        // No refund, no flash.
+        strike(ally, engine, 3);
+        expect(gravityCircles().slice(before)).toHaveLength(1);
+    });
+
+    it("tints its pick rings with the Gravity theme's primary, the violet Force Push aims with", () => {
+        const caster = makeCaster(GRAVITY_SHIELD_GRAVITY_COST);
+        const engine = makeEngine([caster]);
+        const hitbox = getSelectTargetDefsFromTimings(GravityShieldAbility, caster, engine)[0]!.hitbox as UnitRangeHitboxSpec;
+        expect(hitbox.previewStyle.color).toBe(getAbilityTheme(CARD_ID).primaryNum);
+        expect(hitbox.previewStyle.color).toBe(GRAVITY_VIOLET);
     });
 
     it('reduces every hit by the floor and refills instead of breaking', () => {

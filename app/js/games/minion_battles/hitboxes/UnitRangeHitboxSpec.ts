@@ -21,16 +21,24 @@ import { drawCrosshair, drawRangeRings } from '../abilities/previewHelpers';
 /** Extra px beyond a unit's radius within which a cursor pick can snap to that unit. */
 export const UNIT_RANGE_PICK_CURSOR_EXTRA = 50;
 
+/** Targeting preview colours. Omitted fields keep the default red rings and crosshair. */
+export interface UnitRangePreviewStyle {
+    /** Range ring and crosshair colour (e.g. the ability theme's `primaryNum`). */
+    color?: number;
+}
+
 export class UnitRangeHitboxSpec extends HitboxSpec {
     readonly maxRange: number;
     readonly minRange: number;
     readonly includeCaster: boolean;
+    readonly previewStyle: UnitRangePreviewStyle;
 
-    constructor(maxRange: number, minRange = 0, includeCaster = false) {
+    constructor(maxRange: number, minRange = 0, includeCaster = false, previewStyle: UnitRangePreviewStyle = {}) {
         super();
         this.maxRange = maxRange;
         this.minRange = minRange;
         this.includeCaster = includeCaster;
+        this.previewStyle = previewStyle;
     }
 
     private unitCenterDistanceInRange(
@@ -76,12 +84,17 @@ export class UnitRangeHitboxSpec extends HitboxSpec {
         units: Unit[],
     ): Unit[] {
         gr.clear();
-        drawRangeRings(gr, caster.x, caster.y, this.minRange, this.maxRange);
+        const color = this.previewStyle.color;
+        drawRangeRings(
+            gr, caster.x, caster.y, this.minRange, this.maxRange,
+            color !== undefined ? { strokeColor: color } : undefined,
+        );
 
         const candidates = this.resolveUnitAtAim(caster as Unit, mouseWorld, units);
         const primary = candidates[0];
         if (primary) {
-            drawCrosshair(gr, primary.x, primary.y);
+            if (color !== undefined) drawCrosshair(gr, primary.x, primary.y, 16, { color, width: 2, alpha: 0.95 });
+            else drawCrosshair(gr, primary.x, primary.y);
         }
         return candidates;
     }
@@ -108,8 +121,13 @@ export class UnitRangeHitboxSpec extends HitboxSpec {
  * Factory for unit-pick select steps (center-to-center range, generous cursor snap).
  * `includeCaster` lets the caster select themselves — only meaningful for
  * `filter: 'ally'` / `'any'` SelectTargetDefs (a `filter: 'enemy'` caster can
- * never pass the team check anyway).
+ * never pass the team check anyway). `previewStyle.color` tints the range rings and crosshair.
  */
-export function unitRangeHitbox(maxRange: number, minRange = 0, includeCaster = false): UnitRangeHitboxSpec {
-    return new UnitRangeHitboxSpec(maxRange, minRange, includeCaster);
+export function unitRangeHitbox(
+    maxRange: number,
+    minRange = 0,
+    includeCaster = false,
+    previewStyle?: UnitRangePreviewStyle,
+): UnitRangeHitboxSpec {
+    return new UnitRangeHitboxSpec(maxRange, minRange, includeCaster, previewStyle);
 }

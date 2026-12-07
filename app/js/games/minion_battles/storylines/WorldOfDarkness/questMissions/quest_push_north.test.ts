@@ -12,6 +12,7 @@ import { getNearPositionAreaTiles } from '../../nearPositionArea';
 import { registerWorldOfDarknessSegments } from '../registerSegments';
 import {
     QUEST_PUSH_NORTH,
+    QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT,
     QUEST_PUSH_NORTH_GOAL_HEIGHT,
     QUEST_PUSH_NORTH_GOAL_WIDTH,
     QUEST_PUSH_NORTH_MISSION_ID,
@@ -47,24 +48,18 @@ describe('quest_push_north', () => {
         });
     });
 
-    it('places FireLight campfires on the 50_49 cliff path', () => {
-        const cliffCampfires = (QUEST_PUSH_NORTH.specialTiles ?? []).filter(
-            (t) => t.defId === 'Campfire' && (t.row === 21 || t.row === 13),
-        );
-        expect(cliffCampfires).toEqual(
-            expect.arrayContaining([
-                expect.objectContaining({
-                    col: 8,
-                    row: 21,
-                    emitsLight: expect.objectContaining({ lightType: 'FireLight' }),
-                }),
-                expect.objectContaining({
-                    col: 14,
-                    row: 13,
-                    emitsLight: expect.objectContaining({ lightType: 'FireLight' }),
-                }),
-            ]),
-        );
+    it('uses lit crystal lights instead of campfires, including one at the cave entrance', () => {
+        const tiles = QUEST_PUSH_NORTH.specialTiles ?? [];
+        expect(tiles.some((t) => t.defId === 'Campfire')).toBe(false);
+        const lit = tiles.filter((t) => t.defId === 'WallCrystal' && t.dormant === false);
+        const at = (col: number, row: number) =>
+            lit.some((t) => t.col === col && t.row === row && t.emitsLight);
+        expect(at(8, 21)).toBe(true);
+        expect(at(14, 13)).toBe(true);
+        expect(at(19, 32)).toBe(true);
+        expect(
+            at(QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT.col, QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT.row),
+        ).toBe(true);
     });
 
     it('opens with three packs (1 wolf + 2 swarmlings each): cave mouth and both campfires', () => {

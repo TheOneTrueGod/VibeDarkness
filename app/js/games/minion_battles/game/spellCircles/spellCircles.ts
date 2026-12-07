@@ -61,6 +61,20 @@ export interface SpellCircleSpec {
      * well under 1 so stronger ones have room above them.
      */
     intensity?: number;
+    /**
+     * Overall opacity, 0..1 (default 1). Every painter fades with it through `castBoundAlpha`; a faint
+     * flash (a resource gain) uses a low value so it reads as an echo, not a cast.
+     */
+    opacity?: number;
+}
+
+/**
+ * A spell circle flashed on a unit outside any cast (a resource gain, a reaction): it plays its charge over
+ * `seconds`, then its cast moment and linger, and is not tied to a cast, so nothing can fizzle it.
+ */
+export interface SpellCircleFlashSpec extends SpellCircleSpec {
+    /** Owner-local seconds from the flash to its cast moment (the linger plays after). */
+    seconds: number;
 }
 
 /** Fields every spell circle painter can read from `effectData`. */
@@ -71,11 +85,14 @@ export interface SpellCircleEffectData {
     /** Caster body radius, so a circle can keep clear of the body. */
     casterRadius: number;
     followOwner: true;
-    castBound: CastBoundData;
+    /** Absent for a flash ({@link spawnSpellCircleFlash}), which belongs to no cast. */
+    castBound?: CastBoundData;
     /** 0 normally; ramps to 1 when the cast is cut (see `castBoundAlpha`). */
     fizzle?: number;
     /** 0..1, from {@link SpellCircleSpec.intensity}. */
     intensity: number;
+    /** 0..1, from {@link SpellCircleSpec.intensity}; read by `castBoundAlpha`. */
+    opacity: number;
 }
 
 export const SPELL_CIRCLE_STYLE_STORM = 'storm';
@@ -293,8 +310,11 @@ interface SpellCircleCaster {
 export interface SpawnSpellCircleOptions {
     /** Owner-local seconds from now until the cast lands (normally the windup window). */
     castSeconds: number;
-    /** The cast the circle belongs to; the circle fizzles if the caster stops casting it early. */
-    abilityId: string;
+    /**
+     * The cast the circle belongs to; the circle fizzles if the caster stops casting it early. Omit for a
+     * circle that belongs to no cast (see {@link spawnSpellCircleFlash}).
+     */
+    abilityId?: string;
 }
 
 /** The effect for a spell circle, or undefined for an unknown style. Pure; does not add it anywhere. */
@@ -314,10 +334,11 @@ export function createSpellCircleEffect(
         ...spec.data,
         radius: spec.radius ?? style.radius,
         intensity: Math.max(0, Math.min(1, spec.intensity ?? 0)),
+        opacity: Math.max(0, Math.min(1, spec.opacity ?? 1)),
         castAt,
         casterRadius: caster.radius,
         followOwner: true,
-        castBound: { abilityId: opts.abilityId, castAt },
+        ...(opts.abilityId !== undefined ? { castBound: { abilityId: opts.abilityId, castAt } } : {}),
     };
     return new Effect({
         x: caster.x,
@@ -344,4 +365,17 @@ export function spawnSpellCircle(
     if (!effect) return false;
     engine.addEffect?.(effect);
     return true;
+}
+
+/**
+ * Flash a spell circle on `unit` outside any cast (Gravity Shield's refund draws a faint Gravity vortex on
+ * the caster). Render-only. Returns false (and spawns nothing) for an unknown style.
+ */
+export function spawnSpellCircleFlash(
+    engine: { addEffect?(effect: Effect): void },
+    unit: SpellCircleCaster,
+    spec: SpellCircleFlashSpec,
+): boolean {
+    const { seconds, ...circle } = spec;
+    return spawnSpellCircle(engine, unit, circle, { castSeconds: seconds });
 }
