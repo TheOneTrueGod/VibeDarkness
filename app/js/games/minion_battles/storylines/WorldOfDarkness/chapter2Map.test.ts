@@ -83,7 +83,7 @@ describe('chapter 2 mission map grid', () => {
         expect(WOD_CH2_MAP_Y_SIDE_QUEST_DIVIDER).toBeGreaterThan(WOD_CH2_MAP_Y_ROW1);
         expect(WOD_CH2_MAP_Y_SIDE_QUEST_DIVIDER).toBeLessThan(WOD_CH2_MAP_Y_SIDE_QUEST_ROW);
         expect(WorldOfDarknessStoryline.chapters![1].mapDividers).toEqual([
-            { y: WOD_CH2_MAP_Y_SIDE_QUEST_DIVIDER, label: 'Side Quests' },
+            { y: WOD_CH2_MAP_Y_SIDE_QUEST_DIVIDER, label: 'Side Quests', nodeKind: 'sideQuest' },
         ]);
     });
 

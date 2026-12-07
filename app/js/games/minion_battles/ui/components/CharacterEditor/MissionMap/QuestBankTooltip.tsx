@@ -14,6 +14,7 @@ import { getItemDef } from '../../../../character_defs/items';
 import { TestIds } from '../../../../../../testing/testIds';
 import { MAP_NODE_DISABLED_LABEL, questBankHoverDescription } from '../questBankUi';
 import MapTooltipCloseButton from './MapTooltipCloseButton';
+import { MISSION_MAP_NODE_THEMES, questBankNodeKind } from './missionMapNodeThemes';
 import {
     CIRCLE_R,
     COMPLETED_MISSION_ACCENT,
@@ -176,8 +177,11 @@ export default function QuestBankTooltip({
                         {((bank.isSideQuest ?? true) || questCompleteLabel) && (
                             <span className="flex items-baseline gap-1.5">
                                 {(bank.isSideQuest ?? true) && (
-                                    <span className="text-[10px] font-semibold text-violet-400 uppercase tracking-wide">
-                                        Side Quest
+                                    <span
+                                        className="text-[10px] font-semibold uppercase tracking-wide"
+                                        style={{ color: MISSION_MAP_NODE_THEMES[questBankNodeKind(bank)].accent }}
+                                    >
+                                        {MISSION_MAP_NODE_THEMES[questBankNodeKind(bank)].label}
                                     </span>
                                 )}
                                 {questCompleteLabel && (

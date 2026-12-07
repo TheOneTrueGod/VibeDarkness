@@ -1,5 +1,5 @@
 /**
- * Training station — special story node, a sibling of the campsite. Skips battle and lets the player
+ * Core Upgrade — special story node, a sibling of the campsite. Skips battle and lets the player
  * pick several free Training upgrades in a row (one choice phrase per pick), each from the Training tree
  * at a set rank. Core-specific Training nodes only show up for characters with that core. Each pick
  * also offers core research (tag `core`) at the chapter 3 campsite ranks, some slots preferring the
@@ -12,32 +12,32 @@ import { STORY_BACKGROUNDS } from '../../../assets/story';
 import { castleMapPosition } from '../chapter3Map';
 import { TerrainGrid, CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { TerrainType } from '../../../terrain/TerrainType';
-import { TRAINING_STATION_TIER, TRAINING_TREE_ID } from '../../../../../researchTrees/trees/training';
+import { CORE_UPGRADE_TRAINING_TIER, TRAINING_TREE_ID } from '../../../../../researchTrees/trees/training';
 import {
     chapter3Scripts,
-    TRAINING_STATION_INTRO_TEXT,
-    TRAINING_STATION_OFFERS_PER_PICK,
-    TRAINING_STATION_PICKS,
-    trainingStationChoiceId,
+    CORE_UPGRADE_INTRO_TEXT,
+    CORE_UPGRADE_OFFERS_PER_PICK,
+    CORE_UPGRADE_PICKS,
+    coreUpgradeChoiceId,
 } from '../../../../../storylines/worldOfDarkness/chapter3.script';
 import { CAMPSITE_CH3_RESEARCH_MAX_TIER, CAMPSITE_CH3_RESEARCH_MIN_TIER, randomTreeResearchSlots } from './campsite';
 import type { PostMissionPhrase, PostMissionStoryDef, ResearchRewardSlot } from '../../storyTypes';
 
-export { TRAINING_STATION_INTRO_TEXT, TRAINING_STATION_PICKS, trainingStationChoiceId };
+export { CORE_UPGRADE_INTRO_TEXT, CORE_UPGRADE_PICKS, coreUpgradeChoiceId };
 
-/** How a Training station offers its upgrades. */
-export interface TrainingStationConfig {
-    /** Upgrades picked one after another (default {@link TRAINING_STATION_PICKS}). */
+/** How a Core Upgrade offers its upgrades. */
+export interface CoreUpgradeConfig {
+    /** Upgrades picked one after another (default {@link CORE_UPGRADE_PICKS}). */
     picks?: number;
-    /** Offers per pick, at most (default {@link TRAINING_STATION_OFFERS_PER_PICK}). */
+    /** Offers per pick, at most (default {@link CORE_UPGRADE_OFFERS_PER_PICK}). */
     offersPerPick?: number;
-    /** Rank of the Training nodes offered (default {@link TRAINING_STATION_TIER}). */
+    /** Rank of the Training nodes offered (default {@link CORE_UPGRADE_TRAINING_TIER}). */
     tier?: number;
-    /** Core research offers per pick (default {@link TRAINING_STATION_CORE_OFFERS_PER_PICK}). */
+    /** Core research offers per pick (default {@link CORE_UPGRADE_CORE_OFFERS_PER_PICK}). */
     coreOffersPerPick?: number;
     /**
      * How many of those core offers draw only from the highest rank left
-     * (default {@link TRAINING_STATION_CORE_HIGH_RANK_OFFERS}).
+     * (default {@link CORE_UPGRADE_CORE_HIGH_RANK_OFFERS}).
      */
     coreHighRankOffers?: number;
     /** Rank range of the core offers (default the chapter 3 campsite range, 11–12). */
@@ -45,16 +45,16 @@ export interface TrainingStationConfig {
     coreMaxTier?: number;
 }
 
-/** Core research offers per Training station pick. */
-export const TRAINING_STATION_CORE_OFFERS_PER_PICK = 3;
+/** Core research offers per Core Upgrade pick. */
+export const CORE_UPGRADE_CORE_OFFERS_PER_PICK = 3;
 /** Of those, how many prefer the highest rank (rank 12 over 11). */
-export const TRAINING_STATION_CORE_HIGH_RANK_OFFERS = 2;
+export const CORE_UPGRADE_CORE_HIGH_RANK_OFFERS = 2;
 
 /**
  * Random core-research slots: the first `highRank` prefer the highest rank among their matches, so
  * they claim the top-rank nodes before the plain slots draw from the whole range.
  */
-export function trainingStationCoreSlots(
+export function coreUpgradeCoreSlots(
     offers: number,
     highRank: number,
     minTier: number,
@@ -71,7 +71,7 @@ export function trainingStationCoreSlots(
 }
 
 /** Random Training-tree slots at one rank; a slot with nothing left is dropped. */
-export function trainingStationSlots(offers: number, tier: number): ResearchRewardSlot[] {
+export function coreUpgradeTrainingSlots(offers: number, tier: number): ResearchRewardSlot[] {
     return randomTreeResearchSlots(TRAINING_TREE_ID, offers, tier, tier);
 }
 
@@ -79,14 +79,14 @@ function createTerrain(): TerrainGrid {
     return TerrainGrid.createTerrainFromArray(1, 1, CELL_SIZE, [[TerrainType.Grass]], TerrainType.Grass);
 }
 
-function buildPostMissionStory(config: Required<TrainingStationConfig>): PostMissionStoryDef {
+function buildPostMissionStory(config: Required<CoreUpgradeConfig>): PostMissionStoryDef {
     const slots = [
-        ...trainingStationCoreSlots(config.coreOffersPerPick, config.coreHighRankOffers, config.coreMinTier, config.coreMaxTier),
-        ...trainingStationSlots(config.offersPerPick, config.tier),
+        ...coreUpgradeCoreSlots(config.coreOffersPerPick, config.coreHighRankOffers, config.coreMinTier, config.coreMaxTier),
+        ...coreUpgradeTrainingSlots(config.offersPerPick, config.tier),
     ];
     const picks: PostMissionPhrase[] = Array.from({ length: config.picks }, (_, i) => ({
         type: 'choice',
-        choiceId: trainingStationChoiceId(i + 1),
+        choiceId: coreUpgradeChoiceId(i + 1),
         backgroundImage: STORY_BACKGROUNDS.campfire,
         options: [],
         researchRewardSlots: slots,
@@ -96,7 +96,7 @@ function buildPostMissionStory(config: Required<TrainingStationConfig>): PostMis
             {
                 type: 'dialogue',
                 speakerId: '1',
-                text: TRAINING_STATION_INTRO_TEXT,
+                text: CORE_UPGRADE_INTRO_TEXT,
                 portraitSide: 'left',
                 backgroundImage: STORY_BACKGROUNDS.campfire,
             },
@@ -105,7 +105,7 @@ function buildPostMissionStory(config: Required<TrainingStationConfig>): PostMis
     };
 }
 
-export class TrainingStationMission extends BaseMissionDef {
+export class CoreUpgradeMission extends BaseMissionDef {
     missionId: string;
     mapPosition: { x: number; y: number };
     name: string;
@@ -117,25 +117,25 @@ export class TrainingStationMission extends BaseMissionDef {
      * Each station needs its own `missionId` so results never collide. Its name and description come
      * from the chapter 3 script under that id.
      */
-    constructor(missionId: string, mapPosition: { x: number; y: number }, config: TrainingStationConfig = {}) {
+    constructor(missionId: string, mapPosition: { x: number; y: number }, config: CoreUpgradeConfig = {}) {
         super();
         this.missionId = missionId;
         this.mapPosition = mapPosition;
         const script = chapter3Scripts[missionId as keyof typeof chapter3Scripts];
-        this.name = script?.name ?? 'Training';
+        this.name = script?.name ?? 'Core Upgrade';
         this.description = script?.description ?? '';
         this.postMissionStory = buildPostMissionStory({
-            picks: config.picks ?? TRAINING_STATION_PICKS,
-            offersPerPick: config.offersPerPick ?? TRAINING_STATION_OFFERS_PER_PICK,
-            tier: config.tier ?? TRAINING_STATION_TIER,
-            coreOffersPerPick: config.coreOffersPerPick ?? TRAINING_STATION_CORE_OFFERS_PER_PICK,
-            coreHighRankOffers: config.coreHighRankOffers ?? TRAINING_STATION_CORE_HIGH_RANK_OFFERS,
+            picks: config.picks ?? CORE_UPGRADE_PICKS,
+            offersPerPick: config.offersPerPick ?? CORE_UPGRADE_OFFERS_PER_PICK,
+            tier: config.tier ?? CORE_UPGRADE_TRAINING_TIER,
+            coreOffersPerPick: config.coreOffersPerPick ?? CORE_UPGRADE_CORE_OFFERS_PER_PICK,
+            coreHighRankOffers: config.coreHighRankOffers ?? CORE_UPGRADE_CORE_HIGH_RANK_OFFERS,
             coreMinTier: config.coreMinTier ?? CAMPSITE_CH3_RESEARCH_MIN_TIER,
             coreMaxTier: config.coreMaxTier ?? CAMPSITE_CH3_RESEARCH_MAX_TIER,
         });
     }
 
-    missionType = 'training' as const;
+    missionType = 'coreUpgrade' as const;
     campaignId = 'world_of_darkness';
     worldWidth = CELL_SIZE;
     worldHeight = CELL_SIZE;
@@ -154,6 +154,6 @@ export class TrainingStationMission extends BaseMissionDef {
  * Keeps the id of the campsite it replaced so old saves' results still count. (Not `campsite_3`:
  * that id was a removed chapter 2 campsite and may sit in old saves.)
  */
-export const TRAINING_CH3_MISSION_ID = 'campsite_ch3';
+export const CORE_UPGRADE_CH3_MISSION_ID = 'campsite_ch3';
 
-export const TRAINING_CH3 = new TrainingStationMission(TRAINING_CH3_MISSION_ID, castleMapPosition(59, 50), { picks: 1 });
+export const CORE_UPGRADE_CH3 = new CoreUpgradeMission(CORE_UPGRADE_CH3_MISSION_ID, castleMapPosition(59, 50), { picks: 1 });

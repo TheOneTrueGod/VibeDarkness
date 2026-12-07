@@ -23,18 +23,18 @@ export function trainingCampsiteDescription(hungerRecovery: number): string {
     return `A place to rest. Recover ${hungerRecovery} Hunger and pick one Training upgrade.`;
 }
 
-/** Upgrades picked, one after another, at a Training station (`TrainingStationMission`). */
-export const TRAINING_STATION_PICKS = 2;
+/** Upgrades picked, one after another, at a Core Upgrade (`CoreUpgradeMission`). */
+export const CORE_UPGRADE_PICKS = 2;
 /** Offers shown per pick, at most (a slot with nothing left is dropped). */
-export const TRAINING_STATION_OFFERS_PER_PICK = 4;
-export const TRAINING_STATION_INTRO_TEXT = 'You take a moment to reflect on what has transpired';
-/** Choice id of the n-th pick (1-based): each pick is its own choice phrase. */
-export function trainingStationChoiceId(pick: number): string {
+export const CORE_UPGRADE_OFFERS_PER_PICK = 4;
+export const CORE_UPGRADE_INTRO_TEXT = 'You take a moment to reflect on what has transpired';
+/** Choice id of the n-th pick (1-based): each pick is its own choice phrase. Keeps its old `training_station` id so saved choices still match. */
+export function coreUpgradeChoiceId(pick: number): string {
     return `training_station_choice_${pick}`;
 }
 
-const trainingStationScript: MissionScript = {
-    name: 'Training',
+const coreUpgradeScript: MissionScript = {
+    name: 'Core Upgrade',
     description: 'Pause to reflect.  To grow stronger.',
 };
 
@@ -52,7 +52,7 @@ function preMissionLine(...lines: string[]): PreMissionStoryDef {
 }
 
 export const chapter3Scripts = {
-    campsite_ch3: trainingStationScript,
+    campsite_ch3: coreUpgradeScript,
     the_lonely_castle: {
         name: 'The Lonely Castle',
         description:

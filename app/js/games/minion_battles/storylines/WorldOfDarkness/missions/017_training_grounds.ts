@@ -114,6 +114,6 @@ export const TRAINING_GROUNDS = defineCastleMission({
     // The Mission Map node sits over the middle of the sparring pit.
     mapNodePoi: pitPoi('60_48_pit_crystal_centre'),
     isSideMission: true,
-    // Reads as a Training node on the map: the mission where Combos unlock.
-    mapNodeType: 'training',
+    // Reads as a Core Upgrade node on the map: the mission where Combos unlock.
+    mapNodeType: 'coreUpgrade',
 });

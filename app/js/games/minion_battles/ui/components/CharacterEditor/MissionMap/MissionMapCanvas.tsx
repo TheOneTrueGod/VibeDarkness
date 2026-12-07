@@ -8,7 +8,8 @@ import { missionMapEdgeStroke, questBankMapNodeKey } from '../questBankUi';
 import { MissionNode, QuestBankNode } from './MissionMapNodes';
 import MissionMapBackground from './MissionMapBackground';
 import type { BuiltMapBackground } from './segmentGridBackground';
-import { BOSS_GRADIENT_ID, MAP_DIVIDER_INSET, type QuestBankTooltipData, type TooltipData } from './missionMapHelpers';
+import { MAP_DIVIDER_INSET, type QuestBankTooltipData, type TooltipData } from './missionMapHelpers';
+import { BOSS_GRADIENT_ID, MISSION_MAP_NODE_THEMES, questBankNodeKind } from './missionMapNodeThemes';
 import { useMapPanZoom } from './useMapPanZoom';
 import { questBankPips } from './missionMapHelpers';
 import { findRunByQuestDefId, type ActiveQuestRunsMap } from '../../../../storylines/activeQuestRuns';
@@ -124,14 +125,16 @@ export default function MissionMapCanvas({
                 {background && <MissionMapBackground background={background} />}
 
                 {/* Chapter section dividers (e.g. "Side Quests") */}
-                {mapDividers.map((divider) => (
+                {mapDividers.map((divider) => {
+                    const dividerTheme = divider.nodeKind ? MISSION_MAP_NODE_THEMES[divider.nodeKind] : null;
+                    return (
                     <g key={`map-divider-${divider.y}`} style={{ pointerEvents: 'none' }}>
                         <line
                             x1={vbX + MAP_DIVIDER_INSET}
                             y1={divider.y}
                             x2={vbX + vbW - MAP_DIVIDER_INSET}
                             y2={divider.y}
-                            stroke="#7c3aed"
+                            stroke={dividerTheme?.glow ?? '#7c3aed'}
                             strokeWidth={1.5}
                             strokeOpacity={0.8}
                         />
@@ -141,14 +144,15 @@ export default function MissionMapCanvas({
                                 y={divider.y + 16}
                                 fontSize={11}
                                 fontWeight={600}
-                                fill="#a78bfa"
+                                fill={dividerTheme?.accent ?? '#a78bfa'}
                                 style={{ userSelect: 'none' }}
                             >
                                 {divider.label}
                             </text>
                         )}
                     </g>
-                ))}
+                    );
+                })}
 
                 {/* Connection lines */}
                 {(storyline.edges ?? []).map((edge) => {
@@ -156,7 +160,7 @@ export default function MissionMapCanvas({
                     const to = posMap.get(edge.toMissionId);
                     if (!from || !to) return null;
                     const style = missionMapEdgeStroke(edgeDone(edge.fromMissionId, edge.toMissionId), {
-                        stroke: edge.isSideMission ? '#4c1d95' : '#374151',
+                        stroke: edge.isSideMission ? MISSION_MAP_NODE_THEMES.sideQuest.edge : '#374151',
                         strokeWidth: edge.isSideMission ? 2 : 3,
                         strokeDasharray: edge.isSideMission ? '5 4' : undefined,
                     });
@@ -187,7 +191,7 @@ export default function MissionMapCanvas({
                     const from = posMap.get(fromKey);
                     if (!from) return null;
                     const style = missionMapEdgeStroke(edgeDone(fromKey, bankKey), {
-                        stroke: '#4c1d95',
+                        stroke: MISSION_MAP_NODE_THEMES[questBankNodeKind(bank)].edge,
                         strokeWidth: 2,
                         strokeDasharray: '5 4',
                     });
@@ -213,8 +217,9 @@ export default function MissionMapCanvas({
                     const from = posMap.get(fromKey);
                     const to = posMap.get(edge.toMissionId);
                     if (!from || !to) return null;
+                    const gateBank = (storyline.questSlotBanks ?? []).find((b) => b.id === edge.requiresQuestBankId);
                     const style = missionMapEdgeStroke(edgeDone(fromKey, edge.toMissionId), {
-                        stroke: '#4c1d95',
+                        stroke: gateBank ? MISSION_MAP_NODE_THEMES[questBankNodeKind(gateBank)].edge : MISSION_MAP_NODE_THEMES.questBoard.edge,
                         strokeWidth: 2,
                         strokeDasharray: '5 4',
                     });

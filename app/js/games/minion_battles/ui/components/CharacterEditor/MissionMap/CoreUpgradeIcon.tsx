@@ -2,11 +2,11 @@ import React from 'react';
 import type { LucideProps } from 'lucide-react';
 
 /**
- * Training station map icon: an up arrow over a sphere, in the Lucide stroke style the other mission
+ * Core Upgrade map icon: an up arrow over a sphere, in the Lucide stroke style the other mission
  * icons use (24x24, round caps, `color` / `strokeWidth`). A soft dark copy under the arrow keeps it
  * readable where it crosses the sphere and gives the embossed look.
  */
-export const TrainingStationIcon = React.forwardRef<SVGSVGElement, LucideProps>(function TrainingStationIcon(
+export const CoreUpgradeIcon = React.forwardRef<SVGSVGElement, LucideProps>(function CoreUpgradeIcon(
     { color = 'currentColor', strokeWidth = 2, size = 24, width, height, ...rest },
     ref,
 ) {

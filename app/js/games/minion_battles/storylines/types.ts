@@ -635,8 +635,35 @@ export interface PostMissionChoiceResolveParams {
     playerId?: string;
 }
 
-/** Mission map node category — drives the Lucide icon on the Mission Map. */
-export type MissionType = 'battle' | 'story' | 'boss' | 'campsite' | 'training';
+/**
+ * Mission category. Drives the mission's Mission Map node kind (see {@link MissionMapNodeKind});
+ * `coreUpgrade` is a battle-less node offering Training and core research picks.
+ */
+export type MissionType = 'battle' | 'story' | 'boss' | 'campsite' | 'coreUpgrade';
+
+/**
+ * Every kind of Mission Map node. Each has one icon, colour theme and display name, kept in
+ * `MISSION_MAP_NODE_THEMES` (`ui/components/CharacterEditor/MissionMap/missionMapNodeThemes.ts`);
+ * use these kinds (not ad-hoc colours or icons) wherever a node, its tooltip or a divider is drawn.
+ *
+ * - `combat`: a battle mission (swords, red).
+ * - `story`: a story mission (scroll, blue).
+ * - `boss`: a boss battle (skull, rose gradient).
+ * - `campsite`: rest and research (tent, amber).
+ * - `coreUpgrade`: Training and core research picks, no battle (arrow over a sphere, teal).
+ * - `sideQuest`: an optional single-mission quest or side mission (swords, dark red).
+ * - `questChain`: a side quest of several missions in a row (winding route, dark red).
+ * - `questBoard`: a bank of optional quests to pick from, e.g. Surface Quests (flag, dark red).
+ */
+export type MissionMapNodeKind =
+    | 'combat'
+    | 'story'
+    | 'boss'
+    | 'campsite'
+    | 'coreUpgrade'
+    | 'sideQuest'
+    | 'questChain'
+    | 'questBoard';
 
 /** Set on a mission def so non-admins cannot select or host it from the map. */
 export const MISSION_MAP_DISABLED = true;
@@ -864,12 +891,14 @@ export interface SegmentGridMapBackgroundDef {
 /** Every Mission Map background kind (only segment grids so far). */
 export type CampaignMapBackgroundDef = SegmentGridMapBackgroundDef;
 
-/** A full-width purple rule on the Mission Map, with an optional small subheader beneath it. */
+/** A full-width rule on the Mission Map, with an optional small subheader beneath it. */
 export interface CampaignMapDividerDef {
     /** Map-space y of the rule (same coordinate space as `mapPosition`). */
     y: number;
     /** Subheader shown just under the rule, left-aligned. */
     label?: string;
+    /** Colour the rule and subheader with this node kind's theme, e.g. `sideQuest` (default purple). */
+    nodeKind?: MissionMapNodeKind;
 }
 
 /** Storyline definition for campaign UI and unlock logic. */

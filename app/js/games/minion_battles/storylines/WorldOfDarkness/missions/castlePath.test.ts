@@ -40,7 +40,7 @@ import {
     CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY,
     CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS,
 } from '../questMissions/campsite';
-import { TRAINING_STATION_TIER, TRAINING_TREE_ID } from '../../../../../researchTrees/trees/training';
+import { CORE_UPGRADE_TRAINING_TIER, TRAINING_TREE_ID } from '../../../../../researchTrees/trees/training';
 import {
     CASTLE_EXIT_OBJECTIVE_ID,
     castlePoi,
@@ -244,8 +244,8 @@ describe('chapter 3 castle main path', () => {
                 treeId: TRAINING_TREE_ID,
                 random: true,
                 omitWhenUnavailable: true,
-                minTier: TRAINING_STATION_TIER,
-                maxTier: TRAINING_STATION_TIER,
+                minTier: CORE_UPGRADE_TRAINING_TIER,
+                maxTier: CORE_UPGRADE_TRAINING_TIER,
             });
         }
     });

@@ -14,7 +14,7 @@ export const COMMAND_CORE_NODE_LOYAL_COMPANION = 'loyal_companion';
 export const COMMAND_CORE_NODE_SIC_EM = 'sic_em';
 export const COMMAND_CORE_NODE_MIMIC_THORN = 'mimic_thorn';
 export const COMMAND_CORE_NODE_MIMIC_BRAMBLES = 'mimic_brambles';
-/** Lives in the Training tree (`trainingTree`) since the Training stations; stored under `training`. */
+/** Lives in the Training tree (`trainingTree`) since Training stations (now Core Upgrades); stored under `training`. */
 export const COMMAND_CORE_NODE_EMPOWER_PET = 'empower_pet';
 export const COMMAND_CORE_NODE_SPIRIT_STORM = 'spirit_storm';
 export const COMMAND_CORE_NODE_STORM_SURGE = 'storm_surge';

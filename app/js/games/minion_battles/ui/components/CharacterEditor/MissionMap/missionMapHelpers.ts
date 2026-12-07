@@ -13,6 +13,8 @@ import { MISSION_MAP_COMPLETED_EDGE_COLOR, bankDisplayLabel } from '../questBank
 export const CIRCLE_R = 28;
 /** ViewBox inset — covers node radius, name label below, and hover rings without huge empty margins. */
 export const PADDING = 48;
+/** Wider side inset: room for a node's name label (wider than its circle) at the map's left and right edges. */
+export const PADDING_X = 80;
 export const MISSION_ICON_SIZE = 22;
 /** Horizontal inset of chapter map dividers from the viewBox edges. */
 export const MAP_DIVIDER_INSET = 16;
@@ -20,68 +22,22 @@ export const SIDE_QUEST_MARK_FONT_SIZE = 16;
 
 export const DEFAULT_MISSION_TYPE: MissionType = 'battle';
 
-/** Solid fills for finished / battle / story nodes. */
-export const MISSION_NODE_FILL = {
-    finished: '#6b7280', // gray-500
-    battle: '#ef4444', // red-500
-    story: '#3b82f6', // blue-500
-    campsite: '#f59e0b', // amber-500
-    training: '#0d9488', // teal-600
-} as const;
-
-/** Lighter red halo on battle nodes — same role as quest-bank violet-400 on violet-600. */
-export const BATTLE_NODE_STROKE = '#fca5a5'; // red-300
+/** Fill of a finished or disabled node, whatever its kind (live colours: `missionMapNodeThemes.ts`). */
+export const FINISHED_NODE_FILL = '#6b7280'; // gray-500
 
 /** Checkmark and node border for completed missions / quest banks (and lines between them). */
 export const COMPLETED_MISSION_ACCENT = MISSION_MAP_COMPLETED_EDGE_COLOR;
 
 /** Gray fill for disabled map nodes of any type. */
-export const DISABLED_NODE_FILL = MISSION_NODE_FILL.finished;
+export const DISABLED_NODE_FILL = FINISHED_NODE_FILL;
 
-/** Solid accent used for boss hover glow (gradient fill cannot drive drop-shadow alone). */
-export const BOSS_GLOW_COLOR = '#e11d48'; // rose-600
-export const BOSS_GRADIENT_ID = 'mission-map-boss-fill';
 /** Dashed ring when an admin can click a locked mission. */
 export const LOCKED_ADMIN_RING_COLOR = '#f59e0b'; // amber-500
 /** Dashed ring when an admin can click a disabled mission. */
 export const DISABLED_ADMIN_RING_COLOR = '#a1a1aa'; // zinc-400
-/** Quest board (a bank of optional quests to pick from, e.g. Surface Quests): red with a flag. */
-export const QUEST_BOARD_FILL = '#b91c1c'; // red-700
-export const QUEST_BOARD_STROKE = '#fca5a5'; // red-300
-export const QUEST_BOARD_GLOW = '#dc2626'; // red-600
 /** Progress pips above a quest node: purple outline, green when done, black when not. */
 export const QUEST_PIP_STROKE = '#a78bfa'; // violet-400
 export const QUEST_PIP_EMPTY_FILL = '#09090b'; // zinc-950
-
-/** SVG fill for a mission node: gray when finished or disabled, else type-based (boss uses gradient url). */
-export function getMissionNodeFill(
-    missionId: string,
-    missionType: MissionType,
-    missionResults: MissionResult[],
-    isDisabled: boolean,
-): string {
-    if (hasVictoryResult(missionId, missionResults) || isDisabled) return MISSION_NODE_FILL.finished;
-    if (missionType === 'boss') return `url(#${BOSS_GRADIENT_ID})`;
-    if (missionType === 'story') return MISSION_NODE_FILL.story;
-    if (missionType === 'campsite') return MISSION_NODE_FILL.campsite;
-    if (missionType === 'training') return MISSION_NODE_FILL.training;
-    return MISSION_NODE_FILL.battle;
-}
-
-/** Solid color for hover glow / drop-shadow (never a gradient url). */
-export function getMissionGlowColor(
-    missionId: string,
-    missionType: MissionType,
-    missionResults: MissionResult[],
-    isDisabled: boolean,
-): string {
-    if (hasVictoryResult(missionId, missionResults) || isDisabled) return MISSION_NODE_FILL.finished;
-    if (missionType === 'boss') return BOSS_GLOW_COLOR;
-    if (missionType === 'story') return MISSION_NODE_FILL.story;
-    if (missionType === 'campsite') return MISSION_NODE_FILL.campsite;
-    if (missionType === 'training') return MISSION_NODE_FILL.training;
-    return MISSION_NODE_FILL.battle;
-}
 
 export function getStatusLabel(missionId: string, missionResults: MissionResult[]): { label: string; color: string } | null {
     if (hasVictoryResult(missionId, missionResults)) return { label: 'Victory', color: COMPLETED_MISSION_ACCENT };

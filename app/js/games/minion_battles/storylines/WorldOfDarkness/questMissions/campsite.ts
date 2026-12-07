@@ -35,7 +35,7 @@ import {
     restCampsiteDescription,
     trainingCampsiteDescription,
 } from '../../../../../storylines/worldOfDarkness/chapter3.script';
-import { TRAINING_STATION_TIER, TRAINING_TREE_ID } from '../../../../../researchTrees/trees/training';
+import { CORE_UPGRADE_TRAINING_TIER, TRAINING_TREE_ID } from '../../../../../researchTrees/trees/training';
 import type { PostMissionStoryDef, ResearchRewardSlot } from '../../storyTypes';
 import { MISSION_MAP_DISABLED } from '../../types';
 
@@ -201,7 +201,7 @@ export const CAMPSITE_CH3_CROSSROADS = new CampsiteMission(
 
 /** Hunger (food) the training campsite recovers. */
 export const CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY = 50;
-/** Training upgrades (Training tree, Training station rank) offered at the training campsite; the player picks one. */
+/** Training upgrades (Training tree, Core Upgrade rank) offered at the training campsite; the player picks one. */
 export const CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS = 6;
 /** How far north of the campfires (tiles) the training campsite's node sits, to clear the kennels' node. */
 const CAMPSITE_CH3_TRAINING_NORTH_SHIFT_TILES = 0.25;
@@ -216,7 +216,7 @@ export const CAMPSITE_CH3_TRAINING = new CampsiteMission(
         x: (TRAINING_WEST_FIRE.x + TRAINING_EAST_FIRE.x) / 2,
         y: (TRAINING_WEST_FIRE.y + TRAINING_EAST_FIRE.y) / 2 - CAMPSITE_CH3_TRAINING_NORTH_SHIFT_TILES * WOD_CH3_TILE_PX,
     },
-    randomTreeResearchSlots(TRAINING_TREE_ID, CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS, TRAINING_STATION_TIER, TRAINING_STATION_TIER),
+    randomTreeResearchSlots(TRAINING_TREE_ID, CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS, CORE_UPGRADE_TRAINING_TIER, CORE_UPGRADE_TRAINING_TIER),
     {
         hungerRecovery: CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY,
         description: trainingCampsiteDescription(CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY),

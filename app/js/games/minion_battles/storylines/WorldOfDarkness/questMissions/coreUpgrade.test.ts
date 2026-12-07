@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import '../../../abilities/AbilityRegistry';
 import {
-    TRAINING_CH3,
-    TRAINING_CH3_MISSION_ID,
-    TRAINING_STATION_CORE_HIGH_RANK_OFFERS,
-    TRAINING_STATION_CORE_OFFERS_PER_PICK,
-    trainingStationChoiceId,
-} from './trainingStation';
+    CORE_UPGRADE_CH3,
+    CORE_UPGRADE_CH3_MISSION_ID,
+    CORE_UPGRADE_CORE_HIGH_RANK_OFFERS,
+    CORE_UPGRADE_CORE_OFFERS_PER_PICK,
+    coreUpgradeChoiceId,
+} from './coreUpgrade';
 import { MISSION_MAP } from '../../index';
 import { overlayPendingResearchGrants, resolveResearchRewardSlots } from '../../researchRewardSlots';
 import type { ChoicePhrase } from '../../storyTypes';
@@ -76,10 +76,10 @@ import {
 const KNOWLEDGE = { [KNOWLEDGE_RESEARCH]: true };
 
 function choicePhrases(): ChoicePhrase[] {
-    return TRAINING_CH3.postMissionStory.phrases.filter((p): p is ChoicePhrase => p.type === 'choice');
+    return CORE_UPGRADE_CH3.postMissionStory.phrases.filter((p): p is ChoicePhrase => p.type === 'choice');
 }
 
-const CORE_SLOT_COUNT = TRAINING_STATION_CORE_OFFERS_PER_PICK;
+const CORE_SLOT_COUNT = CORE_UPGRADE_CORE_OFFERS_PER_PICK;
 
 function offeredRows(
     researchTrees: Record<string, string[]>,
@@ -116,23 +116,23 @@ function rankOf(nodeId: string): number | undefined {
     return earthTree.nodes.find((n) => n.id === nodeId)?.tier;
 }
 
-describe('Chapter 3 Training station', () => {
+describe('Chapter 3 Core Upgrade', () => {
     it('replaces the opening campsite under the same mission id', () => {
-        expect(MISSION_MAP[TRAINING_CH3_MISSION_ID]).toBe(TRAINING_CH3);
-        expect(TRAINING_CH3.missionType).toBe('training');
-        expect(TRAINING_CH3.name).toBe('Training');
-        expect(TRAINING_CH3.skipBattle).toBe(true);
+        expect(MISSION_MAP[CORE_UPGRADE_CH3_MISSION_ID]).toBe(CORE_UPGRADE_CH3);
+        expect(CORE_UPGRADE_CH3.missionType).toBe('coreUpgrade');
+        expect(CORE_UPGRADE_CH3.name).toBe('Core Upgrade');
+        expect(CORE_UPGRADE_CH3.skipBattle).toBe(true);
     });
 
     it('asks for a single pick of rank 11–12 core research then rank 11 Training', () => {
         const picks = choicePhrases();
-        expect(picks.map((p) => p.choiceId)).toEqual([trainingStationChoiceId(1)]);
+        expect(picks.map((p) => p.choiceId)).toEqual([coreUpgradeChoiceId(1)]);
         for (const pick of picks) {
             const slots = pick.researchRewardSlots ?? [];
             slots.slice(0, CORE_SLOT_COUNT).forEach((slot, i) => {
                 expect(slot).toMatchObject({ tag: 'core', random: true, minTier: 11, maxTier: 12 });
                 expect('preferHighestTier' in slot && slot.preferHighestTier === true)
-                    .toBe(i < TRAINING_STATION_CORE_HIGH_RANK_OFFERS);
+                    .toBe(i < CORE_UPGRADE_CORE_HIGH_RANK_OFFERS);
             });
             for (const slot of slots.slice(CORE_SLOT_COUNT)) {
                 expect(slot).toMatchObject({ treeId: TRAINING_TREE_ID, random: true, minTier: 11, maxTier: 11 });
@@ -150,7 +150,7 @@ describe('Chapter 3 Training station', () => {
             expect(core).toHaveLength(CORE_SLOT_COUNT);
             for (const row of core) {
                 expect(row.treeId).toBe(EARTH_TREE_ID);
-                if (row.slotIndex < TRAINING_STATION_CORE_HIGH_RANK_OFFERS) {
+                if (row.slotIndex < CORE_UPGRADE_CORE_HIGH_RANK_OFFERS) {
                     expect(rankOf(row.nodeId), row.nodeId).toBe(EARTH_CHAPTER3_UPGRADE_TIER);
                     seenRank12.add(row.nodeId);
                 }
@@ -163,7 +163,7 @@ describe('Chapter 3 Training station', () => {
         // Earth Core alone: Impact Wall and Hurling Claws are the only rank 12 nodes, so two high-rank slots use them up.
         const rows = offeredRows({ [EARTH_TREE_ID]: [EARTH_NODE_EARTH_CORE] }, [CORE_ITEM_IDS.EarthCore])
             .filter((row) => row.slotIndex < CORE_SLOT_COUNT);
-        const highRank = rows.filter((row) => row.slotIndex < TRAINING_STATION_CORE_HIGH_RANK_OFFERS).map((r) => r.nodeId);
+        const highRank = rows.filter((row) => row.slotIndex < CORE_UPGRADE_CORE_HIGH_RANK_OFFERS).map((r) => r.nodeId);
         expect(highRank.sort()).toEqual([EARTH_NODE_CLAW_HURL, EARTH_NODE_SLIDE_WALL].sort());
         const plain = rows.find((row) => row.slotIndex === CORE_SLOT_COUNT - 1);
         expect(rankOf(plain!.nodeId)).toBe(11);

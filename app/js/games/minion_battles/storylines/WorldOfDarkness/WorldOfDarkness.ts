@@ -24,7 +24,7 @@ import {
     CAMPSITE_CH3_TRAINING_MISSION_ID,
     CAMPSITE_CH3_WALLS_MISSION_ID,
 } from './questMissions/campsite';
-import { TRAINING_CH3_MISSION_ID } from './questMissions/trainingStation';
+import { CORE_UPGRADE_CH3_MISSION_ID } from './questMissions/coreUpgrade';
 import { castleMapPosition, WOD_CH3_MAP_BACKGROUND, WOD_CH3_MAP_SCALE } from './chapter3Map';
 import { THE_LONELY_CASTLE_MISSION_ID } from './missions/011_the_lonely_castle';
 import { THE_CASTLE_COURTYARD_MISSION_ID } from './missions/012_the_castle_courtyard';
@@ -266,9 +266,9 @@ export const WorldOfDarknessStoryline: StorylineDef = {
         },
         { fromMissionId: CAMPSITE_2_MISSION_ID, result: 'victory', toMissionId: 'displacer' },
         // Chapter 3
-        // A Training station opens the chapter (two rank 11 Training picks).
-        { fromMissionId: 'displacer', result: 'victory', toMissionId: TRAINING_CH3_MISSION_ID },
-        { fromMissionId: TRAINING_CH3_MISSION_ID, result: 'victory', toMissionId: THE_LONELY_CASTLE_MISSION_ID },
+        // A Core Upgrade opens the chapter (two rank 11 Training picks).
+        { fromMissionId: 'displacer', result: 'victory', toMissionId: CORE_UPGRADE_CH3_MISSION_ID },
+        { fromMissionId: CORE_UPGRADE_CH3_MISSION_ID, result: 'victory', toMissionId: THE_LONELY_CASTLE_MISSION_ID },
         { fromMissionId: THE_LONELY_CASTLE_MISSION_ID, result: 'victory', toMissionId: THE_CASTLE_COURTYARD_MISSION_ID },
         // Optional training branch: the courtyard -> Kennels and Range, which forks to The Training
         // Grounds (where Combos unlock) and a campsite on the archery green's campfires.
@@ -344,7 +344,7 @@ export const WorldOfDarknessStoryline: StorylineDef = {
             missionIds: [
                 CAMPSITE_CH2_FIRST_MISSION_ID, CAMPSITE_MISSION_ID, CAMPSITE_2_MISSION_ID, 'displacer',
             ],
-            mapDividers: [{ y: WOD_CH2_MAP_Y_SIDE_QUEST_DIVIDER, label: 'Side Quests' }],
+            mapDividers: [{ y: WOD_CH2_MAP_Y_SIDE_QUEST_DIVIDER, label: 'Side Quests', nodeKind: 'sideQuest' }],
         },
         {
             // Positions and background: see chapter3Map.ts (`castleMapPosition(col, row)`).
@@ -356,7 +356,7 @@ export const WorldOfDarknessStoryline: StorylineDef = {
             unlockAfterMissionId: 'displacer',
             questBankIds: [WOD_FORAGE_THE_GARDEN_BANK_ID],
             missionIds: [
-                TRAINING_CH3_MISSION_ID, THE_LONELY_CASTLE_MISSION_ID, THE_CASTLE_COURTYARD_MISSION_ID,
+                CORE_UPGRADE_CH3_MISSION_ID, THE_LONELY_CASTLE_MISSION_ID, THE_CASTLE_COURTYARD_MISSION_ID,
                 CASTLE_CROSSROADS_MISSION_ID, CAMPSITE_CH3_CROSSROADS_MISSION_ID,
                 GREAT_HALL_MISSION_ID, THE_KINGS_COURT_MISSION_ID,
                 KENNELS_AND_RANGE_MISSION_ID, TRAINING_GROUNDS_MISSION_ID, CAMPSITE_CH3_TRAINING_MISSION_ID,

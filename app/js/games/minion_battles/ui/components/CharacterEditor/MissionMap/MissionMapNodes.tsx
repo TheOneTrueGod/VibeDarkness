@@ -1,51 +1,32 @@
 import React from 'react';
-import type { LucideProps } from 'lucide-react';
-import { Flag, Route, Scroll, Skull, Swords, Tent } from 'lucide-react';
 import type { MissionResult } from '../../../../../../types';
-import type { MissionType } from '../../../../storylines/types';
 import type { IBaseMissionDef } from '../../../../storylines/BaseMissionDef';
 import type { QuestSlotBank } from '../../../../storylines/questTypes';
 import {
     canPlayerViewMission,
     hasVictoryResult,
-    isDedicatedQuestBank,
     isMissionDisabled,
 } from '../../../../storylines/unlock';
 import { missionMapNodeTestId, missionMapQuestBankTestId } from '../../../../../../testing/testIds';
 import { QUEST_BANK_IN_PROGRESS_STROKE, questBankMapNodeKey } from '../questBankUi';
 import {
-    BATTLE_NODE_STROKE,
     CIRCLE_R,
     COMPLETED_MISSION_ACCENT,
-    DEFAULT_MISSION_TYPE,
     DISABLED_ADMIN_RING_COLOR,
     DISABLED_NODE_FILL,
     LOCKED_ADMIN_RING_COLOR,
     MISSION_ICON_SIZE,
     SIDE_QUEST_MARK_FONT_SIZE,
-    QUEST_BOARD_FILL,
-    QUEST_BOARD_GLOW,
-    QUEST_BOARD_STROKE,
     QUEST_PIP_EMPTY_FILL,
     QUEST_PIP_R,
     QUEST_PIP_STROKE,
-    getMissionGlowColor,
     questPipPositions,
     type QuestBankPips,
-    getMissionNodeFill,
     isQuestBankDisabled,
     type QuestBankTooltipData,
     type TooltipData,
 } from './missionMapHelpers';
-import { TrainingStationIcon } from './TrainingStationIcon';
-
-const MISSION_TYPE_ICONS: Record<MissionType, React.ComponentType<LucideProps>> = {
-    battle: Swords,
-    story: Scroll,
-    boss: Skull,
-    campsite: Tent,
-    training: TrainingStationIcon,
-};
+import { MISSION_MAP_NODE_THEMES, missionNodeKind, questBankNodeKind } from './missionMapNodeThemes';
 
 export interface MissionNodeProps {
     id: string;
@@ -83,26 +64,25 @@ export function MissionNode({
 }: MissionNodeProps) {
                     const isDisabled = isMissionDisabled(def);
                     const viewable = canPlayerViewMission({ isAdmin, isUnlocked });
-                    const missionType = def?.missionType ?? DEFAULT_MISSION_TYPE;
-                    // How the node looks (fill and icon); `mapNodeType` overrides the mission's own type.
-                    const nodeType = def?.mapNodeType ?? missionType;
-                    const showSideStar = isSide && !def?.mapNodeType;
+                    // Icon and colours come from the node kind's theme (`missionMapNodeThemes.ts`).
+                    const kind = missionNodeKind(def, isSide);
+                    const theme = MISSION_MAP_NODE_THEMES[kind];
                     // Only a win finishes a mission; a defeat alone leaves it open.
                     const finished = hasVictoryResult(id, missionResults);
-                    // Every completed main-path node (battle, boss, story, campsite, training) gets the green outline.
-                    const completedNode = !isSide && finished;
-                    const completedCombat = completedNode && missionType === 'battle';
-                    const color = getMissionNodeFill(id, nodeType, missionResults, isDisabled);
-                    const glowColor = completedNode
+                    // A finished combat or side quest shows a checkmark instead of its icon.
+                    const showCheck = finished && (kind === 'combat' || kind === 'sideQuest');
+                    const color = finished || isDisabled ? DISABLED_NODE_FILL : theme.fill;
+                    const glowColor = finished
                         ? COMPLETED_MISSION_ACCENT
-                        : getMissionGlowColor(id, nodeType, missionResults, isDisabled);
+                        : isDisabled ? DISABLED_NODE_FILL : theme.glow;
                     const dimmed = !isSide && !isUnlocked && !isAdmin;
                     const isHovered = hoveredId === id;
                     const isPressed = pressedId === id;
                     const isPinned = tooltip?.pinned && tooltip.id === id;
                     const r = CIRCLE_R;
-                    const MissionIcon = MISSION_TYPE_ICONS[nodeType];
-                    const showBattleHalo = !isSide && missionType === 'battle' && !completedCombat && !isDisabled;
+                    const MissionIcon = theme.icon;
+                    // The kind's coloured outline, while the node is open.
+                    const ring = !finished && !isDisabled ? theme.ring : null;
 
                     const nodeScale = isPressed ? 0.92 : (isHovered || isPinned) ? 1.1 : 1;
 
@@ -150,8 +130,8 @@ export function MissionNode({
                                         strokeDasharray="4 3"
                                     />
                                 )}
-                                {/* Outer ring for disabled-but-admin-accessible (non-battle; battle uses the type halo) */}
-                                {isAdmin && isDisabled && !showBattleHalo && (
+                                {/* Outer ring for disabled-but-admin-accessible */}
+                                {isAdmin && isDisabled && (
                                     <circle
                                         r={r + 3}
                                         fill="none"
@@ -182,28 +162,24 @@ export function MissionNode({
                                 <circle
                                     r={r}
                                     fill={color}
-                                    stroke={isSide
-                                        ? (finished ? COMPLETED_MISSION_ACCENT : '#7c3aed')
+                                    stroke={finished
+                                        ? COMPLETED_MISSION_ACCENT
                                         : isDisabled
-                                            ? (finished ? COMPLETED_MISSION_ACCENT : DISABLED_ADMIN_RING_COLOR)
-                                            : (completedNode
-                                                ? COMPLETED_MISSION_ACCENT
-                                                : (showBattleHalo
-                                                    ? BATTLE_NODE_STROKE
-                                                    : ((isHovered || isPinned) ? 'white' : '#1f2937')))}
-                                    strokeWidth={isSide || completedNode || showBattleHalo ? 2 : ((isHovered || isPinned) ? 2.5 : 2)}
-                                    strokeOpacity={(isHovered || isPinned) && !showBattleHalo ? 0.7 : 1}
+                                            ? DISABLED_ADMIN_RING_COLOR
+                                            : ring ?? ((isHovered || isPinned) ? 'white' : '#1f2937')}
+                                    strokeWidth={finished || ring ? 2 : ((isHovered || isPinned) ? 2.5 : 2)}
+                                    strokeOpacity={(isHovered || isPinned) && !ring && !finished ? 0.7 : 1}
                                 />
-                                {/* Checkmark / star for side missions; checkmark for completed combat; type icon otherwise */}
-                                {showSideStar || completedCombat ? (
+                                {/* Checkmark for a finished combat / side quest; the kind's icon otherwise */}
+                                {showCheck ? (
                                     <text
                                         textAnchor="middle"
                                         dominantBaseline="central"
                                         fontSize={SIDE_QUEST_MARK_FONT_SIZE}
-                                        fill={finished ? COMPLETED_MISSION_ACCENT : '#a78bfa'}
+                                        fill={COMPLETED_MISSION_ACCENT}
                                         style={{ pointerEvents: 'none', userSelect: 'none' }}
                                     >
-                                        {isSide && !hasVictoryResult(id, missionResults) ? '★' : '✓'}
+                                        ✓
                                     </text>
                                 ) : (
                                     <MissionIcon
@@ -216,19 +192,6 @@ export function MissionNode({
                                         aria-hidden
                                         style={{ pointerEvents: 'none' }}
                                     />
-                                )}
-                                {/* Side Quest label above node */}
-                                {isSide && (
-                                    <text
-                                        y={-r - 5}
-                                        textAnchor="middle"
-                                        fontSize={8}
-                                        fill="#7c3aed"
-                                        fontStyle="italic"
-                                        style={{ pointerEvents: 'none', userSelect: 'none' }}
-                                    >
-                                        side quest
-                                    </text>
                                 )}
                                 {/* Mission name below */}
                                 <text
@@ -287,16 +250,18 @@ export function QuestBankNode({
                     const nodeScale = isPressed ? 0.92 : isHovered ? 1.1 : 1;
                     const bankDisabled = isQuestBankDisabled(bank);
                     const label = bank.title ?? bank.id.replace(/_/g, ' ');
-                    // A quest board (no pinned quest) offers optional quests to pick from: red, with a flag.
-                    const isBoard = !isDedicatedQuestBank(bank);
-                    const fill = finished || bankDisabled ? DISABLED_NODE_FILL : isBoard ? QUEST_BOARD_FILL : '#7c3aed';
+                    // Quest board, quest chain or single side quest: icon and colours from its theme.
+                    const kind = questBankNodeKind(bank);
+                    const theme = MISSION_MAP_NODE_THEMES[kind];
+                    const BankIcon = theme.icon;
+                    const fill = finished || bankDisabled ? DISABLED_NODE_FILL : theme.fill;
                     const stroke = finished
                         ? COMPLETED_MISSION_ACCENT
                         : inProgress
                             ? QUEST_BANK_IN_PROGRESS_STROKE
-                            : isBoard ? QUEST_BOARD_STROKE : '#a78bfa';
-                    const glow = isBoard ? QUEST_BOARD_GLOW : '#7c3aed';
-                    const kindLabel = isBoard ? 'quest board' : 'quest bank';
+                            : theme.ring ?? theme.glow;
+                    const glow = theme.glow;
+                    const kindLabel = theme.label.toLowerCase();
 
                     const isBankPinned = bankTooltip?.pinned && bankTooltip.bankId === bank.id;
                     // A quest already running in a locked bank can still be continued from its picker.
@@ -394,24 +359,13 @@ export function QuestBankNode({
                                     >
                                         ✓
                                     </text>
-                                ) : isBoard ? (
-                                    <Flag
-                                        width={MISSION_ICON_SIZE}
-                                        height={MISSION_ICON_SIZE}
-                                        x={-MISSION_ICON_SIZE / 2}
-                                        y={-MISSION_ICON_SIZE / 2}
-                                        color="#fee2e2"
-                                        strokeWidth={2.25}
-                                        aria-hidden
-                                        style={{ pointerEvents: 'none' }}
-                                    />
                                 ) : (
-                                    <Route
+                                    <BankIcon
                                         width={MISSION_ICON_SIZE}
                                         height={MISSION_ICON_SIZE}
                                         x={-MISSION_ICON_SIZE / 2}
                                         y={-MISSION_ICON_SIZE / 2}
-                                        color="#ede9fe"
+                                        color="white"
                                         strokeWidth={2.25}
                                         aria-hidden
                                         style={{ pointerEvents: 'none' }}
@@ -426,7 +380,7 @@ export function QuestBankNode({
                                 >
                                     {label}
                                 </text>
-                                {isBoard && !pips && (
+                                {kind === 'questBoard' && !pips && (
                                 <text
                                     y={r + 26}
                                     textAnchor="middle"

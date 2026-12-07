@@ -10,7 +10,7 @@ import { STORYLINES, MISSION_MAP } from '../../../../storylines/index';
 import { getAllMissionIdsInOrder, isSideMissionId } from '../../../../storylines/unlock';
 import { listSegments } from '../../../../terrain/segmentRegistry';
 import { questBankMapNodeKey } from '../questBankUi';
-import { PADDING } from './missionMapHelpers';
+import { PADDING, PADDING_X } from './missionMapHelpers';
 import { buildSegmentGridBackground, type BuiltMapBackground, type MapBackgroundBounds } from './segmentGridBackground';
 
 export interface MissionMapNodeLayout {
@@ -116,9 +116,9 @@ function computeViewBox(
             if (y > maxY) maxY = y;
         }
     }
-    let vbX = minX - PADDING;
+    let vbX = minX - PADDING_X;
     let vbY = minY - PADDING;
-    let vbRight = maxX + PADDING;
+    let vbRight = maxX + PADDING_X;
     let vbBottom = maxY + PADDING;
     // Grow (never shrink) to fit the whole background block.
     if (backgroundBounds) {

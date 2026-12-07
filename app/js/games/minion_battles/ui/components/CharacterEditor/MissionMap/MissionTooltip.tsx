@@ -14,6 +14,7 @@ import { MAP_NODE_DISABLED_LABEL } from '../questBankUi';
 import MapTooltipCloseButton from './MapTooltipCloseButton';
 import { OPTIONAL_OBJECTIVES_HEADING } from '../../objectiveSections';
 import { CIRCLE_R, getStatusLabel, type TooltipData } from './missionMapHelpers';
+import { MISSION_MAP_NODE_THEMES, missionNodeKind } from './missionMapNodeThemes';
 
 export default function MissionTooltip({
     data,
@@ -38,6 +39,7 @@ export default function MissionTooltip({
 }) {
     const def = MISSION_MAP[data.id];
     const isSide = def?.isSideMission === true || isSideMissionId(data.id, STORYLINES);
+    const kindTheme = MISSION_MAP_NODE_THEMES[missionNodeKind(def, isSide)];
     const status = getStatusLabel(data.id, missionResults);
     const result = missionResults.find((r) => r.missionId === data.id);
 
@@ -100,9 +102,9 @@ export default function MissionTooltip({
                 {/* Header: name + status */}
                 <div className="flex items-start justify-between gap-2 px-4 pt-3 pb-2 border-b border-white/8">
                     <div className="flex flex-col gap-0.5 min-w-0">
-                        {isSide && (
-                            <span className="text-[10px] font-semibold text-violet-400 uppercase tracking-wide">Side Quest</span>
-                        )}
+                        <span className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: kindTheme.accent }}>
+                            {kindTheme.label}
+                        </span>
                         <span className="text-sm font-bold text-white leading-snug">{def?.name ?? data.id}</span>
                     </div>
                     <div className="flex items-start gap-1.5 shrink-0">

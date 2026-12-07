@@ -69,8 +69,8 @@ export const TRAINING_NODE_STRONGER_SLASH = 'stronger_slash';
 export const TRAINING_NODE_LONGER_GALE = 'longer_gale';
 export const TRAINING_NODE_SECOND_EDGE = 'second_edge';
 
-/** Rank Training stations offer. */
-export const TRAINING_STATION_TIER = 11;
+/** Rank Core Upgrades offer. */
+export const CORE_UPGRADE_TRAINING_TIER = 11;
 
 /** Earth Attuned: extra max uses and uses restored each round for Bone Claws (0111) and Digging Claws (0534). */
 export const EARTH_ATTUNED_CLAW_USES = 1;
@@ -275,7 +275,7 @@ export const trainingTree: ResearchTreeDef = {
             description: `{+${EARTH_ATTUNED_CLAW_USES}} claw use per round`,
             flavorText: 'The stone underfoot starts giving back the steps you take.',
             order: 80,
-            tier: TRAINING_STATION_TIER,
+            tier: CORE_UPGRADE_TRAINING_TIER,
             position: { x: 40, y: 320 },
             prereqNodeIds: [],
             exclusiveWithNodeIds: [],
@@ -298,7 +298,7 @@ export const trainingTree: ResearchTreeDef = {
             description: `+{${EMPOWER_PET_MAX_BITE_DAMAGE_ADD / EMPOWER_PET_LEVELS}} Pet Basic Attack Damage`,
             flavorText: 'Stronger paws. Sharper teeth.',
             order: 81,
-            tier: TRAINING_STATION_TIER,
+            tier: CORE_UPGRADE_TRAINING_TIER,
             position: { x: 40, y: 430 },
             prereqNodeIds: [],
             exclusiveWithNodeIds: [],
@@ -323,7 +323,7 @@ export const trainingTree: ResearchTreeDef = {
             description: `+{${BRIGHT_RESERVES_LIGHT_MAX_ADD}} max Light, and Gather Light yields +{${BRIGHT_RESERVES_GATHER_LIGHT_ADD}} more.`,
             flavorText: 'Hold a little more of the day inside you.',
             order: 82,
-            tier: TRAINING_STATION_TIER,
+            tier: CORE_UPGRADE_TRAINING_TIER,
             position: { x: 40, y: 540 },
             prereqNodeIds: [],
             exclusiveWithNodeIds: [],
@@ -344,7 +344,7 @@ export const trainingTree: ResearchTreeDef = {
             description: `+{${SPARE_CHARGE_MAX_ADD}} max Charge.`,
             flavorText: "Keep one more weapon's worth of power in reserve.",
             order: 83,
-            tier: TRAINING_STATION_TIER,
+            tier: CORE_UPGRADE_TRAINING_TIER,
             position: { x: 40, y: 650 },
             prereqNodeIds: [],
             exclusiveWithNodeIds: [],
@@ -359,7 +359,7 @@ export const trainingTree: ResearchTreeDef = {
             description: `+{${STORED_STATIC_ADD}} max Static, and start each mission with {${STORED_STATIC_ADD}} more.`,
             flavorText: 'The hum never quite leaves you between storms.',
             order: 84,
-            tier: TRAINING_STATION_TIER,
+            tier: CORE_UPGRADE_TRAINING_TIER,
             position: { x: 40, y: 760 },
             prereqNodeIds: [],
             exclusiveWithNodeIds: [],
@@ -377,7 +377,7 @@ export const trainingTree: ResearchTreeDef = {
             description: `Wind Blade throws {${WIND_BLADE_EXTRA_BLADES}} more blades.`,
             flavorText: 'The wind does not stop at a pair.',
             order: 85,
-            tier: TRAINING_STATION_TIER,
+            tier: CORE_UPGRADE_TRAINING_TIER,
             position: { x: 40, y: 870 },
             prereqNodeIds: [],
             exclusiveWithNodeIds: [],
@@ -401,7 +401,7 @@ export const trainingTree: ResearchTreeDef = {
             description: `Wind Slash hits {${WIND_SLASH_MAX_TARGETS + WIND_SLASH_STRONG_EXTRA_TARGETS}} enemies for {${WIND_SLASH_DAMAGE + WIND_SLASH_STRONG_DAMAGE_ADD}} damage.`,
             flavorText: 'A deeper cut, and it finds one more.',
             order: 86,
-            tier: TRAINING_STATION_TIER,
+            tier: CORE_UPGRADE_TRAINING_TIER,
             position: { x: 40, y: 980 },
             prereqNodeIds: [],
             exclusiveWithNodeIds: [],
@@ -426,7 +426,7 @@ export const trainingTree: ResearchTreeDef = {
             description: `Gale Spin turns {${GALE_SPIN_EXTRA_TURNS}} more times.`,
             flavorText: 'Once it is spinning, it stays.',
             order: 87,
-            tier: TRAINING_STATION_TIER,
+            tier: CORE_UPGRADE_TRAINING_TIER,
             position: { x: 40, y: 1090 },
             prereqNodeIds: [],
             exclusiveWithNodeIds: [],
@@ -450,7 +450,7 @@ export const trainingTree: ResearchTreeDef = {
             description: `Throw a second Whirling Edge if your combo count is > {${WHIRLING_EDGE_SECOND_THROW_COMBO_ABOVE}}.`,
             flavorText: 'The first disc leaves. The next one chooses.',
             order: 88,
-            tier: TRAINING_STATION_TIER,
+            tier: CORE_UPGRADE_TRAINING_TIER,
             position: { x: 40, y: 1200 },
             prereqNodeIds: [],
             exclusiveWithNodeIds: [],
