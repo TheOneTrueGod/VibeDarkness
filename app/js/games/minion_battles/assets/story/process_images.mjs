@@ -15,7 +15,8 @@
  * 3. Records each processed file in processed_images.txt as "<name>\t<sha1>".
  *    The hash is of the processed file, so a file later replaced under the
  *    same name is processed again, while an untouched one is never
- *    re-encoded (which would lose quality each time).
+ *    re-encoded (which would lose quality each time). Entries for files that
+ *    no longer exist (renamed or deleted) are pruned at the start of each run.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -98,8 +99,20 @@ function kb(bytes) {
     return `${Math.round(bytes / 1024)} KB`;
 }
 
+/** Drop log entries for files that were renamed or deleted since they were processed. */
+function pruneLog(log) {
+    const gone = [...log.keys()].filter((name) => !existsSync(join(DIR, name)));
+    if (gone.length === 0) return;
+    for (const name of gone) {
+        console.log(`${dryRun ? 'would prune' : 'prune  '} ${name} (no longer in folder)`);
+        log.delete(name);
+    }
+    if (!dryRun) writeLog(log);
+}
+
 function processImages() {
     const log = readLog();
+    pruneLog(log);
     const pending = readdirSync(DIR).filter((name) => {
         if (name.includes('.processing.')) return false; // leftover temp from an interrupted run
         // In a dry run the .jfif files were not really renamed, so count them as the .jpg they would become.
