@@ -249,7 +249,10 @@ export const COLLAPSE_DAMAGE = 8;
 export const COLLAPSE_GRAVITY_COST = 1;
 export const COLLAPSE_MAX_TARGETS = 3;
 export const COLLAPSE_MAX_USES = 3;
-export const COLLAPSE_CONE_LENGTH = 143;
+/** Cone reach (px from the caster's centre); 143 cut by 20%. */
+export const COLLAPSE_CONE_LENGTH = 114.4;
+/** The cone starts this many px past the caster's edge: nothing inside the caster or this gap is pulled. */
+export const COLLAPSE_CONE_INNER_GAP = 10;
 export const COLLAPSE_CONE_WIDTH_DEG = 59.5;
 /** Gap (px) between the caster's and a pulled enemy's edges once landed. */
 export const COLLAPSE_ARC_SPACING = GRAVITY_INVERSION_PULL_SLAM_SPACING;

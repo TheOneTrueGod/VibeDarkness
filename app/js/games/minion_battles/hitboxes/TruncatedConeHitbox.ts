@@ -14,7 +14,7 @@ import type { HitboxEngineContext, HitboxPreviewCaster } from './Hitbox';
 import { HitboxSpec } from './HitboxSpec';
 
 export type TruncatedConeMinRadiusResolver = (
-    caster: { x: number; y: number },
+    caster: { x: number; y: number; radius?: number },
     aimX: number,
     aimY: number,
 ) => number;
@@ -71,7 +71,7 @@ export class TruncatedConeHitboxSpec extends HitboxSpec {
     override get numTargets(): number { return this._numTargets; }
 
     getGeometry(
-        caster: { x: number; y: number },
+        caster: { x: number; y: number; radius?: number },
         aimX: number,
         aimY: number,
     ): TruncatedConeGeometry {
@@ -104,7 +104,7 @@ export class TruncatedConeHitboxSpec extends HitboxSpec {
     }
 
     private unitsInCone(
-        caster: { x: number; y: number; id?: string; teamId?: TeamId },
+        caster: { x: number; y: number; radius?: number; id?: string; teamId?: TeamId },
         aimX: number,
         aimY: number,
         units: Unit[],

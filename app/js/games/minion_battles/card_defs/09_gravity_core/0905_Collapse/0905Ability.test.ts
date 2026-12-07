@@ -23,6 +23,7 @@ import {
     COLLAPSE_ARC_SPACING,
     COLLAPSE_COMBO_COOLDOWN,
     COLLAPSE_CONE_LENGTH,
+    COLLAPSE_CONE_INNER_GAP,
     COLLAPSE_COMBO_COOLDOWN_MOVE_MULT,
     COLLAPSE_COOLDOWN_DURATION,
     COLLAPSE_DAMAGE,
@@ -169,6 +170,45 @@ describe('CollapseAbility', () => {
             expect(u.y).toBeCloseTo(start.get(u.id)!.y, 5);
             expect(u.hp).toBe(100);
         }
+    });
+
+    it('skips an enemy whose whole body sits within the inner gap of the cone', () => {
+        const caster = makeCaster();
+        const tiny = makeUnit('tiny', caster.x + caster.radius + 5, SHARED_Y, 'enemy');
+        tiny.radius = 3; // far edge at caster edge + 8, short of the 10px gap
+        const justPast = makeUnit('past', caster.x + caster.radius + COLLAPSE_CONE_INNER_GAP + 30, SHARED_Y, 'enemy');
+        const units = [caster, tiny, justPast];
+        const { engine } = makeEngine(units);
+
+        cast(caster, engine);
+        advance(units, engine, AFTER_LANDING, [caster]);
+
+        expect(tiny.hp).toBe(100);
+        expect(justPast.hp).toBe(100 - COLLAPSE_DAMAGE);
+    });
+
+    it('pulls an enemy whose body reaches past the inner gap, even with its centre inside it', () => {
+        const caster = makeCaster();
+        const hugging = makeUnit('hug', caster.x + caster.radius + COLLAPSE_CONE_INNER_GAP - 2, SHARED_Y, 'enemy');
+        const units = [caster, hugging];
+        const { engine } = makeEngine(units);
+
+        cast(caster, engine);
+        advance(units, engine, AFTER_LANDING, [caster]);
+
+        expect(hugging.hp).toBe(100 - COLLAPSE_DAMAGE);
+    });
+
+    it('pulls an enemy whose body crosses the far edge of the cone, even with its centre outside it', () => {
+        const caster = makeCaster();
+        const edge = makeUnit('edge', caster.x + COLLAPSE_CONE_LENGTH + DEFAULT_UNIT_RADIUS - 2, SHARED_Y, 'enemy');
+        const units = [caster, edge];
+        const { engine } = makeEngine(units);
+
+        cast(caster, engine);
+        advance(units, engine, AFTER_LANDING, [caster]);
+
+        expect(edge.hp).toBe(100 - COLLAPSE_DAMAGE);
     });
 
     it('lands pulled enemies in an arc in front of the caster, centre slot for the nearest, with damage and stagger', () => {

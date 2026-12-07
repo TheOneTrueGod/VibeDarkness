@@ -53,6 +53,7 @@ import {
     COLLAPSE_COMBO_COOLDOWN_MOVE_MULT,
     COLLAPSE_COMBO_MIN_HITS,
     COLLAPSE_CONE_LENGTH,
+    COLLAPSE_CONE_INNER_GAP,
     COLLAPSE_CONE_WIDTH_DEG,
     COLLAPSE_COOLDOWN_DURATION,
     COLLAPSE_DAMAGE,
@@ -102,6 +103,11 @@ function collapseConeLength(caster: CollapseModifierHolder | undefined): number 
     return COLLAPSE_CONE_LENGTH * (collapseModifier(caster)?.rangeMult ?? 1);
 }
 
+/** Inner edge of the cone: past the caster's body plus COLLAPSE_CONE_INNER_GAP. */
+function collapseConeInnerRadius(caster: { radius?: number }): number {
+    return (caster.radius ?? 0) + COLLAPSE_CONE_INNER_GAP;
+}
+
 /** Enemies one release pulls after the caster's `maxTargetsFlat` research. */
 function collapseMaxTargets(caster: CollapseModifierHolder | undefined): number {
     return getMaxTargets(COLLAPSE_MAX_TARGETS, collapseModifier(caster));
@@ -126,7 +132,7 @@ class CollapseConeHitbox extends TruncatedConeHitboxSpec {
         super(
             COLLAPSE_CONE_LENGTH,
             COLLAPSE_HALF_ARC_RAD,
-            () => 0,
+            (caster) => collapseConeInnerRadius(caster),
             COLLAPSE_MAX_TARGETS,
             undefined,
             undefined,
@@ -250,6 +256,7 @@ function releaseCollapse(engine: EngineContext, caster: Unit, aim: { x: number; 
         cursor: aim,
         length,
         widthDeg: COLLAPSE_CONE_WIDTH_DEG,
+        minRadius: collapseConeInnerRadius(caster),
         maxTargets: collapseMaxTargets(caster),
         gameTime: engine.gameTime,
     });
@@ -424,7 +431,7 @@ export const CollapseAbility = defineAbility({
             caster.y,
             Math.atan2(dirY, dirX),
             COLLAPSE_HALF_ARC_RAD * shrink,
-            0,
+            Math.min(collapseConeInnerRadius(caster), length * shrink),
             length * shrink,
             {
                 fillColor: GRAVITY_VIOLET,

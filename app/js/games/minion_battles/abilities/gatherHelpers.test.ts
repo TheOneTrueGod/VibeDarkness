@@ -10,11 +10,13 @@ const base = { caster, aim: { x: 100, y: 0 }, cursor: { x: 100, y: 0 }, length: 
 const rad = (d: number) => (d * Math.PI) / 180;
 
 describe('selectNearestToPointInCone', () => {
-    it('includes cone edge and excludes beyond length / angle / allies', () => {
-        const a = unit('a', 110, 0);
-        const b = unit('b', 111, 0);
-        const edge = unit('edge', Math.cos(rad(34.9)) * 50, Math.sin(rad(34.9)) * 50);
-        const out = unit('out', Math.cos(rad(36)) * 50, Math.sin(rad(36)) * 50);
+    it('counts any body overlap (radius 10) and excludes beyond length / angle / allies', () => {
+        // Past the far arc but the body reaches back inside it.
+        const a = unit('a', 119, 0);
+        const b = unit('b', 121, 0);
+        // Centre outside the 35-degree side edge, body still crossing it (50 * sin(10deg) ~ 8.7 < 10).
+        const edge = unit('edge', Math.cos(rad(45)) * 50, Math.sin(rad(45)) * 50);
+        const out = unit('out', Math.cos(rad(48)) * 50, Math.sin(rad(48)) * 50);
         const ally = unit('ally', 50, 0, 'player');
         const res = selectNearestToPointInCone({ ...base, units: [a, b, edge, out, ally] });
         expect(res.map((u) => u.id).sort()).toEqual(['a', 'edge']);
@@ -33,6 +35,15 @@ describe('selectNearestToPointInCone', () => {
             units: [unit('z', 40, 0), unit('a', 40, 0), unit('m', 90, 0)],
         });
         expect(res.map((u) => u.id)).toEqual(['a', 'z', 'm']);
+    });
+
+    it('skips units whose whole body is nearer the caster than minRadius', () => {
+        const res = selectNearestToPointInCone({
+            ...base,
+            minRadius: 30,
+            units: [unit('inner', 19, 0), unit('outer', 21, 0)],
+        });
+        expect(res.map((u) => u.id)).toEqual(['outer']);
     });
 
     it('applies custom filter', () => {

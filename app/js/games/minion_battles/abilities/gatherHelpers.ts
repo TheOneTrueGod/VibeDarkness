@@ -5,7 +5,7 @@
 
 import type { Unit } from '../game/units/Unit';
 import { areEnemies } from '../game/teams';
-import { pointInCone } from './coneGeometry';
+import { circleOverlapsCone } from './coneGeometry';
 import { filterCombatHitTargets } from './combatTargetFilter';
 import { getDirectionFromTo } from './targetHelpers';
 
@@ -21,6 +21,8 @@ export interface SelectNearestToPointInConeOptions {
     length: number;
     /** Total cone width in degrees. */
     widthDeg: number;
+    /** Inner cut-off in px from caster centre: units nearer than this are skipped. Default 0. */
+    minRadius?: number;
     maxTargets: number;
     /** Extra predicate applied after the default enemy/alive filter. */
     filter?: (unit: Unit) => boolean;
@@ -29,17 +31,18 @@ export interface SelectNearestToPointInConeOptions {
 }
 
 /**
- * Enemies inside the cone, sorted by distance to `cursor` (ties broken by unit id), capped at maxTargets.
+ * Enemies whose body (collision circle) overlaps the cone, the same test TruncatedConeHitboxSpec previews
+ * with, sorted by distance to `cursor` (ties broken by unit id), capped at maxTargets.
  */
 export function selectNearestToPointInCone(options: SelectNearestToPointInConeOptions): Unit[] {
-    const { caster, units, aim, cursor, length, widthDeg, maxTargets, filter, gameTime } = options;
+    const { caster, units, aim, cursor, length, widthDeg, minRadius = 0, maxTargets, filter, gameTime } = options;
     const { dirX, dirY } = getDirectionFromTo(caster.x, caster.y, aim.x, aim.y);
     const half = ((widthDeg / 2) * Math.PI) / 180;
     let candidates = units.filter(
         (u) =>
             u.isAlive() &&
             areEnemies(caster.teamId, u.teamId) &&
-            pointInCone(caster.x, caster.y, u.x, u.y, dirX, dirY, 0, length, half) &&
+            circleOverlapsCone(caster.x, caster.y, u.x, u.y, u.radius ?? 0, dirX, dirY, minRadius, length, half) &&
             (!filter || filter(u)),
     );
     if (gameTime != null) candidates = filterCombatHitTargets(candidates, gameTime);
