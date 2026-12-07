@@ -33,6 +33,11 @@ interface SpecialTileDefBase {
     visibleInDarkness?: boolean;
     /** Starts dormant and activates when players stand near it (see `ProximityActivationSpec`). */
     proximityActivation?: ProximityActivationSpec;
+    /**
+     * Fill colour of the tile's progress ring (proximity activation, or a `convertSpecialTile`
+     * wind-up). Default: warm amber.
+     */
+    progressRingColor?: number;
 }
 
 /** Campfire: a tile with hit points and optional light. Light and maxHp are set per placement. */
@@ -154,7 +159,8 @@ export const CORRUPTED_CRYSTAL_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' |
 export const SPECIAL_TILE_DEFS: Record<string, SpecialTileDef> = {
     Campfire: { id: 'Campfire', image: CAMPFIRE_DATA_URL },
     Crystal: { id: 'Crystal', image: CRYSTAL_DATA_URL },
-    DarkCrystal: { id: 'DarkCrystal', image: DARK_CRYSTAL_DATA_URL },
+    /** Ring in the Crystal's pale blue: a dark crystal's progress is its purification. */
+    DarkCrystal: { id: 'DarkCrystal', image: DARK_CRYSTAL_DATA_URL, progressRingColor: 0x7dd3fc },
     WallCrystal: {
         id: 'WallCrystal',
         image: WALL_CRYSTAL_DATA_URL,

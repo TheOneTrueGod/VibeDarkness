@@ -59,15 +59,6 @@ function narratorLine(text: string): DialoguePhrase {
     return { type: 'dialogue', speakerId: '1', text, portraitSide: 'left', backgroundImage: STORY_BACKGROUNDS.campfire };
 }
 
-/** In-battle lines as each corrupted crystal recovers, in round order. */
-export const QUEST_CRYSTAL_RECOVERY_LINES = [
-    'A crystal flickers back to life.',
-    'Another crystal sheds its corruption.',
-    'The cave grows brighter.',
-    'The protection is returning.',
-    'The last crystal shines again. Kill the remaining enemies!',
-] as const;
-
 const FOUND_BERRIES_POST: PostMissionStoryDef = {
     phrases: [
         {
@@ -185,6 +176,10 @@ export const questScripts = {
     quest_crystal_corruption: {
         name: 'Quest: Crystal Corruption',
         description: 'The cave crystals have turned dark. Hold the cave while they recover, one by one.',
+        objectives: {
+            hold_out: 'Hold out while the crystals purify',
+            eliminate: 'Kill the remaining enemies',
+        },
         preMissionStory: {
             phrases: [
                 {

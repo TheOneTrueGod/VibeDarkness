@@ -53,7 +53,10 @@ export interface SpecialTile {
      * `emitsLight` waits). Set on add for defs with the spec; cleared when it activates.
      */
     dormant?: boolean;
-    /** Proximity activation progress, 0..1, while `dormant`. */
+    /**
+     * Progress, 0..1, toward this tile's next change: proximity activation while `dormant`, or a timed
+     * `convertSpecialTile` wind-up (`windUpRounds`). The renderer draws a progress ring while it is > 0.
+     */
     activationProgress?: number;
 }
 

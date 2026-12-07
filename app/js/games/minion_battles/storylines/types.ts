@@ -298,11 +298,16 @@ export interface ObjectiveUnitsKilledProgress {
 
 /**
  * Live tally of special tiles of `defId` that are awake (not dormant), e.g. "Attune all of the
- * crystals (3/12)". The denominator is the number of those tiles still standing.
+ * crystals (3/12)". The denominator is `total`, or else the number of those tiles still standing.
  */
 export interface ObjectiveSpecialTilesActiveProgress {
     type: 'specialTilesActive';
     defId: string;
+    /**
+     * Fixed denominator, for tiles that appear during the battle (e.g. crystals purified one by one
+     * by `convertSpecialTile`). The numerator is capped at this. Omitted = tiles still standing.
+     */
+    total?: number;
 }
 
 /**
@@ -461,6 +466,12 @@ export interface LevelEventConvertSpecialTile extends LevelEventBase {
         emitsLight?: SpecialTilePlacement['emitsLight'];
         colorFilter?: SpecialTilePlacement['colorFilter'];
     };
+    /**
+     * Telegraph the conversion: for this many rounds before `atRound` starts, the tile being replaced
+     * fills its progress ring (`SpecialTile.activationProgress`, 0 to 1 on world time), so players see
+     * which tile changes next and when. Omitted = no ring, the tile just changes.
+     */
+    windUpRounds?: number;
 }
 
 /**

@@ -255,7 +255,10 @@ export class LevelEventManager {
 
     private processConvertSpecialTileEvent(i: number, evt: LevelEventConvertSpecialTile): void {
         if (this.firedEventIndices.has(i)) return;
-        if (this.ctx.roundNumber < evt.trigger.atRound) return;
+        if (this.ctx.roundNumber < evt.trigger.atRound) {
+            if (evt.windUpRounds) this.syncConvertWindUp(evt, evt.windUpRounds);
+            return;
+        }
 
         this.firedEventIndices.add(i);
         if (evt.emittedMessage) this.emitMessage(evt.emittedMessage, evt.emittedByNpcId);
@@ -277,6 +280,20 @@ export class LevelEventManager {
             emitsLight: rep.emitsLight,
             colorFilter: rep.colorFilter,
         });
+    }
+
+    /**
+     * `windUpRounds`: fill the doomed tile's progress ring on world time, from `windUpRounds` before
+     * round `atRound` starts (0) to its start (1). Derived from `gameTime` each tick, so it is the same
+     * in preview and committed runs and after a checkpoint restore.
+     */
+    private syncConvertWindUp(evt: LevelEventConvertSpecialTile, windUpRounds: number): void {
+        const convertAt = (evt.trigger.atRound - 1) * ROUND_DURATION;
+        const duration = windUpRounds * ROUND_DURATION;
+        const progress = (this.ctx.gameTime - (convertAt - duration)) / duration;
+        if (progress <= 0) return;
+        const tile = this.ctx.specialTiles.find((t) => t.col === evt.col && t.row === evt.row && t.hp > 0);
+        if (tile) tile.activationProgress = Math.min(1, progress);
     }
 
     private processSpawnWaveEvent(i: number, evt: LevelEventSpawnWave): void {

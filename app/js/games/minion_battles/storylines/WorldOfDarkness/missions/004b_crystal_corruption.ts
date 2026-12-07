@@ -8,7 +8,7 @@
 import { BaseMissionDef } from '../../BaseMissionDef';
 import { ObjectiveType } from '../../objectiveTypes';
 import { NINJUTSU_3_FLURRY_PER_ROUND } from '../../../game/ninjutsu/ninjutsuConfig';
-import type { LevelEvent, LevelEventConvertSpecialTile, SpecialTilePlacement } from '../../types';
+import type { BattleObjectiveDef, LevelEvent, LevelEventConvertSpecialTile, SpecialTilePlacement } from '../../types';
 import { MISSION_MAP_DISABLED } from '../../types';
 import { ENEMY_DARK_WOLF, ENEMY_SWARMLING, SLIME } from '../../../constants/enemyConstants';
 import { chapter0Scripts } from '../../../../../storylines/worldOfDarkness/chapter0.script';
@@ -60,7 +60,8 @@ export const RESTORED_CRYSTAL_REPLACEMENT: LevelEventConvertSpecialTile['replace
     emitsLight: CRYSTAL_TILE_DEFAULTS.emitsLight,
 };
 
-const CRYSTAL_ORDER = [
+/** Cave-local crystal points in the side mission's corruption order (crystal_1 first). */
+export const CRYSTAL_ORDER = [
     CRYSTAL_POINTS.crystal_1,
     CRYSTAL_POINTS.crystal_2,
     CRYSTAL_POINTS.crystal_3,
@@ -68,24 +69,35 @@ const CRYSTAL_ORDER = [
     CRYSTAL_POINTS.crystal_5,
 ] as const;
 
+export interface CrystalConversionOptions {
+    /** Cave-local crystal points in conversion order. Default: {@link CRYSTAL_ORDER}. */
+    order?: readonly { col: number; row: number }[];
+    /** `messages[i]` is announced in chat with the i-th conversion. Default: none (silent). */
+    messages?: readonly string[];
+    /** Round of the first conversion; one more each round after. Default 1. */
+    firstRound?: number;
+    /** Each crystal fills a progress ring for this many rounds before it converts (see `windUpRounds`). */
+    windUpRounds?: number;
+}
+
 /**
- * One crystal conversion per round (rounds 1–5, crystal_1 first), each swapping the tile for
- * `replacementDefId`. `messages[i]` is announced with the i-th conversion.
+ * One crystal conversion per round, each swapping the tile for `replacementDefId`.
  */
 export function crystalConversionEvents(
     replacementDefId: string,
     replacementTile: LevelEventConvertSpecialTile['replacementTile'],
-    messages: readonly string[],
+    options: CrystalConversionOptions = {},
 ): LevelEventConvertSpecialTile[] {
-    return CRYSTAL_ORDER.map((point, i) => ({
+    const { order = CRYSTAL_ORDER, messages, firstRound = 1, windUpRounds } = options;
+    return order.map((point, i) => ({
         type: 'convertSpecialTile' as const,
-        trigger: { atRound: i + 1 },
+        trigger: { atRound: firstRound + i },
         col: point.col + RIGHT_SEGMENT_COL,
         row: point.row,
         replacementDefId,
         replacementTile,
-        emittedMessage: messages[i],
-        emittedByNpcId: '1',
+        ...(windUpRounds !== undefined && { windUpRounds }),
+        ...(messages?.[i] !== undefined && { emittedMessage: messages[i], emittedByNpcId: '1' }),
     }));
 }
 
@@ -133,13 +145,15 @@ export const CRYSTAL_CORRUPTION_COMBAT_EVENTS: LevelEvent[] = [
 
 const LEVEL_EVENTS: LevelEvent[] = [
     ...CRYSTAL_CORRUPTION_COMBAT_EVENTS,
-    ...crystalConversionEvents('DarkCrystal', DARK_CRYSTAL_REPLACEMENT, [
-        'A crystal shatters — the darkness creeps closer.',
-        'Another crystal falls to corruption.',
-        'The cave grows darker.',
-        'The protection is failing.',
-        'The last crystal is gone. Kill the remaining enemies!',
-    ]),
+    ...crystalConversionEvents('DarkCrystal', DARK_CRYSTAL_REPLACEMENT, {
+        messages: [
+            'A crystal shatters — the darkness creeps closer.',
+            'Another crystal falls to corruption.',
+            'The cave grows darker.',
+            'The protection is failing.',
+            'The last crystal is gone. Kill the remaining enemies!',
+        ],
+    }),
 ];
 
 /** Cave campfire on the right segment. */
@@ -158,6 +172,18 @@ const SPECIAL_TILES: SpecialTilePlacement[] = [
     CRYSTAL_CORRUPTION_CAMPFIRE,
     ...crystalSpecialTilesAt(RIGHT_SEGMENT_COL),
 ];
+
+/** Player spawns (global cells): a ring around the middle of the cave chamber. */
+export const CRYSTAL_CORRUPTION_PLAYER_SPAWN_POINTS = [
+    { col: 17 + RIGHT_SEGMENT_COL, row: 9 },
+    { col: 18 + RIGHT_SEGMENT_COL, row: 9 },
+    { col: 19 + RIGHT_SEGMENT_COL, row: 9 },
+    { col: 17 + RIGHT_SEGMENT_COL, row: 10 },
+    { col: 19 + RIGHT_SEGMENT_COL, row: 10 },
+    { col: 17 + RIGHT_SEGMENT_COL, row: 11 },
+    { col: 18 + RIGHT_SEGMENT_COL, row: 11 },
+    { col: 19 + RIGHT_SEGMENT_COL, row: 11 },
+] as const;
 
 const CRYSTAL_CORRUPTION_SCRIPT = chapter0Scripts.crystal_corruption;
 
@@ -185,7 +211,7 @@ export class CrystalCorruptionMission extends BaseMissionDef {
     };
     preMissionStory = CRYSTAL_CORRUPTION_SCRIPT.preMissionStory;
     postMissionStory = CRYSTAL_CORRUPTION_SCRIPT.postMissionStory;
-    battleObjectives = [
+    battleObjectives: BattleObjectiveDef[] = [
         {
             id: 'survive',
             objectiveType: ObjectiveType.Survive,
@@ -202,16 +228,7 @@ export class CrystalCorruptionMission extends BaseMissionDef {
         },
     ];
 
-    playerSpawnPoints = [
-        { col: 17 + RIGHT_SEGMENT_COL, row: 9 },
-        { col: 18 + RIGHT_SEGMENT_COL, row: 9 },
-        { col: 19 + RIGHT_SEGMENT_COL, row: 9 },
-        { col: 17 + RIGHT_SEGMENT_COL, row: 10 },
-        { col: 19 + RIGHT_SEGMENT_COL, row: 10 },
-        { col: 17 + RIGHT_SEGMENT_COL, row: 11 },
-        { col: 18 + RIGHT_SEGMENT_COL, row: 11 },
-        { col: 19 + RIGHT_SEGMENT_COL, row: 11 },
-    ];
+    playerSpawnPoints = [...CRYSTAL_CORRUPTION_PLAYER_SPAWN_POINTS];
 }
 
 export const CRYSTAL_CORRUPTION = new CrystalCorruptionMission();

@@ -9,7 +9,7 @@ const Z_SPECIAL_TILES = 6;
 /** Defs with `visibleInDarkness`: above the darkness (5) and fog tint (13) overlays. */
 const Z_SPECIAL_TILES_ABOVE_DARKNESS = 13.5;
 
-/** Proximity-activation ring (any def with `proximityActivation`): track + clockwise fill. */
+/** Progress ring (proximity activation or a conversion wind-up): track + clockwise fill. */
 const ACTIVATION_RING_LABEL = 'activationRing';
 const ACTIVATION_RING_RADIUS = 14;
 const ACTIVATION_RING_WIDTH = 3;
@@ -205,10 +205,13 @@ function syncCorruptedCrystalLook(visual: Container, tile: SpecialTile): void {
     crystal.tint = tile.dormant === true ? CORRUPTED_CRYSTAL_CORRUPT_TINT : 0xffffff;
 }
 
-/** Circular progress ring around a dormant tile while its proximity activation fills. */
+/**
+ * Circular progress ring around a tile while `activationProgress` fills (proximity activation, or a
+ * `convertSpecialTile` wind-up). Fill colour from the def's `progressRingColor`.
+ */
 function syncActivationRing(visual: Container, tile: SpecialTile): void {
     let ring = visual.children.find((c) => c.label === ACTIVATION_RING_LABEL) as Graphics | undefined;
-    const progress = tile.dormant ? (tile.activationProgress ?? 0) : 0;
+    const progress = tile.activationProgress ?? 0;
     if (progress <= 0) {
         if (ring) ring.visible = false;
         return;
@@ -224,7 +227,7 @@ function syncActivationRing(visual: Container, tile: SpecialTile): void {
     ring.circle(0, 0, ACTIVATION_RING_RADIUS);
     ring.stroke({ color: ACTIVATION_RING_TRACK_COLOR, width: ACTIVATION_RING_WIDTH, alpha: 0.7 });
     strokeClockwiseArc(ring, ACTIVATION_RING_RADIUS, progress, {
-        color: ACTIVATION_RING_FILL_COLOR,
+        color: getSpecialTileDef(tile.defId)?.progressRingColor ?? ACTIVATION_RING_FILL_COLOR,
         width: ACTIVATION_RING_WIDTH,
     });
 }

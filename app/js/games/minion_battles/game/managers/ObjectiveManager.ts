@@ -192,8 +192,9 @@ export class ObjectiveManager {
             const total = progress.total ?? Math.max(this.taggedUnitsSeenOrPresent(def.id, progress.tag), killed);
             return `${def.label} (${Math.min(killed, total)}/${total})`;
         }
-        const { active, total } = countActiveSpecialTiles(this.ctx.specialTiles, progress.defId);
-        return `${def.label} (${active}/${total})`;
+        const { active, total: standing } = countActiveSpecialTiles(this.ctx.specialTiles, progress.defId);
+        const total = progress.total ?? standing;
+        return `${def.label} (${Math.min(active, total)}/${total})`;
     }
 
     /**
