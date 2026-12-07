@@ -59,6 +59,34 @@ export type TimelinePanelHover =
 
 /** Track height tall enough that timeline tick labels fit inside overflow-hidden rails. */
 const TIMELINE_TRACK_HEIGHT_CLASS = 'h-[3.5rem]';
+/** The Enemies track is twice as tall so each enemy can sit on its own height (see `enemyLaneTopPercent`). */
+const ENEMY_TIMELINE_TRACK_HEIGHT_CLASS = 'h-[7rem]';
+
+/** Highest and lowest centre line for an enemy's markers, as % of the Enemies track height (clear of the tick labels). */
+const ENEMY_LANE_TOP_MIN_PERCENT = 16;
+const ENEMY_LANE_TOP_MAX_PERCENT = 68;
+
+/**
+ * Vertical centre of one enemy's markers on the Enemies track, as % of its height.
+ * Hashed from the unit id so each enemy keeps the same height from frame to frame and
+ * enemies acting at the same time do not stack on one line.
+ */
+export function enemyLaneTopPercent(unitId: string): number {
+    let hash = 2166136261;
+    for (let i = 0; i < unitId.length; i++) {
+        hash ^= unitId.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+    }
+    // Avalanche (murmur3 fmix32): ids that differ only in their last character (`unit_3`, `unit_4`) would
+    // otherwise differ only in the low bits and land at almost the same height.
+    hash ^= hash >>> 16;
+    hash = Math.imul(hash, 0x85ebca6b);
+    hash ^= hash >>> 13;
+    hash = Math.imul(hash, 0xc2b2ae35);
+    hash ^= hash >>> 16;
+    const fraction = (hash >>> 0) / 4294967296;
+    return ENEMY_LANE_TOP_MIN_PERCENT + fraction * (ENEMY_LANE_TOP_MAX_PERCENT - ENEMY_LANE_TOP_MIN_PERCENT);
+}
 
 /**
  * Half-second ticks and time labels below the axis so numbers are not clipped by the row.
@@ -442,11 +470,14 @@ function ReactionMarkBar({
     mark,
     windowSeconds,
     isAnchor,
+    topPercent,
     onPointerEnter,
 }: {
     mark: TimelineReactionMark;
     windowSeconds: number;
     isAnchor: boolean;
+    /** Vertical centre on the Enemies track, as % (the owning enemy's lane). */
+    topPercent: number;
     onPointerEnter: () => void;
 }) {
     const anchorRef = useHudAnchorRef('reactionMark');
@@ -454,8 +485,9 @@ function ReactionMarkBar({
         <div
             ref={isAnchor ? anchorRef : undefined}
             data-testid="timeline-reaction-mark"
-            className="absolute top-1/2 z-40 flex -translate-y-1/2 cursor-default items-center"
+            className="absolute z-40 flex -translate-y-1/2 cursor-default items-center"
             style={{
+                top: `${topPercent}%`,
                 left: `${(mark.start / windowSeconds) * 100}%`,
                 width: `${(mark.duration / windowSeconds) * 100}%`,
                 minWidth: 6,
@@ -484,10 +516,11 @@ function renderEnemyTimelineTrack(
     setHover: (next: TimelinePanelHover) => void,
 ): React.ReactNode {
     return (
-        <div className={`relative overflow-hidden rounded-md bg-dark-800/80 ${TIMELINE_TRACK_HEIGHT_CLASS}`}>
+        <div className={`relative overflow-hidden rounded-md bg-dark-800/80 ${ENEMY_TIMELINE_TRACK_HEIGHT_CLASS}`}>
             <TimelineTimeRuler windowSeconds={windowSeconds} />
             <div className="absolute inset-y-0 left-1 right-1 overflow-hidden rounded-md">
                 {exposedMarkers.map((m) => {
+                    const laneTop = `${enemyLaneTopPercent(m.unit.id)}%`;
                     const clampedEnd = Math.min(m.endFromNow, windowSeconds);
                     const widthPercent = (clampedEnd / windowSeconds) * 100;
                     const iconUrl = getUnitSpriteUrl(m.unit.characterId);
@@ -499,16 +532,16 @@ function renderEnemyTimelineTrack(
                     return (
                         <React.Fragment key={`buff-${m.label}-${m.unit.id}`}>
                             <div
-                                className="pointer-events-none absolute left-0 top-[25%] h-[50%] z-10"
-                                style={{ width: `${widthPercent}%` }}
+                                className="pointer-events-none absolute left-0 z-10 h-[4px] -translate-y-1/2"
+                                style={{ top: laneTop, width: `${widthPercent}%` }}
                                 title={`${m.label} for ${clampedEnd.toFixed(1)}s`}
                             >
                                 <div className={`absolute inset-0 ${tone.fill}`} />
                                 <div className={`absolute inset-y-0 right-0 w-0.5 ${tone.edge}`} />
                             </div>
                             <div
-                                className={`absolute top-1/2 z-30 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 pointer-events-none items-center justify-center overflow-hidden rounded-sm border border-black ${tone.icon}`}
-                                style={{ left: `clamp(8px, ${widthPercent}%, calc(100% - 8px))` }}
+                                className={`absolute z-30 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 pointer-events-none items-center justify-center overflow-hidden rounded-sm border border-black ${tone.icon}`}
+                                style={{ top: laneTop, left: `clamp(8px, ${widthPercent}%, calc(100% - 8px))` }}
                                 title={`${m.label} for ${clampedEnd.toFixed(1)}s`}
                             >
                                 {iconUrl ? (
@@ -551,6 +584,8 @@ function renderEnemyTimelineTrack(
                         ? marker.unit.name?.[0]?.toUpperCase() ?? '?'
                         : '?';
                     const rowKey = `enemy:${marker.unit.id}:${idx}`;
+                    const lanePercent = enemyLaneTopPercent(marker.unit.id);
+                    const laneTop = `${lanePercent}%`;
 
                     const onMarkerEnter = () => {
                         setHover({
@@ -572,19 +607,23 @@ function renderEnemyTimelineTrack(
                         <React.Fragment key={`${marker.unit.id}-${idx}`}>
                             {cdStartPct !== null && cdWidthPct !== null && (
                                 <div
-                                    className="pointer-events-none absolute top-1/2 z-20 flex -translate-y-1/2 items-center"
-                                    style={{ left: `${cdStartPct}%`, width: `${cdWidthPct}%`, minWidth: 4, height: 28 }}
+                                    className="pointer-events-none absolute z-20 flex -translate-y-1/2 items-center"
+                                    style={{ top: laneTop, left: `${cdStartPct}%`, width: `${cdWidthPct}%`, minWidth: 4, height: 28 }}
                                 >
                                     <div className="h-[2px] w-full rounded-full bg-gray-500" />
                                 </div>
                             )}
                             {showAction && (
                                 <div
-                                    className="absolute top-1/2 z-20 flex -translate-y-1/2 cursor-default items-center"
-                                    style={{ left: `${startPercent}%`, width: `${widthPercent}%`, minWidth: 4, height: 28 }}
+                                    className="absolute z-20 flex -translate-y-1/2 cursor-default items-center"
+                                    style={{ top: laneTop, left: `${startPercent}%`, width: `${widthPercent}%`, minWidth: 4, height: 28 }}
                                     onPointerEnter={onMarkerEnter}
                                 >
-                                    <div className="h-[4px] w-full rounded-full bg-red-600" />
+                                    {/* Same look as the buff bars: a translucent fill ending in a solid edge. */}
+                                    <div className="relative h-[8px] w-full">
+                                        <div className="absolute inset-0 bg-red-500/30" />
+                                        <div className="absolute inset-y-0 right-0 w-0.5 bg-red-500/90" />
+                                    </div>
                                 </div>
                             )}
                             {marker.reactionMarks.map((mark, markIndex) => (
@@ -593,6 +632,7 @@ function renderEnemyTimelineTrack(
                                     mark={mark}
                                     windowSeconds={windowSeconds}
                                     isAnchor={idx === 0 && markIndex === 0}
+                                    topPercent={lanePercent}
                                     onPointerEnter={() =>
                                         setHover({
                                             rowKey,
@@ -607,8 +647,8 @@ function renderEnemyTimelineTrack(
                             ))}
                             {iconLeft !== null && (
                                 <div
-                                    className={`absolute top-1/2 z-30 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-default items-center justify-center overflow-hidden rounded-sm border border-black ${iconBg}`}
-                                    style={{ left: iconLeft }}
+                                    className={`absolute z-30 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-default items-center justify-center overflow-hidden rounded-sm border border-black ${iconBg}`}
+                                    style={{ top: laneTop, left: iconLeft }}
                                     onPointerEnter={onMarkerEnter}
                                 >
                                     {iconUrl ? (
