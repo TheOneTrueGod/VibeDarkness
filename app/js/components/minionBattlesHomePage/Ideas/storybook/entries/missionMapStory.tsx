@@ -38,7 +38,7 @@ function MissionMapPreview({ progress, admin }: { progress: string; admin: boole
     );
     return (
         <div className="h-[80vh] w-full max-w-6xl rounded-lg border border-border-custom bg-dark-900/60">
-            <MissionMapTab character={character} isAdmin={admin} onStartMission={() => {}} />
+            <MissionMapTab character={character} isAdmin={admin} onStartMission={() => {}} onStartQuest={() => {}} />
         </div>
     );
 }

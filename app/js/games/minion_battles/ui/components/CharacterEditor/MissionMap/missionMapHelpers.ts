@@ -4,7 +4,7 @@
  */
 import type { MissionResult } from '../../../../../../types';
 import type { MissionType, StorylineDef } from '../../../../storylines/types';
-import type { QuestDef, QuestRunState, QuestSlotBank } from '../../../../storylines/questTypes';
+import type { QuestDef, QuestResult, QuestRunState, QuestSlotBank } from '../../../../storylines/questTypes';
 import { MISSION_MAP } from '../../../../storylines/index';
 import { hasVictoryResult, isMissionCompleted, isQuestDisabled } from '../../../../storylines/unlock';
 import { getQuestDef } from '../../../../storylines/questRegistry';
@@ -45,6 +45,13 @@ export const BOSS_GRADIENT_ID = 'mission-map-boss-fill';
 export const LOCKED_ADMIN_RING_COLOR = '#f59e0b'; // amber-500
 /** Dashed ring when an admin can click a disabled mission. */
 export const DISABLED_ADMIN_RING_COLOR = '#a1a1aa'; // zinc-400
+/** Quest board (a bank of optional quests to pick from, e.g. Surface Quests): red with a flag. */
+export const QUEST_BOARD_FILL = '#b91c1c'; // red-700
+export const QUEST_BOARD_STROKE = '#fca5a5'; // red-300
+export const QUEST_BOARD_GLOW = '#dc2626'; // red-600
+/** Progress pips above a quest node: purple outline, green when done, black when not. */
+export const QUEST_PIP_STROKE = '#a78bfa'; // violet-400
+export const QUEST_PIP_EMPTY_FILL = '#09090b'; // zinc-950
 
 /** SVG fill for a mission node: gray when finished or disabled, else type-based (boss uses gradient url). */
 export function getMissionNodeFill(
@@ -172,4 +179,48 @@ export function chapterBtnClass(active: boolean, unlocked: boolean, clickable: b
                 ? 'border border-border-custom text-muted hover:text-white hover:border-primary cursor-pointer'
                 : 'border border-border-custom text-zinc-600 opacity-50 cursor-not-allowed'
     } ${!unlocked && clickable ? 'border-dashed border-amber-500/60' : ''}`;
+}
+
+/** Progress drawn as pips over a quest-bank node: `done` filled out of `total`. */
+export interface QuestBankPips {
+    done: number;
+    total: number;
+}
+
+/**
+ * Pips for a quest-bank node with more than one child. A dedicated bank counts its quest's missions
+ * (all done once the quest is won, else the active run's finished slots); a quest board counts its
+ * required clears. Null for a single child (nothing to track beyond the node itself).
+ */
+export function questBankPips(
+    bank: QuestSlotBank,
+    clears: number,
+    questResults: QuestResult[],
+    activeRun: QuestRunState | null | undefined,
+): QuestBankPips | null {
+    if (!bank.questDefId) {
+        const total = bank.requiredClears;
+        return total > 1 ? { done: Math.min(clears, total), total } : null;
+    }
+    const quest = getQuestDef(bank.questDefId);
+    const total = quest?.slots.length ?? 0;
+    if (total < 2) return null;
+    if (questResults.some((r) => r.questDefId === bank.questDefId && r.result === 'victory')) return { done: total, total };
+    const running = activeRun && activeRun.questDefId === bank.questDefId && (activeRun.status === 'prep' || activeRun.status === 'active');
+    return { done: running ? Math.min(activeRun.currentSlotIndex, total) : 0, total };
+}
+
+/** Pip radius, gap between pips, and the arc's distance from the node centre beyond `CIRCLE_R`. */
+export const QUEST_PIP_R = 4;
+const QUEST_PIP_GAP = 3;
+const QUEST_PIP_ARC_OFFSET = 9;
+
+/** Centres of `count` pips on an arc above a node of radius `nodeR`, left to right. */
+export function questPipPositions(count: number, nodeR = CIRCLE_R): { x: number; y: number }[] {
+    const arcR = nodeR + QUEST_PIP_ARC_OFFSET;
+    const step = (2 * QUEST_PIP_R + QUEST_PIP_GAP) / arcR;
+    return Array.from({ length: count }, (_, i) => {
+        const angle = -Math.PI / 2 + (i - (count - 1) / 2) * step;
+        return { x: arcR * Math.cos(angle), y: arcR * Math.sin(angle) };
+    });
 }

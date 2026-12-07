@@ -1,7 +1,9 @@
 /**
  * Pan (click and drag) and zoom (mouse wheel, toward the cursor) for the mission map SVG.
- * The map starts fully zoomed out on the layout's viewBox; zooming shrinks the displayed viewBox
- * inside it, and panning moves that window without ever leaving the base bounds.
+ *
+ * The camera is a zoom and a centre in map units. Fully zoomed out (zoom 1) the view fits the whole
+ * map (`base`) inside the SVG's own shape, centred; zooming in shrinks the view, and panning moves
+ * it without leaving the map on any axis the view no longer covers.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -12,6 +14,13 @@ export interface MapViewBox {
     vbH: number;
 }
 
+/** Zoom (1 = whole map) and the map point at the centre of the view. */
+export interface MapCamera {
+    zoom: number;
+    cx: number;
+    cy: number;
+}
+
 /** Deepest zoom, as a multiple of the fully zoomed-out map. */
 export const MAP_MAX_ZOOM = 6;
 /** Zoom change per wheel notch. */
@@ -19,77 +28,106 @@ export const MAP_WHEEL_ZOOM_STEP = 1.2;
 /** Pointer travel (px) before a press becomes a drag (and its click is swallowed). */
 const DRAG_THRESHOLD_PX = 4;
 
-/** Keep `view` inside `base` (a view as large as `base` snaps to it). */
-export function clampMapView(view: MapViewBox, base: MapViewBox): MapViewBox {
-    const vbW = Math.min(view.vbW, base.vbW);
-    const vbH = Math.min(view.vbH, base.vbH);
-    const vbX = Math.min(Math.max(view.vbX, base.vbX), base.vbX + base.vbW - vbW);
-    const vbY = Math.min(Math.max(view.vbY, base.vbY), base.vbY + base.vbH - vbH);
-    return { vbX, vbY, vbW, vbH };
+/** The camera showing the whole map. */
+export function fullMapCamera(base: MapViewBox): MapCamera {
+    return { zoom: 1, cx: base.vbX + base.vbW / 2, cy: base.vbY + base.vbH / 2 };
 }
 
-/**
- * Zoom `view` by `factor` (>1 zooms in) keeping the SVG point (`pivotX`, `pivotY`) fixed on screen,
- * between 1x and `maxZoom` of `base`.
- */
-export function zoomMapView(
-    view: MapViewBox,
+/** Clamp the camera to `[1, maxZoom]` and keep its view on the map (centred on an axis it covers). */
+export function clampMapCamera(cam: MapCamera, base: MapViewBox, aspect: number, maxZoom = MAP_MAX_ZOOM): MapCamera {
+    const zoom = Math.min(Math.max(cam.zoom, 1), maxZoom);
+    const { vbW, vbH } = mapViewFromCamera({ ...cam, zoom }, base, aspect);
+    const clampAxis = (c: number, start: number, size: number, view: number) =>
+        view >= size ? start + size / 2 : Math.min(Math.max(c, start + view / 2), start + size - view / 2);
+    return {
+        zoom,
+        cx: clampAxis(cam.cx, base.vbX, base.vbW, vbW),
+        cy: clampAxis(cam.cy, base.vbY, base.vbH, vbH),
+    };
+}
+
+/** The viewBox the camera shows in an SVG of `aspect` (width / height). */
+export function mapViewFromCamera(cam: MapCamera, base: MapViewBox, aspect: number): MapViewBox {
+    const fitW = Math.max(base.vbW, base.vbH * aspect);
+    const vbW = fitW / cam.zoom;
+    const vbH = fitW / aspect / cam.zoom;
+    return { vbX: cam.cx - vbW / 2, vbY: cam.cy - vbH / 2, vbW, vbH };
+}
+
+/** Zoom by `factor` (>1 zooms in), keeping the map point (`pivotX`, `pivotY`) fixed on screen. */
+export function zoomMapCamera(
+    cam: MapCamera,
     base: MapViewBox,
+    aspect: number,
     factor: number,
     pivotX: number,
     pivotY: number,
     maxZoom = MAP_MAX_ZOOM,
-): MapViewBox {
-    const zoom = Math.min(Math.max((base.vbW / view.vbW) * factor, 1), maxZoom);
-    const vbW = base.vbW / zoom;
-    const vbH = base.vbH / zoom;
-    const fx = (pivotX - view.vbX) / view.vbW;
-    const fy = (pivotY - view.vbY) / view.vbH;
-    return clampMapView({ vbX: pivotX - fx * vbW, vbY: pivotY - fy * vbH, vbW, vbH }, base);
-}
-
-/** Current zoom of `view` relative to `base` (1 = fully zoomed out). */
-export function mapViewZoom(view: MapViewBox, base: MapViewBox): number {
-    return base.vbW / view.vbW;
+): MapCamera {
+    const before = mapViewFromCamera(cam, base, aspect);
+    const zoom = Math.min(Math.max(cam.zoom * factor, 1), maxZoom);
+    const after = mapViewFromCamera({ ...cam, zoom }, base, aspect);
+    const fx = (pivotX - before.vbX) / before.vbW;
+    const fy = (pivotY - before.vbY) / before.vbH;
+    return clampMapCamera(
+        { zoom, cx: pivotX - fx * after.vbW + after.vbW / 2, cy: pivotY - fy * after.vbH + after.vbH / 2 },
+        base,
+        aspect,
+        maxZoom,
+    );
 }
 
 interface Options {
     /** Called whenever the view pans or zooms (e.g. to close tooltips anchored to the old view). */
     onViewChange?: () => void;
+    /**
+     * Fit the view to the SVG's measured shape (for an SVG sized by its container). Off: the SVG keeps
+     * the map's own aspect ratio.
+     */
+    fitContainer?: boolean;
 }
 
 /** Wire wheel zoom and drag pan onto `svgRef`; returns the viewBox to draw and the drag state. */
 export function useMapPanZoom(
     svgRef: React.RefObject<SVGSVGElement | null>,
     base: MapViewBox,
-    { onViewChange }: Options = {},
+    { onViewChange, fitContainer = false }: Options = {},
 ): { view: MapViewBox; zoom: number; dragging: boolean } {
     const baseKey = `${base.vbX},${base.vbY},${base.vbW},${base.vbH}`;
-    const [state, setState] = useState<{ baseKey: string; view: MapViewBox }>({ baseKey, view: base });
-    const view = state.baseKey === baseKey ? state.view : base;
+    const [state, setState] = useState<{ baseKey: string; cam: MapCamera }>({ baseKey, cam: fullMapCamera(base) });
+    const [size, setSize] = useState<{ w: number; h: number } | null>(null);
     const [dragging, setDragging] = useState(false);
 
+    // Track the SVG's rendered shape when it is sized by its container.
+    useEffect(() => {
+        const svg = svgRef.current;
+        if (!fitContainer || !svg) return;
+        const measure = () => {
+            const { width, height } = svg.getBoundingClientRect();
+            if (width > 0 && height > 0) setSize((s) => (s && s.w === width && s.h === height ? s : { w: width, h: height }));
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(svg);
+        return () => observer.disconnect();
+    }, [svgRef, fitContainer]);
+
+    const aspect = fitContainer && size ? size.w / size.h : base.vbW / base.vbH;
+    const rawCam = state.baseKey === baseKey ? state.cam : fullMapCamera(base);
+    const cam = clampMapCamera(rawCam, base, aspect);
+    const view = mapViewFromCamera(cam, base, aspect);
+
     // Handlers read the latest values without re-binding listeners.
-    const latest = useRef({ view, base, baseKey, onViewChange });
-    latest.current = { view, base, baseKey, onViewChange };
+    const latest = useRef({ cam, view, base, baseKey, aspect, onViewChange });
+    latest.current = { cam, view, base, baseKey, aspect, onViewChange };
     const suppressClickRef = useRef(false);
 
-    const setView = useCallback((next: MapViewBox) => {
-        const { view: prev, baseKey: key, onViewChange: notify } = latest.current;
-        if (prev.vbX === next.vbX && prev.vbY === next.vbY && prev.vbW === next.vbW && prev.vbH === next.vbH) return;
-        latest.current.view = next;
-        setState({ baseKey: key, view: next });
+    const setCam = useCallback((next: MapCamera) => {
+        const { cam: prev, baseKey: key, onViewChange: notify } = latest.current;
+        if (prev.zoom === next.zoom && prev.cx === next.cx && prev.cy === next.cy) return;
+        latest.current.cam = next;
+        setState({ baseKey: key, cam: next });
         notify?.();
-    }, []);
-
-    /** Client (screen) point → SVG user space of the current view. */
-    const clientToSvg = useCallback((svg: SVGSVGElement, clientX: number, clientY: number) => {
-        const rect = svg.getBoundingClientRect();
-        const { view: v } = latest.current;
-        return {
-            x: v.vbX + ((clientX - rect.left) / rect.width) * v.vbW,
-            y: v.vbY + ((clientY - rect.top) / rect.height) * v.vbH,
-        };
     }, []);
 
     // Wheel zoom: a native listener with passive:false so the page does not scroll.
@@ -99,21 +137,23 @@ export function useMapPanZoom(
         const onWheel = (e: WheelEvent) => {
             if (e.deltaY === 0) return;
             e.preventDefault();
-            const { view: v, base: b } = latest.current;
-            const pivot = clientToSvg(svg, e.clientX, e.clientY);
+            const { cam: c, view: v, base: b, aspect: a } = latest.current;
+            const rect = svg.getBoundingClientRect();
+            const px = v.vbX + ((e.clientX - rect.left) / rect.width) * v.vbW;
+            const py = v.vbY + ((e.clientY - rect.top) / rect.height) * v.vbH;
             const factor = e.deltaY < 0 ? MAP_WHEEL_ZOOM_STEP : 1 / MAP_WHEEL_ZOOM_STEP;
-            setView(zoomMapView(v, b, factor, pivot.x, pivot.y));
+            setCam(zoomMapCamera(c, b, a, factor, px, py));
         };
         svg.addEventListener('wheel', onWheel, { passive: false });
         return () => svg.removeEventListener('wheel', onWheel);
-    }, [svgRef, clientToSvg, setView]);
+    }, [svgRef, setCam]);
 
     // Drag pan with the left button. A press that travels past the threshold swallows its click,
     // so dragging from a node does not also open its tooltip.
     useEffect(() => {
         const svg = svgRef.current;
         if (!svg) return;
-        let drag: { startX: number; startY: number; startView: MapViewBox; moved: boolean } | null = null;
+        let drag: { startX: number; startY: number; startCam: MapCamera; startView: MapViewBox; moved: boolean } | null = null;
 
         const onMove = (e: PointerEvent) => {
             if (!drag) return;
@@ -125,12 +165,13 @@ export function useMapPanZoom(
                 setDragging(true);
             }
             const rect = svg.getBoundingClientRect();
-            const { startView } = drag;
-            setView(clampMapView({
-                ...startView,
-                vbX: startView.vbX - (dx / rect.width) * startView.vbW,
-                vbY: startView.vbY - (dy / rect.height) * startView.vbH,
-            }, latest.current.base));
+            const { startCam, startView } = drag;
+            const { base: b, aspect: a } = latest.current;
+            setCam(clampMapCamera({
+                ...startCam,
+                cx: startCam.cx - (dx / rect.width) * startView.vbW,
+                cy: startCam.cy - (dy / rect.height) * startView.vbH,
+            }, b, a));
         };
         const onUp = () => {
             if (drag?.moved) suppressClickRef.current = true;
@@ -143,7 +184,8 @@ export function useMapPanZoom(
         const onDown = (e: PointerEvent) => {
             if (e.button !== 0) return;
             suppressClickRef.current = false;
-            drag = { startX: e.clientX, startY: e.clientY, startView: latest.current.view, moved: false };
+            const { cam: c, view: v } = latest.current;
+            drag = { startX: e.clientX, startY: e.clientY, startCam: c, startView: v, moved: false };
             window.addEventListener('pointermove', onMove);
             window.addEventListener('pointerup', onUp);
             window.addEventListener('pointercancel', onUp);
@@ -161,7 +203,7 @@ export function useMapPanZoom(
             svg.removeEventListener('click', onClickCapture, true);
             onUp();
         };
-    }, [svgRef, setView]);
+    }, [svgRef, setCam]);
 
-    return { view, zoom: mapViewZoom(view, base), dragging };
+    return { view, zoom: cam.zoom, dragging };
 }

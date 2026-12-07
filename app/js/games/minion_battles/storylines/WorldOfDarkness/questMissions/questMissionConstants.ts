@@ -55,6 +55,11 @@ export const SCAVENGE_THE_PLAINS_COMPLETION_METAL = 5;
 export const INVESTIGATE_THE_WILDLIFE_COMPLETION_ATTUNEMENT = SCAVENGE_THE_PLAINS_COMPLETION_ATTUNEMENT;
 export const INVESTIGATE_THE_WILDLIFE_COMPLETION_VIGOR = SCAVENGE_THE_PLAINS_COMPLETION_VIGOR;
 export const INVESTIGATE_THE_WILDLIFE_COMPLETION_METAL = SCAVENGE_THE_PLAINS_COMPLETION_METAL;
+/** Investigate the Wildlife quest completion food (Hunger recovered). */
+export const INVESTIGATE_THE_WILDLIFE_COMPLETION_FOOD = 20;
+
+/** Crystal Corruption quest completion food (Hunger recovered). */
+export const CRYSTAL_CORRUPTION_COMPLETION_FOOD = 30;
 
 /** Swarmling Source quest completion Campaign Rewards. */
 export const SWARMLING_SOURCE_COMPLETION_ATTUNEMENT = 15;

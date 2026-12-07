@@ -10,6 +10,8 @@ import MissionMapBackground from './MissionMapBackground';
 import type { BuiltMapBackground } from './segmentGridBackground';
 import { BOSS_GRADIENT_ID, MAP_DIVIDER_INSET, type QuestBankTooltipData, type TooltipData } from './missionMapHelpers';
 import { useMapPanZoom } from './useMapPanZoom';
+import { questBankPips } from './missionMapHelpers';
+import { findRunByQuestDefId, type ActiveQuestRunsMap } from '../../../../storylines/activeQuestRuns';
 
 interface Props {
     svgRef: React.RefObject<SVGSVGElement | null>;
@@ -19,12 +21,19 @@ interface Props {
     mapDividers: NonNullable<CampaignChapterDef['mapDividers']>;
     /** Chapter background drawn under everything else (from `buildMissionMapLayout`). */
     background?: BuiltMapBackground | null;
-    /** Fraction of the panel width to draw the map at (default 1). */
+    /** Fraction of the panel width to draw the map at (default 1). Ignored with `fill`. */
     mapScale?: number;
+    /**
+     * Fill the parent (which must have a height): zoomed out, the whole map fits inside it, centred.
+     * Off: the map is drawn at its own aspect ratio, `mapScale` of the parent's width.
+     */
+    fill?: boolean;
     missions: { id: string; def: IBaseMissionDef | undefined; pos: { x: number; y: number }; isSide: boolean }[];
     questBanksOnMap: QuestSlotBank[];
     posMap: Map<string, { x: number; y: number }>;
     completedNodeKeys: Set<string>;
+    /** The character's quest runs (for the mission progress pips on dedicated quest nodes). */
+    activeQuestRuns?: ActiveQuestRunsMap;
     /** Quest bank node ids with at least one prep/active run among their quests. */
     inProgressQuestBankIds?: Set<string>;
     /** Quest banks whose gates are met; the rest draw locked. Omitted: every bank draws unlocked. */
@@ -61,11 +70,13 @@ export default function MissionMapCanvas({
     mapDividers,
     background = null,
     mapScale = 1,
+    fill = false,
     missions,
     questBanksOnMap,
     posMap,
     completedNodeKeys,
     inProgressQuestBankIds = new Set(),
+    activeQuestRuns = {},
     unlockedQuestBankIds,
     unlockedIds,
     missionResults,
@@ -84,7 +95,7 @@ export default function MissionMapCanvas({
     onViewChange,
 }: Props) {
     const { vbX, vbW, vbH } = viewBox;
-    const { view, zoom, dragging } = useMapPanZoom(svgRef, viewBox, { onViewChange });
+    const { view, zoom, dragging } = useMapPanZoom(svgRef, viewBox, { onViewChange, fitContainer: fill });
     const edgeDone = (a: string, b: string): boolean => completedNodeKeys.has(a) && completedNodeKeys.has(b);
 
     return (
@@ -92,10 +103,9 @@ export default function MissionMapCanvas({
                 data-classname="MissionMapCanvas"
                 ref={svgRef}
                 viewBox={`${view.vbX} ${view.vbY} ${view.vbW} ${view.vbH}`}
-                className="block h-auto mx-auto select-none"
+                className={`block select-none ${fill ? 'w-full h-full' : 'h-auto mx-auto'}`}
                 style={{
-                    aspectRatio: `${vbW} / ${vbH}`,
-                    width: `${mapScale * 100}%`,
+                    ...(fill ? {} : { aspectRatio: `${vbW} / ${vbH}`, width: `${mapScale * 100}%` }),
                     cursor: dragging ? 'grabbing' : zoom > 1 ? 'grab' : undefined,
                     touchAction: 'none',
                 }}
@@ -246,13 +256,17 @@ export default function MissionMapCanvas({
                 ))}
 
                 {/* Quest slot bank nodes (side-quest style) */}
-                {questBanksOnMap.map((bank) => (
+                {questBanksOnMap.map((bank) => {
+                    const clears = countQuestBankClears(bank, questResults);
+                    const run = bank.questDefId ? findRunByQuestDefId(activeQuestRuns, bank.questDefId) : undefined;
+                    return (
                     <QuestBankNode
                         key={questBankMapNodeKey(bank.id)}
                         bank={bank}
                         isAdmin={isAdmin}
                         isUnlocked={!unlockedQuestBankIds || unlockedQuestBankIds.has(bank.id)}
-                        clears={countQuestBankClears(bank, questResults)}
+                        clears={clears}
+                        pips={questBankPips(bank, clears, questResults, run)}
                         finished={completedNodeKeys.has(questBankMapNodeKey(bank.id))}
                         inProgress={inProgressQuestBankIds.has(bank.id)}
                         hoveredId={hoveredId}
@@ -262,7 +276,8 @@ export default function MissionMapCanvas({
                         setPressedId={setPressedId}
                         onQuestBankClick={onQuestBankClick}
                     />
-                ))}
+                    );
+                })}
 
                 {overlay}
             </svg>

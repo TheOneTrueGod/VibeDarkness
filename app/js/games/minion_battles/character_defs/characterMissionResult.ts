@@ -102,7 +102,14 @@ export function mergeOptionalObjectives(
     return [...byId.values()];
 }
 
-/** Cap match-end Hunger loss so it cannot push the character's Hunger below 0. */
+/** A Hunger gain cut to the room left below max Hunger (so a gain at full Hunger is not banked). */
+function cappedHungerGain(character: CharacterHungerSource, missionId: string, gain: number): number {
+    const maxHunger = getCharacterMaxHunger(character.researchTrees, character.researchNodeLevels);
+    const current = getCharacterHunger(character, { excludeMissionId: missionId });
+    return Math.max(0, Math.min(Math.floor(gain), Math.floor(maxHunger - current)));
+}
+
+/** Cap a result's Hunger change so it cannot push the character's Hunger below 0 or above max Hunger. */
 export function applyHungerCapToExtras(
     character: CharacterHungerSource,
     missionId: string,
@@ -134,7 +141,7 @@ export function applyHungerCapToExtras(
     }
     const resourceDelta = withHungerDelta(
         rest && Object.keys(rest).length > 0 ? rest : undefined,
-        computed > 0 ? computed : -cappedLoss,
+        computed > 0 ? cappedHungerGain(character, missionId, computed) : -cappedLoss,
     );
     return {
         ...extras,

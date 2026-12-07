@@ -1,6 +1,6 @@
 import React from 'react';
 import type { LucideProps } from 'lucide-react';
-import { Route, Scroll, Skull, Swords, Tent } from 'lucide-react';
+import { Flag, Route, Scroll, Skull, Swords, Tent } from 'lucide-react';
 import type { MissionResult } from '../../../../../../types';
 import type { MissionType } from '../../../../storylines/types';
 import type { IBaseMissionDef } from '../../../../storylines/BaseMissionDef';
@@ -23,7 +23,15 @@ import {
     LOCKED_ADMIN_RING_COLOR,
     MISSION_ICON_SIZE,
     SIDE_QUEST_MARK_FONT_SIZE,
+    QUEST_BOARD_FILL,
+    QUEST_BOARD_GLOW,
+    QUEST_BOARD_STROKE,
+    QUEST_PIP_EMPTY_FILL,
+    QUEST_PIP_R,
+    QUEST_PIP_STROKE,
     getMissionGlowColor,
+    questPipPositions,
+    type QuestBankPips,
     getMissionNodeFill,
     isQuestBankDisabled,
     type QuestBankTooltipData,
@@ -243,6 +251,8 @@ export interface QuestBankNodeProps {
     /** Bank gates are met. Locked banks are dimmed and unclickable for players (admins still open them). */
     isUnlocked: boolean;
     clears: number;
+    /** Progress pips drawn in an arc above the node (null: none). */
+    pips: QuestBankPips | null;
     finished: boolean;
     inProgress: boolean;
     hoveredId: string | null;
@@ -259,6 +269,7 @@ export function QuestBankNode({
     isAdmin,
     isUnlocked,
     clears,
+    pips,
     finished,
     inProgress,
     hoveredId,
@@ -276,13 +287,16 @@ export function QuestBankNode({
                     const nodeScale = isPressed ? 0.92 : isHovered ? 1.1 : 1;
                     const bankDisabled = isQuestBankDisabled(bank);
                     const label = bank.title ?? bank.id.replace(/_/g, ' ');
-                    const fill = finished || bankDisabled ? DISABLED_NODE_FILL : '#7c3aed';
+                    // A quest board (no pinned quest) offers optional quests to pick from: red, with a flag.
+                    const isBoard = !isDedicatedQuestBank(bank);
+                    const fill = finished || bankDisabled ? DISABLED_NODE_FILL : isBoard ? QUEST_BOARD_FILL : '#7c3aed';
                     const stroke = finished
                         ? COMPLETED_MISSION_ACCENT
                         : inProgress
                             ? QUEST_BANK_IN_PROGRESS_STROKE
-                            : '#a78bfa';
-                    const glow = '#7c3aed';
+                            : isBoard ? QUEST_BOARD_STROKE : '#a78bfa';
+                    const glow = isBoard ? QUEST_BOARD_GLOW : '#7c3aed';
+                    const kindLabel = isBoard ? 'quest board' : 'quest bank';
 
                     const isBankPinned = bankTooltip?.pinned && bankTooltip.bankId === bank.id;
                     // A quest already running in a locked bank can still be continued from its picker.
@@ -304,7 +318,7 @@ export function QuestBankNode({
                             tabIndex={viewable ? 0 : undefined}
                             role={viewable ? 'button' : undefined}
                             data-testid={missionMapQuestBankTestId(bank.id)}
-                            aria-label={viewable ? `${label} quest bank` : `${label} quest bank (locked)`}
+                            aria-label={viewable ? `${label} ${kindLabel}` : `${label} ${kindLabel} (locked)`}
                             aria-disabled={viewable ? undefined : true}
                             aria-expanded={isBankPinned || undefined}
                             style={{
@@ -323,18 +337,19 @@ export function QuestBankNode({
                                         : undefined,
                                 }}
                             >
-                                {(bank.isSideQuest ?? true) && (
-                                    <text
-                                        y={-r - 5}
-                                        textAnchor="middle"
-                                        fontSize={8}
-                                        fill="#7c3aed"
-                                        fontStyle="italic"
-                                        style={{ pointerEvents: 'none', userSelect: 'none' }}
-                                    >
-                                        side quest
-                                    </text>
-                                )}
+                                {pips && questPipPositions(pips.total, r).map((p, i) => (
+                                    <circle
+                                        key={i}
+                                        cx={p.x}
+                                        cy={p.y}
+                                        r={QUEST_PIP_R}
+                                        fill={i < pips.done ? COMPLETED_MISSION_ACCENT : QUEST_PIP_EMPTY_FILL}
+                                        stroke={QUEST_PIP_STROKE}
+                                        strokeWidth={1.5}
+                                        data-pip-done={i < pips.done || undefined}
+                                        style={{ pointerEvents: 'none' }}
+                                    />
+                                ))}
                                 {/* Outer ring for locked-but-admin-accessible */}
                                 {isAdmin && !isUnlocked && !bankDisabled && (
                                     <circle
@@ -379,6 +394,17 @@ export function QuestBankNode({
                                     >
                                         ✓
                                     </text>
+                                ) : isBoard ? (
+                                    <Flag
+                                        width={MISSION_ICON_SIZE}
+                                        height={MISSION_ICON_SIZE}
+                                        x={-MISSION_ICON_SIZE / 2}
+                                        y={-MISSION_ICON_SIZE / 2}
+                                        color="#fee2e2"
+                                        strokeWidth={2.25}
+                                        aria-hidden
+                                        style={{ pointerEvents: 'none' }}
+                                    />
                                 ) : (
                                     <Route
                                         width={MISSION_ICON_SIZE}
@@ -400,7 +426,7 @@ export function QuestBankNode({
                                 >
                                     {label}
                                 </text>
-                                {!isDedicatedQuestBank(bank) && (
+                                {isBoard && !pips && (
                                 <text
                                     y={r + 26}
                                     textAnchor="middle"

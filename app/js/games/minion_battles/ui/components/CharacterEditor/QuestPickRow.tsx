@@ -164,23 +164,22 @@ export function QuestPickRow({
                     {quest.tags?.length ? ` · ${quest.tags.join(', ')}` : ''}
                     {isActive && activeSlotLabel ? ` · slot ${activeSlotLabel}` : ''}
                 </p>
-                <div
-                    className="mt-1 flex flex-wrap items-center gap-1"
-                    aria-label="Campaign resource rewards"
-                >
-                    {allResourceRewards.length > 0 && campaignResourceRewards.length === 0 ? null : campaignResourceRewards.length > 0 ? (
-                        campaignResourceRewards.map(({ resource, count }) => (
+                {/* No visible rewards: no row at all. */}
+                {campaignResourceRewards.length > 0 && (
+                    <div
+                        className="mt-1 flex flex-wrap items-center gap-1"
+                        aria-label="Campaign resource rewards"
+                    >
+                        {campaignResourceRewards.map(({ resource, count }) => (
                             <ResourcePill
                                 key={resource}
                                 resource={resource}
                                 count={count}
                                 size="small"
                             />
-                        ))
-                    ) : (
-                        <p className="text-[10px] text-muted">No Rewards</p>
-                    )}
-                </div>
+                        ))}
+                    </div>
+                )}
                 {isAdmin && onAdminSeek && missionIds.length > 0 && (
                     <div className="mt-1 flex flex-wrap gap-1">
                         {missionIds.map((missionId, slotIndex) => (

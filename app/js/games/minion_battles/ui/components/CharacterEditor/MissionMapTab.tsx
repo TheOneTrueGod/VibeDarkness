@@ -264,7 +264,7 @@ export default function MissionMapTab({
     }
 
     return (
-        <div data-classname="MissionMapTab" className="w-full h-full overflow-auto">
+        <div data-classname="MissionMapTab" className="w-full h-full flex flex-col overflow-hidden">
             <MissionMapChapterBar
                 character={character}
                 isAdmin={isAdmin}
@@ -276,35 +276,38 @@ export default function MissionMapTab({
                 onCampaignChange={onCampaignChange}
                 onSkipChapter={onSkipChapter}
             />
-            <MissionMapCanvas
-                svgRef={svgRef}
-                storyline={storyline}
-                isAdmin={isAdmin}
-                viewBox={{ vbX, vbY, vbW, vbH }}
-                mapDividers={mapDividers}
-                background={background}
-                mapScale={layout?.mapScale ?? 1}
-                missions={missions}
-                questBanksOnMap={questBanksOnMap}
-                posMap={posMap}
-                completedNodeKeys={completedNodeKeys}
-                inProgressQuestBankIds={inProgressQuestBankIds}
-                unlockedIds={unlockedIds}
-                unlockedQuestBankIds={unlockedQuestBankIds}
-                missionResults={missionResults}
-                questResults={questResults}
-                hoveredId={hoveredId}
-                pressedId={pressedId}
-                tooltip={tooltip}
-                bankTooltip={bankTooltip}
-                setHoveredId={setHoveredId}
-                setPressedId={setPressedId}
-                onNodeClick={handleNodeClick}
-                onNodeEnter={handleNodeEnter}
-                onNodeLeave={handleNodeLeave}
-                onQuestBankClick={handleQuestBankClick}
-                onViewChange={dismissMapTooltips}
-            />
+            <div className="flex-1 min-h-0">
+                <MissionMapCanvas
+                    fill
+                    svgRef={svgRef}
+                    storyline={storyline}
+                    isAdmin={isAdmin}
+                    viewBox={{ vbX, vbY, vbW, vbH }}
+                    mapDividers={mapDividers}
+                    background={background}
+                    missions={missions}
+                    questBanksOnMap={questBanksOnMap}
+                    posMap={posMap}
+                    completedNodeKeys={completedNodeKeys}
+                    inProgressQuestBankIds={inProgressQuestBankIds}
+                    activeQuestRuns={character.activeQuestRuns}
+                    unlockedIds={unlockedIds}
+                    unlockedQuestBankIds={unlockedQuestBankIds}
+                    missionResults={missionResults}
+                    questResults={questResults}
+                    hoveredId={hoveredId}
+                    pressedId={pressedId}
+                    tooltip={tooltip}
+                    bankTooltip={bankTooltip}
+                    setHoveredId={setHoveredId}
+                    setPressedId={setPressedId}
+                    onNodeClick={handleNodeClick}
+                    onNodeEnter={handleNodeEnter}
+                    onNodeLeave={handleNodeLeave}
+                    onQuestBankClick={handleQuestBankClick}
+                    onViewChange={dismissMapTooltips}
+                />
+            </div>
 
             {/* Tooltip portal */}
             {tooltip && (

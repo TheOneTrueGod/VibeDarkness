@@ -244,11 +244,18 @@ export function useQuestFlow({
                     appliedCampaignRewardRunIdsRef.current.add(runId);
                     if (!isCampaignRewardsPayloadEmpty(payload) && onRecordMissionResult) {
                         const grant = campaignRewardsToMissionGrantArgs(payload);
+                        const clearId = questClearMissionResultId(questDef.id);
+                        // Food (Hunger) rewards stop at max Hunger, like any other Hunger recovery.
+                        const resourceDelta = grant.resourceDelta
+                            ? applyHungerCapToExtras(fromCampaignCharacterData(rawChar), clearId, {
+                                resourceDelta: grant.resourceDelta,
+                            })?.resourceDelta
+                            : grant.resourceDelta;
                         try {
                             await onRecordMissionResult(
-                                questClearMissionResultId(questDef.id),
+                                clearId,
                                 'victory',
-                                grant.resourceDelta,
+                                resourceDelta,
                                 grant.grantKnowledgeKeys,
                                 grant.itemIds,
                                 grant.researchRewardIds,

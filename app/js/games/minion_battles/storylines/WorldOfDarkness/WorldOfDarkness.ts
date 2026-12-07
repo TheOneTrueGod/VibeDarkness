@@ -181,7 +181,7 @@ export const WOD_INVESTIGATE_THE_WILDLIFE_BANK: QuestSlotBank = {
     requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
     filters: {},
     displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
-    mapPosition: { x: WOD_CH2_MAP_X_COL1, y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW },
+    mapPosition: { x: WOD_CH2_MAP_X_COL3, y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW },
     isSideQuest: true,
     questDefId: INVESTIGATE_THE_WILDLIFE_QUEST_ID,
 };
@@ -207,7 +207,7 @@ export const WOD_CRYSTAL_CORRUPTION_BANK: QuestSlotBank = {
     requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
     filters: {},
     displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
-    mapPosition: { x: WOD_CH2_MAP_X_COL3, y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW },
+    mapPosition: { x: WOD_CH2_MAP_X_COL1, y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW },
     isSideQuest: true,
     questDefId: CRYSTAL_CORRUPTION_QUEST_ID,
 };
@@ -335,9 +335,9 @@ export const WorldOfDarknessStoryline: StorylineDef = {
             unlockAfterMissionId: 'core_awakening',
             questBankIds: [
                 WOD_SWARMLING_SOURCE_BANK_ID,
-                WOD_INVESTIGATE_THE_WILDLIFE_BANK_ID,
-                WOD_SOUTH_GATE_SWARM_BANK_ID,
                 WOD_CRYSTAL_CORRUPTION_BANK_ID,
+                WOD_SOUTH_GATE_SWARM_BANK_ID,
+                WOD_INVESTIGATE_THE_WILDLIFE_BANK_ID,
                 WOD_POST_CORE_QUEST_BANK_2_ID,
                 WOD_POST_CORE_QUEST_BANK_3_ID,
             ],

@@ -162,6 +162,13 @@ describe('applyHungerCapToExtras', () => {
         expect(result?.resourceDelta).toEqual({ hunger: 8 });
     });
 
+    it('caps a plain Hunger gain (e.g. a quest food reward) at max hunger', () => {
+        const partial = applyHungerCapToExtras(hungerLost(8), MISSION_ID, { resourceDelta: { hunger: 20, vigor: 3 } });
+        expect(partial?.resourceDelta).toEqual({ vigor: 3, hunger: 8 });
+        const full = applyHungerCapToExtras(hungerLost(0), MISSION_ID, { resourceDelta: { hunger: 20 } });
+        expect(full?.resourceDelta).toBeUndefined();
+    });
+
     it('keeps other resources and drops the delta when hunger is unchanged', () => {
         const result = applyHungerCapToExtras(hungerLost(0), MISSION_ID, {
             resourceDelta: { vigor: 2 },

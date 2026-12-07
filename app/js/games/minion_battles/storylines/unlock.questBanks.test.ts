@@ -45,7 +45,6 @@ import { SCAVENGE_THE_PLAINS } from './WorldOfDarkness/quests/scavenge_the_plain
 import { INVESTIGATE_THE_WILDLIFE } from './WorldOfDarkness/quests/investigate_the_wildlife';
 import {
     WOD_CH2_MAP_X_COL0,
-    WOD_CH2_MAP_X_COL1,
     WOD_CH2_MAP_X_COL2,
     WOD_CH2_MAP_X_COL3,
     WOD_CH2_MAP_Y_ROW0,
@@ -138,7 +137,7 @@ describe('WorldOfDarkness post–Core Awakening quest bank', () => {
         expect(isDedicatedQuestBank(WOD_INVESTIGATE_THE_WILDLIFE_BANK)).toBe(true);
         expect(WOD_INVESTIGATE_THE_WILDLIFE_BANK.questDefId).toBe(INVESTIGATE_THE_WILDLIFE.id);
         expect(WOD_INVESTIGATE_THE_WILDLIFE_BANK.mapPosition).toEqual({
-            x: WOD_CH2_MAP_X_COL1,
+            x: WOD_CH2_MAP_X_COL3,
             y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW,
         });
         expect(WOD_EXAMPLE_QUEST_BANK.filters).toEqual(WOD_SURFACE_QUEST_FILTERS);

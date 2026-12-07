@@ -61,11 +61,11 @@ describe('chapter 2 mission map grid', () => {
         expect(DISPLACER.mapPosition).toEqual({ x: WOD_CH2_MAP_X_COL1, y: WOD_CH2_MAP_Y_ROW1 });
     });
 
-    it('puts dedicated side quests one column in, so Investigate the Wildlife\'s title fits', () => {
+    it('puts dedicated side quests one column in from each edge, so the long titles fit', () => {
         const row = [
-            WOD_INVESTIGATE_THE_WILDLIFE_BANK,
-            WOD_SOUTH_GATE_SWARM_BANK,
             WOD_CRYSTAL_CORRUPTION_BANK,
+            WOD_SOUTH_GATE_SWARM_BANK,
+            WOD_INVESTIGATE_THE_WILDLIFE_BANK,
         ];
         const cols = [WOD_CH2_MAP_X_COL1, WOD_CH2_MAP_X_COL2, WOD_CH2_MAP_X_COL3];
         row.forEach((bank, i) => {
