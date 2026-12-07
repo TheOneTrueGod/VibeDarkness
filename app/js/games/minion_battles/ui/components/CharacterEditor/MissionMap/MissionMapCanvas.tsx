@@ -9,6 +9,7 @@ import { MissionNode, QuestBankNode } from './MissionMapNodes';
 import MissionMapBackground from './MissionMapBackground';
 import type { BuiltMapBackground } from './segmentGridBackground';
 import { BOSS_GRADIENT_ID, MAP_DIVIDER_INSET, type QuestBankTooltipData, type TooltipData } from './missionMapHelpers';
+import { useMapPanZoom } from './useMapPanZoom';
 
 interface Props {
     svgRef: React.RefObject<SVGSVGElement | null>;
@@ -43,9 +44,15 @@ interface Props {
     onQuestBankClick: (bank: QuestSlotBank, svgPosX: number, svgPosY: number) => void;
     /** Extra SVG drawn above every node (e.g. the Campaign Summary facepiles). */
     overlay?: React.ReactNode;
+    /** Called when the player pans or zooms the map (tooltips anchored to the old view should close). */
+    onViewChange?: () => void;
 }
 
-/** The SVG map: chapter background, dividers, connection lines, mission nodes and quest-bank nodes. */
+/**
+ * The SVG map: chapter background, dividers, connection lines, mission nodes and quest-bank nodes.
+ * Mouse wheel zooms toward the cursor and left-drag pans (`useMapPanZoom`); `viewBox` is the fully
+ * zoomed-out view and sets the drawn size.
+ */
 export default function MissionMapCanvas({
     svgRef,
     storyline,
@@ -74,17 +81,24 @@ export default function MissionMapCanvas({
     onNodeLeave,
     onQuestBankClick,
     overlay,
+    onViewChange,
 }: Props) {
-    const { vbX, vbY, vbW, vbH } = viewBox;
+    const { vbX, vbW, vbH } = viewBox;
+    const { view, zoom, dragging } = useMapPanZoom(svgRef, viewBox, { onViewChange });
     const edgeDone = (a: string, b: string): boolean => completedNodeKeys.has(a) && completedNodeKeys.has(b);
 
     return (
             <svg
                 data-classname="MissionMapCanvas"
                 ref={svgRef}
-                viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
-                className="block h-auto mx-auto"
-                style={{ aspectRatio: `${vbW} / ${vbH}`, width: `${mapScale * 100}%` }}
+                viewBox={`${view.vbX} ${view.vbY} ${view.vbW} ${view.vbH}`}
+                className="block h-auto mx-auto select-none"
+                style={{
+                    aspectRatio: `${vbW} / ${vbH}`,
+                    width: `${mapScale * 100}%`,
+                    cursor: dragging ? 'grabbing' : zoom > 1 ? 'grab' : undefined,
+                    touchAction: 'none',
+                }}
                 xmlns="http://www.w3.org/2000/svg"
             >
                 <defs>

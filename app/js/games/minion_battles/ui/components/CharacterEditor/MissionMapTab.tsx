@@ -184,18 +184,13 @@ export default function MissionMapTab({
 
     const { vbX, vbY, vbW, vbH } = layout?.viewBox ?? { vbX: 0, vbY: 0, vbW: 400, vbH: 300 };
 
-    /** Convert SVG-space coordinates to viewport coordinates. */
+    /** Convert SVG-space coordinates to viewport coordinates (follows the map's pan and zoom). */
     const svgToViewport = useCallback((svgX: number, svgY: number): { x: number; y: number } => {
-        const svg = svgRef.current;
-        if (!svg) return { x: 0, y: 0 };
-        const rect = svg.getBoundingClientRect();
-        const scaleX = rect.width / vbW;
-        const scaleY = rect.height / vbH;
-        return {
-            x: rect.left + (svgX - vbX) * scaleX,
-            y: rect.top + (svgY - vbY) * scaleY,
-        };
-    }, [vbX, vbY, vbW, vbH]);
+        const ctm = svgRef.current?.getScreenCTM();
+        if (!ctm) return { x: 0, y: 0 };
+        const p = new DOMPoint(svgX, svgY).matrixTransform(ctm);
+        return { x: p.x, y: p.y };
+    }, []);
 
     const handleNodeEnter = useCallback((id: string, svgPosX: number, svgPosY: number) => {
         setHoveredId(id);
@@ -218,6 +213,10 @@ export default function MissionMapTab({
 
     const dismissTooltip = useCallback(() => setTooltip(null), []);
     const dismissBankTooltip = useCallback(() => setBankTooltip(null), []);
+    const dismissMapTooltips = useCallback(() => {
+        setTooltip(null);
+        setBankTooltip(null);
+    }, []);
 
     const handleQuestBankClick = useCallback(
         (bank: QuestSlotBank, svgPosX: number, svgPosY: number) => {
@@ -304,6 +303,7 @@ export default function MissionMapTab({
                 onNodeEnter={handleNodeEnter}
                 onNodeLeave={handleNodeLeave}
                 onQuestBankClick={handleQuestBankClick}
+                onViewChange={dismissMapTooltips}
             />
 
             {/* Tooltip portal */}

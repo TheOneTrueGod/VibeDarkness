@@ -17,7 +17,6 @@ import { ObjectiveType } from '../../objectiveTypes';
 import { SEGMENT_62_48_HERB_GARDEN } from '../MapSegments/castle/62_48_herb_garden';
 import { SEGMENT_63_48_ORCHARD } from '../MapSegments/castle/63_48_orchard';
 import { castlePoi, castlePoiCell, castleRoomLayout, defineCastleMission, type CastleGroundedNodeTreeSpec, type CastlePoiRef } from './castle/castleMission';
-import { MISSION_MAP_DISABLED } from '../../types';
 import { WALL_CRYSTAL_TILE_DEFAULTS } from '../../specialTileDefs';
 
 export const OVERGROWN_GARDEN_MISSION_ID = 'overgrown_garden';
@@ -75,7 +74,6 @@ export const OVERGROWN_GARDEN_TREES: readonly CastleGroundedNodeTreeSpec[] = [
 ];
 
 export const OVERGROWN_GARDEN = defineCastleMission({
-    disabled: MISSION_MAP_DISABLED,
     id: OVERGROWN_GARDEN_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,
