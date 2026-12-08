@@ -59,7 +59,7 @@ export const GRAVITY_LOCUS_FIELD_DURATION = 4;
 /** Pull-mode seconds between pulses. */
 export const GRAVITY_LOCUS_PULSE_INTERVAL = 0.25;
 /** Pull-mode nudge per pulse (px). Stops at the locus center. */
-export const GRAVITY_LOCUS_PULL_NUDGE_DISTANCE = 28;
+export const GRAVITY_LOCUS_PULL_NUDGE_DISTANCE = 16.8;
 /**
  * Push mode: a square (two halves split down the aim line) centred on the locus and turned to face the aim.
  * Each pulse shoves enemies inside sideways, away from the aim line ("parting the waves").
