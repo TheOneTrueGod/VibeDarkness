@@ -1086,6 +1086,10 @@ class LobbyManager
         $data['gamePhase'] = 'battle';
         unset($data['game_phase']);
 
+        // Clients key the battle view on this (the reset strips synchash/gameTick, so two restarts in a
+        // row would otherwise look identical and the client would keep the old engine running).
+        $data['battleRestartCount'] = (int) ($data['battleRestartCount'] ?? 0) + 1;
+
         // Phase is now non-character_select; preserve existing seed if present, otherwise mint one.
         $this->ensureBattleSeed($data);
 
@@ -1252,6 +1256,7 @@ class LobbyManager
                                 'questResolvedSlots', 'requiredPlayers', 'questPrepLoadoutsByPlayer',
                                 'questAbilityLoadoutsByCharacterId', 'missionPrepLoadoutsByPlayer',
                                 'nextLobbyId', 'battleSeed', 'storyGrantedEquipment', 'storyGrantsApplied',
+                                'battleRestartCount',
                             ] as $key) {
                     if (array_key_exists($key, $baseData) && $baseData[$key] !== null) {
                         $result[$key] = $baseData[$key];

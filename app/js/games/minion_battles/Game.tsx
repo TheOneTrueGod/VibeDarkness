@@ -16,6 +16,7 @@ import CharacterSelectPhase from './ui/pages/CharacterSelectPhase';
 import PreMissionStoryPhase from './ui/pages/PreMissionStoryPhase';
 import PostMissionStoryPhase from './ui/pages/PostMissionStoryPhase';
 import BattlePhase from './ui/pages/BattlePhase';
+import { battlePhaseKey } from './battlePhaseKey';
 import {
     MISSION_MAP,
     STORYLINES,
@@ -535,7 +536,7 @@ export default function MinionBattlesGame({
             )}
             {selectedMissionId && gamePhase === 'battle' && (
                 <BattlePhase
-                    key={`battle-${(battleInitState as Record<string, unknown>)?.synchash ?? (battleInitState as Record<string, unknown>)?.gameTick ?? (battleInitState as Record<string, unknown>)?.game_tick ?? 'init'}`}
+                    key={battlePhaseKey(battleInitState as Record<string, unknown> | null | undefined)}
                     api={api}
                     playerId={playerId}
                     isHost={isHost}
