@@ -4,7 +4,7 @@
  * Point-and-click peel: pick a nearby ally (including yourself) and grant a Constant Shield
  * (`buffs/constantShield.ts`) for `GRAVITY_SHIELD_DURATION_SECONDS`: it refills to `GRAVITY_SHIELD_FLOOR`
  * after every hit, so each hit is reduced by that much, until `GRAVITY_SHIELD_MAX_HITS` absorbs or the time ends.
- * The first attack the shield absorbs returns some Gravity to the caster (ON_BLOCK_SUCCESS fired
+ * Each of the first `GRAVITY_SHIELD_REFUND_BLOCKS` attacks the shield absorbs returns some Gravity to the caster (ON_BLOCK_SUCCESS fired
  * by the sourced ShieldBuff), with a faint Gravity spell circle flashed on the caster.
  *
  * Research: `shieldFlat` raises the floor, `shieldHitsFlat` the hit limit, `resourceGainFlat` the refund
@@ -33,12 +33,13 @@ import {
     GRAVITY_SHIELD_ACTIVE_DURATION,
     GRAVITY_SHIELD_COOLDOWN_DURATION,
     GRAVITY_SHIELD_DURATION_SECONDS,
-    GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND,
+    GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND,
     GRAVITY_SHIELD_FLOOR,
     GRAVITY_SHIELD_MAX_HITS,
     GRAVITY_SHIELD_IMPACT_SHOCKWAVE_SCALE,
     GRAVITY_SHIELD_MAX_RANGE,
     GRAVITY_SHIELD_PREFIRE_TIME,
+    GRAVITY_SHIELD_REFUND_BLOCKS,
     GRAVITY_SHIELD_TARGET_LABEL,
     GRAVITY_SHIELD_SPELL_CIRCLE_INTENSITY,
 } from '../gravityConstants';
@@ -158,11 +159,11 @@ export const GravityShieldAbility = defineAbility({
         // Fired by the ShieldBuff (not the cast), so `maxTriggers` counts per shield.
         [AbilityEventType.ON_BLOCK_SUCCESS]: [
             {
-                conditions: [{ type: 'maxTriggers', count: 1 }],
+                conditions: [{ type: 'maxTriggers', count: GRAVITY_SHIELD_REFUND_BLOCKS }],
                 effects: [{
                     type: 'grantResource',
                     resourceId: ResourceId.Gravity,
-                    amount: GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND,
+                    amount: GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND,
                     spellCircle: GRAVITY_GAIN_SPELL_CIRCLE,
                 }],
             },
@@ -186,8 +187,8 @@ export const GravityShieldAbility = defineAbility({
         const mod = getAbilityModifier(gameState, undefined, CARD_ID);
         const floor = getShieldValue(GRAVITY_SHIELD_FLOOR, mod);
         const hits = getShieldMaxHits(GRAVITY_SHIELD_MAX_HITS, mod);
-        const refund = GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND + (mod.resourceGainFlat ?? 0);
-        const refundBlocks = 1 + (mod.triggerCapFlat ?? 0);
+        const refund = GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND + (mod.resourceGainFlat ?? 0);
+        const refundBlocks = GRAVITY_SHIELD_REFUND_BLOCKS + (mod.triggerCapFlat ?? 0);
         return [
             `Give an ally a {Constant Shield} of {${floor}} for {${hits}} hits or {${GRAVITY_SHIELD_DURATION_SECONDS}}s`,
             refundBlocks > 1

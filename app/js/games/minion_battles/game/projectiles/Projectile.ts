@@ -12,10 +12,10 @@ import type { TeamId } from '../teams';
 import { canHit, cloneHitRule, parseHitRuleFromJSON, type HitRule } from '../hitRule';
 import type { Unit } from '../units/Unit';
 import type { EventBus } from '../EventBus';
-import { canAttackBeBlocked, getBlockingArcForUnit, executeBlock } from '../../abilities/blockingHelpers';
+import { canAttackBeBlocked, dealAttackDamage, getBlockingArcForUnit, executeBlock } from '../../abilities/blockingHelpers';
 import { getAbility } from '../../abilities/AbilityRegistry';
 import { applyProjectileHitStop, applyUnitHitPause, resolveHitImpactSeconds } from '../../buffs/hitPause';
-import { AbilityEventType } from '../../abilities/Ability';
+import { AbilityEventType, type AttackBlockedInfo } from '../../abilities/Ability';
 import { getModifiedAbilityDamage } from '../../abilities/damageModifiers';
 import { triggerAbilityEventFromAttack, triggerAbilityEventFromProjectileExpiry } from '../../abilities/events';
 import {
@@ -873,6 +873,17 @@ export class Projectile extends GameObject {
         );
     }
 
+    /** This projectile as an attack at its current position (block and shield hooks). */
+    private attackInfoAt(): AttackBlockedInfo {
+        return {
+            type: 'projectile',
+            projectile: this,
+            sourceUnitId: this.sourceUnitId,
+            attackSourceX: this.x,
+            attackSourceY: this.y,
+        };
+    }
+
     /**
      * Check collision against a list of units and deal damage to hit enemies.
      *
@@ -993,9 +1004,16 @@ export class Projectile extends GameObject {
                 this.damage,
                 sourceAbility?.damageModifierMultiplier,
             );
-            // Return value unused; ON_ATTACK_HIT fires unconditionally below regardless of
-            // shield absorption on this direct path, so the breakdown wouldn't change anything here.
-            unit.takeDamage(modifiedDamage, this.sourceUnitId, eventBus, attackInjuryOptions(sourceAbility));
+            // Shields that absorb part of the hit fire their granting ability's ON_BLOCK_SUCCESS rules
+            // (e.g. Gravity Shield's refund). ON_ATTACK_HIT still fires below regardless of absorption.
+            dealAttackDamage(
+                engine,
+                unit,
+                modifiedDamage,
+                this.attackInfoAt(),
+                eventBus,
+                attackInjuryOptions(sourceAbility),
+            );
             if (engine) {
                 triggerAbilityEventFromAttack({
                     engine: engine as {
@@ -1390,7 +1408,7 @@ export class Projectile extends GameObject {
                     continue;
                 }
             }
-            unit.takeDamage(amount, this.sourceUnitId, eventBus, attackInjuryOptions(sourceAbility));
+            dealAttackDamage(engine, unit, amount, this.attackInfoAt(), eventBus, attackInjuryOptions(sourceAbility));
             triggerAbilityEventFromAttack({
                 engine: engine as {
                     gameTime: number;

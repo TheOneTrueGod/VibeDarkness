@@ -26,6 +26,11 @@ function makeUnit(id: string, x: number, y: number) {
         isUntargetable: () => false,
         hasIFrames: () => false,
         takeDamage: vi.fn(),
+        /** Projectiles deal damage through takeDamageDetailed; record it on the takeDamage spy. */
+        takeDamageDetailed(...args: unknown[]) {
+            this.takeDamage(...args);
+            return { hpDamage: args[0] as number, armourRemoved: 0, shieldAbsorbed: 0 };
+        },
     };
 }
 

@@ -1,7 +1,8 @@
 /**
  * Gravity Locus — deploys a gravity field at a point that nudges nearby enemies.
  *
- * The cast itself is short (~1s); the field is carried by GravityLocusFieldBuff on the
+ * The locus is picked at the end of the windup (`pickAtEntry`), just before the field goes down.
+ * The cast itself is short (~1.7s); the field is carried by GravityLocusFieldBuff on the
  * caster and keeps pulsing for GRAVITY_LOCUS_FIELD_DURATION seconds after the cast.
  * Pull mode is a circle that draws enemies inward (stopping at the center). Push mode is a square
  * centred on the locus, facing the aim, split down the aim line: each pulse shoves enemies sideways,
@@ -167,6 +168,8 @@ export const GravityLocusAbility = defineAbility({
                 hitbox: nullHitbox,
                 filter: 'any',
                 allowMiss: true,
+                // Pick the point at the end of the windup, just before the field goes down.
+                pickAtEntry: true,
             },
         },
         {

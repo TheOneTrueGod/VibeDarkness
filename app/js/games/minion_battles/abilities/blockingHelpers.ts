@@ -6,7 +6,7 @@
 import { attackInjuryOptions } from '../game/units/injury';
 import { getCastElapsed } from '../game/time/actorClock';
 import type { Unit } from '../game/units/Unit';
-import type { EventBus } from '../game/EventBus';
+import type { DamageApplyOptions, EventBus } from '../game/EventBus';
 import { getAbility } from './AbilityRegistry';
 import type { AbilityStatic } from './Ability';
 import type { AttackBlockedInfo } from './Ability';
@@ -15,6 +15,7 @@ import { getModifiedAbilityDamage } from './damageModifiers';
 import { triggerAbilityEvent, triggerAbilityEventFromAttack } from './events';
 import { applyUnitHitPause, resolveHitImpactSeconds } from '../buffs/hitPause';
 import type { ShieldBuff } from '../buffs/ShieldBuff';
+import type { DamageBreakdown } from '../game/units/unitDamage';
 
 export interface BlockingArc {
     abilityId: string;
@@ -204,6 +205,29 @@ export function fireShieldBlockHooks(
     }
 }
 
+/**
+ * The damage step of an attack: deal `amount` to `defender`, then fire ON_BLOCK_SUCCESS on every sourced
+ * shield that absorbed part of it (including the hit that breaks it). Every attack path (melee and area
+ * strikes through `tryDamageOrBlock`, projectile hits and station pulses) deals its damage here, so a shield
+ * reacts the same way to every kind of attack. Non-attack damage (DoTs, daylight) calls `takeDamage`
+ * directly and fires no block hooks.
+ */
+export function dealAttackDamage(
+    engine: unknown,
+    defender: Unit,
+    amount: number,
+    attackInfo: AttackBlockedInfo,
+    eventBus: EventBus,
+    opts?: DamageApplyOptions,
+): DamageBreakdown {
+    const breakdown = defender.takeDamageDetailed(amount, attackInfo.sourceUnitId ?? null, eventBus, opts);
+    // No engine (bare collision checks in tests) means no units to credit.
+    if (breakdown.absorbingShields && engine) {
+        fireShieldBlockHooks(engine, defender, breakdown.absorbingShields, attackInfo);
+    }
+    return breakdown;
+}
+
 export interface TryDamageOrBlockParams {
     engine: unknown;
     gameTime: number;
@@ -303,19 +327,14 @@ export function tryDamageOrBlock(
     const attacker = (engine as { getUnit?: (id: string) => Unit | undefined }).getUnit?.(attackerId);
     const ability = getAbility(abilityId);
     const modifiedDamage = getModifiedAbilityDamage(attacker, damage, ability?.damageModifierMultiplier);
-    // Note: this only covers damage routed through tryDamageOrBlock (melee/projectile
-    // CastBehaviours). Direct/AoE unit.takeDamage() call sites still get HP-pool shield
-    // absorption (universal, in unitDamage.ts) but fire no block hooks.
-    const breakdown = defender.takeDamageDetailed(modifiedDamage, attackerId, eventBus, attackInjuryOptions(ability));
-    const roundNumber = (engine as { roundNumber?: number }).roundNumber ?? 1;
-    applyStrikeHitPauses(defender, attacker, ability, gameTime, roundNumber);
     const attackInfo: AttackBlockedInfo = {
         type: attackType, sourceUnitId: attackerId, attackSourceX: attackerX, attackSourceY: attackerY,
     };
-    // Any shield absorb counts as that shield blocking (including the hit that breaks it).
-    if (breakdown.absorbingShields) {
-        fireShieldBlockHooks(engine, defender, breakdown.absorbingShields, attackInfo);
-    }
+    // Direct unit.takeDamage() call sites still get HP-pool shield absorption (universal, in
+    // unitDamage.ts) but fire no block hooks; attacks go through dealAttackDamage.
+    const breakdown = dealAttackDamage(engine, defender, modifiedDamage, attackInfo, eventBus, attackInjuryOptions(ability));
+    const roundNumber = (engine as { roundNumber?: number }).roundNumber ?? 1;
+    applyStrikeHitPauses(defender, attacker, ability, gameTime, roundNumber);
     // A 0-damage attack (one that only applies CC, like Pounce) still lands: it is a hit, not a block.
     if (modifiedDamage > 0 && breakdown.shieldAbsorbed >= modifiedDamage && breakdown.hpDamage <= 0) {
         fireAttackBlockedHooks(engine, abilityId, defender, attackInfo);

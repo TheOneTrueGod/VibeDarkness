@@ -13,11 +13,12 @@ import { getSelectTargetDefsFromTimings, resolveSelectTargetLockOnCandidates } f
 import { SHIELD_BUFF_TYPE, ShieldBuff } from '../../../buffs/ShieldBuff';
 import { tryDamageOrBlock } from '../../../abilities/blockingHelpers';
 import { Gravity } from '../../../resources/Gravity';
+import { Projectile } from '../../../game/projectiles/Projectile';
 import type { TeamId } from '../../../game/teams';
 import type { ResolvedTarget } from '../../../game/types';
 import {
     GRAVITY_SHIELD_DURATION_SECONDS,
-    GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND,
+    GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND,
     GRAVITY_SHIELD_FLOOR,
     GRAVITY_CAST_MOVE_MULT,
     GRAVITY_SHIELD_GRAVITY_COST,
@@ -142,6 +143,24 @@ function strike(defender: Unit, engine: EngineContext, damage: number): void {
     });
 }
 
+/** An enemy projectile landing on `defender`, through the normal projectile collision path. */
+function shoot(defender: Unit, engine: EngineContext, damage: number): void {
+    const projectile = new Projectile({
+        x: defender.x,
+        y: defender.y + 40,
+        velocityX: 0,
+        velocityY: -400,
+        damage,
+        sourceTeamId: 'enemy',
+        sourceUnitId: 'enemy',
+        sourceAbilityId: 'test_enemy_projectile',
+        maxDistance: 500,
+    });
+    projectile.x = defender.x;
+    projectile.y = defender.y;
+    projectile.checkCollision([defender], engine.eventBus, engine.gameTime, engine);
+}
+
 describe('GravityShieldAbility', () => {
     it('slows the caster until the cast ends', () => {
         const end = Math.max(...GravityShieldAbility.abilityTimings.filter(isAbilityTimingInterval).map((t) => t.end));
@@ -167,7 +186,7 @@ describe('GravityShieldAbility', () => {
         expect(shield?.drainPerSecond).toBe(0);
     });
 
-    it('refunds Gravity to the caster the first time the shield absorbs an attack, once per shield', () => {
+    it('refunds Gravity to the caster on each of the first two attacks the shield absorbs, per shield', () => {
         const caster = makeCaster(GRAVITY_SHIELD_GRAVITY_COST);
         const ally = makeAlly('ally');
         const engine = makeEngine([caster, ally]);
@@ -178,11 +197,31 @@ describe('GravityShieldAbility', () => {
 
         const hpBefore = ally.hp;
         strike(ally, engine, 3);
-        expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND);
+        expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND);
         expect(ally.hp).toBe(hpBefore - (3 - GRAVITY_SHIELD_FLOOR));
 
         strike(ally, engine, 3);
-        expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND);
+        expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND * 2);
+
+        strike(ally, engine, 3);
+        expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND * 2);
+    });
+
+    it('refunds Gravity when the shield absorbs a projectile', () => {
+        const caster = makeCaster(GRAVITY_SHIELD_GRAVITY_COST);
+        const ally = makeAlly('ally');
+        const engine = makeEngine([caster, ally]);
+
+        executeUnitAbility(caster, GravityShieldAbility, targetsFor(ally), engine);
+        advanceSimulation([caster, ally], engine, ACTIVE_TICK_ADVANCE);
+
+        const hpBefore = ally.hp;
+        shoot(ally, engine, 3);
+        expect(ally.hp).toBe(hpBefore - (3 - GRAVITY_SHIELD_FLOOR));
+        expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND);
+
+        shoot(ally, engine, 3);
+        expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND * 2);
     });
 
     it('flashes a faint Gravity spell circle on the caster when the refund lands, not tied to any cast', () => {
@@ -207,9 +246,11 @@ describe('GravityShieldAbility', () => {
         expect(castBoundAlpha(flash)).toBeLessThan(0.5);
         expect(flash.duration).toBeLessThan(1);
 
+        strike(ally, engine, 3);
+        expect(gravityCircles().slice(before)).toHaveLength(2);
         // No refund, no flash.
         strike(ally, engine, 3);
-        expect(gravityCircles().slice(before)).toHaveLength(1);
+        expect(gravityCircles().slice(before)).toHaveLength(2);
     });
 
     it("tints its pick rings with the Gravity theme's primary, the violet Force Push aims with", () => {
@@ -233,7 +274,7 @@ describe('GravityShieldAbility', () => {
         strike(ally, engine, 10);
         expect(ally.hp).toBe(hpBefore - 2 * (10 - GRAVITY_SHIELD_FLOOR));
         expect(allyShield(ally)?.remainingHp).toBe(GRAVITY_SHIELD_FLOOR);
-        expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND);
+        expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND * 2);
     });
 
     it('keeps the shield source and spent refund across serialization', () => {
@@ -252,7 +293,10 @@ describe('GravityShieldAbility', () => {
         ally.buffs = ally.buffs.map((b) => (b._type === SHIELD_BUFF_TYPE ? restored : b));
 
         strike(ally, engine, 3);
-        expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND);
+        expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND * 2);
+        // Both refunds spent before and after the round trip: the third block pays nothing.
+        strike(ally, engine, 3);
+        expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND * 2);
     });
 
     it('breaks after its hit limit; the last hit is still reduced', () => {
@@ -392,11 +436,11 @@ describe('GravityShieldAbility', () => {
             const hpBefore = ally.hp;
             for (let i = 1; i <= 4; i++) {
                 strike(ally, engine, hitDamage);
-                expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND * i);
+                expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND * i);
             }
             for (let i = 5; i <= 7; i++) strike(ally, engine, hitDamage);
             expect(ally.hp).toBe(hpBefore - 7 * (hitDamage - 3));
-            expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND * 4);
+            expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND * 4);
             expect(allyShield(ally)?.isExpired(engine.gameTime, engine.roundNumber)).toBe(true);
         });
 
@@ -406,7 +450,7 @@ describe('GravityShieldAbility', () => {
             expect(text).toContain('{3}');
             expect(text).toContain('{7} hits');
             expect(text).toContain('first {4} times');
-            expect(text).toContain(`{${GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND}} Gravity each time`);
+            expect(text).toContain(`{${GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND}} Gravity each time`);
         });
     });
 });

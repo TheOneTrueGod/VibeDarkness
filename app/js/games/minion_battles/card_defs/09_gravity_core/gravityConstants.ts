@@ -50,8 +50,8 @@ export const GRAVITY_ABILITY_MODE_LABELS: Readonly<Record<string, string>> = {
 export const GRAVITY_LOCUS_ABILITY_ID = '0901';
 export const GRAVITY_LOCUS_MAX_RANGE = 180;
 export const GRAVITY_LOCUS_FIELD_RADIUS = 82.5;
-export const GRAVITY_LOCUS_PREFIRE_TIME = 0.5;
-/** Short deploy beat after windup; the cast totals 1.5 s and the field then outlives it. */
+export const GRAVITY_LOCUS_PREFIRE_TIME = 0.7;
+/** Short deploy beat after windup; the cast totals 1.7 s and the field then outlives it. */
 export const GRAVITY_LOCUS_CAST_ACTIVE_DURATION = 0.1;
 export const GRAVITY_LOCUS_COOLDOWN_DURATION = 0.9;
 /** How long the deployed field keeps pulsing after the cast (carried by GravityLocusFieldBuff). */
@@ -115,22 +115,24 @@ export const GRAVITY_SHIELD_FLOOR = 2;
 export const GRAVITY_SHIELD_MAX_HITS = 5;
 /** How long the shield lasts, in world seconds, or until it has absorbed `GRAVITY_SHIELD_MAX_HITS`. */
 export const GRAVITY_SHIELD_DURATION_SECONDS = 4;
-/** Free peel: Gravity Shield costs no Gravity (the first block still refunds some). */
+/** Free peel: Gravity Shield costs no Gravity (its first blocks still refund some). */
 export const GRAVITY_SHIELD_GRAVITY_COST = 0;
-/** Gravity the caster regains the first time the shield absorbs an attack. */
-export const GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND = 4;
+/** Gravity the caster regains each time the shield absorbs an attack, for its first `GRAVITY_SHIELD_REFUND_BLOCKS` blocks. */
+export const GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND = 4;
+/** How many of a shield's blocks refund Gravity (the `maxTriggers` count; Leaden Shield adds more). */
+export const GRAVITY_SHIELD_REFUND_BLOCKS = 2;
 export const GRAVITY_SHIELD_TARGET_LABEL = 'Ally';
 /** Visual scale for the apply-burst shockwave on the shielded ally. */
 export const GRAVITY_SHIELD_IMPACT_SHOCKWAVE_SCALE = 0.55;
 
 /**
  * Leaden Shield (Gravity Shield upgrade research node): shield 2 -> 3, hits 5 -> 7, and the
- * {@link GRAVITY_SHIELD_FIRST_BLOCK_GRAVITY_REFUND} refund pays out on the first 4 absorbed hits instead of the first.
+ * {@link GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND} refund pays out on the first 4 absorbed hits instead of the first 2.
  */
 export const GRAVITY_SHIELD_UPGRADE_SHIELD_FLAT = 1;
 export const GRAVITY_SHIELD_UPGRADE_HITS_FLAT = 2;
-/** Extra refunding blocks (`triggerCapFlat`): 1 -> 4. */
-export const GRAVITY_SHIELD_UPGRADE_REFUND_BLOCKS_FLAT = 3;
+/** Extra refunding blocks (`triggerCapFlat`): {@link GRAVITY_SHIELD_REFUND_BLOCKS} (2) -> 4. */
+export const GRAVITY_SHIELD_UPGRADE_REFUND_BLOCKS_FLAT = 2;
 
 /** Ease Burdens (0906) — ally focal haste (tempo 2, world slows to 0.5). The speed-up comes from the time system. */
 export const EASE_BURDENS_MAX_RANGE = 160;

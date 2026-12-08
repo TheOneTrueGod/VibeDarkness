@@ -5,6 +5,7 @@ import { EventBus } from '../../../game/EventBus';
 import { Unit } from '../../../game/units/Unit';
 import type { EngineContext } from '../../../game/EngineContext';
 import { executeUnitAbility } from '../../../game/units/unitAbilityLifecycle';
+import { findPreviewDeferredSelectLabel } from '../../../game/interaction/selectTargetLookahead';
 import { tickUnitActiveAbilities } from '../../../game/units/unitAbilityTick';
 import { updateUnit } from '../../../game/units/unitMovementTick';
 import { Gravity } from '../../../resources/Gravity';
@@ -135,6 +136,11 @@ function advanceSimulation(
 }
 
 describe('GravityLocusAbility', () => {
+    it('asks for the locus at the end of the windup, not before the cast starts', () => {
+        const caster = makeCaster(GRAVITY_LOCUS_GRAVITY_COST);
+        expect(findPreviewDeferredSelectLabel(GravityLocusAbility, caster, {} as EngineContext)).toBeNull();
+    });
+
     it('slows the caster until the cast ends', () => {
         const end = Math.max(...GravityLocusAbility.abilityTimings.filter(isAbilityTimingInterval).map((t) => t.end));
         expect(getWindupMovementMultiplier(GravityLocusAbility, 0)).toBe(GRAVITY_CAST_MOVE_MULT);
