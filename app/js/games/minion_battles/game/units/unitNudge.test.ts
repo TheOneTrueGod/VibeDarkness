@@ -16,6 +16,7 @@ import { TerrainType } from '../../terrain/TerrainType';
 import { TerrainLayerManager } from '../TerrainLayerManager';
 import type { KnockbackSource } from './unitTypes';
 import { UnitTag } from './unitTag';
+import { ExposedBuff } from '../../buffs/ExposedBuff';
 import { applyKnockbackToUnit } from './unitKnockback';
 import {
     LIGHT_EATER_EXPLODE_TIME,
@@ -288,5 +289,33 @@ describe('pull knockback timing', () => {
         tryApplyPullByTier(unit, PULL_TIER, PULL_SOURCE, { x: 160, y: 100 }, ctx);
         expect(unit.knockback?.knockbackAirTime).toBe(tierDef.airTime);
         expect(unit.knockback?.knockbackSlideTime).toBe(tierDef.slideTime);
+    });
+});
+
+describe('nudges and boss CC armour', () => {
+    it('an armoured boss shrugs off a nudge', () => {
+        const boss = makeUnit();
+        boss.ccArmour.hardFloor = 2;
+        expect(applyNudgeToUnit(boss, { x: 20, y: 0 }, 0.2, 0)).toBe(false);
+        expect(boss.nudge).toBeFalsy();
+    });
+
+    it('an Exposed boss is nudged', () => {
+        const boss = makeUnit();
+        boss.ccArmour.hardFloor = 2;
+        boss.addBuff(new ExposedBuff(2), 0, 1);
+        expect(applyNudgeToUnit(boss, { x: 20, y: 0 }, 0.2, 0)).toBe(true);
+    });
+
+    it('a CcImmune unit shrugs off a nudge', () => {
+        const unit = makeUnit();
+        unit.tags = [UnitTag.CcImmune];
+        expect(applyNudgeToUnit(unit, { x: 20, y: 0 }, 0.2, 0)).toBe(false);
+    });
+
+    it('an unarmoured unit is still nudged', () => {
+        const unit = makeUnit();
+        unit.ccArmour.hardFloor = 0;
+        expect(applyNudgeToUnit(unit, { x: 20, y: 0 }, 0.2, 0)).toBe(true);
     });
 });

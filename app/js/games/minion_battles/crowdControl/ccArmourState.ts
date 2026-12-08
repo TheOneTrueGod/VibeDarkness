@@ -1,4 +1,5 @@
 import type { Unit } from '../game/units/Unit';
+import { isImmuneToHardCc } from '../game/units/unitTag';
 import type { CcResistKey } from './ccTypes';
 
 export interface UnitCcArmourState {
@@ -129,4 +130,14 @@ export function applyCcArmourStateFromJSON(unit: Unit, data: Record<string, unkn
     unit.ccArmour.lastEventGameTime = (data.lastHardCcEventGameTime as number | undefined) ?? -1;
     const ev = data.lastHardCcEventKind;
     unit.ccArmour.lastEventKind = ev === 'absorbed' || ev === 'landed' ? ev : null;
+}
+
+/**
+ * Bosses shrug off nudges while their CC armour is up (any hard-CC threshold) and while CcImmune; an Exposed
+ * boss is nudged like anyone else. Read by `applyNudgeToUnit`.
+ */
+export function resistsNudge(unit: Unit): boolean {
+    if (isImmuneToHardCc(unit)) return true;
+    if (unit.hasBuff('exposed')) return false;
+    return getEffectiveHardCcThreshold(unit) > 0;
 }

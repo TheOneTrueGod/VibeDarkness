@@ -18,7 +18,7 @@ Hard CC application, duration resists, knockback keywords, and boss CC armour. S
 
 ## Nudge is not CC
 
-A nudge (`applyNudgeToUnit`, `game/units/unitNudge.ts`; ability effect `nudgePrimaryTarget`) is a short gentle slide that has no CC armour gate, no interrupt and no duration. Use it to reposition (Winddancer), and use knockback when the push should interrupt or be armour-gated. Structures and units immune to forced movement ignore it.
+A nudge (`applyNudgeToUnit`, `game/units/unitNudge.ts`; ability effect `nudgePrimaryTarget`) is a short gentle slide with no interrupt, no duration and no armour spent. Use it to reposition (Winddancer), and use knockback when the push should interrupt or break armour. Structures and units immune to forced movement ignore it, and so do bosses while their CC armour is up or they are `CcImmune` (`resistsNudge` in `ccArmourState.ts`): a Displacer Spirit stands in a Gravity Locus field until it is Exposed, then gets pulled like anyone else.
 
 ## Grab
 
