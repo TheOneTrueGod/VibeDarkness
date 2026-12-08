@@ -51,6 +51,21 @@ import { clearTerrainEffects, type TerrainClearSpec } from '../terrainEffects/te
 import type { TerrainLayerManager } from '../TerrainLayerManager';
 import { turnStep } from './projectileCurve';
 import { getProjectileDef } from './projectile_defs';
+import {
+    cloneRadiusOverFlight,
+    parseRadiusOverFlight,
+    projectileFlightProgress,
+    radiusAtFlightProgress,
+    type ProjectileRadiusOverFlight,
+} from './projectileRadiusCurve';
+import {
+    cloneGravityWellState,
+    createGravityWellState,
+    parseGravityWellState,
+    tickProjectileGravityWell,
+    type ProjectileGravityWell,
+    type ProjectileGravityWellState,
+} from './projectileGravityWell';
 
 /** Identifies the cast that is holding a projectile before launch. */
 export interface ProjectileHolder {
@@ -359,6 +374,18 @@ export class Projectile extends GameObject {
     /** Set for one step when a station's duration has elapsed, so `finishRangeExpiry` can expire it. */
     private stationFinished = false;
 
+    /**
+     * Hit radius that changes over the flight (`projectileRadiusCurve.ts`): `radius` follows it every
+     * flight step. Null = fixed radius. Serialized.
+     */
+    radiusOverFlight: ProjectileRadiusOverFlight | null = null;
+
+    /**
+     * Tugs nearby units toward the centre in flight (`projectileGravityWell.ts`), with per-unit nudge
+     * counts. Null = no pull. Serialized with its progress.
+     */
+    gravityWell: ProjectileGravityWellState | null = null;
+
     constructor(config: {
         id?: string;
         x: number;
@@ -417,6 +444,10 @@ export class Projectile extends GameObject {
         hitRule?: HitRule;
         /** See {@link Projectile.station}. */
         station?: ProjectileStation;
+        /** See {@link Projectile.radiusOverFlight}. Sets `radius` to its start radius. */
+        radiusOverFlight?: ProjectileRadiusOverFlight;
+        /** See {@link Projectile.gravityWell}. */
+        gravityWell?: ProjectileGravityWell;
     }) {
         super(config.id ?? generateGameObjectId('proj'), config.x, config.y);
         this.velocityX = config.velocityX;
@@ -466,6 +497,11 @@ export class Projectile extends GameObject {
                 baseRadius: 0,
             };
         }
+        if (config.radiusOverFlight) {
+            this.radiusOverFlight = cloneRadiusOverFlight(config.radiusOverFlight);
+            this.radius = this.radiusOverFlight.startRadius;
+        }
+        if (config.gravityWell) this.gravityWell = createGravityWellState(config.gravityWell);
     }
 
     /** True while the launching cast still holds this projectile (before release). */
@@ -730,6 +766,12 @@ export class Projectile extends GameObject {
             this.reachedMaxDistance = true;
         }
         this.clearTerrainAlongPath(prevX, prevY, engine);
+        if (this.radiusOverFlight) {
+            this.radius = radiusAtFlightProgress(this.radiusOverFlight, projectileFlightProgress(this));
+        }
+        if (this.gravityWell) {
+            tickProjectileGravityWell(this, dt, engine, (unit, amount) => this.dealGravityWellPulse(engine, unit, amount));
+        }
 
         if (this.trailType === 'bullet' || this.spriteConfig?.trail) {
             const eng = engine as { addEffect?: (effect: Effect) => void };
@@ -1239,6 +1281,8 @@ export class Projectile extends GameObject {
             ...(this.trailColor != null ? { trailColor: this.trailColor } : {}),
             ...(this.hitRule ? { hitRule: cloneHitRule(this.hitRule) } : {}),
             ...(this.station ? { station: { ...this.station } } : {}),
+            ...(this.radiusOverFlight ? { radiusOverFlight: cloneRadiusOverFlight(this.radiusOverFlight) } : {}),
+            ...(this.gravityWell ? { gravityWell: cloneGravityWellState(this.gravityWell) } : {}),
         };
     }
 
@@ -1316,6 +1360,8 @@ export class Projectile extends GameObject {
                 baseRadius: station.baseRadius ?? 0,
             };
         }
+        proj.radiusOverFlight = parseRadiusOverFlight(data.radiusOverFlight);
+        proj.gravityWell = parseGravityWellState(data.gravityWell);
         return proj;
     }
 
@@ -1388,49 +1434,75 @@ export class Projectile extends GameObject {
         }
         hit.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
-        for (const unit of hit) {
-            if (unit.activeAbilities && canAttackBeBlocked(unit, this.x, this.y, gameTime)) {
-                const block = getBlockingArcForUnit(unit, gameTime);
-                if (block) {
-                    executeBlock(
-                        engine,
-                        unit,
-                        {
-                            type: 'projectile',
-                            projectile: this,
-                            sourceUnitId: this.sourceUnitId,
-                            attackSourceX: this.x,
-                            attackSourceY: this.y,
-                        },
-                        this.sourceAbilityId,
-                        block,
-                    );
-                    continue;
-                }
+        for (const unit of hit) this.landPulseHit(engine, unit, amount, gameTime);
+    }
+
+    /**
+     * A gravity well pulse's damage (`projectileGravityWell.ts`): `amount` before the caster's damage modifiers,
+     * landed like a station pulse. True when it counts against the unit (landed or blocked); false on i-frames.
+     */
+    private dealGravityWellPulse(engine: unknown, unit: Unit, amount: number): boolean {
+        const eng = engine as { gameTime?: number; getUnit?: (id: string) => Unit | undefined; eventBus?: EventBus } | null;
+        if (!eng?.eventBus) return false;
+        const gameTime = eng.gameTime ?? 0;
+        if (unit.hasIFrames(gameTime)) return false;
+        const sourceAbility = getAbility(this.sourceAbilityId);
+        const modified = getModifiedAbilityDamage(eng.getUnit?.(this.sourceUnitId), amount, sourceAbility?.damageModifierMultiplier);
+        if (modified <= 0) return false;
+        this.landPulseHit(engine, unit, modified, gameTime);
+        return true;
+    }
+
+    /**
+     * One pulse's damage on one unit, shared by station pulses and gravity well pulses: a block stops it,
+     * otherwise it lands as the projectile's attack (hit events and `projectile_hit`). No hitstop: pulses are a
+     * cadence. Not added to the flight's hit-once list.
+     */
+    private landPulseHit(engine: unknown, unit: Unit, amount: number, gameTime: number): void {
+        const eventBus = (engine as { eventBus?: EventBus } | null)?.eventBus;
+        if (!eventBus) return;
+        const sourceAbility = getAbility(this.sourceAbilityId);
+        if (unit.activeAbilities && canAttackBeBlocked(unit, this.x, this.y, gameTime)) {
+            const block = getBlockingArcForUnit(unit, gameTime);
+            if (block) {
+                executeBlock(
+                    engine,
+                    unit,
+                    {
+                        type: 'projectile',
+                        projectile: this,
+                        sourceUnitId: this.sourceUnitId,
+                        attackSourceX: this.x,
+                        attackSourceY: this.y,
+                    },
+                    this.sourceAbilityId,
+                    block,
+                );
+                return;
             }
-            dealAttackDamage(engine, unit, amount, this.attackInfoAt(), eventBus, attackInjuryOptions(sourceAbility));
-            triggerAbilityEventFromAttack({
-                engine: engine as {
-                    gameTime: number;
-                    roundNumber: number;
-                    getUnit(id: string): Unit | undefined;
-                    generateRandomInteger(min: number, max: number): number;
-                    eventBus: EventBus;
-                    getPlayerResearchNodes?: (playerId: string, treeId: string) => string[];
-                    interruptUnitAndRefundAbilities?: (unit: Unit) => void;
-                },
-                attackingAbilityId: this.sourceAbilityId,
-                sourceUnitId: this.sourceUnitId,
-                eventType: AbilityEventType.ON_ATTACK_HIT,
-                hitResult: 'hit',
-                primaryTarget: unit,
-            });
-            eventBus.emit('projectile_hit', {
-                projectileId: this.id,
-                targetUnitId: unit.id,
-                damage: amount,
-            });
         }
+        dealAttackDamage(engine, unit, amount, this.attackInfoAt(), eventBus, attackInjuryOptions(sourceAbility));
+        triggerAbilityEventFromAttack({
+            engine: engine as {
+                gameTime: number;
+                roundNumber: number;
+                getUnit(id: string): Unit | undefined;
+                generateRandomInteger(min: number, max: number): number;
+                eventBus: EventBus;
+                getPlayerResearchNodes?: (playerId: string, treeId: string) => string[];
+                interruptUnitAndRefundAbilities?: (unit: Unit) => void;
+            },
+            attackingAbilityId: this.sourceAbilityId,
+            sourceUnitId: this.sourceUnitId,
+            eventType: AbilityEventType.ON_ATTACK_HIT,
+            hitResult: 'hit',
+            primaryTarget: unit,
+        });
+        eventBus.emit('projectile_hit', {
+            projectileId: this.id,
+            targetUnitId: unit.id,
+            damage: amount,
+        });
     }
 
     private triggerExpireEffect(engine: unknown, hitUnitId?: string): void {

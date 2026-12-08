@@ -9,10 +9,11 @@ import { WATER_ART, WATER_ART_CSS } from './waterArt';
 import { GRAVITY_ART, GRAVITY_ART_CSS } from './gravityArt';
 import { LIGHT_ART } from './lightArt';
 import { WINDDANCER_ART } from './winddancerArt';
+import { SINGULARITY_ART } from './singularityArt';
 
 export type { FxArtPiece, FxArtProps } from './types';
 
-const ALL_ART: FxArtPiece[] = [...WATER_ART, ...COURT_MAGICIAN_ART, ...GARDEN_HEART_ART, ...GRAVITY_ART, ...LIGHT_ART, ...WINDDANCER_ART];
+const ALL_ART: FxArtPiece[] = [...WATER_ART, ...COURT_MAGICIAN_ART, ...GARDEN_HEART_ART, ...GRAVITY_ART, ...LIGHT_ART, ...WINDDANCER_ART, ...SINGULARITY_ART];
 
 const BY_ID: ReadonlyMap<string, FxArtPiece> = new Map(ALL_ART.map((piece) => [piece.id, piece]));
 

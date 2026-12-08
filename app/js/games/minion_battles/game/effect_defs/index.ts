@@ -89,6 +89,7 @@ import { MOTE_EFFECT_TYPE } from '../effects/motes';
 import { commandCueEffectDef, commandSpellCircleEffectDef, COMMAND_SPELL_CIRCLE_EFFECT_TYPE } from './commandEffects';
 import { moteRingSpellCircleEffectDef, MOTE_RING_SPELL_CIRCLE_EFFECT_TYPE } from './moteRingSpellCircle';
 import { gravitySpellCircleEffectDef, GRAVITY_SPELL_CIRCLE_EFFECT_TYPE } from './gravitySpellCircle';
+import { lensedOrbSpecksEffectDef, LENSED_ORB_SPECKS_EFFECT_TYPE } from './lensedOrbSpecks';
 import { spikesRiseEffectDef } from './spikesRiseEffects';
 import { SPIKES_RISE_EFFECT_TYPE } from '../effects/spikesRise';
 import { particleWaveEffectDef } from './particleWaveEffects';
@@ -186,6 +187,7 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [COMMAND_SPELL_CIRCLE_EFFECT_TYPE]: commandSpellCircleEffectDef,
     [MOTE_RING_SPELL_CIRCLE_EFFECT_TYPE]: moteRingSpellCircleEffectDef,
     [GRAVITY_SPELL_CIRCLE_EFFECT_TYPE]: gravitySpellCircleEffectDef,
+    [LENSED_ORB_SPECKS_EFFECT_TYPE]: lensedOrbSpecksEffectDef,
     [SPIKES_RISE_EFFECT_TYPE]: spikesRiseEffectDef,
     [PARTICLE_WAVE_EFFECT_TYPE]: particleWaveEffectDef,
     [SPECK_EFFECT_TYPE]: speckEffectDef,

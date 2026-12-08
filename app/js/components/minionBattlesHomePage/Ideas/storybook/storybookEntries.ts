@@ -10,6 +10,7 @@ import { OBJECTIVES_STORY } from './entries/objectivesStory';
 import { GRAVITY_CIRCLES_STORY } from './entries/gravityCirclesStory';
 import { LIGHT_CIRCLES_STORY } from './entries/lightCirclesStory';
 import { WINDDANCER_STORY } from './entries/winddancerStory';
+import { SINGULARITY_STORY } from './entries/singularityStory';
 import { ABILITY_CARDS_STORY } from './entries/abilityCardsStory';
 import { STORY_BUTTONS_STORY } from './entries/storyButtonsStory';
 import { MISSION_MAP_STORY } from './entries/missionMapStory';
@@ -30,7 +31,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'ability-effects',
         label: 'Ability effects',
-        entries: [GRAVITY_CIRCLES_STORY, LIGHT_CIRCLES_STORY, WINDDANCER_STORY, EFFECTS_STORY],
+        entries: [GRAVITY_CIRCLES_STORY, LIGHT_CIRCLES_STORY, WINDDANCER_STORY, SINGULARITY_STORY, EFFECTS_STORY],
     },
     {
         id: 'battle-ui',

@@ -13,6 +13,7 @@ import { tetheredHookDef, TETHERED_HOOK_PROJECTILE_TYPE } from './tetheredHookDe
 import { arcBoltDef, ARC_BOLT_PROJECTILE_TYPE } from './arcBoltDef';
 import { darkShardDef, DARK_SHARD_PROJECTILE_TYPE } from './darkShardDef';
 import { burrowingDef, BURROWING_PROJECTILE_TYPE } from './burrowingDef';
+import { singularityDef, SINGULARITY_PROJECTILE_TYPE } from './singularityDef';
 import {
     windCrescentDef,
     windWhirlDef,
@@ -39,6 +40,7 @@ const registry: Record<string, IProjectileDef> = {
     [ARC_BOLT_PROJECTILE_TYPE]: arcBoltDef,
     [DARK_SHARD_PROJECTILE_TYPE]: darkShardDef,
     [BURROWING_PROJECTILE_TYPE]: burrowingDef,
+    [SINGULARITY_PROJECTILE_TYPE]: singularityDef,
     [WIND_CRESCENT_PROJECTILE_TYPE]: windCrescentDef,
     [WIND_WHIRL_PROJECTILE_TYPE]: windWhirlDef,
     [THORN_PROJECTILE_TYPE]: thornDef,

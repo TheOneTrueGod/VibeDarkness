@@ -16,6 +16,7 @@ import {
     GRAVITY_SHIELD_UPGRADE_HITS_FLAT,
     GRAVITY_SHIELD_UPGRADE_REFUND_BLOCKS_FLAT,
     GRAVITY_SHIELD_UPGRADE_SHIELD_FLAT,
+    SINGULARITY_ABILITY_ID,
 } from '../../games/minion_battles/card_defs/09_gravity_core/gravityConstants';
 
 export const GRAVITY_TREE_ID = 'gravity_core';
@@ -28,6 +29,7 @@ export const GRAVITY_NODE_COLLAPSE = 'gravity_collapse';
 export const GRAVITY_NODE_LEADEN_SHIELD = 'gravity_leaden_shield';
 export const GRAVITY_NODE_LANDSLIDE = 'gravity_landslide';
 export const GRAVITY_NODE_WIDE_LOCUS = 'gravity_wide_locus';
+export const GRAVITY_NODE_SINGULARITY = 'gravity_singularity';
 
 const GRAVITY_SHIELD_ABILITY_ID = '0904';
 
@@ -66,6 +68,10 @@ export const GRAVITY_LANDSLIDE_METAL_COST = 1;
 export const GRAVITY_WIDE_LOCUS_ATTUNEMENT_COST = 18;
 export const GRAVITY_WIDE_LOCUS_VIGOR_COST = 5;
 export const GRAVITY_WIDE_LOCUS_METAL_COST = 1;
+
+export const GRAVITY_SINGULARITY_ATTUNEMENT_COST = 15;
+export const GRAVITY_SINGULARITY_VIGOR_COST = 5;
+export const GRAVITY_SINGULARITY_METAL_COST = 1;
 
 export const gravityTree: ResearchTreeDef = {
     id: GRAVITY_TREE_ID,
@@ -317,6 +323,28 @@ export const gravityTree: ResearchTreeDef = {
                 },
             ],
             modifiesAbility: { from: GRAVITY_LOCUS_ABILITY_ID, to: GRAVITY_LOCUS_ABILITY_ID },
+        },
+        {
+            id: GRAVITY_NODE_SINGULARITY,
+            title: 'Singularity',
+            description: 'Focus gravitational disturbances to create a micro black hole, then launch it.',
+            flavorText: 'A pinprick of night that drinks the light around it.',
+            order: 18,
+            tier: 11,
+            position: { x: 180, y: 550 },
+            prereqNodeIds: [GRAVITY_NODE_CORE],
+            exclusiveWithNodeIds: [],
+            requirements: [
+                { type: 'anyResearched', treeId: GRAVITY_TREE_ID, nodeIds: [GRAVITY_NODE_CORE] },
+            ],
+            cost: {
+                attunement: GRAVITY_SINGULARITY_ATTUNEMENT_COST,
+                vigor: GRAVITY_SINGULARITY_VIGOR_COST,
+                metal: GRAVITY_SINGULARITY_METAL_COST,
+            },
+            effects: [
+                { type: 'addCard', cardId: SINGULARITY_ABILITY_ID },
+            ],
         },
     ],
 };

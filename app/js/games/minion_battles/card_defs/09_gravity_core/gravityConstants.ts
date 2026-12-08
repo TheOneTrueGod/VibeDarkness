@@ -271,6 +271,52 @@ export const COLLAPSE_UPGRADE_DAMAGE_FLAT = 4;
 export const COLLAPSE_UPGRADE_MAX_TARGETS_FLAT = 2;
 export const COLLAPSE_UPGRADE_RANGE_MULT = 1.5;
 
+/**
+ * Singularity (0907) — a slow micro black hole launched along the aim: it shrinks as it drifts, damages
+ * each enemy it touches once (up to {@link SINGULARITY_MAX_HITS}), and tugs nearby enemies toward its centre
+ * a few times each, every tug weaker than the last.
+ */
+export const SINGULARITY_ABILITY_ID = '0907';
+export const SINGULARITY_GRAVITY_COST = 4;
+export const SINGULARITY_PREFIRE_TIME = 0.8;
+/** The launch beat (the projectile leaves at its start). */
+export const SINGULARITY_LAUNCH_DURATION = 0.05;
+export const SINGULARITY_COOLDOWN_DURATION = 0.6;
+/** Drift speed (px/s): slow enough to read as a floating orb. */
+export const SINGULARITY_SPEED = 55;
+/** Seconds the orb lives; it always flies its full range (`speed x lifetime`). */
+export const SINGULARITY_LIFETIME = 3.5;
+export const SINGULARITY_RANGE = SINGULARITY_SPEED * SINGULARITY_LIFETIME;
+/**
+ * Hitbox radius at launch, shrinking linearly to {@link SINGULARITY_END_RADIUS} by the end of its life. It is
+ * the orb's black core; the soft halo round it (`LENSED_ORB_LOOK.haloShare`, about 33 px at launch) is only an effect.
+ */
+export const SINGULARITY_START_RADIUS = 14;
+export const SINGULARITY_END_RADIUS = SINGULARITY_START_RADIUS / 2;
+/** Contact damage: once per enemy the orb touches. */
+export const SINGULARITY_DAMAGE = 6;
+/** Damage each pull pulse deals to every enemy in reach, hit or not (at most one per entry of the tug list). */
+export const SINGULARITY_PULL_DAMAGE = 1;
+/** Casts per round. */
+export const SINGULARITY_USES_PER_ROUND = 2;
+/** Distinct enemies it damages on contact; after that it keeps going and only knocks enemies back. */
+export const SINGULARITY_MAX_HITS = 5;
+/** Heavy knockback on each enemy the orb hits, along its travel. The pull then lets it go (it still takes pulse damage). */
+export const SINGULARITY_KNOCKBACK_TIER = 3;
+/**
+ * The orb forms inside the caster over the windup and grows to full size here: this share of the way from the
+ * caster's centre to the launch point (the caster's edge), so it sits just short of where it launches.
+ */
+export const SINGULARITY_HELD_SHARE = 0.85;
+/** The pull reaches this far past the hitbox edge (edge-aware: enemy edge to orb edge). */
+export const SINGULARITY_PULL_REACH = 40;
+/** Seconds between pull pulses. */
+export const SINGULARITY_PULL_INTERVAL = 0.25;
+/** Each enemy's successive tugs (px): one entry per pulse, so this also caps pulses (tugs and pulse damage) per enemy (4). */
+export const SINGULARITY_PULL_NUDGES: readonly number[] = [7, 5, 4, 3];
+/** How long each tug takes to play out. */
+export const SINGULARITY_PULL_NUDGE_DURATION = 0.15;
+
 // ---------------------------------------------------------------------------
 // Spell circle (the vortex, `game/spellCircles/gravityVortex.ts`)
 // ---------------------------------------------------------------------------
@@ -287,3 +333,4 @@ export const GRAVITY_INVERSION_SPELL_CIRCLE_INTENSITY = 0.2;
 export const GRAVITY_SHIELD_SPELL_CIRCLE_INTENSITY = 0.04;
 export const COLLAPSE_SPELL_CIRCLE_INTENSITY = 0.05;
 export const EASE_BURDENS_SPELL_CIRCLE_INTENSITY = 0.3;
+export const SINGULARITY_SPELL_CIRCLE_INTENSITY = 0.35;

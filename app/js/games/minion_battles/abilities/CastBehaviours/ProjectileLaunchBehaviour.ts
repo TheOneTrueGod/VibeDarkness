@@ -29,6 +29,8 @@ import {
     retreatAim,
     solveCurveToPoint,
 } from '../../game/projectiles/projectileCurve';
+import type { ProjectileRadiusOverFlight } from '../../game/projectiles/projectileRadiusCurve';
+import type { ProjectileGravityWell } from '../../game/projectiles/projectileGravityWell';
 
 type DamageResolver = (ctx: CastBehaviourSetupContext) => number;
 type Point = { x: number; y: number };
@@ -153,6 +155,8 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
     private hold: { onCancelled?: (ctx: CastBehaviourInterruptContext, projectile: Projectile) => void } | null = null;
     private curve: CurveToAimOptions | null = null;
     private station: ProjectileStation | null = null;
+    private radiusOverFlight: ProjectileRadiusOverFlight | null = null;
+    private gravityWell: ProjectileGravityWell | null = null;
     private lanesFn: ((ctx: CastBehaviourSetupContext, origin: Point, dir: Point) => Point[]) | null = null;
 
     withSpeed(speed: number): this {
@@ -245,6 +249,25 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
      */
     withStation(station: ProjectileStation): this {
         this.station = station;
+        return this;
+    }
+
+    /**
+     * The hit radius changes linearly over the flight, from `startRadius` at launch to `endRadius` at the
+     * end of its range (see `projectileRadiusCurve.ts`). Replaces `withRadius`.
+     */
+    withRadiusOverFlight(startRadius: number, endRadius: number): this {
+        this.radiusOverFlight = { startRadius, endRadius };
+        this.radius = startRadius;
+        return this;
+    }
+
+    /**
+     * The projectile tugs nearby units toward its centre as it flies, a limited number of times each with
+     * a falloff (see `projectileGravityWell.ts`). Pulls whoever the projectile may hit (its hit rule).
+     */
+    withGravityWell(well: ProjectileGravityWell): this {
+        this.gravityWell = { ...well, nudgeDistances: [...well.nudgeDistances] };
         return this;
     }
 
@@ -582,6 +605,8 @@ export class ProjectileLaunchBehaviour implements CastBehaviour {
             ...(this.trailColor !== undefined ? { trailColor: this.trailColor } : {}),
             ...(this.hitRule ? { hitRule: this.hitRule } : {}),
             ...(this.station ? { station: this.station } : {}),
+            ...(this.radiusOverFlight ? { radiusOverFlight: this.radiusOverFlight } : {}),
+            ...(this.gravityWell ? { gravityWell: this.gravityWell } : {}),
         });
         projectile.radius = this.radius;
         if (ctx.onProjectileHit?.length) {
