@@ -11,7 +11,7 @@ import {
     getInteractiveTargetDefsFromTimings,
     filterSelectTargetCandidates,
     renderMeleeTrackingHighlights,
-    resolveTargetToPoint,
+    resolveCommittedSelectAim,
     computeLungeAimState,
     hasSelectAnchor,
     resolveSelectAnchorPoint,
@@ -581,7 +581,7 @@ export class PreviewRenderer {
                     const selectDef = selectTargetDefs[i]!;
                     const target = entry.order.targets[i];
                     if (!target) continue;
-                    const aimPoint = resolveTargetToPoint(target, engine);
+                    const aimPoint = resolveCommittedSelectAim(selectDef, target, entry.order.targets, engine);
                     if (!aimPoint) continue;
                     renderSelectTargetDef(previewGr, ability, unit, selectDef, aimPoint, engine);
                 }
@@ -967,7 +967,7 @@ export class PreviewRenderer {
                 for (let i = 0; i < plan.currentTargets.length; i++) {
                     const selectDef = selectTargetDefs[i];
                     if (!selectDef) break;
-                    const aimPoint = resolveTargetToPoint(plan.currentTargets[i]!, engine);
+                    const aimPoint = resolveCommittedSelectAim(selectDef, plan.currentTargets[i]!, plan.currentTargets, engine);
                     if (!aimPoint) continue;
                     renderSelectTargetDef(gr, ability, caster, selectDef, aimPoint, engine);
                 }

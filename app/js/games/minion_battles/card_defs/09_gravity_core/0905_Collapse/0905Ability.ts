@@ -355,6 +355,8 @@ export const CollapseAbility = defineAbility({
                 hitbox: COLLAPSE_HITBOX,
                 filter: 'enemy',
                 allowMiss: true,
+                // The cone faces the click; queued-order previews draw it there too.
+                aimAtClick: true,
             },
             behaviour: CastBehaviours.Instant((ctx) => {
                 const eng = ctx.engine as EngineContext;

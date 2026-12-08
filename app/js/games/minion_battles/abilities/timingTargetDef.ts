@@ -66,6 +66,12 @@ export interface SelectTargetDef {
      */
     lockOnMode?: 'tether' | 'strictHitbox';
     /**
+     * The step faces the point the player clicked, never its first lock-on (Collapse's cone). Committed-order
+     * previews then draw the hitbox at the click (`resolveCommittedSelectAim`), as the cast will release it;
+     * the cast itself reads the click with `resolveSelectStepAim`. Default: the step follows its lock-on.
+     */
+    aimAtClick?: boolean;
+    /**
      * Extra hitboxes resolved on the same select click (e.g. Imbued Mace light cone).
      * Order.targets convention: `[primary0..P-1, companion0..C-1, …, aimPixel]`.
      * Preview/commit append companion candidates after primary; resolve uses strict fill

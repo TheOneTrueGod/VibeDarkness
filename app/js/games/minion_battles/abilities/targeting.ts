@@ -431,6 +431,21 @@ export function resolveSelectStepAim(
     return findMeleeAimPixelInTargets(allTargets as ResolvedTarget[]) ?? resolveTargetToPoint(target, engine);
 }
 
+/**
+ * Where to draw a committed select step's hitbox (queued-order and plan previews): at the click for an
+ * `aimAtClick` step (it releases there, see `resolveSelectStepAim`), otherwise on its target's live position.
+ */
+export function resolveCommittedSelectAim(
+    selectDef: Pick<SelectTargetDef, 'aimAtClick'>,
+    target: ResolvedTarget,
+    allTargets: readonly ResolvedTarget[],
+    engine: { getUnit(id: string): { x: number; y: number } | undefined | null },
+): { x: number; y: number } | null {
+    return selectDef.aimAtClick
+        ? resolveSelectStepAim(target, allTargets, engine)
+        : resolveTargetToPoint(target, engine);
+}
+
 /** The units a select step locked onto, in commit order: its primary, then its other lock-ons (`stepLockOnUnitIds`). */
 export function selectStepLockOnUnitIds(target: ResolvedTarget): string[] {
     if (target.type !== 'unit' || target.unitId == null) return [];
