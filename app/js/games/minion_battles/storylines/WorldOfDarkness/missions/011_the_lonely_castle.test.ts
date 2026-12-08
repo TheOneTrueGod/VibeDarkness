@@ -10,6 +10,8 @@ import { registerWorldOfDarknessSegments } from '../registerSegments';
 import { WorldOfDarknessStoryline } from '../WorldOfDarkness';
 import {
     BRIDGE_THRESHOLD,
+    CAVE_MOUTH_LIGHT_CELLS,
+    UNLIT_WALL_CELLS,
     CAVE_ROAD_REGION,
     LEFT_CAVE_SPAWN_AREA,
     LEFT_CAVE_SPAWN_RADIUS_TILES,
@@ -103,14 +105,24 @@ describe('The Lonely Castle (011)', () => {
         engine.destroy();
     });
 
-    it('spreads dormant wall crystals along the walls', () => {
+    it('spreads dormant wall crystals along the walls, with lit crystals flanking the cave mouth', () => {
         const engine = initMission();
         const crystals = engine.specialTiles.filter((t) => t.defId === 'WallCrystal');
         expect(crystals.length).toBeGreaterThan(5);
+        const sameCell = (a: { col: number; row: number }, b: { col: number; row: number }) =>
+            a.col === b.col && a.row === b.row;
+        const isMouthLight = (c: { col: number; row: number }) => CAVE_MOUTH_LIGHT_CELLS.some((m) => sameCell(c, m));
+        const grid = engine.terrainManager!.grid;
         for (const c of crystals) {
-            expect(c.dormant).toBe(true);
-            expect(engine.terrainManager!.grid.isPassable(c.col * CELL_SIZE + 1, c.row * CELL_SIZE + 1)).toBe(false);
+            expect(c.dormant).toBe(!isMouthLight(c));
+            expect(grid.isPassable(c.col * CELL_SIZE + 1, c.row * CELL_SIZE + 1)).toBe(false);
         }
+        expect(crystals.filter(isMouthLight)).toHaveLength(2);
+        // They flank the open cave mouth: south of the north light, north of the south light.
+        const [north, south] = CAVE_MOUTH_LIGHT_CELLS;
+        expect(grid.isPassable(north.col * CELL_SIZE + 1, (north.row + 1) * CELL_SIZE + 1)).toBe(true);
+        expect(grid.isPassable(south.col * CELL_SIZE + 1, (south.row - 1) * CELL_SIZE + 1)).toBe(true);
+        for (const cell of UNLIT_WALL_CELLS) expect(engine.specialTiles.some((t) => sameCell(t, cell))).toBe(false);
         engine.destroy();
     });
 

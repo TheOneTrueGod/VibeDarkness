@@ -43,7 +43,10 @@ import { scatterPositionsInCircle } from '../../missionSpawnHelpers';
 import { castleMapPosition } from '../chapter3Map';
 import { CRYSTAL_TILE_DEFAULTS } from '../MapSegments/50_50_crystal_cave';
 import { EAST_CAVE_SEGMENT_ID } from '../MapSegments/59_50_east_cave';
+import { WALL_CRYSTAL_TILE_DEFAULTS } from '../../specialTileDefs';
 import {
+    CAVE_MOUTH_NORTH_LIGHT,
+    CAVE_MOUTH_SOUTH_LIGHT,
     CAVE_ROAD_SEGMENT_ID,
     NORTH_OUTCROP,
     SOUTH_THICKET,
@@ -109,6 +112,19 @@ export const LEFT_CAVE_SPAWN_AREA = {
 export const TRIGGER_LEFT_CAVE = 'left_cave';
 
 export const OBJECTIVE_REACH_BRIDGE = 'reach_bridge';
+
+/** Lit wall crystals flanking the cave mouth, north and south (cave road slot 1,1), marking the way out. */
+export const CAVE_MOUTH_LIGHT_CELLS = [
+    onMission(1, 1, CAVE_MOUTH_NORTH_LIGHT),
+    onMission(1, 1, CAVE_MOUTH_SOUTH_LIGHT),
+] as const;
+export const CAVE_MOUTH_LIGHTS: SpecialTilePlacement[] = CAVE_MOUTH_LIGHT_CELLS.map((cell) => ({
+    ...WALL_CRYSTAL_TILE_DEFAULTS,
+    ...cell,
+    dormant: false,
+}));
+/** Wall cells the dormant wall-crystal spread leaves dark. */
+export const UNLIT_WALL_CELLS = [{ col: 24, row: 36 }] as const;
 
 function thicketWolf(): SpawnWaveEntry {
     return {
@@ -260,10 +276,10 @@ export class TheLonelyCastleMission extends BaseMissionDef {
 
     override initializeGameState(engine: GameEngine, params: InitializeGameStateParams): void {
         this.enemies = openingEnemies(engine);
-        const home = homeLights(params);
+        const home = [...homeLights(params), ...CAVE_MOUTH_LIGHTS];
         // Dormant wall crystals along the cave, road and gate walls (counting the home lights as lit).
         const grid = params.terrainManager?.grid ?? this.createTerrain();
-        this.specialTiles = [...home, ...castleWallCrystals(grid, undefined, home)];
+        this.specialTiles = [...home, ...castleWallCrystals(grid, undefined, home, UNLIT_WALL_CELLS)];
         super.initializeGameState(engine, params);
     }
 }

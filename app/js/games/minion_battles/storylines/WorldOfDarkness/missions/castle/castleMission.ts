@@ -174,14 +174,18 @@ export const CASTLE_WALL_CRYSTAL_SPOTS: Omit<WallLightSpotOptions, 'existingLigh
     minNewCells: 6,
 };
 
-/** Wall crystal placements for a composed castle map (`wallLightSpots` over its terrain). */
+/**
+ * Wall crystal placements for a composed castle map (`wallLightSpots` over its terrain).
+ * `excludedCells` are wall cells the mission wants left dark: a crystal picked there is dropped.
+ */
 export function castleWallCrystals(
     grid: TerrainGrid,
     options: Omit<WallLightSpotOptions, 'existingLights'> = CASTLE_WALL_CRYSTAL_SPOTS,
     existing: readonly SpecialTilePlacement[] = [],
+    excludedCells: readonly GridCell[] = [],
 ): SpecialTilePlacement[] {
     const existingLights = existing.filter((t) => t.emitsLight).map((t) => ({ col: t.col, row: t.row }));
-    const taken = new Set(existing.map((t) => `${t.col},${t.row}`));
+    const taken = new Set([...existing, ...excludedCells].map((t) => `${t.col},${t.row}`));
     // A wall crystal never shares a cell with a tile the mission placed (e.g. a crystal set in a hut wall).
     const spots = wallLightSpots(grid, { ...options, existingLights }).filter((c) => !taken.has(`${c.col},${c.row}`));
     return spots.map((cell) => ({

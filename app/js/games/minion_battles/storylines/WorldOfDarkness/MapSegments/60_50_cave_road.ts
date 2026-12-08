@@ -50,6 +50,9 @@ export const MAP_SEGMENT_60_50_CAVE_ROAD: TerrainType[][] = [
 ];
 
 // Points of interest (segment-local). Registered in registerSegments.ts.
+/** Light spots in the rock lip flanking the cave mouth (rows 9-10 on the west edge): north and south of it. */
+export const CAVE_MOUTH_NORTH_LIGHT = { col: 0, row: 8 } as const;
+export const CAVE_MOUTH_SOUTH_LIGHT = { col: 0, row: 11 } as const;
 /** On the road a few tiles out from the cave mouth: far enough that a group here does not spot a party resting at the 59_50 campfire. */
 export const CAVE_MOUTH_APRON = { col: 7, row: 10 } as const;
 /** Behind the northern rock outcrop: ambush/spawn spot out of sight of the road. */
