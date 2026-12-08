@@ -9,6 +9,7 @@ import React, { useRef, useEffect, useCallback } from 'react';
 import { GameRenderer } from '../../game/GameRenderer';
 import type { GameEngine } from '../../game/GameEngine';
 import type { Camera } from '../../game/Camera';
+import { canStartDragPan } from './canStartDragPan';
 
 /** Resize buckets — module scope so ResizeObserver effect deps stay stable. */
 const WIDTH_THRESHOLDS = [400, 560, 720, 880, 1040, 1200, 1600];
@@ -383,7 +384,8 @@ export default function BattleCanvas({
         const targetingState = targetingStateRef?.current as { selectedAbility?: unknown } | null;
         // ITS select pause can land before React copies waitingForTargetInput into targetingState.
         // Treat that as targeting so aim-moves are not stolen as camera pan (no click fires).
-        if (targetingState?.selectedAbility || engine.waitingForTargetInput != null) return;
+        // The final-move pause is not an aim, so it still pans.
+        if (!canStartDragPan(targetingState, engine)) return;
 
         const { x, y } = getScreenPoint(e);
         dragStateRef.current = {
