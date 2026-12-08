@@ -612,7 +612,7 @@ function GravityLocusFieldCard({ values, setValue }: { values: StorybookControlV
     return (
         <EffectCard
             title="Gravity Locus field"
-            description="The deployed Gravity Locus field, aimed up the page. Pull: inward streams in a circle. Push: a square split down the aim line, with lines sweeping out to its sides and a bold wave on each 0.5s pulse. Wide variants are the Wide Locus research (Push grows forward only)."
+            description="The deployed Gravity Locus field (Event Horizon), aimed up the page, in the Gravity spell circle's colours. Pull: the spell circle's vortex at its lightest, motes spiralling into a small black hole at the locus. Push: a square split down the aim line, starlight motes parting off it, and a wave rolling out to its sides on each 0.5s pulse. Wide variants are the Wide Locus research (Push grows forward only)."
             controls={
                 <label className={LABEL_CLASS}>
                     Field

@@ -43,7 +43,6 @@ import {
 import {
     GRAVITY_ABILITY_MODE_PULL,
     GRAVITY_LOCUS_ABILITY_ID,
-    GRAVITY_LOCUS_FIELD_ALPHA,
     GRAVITY_LOCUS_FIELD_DURATION,
     GRAVITY_LOCUS_FIELD_RADIUS,
     GRAVITY_LOCUS_NUDGE_DURATION,
@@ -55,11 +54,13 @@ import {
     GRAVITY_LOCUS_PUSH_WIDTH,
     GRAVITY_LOCUS_REPULSE_MIN_RADIUS_FRACTION,
 } from '../card_defs/09_gravity_core/gravityConstants';
+import { GRAVITY_VIOLET } from '../game/effect_defs/aoeEffects';
 import {
-    GRAVITY_FIELD_EFFECT_TYPE,
-    GRAVITY_VIOLET,
-    type GravityFieldEffectData,
-} from '../game/effect_defs/aoeEffects';
+    GRAVITY_LOCUS_FIELD_EFFECT_TYPE,
+    GRAVITY_LOCUS_FIELD_KEEPALIVE_SEC,
+    refreshGravityLocusFieldEffect,
+    type GravityLocusFieldEffectData,
+} from '../game/effect_defs/gravityLocusField';
 import { NUDGE_ARROW_EFFECT_TYPE } from '../game/effect_defs/movementEffects';
 
 export const GRAVITY_LOCUS_FIELD_BUFF_TYPE = 'gravity_locus_field';
@@ -170,8 +171,6 @@ interface GravityLocusFieldBuffSerialized extends BuffSerialized {
     geometry?: GravityLocusFieldGeometry;
 }
 
-/** Wall seconds between field visual effects (one per frame at 60 fps, as when it was emitted per tick). */
-const FIELD_VISUAL_INTERVAL_SEC = 1 / 60;
 /** Life of the wave a Push pulse sends out to the field's sides. */
 const PULSE_WAVE_SECONDS = 0.45;
 
@@ -227,54 +226,62 @@ export class GravityLocusFieldBuff extends Buff {
         return { ...shape, radius: minRadius + (shape.radius - minRadius) * progress };
     }
 
-    /** Transient render cadence for the field visual (not serialized). */
-    private fieldVisualAccum = 0;
+    /** The one field effect this buff keeps alive (transient, render-only). */
+    private fieldVisual: Effect | null = null;
+    /** Wall seconds the field has been drawn: its animation clock (transient). */
+    private fieldVisualTime = 0;
 
     /**
-     * Field visual: one short-lived effect every 1/60 s of wall time, emitted from the render loop so the field
-     * keeps animating at a pause plane. Reconnect-safe: driven by the buff's serialized state.
+     * Field visual: one effect for the whole field, emitted from the render loop and refreshed every frame, so
+     * the field keeps animating at a pause plane and fades out on its own once the buff is gone.
+     * Reconnect-safe: a rebuilt buff emits a fresh one from its serialized state.
      */
     override renderEmit(_unit: Unit, ctx: BuffRenderEmitContext): void {
-        this.fieldVisualAccum += ctx.realDt;
+        this.fieldVisualTime += ctx.realDt;
         const shape = this.getShapeAt(ctx.gameTime);
-        let n = 0;
-        while (this.fieldVisualAccum >= FIELD_VISUAL_INTERVAL_SEC && n < 4) {
-            this.fieldVisualAccum -= FIELD_VISUAL_INTERVAL_SEC;
-            n++;
-            ctx.emit(this.makeFieldEffect(shape, 1, GRAVITY_LOCUS_FIELD_ALPHA, 'continue'));
+        const centre = fieldShapeCentre(shape);
+        const seconds = this.duration.value;
+        const life = seconds > 0 ? Math.min(1, Math.max(0, (ctx.gameTime - this.appliedAtTime) / seconds)) : 1;
+        const data = this.fieldEffectData(shape, { time: this.fieldVisualTime, life, seconds });
+        if (!this.fieldVisual || !this.fieldVisual.active) {
+            this.fieldVisual = new Effect({
+                x: centre.x,
+                y: centre.y,
+                duration: GRAVITY_LOCUS_FIELD_KEEPALIVE_SEC,
+                effectType: GRAVITY_LOCUS_FIELD_EFFECT_TYPE,
+                pauseBehaviour: 'continue',
+            });
+            ctx.emit(this.fieldVisual);
         }
-        if (this.fieldVisualAccum >= FIELD_VISUAL_INTERVAL_SEC) this.fieldVisualAccum %= FIELD_VISUAL_INTERVAL_SEC;
+        this.fieldVisual.x = centre.x;
+        this.fieldVisual.y = centre.y;
+        refreshGravityLocusFieldEffect(this.fieldVisual, data);
     }
 
-    private makeFieldEffect(
+    private fieldEffectData(
         shape: FieldShape,
-        duration: number,
-        alpha: number,
-        pauseBehaviour?: 'continue',
+        timing: { time: number; life: number; seconds: number },
         pulse = false,
-    ): Effect {
+    ): GravityLocusFieldEffectData {
+        return {
+            shape: shape.kind === 'circle'
+                ? { kind: 'circle', radius: shape.radius }
+                : { kind: 'rect', dirX: shape.dirX, dirY: shape.dirY, halfLength: shape.length / 2, halfWidth: shape.width / 2 },
+            flow: this.geometry.nudgeDirection === 'towardCentre' ? 'in' : 'part',
+            ...timing,
+            ...(pulse ? { pulse: true } : {}),
+        };
+    }
+
+    /** A Push pulse: a short wave rolling out from the aim line to the field's sides. */
+    private makePulseWaveEffect(shape: FieldShape): Effect {
         const centre = fieldShapeCentre(shape);
-        const effectData: GravityFieldEffectData = shape.kind === 'circle'
-            ? {
-                color: GRAVITY_VIOLET,
-                radius: shape.radius,
-                alpha,
-                direction: this.geometry.nudgeDirection === 'towardCentre' ? 'in' : 'out',
-            }
-            : {
-                color: GRAVITY_VIOLET,
-                alpha,
-                direction: 'part',
-                pulse,
-                rect: { dirX: shape.dirX, dirY: shape.dirY, halfLength: shape.length / 2, halfWidth: shape.width / 2 },
-            };
         return new Effect({
             x: centre.x,
             y: centre.y,
-            duration,
-            effectType: GRAVITY_FIELD_EFFECT_TYPE,
-            ...(pauseBehaviour ? { pauseBehaviour } : {}),
-            effectData: effectData as unknown as Record<string, unknown>,
+            duration: PULSE_WAVE_SECONDS,
+            effectType: GRAVITY_LOCUS_FIELD_EFFECT_TYPE,
+            effectData: this.fieldEffectData(shape, { time: 0, life: 0, seconds: 0 }, true) as unknown as Record<string, unknown>,
         });
     }
 
@@ -347,7 +354,7 @@ export class GravityLocusFieldBuff extends Buff {
             }));
         }
         if (shape.kind === 'rect') {
-            engine.addEffect(this.makeFieldEffect(shape, PULSE_WAVE_SECONDS, 1, undefined, true));
+            engine.addEffect(this.makePulseWaveEffect(shape));
         }
         return hit;
     }

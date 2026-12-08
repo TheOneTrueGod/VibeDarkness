@@ -99,14 +99,30 @@ describe('emitter pauseBehaviour', () => {
 });
 
 describe('buff renderEmit (Gravity Locus field)', () => {
-    it('keeps emitting the field visual at a pause plane', () => {
+    it('keeps one field visual alive and animating at a pause plane', () => {
         const buff = new GravityLocusFieldBuff({ x: 50, y: 60 }, 'push');
         const unit = { id: 'caster', x: 0, y: 0, radius: 20, active: true, buffs: [buff], movement: null, isAlive: () => true } as unknown as Unit;
         const out: Effect[] = [];
         const system = new BuffRenderEmitterSystem();
-        for (let i = 0; i < 60; i++) system.update([unit], 1 / 60, (e) => out.push(e), { gameTime: 1, halted: true });
-        const field = out.filter((e) => e.effectType === 'GravityField');
-        expect(field.length).toBeGreaterThanOrEqual(55);
-        expect(field.every((e) => e.x === 50 && e.y === 60 && e.pauseBehaviour === 'continue')).toBe(true);
+        for (let i = 0; i < 60; i++) {
+            system.update([unit], 1 / 60, (e) => out.push(e), { gameTime: 1, halted: true });
+            for (const e of out) e.renderUpdate(1 / 60);
+        }
+        const field = out.filter((e) => e.effectType === 'GravityLocusField');
+        expect(field).toHaveLength(1);
+        expect(field[0]!.active).toBe(true);
+        expect(field[0]!.x === 50 && field[0]!.y === 60 && field[0]!.pauseBehaviour === 'continue').toBe(true);
+        // Its animation clock is wall time, so it advanced through the pause.
+        expect(field[0]!.effectData.time as number).toBeCloseTo(1, 5);
+    });
+
+    it('the field visual fades out on its own once the buff stops refreshing it', () => {
+        const buff = new GravityLocusFieldBuff({ x: 50, y: 60 }, 'pull');
+        const unit = { id: 'caster', x: 0, y: 0, radius: 20, active: true, buffs: [buff], movement: null, isAlive: () => true } as unknown as Unit;
+        const out: Effect[] = [];
+        new BuffRenderEmitterSystem().update([unit], 1 / 60, (e) => out.push(e), { gameTime: 1, halted: false });
+        const field = out.find((e) => e.effectType === 'GravityLocusField')!;
+        for (let i = 0; i < 30; i++) field.renderUpdate(1 / 60);
+        expect(field.active).toBe(false);
     });
 });

@@ -8,141 +8,11 @@ import { resolveAbilityTheme } from '../../themes/abilityTheme';
 /** Default gravity kit violet: the Gravity theme's primary (`#a855f7`). */
 export const GRAVITY_VIOLET = resolveAbilityTheme(GRAVITY_THEME).primaryNum;
 
-export const GRAVITY_FIELD_EFFECT_TYPE = 'GravityField';
 export const LIFT_COLUMN_EFFECT_TYPE = 'LiftColumn';
-
-export interface GravityFieldEffectData {
-    /** `in`: pull streams. `out`: push rings. `part`: waves moving away from a rectangle's length axis. */
-    direction?: 'in' | 'out' | 'part';
-    color?: number;
-    radius?: number;
-    /** Global alpha multiplier for the field visual (default 1). */
-    alpha?: number;
-    /** `part` only: the rectangle, centred on the effect, length along the unit vector (`dirX`, `dirY`). */
-    rect?: { dirX: number; dirY: number; halfLength: number; halfWidth: number };
-    /** `part` only: a pulse wave (bold chevrons) rather than the faint continuous field. */
-    pulse?: boolean;
-}
 
 export interface LiftColumnEffectData {
     color?: number;
     radius?: number;
-}
-
-function drawOutwardGravityField(
-    g: Graphics,
-    progress: number,
-    radius: number,
-    color: number,
-    alphaMul: number,
-): void {
-    const rings: RingPulseSpec[] = [
-        { delay: 0, startRadius: radius * 0.15, endRadius: radius, width: 3, opacityMul: 1 },
-        { delay: 0.08, startRadius: radius * 0.1, endRadius: radius * 0.85, width: 2, opacityMul: 0.75 },
-        { delay: 0.16, startRadius: radius * 0.05, endRadius: radius * 0.7, width: 1.5, opacityMul: 0.55 },
-    ];
-    const colors = [color, color, color];
-    drawRingBursts(g, progress, colors, rings, (effectiveProgress, ring) =>
-        alphaMul * 0.55 * ring.opacityMul * (1 - effectiveProgress * 0.95),
-    );
-
-    const crackCount = 8;
-    const crackAlpha = Math.max(0, alphaMul * 0.45 * (1 - progress * 0.6));
-    for (let i = 0; i < crackCount; i++) {
-        const baseAngle = (i / crackCount) * Math.PI * 2;
-        const innerR = radius * (0.2 + progress * 0.15);
-        const outerR = radius * (0.55 + progress * 0.35);
-        const wobble = Math.sin(progress * Math.PI * 4 + i) * 0.08;
-        const angle = baseAngle + wobble;
-        g.moveTo(Math.cos(angle) * innerR, Math.sin(angle) * innerR);
-        g.lineTo(Math.cos(angle) * outerR, Math.sin(angle) * outerR);
-        g.stroke({ color, width: 1.5, alpha: crackAlpha });
-    }
-}
-
-/**
- * Parting field: the rectangle's outline plus lines sweeping from the length axis out to both long sides.
- * A pulse draws bold outward chevrons instead, so each shove reads as a wave.
- */
-function drawPartingGravityField(
-    g: Graphics,
-    progress: number,
-    rect: NonNullable<GravityFieldEffectData['rect']>,
-    color: number,
-    alphaMul: number,
-    pulse: boolean,
-): void {
-    const { dirX, dirY, halfLength, halfWidth } = rect;
-    const at = (along: number, across: number): [number, number] => [
-        dirX * along - dirY * across,
-        dirY * along + dirX * across,
-    ];
-    const line = (points: [number, number][], width: number, alpha: number) => {
-        g.moveTo(points[0]![0], points[0]![1]);
-        for (let i = 1; i < points.length; i++) g.lineTo(points[i]![0], points[i]![1]);
-        g.stroke({ color, width, alpha });
-    };
-
-    if (pulse) {
-        const alpha = Math.max(0, alphaMul * 0.75 * (1 - progress));
-        const reach = halfWidth * (0.15 + 0.85 * progress);
-        for (const side of [-1, 1]) {
-            line([
-                at(-halfLength * 0.85, side * reach * 0.6),
-                at(0, side * reach),
-                at(halfLength * 0.85, side * reach * 0.6),
-            ], 2.5, alpha);
-        }
-        line([at(-halfLength, 0), at(halfLength, 0)], 1.5, alpha * 0.6);
-        return;
-    }
-
-    // ~60 of these overlap at once (one per frame for a second), so each draws faintly.
-    const corners = [at(-halfLength, -halfWidth), at(halfLength, -halfWidth), at(halfLength, halfWidth), at(-halfLength, halfWidth)];
-    line([...corners, corners[0]!], 1.5, alphaMul * 0.05);
-    const sweepAlpha = Math.max(0, alphaMul * 0.4 * (1 - progress * 0.6));
-    const across = halfWidth * progress;
-    for (const side of [-1, 1]) {
-        line([at(-halfLength, side * across), at(halfLength, side * across)], 1, sweepAlpha);
-    }
-}
-
-function drawInwardGravityField(
-    g: Graphics,
-    progress: number,
-    radius: number,
-    color: number,
-    alphaMul: number,
-): void {
-    const streamCount = 6;
-    const particlesPerStream = 5;
-    for (let s = 0; s < streamCount; s++) {
-        const baseAngle = (s / streamCount) * Math.PI * 2 + progress * Math.PI * 0.4;
-        for (let p = 0; p < particlesPerStream; p++) {
-            const phase = (progress + p / particlesPerStream) % 1;
-            const dist = radius * (1 - phase * 0.85);
-            const spiralAngle = baseAngle + phase * Math.PI * 1.2;
-            const x = Math.cos(spiralAngle) * dist;
-            const y = Math.sin(spiralAngle) * dist;
-            const alpha = Math.max(0, alphaMul * 0.5 * (1 - phase));
-            const dotR = 2 + (1 - phase) * 1.5;
-            g.circle(x, y, dotR);
-            g.fill({ color, alpha });
-        }
-        const tailPhase = (progress + 0.5) % 1;
-        const tailDist = radius * (1 - tailPhase * 0.9);
-        const tailAngle = baseAngle + tailPhase * Math.PI * 1.2;
-        const tailX = Math.cos(tailAngle) * tailDist;
-        const tailY = Math.sin(tailAngle) * tailDist;
-        const headX = Math.cos(tailAngle) * Math.max(0, tailDist - radius * 0.18);
-        const headY = Math.sin(tailAngle) * Math.max(0, tailDist - radius * 0.18);
-        g.moveTo(tailX, tailY);
-        g.lineTo(headX, headY);
-        g.stroke({ color, width: 1.5, alpha: Math.max(0, alphaMul * 0.35 * (1 - tailPhase)) });
-    }
-
-    g.circle(0, 0, radius * 0.12);
-    g.stroke({ color, width: 2, alpha: alphaMul * (0.35 + Math.sin(progress * Math.PI * 2) * 0.15) });
 }
 
 function drawLiftColumn(
@@ -307,29 +177,6 @@ export const howlShockwaveEffectDef: IEffectDef = {
         drawRingBursts(g, progress, colors, rings, (effectiveProgress, ring) =>
             0.92 * ring.opacityMul * (1 - effectiveProgress * 1.05),
         );
-    },
-};
-
-/** Gravity Locus field: inward streams (pull), outward rings/cracks, or parting waves across a rectangle (push). */
-export const gravityFieldEffectDef: IEffectDef = {
-    createVisual(_effect: Effect, _context: IEffectRenderContext): Graphics {
-        return new Graphics();
-    },
-    updateVisual(visual: Container, effect: Effect, _context: IEffectRenderContext): void {
-        const g = visual as Graphics;
-        g.clear();
-        const data = (effect.effectData ?? {}) as GravityFieldEffectData;
-        const direction = data.direction ?? 'out';
-        const color = data.color ?? GRAVITY_VIOLET;
-        const radius = data.radius ?? effect.effectRadius ?? 60;
-        const alphaMul = data.alpha ?? 1;
-        if (direction === 'part' && data.rect) {
-            drawPartingGravityField(g, effect.progress, data.rect, color, alphaMul, data.pulse === true);
-        } else if (direction === 'out') {
-            drawOutwardGravityField(g, effect.progress, radius, color, alphaMul);
-        } else {
-            drawInwardGravityField(g, effect.progress, radius, color, alphaMul);
-        }
     },
 };
 

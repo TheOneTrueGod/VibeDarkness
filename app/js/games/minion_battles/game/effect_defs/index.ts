@@ -43,7 +43,8 @@ import { SPRITE_AFTERIMAGE_EFFECT_TYPE } from '../projectiles/projectile_defs/sp
 import { lightConeBurstEffectDef, LIGHT_CONE_BURST_EFFECT_TYPE } from './lightConeEffects';
 import { chargeUpEffectDef } from './chargeEffects';
 import { casterChargeUpEffectDef, CASTER_CHARGE_UP_EFFECT_TYPE } from './casterChargeUpEffect';
-import { pulseEffectDef, howlShockwaveEffectDef, critShockwaveEffectDef, enrageBurstEffectDef, gravityFieldEffectDef, liftColumnEffectDef } from './aoeEffects';
+import { pulseEffectDef, howlShockwaveEffectDef, critShockwaveEffectDef, enrageBurstEffectDef, liftColumnEffectDef } from './aoeEffects';
+import { GRAVITY_LOCUS_FIELD_EFFECT_TYPE, gravityLocusFieldEffectDef } from './gravityLocusField';
 import {
     darkCreatureIconDeathEffectDef,
     deathRemnantEffectDef,
@@ -167,7 +168,7 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [DARKNESS_RUPTURE_EFFECT_TYPE]: darknessRuptureEffectDef,
     BrambleExplosion: brambleExplosionEffectDef,
     SpriteEffect: spriteEffectDef,
-    GravityField: gravityFieldEffectDef,
+    [GRAVITY_LOCUS_FIELD_EFFECT_TYPE]: gravityLocusFieldEffectDef,
     NudgeArrow: nudgeArrowEffectDef,
     CollisionClash: collisionClashEffectDef,
     TerrainImpact: terrainImpactEffectDef,

@@ -76,8 +76,6 @@ export const GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE = 6;
 /** Damage per field damage tick — ticks land on every few pulses so the total arrives within the duration. */
 export const GRAVITY_LOCUS_FIELD_DAMAGE_PER_TICK = 1;
 export const GRAVITY_LOCUS_GRAVITY_COST = 5;
-/** Visual alpha multiplier for the sustained field emitter (lower = less distracting). */
-export const GRAVITY_LOCUS_FIELD_ALPHA = 0.4;
 
 /**
  * Repulse (Gravity Locus tier-12 upgrade) — the field ends with one stronger final pulse.
