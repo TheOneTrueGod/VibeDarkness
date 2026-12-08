@@ -923,6 +923,7 @@ export class Projectile extends GameObject {
             sourceUnitId: this.sourceUnitId,
             attackSourceX: this.x,
             attackSourceY: this.y,
+            abilityId: this.sourceAbilityId,
         };
     }
 

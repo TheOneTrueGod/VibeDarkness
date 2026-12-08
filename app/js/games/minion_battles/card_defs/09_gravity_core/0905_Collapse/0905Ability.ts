@@ -305,7 +305,7 @@ function releaseCollapse(
         if (result.outcome === 'fully_resisted') return;
         pulled++;
 
-        target.takeDamage(damage, caster.id, engine.eventBus);
+        target.takeDamage(damage, caster.id, engine.eventBus, { source: { kind: 'ability', abilityId: CARD_ID } });
         applyUnitHitPause(target, { seconds: impact.hitstunSeconds, kind: 'hit_stun' }, engine.gameTime, engine.roundNumber);
         applyUnitHitPause(caster, { seconds: impact.hitstopSeconds, kind: 'hit_stop' }, engine.gameTime, engine.roundNumber);
         tryApplyStagger(

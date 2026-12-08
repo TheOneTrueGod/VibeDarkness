@@ -100,7 +100,7 @@ export function tickBleedForRoundMilestone(
 
         const damage = Math.ceil(bleed.stacks / BLEED_STACKS_PER_DAMAGE);
         // Only used for the damage-number visual; hp-damage-only is sufficient, no need for the breakdown.
-        const actual = unit.takeDamage(damage, null, eventBus);
+        const actual = unit.takeDamage(damage, null, eventBus, { source: { kind: 'buff', buffType: BLEED_BUFF_TYPE } });
         consumeBleedStacks(unit, damage);
         if (fx) {
             spawnBleedDamageVisuals(unit, actual, fx);

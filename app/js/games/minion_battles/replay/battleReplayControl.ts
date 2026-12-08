@@ -1,5 +1,5 @@
 /**
- * Bridge between the in-battle Replay button (chat header, owned by `GameScreen`) and the battle
+ * Bridge between the in-battle Replay button (sidebar header, owned by `GameScreen`) and the battle
  * that plays the replay (`BattlePhase` via `useBattleReplay`).
  *
  * The battle registers a handler while it is mounted; the button reads the snapshot to know

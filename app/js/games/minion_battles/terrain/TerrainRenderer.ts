@@ -17,9 +17,8 @@ import { Sprite, Texture } from 'pixi.js';
 import { TerrainType, TERRAIN_PROPERTIES } from './TerrainType';
 import type { TerrainManager } from './TerrainManager';
 import type { TerrainLayerRenderer } from './TerrainLayerRenderer';
-import { MarchingSquaresLayerRenderer } from './MarchingSquaresLayerRenderer';
-import { HardEdgeLayerRenderer } from './HardEdgeLayerRenderer';
 import { LAYER_ORDER } from './terrainLayerOrder';
+import { createTerrainLayerRenderer, paintTerrainCell } from './terrainCellPaint';
 
 export { LAYER_ORDER };
 
@@ -58,9 +57,7 @@ export class TerrainRenderer {
     private getRenderer(terrainType: TerrainType): TerrainLayerRenderer {
         let r = this.layerRenderers.get(terrainType);
         if (!r) {
-            r = TERRAIN_PROPERTIES[terrainType].renderStrategy === 'hard-edge'
-                ? new HardEdgeLayerRenderer(terrainType)
-                : new MarchingSquaresLayerRenderer(terrainType);
+            r = createTerrainLayerRenderer(terrainType);
             this.layerRenderers.set(terrainType, r);
         }
         return r;
@@ -206,12 +203,11 @@ export class TerrainRenderer {
         // Impassable renders as void (transparent, no fill/grid/noise) — same as the area outside
         // the map bounds. Leaving the clearRect above as the only drawing achieves that.
         if (getTypeAt(col, row) !== TerrainType.Impassable) {
-            ctx.fillStyle = TERRAIN_PROPERTIES[TerrainType.Dirt].color;
-            ctx.fillRect(x, y, cs, cs);
-
-            for (const terrainType of LAYER_ORDER) {
-                this.getRenderer(terrainType).drawCell(ctx, x, y, cs, col, row, getTypeAt, this.gridWidth, this.gridHeight);
-            }
+            paintTerrainCell(ctx, x, y, cs, col, row, getTypeAt, {
+                gridWidth: this.gridWidth,
+                gridHeight: this.gridHeight,
+                getRenderer: (type) => this.getRenderer(type),
+            });
 
             this.drawGridOverlayCell(ctx, col, row, cs);
         }

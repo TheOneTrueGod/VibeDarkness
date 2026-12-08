@@ -96,7 +96,7 @@ function finishTerrainHazard(
     }
     unit.x = target.col * CELL_SIZE + CELL_SIZE / 2;
     unit.y = target.row * CELL_SIZE + CELL_SIZE / 2;
-    unit.takeDamage(damage, null, eventBus);
+    unit.takeDamage(damage, null, eventBus, { source: { kind: 'hazard' } });
 }
 
 export interface DrowningRenderState {

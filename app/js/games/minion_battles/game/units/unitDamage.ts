@@ -24,6 +24,8 @@ export interface PendingFrozenHit {
     sourceUnitId: string | null;
     visualKind?: DamageApplyOptions['visualKind'];
     injuryRatio?: number;
+    /** What dealt the held hit, so the deferred `damage_taken` still names it. Observer-only. */
+    source?: DamageApplyOptions['source'];
 }
 
 /**
@@ -46,6 +48,7 @@ export function resolvePendingFrozenHits(unit: Unit, eventBus: EventBus): void {
         applyDamageToUnitDetailed(unit, hit.amount, hit.sourceUnitId, eventBus, {
             ...(hit.visualKind !== undefined ? { visualKind: hit.visualKind } : {}),
             ...(hit.injuryRatio !== undefined ? { injuryRatio: hit.injuryRatio } : {}),
+            ...(hit.source !== undefined ? { source: { ...hit.source } } : {}),
             frozenHitPolicy: 'immediate',
         });
     }
@@ -89,6 +92,7 @@ export function applyDamageToUnitDetailed(
             sourceUnitId,
             ...(opts?.visualKind !== undefined ? { visualKind: opts.visualKind } : {}),
             ...(opts?.injuryRatio !== undefined ? { injuryRatio: opts.injuryRatio } : {}),
+            ...(opts?.source !== undefined ? { source: { ...opts.source } } : {}),
         });
         return NO_DAMAGE_BREAKDOWN;
     }
@@ -171,6 +175,7 @@ export function applyDamageToUnitDetailed(
         ...(resisted > 0 ? { resisted } : {}),
         ...(amplified > 0 ? { amplified } : {}),
         visualKind: opts?.visualKind,
+        ...(opts?.source !== undefined ? { source: opts.source } : {}),
     });
 
     if (unit.hp <= 0) {
@@ -215,6 +220,7 @@ function landDarknessCorruptionHit(unit: Unit, engine: EngineContext): void {
     unit.takeDamage(darknessCorruptionDamage(unit.darknessDamageProcCount), null, engine.eventBus, {
         visualKind: DAMAGE_VISUAL_KIND_DARKNESS,
         shieldShare: 0,
+        source: { kind: 'hazard' },
     });
     unit.darknessDamageProcCount += 1;
 }

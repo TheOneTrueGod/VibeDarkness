@@ -47,7 +47,10 @@ export function tickDayLightDamage(
 
         const damage = Math.floor(DAYLIGHT_DAMAGE_PER_INTENSITY * intensity * mult);
         if (damage <= 0) continue;
-        unit.takeDamage(damage, null, engine.eventBus, { visualKind: DAMAGE_VISUAL_KIND_DAYLIGHT });
+        unit.takeDamage(damage, null, engine.eventBus, {
+            visualKind: DAMAGE_VISUAL_KIND_DAYLIGHT,
+            source: { kind: 'hazard' },
+        });
         damagedAny = true;
     }
     if (damagedAny) {

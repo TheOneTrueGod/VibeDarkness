@@ -71,6 +71,8 @@ export type PlayerInteractionUIState = {
     currentTargets: ResolvedTarget[];
     mouseWorld: { x: number; y: number };
     previewOrderUnitId: string | null;
+    /** Tile the player left-clicked to inspect (terrain details); see `selectTileAtScreen`. */
+    selectedTile: { col: number; row: number } | null;
 };
 
 /** Minimal manager API that tools receive as a parameter — implemented by PlayerInteractionManager. */

@@ -12,6 +12,12 @@ vi.mock('./itsLobbyLog', async (importOriginal) => {
     };
 });
 
+// Canvas clicks read the debug toggles off `window`, which the node test environment lacks.
+vi.mock('../../debugState', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../../debugState')>()),
+    getDebugState: () => ({}),
+}));
+
 import { PlayerInteractionManager } from './PlayerInteractionManager';
 import { Camera } from '../Camera';
 import type { GameRenderer } from '../GameRenderer/GameRenderer';
@@ -64,6 +70,8 @@ describe('PlayerInteractionManager wait confirms client-side move', () => {
         submitted: BattleOrder[];
         rightClickToward: (col: number, row: number) => void;
         rightClickWorld: (x: number, y: number, ctrlKey?: boolean) => void;
+        leftClickToward: (col: number, row: number) => void;
+        setSelectedTile: ReturnType<typeof vi.fn>;
         defaultTool: DefaultTool;
     } {
         const engine = buildTinyBattleEngine({
@@ -95,11 +103,12 @@ describe('PlayerInteractionManager wait confirms client-side move', () => {
         camera.y = player.y;
 
         const submitted: BattleOrder[] = [];
+        const setSelectedTile = vi.fn();
         const manager = new PlayerInteractionManager();
         manager.setContext({
             engine,
             camera,
-            renderer: { setDebugUnitOutline: () => {} } as unknown as GameRenderer,
+            renderer: { setDebugUnitOutline: () => {}, setSelectedTile } as unknown as GameRenderer,
             session: {
                 submitPlayerOrder: async (order: BattleOrder) => {
                     submitted.push({ ...order, movePath: order.movePath ? [...order.movePath] : order.movePath });
@@ -131,6 +140,12 @@ describe('PlayerInteractionManager wait confirms client-side move', () => {
             manager,
             submitted,
             defaultTool,
+            setSelectedTile,
+            leftClickToward(col: number, row: number) {
+                const dest = playerCellCenter(col, row);
+                const screen = camera.worldToScreen(dest.x, dest.y);
+                manager.onCanvasClick(screen.x, screen.y);
+            },
             rightClickToward(col: number, row: number) {
                 const dest = playerCellCenter(col, row);
                 const screen = camera.worldToScreen(dest.x, dest.y);
@@ -210,6 +225,36 @@ describe('PlayerInteractionManager wait confirms client-side move', () => {
         expect(order?.abilityId).toBe('test_primary');
         expect(order?.endTurn).toBe(true);
         expect(movePath?.[movePath.length - 1]).toEqual({ col: 5, row: 4 });
+    });
+
+    it('a left click with no ability selected selects and highlights the clicked tile', () => {
+        const { manager, leftClickToward, setSelectedTile, submitted } = mountPausedManager();
+        leftClickToward(6, 3);
+        expect(manager.getUIState().selectedTile).toEqual({ col: 6, row: 3 });
+        expect(setSelectedTile).toHaveBeenLastCalledWith({ col: 6, row: 3 });
+        expect(submitted).toHaveLength(0);
+
+        leftClickToward(6, 3);
+        expect(manager.getUIState().selectedTile).toEqual({ col: 6, row: 3 });
+
+        manager.onKeyDown({ code: 'Escape', key: 'Escape', repeat: false, preventDefault: () => {} } as unknown as KeyboardEvent);
+        expect(manager.getUIState().selectedTile).toBeNull();
+        expect(setSelectedTile).toHaveBeenLastCalledWith(null);
+    });
+
+    it('a left click while an ability is being targeted does not select a tile', () => {
+        const { manager, leftClickToward, unitId, setSelectedTile } = mountPausedManager();
+        manager.activateTool(new AbilityTargetingTool(getAbility('0120')!, 0, unitId));
+        leftClickToward(6, 3);
+        expect(manager.getUIState().selectedTile).toBeNull();
+        expect(setSelectedTile).not.toHaveBeenCalled();
+    });
+
+    it('a left click at an aim pause does not select a tile', () => {
+        const { manager, engine, leftClickToward, unitId } = mountPausedManager();
+        engine.waitingForTargetInput = { label: 'target', unitId, abilityId: '0120' };
+        leftClickToward(6, 3);
+        expect(manager.getUIState().selectedTile).toBeNull();
     });
 });
 

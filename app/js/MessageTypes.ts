@@ -145,9 +145,6 @@ export class Message {
 }
 
 export const Messages = {
-    chat(message: string) {
-        return new Message(MessageType.CHAT as MessageTypeValue, { message });
-    },
     click(x: number, y: number) {
         return new Message(MessageType.CLICK as MessageTypeValue, { x, y });
     },

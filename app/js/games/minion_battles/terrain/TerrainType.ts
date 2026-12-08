@@ -90,6 +90,12 @@ export const TANGLE_PROJECTILE_HITS = 3;
 export interface TerrainProperties {
     /** Display name. */
     name: string;
+    /**
+     * Player-facing text that replaces the generated description (`describeTerrain` in
+     * `terrainDescription.ts`, shown in the Terrain Details panel). Omit to describe the terrain
+     * from its properties (speed, blocking, hazards, durability).
+     */
+    description?: string;
     /** Hex color string for rendering. */
     color: string;
     /** Whether units can walk on this terrain. */

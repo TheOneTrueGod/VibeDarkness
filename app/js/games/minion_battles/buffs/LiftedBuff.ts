@@ -114,7 +114,9 @@ export class LiftedBuff extends Buff {
         if (!unit.hasIFrames(ctx.gameTime)) {
             // Flat slam damage; return value unused, so no need for the shield/armour breakdown.
             // `ctx.gameTime` is world time. The lifter is the striking unit; the slamming unit is the victim.
-            unit.takeDamage(this.slamDamage, this.sourceUnitId, ctx.eventBus);
+            unit.takeDamage(this.slamDamage, this.sourceUnitId, ctx.eventBus, {
+                source: { kind: 'ability', abilityId: this.sourceAbilityId },
+            });
             const impact = resolveHitImpactSeconds(getAbility(this.sourceAbilityId));
             applyUnitHitPause(unit, { seconds: impact.hitstunSeconds, kind: 'hit_stun' }, ctx.gameTime, ctx.roundNumber);
             const striker = ctx.units?.find((other) => other.id === this.sourceUnitId);

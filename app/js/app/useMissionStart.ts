@@ -26,7 +26,7 @@ import { LOBBY_PATH_PREFIX } from './constants';
 import { hostCharacterSelectionPatch } from './hostCharacterSelection';
 import type { LobbySessionSetters, ShowToast, UserDataUser } from './types';
 
-interface UseMissionStartArgs extends Pick<LobbySessionSetters, 'setScreen' | 'setCurrentLobby' | 'setCurrentPlayer' | 'setCurrentAccount' | 'setPlayers' | 'setChatMessages' | 'setChatEnabled' | 'setClicks' | 'setConnectionStatus' | 'setLobbyPageState' | 'setLobbyGameId' | 'setLobbyGameType' | 'setLobbyGameData' | 'setCurrentCampaignId' | 'setLastPollMessageId' | 'setPollMessagesReady'> {
+interface UseMissionStartArgs extends Pick<LobbySessionSetters, 'setScreen' | 'setCurrentLobby' | 'setCurrentPlayer' | 'setCurrentAccount' | 'setPlayers' | 'setClicks' | 'setConnectionStatus' | 'setLobbyPageState' | 'setLobbyGameId' | 'setLobbyGameType' | 'setLobbyGameData' | 'setCurrentCampaignId' | 'setLastPollMessageId' | 'setPollMessagesReady'> {
     navigate: NavigateFunction;
     showToast: ShowToast;
     user: UserDataUser;
@@ -54,8 +54,6 @@ export function useMissionStart({
     setCurrentPlayer,
     setCurrentAccount,
     setPlayers,
-    setChatMessages,
-    setChatEnabled,
     setClicks,
     setConnectionStatus,
     setLobbyPageState,
@@ -114,7 +112,6 @@ export function useMissionStart({
                 setCurrentLobby(lobby);
                 setCurrentPlayer(player);
                 setConnectionStatus('connecting');
-                setChatEnabled(false);
                 setPlayers({ [player.id]: { ...player, isConnected: false } });
                 setScreen('game');
                 navigate(`${LOBBY_PATH_PREFIX}${lobby.id}`, { replace: true });
@@ -131,7 +128,7 @@ export function useMissionStart({
                 return false;
             }
         },
-        [lobbyClient, user, showToast, startInLobby, loadGameState, navigate, setChatEnabled, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setPlayers, setPollMessagesReady, setScreen]
+        [lobbyClient, user, showToast, startInLobby, loadGameState, navigate, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setPlayers, setPollMessagesReady, setScreen]
     );
 
     /**
@@ -174,7 +171,6 @@ export function useMissionStart({
                 setCurrentLobby(lobby);
                 setCurrentPlayer(player);
                 setConnectionStatus('connecting');
-                setChatEnabled(false);
                 setPlayers({ [player.id]: { ...player, isConnected: false } });
                 setScreen('game');
                 navigate(`${LOBBY_PATH_PREFIX}${lobby.id}`, { replace: true });
@@ -189,7 +185,7 @@ export function useMissionStart({
                 );
             }
         },
-        [lobbyClient, user, showToast, startInLobby, loadGameState, navigate, isAdmin, setChatEnabled, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setPlayers, setPollMessagesReady, setScreen],
+        [lobbyClient, user, showToast, startInLobby, loadGameState, navigate, isAdmin, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setPlayers, setPollMessagesReady, setScreen],
     );
 
     /**
@@ -320,9 +316,7 @@ export function useMissionStart({
                         setCurrentPlayer(null);
                         setCurrentAccount(null);
                         setPlayers({});
-                        setChatMessages([]);
                         setClicks({});
-                        setChatEnabled(false);
                         setConnectionStatus('disconnected');
                         setLobbyPageState('home');
                         setLobbyGameId(null);
@@ -386,7 +380,6 @@ export function useMissionStart({
                 setCurrentLobby(lobby);
                 setCurrentPlayer(player);
                 setConnectionStatus('connecting');
-                setChatEnabled(false);
                 setPlayers({ [player.id]: { ...player, isConnected: false } });
                 setScreen('game');
                 navigate(`${LOBBY_PATH_PREFIX}${lobby.id}`, { replace: true });
@@ -401,7 +394,7 @@ export function useMissionStart({
                 );
             }
         },
-        [lobbyClient, user, showToast, startInLobby, loadGameState, navigate, currentLobby, lobbyGameDataRef, setChatEnabled, setChatMessages, setClicks, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setLobbyGameData, setLobbyGameId, setLobbyGameType, setLobbyPageState, setPlayers, setPollMessagesReady, setScreen],
+        [lobbyClient, user, showToast, startInLobby, loadGameState, navigate, currentLobby, lobbyGameDataRef, setClicks, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setLobbyGameData, setLobbyGameId, setLobbyGameType, setLobbyPageState, setPlayers, setPollMessagesReady, setScreen],
     );
 
     return { handleCreateLobbyForMission, handleStartMissionForCharacter, handleStartQuestForCharacter };

@@ -4,8 +4,8 @@ import BattleUISlotLayout from '../../../../../components/battleUILayout/BattleU
 export interface CharacterSelectLayoutProps {
     /** Header slot content, forwarded from GameScreen via Game.tsx. */
     headerSlot?: React.ReactNode;
-    /** Right column slot content (chat), forwarded from GameScreen via Game.tsx. */
-    chatSlot?: React.ReactNode;
+    /** Right column slot content (lobby sidebar), forwarded from GameScreen via Game.tsx. */
+    sidebarSlot?: React.ReactNode;
     /** Left column slot content (player statuses). */
     leftColumn?: React.ReactNode;
     /** Bottom-left corner (loadout portrait). */
@@ -31,11 +31,11 @@ export interface CharacterSelectLayoutProps {
 
 /**
  * Character-select shell: same BattleUISlotLayout regions as pre/post-mission story
- * (header + left statuses + center body + right chat + optional bottom band).
+ * (header + left statuses + center body + right sidebar + optional bottom band).
  */
 export default function CharacterSelectLayout({
     headerSlot,
-    chatSlot,
+    sidebarSlot,
     leftColumn,
     bottomLeftCorner,
     bottomRow,
@@ -49,7 +49,7 @@ export default function CharacterSelectLayout({
         <BattleUISlotLayout
             header={headerSlot}
             leftColumn={leftColumn}
-            rightColumn={chatSlot}
+            rightColumn={sidebarSlot}
             bottomLeftCorner={bottomLeftCorner}
             bottomRow={bottomRow}
             bottomRightCorner={bottomRightCorner}

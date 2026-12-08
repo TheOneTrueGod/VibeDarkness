@@ -4,6 +4,7 @@ import { getAbilityTargets } from '../../abilities/Ability';
 import type { BattleOrder, ResolvedTarget, WaitingForOrders } from '../types';
 import type { BattleSession } from '../BattleSession';
 import { isAtFinalMovePause } from './finalMovePause';
+import { canSelectTile } from './canSelectTile';
 import type { InteractionTool, PlayerInteractionContext, PlayerInteractionUIState, IPlayerInteractionManager } from './InteractionTool';
 import { DefaultTool } from './tools/DefaultTool';
 import { AbilityTargetingTool } from './tools/AbilityTargetingTool';
@@ -53,6 +54,7 @@ const EMPTY_UI_STATE: PlayerInteractionUIState = {
     currentTargets: [],
     mouseWorld: { x: 0, y: 0 },
     previewOrderUnitId: null,
+    selectedTile: null,
 };
 
 export class PlayerInteractionManager implements IPlayerInteractionManager {
@@ -98,6 +100,9 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
     setContext(ctx: PlayerInteractionContext): void {
         this.ctx = ctx;
         this.defaultTool = new DefaultTool();
+        // An ITS rewind rebuilds the manager; keep the inspected tile the renderer still highlights.
+        const keptTile = ctx.renderer.getSelectedTile?.() ?? null;
+        this.uiState = { ...this.uiState, selectedTile: keptTile ? { ...keptTile } : null };
     }
 
     setCanUseOrderUi(value: boolean): void {
@@ -255,7 +260,47 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
             if (handled) return;
         }
         const dt = this.defaultTool as InteractionTool | null;
-        dt?.onCanvasClick?.(screenX, screenY, this.ctx, this);
+        if (dt?.onCanvasClick?.(screenX, screenY, this.ctx, this)) return;
+        this.selectTileAtScreen(screenX, screenY);
+    }
+
+    /**
+     * Left click with nothing else to do: select the clicked terrain tile for inspection (terrain
+     * details panel) and highlight it. Gated by {@link canSelectTile}: no selected ability, no aim
+     * pause, no Combo / missing-pick decision. Returns true when a tile was selected.
+     */
+    selectTileAtScreen(screenX: number, screenY: number): boolean {
+        const ctx = this.ctx;
+        if (!ctx) return false;
+        const { engine, camera } = ctx;
+        if (!engine.terrainManager) return false;
+        const its = ctx.session.interactiveTargeting;
+        const active = engine.state.orderMgr.getActiveOrderWaiterForPlayer(ctx.playerId);
+        const decisionUnitId = active?.unitId ?? its.unitId ?? null;
+        const allowed = canSelectTile(this.uiState, engine, {
+            atConditionalCancelDecision: isAtConditionalCancelDecision(engine, decisionUnitId, its),
+            atMissingPickDecision: this.isAtMissingPickPause(),
+        });
+        if (!allowed) return false;
+        const world = camera.screenToWorld(screenX, screenY);
+        const x = Math.max(0, Math.min(world.x, engine.getWorldWidth()));
+        const y = Math.max(0, Math.min(world.y, engine.getWorldHeight()));
+        const { col, row } = engine.terrainManager.grid.worldToGrid(x, y);
+        const prev = this.uiState.selectedTile;
+        if (prev && prev.col === col && prev.row === row) return true;
+        this.setSelectedTile({ col, row });
+        return true;
+    }
+
+    /** Clear the inspected tile (Escape with nothing else to cancel). */
+    clearSelectedTile(): void {
+        if (this.uiState.selectedTile) this.setSelectedTile(null);
+    }
+
+    private setSelectedTile(tile: { col: number; row: number } | null): void {
+        this.uiState = { ...this.uiState, selectedTile: tile };
+        this.ctx?.renderer.setSelectedTile?.(tile);
+        this.emitChange();
     }
 
     onCanvasRightClick(
@@ -360,6 +405,8 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
                     );
                 }
                 this.emitChange();
+            } else if (this.uiState.selectedTile) {
+                this.clearSelectedTile();
             }
             return;
         }

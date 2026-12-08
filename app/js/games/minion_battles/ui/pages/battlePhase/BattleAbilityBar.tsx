@@ -22,7 +22,6 @@ import { comboChainAfter } from '../../../abilities/comboCancel/comboFollowUpSta
 import { getCurrentCastAbilityId } from '../../components/battleUiSlots/abilityHandCardFlags';
 import CornerSlotPlayerStats from '../../components/battleUiSlots/CornerSlotPlayerStats';
 import RowSlotAbilities from '../../components/battleUiSlots/RowSlotAbilities';
-import CornerSlotMiscControls from '../../components/battleUiSlots/CornerSlotMiscControls';
 import type { HudEffectCanvasHandle } from '../../components/HudEffectCanvas';
 import type { TurnIndicatorEndComboAction, TurnIndicatorPassAction, TurnIndicatorSideControls } from '../../components/TurnIndicator';
 import type { BattleNoticeActions } from '../../components/battleNotices';
@@ -45,7 +44,6 @@ interface BattleAbilityBarProps {
     nonconfirmedOrder: BattleOrder | null;
     abilityModeByAbilityId: Record<string, string>;
     handleSetAbilityMode: (abilityId: string, mode: string) => void;
-    setIsWaitHovered: (hovered: boolean) => void;
     setHoveredAbility: (ability: AbilityStatic | null) => void;
     /**
      * Renders the turn indicator plaque (and ITS playahead controls), pinned to the top of the
@@ -57,10 +55,9 @@ interface BattleAbilityBarProps {
 interface BattleAbilityBarSlots {
     bottomLeftCorner: React.ReactNode;
     bottomRow: React.ReactNode;
-    bottomRightCorner: React.ReactNode;
 }
 
-/** Computes the bottom-band slot content (player stats / ability hand / wait + round tracker). */
+/** Computes the bottom-band slot content (player stats / ability hand). */
 export function useBattleAbilityBarSlots({
     sessionRef,
     hudEffectCanvasRef,
@@ -77,14 +74,13 @@ export function useBattleAbilityBarSlots({
     nonconfirmedOrder,
     abilityModeByAbilityId,
     handleSetAbilityMode,
-    setIsWaitHovered,
     setHoveredAbility,
     renderTurnIndicator,
 }: BattleAbilityBarProps): BattleAbilityBarSlots {
     const autoEndTurn = useAutoEndTurn();
 
     if (!engine) {
-        return { bottomLeftCorner: null, bottomRow: null, bottomRightCorner: null };
+        return { bottomLeftCorner: null, bottomRow: null };
     }
 
     const its = sessionRef.current?.interactiveTargeting;
@@ -269,27 +265,6 @@ export function useBattleAbilityBarSlots({
                 currentCastAbilityId={currentCastAbilityId}
                 isReactionPause={isReactionPause}
                 comboPauseChainIds={atComboPause && pausedAbility ? comboChainAfter(pausedAbility) : null}
-            />
-        ),
-        bottomRightCorner: (
-            <CornerSlotMiscControls
-                playerUnit={playerUnit}
-                isMyTurn={passEnabled}
-                waitDisabledReason={waitDisabledReason}
-                roundNumber={roundNumber}
-                roundProgress={roundProgress}
-                isPaused={isPaused}
-                onWait={onWait}
-                hasNonconfirmedOrder={!autoEndTurn && !!nonconfirmedOrder}
-                onWaitHoverChange={setIsWaitHovered}
-                conditionalCancelContext={conditionalCancelContext}
-                waitAbilityMode={
-                    abilityModeByAbilityId.wait
-                    ?? undefined
-                }
-                onSetWaitAbilityMode={
-                    atMissingPickDecision ? undefined : (mode) => handleSetAbilityMode('wait', mode)
-                }
             />
         ),
     };

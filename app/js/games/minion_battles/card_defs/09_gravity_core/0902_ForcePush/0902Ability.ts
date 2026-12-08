@@ -381,12 +381,16 @@ function onFlingUnitHit(contact: HoverFlightUnitContact, engine: HoverFlightEngi
     if (!source) return;
     const round = engine.roundNumber ?? 1;
     if (!contact.mover.hasIFrames(engine.gameTime)) {
-        contact.mover.takeDamage(FORCE_PUSH_FLUNG_HIT_DAMAGE, source.unitId, engine.eventBus);
+        contact.mover.takeDamage(FORCE_PUSH_FLUNG_HIT_DAMAGE, source.unitId, engine.eventBus, {
+            source: { kind: 'ability', abilityId: source.abilityId },
+        });
     }
     spawnClash(engine, contact.impact.x, contact.impact.y);
     if (contact.response === 'pass' && areEnemies(contact.mover.hoverFlight?.casterTeamId ?? 'player', contact.other.teamId)) {
         if (!contact.other.hasIFrames(engine.gameTime)) {
-            contact.other.takeDamage(FORCE_PUSH_ENEMY_DAMAGE, source.unitId, engine.eventBus);
+            contact.other.takeDamage(FORCE_PUSH_ENEMY_DAMAGE, source.unitId, engine.eventBus, {
+                source: { kind: 'ability', abilityId: source.abilityId },
+            });
         }
         applyDirectionalKnockback(
             contact.other,
@@ -405,7 +409,9 @@ function onFlingWall(contact: HoverFlightWallContact, engine: HoverFlightEngine)
     if (!source) return;
     const round = engine.roundNumber ?? 1;
     if (!contact.mover.hasIFrames(engine.gameTime)) {
-        contact.mover.takeDamage(FORCE_PUSH_WALL_UNIT_DAMAGE, source.unitId, engine.eventBus);
+        contact.mover.takeDamage(FORCE_PUSH_WALL_UNIT_DAMAGE, source.unitId, engine.eventBus, {
+            source: { kind: 'ability', abilityId: source.abilityId },
+        });
     }
     if (contact.kind === 'terrain') {
         engine.addEffect?.(new Effect({

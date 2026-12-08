@@ -1,6 +1,5 @@
 import { useEffect, useState, type MutableRefObject, type RefObject } from 'react';
 import type { PlayerState } from '../../../../../types';
-import type { MessageEntry } from '../../../../../components/Chat';
 import type { MinionBattlesApi } from '../../../api/minionBattlesApi';
 
 import { BattleSession, type BattleSessionEvent } from '../../../game/BattleSession';
@@ -37,7 +36,6 @@ interface UseBattleSessionLifecycleParams {
     onActiveDarknessUpgradeNodeIds?: (nodeIds: string[]) => void;
     onVictory?: (missionResult: string, hungerLoss?: number, snapshot?: VictorySnapshot) => void;
     onDefeat?: () => void;
-    onEmittedChatMessage?: (entry: MessageEntry) => void;
     sessionRef: RefObject<BattleSession | null>;
     netRef: RefObject<BattleNet | null>;
     wireNetEvents: (net: BattleNet, session: BattleSession) => BattleNetSyncWireResult;
@@ -66,7 +64,6 @@ export function useBattleSessionLifecycle({
     onActiveDarknessUpgradeNodeIds,
     onVictory,
     onDefeat,
-    onEmittedChatMessage,
     sessionRef,
     netRef,
     wireNetEvents,
@@ -89,7 +86,6 @@ export function useBattleSessionLifecycle({
             isHost,
             onVictory,
             onDefeat,
-            onEmittedChatMessage,
         });
         sessionRef.current = session;
 

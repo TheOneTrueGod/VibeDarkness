@@ -310,6 +310,8 @@ Do not conflate these — they have different sources of truth, different persis
 
 **Subscribers:** `GameEngine.registerCoreEventListeners()` wires engine-level reactions (e.g. `unit_died`, `round_end`). `Resource` subclasses (`Mana`, `Rage`) subscribe/unsubscribe for gain-on-event behavior. `GameRenderer` subscribes to `damage_taken` for hit-flash visuals.
 
+**Damage source (`DamageSource`):** `DamageApplyOptions.source` (`{ kind: 'ability' | 'buff' | 'terrain' | 'hazard' | 'other'; abilityId?; buffType?; terrainEffectType? }`) says what dealt a hit, and `damage_taken.source` carries it for observers such as the combat log. Gameplay never reads it. Attacks get it for free: `dealAttackDamage` tags the hit with `AttackBlockedInfo.abilityId` (set by `tryDamageOrBlock` and by projectiles from `sourceAbilityId`) unless the caller passes its own `source`. Direct `takeDamage` calls pass one themselves (bleed → `buff`, Lifted / Gravity Locus / hover-flight impacts → the originating `ability`, standing-damage and thorns → `terrain` with the effect type, drowning and darkness corruption → `hazard`). It survives the frozen-hit queue (`PendingFrozenHit.source`, serialized with the hit) and damage-link redirects (`DamageRedirectedEvent.source`).
+
 The bus is passed into managers and `Unit.fromJSON` during deserialization. Listeners are cleared and re-registered on `fromJSON` / teardown.
 
 ### Camera and view state

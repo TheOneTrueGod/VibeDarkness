@@ -163,9 +163,9 @@ export interface CampaignState {
     unlockedItemIds?: string[];
 }
 
-/** Info pushed from a game component into the chat sidebar. */
+/** Info pushed from a game component into the lobby sidebar. */
 export interface GameSidebarInfo {
-    /** Battle objectives (Minion Battles); shown as a todo-style list above chat. */
+    /** Battle objectives (Minion Battles); shown as a todo-style list in the sidebar. */
     objectives: { id: string; label: string; completed: boolean }[];
 }
 
@@ -179,7 +179,6 @@ export interface GameStatePayload {
     game?: Record<string, unknown>;
     players: Record<string, PlayerState>;
     clicks: Record<string, { playerId: string; playerName: string; color: string; x: number; y: number }>;
-    chatHistory: unknown[];
 }
 
 export interface PollMessagePayload {
@@ -260,11 +259,3 @@ export interface BattleOrderRecord {
     basisFingerprint?: string;
 }
 
-/** Chat message payload used when adding a message from poll (matches ChatManager.addMessage) */
-export interface ChatMessageData {
-    playerId?: string;
-    playerName?: string;
-    playerColor?: string;
-    message?: string;
-    timestamp?: number;
-}

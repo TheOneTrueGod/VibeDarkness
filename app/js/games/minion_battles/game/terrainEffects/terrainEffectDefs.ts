@@ -164,6 +164,13 @@ export const ROCK_AND_WATER_TERRAIN: readonly TerrainType[] = [
 export interface TerrainEffectDef {
     effectType: string;
     layer: 'ground' | 'air';
+    /** Player-facing name (Terrain Details panel, tooltips). */
+    displayName: string;
+    /**
+     * Player-facing text that replaces the generated description (`describeTerrainEffect` in
+     * `terrain/terrainDescription.ts`). Omit to describe the effect from its def and params.
+     */
+    description?: string;
     /** When true, terrain clearing (scour / gust / blast) never removes this effect. */
     clearResistant?: boolean;
     /** Present on thorn-style hazards (enter / land damage, optionally consumed). */
@@ -183,6 +190,7 @@ export interface TerrainEffectDef {
 export const TERRAIN_EFFECT_DEFS: Readonly<Record<string, TerrainEffectDef>> = {
     [BRAMBLE_SLOW_EFFECT_TYPE]: {
         effectType: BRAMBLE_SLOW_EFFECT_TYPE,
+        displayName: 'Brambles',
         layer: 'ground',
         thorns: {
             hurts: { only: ['dark_creature'] },
@@ -194,6 +202,7 @@ export const TERRAIN_EFFECT_DEFS: Readonly<Record<string, TerrainEffectDef>> = {
     },
     [DARK_THORN_EFFECT_TYPE]: {
         effectType: DARK_THORN_EFFECT_TYPE,
+        displayName: 'Dark Thorns',
         layer: 'ground',
         thorns: {
             hurts: { except: ['dark_creature'] },
@@ -205,6 +214,7 @@ export const TERRAIN_EFFECT_DEFS: Readonly<Record<string, TerrainEffectDef>> = {
     },
     [GARDEN_THORN_EFFECT_TYPE]: {
         effectType: GARDEN_THORN_EFFECT_TYPE,
+        displayName: 'Garden Thorns',
         layer: 'ground',
         thorns: {
             hurts: { except: ['nature'] },
@@ -216,6 +226,7 @@ export const TERRAIN_EFFECT_DEFS: Readonly<Record<string, TerrainEffectDef>> = {
     },
     [MIASMA_EFFECT_TYPE]: {
         effectType: MIASMA_EFFECT_TYPE,
+        displayName: 'Miasma',
         layer: 'air',
         standingTimeSlow: {
             affects: 'enemiesOfOwner',
@@ -227,6 +238,7 @@ export const TERRAIN_EFFECT_DEFS: Readonly<Record<string, TerrainEffectDef>> = {
     },
     [FROZEN_FIELD_EFFECT_TYPE]: {
         effectType: FROZEN_FIELD_EFFECT_TYPE,
+        displayName: 'Frozen Field',
         layer: 'ground',
         standingDamage: {
             hurts: 'enemiesOfOwner',

@@ -5,7 +5,7 @@ import type { GameComponentProps } from '../../components/GameScreen';
 import type { QuestLobbyFields } from './storylines';
 import type { RecordMissionResultFn } from './phaseHandlers/types';
 
-export interface MinionBattlesGameProps extends Pick<GameComponentProps, 'minionBattlesApi' | 'onBattleNetResyncingChange' | 'headerSlot' | 'chatSlot' | 'centerOverlay'> {
+export interface MinionBattlesGameProps extends Pick<GameComponentProps, 'minionBattlesApi' | 'onBattleNetResyncingChange' | 'headerSlot' | 'sidebarSlot' | 'centerOverlay'> {
     lobbyClient: LobbyClient;
     lobbyId: string;
     gameId: string;
@@ -37,8 +37,6 @@ export interface MinionBattlesGameProps extends Pick<GameComponentProps, 'minion
         previousCharacterSelections: Record<string, string>,
         questLobby?: QuestLobbyFields | null,
     ) => Promise<boolean>;
-    /** Called when host sends an emitted message (e.g. NPC chat) so the UI can show it immediately. */
-    onEmittedChatMessage?: (entry: import('../../components/Chat').MessageEntry) => void;
     /** Called when the game is about to switch from pre-battle story into battle. */
     onBattleStartStatusChange?: (starting: boolean) => void;
     /** Client-only: join the next lobby that the host created after a victory. */

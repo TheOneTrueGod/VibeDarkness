@@ -157,7 +157,10 @@ export function resolveNodeDeath(unit: Unit, ctx: UnitComponentContext, killerUn
     if (severance && !state.dismissed && root.isAlive()) {
         const scale = severance.scaleWithEnemyHealth ? getEnemyHealthMultiplier(ctx.engine.enemyScalingPlayerCount) : 1;
         const amount = Math.max(0, Math.round(severance.damage * scale));
-        if (amount > 0) root.takeDamage(amount, killerUnitId ?? unit.id, ctx.eventBus, { ignoreTargetModifiers: true });
+        if (amount > 0) root.takeDamage(amount, killerUnitId ?? unit.id, ctx.eventBus, {
+            ignoreTargetModifiers: true,
+            source: { kind: 'buff', buffType: 'nodeTree' },
+        });
     }
 
     // Regrowth: the root's last node was killed, so it opens (after Severance, so a hit that sends it into a retreat

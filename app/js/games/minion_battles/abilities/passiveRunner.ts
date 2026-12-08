@@ -45,7 +45,7 @@ function matchesFilter(target: Unit, filter: PassiveTargetFilter, caster: Unit):
     return true;
 }
 
-function applyEffects(caster: Unit, effects: PassiveEffect[], engine: EngineContext): void {
+function applyEffects(caster: Unit, abilityId: string, effects: PassiveEffect[], engine: EngineContext): void {
     for (const effect of effects) {
         if (effect.type === 'aoe_damage') {
             let hitSomething = false;
@@ -59,7 +59,9 @@ function applyEffects(caster: Unit, effects: PassiveEffect[], engine: EngineCont
                 }
                 // Only used for the hitSomething > 0 check below; hp-damage-only is sufficient,
                 // no need for the shield/armour breakdown.
-                const dealt = target.takeDamage(effect.damage, caster.id, engine.eventBus);
+                const dealt = target.takeDamage(effect.damage, caster.id, engine.eventBus, {
+                    source: { kind: 'ability', abilityId },
+                });
                 if (dealt > 0) hitSomething = true;
             }
             if (hitSomething && effect.pulseRadius !== undefined) {
@@ -285,7 +287,7 @@ function consumePassiveFire(unit: Unit, abilityId: string, passive: PassiveDef, 
 function processPassive(unit: Unit, abilityId: string, passive: PassiveDef, dt: number, engine: EngineContext): void {
     if (!shouldFire(passive.trigger, engine.gameTime, dt)) return;
     if (!consumePassiveFire(unit, abilityId, passive, engine.roundNumber)) return;
-    applyEffects(unit, passive.effects, engine);
+    applyEffects(unit, abilityId, passive.effects, engine);
 }
 
 export function processUnitPassives(unit: Unit, dt: number, engine: EngineContext): void {
@@ -304,6 +306,6 @@ export function processUnitPassiveEvent(unit: Unit, eventType: PassiveEventTrigg
         const passive = getAbility(abilityId)?.passive;
         if (passive?.trigger.type !== eventType) continue;
         if (!consumePassiveFire(unit, abilityId, passive, engine.roundNumber)) continue;
-        applyEffects(unit, passive.effects, engine);
+        applyEffects(unit, abilityId, passive.effects, engine);
     }
 }

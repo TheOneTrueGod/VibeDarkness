@@ -17,7 +17,7 @@ export interface ObjectivesPopoverProps {
     onStart: () => void;
     /** Fired once per phase entry when the card's flight/fade transition ends (docking, expanding). */
     onPhaseAnimationEnd?: (phase: ObjectivesPopoverPhase) => void;
-    /** Used as the fly target when the `objectives` HUD anchor is not mounted (e.g. chat column closed). */
+    /** Used as the fly target when the `objectives` HUD anchor is not mounted (e.g. sidebar column hidden). */
     fallbackAnchorRect: RectLike | null;
 }
 

@@ -1049,6 +1049,11 @@ export interface AttackBlockedInfo {
     /** World position of the attack source (projectile position or attacker position). Used for retaliation direction. */
     attackSourceX?: number;
     attackSourceY?: number;
+    /**
+     * Id of the attacking ability. `dealAttackDamage` tags the hit's `damage_taken` with it
+     * (`source: { kind: 'ability', abilityId }`) unless the caller passes its own `source`.
+     */
+    abilityId?: string;
 }
 
 /**

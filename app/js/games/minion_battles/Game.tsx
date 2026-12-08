@@ -72,13 +72,12 @@ export default function MinionBattlesGame({
     onLeave,
     onContinue,
     onTryAgain,
-    onEmittedChatMessage,
     onBattleStartStatusChange,
     onBattleNetResyncingChange,
     onJoinNextLobby,
     onRetryMission,
     headerSlot,
-    chatSlot,
+    sidebarSlot,
     centerOverlay,
 }: MinionBattlesGameProps) {
     const gameSync = useGameSyncOptional();
@@ -450,7 +449,7 @@ export default function MinionBattlesGame({
                     onPhaseChange={handlePhaseChange}
                     lobbyId={lobbyId}
                     headerSlot={headerSlot}
-                    chatSlot={chatSlot}
+                    sidebarSlot={sidebarSlot}
                     centerOverlay={centerOverlay}
                 />
             )}
@@ -464,7 +463,7 @@ export default function MinionBattlesGame({
                     characterSelections={effective.characterSelections as Record<string, string>}
                     postMissionStory={postMissionStory}
                     headerSlot={headerSlot}
-                    chatSlot={chatSlot}
+                    sidebarSlot={sidebarSlot}
                     centerOverlay={centerOverlay}
                     playerEquipmentByPlayer={
                         (lastGameStateFromServer ?? raw).playerEquipmentByPlayer as
@@ -530,7 +529,7 @@ export default function MinionBattlesGame({
                     onPhaseChange={handlePhaseChange}
                     onBattleStartStatusChange={onBattleStartStatusChange}
                     headerSlot={headerSlot}
-                    chatSlot={chatSlot}
+                    sidebarSlot={sidebarSlot}
                     centerOverlay={centerOverlay}
                 />
             )}
@@ -547,10 +546,9 @@ export default function MinionBattlesGame({
                     onSidebarInfoChange={onSidebarInfoChange}
                     onLoadDarknessUpgrades={onLoadDarknessUpgrades}
                     onActiveDarknessUpgradeNodeIds={handleActiveDarknessUpgradeNodeIds}
-                    onEmittedChatMessage={onEmittedChatMessage}
                     onBattleNetResyncingChange={onBattleNetResyncingChange}
                     headerSlot={headerSlot}
-                    chatSlot={chatSlot}
+                    sidebarSlot={sidebarSlot}
                     centerOverlay={centerOverlay}
                     onVictory={(missionResult, hungerLoss = 0, snapshot) =>
                         handleBattleVictory(victoryCtx, missionResult, hungerLoss, snapshot)

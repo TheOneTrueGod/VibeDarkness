@@ -22,7 +22,7 @@ export function applyDamageLinks(
     hpLoss: number,
     sourceUnitId: string | null,
     eventBus: EventBus,
-    opts?: Pick<DamageApplyOptions, 'visualKind' | 'injuryRatio'>,
+    opts?: Pick<DamageApplyOptions, 'visualKind' | 'injuryRatio' | 'source'>,
 ): number {
     if (hpLoss <= 0) return hpLoss;
     let kept = hpLoss;
@@ -41,6 +41,7 @@ export function applyDamageLinks(
             handled: false,
             ...(opts?.visualKind !== undefined ? { visualKind: opts.visualKind } : {}),
             ...(opts?.injuryRatio !== undefined ? { injuryRatio: opts.injuryRatio } : {}),
+            ...(opts?.source !== undefined ? { source: opts.source } : {}),
         };
         eventBus.emit('damage_redirected', event);
         if (event.handled) kept -= redirected;
@@ -78,6 +79,7 @@ export function registerDamageLinkListeners(ctx: DamageLinkListenerContext): voi
         linked.takeDamage(event.amount, event.sourceUnitId, ctx.eventBus, {
             ...(event.visualKind !== undefined ? { visualKind: event.visualKind } : {}),
             ...(event.injuryRatio !== undefined ? { injuryRatio: event.injuryRatio } : {}),
+            ...(event.source !== undefined ? { source: event.source } : {}),
             shieldShare: event.shieldShare,
             skipDamageLinks: true,
         });

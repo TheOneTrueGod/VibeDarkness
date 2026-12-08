@@ -80,7 +80,9 @@ export const SneakyPunchAbility = defineMeleeStrike({
         const isVulnerable = unit.hasBuff(STUNNED_BUFF_TYPE) || unit.hasBuff(BLEED_BUFF_TYPE) || unit.hasBuff(EXPOSED_BUFF_TYPE);
         if (isVulnerable) {
             // Flat bonus damage; return value unused, so no need for the shield/armour breakdown.
-            unit.takeDamage(BONUS_DAMAGE, ctx.caster.id, ctx.engine.eventBus);
+            unit.takeDamage(BONUS_DAMAGE, ctx.caster.id, ctx.engine.eventBus, {
+                source: { kind: 'ability', abilityId: CARD_ID },
+            });
             // Same-tick strike. Replaces the hitstop and hitstun the melee contact just applied.
             const impact = resolveHitImpactSeconds(getAbility(ctx.abilityId));
             const roundNumber = ctx.engine.roundNumber ?? 1;

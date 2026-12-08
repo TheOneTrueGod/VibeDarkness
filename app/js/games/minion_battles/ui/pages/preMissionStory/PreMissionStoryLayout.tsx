@@ -11,8 +11,8 @@ interface PreMissionStoryLayoutProps {
     contentJustify?: 'end' | 'center';
     /** Header slot content, forwarded from GameScreen via Game.tsx. */
     headerSlot?: React.ReactNode;
-    /** Right column slot content (chat), forwarded from GameScreen via Game.tsx. */
-    chatSlot?: React.ReactNode;
+    /** Right column slot content (lobby sidebar), forwarded from GameScreen via Game.tsx. */
+    sidebarSlot?: React.ReactNode;
     /** Left column slot content (player statuses). */
     leftColumn?: React.ReactNode;
     /** Bottom-left corner slot content (e.g. dialogue speaker portrait). */
@@ -40,7 +40,7 @@ export default function PreMissionStoryLayout({
     bgOpacity,
     contentJustify = 'center',
     headerSlot,
-    chatSlot,
+    sidebarSlot,
     leftColumn,
     bottomLeftCorner,
     bottomLeftCornerPadded,
@@ -57,7 +57,7 @@ export default function PreMissionStoryLayout({
         <BattleUISlotLayout
             header={headerSlot}
             leftColumn={leftColumn}
-            rightColumn={chatSlot}
+            rightColumn={sidebarSlot}
             bottomLeftCorner={bottomLeftCorner}
             bottomLeftCornerPadded={bottomLeftCornerPadded}
             bottomRightCorner={bottomRightCorner}

@@ -159,8 +159,8 @@ interface PostMissionStoryPhaseProps {
     onComplete: (rewards: MissionRewards) => void;
     /** Header slot content, forwarded from GameScreen via Game.tsx. */
     headerSlot?: React.ReactNode;
-    /** Right column slot content (chat), forwarded from GameScreen via Game.tsx. */
-    chatSlot?: React.ReactNode;
+    /** Right column slot content (lobby sidebar), forwarded from GameScreen via Game.tsx. */
+    sidebarSlot?: React.ReactNode;
     /** Loading/resync overlay, forwarded from GameScreen via Game.tsx. */
     centerOverlay?: React.ReactNode;
 }
@@ -184,7 +184,7 @@ export default function PostMissionStoryPhase({
     locationCardModifications,
     onComplete,
     headerSlot,
-    chatSlot,
+    sidebarSlot,
     centerOverlay,
 }: PostMissionStoryPhaseProps) {
     const [nav, setNav] = useState<StoryNav>(INITIAL_STORY_NAV);
@@ -703,7 +703,7 @@ export default function PostMissionStoryPhase({
             backgroundFit={phraseBackground?.fit}
             bgOpacity={bgOpacity}
             headerSlot={headerSlot}
-            chatSlot={chatSlot}
+            sidebarSlot={sidebarSlot}
             centerOverlay={centerOverlay}
             leftColumn={
                 <ColumnSlotPlayerStatuses

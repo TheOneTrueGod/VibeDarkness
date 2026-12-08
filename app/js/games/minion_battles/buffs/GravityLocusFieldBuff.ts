@@ -321,7 +321,9 @@ export class GravityLocusFieldBuff extends Buff {
             hit.push(target);
 
             if (damage > 0) {
-                target.takeDamage(damage, caster.id, engine.eventBus);
+                target.takeDamage(damage, caster.id, engine.eventBus, {
+                    source: { kind: 'ability', abilityId: GRAVITY_LOCUS_ABILITY_ID },
+                });
                 if (!target.isAlive()) continue;
             }
 
@@ -400,7 +402,9 @@ export class GravityLocusFieldBuff extends Buff {
 
             // Flat explosion damage; return value unused, so no need for the shield/armour breakdown.
             // `ctx.gameTime` is world time. The caster is the striking unit; each enemy is a victim.
-            target.takeDamage(this.repulse.explosionDamage, unit.id, ctx.eventBus);
+            target.takeDamage(this.repulse.explosionDamage, unit.id, ctx.eventBus, {
+                source: { kind: 'ability', abilityId: GRAVITY_LOCUS_ABILITY_ID },
+            });
             applyImpact(target);
             tryApplyKnockbackByTier(
                 target,

@@ -1,12 +1,10 @@
 /**
  * Game screen - shown when inside a lobby
  */
-import React, { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from 'react';
-import Chat from './Chat';
+import React, { useState, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import CiStatusPill from './CiStatusPill';
 import LobbyIdBadge from './LobbyIdBadge';
 import MissionIdBadge, { selectedMissionIdFromGameData } from './MissionIdBadge';
-import type { MessageEntry } from './Chat';
 import PlayerList from './PlayerList';
 import GameCanvas from './GameCanvas';
 import type { ClickData } from './GameCanvas';
@@ -30,7 +28,7 @@ import { MinionBattlesApi } from '../games/minion_battles/api/minionBattlesApi';
 import { useWebRtcMeshOptional } from '../contexts/WebRtcMeshContext';
 import { campaignCharacterIdFromSelection } from '../games/minion_battles/state';
 import HeaderSlotLobbyInfo from './battleUILayout/HeaderSlotLobbyInfo';
-import ColumnSlotChat from './battleUILayout/ColumnSlotChat';
+import ColumnSlotLobbySidebar from './battleUILayout/ColumnSlotLobbySidebar';
 import { TestIds } from '../testing/testIds';
 
 const MOBILE_BREAKPOINT = 768;
@@ -100,8 +98,6 @@ export interface GameComponentProps {
     onJoinNextLobby?: (nextLobbyId: string) => Promise<void>;
     /** Retry after a defeat: claims (or joins) the party's shared retry lobby. Returns true on success. */
     onRetryMission?: () => Promise<boolean>;
-    /** Called when host sends an emitted message (e.g. NPC chat) so the UI can show it immediately. */
-    onEmittedChatMessage?: (entry: MessageEntry) => void;
     /** Called when the game is about to enter battle so the lobby UI can switch immediately. */
     onBattleStartStatusChange?: (starting: boolean) => void;
     /** BattleNet desync recovery fullscreen overlay (distinct from GameSyncContext lobby poll). */
@@ -110,8 +106,8 @@ export interface GameComponentProps {
     currentCampaignId?: string | null;
     /** Header slot content (player/CI/lobby info), built by GameScreen. Only used by games that render BattleUISlotLayout. */
     headerSlot?: React.ReactNode;
-    /** Right column slot content (chat), built by GameScreen. Only used by games that render BattleUISlotLayout. */
-    chatSlot?: React.ReactNode;
+    /** Right column slot content (lobby sidebar: buttons, objectives), built by GameScreen. Only used by games that render BattleUISlotLayout. */
+    sidebarSlot?: React.ReactNode;
     /** Loading/resync overlay, built by GameScreen; rendered absolutely within the game's own center slot. */
     centerOverlay?: React.ReactNode;
 }
@@ -122,15 +118,12 @@ interface GameScreenProps {
     player: PlayerState;
     account: AccountState | null;
     players: Record<string, PlayerState>;
-    chatMessages: MessageEntry[];
-    chatEnabled: boolean;
     clicks: Record<string, ClickData>;
     lobbyPageState: 'home' | 'in_game';
     lobbyGameType: string | null;
     lobbyGameId: string | null;
     lobbyGameData: Record<string, unknown> | null;
     currentCampaignId?: string | null;
-    onSendChat: (message: string) => void;
     onCanvasClick: (x: number, y: number) => void;
     /** Leave the lobby; a campaign character id returns to that character's page. */
     onLeave: (characterId?: string) => void;
@@ -167,8 +160,6 @@ interface GameScreenProps {
     onJoinNextLobby?: (nextLobbyId: string) => Promise<void>;
     /** Retry after a defeat: claims (or joins) the party's shared retry lobby. Returns true on success. */
     onRetryMission?: () => Promise<boolean>;
-    /** Called when the game sends an emitted message (e.g. NPC chat) so the UI can show it immediately. */
-    onEmittedChatMessage?: (entry: MessageEntry) => void;
     /** Sends a WebRTC ping event to other players. */
     onPing?: () => void;
     /** Player IDs whose cards should currently flash (e.g. WebRTC ping highlight). */
@@ -180,15 +171,12 @@ export default function GameScreen({
     lobby,
     player,
     players,
-    chatMessages,
-    chatEnabled,
     clicks,
     lobbyPageState,
     lobbyGameType,
     lobbyGameId,
     lobbyGameData,
     currentCampaignId = null,
-    onSendChat,
     onCanvasClick,
     onLeave,
     onContinue,
@@ -199,7 +187,6 @@ export default function GameScreen({
     onTryAgain,
     onJoinNextLobby,
     onRetryMission,
-    onEmittedChatMessage,
     onPing,
     flashingPlayerIds,
 }: GameScreenProps) {
@@ -315,20 +302,6 @@ export default function GameScreen({
 
     const isHost = player.isHost ?? false;
     const isMobileOrTablet = useIsMobileOrTablet();
-    const [chatPanelOpen, setChatPanelOpen] = useState(false);
-    const [lastSeenMessageCount, setLastSeenMessageCount] = useState(0);
-
-    const unreadCount = isMobileOrTablet && !chatPanelOpen
-        ? Math.max(0, chatMessages.length - lastSeenMessageCount)
-        : 0;
-
-    const openChat = useCallback(() => {
-        setChatPanelOpen(true);
-        setLastSeenMessageCount(chatMessages.length);
-    }, [chatMessages.length]);
-
-    const closeChat = useCallback(() => setChatPanelOpen(false), []);
-
     const handleAdminRestartBattle = useCallback(async () => {
         if (!effectiveLobbyGameId || adminRestartLoading) return;
         setAdminRestartLoading(true);
@@ -351,21 +324,7 @@ export default function GameScreen({
         showToast,
     ]);
 
-    useEffect(() => {
-        if (chatPanelOpen) {
-            setLastSeenMessageCount(chatMessages.length);
-        }
-    }, [chatPanelOpen, chatMessages.length]);
-
-    const wasMobileOrTablet = useRef(isMobileOrTablet);
-    useEffect(() => {
-        if (isMobileOrTablet && !wasMobileOrTablet.current) {
-            setChatPanelOpen(false);
-        }
-        wasMobileOrTablet.current = isMobileOrTablet;
-    }, [isMobileOrTablet]);
-
-    const chatTopContent = useMemo(() => {
+    const sidebarTopContent = useMemo(() => {
         const showSyncDebugCard =
             alwaysShowSyncStatus && inBattle && effectiveLobbyGameType === 'minion_battles';
         if (!gameSidebarInfo && !showSyncDebugCard) return null;
@@ -390,7 +349,7 @@ export default function GameScreen({
         );
     }, [gameSidebarInfo, alwaysShowSyncStatus, inBattle, effectiveLobbyGameType]);
 
-    const chatHeaderLeaveButton = useMemo(
+    const sidebarButtons = useMemo(
         () => (
             <div className="flex items-center gap-2">
                 {showBattleReplay ? (
@@ -463,7 +422,7 @@ export default function GameScreen({
             (effectiveLobbyGameData?.gamePhase ?? effectiveLobbyGameData?.game_phase) === 'battle');
 
     /** Desktop Minion Battles character select / battle / pre/post-mission story: shared BattleUISlotLayout shell
-     *  (header/chat built here and handed down as props; the rest of the screen is owned by the game component). */
+     *  (header/sidebar built here and handed down as props; the rest of the screen is owned by the game component). */
     const usesUnifiedSlotLayout =
         !isMobileOrTablet &&
         effectiveLobbyPageState === 'in_game' &&
@@ -490,36 +449,16 @@ export default function GameScreen({
                     </div>
                 </div>
                 <div className="flex-1 flex justify-end items-center gap-2 sm:gap-3 min-w-0">
-                    {isMobileOrTablet && (
-                        <button
-                            type="button"
-                            onClick={openChat}
-                            className="relative p-2 rounded bg-surface-light hover:bg-surface-light/80 transition-colors shrink-0"
-                            aria-label="Open chat"
-                        >
-                            <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                            </svg>
-                            {unreadCount > 0 && (
-                                <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1.5 text-xs font-bold text-white">
-                                    {unreadCount > 99 ? '99+' : unreadCount}
-                                </span>
-                            )}
-                        </button>
-                    )}
                 </div>
             </div>
         ),
         [
             isAdmin,
             isHost,
-            isMobileOrTablet,
             lobby.id,
             lobby.name,
-            openChat,
             player.name,
             selectedMissionId,
-            unreadCount,
         ],
     );
 
@@ -580,7 +519,6 @@ export default function GameScreen({
                                     onTryAgain={onTryAgain}
                                     onJoinNextLobby={onJoinNextLobby}
                                     onRetryMission={onRetryMission}
-                                    onEmittedChatMessage={onEmittedChatMessage}
                                     onBattleStartStatusChange={setBattlePlayerListHidden}
                                     onBattleNetResyncingChange={setBattleNetResyncing}
                                     currentCampaignId={currentCampaignId}
@@ -645,7 +583,6 @@ export default function GameScreen({
             lobby.id,
             lobbyClient,
             minionBattlesApi,
-            onEmittedChatMessage,
             onJoinNextLobby,
             onRetryMission,
             onLeave,
@@ -683,24 +620,8 @@ export default function GameScreen({
             />
         ) : null;
 
-    const chatPanel = (
-        <Chat
-            messages={chatMessages}
-            enabled={chatEnabled}
-            onSend={onSendChat}
-            topContent={chatTopContent}
-            headerRightContent={chatHeaderLeaveButton}
-        />
-    );
-
-    const chatSlot = (
-        <ColumnSlotChat
-            messages={chatMessages}
-            enabled={chatEnabled}
-            onSend={onSendChat}
-            topContent={chatTopContent}
-            headerRightContent={chatHeaderLeaveButton}
-        />
+    const sidebarSlot = (
+        <ColumnSlotLobbySidebar headerButtons={sidebarButtons} topContent={sidebarTopContent} />
     );
 
     const centerOverlay = showResyncOverlay ? (
@@ -731,32 +652,7 @@ export default function GameScreen({
                     {centralSection('rounded-lg', 'rounded-lg')}
                     {playerListSection}
                 </div>
-                <>
-                    {chatPanelOpen && (
-                        <div
-                            className="fixed inset-0 z-40 bg-black/50 md:bg-transparent"
-                            aria-hidden
-                            onClick={closeChat}
-                        />
-                    )}
-                    <div
-                        className={`
-                            fixed top-0 right-0 z-50 h-full w-full max-w-sm flex flex-col bg-surface border-l border-border-custom
-                            shadow-lg transition-transform duration-300 ease-out
-                            ${chatPanelOpen ? 'translate-x-0' : 'translate-x-full'}
-                        `}
-                    >
-                        <Chat
-                            messages={chatMessages}
-                            enabled={chatEnabled}
-                            onSend={onSendChat}
-                            isSlideOver
-                            onClose={closeChat}
-                            topContent={chatTopContent}
-                            headerRightContent={chatHeaderLeaveButton}
-                        />
-                    </div>
-                </>
+                <ColumnSlotLobbySidebar inline headerButtons={sidebarButtons} topContent={sidebarTopContent} />
             </div>
         );
     }
@@ -787,12 +683,11 @@ export default function GameScreen({
                         onTryAgain={onTryAgain}
                         onJoinNextLobby={onJoinNextLobby}
                         onRetryMission={onRetryMission}
-                        onEmittedChatMessage={onEmittedChatMessage}
                         onBattleStartStatusChange={setBattlePlayerListHidden}
                         onBattleNetResyncingChange={setBattleNetResyncing}
                         currentCampaignId={currentCampaignId}
                         headerSlot={headerSlot}
-                        chatSlot={chatSlot}
+                        sidebarSlot={sidebarSlot}
                         centerOverlay={centerOverlay}
                     />
                 ) : (
@@ -806,7 +701,7 @@ export default function GameScreen({
 
     return (
         <div className="flex h-screen max-md:flex-col">
-            {/* Classic lobby / non-unified games: mirror Chat `w-80` so the main column stays centered.
+            {/* Classic lobby / non-unified games: mirror the sidebar `w-80` so the main column stays centered.
                 Desktop Minion Battles character_select uses the unified branch above (no spacer / no bottom PlayerList). */}
             <div className="w-80 shrink-0" aria-hidden="true" />
             <div className="flex min-w-0 flex-1 flex-col p-4">
@@ -814,7 +709,7 @@ export default function GameScreen({
                 {centralSection('rounded-lg', 'rounded-lg')}
                 {playerListSection}
             </div>
-            {chatPanel}
+            {sidebarSlot}
         </div>
     );
 }

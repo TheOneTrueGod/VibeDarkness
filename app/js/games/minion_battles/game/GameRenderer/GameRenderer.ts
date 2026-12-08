@@ -36,6 +36,7 @@ import { SenseIndicatorRenderer } from './renderers/SenseIndicatorRenderer';
 import { TerrainSiphonRenderer } from './renderers/TerrainSiphonRenderer';
 import { TetherRenderer } from './renderers/TetherRenderer';
 import { UnitGroundMarkRenderer } from './renderers/UnitGroundMarkRenderer';
+import { SelectedTileRenderer } from './renderers/SelectedTileRenderer';
 import { getUnitDetection, isDetectionVisible } from '../visibility/teamPerception';
 import { isRenderLayerVisible } from '../../../../debug/renderVisibilityStore';
 import {
@@ -88,7 +89,10 @@ export class GameRenderer {
 	private terrainSiphonRenderer!: TerrainSiphonRenderer;
 	private tetherRenderer!: TetherRenderer;
 	private unitGroundMarkRenderer!: UnitGroundMarkRenderer;
+	private selectedTileRenderer!: SelectedTileRenderer;
 
+	/** Tile the player clicked to inspect (terrain details); highlighted above terrain, below units. */
+	private selectedTile: { col: number; row: number } | null = null;
 	/** Optional debug: draw a yellow outline around this unit. */
 	private debugUnitOutlineId: string | null = null;
 	/** Planning views draw every unit body, including enemies outside the local team's vision. */
@@ -147,6 +151,16 @@ export class GameRenderer {
 	setDebugUnitOutline(unitId: string | null): void {
 		this.debugUnitOutlineId = unitId;
 		if (this.initialized) this.unitRenderer.setDebugUnitOutline(unitId);
+	}
+
+	/** Highlight the tile the player selected to inspect (or null to clear). */
+	setSelectedTile(tile: { col: number; row: number } | null): void {
+		this.selectedTile = tile ? { col: tile.col, row: tile.row } : null;
+	}
+
+	/** The highlighted inspected tile (survives the interaction manager rebuild an ITS rewind causes). */
+	getSelectedTile(): { col: number; row: number } | null {
+		return this.selectedTile;
 	}
 
 	/** True after `init` completes successfully (Pixi app is bound to a canvas). */
@@ -230,6 +244,7 @@ export class GameRenderer {
 		this.terrainSiphonRenderer = new TerrainSiphonRenderer(this.gameContainer);
 		this.tetherRenderer = new TetherRenderer(this.gameContainer);
 		this.unitGroundMarkRenderer = new UnitGroundMarkRenderer(this.gameContainer);
+		this.selectedTileRenderer = new SelectedTileRenderer(this.gameContainer);
 
 		const afterLoad = (): void => {
 			const tex = this.assetRegistry.getEffectTexture('darkBlob');
@@ -411,6 +426,7 @@ export class GameRenderer {
 			});
 
 			this.objectiveTileRenderer.render(engine);
+			this.selectedTileRenderer.render(this.selectedTile);
 
 			const doodadsVisible = isRenderLayerVisible('doodads');
 			this.doodadRenderer.setLayerVisible(doodadsVisible);
@@ -514,6 +530,7 @@ export class GameRenderer {
 		this.terrainSiphonRenderer.destroy();
 		this.tetherRenderer.destroy();
 		this.unitGroundMarkRenderer.destroy();
+		this.selectedTileRenderer.destroy();
 		this.gameContainer.destroy();
 		this.initInFlight = null;
 		this.app.destroy();

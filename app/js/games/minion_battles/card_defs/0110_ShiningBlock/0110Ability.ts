@@ -101,7 +101,7 @@ function executeShiningBlockRetaliation(engine: unknown, defender: Unit, aimPos:
         const modifiedDamage = getModifiedAbilityDamage(defender, RETALIATION_DAMAGE);
         // Flat retaliation damage; return value unused, so no need for the shield/armour breakdown.
         // `eng.gameTime` is world time. The blocker is the striking unit.
-        unit.takeDamage(modifiedDamage, defender.id, eng.eventBus);
+        unit.takeDamage(modifiedDamage, defender.id, eng.eventBus, { source: { kind: 'ability', abilityId: CARD_ID } });
         applyUnitHitPause(unit, { seconds: impact.hitstunSeconds, kind: 'hit_stun' }, eng.gameTime, eng.roundNumber);
         applyUnitHitPause(defender, { seconds: impact.hitstopSeconds, kind: 'hit_stop' }, eng.gameTime, eng.roundNumber);
         tryApplyHardCcStun(unit, STUN_DURATION, eng);

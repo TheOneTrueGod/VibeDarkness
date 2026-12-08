@@ -3,7 +3,7 @@
  * battle was on when Replay was pressed. The live battle keeps running underneath; the replay draws on
  * its own engine / renderer / camera and returns to the live view when it finishes or is stopped.
  *
- * Started from the chat-header Replay button through `battleReplayControl`.
+ * Started from the sidebar-header Replay button through `battleReplayControl`.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';

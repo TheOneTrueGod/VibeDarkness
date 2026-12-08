@@ -478,7 +478,10 @@ function applyEffect(effect: AbilityEffect, context: AbilityEventRuntimeContext)
                     modifiedDamage,
                     context.caster.id,
                     context.engine.eventBus,
-                    attackInjuryOptions(context.ability),
+                    {
+                        ...attackInjuryOptions(context.ability),
+                        source: { kind: 'ability', abilityId: context.ability.id },
+                    },
                 );
                 applyUnitHitPause(
                     unit,

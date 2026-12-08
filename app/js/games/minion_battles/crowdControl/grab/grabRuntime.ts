@@ -134,7 +134,9 @@ export function completeGrab(victim: Unit, buff: GrabbedBuff, engine: EngineCont
     const { release } = def;
     if (release.damage > 0) {
         const damage = getModifiedAbilityDamage(grabber, release.damage);
-        victim.takeDamage(damage, buff.grabberId, engine.eventBus);
+        victim.takeDamage(damage, buff.grabberId, engine.eventBus, {
+            source: { kind: 'ability', abilityId: buff.sourceAbilityId },
+        });
     }
     if (release.slow && victim.isAlive()) {
         applyTimeSlow(victim, release.slow, engine.gameTime, engine.roundNumber, engine.eventBus);

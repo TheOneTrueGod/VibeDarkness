@@ -77,7 +77,9 @@ export function tickStandingTerrainDamage(unit: Unit, dt: number, engine: Standi
         if (currPulse <= prevPulse) continue;
         if (layer === 'ground' && isUnitAirborne(unit)) continue;
         if (!unitIsHurtByStandingDamage(standing, effect, unit)) continue;
-        unit.takeDamage(getStandingDamageAmount(standing, effect), effect.ownerUnitId ?? null, engine.eventBus);
+        unit.takeDamage(getStandingDamageAmount(standing, effect), effect.ownerUnitId ?? null, engine.eventBus, {
+            source: { kind: 'terrain', terrainEffectType: effect.effectType },
+        });
         if (!unit.isAlive()) return;
         if (standing.stunSec !== undefined && standing.stunSec > 0) {
             tryApplyHardCcStun(unit, standing.stunSec, engine);

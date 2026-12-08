@@ -89,8 +89,8 @@ interface CharacterSelectPhaseProps {
     lobbyId?: string;
     /** Header slot content, forwarded from GameScreen via Game.tsx. */
     headerSlot?: React.ReactNode;
-    /** Right column slot content (chat), forwarded from GameScreen via Game.tsx. */
-    chatSlot?: React.ReactNode;
+    /** Right column slot content (lobby sidebar), forwarded from GameScreen via Game.tsx. */
+    sidebarSlot?: React.ReactNode;
     /** Loading/resync overlay, forwarded from GameScreen via Game.tsx. */
     centerOverlay?: React.ReactNode;
 }
@@ -176,7 +176,7 @@ export default function CharacterSelectPhase({
     onPhaseChange,
     lobbyId = '',
     headerSlot,
-    chatSlot,
+    sidebarSlot,
     centerOverlay,
 }: CharacterSelectPhaseProps) {
     const { isAdmin, role } = useCurrentUser();
@@ -317,7 +317,7 @@ export default function CharacterSelectPhase({
         : characterSelectReadyPlayerIds;
 
     /** Desktop GameScreen unified branch passes slots; mobile/classic keep bottom PlayerList instead. */
-    const useUnifiedSlotShell = headerSlot != null || chatSlot != null;
+    const useUnifiedSlotShell = headerSlot != null || sidebarSlot != null;
 
     const hasSelectedCharacterLoadout =
         view === 'overview'
@@ -559,7 +559,7 @@ export default function CharacterSelectPhase({
     if (useUnifiedSlotShell) {
         const layoutProps = {
             headerSlot: resolvedHeaderSlot,
-            chatSlot,
+            sidebarSlot,
             centerOverlay,
             leftColumn: (
                 <ColumnSlotPlayerStatuses

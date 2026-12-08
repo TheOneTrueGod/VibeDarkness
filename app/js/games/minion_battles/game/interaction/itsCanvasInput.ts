@@ -14,6 +14,7 @@ import type { ResolvedTarget } from '../types';
 import type { GameEngine } from '../GameEngine';
 import type { BattleSession } from '../BattleSession';
 import { isAtConditionalCancelDecision } from './isITSPreviewComplete';
+import { isAtFinalMovePause } from './finalMovePause';
 
 export interface ItsSelectTargetResolution {
     labelTarget: ResolvedTarget;
@@ -98,7 +99,11 @@ export function shouldDeferItsCanvasInputToOrderUi(
     return isAtConditionalCancelDecision(engine, its.unitId, its);
 }
 
-/** Returns true iff ITS is active (swallows the click even when engine/camera/waitingSignal are missing). */
+/**
+ * Returns true iff ITS is active (swallows the click even when engine/camera/waitingSignal are missing).
+ * When the preview is not waiting for an aim pick (playing, Done, or the movement-only final-move
+ * pause), the left click selects the clicked terrain tile instead (`selectTileAtScreen`).
+ */
 export function handleItsCanvasClick(
     session: BattleSession,
     screenX: number,
@@ -114,6 +119,10 @@ export function handleItsCanvasClick(
     }
     const camera = session.getCamera();
     const waitingSignal = engine?.waitingForTargetInput;
+    if (engine && (waitingSignal == null || isAtFinalMovePause(engine))) {
+        session.getInteractionManager()?.selectTileAtScreen(screenX, screenY);
+        return true;
+    }
     if (engine && camera && waitingSignal) {
         const label = waitingSignal.label;
         const caster = engine.getUnit(waitingSignal.unitId);

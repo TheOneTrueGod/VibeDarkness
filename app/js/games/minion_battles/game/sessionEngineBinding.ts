@@ -2,7 +2,6 @@
  * BattleSession engine wiring: `bindEngineCallbacks` (network/preview-aware engine callbacks) and
  * `finalizeEngine` (install a freshly built engine). Pure moves out of `BattleSession`.
  */
-import type { MessageEntry } from '../../../components/Chat';
 import { MessageType } from '../../../MessageTypes';
 import { MISSION_MAP, DARK_AWAKENING } from '../storylines';
 import { logToLobbyLogBattleSync } from '../../../lobbyLog';
@@ -15,7 +14,7 @@ import { bumpEpoch, assertNever } from './interaction/simTimeline';
 import type { BattleSession } from './BattleSession';
 
 export function bindEngineCallbacks(session: BattleSession, engine: GameEngine): void {
-    const { api, isHost, onEmittedChatMessage } = session.config;
+    const { api, isHost } = session.config;
     // Non-host: freeze ITS at local-player parallel pauses (lobby 39E984).
     engine.freezeItsOnLocalPlayerParallelPause = !isHost;
     engine.setOnCheckpoint((gameTick, state) => {
@@ -98,13 +97,10 @@ export function bindEngineCallbacks(session: BattleSession, engine: GameEngine):
     });
     engine.setOnEmitMessage((text, npcId) => {
         if (!isHost) return;
-        const onSent = (res: { messageId: number; chatEntry?: Record<string, unknown> }) => {
-            if (res.chatEntry) onEmittedChatMessage?.(res.chatEntry as MessageEntry);
-        };
         if (npcId) {
-            api.sendMessage(MessageType.NPC_CHAT, { npcId, message: text }).then(onSent).catch(() => {});
+            api.sendMessage(MessageType.NPC_CHAT, { npcId, message: text }).catch(() => {});
         } else {
-            api.sendMessage(MessageType.CHAT, { message: text }).then(onSent).catch(() => {});
+            api.sendMessage(MessageType.CHAT, { message: text }).catch(() => {});
         }
     });
     engine.setOnItsParallelPauseDecision((decision, waiters, gameTick, info) => {

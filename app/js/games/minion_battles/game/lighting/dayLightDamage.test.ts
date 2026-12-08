@@ -30,7 +30,7 @@ function mockEngine(intensity: number, dayLightDamageMultiplier?: number) {
     } as unknown as EngineContext;
 }
 
-const DAYLIGHT_DAMAGE_OPTS = { visualKind: DAMAGE_VISUAL_KIND_DAYLIGHT };
+const DAYLIGHT_DAMAGE_OPTS = { visualKind: DAMAGE_VISUAL_KIND_DAYLIGHT, source: { kind: 'hazard' } };
 
 describe('tickDayLightDamage', () => {
     it('damages dark creatures by 2× DayLight intensity on even DOT milestones', () => {

@@ -27,6 +27,8 @@ export function useInteractionManagerBridge({
     const [selectedCardIndex, setSelectedCardIndex] = useState<number | null>(null);
     const [selectedAbility, setSelectedAbility] = useState<AbilityStatic | null>(null);
     const [nonconfirmedOrder, setNonconfirmedOrder] = useState<BattleOrder | null>(null);
+    /** Terrain tile the player left-clicked to inspect (terrain-details panel); null when none. */
+    const [selectedTile, setSelectedTile] = useState<{ col: number; row: number } | null>(null);
     /** Per-ability cast mode (push/pull) — persists for the battle; written into submitted orders. */
     const [abilityModeByAbilityId, setAbilityModeByAbilityId] = useState<Record<string, string>>({});
     const abilityModeByAbilityIdRef = useRef<Record<string, string>>({});
@@ -42,6 +44,9 @@ export function useInteractionManagerBridge({
             setSelectedAbility(s.selectedAbility);
             setSelectedCardIndex(s.selectedCardIndex);
             setNonconfirmedOrder(s.nonconfirmedOrder);
+            setSelectedTile((prev) =>
+                prev?.col === s.selectedTile?.col && prev?.row === s.selectedTile?.row ? prev : s.selectedTile,
+            );
         };
         sync();
         return manager.subscribe(sync);
@@ -187,6 +192,7 @@ export function useInteractionManagerBridge({
         selectedCardIndex,
         selectedAbility,
         nonconfirmedOrder,
+        selectedTile,
         abilityModeByAbilityId,
         handleSetAbilityMode,
     };

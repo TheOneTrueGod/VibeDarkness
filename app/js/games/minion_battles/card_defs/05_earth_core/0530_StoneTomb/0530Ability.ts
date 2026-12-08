@@ -200,7 +200,7 @@ function stageOne(variant: StoneTombVariant, ctx: CastBehaviourTickContext): voi
     recordCastHits(caster, abilityId, struck.map((u) => u.id));
     for (const unit of struck) {
         // Flat, unblockable environment-style hit; return value unused (see 0532).
-        unit.takeDamage(STONE_TOMB_STAGE1_DAMAGE, caster.id, engine.eventBus);
+        unit.takeDamage(STONE_TOMB_STAGE1_DAMAGE, caster.id, engine.eventBus, { source: { kind: 'ability', abilityId: ABILITY_ID } });
         applyTombStrikePauses(engine, abilityId, caster, unit);
         knockback(unit);
     }
@@ -233,7 +233,9 @@ function stageTwo(variant: StoneTombVariant, ctx: CastBehaviourTickContext): voi
     const alreadyHit = getCastHitIds(ctx.caster, abilityId);
     for (const unit of unitsOnTiles(engine, ctx.caster, damageTiles, true)) {
         if (alreadyHit.has(unit.id)) continue;
-        unit.takeDamage(STONE_TOMB_STAGE2_DAMAGE, ctx.caster.id, engine.eventBus);
+        unit.takeDamage(STONE_TOMB_STAGE2_DAMAGE, ctx.caster.id, engine.eventBus, {
+            source: { kind: 'ability', abilityId: ABILITY_ID },
+        });
         applyTombStrikePauses(engine, abilityId, ctx.caster, unit);
     }
     scourTiles(engine, abilityId, ctx.caster, [...foot.stone, ...foot.gravel]);

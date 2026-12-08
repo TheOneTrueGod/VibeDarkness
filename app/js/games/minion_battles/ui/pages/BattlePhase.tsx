@@ -19,6 +19,8 @@ import ObjectiveMarkerOverlay from '../components/ObjectiveMarkerOverlay';
 import TurnIndicator, { type TurnIndicatorSideControls } from '../components/TurnIndicator';
 import BattleNoticeSlot from '../components/BattleNoticeSlot';
 import ComboMeter from '../components/ComboMeter';
+import CombatLogPanel from '../components/combatLog/CombatLogPanel';
+import TerrainDetailsPanel from '../components/terrainDetails/TerrainDetailsPanel';
 import ReactionClaimControls from '../components/ReactionClaimControls';
 import {
     createBattleNoticeStore,
@@ -34,7 +36,6 @@ import { WaitAbility } from '../../abilities/WaitAbility';
 import BattleSyncStatus from '../components/BattleSyncStatus';
 import BattleHostAnchorBanner from '../components/BattleHostAnchorBanner';
 import BossFightHud from '../components/boss/BossFightHud';
-import type { MessageEntry } from '../../../../components/Chat';
 import { useDebugConsole } from '../../../../contexts/DebugConsoleContext';
 import HudEffectCanvas, { type HudEffectCanvasHandle } from '../components/HudEffectCanvas';
 import { MISSION_MAP } from '../../storylines';
@@ -96,19 +97,17 @@ interface BattlePhaseProps {
     onVictory?: (missionResult: string, hungerLoss?: number, snapshot?: VictorySnapshot) => void;
     /** Called when defeat is achieved (all player units dead). */
     onDefeat?: () => void;
-    /** Called when host sends an emitted message (NPC or chat) so the UI can show it immediately. */
-    onEmittedChatMessage?: (entry: MessageEntry) => void;
     /** Propagates Minion Battles BattleNet recovery overlay to GameScreen (`GET /heartbeat`-driven resync only). */
     onBattleNetResyncingChange?: (resyncing: boolean) => void;
     /** Header slot content, built by GameScreen (player/CI/lobby info). */
     headerSlot?: React.ReactNode;
-    /** Right column slot content, built by GameScreen (chat). */
-    chatSlot?: React.ReactNode;
+    /** Right column slot content, built by GameScreen (lobby sidebar). */
+    sidebarSlot?: React.ReactNode;
     /** Loading/resync overlay, built by GameScreen; rendered absolutely within the center slot. */
     centerOverlay?: React.ReactNode;
 }
 
-/** Fly-to fallback for the objectives popover when the sidebar panel is not mounted (chat closed). */
+/** Fly-to fallback for the objectives popover when the sidebar panel is not mounted (sidebar hidden). */
 function getCanvasTopRightRect(el: HTMLElement | null) {
     if (!el) return null;
     const r = el.getBoundingClientRect();
@@ -128,10 +127,9 @@ export default function BattlePhase({
     onActiveDarknessUpgradeNodeIds,
     onVictory,
     onDefeat,
-    onEmittedChatMessage,
     onBattleNetResyncingChange,
     headerSlot,
-    chatSlot,
+    sidebarSlot,
     centerOverlay,
 }: BattlePhaseProps) {
     const canSubmitOrders = true;
@@ -208,7 +206,6 @@ export default function BattlePhase({
         handleSessionEvent: handleRoundSessionEvent,
     } = useBattleRoundState({ playerId, hudEffectCanvasRef });
 
-    const [_isWaitHovered, setIsWaitHovered] = useState(false);
     /** Ability hovered in the AbilityBar (only set while the card is selectable); overrides the timeline preview. */
     const [hoveredAbility, setHoveredAbility] = useState<AbilityStatic | null>(null);
 
@@ -349,7 +346,6 @@ export default function BattlePhase({
         onActiveDarknessUpgradeNodeIds,
         onVictory: handleVictory,
         onDefeat,
-        onEmittedChatMessage,
         sessionRef,
         netRef,
         wireNetEvents,
@@ -393,6 +389,7 @@ export default function BattlePhase({
         nonconfirmedOrder,
         abilityModeByAbilityId,
         handleSetAbilityMode,
+        selectedTile,
     } = useInteractionManagerBridge({
         sessionRef,
         canUseOrderUi,
@@ -582,7 +579,6 @@ export default function BattlePhase({
         nonconfirmedOrder,
         abilityModeByAbilityId,
         handleSetAbilityMode,
-        setIsWaitHovered,
         setHoveredAbility,
         renderTurnIndicator,
     });
@@ -639,7 +635,12 @@ export default function BattlePhase({
                         showWebRtcConnectionStatus={showWebRtcConnectionStatus}
                     />
                 }
-                rightColumn={chatSlot}
+                rightColumn={
+                    <div className="flex h-full min-h-0 w-full flex-col">
+                        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{sidebarSlot}</div>
+                        <TerrainDetailsPanel getEngine={getBattleEngine} selectedTile={selectedTile} />
+                    </div>
+                }
                 center={
                     <div className="relative flex h-full min-h-0 w-full flex-col">
                         <div ref={battleCanvasAreaRef} className="relative flex min-h-0 flex-1 flex-col">
@@ -716,7 +717,8 @@ export default function BattlePhase({
                 bottomLeftCorner={abilityBarSlots.bottomLeftCorner}
                 bottomRow={abilityBarSlots.bottomRow}
                 bottomRowClassName="px-3 py-0"
-                bottomRightCorner={abilityBarSlots.bottomRightCorner}
+                bottomRightCorner={<CombatLogPanel getEngine={getBattleEngine} />}
+                bottomRightCornerPadded={false}
             />
             <HudEffectCanvas ref={hudEffectCanvasRef} engine={engine} />
             {tutorial.active && (

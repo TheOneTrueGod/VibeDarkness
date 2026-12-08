@@ -6,7 +6,7 @@
 import { attackInjuryOptions } from '../game/units/injury';
 import { getCastElapsed } from '../game/time/actorClock';
 import type { Unit } from '../game/units/Unit';
-import type { DamageApplyOptions, EventBus } from '../game/EventBus';
+import type { DamageApplyOptions, DamageSource, EventBus } from '../game/EventBus';
 import { getAbility } from './AbilityRegistry';
 import type { AbilityStatic } from './Ability';
 import type { AttackBlockedInfo } from './Ability';
@@ -211,6 +211,8 @@ export function fireShieldBlockHooks(
  * strikes through `tryDamageOrBlock`, projectile hits and station pulses) deals its damage here, so a shield
  * reacts the same way to every kind of attack. Non-attack damage (DoTs, daylight) calls `takeDamage`
  * directly and fires no block hooks.
+ * The hit's `damage_taken` names its source: `opts.source` when given, else the attacking ability
+ * (`attackInfo.abilityId`), so every attack path is tagged for the combat log without per-ability code.
  */
 export function dealAttackDamage(
     engine: unknown,
@@ -220,12 +222,24 @@ export function dealAttackDamage(
     eventBus: EventBus,
     opts?: DamageApplyOptions,
 ): DamageBreakdown {
-    const breakdown = defender.takeDamageDetailed(amount, attackInfo.sourceUnitId ?? null, eventBus, opts);
+    const source = attackDamageSource(attackInfo, opts);
+    const breakdown = defender.takeDamageDetailed(
+        amount,
+        attackInfo.sourceUnitId ?? null,
+        eventBus,
+        source ? { ...opts, source } : opts,
+    );
     // No engine (bare collision checks in tests) means no units to credit.
     if (breakdown.absorbingShields && engine) {
         fireShieldBlockHooks(engine, defender, breakdown.absorbingShields, attackInfo);
     }
     return breakdown;
+}
+
+/** `opts.source` when the caller set one, else the attacking ability from `attackInfo`. Observer-only. */
+function attackDamageSource(attackInfo: AttackBlockedInfo, opts?: DamageApplyOptions): DamageSource | undefined {
+    if (opts?.source) return opts.source;
+    return attackInfo.abilityId ? { kind: 'ability', abilityId: attackInfo.abilityId } : undefined;
 }
 
 export interface TryDamageOrBlockParams {
@@ -317,7 +331,9 @@ export function tryDamageOrBlock(
             executeBlock(
                 engine,
                 defender,
-                { type: attackType, sourceUnitId: attackerId, attackSourceX: attackerX, attackSourceY: attackerY },
+                {
+                    type: attackType, sourceUnitId: attackerId, attackSourceX: attackerX, attackSourceY: attackerY, abilityId,
+                },
                 abilityId,
                 block,
             );
@@ -328,7 +344,7 @@ export function tryDamageOrBlock(
     const ability = getAbility(abilityId);
     const modifiedDamage = getModifiedAbilityDamage(attacker, damage, ability?.damageModifierMultiplier);
     const attackInfo: AttackBlockedInfo = {
-        type: attackType, sourceUnitId: attackerId, attackSourceX: attackerX, attackSourceY: attackerY,
+        type: attackType, sourceUnitId: attackerId, attackSourceX: attackerX, attackSourceY: attackerY, abilityId,
     };
     // Direct unit.takeDamage() call sites still get HP-pool shield absorption (universal, in
     // unitDamage.ts) but fire no block hooks; attacks go through dealAttackDamage.

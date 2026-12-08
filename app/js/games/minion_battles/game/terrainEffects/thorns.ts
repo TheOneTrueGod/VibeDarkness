@@ -42,7 +42,9 @@ export function triggerThorns(
     if (!unit.isAlive()) return false;
     if (!unitIsHurtByThorns(thorns, unit)) return false;
     const amount = kind === 'enter' ? thorns.enterDamage : thorns.landDamage;
-    unit.takeDamage(amount, effect.ownerUnitId ?? null, engine.eventBus);
+    unit.takeDamage(amount, effect.ownerUnitId ?? null, engine.eventBus, {
+        source: { kind: 'terrain', terrainEffectType: effect.effectType },
+    });
     wearThorns(effect, engine);
     return true;
 }

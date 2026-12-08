@@ -46,6 +46,11 @@ This skill keeps a **list of component names** and a **one-line description** of
 | **LocationCardPill** | Location card mountain icon + name in a bordered pill; opens a tooltip on hover showing description, flavour text, and modifications. Accepts `size` (`small` / `medium` / `default`), optional `count`, and instance data. Lives in `minion_battles/ui/components/`. |
 | **MusicPlayer** | Compact cassette-style transport (play/pause, skip, readout, volume, mute) in a boxed group. Lives in the campaign-home header; lobby overlay via AppTitleBar. |
 | **ObjectivesPopover** | Portaled (`document.body`) mission-objectives popover: centred intro with Start, fly-to / grow-from the `objectives` HUD anchor, check-off + slide-out rows, Victory text. Driven by `objectivePresentation.ts` state via `useObjectivesPresenter`; kill switch `OBJECTIVES_POPOVER_ENABLED`. Lives in `minion_battles/ui/components/objectivesPopover/`. |
+| **CombatLogPanel** | Scrollable combat log filling its parent (battle bottom-right corner, unpadded); `getEngine` supplies the live engine. Lives in `minion_battles/ui/components/combatLog/`. |
+| **TerrainDetailsPanel** | Fixed 260px panel pinned under the battle right column: canvas preview and details of the `selectedTile` ({col,row}) from `useInteractionManagerBridge`. Lives in `minion_battles/ui/components/terrainDetails/`. |
+| **ColumnSlotLobbySidebar** | Battle right-column content: header buttons (Replay / Restart / Ping / Leave), sync card + objectives, scrolls when tall; `inline` stacks it under the page on mobile. Lives in `app/js/components/battleUILayout/`. |
+| **UnitPortraitIcon** | Small square unit face (`sm` / `md`): campaign portrait for players, else the unit def sprite, else a letter tile. Takes a `Unit` or a `characterId` / `portraitId` snapshot. Lives in `minion_battles/ui/components/`. |
+| **AbilityIconBox** | Inline ability art (`AbilityStatic.image` SVG/img string) scaled to fill a box sized by `className`. Lives in `minion_battles/ui/components/`. |
 
 ## When to use
 

@@ -13,15 +13,15 @@ import {
 import { getAbility } from '../../abilities/AbilityRegistry';
 import type { AbilityStatic } from '../../abilities/Ability';
 import type { Unit } from '../../game/units/Unit';
-import { getUnitSpriteUrl, isDarkCreatureCharacterId, PLAYER_CHARACTER_ID } from '../../game/units/unit_defs/unitDef';
-import { getPortrait } from '../../character_defs/portraits';
+import { getUnitSpriteUrl, isDarkCreatureCharacterId } from '../../game/units/unit_defs/unitDef';
+import { UnitPortraitIcon } from './UnitPortraitIcon';
+import { AbilityIconBox } from './AbilityIconBox';
 import { getTotalShieldHp } from '../../game/units/unitShield';
 import { SHIELD_RESOURCE_COLOR } from '../../resources/resourceDisplayDefs';
 import { TimelinePhaseSegment } from './TimelinePhaseSegment';
 import { TimelineHoverFlyout, type TimelineHoverFlyoutProps } from './TimelineHoverFlyout';
 import { UnitBuffIconRow } from './buffs/BuffIconRow';
 import { timelineShowsUnitName } from './timelineUnitName';
-import { ensureSvgViewBox } from './abilityIconSvg';
 import {
     AbilityPhase,
     buildPrimaryTimelineSegments,
@@ -361,42 +361,15 @@ function UnitRailIcon({
     playerColor: string;
     playerNameFallback: string;
 }) {
-    if (unit.characterId === PLAYER_CHARACTER_ID && unit.portraitId) {
-        const p = getPortrait(unit.portraitId);
-        if (p?.picture) {
-            return (
-                <img
-                    src={p.picture}
-                    alt={unit.name}
-                    className="h-7 w-7 shrink-0 rounded-sm border border-dark-600 bg-dark-800 object-cover"
-                />
-            );
-        }
-    }
-    const iconUrl = getUnitSpriteUrl(unit.characterId);
-    if (iconUrl) {
-        const dark = isDarkCreatureCharacterId(unit.characterId);
-        return (
-            <div className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-dark-600 bg-dark-800">
-                <img src={iconUrl} alt="" className="h-full w-full object-contain" />
-                {dark ? (
-                    <div
-                        className="pointer-events-none absolute inset-0 mix-blend-multiply bg-[#9966cc]/20"
-                        aria-hidden
-                    />
-                ) : null}
-            </div>
-        );
-    }
     return (
-        <div
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-xs font-bold text-black"
-            style={{ backgroundColor: playerColor }}
-        >
-            {timelineShowsUnitName(unit)
-                ? (unit.name || playerNameFallback)?.[0]?.toUpperCase() ?? '?'
-                : '?'}
-        </div>
+        <UnitPortraitIcon
+            unit={unit}
+            alt={unit.name}
+            fallbackColor={playerColor}
+            fallbackLetter={
+                timelineShowsUnitName(unit) ? ((unit.name || playerNameFallback)?.[0]?.toUpperCase() ?? '?') : '?'
+            }
+        />
     );
 }
 
@@ -776,16 +749,6 @@ function renderEnemyRow(
     );
 }
 
-/** Inline ability art (SVG string) scaled to a fixed box; flex min-size + explicit SVG attrs can otherwise block scaling. */
-function AbilityIconInBox({ html, className = '' }: { html: string; className?: string }) {
-    return (
-        <div
-            className={`flex min-h-0 min-w-0 items-center justify-center [&>img]:max-h-full [&>img]:max-w-full [&>img]:min-h-0 [&>img]:min-w-0 [&>img]:h-full [&>img]:w-full [&>img]:object-contain [&>svg]:block [&>svg]:h-full [&>svg]:w-full [&>svg]:max-h-full [&>svg]:max-w-full [&>svg]:min-h-0 [&>svg]:min-w-0 ${className}`}
-            dangerouslySetInnerHTML={{ __html: ensureSvgViewBox(html) }}
-        />
-    );
-}
-
 function castTimelineView(
     ability: AbilityStatic,
     unit: Unit,
@@ -890,7 +853,7 @@ function renderPlayerTimelineTrack(
                         className={`pointer-events-none absolute top-[36%] right-1 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md border bg-surface-light text-[10px] text-gray-100 shadow-sm ${iconBorderClass} ${iconOpacityClass}`}
                         title={displayAbility.name}
                     >
-                        <AbilityIconInBox html={displayAbility.image} className="h-5 w-5" />
+                        <AbilityIconBox html={displayAbility.image} className="h-5 w-5" />
                     </div>
                 </>
             )}

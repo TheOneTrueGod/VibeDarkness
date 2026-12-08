@@ -33,7 +33,7 @@ export function resolveStructureInTerrain(unit: Unit, engine: EngineContext): bo
     const row = Math.floor(unit.y / CELL_SIZE);
     if (tm.destroyRock(col, row, unit.id)) {
         // Flat one-time crush damage; return value unused.
-        unit.takeDamage(unit.terrainCrushDamage, null, engine.eventBus);
+        unit.takeDamage(unit.terrainCrushDamage, null, engine.eventBus, { source: { kind: 'hazard' } });
     }
     unit.wallStuckTime = 0;
     unit.wallEntryPoint = { x: unit.x, y: unit.y };
@@ -105,7 +105,7 @@ export function tickWallUnstick(unit: Unit, dt: number, engine: EngineContext): 
             : null;
         if (dir) {
             // Flat punishment damage; return value unused, so no need for the shield/armour breakdown.
-            unit.takeDamage(5, null, engine.eventBus);
+            unit.takeDamage(5, null, engine.eventBus, { source: { kind: 'hazard' } });
             // Snap to the nearest passable cell centre first so the launch arc starts on passable
             // ground. (A knockback that starts inside a wall would also carry the unit out, since
             // updateUnitKnockback ignores terrain until the unit is on passable ground, but snapping
@@ -187,7 +187,7 @@ export function tickControlledSlingshot(unit: Unit, engine: EngineContext): void
     }
 
     // Flat punishment damage; return value unused, so no need for the shield/armour breakdown.
-    unit.takeDamage(5, null, engine.eventBus);
+    unit.takeDamage(5, null, engine.eventBus, { source: { kind: 'hazard' } });
 
     // Arc knockback: exactly one tile, 0.2 s air, terrain-bypassing so the unit travels through walls.
     unit.applyKnockback({

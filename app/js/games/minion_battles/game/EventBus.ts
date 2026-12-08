@@ -63,7 +63,25 @@ export const DAMAGE_VISUAL_KIND_DARKNESS = 'darkness' as const;
 /** Each kind's number colour and impact effect live in `DAMAGE_VISUAL_KIND_DEFS` (`damageVisualKinds.ts`). */
 export type DamageVisualKind = typeof DAMAGE_VISUAL_KIND_DAYLIGHT | typeof DAMAGE_VISUAL_KIND_DARKNESS;
 
+/**
+ * Where a hit came from, for observers such as the combat log. Gameplay never reads it.
+ * `kind` says what dealt the hit; the id fields narrow it (an ability's id, a buff type, a terrain effect type).
+ */
+export type DamageSourceKind = 'ability' | 'buff' | 'terrain' | 'hazard' | 'other';
+
+export interface DamageSource {
+    kind: DamageSourceKind;
+    /** Set when `kind` is 'ability': the AbilityStatic id whose hit this was. */
+    abilityId?: string;
+    /** Set when `kind` is 'buff': the buff type that dealt it (bleed, lifted, ...). */
+    buffType?: string;
+    /** Set when `kind` is 'terrain': the terrain effect type (dark_thorn, ...). */
+    terrainEffectType?: string;
+}
+
 export interface DamageApplyOptions {
+    /** What dealt this hit (ability, buff, terrain...), passed through to `damage_taken`. Observer-only. */
+    source?: DamageSource;
     visualKind?: DamageVisualKind;
     /**
      * What this hit does if the target is frozen (tempo 0). A Time Stop def's own policy wins over this;
@@ -107,6 +125,8 @@ export interface DamageRedirectedEvent {
     visualKind?: DamageVisualKind;
     /** `injuryRatio` of the original hit. */
     injuryRatio?: number;
+    /** `source` of the original hit, so the redirected share's `damage_taken` names the same attacker. */
+    source?: DamageSource;
     /**
      * Set to true by the listener that applied the redirect. When nobody handles it (no listener,
      * or the linked unit is gone) the original unit keeps the share.
@@ -134,6 +154,8 @@ export interface DamageTakenEvent {
     amplified?: number;
     /** Renderer-only hint (e.g. DayLight gold numbers). */
     visualKind?: DamageVisualKind;
+    /** What dealt this hit, from `DamageApplyOptions.source`. Observer-only (combat log). */
+    source?: DamageSource;
 }
 
 /** HP restored by `applyHeal` when the caller passes feedback. `amount` is the actual heal. Not serialized. */

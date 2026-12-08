@@ -3,7 +3,6 @@
  * order submission, and GameSync bridge hooks — without React.
  */
 import type { PlayerState } from '../../../types';
-import type { MessageEntry } from '../../../components/Chat';
 import type { MinionBattlesApi } from '../api/minionBattlesApi';
 import type { BattleOrder, SerializedGameState, WaitingForOrders } from './types';
 import { logToLobbyLogBattleSync, logToLobbyLogForced } from '../../../lobbyLog';
@@ -60,7 +59,6 @@ export interface BattleSessionConfig {
     isHost: boolean;
     onVictory?: (missionResult: string, hungerLoss?: number, snapshot?: VictorySnapshot) => void;
     onDefeat?: () => void;
-    onEmittedChatMessage?: (entry: MessageEntry) => void;
 }
 
 export interface BattleSessionLoadArgs {

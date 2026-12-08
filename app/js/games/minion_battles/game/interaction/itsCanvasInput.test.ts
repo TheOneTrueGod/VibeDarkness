@@ -13,6 +13,7 @@ import {
 import { createTargetDummyAtWorld } from '../../testing/fixtures/targetDummies';
 import { initializeAbilityRuntimeForUnit } from '../../abilities/abilityUses';
 import {
+    handleItsCanvasClick,
     handleItsCanvasRightClick,
     resolveItsSelectTargetForClick,
     shouldDeferItsCanvasInputToOrderUi,
@@ -20,6 +21,7 @@ import {
 import { Camera } from '../Camera';
 import type { BattleSession } from '../BattleSession';
 import type { MovementReInput } from './itsOrderBuilders';
+import { FINAL_MOVE_LABEL } from './finalMovePause';
 
 const SWING_BAT_ID = SwingBatCard.abilityId;
 const FORCE_PUSH_ID = ForcePushCard.abilityId;
@@ -447,6 +449,60 @@ describe('handleItsCanvasRightClick', () => {
         const { engine, resolveMovement, rightClickWorld } = mountItsPausePlane();
         rightClickWorld(7 * CELL_SIZE + 6, 4 * CELL_SIZE + 31, true);
         expect(resolveMovement.mock.calls[0]![1].moveTargetPixel).toBeUndefined();
+        engine.destroy();
+    });
+});
+
+describe('handleItsCanvasClick tile selection', () => {
+    function mountIts(waitingLabel: string | null) {
+        resetGameObjectIdCounter(1);
+        const engine = buildTinyBattleEngine({ gridW: 12, gridH: 8, localPlayerId: TINY_BATTLE_PLAYER_ID, grass: true });
+        const player = spawnTinyPlayerUnit(engine, {
+            playerId: TINY_BATTLE_PLAYER_ID,
+            x: 2 * CELL_SIZE + CELL_SIZE / 2,
+            y: 4 * CELL_SIZE + CELL_SIZE / 2,
+            abilities: [SWING_BAT_ID],
+        });
+        engine.waitingForTargetInput = waitingLabel
+            ? { label: waitingLabel, unitId: player.id, abilityId: SWING_BAT_ID }
+            : null;
+        const camera = new Camera(800, 600, engine.getWorldWidth(), engine.getWorldHeight());
+        const selectTileAtScreen = vi.fn<(x: number, y: number) => boolean>(() => true);
+        const resolveTarget = vi.fn();
+        const session = {
+            interactiveTargeting: {
+                isActive: true,
+                unitId: player.id,
+                abilityId: SWING_BAT_ID,
+                previewOrderQueued: false,
+                collectedTargets: {},
+                resolveTarget,
+            },
+            getEngine: () => engine,
+            getCamera: () => camera,
+            getInteractionManager: () => ({ selectTileAtScreen }),
+        } as unknown as BattleSession;
+        return { engine, session, selectTileAtScreen, resolveTarget };
+    }
+
+    it('selects a tile while the preview plays (no target input), still swallowing the click', () => {
+        const { engine, session, selectTileAtScreen } = mountIts(null);
+        expect(handleItsCanvasClick(session, 120, 80)).toBe(true);
+        expect(selectTileAtScreen).toHaveBeenCalledWith(120, 80);
+        engine.destroy();
+    });
+
+    it('selects a tile at the final-move pause', () => {
+        const { engine, session, selectTileAtScreen } = mountIts(FINAL_MOVE_LABEL);
+        expect(handleItsCanvasClick(session, 50, 60)).toBe(true);
+        expect(selectTileAtScreen).toHaveBeenCalledWith(50, 60);
+        engine.destroy();
+    });
+
+    it('does not select a tile at an aim pause', () => {
+        const { engine, session, selectTileAtScreen } = mountIts('target');
+        expect(handleItsCanvasClick(session, 50, 60)).toBe(true);
+        expect(selectTileAtScreen).not.toHaveBeenCalled();
         engine.destroy();
     });
 });

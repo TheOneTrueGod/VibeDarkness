@@ -322,7 +322,7 @@ export const ThrowChargedRock: AbilityStatic = {
         for (const unit of units) {
             const modifiedDamage = getModifiedAbilityDamage(sourceUnit, explosionDamage);
             // Flat explosion damage; return value unused, so no need for the shield/armour breakdown.
-            unit.takeDamage(modifiedDamage, sourceUnit.id, eng.eventBus);
+            unit.takeDamage(modifiedDamage, sourceUnit.id, eng.eventBus, { source: { kind: 'ability', abilityId: CARD_ID } });
             applyUnitHitPause(unit, { seconds: impact.hitstunSeconds, kind: 'hit_stun' }, eng.gameTime, roundNumber);
             applyProjectileHitStop(proj, impact.hitstopSeconds, eng.gameTime);
             if (unit.id === primaryId) {

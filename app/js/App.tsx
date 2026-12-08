@@ -14,7 +14,6 @@ import { DebugSettingsProvider } from './contexts/DebugSettingsContext';
 import { DebugConsoleProvider } from './contexts/DebugConsoleContext';
 import CampaignHomeScreen from './components/CampaignHomeScreen/CampaignHomeScreen';
 import GameScreen from './components/GameScreen';
-import type { MessageEntry } from './components/Chat';
 import type { ClickData } from './components/GameCanvas';
 import DebugConsole from './components/DebugConsole/DebugConsole';
 import { LobbyClient } from './LobbyClient';
@@ -57,10 +56,6 @@ function AppInner() {
     const [currentPlayer, setCurrentPlayer] = useState<PlayerState | null>(null);
     const [currentAccount, setCurrentAccount] = useState<AccountState | null>(null);
     const [players, setPlayers] = useState<Record<string, PlayerState>>({});
-
-    // Chat
-    const [chatMessages, setChatMessages] = useState<MessageEntry[]>([]);
-    const [chatEnabled, setChatEnabled] = useState(false);
 
     // Canvas clicks
     const [clicks, setClicks] = useState<Record<string, ClickData>>({});
@@ -145,8 +140,6 @@ function AppInner() {
         setCurrentPlayer,
         setCurrentAccount,
         setPlayers,
-        setChatMessages,
-        setChatEnabled,
         setClicks,
         setConnectionStatus,
         setLobbyPageState,
@@ -174,8 +167,6 @@ function AppInner() {
         setCurrentPlayer,
         setCurrentAccount,
         setPlayers,
-        setChatMessages,
-        setChatEnabled,
         setClicks,
         setConnectionStatus,
         setLobbyPageState,
@@ -204,8 +195,6 @@ function AppInner() {
         setCurrentPlayer,
         setCurrentAccount,
         setPlayers,
-        setChatMessages,
-        setChatEnabled,
         setClicks,
         setConnectionStatus,
         setLobbyPageState,
@@ -237,27 +226,7 @@ function AppInner() {
         setLobbyGameData,
     });
 
-    // ==================== Chat and canvas handlers ====================
-
-    const handleSendChat = useCallback(
-        (message: string) => {
-            if (!currentLobby || !currentPlayer) return;
-            const msg = Messages.chat(message);
-            lobbyClient
-                .sendMessage(currentLobby.id, currentPlayer.id, msg.type, msg.data)
-                .then((res) => {
-                    if (res.chatEntry) {
-                        setChatMessages((prev) => [...prev, res.chatEntry as MessageEntry]);
-                    }
-                })
-                .catch((err: Error) => showToast('Failed to send: ' + err.message, 'error'));
-        },
-        [currentLobby, currentPlayer, lobbyClient, showToast]
-    );
-
-    const handleEmittedChatMessage = useCallback((entry: MessageEntry) => {
-        setChatMessages((prev) => [...prev, entry]);
-    }, []);
+    // ==================== Canvas handlers ====================
 
     const handleCanvasClick = useCallback(
         (x: number, y: number) => {
@@ -284,7 +253,6 @@ function AppInner() {
                 setCurrentPlayer(player);
                 setConnectionStatus('connecting');
                 setScreen('game');
-                setChatEnabled(false);
                 setPlayers({ [player.id]: { ...player, isConnected: false } });
                 await startInLobby(lobby, player);
             } catch (error) {
@@ -433,15 +401,12 @@ function AppInner() {
                         player={currentPlayer}
                         account={currentAccount}
                         players={players}
-                        chatMessages={chatMessages}
-                        chatEnabled={chatEnabled}
                         clicks={clicks}
                         lobbyPageState={lobbyPageState}
                         lobbyGameType={lobbyGameType}
                         lobbyGameId={lobbyGameId}
                         lobbyGameData={lobbyGameData}
                         currentCampaignId={currentCampaignId}
-                        onSendChat={handleSendChat}
                         onCanvasClick={handleCanvasClick}
                         onLeave={handleLeaveLobby}
                         onContinue={handleContinueFromMission}
@@ -459,7 +424,6 @@ function AppInner() {
                         }
                         onJoinNextLobby={handleClientJoinNextLobby}
                         onRetryMission={handleRetryMission}
-                        onEmittedChatMessage={handleEmittedChatMessage}
                         onPing={() => {
                             if (ENABLE_WEBRTC_LOBBY && currentPlayer) {
                                 webRtcMeshRef.current?.sendTransientEvent({

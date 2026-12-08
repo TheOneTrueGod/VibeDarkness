@@ -17,7 +17,6 @@ function basePayload(gamePhase: string): GameStatePayload {
         },
         players: {},
         clicks: {},
-        chatHistory: [],
     };
 }
 

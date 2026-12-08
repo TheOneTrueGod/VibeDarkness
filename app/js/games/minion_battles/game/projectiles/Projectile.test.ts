@@ -638,6 +638,8 @@ describe('projectile station', () => {
         expect(proj.active).toBe(false);
         // Four pulses of a quarter of 8, and no flight hit (the unit was outside the flying radius).
         expect(beside.takeDamage).toHaveBeenCalledTimes(4);
-        expect(beside.takeDamage).toHaveBeenLastCalledWith(2, 'caster_1', eventBus, undefined);
+        expect(beside.takeDamage).toHaveBeenLastCalledWith(2, 'caster_1', eventBus, {
+            source: { kind: 'ability', abilityId: 'station_test' },
+        });
     });
 });

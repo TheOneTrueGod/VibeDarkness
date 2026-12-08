@@ -352,7 +352,9 @@ function beginFall(state: HoverFlightState): void {
 function damageStruckStructure(other: Unit, state: HoverFlightState, engine: HoverFlightEngine): void {
     const damage = state.structureImpactDamage ?? 0;
     if (damage <= 0 || !hasUnitTag(other, UnitTag.Structure)) return;
-    other.takeDamage(damage, state.source.unitId, engine.eventBus);
+    other.takeDamage(damage, state.source.unitId, engine.eventBus, {
+        source: { kind: 'ability', abilityId: state.source.abilityId },
+    });
 }
 
 /** Apply the flight's `wallImpactDamage` to the terrain wall that stopped it. */
