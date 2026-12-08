@@ -8,6 +8,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clearAutoReadyLobby, isLobbyMarkedForAutoReady } from '../../../../app/autoReadyLobby';
+import { isSoloHandoff, loadoutAllowsAutoReady } from './characterSelect/handoffAutoReady';
 import type { PlayerState } from '../../../../types';
 import type { MinionBattlesApi } from '../../api/minionBattlesApi';
 import type { PreMissionStoryDef } from '../../storylines/storyTypes';
@@ -232,7 +233,8 @@ export default function CharacterSelectPhase({
         localPrimariesRef.current = ids;
     }, []);
 
-    const [prepAbilityReady, setPrepAbilityReady] = useState(true);
+    /** Null until the ability picker reports; see {@link loadoutAllowsAutoReady}. */
+    const [prepAbilityReady, setPrepAbilityReady] = useState<boolean | null>(null);
     const onPrepAbilityReadyChange = useCallback((ready: boolean) => {
         setPrepAbilityReady(ready);
     }, []);
@@ -361,16 +363,18 @@ export default function CharacterSelectPhase({
         />
     ) : undefined;
 
-    // Send Ready automatically once the loadout allows it: on a single-player Continue into the next
-    // mission, or for every player on a mission that skips the Prepare screen (e.g. campsites).
-    const footerAbilityReady = !hasSelectedCharacterLoadout || prepAbilityReady;
+    // Send Ready automatically once the ability picker reports a complete loadout: on a single-player
+    // Continue into the next mission (solo judged by the carried party, see isSoloHandoff), or for
+    // every player on a mission that skips the Prepare screen (e.g. campsites).
+    const footerAbilityReady = !hasSelectedCharacterLoadout || prepAbilityReady !== false;
+    const autoReadyLoadoutReady = loadoutAllowsAutoReady(hasSelectedCharacterLoadout, prepAbilityReady);
     const footerModifiersBlockReason = hasSelectedCharacterLoadout ? modifiers.blockReason : null;
     const skipPrepareScreen = missionDef?.skipPrepareScreen === true;
     /** Guards against re-sending Ready if the player un-readies on a skip-Prepare mission. */
     const skipPrepareReadySentRef = useRef(false);
     useEffect(() => {
         const handoffAutoReady = isLobbyMarkedForAutoReady(lobbyId);
-        if (handoffAutoReady && Object.keys(players).length > 1) {
+        if (handoffAutoReady && !isSoloHandoff(players, characterSelections)) {
             clearAutoReadyLobby();
             if (!skipPrepareScreen) return;
         }
@@ -378,13 +382,13 @@ export default function CharacterSelectPhase({
         if (!wantsAutoReady) return;
         if (!mySelection) return;
         if (effectivelyReady || setReadyLoading || charactersLoading) return;
-        if (!footerAbilityReady || footerModifiersBlockReason != null) return;
+        if (!autoReadyLoadoutReady || footerModifiersBlockReason != null) return;
         if (handoffAutoReady) clearAutoReadyLobby();
         skipPrepareReadySentRef.current = true;
         void phase.handleSetReady();
     }, [
-        lobbyId, players, mySelection, effectivelyReady, setReadyLoading, charactersLoading,
-        footerAbilityReady, footerModifiersBlockReason, phase, skipPrepareScreen,
+        lobbyId, players, characterSelections, mySelection, effectivelyReady, setReadyLoading, charactersLoading,
+        autoReadyLoadoutReady, footerModifiersBlockReason, phase, skipPrepareScreen,
     ]);
 
     const footerProps = {

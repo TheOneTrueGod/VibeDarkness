@@ -13,6 +13,7 @@ import type { QuestLobbyFields } from '../games/minion_battles/storylines/questL
 import type { LobbyState, PlayerState, AccountState, GameStatePayload } from '../types';
 import { LOBBY_PATH_PREFIX } from './constants';
 import { markLobbyForAutoReady } from './autoReadyLobby';
+import { carriedCharacterIdentity } from './carriedCharacterIdentity';
 import { joinLobbyAllowingAdminBypass } from './joinLobbyWithAdminBypass';
 import type { LobbySessionSetters, ShowToast, UserDataUser } from './types';
 
@@ -194,6 +195,16 @@ export function useNextMissionHandoff({
                 }
 
                 // Non-quest: host creates next lobby + stamps nextLobbyId for clients.
+                // Read the finished lobby fresh: local lobby data can predate character select.
+                let sourceGameData: Record<string, unknown> | null = null;
+                if (oldLobbyId && oldPlayerId) {
+                    try {
+                        const { gameState: oldState } = await lobbyClient.getLobbyState(oldLobbyId, oldPlayerId);
+                        sourceGameData = (oldState as unknown as GameStatePayload).game ?? null;
+                    } catch {
+                        // Non-fatal: the next Prepare screen re-sends missing portraits.
+                    }
+                }
                 const missionDef = MISSION_MAP[missionId];
                 const missionName = missionDef?.name ?? missionId;
                 const lobbyTitle = `Mission: ${missionName}`;
@@ -211,6 +222,7 @@ export function useNextMissionHandoff({
                         gamePhase: 'character_select',
                         selectedMissionId: missionId,
                         characterSelections: previousCharacterSelections,
+                        ...carriedCharacterIdentity(sourceGameData, previousCharacterSelections),
                     });
                 }
 

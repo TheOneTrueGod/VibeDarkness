@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { MessageType } from '../../../../../MessageTypes';
 import type { MinionBattlesApi } from '../../../api/minionBattlesApi';
 import { fromCampaignCharacterData } from '../../../character_defs/CampaignCharacter';
@@ -36,8 +36,12 @@ export function useCharacterSelectCharacters({
         setCreatorOpen, setEditorOpen, setEditorForceEditable, setView,
     } = state;
 
+    /** Selection whose portrait / display name this mount already sent (see the carried-selection sync below). */
+    const identitySyncedForRef = useRef<string | null>(null);
+
     const handleSelectCharacter = useCallback(
         async (characterId: string, portraitId: string, characterDisplayName?: string) => {
+            identitySyncedForRef.current = characterId;
             const overridePath = `characterSelections.${playerId}`;
             setLocalOverride?.(overridePath, characterId);
             try {
@@ -93,6 +97,28 @@ export function useCharacterSelectCharacters({
         missionTraitFilter, handleSelectCharacter, myLockedCharacterId,
         autoSelectAttemptedForMissionRef,
     ]);
+
+    /**
+     * A selection carried into this lobby (Continue, retry) never sent `character_select` here, which
+     * is what stores the portrait and display name the battle draws. Re-send it once per selection.
+     */
+    useEffect(() => {
+        if (charactersLoading) return;
+        if (!mySelection || mySelection === SPECTATOR_ID || isControlEnemy(mySelection)) return;
+        if (identitySyncedForRef.current === mySelection) return;
+        const selected = myCharacters.find((c) => c.id === mySelection);
+        if (!selected) return;
+        identitySyncedForRef.current = mySelection;
+        const portrait = getPortrait(selected.portraitId);
+        const displayName = selected.name || (portrait?.name ?? 'Character');
+        void api.sendMessage(MessageType.CHARACTER_SELECT, {
+            characterId: selected.id,
+            portraitId: selected.portraitId,
+            characterDisplayName: displayName,
+        }).catch(() => {
+            identitySyncedForRef.current = null;
+        });
+    }, [api, charactersLoading, myCharacters, mySelection]);
 
     const handleCreateCharacter = useCallback(
         (characterId: string, portraitId: string, characterDisplayName?: string) => {

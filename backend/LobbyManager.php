@@ -285,6 +285,8 @@ class LobbyManager
                 $gamePatch['questAbilityLoadoutsByCharacterId'] = $abilityLoadouts;
             }
 
+            $gamePatch += self::carriedCharacterIdentity($sourceState, $characterSelections);
+
             if (!$this->mergeGameStateUnchecked($newLobbyId, $newGameId, $gamePatch)) {
                 return ['error' => 'Failed to configure continuation lobby'];
             }
@@ -310,6 +312,48 @@ class LobbyManager
             flock($fp, LOCK_UN);
             fclose($fp);
         }
+    }
+
+    /**
+     * Per-player character identity maps (player id => value) a Continue lobby carries with the
+     * character selections. They are normally written only by a `character_select` message, which a
+     * pre-filled selection never sends; without them battle units fall back to the default portrait.
+     *
+     * @var array<string, string> camelCase key => legacy snake_case key
+     */
+    private const CARRIED_CHARACTER_IDENTITY_KEYS = [
+        'characterPortraitIds' => 'character_portrait_ids',
+        'characterDisplayNames' => 'character_display_names',
+    ];
+
+    /**
+     * The identity maps from {@see CARRIED_CHARACTER_IDENTITY_KEYS}, read from the source game state and
+     * kept only for the players whose selections are carried. Empty maps are left out.
+     *
+     * @param array<string, mixed> $sourceState
+     * @param array<string, string> $characterSelections
+     * @return array<string, array<string, string>>
+     */
+    private static function carriedCharacterIdentity(array $sourceState, array $characterSelections): array
+    {
+        $patch = [];
+        foreach (self::CARRIED_CHARACTER_IDENTITY_KEYS as $key => $legacyKey) {
+            $map = $sourceState[$key] ?? $sourceState[$legacyKey] ?? null;
+            if (!is_array($map)) {
+                continue;
+            }
+            $kept = [];
+            foreach ($characterSelections as $pid => $_characterId) {
+                $value = $map[$pid] ?? null;
+                if (is_string($value) && $value !== '') {
+                    $kept[(string) $pid] = $value;
+                }
+            }
+            if ($kept !== []) {
+                $patch[$key] = $kept;
+            }
+        }
+        return $patch;
     }
 
     /**
