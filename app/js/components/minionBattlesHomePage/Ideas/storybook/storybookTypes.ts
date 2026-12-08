@@ -49,6 +49,13 @@ export interface StorybookEntry {
     render: (values: StorybookControlValues, setValue: StorybookSetValue) => ReactNode;
 }
 
+/** A titled group of entries in the Storybook's left list (`STORYBOOK_SECTIONS`). */
+export interface StorybookSection {
+    id: string;
+    label: string;
+    entries: readonly StorybookEntry[];
+}
+
 export function defaultStorybookValues(controls: readonly StorybookControl[]): Record<string, StorybookControlValue> {
     return Object.fromEntries(controls.map((c) => [c.id, c.defaultValue]));
 }

@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { UserDataProvider } from '../../../../user/UserDataProvider';
-import { STORYBOOK_ENTRIES } from './storybookEntries';
+import { STORYBOOK_ENTRIES, STORYBOOK_SECTIONS } from './storybookEntries';
+import { StorybookEntryList } from './StorybookView';
 import {
     defaultStorybookValues,
     storybookSearchParams,
@@ -34,6 +35,22 @@ describe('storybook entries', () => {
         for (const entry of STORYBOOK_ENTRIES) {
             const values = defaultStorybookValues(entry.controls);
             for (const c of entry.controls) expect(values[c.id]).toBeDefined();
+        }
+    });
+
+    it('the left list groups entries under section headings, in registry order', () => {
+        const html = renderToStaticMarkup(<StorybookEntryList sections={STORYBOOK_SECTIONS} selectedId={null} onSelect={() => {}} />);
+        const order = STORYBOOK_SECTIONS.flatMap((s) => [s.label, ...s.entries.map((e) => e.name)]);
+        let at = 0;
+        for (const text of order) {
+            const next = html.indexOf(`>${text}<`, at);
+            expect(next, text).toBeGreaterThanOrEqual(at);
+            at = next;
+        }
+        expect(STORYBOOK_ENTRIES).toEqual(STORYBOOK_SECTIONS.flatMap((s) => s.entries));
+        for (const section of STORYBOOK_SECTIONS) {
+            const names = section.entries.map((e) => e.name);
+            expect(names, section.label).toEqual([...names].sort((a, b) => a.localeCompare(b)));
         }
     });
 

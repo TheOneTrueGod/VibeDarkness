@@ -7,7 +7,7 @@ import IdeaCategoryDetail from './IdeaCategoryDetail';
 import PlanList from './PlanList';
 import PlanDetail from './PlanDetail';
 import { useIdeasRoute } from './useIdeasRoute';
-import { STORYBOOK_ENTRIES } from './storybook/storybookEntries';
+import { STORYBOOK_ENTRIES, STORYBOOK_SECTIONS } from './storybook/storybookEntries';
 import StorybookView, { StorybookEntryList } from './storybook/StorybookView';
 import GlossaryView from './GlossaryView';
 import type { IdeasViewId } from '../../ability-tests/campaignTabPaths';
@@ -78,7 +78,7 @@ export default function IdeasPanel() {
         center = <GlossaryView />;
     } else {
         const entry = STORYBOOK_ENTRIES.find((e) => e.id === itemId) ?? null;
-        left = <StorybookEntryList entries={STORYBOOK_ENTRIES} selectedId={entry?.id ?? null} onSelect={selectItem} />;
+        left = <StorybookEntryList sections={STORYBOOK_SECTIONS} selectedId={entry?.id ?? null} onSelect={selectItem} />;
         center = <StorybookView entry={entry} />;
     }
 

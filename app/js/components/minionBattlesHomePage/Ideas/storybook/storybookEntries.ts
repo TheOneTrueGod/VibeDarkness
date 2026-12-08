@@ -1,4 +1,4 @@
-import type { StorybookEntry } from './storybookTypes';
+import type { StorybookEntry, StorybookSection } from './storybookTypes';
 import { RESOURCES_STORY } from './entries/resourcesStory';
 import { RESEARCH_CARDS_STORY } from './entries/researchCardsStory';
 import { GARDEN_HEART_STORY } from './entries/gardenHeartStory';
@@ -16,8 +16,38 @@ import { MISSION_MAP_STORY } from './entries/missionMapStory';
 import { BATTLE_TIMELINE_STORY } from './entries/battleTimelineStory';
 import { STORY_BACKDROPS_STORY } from './entries/storyBackdropsStory';
 
+/** A section's entries sorted by name, as the left list shows them. */
+function byName(entries: readonly StorybookEntry[]): readonly StorybookEntry[] {
+    return [...entries].sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /**
- * Storybook entries, in left-list order. To add one, write an `entries/<name>Story.tsx` exporting a
- * {@link StorybookEntry} (render the real game components, never copies) and list it here.
+ * Storybook sections, in left-list order; each section's entries are sorted by name. To add an entry, write an
+ * `entries/<name>Story.tsx` exporting a {@link StorybookEntry} (render the real game components, never copies)
+ * and list it in the section it belongs to.
  */
-export const STORYBOOK_ENTRIES: readonly StorybookEntry[] = [RESOURCES_STORY, RESEARCH_CARDS_STORY, GARDEN_HEART_STORY, GRAVITY_CIRCLES_STORY, LIGHT_CIRCLES_STORY, WINDDANCER_STORY, TERRAIN_STORY, EFFECTS_STORY, TURN_PLAQUE_STORY, ABILITY_CARDS_STORY, BUFFS_STORY, OBJECTIVES_STORY, STORY_BUTTONS_STORY, STORY_BACKDROPS_STORY, MISSION_MAP_STORY, BATTLE_TIMELINE_STORY];
+export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
+    {
+        id: 'ability-effects',
+        label: 'Ability effects',
+        entries: [GRAVITY_CIRCLES_STORY, LIGHT_CIRCLES_STORY, WINDDANCER_STORY, EFFECTS_STORY],
+    },
+    {
+        id: 'battle-ui',
+        label: 'Battle UI Components',
+        entries: [TURN_PLAQUE_STORY, ABILITY_CARDS_STORY, RESOURCES_STORY, BUFFS_STORY, OBJECTIVES_STORY, BATTLE_TIMELINE_STORY],
+    },
+    {
+        id: 'menu-ui',
+        label: 'Menu UI Components',
+        entries: [RESEARCH_CARDS_STORY, MISSION_MAP_STORY, STORY_BUTTONS_STORY, STORY_BACKDROPS_STORY],
+    },
+    {
+        id: 'other',
+        label: 'Other',
+        entries: [TERRAIN_STORY, GARDEN_HEART_STORY],
+    },
+] satisfies StorybookSection[]).map((section) => ({ ...section, entries: byName(section.entries) }));
+
+/** Every entry, in left-list order (the sections flattened). The first one is the default page. */
+export const STORYBOOK_ENTRIES: readonly StorybookEntry[] = STORYBOOK_SECTIONS.flatMap((s) => s.entries);

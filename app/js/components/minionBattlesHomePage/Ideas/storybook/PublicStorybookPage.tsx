@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import PanelLayout from '../../PanelLayout';
 import { ideasPath, storybookEntryIdFromPath } from '../../../ability-tests/campaignTabPaths';
-import { STORYBOOK_ENTRIES } from './storybookEntries';
+import { STORYBOOK_ENTRIES, STORYBOOK_SECTIONS } from './storybookEntries';
 import StorybookView, { StorybookEntryList } from './StorybookView';
 
 /**
@@ -29,7 +29,7 @@ export default function PublicStorybookPage() {
                 leftSize="small"
                 left={
                     <StorybookEntryList
-                        entries={STORYBOOK_ENTRIES}
+                        sections={STORYBOOK_SECTIONS}
                         selectedId={entry?.id ?? null}
                         onSelect={(id) => navigate(ideasPath('storybook', id))}
                     />

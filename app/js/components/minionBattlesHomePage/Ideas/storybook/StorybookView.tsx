@@ -9,27 +9,38 @@ import {
     type StorybookControlValue,
     type StorybookControlValues,
     type StorybookEntry,
+    type StorybookSection,
 } from './storybookTypes';
 
-/** Storybook left pane: one row per registered entry. */
+/** Storybook left pane: each section's heading, then one row per entry in it. */
 export function StorybookEntryList({
-    entries,
+    sections,
     selectedId,
     onSelect,
 }: {
-    entries: readonly StorybookEntry[];
+    sections: readonly StorybookSection[];
     selectedId: string | null;
     onSelect: (id: string) => void;
 }) {
     return (
-        <div className="p-3 flex flex-col gap-1">
-            {entries.map((entry) => (
-                <IdeasSidebarButton
-                    key={entry.id}
-                    selected={entry.id === selectedId}
-                    onClick={() => onSelect(entry.id)}
-                    label={entry.name}
-                />
+        <div className="p-3 flex flex-col gap-4">
+            {sections.map((section) => (
+                <section key={section.id} aria-labelledby={`storybook-section-${section.id}`} className="flex flex-col gap-1">
+                    <h3 id={`storybook-section-${section.id}`} className="px-3 text-xs font-semibold uppercase tracking-wide text-muted">
+                        {section.label}
+                    </h3>
+                    {/* Entries sit indented under their heading (the shared sidebar button stays unindented elsewhere). */}
+                    <div className="flex flex-col gap-1 pl-3">
+                        {section.entries.map((entry) => (
+                            <IdeasSidebarButton
+                                key={entry.id}
+                                selected={entry.id === selectedId}
+                                onClick={() => onSelect(entry.id)}
+                                label={entry.name}
+                            />
+                        ))}
+                    </div>
+                </section>
             ))}
         </div>
     );
