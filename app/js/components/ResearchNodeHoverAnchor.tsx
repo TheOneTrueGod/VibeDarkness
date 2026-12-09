@@ -1,7 +1,7 @@
 /**
  * Shared hover preview for a research node: the floating compact ResearchNodeCard
  * that {@link ResearchRewardTinyChip} opens. Story choice buttons that grant a node
- * use the same preview, with the button as the anchor instead of a pill.
+ * open the node's tooltip directly instead (`ResearchNodeTooltipAnchor`).
  */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -110,39 +110,5 @@ export function ResearchNodePreviewPortal({
             />
         </div>,
         document.body,
-    );
-}
-
-/** Fills its parent and opens the research-node preview while the pointer is over it. */
-export default function ResearchNodeHoverAnchor({
-    node,
-    tree,
-    children,
-}: {
-    node: ResearchNodeDef;
-    tree?: ResearchTreeDef;
-    children: React.ReactNode;
-}) {
-    const anchorRef = useRef<HTMLDivElement>(null);
-    const hover = useResearchNodePreviewHover();
-
-    return (
-        <div
-            data-classname="ResearchNodeHoverAnchor"
-            ref={anchorRef}
-            className="flex h-full min-h-0 w-full min-w-0"
-            onMouseEnter={hover.openPreview}
-            onMouseLeave={hover.scheduleClose}
-        >
-            {children}
-            <ResearchNodePreviewPortal
-                open={hover.open}
-                anchorRef={anchorRef}
-                node={node}
-                tree={tree}
-                onMouseEnter={hover.clearHideTimer}
-                onMouseLeave={hover.scheduleClose}
-            />
-        </div>
     );
 }

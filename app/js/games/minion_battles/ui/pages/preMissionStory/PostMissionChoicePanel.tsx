@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react';
 import { Star } from 'lucide-react';
 import type { ChoicePhrase, StoryChoiceAction, StoryChoiceOptionRow } from '../../../storylines/storyTypes';
-import ResearchNodeHoverAnchor from '../../../../../components/ResearchNodeHoverAnchor';
+import ResearchNodeTooltipAnchor, {
+    ResearchDescriptionText,
+} from '../../components/ResearchNodeTooltip';
 import StoryChoiceGrid, {
     STORY_CHOICE_CELL_BUTTON_BASE,
     STORY_CHOICE_CELL_BUTTON_DISABLED,
@@ -14,7 +16,7 @@ import { storyChoiceTestId } from '../../../../../testing/testIds';
 import DisabledStoryChoiceTooltip, {
     UNAVAILABLE_CHOICE_REASON,
 } from './DisabledStoryChoiceTooltip';
-import type { ResearchNodeDef } from '../../../../../researchTrees/types';
+import type { ResearchNodeDef, ResearchNodeLevels } from '../../../../../researchTrees/types';
 import { getResearchTree } from '../../../../../researchTrees/list';
 import { TestIds } from '../../../../../testing/testIds';
 import { arrangeStoryChoiceGridSlots, isStoryChoiceSkipOption } from './storyChoiceGrid';
@@ -51,6 +53,10 @@ interface PostMissionChoicePanelProps {
         resolvedOption?: ResolvedPostMissionChoiceOption,
     ) => void;
     onSpectatorComplete: () => void;
+    /** The chooser's research and equipment, so a research reward's before/after preview diffs against them. */
+    researchTrees?: Record<string, string[]>;
+    researchNodeLevels?: ResearchNodeLevels;
+    equipment?: readonly string[];
 }
 
 /** Post-mission choices always offer a skip row (shared with the Skip Chapter wizard). */
@@ -66,6 +72,9 @@ export default function PostMissionChoicePanel({
     resolveChoiceOption,
     onChoose,
     onSpectatorComplete,
+    researchTrees,
+    researchNodeLevels,
+    equipment,
 }: PostMissionChoicePanelProps) {
     const gridSlots = useMemo(
         () => arrangeStoryChoiceGridSlots(options, syntheticPostMissionSkipOption()),
@@ -107,8 +116,10 @@ export default function PostMissionChoicePanel({
                             !isSkip && resolvedOption.researchReward
                                 ? getResearchTree(resolvedOption.researchReward.treeId)
                                 : undefined;
-                        const title = opt.loreTitle ?? opt.label;
-                        const isResearchReward = !isSkip && resolvedOption.researchReward != null;
+                        const researchNode = isSkip ? undefined : resolvedOption.researchReward?.node;
+                        const isResearchReward = researchNode != null;
+                        // A research reward reads as the research itself: its title and description.
+                        const title = researchNode?.title ?? opt.loreTitle ?? opt.label;
                         const disabledReason = resolvedOption.disabled
                             ? (resolvedOption.disabledLabel ?? opt.disabledLabel ?? UNAVAILABLE_CHOICE_REASON)
                             : undefined;
@@ -175,6 +186,17 @@ export default function PostMissionChoicePanel({
                                     <span className="line-clamp-2 text-[10px] leading-snug text-zinc-500 sm:text-xs">
                                         {disabledReason}
                                     </span>
+                                ) : researchNode ? (
+                                    <span
+                                        data-testid={TestIds.storyChoiceResearchDescription}
+                                        className="line-clamp-2 w-full min-h-0 shrink-0 text-[10px] leading-snug text-zinc-300 sm:text-xs"
+                                    >
+                                        <ResearchDescriptionText
+                                            text={researchNode.description}
+                                            keyPrefix={`${opt.id}-desc`}
+                                            textClass=""
+                                        />
+                                    </span>
                                 ) : (
                                     <StoryChoiceDescriptionRow
                                         optionId={opt.id}
@@ -193,15 +215,18 @@ export default function PostMissionChoicePanel({
                             );
                         }
 
-                        if (isResearchReward && resolvedOption.researchReward) {
+                        if (researchNode) {
                             return (
-                                <ResearchNodeHoverAnchor
+                                <ResearchNodeTooltipAnchor
                                     key={opt.id}
-                                    node={resolvedOption.researchReward.node}
+                                    node={researchNode}
                                     tree={researchTree}
+                                    researchTrees={researchTrees}
+                                    researchNodeLevels={researchNodeLevels}
+                                    equipment={equipment}
                                 >
                                     {button}
-                                </ResearchNodeHoverAnchor>
+                                </ResearchNodeTooltipAnchor>
                             );
                         }
 

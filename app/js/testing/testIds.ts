@@ -37,6 +37,7 @@ export const TestIds = {
     researchNodeTreeIcon: 'research-node-tree-icon',
     researchTreeListIcon: 'research-tree-list-icon',
     storyChoiceResearchTreeIcon: 'story-choice-research-tree-icon',
+    storyChoiceResearchDescription: 'story-choice-research-description',
     researchGridResources: 'research-grid-resources',
     researchResetPurchased: 'research-reset-purchased',
     researchResetAdmin: 'research-reset-admin',

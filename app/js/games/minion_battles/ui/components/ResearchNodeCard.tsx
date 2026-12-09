@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { isDisabledResearchNode, type ResearchNodeDef, type ResearchNodeLevels, type ResearchTreeDef } from '../../../../researchTrees/types';
 import { getResearchNodePurchaseCost } from '../../../../researchTrees/evaluator';
 import { getNodeMaxLevels } from '../../../../researchTrees/passiveBonuses';
@@ -9,15 +9,16 @@ import ResourcePill, {
     RESOURCE_PILL_SIZE_MEDIUM,
     RESOURCE_PILL_SIZE_SMALL,
 } from '../../../../components/ResourcePill';
-import StatPill from '../../../../components/StatPill';
 import ResearchTreeIcon from '../../../../components/ResearchTreeIcon';
-import { formatStatPillText, parseStatPillToken, statRemindersInText, type CharacterStatKey } from '../../../../characterStats';
 import { TestIds } from '../../../../testing/testIds';
-import ResearchAbilityPreview from './ResearchAbilityPreview';
-import { KeywordCard } from './AbilityTooltip';
-import { keywordGlossaryEntries } from '../../abilities/keywords/keywordRegistry';
-import { buildResearchNodePreview, researchPreviewIsEmpty } from '../../research/researchNodePreview';
-import { AnchoredPortalTooltip, PORTAL_TOOLTIP_SURFACE_CLASS } from './AnchoredPortalTooltip';
+import { AnchoredPortalTooltip } from './AnchoredPortalTooltip';
+import {
+    RESEARCH_NODE_TOOLTIP_CLASS,
+    ResearchDescriptionText,
+    researchDescriptionPlainText,
+    useResearchNodeTooltipContent,
+    useResearchNodeTooltipHover,
+} from './ResearchNodeTooltip';
 import { useCurrentUser } from '../../../../user/useCurrentUser';
 import {
     formatMissingRequirementsLine,
@@ -39,9 +40,6 @@ import {
     RESEARCH_NODE_REQUIREMENTS_LINES,
     RESEARCH_NODE_REQUIREMENTS_SLOT_HEIGHT_PX,
 } from './researchNodeCardLayout';
-
-/** How long the node tooltip stays up while the pointer crosses onto it. */
-const RESEARCH_NODE_TOOLTIP_HANDOFF_MS = 120;
 
 export interface ResearchRequirementBadge {
     id: string;
@@ -181,58 +179,6 @@ function ResearchRequirementsRow({
     );
 }
 
-interface DescriptionSegment {
-    /** Plain text of the segment (a stat pill's is e.g. "+20 Max Health"). */
-    text: string;
-    highlighted: boolean;
-    /** Set for `{stat:<key>:<amount>}` tokens, drawn as a `StatPill`. */
-    statPill?: { key: CharacterStatKey; amount: string };
-}
-
-function parseHighlightedSegments(text: string): DescriptionSegment[] {
-    const segments: DescriptionSegment[] = [];
-    const re = /\{([^}]*)\}/g;
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = re.exec(text)) !== null) {
-        if (match.index > lastIndex) {
-            segments.push({ text: text.slice(lastIndex, match.index), highlighted: false });
-        }
-        const statPill = parseStatPillToken(match[1]);
-        segments.push(statPill
-            ? { text: formatStatPillText(statPill.key, statPill.amount), highlighted: false, statPill }
-            : { text: match[1], highlighted: true });
-        lastIndex = match.index + match[0].length;
-    }
-    if (lastIndex < text.length) {
-        segments.push({ text: text.slice(lastIndex), highlighted: false });
-    }
-    return segments;
-}
-
-/** Description text with `{highlights}` in amber and `{stat:...}` tokens as stat pills. */
-function DescriptionText({ text, keyPrefix, textClass }: { text: string; keyPrefix: string; textClass: string }) {
-    return (
-        <>
-            {parseHighlightedSegments(text).map((segment, idx) => segment.statPill ? (
-                <StatPill
-                    key={`${keyPrefix}-${idx}`}
-                    stat={segment.statPill.key}
-                    amount={segment.statPill.amount}
-                    size={RESOURCE_PILL_SIZE_SMALL}
-                />
-            ) : (
-                <span key={`${keyPrefix}-${idx}`} className={segment.highlighted ? 'text-amber-300' : textClass}>
-                    {segment.text}
-                </span>
-            ))}
-        </>
-    );
-}
-
-/** Width of a stat reminder card, matching the keyword cards beside ability tooltips. */
-const STAT_REMINDER_CARD_WIDTH = 150;
-
 export default function ResearchNodeCard({
     node,
     tree: treeProp,
@@ -270,84 +216,25 @@ export default function ResearchNodeCard({
     const hasReqBadges = showRequirements && requirementBadges.length > 0;
     const showRequirementsStrip = showPrereqRow && hasUnmetResearchRequirements(researchRequirementEntries);
     const [reqHover, setReqHover] = useState(false);
-    const owningTreeForPreview = treeProp ?? getResearchTreeContainingNode(node.id);
-    const hoverPreview = useMemo(
-        () => (owningTreeForPreview
-            ? buildResearchNodePreview({
-                treeId: owningTreeForPreview.id,
-                node,
-                researchTrees,
-                researchNodeLevels,
-                currentLevel,
-                equipment,
-            })
-            : null),
-        [owningTreeForPreview, node, researchTrees, researchNodeLevels, currentLevel, equipment],
-    );
-    const hasHoverPreview = hoverPreview != null && !researchPreviewIsEmpty(hoverPreview);
-    // What each stat in the description means (e.g. Attack), shown beside the tooltip like ability keyword cards.
-    const statReminders = useMemo(() => statRemindersInText(node.description), [node.description]);
-    // Keywords and glossary terms highlighted in the description (e.g. {Lanternite Affinity}) get their reminder cards too.
-    const keywordReminders = useMemo(
-        () => keywordGlossaryEntries(
-            parseHighlightedSegments(node.description).filter((s) => s.highlighted).map((s) => s.text),
-        ),
-        [node.description],
-    );
-    const hasMainTooltipContent = Boolean(node.flavorText || selectionReason || hasHoverPreview);
-    const hasTooltipContent = hasMainTooltipContent || statReminders.length > 0 || keywordReminders.length > 0;
+    const owningTree = treeProp ?? getResearchTreeContainingNode(node.id);
+    const { hasContent: hasTooltipContent, content: tooltipGroup } = useResearchNodeTooltipContent({
+        node,
+        tree: owningTree,
+        selectionReason,
+        researchTrees,
+        researchNodeLevels,
+        currentLevel,
+        equipment,
+    });
 
     const anchorRef = useRef<HTMLDivElement>(null);
-    const [flavorHover, setFlavorHover] = useState(false);
-    const [portalHover, setPortalHover] = useState(false);
-    const flavorHoverRef = useRef(false);
-    const portalHoverRef = useRef(false);
-    const closeTimerRef = useRef<number | null>(null);
-
-    const cancelTooltipClose = useCallback(() => {
-        if (closeTimerRef.current != null) {
-            window.clearTimeout(closeTimerRef.current);
-            closeTimerRef.current = null;
-        }
-    }, []);
-
-    const scheduleTooltipClose = useCallback(() => {
-        cancelTooltipClose();
-        closeTimerRef.current = window.setTimeout(() => {
-            closeTimerRef.current = null;
-            if (flavorHoverRef.current || portalHoverRef.current) return;
-            setFlavorHover(false);
-            setPortalHover(false);
-        }, RESEARCH_NODE_TOOLTIP_HANDOFF_MS);
-    }, [cancelTooltipClose]);
-
-    useEffect(() => cancelTooltipClose, [cancelTooltipClose]);
-
-    const handleFlavorEnter = useCallback(() => {
-        if (!hasTooltipContent) return;
-        flavorHoverRef.current = true;
-        setFlavorHover(true);
-        cancelTooltipClose();
-    }, [hasTooltipContent, cancelTooltipClose]);
-
-    const handleFlavorLeave = useCallback(() => {
-        flavorHoverRef.current = false;
+    const tooltipHover = useResearchNodeTooltipHover(hasTooltipContent);
+    const { onAnchorLeave } = tooltipHover;
+    const handleCardLeave = useCallback(() => {
         setReqHover(false);
-        scheduleTooltipClose();
-    }, [scheduleTooltipClose]);
+        onAnchorLeave();
+    }, [onAnchorLeave]);
 
-    const handlePortalEnter = useCallback(() => {
-        portalHoverRef.current = true;
-        setPortalHover(true);
-        cancelTooltipClose();
-    }, [cancelTooltipClose]);
-
-    const handlePortalLeave = useCallback(() => {
-        portalHoverRef.current = false;
-        scheduleTooltipClose();
-    }, [scheduleTooltipClose]);
-
-    const owningTree = owningTreeForPreview;
     const chromeTree = getResearchNodeChromeTree(node, owningTree);
     const treeChrome = resolveResearchTreeChrome(chromeTree);
     const usesThemeFill = Boolean(treeChrome.secondaryColour);
@@ -456,7 +343,7 @@ export default function ResearchNodeCard({
             <div
                 className={`${descSizeClass} shrink-0 ${bodyTextClass} line-clamp-3`}
                 // Full text on hover when the clamp cuts the description short.
-                title={parseHighlightedSegments(node.description).map((segment) => segment.text).join('')}
+                title={researchDescriptionPlainText(node.description)}
                 style={{
                     display: '-webkit-box',
                     WebkitLineClamp: descClampLines,
@@ -470,7 +357,7 @@ export default function ResearchNodeCard({
                         : { minHeight: 0 }),
                 }}
             >
-                <DescriptionText text={node.description} keyPrefix={`${node.id}-desc`} textClass={bodyTextClass} />
+                <ResearchDescriptionText text={node.description} keyPrefix={`${node.id}-desc`} textClass={bodyTextClass} />
             </div>
             </div>
             {showCost && (
@@ -521,62 +408,17 @@ export default function ResearchNodeCard({
         </div>
     );
 
-    // Tooltip content: the main box (flavour, selection reason, before/after) and stat reminder cards to its right.
-    const tooltipGroup = (
-        <>
-            {hasMainTooltipContent && (
-                <div className={`${PORTAL_TOOLTIP_SURFACE_CLASS} w-max min-w-0 px-3 py-2 text-xs text-gray-200`}>
-                    {node.flavorText && <p className="mt-0.5 italic text-gray-200">{node.flavorText}</p>}
-                    {selectionReason && (
-                        <p className={`${node.flavorText ? 'mt-2' : 'mt-0.5'} text-rose-200`}>{selectionReason}</p>
-                    )}
-                    {owningTree && hasHoverPreview && (
-                        <ResearchAbilityPreview
-                            treeId={owningTree.id}
-                            node={node}
-                            researchTrees={researchTrees}
-                            researchNodeLevels={researchNodeLevels}
-                            currentLevel={currentLevel}
-                            equipment={equipment}
-                            divided={Boolean(node.flavorText || selectionReason)}
-                        />
-                    )}
-                </div>
-            )}
-            {(statReminders.length > 0 || keywordReminders.length > 0) && (
-                // Reminder cards for the stats and keywords in the description, like keyword cards beside ability tooltips.
-                <div className="flex shrink-0 flex-col gap-2" style={{ width: STAT_REMINDER_CARD_WIDTH }}>
-                    {statReminders.map((entry) => (
-                        <div
-                            key={entry.key}
-                            data-testid={`research-stat-reminder-${entry.key}`}
-                            className="rounded-lg border border-white bg-black p-2 text-xs shadow-lg"
-                        >
-                            <h4 className="mb-1 font-bold text-amber-300">{entry.title}</h4>
-                            <div className="leading-snug">
-                                <DescriptionText text={entry.reminder} keyPrefix={`${node.id}-${entry.key}-reminder`} textClass="text-gray-200" />
-                            </div>
-                        </div>
-                    ))}
-                    {keywordReminders.map((entry) => (
-                        <KeywordCard key={`keyword:${entry.title}`} entry={entry} />
-                    ))}
-                </div>
-            )}
-        </>
-    );
-
     const pinned = tooltipMode === 'pinned';
     const flavorPortal = pinned ? null : (
         <AnchoredPortalTooltip
             anchorRef={anchorRef}
-            open={(flavorHover || portalHover) && !reqHover && hasTooltipContent}
+            open={tooltipHover.open && !reqHover}
             placement="top"
             interactive
             bare
-            onPointerEnter={handlePortalEnter}
-            onPointerLeave={handlePortalLeave}
-            className="flex max-w-[min(92vw,780px)] items-start gap-2"
+            onPointerEnter={tooltipHover.onPortalEnter}
+            onPointerLeave={tooltipHover.onPortalLeave}
+            className={RESEARCH_NODE_TOOLTIP_CLASS}
         >
             {tooltipGroup}
         </AnchoredPortalTooltip>
@@ -587,8 +429,8 @@ export default function ResearchNodeCard({
             data-classname="ResearchNodeCard"
             ref={anchorRef}
             className="relative"
-            onMouseEnter={handleFlavorEnter}
-            onMouseLeave={handleFlavorLeave}
+            onMouseEnter={tooltipHover.onAnchorEnter}
+            onMouseLeave={handleCardLeave}
         >
             {hasReqBadges && (
                 <div className="absolute right-full top-0 z-10 flex max-w-[150px] flex-col gap-1 items-end pr-2">

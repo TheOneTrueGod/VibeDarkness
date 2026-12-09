@@ -13,6 +13,7 @@ import { WINDDANCER_STORY } from './entries/winddancerStory';
 import { SINGULARITY_STORY } from './entries/singularityStory';
 import { ABILITY_CARDS_STORY } from './entries/abilityCardsStory';
 import { STORY_BUTTONS_STORY } from './entries/storyButtonsStory';
+import { STORY_CHOICES_STORY } from './entries/storyChoicesStory';
 import { MISSION_MAP_STORY } from './entries/missionMapStory';
 import { BATTLE_TIMELINE_STORY } from './entries/battleTimelineStory';
 import { STORY_BACKDROPS_STORY } from './entries/storyBackdropsStory';
@@ -43,7 +44,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'menu-ui',
         label: 'Menu UI Components',
-        entries: [RESEARCH_CARDS_STORY, MISSION_MAP_STORY, STORY_BUTTONS_STORY, STORY_BACKDROPS_STORY],
+        entries: [RESEARCH_CARDS_STORY, MISSION_MAP_STORY, STORY_BUTTONS_STORY, STORY_CHOICES_STORY, STORY_BACKDROPS_STORY],
     },
     {
         id: 'other',

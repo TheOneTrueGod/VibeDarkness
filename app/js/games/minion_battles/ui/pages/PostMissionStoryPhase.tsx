@@ -694,6 +694,9 @@ export default function PostMissionStoryPhase({
             resolveChoiceOption={resolveChoiceOption}
             onChoose={handleChoice}
             onSpectatorComplete={() => onComplete({})}
+            researchTrees={myResearchTrees}
+            researchNodeLevels={myResearchNodeLevels}
+            equipment={myEquipment}
         />
     ) : null;
 
