@@ -1,7 +1,7 @@
 /**
  * How a research node's tooltip shows what it changes (`ResearchAbilityPreview`):
- * - `inline` (default): one description per stat or ability, removed words struck in red and added words in
- *   green ("Deals ~~2~~ 3 damage").
+ * - `inline` (default): one description per stat or ability, removed words in red, a white arrow, then added
+ *   words in green ("Deals 2 → 3 damage").
  * - `columns`: the older Before → After columns (stat boxes and ability cards side by side).
  *
  * A per-browser setting (Debug Toggles), which a {@link ResearchPreviewStyleContext} provider can override

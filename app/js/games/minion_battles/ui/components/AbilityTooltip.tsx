@@ -104,12 +104,7 @@ export default function AbilityTooltip({
     const reasonDisplay = disabledReason ? getDisabledReasonDisplay(disabledReason) : null;
     const renderedLines = resolveLinesForRender(lines, segmentLines);
     // Reminder cards for described keywords used above (e.g. Rend), shown beside the tooltip.
-    const keywordEntries = [
-        ...keywordGlossaryEntries(
-            renderedLines.flatMap((segs) => segs.filter((seg) => seg.dynamic).map((seg) => seg.text)),
-        ),
-        ...extraKeywordEntries,
-    ];
+    const keywordEntries = tooltipKeywordEntries(renderedLines, extraKeywordEntries);
 
     if (isMobileOverlay) {
         return (
@@ -152,33 +147,9 @@ export default function AbilityTooltip({
         );
     }
 
-    const body = (
-        <>
-            <h3 className="text-white font-bold text-xs mb-4 text-center">{title}</h3>
-            <div className="text-xs space-y-1" style={{ lineHeight: LINE_HEIGHT }}>
-                {renderedLines.map((segs, i) => (
-                    <div key={i}>
-                        {renderSegmentSpans(segs, 'text-gray-200')}
-                    </div>
-                ))}
-            </div>
-            {flavorText && <p className="mt-3 text-xs italic text-muted">{flavorText}</p>}
-            {timeline && <SimplifiedAbilityTimeline timeline={timeline} className="mt-auto pt-3" />}
-        </>
-    );
-
-    const desktopClassName =
-        'flex flex-col rounded-lg border border-white bg-black p-3 shadow-lg';
-
     if (!anchorRef) {
         return null;
     }
-
-    const mainCard = (
-        <div className={desktopClassName} style={{ width: TOOLTIP_WIDTH, minHeight: TOOLTIP_HEIGHT }}>
-            {body}
-        </div>
-    );
 
     return (
         <AnchoredPortalTooltip
@@ -189,6 +160,56 @@ export default function AbilityTooltip({
             bare
             className="flex items-start gap-2"
         >
+            <AbilityTooltipCards
+                title={title}
+                content={
+                    renderedLines.map((segs, i) => (
+                        <div key={i}>
+                            {renderSegmentSpans(segs, 'text-gray-200')}
+                        </div>
+                    ))
+                }
+                flavorText={flavorText}
+                timeline={timeline}
+                keywordEntries={keywordEntries}
+                reasonDisplay={reasonDisplay}
+            />
+        </AnchoredPortalTooltip>
+    );
+}
+
+export interface AbilityTooltipCardsProps {
+    /** The card's heading: the ability name, or any node (e.g. a research diff of the name). */
+    title: React.ReactNode;
+    /** The card text, one element per line. */
+    content: React.ReactNode;
+    flavorText?: string;
+    timeline?: SimplifiedTimelineModel;
+    /** An older timeline drawn faded above `timeline` (a research upgrade that changes the cast's timing). */
+    previousTimeline?: SimplifiedTimelineModel;
+    /** Reminder cards in a column to the right of the card. */
+    keywordEntries?: readonly KeywordGlossaryEntry[];
+    /** Why the ability can't be used, in a rose card to the left. */
+    reasonDisplay?: { title: string; description: string } | null;
+}
+
+/**
+ * The desktop ability tooltip's cards: the roughly square card (title, text, flavour, timeline at the bottom)
+ * with an optional disabled-reason card on its left and keyword reminder cards on its right. Returns the cards
+ * as siblings: put them in a `flex items-start gap-2` row. `AbilityTooltip` portals them beside an ability card;
+ * the research preview draws them in place.
+ */
+export function AbilityTooltipCards({
+    title,
+    content,
+    flavorText,
+    timeline,
+    previousTimeline,
+    keywordEntries = [],
+    reasonDisplay,
+}: AbilityTooltipCardsProps) {
+    return (
+        <>
             {reasonDisplay && (
                 // Why the ability can't be used, on the left; reminder cards sit on the right.
                 <div className="rounded-lg border border-rose-400 bg-black p-2 shadow-lg" style={{ width: KEYWORD_CARD_WIDTH }}>
@@ -198,7 +219,28 @@ export default function AbilityTooltip({
                     </p>
                 </div>
             )}
-            {mainCard}
+            <div
+                data-classname="AbilityTooltipCard"
+                className="flex flex-col rounded-lg border border-white bg-black p-3 shadow-lg"
+                style={{ width: TOOLTIP_WIDTH, minHeight: TOOLTIP_HEIGHT }}
+            >
+                <h3 className="text-white font-bold text-xs mb-4 text-center">{title}</h3>
+                <div className="text-xs space-y-1" style={{ lineHeight: LINE_HEIGHT }}>
+                    {content}
+                </div>
+                {flavorText && <p className="mt-3 text-xs italic text-muted">{flavorText}</p>}
+                {(timeline || previousTimeline) && (
+                    <div className="mt-auto flex flex-col gap-1 pt-3">
+                        {previousTimeline && (
+                            <SimplifiedAbilityTimeline
+                                timeline={previousTimeline}
+                                className="opacity-40 grayscale"
+                            />
+                        )}
+                        {timeline && <SimplifiedAbilityTimeline timeline={timeline} />}
+                    </div>
+                )}
+            </div>
             {keywordEntries.length > 0 && (
                 <div className="flex flex-col gap-2" style={{ width: KEYWORD_CARD_WIDTH }}>
                     {keywordEntries.map((entry) => (
@@ -206,8 +248,19 @@ export default function AbilityTooltip({
                     ))}
                 </div>
             )}
-        </AnchoredPortalTooltip>
+        </>
     );
+}
+
+/** Reminder cards for the described keywords among a tooltip's dynamic spans, then `extra`. */
+export function tooltipKeywordEntries(
+    lines: readonly (readonly { text: string; dynamic: boolean }[])[],
+    extra: readonly KeywordGlossaryEntry[] = [],
+): KeywordGlossaryEntry[] {
+    return [
+        ...keywordGlossaryEntries(lines.flatMap((segs) => segs.filter((seg) => seg.dynamic).map((seg) => seg.text))),
+        ...extra,
+    ];
 }
 
 /** A Slay-the-Spire-style reminder card for one keyword (title + description). Also used by the Ideas Glossary. */

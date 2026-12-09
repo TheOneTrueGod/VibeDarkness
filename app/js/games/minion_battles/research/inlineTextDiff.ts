@@ -1,11 +1,11 @@
 /**
  * Word-level inline diff of two texts, for the research preview's "inline" style: one description in which
- * removed words are struck out and added words follow them ("Deals ~~2~~ 3 damage ~~3~~ 5 times").
+ * removed words are marked and the added words follow them ("Deals [2 → 3] damage [3 → 5] times").
  *
  * Texts are lines of styled segments (an ability tooltip's static / dynamic spans), so unchanged words keep
  * their look. Lines are matched first (identical lines stay whole); a changed line is word-diffed against
  * the line it replaced (when one line replaced one line, or they share enough words), otherwise the old line
- * is struck and the new one added.
+ * is marked removed and the new one added.
  */
 
 import type { TooltipLineSegment } from '../abilities/tooltipLineSegments';
@@ -83,8 +83,8 @@ function lcsOps<T>(a: readonly T[], b: readonly T[], key: (x: T) => string): { o
 }
 
 /**
- * Word diff of two token lists. A lone space between two changes joins them ("~~1 enemy~~ all enemies", not
- * "~~1~~ all ~~enemy~~ enemies"), and inside each change the removed words come before the added ones.
+ * Word diff of two token lists. A lone space between two changes joins them ("[1 enemy → all enemies]", not
+ * "[1 → all] [enemy → enemies]"), and inside each change the removed words come before the added ones.
  */
 function diffTokens(before: readonly StyledToken[], after: readonly StyledToken[]): InlineDiffToken[] {
     const raw = lcsOps(before, after, (t) => t.text);

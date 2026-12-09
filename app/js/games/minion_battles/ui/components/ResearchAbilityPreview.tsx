@@ -21,11 +21,20 @@ import {
     type InlineDiffLine,
 } from '../../research/inlineTextDiff';
 import { useResearchPreviewStyle } from '../../research/researchPreviewStyle';
-import InlineDiffText from './InlineDiffText';
+import InlineDiffText, { DiffArrow, InlineDiffLineView } from './InlineDiffText';
+import { AbilityTooltipCards, tooltipKeywordEntries } from './AbilityTooltip';
+import { recoveryGlossaryEntries } from './recoveryChargeDefinitions';
+import { getAbilityUseConfig } from '../../abilities/abilityUses';
+import type { KeywordGlossaryEntry } from '../../abilities/keywords/keywordRegistry';
+import {
+    SIMPLIFIED_TIMELINE_SECTION_ORDER,
+    simplifiedAbilityTimelineFor,
+    type SimplifiedAbilityTimeline as SimplifiedTimelineModel,
+} from '../../abilities/simplifiedAbilityTimeline';
 
 const COLUMN_LABEL = 'text-[9px] uppercase tracking-wider text-zinc-500 px-0.5';
 const PREVIEW_BOX = 'rounded-lg border border-white bg-black px-2 py-1.5';
-const REMOVED_VALUE = 'text-rose-400 line-through decoration-rose-400/90';
+const REMOVED_VALUE = 'text-rose-400 no-underline';
 const ADDED_VALUE = 'text-emerald-400 font-semibold no-underline';
 
 export interface ResearchAbilityPreviewProps {
@@ -139,47 +148,78 @@ function UpgradeColumns({ pair, beforeView, afterView }: UpgradeProps) {
 interface UpgradeDiff {
     title: InlineDiffLine[];
     lines: InlineDiffLine[];
+    flavorText?: string;
+    timeline: SimplifiedTimelineModel;
+    /** The old timeline, set only when the upgrade changes it. */
+    previousTimeline?: SimplifiedTimelineModel;
+    keywordEntries: KeywordGlossaryEntry[];
 }
 
-/** The upgraded ability's name and card text, each diffed word by word. Null when either ability is unknown. */
+function sameTimeline(a: SimplifiedTimelineModel, b: SimplifiedTimelineModel): boolean {
+    return SIMPLIFIED_TIMELINE_SECTION_ORDER.every((id) => Math.abs(a[id] - b[id]) < 1e-6);
+}
+
+/**
+ * The upgraded ability's tooltip as one card: its name and text diffed word by word, the after timeline
+ * (with the old one when it changes) and the after card's keyword reminders. Null when either ability is unknown.
+ */
 function diffUpgrade({ pair, beforeView, afterView }: UpgradeProps): UpgradeDiff | null {
     const before = getAbility(pair.beforeAbilityId);
     const after = getAbility(pair.afterAbilityId);
     if (!before || !after) return null;
+    const afterLines = getAbilityTooltipLines(after, afterView).map(parseTooltipLine);
+    const timeline = simplifiedAbilityTimelineFor(after, undefined, afterView);
+    const previousTimeline = simplifiedAbilityTimelineFor(before, undefined, beforeView);
+    const useConfig = getAbilityUseConfig(after.id);
     return {
         title: diffInlineText(before.name, after.name),
-        lines: diffInlineLines(
-            getAbilityTooltipLines(before, beforeView).map(parseTooltipLine),
-            getAbilityTooltipLines(after, afterView).map(parseTooltipLine),
+        lines: diffInlineLines(getAbilityTooltipLines(before, beforeView).map(parseTooltipLine), afterLines),
+        flavorText: after.flavorText,
+        timeline,
+        previousTimeline: sameTimeline(timeline, previousTimeline) ? undefined : previousTimeline,
+        keywordEntries: tooltipKeywordEntries(
+            afterLines,
+            recoveryGlossaryEntries(useConfig.recoveries, useConfig.refillsEachRound),
         ),
     };
 }
 
 /**
- * Inline style: one description with removed words struck and added words in green. When the text does not
- * change (the upgrade only changes uses, costs or modes), it falls back to the before / after cards.
+ * Inline style: the ability's tooltip card (the same `AbilityTooltipCards` as a hovered ability) with removed
+ * words in red, an arrow, and added words in green. When neither text nor timing changes (the upgrade only changes uses,
+ * costs or modes), it falls back to the before / after cards.
  */
 function UpgradeInline(props: UpgradeProps) {
     const { pair, beforeView, afterView } = props;
     const diff = useMemo(() => diffUpgrade({ pair, beforeView, afterView }), [pair, beforeView, afterView]);
-    if (!diff || (!inlineDiffHasChanges(diff.title) && !inlineDiffHasChanges(diff.lines))) {
+    if (
+        !diff ||
+        (!inlineDiffHasChanges(diff.title) && !inlineDiffHasChanges(diff.lines) && !diff.previousTimeline)
+    ) {
         return <UpgradeColumns {...props} />;
     }
     return (
-        <div data-classname="ResearchUpgradeInline" className={`${PREVIEW_BOX} max-w-[300px] text-xs`}>
-            <InlineDiffText lines={diff.title} className="mb-1.5 font-bold" staticClassName="text-white" />
-            <InlineDiffText lines={diff.lines} className="space-y-1 leading-[1.35]" />
+        <div data-classname="ResearchUpgradeInline" className="flex items-start gap-2">
+            <AbilityTooltipCards
+                title={<InlineDiffText lines={diff.title} staticClassName="text-white" />}
+                content={diff.lines.map((line, i) => <InlineDiffLineView key={i} line={line} />)}
+                flavorText={diff.flavorText}
+                timeline={diff.timeline}
+                previousTimeline={diff.previousTimeline}
+                keywordEntries={diff.keywordEntries}
+            />
         </div>
     );
 }
 
-/** The old value struck out, then the new one: "~~50~~ 70". Equal values show once, unmarked. */
+/** The old value in red, an arrow, then the new one in green: "50 → 70". Equal values show once, unmarked. */
 function ValueDiff({ before, after }: { before: string; after: string }) {
     if (before === after) return <span className="text-white">{after}</span>;
     return (
         <span>
             {before !== '' && <del className={REMOVED_VALUE}>{before}</del>}
-            <ins className={`${ADDED_VALUE} ${before !== '' ? 'ml-[0.25em]' : ''}`}>{after}</ins>
+            {before !== '' && <DiffArrow />}
+            <ins className={ADDED_VALUE}>{after}</ins>
         </span>
     );
 }
@@ -195,6 +235,7 @@ function StatInlineRow({ row }: { row: ResearchPreviewStat }) {
             <div className="flex flex-col items-start gap-1" title={row.label}>
                 <div className="flex items-center gap-1.5">
                     {changed && <span className={`${REMOVED_VALUE} text-[12px] tabular-nums`}>{row.before}</span>}
+                    {changed && <DiffArrow />}
                     <StatPill stat={row.stat} amount={row.after} />
                     {!hasDetail && <span className="text-[11px] text-gray-200">{row.label}</span>}
                 </div>
@@ -213,7 +254,10 @@ function StatInlineRow({ row }: { row: ResearchPreviewStat }) {
                 <span className="text-[10px] text-gray-400">{row.label}</span>
                 <div className="flex items-center gap-1.5">
                     {row.before !== row.after && (
-                        <span className={`${REMOVED_VALUE} text-[12px] tabular-nums`}>{row.before}</span>
+                        <>
+                            <span className={`${REMOVED_VALUE} text-[12px] tabular-nums`}>{row.before}</span>
+                            <DiffArrow />
+                        </>
                     )}
                     <ResourcePill
                         resource={row.resource}
@@ -236,7 +280,7 @@ function StatInlineRow({ row }: { row: ResearchPreviewStat }) {
     );
 }
 
-/** Inline style: one box, each stat once, with its old value struck out before the new one. */
+/** Inline style: one box, each stat once, with its old value in red, an arrow, then the new one. */
 function StatInline({ rows }: { rows: ResearchPreviewStat[] }) {
     return (
         <div data-classname="ResearchStatInline" className={`flex min-w-[148px] max-w-[300px] flex-col gap-1.5 ${PREVIEW_BOX}`}>

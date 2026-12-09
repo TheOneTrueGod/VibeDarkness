@@ -1,20 +1,25 @@
 /**
  * Draws an {@link InlineDiffLine} list (from `research/inlineTextDiff.ts`): unchanged words in their own look
- * (amber for dynamic values, like `AbilityTooltip`), removed words struck through in red, added words in green.
+ * (amber for dynamic values, like `AbilityTooltip`), removed words in red, then a white arrow, then added words in green.
  */
 
 import React from 'react';
 import type { InlineDiffLine, InlineDiffToken } from '../../research/inlineTextDiff';
 
-const REMOVED_CLASS = 'text-rose-400 line-through decoration-rose-400/90';
+const REMOVED_CLASS = 'text-rose-400 no-underline';
 const ADDED_CLASS = 'text-emerald-400 font-semibold';
+
+/** The white arrow between removed words (red) and the words that replace them ("2 → 3"). */
+export function DiffArrow() {
+    return <span className="mx-[0.25em] font-normal text-white no-underline" aria-hidden>→</span>;
+}
 
 interface Run {
     op: InlineDiffToken['op'];
     tokens: InlineDiffToken[];
 }
 
-/** Groups adjacent tokens with the same op so each change is one span (one strike line, one gap). */
+/** Groups adjacent tokens with the same op so each change is one span (one colour run, one arrow). */
 function runsOf(tokens: readonly InlineDiffToken[]): Run[] {
     const runs: Run[] = [];
     for (const t of tokens) {
@@ -46,12 +51,13 @@ export function InlineDiffLineView({
                     return <del key={i} className={REMOVED_CLASS}>{text}</del>;
                 }
                 if (run.op === 'added') {
-                    // A thin gap after the struck-out words it replaces, so "~~2~~3" reads as two values.
+                    // An arrow after the removed words it replaces: "2 → 3".
                     const afterRemoved = runs[i - 1]?.op === 'removed';
                     return (
-                        <ins key={i} className={`${ADDED_CLASS} no-underline ${afterRemoved ? 'ml-[0.25em]' : ''}`}>
-                            {text}
-                        </ins>
+                        <React.Fragment key={i}>
+                            {afterRemoved && <DiffArrow />}
+                            <ins className={`${ADDED_CLASS} no-underline`}>{text}</ins>
+                        </React.Fragment>
                     );
                 }
                 return run.tokens.map((t, j) => <SameToken key={`${i}-${j}`} token={t} staticClassName={staticClassName} />);
