@@ -296,18 +296,18 @@ describe('Displacer Spirit CC armour profile', () => {
         );
     }
 
-    it('spawns with floor 3, 5s Exposed on break, flat +1 chain and 50% duration resist', () => {
+    it('spawns with floor 3, 3s Exposed on break, flat +1 chain and 50% duration resist', () => {
         const u = spawnSpirit();
         applyCombatCrowdControlProfile(u);
         expect(u.ccArmour.hardFloor).toBe(3);
-        expect(u.ccArmour.breakStunDuration).toBe(5);
+        expect(u.ccArmour.breakStunDuration).toBe(3);
         expect(u.ccArmour.chainStackGrowth).toBe(0);
         expect(u.ccArmour.durationResistPct.ALL).toBe(0.5);
 
         for (let i = 0; i < 3; i++) expect(tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 }).outcome).toBe('absorbed');
         const r = tryApplyHardCcStun(u, 2, { gameTime: 0, roundNumber: 1 });
         expect(r.outcome).toBe('applied');
-        expect(u.buffs.find((b) => b._type === EXPOSED_BUFF_TYPE)?.duration).toEqual({ value: 5, unit: 'seconds' });
+        expect(u.buffs.find((b) => b._type === EXPOSED_BUFF_TYPE)?.duration).toEqual({ value: 3, unit: 'seconds' });
         // Only +1 resistance after the break.
         expect(getEffectiveHardCcThreshold(u)).toBe(4);
     });

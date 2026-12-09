@@ -202,6 +202,7 @@ export const GaolersHookAbility_1201: AbilityStatic = defineAbility({
     getTooltipText(): string[] {
         return [
             `Winds up, then hurls a hooked chain up to {${GAOLERS_HOOK_RANGE_PX}} px. The first enemy hit takes {${GAOLERS_HOOK_DAMAGE}} damage and is dragged to the Warden's feet.`,
+            `{Pull ${GAOLERS_HOOK_REEL_TIER}}`,
             'Stopped by walls and pillars.',
         ];
     },

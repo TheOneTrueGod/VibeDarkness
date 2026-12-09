@@ -1,7 +1,7 @@
 ﻿/**
  * Swing Sword â€” Warrior melee (crafted sword).
  *
- * Perpendicular slash up to 2 targets, small knockback, metallic gray slash trail.
+ * Perpendicular slash up to 2 targets, a small non-interrupting nudge, metallic gray slash trail.
  * Each hit inflicts 3 Bleed stacks.
  * Composition-based refactor: all combat logic lives in CastBehaviours;
  * `beginActiveCast` survives only for the charge-up VFX.
@@ -52,9 +52,9 @@ const RECOVERIES: AbilityRecoveryRule[] = [
 const BASE_MAX_RANGE = 48;
 export const SWING_SWORD_DAMAGE = 8;
 const DAMAGE = SWING_SWORD_DAMAGE;
-export const SWING_SWORD_KNOCKBACK_TIER = 1;
-/** A bit more push than a plain tier-1 nudge. */
-export const SWING_SWORD_KNOCKBACK_MAGNITUDE_SCALE = 1.5;
+/** Swing Sword nudges (never interrupts): px pushed away from the caster, over this many seconds. */
+export const SWING_SWORD_NUDGE_PX = 36;
+export const SWING_SWORD_NUDGE_SECONDS = 0.2;
 const MAX_TARGETS = 2;
 /** How much thinner the sword band is than a mace swing, along the aim. */
 export const SWING_SWORD_THICKNESS_REDUCTION = SWORD_SWING_THICKNESS_REDUCTION;
@@ -122,7 +122,7 @@ const swingSwordBehaviour = CastBehaviours.MeleeAttack()
         );
     })
     .withDamage(DAMAGE)
-    .withKnockback(SWING_SWORD_KNOCKBACK_TIER, { magnitudeScale: SWING_SWORD_KNOCKBACK_MAGNITUDE_SCALE });
+    .withNudge(SWING_SWORD_NUDGE_PX, SWING_SWORD_NUDGE_SECONDS);
 
 // ---- Timings ----
 

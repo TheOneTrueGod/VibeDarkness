@@ -1,5 +1,6 @@
 /** World of Darkness tutorials. Registered in `storylines/tutorialRegistry.ts`; see `tutorials/tutorialTypes.ts`. */
 import {
+    KNOWLEDGE_TUTORIAL_ATTUNE_LIGHTS,
     KNOWLEDGE_TUTORIAL_BATTLE_BASICS,
     KNOWLEDGE_TUTORIAL_COMBOS,
     KNOWLEDGE_TUTORIAL_CRYSTALS,
@@ -15,6 +16,7 @@ import { ENEMY_ALPHA_WOLF, ENEMY_DARK_WOLF } from '../../constants/enemyConstant
 import { DARK_AWAKENING } from './missions/001_dark_awakening';
 import { TOWARDS_THE_LIGHT } from './missions/002_towards_the_light';
 import { LIGHT_EMPOWERED } from './missions/003_light_empowered';
+import { DARK_MOUTH_LIGHT_CELL, THE_LONELY_CASTLE_MISSION_ID } from './missions/011_the_lonely_castle';
 import { TRAINING_GROUNDS_MISSION_ID } from './missions/017_training_grounds';
 import { staticSpecifiedAbilityIds } from '../../../../researchTrees/abilitySpecification';
 import { PUNCH_LINE_SPEC, WEAPON_BASIC_ABILITIES_SPEC } from '../../../../researchTrees/trees/weapons';
@@ -81,6 +83,26 @@ export const TUTORIAL_CRYSTALS: TutorialDef = {
     ],
 };
 
+/**
+ * The Lonely Castle opening: a dark wall crystal by the cave mouth. Dormant wall crystals wake, and
+ * give light, once a hero lingers beside them.
+ */
+export const TUTORIAL_ATTUNE_LIGHTS: TutorialDef = {
+    id: 'attune_lights',
+    knowledgeKey: KNOWLEDGE_TUTORIAL_ATTUNE_LIGHTS,
+    title: 'Dark crystals',
+    trigger: { type: 'battleStart', missionId: THE_LONELY_CASTLE_MISSION_ID },
+    steps: [
+        {
+            text:
+                'This crystal is dark. Stand next to it for a moment and it will light up, ' +
+                'pushing back the darkness around it. Light the crystals along your way to keep a safe path.',
+            pointAt: { type: 'specialTile', defId: 'WallCrystal', cell: DARK_MOUTH_LIGHT_CELL },
+            advance: { type: 'next' },
+        },
+    ],
+};
+
 /** The first time an enemy unit stack is on screen (first met in The Lonely Castle). */
 export const TUTORIAL_STACKED_UNITS: TutorialDef = {
     id: 'stacked_units',
@@ -108,7 +130,7 @@ export const TUTORIAL_CC_RESISTANCE: TutorialDef = {
         {
             text:
                 'Stuns, knockbacks and similar effects can crack this boss open.\n' +
-                'Land 3 strong ones and it is exposed, taking double damage. Until then it shrugs off the first 2 strong effects, and weak ones bounce right off.',
+                'Land 3 strong ones and it is exposed, taking 20% more damage. Until then it shrugs off the first 2 strong effects, and weak ones bounce right off.',
             pointAt: { type: 'hudAnchor', anchorId: 'bossCcArmour' },
             advance: { type: 'next' },
         },
@@ -224,6 +246,7 @@ export const WORLD_OF_DARKNESS_TUTORIALS: readonly TutorialDef[] = [
     TUTORIAL_FIRST_BATTLE,
     TUTORIAL_LIGHT,
     TUTORIAL_CRYSTALS,
+    TUTORIAL_ATTUNE_LIGHTS,
     TUTORIAL_STACKED_UNITS,
     TUTORIAL_CC_RESISTANCE,
     TUTORIAL_ALPHA_ENRAGE,

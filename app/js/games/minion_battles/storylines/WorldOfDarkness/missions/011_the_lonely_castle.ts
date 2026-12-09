@@ -7,6 +7,7 @@
  * 0. Trigger `left_cave` — the first player unit onto the cave road raises the cave-exit ambush plus a
  *    darkness wave scattered from the cave mouth to ~20 tiles east, and starts the per-round darkness spawn (nothing spawns while the
  *    party stays in the cave).
+ * The lower cave-mouth light starts dark (tutorial `TUTORIAL_ATTUNE_LIGHTS`); three lit crystals mark the road bend.
  * 1. `reach_bridge` — stand on the moat bridge. Until then, darkness spawns every round. Reaching it
  *    wins.
  */
@@ -118,7 +119,26 @@ export const CAVE_MOUTH_LIGHT_CELLS = [
     onMission(1, 1, CAVE_MOUTH_NORTH_LIGHT),
     onMission(1, 1, CAVE_MOUTH_SOUTH_LIGHT),
 ] as const;
+/**
+ * The lower (southern) mouth light starts dark: the opening tutorial points at it so the player learns
+ * to light a wall crystal by lingering beside it.
+ */
+export const DARK_MOUTH_LIGHT_CELL = CAVE_MOUTH_LIGHT_CELLS[1];
 export const CAVE_MOUTH_LIGHTS: SpecialTilePlacement[] = CAVE_MOUTH_LIGHT_CELLS.map((cell) => ({
+    ...WALL_CRYSTAL_TILE_DEFAULTS,
+    ...cell,
+    dormant: cell === DARK_MOUTH_LIGHT_CELL,
+}));
+/**
+ * Lit crystals on open grass round the bend where the road turns north (road bend slot 2,1): the outer
+ * corner, then one either side of the northbound stretch. Each sits just off the road on Grass.
+ */
+export const ROAD_BEND_LIGHT_CELLS = [
+    onMission(2, 1, { col: 8, row: 12 }),
+    onMission(2, 1, { col: 7, row: 8 }),
+    onMission(2, 1, { col: 12, row: 7 }),
+] as const;
+export const ROAD_BEND_LIGHTS: SpecialTilePlacement[] = ROAD_BEND_LIGHT_CELLS.map((cell) => ({
     ...WALL_CRYSTAL_TILE_DEFAULTS,
     ...cell,
     dormant: false,
@@ -276,7 +296,7 @@ export class TheLonelyCastleMission extends BaseMissionDef {
 
     override initializeGameState(engine: GameEngine, params: InitializeGameStateParams): void {
         this.enemies = openingEnemies(engine);
-        const home = [...homeLights(params), ...CAVE_MOUTH_LIGHTS];
+        const home = [...homeLights(params), ...CAVE_MOUTH_LIGHTS, ...ROAD_BEND_LIGHTS];
         // Dormant wall crystals along the cave, road and gate walls (counting the home lights as lit).
         const grid = params.terrainManager?.grid ?? this.createTerrain();
         this.specialTiles = [...home, ...castleWallCrystals(grid, undefined, home, UNLIT_WALL_CELLS)];

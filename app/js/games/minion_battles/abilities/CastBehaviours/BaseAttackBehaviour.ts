@@ -6,6 +6,7 @@ import {
     knockbackCtxFromEngine,
     type KnockbackLaunchOpts,
 } from '../../crowdControl/knockbackKeywords';
+import { nudgeUnitAwayFrom } from '../../game/units/unitNudge';
 import { tryDamageOrBlock, type TryDamageOrBlockParams } from '../blockingHelpers';
 
 /**
@@ -15,6 +16,7 @@ import { tryDamageOrBlock, type TryDamageOrBlockParams } from '../blockingHelper
 export abstract class BaseAttackBehaviour {
     private _knockbackTier: number | null = null;
     private _knockbackOpts: KnockbackLaunchOpts | undefined = undefined;
+    private _nudge: { distance: number; durationSeconds: number } | null = null;
     private _damageAmount: number | null = null;
     private _damageResolver: ((ctx: CastBehaviourTickContext, unit: Unit) => number) | null = null;
     private _damageAttackType: TryDamageOrBlockParams['attackType'] = 'melee';
@@ -25,6 +27,16 @@ export abstract class BaseAttackBehaviour {
     withKnockback(tier: number, opts?: Pick<KnockbackLaunchOpts, 'magnitudeScale'>): this {
         this._knockbackTier = tier;
         this._knockbackOpts = opts;
+        return this;
+    }
+
+    /**
+     * Push each hit unit `distance` px straight away from the caster over `durationSeconds`, without
+     * interrupting it (see `applyNudgeToUnit`). The soft counterpart of `withKnockback`: no CC tier,
+     * no armour spent, clamped to terrain.
+     */
+    withNudge(distance: number, durationSeconds: number): this {
+        this._nudge = { distance, durationSeconds };
         return this;
     }
 
@@ -83,7 +95,19 @@ export abstract class BaseAttackBehaviour {
         }
     }
 
+    private applyNudgeToHits(hitUnits: Unit[], ctx: CastBehaviourTickContext): void {
+        if (!this._nudge) return;
+        const engine = ctx.engine as unknown as Parameters<typeof nudgeUnitAwayFrom>[4];
+        const nudged = new Set<string>();
+        for (const unit of hitUnits) {
+            if (nudged.has(unit.id) || !unit.isAlive()) continue;
+            nudged.add(unit.id);
+            nudgeUnitAwayFrom(unit, ctx.caster, this._nudge.distance, this._nudge.durationSeconds, engine);
+        }
+    }
+
     protected applyKnockbackToHits(hitUnits: Unit[], ctx: CastBehaviourTickContext): void {
+        this.applyNudgeToHits(hitUnits, ctx);
         if (this._knockbackTier === null || hitUnits.length === 0) return;
         const engineCtx = knockbackCtxFromEngine(ctx.engine as AbilityEngineContext);
         const source = { unitId: ctx.caster.id, abilityId: ctx.abilityId };

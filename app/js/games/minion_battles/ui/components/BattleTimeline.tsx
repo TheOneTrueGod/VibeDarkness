@@ -5,6 +5,7 @@ import { Maximize2, Minimize2, Heart, Shield } from 'lucide-react';
 import type { PlayerState } from '../../../../types';
 import type { GameEngine } from '../../game/GameEngine';
 import type { GhostPlanData } from '../../game/types';
+import type { TeamId } from '../../game/teams';
 import PlayerTile from './PlayerTile';
 import {
     resolvePlayerTileIndicatorColor,
@@ -44,6 +45,7 @@ import { SUMMONING_SICKNESS_BUFF_TYPE, SUMMONING_SICKNESS_LABEL } from '../../bu
 import { getCastElapsed } from '../../game/time/actorClock';
 import { playerKnowsReactions } from '../../game/reactions/playerKnowledge';
 import { useHudAnchorRef } from './hudAnchors';
+import { getTimelineVisibility, resolveLocalTeamId } from './timelineVisibility';
 
 export type TimelinePanelHover =
     | {
@@ -409,6 +411,8 @@ interface EnemyBuffMarker {
     /** Hover text prefix, e.g. 'Exposed' (rendered as "Exposed for 1.0s"). */
     label: string;
     tone: 'amber' | 'sky';
+    /** Enemy only heard / felt, not seen: drawn as "?" with no label. */
+    sensed: boolean;
 }
 
 /** Literal class names per tone (Tailwind cannot see built-up strings). */
@@ -422,17 +426,25 @@ const ENEMY_BUFF_MARKER_DEFS: readonly { type: string; label: string; tone: Enem
     { type: SUMMONING_SICKNESS_BUFF_TYPE, label: SUMMONING_SICKNESS_LABEL, tone: 'sky' },
 ];
 
-function collectEnemyBuffMarkers(engine: GameEngine): EnemyBuffMarker[] {
+function collectEnemyBuffMarkers(engine: GameEngine, localTeamId: TeamId): EnemyBuffMarker[] {
     const now = engine.gameTime;
     const result: EnemyBuffMarker[] = [];
     for (const unit of engine.units) {
         if (!unit.isAlive() || unit.teamId !== 'enemy') continue;
+        const visibility = getTimelineVisibility(engine, localTeamId, unit);
+        if (visibility === 'hidden') continue;
         for (const def of ENEMY_BUFF_MARKER_DEFS) {
             const buff = unit.buffs.find((b) => b._type === def.type);
             if (!buff) continue;
             const remaining = buff.duration.value - (now - buff.appliedAtTime);
             if (remaining <= 0) continue;
-            result.push({ unit, endFromNow: remaining, label: def.label, tone: def.tone });
+            result.push({
+                unit,
+                endFromNow: remaining,
+                label: def.label,
+                tone: def.tone,
+                sensed: visibility === 'sensed',
+            });
         }
     }
     return result;
@@ -484,6 +496,7 @@ function renderEnemyTimelineTrack(
         cooldownStartFromNow: number | null;
         cooldownEndFromNow: number | null;
         reactionMarks: TimelineReactionMark[];
+        sensed: boolean;
     }[],
     exposedMarkers: EnemyBuffMarker[],
     setHover: (next: TimelinePanelHover) => void,
@@ -496,18 +509,19 @@ function renderEnemyTimelineTrack(
                     const laneTop = `${enemyLaneTopPercent(m.unit.id)}%`;
                     const clampedEnd = Math.min(m.endFromNow, windowSeconds);
                     const widthPercent = (clampedEnd / windowSeconds) * 100;
-                    const iconUrl = getUnitSpriteUrl(m.unit.characterId);
-                    const markerDark = isDarkCreatureCharacterId(m.unit.characterId);
-                    const nameInitial = timelineShowsUnitName(m.unit)
-                        ? m.unit.name?.[0]?.toUpperCase() ?? '?'
-                        : '?';
+                    // A merely sensed enemy never shows its portrait, name initial or buff label.
+                    const iconUrl = m.sensed ? null : getUnitSpriteUrl(m.unit.characterId);
+                    const markerDark = !m.sensed && isDarkCreatureCharacterId(m.unit.characterId);
+                    const nameInitial =
+                        !m.sensed && timelineShowsUnitName(m.unit) ? m.unit.name?.[0]?.toUpperCase() ?? '?' : '?';
+                    const buffTitle = m.sensed ? 'Unseen enemy' : `${m.label} for ${clampedEnd.toFixed(1)}s`;
                     const tone = ENEMY_BUFF_TONE_CLASSES[m.tone];
                     return (
                         <React.Fragment key={`buff-${m.label}-${m.unit.id}`}>
                             <div
                                 className="pointer-events-none absolute left-0 z-10 h-[4px] -translate-y-1/2"
                                 style={{ top: laneTop, width: `${widthPercent}%` }}
-                                title={`${m.label} for ${clampedEnd.toFixed(1)}s`}
+                                title={buffTitle}
                             >
                                 <div className={`absolute inset-0 ${tone.fill}`} />
                                 <div className={`absolute inset-y-0 right-0 w-0.5 ${tone.edge}`} />
@@ -515,7 +529,7 @@ function renderEnemyTimelineTrack(
                             <div
                                 className={`absolute z-30 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 pointer-events-none items-center justify-center overflow-hidden rounded-sm border border-black ${tone.icon}`}
                                 style={{ top: laneTop, left: `clamp(8px, ${widthPercent}%, calc(100% - 8px))` }}
-                                title={`${m.label} for ${clampedEnd.toFixed(1)}s`}
+                                title={buffTitle}
                             >
                                 {iconUrl ? (
                                     <span className="relative block h-full w-full">
@@ -551,16 +565,19 @@ function renderEnemyTimelineTrack(
                         }
                     }
 
-                    const iconUrl = getUnitSpriteUrl(marker.unit.characterId);
-                    const markerDark = isDarkCreatureCharacterId(marker.unit.characterId);
-                    const nameInitial = timelineShowsUnitName(marker.unit)
-                        ? marker.unit.name?.[0]?.toUpperCase() ?? '?'
-                        : '?';
+                    // A merely sensed enemy never shows its portrait, name initial or ability details.
+                    const iconUrl = marker.sensed ? null : getUnitSpriteUrl(marker.unit.characterId);
+                    const markerDark = !marker.sensed && isDarkCreatureCharacterId(marker.unit.characterId);
+                    const nameInitial =
+                        !marker.sensed && timelineShowsUnitName(marker.unit)
+                            ? marker.unit.name?.[0]?.toUpperCase() ?? '?'
+                            : '?';
                     const rowKey = `enemy:${marker.unit.id}:${idx}`;
                     const lanePercent = enemyLaneTopPercent(marker.unit.id);
                     const laneTop = `${lanePercent}%`;
 
                     const onMarkerEnter = () => {
+                        if (marker.sensed) return;
                         setHover({
                             rowKey,
                             segmentIndex: 0,
@@ -622,6 +639,7 @@ function renderEnemyTimelineTrack(
                                 <div
                                     className={`absolute z-30 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-default items-center justify-center overflow-hidden rounded-sm border border-black ${iconBg}`}
                                     style={{ top: laneTop, left: iconLeft }}
+                                    title={marker.sensed ? 'Unseen enemy' : undefined}
                                     onPointerEnter={onMarkerEnter}
                                 >
                                     {iconUrl ? (
@@ -656,6 +674,7 @@ function collectEnemyMarkers(
     cooldownStartFromNow: number | null;
     cooldownEndFromNow: number | null;
     reactionMarks: TimelineReactionMark[];
+    sensed: boolean;
 }[] {
     const markers: {
         unit: Unit;
@@ -665,12 +684,17 @@ function collectEnemyMarkers(
         cooldownStartFromNow: number | null;
         cooldownEndFromNow: number | null;
         reactionMarks: TimelineReactionMark[];
+        sensed: boolean;
     }[] = [];
     // Reaction marks only mean something to a player who knows Reactions.
     const showReactionMarks = playerKnowsReactions(engine, localPlayerId);
+    const localTeamId = resolveLocalTeamId(engine, localPlayerId);
 
     for (const unit of engine.units) {
         if (!unit.isAlive() || unit.teamId !== 'enemy') continue;
+        const visibility = getTimelineVisibility(engine, localTeamId, unit);
+        if (visibility === 'hidden') continue;
+        const sensed = visibility === 'sensed';
         for (const active of unit.activeAbilities) {
             const ability = getAbility(active.abilityId);
             if (!ability) continue;
@@ -682,7 +706,8 @@ function collectEnemyMarkers(
             const cooldownStartFromNow = cooldownStart !== null ? cooldownStart - elapsed : null;
             const cooldownEndFromNow = cooldownEnd !== null ? cooldownEnd - elapsed : null;
 
-            const reactionMarks = showReactionMarks
+            // Reaction marks name the ability, so a merely sensed enemy gets none.
+            const reactionMarks = showReactionMarks && !sensed
                 ? visibleReactionMarks(intervalsForAbility(ability, unit, engine), elapsed, windowSeconds)
                 : [];
 
@@ -699,6 +724,7 @@ function collectEnemyMarkers(
                 cooldownStartFromNow,
                 cooldownEndFromNow,
                 reactionMarks,
+                sensed,
             });
         }
     }
@@ -713,7 +739,7 @@ function renderEnemyRow(
     localPlayerId: string,
 ): React.ReactNode {
     const markers = collectEnemyMarkers(engine, windowSeconds, localPlayerId);
-    const exposedMarkers = collectEnemyBuffMarkers(engine);
+    const exposedMarkers = collectEnemyBuffMarkers(engine, resolveLocalTeamId(engine, localPlayerId));
 
     const labelRow = (
         <div className="flex min-w-0 items-center gap-2 text-xs">

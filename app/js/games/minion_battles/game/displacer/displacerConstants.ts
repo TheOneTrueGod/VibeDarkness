@@ -5,12 +5,40 @@
  */
 
 import type { HpScaledCount } from '../../abilities/hpScaledCount';
+import { enragePreset, phasesFromHealthPools, type UnitPhaseDef } from '../units/components/phaseDef';
 
 export const DISPLACER_SPIRIT_ID = 'displacer_spirit';
 export const DISPLACER_CLONE_ID = 'displacer_clone';
 /** Ability ids of the spirit's signature moves (as on their cards), for unit-def data such as phase grants. */
 export const DISPLACER_LIGHT_EATER_ID = '0018';
 export const DISPLACER_PHANTOM_DECOY_ID = '0019';
+
+// --- Health, phases and Exposed ---------------------------------------------
+/** Displacer Spirit max health (was 140; +20%). */
+export const DISPLACER_SPIRIT_MAX_HP = 168;
+/** Clone max health (was 6; +2). */
+export const DISPLACER_CLONE_HP = 8;
+/** Seconds the spirit stays Exposed after its CC armour breaks. */
+export const DISPLACER_EXPOSED_DURATION_SEC = 3;
+/** Share of the spirit's health in each phase, first to last: 10% / 15% / 20% / 55%. */
+export const DISPLACER_PHASE_HEALTH_SHARES = [0.1, 0.15, 0.2, 0.55] as const;
+/** HP fractions at which phases 2, 3 and 4 begin (0.9 / 0.75 / 0.55); the last phase is the enrage. */
+const DISPLACER_PHASE_ENTRY_THRESHOLDS = phasesFromHealthPools(DISPLACER_PHASE_HEALTH_SHARES, (index, threshold) => ({
+    id: `phase${index}`,
+    enterWhen: { kind: 'health_below_percent', threshold },
+})).phases.map((p) => (p.enterWhen.kind === 'health_below_percent' ? p.enterWhen.threshold : 0));
+/** Lost-HP fractions at which phases 2, 3 and 4 begin (0.1 / 0.25 / 0.45), for `HpScaledCount.bandStarts`. */
+export const DISPLACER_PHASE_LOST_HP_STARTS = DISPLACER_PHASE_ENTRY_THRESHOLDS.map((t) => 1 - t);
+
+/** The spirit's phases. The final one is the enrage and recovers Light Eater and Phantom Decoy, cast at once. */
+export const DISPLACER_PHASES: UnitPhaseDef[] = [
+    { id: 'phase2', enterWhen: { kind: 'health_below_percent', threshold: DISPLACER_PHASE_ENTRY_THRESHOLDS[0]! } },
+    { id: 'phase3', enterWhen: { kind: 'health_below_percent', threshold: DISPLACER_PHASE_ENTRY_THRESHOLDS[1]! } },
+    {
+        ...enragePreset(DISPLACER_PHASE_ENTRY_THRESHOLDS[2]!),
+        grantAiCasts: [DISPLACER_LIGHT_EATER_ID, DISPLACER_PHANTOM_DECOY_ID],
+    },
+];
 
 /** Super bars the boss spawns with (also set via the unit def's `startingResources`). */
 export const DISPLACER_STARTING_SUPER_BARS = 2;
@@ -24,11 +52,6 @@ export const CLONE_MIRROR_START_DELAY_SEC = 0.2;
 export const CLONE_MIRROR_STAGGER_SEC = 0.28;
 
 // --- Phantom Decoy placement ----------------------------------------------
-/**
- * Clones conjured per Phantom Decoy (earlier decoys fade first, so this is also how many are alive after it),
- * by the spirit's lost health in quarters: 2 while fresh, then 4, 6, and 8 in the last quarter.
- */
-export const PHANTOM_DECOY_CLONE_COUNT = { byLostHp: [2, 4, 6, 8] } as const satisfies HpScaledCount;
 /** Clones appear within this many px of the targeted player. */
 export const PHANTOM_DECOY_SPAWN_RADIUS = 160;
 /** Clones keep at least this far from the targeted player so they don't land on top of them. */
@@ -46,10 +69,13 @@ export const PHANTOM_DECOY_SPLIT_FLICKER_FPS = 14;
 
 // --- Phantom Echo (passive: a decoy per projectile fired) ---------------------
 /**
- * The spirit only conjures an echo decoy while fewer than this many decoys are alive (Phantom Decoy's count
- * too: they are the same unit). The cap ramps with the spirit's lost health in quarters: 2, 3, 3, 4.
+ * Most decoys the spirit keeps alive, ramping with its phase: 4, 5, 6, 8. Phantom Echo only conjures while
+ * fewer are alive, and Phantom Decoy (which fades earlier decoys first) conjures exactly this many.
  */
-export const PHANTOM_ECHO_MAX_DECOYS = { byLostHp: [2, 3, 3, 4] } as const satisfies HpScaledCount;
+export const DISPLACER_MAX_DECOYS: HpScaledCount = {
+    byLostHp: [4, 5, 6, 8],
+    bandStarts: DISPLACER_PHASE_LOST_HP_STARTS,
+};
 /** Echo decoys conjured per round: the first projectile the spirit fires that round. */
 export const PHANTOM_ECHO_FIRES_PER_ROUND = 1;
 /** Echo decoys appear in this ring around the spirit (px). */

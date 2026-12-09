@@ -1,8 +1,8 @@
 /**
  * PhantomEcho - Displacer Spirit passive. The first projectile the spirit fires each round (its bolt,
  * the frenzied bolt, or the first bolt of Light Eater's ring) conjures one decoy beside itself while
- * fewer than `PHANTOM_ECHO_MAX_DECOYS` decoys are alive; that cap starts at 2 and climbs to 4 as the
- * spirit loses health. Later shots that round conjure nothing.
+ * fewer than `DISPLACER_MAX_DECOYS` decoys are alive; that cap starts at 4 and climbs to 5, 6, then 8 with
+ * each phase of the spirit. Later shots that round conjure nothing.
  * Clones never carry it, so their echoed bolts conjure nothing.
  */
 
@@ -14,7 +14,7 @@ import { hpScaledCountAtFullHp, hpScaledCountAtLowHp } from '../../../abilities/
 import { enemySpawnDefToSpawnDefinition } from '../../../game/units/spawning/adapters';
 import {
     PHANTOM_ECHO_FIRES_PER_ROUND,
-    PHANTOM_ECHO_MAX_DECOYS,
+    DISPLACER_MAX_DECOYS,
     PHANTOM_ECHO_MAX_DISTANCE,
     PHANTOM_ECHO_MIN_DISTANCE,
     PHANTOM_DECOY_MIN_SPACING,
@@ -36,7 +36,7 @@ const phantomEchoPassive: PassiveDef = {
                 unitTags: [],
             },
             count: 1,
-            maxLiving: PHANTOM_ECHO_MAX_DECOYS,
+            maxLiving: DISPLACER_MAX_DECOYS,
             placement: {
                 minDistance: PHANTOM_ECHO_MIN_DISTANCE,
                 maxDistance: PHANTOM_ECHO_MAX_DISTANCE,
@@ -61,8 +61,8 @@ export const PhantomEchoAbility: AbilityStatic = {
 
     getTooltipText(): string[] {
         return [
-            `Passive: the first projectile each round conjures a decoy beside the spirit, while fewer than {${hpScaledCountAtFullHp(PHANTOM_ECHO_MAX_DECOYS)}} decoys remain`,
-            `The cap rises to {${hpScaledCountAtLowHp(PHANTOM_ECHO_MAX_DECOYS)}} as the spirit is worn down`,
+            `Passive: the first projectile each round conjures a decoy beside the spirit, while fewer than {${hpScaledCountAtFullHp(DISPLACER_MAX_DECOYS)}} decoys remain`,
+            `The cap rises to {${hpScaledCountAtLowHp(DISPLACER_MAX_DECOYS)}} as the spirit is worn down`,
             'Decoys never conjure more decoys',
         ];
     },

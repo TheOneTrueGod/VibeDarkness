@@ -16,11 +16,13 @@ describe('keywordRegistry', () => {
     it('registers bright and knockback', () => {
         expect(getKeyword('bright')?.displayName).toBe('Bright');
         expect(getKeyword('knockback')?.displayName).toBe('Knockback');
+        expect(getKeyword('pull')?.displayName).toBe('Pull');
     });
 
     it('formats current tooltip strings', () => {
         expect(formatKeywordText('bright', 3)).toBe('Bright 3');
         expect(formatKeywordText('knockback', 1)).toBe('Knockback 1');
+        expect(formatKeywordText('pull', 3)).toBe('Pull 3');
         expect(formatKeywordLine({ keyword: 'bright', n: 3 })).toBe('{Bright 3}');
     });
 
@@ -42,6 +44,9 @@ describe('keywordRegistry', () => {
         expect(keywordGlossaryEntries(['Bleed 3']).map((entry) => entry.title)).toEqual(['Bleed']);
         expect(keywordGlossaryEntries(['Stun 2']).map((entry) => entry.title)).toEqual(['Stun']);
         expect(keywordGlossaryEntries(['Knockback 3']).map((entry) => entry.title)).toEqual(['Knockback 3']);
+        expect(keywordGlossaryEntries(['Pull 2']).map((entry) => entry.description)).toEqual([
+            'Pulls the target toward the source and interrupts it.',
+        ]);
         expect(keywordGlossaryEntries(['Bleeder'])).toEqual([]);
     });
 

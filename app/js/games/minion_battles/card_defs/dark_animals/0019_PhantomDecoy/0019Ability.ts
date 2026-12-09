@@ -2,8 +2,8 @@
  * PhantomDecoy - Displacer Spirit super ability (costs 1 super bar). The spirit conjures a ring of
  * illusory copies of itself around a player, hiding among them while the clones echo its bolts.
  * Any clones from an earlier decoy fade first, and the spirit then swaps places with one random new
- * clone. It conjures 2 clones while the spirit is fresh, rising to 4, 6 and 8 as it loses each quarter of
- * its health (`PHANTOM_DECOY_CLONE_COUNT`). Used in the second half of every third round (rounds 0, 3, 6, ...), i.e. at 0.5, 3.5, 6.5 rounds.
+ * clone. It conjures enough clones to fill the spirit's decoy cap (`DISPLACER_MAX_DECOYS`: 4, 5, 6, 8 by
+ * phase). Used in the second half of every third round (rounds 0, 3, 6, ...), i.e. at 0.5, 3.5, 6.5 rounds.
  */
 
 import type { AbilityRecoveryRule, AbilityStatic } from '../../../abilities/Ability';
@@ -20,7 +20,7 @@ import { hasUnitTag, UnitTag } from '../../../game/units/unitTag';
 import { ENEMY_DISPLACER_CLONE } from '../../../constants/enemyConstants';
 import { pickCloneSpawnPositions } from '../../../game/displacer/clonePlacement';
 import {
-    PHANTOM_DECOY_CLONE_COUNT,
+    DISPLACER_MAX_DECOYS,
     DISPLACER_FADE_IN_MS,
     PHANTOM_DECOY_SPLIT_FLICKER_FPS,
     PHANTOM_DECOY_SPLIT_SEPARATION_PX,
@@ -92,7 +92,7 @@ function buildDecoySpawn(): SpawnUnitsBehaviour {
                 : first?.position ?? { x: ctx.caster.x, y: ctx.caster.y };
             const occupied = eng.units.filter((u) => u.isAlive()).map((u) => ({ x: u.x, y: u.y }));
             return pickCloneSpawnPositions(center, {
-                count: resolveHpScaledCount(PHANTOM_DECOY_CLONE_COUNT, ctx.caster),
+                count: resolveHpScaledCount(DISPLACER_MAX_DECOYS, ctx.caster),
                 isFree: (x, y) => eng.terrainManager?.isPassable(x, y) ?? true,
                 occupied,
                 randomInt: (min, max) => eng.generateRandomInteger(min, max),
@@ -182,7 +182,7 @@ export const PhantomDecoyAbility: AbilityStatic = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Spend ${PHANTOM_DECOY_SUPER_COST} super bar to conjure ${hpScaledCountAtFullHp(PHANTOM_DECOY_CLONE_COUNT)} clones around a player, rising to ${hpScaledCountAtLowHp(PHANTOM_DECOY_CLONE_COUNT)} as the spirit is worn down`,
+            `Spend ${PHANTOM_DECOY_SUPER_COST} super bar to conjure ${hpScaledCountAtFullHp(DISPLACER_MAX_DECOYS)} clones around a player, rising to ${hpScaledCountAtLowHp(DISPLACER_MAX_DECOYS)} as the spirit is worn down`,
             'Clones echo Displacer Bolts and fade when the Displacer Spirit falls',
             'Targets a player at any range, even out of sight',
             'Cast right after Light Eater',

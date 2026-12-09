@@ -28,8 +28,8 @@ describe('DisplacerBolt', () => {
         expect(ENEMY_DISPLACER_SPIRIT.aiSettings).toEqual(SLIME.aiSettings);
     });
 
-    it('travels twice the targeting range at a modestly higher speed', () => {
-        expect(DISPLACER_BOLT_TRAVEL_DISTANCE).toBe(SLIME_SHOT_MAX_DISTANCE * 2);
+    it('travels four times the targeting range at a modestly higher speed', () => {
+        expect(DISPLACER_BOLT_TRAVEL_DISTANCE).toBe(SLIME_SHOT_MAX_DISTANCE * 4);
         expect(DISPLACER_BOLT_SPEED).toBeGreaterThan(SLIME_SHOT_PROJECTILE_SPEED);
         expect(DISPLACER_BOLT_SPEED / SLIME_SHOT_PROJECTILE_SPEED).toBeCloseTo(1.2);
         expect(DISPLACER_BOLT_LIFETIME_SEC * DISPLACER_BOLT_SPEED).toBeCloseTo(DISPLACER_BOLT_TRAVEL_DISTANCE);

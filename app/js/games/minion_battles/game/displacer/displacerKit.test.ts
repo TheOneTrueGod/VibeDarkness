@@ -80,13 +80,12 @@ import {
     DISPLACER_FADE_IN_MS,
     DISPLACER_LIGHT_EATER_ID,
     DISPLACER_PHANTOM_DECOY_ID,
-    PHANTOM_ECHO_MAX_DECOYS,
+    DISPLACER_MAX_DECOYS,
     PHANTOM_ECHO_MAX_DISTANCE,
     PHANTOM_ECHO_MIN_DISTANCE,
     DISPLACER_STARTING_SUPER_BARS,
     DISPLACER_SPIRIT_ID,
     LIGHT_EATER_ROUND_WINDOW,
-    PHANTOM_DECOY_CLONE_COUNT,
     PHANTOM_DECOY_MIN_DISTANCE_FROM_TARGET,
     PHANTOM_DECOY_SPAWN_RADIUS,
 } from './displacerConstants';
@@ -333,7 +332,7 @@ describe('Light Eater (0018)', () => {
         step(engine, LIGHT_EATER_LANDING_TIME + 0.1);
         expect(engine.specialTiles.find((t) => t.id === 'dim')).toBeUndefined();
         expect(boss.hp).toBe(boss.maxHp - 5);
-        expect(boss.maxHp).toBe(140);
+        expect(boss.maxHp).toBe(168);
         engine.destroy();
     });
 
@@ -392,7 +391,7 @@ describe('Phantom Decoy (0019)', () => {
 
         expect(boss.getResource('super')!.current).toBe(1);
         const clones = engine.units.filter((u) => u.characterId === DISPLACER_CLONE_ID && u.isAlive());
-        expect(clones).toHaveLength(PHANTOM_DECOY_CLONE_COUNT.byLostHp[0]);
+        expect(clones).toHaveLength(DISPLACER_MAX_DECOYS.byLostHp[0]);
         for (const c of clones) {
             expect(c.tags).toContain(UnitTag.Clone);
             // One clone swapped into the boss's starting spot (see the swap test); skip its distance check.
@@ -424,7 +423,7 @@ describe('Phantom Decoy (0019)', () => {
         });
         step(engine, PHANTOM_DECOY_WINDUP + 0.2);
         const clones = engine.units.filter((u) => u.characterId === DISPLACER_CLONE_ID && u.isAlive());
-        expect(clones).toHaveLength(resolveHpScaledCount(PHANTOM_DECOY_CLONE_COUNT, boss));
+        expect(clones).toHaveLength(resolveHpScaledCount(DISPLACER_MAX_DECOYS, boss));
         for (const c of clones) expect(c.hp / c.maxHp).toBeCloseTo(0.4, 5);
         engine.destroy();
     });
@@ -824,16 +823,20 @@ describe('Displacer Spirit enrage (half health)', () => {
         return engine.projectiles.filter((p) => p.sourceUnitId === boss.id && p.sourceAbilityId === DISPLACER_BOLT_ID).length;
     }
 
-    it('enrages once, below half health, and not before', () => {
+    it('splits its health 10/15/20/55 across four phases and enrages only in the last', () => {
         const engine = makeEngine();
         const boss = spawnEnemy(engine, ENEMY_DISPLACER_SPIRIT, cell(18), cell(8));
-        expect(getUnitPhases(boss.characterId)?.[0]).toMatchObject({
-            enterWhen: { kind: 'health_below_percent', threshold: 0.5 },
-            tags: { add: [UnitTag.Enraged] },
-        });
+        const phases = getUnitPhases(boss.characterId)!;
+        expect(phases).toHaveLength(3);
+        expect(phases.map((p) => (p.enterWhen as { threshold: number }).threshold)).toEqual([
+            expect.closeTo(0.9, 5),
+            expect.closeTo(0.75, 5),
+            expect.closeTo(0.55, 5),
+        ]);
+        expect(phases[2]).toMatchObject({ tags: { add: [UnitTag.Enraged] } });
         boss.takeDamage(boss.maxHp * 0.4, null, engine.eventBus);
         expect(hasUnitTag(boss, UnitTag.Enraged)).toBe(false);
-        boss.takeDamage(boss.maxHp * 0.15, null, engine.eventBus);
+        boss.takeDamage(boss.maxHp * 0.1, null, engine.eventBus);
         expect(hasUnitTag(boss, UnitTag.Enraged)).toBe(true);
         engine.destroy();
     });
@@ -855,10 +858,11 @@ describe('Displacer Spirit enrage (half health)', () => {
             engine.destroy();
             return n;
         };
-        const counts = [1, 0.7, 0.4, 0.15].map((hp) => conjureAt(hp, false));
-        expect(counts).toEqual([...PHANTOM_DECOY_CLONE_COUNT.byLostHp]);
+        // One hp fraction inside each phase (phases start at 100%, 90%, 75% and 55% hp).
+        const counts = [1, 0.85, 0.7, 0.3].map((hp) => conjureAt(hp, false));
+        expect(counts).toEqual([...DISPLACER_MAX_DECOYS.byLostHp]);
         expect(counts[0]).toBeLessThan(counts[3]!);
-        expect(conjureAt(0.4, true)).toBe(counts[2]);
+        expect(conjureAt(0.7, true)).toBe(counts[2]);
     });
 
     it('swaps to the Frenzied Displacer Bolt when enraged: 30% faster, more uses per round', () => {
@@ -1128,17 +1132,17 @@ describe('Phantom Decoy follows Light Eater; HP thresholds recover both', () => 
         engine.destroy();
     });
 
-    it('at half health the spirit recovers Light Eater and Phantom Decoy, once (no quarter-health trigger)', () => {
+    it('in its last phase the spirit recovers Light Eater and Phantom Decoy, once', () => {
         const engine = makeEngine();
         const boss = spawnEnemy(engine, ENEMY_DISPLACER_SPIRIT, cell(18), cell(8));
         const player = spawnPlayerTarget(engine, boss.x - 150, boss.y);
-        expect(getUnitPhases(boss.characterId)).toHaveLength(1);
+        expect(getUnitPhases(boss.characterId)).toHaveLength(3);
         boss.abilityRuntime[LIGHT_EATER_ID]!.currentUses = 0;
         boss.abilityRuntime[PHANTOM_DECOY_ID]!.currentUses = 0;
 
         boss.takeDamage(boss.maxHp * 0.4, null, engine.eventBus);
         expect(getGrantedCasts(boss)).toEqual([]);
-        boss.takeDamage(boss.maxHp * 0.15, null, engine.eventBus);
+        boss.takeDamage(boss.maxHp * 0.1, null, engine.eventBus);
         expect(getGrantedCasts(boss)).toEqual([LIGHT_EATER_ID, PHANTOM_DECOY_ID]);
         expect(boss.abilityRuntime[LIGHT_EATER_ID]!.currentUses).toBe(1);
         expect(boss.abilityRuntime[PHANTOM_DECOY_ID]!.currentUses).toBe(1);
@@ -1214,9 +1218,11 @@ describe('Phantom Echo (0021): one decoy the first time the spirit attacks each 
         expect(clonesOf(engine)).toHaveLength(2);
 
         // A fresh spirit keeps only its starting cap alive.
-        engine.roundNumber += 1;
-        spawnDisplacerBoltProjectile(engine, boss, 1, 0);
-        expect(clonesOf(engine)).toHaveLength(PHANTOM_ECHO_MAX_DECOYS.byLostHp[0]);
+        for (let i = 0; i < 6; i++) {
+            engine.roundNumber += 1;
+            spawnDisplacerBoltProjectile(engine, boss, 1, 0);
+        }
+        expect(clonesOf(engine)).toHaveLength(DISPLACER_MAX_DECOYS.byLostHp[0]);
         engine.destroy();
     });
 
@@ -1231,15 +1237,19 @@ describe('Phantom Echo (0021): one decoy the first time the spirit attacks each 
         };
 
         fireEachRound(6);
-        expect(clonesOf(engine)).toHaveLength(PHANTOM_ECHO_MAX_DECOYS.byLostHp[0]);
+        expect(clonesOf(engine)).toHaveLength(DISPLACER_MAX_DECOYS.byLostHp[0]);
 
-        boss.hp = boss.maxHp * 0.5;
+        boss.hp = boss.maxHp * 0.85;
         fireEachRound(6);
-        expect(clonesOf(engine)).toHaveLength(PHANTOM_ECHO_MAX_DECOYS.byLostHp[2]);
+        expect(clonesOf(engine)).toHaveLength(DISPLACER_MAX_DECOYS.byLostHp[1]);
+
+        boss.hp = boss.maxHp * 0.6;
+        fireEachRound(6);
+        expect(clonesOf(engine)).toHaveLength(DISPLACER_MAX_DECOYS.byLostHp[2]);
 
         boss.hp = boss.maxHp * 0.2;
-        fireEachRound(6);
-        expect(clonesOf(engine)).toHaveLength(PHANTOM_ECHO_MAX_DECOYS.byLostHp[3]);
+        fireEachRound(8);
+        expect(clonesOf(engine)).toHaveLength(DISPLACER_MAX_DECOYS.byLostHp[3]);
         engine.destroy();
     });
 

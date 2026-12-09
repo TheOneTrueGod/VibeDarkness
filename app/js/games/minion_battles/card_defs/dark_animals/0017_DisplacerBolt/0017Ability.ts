@@ -1,11 +1,11 @@
 /**
  * DisplacerBolt - Displacer Spirit ranged ability. Aims like the slime's shot (same targeting range,
- * telegraph, and AI range) but hurls a faster bolt that keeps flying to twice that range. A ranged
+ * telegraph, and AI range) but hurls a faster bolt that keeps flying to four times that range. A ranged
  * harasser that punishes players who stand just outside slime distance. When the Displacer Spirit
  * casts it, up to three of its clones echo the shot a beat apart; clones' own casts never echo.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, AttackBlockedInfo } from '../../../abilities/Ability';
+import type { AbilityRecoveryRule, AbilityStatic, AimLinesTelegraph, AttackBlockedInfo } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import type { TargetDef } from '../../../abilities/targeting';
 import type { Unit } from '../../../game/units/Unit';
@@ -19,13 +19,13 @@ import { type CardDef } from '../../types';
 import { DIRECTIONAL_ORB_LOOK } from '../../../game/projectiles/projectile_defs/directionalOrb';
 import type { SpriteProjectileConfig } from '../../../game/projectiles/projectile_defs/types';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
+import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
 import { deactivateProjectileOnBlock } from '../../../abilities/effectHelpers';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import {
-    SlimeShotAbility,
     SLIME_SHOT_MAX_DISTANCE,
     SLIME_SHOT_PROJECTILE_SPEED,
 } from '../../0001_SlimeShot/0001Ability';
@@ -56,13 +56,14 @@ export const DISPLACER_BOLT_TARGET_RANGE = SLIME_SHOT_MAX_DISTANCE;
 /** Bolt is a bit faster than the slime's glob (1.2x). */
 export const DISPLACER_BOLT_SPEED_MULTIPLIER = 1.2;
 export const DISPLACER_BOLT_SPEED = SLIME_SHOT_PROJECTILE_SPEED * DISPLACER_BOLT_SPEED_MULTIPLIER;
-/** Total flight distance is twice the targeting range. */
-export const DISPLACER_BOLT_TRAVEL_DISTANCE = DISPLACER_BOLT_TARGET_RANGE * 2;
+/** Total flight distance is four times the targeting range. */
+export const DISPLACER_BOLT_TRAVEL_MULTIPLIER = 4;
+export const DISPLACER_BOLT_TRAVEL_DISTANCE = DISPLACER_BOLT_TARGET_RANGE * DISPLACER_BOLT_TRAVEL_MULTIPLIER;
 /** Projectile "lifetime" in seconds (distance / speed); the projectile expires after this much flight. */
 export const DISPLACER_BOLT_LIFETIME_SEC = DISPLACER_BOLT_TRAVEL_DISTANCE / DISPLACER_BOLT_SPEED;
 
 const TOOLTIP_LINES = [
-    'Hurls a bolt that flies twice as far as it aims, dealing {{DAMAGE}} damage to an enemy',
+    'Hurls a bolt that flies four times as far as it aims, dealing {{DAMAGE}} damage to an enemy',
     'Up to 3 clones echo the shot in quick succession',
     'Enraged, the spirit uses a faster, more frequent version',
 ] as const;
@@ -125,6 +126,14 @@ export const DISPLACER_BOLT_IMAGE = `<svg width="64" height="64" xmlns="http://w
   <circle cx="32" cy="32" r="20" fill="url(#g)"/>
 </svg>`;
 
+/** Windup telegraph (shared with the Frenzied bolt): one short line along the aim, no circle at the end. */
+export const DISPLACER_BOLT_TELEGRAPH: AimLinesTelegraph = {
+    kind: 'aimLines',
+    color: TELEGRAPH_STYLES.danger.color,
+    lengthPx: 48,
+    offsetsDeg: [0],
+};
+
 const _base: AbilityStatic = defineAbility({
     id: CARD_ID,
     name: 'Displacer Bolt',
@@ -135,6 +144,7 @@ const _base: AbilityStatic = defineAbility({
     recoveries: RECOVERIES,
     prefireTime: PREFIRE_TIME,
     windupMovement: 'medium',
+    telegraph: DISPLACER_BOLT_TELEGRAPH,
     abilityTimings: [
         { id: 'draw', start: 0, end: LOCK_TIME, abilityPhase: AbilityPhase.Windup },
         {
@@ -189,12 +199,7 @@ const _base: AbilityStatic = defineAbility({
     },
 });
 
-export const DisplacerBoltAbility: AbilityStatic = {
-    ..._base,
-
-    // Same telegraph as the slime (aim line capped at the slime's targeting range).
-    renderActivePreview: SlimeShotAbility.renderActivePreview,
-};
+export const DisplacerBoltAbility: AbilityStatic = _base;
 
 export const DisplacerBoltCard: CardDef = {
     abilityId: CARD_ID,

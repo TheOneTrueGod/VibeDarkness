@@ -35,7 +35,8 @@ export interface TooltipResolveContext {
 export type TooltipTokenBinding =
     | { kind: 'damage'; base: number }
     | { kind: 'plain'; value: string | number }
-    | { kind: 'knockback'; tier: number };
+    | { kind: 'knockback'; tier: number }
+    | { kind: 'pull'; tier: number };
 
 export type TooltipTokenBindings = Record<string, TooltipTokenBinding>;
 
@@ -82,6 +83,10 @@ const DEFAULT_KIND_RESOLVERS: Record<TooltipTokenBinding['kind'], TooltipTokenKi
     knockback: (binding) => {
         const tier = (binding as { kind: 'knockback'; tier: number }).tier;
         return { text: formatKeywordText('knockback', tier), role: 'dynamic' };
+    },
+    pull: (binding) => {
+        const tier = (binding as { kind: 'pull'; tier: number }).tier;
+        return { text: formatKeywordText('pull', tier), role: 'dynamic' };
     },
 };
 

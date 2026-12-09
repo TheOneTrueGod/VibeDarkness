@@ -632,9 +632,8 @@ describe('Alpha Wolf and Displacer migration', () => {
 
     it.each([
         ['alpha_wolf', ENEMY_ALPHA_WOLF],
-        ['displacer_spirit', ENEMY_DISPLACER_SPIRIT],
     ] as const)('%s: enrages once at half health with the same tag and events as before', (characterId, def) => {
-        // First phase is the plain half-health enrage (the spirit also grants Light Eater and Phantom Decoy casts).
+        // First phase is the plain half-health enrage.
         expect(getUnitPhases(characterId)?.[0]).toMatchObject(enragePreset(0.5));
         const engine = makeEngine();
         const boss = spawnBoss(engine, def);
@@ -650,6 +649,26 @@ describe('Alpha Wolf and Displacer migration', () => {
         expect(enraged).toEqual([{ unitId: boss.id, tag: UnitTag.Enraged }]);
         expect(phases).toEqual(['enraged']);
         expect(boss.abilities.length).toBeGreaterThan(0); // untouched: abilities swap via requiredTags, not lists
+        engine.destroy();
+    });
+
+    it('displacer_spirit: phases at 90/75/55% health, enraging once in the last', () => {
+        const phaseDefs = getUnitPhases('displacer_spirit')!;
+        expect(phaseDefs[2]).toMatchObject(enragePreset(phaseDefs[2]!.enterWhen.kind === 'health_below_percent' ? phaseDefs[2]!.enterWhen.threshold : 0));
+        const engine = makeEngine();
+        const boss = spawnBoss(engine, ENEMY_DISPLACER_SPIRIT);
+        const enraged: unknown[] = [];
+        engine.eventBus.on('unit_enraged', (e) => enraged.push(e));
+        const phases = recordPhaseEvents(engine);
+
+        hit(engine, boss, boss.maxHp * 0.44);
+        expect(hasUnitTag(boss, UnitTag.Enraged)).toBe(false);
+        expect(phases).toEqual(['phase2', 'phase3']);
+        hit(engine, boss, boss.maxHp * 0.02);
+        expect(hasUnitTag(boss, UnitTag.Enraged)).toBe(true);
+        hit(engine, boss, 1);
+        expect(enraged).toEqual([{ unitId: boss.id, tag: UnitTag.Enraged }]);
+        expect(phases).toEqual(['phase2', 'phase3', 'enraged']);
         engine.destroy();
     });
 

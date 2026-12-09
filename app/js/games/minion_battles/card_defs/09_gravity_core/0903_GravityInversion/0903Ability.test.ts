@@ -123,7 +123,7 @@ describe('GravityInversionAbility', () => {
     it('costs 4 gravity and reaches only as far as its circle around the caster', () => {
         expect(GravityInversionAbility.resourceCost).toEqual({ resourceId: 'gravity', amount: GRAVITY_INVERSION_GRAVITY_COST });
         expect(GRAVITY_INVERSION_GRAVITY_COST).toBe(4);
-        expect(GRAVITY_INVERSION_AOE_RADIUS).toBeCloseTo(45 * 1.3, 10);
+        expect(GRAVITY_INVERSION_AOE_RADIUS).toBeCloseTo(45 * 1.3 * 1.3, 10);
         const caster = makeCaster(100);
         expect(GravityInversionAbility.getRange!(caster)).toEqual({ minRange: 0, maxRange: GRAVITY_INVERSION_AOE_RADIUS });
     });

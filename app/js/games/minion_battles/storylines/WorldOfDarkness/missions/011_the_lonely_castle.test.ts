@@ -11,6 +11,8 @@ import { WorldOfDarknessStoryline } from '../WorldOfDarkness';
 import {
     BRIDGE_THRESHOLD,
     CAVE_MOUTH_LIGHT_CELLS,
+    DARK_MOUTH_LIGHT_CELL,
+    ROAD_BEND_LIGHT_CELLS,
     UNLIT_WALL_CELLS,
     CAVE_ROAD_REGION,
     LEFT_CAVE_SPAWN_AREA,
@@ -112,12 +114,21 @@ describe('The Lonely Castle (011)', () => {
         const sameCell = (a: { col: number; row: number }, b: { col: number; row: number }) =>
             a.col === b.col && a.row === b.row;
         const isMouthLight = (c: { col: number; row: number }) => CAVE_MOUTH_LIGHT_CELLS.some((m) => sameCell(c, m));
+        const isBendLight = (c: { col: number; row: number }) => ROAD_BEND_LIGHT_CELLS.some((m) => sameCell(c, m));
         const grid = engine.terrainManager!.grid;
         for (const c of crystals) {
-            expect(c.dormant).toBe(!isMouthLight(c));
+            if (isBendLight(c)) continue; // Bend lights stand on open grass, lit from the start.
+            // Both mouth lights are wall crystals; only the lower one starts dark.
+            expect(c.dormant).toBe(!isMouthLight(c) || sameCell(c, DARK_MOUTH_LIGHT_CELL));
             expect(grid.isPassable(c.col * CELL_SIZE + 1, c.row * CELL_SIZE + 1)).toBe(false);
         }
+        for (const c of crystals.filter(isBendLight)) {
+            expect(c.dormant).toBe(false);
+            expect(grid.isPassable(c.col * CELL_SIZE + 1, c.row * CELL_SIZE + 1)).toBe(true);
+        }
+        expect(crystals.filter(isBendLight)).toHaveLength(ROAD_BEND_LIGHT_CELLS.length);
         expect(crystals.filter(isMouthLight)).toHaveLength(2);
+        expect(engine.specialTiles.find((t) => sameCell(t, DARK_MOUTH_LIGHT_CELL))?.dormant).toBe(true);
         // They flank the open cave mouth: south of the north light, north of the south light.
         const [north, south] = CAVE_MOUTH_LIGHT_CELLS;
         expect(grid.isPassable(north.col * CELL_SIZE + 1, (north.row + 1) * CELL_SIZE + 1)).toBe(true);

@@ -55,8 +55,11 @@ export const DEFAULT_BATTLE_START_WINDOW_SECONDS = 1;
 export type TutorialPointerTarget =
     /** The living unit matching the filter nearest the local player's unit. */
     | ({ type: 'unit' } & TutorialUnitFilter)
-    /** The special tile with this `defId` nearest the local player's unit. */
-    | { type: 'specialTile'; defId: string }
+    /**
+     * The special tile with this `defId` nearest the local player's unit, or, with `cell`, the one on
+     * that grid cell (a specific light the tutorial is about).
+     */
+    | { type: 'specialTile'; defId: string; cell?: { col: number; row: number } }
     /** The first of these abilities that is in the local player's hand. */
     | { type: 'abilityCard'; abilityIds: readonly string[] }
     /** Any registered DOM HUD anchor. */

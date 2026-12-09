@@ -421,7 +421,7 @@ describe('GravityShieldAbility', () => {
             return caster;
         }
 
-        it('raises the shield to 3 and the hit limit to 7, and refunds 4 Gravity on each of the first 4 blocks', () => {
+        it('raises the shield to 3 and the hit limit to 7, and refunds 3 Gravity on each of the first 4 blocks', () => {
             const caster = upgradedCaster();
             // Room for all four refunds above the default pool max.
             caster.getResource('gravity')!.max = 100;

@@ -11,6 +11,7 @@ import type { ResolvedTarget } from '../game/types';
 import type { AbilityStatic, IAbilityPreviewGraphics, PetAbilitySource } from './Ability';
 import type { InteractiveTargetDef, SelectTargetDef } from './timingTargetDef';
 import { lungeStepDistance } from './stepLunge';
+import { clampLungeToTerrain } from './lungeTerrain';
 import { isInteractiveTargetDef, isSelectTargetDef } from './timingTargetDef';
 import { isAbilityTimingInterval } from './abilityTimings';
 import { areEnemies, areAllies } from '../game/teams';
@@ -186,17 +187,20 @@ export function computeLungeAimState(
     mouseWorld: { x: number; y: number },
     hitboxMax: number,
     lungeMax: number,
+    /** Engine whose terrain stops the lunge at walls; omit for an unclamped lunge. */
+    terrainEngine?: unknown,
 ): { virtualX: number; virtualY: number; adjustedMouse: { x: number; y: number } } | null {
     const dx = mouseWorld.x - caster.x;
     const dy = mouseWorld.y - caster.y;
     const dist = Math.sqrt(dx * dx + dy * dy);
     if (dist < 0.5) return null;
 
-    const actualLunge = lungeStepDistance(dist, hitboxMax, lungeMax);
-    if (actualLunge <= 0) return null;
-
     const dirX = dx / dist;
     const dirY = dy / dist;
+    const actualLunge = terrainEngine
+        ? clampLungeToTerrain(caster, terrainEngine, dirX, dirY, lungeStepDistance(dist, hitboxMax, lungeMax))
+        : lungeStepDistance(dist, hitboxMax, lungeMax);
+    if (actualLunge <= 0) return null;
     const virtualX = caster.x + dirX * actualLunge;
     const virtualY = caster.y + dirY * actualLunge;
     return {
@@ -245,7 +249,7 @@ export function resolveSelectTargetLockOnCandidates(
     const lungeDistance = getSelectStepLungeDistance(ability, caster, selectDef, engine);
     if (lungeDistance != null) {
         const lungeMax = caster.getLungeDistance(engine, lungeDistance);
-        const state = computeLungeAimState(caster, aimPoint, selectDef.hitbox.maxRange, lungeMax);
+        const state = computeLungeAimState(caster, aimPoint, selectDef.hitbox.maxRange, lungeMax, engine);
         if (state) {
             originX = state.virtualX;
             originY = state.virtualY;
@@ -299,7 +303,7 @@ export function resolveSelectTargetCompanionLockOns(
     const lungeDistance = getSelectStepLungeDistance(ability, caster, selectDef, engine);
     if (lungeDistance != null) {
         const lungeMax = caster.getLungeDistance(engine, lungeDistance);
-        const state = computeLungeAimState(caster, aimPoint, selectDef.hitbox.maxRange, lungeMax);
+        const state = computeLungeAimState(caster, aimPoint, selectDef.hitbox.maxRange, lungeMax, engine);
         if (state) {
             originX = state.virtualX;
             originY = state.virtualY;

@@ -9,7 +9,7 @@ interface ExposedBuffSerialized extends BuffSerialized {
 }
 
 /**
- * Unit cannot move or act, and takes 20% more damage. Immune to further hard CC while active.
+ * Unit cannot move or act, and takes extra damage (EXPOSED_DAMAGE_MULTIPLIER). Immune to further hard CC while active.
  * Absorbed hard CCs extend the remaining duration up to (maxExposedDuration − exposedResistance).
  */
 export class ExposedBuff extends Buff {

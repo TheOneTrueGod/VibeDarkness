@@ -25,7 +25,25 @@ export interface TerrainEffectVisualDef {
      * picks one with `getThornWearStage` (gameplay `terrainEffectDefs.ts`); stage 0 is `svgString`.
      */
     wornSvgStrings?: readonly string[];
+    /**
+     * Opt in to a perimeter outline around the whole covered area: edges are drawn only where an
+     * effect tile borders a tile with no outlined effect of the same style (not around each tile).
+     * Effects sharing the same colour / alpha / width merge into one region. Redrawn only when the
+     * set of effect tiles changes.
+     */
+    outline?: TerrainEffectOutlineStyle;
 }
+
+export interface TerrainEffectOutlineStyle {
+    /** 0xRRGGBB. */
+    color: number;
+    alpha: number;
+    /** Stroke width in world px (default 1.5). */
+    width?: number;
+}
+
+const DARK_THORN_OUTLINE: TerrainEffectOutlineStyle = { color: 0xa78bfa, alpha: 0.35, width: 1.5 };
+const BRAMBLE_OUTLINE: TerrainEffectOutlineStyle = { color: 0x4ade80, alpha: 0.35, width: 1.5 };
 
 interface ThornVineColours {
     /** The main vine. */
@@ -128,16 +146,19 @@ export const TERRAIN_EFFECT_VISUAL_DEFS: Record<string, TerrainEffectVisualDef> 
         layer: 'ground',
         svgString: thornVineSvg(DARK_THORN_COLOURS, 0),
         wornSvgStrings: thornVineWornSvgs(DARK_THORN_COLOURS),
+        outline: DARK_THORN_OUTLINE,
     },
     garden_thorn: {
         layer: 'ground',
         svgString: thornVineSvg(DARK_THORN_COLOURS, 0),
         wornSvgStrings: thornVineWornSvgs(DARK_THORN_COLOURS),
+        outline: DARK_THORN_OUTLINE,
     },
     bramble_slow: {
         layer: 'ground',
         svgString: thornVineSvg(BRAMBLE_COLOURS, 0),
         wornSvgStrings: thornVineWornSvgs(BRAMBLE_COLOURS),
+        outline: BRAMBLE_OUTLINE,
     },
     miasma: {
         layer: 'air',

@@ -1,8 +1,13 @@
-import { Assets, Container, Sprite, Texture } from 'pixi.js';
+import { Assets, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { rasterizeArea, type TerrainEffectRecord } from '../../TerrainLayerManager';
 import type { GameEngine } from '../../GameEngine';
-import { TERRAIN_EFFECT_VISUAL_DEFS, type TerrainEffectVisualDef } from '../terrainEffectDefs';
+import {
+    TERRAIN_EFFECT_VISUAL_DEFS,
+    type TerrainEffectOutlineStyle,
+    type TerrainEffectVisualDef,
+} from '../terrainEffectDefs';
+import { computeRegionOutlineLoops, type TileCell } from '../regionOutline';
 import { getThornWearStage } from '../../terrainEffects/terrainEffectDefs';
 
 const Z_TERRAIN_EFFECTS = 10.5;
@@ -26,7 +31,9 @@ interface ExitingVisual {
     fromAlpha: number;
 }
 
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const outlineStyleKey = (s: TerrainEffectOutlineStyle): string => `${s.color}/${s.alpha}/${s.width ?? 1.5}`;
+
+const lerp =(a: number, b: number, t: number): number => a + (b - a) * t;
 
 export class TerrainEffectRenderer {
     private terrainEffectsContainer: Container = new Container();
@@ -36,8 +43,13 @@ export class TerrainEffectRenderer {
     private textureCache: Map<string, Texture[]> = new Map();
     private pendingLoads: Map<string, Promise<Texture[]>> = new Map();
 
+    /** Perimeter outlines (`TerrainEffectVisualDef.outline`), drawn under the effect sprites. */
+    private outlineGraphics: Graphics = new Graphics();
+    private outlineSignature = '';
+
     constructor(private readonly gameContainer: Container) {
         this.terrainEffectsContainer.zIndex = Z_TERRAIN_EFFECTS;
+        this.terrainEffectsContainer.addChild(this.outlineGraphics);
         this.gameContainer.addChild(this.terrainEffectsContainer);
     }
 
@@ -99,6 +111,47 @@ export class TerrainEffectRenderer {
         }
 
         this.advanceExits(realDt);
+        this.updateOutlines(activeEffects);
+    }
+
+    /**
+     * Perimeter outlines for defs with `outline`. Records sharing a style merge into one region; the
+     * graphics are rebuilt only when the set of outlined records (id + revision) changes.
+     */
+    private updateOutlines(activeEffects: ReadonlyMap<string, TerrainEffectRecord>): void {
+        const parts: string[] = [];
+        for (const [id, record] of activeEffects) {
+            const style = TERRAIN_EFFECT_VISUAL_DEFS[record.effectType]?.outline;
+            if (style) parts.push(`${id}@${record.revision ?? 0}:${outlineStyleKey(style)}`);
+        }
+        const signature = parts.join('|');
+        if (signature === this.outlineSignature) return;
+        this.outlineSignature = signature;
+
+        const regions = new Map<string, { style: TerrainEffectOutlineStyle; tiles: Map<string, TileCell> }>();
+        for (const record of activeEffects.values()) {
+            const style = TERRAIN_EFFECT_VISUAL_DEFS[record.effectType]?.outline;
+            if (!style) continue;
+            const key = outlineStyleKey(style);
+            let region = regions.get(key);
+            if (!region) {
+                region = { style, tiles: new Map() };
+                regions.set(key, region);
+            }
+            for (const cell of rasterizeArea(record.area)) region.tiles.set(`${cell.col},${cell.row}`, cell);
+        }
+
+        const g = this.outlineGraphics;
+        g.clear();
+        for (const { style, tiles } of regions.values()) {
+            for (const loop of computeRegionOutlineLoops(tiles.values())) {
+                if (loop.length < 3) continue;
+                g.moveTo(loop[0].x * CELL_SIZE, loop[0].y * CELL_SIZE);
+                for (let i = 1; i < loop.length; i++) g.lineTo(loop[i].x * CELL_SIZE, loop[i].y * CELL_SIZE);
+                g.closePath();
+            }
+            g.stroke({ color: style.color, alpha: style.alpha, width: style.width ?? 1.5, join: 'round' });
+        }
     }
 
     /** Scale / fade a timed effect toward its def's `lifetimeFade` targets as it nears expiry. */

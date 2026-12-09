@@ -3,6 +3,7 @@ import type { Unit } from '../game/units/Unit';
 import type { AbilityStatic } from './Ability';
 import type { ActiveAbility, ResolvedTarget } from '../game/types';
 import { findMeleeAimPixelInTargets } from './targeting';
+import { clampLungeToTerrain } from './lungeTerrain';
 
 export interface WindupLungeConfig {
     /** Max lunge distance in px (base, before terrain/research modifiers). */
@@ -34,6 +35,7 @@ export interface WindupLungePayload {
 /** Minimal engine shape needed by lunge helpers. */
 interface LungeEngineContext {
     getUnit(id: string): { x: number; y: number; isAlive?(): boolean } | undefined | null;
+    terrainManager?: import('../terrain/TerrainManager').TerrainManager | null;
 }
 
 /**
@@ -87,7 +89,9 @@ export function setupWindupLungePayload(
     const dx = tx - caster.x;
     const dy = ty - caster.y;
     const dist = Math.sqrt(dx * dx + dy * dy);
-    const effective = lungeStepDistance(dist, hitboxMaxRange ?? 0, maxDist);
+    const effective = dist > 0
+        ? clampLungeToTerrain(caster, engine, dx / dist, dy / dist, lungeStepDistance(dist, hitboxMaxRange ?? 0, maxDist))
+        : 0;
 
     const payload: WindupLungePayload = {
         lungeStartX: caster.x,
@@ -138,7 +142,13 @@ export function advanceWindupLunge(
 
     // The current gap between lunge origin and target, minus the hitbox reach.
     // If the target moved closer the lunge shortens; it never exceeds the committed max.
-    const actualLunge = lungeStepDistance(dist, hitboxRange, payload.effectiveLungeDistance);
+    const actualLunge = clampLungeToTerrain(
+        { x: payload.lungeStartX, y: payload.lungeStartY, radius: unit.radius },
+        engine,
+        dirX,
+        dirY,
+        lungeStepDistance(dist, hitboxRange, payload.effectiveLungeDistance),
+    );
 
     // Linear interpolation over the windup duration.
     const progress = windupEnd > 0 ? Math.min(1, currentTime / windupEnd) : 1;

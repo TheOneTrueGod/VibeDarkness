@@ -5,11 +5,11 @@
  * per round. Swapped in by `requiredTags: [Enraged]`; the calm version forbids that tag.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, AttackBlockedInfo, IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import type { AbilityRecoveryRule, AbilityStatic, AttackBlockedInfo } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import type { TargetDef } from '../../../abilities/targeting';
 import type { Unit } from '../../../game/units/Unit';
-import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
+import type { ResolvedTarget } from '../../../game/types';
 import { hasUnitTag, UnitTag } from '../../../game/units/unitTag';
 import { mirrorAbilityToClones, type MirrorEngineLike } from '../../../game/displacer/mirrorToClones';
 import {
@@ -21,7 +21,6 @@ import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { deactivateProjectileOnBlock } from '../../../abilities/effectHelpers';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
-import { SlimeShotAbility } from '../../0001_SlimeShot/0001Ability';
 import {
     DISPLACER_BOLT_COOLDOWN_SEC,
     DISPLACER_BOLT_DAMAGE,
@@ -32,10 +31,10 @@ import {
     DISPLACER_BOLT_PROJECTILE_RADIUS,
     DISPLACER_BOLT_SPEED,
     DISPLACER_BOLT_SPRITE_CONFIG,
+    DISPLACER_BOLT_TELEGRAPH,
     DISPLACER_BOLT_TARGET_RANGE,
     DISPLACER_BOLT_TRAVEL_DISTANCE,
 } from '../0017_DisplacerBolt/0017Ability';
-import { getCastElapsedAt } from '../../../game/time/actorClock';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Enemy)}20`;
 export const FRENZIED_DISPLACER_BOLT_ID = CARD_ID;
@@ -62,6 +61,7 @@ const _base: AbilityStatic = defineAbility({
     recoveries: RECOVERIES,
     prefireTime: FRENZIED_BOLT_PREFIRE_TIME,
     windupMovement: 'medium',
+    telegraph: DISPLACER_BOLT_TELEGRAPH,
     abilityTimings: [
         { id: 'draw', start: 0, end: FRENZIED_BOLT_LOCK_TIME, abilityPhase: AbilityPhase.Windup },
         {
@@ -105,7 +105,7 @@ const _base: AbilityStatic = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Hurls a bolt that flies twice as far as it aims, dealing ${DISPLACER_BOLT_DAMAGE} damage to an enemy`,
+            `Hurls a bolt that flies four times as far as it aims, dealing ${DISPLACER_BOLT_DAMAGE} damage to an enemy`,
             'Enraged: aims and recovers 30% faster, and can be used more often each round',
             'Up to 3 clones echo the shot in quick succession',
         ];
@@ -116,24 +116,7 @@ const _base: AbilityStatic = defineAbility({
     },
 });
 
-export const FrenziedDisplacerBoltAbility: AbilityStatic = {
-    ..._base,
-
-    /**
-     * The slime telegraph is built for a 0.5s aim; replay this cast's elapsed time on that scale so the
-     * narrowing V finishes (and vanishes) exactly when the faster bolt leaves.
-     */
-    renderActivePreview(
-        gr: IAbilityPreviewGraphics,
-        caster: Unit,
-        activeAbility: ActiveAbility,
-        gameTime: number,
-        engine?: Parameters<NonNullable<AbilityStatic['renderActivePreview']>>[4],
-    ): void {
-        const slimeScaleTime = activeAbility.startTime + (getCastElapsedAt(activeAbility, gameTime)) / SCALE;
-        SlimeShotAbility.renderActivePreview!(gr, caster, activeAbility, slimeScaleTime, engine);
-    },
-};
+export const FrenziedDisplacerBoltAbility: AbilityStatic = _base;
 
 export const FrenziedDisplacerBoltCard: CardDef = {
     abilityId: CARD_ID,

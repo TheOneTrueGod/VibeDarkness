@@ -98,6 +98,7 @@ function resolvePointer(
         case 'specialTile': {
             const tiles = engine.specialTiles
                 .filter((t) => t.defId === target.defId)
+                .filter((t) => !target.cell || (t.col === target.cell.col && t.row === target.cell.row))
                 .map((t) => ({ x: (t.col + 0.5) * CELL_SIZE, y: (t.row + 0.5) * CELL_SIZE }));
             const tile = nearestTo(tiles, local);
             return tile ? worldBox(tile.x, tile.y, CELL_SIZE / 2) : null;

@@ -1,7 +1,7 @@
 /**
  * Singularity - focus gravitational disturbances into a micro black hole, then launch it.
  *
- * A heavy 0.8 s charge under the Gravity spell circle; the aim is read as the charge ends and the orb
+ * A heavy 1.1 s charge under the Gravity spell circle; the aim is read as the charge ends and the orb
  * leaves along it, drifting very slowly while it shrinks to half size. It damages each enemy it touches
  * once (up to five; after that it keeps going and only knocks them back) and pulses on enemies near its edge a few times each: every pulse deals
  * a little damage and tugs them toward its centre, each tug weaker, so it gathers stragglers without dragging

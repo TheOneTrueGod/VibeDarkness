@@ -33,6 +33,8 @@ const FIRE_END = PREFIRE_TIME + 0.1;
 const COOLDOWN_END = 2;
 const PROJECTILE_SPEED = 700;
 const MAX_DISTANCE = 200;
+/** How far the strike projectile flies before expiring (twice the aim range). */
+const MAX_PROJECTILE_DISTANCE = MAX_DISTANCE * 2;
 const DAMAGE = 2;
 const LIGHT_COLOR = 0xffe080;
 /** One strike at a time; the quarter-round charge brings it back, pacing strikes to one per quarter round. */
@@ -71,7 +73,7 @@ export const LanterniteStrikeAbility: AbilityStatic = defineAbility({
                 // A green thorn, point first.
                 .withProjectileType(GREEN_THORN_PROJECTILE_TYPE)
                 .withSpeed(PROJECTILE_SPEED)
-                .withMaxRange(MAX_DISTANCE)
+                .withMaxRange(MAX_PROJECTILE_DISTANCE)
                 .withBaseDamage(DAMAGE),
         },
         { id: 'cooldown', start: FIRE_END, end: COOLDOWN_END, abilityPhase: AbilityPhase.Cooldown },

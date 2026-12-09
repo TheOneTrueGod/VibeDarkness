@@ -57,8 +57,9 @@ function computeLungePreviewState(
     mouseWorld: { x: number; y: number },
     hitboxMax: number,
     lungeMax: number,
+    engine?: unknown,
 ): { virtualX: number; virtualY: number; adjustedMouse: { x: number; y: number }; dirX: number; dirY: number } | null {
-    const state = computeLungeAimState(caster, mouseWorld, hitboxMax, lungeMax);
+    const state = computeLungeAimState(caster, mouseWorld, hitboxMax, lungeMax, engine);
     if (!state) return null;
     const dx = state.virtualX - caster.x;
     const dy = state.virtualY - caster.y;
@@ -131,6 +132,7 @@ export function renderSelectTargetDef(
             aimPoint,
             selectDef.hitbox.maxRange,
             caster.getLungeDistance(engine, lungeDistance),
+            engine,
         )
         : null;
 
@@ -286,6 +288,7 @@ function renderInvalidSelectTargetDef(
             aimPoint,
             selectDef.hitbox.maxRange,
             caster.getLungeDistance(engine, lungeDistance),
+            engine,
         )
         : null;
     const effectiveCaster: HitboxPreviewCaster = state

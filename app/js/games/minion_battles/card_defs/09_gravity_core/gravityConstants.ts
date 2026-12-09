@@ -116,7 +116,7 @@ export const GRAVITY_SHIELD_DURATION_SECONDS = 4;
 /** Free peel: Gravity Shield costs no Gravity (its first blocks still refund some). */
 export const GRAVITY_SHIELD_GRAVITY_COST = 0;
 /** Gravity the caster regains each time the shield absorbs an attack, for its first `GRAVITY_SHIELD_REFUND_BLOCKS` blocks. */
-export const GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND = 4;
+export const GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND = 3;
 /** How many of a shield's blocks refund Gravity (the `maxTriggers` count; Leaden Shield adds more). */
 export const GRAVITY_SHIELD_REFUND_BLOCKS = 2;
 export const GRAVITY_SHIELD_TARGET_LABEL = 'Ally';
@@ -210,7 +210,7 @@ export const FORCE_PUSH_LANDING_DISTANCE_SCALE = 1.25;
 export const GRAVITY_INVERSION_PREFIRE_TIME = 0.4;
 export const GRAVITY_INVERSION_ACTIVE_DURATION = 0.1;
 export const GRAVITY_INVERSION_COOLDOWN_DURATION = 1;
-export const GRAVITY_INVERSION_AOE_RADIUS = 58.5;
+export const GRAVITY_INVERSION_AOE_RADIUS = 58.5 * 1.3;
 export const GRAVITY_INVERSION_MAX_TARGETS = 5;
 export const GRAVITY_INVERSION_LIFT_DURATION = 2;
 export const GRAVITY_INVERSION_SLAM_DAMAGE = 6;
@@ -276,7 +276,7 @@ export const COLLAPSE_UPGRADE_RANGE_MULT = 1.5;
  */
 export const SINGULARITY_ABILITY_ID = '0907';
 export const SINGULARITY_GRAVITY_COST = 4;
-export const SINGULARITY_PREFIRE_TIME = 0.8;
+export const SINGULARITY_PREFIRE_TIME = 1.1;
 /** The launch beat (the projectile leaves at its start). */
 export const SINGULARITY_LAUNCH_DURATION = 0.05;
 export const SINGULARITY_COOLDOWN_DURATION = 0.6;
@@ -292,7 +292,7 @@ export const SINGULARITY_RANGE = SINGULARITY_SPEED * SINGULARITY_LIFETIME;
 export const SINGULARITY_START_RADIUS = 14;
 export const SINGULARITY_END_RADIUS = SINGULARITY_START_RADIUS / 2;
 /** Contact damage: once per enemy the orb touches. */
-export const SINGULARITY_DAMAGE = 6;
+export const SINGULARITY_DAMAGE = 4;
 /** Damage each pull pulse deals to every enemy in reach, hit or not (at most one per entry of the tug list). */
 export const SINGULARITY_PULL_DAMAGE = 1;
 /** Casts per round. */

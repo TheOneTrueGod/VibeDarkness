@@ -175,12 +175,21 @@ registerGlossaryTerm({
     description: 'Holds the target in place until released. Goes through blocks.',
 });
 
-registerKeyword({
-    id: 'knockback',
-    displayName: 'Knockback',
-    formatTooltip: (n) => `Knockback ${formatTooltipNumber(n)}`,
-    describe: () => 'Pushes the target away and interrupts it.',
-});
+/**
+ * Knockback and Pull are the same forced-movement mechanic (tiered by `crowdControl/knockbackKeywords.ts`)
+ * in opposite directions, so both are built from one factory and cannot drift apart.
+ */
+function forcedMovementKeyword(id: 'knockback' | 'pull', displayName: string, describeText: string): KeywordDef {
+    return {
+        id,
+        displayName,
+        formatTooltip: (n) => `${displayName} ${formatTooltipNumber(n)}`,
+        describe: () => describeText,
+    };
+}
+
+registerKeyword(forcedMovementKeyword('knockback', 'Knockback', 'Pushes the target away and interrupts it.'));
+registerKeyword(forcedMovementKeyword('pull', 'Pull', 'Pulls the target toward the source and interrupts it.'));
 
 registerKeyword(devourLightKeyword);
 registerKeyword(rendKeyword);

@@ -14,6 +14,9 @@ export const CC_MIN_POTENCY_SEC = 0.25;
  */
 export const EXPOSED_DURATION_INCREASES_FROM_CC = false;
 
+/** Damage multiplier an Exposed unit takes (1.2 = +20%). */
+export const EXPOSED_DAMAGE_MULTIPLIER = 1.2;
+
 /** Default Stagger (weak stun) duration when a caller has no ability-specific value. */
 export const STAGGER_DEFAULT_DURATION_SEC = 0.6;
 

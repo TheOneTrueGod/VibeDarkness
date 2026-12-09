@@ -10,6 +10,11 @@
 export interface HpScaledCount {
     /** One value per equal band of lost HP, from unhurt to nearly dead. Must not be empty. */
     byLostHp: readonly number[];
+    /**
+     * Optional uneven bands: ascending lost-HP fractions at which bands 2, 3, ... begin (length = values - 1),
+     * e.g. to line the bands up with a unit's phases. Omitted = equal bands.
+     */
+    bandStarts?: readonly number[];
 }
 
 export type CountOrHpScaled = number | HpScaledCount;
@@ -24,7 +29,15 @@ function lostHpFraction(unit: { hp: number; maxHp: number }): number {
 export function resolveHpScaledCount(value: CountOrHpScaled, unit: { hp: number; maxHp: number }): number {
     if (typeof value === 'number') return value;
     const bands = value.byLostHp;
-    const index = Math.min(bands.length - 1, Math.floor(lostHpFraction(unit) * bands.length));
+    const lost = lostHpFraction(unit);
+    const starts = value.bandStarts;
+    if (starts !== undefined) {
+        let i = 0;
+        // Epsilon so a unit sitting exactly on a phase threshold counts as inside the new band.
+        while (i < starts.length && i < bands.length - 1 && lost + 1e-9 >= starts[i]!) i++;
+        return bands[i] ?? 0;
+    }
+    const index = Math.min(bands.length - 1, Math.floor(lost * bands.length));
     return bands[index] ?? 0;
 }
 

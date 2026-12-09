@@ -24,7 +24,13 @@ import type { CcResistKey } from '../../../crowdControl/ccTypes';
 import { UnitTag, hidesWorldHpBar } from '../unitTag';
 import { enragePreset, type UnitPhaseDef } from '../components/phaseDef';
 import { PHASE_COMPONENT } from '../components/phaseComponent';
-import { DISPLACER_FADE_IN_MS, DISPLACER_LIGHT_EATER_ID, DISPLACER_PHANTOM_DECOY_ID } from '../../displacer/displacerConstants';
+import {
+    DISPLACER_CLONE_HP,
+    DISPLACER_EXPOSED_DURATION_SEC,
+    DISPLACER_FADE_IN_MS,
+    DISPLACER_PHASES,
+    DISPLACER_SPIRIT_MAX_HP,
+} from '../../displacer/displacerConstants';
 import type { LightHateDef } from '../../lightHate';
 import { DarknessLevel } from '../../darknessLevels';
 import { DEFAULT_UNIT_SENSES, PLAYER_SENSES, type SenseProfile } from '../../visibility/senses';
@@ -526,7 +532,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         sprite: UNIT_SPRITE_URLS.displacer_spirit,
         bestiary: { abilityIds: ['0017', '0018', '0019', '0021'] },
         characterSpriteKey: 'displacer_spirit',
-        hp: 140,
+        hp: DISPLACER_SPIRIT_MAX_HP,
         // Slime is 50; a bit above that (no ghost unit def exists yet — see mission notes).
         speed: 65,
         size: 'Small',
@@ -541,14 +547,14 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         displayWiggleRadius: 5,
         combatCc: {
             hardCcArmourFloor: 3,
-            ccArmourBreakStunDuration: 5,
+            ccArmourBreakStunDuration: DISPLACER_EXPOSED_DURATION_SEC,
             knockbackResistance: 2,
             ccDurationResistPct: { ALL: 0.5 },
             chainCcStackGrowth: 0,
         },
-        // Enrages at half health, like the alpha wolf: bigger decoys, a double-tap bolt, a denser light-eater ring.
-        // At half health it also recovers Light Eater and Phantom Decoy, cast at once off schedule.
-        phases: [{ ...enragePreset(0.5), grantAiCasts: [DISPLACER_LIGHT_EATER_ID, DISPLACER_PHANTOM_DECOY_ID] }],
+        // Four phases sized by DISPLACER_PHASE_HEALTH_SHARES. The last one is the enrage (bigger decoys, a
+        // double-tap bolt, a denser light-eater ring) and recovers Light Eater and Phantom Decoy, cast at once off schedule.
+        phases: DISPLACER_PHASES,
     },
     displacer_clone: {
         bodyColor: 0x1e3a5f,
@@ -557,7 +563,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         bestiary: { abilityIds: ['0017'] },
         // Same sprite and size as the Displacer Spirit.
         characterSpriteKey: 'displacer_spirit',
-        hp: 6,
+        hp: DISPLACER_CLONE_HP,
         speed: 65,
         size: 'Small',
         stamina: 1,

@@ -18,6 +18,16 @@ describe('resolveHpScaledCount', () => {
         expect(resolveHpScaledCount(ramp, at(0))).toBe(8);
     });
 
+    it('uses uneven bands when bandStarts is given, switching exactly on the boundary', () => {
+        const ramp = { byLostHp: [4, 5, 6, 8], bandStarts: [0.1, 0.25, 0.45] };
+        expect(resolveHpScaledCount(ramp, at(1))).toBe(4);
+        expect(resolveHpScaledCount(ramp, at(0.91))).toBe(4);
+        expect(resolveHpScaledCount(ramp, at(0.9))).toBe(5);
+        expect(resolveHpScaledCount(ramp, at(0.75))).toBe(6);
+        expect(resolveHpScaledCount(ramp, at(0.55))).toBe(8);
+        expect(resolveHpScaledCount(ramp, at(0))).toBe(8);
+    });
+
     it('treats a unit without max HP as unhurt', () => {
         expect(resolveHpScaledCount({ byLostHp: [2, 4] }, { hp: 0, maxHp: 0 })).toBe(2);
     });

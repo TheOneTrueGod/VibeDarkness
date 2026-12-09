@@ -90,7 +90,7 @@ const CAST_END = COMBO_POINT + COLLAPSE_COMBO_COOLDOWN;
 
 const TOOLTIP_LINES = [
     'Pull up to {{MAX_TARGETS}} enemies in front of you, dealing {{DAMAGE}} damage and staggering them',
-    '{Knockback 3}',
+    '{Pull 3}',
 ] as const;
 
 type CollapseModifierHolder = { abilityModifiers?: { [abilityId: string]: Pick<AbilityModifier, 'rangeMult' | 'maxTargetsFlat'> } };

@@ -1,7 +1,7 @@
 /**
  * Charge Sword — the strike a conjured Armory sword grants.
  *
- * Same slash as Swing Sword (reach, thinner band, longer lunge, bleed, knockback) at a higher damage, two uses,
+ * Same slash as Swing Sword (reach, thinner band, longer lunge, bleed, non-interrupting nudge) at a higher damage, two uses,
  * and no refill. Every slash drops a sword token on its impact frame, and the last one discards the
  * weapon. Each token exists then; its resting picture stays hidden until the toss finishes.
  * Tagged melee and sword. Swing Sword modifiers do not apply here.
@@ -23,8 +23,8 @@ import { createSlashTrailEffect } from '../../../abilities/effectHelpers';
 import {
     SWING_SWORD_BLEED_STACKS,
     SWING_SWORD_HITBOX,
-    SWING_SWORD_KNOCKBACK_MAGNITUDE_SCALE,
-    SWING_SWORD_KNOCKBACK_TIER,
+    SWING_SWORD_NUDGE_PX,
+    SWING_SWORD_NUDGE_SECONDS,
     SWING_SWORD_LUNGE,
     SwingSwordAbility,
 } from '../../0112_SwingSword/0112Ability';
@@ -56,9 +56,8 @@ const SLASH_TRAIL_THICKNESS = 14;
 const SLASH_TRAIL_COLOR = ARMORY_SECONDARY_COLOR_NUM;
 
 const TOOLTIP_LINES = [
-    'Deal {{DAMAGE}} damage to {{MAX_TARGETS}} enemies',
+    'Deal {{DAMAGE}} damage to {{MAX_TARGETS}} enemies, nudging them back',
     `{Bleed ${SWING_SWORD_BLEED_STACKS}}`,
-    `{Knockback ${SWING_SWORD_KNOCKBACK_TIER}}`,
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
@@ -78,7 +77,7 @@ const slash = CastBehaviours.MeleeAttack()
         landHeldWeaponStrike(ctx.caster, ctx.engine, IMPROVISED_SWORD_ABILITY_ID);
     })
     .withDamage(IMPROVISED_SWORD_DAMAGE)
-    .withKnockback(SWING_SWORD_KNOCKBACK_TIER, { magnitudeScale: SWING_SWORD_KNOCKBACK_MAGNITUDE_SCALE });
+    .withNudge(SWING_SWORD_NUDGE_PX, SWING_SWORD_NUDGE_SECONDS);
 
 const ABILITY_TIMINGS: AbilityTimingInterval[] = [
     { id: 'windup', start: 0, end: IMPROVISED_SWORD_SLASH_START, abilityPhase: AbilityPhase.Windup },

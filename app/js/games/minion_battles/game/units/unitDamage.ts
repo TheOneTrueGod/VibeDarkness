@@ -17,6 +17,7 @@ import {
 } from './darknessCorruption';
 import { DarknessLevel } from '../darknessLevels';
 import { DEFAULT_FROZEN_HIT_POLICY, type FrozenHitPolicy } from '../time/timeConstants';
+import { EXPOSED_DAMAGE_MULTIPLIER } from '../../crowdControl/ccConstants';
 
 /** A hit held on a frozen unit by the `'onResume'` frozen-hit policy. Serialized with the unit. */
 export interface PendingFrozenHit {
@@ -105,7 +106,7 @@ export function applyDamageToUnitDetailed(
     if (debugSettingsSnapshot.godModeEnabled && unit.isPlayerControlled()) {
         return NO_DAMAGE_BREAKDOWN;
     }
-    const exposedAmount = unit.hasBuff('exposed') ? Math.round(amount * 1.2) : amount;
+    const exposedAmount = unit.hasBuff('exposed') ? Math.round(amount * EXPOSED_DAMAGE_MULTIPLIER) : amount;
     // Conditional damage-taken multipliers run after exposed, then flat per-hit reductions, then shields/armour.
     const skipModifiers = opts?.ignoreTargetModifiers === true;
     const { damage: multipliedAmount, amplified } = skipModifiers

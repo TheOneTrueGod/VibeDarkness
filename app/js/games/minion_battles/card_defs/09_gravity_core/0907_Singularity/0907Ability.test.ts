@@ -108,9 +108,9 @@ describe('Singularity (0907)', () => {
         expect(taken).not.toContain(`${node?.position?.x},${node?.position?.y}`);
     });
 
-    it('charges 0.8 s under the spell circle, launches, then cools down 0.6 s, slowed throughout', () => {
+    it('charges 1.1 s under the spell circle, launches, then cools down 0.6 s, slowed throughout', () => {
         const castEnd = SINGULARITY_PREFIRE_TIME + SINGULARITY_LAUNCH_DURATION + SINGULARITY_COOLDOWN_DURATION;
-        expect(SingularityAbility_0907.prefireTime).toBe(0.8);
+        expect(SingularityAbility_0907.prefireTime).toBe(1.1);
         expect(getTotalAbilityDuration(SingularityAbility_0907)).toBeCloseTo(castEnd, 6);
         const intervals = SingularityAbility_0907.abilityTimings.filter(isAbilityTimingInterval);
         const windup = intervals.find((t) => t.id === 'windup');
@@ -188,7 +188,7 @@ describe('Singularity (0907)', () => {
             stepSeconds(engine, FIXED_DT);
             if (orb.hitUnitIds.size >= SINGULARITY_MAX_HITS && orb.active) activeAfterFifth = true;
         }
-        stepSeconds(engine, 0.8);
+        stepSeconds(engine, 1.1);
 
         const struck = dummies.filter((d) => orb.hitUnitIds.has(d.id));
         expect(struck).toHaveLength(SINGULARITY_MAX_HITS);
