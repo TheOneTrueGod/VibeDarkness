@@ -89,7 +89,7 @@ export function getAbilityTagHint(tag: AbilityTag): string {
 
 /**
  * Builds tooltip description lines for tags that have `autoAddToDescription: true`.
- * Each line uses the `{text:#colour}` syntax understood by AbilityTooltip's parseTooltipLine.
+ * Each line uses the `{text:#colour}` syntax understood by parseTooltipLine (`tooltipLineSegments.ts`).
  * Pass `magnitudes` to show a trailing number for tags with `hasMagnitude: true`.
  *
  * `tags` accepts plain strings (matching AbilityTag values) so it works with both the static

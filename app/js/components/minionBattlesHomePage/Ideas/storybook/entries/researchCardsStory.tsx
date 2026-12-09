@@ -14,6 +14,10 @@ import { ResearchTreeList } from '../../../../../games/minion_battles/ui/compone
 import { getNodeMaxLevels } from '../../../../../researchTrees/passiveBonuses';
 import { compareResearchNodesByTier } from '../../../../../games/minion_battles/ui/components/researchNodeGrid';
 import {
+    ResearchPreviewStyleContext,
+    type ResearchPreviewStyle,
+} from '../../../../../games/minion_battles/research/researchPreviewStyle';
+import {
     controlBoolean,
     controlNumber,
     controlString,
@@ -239,29 +243,34 @@ function ResearchCardsPreview({ values, setValue }: { values: StorybookControlVa
     const trees = RESEARCH_TREES.filter((t) => matchesSearch(search, t.title, t.id, t.theme))
         // A node search hides trees with no matching node.
         .filter((t) => !nodeQuery || searchedNodes(t, nodeQuery).length > 0);
+    const diff = controlString(values, 'diff');
+    // `setting` follows the stored Debug Toggles choice; the other values override it for this page.
+    const styleOverride: ResearchPreviewStyle | null = diff === 'inline' || diff === 'columns' ? diff : null;
     return (
-        <div className="flex flex-col gap-4">
-            {controlBoolean(values, 'sidebar') && (
-                <section className="w-60 rounded-lg border border-border-custom bg-dark-900/40 p-3">
-                    <ResearchTreeList
-                        availableTrees={trees}
-                        selectedTreeId={null}
-                        onSelectTree={(id) => setValue('tree', RESEARCH_TREES.find((t) => t.id === id)?.title ?? '')}
-                        researchTrees={{}}
-                        showAllOption
-                        onSelectAll={() => setValue('tree', '')}
-                    />
-                </section>
-            )}
-            {trees.length === 0 && (
-                <p className="text-sm text-muted">
-                    No research tree matches “{search}”{nodeQuery ? ` with a node matching “${nodeQuery}”` : ''}.
-                </p>
-            )}
-            {trees.map((tree) => (
-                <TreeSection key={tree.id} tree={tree} values={values} setValue={setValue} />
-            ))}
-        </div>
+        <ResearchPreviewStyleContext.Provider value={styleOverride}>
+            <div className="flex flex-col gap-4">
+                {controlBoolean(values, 'sidebar') && (
+                    <section className="w-60 rounded-lg border border-border-custom bg-dark-900/40 p-3">
+                        <ResearchTreeList
+                            availableTrees={trees}
+                            selectedTreeId={null}
+                            onSelectTree={(id) => setValue('tree', RESEARCH_TREES.find((t) => t.id === id)?.title ?? '')}
+                            researchTrees={{}}
+                            showAllOption
+                            onSelectAll={() => setValue('tree', '')}
+                        />
+                    </section>
+                )}
+                {trees.length === 0 && (
+                    <p className="text-sm text-muted">
+                        No research tree matches “{search}”{nodeQuery ? ` with a node matching “${nodeQuery}”` : ''}.
+                    </p>
+                )}
+                {trees.map((tree) => (
+                    <TreeSection key={tree.id} tree={tree} values={values} setValue={setValue} />
+                ))}
+            </div>
+        </ResearchPreviewStyleContext.Provider>
     );
 }
 
@@ -289,6 +298,18 @@ export const RESEARCH_CARDS_STORY: StorybookEntry = {
             defaultValue: '',
         },
         { kind: 'toggle', id: 'pin', label: 'Pin tooltips open', defaultValue: false },
+        // How tooltips show what a node changes: the stored setting, an inline word diff, or before / after columns.
+        {
+            kind: 'select',
+            id: 'diff',
+            label: 'Changes',
+            options: [
+                { value: 'setting', label: 'Setting' },
+                { value: 'inline', label: 'Inline diff' },
+                { value: 'columns', label: 'Before / After' },
+            ],
+            defaultValue: 'setting',
+        },
         // The whole Upgrades sidebar (ResearchTreeList grouped by category) for the listed trees.
         { kind: 'toggle', id: 'sidebar', label: 'Full sidebar', defaultValue: false },
         { kind: 'range', id: 'level', label: 'Level', min: 0, max: 5, defaultValue: 0 },

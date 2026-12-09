@@ -52,6 +52,11 @@ import {
     setAutoPassFinalMoveEnabled,
     subscribeAutoPassFinalMoveEnabled,
 } from '../../../games/minion_battles/featureFlags';
+import {
+    getResearchPreviewStyle,
+    setResearchPreviewStyle,
+    subscribeResearchPreviewStyle,
+} from '../../../games/minion_battles/research/researchPreviewStyle';
 
 interface DebugTogglesTabProps {
     isActive: boolean;
@@ -89,6 +94,12 @@ export default function DebugTogglesTab({ isActive }: DebugTogglesTabProps) {
         subscribeShowAllResearchTrees,
         getShowAllResearchTrees,
         getShowAllResearchTrees,
+    );
+
+    const researchPreviewStyle = useSyncExternalStore(
+        subscribeResearchPreviewStyle,
+        getResearchPreviewStyle,
+        getResearchPreviewStyle,
     );
 
     const alwaysShowSyncStatus = useSyncExternalStore(
@@ -176,6 +187,15 @@ export default function DebugTogglesTab({ isActive }: DebugTogglesTabProps) {
                         onChange={(e) => setShowAllResearchTrees(e.target.checked)}
                     />
                     <span className="leading-snug">Show all research trees</span>
+                </label>
+                <label className="flex items-start gap-2 cursor-pointer select-none">
+                    <input
+                        type="checkbox"
+                        className="mt-0.5 h-4 w-4 rounded border border-border-custom bg-surface text-primary focus:ring-primary shrink-0"
+                        checked={researchPreviewStyle === 'columns'}
+                        onChange={(e) => setResearchPreviewStyle(e.target.checked ? 'columns' : 'inline')}
+                    />
+                    <span className="leading-snug">Research tooltips: before / after columns (off: inline diff)</span>
                 </label>
                 <label className="flex items-start gap-2 cursor-pointer select-none">
                     <input
