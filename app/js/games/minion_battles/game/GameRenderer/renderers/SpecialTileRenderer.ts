@@ -4,6 +4,12 @@ import { getSpecialTileDef } from '../../../storylines/specialTileDefs';
 import type { SpecialTile } from '../../specialTiles/SpecialTile';
 import type { AssetRegistry } from '../AssetRegistry';
 import { strokeClockwiseArc } from './castStateRingVisual';
+import {
+    CORRUPTED_CRYSTAL_LOOK,
+    CRYSTAL_LOOK,
+    DARK_CRYSTAL_LOOK,
+    WALL_CRYSTAL_LOOK,
+} from '../../specialTiles/specialTileLook';
 
 const Z_SPECIAL_TILES = 6;
 /** Defs with `visibleInDarkness`: above the darkness (5) and fog tint (13) overlays. */
@@ -16,17 +22,23 @@ const ACTIVATION_RING_WIDTH = 3;
 const ACTIVATION_RING_TRACK_COLOR = 0x3a3226;
 const ACTIVATION_RING_FILL_COLOR = 0xffd27a;
 
-/** Wall crystal look: dormant (unlit, cool grey) vs awake (bright amber with a glow). */
+/** Wall crystal look (`WALL_CRYSTAL_LOOK`): dormant (unlit, cool grey) vs awake (bright amber with a glow). */
 const WALL_CRYSTAL_LABEL = 'wallCrystal';
 const WALL_CRYSTAL_GLOW_LABEL = 'wallCrystalGlow';
-const WALL_CRYSTAL_DORMANT_ALPHA = 0.9;
-const WALL_CRYSTAL_DORMANT_TINT = 0x9aa4b0;
 
-/** Corrupted crystal look: dormant (dark violet, corrupted) vs purified (pale, no glow: it gives no light). */
+/** Corrupted crystal look (`CORRUPTED_CRYSTAL_LOOK`): dark violet while corrupted, pale once purified. */
 const CORRUPTED_CRYSTAL_LABEL = 'corruptedCrystal';
-const CORRUPTED_CRYSTAL_BODY_COLOR = 0xe6efff;
-const CORRUPTED_CRYSTAL_EDGE_COLOR = 0x9fb4d8;
-const CORRUPTED_CRYSTAL_CORRUPT_TINT = 0x4a2470;
+
+type ShapePoints = readonly (readonly [number, number])[];
+
+function tracePolygon(g: Graphics, points: ShapePoints): void {
+    points.forEach(([x, y], i) => (i === 0 ? g.moveTo(x, y) : g.lineTo(x, y)));
+    g.closePath();
+}
+
+function traceDiamond(g: Graphics, halfSize: number): void {
+    tracePolygon(g, [[0, -halfSize], [halfSize, 0], [0, halfSize], [-halfSize, 0]]);
+}
 
 export class SpecialTileRenderer {
     private specialTilesContainer: Container = new Container();
@@ -111,67 +123,43 @@ export class SpecialTileRenderer {
         } else if (tile.defId === 'Crystal') {
             const g = new Graphics();
             g.label = 'crystal';
-            const halfSize = 8;
-            g.moveTo(0, -halfSize);
-            g.lineTo(halfSize, 0);
-            g.lineTo(0, halfSize);
-            g.lineTo(-halfSize, 0);
-            g.closePath();
-            g.fill({ color: 0x7dd3fc });
-            g.stroke({ color: 0x38bdf8, width: 1.5 });
+            traceDiamond(g, CRYSTAL_LOOK.halfSize);
+            g.fill({ color: CRYSTAL_LOOK.fill });
+            g.stroke({ color: CRYSTAL_LOOK.stroke, width: 1.5 });
             container.addChild(g);
         } else if (tile.defId === 'WallCrystal') {
             const glow = new Graphics();
             glow.label = WALL_CRYSTAL_GLOW_LABEL;
-            glow.circle(0, 0, 11);
-            glow.fill({ color: 0xffd27a, alpha: 0.25 });
+            const look = WALL_CRYSTAL_LOOK;
+            glow.circle(0, 0, look.glowRadius);
+            glow.fill({ color: look.glowColor, alpha: look.glowAlpha });
             container.addChild(glow);
             const g = new Graphics();
             g.label = WALL_CRYSTAL_LABEL;
             // Two-tone shard: outer body, pale inner facet.
-            g.moveTo(0, -10);
-            g.lineTo(6, -1);
-            g.lineTo(0, 10);
-            g.lineTo(-6, -1);
-            g.closePath();
-            g.fill({ color: 0xf5d08a });
-            g.stroke({ color: 0xc99a3c, width: 1.5 });
-            g.moveTo(0, -6);
-            g.lineTo(3, -1);
-            g.lineTo(0, 6);
-            g.lineTo(-3, -1);
-            g.closePath();
-            g.fill({ color: 0xfff1c9, alpha: 0.8 });
+            tracePolygon(g, look.body);
+            g.fill({ color: look.fill });
+            g.stroke({ color: look.stroke, width: 1.5 });
+            tracePolygon(g, look.facet);
+            g.fill({ color: look.facetFill, alpha: look.facetAlpha });
             container.addChild(g);
         } else if (tile.defId === 'CorruptedCrystal') {
             // Drawn pale and tinted dark while corrupted, so purifying only clears the tint.
             const g = new Graphics();
             g.label = CORRUPTED_CRYSTAL_LABEL;
-            g.moveTo(0, -11);
-            g.lineTo(7, -1);
-            g.lineTo(0, 11);
-            g.lineTo(-7, -1);
-            g.closePath();
-            g.fill({ color: CORRUPTED_CRYSTAL_BODY_COLOR });
-            g.stroke({ color: CORRUPTED_CRYSTAL_EDGE_COLOR, width: 1.5 });
-            g.moveTo(0, -6);
-            g.lineTo(3, -1);
-            g.lineTo(0, 6);
-            g.lineTo(-3, -1);
-            g.closePath();
-            g.fill({ color: 0xffffff, alpha: 0.7 });
+            const look = CORRUPTED_CRYSTAL_LOOK;
+            tracePolygon(g, look.body);
+            g.fill({ color: look.fill });
+            g.stroke({ color: look.stroke, width: 1.5 });
+            tracePolygon(g, look.facet);
+            g.fill({ color: look.facetFill, alpha: look.facetAlpha });
             container.addChild(g);
         } else if (tile.defId === 'DarkCrystal') {
             const g = new Graphics();
             g.label = 'darkCrystal';
-            const halfSize = 10;
-            g.moveTo(0, -halfSize);
-            g.lineTo(halfSize, 0);
-            g.lineTo(0, halfSize);
-            g.lineTo(-halfSize, 0);
-            g.closePath();
-            g.fill({ color: 0x8866cc });
-            g.stroke({ color: 0x6633aa, width: 1.5 });
+            traceDiamond(g, DARK_CRYSTAL_LOOK.halfSize);
+            g.fill({ color: DARK_CRYSTAL_LOOK.fill });
+            g.stroke({ color: DARK_CRYSTAL_LOOK.stroke, width: 1.5 });
             container.addChild(g);
         } else {
             return undefined;
@@ -192,8 +180,8 @@ function syncWallCrystalLook(visual: Container, tile: SpecialTile): void {
     const crystal = visual.children.find((c) => c.label === WALL_CRYSTAL_LABEL) as Graphics | undefined;
     if (!crystal) return;
     const dormant = tile.dormant === true;
-    crystal.alpha = dormant ? WALL_CRYSTAL_DORMANT_ALPHA : 1;
-    crystal.tint = dormant ? WALL_CRYSTAL_DORMANT_TINT : 0xffffff;
+    crystal.alpha = dormant ? WALL_CRYSTAL_LOOK.dormantAlpha : 1;
+    crystal.tint = dormant ? WALL_CRYSTAL_LOOK.dormantTint : 0xffffff;
     const glow = visual.children.find((c) => c.label === WALL_CRYSTAL_GLOW_LABEL);
     if (glow) glow.visible = !dormant;
 }
@@ -202,7 +190,7 @@ function syncWallCrystalLook(visual: Container, tile: SpecialTile): void {
 function syncCorruptedCrystalLook(visual: Container, tile: SpecialTile): void {
     const crystal = visual.children.find((c) => c.label === CORRUPTED_CRYSTAL_LABEL) as Graphics | undefined;
     if (!crystal) return;
-    crystal.tint = tile.dormant === true ? CORRUPTED_CRYSTAL_CORRUPT_TINT : 0xffffff;
+    crystal.tint = tile.dormant === true ? CORRUPTED_CRYSTAL_LOOK.corruptTint : 0xffffff;
 }
 
 /**

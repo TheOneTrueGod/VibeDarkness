@@ -5,7 +5,7 @@ import { CombatLogStore, type CombatLogEngine, type CombatLogUnitLike } from './
 
 const LOCAL = 'p1';
 
-function fakeEngine(gameTick = 0): CombatLogEngine & { eventBus: EventBus; gameTick: number; units: Map<string, CombatLogUnitLike> } {
+function fakeEngine(gameTick = 0): CombatLogEngine & { eventBus: EventBus; gameTick: number; gameTime: number; units: Map<string, CombatLogUnitLike> } {
     const units = new Map<string, CombatLogUnitLike>([
         ['hero', { id: 'hero', characterId: 'player', portraitId: 'portrait_a', teamId: 'player', ownerId: LOCAL }],
         ['friend', { id: 'friend', characterId: 'player', portraitId: 'portrait_b', teamId: 'player', ownerId: 'p2' }],
@@ -14,6 +14,7 @@ function fakeEngine(gameTick = 0): CombatLogEngine & { eventBus: EventBus; gameT
     return {
         eventBus: new EventBus(),
         gameTick,
+        gameTime: gameTick / 60,
         localPlayerId: LOCAL,
         units,
         getUnit: (id: string) => units.get(id),
@@ -28,6 +29,7 @@ function hit(overrides: Partial<DamageTakenEvent> = {}): DamageTakenEvent {
 describe('CombatLogStore', () => {
     it('records a hit with snapshots of both units and its source', () => {
         const engine = fakeEngine(5);
+        engine.gameTime = 12.5;
         const store = new CombatLogStore();
         store.attach(engine);
         engine.eventBus.emit('damage_taken', hit({ source: { kind: 'ability', abilityId: '0109' } }));
@@ -35,6 +37,7 @@ describe('CombatLogStore', () => {
         const [entry] = store.getSnapshot();
         expect(entry).toMatchObject({
             gameTick: 5,
+            gameTime: 12.5,
             amount: 12,
             sourceUnitId: 'hero',
             targetUnitId: 'wolf',

@@ -22,7 +22,9 @@ function ObjectivesPreview({ values }: { values: StorybookControlValues }) {
         <div className="flex flex-wrap items-start gap-8">
             <section className="flex w-64 flex-col gap-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">Battle objectives panel</h3>
-                <ObjectivePanel objectives={panelRows} />
+                <div className="border border-border-custom bg-surface px-3 py-1.5">
+                    <ObjectivePanel objectives={panelRows} />
+                </div>
             </section>
             <section className="flex flex-col gap-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">Victory popover rows</h3>

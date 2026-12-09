@@ -13,6 +13,8 @@ Light transitions are gradual (proportional: 10% of remaining delta each light t
 | `DarkLight` | Dark crystals | Purple appearance; more effects later |
 | `LanternLight` | Lanternites / nests | Green appearance; more effects later |
 
+**UI display:** `LIGHT_TYPE_DISPLAY` / `lightTypeDisplay(type)` in `lightTypes.ts` give each type a plain-words label and an icon id. FireLight (and unlit/untyped light) is the default `sun`; DayLight (`sparkles`), DarkLight (`eclipse`) and LanternLight (`lamp`) are `special` and get their own icon. A new light type adds its row there; UIs map icon ids to icons, never switch on the type.
+
 **Void darkness** (negative `emission`, e.g. Dark Swarm) is **not** `DarkLight`. It only reduces visibility.
 
 ### Emission shape

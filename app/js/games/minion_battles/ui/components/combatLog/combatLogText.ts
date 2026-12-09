@@ -75,16 +75,37 @@ export function combatLogSourcePhrase(source: DamageSource | null): string | nul
     }
 }
 
-/** Tooltip lines for one row: the sentence, then the damage breakdown when anything was absorbed. */
-export function combatLogTooltipLines(entry: CombatLogEntry): string[] {
+/** Group totals for a row standing for several identical hits (see `combatLogGroups.ts`). */
+export interface CombatLogTooltipGroup {
+    count: number;
+    totalAmount: number;
+    totalIncomingDamage: number;
+    totalShieldAbsorbed: number;
+    totalArmourRemoved: number;
+}
+
+/**
+ * Tooltip lines for one row: the sentence, then the damage breakdown when anything was absorbed. With a `group`
+ * of 2+ hits the sentence gains "N times, T damage total" and the breakdown shows totals.
+ */
+export function combatLogTooltipLines(entry: CombatLogEntry, group?: CombatLogTooltipGroup): string[] {
     const subject = combatLogSubject(entry.attacker?.allegiance ?? null);
     const object = combatLogObject(entry.target?.allegiance ?? null);
     const via = combatLogSourcePhrase(entry.source);
-    const lines = [`${subject} did ${entry.amount} damage to ${object}${via ? ` with ${via}` : ''}.`];
-    if (entry.shieldAbsorbed > 0 || entry.armourRemoved > 0 || entry.incomingDamage !== entry.amount) {
-        lines.push(`Incoming: ${entry.incomingDamage}`);
-        if (entry.shieldAbsorbed > 0) lines.push(`Shield absorbed: ${entry.shieldAbsorbed}`);
-        if (entry.armourRemoved > 0) lines.push(`Armour absorbed: ${entry.armourRemoved}`);
+    const repeated = group && group.count > 1 ? group : null;
+    const sentence = `${subject} did ${entry.amount} damage to ${object}${via ? ` with ${via}` : ''}`;
+    const lines = [
+        repeated ? `${sentence}, ${repeated.count} times, ${repeated.totalAmount} damage total.` : `${sentence}.`,
+    ];
+    const amount = repeated ? repeated.totalAmount : entry.amount;
+    const incoming = repeated ? repeated.totalIncomingDamage : entry.incomingDamage;
+    const shield = repeated ? repeated.totalShieldAbsorbed : entry.shieldAbsorbed;
+    const armour = repeated ? repeated.totalArmourRemoved : entry.armourRemoved;
+    if (shield > 0 || armour > 0 || incoming !== amount) {
+        const total = repeated ? ' (total)' : '';
+        lines.push(`Incoming${total}: ${incoming}`);
+        if (shield > 0) lines.push(`Shield absorbed${total}: ${shield}`);
+        if (armour > 0) lines.push(`Armour absorbed${total}: ${armour}`);
     }
     return lines;
 }

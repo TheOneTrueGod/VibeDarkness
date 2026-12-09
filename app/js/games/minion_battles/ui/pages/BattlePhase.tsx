@@ -19,7 +19,7 @@ import ObjectiveMarkerOverlay from '../components/ObjectiveMarkerOverlay';
 import TurnIndicator, { type TurnIndicatorSideControls } from '../components/TurnIndicator';
 import BattleNoticeSlot from '../components/BattleNoticeSlot';
 import ComboMeter from '../components/ComboMeter';
-import CombatLogPanel from '../components/combatLog/CombatLogPanel';
+import CombatLogPanel, { COMBAT_LOG_MIN_HEIGHT_PX } from '../components/combatLog/CombatLogPanel';
 import TerrainDetailsPanel from '../components/terrainDetails/TerrainDetailsPanel';
 import ReactionClaimControls from '../components/ReactionClaimControls';
 import {
@@ -29,6 +29,7 @@ import {
 } from '../components/battleNotices';
 import { useBattleAbilityBarSlots } from './battlePhase/BattleAbilityBar';
 import BattleUISlotLayout from '../../../../components/battleUILayout/BattleUISlotLayout';
+import ColumnSlotLobbySidebar from '../../../../components/battleUILayout/ColumnSlotLobbySidebar';
 import ColumnSlotPartyAndActions from '../components/battleUiSlots/ColumnSlotPartyAndActions';
 import CornerSlotBattleDetails from '../components/battleUiSlots/CornerSlotBattleDetails';
 import type { PlayerTileOrderContext } from '../components/playerTileIndicator';
@@ -112,6 +113,26 @@ function getCanvasTopRightRect(el: HTMLElement | null) {
     if (!el) return null;
     const r = el.getBoundingClientRect();
     return { left: r.right - 240, top: r.top + 8, width: 240, height: 80 };
+}
+
+/**
+ * The battle's right column: GameScreen's lobby sidebar (header buttons + objectives) with the combat log
+ * in its children area, filling the rest of the column. GameScreen builds the sidebar element, so the log
+ * goes in by cloning it; anything else (no sidebar, a different element) stacks the log under it.
+ */
+function renderBattleRightColumn(sidebarSlot: React.ReactNode, combatLog: React.ReactNode): React.ReactNode {
+    if (React.isValidElement<{ children?: React.ReactNode; childrenMinHeightPx?: number }>(sidebarSlot)
+        && sidebarSlot.type === ColumnSlotLobbySidebar) {
+        return React.cloneElement(sidebarSlot, { childrenMinHeightPx: COMBAT_LOG_MIN_HEIGHT_PX }, combatLog);
+    }
+    return (
+        <div className="flex h-full min-h-0 w-full flex-col">
+            {sidebarSlot}
+            <div className="flex min-h-0 flex-1 flex-col" style={{ minHeight: COMBAT_LOG_MIN_HEIGHT_PX }}>
+                {combatLog}
+            </div>
+        </div>
+    );
 }
 
 export default function BattlePhase({
@@ -635,12 +656,7 @@ export default function BattlePhase({
                         showWebRtcConnectionStatus={showWebRtcConnectionStatus}
                     />
                 }
-                rightColumn={
-                    <div className="flex h-full min-h-0 w-full flex-col">
-                        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{sidebarSlot}</div>
-                        <TerrainDetailsPanel getEngine={getBattleEngine} selectedTile={selectedTile} />
-                    </div>
-                }
+                rightColumn={renderBattleRightColumn(sidebarSlot, <CombatLogPanel getEngine={getBattleEngine} />)}
                 center={
                     <div className="relative flex h-full min-h-0 w-full flex-col">
                         <div ref={battleCanvasAreaRef} className="relative flex min-h-0 flex-1 flex-col">
@@ -717,7 +733,11 @@ export default function BattlePhase({
                 bottomLeftCorner={abilityBarSlots.bottomLeftCorner}
                 bottomRow={abilityBarSlots.bottomRow}
                 bottomRowClassName="px-3 py-0"
-                bottomRightCorner={<CombatLogPanel getEngine={getBattleEngine} />}
+                bottomRightCorner={
+                    <div className="flex h-full min-h-0 w-full flex-col">
+                        <TerrainDetailsPanel getEngine={getBattleEngine} selectedTile={selectedTile} />
+                    </div>
+                }
                 bottomRightCornerPadded={false}
             />
             <HudEffectCanvas ref={hudEffectCanvasRef} engine={engine} />

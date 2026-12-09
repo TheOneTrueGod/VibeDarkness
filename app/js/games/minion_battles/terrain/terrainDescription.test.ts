@@ -28,7 +28,6 @@ describe('describeTerrain', () => {
 
     it('describes a slow terrain by its speed multiplier', () => {
         expect(describeTerrain(TerrainType.ThickGrass)).toContain('25% slower');
-        expect(describeTerrain(TerrainType.ThickGrass)).toContain('Thick Grass');
     });
 
     it('lets a def description override the generated text', () => {
@@ -63,12 +62,12 @@ describe('describeTerrainEffect', () => {
             params: { slowMult: 0.5, [THORN_USES_PARAM]: 5, [THORN_HITS_TAKEN_PARAM]: 2 },
         });
         expect(text).toContain('50% slower');
-        expect(text).toContain('3 of 5');
+        expect(text).toContain('3 hits left');
     });
 
     it('uses the record damage for standing damage and names the time slow', () => {
         expect(describeTerrainEffect({ effectType: FROZEN_FIELD_EFFECT_TYPE, params: { damage: 9 } })).toContain('9 damage');
-        expect(describeTerrainEffect({ effectType: MIASMA_EFFECT_TYPE })).toContain('20% slower');
+        expect(describeTerrainEffect({ effectType: MIASMA_EFFECT_TYPE })).toContain('Slows you by 20%');
     });
 
     it('lets a def description override the generated text', () => {

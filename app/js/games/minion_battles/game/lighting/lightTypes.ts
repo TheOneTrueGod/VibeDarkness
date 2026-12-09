@@ -91,3 +91,34 @@ export function visibilityFromChannels(
     }
     return globalLightLevel + maxPositive + voidDarkness;
 }
+
+/** Icon ids for showing a light type in the UI; the UI maps each id to an icon component. */
+export type LightIconId = 'sun' | 'sparkles' | 'eclipse' | 'lamp';
+
+/** How the UI shows a light type (tile light bar in Terrain Details, future tooltips). */
+export interface LightTypeDisplayDef {
+    /** Plain-words name, e.g. "firelight". Lower case so it reads inside a sentence. */
+    label: string;
+    iconId: LightIconId;
+    /**
+     * True for light that does more than let you see (or looks unlike ordinary light), so the UI
+     * swaps in its own icon. FireLight is ordinary light and uses the default sun.
+     */
+    special: boolean;
+}
+
+/**
+ * Display defs per light type. FireLight is ordinary light (the default sun); DayLight (burns dark
+ * creatures), DarkLight (purple) and LanternLight (green) are special and each get their own icon.
+ */
+export const LIGHT_TYPE_DISPLAY: Record<LightType, LightTypeDisplayDef> = {
+    FireLight: { label: 'firelight', iconId: 'sun', special: false },
+    DayLight: { label: 'daylight', iconId: 'sparkles', special: true },
+    DarkLight: { label: 'dark light', iconId: 'eclipse', special: true },
+    LanternLight: { label: 'lantern light', iconId: 'lamp', special: true },
+};
+
+/** Display def for a tile's dominant light type; unlit or untyped light shows as FireLight. */
+export function lightTypeDisplay(type: LightType | null | undefined): LightTypeDisplayDef {
+    return LIGHT_TYPE_DISPLAY[type ?? DEFAULT_LIGHT_TYPE];
+}

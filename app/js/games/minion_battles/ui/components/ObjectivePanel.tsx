@@ -17,7 +17,7 @@ interface ObjectivePanelProps {
 function ObjectiveRow({ o }: { o: ObjectivePanelRow }) {
     return (
         <li
-            className={`flex items-start gap-2 rounded-md px-1.5 py-1 text-xs leading-snug ${
+            className={`flex items-start gap-1.5 py-0.5 text-xs leading-snug ${
                 o.completed ? 'text-gray-500' : 'text-gray-200'
             }`}
         >
@@ -39,7 +39,8 @@ function ObjectiveRow({ o }: { o: ObjectivePanelRow }) {
 const SECTION_HEADING_CLASS = 'text-[10px] font-semibold uppercase tracking-wide text-gray-500';
 
 /**
- * Todo-style list of current battle objectives (mission-driven).
+ * Todo-style list of current battle objectives (mission-driven). Flat, with no card of its own: the
+ * sidebar column around it gives the padding and separators.
  */
 export default function ObjectivePanel({ objectives }: ObjectivePanelProps) {
     const anchorRef = useHudAnchorRef('objectives');
@@ -48,7 +49,7 @@ export default function ObjectivePanel({ objectives }: ObjectivePanelProps) {
         return (
             <div
                 ref={anchorRef}
-                className="rounded-lg border border-white bg-dark-800/60 px-3 py-2 text-center text-xs text-gray-500"
+                className="py-1 text-center text-xs text-gray-500"
             >
                 No objectives for this mission.
             </div>
@@ -58,11 +59,11 @@ export default function ObjectivePanel({ objectives }: ObjectivePanelProps) {
     return (
         <div
             ref={anchorRef}
-            className="flex flex-col gap-1.5 rounded-lg border border-white bg-dark-800/80 px-2 py-2"
+            className="flex flex-col gap-0.5"
             aria-label="Mission objectives"
         >
             <div className={SECTION_HEADING_CLASS}>Objectives</div>
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col">
                 {required.map((o) => (
                     <ObjectiveRow key={o.id} o={o} />
                 ))}
@@ -70,7 +71,7 @@ export default function ObjectivePanel({ objectives }: ObjectivePanelProps) {
             {optional.length > 0 ? (
                 <>
                     <div className={`${SECTION_HEADING_CLASS} mt-1`}>{OPTIONAL_OBJECTIVES_HEADING}</div>
-                    <ul className="flex flex-col gap-1" aria-label="Optional objectives">
+                    <ul className="flex flex-col" aria-label="Optional objectives">
                         {optional.map((o) => (
                             <ObjectiveRow key={o.id} o={o} />
                         ))}

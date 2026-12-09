@@ -5,7 +5,12 @@
  */
 
 import type { SpecialTile } from '../specialTiles/SpecialTile';
-import { normalizeSpecialTile, specialTileToJSON, specialTileFromJSON } from '../specialTiles/SpecialTile';
+import {
+    normalizeSpecialTile,
+    specialTileFromJSON,
+    specialTileLightEmission,
+    specialTileToJSON,
+} from '../specialTiles/SpecialTile';
 import { getSpecialTileDef } from '../../storylines/specialTileDefs';
 import type { EngineContext } from '../EngineContext';
 import type { LightSource } from '../LightGrid';
@@ -121,11 +126,10 @@ export class SpecialTileManager implements DeployableProvider {
             if (tile.dormant) continue; // Dormant tiles give no light until they activate.
             const light = tile.emitsLight;
             if (light != null && tile.maxHp > 0) {
-                const scale = 0.5 + 0.5 * (tile.hp / tile.maxHp);
                 sources.push({
                     col: tile.col,
                     row: tile.row,
-                    emission: light.lightAmount * scale,
+                    emission: specialTileLightEmission(tile),
                     radius: light.radius,
                     overlapMethod: light.overlapMethod,
                     lightType: light.lightType,

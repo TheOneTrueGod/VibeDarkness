@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { GameEngine } from '../../../game/GameEngine';
+import { useCurrentUser } from '../../../../../user/useCurrentUser';
+import { getTeamPerception } from '../../../game/visibility/teamPerception';
 import TerrainDetailsView from './TerrainDetailsView';
 import { buildTerrainDetails, type TerrainDetailsData, type TerrainDetailsSource } from './terrainDetailsModel';
 
@@ -16,6 +18,7 @@ export function terrainDetailsSourceFromEngine(engine: GameEngine | null): Terra
     const tm = engine?.terrainManager;
     if (!engine || !tm) return null;
     const layers = engine.terrainLayers;
+    const perception = getTeamPerception(engine, engine.getLocalPlayerTeamId());
     return {
         getTypeAt: (c, r) => tm.getEffectiveTerrainType(c, r),
         gridWidth: tm.grid.width,
@@ -23,6 +26,16 @@ export function terrainDetailsSourceFromEngine(engine: GameEngine | null): Terra
         getGroundEffectAt: (c, r) => layers.getGroundEffectAt(c, r),
         getAirEffectAt: (c, r) => layers.getAirEffectAt(c, r),
         gameTime: engine.gameTime,
+        getLightAt: (c, r) => engine.getLightAt(c, r),
+        getDominantLightType: (c, r) => engine.getDominantLightType(c, r),
+        isTileVisible: (c, r) =>
+            c >= 0 && r >= 0 && c < perception.width && r < perception.height
+                ? perception.visibleTiles[r * perception.width + c] === 1
+                : false,
+        getSpecialTilesAt: (c, r) => engine.specialTiles.filter((t) => t.col === c && t.row === r),
+        specialTileHintContext: {
+            dayLightDamageMultiplier: engine.worldModifierManager?.getDayLightDamageMultiplier(engine.roundNumber) ?? 1,
+        },
     };
 }
 
@@ -40,6 +53,7 @@ function readDetails(
  * changes (`TerrainDetailsData.signature`).
  */
 export default function TerrainDetailsPanel({ getEngine, selectedTile }: TerrainDetailsPanelProps) {
+    const { isAdmin } = useCurrentUser();
     const [details, setDetails] = useState<TerrainDetailsData | null>(null);
     const col = selectedTile?.col;
     const row = selectedTile?.row;
@@ -59,5 +73,5 @@ export default function TerrainDetailsPanel({ getEngine, selectedTile }: Terrain
         return () => window.clearInterval(timer);
     }, [getEngine, col, row]);
 
-    return <TerrainDetailsView details={details} />;
+    return <TerrainDetailsView details={details} isAdmin={isAdmin} />;
 }

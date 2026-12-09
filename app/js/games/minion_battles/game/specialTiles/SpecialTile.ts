@@ -139,6 +139,16 @@ export function specialTileFromJSON(
 }
 
 /**
+ * Light a tile emits right now (its light source's `emission`): `emitsLight.lightAmount` scaled from
+ * half at 1 HP to full at max HP. 0 when it has no light, is dormant or is destroyed.
+ */
+export function specialTileLightEmission(tile: SpecialTile): number {
+    const light = tile.emitsLight;
+    if (!light || tile.hp <= 0 || tile.dormant || tile.maxHp <= 0) return 0;
+    return light.lightAmount * (0.5 + 0.5 * (tile.hp / tile.maxHp));
+}
+
+/**
  * Decide whether a special tile should be treated as a "defend point" by AI.
  * - `defendPoint` flag must be enabled
  * - `hp` must be > 0

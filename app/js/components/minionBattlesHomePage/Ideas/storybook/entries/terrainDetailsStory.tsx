@@ -7,12 +7,24 @@ import {
     MIASMA_EFFECT_TYPE,
     TERRAIN_EFFECT_DEFS,
 } from '../../../../../games/minion_battles/game/terrainEffects/terrainEffectDefs';
+import { LIGHT_TYPES, type LightType } from '../../../../../games/minion_battles/game/lighting/lightTypes';
 import TerrainDetailsView from '../../../../../games/minion_battles/ui/components/terrainDetails/TerrainDetailsView';
+import { BOTTOM_BAND_HEIGHT_PX } from '../../../../battleUILayout/BattleUISlotLayout';
+import type { SpecialTile } from '../../../../../games/minion_battles/game/specialTiles/SpecialTile';
+import type { SpecialTilePlacement } from '../../../../../games/minion_battles/storylines/types';
+import {
+    CORRUPTED_CRYSTAL_TILE_DEFAULTS,
+    WALL_CRYSTAL_TILE_DEFAULTS,
+} from '../../../../../games/minion_battles/storylines/specialTileDefs';
+import {
+    CRYSTAL_TILE_DEFAULTS,
+    DARK_CRYSTAL_TILE_DEFAULTS,
+} from '../../../../../games/minion_battles/storylines/WorldOfDarkness/MapSegments/50_50_crystal_cave';
 import {
     buildTerrainDetails,
     type TerrainLayerRecordLike,
 } from '../../../../../games/minion_battles/ui/components/terrainDetails/terrainDetailsModel';
-import { controlBoolean, controlString, type StorybookControlValues, type StorybookEntry } from '../storybookTypes';
+import { controlBoolean, controlNumber, controlString, type StorybookControlValues, type StorybookEntry } from '../storybookTypes';
 
 /** Story clock: timed layers show this many seconds left. */
 const STORY_TIME = 100;
@@ -58,23 +70,85 @@ function layerRecord(effectType: string, timed: boolean): TerrainLayerRecordLike
     };
 }
 
+/** Special tiles the story can put on the inspected cell (what real missions place). */
+const OBJECT_PRESETS: Record<string, { label: string; placement: Omit<SpecialTilePlacement, 'col' | 'row'>; tile?: Partial<SpecialTile> }> = {
+    cave: { label: 'Cave crystal (DayLight)', placement: CRYSTAL_TILE_DEFAULTS },
+    dim: { label: 'Wall crystal, dim (unattuned)', placement: WALL_CRYSTAL_TILE_DEFAULTS, tile: { dormant: true } },
+    dimProgress: {
+        label: 'Wall crystal, dim, 40% attuned',
+        placement: WALL_CRYSTAL_TILE_DEFAULTS,
+        tile: { dormant: true, activationProgress: 0.4 },
+    },
+    lit: { label: 'Wall crystal, lit', placement: WALL_CRYSTAL_TILE_DEFAULTS, tile: { dormant: false } },
+    corrupted: { label: 'Corrupted crystal', placement: CORRUPTED_CRYSTAL_TILE_DEFAULTS, tile: { dormant: true } },
+    purified: { label: 'Corrupted crystal, purified', placement: CORRUPTED_CRYSTAL_TILE_DEFAULTS, tile: { dormant: false } },
+    dark: { label: 'Dark crystal (DarkLight)', placement: DARK_CRYSTAL_TILE_DEFAULTS },
+    campfire: {
+        label: 'Campfire',
+        placement: { defId: 'Campfire', emitsLight: { lightAmount: 5, radius: 4 } },
+        tile: { hp: 60, maxHp: 100, destructible: true },
+    },
+};
+
+const OBJECT_OPTIONS = [
+    { value: 'none', label: 'None' },
+    ...Object.entries(OBJECT_PRESETS).map(([value, p]) => ({ value, label: p.label })),
+];
+
+function objectTile(key: string, index: number): SpecialTile | null {
+    const preset = OBJECT_PRESETS[key];
+    if (!preset) return null;
+    const { placement } = preset;
+    return {
+        id: `story_${key}_${index}`,
+        defId: placement.defId,
+        col: CENTRE,
+        row: CENTRE,
+        hp: 1,
+        maxHp: 1,
+        emitsLight: placement.emitsLight,
+        ...preset.tile,
+    };
+}
+
+/** Light-type control values: a `LightType`, `none` (ambient only) or `off` (mission lighting off). */
+const LIGHT_TYPE_OPTIONS = [
+    { value: 'none', label: 'Ambient (no type)' },
+    ...LIGHT_TYPES.map((t) => ({ value: t, label: t })),
+    { value: 'off', label: 'Lighting off' },
+];
+
 interface DetailsCase {
     label: string;
     terrain: TerrainType;
     ground: string;
     air: string;
+    /** Tile light (`engine.getLightAt`); the bar is full at `LIGHT_BAR_FULL_LEVEL` (5). */
+    light: number;
+    /** When true the tile is outside the team's vision (hidden if it also has no light). */
+    unseen?: boolean;
+    /** `LightType`, `none` or `off` (see {@link LIGHT_TYPE_OPTIONS}). */
+    lightType: string;
+    /** `OBJECT_PRESETS` keys on the cell. */
+    objects?: readonly string[];
 }
 
 const GALLERY: readonly DetailsCase[] = [
-    { label: 'Thick Grass + Brambles', terrain: TerrainType.ThickGrass, ground: BRAMBLE_SLOW_EFFECT_TYPE, air: 'none' },
-    { label: 'Shallow Water + Miasma', terrain: TerrainType.ShallowWater, ground: 'none', air: MIASMA_EFFECT_TYPE },
-    { label: 'Flowers, both layers', terrain: TerrainType.Flowers, ground: FROZEN_FIELD_EFFECT_TYPE, air: MIASMA_EFFECT_TYPE },
-    { label: 'Rock', terrain: TerrainType.Rock, ground: 'none', air: 'none' },
-    { label: 'Deep Water', terrain: TerrainType.DeepWater, ground: 'none', air: 'none' },
-    { label: 'Tangle', terrain: TerrainType.Tangle, ground: 'none', air: 'none' },
+    { label: 'Brambles, firelight 3', terrain: TerrainType.ThickGrass, ground: BRAMBLE_SLOW_EFFECT_TYPE, air: 'none', light: 3, lightType: 'FireLight' },
+    { label: 'Miasma, dark light 1.5', terrain: TerrainType.ShallowWater, ground: 'none', air: MIASMA_EFFECT_TYPE, light: 1.5, lightType: 'DarkLight' },
+    { label: 'Both layers, daylight 8', terrain: TerrainType.Flowers, ground: FROZEN_FIELD_EFFECT_TYPE, air: MIASMA_EFFECT_TYPE, light: 8, lightType: 'DayLight' },
+    { label: 'Empty, lantern light 4', terrain: TerrainType.Rock, ground: 'none', air: 'none', light: 4, lightType: 'LanternLight' },
+    { label: 'Pitch dark but in vision', terrain: TerrainType.DeepWater, ground: 'none', air: 'none', light: 0, lightType: 'none' },
+    { label: 'Pitch dark, unseen (hidden)', terrain: TerrainType.ThickGrass, ground: BRAMBLE_SLOW_EFFECT_TYPE, air: 'none', light: 0, lightType: 'none', unseen: true },
+    { label: 'Hidden, dim wall crystal', terrain: TerrainType.Rock, ground: 'none', air: 'none', light: 0, lightType: 'none', unseen: true, objects: ['dim'] },
+    { label: 'Empty, lighting off', terrain: TerrainType.Tangle, ground: 'none', air: 'none', light: 0, lightType: 'off' },
+    { label: 'Cave crystal, daylight 5', terrain: TerrainType.Rock, ground: 'none', air: 'none', light: 5, lightType: 'DayLight', objects: ['cave'] },
+    { label: 'Dim wall crystal, light 0.5', terrain: TerrainType.Rock, ground: 'none', air: 'none', light: 0.5, lightType: 'none', objects: ['dim'] },
+    { label: 'Lit wall crystal, firelight 5', terrain: TerrainType.Rock, ground: 'none', air: 'none', light: 5, lightType: 'FireLight', objects: ['lit'] },
+    { label: 'Corrupted + campfire, both layers', terrain: TerrainType.Dirt, ground: FROZEN_FIELD_EFFECT_TYPE, air: MIASMA_EFFECT_TYPE, light: 2.5, lightType: 'FireLight', objects: ['corrupted', 'campfire'] },
 ];
 
-function CasePanel({ c, timed }: { c: DetailsCase; timed: boolean }) {
+function CasePanel({ c, timed, isAdmin }: { c: DetailsCase; timed: boolean; isAdmin: boolean }) {
     const details = useMemo(() => {
         const rows = NEIGHBOURS.map((r, ri) => r.map((t, ci) => (ri === CENTRE && ci === CENTRE ? c.terrain : t)));
         return buildTerrainDetails(
@@ -85,34 +159,54 @@ function CasePanel({ c, timed }: { c: DetailsCase; timed: boolean }) {
                 getGroundEffectAt: () => layerRecord(c.ground, timed),
                 getAirEffectAt: () => layerRecord(c.air, timed),
                 gameTime: STORY_TIME,
+                getLightAt: () => (c.lightType === 'off' ? null : c.light),
+                isTileVisible: () => !c.unseen,
+                getDominantLightType: () =>
+                    c.lightType === 'off' || c.lightType === 'none' ? null : (c.lightType as LightType),
+                getSpecialTilesAt: (col, row) =>
+                    col === CENTRE && row === CENTRE
+                        ? (c.objects ?? []).map(objectTile).filter((t): t is SpecialTile => t !== null)
+                        : [],
             },
             CENTRE,
             CENTRE,
         );
-    }, [c.terrain, c.ground, c.air, timed]);
-    return <TerrainDetailsView details={details} />;
+    }, [c.terrain, c.ground, c.air, c.light, c.lightType, c.unseen, c.objects, timed]);
+    return <TerrainDetailsView details={details} isAdmin={isAdmin} />;
 }
 
 function TerrainDetailsPreview({ values }: { values: StorybookControlValues }) {
     const timed = controlBoolean(values, 'timed');
+    const isAdmin = controlBoolean(values, 'admin');
     const chosen: DetailsCase = {
         label: 'Controls',
         terrain: Number(controlString(values, 'terrain')) as TerrainType,
         ground: controlString(values, 'ground'),
         air: controlString(values, 'air'),
+        light: controlNumber(values, 'light'),
+        unseen: controlBoolean(values, 'unseen'),
+        lightType: controlString(values, 'lightType'),
+        objects: [controlString(values, 'object'), controlString(values, 'object2')],
     };
     const section = (label: string, body: React.ReactNode, key?: string) => (
         <section key={key} className="flex w-80 flex-col gap-2">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">{label}</h3>
-            {body}
+            {/* The battle's bottom-right corner slot: band top border, slot side borders, unpadded. */}
+            <div
+                className="flex w-80 flex-col overflow-hidden border-l border-r border-t border-border-custom bg-dark-900/80"
+                style={{ height: BOTTOM_BAND_HEIGHT_PX }}
+                data-testid="terrain-details-slot"
+            >
+                {body}
+            </div>
         </section>
     );
     return (
         <div className="flex flex-wrap items-start gap-6">
-            {section('From controls', <CasePanel c={chosen} timed={timed} />)}
-            {section('Nothing selected', <TerrainDetailsView details={null} />)}
+            {section('From controls', <CasePanel c={chosen} timed={timed} isAdmin={isAdmin} />)}
+            {section('Nothing selected', <TerrainDetailsView details={null} isAdmin={isAdmin} />)}
             {controlBoolean(values, 'gallery') &&
-                GALLERY.map((c) => section(c.label, <CasePanel c={c} timed={timed} />, c.label))}
+                GALLERY.map((c) => section(c.label, <CasePanel c={c} timed={timed} isAdmin={isAdmin} />, c.label))}
         </div>
     );
 }
@@ -121,11 +215,17 @@ export const TERRAIN_DETAILS_STORY: StorybookEntry = {
     id: 'terrain-details',
     name: 'Terrain Details',
     description:
-        "The battle screen's Terrain Details panel (320px, fixed height) for a selected tile: the tile drawn by the real terrain renderers with its neighbours, the generated description, and the Air and Ground layer rows. `terrain`, `ground` and `air` set the first panel; `timed=1` gives the layers seconds left; `gallery=0` hides the preset cases.",
+        "The battle screen's Terrain Details panel, filling the bottom-right corner slot (320 x 238px) for a selected tile: the tile drawn by the real terrain renderers with its neighbours, the name and generated description beside it, special-tile icons (hover for the hint) right-aligned below, the Air and Ground layer rows (muted icon when empty), and the tile light bar (sun or the special light type's icon, moon on the right). `terrain`, `ground`, `air`, `light` (tile light; the bar is full at 5), `lightType` and `unseen` (outside team vision; with 0 light the tile shows as ?????) set the first panel; `admin=1` shows \"col, row\" left of the bar; `object` / `object2` put special tiles on the cell (cave, dim, dimProgress, lit, corrupted, purified, dark, campfire); `timed=1` gives the layers seconds left; `gallery=0` hides the preset cases.",
     controls: [
         { kind: 'select', id: 'terrain', label: 'Terrain', options: TERRAIN_OPTIONS, defaultValue: String(TerrainType.ThickGrass) },
         { kind: 'select', id: 'ground', label: 'Ground', options: layerOptions('ground'), defaultValue: BRAMBLE_SLOW_EFFECT_TYPE },
         { kind: 'select', id: 'air', label: 'Air', options: layerOptions('air'), defaultValue: 'none' },
+        { kind: 'range', id: 'light', label: 'Light', min: 0, max: 8, step: 0.5, defaultValue: 3 },
+        { kind: 'toggle', id: 'unseen', label: 'Outside team vision', defaultValue: false },
+        { kind: 'select', id: 'lightType', label: 'Light type', options: LIGHT_TYPE_OPTIONS, defaultValue: 'FireLight' },
+        { kind: 'select', id: 'object', label: 'Object', options: OBJECT_OPTIONS, defaultValue: 'none' },
+        { kind: 'select', id: 'object2', label: 'Second object', options: OBJECT_OPTIONS, defaultValue: 'none' },
+        { kind: 'toggle', id: 'admin', label: 'Admin (col, row)', defaultValue: false },
         { kind: 'toggle', id: 'timed', label: 'Timed layers', defaultValue: true },
         { kind: 'toggle', id: 'gallery', label: 'Preset cases', defaultValue: true },
     ],

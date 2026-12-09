@@ -43,6 +43,11 @@ export interface CombatLogEntry {
     id: number;
     /** Engine tick the hit landed on. */
     gameTick: number;
+    /**
+     * Engine world time (seconds, `engine.gameTime`) when the hit landed. Rounds are `ROUND_DURATION` of this
+     * clock (round N starts at `(N - 1) * ROUND_DURATION`), so it places the hit on the round timeline.
+     */
+    gameTime: number;
     sourceUnitId: string | null;
     targetUnitId: string;
     /** Null when there was no source unit, or it could not be found. */
@@ -72,6 +77,8 @@ export interface CombatLogUnitLike {
 export interface CombatLogEngine {
     readonly eventBus: Pick<EventBus, 'on' | 'off'>;
     readonly gameTick: number;
+    /** World time in seconds (the clock rounds are counted on). */
+    readonly gameTime: number;
     readonly localPlayerId: string;
     getUnit(id: string): CombatLogUnitLike | undefined;
     getLocalPlayerTeamId(): TeamId;
@@ -176,6 +183,7 @@ export class CombatLogStore {
         const entry: CombatLogEntry = {
             id: this.nextId++,
             gameTick: tick,
+            gameTime: engine.gameTime,
             sourceUnitId: event.sourceUnitId ?? null,
             targetUnitId: event.unitId,
             attacker: snapshot(event.sourceUnitId ?? null),

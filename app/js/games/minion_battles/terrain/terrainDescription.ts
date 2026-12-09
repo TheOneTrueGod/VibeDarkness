@@ -41,60 +41,37 @@ function joinList(items: readonly string[]): string {
     return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
-function nameOf(type: TerrainType): string {
-    return TERRAIN_PROPERTIES[type]?.name ?? 'unknown terrain';
-}
-
-/** Generated sentences for a terrain's properties (no `description` override applied). */
+/** Generated sentences for a terrain's properties (no `description` override applied). Short and plain. */
 function generatedTerrainSentences(props: TerrainProperties): string[] {
     const sentences: string[] = [];
-    const name = props.name;
+    const blocks: string[] = [];
+    if (!props.passable && !props.forcedEntryHazard) blocks.push('movement');
+    if (props.blocksProjectiles) blocks.push('projectiles');
+    if (props.blocksVision) blocks.push('sight');
 
     if (props.passable) {
         const speed = describeSpeedChange(props.speedMultiplier);
-        if (speed) sentences.push(`Move ${speed} on ${name}.`);
-    } else if (props.forcedEntryHazard) {
-        sentences.push(`Too deep to walk through.`);
-    } else {
-        const blocks = ['movement'];
-        if (props.blocksProjectiles) blocks.push('projectiles');
-        if (props.blocksVision) blocks.push('sight');
-        sentences.push(`Blocks ${joinList(blocks)}.`);
+        if (speed) sentences.push(`Move ${speed}.`);
     }
-
-    if (props.passable) {
-        const blocks: string[] = [];
-        if (props.blocksProjectiles) blocks.push('projectiles');
-        if (props.blocksVision) blocks.push('sight');
-        if (blocks.length > 0) sentences.push(`Stops ${joinList(blocks)}.`);
-    }
+    if (blocks.length > 0) sentences.push(`Blocks ${joinList(blocks)}.`);
 
     if (props.forcedEntryHazard) {
         const hazard = TERRAIN_HAZARD_DEFS[props.forcedEntryHazard];
-        sentences.push(`Units knocked in sink and take ${hazard.damage} damage.`);
+        sentences.push(`Too deep to walk. Falling in deals ${hazard.damage} damage.`);
     }
-
-    if (props.durability) {
-        sentences.push(
-            `Breaks after ${props.durability.maxHealth} damage, leaving ${nameOf(props.durability.becomes)}.`,
-        );
-    }
-
+    if (props.durability) sentences.push(`Breaks after ${props.durability.maxHealth} damage.`);
     if (props.projectileWear) {
-        const { hits, becomes } = props.projectileWear;
-        sentences.push(`Wears to ${nameOf(becomes)} after stopping ${hits} projectile${hits === 1 ? '' : 's'}.`);
+        const { hits } = props.projectileWear;
+        sentences.push(`Wears down after ${hits} projectile hit${hits === 1 ? '' : 's'}.`);
     }
+    if (props.access) sentences.push(`Only ${props.access} workers can shape it.`);
 
-    if (props.access) {
-        sentences.push(`Only units trained in ${props.access} work can damage or shape it.`);
-    }
-
-    if (sentences.length === 0) sentences.push('Open ground. No effect on movement.');
+    if (sentences.length === 0) sentences.push('No effect.');
     return sentences;
 }
 
 /**
- * One-paragraph description of a terrain type, e.g. "Move 25% slower on Thick Grass." The type's
+ * Short description of a terrain type, e.g. "Move 25% slower." The type's
  * `description` wins when set.
  */
 export function describeTerrain(type: TerrainType): string {
@@ -110,14 +87,12 @@ const CREATURE_PLURALS: Record<CreatureType, string> = {
     nature: 'plants',
 };
 
-function describeCreatureFilter(filter: CreatureFilter): string {
-    if ('only' in filter) return joinList(filter.only.map((c) => CREATURE_PLURALS[c] ?? c));
-    if (filter.except.length === 0) return 'everyone';
-    return `everyone but ${joinList(filter.except.map((c) => CREATURE_PLURALS[c] ?? c))}`;
-}
-
-function describeTargets(targets: StandingDamageTargets): string {
-    return targets === 'enemiesOfOwner' ? "its caster's enemies" : describeCreatureFilter(targets);
+/** Named creatures when the effect only touches some kinds; null when it reaches heroes too ("you"). */
+function onlyTargets(targets: StandingDamageTargets | CreatureFilter): string | null {
+    if (typeof targets === 'object' && 'only' in targets) {
+        return joinList(targets.only.map((c) => CREATURE_PLURALS[c] ?? c));
+    }
+    return null;
 }
 
 /** "Garden Thorns" -> fallback name for an effect type with no def: `some_effect` -> "Some Effect". */
@@ -155,14 +130,12 @@ function generatedEffectSentences(def: TerrainEffectDef | undefined, record: Ter
     }
 
     if (def?.thorns) {
-        const { hurts, enterDamage, landDamage } = def.thorns;
-        sentences.push(
-            `Hurts ${describeCreatureFilter(hurts)} for ${enterDamage} on entering, ${landDamage} on landing.`,
-        );
+        const { hurts, enterDamage } = def.thorns;
+        const who = onlyTargets(hurts);
+        sentences.push(`Deals ${enterDamage} damage${who ? ` to ${who}` : ''} when entered.`);
         const uses = getThornUses(record);
-        if (uses !== undefined) {
-            const left = Math.max(0, uses - getThornHitsTaken(record));
-            sentences.push(uses === 1 ? 'Breaks after one hit.' : `${left} of ${uses} hits left.`);
+        if (uses !== undefined && uses > 1) {
+            sentences.push(`${Math.max(0, uses - getThornHitsTaken(record))} hits left.`);
         }
     }
 
@@ -171,13 +144,13 @@ function generatedEffectSentences(def: TerrainEffectDef | undefined, record: Ter
         const override = params[STANDING_DAMAGE_PARAM];
         const damage = sd.damageFromRecord && typeof override === 'number' ? override : sd.damage;
         const stun = sd.stunSec ? ' and stuns' : '';
-        sentences.push(`Deals ${damage} damage${stun} every ${seconds(sd.intervalSec)} to ${describeTargets(sd.hurts)} inside.`);
+        sentences.push(`Deals ${damage} damage${stun} every ${seconds(sd.intervalSec)}.`);
     }
 
     if (def?.standingTimeSlow) {
         const slow = def.standingTimeSlow;
-        const speed = describeSpeedChange(slow.tempo);
-        if (speed) sentences.push(`Time runs ${speed} for ${describeTargets(slow.affects)} inside.`);
+        const delta = Math.round((1 - slow.tempo) * 100);
+        if (delta > 0) sentences.push(`Slows ${onlyTargets(slow.affects) ?? 'you'} by ${delta}% when entered.`);
     }
 
     return sentences;
@@ -185,8 +158,8 @@ function generatedEffectSentences(def: TerrainEffectDef | undefined, record: Ter
 
 /**
  * Description of a terrain layer effect (one record, or a bare `{ effectType }` for the def):
- * slow from `params.slowMult`, thorns, standing damage and time slow, e.g. "Move 48% slower.
- * Hurts dark creatures for 2 on entering, 4 on landing." The def's `description` wins when set.
+ * slow from `params.slowMult`, thorns, standing damage and time slow, e.g. "Slows you by 20% when
+ * entered." Keep sentences short: the panel has three lines. The def's `description` wins when set.
  */
 export function describeTerrainEffect(record: TerrainEffectLike): string {
     const def = getTerrainEffectDef(record.effectType);
