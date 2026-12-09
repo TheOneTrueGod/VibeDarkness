@@ -668,6 +668,15 @@ export class Unit extends GameObject {
 
     /** Whether the unit can take a new order (move / card / wait). */
     canAct(): boolean {
+        return this.isFreeToAct() && this.activeAbilities.length === 0 && !this.isInWaitLockout();
+    }
+
+    /**
+     * `canAct` without its own cast and wait checks: nothing (crowd control, knockback, flight, hazard,
+     * control) is holding the unit. A casting unit that is free to act may still steer its walk, e.g. the
+     * AI stepping back during a cast's recovery (`unitAI/aiCastRecovery.ts`).
+     */
+    isFreeToAct(): boolean {
         return (
             this.isAlive() &&
             !this.isInKnockback() &&
@@ -677,9 +686,7 @@ export class Unit extends GameObject {
             !this.hasBuff(LIFTED_BUFF_TYPE) &&
             !this.hasBuff('exposed') &&
             !this.hasActingBlockingBuff() &&
-            !this.controlled &&
-            this.activeAbilities.length === 0 &&
-            !this.isInWaitLockout()
+            !this.controlled
         );
     }
 

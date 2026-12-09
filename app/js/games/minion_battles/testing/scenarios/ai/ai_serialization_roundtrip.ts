@@ -62,7 +62,7 @@ export const aiSerializationRoundtripScenario: ScenarioDefinition = {
                 ownerId: 'ai',
                 abilities: [],
                 unitAITreeId: 'hunt',
-                aiSettings: { minRange: 0, maxRange: 60 },
+                aiSettings: { maxRange: 60 },
             },
             engine.eventBus,
         );

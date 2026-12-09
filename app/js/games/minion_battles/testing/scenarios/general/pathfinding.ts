@@ -258,7 +258,7 @@ export const dodgeIFrameProtectionScenario: ScenarioDefinition = {
                 teamId: 'enemy',
                 ownerId: 'ai',
                 abilities: ['0001'],
-                aiSettings: { minRange: 0, maxRange: 200 },
+                aiSettings: { maxRange: 200 },
             },
             engine.eventBus,
         );
@@ -479,7 +479,7 @@ function spawnRouteChaser(engine: GameEngine, id: string, col: number, row: numb
             ownerId: 'ai',
             abilities: [],
             unitAITreeId: 'hunt',
-            aiSettings: { minRange: 0, maxRange: 60 },
+            aiSettings: { maxRange: 60 },
         },
         engine.eventBus,
     );

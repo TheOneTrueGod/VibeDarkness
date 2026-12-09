@@ -75,7 +75,7 @@ export const LANTERNITE_SPAWNER: SpawnerSpec<LanterniteNestMissionConfig> = {
         name: 'Lanternite',
         abilities: ['0010'],
         team: 'nature',
-        aiSettings: { minRange: 0, maxRange: 600 },
+        aiSettings: { maxRange: 600 },
         spawnRadiusExtraPx: NEST_SPAWN_EXTRA_RADIUS,
         inheritInvulnerability: true,
         spawnSource: 'nestSpawn',
@@ -272,7 +272,7 @@ export function processLanterniteNests(params: {
             abilities: ['0014'],
             teamId: 'nature',
             unitAITreeId: 'lanterniteNestIdle',
-            aiSettings: { minRange: 0, maxRange: 0 },
+            aiSettings: { maxRange: 0 },
             placement: { kind: 'fixedWorld', x: nestPos.x, y: nestPos.y },
             unitTags: unit.tags.includes(UnitTag.Invincible) ? [UnitTag.Invincible] : undefined,
             invulnerabilityGenerations:

@@ -47,7 +47,7 @@ const LANTERNITE_AFFINITY_NEST: Omit<SpawnDefinition, 'placement'> = {
     name: 'Lanternite Nest',
     teamId: 'nature',
     abilities: [],
-    aiSettings: { minRange: 0, maxRange: 0 },
+    aiSettings: { maxRange: 0 },
     unitAITreeId: 'lanterniteNestIdle',
 };
 

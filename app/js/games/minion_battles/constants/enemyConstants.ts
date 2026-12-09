@@ -29,7 +29,7 @@ export const ENEMY_DARK_WOLF: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: ['0003'],
-    aiSettings: { minRange: 0, maxRange: 80 },
+    aiSettings: { maxRange: 80 },
     unitAITreeId: 'hunt',
 };
 
@@ -40,7 +40,7 @@ export const ENEMY_BOAR: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: ['0006'],
-    aiSettings: { minRange: 0, maxRange: 90 },
+    aiSettings: { maxRange: 90 },
     radius: 22,
     unitAITreeId: 'aggroWander',
 };
@@ -55,7 +55,7 @@ export const ENEMY_ALPHA_WOLF: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: ['0005', '0007', '0011', '0012'],
-    aiSettings: { minRange: 0, maxRange: 100 },
+    aiSettings: { maxRange: 100 },
     radius: 26,
     unitTags: [UnitTag.Boss, UnitTag.CrowdSpacingAnchor],
     unitAITreeId: 'alphaWolfBoss',
@@ -73,7 +73,7 @@ export const ENEMY_DISPLACER_SPIRIT: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: ['0017', '0018', '0019', '0020', '0021'],
-    aiSettings: { minRange: 0, maxRange: 140 },
+    aiSettings: { maxRange: 140 },
     unitTags: [UnitTag.Boss, UnitTag.ShowHpBar],
     unitAITreeId: 'displacerBoss',
 };
@@ -85,7 +85,7 @@ export const ENEMY_DISPLACER_CLONE: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: ['0017'],
-    aiSettings: { minRange: 0, maxRange: 140 },
+    aiSettings: { maxRange: 140 },
     unitAITreeId: 'displacerClone',
 };
 
@@ -111,7 +111,7 @@ export const ENEMY_HUSK: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: ['1101', '1102', '1103'],
-    aiSettings: { minRange: 0, maxRange: 70 },
+    aiSettings: { maxRange: 70 },
     unitAITreeId: 'hunt',
 };
 
@@ -130,7 +130,7 @@ export const ENEMY_IRON_WARDEN: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: ['1201', '1202', '1203'],
-    aiSettings: { minRange: 0, maxRange: 90 },
+    aiSettings: { maxRange: 90 },
     unitAITreeId: 'hunt',
 };
 
@@ -170,7 +170,7 @@ export const ENEMY_COURT_CRYSTAL: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: ['1404'],
-    aiSettings: { minRange: 0, maxRange: 0 },
+    aiSettings: { maxRange: 0 },
     unitAITreeId: 'boundFixture',
 };
 
@@ -181,7 +181,7 @@ export const ENEMY_SWARMLING: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: ['0013', '0013'],
-    aiSettings: { minRange: 0, maxRange: 70 },
+    aiSettings: { maxRange: 70 },
     unitAITreeId: 'hunt',
 };
 
@@ -192,7 +192,7 @@ export const ALLY_LANTERNITE: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'nature',
     abilities: ['0010'],
-    aiSettings: { minRange: 0, maxRange: 600 },
+    aiSettings: { maxRange: 600 },
     unitAITreeId: 'lanterniteNetwork',
 };
 
@@ -203,7 +203,7 @@ export const ALLY_LANTERNITE_NEST: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'nature',
     abilities: ['0014'],
-    aiSettings: { minRange: 0, maxRange: 0 },
+    aiSettings: { maxRange: 0 },
     unitAITreeId: 'lanterniteNestIdle',
 };
 
@@ -218,7 +218,7 @@ export const ENEMY_GARDEN_HEART: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: [],
-    aiSettings: { minRange: 0, maxRange: 0 },
+    aiSettings: { maxRange: 0 },
     unitTags: [UnitTag.Boss],
     unitAITreeId: 'gardenNode',
 };
@@ -249,7 +249,7 @@ export const ENEMY_HIVE_GOURD: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: [],
-    aiSettings: { minRange: 0, maxRange: 0 },
+    aiSettings: { maxRange: 0 },
     unitAITreeId: 'gardenNode',
 };
 
@@ -259,7 +259,7 @@ export const ENEMY_CREEPER: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: ['1604'],
-    aiSettings: { minRange: 0, maxRange: 360 },
+    aiSettings: { maxRange: 360 },
     unitAITreeId: 'gardenNode',
 };
 
@@ -269,6 +269,6 @@ export const ENEMY_GLOAM_LILY: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: ['1606'],
-    aiSettings: { minRange: 0, maxRange: 0 },
+    aiSettings: { maxRange: 0 },
     unitAITreeId: 'gardenNode',
 };

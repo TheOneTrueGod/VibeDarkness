@@ -16,12 +16,15 @@ import type { PassiveBonuses } from '../../../../researchTrees/types';
  */
 export type EphemeralExpiryPolicy = 'immediate' | 'finishCast';
 
-/** AI behavior settings for enemy units. */
+/**
+ * AI behavior settings for enemy units: the distance band they keep from their target. Either bound
+ * may be left out; see `unitAI/aiRangeBand.ts` for where the unit then stands.
+ */
 export interface AISettings {
-    /** Minimum desired distance (px) to target. AI backs away if closer. */
-    minRange: number;
-    /** Maximum desired distance (px) to target. AI approaches if farther. */
-    maxRange: number;
+    /** Minimum desired distance (px) to target. AI backs away if closer. Omit (or 0) for no minimum. */
+    minRange?: number;
+    /** Maximum desired distance (px) to target. AI approaches if farther. Omit to never approach. */
+    maxRange?: number;
 }
 
 export type DamageModifier = { flatAmt: number; multiplier: number };

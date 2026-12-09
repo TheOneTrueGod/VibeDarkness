@@ -94,6 +94,52 @@ describe('applyAIMovementToUnit', () => {
         expect(dot).toBeGreaterThan(0);
     });
 
+    it('with only a maxRange, chases to a standoff inside maxRange instead of to touching distance', () => {
+        const unit = makeUnit('u', 2, 5, 'enemy');
+        unit.aiSettings = { maxRange: 80 };
+        const target = makeUnit('t', 12, 5, 'player');
+        applyAIMovementToUnit(unit, target, context);
+
+        const touching = unit.radius + target.radius + MIN_FOLLOW_RADIUS;
+        const stopRange = unit.walkIntent!.stopRange!;
+        expect(stopRange).toBeGreaterThan(touching);
+        expect(stopRange).toBeLessThan(80);
+    });
+
+    it('treats a minRange of 0 as no minimum', () => {
+        const unset = makeUnit('a', 2, 5, 'enemy');
+        unset.aiSettings = { maxRange: 80 };
+        const zero = makeUnit('b', 2, 5, 'enemy');
+        zero.aiSettings = { minRange: 0, maxRange: 80 };
+        const target = makeUnit('t', 12, 5, 'player');
+        applyAIMovementToUnit(unset, target, context);
+        applyAIMovementToUnit(zero, target, context);
+        expect(zero.walkIntent!.stopRange).toBe(unset.walkIntent!.stopRange);
+    });
+
+    it('steps back off a target it is overlapping, even with no minRange', () => {
+        const unit = makeUnit('u', 10, 5, 'enemy');
+        unit.aiSettings = { maxRange: 80 };
+        const target = makeUnit('t', 10, 5, 'player');
+        target.x = unit.x + (unit.radius + target.radius) * 0.5;
+        applyAIMovementToUnit(unit, target, context);
+
+        expect(unit.walkIntent).not.toBeNull();
+        expect(unit.walkIntent!.targetUnitId).toBeUndefined();
+        const goal = centre(unit.walkIntent!.dest);
+        const dot = (goal.x - unit.x) * (unit.x - target.x) + (goal.y - unit.y) * (unit.y - target.y);
+        expect(dot).toBeGreaterThan(0);
+    });
+
+    it('does not back off a target it is merely standing next to', () => {
+        const unit = makeUnit('u', 10, 5, 'enemy');
+        unit.aiSettings = { maxRange: 80 };
+        const target = makeUnit('t', 10, 5, 'player');
+        target.x = unit.x + unit.radius + target.radius + MIN_FOLLOW_RADIUS;
+        applyAIMovementToUnit(unit, target, context);
+        expect(unit.walkIntent).toBeNull();
+    });
+
     it('does nothing for a unit without aiSettings', () => {
         const unit = makeUnit('u', 2, 5, 'enemy');
         unit.aiSettings = null;
@@ -123,5 +169,17 @@ describe('applyAIMovementToPosition', () => {
         unit.y += 9;
         applyAIMovementToPosition(unit, target, context);
         expect(unit.walkIntent).toBe(intent);
+    });
+
+    it('with only a maxRange, approaches to a standoff inside maxRange rather than onto the point', () => {
+        const unit = makeUnit('u', 2, 5, 'enemy');
+        unit.aiSettings = { maxRange: 160 };
+        const target = centre({ col: 20, row: 5 });
+
+        applyAIMovementToPosition(unit, target, context);
+        const goal = centre(unit.walkIntent!.dest);
+        const goalDist = Math.hypot(goal.x - target.x, goal.y - target.y);
+        expect(goalDist).toBeLessThanOrEqual(160);
+        expect(goalDist).toBeGreaterThan(80);
     });
 });

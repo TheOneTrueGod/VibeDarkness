@@ -176,13 +176,28 @@ ctx.aiState = 'aggroWander_attack';
 1. Create `<tree>/context.ts` extending `UnitAIContextBase` from `contextBase.ts`.
 2. Add the tree to `AITreeContextMap` in `contextTypes.ts`.
 
+## Unit range band (`unit.aiSettings`)
+
+`applyAIMovementToUnit` / `applyAIMovementToPosition` keep a unit in the band from
+`resolveAIRangeBand` (`aiRangeBand.ts`). `minRange` and `maxRange` are both optional; a `minRange`
+of 0 counts as unset. With both set the unit stands at the midpoint. With only `maxRange` it stands
+at 80% of the smaller of `maxRange` and its shortest ability reach (`getAIAbilityReach`). It never
+stands closer than touching plus `MIN_FOLLOW_RADIUS`, and it steps back when it touches or overlaps
+its target. Leave `minRange` out rather than writing `minRange: 0`.
+
+The tree does not think mid-cast, but once every running cast has only its Cooldown left,
+`keepAIRangeDuringCastRecovery` (`aiCastRecovery.ts`, run from the AI phase in `UnitManager`) applies
+the back-off half of the band against `aiContext.targetUnitId`. It never chases. This is the AI's
+counterpart to the player's final move, so a lunge that ends inside its target steps out during recovery.
+
 ## Abilities and AISettings
 
 **AITrees do NOT directly order abilities.** Instead:
 
 1. Abilities define **AISettings** (minRange, maxRange, maxUsesPerRound, **priority**).
 2. Attack nodes call `tryQueueAbilityOrder(unit, context, candidateEnemies, nearbyEnemies?)`.
-3. That helper uses `pickBestAbility`, which selects by range, `maxUsesPerRound`, and priority.
+3. That helper uses `pickBestAbility`, which selects by range, `maxUsesPerRound`, and priority, and
+   skips abilities with no uses left (`canUseAbilityNow`), so an exhausted ability never eats the turn.
 4. Two opt-in `AbilitySettings` fields exist for reactive/self-cast abilities (both default to
    today's behavior when omitted, so existing abilities are unaffected):
    - `candidateScope: 'anyNearby'` — score this ability against the node's `nearbyEnemies` list

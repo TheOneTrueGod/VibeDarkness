@@ -14,11 +14,12 @@ import { getAbility } from '../../../abilities/AbilityRegistry';
 import { getAbilityTargets, canAffordAbility } from '../../../abilities/Ability';
 import { getSelectTargetDefsFromTimings, buildAiSelectTargets } from '../../../abilities/targeting';
 import { UnitTag, hasUnitTag } from '../unitTag';
-import { meetsTagRequirements } from '../../../abilities/abilityUses';
+import { canUseAbilityNow, meetsTagRequirements } from '../../../abilities/abilityUses';
 import { hasCastTimeline } from '../../../abilities/abilityTimings';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
-import { MIN_FOLLOW_RADIUS, ROUND_DURATION } from '../../gameConstants';
+import { ROUND_DURATION } from '../../gameConstants';
 import { consumeGrantedCast, getGrantedCasts, grantAiCasts } from './grantedCasts';
+import { getAIAbilityReach, resolveAIRangeBand } from './aiRangeBand';
 
 export { ROUND_DURATION } from '../../gameConstants';
 
@@ -206,43 +207,53 @@ export function applyAIMovementToPosition(unit: Unit, target: { x: number; y: nu
     const dist = Math.sqrt(dx * dx + dy * dy);
     if (dist === 0) return;
 
-    const idealRange = (ai.minRange + ai.maxRange) / 2;
-    if (dist > ai.maxRange) {
+    const band = resolveAIRangeBand(ai, 0, getAIAbilityReach(unit));
+    if (dist > band.approachBeyond) {
         // Already walking to a cell that puts us in range? Keep it: re-deriving the approach point
         // every turn would flip between neighbouring cells as the unit moves.
         const intent = unit.walkIntent;
         if (intent?.managed && intent.targetUnitId === undefined) {
             const destX = intent.dest.col * CELL_SIZE + CELL_SIZE / 2;
             const destY = intent.dest.row * CELL_SIZE + CELL_SIZE / 2;
-            if (distance(destX, destY, target.x, target.y) <= ai.maxRange) return;
+            if (distance(destX, destY, target.x, target.y) <= band.approachBeyond) return;
         }
-        const approach = dist - idealRange;
+        const approach = dist - band.standAt;
         context.nav.moveToPoint(unit, unit.x + (dx / dist) * approach, unit.y + (dy / dist) * approach);
-    } else if (dist < ai.minRange) {
-        retreatFrom(unit, target.x, target.y, idealRange - dist, context);
+    } else if (dist < band.retreatInside) {
+        retreatFrom(unit, target.x, target.y, band.standAt - dist, context);
     }
 }
 
 /**
  * Keep an AI unit within its AISettings range of another unit: chase when too far (stopping at
- * the ideal range), back off when too close, otherwise leave whatever it is doing alone.
+ * the stand distance), back off when too close or pressed into the target, otherwise leave
+ * whatever it is doing alone.
  */
 export function applyAIMovementToUnit(unit: Unit, targetUnit: Unit, context: AIContext): void {
+    applyAIRangeToUnit(unit, targetUnit, context, { approach: true });
+}
+
+/**
+ * The back-off half of {@link applyAIMovementToUnit}: step away when too close or pressed into the
+ * target, never approach. For moments the unit may steer its walk but not chase, e.g. a cast's
+ * recovery (`aiCastRecovery.ts`).
+ */
+export function applyAIStepBackFromUnit(unit: Unit, targetUnit: Unit, context: AIContext): void {
+    applyAIRangeToUnit(unit, targetUnit, context, { approach: false });
+}
+
+function applyAIRangeToUnit(unit: Unit, targetUnit: Unit, context: AIContext, opts: { approach: boolean }): void {
     const ai = unit.aiSettings;
     if (!ai) return;
 
     const dist = distance(unit.x, unit.y, targetUnit.x, targetUnit.y);
     if (dist === 0) return;
 
-    const idealRange = (ai.minRange + ai.maxRange) / 2;
-    if (dist > ai.maxRange) {
-        // Bodies cannot overlap, so never ask to stand closer than touching distance — but stay
-        // inside maxRange or the unit could never act.
-        const touching = unit.radius + targetUnit.radius + MIN_FOLLOW_RADIUS;
-        const stopRange = Math.min(ai.maxRange, Math.max(idealRange, touching));
-        context.nav.chaseUnit(unit, targetUnit, { stopRange });
-    } else if (dist < ai.minRange) {
-        retreatFrom(unit, targetUnit.x, targetUnit.y, idealRange - dist, context);
+    const band = resolveAIRangeBand(ai, unit.radius + targetUnit.radius, getAIAbilityReach(unit));
+    if (dist > band.approachBeyond) {
+        if (opts.approach) context.nav.chaseUnit(unit, targetUnit, { stopRange: band.standAt });
+    } else if (dist < band.retreatInside) {
+        retreatFrom(unit, targetUnit.x, targetUnit.y, band.standAt - dist, context);
     }
 }
 
@@ -310,6 +321,8 @@ export function pickBestAbility(
             if (ai?.roundInterval && !isInRoundInterval(context.gameTime, ai.roundInterval)) continue;
         }
         if (!meetsTagRequirements(unit, ability)) continue;
+        // Out of uses: the cast would be dropped, so leave room for another ability (or none).
+        if (!canUseAbilityNow(unit, ability)) continue;
         if (ai?.requireAffordable && !canAffordAbility(unit, ability)) continue;
         if (ai?.canUse && !ai.canUse(unit, context)) continue;
 

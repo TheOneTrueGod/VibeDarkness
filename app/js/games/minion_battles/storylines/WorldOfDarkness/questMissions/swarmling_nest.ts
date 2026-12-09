@@ -138,7 +138,7 @@ function buildSwarmNest(): EnemySpawnDef {
         position: CENTRE_WORLD,
         teamId: 'enemy',
         abilities: [],
-        aiSettings: { minRange: 0, maxRange: 0 },
+        aiSettings: { maxRange: 0 },
         unitAITreeId: 'lanterniteNestIdle',
         swarmNest: {
             maxSwarmlings: SWARM_NEST_MAX_SWARMLINGS,

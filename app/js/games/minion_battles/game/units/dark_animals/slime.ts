@@ -11,6 +11,6 @@ export const SLIME: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: ['0001'],
-    aiSettings: { minRange: 0, maxRange: 140 },
+    aiSettings: { maxRange: 140 },
     unitAITreeId: 'hunt',
 };

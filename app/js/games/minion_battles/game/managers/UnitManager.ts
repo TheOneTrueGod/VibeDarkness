@@ -11,7 +11,7 @@ import { clampHitAtPhaseThreshold, evaluateUnitPhases } from '../units/component
 import { areAllies } from '../teams';
 import type { EngineContext } from '../EngineContext';
 import type { EventBus } from '../EventBus';
-import { runUnitAI, getUnitAITree, wakeSleepingSentryFromContact } from '../units/unitAI';
+import { runUnitAI, getUnitAITree, wakeSleepingSentryFromContact, keepAIRangeDuringCastRecovery } from '../units/unitAI';
 import { isUnitHeldByCast } from '../units/castHold';
 import { isUnitLingering } from '../units/ephemeralExpiry';
 import { tickSpawnAnimation } from '../units/spawnAnimation';
@@ -431,7 +431,11 @@ export class UnitManager {
                 if (!unit.canAct() && wakeSleepingSentryFromContact(unit, aiContext)) {
                     clearWaitLockout(unit);
                 }
-                if (!unit.canAct()) continue;
+                if (!unit.canAct()) {
+                    // Mid-cast: the tree does not think, but a cast in recovery may still step back.
+                    keepAIRangeDuringCastRecovery(unit, aiContext);
+                    continue;
+                }
                 const tree = getUnitAITree(unit.unitAITreeId);
                 if (tree) runUnitAI(unit, tree, aiContext);
                 unit.pendingInterrupts.clear();

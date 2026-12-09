@@ -14,7 +14,7 @@ import { getPetDef } from './pet_defs/petDef';
 import { inheritOwnerAbilityModifiers, inheritOwnerAttack } from './petHelpers';
 
 /** Default pet AI ranges (melee pets). */
-const DEFAULT_PET_AI_SETTINGS = { minRange: 0, maxRange: 50 };
+const DEFAULT_PET_AI_SETTINGS = { maxRange: 50 };
 
 export interface SpawnPetOptions {
     /** Pet def id (`PET_DEFS`), e.g. 'dog' or 'spirit_clone'. Sets the character, name and pet AI tuning. */

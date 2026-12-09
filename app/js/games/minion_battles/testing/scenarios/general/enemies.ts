@@ -448,7 +448,7 @@ export const alphaWolfScratchScenario: ScenarioDefinition = {
                 unitTags: [UnitTag.Boss],
                 unitAITreeId: 'hunt',
                 // Range matches scratch's aiSettings so movement halts when the attack becomes available.
-                aiSettings: { minRange: 0, maxRange: 70 },
+                aiSettings: { maxRange: 70 },
             },
             engine.eventBus,
         );
@@ -526,7 +526,7 @@ export const enemyArcherShotScenario: ScenarioDefinition = {
                 teamId: 'enemy',
                 ownerId: 'ai',
                 abilities: ['0001'],
-                aiSettings: { minRange: 0, maxRange: 280 },
+                aiSettings: { maxRange: 280 },
             },
             engine.eventBus,
         );

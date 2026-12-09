@@ -69,7 +69,7 @@ function spawnChaser(engine: GameEngine, id: string, x: number, y: number, speed
             ownerId: 'ai',
             abilities: [],
             unitAITreeId: 'hunt',
-            aiSettings: { minRange: 0, maxRange: 60 },
+            aiSettings: { maxRange: 60 },
         },
         engine.eventBus,
     );

@@ -41,6 +41,7 @@ export {
 export type { GridLike } from './utils';
 export type { AINav } from './aiNav';
 export { createAINav } from './aiNav';
+export { keepAIRangeDuringCastRecovery } from './aiCastRecovery';
 
 export type {
     UnitAIContext,

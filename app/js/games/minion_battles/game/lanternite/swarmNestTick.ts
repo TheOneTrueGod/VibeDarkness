@@ -65,7 +65,7 @@ export const SWARM_SPAWNER: SpawnerSpec<SwarmNestMissionConfig> = {
         name: 'Swarmling',
         abilities: [SWARMLING_BITE_ABILITY_ID],
         team: 'inherit',
-        aiSettings: { minRange: 0, maxRange: 70 },
+        aiSettings: { maxRange: 70 },
         spawnRadiusExtraPx: NEST_SPAWN_EXTRA_RADIUS,
         inheritInvulnerability: false,
     },
