@@ -12,7 +12,9 @@
  *
  * Previews: the windup arc plus the landing footprint at the range-clamped aim (caster-driven, before
  * launch); after launch the footprint is drawn from the projectile itself, so it stays on screen and
- * matches the real landing even if the caster is interrupted or killed.
+ * matches the real landing even if the caster is interrupted or killed. The footprint is the shared
+ * enemy circle telegraph (`drawEnemyCircleHitboxTelegraph`): an inner disc grows from the centre and
+ * fills the outer circle at the moment of impact, timed across windup + flight as one countdown.
  *
  * Users: Thorn Burst (0022). Bramble (0008) and Disease Cloud (1103) are candidates to move here.
  */
@@ -25,7 +27,7 @@ import type { WindupMovementPreset } from '../windupMovement';
 import { landAreaStrike } from '../areaStrike';
 import { tryDamageOrBlock } from '../blockingHelpers';
 import { filterCombatHitTargets } from '../combatTargetFilter';
-import { clampToMaxRange } from '../previewHelpers';
+import { clampToMaxRange, drawEnemyCircleHitboxTelegraph } from '../previewHelpers';
 import { getPixelTargetPosition } from '../targetHelpers';
 import { HitboxSpec, unitOverlapsCircle } from '../../hitboxes';
 import type { HitboxEngineContext, HitboxPreviewCaster } from '../../hitboxes';
@@ -136,6 +138,9 @@ class LobbedBlastRangeHitboxSpec extends HitboxSpec {
 export function defineLobbedBlast(config: LobbedBlastConfig): AbilityStatic {
     const color = config.telegraphColor ?? DEFAULT_TELEGRAPH_COLOR;
     const strikeEnd = config.windupSec + config.flightSecAtMaxRange;
+    const speed = config.flightSecAtMaxRange > 0 ? config.range / config.flightSecAtMaxRange : 0;
+    /** Flight seconds for a shot that travels `distance` px. */
+    const flightSecFor = (distance: number): number => (speed > 0 ? distance / speed : 0);
     const hitbox = new LobbedBlastRangeHitboxSpec(config.range, color);
 
     const abilityTimings: AbilityTimingInterval[] = [
@@ -205,13 +210,14 @@ export function defineLobbedBlast(config: LobbedBlastConfig): AbilityStatic {
             const clamped = clampToMaxRange(caster, aim, config.range);
             const landing = { x: clamped.endX, y: clamped.endY };
             const fadeT = config.windupSec > 0 ? elapsed / config.windupSec : 1;
+            const impactAt = config.windupSec + flightSecFor(Math.hypot(landing.x - caster.x, landing.y - caster.y));
 
             drawArc(gr, caster, landing, config.arcHeight);
             gr.stroke({ color, width: 2, alpha: 0.25 + 0.45 * fadeT });
-            drawFootprint(gr, config.footprint, landing, color, 0.25 + 0.55 * fadeT, 0.25 * fadeT);
+            drawFootprint(gr, config.footprint, landing, color, elapsed, impactAt);
         },
 
-        // Post-launch: the footprint at the projected landing point, brightening as impact nears.
+        // Post-launch: the footprint at the projected landing point; the inner disc keeps growing until impact.
         projectileRendersActivePreview: true,
         renderProjectilePreview(gr: IAbilityPreviewGraphics, projectile: unknown): void {
             const proj = projectile as Projectile;
@@ -223,8 +229,9 @@ export function defineLobbedBlast(config: LobbedBlastConfig): AbilityStatic {
                 x: proj.x + (proj.velocityX / speed) * remaining,
                 y: proj.y + (proj.velocityY / speed) * remaining,
             };
-            const progress = Math.min(1, proj.distanceTraveled / proj.maxDistance);
-            drawFootprint(gr, config.footprint, landing, color, 0.25 + 0.65 * progress, 0.08 + 0.22 * progress);
+            const elapsed = config.windupSec + flightSecFor(Math.min(proj.distanceTraveled, proj.maxDistance));
+            const impactAt = config.windupSec + flightSecFor(proj.maxDistance);
+            drawFootprint(gr, config.footprint, landing, color, elapsed, impactAt);
         },
     });
 }
@@ -320,17 +327,16 @@ function footprintRadius(footprint: LobbedBlastFootprint): number {
     return footprint.radius;
 }
 
+/** The landing footprint as an enemy circle telegraph: the inner disc fills the circle at `impactAt` (cast seconds). */
 function drawFootprint(
     gr: IAbilityPreviewGraphics,
     footprint: LobbedBlastFootprint,
     at: { x: number; y: number },
     color: number,
-    strokeAlpha: number,
-    fillAlpha: number,
+    elapsed: number,
+    impactAt: number,
 ): void {
-    gr.circle(at.x, at.y, footprint.radius);
-    gr.fill({ color, alpha: fillAlpha });
-    gr.stroke({ color, width: 2, alpha: strokeAlpha });
+    drawEnemyCircleHitboxTelegraph(gr, at.x, at.y, footprint.radius, elapsed, impactAt, { color });
 }
 
 /** Quadratic-bezier arc from `from` to `to` (path only; the caller strokes it). */

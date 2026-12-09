@@ -6,6 +6,8 @@ import {
     TIME_DILATION_RATE_TOKEN,
     tempoAsPercent,
 } from '../../../../../games/minion_battles/buffs/TimeDilationBuff';
+import { SHIELD_THEME_HUD } from '../../../../../games/minion_battles/buffs/ShieldBuff';
+import { GRAVITY_SHIELD_MAX_HITS } from '../../../../../games/minion_battles/card_defs/09_gravity_core/gravityConstants';
 import { GRAVITY_VIOLET } from '../../../../../games/minion_battles/game/effect_defs/aoeEffects';
 import {
     MIASMA_CLOUD_SLOW_SEC,
@@ -49,6 +51,32 @@ function clockIcon(key: string, polarity: BuffHudIconModel['polarity'], seconds:
         description: template.replace(TIME_DILATION_RATE_TOKEN, String(tempoAsPercent(tempo))),
         foreground: buffIconForeground(fill),
     };
+}
+
+/** Gravity Shield's pair: the timed shield, then its absorbs-left counter. */
+function gravityShieldIcons(seconds: number, hits: number): BuffHudIconModel[] {
+    const hud = SHIELD_THEME_HUD.gravity!;
+    const counter = hud.hitsCounter!;
+    const base = { polarity: hud.polarity, icon: hud.icon, remainingSeconds: seconds };
+    return [
+        {
+            ...base,
+            key: 'gravity-shield',
+            backgroundColor: numberToCssHex(hud.backgroundColor),
+            label: hud.label,
+            description: hud.description,
+            foreground: buffIconForeground(hud.backgroundColor),
+        },
+        {
+            ...base,
+            key: 'gravity-shield:hits',
+            backgroundColor: numberToCssHex(counter.backgroundColor),
+            label: counter.label,
+            description: counter.description,
+            foreground: buffIconForeground(counter.backgroundColor),
+            count: hits,
+        },
+    ];
 }
 
 /** Newest first. The first is a slow; later ones alternate so both borders show. */
@@ -115,6 +143,16 @@ function BuffsPreview({ values }: { values: StorybookControlValues }) {
             </section>
             <section className="flex flex-col gap-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                    Gravity Shield and its absorbs-left counter
+                </h3>
+                <div className="flex items-end gap-1">
+                    {gravityShieldIcons(controlNumber(values, 'seconds'), controlNumber(values, 'hits')).map((icon) => (
+                        <BuffIcon key={icon.key} icon={icon} tooltipOpen={controlBoolean(values, 'pinCounter') && icon.count !== undefined} />
+                    ))}
+                </div>
+            </section>
+            <section className="flex flex-col gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">
                     Nameplate, right to left
                 </h3>
                 <NameplateStrip icons={icons} width={controlNumber(values, 'width')} />
@@ -133,12 +171,14 @@ export const BUFFS_STORY: StorybookEntry = {
     id: 'buffs',
     name: 'Buffs',
     description:
-        'BuffIcon: a clock, a red debuff ring or a green buff ring, the time left, and a tooltip from the buff def (the slow says how fast time runs). The nameplate row packs right to left and overlaps when Width is tight; the row under the HP bar packs left to right. E.g. ?count=6&seconds=0.3&width=140&pin=1.',
+        'BuffIcon: a clock, a red debuff ring or a green buff ring, the time left, and a tooltip from the buff def (the slow says how fast time runs). The nameplate row packs right to left and overlaps when Width is tight; the row under the HP bar packs left to right. A Gravity Shield pair shows the counter indicator (absorbs left in place of the time). E.g. ?count=6&seconds=0.3&width=140&pin=1&hits=1&pinCounter=1.',
     controls: [
         { kind: 'range', id: 'count', label: 'Icons', min: 1, max: 8, defaultValue: 4 },
         { kind: 'range', id: 'seconds', label: 'Seconds left', min: 0.1, max: 8, step: 0.1, defaultValue: TENTH_SECOND },
         { kind: 'range', id: 'width', label: 'Nameplate width', min: 80, max: 280, defaultValue: 160, unit: 'px' },
         { kind: 'toggle', id: 'pin', label: 'Pin the first tooltip', defaultValue: false },
+        { kind: 'range', id: 'hits', label: 'Shield absorbs left', min: 0, max: 6, defaultValue: GRAVITY_SHIELD_MAX_HITS },
+        { kind: 'toggle', id: 'pinCounter', label: 'Pin the counter tooltip', defaultValue: false },
     ],
     render: (values) => <BuffsPreview values={values} />,
 };

@@ -9,7 +9,7 @@ import { TestIds } from '../../../../../testing/testIds';
 import { AnchoredPortalTooltip } from '../AnchoredPortalTooltip';
 import {
     BUFF_ICON_SIZE_PX,
-    formatBuffDuration,
+    buffIconBandText,
     type BuffHudIconId,
     type BuffHudIconModel,
 } from './buffHud';
@@ -33,7 +33,7 @@ interface BuffIconProps {
 }
 
 export function BuffIcon({ icon, size = 'small', tooltipOpen = false }: BuffIconProps) {
-    const duration = formatBuffDuration(icon.remainingSeconds);
+    const duration = buffIconBandText(icon.remainingSeconds, icon.count);
     const Glyph = ICON_BY_ID[icon.icon];
     const borderClass = icon.polarity === 'debuff' ? 'border-red-500' : 'border-green-500';
     const glyphClass = icon.foreground === 'dark' ? 'text-black' : 'text-white';

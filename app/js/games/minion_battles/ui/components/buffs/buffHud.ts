@@ -5,6 +5,7 @@
  */
 
 import type { Buff } from '../../../buffs/Buff';
+import type { BuffHudDef } from '../../../buffs/buffHudDef';
 import { numberToCssHex } from '../../../themes/colorUtils';
 
 /** Remaining time above this many seconds is shown as a whole number. At or below, to a tenth. */
@@ -52,6 +53,8 @@ export interface BuffHudIconModel {
     /** Tooltip body, from the buff's HUD def. */
     description: string;
     foreground: BuffHudForeground;
+    /** Shown in place of the time left when set (e.g. absorbs left). */
+    count?: number;
 }
 
 export interface BuffHudNow {
@@ -59,6 +62,11 @@ export interface BuffHudNow {
     roundNumber: number;
     /** The holder's local time, for buffs whose duration runs on the owner clock. */
     ownerLocalTime: number;
+}
+
+/** The text in an icon's bottom band: the count when the def has one, otherwise the time left. */
+export function buffIconBandText(remainingSeconds: number, count?: number): string {
+    return count !== undefined ? String(count) : formatBuffDuration(remainingSeconds);
 }
 
 /**
@@ -92,9 +100,7 @@ export function buffRemainingSeconds(buff: Buff, now: BuffHudNow): number | null
     return buff.hudTimer(now.gameTime, now.ownerLocalTime)?.remaining ?? null;
 }
 
-function presentBuff(buff: Buff, remainingSeconds: number): BuffHudIconModel | null {
-    const def = buff.hudDef;
-    if (!def) return null;
+function presentHudDef(def: BuffHudDef, remainingSeconds: number): BuffHudIconModel {
     return {
         key: def.key,
         polarity: def.polarity,
@@ -104,6 +110,7 @@ function presentBuff(buff: Buff, remainingSeconds: number): BuffHudIconModel | n
         label: def.label,
         description: def.description,
         foreground: buffIconForeground(def.backgroundColor),
+        ...(def.count !== undefined ? { count: def.count } : {}),
     };
 }
 
@@ -117,8 +124,9 @@ export function buffHudIcons(buffs: readonly Buff[], now: BuffHudNow): BuffHudIc
         if (buff.isExpired(now.gameTime, now.roundNumber, now.ownerLocalTime)) continue;
         const remaining = buffRemainingSeconds(buff, now);
         if (remaining == null || remaining <= 0) continue;
-        const model = presentBuff(buff, remaining);
-        if (model) shown.push({ model, appliedAtTime: buff.appliedAtTime });
+        for (const def of buff.hudDefs) {
+            shown.push({ model: presentHudDef(def, remaining), appliedAtTime: buff.appliedAtTime });
+        }
     }
     shown.sort((a, b) => b.appliedAtTime - a.appliedAtTime || a.model.key.localeCompare(b.model.key));
     return shown.map((entry) => entry.model);

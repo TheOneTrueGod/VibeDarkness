@@ -121,6 +121,15 @@ export abstract class Buff {
     }
 
     /**
+     * Every HUD indicator this buff shows, in order. Default: {@link hudDef} alone. Override to add companion
+     * indicators read from the same buff (a counter beside a timer), so they appear and expire with it.
+     */
+    get hudDefs(): BuffHudDef[] {
+        const def = this.hudDef;
+        return def ? [def] : [];
+    }
+
+    /**
      * Seconds left and the full span, for HUD timers (icon text, draining rings). Default: a seconds
      * duration on the buff's own clock. Null when the buff has no seconds timer (rounds, permanent).
      */

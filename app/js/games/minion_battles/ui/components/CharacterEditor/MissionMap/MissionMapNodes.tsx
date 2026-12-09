@@ -75,7 +75,8 @@ export function MissionNode({
                     const glowColor = finished
                         ? COMPLETED_MISSION_ACCENT
                         : isDisabled ? DISABLED_NODE_FILL : theme.glow;
-                    const dimmed = !isSide && !isUnlocked && !isAdmin;
+                    // Locked nodes (main or side) dim for players, the same as locked quest banks.
+                    const dimmed = !isUnlocked && !isAdmin;
                     const isHovered = hoveredId === id;
                     const isPressed = pressedId === id;
                     const isPinned = tooltip?.pinned && tooltip.id === id;
@@ -103,7 +104,7 @@ export function MissionNode({
                             aria-label={viewable ? `${def?.name ?? id} — click to view details` : undefined}
                             style={{
                                 cursor: viewable ? 'pointer' : 'default',
-                                opacity: isSide ? 1 : (dimmed ? 0.35 : 1),
+                                opacity: dimmed ? 0.35 : 1,
                                 outline: 'none',
                             }}
                         >

@@ -1,6 +1,6 @@
 /**
  * Buff badges on the battle map: a row of small round badges above a player unit's health bar, one per
- * buff that has a HUD presentation (`Buff.hudDef`) and a seconds timer (`Buff.hudTimer`).
+ * HUD indicator of a buff (`Buff.hudDefs`) that has a seconds timer (`Buff.hudTimer`).
  *
  * Each badge mirrors the HUD's `BuffIcon` (ui/components/buffs): the buff's colour, an outline glyph
  * near the top, and the seconds left in small white text on a dark band across the bottom. Its
@@ -11,7 +11,7 @@
 import { Container, Graphics, Text, TextStyle } from 'pixi.js';
 import type { Unit } from '../../units/Unit';
 import type { BuffHudIconId, BuffHudPolarity } from '../../../buffs/buffHudDef';
-import { formatBuffDuration } from '../../../ui/components/buffs/buffHud';
+import { buffIconBandText } from '../../../ui/components/buffs/buffHud';
 import { strokeClockwiseArc } from './castStateRingVisual';
 
 const ROW_LABEL = 'buffBadges';
@@ -45,6 +45,8 @@ export interface BuffBadgeModel {
     remainingSeconds: number;
     /** Share of the buff's time still left, 0 to 1 (the border). */
     fraction: number;
+    /** Shown in the band in place of the time left when set. */
+    count?: number;
 }
 
 /** Badges for a unit right now, newest first. Empty for units that are not player-controlled. */
@@ -52,21 +54,24 @@ export function buffBadgeModels(unit: Unit, gameTime: number): BuffBadgeModel[] 
     if (!unit.isPlayerControlled() || !unit.isAlive()) return [];
     const out: { model: BuffBadgeModel; appliedAt: number }[] = [];
     for (const buff of unit.buffs) {
-        const def = buff.hudDef;
-        if (!def) continue;
+        const defs = buff.hudDefs;
+        if (defs.length === 0) continue;
         const timer = buff.hudTimer(gameTime, unit.localTime);
         if (!timer || timer.remaining <= 0 || timer.total <= 0) continue;
-        out.push({
-            appliedAt: buff.appliedAtTime,
-            model: {
-                key: def.key,
-                icon: def.icon,
-                polarity: def.polarity,
-                backgroundColor: def.backgroundColor,
-                remainingSeconds: timer.remaining,
-                fraction: Math.min(1, timer.remaining / timer.total),
-            },
-        });
+        for (const def of defs) {
+            out.push({
+                appliedAt: buff.appliedAtTime,
+                model: {
+                    key: def.key,
+                    icon: def.icon,
+                    polarity: def.polarity,
+                    backgroundColor: def.backgroundColor,
+                    remainingSeconds: timer.remaining,
+                    fraction: Math.min(1, timer.remaining / timer.total),
+                    ...(def.count !== undefined ? { count: def.count } : {}),
+                },
+            });
+        }
     }
     out.sort((a, b) => b.appliedAt - a.appliedAt || a.model.key.localeCompare(b.model.key));
     return out.map((e) => e.model);
@@ -140,7 +145,7 @@ function drawBadge(g: Graphics, text: Text, m: BuffBadgeModel): void {
     g.stroke({ color: BORDER_TRACK_COLOR, width: BORDER_WIDTH, alpha: 0.6 });
     strokeClockwiseArc(g, borderR, m.fraction, { color: BORDER_COLOR[m.polarity], width: BORDER_WIDTH });
 
-    const label = formatBuffDuration(m.remainingSeconds);
+    const label = buffIconBandText(m.remainingSeconds, m.count);
     if (text.text !== label) text.text = label;
     text.y = (bandTop + inner) / 2;
 }

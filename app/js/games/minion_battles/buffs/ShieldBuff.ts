@@ -46,17 +46,31 @@ export function shieldHoldThenDrain(
 /** Visual palette for the shield shell. Mechanics are identical across themes. */
 export type ShieldBuffTheme = 'blood' | 'gravity' | 'light' | 'command';
 
+/** One shield theme's HUD presentation, plus the optional hit counter shown beside it. */
+export interface ShieldThemeHud extends Omit<BuffHudDef, 'key' | 'count'> {
+    /**
+     * A second indicator showing `hitsRemaining` as its count, for shields with a hit limit. Its icon and
+     * polarity are the shield's; only the fill and copy differ.
+     */
+    hitsCounter?: Pick<BuffHudDef, 'backgroundColor' | 'label' | 'description'>;
+}
+
 /**
  * HUD presentation per shield theme (the battle-map buff badge and the HUD icon). A theme without an
  * entry stays off the HUD. The theme is serialized, so the presentation survives checkpoints.
  */
-export const SHIELD_THEME_HUD: Partial<Record<ShieldBuffTheme, Omit<BuffHudDef, 'key'>>> = {
+export const SHIELD_THEME_HUD: Partial<Record<ShieldBuffTheme, ShieldThemeHud>> = {
     gravity: {
         polarity: 'buff',
         icon: 'shield',
         backgroundColor: 0x7c3aed,
         label: 'Gravity Shield',
         description: 'Heavy air reduces each hit by the shield value, for a few hits or until it runs out.',
+        hitsCounter: {
+            backgroundColor: 0x5b21b6,
+            label: 'Gravity Shield absorbs',
+            description: 'Hits the Gravity Shield can still absorb before it breaks.',
+        },
     },
 };
 
@@ -184,7 +198,21 @@ export class ShieldBuff extends Buff {
     override get hudDef(): BuffHudDef | undefined {
         const hud = SHIELD_THEME_HUD[this.theme];
         if (!hud) return undefined;
-        return { ...hud, key: `shield:${this.theme}:${this.source?.unitId ?? ''}:${this.appliedAtTime}` };
+        const { hitsCounter: _hitsCounter, ...shown } = hud;
+        return { ...shown, key: this.hudKey };
+    }
+
+    /** The shield indicator, then a hit counter when the theme has one and the shield has a hit limit. */
+    override get hudDefs(): BuffHudDef[] {
+        const main = this.hudDef;
+        if (!main) return [];
+        const counter = SHIELD_THEME_HUD[this.theme]?.hitsCounter;
+        if (!counter || this.hitsRemaining === null) return [main];
+        return [main, { ...main, ...counter, key: `${this.hudKey}:hits`, count: this.hitsRemaining }];
+    }
+
+    private get hudKey(): string {
+        return `shield:${this.theme}:${this.source?.unitId ?? ''}:${this.appliedAtTime}`;
     }
 
     /** A timed shield's clock is `expiresAtGameTime` (its `duration` is a placeholder). */

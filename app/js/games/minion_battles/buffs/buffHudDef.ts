@@ -19,4 +19,9 @@ export interface BuffHudDef {
     label: string;
     /** Tooltip body: what this buff does. */
     description: string;
+    /**
+     * A count shown in place of the time left (e.g. hits a shield can still absorb). Omitted shows the time.
+     * The polarity border still drains with the buff's timer either way.
+     */
+    count?: number;
 }

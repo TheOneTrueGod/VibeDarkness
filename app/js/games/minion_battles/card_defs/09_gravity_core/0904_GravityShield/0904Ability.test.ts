@@ -364,9 +364,18 @@ describe('GravityShieldAbility', () => {
         expect(later.remaining).toBeCloseTo(atStart.remaining - 1, 1);
 
         const badges = buffBadgeModels(ally, engine.gameTime);
-        expect(badges).toHaveLength(1);
+        expect(badges).toHaveLength(2);
         expect(badges[0]!.icon).toBe('shield');
+        expect(badges[0]!.count).toBeUndefined();
         expect(badges[0]!.fraction).toBeCloseTo(later.remaining / later.total, 5);
+        // The companion counter shows the absorbs left and drops with each hit.
+        expect(badges[1]!.count).toBe(GRAVITY_SHIELD_MAX_HITS);
+        expect(badges[1]!.backgroundColor).not.toBe(badges[0]!.backgroundColor);
+        const counterDef = shield.hudDefs[1]!;
+        expect(counterDef.label).not.toBe(shield.hudDef!.label);
+        expect(counterDef.description).not.toBe(shield.hudDef!.description);
+        strike(ally, engine, 3);
+        expect(buffBadgeModels(ally, engine.gameTime)[1]!.count).toBe(GRAVITY_SHIELD_MAX_HITS - 1);
 
         // An AI-owned unit with the same shield gets no badge.
         const enemyLike = new Unit({
