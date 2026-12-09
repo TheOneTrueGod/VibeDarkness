@@ -19,6 +19,7 @@ import { battleAbilityCardTestId } from '../../../../../testing/testIds';
 import AbilityTooltip from '../AbilityTooltip';
 import { getAbilityUseConfig, type RecoveryChargeType } from '../../../abilities/abilityUses';
 import { getAbilityTooltipLines } from '../../../abilities/abilityTooltipLines';
+import { simplifiedAbilityTimelineFor } from '../../../abilities/simplifiedAbilityTimeline';
 import { comboFollowUpStatus } from '../../../abilities/comboCancel/comboFollowUpStatus';
 import { asCastPriorityEngine } from '../../../abilities/abilitySourceUnits';
 import { recoveryGlossaryEntries } from '../recoveryChargeDefinitions';
@@ -638,6 +639,7 @@ export default function RowSlotAbilities({
                     title={mobileDescAbility.name}
                     lines={getAbilityTooltipLines(mobileDescAbility, gameState)}
                     flavorText={mobileDescAbility.flavorText}
+                    timeline={simplifiedAbilityTimelineFor(mobileDescAbility, playerUnit ?? undefined, gameState)}
                     extraKeywordEntries={recoveryGlossaryEntries(
                         mobileDescUseConfig?.recoveries ?? [],
                         mobileDescUseConfig?.refillsEachRound ?? false,

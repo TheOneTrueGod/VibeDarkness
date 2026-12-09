@@ -12,6 +12,7 @@ import { LIGHT_CIRCLES_STORY } from './entries/lightCirclesStory';
 import { WINDDANCER_STORY } from './entries/winddancerStory';
 import { SINGULARITY_STORY } from './entries/singularityStory';
 import { ABILITY_CARDS_STORY } from './entries/abilityCardsStory';
+import { ABILITY_TIMELINE_STORY } from './entries/abilityTimelineStory';
 import { STORY_BUTTONS_STORY } from './entries/storyButtonsStory';
 import { STORY_CHOICES_STORY } from './entries/storyChoicesStory';
 import { MISSION_MAP_STORY } from './entries/missionMapStory';
@@ -39,7 +40,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'battle-ui',
         label: 'Battle UI Components',
-        entries: [TURN_PLAQUE_STORY, ABILITY_CARDS_STORY, RESOURCES_STORY, BUFFS_STORY, OBJECTIVES_STORY, BATTLE_TIMELINE_STORY, COMBAT_LOG_STORY, TERRAIN_DETAILS_STORY],
+        entries: [TURN_PLAQUE_STORY, ABILITY_CARDS_STORY, ABILITY_TIMELINE_STORY, RESOURCES_STORY, BUFFS_STORY, OBJECTIVES_STORY, BATTLE_TIMELINE_STORY, COMBAT_LOG_STORY, TERRAIN_DETAILS_STORY],
     },
     {
         id: 'menu-ui',

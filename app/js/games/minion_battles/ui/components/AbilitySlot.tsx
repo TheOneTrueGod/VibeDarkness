@@ -11,6 +11,7 @@ import { getAbilityModifier, getLocalPlayerUnitFromGameState } from '../../abili
 import type { UnitAbilityRuntimeState } from '../../game/units/Unit';
 import { getAbilityUseConfig } from '../../abilities/abilityUses';
 import { getAbilityTooltipLines } from '../../abilities/abilityTooltipLines';
+import { simplifiedAbilityTimelineFor } from '../../abilities/simplifiedAbilityTimeline';
 import { useAbilityUseChargeAnimation, type AbilityChargeAnimRule } from '../abilityUseChargeAnimation';
 import { ChargeIcon } from './ChargeIcon';
 import { RECOVERY_CHARGE_DEFINITIONS, recoveryGlossaryEntries } from './recoveryChargeDefinitions';
@@ -416,6 +417,7 @@ export default function AbilitySlot({
                     title={ability.name}
                     lines={tooltipLines}
                     flavorText={ability.flavorText}
+                    timeline={simplifiedAbilityTimelineFor(ability, localUnit ?? undefined, gameState)}
                     disabledReason={disabledReason ?? undefined}
                     extraKeywordEntries={recoveryGlossaryEntries(recoveryRules, useConfig.refillsEachRound)}
                 />

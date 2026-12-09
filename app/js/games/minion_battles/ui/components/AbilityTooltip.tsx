@@ -11,6 +11,8 @@ import type { TooltipSegment } from '../../abilities/tooltipTokens';
 import { AnchoredPortalTooltip } from './AnchoredPortalTooltip';
 import { keywordGlossaryEntries, type KeywordGlossaryEntry } from '../../abilities/keywords/keywordRegistry';
 import { getDisabledReasonDisplay, type DisabledReason } from './abilityDisabledReason';
+import type { SimplifiedAbilityTimeline as SimplifiedTimelineModel } from '../../abilities/simplifiedAbilityTimeline';
+import { SimplifiedAbilityTimeline } from './SimplifiedAbilityTimeline';
 
 /** Unified render shape (legacy parse + TooltipSegment). */
 type RenderSegment = { text: string; dynamic: boolean; color?: string };
@@ -110,6 +112,8 @@ export interface AbilityTooltipProps {
     extraKeywordEntries?: readonly KeywordGlossaryEntry[];
     /** The card's flavour line (`AbilityStatic.flavorText`), shown in italics under the card text. */
     flavorText?: string;
+    /** The cast's windup / active / cooldown, drawn as a segmented bar at the bottom of the card. */
+    timeline?: SimplifiedTimelineModel;
 }
 
 const TOOLTIP_WIDTH = 180;
@@ -128,6 +132,7 @@ export default function AbilityTooltip({
     open = true,
     extraKeywordEntries = [],
     flavorText,
+    timeline,
 }: AbilityTooltipProps) {
     const reasonDisplay = disabledReason ? getDisabledReasonDisplay(disabledReason) : null;
     const renderedLines = resolveLinesForRender(lines, segmentLines);
@@ -162,6 +167,7 @@ export default function AbilityTooltip({
                     ))}
                 </div>
                 {flavorText && <p className="mt-2 text-xs italic text-muted">{flavorText}</p>}
+                {timeline && <SimplifiedAbilityTimeline timeline={timeline} className="mt-3" />}
                 {keywordEntries.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-2">
                         {keywordEntries.map((entry) => (
@@ -190,6 +196,7 @@ export default function AbilityTooltip({
                 ))}
             </div>
             {flavorText && <p className="mt-3 text-xs italic text-muted">{flavorText}</p>}
+            {timeline && <SimplifiedAbilityTimeline timeline={timeline} className="mt-auto pt-3" />}
         </>
     );
 
