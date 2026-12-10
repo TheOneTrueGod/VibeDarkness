@@ -189,6 +189,23 @@ describe('projectile gravity well', () => {
         expect(restored.gravityWell?.pulseDamage).toBe(1);
     });
 
+    it('with maxTargetsPerPulse, each pulse reaches only the nearest units', () => {
+        const near = makeUnit('near', 0, 20 + enemyRadius() + 5);
+        const mid = makeUnit('mid', 20 + enemyRadius() + 15, 0);
+        const far = makeUnit('far', -(20 + enemyRadius() + 30), 0);
+        const ctx = makeCtx([far, mid, near]);
+        const proj = makeWellProjectile({ gravityWell: { ...WELL, maxTargetsPerPulse: 2 } });
+        proj.advance(FIXED_DT, ctx);
+        expect(proj.gravityWell?.nudgeCounts).toEqual({ near: 1, mid: 1 });
+        expect(far.nudge).toBeNull();
+    });
+
+    it('keeps maxTargetsPerPulse across a checkpoint', () => {
+        const proj = makeWellProjectile({ gravityWell: { ...WELL, maxTargetsPerPulse: 5 } });
+        const restored = Projectile.fromJSON(JSON.parse(JSON.stringify(proj.toJSON())));
+        expect(restored.gravityWell?.maxTargetsPerPulse).toBe(5);
+    });
+
     it('pulls toward the centre', () => {
         const enemy = makeUnit('enemy', 0, 20 + enemyRadius() + 20);
         const ctx = makeCtx([enemy]);

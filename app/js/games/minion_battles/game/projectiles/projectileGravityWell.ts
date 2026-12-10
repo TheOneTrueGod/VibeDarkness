@@ -5,7 +5,7 @@
  * Every `pulseIntervalSec` of the projectile's local time (the first pulse on its first flight step), each
  * unit the projectile may hit whose edge is within `reachBeyondRadius` of the projectile's edge gets one
  * non-interrupting nudge (`applyNudgeToUnit`: not CC, respects `resistsNudge`, juggernaut and forced-move
- * immunity) toward the centre, and `pulseDamage` if set. A unit's n-th pulse nudges it `nudgeDistances[n]` px
+ * immunity) toward the centre, and `pulseDamage` if set (only the nearest `maxTargetsPerPulse`, if set). A unit's n-th pulse nudges it `nudgeDistances[n]` px
  * (never past the centre), so the list both sets the falloff and caps how many pulses one unit takes: it is
  * pulled a little, never dragged along behind the projectile. With `releaseOnHit`, a unit the projectile has
  * hit is no longer pulled but still takes its remaining pulses' damage. Per-unit counts live on the instance
@@ -43,6 +43,11 @@ export interface ProjectileGravityWell {
      * pulse cap. Lands as an attack from the projectile (blocks, hit events). Omitted = pulses only pull.
      */
     pulseDamage?: number;
+    /**
+     * Most units one pulse can reach (nudge and/or damage), nearest to the projectile's centre first.
+     * Omitted = every eligible unit in reach.
+     */
+    maxTargetsPerPulse?: number;
 }
 
 /** {@link ProjectileGravityWell} plus its progress. Serialized with the projectile. */
@@ -78,6 +83,7 @@ export function createGravityWellState(def: ProjectileGravityWell): ProjectileGr
         nudgeDurationSec: def.nudgeDurationSec,
         ...(def.releaseOnHit ? { releaseOnHit: true } : {}),
         ...(def.pulseDamage ? { pulseDamage: def.pulseDamage } : {}),
+        ...(def.maxTargetsPerPulse !== undefined ? { maxTargetsPerPulse: def.maxTargetsPerPulse } : {}),
         elapsed: 0,
         pulses: 0,
         nudgeCounts: {},
@@ -113,6 +119,7 @@ export function parseGravityWellState(data: unknown): ProjectileGravityWellState
         nudgeDurationSec: d.nudgeDurationSec,
         ...(d.releaseOnHit ? { releaseOnHit: true } : {}),
         ...(typeof d.pulseDamage === 'number' && d.pulseDamage > 0 ? { pulseDamage: d.pulseDamage } : {}),
+        ...(typeof d.maxTargetsPerPulse === 'number' ? { maxTargetsPerPulse: d.maxTargetsPerPulse } : {}),
         elapsed: d.elapsed ?? 0,
         pulses: d.pulses ?? 0,
         nudgeCounts: { ...(d.nudgeCounts ?? {}) },
@@ -201,6 +208,7 @@ function pulseGravityWell(
     const pulseDamage = dealDamage ? (well.pulseDamage ?? 0) : 0;
     let reachedAny = false;
     // Snapshot: pulse damage can kill (and remove) units mid-loop.
+    const candidates: { unit: Unit; released: boolean; count: number }[] = [];
     for (const unit of [...units]) {
         if (!unit.isAlive() || unit.isUntargetable()) continue;
         if (!canHit(proj.hitRule, proj.sourceTeamId, unit)) continue;
@@ -209,6 +217,16 @@ function pulseGravityWell(
         const count = well.nudgeCounts[unit.id] ?? 0;
         if (count >= well.nudgeDistances.length) continue;
         if (!isInGravityWellReach(proj, well, unit)) continue;
+        candidates.push({ unit, released, count });
+    }
+    const max = well.maxTargetsPerPulse;
+    if (max !== undefined && candidates.length > max) {
+        const distSq = (u: Unit) => (u.x - proj.x) ** 2 + (u.y - proj.y) ** 2;
+        candidates.sort((a, b) => distSq(a.unit) - distSq(b.unit) || (a.unit.id < b.unit.id ? -1 : a.unit.id > b.unit.id ? 1 : 0));
+        candidates.length = Math.max(0, max);
+    }
+    for (const { unit, released, count } of candidates) {
+        if (!unit.isAlive()) continue;
         let landed = !released && nudgeTowardCentre(proj, well, unit, well.nudgeDistances[count]!, gameTime, terrainManager);
         if (pulseDamage > 0 && dealDamage!(unit, pulseDamage)) landed = true;
         if (!landed) continue;

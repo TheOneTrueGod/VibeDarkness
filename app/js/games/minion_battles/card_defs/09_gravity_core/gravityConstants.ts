@@ -72,7 +72,7 @@ export const GRAVITY_LOCUS_PUSH_PULSE_INTERVAL = 0.5;
 export const GRAVITY_LOCUS_PUSH_NUDGE_DISTANCE = 20;
 export const GRAVITY_LOCUS_NUDGE_DURATION = 0.2;
 /** Total damage the field deals to each enemy kept inside it, spread across the field's pulses (both modes). */
-export const GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE = 6;
+export const GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE = 4;
 /** Damage per field damage tick — ticks land on every few pulses so the total arrives within the duration. */
 export const GRAVITY_LOCUS_FIELD_DAMAGE_PER_TICK = 1;
 export const GRAVITY_LOCUS_GRAVITY_COST = 5;
@@ -84,7 +84,7 @@ export const GRAVITY_LOCUS_GRAVITY_COST = 5;
  */
 /** Field radius starts at this fraction of the full radius and expands to full radius by the time it detonates. */
 export const GRAVITY_LOCUS_REPULSE_MIN_RADIUS_FRACTION = 0.2;
-export const GRAVITY_LOCUS_REPULSE_EXPLOSION_DAMAGE = 12;
+export const GRAVITY_LOCUS_REPULSE_EXPLOSION_DAMAGE = 4;
 export const GRAVITY_LOCUS_REPULSE_KNOCKBACK_TIER = 2;
 /** Push-mode final pulse shoves this many times the normal push nudge. */
 export const GRAVITY_LOCUS_REPULSE_FINAL_NUDGE_MULT = 2;
@@ -299,6 +299,8 @@ export const SINGULARITY_PULL_DAMAGE = 1;
 export const SINGULARITY_USES_PER_ROUND = 2;
 /** Distinct enemies it damages on contact; after that it keeps going and only knocks enemies back. */
 export const SINGULARITY_MAX_HITS = 5;
+/** Most enemies one gravity-well pulse can reach (nearest first). */
+export const SINGULARITY_PULSE_MAX_TARGETS = 5;
 /** Heavy knockback on each enemy the orb hits, along its travel. The pull then lets it go (it still takes pulse damage). */
 export const SINGULARITY_KNOCKBACK_TIER = 3;
 /**

@@ -3,7 +3,7 @@
  *
  * A heavy 1.1 s charge under the Gravity spell circle; the aim is read as the charge ends and the orb
  * leaves along it, drifting very slowly while it shrinks to half size. It damages each enemy it touches
- * once (up to five; after that it keeps going and only knocks them back) and pulses on enemies near its edge a few times each: every pulse deals
+ * once (up to five; after that it keeps going and only knocks them back) and pulses on enemies near its edge (the nearest five per pulse) a few times each: every pulse deals
  * a little damage and tugs them toward its centre, each tug weaker, so it gathers stragglers without dragging
  * them along. An enemy it hits is knocked away and no longer tugged, but still takes its remaining pulses. All of it is projectile data.
  */
@@ -37,6 +37,7 @@ import {
     SINGULARITY_PULL_NUDGE_DURATION,
     SINGULARITY_PULL_NUDGES,
     SINGULARITY_PULL_REACH,
+    SINGULARITY_PULSE_MAX_TARGETS,
     SINGULARITY_RANGE,
     SINGULARITY_SPEED,
     SINGULARITY_SPELL_CIRCLE_INTENSITY,
@@ -178,6 +179,8 @@ export const SingularityAbility_0907 = defineAbility({
                     nudgeDistances: SINGULARITY_PULL_NUDGES,
                     nudgeDurationSec: SINGULARITY_PULL_NUDGE_DURATION,
                     pulseDamage: SINGULARITY_PULL_DAMAGE,
+                    // Each pulse reaches only the nearest few enemies.
+                    maxTargetsPerPulse: SINGULARITY_PULSE_MAX_TARGETS,
                     // A unit it hits is knocked away, then let go: the pull never drags it back in, but its
                     // remaining pulses still hurt.
                     releaseOnHit: true,
@@ -204,8 +207,7 @@ export const SingularityAbility_0907 = defineAbility({
         return [
             SINGULARITY_DESCRIPTION,
             `It drifts slowly, dealing {${SINGULARITY_DAMAGE}} damage to the first {${SINGULARITY_MAX_HITS}} enemies it touches`,
-            `Pulses up to {${SINGULARITY_PULL_NUDGES.length}} times on each nearby enemy, dealing {${SINGULARITY_PULL_DAMAGE}} damage and tugging it toward the orb`,
-            `{Knockback ${SINGULARITY_KNOCKBACK_TIER}} on hit; an enemy it hits is no longer pulled`,
+            `Pulses up to {${SINGULARITY_PULL_NUDGES.length}} times on each nearby enemy, dealing {${SINGULARITY_PULL_DAMAGE}} damage and tugging it toward the orb. Each pulse affects at most {${SINGULARITY_PULSE_MAX_TARGETS}} enemies`,
         ];
     },
 
