@@ -132,6 +132,7 @@ interface AccountInfo {
     lastLoginAt?: number | null;
     adminFavorite?: boolean;
     adminFavoriteCharacterId?: string | null;
+    preferences?: Record<string, string>;
 }
 
 interface AdminAccountDetailsResponse {
@@ -260,6 +261,18 @@ export class LobbyClient {
         const data = await this.request('/api/account/tutorial-progress', {
             method: 'POST',
             body: JSON.stringify(progress),
+        });
+        return (data.user as AccountInfo | undefined) ?? null;
+    }
+
+    /**
+     * Set one of the signed-in player's preferences (`AccountPreferences::ALLOWED` on the server).
+     * Returns the updated account.
+     */
+    async setAccountPreference(key: string, value: string): Promise<AccountInfo | null> {
+        const data = await this.request('/api/account/preferences', {
+            method: 'POST',
+            body: JSON.stringify({ key, value }),
         });
         return (data.user as AccountInfo | undefined) ?? null;
     }

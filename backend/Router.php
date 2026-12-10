@@ -3,6 +3,7 @@
 namespace App;
 
 use App\Http\Handlers\CreateAccountHandler;
+use App\Http\Handlers\SetAccountPreferenceHandler;
 use App\Http\Handlers\CreateLobbyHandler;
 use App\Http\Handlers\GetCurrentUserHandler;
 use App\Http\Handlers\GetLobbyHandler;
@@ -93,6 +94,7 @@ class Router
             ['GET', '#^/api/account/characters$#', ListCharactersHandler::class],
             ['POST', '#^/api/account/characters$#', CreateCharacterHandler::class],
             ['POST', '#^/api/account/tutorial-progress$#', RecordTutorialProgressHandler::class],
+            ['POST', '#^/api/account/preferences$#', SetAccountPreferenceHandler::class],
             ['POST', '#^/api/account/battle-start-knowledge$#', GrantBattleStartKnowledgeHandler::class],
             ['GET', '#^/api/admin/ci-status$#', GetCiStatusHandler::class],
             ['GET',    '#^/api/admin/lobbies$#',                                      ListAdminLobbiesHandler::class],

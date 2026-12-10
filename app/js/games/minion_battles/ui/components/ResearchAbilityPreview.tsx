@@ -23,7 +23,9 @@ import {
 import { useResearchPreviewStyle } from '../../research/researchPreviewStyle';
 import InlineDiffText, { DiffArrow, InlineDiffLineView } from './InlineDiffText';
 import { AbilityTooltipCards, tooltipKeywordEntries } from './AbilityTooltip';
+import { useAbilityTooltipParts } from '../abilityTooltipComplexity';
 import { recoveryGlossaryEntries } from './recoveryChargeDefinitions';
+import { getAbilityReach, type AbilityReach } from '../../abilities/abilityReach';
 import { getAbilityUseConfig } from '../../abilities/abilityUses';
 import type { KeywordGlossaryEntry } from '../../abilities/keywords/keywordRegistry';
 import {
@@ -152,11 +154,17 @@ interface UpgradeDiff {
     timeline: SimplifiedTimelineModel;
     /** The old timeline, set only when the upgrade changes it. */
     previousTimeline?: SimplifiedTimelineModel;
+    reach: AbilityReach;
+    previousReach: AbilityReach;
     keywordEntries: KeywordGlossaryEntry[];
 }
 
 function sameTimeline(a: SimplifiedTimelineModel, b: SimplifiedTimelineModel): boolean {
     return SIMPLIFIED_TIMELINE_SECTION_ORDER.every((id) => Math.abs(a[id] - b[id]) < 1e-6);
+}
+
+function sameReach(a: AbilityReach, b: AbilityReach): boolean {
+    return a.range === b.range && a.targets === b.targets && a.area?.radius === b.area?.radius;
 }
 
 /**
@@ -177,6 +185,8 @@ function diffUpgrade({ pair, beforeView, afterView }: UpgradeProps): UpgradeDiff
         flavorText: after.flavorText,
         timeline,
         previousTimeline: sameTimeline(timeline, previousTimeline) ? undefined : previousTimeline,
+        reach: getAbilityReach(after, afterView),
+        previousReach: getAbilityReach(before, beforeView),
         keywordEntries: tooltipKeywordEntries(
             afterLines,
             recoveryGlossaryEntries(useConfig.recoveries, useConfig.refillsEachRound),
@@ -186,15 +196,22 @@ function diffUpgrade({ pair, beforeView, afterView }: UpgradeProps): UpgradeDiff
 
 /**
  * Inline style: the ability's tooltip card (the same `AbilityTooltipCards` as a hovered ability) with removed
- * words in red, an arrow, and added words in green. When neither text nor timing changes (the upgrade only changes uses,
- * costs or modes), it falls back to the before / after cards.
+ * words in red, an arrow, and added words in green; the reach row diffs the same way. When neither text, timing
+ * nor reach changes (the upgrade only changes uses, costs or modes), it falls back to the before / after cards.
  */
 function UpgradeInline(props: UpgradeProps) {
     const { pair, beforeView, afterView } = props;
     const diff = useMemo(() => diffUpgrade({ pair, beforeView, afterView }), [pair, beforeView, afterView]);
+    // A timing or reach change the player's tooltip complexity hides doesn't count as a visible change.
+    const parts = useAbilityTooltipParts();
     if (
         !diff ||
-        (!inlineDiffHasChanges(diff.title) && !inlineDiffHasChanges(diff.lines) && !diff.previousTimeline)
+        (
+            !inlineDiffHasChanges(diff.title) &&
+            !inlineDiffHasChanges(diff.lines) &&
+            (!parts.timeline || !diff.previousTimeline) &&
+            (!parts.reach || sameReach(diff.reach, diff.previousReach))
+        )
     ) {
         return <UpgradeColumns {...props} />;
     }
@@ -206,6 +223,8 @@ function UpgradeInline(props: UpgradeProps) {
                 flavorText={diff.flavorText}
                 timeline={diff.timeline}
                 previousTimeline={diff.previousTimeline}
+                reach={diff.reach}
+                previousReach={diff.previousReach}
                 keywordEntries={diff.keywordEntries}
             />
         </div>

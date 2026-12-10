@@ -6,7 +6,8 @@
  * Each ability class holds all its properties as statics.
  */
 
-import type { PassiveBonuses } from '../../../researchTrees/types';
+import type { AbilityModifier, PassiveBonuses } from '../../../researchTrees/types';
+import type { AbilityReach } from './abilityReach';
 import type { TargetDef } from './targeting';
 import type { WindupMovementPreset, WindupMovementSpan } from './windupMovement';
 import type { ResolvedTarget } from '../game/types';
@@ -909,6 +910,13 @@ export interface AbilityStatic {
      * For unit targets, distance is caster-to-target-unit center.
      */
     getRange?(caster: Unit): { minRange: number; maxRange: number } | null;
+
+    /**
+     * Optional. Range, area and target count for the tooltip reach row, for an ability whose numbers do not
+     * sit on its select hitbox (a field laid by a buff, a summon). Each field set here replaces the one
+     * `getAbilityReach` derives (`abilities/abilityReach.ts`); `mod` is the caster's research modifier.
+     */
+    getReach?(mod: AbilityModifier): Partial<AbilityReach>;
 
     /**
      * Optional. Render targeting preview using Pixi Graphics (range rings, crosshair, etc.).

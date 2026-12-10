@@ -10,6 +10,7 @@ import { clampToMaxRange, drawClampedLine, drawCrosshair } from '../abilities/pr
 import { CircleHitbox, unitOverlapsCircle } from './CircleHitbox';
 import type { HitboxEngineContext, HitboxPreviewCaster } from './Hitbox';
 import { HitboxSpec } from './HitboxSpec';
+import type { AbilityArea } from '../abilities/abilityReach';
 
 export interface CircleAoEPreviewStyle {
     color?: number;
@@ -56,6 +57,10 @@ export class CircleAoEHitboxSpec extends HitboxSpec {
 
     override get numTargets(): number {
         return this._numTargets;
+    }
+
+    override areaFor(caster?: HitboxPreviewCaster): AbilityArea {
+        return { shape: 'circle', radius: this.aoeRadiusFor(caster) };
     }
 
     aoeRadiusFor(caster?: HitboxPreviewCaster): number {

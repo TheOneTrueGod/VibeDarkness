@@ -51,6 +51,8 @@ class PlayerAccount
     private bool $adminFavorite = false;
     /** Admin-only: the character admins track for this player (Campaign Summary). */
     private ?string $adminFavoriteCharacterId = null;
+    /** @var array<string, string> Player preferences (see AccountPreferences). */
+    private array $preferences = [];
 
     public const EMERGENCY_RECOVERY_DURATION = 600; // 10 minutes
     /** Session resumes only rewrite lastLoginAt when it is older than this, to avoid a save per page load. */
@@ -319,6 +321,20 @@ class PlayerAccount
         $this->adminFavoriteCharacterId = $id === '' ? null : $id;
     }
 
+    /** @return array<string, string> */
+    public function getPreferences(): array
+    {
+        return $this->preferences;
+    }
+
+    /** Sets one preference; ignored unless AccountPreferences allows the key and value. */
+    public function setPreference(string $key, mixed $value): void
+    {
+        if (AccountPreferences::isValid($key, $value)) {
+            $this->preferences[$key] = $value;
+        }
+    }
+
     public function getFire(): int
     {
         return $this->fire;
@@ -390,6 +406,8 @@ class PlayerAccount
             'lastLoginAt' => $this->lastLoginAt,
             'adminFavorite' => $this->adminFavorite,
             'adminFavoriteCharacterId' => $this->adminFavoriteCharacterId,
+            // An object in JSON even when empty.
+            'preferences' => (object) $this->preferences,
         ];
     }
 
@@ -441,6 +459,7 @@ class PlayerAccount
         $account->adminFavorite = (bool) ($data['adminFavorite'] ?? false);
         $favCharacterId = $data['adminFavoriteCharacterId'] ?? null;
         $account->setAdminFavoriteCharacterId(is_string($favCharacterId) ? $favCharacterId : null);
+        $account->preferences = AccountPreferences::sanitize($data['preferences'] ?? []);
         return $account;
     }
 

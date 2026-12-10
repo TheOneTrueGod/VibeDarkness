@@ -34,6 +34,11 @@ import { useNextMissionHandoff } from './app/useNextMissionHandoff';
 import { useGameSelection } from './app/useGameSelection';
 import { useMissionResultRecording } from './app/useMissionResultRecording';
 import { joinLobbyAllowingAdminBypass } from './app/joinLobbyWithAdminBypass';
+import {
+    ABILITY_TOOLTIP_COMPLEXITY_PREFERENCE_KEY,
+    setAbilityTooltipComplexityAccount,
+    setAbilityTooltipComplexitySaver,
+} from './games/minion_battles/ui/abilityTooltipComplexity';
 
 function getLobbyCodeFromPath(): string | null {
     const match = window.location.pathname.match(/^\/lobby\/([A-Za-z0-9]+)$/);
@@ -47,6 +52,19 @@ function AppInner() {
     const { user, refetch: refetchUser } = useUserData();
     const { isAdmin } = useCurrentUser();
     const lobbyClient = useMemo(() => new LobbyClient(), []);
+
+    // Per-account settings (Ability Tooltip Complexity) are saved on the account and follow whoever is signed in.
+    const savedTooltipComplexity = user?.preferences?.[ABILITY_TOOLTIP_COMPLEXITY_PREFERENCE_KEY];
+    useEffect(() => {
+        setAbilityTooltipComplexityAccount(user?.id ?? null, savedTooltipComplexity);
+    }, [user?.id, savedTooltipComplexity]);
+    useEffect(() => {
+        setAbilityTooltipComplexitySaver(async (level) => {
+            await lobbyClient.setAccountPreference(ABILITY_TOOLTIP_COMPLEXITY_PREFERENCE_KEY, level);
+            await refetchUser();
+        });
+        return () => setAbilityTooltipComplexitySaver(null);
+    }, [lobbyClient, refetchUser]);
 
     // Screen
     const [screen, setScreen] = useState<'lobby' | 'game'>('lobby');

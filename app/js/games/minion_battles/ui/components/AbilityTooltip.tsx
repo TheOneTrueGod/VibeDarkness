@@ -14,6 +14,9 @@ import { keywordGlossaryEntries, type KeywordGlossaryEntry } from '../../abiliti
 import { getDisabledReasonDisplay, type DisabledReason } from './abilityDisabledReason';
 import type { SimplifiedAbilityTimeline as SimplifiedTimelineModel } from '../../abilities/simplifiedAbilityTimeline';
 import { SimplifiedAbilityTimeline } from './SimplifiedAbilityTimeline';
+import type { AbilityReach } from '../../abilities/abilityReach';
+import AbilityReachRow from './AbilityReachRow';
+import { useAbilityTooltipParts } from '../abilityTooltipComplexity';
 
 /** Unified render shape (legacy parse + TooltipSegment). */
 type RenderSegment = TooltipLineSegment;
@@ -81,6 +84,8 @@ export interface AbilityTooltipProps {
     flavorText?: string;
     /** The cast's windup / active / cooldown, drawn as a segmented bar at the bottom of the card. */
     timeline?: SimplifiedTimelineModel;
+    /** Range, area and targets, drawn on one line under the timeline (`getAbilityReach`). */
+    reach?: AbilityReach;
 }
 
 const TOOLTIP_WIDTH = 180;
@@ -100,11 +105,14 @@ export default function AbilityTooltip({
     extraKeywordEntries = [],
     flavorText,
     timeline,
+    reach,
 }: AbilityTooltipProps) {
     const reasonDisplay = disabledReason ? getDisabledReasonDisplay(disabledReason) : null;
     const renderedLines = resolveLinesForRender(lines, segmentLines);
     // Reminder cards for described keywords used above (e.g. Rend), shown beside the tooltip.
     const keywordEntries = tooltipKeywordEntries(renderedLines, extraKeywordEntries);
+    // Ability Tooltip Complexity: which optional parts this player sees.
+    const parts = useAbilityTooltipParts();
 
     if (isMobileOverlay) {
         return (
@@ -129,8 +137,9 @@ export default function AbilityTooltip({
                     ))}
                 </div>
                 {flavorText && <p className="mt-2 text-xs italic text-muted">{flavorText}</p>}
-                {timeline && <SimplifiedAbilityTimeline timeline={timeline} className="mt-3" />}
-                {keywordEntries.length > 0 && (
+                {parts.timeline && timeline && <SimplifiedAbilityTimeline timeline={timeline} className="mt-3" />}
+                {parts.reach && reach && <AbilityReachRow reach={reach} className="mt-2" />}
+                {parts.keywordCards && keywordEntries.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-2">
                         {keywordEntries.map((entry) => (
                             <KeywordCard key={entry.title} entry={entry} className="flex-1 min-w-[140px]" />
@@ -171,6 +180,7 @@ export default function AbilityTooltip({
                 }
                 flavorText={flavorText}
                 timeline={timeline}
+                reach={reach}
                 keywordEntries={keywordEntries}
                 reasonDisplay={reasonDisplay}
             />
@@ -187,6 +197,10 @@ export interface AbilityTooltipCardsProps {
     timeline?: SimplifiedTimelineModel;
     /** An older timeline drawn faded above `timeline` (a research upgrade that changes the cast's timing). */
     previousTimeline?: SimplifiedTimelineModel;
+    /** Range, area and targets on one line under the timeline. */
+    reach?: AbilityReach;
+    /** The reach before a research upgrade: changed values read old → new. */
+    previousReach?: AbilityReach;
     /** Reminder cards in a column to the right of the card. */
     keywordEntries?: readonly KeywordGlossaryEntry[];
     /** Why the ability can't be used, in a rose card to the left. */
@@ -194,10 +208,11 @@ export interface AbilityTooltipCardsProps {
 }
 
 /**
- * The desktop ability tooltip's cards: the roughly square card (title, text, flavour, timeline at the bottom)
+ * The desktop ability tooltip's cards: the roughly square card (title, text, flavour, timeline and reach row at the bottom)
  * with an optional disabled-reason card on its left and keyword reminder cards on its right. Returns the cards
  * as siblings: put them in a `flex items-start gap-2` row. `AbilityTooltip` portals them beside an ability card;
- * the research preview draws them in place.
+ * the research preview draws them in place. Parts the player's Ability Tooltip Complexity turns off
+ * (keyword cards, timeline, reach row) are dropped here, so every caller obeys the setting.
  */
 export function AbilityTooltipCards({
     title,
@@ -205,9 +220,21 @@ export function AbilityTooltipCards({
     flavorText,
     timeline,
     previousTimeline,
+    reach,
+    previousReach,
     keywordEntries = [],
     reasonDisplay,
 }: AbilityTooltipCardsProps) {
+    const parts = useAbilityTooltipParts();
+    if (!parts.timeline) {
+        timeline = undefined;
+        previousTimeline = undefined;
+    }
+    if (!parts.reach) {
+        reach = undefined;
+        previousReach = undefined;
+    }
+    if (!parts.keywordCards) keywordEntries = [];
     return (
         <>
             {reasonDisplay && (
@@ -229,7 +256,7 @@ export function AbilityTooltipCards({
                     {content}
                 </div>
                 {flavorText && <p className="mt-3 text-xs italic text-muted">{flavorText}</p>}
-                {(timeline || previousTimeline) && (
+                {(timeline || previousTimeline || reach) && (
                     <div className="mt-auto flex flex-col gap-1 pt-3">
                         {previousTimeline && (
                             <SimplifiedAbilityTimeline
@@ -238,6 +265,7 @@ export function AbilityTooltipCards({
                             />
                         )}
                         {timeline && <SimplifiedAbilityTimeline timeline={timeline} />}
+                        {reach && <AbilityReachRow reach={reach} previous={previousReach} className="mt-1" />}
                     </div>
                 )}
             </div>

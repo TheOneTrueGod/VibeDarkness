@@ -240,6 +240,17 @@ class AccountService
         $this->storage->save($account);
     }
 
+    /** Set one player preference (validated by AccountPreferences) and persist. */
+    public function setPreferenceOnAccount(int $accountId, string $key, mixed $value): void
+    {
+        $account = $this->storage->findById($accountId);
+        if ($account === null) {
+            return;
+        }
+        $account->setPreference($key, $value);
+        $this->storage->save($account);
+    }
+
     public function removeKnowledgeFromAccount(int $accountId, string $key): void
     {
         $account = $this->storage->findById($accountId);

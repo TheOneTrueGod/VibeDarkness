@@ -13,6 +13,7 @@ import { ThickLineHitbox } from './ThickLineHitbox';
 import { resolveHitbox } from '../abilities/hitboxDef';
 import { DEFAULT_UNIT_RADIUS } from '../game/units/unit_defs/unitConstants';
 import { drawInvalidPickCross } from './invalidPickPreview';
+import type { AbilityArea } from '../abilities/abilityReach';
 
 export abstract class HitboxSpec {
     /** Effective max range in px (already includes any unit-radius padding). */
@@ -24,6 +25,18 @@ export abstract class HitboxSpec {
      * Override in subclasses that are designed to hit multiple targets simultaneously.
      */
     get numTargets(): number { return 1; }
+
+    /**
+     * Targets this hitbox can hit for `caster` (research such as `maxTargetsFlat` applied). Defaults to
+     * {@link numTargets}. Read by the tooltip reach row (`abilities/abilityReach.ts`).
+     */
+    numTargetsFor(_caster?: HitboxPreviewCaster): number { return this.numTargets; }
+
+    /**
+     * The area this hitbox hits around its aim point for `caster`, or null when it hits along a line or a
+     * single unit. Read by the tooltip reach row (`abilities/abilityReach.ts`).
+     */
+    areaFor(_caster?: HitboxPreviewCaster): AbilityArea | null { return null; }
 
     /**
      * Render the targeting overlay for the in-progress target selection.

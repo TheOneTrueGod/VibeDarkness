@@ -1,6 +1,6 @@
 /**
  * Campaign-home title row: name on the left; debug tab, CI pill, music player,
- * and logout on the right, bottom-aligned with the title.
+ * settings gear and logout on the right, bottom-aligned with the title.
  * Width matches {@link CAMPAIGN_HOME_CARD_MAX_WIDTH_CLASS} via the parent column.
  */
 import React, { useCallback, useMemo, useState } from 'react';
@@ -11,6 +11,7 @@ import { TestIds } from '../../testing/testIds';
 import MusicPlayer from '../../games/minion_battles/ui/components/MusicPlayer';
 import CiStatusPill from '../CiStatusPill';
 import DebugConsoleToggle from '../DebugConsole/DebugConsoleToggle';
+import SettingsMenu from './SettingsMenu';
 
 export default function CampaignHomeHeader() {
     const { isAdmin } = useCurrentUser();
@@ -38,6 +39,7 @@ export default function CampaignHomeHeader() {
                 <DebugConsoleToggle />
                 {isAdmin && <CiStatusPill embedded compact />}
                 <MusicPlayer />
+                <SettingsMenu />
                 <button
                     type="button"
                     data-testid={TestIds.appLogout}

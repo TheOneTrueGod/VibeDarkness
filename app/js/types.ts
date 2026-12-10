@@ -48,6 +48,8 @@ export interface AccountState {
     adminFavoriteCharacterId?: string | null;
     /** Admin Players list only: preview of the tracked character. */
     adminFavoriteCharacter?: { id: string; name: string; portraitId: string } | null;
+    /** Player preferences that follow the account (`AccountPreferences.php`), e.g. `abilityTooltipComplexity`. */
+    preferences?: Record<string, string>;
 }
 
 export interface CampaignCharacter {

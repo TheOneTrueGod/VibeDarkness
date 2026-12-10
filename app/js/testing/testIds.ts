@@ -112,6 +112,9 @@ export const TestIds = {
     lobbyLeave: 'lobby-leave',
     battleReplay: 'battle-replay',
     appLogout: 'app-logout',
+    appSettings: 'app-settings',
+    appSettingsPopover: 'app-settings-popover',
+    abilityTooltipComplexitySelect: 'ability-tooltip-complexity-select',
 
     musicPlayer: 'music-player',
     musicPlayerPlayPause: 'music-player-play-pause',

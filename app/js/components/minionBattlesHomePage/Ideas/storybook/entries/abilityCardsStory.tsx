@@ -16,7 +16,39 @@ import {
     WIND_BLADE_ABILITY_ID,
     WIND_SLASH_ABILITY_ID,
 } from '../../../../../games/minion_battles/card_defs/17_winddancer_core/winddancerConstants';
-import { controlString, type StorybookControlValues, type StorybookEntry } from '../storybookTypes';
+import {
+    ABILITY_TOOLTIP_COMPLEXITY_OPTIONS,
+    AbilityTooltipComplexityContext,
+    isAbilityTooltipComplexity,
+} from '../../../../../games/minion_battles/ui/abilityTooltipComplexity';
+import {
+    controlString,
+    type StorybookControl,
+    type StorybookControlValues,
+    type StorybookEntry,
+} from '../storybookTypes';
+
+/**
+ * The `complexity` control for entries that draw ability tooltips: `setting` follows the stored Ability Tooltip
+ * Complexity (the header gear), the levels override it for the page.
+ */
+export const TOOLTIP_COMPLEXITY_CONTROL: StorybookControl = {
+    kind: 'select',
+    id: 'complexity',
+    label: 'Tooltip complexity',
+    options: [{ value: 'setting', label: 'Setting' }, ...ABILITY_TOOLTIP_COMPLEXITY_OPTIONS],
+    defaultValue: 'setting',
+};
+
+/** Applies the `complexity` control to every ability tooltip below it. */
+export function TooltipComplexityOverride({ values, children }: { values: StorybookControlValues; children: React.ReactNode }) {
+    const value = controlString(values, 'complexity');
+    return (
+        <AbilityTooltipComplexityContext.Provider value={isAbilityTooltipComplexity(value) ? value : null}>
+            {children}
+        </AbilityTooltipComplexityContext.Provider>
+    );
+}
 
 /** The Winddancer hand, in bar order. */
 const HAND = [WHIRLING_EDGE_ABILITY_ID, SWIFT_DASH_ABILITY_ID, WIND_BLADE_ABILITY_ID, WIND_SLASH_ABILITY_ID, GALE_SPIN_ABILITY_ID];
@@ -89,7 +121,7 @@ export const ABILITY_CARDS_STORY: StorybookEntry = {
     id: 'ability-cards',
     name: 'Ability Cards',
     description:
-        'Battle hand cards (AbilitySlot) with the Winddancer hand. At a combo pause each usable card shows COMBO used/allowed or FINISHER between its icon and name. Hover a card for its tooltip (with the windup / active / cooldown timeline), or pin one with tip. E.g. ?pause=blade (a second Wind Blade is a finisher), ?tip=<ability id>.',
+        'Battle hand cards (AbilitySlot) with the Winddancer hand. At a combo pause each usable card shows COMBO used/allowed or FINISHER between its icon and name. Hover a card for its tooltip (with the windup / active / cooldown timeline), or pin one with tip. complexity overrides the Ability Tooltip Complexity setting (minimal, low, high). E.g. ?pause=blade (a second Wind Blade is a finisher), ?tip=<ability id>&complexity=minimal.',
     controls: [
         {
             kind: 'select',
@@ -105,6 +137,11 @@ export const ABILITY_CARDS_STORY: StorybookEntry = {
             options: [{ value: 'none', label: 'None (hover a card)' }, ...HAND.map((id) => ({ value: id, label: getAbility(id)?.name ?? id }))],
             defaultValue: 'none',
         },
+        TOOLTIP_COMPLEXITY_CONTROL,
     ],
-    render: (values) => <AbilityCardsPreview values={values} />,
+    render: (values) => (
+        <TooltipComplexityOverride values={values}>
+            <AbilityCardsPreview values={values} />
+        </TooltipComplexityOverride>
+    ),
 };

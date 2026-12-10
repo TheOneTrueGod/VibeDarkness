@@ -1,4 +1,5 @@
 import React from 'react';
+import { TOOLTIP_COMPLEXITY_CONTROL, TooltipComplexityOverride } from './abilityCardsStory';
 import { ChevronDown, ChevronRight, Target } from 'lucide-react';
 import { RESEARCH_TREES } from '../../../../../researchTrees/list';
 import {
@@ -310,6 +311,8 @@ export const RESEARCH_CARDS_STORY: StorybookEntry = {
             ],
             defaultValue: 'setting',
         },
+        // Which ability-tooltip parts the upgrade cards draw (keyword cards, timeline, reach row).
+        TOOLTIP_COMPLEXITY_CONTROL,
         // The whole Upgrades sidebar (ResearchTreeList grouped by category) for the listed trees.
         { kind: 'toggle', id: 'sidebar', label: 'Full sidebar', defaultValue: false },
         { kind: 'range', id: 'level', label: 'Level', min: 0, max: 5, defaultValue: 0 },
@@ -341,5 +344,9 @@ export const RESEARCH_CARDS_STORY: StorybookEntry = {
         // Set by each tree's chevron: comma-separated ids of the trees shown as just their header row.
         { kind: 'state', id: 'collapsed', defaultValue: '' },
     ],
-    render: (values, setValue) => <ResearchCardsPreview values={values} setValue={setValue} />,
+    render: (values, setValue) => (
+        <TooltipComplexityOverride values={values}>
+            <ResearchCardsPreview values={values} setValue={setValue} />
+        </TooltipComplexityOverride>
+    ),
 };
