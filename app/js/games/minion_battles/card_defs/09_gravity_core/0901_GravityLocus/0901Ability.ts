@@ -189,6 +189,17 @@ export const GravityLocusAbility = defineAbility({
         return { minRange: 0, maxRange: GRAVITY_LOCUS_MAX_RANGE };
     },
 
+    // The Pull field (the default mode) as the reach row's area: the same geometry the field buff gets,
+    // so Wide Locus grows it. Every enemy inside is affected.
+    getReach(mod) {
+        const origin = { x: 0, y: 0 };
+        const { shape } = locusFieldGeometry(origin, origin, GRAVITY_ABILITY_MODE_PULL, mod);
+        return {
+            ...(shape.kind === 'circle' ? { area: { shape: 'circle' as const, radius: shape.radius } } : {}),
+            targets: 'all' as const,
+        };
+    },
+
     getTooltipText(gameState?: unknown): string[] {
         const mod = getAbilityModifier(gameState, undefined, CARD_ID);
         const duration = GRAVITY_LOCUS_FIELD_DURATION * (mod.durationMult ?? 1);
