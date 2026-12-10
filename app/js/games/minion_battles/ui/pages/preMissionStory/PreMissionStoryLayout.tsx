@@ -31,6 +31,11 @@ interface PreMissionStoryLayoutProps {
     centerFloatingNext?: React.ReactNode;
     /** Loading/resync overlay, rendered absolutely within the center slot. */
     centerOverlay?: React.ReactNode;
+    /**
+     * Ref to the scene above the floating actions, so choice tooltips can sit top-centre on the image without
+     * covering Back / Next.
+     */
+    tooltipStageRef?: React.Ref<HTMLDivElement>;
     children: React.ReactNode;
 }
 
@@ -50,6 +55,7 @@ export default function PreMissionStoryLayout({
     bottomRowClassName,
     centerFloatingNext,
     centerOverlay,
+    tooltipStageRef,
     children,
 }: PreMissionStoryLayoutProps) {
     const justify = contentJustify === 'center' ? 'justify-center' : 'justify-end';
@@ -83,11 +89,15 @@ export default function PreMissionStoryLayout({
                             {children}
                         </div>
                     </div>
-                    {centerFloatingNext && (
-                        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center pb-4">
-                            <div className="pointer-events-auto">{centerFloatingNext}</div>
-                        </div>
-                    )}
+                    {/* The scene above the floating actions (the tooltip stage), then the actions pinned bottom-centre. */}
+                    <div className="pointer-events-none absolute inset-0 z-10 flex flex-col">
+                        <div ref={tooltipStageRef} className="min-h-0 flex-1" />
+                        {centerFloatingNext && (
+                            <div className="flex justify-center pb-4">
+                                <div className="pointer-events-auto">{centerFloatingNext}</div>
+                            </div>
+                        )}
+                    </div>
                     {centerOverlay}
                 </div>
             }

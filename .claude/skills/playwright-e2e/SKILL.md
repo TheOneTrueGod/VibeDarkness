@@ -52,7 +52,7 @@ Canonical ids: **`app/js/testing/testIds.ts`** (mirror for Node scripts: `script
 | `characters-create` / `character-card-{id}` | Characters panel |
 | `character-editor-tab-mission-map` / `mission-map-node-{missionId}` / `mission-host` | Host mission |
 | `character-select-ready` | Lobby Ready |
-| `story-next` / `story-choice-{optionId}` | Pre-mission story |
+| `story-next` / `story-choice-{optionId}` | Story (a post-mission choice selects on click; `story-next` confirms it) |
 | `battle-wait` / `lobby-leave` | Battle Wait + Leave |
 | `battle-pass` / `battle-ability-card-{abilityId}` | Turn toolbar Pass + hand card (`data-disabled-reason`) |
 | `victory-popover` / `victory-popover-continue` | Mission victory |

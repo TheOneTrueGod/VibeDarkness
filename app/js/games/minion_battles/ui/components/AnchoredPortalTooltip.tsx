@@ -9,6 +9,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+    computeStageTooltipPosition,
     computeTooltipPosition,
     type PortalTooltipPlacement,
     type TooltipPosition,
@@ -59,6 +60,11 @@ export interface AnchoredPortalTooltipProps {
      * equivalent chrome itself), e.g. an ability tooltip with keyword cards beside it.
      */
     bare?: boolean;
+    /**
+     * When set and mounted, the tip sits top-centre in this element (e.g. the story scene above a choice
+     * grid) instead of beside the anchor, so a large tip does not cover neighbouring buttons.
+     */
+    centerInRef?: React.RefObject<HTMLElement | null>;
 }
 
 export function AnchoredPortalTooltip({
@@ -75,6 +81,7 @@ export function AnchoredPortalTooltip({
     interactive = false,
     onPointerEnter,
     onPointerLeave,
+    centerInRef,
 }: AnchoredPortalTooltipProps) {
     const tipRef = useRef<HTMLDivElement | null>(null);
     const [position, setPosition] = useState<TooltipPosition | null>(null);
@@ -90,17 +97,26 @@ export function AnchoredPortalTooltip({
             const tipEl = tipRef.current;
             if (!anchorEl || !tipEl) return;
 
-            const anchorRect = anchorEl.getBoundingClientRect();
             const tipRect = tipEl.getBoundingClientRect();
-            const next = computeTooltipPosition({
-                anchor: anchorRect,
-                size: { width: tipRect.width, height: tipRect.height },
-                viewport: { width: window.innerWidth, height: window.innerHeight },
-                preferredPlacement: placement,
-                gapPx,
-                paddingPx: viewportPaddingPx,
-                autoFlip,
-            });
+            const size = { width: tipRect.width, height: tipRect.height };
+            const viewport = { width: window.innerWidth, height: window.innerHeight };
+            const stageEl = centerInRef?.current;
+            const next = stageEl
+                ? computeStageTooltipPosition({
+                    stage: stageEl.getBoundingClientRect(),
+                    size,
+                    viewport,
+                    paddingPx: viewportPaddingPx,
+                })
+                : computeTooltipPosition({
+                    anchor: anchorEl.getBoundingClientRect(),
+                    size,
+                    viewport,
+                    preferredPlacement: placement,
+                    gapPx,
+                    paddingPx: viewportPaddingPx,
+                    autoFlip,
+                });
             setPosition((prev) => {
                 if (
                     prev
@@ -117,11 +133,16 @@ export function AnchoredPortalTooltip({
         sync();
         window.addEventListener('resize', sync);
         window.addEventListener('scroll', sync, true);
+        // A stage can change size without the window doing so (e.g. a Next button appears below it).
+        const stageEl = centerInRef?.current;
+        const stageObserver = stageEl && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
+        if (stageEl) stageObserver?.observe(stageEl);
         return () => {
             window.removeEventListener('resize', sync);
             window.removeEventListener('scroll', sync, true);
+            stageObserver?.disconnect();
         };
-    }, [open, anchorRef, gapPx, placement, autoFlip, viewportPaddingPx]);
+    }, [open, anchorRef, centerInRef, gapPx, placement, autoFlip, viewportPaddingPx]);
 
     if (!open) return null;
 

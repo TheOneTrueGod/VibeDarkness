@@ -21,6 +21,10 @@ export const STORY_CHOICE_CELL_BUTTON_RESEARCH_PADDING = 'gap-1 px-2.5 py-1.5 sm
 export const STORY_CHOICE_CELL_BUTTON_PRIMARY =
     'border-border-custom bg-surface text-white hover:border-primary hover:bg-surface-light/80';
 
+/** The option picked but not yet confirmed with Next. */
+export const STORY_CHOICE_CELL_BUTTON_SELECTED =
+    'border-primary bg-primary/20 text-white ring-2 ring-primary/60';
+
 export const STORY_CHOICE_CELL_BUTTON_SKIP =
     'border-border-custom bg-surface/30 text-zinc-300 hover:border-zinc-400 hover:bg-surface/50 hover:text-zinc-200';
 

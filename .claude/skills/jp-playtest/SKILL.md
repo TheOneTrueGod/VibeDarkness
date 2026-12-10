@@ -85,7 +85,8 @@ fails with "Target page, context or browser has been closed". See Step 0: the us
 4. Joiner: `page.goto('/lobby/{CODE}')`. The App route auto-joins (`useLobbyLifecycle`); the Join
    Mission tab ("Enter lobby code" + "Join by Code") is the manual equivalent.
 5. Both, until the playtest bridge appears: `character-select-ready`, the first enabled
-   `story-choice-*`, `story-next`.
+   `story-next` if visible, else the first enabled `story-choice-*` (post-mission choices select on
+   click and are confirmed with `story-next`).
 6. Battle: `objectives-popover-start`, then the autoplay loop below, until `victory-popover`
    (or defeat text, or the time budget runs out).
 7. Victory: `victory-popover-continue`. If the host is still in a lobby it continues there

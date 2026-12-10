@@ -1,8 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Star } from 'lucide-react';
 import type { ChoicePhrase, StoryChoiceAction, StoryChoiceOptionRow } from '../../../storylines/storyTypes';
-import ResearchNodeTooltipAnchor, {
+import {
     ResearchDescriptionText,
+    ResearchNodeStageTooltip,
 } from '../../components/ResearchNodeTooltip';
 import StoryChoiceGrid, {
     STORY_CHOICE_CELL_BUTTON_BASE,
@@ -10,6 +11,7 @@ import StoryChoiceGrid, {
     STORY_CHOICE_CELL_BUTTON_PADDING,
     STORY_CHOICE_CELL_BUTTON_PRIMARY,
     STORY_CHOICE_CELL_BUTTON_RESEARCH_PADDING,
+    STORY_CHOICE_CELL_BUTTON_SELECTED,
     STORY_CHOICE_CELL_BUTTON_SKIP,
 } from '../../components/battleUiSlots/StoryChoiceGrid';
 import { storyChoiceTestId } from '../../../../../testing/testIds';
@@ -46,7 +48,10 @@ interface PostMissionChoicePanelProps {
     amSpectator: boolean;
     waitingForPartyChoiceId: string | null;
     resolveChoiceOption: (option: StoryChoiceOptionRow) => ResolvedPostMissionChoiceOption;
-    onChoose: (
+    /** The option picked but not yet confirmed (the story's Next button confirms it). */
+    selectedOptionId: string | null;
+    /** Clicking an option selects it; it is not chosen until confirmed. */
+    onSelect: (
         choiceId: string,
         optionId: string,
         option?: StoryChoiceOptionRow,
@@ -57,6 +62,11 @@ interface PostMissionChoicePanelProps {
     researchTrees?: Record<string, string[]>;
     researchNodeLevels?: ResearchNodeLevels;
     equipment?: readonly string[];
+    /**
+     * The story scene. The hovered research reward's tooltip (else the selected one's) is held open in
+     * its top centre, clear of the choice buttons. Without it, research rewards show no tooltip.
+     */
+    tooltipStageRef?: React.RefObject<HTMLElement | null>;
 }
 
 /** Post-mission choices always offer a skip row (shared with the Skip Chapter wizard). */
@@ -70,16 +80,19 @@ export default function PostMissionChoicePanel({
     amSpectator,
     waitingForPartyChoiceId,
     resolveChoiceOption,
-    onChoose,
+    selectedOptionId,
+    onSelect,
     onSpectatorComplete,
     researchTrees,
     researchNodeLevels,
     equipment,
+    tooltipStageRef,
 }: PostMissionChoicePanelProps) {
     const gridSlots = useMemo(
         () => arrangeStoryChoiceGridSlots(options, syntheticPostMissionSkipOption()),
         [options],
     );
+    const [hoveredOptionId, setHoveredOptionId] = useState<string | null>(null);
 
     if (amSpectator) {
         return (
@@ -96,8 +109,28 @@ export default function PostMissionChoicePanel({
         );
     }
 
+    // The hovered research reward's tooltip wins; otherwise the selected one's stays up.
+    const researchNodeFor = (optionId: string | null) => {
+        const opt = optionId ? gridSlots.find((o) => o?.id === optionId) : undefined;
+        if (!opt || isStoryChoiceSkipOption(opt)) return undefined;
+        const resolved = resolveChoiceOption(opt);
+        return resolved.disabled ? undefined : resolved.researchReward;
+    };
+    const tooltipReward = researchNodeFor(hoveredOptionId) ?? researchNodeFor(selectedOptionId);
+
     return (
         <div data-classname="PostMissionChoicePanel" className="flex h-full min-h-0 w-full flex-col gap-1">
+            {tooltipReward && tooltipStageRef ? (
+                <ResearchNodeStageTooltip
+                    key={tooltipReward.rewardId}
+                    stageRef={tooltipStageRef}
+                    node={tooltipReward.node}
+                    tree={getResearchTree(tooltipReward.treeId)}
+                    researchTrees={researchTrees}
+                    researchNodeLevels={researchNodeLevels}
+                    equipment={equipment}
+                />
+            ) : null}
             {waitingForPartyChoiceId ? (
                 <p className="shrink-0 text-center text-xs text-amber-200/90 sm:text-sm">
                     Waiting for other players to choose…
@@ -123,6 +156,7 @@ export default function PostMissionChoicePanel({
                         const disabledReason = resolvedOption.disabled
                             ? (resolvedOption.disabledLabel ?? opt.disabledLabel ?? UNAVAILABLE_CHOICE_REASON)
                             : undefined;
+                        const isSelected = opt.id === selectedOptionId && !resolvedOption.disabled;
                         const buttonClass = `${STORY_CHOICE_CELL_BUTTON_BASE} ${
                             isResearchReward
                                 ? STORY_CHOICE_CELL_BUTTON_RESEARCH_PADDING
@@ -130,7 +164,9 @@ export default function PostMissionChoicePanel({
                         } ${
                             resolvedOption.disabled
                                 ? `${STORY_CHOICE_CELL_BUTTON_DISABLED} pointer-events-none`
-                                : isSkip
+                                : isSelected
+                                  ? STORY_CHOICE_CELL_BUTTON_SELECTED
+                                  : isSkip
                                   ? STORY_CHOICE_CELL_BUTTON_SKIP
                                   : STORY_CHOICE_CELL_BUTTON_PRIMARY
                         }`;
@@ -140,8 +176,9 @@ export default function PostMissionChoicePanel({
                                 type="button"
                                 data-testid={storyChoiceTestId(opt.id)}
                                 disabled={resolvedOption.disabled || !!waitingForPartyChoiceId}
+                                aria-pressed={isSelected}
                                 onClick={() =>
-                                    onChoose(
+                                    onSelect(
                                         phrase.choiceId,
                                         opt.id,
                                         isSkip ? undefined : opt,
@@ -215,22 +252,16 @@ export default function PostMissionChoicePanel({
                             );
                         }
 
-                        if (researchNode) {
-                            return (
-                                <ResearchNodeTooltipAnchor
-                                    key={opt.id}
-                                    node={researchNode}
-                                    tree={researchTree}
-                                    researchTrees={researchTrees}
-                                    researchNodeLevels={researchNodeLevels}
-                                    equipment={equipment}
-                                >
-                                    {button}
-                                </ResearchNodeTooltipAnchor>
-                            );
-                        }
-
-                        return <React.Fragment key={opt.id}>{button}</React.Fragment>;
+                        return (
+                            <div
+                                key={opt.id}
+                                className="flex h-full min-h-0 w-full min-w-0"
+                                onMouseEnter={() => setHoveredOptionId(opt.id)}
+                                onMouseLeave={() => setHoveredOptionId((id) => (id === opt.id ? null : id))}
+                            >
+                                {button}
+                            </div>
+                        );
                     })}
                 />
             </div>

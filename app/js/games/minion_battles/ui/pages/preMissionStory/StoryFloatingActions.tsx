@@ -5,7 +5,7 @@ interface StoryFloatingActionsProps {
     /** Show "Back"; false once a choice/vote has been committed (or at the first phrase). */
     canGoBack: boolean;
     onBack: () => void;
-    /** Show "Next" (dialogue steps only; choices advance by being chosen). */
+    /** Show "Next": on dialogue steps, and on post-mission choices once an option is selected (Next confirms it). */
     showNext: boolean;
     onNext: () => void;
     nextTestId?: string;

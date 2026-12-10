@@ -284,6 +284,14 @@ async function advanceToBattle(p, deadlineMs) {
             await sleep(500);
             continue;
         }
+        // Next first: post-mission choices select on click and confirm with Next.
+        const next = page.getByTestId(TestIds.storyNext);
+        if (await next.isVisible().catch(() => false) && await next.isEnabled().catch(() => false)) {
+            await next.click().catch(() => undefined);
+            storyClicks += 1;
+            await sleep(300);
+            continue;
+        }
         const choice = page.locator(`[data-testid^="${TestIds.storyChoicePrefix}"]:not([disabled])`).first();
         if (await choice.isVisible().catch(() => false)) {
             const id = await choice.getAttribute('data-testid');
@@ -291,13 +299,6 @@ async function advanceToBattle(p, deadlineMs) {
             note(`${p.label}: story choice ${id}`);
             storyClicks += 1;
             await sleep(400);
-            continue;
-        }
-        const next = page.getByTestId(TestIds.storyNext);
-        if (await next.isVisible().catch(() => false) && await next.isEnabled().catch(() => false)) {
-            await next.click().catch(() => undefined);
-            storyClicks += 1;
-            await sleep(300);
             continue;
         }
         await sleep(500);

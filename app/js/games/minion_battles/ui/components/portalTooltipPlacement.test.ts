@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     clampToViewport,
+    computeStageTooltipPosition,
     computeTooltipPosition,
     orderPlacements,
 } from './portalTooltipPlacement';
@@ -98,5 +99,21 @@ describe('clampToViewport', () => {
         );
         expect(clamped.left).toBe(VIEWPORT.width - PAD - SIZE.width);
         expect(clamped.top).toBe(PAD);
+    });
+});
+
+describe('computeStageTooltipPosition', () => {
+    const stage = { left: 100, top: 50, right: 700, bottom: 450, width: 600, height: 400 };
+
+    it('places the tooltip top-centre in the stage', () => {
+        const pos = computeStageTooltipPosition({ stage, size: SIZE, viewport: VIEWPORT, paddingPx: PAD });
+        expect(pos.left).toBe(400 - SIZE.width / 2);
+        expect(pos.top).toBe(stage.top + PAD);
+    });
+
+    it('keeps the tooltip inside the viewport when the stage is partly off screen', () => {
+        const offTop = { ...stage, top: -300, bottom: 100, height: 400 };
+        const pos = computeStageTooltipPosition({ stage: offTop, size: SIZE, viewport: VIEWPORT, paddingPx: PAD });
+        expect(pos.top).toBe(PAD);
     });
 });

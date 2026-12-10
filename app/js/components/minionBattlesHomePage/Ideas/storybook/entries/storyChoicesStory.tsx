@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import PostMissionChoicePanel, {
     type ResolvedPostMissionChoiceOption,
 } from '../../../../../games/minion_battles/ui/pages/preMissionStory/PostMissionChoicePanel';
 import type { ChoicePhrase, StoryChoiceOptionRow } from '../../../../../games/minion_battles/storylines/storyTypes';
+import StoryFloatingActions from '../../../../../games/minion_battles/ui/pages/preMissionStory/StoryFloatingActions';
 import { RESEARCH_TREES, getResearchNode } from '../../../../../researchTrees/list';
 import { isDisabledResearchNode, isDraftResearchNode, isVirtualRootNode } from '../../../../../researchTrees/types';
 import { TRAINING_TREE_ID } from '../../../../../researchTrees/trees/training';
@@ -47,12 +48,56 @@ function resolveOption(option: StoryChoiceOptionRow): ResolvedPostMissionChoiceO
     };
 }
 
+/**
+ * A stand-in story scene above the choice grid, as in the live story: research tooltips sit top-centre in it,
+ * a click selects an option, and Next (bottom of the scene) confirms it.
+ */
+function ChoiceScene({ phrase, options }: { phrase: ChoicePhrase; options: StoryChoiceOptionRow[] }) {
+    const sceneRef = useRef<HTMLDivElement>(null);
+    const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
+    const [confirmedOptionId, setConfirmedOptionId] = useState<string | null>(null);
+    return (
+        <div className="flex w-full max-w-4xl flex-col gap-2">
+            {/* Laid out like PreMissionStoryLayout's centre: the tooltip stage, then Back / Next below it. */}
+            <div className="flex h-80 flex-col rounded-lg border border-border-custom bg-gradient-to-b from-stone-900 to-black text-xs text-muted">
+                <div ref={sceneRef} className="flex min-h-0 flex-1 items-center justify-center">
+                    {confirmedOptionId ? `Confirmed: ${confirmedOptionId}` : 'Story scene'}
+                </div>
+                <div className="flex justify-center pb-4">
+                    <StoryFloatingActions
+                        canGoBack={false}
+                        onBack={() => {}}
+                        showNext={selectedOptionId != null}
+                        onNext={() => {
+                            setConfirmedOptionId(selectedOptionId);
+                            setSelectedOptionId(null);
+                        }}
+                    />
+                </div>
+            </div>
+            <div className="h-48 w-full rounded-lg border border-border-custom bg-dark-900/60 p-3">
+                <PostMissionChoicePanel
+                    phrase={phrase}
+                    options={options}
+                    amSpectator={false}
+                    waitingForPartyChoiceId={null}
+                    resolveChoiceOption={resolveOption}
+                    selectedOptionId={selectedOptionId}
+                    onSelect={(_choiceId, optionId) => setSelectedOptionId(optionId)}
+                    onSpectatorComplete={() => {}}
+                    tooltipStageRef={sceneRef}
+                />
+            </div>
+        </div>
+    );
+}
+
 /** The post-mission reward choice (`PostMissionChoicePanel`), as a campsite or training station offers research. */
 export const STORY_CHOICES_STORY: StorybookEntry = {
     id: 'story-choices',
     name: 'Story Choices',
     description:
-        'Post-mission reward buttons. A research reward shows its research title and description, and hovering it opens that research\'s tooltip. E.g. ?tree=light&count=3.',
+        'Post-mission reward buttons. A research reward shows its research title and description, and hovering it opens that research\'s tooltip, top-centre in the story scene; clicking selects and Next confirms. E.g. ?tree=light&count=3.',
     controls: [
         {
             kind: 'select',
@@ -66,18 +111,6 @@ export const STORY_CHOICES_STORY: StorybookEntry = {
     render: (values) => {
         const options = [...researchRows(controlString(values, 'tree'), controlNumber(values, 'count')), PLAIN_OPTION];
         const phrase: ChoicePhrase = { type: 'choice', choiceId: CHOICE_ID, options };
-        return (
-            <div className="h-72 w-full max-w-4xl rounded-lg border border-border-custom bg-dark-900/60 p-3">
-                <PostMissionChoicePanel
-                    phrase={phrase}
-                    options={options}
-                    amSpectator={false}
-                    waitingForPartyChoiceId={null}
-                    resolveChoiceOption={resolveOption}
-                    onChoose={() => {}}
-                    onSpectatorComplete={() => {}}
-                />
-            </div>
-        );
+        return <ChoiceScene phrase={phrase} options={options} />;
     },
 };

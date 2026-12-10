@@ -273,3 +273,27 @@ export default function ResearchNodeTooltipAnchor({
         </div>
     );
 }
+
+/**
+ * A node's research tooltip held open top-centre in a stage element (e.g. the story scene above a
+ * choice grid) rather than beside an anchor. The caller decides when it shows; since it is not tied to
+ * pointer hover, the pointer can move onto it to reach its nested keyword tooltips.
+ */
+export function ResearchNodeStageTooltip({
+    stageRef,
+    ...options
+}: ResearchNodeTooltipOptions & { stageRef: React.RefObject<HTMLElement | null> }) {
+    const { hasContent, content } = useResearchNodeTooltipContent(options);
+    return (
+        <AnchoredPortalTooltip
+            anchorRef={stageRef}
+            centerInRef={stageRef}
+            open={hasContent}
+            interactive
+            bare
+            className={RESEARCH_NODE_TOOLTIP_CLASS}
+        >
+            {content}
+        </AnchoredPortalTooltip>
+    );
+}

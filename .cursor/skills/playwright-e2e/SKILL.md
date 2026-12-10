@@ -51,7 +51,7 @@ Canonical ids: **`app/js/testing/testIds.ts`** (mirror for Node scripts: `script
 | `characters-create` / `character-card-{id}` | Characters panel |
 | `character-editor-tab-mission-map` / `mission-map-node-{missionId}` / `mission-host` | Host mission |
 | `character-select-ready` | Lobby Ready |
-| `story-next` / `story-choice-{optionId}` | Pre-mission story |
+| `story-next` / `story-choice-{optionId}` | Story (a post-mission choice selects on click; `story-next` confirms it) |
 | `battle-wait` / `lobby-leave` | Battle Wait + Leave |
 | `app-logout` | Campaign chrome Log out |
 | `music-player` / `music-player-play-pause` / `music-player-skip` / `music-player-readout` / `music-player-volume` / `music-player-mute` | Title-bar music transport |

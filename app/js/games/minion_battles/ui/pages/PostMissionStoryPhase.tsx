@@ -36,6 +36,7 @@ import type { ResearchNodeDef } from '../../../../researchTrees/types';
 import PreMissionStoryLayout from './preMissionStory/PreMissionStoryLayout';
 import PostMissionChoicePanel from './preMissionStory/PostMissionChoicePanel';
 import StoryFloatingActions from './preMissionStory/StoryFloatingActions';
+import { TestIds } from '../../../../testing/testIds';
 import {
     INITIAL_STORY_NAV,
     advanceStoryNav,
@@ -117,6 +118,14 @@ interface ResolvedChoiceOption {
     disabled: boolean;
 }
 
+/** A choice option the player has clicked but not yet confirmed with Next. */
+interface SelectedStoryChoice {
+    choiceId: string;
+    optionId: string;
+    option?: { action?: StoryChoiceAction; itemId?: string };
+    resolvedOption?: ResolvedChoiceOption;
+}
+
 function resolveResearchReward(treeId: string, nodeId: string): ResolvedChoiceResearchReward | null {
     const node = getResearchNode(treeId, nodeId);
     if (!node) return null;
@@ -191,10 +200,13 @@ export default function PostMissionStoryPhase({
     const phraseIndex = nav.index;
     const [bgOpacity, setBgOpacity] = useState(1);
     const prevPhraseBackgroundRef = useRef<string | undefined>(undefined);
+    /** The story scene; research reward tooltips sit top-centre in it. */
+    const sceneRef = useRef<HTMLDivElement>(null);
     /** After a reward choice, hide the VN UI so the victory modal does not sit over changing/disabled options. */
     const [phantomPostChoiceStep, setPhantomPostChoiceStep] = useState(false);
     /** Waiting for party choices when alsoGrantToOthers is in play. */
     const [waitingForPartyChoiceId, setWaitingForPartyChoiceId] = useState<string | null>(null);
+    const [selectedChoice, setSelectedChoice] = useState<SelectedStoryChoice | null>(null);
     const hasCompletedRef = useRef(false);
     const pendingPartyChoiceOptionsRef = useRef<ChoicePhrase['options'] | null>(null);
     /** When post-mission story has multiple choice phrases, collect grants before final `onComplete`. */
@@ -230,6 +242,8 @@ export default function PostMissionStoryPhase({
 
     const phrases: PostMissionPhrase[] = postMissionStory.phrases;
     const currentPhrase = phrases[phraseIndex];
+    // A selection belongs to the phrase it was made on (Back / advancing drops it).
+    useEffect(() => setSelectedChoice(null), [currentPhrase]);
     const phraseBackground = storyPhraseBackground(currentPhrase, storyBackgroundSeed(lobbyId, missionId));
     const phraseBackgroundUrl = phraseBackground?.url;
     const isEnd = phraseIndex >= phrases.length;
@@ -644,6 +658,31 @@ export default function PostMissionStoryPhase({
         ],
     );
 
+    const selectChoice = useCallback(
+        (
+            choiceId: string,
+            optionId: string,
+            option?: { action?: StoryChoiceAction; itemId?: string },
+            resolvedOption?: ResolvedChoiceOption,
+        ) => {
+            if (resolvedOption?.disabled || waitingForPartyChoiceId) return;
+            setSelectedChoice({ choiceId, optionId, option, resolvedOption });
+        },
+        [waitingForPartyChoiceId],
+    );
+
+    /** Next on a choice phrase: commit the selected option. */
+    const confirmSelectedChoice = useCallback(() => {
+        if (!selectedChoice) return;
+        setSelectedChoice(null);
+        void handleChoice(
+            selectedChoice.choiceId,
+            selectedChoice.optionId,
+            selectedChoice.option,
+            selectedChoice.resolvedOption,
+        );
+    }, [selectedChoice, handleChoice]);
+
     useEffect(() => {
         if (!waitingForPartyChoiceId) return;
         const eligible = eligibleStoryRewardPlayerIds(characterSelections);
@@ -692,11 +731,13 @@ export default function PostMissionStoryPhase({
             amSpectator={amSpectator}
             waitingForPartyChoiceId={waitingForPartyChoiceId}
             resolveChoiceOption={resolveChoiceOption}
-            onChoose={handleChoice}
+            selectedOptionId={selectedChoice?.optionId ?? null}
+            onSelect={selectChoice}
             onSpectatorComplete={() => onComplete({})}
             researchTrees={myResearchTrees}
             researchNodeLevels={myResearchNodeLevels}
             equipment={myEquipment}
+            tooltipStageRef={sceneRef}
         />
     ) : null;
 
@@ -708,6 +749,7 @@ export default function PostMissionStoryPhase({
             headerSlot={headerSlot}
             sidebarSlot={sidebarSlot}
             centerOverlay={centerOverlay}
+            tooltipStageRef={sceneRef}
             leftColumn={
                 <ColumnSlotPlayerStatuses
                     players={players}
@@ -731,8 +773,9 @@ export default function PostMissionStoryPhase({
                 <StoryFloatingActions
                     canGoBack={canRetreatStoryNav(nav) && waitingForPartyChoiceId == null}
                     onBack={goBack}
-                    showNext={dialoguePhrase != null}
-                    onNext={advancePhrase}
+                    showNext={dialoguePhrase != null || (choicePhrase != null && selectedChoice != null)}
+                    onNext={dialoguePhrase ? advancePhrase : confirmSelectedChoice}
+                    nextTestId={TestIds.storyNext}
                 />
             }
         >

@@ -144,3 +144,27 @@ export function computeTooltipPosition(args: {
     const fallback = positionForPlacement(preferredPlacement, anchor, size, gapPx);
     return clampToViewport(fallback, size, viewport, paddingPx);
 }
+
+/**
+ * Place the tooltip top-centre in a stage rect (e.g. the story scene above a choice grid) instead of
+ * beside its anchor: centred horizontally, inset from the stage's top by `paddingPx`, then kept inside
+ * the viewport. Reported placement is 'top' (the stage sits above the anchor).
+ */
+export function computeStageTooltipPosition(args: {
+    stage: RectLike;
+    size: TooltipSize;
+    viewport: ViewportSize;
+    paddingPx: number;
+}): TooltipPosition {
+    const { stage, size, viewport, paddingPx } = args;
+    return clampToViewport(
+        {
+            left: stage.left + stage.width / 2 - size.width / 2,
+            top: stage.top + paddingPx,
+            placement: 'top',
+        },
+        size,
+        viewport,
+        paddingPx,
+    );
+}
