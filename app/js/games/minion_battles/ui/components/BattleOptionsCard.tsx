@@ -8,10 +8,13 @@ import { Settings } from 'lucide-react';
 import {
     isPauseForFinalMoveEnabled,
     isSequentialTargetingEnabled,
+    isTurnPromptEnabled,
     setPauseForFinalMoveEnabled,
     setSequentialTargetingEnabled,
+    setTurnPromptEnabled,
     subscribePauseForFinalMoveEnabled,
     subscribeSequentialTargetingEnabled,
+    subscribeTurnPromptEnabled,
 } from '../../featureFlags';
 
 /** Fly-up animation length (ms). */
@@ -49,6 +52,7 @@ function OptionRow({ label, description, checked, disabled = false, onChange }: 
 export function BattleOptionsList() {
     const playahead = useSyncExternalStore(subscribeSequentialTargetingEnabled, isSequentialTargetingEnabled);
     const finalMove = useSyncExternalStore(subscribePauseForFinalMoveEnabled, isPauseForFinalMoveEnabled);
+    const turnPrompt = useSyncExternalStore(subscribeTurnPromptEnabled, isTurnPromptEnabled);
     return (
         <div className="flex flex-col gap-3">
             <OptionRow
@@ -67,6 +71,12 @@ export function BattleOptionsList() {
                 checked={playahead && finalMove}
                 disabled={!playahead}
                 onChange={setPauseForFinalMoveEnabled}
+            />
+            <OptionRow
+                label="Turn prompt"
+                description="On your turn the plaque glows; if you stay idle, your cards ripple and then the screen edges glow."
+                checked={turnPrompt}
+                onChange={setTurnPromptEnabled}
             />
         </div>
     );

@@ -11,6 +11,9 @@
  * cast's active frames (the Combo window frame when there is one) so the player can queue a move.
  * See `game/interaction/finalMovePause.ts`.
  *
+ * **Turn prompt** (Options card; on by default): while it is this player's turn, the plaque glows, and if they
+ * stay idle the cards ripple and then the screen edges glow. See `ui/components/turnPrompt/turnPromptStyles.tsx`.
+ *
  * **Auto-pass final move** (Debug Toggles): answers that pause at once, as if Move was pressed.
  */
 
@@ -19,6 +22,7 @@ import { createStoredToggle } from './storedToggle';
 const sequentialTargeting = createStoredToggle('vibedarkness.debug.disableSequentialTargeting', true);
 const pauseForFinalMove = createStoredToggle('vibedarkness.options.pauseForFinalMove', false);
 const autoPassFinalMove = createStoredToggle('vibedarkness.debug.autoPassFinalMove', false);
+const turnPrompt = createStoredToggle('vibedarkness.options.turnPrompt', true);
 
 /** True when this player uses ITS playahead (default). False: all targets are picked up front. */
 export function isSequentialTargetingEnabled(): boolean {
@@ -38,6 +42,13 @@ export const subscribePauseForFinalMoveEnabled = pauseForFinalMove.subscribe;
 export function isPauseForFinalMoveActive(): boolean {
     return sequentialTargeting.get() && pauseForFinalMove.get();
 }
+
+/** True when the idle "your turn" prompt is shown (default). */
+export function isTurnPromptEnabled(): boolean {
+    return turnPrompt.get();
+}
+export const setTurnPromptEnabled = turnPrompt.set;
+export const subscribeTurnPromptEnabled = turnPrompt.subscribe;
 
 /** Debug: answer the final-move pause at once (as if Move was pressed). */
 export function isAutoPassFinalMoveEnabled(): boolean {

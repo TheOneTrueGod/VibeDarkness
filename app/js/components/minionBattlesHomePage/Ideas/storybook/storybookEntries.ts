@@ -5,6 +5,7 @@ import { GARDEN_HEART_STORY } from './entries/gardenHeartStory';
 import { TERRAIN_STORY } from './entries/terrainStory';
 import { EFFECTS_STORY } from './entries/effectsStory';
 import { TURN_PLAQUE_STORY } from './entries/turnPlaqueStory';
+import { TURN_PROMPTS_STORY } from './entries/turnPromptsStory';
 import { BUFFS_STORY } from './entries/buffsStory';
 import { OBJECTIVES_STORY } from './entries/objectivesStory';
 import { GRAVITY_CIRCLES_STORY } from './entries/gravityCirclesStory';
@@ -40,7 +41,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'battle-ui',
         label: 'Battle UI Components',
-        entries: [TURN_PLAQUE_STORY, ABILITY_CARDS_STORY, ABILITY_TIMELINE_STORY, RESOURCES_STORY, BUFFS_STORY, OBJECTIVES_STORY, BATTLE_TIMELINE_STORY, COMBAT_LOG_STORY, TERRAIN_DETAILS_STORY],
+        entries: [TURN_PLAQUE_STORY, TURN_PROMPTS_STORY, ABILITY_CARDS_STORY, ABILITY_TIMELINE_STORY, RESOURCES_STORY, BUFFS_STORY, OBJECTIVES_STORY, BATTLE_TIMELINE_STORY, COMBAT_LOG_STORY, TERRAIN_DETAILS_STORY],
     },
     {
         id: 'menu-ui',

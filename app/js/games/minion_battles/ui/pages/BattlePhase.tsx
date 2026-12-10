@@ -5,7 +5,7 @@
  * round tracking, targeting flow, order submission, and server sync.
  */
 
-import React, { useRef, useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useRef, useState, useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { PlayerState, GameSidebarInfo } from '../../../../types';
 import type { MinionBattlesApi } from '../../api/minionBattlesApi';
 import type { BattleSession } from '../../game/BattleSession';
@@ -73,6 +73,15 @@ import type { VictorySnapshot } from '../../storylines/victoryHealthConversion';
 import { useHudEffectCanvasBridge } from './battlePhase/useHudEffectCanvasBridge';
 import { useBattleTutorial } from './battlePhase/useBattleTutorial';
 import TutorialOverlay from '../components/tutorial/TutorialOverlay';
+import {
+    BATTLE_TURN_PROMPT_LADDER,
+    TurnPromptPlaqueFrame,
+    TurnPromptScreenLayer,
+    turnPromptLayersAt,
+    turnPromptThresholds,
+} from '../components/turnPrompt/turnPromptStyles';
+import { useAttentionStage, useTabTitleNudge } from '../attention/usePlayerAttention';
+import { isTurnPromptEnabled, subscribeTurnPromptEnabled } from '../../featureFlags';
 import { useCurrentUser } from '../../../../user/useCurrentUser';
 import {
     createEmptyTargetingState,
@@ -109,6 +118,11 @@ interface BattlePhaseProps {
 }
 
 /** Fly-to fallback for the objectives popover when the sidebar panel is not mounted (sidebar hidden). */
+/** Quiet times of the turn prompt's steps (stable, so the attention hook does not re-arm). */
+const BATTLE_TURN_PROMPT_THRESHOLDS = turnPromptThresholds(BATTLE_TURN_PROMPT_LADDER);
+/** Alternates with the page title while it is the player's turn and the tab is hidden or unfocused. */
+const TURN_PROMPT_TAB_TITLE = '▶ Your turn!';
+
 function getCanvasTopRightRect(el: HTMLElement | null) {
     if (!el) return null;
     const r = el.getBoundingClientRect();
@@ -520,6 +534,21 @@ export default function BattlePhase({
         itsCommitInFlight,
         orderSubmitFailed,
     });
+    // Idle turn prompt (Options card "Turn prompt"): armed while the local player can pick a card (no preview
+    // running, nothing submitted). Each new pause (a new game time) restarts the quiet count.
+    const turnPromptOn = useSyncExternalStore(subscribeTurnPromptEnabled, isTurnPromptEnabled);
+    const turnPromptArmed =
+        turnPromptOn
+        && turnIndicatorState.state === 'your_turn'
+        && canUseOrderUi
+        && interactiveTargetingState === 'inactive'
+        && !awaitingServerAfterSubmit;
+    const turnPromptAttention = useAttentionStage(turnPromptArmed, BATTLE_TURN_PROMPT_THRESHOLDS, {
+        armKey: engine?.gameTime,
+    });
+    const turnPromptLayers = turnPromptLayersAt(BATTLE_TURN_PROMPT_LADDER, turnPromptAttention.stage);
+    useTabTitleNudge(turnPromptArmed && turnPromptAttention.away, TURN_PROMPT_TAB_TITLE);
+
     usePlaytestBridge({
         sessionRef,
         missionId,
@@ -531,57 +560,59 @@ export default function BattlePhase({
     });
 
     const renderTurnIndicator = (sideControls: TurnIndicatorSideControls) => (
-        <TurnIndicator
-            state={turnIndicatorState.state}
-            allyName={turnIndicatorState.allyName}
-            freezePresentation={rewindOverlay != null}
-            sideControls={sideControls}
-            noticeSlot={
-                <>
-                    <BattleNoticeSlot notices={battleNotices} actions={sideControls.noticeActions} />
-                    <ComboMeter getEngine={getBattleEngine} endCombo={sideControls.endComboAction} />
-                    <ReactionClaimControls
-                        getEngine={getBattleEngine}
-                        netRef={netRef}
-                        playerId={playerId}
-                        getPlayerName={getPlayerName}
-                    />
-                </>
-            }
-            hostCatchupPopover={
-                showHostCatchupPopover
-                    ? {
-                          hostTick: hostCatchupHostTick,
-                          targetTick: hostCatchupTargetTick,
-                          stuckHeartbeats: hostCatchupStuckHeartbeats,
-                          onForceResync: handleForceResync,
-                      }
-                    : null
-            }
-            orderPipeline={orderPipeline}
-            awaitingServerAfterSubmit={awaitingServerAfterSubmit}
-            itsControls={
-                interactiveTargetingState !== 'inactive' || rewindOverlay != null
-                    ? (
-                        <ITSTimelineControls
-                            state={
-                                interactiveTargetingState === 'inactive'
-                                    ? 'paused'
-                                    : interactiveTargetingState
-                            }
-                            sessionRef={sessionRef}
-                            getItsPlayaheadTicks={getItsPlayaheadTicks}
-                            setOrderSubmitFailed={setOrderSubmitFailed}
-                            autoCommitItsAttemptedRef={autoCommitItsAttemptedRef}
-                            rewindToken={rewindOverlay?.token ?? null}
-                            rewindSeed={rewindSeed}
-                            rewindDurationMs={rewindOverlay?.fadeMs}
-                            pauseLabel={sideControls.pauseLabel}
+        <TurnPromptPlaqueFrame layers={turnPromptLayers}>
+            <TurnIndicator
+                state={turnIndicatorState.state}
+                allyName={turnIndicatorState.allyName}
+                freezePresentation={rewindOverlay != null}
+                sideControls={sideControls}
+                noticeSlot={
+                    <>
+                        <BattleNoticeSlot notices={battleNotices} actions={sideControls.noticeActions} />
+                        <ComboMeter getEngine={getBattleEngine} endCombo={sideControls.endComboAction} />
+                        <ReactionClaimControls
+                            getEngine={getBattleEngine}
+                            netRef={netRef}
+                            playerId={playerId}
+                            getPlayerName={getPlayerName}
                         />
-                    )
-                    : null
-            }
-        />
+                    </>
+                }
+                hostCatchupPopover={
+                    showHostCatchupPopover
+                        ? {
+                              hostTick: hostCatchupHostTick,
+                              targetTick: hostCatchupTargetTick,
+                              stuckHeartbeats: hostCatchupStuckHeartbeats,
+                              onForceResync: handleForceResync,
+                          }
+                        : null
+                }
+                orderPipeline={orderPipeline}
+                awaitingServerAfterSubmit={awaitingServerAfterSubmit}
+                itsControls={
+                    interactiveTargetingState !== 'inactive' || rewindOverlay != null
+                        ? (
+                            <ITSTimelineControls
+                                state={
+                                    interactiveTargetingState === 'inactive'
+                                        ? 'paused'
+                                        : interactiveTargetingState
+                                }
+                                sessionRef={sessionRef}
+                                getItsPlayaheadTicks={getItsPlayaheadTicks}
+                                setOrderSubmitFailed={setOrderSubmitFailed}
+                                autoCommitItsAttemptedRef={autoCommitItsAttemptedRef}
+                                rewindToken={rewindOverlay?.token ?? null}
+                                rewindSeed={rewindSeed}
+                                rewindDurationMs={rewindOverlay?.fadeMs}
+                                pauseLabel={sideControls.pauseLabel}
+                            />
+                        )
+                        : null
+                }
+            />
+        </TurnPromptPlaqueFrame>
     );
 
     const abilityBarSlots = useBattleAbilityBarSlots({
@@ -602,6 +633,7 @@ export default function BattlePhase({
         handleSetAbilityMode,
         setHoveredAbility,
         renderTurnIndicator,
+        turnPromptLayers,
     });
 
     if (!isHost && !hasReceivedInitialHeartbeat) {
@@ -706,6 +738,7 @@ export default function BattlePhase({
                                 onCanvasRightClick={handleCanvasRightClick}
                                 onCanvasMouseMove={handleCanvasMouseMove}
                             />
+                            <TurnPromptScreenLayer layers={turnPromptLayers} className="z-10" />
                             <ObjectiveMarkerOverlay
                                 engine={engine}
                                 camera={camera}

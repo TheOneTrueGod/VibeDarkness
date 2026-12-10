@@ -25,6 +25,7 @@ import RowSlotAbilities from '../../components/battleUiSlots/RowSlotAbilities';
 import type { HudEffectCanvasHandle } from '../../components/HudEffectCanvas';
 import type { TurnIndicatorEndComboAction, TurnIndicatorPassAction, TurnIndicatorSideControls } from '../../components/TurnIndicator';
 import type { BattleNoticeActions } from '../../components/battleNotices';
+import type { TurnPromptLayers } from '../../components/turnPrompt/turnPromptStyles';
 
 interface BattleAbilityBarProps {
     sessionRef: RefObject<BattleSession | null>;
@@ -50,6 +51,8 @@ interface BattleAbilityBarProps {
      * ability row. Receives the plaque's round pill and Pass action (which mirrors the Wait button).
      */
     renderTurnIndicator?: (sideControls: TurnIndicatorSideControls) => React.ReactNode;
+    /** The idle turn prompt's per-card layer (Card Ripple), passed to the hand. */
+    turnPromptLayers?: Pick<TurnPromptLayers, 'cardClassName' | 'cardStyle'>;
 }
 
 interface BattleAbilityBarSlots {
@@ -76,6 +79,7 @@ export function useBattleAbilityBarSlots({
     handleSetAbilityMode,
     setHoveredAbility,
     renderTurnIndicator,
+    turnPromptLayers,
 }: BattleAbilityBarProps): BattleAbilityBarSlots {
     const autoEndTurn = useAutoEndTurn();
 
@@ -265,6 +269,8 @@ export function useBattleAbilityBarSlots({
                 currentCastAbilityId={currentCastAbilityId}
                 isReactionPause={isReactionPause}
                 comboPauseChainIds={atComboPause && pausedAbility ? comboChainAfter(pausedAbility) : null}
+                atFinalMovePause={atFinalMove}
+                turnPromptLayers={turnPromptLayers}
             />
         ),
     };

@@ -15,6 +15,8 @@ import type { AbilityStatic } from '../../../abilities/Ability';
 import type { Unit, UnitAbilityRuntimeState } from '../../../game/units/Unit';
 import { getAbilityDisabledReason, getDisabledReasonDisplay } from '../abilityDisabledReason';
 import AbilitySlot from '../AbilitySlot';
+import MovePauseCardsOverlay from './MovePauseCardsOverlay';
+import type { TurnPromptLayers } from '../turnPrompt/turnPromptStyles';
 import { battleAbilityCardTestId } from '../../../../../testing/testIds';
 import AbilityTooltip from '../AbilityTooltip';
 import { getAbilityUseConfig, type RecoveryChargeType } from '../../../abilities/abilityUses';
@@ -132,6 +134,13 @@ interface RowSlotAbilitiesProps {
      * paused cast). Each usable card then shows whether it continues the combo or finishes it.
      */
     comboPauseChainIds?: readonly string[] | null;
+    /**
+     * True at the ITS final-move pause: the cards are locked, and a prompt over them says to pick a movement
+     * target and end the turn (`MovePauseCardsOverlay`).
+     */
+    atFinalMovePause?: boolean;
+    /** The idle turn prompt's per-card layer (e.g. Card Ripple), from `BATTLE_TURN_PROMPT_LADDER`. */
+    turnPromptLayers?: Pick<TurnPromptLayers, 'cardClassName' | 'cardStyle'>;
 }
 
 export default function RowSlotAbilities({
@@ -150,6 +159,8 @@ export default function RowSlotAbilities({
     onSetAbilityMode,
     onHoverAbility,
     turnIndicator,
+    atFinalMovePause = false,
+    turnPromptLayers,
     itsPreviewPhase = 'inactive',
     canSwapToAbility,
     rewindContext = null,
@@ -490,7 +501,8 @@ export default function RowSlotAbilities({
         return (
             <div
                 key={card.abilityId}
-                className={isReactionPause ? 'relative' : undefined}
+                className={[isReactionPause ? 'relative' : '', turnPromptLayers?.cardClassName ?? ''].join(' ').trim() || undefined}
+                style={turnPromptLayers?.cardStyle?.(index)}
                 ref={(el) => {
                     cardRefs.current[card.abilityId] = el;
                     // DOM anchor for screen overlays that point at this card (tutorials).
@@ -632,6 +644,7 @@ export default function RowSlotAbilities({
                     {hasSecondAbilityRow &&
                         secondRowCards.map((card, i) => renderHandCard(card, firstRowCount + i))}
                 </div>
+                <MovePauseCardsOverlay visible={atFinalMovePause} />
             </div>
 
             {isMobile && mobileDescAbility && (
