@@ -196,9 +196,9 @@ export const WordCommandAbility = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Target a Lanternite Nest to bind Lanternites until you have {${WORD_COMMAND_PET_COUNT}}`,
-            `They follow behind you and strike enemies {${LANTERNITE_STRIKE_ATTACKS_PER_ROUND}} times each round, once each quarter`,
-            `Each new Lanternite gains a {${WORD_COMMAND_SHIELD_HP}} health Shield of Light`,
+            `Bind Lanternites from a nest, up to {${WORD_COMMAND_PET_COUNT}}`,
+            `They strike {${LANTERNITE_STRIKE_ATTACKS_PER_ROUND}} times a round`,
+            `Each gains a {${WORD_COMMAND_SHIELD_HP}} shield`,
         ];
     },
 });

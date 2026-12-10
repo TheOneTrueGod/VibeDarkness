@@ -97,9 +97,7 @@ export const SwiftDashAbility_1702 = defineAbility({
 
     getTooltipText(_gameState?: unknown): string[] {
         return [
-            'Avoid attacks while {Dodging} towards a point',
-            'Enemies beside you are swept along in your direction',
-            'Blows away harmful ground and air effects ahead of and beside you',
+            '{Dodge} toward a point and sweep enemies beside you along. {Gust}',
         ];
     },
 

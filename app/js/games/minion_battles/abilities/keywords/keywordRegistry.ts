@@ -8,6 +8,7 @@ import { packKeyword } from './packKeyword';
 import { pierceKeyword } from './pierceKeyword';
 import { CONDUCTIVE_MARK_DEF } from '../../buffs/marks/conductiveMark';
 import { GUARD_SHIELD_FLOOR, GUARD_SHIELD_MAX_HITS } from '../../card_defs/07_command_core/0712_Guard/guardConstants';
+import { BLOOD_PACT_HP_COST } from '../../card_defs/03_blood_mage/0305_BloodPact/0305Constants';
 import type { AbilityKeywordUse, KeywordDef, KeywordId, KeywordResolve } from './keywordTypes';
 import { listCharacterKeywords } from '../../research/characterKeywords';
 
@@ -271,6 +272,41 @@ registerGlossaryTerm({
     title: 'Stun',
     matches: ['stun', 'stuns', 'stunned'],
     description: 'Cannot move or act for that many seconds.',
+});
+
+/** `{Stagger}` / `{Stagger 0.5}`: weak stun (`crowdControl/tryApplyStagger.ts`). The trailing number is stripped before matching. */
+registerGlossaryTerm({
+    title: 'Stagger',
+    matches: ['stagger', 'staggers', 'staggered'],
+    description: 'Cannot move or act for that many seconds, and armour absorbs it without spending a charge.',
+});
+
+/** `{Gust}`: clears harmful ground and air effects (`ClearHostileTerrain`). */
+registerGlossaryTerm({
+    title: 'Gust',
+    matches: ['gust'],
+    description: 'Destroys harmful ground and air effects in the area.',
+});
+
+/** `{Blood Shield}`: Blood Mend's fading shield. */
+registerGlossaryTerm({
+    title: 'Blood Shield',
+    matches: ['blood shield'],
+    description: 'Fades over time, and half of the shield lost this way is healed.',
+});
+
+/** `{Floor at 1}`: Blood Mend's HP-cost gate. The trailing number is stripped, so the match is `floor at`. */
+registerGlossaryTerm({
+    title: 'Floor at 1',
+    matches: ['floor at'],
+    description: 'This HP cost cannot drop you below 1 HP.',
+});
+
+/** `{Pact}`: Blood Pact's redirect. The HP drain number is this card's cost. */
+registerGlossaryTerm({
+    title: 'Pact',
+    matches: ['pact'],
+    description: `Shields soak half of the life taken through the link. The link costs {${BLOOD_PACT_HP_COST}} HP, lost evenly over its duration.`,
 });
 
 /** Character keywords (`research/characterKeywords.ts`, e.g. `{Lanternite Affinity}`) get a reminder card. */

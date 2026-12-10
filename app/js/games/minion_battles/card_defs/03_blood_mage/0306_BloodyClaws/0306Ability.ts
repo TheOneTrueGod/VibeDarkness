@@ -96,9 +96,7 @@ const BLOODY_CLAWS_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org
 </svg>`;
 
 const TOOLTIP_LINES = [
-    `Swipe left, swipe right, then rake both claws in an X for {{DAMAGE}} x ${BLOODY_CLAWS_HITBOX_COUNT} damage.`,
-    `Each claw hits up to {${BLOODY_CLAWS_TARGETS_PER_CLAW}} enemies and adds {${BLOODY_CLAWS_BLEED_STACKS}} {bleeding} stack.`,
-    `Costs {${BLOODY_CLAWS_HP_COST}} HP to cast.`,
+    `Deal {{DAMAGE}} x ${BLOODY_CLAWS_HITBOX_COUNT} damage. Each claw hits up to {${BLOODY_CLAWS_TARGETS_PER_CLAW}} enemies and {Bleed ${BLOODY_CLAWS_BLEED_STACKS}}`,
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

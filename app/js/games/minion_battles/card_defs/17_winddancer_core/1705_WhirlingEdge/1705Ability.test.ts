@@ -128,7 +128,7 @@ describe('Whirling Edge (1705)', () => {
         player.pendingComboCount = WHIRLING_EDGE_SECOND_THROW_COMBO_ABOVE;
         expect(selectLabels(player)).toEqual([WHIRLING_EDGE_THROW_LABEL]);
         const shallowTip = WhirlingEdgeAbility_1705.getTooltipText!({ getLocalPlayerUnit: () => player }).join(' ');
-        expect(shallowTip).not.toContain('rotation blades');
+        expect(shallowTip).not.toContain('blades');
 
         throwDisc(eng, player);
         const seen = new Set<string>();
@@ -160,7 +160,7 @@ describe('Whirling Edge (1705)', () => {
         player.abilityModifiers = { [ID]: { repeatCountFlat: WHIRLING_EDGE_EXTRA_THROWS } };
         player.pendingComboCount = WHIRLING_EDGE_SECOND_THROW_COMBO_ABOVE + 1;
         const deepTip = WhirlingEdgeAbility_1705.getTooltipText!({ getLocalPlayerUnit: () => player }).join(' ');
-        expect(deepTip).toContain(`Throw {${1 + WHIRLING_EDGE_EXTRA_THROWS}} rotation blades`);
+        expect(deepTip).toContain(`Throw {${1 + WHIRLING_EDGE_EXTRA_THROWS}} blades`);
         const timings = WhirlingEdgeAbility_1705.getAbilityTimings!(player);
         const selects = timings.filter((t) => t.targetDef?.kind === 'select');
         expect(selects.map((t) => t.targetDef && 'label' in t.targetDef ? t.targetDef.label : '')).toEqual([

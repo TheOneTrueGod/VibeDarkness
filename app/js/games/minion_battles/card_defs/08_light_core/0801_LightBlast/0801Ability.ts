@@ -58,9 +58,7 @@ export { LIGHT_BLAST_BRIGHT_MAGNITUDE } from './0801Constants';
 export const LIGHT_BLAST_LIGHT_COST = 1;
 
 const TOOLTIP_LINES = [
-    'Create a sudden blast of light, dealing {{DAMAGE}} damage to up to {{MAX_TARGETS}} enemies.',
-    'Heals allies in the blast for {{HEAL}}.',
-    `{Bright ${LIGHT_BLAST_BRIGHT_MAGNITUDE}}`,
+    `Deal {{DAMAGE}} damage to up to {{MAX_TARGETS}} enemies, heal allies for {{HEAL}}, and {Bright ${LIGHT_BLAST_BRIGHT_MAGNITUDE}}`,
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

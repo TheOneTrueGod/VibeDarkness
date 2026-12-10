@@ -77,9 +77,7 @@ export const validateRepairPostPlacement = droppedWeaponCostValidator(
 );
 
 const TOOLTIP_LINES = [
-    'Create a repair post within {{RANGE}} tiles that heals nearby allies for {{HEAL}}, {{PULSES}} times',
-    'It heals once each quarter round.',
-    'Needs {{WEAPONS}} of your dropped weapons within {{RANGE}} tiles, and destroys them.',
+    'A repair post within {{RANGE}} tiles heals nearby allies for {{HEAL}}, {{PULSES}} times, once each quarter round. It consumes {{WEAPONS}} dropped weapons within {{RANGE}} tiles',
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

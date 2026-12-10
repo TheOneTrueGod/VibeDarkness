@@ -109,8 +109,7 @@ export const FlingThornCommandAbility_0714 = defineAbility({
         const owner = getLocalPlayerUnitFromGameState(gameState);
         const count = getRepeatCount(FLING_THORN_COUNT, getCasterAbilityModifier(owner, FLING_THORN_ABILITY_ID));
         return [
-            `Your spirit flings {${count}} thorns dealing {${FLING_THORN_DAMAGE}} damage`,
-            `{Pierce ${FLING_THORN_PIERCE}}`,
+            `Your spirit flings {${count}} thorns for {${FLING_THORN_DAMAGE}} and {Pierce ${FLING_THORN_PIERCE}}`,
         ];
     },
 

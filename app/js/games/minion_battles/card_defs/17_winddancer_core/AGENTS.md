@@ -1,6 +1,8 @@
 # Winddancer core (ability group 17)
 
-Winddancer is the wind core. Its cards fire curved wind blades, cut with large wind-blade swings, and nudge enemies around. Swift Dash is the card that keeps the **Swift** keyword. **Built:** `AbilityGroupId.Winddancer = 17`; five cards, registered in `abilities/AbilityRegistry.ts` and `card_defs/index.ts`; research tree `researchTrees/trees/winddancer.ts` (`winddancer_core`); core item `025`. Design, spine table and mechanics: `WinddancerCore.md` in this folder.
+Winddancer is the wind core. Its cards fire curved wind blades, cut with large wind-blade swings, and nudge enemies around.
+
+**Rules voice:** Imperative, verb first. "You" is flavour only. A nudge is not `{Knockback}`; Gale Spin is the knockback. The shared clear-effects rule is `{Gust}`. Swift Dash is the card that keeps the **Swift** keyword. **Built:** `AbilityGroupId.Winddancer = 17`; five cards, registered in `abilities/AbilityRegistry.ts` and `card_defs/index.ts`; research tree `researchTrees/trees/winddancer.ts` (`winddancer_core`); core item `025`. Design, spine table and mechanics: `WinddancerCore.md` in this folder.
 
 **Light and heavy attacks.** Wind Blade and Wind Slash are light attacks: they combo into each other, with a short startup and a long cooldown when the combo is not taken. Each opens with the Wind Slide, then the caster is stopped from the end of the slide until the combo plane. Whirling Edge and Gale Spin are heavy attacks: a longer windup under a spell circle, and the caster is stopped or at the heavy movement penalty through the cast. Whirling Edge is heavy through the windup and stopped from the throw until the combo plane. Gale Spin stays heavy through the windup and the spin.
 

@@ -187,10 +187,9 @@ export const BloodMendAbility_0301 = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Grant an ally a {${SHIELD_HP}} blood shield.`,
+            `Grant an ally a {${SHIELD_HP}} {Blood Shield}`,
             formatKeywordUseTooltip(rendShieldUse(null)),
-            'As it fades, heal half the lost shield.',
-            `Costs {${HP_COST}} HP to cast — can never drop you below 1 HP.`,
+            '{Floor at 1}',
         ];
     },
 });

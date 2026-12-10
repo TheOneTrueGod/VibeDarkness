@@ -20,6 +20,7 @@ import {
     DISPLACEMENT_STRIKE_CLONE_COUNT,
     DISPLACEMENT_STRIKE_CLONE_RADIUS,
     DISPLACEMENT_STRIKE_CLONE_SECONDS,
+    DISPLACEMENT_STRIKE_DAMAGE,
     DISPLACEMENT_STRIKE_PET_ABILITY_ID,
 } from '../0716_DisplacementStrikePet/0716Ability';
 import { SPIRIT_FLURRY_AREA_RADIUS } from '../0711_SpiritFlurry/0711Ability';
@@ -113,7 +114,7 @@ export const DisplacementStrikeAbility = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Your spirit splits into {${DISPLACEMENT_STRIKE_CLONE_COUNT}} clones that strike the target, then hunt for {${DISPLACEMENT_STRIKE_CLONE_SECONDS}}s`,
+            `Your spirit and {${DISPLACEMENT_STRIKE_CLONE_COUNT}} clones strike for {${DISPLACEMENT_STRIKE_DAMAGE}}, then the clones hunt for {${DISPLACEMENT_STRIKE_CLONE_SECONDS}}s`,
         ];
     },
 

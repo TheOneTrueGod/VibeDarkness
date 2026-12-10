@@ -88,9 +88,7 @@ const WHIRL_HITBOX = ringHitbox({
 });
 
 const TOOLTIP_LINES = [
-    'Deal {{DAMAGE}} damage to {{MAX_TARGETS}} adjacent enemies. The mace drops.',
-    `{Knockback ${SWING_BAT_KNOCKBACK_TIER}}`,
-    `{Stun ${MACE_WHIRL_STUN_SECONDS}}`,
+    `Deal {{DAMAGE}} damage to {{MAX_TARGETS}} adjacent enemies, {Knockback ${SWING_BAT_KNOCKBACK_TIER}} and {Stun ${MACE_WHIRL_STUN_SECONDS}}. The mace drops.`,
     formatEchoLine(ARMORY_ECHO),
 ];
 

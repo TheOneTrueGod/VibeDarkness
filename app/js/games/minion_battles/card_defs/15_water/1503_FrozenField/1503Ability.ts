@@ -214,14 +214,12 @@ const ABILITY_TIMINGS: AbilityTimingInterval[] = [
 ];
 
 const TOOLTIP_LINES = [
-    'Freeze the ground ahead: deal {{DAMAGE}} damage to enemies in the field and stun them for {{STUN}}s.',
-    'The ice lasts {{LIFETIME}}s, dealing {{PULSE_DAMAGE}} damage every {{EVERY}}s and stunning enemies on it again.',
-    "When you can't pay for it, the slot casts Blood Burst instead.",
+    `Deal {{DAMAGE}} damage and {Stun ${FROZEN_FIELD_IMPACT_STUN_SEC}} to enemies on the ice`,
+    `The ice lasts {{LIFETIME}}s, dealing {{PULSE_DAMAGE}} damage every {{EVERY}}s and {Stun ${FROZEN_FIELD_IMPACT_STUN_SEC}} again`,
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: FROZEN_FIELD_IMPACT_DAMAGE },
-    STUN: { kind: 'plain', value: FROZEN_FIELD_IMPACT_STUN_SEC },
     LIFETIME: { kind: 'plain', value: FROZEN_FIELD_LIFETIME_SEC },
     PULSE_DAMAGE: { kind: 'damage', base: FROZEN_FIELD_PULSE_DAMAGE },
     EVERY: { kind: 'plain', value: FROZEN_FIELD_PULSE_EVERY_SEC },

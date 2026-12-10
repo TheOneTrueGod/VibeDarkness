@@ -87,7 +87,7 @@ describe('Shield of Light block', () => {
         expect(ShieldOfLightAbility.getBlockingArc).toBeTypeOf('function');
         const tooltip = ShieldOfLightAbility.getTooltipText?.({}) ?? [];
         expect(tooltip.some((line) => line.includes('Block attacks'))).toBe(true);
-        expect(tooltip.some((line) => line.includes('health shield'))).toBe(true);
+        expect(tooltip.some((line) => line.includes('shield'))).toBe(true);
     });
 });
 

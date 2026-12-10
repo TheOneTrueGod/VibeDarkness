@@ -205,9 +205,8 @@ export const SingularityAbility_0907 = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            SINGULARITY_DESCRIPTION,
-            `It drifts slowly, dealing {${SINGULARITY_DAMAGE}} damage to the first {${SINGULARITY_MAX_HITS}} enemies it touches`,
-            `Pulses up to {${SINGULARITY_PULL_NUDGES.length}} times on each nearby enemy, dealing {${SINGULARITY_PULL_DAMAGE}} damage and tugging it toward the orb. Each pulse affects at most {${SINGULARITY_PULSE_MAX_TARGETS}} enemies`,
+            `Deal {${SINGULARITY_DAMAGE}} damage to the first {${SINGULARITY_MAX_HITS}} enemies, then {Knockback ${SINGULARITY_KNOCKBACK_TIER}}`,
+            `Nearby enemies are nudged toward it up to {${SINGULARITY_PULL_NUDGES.length}} times for {${SINGULARITY_PULL_DAMAGE}} damage, up to {${SINGULARITY_PULSE_MAX_TARGETS}} enemies`,
         ];
     },
 

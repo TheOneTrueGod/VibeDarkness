@@ -35,8 +35,7 @@ import { RELEASE_CHARGE_DAMAGE, RELEASE_CHARGE_ECHO_RADIUS } from './1009Constan
 const RELEASE_CHARGE_AIM_LABEL = 'Direction';
 
 const TOOLTIP_LINES = [
-    'Deal {{DAMAGE}} damage to {{MAX_TARGETS}} enemies in a {{ARC_DEGREES}}° cone',
-    `{Stun ${CONE_OF_LIGHT_STUN_SECONDS}}`,
+    `Deal {{DAMAGE}} damage to {{MAX_TARGETS}} enemies in a {{ARC_DEGREES}}° cone and {Stun ${CONE_OF_LIGHT_STUN_SECONDS}}`,
     formatEchoLine(ARMORY_ECHO),
 ];
 

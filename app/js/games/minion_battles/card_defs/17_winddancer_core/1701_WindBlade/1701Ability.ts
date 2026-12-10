@@ -73,8 +73,7 @@ const BASE_ACTIVE_END = WINDUP_END + WIND_BLADE_SECOND_DELAY + THROW_TAIL;
 const COOLDOWN_LEN = WIND_BLADE_DURATION - BASE_ACTIVE_END;
 
 const TOOLTIP_LINES = [
-    'Slide, then throw {{BLADES}} blades of wind that curve in from either side and meet at the target, each dealing {{DAMAGE}} damage and nudging the enemies it hits',
-    `{Pierce ${WIND_BLADE_PIERCE}}`,
+    `Slide, then throw {{BLADES}} blades that meet at the target for {{DAMAGE}} damage each, nudge, and {Pierce ${WIND_BLADE_PIERCE}}`,
 ] as const;
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: WIND_BLADE_DAMAGE },

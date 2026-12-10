@@ -38,16 +38,11 @@ import {
 import { equipConjuredWeaponAtEnd, startConjureCast } from '../../../abilities/archetypes/conjureCast';
 
 const TOOLTIP_LINES = [
-    'Block attacks from the front for {{DURATION}} seconds. After {{CONJURE}} seconds this card becomes Throw Shield.',
-    'At {{INTERRUPT}} seconds, use another ability or pass to keep blocking.',
-    'The first block gains {{CHARGE}} Charge.',
-    'Throw Shield can switch to Burst. Either one puts the buckler away.',
+    'Block attacks from the front for {{DURATION}} seconds. The first block gains {{CHARGE}} Charge.',
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DURATION: { kind: 'plain', value: CREATE_SHIELD_CAST_DURATION },
-    CONJURE: { kind: 'plain', value: CREATE_SHIELD_CONJURE_DURATION },
-    INTERRUPT: { kind: 'plain', value: CREATE_SHIELD_INTERRUPT_AT },
     CHARGE: { kind: 'plain', value: SHIELD_BLOCK_CHARGE_GRANT },
 };
 

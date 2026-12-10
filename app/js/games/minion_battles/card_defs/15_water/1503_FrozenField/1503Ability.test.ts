@@ -216,7 +216,7 @@ describe('Frozen Field modes and card', () => {
         expect(FrozenFieldAbility_1503.maxUses).toBe(2);
         expect(FROZEN_FIELD_MAX_USES).toBe(BurstAbility_0302.maxUses);
         expect(FrozenFieldAbility_1503.resourceCost).toEqual({ resourceId: 'water', amount: FROZEN_FIELD_WATER_COST });
-        expect(FrozenFieldAbility_1503.getTooltipText(undefined).length).toBe(3);
+        expect(FrozenFieldAbility_1503.getTooltipText(undefined).length).toBe(2);
     });
 
     it('casts the field with a full Water bar', () => {

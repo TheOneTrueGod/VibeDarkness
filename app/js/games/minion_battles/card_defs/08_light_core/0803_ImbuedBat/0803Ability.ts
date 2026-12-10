@@ -59,10 +59,7 @@ export const LIGHT_CONE_DAMAGE = 8;
 const LIGHT_CONE_MAX_TARGETS = 5;
 
 const TOOLTIP_LINES = [
-    'Swing your light-imbued mace dealing {{DAMAGE}} damage to up to {{MAX_TARGETS}} enemies.',
-    '{{KNOCKBACK}}.',
-    'Releases an arc of light dealing {{DAMAGE_2}} damage to up to {{LIGHT_CONE_MAX_TARGETS}} enemies ahead.',
-    'Granted for one use by {Gather Light}.',
+    'Deal {{DAMAGE}} damage to up to {{MAX_TARGETS}} enemies and {{KNOCKBACK}}. An arc ahead deals {{DAMAGE_2}} damage to up to {{LIGHT_CONE_MAX_TARGETS}} enemies',
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

@@ -56,8 +56,7 @@ const SLASH_TRAIL_THICKNESS = 14;
 const SLASH_TRAIL_COLOR = ARMORY_SECONDARY_COLOR_NUM;
 
 const TOOLTIP_LINES = [
-    'Deal {{DAMAGE}} damage to {{MAX_TARGETS}} enemies, nudging them back',
-    `{Bleed ${SWING_SWORD_BLEED_STACKS}}`,
+    `Deal {{DAMAGE}} damage to {{MAX_TARGETS}} enemies and nudge them. {Bleed ${SWING_SWORD_BLEED_STACKS}}`,
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

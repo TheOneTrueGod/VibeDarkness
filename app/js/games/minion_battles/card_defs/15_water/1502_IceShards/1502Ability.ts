@@ -100,9 +100,7 @@ function buildIceShardsTimings(withSplinters: boolean) {
 }
 
 const TOOLTIP_LINES = [
-    'Throw {{THROWS}} shards of ice, each at its own target, dealing {{DAMAGE}} damage',
-    `{Pierce ${ICE_SHARDS_PIERCE}}`,
-    "When you can't pay for it, the slot casts Blood Shard instead.",
+    `Throw {{THROWS}} shards for {{DAMAGE}} and {Pierce ${ICE_SHARDS_PIERCE}}`,
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

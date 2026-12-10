@@ -19,11 +19,13 @@ import type { EngineContext } from '../../../game/EngineContext';
 import type { Unit } from '../../../game/units/Unit';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { type CardDef } from '../../types';
+import { BLOOD_PACT_HP_COST } from './0305Constants';
+
+export { BLOOD_PACT_HP_COST };
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Mage)}05`;
 
 export const BLOOD_PACT_RANGE = 250;
-export const BLOOD_PACT_HP_COST = 5;
 export const BLOOD_PACT_DURATION_ROUNDS = 2;
 export const BLOOD_PACT_DURATION_SECONDS = BLOOD_PACT_DURATION_ROUNDS * ROUND_DURATION;
 /** Share of the ally's life loss taken by the caster instead. */
@@ -157,9 +159,7 @@ export const BloodPactAbility_0305 = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Bind your life to an ally's for {${BLOOD_PACT_DURATION_ROUNDS}} rounds.`,
-            'Half of all life they lose is taken from you instead. Your shields can soak half of it.',
-            `Lose {${BLOOD_PACT_HP_COST}} HP evenly over the pact.`,
+            `Link an ally for {${BLOOD_PACT_DURATION_ROUNDS}} rounds with a {Pact}. You take half the life they lose`,
         ];
     },
 });

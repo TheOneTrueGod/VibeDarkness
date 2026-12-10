@@ -58,8 +58,7 @@ export const OrderAttackAbility: AbilityStatic = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            'Command your pet to focus an enemy and keep attacking it.',
-            'Zero-frame special — usable with another action.',
+            'Your spirit focuses an enemy and keeps attacking it. You can still act',
         ];
     },
 

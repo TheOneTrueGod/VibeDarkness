@@ -70,12 +70,8 @@ const SPIN_END = GALE_SPIN_SPIN_AT + GALE_SPIN_SPIN_SEC;
 export const GALE_SPIN_CONFIRM_LABEL = 'Confirm spin';
 
 const TOOLTIP_LINES = [
-    'Deal {{DAMAGE}}x{{SPINS}} damage to nearby enemies.',
-    'Blocks attacks from every direction.',
-    'Wipes enemy projectiles in reach.',
-    'Blows away harmful ground and air effects in reach.',
-    `{Knockback ${GALE_SPIN_KNOCKBACK_TIER}}`,
-    `{Stun ${GALE_SPIN_STUN_SEC}}`,
+    `Deal {{DAMAGE}}x{{SPINS}} damage to nearby enemies, {Knockback ${GALE_SPIN_KNOCKBACK_TIER}} and {Stun ${GALE_SPIN_STUN_SEC}}`,
+    'Blocks attacks and enemy projectiles from every direction. {Gust}',
 ] as const;
 
 /** Turns this caster's gale goes round (Longer Gale adds turns). */

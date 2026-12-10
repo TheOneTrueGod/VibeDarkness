@@ -155,21 +155,19 @@ const BURST_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/s
 </svg>`;
 
 const TOOLTIP_LINES = [
-    'Release a violent burst of blood magic at your own expense.',
-    'Deals {{DAMAGE}} damage to up to {{MAX_TARGETS}} cone. {{KNOCKBACK}}.',
-    'Costs {{HP_COST}} HP to cast.',
+    'Deal {{DAMAGE}} damage to up to {{MAX_TARGETS}} enemies in a cone and {{KNOCKBACK}}',
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: DAMAGE },
     MAX_TARGETS: { kind: 'plain', value: MAX_TARGETS },
     KNOCKBACK: { kind: 'knockback', tier: KNOCKBACK_TIER },
-    HP_COST: { kind: 'plain', value: HP_COST },
 };
 
 export const BurstAbility_0302 = defineAbility({
     id: CARD_ID,
     name: 'Burst',
+    flavorText: 'It tears out of you and into whatever stands ahead.',
     image: BURST_IMAGE,
     resourceCost: null,
     hpCost: HP_COST,

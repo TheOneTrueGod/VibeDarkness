@@ -219,6 +219,6 @@ describe('Gather Light tooltip', () => {
         const imbued = GatherLightAbility.getTooltipText?.({
             researchTrees: { [LIGHT_TREE_ID]: [LIGHT_NODE_IMBUEMENT] },
         });
-        expect(imbued?.[1]).toBe('Imbue your weapon with light.');
+        expect(imbued?.[1]).toBe('Imbue your weapon');
     });
 });

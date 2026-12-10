@@ -4,7 +4,7 @@ Conjured weapons and the objects they leave on the field. The tree's identity an
 
 ## Flavour
 
-The Armory Core player draws energy and materials out of the terrain around them and forges weaponry from it. Research node flavour text, and card flavour text, should tell that story: the ground giving up what the player needs, shaped into a blade, a mace, a buckler or a post. Copy rules are in `.claude/skills/narrative/writing-style-abilities/STYLE.md`.
+The Armory Core player draws energy and materials out of the terrain around them and forges weaponry from it. Research node flavour text, and card flavour text, should tell that story: the ground giving up what the player needs, shaped into a blade, a mace, a buckler or a post. Flavour may use "You". Rules lines are imperative and do not. A sword nudge is not `{Knockback}`; the mace is. Copy rules are in `.claude/skills/narrative/writing-style-abilities/STYLE.md`.
 
 How swords and maces should differ — speed, hit band, lunge, bleed, knockback, stun — is in `../../../../researchTrees/trees/Weapons.md`. Read that before adding or retuning a conjured weapon. The shield's slot ability is Throw Shield, with one use, and Burst (Release Charge) is its other mode. A weapon whose held ability should leave nothing sets `leaveTokenWhenHeldUsesEnd: false`. While a weapon is held, its Create card's slot is that held ability, and the other mode (Throw Sword, Whirl, Burst) never takes a slot of its own. Equipping selects that card's first mode. Equipped weapon abilities stay on the bar. A weapon whose every held strike should leave a token (sword, mace) sets `dropTokenEachHeldUse` and calls `landHeldWeaponStrike` on the impact frame. Charge Sword follows Swing Sword, and Charge Mace follows Swing Mace.
 

@@ -112,7 +112,7 @@ export const LightImbuementAbility = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Generates {${LIGHT_IMBUEMENT_LIGHT_GENERATED} Light} and imbues your weapon with light.`,
+            `Gain {${LIGHT_IMBUEMENT_LIGHT_GENERATED}} Light and imbue your weapon`,
         ];
     },
 

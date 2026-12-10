@@ -10,7 +10,7 @@ description: >-
 
 **Read** `STYLE.md` here before changing ability names, card text, tag hints, or UI strings that describe effects.
 
-When editing `getTooltipText`, follow the **Keyword lines [Canon]** section in `STYLE.md`: each mechanical keyword gets its own array line containing only `{Keyword value}` — no periods, no prefixes, no prose.
+When editing `getTooltipText`, follow **Keyword lines [Canon]** in `STYLE.md`. A keyword may sit inside the sentence (`Deal {3} damage and {Knockback} targets hit`), including another tense of the same keyword (`{knocks back}` is still Knockback). A keyword that is its own fact stays alone on its line: `{Keyword value}` only — no period, no prefix, no prose. Reminder cards are one dry technical sentence (**Reminder card body**).
 
 **Final check before finishing any player-facing text:** read it as if printed on the card. Strike every word a player who knows the keywords would not miss (see **Cut list** in `STYLE.md`), and make sure every rule the text explains has a reminder card instead (see **Reminder card or card text?**).
 

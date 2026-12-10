@@ -59,7 +59,7 @@ Paths below are relative to `app/js/games/minion_battles/`. **Do not treat this 
 | `terrain/` | Bedrock grid, terrain manager. See `terrain/AGENTS.md` (mutable floor/ground/air overlays live on `game/TerrainLayerManager`; pathfinding guide at `pathfinding/AGENTS.md`). |
 | `abilities/` | Ability classes, timings, targeting, CastBehaviours, previews. See `abilities/AGENTS.md`. |
 | `crowdControl/` | Hard CC apply paths, knockback keywords, boss CC armour. See `crowdControl/AGENTS.md`. |
-| `card_defs/` | One folder per card/ability definition asset. Armory's concealed-token pattern is in `card_defs/10_armory_core/AGENTS.md`; the Water tree's Blood Mage overlap is in `card_defs/15_water/AGENTS.md`; the Winddancer core is in `card_defs/17_winddancer_core/AGENTS.md`. |
+| `card_defs/` | One folder per card/ability definition asset. Tree voice for card text lives in each core's `AGENTS.md`: Blood Mage `03_blood_mage/`, Command `07_command_core/`, Light `08_light_core/`, Gravity `09_gravity_core/`, Armory `10_armory_core/`, Storm `13_storm_core/`, Water `15_water/`, Winddancer `17_winddancer_core/`, Earth `05_earth_core/`. |
 | `character_defs/` | Playable character definitions, portraits, items, loadout resolver. See `character_defs/AGENTS.md`. |
 | `constants/` | Shared numeric/template constants (enemy templates re-export from `game/` where appropriate). |
 | `buffs/` | Buff defs and runtime buff logic. |

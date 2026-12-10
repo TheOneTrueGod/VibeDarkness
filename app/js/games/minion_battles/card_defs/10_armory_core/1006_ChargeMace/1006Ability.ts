@@ -64,8 +64,7 @@ const CHARGE_MACE_PROFILE: MeleeAnimationProfile = {
 };
 
 const TOOLTIP_LINES = [
-    'Deal {{DAMAGE}} damage to {{MAX_TARGETS}} enemies',
-    `{Knockback ${SWING_BAT_KNOCKBACK_TIER}}`,
+    `Deal {{DAMAGE}} damage to {{MAX_TARGETS}} enemies and {Knockback ${SWING_BAT_KNOCKBACK_TIER}}`,
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

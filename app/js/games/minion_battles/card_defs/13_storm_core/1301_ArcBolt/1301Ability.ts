@@ -101,9 +101,7 @@ const arcBoltLaunch = CastBehaviours.ProjectileLaunch()
     .withProjectileType(ARC_BOLT_PROJECTILE_TYPE);
 
 const TOOLTIP_LINES = [
-    'Throw a bolt for {{DAMAGE}} damage.',
-    'If the enemy is {Conductive}, it jumps to a nearby enemy for {{BOUNCE}} damage, preferring less conductive ones.',
-    'The last enemy hit becomes {Conductive} if it was not already.',
+    'Deal {{DAMAGE}} damage. From a {Conductive} enemy it jumps for {{BOUNCE}} damage. The last enemy hit becomes {Conductive}',
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

@@ -228,7 +228,8 @@ describe('Burst getTooltipText (damage tokens)', () => {
         expect(lines.some((l) => l.includes('{12}'))).toBe(false);
         expect(lines.some((l) => l.includes(`{${BURST_MAX_TARGETS}}`))).toBe(true);
         expect(lines.some((l) => l.includes(`{Knockback ${BURST_KNOCKBACK_TIER}}`))).toBe(true);
-        expect(lines.some((l) => l.includes(`{${BURST_HP_COST}}`))).toBe(true);
+        expect(lines.some((l) => l.includes('cone'))).toBe(true);
+        expect(BurstAbility_0302.hpCost).toBe(BURST_HP_COST);
     });
 
     it('Mighty mult 1.2 on base 10 shows dynamic {12}', () => {

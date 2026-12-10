@@ -55,7 +55,7 @@ export const WIND_SLASH_IMPACT_AT = 0.4;
 const SLASH_START = WIND_SLIDE_DURATION;
 const SLASH_END = SLASH_START + WIND_SLASH_ACTIVE_SEC;
 
-const TOOLTIP_LINES = ['Slide, then slash up to {{TARGETS}} enemies for {{DAMAGE}} damage, nudging them away'] as const;
+const TOOLTIP_LINES = ['Slide, then deal {{DAMAGE}} damage to up to {{TARGETS}} enemies and nudge them away'] as const;
 
 /** How many enemies one slash can hit for this caster (Stronger Slash adds targets). */
 function slashTargets(caster: Parameters<typeof getCasterAbilityModifier>[0]): number {

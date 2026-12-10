@@ -133,8 +133,7 @@ export const BramblePatchCommandAbility_0707 = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Your spirit deals {${BRAMBLE_PATCH_DAMAGE}} damage and leaves {Brambles}`,
-            `{Knockback ${BRAMBLE_PATCH_KNOCKBACK_TIER}}`,
+            `Your spirit deals {${BRAMBLE_PATCH_DAMAGE}} damage, leaves {Brambles}, and {Knockback ${BRAMBLE_PATCH_KNOCKBACK_TIER}}`,
         ];
     },
 

@@ -237,17 +237,16 @@ function buildBloodShardTimings(maxHosts: number) {
     });
 }
 
+const BASE_SPLINTER_LINE =
+    '{Bleed}: the nearest bleeding enemy bursts a shard for {{SPLINTER_HOST_DAMAGE}}, consumes {{SPLINTER_BLEED}} stacks, then {{SPLINTER_FLIGHT_DAMAGE}}';
+
 const TOOLTIP_LINES = [
-    'Fling a shard of your own blood, dealing {{DAMAGE}} damage to the first enemy hit.',
-    'Costs {{HP_COST}} HP to cast.',
-    'Also bursts a shard from the nearest bleeding enemy in range: {{SPLINTER_HOST_DAMAGE}} damage to it, consumes up to {{SPLINTER_BLEED}} bleeding stacks, then flies at the target for {{SPLINTER_FLIGHT_DAMAGE}} damage.',
+    'Deal {{DAMAGE}} damage to the first enemy hit',
 ] as const;
 
 /** Blood Splinters tooltip line; pair with `BLOOD_SPLINTER_TOOLTIP_BINDINGS`. */
 export const BLOOD_SPLINTER_TOOLTIP_LINE =
-    'Each of the nearest {{SPLINTER_HOSTS}} bleeding enemies bursts a shard: {{SPLINTER_HOST_DAMAGE}} damage to it, consumes up to {{SPLINTER_BLEED}} bleeding stacks, then flies at the target for {{SPLINTER_FLIGHT_DAMAGE}} damage.';
-
-const SPLINTER_UPGRADED_LINE = 'Blood Splinters: bursts from the nearest {{SPLINTER_HOSTS}} bleeding enemies instead.';
+    '{Bleed}: the nearest {{SPLINTER_HOSTS}} bleeding enemies each burst a shard for {{SPLINTER_HOST_DAMAGE}}, consume {{SPLINTER_BLEED}} stacks, then {{SPLINTER_FLIGHT_DAMAGE}}';
 
 export const BLOOD_SPLINTER_TOOLTIP_BINDINGS: TooltipTokenBindings = {
     SPLINTER_HOST_DAMAGE: { kind: 'damage', base: BLOOD_SPLINTER_HOST_DAMAGE },
@@ -258,7 +257,6 @@ export const BLOOD_SPLINTER_TOOLTIP_BINDINGS: TooltipTokenBindings = {
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: BLOOD_SHARD_DAMAGE },
-    HP_COST: { kind: 'plain', value: BLOOD_SHARD_HP_COST },
     ...BLOOD_SPLINTER_TOOLTIP_BINDINGS,
 };
 
@@ -302,10 +300,8 @@ export const BloodShardAbility_0304 = defineAbility({
     },
 
     getTooltipText(gameState?: unknown): string[] {
-        const lines: string[] = [...TOOLTIP_LINES];
-        if (splinterHostLimit(gameState as AbilityEngineContext | undefined, undefined) > BLOOD_SPLINTER_BASE_HOSTS) {
-            lines.push(SPLINTER_UPGRADED_LINE);
-        }
+        const upgraded = splinterHostLimit(gameState as AbilityEngineContext | undefined, undefined) > BLOOD_SPLINTER_BASE_HOSTS;
+        const lines = [...TOOLTIP_LINES, upgraded ? BLOOD_SPLINTER_TOOLTIP_LINE : BASE_SPLINTER_LINE];
         return formatTooltipLegacyLines(
             lines,
             TOOLTIP_BINDINGS,

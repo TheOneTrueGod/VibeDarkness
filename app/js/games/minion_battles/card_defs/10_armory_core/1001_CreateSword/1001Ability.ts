@@ -27,7 +27,6 @@ import {
 
 const TOOLTIP_LINES = [
     'Conjure a sword. This card becomes Charge Sword, and can switch to Throw Sword, until it is thrown or spent.',
-    'You can move slowly while it forms.',
 ] as const;
 
 export const CreateSwordAbility = defineConjure({

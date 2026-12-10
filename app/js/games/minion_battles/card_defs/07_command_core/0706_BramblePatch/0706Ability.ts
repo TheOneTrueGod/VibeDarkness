@@ -239,8 +239,7 @@ export const BramblePatchStrikeAbility_0706: AbilityStatic = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Deal {${BRAMBLE_PATCH_DAMAGE}} damage and leave {Brambles}`,
-            `{Knockback ${BRAMBLE_PATCH_KNOCKBACK_TIER}}`,
+            `Deal {${BRAMBLE_PATCH_DAMAGE}} damage, leave {Brambles}, and {Knockback ${BRAMBLE_PATCH_KNOCKBACK_TIER}}`,
         ];
     },
 

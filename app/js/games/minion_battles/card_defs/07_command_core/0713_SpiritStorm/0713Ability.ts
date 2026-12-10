@@ -28,6 +28,7 @@ import { nullHitbox } from '../../../hitboxes';
 import type { CardDef } from '../../types';
 import type { Unit } from '../../../game/units/Unit';
 import { getThemeById, themeGlowPair } from '../../../themes/abilityTheme';
+import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { getLocalPlayerUnitFromGameState } from '../../../abilities/abilityModifierHelpers';
 import { kinshipCost, SPIRIT_STORM_KINSHIP_COST } from '../commandKinshipCosts';
 
@@ -145,9 +146,9 @@ export const SpiritStormAbility: AbilityStatic = defineAbility({
     getTooltipText(gameState?: unknown): string[] {
         // Storm Surge research: damageFlat per pulse (areaMult is shown by the targeting preview).
         const damage = spiritStormPulse.pulseDamage(getLocalPlayerUnitFromGameState(gameState), SPIRIT_STORM_ABILITY_ID);
+        const rangeTiles = SPIRIT_STORM_REPOSITION_RANGE / CELL_SIZE;
         return [
-            `Gather a storm, then send your spirit up to {${SPIRIT_STORM_REPOSITION_RANGE}}px.`,
-            `The area round you, round your spirit, and between you pulses {${SPIRIT_STORM_PULSES}} times for {${damage}} damage. Each pulse hits an enemy once.`,
+            `Send your spirit up to {${rangeTiles}} tiles. The storm between you pulses {${SPIRIT_STORM_PULSES}} times for {${damage}}`,
         ];
     },
 

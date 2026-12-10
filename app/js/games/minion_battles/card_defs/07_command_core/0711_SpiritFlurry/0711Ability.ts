@@ -17,6 +17,7 @@ import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { themedSlashTrail } from '../../../game/effects/slashTrail';
 import { SPIRIT_STRIKE_DAMAGE, SPIRIT_STRIKE_DASH_SECONDS } from '../0710_SpiritStrike/0710Ability';
 import { getCasterAbilityModifier, getRepeatCount } from '../../../abilities/abilityModifierScales';
+import { getLocalPlayerUnitFromGameState } from '../../../abilities/abilityModifierHelpers';
 
 export const SPIRIT_FLURRY_ABILITY_ID = `${formatGroupId(AbilityGroupId.Command)}11`;
 /** Each strike comes in at this angle to the previous dash (degrees), so the four cross the target. */
@@ -103,7 +104,9 @@ export const SpiritFlurryAbility: AbilityStatic = defineAbility({
         return flurryTimings(getRepeatCount(SPIRIT_FLURRY_ANGLES.length, getCasterAbilityModifier(caster, SPIRIT_FLURRY_ABILITY_ID)));
     },
     getRange: () => ({ minRange: 0, maxRange: 100000 }),
-    getTooltipText(): string[] {
-        return [`Dash through the locked-on enemy {${SPIRIT_FLURRY_ANGLES.length}} times, {${SPIRIT_STRIKE_DAMAGE}} damage each.`];
+    getTooltipText(gameState?: unknown): string[] {
+        const owner = getLocalPlayerUnitFromGameState(gameState);
+        const strikes = getRepeatCount(SPIRIT_FLURRY_ANGLES.length, getCasterAbilityModifier(owner, SPIRIT_FLURRY_ABILITY_ID));
+        return [`Your spirit dashes through the enemy {${strikes}} times for {${SPIRIT_STRIKE_DAMAGE}} each`];
     },
 });

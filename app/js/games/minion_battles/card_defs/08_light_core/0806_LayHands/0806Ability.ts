@@ -168,8 +168,7 @@ const base = defineMeleeStrike({
 
     getTooltipText(): string[] {
         return [
-            'Hit {1} enemy for {{DAMAGE}} damage',
-            `Detonate the nearest light emitter for {${LAY_HANDS_EXPLOSION_DAMAGE}} damage in an area`,
+            `Deal {{DAMAGE}} damage, and the nearest light emitter explodes for {${LAY_HANDS_EXPLOSION_DAMAGE}}`,
         ];
     },
 });

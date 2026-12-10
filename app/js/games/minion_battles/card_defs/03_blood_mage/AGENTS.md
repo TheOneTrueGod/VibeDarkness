@@ -1,6 +1,8 @@
 # Blood Mage (Ability group 03)
 
 Ranged/mid-range archetype that spends its own HP as a resource to hit and shield allies.
+
+**Rules voice:** Imperative, verb first, numbers in the same clause. "You" is flavour only. The HP pip shows the cost, so the tooltip does not repeat it. Blood Mend is the exception that names `{Floor at 1}`.
 Every ability costs HP to cast — see `abilities/Ability.ts`'s `hpCost`/`hpCostGate`; deduct it with
 `abilities/hpCost.ts` (`payHpCost` / `payHpCostBehaviour`), never by hand.
 

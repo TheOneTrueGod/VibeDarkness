@@ -412,7 +412,7 @@ describe('Armory Core', () => {
         const pick = { caster: player, engine, pick: { type: 'pixel' as const, position: inside } };
         expect(DeployTurretAbility.resourceCost).toBeNull();
         expect(placeSelect().label).toContain(String(ARMORY_DEPLOYABLE_WEAPON_COST));
-        expect(DeployTurretAbility.getTooltipText().join(' ')).toMatch(/Needs .?4.? of your dropped weapons/);
+        expect(DeployTurretAbility.getTooltipText().join(' ')).toMatch(/consumes .?4.? dropped weapons/);
 
         dropTurretWeapons(engine, player, ARMORY_DEPLOYABLE_WEAPON_COST - 1);
         expect(validateTurretPlacement(pick)).toBe(false);

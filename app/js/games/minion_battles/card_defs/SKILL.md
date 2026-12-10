@@ -65,7 +65,7 @@ Correct rules are not enough: make the cast readable (telegraph, payoff, result)
 - **Damage feedback:** `GameRenderer` flashes units on `damage_taken`, so normal damage paths get it free.
 - **Spell circles:** a medium windup on a medium-scale effect can draw its tree's spell circle (`CastBehaviours.SpellCircle({ style })`, styles in `game/spellCircles/`: storm, earth, earth_light, light, armory, command, water, gravity, winddancer). `intensity` (0..1) sets how strong the cast looks where the style reads it (Gravity: one constant per ability, `gravitySpellCircle(intensity)`). Sparingly: it is the symbol of a longer charge. When and how: the **creating-an-ability** skill.
 - **Effects:** `Effect` (visual, render-driven, not serialized) vs `EffectEmitter` (game-tick, serialized); see `game/effects/AGENTS.md`. Defs live in `game/effect_defs/`. Time-based emission uses `abilityTimings[n].emitterDef` (`AbilityTimingEmitterDef`), not manual edge checks.
-- **Player-facing copy:** **writing-style-abilities** (`.cursor/skills/narrative/writing-style-abilities/SKILL.md`). Mechanical keywords are standalone lines (see **Keyword lines [Canon]** in its `STYLE.md`). Do not restate `resourceCost` in tooltips; the card UI shows it.
+- **Player-facing copy:** **writing-style-abilities** (`.cursor/skills/narrative/writing-style-abilities/SKILL.md`). A keyword may sit in the sentence or on its own line (see **Keyword lines [Canon]** in its `STYLE.md`, including tense forms such as `{knocks back}` for Knockback). Reminder cards are one dry technical sentence. Do not restate `resourceCost` in tooltips; the card UI shows it.
 
 ## What goes in the ability file
 

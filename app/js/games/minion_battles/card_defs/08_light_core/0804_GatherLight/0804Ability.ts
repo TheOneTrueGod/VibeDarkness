@@ -234,12 +234,14 @@ export const GatherLightAbility: AbilityStatic = defineAbility({
     getRange: () => ({ minRange: 0, maxRange: GATHER_LIGHT_CAST_RANGE }),
 
     getTooltipText(gameState?: unknown): string[] {
-        const wide = isWide(getAbilityModifier(gameState, undefined, CARD_ID));
-        const area = wide ? 'a 13-tile diamond' : 'a 3x3 area';
-        const lines = [`Devour the light in ${area} in order to recover your stored light`];
-        const bonus = getAbilityModifier(gameState, undefined, CARD_ID)?.resourceGainFlat ?? 0;
-        if (bonus > 0) lines.push(`Gain {${bonus}} more light if any tile was darkened.`);
-        if (hasLightImbuementResearch(gameState)) lines.push('Imbue your weapon with light.');
+        const mod = getAbilityModifier(gameState, undefined, CARD_ID);
+        const wide = isWide(mod);
+        const area = wide ? 'a 13-tile diamond' : 'a 3x3';
+        const perTile = GATHER_LIGHT_LIGHT_PER_TILE;
+        const lines = [`{Darkness ${GATHER_LIGHT_TILE_DARKNESS}} on each lit tile in ${area}, and gain {${perTile}} Light per tile`];
+        const bonus = mod?.resourceGainFlat ?? 0;
+        if (bonus > 0) lines.push(`Gain {${bonus}} more Light when a tile darkens`);
+        if (hasLightImbuementResearch(gameState)) lines.push('Imbue your weapon');
         return lines;
     },
 

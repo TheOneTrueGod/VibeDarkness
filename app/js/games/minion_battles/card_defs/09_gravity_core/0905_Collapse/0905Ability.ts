@@ -25,7 +25,7 @@ import { resolveSelectStepAim, selectStepLockOnUnitIds } from '../../../abilitie
 import { getAbilityModifier, resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import { getMaxTargets } from '../../../abilities/abilityModifierScales';
 import type { AbilityModifier } from '../../../../../researchTrees/types';
-import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
+import { formatTooltipLegacyLines, formatTooltipNumber, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import { getAbility } from '../../../abilities/AbilityRegistry';
 import { applyUnitHitPause, resolveHitImpactSeconds } from '../../../buffs/hitPause';
 import { knockbackCtxFromEngine, tryApplyAimedKnockbackByTier } from '../../../crowdControl/knockbackKeywords';
@@ -89,8 +89,7 @@ const COMBO_POINT = RELEASE_END + COLLAPSE_COOLDOWN_DURATION;
 const CAST_END = COMBO_POINT + COLLAPSE_COMBO_COOLDOWN;
 
 const TOOLTIP_LINES = [
-    'Pull up to {{MAX_TARGETS}} enemies in front of you, dealing {{DAMAGE}} damage and staggering them',
-    '{Pull 3}',
+    `{Pull ${COLLAPSE_KNOCKBACK_TIER}} up to {{MAX_TARGETS}} enemies in front of you for {{DAMAGE}} damage and {Stagger ${formatTooltipNumber(COLLAPSE_FLING_DURATION + COLLAPSE_STAGGER_LINGER)}}`,
 ] as const;
 
 type CollapseModifierHolder = { abilityModifiers?: { [abilityId: string]: Pick<AbilityModifier, 'rangeMult' | 'maxTargetsFlat'> } };

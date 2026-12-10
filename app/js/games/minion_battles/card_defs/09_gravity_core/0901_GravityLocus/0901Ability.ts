@@ -204,11 +204,13 @@ export const GravityLocusAbility = defineAbility({
         const mod = getAbilityModifier(gameState, undefined, CARD_ID);
         const duration = GRAVITY_LOCUS_FIELD_DURATION * (mod.durationMult ?? 1);
         const lines = [
-            `Creates a field that deals {${GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE}} damage over {${duration}} seconds while pushing enemies away, or pulling them in.`,
+            `Pull: a field deals {${GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE}} damage over {${duration}} seconds and pulls enemies in`,
+            `Push: a field deals {${GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE}} damage over {${duration}} seconds and pushes enemies away`,
         ];
         if (mod.addTags?.includes('GravityRepulse')) {
+            const knockbackTier = mod.knockbackTier ?? 1;
             lines.push(
-                `Repulse: it ends with a final pulse for {${mod.explosionDamageFlat ?? 0}} damage that throws enemies clear`,
+                `Repulse: it ends with a final pulse for {${mod.explosionDamageFlat ?? 0}} damage and {Knockback ${knockbackTier}}`,
             );
         }
         return lines;

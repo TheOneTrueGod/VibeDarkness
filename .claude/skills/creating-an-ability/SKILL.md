@@ -27,7 +27,7 @@ For `abilityEvents` authoring, follow the policy in the full guide: prefer reusa
 
 **Enemy damage for planning views** — an enemy ability that deals damage should implement `getDamage()` (its main hit's base damage, before modifiers; `ChargeAttack` / `MultiChargeAttack` already do). The Mission Overview's damage-per-round totals read it through `abilities/abilityDamagePerRound.ts`; without it the enemy counts as unknown.
 
-**Player-facing copy** — When writing `getTooltipText`, keyword lines follow the standalone-line rule in **writing-style-abilities** (`STYLE.md` → Keyword lines [Canon]): one `{Keyword value}` per array entry, no prose or punctuation on that line.
+**Player-facing copy** — When writing `getTooltipText`, follow **writing-style-abilities** (`STYLE.md` → Keyword lines [Canon]). A keyword may sit in the sentence, including another tense of the same keyword (`{knocks back}` is Knockback). A keyword that is its own fact stays alone on its line. Reminder cards are one dry technical sentence.
 
 **Command / pet abilities** — when `abilitySource: 'pet'` delegates a dash to another card (Sic 'em → Pounce), read **`## Command cards and delegated abilities`** and **`## Targeting preview helper choice`** in the full guide before touching `renderTargetingPreview`.
 

@@ -298,7 +298,7 @@ describe('Arc Bolt (1301)', () => {
         expect(dealt(sameRung) + dealt(rung1) + dealt(beyond)).toBe(0);
         expect(getMarkStacks(top, CONDUCTIVE_MARK_ID)).toBe(2);
         expect(getMarkStacks(plain, CONDUCTIVE_MARK_ID)).toBe(1);
-        expect(ArcBoltAbility_1301.getTooltipText!().join(' ')).toContain('preferring less conductive ones');
+        expect(ArcBoltAbility_1301.getTooltipText!().join(' ')).toContain('becomes {Conductive}');
     });
 
     it('still jumps when only equally or more Conductive enemies are near, without adding to their stacks', () => {

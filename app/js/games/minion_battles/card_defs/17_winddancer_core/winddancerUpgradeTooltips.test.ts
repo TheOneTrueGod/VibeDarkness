@@ -39,15 +39,15 @@ function upgradeText(nodeId: string, ability: { getTooltipText?: (gameState?: un
 describe('Winddancer training upgrade tooltips', () => {
     it('More Blades shows four blades on the after card', () => {
         const { before, after } = upgradeText(TRAINING_NODE_MORE_BLADES, WindBladeAbility_1701);
-        expect(before).toContain(`throw {${WIND_BLADE_COUNT}} blades of wind`);
-        expect(after).toContain(`throw {${WIND_BLADE_COUNT + WIND_BLADE_EXTRA_BLADES}} blades of wind`);
+        expect(before).toContain(`throw {${WIND_BLADE_COUNT}} blades`);
+        expect(after).toContain(`throw {${WIND_BLADE_COUNT + WIND_BLADE_EXTRA_BLADES}} blades`);
     });
 
     it('Stronger Slash shows four enemies for the raised damage on the after card', () => {
         const { before, after } = upgradeText(TRAINING_NODE_STRONGER_SLASH, WindSlashAbility_1703);
-        expect(before).toContain(`up to {${WIND_SLASH_MAX_TARGETS}} enemies for {${WIND_SLASH_DAMAGE}} damage`);
+        expect(before).toContain(`deal {${WIND_SLASH_DAMAGE}} damage to up to {${WIND_SLASH_MAX_TARGETS}} enemies`);
         expect(after).toContain(
-            `up to {${WIND_SLASH_MAX_TARGETS + WIND_SLASH_STRONG_EXTRA_TARGETS}} enemies for {${WIND_SLASH_DAMAGE + WIND_SLASH_STRONG_DAMAGE_ADD}} damage`,
+            `deal {${WIND_SLASH_DAMAGE + WIND_SLASH_STRONG_DAMAGE_ADD}} damage to up to {${WIND_SLASH_MAX_TARGETS + WIND_SLASH_STRONG_EXTRA_TARGETS}} enemies`,
         );
     });
 
@@ -57,9 +57,9 @@ describe('Winddancer training upgrade tooltips', () => {
         expect(after).toContain(`{${GALE_SPIN_DAMAGE}}x{${GALE_SPIN_TURNS + GALE_SPIN_EXTRA_TURNS}}`);
     });
 
-    it('Second Edge shows two rotation blades on the after card', () => {
+    it('Second Edge shows two blades on the after card', () => {
         const { before, after } = upgradeText(TRAINING_NODE_SECOND_EDGE, WhirlingEdgeAbility_1705);
-        expect(before).toContain('Throws a rotation blade');
-        expect(after).toContain(`Throw {${1 + WHIRLING_EDGE_EXTRA_THROWS}} rotation blades`);
+        expect(before).toContain('Throw a blade');
+        expect(after).toContain(`Throw {${1 + WHIRLING_EDGE_EXTRA_THROWS}} blades`);
     });
 });

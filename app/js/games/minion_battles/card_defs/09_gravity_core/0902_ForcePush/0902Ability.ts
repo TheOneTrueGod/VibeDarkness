@@ -99,15 +99,15 @@ const COOLDOWN_END = RELEASE_END + FORCE_PUSH_COOLDOWN_DURATION;
 const PUNCH_IMPACT_AT = 0.35;
 
 const TOOLTIP_LINES = [
-    'Fling an enemy. It deals {{ENEMY_DAMAGE}} damage to enemies it hits and takes {{FLUNG_DAMAGE}}',
-    'Takes {{WALL_DAMAGE}} damage on collision with a wall',
-    `{Knockback ${FORCE_PUSH_KNOCKBACK_TIER}}`,
+    'Fling an enemy. It deals {{ENEMY_DAMAGE}} damage to enemies it hits and takes {{FLUNG_DAMAGE}} damage',
+    'It takes {{WALL_DAMAGE}} damage from a wall and {{KNOCKBACK}}',
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     ENEMY_DAMAGE: { kind: 'damage', base: FORCE_PUSH_ENEMY_DAMAGE },
     FLUNG_DAMAGE: { kind: 'damage', base: FORCE_PUSH_FLUNG_HIT_DAMAGE },
     WALL_DAMAGE: { kind: 'damage', base: FORCE_PUSH_WALL_UNIT_DAMAGE },
+    KNOCKBACK: { kind: 'knockback', tier: FORCE_PUSH_KNOCKBACK_TIER },
 };
 
 const FORCE_PUSH_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">

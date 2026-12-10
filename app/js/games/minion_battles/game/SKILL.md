@@ -91,33 +91,6 @@ Use this pattern for any stat that is set once from the def and never mutated at
 
 ### Keyword tooltip format
 
-`getTooltipText()` returns an array of strings. Two line types:
+`getTooltipText()` returns an array of strings. The `{...}` wrapper is what `AbilityTooltip` highlights. Wording, inline keywords, tense forms (`{knocks back}` is still Knockback), and reminder-card tone are **writing-style-abilities** (`STYLE.md` → Keyword lines [Canon] and Reminder card body).
 
-| Line type | Format |
-|-----------|--------|
-| Description line | Prose + inline `{dynamic stats}` (e.g. `` `Deal {${DAMAGE}} damage` ``) |
-| Keyword line | Entire line is `{Keyword value}` only (e.g. `'{Bright 3}'`, `'{Knockback 1}'`) |
-| Keyword-with-effect line | `{Keyword N}: effect` — for keywords that carry an effect (e.g. `` `{Devour Light 1}: gain {1} additional light` ``). Build with `formatKeywordUseTooltip(use)` from `abilities/keywords/` |
-
-The `{...}` wrapper signals to `AbilityTooltip` that the enclosed text is highlighted in amber.
-
-**Keyword lines** — one keyword per array entry, no periods, no prefixes (`On Block:`), no prose:
-
-```typescript
-// Good
-return [
-    `Deal {${DAMAGE}} damage to enemies in the blast`,
-    '{Bright 3}',
-];
-
-// Bad — keyword embedded in prose, prefixed, or punctuated
-return [
-    'Leaves a {Bright 3} at the target point',
-    `On Block: Leaves a {Bright 2} flash`,
-    `{Knockback 3}.`,
-];
-```
-
-**Keyword-with-effect lines** — a keyword that triggers an attached effect keeps the keyword as the line's lead, followed by a colon and a short effect clause. Still one keyword per line, no `On hit:`-style prefixes. See `abilities/keywords/AGENTS.md` for the keyword system.
-
-This replaces the old multi-keyword-per-line pattern (e.g. `` `{Knockback 1}, {${STUN}s} stun.` `` on one entry). For tone and prose rhythm, see **writing-style-abilities** (`STYLE.md` → Keyword lines [Canon]).
+A keyword that belongs to the same action sits in the sentence (`Deal {${DAMAGE}} damage and {Knockback} targets hit`). A keyword that is its own fact is the whole line (`{Bright 3}`), with no period and no `On hit:` prefix. A keyword that carries an extra effect leads its own line: `{Devour Light 1}: gain {1} additional light`, built with `formatKeywordUseTooltip` from `abilities/keywords/`. See `abilities/keywords/AGENTS.md` for the keyword system.
