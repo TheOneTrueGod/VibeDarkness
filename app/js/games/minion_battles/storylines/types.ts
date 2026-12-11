@@ -848,7 +848,10 @@ export interface CampaignChapterDef {
     title?: string;
     /** Design notes for this chapter (e.g. which research tier its campsites grant). Not shown to players. */
     description?: string;
-    /** Mission ids in this chapter, in map display order. */
+    /**
+     * Mission ids in this chapter, in story order (one branch at a time). The Mission Overview lists
+     * them in this order, with each quest bank's quests after the mission that unlocks the bank.
+     */
     missionIds: string[];
     /** Quest slot bank ids shown on this chapter's Mission Map canvas. */
     questBankIds?: string[];

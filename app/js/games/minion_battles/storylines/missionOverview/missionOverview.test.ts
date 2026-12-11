@@ -10,7 +10,13 @@ import { TerrainType } from '../../terrain/TerrainType';
 import type { SpawnWaveEntry } from '../types';
 import { ObjectiveType } from '../objectiveTypes';
 import { MISSION_MAP, STORYLINES } from '..';
-import { groupMissionsByChapter, NO_CHAPTER_GROUP_KEY } from './missionChapterGroups';
+import {
+    groupMissionsByChapter,
+    missionsInItem,
+    NO_CHAPTER_GROUP_KEY,
+    type MissionListItem,
+    type QuestListEntry,
+} from './missionChapterGroups';
 import { collectMissionOverlayShapes } from './missionOverlayShapes';
 import { placeMissionSpawns } from './placeMissionSpawns';
 import { summarizeMissionSpawns } from './missionSpawnSummary';
@@ -151,34 +157,57 @@ describe('collectMissionOverlayShapes', () => {
 });
 
 describe('groupMissionsByChapter', () => {
-    const missions = Object.values(MISSION_MAP).filter((m) => !m.skipBattle);
-    const groups = groupMissionsByChapter(missions, STORYLINES);
-    const entries = groups.flatMap((g) => g.entries);
-    const groupOf = (id: string) => groups.find((g) => g.entries.some((e) => e.mission.missionId === id))?.key;
-    const categoryOf = (id: string) => entries.find((e) => e.mission.missionId === id)?.category;
+    const allMissions = Object.values(MISSION_MAP);
+    const battles = allMissions.filter((m) => !m.skipBattle);
+    const groups = groupMissionsByChapter(allMissions, STORYLINES);
+    const items = groups.flatMap((g) => g.items);
+    const listedIds = (g: { items: MissionListItem[] }) => g.items.flatMap((i) => missionsInItem(i).map((m) => m.missionId));
+    const groupOf = (id: string) => groups.find((g) => listedIds(g).includes(id))?.key;
+    const questItem = (questId: string) =>
+        items.find((i): i is QuestListEntry => i.kind === 'quest' && i.quest.id === questId);
+    const missionCategory = (id: string) =>
+        items.find((i) => i.kind === 'mission' && i.mission.missionId === id)?.category;
 
-    it('lists every mission once, in chapter order with admin-only chapters after player chapters', () => {
-        expect(entries.length).toBe(missions.length);
+    it('lists every battle mission and no non-combat mission outside quests, admin-only chapters last', () => {
+        expect(new Set(groups.flatMap(listedIds))).toEqual(new Set(battles.map((m) => m.missionId)));
+        const standalone = items.filter((i) => i.kind === 'mission').map((i) => i.mission.missionId);
+        expect(new Set(standalone).size).toBe(standalone.length);
         expect(groups[0].key).toBe('world_of_darkness/wod_ch1');
-        expect(groups[0].entries[0].mission.missionId).toBe('dark_awakening');
+        expect(listedIds(groups[0])[0]).toBe('dark_awakening');
         const keys = groups.map((g) => g.key);
         expect(keys.indexOf('world_of_darkness/wod_ch3')).toBeLessThan(keys.indexOf('world_of_darkness/wod_ch0'));
         expect(groups.find((g) => g.key === 'world_of_darkness/wod_ch0')?.adminOnly).toBe(true);
     });
 
-    it("places quest missions in the chapter whose quest banks accept the quest", () => {
+    it('orders a chapter by its missionIds, with quests after the mission that unlocks their bank', () => {
+        const ch3 = groups.find((g) => g.key === 'world_of_darkness/wod_ch3')!;
+        const chapter = STORYLINES.flatMap((s) => s.chapters ?? []).find((c) => c.id === 'wod_ch3')!;
+        const ids = listedIds(ch3);
+        const standalone = ids.filter((id) => chapter.missionIds.includes(id));
+        expect(standalone).toEqual(chapter.missionIds.filter((id) => battles.some((m) => m.missionId === id)));
+        const garden = ids.indexOf('quest_castle_herb_beds');
+        const unlockAfter = STORYLINES[0].questSlotBanks!.find((b) => b.questDefId === questItem('forage_the_garden')?.quest.id)
+            ?.unlockAfterMissionId;
+        expect(garden).toBe(ids.indexOf(unlockAfter!) + 1);
+    });
+
+    it('groups a quest into one item with its non-combat slots as placeholders', () => {
         expect(groupOf('quest_castle_herb_beds')).toBe('world_of_darkness/wod_ch3');
         expect(groupOf('quest_push_north')).toBe('world_of_darkness/wod_ch2');
         expect(groupOf('swarm_pressure')).toBe('bunker_at_the_end/bunker_ch1');
+        const swarmling = items.find(
+            (i): i is QuestListEntry => i.kind === 'quest' && missionsInItem(i).some((m) => m.missionId === 'quest_push_north'),
+        )!;
+        expect(swarmling.category).toBe('sideQuest');
+        expect(swarmling.slots.map((s) => s.kind)).toEqual(['mission', 'nonCombat', 'mission']);
         const last = groups[groups.length - 1];
         if (last.key === NO_CHAPTER_GROUP_KEY) expect(last.label).toBe('Not in a chapter');
     });
 
-    it('tags boss fights and side quests', () => {
-        expect(categoryOf('monster')).toBe('boss');
-        expect(categoryOf('the_kings_court')).toBe('boss');
-        expect(categoryOf('training_grounds')).toBe('sideQuest'); // isSideMission
-        expect(categoryOf('quest_push_north')).toBe('sideQuest'); // from a side-quest bank
-        expect(categoryOf('dark_awakening')).toBe('main');
+    it('tags boss fights and side missions', () => {
+        expect(missionCategory('monster')).toBe('boss');
+        expect(missionCategory('the_kings_court')).toBe('boss');
+        expect(missionCategory('training_grounds')).toBe('sideQuest'); // isSideMission
+        expect(missionCategory('dark_awakening')).toBe('main');
     });
 });

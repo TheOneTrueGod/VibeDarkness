@@ -355,15 +355,17 @@ export const WorldOfDarknessStoryline: StorylineDef = {
                 'Campsite missions in this chapter should generally grant tier 11 or 12 research (new first abilities, or upgrades to the ones chosen in chapter 2).',
             unlockAfterMissionId: 'displacer',
             questBankIds: [WOD_FORAGE_THE_GARDEN_BANK_ID],
+            // Story order, one path at a time: training grounds, garden, court magician, royal
+            // bedchamber, then the great hall and the king.
             missionIds: [
                 CORE_UPGRADE_CH3_MISSION_ID, THE_LONELY_CASTLE_MISSION_ID, THE_CASTLE_COURTYARD_MISSION_ID,
-                CASTLE_CROSSROADS_MISSION_ID, CAMPSITE_CH3_CROSSROADS_MISSION_ID,
-                GREAT_HALL_MISSION_ID, THE_KINGS_COURT_MISSION_ID,
                 KENNELS_AND_RANGE_MISSION_ID, TRAINING_GROUNDS_MISSION_ID, CAMPSITE_CH3_TRAINING_MISSION_ID,
                 OVERGROWN_GARDEN_MISSION_ID, GARDEN_HEART_MISSION_ID,
+                CASTLE_CROSSROADS_MISSION_ID, CAMPSITE_CH3_CROSSROADS_MISSION_ID,
                 CHAPEL_WING_MISSION_ID, EAST_WALL_WALK_MISSION_ID, CAMPSITE_CH3_WALLS_MISSION_ID,
                 WIZARDS_TOWER_MISSION_ID, COURT_MAGICIAN_TOWER_MISSION_ID,
                 BARRACKS_WING_MISSION_ID, WEST_WALL_WALK_MISSION_ID, ROYAL_CHAMBERS_MISSION_ID, ROYAL_BEDCHAMBER_MISSION_ID,
+                GREAT_HALL_MISSION_ID, THE_KINGS_COURT_MISSION_ID,
             ],
             mapBackground: WOD_CH3_MAP_BACKGROUND,
             mapScale: WOD_CH3_MAP_SCALE,
