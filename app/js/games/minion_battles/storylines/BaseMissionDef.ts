@@ -271,6 +271,11 @@ export interface IBaseMissionDef extends MissionBattleConfig {
      * Admins can still select and start it.
      */
     disabled?: boolean;
+    /**
+     * When true, a new victory replaces the research nodes listed on the previous result for this
+     * mission (see `replaceMissionResearchRewards`). Absent / false = research grants only add.
+     */
+    replacesResearchRewardOnReplay?: boolean;
     /** Per-pool ninjutsu configuration. Absent = NINJUTSU_DEFAULT for the 'shadow' pool. */
     ninjutsuPools?: Partial<Record<string, NinjutsuPoolConfig>>;
     /**
@@ -361,6 +366,11 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
      * Admins can still select and start it.
      */
     disabled?: boolean;
+    /**
+     * When true, a new victory replaces the research nodes listed on the previous result for this
+     * mission (see `replaceMissionResearchRewards`). Default `false`.
+     */
+    replacesResearchRewardOnReplay?: boolean = false;
     /** Mission-local tile layout for the composer path. */
     mapLayout?: MissionMapLayout;
     /** Pin spawn/home segment; omit to resolve from campaign context. */

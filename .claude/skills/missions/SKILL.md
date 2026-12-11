@@ -100,6 +100,7 @@ When instructed to have enemies "start spawned" or "spawn at the start", both ph
 - **Ownership:** The **mission definition** (`MissionBattleConfig` / class extending `BaseMissionDef`) owns runtime post-mission choice rows when rewards depend on loadout or research.
 - **Mechanics:** Implement optional `getPostMissionChoiceOptions(params: PostMissionChoiceResolveParams)` on that mission class (see `types.ts`). The post-mission story phrase can use an **empty `options` array** as a placeholder; the client merges in the computed rows from the mission def (see `PostMissionStoryPhase.tsx`).
 - **Colocation:** Keep the helper logic in the **same mission file** unless it becomes large enough to split—then add a helper module under that campaign’s `missions/` folder (e.g. `WorldOfDarkness/missions/`) rather than a shared “choices hub” file.
+- **Campfires and training stations:** A rest spot or training station is a `CampsiteMission` or `CoreUpgradeMission` (`WorldOfDarkness/questMissions/campsite.ts`, `coreUpgrade.ts`). A victory replaces the research listed on the previous result (`replacesResearchRewardOnReplay`). Build the next one as one of those classes so it inherits that.
 
 ## Main weapon (narrative / meta)
 

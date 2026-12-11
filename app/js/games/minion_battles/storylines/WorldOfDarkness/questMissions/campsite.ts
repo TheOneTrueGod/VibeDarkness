@@ -165,6 +165,8 @@ export class CampsiteMission extends BaseMissionDef {
     skipBattle = true;
     /** A campsite is only an upgrade screen: there is no loadout to prepare. */
     skipPrepareScreen = true;
+    /** A later victory replaces the research pick listed on this campsite's previous result. */
+    replacesResearchRewardOnReplay = true;
     lightLevelEnabled = false;
     ninjutsuPools = { shadow: NINJUTSU_DISABLED };
 }

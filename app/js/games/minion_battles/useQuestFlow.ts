@@ -46,6 +46,7 @@ import {
     type CharacterMissionResultExtras,
 } from './character_defs/characterMissionResult';
 import { fromCampaignCharacterData } from './character_defs/CampaignCharacter';
+import { buildReplayedMissionResearchUpdate } from './storylines/replayedMissionResearch';
 import type { QuestResult } from './storylines/questTypes';
 import type { RecordMissionResultFn } from './phaseHandlers/types';
 
@@ -149,8 +150,22 @@ export function useQuestFlow({
                     nextExtras,
                 );
                 if (!updatedList) return { extras: nextExtras, record };
+                // Replay replaces this mission's research reward (campfires, Core Upgrade): the character's
+                // research follows the new reward list instead of stacking on the previous clear.
+                const researchPatch =
+                    result === 'victory'
+                        ? buildReplayedMissionResearchUpdate({
+                              replacesResearchRewardOnReplay: MISSION_MAP[missionId]?.replacesResearchRewardOnReplay,
+                              researchTrees: character.researchTrees,
+                              researchNodeLevels: character.researchNodeLevels,
+                              researchSources: character.researchSources,
+                              previousRewards: existingList.find((r) => r.missionId === missionId)?.researchRewards,
+                              nextRewards: nextExtras?.researchRewards,
+                          })
+                        : null;
                 await api.updateCharacter(sel, {
                     missionResults: { ...existingMap, [campaignId]: updatedList },
+                    ...(researchPatch ?? {}),
                 });
             } catch (e) {
                 console.warn('Failed to persist character mission result:', e);
