@@ -6,7 +6,7 @@
  * paths, water and walls survive) and coloured with `TERRAIN_PROPERTIES[type].color`, the same
  * colours as the segment `.svg` previews. Runs of one colour are merged across tile seams on each
  * pixel row, so a stretch of grass over several tiles is one rect. Addresses with no segment draw
- * nothing.
+ * nothing, unless the def sets `emptyFill`, which paints those addresses as that terrain.
  */
 import type { SegmentGridMapBackgroundDef } from '../../../../storylines/types';
 import type { MapSegmentData } from '../../../../terrain/segmentSchema';
@@ -61,7 +61,7 @@ export function buildSegmentGridBackground(
     const widthPx = cols * resolution;
     const heightPx = rows * resolution;
 
-    // Block-wide pixel grid; null where no segment is registered.
+    // Block-wide pixel grid; null where no segment is registered and `emptyFill` is unset.
     const pixels: (TerrainType | null)[][] = Array.from({ length: heightPx }, () => new Array(widthPx).fill(null));
     const filled = new Set<string>();
     for (const segment of segments) {
@@ -75,6 +75,15 @@ export function buildSegmentGridBackground(
         for (let py = 0; py < resolution; py++) {
             const row = pixels[tr * resolution + py];
             for (let px = 0; px < resolution; px++) row[tc * resolution + px] = summary[py][px];
+        }
+    }
+
+    const emptyFill = def.emptyFill;
+    if (emptyFill !== undefined) {
+        for (const row of pixels) {
+            for (let x = 0; x < widthPx; x++) {
+                if (row[x] === null) row[x] = emptyFill;
+            }
         }
     }
 

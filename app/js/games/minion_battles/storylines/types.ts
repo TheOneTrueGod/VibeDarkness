@@ -10,6 +10,7 @@ import type { AISettings } from '../game/units/Unit';
 import type { UnitTag } from '../game/units/unitTag';
 import type { SentryPatrolConfig } from '../game/units/unitAI/sentryPatrol/context';
 import type { TerrainGrid } from '../terrain/TerrainGrid';
+import type { TerrainType } from '../terrain/TerrainType';
 import type { MissionMapLayout } from '../terrain/missionLayout';
 export type { MissionMapLayout };
 import type { CampaignResourceKey, MissionResult } from '../../../types';
@@ -883,8 +884,9 @@ export interface CampaignChapterDef {
 /**
  * Mission Map background drawn from registered map segments: the block of world-grid addresses
  * `col0..col0+cols-1` x `row0..row0+rows-1`, one `tilePx` square per segment, with the top-left of
- * `(col0, row0)` at map-space `(originX, originY)`. Addresses with no registered segment draw nothing.
- * Built by `ui/components/CharacterEditor/MissionMap/segmentGridBackground.ts`.
+ * `(col0, row0)` at map-space `(originX, originY)`. Addresses with no registered segment draw
+ * nothing, unless `emptyFill` paints them. Built by
+ * `ui/components/CharacterEditor/MissionMap/segmentGridBackground.ts`.
  */
 export interface SegmentGridMapBackgroundDef {
     kind: 'segmentGrid';
@@ -897,6 +899,11 @@ export interface SegmentGridMapBackgroundDef {
     originY: number;
     /** Group opacity of the whole background (default `SEGMENT_GRID_BACKGROUND_DEFAULT_OPACITY`). */
     opacity?: number;
+    /**
+     * Terrain painted on addresses in the block that have no registered segment.
+     * Omit to leave those addresses blank.
+     */
+    emptyFill?: TerrainType;
 }
 
 /** Every Mission Map background kind (only segment grids so far). */
