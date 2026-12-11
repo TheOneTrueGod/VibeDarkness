@@ -2,8 +2,8 @@ import type { StorylineDef } from '../types';
 import type { QuestEligibilityFilters, QuestSlotBank } from '../questTypes';
 import { LOCATION_PLAINS_TAG } from './questMissions/questMissionConstants';
 import {
-    WOD_CH1_CORE_AWAKENING_POSITION,
-    WOD_CH1_MAP_BACKGROUND,
+    WOD_CH1_MAP_X_COL0,
+    WOD_CH1_MAP_Y_ROW1,
 } from './chapter1Map';
 import {
     WOD_CH2_MAP_X_COL0,
@@ -98,9 +98,9 @@ export const WOD_POST_CORE_QUEST_BANK_3_REQUIRED_CLEARS = 2;
 /** A dedicated quest node is complete after one clear of its pinned quest. */
 export const WOD_DEDICATED_QUEST_REQUIRED_CLEARS = 1;
 
-/** Core Awakening map position (chapter 1, on the cave's east-wall crystals). */
-export const CORE_AWAKENING_MAP_X = WOD_CH1_CORE_AWAKENING_POSITION.x;
-export const CORE_AWAKENING_MAP_Y = WOD_CH1_CORE_AWAKENING_POSITION.y;
+/** Core Awakening map position (chapter 1, bottom-left of the snake). */
+export const CORE_AWAKENING_MAP_X = WOD_CH1_MAP_X_COL0;
+export const CORE_AWAKENING_MAP_Y = WOD_CH1_MAP_Y_ROW1;
 /** Legacy export; Swarmling Source sits on chapter 2 row 0. */
 export const POST_CORE_QUEST_BANK_MAP_Y = WOD_CH2_MAP_Y_ROW0;
 
@@ -319,7 +319,6 @@ export const WorldOfDarknessStoryline: StorylineDef = {
     ],
     chapters: [
         {
-            // Positions and background: see chapter1Map.ts.
             id: 'wod_ch1',
             numeral: 'I',
             title: 'A Dark Awakening',
@@ -328,7 +327,6 @@ export const WorldOfDarknessStoryline: StorylineDef = {
                 'dark_awakening', 'towards_the_light', 'light_empowered',
                 'cave_respite', 'monster', 'core_awakening',
             ],
-            mapBackground: WOD_CH1_MAP_BACKGROUND,
         },
         {
             id: 'wod_ch2',

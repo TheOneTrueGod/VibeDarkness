@@ -8,7 +8,7 @@
  */
 
 import { BaseMissionDef } from '../../BaseMissionDef';
-import { WOD_CH1_CORE_AWAKENING_POSITION } from '../chapter1Map';
+import { WOD_CH1_MAP_X_COL0, WOD_CH1_MAP_Y_ROW1 } from '../chapter1Map';
 import type { StoryChoiceOptionRow } from '../../storyTypes';
 import type { PostMissionChoiceResolveParams } from '../../types';
 import { chapter1Scripts } from '../../../../../storylines/worldOfDarkness/chapter1.script';
@@ -223,7 +223,7 @@ export class CoreAwakeningMission extends BaseMissionDef {
     }
 
     missionId = 'core_awakening';
-    mapPosition = WOD_CH1_CORE_AWAKENING_POSITION;
+    mapPosition = { x: WOD_CH1_MAP_X_COL0, y: WOD_CH1_MAP_Y_ROW1 };
     missionType = 'story' as const;
     description = CORE_AWAKENING_SCRIPT.description;
     campaignId = 'world_of_darkness';

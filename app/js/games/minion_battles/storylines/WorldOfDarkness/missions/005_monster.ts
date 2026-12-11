@@ -8,7 +8,7 @@
 
 import { KNOWLEDGE_COMPLETED_CHAPTER_1 } from '../../../../../accountKnowledge';
 import { BaseMissionDef } from '../../BaseMissionDef';
-import { WOD_CH1_MONSTER_POSITION } from '../chapter1Map';
+import { WOD_CH1_MAP_X_COL1, WOD_CH1_MAP_Y_ROW1 } from '../chapter1Map';
 import { NINJUTSU_DISABLED } from '../../../game/ninjutsu/ninjutsuConfig';
 import type { LevelEvent, SpecialTilePlacement } from '../../types';
 import { ENEMY_ALPHA_WOLF } from '../../../constants/enemyConstants';
@@ -122,7 +122,7 @@ export class MonsterMission extends BaseMissionDef {
     segmentIds = ['49_50_path_to_cave', '50_50_crystal_cave'];
 
     missionId = 'monster';
-    mapPosition = WOD_CH1_MONSTER_POSITION;
+    mapPosition = { x: WOD_CH1_MAP_X_COL1, y: WOD_CH1_MAP_Y_ROW1 };
     missionType = 'boss' as const;
     description = MONSTER_SCRIPT.description;
     campaignId = 'world_of_darkness';

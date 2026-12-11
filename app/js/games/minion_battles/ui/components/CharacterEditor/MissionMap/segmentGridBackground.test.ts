@@ -64,16 +64,6 @@ describe('buildSegmentGridBackground', () => {
         expect(buildSegmentGridBackground(DEF, [], 4).rects).toEqual([]);
     });
 
-    it('paints empty addresses with emptyFill and merges them into neighbouring rock', () => {
-        const bg = buildSegmentGridBackground(
-            { ...DEF, emptyFill: TerrainType.Rock },
-            [segment(11, 20, TerrainType.Rock)],
-            4,
-        );
-        expect(bg.rects).toHaveLength(4);
-        expect(bg.rects.every((r) => r.x === 100 && r.width === 80 && r.fill === TERRAIN_PROPERTIES[TerrainType.Rock].color)).toBe(true);
-    });
-
     it('keeps the first segment registered at an address', () => {
         const bg = buildSegmentGridBackground(
             { ...DEF, cols: 1 },

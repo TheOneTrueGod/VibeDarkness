@@ -15,7 +15,7 @@ import {
     EARLY_MISSION_STARTING_HUNGER_FRACTION,
 } from '../earlyMissionFood';
 import { ObjectiveType } from '../../objectiveTypes';
-import { WOD_CH1_TOWARDS_THE_LIGHT_POSITION } from '../chapter1Map';
+import { WOD_CH1_MAP_X_COL1, WOD_CH1_MAP_Y_ROW0 } from '../chapter1Map';
 import { NINJUTSU_DISABLED } from '../../../game/ninjutsu/ninjutsuConfig';
 import type {
     BattleObjectiveDef,
@@ -188,7 +188,7 @@ export class TowardsTheLightMission extends BaseMissionDef {
     segmentIds = ['48_50_wakeup', '49_50_path_to_cave', '50_50_crystal_cave'];
 
     missionId = 'towards_the_light';
-    mapPosition = WOD_CH1_TOWARDS_THE_LIGHT_POSITION;
+    mapPosition = { x: WOD_CH1_MAP_X_COL1, y: WOD_CH1_MAP_Y_ROW0 };
     missionType = 'battle' as const;
     startingHungerFraction = EARLY_MISSION_STARTING_HUNGER_FRACTION;
     lowFoodPenalty = EARLY_MISSION_LOW_FOOD_PENALTY;

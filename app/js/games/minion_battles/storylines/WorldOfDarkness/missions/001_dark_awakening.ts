@@ -12,7 +12,7 @@ import {
 	EARLY_MISSION_STARTING_HUNGER_FRACTION,
 } from '../earlyMissionFood';
 import { ObjectiveType } from '../../objectiveTypes';
-import { WOD_CH1_DARK_AWAKENING_POSITION } from '../chapter1Map';
+import { WOD_CH1_MAP_X_COL0, WOD_CH1_MAP_Y_ROW0 } from '../chapter1Map';
 import type { BattleObjectiveDef, LevelEvent, SpecialTilePlacement } from '../../types';
 import { ENEMY_DARK_WOLF } from '../../../constants/enemyConstants';
 import { NINJUTSU_DISABLED } from '../../../game/ninjutsu/ninjutsuConfig';
@@ -191,7 +191,7 @@ const DARK_AWAKENING_SCRIPT = chapter1Scripts.dark_awakening;
 
 export class DarkAwakeningMission extends BaseMissionDef {
 	missionId = 'dark_awakening';
-	mapPosition = WOD_CH1_DARK_AWAKENING_POSITION;
+	mapPosition = { x: WOD_CH1_MAP_X_COL0, y: WOD_CH1_MAP_Y_ROW0 };
 	missionType = 'battle' as const;
 	startingHungerFraction = EARLY_MISSION_STARTING_HUNGER_FRACTION;
 	lowFoodPenalty = EARLY_MISSION_LOW_FOOD_PENALTY;

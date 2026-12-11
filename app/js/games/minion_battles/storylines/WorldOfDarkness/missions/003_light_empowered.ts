@@ -12,7 +12,7 @@ import {
 	EARLY_MISSION_STARTING_HUNGER_FRACTION,
 } from '../earlyMissionFood';
 import { ObjectiveType } from '../../objectiveTypes';
-import { WOD_CH1_FIND_FOOD_POSITION } from '../chapter1Map';
+import { WOD_CH1_MAP_X_COL2, WOD_CH1_MAP_Y_ROW0 } from '../chapter1Map';
 import { NINJUTSU_DISABLED } from '../../../game/ninjutsu/ninjutsuConfig';
 import type { BattleObjectiveDef, LevelEvent, SpecialTilePlacement } from '../../types';
 import { ENEMY_DARK_WOLF, ENEMY_BOAR, SLIME } from '../../../constants/enemyConstants';
@@ -199,7 +199,7 @@ export class LightEmpoweredMission extends BaseMissionDef {
 	segmentIds = ['50_49_cliff_path_north', '50_50_crystal_cave'];
 
 	missionId = 'light_empowered';
-	mapPosition?: { x: number; y: number } = WOD_CH1_FIND_FOOD_POSITION;
+	mapPosition?: { x: number; y: number } = { x: WOD_CH1_MAP_X_COL2, y: WOD_CH1_MAP_Y_ROW0 };
 	missionType = 'battle' as const;
 	startingHungerFraction = EARLY_MISSION_STARTING_HUNGER_FRACTION;
 	lowFoodPenalty = EARLY_MISSION_LOW_FOOD_PENALTY;
