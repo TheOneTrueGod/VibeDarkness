@@ -15,6 +15,8 @@ export interface TooltipSegment {
     role: 'static' | 'dynamic';
     /** Optional hex colour override (e.g. `#RRGGBB`). */
     color?: string;
+    /** Strength figure. Encoded `{*n}` so a verbal tooltip says a word (`tooltipMagnitude.ts`). */
+    magnitude?: boolean;
 }
 
 /** Battle vs out-of-battle inputs for token resolution (no UI imports). */
@@ -35,6 +37,8 @@ export interface TooltipResolveContext {
 export type TooltipTokenBinding =
     | { kind: 'damage'; base: number }
     | { kind: 'plain'; value: string | number }
+    /** A strength that is not the word "damage" (a heal). Verbal tooltips say a word for it. */
+    | { kind: 'magnitude'; value: number }
     | { kind: 'knockback'; tier: number }
     | { kind: 'pull'; tier: number };
 
@@ -79,6 +83,10 @@ const DEFAULT_KIND_RESOLVERS: Record<TooltipTokenBinding['kind'], TooltipTokenKi
         const value = (binding as { kind: 'plain'; value: string | number }).value;
         const text = typeof value === 'number' ? formatTooltipNumber(value) : String(value);
         return { text, role: 'dynamic' };
+    },
+    magnitude: (binding) => {
+        const value = (binding as { kind: 'magnitude'; value: number }).value;
+        return { text: formatTooltipNumber(value), role: 'dynamic', magnitude: true };
     },
     knockback: (binding) => {
         const tier = (binding as { kind: 'knockback'; tier: number }).tier;
@@ -162,8 +170,9 @@ export function encodeTooltipSegmentsToLegacyLine(segments: TooltipSegment[]): s
     return segments
         .map((seg) => {
             if (seg.role === 'static') return seg.text;
-            if (seg.color) return `{${seg.text}:${seg.color}}`;
-            return `{${seg.text}}`;
+            const body = seg.magnitude ? `*${seg.text}` : seg.text;
+            if (seg.color) return `{${body}:${seg.color}}`;
+            return `{${body}}`;
         })
         .join('');
 }

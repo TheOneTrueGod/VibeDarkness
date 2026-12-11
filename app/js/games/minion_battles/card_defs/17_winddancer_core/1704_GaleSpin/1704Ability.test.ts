@@ -116,8 +116,10 @@ describe('GaleSpinAbility_1704 definition', () => {
         expect(spin.start).toBeCloseTo(confirm.end);
     });
 
-    it('shows the damage as 4x3', () => {
-        expect(GaleSpinAbility_1704.getTooltipText()[0]).toContain(`{${GALE_SPIN_DAMAGE}}x{${GALE_SPIN_TURNS}}`);
+    it('shows the damage and how many times the spin hits', () => {
+        const line = GaleSpinAbility_1704.getTooltipText()[0];
+        expect(line).toContain(`{${GALE_SPIN_DAMAGE}} damage`);
+        expect(line).toContain(`{${GALE_SPIN_TURNS}} times`);
     });
 
     it('does not show the Swift keyword', () => {

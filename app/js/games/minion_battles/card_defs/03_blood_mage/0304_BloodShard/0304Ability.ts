@@ -238,7 +238,7 @@ function buildBloodShardTimings(maxHosts: number) {
 }
 
 const BASE_SPLINTER_LINE =
-    '{Bleed}: the nearest bleeding enemy bursts a shard for {{SPLINTER_HOST_DAMAGE}}, consumes {{SPLINTER_BLEED}} stacks, then {{SPLINTER_FLIGHT_DAMAGE}}';
+    '{Bleed}: the nearest bleeding enemy bursts a shard for {{SPLINTER_HOST_DAMAGE}} damage, consumes {{SPLINTER_BLEED}} stacks, then {{SPLINTER_FLIGHT_DAMAGE}} damage';
 
 const TOOLTIP_LINES = [
     'Deal {{DAMAGE}} damage to the first enemy hit',
@@ -246,7 +246,7 @@ const TOOLTIP_LINES = [
 
 /** Blood Splinters tooltip line; pair with `BLOOD_SPLINTER_TOOLTIP_BINDINGS`. */
 export const BLOOD_SPLINTER_TOOLTIP_LINE =
-    '{Bleed}: the nearest {{SPLINTER_HOSTS}} bleeding enemies each burst a shard for {{SPLINTER_HOST_DAMAGE}}, consume {{SPLINTER_BLEED}} stacks, then {{SPLINTER_FLIGHT_DAMAGE}}';
+    '{Bleed}: the nearest {{SPLINTER_HOSTS}} bleeding enemies each burst a shard for {{SPLINTER_HOST_DAMAGE}} damage, consume {{SPLINTER_BLEED}} stacks, then {{SPLINTER_FLIGHT_DAMAGE}} damage';
 
 export const BLOOD_SPLINTER_TOOLTIP_BINDINGS: TooltipTokenBindings = {
     SPLINTER_HOST_DAMAGE: { kind: 'damage', base: BLOOD_SPLINTER_HOST_DAMAGE },

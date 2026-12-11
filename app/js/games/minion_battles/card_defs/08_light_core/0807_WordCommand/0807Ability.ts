@@ -198,7 +198,7 @@ export const WordCommandAbility = defineAbility({
         return [
             `Bind Lanternites from a nest, up to {${WORD_COMMAND_PET_COUNT}}`,
             `They strike {${LANTERNITE_STRIKE_ATTACKS_PER_ROUND}} times a round`,
-            `Each gains a {${WORD_COMMAND_SHIELD_HP}} shield`,
+            `Each gains a {*${WORD_COMMAND_SHIELD_HP}} shield`,
         ];
     },
 });

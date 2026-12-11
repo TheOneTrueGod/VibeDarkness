@@ -29,7 +29,7 @@ const BASE_DAMAGE = 6;
 const ARMOUR_TO_DAMAGE_RATIO = 2;
 
 const TOOLTIP_LINES = [
-    'Shatter a target for {{DAMAGE}} + {{ARMOUR_RATIO}}x current armour damage',
+    'Shatter a target for {{DAMAGE}} damage plus {{ARMOUR_RATIO}} times its current armour',
     'Consumes one nearby stone at the target',
 ] as const;
 

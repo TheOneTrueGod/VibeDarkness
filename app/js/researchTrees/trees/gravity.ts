@@ -239,7 +239,7 @@ export const gravityTree: ResearchTreeDef = {
             id: GRAVITY_NODE_LEADEN_SHIELD,
             title: 'Leaden Shield',
             description:
-                'You learn to pull the air around an ally tighter still. Gravity Shield blocks more of each hit, lasts more hits, and gives back Gravity on its first 4 blocks.',
+                'You learn to pull the air tighter. Gravity Shield blocks more, lasts longer, and returns more Gravity.',
             flavorText: 'Blades sink into it like stones into mud.',
             order: 14,
             tier: 12,
@@ -299,7 +299,7 @@ export const gravityTree: ResearchTreeDef = {
             id: GRAVITY_NODE_WIDE_LOCUS,
             title: 'Wide Locus',
             description:
-                "You learn to spread Gravity Locus's hold. Pull reaches further from its center, and Push runs twice as far ahead and wider.",
+                'You learn to spread the hold. Pull reaches further, and Push runs twice as far ahead and wider.',
             flavorText: 'The ground bends a little further every time.',
             order: 17,
             tier: 12,

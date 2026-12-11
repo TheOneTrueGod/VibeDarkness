@@ -190,10 +190,7 @@ export const GravityShieldAbility = defineAbility({
         const refund = GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND + (mod.resourceGainFlat ?? 0);
         const refundBlocks = GRAVITY_SHIELD_REFUND_BLOCKS + (mod.triggerCapFlat ?? 0);
         return [
-            `Give an ally a {Constant Shield} of {${floor}} for {${hits}} hits or {${GRAVITY_SHIELD_DURATION_SECONDS}}s`,
-            refundBlocks > 1
-                ? `The first {${refundBlocks}} times it absorbs an attack, gain {${refund}} Gravity each time`
-                : `The first time it absorbs an attack, gain {${refund}} Gravity`,
+            `Give an ally a {*${floor}} {Constant Shield}. It lasts for {${hits}} hits or {${GRAVITY_SHIELD_DURATION_SECONDS}} seconds, and the first {${refundBlocks}} hits grant {${refund}} Gravity each`,
         ];
     },
 });

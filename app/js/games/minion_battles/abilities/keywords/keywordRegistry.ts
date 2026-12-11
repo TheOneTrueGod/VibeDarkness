@@ -259,7 +259,7 @@ registerGlossaryTerm({
 registerGlossaryTerm({
     title: 'Guard Shield',
     matches: ['guard shield'],
-    description: `Shield that refills to {${GUARD_SHIELD_FLOOR}} after every hit, for up to {${GUARD_SHIELD_MAX_HITS}} hits`,
+    description: `Shield that refills to {*${GUARD_SHIELD_FLOOR}} after every hit, for up to {${GUARD_SHIELD_MAX_HITS}} hits`,
 });
 
 registerGlossaryTerm({

@@ -75,7 +75,7 @@ const WEAPON_COST: DroppedWeaponCost = { count: ARMORY_DEPLOYABLE_WEAPON_COST, r
 const SHORT_COLOR = 0xef4444;
 
 const TOOLTIP_LINES = [
-    'A turret within {{RANGE}} tiles shoots {{SHOTS}} times for {{DAMAGE}}, once each quarter round. It consumes {{WEAPONS}} dropped weapons within {{RANGE}} tiles',
+    'A turret within {{RANGE}} tiles shoots {{SHOTS}} times for {{DAMAGE}} damage, once each quarter round. It consumes {{WEAPONS}} dropped weapons within {{RANGE}} tiles',
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

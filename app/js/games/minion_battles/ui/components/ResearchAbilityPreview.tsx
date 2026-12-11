@@ -24,6 +24,7 @@ import { useResearchPreviewStyle } from '../../research/researchPreviewStyle';
 import InlineDiffText, { DiffArrow, InlineDiffLineView } from './InlineDiffText';
 import { AbilityTooltipCards, tooltipKeywordEntries } from './AbilityTooltip';
 import { useAbilityTooltipParts } from '../abilityTooltipComplexity';
+import { verbalizeTooltipSegments } from '../../abilities/tooltipMagnitude';
 import { recoveryGlossaryEntries } from './recoveryChargeDefinitions';
 import { getAbilityReach, type AbilityReach } from '../../abilities/abilityReach';
 import { getAbilityUseConfig } from '../../abilities/abilityUses';
@@ -171,17 +172,20 @@ function sameReach(a: AbilityReach, b: AbilityReach): boolean {
  * The upgraded ability's tooltip as one card: its name and text diffed word by word, the after timeline
  * (with the old one when it changes) and the after card's keyword reminders. Null when either ability is unknown.
  */
-function diffUpgrade({ pair, beforeView, afterView }: UpgradeProps): UpgradeDiff | null {
+function diffUpgrade({ pair, beforeView, afterView }: UpgradeProps, verbalNumbers: boolean): UpgradeDiff | null {
     const before = getAbility(pair.beforeAbilityId);
     const after = getAbility(pair.afterAbilityId);
     if (!before || !after) return null;
+    const beforeLines = getAbilityTooltipLines(before, beforeView).map(parseTooltipLine);
     const afterLines = getAbilityTooltipLines(after, afterView).map(parseTooltipLine);
+    // Keyword cards still match "Pierce 1"; the diff the player reads uses the words.
+    const shown = (rows: typeof afterLines) => (verbalNumbers ? verbalizeTooltipSegments(rows) : rows);
     const timeline = simplifiedAbilityTimelineFor(after, undefined, afterView);
     const previousTimeline = simplifiedAbilityTimelineFor(before, undefined, beforeView);
     const useConfig = getAbilityUseConfig(after.id);
     return {
         title: diffInlineText(before.name, after.name),
-        lines: diffInlineLines(getAbilityTooltipLines(before, beforeView).map(parseTooltipLine), afterLines),
+        lines: diffInlineLines(shown(beforeLines), shown(afterLines)),
         flavorText: after.flavorText,
         timeline,
         previousTimeline: sameTimeline(timeline, previousTimeline) ? undefined : previousTimeline,
@@ -201,9 +205,12 @@ function diffUpgrade({ pair, beforeView, afterView }: UpgradeProps): UpgradeDiff
  */
 function UpgradeInline(props: UpgradeProps) {
     const { pair, beforeView, afterView } = props;
-    const diff = useMemo(() => diffUpgrade({ pair, beforeView, afterView }), [pair, beforeView, afterView]);
     // A timing or reach change the player's tooltip complexity hides doesn't count as a visible change.
     const parts = useAbilityTooltipParts();
+    const diff = useMemo(
+        () => diffUpgrade({ pair, beforeView, afterView }, parts.verbalNumbers),
+        [pair, beforeView, afterView, parts.verbalNumbers],
+    );
     if (
         !diff ||
         (

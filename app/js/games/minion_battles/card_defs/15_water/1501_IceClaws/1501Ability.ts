@@ -77,7 +77,7 @@ export const ICE_LEFT_CLAW_HITBOX: AimFrameSegmentHitboxSpec = COMBO.leftClaw;
 export const ICE_RIGHT_CLAW_HITBOX: AimFrameSegmentHitboxSpec = COMBO.rightClaw;
 
 const TOOLTIP_LINES = [
-    `Deal {{DAMAGE}} x ${BLOODY_CLAWS_HITBOX_COUNT} damage. Each claw hits up to {${BLOODY_CLAWS_TARGETS_PER_CLAW}} enemies and {Bleed ${BLOODY_CLAWS_BLEED_STACKS}}`,
+    `Each of ${BLOODY_CLAWS_HITBOX_COUNT} claws deals {{DAMAGE}} damage to up to {${BLOODY_CLAWS_TARGETS_PER_CLAW}} enemies and {Bleed ${BLOODY_CLAWS_BLEED_STACKS}}`,
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

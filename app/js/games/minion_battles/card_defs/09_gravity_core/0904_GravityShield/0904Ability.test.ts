@@ -456,10 +456,10 @@ describe('GravityShieldAbility', () => {
         it('shows the upgraded numbers in the tooltip', () => {
             const caster = upgradedCaster();
             const text = GravityShieldAbility.getTooltipText({ getLocalPlayerUnit: () => caster }).join(' ');
-            expect(text).toContain('{3}');
+            expect(text).toContain('{*3}');
             expect(text).toContain('{7} hits');
-            expect(text).toContain('first {4} times');
-            expect(text).toContain(`{${GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND}} Gravity each time`);
+            expect(text).toContain('first {4} hits');
+            expect(text).toContain(`{${GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND}} Gravity each`);
         });
     });
 });

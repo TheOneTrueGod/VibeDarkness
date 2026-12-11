@@ -28,7 +28,7 @@ const KNOCKBACK_TIER = 1;
 
 const TOOLTIP_LINES = [
     'Fire a pulsing energy projectile',
-    'Explodes, dealing {{DAMAGE}} to up to {{MAX_TARGETS}} enemies',
+    'Explodes, dealing {{DAMAGE}} damage to up to {{MAX_TARGETS}} enemies',
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

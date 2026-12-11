@@ -14,7 +14,7 @@ final class AccountPreferences
 {
     /** @var array<string, list<string>> Preference key => allowed values. */
     public const ALLOWED = [
-        'abilityTooltipComplexity' => ['minimal', 'low', 'high'],
+        'abilityTooltipComplexity' => ['minimal', 'veryLow', 'low', 'high'],
     ];
 
     public static function isValid(string $key, mixed $value): bool

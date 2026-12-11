@@ -184,7 +184,7 @@ function cachedWhirlingTimings(extra: number): AbilityTimingInterval[] {
 }
 
 const TOOLTIP_LINES = [
-    `Throw a blade that deals {{DAMAGE}} damage on the way, then {{DAMAGE}} more while it spins for ${WHIRLING_EDGE_STATION_SEC} second${WHIRLING_EDGE_STATION_SEC === 1 ? '' : 's'}`,
+    `Throw a blade that deals {{DAMAGE}} damage on the way, then {{DAMAGE}} more damage while it spins for ${WHIRLING_EDGE_STATION_SEC} second${WHIRLING_EDGE_STATION_SEC === 1 ? '' : 's'}`,
 ] as const;
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: WHIRLING_EDGE_DAMAGE },
@@ -256,7 +256,7 @@ export const WhirlingEdgeAbility_1705 = defineAbility({
         // no combo, so it shows the blade the upgrade adds.
         const throws = tipCtx.attacker ? 1 + extraThrows(tipCtx.attacker) : 1 + granted;
         const lines = throws > 1
-            ? [`Throw {{THROWS}} blades that deal {{DAMAGE}} damage on the way, then {{DAMAGE}} more while they spin for ${WHIRLING_EDGE_STATION_SEC} second${WHIRLING_EDGE_STATION_SEC === 1 ? '' : 's'}`]
+            ? [`Throw {{THROWS}} blades that deal {{DAMAGE}} damage on the way, then {{DAMAGE}} more damage while they spin for ${WHIRLING_EDGE_STATION_SEC} second${WHIRLING_EDGE_STATION_SEC === 1 ? '' : 's'}`]
             : [...TOOLTIP_LINES];
         return formatTooltipLegacyLines(
             lines,

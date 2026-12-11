@@ -223,7 +223,7 @@ export const DisplacementStrikePetAbility: AbilityStatic = defineAbility({
     getRange: () => ({ minRange: 0, maxRange: 100000 }),
     getTooltipText(): string[] {
         return [
-            `Dash through the target for {${DISPLACEMENT_STRIKE_DAMAGE}}. Clones hunt for {${DISPLACEMENT_STRIKE_CLONE_SECONDS}}s`,
+            `Dash through the target for {${DISPLACEMENT_STRIKE_DAMAGE}} damage. Clones hunt for {${DISPLACEMENT_STRIKE_CLONE_SECONDS}} seconds`,
         ];
     },
 });

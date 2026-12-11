@@ -26,6 +26,7 @@ function check(bool $ok, string $label): void
 }
 
 check(AccountPreferences::isValid('abilityTooltipComplexity', 'minimal'), 'accepts an allowed value');
+check(AccountPreferences::isValid('abilityTooltipComplexity', 'veryLow'), 'accepts very low');
 check(!AccountPreferences::isValid('abilityTooltipComplexity', 'extreme'), 'rejects an unknown value');
 check(!AccountPreferences::isValid('abilityTooltipComplexity', 1), 'rejects a non-string value');
 check(!AccountPreferences::isValid('isAdmin', 'high'), 'rejects an unknown key');

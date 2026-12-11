@@ -16,7 +16,8 @@ import type { SimplifiedAbilityTimeline as SimplifiedTimelineModel } from '../..
 import { SimplifiedAbilityTimeline } from './SimplifiedAbilityTimeline';
 import type { AbilityReach } from '../../abilities/abilityReach';
 import AbilityReachRow from './AbilityReachRow';
-import { useAbilityTooltipParts } from '../abilityTooltipComplexity';
+import { useAbilityTooltipParts, type AbilityTooltipParts } from '../abilityTooltipComplexity';
+import { verbalizeTooltipNumbers, verbalizeTooltipSegments } from '../../abilities/tooltipMagnitude';
 
 /** Unified render shape (legacy parse + TooltipSegment). */
 type RenderSegment = TooltipLineSegment;
@@ -38,6 +39,20 @@ function resolveLinesForRender(
         return segmentLines.map((row) => row.map(tooltipSegmentToRender));
     }
     return lines.map(parseTooltipLine);
+}
+
+/** Keyword cards for this complexity. Words replace figures when the level says so, including inside the descriptions. */
+function keywordEntriesForParts(
+    entries: readonly KeywordGlossaryEntry[],
+    parts: Pick<AbilityTooltipParts, 'keywordCards' | 'verbalNumbers'>,
+): readonly KeywordGlossaryEntry[] {
+    if (!parts.keywordCards) return [];
+    if (!parts.verbalNumbers) return entries;
+    return entries.map((entry) => ({
+        ...entry,
+        title: verbalizeTooltipNumbers(entry.title),
+        description: verbalizeTooltipNumbers(entry.description),
+    }));
 }
 
 function renderSegmentSpans(
@@ -109,10 +124,13 @@ export default function AbilityTooltip({
 }: AbilityTooltipProps) {
     const reasonDisplay = disabledReason ? getDisabledReasonDisplay(disabledReason) : null;
     const renderedLines = resolveLinesForRender(lines, segmentLines);
-    // Reminder cards for described keywords used above (e.g. Rend), shown beside the tooltip.
+    // Reminder cards match the real keyword text ("Pierce 1"), before a word level swaps the digits.
     const keywordEntries = tooltipKeywordEntries(renderedLines, extraKeywordEntries);
     // Ability Tooltip Complexity: which optional parts this player sees.
     const parts = useAbilityTooltipParts();
+    const displayLines = parts.verbalNumbers ? verbalizeTooltipSegments(renderedLines) : renderedLines;
+    const shownFlavor = flavorText && parts.verbalNumbers ? verbalizeTooltipNumbers(flavorText) : flavorText;
+    const shownKeywords = keywordEntriesForParts(keywordEntries, parts);
 
     if (isMobileOverlay) {
         return (
@@ -130,18 +148,18 @@ export default function AbilityTooltip({
                     </button>
                 </div>
                 <div className="text-gray-200 text-xs leading-relaxed space-y-1">
-                    {renderedLines.map((segs, i) => (
+                    {displayLines.map((segs, i) => (
                         <div key={i} style={{ lineHeight: LINE_HEIGHT }}>
                             {renderSegmentSpans(segs, 'text-muted')}
                         </div>
                     ))}
                 </div>
-                {flavorText && <p className="mt-2 text-xs italic text-muted">{flavorText}</p>}
+                {shownFlavor && <p className="mt-2 text-xs italic text-muted">{shownFlavor}</p>}
                 {parts.timeline && timeline && <SimplifiedAbilityTimeline timeline={timeline} className="mt-3" />}
                 {parts.reach && reach && <AbilityReachRow reach={reach} className="mt-2" />}
-                {parts.keywordCards && keywordEntries.length > 0 && (
+                {shownKeywords.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-2">
-                        {keywordEntries.map((entry) => (
+                        {shownKeywords.map((entry) => (
                             <KeywordCard key={entry.title} entry={entry} className="flex-1 min-w-[140px]" />
                         ))}
                     </div>
@@ -172,7 +190,7 @@ export default function AbilityTooltip({
             <AbilityTooltipCards
                 title={title}
                 content={
-                    renderedLines.map((segs, i) => (
+                    displayLines.map((segs, i) => (
                         <div key={i}>
                             {renderSegmentSpans(segs, 'text-gray-200')}
                         </div>
@@ -226,6 +244,7 @@ export function AbilityTooltipCards({
     reasonDisplay,
 }: AbilityTooltipCardsProps) {
     const parts = useAbilityTooltipParts();
+    const shownFlavor = flavorText && parts.verbalNumbers ? verbalizeTooltipNumbers(flavorText) : flavorText;
     if (!parts.timeline) {
         timeline = undefined;
         previousTimeline = undefined;
@@ -234,7 +253,7 @@ export function AbilityTooltipCards({
         reach = undefined;
         previousReach = undefined;
     }
-    if (!parts.keywordCards) keywordEntries = [];
+    keywordEntries = keywordEntriesForParts(keywordEntries, parts);
     return (
         <>
             {reasonDisplay && (
@@ -255,7 +274,7 @@ export function AbilityTooltipCards({
                 <div className="text-xs space-y-1" style={{ lineHeight: LINE_HEIGHT }}>
                     {content}
                 </div>
-                {flavorText && <p className="mt-3 text-xs italic text-muted">{flavorText}</p>}
+                {shownFlavor && <p className="mt-3 text-xs italic text-muted">{shownFlavor}</p>}
                 {(timeline || previousTimeline || reach) && (
                     <div className="mt-auto flex flex-col gap-1 pt-3">
                         {previousTimeline && (

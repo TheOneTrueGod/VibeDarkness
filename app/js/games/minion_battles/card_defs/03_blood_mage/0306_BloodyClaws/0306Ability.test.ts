@@ -13,6 +13,7 @@ import {
     BLOODY_CLAWS_CLAW_BASE,
     BLOODY_CLAWS_CLAW_TIP,
     BLOODY_CLAWS_DAMAGE,
+    BLOODY_CLAWS_HITBOX_COUNT,
     BLOODY_CLAWS_MAX_REACH,
     BLOODY_CLAWS_STRIKE_SLIDE,
     BLOODY_CLAWS_FIRST_STRIKE_LUNGE,
@@ -267,9 +268,10 @@ describe('BloodyClawsAbility_0306', () => {
         expect(caster.hp).toBe(100 - BLOODY_CLAWS_HP_COST);
     });
 
-    it('describes its damage as "5 x 4 damage"', () => {
+    it('describes each claw dealing damage', () => {
         const lines = BloodyClawsAbility_0306.getTooltipText();
-        expect(lines[0]).toContain('{5} x 4 damage');
+        expect(lines[0]).toContain(`deals {${BLOODY_CLAWS_DAMAGE}} damage`);
+        expect(lines[0]).toContain(`Each of ${BLOODY_CLAWS_HITBOX_COUNT} claws`);
     });
 });
 

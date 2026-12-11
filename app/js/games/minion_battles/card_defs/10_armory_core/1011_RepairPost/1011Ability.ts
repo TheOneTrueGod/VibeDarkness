@@ -77,13 +77,13 @@ export const validateRepairPostPlacement = droppedWeaponCostValidator(
 );
 
 const TOOLTIP_LINES = [
-    'A repair post within {{RANGE}} tiles heals nearby allies for {{HEAL}}, {{PULSES}} times, once each quarter round. It consumes {{WEAPONS}} dropped weapons within {{RANGE}} tiles',
+    'A repair post within {{RANGE}} tiles heals nearby allies for {{HEAL}} health, {{PULSES}} times, once each quarter round. It consumes {{WEAPONS}} dropped weapons within {{RANGE}} tiles',
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     WEAPONS: { kind: 'plain', value: ARMORY_DEPLOYABLE_WEAPON_COST },
     RANGE: { kind: 'plain', value: REPAIR_POST_PLACE_RANGE_TILES },
-    HEAL: { kind: 'plain', value: REPAIR_POST_HEAL },
+    HEAL: { kind: 'magnitude', value: REPAIR_POST_HEAL },
     PULSES: { kind: 'plain', value: REPAIR_POST_PULSES },
 };
 

@@ -121,7 +121,7 @@ export const ABILITY_CARDS_STORY: StorybookEntry = {
     id: 'ability-cards',
     name: 'Ability Cards',
     description:
-        'Battle hand cards (AbilitySlot) with the Winddancer hand. At a combo pause each usable card shows COMBO used/allowed or FINISHER between its icon and name. Hover a card for its tooltip (with the windup / active / cooldown timeline), or pin one with tip. complexity overrides the Ability Tooltip Complexity setting (minimal, low, high). E.g. ?pause=blade (a second Wind Blade is a finisher), ?tip=<ability id>&complexity=minimal.',
+        'Battle hand cards (AbilitySlot) with the Winddancer hand. At a combo pause each usable card shows COMBO used/allowed or FINISHER between its icon and name. Hover a card for its tooltip (with the windup / active / cooldown timeline), or pin one with tip. complexity overrides the Ability Tooltip Complexity setting (minimal, veryLow, low, high). Minimal says a word for damage and other strengths (Negligible, Tiny, Small, …) and leaves counts as digits. Very Low adds the keyword descriptions. E.g. ?pause=blade (a second Wind Blade is a finisher), ?tip=<ability id>&complexity=minimal.',
     controls: [
         {
             kind: 'select',

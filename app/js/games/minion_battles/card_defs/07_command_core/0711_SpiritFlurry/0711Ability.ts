@@ -107,6 +107,6 @@ export const SpiritFlurryAbility: AbilityStatic = defineAbility({
     getTooltipText(gameState?: unknown): string[] {
         const owner = getLocalPlayerUnitFromGameState(gameState);
         const strikes = getRepeatCount(SPIRIT_FLURRY_ANGLES.length, getCasterAbilityModifier(owner, SPIRIT_FLURRY_ABILITY_ID));
-        return [`Your spirit dashes through the enemy {${strikes}} times for {${SPIRIT_STRIKE_DAMAGE}} each`];
+        return [`Your spirit dashes through the enemy {${strikes}} times for {${SPIRIT_STRIKE_DAMAGE}} damage each`];
     },
 });

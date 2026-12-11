@@ -168,7 +168,7 @@ const base = defineMeleeStrike({
 
     getTooltipText(): string[] {
         return [
-            `Deal {{DAMAGE}} damage, and the nearest light emitter explodes for {${LAY_HANDS_EXPLOSION_DAMAGE}}`,
+            `Deal {{DAMAGE}} damage, and the nearest light emitter explodes for {${LAY_HANDS_EXPLOSION_DAMAGE}} damage`,
         ];
     },
 });

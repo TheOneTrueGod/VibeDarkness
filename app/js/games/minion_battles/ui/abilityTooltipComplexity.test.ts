@@ -68,8 +68,9 @@ describe('abilityTooltipComplexity', () => {
     });
 
     it('presets hide more parts at lower levels', () => {
-        expect(ABILITY_TOOLTIP_COMPLEXITY_PRESETS.minimal).toEqual({ keywordCards: false, timeline: false, reach: false });
-        expect(ABILITY_TOOLTIP_COMPLEXITY_PRESETS.low).toEqual({ keywordCards: true, timeline: false, reach: false });
-        expect(ABILITY_TOOLTIP_COMPLEXITY_PRESETS.high).toEqual({ keywordCards: true, timeline: true, reach: true });
+        expect(ABILITY_TOOLTIP_COMPLEXITY_PRESETS.minimal).toEqual({ keywordCards: false, timeline: false, reach: false, verbalNumbers: true });
+        expect(ABILITY_TOOLTIP_COMPLEXITY_PRESETS.veryLow).toEqual({ keywordCards: true, timeline: false, reach: false, verbalNumbers: true });
+        expect(ABILITY_TOOLTIP_COMPLEXITY_PRESETS.low).toEqual({ keywordCards: true, timeline: false, reach: false, verbalNumbers: false });
+        expect(ABILITY_TOOLTIP_COMPLEXITY_PRESETS.high).toEqual({ keywordCards: true, timeline: true, reach: true, verbalNumbers: false });
     });
 });

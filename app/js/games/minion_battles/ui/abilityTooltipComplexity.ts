@@ -3,9 +3,12 @@
  * `AbilityTooltipCards`) a player sees. Each level is a preset of toggles for separate tooltip parts
  * ({@link AbilityTooltipParts}), so a new level can mix parts freely.
  *
- * - `minimal`: card text only (no keyword cards, no timeline, no reach row).
- * - `low`: keyword cards, no timeline or reach row.
- * - `high`: everything.
+ * - `minimal`: card text only. Damage and other strengths (`{*n}`, a heal) are a word from
+ *   `TOOLTIP_MAGNITUDE_WORDS` (Negligible, Tiny, Small, …). Counts, durations, and resources stay
+ *   digits. No keyword cards, timeline, or reach row.
+ * - `veryLow`: the same words, plus the keyword description cards.
+ * - `low`: keyword cards with the real numbers, no timeline or reach row.
+ * - `high`: everything, with the real numbers.
  *
  * Saved on the player's account on the server (`preferences.abilityTooltipComplexity`, `AccountPreferences.php`), so
  * it follows them across devices. With nothing saved the account's default applies
@@ -17,7 +20,7 @@
 
 import { createContext, useContext, useSyncExternalStore } from 'react';
 
-export type AbilityTooltipComplexity = 'minimal' | 'low' | 'high';
+export type AbilityTooltipComplexity = 'minimal' | 'veryLow' | 'low' | 'high';
 
 /** The tooltip parts a level turns on or off. */
 export interface AbilityTooltipParts {
@@ -27,17 +30,21 @@ export interface AbilityTooltipParts {
     timeline: boolean;
     /** The range / area / targets row (`AbilityReachRow`). */
     reach: boolean;
+    /** Card text says a word for damage and other strengths (`tooltipMagnitude.ts`). Other numbers stay. */
+    verbalNumbers: boolean;
 }
 
 export const ABILITY_TOOLTIP_COMPLEXITY_PRESETS: Readonly<Record<AbilityTooltipComplexity, AbilityTooltipParts>> = {
-    minimal: { keywordCards: false, timeline: false, reach: false },
-    low: { keywordCards: true, timeline: false, reach: false },
-    high: { keywordCards: true, timeline: true, reach: true },
+    minimal: { keywordCards: false, timeline: false, reach: false, verbalNumbers: true },
+    veryLow: { keywordCards: true, timeline: false, reach: false, verbalNumbers: true },
+    low: { keywordCards: true, timeline: false, reach: false, verbalNumbers: false },
+    high: { keywordCards: true, timeline: true, reach: true, verbalNumbers: false },
 };
 
 /** Levels in menu order, lowest first. */
 export const ABILITY_TOOLTIP_COMPLEXITY_OPTIONS: readonly { value: AbilityTooltipComplexity; label: string }[] = [
     { value: 'minimal', label: 'Minimal' },
+    { value: 'veryLow', label: 'Very Low' },
     { value: 'low', label: 'Low Complexity' },
     { value: 'high', label: 'High Complexity' },
 ];
@@ -48,7 +55,7 @@ const HIGH_COMPLEXITY_DEFAULT_ACCOUNT_IDS: ReadonlySet<number> = new Set([15, 16
 export const ABILITY_TOOLTIP_COMPLEXITY_PREFERENCE_KEY = 'abilityTooltipComplexity';
 
 export function isAbilityTooltipComplexity(value: unknown): value is AbilityTooltipComplexity {
-    return value === 'minimal' || value === 'low' || value === 'high';
+    return value === 'minimal' || value === 'veryLow' || value === 'low' || value === 'high';
 }
 
 /** The level an account sees until it picks one. `null` = signed out. */

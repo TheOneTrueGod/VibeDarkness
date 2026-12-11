@@ -114,7 +114,7 @@ export const DisplacementStrikeAbility = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Your spirit and {${DISPLACEMENT_STRIKE_CLONE_COUNT}} clones strike for {${DISPLACEMENT_STRIKE_DAMAGE}}, then the clones hunt for {${DISPLACEMENT_STRIKE_CLONE_SECONDS}}s`,
+            `Your spirit and {${DISPLACEMENT_STRIKE_CLONE_COUNT}} clones strike for {${DISPLACEMENT_STRIKE_DAMAGE}} damage, then the clones hunt for {${DISPLACEMENT_STRIKE_CLONE_SECONDS}} seconds`,
         ];
     },
 

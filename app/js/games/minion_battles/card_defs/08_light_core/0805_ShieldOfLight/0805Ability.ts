@@ -173,7 +173,7 @@ export const ShieldOfLightAbility = defineDirectionalShield({
     getTooltipText(gameState?: unknown): string[] {
         const mod = getAbilityModifier(gameState, undefined, CARD_ID);
         const lines = [
-            `Block attacks from the front for {${LIGHT_SHIELD_BLOCK_DURATION}} seconds. Gain a {${LIGHT_SHIELD_HP}} shield for {${LIGHT_SHIELD_DURATION_ROUNDS}} round`,
+            `Block attacks from the front for {${LIGHT_SHIELD_BLOCK_DURATION}} seconds. Gain a {*${LIGHT_SHIELD_HP}} shield for {${LIGHT_SHIELD_DURATION_ROUNDS}} round`,
         ];
         if (mod.addTags?.includes(LIGHT_SHIELD_FLARE_TAG)) {
             const damage = mod.explosionDamageFlat ?? LIGHT_SHIELD_FLARE_DAMAGE;

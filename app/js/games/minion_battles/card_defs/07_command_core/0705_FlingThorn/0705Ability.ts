@@ -62,7 +62,7 @@ const RECOVERIES: AbilityRecoveryRule[] = [
 ];
 
 const TOOLTIP_LINES = [
-    `Fling {{COUNT}} thorns for {{DAMAGE}} and {Pierce ${FLING_THORN_PIERCE}}`,
+    `Fling {{COUNT}} thorns for {{DAMAGE}} damage and {Pierce ${FLING_THORN_PIERCE}}`,
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

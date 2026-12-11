@@ -75,7 +75,7 @@ function rendShieldUse(shield: ShieldBuff | null): AbilityKeywordUse {
     return {
         keyword: 'rend',
         n: BLOOD_MEND_REND,
-        effectText: `+{${BLOOD_MEND_SHIELD_PER_REND_HIT}} shield per enemy hit`,
+        effectText: `+{*${BLOOD_MEND_SHIELD_PER_REND_HIT}} shield per enemy hit`,
         effect: perRendHit(BLOOD_MEND_SHIELD_PER_REND_HIT, (total) => {
             if (shield) shield.remainingHp += total;
         }),

@@ -51,10 +51,10 @@ describe('Winddancer training upgrade tooltips', () => {
         );
     });
 
-    it('Longer Gale shows 4x5 on the after card', () => {
+    it('Longer Gale shows the extra spins on the after card', () => {
         const { before, after } = upgradeText(TRAINING_NODE_LONGER_GALE, GaleSpinAbility_1704);
-        expect(before).toContain(`{${GALE_SPIN_DAMAGE}}x{${GALE_SPIN_TURNS}}`);
-        expect(after).toContain(`{${GALE_SPIN_DAMAGE}}x{${GALE_SPIN_TURNS + GALE_SPIN_EXTRA_TURNS}}`);
+        expect(before).toContain(`{${GALE_SPIN_DAMAGE}} damage {${GALE_SPIN_TURNS}} times`);
+        expect(after).toContain(`{${GALE_SPIN_DAMAGE}} damage {${GALE_SPIN_TURNS + GALE_SPIN_EXTRA_TURNS}} times`);
     });
 
     it('Second Edge shows two blades on the after card', () => {

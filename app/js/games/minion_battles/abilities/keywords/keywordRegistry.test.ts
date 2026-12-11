@@ -29,7 +29,7 @@ describe('keywordRegistry', () => {
     it('describes Guard Shield as a shield that refills after every hit', () => {
         expect(keywordGlossaryEntries(['Guard Shield'])).toEqual([{
             title: 'Guard Shield',
-            description: `Shield that refills to {${GUARD_SHIELD_FLOOR}} after every hit, for up to {${GUARD_SHIELD_MAX_HITS}} hits`,
+            description: `Shield that refills to {*${GUARD_SHIELD_FLOOR}} after every hit, for up to {${GUARD_SHIELD_MAX_HITS}} hits`,
         }]);
     });
 

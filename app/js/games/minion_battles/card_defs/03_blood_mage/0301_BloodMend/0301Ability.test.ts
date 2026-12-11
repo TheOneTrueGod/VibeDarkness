@@ -261,7 +261,7 @@ describe('BloodMendAbility_0301', () => {
 
     it('shows Rend as a keyword line with its shield effect, and a brief tooltip', () => {
         const lines = BloodMendAbility_0301.getTooltipText();
-        expect(lines).toContain(`{Rend ${BLOOD_MEND_REND}}: +{${BLOOD_MEND_SHIELD_PER_REND_HIT}} shield per enemy hit`);
+        expect(lines).toContain(`{Rend ${BLOOD_MEND_REND}}: +{*${BLOOD_MEND_SHIELD_PER_REND_HIT}} shield per enemy hit`);
         expect(lines.some((l) => l.includes(`{${BLOOD_MEND_SHIELD_HP}} {Blood Shield}`))).toBe(true);
         expect(lines).toContain('{Floor at 1}');
         expect(lines.length).toBeLessThanOrEqual(4);

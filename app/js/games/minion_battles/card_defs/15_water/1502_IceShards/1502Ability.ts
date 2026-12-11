@@ -100,7 +100,7 @@ function buildIceShardsTimings(withSplinters: boolean) {
 }
 
 const TOOLTIP_LINES = [
-    `Throw {{THROWS}} shards for {{DAMAGE}} and {Pierce ${ICE_SHARDS_PIERCE}}`,
+    `Throw {{THROWS}} shards for {{DAMAGE}} damage and {Pierce ${ICE_SHARDS_PIERCE}}`,
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

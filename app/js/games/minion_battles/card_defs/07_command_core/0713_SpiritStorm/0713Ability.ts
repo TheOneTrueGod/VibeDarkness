@@ -148,7 +148,7 @@ export const SpiritStormAbility: AbilityStatic = defineAbility({
         const damage = spiritStormPulse.pulseDamage(getLocalPlayerUnitFromGameState(gameState), SPIRIT_STORM_ABILITY_ID);
         const rangeTiles = SPIRIT_STORM_REPOSITION_RANGE / CELL_SIZE;
         return [
-            `Send your spirit up to {${rangeTiles}} tiles. The storm between you pulses {${SPIRIT_STORM_PULSES}} times for {${damage}}`,
+            `Send your spirit up to {${rangeTiles}} tiles. The storm between you pulses {${SPIRIT_STORM_PULSES}} times for {${damage}} damage`,
         ];
     },
 

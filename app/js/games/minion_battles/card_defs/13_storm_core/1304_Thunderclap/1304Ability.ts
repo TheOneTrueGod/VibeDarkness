@@ -116,7 +116,7 @@ const clap = CastBehaviours.Instant((ctx) => {
 
 const TOOLTIP_LINES = [
     `Deal {{DAMAGE}} damage to nearby enemies and {Knockback ${THUNDERCLAP_KNOCKBACK_TIER}} and {Bright ${THUNDERCLAP_BRIGHT}}`,
-    `{Conductive} enemies take {{BONUS}} more and give you {${THUNDERCLAP_STATIC_PER_CHARGE}} Static. Others become {Conductive}`,
+    `{Conductive} enemies take {{BONUS}} more damage and give you {${THUNDERCLAP_STATIC_PER_CHARGE}} Static. Others become {Conductive}`,
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

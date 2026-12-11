@@ -58,13 +58,13 @@ export { LIGHT_BLAST_BRIGHT_MAGNITUDE } from './0801Constants';
 export const LIGHT_BLAST_LIGHT_COST = 1;
 
 const TOOLTIP_LINES = [
-    `Deal {{DAMAGE}} damage to up to {{MAX_TARGETS}} enemies, heal allies for {{HEAL}}, and {Bright ${LIGHT_BLAST_BRIGHT_MAGNITUDE}}`,
+    `Deal {{DAMAGE}} damage to up to {{MAX_TARGETS}} enemies, heal allies for {{HEAL}} health, and {Bright ${LIGHT_BLAST_BRIGHT_MAGNITUDE}}`,
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: LIGHT_BLAST_DAMAGE },
     MAX_TARGETS: { kind: 'plain', value: LIGHT_BLAST_MAX_TARGETS },
-    HEAL: { kind: 'plain', value: LIGHT_BLAST_HEAL },
+    HEAL: { kind: 'magnitude', value: LIGHT_BLAST_HEAL },
 };
 
 const LIGHT_BLAST_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">

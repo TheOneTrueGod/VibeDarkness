@@ -8,6 +8,11 @@ export interface TooltipLineSegment {
     text: string;
     dynamic: boolean;
     color?: string;
+    /**
+     * A strength (`{*4}` in the source), such as a shield's value. Verbal tooltips say a word for it.
+     * Damage figures are not marked: the word before "damage" is enough to find them.
+     */
+    magnitude?: boolean;
 }
 
 /**
@@ -27,14 +32,20 @@ export function parseTooltipLine(line: string): TooltipLineSegment[] {
         }
         const content = m[1];
         const colonIdx = content.indexOf(':');
-        if (colonIdx !== -1 && content[colonIdx + 1] === '#') {
+        const colored = colonIdx !== -1 && content[colonIdx + 1] === '#';
+        const body = colored ? content.slice(0, colonIdx) : content;
+        // `{*4}` is a strength (shield value, heal). The star is not drawn; verbal tooltips say a word.
+        const magnitude = body.startsWith('*') && /^-?\d+(?:\.\d+)?$/.test(body.slice(1));
+        const text = magnitude ? body.slice(1) : body;
+        if (colored) {
             segments.push({
-                text: content.slice(0, colonIdx),
+                text,
                 dynamic: true,
+                ...(magnitude ? { magnitude } : {}),
                 color: content.slice(colonIdx + 1),
             });
         } else {
-            segments.push({ text: content, dynamic: true });
+            segments.push({ text, dynamic: true, ...(magnitude ? { magnitude } : {}) });
         }
         lastIndex = m.index + m[0].length;
     }
