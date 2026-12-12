@@ -6,9 +6,7 @@ import CiStatusPill from './CiStatusPill';
 import LobbyIdBadge from './LobbyIdBadge';
 import MissionIdBadge, { selectedMissionIdFromGameData } from './MissionIdBadge';
 import PlayerList from './PlayerList';
-import GameCanvas from './GameCanvas';
-import type { ClickData } from './GameCanvas';
-import GameList from './GameList';
+import { GameLoadingOverlay, GameLoadingScreen } from './GameLoadingScreen';
 import type { PlayerState, AccountState, LobbyState, GameSidebarInfo } from '../types';
 import ObjectivePanel from '../games/minion_battles/ui/components/ObjectivePanel';
 import SidebarBattleSyncDebugCard from '../games/minion_battles/ui/components/SidebarBattleSyncDebugCard';
@@ -44,6 +42,24 @@ function useIsMobileOrTablet(): boolean {
         return () => mql.removeEventListener('change', handler);
     }, []);
     return isMobileOrTablet;
+}
+
+/** Game components already imported, so a new lobby renders its game on the first frame. */
+const loadedGameComponents = new Map<string, React.ComponentType<GameComponentProps>>();
+
+function importGameComponent(gameType: string): Promise<React.ComponentType<GameComponentProps>> {
+    const cached = loadedGameComponents.get(gameType);
+    if (cached) return Promise.resolve(cached);
+    return import(`../games/${gameType}/Game.tsx`).then((mod) => {
+        const comp = mod.default as React.ComponentType<GameComponentProps>;
+        loadedGameComponents.set(gameType, comp);
+        return comp;
+    });
+}
+
+/** Import a game's component ahead of time (e.g. once signed in) so entering a lobby never waits on it. */
+export function preloadGameComponent(gameType: string): void {
+    void importGameComponent(gameType).catch(() => {});
 }
 
 /** Props for game components loaded dynamically */
@@ -118,17 +134,14 @@ interface GameScreenProps {
     player: PlayerState;
     account: AccountState | null;
     players: Record<string, PlayerState>;
-    clicks: Record<string, ClickData>;
     lobbyPageState: 'home' | 'in_game';
     lobbyGameType: string | null;
     lobbyGameId: string | null;
     lobbyGameData: Record<string, unknown> | null;
     currentCampaignId?: string | null;
-    onCanvasClick: (x: number, y: number) => void;
     /** Leave the lobby; a campaign character id returns to that character's page. */
     onLeave: (characterId?: string) => void;
     onContinue?: (characterId: string | undefined, missionMapChapterId?: string | null) => void;
-    onSelectGame: (gameId: string) => void;
     onRecordMissionResult?: (
         missionId: string,
         result: string,
@@ -171,16 +184,13 @@ export default function GameScreen({
     lobby,
     player,
     players,
-    clicks,
     lobbyPageState,
     lobbyGameType,
     lobbyGameId,
     lobbyGameData,
     currentCampaignId = null,
-    onCanvasClick,
     onLeave,
     onContinue,
-    onSelectGame,
     onRecordMissionResult,
     onDarknessStrengthMissionEnd,
     onLoadDarknessUpgrades,
@@ -196,7 +206,10 @@ export default function GameScreen({
     const webRtcMesh = useWebRtcMeshOptional();
     const pingEnabled = webRtcMesh?.ready ?? false;
     const webRtcPeerConnected = webRtcMesh?.peerConnected;
-    const [GameComp, setGameComp] = useState<React.ComponentType<GameComponentProps> | null>(null);
+    const [GameComp, setGameComp] = useState<React.ComponentType<GameComponentProps> | null>(() => {
+        const type = gameSync?.gameState?.gameType ?? lobbyGameType;
+        return type ? loadedGameComponents.get(type) ?? null : null;
+    });
     const [gameLoadError, setGameLoadError] = useState<string | null>(null);
     const [gameSidebarInfo, setGameSidebarInfo] = useState<GameSidebarInfo | null>(null);
     const [battlePlayerListHidden, setBattlePlayerListHidden] = useState(false);
@@ -234,7 +247,14 @@ export default function GameScreen({
 
     const [battleNetResyncing, setBattleNetResyncing] = useState(false);
 
-    const isLoading = gameSync?.syncStatus === 'loading';
+    /**
+     * Mission start and Continue load the lobby state before showing this screen, so GameSync's first fetch
+     * has nothing new to show: only cover the screen when there is no state at all yet (refresh / join).
+     */
+    const hasPreloadedState = lobbyPageState === 'in_game' && lobbyGameData != null;
+    const isLoading = gameSync?.syncStatus === 'loading' && !hasPreloadedState;
+    /** Nothing known about this lobby yet (rejoin after a refresh): one plain loading screen, no lobby chrome. */
+    const awaitingFirstState = effectiveLobbyGameType == null && effectiveLobbyPageState !== 'in_game' && isLoading;
 
     // Only show resyncing overlay during battle; pre-battle phases use GameSyncContext's unified
     // poll loop (full state on a phase-based cadence) and don't need to block the whole screen
@@ -247,6 +267,7 @@ export default function GameScreen({
         getAlwaysShowSyncStatus,
     );
     const showResyncOverlay = isLoading || (battleNetResyncing && inBattle);
+    const resyncMessage = isLoading ? 'Loading game…' : battleNetResyncing ? 'Resyncing battle…' : 'Resyncing…';
     const showAdminRestartBattle =
         isAdmin &&
         inBattle &&
@@ -277,11 +298,16 @@ export default function GameScreen({
 
         let cancelled = false;
         setGameLoadError(null);
+        const cached = loadedGameComponents.get(effectiveLobbyGameType);
+        if (cached) {
+            setGameComp(() => cached);
+            return;
+        }
 
-        import(`../games/${effectiveLobbyGameType}/Game.tsx`)
-            .then((mod) => {
+        importGameComponent(effectiveLobbyGameType)
+            .then((comp) => {
                 if (!cancelled) {
-                    setGameComp(() => mod.default);
+                    setGameComp(() => comp);
                 }
             })
             .catch((err) => {
@@ -480,18 +506,16 @@ export default function GameScreen({
         () => (gamePanelRounding: string, overlayRounding: string) => (
             <div className="flex-1 relative flex flex-col min-h-0">
                 {isLoading && effectiveLobbyPageState !== 'in_game' && (
-                    <div
-                        className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-surface"
-                        aria-busy="true"
-                        aria-live="polite"
-                    >
-                        <div className="flex flex-col items-center gap-4 px-6 py-6 bg-surface rounded-xl border border-border-custom shadow-xl">
-                            <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-                            <p className="text-muted">Loading game state...</p>
-                        </div>
+                    <div className="absolute inset-0 z-20 flex bg-surface">
+                        <GameLoadingScreen />
                     </div>
                 )}
-                {effectiveLobbyPageState === 'home' && !isLoading && <GameList isHost={isHost} onSelectGame={onSelectGame} />}
+                {effectiveLobbyPageState === 'home' && !isLoading && (
+                    // Lobbies are created with their game running; one without a game is stale.
+                    <div className="flex flex-1 items-center justify-center p-5 text-muted">
+                        This lobby has no game running. Leave to return to your characters.
+                    </div>
+                )}
                 {effectiveLobbyPageState === 'in_game' && effectiveLobbyGameType && (
                     <div
                         className={`flex-1 relative flex items-center justify-center bg-surface overflow-hidden min-h-0 ${gamePanelRounding}`}
@@ -524,53 +548,18 @@ export default function GameScreen({
                                     currentCampaignId={currentCampaignId}
                                 />
                                 {showResyncOverlay && (
-                                    <div
-                                        className={`absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/40 ${overlayRounding}`}
-                                        style={{ pointerEvents: 'auto' }}
-                                        aria-busy="true"
-                                        aria-live="polite"
-                                    >
-                                        <div className="flex flex-col items-center gap-4 px-6 py-6 bg-surface rounded-xl border border-border-custom shadow-xl">
-                                            <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-                                            <p className="text-muted">
-                                                {isLoading
-                                                    ? 'Loading game state...'
-                                                    : battleNetResyncing && !isLoading
-                                                      ? 'Resyncing battle…'
-                                                      : 'Resyncing...'}
-                                            </p>
-                                        </div>
-                                    </div>
+                                    <GameLoadingOverlay message={resyncMessage} className={overlayRounding} />
                                 )}
                             </>
                         ) : (
-                            <>
-                                <div className="flex flex-col items-center gap-4 text-muted">
-                                    <p>Loading game...</p>
-                                </div>
-                                {showResyncOverlay && (
-                                    <div
-                                        className={`absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/40 ${overlayRounding}`}
-                                        style={{ pointerEvents: 'auto' }}
-                                        aria-busy="true"
-                                    >
-                                        <div className="flex flex-col items-center gap-4 px-6 py-6 bg-surface rounded-xl border border-border-custom shadow-xl">
-                                            <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-                                            <p className="text-muted">Loading game state...</p>
-                                        </div>
-                                    </div>
-                                )}
-                            </>
+                            <GameLoadingScreen />
                         )}
                     </div>
                 )}
-                {effectiveLobbyPageState === 'home' && !isLoading && <GameCanvas clicks={clicks} onCanvasClick={onCanvasClick} />}
             </div>
         ),
         [
             GameComp,
-            battleNetResyncing,
-            clicks,
             currentCampaignId,
             effectiveLobbyGameData,
             effectiveLobbyGameId,
@@ -589,10 +578,9 @@ export default function GameScreen({
             onRecordMissionResult,
             onDarknessStrengthMissionEnd,
             onLoadDarknessUpgrades,
-            onSelectGame,
             onTryAgain,
-            onCanvasClick,
             player.id,
+            resyncMessage,
             showResyncOverlay,
             onContinue,
         ],
@@ -624,25 +612,16 @@ export default function GameScreen({
         <ColumnSlotLobbySidebar headerButtons={sidebarButtons} topContent={sidebarTopContent} />
     );
 
-    const centerOverlay = showResyncOverlay ? (
-        <div
-            className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/40"
-            style={{ pointerEvents: 'auto' }}
-            aria-busy="true"
-            aria-live="polite"
-        >
-            <div className="flex flex-col items-center gap-4 px-6 py-6 bg-surface rounded-xl border border-border-custom shadow-xl">
-                <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-                <p className="text-muted">
-                    {isLoading
-                        ? 'Loading game state...'
-                        : battleNetResyncing && !isLoading
-                          ? 'Resyncing battle…'
-                          : 'Resyncing...'}
-                </p>
+    const centerOverlay = showResyncOverlay ? <GameLoadingOverlay message={resyncMessage} /> : null;
+
+    if (awaitingFirstState) {
+        // Same screen the /lobby route shows while rejoining, so a refresh goes straight from it to the game.
+        return (
+            <div className="flex h-screen">
+                <GameLoadingScreen />
             </div>
-        </div>
-    ) : null;
+        );
+    }
 
     if (isMobileOrTablet) {
         return (
@@ -691,9 +670,7 @@ export default function GameScreen({
                         centerOverlay={centerOverlay}
                     />
                 ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-4 text-muted">
-                        <p>Loading game...</p>
-                    </div>
+                    <GameLoadingScreen />
                 )}
             </div>
         );

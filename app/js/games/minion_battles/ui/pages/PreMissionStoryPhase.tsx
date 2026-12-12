@@ -229,13 +229,18 @@ export default function PreMissionStoryPhase({
         allPlayerIds.length > 0 &&
         allPlayerIds.every((id) => storyReadyPlayerIds.includes(id));
 
+    /**
+     * Solo: the host is the whole party, so reaching the end is enough. Waiting for its own STORY_READY to
+     * come back through a poll only left a black screen up for a round trip.
+     */
+    const soloHostAtEnd = isHost && singlePlayer && isEnd;
     const hostAutoBattleRef = useRef(false);
     useEffect(() => {
-        if (!isHost || !allReady) return;
+        if (!isHost || !(allReady || soloHostAtEnd)) return;
         if (hostAutoBattleRef.current) return;
         hostAutoBattleRef.current = true;
         void handleStartGame();
-    }, [isHost, allReady, handleStartGame]);
+    }, [isHost, allReady, soloHostAtEnd, handleStartGame]);
 
     const gatherPartyBackdrop =
         gatherPartyBackgroundImageProp !== undefined && gatherPartyBackgroundImageProp !== ''

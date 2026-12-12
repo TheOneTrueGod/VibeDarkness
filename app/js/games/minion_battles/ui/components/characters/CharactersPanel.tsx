@@ -95,7 +95,8 @@ export default function CharactersPanel({
         account: AccountState;
         characters: CampaignCharacter[];
     } | null>(null);
-    const [adminLoading, setAdminLoading] = useState(false);
+    // Campaign home loads the URL player's details on mount, so start as loading rather than flash "Select a character".
+    const [adminLoading, setAdminLoading] = useState(() => isAdmin && !players && !!playerIdParam);
     const [grantItemId, setGrantItemId] = useState(ALL_PLAYER_ITEMS[0] ?? '');
     const [grantKnowledgeKey, setGrantKnowledgeKey] = useState<string>(ACCOUNT_KNOWLEDGE[0].key);
     const [grantKnowledgeTypes, setGrantKnowledgeTypes] = useState<readonly AccountKnowledgeType[]>(KNOWLEDGE_TYPES);
@@ -123,7 +124,8 @@ export default function CharactersPanel({
 
     // ── Player state ─────────────────────────────────────────────────────────
     const [playerCharacters, setPlayerCharacters] = useState<CampaignCharacter[]>([]);
-    const [playerLoading, setPlayerLoading] = useState(false);
+    // Starts true for players: the list loads on mount, so the first frame must not say "No characters yet".
+    const [playerLoading, setPlayerLoading] = useState(!isAdmin);
     const [creatorOpen, setCreatorOpen] = useState(false);
     const [characterListOpen, setCharacterListOpen] = useState(false);
     const createButtonRef = useRef<HTMLButtonElement>(null);
@@ -228,6 +230,11 @@ export default function CharactersPanel({
             navigate(playerCharacterPath(playerIdParam, sortedChars[0].id), { replace: true });
         }
     }, [isAdmin, players, adminLoading, adminDetails, characterIdParam, playerIdParam, navigate, isCampaignDataSelected]);
+
+    /** The campaign-home redirect to the player's most recent character is about to run (see above). */
+    const adminRedirectPending =
+        isAdmin && !players && !!playerIdParam && !isCampaignDataSelected && !characterIdParam
+        && (adminDetails?.characters.length ?? 0) > 0;
 
     // Admin: EAR countdown ticker
     useEffect(() => {
@@ -795,8 +802,8 @@ export default function CharactersPanel({
                             />
                         ) : (
                             <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-muted">
-                                <span>{adminLoading ? 'Loading…' : 'Select a character to edit it'}</span>
-                                {!adminLoading && (
+                                <span>{adminLoading || adminRedirectPending ? 'Loading…' : 'Select a character to edit it'}</span>
+                                {!adminLoading && !adminRedirectPending && (
                                     <button
                                         type="button"
                                         data-testid={TestIds.charactersChange}
@@ -890,6 +897,10 @@ export default function CharactersPanel({
                     </button>
                 </div>
             );
+        }
+        if (!selectedPlayerCharacter && !isAdmin && user && sortedPlayerCharacters.length > 0) {
+            // The redirect to the most recent character runs after this render; don't flash "Select a character".
+            return <div className="p-5 text-sm text-muted" data-testid={TestIds.charactersLoading}>Loading characters…</div>;
         }
         if (selectedPlayerCharacter) {
             return (

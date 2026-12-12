@@ -17,7 +17,7 @@ import { carriedCharacterIdentity } from './carriedCharacterIdentity';
 import { joinLobbyAllowingAdminBypass } from './joinLobbyWithAdminBypass';
 import type { LobbySessionSetters, ShowToast, UserDataUser } from './types';
 
-interface UseNextMissionHandoffArgs extends Pick<LobbySessionSetters, 'setScreen' | 'setCurrentLobby' | 'setCurrentPlayer' | 'setCurrentAccount' | 'setPlayers' | 'setClicks' | 'setConnectionStatus' | 'setLobbyPageState' | 'setLobbyGameId' | 'setLobbyGameType' | 'setLobbyGameData' | 'setCurrentCampaignId' | 'setLastPollMessageId' | 'setPollMessagesReady'> {
+interface UseNextMissionHandoffArgs extends Pick<LobbySessionSetters, 'setScreen' | 'setCurrentLobby' | 'setCurrentPlayer' | 'setCurrentAccount' | 'setPlayers' | 'setConnectionStatus' | 'setLobbyPageState' | 'setLobbyGameId' | 'setLobbyGameType' | 'setLobbyGameData' | 'setCurrentCampaignId' | 'setLastPollMessageId' | 'setPollMessagesReady'> {
     navigate: NavigateFunction;
     showToast: ShowToast;
     user: UserDataUser;
@@ -49,7 +49,6 @@ export function useNextMissionHandoff({
     setCurrentPlayer,
     setCurrentAccount,
     setPlayers,
-    setClicks,
     setConnectionStatus,
     setLobbyPageState,
     setLobbyGameId,
@@ -294,7 +293,6 @@ export function useNextMissionHandoff({
             setCurrentPlayer(null);
             setCurrentAccount(null);
             setPlayers({});
-            setClicks({});
             setConnectionStatus('disconnected');
             setLobbyPageState('home');
             setLobbyGameId(null);
@@ -330,7 +328,7 @@ export function useNextMissionHandoff({
                 );
             }
         },
-        [isAdmin, currentLobby, currentPlayer, lobbyClient, showToast, startInLobby, navigate, setClicks, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setLobbyGameData, setLobbyGameId, setLobbyGameType, setLobbyPageState, setPlayers, setPollMessagesReady, setScreen]
+        [isAdmin, currentLobby, currentPlayer, lobbyClient, showToast, startInLobby, navigate, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setLobbyGameData, setLobbyGameId, setLobbyGameType, setLobbyPageState, setPlayers, setPollMessagesReady, setScreen]
     );
 
     /**

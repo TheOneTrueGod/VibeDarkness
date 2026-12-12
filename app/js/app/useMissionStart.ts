@@ -26,7 +26,7 @@ import { LOBBY_PATH_PREFIX } from './constants';
 import { hostCharacterSelectionPatch } from './hostCharacterSelection';
 import type { LobbySessionSetters, ShowToast, UserDataUser } from './types';
 
-interface UseMissionStartArgs extends Pick<LobbySessionSetters, 'setScreen' | 'setCurrentLobby' | 'setCurrentPlayer' | 'setCurrentAccount' | 'setPlayers' | 'setClicks' | 'setConnectionStatus' | 'setLobbyPageState' | 'setLobbyGameId' | 'setLobbyGameType' | 'setLobbyGameData' | 'setCurrentCampaignId' | 'setLastPollMessageId' | 'setPollMessagesReady'> {
+interface UseMissionStartArgs extends Pick<LobbySessionSetters, 'setScreen' | 'setCurrentLobby' | 'setCurrentPlayer' | 'setCurrentAccount' | 'setPlayers' | 'setConnectionStatus' | 'setLobbyPageState' | 'setLobbyGameId' | 'setLobbyGameType' | 'setLobbyGameData' | 'setCurrentCampaignId' | 'setLastPollMessageId' | 'setPollMessagesReady'> {
     navigate: NavigateFunction;
     showToast: ShowToast;
     user: UserDataUser;
@@ -54,7 +54,6 @@ export function useMissionStart({
     setCurrentPlayer,
     setCurrentAccount,
     setPlayers,
-    setClicks,
     setConnectionStatus,
     setLobbyPageState,
     setLobbyGameId,
@@ -316,7 +315,6 @@ export function useMissionStart({
                         setCurrentPlayer(null);
                         setCurrentAccount(null);
                         setPlayers({});
-                        setClicks({});
                         setConnectionStatus('disconnected');
                         setLobbyPageState('home');
                         setLobbyGameId(null);
@@ -394,7 +392,7 @@ export function useMissionStart({
                 );
             }
         },
-        [lobbyClient, user, showToast, startInLobby, loadGameState, navigate, currentLobby, lobbyGameDataRef, setClicks, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setLobbyGameData, setLobbyGameId, setLobbyGameType, setLobbyPageState, setPlayers, setPollMessagesReady, setScreen],
+        [lobbyClient, user, showToast, startInLobby, loadGameState, navigate, currentLobby, lobbyGameDataRef, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setLobbyGameData, setLobbyGameId, setLobbyGameType, setLobbyPageState, setPlayers, setPollMessagesReady, setScreen],
     );
 
     return { handleCreateLobbyForMission, handleStartMissionForCharacter, handleStartQuestForCharacter };

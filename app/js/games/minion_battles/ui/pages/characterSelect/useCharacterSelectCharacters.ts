@@ -90,12 +90,14 @@ export function useCharacterSelectCharacters({
         const displayName = chosen.name || (portrait?.name ?? 'Character');
         void handleSelectCharacter(chosen.id, chosen.portraitId, displayName).catch(() => {
             autoSelectAttemptedForMissionRef.current = false;
+            // Show the grid so the player can pick by hand (the overview stays blank while a pick is pending).
+            setView('grid');
         });
     }, [
         charactersLoading, myCharacters, sortedCharacters, mySelection,
         activeTab, editorOpen, creatorOpen, campaignId, missionId,
         missionTraitFilter, handleSelectCharacter, myLockedCharacterId,
-        autoSelectAttemptedForMissionRef,
+        autoSelectAttemptedForMissionRef, setView,
     ]);
 
     /**

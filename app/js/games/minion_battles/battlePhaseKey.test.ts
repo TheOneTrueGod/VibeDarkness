@@ -9,14 +9,12 @@ describe('battlePhaseKey', () => {
         expect(afterSecondRestart).not.toBe(afterFirstRestart);
     });
 
-    it('changes when a new checkpoint arrives', () => {
-        expect(battlePhaseKey({ synchash: 'a' })).not.toBe(battlePhaseKey({ synchash: 'b' }));
-        expect(battlePhaseKey({ gameTick: 10 })).not.toBe(battlePhaseKey({ gameTick: 20 }));
-    });
-
-    it('stays the same for the same restart and checkpoint', () => {
-        const state = { battleRestartCount: 3, synchash: 'abc', gameTick: 40 };
-        expect(battlePhaseKey({ ...state })).toBe(battlePhaseKey({ ...state }));
+    it('stays the same when a checkpoint arrives, so the battle does not reload', () => {
+        const atPhaseChange = battlePhaseKey({ gamePhase: 'battle' });
+        const afterInitialSave = battlePhaseKey({ gamePhase: 'battle', synchash: 'a', gameTick: 0 });
+        const afterLaterFetch = battlePhaseKey({ gamePhase: 'battle', synchash: 'b', gameTick: 20 });
+        expect(afterInitialSave).toBe(atPhaseChange);
+        expect(afterLaterFetch).toBe(atPhaseChange);
     });
 
     it('handles a missing state', () => {

@@ -145,9 +145,6 @@ export class Message {
 }
 
 export const Messages = {
-    click(x: number, y: number) {
-        return new Message(MessageType.CLICK as MessageTypeValue, { x, y });
-    },
     stateRequest() {
         return new Message(MessageType.STATE_REQUEST as MessageTypeValue, {});
     },

@@ -9,6 +9,15 @@ import type { AccountState } from '../types';
 import { campaignHomePath, storybookEntryIdFromPath } from '../components/ability-tests/campaignTabPaths';
 import PublicStorybookPage from '../components/minionBattlesHomePage/Ideas/storybook/PublicStorybookPage';
 
+/** Plain loading text shared by the sign-in check and the `/` redirect, so app load shows one steady screen. */
+function AppLoadingScreen() {
+    return (
+        <div className="min-h-screen flex items-center justify-center text-muted">
+            Loading...
+        </div>
+    );
+}
+
 function getNextRedirect(): string {
     const params = new URLSearchParams(window.location.search);
     const next = params.get('next');
@@ -30,11 +39,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     );
 
     if (loading) {
-        return (
-            <div className="min-h-screen flex items-center justify-center text-muted">
-                Loading...
-            </div>
-        );
+        return <AppLoadingScreen />;
     }
 
     if (!user) {
@@ -63,5 +68,11 @@ export function CampaignIndexRedirect() {
     const { user } = useUserData();
     // Characters opens the most recent character's Mission Map.
     const to = campaignHomePath(isAdmin, user?.id, { appEntry: true });
-    return <Navigate to={to} replace />;
+    // The home screen takes a moment to build after the redirect; keep the loading text up instead of a blank page.
+    return (
+        <>
+            <AppLoadingScreen />
+            <Navigate to={to} replace />
+        </>
+    );
 }

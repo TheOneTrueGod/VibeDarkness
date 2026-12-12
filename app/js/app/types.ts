@@ -1,5 +1,4 @@
 import type { Dispatch, SetStateAction } from 'react';
-import type { ClickData } from '../components/GameCanvas';
 import type { AccountState, LobbyState, PlayerState } from '../types';
 import type { useToast } from '../contexts/ToastContext';
 import type { useUserData } from '../user/UserDataProvider';
@@ -14,7 +13,6 @@ export interface LobbySessionSetters {
     setCurrentPlayer: Dispatch<SetStateAction<PlayerState | null>>;
     setCurrentAccount: Dispatch<SetStateAction<AccountState | null>>;
     setPlayers: Dispatch<SetStateAction<Record<string, PlayerState>>>;
-    setClicks: Dispatch<SetStateAction<Record<string, ClickData>>>;
     setConnectionStatus: Dispatch<SetStateAction<'disconnected' | 'connecting' | 'connected'>>;
     setLobbyPageState: Dispatch<SetStateAction<'home' | 'in_game'>>;
     setLobbyGameId: Dispatch<SetStateAction<string | null>>;

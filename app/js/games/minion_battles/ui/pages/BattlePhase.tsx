@@ -44,6 +44,7 @@ import { getAbility } from '../../abilities/AbilityRegistry';
 import { getTotalAbilityDurationForCast } from '../../abilities/abilityTimings';
 import { handleItsCanvasClick, handleItsCanvasRightClick } from '../../game/interaction/itsCanvasInput';
 import BattleLoadingScreen from './battlePhase/BattleLoadingScreen';
+import { useDelayedFlag } from '../../../../hooks/useDelayedFlag';
 import OrderSubmitFailedBanner from './battlePhase/OrderSubmitFailedBanner';
 import RewindOverlay from './battlePhase/RewindOverlay';
 import BattleReplayOverlay from './battlePhase/BattleReplayOverlay';
@@ -149,6 +150,9 @@ function renderBattleRightColumn(sidebarSlot: React.ReactNode, combatLog: React.
     );
 }
 
+/** How long a non-host waits on the host before the loading screen says it is waiting for the party. */
+const HOST_WAIT_MESSAGE_DELAY_MS = 3000;
+
 export default function BattlePhase({
     api,
     playerId,
@@ -227,6 +231,9 @@ export default function BattlePhase({
         hasReceivedInitialHeartbeat,
         wireNetEvents,
     } = useBattleNetSyncState({ isHost, onBattleNetResyncingChange });
+    /** Non-host waits on the host's first heartbeat before it can load. */
+    const waitingForHost = !isHost && !hasReceivedInitialHeartbeat;
+    const hostWaitIsLong = useDelayedFlag(waitingForHost, HOST_WAIT_MESSAGE_DELAY_MS);
 
     const {
         roundNumber,
@@ -636,20 +643,14 @@ export default function BattlePhase({
         turnPromptLayers,
     });
 
-    if (!isHost && !hasReceivedInitialHeartbeat) {
-        return <BattleLoadingScreen message="You must gather your party before venturing forth." />;
-    }
-
-    if (!engine || !renderer || !camera || battleInitPhase !== 'ready') {
-        const loadingLabel =
-            battleInitPhase === 'fetching_assets'
-                ? 'Loading terrain...'
-                : battleInitPhase === 'loading_battle'
-                  ? 'Initializing battle...'
-                  : battleInitPhase === 'submitting'
-                    ? 'Preparing battle...'
-                    : null;
-        return <BattleLoadingScreen message={loadingLabel} />;
+    // One steady loading screen: the engine's init steps (terrain, engine, initial save) used to swap the
+    // label two or three times in about a second. The party-wait text only shows once the wait is real.
+    if (waitingForHost || !engine || !renderer || !camera || battleInitPhase !== 'ready') {
+        return (
+            <BattleLoadingScreen
+                message={hostWaitIsLong ? 'You must gather your party before venturing forth.' : 'Loading battle…'}
+            />
+        );
     }
 
     // itsActive/itsAbility/itsUnitId feed the BattleTimeline preview props below so the timeline

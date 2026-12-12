@@ -2,7 +2,6 @@ import { useCallback, type MutableRefObject } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import type { LobbyClient } from '../LobbyClient';
 import { MessageType } from '../MessageTypes';
-import type { ClickData } from '../components/GameCanvas';
 import type { WebRtcMeshHandle } from '../contexts/WebRtcMeshContext';
 import type {
     LobbyState,
@@ -16,7 +15,7 @@ import { ENABLE_WEBRTC_LOBBY, LOBBY_PATH_PREFIX } from './constants';
 import { joinLobbyAllowingAdminBypass } from './joinLobbyWithAdminBypass';
 import type { LobbySessionSetters, ShowToast, UserDataUser } from './types';
 
-interface UseLobbyLifecycleArgs extends Pick<LobbySessionSetters, 'setScreen' | 'setCurrentLobby' | 'setCurrentPlayer' | 'setCurrentAccount' | 'setPlayers' | 'setClicks' | 'setConnectionStatus' | 'setLobbyPageState' | 'setLobbyGameId' | 'setLobbyGameType' | 'setLobbyGameData' | 'setCurrentCampaignId' | 'setLastPollMessageId' | 'setPollMessagesReady'> {
+interface UseLobbyLifecycleArgs extends Pick<LobbySessionSetters, 'setScreen' | 'setCurrentLobby' | 'setCurrentPlayer' | 'setCurrentAccount' | 'setPlayers' | 'setConnectionStatus' | 'setLobbyPageState' | 'setLobbyGameId' | 'setLobbyGameType' | 'setLobbyGameData' | 'setCurrentCampaignId' | 'setLastPollMessageId' | 'setPollMessagesReady'> {
     navigate: NavigateFunction;
     showToast: ShowToast;
     user: UserDataUser;
@@ -48,7 +47,6 @@ export function useLobbyLifecycle({
     setCurrentPlayer,
     setCurrentAccount,
     setPlayers,
-    setClicks,
     setConnectionStatus,
     setLobbyPageState,
     setLobbyGameId,
@@ -62,18 +60,7 @@ export function useLobbyLifecycle({
         (msg: PollMessagePayload) => {
             const { type, data } = msg;
 
-            if (type === MessageType.CLICK) {
-                setClicks((prev) => ({
-                    ...prev,
-                    [data.playerId as string]: {
-                        playerId: data.playerId as string,
-                        playerName: data.playerName as string,
-                        color: data.color as string,
-                        x: data.x as number,
-                        y: data.y as number,
-                    },
-                }));
-            } else if (type === MessageType.PLAYER_JOIN) {
+            if (type === MessageType.PLAYER_JOIN) {
                 const newPlayer: PlayerState = {
                     id: data.playerId as string,
                     name: data.playerName as string,
@@ -123,7 +110,7 @@ export function useLobbyLifecycle({
             }
             // GAME_PHASE_CHANGED: GameSyncContext refetches full state when it sees this in its poll loop.
         },
-        [showToast, triggerPlayerFlash, currentPlayerRef, setClicks, setCurrentPlayer, setPlayers, webRtcMeshRef]
+        [showToast, triggerPlayerFlash, currentPlayerRef, setCurrentPlayer, setPlayers, webRtcMeshRef]
     );
 
     const handlePollMessagesFromSync = useCallback(
@@ -146,20 +133,7 @@ export function useLobbyLifecycle({
             newPlayers[p.id] = p;
         }
         setPlayers(newPlayers);
-
-        // Load clicks
-        const newClicks: Record<string, ClickData> = {};
-        for (const click of Object.values(state.clicks)) {
-            newClicks[click.playerId] = {
-                playerId: click.playerId,
-                playerName: click.playerName,
-                color: click.color,
-                x: click.x,
-                y: click.y,
-            };
-        }
-        setClicks(newClicks);
-    }, [ setClicks, setLobbyGameData, setLobbyGameId, setLobbyGameType, setLobbyPageState, setPlayers]);
+    }, [setLobbyGameData, setLobbyGameId, setLobbyGameType, setLobbyPageState, setPlayers]);
 
     const startInLobby = useCallback(
         async (lobby: LobbyState, player: PlayerState) => {
@@ -177,33 +151,6 @@ export function useLobbyLifecycle({
             }
         },
         [lobbyClient, loadGameState, showToast, setConnectionStatus, setLastPollMessageId, setPollMessagesReady]
-    );
-
-    const _handleCreateLobby = useCallback(
-        async () => {
-            try {
-                const name = user?.name ?? 'Player';
-                const accountId = user?.id ?? 0;
-                const result = await lobbyClient.createLobby(`${name}'s Lobby`, accountId);
-                const lobby = result.lobby as LobbyState;
-                const player = result.player as PlayerState;
-                const account = result.account as AccountState;
-                setCurrentAccount(account);
-                setCurrentLobby(lobby);
-                setCurrentPlayer(player);
-                setConnectionStatus('connecting');
-                setScreen('game');
-                navigate(`${LOBBY_PATH_PREFIX}${lobby.id}`, { replace: true });
-                setPlayers({ [player.id]: { ...player, isConnected: false } });
-                await startInLobby(lobby, player);
-            } catch (error) {
-                showToast(
-                    'Failed to create lobby: ' + (error instanceof Error ? error.message : 'Unknown error'),
-                    'error'
-                );
-            }
-        },
-        [lobbyClient, showToast, startInLobby, user, navigate, setConnectionStatus, setCurrentAccount, setCurrentLobby, setCurrentPlayer, setPlayers, setScreen]
     );
 
     const handleJoinLobby = useCallback(
@@ -242,7 +189,6 @@ export function useLobbyLifecycle({
         setCurrentPlayer(null);
         setCurrentAccount(null);
         setPlayers({});
-        setClicks({});
         setConnectionStatus('disconnected');
         setLobbyPageState('home');
         setLobbyGameId(null);
@@ -268,7 +214,7 @@ export function useLobbyLifecycle({
                 'error'
             );
         }
-    }, [currentLobby, currentPlayer, lobbyClient, showToast, refetchUser, navigate, isAdmin, user?.id, setClicks, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setLobbyGameData, setLobbyGameId, setLobbyGameType, setLobbyPageState, setPlayers, setPollMessagesReady, setScreen]);
+    }, [currentLobby, currentPlayer, lobbyClient, showToast, refetchUser, navigate, isAdmin, user?.id, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setLobbyGameData, setLobbyGameId, setLobbyGameType, setLobbyPageState, setPlayers, setPollMessagesReady, setScreen]);
 
     const handleContinueFromMission = useCallback((characterId: string | undefined, missionMapChapterId?: string | null) => {
         if (!currentLobby || !currentPlayer) return;
@@ -279,7 +225,6 @@ export function useLobbyLifecycle({
         setCurrentPlayer(null);
         setCurrentAccount(null);
         setPlayers({});
-        setClicks({});
         setConnectionStatus('disconnected');
         setLobbyPageState('home');
         setLobbyGameId(null);
@@ -303,7 +248,7 @@ export function useLobbyLifecycle({
             console.error('Error leaving lobby:', error);
             showToast('Could not confirm leave with server. Refresh or rejoin if something looks wrong.', 'error');
         });
-    }, [currentLobby, currentPlayer, lobbyClient, showToast, refetchUser, navigate, isAdmin, user, setClicks, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setLobbyGameData, setLobbyGameId, setLobbyGameType, setLobbyPageState, setPlayers, setPollMessagesReady, setScreen]);
+    }, [currentLobby, currentPlayer, lobbyClient, showToast, refetchUser, navigate, isAdmin, user, setConnectionStatus, setCurrentAccount, setCurrentCampaignId, setCurrentLobby, setCurrentPlayer, setLastPollMessageId, setLobbyGameData, setLobbyGameId, setLobbyGameType, setLobbyPageState, setPlayers, setPollMessagesReady, setScreen]);
 
     return { handlePollMessagesFromSync, loadGameState, startInLobby, handleJoinLobby, handleLeaveLobby, handleContinueFromMission };
 }

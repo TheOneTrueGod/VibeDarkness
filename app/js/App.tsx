@@ -13,8 +13,8 @@ import { useCurrentUser } from './user/useCurrentUser';
 import { DebugSettingsProvider } from './contexts/DebugSettingsContext';
 import { DebugConsoleProvider } from './contexts/DebugConsoleContext';
 import CampaignHomeScreen from './components/CampaignHomeScreen/CampaignHomeScreen';
-import GameScreen from './components/GameScreen';
-import type { ClickData } from './components/GameCanvas';
+import GameScreen, { preloadGameComponent } from './components/GameScreen';
+import { GameLoadingScreen } from './components/GameLoadingScreen';
 import DebugConsole from './components/DebugConsole/DebugConsole';
 import { LobbyClient } from './LobbyClient';
 import { MessageType } from './MessageTypes';
@@ -31,7 +31,6 @@ import { usePlayerFlash } from './app/usePlayerFlash';
 import { useLobbyLifecycle } from './app/useLobbyLifecycle';
 import { useMissionStart } from './app/useMissionStart';
 import { useNextMissionHandoff } from './app/useNextMissionHandoff';
-import { useGameSelection } from './app/useGameSelection';
 import { useMissionResultRecording } from './app/useMissionResultRecording';
 import { joinLobbyAllowingAdminBypass } from './app/joinLobbyWithAdminBypass';
 import {
@@ -74,9 +73,6 @@ function AppInner() {
     const [currentPlayer, setCurrentPlayer] = useState<PlayerState | null>(null);
     const [currentAccount, setCurrentAccount] = useState<AccountState | null>(null);
     const [players, setPlayers] = useState<Record<string, PlayerState>>({});
-
-    // Canvas clicks
-    const [clicks, setClicks] = useState<Record<string, ClickData>>({});
 
     // Connection status
     const [, setConnectionStatus] = useState<'disconnected' | 'connecting' | 'connected'>('disconnected');
@@ -158,7 +154,6 @@ function AppInner() {
         setCurrentPlayer,
         setCurrentAccount,
         setPlayers,
-        setClicks,
         setConnectionStatus,
         setLobbyPageState,
         setLobbyGameId,
@@ -185,7 +180,6 @@ function AppInner() {
         setCurrentPlayer,
         setCurrentAccount,
         setPlayers,
-        setClicks,
         setConnectionStatus,
         setLobbyPageState,
         setLobbyGameId,
@@ -213,7 +207,6 @@ function AppInner() {
         setCurrentPlayer,
         setCurrentAccount,
         setPlayers,
-        setClicks,
         setConnectionStatus,
         setLobbyPageState,
         setLobbyGameId,
@@ -233,27 +226,17 @@ function AppInner() {
             setCurrentAccount,
         });
 
-    const { handleSelectGame } = useGameSelection({
-        showToast,
-        lobbyClient,
-        currentLobby,
-        currentPlayer,
-        setLobbyPageState,
-        setLobbyGameId,
-        setLobbyGameType,
-        setLobbyGameData,
-    });
-
-    // ==================== Canvas handlers ====================
-
-    const handleCanvasClick = useCallback(
-        (x: number, y: number) => {
-            if (!currentLobby || !currentPlayer) return;
-            const msg = Messages.click(x, y);
-            lobbyClient.sendMessage(currentLobby.id, currentPlayer.id, msg.type, msg.data).catch(() => {});
-        },
-        [currentLobby, currentPlayer, lobbyClient]
-    );
+    // Warm the lazily imported game module so entering a lobby never stops on "Loading game…" for it.
+    // Waits for idle time so it never competes with the first render of the home screen.
+    useEffect(() => {
+        const preload = () => preloadGameComponent('minion_battles');
+        if (typeof window.requestIdleCallback === 'function') {
+            const id = window.requestIdleCallback(preload, { timeout: 5000 });
+            return () => window.cancelIdleCallback(id);
+        }
+        const id = window.setTimeout(preload, 1500);
+        return () => window.clearTimeout(id);
+    }, []);
 
     // ==================== Auto-rejoin from URL ====================
     // User is already logged in (session) when this runs; joinLobby uses session
@@ -318,7 +301,8 @@ function AppInner() {
         <>
             {screen === 'lobby' && (
                 <Routes>
-                    <Route path="/lobby/:lobbyCode" element={null} />
+                    {/* Rejoining after a refresh: same loading screen GameScreen shows until the lobby state arrives. */}
+                    <Route path="/lobby/:lobbyCode" element={<div className="h-screen"><GameLoadingScreen /></div>} />
                     <Route
                         path="/campaign/:tabSlug/*"
                         element={
@@ -419,16 +403,13 @@ function AppInner() {
                         player={currentPlayer}
                         account={currentAccount}
                         players={players}
-                        clicks={clicks}
                         lobbyPageState={lobbyPageState}
                         lobbyGameType={lobbyGameType}
                         lobbyGameId={lobbyGameId}
                         lobbyGameData={lobbyGameData}
                         currentCampaignId={currentCampaignId}
-                        onCanvasClick={handleCanvasClick}
                         onLeave={handleLeaveLobby}
                         onContinue={handleContinueFromMission}
-                        onSelectGame={handleSelectGame}
                         onRecordMissionResult={recordMissionResult}
                         onDarknessStrengthMissionEnd={applyDarknessStrengthMissionEnd}
                         onLoadDarknessUpgrades={loadDarknessUpgrades}

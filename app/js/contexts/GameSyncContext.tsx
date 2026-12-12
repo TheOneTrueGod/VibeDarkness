@@ -62,6 +62,12 @@ export function GameSyncProvider({
   gameIdRef.current = gameId;
   const fullStateInFlightRef = useRef(false);
   const lastFullStateFetchHttpStartedAtMsRef = useRef<number>(0);
+  /**
+   * Bumped by every optimistic patch. A full fetch that started before the patch carries the old phase
+   * (e.g. pre_mission_story after the host already moved to battle); applying it would unmount the new
+   * phase for one poll and mount it again, so its result is dropped and a fresh fetch is queued.
+   */
+  const optimisticGenerationRef = useRef(0);
 
   useEffect(() => {
     lastMessageIdRef.current = initialLastMessageId ?? null;
@@ -77,6 +83,7 @@ export function GameSyncProvider({
   }, []);
 
   const applyOptimisticGamePatch = useCallback((gamePatch: Record<string, unknown>) => {
+    optimisticGenerationRef.current += 1;
     setGameState((prev) => mergeOptimisticGameIntoPayload(prev, gamePatch) ?? prev);
   }, []);
 
@@ -96,8 +103,15 @@ export function GameSyncProvider({
       lastFullStateFetchHttpStartedAtMsRef.current = Date.now();
 
       setSyncStatus((prev) => (prev === 'loading' ? 'loading' : 'resyncing'));
+      const generationAtStart = optimisticGenerationRef.current;
       try {
         const { gameState: gs } = await lobbyClient.getLobbyState(lobbyId, playerId);
+        if (generationAtStart !== optimisticGenerationRef.current) {
+          debugLog('sync tracking', 'info', 'fetchFullState: dropped result older than an optimistic patch');
+          forceResyncRef.current = true;
+          setSyncStatus('synced');
+          return;
+        }
         setGameState(gs as GameStatePayload);
         setSyncStatus('synced');
       } catch (err) {

@@ -9,6 +9,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clearAutoReadyLobby, isLobbyMarkedForAutoReady } from '../../../../app/autoReadyLobby';
 import { isSoloHandoff, loadoutAllowsAutoReady } from './characterSelect/handoffAutoReady';
+import { isAwaitingAutoPick, shouldCoverAutoAdvance } from './characterSelect/characterSelectTransition';
+import { useDelayedFlag } from '../../../../hooks/useDelayedFlag';
 import type { PlayerState } from '../../../../types';
 import type { MinionBattlesApi } from '../../api/minionBattlesApi';
 import type { PreMissionStoryDef } from '../../storylines/storyTypes';
@@ -154,6 +156,9 @@ function PrepBottomRow() {
         />
     );
 }
+
+/** Longest the solo auto-advance may keep Character Select covered before showing it anyway. */
+const AUTO_ADVANCE_COVER_MAX_MS = 6000;
 
 export default function CharacterSelectPhase({
     api,
@@ -391,6 +396,29 @@ export default function CharacterSelectPhase({
         autoReadyLoadoutReady, footerModifiersBlockReason, phase, skipPrepareScreen,
     ]);
 
+    /** Read once: the hand-off mark is cleared as soon as the automatic Ready goes out. */
+    const [enteredForAutoReady] = useState(() => isLobbyMarkedForAutoReady(lobbyId));
+    const autoAdvanceCoverWanted = shouldCoverAutoAdvance({
+        autoReadyWanted: enteredForAutoReady || skipPrepareScreen,
+        soloParty: isSoloHandoff(players, characterSelections),
+        readyBlocked: footerModifiersBlockReason != null,
+        loadoutIncomplete: hasSelectedCharacterLoadout && prepAbilityReady === false,
+        unreadiedAfterAutoReady: skipPrepareReadySentRef.current && !effectivelyReady && !setReadyLoading,
+    });
+    /** Safety net: never hide the screen for long if the automatic advance stalls. */
+    const autoAdvanceStalled = useDelayedFlag(autoAdvanceCoverWanted, AUTO_ADVANCE_COVER_MAX_MS);
+    const coverForAutoAdvance = autoAdvanceCoverWanted && !autoAdvanceStalled;
+
+    const awaitingAutoPick = isAwaitingAutoPick({
+        view,
+        onCharactersTab: activeTab === 'characters',
+        editorOpen,
+        creatorOpen,
+        charactersLoading,
+        hasSelection: mySelection != null,
+        myCharacterCount: state.myCharacters.length,
+    });
+
     const footerProps = {
         activeTab,
         view,
@@ -517,6 +545,9 @@ export default function CharacterSelectPhase({
                     useLayoutSlots={useUnifiedSlotShell}
                     onChangeCharacter={() => setView('grid')}
                 />
+            ) : awaitingAutoPick ? (
+                // The last-used character is about to be picked; show nothing rather than flash the grid.
+                <div className="flex-1 min-h-0" aria-busy="true" />
             ) : (
                 <CharacterGrid
                     charactersLoading={charactersLoading}
@@ -552,7 +583,11 @@ export default function CharacterSelectPhase({
                 />
             )}
 
-            {!footerInBottomBand && <CharacterSelectFooter {...footerProps} />}
+            {!footerInBottomBand && !awaitingAutoPick && <CharacterSelectFooter {...footerProps} />}
+            {coverForAutoAdvance && (
+                // Solo auto-Ready: the next screen (story or battle) follows at once, so Prepare is not shown.
+                <div className="fixed inset-0 z-50 bg-black" aria-busy="true" />
+            )}
         </>
     );
 
