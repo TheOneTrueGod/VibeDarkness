@@ -181,7 +181,7 @@ export const CRYSTAL_CORRUPTION_CAMPFIRE: SpecialTilePlacement = {
     col: CAVE_CAMPFIRE.col + RIGHT_SEGMENT_COL,
     row: CAVE_CAMPFIRE.row,
     hp: 5,
-    emitsLight: { lightAmount: 10, radius: 8 },
+    emitsLight: { lightAmount: 10, radius: 4 },
 };
 
 /** Global column where the crystal cave segment starts (for crystal placements). */
