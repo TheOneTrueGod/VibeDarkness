@@ -79,6 +79,20 @@ export function collectMissionOverlayShapes(
         for (const e of entries) {
             if (e.spawnZoneId) {
                 spawnZoneIds.add(e.spawnZoneId);
+            } else if (e.spawnRect) {
+                const minCol = Math.min(e.spawnRect.minCol, e.spawnRect.maxCol);
+                const minRow = Math.min(e.spawnRect.minRow, e.spawnRect.maxRow);
+                shapes.push({
+                    layer: 'spawnAreas',
+                    label: `${source}: ${e.characterId}`,
+                    geometry: {
+                        type: 'rect',
+                        x: minCol * CELL_SIZE,
+                        y: minRow * CELL_SIZE,
+                        width: (Math.abs(e.spawnRect.maxCol - e.spawnRect.minCol) + 1) * CELL_SIZE,
+                        height: (Math.abs(e.spawnRect.maxRow - e.spawnRect.minRow) + 1) * CELL_SIZE,
+                    },
+                });
             } else if (e.spawnTarget) {
                 const r = e.spawnTarget.radius * CELL_SIZE;
                 shapes.push({

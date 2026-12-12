@@ -54,6 +54,14 @@ export interface SpawnTarget {
     radius: number;
 }
 
+/** Inclusive box of mission-global grid cells (corners in either order). */
+export interface SpawnRect {
+    minCol: number;
+    minRow: number;
+    maxCol: number;
+    maxRow: number;
+}
+
 /** Single enemy entry in a spawn wave (position is computed at spawn time). */
 export interface SpawnWaveEntry {
     characterId: string;
@@ -92,6 +100,17 @@ export interface SpawnWaveEntry {
      * spawnBehaviour 'anywhere'; takes precedence over `spawnTarget` when set.
      */
     spawnZoneId?: string;
+    /**
+     * Alternative to `spawnTarget` — a box of grid cells to spawn in. Only honoured with spawnBehaviour
+     * 'anywhere'; `spawnZoneId` wins over it, and it wins over `spawnTarget`.
+     */
+    spawnRect?: SpawnRect;
+    /**
+     * With an area (`spawnZoneId` / `spawnRect` / `spawnTarget`): when the area has too few valid tiles
+     * (e.g. it is all lit with `inDarkness`), the rest of the units spawn anywhere on the map under the
+     * same rules. Default false: the shortfall is skipped.
+     */
+    fallbackToAnywhere?: boolean;
     /** How many units to attempt spawning for this entry. Defaults to 1. */
     spawnCount?: number;
     /** Number of individual creatures represented by each spawned token. Defaults to 1. */

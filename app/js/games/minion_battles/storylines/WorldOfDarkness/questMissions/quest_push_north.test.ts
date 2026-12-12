@@ -48,12 +48,14 @@ describe('quest_push_north', () => {
         });
     });
 
-    it('uses lit crystal lights instead of campfires, including one at the cave entrance', () => {
+    it('uses dimmed crystal lights instead of campfires, including one at the cave entrance', () => {
         const tiles = QUEST_PUSH_NORTH.specialTiles ?? [];
         expect(tiles.some((t) => t.defId === 'Campfire')).toBe(false);
-        const lit = tiles.filter((t) => t.defId === 'WallCrystal' && t.dormant === false);
+        const lights = tiles.filter((t) => t.defId === 'WallCrystal');
+        // None overrides the wall crystal's dormant start, so every one starts dimmed.
+        expect(lights.every((t) => t.dormant !== false)).toBe(true);
         const at = (col: number, row: number) =>
-            lit.some((t) => t.col === col && t.row === row && t.emitsLight);
+            lights.some((t) => t.col === col && t.row === row && t.emitsLight);
         expect(at(8, 21)).toBe(true);
         expect(at(14, 13)).toBe(true);
         expect(at(19, 32)).toBe(true);

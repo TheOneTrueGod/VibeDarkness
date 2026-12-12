@@ -28,6 +28,10 @@ export type SpawnPlacement =
           inDarkness?: boolean;
           target?: { x: number; y: number; radius: number };
           zoneId?: string;
+          /** Inclusive box of grid cells. `zoneId` wins over it; it wins over `target`. */
+          rect?: { minCol: number; minRow: number; maxCol: number; maxRow: number };
+          /** Area short of valid tiles → the rest spawn anywhere on the map (same `inDarkness`). */
+          fallbackToAnywhere?: boolean;
       }
     | { kind: 'closestToPlayers'; inDarkness?: boolean }
     | {

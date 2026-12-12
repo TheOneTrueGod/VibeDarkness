@@ -257,24 +257,24 @@ const BATTLE_OBJECTIVES: BattleObjectiveDef[] = [
     },
 ];
 
-/** A lit (awake) crystal light, like the castle missions' wall crystals. */
-function litCrystalLight(col: number, row: number): SpecialTilePlacement {
-    return { ...WALL_CRYSTAL_TILE_DEFAULTS, col, row, dormant: false };
+/** A crystal light that starts dimmed (dormant) and wakes when a hero stands near it, like the castle wall crystals. */
+function crystalLight(col: number, row: number): SpecialTilePlacement {
+    return { ...WALL_CRYSTAL_TILE_DEFAULTS, col, row };
 }
 
 /** 50_49 is the top segment (origin 0,0) — segment-local light coords are global here. */
 const CLIFF_PATH_LIGHTS: SpecialTilePlacement[] = CLIFF_PATH_CAMPFIRE_POINTS.map(({ col, row }) =>
-    litCrystalLight(col, row),
+    crystalLight(col, row),
 );
 
-/** Lit crystal set into the rock wall on the east side of the cave's north opening (global grid). */
+/** Crystal light set into the rock wall on the east side of the cave's north opening (global grid). */
 export const QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT = { col: 12, row: BOTTOM_OFFSET_ROW } as const;
 
 const SPECIAL_TILES: SpecialTilePlacement[] = [
-    litCrystalLight(CAVE_CAMPFIRE.col, CAVE_CAMPFIRE.row + BOTTOM_OFFSET_ROW),
+    crystalLight(CAVE_CAMPFIRE.col, CAVE_CAMPFIRE.row + BOTTOM_OFFSET_ROW),
     ...crystalSpecialTilesAt(0, BOTTOM_OFFSET_ROW),
     ...CLIFF_PATH_LIGHTS,
-    litCrystalLight(QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT.col, QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT.row),
+    crystalLight(QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT.col, QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT.row),
 ];
 
 const QUEST_PUSH_NORTH_SCRIPT = questScripts.quest_push_north;

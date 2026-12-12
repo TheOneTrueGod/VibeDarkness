@@ -97,9 +97,23 @@ function collectCandidateTiles(
     inDarkness: boolean,
     target: { x: number; y: number; radius: number } | undefined,
     zoneId: string | undefined,
+    rect?: { minCol: number; minRow: number; maxCol: number; maxRow: number },
 ): GridCell[] {
     const grid = terrainManager.grid;
     const candidates: GridCell[] = [];
+
+    if (zoneId == null && rect != null) {
+        const minCol = Math.max(0, Math.min(rect.minCol, rect.maxCol));
+        const maxCol = Math.min(grid.width - 1, Math.max(rect.minCol, rect.maxCol));
+        const minRow = Math.max(0, Math.min(rect.minRow, rect.maxRow));
+        const maxRow = Math.min(grid.height - 1, Math.max(rect.minRow, rect.maxRow));
+        for (let row = minRow; row <= maxRow; row++) {
+            for (let col = minCol; col <= maxCol; col++) {
+                if (isValidSpawnCell(ctx, terrainManager, occupiedCells, col, row, inDarkness)) candidates.push({ col, row });
+            }
+        }
+        return candidates;
+    }
 
     if (zoneId != null) {
         const zone = ctx.getZoneById(zoneId);
@@ -203,7 +217,23 @@ function resolveAnywherePositions(
         return [];
     }
 
-    const candidates = collectCandidateTiles(ctx, terrainManager, occupiedCells, inDarkness, placement.target, placement.zoneId);
+    const hasArea = placement.zoneId != null || placement.rect != null || placement.target != null;
+    const candidates = collectCandidateTiles(
+        ctx,
+        terrainManager,
+        occupiedCells,
+        inDarkness,
+        placement.target,
+        placement.zoneId,
+        placement.rect,
+    );
+    if (placement.fallbackToAnywhere && hasArea && candidates.length < count) {
+        // Take what the area holds, then fill the rest from the whole map.
+        const fromArea = chooseRandomIndices(ctx, candidates.length, candidates.length).map((idx) => candidates[idx]!);
+        for (const cell of fromArea) occupiedCells.add(`${cell.col},${cell.row}`);
+        const rest = resolveAnywherePositions(ctx, terrainManager, occupiedCells, count - fromArea.length, { kind: 'anywhere', inDarkness });
+        return [...fromArea.map((cell) => terrainManager.grid.gridToWorld(cell.col, cell.row)), ...rest];
+    }
     if (candidates.length === 0) {
         console.error(
             'spawnUnit: anywhere — no valid tiles found' +

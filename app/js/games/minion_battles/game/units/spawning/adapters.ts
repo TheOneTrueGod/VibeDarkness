@@ -101,6 +101,8 @@ function spawnBehaviourToPlacement(entry: SpawnWaveEntry): SpawnPlacement {
                 inDarkness: entry.inDarkness,
                 target: entry.spawnTarget,
                 zoneId: entry.spawnZoneId,
+                ...(entry.spawnRect != null ? { rect: entry.spawnRect } : {}),
+                ...(entry.fallbackToAnywhere ? { fallbackToAnywhere: true } : {}),
             };
     }
 }

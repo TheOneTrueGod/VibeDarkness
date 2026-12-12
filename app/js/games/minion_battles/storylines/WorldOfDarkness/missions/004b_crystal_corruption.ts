@@ -1,6 +1,7 @@
 /**
  * Crystal Corruption - Mission 4b: The cave is no longer safe.
- * Waves of wolves and slimes attack; one cave crystal is corrupted each round,
+ * Waves of wolves, swarmlings and slimes attack (rising in the dark around the cave mouth), with a
+ * Thornbinder at round 4; one cave crystal is corrupted each round,
  * stripping its protective field. After round 6, spawning stops — kill what remains.
  * Map: 49_50 path (left) + 50_50 crystal cave (right), same layout as mission 5.
  */
@@ -8,9 +9,16 @@
 import { BaseMissionDef } from '../../BaseMissionDef';
 import { ObjectiveType } from '../../objectiveTypes';
 import { NINJUTSU_3_FLURRY_PER_ROUND } from '../../../game/ninjutsu/ninjutsuConfig';
-import type { BattleObjectiveDef, LevelEvent, LevelEventConvertSpecialTile, SpecialTilePlacement } from '../../types';
+import type {
+    BattleObjectiveDef,
+    LevelEvent,
+    LevelEventConvertSpecialTile,
+    SpawnRect,
+    SpawnWaveEntry,
+    SpecialTilePlacement,
+} from '../../types';
 import { MISSION_MAP_DISABLED } from '../../types';
-import { ENEMY_DARK_WOLF, ENEMY_SWARMLING, SLIME } from '../../../constants/enemyConstants';
+import { ENEMY_DARK_WOLF, ENEMY_SWARMLING, ENEMY_THORNBINDER, SLIME } from '../../../constants/enemyConstants';
 import { chapter0Scripts } from '../../../../../storylines/worldOfDarkness/chapter0.script';
 import { TerrainGrid, CELL_SIZE, stitchTerrain } from '../../../terrain/TerrainGrid';
 import { TerrainType } from '../../../terrain/TerrainType';
@@ -108,14 +116,39 @@ function pathCell(col: number, row: number): { x: number; y: number } {
 
 const CRYSTAL_CORRUPTION_NINJUTSU_PER_UNIT = 0.1;
 
+/** Starting enemies sit this many tiles east of their old path spots, toward the cave. */
+const INITIAL_ENEMY_ADVANCE_TILES = 5;
+
 const INITIAL_ENEMIES = [
-    { ...ENEMY_DARK_WOLF, position: pathCell(20, 8), unitAITreeId: 'hunt' },
-    { ...ENEMY_DARK_WOLF, position: pathCell(19, 9), unitAITreeId: 'hunt' },
-    { ...ENEMY_DARK_WOLF, position: pathCell(21, 9), unitAITreeId: 'hunt' },
-    { ...ENEMY_SWARMLING, position: pathCell(18, 10), unitAITreeId: 'hunt' },
-    { ...ENEMY_SWARMLING, position: pathCell(20, 11), unitAITreeId: 'hunt' },
-    { ...SLIME, position: pathCell(19, 12), unitAITreeId: 'hunt' },
+    { ...ENEMY_DARK_WOLF, position: pathCell(20 + INITIAL_ENEMY_ADVANCE_TILES, 8), unitAITreeId: 'hunt' },
+    { ...ENEMY_DARK_WOLF, position: pathCell(19 + INITIAL_ENEMY_ADVANCE_TILES, 9), unitAITreeId: 'hunt' },
+    { ...ENEMY_DARK_WOLF, position: pathCell(21 + INITIAL_ENEMY_ADVANCE_TILES, 9), unitAITreeId: 'hunt' },
+    { ...ENEMY_SWARMLING, position: pathCell(18 + INITIAL_ENEMY_ADVANCE_TILES, 10), unitAITreeId: 'hunt' },
+    { ...ENEMY_SWARMLING, position: pathCell(20 + INITIAL_ENEMY_ADVANCE_TILES, 11), unitAITreeId: 'hunt' },
+    { ...SLIME, position: pathCell(19 + INITIAL_ENEMY_ADVANCE_TILES, 12), unitAITreeId: 'hunt' },
 ];
+
+/**
+ * Where the darkness waves rise (global cells, inclusive): the end of the path and the cave mouth. When every
+ * tile in it is lit, they rise anywhere dark instead.
+ */
+export const CRYSTAL_CORRUPTION_SPAWN_BOX: SpawnRect = { minCol: 16, minRow: 6, maxCol: 27, maxRow: 13 };
+
+/** Round the lone Thornbinder rises (start of the round). */
+export const CRYSTAL_CORRUPTION_THORNBINDER_ROUND = 4;
+
+/** A darkness spawn in {@link CRYSTAL_CORRUPTION_SPAWN_BOX}, falling back to anywhere dark. */
+function spawnBoxEntry(characterId: string, spawnCount: number): SpawnWaveEntry {
+    return {
+        characterId,
+        spawnBehaviour: 'anywhere',
+        inDarkness: true,
+        spawnRect: CRYSTAL_CORRUPTION_SPAWN_BOX,
+        fallbackToAnywhere: true,
+        spawnCount,
+        unitAITreeId: 'hunt',
+    };
+}
 
 /** Last round the side mission's spawn waves run (inclusive). */
 export const CRYSTAL_CORRUPTION_LAST_SPAWN_ROUND = 5;
@@ -131,22 +164,33 @@ export interface CrystalCorruptionCombatOptions {
 export function crystalCorruptionCombatEvents(options: CrystalCorruptionCombatOptions = {}): LevelEvent[] {
     const { lastSpawnRound = CRYSTAL_CORRUPTION_LAST_SPAWN_ROUND, victoryCheck = true } = options;
     const events: LevelEvent[] = [
-        // --- Periodic wolf waves every 0.5 rounds ---
+        // --- A wolf every round, at the middle of the round ---
         {
             type: 'continuousSpawn',
-            trigger: { intervalRounds: 0.5, startRound: 1, endRound: lastSpawnRound },
-            spawns: [
-                { characterId: 'dark_wolf', spawnBehaviour: 'anywhere', inDarkness: true, spawnCount: 2, unitAITreeId: 'hunt' },
-                { characterId: 'swarmling', spawnBehaviour: 'anywhere', inDarkness: true, spawnCount: 2, unitAITreeId: 'hunt' },
-            ],
+            trigger: { intervalRounds: 1, startRound: 1.5, endRound: lastSpawnRound },
+            spawns: [spawnBoxEntry('dark_wolf', 1)],
         },
-        // --- Periodic slime waves every 0.5 rounds ---
+        // --- A wolf and two swarmlings every quarter round ---
+        {
+            type: 'continuousSpawn',
+            trigger: { intervalRounds: 0.25, startRound: 1, endRound: lastSpawnRound },
+            spawns: [spawnBoxEntry('dark_wolf', 1), spawnBoxEntry('swarmling', 2)],
+        },
+        // --- A slime from the map edge every round ---
         {
             type: 'continuousSpawn',
             trigger: { intervalRounds: 1, startRound: 1, endRound: lastSpawnRound },
             spawns: [{ characterId: 'slime', spawnBehaviour: 'edgeOfMap', spawnCount: 1, unitAITreeId: 'hunt' }],
         },
     ];
+    if (CRYSTAL_CORRUPTION_THORNBINDER_ROUND <= lastSpawnRound) {
+        // --- A Thornbinder at the start of round 4 (only while the waves still run) ---
+        events.push({
+            type: 'spawnWave',
+            trigger: { atRound: CRYSTAL_CORRUPTION_THORNBINDER_ROUND },
+            spawns: [spawnBoxEntry(ENEMY_THORNBINDER.characterId, 1)],
+        });
+    }
     if (victoryCheck) {
         // --- Victory after round 6: eliminate all remaining enemies ---
         events.push({

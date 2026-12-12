@@ -76,6 +76,15 @@ When you introduce a **new** `characterId`, add its baseline row in `game/units/
   - Shape: `{ x, y, radius }` — `x`, `y` are world-space coordinates; `radius` is in **tiles** (engine multiplies by tile size).
   - Used together with `'anywhere'` or `'darkness'` to focus spawns near a point.
 
+- **`spawnRect`**
+  - Shape: `{ minCol, minRow, maxCol, maxRow }` — an inclusive box of mission-global grid cells.
+  - Used with `'anywhere'` (and `inDarkness`) to spawn in a box. `spawnZoneId` wins over it; it wins over `spawnTarget`.
+  - Drawn on the Mission Overview's spawn-area overlay.
+
+- **`fallbackToAnywhere`**
+  - With an area (`spawnZoneId` / `spawnRect` / `spawnTarget`): when the area has too few valid tiles (e.g. all lit with `inDarkness`), the area's tiles are used first and the rest spawn anywhere on the map under the same rules.
+  - Default `false`: the shortfall is skipped. Crystal Corruption (004b) uses it for its cave-mouth spawn box.
+
 - **`spawnCount`**
   - Number of units to **attempt** spawning for that entry.
   - If there are fewer valid tiles than requested, the engine spawns as many as possible and logs a `console.error`.

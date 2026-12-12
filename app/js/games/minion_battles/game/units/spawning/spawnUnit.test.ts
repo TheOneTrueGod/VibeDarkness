@@ -88,6 +88,41 @@ describe('spawnUnit placement', () => {
         expect(Math.sqrt(dx * dx + dy * dy)).toBeLessThanOrEqual(CELL_SIZE * 1 + 1);
     });
 
+    it('anywhere with a rect keeps every unit inside the box of cells', () => {
+        const engine = setupEngine();
+        const rect = { minCol: 2, minRow: 3, maxCol: 4, maxRow: 5 };
+        const spawned = engine.spawnUnit({ ...BASE, placement: { kind: 'anywhere', rect }, count: 4 });
+        expect(spawned).toHaveLength(4);
+        for (const u of spawned) {
+            const col = Math.floor(u.x / CELL_SIZE);
+            const row = Math.floor(u.y / CELL_SIZE);
+            expect(col).toBeGreaterThanOrEqual(rect.minCol);
+            expect(col).toBeLessThanOrEqual(rect.maxCol);
+            expect(row).toBeGreaterThanOrEqual(rect.minRow);
+            expect(row).toBeLessThanOrEqual(rect.maxRow);
+        }
+    });
+
+    it('anywhere with a rect spawns only what the box holds unless fallbackToAnywhere is set', () => {
+        const rect = { minCol: 0, minRow: 0, maxCol: 1, maxRow: 0 };
+        const inRect = (u: { x: number; y: number }) => u.x < CELL_SIZE * 2 && u.y < CELL_SIZE;
+
+        const strict = setupEngine().spawnUnit({ ...BASE, placement: { kind: 'anywhere', rect }, count: 5 });
+        expect(strict).toHaveLength(2);
+        expect(strict.every(inRect)).toBe(true);
+
+        const fallback = setupEngine().spawnUnit({
+            ...BASE,
+            placement: { kind: 'anywhere', rect, fallbackToAnywhere: true },
+            count: 5,
+        });
+        expect(fallback).toHaveLength(5);
+        // The box is filled first; the rest land elsewhere, each on its own tile.
+        expect(fallback.filter(inRect)).toHaveLength(2);
+        const cells = new Set(fallback.map((u) => `${Math.floor(u.x / CELL_SIZE)},${Math.floor(u.y / CELL_SIZE)}`));
+        expect(cells.size).toBe(5);
+    });
+
     it('closestToPlayers spawns near the average living-player position', () => {
         const engine = setupEngine();
         addPlayerAt(engine, 200, 200);

@@ -57,14 +57,7 @@ export const chapter0Scripts = {
                 {
                     type: 'dialogue',
                     speakerId: '1',
-                    text: 'The howling outside the cave grows louder. They have found you.',
-                    portraitSide: 'left',
-                    backgroundImage: STORY_BACKGROUNDS.campfire,
-                },
-                {
-                    type: 'dialogue',
-                    speakerId: '1',
-                    text: 'One by one the crystals flicker. The cave is no longer safe — only your hands can stop what comes next.',
+                    text: 'The howling outside the cave grows louder. They have found you.\nOne by one the crystals flicker. The cave is no longer safe — only your hands can stop what comes next.',
                     portraitSide: 'left',
                     backgroundImage: STORY_BACKGROUNDS.campfire,
                 },

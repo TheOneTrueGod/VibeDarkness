@@ -221,8 +221,8 @@ export const questScripts = {
                     type: 'dialogue',
                     speakerId: '1',
                     text: [
-                        'The skittering swarm keeps pouring in from the north.',
-                        "Fight your way through to find out where they're coming from.",
+                        'There seems to be a large cluster of the creatures coming from the north.',
+                        "With your cave secured, you take the opportunity to find out where they're coming from.",
                     ].join('\n'),
                     portraitSide: 'left',
                     backgroundImage: STORY_BACKGROUNDS.campfire,
@@ -252,7 +252,7 @@ export const questScripts = {
                 {
                     type: 'dialogue',
                     speakerId: '1',
-                    text: 'The trail ends at a dirt circle. Skittering things boil out of a nest at the centre.',
+                    text: "The trail ends at a dirt circle, and you spot where they're coming from. Destroy it.",
                     portraitSide: 'left',
                     backgroundImage: STORY_BACKGROUNDS.campfire,
                 },
@@ -263,7 +263,10 @@ export const questScripts = {
                 {
                     type: 'dialogue',
                     speakerId: '1',
-                    text: 'The nest splits open and goes still. You have a feeling that this is just the beginning.',
+                    text: [
+                        'The nest splits open and goes still. You have a feeling that this is just the beginning.',
+                        'You begin the long walk home.',
+                    ].join('\n'),
                     portraitSide: 'left',
                     backgroundImage: STORY_BACKGROUNDS.campfire,
                 },
