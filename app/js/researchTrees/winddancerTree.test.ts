@@ -20,7 +20,6 @@ import {
     researchResourceTotal,
 } from './researchCostPolicy';
 import {
-    WINDDANCER_CORE_MAX_HEALTH_PENALTY,
     WINDDANCER_CORE_MOVEMENT_PENALTY,
     WINDDANCER_NODE_CORE,
     WINDDANCER_NODE_GALE_SPIN,
@@ -74,9 +73,9 @@ describe('Winddancer research tree', () => {
         expect(loadout.abilityIds).not.toContain(SWIFT_DASH_ABILITY_ID);
     });
 
-    it('core node lowers max health and max Movement Points', () => {
+    it('core node lowers max Movement Points only', () => {
         const bonuses = computePassiveBonuses({ [WINDDANCER_TREE_ID]: [WINDDANCER_NODE_CORE] });
-        expect(bonuses[PassiveStatKey.MaxHealth]?.add).toBe(-WINDDANCER_CORE_MAX_HEALTH_PENALTY);
+        expect(bonuses[PassiveStatKey.MaxHealth]?.add).toBeUndefined();
         expect(bonuses[PassiveStatKey.MaxMovementPoints]?.add).toBe(-WINDDANCER_CORE_MOVEMENT_PENALTY);
         expect(WINDDANCER_CORE_MOVEMENT_PENALTY).toBe(1);
     });

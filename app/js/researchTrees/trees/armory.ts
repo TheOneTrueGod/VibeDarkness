@@ -1,4 +1,5 @@
-import { MISSION_REWARD_REQUIREMENT, type ResearchTreeDef } from '../types';
+import { statPillToken } from '../../characterStats';
+import { MISSION_REWARD_REQUIREMENT, PassiveStatKey, type ResearchTreeDef } from '../types';
 import { CORE_ITEM_IDS } from '../../games/minion_battles/character_defs/items';
 import { RESEARCH_TREE_ICON_ARMORY } from '../researchTreeChrome';
 import {
@@ -44,6 +45,9 @@ const CORE_SWAP_SOURCES = [
     CORE_ITEM_IDS.WinddancerCore,
 ] as const;
 
+/** Flat max health granted by Armory Core. */
+export const ARMORY_CORE_MAX_HEALTH_ADD = 20;
+
 export const armoryTree: ResearchTreeDef = {
     id: ARMORY_TREE_ID,
     title: 'Armory Core',
@@ -57,7 +61,7 @@ export const armoryTree: ResearchTreeDef = {
             id: ARMORY_NODE_CORE,
             title: 'Armory Core',
             description:
-                `You learn to use energy to shape weapons out of the ground. Start each mission with {${CHARGE_MISSION_START}} Charge.`,
+                `You learn to use energy to shape weapons out of the ground. Start each mission with {${CHARGE_MISSION_START}} Charge. ${statPillToken('health', `+${ARMORY_CORE_MAX_HEALTH_ADD}`)}`,
             flavorText: 'Every stone holds a blade. You pour yourself into it, and draw it out.',
             order: 5,
             tier: 10,
@@ -72,6 +76,9 @@ export const armoryTree: ResearchTreeDef = {
                 attunement: ARMORY_CORE_ATTUNEMENT_COST,
                 vigor: ARMORY_CORE_VIGOR_COST,
                 metal: ARMORY_CORE_METAL_COST,
+            },
+            passiveBonus: {
+                [PassiveStatKey.MaxHealth]: { add: ARMORY_CORE_MAX_HEALTH_ADD },
             },
             effects: [
                 ...CORE_SWAP_SOURCES.map((fromItemId) => ({

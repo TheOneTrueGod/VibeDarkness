@@ -331,8 +331,6 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
     playerControl?: PlayerControlDef[];
     /** Per-pool ninjutsu configuration. Absent = NINJUTSU_DEFAULT for the 'shadow' pool. */
     ninjutsuPools?: Partial<Record<string, NinjutsuPoolConfig>>;
-    /** See {@link MissionBattleConfig.lowFoodPenalty}. */
-    lowFoodPenalty?: number;
     /** See {@link MissionBattleConfig.startingHungerFraction}. */
     startingHungerFraction?: number;
     /** Optional special tiles (Campfire, Crystal, etc.) placed on the map. */
@@ -551,7 +549,6 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
                     this.startingHungerFraction ?? params.playerHungerStartFractionByPlayer?.[pu.playerId],
                 ),
                 maxHunger,
-                this.lowFoodPenalty,
             );
             unit.abilityModifiers = computeAbilityModifiersFromResearch(
                 researchByPlayer[pu.playerId],

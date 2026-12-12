@@ -1,5 +1,6 @@
 // Design intent (visual identity, mechanical feel): see `../../games/minion_battles/card_defs/03_blood_mage/AGENTS.md`.
-import { MISSION_REWARD_REQUIREMENT, type ResearchTreeDef } from '../types';
+import { statPillToken } from '../../characterStats';
+import { MISSION_REWARD_REQUIREMENT, PassiveStatKey, type ResearchTreeDef } from '../types';
 import { CORE_ITEM_IDS } from '../../games/minion_battles/character_defs/items';
 import { RESEARCH_TREE_ICON_BLOOD_MAGE } from '../researchTreeChrome';
 
@@ -49,6 +50,9 @@ export const FROZEN_FIELD_ATTUNEMENT_COST = 13;
 export const FROZEN_FIELD_VIGOR_COST = 8;
 export const FROZEN_FIELD_METAL_COST = 3;
 
+/** Flat max health granted by Blood Mage Core. */
+export const BLOOD_CORE_MAX_HEALTH_ADD = 10;
+
 export const bloodMageTree: ResearchTreeDef = {
     id: BLOOD_MAGE_TREE_ID,
     title: 'Blood Mage',
@@ -62,7 +66,7 @@ export const bloodMageTree: ResearchTreeDef = {
             id: BLOOD_MAGE_NODE_CORE,
             title: 'Blood Mage Core',
             description:
-                'Use the power within your own blood to defeat your enemies.',
+                `Use the power within your own blood to defeat your enemies. ${statPillToken('health', `+${BLOOD_CORE_MAX_HEALTH_ADD}`)}`,
             flavorText: 'Blood remembers what it was given for.',
             order: 5,
             tier: 10,
@@ -77,6 +81,9 @@ export const bloodMageTree: ResearchTreeDef = {
                 attunement: BLOOD_CORE_ATTUNEMENT_COST,
                 vigor: BLOOD_CORE_VIGOR_COST,
                 metal: BLOOD_CORE_METAL_COST,
+            },
+            passiveBonus: {
+                [PassiveStatKey.MaxHealth]: { add: BLOOD_CORE_MAX_HEALTH_ADD },
             },
             effects: [
                 { type: 'replaceEquippedItem', fromItemId: CORE_ITEM_IDS.BasicCore, toItemId: CORE_ITEM_IDS.BloodMageCore },

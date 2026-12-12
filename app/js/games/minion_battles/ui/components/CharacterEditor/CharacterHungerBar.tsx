@@ -2,7 +2,6 @@ import { Ham } from 'lucide-react';
 import { HUNGER_BLACK, HUNGER_ORANGE } from '../../../../../components/ResourcePill';
 import {
     HUNGER_BAR_TOOLTIP,
-    HUNGER_LOW_THRESHOLD_FRACTION,
 } from '../../../character_defs/hungerHealth';
 
 /** Matches the character-sheet portrait so the bar sits flush beneath it. */
@@ -102,11 +101,6 @@ export function CharacterHungerBar({
                         backgroundColor: HUNGER_ORANGE,
                     }}
                     title={spentFrom != null ? `${Math.floor(hunger)} current Hunger` : undefined}
-                />
-                <div
-                    className="absolute inset-y-0 w-px bg-zinc-500"
-                    style={{ left: `${HUNGER_LOW_THRESHOLD_FRACTION * 100}%` }}
-                    aria-hidden
                 />
             </div>
         </div>

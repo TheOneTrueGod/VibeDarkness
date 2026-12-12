@@ -2,13 +2,13 @@
  * Hunger E2E scenario — hunger_fight_start_max_hp_tiers.
  *
  * Three player units are spawned and run through the same `applyFightStartHunger` step
- * `BaseMissionDef` uses at fight start: one well fed (>= 15%), one hungry (< 15%) and one
- * starving (0). Hungry starts at 75% max HP, starving at 50%, well fed unchanged.
+ * `BaseMissionDef` uses at fight start: one well fed, one low on food and one with none.
+ * Only the unit with no food loses the food health bonus.
  */
 
 import type { ScenarioDefinition } from '../../types';
 import { buildTinyBattleEngine, spawnTinyPlayerUnit } from '../../harness/buildTinyBattleEngine';
-import { applyFightStartHunger } from '../../../character_defs/hungerHealth';
+import { PLAYER_FOOD_HP, applyFightStartHunger } from '../../../character_defs/hungerHealth';
 import type { GameEngine } from '../../../game/GameEngine';
 import type { Unit } from '../../../game/units/Unit';
 
@@ -19,8 +19,8 @@ const HUNGRY_ID = 'hunger_hungry';
 const STARVING_ID = 'hunger_starving';
 
 const SETUP: { id: string; col: number; hunger: number }[] = [
-    { id: FED_ID, col: 1, hunger: 15 }, // exactly 15%: no penalty
-    { id: HUNGRY_ID, col: 3, hunger: 14 },
+    { id: FED_ID, col: 1, hunger: 100 },
+    { id: HUNGRY_ID, col: 3, hunger: 1 }, // any food keeps the bonus
     { id: STARVING_ID, col: 5, hunger: 0 },
 ];
 
@@ -30,7 +30,7 @@ function unitFor(engine: GameEngine, id: string): Unit | undefined {
 
 export const hungerFightStartMaxHpTiersScenario: ScenarioDefinition = {
     id: 'hunger_fight_start_max_hp_tiers',
-    title: 'Hunger: low Hunger lowers starting max HP (-25% under 15%, -50% at 0)',
+    title: 'Hunger: having no food costs the max HP food bonus',
     category: 'general',
     generalSection: 'Hunger',
     maxDurationMs: 2000,
@@ -62,11 +62,11 @@ export const hungerFightStartMaxHpTiersScenario: ScenarioDefinition = {
         return (
             fed.hungerPenalty === 0 &&
             fed.hp === full &&
-            hungry.hungerPenalty === 0.25 &&
-            hungry.maxHp === Math.round(full * 0.75) &&
+            hungry.hungerPenalty === 0 &&
+            hungry.maxHp === full &&
             hungry.hp === hungry.maxHp &&
-            starving.hungerPenalty === 0.5 &&
-            starving.maxHp === Math.round(full * 0.5) &&
+            starving.hungerPenalty === PLAYER_FOOD_HP &&
+            starving.maxHp === full - PLAYER_FOOD_HP &&
             starving.hp === starving.maxHp
         );
     },

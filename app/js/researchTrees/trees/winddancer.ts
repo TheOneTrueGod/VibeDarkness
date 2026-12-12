@@ -19,8 +19,6 @@ export const WINDDANCER_NODE_WHIRLING_EDGE = 'winddancer_whirling_edge';
 export const WINDDANCER_CORE_ATTUNEMENT_COST = 10;
 export const WINDDANCER_CORE_VIGOR_COST = 8;
 export const WINDDANCER_CORE_METAL_COST = 2;
-/** Max health the Winddancer Core takes away: a light, fragile build. */
-export const WINDDANCER_CORE_MAX_HEALTH_PENALTY = 10;
 /** Max Movement Points the Winddancer Core takes away (its cards move you instead). */
 export const WINDDANCER_CORE_MOVEMENT_PENALTY = 1;
 
@@ -60,7 +58,7 @@ export const winddancerTree: ResearchTreeDef = {
         {
             id: WINDDANCER_NODE_CORE,
             title: 'Winddancer Core',
-            description: 'You learn to throw curved wind blades and to slide in with a wide cut of wind, but your light frame has 10 less max health and 1 less Movement Point.',
+            description: 'You learn to throw curved wind blades and to slide in with a wide cut of wind, but your light frame has 1 less Movement Point.',
             flavorText: 'The wind never takes the straight road, and neither will your blades.',
             order: 5,
             tier: 10,
@@ -86,7 +84,6 @@ export const winddancerTree: ResearchTreeDef = {
                 { type: 'addCard', cardId: WIND_SLASH_ABILITY_ID },
             ],
             passiveBonus: {
-                [PassiveStatKey.MaxHealth]: { add: -WINDDANCER_CORE_MAX_HEALTH_PENALTY },
                 [PassiveStatKey.MaxMovementPoints]: { add: -WINDDANCER_CORE_MOVEMENT_PENALTY },
             },
             modifiesAbility: { from: WIND_BLADE_ABILITY_ID, to: WIND_BLADE_ABILITY_ID },

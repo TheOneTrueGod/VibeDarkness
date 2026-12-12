@@ -1,4 +1,5 @@
-import { MISSION_REWARD_REQUIREMENT, type ResearchTreeDef } from '../types';
+import { statPillToken } from '../../characterStats';
+import { MISSION_REWARD_REQUIREMENT, PassiveStatKey, type ResearchTreeDef } from '../types';
 import { CORE_ITEM_IDS } from '../../games/minion_battles/character_defs/items';
 import { RESEARCH_TREE_ICON_EARTH } from '../researchTreeChrome';
 import {
@@ -62,6 +63,9 @@ export const EARTH_STONE_TOMB_ATTUNEMENT_COST = 10;
 export const EARTH_STONE_TOMB_VIGOR_COST = 5;
 export const EARTH_STONE_TOMB_METAL_COST = 9;
 
+/** Flat max health granted by Earth Core. */
+export const EARTH_CORE_MAX_HEALTH_ADD = 10;
+
 export const earthTree: ResearchTreeDef = {
     id: EARTH_TREE_ID,
     title: 'Earth',
@@ -74,7 +78,7 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_EARTH_CORE,
             title: 'Craft Bone Claws',
-            description: 'Gain Bone Claws and Rock Spike',
+            description: `Gain Bone Claws and Rock Spike. ${statPillToken('health', `+${EARTH_CORE_MAX_HEALTH_ADD}`)}`,
             flavorText: 'The ground remembers every root that ever broke it.',
             order: 5,
             tier: 10,
@@ -89,6 +93,9 @@ export const earthTree: ResearchTreeDef = {
                 attunement: EARTH_CORE_ATTUNEMENT_COST,
                 vigor: EARTH_CORE_VIGOR_COST,
                 metal: EARTH_CORE_METAL_COST,
+            },
+            passiveBonus: {
+                [PassiveStatKey.MaxHealth]: { add: EARTH_CORE_MAX_HEALTH_ADD },
             },
             effects: [
                 { type: 'addCard', cardId: '0111' },

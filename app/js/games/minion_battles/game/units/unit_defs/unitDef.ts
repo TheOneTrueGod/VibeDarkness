@@ -3,6 +3,7 @@
  * GameRenderer calls renderUnit(unit, context); the appropriate UnitDef creates the visual.
  */
 
+import { PLAYER_BASE_HP, PLAYER_FOOD_HP } from '../../../character_defs/hungerHealth';
 import { Container, Graphics, Sprite, Text, TextStyle, type Texture } from 'pixi.js';
 import { createBadge, updateBadgeText } from '../../GameRenderer/PixiComponents';
 import type { Unit } from '../Unit';
@@ -406,7 +407,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
     // All player units: baseline stats; portrait defs may override body color and size on the token.
     player: {
         bodyColor: 0x4b5563,
-        hp: 50,
+        hp: PLAYER_BASE_HP + PLAYER_FOOD_HP,
         speed: 90,
         size: 'Medium',
         stamina: 2,
