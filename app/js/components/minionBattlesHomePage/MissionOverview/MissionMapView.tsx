@@ -24,6 +24,7 @@ import { TestIds } from '../../../testing/testIds';
 import { buildMissionOverlayContainer } from './missionOverlayGraphics';
 import MissionOverlaySidebar from './MissionOverlaySidebar';
 import MissionSpawnPopover from './MissionSpawnPopover';
+import MissionStoryView from './MissionStoryView';
 
 interface ViewState {
     preview: MissionPreview;
@@ -58,7 +59,14 @@ async function copyText(text: string): Promise<boolean> {
  * The mission's real map (the battle renderer at tick 0), draggable and zoomable, with a darkness
  * toggle, zone overlay toggles and the spawn / trigger popover.
  */
-export default function MissionMapView({ mission }: { mission: IBaseMissionDef }) {
+export default function MissionMapView({
+    mission,
+    onSelectMission,
+}: {
+    mission: IBaseMissionDef;
+    /** Select another mission in the overview (the story view's "Leads to" links). */
+    onSelectMission: (missionId: string) => void;
+}) {
     // One renderer for the panel's lifetime; missions swap terrain and engine (same pattern as the
     // Ability Test scenario preview).
     const [renderer] = useState(() => new GameRenderer());
@@ -66,6 +74,7 @@ export default function MissionMapView({ mission }: { mission: IBaseMissionDef }
     const [lightOn, setLightOn] = useState(true);
     const [layers, setLayers] = useState<ReadonlySet<MissionOverlayLayer>>(DEFAULT_LAYERS);
     const [popoverOpen, setPopoverOpen] = useState(false);
+    const [storyOpen, setStoryOpen] = useState(false);
     const [mapGeneration, setMapGeneration] = useState(0);
     const [unitRevision, setUnitRevision] = useState(0);
     const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
@@ -259,8 +268,15 @@ export default function MissionMapView({ mission }: { mission: IBaseMissionDef }
                 <p className="pointer-events-none absolute bottom-2 left-3 rounded bg-black/60 px-2 py-0.5 text-[11px] text-gray-300">
                     Drag to pan · click a token to select it, click it again to clear · click open ground to move and copy · click a crystal to toggle its light
                 </p>
+                {storyOpen && <MissionStoryView mission={mission} onClose={() => setStoryOpen(false)} onSelectMission={onSelectMission} />}
                 </div>
-                <MissionOverlaySidebar layers={layers} counts={layerCounts} onToggle={toggleLayer} />
+                <MissionOverlaySidebar
+                    layers={layers}
+                    counts={layerCounts}
+                    onToggle={toggleLayer}
+                    storyOpen={storyOpen}
+                    onToggleStory={() => setStoryOpen((v) => !v)}
+                />
             </div>
             {popoverOpen && (
                 <MissionSpawnPopover

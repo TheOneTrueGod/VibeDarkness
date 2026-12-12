@@ -154,6 +154,18 @@ export const TestIds = {
     missionOverviewCopied: 'mission-overview-copied',
     /** Suffix with a MissionOverlayLayer id. Layer toggle in the overview sidebar. */
     missionOverviewLayerPrefix: 'mission-overview-layer-',
+    /** Mission Overview: sidebar button that opens the mission's story view. */
+    missionOverviewStoryButton: 'mission-overview-story-button',
+    /** Mission Overview story view and its sections. */
+    missionStoryView: 'mission-story-view',
+    missionStoryPre: 'mission-story-pre',
+    missionStoryMid: 'mission-story-mid',
+    missionStoryPost: 'mission-story-post',
+    missionStoryOutcomes: 'mission-story-outcomes',
+    /** Suffix with a mission id. "Leads to" link that selects that mission. */
+    missionStoryOutcomePrefix: 'mission-story-outcome-',
+    /** A dialogue box that carries on the previous box's line (same speaker). */
+    missionStoryContinuation: 'mission-story-continuation',
 } as const
 
 export type TestId = (typeof TestIds)[keyof typeof TestIds];

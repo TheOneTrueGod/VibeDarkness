@@ -167,12 +167,12 @@ function makeGroup(
 }
 
 /** Round a one-shot trigger fires in. Rounds start at 1, so `atRound: 0` fires in round 1. */
-function roundOfTrigger(trigger: { atRound: number } | { afterSeconds: number }): number {
+export function roundOfTrigger(trigger: { atRound: number } | { afterSeconds: number }): number {
     if ('atRound' in trigger) return Math.max(1, trigger.atRound);
     return Math.floor(trigger.afterSeconds / ROUND_DURATION) + 1;
 }
 
-function describeRegion(region: TriggerRegion): string {
+export function describeRegion(region: TriggerRegion): string {
     if (region.type === 'rect') {
         return `rect at tile (${region.col}, ${region.row}), ${region.width}x${region.height} tiles`;
     }
@@ -181,7 +181,7 @@ function describeRegion(region: TriggerRegion): string {
 }
 
 /** Gate text from `afterObjective` / `afterTrigger` / `until*`, or undefined when ungated. */
-function describeGates(evt: LevelEvent, objectiveLabels: Map<string, string>): { opens?: string; closes?: string } {
+export function describeGates(evt: LevelEvent, objectiveLabels: Map<string, string>): { opens?: string; closes?: string } {
     const objective = (id: string) => `objective "${objectiveLabels.get(id) ?? id}"`;
     const opens = evt.afterObjective
         ? `after ${objective(evt.afterObjective)}`
@@ -196,12 +196,12 @@ function describeGates(evt: LevelEvent, objectiveLabels: Map<string, string>): {
     return { opens, closes };
 }
 
-function joinDetail(...parts: (string | undefined)[]): string | undefined {
+export function joinDetail(...parts: (string | undefined)[]): string | undefined {
     const text = parts.filter(Boolean).join(' · ');
     return text || undefined;
 }
 
-function formatRounds(n: number): string {
+export function formatRounds(n: number): string {
     return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
 }
 
@@ -353,20 +353,30 @@ export function summarizeMissionSpawns(
     return { starting, rounds, continuous, triggered, otherEffects };
 }
 
+/** "a unit enters the …" / "its conditions hold", joined with "or", for a trigger's events. */
+export function describeTriggerEvents(trigger: TriggerDef): string {
+    return trigger.events
+        .map((e) => (e.type === 'everyTick' ? 'its conditions hold' : `a unit enters the ${describeRegion(e.region)}`))
+        .join(' or ');
+}
+
+/** Short flags for a trigger: disabled at start, once / repeats, and how many conditions it checks. */
+export function describeTriggerFlags(trigger: TriggerDef): (string | undefined)[] {
+    return [
+        trigger.enabled === false ? 'starts disabled' : undefined,
+        trigger.fireOnce === false ? 'repeats' : 'once',
+        trigger.conditions?.length ? `${trigger.conditions.length} condition${trigger.conditions.length === 1 ? '' : 's'}` : undefined,
+    ];
+}
+
 function summarizeTrigger(
     trigger: TriggerDef,
     pushSpawn: (units: SpawnSummaryUnit[], detail: string, placement: MissionSpawnPlacement) => void,
     otherEffects: string[],
     waveUnits: (spawns: SpawnWaveEntry[], extra: EnemySpawnDef[] | undefined) => SpawnSummaryUnit[],
 ): void {
-    const when = trigger.events
-        .map((e) => (e.type === 'everyTick' ? 'its conditions hold' : `a unit enters the ${describeRegion(e.region)}`))
-        .join(' or ');
-    const flags = [
-        trigger.enabled === false ? 'starts disabled' : undefined,
-        trigger.fireOnce === false ? 'repeats' : 'once',
-        trigger.conditions?.length ? `${trigger.conditions.length} condition${trigger.conditions.length === 1 ? '' : 's'}` : undefined,
-    ];
+    const when = describeTriggerEvents(trigger);
+    const flags = describeTriggerFlags(trigger);
     for (const action of trigger.actions) {
         switch (action.type) {
             case 'spawnWave':

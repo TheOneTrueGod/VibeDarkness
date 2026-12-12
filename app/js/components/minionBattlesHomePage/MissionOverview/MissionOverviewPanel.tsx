@@ -11,6 +11,7 @@ import {
 import { missionOverviewPath } from '../../ability-tests/campaignTabPaths';
 import PanelLayout from '../PanelLayout';
 import MissionMapView from './MissionMapView';
+import { overviewMission } from './overviewMission';
 
 /** Every mission that has a battle, grouped by storyline chapter in story order (quests as one item). */
 const MISSION_GROUPS = groupMissionsByChapter(Object.values(MISSION_MAP), STORYLINES);
@@ -90,7 +91,7 @@ export default function MissionOverviewPanel() {
     const { '*': subpath } = useParams();
     const [query, setQuery] = useState('');
     const urlMissionId = subpath ? decodeURIComponent(subpath.split('/')[0] ?? '') : '';
-    const mission = MISSION_MAP[urlMissionId] && !MISSION_MAP[urlMissionId].skipBattle ? MISSION_MAP[urlMissionId] : null;
+    const mission = overviewMission(urlMissionId);
 
     useEffect(() => {
         if (!mission && FIRST_MISSION) navigate(missionOverviewPath(FIRST_MISSION.missionId), { replace: true });
@@ -199,7 +200,7 @@ export default function MissionOverviewPanel() {
                 </>
             }
             centerClassName="overflow-hidden"
-            center={mission ? <MissionMapView mission={mission} /> : <p className="p-4 text-sm text-muted">No mission selected.</p>}
+            center={mission ? <MissionMapView mission={mission} onSelectMission={select} /> : <p className="p-4 text-sm text-muted">No mission selected.</p>}
         />
     );
 }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { BookOpen } from 'lucide-react';
 import {
     MISSION_OVERLAY_LAYERS,
     type MissionOverlayLayer,
@@ -9,6 +10,9 @@ interface Props {
     layers: ReadonlySet<MissionOverlayLayer>;
     counts: ReadonlyMap<MissionOverlayLayer, number>;
     onToggle: (id: MissionOverlayLayer) => void;
+    /** Whether the story view is open over the map. */
+    storyOpen: boolean;
+    onToggleStory: () => void;
 }
 
 function toHex(color: number): string {
@@ -16,9 +20,24 @@ function toHex(color: number): string {
 }
 
 /** Right-hand list of map overlay layers for the Mission Overview. */
-export default function MissionOverlaySidebar({ layers, counts, onToggle }: Props) {
+export default function MissionOverlaySidebar({ layers, counts, onToggle, storyOpen, onToggleStory }: Props) {
     return (
         <aside data-classname="MissionOverlaySidebar" className="flex w-52 shrink-0 flex-col border-l border-border-custom bg-surface">
+            <div className="shrink-0 border-b border-border-custom p-2">
+                <button
+                    type="button"
+                    data-testid={TestIds.missionOverviewStoryButton}
+                    onClick={onToggleStory}
+                    aria-pressed={storyOpen}
+                    title="Read the mission's story text, mid-battle lines and choices"
+                    className={`flex w-full items-center justify-center gap-1.5 rounded border px-2 py-1.5 text-xs font-semibold transition-colors ${
+                        storyOpen ? 'border-primary bg-surface-light text-white' : 'border-primary text-primary hover:bg-surface-light'
+                    }`}
+                >
+                    <BookOpen size={14} />
+                    {storyOpen ? 'Back to map' : 'Story & choices'}
+                </button>
+            </div>
             <h2 className="shrink-0 border-b border-border-custom px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted">
                 Layers
             </h2>
