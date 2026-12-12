@@ -66,7 +66,7 @@ export const SWARMLING_SOURCE_COMPLETION_ATTUNEMENT = 15;
 export const SWARMLING_SOURCE_COMPLETION_METAL = 15;
 export const SWARMLING_SOURCE_COMPLETION_VIGOR = 5;
 
-/** Tag for chapter 3 castle quests (kept off the plains Surface Quests pickers). */
+/** Tag for chapter 3 castle quests (kept off plains quest pickers). */
 export const LOCATION_CASTLE_TAG = 'location:castle';
 
 /** Forage the Garden — Hunger every player recovers after the ice house. */

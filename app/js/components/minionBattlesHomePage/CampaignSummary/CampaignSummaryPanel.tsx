@@ -329,6 +329,7 @@ export default function CampaignSummaryPanel({ campaign, lobbyClient, onSelectMi
                     vbH: layout.viewBox.vbH + FACEPILE_HEADROOM,
                 }}
                 mapDividers={layout.mapDividers}
+                mapRegions={layout.mapRegions}
                 background={layout.background}
                 mapScale={layout.mapScale}
                 missions={layout.missions}

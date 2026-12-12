@@ -14,7 +14,7 @@ export const QUEST_MAP: Record<string, QuestDef> = {
     /** Plumbing / fixed-slot fixture; also a dedicated chapter 2 map node. */
     [SWARMLING_SOURCE.id]: SWARMLING_SOURCE,
     [SCAVENGE_THE_PLAINS.id]: SCAVENGE_THE_PLAINS,
-    // Surface Quests picker order: Crystal Corruption, South Gate Swarm, Investigate the Wildlife.
+    // Chapter 2 dedicated nodes: Crystal Corruption, South Gate Swarm, Investigate the Wildlife.
     [CRYSTAL_CORRUPTION_QUEST.id]: CRYSTAL_CORRUPTION_QUEST,
     [SOUTH_GATE_SWARM_QUEST.id]: SOUTH_GATE_SWARM_QUEST,
     [INVESTIGATE_THE_WILDLIFE.id]: INVESTIGATE_THE_WILDLIFE,

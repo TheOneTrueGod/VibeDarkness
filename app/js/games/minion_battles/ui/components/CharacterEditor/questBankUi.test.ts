@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-    WOD_SWARMLING_SOURCE_BANK,
-    WOD_POST_CORE_QUEST_BANK_2,
-    WOD_POST_CORE_QUEST_BANK_3,
-} from '../../../storylines/WorldOfDarkness/WorldOfDarkness';
+import type { QuestSlotBank } from '../../../storylines/questTypes';
+import { WOD_CRYSTAL_CORRUPTION_BANK, WOD_SWARMLING_SOURCE_BANK } from '../../../storylines/WorldOfDarkness/WorldOfDarkness';
 import {
     SWARMLING_SOURCE,
     SWARMLING_SOURCE_DESCRIPTION,
@@ -48,7 +45,17 @@ import {
     questBankMapNodeKey,
 } from './questBankUi';
 
-const BANKS = [WOD_SWARMLING_SOURCE_BANK, WOD_POST_CORE_QUEST_BANK_2];
+/** Multi-quest picker fixtures, gated on the first chapter 2 campsite. */
+const PICKER_1: QuestSlotBank = {
+    id: 'test_picker_1',
+    title: 'Test Picker (1/2)',
+    unlockAfterMissionId: CAMPSITE_CH2_FIRST.missionId,
+    requiredClears: 1,
+    filters: { tags: ['placeholder'] },
+};
+const PICKER_2: QuestSlotBank = { ...PICKER_1, id: 'test_picker_2', title: 'Test Picker (2/2)', requiredClears: 2 };
+
+const BANKS = [WOD_SWARMLING_SOURCE_BANK, PICKER_1];
 
 describe('questBankHoverDescription', () => {
     it('uses dedicated quest flavor copy when unlocked', () => {
@@ -86,26 +93,26 @@ describe('questBankHoverDescription', () => {
 });
 
 describe('bankDisplayLabel', () => {
-    it('uses the Surface Quests picker title', () => {
-        expect(bankDisplayLabel(WOD_POST_CORE_QUEST_BANK_2)).toBe('Surface Quests (1/2)');
-        expect(bankDisplayLabel(WOD_POST_CORE_QUEST_BANK_3)).toBe('Surface Quests (2/2)');
+    it('uses the picker title', () => {
+        expect(bankDisplayLabel(PICKER_1)).toBe('Test Picker (1/2)');
+        expect(bankDisplayLabel(PICKER_2)).toBe('Test Picker (2/2)');
     });
 });
 
 describe('questBankUnlockRequirementLabel', () => {
-    it('names the gating mission or prior picker for each Surface Quests picker', () => {
-        const banks = [WOD_SWARMLING_SOURCE_BANK, WOD_POST_CORE_QUEST_BANK_2];
-        expect(questBankUnlockRequirementLabel(WOD_SWARMLING_SOURCE_BANK, banks)).toBe('Core Awakening');
-        // Surface Quests (1/2) is gated on the campsite after Swarmling Source.
-        expect(questBankUnlockRequirementLabel(WOD_POST_CORE_QUEST_BANK_2, banks)).toBe(CAMPSITE_CH2_FIRST.name);
+    it('names the gating mission or prior picker for each picker', () => {
+        const banks = [WOD_SWARMLING_SOURCE_BANK, PICKER_1];
+        expect(questBankUnlockRequirementLabel(WOD_CRYSTAL_CORRUPTION_BANK, banks)).toBe('Core Awakening');
+        // The picker is gated on the first chapter 2 campsite.
+        expect(questBankUnlockRequirementLabel(PICKER_1, banks)).toBe(CAMPSITE_CH2_FIRST.name);
         // A picker chained straight on another picker names that picker.
         const chainedOnPicker = {
-            ...WOD_POST_CORE_QUEST_BANK_3,
+            ...PICKER_2,
             unlockAfterMissionId: undefined,
-            unlockAfterQuestBankId: WOD_POST_CORE_QUEST_BANK_2.id,
+            unlockAfterQuestBankId: PICKER_1.id,
         };
         expect(questBankUnlockRequirementLabel(chainedOnPicker, banks)).toBe(
-            bankDisplayLabel(WOD_POST_CORE_QUEST_BANK_2),
+            bankDisplayLabel(PICKER_1),
         );
     });
 });
@@ -207,7 +214,7 @@ describe('mission map completion styling', () => {
     });
 
     it('a quest bank with no clears is not finished', () => {
-        expect(isQuestBankFinished(WOD_POST_CORE_QUEST_BANK_2, [])).toBe(false);
+        expect(isQuestBankFinished(PICKER_1, [])).toBe(false);
         expect(isQuestBankFinished(WOD_SWARMLING_SOURCE_BANK, [])).toBe(false);
     });
 

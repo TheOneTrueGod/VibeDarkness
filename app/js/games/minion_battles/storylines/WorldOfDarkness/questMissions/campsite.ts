@@ -48,11 +48,11 @@ export {
     CAMPSITE_RESEARCH_SLOTS,
 };
 
-/** Campsite between Swarmling Source and Surface Quests (1/2). */
+/** Campsite between Crystal Corruption and Swarmling Source. */
 export const CAMPSITE_CH2_FIRST_MISSION_ID = 'campsite_ch2_first';
-/** Campsite between Surface Quests (1/2) and (2/2). */
+/** Campsite between Swarmling Source and South Gate Swarm. */
 export const CAMPSITE_MISSION_ID = 'campsite';
-/** Campsite between Surface Quests (2/2) and Displacer. */
+/** Campsite between South Gate Swarm and Displacer. */
 export const CAMPSITE_2_MISSION_ID = 'campsite_2';
 /** Chapter 3 campsite on the 61_47 crossroads, after The Crossroads. */
 export const CAMPSITE_CH3_CROSSROADS_MISSION_ID = 'campsite_ch3_crossroads';
@@ -171,19 +171,19 @@ export class CampsiteMission extends BaseMissionDef {
     ninjutsuPools = { shadow: NINJUTSU_DISABLED };
 }
 
-/** Chapter 2 row 0 col 1, between Swarmling Source and Surface Quests (1/2). */
+/** Chapter 2 row 0 col 1, between Crystal Corruption and Swarmling Source. */
 export const CAMPSITE_CH2_FIRST = new CampsiteMission(CAMPSITE_CH2_FIRST_MISSION_ID, {
     x: WOD_CH2_MAP_X_COL1,
     y: WOD_CH2_MAP_Y_ROW0,
 });
 
-/** Chapter 2 row 0 col 3, between Surface Quests (1/2) and the row wrap. */
+/** Chapter 2 row 0 col 3, between Swarmling Source and the row wrap. */
 export const CAMPSITE = new CampsiteMission(CAMPSITE_MISSION_ID, {
     x: WOD_CH2_MAP_X_COL3,
     y: WOD_CH2_MAP_Y_ROW0,
 });
 
-/** Chapter 2 row 1 col 2, between Surface Quests (2/2) and Displacer. */
+/** Chapter 2 row 1 col 2, between South Gate Swarm and Displacer. */
 export const CAMPSITE_2 = new CampsiteMission(CAMPSITE_2_MISSION_ID, {
     x: WOD_CH2_MAP_X_COL2,
     y: WOD_CH2_MAP_Y_ROW1,

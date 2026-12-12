@@ -8,7 +8,7 @@ import { missionMapEdgeStroke, questBankMapNodeKey } from '../questBankUi';
 import { MissionNode, QuestBankNode } from './MissionMapNodes';
 import MissionMapBackground from './MissionMapBackground';
 import type { BuiltMapBackground } from './segmentGridBackground';
-import { MAP_DIVIDER_INSET, type QuestBankTooltipData, type TooltipData } from './missionMapHelpers';
+import { MAP_DIVIDER_INSET, MAP_REGION_CORNER_R, MAP_REGION_LABEL_INSET, type QuestBankTooltipData, type TooltipData } from './missionMapHelpers';
 import { BOSS_GRADIENT_ID, MISSION_MAP_NODE_THEMES, questBankNodeKind } from './missionMapNodeThemes';
 import { useMapPanZoom } from './useMapPanZoom';
 import { questBankPips } from './missionMapHelpers';
@@ -20,6 +20,8 @@ interface Props {
     isAdmin: boolean;
     viewBox: { vbX: number; vbY: number; vbW: number; vbH: number };
     mapDividers: NonNullable<CampaignChapterDef['mapDividers']>;
+    /** Labelled boxes around groups of nodes (default none). */
+    mapRegions?: NonNullable<CampaignChapterDef['mapRegions']>;
     /** Chapter background drawn under everything else (from `buildMissionMapLayout`). */
     background?: BuiltMapBackground | null;
     /** Fraction of the panel width to draw the map at (default 1). Ignored with `fill`. */
@@ -59,7 +61,7 @@ interface Props {
 }
 
 /**
- * The SVG map: chapter background, dividers, connection lines, mission nodes and quest-bank nodes.
+ * The SVG map: chapter background, dividers, region boxes, connection lines, mission nodes and quest-bank nodes.
  * Mouse wheel zooms toward the cursor and left-drag pans (`useMapPanZoom`); `viewBox` is the fully
  * zoomed-out view and sets the drawn size.
  */
@@ -69,6 +71,7 @@ export default function MissionMapCanvas({
     isAdmin,
     viewBox,
     mapDividers,
+    mapRegions = [],
     background = null,
     mapScale = 1,
     fill = false,
@@ -154,6 +157,39 @@ export default function MissionMapCanvas({
                     );
                 })}
 
+                {/* Chapter region boxes (e.g. a small "Side Quests" group) */}
+                {mapRegions.map((region) => {
+                    const regionTheme = region.nodeKind ? MISSION_MAP_NODE_THEMES[region.nodeKind] : null;
+                    return (
+                        <g key={`map-region-${region.x}-${region.y}`} style={{ pointerEvents: 'none' }}>
+                            <rect
+                                x={region.x}
+                                y={region.y}
+                                width={region.width}
+                                height={region.height}
+                                rx={MAP_REGION_CORNER_R}
+                                fill={regionTheme?.glow ?? '#7c3aed'}
+                                fillOpacity={0.06}
+                                stroke={regionTheme?.glow ?? '#7c3aed'}
+                                strokeWidth={1.5}
+                                strokeOpacity={0.8}
+                            />
+                            {region.label && (
+                                <text
+                                    x={region.x + MAP_REGION_LABEL_INSET}
+                                    y={region.y + MAP_REGION_LABEL_INSET + 8}
+                                    fontSize={11}
+                                    fontWeight={600}
+                                    fill={regionTheme?.accent ?? '#a78bfa'}
+                                    style={{ userSelect: 'none' }}
+                                >
+                                    {region.label}
+                                </text>
+                            )}
+                        </g>
+                    );
+                })}
+
                 {/* Connection lines */}
                 {(storyline.edges ?? []).map((edge) => {
                     const from = posMap.get(edge.fromMissionId);
@@ -210,7 +246,7 @@ export default function MissionMapCanvas({
                     );
                 })}
 
-                {/* Quest-bank completion → gated mission (e.g. Surface Quests 2 → Thornbinder) */}
+                {/* Quest-bank completion → gated mission (e.g. South Gate Swarm → campsite) */}
                 {(storyline.edges ?? []).map((edge) => {
                     if (!edge.requiresQuestBankId) return null;
                     const fromKey = questBankMapNodeKey(edge.requiresQuestBankId);

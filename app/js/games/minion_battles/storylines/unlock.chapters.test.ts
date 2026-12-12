@@ -15,8 +15,6 @@ import {
 import { BunkerAtTheEndStoryline } from './BunkerAtTheEnd/BunkerAtTheEnd';
 import {
     WOD_SWARMLING_SOURCE_BANK_ID,
-    WOD_POST_CORE_QUEST_BANK_2_ID,
-    WOD_POST_CORE_QUEST_BANK_3_ID,
     WOD_SOUTH_GATE_SWARM_BANK_ID,
     WOD_CRYSTAL_CORRUPTION_BANK_ID,
     WOD_INVESTIGATE_THE_WILDLIFE_BANK_ID,
@@ -128,7 +126,7 @@ describe('getUnlockedMissionIds — chapter gating', () => {
         expect(unlocked.has('the_circle')).toBe(false);
     });
 
-    it('keeps South Gate Swarm and the unused missions off the chapter 2 path', () => {
+    it('keeps the standalone Chapter 0 missions (South Gate Swarm etc.) off the chapter 2 path', () => {
         const unlocked = getUnlockedMissionIds(WorldOfDarknessStoryline, THROUGH_CORE_AWAKENING);
         expect(unlocked.has('south_gate_swarm')).toBe(false);
         expect(unlocked.has('crystal_corruption')).toBe(false);
@@ -136,19 +134,19 @@ describe('getUnlockedMissionIds — chapter gating', () => {
         expect(unlocked.has('thornbinder_arena')).toBe(false);
     });
 
-    it('unlocks the campsite before Displacer after bank 3, then Displacer after that campsite', () => {
-        const bankVictory = (questDefId: string): QuestResult => ({
-            questDefId,
+    it('unlocks the campsite before Displacer after South Gate Swarm, then Displacer after that campsite', () => {
+        const bankVictory = (bankId: string): QuestResult => ({
+            questDefId: 'south_gate_swarm',
             result: 'victory',
             placement: 'bank',
-            bankId: WOD_POST_CORE_QUEST_BANK_3_ID,
+            bankId,
         });
-        const bankDone = [bankVictory('a'), bankVictory('b')];
         expect(
-            getUnlockedMissionIds(WorldOfDarknessStoryline, THROUGH_CORE_AWAKENING, bankDone.slice(0, 1)).has(
-                'campsite_2',
-            ),
+            getUnlockedMissionIds(WorldOfDarknessStoryline, THROUGH_CORE_AWAKENING, [
+                bankVictory(WOD_CRYSTAL_CORRUPTION_BANK_ID),
+            ]).has('campsite_2'),
         ).toBe(false);
+        const bankDone = [bankVictory(WOD_SOUTH_GATE_SWARM_BANK_ID)];
         const afterBank2 = getUnlockedMissionIds(WorldOfDarknessStoryline, THROUGH_CORE_AWAKENING, bankDone);
         expect(afterBank2.has('campsite_2')).toBe(true);
         expect(afterBank2.has('displacer')).toBe(false);
@@ -171,22 +169,13 @@ describe('getUnlockedMissionIds — chapter gating', () => {
 });
 
 describe('chapter composition', () => {
-    it('puts the Surface Quests banks in chapter 2, not chapter 1', () => {
-        expect(wodChapters[0].questBankIds ?? []).not.toContain(WOD_POST_CORE_QUEST_BANK_2_ID);
-        expect(wodChapters[1].questBankIds).toContain(WOD_POST_CORE_QUEST_BANK_2_ID);
-        expect(wodChapters[1].questBankIds).toContain(WOD_POST_CORE_QUEST_BANK_3_ID);
-        expect(wodChapters[1].questBankIds).not.toContain('wod_post_core_awakening_quests');
-    });
-
-    it('puts dedicated chapter 2 side-quest nodes on chapter 2 only', () => {
+    it('puts the dedicated chapter 2 quest nodes on chapter 2 only', () => {
         expect(wodChapters[0].questBankIds ?? []).toEqual([]);
         expect(wodChapters[1].questBankIds).toEqual([
-            WOD_SWARMLING_SOURCE_BANK_ID,
             WOD_CRYSTAL_CORRUPTION_BANK_ID,
+            WOD_SWARMLING_SOURCE_BANK_ID,
             WOD_SOUTH_GATE_SWARM_BANK_ID,
             WOD_INVESTIGATE_THE_WILDLIFE_BANK_ID,
-            WOD_POST_CORE_QUEST_BANK_2_ID,
-            WOD_POST_CORE_QUEST_BANK_3_ID,
         ]);
     });
 });

@@ -18,6 +18,10 @@ export const PADDING_X = 80;
 export const MISSION_ICON_SIZE = 22;
 /** Horizontal inset of chapter map dividers from the viewBox edges. */
 export const MAP_DIVIDER_INSET = 16;
+/** Corner radius of chapter map region boxes. */
+export const MAP_REGION_CORNER_R = 8;
+/** Inset of a region box's label from its top-left corner. */
+export const MAP_REGION_LABEL_INSET = 8;
 export const SIDE_QUEST_MARK_FONT_SIZE = 16;
 
 export const DEFAULT_MISSION_TYPE: MissionType = 'battle';

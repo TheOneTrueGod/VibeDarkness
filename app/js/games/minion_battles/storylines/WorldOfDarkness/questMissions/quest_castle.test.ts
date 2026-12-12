@@ -15,12 +15,11 @@ import { questScripts } from '../../../../../storylines/worldOfDarkness/quests.s
 import { MISSION_MAP } from '../../index';
 import { QUEST_MAP } from '../../questRegistry';
 import { resolveQuestSlots } from '../../questSlotResolve';
-import { bankAcceptsQuest, isQuestSlotBankUnlocked } from '../../unlock';
+import { isQuestSlotBankUnlocked } from '../../unlock';
 import { registerWorldOfDarknessSegments } from '../registerSegments';
 import {
     WOD_FORAGE_THE_GARDEN_BANK,
     WOD_FORAGE_THE_GARDEN_BANK_ID,
-    WOD_POST_CORE_QUEST_BANK_2,
     WorldOfDarknessStoryline,
 } from '../WorldOfDarkness';
 import { castleMapPosition } from '../chapter3Map';
@@ -174,7 +173,7 @@ describe('chapter 3 scavenging quests', () => {
         expect(QUEST_CASTLE_HERB_BEDS.postMissionStory).toBeUndefined();
     });
 
-    it('gives a small completion reward and keeps the quests out of the plains Surface Quests', () => {
+    it('gives a small completion reward and tags the quests castle only', () => {
         expect(FORAGE_THE_GARDEN.completionRewards).toEqual({ resourceDelta: { vigor: FORAGE_THE_GARDEN_COMPLETION_VIGOR } });
         for (const amount of [FORAGE_THE_GARDEN_COMPLETION_VIGOR]) {
             expect(amount).toBeGreaterThan(0);
@@ -182,7 +181,6 @@ describe('chapter 3 scavenging quests', () => {
         }
         for (const quest of [FORAGE_THE_GARDEN]) {
             expect(quest.tags).toEqual([LOCATION_CASTLE_TAG]);
-            expect(bankAcceptsQuest(WOD_POST_CORE_QUEST_BANK_2, quest), quest.id).toBe(false);
         }
     });
 

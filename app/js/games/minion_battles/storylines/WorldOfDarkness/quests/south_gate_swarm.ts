@@ -1,6 +1,6 @@
 /**
- * South Gate Swarm — single-mission side quest. Dedicated chapter 2 map node; a plains quest,
- * so clearing it counts toward Surface Quests.
+ * South Gate Swarm — single-mission quest. Dedicated chapter 2 questline node, after the
+ * second campsite.
  */
 
 import type { QuestDef } from '../../questTypes';

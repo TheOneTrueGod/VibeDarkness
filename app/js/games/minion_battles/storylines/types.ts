@@ -664,7 +664,7 @@ export type MissionType = 'battle' | 'story' | 'boss' | 'campsite' | 'coreUpgrad
  * - `coreUpgrade`: Training and core research picks, no battle (arrow over a sphere, teal).
  * - `sideQuest`: an optional single-mission quest or side mission (swords, dark red).
  * - `questChain`: a side quest of several missions in a row (winding route, dark red).
- * - `questBoard`: a bank of optional quests to pick from, e.g. Surface Quests (flag, dark red).
+ * - `questBoard`: a bank of optional quests to pick from (flag, dark red).
  */
 export type MissionMapNodeKind =
     | 'combat'
@@ -874,6 +874,8 @@ export interface CampaignChapterDef {
     adminOnly?: boolean;
     /** Horizontal section dividers drawn across this chapter's Mission Map (e.g. above side quests). */
     mapDividers?: CampaignMapDividerDef[];
+    /** Labelled boxes drawn on this chapter's Mission Map around a group of nodes (e.g. side quests). */
+    mapRegions?: CampaignMapRegionDef[];
     /** Picture drawn under this chapter's Mission Map dividers, edges and nodes. */
     mapBackground?: CampaignMapBackgroundDef;
     /**
@@ -912,6 +914,19 @@ export interface CampaignMapDividerDef {
     /** Subheader shown just under the rule, left-aligned. */
     label?: string;
     /** Colour the rule and subheader with this node kind's theme, e.g. `sideQuest` (default purple). */
+    nodeKind?: MissionMapNodeKind;
+}
+
+/** A labelled rectangle on the Mission Map, drawn under the nodes it groups. */
+export interface CampaignMapRegionDef {
+    /** Map-space top-left corner and size (same coordinate space as `mapPosition`). */
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    /** Small label inside the box's top-left corner. */
+    label?: string;
+    /** Colour the border and label with this node kind's theme, e.g. `sideQuest` (default purple). */
     nodeKind?: MissionMapNodeKind;
 }
 

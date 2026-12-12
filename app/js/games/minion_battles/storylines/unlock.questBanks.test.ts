@@ -22,20 +22,12 @@ import {
 import type { QuestDef, QuestResult, QuestSlotBank } from './questTypes';
 import type { StorylineDef } from './types';
 import {
-    WOD_EXAMPLE_QUEST_BANK,
-    WOD_EXAMPLE_QUEST_BANK_ID,
-    WOD_EXAMPLE_QUEST_BANK_REQUIRED_CLEARS,
     WOD_SWARMLING_SOURCE_BANK,
     WOD_SCAVENGE_THE_PLAINS_BANK,
     WOD_INVESTIGATE_THE_WILDLIFE_BANK,
-    WOD_POST_CORE_QUEST_BANK_2,
-    WOD_POST_CORE_QUEST_BANK_2_ID,
-    WOD_POST_CORE_QUEST_BANK_3,
-    WOD_POST_CORE_QUEST_BANK_3_ID,
     WOD_SOUTH_GATE_SWARM_BANK,
     WOD_CRYSTAL_CORRUPTION_BANK,
     WOD_FORAGE_THE_GARDEN_BANK,
-    WOD_SURFACE_QUEST_FILTERS,
     WorldOfDarknessStoryline,
 } from './WorldOfDarkness/WorldOfDarkness';
 import { SWARMLING_SOURCE } from './WorldOfDarkness/quests/swarmling_source';
@@ -49,10 +41,13 @@ import {
     WOD_CH2_MAP_X_COL3,
     WOD_CH2_MAP_Y_ROW0,
     WOD_CH2_MAP_Y_ROW1,
-    WOD_CH2_MAP_Y_SIDE_QUEST_ROW,
 } from './WorldOfDarkness/chapter2Map';
 import { LOCATION_PLAINS_TAG } from './WorldOfDarkness/questMissions/questMissionConstants';
-import { CAMPSITE_CH2_FIRST_MISSION_ID } from './WorldOfDarkness/questMissions/campsite';
+import {
+    CAMPSITE_2_MISSION_ID,
+    CAMPSITE_CH2_FIRST_MISSION_ID,
+    CAMPSITE_MISSION_ID,
+} from './WorldOfDarkness/questMissions/campsite';
 import { WOD_CH0_MAP_X_COL2, WOD_CH0_MAP_Y_ROW1 } from './WorldOfDarkness/chapter0Map';
 
 const CAMPAIGN_ID = 'world_of_darkness';
@@ -82,6 +77,16 @@ const REGION_QUEST: QuestDef = {
     slots: [{ kind: 'fixed', missionId: 'dark_awakening' }],
 };
 
+/** A one-clear plains quest picker that skips the two quests with their own questline nodes. */
+const PLAINS_PICKER: QuestSlotBank = {
+    id: 'test_plains_picker',
+    requiredClears: 1,
+    filters: {
+        tags: [LOCATION_PLAINS_TAG],
+        excludeQuestDefIds: [SCAVENGE_THE_PLAINS.id, SWARMLING_SOURCE.id],
+    },
+};
+
 function victoryMission(missionId: string): MissionResult {
     return { missionId, result: 'victory' };
 }
@@ -95,141 +100,87 @@ function bankVictory(questDefId: string, bankId: string): QuestResult {
     };
 }
 
-describe('WorldOfDarkness post–Core Awakening quest bank', () => {
-    it('is attached to the storyline as a side-quest picker with requiredClears = 1', () => {
+describe('WorldOfDarkness chapter 2 quest banks', () => {
+    it('attaches every dedicated quest node to the storyline', () => {
         expect(WorldOfDarknessStoryline.questSlotBanks).toEqual([
-            WOD_SWARMLING_SOURCE_BANK,
+            WOD_CRYSTAL_CORRUPTION_BANK,
             WOD_SCAVENGE_THE_PLAINS_BANK,
             WOD_INVESTIGATE_THE_WILDLIFE_BANK,
             WOD_SOUTH_GATE_SWARM_BANK,
-            WOD_CRYSTAL_CORRUPTION_BANK,
-            WOD_POST_CORE_QUEST_BANK_2,
-            WOD_POST_CORE_QUEST_BANK_3,
+            WOD_SWARMLING_SOURCE_BANK,
             WOD_FORAGE_THE_GARDEN_BANK,
         ]);
-        expect(WOD_EXAMPLE_QUEST_BANK).toBe(WOD_POST_CORE_QUEST_BANK_2);
-        expect(WOD_EXAMPLE_QUEST_BANK.requiredClears).toBe(WOD_EXAMPLE_QUEST_BANK_REQUIRED_CLEARS);
-        expect(WOD_EXAMPLE_QUEST_BANK_REQUIRED_CLEARS).toBe(1);
-        expect(WOD_EXAMPLE_QUEST_BANK.title).toBe('Surface Quests (1/2)');
-        expect(WOD_POST_CORE_QUEST_BANK_3.title).toBe('Surface Quests (2/2)');
-        expect(WOD_EXAMPLE_QUEST_BANK.isSideQuest).toBe(true);
-        expect(WOD_EXAMPLE_QUEST_BANK.unlockAfterMissionId).toBe(CAMPSITE_CH2_FIRST_MISSION_ID);
-        expect(WOD_EXAMPLE_QUEST_BANK.questDefId).toBeUndefined();
-        expect(WOD_EXAMPLE_QUEST_BANK.mapPosition).toEqual({
-            x: WOD_CH2_MAP_X_COL2,
-            y: WOD_CH2_MAP_Y_ROW0,
-        });
+        for (const bank of WorldOfDarknessStoryline.questSlotBanks ?? []) {
+            expect(isDedicatedQuestBank(bank), bank.id).toBe(true);
+        }
     });
 
-    it('pins Swarmling Source on the questline and Investigate the Wildlife on the side-quest row; Scavenge the Plains sits in Chapter 0', () => {
-        expect(isDedicatedQuestBank(WOD_SWARMLING_SOURCE_BANK)).toBe(true);
+    it('pins each node to its quest and map cell; Scavenge the Plains sits in Chapter 0', () => {
         expect(WOD_SWARMLING_SOURCE_BANK.questDefId).toBe(SWARMLING_SOURCE.id);
-        expect(WOD_SWARMLING_SOURCE_BANK.mapPosition).toEqual({
-            x: WOD_CH2_MAP_X_COL0,
-            y: WOD_CH2_MAP_Y_ROW0,
-        });
-        expect(isDedicatedQuestBank(WOD_SCAVENGE_THE_PLAINS_BANK)).toBe(true);
-        expect(WOD_SCAVENGE_THE_PLAINS_BANK.questDefId).toBe(SCAVENGE_THE_PLAINS.id);
-        expect(WOD_SCAVENGE_THE_PLAINS_BANK.mapPosition).toEqual({
-            x: WOD_CH0_MAP_X_COL2,
-            y: WOD_CH0_MAP_Y_ROW1,
-        });
-        expect(isDedicatedQuestBank(WOD_INVESTIGATE_THE_WILDLIFE_BANK)).toBe(true);
+        expect(WOD_SWARMLING_SOURCE_BANK.mapPosition).toEqual({ x: WOD_CH2_MAP_X_COL2, y: WOD_CH2_MAP_Y_ROW0 });
+        expect(WOD_CRYSTAL_CORRUPTION_BANK.questDefId).toBe(CRYSTAL_CORRUPTION_QUEST.id);
+        expect(WOD_CRYSTAL_CORRUPTION_BANK.mapPosition).toEqual({ x: WOD_CH2_MAP_X_COL0, y: WOD_CH2_MAP_Y_ROW0 });
+        expect(WOD_SOUTH_GATE_SWARM_BANK.questDefId).toBe(SOUTH_GATE_SWARM_QUEST.id);
+        expect(WOD_SOUTH_GATE_SWARM_BANK.mapPosition).toEqual({ x: WOD_CH2_MAP_X_COL3, y: WOD_CH2_MAP_Y_ROW1 });
         expect(WOD_INVESTIGATE_THE_WILDLIFE_BANK.questDefId).toBe(INVESTIGATE_THE_WILDLIFE.id);
-        expect(WOD_INVESTIGATE_THE_WILDLIFE_BANK.mapPosition).toEqual({
-            x: WOD_CH2_MAP_X_COL3,
-            y: WOD_CH2_MAP_Y_SIDE_QUEST_ROW,
-        });
-        expect(WOD_EXAMPLE_QUEST_BANK.filters).toEqual(WOD_SURFACE_QUEST_FILTERS);
-        expect(WOD_EXAMPLE_QUEST_BANK.filters.excludeQuestDefIds).toEqual([
-            SCAVENGE_THE_PLAINS.id,
-            SWARMLING_SOURCE.id,
-        ]);
-        expect(SWARMLING_SOURCE.tags).toContain(LOCATION_PLAINS_TAG);
-        expect(SCAVENGE_THE_PLAINS.tags).toContain(LOCATION_PLAINS_TAG);
-        expect(INVESTIGATE_THE_WILDLIFE.tags).toContain(LOCATION_PLAINS_TAG);
+        expect(WOD_INVESTIGATE_THE_WILDLIFE_BANK.mapPosition).toEqual({ x: WOD_CH2_MAP_X_COL0, y: WOD_CH2_MAP_Y_ROW1 });
+        expect(WOD_SCAVENGE_THE_PLAINS_BANK.questDefId).toBe(SCAVENGE_THE_PLAINS.id);
+        expect(WOD_SCAVENGE_THE_PLAINS_BANK.mapPosition).toEqual({ x: WOD_CH0_MAP_X_COL2, y: WOD_CH0_MAP_Y_ROW1 });
     });
 
-    it('unlocks Swarmling Source and the chapter 2 side quests on core_awakening', () => {
-        expect(isQuestSlotBankUnlocked(WOD_SWARMLING_SOURCE_BANK, [])).toBe(false);
-        expect(
-            isQuestSlotBankUnlocked(WOD_SWARMLING_SOURCE_BANK, [victoryMission('core_awakening')]),
-        ).toBe(true);
-        expect(isQuestSlotBankUnlocked(WOD_EXAMPLE_QUEST_BANK, [victoryMission('core_awakening')])).toBe(false);
+    it('unlocks Crystal Corruption and the side quest on core_awakening, but not the later questline nodes', () => {
+        expect(isQuestSlotBankUnlocked(WOD_CRYSTAL_CORRUPTION_BANK, [])).toBe(false);
+        expect(isQuestSlotBankUnlocked(WOD_CRYSTAL_CORRUPTION_BANK, [victoryMission('core_awakening')])).toBe(true);
         expect(WOD_INVESTIGATE_THE_WILDLIFE_BANK.unlockAfterQuestBankId).toBeUndefined();
         expect(
             getUnlockedQuestSlotBanks(WorldOfDarknessStoryline, [victoryMission('core_awakening')]),
         ).toEqual([
-            WOD_SWARMLING_SOURCE_BANK,
+            WOD_CRYSTAL_CORRUPTION_BANK,
             WOD_SCAVENGE_THE_PLAINS_BANK,
             WOD_INVESTIGATE_THE_WILDLIFE_BANK,
-            WOD_SOUTH_GATE_SWARM_BANK,
-            WOD_CRYSTAL_CORRUPTION_BANK,
         ]);
     });
 
-    it('pins South Gate Swarm and Crystal Corruption as side quests; both fill Surface Quests', () => {
-        expect(WOD_SOUTH_GATE_SWARM_BANK.questDefId).toBe(SOUTH_GATE_SWARM_QUEST.id);
-        expect(WOD_SOUTH_GATE_SWARM_BANK.mapPosition!.y).toBe(WOD_CH2_MAP_Y_SIDE_QUEST_ROW);
-        expect(WOD_CRYSTAL_CORRUPTION_BANK.questDefId).toBe(CRYSTAL_CORRUPTION_QUEST.id);
-        expect(WOD_CRYSTAL_CORRUPTION_BANK.mapPosition!.y).toBe(WOD_CH2_MAP_Y_SIDE_QUEST_ROW);
-        expect(bankAcceptsQuest(WOD_EXAMPLE_QUEST_BANK, CRYSTAL_CORRUPTION_QUEST)).toBe(true);
-        expect(bankAcceptsQuest(WOD_EXAMPLE_QUEST_BANK, SOUTH_GATE_SWARM_QUEST)).toBe(true);
-        const cleared = [
-            bankVictory(CRYSTAL_CORRUPTION_QUEST.id, WOD_CRYSTAL_CORRUPTION_BANK.id),
-            bankVictory(SOUTH_GATE_SWARM_QUEST.id, WOD_SOUTH_GATE_SWARM_BANK.id),
-        ];
-        expect(countQuestBankClears(WOD_POST_CORE_QUEST_BANK_3, cleared)).toBe(2);
-        expect(countQuestBankClears(WOD_EXAMPLE_QUEST_BANK, [cleared[1]!])).toBe(1);
-    });
-
-    it('chains the second and third Surface Quests pickers on the campsite after the previous one', () => {
-        expect(WOD_POST_CORE_QUEST_BANK_2.id).toBe(WOD_POST_CORE_QUEST_BANK_2_ID);
-        // Chained through the campsite (which is gated on the previous picker), so the map line runs campsite → picker.
-        expect(WOD_POST_CORE_QUEST_BANK_2.unlockAfterMissionId).toBe(CAMPSITE_CH2_FIRST_MISSION_ID);
-        expect(WOD_POST_CORE_QUEST_BANK_2.unlockAfterQuestBankId).toBeUndefined();
-        expect(WOD_POST_CORE_QUEST_BANK_2.requiredClears).toBe(1);
-        expect(WOD_POST_CORE_QUEST_BANK_2.mapPosition).toEqual({
-            x: WOD_CH2_MAP_X_COL2,
-            y: WOD_CH2_MAP_Y_ROW0,
-        });
-        expect(WOD_POST_CORE_QUEST_BANK_2.filters).toEqual(WOD_SURFACE_QUEST_FILTERS);
-        expect(WOD_POST_CORE_QUEST_BANK_3.id).toBe(WOD_POST_CORE_QUEST_BANK_3_ID);
-        expect(WOD_POST_CORE_QUEST_BANK_3.unlockAfterMissionId).toBe('campsite');
-        expect(WOD_POST_CORE_QUEST_BANK_3.requiredClears).toBe(2);
-        expect(WOD_POST_CORE_QUEST_BANK_3.mapPosition).toEqual({
-            x: WOD_CH2_MAP_X_COL3,
-            y: WOD_CH2_MAP_Y_ROW1,
-        });
-        expect(WOD_POST_CORE_QUEST_BANK_3.filters).toEqual(WOD_SURFACE_QUEST_FILTERS);
+    it('opens Swarmling Source after the first campsite and South Gate Swarm after the second', () => {
         const afterCore = [victoryMission('core_awakening')];
         const banks = WorldOfDarknessStoryline.questSlotBanks ?? [];
-        expect(isQuestSlotBankUnlocked(WOD_POST_CORE_QUEST_BANK_2, afterCore, [], banks)).toBe(false);
-        const swarmlingCleared = [bankVictory(SWARMLING_SOURCE.id, WOD_SWARMLING_SOURCE_BANK.id)];
-        // Surface Quests (1/2) waits for the campsite after Swarmling Source, even once that quest is cleared.
-        expect(
-            isQuestSlotBankUnlocked(WOD_POST_CORE_QUEST_BANK_2, afterCore, swarmlingCleared, banks),
-        ).toBe(false);
+        const crystalCleared = [bankVictory(CRYSTAL_CORRUPTION_QUEST.id, WOD_CRYSTAL_CORRUPTION_BANK.id)];
+        // Swarmling Source waits for the campsite after Crystal Corruption, even once that quest is cleared.
+        expect(isQuestSlotBankUnlocked(WOD_SWARMLING_SOURCE_BANK, afterCore, crystalCleared, banks)).toBe(false);
         expect(
             isQuestSlotBankUnlocked(
-                WOD_POST_CORE_QUEST_BANK_2,
+                WOD_SWARMLING_SOURCE_BANK,
                 [...afterCore, victoryMission(CAMPSITE_CH2_FIRST_MISSION_ID)],
-                swarmlingCleared,
+                crystalCleared,
                 banks,
             ),
         ).toBe(true);
-        // Surface Quests (2/2) still waits for the campsite after Surface Quests (1/2).
-        expect(
-            isQuestSlotBankUnlocked(WOD_POST_CORE_QUEST_BANK_3, afterCore, swarmlingCleared, banks),
-        ).toBe(false);
+        expect(isQuestSlotBankUnlocked(WOD_SOUTH_GATE_SWARM_BANK, afterCore, crystalCleared, banks)).toBe(false);
         expect(
             isQuestSlotBankUnlocked(
-                WOD_POST_CORE_QUEST_BANK_3,
-                [...afterCore, victoryMission('campsite')],
-                swarmlingCleared,
+                WOD_SOUTH_GATE_SWARM_BANK,
+                [...afterCore, victoryMission(CAMPSITE_MISSION_ID)],
+                crystalCleared,
                 banks,
             ),
         ).toBe(true);
+    });
+
+    it('unlocks each campsite only once the questline node before it is cleared', () => {
+        const done = [
+            victoryMission('core_awakening'),
+            victoryMission(CAMPSITE_CH2_FIRST_MISSION_ID),
+            victoryMission(CAMPSITE_MISSION_ID),
+        ];
+        const swarmling = bankVictory(SWARMLING_SOURCE.id, WOD_SWARMLING_SOURCE_BANK.id);
+        const crystal = bankVictory(CRYSTAL_CORRUPTION_QUEST.id, WOD_CRYSTAL_CORRUPTION_BANK.id);
+        const southGate = bankVictory(SOUTH_GATE_SWARM_QUEST.id, WOD_SOUTH_GATE_SWARM_BANK.id);
+        const unlocked = (results: QuestResult[]) => getUnlockedMissionIds(WorldOfDarknessStoryline, done, results);
+        expect(unlocked([crystal]).has(CAMPSITE_CH2_FIRST_MISSION_ID)).toBe(true);
+        expect(unlocked([crystal]).has(CAMPSITE_MISSION_ID)).toBe(false);
+        expect(unlocked([crystal, swarmling]).has(CAMPSITE_MISSION_ID)).toBe(true);
+        expect(unlocked([crystal, swarmling]).has(CAMPSITE_2_MISSION_ID)).toBe(false);
+        expect(unlocked([crystal, swarmling, southGate]).has(CAMPSITE_2_MISSION_ID)).toBe(true);
     });
 });
 
@@ -243,55 +194,35 @@ describe('dedicated quest banks', () => {
         expect(bankAcceptsQuest(WOD_SCAVENGE_THE_PLAINS_BANK, SWARMLING_SOURCE)).toBe(false);
         expect(bankAcceptsQuest(WOD_INVESTIGATE_THE_WILDLIFE_BANK, INVESTIGATE_THE_WILDLIFE)).toBe(true);
         expect(bankAcceptsQuest(WOD_INVESTIGATE_THE_WILDLIFE_BANK, SCAVENGE_THE_PLAINS)).toBe(false);
-        expect(bankAcceptsQuest(WOD_EXAMPLE_QUEST_BANK, SWARMLING_SOURCE)).toBe(false);
-        expect(bankAcceptsQuest(WOD_EXAMPLE_QUEST_BANK, SCAVENGE_THE_PLAINS)).toBe(false);
-        expect(bankAcceptsQuest(WOD_EXAMPLE_QUEST_BANK, INVESTIGATE_THE_WILDLIFE)).toBe(true);
-        expect(bankAcceptsQuest(WOD_EXAMPLE_QUEST_BANK, OTHER_PLACEHOLDER_QUEST)).toBe(false);
+        expect(bankAcceptsQuest(PLAINS_PICKER, SWARMLING_SOURCE)).toBe(false);
+        expect(bankAcceptsQuest(PLAINS_PICKER, SCAVENGE_THE_PLAINS)).toBe(false);
+        expect(bankAcceptsQuest(PLAINS_PICKER, INVESTIGATE_THE_WILDLIFE)).toBe(true);
+        expect(bankAcceptsQuest(PLAINS_PICKER, OTHER_PLACEHOLDER_QUEST)).toBe(false);
     });
 
     it('lists only the pinned uncleared quest as eligible', () => {
         expect(
-            getEligibleQuestsForBank(
-                WOD_SWARMLING_SOURCE_BANK,
-                CAMPAIGN_ID,
-                [],
-                pool,
-            ).map((q) => q.id),
+            getEligibleQuestsForBank(WOD_SWARMLING_SOURCE_BANK, CAMPAIGN_ID, [], pool).map((q) => q.id),
         ).toEqual([SWARMLING_SOURCE.id]);
         expect(
-            getEligibleQuestsForBank(
-                WOD_SCAVENGE_THE_PLAINS_BANK,
-                CAMPAIGN_ID,
-                [],
-                pool,
-            ).map((q) => q.id),
+            getEligibleQuestsForBank(WOD_SCAVENGE_THE_PLAINS_BANK, CAMPAIGN_ID, [], pool).map((q) => q.id),
         ).toEqual([SCAVENGE_THE_PLAINS.id]);
         expect(
-            getEligibleQuestsForBank(
-                WOD_INVESTIGATE_THE_WILDLIFE_BANK,
-                CAMPAIGN_ID,
-                [],
-                pool,
-            ).map((q) => q.id),
+            getEligibleQuestsForBank(WOD_INVESTIGATE_THE_WILDLIFE_BANK, CAMPAIGN_ID, [], pool).map((q) => q.id),
         ).toEqual([INVESTIGATE_THE_WILDLIFE.id]);
         expect(
-            getEligibleQuestsForBank(
-                WOD_EXAMPLE_QUEST_BANK,
-                CAMPAIGN_ID,
-                [],
-                pool,
-            ).map((q) => q.id).sort(),
+            getEligibleQuestsForBank(PLAINS_PICKER, CAMPAIGN_ID, [], pool).map((q) => q.id).sort(),
         ).toEqual([INVESTIGATE_THE_WILDLIFE.id]);
     });
 
-    it('join-fills the dedicated bank before the Surface Quests picker', () => {
+    it('join-fills the dedicated bank before a matching picker', () => {
         const placement = placeQuestResultOnMap(
             { questDefId: SWARMLING_SOURCE.id, result: 'victory' },
             [
                 WOD_SWARMLING_SOURCE_BANK,
                 WOD_SCAVENGE_THE_PLAINS_BANK,
                 WOD_INVESTIGATE_THE_WILDLIFE_BANK,
-                WOD_EXAMPLE_QUEST_BANK,
+                PLAINS_PICKER,
             ],
             [],
             SWARMLING_SOURCE,
@@ -302,15 +233,15 @@ describe('dedicated quest banks', () => {
         });
     });
 
-    it('credits Surface Quests when a matching quest is cleared on a dedicated node', () => {
+    it('credits a matching picker when a quest is cleared on a dedicated node', () => {
         const investigate = [bankVictory(INVESTIGATE_THE_WILDLIFE.id, WOD_INVESTIGATE_THE_WILDLIFE_BANK.id)];
-        expect(countQuestBankClears(WOD_EXAMPLE_QUEST_BANK, investigate)).toBe(1);
-        expect(isQuestBankRequiredClearsSatisfied(WOD_EXAMPLE_QUEST_BANK, investigate)).toBe(true);
-        expect(getQuestBankVictorySlots(WOD_EXAMPLE_QUEST_BANK, investigate).map((r) => r.questDefId)).toEqual([
+        expect(countQuestBankClears(PLAINS_PICKER, investigate)).toBe(1);
+        expect(isQuestBankRequiredClearsSatisfied(PLAINS_PICKER, investigate)).toBe(true);
+        expect(getQuestBankVictorySlots(PLAINS_PICKER, investigate).map((r) => r.questDefId)).toEqual([
             INVESTIGATE_THE_WILDLIFE.id,
         ]);
         const swarmling = [bankVictory(SWARMLING_SOURCE.id, WOD_SWARMLING_SOURCE_BANK.id)];
-        expect(countQuestBankClears(WOD_EXAMPLE_QUEST_BANK, swarmling)).toBe(0);
+        expect(countQuestBankClears(PLAINS_PICKER, swarmling)).toBe(0);
         expect(countQuestBankClears(WOD_SWARMLING_SOURCE_BANK, swarmling)).toBe(1);
         expect(countQuestBankClears(WOD_SCAVENGE_THE_PLAINS_BANK, swarmling)).toBe(0);
     });
@@ -359,7 +290,7 @@ describe('getOptionalEligibleQuests / victory helpers', () => {
     });
 
     it('lists bank victory slots and victory results for map markers', () => {
-        const bank = WOD_EXAMPLE_QUEST_BANK;
+        const bank = PLAINS_PICKER;
         const results = [
             bankVictory(SWARMLING_SOURCE.id, bank.id),
             {
@@ -488,7 +419,7 @@ describe('placeQuestResultOnMap (join-fill)', () => {
                 questDefId: SWARMLING_SOURCE.id,
                 result: 'victory',
                 placement: 'bank',
-                bankId: WOD_EXAMPLE_QUEST_BANK_ID,
+                bankId: PLAINS_PICKER.id,
             },
         ];
         const placement = placeQuestResultOnMap(
@@ -499,7 +430,7 @@ describe('placeQuestResultOnMap (join-fill)', () => {
         );
         expect(placement).toEqual({
             placement: 'bank',
-            bankId: WOD_EXAMPLE_QUEST_BANK_ID,
+            bankId: PLAINS_PICKER.id,
         });
     });
 

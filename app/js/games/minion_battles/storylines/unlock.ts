@@ -225,7 +225,7 @@ export function getNextVictoryMissionId(
 /**
  * True when `missionId` is the last mission of its (player) chapter. When the next chapter names the
  * mission that unlocks it (`unlockAfterMissionId`), only that mission ends the chapter: a mission
- * followed by a quest bank rather than a mission edge (e.g. a campsite before Surface Quests) is still
+ * followed by a quest bank rather than a mission edge (e.g. a campsite before Swarmling Source) is still
  * mid-chapter. Otherwise: nothing follows it inside the chapter.
  */
 export function isLastMissionInChapter(missionId: string, storylines: StorylineDef[]): boolean {

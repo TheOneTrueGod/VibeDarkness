@@ -1,5 +1,5 @@
 /**
- * Scrollable picker for a multi-quest QuestSlotBank (e.g. Surface Quests).
+ * Scrollable picker for a multi-quest QuestSlotBank.
  * Reuses QuestPickRow from the old side-quests menu; one full-width column.
  */
 import React, { useEffect, useMemo } from 'react';

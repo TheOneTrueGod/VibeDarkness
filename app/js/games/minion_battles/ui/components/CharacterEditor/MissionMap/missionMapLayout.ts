@@ -1,6 +1,6 @@
 /**
  * Pure layout for a mission map chapter: node positions (with a fallback snake grid),
- * quest banks on the map, dividers, the chapter background, and the SVG viewBox. Shared by the
+ * quest banks on the map, dividers and regions, the chapter background, and the SVG viewBox. Shared by the
  * character Mission Map and the admin Campaign Summary.
  */
 import type { CampaignChapterDef, StorylineDef } from '../../../../storylines/types';
@@ -24,6 +24,7 @@ export interface MissionMapLayout {
     missions: MissionMapNodeLayout[];
     questBanksOnMap: QuestSlotBank[];
     mapDividers: NonNullable<CampaignChapterDef['mapDividers']>;
+    mapRegions: NonNullable<CampaignChapterDef['mapRegions']>;
     /** Mission ids and `questBank:<id>` keys → SVG position. */
     posMap: Map<string, { x: number; y: number }>;
     /** Chapter `mapBackground`, built from the registered segments (null when the chapter has none). */
@@ -71,6 +72,7 @@ export function buildMissionMapLayout(
     const questBanksOnMap = chapters.length === 0 ? allBanks : allBanks.filter((b) => chapterBankIds.has(b.id));
 
     const mapDividers = activeChapter?.mapDividers ?? [];
+    const mapRegions = activeChapter?.mapRegions ?? [];
 
     const posMap = new Map<string, { x: number; y: number }>();
     for (const { id, pos } of missions) posMap.set(id, pos);
@@ -85,10 +87,11 @@ export function buildMissionMapLayout(
         missions,
         questBanksOnMap,
         mapDividers,
+        mapRegions,
         posMap,
         background,
         mapScale: activeChapter?.mapScale ?? 1,
-        viewBox: computeViewBox(missions, questBanksOnMap, mapDividers, background?.bounds ?? null),
+        viewBox: computeViewBox(missions, questBanksOnMap, mapDividers, mapRegions, background?.bounds ?? null),
     };
 }
 
@@ -96,6 +99,7 @@ function computeViewBox(
     missions: MissionMapNodeLayout[],
     questBanksOnMap: QuestSlotBank[],
     mapDividers: NonNullable<CampaignChapterDef['mapDividers']>,
+    mapRegions: NonNullable<CampaignChapterDef['mapRegions']>,
     backgroundBounds: MapBackgroundBounds | null,
 ): MissionMapLayout['viewBox'] {
     const points = [
@@ -120,6 +124,13 @@ function computeViewBox(
     let vbY = minY - PADDING;
     let vbRight = maxX + PADDING_X;
     let vbBottom = maxY + PADDING;
+    // Grow (never shrink) to fit every region box.
+    for (const r of mapRegions) {
+        vbX = Math.min(vbX, r.x);
+        vbY = Math.min(vbY, r.y);
+        vbRight = Math.max(vbRight, r.x + r.width);
+        vbBottom = Math.max(vbBottom, r.y + r.height);
+    }
     // Grow (never shrink) to fit the whole background block.
     if (backgroundBounds) {
         vbX = Math.min(vbX, backgroundBounds.x);

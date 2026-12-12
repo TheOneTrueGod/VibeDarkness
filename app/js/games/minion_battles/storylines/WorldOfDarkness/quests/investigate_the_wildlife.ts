@@ -1,6 +1,6 @@
 /**
  * Investigate the Wildlife — lanternite threshold → random plains story → thorn march.
- * Dedicated chapter 2 map node; also matches Surface Quests (`location:plains`).
+ * Dedicated chapter 2 side-quest node.
  */
 
 import type { QuestDef } from '../../questTypes';

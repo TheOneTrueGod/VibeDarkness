@@ -1,6 +1,6 @@
 /**
- * Crystal Corruption — single-mission side quest. Dedicated chapter 2 map node; also matches
- * Surface Quests (`location:plains`).
+ * Crystal Corruption — single-mission quest. Dedicated node that opens the chapter 2
+ * questline.
  */
 
 import type { QuestDef } from '../../questTypes';
