@@ -2,7 +2,7 @@
  * Light draining helpers shared by every unit that eats light (the Light Eater, the Gloam Lily, ...).
  *
  * Two kinds of light can be drained: special tiles that emit light (campfires, crystals) and free-standing
- * light sources (torches, deployables). Dark light (`DarkLight`) is never a target. A source whose strength
+ * light sources (torches, deployables). Dark light (`DarkLight`) and `lightDrainImmune` tiles are never targets. A source whose strength
  * is already at or below the amount is put out outright, and stays out: nothing here ever restores light.
  */
 
@@ -19,9 +19,10 @@ export interface LightDrainEngine {
     damageSpecialTile(tileId: string, amount: number): boolean;
 }
 
-/** True for tiles that can be drained: still burning, emitting visible (non-dark) light. */
+/** True for tiles that can be drained: still burning, emitting visible (non-dark) light, not `lightDrainImmune`. */
 export function isDevourableLight(tile: SpecialTile): boolean {
     return (
+        tile.lightDrainImmune !== true &&
         tile.hp > 0 &&
         tile.emitsLight != null &&
         tile.emitsLight.lightAmount > 0 &&

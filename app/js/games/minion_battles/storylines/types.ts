@@ -616,6 +616,11 @@ export interface SpecialTilePlacement {
     maxHp?: number;
     /** Optional tags (e.g. destructible = can be corrupted by AI). */
     tags?: Partial<Record<SpecialTilesTags, boolean>>;
+    /**
+     * When true, light-eating abilities (the Displacer Spirit's Light Eater, Drink Light, ...) never target or
+     * drain this tile's light. Set per placement.
+     */
+    lightDrainImmune?: boolean;
     /** Light at full HP: amount and radius (mission-configured). */
     emitsLight?: {
         lightAmount: number;

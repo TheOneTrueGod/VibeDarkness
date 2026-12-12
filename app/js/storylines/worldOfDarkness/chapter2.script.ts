@@ -4,7 +4,7 @@
  */
 
 import type { MissionScript } from '../missionScript';
-import { STORY_BACKGROUND_SETS } from '../../games/minion_battles/assets/story';
+import { STORY_BACKGROUND_SETS, STORY_BACKGROUNDS } from '../../games/minion_battles/assets/story';
 import type {
     PostMissionStoryDef,
     ResearchRewardSlot,
@@ -75,6 +75,21 @@ export const chapter2Scripts = {
         description: 'A spirit flickers in the lit circle. Its bolts fly farther than they seem to aim.',
         objectives: {
             defeat_displacer: 'Defeat the Displacer Spirit',
+        },
+        preMissionStory: {
+            phrases: [
+                {
+                    type: 'dialogue',
+                    speakerId: '1',
+                    text: [
+                        'You wake up to sinister laughter and flickering lights outside the cave, but something is different.',
+                        'The cave opens in a new direction now, and the crystals dim again.',
+                        'First things first, you head outside to assess the threat.',
+                    ].join('\n'),
+                    portraitSide: 'left',
+                    backgroundImage: STORY_BACKGROUNDS.campfire,
+                },
+            ],
         },
     },
 } satisfies Record<string, MissionScript>;

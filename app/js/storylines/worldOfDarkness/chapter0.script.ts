@@ -38,7 +38,7 @@ export const chapter0Scripts = {
                 {
                     type: 'dialogue',
                     speakerId: '1',
-                    text: 'The nest collapses. South of the cave, the dark thins for a moment—but the road ahead still crawls.',
+                    text: "The nest collapses, and you're ready to as well. You head back to the cave to sleep.",
                     portraitSide: 'left',
                     backgroundImage: STORY_BACKGROUNDS.campfire,
                 },

@@ -20,6 +20,11 @@ export interface SpecialTile {
     defendPoint?: boolean;
     /** If true, AI can "corrupt" this tile (deal damage over time when at the tile). */
     destructible?: boolean;
+    /**
+     * When true, light-eating abilities (the Displacer Spirit's Light Eater, Drink Light, ...) never target or
+     * drain this tile's light. Set per placement.
+     */
+    lightDrainImmune?: boolean;
     /** Light at full HP (amount and radius); scaled by hp/maxHp for actual emission. */
     emitsLight?: {
         lightAmount: number;
@@ -67,9 +72,8 @@ export interface SpecialTile {
  */
 export function normalizeSpecialTile(tile: SpecialTile): SpecialTile {
     const light = tile.emitsLight;
-    if (light && light.lightType === undefined) {
-        tile.emitsLight = { ...light, lightType: resolveLightType(light.lightType) };
-    }
+    // Always copy: decay and light-eating change the tile's light in place, which must never reach the mission def.
+    if (light) tile.emitsLight = { ...light, lightType: resolveLightType(light.lightType) };
     return tile;
 }
 
@@ -77,6 +81,7 @@ export function specialTileToJSON(t: SpecialTile): Record<string, unknown> {
     const out: Record<string, unknown> = { id: t.id, defId: t.defId, col: t.col, row: t.row, hp: t.hp, maxHp: t.maxHp };
     if (t.defendPoint !== undefined) out.defendPoint = t.defendPoint;
     if (t.destructible !== undefined) out.destructible = t.destructible;
+    if (t.lightDrainImmune !== undefined) out.lightDrainImmune = t.lightDrainImmune;
     if (t.emitsLight !== undefined) out.emitsLight = t.emitsLight;
     if (t.lightDecayNextAtRound !== undefined) out.lightDecayNextAtRound = t.lightDecayNextAtRound;
     if (t.protectRadius !== undefined) out.protectRadius = t.protectRadius;
@@ -129,6 +134,7 @@ export function specialTileFromJSON(
         maxHp,
         defendPoint: data.defendPoint as boolean | undefined,
         destructible: data.destructible as boolean | undefined,
+        lightDrainImmune: data.lightDrainImmune as boolean | undefined,
         emitsLight: migratedEmitsLight,
         lightDecayNextAtRound: data.lightDecayNextAtRound as number | undefined,
         protectRadius: data.protectRadius as number | undefined,
