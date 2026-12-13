@@ -39,6 +39,7 @@ import { useDebugConsole } from '../../../../contexts/DebugConsoleContext';
 import { useToast } from '../../../../contexts/ToastContext';
 import { PrepOverview } from './characterSelect/prep/PrepOverview';
 import { PrepAbilitySlotBar } from './characterSelect/prep/PrepAbilitySlotBar';
+import { PrepKnownAbilitiesTutorial } from './characterSelect/prep/PrepKnownAbilitiesTutorial';
 import { PrepLoadoutProvider, usePrepLoadoutContext } from './characterSelect/prep/PrepLoadoutContext';
 import { PrepEquipmentProvider } from './characterSelect/prep/PrepEquipmentContext';
 import { PrepEquipmentSlots } from './characterSelect/prep/PrepEquipmentSlots';
@@ -118,14 +119,18 @@ function isQuestPrepMode(
 }
 
 function PrepCenter({
+    api,
     useLayoutSlots,
     onChangeCharacter,
 }: {
+    api: MinionBattlesApi;
     useLayoutSlots: boolean;
     onChangeCharacter: () => void;
 }) {
     const loadout = usePrepLoadoutContext();
     return (
+        <>
+        <PrepKnownAbilitiesTutorial api={api} pickerShown={loadout.selectionRequired && !loadout.readOnly} />
         <PrepOverview
             character={loadout.character}
             onChangeCharacter={onChangeCharacter}
@@ -137,6 +142,7 @@ function PrepCenter({
             onAdd={loadout.addAbility}
             onPlace={loadout.placeAbility}
         />
+        </>
     );
 }
 
@@ -542,6 +548,7 @@ export default function CharacterSelectPhase({
                 <DarknessModifiersPanel modifiers={modifiers} />
             ) : isLoadoutOverview && characterToEdit ? (
                 <PrepCenter
+                    api={api}
                     useLayoutSlots={useUnifiedSlotShell}
                     onChangeCharacter={() => setView('grid')}
                 />

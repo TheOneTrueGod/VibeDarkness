@@ -47,7 +47,20 @@ export type TutorialTrigger =
            * `reactionPending`; see `reactionPauseQuery.ts`). Pair it with `requiresKnowledge` and `pauseGame`.
            */
           type: 'reactionPause';
+      }
+    | {
+          /**
+           * Outside battle: whenever `screen` is showing for the local player (the screen decides when it
+           * applies and starts it with `findScreenTutorial`). Never matches in a battle.
+           */
+          type: 'screen';
+          screen: TutorialScreenId;
       };
+
+/** Non-battle screens that can host a tutorial (`screen` trigger). */
+export type TutorialScreenId =
+    /** Prepare screen while the character knows more abilities than they have slots (the Known Abilities picker). */
+    'prepKnownAbilities';
 
 export const DEFAULT_BATTLE_START_WINDOW_SECONDS = 1;
 

@@ -16,6 +16,10 @@ export type HudAnchorId =
     | 'reactionMark'
     /** The local player's ability bar (registered by Step 13). */
     | 'abilityBar'
+    /** Prepare screen: the first Known Abilities card that is not prepared (equipped). */
+    | 'prepFirstUnprepared'
+    /** Prepare screen: the bar of prepared (equipped) ability slots. */
+    | 'prepAbilitySlotBar'
     /** A card in the local player's battle hand (see {@link abilityCardHudAnchorId}). */
     | `abilityCard:${string}`;
 

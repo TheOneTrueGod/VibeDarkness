@@ -7,6 +7,7 @@ import { PREP_ABILITY_SLOT_COUNT } from '../../../../storylines/questPrepLoadout
 import { TestIds } from '../../../../../../testing/testIds';
 import { ABILITY_SLOT_PREP_HEIGHT_PX, ABILITY_SLOT_WIDTH_PX } from '../../../components/AbilitySlot';
 import { AbilitySlotPreview } from '../../../components/AbilitySlotPreview';
+import { useHudAnchorRef } from '../../../components/hudAnchors';
 import {
     PREP_SLOT_INDEX_ATTR,
     prepDropTargetAt,
@@ -79,6 +80,7 @@ export function PrepAbilitySlotBar({
     const [drag, setDrag] = useState<SlotDrag | null>(null);
     const { begin, onClickCapture } = usePointerDragGesture();
     const { hoverSlotIndex, setPickerDropActive } = usePrepAbilityDrag();
+    const barAnchorRef = useHudAnchorRef('prepAbilitySlotBar');
 
     /** Gap under the pointer (how many occupied cards' centres lie left of it); null if a no-op. */
     const insertIndexAt = useCallback(
@@ -133,6 +135,7 @@ export function PrepAbilitySlotBar({
         >
             <div className="max-w-full overflow-x-auto overflow-y-hidden">
                 <div
+                    ref={barAnchorRef}
                     className={`mx-auto flex w-max items-start gap-2 ${drag ? 'select-none' : ''}`}
                     onClickCapture={onClickCapture}
                 >

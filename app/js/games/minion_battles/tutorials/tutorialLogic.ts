@@ -4,6 +4,7 @@ import {
     DEFAULT_BATTLE_START_WINDOW_SECONDS,
     type TutorialDef,
     type TutorialEvent,
+    type TutorialScreenId,
     type TutorialStepDef,
     type TutorialTextTerm,
     type TutorialUnitFilter,
@@ -60,6 +61,8 @@ function triggerMatches(def: TutorialDef, ctx: TutorialBattleContext): boolean {
             return (ctx.unitsOnScreen ?? []).some((u) => unitMatchesTutorialFilter(u, trigger.unit));
         case 'reactionPause':
             return ctx.reactionPause === true;
+        case 'screen':
+            return false;
     }
 }
 
@@ -113,11 +116,37 @@ export function findTriggeredTutorial(
     for (const def of tutorials) {
         if (exclude?.has(def.id)) continue;
         if (accept && !accept(def)) continue;
-        if (def.requiresKnowledge && !hasAccountKnowledge(knowledge, def.requiresKnowledge)) continue;
-        if (def.steps.length === 0 || !triggerMatches(def, ctx)) continue;
-        const progress = readTutorialProgress(knowledge, def.knowledgeKey, def.id);
-        if (progress?.done) continue;
-        return { def, step: Math.min(progress?.step ?? 0, def.steps.length - 1) };
+        if (!triggerMatches(def, ctx)) continue;
+        const resumed = resumeTutorial(def, knowledge);
+        if (resumed) return resumed;
+    }
+    return null;
+}
+
+/** `def` at its stored step, or null when it has no steps, is finished, or needs knowledge the player lacks. */
+function resumeTutorial(def: TutorialDef, knowledge: AccountKnowledgeMap): ActiveTutorial | null {
+    if (def.steps.length === 0) return null;
+    if (def.requiresKnowledge && !hasAccountKnowledge(knowledge, def.requiresKnowledge)) return null;
+    const progress = readTutorialProgress(knowledge, def.knowledgeKey, def.id);
+    if (progress?.done) return null;
+    return { def, step: Math.min(progress?.step ?? 0, def.steps.length - 1) };
+}
+
+/**
+ * The first unfinished tutorial with a `screen` trigger for `screen`, resumed at its stored step. Null when
+ * none applies. The screen calls this only while the tutorial's situation holds.
+ */
+export function findScreenTutorial(
+    tutorials: readonly TutorialDef[],
+    knowledge: AccountKnowledgeMap,
+    screen: TutorialScreenId,
+    exclude?: ReadonlySet<string>,
+): ActiveTutorial | null {
+    for (const def of tutorials) {
+        if (exclude?.has(def.id)) continue;
+        if (def.trigger.type !== 'screen' || def.trigger.screen !== screen) continue;
+        const resumed = resumeTutorial(def, knowledge);
+        if (resumed) return resumed;
     }
     return null;
 }

@@ -3,8 +3,8 @@
  * its steps on button clicks or local orders, and records progress on the account. UI only; see
  * `tutorials/AGENTS.md`.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { readTutorialProgress, type AccountKnowledgeMap, type TutorialProgress } from '../../../../../accountKnowledge';
+import { useCallback, useEffect, useRef } from 'react';
+import { readTutorialProgress, type AccountKnowledgeMap } from '../../../../../accountKnowledge';
 import type { MinionBattlesApi } from '../../../api/minionBattlesApi';
 import type { BattleSessionEvent } from '../../../game/BattleSession';
 import type { Camera } from '../../../game/Camera';
@@ -12,13 +12,9 @@ import type { GameEngine } from '../../../game/GameEngine';
 import { TUTORIALS } from '../../../storylines/tutorialRegistry';
 import { isLocalPlayerInReactionPause } from '../../../tutorials/reactionPauseQuery';
 import { tutorialUnitsOnScreen } from '../../../tutorials/tutorialUnits';
-import {
-    findTriggeredTutorial,
-    progressAfterStep,
-    stepAdvancedBy,
-    type ActiveTutorial,
-} from '../../../tutorials/tutorialLogic';
+import { findTriggeredTutorial, stepAdvancedBy, type ActiveTutorial } from '../../../tutorials/tutorialLogic';
 import type { TutorialDef } from '../../../tutorials/tutorialTypes';
+import { useTutorialRunner } from '../../components/tutorial/useTutorialRunner';
 
 interface UseBattleTutorialParams {
     api: MinionBattlesApi;
@@ -68,8 +64,7 @@ export function useBattleTutorial({
     battleReady,
     setSimulationHold,
 }: UseBattleTutorialParams): BattleTutorialState {
-    const [active, setActive] = useState<ActiveTutorial | null>(null);
-    const activeRef = useRef<ActiveTutorial | null>(null);
+    const { active, activeRef, setCurrent, next, skip } = useTutorialRunner(api, refetchUser);
     /** Tutorials already shown in this battle mount; never shown again here even before the account reloads. */
     const shownRef = useRef<Set<string>>(new Set());
 
@@ -90,10 +85,9 @@ export function useBattleTutorial({
             );
             if (!found) return;
             shownRef.current.add(found.def.id);
-            activeRef.current = found;
-            setActive(found);
+            setCurrent(found);
         },
-        [engine, camera, knowledge, missionId, localPlayerId],
+        [engine, camera, knowledge, missionId, localPlayerId, activeRef, setCurrent],
     );
 
     // Whenever the player can act and no tutorial is up, start the first one whose trigger matches. Off their
@@ -126,35 +120,6 @@ export function useBattleTutorial({
         return () => setSimulationHold(false);
     }, [holding, setSimulationHold]);
 
-    const save = useCallback(
-        (def: TutorialDef, progress: TutorialProgress) => {
-            api.recordTutorialProgress({ key: def.knowledgeKey, tutorialId: def.id, ...progress })
-                .then(() => refetchUser?.())
-                .catch((err: unknown) => console.warn('[tutorial] failed to save progress', err));
-        },
-        [api, refetchUser],
-    );
-
-    const setCurrent = useCallback((value: ActiveTutorial | null) => {
-        activeRef.current = value;
-        setActive(value);
-    }, []);
-
-    const next = useCallback(() => {
-        const current = activeRef.current;
-        if (!current) return;
-        const progress = progressAfterStep(current.def, current.step);
-        save(current.def, progress);
-        setCurrent(progress.done ? null : { def: current.def, step: progress.step });
-    }, [save, setCurrent]);
-
-    const skip = useCallback(() => {
-        const current = activeRef.current;
-        if (!current) return;
-        save(current.def, { step: current.step, done: true });
-        setCurrent(null);
-    }, [save, setCurrent]);
-
     const onSessionEvent = useCallback(
         (ev: BattleSessionEvent) => {
             if (ev.type !== 'local_order_submitted') return;
@@ -167,7 +132,7 @@ export function useBattleTutorial({
                 next();
             }
         },
-        [next],
+        [next, activeRef],
     );
 
     const visible = active != null && (active.def.pauseGame ? battleReady : ready);

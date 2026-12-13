@@ -22,6 +22,8 @@ final class TutorialKnowledge
         'TutorialJuggernautFrames',
         'TutorialReactions',
         'TutorialCombos',
+        'TutorialAttuneLights',
+        'TutorialPrepAbilities',
     ];
 
     public static function isRecordable(string $key): bool

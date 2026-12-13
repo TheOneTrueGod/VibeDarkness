@@ -6,6 +6,7 @@ import type { CampaignCharacter } from '../../../../character_defs/CampaignChara
 import { getAttachedAbilityIds } from '../../../../storylines/questPrepLoadout';
 import { TestIds } from '../../../../../../testing/testIds';
 import { AbilitySlotPreview } from '../../../components/AbilitySlotPreview';
+import { useHudAnchorRef } from '../../../components/hudAnchors';
 import {
     PREP_PICKER_ATTR,
     prepDropTargetAt,
@@ -25,7 +26,7 @@ interface PrepAbilityPickerProps {
 }
 
 /**
- * Center pane: abilities the character can bring. Click to fill an open slot, or drag onto a slot
+ * Center pane ("Known Abilities"): abilities the character can bring. Click to fill an open slot, or drag onto a slot
  * in the bottom bar to swap it in. Equipped abilities are disabled; dragging a bottom-bar card
  * back here unequips it (the pane lights up as a drop target).
  */
@@ -52,6 +53,8 @@ export function PrepAbilityPicker({
     const { begin, onClickCapture } = usePointerDragGesture();
     const { setHoverSlotIndex, pickerDropActive } = usePrepAbilityDrag();
     const [drag, setDrag] = useState<{ ability: AbilityStatic; point: DragPoint } | null>(null);
+    const firstUnpreparedRef = useHudAnchorRef('prepFirstUnprepared');
+    const firstUnpreparedId = abilities.find((a) => !selectedPrimaryIds.includes(a.id))?.id;
 
     const startDrag = (ability: AbilityStatic) => (e: React.PointerEvent<HTMLDivElement>) => {
         begin(e, {
@@ -78,6 +81,9 @@ export function PrepAbilityPicker({
                 pickerDropActive ? 'ring-2 ring-yellow-300' : ''
             }`}
         >
+            <h3 className="shrink-0 pt-1 text-center text-sm font-semibold uppercase tracking-wide text-muted">
+                Known Abilities
+            </h3>
             <div className="min-h-0 flex-1 overflow-y-auto">
                 {abilities.length === 0 ? (
                     <p className="text-muted text-sm italic text-center mt-6">No abilities available</p>
@@ -92,6 +98,7 @@ export function PrepAbilityPicker({
                             return (
                                 <div
                                     key={ability.id}
+                                    ref={ability.id === firstUnpreparedId ? firstUnpreparedRef : undefined}
                                     className={[
                                         'flex flex-col items-center gap-1',
                                         equipped ? '' : 'cursor-grab',

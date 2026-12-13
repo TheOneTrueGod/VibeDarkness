@@ -1,6 +1,6 @@
 # Tutorials
 
-Guided step sequences shown to one player in a battle. UI only: they never touch the simulation, and every
+Guided step sequences shown to one player in a battle, or on a screen outside battle (`screen` trigger). UI only: they never touch the simulation, and every
 player sees their own.
 
 ## Where things live
@@ -11,7 +11,9 @@ player sees their own.
 | Pure rules (which tutorial to show, step advancing, progress) | `tutorialLogic.ts` |
 | Content | `storylines/<Storyline>/tutorials.ts`, listed in `storylines/tutorialRegistry.ts` |
 | Battle hook (pick, advance, save) | `ui/pages/battlePhase/useBattleTutorial.ts` |
-| Panel + pointer overlay | `ui/components/tutorial/TutorialOverlay.tsx` |
+| Panel + pointer overlay | `ui/components/tutorial/TutorialOverlay.tsx` (battle), `ScreenTutorialOverlay.tsx` (screens, DOM targets only); shared panel / pointer in `TutorialPanelParts.tsx` |
+| Next / Skip + saving progress | `ui/components/tutorial/useTutorialRunner.ts` (used by both hooks) |
+| Screen hook | `ui/components/tutorial/useScreenTutorial.ts`; content in `storylines/screenTutorials.ts` |
 
 ## Knowledge and progress
 
@@ -53,6 +55,15 @@ player sees their own.
      (`TUTORIAL_TEXT_TERM_COLORS`; add a term there and in `TutorialTextTerm`).
    - `hudAnchor` pointers: `bossCcArmour` is the boss CC protection circles / Exposed timer. The panel moves
      below its pointer target when they would overlap.
+
+## Screen tutorials (outside battle)
+
+A `screen` trigger names a `TutorialScreenId` (`tutorialTypes.ts`). It never matches in battle; the screen
+itself calls `useScreenTutorial({ screen, enabled })` with `enabled` true while its situation holds, and
+renders `ScreenTutorialOverlay`. Point steps at `hudAnchor`s the screen registers (`useHudAnchorRef`). The
+panel sits above its target (below when there is no room) and the page stays clickable underneath.
+Example: `prepKnownAbilities` on the Prepare screen (`PrepKnownAbilitiesTutorial.tsx`), shown while the
+Known Abilities picker is up; anchors `prepFirstUnprepared` and `prepAbilitySlotBar`.
 
 ## Extending
 

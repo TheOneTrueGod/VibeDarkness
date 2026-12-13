@@ -112,6 +112,12 @@ export const KNOWLEDGE_COMBOS = 'Combos';
 export const KNOWLEDGE_TUTORIAL_COMBOS = 'TutorialCombos';
 
 /**
+ * Tutorial: Preparing Abilities. Carries the Prepare screen tutorial shown the first time a player knows more
+ * abilities than they have slots (swap from the Known Abilities list, reorder the prepared bar).
+ */
+export const KNOWLEDGE_TUTORIAL_PREP_ABILITIES = 'TutorialPrepAbilities';
+
+/**
  * Knowledge keys the battle engine reads per player. Only these are copied into engine state
  * (`playerKnowledgeKeysByPlayer`); the server keeps the same list in `backend/BattleKnowledge.php`.
  */
@@ -309,6 +315,13 @@ export const ACCOUNT_KNOWLEDGE: readonly AccountKnowledgeDef[] = [
         type: 'tutorial',
         tier: 3,
         description: 'Recorded by the tutorial on chaining attacks with Combo, shown at the start of The Training Grounds.',
+    },
+    {
+        key: KNOWLEDGE_TUTORIAL_PREP_ABILITIES,
+        label: 'Tutorial: Preparing Abilities',
+        type: 'tutorial',
+        tier: 2,
+        description: 'Recorded by the Prepare screen tutorial on swapping known abilities in and reordering prepared ones.',
     },
 ];
 

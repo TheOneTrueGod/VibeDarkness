@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ENEMY_ALPHA_WOLF } from '../constants/enemyConstants';
 import { readTutorialProgress } from '../../../accountKnowledge';
 import {
+    findScreenTutorial,
     findTriggeredTutorial,
     formatTutorialStepText,
     nextButtonLabel,
@@ -253,5 +254,30 @@ describe('boss tutorials', () => {
         );
         expect(WORLD_OF_DARKNESS_TUTORIALS).toContain(TUTORIAL_CC_RESISTANCE);
         expect(WORLD_OF_DARKNESS_TUTORIALS).toContain(TUTORIAL_JUGGERNAUT_FRAMES);
+    });
+});
+
+describe('screen trigger', () => {
+    const PREP: TutorialDef = {
+        id: 'prep_test',
+        knowledgeKey: 'TutorialTest',
+        title: 'Prep',
+        trigger: { type: 'screen', screen: 'prepKnownAbilities' },
+        steps: [{ text: 'A', advance: { type: 'next' } }, { text: 'B', advance: { type: 'next' } }],
+    };
+    const WITH_SCREEN = [...ALL, PREP];
+
+    it('starts on its screen and resumes at the stored step until done', () => {
+        expect(findScreenTutorial(WITH_SCREEN, {}, 'prepKnownAbilities')).toEqual({ def: PREP, step: 0 });
+        const midway = { TutorialTest: { tutorials: { prep_test: { step: 1, done: false } } } };
+        expect(findScreenTutorial(WITH_SCREEN, midway, 'prepKnownAbilities')).toEqual({ def: PREP, step: 1 });
+        const finished = { TutorialTest: { tutorials: { prep_test: { step: 1, done: true } } } };
+        expect(findScreenTutorial(WITH_SCREEN, finished, 'prepKnownAbilities')).toBeNull();
+        expect(findScreenTutorial(WITH_SCREEN, {}, 'prepKnownAbilities', new Set(['prep_test']))).toBeNull();
+    });
+
+    it('never starts in a battle, and battle tutorials never start on a screen', () => {
+        expect(findTriggeredTutorial([PREP], {}, atStart('m1'))).toBeNull();
+        expect(findScreenTutorial(ALL, {}, 'prepKnownAbilities')).toBeNull();
     });
 });
