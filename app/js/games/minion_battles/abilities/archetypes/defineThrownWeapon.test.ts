@@ -139,7 +139,7 @@ describe('defineConjure + defineThrownWeapon (non-Armory weapon)', () => {
         expect(ThrowJavelin.aiSettings?.maxRange).toBeGreaterThan(0);
     });
 
-    it('equips, throws at a dummy for its damage, and leaves its own token', () => {
+    it('equips, throws its last use at a dummy for its damage, and leaves its own token', () => {
         const { engine, player } = javelinBattle();
         const dummy = placeTargetDummy(engine, AIM_POINT);
 
@@ -149,7 +149,9 @@ describe('defineConjure + defineThrownWeapon (non-Armory weapon)', () => {
         expect(orbit?.effectData?.count).toBe(ORBIT_COUNT);
         expect(orbit?.duration).toBe(CONJURE_DURATION);
         step(engine, CONJURE_DURATION + FIXED_DT);
-        expect(player.heldConjuredWeapon?.defId).toBe(WEAPON_ID);
+        expect(player.heldConjuredWeapons.map((held) => held.defId)).toEqual([WEAPON_ID]);
+        // The throw is the secondary attack: it shows and spends the jab's uses.
+        expect(player.abilityRuntime[THROW_ID]?.currentUses).toBe(1);
         expect(player.abilities.indexOf(HELD_ID)).toBe(player.abilities.indexOf(CONJURE_ID) - 1);
         expect(player.abilities).not.toContain(THROW_ID);
         expect(player.abilityRuntime[CONJURE_ID]?.active).toBe(false);
@@ -168,7 +170,7 @@ describe('defineConjure + defineThrownWeapon (non-Armory weapon)', () => {
         expect(shot!.trailTaper).toBe(true);
 
         expect(dummy.maxHp - dummy.hp).toBe(DAMAGE);
-        expect(player.heldConjuredWeapon).toBeNull();
+        expect(player.heldConjuredWeapons).toEqual([]);
         expect(player.abilities).toContain(CONJURE_ID);
         expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(1);
         const dropped = engine.state.fieldObjects.droppedWeapons[0]!;

@@ -30,7 +30,7 @@ import {
 } from '../../testing/harness/buildTinyBattleEngine';
 import {
     ARMORY_NODE_CORE,
-    ARMORY_NODE_CREATE_MACE,
+    ARMORY_NODE_DEPLOY_TURRET,
     ARMORY_NODE_CREATE_SHIELD,
     ARMORY_TREE_ID,
     armoryTree,
@@ -49,6 +49,7 @@ import {
     ARMORY_PRIMARY_SHADE_COLOR,
     ARMORY_SECONDARY_COLOR,
     ARMORY_SHIELD_WEAPON_ID,
+    ARMORY_SWORD_WEAPON_ID,
     ARMORY_TURRET_DEF_ID,
     CHARGE_MACE_ABILITY_ID,
     CHARGE_MACE_MAX_USES,
@@ -133,8 +134,13 @@ import whirlSvg from './1007_Whirl/whirl.svg?raw';
 import swordProjectileUrl from './chargeSword.svg';
 import type { Unit } from '../../game/units/Unit';
 import { registerArmoryContent } from './register';
+import { createUnitFromSpawnConfig } from '../../game/units/index';
+import { initializeAbilityRuntimeForUnit } from '../../abilities/abilityUses';
+import { AlphaWolfChargeAbility } from '../dark_animals/0007_AlphaWolfCharge/0007Ability';
+import { releaseHeldConjuredWeapon } from '../../game/conjuredWeapons/runtime';
 
 const PLAYER = { x: 200, y: 200 };
+const ALPHA_WOLF_CHARGE_ID = '0007';
 const AIM_POINT = { x: PLAYER.x + 80, y: PLAYER.y };
 const AIM: ResolvedTarget = { type: 'pixel', position: AIM_POINT };
 
@@ -171,7 +177,7 @@ function countSpawnedProjectiles(engine: GameEngine, seconds: number, onTick?: (
     return spawned;
 }
 
-function armoryBattle(): { engine: GameEngine; playerId: string } {
+function armoryBattle(nodes: string[] = [ARMORY_NODE_CORE]): { engine: GameEngine; playerId: string } {
     const engine = buildTinyBattleEngine({
         gridW: 20,
         gridH: 20,
@@ -181,11 +187,26 @@ function armoryBattle(): { engine: GameEngine; playerId: string } {
         playerId: TINY_BATTLE_PLAYER_ID,
         world: PLAYER,
         equipment: [CORE_ITEM_IDS.BasicCore, swordItem.id],
-        researchTrees: { [ARMORY_TREE_ID]: [ARMORY_NODE_CORE] },
+        researchTrees: { [ARMORY_TREE_ID]: nodes },
     });
     engine.waitingForOrders = null;
     engine.isPaused = false;
     return { engine, playerId: TINY_BATTLE_PLAYER_ID };
+}
+
+/** Armory Core plus the Deploy Turret node. */
+function turretBattle(): { engine: GameEngine; playerId: string } {
+    return armoryBattle([ARMORY_NODE_CORE, ARMORY_NODE_DEPLOY_TURRET]);
+}
+
+/** True while `defId` is reloaded (held). */
+function holds(player: Unit, defId: string): boolean {
+    return player.heldConjuredWeapons.some((held) => held.defId === defId);
+}
+
+/** Put a weapon that started reloaded away with no token, so its Create card can be cast. */
+function outOfAmmo(engine: GameEngine, player: Unit, defId: string): void {
+    releaseHeldConjuredWeapon(player, engine, { defId, leaveToken: false });
 }
 
 function placeSelect() {
@@ -230,19 +251,42 @@ describe('Armory Core', () => {
         expect(ThrowSwordAbility.image).not.toBe(ImprovisedSwordAbility.image);
     });
 
-    it('grants Charge, Create Sword, Deploy Turret, and remembers the sword as the weapon', () => {
+    it('grants Charge, Create Sword and Create Mace, both reloaded, and remembers the sword as the weapon', () => {
         const { engine } = armoryBattle();
         const player = engine.units[0]!;
         expect(player.getResource('charge')?.current).toBe(CHARGE_MISSION_START);
+        expect(player.getResource('charge')?.max).toBe(CHARGE_MISSION_START);
         expect(player.abilities).toContain(CREATE_SWORD_ABILITY_ID);
-        expect(player.abilities).toContain(DEPLOY_TURRET_ABILITY_ID);
+        expect(player.abilities).toContain(CREATE_MACE_ABILITY_ID);
+        expect(player.abilities).not.toContain(DEPLOY_TURRET_ABILITY_ID);
         expect(player.weaponAbilityIds).toContain(swordItem.cardsToAdd[0]);
         expect(IMPROVISED_SWORD_DAMAGE).toBeGreaterThanOrEqual(SWING_SWORD_DAMAGE);
+        // Both weapons start reloaded: their basic attacks hold the Create cards' slots, at full uses.
+        expect(player.heldConjuredWeapons.map((held) => held.defId).sort()).toEqual(
+            [ARMORY_MACE_WEAPON_ID, ARMORY_SWORD_WEAPON_ID].sort(),
+        );
+        expect(player.abilities.indexOf(IMPROVISED_SWORD_ABILITY_ID)).toBe(player.abilities.indexOf(CREATE_SWORD_ABILITY_ID) - 1);
+        expect(player.abilities.indexOf(CHARGE_MACE_ABILITY_ID)).toBe(player.abilities.indexOf(CREATE_MACE_ABILITY_ID) - 1);
+        expect(player.abilityRuntime[CREATE_SWORD_ABILITY_ID]?.active).toBe(false);
+        expect(player.abilityRuntime[CREATE_MACE_ABILITY_ID]?.active).toBe(false);
+        expect(player.abilityRuntime[IMPROVISED_SWORD_ABILITY_ID]?.currentUses).toBe(IMPROVISED_SWORD_MAX_USES);
+        expect(player.abilityRuntime[CHARGE_MACE_ABILITY_ID]?.currentUses).toBe(CHARGE_MACE_MAX_USES);
+        expect(IMPROVISED_SWORD_MAX_USES).toBe(3);
+        expect(CHARGE_MACE_MAX_USES).toBe(3);
+    });
+
+    it('Deploy Turret is its own research node after the core', () => {
+        const node = armoryTree.nodes.find((entry) => entry.id === ARMORY_NODE_DEPLOY_TURRET);
+        expect(node?.effects).toEqual([{ type: 'addCard', cardId: DEPLOY_TURRET_ABILITY_ID }]);
+        expect(node?.prereqNodeIds).toEqual([ARMORY_NODE_CORE]);
+        const { engine } = turretBattle();
+        expect(engine.units[0]!.abilities).toContain(DEPLOY_TURRET_ABILITY_ID);
     });
 
     it('walks at a penalty while the swords are forming', () => {
         const { engine } = armoryBattle();
         const player = engine.units[0]!;
+        outOfAmmo(engine, player, ARMORY_SWORD_WEAPON_ID);
         executeUnitAbility(player, CreateSwordAbility, [], engine);
         expect(getUnitEffectiveSpeed(player, engine.gameTime)).toBeCloseTo(player.speed * CREATE_SWORD_MOVE_MULT);
         player.setMovement([{ col: 9, row: 5 }], undefined, engine.gameTick);
@@ -255,10 +299,13 @@ describe('Armory Core', () => {
         expect(traveled).toBeLessThan(fullSpeedDistance);
     });
 
-    it('replaces Create Sword with Charge Sword, which toggles to Throw Sword, and the weapon stays', () => {
+    it('reloads with Create Sword: Charge Sword toggles to Throw Sword, each slash drops a token, the last discards it', () => {
         const { engine } = armoryBattle();
         const player = engine.units[0]!;
         const weaponId = swordItem.cardsToAdd[0]!;
+        outOfAmmo(engine, player, ARMORY_SWORD_WEAPON_ID);
+        expect(player.abilities).not.toContain(IMPROVISED_SWORD_ABILITY_ID);
+        expect(player.abilityRuntime[CREATE_SWORD_ABILITY_ID]?.active).not.toBe(false);
         const defaultModes: string[] = [];
         engine.eventBus.on('ability_bar_changed', (event) => {
             if (event.defaultModeAbilityId) defaultModes.push(event.defaultModeAbilityId);
@@ -268,7 +315,9 @@ describe('Armory Core', () => {
         expect(defaultModes).toContain(IMPROVISED_SWORD_ABILITY_ID);
         expect(ImprovisedSwordAbility.abilityModes?.defaultMode).toBe(HELD_WEAPON_MODE_STRIKE);
         expect(ImprovisedSwordAbility.abilityModes?.modes[0]).toBe(HELD_WEAPON_MODE_STRIKE);
-        expect(player.heldConjuredWeapon).not.toBeNull();
+        expect(holds(player, ARMORY_SWORD_WEAPON_ID)).toBe(true);
+        // The mace stayed reloaded through the sword's conjure.
+        expect(holds(player, ARMORY_MACE_WEAPON_ID)).toBe(true);
         const createAt = player.abilities.indexOf(CREATE_SWORD_ABILITY_ID);
         expect(player.abilities.indexOf(IMPROVISED_SWORD_ABILITY_ID)).toBe(createAt - 1);
         expect(player.abilities).not.toContain(THROW_SWORD_ABILITY_ID);
@@ -276,32 +325,37 @@ describe('Armory Core', () => {
         expect(player.abilityRuntime[weaponId]?.active).not.toBe(false);
         expect(ImprovisedSwordAbility.abilityModes?.modeAbilityIds?.[HELD_WEAPON_MODE_SPECIAL]).toBe(THROW_SWORD_ABILITY_ID);
         expect(player.abilityRuntime[IMPROVISED_SWORD_ABILITY_ID]?.currentUses).toBe(IMPROVISED_SWORD_MAX_USES);
+        expect(player.abilityRuntime[THROW_SWORD_ABILITY_ID]?.currentUses).toBe(IMPROVISED_SWORD_MAX_USES);
 
-        executeUnitAbility(player, ImprovisedSwordAbility, [AIM], engine);
-        step(engine, IMPROVISED_SWORD_COOLDOWN_END + FIXED_DT);
-        // The first slash drops a token and keeps the sword in hand.
-        expect(player.heldConjuredWeapon).not.toBeNull();
-        expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(1);
+        // Every slash but the last drops a token and keeps the sword in hand.
+        for (let slash = 1; slash < IMPROVISED_SWORD_MAX_USES; slash++) {
+            engine.waitingForOrders = null;
+            executeUnitAbility(player, ImprovisedSwordAbility, [AIM], engine);
+            step(engine, IMPROVISED_SWORD_COOLDOWN_END + FIXED_DT);
+            expect(holds(player, ARMORY_SWORD_WEAPON_ID)).toBe(true);
+            expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(slash);
+            expect(player.abilityRuntime[THROW_SWORD_ABILITY_ID]?.currentUses).toBe(IMPROVISED_SWORD_MAX_USES - slash);
+        }
 
         engine.waitingForOrders = null;
         executeUnitAbility(player, ImprovisedSwordAbility, [AIM], engine);
         const ticksBeforeImpact = Math.floor(IMPROVISED_SWORD_IMPACT_TIME / FIXED_DT);
         stepTicks(engine, ticksBeforeImpact);
-        expect(player.heldConjuredWeapon).not.toBeNull();
-        expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(1);
+        expect(holds(player, ARMORY_SWORD_WEAPON_ID)).toBe(true);
+        expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(IMPROVISED_SWORD_MAX_USES - 1);
         stepTicks(engine, 2);
         // The last slash discards the sword: one more token, not two.
-        expect(player.heldConjuredWeapon).toBeNull();
+        expect(holds(player, ARMORY_SWORD_WEAPON_ID)).toBe(false);
         expect(player.abilities).not.toContain(IMPROVISED_SWORD_ABILITY_ID);
         expect(player.abilityRuntime[swordItem.cardsToAdd[0]!]?.active).not.toBe(false);
-        expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(2);
+        expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(IMPROVISED_SWORD_MAX_USES);
         const tosses = engine.state.effectManager.effects.filter(
             (effect) => effect.effectType === WEAPON_DISCARD_ARC_EFFECT_TYPE,
         );
         const toss = tosses[tosses.length - 1];
         expect(toss?.pauseBehaviour).toBe('continue');
         expect(toss?.active).toBe(true);
-        const dropped = engine.state.fieldObjects.droppedWeapons[1]!;
+        const dropped = engine.state.fieldObjects.droppedWeapons[IMPROVISED_SWORD_MAX_USES - 1]!;
         const travel = Math.hypot(dropped.x - player.x, dropped.y - player.y);
         expect(travel).toBeCloseTo(DROPPED_WEAPON_ARC_DISTANCE, 0);
 
@@ -312,22 +366,23 @@ describe('Armory Core', () => {
         const saved = engine.toJSON();
         const restored = GameEngine.fromJSON(saved, TINY_BATTLE_PLAYER_ID, engine.terrainManager);
         expect(restored.state.fieldObjects.droppedWeapons.map((weapon) => weapon.id)).toEqual(keptIds);
-        expect(restored.state.fieldObjects.droppedWeapons[1]?.facing).toBe(dropped.facing);
+        expect(restored.state.fieldObjects.droppedWeapons[IMPROVISED_SWORD_MAX_USES - 1]?.facing).toBe(dropped.facing);
+        const restoredPlayer = restored.getLocalPlayerUnit()!;
+        expect(restoredPlayer.heldConjuredWeapons.map((held) => held.defId)).toEqual([ARMORY_MACE_WEAPON_ID]);
+        restored.destroy();
     });
 
-    it('leaves a token where the thrown sword stops, and not while it is still in the air', () => {
+    it('Throw Sword spends one of Charge Sword\'s uses, leaves no token, and the sword stays', () => {
         const { engine } = armoryBattle();
         const player = engine.units[0]!;
-        executeUnitAbility(player, CreateSwordAbility, [], engine);
-        step(engine, CREATE_SWORD_CAST_DURATION + FIXED_DT);
-        engine.waitingForOrders = null;
         executeUnitAbility(player, ThrowSwordAbility, [AIM], engine);
-        let droppedWhileFlying: number | null = null;
+        // The secondary attack spends from the basic attack's pool, so both show the same pips.
+        expect(player.abilityRuntime[IMPROVISED_SWORD_ABILITY_ID]?.currentUses).toBe(IMPROVISED_SWORD_MAX_USES - 1);
+        expect(player.abilityRuntime[THROW_SWORD_ABILITY_ID]?.currentUses).toBe(IMPROVISED_SWORD_MAX_USES - 1);
         let threwSwordSprite = false;
-        const spawned = countSpawnedProjectiles(engine, THROW_SWORD_COOLDOWN_END + FIXED_DT, () => {
+        const spawned = countSpawnedProjectiles(engine, THROW_SWORD_COOLDOWN_END + 0.6, () => {
             for (const projectile of engine.projectiles) {
                 if (projectile.sourceAbilityId !== THROW_SWORD_ABILITY_ID) continue;
-                if (droppedWhileFlying == null) droppedWhileFlying = engine.state.fieldObjects.droppedWeapons.length;
                 const frames = projectile.spriteConfig?.sprite;
                 threwSwordSprite = projectile.projectileType === 'sprite_projectile'
                     && frames != null
@@ -336,30 +391,27 @@ describe('Armory Core', () => {
             }
         });
         expect(spawned).toBe(1);
-        expect(droppedWhileFlying).toBe(0);
         expect(threwSwordSprite).toBe(true);
-        expect(player.heldConjuredWeapon).toBeNull();
-        expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(1);
-        const dropped = engine.state.fieldObjects.droppedWeapons[0]!;
-        expect(dropped.x).toBeGreaterThan(player.x + THROW_RANGE);
-        expect(player.abilities).toContain(CREATE_SWORD_ABILITY_ID);
-        expect(player.abilityRuntime[CREATE_SWORD_ABILITY_ID]?.active).not.toBe(false);
+        expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(0);
+        expect(holds(player, ARMORY_SWORD_WEAPON_ID)).toBe(true);
+        expect(player.abilities).toContain(IMPROVISED_SWORD_ABILITY_ID);
+        expect(player.abilityRuntime[CREATE_SWORD_ABILITY_ID]?.active).toBe(false);
     });
 
-    it('leaves a token when the thrown sword hits', () => {
+    it('throwing the last use puts the sword away with no token, even when it hits', () => {
         const { engine } = armoryBattle();
         const player = engine.units[0]!;
-        placeTargetDummy(engine, AIM_POINT);
-        executeUnitAbility(player, CreateSwordAbility, [], engine);
-        step(engine, CREATE_SWORD_CAST_DURATION + FIXED_DT);
-        engine.waitingForOrders = null;
+        const dummy = placeTargetDummy(engine, AIM_POINT);
+        player.abilityRuntime[IMPROVISED_SWORD_ABILITY_ID]!.currentUses = 1;
         executeUnitAbility(player, ThrowSwordAbility, [AIM], engine);
-        step(engine, THROW_SWORD_COOLDOWN_END + FIXED_DT);
-        expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(1);
-        const dropped = engine.state.fieldObjects.droppedWeapons[0]!;
-        expect(dropped.x).toBeGreaterThan(player.x);
-        expect(dropped.x).toBeLessThan(player.x + THROW_RANGE);
-        expect(player.heldConjuredWeapon).toBeNull();
+        step(engine, THROW_SWORD_COOLDOWN_END + 0.6);
+        expect(dummy.maxHp - dummy.hp).toBe(THROW_SWORD_DAMAGE);
+        expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(0);
+        expect(holds(player, ARMORY_SWORD_WEAPON_ID)).toBe(false);
+        expect(player.abilities).not.toContain(IMPROVISED_SWORD_ABILITY_ID);
+        expect(player.abilityRuntime[CREATE_SWORD_ABILITY_ID]?.active).not.toBe(false);
+        // The mace is a separate weapon and stays reloaded.
+        expect(holds(player, ARMORY_MACE_WEAPON_ID)).toBe(true);
     });
 
     it('keeps the place ring up and rejects ground outside it or on a blocked tile', () => {
@@ -666,7 +718,7 @@ function maceBattle(): { engine: GameEngine } {
         playerId: TINY_BATTLE_PLAYER_ID,
         world: PLAYER,
         equipment: [CORE_ITEM_IDS.BasicCore, swordItem.id],
-        researchTrees: { [ARMORY_TREE_ID]: [ARMORY_NODE_CORE, ARMORY_NODE_CREATE_MACE] },
+        researchTrees: { [ARMORY_TREE_ID]: [ARMORY_NODE_CORE] },
     });
     engine.waitingForOrders = null;
     engine.isPaused = false;
@@ -674,7 +726,7 @@ function maceBattle(): { engine: GameEngine } {
 }
 
 describe('Create Mace', () => {
-    it('uses the quench mace and is granted by its own research node', () => {
+    it('uses the quench mace and is granted by Armory Core', () => {
         expect(CreateMaceAbility_1005.image).toBe(ChargeMaceAbility_1006.image);
         expect(WhirlAbility_1007.image).toBe(whirlSvg);
         expect(WhirlAbility_1007.image).toContain(ARMORY_PRIMARY_COLOR);
@@ -685,18 +737,20 @@ describe('Create Mace', () => {
         expect(CreateMaceAbility_1005.name).toBe('Create Mace');
         expect(ChargeMaceAbility_1006.name).toBe('Charge Mace');
         expect(WhirlAbility_1007.name).toBe('Whirl');
-        const node = armoryTree.nodes.find((entry) => entry.id === ARMORY_NODE_CREATE_MACE);
-        expect(node?.effects).toEqual([{ type: 'addCard', cardId: CREATE_MACE_ABILITY_ID }]);
-        expect(node?.prereqNodeIds).toEqual([ARMORY_NODE_CORE]);
+        const core = armoryTree.nodes.find((entry) => entry.id === ARMORY_NODE_CORE);
+        expect(core?.effects).toContainEqual({ type: 'addCard', cardId: CREATE_SWORD_ABILITY_ID });
+        expect(core?.effects).toContainEqual({ type: 'addCard', cardId: CREATE_MACE_ABILITY_ID });
+        expect(core?.effects).not.toContainEqual({ type: 'addCard', cardId: DEPLOY_TURRET_ABILITY_ID });
 
         const { engine } = maceBattle();
         const player = engine.units[0]!;
         expect(player.abilities).toContain(CREATE_MACE_ABILITY_ID);
     });
 
-    it('swings like a mace, then Whirl stuns adjacent enemies and drops the weapon', () => {
+    it('swings like a mace, then Whirl stuns adjacent enemies, spends a use and drops nothing', () => {
         const { engine } = maceBattle();
         const player = engine.units[0]!;
+        outOfAmmo(engine, player, ARMORY_MACE_WEAPON_ID);
         const chargeBefore = player.getResource('charge')?.current ?? 0;
         executeUnitAbility(player, CreateMaceAbility_1005, [], engine);
         const orbit = engine.state.effectManager.effects.find(
@@ -705,7 +759,7 @@ describe('Create Mace', () => {
         expect(orbit).toBeDefined();
         expect(player.getResource('charge')?.current).toBe(chargeBefore - ARMORY_CREATE_CHARGE_COST);
         step(engine, CREATE_SWORD_CAST_DURATION + FIXED_DT);
-        expect(player.heldConjuredWeapon?.defId).toBe(ARMORY_MACE_WEAPON_ID);
+        expect(holds(player, ARMORY_MACE_WEAPON_ID)).toBe(true);
         const createAt = player.abilities.indexOf(CREATE_MACE_ABILITY_ID);
         expect(player.abilities.indexOf(CHARGE_MACE_ABILITY_ID)).toBe(createAt - 1);
         expect(player.abilities).not.toContain(WHIRL_ABILITY_ID);
@@ -728,7 +782,9 @@ describe('Create Mace', () => {
         executeUnitAbility(player, ChargeMaceAbility_1006, [{ type: 'pixel', position: { x: swingDummy.x, y: swingDummy.y } }], engine);
         step(engine, CHARGE_MACE_IMPACT_TIME + FIXED_DT);
         expect(swingDummy.hp).toBeLessThan(swingHp);
-        expect(player.heldConjuredWeapon).not.toBeNull();
+        expect(holds(player, ARMORY_MACE_WEAPON_ID)).toBe(true);
+        // The swing (a basic attack) dropped a token.
+        expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(1);
 
         const whirlHit = WhirlAbility_1007.abilityTimings.find((entry) => isAbilityTimingInterval(entry) && entry.id === 'hit');
         const whirlDef = whirlHit && isAbilityTimingInterval(whirlHit) ? whirlHit.targetDef : undefined;
@@ -780,10 +836,33 @@ describe('Create Mace', () => {
         for (const unit of struck) expect(unit.hasBuff('stunned')).toBe(true);
         expect(hole.hp).toBe(hole.maxHp);
         expect(far.hp).toBe(far.maxHp);
-        expect(player.heldConjuredWeapon).toBeNull();
-        expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(1);
-        expect(engine.state.fieldObjects.droppedWeapons[0]?.kind).toBe(DROPPED_WEAPON_KIND_MACE);
+        // Whirl is the secondary attack: it spent the second of Charge Mace's three uses and dropped no token.
+        expect(holds(player, ARMORY_MACE_WEAPON_ID)).toBe(true);
+        expect(player.abilityRuntime[CHARGE_MACE_ABILITY_ID]?.currentUses).toBe(CHARGE_MACE_MAX_USES - 2);
+        expect(player.abilityRuntime[WHIRL_ABILITY_ID]?.currentUses).toBe(CHARGE_MACE_MAX_USES - 2);
+        expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(0);
+        expect(player.abilityRuntime[CREATE_MACE_ABILITY_ID]?.active).toBe(false);
+    });
+
+    it('Whirl on the last use puts the mace away without a token', () => {
+        const { engine } = maceBattle();
+        const player = engine.units[0]!;
+        player.abilityRuntime[CHARGE_MACE_ABILITY_ID]!.currentUses = 1;
+        executeUnitAbility(player, WhirlAbility_1007, [{ type: 'pixel', position: { x: player.x, y: player.y } }], engine);
+        step(engine, MACE_WHIRL_SWEEP_END + FIXED_DT * 2);
+        expect(holds(player, ARMORY_MACE_WEAPON_ID)).toBe(false);
+        expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(0);
+        expect(player.abilities).toContain(CREATE_MACE_ABILITY_ID);
+        expect(player.abilities).not.toContain(CHARGE_MACE_ABILITY_ID);
         expect(player.abilityRuntime[CREATE_MACE_ABILITY_ID]?.active).not.toBe(false);
+    });
+
+    it('Whirl cannot be used once Charge Mace is out of uses', () => {
+        const { engine } = maceBattle();
+        const player = engine.units[0]!;
+        player.abilityRuntime[CHARGE_MACE_ABILITY_ID]!.currentUses = 0;
+        expect(player.canUseAbility(WhirlAbility_1007)).toBe(false);
+        expect(player.canUseAbility(ChargeMaceAbility_1006)).toBe(false);
     });
 });
 
@@ -913,7 +992,7 @@ describe('Create Shield', () => {
         advanceToShieldInterrupt(engine);
         expect(player.hp).toBe(hp);
         expect(charge(player)).toBe(chargeBefore - ARMORY_CREATE_CHARGE_COST + SHIELD_BLOCK_CHARGE_GRANT);
-        expect(player.heldConjuredWeapon?.defId).toBe(ARMORY_SHIELD_WEAPON_ID);
+        expect(holds(player, ARMORY_SHIELD_WEAPON_ID)).toBe(true);
         expect(player.abilityRuntime[CREATE_SHIELD_ABILITY_ID]?.active).toBe(false);
         expect(player.activeAbilities.some((active) => active.conditionalCancelPaused)).toBe(true);
 
@@ -932,10 +1011,10 @@ describe('Create Shield', () => {
         const stillBlocking = 0.5;
         step(engine, stillBlocking);
         expect(player.hp).toBe(hp);
-        expect(player.heldConjuredWeapon?.defId).toBe(ARMORY_SHIELD_WEAPON_ID);
+        expect(holds(player, ARMORY_SHIELD_WEAPON_ID)).toBe(true);
 
         step(engine, CREATE_SHIELD_CAST_DURATION - CREATE_SHIELD_INTERRUPT_AT - stillBlocking + FIXED_DT);
-        expect(player.heldConjuredWeapon?.defId).toBe(ARMORY_SHIELD_WEAPON_ID);
+        expect(holds(player, ARMORY_SHIELD_WEAPON_ID)).toBe(true);
         const createAt = player.abilities.indexOf(CREATE_SHIELD_ABILITY_ID);
         expect(player.abilities.indexOf(THROW_SHIELD_ABILITY_ID)).toBe(createAt - 1);
         expect(player.abilities).not.toContain(RELEASE_CHARGE_ABILITY_ID);
@@ -948,6 +1027,46 @@ describe('Create Shield', () => {
         expect(ThrowShieldAbility_1010.abilityModes?.modeAbilityIds?.[HELD_WEAPON_MODE_SPECIAL]).toBe(RELEASE_CHARGE_ABILITY_ID);
         expect(player.abilityRuntime[RELEASE_CHARGE_ABILITY_ID]?.currentUses).toBe(1);
         expect(player.abilityRuntime[THROW_SHIELD_ABILITY_ID]?.currentUses).toBe(1);
+    });
+
+    it('a wolf charge that hits the block goes into its cooldown instead of charging again', () => {
+        const { engine } = shieldBattle();
+        const player = engine.units[0]!;
+        const wolf = createUnitFromSpawnConfig({
+            id: 'shield_wolf',
+            characterId: 'alpha_wolf',
+            name: 'Wolf',
+            x: PLAYER.x + 90,
+            y: PLAYER.y,
+            teamId: 'enemy',
+            ownerId: 'ai',
+            abilities: [ALPHA_WOLF_CHARGE_ID],
+        }, engine.eventBus);
+        initializeAbilityRuntimeForUnit(wolf);
+        engine.addUnit(wolf, 'initialGameSpawn');
+        executeUnitAbility(player, CreateShieldAbility_1008, [{ type: 'pixel', position: { x: wolf.x, y: wolf.y } }], engine);
+        executeUnitAbility(wolf, AlphaWolfChargeAbility, [{ type: 'pixel', position: PLAYER }], engine);
+        const hp = player.hp;
+        let blockedAt: number | null = null;
+        let usesBeforeBlock: number | undefined;
+        let castStart = wolf.activeAbilities[0]?.startTime;
+        let recast = false;
+        step(engine, CREATE_SHIELD_INTERRUPT_AT - FIXED_DT * 4, () => {
+            const active = wolf.activeAbilities.find((entry) => entry.abilityId === ALPHA_WOLF_CHARGE_ID);
+            if (blockedAt == null && active && active.startTime !== castStart) blockedAt = engine.gameTime;
+            if (blockedAt == null) usesBeforeBlock = wolf.abilityRuntime[ALPHA_WOLF_CHARGE_ID]?.currentUses;
+            if (blockedAt != null && active && active.startTime !== castStart && engine.gameTime > blockedAt + FIXED_DT) {
+                recast = recast || active.startTime > blockedAt - FIXED_DT;
+            }
+            castStart = active?.startTime ?? castStart;
+        });
+        expect(player.hp).toBe(hp);
+        expect(blockedAt).not.toBeNull();
+        // No refund, and the wolf is still spending the blocked charge's cooldown.
+        expect(wolf.abilityRuntime[ALPHA_WOLF_CHARGE_ID]?.currentUses).toBe(usesBeforeBlock);
+        expect(recast).toBe(false);
+        const active = wolf.activeAbilities.find((entry) => entry.abilityId === ALPHA_WOLF_CHARGE_ID);
+        expect(active).toBeDefined();
     });
 
     it('ends the block when another ability is used at the interrupt, and keeps the buckler', () => {
@@ -964,7 +1083,7 @@ describe('Create Shield', () => {
             endTurn: true,
         });
         expect(player.activeAbilities.some((active) => active.abilityId === CREATE_SHIELD_ABILITY_ID)).toBe(false);
-        expect(player.heldConjuredWeapon?.defId).toBe(ARMORY_SHIELD_WEAPON_ID);
+        expect(holds(player, ARMORY_SHIELD_WEAPON_ID)).toBe(true);
         expect(player.abilityRuntime[CREATE_SHIELD_ABILITY_ID]?.active).toBe(false);
         expect(charge(player)).toBe(chargeBefore - ARMORY_CREATE_CHARGE_COST);
     });
@@ -975,7 +1094,7 @@ describe('Create Shield', () => {
         const chargeBefore = charge(player);
         conjureShield(engine);
         expect(charge(player)).toBe(chargeBefore - ARMORY_CREATE_CHARGE_COST);
-        expect(player.heldConjuredWeapon?.defId).toBe(ARMORY_SHIELD_WEAPON_ID);
+        expect(holds(player, ARMORY_SHIELD_WEAPON_ID)).toBe(true);
     });
 
     it('Release Charge spends Charge, stuns the cone, and puts the buckler away without a token', () => {
@@ -990,7 +1109,7 @@ describe('Create Shield', () => {
         expect(target.hp).toBeLessThan(target.maxHp);
         expect(target.hasBuff('stunned')).toBe(true);
         step(engine, CONE_OF_LIGHT_COOLDOWN_END - CONE_OF_LIGHT_ACTIVE_END + FIXED_DT);
-        expect(player.heldConjuredWeapon).toBeNull();
+        expect(holds(player, ARMORY_SHIELD_WEAPON_ID)).toBe(false);
         expect(player.abilities).not.toContain(RELEASE_CHARGE_ABILITY_ID);
         expect(player.abilities).not.toContain(THROW_SHIELD_ABILITY_ID);
         expect(player.abilityRuntime[swordItem.cardsToAdd[0]!]?.active).not.toBe(false);
@@ -1030,7 +1149,7 @@ describe('Create Shield', () => {
         expect(first.maxHp - first.hp).toBe(THROW_SHIELD_DAMAGE);
         expect(second.maxHp - second.hp).toBe(THROW_SHIELD_DAMAGE);
         expect(bystander.hp).toBe(bystander.maxHp);
-        expect(player.heldConjuredWeapon).toBeNull();
+        expect(holds(player, ARMORY_SHIELD_WEAPON_ID)).toBe(false);
         expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(1);
         const dropped = engine.state.fieldObjects.droppedWeapons[0]!;
         expect(dropped.kind).toBe(DROPPED_WEAPON_KIND_SHIELD);
@@ -1112,8 +1231,6 @@ describe('Echo', () => {
     it('Throw Sword also throws from each of your dropped swords, each aimed at the cursor, and destroys them', () => {
         const { engine } = armoryBattle();
         const player = engine.units[0]!;
-        executeUnitAbility(player, CreateSwordAbility, [], engine);
-        step(engine, CREATE_SWORD_CAST_DURATION + FIXED_DT);
         const token = { x: PLAYER.x, y: PLAYER.y + CELL_SIZE * 3 };
         const echoId = placeToken(engine, player, DROPPED_WEAPON_KIND_SWORD, token);
         const allyId = placeToken(engine, player, DROPPED_WEAPON_KIND_SWORD, { x: PLAYER.x, y: PLAYER.y - CELL_SIZE * 3 }, 'ally');
@@ -1150,17 +1267,16 @@ describe('Echo', () => {
         expect(tokenIds(engine)).toContain(allyId);
         step(engine, 3);
         expect(target.maxHp - target.hp).toBe(THROW_SWORD_DAMAGE);
+        // The echoed sword is destroyed and the throw, a secondary attack, leaves none of its own.
         const swords = engine.state.fieldObjects.droppedWeapons.filter(
             (weapon) => weapon.ownerUnitId === player.id && weapon.kind === DROPPED_WEAPON_KIND_SWORD,
         );
-        expect(swords).toHaveLength(1);
+        expect(swords).toHaveLength(0);
     });
 
     it('Whirl also whirls around each of your dropped maces, then destroys them', () => {
         const { engine } = maceBattle();
         const player = engine.units[0]!;
-        executeUnitAbility(player, CreateMaceAbility_1005, [], engine);
-        step(engine, CREATE_SWORD_CAST_DURATION + FIXED_DT);
         const token = { x: PLAYER.x, y: PLAYER.y + CELL_SIZE * 5 };
         const echoId = placeToken(engine, player, DROPPED_WEAPON_KIND_MACE, token);
         const near = placeTargetDummy(engine, { x: token.x + MACE_WHIRL_OUTER_RADIUS - 10, y: token.y }, 'whirl_echo_near');
@@ -1177,8 +1293,8 @@ describe('Echo', () => {
         expect(near.hasBuff('stunned')).toBe(true);
         expect(far.hp).toBe(far.maxHp);
         expect(tokenIds(engine)).not.toContain(echoId);
-        // The mace this whirl drops is new, and stays.
-        expect(engine.state.fieldObjects.droppedWeapons.filter((weapon) => weapon.kind === DROPPED_WEAPON_KIND_MACE)).toHaveLength(1);
+        // Whirl drops no mace of its own.
+        expect(engine.state.fieldObjects.droppedWeapons.filter((weapon) => weapon.kind === DROPPED_WEAPON_KIND_MACE)).toHaveLength(0);
     });
 
     it('Release Charge bursts in a smaller circle around each of your dropped bucklers, then destroys them', () => {
@@ -1207,8 +1323,6 @@ describe('Whirl sweep', () => {
     it('turns around the caster, striking each side as the arc reaches it, in fading segments', () => {
         const { engine } = maceBattle();
         const player = engine.units[0]!;
-        executeUnitAbility(player, CreateMaceAbility_1005, [], engine);
-        step(engine, CREATE_SWORD_CAST_DURATION + FIXED_DT);
         const reach = (player.radius + MACE_WHIRL_INNER_CLEARANCE + MACE_WHIRL_OUTER_RADIUS) / 2;
         // The sweep starts at screen right and turns clockwise (down first, on screen).
         const first = placeTargetDummy(engine, { x: player.x + reach, y: player.y + 4 }, 'sweep_first');

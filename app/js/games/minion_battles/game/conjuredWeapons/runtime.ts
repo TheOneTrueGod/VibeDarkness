@@ -1,23 +1,58 @@
 /**
- * Equip and release a conjured weapon. The conjure card's slot becomes the held strike.
- * That card's mode toggle casts the release ability, which never takes a slot of its own.
- * The conjure card stays on the bar, inactive, so it still recovers while the weapon is held.
+ * Equip and release conjured weapons. A unit holds at most one of each weapon def, and each is
+ * independent: equipping the mace leaves a held sword alone.
+ *
+ * Reloaded (held): the conjure card's slot becomes the basic attack (the held strike). That card's
+ * mode toggle casts the secondary attack (the release), which never takes a slot of its own and spends
+ * the basic attack's uses. The conjure card stays on the bar, inactive, so it still recovers.
+ * Out of ammo: the weapon is not held and the conjure card shows again.
+ *
+ * Tokens: only basic attacks drop one (`landHeldWeaponStrike`, or the last use ending the weapon).
+ * A secondary attack that spends the last use puts the weapon away with no token.
  * Equipped weapon abilities stay where they are.
  */
 import type { Unit } from '../units/Unit';
 import type { EventBus } from '../EventBus';
-import { ensureAbilityRuntimeState } from '../../abilities/abilityUses';
+import { ensureAbilityRuntimeState, syncNestedCardAbilityState } from '../../abilities/abilityUses';
 import type { FieldObjectHost, FieldObjectManager } from '../fieldObjects/FieldObjectManager';
-import { getConjuredWeaponDef, type ConjuredWeaponDef } from './registry';
+import {
+    getConjuredWeaponDef,
+    getConjuredWeaponDefByConjureAbility,
+    getConjuredWeaponDefByWeaponAbility,
+    type ConjuredWeaponDef,
+    type HeldConjuredWeaponState,
+} from './registry';
 
 export interface ConjureHost extends FieldObjectHost {
     eventBus: EventBus;
     state?: { fieldObjects?: FieldObjectManager };
 }
 
-export function equipConjuredWeapon(unit: Unit, def: ConjuredWeaponDef, engine: ConjureHost): void {
-    if (unit.heldConjuredWeapon) {
-        releaseHeldConjuredWeapon(unit, engine, { leaveToken: true });
+/** The held state of weapon `defId`, or undefined when it is out of ammo. */
+export function getHeldConjuredWeapon(unit: Unit, defId: string): HeldConjuredWeaponState | undefined {
+    return unit.heldConjuredWeapons.find((held) => held.defId === defId);
+}
+
+/** True while weapon `defId` is reloaded (held). */
+export function isConjuredWeaponHeld(unit: Unit, defId: string): boolean {
+    return getHeldConjuredWeapon(unit, defId) !== undefined;
+}
+
+/** Uses left on a held weapon's basic attack (shared with its secondary attack). 0 when not held. */
+export function heldWeaponUsesLeft(unit: Unit, def: ConjuredWeaponDef): number {
+    if (!isConjuredWeaponHeld(unit, def.id)) return 0;
+    return unit.abilityRuntime[def.heldAbilityId]?.currentUses ?? 0;
+}
+
+/**
+ * Reload `def`: its basic attack takes the conjure card's slot with `def.heldUses` uses. `engine` is
+ * optional so a battle can start reloaded before the unit is in the engine; without it the bar is
+ * not told (nothing is drawn yet) and no token can drop.
+ */
+export function equipConjuredWeapon(unit: Unit, def: ConjuredWeaponDef, engine?: ConjureHost): void {
+    if (isConjuredWeaponHeld(unit, def.id)) {
+        if (engine) releaseHeldConjuredWeapon(unit, engine, { defId: def.id, leaveToken: true });
+        else unit.heldConjuredWeapons = unit.heldConjuredWeapons.filter((held) => held.defId !== def.id);
     }
     // The held strike takes the conjure card's slot. The release is that card's other mode.
     const conjureIndex = unit.abilities.indexOf(def.conjureAbilityId);
@@ -31,28 +66,36 @@ export function equipConjuredWeapon(unit: Unit, def: ConjuredWeaponDef, engine: 
         heldRuntime.maxUses = def.heldUses;
         heldRuntime.currentUses = def.heldUses;
     }
-
     setAbilityActive(unit, def.releaseAbilityId, true);
-    const releaseRuntime = unit.abilityRuntime[def.releaseAbilityId];
-    if (releaseRuntime) {
-        releaseRuntime.maxUses = 1;
-        releaseRuntime.currentUses = 1;
-    }
     setAbilityActive(unit, def.conjureAbilityId, false);
+    syncNestedCardAbilityState(unit);
 
-    unit.heldConjuredWeapon = { defId: def.id, stowedAbilityIds: [] };
-    notifyBar(unit, engine, def.heldAbilityId);
+    unit.heldConjuredWeapons = [...unit.heldConjuredWeapons, { defId: def.id, stowedAbilityIds: [] }];
+    if (engine) notifyBar(unit, engine, def.heldAbilityId);
 }
 
+/**
+ * Reload every weapon with `startsReloaded` whose conjure card the unit has. Call once the unit's
+ * ability runtime is set up, at battle start.
+ */
+export function equipStartingConjuredWeapons(unit: Unit, engine?: ConjureHost): void {
+    for (const abilityId of [...unit.abilities]) {
+        const def = getConjuredWeaponDefByConjureAbility(abilityId);
+        if (!def?.startsReloaded || isConjuredWeaponHeld(unit, def.id)) continue;
+        equipConjuredWeapon(unit, def, engine);
+    }
+}
+
+/** Put weapon `defId` away ("out of ammo"), leaving a token at the caster when `leaveToken`. */
 export function releaseHeldConjuredWeapon(
     unit: Unit,
     engine: ConjureHost,
-    opts: { leaveToken: boolean },
+    opts: { defId: string; leaveToken: boolean },
 ): void {
-    const held = unit.heldConjuredWeapon;
+    const held = getHeldConjuredWeapon(unit, opts.defId);
     if (!held) return;
     const def = getConjuredWeaponDef(held.defId);
-    unit.heldConjuredWeapon = null;
+    unit.heldConjuredWeapons = unit.heldConjuredWeapons.filter((entry) => entry !== held);
     if (def) {
         unit.abilities = unit.abilities.filter(
             (id) => id !== def.heldAbilityId && id !== def.releaseAbilityId,
@@ -69,17 +112,25 @@ export function releaseHeldConjuredWeapon(
 }
 
 /**
- * Call on a held ability's impact frame (its use is already spent). The last use discards the
+ * Put weapon `defId` away with no token once its basic attack has no uses left. A secondary attack
+ * calls this when it spends the weapon (Throw Sword at the throw, Whirl as it starts).
+ */
+export function releaseConjuredWeaponIfSpent(unit: Unit, engine: ConjureHost, defId: string): void {
+    const def = getConjuredWeaponDef(defId);
+    if (!def || !isConjuredWeaponHeld(unit, defId)) return;
+    if (heldWeaponUsesLeft(unit, def) > 0) return;
+    releaseHeldConjuredWeapon(unit, engine, { defId, leaveToken: false });
+}
+
+/**
+ * Call on a basic attack's impact frame (its use is already spent). The last use discards the
  * weapon with a token; an earlier use drops a token only when the def has `dropTokenEachHeldUse`.
  */
 export function landHeldWeaponStrike(unit: Unit, engine: ConjureHost, abilityId: string): void {
-    const held = unit.heldConjuredWeapon;
-    if (!held) return;
-    const def = getConjuredWeaponDef(held.defId);
-    if (!def || def.heldAbilityId !== abilityId) return;
-    const uses = unit.abilityRuntime[abilityId]?.currentUses ?? 0;
-    if (uses <= 0) {
-        releaseHeldConjuredWeapon(unit, engine, { leaveToken: true });
+    const def = getConjuredWeaponDefByWeaponAbility(abilityId);
+    if (!def || def.heldAbilityId !== abilityId || !isConjuredWeaponHeld(unit, def.id)) return;
+    if (heldWeaponUsesLeft(unit, def) <= 0) {
+        releaseHeldConjuredWeapon(unit, engine, { defId: def.id, leaveToken: true });
     } else if (def.dropTokenEachHeldUse) {
         dropWeaponToken(unit, engine, def);
     }
@@ -96,22 +147,17 @@ function dropWeaponToken(unit: Unit, engine: ConjureHost, def: ConjuredWeaponDef
     });
 }
 
-/** Safety net: discard a held weapon that ended with no uses left and was not already dropped on impact. */
+/**
+ * Safety net when a weapon attack's cast ends: a weapon with no uses left goes out of ammo. After a
+ * secondary attack it leaves no token; after a basic attack it leaves one unless the def says not to
+ * (`leaveTokenWhenHeldUsesEnd`, for a throw whose projectile is the token).
+ */
 export function onConjuredWeaponCastEnded(unit: Unit, abilityId: string, engine: ConjureHost): void {
-    const held = unit.heldConjuredWeapon;
-    if (!held) return;
-    const def = getConjuredWeaponDef(held.defId);
-    if (!def) return;
-    // The other mode (Burst, and any release that did not already drop the weapon) spends it
-    // here and leaves no token. A throw drops its own token when the projectile stops.
-    if (def.releaseAbilityId === abilityId) {
-        releaseHeldConjuredWeapon(unit, engine, { leaveToken: false });
-        return;
-    }
-    if (def.heldAbilityId !== abilityId) return;
-    const uses = unit.abilityRuntime[abilityId]?.currentUses ?? 0;
-    if (uses > 0) return;
-    releaseHeldConjuredWeapon(unit, engine, { leaveToken: def.leaveTokenWhenHeldUsesEnd !== false });
+    const def = getConjuredWeaponDefByWeaponAbility(abilityId);
+    if (!def || !isConjuredWeaponHeld(unit, def.id)) return;
+    if (heldWeaponUsesLeft(unit, def) > 0) return;
+    const leaveToken = def.heldAbilityId === abilityId && def.leaveTokenWhenHeldUsesEnd !== false;
+    releaseHeldConjuredWeapon(unit, engine, { defId: def.id, leaveToken });
 }
 
 function setAbilityActive(unit: Unit, abilityId: string, active: boolean): void {

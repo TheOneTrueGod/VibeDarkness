@@ -5,7 +5,7 @@ import { SWIFT_KEYWORD_TOOLTIP_LINE, WINDUP_MOVEMENT_MULTIPLIERS } from '../../.
 import { getAbilityTooltipLines } from '../../../abilities/abilityTooltipLines';
 import { canAttackBeBlocked } from '../../../abilities/blockingHelpers';
 import { SpellCircleBehaviour } from '../../../abilities/CastBehaviours/SpellCircleBehaviour';
-import { WIND_CUT_EFFECT_TYPE, WIND_CUT_PRESETS, windCutColors, windCutOuterRadius, type WindCutSpec } from '../../../game/effects/windCut';
+import { WIND_CUT_EFFECT_TYPE, WIND_CUT_PRESETS, windCutOuterRadius, type WindCutSpec } from '../../../game/effects/windCut';
 import { Projectile } from '../../../game/projectiles/Projectile';
 import type { TeamId } from '../../../game/teams';
 import { FIXED_DT } from '../../../game/gameConstants';
@@ -272,12 +272,7 @@ describe('GaleSpinAbility_1704 in a battle', () => {
     it('wipes enemy projectiles inside the slash, from the caster out to its outside edge', () => {
         const { engine, player } = buildSpinEngine();
         const reach = player.radius + GALE_SPIN_REACH_PX;
-        const outer = windCutOuterRadius({
-            ...WIND_CUT_PRESETS.cycloneSpin(reach, GALE_SPIN_TURNS),
-            durationSec: GALE_SPIN_SPIN_SEC,
-            facing: 0,
-            colors: windCutColors(),
-        });
+        const outer = windCutOuterRadius(WIND_CUT_PRESETS.cycloneSpin(reach, GALE_SPIN_TURNS));
         const shot = (angle: number, dist: number, team: TeamId) => {
             const p = new Projectile({
                 x: player.x + Math.cos(angle) * dist,

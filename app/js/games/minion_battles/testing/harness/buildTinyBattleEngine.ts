@@ -1,4 +1,5 @@
-﻿import { TerrainType, type TerrainAccessId } from '../../terrain/TerrainType';
+﻿import { equipStartingConjuredWeapons } from '../../game/conjuredWeapons/runtime';
+import { TerrainType, type TerrainAccessId } from '../../terrain/TerrainType';
 import { TerrainGrid } from '../../terrain/TerrainGrid';
 import { TerrainManager } from '../../terrain/TerrainManager';
 import { GameEngine } from '../../game/GameEngine';
@@ -161,6 +162,7 @@ export function spawnTinyPlayerUnit(
     }
     applyChargedRocksEquipmentToAbilityRuntime(unit);
     applyStickSwordResearchToAbilityRuntime(unit, getResearchNodes);
+    equipStartingConjuredWeapons(unit);
     for (const id of params.terrainAccess ?? []) unit.grantTerrainAccess(id);
     engine.addUnit(unit, 'initialGameSpawn');
     return unit;

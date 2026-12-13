@@ -168,6 +168,32 @@ export function cancelUnitActiveAbility(unit: Unit, abilityId: string, engine: E
 }
 
 /**
+ * A cast whose attack was blocked (it bounced off a shield) ends early with no refund: it snaps to the
+ * start of its cooldown when it has one, so the attacker cannot strike again at once, and is removed
+ * otherwise. Every shield shares this: the attacking ability calls it from `onAttackBlocked`
+ * (through `engine.endBlockedCast`), so no blocker needs its own rule.
+ */
+export function endUnitCastOnBlock(unit: Unit, abilityId: string, engine: EngineContext): void {
+    const active = unit.activeAbilities.find((a) => a.abilityId === abilityId);
+    if (!active) return;
+    const ability = getAbility(active.abilityId);
+    if (ability) {
+        const intervals = normalizeAbilityTimingsToIntervals(resolveAbilityTimingEntries(ability, unit, engine));
+        const elapsed = Math.max(0, getCastElapsed(unit, active, engine));
+        const cooldown = findCooldownInterval(intervals);
+        if (cooldown && elapsed < cooldown.start) {
+            fireCastEndEarly(unit, active, ability, engine, 'interrupted', 'skippedToCooldown');
+            skipActiveAbilityToCooldown(unit, active, ability, engine);
+            unit.clearAbilityNote();
+            return;
+        }
+        if (cooldown) return; // Already cooling down: let it finish.
+    }
+    cancelUnitActiveAbility(unit, abilityId, engine);
+    unit.clearAbilityNote();
+}
+
+/**
  * The single interrupt pipeline. Used by stun (`Unit.interruptAllAbilities`), knockback
  * (`Unit.interruptAndRefundAbilities`, via `engine.interruptUnitAndRefundAbilities`) and the
  * controlled wall-unstick slingshot. For each active cast:

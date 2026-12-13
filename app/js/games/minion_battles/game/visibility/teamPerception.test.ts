@@ -248,8 +248,7 @@ describe('getTeamPerception / getUnitDetection', () => {
         const enemy = unitAt('e', 'enemy', VIEWER_COL + 10);
         const e = world([viewer, enemy], { dark: () => true });
         expect(getUnitDetection(e, 'player', enemy)).toBe('hidden');
-        viewer.x = enemy.x;
-        viewer.y = enemy.y;
+        Object.assign(viewer, { x: enemy.x, y: enemy.y });
         expect(getUnitDetection(e, 'player', enemy)).toBe('hidden');
         invalidateTeamPerception(e);
         expect(getUnitDetection(e, 'player', enemy)).toBe('seen');

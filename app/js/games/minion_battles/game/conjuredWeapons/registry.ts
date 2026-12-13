@@ -1,7 +1,13 @@
 /**
  * Conjured weapons replace their conjure card with a held strike. The release ability is that
  * card's mode toggle, not a second slot. The held record is instance state and is serialized on the unit.
+ *
+ * Terms (see `AGENTS.md`): a weapon is "reloaded" while held and "out of ammo" while its conjure card
+ * shows. The held strike is the weapon's basic attack; the release is its secondary attack, which spends
+ * the basic attack's uses (`abilities/sharedUses.ts`).
  */
+import { registerSharedUses } from '../../abilities/sharedUses';
+
 /** Upright card picture for the orbit, the discard arc and the dropped token. */
 export interface ConjuredWeaponArt {
     /** Pixi-loadable image URL (an imported `.svg`). */
@@ -22,7 +28,10 @@ export interface ConjuredWeaponDef {
     tokenKind: string;
     /** Picture drawn for this weapon and its token. */
     art: ConjuredWeaponArt;
+    /** Uses on the basic attack each time the weapon is reloaded. The secondary attack spends these too. */
     heldUses: number;
+    /** Reloaded at the start of a battle: the unit holds the weapon without casting its conjure card. Default false. */
+    startsReloaded?: boolean;
     /**
      * When the held ability's last use ends the weapon, leave a token at the caster.
      * Default true. A release that drops its own token, or that should leave nothing, sets this false.
@@ -48,10 +57,21 @@ const CONJURED_WEAPONS = new Map<string, ConjuredWeaponDef>();
 const BY_TOKEN_KIND = new Map<string, ConjuredWeaponDef>();
 const BY_CONJURE_ABILITY = new Map<string, ConjuredWeaponDef>();
 
+const BY_WEAPON_ABILITY = new Map<string, ConjuredWeaponDef>();
+
 export function registerConjuredWeapon(def: ConjuredWeaponDef): void {
     CONJURED_WEAPONS.set(def.id, def);
     BY_TOKEN_KIND.set(def.tokenKind, def);
     BY_CONJURE_ABILITY.set(def.conjureAbilityId, def);
+    BY_WEAPON_ABILITY.set(def.heldAbilityId, def);
+    BY_WEAPON_ABILITY.set(def.releaseAbilityId, def);
+    // The secondary attack spends and shows the basic attack's uses.
+    registerSharedUses(def.releaseAbilityId, def.heldAbilityId);
+}
+
+/** The weapon whose basic (held) or secondary (release) attack this is, or undefined. */
+export function getConjuredWeaponDefByWeaponAbility(abilityId: string): ConjuredWeaponDef | undefined {
+    return BY_WEAPON_ABILITY.get(abilityId);
 }
 
 /** The weapon a conjure card (Create Sword, say) makes, or undefined for any other ability. */

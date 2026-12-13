@@ -153,8 +153,11 @@ export class Unit extends GameObject {
      * A conjured weapon hides these and restores them, uses included.
      */
     weaponAbilityIds: string[] = [];
-    /** Set while a conjured weapon occupies the weapon slots. Null when the bar is normal. */
-    heldConjuredWeapon: HeldConjuredWeaponState | null = null;
+    /**
+     * Conjured weapons currently held ("reloaded"), at most one per weapon def. A weapon not listed is
+     * "out of ammo": its conjure card shows instead. See `game/conjuredWeapons/AGENTS.md`.
+     */
+    heldConjuredWeapons: HeldConjuredWeaponState[] = [];
 
     /** Abilities currently being executed (tick-based effects in progress). */
     activeAbilities: ActiveAbility[] = [];

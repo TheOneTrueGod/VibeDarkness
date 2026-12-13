@@ -13,7 +13,7 @@ import { CHARGE_MISSION_START } from '../../games/minion_battles/resources/Charg
 
 export const ARMORY_TREE_ID = 'armory_core';
 export const ARMORY_NODE_CORE = 'armory_core';
-export const ARMORY_NODE_CREATE_MACE = 'create_mace';
+export const ARMORY_NODE_DEPLOY_TURRET = 'deploy_turret';
 export const ARMORY_NODE_CREATE_SHIELD = 'create_shield';
 export const ARMORY_NODE_REPAIR_POST = 'repair_post';
 
@@ -21,9 +21,9 @@ export const ARMORY_CORE_ATTUNEMENT_COST = 10;
 export const ARMORY_CORE_VIGOR_COST = 5;
 export const ARMORY_CORE_METAL_COST = 5;
 
-export const ARMORY_MACE_ATTUNEMENT_COST = 10;
-export const ARMORY_MACE_VIGOR_COST = 5;
-export const ARMORY_MACE_METAL_COST = 7;
+export const ARMORY_TURRET_ATTUNEMENT_COST = 10;
+export const ARMORY_TURRET_VIGOR_COST = 5;
+export const ARMORY_TURRET_METAL_COST = 7;
 
 export const ARMORY_SHIELD_ATTUNEMENT_COST = 10;
 export const ARMORY_SHIELD_VIGOR_COST = 7;
@@ -87,17 +87,17 @@ export const armoryTree: ResearchTreeDef = {
                     toItemId: CORE_ITEM_IDS.ArmoryCore,
                 })),
                 { type: 'addCard', cardId: CREATE_SWORD_ABILITY_ID },
-                { type: 'addCard', cardId: DEPLOY_TURRET_ABILITY_ID },
+                { type: 'addCard', cardId: CREATE_MACE_ABILITY_ID },
                 { type: 'grantMissionStartResource', resourceId: 'charge', amount: CHARGE_MISSION_START },
             ],
             modifiesAbility: { from: CREATE_SWORD_ABILITY_ID, to: CREATE_SWORD_ABILITY_ID },
         },
         {
-            id: ARMORY_NODE_CREATE_MACE,
-            title: 'Create Mace',
+            id: ARMORY_NODE_DEPLOY_TURRET,
+            title: 'Deploy Turret',
             description:
-                'You learn to shape a heavy mace that knocks enemies back.',
-            flavorText: 'You dig deeper, and forge what the ground gives up into something heavier.',
+                'You learn to fold your spent weapons into a turret that fires at enemies in front of it.',
+            flavorText: 'You gather what you have cast aside, and the ground forges it into a sentry.',
             order: 15,
             tier: 11,
             position: { x: 420, y: 290 },
@@ -107,14 +107,14 @@ export const armoryTree: ResearchTreeDef = {
                 { type: 'anyResearched', treeId: ARMORY_TREE_ID, nodeIds: [ARMORY_NODE_CORE] },
             ],
             cost: {
-                attunement: ARMORY_MACE_ATTUNEMENT_COST,
-                vigor: ARMORY_MACE_VIGOR_COST,
-                metal: ARMORY_MACE_METAL_COST,
+                attunement: ARMORY_TURRET_ATTUNEMENT_COST,
+                vigor: ARMORY_TURRET_VIGOR_COST,
+                metal: ARMORY_TURRET_METAL_COST,
             },
             effects: [
-                { type: 'addCard', cardId: CREATE_MACE_ABILITY_ID },
+                { type: 'addCard', cardId: DEPLOY_TURRET_ABILITY_ID },
             ],
-            modifiesAbility: { from: CREATE_MACE_ABILITY_ID, to: CREATE_MACE_ABILITY_ID },
+            modifiesAbility: { from: DEPLOY_TURRET_ABILITY_ID, to: DEPLOY_TURRET_ABILITY_ID },
         },
         {
             id: ARMORY_NODE_CREATE_SHIELD,

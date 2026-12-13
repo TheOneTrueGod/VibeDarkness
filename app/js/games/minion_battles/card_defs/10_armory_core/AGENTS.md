@@ -2,11 +2,22 @@
 
 Conjured weapons and the objects they leave on the field. The tree's identity and ability list are in `ArmoryCore.md`.
 
+## Terms
+
+Internal words for the three conjured weapons (sword, mace, shield). Use them in code, comments and docs; players see the card names.
+
+- **Reloaded**: the weapon is held (`Unit.heldConjuredWeapons`). Its Create card's slot shows the basic attack, which toggles to the secondary attack.
+- **Out of ammo**: the weapon is not held, and its Create card shows. Casting it reloads the weapon.
+- **Basic attack**: the held strike (`ConjuredWeaponDef.heldAbilityId`): Charge Sword, Charge Mace, Throw Shield. Only basic attacks drop weapon tokens.
+- **Secondary attack**: the release (`ConjuredWeaponDef.releaseAbilityId`): Throw Sword, Whirl, and Burst (Release Charge, the shield's explosion). It spends one of the basic attack's uses and shows the same pips (`abilities/sharedUses.ts`), drops no token, and spending the last use puts the weapon away.
+
+Create Sword and Create Mace start reloaded (`startsReloaded`); Create Shield starts out of ammo. Each weapon is independent: reloading one leaves the others alone.
+
 ## Flavour
 
 The Armory Core player draws energy and materials out of the terrain around them and forges weaponry from it. Research node flavour text, and card flavour text, should tell that story: the ground giving up what the player needs, shaped into a blade, a mace, a buckler or a post. Flavour may use "You". Rules lines are imperative and do not. A sword nudge is not `{Knockback}`; the mace is. Copy rules are in `.claude/skills/narrative/writing-style-abilities/STYLE.md`.
 
-How swords and maces should differ — speed, hit band, lunge, bleed, knockback, stun — is in `../../../../researchTrees/trees/Weapons.md`. Read that before adding or retuning a conjured weapon. The shield's slot ability is Throw Shield, with one use, and Burst (Release Charge) is its other mode. A weapon whose held ability should leave nothing sets `leaveTokenWhenHeldUsesEnd: false`. While a weapon is held, its Create card's slot is that held ability, and the other mode (Throw Sword, Whirl, Burst) never takes a slot of its own. Equipping selects that card's first mode. Equipped weapon abilities stay on the bar. A weapon whose every held strike should leave a token (sword, mace) sets `dropTokenEachHeldUse` and calls `landHeldWeaponStrike` on the impact frame. Charge Sword follows Swing Sword, and Charge Mace follows Swing Mace.
+How swords and maces should differ — speed, hit band, lunge, bleed, knockback, stun — is in `../../../../researchTrees/trees/Weapons.md`. Read that before adding or retuning a conjured weapon. The shield's basic attack is Throw Shield, with one use, and Burst (Release Charge) is its secondary attack. A weapon whose basic attack should leave nothing at the caster when it runs out sets `leaveTokenWhenHeldUsesEnd: false` (Throw Shield's projectile is the token). While a weapon is reloaded, its Create card's slot is the basic attack, and the secondary attack never takes a slot of its own. Reloading selects that card's first mode. Equipped weapon abilities stay on the bar. A weapon whose every basic attack should leave a token (sword, mace) sets `dropTokenEachHeldUse` and calls `landHeldWeaponStrike` on the impact frame. Charge Sword follows Swing Sword, and Charge Mace follows Swing Mace.
 
 ## Combo
 
@@ -39,22 +50,22 @@ Quench, the `armory` theme. The values and the role rules (primary, secondary, s
 
 | Path | Owns |
 |---|---|
-| `1001_CreateSword/` | Spend Charge and replace this card with Charge Sword (toggle: Throw Sword). Four blades orbit the caster, who can keep walking at a reduced speed |
-| `1002_ImprovisedSword/` | Charge Sword, the slash. Every slash drops a sword token (`dropTokenEachHeldUse`); the last one discards the sword |
+| `1001_CreateSword/` | Spend Charge and reload: this card becomes Charge Sword (toggle: Throw Sword). Starts reloaded. Four blades orbit the caster, who can keep walking at a reduced speed |
+| `1002_ImprovisedSword/` | Charge Sword, the sword's basic attack. Three uses, shared with Throw Sword. Every slash drops a sword token (`dropTokenEachHeldUse`); the last one discards the sword |
 | `chargeSword.svg` | Ghostly blade for Create Sword, Charge Sword, the throw's flight, and the dropped token |
 | `chargeSwordThrow.svg` | Same blade, tipped and trailed, for the Throw Sword card only |
-| `1003_ThrowSword/` | The throw. The sword becomes a token when the projectile stops |
-| `1004_DeployTurret/` | The folded turret that becomes a placed deployable when it lands. Costs 4 dropped weapons in reach, not Charge |
+| `1003_ThrowSword/` | The throw, the sword's secondary attack (`dropsToken: false`). Spends a Charge Sword use and leaves no token |
+| `1004_DeployTurret/` | The folded turret that becomes a placed deployable when it lands. Its own research node. Costs 4 dropped weapons in reach, not Charge |
 | `1011_RepairPost/` | Repair Post: a `healPulse` deployable that heals allies each quarter round, paid for with 4 dropped weapons in reach; `repairPost.svg` is its card |
-| `1005_CreateMace/` | Spend Charge and replace this card with Charge Mace (toggle: Whirl). The orbit uses the mace picture |
-| `1006_ChargeMace/` | Charge Mace, the swing. Same strike as Swing Mace. Every swing drops a mace token; the last one discards the mace |
-| `1007_Whirl/` | The full-circle release, and the swung-mace card picture |
+| `1005_CreateMace/` | Spend Charge and reload: this card becomes Charge Mace (toggle: Whirl). Starts reloaded. The orbit uses the mace picture |
+| `1006_ChargeMace/` | Charge Mace, the mace's basic attack. Same strike as Swing Mace. Three uses, shared with Whirl. Every swing drops a mace token; the last one discards the mace |
+| `1007_Whirl/` | The full-circle spin, the mace's secondary attack (no token), and the swung-mace card picture |
 | `chargeMace.svg` | Ghostly mace for Create Mace, Charge Mace, the orbit, and the dropped token |
-| `1008_CreateShield/` | A standard directional shield (`defineDirectionalShield`) that spends Charge and blocks for `CREATE_SHIELD_CAST_DURATION`. The spinning bucklers last `CREATE_SHIELD_CONJURE_DURATION`, and this card becomes Throw Shield (toggle: Burst) then, on Throw. At `CREATE_SHIELD_INTERRUPT_AT` any ability ends the rest of the block, and a pass keeps it up. The first block gains Charge |
-| `1009_ReleaseCharge/` | Burst, Throw Shield's other mode. Cone of Light's numbers through `defineConeStrike`, costs Charge, and leaves no token |
-| `1010_ThrowShield/` | The slot ability after Create Shield. Strikes, bounces to the nearest enemy in `THROW_SHIELD_BOUNCE_RANGE` (`Projectile.bounceRange`), and becomes a token where it stops. Toggles to Burst. Thick tapered trail |
+| `1008_CreateShield/` | A standard directional shield (`defineDirectionalShield`) that spends Charge and blocks for `CREATE_SHIELD_CAST_DURATION`. Starts out of ammo. A charge that hits the block spends its cooldown, as with every shield (`endUnitCastOnBlock`). The spinning bucklers last `CREATE_SHIELD_CONJURE_DURATION`, and this card becomes Throw Shield (toggle: Burst) then, on Throw. At `CREATE_SHIELD_INTERRUPT_AT` any ability ends the rest of the block, and a pass keeps it up. The first block gains Charge |
+| `1009_ReleaseCharge/` | Burst, the shield's secondary attack (internally "the explosion"). Cone of Light's numbers through `defineConeStrike`, costs Charge, and leaves no token |
+| `1010_ThrowShield/` | The shield's basic attack, the slot ability after Create Shield. Strikes, bounces to the nearest enemy in `THROW_SHIELD_BOUNCE_RANGE` (`Projectile.bounceRange`), and becomes a token where it stops. Toggles to Burst. Thick tapered trail |
 | `shield.svg` | Buckler for Create Shield, the orbit, the throw's flight, and the dropped token |
 | `shieldThrow.svg` | Same buckler, tipped and trailed, for the Throw Shield card only |
-| `register.ts` | `registerArmoryContent()`: the three conjured weapons (which abilities each swaps in, and their art) and the turret and Repair Post `DeployableDef`s. Called from `abilities/AbilityRegistry.ts` and `card_defs/index.ts`; idempotent |
-| `armoryConstants.ts` | Ids, token kinds, the shared Charge cost, held-use counts, the shared conjure orbit, and the palette. One ability's tuning lives in its folder (`NNNNConstants.ts`); Charge pool numbers live in `resources/Charge.ts` |
+| `register.ts` | `registerArmoryContent()`: the three conjured weapons (which abilities each swaps in, their art, and which start reloaded) and the turret and Repair Post `DeployableDef`s. Called from `abilities/AbilityRegistry.ts` and `card_defs/index.ts`; idempotent |
+| `armoryConstants.ts` | Ids, token kinds, the shared Charge cost, held-use counts, the shared conjure orbit, and the palette. One ability's tuning lives in its folder (`NNNNConstants.ts`); Charge pool numbers live in `resources/Charge.ts` (max 3, and each round recovers as much as the max, so Spare Charge raises both) |
 | `armoryCore.test.ts` | Behaviour tests for every Armory ability |

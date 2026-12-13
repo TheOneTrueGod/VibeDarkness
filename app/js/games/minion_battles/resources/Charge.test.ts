@@ -21,9 +21,18 @@ describe('Charge', () => {
         expect(charge.current).toBe(CHARGE_MAX);
     });
 
-    it('holds four and draws as orbs', () => {
+    it('holds three, recovers three, and draws as orbs', () => {
         const charge = new Charge();
-        expect(charge.max).toBe(4);
+        expect(charge.max).toBe(3);
+        expect(charge.perRoundGain).toBe(3);
         expect(charge.barStyle).toBe('pips');
+    });
+
+    it('recovers as much as its max, so a higher max recovers more', () => {
+        const charge = new Charge();
+        charge.max += 1;
+        expect(charge.perRoundGain).toBe(4);
+        charge.onRoundStart({} as Unit, engineAtRound(2));
+        expect(charge.current).toBe(4);
     });
 });

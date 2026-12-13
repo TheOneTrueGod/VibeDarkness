@@ -296,7 +296,7 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 				eventBus: unknown;
 				gameTime?: number;
 				roundNumber?: number;
-				cancelActiveAbility?(unitId: string, abilityId: string): void;
+				endBlockedCast?(unitId: string, abilityId: string): void;
 			};
 			const attacker = eng.getUnit?.(attackInfo.sourceUnitId);
 			if (!attacker) return;
@@ -312,7 +312,8 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 					eventBus: eng.eventBus,
 				},
 			);
-			eng.cancelActiveAbility?.(attackInfo.sourceUnitId, this.config.id);
+			// The charge bounces off: it spends its cooldown, so the attacker cannot charge again at once.
+			eng.endBlockedCast?.(attackInfo.sourceUnitId, this.config.id);
 			attacker.clearAbilityNote();
 		}
 	}

@@ -4,8 +4,8 @@
  * Four mace icons spin out around the caster, circle, and come back in.
  * The caster can keep walking, at reduced speed. This card becomes Charge Mace,
  * which toggles to Whirl. Equipped weapon abilities stay.
- * If a conjured weapon is already held, it is discarded as this cast starts.
- * Costs Charge. Two uses, both recovered at each round start.
+ * The weapon starts reloaded: a battle opens with it already held (`startsReloaded`).
+ * Other held weapons stay. Costs Charge. Two uses, both recovered at each round start.
  */
 
 import { defineConjure } from '../../../abilities/archetypes/defineConjure';

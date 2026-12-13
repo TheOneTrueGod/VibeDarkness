@@ -341,7 +341,7 @@ export const trainingTree: ResearchTreeDef = {
         {
             id: TRAINING_NODE_SPARE_CHARGE,
             title: 'Spare Charge',
-            description: `+{${SPARE_CHARGE_MAX_ADD}} max Charge.`,
+            description: `+{${SPARE_CHARGE_MAX_ADD}} max Charge, and recover {${SPARE_CHARGE_MAX_ADD}} more Charge each round.`,
             flavorText: "Keep one more weapon's worth of power in reserve.",
             order: 83,
             tier: CORE_UPGRADE_TRAINING_TIER,

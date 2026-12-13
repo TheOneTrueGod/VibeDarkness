@@ -17,7 +17,7 @@ import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { MIASMA_EFFECT_TYPE } from '../../../game/terrainEffects/terrainEffectDefs';
 import { ENEMY_HUSK } from '../../../constants/enemyConstants';
 import { resolveAngledLine } from '../../../abilities/projectileLine';
-import { getEffectiveCastBehaviours } from '../../../abilities/abilityTimings';
+import { getEffectiveCastBehaviours, isAbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { getWindupMovementMultiplier, WINDUP_MOVEMENT_MULTIPLIERS } from '../../../abilities/windupMovement';
 import { worldToTile } from '../../../abilities/tileAreaHelpers';
 import '../../../abilities/AbilityRegistry';
@@ -174,7 +174,7 @@ describe('Husk Disease Cloud (1103)', () => {
     });
 
     it('recovers in half a second and is heavily slowed only until the globs launch', () => {
-        const cooldown = DiseaseCloudAbility.abilityTimings!.find((t) => 'id' in t && t.id === 'cooldown')!;
+        const cooldown = DiseaseCloudAbility.abilityTimings!.filter(isAbilityTimingInterval).find((t) => t.id === 'cooldown')!;
         expect(cooldown.end - cooldown.start).toBe(DISEASE_CLOUD_COOLDOWN_SEC);
         expect(DiseaseCloudAbility.windupMovement).toBe('heavy');
         const launchAt = DiseaseCloudAbility.prefireTime;

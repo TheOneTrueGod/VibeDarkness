@@ -2,7 +2,7 @@
  * Throw Shield — hurl the conjured buckler. It strikes the first enemy, then bounces to the
  * nearest other enemy and falls there. With no second enemy in range it falls on the first.
  * A miss falls at max range. The token exists immediately; its picture stays hidden until the toss finishes.
- * Single use. Does not cost Charge. The trail is thicker than a bullet's, narrows to a point,
+ * The buckler's basic attack. Single use, shared with Burst. Does not cost Charge. The trail is thicker than a bullet's, narrows to a point,
  * and takes the theme secondary.
  * The card picture is the tipped buckler. Flight and the token use the upright one.
  * In flight it leaves fading copies of itself that drift backward (`thrownWeapon` afterimage preset).
@@ -51,7 +51,7 @@ const THROW_SHIELD_SPRITE: SpriteProjectileConfig = {
 
 const TOOLTIP_LINES = [
     'Throw the buckler. Deal {{DAMAGE}} damage, then it bounces to one more enemy.',
-    'The buckler drops where it stops, and your weapon returns.',
+    'The buckler drops where it stops.',
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {

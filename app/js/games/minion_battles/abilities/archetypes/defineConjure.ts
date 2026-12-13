@@ -1,8 +1,8 @@
 /**
  * defineConjure — archetype factory for abilities that conjure a held weapon.
  *
- * Timing: one Active window of `duration` seconds. When it starts, any held conjured weapon is
- * dropped as a token and pictures of the new weapon orbit the caster. The caster walks at
+ * Timing: one Active window of `duration` seconds. When it starts, pictures of the new weapon orbit
+ * the caster (other held weapons stay). The caster walks at
  * `moveMult` speed during the window. When it ends, the weapon (`weaponId`, a registered
  * `ConjuredWeaponDef`) is equipped: this card's slot becomes the held strike, whose mode
  * toggle casts the release ability. Equipped weapon abilities stay.

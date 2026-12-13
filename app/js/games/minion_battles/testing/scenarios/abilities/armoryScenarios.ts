@@ -2,14 +2,14 @@
  * Armory Core (10xx) — high-level AbilityTests through the real order path.
  *
  * Three scenarios, one per Armory kit, because each kit is a different engine piece:
- * - `armory_sword_cycle` — `defineConjure` + held-weapon swap + a token per swing + `defineThrownWeapon` echoing
- *   from that token + the thrown sword's token
- *   (and its checkpoint round-trip).
+ * - `armory_sword_cycle` — the sword starts reloaded; a swing drops a token, Throw Sword (the secondary attack)
+ *   spends a shared use, echoes from that token and leaves none, and the last swing puts the sword away with
+ *   a token (and its checkpoint round-trip).
  * - `armory_turret_fires_and_expires` — the folded-turret delivery and a `DeployableDef` firing its own charges.
  * - `armory_shield_block_and_bounce` — the directional block granting Charge, then a bouncing thrown buckler.
  * - `armory_repair_post_heals_allies` — a `healPulse` deployable healing the caster each quarter round, not an enemy.
- * - `armory_mace_whirl_echo` — Create Mace twice (the second drops the first as a token), then Whirl: an `ArcSweep`
- *   around the caster and, through Echo, around the dropped mace, which is destroyed.
+ * - `armory_mace_whirl_echo` — the mace starts reloaded, then Whirl: an `ArcSweep` around the caster and, through
+ *   Echo, around a dropped mace, which is destroyed. Whirl drops no token and the mace stays held.
  *
  * Later casts are pre-queued in `buildEngine()` with `orderMgr.queueOrder(futureTick, …)`, after the previous
  * cast's cooldown has ended (see the ability-tests skill).
@@ -31,8 +31,8 @@ import { swordItem } from '../../../character_defs/items/weapons/013_sword';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import {
     ARMORY_NODE_CORE,
-    ARMORY_NODE_CREATE_MACE,
     ARMORY_NODE_CREATE_SHIELD,
+    ARMORY_NODE_DEPLOY_TURRET,
     ARMORY_NODE_REPAIR_POST,
     ARMORY_TREE_ID,
 } from '../../../../../researchTrees/trees/armory';
@@ -42,10 +42,13 @@ import { WHIRL_DAMAGE } from '../../../card_defs/10_armory_core/1007_Whirl/1007C
 import { DROPPED_WEAPON_ARC_ANGLE, DROPPED_WEAPON_ARC_DISTANCE } from '../../../game/fieldObjects/landing';
 import {
     ARMORY_CREATE_CHARGE_COST,
-    CREATE_MACE_ABILITY_ID,
+    ARMORY_MACE_WEAPON_ID,
+    ARMORY_SHIELD_WEAPON_ID,
+    ARMORY_SWORD_WEAPON_ID,
+    CHARGE_MACE_ABILITY_ID,
+    CHARGE_MACE_MAX_USES,
     CREATE_SHIELD_ABILITY_ID,
     CREATE_SWORD_ABILITY_ID,
-    CREATE_SWORD_CAST_DURATION,
     DEPLOY_TURRET_ABILITY_ID,
     ARMORY_DEPLOYABLE_WEAPON_COST,
     DROPPED_WEAPON_KIND_MACE,
@@ -155,10 +158,11 @@ const SWORD_SWING_DUMMY = { x: SWORD_PLAYER.x + 2 * CELL_SIZE, y: SWORD_PLAYER.y
 /** Three tiles down: a different line from the swing, inside throw range. */
 const SWORD_THROW_DUMMY = { x: SWORD_PLAYER.x, y: SWORD_PLAYER.y + 3 * CELL_SIZE };
 
-const SWING_AT = CREATE_SWORD_CAST_DURATION + ORDER_GAP;
-const THROW_AT = SWING_AT + IMPROVISED_SWORD_COOLDOWN_END + ORDER_GAP;
-/** Throw cooldown plus flight time and the toss that leaves the token. */
-const SWORD_CHECK_AT = THROW_AT + THROW_SWORD_COOLDOWN_END + 0.6;
+/** The sword starts reloaded, so the first swing is the opening order. */
+const THROW_AT = IMPROVISED_SWORD_COOLDOWN_END + ORDER_GAP;
+const LAST_SWING_AT = THROW_AT + THROW_SWORD_COOLDOWN_END + ORDER_GAP;
+/** Last swing's cooldown plus the toss that leaves its token. */
+const SWORD_CHECK_AT = LAST_SWING_AT + IMPROVISED_SWORD_COOLDOWN_END + 0.6;
 const SWORD_KEEP_ALIVE_AT = SWORD_CHECK_AT + 0.5;
 
 /** Checkpoint round-trip result, computed once per engine. */
@@ -170,16 +174,17 @@ function swordCycleProblem(engine: GameEngine): string | null {
     if (damageTaken(engine, SWORD_SWING_DUMMY_ID) < IMPROVISED_SWORD_DAMAGE) {
         return `swing dummy took ${damageTaken(engine, SWORD_SWING_DUMMY_ID)} (want >= ${IMPROVISED_SWORD_DAMAGE})`;
     }
-    // The swing drops a sword token, so the throw also echoes from it at the same dummy.
+    // The first swing drops a sword token, so the throw also echoes from it at the same dummy.
     const wantThrow = THROW_SWORD_DAMAGE * 2;
     if (damageTaken(engine, SWORD_THROW_DUMMY_ID) !== wantThrow) {
         return `throw dummy took ${damageTaken(engine, SWORD_THROW_DUMMY_ID)} (want ${wantThrow}: throw and echo)`;
     }
+    // The echo destroyed the first token and the throw left none; the last swing's token is the only one.
     const tokens = engine.state.fieldObjects.droppedWeapons;
     if (tokens.length !== 1 || tokens[0]!.kind !== DROPPED_WEAPON_KIND_SWORD) {
         return `tokens=${JSON.stringify(tokens.map((t) => t.kind))} (want one sword)`;
     }
-    if (player.heldConjuredWeapon) return `still holding ${player.heldConjuredWeapon.defId}`;
+    if (player.heldConjuredWeapons.some((h) => h.defId === ARMORY_SWORD_WEAPON_ID)) return 'still holding the sword';
     if (player.abilities.includes(IMPROVISED_SWORD_ABILITY_ID) || player.abilities.includes(THROW_SWORD_ABILITY_ID)) {
         return `held abilities still granted: ${player.abilities.join(',')}`;
     }
@@ -193,7 +198,7 @@ function swordCycleProblem(engine: GameEngine): string | null {
         const restoredTokens = restored.state.fieldObjects.droppedWeapons;
         if (restoredTokens.length !== 1 || restoredTokens[0]!.id !== tokens[0]!.id || restoredTokens[0]!.kind !== tokens[0]!.kind) {
             roundTrip = `restored tokens=${JSON.stringify(restoredTokens.map((t) => [t.id, t.kind]))}`;
-        } else if (!restoredPlayer || restoredPlayer.heldConjuredWeapon
+        } else if (!restoredPlayer || restoredPlayer.heldConjuredWeapons.some((h) => h.defId === ARMORY_SWORD_WEAPON_ID)
             || restoredPlayer.abilityRuntime[STOWED_WEAPON_ABILITY_ID]?.active === false
             || !restoredPlayer.abilities.includes(CREATE_SWORD_ABILITY_ID)) {
             roundTrip = 'restored player lost its weapon abilities';
@@ -208,7 +213,7 @@ function swordCycleProblem(engine: GameEngine): string | null {
 
 export const armorySwordCycleScenario: ScenarioDefinition = {
     id: 'armory_sword_cycle',
-    title: 'Armory: Create Sword, swing, throw, and the sword token survives a checkpoint',
+    title: 'Armory: the sword starts reloaded; swing, throw, swing, and the sword token survives a checkpoint',
     category: 'ability',
     maxDurationMs: Math.ceil((SWORD_KEEP_ALIVE_AT + 1) * 1000),
 
@@ -217,22 +222,22 @@ export const armorySwordCycleScenario: ScenarioDefinition = {
         const me = playerUnitId(engine);
         placeTargetDummy(engine, SWORD_SWING_DUMMY, SWORD_SWING_DUMMY_ID);
         placeTargetDummy(engine, SWORD_THROW_DUMMY, SWORD_THROW_DUMMY_ID);
-        engine.state.orderMgr.queueOrder(toTick(SWING_AT), {
-            unitId: me,
-            abilityId: IMPROVISED_SWORD_ABILITY_ID,
-            targets: [pixel(SWORD_SWING_DUMMY)],
-        });
         engine.state.orderMgr.queueOrder(
             toTick(THROW_AT),
             aimedOrder(me, THROW_SWORD_ABILITY_ID, THROW_SWORD_AIM_LABEL, SWORD_THROW_DUMMY),
         );
+        engine.state.orderMgr.queueOrder(toTick(LAST_SWING_AT), {
+            unitId: me,
+            abilityId: IMPROVISED_SWORD_ABILITY_ID,
+            targets: [pixel(SWORD_SWING_DUMMY)],
+        });
         engine.state.orderMgr.queueOrder(toTick(SWORD_KEEP_ALIVE_AT), { unitId: me, abilityId: 'wait', targets: [] });
         return engine;
     },
 
     getInitialOrders(engine) {
         const me = playerUnitId(engine);
-        return [{ unitId: me, abilityId: CREATE_SWORD_ABILITY_ID, targets: [] }];
+        return [{ unitId: me, abilityId: IMPROVISED_SWORD_ABILITY_ID, targets: [pixel(SWORD_SWING_DUMMY)] }];
     },
 
     assertPass(engine) {
@@ -307,7 +312,7 @@ export const armoryTurretFiresAndExpiresScenario: ScenarioDefinition = {
     maxDurationMs: Math.ceil((TURRET_KEEP_ALIVE_AT + 1) * 1000),
 
     buildEngine() {
-        const engine = buildArmoryEngine(10, 7, TURRET_PLAYER, [ARMORY_NODE_CORE]);
+        const engine = buildArmoryEngine(10, 7, TURRET_PLAYER, [ARMORY_NODE_CORE, ARMORY_NODE_DEPLOY_TURRET]);
         dropCostWeapons(engine);
         const me = playerUnitId(engine);
         placeTargetDummy(engine, TURRET_DUMMY, TURRET_DUMMY_ID);
@@ -401,7 +406,7 @@ function shieldProblem(engine: GameEngine): string | null {
     if (tokens.length !== 1 || tokens[0]!.kind !== DROPPED_WEAPON_KIND_SHIELD) {
         return `tokens=${JSON.stringify(tokens.map((t) => t.kind))} (want one buckler)`;
     }
-    if (player.heldConjuredWeapon) return `still holding ${player.heldConjuredWeapon.defId}`;
+    if (player.heldConjuredWeapons.some((h) => h.defId === ARMORY_SHIELD_WEAPON_ID)) return 'still holding the buckler';
     return null;
 }
 
@@ -520,7 +525,7 @@ export const armoryRepairPostHealsAlliesScenario: ScenarioDefinition = {
 // ---------------------------------------------------------------------------
 
 const WHIRL_PLAYER = cellCentre(3, 3);
-/** Where re-casting Create Mace tosses the held mace: the default discard arc from the caster. */
+/** A mace dropped earlier, at the default discard arc from the caster. */
 const WHIRL_TOKEN = {
     x: WHIRL_PLAYER.x + Math.cos(DROPPED_WEAPON_ARC_ANGLE) * DROPPED_WEAPON_ARC_DISTANCE,
     y: WHIRL_PLAYER.y + Math.sin(DROPPED_WEAPON_ARC_ANGLE) * DROPPED_WEAPON_ARC_DISTANCE,
@@ -531,9 +536,7 @@ const WHIRL_NEAR_DUMMY = { x: WHIRL_PLAYER.x - CELL_SIZE, y: WHIRL_PLAYER.y };
 const WHIRL_TOKEN_DUMMY_ID = 'armory_whirl_token_dummy';
 /** Beside the dropped mace, out of the caster's own ring: only the echo reaches it. */
 const WHIRL_TOKEN_DUMMY = { x: WHIRL_TOKEN.x + CELL_SIZE * 1.1, y: WHIRL_TOKEN.y };
-const RECONJURE_AT = CREATE_SWORD_CAST_DURATION + ORDER_GAP;
-const WHIRL_AT = RECONJURE_AT + CREATE_SWORD_CAST_DURATION + ORDER_GAP;
-const WHIRL_CHECK_AT = WHIRL_AT + MACE_WHIRL_SWEEP_END + 0.4;
+const WHIRL_CHECK_AT = MACE_WHIRL_SWEEP_END + 0.4;
 const WHIRL_KEEP_ALIVE_AT = WHIRL_CHECK_AT + 0.5;
 
 function whirlProblem(engine: GameEngine): string | null {
@@ -542,7 +545,12 @@ function whirlProblem(engine: GameEngine): string | null {
     const byToken = damageTaken(engine, WHIRL_TOKEN_DUMMY_ID);
     if (byToken !== WHIRL_DAMAGE) return `token dummy took ${byToken} (want ${WHIRL_DAMAGE} from the echo)`;
     const maces = engine.state.fieldObjects.droppedWeapons.filter((weapon) => weapon.kind === DROPPED_WEAPON_KIND_MACE);
-    if (maces.length !== 1) return `${maces.length} mace tokens (want 1: the echoed one destroyed, the whirl's own dropped)`;
+    if (maces.length !== 0) return `${maces.length} mace tokens (want 0: the echoed one destroyed, and Whirl drops none)`;
+    const player = engine.getLocalPlayerUnit();
+    if (!player?.heldConjuredWeapons.some((h) => h.defId === ARMORY_MACE_WEAPON_ID)) return 'mace put away (Whirl spent one use of three)';
+    const uses = player.abilityRuntime[CHARGE_MACE_ABILITY_ID]?.currentUses;
+    if (uses !== CHARGE_MACE_MAX_USES - 1) return `Charge Mace uses ${uses} (want ${CHARGE_MACE_MAX_USES - 1})`;
+    if (player.abilityRuntime[WHIRL_ABILITY_ID]?.currentUses !== uses) return 'Whirl does not show Charge Mace\'s uses';
     return null;
 }
 
@@ -553,21 +561,28 @@ export const armoryMaceWhirlEchoScenario: ScenarioDefinition = {
     maxDurationMs: Math.ceil((WHIRL_KEEP_ALIVE_AT + 1) * 1000),
 
     buildEngine() {
-        const engine = buildArmoryEngine(8, 8, WHIRL_PLAYER, [ARMORY_NODE_CORE, ARMORY_NODE_CREATE_MACE]);
-        const me = playerUnitId(engine);
+        const engine = buildArmoryEngine(8, 8, WHIRL_PLAYER, [ARMORY_NODE_CORE]);
+        const me = engine.getLocalPlayerUnit()!;
         placeTargetDummy(engine, WHIRL_NEAR_DUMMY, WHIRL_NEAR_DUMMY_ID);
         placeTargetDummy(engine, WHIRL_TOKEN_DUMMY, WHIRL_TOKEN_DUMMY_ID);
-        engine.state.orderMgr.queueOrder(toTick(RECONJURE_AT), { unitId: me, abilityId: CREATE_MACE_ABILITY_ID, targets: [] });
-        engine.state.orderMgr.queueOrder(
-            toTick(WHIRL_AT),
-            aimedOrder(me, WHIRL_ABILITY_ID, WHIRL_TARGET_LABEL, WHIRL_PLAYER),
-        );
-        engine.state.orderMgr.queueOrder(toTick(WHIRL_KEEP_ALIVE_AT), { unitId: me, abilityId: 'wait', targets: [] });
+        engine.state.fieldObjects.droppedWeapons.push({
+            id: 'scenario_dropped_mace',
+            x: WHIRL_TOKEN.x,
+            y: WHIRL_TOKEN.y,
+            kind: DROPPED_WEAPON_KIND_MACE,
+            ownerUnitId: me.id,
+            teamId: me.teamId,
+            abilityId: 'scenario',
+            spawnedAtGameTime: 0,
+            facing: 0,
+        });
+        engine.state.orderMgr.queueOrder(toTick(WHIRL_KEEP_ALIVE_AT), { unitId: me.id, abilityId: 'wait', targets: [] });
         return engine;
     },
 
     getInitialOrders(engine) {
-        return [{ unitId: playerUnitId(engine), abilityId: CREATE_MACE_ABILITY_ID, targets: [] }];
+        // The mace starts reloaded, so Whirl (Charge Mace's other mode) is the opening order.
+        return [aimedOrder(playerUnitId(engine), WHIRL_ABILITY_ID, WHIRL_TARGET_LABEL, WHIRL_PLAYER)];
     },
 
     assertPass(engine) {

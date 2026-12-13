@@ -8,7 +8,7 @@
  * and a pass keeps blocking. The held buckler stays either way.
  * The first block refunds the Charge it cost. Either mode puts the buckler away.
  * Equipped weapon abilities stay.
- * If a conjured weapon is already held, it is discarded as this cast starts.
+ * The buckler starts out of ammo: a battle opens on this card. Other held weapons stay.
  * Costs Charge. Two uses, both recovered at each round start.
  */
 

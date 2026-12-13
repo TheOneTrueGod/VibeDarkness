@@ -13,6 +13,7 @@ import type { AbilityModifier } from '../../../researchTrees/types';
 import { evaluateSwapTriggers } from './abilitySwap';
 import { unitComboGrant } from './comboCancel/comboGrant';
 import { abilityMatchesComboClassTag } from './comboCancel/comboClasses';
+import { getUsesPoolAbilityId, sharesUses, syncSharedUses } from './sharedUses';
 
 export type { RecoveryChargeType, AbilityRecoveryRule };
 
@@ -153,7 +154,9 @@ export function initializeAbilityRuntimeForUnit(unit: Unit): void {
 
 export function canUseAbilityNow(unit: Unit, ability: AbilityStatic): boolean {
     ensureAbilityRuntimeState(unit, ability.id);
-    return (unit.abilityRuntime[ability.id]?.currentUses ?? 0) > 0;
+    const poolId = getUsesPoolAbilityId(ability.id);
+    if (poolId !== ability.id) ensureAbilityRuntimeState(unit, poolId);
+    return (unit.abilityRuntime[poolId]?.currentUses ?? 0) > 0;
 }
 
 /** Returns false if the unit is missing any requiredTags or has any forbiddenTags for this ability. */
@@ -165,6 +168,12 @@ export function meetsTagRequirements(unit: Unit, ability: AbilityStatic): boolea
 
 export function consumeAbilityUse(unit: Unit, abilityId: string, eventBus?: EventBus): boolean {
     if (abilityHasTag(abilityId, 'free')) return true;
+    // A shared-uses ability spends its pool owner's use (see `sharedUses.ts`); the sync mirrors it back.
+    const poolId = getUsesPoolAbilityId(abilityId);
+    if (poolId !== abilityId) {
+        ensureAbilityRuntimeState(unit, abilityId);
+        return consumeAbilityUse(unit, poolId, eventBus);
+    }
     ensureAbilityRuntimeState(unit, abilityId);
     const runtime = unit.abilityRuntime[abilityId];
     if (!runtime || runtime.currentUses <= 0) return false;
@@ -203,8 +212,9 @@ export function restoreAbilityUses(unit: Unit, abilityId: string, amount: number
     addAbilityUses(unit, abilityId, amount);
 }
 
-function addAbilityUses(unit: Unit, abilityId: string, amount: number): void {
+function addAbilityUses(unit: Unit, abilityIdArg: string, amount: number): void {
     if (amount <= 0) return;
+    const abilityId = getUsesPoolAbilityId(abilityIdArg);
     ensureAbilityRuntimeState(unit, abilityId);
     const runtime = unit.abilityRuntime[abilityId];
     if (!runtime) return;
@@ -215,6 +225,7 @@ function addAbilityUses(unit: Unit, abilityId: string, amount: number): void {
 /** Round start: abilities on the default recovery refill to max uses. Opt-outs are left alone. */
 export function refillUsesAtRoundStart(unit: Unit): void {
     for (const abilityId of getAbilityIdsEligibleForRecovery(unit)) {
+        if (sharesUses(abilityId)) continue;
         if (!abilityRefillsUsesEachRound(getAbility(abilityId))) continue;
         ensureAbilityRuntimeState(unit, abilityId);
         const runtime = unit.abilityRuntime[abilityId];
@@ -509,8 +520,11 @@ function canAbilityAppearAsNestedParent(unit: Unit, abilityId: string): boolean 
 /**
  * Keep runtime nested-card slots synchronized with ability uses/charge recovery.
  * Parent abilities swap to fallback at 0 uses and swap back once parent is usable.
+ * Also mirrors shared uses onto the abilities that spend another's (`sharedUses.ts`), since every
+ * change to uses ends here.
  */
 export function syncNestedCardAbilityState(unit: Unit): void {
+    syncSharedUses(unit);
     for (let idx = 0; idx < unit.abilities.length; idx++) {
         const abilityId = unit.abilities[idx];
         if (!abilityId) continue;

@@ -130,6 +130,12 @@ export interface EngineContext {
      */
     cancelActiveAbility(unitId: string, abilityId: string): void;
 
+    /**
+     * A blocked attack's cast ends: snapped to its cooldown with no refund (removed if it has none).
+     * See `endUnitCastOnBlock`.
+     */
+    endBlockedCast?(unitId: string, abilityId: string): void;
+
     /** Interrupt a unit mid-cast and refund ability costs still eligible for refund. */
     interruptUnitAndRefundAbilities?(unit: Unit): void;
 

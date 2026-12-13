@@ -26,7 +26,7 @@ export const RELEASE_CHARGE_ABILITY_ID = `${ARMORY_GROUP}09`;
 export const THROW_SHIELD_ABILITY_ID = `${ARMORY_GROUP}10`;
 export const REPAIR_POST_ABILITY_ID = `${ARMORY_GROUP}11`;
 
-/** Conjured weapon ids. Serialized as `heldConjuredWeapon.defId`. */
+/** Conjured weapon ids. Serialized as `heldConjuredWeapons[].defId`. */
 export const ARMORY_SWORD_WEAPON_ID = 'armory_sword';
 export const ARMORY_MACE_WEAPON_ID = 'armory_mace';
 export const ARMORY_SHIELD_WEAPON_ID = 'armory_shield';
@@ -58,13 +58,13 @@ export const ARMORY_ECHO_COUNT = 2;
 export const ARMORY_ECHO: EchoSpec = { count: ARMORY_ECHO_COUNT };
 
 /**
- * Held-use counts (`ConjuredWeaponDef.heldUses`). Each is read by `register.ts` and by the held
- * ability, so they stay with the weapon ids.
+ * Basic-attack uses each reload (`ConjuredWeaponDef.heldUses`). The secondary attack spends from the
+ * same pool. Each is read by `register.ts` and by the basic attack, so they stay with the weapon ids.
  */
-export const IMPROVISED_SWORD_MAX_USES = 2;
+export const IMPROVISED_SWORD_MAX_USES = 3;
 /** Uses on a conjured mace. The last swing drops it, the same way a conjured sword does. */
-export const CHARGE_MACE_MAX_USES = 2;
-/** Uses on Release Charge and on Throw Shield. Either one puts the buckler away. */
+export const CHARGE_MACE_MAX_USES = 3;
+/** Uses on Throw Shield, shared with Release Charge. Either one puts the buckler away. */
 export const SHIELD_FOLLOWUP_USES = 1;
 
 /** Conjure window shared by Create Sword, Create Mace and (via its own alias) Create Shield. */

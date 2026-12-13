@@ -6,6 +6,7 @@
  * and define their own missionId, name, enemies, and createTerrain.
  */
 
+import { equipStartingConjuredWeapons } from '../game/conjuredWeapons/runtime';
 import type { GameEngine } from '../game/GameEngine';
 import type {
     AIControllerId,
@@ -560,6 +561,7 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
             applyAbilityResearchModifiersToRuntime(unit, unit.abilityModifiers);
             applyChargedRocksEquipmentToAbilityRuntime(unit);
             applyStickSwordResearchToAbilityRuntime(unit, getResearchNodes);
+            equipStartingConjuredWeapons(unit);
             attachAmmoIfNeeded(engine, unit);
             attachResourcesFromEquipment(equippedIds, unit, engine.eventBus);
             attachReflexIfKnown(unit, engine.eventBus, playerKnowsReactions(engine, pu.playerId));

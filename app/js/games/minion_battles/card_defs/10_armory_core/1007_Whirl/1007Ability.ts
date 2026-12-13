@@ -1,14 +1,15 @@
 /**
- * Whirl — the release a conjured mace grants in place of Create Mace.
+ * Whirl — the conjured mace's secondary attack, Charge Mace's other mode.
  *
  * One spin in a ring around the caster. After the windup, the player confirms
  * on their own position: the ring and the units in it are shown, and the click
  * can still be undone. The spin is an arc sweep (`CastBehaviours.ArcSweep`): one
  * arc segment a tick turns around the caster, fading from Armory primary to
  * secondary, and each segment strikes what it covers. It damages, knocks back,
- * and stuns up to five enemies. The mace falls as the spin starts. One use.
+ * and stuns up to five enemies. It spends one of Charge Mace's uses and drops no token; spending
+ * the last one puts the mace away as the spin starts.
  * Costs Charge. Echo: the same whirlwind turns around each of the caster's dropped
- * maces, which are destroyed. The mace this whirl drops does not echo.
+ * maces, which are destroyed.
  *
  * The windup and cooldown match Swing Mace; the hit window is as long as the sweep.
  */
@@ -19,7 +20,7 @@ import whirlSvg from './whirl.svg?raw';
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { sweepSeconds, type ArcSweepConfig } from '../../../abilities/CastBehaviours/ArcSweepBehaviour';
-import { releaseHeldConjuredWeapon } from '../../../game/conjuredWeapons/runtime';
+import { releaseConjuredWeaponIfSpent } from '../../../game/conjuredWeapons/runtime';
 import { ringHitbox } from '../../../hitboxes';
 import type { Unit } from '../../../game/units/Unit';
 import { type CardDef } from '../../types';
@@ -36,6 +37,7 @@ import {
 import {
     ARMORY_ECHO_CHARGE_COST,
     ARMORY_ECHO,
+    ARMORY_MACE_WEAPON_ID,
     ARMORY_PRIMARY_COLOR_NUM,
     ARMORY_SECONDARY_COLOR_NUM,
     WHIRL_ABILITY_ID,
@@ -65,7 +67,8 @@ const WHIRL_SWEEP: ArcSweepConfig = {
     },
     visual: { colorFrom: ARMORY_PRIMARY_COLOR_NUM, colorTo: ARMORY_SECONDARY_COLOR_NUM },
     echo: ARMORY_ECHO,
-    onStart: (ctx) => releaseHeldConjuredWeapon(ctx.caster, ctx.engine, { leaveToken: true }),
+    // A secondary attack: it spent one of Charge Mace's uses, and drops no token.
+    onStart: (ctx) => releaseConjuredWeaponIfSpent(ctx.caster, ctx.engine, ARMORY_MACE_WEAPON_ID),
 };
 
 /** Game time, from the start of the cast, when the whirl's last segment strikes. */
@@ -88,7 +91,7 @@ const WHIRL_HITBOX = ringHitbox({
 });
 
 const TOOLTIP_LINES = [
-    `Deal {{DAMAGE}} damage to {{MAX_TARGETS}} adjacent enemies, {Knockback ${SWING_BAT_KNOCKBACK_TIER}} and {Stun ${MACE_WHIRL_STUN_SECONDS}}. The mace drops.`,
+    `Deal {{DAMAGE}} damage to {{MAX_TARGETS}} adjacent enemies, {Knockback ${SWING_BAT_KNOCKBACK_TIER}} and {Stun ${MACE_WHIRL_STUN_SECONDS}}.`,
     formatEchoLine(ARMORY_ECHO),
 ];
 

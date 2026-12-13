@@ -86,7 +86,7 @@ describe('SlimeShot wedge (Empowered Spirits)', () => {
             moveTo: (x: number, y: number) => { last = [x, y]; },
             lineTo: (x: number, y: number) => { lines.push(Math.hypot(x - last[0], y - last[1])); },
         } as IAbilityPreviewGraphics;
-        const active = { startTime: 0, targets: [{ type: 'pixel', position: { x: slime.x + 150, y: slime.y } }] } as never;
+        const active = { abilityId: SlimeShotAbility.id, startTime: 0, targets: [{ type: 'pixel', position: { x: slime.x + 150, y: slime.y } }] } as never;
         SlimeShotAbility.renderActivePreview!(gr, slime, active, 0.1, engine);
         const wedge = lines.filter((l) => Math.abs(l - getSlimeWedgePreviewLength(slime.radius)) < 1e-6);
         expect(wedge).toHaveLength(2);
@@ -121,7 +121,7 @@ describe('SlimeShot aim telegraph', () => {
         const { engine, slime } = setup({});
         slime.activeAbilities.length = 0;
         const { gr, lineStrokes } = recordLines();
-        const active = { startTime: 0, targets: [{ type: 'pixel' as const, position: { x: slime.x + 150, y: slime.y } }] };
+        const active = { abilityId: SlimeShotAbility.id, startTime: 0, targets: [{ type: 'pixel' as const, position: { x: slime.x + 150, y: slime.y } }] };
         SlimeShotAbility.renderActivePreview!(gr, slime, active, SLIME_SHOT_LOCK_TIME * progress, engine);
         engine.destroy();
         return lineStrokes;

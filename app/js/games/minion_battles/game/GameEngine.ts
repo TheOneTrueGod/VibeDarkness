@@ -6,6 +6,7 @@
  * preserving the existing public API via facade methods/getters.
  */
 
+import { endUnitCastOnBlock } from './units/unitAbilityLifecycle';
 import { EventBus, type CastEndedEarlyEvent, type NearbyStoneDamagedEvent } from './EventBus';
 import {
     type OrderWaiter,
@@ -1739,6 +1740,12 @@ export class GameEngine implements EngineContext {
         const unit = this.getUnit(unitId);
         if (!unit) return;
         unit.cancelActiveAbility(abilityId, this);
+    }
+
+    endBlockedCast(unitId: string, abilityId: string): void {
+        const unit = this.getUnit(unitId);
+        if (!unit) return;
+        endUnitCastOnBlock(unit, abilityId, this);
     }
 
     requestConditionalCancelPause(unit: Unit): void {

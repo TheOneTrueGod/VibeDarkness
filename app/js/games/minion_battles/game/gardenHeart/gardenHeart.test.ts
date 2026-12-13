@@ -1438,7 +1438,7 @@ describe('garden growth: the fight turns the ground to flowers', () => {
         addPlayer(centre(38), centre(38));
         const radius = (getUnitDefEntry(POD_SEED_ID)!.components![0]!.options as { radiusPx: number }).radiusPx;
         const killed = spawnFusedBody(engine, { characterId: POD_SEED_ID, x: centre(5), y: centre(5), teamId: 'enemy' })!;
-        killed.takeDamage(9999, undefined, engine.eventBus);
+        killed.takeDamage(9999, null, engine.eventBus);
         const seed = spawnFusedBody(engine, { characterId: POD_SEED_ID, x: centre(20), y: centre(20), teamId: 'enemy' })!;
         stepSeconds(6);
         expect(seed.isAlive()).toBe(false);

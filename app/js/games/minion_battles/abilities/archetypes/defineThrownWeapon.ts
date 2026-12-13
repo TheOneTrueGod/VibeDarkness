@@ -2,11 +2,14 @@
  * defineThrownWeapon — archetype factory for throwing a held conjured weapon.
  *
  * Timing: Windup `[0, windupEnd)` picks an aim point (`aimLabel`, any point, may miss);
- * Active `[windupEnd, activeEnd)` launches a sprite projectile toward it and puts the held weapon
- * away (no token); Cooldown `[activeEnd, cooldownEnd)`. The throw does nothing when no weapon is held.
+ * Active `[windupEnd, activeEnd)` launches a sprite projectile toward it; Cooldown `[activeEnd, cooldownEnd)`.
+ * The throw does nothing when `weaponId` is not held. It works as either attack of a weapon: the use is
+ * spent at cast start (a secondary attack spends the basic attack's), and a throw that spends the last
+ * use puts the weapon away with no token at the caster.
  *
  * When the projectile stops (hit, bounce end or max range), the token of `weaponId` drops where it
- * stopped. The aim preview is a line clamped to `range`, and the AI aims within `range`.
+ * stopped, unless `dropsToken` is false (a secondary-attack throw: only basic attacks drop tokens).
+ * The aim preview is a line clamped to `range`, and the AI aims within `range`.
  *
  * `echo` also throws a copy from each of the caster's tokens of that type, each aimed at the same
  * aim point (so each flies at its own angle), and destroys those tokens. Echo copies drop nothing. The aim preview draws their lines too.
@@ -27,7 +30,7 @@ import { Projectile, type ProjectileHitPolicy } from '../../game/projectiles/Pro
 import type { SpriteProjectileConfig } from '../../game/projectiles/projectile_defs/types';
 import type { ResolvedTarget } from '../../game/types';
 import type { Unit } from '../../game/units/Unit';
-import { releaseHeldConjuredWeapon, type ConjureHost } from '../../game/conjuredWeapons/runtime';
+import { isConjuredWeaponHeld, releaseConjuredWeaponIfSpent, type ConjureHost } from '../../game/conjuredWeapons/runtime';
 import { getConjuredWeaponDef } from '../../game/conjuredWeapons/registry';
 import { getAbilityTheme } from '../../themes/abilityTheme';
 import { THROW_PROJECTILE_SPEED, THROW_RANGE } from '../../card_defs/throwNumbers';
@@ -50,8 +53,10 @@ export interface ThrownWeaponConfig {
     name: string;
     image: string;
     tags?: AbilityStatic['tags'];
-    /** Registered `ConjuredWeaponDef` id whose token drops where the throw stops. */
+    /** Registered `ConjuredWeaponDef` id this throws, and whose token drops where the throw stops. */
     weaponId: string;
+    /** Default true. False leaves nothing where the throw stops. */
+    dropsToken?: boolean;
     damage: number;
     /** Pixels per second. Default `THROW_PROJECTILE_SPEED`. */
     speed?: number;
@@ -138,6 +143,7 @@ export function defineThrownWeapon(config: ThrownWeaponConfig): AbilityStatic {
         abilityTimings,
         aiSettings: { minRange: 0, maxRange: range },
         onProjectileExpired(engine, caster, projectile): void {
+            if (config.dropsToken === false) return;
             const weapon = getConjuredWeaponDef(config.weaponId);
             if (!weapon || (projectile as Projectile).expireData?.[ECHO_THROW_DATA_KEY]) return;
             leaveThrownWeapon(engine, caster, projectile as Projectile, weapon.tokenKind, config.id);
@@ -162,7 +168,7 @@ function launchThrownWeapon(
     range: number,
     trailColor: number | undefined,
 ): void {
-    if (!ctx.caster.heldConjuredWeapon) return;
+    if (!isConjuredWeaponHeld(ctx.caster, config.weaponId)) return;
     const aim = aimPoint(ctx, config.aimLabel, range);
     const dir = directionTo(ctx.caster, aim, { x: 1, y: 0 });
     const echoTokens = config.echo ? findEchoTokens(ctx.engine, ctx.caster, config.echo) : [];
@@ -171,7 +177,7 @@ function launchThrownWeapon(
         throwWeaponCopy(ctx, config, range, trailColor, token, directionTo(token, aim, dir), true);
     }
     consumeEchoTokens(ctx.engine, echoTokens);
-    releaseHeldConjuredWeapon(ctx.caster, ctx.engine, { leaveToken: false });
+    releaseConjuredWeaponIfSpent(ctx.caster, ctx.engine, config.weaponId);
 }
 
 function throwWeaponCopy(

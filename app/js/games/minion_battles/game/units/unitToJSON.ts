@@ -57,7 +57,7 @@ export function serializeUnit(unit: Unit, currentGameTick: number): Record<strin
         ...(unit.lastMoveHeading ? { lastMoveHeading: { ...unit.lastMoveHeading } } : {}),
         abilities: unit.abilities,
         ...(unit.weaponAbilityIds.length > 0 ? { weaponAbilityIds: unit.weaponAbilityIds } : {}),
-        ...(unit.heldConjuredWeapon ? { heldConjuredWeapon: unit.heldConjuredWeapon } : {}),
+        ...(unit.heldConjuredWeapons.length > 0 ? { heldConjuredWeapons: unit.heldConjuredWeapons } : {}),
         ...(unit.animation ? { animation: unit.animation } : {}),
         activeAbilities: unit.activeAbilities.map((a) => ({
             abilityId: a.abilityId,

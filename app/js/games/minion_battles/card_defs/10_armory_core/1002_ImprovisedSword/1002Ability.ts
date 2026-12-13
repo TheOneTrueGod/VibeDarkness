@@ -1,8 +1,8 @@
 /**
  * Charge Sword — the strike a conjured Armory sword grants.
  *
- * Same slash as Swing Sword (reach, thinner band, longer lunge, bleed, non-interrupting nudge) at a higher damage, two uses,
- * and no refill. Every slash drops a sword token on its impact frame, and the last one discards the
+ * Same slash as Swing Sword (reach, thinner band, longer lunge, bleed, non-interrupting nudge) at a higher damage, three uses
+ * (shared with Throw Sword), and no refill. Every slash drops a sword token on its impact frame, and the last one discards the
  * weapon. Each token exists then; its resting picture stays hidden until the toss finishes.
  * Tagged melee and sword. Swing Sword modifiers do not apply here.
  *

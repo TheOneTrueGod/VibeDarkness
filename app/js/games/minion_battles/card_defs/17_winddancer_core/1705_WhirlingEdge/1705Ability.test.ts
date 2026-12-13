@@ -7,6 +7,7 @@ import { registerAbilityForTest } from '../../../abilities/AbilityRegistry';
 import { getDerivedAbilityTooltipLines } from '../../../abilities/abilityTooltipLines';
 import { getWindupMovementMultiplier, SWIFT_KEYWORD_TOOLTIP_LINE, WINDUP_MOVEMENT_MULTIPLIERS } from '../../../abilities/windupMovement';
 import { getSelectTargetDefsFromTimings } from '../../../abilities/targeting';
+import { isAbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { findPreviewDeferredSelectLabel } from '../../../game/interaction/selectTargetLookahead';
 import type { GameEngine } from '../../../game/GameEngine';
 import type { Projectile } from '../../../game/projectiles/Projectile';
@@ -115,7 +116,7 @@ describe('Whirling Edge (1705)', () => {
 
     function selectLabels(player: Unit): string[] {
         const timings = WhirlingEdgeAbility_1705.getAbilityTimings!(player);
-        return timings.filter((t) => t.targetDef?.kind === 'select').map((t) => (
+        return timings.filter(isAbilityTimingInterval).filter((t) => t.targetDef?.kind === 'select').map((t) => (
             t.targetDef && 'label' in t.targetDef ? t.targetDef.label : ''
         ));
     }
@@ -162,7 +163,7 @@ describe('Whirling Edge (1705)', () => {
         const deepTip = WhirlingEdgeAbility_1705.getTooltipText!({ getLocalPlayerUnit: () => player }).join(' ');
         expect(deepTip).toContain(`Throw {${1 + WHIRLING_EDGE_EXTRA_THROWS}} blades`);
         const timings = WhirlingEdgeAbility_1705.getAbilityTimings!(player);
-        const selects = timings.filter((t) => t.targetDef?.kind === 'select');
+        const selects = timings.filter(isAbilityTimingInterval).filter((t) => t.targetDef?.kind === 'select');
         expect(selects.map((t) => t.targetDef && 'label' in t.targetDef ? t.targetDef.label : '')).toEqual([
             WHIRLING_EDGE_THROW_LABEL,
             WHIRLING_EDGE_SECOND_THROW_LABEL,

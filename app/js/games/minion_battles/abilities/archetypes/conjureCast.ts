@@ -1,6 +1,6 @@
 /**
  * Shared cast pieces for abilities that conjure a held weapon.
- * `startConjureCast` drops any held weapon and starts the orbit of `weaponKind` pictures (the Armory
+ * `startConjureCast` drops the same weapon if it is somehow still held, and starts the orbit of `weaponKind` pictures (the Armory
  * spell circle style, `game/spellCircles/`).
  * `equipConjuredWeaponAtEnd` equips the weapon when the conjure window closes.
  * `defineConjure` uses both; other archetypes (e.g. a conjured shield on `defineDirectionalShield`)
@@ -11,7 +11,7 @@ import type { AbilityEngineContext } from '../AbilityEngineContext';
 import { CastBehaviours } from '../CastBehaviours';
 import type { CastBehaviour } from '../castBehaviourTypes';
 import { equipConjuredWeapon, releaseHeldConjuredWeapon } from '../../game/conjuredWeapons/runtime';
-import { getConjuredWeaponDef } from '../../game/conjuredWeapons/registry';
+import { getConjuredWeaponDef, getConjuredWeaponDefByTokenKind } from '../../game/conjuredWeapons/registry';
 import { SPELL_CIRCLE_STYLE_ARMORY, spawnSpellCircle } from '../../game/spellCircles/spellCircles';
 
 /** Shape of the conjure orbit. Omitted fields use the orbit effect's `DEFAULT_WEAPON_ORBIT_*`. */
@@ -33,12 +33,14 @@ export interface ConjureOrbitConfig extends ConjureOrbitShape {
     abilityId: string;
 }
 
-/** Drop any held weapon and start the Armory spell circle: pictures of `weaponKind` orbiting the caster. */
+/**
+ * Start the Armory spell circle: pictures of `weaponKind` orbiting the caster. Other held weapons stay;
+ * the same weapon, if somehow still held, drops as a token first.
+ */
 export function startConjureCast(engine: unknown, caster: Unit, weaponKind: string, orbit: ConjureOrbitConfig): void {
     const ctx = engine as AbilityEngineContext;
-    if (caster.heldConjuredWeapon) {
-        releaseHeldConjuredWeapon(caster, ctx, { leaveToken: true });
-    }
+    const weapon = getConjuredWeaponDefByTokenKind(weaponKind);
+    if (weapon) releaseHeldConjuredWeapon(caster, ctx, { defId: weapon.id, leaveToken: true });
     spawnSpellCircle(ctx, caster, {
         style: SPELL_CIRCLE_STYLE_ARMORY,
         ...(orbit.radius !== undefined ? { radius: orbit.radius } : {}),

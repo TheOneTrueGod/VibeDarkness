@@ -239,7 +239,7 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
     unit.weaponAbilityIds = Array.isArray(data.weaponAbilityIds)
         ? (data.weaponAbilityIds as unknown[]).filter((id): id is string => typeof id === 'string')
         : [];
-    unit.heldConjuredWeapon = parseHeldConjuredWeapon(data.heldConjuredWeapon);
+    unit.heldConjuredWeapons = parseHeldConjuredWeapons(data.heldConjuredWeapons, data.heldConjuredWeapon);
     if (data.controllable === false) {
         unit.controllable = false;
     }
@@ -278,6 +278,17 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
     }
 
     // Resources are reattached by the unit subclass factory
+}
+
+/** `heldConjuredWeapons` list; an older save's single `heldConjuredWeapon` becomes a one-entry list. */
+function parseHeldConjuredWeapons(list: unknown, legacySingle: unknown): HeldConjuredWeaponState[] {
+    const raw = Array.isArray(list) ? list : [legacySingle];
+    const out: HeldConjuredWeaponState[] = [];
+    for (const entry of raw) {
+        const held = parseHeldConjuredWeapon(entry);
+        if (held && !out.some((h) => h.defId === held.defId)) out.push(held);
+    }
+    return out;
 }
 
 function parseHeldConjuredWeapon(raw: unknown): HeldConjuredWeaponState | null {

@@ -87,6 +87,7 @@ export function registerArmoryContent(): void {
         tokenKind: DROPPED_WEAPON_KIND_SWORD,
         art: { url: swordCardUrl },
         heldUses: IMPROVISED_SWORD_MAX_USES,
+        startsReloaded: true,
         dropTokenEachHeldUse: true,
     });
 
@@ -98,6 +99,7 @@ export function registerArmoryContent(): void {
         tokenKind: DROPPED_WEAPON_KIND_MACE,
         art: { url: maceCardUrl },
         heldUses: CHARGE_MACE_MAX_USES,
+        startsReloaded: true,
         dropTokenEachHeldUse: true,
     });
 
@@ -109,6 +111,7 @@ export function registerArmoryContent(): void {
         tokenKind: DROPPED_WEAPON_KIND_SHIELD,
         art: { url: shieldCardUrl },
         heldUses: SHIELD_FOLLOWUP_USES,
+        // Starts out of ammo: Create Shield is cast first.
         // Throw Shield's projectile is the token. Ending the held cast must not drop a second one.
         leaveTokenWhenHeldUsesEnd: false,
     });
