@@ -1,6 +1,7 @@
 /**
  * BattleOptionsCard - small per-player options card that flies up out of the turn plaque when the
- * plaque's gear button (right of Pass) is pressed. Options live in this browser (`featureFlags.ts`).
+ * plaque's gear button (right of Pass) is pressed. The checkboxes live in this browser (`featureFlags.ts`);
+ * Ability Tooltip Complexity is saved on the account (the same setting as the header gear).
  */
 
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -16,6 +17,7 @@ import {
     subscribeSequentialTargetingEnabled,
     subscribeTurnPromptEnabled,
 } from '../../featureFlags';
+import AbilityTooltipComplexitySelect from './AbilityTooltipComplexitySelect';
 
 /** Fly-up animation length (ms). */
 const FLY_MS = 180;
@@ -78,6 +80,7 @@ export function BattleOptionsList() {
                 checked={turnPrompt}
                 onChange={setTurnPromptEnabled}
             />
+            <AbilityTooltipComplexitySelect description="How much detail ability tooltips show." />
         </div>
     );
 }

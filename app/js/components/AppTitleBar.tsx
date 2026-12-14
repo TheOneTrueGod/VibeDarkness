@@ -1,7 +1,7 @@
 /**
  * Root chrome for authenticated users: starts menu music on campaign screens.
- * Campaign home owns the music player + logout in its header. Lobby still shows
- * the player as an overlay (Leave lives on GameScreen).
+ * Campaign home owns the music player, settings gear + logout in its header. Lobby (battle
+ * screens) shows the player and settings gear as an overlay (Leave lives on GameScreen).
  */
 import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -10,6 +10,7 @@ import { MUSIC_PLAYLIST_MENU } from '../games/minion_battles/music/musicConstant
 import MusicPlayer from '../games/minion_battles/ui/components/MusicPlayer';
 import { MAX_CONTENT_WIDTH_PX } from './battleUILayout/BattleUISlotLayout';
 import DebugConsoleToggle from './DebugConsole/DebugConsoleToggle';
+import SettingsMenu from './CampaignHomeScreen/SettingsMenu';
 
 const LOBBY_PATH_PATTERN = /^\/lobby\//;
 
@@ -39,6 +40,7 @@ export default function AppTitleBar() {
                 <div className="pointer-events-auto flex items-center gap-2">
                     <DebugConsoleToggle />
                     <MusicPlayer />
+                    <SettingsMenu />
                 </div>
             </div>
         </div>
