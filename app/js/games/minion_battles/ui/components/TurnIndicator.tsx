@@ -4,11 +4,14 @@
  * States:
  * - Your turn: "Your Turn", green embossed border
  * - Ally's turn: "<AllyName>'s Turn", yellow embossed border
- * - Playing (no one's turn): plaque shrinks, no text
+ * - Playing (no one's turn): gray border, no text
  * - Awaiting server after submit: round pill, a centred spinner, and an empty slot where Pass sits
- * - Options gear right of Pass (whenever Pass shows): opens the BattleOptionsCard, which flies up out of the plaque
+ * - Round pill (left) and Options gear (right) show in every state when side controls are given;
+ *   Pass shows beside the gear only on Your Turn. The gear opens the BattleOptionsCard, which flies
+ *   up out of the plaque.
  *
- * On state change, the plaque "blinks" closed then opens to the new text.
+ * The plaque keeps one width in every state, so the round pill and gear never move. On state
+ * change the text fades out, the border fades to the new colour, then the new text fades in.
  */
 
 import type { BattleNoticeActions } from './battleNotices';
@@ -112,8 +115,8 @@ interface TurnIndicatorProps {
      */
     freezePresentation?: boolean;
     /**
-     * Round pill (left) and Pass (right), shown while the plaque reads Your Turn (incl. ITS
-     * controls); null hides both.
+     * Round pill (left) and Options gear (right), shown in every state, plus Pass beside the gear
+     * while the plaque reads Your Turn (incl. ITS controls); null hides them all.
      */
     sideControls?: TurnIndicatorSideControls | null;
     /**
@@ -152,6 +155,8 @@ export default function TurnIndicator({
     const phaseRef = useRef(phase);
     phaseRef.current = phase;
     const [displayState, setDisplayState] = useState<TurnIndicatorState>(state);
+    /** Border colour target: changes at once, while the text waits for its fade-out. */
+    const [colorState, setColorState] = useState<TurnIndicatorState>(state);
     const [displayAllyName, setDisplayAllyName] = useState(allyName);
     const prevStateRef = useRef(state);
     const roundPillRef = useRef<HTMLDivElement | null>(null);
@@ -173,6 +178,7 @@ export default function TurnIndicator({
         setDisplayAllyName(nextAllyName);
 
         if (next === prev) return;
+        setColorState(next);
 
         const currentPhase = phaseRef.current;
 
@@ -230,30 +236,31 @@ export default function TurnIndicator({
     const effectiveDisplayState: TurnIndicatorState = forceOpenForIts
         ? 'your_turn'
         : displayState;
+    const effectiveColorState: TurnIndicatorState = forceOpenForIts ? 'your_turn' : colorState;
 
     const borderColorClass =
-        effectiveDisplayState === 'your_turn'
+        effectiveColorState === 'your_turn'
             ? 'bg-emerald-500/90'
-            : effectiveDisplayState === 'ally_turn'
+            : effectiveColorState === 'ally_turn'
               ? 'bg-amber-400/90'
               : 'bg-border-custom';
     const borderAccentClass =
-        effectiveDisplayState === 'your_turn'
+        effectiveColorState === 'your_turn'
             ? 'border-emerald-500/90'
-            : effectiveDisplayState === 'ally_turn'
+            : effectiveColorState === 'ally_turn'
               ? 'border-amber-400/90'
               : 'border-border-custom';
 
     const lineGradientLeft =
-        effectiveDisplayState === 'your_turn'
+        effectiveColorState === 'your_turn'
             ? 'bg-gradient-to-r from-transparent via-emerald-500/90 to-emerald-500/90'
-            : effectiveDisplayState === 'ally_turn'
+            : effectiveColorState === 'ally_turn'
               ? 'bg-gradient-to-r from-transparent via-amber-400/90 to-amber-400/90'
               : 'bg-gradient-to-r from-transparent via-border-custom to-border-custom';
     const lineGradientRight =
-        effectiveDisplayState === 'your_turn'
+        effectiveColorState === 'your_turn'
             ? 'bg-gradient-to-r from-emerald-500/90 via-emerald-500/90 to-transparent'
-            : effectiveDisplayState === 'ally_turn'
+            : effectiveColorState === 'ally_turn'
               ? 'bg-gradient-to-r from-amber-400/90 via-amber-400/90 to-transparent'
               : 'bg-gradient-to-r from-border-custom via-border-custom to-transparent';
 
@@ -264,18 +271,17 @@ export default function TurnIndicator({
             : displayState === 'ally_turn'
               ? `${displayAllyName}'s Turn`
               : '';
-    const sides = sideControls != null && effectiveDisplayState === 'your_turn' && !isCollapsed
-        ? sideControls
-        : null;
+    // Round pill and gear stay in every state; Pass only on Your Turn.
+    const sides = sideControls;
+    const canPass = sides != null && effectiveDisplayState === 'your_turn' && !isCollapsed;
     const plaqueStyle = {
         maxWidth: 'calc(100vw - 8rem)',
     } as const;
     const centerTextStyle = {
         width: showItsSlot
             ? `min(${sides ? 40 : 28}rem, calc(100vw - 10rem))`
-            : sides
-              ? 'min(21rem, calc(100vw - 10rem))'
-              : 'fit-content',
+            : // One width in every state, so the round pill and gear never move.
+              'min(21rem, calc(100vw - 10rem))',
         maxWidth: `min(${PLAQUE_MAX_WIDTH_PX}px, calc(100vw - 10rem))`,
     } as const;
     const roundProgress = sides ? Math.min(1, Math.max(0, sides.roundInfo.progress)) : 0;
@@ -322,7 +328,7 @@ export default function TurnIndicator({
     useEffect(() => {
         if (!hasSides) setShowRoundTooltip(false);
     }, [hasSides]);
-    const passButton = sides ? (
+    const passButton = sides && canPass ? (
         <button
             type="button"
             data-testid={TestIds.battlePass}
@@ -432,10 +438,7 @@ export default function TurnIndicator({
             />
             {/* 6-sided plaque: outer border layer + inner content layer so border is always visible */}
             <div
-                className="flex items-center justify-center mx-2 transition-all duration-[220ms] ease-out"
-                style={{
-                    transform: isCollapsed ? 'scale(0.35)' : 'scale(1)',
-                }}
+                className="flex items-center justify-center mx-2"
             >
             <div className="inline-flex max-w-full items-stretch justify-center" style={plaqueStyle}>
                     {/* Left endcap */}
@@ -455,7 +458,7 @@ export default function TurnIndicator({
                             }}
                         />
                         <div
-                            className={`absolute right-0 top-[2px] bottom-[2px] w-[2px] bg-surface-light ${isCollapsed ? 'hidden' : ''}`}
+                            className="absolute right-0 top-[2px] bottom-[2px] w-[2px] bg-surface-light"
                             aria-hidden="true"
                         />
                     </div>
@@ -501,7 +504,7 @@ export default function TurnIndicator({
                                     <div className="pointer-events-none absolute inset-y-0 left-2 right-2 flex items-center justify-between">
                                         {roundPill}
                                         <div className="pointer-events-auto flex items-center gap-2">
-                                            {passButton}
+                                            {canPass ? passButton : passPlaceholder}
                                             {optionsButton}
                                         </div>
                                     </div>
@@ -513,10 +516,10 @@ export default function TurnIndicator({
                                         ${displayState === 'ally_turn' ? 'text-amber-200' : ''}
                                         ${displayState === 'playing' ? 'text-gray-400' : ''}
                                     `}
-                                    style={{ opacity: isExpanded && text ? 1 : 0 }}
+                                    style={{ opacity: isExpanded && text ? 1 : 0, transition: `opacity ${BLINK_DURATION_MS}ms ease-out` }}
                                     title={displayState === 'your_turn' ? pauseLabel?.title : undefined}
                                 >
-                                    {text || (isCollapsed ? '' : '—')}
+                                    {text}
                                 </span>
                                 </>
                             )}
@@ -540,7 +543,7 @@ export default function TurnIndicator({
                             }}
                         />
                         <div
-                            className={`absolute left-0 top-[2px] bottom-[2px] w-[2px] bg-surface-light ${isCollapsed ? 'hidden' : ''}`}
+                            className="absolute left-0 top-[2px] bottom-[2px] w-[2px] bg-surface-light"
                             aria-hidden="true"
                         />
                     </div>
