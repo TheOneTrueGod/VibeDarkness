@@ -24,7 +24,6 @@ import { TerrainGrid, CELL_SIZE, stitchTerrain } from '../../../terrain/TerrainG
 import { TerrainType } from '../../../terrain/TerrainType';
 import {
     MAP_SEGMENT_50_50_CRYSTAL_CAVE,
-    CAVE_CAMPFIRE,
     crystalSpecialTilesAt,
     OUTSIDE_CAVE_MOUTH_ZONE,
 } from '../MapSegments/50_50_crystal_cave';
@@ -271,7 +270,7 @@ const CLIFF_PATH_LIGHTS: SpecialTilePlacement[] = CLIFF_PATH_CAMPFIRE_POINTS.map
 export const QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT = { col: 12, row: BOTTOM_OFFSET_ROW } as const;
 
 const SPECIAL_TILES: SpecialTilePlacement[] = [
-    crystalLight(CAVE_CAMPFIRE.col, CAVE_CAMPFIRE.row + BOTTOM_OFFSET_ROW),
+    crystalLight(13, 30),
     ...crystalSpecialTilesAt(0, BOTTOM_OFFSET_ROW),
     ...CLIFF_PATH_LIGHTS,
     crystalLight(QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT.col, QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT.row),

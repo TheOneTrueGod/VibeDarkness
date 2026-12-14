@@ -58,7 +58,7 @@ describe('quest_push_north', () => {
             lights.some((t) => t.col === col && t.row === row && t.emitsLight);
         expect(at(8, 21)).toBe(true);
         expect(at(14, 13)).toBe(true);
-        expect(at(19, 32)).toBe(true);
+        expect(at(13, 30)).toBe(true);
         expect(
             at(QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT.col, QUEST_PUSH_NORTH_CAVE_ENTRANCE_LIGHT.row),
         ).toBe(true);
