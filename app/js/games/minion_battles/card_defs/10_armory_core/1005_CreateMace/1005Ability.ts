@@ -1,5 +1,5 @@
 /**
- * Create Mace — conjure a mace over one second, then hold it.
+ * Recharge Mace — conjure a mace over one second, then hold it.
  *
  * Four mace icons spin out around the caster, circle, and come back in.
  * The caster can keep walking, at reduced speed. This card becomes Charge Mace,
@@ -13,9 +13,8 @@ import chargeMaceSvg from '../chargeMace.svg?raw';
 import { type CardDef } from '../../types';
 import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import { formatTooltipLegacyLines } from '../../../abilities/tooltipTokens';
-import { ResourceId } from '../../../resources/resourceIds';
 import {
-    ARMORY_CREATE_CHARGE_COST,
+    ARMORY_CREATE_RESOURCE_COSTS,
     ARMORY_CREATE_MAX_USES,
     ARMORY_CREATE_RECOVERIES,
     ARMORY_CONJURE_ORBIT,
@@ -31,11 +30,11 @@ const TOOLTIP_LINES = [
 
 export const CreateMaceAbility_1005 = defineConjure({
     id: CREATE_MACE_ABILITY_ID,
-    name: 'Create Mace',
+    name: 'Recharge Mace',
     flavorText: 'You pack rock onto rock until it is too heavy to hold back.',
     image: chargeMaceSvg,
     weaponId: ARMORY_MACE_WEAPON_ID,
-    resourceCost: { resourceId: ResourceId.Charge, amount: ARMORY_CREATE_CHARGE_COST },
+    resourceCosts: ARMORY_CREATE_RESOURCE_COSTS,
     maxUses: ARMORY_CREATE_MAX_USES,
     recoveries: ARMORY_CREATE_RECOVERIES,
     duration: CREATE_SWORD_CAST_DURATION,

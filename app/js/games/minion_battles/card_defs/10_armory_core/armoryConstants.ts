@@ -6,6 +6,7 @@
  * (`CHARGE_MAX`, `CHARGE_MISSION_START`, `CHARGE_PER_ROUND`) live in `resources/Charge.ts`.
  */
 import { AbilityGroupId, formatGroupId } from '../AbilityGroupId';
+import { ResourceId } from '../../resources/resourceIds';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { DEFAULT_THEME_SHADE_FACTOR, getThemeById } from '../../themes/abilityTheme';
 import { ARMORY_THEME } from '../../themes/abilityThemes';
@@ -43,8 +44,13 @@ export const ARMORY_REPAIR_POST_DEF_ID = 'armory_repair_post';
 
 /** Dropped weapons Deploy Turret and Repair Post need within reach of the caster. They are destroyed on use. */
 export const ARMORY_DEPLOYABLE_WEAPON_COST = 4;
-/** Charge for Create Sword, Create Mace and Create Shield: the abilities that put tokens down. */
-export const ARMORY_CREATE_CHARGE_COST = 1;
+/**
+ * Heat for Recharge Sword, Recharge Mace and Create Shield; they cost no Charge. Each point of Heat takes one
+ * Charge slot until it dissipates, and Charge above the lowered max is lost at once.
+ */
+export const ARMORY_CREATE_HEAT_COST = 1;
+/** Every Create ability's cost: Heat only. */
+export const ARMORY_CREATE_RESOURCE_COSTS = [{ resourceId: ResourceId.Heat, amount: ARMORY_CREATE_HEAT_COST }];
 /** Charge for Throw Sword, Whirl and Release Charge: the abilities that echo at the tokens. */
 export const ARMORY_ECHO_CHARGE_COST = 1;
 /** Uses on each Create ability, all refilled at round start. */

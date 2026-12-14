@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ResourceDisplay } from '../../../../../games/minion_battles/resources/Resource';
+import type { ReservedSlotsDisplay, ResourceDisplay } from '../../../../../games/minion_battles/resources/Resource';
 import { ALL_RESOURCE_DISPLAY_DEFS } from '../../../../../games/minion_battles/resources/resourceDisplayDefs';
 import { ResourceCostIcon } from '../../../../../games/minion_battles/ui/components/resources/ResourceCostIcon';
 import { ResourceBarRow } from '../../../../../games/minion_battles/ui/components/resources/ResourceBarRow';
@@ -20,12 +20,41 @@ const FILL_COLUMNS: readonly (readonly number[])[] = [
     [66, 100],
 ];
 
+/** What a host bar shows for `count` points of the resource that reserves its slots (Heat in Charge's bar). */
+function reservedSlotsOf(reserver: ResourceDef, count: number): ReservedSlotsDisplay {
+    return {
+        id: reserver.id,
+        name: reserver.name,
+        count,
+        color: reserver.color,
+        ...(reserver.pipBorderColor !== undefined ? { borderColor: reserver.pipBorderColor } : {}),
+        ...(reserver.pipShape !== undefined ? { pipShape: reserver.pipShape } : {}),
+        perRoundLoss: 1,
+    };
+}
+
 /**
  * The bar a resource uses in battle. HP draws as the segmented health bar under the portrait, and
  * Shield as that bar's overlay; every other resource is a `ResourceBarRow` in the unit panel.
  */
-function ResourceBarAtFill({ def, fillPct }: { def: ResourceDef; fillPct: number }) {
+function ResourceBarAtFill({ def, fillPct, reserved }: { def: ResourceDef; fillPct: number; reserved: number }) {
     const current = Math.round((fillPct / 100) * def.max);
+    // A resource drawn inside another's bar (Heat): show the host bar, this resource at the fill, the rest full.
+    const host = def.reservesSlotsOf ? ALL_RESOURCE_DISPLAY_DEFS.find((d) => d.id === def.reservesSlotsOf) : undefined;
+    if (host) {
+        const taken = Math.min(host.max, current);
+        return <ResourceBarRow resource={{ ...host, current: host.max - taken, reservedSlots: reservedSlotsOf(def, taken) }} />;
+    }
+    // A host bar: the `reserved` control's points of its reserving resource, from the right end.
+    const reserver = ALL_RESOURCE_DISPLAY_DEFS.find((d) => d.reservesSlotsOf === def.id);
+    if (reserver && reserved > 0) {
+        const taken = Math.min(def.max, reserved);
+        return (
+            <ResourceBarRow
+                resource={{ ...def, current: Math.min(current, def.max - taken), reservedSlots: reservedSlotsOf(reserver, taken) }}
+            />
+        );
+    }
     if (def.id === 'hp') {
         return (
             <div className="w-[100px]">
@@ -51,6 +80,7 @@ function ResourcesTable({ values }: { values: StorybookControlValues }) {
     const search = controlString(values, 'resource');
     const customFill = controlNumber(values, 'fill');
     const customCost = controlNumber(values, 'cost');
+    const reserved = controlNumber(values, 'reserved');
     const defs = ALL_RESOURCE_DISPLAY_DEFS.filter((d) => matchesSearch(search, d.name, d.id, d.barStyle ?? ''));
 
     return (
@@ -97,13 +127,13 @@ function ResourcesTable({ values }: { values: StorybookControlValues }) {
                                 <td key={fills.join('-')} className={TD_CLASS}>
                                     <div className="flex flex-col gap-2">
                                         {fills.map((f) => (
-                                            <ResourceBarAtFill key={f} def={def} fillPct={f} />
+                                            <ResourceBarAtFill key={f} def={def} fillPct={f} reserved={reserved} />
                                         ))}
                                     </div>
                                 </td>
                             ))}
                             <td className={TD_CLASS}>
-                                <ResourceBarAtFill def={def} fillPct={customFill} />
+                                <ResourceBarAtFill def={def} fillPct={customFill} reserved={reserved} />
                             </td>
                         </tr>
                     ))}
@@ -125,7 +155,7 @@ export const RESOURCES_STORY: StorybookEntry = {
     id: 'resources',
     name: 'Resources',
     description:
-        'One row per ALL_RESOURCE_DISPLAY_DEFS entry: ResourceCostIcon at 1x / 3x, and the in-game bar at several fills (HealthSegmentBar for HP and Shield, ResourceBarRow otherwise). Every control is a URL parameter, e.g. ?resource=water&fill=25.',
+        'One row per ALL_RESOURCE_DISPLAY_DEFS entry: ResourceCostIcon at 1x / 3x, and the in-game bar at several fills (HealthSegmentBar for HP and Shield, ResourceBarRow otherwise). A resource that reserves the slots of another (Heat) draws inside that host bar; the Reserved slots control sets how many the host bar shows. Every control is a URL parameter, e.g. ?resource=water&fill=25 or ?resource=charge&reserved=2.',
     controls: [
         {
             kind: 'search',
@@ -137,6 +167,7 @@ export const RESOURCES_STORY: StorybookEntry = {
         },
         { kind: 'range', id: 'fill', label: 'Custom bar fill', min: 0, max: 100, defaultValue: 50, unit: '%' },
         { kind: 'range', id: 'cost', label: 'Custom cost', min: 1, max: 9, defaultValue: 2, unit: 'x' },
+        { kind: 'range', id: 'reserved', label: 'Reserved slots (Heat in Charge)', min: 0, max: 4, defaultValue: 1 },
     ],
     render: (values) => <ResourcesTable values={values} />,
 };

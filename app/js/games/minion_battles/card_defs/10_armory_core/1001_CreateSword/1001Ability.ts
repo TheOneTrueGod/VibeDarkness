@@ -1,5 +1,5 @@
 /**
- * Create Sword — conjure a blade over one second, then hold it.
+ * Recharge Sword — conjure a blade over one second, then hold it.
  *
  * Four sword icons spin out around the caster, circle, and come back in.
  * The caster can keep walking, at reduced speed. This card becomes Charge Sword,
@@ -13,9 +13,8 @@ import chargeSwordSvg from '../chargeSword.svg?raw';
 import { type CardDef } from '../../types';
 import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import { formatTooltipLegacyLines } from '../../../abilities/tooltipTokens';
-import { ResourceId } from '../../../resources/resourceIds';
 import {
-    ARMORY_CREATE_CHARGE_COST,
+    ARMORY_CREATE_RESOURCE_COSTS,
     ARMORY_CREATE_MAX_USES,
     ARMORY_CREATE_RECOVERIES,
     ARMORY_CONJURE_ORBIT,
@@ -31,11 +30,11 @@ const TOOLTIP_LINES = [
 
 export const CreateSwordAbility = defineConjure({
     id: CREATE_SWORD_ABILITY_ID,
-    name: 'Create Sword',
+    name: 'Recharge Sword',
     flavorText: 'You hum energy into the ground, and the iron rises to meet your hand as an edge.',
     image: chargeSwordSvg,
     weaponId: ARMORY_SWORD_WEAPON_ID,
-    resourceCost: { resourceId: ResourceId.Charge, amount: ARMORY_CREATE_CHARGE_COST },
+    resourceCosts: ARMORY_CREATE_RESOURCE_COSTS,
     maxUses: ARMORY_CREATE_MAX_USES,
     recoveries: ARMORY_CREATE_RECOVERIES,
     duration: CREATE_SWORD_CAST_DURATION,

@@ -61,8 +61,9 @@ export function UnitResourcePanel({ unit, gameTime, roundNumber }: UnitResourceP
           }))
         : unit.resources;
 
-    // Movement is rendered as shoe icons in the HP row; exclude from generic bars
-    const displayResources = allResources.filter((r) => r.id !== 'movement_points');
+    // Movement is rendered as shoe icons in the HP row; exclude from generic bars. A resource that
+    // reserves another's slots (Heat) is drawn inside that resource's bar instead of on its own row.
+    const displayResources = allResources.filter((r) => r.id !== 'movement_points' && !r.reservesSlotsOf);
     const movementResource = allResources.find((r) => r.id === 'movement_points');
     const movementCount = movementResource ? Math.floor(movementResource.current) : 0;
 

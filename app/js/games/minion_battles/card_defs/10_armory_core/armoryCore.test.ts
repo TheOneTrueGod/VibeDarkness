@@ -37,7 +37,7 @@ import {
 } from '../../../../researchTrees/trees/armory';
 import { listTier10RootCoreCandidates } from '../../storylines/WorldOfDarkness/missions/006_core_awakening';
 import {
-    ARMORY_CREATE_CHARGE_COST,
+    ARMORY_CREATE_HEAT_COST,
     ARMORY_DEPLOYABLE_WEAPON_COST,
     ARMORY_ECHO,
     ARMORY_ECHO_CHARGE_COST,
@@ -76,7 +76,7 @@ import {
     THROW_SHIELD_DAMAGE,
     THROW_SHIELD_TRAIL_RADIUS,
 } from './1010_ThrowShield/1010Constants';
-import { CHARGE_MISSION_START } from '../../resources/Charge';
+import { CHARGE_MAX, CHARGE_MISSION_START } from '../../resources/Charge';
 import { IMPROVISED_SWORD_COOLDOWN_END, IMPROVISED_SWORD_DAMAGE } from './1002_ImprovisedSword/1002Constants';
 import { THROW_SWORD_COOLDOWN_END, THROW_SWORD_DAMAGE } from './1003_ThrowSword/1003Constants';
 import { RELEASE_CHARGE_DAMAGE, RELEASE_CHARGE_ECHO_RADIUS } from './1009_ReleaseCharge/1009Constants';
@@ -273,6 +273,32 @@ describe('Armory Core', () => {
         expect(player.abilityRuntime[CHARGE_MACE_ABILITY_ID]?.currentUses).toBe(CHARGE_MACE_MAX_USES);
         expect(IMPROVISED_SWORD_MAX_USES).toBe(3);
         expect(CHARGE_MACE_MAX_USES).toBe(3);
+    });
+
+    it('Recharge Sword, Recharge Mace and Create Shield cost Heat and no Charge; Heat dissipates before Charge recovers', () => {
+        expect(CreateSwordAbility.name).toBe('Recharge Sword');
+        expect(CreateMaceAbility_1005.name).toBe('Recharge Mace');
+        for (const ability of [CreateSwordAbility, CreateMaceAbility_1005, CreateShieldAbility_1008]) {
+            expect(ability.resourceCosts).toEqual([{ resourceId: 'heat', amount: ARMORY_CREATE_HEAT_COST }]);
+        }
+        const { engine } = armoryBattle();
+        const player = engine.units[0]!;
+        const charge = player.getResource('charge')!;
+        const heat = player.getResource('heat')!;
+        expect(heat.current).toBe(0);
+        expect(heat.reservesFrom).toBe(charge);
+        outOfAmmo(engine, player, ARMORY_SWORD_WEAPON_ID);
+        charge.current = CHARGE_MAX;
+        executeUnitAbility(player, CreateSwordAbility, [], engine);
+        // A full bar: the Heat takes a slot, so Charge drops to its lowered max at once.
+        expect(charge.current).toBe(CHARGE_MAX - ARMORY_CREATE_HEAT_COST);
+        expect(heat.current).toBe(ARMORY_CREATE_HEAT_COST);
+        expect(charge.capacity).toBe(CHARGE_MAX - ARMORY_CREATE_HEAT_COST);
+        // Heat dissipates first, so Charge's recovery fills the slot it frees.
+        engine.roundNumber = 2;
+        player.onRoundStart(2, engine);
+        expect(heat.current).toBe(0);
+        expect(charge.current).toBe(CHARGE_MAX);
     });
 
     it('Deploy Turret is its own research node after the core', () => {
@@ -734,7 +760,7 @@ describe('Create Mace', () => {
         expect(CreateMaceAbility_1005.image).toContain(ARMORY_PRIMARY_COLOR);
         expect(CreateMaceAbility_1005.image).toContain(ARMORY_SECONDARY_COLOR);
         expect(CreateMaceAbility_1005.image).toContain(ARMORY_PRIMARY_SHADE_COLOR);
-        expect(CreateMaceAbility_1005.name).toBe('Create Mace');
+        expect(CreateMaceAbility_1005.name).toBe('Recharge Mace');
         expect(ChargeMaceAbility_1006.name).toBe('Charge Mace');
         expect(WhirlAbility_1007.name).toBe('Whirl');
         const core = armoryTree.nodes.find((entry) => entry.id === ARMORY_NODE_CORE);
@@ -757,7 +783,7 @@ describe('Create Mace', () => {
             (effect) => effect.effectData?.weaponKind === DROPPED_WEAPON_KIND_MACE,
         );
         expect(orbit).toBeDefined();
-        expect(player.getResource('charge')?.current).toBe(chargeBefore - ARMORY_CREATE_CHARGE_COST);
+        expect(player.getResource('charge')?.current).toBe(Math.min(chargeBefore, CHARGE_MAX - ARMORY_CREATE_HEAT_COST));
         step(engine, CREATE_SWORD_CAST_DURATION + FIXED_DT);
         expect(holds(player, ARMORY_MACE_WEAPON_ID)).toBe(true);
         const createAt = player.abilities.indexOf(CREATE_MACE_ABILITY_ID);
@@ -945,7 +971,7 @@ describe('Create Shield', () => {
         expect(hold.start).toBe(CREATE_SHIELD_INTERRUPT_AT);
         expect(hold.end).toBe(CREATE_SHIELD_CAST_DURATION);
         expect(block.conditionalCancel?.abilityTagFilter).toBeUndefined();
-        expect(CreateShieldAbility_1008.resourceCost).toEqual({ resourceId: 'charge', amount: ARMORY_CREATE_CHARGE_COST });
+        expect(CreateShieldAbility_1008.resourceCosts).toEqual([{ resourceId: 'heat', amount: ARMORY_CREATE_HEAT_COST }]);
         expect(ReleaseChargeAbility_1009.resourceCost).toEqual({ resourceId: 'charge', amount: ARMORY_ECHO_CHARGE_COST });
         expect(ThrowShieldAbility_1010.resourceCost).toBeNull();
         const node = armoryTree.nodes.find((entry) => entry.id === ARMORY_NODE_CREATE_SHIELD);
@@ -968,7 +994,8 @@ describe('Create Shield', () => {
         const attacker = placeTargetDummy(engine, { x: PLAYER.x + CELL_SIZE * 3, y: PLAYER.y }, 'shield_attacker');
         const chargeBefore = charge(player);
         executeUnitAbility(player, CreateShieldAbility_1008, [AIM], engine);
-        expect(charge(player)).toBe(chargeBefore - ARMORY_CREATE_CHARGE_COST);
+        const chargeCap = CHARGE_MAX - ARMORY_CREATE_HEAT_COST;
+        expect(charge(player)).toBe(Math.min(chargeBefore, chargeCap));
         const orbit = engine.state.effectManager.effects.find(
             (effect) => effect.effectData?.weaponKind === DROPPED_WEAPON_KIND_SHIELD,
         );
@@ -991,7 +1018,7 @@ describe('Create Shield', () => {
         }
         advanceToShieldInterrupt(engine);
         expect(player.hp).toBe(hp);
-        expect(charge(player)).toBe(chargeBefore - ARMORY_CREATE_CHARGE_COST + SHIELD_BLOCK_CHARGE_GRANT);
+        expect(charge(player)).toBe(Math.min(chargeBefore + SHIELD_BLOCK_CHARGE_GRANT, chargeCap));
         expect(holds(player, ARMORY_SHIELD_WEAPON_ID)).toBe(true);
         expect(player.abilityRuntime[CREATE_SHIELD_ABILITY_ID]?.active).toBe(false);
         expect(player.activeAbilities.some((active) => active.conditionalCancelPaused)).toBe(true);
@@ -1085,7 +1112,7 @@ describe('Create Shield', () => {
         expect(player.activeAbilities.some((active) => active.abilityId === CREATE_SHIELD_ABILITY_ID)).toBe(false);
         expect(holds(player, ARMORY_SHIELD_WEAPON_ID)).toBe(true);
         expect(player.abilityRuntime[CREATE_SHIELD_ABILITY_ID]?.active).toBe(false);
-        expect(charge(player)).toBe(chargeBefore - ARMORY_CREATE_CHARGE_COST);
+        expect(charge(player)).toBe(Math.min(chargeBefore, CHARGE_MAX - ARMORY_CREATE_HEAT_COST));
     });
 
     it('holds the buckler without Charge when nothing is blocked', () => {
@@ -1093,7 +1120,7 @@ describe('Create Shield', () => {
         const player = engine.units[0]!;
         const chargeBefore = charge(player);
         conjureShield(engine);
-        expect(charge(player)).toBe(chargeBefore - ARMORY_CREATE_CHARGE_COST);
+        expect(charge(player)).toBe(Math.min(chargeBefore, CHARGE_MAX - ARMORY_CREATE_HEAT_COST));
         expect(holds(player, ARMORY_SHIELD_WEAPON_ID)).toBe(true);
     });
 
@@ -1202,7 +1229,7 @@ function tokenIds(engine: GameEngine): string[] {
 describe('Echo', () => {
     it('makes the Create abilities cheap, with two uses refilled each round, and the echo abilities cost Charge', () => {
         for (const ability of [CreateSwordAbility, CreateMaceAbility_1005, CreateShieldAbility_1008]) {
-            expect(ability.resourceCost).toEqual({ resourceId: 'charge', amount: 1 });
+            expect(ability.resourceCosts).toEqual([{ resourceId: 'heat', amount: ARMORY_CREATE_HEAT_COST }]);
             expect(ability.maxUses).toBe(ARMORY_CREATE_MAX_USES);
             expect(ability.recoveries).toEqual([
                 { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: ARMORY_CREATE_MAX_USES },

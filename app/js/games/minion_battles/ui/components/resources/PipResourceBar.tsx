@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ResourceDisplay } from '../../../resources/Resource';
+import type { ReservedSlotsDisplay, ResourceDisplay } from '../../../resources/Resource';
 
 interface PipResourceBarProps {
     resource: ResourceDisplay;
@@ -129,6 +129,73 @@ function SwirlPip({ color, accent, gust, filled }: { color: string; accent: stri
     );
 }
 
+/** Flame pip size (width and height), in pixels: a touch over an orb so the flame reads. */
+const FLAME_SIZE = 12;
+/** Two flame outlines (tall and short) the flame morphs between, in a radius-10 pip. Same command layout so they tween. */
+const FLAME_PATH_TALL = 'M0 7 C-4.5 7 -5.5 3 -4 0 C-3 -2.5 -1.5 -3.5 -1 -7.5 C1 -5 2.5 -4 4 -1 C5.5 2.5 4 7 0 7 Z';
+const FLAME_PATH_SHORT = 'M0 7 C-4.8 7 -5.8 3.5 -4.2 0.5 C-3 -1.5 -0.5 -2.5 0.5 -5.5 C2 -3.5 3.5 -2.5 4.5 0 C5.8 3 4.2 7 0 7 Z';
+/** Inner core of the flame, morphing the other way. */
+const FLAME_CORE_TALL = 'M0 6 C-2.2 6 -2.6 3.5 -1.6 1.5 C-1 0.3 -0.5 -0.8 0 -3 C1 -1.5 2.2 0 2.2 2.5 C2.2 4.5 1.4 6 0 6 Z';
+const FLAME_CORE_SHORT = 'M0 6 C-2.4 6 -2.8 4 -1.8 2.2 C-1.2 1.2 -0.4 0.4 0.4 -1.5 C1.4 -0.4 2.4 1 2.4 3 C2.4 4.8 1.4 6 0 6 Z';
+
+/**
+ * One flame pip (Heat): a red-rimmed orange orb with a flickering flame inside, drawn in another resource's
+ * bar for each slot it takes. `phase` staggers the flicker so neighbouring pips do not move in step.
+ */
+function FlamePip({ color, border, phase }: { color: string; border: string; phase: number }) {
+    return (
+        <svg
+            className="shrink-0"
+            width={FLAME_SIZE}
+            height={FLAME_SIZE}
+            viewBox="-11 -11 22 22"
+            style={{ filter: `drop-shadow(0 0 2px ${color})` }}
+            data-pip="flame"
+            aria-hidden
+        >
+            <circle r={9.5} fill={color} stroke={border} strokeWidth={2} />
+            <path d={FLAME_PATH_TALL} fill={border} opacity={0.9}>
+                <animate
+                    attributeName="d"
+                    values={`${FLAME_PATH_TALL};${FLAME_PATH_SHORT};${FLAME_PATH_TALL}`}
+                    dur="0.7s"
+                    begin={`-${phase}s`}
+                    repeatCount="indefinite"
+                />
+            </path>
+            <path d={FLAME_CORE_SHORT} fill="#fde68a">
+                <animate
+                    attributeName="d"
+                    values={`${FLAME_CORE_SHORT};${FLAME_CORE_TALL};${FLAME_CORE_SHORT}`}
+                    dur="0.55s"
+                    begin={`-${phase}s`}
+                    repeatCount="indefinite"
+                />
+            </path>
+        </svg>
+    );
+}
+
+/** Index of the first reserved pip: reserved slots fill the bar from its right end. */
+function firstReservedIndex(count: number, reserved: ReservedSlotsDisplay | undefined): number {
+    return count - Math.max(0, Math.min(count, Math.floor(reserved?.count ?? 0)));
+}
+
+/** A reserved slot's pip, in the reserving resource's look. Only `flame` and plain orbs so far. */
+function ReservedPip({ reserved, index }: { reserved: ReservedSlotsDisplay; index: number }) {
+    const border = reserved.borderColor ?? reserved.color;
+    if (reserved.pipShape === 'flame') {
+        return <FlamePip color={reserved.color} border={border} phase={(index * 0.23) % 0.7} />;
+    }
+    return (
+        <div
+            className="shrink-0 rounded-full"
+            style={{ width: PIP_SIZE, height: PIP_SIZE, border: `1px solid ${border}`, backgroundColor: reserved.color }}
+            data-pip="reserved"
+        />
+    );
+}
+
 /** How often a crackle re-forks (ms). */
 const CRACKLE_FRAME_MS = 110;
 
@@ -178,18 +245,23 @@ function useCrackleFrame(active: boolean): number {
  * With `pipCrackleColor`, each filled orb has a small lightning crackle flickering over it.
  * `pipShape: 'paw'` draws paw prints instead (filled in `color`, unfilled in `pipEmptyColor`).
  * `pipShape: 'swirl'` draws wind trapped in an orb (`SwirlPip`, coloured by `pipAccentColor` / `pipGustColor`).
+ * `reservedSlots` (Heat in Charge's bar) takes pips from the right end, drawn in the reserving resource's look.
  */
 export function PipResourceBar({ resource }: PipResourceBarProps) {
     const count = Math.max(0, Math.floor(resource.max));
     const filled = Math.floor(resource.current);
     const crackle = resource.pipCrackleColor;
     const frame = useCrackleFrame(crackle !== undefined && filled > 0);
+    const reserved = resource.reservedSlots;
+    const reservedFrom = firstReservedIndex(count, reserved);
+    /** The pip for slot `i` when another resource holds it, else null. */
+    const reservedPip = (i: number) => (reserved && i >= reservedFrom ? <ReservedPip key={i} reserved={reserved} index={i} /> : null);
     if (resource.pipShape === 'swirl') {
         const accent = resource.pipAccentColor ?? '#ffffff';
         const gust = resource.pipGustColor ?? accent;
         return (
             <div className="flex min-h-4 flex-wrap items-center gap-[2px]">
-                {Array.from({ length: count }, (_, i) => (
+                {Array.from({ length: count }, (_, i) => reservedPip(i) ?? (
                     <SwirlPip key={i} color={resource.color} accent={accent} gust={gust} filled={i < filled} />
                 ))}
             </div>
@@ -199,7 +271,7 @@ export function PipResourceBar({ resource }: PipResourceBarProps) {
         const empty = resource.pipEmptyColor ?? resource.color;
         return (
             <div className="flex min-h-4 flex-wrap items-center gap-[2px]">
-                {Array.from({ length: count }, (_, i) => (
+                {Array.from({ length: count }, (_, i) => reservedPip(i) ?? (
                     <PawPip key={i} color={i < filled ? resource.color : empty} filled={i < filled} />
                 ))}
             </div>
@@ -208,6 +280,8 @@ export function PipResourceBar({ resource }: PipResourceBarProps) {
     return (
         <div className="flex min-h-4 flex-wrap items-center gap-[3px]">
             {Array.from({ length: count }, (_, i) => {
+                const taken = reservedPip(i);
+                if (taken) return taken;
                 const isFilled = i < filled;
                 const path = crackle && isFilled ? cracklePath(i, frame) : null;
                 return (

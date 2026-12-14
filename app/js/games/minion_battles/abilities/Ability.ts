@@ -1087,7 +1087,11 @@ export function spendAbilityCost(unit: Unit, ability: AbilityStatic): boolean {
     const costs = getAbilityResourceCosts(ability, unit);
     if (costs.length === 0) return true;
     if (!canAffordAbility(unit, ability)) return false;
-    for (const cost of costs) {
+    // Inverted costs (Heat) are paid last, so a host they take slots from (Charge) has already paid its own.
+    const ordered = [...costs].sort(
+        (a, b) => Number(unit.getResource(a.resourceId)?.inverted ?? false) - Number(unit.getResource(b.resourceId)?.inverted ?? false),
+    );
+    for (const cost of ordered) {
         const resource = unit.getResource(cost.resourceId);
         if (!resource) return false;
         if (cost.allowPartialIfPositive) {
@@ -1112,7 +1116,12 @@ export function refundAbilityCost(
     cast?: ComboChainPlace,
 ): void {
     if (elapsed >= getDoNotRefundCutoffElapsed(ability, unit)) return;
-    for (const cost of getAbilityResourceCosts(ability, unit, cast ? comboCostContextOfCast(cast) : null)) {
+    const costs = getAbilityResourceCosts(ability, unit, cast ? comboCostContextOfCast(cast) : null);
+    // Inverted costs (Heat) are refunded first, so the slots they free can take the host's (Charge's) refund.
+    const ordered = [...costs].sort(
+        (a, b) => Number(unit.getResource(b.resourceId)?.inverted ?? false) - Number(unit.getResource(a.resourceId)?.inverted ?? false),
+    );
+    for (const cost of ordered) {
         const resource = unit.getResource(cost.resourceId);
         if (resource) resource.add(cost.amount);
     }

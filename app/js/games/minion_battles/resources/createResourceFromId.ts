@@ -9,6 +9,7 @@ import { Resonance } from './Resonance';
 import { Rock } from './Rock';
 import { SuperBar } from './SuperBar';
 import { Charge } from './Charge';
+import { Heat } from './Heat';
 import { Static } from './Static';
 import { Water } from './Water';
 import { Reflex } from './Reflex';
@@ -31,6 +32,7 @@ const RESOURCE_FACTORIES: { [K in ResourceId]: () => Resource } = {
     movement_points: () => new Movement(),
     super: () => new SuperBar(),
     charge: () => new Charge(),
+    heat: () => new Heat(),
     static: () => new Static(),
     water: () => new Water(),
     reflex: () => new Reflex(),

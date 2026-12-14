@@ -90,6 +90,21 @@ export function ResourceBarRow({ resource }: ResourceBarRowProps) {
                         + <span style={{ color: resource.color }}>{resource.perSecondGain.toFixed(1)}</span>/s
                     </div>
                 )}
+                {resource.reservedSlots && (
+                    <>
+                        <div className="whitespace-nowrap">
+                            {resource.reservedSlots.name}:{' '}
+                            <span style={{ color: resource.reservedSlots.color }}>{resource.reservedSlots.count}</span>
+                            {' '}(-{resource.reservedSlots.count} max {resource.name})
+                        </div>
+                        {resource.reservedSlots.perRoundLoss !== undefined && (
+                            <div className="whitespace-nowrap">
+                                -<span style={{ color: resource.reservedSlots.color }}>{resource.reservedSlots.perRoundLoss}</span>{' '}
+                                {resource.reservedSlots.name} per round
+                            </div>
+                        )}
+                    </>
+                )}
                 {resource.tooltipNotes?.map((line, i) => (
                     <div key={`note-${i}`} className="whitespace-nowrap text-gray-400">
                         {line}

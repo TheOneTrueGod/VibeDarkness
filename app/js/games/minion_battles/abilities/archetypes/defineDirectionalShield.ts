@@ -51,6 +51,8 @@ export interface DirectionalShieldConfig {
 
     // ---- Ability meta ----
     resourceCost?: AbilityStatic['resourceCost'];
+    /** Multiple costs (e.g. Charge and Heat). Takes precedence over `resourceCost`. */
+    resourceCosts?: AbilityStatic['resourceCosts'];
     rechargeTurns?: number;
     maxUses?: number;
     recoveries?: readonly AbilityRecoveryRule[];
@@ -383,6 +385,7 @@ export function defineDirectionalShield(config: DirectionalShieldConfig): Abilit
         image: config.image,
         ...(config.tags !== undefined ? { tags: config.tags } : {}),
         resourceCost: config.resourceCost ?? null,
+        ...(config.resourceCosts !== undefined ? { resourceCosts: config.resourceCosts } : {}),
         rechargeTurns: config.rechargeTurns ?? 0,
         maxUses: config.maxUses,
         recoveries: config.recoveries,

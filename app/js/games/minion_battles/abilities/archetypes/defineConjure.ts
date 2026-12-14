@@ -26,6 +26,8 @@ export interface ConjureConfig {
     /** Registered `ConjuredWeaponDef` id equipped when the window ends. */
     weaponId: string;
     resourceCost?: AbilityStatic['resourceCost'];
+    /** Multiple costs (e.g. Charge and Heat). Takes precedence over `resourceCost`. */
+    resourceCosts?: AbilityStatic['resourceCosts'];
     /** Default 1. */
     rechargeTurns?: number;
     maxUses?: number;
@@ -62,7 +64,7 @@ export function defineConjure(config: ConjureConfig): AbilityStatic {
         name: config.name,
         image: config.image,
         resourceCost: config.resourceCost ?? null,
-        resourceCosts: [],
+        resourceCosts: config.resourceCosts ?? [],
         rechargeTurns: config.rechargeTurns ?? 1,
         maxUses: config.maxUses,
         recoveries: config.recoveries,

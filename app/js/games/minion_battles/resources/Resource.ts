@@ -31,6 +31,8 @@ export interface ResourceDisplay {
     pipShape?: ResourcePipShape;
     /** `pips` bars only: CSS colour of an unfilled pip. Default: `color`, faded. */
     pipEmptyColor?: string;
+    /** `pips` bars only: CSS colour of a pip's rim. Default: `color`. */
+    pipBorderColor?: string;
     /** `swirl` pips only: CSS colour of the swirl's arms and the empty pip's motes. Default: white. */
     pipAccentColor?: string;
     /** `swirl` pips only: CSS colour of the gust arcs turning against the arms. Default: `pipAccentColor`. */
@@ -47,6 +49,33 @@ export interface ResourceDisplay {
      * gain behaves, without replacing the live number.
      */
     tooltipNotes?: readonly string[];
+    /**
+     * Set on a resource drawn inside another resource's bar rather than on its own row (Heat in Charge's
+     * bar): the id of the host resource. See {@link Resource.reservesSlotsOf}.
+     */
+    reservesSlotsOf?: string;
+    /**
+     * Host bars only: the points another resource currently takes from this one's max, drawn from the
+     * right end of the bar, and the lines that resource adds to this one's tooltip.
+     */
+    reservedSlots?: ReservedSlotsDisplay;
+}
+
+/** What a host bar needs to draw the resource reserving its slots (Heat in Charge's bar). */
+export interface ReservedSlotsDisplay {
+    /** The reserving resource's id (e.g. `heat`). */
+    id: string;
+    name: string;
+    /** Slots taken, from the right end of the bar. */
+    count: number;
+    /** Fill colour of a reserved pip. */
+    color: string;
+    /** Rim colour of a reserved pip. Default: `color`. */
+    borderColor?: string;
+    /** Shape of a reserved pip. Default `orb`. */
+    pipShape?: ResourcePipShape;
+    /** If present, the host tooltip shows "-N per round" for the reserving resource. */
+    perRoundLoss?: number;
 }
 
 /**
@@ -58,9 +87,9 @@ export type ResourceBarStyle = 'bar' | 'pips' | 'liquid';
 /**
  * `orb`: a round pip. `paw`: a paw print (Kinship). `swirl`: an orb with wind trapped in it (Momentum): filled,
  * three arms turning one way and three gust arcs at different radii turning the other; empty, a hollow ring
- * with faint motes drifting round inside.
+ * with faint motes drifting round inside. `flame`: an orb with a flame flickering inside (Heat).
  */
-export type ResourcePipShape = 'orb' | 'paw' | 'swirl';
+export type ResourcePipShape = 'orb' | 'paw' | 'swirl' | 'flame';
 
 export abstract class Resource {
     /** Unique resource type ID (e.g. 'rage', 'mana'). */
@@ -79,6 +108,8 @@ export abstract class Resource {
     readonly pipShape?: ResourcePipShape;
     /** See `ResourceDisplay.pipEmptyColor`. */
     readonly pipEmptyColor?: string;
+    /** See `ResourceDisplay.pipBorderColor`. */
+    readonly pipBorderColor?: string;
     /** See `ResourceDisplay.pipAccentColor`. */
     readonly pipAccentColor?: string;
     /** See `ResourceDisplay.pipGustColor`. */
@@ -89,6 +120,26 @@ export abstract class Resource {
     readonly tooltipLines?: readonly string[];
     /** See `ResourceDisplay.tooltipNotes`. */
     readonly tooltipNotes?: readonly string[];
+    /**
+     * Inverted ("negative") resource, such as Heat: paying a cost of N raises it by N (`spend`), and
+     * gaining or recovering N lowers it by N (`add`, so refunds and grants lower it too). It can be paid
+     * while it has room under its {@link capacity}.
+     */
+    readonly inverted?: boolean;
+    /**
+     * Id of another resource on the same unit whose slots this one takes: each point of this resource
+     * lowers that one's {@link capacity} by 1, and the host's bar draws these points from its right end
+     * (Heat takes Charge's slots). This resource then has no row of its own, and its capacity is the
+     * host's max. The link is made by {@link linkReservedSlots} when resources attach.
+     */
+    readonly reservesSlotsOf?: string;
+    /** Order among the unit's resources at round start: lower runs first. Default 0. Heat dissipates before Charge recovers. */
+    readonly roundStartOrder?: number;
+
+    /** Runtime link (never serialized): the resource taking this one's slots. Set by {@link linkReservedSlots}. */
+    reservedBy: Resource | null = null;
+    /** Runtime link (never serialized): the resource whose slots this one takes. Set by {@link linkReservedSlots}. */
+    reservesFrom: Resource | null = null;
 
     /**
      * Render-only: the terrain tiles a `terrainSiphon` drew on during the unit's last tick (empty when it
@@ -110,21 +161,77 @@ export abstract class Resource {
         this.max = max;
     }
 
-    /** Add an amount, clamped to [0, max]. */
-    add(amount: number): void {
-        this.current = Math.min(this.max, this.current + amount);
+    /** Points of this resource's max currently taken by the resource reserving its slots. */
+    get reservedCount(): number {
+        if (!this.reservedBy) return 0;
+        return Math.max(0, Math.min(this.max, Math.floor(this.reservedBy.current)));
     }
 
-    /** Spend an amount. Returns false if insufficient. */
+    /**
+     * The most this resource can hold right now. Normally `max` less any reserved slots; for a resource
+     * that reserves another's slots, the host's max.
+     */
+    get capacity(): number {
+        if (this.reservesFrom) return this.reservesFrom.max;
+        return this.max - this.reservedCount;
+    }
+
+    /** See `ResourceDisplay.reservedSlots`: what the host bar draws for the resource taking its slots. */
+    get reservedSlots(): ReservedSlotsDisplay | undefined {
+        const by = this.reservedBy;
+        if (!by) return undefined;
+        return {
+            id: by.id,
+            name: by.name,
+            count: this.reservedCount,
+            color: by.color,
+            ...(by.pipBorderColor !== undefined ? { borderColor: by.pipBorderColor } : {}),
+            ...(by.pipShape !== undefined ? { pipShape: by.pipShape } : {}),
+            ...(by.perRoundLoss !== undefined ? { perRoundLoss: by.perRoundLoss } : {}),
+        };
+    }
+
+    /** Inverted resources: how much they fall each round, shown in the host tooltip. */
+    get perRoundLoss(): number | undefined {
+        return undefined;
+    }
+
+    /**
+     * Gain or recover an amount. Normal resources rise, clamped to {@link capacity}. Inverted resources
+     * fall, clamped to 0.
+     */
+    add(amount: number): void {
+        if (this.inverted) {
+            this.current = Math.max(0, this.current - amount);
+            return;
+        }
+        this.current = Math.min(this.capacity, this.current + amount);
+    }
+
+    /**
+     * Pay an amount. Returns false if it cannot be paid. Normal resources fall; inverted resources rise,
+     * and a host whose slots they take loses any points past its new capacity.
+     */
     spend(amount: number): boolean {
-        if (this.current < amount) return false;
+        if (!this.canAfford(amount)) return false;
+        if (this.inverted) {
+            this.current += amount;
+            this.reservesFrom?.clampToCapacity();
+            return true;
+        }
         this.current -= amount;
         return true;
     }
 
-    /** Whether the unit can afford the given cost. */
+    /** Whether the unit can pay the given cost: enough left, or (inverted) enough room under capacity. */
     canAfford(amount: number): boolean {
+        if (this.inverted) return this.current + amount <= this.capacity;
         return this.current >= amount;
+    }
+
+    /** Drop any points above {@link capacity} (a reserving resource just took slots). */
+    clampToCapacity(): void {
+        this.current = Math.min(this.current, Math.max(0, this.capacity));
     }
 
     /**
@@ -174,5 +281,23 @@ export abstract class Resource {
     restoreFromJSON(data: Record<string, unknown>): void {
         this.current = data.current as number;
         this.max = data.max as number;
+    }
+}
+
+/**
+ * Links every resource with `reservesSlotsOf` to its host among `resources` (both directions), and
+ * clears links whose partner is gone. Call after a unit's resource list changes.
+ */
+export function linkReservedSlots(resources: readonly Resource[]): void {
+    for (const r of resources) {
+        r.reservedBy = null;
+        r.reservesFrom = null;
+    }
+    for (const r of resources) {
+        if (!r.reservesSlotsOf) continue;
+        const host = resources.find((h) => h.id === r.reservesSlotsOf);
+        if (!host) continue;
+        r.reservesFrom = host;
+        host.reservedBy = r;
     }
 }

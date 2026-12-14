@@ -407,7 +407,9 @@ export function unitRoundStart(unit: Unit, engine: EngineContext): void {
     if (healthRegen > 0) {
         applyHeal(unit, healthRegen, { eventBus: engine.eventBus, sourceUnitId: unit.id });
     }
-    for (const resource of unit.resources) {
+    // Stable sort: `roundStartOrder` lets e.g. Heat dissipate before Charge recovers into the freed slot.
+    const byOrder = [...unit.resources].sort((a, b) => (a.roundStartOrder ?? 0) - (b.roundStartOrder ?? 0));
+    for (const resource of byOrder) {
         resource.onRoundStart?.(unit, engine);
     }
     for (const abilityId of unit.abilities) {

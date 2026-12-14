@@ -1,6 +1,7 @@
 import type { ResourceDisplay } from './Resource';
 import { LIGHT_RESOURCE_COLOR, LIGHT_STARTING_MAX } from './Light';
 import { CHARGE_MAX, CHARGE_PER_ROUND, CHARGE_RESOURCE_COLOR } from './Charge';
+import { HEAT_BORDER_COLOR, HEAT_RESOURCE_COLOR } from './Heat';
 import { MOVEMENT_BASE_MAX } from './Movement';
 import { GRAVITY_DEFAULT_MAX, GRAVITY_TOOLTIP_NOTES } from './Gravity';
 import { KINSHIP_EMPTY_COLOR, KINSHIP_MAX, KINSHIP_RESOURCE_COLOR, KINSHIP_TOOLTIP_LINES } from './Kinship';
@@ -31,6 +32,8 @@ export const ALL_RESOURCE_DISPLAY_DEFS: Array<Omit<ResourceDisplay, 'current'>> 
     { id: 'super',       name: 'Super',       color: '#38bdf8', iconName: 'Zap',        max: 3 },
     { id: 'movement_points', name: 'Movement Points', color: '#22c55e', iconName: 'Footprints', max: MOVEMENT_BASE_MAX },
     { id: 'charge', name: 'Charge', color: CHARGE_RESOURCE_COLOR, iconName: 'Swords', max: CHARGE_MAX, perRoundGain: CHARGE_PER_ROUND, barStyle: 'pips' },
+    // Drawn inside Charge's bar (`reservesSlotsOf`), never on a row of its own.
+    { id: 'heat', name: 'Heat', color: HEAT_RESOURCE_COLOR, iconName: 'Flame', max: CHARGE_MAX, barStyle: 'pips', pipShape: 'flame', pipBorderColor: HEAT_BORDER_COLOR, reservesSlotsOf: 'charge' },
     { id: 'static', name: 'Static', color: STATIC_RESOURCE_COLOR, iconName: 'CloudLightning', max: STATIC_MAX, barStyle: 'pips', pipCrackleColor: STATIC_PIP_CRACKLE_COLOR },
     { id: 'water', name: 'Water', color: WATER_RESOURCE_COLOR, iconName: 'Droplet', max: WATER_DEFAULT_MAX, barStyle: WATER_BAR_STYLE, barDeepColor: WATER_BAR_DEEP_COLOR, tooltipLines: WATER_TOOLTIP_LINES },
     { id: 'kinship', name: 'Kinship', color: KINSHIP_RESOURCE_COLOR, iconName: 'PawPrint', max: KINSHIP_MAX, tooltipLines: KINSHIP_TOOLTIP_LINES, barStyle: 'pips', pipShape: 'paw', pipEmptyColor: KINSHIP_EMPTY_COLOR },

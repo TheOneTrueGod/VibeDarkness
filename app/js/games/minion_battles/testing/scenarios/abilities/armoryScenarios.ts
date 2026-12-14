@@ -15,6 +15,7 @@
  * cast's cooldown has ended (see the ability-tests skill).
  */
 
+import { CHARGE_MAX } from '../../../resources/Charge';
 import type { ScenarioDefinition } from '../../types';
 import type { BattleOrder, ResolvedTarget } from '../../../game/types';
 import { GameEngine } from '../../../game/GameEngine';
@@ -41,7 +42,7 @@ import { MACE_WHIRL_SWEEP_END, WHIRL_TARGET_LABEL } from '../../../card_defs/10_
 import { WHIRL_DAMAGE } from '../../../card_defs/10_armory_core/1007_Whirl/1007Constants';
 import { DROPPED_WEAPON_ARC_ANGLE, DROPPED_WEAPON_ARC_DISTANCE } from '../../../game/fieldObjects/landing';
 import {
-    ARMORY_CREATE_CHARGE_COST,
+    ARMORY_CREATE_HEAT_COST,
     ARMORY_MACE_WEAPON_ID,
     ARMORY_SHIELD_WEAPON_ID,
     ARMORY_SWORD_WEAPON_ID,
@@ -390,10 +391,13 @@ function shieldProblem(engine: GameEngine): string | null {
     if (!player) return 'no player';
     const track = trackShield(engine);
     if (player.hp !== track.startHp) return `player took damage (${track.startHp} -> ${player.hp}); block failed`;
-    if (track.minCharge !== track.startCharge - ARMORY_CREATE_CHARGE_COST) {
-        return `lowest Charge ${track.minCharge} (want ${track.startCharge - ARMORY_CREATE_CHARGE_COST})`;
+    // Create Shield costs Heat, not Charge; the Heat lowers Charge's max, which caps the block's grant.
+    const chargeCap = CHARGE_MAX - ARMORY_CREATE_HEAT_COST;
+    const wantMin = Math.min(track.startCharge, chargeCap);
+    if (track.minCharge !== wantMin) {
+        return `lowest Charge ${track.minCharge} (want ${wantMin})`;
     }
-    const wantCharge = track.startCharge - ARMORY_CREATE_CHARGE_COST + SHIELD_BLOCK_CHARGE_GRANT;
+    const wantCharge = Math.min(track.startCharge + SHIELD_BLOCK_CHARGE_GRANT, chargeCap);
     if (charge(engine) !== wantCharge) return `Charge ${charge(engine)} (want ${wantCharge} after the block)`;
     if (damageTaken(engine, SHIELD_FIRST_ID) !== THROW_SHIELD_DAMAGE) {
         return `first dummy took ${damageTaken(engine, SHIELD_FIRST_ID)} (want ${THROW_SHIELD_DAMAGE})`;

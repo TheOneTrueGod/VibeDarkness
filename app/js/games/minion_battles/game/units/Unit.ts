@@ -14,7 +14,7 @@ import { GameObject, generateGameObjectId } from '../GameObject';
 import { type TeamId } from '../teams';
 import type { ActiveAbility } from '../types';
 import type { AbilityNote } from '../AbilityNote';
-import type { Resource } from '../../resources/Resource';
+import { linkReservedSlots, type Resource } from '../../resources/Resource';
 import type { DamageApplyOptions, EventBus } from '../EventBus';
 import { refundAbilityCost, spendAbilityCost, type AbilityStatic } from '../../abilities/Ability';
 import type { ActorAnimationState } from '../animation/actorAnimation';
@@ -475,6 +475,7 @@ export class Unit extends GameObject {
     /** Attach a resource and subscribe its event listeners. */
     attachResource(resource: Resource, eventBus: EventBus): void {
         this.resources.push(resource);
+        linkReservedSlots(this.resources);
         resource.attach(this, eventBus);
     }
 
@@ -482,6 +483,10 @@ export class Unit extends GameObject {
     detachAllResources(eventBus: EventBus): void {
         for (const resource of this.resources) {
             resource.detach(eventBus);
+        }
+        for (const resource of this.resources) {
+            resource.reservedBy = null;
+            resource.reservesFrom = null;
         }
         this.resources = [];
     }

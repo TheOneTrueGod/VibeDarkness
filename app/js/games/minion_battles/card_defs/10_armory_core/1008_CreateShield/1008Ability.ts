@@ -20,7 +20,7 @@ import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import { ResourceId } from '../../../resources/resourceIds';
 import {
-    ARMORY_CREATE_CHARGE_COST,
+    ARMORY_CREATE_RESOURCE_COSTS,
     ARMORY_CREATE_MAX_USES,
     ARMORY_CREATE_RECOVERIES,
     ARMORY_CONJURE_ORBIT,
@@ -52,7 +52,7 @@ export const CreateShieldAbility_1008 = defineDirectionalShield({
     flavorText: 'You raise the ground between yourself and the blow.',
     image: shieldSvg,
     tags: [],
-    resourceCost: { resourceId: ResourceId.Charge, amount: ARMORY_CREATE_CHARGE_COST },
+    resourceCosts: ARMORY_CREATE_RESOURCE_COSTS,
     rechargeTurns: 1,
     maxUses: ARMORY_CREATE_MAX_USES,
     recoveries: ARMORY_CREATE_RECOVERIES,
