@@ -118,6 +118,12 @@ export const KNOWLEDGE_TUTORIAL_COMBOS = 'TutorialCombos';
 export const KNOWLEDGE_TUTORIAL_PREP_ABILITIES = 'TutorialPrepAbilities';
 
 /**
+ * Tutorial: Ability Costs. Carries one tutorial per core resource (Gravity, Rock, Light...), each shown the
+ * first time a card in the player's battle hand costs that resource. See `storylines/resourceCostTutorials.ts`.
+ */
+export const KNOWLEDGE_TUTORIAL_ABILITY_COSTS = 'TutorialAbilityCosts';
+
+/**
  * Knowledge keys the battle engine reads per player. Only these are copied into engine state
  * (`playerKnowledgeKeysByPlayer`); the server keeps the same list in `backend/BattleKnowledge.php`.
  */
@@ -322,6 +328,13 @@ export const ACCOUNT_KNOWLEDGE: readonly AccountKnowledgeDef[] = [
         type: 'tutorial',
         tier: 2,
         description: 'Recorded by the Prepare screen tutorial on swapping known abilities in and reordering prepared ones.',
+    },
+    {
+        key: KNOWLEDGE_TUTORIAL_ABILITY_COSTS,
+        label: 'Tutorial: Ability Costs',
+        type: 'tutorial',
+        tier: 2,
+        description: 'Recorded by the tutorials on a core’s resource: the cost on its cards and how to get more of it.',
     },
 ];
 

@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import type { ResourceDisplay } from '../../../resources/Resource';
 import { ResourceIcon } from './ResourceIcon';
 import { AmmoBar } from './AmmoBar';
@@ -7,7 +8,7 @@ import { LightBar } from './LightBar';
 import { GenericResourceBar } from './GenericResourceBar';
 import { PipResourceBar } from './PipResourceBar';
 import { LiquidResourceBar } from './LiquidResourceBar';
-import { useHudAnchorRef } from '../hudAnchors';
+import { resourceBarHudAnchorId, useHudAnchorRef } from '../hudAnchors';
 
 interface ResourceBarRowProps {
     resource: ResourceDisplay;
@@ -55,11 +56,20 @@ function TooltipLine({ line, color, muted }: { line: string; color: string; mute
 }
 
 export function ResourceBarRow({ resource }: ResourceBarRowProps) {
-    // The Reactions tutorial points at the Reflex row.
+    // The Reactions tutorial points at the Reflex row; resource cost tutorials point at any row.
     const reflexAnchorRef = useHudAnchorRef('reflexDisplay');
+    const rowAnchorRef = useHudAnchorRef(resourceBarHudAnchorId(resource.id));
+    const isReflex = resource.id === 'reflex';
+    const anchorRef = useCallback(
+        (el: HTMLDivElement | null) => {
+            rowAnchorRef(el);
+            if (isReflex) reflexAnchorRef(el);
+        },
+        [rowAnchorRef, reflexAnchorRef, isReflex],
+    );
     return (
         <div
-            ref={resource.id === 'reflex' ? reflexAnchorRef : undefined}
+            ref={anchorRef}
             data-testid={`resource-row-${resource.id}`}
             className="group relative flex items-center gap-1.5"
         >

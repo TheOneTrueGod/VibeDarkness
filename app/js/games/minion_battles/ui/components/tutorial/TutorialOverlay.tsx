@@ -11,6 +11,7 @@ import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import type { TutorialPointerTarget } from '../../../tutorials/tutorialTypes';
 import { formatTutorialStepText, type ActiveTutorial } from '../../../tutorials/tutorialLogic';
 import { findTutorialUnit, tutorialUnitView } from '../../../tutorials/tutorialUnits';
+import { handAbilityIdsCosting } from '../../../tutorials/tutorialHand';
 import { abilityCardHudAnchorId, getHudAnchorRect } from '../hudAnchors';
 import {
     placeTutorialPointer,
@@ -85,8 +86,10 @@ function resolvePointer(
             const tile = nearestTo(tiles, local);
             return tile ? worldBox(tile.x, tile.y, CELL_SIZE / 2) : null;
         }
-        case 'abilityCard': {
-            for (const id of target.abilityIds) {
+        case 'abilityCard':
+        case 'abilityCardCosting': {
+            const ids = target.type === 'abilityCard' ? target.abilityIds : handAbilityIdsCosting(engine, target.resourceId);
+            for (const id of ids) {
                 const box = tutorialDomBox(getHudAnchorRect(abilityCardHudAnchorId(id)));
                 if (box) return box;
             }

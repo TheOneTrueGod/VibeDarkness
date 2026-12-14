@@ -50,6 +50,15 @@ export type TutorialTrigger =
       }
     | {
           /**
+           * On any of the local player's turns (in any mission) while a card in their hand costs `resourceId`,
+           * as its own cost or as the toll for comboing out of it (`abilityCostResourceIds`). Use it to explain
+           * a resource the first time the player can spend it.
+           */
+          type: 'abilityCostInHand';
+          resourceId: string;
+      }
+    | {
+          /**
            * Outside battle: whenever `screen` is showing for the local player (the screen decides when it
            * applies and starts it with `findScreenTutorial`). Never matches in a battle.
            */
@@ -75,6 +84,8 @@ export type TutorialPointerTarget =
     | { type: 'specialTile'; defId: string; cell?: { col: number; row: number } }
     /** The first of these abilities that is in the local player's hand. */
     | { type: 'abilityCard'; abilityIds: readonly string[] }
+    /** The first card in the local player's hand that costs `resourceId` (see the `abilityCostInHand` trigger). */
+    | { type: 'abilityCardCosting'; resourceId: string }
     /** Any registered DOM HUD anchor. */
     | { type: 'hudAnchor'; anchorId: HudAnchorId };
 

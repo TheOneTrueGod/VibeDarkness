@@ -21,11 +21,18 @@ export type HudAnchorId =
     /** Prepare screen: the bar of prepared (equipped) ability slots. */
     | 'prepAbilitySlotBar'
     /** A card in the local player's battle hand (see {@link abilityCardHudAnchorId}). */
-    | `abilityCard:${string}`;
+    | `abilityCard:${string}`
+    /** A resource row on the local player's resource HUD (see {@link resourceBarHudAnchorId}). */
+    | `resourceBar:${string}`;
 
 /** Anchor id of the local player's hand card for `abilityId`. */
 export function abilityCardHudAnchorId(abilityId: string): HudAnchorId {
     return `abilityCard:${abilityId}`;
+}
+
+/** Anchor id of the local player's resource row for `resourceId` (bottom-left resource panel). */
+export function resourceBarHudAnchorId(resourceId: string): HudAnchorId {
+    return `resourceBar:${resourceId}`;
 }
 
 const anchors = new Map<HudAnchorId, HTMLElement>();

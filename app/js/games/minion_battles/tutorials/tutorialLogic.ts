@@ -32,6 +32,8 @@ export interface TutorialBattleContext {
     unitsOnScreen?: readonly TutorialUnitView[];
     /** The local player is a waiter with `reactionPending` at a reaction pause (for `reactionPause` triggers). */
     reactionPause?: boolean;
+    /** Resources some card in the local player's hand costs (for `abilityCostInHand` triggers; `handCostResourceIds`). */
+    handCostResourceIds?: readonly string[];
 }
 
 export interface ActiveTutorial {
@@ -61,6 +63,8 @@ function triggerMatches(def: TutorialDef, ctx: TutorialBattleContext): boolean {
             return (ctx.unitsOnScreen ?? []).some((u) => unitMatchesTutorialFilter(u, trigger.unit));
         case 'reactionPause':
             return ctx.reactionPause === true;
+        case 'abilityCostInHand':
+            return (ctx.handCostResourceIds ?? []).includes(trigger.resourceId);
         case 'screen':
             return false;
     }

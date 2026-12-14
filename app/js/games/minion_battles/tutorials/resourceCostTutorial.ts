@@ -1,0 +1,67 @@
+/**
+ * Preset for a resource cost tutorial: shown the first time a card in the player's hand costs a resource
+ * (the `abilityCostInHand` trigger). By default two steps: the card and its cost badge, then the resource's
+ * row on the HUD with a line on how to get more. Content lives in `storylines/resourceCostTutorials.ts`.
+ */
+import { KNOWLEDGE_TUTORIAL_ABILITY_COSTS } from '../../../accountKnowledge';
+import { ALL_RESOURCE_DISPLAY_DEFS } from '../resources/resourceDisplayDefs';
+import { resourceBarHudAnchorId } from '../ui/components/hudAnchors';
+import type { TutorialDef, TutorialPointerTarget, TutorialStepDef } from './tutorialTypes';
+
+export type ResourceCostTutorialSpec = { resourceId: string } & (
+    | {
+          /** One short line on how the player gets more of the resource (its own line under the HUD step). */
+          howToGetMore: string;
+          steps?: undefined;
+      }
+    | {
+          /**
+           * Replace the default steps (for a resource that works differently, such as Momentum's combo toll).
+           * Build them with {@link resourceCostCardTarget} and {@link resourceBarTarget}.
+           */
+          steps: readonly TutorialStepDef[];
+          howToGetMore?: undefined;
+      }
+);
+
+/** The resource's display name ("Gravity"), or its id when it has no display def. */
+export function resourceDisplayName(resourceId: string): string {
+    return ALL_RESOURCE_DISPLAY_DEFS.find((d) => d.id === resourceId)?.name ?? resourceId;
+}
+
+/** Points at the first hand card costing `resourceId`. */
+export function resourceCostCardTarget(resourceId: string): TutorialPointerTarget {
+    return { type: 'abilityCardCosting', resourceId };
+}
+
+/** Points at `resourceId`'s row on the resource HUD (bottom left). */
+export function resourceBarTarget(resourceId: string): TutorialPointerTarget {
+    return { type: 'hudAnchor', anchorId: resourceBarHudAnchorId(resourceId) };
+}
+
+/** Tutorial id for `resourceId`'s cost tutorial (its progress key under `TutorialAbilityCosts`). */
+export function resourceCostTutorialId(resourceId: string): string {
+    return `resource_cost_${resourceId}`;
+}
+
+export function defineResourceCostTutorial(spec: ResourceCostTutorialSpec): TutorialDef {
+    const name = resourceDisplayName(spec.resourceId);
+    return {
+        id: resourceCostTutorialId(spec.resourceId),
+        knowledgeKey: KNOWLEDGE_TUTORIAL_ABILITY_COSTS,
+        title: name,
+        trigger: { type: 'abilityCostInHand', resourceId: spec.resourceId },
+        steps: spec.steps ?? [
+            {
+                text: `This ability costs ${name}. Its cost is shown in the upper right corner of the card.`,
+                pointAt: resourceCostCardTarget(spec.resourceId),
+                advance: { type: 'next' },
+            },
+            {
+                text: `This shows how much ${name} you have.\n${spec.howToGetMore}`,
+                pointAt: resourceBarTarget(spec.resourceId),
+                advance: { type: 'next', label: 'Got it' },
+            },
+        ],
+    };
+}

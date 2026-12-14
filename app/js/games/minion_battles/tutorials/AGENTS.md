@@ -56,6 +56,18 @@ player sees their own.
    - `hudAnchor` pointers: `bossCcArmour` is the boss CC protection circles / Exposed timer. The panel moves
      below its pointer target when they would overlap.
 
+## Resource cost tutorials
+
+`abilityCostInHand` fires on the local player's turn, in any mission, while a card in their hand costs a
+resource: its own cost or its `comboFollowUpCost` (`tutorialHand.ts`: `abilityCostResourceIds`,
+`handCostResourceIds`). The `abilityCardCosting` pointer finds the first such card; every resource row on the
+HUD registers a `resourceBar:<id>` anchor (`resourceBarHudAnchorId`). Build one per resource with
+`defineResourceCostTutorial({ resourceId, howToGetMore })` (`resourceCostTutorial.ts`): step 1 points at the
+card's cost badge, step 2 at the resource row with the "how to get more" line. Pass `steps` instead for a
+resource that works differently (Momentum explains the combo toll). Content is in
+`storylines/resourceCostTutorials.ts`, all under the `TutorialAbilityCosts` knowledge key. A new core whose cards
+cost something gets its entry there; a resource with no entry (Movement Points, Ammo) gets no tutorial.
+
 ## Screen tutorials (outside battle)
 
 A `screen` trigger names a `TutorialScreenId` (`tutorialTypes.ts`). It never matches in battle; the screen
