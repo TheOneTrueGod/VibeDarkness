@@ -17,22 +17,23 @@ describe('Charge', () => {
         charge.onRoundStart({} as Unit, engineAtRound(2));
         expect(charge.current).toBe(Math.min(CHARGE_MAX, CHARGE_MISSION_START + CHARGE_PER_ROUND));
 
-        charge.onRoundStart({} as Unit, engineAtRound(3));
+        for (let round = 3; round < 10; round++) charge.onRoundStart({} as Unit, engineAtRound(round));
         expect(charge.current).toBe(CHARGE_MAX);
     });
 
-    it('holds three, recovers three, and draws as orbs', () => {
+    it('holds four, starts with three, recovers one, and draws as orbs', () => {
         const charge = new Charge();
-        expect(charge.max).toBe(3);
-        expect(charge.perRoundGain).toBe(3);
+        expect(charge.max).toBe(4);
+        expect(CHARGE_MISSION_START).toBe(3);
+        expect(charge.perRoundGain).toBe(1);
         expect(charge.barStyle).toBe('pips');
     });
 
-    it('recovers as much as its max, so a higher max recovers more', () => {
+    it('a higher max does not raise recovery', () => {
         const charge = new Charge();
         charge.max += 1;
-        expect(charge.perRoundGain).toBe(4);
+        expect(charge.perRoundGain).toBe(CHARGE_PER_ROUND);
         charge.onRoundStart({} as Unit, engineAtRound(2));
-        expect(charge.current).toBe(4);
+        expect(charge.current).toBe(CHARGE_PER_ROUND);
     });
 });

@@ -80,7 +80,7 @@ export const EARTH_ATTUNED_COST = { attunement: 10, vigor: 5, metal: 9 };
 /** Bright Reserves: extra max Light, and extra Light per Gather Light. */
 export const BRIGHT_RESERVES_LIGHT_MAX_ADD = 2;
 export const BRIGHT_RESERVES_GATHER_LIGHT_ADD = 1;
-/** Spare Charge: extra max Charge. */
+/** Spare Charge: extra max Charge and extra Charge at mission start. */
 export const SPARE_CHARGE_MAX_ADD = 1;
 /** Stored Static: extra max Static and extra Static at mission start. */
 export const STORED_STATIC_ADD = 2;
@@ -341,7 +341,7 @@ export const trainingTree: ResearchTreeDef = {
         {
             id: TRAINING_NODE_SPARE_CHARGE,
             title: 'Spare Charge',
-            description: `+{${SPARE_CHARGE_MAX_ADD}} max Charge, and recover {${SPARE_CHARGE_MAX_ADD}} more Charge each round.`,
+            description: `+{${SPARE_CHARGE_MAX_ADD}} max Charge, and start each mission with {${SPARE_CHARGE_MAX_ADD}} more.`,
             flavorText: "Keep one more weapon's worth of power in reserve.",
             order: 83,
             tier: CORE_UPGRADE_TRAINING_TIER,
@@ -351,7 +351,10 @@ export const trainingTree: ResearchTreeDef = {
             chromeTreeId: ARMORY_TREE_ID,
             requirements: [{ type: 'characterHasEquippedItem', itemId: CORE_ITEM_IDS.ArmoryCore }],
             cost: TRAINING_CORE_NODE_COST,
-            effects: [{ type: 'increaseResourceMax', resourceId: 'charge', amount: SPARE_CHARGE_MAX_ADD }],
+            effects: [
+                { type: 'increaseResourceMax', resourceId: 'charge', amount: SPARE_CHARGE_MAX_ADD },
+                { type: 'grantMissionStartResource', resourceId: 'charge', amount: SPARE_CHARGE_MAX_ADD },
+            ],
         },
         {
             id: TRAINING_NODE_STORED_STATIC,

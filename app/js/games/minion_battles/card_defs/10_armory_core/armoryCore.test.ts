@@ -255,7 +255,7 @@ describe('Armory Core', () => {
         const { engine } = armoryBattle();
         const player = engine.units[0]!;
         expect(player.getResource('charge')?.current).toBe(CHARGE_MISSION_START);
-        expect(player.getResource('charge')?.max).toBe(CHARGE_MISSION_START);
+        expect(player.getResource('charge')?.max).toBe(CHARGE_MAX);
         expect(player.abilities).toContain(CREATE_SWORD_ABILITY_ID);
         expect(player.abilities).toContain(CREATE_MACE_ABILITY_ID);
         expect(player.abilities).not.toContain(DEPLOY_TURRET_ABILITY_ID);

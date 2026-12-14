@@ -52,7 +52,7 @@ import {
 } from '../../../../../researchTrees/trees/command_core';
 import { buildTinyBattleEngine, placePlayerFromLoadout, TINY_BATTLE_PLAYER_ID } from '../../../testing/harness/buildTinyBattleEngine';
 import { LIGHT_STARTING_MAX } from '../../../resources/Light';
-import { CHARGE_MAX } from '../../../resources/Charge';
+import { type Charge, CHARGE_MAX, CHARGE_MISSION_START, CHARGE_PER_ROUND } from '../../../resources/Charge';
 import { STATIC_MAX, STATIC_MISSION_START } from '../../../resources/Static';
 import { GATHER_LIGHT_ABILITY_ID } from '../../../card_defs/08_light_core/0804_GatherLight/0804Constants';
 import {
@@ -265,12 +265,15 @@ describe('Core-specific Training nodes', () => {
         expect(player.abilityModifiers[GATHER_LIGHT_ABILITY_ID]?.resourceGainFlat).toBe(BRIGHT_RESERVES_GATHER_LIGHT_ADD);
     });
 
-    it('Spare Charge raises max Charge', () => {
+    it('Spare Charge raises max and starting Charge, not recovery', () => {
         const player = spawn([CORE_ITEM_IDS.ArmoryCore], {
             [ARMORY_TREE_ID]: [ARMORY_NODE_CORE],
             [TRAINING_TREE_ID]: [TRAINING_NODE_SPARE_CHARGE],
         });
-        expect(player.getResource('charge')?.max).toBe(CHARGE_MAX + SPARE_CHARGE_MAX_ADD);
+        const charge = player.getResource('charge');
+        expect(charge?.max).toBe(CHARGE_MAX + SPARE_CHARGE_MAX_ADD);
+        expect(charge?.current).toBe(CHARGE_MISSION_START + SPARE_CHARGE_MAX_ADD);
+        expect((charge as Charge | undefined)?.perRoundGain).toBe(CHARGE_PER_ROUND);
     });
 
     it('Stored Static raises max and starting Static', () => {
