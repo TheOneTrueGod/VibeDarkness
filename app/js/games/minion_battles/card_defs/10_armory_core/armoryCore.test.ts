@@ -126,8 +126,8 @@ import { DEFAULT_BULLET_TRAIL_RADIUS } from '../../game/effect_defs/bulletTrail'
 import shieldSvg from './shield.svg?raw';
 import shieldThrowSvg from './shieldThrow.svg?raw';
 import shieldProjectileUrl from './shield.svg';
-import { SWING_SWORD_DAMAGE, SWING_SWORD_HITBOX, SWING_SWORD_LUNGE } from '../0112_SwingSword/0112Ability';
-import { SWING_BAT_HITBOX, SWING_BAT_WINDUP_END } from '../0115_SwingBat/0115Ability';
+import { SWING_SWORD_DAMAGE, SWING_SWORD_HITBOX, SWING_SWORD_LUNGE, SwingSwordAbility } from '../0112_SwingSword/0112Ability';
+import { SWING_BAT_HITBOX, SWING_BAT_WINDUP_END, SwingBatAbility_0115 } from '../0115_SwingBat/0115Ability';
 import { THROW_RANGE } from '../throwNumbers';
 import chargeSwordThrowSvg from './chargeSwordThrow.svg?raw';
 import whirlSvg from './1007_Whirl/whirl.svg?raw';
@@ -260,7 +260,7 @@ describe('Armory Core', () => {
         expect(player.abilities).toContain(CREATE_MACE_ABILITY_ID);
         expect(player.abilities).not.toContain(DEPLOY_TURRET_ABILITY_ID);
         expect(player.weaponAbilityIds).toContain(swordItem.cardsToAdd[0]);
-        expect(IMPROVISED_SWORD_DAMAGE).toBeGreaterThanOrEqual(SWING_SWORD_DAMAGE);
+        expect(IMPROVISED_SWORD_DAMAGE).toBe(SWING_SWORD_DAMAGE);
         // Both weapons start reloaded: their basic attacks hold the Create cards' slots, at full uses.
         expect(player.heldConjuredWeapons.map((held) => held.defId).sort()).toEqual(
             [ARMORY_MACE_WEAPON_ID, ARMORY_SWORD_WEAPON_ID].sort(),
@@ -299,6 +299,26 @@ describe('Armory Core', () => {
         player.onRoundStart(2, engine);
         expect(heat.current).toBe(0);
         expect(charge.current).toBe(CHARGE_MAX);
+    });
+
+    it('Charge Sword and Charge Mace strike exactly like Swing Sword and Swing Mace', () => {
+        const strikeOf = (ability: typeof ImprovisedSwordAbility) => ({
+            lunge: ability.lunge,
+            aiSettings: ability.aiSettings,
+            prefireTime: ability.prefireTime,
+            windupMovement: ability.windupMovement,
+            windupMovementUntil: ability.windupMovementUntil,
+            abilityEvents: ability.abilityEvents,
+            timings: ability.abilityTimings.filter(isAbilityTimingInterval).map((t) => ({
+                start: t.start,
+                end: t.end,
+                phase: t.abilityPhase,
+                hitbox: t.targetDef && 'hitbox' in t.targetDef ? t.targetDef.hitbox : undefined,
+            })),
+        });
+        expect(strikeOf(ImprovisedSwordAbility)).toEqual(strikeOf(SwingSwordAbility));
+        expect(strikeOf(ChargeMaceAbility_1006)).toEqual(strikeOf(SwingBatAbility_0115));
+        expect(IMPROVISED_SWORD_DAMAGE).toBe(SWING_SWORD_DAMAGE);
     });
 
     it('Deploy Turret is its own research node after the core', () => {

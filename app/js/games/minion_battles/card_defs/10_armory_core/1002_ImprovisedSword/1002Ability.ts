@@ -1,7 +1,7 @@
 /**
  * Charge Sword — the strike a conjured Armory sword grants.
  *
- * Same slash as Swing Sword (reach, thinner band, longer lunge, bleed, non-interrupting nudge) at a higher damage, three uses
+ * Same slash as Swing Sword (damage, reach, thinner band, longer lunge, bleed, non-interrupting nudge, windup movement), three uses
  * (shared with Throw Sword), and no refill. Every slash drops a sword token on its impact frame, and the last one discards the
  * weapon. Each token exists then; its resting picture stays hidden until the toss finishes.
  * Tagged melee and sword. Swing Sword modifiers do not apply here.
@@ -108,7 +108,9 @@ export const ImprovisedSwordAbility = defineAbility({
     abilityTimings: ABILITY_TIMINGS,
     aiSettings: { minRange: 0, maxRange: SWING_SWORD_HITBOX.maxRange + SWING_SWORD_LUNGE },
     lunge: { distance: SWING_SWORD_LUNGE },
+    // Like Swing Sword: stopped through the windup, released on the lunge.
     windupMovement: 'stopped',
+    windupMovementUntil: IMPROVISED_SWORD_SLASH_START,
     abilityModes: heldWeaponAbilityModes({
         releaseAbilityId: THROW_SWORD_ABILITY_ID,
         strikeLabel: 'Sword',
