@@ -20,7 +20,7 @@ Declarative cast timing, targeting, hitboxes, and reusable cast behaviours for M
 | `castBehaviourTypes.ts` / `resolveCastBehaviourTarget.ts` | Behaviour context, `targetIndex`, interrupt typing. |
 | `targetDowngrade.ts` | Freezes unit targets to pixels when they die (pair with evade/tether handling in the ability tick). |
 | `sharedUses.ts` | An ability that spends and shows another ability's uses (`registerSharedUses`). `abilityUses.ts` checks, spends, adds and refills through the pool owner, and `syncNestedCardAbilityState` mirrors the owner's uses onto the sharer. A conjured weapon's secondary attack shares its basic attack's uses. |
-| `echo/` | Echo N: an ability also happens at the N closest dropped weapons of the caster (any kind), then destroys them. Burst echoes via `MeleeAttack.withEcho`, sweeps via `ArcSweep`'s `echo`; `defineThrownWeapon` and `defineConeStrike` take an `echo` config. Tooltip line `{Echo 2}` has a glossary card. |
+| `echo/` | Echo N: an ability also happens at the N closest dropped weapons of the caster (any kind), then wears them by `durabilityCost` (omitted: destroys them). Burst echoes via `MeleeAttack.withEcho`, sweeps via `ArcSweep`'s `echo`; `defineThrownWeapon` and `defineConeStrike` take an `echo` config. Tooltip line `{Echo 2}` has a glossary card. |
 | `keywords/` | Reusable ability keywords (`bright`, `knockback`, `devourLight`), registry, and cast-time runner. See `keywords/AGENTS.md`. |
 
 ## Windup movement

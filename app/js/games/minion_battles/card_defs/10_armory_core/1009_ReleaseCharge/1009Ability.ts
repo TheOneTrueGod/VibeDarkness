@@ -2,7 +2,7 @@
  * Release Charge — Burst, Throw Shield's other mode. Cone of Light's burst in Armory colours (from the theme), paid for in Charge.
  * The buckler's secondary attack: it spends Throw Shield's use, so the buckler is put away after,
  * and leaves nothing on the ground.
- * Echo 2: a smaller circular burst at each of the caster's two closest dropped weapons, which are destroyed.
+ * Echo 2: a smaller circular burst at each of the caster's two closest dropped weapons, wearing each by half.
  */
 
 import { defineConeStrike } from '../../../abilities/archetypes/defineConeStrike';

@@ -111,7 +111,7 @@ import { DEPLOYABLE_DELIVERY_PROJECTILE_TYPE } from '../../game/fieldObjects/dep
 import { CreateSwordAbility } from './1001_CreateSword/1001Ability';
 import { IMPROVISED_SWORD_IMPACT_TIME, ImprovisedSwordAbility } from './1002_ImprovisedSword/1002Ability';
 import { ThrowSwordAbility } from './1003_ThrowSword/1003Ability';
-import { findEchoTokens } from '../../abilities/echo/echo';
+import { consumeEchoTokens, findEchoTokens } from '../../abilities/echo/echo';
 import { DeployTurretAbility, validateTurretPlacement } from './1004_DeployTurret/1004Ability';
 import { CreateMaceAbility_1005 } from './1005_CreateMace/1005Ability';
 import { CHARGE_MACE_IMPACT_TIME, ChargeMaceAbility_1006 } from './1006_ChargeMace/1006Ability';
@@ -886,7 +886,8 @@ describe('Create Mace', () => {
         expect(holds(player, ARMORY_MACE_WEAPON_ID)).toBe(true);
         expect(player.abilityRuntime[CHARGE_MACE_ABILITY_ID]?.currentUses).toBe(CHARGE_MACE_MAX_USES - 2);
         expect(player.abilityRuntime[WHIRL_ABILITY_ID]?.currentUses).toBe(CHARGE_MACE_MAX_USES - 2);
-        expect(engine.state.fieldObjects.droppedWeapons).toHaveLength(0);
+        // The one token is the first swing's, worn by the echo.
+        expect(engine.state.fieldObjects.droppedWeapons.map((weapon) => weapon.durability)).toEqual([0.5]);
         expect(player.abilityRuntime[CREATE_MACE_ABILITY_ID]?.active).toBe(false);
     });
 
@@ -1246,6 +1247,12 @@ function tokenIds(engine: GameEngine): string[] {
     return engine.state.fieldObjects.droppedWeapons.map((weapon) => weapon.id);
 }
 
+/** Share of a token left; undefined once it is gone. */
+function durabilityOf(engine: GameEngine, id: string): number | undefined {
+    const token = engine.state.fieldObjects.droppedWeapons.find((weapon) => weapon.id === id);
+    return token && (token.durability ?? 1);
+}
+
 describe('Echo', () => {
     it('makes the Create abilities cheap, with two uses refilled each round, and the echo abilities cost Charge', () => {
         for (const ability of [CreateSwordAbility, CreateMaceAbility_1005, CreateShieldAbility_1008]) {
@@ -1275,7 +1282,7 @@ describe('Echo', () => {
         expect(findEchoTokens(engine, player, { count: 3 }).map((token) => token.id)).toContain(farShield);
     });
 
-    it('Throw Sword also throws from each of your dropped swords, each aimed at the cursor, and destroys them', () => {
+    it('Throw Sword also throws from each of your dropped swords, each aimed at the cursor, and wears them by half', () => {
         const { engine } = armoryBattle();
         const player = engine.units[0]!;
         const token = { x: PLAYER.x, y: PLAYER.y + CELL_SIZE * 3 };
@@ -1310,18 +1317,18 @@ describe('Echo', () => {
             if (echo && echoAngle == null) echoAngle = Math.atan2(echo.velocityY, echo.velocityX);
         });
         expect(echoAngle).toBeCloseTo(Math.atan2(AIM_POINT.y - token.y, AIM_POINT.x - token.x));
-        expect(tokenIds(engine)).not.toContain(echoId);
-        expect(tokenIds(engine)).toContain(allyId);
+        expect(durabilityOf(engine, echoId)).toBe(0.5);
+        expect(durabilityOf(engine, allyId)).toBe(1);
         step(engine, 3);
         expect(target.maxHp - target.hp).toBe(THROW_SWORD_DAMAGE);
-        // The echoed sword is destroyed and the throw, a secondary attack, leaves none of its own.
+        // The echoed sword stays, worn, and the throw, a secondary attack, leaves none of its own.
         const swords = engine.state.fieldObjects.droppedWeapons.filter(
             (weapon) => weapon.ownerUnitId === player.id && weapon.kind === DROPPED_WEAPON_KIND_SWORD,
         );
-        expect(swords).toHaveLength(0);
+        expect(swords.map((weapon) => weapon.id)).toEqual([echoId]);
     });
 
-    it('Whirl also whirls around each of your dropped maces, then destroys them', () => {
+    it('Whirl also whirls around each of your dropped maces, then wears them by half', () => {
         const { engine } = maceBattle();
         const player = engine.units[0]!;
         const token = { x: PLAYER.x, y: PLAYER.y + CELL_SIZE * 5 };
@@ -1339,12 +1346,12 @@ describe('Echo', () => {
         expect(near.maxHp - near.hp).toBe(WHIRL_DAMAGE);
         expect(near.hasBuff('stunned')).toBe(true);
         expect(far.hp).toBe(far.maxHp);
-        expect(tokenIds(engine)).not.toContain(echoId);
+        expect(durabilityOf(engine, echoId)).toBe(0.5);
         // Whirl drops no mace of its own.
-        expect(engine.state.fieldObjects.droppedWeapons.filter((weapon) => weapon.kind === DROPPED_WEAPON_KIND_MACE)).toHaveLength(0);
+        expect(tokenIds(engine)).toEqual([echoId]);
     });
 
-    it('Release Charge bursts in a smaller circle around each of your dropped bucklers, then destroys them', () => {
+    it('Release Charge bursts in a smaller circle around each of your dropped bucklers, then wears them by half', () => {
         const { engine } = shieldBattle();
         const player = conjureShield(engine);
         player.getResource('charge')!.add(ARMORY_ECHO_CHARGE_COST);
@@ -1362,6 +1369,21 @@ describe('Echo', () => {
         expect(near.maxHp - near.hp).toBe(RELEASE_CHARGE_DAMAGE);
         expect(near.hasBuff('stunned')).toBe(true);
         expect(far.hp).toBe(far.maxHp);
+        expect(durabilityOf(engine, echoId)).toBe(0.5);
+    });
+
+    it('a dropped weapon echoes twice, keeping its wear through a checkpoint, then is destroyed', () => {
+        const { engine } = armoryBattle();
+        const player = engine.units[0]!;
+        const echoId = placeToken(engine, player, DROPPED_WEAPON_KIND_SWORD, { x: PLAYER.x, y: PLAYER.y + CELL_SIZE * 3 });
+        const [first] = findEchoTokens(engine, player, ARMORY_ECHO);
+        consumeEchoTokens(engine, [first!], ARMORY_ECHO);
+        expect(durabilityOf(engine, echoId)).toBe(0.5);
+
+        engine.state.fieldObjects.restoreFromJSON(engine.state.fieldObjects.toJSON());
+        expect(durabilityOf(engine, echoId)).toBe(0.5);
+
+        consumeEchoTokens(engine, findEchoTokens(engine, player, ARMORY_ECHO), ARMORY_ECHO);
         expect(tokenIds(engine)).not.toContain(echoId);
     });
 });

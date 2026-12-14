@@ -1,6 +1,6 @@
 /**
  * Echo N: an ability also happens at the N closest dropped weapons its caster has on the field,
- * then those weapons are destroyed. Any kind of dropped weapon counts (sword, mace, buckler).
+ * then wears those weapons by {@link EchoSpec.durabilityCost}; a worn-out weapon is destroyed. Any kind of dropped weapon counts (sword, mace, buckler).
  *
  * The ability decides what "happens at a token" means. Built-in shapes:
  * - a burst ({@link EchoBurstSpec}, {@link strikeEchoBurst}): damage, knockback and stun in a circle
@@ -21,6 +21,11 @@ import { landAreaStrike, type AreaStrikeEngine, type AreaStrikeSpec } from '../a
 export interface EchoSpec {
     /** Closest dropped weapons used, e.g. 2 for `{Echo 2}`. Fewer on the field means fewer echoes. */
     count: number;
+    /**
+     * Share of a token's durability each echo spends, e.g. 0.5 lets a token echo twice.
+     * Omitted spends all of it.
+     */
+    durabilityCost?: number;
 }
 
 /** What one echo does in a circle around its token: an area strike (`abilities/areaStrike.ts`). */
@@ -34,7 +39,7 @@ export interface EchoBurstSpec extends AreaStrikeSpec {
 
 interface EchoEngine {
     findDeployables?(query: DeployableQuery): Deployable[];
-    consumeDeployable?(deployable: Pick<Deployable, 'id' | 'kind'>): boolean;
+    consumeDeployable?(deployable: Pick<Deployable, 'id' | 'kind'>, durabilityCost?: number): boolean;
 }
 
 /** Tooltip keyword line, e.g. `{Echo 2}`. */
@@ -56,9 +61,10 @@ export function findEchoTokens(engine: unknown, caster: Unit, spec: EchoSpec): D
         .slice(0, Math.max(0, spec.count));
 }
 
-export function consumeEchoTokens(engine: unknown, tokens: readonly Deployable[]): void {
+/** Charge each echoed token `spec.durabilityCost`. */
+export function consumeEchoTokens(engine: unknown, tokens: readonly Deployable[], spec: EchoSpec): void {
     const eng = engine as EchoEngine | undefined;
-    for (const token of tokens) eng?.consumeDeployable?.(token);
+    for (const token of tokens) eng?.consumeDeployable?.(token, spec.durabilityCost);
 }
 
 /** One echo burst at `origin`: strike the closest enemies in the circle (see `landAreaStrike`). */
@@ -86,7 +92,7 @@ export function strikeEchoBurst(
     return landed;
 }
 
-/** Echo every token: burst at each, then destroy them. `tokens` defaults to a fresh lookup. */
+/** Echo every token: burst at each, then wear them. `tokens` defaults to a fresh lookup. */
 export function runEchoBursts(
     engine: unknown,
     caster: Unit,
@@ -96,7 +102,7 @@ export function runEchoBursts(
     tokens: readonly Deployable[] = findEchoTokens(engine, caster, spec),
 ): void {
     for (const token of tokens) strikeEchoBurst(engine, caster, abilityId, token, burst);
-    consumeEchoTokens(engine, tokens);
+    consumeEchoTokens(engine, tokens, spec);
 }
 
 export interface EchoPreviewStyle {

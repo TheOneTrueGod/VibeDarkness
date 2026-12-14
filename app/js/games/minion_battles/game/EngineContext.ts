@@ -94,8 +94,8 @@ export interface EngineContext {
     /** Find deployables owned by `query.castingTeam` (ownerless story objects never match). */
     findDeployables(query: DeployableQuery): Deployable[];
 
-    /** Consume a deployable returned by {@link findDeployables}. */
-    consumeDeployable(deployable: Pick<Deployable, 'id' | 'kind'>): boolean;
+    /** Consume a deployable returned by {@link findDeployables}; see `DeployableProvider.consume`. */
+    consumeDeployable(deployable: Pick<Deployable, 'id' | 'kind'>, durabilityCost?: number): boolean;
 
     /** Trigger a story pause: freeze the sim, grant can't-die to player units, resume after durationSeconds. */
     startStoryPause(reason: string, durationSeconds: number): void;

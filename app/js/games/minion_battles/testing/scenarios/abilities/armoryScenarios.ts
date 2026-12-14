@@ -3,13 +3,13 @@
  *
  * Three scenarios, one per Armory kit, because each kit is a different engine piece:
  * - `armory_sword_cycle` — the sword starts reloaded; a swing drops a token, Throw Sword (the secondary attack)
- *   spends a shared use, echoes from that token and leaves none, and the last swing puts the sword away with
+ *   spends a shared use, echoes from that token, wearing it by half, and the last swing puts the sword away with
  *   a token (and its checkpoint round-trip).
  * - `armory_turret_fires_and_expires` — the folded-turret delivery and a `DeployableDef` firing its own charges.
  * - `armory_shield_block_and_bounce` — the directional block granting Charge, then a bouncing thrown buckler.
  * - `armory_repair_post_heals_allies` — a `healPulse` deployable healing the caster each quarter round, not an enemy.
  * - `armory_mace_whirl_echo` — the mace starts reloaded, then Whirl: an `ArcSweep` around the caster and, through
- *   Echo, around a dropped mace, which is destroyed. Whirl drops no token and the mace stays held.
+ *   Echo, around a dropped mace, which is worn by half. Whirl drops no token and the mace stays held.
  *
  * Later casts are pre-queued in `buildEngine()` with `orderMgr.queueOrder(futureTick, …)`, after the previous
  * cast's cooldown has ended (see the ability-tests skill).
@@ -180,10 +180,11 @@ function swordCycleProblem(engine: GameEngine): string | null {
     if (damageTaken(engine, SWORD_THROW_DUMMY_ID) !== wantThrow) {
         return `throw dummy took ${damageTaken(engine, SWORD_THROW_DUMMY_ID)} (want ${wantThrow}: throw and echo)`;
     }
-    // The echo destroyed the first token and the throw left none; the last swing's token is the only one.
+    // The echo wore the first token by half and the throw left none; the last swing adds a second token.
     const tokens = engine.state.fieldObjects.droppedWeapons;
-    if (tokens.length !== 1 || tokens[0]!.kind !== DROPPED_WEAPON_KIND_SWORD) {
-        return `tokens=${JSON.stringify(tokens.map((t) => t.kind))} (want one sword)`;
+    const wear = tokens.map((t) => t.durability ?? 1).sort();
+    if (tokens.length !== 2 || tokens.some((t) => t.kind !== DROPPED_WEAPON_KIND_SWORD) || wear.join() !== '0.5,1') {
+        return `tokens=${JSON.stringify(tokens.map((t) => [t.kind, t.durability]))} (want a worn and a fresh sword)`;
     }
     if (player.heldConjuredWeapons.some((h) => h.defId === ARMORY_SWORD_WEAPON_ID)) return 'still holding the sword';
     if (player.abilities.includes(IMPROVISED_SWORD_ABILITY_ID) || player.abilities.includes(THROW_SWORD_ABILITY_ID)) {
@@ -197,8 +198,9 @@ function swordCycleProblem(engine: GameEngine): string | null {
         const restored = GameEngine.fromJSON(engine.toJSON(), P, engine.terrainManager);
         const restoredPlayer = restored.getLocalPlayerUnit();
         const restoredTokens = restored.state.fieldObjects.droppedWeapons;
-        if (restoredTokens.length !== 1 || restoredTokens[0]!.id !== tokens[0]!.id || restoredTokens[0]!.kind !== tokens[0]!.kind) {
-            roundTrip = `restored tokens=${JSON.stringify(restoredTokens.map((t) => [t.id, t.kind]))}`;
+        const summary = (list: typeof tokens) => JSON.stringify(list.map((t) => [t.id, t.kind, t.durability]));
+        if (summary(restoredTokens) !== summary(tokens)) {
+            roundTrip = `restored tokens=${summary(restoredTokens)}`;
         } else if (!restoredPlayer || restoredPlayer.heldConjuredWeapons.some((h) => h.defId === ARMORY_SWORD_WEAPON_ID)
             || restoredPlayer.abilityRuntime[STOWED_WEAPON_ABILITY_ID]?.active === false
             || !restoredPlayer.abilities.includes(CREATE_SWORD_ABILITY_ID)) {
@@ -549,7 +551,9 @@ function whirlProblem(engine: GameEngine): string | null {
     const byToken = damageTaken(engine, WHIRL_TOKEN_DUMMY_ID);
     if (byToken !== WHIRL_DAMAGE) return `token dummy took ${byToken} (want ${WHIRL_DAMAGE} from the echo)`;
     const maces = engine.state.fieldObjects.droppedWeapons.filter((weapon) => weapon.kind === DROPPED_WEAPON_KIND_MACE);
-    if (maces.length !== 0) return `${maces.length} mace tokens (want 0: the echoed one destroyed, and Whirl drops none)`;
+    if (maces.length !== 1 || maces[0]!.durability !== 0.5) {
+        return `mace tokens=${JSON.stringify(maces.map((t) => t.durability))} (want the echoed one at half, and Whirl drops none)`;
+    }
     const player = engine.getLocalPlayerUnit();
     if (!player?.heldConjuredWeapons.some((h) => h.defId === ARMORY_MACE_WEAPON_ID)) return 'mace put away (Whirl spent one use of three)';
     const uses = player.abilityRuntime[CHARGE_MACE_ABILITY_ID]?.currentUses;
@@ -560,7 +564,7 @@ function whirlProblem(engine: GameEngine): string | null {
 
 export const armoryMaceWhirlEchoScenario: ScenarioDefinition = {
     id: 'armory_mace_whirl_echo',
-    title: 'Armory: Whirl sweeps around the caster and echoes around a dropped mace, destroying it',
+    title: 'Armory: Whirl sweeps around the caster and echoes around a dropped mace, wearing it by half',
     category: 'ability',
     maxDurationMs: Math.ceil((WHIRL_KEEP_ALIVE_AT + 1) * 1000),
 

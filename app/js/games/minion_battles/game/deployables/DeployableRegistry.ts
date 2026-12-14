@@ -2,8 +2,12 @@ import type { Deployable, DeployableQuery } from './Deployable';
 
 export interface DeployableProvider {
     listDeployables(): Deployable[];
-    /** Consume the deployable with this id. Returns whether it was found and consumed. */
-    consume(id: string): boolean;
+    /**
+     * Consume the deployable with this id. `durabilityCost` is the share of its durability to spend
+     * (omitted: all of it); a provider without durability removes it outright.
+     * Returns whether it was found.
+     */
+    consume(id: string, durabilityCost?: number): boolean;
 }
 
 export class DeployableRegistry {
@@ -36,10 +40,10 @@ export class DeployableRegistry {
     }
 
     /** Routes to the provider that lists a deployable with the same kind and id. */
-    consumeDeployable(deployable: Pick<Deployable, 'id' | 'kind'>): boolean {
+    consumeDeployable(deployable: Pick<Deployable, 'id' | 'kind'>, durabilityCost?: number): boolean {
         for (const provider of this.providers) {
             if (provider.listDeployables().some((d) => d.id === deployable.id && d.kind === deployable.kind)) {
-                return provider.consume(deployable.id);
+                return provider.consume(deployable.id, durabilityCost);
             }
         }
         return false;

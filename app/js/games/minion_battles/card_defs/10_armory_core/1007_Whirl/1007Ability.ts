@@ -9,7 +9,7 @@
  * and stuns up to five enemies. It spends one of Charge Mace's uses and drops no token; spending
  * the last one puts the mace away as the spin starts.
  * Costs Charge. Echo: the same whirlwind turns around each of the caster's dropped
- * maces, which are destroyed.
+ * maces, wearing each by half.
  *
  * The windup and cooldown match Swing Mace; the hit window is as long as the sweep.
  */

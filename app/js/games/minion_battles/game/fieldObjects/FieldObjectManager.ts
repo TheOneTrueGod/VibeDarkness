@@ -44,6 +44,8 @@ export interface DroppedWeapon {
     abilityId: string;
     /** Game time the token was created. The resting sprite waits out the flight. */
     spawnedAtGameTime: number;
+    /** Share of the token left, 0–1. Absent means untouched (1). */
+    durability?: number;
     /** Resting blade direction, chosen at random when the token is created. */
     facing: number;
 }
@@ -321,7 +323,16 @@ export class FieldObjectManager implements DeployableProvider {
         return [...drops, ...placed];
     }
 
-    consume(id: string): boolean {
+    /** A dropped weapon loses `durabilityCost` and is removed once none is left. Deployables are removed. */
+    consume(id: string, durabilityCost = 1): boolean {
+        const weapon = this.droppedWeapons.find((entry) => entry.id === id);
+        if (weapon) {
+            const left = (weapon.durability ?? 1) - durabilityCost;
+            if (left > 0) {
+                weapon.durability = left;
+                return true;
+            }
+        }
         const dropCount = this.droppedWeapons.length;
         this.droppedWeapons = this.droppedWeapons.filter((weapon) => weapon.id !== id);
         if (this.droppedWeapons.length !== dropCount) return true;

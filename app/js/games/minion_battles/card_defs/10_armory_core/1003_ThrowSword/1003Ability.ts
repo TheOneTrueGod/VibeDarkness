@@ -1,7 +1,7 @@
 /**
  * Throw Sword — hurl the conjured blade. It stops on the first enemy or at max range.
  * The sword's secondary attack: it spends one of Charge Sword's uses, and leaves no token where it
- * stops. Spending the last use puts the sword away as it leaves the hand. Costs Charge. Echo 2: a copy is also thrown from each of the caster's two closest dropped weapons.
+ * stops. Spending the last use puts the sword away as it leaves the hand. Costs Charge. Echo 2: a copy is also thrown from each of the caster's two closest dropped weapons, wearing each by half.
  * The card picture is the tipped blade. Flight and the token use the upright Charge Sword.
  * In flight it leaves fading copies of itself that drift backward (`thrownWeapon` afterimage preset).
  */

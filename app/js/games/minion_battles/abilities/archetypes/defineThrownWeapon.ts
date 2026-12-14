@@ -12,7 +12,7 @@
  * The aim preview is a line clamped to `range`, and the AI aims within `range`.
  *
  * `echo` also throws a copy from each of the caster's tokens of that type, each aimed at the same
- * aim point (so each flies at its own angle), and destroys those tokens. Echo copies drop nothing. The aim preview draws their lines too.
+ * aim point (so each flies at its own angle), and wears those tokens (`EchoSpec.durabilityCost`). Echo copies drop nothing. The aim preview draws their lines too.
  *
  * `trail` gives the projectile a trail; its colour defaults to the ability theme's secondary.
  * The sprite config must carry its own `trail` effect for the trail to draw.
@@ -176,7 +176,7 @@ function launchThrownWeapon(
     for (const token of echoTokens) {
         throwWeaponCopy(ctx, config, range, trailColor, token, directionTo(token, aim, dir), true);
     }
-    consumeEchoTokens(ctx.engine, echoTokens);
+    if (config.echo) consumeEchoTokens(ctx.engine, echoTokens, config.echo);
     releaseConjuredWeaponIfSpent(ctx.caster, ctx.engine, config.weaponId);
 }
 

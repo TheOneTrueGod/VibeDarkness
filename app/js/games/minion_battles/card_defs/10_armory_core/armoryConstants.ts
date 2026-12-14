@@ -61,7 +61,9 @@ export const ARMORY_CREATE_RECOVERIES: AbilityRecoveryRule[] = [
 
 /** Echo for Throw Sword, Whirl and Release Charge: repeat at the two closest dropped weapons. */
 export const ARMORY_ECHO_COUNT = 2;
-export const ARMORY_ECHO: EchoSpec = { count: ARMORY_ECHO_COUNT };
+/** Share of a dropped weapon each echo wears off: every token echoes twice. */
+export const ARMORY_ECHO_DURABILITY_COST = 0.5;
+export const ARMORY_ECHO: EchoSpec = { count: ARMORY_ECHO_COUNT, durabilityCost: ARMORY_ECHO_DURABILITY_COST };
 
 /**
  * Basic-attack uses each reload (`ConjuredWeaponDef.heldUses`). The secondary attack spends from the

@@ -560,8 +560,8 @@ export class GameEngine implements EngineContext {
     }
 
     /** Consume a deployable found via {@link findDeployables}. Returns whether it was consumed. */
-    consumeDeployable(deployable: Pick<Deployable, 'id' | 'kind'>): boolean {
-        return this.state.deployables.consumeDeployable(deployable);
+    consumeDeployable(deployable: Pick<Deployable, 'id' | 'kind'>, durabilityCost?: number): boolean {
+        return this.state.deployables.consumeDeployable(deployable, durabilityCost);
     }
 
     /**

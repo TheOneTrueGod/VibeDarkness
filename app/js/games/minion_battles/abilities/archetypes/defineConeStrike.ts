@@ -6,7 +6,7 @@
  * (1009) are both this shape with different numbers and colours.
  *
  * `echo` also bursts in a circle of `echo.radius` around each of the caster's tokens of that type
- * (same damage, targets and stun), then destroys them. The preview draws those circles.
+ * (same damage, targets and stun), then wears them (`EchoSpec.durabilityCost`). The preview draws those circles.
  *
  * Colours: omitted ones take the ability's two-tone theme (flash = secondary, preview fill = primary,
  * preview stroke = secondary). Without one, the flash keeps the effect's teal and the preview is grey.

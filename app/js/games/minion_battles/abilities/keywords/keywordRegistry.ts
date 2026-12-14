@@ -212,7 +212,7 @@ registerGlossaryTerm({
 registerGlossaryTerm({
     title: 'Echo',
     matches: ['echo'],
-    description: 'This also happens at that many of your closest dropped weapons, then those weapons are destroyed.',
+    description: 'This also happens at that many of your closest dropped weapons, using up some of their durability. A weapon with none left is destroyed.',
 });
 
 registerGlossaryTerm({

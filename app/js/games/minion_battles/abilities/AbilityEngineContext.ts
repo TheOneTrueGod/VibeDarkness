@@ -51,7 +51,7 @@ export interface AbilityEngineContext {
     interruptUnitAndRefundAbilities?(unit: Unit): void;
     /** Deployable queries — available on the full GameEngine, optional for test stubs. */
     findDeployables?(query: DeployableQuery): Deployable[];
-    consumeDeployable?(deployable: Pick<Deployable, 'id' | 'kind'>): boolean;
+    consumeDeployable?(deployable: Pick<Deployable, 'id' | 'kind'>, durabilityCost?: number): boolean;
     /** Order queue — available on the full GameEngine, optional for test stubs. */
     state?: {
         orderMgr: {

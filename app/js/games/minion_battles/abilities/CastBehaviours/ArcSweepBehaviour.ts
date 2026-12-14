@@ -128,7 +128,7 @@ export class ArcSweepBehaviour implements CastBehaviour {
 
     private start(ctx: CastBehaviourTickContext, elapsed: number): ArcSweepPayload {
         const tokens = this.config.echo ? findEchoTokens(ctx.engine, ctx.caster, this.config.echo) : [];
-        consumeEchoTokens(ctx.engine, tokens);
+        if (this.config.echo) consumeEchoTokens(ctx.engine, tokens, this.config.echo);
         this.config.onStart?.(ctx);
         return {
             fired: 0,
