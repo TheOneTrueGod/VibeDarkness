@@ -62,7 +62,7 @@ export const armoryTree: ResearchTreeDef = {
             title: 'Armory Core',
             description:
                 `You learn to use energy to shape weapons out of the ground. Start each mission with {${CHARGE_MISSION_START}} Charge. ${statPillToken('health', `+${ARMORY_CORE_MAX_HEALTH_ADD}`)}`,
-            flavorText: 'Every stone holds a blade. You pour yourself into it, and draw it out.',
+            flavorText: 'You hold out your hand, and whatever weapon you need forms in it.',
             order: 5,
             tier: 10,
             position: { x: 180, y: 290 },
@@ -97,7 +97,7 @@ export const armoryTree: ResearchTreeDef = {
             title: 'Deploy Turret',
             description:
                 'You learn to fold your spent weapons into a turret that fires at enemies in front of it.',
-            flavorText: 'You gather what you have cast aside, and the ground forges it into a sentry.',
+            flavorText: 'You learn to fold your fallen blades into a turret that fights on without you.',
             order: 15,
             tier: 11,
             position: { x: 420, y: 290 },
@@ -121,7 +121,7 @@ export const armoryTree: ResearchTreeDef = {
             title: 'Create Shield',
             description:
                 'You learn to shape a buckler that stores the energy of a blocked blow, then releases it.',
-            flavorText: 'You learn to pull the earth up and shape it into a wall in your hand.',
+            flavorText: 'You learn to raise a hand and call up a shield of light.',
             order: 16,
             tier: 11,
             position: { x: 420, y: 410 },
@@ -145,7 +145,7 @@ export const armoryTree: ResearchTreeDef = {
             title: 'Repair Post',
             description:
                 'You learn to shape a post that heals the allies around it.',
-            flavorText: 'The hands that forge blades can forge something that mends.',
+            flavorText: 'Reforge your cast-off tools to mend your allies.',
             order: 17,
             tier: 11,
             position: { x: 420, y: 170 },

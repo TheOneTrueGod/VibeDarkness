@@ -49,7 +49,7 @@ const TOOLTIP_BINDINGS: TooltipTokenBindings = {
 export const CreateShieldAbility_1008 = defineDirectionalShield({
     id: CREATE_SHIELD_ABILITY_ID,
     name: 'Create Shield',
-    flavorText: 'You raise the ground between yourself and the blow.',
+    flavorText: 'You raise your hand, and bucklers of light spin up before you.',
     image: shieldSvg,
     tags: [],
     resourceCosts: ARMORY_CREATE_RESOURCE_COSTS,

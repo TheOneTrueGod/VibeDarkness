@@ -200,7 +200,7 @@ export const DeployTurretAbility = defineAbility({
     id: DEPLOY_TURRET_ABILITY_ID,
     tags: [],
     name: 'Deploy Turret',
-    flavorText: 'You hammer stone and scrap together, and leave enough of yourself inside to keep watch.',
+    flavorText: 'You press your fallen blades together, and they fold into a turret.',
     image: TURRET_IMAGE,
     resourceCost: null,
     resourceCosts: [],

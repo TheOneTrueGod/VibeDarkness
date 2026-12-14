@@ -142,7 +142,7 @@ export const RepairPostAbility_1011 = defineAbility({
     id: REPAIR_POST_ABILITY_ID,
     tags: [],
     name: 'Repair Post',
-    flavorText: 'Not every weapon you make points outward.',
+    flavorText: 'Reforge your cast-off blades into a quiet hearth that knits wounds closed.',
     image: repairPostSvg,
     resourceCost: null,
     resourceCosts: [],

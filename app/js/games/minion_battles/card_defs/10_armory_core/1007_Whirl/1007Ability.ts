@@ -128,7 +128,7 @@ export const WhirlAbility_1007 = defineAbility({
     id: WHIRL_ABILITY_ID,
     tags: ['melee'],
     name: 'Whirl',
-    flavorText: 'You spin once, then hand the weight back to the earth.',
+    flavorText: 'You spin with the mace outstretched, then let it fade from your hand.',
     image: whirlSvg,
     resourceCost: { resourceId: ResourceId.Charge, amount: ARMORY_ECHO_CHARGE_COST },
     resourceCosts: [],

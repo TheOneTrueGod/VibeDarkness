@@ -31,7 +31,7 @@ const TOOLTIP_LINES = [
 export const CreateMaceAbility_1005 = defineConjure({
     id: CREATE_MACE_ABILITY_ID,
     name: 'Recharge Mace',
-    flavorText: 'You pack rock onto rock until it is too heavy to hold back.',
+    flavorText: 'You clench your fist, and a heavy mace of light fills it.',
     image: chargeMaceSvg,
     weaponId: ARMORY_MACE_WEAPON_ID,
     resourceCosts: ARMORY_CREATE_RESOURCE_COSTS,

@@ -50,7 +50,7 @@ export const ReleaseChargeAbility_1009: AbilityStatic = {
     ...defineConeStrike({
     id: RELEASE_CHARGE_ABILITY_ID,
     name: 'Release Charge',
-    flavorText: 'You let loose the energy your buckler caught, all at once.',
+    flavorText: 'You thrust out the buckler, and everything it caught bursts outward.',
     image: releaseChargeSvg,
     resourceCost: { resourceId: ResourceId.Charge, amount: ARMORY_ECHO_CHARGE_COST },
     maxUses: SHIELD_FOLLOWUP_USES,

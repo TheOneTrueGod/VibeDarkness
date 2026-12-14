@@ -108,7 +108,7 @@ export const ChargeMaceAbility_1006 = defineAbility({
     id: CHARGE_MACE_ABILITY_ID,
     tags: ['melee', 'weaponCombo'],
     name: 'Charge Mace',
-    flavorText: 'You built it heavy. Every swing lands like a falling cliff.',
+    flavorText: 'You bring the mace down, and it lands with all the weight you gave it.',
     image: chargeMaceSvg,
     resourceCost: null,
     resourceCosts: [],

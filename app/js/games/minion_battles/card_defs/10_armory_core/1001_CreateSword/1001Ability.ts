@@ -31,7 +31,7 @@ const TOOLTIP_LINES = [
 export const CreateSwordAbility = defineConjure({
     id: CREATE_SWORD_ABILITY_ID,
     name: 'Recharge Sword',
-    flavorText: 'You hum energy into the ground, and the iron rises to meet your hand as an edge.',
+    flavorText: 'You open your hand, and a blade of light forms in your grip.',
     image: chargeSwordSvg,
     weaponId: ARMORY_SWORD_WEAPON_ID,
     resourceCosts: ARMORY_CREATE_RESOURCE_COSTS,

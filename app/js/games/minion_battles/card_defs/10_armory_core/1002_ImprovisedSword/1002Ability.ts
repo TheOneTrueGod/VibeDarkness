@@ -96,7 +96,7 @@ export const ImprovisedSwordAbility = defineAbility({
     id: IMPROVISED_SWORD_ABILITY_ID,
     tags: ['melee', 'sword', 'weaponCombo'],
     name: 'Charge Sword',
-    flavorText: 'You made this edge a moment ago. It already knows where to cut.',
+    flavorText: 'You slash with the blade you just made, and it bites like steel.',
     image: chargeSwordSvg,
     resourceCost: null,
     resourceCosts: [],
