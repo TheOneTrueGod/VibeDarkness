@@ -12,7 +12,7 @@ import { resetGameObjectIdCounter } from '../../../game/GameObject';
 import { TerrainManager } from '../../../terrain/TerrainManager';
 import { CELL_SIZE, type TerrainGrid } from '../../../terrain/TerrainGrid';
 import { TERRAIN_PROPERTIES, TerrainType } from '../../../terrain/TerrainType';
-import { ENEMY_ALPHA_WOLF, ENEMY_COURT_CRYSTAL, ENEMY_COURT_MAGICIAN } from '../../../constants/enemyConstants';
+import { ENEMY_ALPHA_WOLF, ENEMY_COURT_CRYSTAL, ENEMY_COURT_MAGICIAN, ENEMY_DARK_WOLF, ENEMY_HUSK } from '../../../constants/enemyConstants';
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
 import { MISSION_MAP } from '../../index';
 import { getUnlockedMissionIds, getNextVictoryMissionId, getSideMissionIds } from '../../unlock';
@@ -62,7 +62,13 @@ import {
     TRAINING_GROUNDS_WOLF_STACK_SIZE,
     TRAINING_GROUNDS_WOLF_STACKS,
 } from './017_training_grounds';
-import { KENNEL_CRYSTAL_CELLS, KENNELS_AND_RANGE, KENNELS_AND_RANGE_MISSION_ID } from './018_kennels_and_range';
+import {
+    KENNEL_CRYSTAL_CELLS,
+    KENNELS_AND_RANGE,
+    KENNELS_AND_RANGE_MISSION_ID,
+    KENNELS_HUSK_ROUND,
+    KENNELS_HUSK_SPAWN_POI_ID,
+} from './018_kennels_and_range';
 import { OVERGROWN_GARDEN, OVERGROWN_GARDEN_MISSION_ID } from './019_overgrown_garden';
 import { GARDEN_HEART, GARDEN_HEART_MISSION_ID } from './020_garden_heart';
 import { CHAPEL_WING, CHAPEL_WING_MISSION_ID } from './021_chapel_wing';
@@ -407,7 +413,9 @@ describe('chapter 3 castle main path', () => {
     });
 
     it('the kennels: packs of 6 wolves burst from kennels 1 and 3, then 2 and 3, onto open ground, whatever the crystals', () => {
-        const packs = KENNELS_AND_RANGE.levelEvents.filter((e) => e.type === 'spawnWave');
+        const packs = KENNELS_AND_RANGE.levelEvents
+            .filter((e) => e.type === 'spawnWave')
+            .filter((e) => e.extraEnemySpawns?.every((s) => s.characterId === ENEMY_DARK_WOLF.characterId));
         expect(packs.map((e) => e.trigger)).toEqual([{ atRound: 2 }, { atRound: 3 }]);
         for (const e of packs) {
             expect(e.untilObjective, 'packs always come').toBeUndefined();
@@ -426,6 +434,21 @@ describe('chapter 3 castle main path', () => {
                 expect(grid.isPassable(s.position.x, s.position.y)).toBe(true);
             }
         }
+    });
+
+    it('the kennels: one husk comes out of the east thicket as round 3 starts', () => {
+        const huskWaves = KENNELS_AND_RANGE.levelEvents
+            .filter((e) => e.type === 'spawnWave')
+            .filter((e) => e.extraEnemySpawns?.some((s) => s.characterId === ENEMY_HUSK.characterId));
+        expect(huskWaves.map((e) => e.trigger)).toEqual([{ atRound: KENNELS_HUSK_ROUND }]);
+        expect(KENNELS_HUSK_ROUND).toBe(3);
+        const [husk] = huskWaves[0]!.extraEnemySpawns!;
+        expect(huskWaves[0]!.extraEnemySpawns).toHaveLength(1);
+        expect(husk!.stackSize ?? 1).toBe(1);
+        const grid = KENNELS_AND_RANGE.createTerrain();
+        const thicket = castlePoiCell(KENNELS_AND_RANGE.rooms, castlePoi(SEGMENT_59_48_KENNEL_YARD, KENNELS_HUSK_SPAWN_POI_ID));
+        expect(grid.worldToGrid(husk!.position.x, husk!.position.y)).toEqual(thicket);
+        expect(grid.isPassable(husk!.position.x, husk!.position.y)).toBe(true);
     });
 
     it('the kennels: den wolves every half round, slower with each crystal purified, none once all are', () => {

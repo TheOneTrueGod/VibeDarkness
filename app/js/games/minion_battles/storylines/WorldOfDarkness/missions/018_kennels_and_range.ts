@@ -5,7 +5,8 @@
  * Purifying keeps its progress when the party steps away. A wolf stack comes out of the nearest dark wolf den
  * (the other three kennels) every half round, then less often as each crystal is purified, and none once the
  * last is (`KENNEL_WAVE_INTERVALS`). Packs of 6 burst out of the crystal kennels at the end of rounds 1 and 2,
- * whatever the crystals. Once every crystal is purified and the last pack is out, "Defeat the wolves" appears:
+ * whatever the crystals. A husk shambles out of the east thicket as round 3 starts (`KENNELS_HUSK_ROUND`).
+ * Once every crystal is purified and the last pack is out, "Defeat the wolves" appears:
  * clear the yard to win.
  * Every kennel hut wears a kennel-cage doodad, tied to its Brick (breaking the hut removes it).
  * It forks to The Training Grounds and to the training campsite.
@@ -15,7 +16,7 @@
  */
 
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
-import { ENEMY_DARK_WOLF } from '../../../constants/enemyConstants';
+import { ENEMY_DARK_WOLF, ENEMY_HUSK } from '../../../constants/enemyConstants';
 import { ObjectiveType } from '../../objectiveTypes';
 import { CORRUPTED_CRYSTAL_TILE_DEFAULTS } from '../../specialTileDefs';
 import type { LevelEvent } from '../../types';
@@ -49,6 +50,11 @@ export const KENNEL_PACKS_BY_ROUND: Readonly<Record<number, readonly number[]>> 
     3: [2, 3], // end of round 2
 };
 
+/** Round whose start brings the husk out of the east thicket. */
+export const KENNELS_HUSK_ROUND = 3;
+/** Kennel yard POI the husk spawns at. */
+export const KENNELS_HUSK_SPAWN_POI_ID = '59_48_thicket';
+
 const ROOMS = [SEGMENT_59_48_KENNEL_YARD.id];
 const kennelPoi = (id: string): CastlePoiRef => castlePoi(SEGMENT_59_48_KENNEL_YARD, id);
 /** Mission-global cell of a kennel yard cell. */
@@ -71,6 +77,16 @@ function kennelPackEvents(): LevelEvent[] {
             stackSize: KENNEL_PACK_SIZE,
         })),
     }));
+}
+
+/** The lone husk that joins the fight as `KENNELS_HUSK_ROUND` starts. */
+function kennelHuskEvent(): LevelEvent {
+    return {
+        type: 'spawnWave',
+        trigger: { atRound: KENNELS_HUSK_ROUND },
+        spawns: [],
+        extraEnemySpawns: [{ ...ENEMY_HUSK, position: cellCentre(onMission(kennelPoi(KENNELS_HUSK_SPAWN_POI_ID))) }],
+    };
 }
 
 const CRYSTAL_DEF_ID = CORRUPTED_CRYSTAL_TILE_DEFAULTS.defId;
@@ -147,7 +163,7 @@ export const KENNELS_AND_RANGE = defineCastleMission({
     doodads: KENNEL_YARD_HUTS.map((hut) => ({ defId: 'KennelCage', ...onMission(hut) })),
     spawnPreset: 'castle_scripted',
     placedEnemies: WAITING_WOLVES,
-    levelEvents: [...kennelDenWaves(), ...kennelPackEvents()],
+    levelEvents: [...kennelDenWaves(), ...kennelPackEvents(), kennelHuskEvent()],
     triggers: [...kennelPurifiedTriggers(), LAST_PACK_OUT_TRIGGER],
     mapNode: { col: 59, row: 48 },
 });
