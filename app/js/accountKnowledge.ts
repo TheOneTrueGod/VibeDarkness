@@ -20,6 +20,13 @@ export const KNOWLEDGE_EQUIPMENT_SLOT_CUSTOMIZATION_CORE = 'EquipmentSlotCustomi
 export const KNOWLEDGE_SYSTEM_UPGRADES = 'SystemUpgrades';
 
 /**
+ * Knowledge of System: Equipment — without it (and not an admin) the Prepare screen's equipment drawer is
+ * hidden and equipment cannot be swapped. Granted by finishing Chapter 1 (the alpha wolf mission); migration
+ * M0010 grants it to existing accounts that already have.
+ */
+export const KNOWLEDGE_SYSTEM_EQUIPMENT = 'SystemEquipment';
+
+/**
  * Knowledge of Resource: Population — without it the population campaign resource is left out of the
  * player-facing resource rows (admin tools still list it). See `isCampaignResourceVisible`.
  */
@@ -203,6 +210,13 @@ export const ACCOUNT_KNOWLEDGE: readonly AccountKnowledgeDef[] = [
         description: 'Unlocks the core equipment slot and lists core items in equipment menus.',
     },
     {
+        key: KNOWLEDGE_SYSTEM_EQUIPMENT,
+        label: 'System: Equipment',
+        type: 'equipment',
+        tier: 1,
+        description: 'Shows the other available equipment and lets the player swap it on the character select screens.',
+    },
+    {
         key: KNOWLEDGE_SYSTEM_UPGRADES,
         label: 'System: Upgrades',
         type: 'systems',
@@ -358,6 +372,11 @@ export function hasAccountKnowledge(knowledge: AccountKnowledgeMap, key: string)
 /** Whether the Upgrades system is open to this player: admins always, others once they know it. */
 export function hasUpgradesSystem(knowledge: AccountKnowledgeMap, isAdmin: boolean): boolean {
     return isAdmin || hasAccountKnowledge(knowledge, KNOWLEDGE_SYSTEM_UPGRADES);
+}
+
+/** Whether equipment can be browsed and swapped on character select: admins always, others once they know it. */
+export function hasEquipmentSystem(knowledge: AccountKnowledgeMap, isAdmin: boolean): boolean {
+    return isAdmin || hasAccountKnowledge(knowledge, KNOWLEDGE_SYSTEM_EQUIPMENT);
 }
 
 /**

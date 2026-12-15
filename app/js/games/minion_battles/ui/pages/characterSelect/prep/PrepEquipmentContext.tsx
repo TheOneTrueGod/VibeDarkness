@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { CampaignState } from '../../../../../../types';
-import type { AccountKnowledgeMap } from '../../../../../../accountKnowledge';
+import { hasEquipmentSystem, type AccountKnowledgeMap } from '../../../../../../accountKnowledge';
 import type { MinionBattlesApi } from '../../../../api/minionBattlesApi';
 import type { CampaignCharacter } from '../../../../character_defs/CampaignCharacter';
 import { setEquipmentInSlot } from '../../../../character_defs/items';
@@ -82,7 +82,7 @@ export function PrepEquipmentProvider({
         () => (questRunId ? findRunById(character.activeQuestRuns, questRunId) : undefined),
         [character.activeQuestRuns, questRunId],
     );
-    const canEdit = !isEquipmentLockedByQuest(isAdmin, {
+    const canEdit = hasEquipmentSystem(knowledge, isAdmin) && !isEquipmentLockedByQuest(isAdmin, {
         questSlotIndex: questSlotIndex ?? null,
         questRun,
     });

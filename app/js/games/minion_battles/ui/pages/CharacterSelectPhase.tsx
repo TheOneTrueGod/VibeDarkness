@@ -50,7 +50,7 @@ import { PrepAbilityDragProvider } from './characterSelect/prep/PrepAbilityDrag'
 import { missionPrepConfig, questPrepConfig } from './characterSelect/prep/prepLoadoutConfig';
 import { getQuestDef } from '../../storylines/questRegistry';
 import { findRunById } from '../../storylines/index';
-import { hasUpgradesSystem } from '../../../../accountKnowledge';
+import { hasEquipmentSystem, hasUpgradesSystem } from '../../../../accountKnowledge';
 import type { CampaignCharacter } from '../../character_defs/CampaignCharacter';
 import {
     buildPartyRosterFromLobby,
@@ -462,7 +462,7 @@ export default function CharacterSelectPhase({
 
     /** The equipment drawer sits on the Prepare view only, not in its Edit Character / Modifiers sub-views. */
     const withEquipmentDrawer = (content: React.ReactNode) =>
-        hasSelectedCharacterLoadout && !backToPrepare
+        hasSelectedCharacterLoadout && !backToPrepare && hasEquipmentSystem(user?.knowledge, isAdmin)
             ? <PrepEquipmentDrawer>{content}</PrepEquipmentDrawer>
             : content;
 

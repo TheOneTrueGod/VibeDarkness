@@ -6,7 +6,7 @@
  * Dark crystal creates a purple-tinted arena (light range 10).
  */
 
-import { KNOWLEDGE_COMPLETED_CHAPTER_1 } from '../../../../../accountKnowledge';
+import { KNOWLEDGE_COMPLETED_CHAPTER_1, KNOWLEDGE_SYSTEM_EQUIPMENT } from '../../../../../accountKnowledge';
 import { BaseMissionDef } from '../../BaseMissionDef';
 import { WOD_CH1_MAP_X_COL1, WOD_CH1_MAP_Y_ROW1 } from '../chapter1Map';
 import { NINJUTSU_DISABLED } from '../../../game/ninjutsu/ninjutsuConfig';
@@ -128,7 +128,7 @@ export class MonsterMission extends BaseMissionDef {
     campaignId = 'world_of_darkness';
     name = MONSTER_SCRIPT.name;
     completionRewards = {
-        knowledgeKeys: [KNOWLEDGE_COMPLETED_CHAPTER_1],
+        knowledgeKeys: [KNOWLEDGE_COMPLETED_CHAPTER_1, KNOWLEDGE_SYSTEM_EQUIPMENT],
         resourceDelta: { attunement: MONSTER_ATTUNEMENT_REWARD },
     };
     worldWidth = WORLD_WIDTH;

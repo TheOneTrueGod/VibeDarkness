@@ -3,9 +3,11 @@ import {
     ACCOUNT_KNOWLEDGE,
     accountKnowledgeLabel,
     hasAccountKnowledge,
+    hasEquipmentSystem,
     hasUpgradesSystem,
     KNOWLEDGE_EQUIPMENT_SLOT_UTILITY_1,
     KNOWLEDGE_RESEARCH,
+    KNOWLEDGE_SYSTEM_EQUIPMENT,
     KNOWLEDGE_RESOURCE_ATTUNEMENT,
     KNOWLEDGE_RESOURCE_FOOD,
     KNOWLEDGE_COMPLETED_CHAPTER_1,
@@ -45,6 +47,7 @@ describe('account knowledge registry', () => {
             KNOWLEDGE_RESOURCE_ATTUNEMENT,
             KNOWLEDGE_RESOURCE_FOOD,
             KNOWLEDGE_COMPLETED_CHAPTER_1,
+            KNOWLEDGE_SYSTEM_EQUIPMENT,
             KNOWLEDGE_TUTORIAL_BATTLE_BASICS,
             KNOWLEDGE_TUTORIAL_LIGHT,
             KNOWLEDGE_TUTORIAL_STACKED_UNITS,
@@ -75,5 +78,13 @@ describe('account knowledge registry', () => {
         expect(hasUpgradesSystem(undefined, false)).toBe(false);
         expect(hasUpgradesSystem({}, true)).toBe(true);
         expect(hasUpgradesSystem({ [KNOWLEDGE_SYSTEM_UPGRADES]: {} }, false)).toBe(true);
+    });
+});
+
+describe('hasEquipmentSystem', () => {
+    it('is open to admins and to players who know System: Equipment', () => {
+        expect(hasEquipmentSystem({}, false)).toBe(false);
+        expect(hasEquipmentSystem({}, true)).toBe(true);
+        expect(hasEquipmentSystem({ [KNOWLEDGE_SYSTEM_EQUIPMENT]: {} }, false)).toBe(true);
     });
 });
