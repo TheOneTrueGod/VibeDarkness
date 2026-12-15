@@ -24,6 +24,7 @@
  *  - addHitbox(..., { maxTargets }): cap on the distinct units one dash may hit.
  *  - addHitbox(..., { forwardOffset }): push the hitbox centre ahead of the caster along the dash, so
  *    the dash connects before the bodies meet (Digging Claws striking a charger before it lands).
+ *  - withFinalMovePause(): the "pause for final move" option pauses where the dash ends (Dodge).
  *  - withOnEndWithoutHit(cb): called once when the window ends and the hitbox hit nothing (a whiff),
  *    so an ability can follow up where the dash landed (Pounce's Spirit Flurry).
  */
@@ -89,6 +90,8 @@ interface DashPayload {
 }
 
 export class DashBehaviour implements CastBehaviour {
+    /** Set by {@link withFinalMovePause}: the "pause for final move" option pauses where this dash ends. */
+    pausesForFinalMoveAtEnd?: true;
     private _maxDistance: number = 140;
     private _maxDistanceFn: ((caster: Unit) => number) | null = null;
     private _collisionStep: number = 4;
@@ -108,6 +111,17 @@ export class DashBehaviour implements CastBehaviour {
     /** When true a closer aim does not shorten the dash (see {@link withTravelFullDistance}). */
     private _travelFullDistance: boolean = false;
     private _onPathTile: ((ctx: CastBehaviourTickContext, tile: TileCoord) => void) | null = null;
+    /**
+     * Opt into the "pause for final move" pause at the end of the dash (a pause plane where the caster lands, so
+     * the player can queue a move from there). For dashes with no Cooldown phase after them; one that has a
+     * Cooldown or Combo window already pauses there.
+     */
+    withFinalMovePause(enabled = true): this {
+        if (enabled) this.pausesForFinalMoveAtEnd = true;
+        else delete this.pausesForFinalMoveAtEnd;
+        return this;
+    }
+
     withMaxDistance(px: number): this {
         this._maxDistance = px;
         this._maxDistanceFn = null;

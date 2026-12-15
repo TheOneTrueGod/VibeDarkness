@@ -17,6 +17,7 @@ import {
     AbilityPhase,
     computeTickElapsed,
     firstFiringConditionalCancel,
+    getEffectiveCastBehaviours,
     normalizeAbilityTimingsToIntervals,
     resolveAbilityTimingEntries,
     type AbilityTimingInterval,
@@ -40,13 +41,18 @@ const COMBO_LINGER_SUFFIX = '_combo_cancel_linger';
  * - With a Combo window: the window's frame (its linger interval's start), the same frame the Combo
  *   decision pause uses.
  * - Otherwise: the start of the first Cooldown interval (the end of the active frames).
+ * - Otherwise: the end of a window whose behaviour sets `pausesForFinalMoveAtEnd` (dashes, see
+ *   `DashBehaviour.withFinalMovePause`).
  */
 export function findFinalMovePauseElapsed(intervals: readonly AbilityTimingInterval[]): number | null {
     const linger = intervals.find((t) => t.id.endsWith(COMBO_LINGER_SUFFIX));
     if (linger && linger.start > 0) return linger.start;
     const cooldown = intervals.find((t) => t.abilityPhase === AbilityPhase.Cooldown);
     if (cooldown && cooldown.start > 0) return cooldown.start;
-    return null;
+    // Movement behaviours with no Cooldown after them (Dodge) opt in: the pause is where their window ends.
+    const optedIn = intervals.find((t) =>
+        t.end > 0 && getEffectiveCastBehaviours(t)?.some((e) => e.behaviour.pausesForFinalMoveAtEnd));
+    return optedIn ? optedIn.end : null;
 }
 
 /** True when the cast window `(prev, next]` crosses the pause point `p`. */
@@ -133,6 +139,9 @@ export function applyFinalMoveOnCrossing(
     if (!mov) return;
     const p = findFinalMovePauseElapsed(intervals);
     if (p == null || !crosses(p, prevElapsed, currentElapsed)) return;
+    // The pause point is the end of the whole cast (no Cooldown): the completion hook applies the move,
+    // after the movement behaviour finished its last tick.
+    if (p >= Math.max(...intervals.map((t) => t.end))) return;
     applyMovementByLabelEntry(unit, mov, engine, { repathFromCurrent: true });
     if (!ability.clearMovementOnComplete) delete active.movementByLabel![FINAL_MOVE_LABEL];
 }

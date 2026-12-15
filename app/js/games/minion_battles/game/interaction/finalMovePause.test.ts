@@ -12,6 +12,7 @@ import {
     spawnTinyPlayerUnit,
     TINY_BATTLE_PLAYER_ID,
 } from '../../testing/harness/buildTinyBattleEngine';
+import { CastBehaviours } from '../../abilities/CastBehaviours';
 import { FINAL_MOVE_LABEL, findFinalMovePauseElapsed, isAtFinalMovePause } from './finalMovePause';
 
 /**
@@ -22,6 +23,9 @@ import { FINAL_MOVE_LABEL, findFinalMovePauseElapsed, isAtFinalMovePause } from 
 const ABILITY_ID = 'test_final_move_pause';
 const CLEAR_ON_COMPLETE_ID = 'test_final_move_clear_on_complete';
 const COOLDOWN_START = 0.4;
+const DASH_ID = 'test_final_move_dash';
+const PLAIN_DASH_ID = 'test_final_move_plain_dash';
+const DASH_END = 0.4;
 
 const TIMINGS: AbilityTimingInterval[] = [
     { id: 'windup', start: 0, end: 0.2, abilityPhase: AbilityPhase.Windup },
@@ -42,6 +46,26 @@ function register(id: string, clearMovementOnComplete: boolean): void {
         getTooltipText: () => [],
         abilityTimings: TIMINGS,
         ...(clearMovementOnComplete ? { clearMovementOnComplete: true } : {}),
+    }));
+}
+
+/** A Dodge-like ability: one Active dash window, no Cooldown phase. */
+function registerDash(id: string, optIn: boolean): void {
+    const dash = CastBehaviours.Dash().withMaxDistance(60);
+    if (optIn) dash.withFinalMovePause();
+    registerAbilityForTest(defineAbility({
+        id,
+        name: 'Final Move Dash',
+        image: '',
+        resourceCost: null,
+        rechargeTurns: 0,
+        prefireTime: DASH_END,
+        targets: [],
+        getRange: () => ({ minRange: 0, maxRange: 200 }),
+        getTooltipText: () => [],
+        abilityTimings: [
+            { id: 'dash', start: 0, end: DASH_END, abilityPhase: AbilityPhase.Active, behaviour: dash },
+        ],
     }));
 }
 
@@ -122,6 +146,8 @@ beforeAll(() => {
     }
     register(ABILITY_ID, false);
     register(CLEAR_ON_COMPLETE_ID, true);
+    registerDash(DASH_ID, true);
+    registerDash(PLAIN_DASH_ID, false);
 });
 
 afterAll(() => {
@@ -253,6 +279,62 @@ describe('final move', () => {
         expect(player.movement).not.toBeNull();
         const last = player.movement!.path[player.movement!.path.length - 1];
         expect(last).toEqual(DEST);
+        engine.destroy();
+    });
+});
+
+describe('movement behaviours opt into the end-of-move pause (Dodge)', () => {
+    const dashIntervals = (id: string) => [
+        { id: 'dash', start: 0, end: DASH_END, abilityPhase: AbilityPhase.Active, behaviour: getAbilityTimingBehaviour(id) },
+    ] as AbilityTimingInterval[];
+
+    function getAbilityTimingBehaviour(id: string) {
+        const dash = CastBehaviours.Dash();
+        if (id === DASH_ID) dash.withFinalMovePause();
+        return dash;
+    }
+
+    it('pauses where an opted-in dash ends; a plain dash has no pause point', () => {
+        expect(findFinalMovePauseElapsed(dashIntervals(DASH_ID))).toBe(DASH_END);
+        expect(findFinalMovePauseElapsed(dashIntervals(PLAIN_DASH_ID))).toBeNull();
+    });
+
+    it('pauses the preview once just before the dash ends, and applies the queued move after it', () => {
+        const { engine, player } = buildEngine(DASH_ID);
+        startPreview(engine, player, DASH_ID, true);
+        let pauses = 0;
+        runToEnd(engine, player, DASH_ID, () => {
+            pauses++;
+            expect(castElapsed(engine, player, DASH_ID)).toBeLessThan(DASH_END);
+            answerFinalMove(engine, player, DASH_ID, true);
+        });
+        expect(pauses).toBe(1);
+        expect(player.movement).not.toBeNull();
+        expect(player.movement!.path[player.movement!.path.length - 1]).toEqual(DEST);
+        engine.destroy();
+    });
+
+    it('does not pause a dash that did not opt in', () => {
+        const { engine, player } = buildEngine(PLAIN_DASH_ID);
+        startPreview(engine, player, PLAIN_DASH_ID, true);
+        let pauses = 0;
+        runToEnd(engine, player, PLAIN_DASH_ID, () => pauses++);
+        expect(pauses).toBe(0);
+        engine.destroy();
+    });
+
+    it('committed run applies the carried move when the dash completes', () => {
+        const { engine, player } = buildEngine(DASH_ID);
+        engine.state.orderMgr.applyOrder({
+            unitId: player.id,
+            abilityId: DASH_ID,
+            targets: [],
+            endTurn: true,
+            movementByLabel: { [FINAL_MOVE_LABEL]: { ...FINAL_MOVE } },
+        });
+        runToEnd(engine, player, DASH_ID);
+        expect(player.movement).not.toBeNull();
+        expect(player.movement!.path[player.movement!.path.length - 1]).toEqual(DEST);
         engine.destroy();
     });
 });
