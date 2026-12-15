@@ -16,7 +16,7 @@ import { ENEMY_ALPHA_WOLF, ENEMY_DARK_WOLF } from '../../constants/enemyConstant
 import { DARK_AWAKENING } from './missions/001_dark_awakening';
 import { TOWARDS_THE_LIGHT } from './missions/002_towards_the_light';
 import { LIGHT_EMPOWERED } from './missions/003_light_empowered';
-import { DARK_MOUTH_LIGHT_CELL, THE_LONELY_CASTLE_MISSION_ID } from './missions/011_the_lonely_castle';
+import { DARK_MOUTH_LIGHT_CELL, EAST_OF_THE_CAVE_MISSION_ID } from './missions/011_east_of_the_cave';
 import { TRAINING_GROUNDS_MISSION_ID } from './missions/017_training_grounds';
 import { staticSpecifiedAbilityIds } from '../../../../researchTrees/abilitySpecification';
 import { PUNCH_LINE_SPEC, WEAPON_BASIC_ABILITIES_SPEC } from '../../../../researchTrees/trees/weapons';
@@ -84,14 +84,14 @@ export const TUTORIAL_CRYSTALS: TutorialDef = {
 };
 
 /**
- * The Lonely Castle opening: a dark wall crystal by the cave mouth. Dormant wall crystals wake, and
+ * East of the Cave opening: a dark wall crystal by the cave mouth. Dormant wall crystals wake, and
  * give light, once a hero lingers beside them.
  */
 export const TUTORIAL_ATTUNE_LIGHTS: TutorialDef = {
     id: 'attune_lights',
     knowledgeKey: KNOWLEDGE_TUTORIAL_ATTUNE_LIGHTS,
     title: 'Dark crystals',
-    trigger: { type: 'battleStart', missionId: THE_LONELY_CASTLE_MISSION_ID },
+    trigger: { type: 'battleStart', missionId: EAST_OF_THE_CAVE_MISSION_ID },
     steps: [
         {
             text:
@@ -103,7 +103,7 @@ export const TUTORIAL_ATTUNE_LIGHTS: TutorialDef = {
     ],
 };
 
-/** The first time an enemy unit stack is on screen (first met in The Lonely Castle). */
+/** The first time an enemy unit stack is on screen (first met in East of the Cave). */
 export const TUTORIAL_STACKED_UNITS: TutorialDef = {
     id: 'stacked_units',
     knowledgeKey: KNOWLEDGE_TUTORIAL_STACKED_UNITS,

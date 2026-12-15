@@ -1,11 +1,11 @@
 /**
  * Castle spawn presets - the spawn cadence every chapter 3 castle mission picks from, plus the
- * shared spawn helpers first written for The Lonely Castle (011 re-exports them).
+ * shared spawn helpers first written for East of the Cave (011 re-exports them).
  *
  * A preset is data: the darkness waves it raises (each on its own round interval), the enemies that
  * start the mission at the rooms' `enemySpawn` POIs, and how many of those. `defineCastleMission`
- * turns a preset into level events (`castlePresetLevelEvents`) and opening enemies. The Lonely
- * Castle's road wave is the baseline; no preset is harsher than it.
+ * turns a preset into level events (`castlePresetLevelEvents`) and opening enemies. East of
+ * the Cave's road wave is the baseline; no preset is harsher than it.
  */
 
 import type { EnemySpawnDef, LevelEvent, SpawnWaveEntry } from '../../../types';
@@ -27,7 +27,7 @@ export function cellCentre(cell: { col: number; row: number }): { x: number; y: 
 }
 
 // --- Stacks --------------------------------------------------------------
-// Wolves and swarmlings come in unit stacks (The Lonely Castle is where the player first meets
+// Wolves and swarmlings come in unit stacks (East of the Cave is where the player first meets
 // them). Wave counts are tokens; a stack token holds `*_STACK_SIZE` creatures.
 /** Creatures per wolf token. */
 export const WOLF_STACK_SIZE = 2;
@@ -55,14 +55,14 @@ export function darknessSpawn(
     };
 }
 
-// --- The road wave (The Lonely Castle baseline) ----------------------------
+// --- The road wave (East of the Cave baseline) ----------------------------
 /** The per-round darkness wave on the road. Its one swarmling is a lone unit, not a stack. */
 export const ROAD_WAVE_WOLVES = 1;
 export const ROAD_WAVE_SWARMLINGS = 1;
 export const ROAD_WAVE_SLIMES = 1;
 
 /**
- * The Lonely Castle's per-round darkness wave: a wolf stack, a swarmling and a slime. `swarmlings` overrides the
+ * East of the Cave's per-round darkness wave: a wolf stack, a swarmling and a slime. `swarmlings` overrides the
  * swarmling token count (`0` leaves them out); each is a lone unit unless `swarmlingStackSize` (> 1) makes it a stack.
  */
 export function roadDarknessWave(opts: { swarmlings?: number; swarmlingStackSize?: number } = {}): SpawnWaveEntry[] {

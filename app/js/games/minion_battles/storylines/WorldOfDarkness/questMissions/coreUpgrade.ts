@@ -151,7 +151,7 @@ export class CoreUpgradeMission extends BaseMissionDef {
 }
 
 /**
- * Chapter 3's first node, on the 59_50 east cave, before the Lonely Castle: a single pick of
+ * Chapter 3's first node, on the 59_50 east cave, before East of the Cave: a single pick of
  * Training upgrades plus core research.
  * Keeps the id of the campsite it replaced so old saves' results still count. (Not `campsite_3`:
  * that id was a removed chapter 2 campsite and may sit in old saves.)

@@ -144,7 +144,7 @@ function victory(missionId: string): MissionResult {
 }
 
 /** A clean run up to the end of The Castle Courtyard (chapter 3 opens after Displacer). */
-const THROUGH_COURTYARD: MissionResult[] = ['displacer', 'campsite_ch3', 'the_lonely_castle', 'the_castle_courtyard'].map(victory);
+const THROUGH_COURTYARD: MissionResult[] = ['displacer', 'campsite_ch3', 'east_of_the_cave', 'the_castle_courtyard'].map(victory);
 
 describe('chapter 3 castle main path', () => {
     it('registers every mission and builds its terrain from the castle segments', () => {

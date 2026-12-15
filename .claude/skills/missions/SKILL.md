@@ -76,7 +76,7 @@ When instructed to have enemies "start spawned" or "spawn at the start", both ph
   }
   ```
   Example: The Overgrown Garden (`019_overgrown_garden.ts`), whose plants are grounded Garden nodes (castle `AGENTS.md`).
-- Examples: `WorldOfDarkness/missions/011_the_lonely_castle.ts` (trigger + `untilObjective` spawns, win on reaching a location) and `012_the_castle_courtyard.ts` (pre-placed kill targets).
+- Examples: `WorldOfDarkness/missions/011_east_of_the_cave.ts` (trigger + `untilObjective` spawns, win on reaching a location) and `012_the_castle_courtyard.ts` (pre-placed kill targets).
 
 ## Movement targets and story text
 

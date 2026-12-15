@@ -46,6 +46,7 @@ import {
 } from './preMissionStory/storyNavigation';
 import { STORY_CHOICE_BOTTOM_ROW_CLASS } from './preMissionStory/storyChoiceGrid';
 import { storyBackgroundSeed, storyPhraseBackground } from './preMissionStory/storyPhraseBackground';
+import { useMissionMapBackdrop } from '../components/CharacterEditor/MissionMap/useMissionMapBackdrop';
 import {
     autoResearchRewardId,
     sendAutoResearchGrant,
@@ -138,6 +139,8 @@ function resolveResearchReward(treeId: string, nodeId: string): ResolvedChoiceRe
 }
 
 interface PostMissionStoryPhaseProps {
+    /** Set for quest missions: finds the quest's node on the mission map backdrop. */
+    questDefId?: string | null;
     /** Lobby id; seeds per-lobby backdrop picks (`backgroundImageChoices`). */
     lobbyId?: string;
     api: MinionBattlesApi;
@@ -178,6 +181,7 @@ export default function PostMissionStoryPhase({
     lobbyId,
     api,
     playerId,
+    questDefId,
     missionId,
     players,
     characterSelections = {},
@@ -246,6 +250,13 @@ export default function PostMissionStoryPhase({
     useEffect(() => setSelectedChoice(null), [currentPhrase]);
     const phraseBackground = storyPhraseBackground(currentPhrase, storyBackgroundSeed(lobbyId, missionId));
     const phraseBackgroundUrl = phraseBackground?.url;
+    const mapBackdrop = useMissionMapBackdrop({
+        api,
+        missionId,
+        questDefId,
+        characterId: characterSelections[playerId],
+        backgroundImage: phraseBackgroundUrl,
+    });
     const isEnd = phraseIndex >= phrases.length;
     const amSpectator = (characterSelections[playerId] ?? '') === SPECTATOR_ID;
     const amNpcController = isControlEnemy(characterSelections[playerId]);
@@ -722,7 +733,6 @@ export default function PostMissionStoryPhase({
     const speakerPortrait = dialoguePhrase ? (
         <StorySegmentSpeakerPortrait speakerId={dialoguePhrase.speakerId} />
     ) : null;
-    const layerBackground = phraseBackgroundUrl;
 
     const choicePanel = choicePhrase ? (
         <PostMissionChoicePanel
@@ -743,7 +753,8 @@ export default function PostMissionStoryPhase({
 
     return (
         <PreMissionStoryLayout
-            backgroundImage={layerBackground}
+            backgroundImage={mapBackdrop.backgroundImage}
+            backdrop={mapBackdrop.backdrop}
             backgroundFit={phraseBackground?.fit}
             bgOpacity={bgOpacity}
             headerSlot={headerSlot}

@@ -1,5 +1,5 @@
 /**
- * The Lonely Castle — Chapter 3 opener. The party leaves the east cave (59_50 home slot) and follows
+ * East of the Cave — Chapter 3 opener. The party leaves the east cave (59_50 home slot) and follows
  * the road east through 60_50 and 61_50, then north to the castle gate (61_49). The mission ends on
  * the moat bridge; the castle itself is the next mission (`012_the_castle_courtyard`).
  *
@@ -55,7 +55,7 @@ import {
 import { ROAD_BEND_SEGMENT_ID } from '../MapSegments/61_50_road_bend';
 import { CASTLE_GATE_SEGMENT_ID, MOAT_BRIDGE } from '../MapSegments/61_49_castle_gate';
 
-export const THE_LONELY_CASTLE_MISSION_ID = 'the_lonely_castle';
+export const EAST_OF_THE_CAVE_MISSION_ID = 'east_of_the_cave';
 
 // The shared castle spawn helpers started here; re-exported so existing imports keep working.
 export {
@@ -71,7 +71,7 @@ export {
 } from './castle/castleSpawnPresets';
 
 /** [tileRow][tileCol]: the castle gate top right, the cave road along the bottom. */
-export const THE_LONELY_CASTLE_LAYOUT: MissionMapLayout = [
+export const EAST_OF_THE_CAVE_LAYOUT: MissionMapLayout = [
     [null, null, { kind: 'segment', id: CASTLE_GATE_SEGMENT_ID }],
     [{ kind: 'spawn' }, { kind: 'segment', id: CAVE_ROAD_SEGMENT_ID }, { kind: 'segment', id: ROAD_BEND_SEGMENT_ID }],
 ];
@@ -168,7 +168,7 @@ function caveExitAmbush(): SpawnWaveEntry[] {
     ];
 }
 
-export const THE_LONELY_CASTLE_TRIGGERS: TriggerDef[] = [
+export const EAST_OF_THE_CAVE_TRIGGERS: TriggerDef[] = [
     {
         id: TRIGGER_LEFT_CAVE,
         events: [
@@ -190,7 +190,7 @@ export const THE_LONELY_CASTLE_TRIGGERS: TriggerDef[] = [
     },
 ];
 
-export const THE_LONELY_CASTLE_LEVEL_EVENTS: LevelEvent[] = [
+export const EAST_OF_THE_CAVE_LEVEL_EVENTS: LevelEvent[] = [
     // South thicket keeps feeding wolves for the opening rounds.
     ...THICKET_REINFORCEMENT_ROUNDS.map((atRound): LevelEvent => ({
         type: 'spawnWave',
@@ -212,11 +212,11 @@ export const THE_LONELY_CASTLE_LEVEL_EVENTS: LevelEvent[] = [
     },
 ];
 
-export const THE_LONELY_CASTLE_OBJECTIVES: BattleObjectiveDef[] = [
+export const EAST_OF_THE_CAVE_OBJECTIVES: BattleObjectiveDef[] = [
     {
         id: OBJECTIVE_REACH_BRIDGE,
         objectiveType: ObjectiveType.ReachLocation,
-        label: chapter3Scripts.the_lonely_castle.objectives.reach_bridge,
+        label: chapter3Scripts.east_of_the_cave.objectives.reach_bridge,
         toComplete: {
             type: 'allUnitsNearPosition',
             col: BRIDGE_THRESHOLD.col,
@@ -261,19 +261,19 @@ function homeLights(params: InitializeGameStateParams): SpecialTilePlacement[] {
     });
 }
 
-export class TheLonelyCastleMission extends BaseMissionDef {
-    static readonly missionId = THE_LONELY_CASTLE_MISSION_ID;
-    static readonly nameStr = chapter3Scripts.the_lonely_castle.name;
+export class EastOfTheCaveMission extends BaseMissionDef {
+    static readonly missionId = EAST_OF_THE_CAVE_MISSION_ID;
+    static readonly nameStr = chapter3Scripts.east_of_the_cave.name;
 
     campaignId = 'world_of_darkness';
-    missionId = TheLonelyCastleMission.missionId;
-    name = TheLonelyCastleMission.nameStr;
+    missionId = EastOfTheCaveMission.missionId;
+    name = EastOfTheCaveMission.nameStr;
     mapPosition = castleMapPosition(60.5, 50); // the 60_50 / 61_50 cave road
     missionType = 'battle' as const;
-    description = chapter3Scripts.the_lonely_castle.description;
-    preMissionStory = chapter3Scripts.the_lonely_castle.preMissionStory;
+    description = chapter3Scripts.east_of_the_cave.description;
+    preMissionStory = chapter3Scripts.east_of_the_cave.preMissionStory;
 
-    mapLayout = THE_LONELY_CASTLE_LAYOUT;
+    mapLayout = EAST_OF_THE_CAVE_LAYOUT;
     spawnSegmentId = EAST_CAVE_SEGMENT_ID;
     segmentIds = [
         EAST_CAVE_SEGMENT_ID,
@@ -286,9 +286,9 @@ export class TheLonelyCastleMission extends BaseMissionDef {
     worldHeight = ROWS * CELL_SIZE;
 
     enemies: EnemySpawnDef[] = [];
-    battleObjectives = THE_LONELY_CASTLE_OBJECTIVES;
-    levelEvents: LevelEvent[] = THE_LONELY_CASTLE_LEVEL_EVENTS;
-    triggers: TriggerDef[] = THE_LONELY_CASTLE_TRIGGERS;
+    battleObjectives = EAST_OF_THE_CAVE_OBJECTIVES;
+    levelEvents: LevelEvent[] = EAST_OF_THE_CAVE_LEVEL_EVENTS;
+    triggers: TriggerDef[] = EAST_OF_THE_CAVE_TRIGGERS;
     specialTiles: SpecialTilePlacement[] = [];
 
     lightLevelEnabled = true;
@@ -304,4 +304,4 @@ export class TheLonelyCastleMission extends BaseMissionDef {
     }
 }
 
-export const THE_LONELY_CASTLE = new TheLonelyCastleMission();
+export const EAST_OF_THE_CAVE = new EastOfTheCaveMission();

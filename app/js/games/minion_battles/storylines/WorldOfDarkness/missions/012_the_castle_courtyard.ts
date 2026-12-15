@@ -1,5 +1,5 @@
 /**
- * The Castle Courtyard — Chapter 3, second mission. Picks up where The Lonely Castle ends: the party
+ * The Castle Courtyard — Chapter 3, second mission. Picks up where East of the Cave ends: the party
  * starts on the moat bridge of the castle gate (61_49), with the courtyard (61_48) beyond the gate yard.
  *
  * Two swarm nests are already placed, in the courtyard's northern corners, each marked with a "!".
@@ -51,7 +51,7 @@ import {
     onMission,
     SEGMENT_SIZE,
     WOLF_STACK_SIZE,
-} from './011_the_lonely_castle';
+} from './011_east_of_the_cave';
 
 export const THE_CASTLE_COURTYARD_MISSION_ID = 'the_castle_courtyard';
 

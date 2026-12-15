@@ -26,6 +26,8 @@ export interface CharacterSelectLayoutProps {
      * Overlay content stays in the padded max-width column.
      */
     backgroundImage?: string;
+    /** Drawn behind the center in place of an image (e.g. the mission map). */
+    backdrop?: React.ReactNode;
     children: React.ReactNode;
 }
 
@@ -43,6 +45,7 @@ export default function CharacterSelectLayout({
     centerOverlay,
     compactBottomRow = false,
     backgroundImage,
+    backdrop,
     children,
 }: CharacterSelectLayoutProps) {
     return (
@@ -56,6 +59,7 @@ export default function CharacterSelectLayout({
             bottomRowClassName={compactBottomRow ? 'px-3 py-0' : undefined}
             center={
                 <div className="relative flex h-full w-full min-h-0 flex-col overflow-hidden bg-black">
+                    {backdrop}
                     {backgroundImage && (
                         <div
                             className="absolute inset-0 z-0 bg-cover bg-center"

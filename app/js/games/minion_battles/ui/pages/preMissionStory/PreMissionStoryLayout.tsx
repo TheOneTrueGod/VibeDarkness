@@ -7,6 +7,8 @@ interface PreMissionStoryLayoutProps {
     /** How the backdrop fills the centre (default `cover`); see {@link StoryBackgroundFit}. */
     backgroundFit?: StoryBackgroundFit;
     bgOpacity: number;
+    /** Drawn behind the story in place of an image (e.g. the mission map). */
+    backdrop?: React.ReactNode;
     /** Dialogue/VN text stays bottom-aligned; group votes center in the scroll area. Defaults to 'center'. */
     contentJustify?: 'end' | 'center';
     /** Header slot content, forwarded from GameScreen via Game.tsx. */
@@ -43,6 +45,7 @@ export default function PreMissionStoryLayout({
     backgroundImage,
     backgroundFit = 'cover',
     bgOpacity,
+    backdrop,
     contentJustify = 'center',
     headerSlot,
     sidebarSlot,
@@ -72,6 +75,7 @@ export default function PreMissionStoryLayout({
             bottomRowClassName={bottomRowClassName}
             center={
                 <div className="w-full h-full flex flex-col overflow-hidden bg-black relative">
+                    {backdrop}
                     {backgroundImage && backgroundFit === 'letterbox' && (
                         <LetterboxBackdrop key={backgroundImage} url={backgroundImage} opacity={bgOpacity} />
                     )}

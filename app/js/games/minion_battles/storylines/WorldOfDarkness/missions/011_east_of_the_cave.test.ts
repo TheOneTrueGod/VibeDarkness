@@ -28,9 +28,9 @@ import {
     ROAD_WAVE_WOLVES,
     SWARMLING_STACK_SIZE,
     WOLF_STACK_SIZE,
-    THE_LONELY_CASTLE,
-    THE_LONELY_CASTLE_MISSION_ID,
-} from './011_the_lonely_castle';
+    EAST_OF_THE_CAVE,
+    EAST_OF_THE_CAVE_MISSION_ID,
+} from './011_east_of_the_cave';
 
 registerWorldOfDarknessSegments();
 
@@ -38,9 +38,9 @@ function initMission(seed = 7): GameEngine {
     resetGameObjectIdCounter(1);
     const engine = new GameEngine();
     engine.prepareForNewGame({ localPlayerId: 'p1', randomSeed: seed });
-    const terrainManager = new TerrainManager(THE_LONELY_CASTLE.createTerrain());
-    const composed = THE_LONELY_CASTLE.composeMap();
-    THE_LONELY_CASTLE.initializeGameState(engine, {
+    const terrainManager = new TerrainManager(EAST_OF_THE_CAVE.createTerrain());
+    const composed = EAST_OF_THE_CAVE.composeMap();
+    EAST_OF_THE_CAVE.initializeGameState(engine, {
         playerUnits: [{ playerId: 'p1', name: 'P1', portraitId: 'warrior' }],
         localPlayerId: 'p1',
         eventBus: engine.eventBus,
@@ -50,7 +50,7 @@ function initMission(seed = 7): GameEngine {
         terrainSegmentZones: composed?.zones,
     });
     // The live session registers objectives alongside init (sessionEngineBinding).
-    engine.registerBattleObjectives(THE_LONELY_CASTLE.battleObjectives ?? []);
+    engine.registerBattleObjectives(EAST_OF_THE_CAVE.battleObjectives ?? []);
     return engine;
 }
 
@@ -63,21 +63,21 @@ function step(engine: GameEngine, ticks: number): void {
 
 const centre = (c: { col: number; row: number }) => ({ x: (c.col + 0.5) * CELL_SIZE, y: (c.row + 0.5) * CELL_SIZE });
 
-describe('The Lonely Castle (011)', () => {
+describe('East of the Cave (011)', () => {
     it('opens Chapter 3 after its opening Core Upgrade, itself reached from Displacer', () => {
         const ch3 = WorldOfDarknessStoryline.chapters?.find((c) => c.id === 'wod_ch3');
-        expect(ch3?.missionIds?.[1]).toBe(THE_LONELY_CASTLE_MISSION_ID);
+        expect(ch3?.missionIds?.[1]).toBe(EAST_OF_THE_CAVE_MISSION_ID);
         expect(ch3?.unlockAfterMissionId).toBe('displacer');
         expect(WorldOfDarknessStoryline.edges).toContainEqual(
-            expect.objectContaining({ fromMissionId: CORE_UPGRADE_CH3_MISSION_ID, toMissionId: THE_LONELY_CASTLE_MISSION_ID }),
+            expect.objectContaining({ fromMissionId: CORE_UPGRADE_CH3_MISSION_ID, toMissionId: EAST_OF_THE_CAVE_MISSION_ID }),
         );
     });
 
     it('lays the route out cave → road → bend → gate, with the bridge on open ground', () => {
-        const composed = THE_LONELY_CASTLE.composeMap()!;
+        const composed = EAST_OF_THE_CAVE.composeMap()!;
         expect(composed.cols).toBe(66);
         expect(composed.rows).toBe(44);
-        const terrain = THE_LONELY_CASTLE.createTerrain();
+        const terrain = EAST_OF_THE_CAVE.createTerrain();
         expect(terrain.get(BRIDGE_THRESHOLD.col, BRIDGE_THRESHOLD.row)).toBe(TerrainType.Dirt);
         expect(terrain.get(BRIDGE_THRESHOLD.col + 1, BRIDGE_THRESHOLD.row)).toBe(TerrainType.Dirt);
     });

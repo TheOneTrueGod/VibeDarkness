@@ -136,6 +136,31 @@ export function getHighestUnlockedChapterIndex(
 }
 
 /**
+ * Missions next in line after a result: the target of every edge whose result (and quest bank gate) is
+ * met. Ignores chapter locks, which {@link getUnlockedMissionIds} applies on top.
+ */
+export function getMissionIdsFollowingResults(
+    storyline: StorylineDef,
+    missionResults: MissionResult[],
+    questResults: QuestResult[] = [],
+): Set<string> {
+    const following = new Set<string>();
+    const latest = latestMissionResultsOnly(missionResults);
+    for (const edge of storyline.edges ?? []) {
+        const fromResult = latest.find((r) => r.missionId === edge.fromMissionId && r.result === edge.result);
+        if (!fromResult) continue;
+        if (edge.requiresQuestBankId) {
+            const bank = (storyline.questSlotBanks ?? []).find((b) => b.id === edge.requiresQuestBankId);
+            if (!bank || !isQuestBankRequiredClearsSatisfied(bank, questResults)) {
+                continue;
+            }
+        }
+        following.add(edge.toMissionId);
+    }
+    return following;
+}
+
+/**
  * Return set of mission IDs that are unlocked for this storyline given campaign missionResults.
  * Unlocked = start mission + any toMissionId where fromMissionId has a matching result.
  * Edges with `requiresQuestBankId` also need that bank's requiredClears satisfied (via questResults).
@@ -153,19 +178,8 @@ export function getUnlockedMissionIds(
     const unlocked = new Set<string>();
     unlocked.add(storyline.startMissionId);
 
-    const latest = latestMissionResultsOnly(missionResults);
     const edges = storyline.edges ?? [];
-    for (const edge of edges) {
-        const fromResult = latest.find((r) => r.missionId === edge.fromMissionId && r.result === edge.result);
-        if (!fromResult) continue;
-        if (edge.requiresQuestBankId) {
-            const bank = (storyline.questSlotBanks ?? []).find((b) => b.id === edge.requiresQuestBankId);
-            if (!bank || !isQuestBankRequiredClearsSatisfied(bank, questResults)) {
-                continue;
-            }
-        }
-        unlocked.add(edge.toMissionId);
-    }
+    for (const id of getMissionIdsFollowingResults(storyline, missionResults, questResults)) unlocked.add(id);
 
     // `cave_respite` was inserted after `light_empowered`; keep `monster` unlocked for campaigns that
     // already had an Alpha Wolf victory, and allow the optional story mission for backfill.

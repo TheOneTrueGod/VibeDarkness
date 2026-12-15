@@ -10,6 +10,7 @@ use App\Migrations\Versions\M0005ResourceRename;
 use App\Migrations\Versions\M0006ActiveQuestRuns;
 use App\Migrations\Versions\M0007TrainingResearchMoves;
 use App\Migrations\Versions\M0008EarthAttunedToTraining;
+use App\Migrations\Versions\M0009EastOfTheCaveRename;
 
 /**
  * Ordered list of every deploy-time migration. Append new migrations at the end with the
@@ -29,6 +30,7 @@ final class MigrationRegistry
             new M0006ActiveQuestRuns(),
             new M0007TrainingResearchMoves(),
             new M0008EarthAttunedToTraining(),
+            new M0009EastOfTheCaveRename(),
         ];
     }
 

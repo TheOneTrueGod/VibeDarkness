@@ -896,6 +896,13 @@ export interface CampaignChapterDef {
     mapRegions?: CampaignMapRegionDef[];
     /** Picture drawn under this chapter's Mission Map dividers, edges and nodes. */
     mapBackground?: CampaignMapBackgroundDef;
+    /** Fog of war over the background: only completed and next-up nodes are shown (default none). */
+    mapFog?: CampaignMapFogDef;
+    /**
+     * What stands behind this chapter's story segments and Prepare screen where they would show the
+     * campfire (default: the campfire). `missionMap`: this map, with the current mission ringed.
+     */
+    storyBackdrop?: 'missionMap';
     /**
      * Fraction of the panel width this chapter's Mission Map renders at (default 1, full width).
      * Below 1, the castle (or other picture) and its nodes shrink together and the map is centered.
@@ -924,6 +931,34 @@ export interface SegmentGridMapBackgroundDef {
 
 /** Every Mission Map background kind (only segment grids so far). */
 export type CampaignMapBackgroundDef = SegmentGridMapBackgroundDef;
+
+/** A rectangle in map space (same coordinate space as `mapPosition`). */
+export interface CampaignMapRect {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+/**
+ * Mission Map fog of war. It dims the chapter background and hides every node that is neither
+ * completed nor up next; the rest clear the fog around themselves. Admins can switch it off.
+ * Rules: `ui/components/CharacterEditor/MissionMap/missionMapFog.ts`.
+ */
+export interface CampaignMapFogDef {
+    /** Fog colour (default near-black). */
+    color?: string;
+    /** Below 1, so the background's rough shape shows through (default `MISSION_MAP_FOG_DEFAULT_OPACITY`). */
+    opacity?: number;
+    /** Blur of the cleared areas' edges, in map px. */
+    edgeSoftness?: number;
+    /** Side of the square a node with no `revealAreas` entry clears around itself, in map px. */
+    defaultRevealSize: number;
+    /** Node keys shown, and their areas cleared, whatever the progress (e.g. the chapter's first node). */
+    alwaysRevealed?: string[];
+    /** Areas each node clears, keyed by mission id or `questBank:<id>`. */
+    revealAreas?: Record<string, CampaignMapRect[]>;
+}
 
 /** A full-width rule on the Mission Map, with an optional small subheader beneath it. */
 export interface CampaignMapDividerDef {

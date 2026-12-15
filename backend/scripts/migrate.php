@@ -582,6 +582,18 @@ function runSelfTest(): int
         && $vd['missionResults']['camp'][0]['researchRewards'][0]['treeId'] === 'training' && $vd['version'] === 8);
     $check('character v8: idempotent', $charTo($vd, 8)['changed'] === false);
 
+    // --- Character v9 / campaign v8: mission rename --------------------------------------------------
+    $rows = [['missionId' => 'the_lonely_castle', 'result' => 'victory'], ['missionId' => 'displacer']];
+    $v9 = $charTo(['id' => 'm', 'version' => 8, 'missionResults' => ['camp' => $rows]], 9)['data'];
+    $check('character v9: mission id renamed, others untouched',
+        array_column($v9['missionResults']['camp'], 'missionId') === ['east_of_the_cave', 'displacer'] && $v9['version'] === 9,
+        json_encode($v9['missionResults']));
+    $c8 = $campTo(['id' => 'c', 'version' => 7, 'missionResults' => $rows], 8,
+        static fn (string $id): array => [], static fn (string $id): ?array => null)['data'];
+    $check('campaign v8: mission id renamed, others untouched',
+        array_column($c8['missionResults'], 'missionId') === ['east_of_the_cave', 'displacer'] && $c8['version'] === 8,
+        json_encode($c8['missionResults']));
+
     echo $fail === 0 ? "Self-test passed.\n" : "Self-test FAILED ({$fail}).\n";
     return $fail === 0 ? 0 : 1;
 }

@@ -459,6 +459,7 @@ export default function MinionBattlesGame({
                     lobbyId={lobbyId}
                     playerId={playerId}
                     missionId={selectedMissionId ?? ''}
+                    questDefId={questLobbyFields?.questDefId}
                     players={players}
                     characterSelections={effective.characterSelections as Record<string, string>}
                     postMissionStory={postMissionStory}
@@ -503,6 +504,7 @@ export default function MinionBattlesGame({
                     playerId={playerId}
                     isHost={isHost}
                     missionId={selectedMissionId ?? ''}
+                    questDefId={questLobbyFields?.questDefId}
                     players={players}
                     characterSelections={effective.characterSelections as Record<string, string>}
                     preMissionStory={preMissionStory}

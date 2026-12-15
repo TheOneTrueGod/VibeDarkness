@@ -37,9 +37,12 @@ import {
 import { sendAutoResearchGrant, shouldSkipAutoResearchGrant } from './preMissionStory/autoResearchGrant';
 import { STORY_CHOICE_BOTTOM_ROW_CLASS } from './preMissionStory/storyChoiceGrid';
 import { storyBackgroundSeed, storyPhraseBackground } from './preMissionStory/storyPhraseBackground';
+import { useMissionMapBackdrop } from '../components/CharacterEditor/MissionMap/useMissionMapBackdrop';
 import { TestIds } from '../../../../testing/testIds';
 
 interface PreMissionStoryPhaseProps {
+    /** Set for quest missions: finds the quest's node on the mission map backdrop. */
+    questDefId?: string | null;
     /** Lobby id; seeds per-lobby backdrop picks (`backgroundImageChoices`). */
     lobbyId?: string;
     api: MinionBattlesApi;
@@ -79,6 +82,7 @@ interface PreMissionStoryPhaseProps {
 }
 
 export default function PreMissionStoryPhase({
+    questDefId,
     lobbyId,
     api,
     playerId,
@@ -111,6 +115,13 @@ export default function PreMissionStoryPhase({
     const currentPhrase = phrases[phraseIndex];
     const phraseBackground = storyPhraseBackground(currentPhrase, storyBackgroundSeed(lobbyId, missionId));
     const phraseBackgroundUrl = phraseBackground?.url;
+    const mapBackdrop = useMissionMapBackdrop({
+        api,
+        missionId,
+        questDefId,
+        characterId: characterSelections[playerId],
+        backgroundImage: phraseBackgroundUrl,
+    });
     const isEnd = phraseIndex >= phrases.length;
     const amSpectator = (characterSelections[playerId] ?? '') === SPECTATOR_ID;
 
@@ -399,7 +410,8 @@ export default function PreMissionStoryPhase({
 
     return (
         <PreMissionStoryLayout
-            backgroundImage={phraseBackgroundUrl}
+            backgroundImage={mapBackdrop.backgroundImage}
+            backdrop={mapBackdrop.backdrop}
             backgroundFit={phraseBackground?.fit}
             bgOpacity={bgOpacity}
             headerSlot={headerSlot}

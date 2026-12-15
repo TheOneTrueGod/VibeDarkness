@@ -15,6 +15,7 @@ namespace App\SaveData;
  * v5: Resource rename. `food` -> `vigor`, `crystals` -> `attunement` in `resources` and every `resourceDelta`.
  * v6: Training stations. Mission-result `researchRewards` rows for Empower Pet point at `training`.
  * v7: Mission-result `researchRewards` rows for Earth Attuned point at `training`.
+ * v8: Mission rename. `missionId` `the_lonely_castle` -> `east_of_the_cave`.
  *
  * Lookups are injected as closures so the migration stays testable:
  *  - $ownerCharacterIds(string $campaignId): list<string>  character ids of the campaign owner
@@ -22,7 +23,7 @@ namespace App\SaveData;
  */
 final class CampaignMigrations
 {
-    public const CURRENT_VERSION = 7;
+    public const CURRENT_VERSION = 8;
 
     /**
      * Frozen (v3): tier unlocks of the completed chapter-1 missions: missionId => item ids.
@@ -56,6 +57,7 @@ final class CampaignMigrations
             4 => [self::class, 'v4ToV5'],
             5 => [self::class, 'v5ToV6'],
             6 => [self::class, 'v6ToV7'],
+            7 => [self::class, 'v7ToV8'],
         ];
     }
 
@@ -200,6 +202,11 @@ final class CampaignMigrations
             );
         }
         return $data;
+    }
+
+    public static function v7ToV8(array $data): array
+    {
+        return CharacterMigrations::renameMissionIds($data);
     }
 
     public static function v4ToV5(array $data): array

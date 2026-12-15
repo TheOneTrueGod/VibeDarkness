@@ -3,7 +3,7 @@
  * quest banks on the map, dividers and regions, the chapter background, and the SVG viewBox. Shared by the
  * character Mission Map and the admin Campaign Summary.
  */
-import type { CampaignChapterDef, StorylineDef } from '../../../../storylines/types';
+import type { CampaignChapterDef, CampaignMapFogDef, StorylineDef } from '../../../../storylines/types';
 import type { IBaseMissionDef } from '../../../../storylines/BaseMissionDef';
 import type { QuestSlotBank } from '../../../../storylines/questTypes';
 import { STORYLINES, MISSION_MAP } from '../../../../storylines/index';
@@ -29,6 +29,8 @@ export interface MissionMapLayout {
     posMap: Map<string, { x: number; y: number }>;
     /** Chapter `mapBackground`, built from the registered segments (null when the chapter has none). */
     background: BuiltMapBackground | null;
+    /** Chapter `mapFog` (null when the chapter has none). */
+    fog: CampaignMapFogDef | null;
     /** Chapter `mapScale` (1 fills the panel width). */
     mapScale: number;
     viewBox: { vbX: number; vbY: number; vbW: number; vbH: number };
@@ -90,6 +92,7 @@ export function buildMissionMapLayout(
         mapRegions,
         posMap,
         background,
+        fog: activeChapter?.mapFog ?? null,
         mapScale: activeChapter?.mapScale ?? 1,
         viewBox: computeViewBox(missions, questBanksOnMap, mapDividers, mapRegions, background?.bounds ?? null),
     };

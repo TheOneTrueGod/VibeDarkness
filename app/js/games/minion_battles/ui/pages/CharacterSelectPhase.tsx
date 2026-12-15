@@ -8,6 +8,8 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clearAutoReadyLobby, isLobbyMarkedForAutoReady } from '../../../../app/autoReadyLobby';
+import { useMissionMapBackdrop } from '../components/CharacterEditor/MissionMap/useMissionMapBackdrop';
+import { AutoAdvanceCover } from './characterSelect/AutoAdvanceCover';
 import { isSoloHandoff, loadoutAllowsAutoReady } from './characterSelect/handoffAutoReady';
 import { isAwaitingAutoPick, shouldCoverAutoAdvance } from './characterSelect/characterSelectTransition';
 import { useDelayedFlag } from '../../../../hooks/useDelayedFlag';
@@ -237,6 +239,13 @@ export default function CharacterSelectPhase({
             : missionPrepConfig(lastMissionAbilityIds)),
         [inQuestPrep, questDefId, rememberedQuestAbilityIds, lastMissionAbilityIds],
     );
+    const prepBackdrop = useMissionMapBackdrop({
+        api,
+        missionId,
+        questDefId,
+        character: characterToEdit ?? null,
+        backgroundImage: prepConfig.backgroundImage,
+    });
     const prepLoadoutsByPlayer = inQuestPrep ? questPrepLoadoutsByPlayer : missionPrepLoadoutsByPlayer;
 
     const localPrimariesRef = useRef<string[]>(prepLoadoutsByPlayer[playerId] ?? []);
@@ -438,7 +447,7 @@ export default function CharacterSelectPhase({
         resolvedRequiredPlayers,
         characterToEdit,
         abilityLoadoutReady: footerAbilityReady,
-        onEditModifiers: hasSelectedCharacterLoadout && modifiers.available
+        onEditModifiers: isAdmin && hasSelectedCharacterLoadout && modifiers.available
             ? () => { closeEditor(); setModifiersOpen(true); }
             : undefined,
         modifiersBlockReason: footerModifiersBlockReason,
@@ -591,11 +600,12 @@ export default function CharacterSelectPhase({
             )}
 
             {!footerInBottomBand && !awaitingAutoPick && <CharacterSelectFooter {...footerProps} />}
-            {coverForAutoAdvance && (
-                // Solo auto-Ready: the next screen (story or battle) follows at once, so Prepare is not shown.
-                <div className="fixed inset-0 z-50 bg-black" aria-busy="true" />
-            )}
         </>
+    );
+
+    /** Solo auto-Ready: the next screen (story or battle) follows at once, so Prepare is not shown. */
+    const withAutoAdvanceCover = (shell: React.ReactNode) => (
+        <AutoAdvanceCover active={coverForAutoAdvance}>{shell}</AutoAdvanceCover>
     );
 
     if (useUnifiedSlotShell) {
@@ -625,14 +635,18 @@ export default function CharacterSelectPhase({
         };
 
         if (hasSelectedCharacterLoadout && characterToEdit) {
-            return withPrepProviders(
+            return withAutoAdvanceCover(withPrepProviders(
                 characterToEdit,
-                <CharacterSelectLayout {...layoutProps} backgroundImage={prepConfig.backgroundImage}>
+                <CharacterSelectLayout
+                    {...layoutProps}
+                    backgroundImage={prepBackdrop.backgroundImage}
+                    backdrop={prepBackdrop.backdrop}
+                >
                     {body}
                 </CharacterSelectLayout>,
-            );
+            ));
         }
-        return <CharacterSelectLayout {...layoutProps}>{body}</CharacterSelectLayout>;
+        return withAutoAdvanceCover(<CharacterSelectLayout {...layoutProps}>{body}</CharacterSelectLayout>);
     }
 
     const classic = (
@@ -654,7 +668,7 @@ export default function CharacterSelectPhase({
     );
 
     if (hasSelectedCharacterLoadout && characterToEdit) {
-        return withPrepProviders(characterToEdit, classic);
+        return withAutoAdvanceCover(withPrepProviders(characterToEdit, classic));
     }
-    return classic;
+    return withAutoAdvanceCover(classic);
 }

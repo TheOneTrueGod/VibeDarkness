@@ -17,7 +17,6 @@ import type { StartQuestOptions } from '../../../storylines/questLobby';
 import { STORYLINES, MISSION_MAP, findRunByQuestDefId } from '../../../storylines/index';
 import {
     getUnlockedMissionIds,
-    hasVictoryResult,
     isMissionDisabled,
     getCampaignChapters,
     getHighestUnlockedChapterIndex,
@@ -29,15 +28,15 @@ import {
 } from '../../../storylines/unlock';
 import type { QuestSlotBank } from '../../../storylines/questTypes';
 import {
-    isQuestBankFinished,
     prepActiveQuestDefIdSet,
-    questBankMapNodeKey,
     questBankUnlockRequirementLabel,
 } from './questBankUi';
 import QuestBankPickerPopup from './QuestBankPickerPopup';
 import MissionMapCanvas from './MissionMap/MissionMapCanvas';
 import MissionMapChapterBar from './MissionMap/MissionMapChapterBar';
 import MissionTooltip from './MissionMap/MissionTooltip';
+import MissionMapFogToggle from './MissionMap/MissionMapFogToggle';
+import { completedMapNodeKeys, revealedNodeKeysFor } from './MissionMap/missionMapProgress';
 import QuestBankTooltip from './MissionMap/QuestBankTooltip';
 import { buildMissionMapLayout } from './MissionMap/missionMapLayout';
 import {
@@ -85,6 +84,8 @@ export default function MissionMapTab({
     const [bankTooltip, setBankTooltip] = useState<QuestBankTooltipData | null>(null);
     const [pickerBank, setPickerBank] = useState<QuestSlotBank | null>(null);
     const svgRef = useRef<SVGSVGElement>(null);
+    /** Admins can lift the fog of war; players always have it. */
+    const [fogLifted, setFogLifted] = useState(false);
 
     const storyline = useMemo(
         () => STORYLINES.find((s) => s.id === character.campaignId) ?? null,
@@ -172,16 +173,20 @@ export default function MissionMapTab({
     }, [questBanksOnMap, prepActiveQuestDefIds, character.campaignId, questResults]);
 
     /** Map node keys (mission ids and `questBank:<id>`) that are complete; drives green outlines/lines. */
-    const completedNodeKeys = useMemo(() => {
-        const done = new Set<string>();
-        for (const { id } of missions) {
-            if (hasVictoryResult(id, missionResults)) done.add(id);
-        }
-        for (const bank of questBanksOnMap) {
-            if (isQuestBankFinished(bank, questResults)) done.add(questBankMapNodeKey(bank.id));
-        }
-        return done;
-    }, [missions, questBanksOnMap, missionResults, questResults]);
+    const completedNodeKeys = useMemo(
+        () => completedMapNodeKeys(layout, missionResults, questResults),
+        [layout, missionResults, questResults],
+    );
+
+    const fogDef = layout?.fog ?? null;
+    const fogOn = !(isAdmin && fogLifted);
+    const fog = useMemo(() => {
+        if (!storyline || !layout || !fogDef || !fogOn) return null;
+        return {
+            def: fogDef,
+            revealedNodeKeys: revealedNodeKeysFor(storyline, layout, missionResults, questResults),
+        };
+    }, [storyline, layout, fogDef, fogOn, missionResults, questResults]);
 
     const { vbX, vbY, vbW, vbH } = layout?.viewBox ?? { vbX: 0, vbY: 0, vbW: 400, vbH: 300 };
 
@@ -277,7 +282,16 @@ export default function MissionMapTab({
                 onCampaignChange={onCampaignChange}
                 onSkipChapter={onSkipChapter}
             />
-            <div className="flex-1 min-h-0">
+            <div className="relative flex-1 min-h-0">
+                {isAdmin && fogDef && (
+                    <MissionMapFogToggle
+                        enabled={fogOn}
+                        onToggle={() => {
+                            dismissMapTooltips();
+                            setFogLifted((lifted) => !lifted);
+                        }}
+                    />
+                )}
                 <MissionMapCanvas
                     fill
                     svgRef={svgRef}
@@ -287,6 +301,7 @@ export default function MissionMapTab({
                     mapDividers={mapDividers}
                     mapRegions={mapRegions}
                     background={background}
+                    fog={fog}
                     missions={missions}
                     questBanksOnMap={questBanksOnMap}
                     posMap={posMap}

@@ -13,7 +13,7 @@ import { isTileInZone } from '../../../terrain/zones';
 import { CASTLE_APPROACH_ZONE } from '../MapSegments/61_49_castle_gate';
 import { CORE_UPGRADE_CH3_MISSION_ID } from '../questMissions/coreUpgrade';
 import { SLIME } from '../../../game/units/dark_animals/slime';
-import { THE_LONELY_CASTLE_MISSION_ID, WOLF_STACK_SIZE } from './011_the_lonely_castle';
+import { EAST_OF_THE_CAVE_MISSION_ID, WOLF_STACK_SIZE } from './011_east_of_the_cave';
 import {
     APPROACH_WAVE_OPENING_INTERVAL_ROUNDS,
     APPROACH_WAVE_OPENING_START_ROUND,
@@ -71,12 +71,12 @@ function step(engine: GameEngine, ticks: number): void {
 const cellOf = (u: { x: number; y: number }) => ({ col: Math.floor(u.x / CELL_SIZE), row: Math.floor(u.y / CELL_SIZE) });
 
 describe('The Castle Courtyard (012)', () => {
-    it('follows The Lonely Castle in Chapter 3', () => {
+    it('follows East of the Cave in Chapter 3', () => {
         const ch3 = WorldOfDarknessStoryline.chapters?.find((c) => c.id === 'wod_ch3');
         // The chapter opens with these three; the castle missions follow (see castlePath.test.ts).
-        expect(ch3?.missionIds.slice(0, 3)).toEqual([CORE_UPGRADE_CH3_MISSION_ID, THE_LONELY_CASTLE_MISSION_ID, THE_CASTLE_COURTYARD_MISSION_ID]);
+        expect(ch3?.missionIds.slice(0, 3)).toEqual([CORE_UPGRADE_CH3_MISSION_ID, EAST_OF_THE_CAVE_MISSION_ID, THE_CASTLE_COURTYARD_MISSION_ID]);
         expect(WorldOfDarknessStoryline.edges).toContainEqual(
-            expect.objectContaining({ fromMissionId: THE_LONELY_CASTLE_MISSION_ID, toMissionId: THE_CASTLE_COURTYARD_MISSION_ID }),
+            expect.objectContaining({ fromMissionId: EAST_OF_THE_CAVE_MISSION_ID, toMissionId: THE_CASTLE_COURTYARD_MISSION_ID }),
         );
     });
 

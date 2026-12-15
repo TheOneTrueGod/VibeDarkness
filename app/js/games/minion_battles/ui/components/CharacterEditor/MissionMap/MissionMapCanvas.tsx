@@ -1,6 +1,6 @@
 import React from 'react';
 import type { MissionResult } from '../../../../../../types';
-import type { CampaignChapterDef, StorylineDef } from '../../../../storylines/types';
+import type { CampaignChapterDef, CampaignMapFogDef, StorylineDef } from '../../../../storylines/types';
 import type { IBaseMissionDef } from '../../../../storylines/BaseMissionDef';
 import type { QuestResult, QuestSlotBank } from '../../../../storylines/questTypes';
 import { countQuestBankClears } from '../../../../storylines/unlock';
@@ -8,6 +8,8 @@ import { missionMapEdgeStroke, questBankMapNodeKey } from '../questBankUi';
 import { MissionNode, QuestBankNode } from './MissionMapNodes';
 import MissionMapBackground from './MissionMapBackground';
 import type { BuiltMapBackground } from './segmentGridBackground';
+import MissionMapFogLayer from './MissionMapFogLayer';
+import { buildMissionMapFog } from './missionMapFog';
 import { MAP_DIVIDER_INSET, MAP_REGION_CORNER_R, MAP_REGION_LABEL_INSET, type QuestBankTooltipData, type TooltipData } from './missionMapHelpers';
 import { BOSS_GRADIENT_ID, MISSION_MAP_NODE_THEMES, questBankNodeKind } from './missionMapNodeThemes';
 import { useMapPanZoom } from './useMapPanZoom';
@@ -24,6 +26,11 @@ interface Props {
     mapRegions?: NonNullable<CampaignChapterDef['mapRegions']>;
     /** Chapter background drawn under everything else (from `buildMissionMapLayout`). */
     background?: BuiltMapBackground | null;
+    /**
+     * Fog of war (default none): nodes outside `revealedNodeKeys`, and lines to them, are not drawn,
+     * and the background is dimmed except around the revealed ones.
+     */
+    fog?: { def: CampaignMapFogDef; revealedNodeKeys: ReadonlySet<string> } | null;
     /** Fraction of the panel width to draw the map at (default 1). Ignored with `fill`. */
     mapScale?: number;
     /**
@@ -73,6 +80,7 @@ export default function MissionMapCanvas({
     mapDividers,
     mapRegions = [],
     background = null,
+    fog = null,
     mapScale = 1,
     fill = false,
     missions,
@@ -100,6 +108,10 @@ export default function MissionMapCanvas({
 }: Props) {
     const { vbX, vbW, vbH } = viewBox;
     const { view, zoom, dragging } = useMapPanZoom(svgRef, viewBox, { onViewChange, fitContainer: fill });
+    const shown = (key: string): boolean => !fog || fog.revealedNodeKeys.has(key);
+    /** Position of a node that is on the map and not hidden by fog. */
+    const shownPos = (key: string) => (shown(key) ? posMap.get(key) : undefined);
+    const builtFog = fog ? buildMissionMapFog(fog.def, posMap, fog.revealedNodeKeys) : null;
     const edgeDone = (a: string, b: string): boolean => completedNodeKeys.has(a) && completedNodeKeys.has(b);
 
     return (
@@ -126,6 +138,7 @@ export default function MissionMapCanvas({
 
                 {/* Chapter background (e.g. the castle terrain), under everything else */}
                 {background && <MissionMapBackground background={background} />}
+                {builtFog && <MissionMapFogLayer fog={builtFog} bounds={background?.bounds ?? { x: viewBox.vbX, y: viewBox.vbY, width: vbW, height: vbH }} />}
 
                 {/* Chapter section dividers (e.g. "Side Quests") */}
                 {mapDividers.map((divider) => {
@@ -192,8 +205,8 @@ export default function MissionMapCanvas({
 
                 {/* Connection lines */}
                 {(storyline.edges ?? []).map((edge) => {
-                    const from = posMap.get(edge.fromMissionId);
-                    const to = posMap.get(edge.toMissionId);
+                    const from = shownPos(edge.fromMissionId);
+                    const to = shownPos(edge.toMissionId);
                     if (!from || !to) return null;
                     const style = missionMapEdgeStroke(edgeDone(edge.fromMissionId, edge.toMissionId), {
                         stroke: edge.isSideMission ? MISSION_MAP_NODE_THEMES.sideQuest.edge : '#374151',
@@ -217,14 +230,14 @@ export default function MissionMapCanvas({
 
                 {/* Side-quest edges from unlock mission or prior bank → quest bank node */}
                 {questBanksOnMap.map((bank) => {
-                    if (!bank.mapPosition) return null;
+                    if (!bank.mapPosition || !shown(questBankMapNodeKey(bank.id))) return null;
                     const to = bank.mapPosition;
                     const bankKey = questBankMapNodeKey(bank.id);
                     const fromKey = bank.unlockAfterQuestBankId
                         ? questBankMapNodeKey(bank.unlockAfterQuestBankId)
                         : bank.unlockAfterMissionId;
                     if (!fromKey) return null;
-                    const from = posMap.get(fromKey);
+                    const from = shownPos(fromKey);
                     if (!from) return null;
                     const style = missionMapEdgeStroke(edgeDone(fromKey, bankKey), {
                         stroke: MISSION_MAP_NODE_THEMES[questBankNodeKind(bank)].edge,
@@ -250,8 +263,8 @@ export default function MissionMapCanvas({
                 {(storyline.edges ?? []).map((edge) => {
                     if (!edge.requiresQuestBankId) return null;
                     const fromKey = questBankMapNodeKey(edge.requiresQuestBankId);
-                    const from = posMap.get(fromKey);
-                    const to = posMap.get(edge.toMissionId);
+                    const from = shownPos(fromKey);
+                    const to = shownPos(edge.toMissionId);
                     if (!from || !to) return null;
                     const gateBank = (storyline.questSlotBanks ?? []).find((b) => b.id === edge.requiresQuestBankId);
                     const style = missionMapEdgeStroke(edgeDone(fromKey, edge.toMissionId), {
@@ -276,7 +289,7 @@ export default function MissionMapCanvas({
 
 
                 {/* Mission nodes */}
-                {missions.map(({ id, def, pos, isSide }) => (
+                {missions.filter((m) => shown(m.id)).map(({ id, def, pos, isSide }) => (
                     <MissionNode
                         key={id}
                         id={id}
@@ -297,7 +310,7 @@ export default function MissionMapCanvas({
                 ))}
 
                 {/* Quest slot bank nodes (side-quest style) */}
-                {questBanksOnMap.map((bank) => {
+                {questBanksOnMap.filter((b) => shown(questBankMapNodeKey(b.id))).map((bank) => {
                     const clears = countQuestBankClears(bank, questResults);
                     const run = bank.questDefId ? findRunByQuestDefId(activeQuestRuns, bank.questDefId) : undefined;
                     return (

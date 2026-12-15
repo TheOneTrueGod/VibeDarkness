@@ -23,7 +23,8 @@ import {
 } from './questMissions/campsite';
 import { CORE_UPGRADE_CH3_MISSION_ID } from './questMissions/coreUpgrade';
 import { castleMapPosition, WOD_CH3_MAP_BACKGROUND, WOD_CH3_MAP_SCALE } from './chapter3Map';
-import { THE_LONELY_CASTLE_MISSION_ID } from './missions/011_the_lonely_castle';
+import { chapter3MapFog } from './chapter3Fog';
+import { EAST_OF_THE_CAVE_MISSION_ID } from './missions/011_east_of_the_cave';
 import { THE_CASTLE_COURTYARD_MISSION_ID } from './missions/012_the_castle_courtyard';
 import { CASTLE_CROSSROADS_MISSION_ID } from './missions/014_castle_crossroads';
 import { GREAT_HALL_MISSION_ID } from './missions/015_great_hall';
@@ -205,8 +206,8 @@ export const WorldOfDarknessStoryline: StorylineDef = {
         // Chapter 3
         // A Core Upgrade opens the chapter (two rank 11 Training picks).
         { fromMissionId: 'displacer', result: 'victory', toMissionId: CORE_UPGRADE_CH3_MISSION_ID },
-        { fromMissionId: CORE_UPGRADE_CH3_MISSION_ID, result: 'victory', toMissionId: THE_LONELY_CASTLE_MISSION_ID },
-        { fromMissionId: THE_LONELY_CASTLE_MISSION_ID, result: 'victory', toMissionId: THE_CASTLE_COURTYARD_MISSION_ID },
+        { fromMissionId: CORE_UPGRADE_CH3_MISSION_ID, result: 'victory', toMissionId: EAST_OF_THE_CAVE_MISSION_ID },
+        { fromMissionId: EAST_OF_THE_CAVE_MISSION_ID, result: 'victory', toMissionId: THE_CASTLE_COURTYARD_MISSION_ID },
         // Optional training branch: the courtyard -> Kennels and Range, which forks to The Training
         // Grounds (where Combos unlock) and a campsite on the archery green's campfires.
         // Listed first, so Continue after the courtyard goes to Kennels and Range.
@@ -291,7 +292,7 @@ export const WorldOfDarknessStoryline: StorylineDef = {
             // Story order, one path at a time: training grounds, garden, court magician, royal
             // bedchamber, then the great hall and the king.
             missionIds: [
-                CORE_UPGRADE_CH3_MISSION_ID, THE_LONELY_CASTLE_MISSION_ID, THE_CASTLE_COURTYARD_MISSION_ID,
+                CORE_UPGRADE_CH3_MISSION_ID, EAST_OF_THE_CAVE_MISSION_ID, THE_CASTLE_COURTYARD_MISSION_ID,
                 KENNELS_AND_RANGE_MISSION_ID, TRAINING_GROUNDS_MISSION_ID, CAMPSITE_CH3_TRAINING_MISSION_ID,
                 OVERGROWN_GARDEN_MISSION_ID, GARDEN_HEART_MISSION_ID,
                 CASTLE_CROSSROADS_MISSION_ID, CAMPSITE_CH3_CROSSROADS_MISSION_ID,
@@ -302,6 +303,8 @@ export const WorldOfDarknessStoryline: StorylineDef = {
             ],
             mapBackground: WOD_CH3_MAP_BACKGROUND,
             mapScale: WOD_CH3_MAP_SCALE,
+            storyBackdrop: 'missionMap',
+            mapFog: chapter3MapFog(`questBank:${WOD_FORAGE_THE_GARDEN_BANK_ID}`),
         },
         {
             // Admin-only holding ground for missions not yet placed in a player chapter.

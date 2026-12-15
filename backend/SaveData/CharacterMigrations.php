@@ -24,7 +24,7 @@ namespace App\SaveData;
  */
 final class CharacterMigrations
 {
-    public const CURRENT_VERSION = 8;
+    public const CURRENT_VERSION = 9;
 
     /**
      * Frozen (v3): swap research node => [old tree, upgrade item, base item it replaces]. Within a base item
@@ -122,6 +122,7 @@ final class CharacterMigrations
             5 => [self::class, 'v5ToV6'],
             6 => [self::class, 'v6ToV7'],
             7 => [self::class, 'v7ToV8'],
+            8 => [self::class, 'v8ToV9'],
         ];
     }
 
@@ -264,6 +265,30 @@ final class CharacterMigrations
             }
         }
         return $rows;
+    }
+
+    /** Frozen (v9): mission id renames: old id => new id. */
+    public const V9_MISSION_IDS = ['the_lonely_castle' => 'east_of_the_cave'];
+
+    /** Rename every `missionId` value anywhere inside $value (mission results, quest snapshots ...). */
+    public static function renameMissionIds(mixed $value): mixed
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        foreach ($value as $k => $v) {
+            if ($k === 'missionId' && is_string($v)) {
+                $value[$k] = self::V9_MISSION_IDS[$v] ?? $v;
+            } elseif (is_array($v)) {
+                $value[$k] = self::renameMissionIds($v);
+            }
+        }
+        return $value;
+    }
+
+    public static function v8ToV9(array $data): array
+    {
+        return self::renameMissionIds($data);
     }
 
     public static function v1ToV2(array $data): array

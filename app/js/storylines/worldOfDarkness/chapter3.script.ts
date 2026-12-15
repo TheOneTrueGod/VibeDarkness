@@ -53,8 +53,8 @@ function preMissionLine(...lines: string[]): PreMissionStoryDef {
 
 export const chapter3Scripts = {
     campsite_ch3: coreUpgradeScript,
-    the_lonely_castle: {
-        name: 'The Lonely Castle',
+    east_of_the_cave: {
+        name: 'East of the Cave',
         description:
             'A second way out of the cave leads east along an old road, toward a castle standing alone in the dark.',
         preMissionStory: preMissionLine(['The cave opens in an unfamiliar direction.  What happened while you were resting?', 'As you explore, you feel a resonance with the crystals in the area.'].join('\n')),

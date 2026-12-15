@@ -2,6 +2,8 @@ import React, { useMemo } from 'react';
 import MissionMapTab from '../../../../../games/minion_battles/ui/components/CharacterEditor/MissionMapTab';
 import { fromCampaignCharacterData } from '../../../../../games/minion_battles/character_defs/CampaignCharacter';
 import { WorldOfDarknessStoryline } from '../../../../../games/minion_battles/storylines/WorldOfDarkness/WorldOfDarkness';
+import MissionMapBackdrop from '../../../../../games/minion_battles/ui/components/CharacterEditor/MissionMap/MissionMapBackdrop';
+import { findMissionMapBackdrop } from '../../../../../games/minion_battles/ui/components/CharacterEditor/MissionMap/missionMapBackdropModel';
 import { controlBoolean, controlString, type StorybookEntry } from '../storybookTypes';
 
 /** Missions won before chapter III, and the chapter III opening up to the courtyard. */
@@ -11,6 +13,7 @@ function wonMissionIds(progress: string): string[] {
     for (const chapter of chapters) {
         if (chapter.id === 'wod_ch3') {
             if (progress === 'courtyard') ids.push(...chapter.missionIds.slice(0, 3));
+            if (progress === 'all') ids.push(...chapter.missionIds);
             break;
         }
         if (!chapter.adminOnly) ids.push(...chapter.missionIds);
@@ -18,7 +21,7 @@ function wonMissionIds(progress: string): string[] {
     return ids;
 }
 
-function MissionMapPreview({ progress, admin }: { progress: string; admin: boolean }) {
+function MissionMapPreview({ progress, admin, backdropOf }: { progress: string; admin: boolean; backdropOf: string }) {
     const character = useMemo(
         () =>
             fromCampaignCharacterData({
@@ -36,6 +39,14 @@ function MissionMapPreview({ progress, admin }: { progress: string; admin: boole
             }),
         [progress],
     );
+    const target = backdropOf ? findMissionMapBackdrop([WorldOfDarknessStoryline], backdropOf) : null;
+    if (target) {
+        return (
+            <div className="relative h-[80vh] w-full max-w-6xl overflow-hidden rounded-lg border border-border-custom bg-black">
+                <MissionMapBackdrop target={target} character={character} />
+            </div>
+        );
+    }
     return (
         <div className="h-[80vh] w-full max-w-6xl rounded-lg border border-border-custom bg-dark-900/60">
             <MissionMapTab character={character} isAdmin={admin} onStartMission={() => {}} onStartQuest={() => {}} />
@@ -48,7 +59,7 @@ export const MISSION_MAP_STORY: StorybookEntry = {
     id: 'mission-map',
     name: 'Mission Map',
     description:
-        'The character Mission Map, opening on chapter III (The Lonely Castle). Mouse wheel zooms toward the cursor, click and drag pans. E.g. ?progress=courtyard wins the chapter up to the courtyard.',
+        'The character Mission Map, opening on chapter III (The Lonely Castle). Mouse wheel zooms toward the cursor, click and drag pans. E.g. ?progress=courtyard wins the chapter up to the courtyard; ?admin=1 adds the fog of war toggle; ?backdrop=the_castle_courtyard shows the story / Prepare backdrop of that mission.',
     controls: [
         {
             kind: 'select',
@@ -57,12 +68,28 @@ export const MISSION_MAP_STORY: StorybookEntry = {
             options: [
                 { value: 'start', label: 'Chapter III unlocked' },
                 { value: 'courtyard', label: 'Courtyard won' },
+                { value: 'all', label: 'Every mission won' },
             ],
             defaultValue: 'courtyard',
         },
         { kind: 'toggle', id: 'admin', label: 'Admin', defaultValue: false },
+        {
+            kind: 'select',
+            id: 'backdrop',
+            label: 'Show as backdrop',
+            options: [
+                { value: '', label: 'No (the map tab)' },
+                { value: 'east_of_the_cave', label: 'East of the Cave' },
+                { value: 'the_castle_courtyard', label: 'The Castle Courtyard' },
+            ],
+            defaultValue: '',
+        },
     ],
     render: (values) => (
-        <MissionMapPreview progress={controlString(values, 'progress')} admin={controlBoolean(values, 'admin')} />
+        <MissionMapPreview
+            progress={controlString(values, 'progress')}
+            admin={controlBoolean(values, 'admin')}
+            backdropOf={controlString(values, 'backdrop')}
+        />
     ),
 };
