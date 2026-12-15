@@ -6,7 +6,7 @@
 import { KNOWLEDGE_TUTORIAL_ABILITY_COSTS } from '../../../accountKnowledge';
 import { ALL_RESOURCE_DISPLAY_DEFS } from '../resources/resourceDisplayDefs';
 import { resourceBarHudAnchorId } from '../ui/components/hudAnchors';
-import type { TutorialDef, TutorialPointerTarget, TutorialStepDef } from './tutorialTypes';
+import type { TutorialDef, TutorialPanelPosition, TutorialPointerTarget, TutorialStepDef } from './tutorialTypes';
 
 export type ResourceCostTutorialSpec = { resourceId: string } & (
     | {
@@ -17,7 +17,8 @@ export type ResourceCostTutorialSpec = { resourceId: string } & (
     | {
           /**
            * Replace the default steps (for a resource that works differently, such as Momentum's combo toll).
-           * Build them with {@link resourceCostCardTarget} and {@link resourceBarTarget}.
+           * Build them with {@link resourceCostCardTarget} and {@link resourceBarTarget}, placing panels with
+           * {@link RESOURCE_COST_CARD_PANEL_POSITION} and {@link RESOURCE_BAR_PANEL_POSITION}.
            */
           steps: readonly TutorialStepDef[];
           howToGetMore?: undefined;
@@ -28,6 +29,12 @@ export type ResourceCostTutorialSpec = { resourceId: string } & (
 export function resourceDisplayName(resourceId: string): string {
     return ALL_RESOURCE_DISPLAY_DEFS.find((d) => d.id === resourceId)?.name ?? resourceId;
 }
+
+/** Panel spot for a step pointing at a hand card: bottom centre, just above the card hand. */
+export const RESOURCE_COST_CARD_PANEL_POSITION: TutorialPanelPosition = 'bottomCenter';
+
+/** Panel spot for a step pointing at the resource HUD: bottom left, just above the resource rows. */
+export const RESOURCE_BAR_PANEL_POSITION: TutorialPanelPosition = 'bottomLeft';
 
 /** Points at the first hand card costing `resourceId`. */
 export function resourceCostCardTarget(resourceId: string): TutorialPointerTarget {
@@ -55,11 +62,13 @@ export function defineResourceCostTutorial(spec: ResourceCostTutorialSpec): Tuto
             {
                 text: `This ability costs ${name}. Its cost is shown in the upper right corner of the card.`,
                 pointAt: resourceCostCardTarget(spec.resourceId),
+                panelPosition: RESOURCE_COST_CARD_PANEL_POSITION,
                 advance: { type: 'next' },
             },
             {
                 text: `This shows how much ${name} you have.\n${spec.howToGetMore}`,
                 pointAt: resourceBarTarget(spec.resourceId),
+                panelPosition: RESOURCE_BAR_PANEL_POSITION,
                 advance: { type: 'next', label: 'Got it' },
             },
         ],

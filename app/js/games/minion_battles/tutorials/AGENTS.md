@@ -55,6 +55,9 @@ player sees their own.
      (`TUTORIAL_TEXT_TERM_COLORS`; add a term there and in `TutorialTextTerm`).
    - `hudAnchor` pointers: `bossCcArmour` is the boss CC protection circles / Exposed timer. The panel moves
      below its pointer target when they would overlap.
+   - `panelPosition` on a step (battle only): `top` (default, top centre, moves below an overlapping target),
+     `bottomCenter` or `bottomLeft` (14px from the battle display's edges). Place the panel near what the step
+     points at; resource cost tutorials use `bottomCenter` for the card and `bottomLeft` for the resource rows.
 
 ## Resource cost tutorials
 

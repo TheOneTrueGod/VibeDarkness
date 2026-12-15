@@ -37,6 +37,8 @@ const MIN_WORLD_RING_PX = 36;
 const PANEL_WIDTH_PX = 380;
 const PANEL_TOP_OFFSET_PX = 56;
 const PANEL_TARGET_GAP_PX = 14;
+/** Gap between a bottom-placed panel and the battle display's edges. */
+const PANEL_EDGE_GAP_PX = 14;
 
 function nearestTo<T extends { x: number; y: number }>(items: T[], from: { x: number; y: number } | undefined): T | undefined {
     if (!from) return items[0];
@@ -104,6 +106,7 @@ export default function TutorialOverlay({ tutorial, engine, camera, canvasAreaRe
     const { def, step } = tutorial;
     const stepDef = def.steps[step];
     const pointAt = stepDef?.pointAt;
+    const panelPosition = stepDef?.panelPosition ?? 'top';
     const panelRef = useRef<HTMLDivElement>(null);
     const ringRef = useRef<HTMLDivElement>(null);
     const arrowRef = useRef<HTMLDivElement>(null);
@@ -116,11 +119,19 @@ export default function TutorialOverlay({ tutorial, engine, camera, canvasAreaRe
             if (panel && canvasRect) {
                 const width = Math.min(PANEL_WIDTH_PX, canvasRect.width - 16);
                 panel.style.width = `${width}px`;
-                panel.style.left = `${canvasRect.left + (canvasRect.width - width) / 2}px`;
-                panel.style.top = `${canvasRect.top + PANEL_TOP_OFFSET_PX}px`;
+                if (panelPosition === 'top') {
+                    panel.style.left = `${canvasRect.left + (canvasRect.width - width) / 2}px`;
+                    panel.style.top = `${canvasRect.top + PANEL_TOP_OFFSET_PX}px`;
+                } else {
+                    panel.style.left =
+                        panelPosition === 'bottomLeft'
+                            ? `${canvasRect.left + PANEL_EDGE_GAP_PX}px`
+                            : `${canvasRect.left + (canvasRect.width - width) / 2}px`;
+                    panel.style.top = `${canvasRect.bottom - panel.offsetHeight - PANEL_EDGE_GAP_PX}px`;
+                }
             }
             const box = pointAt ? resolvePointer(pointAt, engine, camera, canvasRect) : null;
-            if (panel && canvasRect && box) {
+            if (panel && canvasRect && box && panelPosition === 'top') {
                 // Keep the panel off the thing it points at: drop it below the target when they would overlap.
                 const panelTop = canvasRect.top + PANEL_TOP_OFFSET_PX;
                 const panelBottom = panelTop + panel.offsetHeight;
@@ -134,7 +145,7 @@ export default function TutorialOverlay({ tutorial, engine, camera, canvasAreaRe
         };
         raf = requestAnimationFrame(update);
         return () => cancelAnimationFrame(raf);
-    }, [pointAt, engine, camera, canvasAreaRef]);
+    }, [pointAt, panelPosition, engine, camera, canvasAreaRef]);
 
     if (!stepDef) return null;
     const pointedUnit = pointAt?.type === 'unit' ? findTutorialUnit(engine, pointAt, camera) : undefined;

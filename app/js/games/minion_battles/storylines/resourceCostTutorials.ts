@@ -6,6 +6,8 @@
 import { ResourceId } from '../resources/resourceIds';
 import {
     defineResourceCostTutorial,
+    RESOURCE_BAR_PANEL_POSITION,
+    RESOURCE_COST_CARD_PANEL_POSITION,
     resourceBarTarget,
     resourceCostCardTarget,
 } from '../tutorials/resourceCostTutorial';
@@ -59,6 +61,7 @@ export const MOMENTUM_COST_TUTORIAL = defineResourceCostTutorial({
                 'Wind attacks chain into each other. When one finishes, you can combo straight into another ' +
                 'instead of waiting for its cooldown.\nEach follow-up in the chain spends 1 Momentum.',
             pointAt: resourceCostCardTarget(ResourceId.Momentum),
+            panelPosition: RESOURCE_COST_CARD_PANEL_POSITION,
             advance: { type: 'next' },
         },
         {
@@ -66,6 +69,7 @@ export const MOMENTUM_COST_TUTORIAL = defineResourceCostTutorial({
                 'This shows how much Momentum you have. It refills to full at the start of every round, ' +
                 'so spend it all on long combos.\nAbilities with a cost in the upper right get cheaper for every hit earlier in the combo.',
             pointAt: resourceBarTarget(ResourceId.Momentum),
+            panelPosition: RESOURCE_BAR_PANEL_POSITION,
             advance: { type: 'next', label: 'Got it' },
         },
     ],

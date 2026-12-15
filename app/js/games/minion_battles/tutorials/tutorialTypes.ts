@@ -111,7 +111,15 @@ export interface TutorialStepDef {
     text: string;
     pointAt?: TutorialPointerTarget;
     advance: TutorialAdvance;
+    /**
+     * Where the battle panel sits on the battle display (default `top`: top centre). Put it near what the
+     * step points at, e.g. `bottomCenter` for a hand card, `bottomLeft` for the resource HUD. Battle only.
+     */
+    panelPosition?: TutorialPanelPosition;
 }
+
+/** Battle tutorial panel anchor on the battle display; bottom positions keep a 14px gap from the edges. */
+export type TutorialPanelPosition = 'top' | 'bottomCenter' | 'bottomLeft';
 
 export interface TutorialDef {
     /** Unique across all tutorials; the key its progress is stored under. */
