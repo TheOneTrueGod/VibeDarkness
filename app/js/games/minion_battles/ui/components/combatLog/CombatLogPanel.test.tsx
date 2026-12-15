@@ -10,6 +10,7 @@ const THROW_KNIFE_ID = 'throw_knife';
 function entry(overrides: Partial<CombatLogEntry> = {}): CombatLogEntry {
     return {
         id: 1,
+        roundNumber: 1,
         gameTick: 0,
         gameTime: 0,
         sourceUnitId: 'hero',

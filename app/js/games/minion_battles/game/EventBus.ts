@@ -21,6 +21,7 @@ export type GameEventType =
     | 'round_end'
     | 'unit_died'
     | 'unit_enraged'
+    | 'unit_alerted'
     | 'action_title'
     | 'unit_phase_entered'
     | 'unit_banner'
@@ -194,6 +195,16 @@ export interface RoundEndEvent {
 export interface UnitDiedEvent {
     unitId: string;
     killerUnitId: string | null;
+}
+
+/**
+ * A unit that was idle (e.g. a sleeping sentry) just became alerted and turned hostile. One event per unit
+ * woken. Observer-only: the combat log, VFX and other systems may subscribe.
+ */
+export interface UnitAlertedEvent {
+    unitId: string;
+    /** The enemy that disturbed it, when there is one to blame. */
+    targetUnitId?: string;
 }
 
 export interface UnitEnragedEvent {
@@ -506,6 +517,7 @@ export type GameEventDataMap = {
     round_end: RoundEndEvent;
     unit_died: UnitDiedEvent;
     unit_enraged: UnitEnragedEvent;
+    unit_alerted: UnitAlertedEvent;
     action_title: ActionTitleEvent;
     unit_phase_entered: UnitPhaseEnteredEvent;
     unit_banner: UnitBannerEvent;

@@ -1800,6 +1800,8 @@ export class GameEngine implements EngineContext {
             queueOrder: (atTick, order) => this.state.orderMgr.queueOrder(atTick, order),
             hasPendingOrderForUnit: (unitId) => this.state.orderMgr.hasAnyPendingOrderForUnit(unitId),
             emitTurnEnd: (unitId) => this.eventBus.emit('turn_end', { unitId, unitIds: [unitId] }),
+            emitUnitAlerted: (unitId, targetUnitId) =>
+                this.eventBus.emit('unit_alerted', targetUnitId === undefined ? { unitId } : { unitId, targetUnitId }),
             generateRandomInteger: (min, max) => this.generateRandomInteger(min, max),
             getAbilityUsesThisRound: (unitId, abilityId) =>
                 this.state.abilityUseTracker.getAbilityUsesThisRound(unitId, abilityId),

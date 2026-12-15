@@ -9,6 +9,7 @@ let nextId = 1;
 function entry(overrides: Partial<CombatLogEntry> = {}): CombatLogEntry {
     return {
         id: nextId++,
+        roundNumber: 1,
         gameTick: 0,
         gameTime: 0,
         sourceUnitId: 'hero',

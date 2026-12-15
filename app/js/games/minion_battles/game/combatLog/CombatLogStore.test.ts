@@ -5,7 +5,7 @@ import { CombatLogStore, type CombatLogEngine, type CombatLogUnitLike } from './
 
 const LOCAL = 'p1';
 
-function fakeEngine(gameTick = 0): CombatLogEngine & { eventBus: EventBus; gameTick: number; gameTime: number; units: Map<string, CombatLogUnitLike> } {
+function fakeEngine(gameTick = 0): CombatLogEngine & { eventBus: EventBus; gameTick: number; gameTime: number; roundNumber: number; units: Map<string, CombatLogUnitLike> } {
     const units = new Map<string, CombatLogUnitLike>([
         ['hero', { id: 'hero', characterId: 'player', portraitId: 'portrait_a', teamId: 'player', ownerId: LOCAL }],
         ['friend', { id: 'friend', characterId: 'player', portraitId: 'portrait_b', teamId: 'player', ownerId: 'p2' }],
@@ -15,6 +15,7 @@ function fakeEngine(gameTick = 0): CombatLogEngine & { eventBus: EventBus; gameT
         eventBus: new EventBus(),
         gameTick,
         gameTime: gameTick / 60,
+        roundNumber: 1,
         localPlayerId: LOCAL,
         units,
         getUnit: (id: string) => units.get(id),
@@ -27,6 +28,47 @@ function hit(overrides: Partial<DamageTakenEvent> = {}): DamageTakenEvent {
 }
 
 describe('CombatLogStore', () => {
+    it('logs a unit_alerted event as an alert entry for that unit', () => {
+        const engine = fakeEngine(3);
+        const store = new CombatLogStore();
+        store.attach(engine);
+        engine.eventBus.emit('unit_alerted', { unitId: 'wolf' });
+        expect(store.getSnapshot()).toHaveLength(1);
+        expect(store.getSnapshot()[0]).toMatchObject({
+            kind: 'alert',
+            gameTick: 3,
+            attacker: null,
+            target: { unitId: 'wolf', allegiance: 'enemy' },
+        });
+    });
+
+    it('drops entries once the lifetime in rounds has passed, from state alone', () => {
+        const engine = fakeEngine();
+        const store = new CombatLogStore({ lifetimeRounds: 2 });
+        store.attach(engine);
+        engine.eventBus.emit('damage_taken', hit());
+        engine.roundNumber = 2;
+        engine.eventBus.emit('unit_alerted', { unitId: 'wolf' });
+        expect(store.getSnapshot()).toHaveLength(2);
+        engine.roundNumber = 3; // round 1 entry is now 2 rounds old
+        store.attach(engine);
+        expect(store.getSnapshot().map((e) => e.roundNumber)).toEqual([2]);
+        engine.roundNumber = 4;
+        store.attach(engine);
+        expect(store.getSnapshot()).toHaveLength(0);
+    });
+
+    it('prunes when attaching a fresh engine already past the lifetime (recovery)', () => {
+        const first = fakeEngine();
+        const store = new CombatLogStore();
+        store.attach(first);
+        first.eventBus.emit('damage_taken', hit());
+        const second = fakeEngine();
+        second.roundNumber = 3;
+        store.attach(second);
+        expect(store.getSnapshot()).toHaveLength(0);
+    });
+
     it('records a hit with snapshots of both units and its source', () => {
         const engine = fakeEngine(5);
         engine.gameTime = 12.5;

@@ -64,7 +64,7 @@ function sourceKey(source: DamageSource | null): string {
 }
 
 function groupKey(entry: CombatLogEntry): string {
-    return [entry.sourceUnitId ?? '-', entry.targetUnitId, sourceKey(entry.source), entry.amount].join('#');
+    return [entry.kind ?? 'damage', entry.sourceUnitId ?? '-', entry.targetUnitId, sourceKey(entry.source), entry.amount].join('#');
 }
 
 /** Dividers and grouped rows, oldest first, for `entries` (oldest first). */

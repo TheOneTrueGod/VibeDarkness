@@ -120,6 +120,7 @@ export function wakeSentries(unit: Unit, targetUnitId: string | undefined, conte
         turnHostile(other, targetUnitId);
         woken.push(other);
     }
+    for (const wokenUnit of woken) context.emitUnitAlerted?.(wokenUnit.id, targetUnitId);
     if (context.addEffect) {
         for (const wokenUnit of woken) spawnSentryAlertCue(wokenUnit, radius, context.addEffect);
     }

@@ -54,6 +54,8 @@ export interface AIContext {
     getBumpedUnitIds?(unitId: string): readonly string[];
     /** Spawn a purely visual effect (the sentry alert howl and mark). Omitted in tests that do not render. */
     addEffect?(effect: Effect): void;
+    /** Announce that `unitId` became alerted (emits `unit_alerted`). Omitted in tests that have no event bus. */
+    emitUnitAlerted?(unitId: string, targetUnitId?: string): void;
     getAbilityUsesThisRound?(unitId: string, abilityId: string): number;
     /** Map POIs available for AI targeting (e.g. nest sites for swarmlings). Optional — not all engines provide this. */
     mapPOIs?: readonly MapSegmentPOI[];

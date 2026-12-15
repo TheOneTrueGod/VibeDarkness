@@ -1,5 +1,5 @@
 /**
- * CombatLogPanel - the battle's combat log: one compact row per hit (identical hits in the same quarter round
+ * CombatLogPanel - the battle's combat log: one compact row per hit or alert ("[unit] was alerted") (identical hits in the same quarter round
  * grouped as "x3", quarter-round dividers between; see `combatLogGroups.ts`), "[attacker] did 12 damage to [target]
  * with [source]", newest at the bottom, auto-scrolling while the reader is at the bottom.
  *
@@ -126,6 +126,29 @@ function CombatLogRow({ item }: { item: CombatLogRowItem }) {
     const { entry, count } = item;
     const rowRef = useRef<HTMLLIElement | null>(null);
     const [hover, setHover] = useState(false);
+    if (entry.kind === 'alert') {
+        return (
+            <li
+                ref={rowRef}
+                className="flex items-center gap-1 px-1 py-0.5 text-[11px] leading-tight text-gray-300 hover:bg-dark-700/60"
+                onPointerEnter={() => setHover(true)}
+                onPointerLeave={() => setHover(false)}
+                data-combat-log-entry={entry.id}
+            >
+                <UnitIcon unit={entry.target} />
+                <span>was alerted</span>
+                <span className="font-bold text-red-400" aria-hidden>!</span>
+                {count > 1 ? <span className="ml-auto shrink-0 pl-1 font-mono text-[10px] text-gray-500">x{count}</span> : null}
+                <AnchoredPortalTooltip anchorRef={rowRef} open={hover} placement="left" className="max-w-[16rem] px-2 py-1.5">
+                    <div className="flex flex-col gap-0.5 text-[11px]">
+                        {combatLogTooltipLines(entry, item).map((line, i) => (
+                            <span key={i} className="text-gray-100">{line}</span>
+                        ))}
+                    </div>
+                </AnchoredPortalTooltip>
+            </li>
+        );
+    }
     const hurtsUs = entry.target?.allegiance === 'self' || entry.target?.allegiance === 'ally';
     return (
         <li

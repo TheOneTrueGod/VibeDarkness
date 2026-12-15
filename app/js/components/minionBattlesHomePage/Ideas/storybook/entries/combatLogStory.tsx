@@ -9,6 +9,7 @@ import {
     COMBAT_LOG_MIN_HEIGHT_PX,
     CombatLogView,
 } from '../../../../../games/minion_battles/ui/components/combatLog/CombatLogPanel';
+import { ROUND_DURATION } from '../../../../../games/minion_battles/game/gameConstants';
 import ObjectivePanel, { type ObjectivePanelRow } from '../../../../../games/minion_battles/ui/components/ObjectivePanel';
 import ColumnSlotLobbySidebar from '../../../../battleUILayout/ColumnSlotLobbySidebar';
 import { controlNumber, type StorybookEntry } from '../storybookTypes';
@@ -33,10 +34,14 @@ const ALLY = playerUnit('ally', 1, 'ally');
 const WOLF: CombatLogUnitSnapshot = { unitId: 'wolf', characterId: 'dark_wolf', teamId: 'enemy', allegiance: 'enemy' };
 const BOAR: CombatLogUnitSnapshot = { unitId: 'boar', characterId: 'boar', teamId: 'enemy', allegiance: 'enemy' };
 
-type Template = Omit<CombatLogEntry, 'id' | 'gameTick' | 'gameTime' | 'sourceUnitId' | 'targetUnitId'>;
+type Template = Omit<CombatLogEntry, 'id' | 'roundNumber' | 'gameTick' | 'gameTime' | 'sourceUnitId' | 'targetUnitId'>;
 
 function plain(attacker: CombatLogUnitSnapshot | null, target: CombatLogUnitSnapshot, amount: number, source: DamageSource | null): Template {
     return { attacker, target, amount, incomingDamage: amount, armourRemoved: 0, shieldAbsorbed: 0, source };
+}
+
+function alerted(target: CombatLogUnitSnapshot): Template {
+    return { kind: 'alert', attacker: null, target, amount: 0, incomingDamage: 0, armourRemoved: 0, shieldAbsorbed: 0, source: null };
 }
 
 const BLEED_TICK = plain(ALLY, WOLF, 3, { kind: 'buff', buffType: 'bleed' });
@@ -47,6 +52,8 @@ const KNIFE = plain(YOU, WOLF, 12, { kind: 'ability', abilityId: THROW_KNIFE_ABI
  * repeat inside a quarter round (grouped as "xN"); the 6s gap skips empty quarters. Cycled to fill `count` rows.
  */
 const SCRIPT: readonly (readonly [Template, number])[] = [
+    [alerted(WOLF), 0.1],
+    [alerted(BOAR), 0.05],
     [KNIFE, 0.2],
     [BLEED_TICK, 0.3],
     [plain(WOLF, YOU, 7, { kind: 'ability', abilityId: WOLF_BITE_ABILITY_ID }), 0.3],
@@ -74,6 +81,7 @@ function demoEntries(count: number): CombatLogEntry[] {
         return {
             ...t,
             id: i + 1,
+            roundNumber: Math.floor(gameTime / ROUND_DURATION) + 1,
             gameTick: Math.round(gameTime * TICKS_PER_SECOND),
             gameTime,
             sourceUnitId: t.attacker?.unitId ?? null,

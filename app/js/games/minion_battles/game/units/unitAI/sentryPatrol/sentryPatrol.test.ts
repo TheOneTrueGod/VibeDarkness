@@ -65,7 +65,7 @@ function player(id: string, x: number, y: number): Unit {
 
 function makeContext(
     units: Unit[],
-    opts: { gameTime?: number; los?: boolean; bumps?: Record<string, string[]>; addEffect?: (effect: Effect) => void } = {},
+    opts: { gameTime?: number; los?: boolean; bumps?: Record<string, string[]>; addEffect?: (effect: Effect) => void; alerted?: string[] } = {},
 ): AIContext {
     const terrainManager = makeTerrain();
     return {
@@ -88,6 +88,7 @@ function makeContext(
         getAbilityUsesThisRound: () => 0,
         getBumpedUnitIds: (id) => opts.bumps?.[id] ?? [],
         addEffect: opts.addEffect,
+        emitUnitAlerted: (id) => opts.alerted?.push(id),
     };
 }
 
@@ -191,6 +192,17 @@ describe('sentryPatrol disturbance', () => {
             DEFAULT_SENTRY_ALERT_RADIUS_PX,
         ]);
         expect(marks.map((e) => e.effectData.followUnitId).sort()).toEqual(['near', 's1']);
+    });
+});
+
+describe('sentryPatrol alert event', () => {
+    it('announces each woken sentry once, and nobody it did not wake', () => {
+        const alerted: string[] = [];
+        const s = sentry('s1', 100, 100);
+        const near = sentry('near', 100 + DEFAULT_SENTRY_ALERT_RADIUS_PX - 20, 100);
+        const far = sentry('far', 100 + DEFAULT_SENTRY_ALERT_RADIUS_PX + 20, 100);
+        runUnitAI(s, SENTRY_PATROL_AI_TREE, makeContext([s, near, far, player('h', 150, 100)], { alerted }));
+        expect(alerted.sort()).toEqual(['near', 's1']);
     });
 });
 

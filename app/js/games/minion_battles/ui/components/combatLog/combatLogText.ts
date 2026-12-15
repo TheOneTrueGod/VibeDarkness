@@ -89,6 +89,10 @@ export interface CombatLogTooltipGroup {
  * of 2+ hits the sentence gains "N times, T damage total" and the breakdown shows totals.
  */
 export function combatLogTooltipLines(entry: CombatLogEntry, group?: CombatLogTooltipGroup): string[] {
+    if (entry.kind === 'alert') {
+        const who = combatLogSubject(entry.target?.allegiance ?? null);
+        return [group && group.count > 1 ? `${who} was alerted, ${group.count} times.` : `${who} was alerted.`];
+    }
     const subject = combatLogSubject(entry.attacker?.allegiance ?? null);
     const object = combatLogObject(entry.target?.allegiance ?? null);
     const via = combatLogSourcePhrase(entry.source);
