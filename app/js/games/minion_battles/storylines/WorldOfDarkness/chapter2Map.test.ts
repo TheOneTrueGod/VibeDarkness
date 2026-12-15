@@ -13,10 +13,14 @@ import {
     WOD_CH2_MAP_X_COL3,
     WOD_CH2_MAP_Y_ROW0,
     WOD_CH2_MAP_Y_ROW1,
+    WOD_CH2_MAP_Y_ROW2,
+    WOD_CH2_MAP_Y_ROW3,
     WOD_CH2_SIDE_QUEST_REGION,
 } from './chapter2Map';
 import {
     WOD_INVESTIGATE_THE_WILDLIFE_BANK,
+    WOD_HUNT_THE_BOAR_BANK,
+    WOD_FORAGE_THE_PLAINS_BANK,
     WOD_SOUTH_GATE_SWARM_BANK,
     WOD_CRYSTAL_CORRUPTION_BANK,
     WOD_SCAVENGE_THE_PLAINS_BANK,
@@ -32,6 +36,9 @@ import { THORNBINDER_ARENA } from './missions/006b_thornbinder_arena';
 import { SOUTH_GATE_SWARM } from './missions/006c_south_gate_swarm';
 import { EMBER_THRESHOLD } from './missions/007_ember_threshold';
 import { THORN_MARCH } from './missions/008_thorn_march';
+import { getQuestDef } from '../questRegistry';
+import { resolveQuestSlots } from '../questSlotResolve';
+import { isQuestSlotBankUnlocked } from '../unlock';
 import { THE_CIRCLE } from './missions/010_circle_arena';
 
 describe('chapter 2 mission map grid', () => {
@@ -76,7 +83,35 @@ describe('chapter 2 mission map grid', () => {
             WOD_SWARMLING_SOURCE_BANK.id,
             WOD_SOUTH_GATE_SWARM_BANK.id,
             WOD_INVESTIGATE_THE_WILDLIFE_BANK.id,
+            WOD_HUNT_THE_BOAR_BANK.id,
+            WOD_FORAGE_THE_PLAINS_BANK.id,
         ]);
+    });
+
+    it('offers optional side quests that grant food, inside the Side Quest box, never gating the main path', () => {
+        const box = WOD_CH2_SIDE_QUEST_REGION;
+        const edges = WorldOfDarknessStoryline.edges ?? [];
+        const ch2 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch2')!;
+        const foodBanks = [
+            { bank: WOD_INVESTIGATE_THE_WILDLIFE_BANK, y: WOD_CH2_MAP_Y_ROW1 },
+            { bank: WOD_HUNT_THE_BOAR_BANK, y: WOD_CH2_MAP_Y_ROW2 },
+            { bank: WOD_FORAGE_THE_PLAINS_BANK, y: WOD_CH2_MAP_Y_ROW3 },
+        ];
+        for (const { bank, y } of foodBanks) {
+            expect(bank.isSideQuest).toBe(true);
+            expect(bank.mapPosition).toEqual({ x: WOD_CH2_MAP_X_COL0, y });
+            expect(bank.mapPosition!.y).toBeGreaterThan(box.y);
+            expect(bank.mapPosition!.y).toBeLessThan(box.y + box.height);
+            expect(ch2.questBankIds).toContain(bank.id);
+            expect(WorldOfDarknessStoryline.questSlotBanks).toContain(bank);
+            const quest = getQuestDef(bank.questDefId!)!;
+            expect(quest.completionRewards?.resourceDelta?.hunger).toBeGreaterThan(0);
+            // Every slot resolves, and no main-path edge requires the side quest.
+            expect(resolveQuestSlots(quest, { runSeed: 1 })).toHaveLength(quest.slots.length);
+            expect(edges.some((e) => e.requiresQuestBankId === bank.id)).toBe(false);
+            expect(isQuestSlotBankUnlocked(bank, [])).toBe(false);
+            expect(isQuestSlotBankUnlocked(bank, [{ missionId: 'core_awakening', result: 'victory' } as never])).toBe(true);
+        }
     });
 
     it('chains each node on the previous one', () => {

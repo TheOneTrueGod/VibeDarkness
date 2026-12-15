@@ -58,6 +58,12 @@ export const INVESTIGATE_THE_WILDLIFE_COMPLETION_METAL = SCAVENGE_THE_PLAINS_COM
 /** Investigate the Wildlife quest completion food (Hunger recovered). */
 export const INVESTIGATE_THE_WILDLIFE_COMPLETION_FOOD = 20;
 
+/** Hunt the Boar side quest completion food (Hunger recovered). */
+export const HUNT_THE_BOAR_COMPLETION_FOOD = 25;
+
+/** Forage the Plains side quest completion food (Hunger recovered). */
+export const FORAGE_THE_PLAINS_COMPLETION_FOOD = 15;
+
 /** Crystal Corruption quest completion food (Hunger recovered). */
 export const CRYSTAL_CORRUPTION_COMPLETION_FOOD = 30;
 
