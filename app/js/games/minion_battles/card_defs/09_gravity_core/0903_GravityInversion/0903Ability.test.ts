@@ -8,16 +8,17 @@ import { executeUnitAbility } from '../../../game/units/unitAbilityLifecycle';
 import { tickUnitActiveAbilities } from '../../../game/units/unitAbilityTick';
 import { updateUnit } from '../../../game/units/unitMovementTick';
 import { LIFTED_BUFF_TYPE } from '../../../buffs/LiftedBuff';
+import { STUNNED_BUFF_TYPE } from '../../../buffs/StunnedBuff';
+import { UnitTag } from '../../../game/units/unitTag';
 import { Gravity } from '../../../resources/Gravity';
 import {
-    GRAVITY_ABILITY_MODE_PULL,
     GRAVITY_CAST_MOVE_MULT,
     GRAVITY_INVERSION_AOE_RADIUS,
     GRAVITY_INVERSION_GRAVITY_COST,
+    GRAVITY_INVERSION_LANDING_STUN_SECONDS,
     GRAVITY_INVERSION_LIFT_DURATION,
     GRAVITY_INVERSION_MAX_TARGETS,
     GRAVITY_INVERSION_PREFIRE_TIME,
-    GRAVITY_INVERSION_PULL_SLAM_SPACING,
     GRAVITY_INVERSION_SLAM_DAMAGE,
 } from '../gravityConstants';
 import { GravityInversionAbility } from './0903Ability';
@@ -123,7 +124,8 @@ describe('GravityInversionAbility', () => {
     it('costs 4 gravity and reaches only as far as its circle around the caster', () => {
         expect(GravityInversionAbility.resourceCost).toEqual({ resourceId: 'gravity', amount: GRAVITY_INVERSION_GRAVITY_COST });
         expect(GRAVITY_INVERSION_GRAVITY_COST).toBe(4);
-        expect(GRAVITY_INVERSION_AOE_RADIUS).toBeCloseTo(45 * 1.3 * 1.3, 10);
+        expect(GRAVITY_INVERSION_AOE_RADIUS).toBeCloseTo(45 * 1.3 * 1.3 + 40, 10);
+        expect(GravityInversionAbility.abilityModes).toBeUndefined();
         const caster = makeCaster(100);
         expect(GravityInversionAbility.getRange!(caster)).toEqual({ minRange: 0, maxRange: GRAVITY_INVERSION_AOE_RADIUS });
     });
@@ -213,23 +215,19 @@ describe('GravityInversionAbility', () => {
         advanceSimulation([caster, enemy], engine, GRAVITY_INVERSION_LIFT_DURATION, [caster, enemy]);
 
         expect(enemy.hasBuff(LIFTED_BUFF_TYPE)).toBe(false);
-        expect(enemy.canAct()).toBe(true);
         expect(enemy.hp).toBe(100 - GRAVITY_INVERSION_SLAM_DAMAGE);
     });
 
-    it('pull mode slams the enemy in front of the caster along caster-to-target bearing', () => {
+    it('lands the enemy where it hangs, then stuns it for the landing stun', () => {
         const caster = makeCaster(100);
         const enemy = makeEnemy('enemy', 100, 100);
         const engine = makeEngine([caster, enemy]);
-        const expectedLandX = caster.x + caster.radius + enemy.radius + GRAVITY_INVERSION_PULL_SLAM_SPACING;
-        const expectedLandY = caster.y;
 
         executeUnitAbility(
             caster,
             GravityInversionAbility,
             [{ type: 'pixel', position: { ...TARGET } }],
             engine,
-            GRAVITY_ABILITY_MODE_PULL,
         );
 
         advanceSimulation(
@@ -240,8 +238,25 @@ describe('GravityInversionAbility', () => {
         );
 
         expect(enemy.hp).toBe(100 - GRAVITY_INVERSION_SLAM_DAMAGE);
-        expect(enemy.x).toBeCloseTo(expectedLandX, 1);
-        expect(enemy.y).toBeCloseTo(expectedLandY, 1);
+        expect(enemy.x).toBeCloseTo(100, 1);
+        expect(enemy.y).toBeCloseTo(100, 1);
+        expect(enemy.hasBuff(STUNNED_BUFF_TYPE)).toBe(true);
+        expect(enemy.canAct()).toBe(false);
+
+        advanceSimulation([caster, enemy], engine, GRAVITY_INVERSION_LANDING_STUN_SECONDS + 0.1, [caster, enemy]);
+        expect(enemy.hasBuff(STUNNED_BUFF_TYPE)).toBe(false);
+        expect(enemy.canAct()).toBe(true);
+    });
+
+    it('a structure in the circle is not lifted or stunned', () => {
+        const caster = makeCaster(100);
+        const nest = makeEnemy('nest', 100, 100);
+        nest.tags = [UnitTag.Structure];
+        const engine = makeEngine([caster, nest]);
+        executeUnitAbility(caster, GravityInversionAbility, [{ type: 'pixel', position: { ...TARGET } }], engine);
+        advanceSimulation([caster, nest], engine, GRAVITY_INVERSION_PREFIRE_TIME + GRAVITY_INVERSION_LIFT_DURATION + 0.2, [caster, nest]);
+        expect(nest.hasBuff(LIFTED_BUFF_TYPE)).toBe(false);
+        expect(nest.hasBuff(STUNNED_BUFF_TYPE)).toBe(false);
     });
 
     it(`lifts at most ${GRAVITY_INVERSION_MAX_TARGETS} enemies in the AoE`, () => {
@@ -313,5 +328,6 @@ describe('GravityInversionAbility', () => {
         expect(boss.hasBuff(LIFTED_BUFF_TYPE)).toBe(false);
         expect(boss.ccArmour.hardConsumed).toBe(1);
         expect(boss.hp).toBe(100);
+        expect(boss.hasBuff(STUNNED_BUFF_TYPE)).toBe(false);
     });
 });

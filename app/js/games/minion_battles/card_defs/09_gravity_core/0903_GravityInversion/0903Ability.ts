@@ -4,9 +4,9 @@
  * After the windup the cast pauses on a `confirmAtCaster` select: the circle sits on the caster and
  * the player confirms who it holds (ITS plays the windup first, then pauses there).
  *
- * Push mode drops in place; Pull mode slams toward the caster's feet. Lift timing and
- * damage are identical in both modes. Slam also applies a small knockback wave around the
- * landing unit (see LiftedBuff).
+ * Lifted units drop straight down where they hang, take damage, then are stunned on landing
+ * (`landingStunSeconds`, through the weak CC gate so boss armour is untouched). The slam also applies
+ * a small knockback wave around the landing unit (see LiftedBuff).
  */
 
 import { AbilityEventType } from '../../../abilities/Ability';
@@ -27,18 +27,15 @@ import type { KnockbackSource } from '../../../game/units/unitTypes';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { type CardDef } from '../../types';
 import {
-    GRAVITY_ABILITY_MODE_LABELS,
-    GRAVITY_ABILITY_MODE_PULL,
-    GRAVITY_ABILITY_MODE_PUSH,
     GRAVITY_INVERSION_ACTIVE_DURATION,
     GRAVITY_INVERSION_AOE_RADIUS,
     GRAVITY_INVERSION_CAST_WAVE_SECONDS,
     GRAVITY_INVERSION_COOLDOWN_DURATION,
     GRAVITY_INVERSION_GRAVITY_COST,
+    GRAVITY_INVERSION_LANDING_STUN_SECONDS,
     GRAVITY_INVERSION_LIFT_DURATION,
     GRAVITY_INVERSION_MAX_TARGETS,
     GRAVITY_INVERSION_PREFIRE_TIME,
-    GRAVITY_INVERSION_PULL_SLAM_SPACING,
     GRAVITY_INVERSION_SHOCKWAVE_COLORS,
     GRAVITY_INVERSION_SLAM_SHOCKWAVE_SCALE,
     GRAVITY_INVERSION_SLAM_DAMAGE,
@@ -66,7 +63,7 @@ const LIFT_CAST_END = GRAVITY_INVERSION_PREFIRE_TIME + GRAVITY_INVERSION_ACTIVE_
 const HOWL_SHOCKWAVE_EFFECT_TYPE = 'HowlShockwave';
 
 const TOOLTIP_LINES = [
-    'Lift up to {{MAX_TARGETS}} enemies, then slam them for {{DAMAGE}} damage and {Knockback 1}',
+    `Lift up to {{MAX_TARGETS}} enemies, then slam them for {{DAMAGE}} damage, {Knockback 1} and {Stun ${GRAVITY_INVERSION_LANDING_STUN_SECONDS}}`,
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
@@ -109,34 +106,12 @@ const LIFT_HITBOX = ringHitbox({
     },
 });
 
-function resolveSlamParams(
-    caster: Unit,
-    enemy: Unit,
-    abilityMode: string | undefined,
-    abilityId: string,
-): LiftSlamParams {
-    const params: LiftSlamParams = {
+function resolveSlamParams(abilityId: string): LiftSlamParams {
+    return {
         slamDamage: GRAVITY_INVERSION_SLAM_DAMAGE,
         sourceAbilityId: abilityId,
+        landingStunSeconds: GRAVITY_INVERSION_LANDING_STUN_SECONDS,
     };
-    if ((abilityMode ?? GRAVITY_ABILITY_MODE_PUSH) === GRAVITY_ABILITY_MODE_PULL) {
-        const dx = enemy.x - caster.x;
-        const dy = enemy.y - caster.y;
-        const dist = Math.hypot(dx, dy);
-        const landDist = caster.radius + enemy.radius + GRAVITY_INVERSION_PULL_SLAM_SPACING;
-        if (dist >= 1e-3) {
-            params.horizontalTarget = {
-                x: caster.x + (dx / dist) * landDist,
-                y: caster.y + (dy / dist) * landDist,
-            };
-        } else {
-            params.horizontalTarget = {
-                x: caster.x + landDist,
-                y: caster.y,
-            };
-        }
-    }
-    return params;
 }
 
 function spawnLiftColumnEffect(engine: EngineContext, unit: Unit): void {
@@ -200,7 +175,6 @@ function unsubscribeSlamListener(
 function applyGravityInversion(
     engine: EngineContext,
     caster: Unit,
-    abilityMode: string | undefined,
     abilityId: string,
     castPayload: GravityInversionCastPayload,
     committedIds: readonly string[],
@@ -221,7 +195,7 @@ function applyGravityInversion(
     const liftedUnitIds: string[] = [];
 
     for (const enemy of enemies) {
-        const slamParams = resolveSlamParams(caster, enemy, abilityMode, abilityId);
+        const slamParams = resolveSlamParams(abilityId);
         const result = tryApplyLift(
             enemy,
             GRAVITY_INVERSION_LIFT_DURATION,
@@ -255,15 +229,6 @@ export const GravityInversionAbility = defineAbility({
     maxUses: MAX_USES,
     recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 }],
     prefireTime: GRAVITY_INVERSION_PREFIRE_TIME,
-    abilityModes: {
-        modes: [GRAVITY_ABILITY_MODE_PUSH, GRAVITY_ABILITY_MODE_PULL],
-        defaultMode: GRAVITY_ABILITY_MODE_PUSH,
-        modeLabels: GRAVITY_ABILITY_MODE_LABELS,
-        modeDescriptions: {
-            [GRAVITY_ABILITY_MODE_PUSH]: 'Slam enemies straight down',
-            [GRAVITY_ABILITY_MODE_PULL]: 'Slam enemies in front of you',
-        },
-    },
     abilityTimings: [
         {
             id: 'windup',
@@ -299,7 +264,6 @@ export const GravityInversionAbility = defineAbility({
                 applyGravityInversion(
                     eng,
                     ctx.caster,
-                    ctx.abilityMode,
                     ctx.abilityId,
                     payload,
                     extractCommittedUnitIds(ctx.allTargets),

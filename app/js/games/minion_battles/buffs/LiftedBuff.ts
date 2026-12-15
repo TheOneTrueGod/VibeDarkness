@@ -12,6 +12,8 @@ import { isImmuneToForcedMovement } from '../game/units/unitTag';
 import { computeForcedDisplacement } from '../game/forceMove';
 import { knockbackCtxFromEngine, tryApplyKnockbackByTier } from '../crowdControl/knockbackKeywords';
 import { LIFTED_BUFF_TYPE } from './liftedBuffType';
+import { StunnedBuff } from './StunnedBuff';
+import { applyCcThroughArmourGate } from '../crowdControl/hardCcGate';
 import { localNow } from '../game/time/actorClock';
 
 export { LIFTED_BUFF_TYPE };
@@ -65,6 +67,8 @@ export interface LiftSlamParams {
     slamDamage: number;
     horizontalTarget?: { x: number; y: number };
     sourceAbilityId: string;
+    /** Seconds of stun applied on landing (default none). Goes through the CC gate as a weak stun: resists apply, armour is never spent. */
+    landingStunSeconds?: number;
 }
 
 interface LiftedBuffSerialized extends BuffSerialized {
@@ -72,6 +76,7 @@ interface LiftedBuffSerialized extends BuffSerialized {
     horizontalTarget?: { x: number; y: number };
     sourceAbilityId: string;
     sourceUnitId: string;
+    landingStunSeconds?: number;
 }
 
 export class LiftedBuff extends Buff {
@@ -83,6 +88,7 @@ export class LiftedBuff extends Buff {
     readonly horizontalTarget?: { x: number; y: number };
     readonly sourceAbilityId: string;
     readonly sourceUnitId: string;
+    readonly landingStunSeconds?: number;
 
     constructor(durationSeconds: number, slamParams: LiftSlamParams, sourceUnitId: string) {
         super({ value: durationSeconds, unit: 'seconds' });
@@ -90,6 +96,7 @@ export class LiftedBuff extends Buff {
         this.horizontalTarget = slamParams.horizontalTarget;
         this.sourceAbilityId = slamParams.sourceAbilityId;
         this.sourceUnitId = sourceUnitId;
+        this.landingStunSeconds = slamParams.landingStunSeconds;
     }
 
     override onBeforeExpire(unit: Unit, ctx: BuffExpireContext): void {
@@ -127,6 +134,21 @@ export class LiftedBuff extends Buff {
 
         applySlamKnockback(unit, ctx, this.sourceUnitId, this.sourceAbilityId);
 
+        if (this.landingStunSeconds && this.landingStunSeconds > 0 && unit.isAlive()) {
+            // Weak gate (0 charges): the lift already passed the armour gate, so landing never spends armour.
+            applyCcThroughArmourGate(unit, {
+                ccType: 'STUN',
+                baseSeconds: this.landingStunSeconds,
+                gameTime: ctx.gameTime,
+                roundNumber: ctx.roundNumber,
+                eventBus: ctx.eventBus,
+                armourCharges: 0,
+                respectIFrames: true,
+                buildBuff: (d) => new StunnedBuff(d),
+                onApplied: () => ctx.interruptUnitAndRefundAbilities?.(unit),
+            });
+        }
+
         ctx.eventBus.emit('unit_slam_landed', {
             unitId: unit.id,
             position: { x: unit.x, y: unit.y },
@@ -141,6 +163,7 @@ export class LiftedBuff extends Buff {
             horizontalTarget: this.horizontalTarget,
             sourceAbilityId: this.sourceAbilityId,
             sourceUnitId: this.sourceUnitId,
+            landingStunSeconds: this.landingStunSeconds,
         };
     }
 
@@ -152,6 +175,7 @@ export class LiftedBuff extends Buff {
                 slamDamage: d.slamDamage,
                 horizontalTarget: d.horizontalTarget,
                 sourceAbilityId: d.sourceAbilityId,
+                landingStunSeconds: d.landingStunSeconds,
             },
             d.sourceUnitId,
         );

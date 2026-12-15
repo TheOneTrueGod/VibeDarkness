@@ -204,18 +204,21 @@ export const FORCE_PUSH_LANDING_MIN_DISTANCE = 8;
 export const FORCE_PUSH_LANDING_DISTANCE_SCALE = 1.25;
 
 /**
- * Lift (0903) — AoE lift + slam centred on the caster; mode changes horizontal landing only.
+ * Lift (0903) — AoE lift + slam centred on the caster; units land where they hang, then are stunned.
  * After the windup the cast pauses to confirm who is in the circle (a `confirmAtCaster` select).
  */
 export const GRAVITY_INVERSION_PREFIRE_TIME = 0.4;
 export const GRAVITY_INVERSION_ACTIVE_DURATION = 0.1;
 export const GRAVITY_INVERSION_COOLDOWN_DURATION = 1;
-export const GRAVITY_INVERSION_AOE_RADIUS = 58.5 * 1.3;
+/** Lift's circle radius, which is also its max range: 76.05 plus the 40px playtest bump. */
+export const GRAVITY_INVERSION_AOE_RADIUS = 58.5 * 1.3 + 40;
 export const GRAVITY_INVERSION_MAX_TARGETS = 5;
 export const GRAVITY_INVERSION_LIFT_DURATION = 2;
 export const GRAVITY_INVERSION_SLAM_DAMAGE = 6;
 export const GRAVITY_INVERSION_GRAVITY_COST = 4;
-/** Extra gap (px) beyond edge-to-edge when Pull mode slams a target in front of the caster. */
+/** Seconds of stun a lifted unit takes on landing (weak CC gate, so boss armour is untouched). */
+export const GRAVITY_INVERSION_LANDING_STUN_SECONDS = 1;
+/** Extra gap (px) beyond edge-to-edge between units Collapse gathers into its arc (see COLLAPSE_ARC_SPACING). */
 export const GRAVITY_INVERSION_PULL_SLAM_SPACING = 20;
 
 /** Violet palette for `howlShockwaveEffectDef` on Lift slams. */
