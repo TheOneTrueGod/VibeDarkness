@@ -163,9 +163,9 @@ export const CORRUPTED_CRYSTAL_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' |
 /** Registry of special tile definitions by ID. Light and maxHp come from mission placement. */
 export const SPECIAL_TILE_DEFS: Record<string, SpecialTileDef> = {
     Campfire: { id: 'Campfire', image: CAMPFIRE_DATA_URL, hiddenInFog: false },
-    Crystal: { id: 'Crystal', image: CRYSTAL_DATA_URL },
+    Crystal: { id: 'Crystal', image: CRYSTAL_DATA_URL, hiddenInFog: false },
     /** Ring in the Crystal's pale blue: a dark crystal's progress is its purification. */
-    DarkCrystal: { id: 'DarkCrystal', image: DARK_CRYSTAL_DATA_URL, progressRingColor: 0x7dd3fc },
+    DarkCrystal: { id: 'DarkCrystal', image: DARK_CRYSTAL_DATA_URL, progressRingColor: 0x7dd3fc, hiddenInFog: false },
     WallCrystal: {
         id: 'WallCrystal',
         image: WALL_CRYSTAL_DATA_URL,
