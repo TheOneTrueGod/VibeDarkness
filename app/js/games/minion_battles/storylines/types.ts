@@ -966,7 +966,7 @@ export interface CampaignMapDividerDef {
     y: number;
     /** Subheader shown just under the rule, left-aligned. */
     label?: string;
-    /** Colour the rule and subheader with this node kind's theme, e.g. `sideQuest` (default purple). */
+    /** Colour the rule and subheader with this node kind's theme, e.g. `combat` (default: side-quest purple). */
     nodeKind?: MissionMapNodeKind;
 }
 
@@ -979,7 +979,7 @@ export interface CampaignMapRegionDef {
     height: number;
     /** Small label inside the box's top-left corner. */
     label?: string;
-    /** Colour the border and label with this node kind's theme, e.g. `sideQuest` (default purple). */
+    /** Colour the border and label with this node kind's theme, e.g. `combat` (default: side-quest purple). */
     nodeKind?: MissionMapNodeKind;
 }
 

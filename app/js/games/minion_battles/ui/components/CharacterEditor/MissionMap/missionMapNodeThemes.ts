@@ -32,6 +32,15 @@ export interface MissionMapNodeTheme {
 /** Fill id of the boss node's radial gradient (defined once in `MissionMapCanvas`). */
 export const BOSS_GRADIENT_ID = 'mission-map-boss-fill';
 
+/**
+ * Side-quest purple for map regions and dividers with no `nodeKind` (e.g. chapter 2's "Side Quest"
+ * box). Same purple-500 the Mission Overview uses for side quests.
+ */
+export const MISSION_MAP_SIDE_QUEST_PURPLE = {
+    glow: '#a855f7', // purple-500
+    accent: '#c084fc', // purple-400
+} as const;
+
 /** The red shared by every optional quest kind (side quests, quest chains, quest boards). */
 const SIDE_QUEST_RED = {
     fill: '#b91c1c', // red-700

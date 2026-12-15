@@ -38,5 +38,5 @@ export const WOD_CH2_SIDE_QUEST_REGION: CampaignMapRegionDef = {
     width: SIDE_QUEST_BOX_HALF_WIDTH * 2,
     height: SIDE_QUEST_BOX_ABOVE + SIDE_QUEST_BOX_BELOW,
     label: 'Side Quest',
-    nodeKind: 'sideQuest',
+    // No nodeKind: the box draws in the default side-quest purple, not the red node theme.
 };

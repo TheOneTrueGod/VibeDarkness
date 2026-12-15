@@ -11,7 +11,7 @@ import type { BuiltMapBackground } from './segmentGridBackground';
 import MissionMapFogLayer from './MissionMapFogLayer';
 import { buildMissionMapFog } from './missionMapFog';
 import { MAP_DIVIDER_INSET, MAP_REGION_CORNER_R, MAP_REGION_LABEL_INSET, type QuestBankTooltipData, type TooltipData } from './missionMapHelpers';
-import { BOSS_GRADIENT_ID, MISSION_MAP_NODE_THEMES, questBankNodeKind } from './missionMapNodeThemes';
+import { BOSS_GRADIENT_ID, MISSION_MAP_NODE_THEMES, MISSION_MAP_SIDE_QUEST_PURPLE, questBankNodeKind } from './missionMapNodeThemes';
 import { useMapPanZoom } from './useMapPanZoom';
 import { questBankPips } from './missionMapHelpers';
 import { findRunByQuestDefId, type ActiveQuestRunsMap } from '../../../../storylines/activeQuestRuns';
@@ -150,7 +150,7 @@ export default function MissionMapCanvas({
                             y1={divider.y}
                             x2={vbX + vbW - MAP_DIVIDER_INSET}
                             y2={divider.y}
-                            stroke={dividerTheme?.glow ?? '#7c3aed'}
+                            stroke={dividerTheme?.glow ?? MISSION_MAP_SIDE_QUEST_PURPLE.glow}
                             strokeWidth={1.5}
                             strokeOpacity={0.8}
                         />
@@ -160,7 +160,7 @@ export default function MissionMapCanvas({
                                 y={divider.y + 16}
                                 fontSize={11}
                                 fontWeight={600}
-                                fill={dividerTheme?.accent ?? '#a78bfa'}
+                                fill={dividerTheme?.accent ?? MISSION_MAP_SIDE_QUEST_PURPLE.accent}
                                 style={{ userSelect: 'none' }}
                             >
                                 {divider.label}
@@ -181,9 +181,9 @@ export default function MissionMapCanvas({
                                 width={region.width}
                                 height={region.height}
                                 rx={MAP_REGION_CORNER_R}
-                                fill={regionTheme?.glow ?? '#7c3aed'}
+                                fill={regionTheme?.glow ?? MISSION_MAP_SIDE_QUEST_PURPLE.glow}
                                 fillOpacity={0.06}
-                                stroke={regionTheme?.glow ?? '#7c3aed'}
+                                stroke={regionTheme?.glow ?? MISSION_MAP_SIDE_QUEST_PURPLE.glow}
                                 strokeWidth={1.5}
                                 strokeOpacity={0.8}
                             />
@@ -193,7 +193,7 @@ export default function MissionMapCanvas({
                                     y={region.y + MAP_REGION_LABEL_INSET + 8}
                                     fontSize={11}
                                     fontWeight={600}
-                                    fill={regionTheme?.accent ?? '#a78bfa'}
+                                    fill={regionTheme?.accent ?? MISSION_MAP_SIDE_QUEST_PURPLE.accent}
                                     style={{ userSelect: 'none' }}
                                 >
                                     {region.label}

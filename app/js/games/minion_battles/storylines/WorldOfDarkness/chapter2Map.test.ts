@@ -60,7 +60,7 @@ describe('chapter 2 mission map grid', () => {
         expect(WOD_INVESTIGATE_THE_WILDLIFE_BANK.unlockAfterQuestBankId).toBeUndefined();
         const box = WOD_CH2_SIDE_QUEST_REGION;
         expect(box.label).toBe('Side Quest');
-        expect(box.nodeKind).toBe('sideQuest');
+        expect(box.nodeKind).toBeUndefined();
         // The box holds the node, stays inside its own column and below row 0.
         expect(box.x).toBeLessThan(pos.x);
         expect(box.x + box.width).toBeGreaterThan(pos.x);
