@@ -1,6 +1,6 @@
 /*
  * Husk Grasp — the Husk's slow, heavy lurch. For the first half of the wind-up it keeps turning to follow its
- * target (Tracking), then its aim holds, giving players time to step out of the line. The short lunge grabs the
+ * target (Tracking), then its aim holds (it is a juggernaut throughout the wind-up), giving players time to step out of the line. The short lunge grabs the
  * first enemy it touches (through blocks): foul gas closes in on the held unit, which flashes, takes damage and is
  * thrown a short way in a random direction.
  */
@@ -62,6 +62,7 @@ const huskGrasp = new ChargeAttack({
     damage: 0,
     windupTime: 1.5,
     trackingFraction: 0.5,
+    juggernautWindup: true,
     grab: HUSK_GRASP_GRAB,
     lungeDuration: 0.35,
     cooldownDuration: 2.5,

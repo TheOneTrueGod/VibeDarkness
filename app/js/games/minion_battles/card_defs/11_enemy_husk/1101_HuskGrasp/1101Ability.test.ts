@@ -19,6 +19,7 @@ import { ENEMY_HUSK } from '../../../constants/enemyConstants';
 import {
     buildPrimaryTimelineSegments,
     normalizeAbilityTimingsToIntervals,
+    AbilityPhase,
 } from '../../../abilities/abilityTimings';
 import { CHARGE_TRACKING_INTERVAL_ID } from '../../../abilities/templates/ChargeAttack';
 import { GRABBED_BUFF_TYPE, GRABBING_BUFF_TYPE, GRAB_IMMUNE_BUFF_TYPE } from '../../../buffs/grabBuffTypes';
@@ -123,6 +124,15 @@ function grabbedPair(): { engine: GameEngine; husk: Unit; player: Unit } {
 }
 
 describe('Husk Grasp timeline', () => {
+    it('is a juggernaut for the whole windup but not the cooldown', () => {
+        const intervals = normalizeAbilityTimingsToIntervals(HuskGraspAbility.abilityTimings);
+        const windup = intervals.filter((it) => it.abilityPhase === AbilityPhase.Windup);
+        expect(windup.length).toBeGreaterThan(0);
+        expect(windup.every((it) => it.tags?.includes('juggernaut'))).toBe(true);
+        const cooldown = intervals.find((it) => it.abilityPhase === AbilityPhase.Cooldown)!;
+        expect(cooldown.tags ?? []).not.toContain('juggernaut');
+    });
+
     it('tracks for the first half of the windup, drawn as a tracking segment', () => {
         const intervals = normalizeAbilityTimingsToIntervals(HuskGraspAbility.abilityTimings);
         const tracking = intervals.find((it) => it.id === CHARGE_TRACKING_INTERVAL_ID)!;
@@ -130,8 +140,8 @@ describe('Husk Grasp timeline', () => {
         expect(tracking.start).toBe(0);
         expect(tracking.end).toBeCloseTo(0.75);
         const segments = buildPrimaryTimelineSegments(intervals);
-        expect(segments[0]!.phaseId).toBe('tracking');
-        expect(segments[1]!.phaseId).toBe('startup');
+        // Juggernaut frames take over the display colour for the whole windup; tracking still runs from its tag.
+        expect(segments[0]!.phaseId).toBe('defensive');
     });
 });
 

@@ -1,6 +1,6 @@
 /**
- * Husk Disease Cloud: three lobs in a line beside the target. Each landing leaves a 2x2 patch of
- * miasma and deals no damage; the line takes the side holding less miasma. Windup and in-flight
+ * Husk Disease Cloud: three lobs fired in a V (target, plus one either side landing behind it). Each landing
+ * leaves a 2x2 patch of miasma and deals no damage. Windup and in-flight
  * previews telegraph the arcs and the exact gas tiles (Thornbinder Bramble pattern).
  */
 import { describe, expect, it } from 'vitest';
@@ -16,7 +16,7 @@ import { Projectile } from '../../../game/projectiles/Projectile';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { MIASMA_EFFECT_TYPE } from '../../../game/terrainEffects/terrainEffectDefs';
 import { ENEMY_HUSK } from '../../../constants/enemyConstants';
-import { resolveAngledLine } from '../../../abilities/projectileLine';
+import { resolveVSpread } from '../../../abilities/projectileLine';
 import { getEffectiveCastBehaviours, isAbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { getWindupMovementMultiplier, WINDUP_MOVEMENT_MULTIPLIERS } from '../../../abilities/windupMovement';
 import { worldToTile } from '../../../abilities/tileAreaHelpers';
@@ -24,10 +24,10 @@ import '../../../abilities/AbilityRegistry';
 import {
     DISEASE_CLOUD_ABILITY_ID,
     DISEASE_CLOUD_ANGLE_RAD,
+    DISEASE_CLOUD_BEHIND_DISTANCE,
     DISEASE_CLOUD_COOLDOWN_SEC,
     DISEASE_CLOUD_DURATION_SEC,
     DISEASE_CLOUD_PROJECTILE_COUNT,
-    DISEASE_CLOUD_SPACING,
     DISEASE_CLOUD_WINDUP_SEC,
     DiseaseCloudAbility,
     resolveDiseaseCloudImpactCells,
@@ -122,49 +122,30 @@ function landingOf(p: Projectile): { x: number; y: number } {
     };
 }
 
-function gasAround(engine: { terrainLayers: TerrainLayerManager }, point: { x: number; y: number }): void {
-    for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-            const col = Math.floor(point.x / CELL_SIZE) + dc;
-            const row = Math.floor(point.y / CELL_SIZE) + dr;
-            engine.terrainLayers.add({
-                id: `pre-${col}-${row}`,
-                layer: 'air',
-                effectType: MIASMA_EFFECT_TYPE,
-                placedAtGameTime: 0,
-                expiresAtGameTime: 100,
-                area: { type: 'cell', col, row },
-                params: {},
-            });
-        }
-    }
-}
-
-describe('resolveAngledLine', () => {
-    it('centres the line on the aim distance, turned off the aim direction', () => {
-        const pts = resolveAngledLine({ x: 0, y: 0 }, { x: 200, y: 0 }, {
-            angleRad: Math.PI / 2,
-            side: 1,
-            count: 3,
-            spacing: 100,
+describe('resolveVSpread', () => {
+    it('lands one shot on the aim and one each side ending behind it', () => {
+        const pts = resolveVSpread({ x: 0, y: 0 }, { x: 200, y: 0 }, {
+            angleRad: Math.PI / 6,
+            behindDistance: 100,
         });
         expect(pts).toHaveLength(3);
-        // A quarter turn: points run straight down the +y axis at 100, 200, 300.
-        pts.forEach((p, i) => {
-            expect(p.x).toBeCloseTo(0);
-            expect(p.y).toBeCloseTo(100 + i * 100);
-        });
+        const [left, centre, right] = pts;
+        expect(centre).toEqual({ x: 200, y: 0 });
+        // Outer shots are 300px out, fanned 30 degrees either way: further than the target, mirrored in y.
+        expect(Math.hypot(left!.x, left!.y)).toBeCloseTo(300);
+        expect(left!.x).toBeGreaterThan(200);
+        expect(left!.y).toBeLessThan(0);
+        expect(right!.x).toBeCloseTo(left!.x);
+        expect(right!.y).toBeCloseTo(-left!.y);
     });
 
-    it('mirrors for the other side and drops landings inside minDistance', () => {
-        const pts = resolveAngledLine({ x: 0, y: 0 }, { x: 0, y: 100 }, {
-            angleRad: Math.PI / 2,
-            side: -1,
-            count: 3,
-            spacing: 100,
-            minDistance: 50,
+    it('drops landings inside minDistance', () => {
+        const pts = resolveVSpread({ x: 0, y: 0 }, { x: 10, y: 0 }, {
+            angleRad: 0.3,
+            behindDistance: 10,
+            minDistance: 15,
         });
-        expect(pts.map((p) => Math.round(p.x))).toEqual([100, 200]);
+        expect(pts).toHaveLength(2);
     });
 });
 
@@ -188,40 +169,27 @@ describe('Husk Disease Cloud (1103)', () => {
         );
     });
 
-    it('lobs three projectiles that land in a line beside the target, not on it', () => {
+    it('fires three projectiles in a V: one at the target, two landing behind it either side', () => {
         const husk = makeUnit('husk1', 'enemy', CELL_SIZE * 5.5, CELL_SIZE * 5.5);
         const { engine, projectiles } = makeEngine([husk]);
         const aim = { x: husk.x + CELL_SIZE * 5, y: husk.y };
         launch(husk, aim, engine);
 
         expect(projectiles).toHaveLength(DISEASE_CLOUD_PROJECTILE_COUNT);
-        const landings = projectiles.map(landingOf);
+        const [left, centre, right] = projectiles.map(landingOf);
         const aimDist = Math.hypot(aim.x - husk.x, aim.y - husk.y);
-        // The middle landing sits at the aim's distance, turned by the configured angle (tie -> -y).
-        const mid = landings[1];
-        expect(Math.hypot(mid.x - husk.x, mid.y - husk.y)).toBeCloseTo(aimDist);
-        expect(Math.atan2(mid.y - husk.y, mid.x - husk.x)).toBeCloseTo(-DISEASE_CLOUD_ANGLE_RAD);
-        // Neighbours are one patch apart along the line.
-        expect(Math.hypot(landings[1].x - landings[0].x, landings[1].y - landings[0].y)).toBeCloseTo(
-            DISEASE_CLOUD_SPACING,
-        );
-        // The target itself is not in the middle patch.
-        expect(Math.hypot(mid.x - aim.x, mid.y - aim.y)).toBeGreaterThan(CELL_SIZE * 2);
-    });
-
-    it('prefers the side with less miasma', () => {
-        const husk = makeUnit('husk1', 'enemy', CELL_SIZE * 5.5, CELL_SIZE * 5.5);
-        const aim = { x: husk.x + CELL_SIZE * 5, y: husk.y };
-
-        const first = makeEngine([husk]); // tie, rng 0 -> counter-clockwise (-y)
-        launch(husk, aim, first.engine);
-        expect(first.projectiles.every((p) => p.velocityY < 0)).toBe(true);
-
-        // Gas the whole -y side: the next cast goes to +y even though the tie-break says -y.
-        const second = makeEngine([husk]);
-        first.projectiles.forEach((p) => gasAround(second.engine, landingOf(p)));
-        launch(husk, aim, second.engine);
-        expect(second.projectiles.every((p) => p.velocityY > 0)).toBe(true);
+        expect(centre!.x).toBeCloseTo(aim.x);
+        expect(centre!.y).toBeCloseTo(aim.y);
+        for (const outer of [left!, right!]) {
+            expect(Math.hypot(outer.x - husk.x, outer.y - husk.y)).toBeCloseTo(
+                aimDist + DISEASE_CLOUD_BEHIND_DISTANCE,
+            );
+            // Behind the target (further along the aim direction) and off to the side.
+            expect(outer.x).toBeGreaterThan(aim.x);
+        }
+        expect(left!.y).toBeLessThan(aim.y);
+        expect(right!.y).toBeGreaterThan(aim.y);
+        expect(Math.atan2(right!.y - husk.y, right!.x - husk.x)).toBeCloseTo(DISEASE_CLOUD_ANGLE_RAD);
     });
 
     it('on landing leaves a 2x2 miasma patch around the nearest grid corner and deals no damage', () => {
@@ -270,12 +238,7 @@ describe('Husk Disease Cloud renderActivePreview (pre-launch windup)', () => {
             startTime: 0,
             targets: [{ type: 'pixel', position: aim }],
         };
-        const landings = resolveDiseaseCloudLandings(
-            { x: husk.x, y: husk.y },
-            aim,
-            null,
-            () => -1,
-        );
+        const landings = resolveDiseaseCloudLandings({ x: husk.x, y: husk.y }, aim);
         const expectedTiles = keysOf(landings.flatMap(resolveDiseaseCloudImpactCells));
 
         const duringWindup = makeGraphicsRecorder();
@@ -298,39 +261,6 @@ describe('Husk Disease Cloud renderActivePreview (pre-launch windup)', () => {
         );
         expect(afterLaunch.lineToCalls).toBe(0);
         expect(afterLaunch.filledTiles.size).toBe(0);
-    });
-
-    it('favours the less-gassed side in the windup telegraph', () => {
-        const husk = makeUnit('husk1', 'enemy', CELL_SIZE * 5.5, CELL_SIZE * 5.5);
-        const aim = { x: husk.x + CELL_SIZE * 5, y: husk.y };
-        const { engine } = makeEngine([husk]);
-        // Gas the stable tie side (-y) so the telegraph should flip to +y.
-        resolveDiseaseCloudLandings({ x: husk.x, y: husk.y }, aim, null, () => -1).forEach((p) =>
-            gasAround(engine, p),
-        );
-
-        const activeAbility: ActiveAbility = {
-            abilityId: DISEASE_CLOUD_ABILITY_ID,
-            startTime: 0,
-            targets: [{ type: 'pixel', position: aim }],
-        };
-        const expected = resolveDiseaseCloudLandings(
-            { x: husk.x, y: husk.y },
-            aim,
-            engine.terrainLayers,
-            () => -1,
-        );
-        expect(expected.every((p) => p.y > husk.y)).toBe(true);
-
-        const gr = makeGraphicsRecorder();
-        DiseaseCloudAbility.renderActivePreview!(
-            gr,
-            husk,
-            activeAbility,
-            DISEASE_CLOUD_WINDUP_SEC / 2,
-            engine,
-        );
-        expect(gr.filledTiles).toEqual(keysOf(expected.flatMap(resolveDiseaseCloudImpactCells)));
     });
 });
 

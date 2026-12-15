@@ -1,15 +1,14 @@
 /*
- * Husk Disease Cloud â€” a zone-control lob, not an attack on the target. The Husk spits three
- * globs in a line that runs beside its target (turned a fixed angle left or right of it), centred on
- * the target's distance. Each lands as a 2x2 patch of the same `miasma` the Husk trails as it walks.
+ * Husk Disease Cloud — a ranged volley of gas globs fired in a V (`resolveVSpread`): one lands on the
+ * target, one each to its left and right ending behind it, so the cloud closes in around and behind the
+ * target. Each lands as a 2x2 patch of the same `miasma` the Husk trails as it walks.
  * The landing deals no damage. The gas that stays slows the local time of units hostile to the
  * Husk; the Husk's own side, including itself, is left alone. The Husk is heavily slowed only
- * while winding up the lob (`windupMovement`), which ends when the globs launch â€” not for the
+ * while winding up the lob (`windupMovement`), which ends when the globs launch — not for the
  * life of the gas.
  *
- * The Husk takes the side that already holds less miasma, so repeated casts close in on the target
- * from both sides, narrowing where it can safely walk. Cloud rules (who it slows, for how long) are the
- * `miasma` terrain def; this file decides where the clouds land. Windup and in-flight previews show
+ * Cloud rules (who it slows, for how long) are the `miasma` terrain def; this file decides where the
+ * clouds land. Windup and in-flight previews show
  * the same arcs and tiles the globs will cover (Thornbinder Bramble's lob telegraph pattern).
  */
 
@@ -30,12 +29,7 @@ import { defineAbility } from '../../../abilities/defineAbility';
 import { getPixelTargetPosition } from '../../../abilities/targetHelpers';
 import { placeTerrain } from '../../../abilities/passiveRunner';
 import type { PassivePlaceTerrainEffect } from '../../../abilities/passiveDef';
-import {
-    pickLeastCoveredSide,
-    resolveAngledLine,
-    type LineSide,
-    type Point,
-} from '../../../abilities/projectileLine';
+import { resolveVSpread, type Point } from '../../../abilities/projectileLine';
 import { drawTileAreaTelegraph } from '../../../abilities/previewHelpers';
 import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
 import type { TileCoord } from '../../../abilities/tileAreaHelpers';
@@ -52,15 +46,17 @@ import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 
 export const DISEASE_CLOUD_ABILITY_ID = `${formatGroupId(AbilityGroupId.EnemyHusk)}03`;
 
-/** Projectiles per cast, landing in a line. */
+/** Projectiles per cast, fired in a V. */
 export const DISEASE_CLOUD_PROJECTILE_COUNT = 3;
 /** Side of each square patch, in cells (2x2), centred on the grid corner nearest the landing. */
 export const DISEASE_CLOUD_PATCH_CELLS = 2;
 /** Neighbouring patches touch edge to edge, so the three form one continuous band. */
 export const DISEASE_CLOUD_SPACING = CELL_SIZE * DISEASE_CLOUD_PATCH_CELLS;
 const DISEASE_CLOUD_SHAPE = tileShapes.rect(DISEASE_CLOUD_PATCH_CELLS, DISEASE_CLOUD_PATCH_CELLS);
-/** How far the line is turned away from the target, so the middle patch lands beside it, not on it. */
-export const DISEASE_CLOUD_ANGLE_RAD = (35 * Math.PI) / 180;
+/** Fan angle of the two outer shots either side of the aim. */
+export const DISEASE_CLOUD_ANGLE_RAD = (20 * Math.PI) / 180;
+/** The outer shots end this far past the target, so the V closes in behind it. */
+export const DISEASE_CLOUD_BEHIND_DISTANCE = CELL_SIZE * 2;
 /** Same lifetime as the Husk's walking trail: all miasma lasts `MIASMA_DURATION_SEC`. */
 export const DISEASE_CLOUD_DURATION_SEC = MIASMA_DURATION_SEC;
 export const DISEASE_CLOUD_TARGETING_RANGE = 280;
@@ -126,40 +122,13 @@ export function resolveDiseaseCloudImpactCells(point: Point): TileCoord[] {
     return cellsAroundPoint(diseaseCloudPatchAnchor(point), DISEASE_CLOUD_SHAPE);
 }
 
-function lineFor(origin: Point, aim: Point, side: LineSide): Point[] {
-    return resolveAngledLine(origin, aim, {
+/** Landing points for one cast: a V (target, plus one either side landing behind it). */
+export function resolveDiseaseCloudLandings(origin: Point, aim: Point): Point[] {
+    return resolveVSpread(origin, aim, {
         angleRad: DISEASE_CLOUD_ANGLE_RAD,
-        side,
-        count: DISEASE_CLOUD_PROJECTILE_COUNT,
-        spacing: DISEASE_CLOUD_SPACING,
+        behindDistance: DISEASE_CLOUD_BEHIND_DISTANCE,
         minDistance: MIN_LANDING_DISTANCE,
     });
-}
-
-type AirLayerLookup = { getAirEffectAt(col: number, row: number): { effectType: string } | null | undefined };
-
-/** Side with less miasma already on it; an even split uses `tieBreak`. */
-export function pickDiseaseCloudSide(
-    origin: Point,
-    aim: Point,
-    layers: AirLayerLookup | null | undefined,
-    tieBreak: () => LineSide,
-): LineSide {
-    const gassedCells = (side: LineSide): number =>
-        lineFor(origin, aim, side)
-            .flatMap(resolveDiseaseCloudImpactCells)
-            .filter(({ col, row }) => layers?.getAirEffectAt(col, row)?.effectType === MIASMA_EFFECT_TYPE).length;
-    return pickLeastCoveredSide(gassedCells, tieBreak);
-}
-
-/** Landing points for one cast: least-covered side, then the angled line on that side. */
-export function resolveDiseaseCloudLandings(
-    origin: Point,
-    aim: Point,
-    layers: AirLayerLookup | null | undefined,
-    tieBreak: () => LineSide,
-): Point[] {
-    return lineFor(origin, aim, pickDiseaseCloudSide(origin, aim, layers, tieBreak));
 }
 
 function uniqueCells(cells: readonly TileCoord[]): TileCoord[] {
@@ -190,10 +159,6 @@ function drawArc(gr: IAbilityPreviewGraphics, from: Point, to: Point, arcHeight:
     }
 }
 
-type PreviewEngine = ActivePreviewEngineContext & {
-    terrainLayers?: AirLayerLookup | null;
-};
-
 /** Fires the projectile line: one lob per landing point, each aimed through the inner launch. */
 class DiseaseCloudVolley implements CastBehaviour {
     readonly handlesOnProjectileHit = true as const;
@@ -203,10 +168,7 @@ class DiseaseCloudVolley implements CastBehaviour {
         const aim = resolveAim(ctx);
         if (!aim) return;
         const origin = { x: ctx.caster.x, y: ctx.caster.y };
-        // Take the side with less miasma already on it; an even split is decided by the engine RNG.
-        const landings = resolveDiseaseCloudLandings(origin, aim, ctx.engine.terrainLayers, () =>
-            (ctx.engine.generateRandomInteger(0, 1) === 0 ? -1 : 1),
-        );
+        const landings = resolveDiseaseCloudLandings(origin, aim);
 
         for (const position of landings) {
             const target: ResolvedTarget = { type: 'pixel', position };
@@ -258,8 +220,7 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Lob {${DISEASE_CLOUD_PROJECTILE_COUNT}} globs in a line beside the target, leaving gas for {${DISEASE_CLOUD_DURATION_SEC}s}. Enemies in the gas run at {${MIASMA_SLOW_TEMPO * 100}%} time for {${MIASMA_CLOUD_SLOW_SEC}s}`,
-            'Favours the side with less miasma, closing in on the target over repeated casts',
+            `Lob {${DISEASE_CLOUD_PROJECTILE_COUNT}} globs in a V: one at the target, one either side landing behind it, leaving gas for {${DISEASE_CLOUD_DURATION_SEC}s}. Enemies in the gas run at {${MIASMA_SLOW_TEMPO * 100}%} time for {${MIASMA_CLOUD_SLOW_SEC}s}`,
         ];
     },
 
@@ -279,7 +240,7 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
         caster: Unit,
         activeAbility: ActiveAbility,
         gameTime: number,
-        engine?: ActivePreviewEngineContext,
+        _engine?: ActivePreviewEngineContext,
     ): void {
         const elapsed = getCastElapsedAt(activeAbility, gameTime);
         if (elapsed >= DISEASE_CLOUD_WINDUP_SEC) return;
@@ -290,9 +251,7 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
         if (!aim) return;
 
         const origin = { x: caster.x, y: caster.y };
-        const layers = (engine as PreviewEngine | undefined)?.terrainLayers;
-        // Stable tie-break so the telegraph does not flicker while the cast charges.
-        const landings = resolveDiseaseCloudLandings(origin, aim, layers, () => -1);
+        const landings = resolveDiseaseCloudLandings(origin, aim);
         if (landings.length === 0) return;
 
         const fadeT = DISEASE_CLOUD_WINDUP_SEC > 0 ? elapsed / DISEASE_CLOUD_WINDUP_SEC : 1;

@@ -56,3 +56,35 @@ export function pickLeastCoveredSide(
     if (left === right) return tieBreak();
     return left < right ? -1 : 1;
 }
+
+export interface VSpreadOptions {
+    /** Fan angle of each outer shot away from the caster -> aim direction, in radians. */
+    angleRad: number;
+    /** How much further than the aim the outer shots end, in px (they land behind the target). */
+    behindDistance: number;
+    /** Landing points closer than this to the origin are dropped. */
+    minDistance?: number;
+}
+
+/**
+ * Multi-shot "V" spread: one landing point on the aim, plus one each on the left and right that fan out
+ * from the origin and end `behindDistance` past the aim, so the outer two bracket the target from behind.
+ * Ordered left (counter-clockwise), centre, right. Empty when aim and origin coincide.
+ */
+export function resolveVSpread(origin: Point, aim: Point, opts: VSpreadOptions): Point[] {
+    const dx = aim.x - origin.x;
+    const dy = aim.y - origin.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist === 0) return [];
+
+    const base = Math.atan2(dy, dx);
+    const minDistance = opts.minDistance ?? 0;
+    const shots: { angle: number; along: number }[] = [
+        { angle: base - opts.angleRad, along: dist + opts.behindDistance },
+        { angle: base, along: dist },
+        { angle: base + opts.angleRad, along: dist + opts.behindDistance },
+    ];
+    return shots
+        .filter((s) => s.along >= minDistance)
+        .map((s) => ({ x: origin.x + Math.cos(s.angle) * s.along, y: origin.y + Math.sin(s.angle) * s.along }));
+}

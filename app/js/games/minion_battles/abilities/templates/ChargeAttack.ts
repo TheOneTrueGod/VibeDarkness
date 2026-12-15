@@ -1,6 +1,6 @@
 import { AbilityBase } from '../AbilityBase';
 import type { AbilityRecoveryRule, AbilityAISettings, AbilityNinjutsuConfig } from '../Ability';
-import { AbilityPhase, type AbilityTimingInterval } from '../abilityTimings';
+import { AbilityPhase, withJuggernautBeforeCooldown, type AbilityTimingInterval } from '../abilityTimings';
 import type { AbilityStatic, ActivePreviewEngineContext, IAbilityPreviewGraphics, AttackBlockedInfo } from '../Ability';
 import type { UnitTag } from '../../game/units/unitTag';
 import type { AbilityEngineContext } from '../AbilityEngineContext';
@@ -72,6 +72,8 @@ export interface ChargeAttackConfig {
 	 * target, or a pixel aim with `trackUnitId`, which AI orders set). Default 0 (aim fixed at cast start).
 	 */
 	trackingFraction?: number;
+	/** Tag the whole windup `'juggernaut'` (hard-CC immune while winding up; see `isUnitInJuggernautWindow`). Default false. */
+	juggernautWindup?: boolean;
 	/** Grab the first enemy hit instead of damaging everything crossed (see `ChargeBehaviour.withGrab`). */
 	grab?: GrabDef;
 }
@@ -112,7 +114,7 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 		this.windupEnd = w;
 		this.prefireTime = w + l;
 		const trackEnd = w * Math.min(1, Math.max(0, config.trackingFraction ?? 0));
-		const windup: AbilityTimingInterval[] = trackEnd > 0
+		const baseWindup: AbilityTimingInterval[] = trackEnd > 0
 			? [
 				{
 					id: CHARGE_TRACKING_INTERVAL_ID,
@@ -125,6 +127,7 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 				...(trackEnd < w ? [{ id: 'windup', start: trackEnd, end: w, abilityPhase: AbilityPhase.Windup }] : []),
 			]
 			: [{ id: 'windup', start: 0, end: w, abilityPhase: AbilityPhase.Windup, doNotRefund: true }];
+		const windup = config.juggernautWindup ? withJuggernautBeforeCooldown(baseWindup) : baseWindup;
 		this.abilityTimings = [
 			...windup,
 			{
