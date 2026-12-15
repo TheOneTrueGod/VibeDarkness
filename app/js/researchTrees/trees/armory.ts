@@ -1,4 +1,3 @@
-import { statPillToken } from '../../characterStats';
 import { MISSION_REWARD_REQUIREMENT, PassiveStatKey, type ResearchTreeDef } from '../types';
 import { CORE_ITEM_IDS } from '../../games/minion_battles/character_defs/items';
 import { RESEARCH_TREE_ICON_ARMORY } from '../researchTreeChrome';
@@ -60,8 +59,7 @@ export const armoryTree: ResearchTreeDef = {
         {
             id: ARMORY_NODE_CORE,
             title: 'Armory Core',
-            description:
-                `You learn to use energy to shape weapons out of the ground. Start each mission with {${CHARGE_MISSION_START}} Charge. ${statPillToken('health', `+${ARMORY_CORE_MAX_HEALTH_ADD}`)}`,
+            description: 'You learn to use energy to shape weapons out of the ground.',
             flavorText: 'You hold out your hand, and whatever weapon you need forms in it.',
             order: 5,
             tier: 10,

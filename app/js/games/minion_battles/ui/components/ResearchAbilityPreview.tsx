@@ -11,7 +11,7 @@ import { getAbility } from '../../abilities/AbilityRegistry';
 import ResourcePill, { RESOURCE_PILL_SIZE_SMALL } from '../../../../components/ResourcePill';
 import StatPill from '../../../../components/StatPill';
 import { AbilitySlotPreview } from './AbilitySlotPreview';
-import { ResourceIcon } from './resources/ResourceIcon';
+import { BattleResourcePill } from './resources/BattleResourcePill';
 import { getAbilityTooltipLines } from '../../abilities/abilityTooltipLines';
 import { parseTooltipLine } from '../../abilities/tooltipLineSegments';
 import {
@@ -37,8 +37,6 @@ import {
 
 const COLUMN_LABEL = 'text-[9px] uppercase tracking-wider text-zinc-500 px-0.5';
 const PREVIEW_BOX = 'rounded-lg border border-white bg-black px-2 py-1.5';
-const REMOVED_VALUE = 'text-rose-400 no-underline';
-const ADDED_VALUE = 'text-emerald-400 font-semibold no-underline';
 
 export interface ResearchAbilityPreviewProps {
     treeId: string;
@@ -51,46 +49,50 @@ export interface ResearchAbilityPreviewProps {
     divided?: boolean;
 }
 
+type PillStat = Exclude<ResearchPreviewStat, { kind: 'text' }>;
+
+/** One stat value as its icon pill: character stat, campaign resource or battle resource. */
+function StatValuePill({ row, value }: { row: PillStat; value: string }) {
+    if (row.kind === 'stat') return <StatPill stat={row.stat} amount={value} />;
+    if (row.kind === 'campaign') {
+        return (
+            <ResourcePill
+                resource={row.resource}
+                count={Number(value)}
+                size={RESOURCE_PILL_SIZE_SMALL}
+                appearance={row.resource === 'hunger' ? 'hunger' : 'default'}
+            />
+        );
+    }
+    return <BattleResourcePill resourceId={row.resourceId} amount={value} />;
+}
+
+/** Every stat row with a value reads the same: "Label: [pill]", or "Label: [old] → [new]" with `before`. */
+function StatPillRow({ row, before, value }: { row: PillStat; before?: string; value: string }) {
+    return (
+        <div className="flex items-center gap-1.5">
+            <span className="text-[11px] text-gray-200">{row.label}:</span>
+            {before !== undefined && before !== value && (
+                <>
+                    <StatValuePill row={row} value={before} />
+                    <DiffArrow />
+                </>
+            )}
+            <StatValuePill row={row} value={value} />
+        </div>
+    );
+}
+
 function StatValue({ row, side }: { row: ResearchPreviewStat; side: 'before' | 'after' }) {
     const value = side === 'before' ? row.before : row.after;
     if (row.kind === 'text') {
         return <p className="text-[11px] leading-snug text-gray-200">{value}</p>;
     }
-    if (row.kind === 'stat') {
-        const detail = side === 'before' ? row.detailBefore : row.detailAfter;
-        if (detail !== undefined) {
-            return (
-                <div className="flex flex-col items-start gap-1" title={row.label}>
-                    <StatPill stat={row.stat} amount={value} />
-                    <span className="text-[11px] leading-snug text-gray-200">{detail}</span>
-                </div>
-            );
-        }
-        return (
-            <div className="flex items-center gap-1.5" title={row.label}>
-                <StatPill stat={row.stat} amount={value} />
-                <span className="text-[11px] text-gray-200">{row.label}</span>
-            </div>
-        );
-    }
-    if (row.kind === 'campaign') {
-        return (
-            <div className="flex flex-col gap-0.5" title={row.label}>
-                <span className="text-[10px] text-gray-400">{row.label}</span>
-                <ResourcePill
-                    resource={row.resource}
-                    count={Number(value)}
-                    size={RESOURCE_PILL_SIZE_SMALL}
-                    appearance={row.resource === 'hunger' ? 'hunger' : 'default'}
-                />
-            </div>
-        );
-    }
+    const detail = row.kind === 'stat' ? (side === 'before' ? row.detailBefore : row.detailAfter) : undefined;
     return (
-        <div className="flex items-center gap-1.5" title={row.label}>
-            <ResourceIcon resourceId={row.resourceId} size={16} />
-            <span className="text-[10px] text-gray-400">{row.label}</span>
-            <span className="text-[12px] font-semibold tabular-nums text-white">{value}</span>
+        <div className="flex flex-col items-start gap-1">
+            <StatPillRow row={row} value={value} />
+            {detail !== undefined && <span className="text-[11px] leading-snug text-gray-200">{detail}</span>}
         </div>
     );
 }
@@ -238,75 +240,25 @@ function UpgradeInline(props: UpgradeProps) {
     );
 }
 
-/** The old value in red, an arrow, then the new one in green: "50 → 70". Equal values show once, unmarked. */
-function ValueDiff({ before, after }: { before: string; after: string }) {
-    if (before === after) return <span className="text-white">{after}</span>;
-    return (
-        <span>
-            {before !== '' && <del className={REMOVED_VALUE}>{before}</del>}
-            {before !== '' && <DiffArrow />}
-            <ins className={ADDED_VALUE}>{after}</ins>
-        </span>
-    );
-}
-
 function StatInlineRow({ row }: { row: ResearchPreviewStat }) {
     if (row.kind === 'text') {
         return <InlineDiffText lines={diffInlineText(row.before, row.after)} className="text-[11px] leading-snug" />;
     }
-    if (row.kind === 'stat') {
-        const changed = row.before !== row.after;
-        const hasDetail = row.detailBefore !== undefined || row.detailAfter !== undefined;
-        return (
-            <div className="flex flex-col items-start gap-1" title={row.label}>
-                <div className="flex items-center gap-1.5">
-                    {changed && <span className={`${REMOVED_VALUE} text-[12px] tabular-nums`}>{row.before}</span>}
-                    {changed && <DiffArrow />}
-                    <StatPill stat={row.stat} amount={row.after} />
-                    {!hasDetail && <span className="text-[11px] text-gray-200">{row.label}</span>}
-                </div>
-                {hasDetail && (
-                    <InlineDiffText
-                        lines={diffInlineText(row.detailBefore ?? '', row.detailAfter ?? '')}
-                        className="text-[11px] leading-snug"
-                    />
-                )}
-            </div>
-        );
-    }
-    if (row.kind === 'campaign') {
-        return (
-            <div className="flex flex-col gap-0.5" title={row.label}>
-                <span className="text-[10px] text-gray-400">{row.label}</span>
-                <div className="flex items-center gap-1.5">
-                    {row.before !== row.after && (
-                        <>
-                            <span className={`${REMOVED_VALUE} text-[12px] tabular-nums`}>{row.before}</span>
-                            <DiffArrow />
-                        </>
-                    )}
-                    <ResourcePill
-                        resource={row.resource}
-                        count={Number(row.after)}
-                        size={RESOURCE_PILL_SIZE_SMALL}
-                        appearance={row.resource === 'hunger' ? 'hunger' : 'default'}
-                    />
-                </div>
-            </div>
-        );
-    }
+    const hasDetail = row.kind === 'stat' && (row.detailBefore !== undefined || row.detailAfter !== undefined);
     return (
-        <div className="flex items-center gap-1.5" title={row.label}>
-            <ResourceIcon resourceId={row.resourceId} size={16} />
-            <span className="text-[10px] text-gray-400">{row.label}</span>
-            <span className="text-[12px] tabular-nums">
-                <ValueDiff before={row.before} after={row.after} />
-            </span>
+        <div className="flex flex-col items-start gap-1">
+            <StatPillRow row={row} before={row.before} value={row.after} />
+            {row.kind === 'stat' && hasDetail && (
+                <InlineDiffText
+                    lines={diffInlineText(row.detailBefore ?? '', row.detailAfter ?? '')}
+                    className="text-[11px] leading-snug"
+                />
+            )}
         </div>
     );
 }
 
-/** Inline style: one box, each stat once, with its old value in red, an arrow, then the new one. */
+/** Inline style: one box, each stat once, with its old value, an arrow, then the new one. */
 function StatInline({ rows }: { rows: ResearchPreviewStat[] }) {
     return (
         <div data-classname="ResearchStatInline" className={`flex min-w-[148px] max-w-[300px] flex-col gap-1.5 ${PREVIEW_BOX}`}>

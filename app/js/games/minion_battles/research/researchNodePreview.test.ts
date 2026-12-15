@@ -54,6 +54,14 @@ import { weaponsTree } from '../../../researchTrees/trees/weapons';
 import { MOVEMENT_BASE_MAX } from '../resources/Movement';
 import { ATTACK_DAMAGE_MULT_PER_POINT } from '../../../researchTrees/types';
 import { buildResearchNodePreview, type ResearchNodePreview } from './researchNodePreview';
+import { armoryTree, ARMORY_NODE_CORE, ARMORY_TREE_ID } from '../../../researchTrees/trees/armory';
+import '../abilities/AbilityRegistry';
+import {
+    CHARGE_MACE_ABILITY_ID,
+    IMPROVISED_SWORD_ABILITY_ID,
+    THROW_SWORD_ABILITY_ID,
+    WHIRL_ABILITY_ID,
+} from '../card_defs/10_armory_core/armoryConstants';
 
 function nodeById(tree: ResearchTreeDef, id: string): ResearchNodeDef {
     const node = tree.nodes.find((entry) => entry.id === id);
@@ -285,5 +293,19 @@ describe('buildResearchNodePreview', () => {
             before: String(MOVEMENT_BASE_MAX),
             after: String(MOVEMENT_BASE_MAX - LIGHT_CORE_MOVEMENT_PENALTY),
         });
+    });
+});
+
+describe('Armory Core preview', () => {
+    it('unlocks the attacks of the weapons that start reloaded, not their reload cards', () => {
+        const node = armoryTree.nodes.find((entry) => entry.id === ARMORY_NODE_CORE)!;
+        const preview = buildResearchNodePreview({ treeId: ARMORY_TREE_ID, node });
+        expect(preview.unlocks).toEqual([
+            IMPROVISED_SWORD_ABILITY_ID,
+            THROW_SWORD_ABILITY_ID,
+            CHARGE_MACE_ABILITY_ID,
+            WHIRL_ABILITY_ID,
+        ]);
+        expect(preview.upgrades).toEqual([]);
     });
 });

@@ -38,6 +38,7 @@ import { resolveCharacterLoadout } from '../character_defs/characterLoadout';
 import { getCharacterMaxHunger } from '../character_defs/characterHunger';
 import { expandAbilityIdsForResearchModifiers } from '../abilities/abilityModifierHelpers';
 import { getAbilityTagsForId } from '../abilities/Ability';
+import { getConjuredWeaponDefByConjureAbility } from '../game/conjuredWeapons/registry';
 import { getDefaultHp, getUnitSensesDef, PLAYER_CHARACTER_ID } from '../game/units/unit_defs/unitDef';
 import { mergeSenseGrants, type SenseProfile } from '../game/visibility/senses';
 import { getPetDef } from '../game/units/pet_defs/petDef';
@@ -266,7 +267,16 @@ function collectAbilityChanges(
             pushUpgrade(upgrades, from, to);
         }
     }
-    return { unlocks, upgrades };
+    return { unlocks: unlocks.flatMap(playableAbilityIds), upgrades };
+}
+
+/**
+ * The abilities a granted card actually gives. A conjure card whose weapon starts reloaded is held
+ * from the first tick, so it reads as the weapon's two attacks rather than the reload.
+ */
+function playableAbilityIds(abilityId: string): string[] {
+    const weapon = getConjuredWeaponDefByConjureAbility(abilityId);
+    return weapon?.startsReloaded ? [weapon.heldAbilityId, weapon.releaseAbilityId] : [abilityId];
 }
 
 function loadoutAbilitiesForSpec(modifier: AbilityResearchModifier, abilityIds: readonly string[]): string[] {
