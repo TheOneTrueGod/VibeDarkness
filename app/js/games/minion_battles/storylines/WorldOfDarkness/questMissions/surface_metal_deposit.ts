@@ -12,6 +12,8 @@ import { TerrainGrid, CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { TerrainType } from '../../../terrain/TerrainType';
 import { EARTH_TREE_ID, EARTH_NODE_EARTH_CORE } from '../../../../../researchTrees/trees/earth';
 import {
+    EXTRACT_METAL_TEMPORARY_ATTACK_OTHERS,
+    EXTRACT_METAL_TEMPORARY_ATTACK_SELF,
     LOCATION_PLAINS_TAG,
     PLAINS_STORY_CHALLENGE_RATING,
     REQUIRES_EARTH_CORE_LABEL,
@@ -20,6 +22,7 @@ import {
     SURFACE_METAL_EXTRACT_OTHERS_METAL,
     SURFACE_METAL_EXTRACT_SELF_METAL,
 } from './questMissionConstants';
+import { PassiveStatKey } from '../../../../../researchTrees/types';
 import { buildSearchForLooseMetalsOption } from './searchForLooseMetalsOption';
 import { buildRestOption } from './restOption';
 import {
@@ -59,6 +62,10 @@ function buildChoiceOptions(playerResearchTrees: Record<string, string[]> | unde
                 type: 'grant_resources',
                 metal: SURFACE_METAL_EXTRACT_SELF_METAL,
                 alsoGrantToOthers: { metal: SURFACE_METAL_EXTRACT_OTHERS_METAL },
+            },
+            temporaryBuff: {
+                self: { [PassiveStatKey.Attack]: { add: EXTRACT_METAL_TEMPORARY_ATTACK_SELF } },
+                others: { [PassiveStatKey.Attack]: { add: EXTRACT_METAL_TEMPORARY_ATTACK_OTHERS } },
             },
         },
         buildRestOption(),

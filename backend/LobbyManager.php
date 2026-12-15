@@ -1379,6 +1379,7 @@ class LobbyManager
         $hungerDeltaByPlayer = [];
         $hungerStartFractionByPlayer = [];
         $knowledgeKeysByPlayer = [];
+        $temporaryBuffsByPlayer = [];
         $accountService = null;
         foreach ($selections as $playerId => $characterId) {
             $playerId = is_int($playerId) ? (string) $playerId : $playerId;
@@ -1404,6 +1405,12 @@ class LobbyManager
                         $run['questCharacter']['equipment'],
                         static fn ($id): bool => is_string($id) && $id !== ''
                     ));
+                }
+
+                // Quest Rewards: stat buffs held by this lobby's quest run.
+                $buffs = is_array($run) ? ($run['questCharacter']['temporaryBuffs'] ?? null) : null;
+                if (is_array($buffs) && $buffs !== []) {
+                    $temporaryBuffsByPlayer[$playerId] = array_values($buffs);
                 }
 
                 // Research never grants equipment (core swaps are applied client-side in the loadout resolver).
@@ -1464,6 +1471,11 @@ class LobbyManager
         }
         if ($hungerStartFractionByPlayer !== []) {
             $state['playerHungerStartFractionByPlayer'] = $hungerStartFractionByPlayer;
+        }
+        // Derived from the run on every read, so a finished quest's buffs never linger.
+        unset($state['playerTemporaryBuffsByPlayer']);
+        if ($temporaryBuffsByPlayer !== []) {
+            $state['playerTemporaryBuffsByPlayer'] = $temporaryBuffsByPlayer;
         }
         if ($knowledgeKeysByPlayer !== []) {
             $state['playerKnowledgeKeysByPlayer'] = $knowledgeKeysByPlayer;

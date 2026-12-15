@@ -61,9 +61,11 @@ import { getDefaultHp, PLAYER_CHARACTER_ID, resolveEnemySpawnStats } from '../ga
 import {
     applyPassiveBonusToBase,
     computePassiveBonuses,
+    computePassiveBonusesFromMaps,
     DEFAULT_PASSIVE_MULT,
     getOutgoingDamageMultiplier,
 } from '../../../researchTrees/passiveBonuses';
+import type { TemporaryBuff } from './temporaryBuffs';
 import { compileStatBags, mergePassiveBonuses } from '../../../darknessStrength/compile';
 import { computeItemPassiveBonuses } from '../character_defs/items/itemPassiveBonuses';
 import {
@@ -212,6 +214,8 @@ export interface InitializeGameStateParams {
     equippedItemsByPlayer?: Record<string, string[]>;
     /** Player research trees (playerId -> treeId -> researched node ids). Used for max health etc. */
     playerResearchTreesByPlayer?: Record<string, Record<string, string[]>>;
+    /** Quest-run stat buffs by player id (`temporaryBuffs.ts`). */
+    playerTemporaryBuffsByPlayer?: Record<string, TemporaryBuff[]>;
     /** Multi-level research counts (playerId -> treeId -> nodeId -> level). */
     playerResearchNodeLevelsByPlayer?: Record<string, Record<string, Record<string, number>>>;
     /**
@@ -507,8 +511,14 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
             }).player;
             // Equipped items' passives (e.g. Earth Core's +1 movement) stack with research.
             const itemPassives = computeItemPassiveBonuses(equippedIds);
+            const buffPassives = computePassiveBonusesFromMaps(
+                (params.playerTemporaryBuffsByPlayer?.[pu.playerId] ?? []).map((buff) => buff.passiveBonus),
+            );
             const passiveBonuses =
-                mergePassiveBonuses(mergePassiveBonuses(researchPassives, itemPassives), dsPlayerBag)
+                mergePassiveBonuses(
+                    mergePassiveBonuses(mergePassiveBonuses(researchPassives, itemPassives), buffPassives),
+                    dsPlayerBag,
+                )
                 ?? researchPassives;
             const baseHp = getDefaultHp(PLAYER_CHARACTER_ID);
             const maxHp = applyPassiveBonusToBase(baseHp, passiveBonuses.maxHealth);

@@ -25,6 +25,7 @@ import { arrangeStoryChoiceGridSlots, isStoryChoiceSkipOption } from './storyCho
 import { createStoryChoiceSkipOption } from '../../../storylines/storyChoiceOptions';
 import { ITEM_ICON_URLS } from '../../../character_defs/items';
 import StoryChoiceDescriptionRow from './StoryChoiceDescriptionRow';
+import TemporaryRewardTooltip from './TemporaryRewardTooltip';
 import ResearchTreeIcon from '../../../../../components/ResearchTreeIcon';
 
 /** Badge on reward options flagged {@link StoryChoiceOptionRow.forYou}. */
@@ -186,7 +187,7 @@ export default function PostMissionChoicePanel({
                                     )
                                 }
                                 className={buttonClass}
-                                title={isResearchReward ? undefined : opt.loreDescription}
+                                title={isResearchReward || opt.temporaryBuff ? undefined : opt.loreDescription}
                             >
                                 <div className="flex w-full min-w-0 shrink-0 items-center justify-center gap-1">
                                     {!isSkip && researchTree ? (
@@ -239,6 +240,7 @@ export default function PostMissionChoicePanel({
                                         optionId={opt.id}
                                         description={opt.loreDescription}
                                         action={isSkip ? undefined : opt.action}
+                                        temporaryBuff={opt.temporaryBuff}
                                     />
                                 )}
                             </button>
@@ -259,7 +261,13 @@ export default function PostMissionChoicePanel({
                                 onMouseEnter={() => setHoveredOptionId(opt.id)}
                                 onMouseLeave={() => setHoveredOptionId((id) => (id === opt.id ? null : id))}
                             >
-                                {button}
+                                {opt.temporaryBuff ? (
+                                    <TemporaryRewardTooltip grant={opt.temporaryBuff} description={opt.loreDescription}>
+                                        {button}
+                                    </TemporaryRewardTooltip>
+                                ) : (
+                                    button
+                                )}
                             </div>
                         );
                     })}

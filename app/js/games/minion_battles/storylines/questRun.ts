@@ -19,6 +19,7 @@ import type {
     QuestResultPlacement,
     QuestRunState,
 } from './questTypes';
+import type { TemporaryBuff } from './temporaryBuffs';
 import { QUEST_PREP_ABILITY_SLOT_COUNT } from './questPrepLoadout';
 
 /** Minimal Campaign Character shape needed to clone a Quest Character. */
@@ -254,6 +255,18 @@ export function queueCampaignReward(
         questCharacter: {
             ...run.questCharacter,
             campaignRewards: [...existing, reward],
+        },
+    };
+}
+
+/** Add Quest Reward buffs to the Quest Character; they stack and last as long as the run. */
+export function grantTemporaryBuffs(run: QuestRunState, buffs: readonly TemporaryBuff[]): QuestRunState {
+    assertActiveRun(run, 'grant temporary buffs');
+    return {
+        ...run,
+        questCharacter: {
+            ...run.questCharacter,
+            temporaryBuffs: [...(run.questCharacter.temporaryBuffs ?? []), ...buffs],
         },
     };
 }

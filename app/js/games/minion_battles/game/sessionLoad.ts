@@ -18,6 +18,7 @@ import type { LoadFromSnapshotOpts } from './battlenet';
 import { resolveActiveDarknessStrengths } from '../../../darknessStrength/resolve';
 import type { PassiveBonuses } from '../../../researchTrees/types';
 import type { BattleSession, BattleSessionLoadArgs } from './BattleSession';
+import type { TemporaryBuff } from '../storylines/temporaryBuffs';
 import { finalizeEngine } from './sessionEngineBinding';
 import { resolvePlayerKnowledgeKeysByPlayer } from './reactions/playerKnowledge';
 import { applySnapshotPortraitOverrides, buildMissionEngineFromSnapshot } from './missionEngineFromSnapshot';
@@ -111,6 +112,9 @@ export async function loadSession(
     const playerHungerStartFractionByPlayer =
         (snapshotRecord?.playerHungerStartFractionByPlayer as Record<string, number> | undefined) ?? {};
 
+    const playerTemporaryBuffsByPlayer =
+        snapshotRecord?.playerTemporaryBuffsByPlayer as Record<string, TemporaryBuff[]> | undefined;
+
     const engine = new GameEngine();
     engine.prepareForNewGame({
         localPlayerId: playerId,
@@ -158,6 +162,7 @@ export async function loadSession(
         missionPrepLoadoutsByPlayer,
         playerHungerDeltaByPlayer,
         playerHungerStartFractionByPlayer,
+        playerTemporaryBuffsByPlayer,
         terrainSegmentPOIs,
         terrainSegmentZones,
     });

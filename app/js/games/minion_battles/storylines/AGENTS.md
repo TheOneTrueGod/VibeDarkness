@@ -17,3 +17,7 @@ silent runtime failures with no error message.
 
 Layout-composer fields (`mapLayout`, `spawnSegmentId`, `composeMap`, `getFetchSegmentIds`) follow
 the same rule. Verify with `npx tsc --noEmit` after making the change.
+
+## Temporary buffs (Quest Rewards)
+
+A story choice grants a stat buff for the rest of the quest with `temporaryBuff: { self?, others? }` on its option row (any passive stat, any `action`). See `temporaryBuffs.ts`. The buff is stored on the quest run, stamped into the lobby by `backend/LobbyManager.php`, and applied at player spawn in `BaseMissionDef`. Outside a quest it is dropped.

@@ -78,6 +78,12 @@ export const CASTLE_ICE_HOUSE_PACK_VIGOR = 2;
 /** Forage the Garden quest completion Campaign Rewards. */
 export const FORAGE_THE_GARDEN_COMPLETION_VIGOR = 3;
 
+/** Temporary buffs (until the end of the quest) from location-card choices. */
+export const EAT_BERRIES_TEMPORARY_MAX_HEALTH = 10;
+export const LOOSE_METALS_TEMPORARY_ATTACK = 1;
+export const EXTRACT_METAL_TEMPORARY_ATTACK_SELF = 2;
+export const EXTRACT_METAL_TEMPORARY_ATTACK_OTHERS = 1;
+
 /** Location card ids for quest rewards. */
 export const FOUND_BERRIES_LOCATION_CARD_ID = 1;
 export const SURFACE_METAL_DEPOSIT_LOCATION_CARD_ID = 2;

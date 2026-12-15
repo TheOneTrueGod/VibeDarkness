@@ -73,6 +73,8 @@ export interface MinionBattlesGameStatePayload {
     playerEquipmentByPlayer?: Record<string, string[]>;
     /** Net signed campaign Hunger change per player (from the selected character; normally <= 0). */
     playerHungerDeltaByPlayer?: Record<string, number>;
+    /** Quest-run stat buffs by player id, stamped by the server. */
+    playerTemporaryBuffsByPlayer?: Record<string, import('../storylines/temporaryBuffs').TemporaryBuff[]>;
     /** Fraction of max Hunger each player's character started with (absent = full). */
     playerHungerStartFractionByPlayer?: Record<string, number>;
     groupVoteVotes?: Record<string, Record<string, string>>;

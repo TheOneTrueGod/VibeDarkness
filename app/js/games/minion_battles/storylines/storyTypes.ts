@@ -6,6 +6,7 @@
 import type { MissionBonusResourceDelta } from '../../../campaignResources';
 import type { ResearchTag } from '../../../researchTrees/types';
 import type { EquipmentSlotType } from '../character_defs/items/types';
+import type { TemporaryBuffGrant } from './temporaryBuffs';
 
 /** Which side the speaker's portrait appears on. */
 export type PortraitSide = 'left' | 'right';
@@ -128,6 +129,8 @@ export interface StoryChoiceOptionRow {
     /** Short flavor line under the heading. */
     loreDescription?: string;
     action: StoryChoiceAction;
+    /** Stat buffs granted alongside `action` that last until the end of the quest (`temporaryBuffs.ts`). */
+    temporaryBuff?: TemporaryBuffGrant;
     disabledLabel?: string;
     /**
      * When true, this option is tailored for the viewing player — sort to the top and

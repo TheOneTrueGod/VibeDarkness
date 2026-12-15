@@ -10,6 +10,7 @@
 
 import type { CampaignResourceKey } from '../../../types';
 import type { LocationCardModification } from './locationCards';
+import type { TemporaryBuff } from './temporaryBuffs';
 
 /** Campaign map gate: N required quest clears matching filters. */
 export type QuestSlotBank = {
@@ -109,6 +110,8 @@ export type QuestCharacter = {
     selectedAbilityIds: string[];
     /** Campaign Rewards queued during the run; applied only on quest clear. */
     campaignRewards?: CampaignReward[];
+    /** Quest Rewards: stat buffs that apply to every later battle of this run. */
+    temporaryBuffs?: TemporaryBuff[];
 };
 
 export type CampaignReward = {

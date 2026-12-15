@@ -116,6 +116,7 @@ export {
     advanceQuestRunOnMissionVictory,
     stayQuestRunOnMissionDefeat,
     queueCampaignReward,
+    grantTemporaryBuffs,
     completeQuestRun,
     buildCampaignRewardsPayload,
     cloneQuestCharacterFromCampaign,

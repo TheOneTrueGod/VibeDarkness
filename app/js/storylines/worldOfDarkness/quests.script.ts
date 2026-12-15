@@ -9,13 +9,16 @@
  */
 
 import type { MissionScript, StoryChoiceCopy } from '../missionScript';
+import { PassiveStatKey } from '../../researchTrees/types';
 import { STORY_BACKGROUNDS } from '../../games/minion_battles/assets/story';
 import type { DialoguePhrase, PostMissionStoryDef } from '../../games/minion_battles/storylines/storyTypes';
 import {
     CASTLE_ICE_HOUSE_EAT_HUNGER_RECOVERY,
     CASTLE_ICE_HOUSE_HUNGER_RECOVERY,
     CASTLE_ICE_HOUSE_PACK_VIGOR,
+    EAT_BERRIES_TEMPORARY_MAX_HEALTH,
     FOUND_BERRIES_EAT_HUNGER_RECOVERY,
+    LOOSE_METALS_TEMPORARY_ATTACK,
     FOUND_BERRIES_KEEP_VIGOR,
     REQUIRES_EARTH_CORE_LABEL,
     SEARCH_FOR_LOOSE_METALS_OPTION_ID,
@@ -79,6 +82,7 @@ const FOUND_BERRIES_POST: PostMissionStoryDef = {
                     loreTitle: FOUND_BERRIES_EAT_LABEL,
                     loreDescription: 'Sate your hunger.',
                     action: { type: 'recover_hunger', amount: FOUND_BERRIES_EAT_HUNGER_RECOVERY },
+                    temporaryBuff: { self: { [PassiveStatKey.MaxHealth]: { add: EAT_BERRIES_TEMPORARY_MAX_HEALTH } } },
                 },
                 {
                     id: FOUND_BERRIES_OPTION_KEEP,
@@ -93,6 +97,7 @@ const FOUND_BERRIES_POST: PostMissionStoryDef = {
                     loreTitle: searchForLooseMetalsText.label,
                     loreDescription: searchForLooseMetalsText.loreDescription,
                     action: { type: 'grant_resources', metal: SURFACE_METAL_HARVEST_METAL },
+                    temporaryBuff: { self: { [PassiveStatKey.Attack]: { add: LOOSE_METALS_TEMPORARY_ATTACK } } },
                 },
             ],
         },

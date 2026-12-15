@@ -81,11 +81,12 @@ export function handlePostMissionComplete(ctx: VictoryFlowContext, rewards: Miss
                 -hungerLoss,
             );
             // Quest advance first, so its outcome goes into the victory record.
-            const quest = await prepareQuestVictoryContinue(
-                deferResourcesToQuest && victoryResourceDelta
+            const quest = await prepareQuestVictoryContinue({
+                ...(deferResourcesToQuest && victoryResourceDelta
                     ? { queueResourceDelta: victoryResourceDelta }
-                    : undefined,
-            );
+                    : {}),
+                ...(skipRewards ? {} : { temporaryBuffs: rewards.temporaryBuffs }),
+            });
             const { extras: savedExtras, record } = await persistCharacterMissionResult(
                 missionId,
                 'victory',

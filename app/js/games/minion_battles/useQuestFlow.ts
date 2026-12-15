@@ -16,6 +16,7 @@ import {
     coalesceActiveQuestRunsFromWire,
     findRunById,
     queueCampaignReward,
+    grantTemporaryBuffs,
     placeQuestResultOnMap,
     planQuestVictoryContinue,
     questRunMatchesLobby,
@@ -48,6 +49,7 @@ import {
 import { fromCampaignCharacterData } from './character_defs/CampaignCharacter';
 import { buildReplayedMissionResearchUpdate } from './storylines/replayedMissionResearch';
 import type { QuestResult } from './storylines/questTypes';
+import type { TemporaryBuff } from './storylines/temporaryBuffs';
 import type { RecordMissionResultFn } from './phaseHandlers/types';
 
 export interface UseQuestFlowArgs {
@@ -201,11 +203,16 @@ export function useQuestFlow({
      * Returns the quest outcome for the victory record, or null when not in a matching quest lobby.
      * On quest finale: surfaces Campaign Rewards in the UI and applies grants once.
      *
+     * Temporary buffs are added to the Quest Character in that same write.
+     *
      * Optional story resource deltas are queued on the Quest Character in the same read/write
      * as the slot advance so a parallel missionResults PATCH cannot stomp `currentSlotIndex`.
      */
     const prepareQuestVictoryContinue = useCallback(async (
-        options?: { queueResourceDelta?: Partial<Record<CampaignResourceKey, number>> },
+        options?: {
+            queueResourceDelta?: Partial<Record<CampaignResourceKey, number>>;
+            temporaryBuffs?: readonly TemporaryBuff[];
+        },
     ): Promise<StoredQuestVictory | null> => {
         const sel = (effectiveSelections as Record<string, string>)?.[playerId];
         if (!sel || sel === SPECTATOR_ID || isControlEnemy(sel)) return null;
@@ -230,6 +237,9 @@ export function useQuestFlow({
                     source: 'story',
                     resourceDelta: queueDelta,
                 });
+            }
+            if (options?.temporaryBuffs?.length) {
+                run = grantTemporaryBuffs(run!, options.temporaryBuffs);
             }
             const questDef = getQuestDef(run!.questDefId);
             if (!questDef) return null;

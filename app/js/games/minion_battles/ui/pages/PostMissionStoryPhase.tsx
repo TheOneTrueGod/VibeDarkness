@@ -64,6 +64,13 @@ import {
     sumAlsoGrantToOthersFromParty,
 } from '../../storylines/partyStoryGrants';
 import { prepLoadoutPrimaryIdsForStoryChoice } from '../../storylines/questPrepLoadout';
+import {
+    choiceOptionsBuffOthers,
+    temporaryBuffSourceId,
+    temporaryBuffsFromParty,
+    type TemporaryBuff,
+    type TemporaryBuffGrant,
+} from '../../storylines/temporaryBuffs';
 
 function isDialogue(phrase: PostMissionPhrase | undefined): phrase is DialoguePhrase {
     return !!phrase && phrase.type === 'dialogue';
@@ -103,6 +110,8 @@ export interface MissionRewards {
     healWounds?: number;
     /** Ordered signed Hunger changes (recovery > 0), in story order. */
     hungerChanges?: number[];
+    /** Stat buffs for the rest of the quest (dropped outside a quest). */
+    temporaryBuffs?: TemporaryBuff[];
 }
 
 interface ResolvedChoiceResearchReward {
@@ -119,11 +128,13 @@ interface ResolvedChoiceOption {
     disabled: boolean;
 }
 
+type SelectableChoiceOption = { action?: StoryChoiceAction; itemId?: string; temporaryBuff?: TemporaryBuffGrant };
+
 /** A choice option the player has clicked but not yet confirmed with Next. */
 interface SelectedStoryChoice {
     choiceId: string;
     optionId: string;
-    option?: { action?: StoryChoiceAction; itemId?: string };
+    option?: SelectableChoiceOption;
     resolvedOption?: ResolvedChoiceOption;
 }
 
@@ -219,6 +230,7 @@ export default function PostMissionStoryPhase({
     const firstEquipItemRef = useRef<string | undefined>(undefined);
     const accumulatedResourceDeltaRef = useRef<MissionBonusResourceDelta>({});
     const accumulatedHealWoundsRef = useRef<number>(0);
+    const accumulatedTemporaryBuffsRef = useRef<TemporaryBuff[]>([]);
     /** Signed Hunger changes in the order their phrases were reached. */
     const accumulatedHungerChangesRef = useRef<number[]>([]);
     /** Phrase indices whose Hunger change was already recorded (guards effect re-runs). */
@@ -237,6 +249,7 @@ export default function PostMissionStoryPhase({
         firstEquipItemRef.current = undefined;
         accumulatedResourceDeltaRef.current = {};
         accumulatedHealWoundsRef.current = 0;
+        accumulatedTemporaryBuffsRef.current = [];
         accumulatedHungerChangesRef.current = [];
         appliedHungerPhraseIndicesRef.current = new Set();
         setNav(INITIAL_STORY_NAV);
@@ -374,11 +387,12 @@ export default function PostMissionStoryPhase({
     const completeIfNeeded = useCallback(() => {
         if (hasCompletedRef.current) return;
         hasCompletedRef.current = true;
-        onComplete(
-            accumulatedHungerChangesRef.current.length > 0
-                ? { hungerChanges: [...accumulatedHungerChangesRef.current] }
-                : {},
-        );
+        onComplete({
+            ...(accumulatedHungerChangesRef.current.length > 0
+                && { hungerChanges: [...accumulatedHungerChangesRef.current] }),
+            ...(accumulatedTemporaryBuffsRef.current.length > 0
+                && { temporaryBuffs: [...accumulatedTemporaryBuffsRef.current] }),
+        });
     }, [onComplete]);
 
     const advancePhrase = useCallback(() => {
@@ -467,6 +481,12 @@ export default function PostMissionStoryPhase({
                 );
             }
 
+            if (!amSpectator && !amNpcController) {
+                accumulatedTemporaryBuffsRef.current.push(
+                    ...temporaryBuffsFromParty(playerId, choiceId, optionsForParty, eligible, playerStoryChoices),
+                );
+            }
+
             const morePhrasesRemain = phraseIndex < phrases.length - 1;
             if (morePhrasesRemain) {
                 setWaitingForPartyChoiceId(null);
@@ -511,6 +531,9 @@ export default function PostMissionStoryPhase({
                 ...(accumulatedHungerChangesRef.current.length > 0 && {
                     hungerChanges: [...accumulatedHungerChangesRef.current],
                 }),
+                ...(accumulatedTemporaryBuffsRef.current.length > 0 && {
+                    temporaryBuffs: [...accumulatedTemporaryBuffsRef.current],
+                }),
             });
         },
         [
@@ -529,7 +552,7 @@ export default function PostMissionStoryPhase({
         async (
             choiceId: string,
             optionId: string,
-            option?: { action?: StoryChoiceAction; itemId?: string },
+            option?: SelectableChoiceOption,
             resolvedOption?: ResolvedChoiceOption,
         ) => {
             if (resolvedOption?.disabled) return;
@@ -625,11 +648,18 @@ export default function PostMissionStoryPhase({
                 }
             }
 
+            if (!amNpcController && option?.temporaryBuff?.self) {
+                accumulatedTemporaryBuffsRef.current.push({
+                    sourceId: temporaryBuffSourceId(choiceId, optionId),
+                    passiveBonus: option.temporaryBuff.self,
+                });
+            }
+
             const optionsForParty = postMissionChoiceOptions;
             const needsPartyWait =
                 !amSpectator
                 && !amNpcController
-                && choiceOptionsHaveAlsoGrantToOthers(optionsForParty);
+                && (choiceOptionsHaveAlsoGrantToOthers(optionsForParty) || choiceOptionsBuffOthers(optionsForParty));
 
             if (needsPartyWait) {
                 pendingPartyChoiceOptionsRef.current = optionsForParty;
@@ -673,7 +703,7 @@ export default function PostMissionStoryPhase({
         (
             choiceId: string,
             optionId: string,
-            option?: { action?: StoryChoiceAction; itemId?: string },
+            option?: SelectableChoiceOption,
             resolvedOption?: ResolvedChoiceOption,
         ) => {
             if (resolvedOption?.disabled || waitingForPartyChoiceId) return;

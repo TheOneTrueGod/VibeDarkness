@@ -7,6 +7,12 @@ import StoryFloatingActions from '../../../../../games/minion_battles/ui/pages/p
 import { RESEARCH_TREES, getResearchNode } from '../../../../../researchTrees/list';
 import { isDisabledResearchNode, isDraftResearchNode, isVirtualRootNode } from '../../../../../researchTrees/types';
 import { TRAINING_TREE_ID } from '../../../../../researchTrees/trees/training';
+import { EARTH_NODE_EARTH_CORE, EARTH_TREE_ID } from '../../../../../researchTrees/trees/earth';
+import { FOUND_BERRIES } from '../../../../../games/minion_battles/storylines/WorldOfDarkness/questMissions/found_berries';
+import {
+    SURFACE_METAL_CHOICE_ID,
+    SURFACE_METAL_DEPOSIT,
+} from '../../../../../games/minion_battles/storylines/WorldOfDarkness/questMissions/surface_metal_deposit';
 import { controlNumber, controlString, type StorybookEntry } from '../storybookTypes';
 
 const CHOICE_ID = 'storybook_choice';
@@ -33,6 +39,20 @@ function researchRows(treeId: string, count: number): StoryChoiceOptionRow[] {
             loreDescription: node.flavorText ?? node.description,
             action: { type: 'grant_research_to_player', treeId, nodeId: node.id },
         }));
+}
+
+/** The real location-card choices, which grant temporary buffs (Extract Metal as an Earth Core holder sees it). */
+function locationRows(source: string): StoryChoiceOptionRow[] {
+    if (source === 'metal') {
+        return SURFACE_METAL_DEPOSIT.getPostMissionChoiceOptions({
+            choiceId: SURFACE_METAL_CHOICE_ID,
+            equippedItemIds: [],
+            playerResearchTrees: { [EARTH_TREE_ID]: [EARTH_NODE_EARTH_CORE] },
+            playerId: 'storybook',
+        }) ?? [];
+    }
+    const choice = FOUND_BERRIES.postMissionStory?.phrases.find((phrase) => phrase.type === 'choice');
+    return choice?.type === 'choice' ? choice.options : [];
 }
 
 function resolveOption(option: StoryChoiceOptionRow): ResolvedPostMissionChoiceOption {
@@ -97,8 +117,19 @@ export const STORY_CHOICES_STORY: StorybookEntry = {
     id: 'story-choices',
     name: 'Story Choices',
     description:
-        'Post-mission reward buttons. A research reward shows its research title and description, and hovering it opens that research\'s tooltip, top-centre in the story scene; clicking selects and Next confirms. E.g. ?tree=light&count=3.',
+        'Post-mission reward buttons. ?source=berries or ?source=metal shows the location-card choices and their temporary rewards. A research reward shows its research title and description, and hovering it opens that research\'s tooltip, top-centre in the story scene; clicking selects and Next confirms. E.g. ?tree=light&count=3.',
     controls: [
+        {
+            kind: 'select',
+            id: 'source',
+            label: 'Choices',
+            options: [
+                { value: 'research', label: 'Research rewards' },
+                { value: 'berries', label: 'Found Berries' },
+                { value: 'metal', label: 'Surface metal deposit' },
+            ],
+            defaultValue: 'research',
+        },
         {
             kind: 'select',
             id: 'tree',
@@ -109,8 +140,11 @@ export const STORY_CHOICES_STORY: StorybookEntry = {
         { kind: 'range', id: 'count', label: 'Research rewards', min: 1, max: 5, defaultValue: 4 },
     ],
     render: (values) => {
-        const options = [...researchRows(controlString(values, 'tree'), controlNumber(values, 'count')), PLAIN_OPTION];
+        const source = controlString(values, 'source');
+        const options = source === 'research'
+            ? [...researchRows(controlString(values, 'tree'), controlNumber(values, 'count')), PLAIN_OPTION]
+            : locationRows(source);
         const phrase: ChoicePhrase = { type: 'choice', choiceId: CHOICE_ID, options };
-        return <ChoiceScene phrase={phrase} options={options} />;
+        return <ChoiceScene key={source} phrase={phrase} options={options} />;
     },
 };
