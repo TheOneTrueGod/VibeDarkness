@@ -5,6 +5,7 @@ import { EventBus } from '../../../../../games/minion_battles/game/EventBus';
 import type { EngineContext } from '../../../../../games/minion_battles/game/EngineContext';
 import { DarknessLevel } from '../../../../../games/minion_battles/game/darknessLevels';
 import { syncDarknessNeedles } from '../../../../../games/minion_battles/game/GameRenderer/renderers/darknessNeedleVisual';
+import { syncStackOutline } from '../../../../../games/minion_battles/game/GameRenderer/renderers/stackOutlineVisual';
 import {
     DARKNESS_CORRUPTION_LOOKS,
     type DarknessCorruptionLook,
@@ -844,6 +845,62 @@ function TileDarknessCard({ values, setValue }: { values: StorybookControlValues
     );
 }
 
+const DEFAULT_STACK_SIZE = 6;
+const MAX_STORY_STACK_SIZE = 100;
+
+/** A dark wolf stack of `stackSize`, with its stack outline as the battle draws it. */
+function StackOutlinePreview({ stackSize, paused }: { stackSize: number; paused: boolean }) {
+    const pausedRef = useRef(paused);
+    pausedRef.current = paused;
+    const stackRef = useRef(stackSize);
+    stackRef.current = stackSize;
+    return (
+        <EffectStage
+            ground="ground"
+            isPaused={() => pausedRef.current}
+            makeScene={() => {
+                const hero = makeUnit('wolf', 'dark_wolf', 'ai', 'enemy');
+                return {
+                    hero,
+                    effects: [],
+                    tick() {},
+                    decorateHero(visual) {
+                        syncStackOutline(visual, hero.radius, stackRef.current);
+                    },
+                };
+            }}
+        />
+    );
+}
+
+function StackOutlineCard({ values, setValue }: { values: StorybookControlValues; setValue: StorybookSetValue }) {
+    const stackSize = Math.round(stateNumber(values, 'stack', DEFAULT_STACK_SIZE, 1, MAX_STORY_STACK_SIZE));
+    return (
+        <EffectCard
+            title="Stack outline"
+            description="The ring on a unit stack, coloured by stack size: light gray under 10, dark gray under 25, bronze under 50, silver under 75, gold from 75. A lone unit has none."
+            controls={
+                <label className={LABEL_CLASS}>
+                    Stack
+                    <input
+                        type="range"
+                        min={1}
+                        max={MAX_STORY_STACK_SIZE}
+                        step={1}
+                        value={stackSize}
+                        onChange={(e) => setValue('stack', e.target.value)}
+                        className="accent-primary"
+                        aria-label="Stack size"
+                    />
+                    <span className="font-mono text-white">{stackSize}</span>
+                </label>
+            }
+        >
+            <StackOutlinePreview stackSize={stackSize} paused={controlBoolean(values, 'paused')} />
+        </EffectCard>
+    );
+}
+
 /** The Effects page's cards in order; `id` is the `card` control value that shows one alone. */
 const EFFECT_CARDS: readonly {
     id: string;
@@ -859,6 +916,7 @@ const EFFECT_CARDS: readonly {
     { id: 'sentry-alert', Card: SentryAlertCard },
     { id: 'absorb-burst', Card: AbsorbBurstCard },
     { id: 'buff-badge', Card: BuffBadgeCard },
+    { id: 'stack-outline', Card: StackOutlineCard },
 ];
 
 /**
@@ -878,6 +936,7 @@ export const EFFECTS_STORY: StorybookEntry = {
         { kind: 'state', id: 'intensity', defaultValue: String(DEFAULT_CIRCLE_INTENSITY) },
         { kind: 'state', id: 'darkness', defaultValue: String(DEFAULT_TILE_DARKNESS) },
         { kind: 'state', id: 'locusField', defaultValue: DEFAULT_LOCUS_FIELD_VARIANT },
+        { kind: 'state', id: 'stack', defaultValue: String(DEFAULT_STACK_SIZE) },
         { kind: 'state', id: 'card', defaultValue: '' },
     ],
     render: (values, setValue) => {

@@ -28,21 +28,25 @@ export interface StackOutlineTier {
     /** Exclusive upper bound; the last tier uses `Infinity`. */
     readonly below: number;
     readonly color: number;
+    /** Alpha of the band inside the unit's edge (`STACK_OUTLINE_INSET`); the outside band is always opaque. Default 1. */
+    readonly innerAlpha?: number;
 }
 
 /**
  * Outline colour per stack size, ordered by `below`. Stacks of 1 get no outline. Tune thresholds/colours here.
  */
 export const STACK_OUTLINE_TIERS: readonly StackOutlineTier[] = [
-    { name: 'light gray', below: 10, color: 0xd1d5db },
+    { name: 'light gray', below: 10, color: 0xd1d5db, innerAlpha: 0.5 },
     { name: 'dark gray', below: 25, color: 0x4b5563 },
     { name: 'bronze', below: 50, color: 0xcd7f32 },
     { name: 'silver', below: 75, color: 0xe5e7eb },
     { name: 'gold', below: Infinity, color: 0xfacc15 },
 ];
 
-/** Stroke width of the stack outline, drawn inside the unit's radius. */
-export const STACK_OUTLINE_WIDTH = 3;
+/** The stack outline straddles the unit's edge: this many px inside its radius… */
+export const STACK_OUTLINE_INSET = 1;
+/** …and this many px outside it. */
+export const STACK_OUTLINE_OUTSET = 2;
 
 /** Outline tier for a stack of `stackSize`, or null for a lone unit (size 1 or less). */
 export function stackOutlineTier(stackSize: number): StackOutlineTier | null {

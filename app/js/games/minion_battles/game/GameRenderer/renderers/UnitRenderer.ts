@@ -44,6 +44,7 @@ import { DisplayWiggle } from '../displayWiggle';
 import { shouldShowJuggernautRing, syncJuggernautRing } from './juggernautRing';
 import { syncCastStateRing } from './castStateRingVisual';
 import { getCastStateRing } from '../../units/castStateRing';
+import { syncStackOutline } from './stackOutlineVisual';
 import { burrowWindupShakeOffset, hitStunShakeOffset } from './hitStunShake';
 import { getBuffVisualRenderer } from '../../../buffs/buffVisuals';
 import type { DamageTakenEvent, UnitFadeInEvent } from '../../EventBus';
@@ -414,6 +415,8 @@ export class UnitRenderer {
             syncJuggernautRing(visual, unit, shouldShowJuggernautRing(unit, engine.gameTime, isEnemy));
             // Acting / recovering / ready ring inside the body (`UnitDefEntry.castStateRing`).
             syncCastStateRing(visual, unit.radius, unit.isAlive() ? getCastStateRing(unit, engine) : null);
+            // Stack-size ring (`STACK_OUTLINE_TIERS`), above the character sprite.
+            syncStackOutline(visual, unit.radius, unit.stackSize);
             if (showHpBar) updateUnitHpBar(visual, unit);
 
             syncDarknessNeedles(visual, unit, nowMs / 1000);
