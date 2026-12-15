@@ -18,6 +18,8 @@ import {
 } from '../../fieldObjects/weaponArt';
 import { ConcealedArrivalClock } from '../../fieldObjects/concealedArrival';
 import { getDeployableDef } from '../../fieldObjects/deployableDefs';
+import type { DroppedWeapon } from '../../fieldObjects/FieldObjectManager';
+import { easeOutCubic } from '../../../abilities/easing';
 
 const Z_FIELD_OBJECTS = 6;
 
@@ -25,6 +27,8 @@ export class FieldObjectRenderer {
     private visuals = new Map<string, Container>();
     /** Hides a dropped sword until its flight has elapsed on game time or wall time. */
     private arrivals = new ConcealedArrivalClock();
+    /** Plays a pulled token's slide on game time or wall time, keyed per pull. */
+    private slides = new ConcealedArrivalClock();
 
     constructor(private readonly gameContainer: Container) {}
 
@@ -39,7 +43,8 @@ export class FieldObjectRenderer {
             resting.add(weapon.id);
             const sprite = this.weaponSprite(weapon.id, weapon.kind);
             syncWeaponCardTexture(sprite, weapon.kind);
-            sprite.position.set(weapon.x, weapon.y);
+            const at = this.slidePosition(weapon, engine.gameTime, live);
+            sprite.position.set(at.x, at.y);
             sprite.rotation = weapon.facing + weaponTipOffset(weapon.kind);
             sizeWeaponCardSprite(sprite, DROPPED_SWORD_SCALE);
             sprite.alpha = 1;
@@ -70,6 +75,20 @@ export class FieldObjectRenderer {
             this.visuals.delete(id);
         }
         this.arrivals.forgetExcept(live);
+        this.slides.forgetExcept(live);
+    }
+
+    /** Where a pulled token is drawn: thrown hard, easing out to rest (`DroppedWeapon.slide`). */
+    private slidePosition(weapon: DroppedWeapon, gameTime: number, live: Set<string>): { x: number; y: number } {
+        const slide = weapon.slide;
+        if (!slide) return weapon;
+        const key = `${weapon.id}@${slide.startedAtGameTime}`;
+        live.add(key);
+        const t = easeOutCubic(this.slides.progress(key, slide.startedAtGameTime, gameTime, slide.duration));
+        return {
+            x: slide.fromX + (weapon.x - slide.fromX) * t,
+            y: slide.fromY + (weapon.y - slide.fromY) * t,
+        };
     }
 
     private weaponSprite(id: string, kind: string): Sprite {

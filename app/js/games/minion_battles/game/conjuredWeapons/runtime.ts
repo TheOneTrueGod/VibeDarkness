@@ -15,6 +15,7 @@ import type { Unit } from '../units/Unit';
 import type { EventBus } from '../EventBus';
 import { ensureAbilityRuntimeState, syncNestedCardAbilityState } from '../../abilities/abilityUses';
 import type { FieldObjectHost, FieldObjectManager } from '../fieldObjects/FieldObjectManager';
+import { pullDroppedWeapons } from '../fieldObjects/pull';
 import {
     getConjuredWeaponDef,
     getConjuredWeaponDefByConjureAbility,
@@ -125,10 +126,18 @@ export function releaseConjuredWeaponIfSpent(unit: Unit, engine: ConjureHost, de
 /**
  * Call on a basic attack's impact frame (its use is already spent). The last use discards the
  * weapon with a token; an earlier use drops a token only when the def has `dropTokenEachHeldUse`.
+ * A def with `heldStrikePull` first pulls the striker's dropped weapons toward `pullAim` (the
+ * swing's hitbox centre); without one the pull uses the spec's walking/ring aim.
  */
-export function landHeldWeaponStrike(unit: Unit, engine: ConjureHost, abilityId: string): void {
+export function landHeldWeaponStrike(
+    unit: Unit,
+    engine: ConjureHost,
+    abilityId: string,
+    pullAim?: { x: number; y: number },
+): void {
     const def = getConjuredWeaponDefByWeaponAbility(abilityId);
     if (!def || def.heldAbilityId !== abilityId || !isConjuredWeaponHeld(unit, def.id)) return;
+    if (def.heldStrikePull) pullDroppedWeapons(engine, unit, def.heldStrikePull, pullAim);
     if (heldWeaponUsesLeft(unit, def) <= 0) {
         releaseHeldConjuredWeapon(unit, engine, { defId: def.id, leaveToken: true });
     } else if (def.dropTokenEachHeldUse) {

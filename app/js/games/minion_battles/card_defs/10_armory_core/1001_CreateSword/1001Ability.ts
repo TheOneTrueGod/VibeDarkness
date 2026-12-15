@@ -18,6 +18,7 @@ import {
     ARMORY_CREATE_MAX_USES,
     ARMORY_CREATE_RECOVERIES,
     ARMORY_CONJURE_ORBIT,
+    ARMORY_RECHARGE_TOKEN_PULL,
     ARMORY_SWORD_WEAPON_ID,
     CREATE_SWORD_ABILITY_ID,
     CREATE_SWORD_CAST_DURATION,
@@ -41,6 +42,7 @@ export const CreateSwordAbility = defineConjure({
     moveMult: CREATE_SWORD_MOVE_MULT,
     windupMovement: 'medium',
     orbit: ARMORY_CONJURE_ORBIT,
+    tokenPull: ARMORY_RECHARGE_TOKEN_PULL,
     getTooltipText(gameState?: unknown): string[] {
         return formatTooltipLegacyLines(
             TOOLTIP_LINES,

@@ -12,6 +12,8 @@ import { DEFAULT_THEME_SHADE_FACTOR, getThemeById } from '../../themes/abilityTh
 import { ARMORY_THEME } from '../../themes/abilityThemes';
 import type { AbilityRecoveryRule } from '../../abilities/Ability';
 import type { EchoSpec } from '../../abilities/echo/echo';
+import type { DroppedWeaponPullSpec } from '../../game/fieldObjects/pull';
+import type { ConjureTokenPull } from '../../abilities/archetypes/defineConjure';
 import type { FadeCascadeStyle } from '../../game/effects/fadeCascade';
 
 const ARMORY_GROUP = formatGroupId(AbilityGroupId.Armory);
@@ -98,6 +100,50 @@ export const ARMORY_CONJURE_ORBIT = {
     fadePortion: CONJURE_SWORD_FADE_PORTION,
     scale: CONJURE_SWORD_SCALE,
 } as const;
+
+/** Recharge on a walking caster: pixels past the caster's edge, along its walk, that the pull aims at. */
+export const ARMORY_RECHARGE_WALK_AHEAD = 20;
+/** Recharge on a walking caster: random error around that aim point, in pixels. */
+export const ARMORY_RECHARGE_WALK_SCATTER = 20;
+/** Recharge on a standing caster: the band, in pixels past its edge, that tokens are drawn into. */
+export const ARMORY_RECHARGE_STANDING_MIN = 10;
+export const ARMORY_RECHARGE_STANDING_MAX = 30;
+/** Charge Sword / Charge Mace: random error around the hitbox centre, in pixels. */
+export const ARMORY_STRIKE_TOKEN_PULL_SCATTER = 30;
+/** Most pixels one pull moves a weapon. */
+export const ARMORY_TOKEN_PULL_MAX_DISTANCE = 50;
+/** Closest dropped weapons each pull considers. */
+export const ARMORY_TOKEN_PULL_NEAREST = 5;
+/** Of those, how many a sword or mace strike pulls (the farthest ones). */
+export const ARMORY_STRIKE_TOKEN_PULL_FARTHEST = 2;
+/** Share of the Recharge cast at which its pull happens. */
+export const ARMORY_RECHARGE_TOKEN_PULL_AT = 0.5;
+
+/**
+ * Recharge Sword and Recharge Mace: halfway through, pull the 5 closest dropped weapons just ahead of
+ * a walking caster, or into the 10–30px band around a standing one.
+ */
+export const ARMORY_RECHARGE_TOKEN_PULL: ConjureTokenPull = {
+    at: ARMORY_RECHARGE_TOKEN_PULL_AT,
+    pull: {
+        aimAhead: ARMORY_RECHARGE_WALK_AHEAD,
+        aimScatter: ARMORY_RECHARGE_WALK_SCATTER,
+        standingBand: { min: ARMORY_RECHARGE_STANDING_MIN, max: ARMORY_RECHARGE_STANDING_MAX },
+        maxDistance: ARMORY_TOKEN_PULL_MAX_DISTANCE,
+        nearest: ARMORY_TOKEN_PULL_NEAREST,
+    },
+};
+
+/**
+ * Charge Sword and Charge Mace, on each hit: of the 5 closest dropped weapons, pull the 2 farthest
+ * toward the centre of the swing's hitbox.
+ */
+export const ARMORY_STRIKE_TOKEN_PULL: DroppedWeaponPullSpec = {
+    aimScatter: ARMORY_STRIKE_TOKEN_PULL_SCATTER,
+    maxDistance: ARMORY_TOKEN_PULL_MAX_DISTANCE,
+    nearest: ARMORY_TOKEN_PULL_NEAREST,
+    farthest: ARMORY_STRIKE_TOKEN_PULL_FARTHEST,
+};
 
 /** Quench, read from the Armory theme (`themes/abilityThemes.ts`). Roles: `themes/AGENTS.md`. */
 const ARMORY_RESOLVED_THEME = getThemeById(ARMORY_THEME.id);

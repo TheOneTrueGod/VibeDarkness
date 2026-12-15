@@ -80,7 +80,10 @@ const swing = CastBehaviours.MeleeAttack()
         const ep = SWING_BAT_HITBOX.getEndpoints(ctx.caster, aimX, aimY);
         // The Armory swing style: a very quick cascade of fading sections along the hitbox bar.
         spawnBandCascade(ctx.engine, bandAcrossSwing(ep, SWING_BAT_HITBOX.thickness), ARMORY_SWING_CASCADE);
-        landHeldWeaponStrike(ctx.caster, ctx.engine, CHARGE_MACE_ABILITY_ID);
+        landHeldWeaponStrike(ctx.caster, ctx.engine, CHARGE_MACE_ABILITY_ID, {
+            x: (ep.leftX + ep.rightX) / 2,
+            y: (ep.leftY + ep.rightY) / 2,
+        });
     })
     .withDamage(SWING_BAT_BASE_DAMAGE)
     .withKnockback(SWING_BAT_KNOCKBACK_TIER);

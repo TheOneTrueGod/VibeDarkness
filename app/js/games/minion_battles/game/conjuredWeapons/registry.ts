@@ -7,6 +7,7 @@
  * the basic attack's uses (`abilities/sharedUses.ts`).
  */
 import { registerSharedUses } from '../../abilities/sharedUses';
+import type { DroppedWeaponPullSpec } from '../fieldObjects/pull';
 
 /** Upright card picture for the orbit, the discard arc and the dropped token. */
 export interface ConjuredWeaponArt {
@@ -42,6 +43,11 @@ export interface ConjuredWeaponDef {
      * uses run out; the last strike's token is the discarded weapon itself. See `landHeldWeaponStrike`.
      */
     dropTokenEachHeldUse?: boolean;
+    /**
+     * Each landed held strike pulls the striker's dropped weapons this way (`../fieldObjects/pull.ts`),
+     * toward the strike's aim point, before that strike's own token drops. See `landHeldWeaponStrike`.
+     */
+    heldStrikePull?: DroppedWeaponPullSpec;
 }
 
 export interface HeldConjuredWeaponState {

@@ -17,6 +17,15 @@ import { defineAbility } from '../defineAbility';
 import type { WindupMovementPreset } from '../windupMovement';
 import { getConjuredWeaponDef } from '../../game/conjuredWeapons/registry';
 import { equipConjuredWeaponAtEnd, startConjureCast, type ConjureOrbitShape } from './conjureCast';
+import { CastBehaviours } from '../CastBehaviours';
+import { pullDroppedWeapons, type DroppedWeaponPullSpec } from '../../game/fieldObjects/pull';
+
+/** Pull the caster's dropped weapons part way through the conjure window. */
+export interface ConjureTokenPull {
+    /** Share of the window (0–1) at which the pull happens. */
+    at: number;
+    pull: DroppedWeaponPullSpec;
+}
 
 export interface ConjureConfig {
     id: string;
@@ -41,10 +50,15 @@ export interface ConjureConfig {
     /** End of the windup movement window in cast seconds. Omitted = `prefireTime`. */
     windupMovementUntil?: number;
     orbit?: ConjureOrbitShape;
+    /** Omitted = no pull. A cast cut before `at` pulls nothing. */
+    tokenPull?: ConjureTokenPull;
     getTooltipText: (gameState?: unknown) => string[];
     /** Card flavour line; see `AbilityStatic.flavorText`. */
     flavorText?: string;
 }
+
+/** A pull at the very end still gets a window to fire in. */
+const TOKEN_PULL_MIN_WINDOW = 0.01;
 
 export function defineConjure(config: ConjureConfig): AbilityStatic {
     const { duration, moveMult } = config;
@@ -57,6 +71,19 @@ export function defineConjure(config: ConjureConfig): AbilityStatic {
             behaviour: equipConjuredWeaponAtEnd(config.weaponId),
         },
     ];
+    const tokenPull = config.tokenPull;
+    if (tokenPull) {
+        const pullAt = Math.min(Math.max(tokenPull.at, 0), 1) * duration;
+        abilityTimings.push({
+            id: 'tokenPull',
+            start: Math.min(pullAt, duration - TOKEN_PULL_MIN_WINDOW),
+            end: duration,
+            abilityPhase: AbilityPhase.Active,
+            behaviour: CastBehaviours.Instant((ctx) => {
+                pullDroppedWeapons(ctx.engine, ctx.caster, tokenPull.pull);
+            }),
+        });
+    }
 
     return defineAbility({
         id: config.id,

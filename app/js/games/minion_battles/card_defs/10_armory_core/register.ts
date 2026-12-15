@@ -15,6 +15,7 @@ import {
     ARMORY_MACE_WEAPON_ID,
     ARMORY_REPAIR_POST_DEF_ID,
     ARMORY_SHIELD_WEAPON_ID,
+    ARMORY_STRIKE_TOKEN_PULL,
     ARMORY_SWORD_WEAPON_ID,
     ARMORY_TURRET_DEF_ID,
     CHARGE_MACE_ABILITY_ID,
@@ -89,6 +90,7 @@ export function registerArmoryContent(): void {
         heldUses: IMPROVISED_SWORD_MAX_USES,
         startsReloaded: true,
         dropTokenEachHeldUse: true,
+        heldStrikePull: ARMORY_STRIKE_TOKEN_PULL,
     });
 
     registerConjuredWeapon({
@@ -101,6 +103,7 @@ export function registerArmoryContent(): void {
         heldUses: CHARGE_MACE_MAX_USES,
         startsReloaded: true,
         dropTokenEachHeldUse: true,
+        heldStrikePull: ARMORY_STRIKE_TOKEN_PULL,
     });
 
     registerConjuredWeapon({

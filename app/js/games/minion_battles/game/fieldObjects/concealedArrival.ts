@@ -18,13 +18,29 @@ export class ConcealedArrivalClock {
         flightSeconds: number,
         nowMs: number = performance.now(),
     ): boolean {
-        if (gameTime >= spawnedAtGameTime + flightSeconds) return true;
+        return this.progress(id, spawnedAtGameTime, gameTime, flightSeconds, nowMs) >= 1;
+    }
+
+    /**
+     * Share (0–1) of a `seconds`-long motion that has played: the further along of game time since
+     * `startedAtGameTime` and wall time since this clock first saw `id`. Use a fresh `id` per motion.
+     */
+    progress(
+        id: string,
+        startedAtGameTime: number,
+        gameTime: number,
+        seconds: number,
+        nowMs: number = performance.now(),
+    ): number {
+        if (!(seconds > 0) || gameTime >= startedAtGameTime + seconds) return 1;
         let seenAt = this.seenAtMs.get(id);
         if (seenAt == null) {
             seenAt = nowMs;
             this.seenAtMs.set(id, seenAt);
         }
-        return nowMs - seenAt >= flightSeconds * MS_PER_SECOND;
+        const byGame = (gameTime - startedAtGameTime) / seconds;
+        const byWall = (nowMs - seenAt) / (seconds * MS_PER_SECOND);
+        return Math.min(1, Math.max(0, byGame, byWall));
     }
 
     /** Drop clocks for objects that are no longer in the world. */

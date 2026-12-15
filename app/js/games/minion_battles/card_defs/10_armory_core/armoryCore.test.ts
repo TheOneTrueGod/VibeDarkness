@@ -45,6 +45,10 @@ import {
     ARMORY_MACE_WEAPON_ID,
     ARMORY_PRIMARY_COLOR,
     ARMORY_PRIMARY_COLOR_NUM,
+    ARMORY_RECHARGE_TOKEN_PULL_AT,
+    ARMORY_RECHARGE_STANDING_MAX,
+    ARMORY_RECHARGE_STANDING_MIN,
+    ARMORY_TOKEN_PULL_MAX_DISTANCE,
     ARMORY_SECONDARY_COLOR_NUM,
     ARMORY_PRIMARY_SHADE_COLOR,
     ARMORY_SECONDARY_COLOR,
@@ -1426,5 +1430,109 @@ describe('Whirl sweep', () => {
         expect(hitTick[first.id]).toBeDefined();
         expect(hitTick[last.id]).toBeDefined();
         expect(hitTick[last.id]!).toBeGreaterThan(hitTick[first.id]! + MACE_WHIRL_SEGMENTS / 2);
+    });
+});
+
+describe('Armory token pull', () => {
+    /** The player's tokens on a line out from them, at these distances, along (dx, dy). */
+    function tokensAlong(engine: GameEngine, player: Unit, dir: { x: number; y: number }, distances: number[]): string[] {
+        return distances.map((d) => placeToken(engine, player, DROPPED_WEAPON_KIND_SWORD, {
+            x: player.x + dir.x * d,
+            y: player.y + dir.y * d,
+        }));
+    }
+
+    function tokenAt(engine: GameEngine, id: string): { x: number; y: number } {
+        const weapon = engine.state.fieldObjects.droppedWeapons.find((entry) => entry.id === id);
+        if (!weapon) throw new Error(`token ${id} is gone`);
+        return { x: weapon.x, y: weapon.y };
+    }
+
+    function recharge(
+        weaponId: string,
+        ability: typeof CreateSwordAbility,
+        setup: (engine: GameEngine, player: Unit) => string[],
+    ): { engine: GameEngine; ids: string[]; before: Array<{ x: number; y: number }> } {
+        const { engine } = armoryBattle();
+        const player = engine.units[0]!;
+        outOfAmmo(engine, player, weaponId);
+        const ids = setup(engine, player);
+        const before = ids.map((id) => tokenAt(engine, id));
+        executeUnitAbility(player, ability, [], engine);
+        stepTicks(engine, Math.floor((ARMORY_RECHARGE_TOKEN_PULL_AT * CREATE_SWORD_CAST_DURATION) / FIXED_DT) - 2);
+        expect(ids.map((id) => tokenAt(engine, id))).toEqual(before);
+        stepTicks(engine, 4);
+        return { engine, ids, before };
+    }
+
+    it('Recharge Sword and Recharge Mace pull the 5 closest tokens up to 50px ahead of a walking caster, halfway through', () => {
+        for (const [weaponId, ability] of [
+            [ARMORY_SWORD_WEAPON_ID, CreateSwordAbility],
+            [ARMORY_MACE_WEAPON_ID, CreateMaceAbility_1005],
+        ] as const) {
+            const { engine, ids, before } = recharge(weaponId, ability, (eng, player) => {
+                player.setMovement([{ col: 15, row: 5 }], undefined, eng.gameTick);
+                return tokensAlong(eng, player, { x: -1, y: 0 }, [40, 60, 80, 100, 120, 300]);
+            });
+            ids.forEach((id, i) => {
+                const now = tokenAt(engine, id);
+                const travel = Math.hypot(now.x - before[i]!.x, now.y - before[i]!.y);
+                if (i === ids.length - 1) {
+                    expect(travel).toBe(0);
+                    return;
+                }
+                // Every pulled token is over 50px from its aim ahead (east), so it moves the full distance east.
+                expect(travel).toBeCloseTo(ARMORY_TOKEN_PULL_MAX_DISTANCE, 0);
+                expect(now.x - before[i]!.x).toBeGreaterThan(ARMORY_TOKEN_PULL_MAX_DISTANCE * 0.8);
+            });
+        }
+    });
+
+    it('Recharge draws tokens into the 10–30px band past the edge of a caster that stands still', () => {
+        let radius = 0;
+        const { engine, ids, before } = recharge(ARMORY_SWORD_WEAPON_ID, CreateSwordAbility, (eng, player) => {
+            player.lastMoveHeading = { x: 1, y: 0 };
+            radius = player.radius;
+            return [
+                ...tokensAlong(eng, player, { x: 0, y: 1 }, [250, radius + ARMORY_RECHARGE_STANDING_MAX + 20]),
+                ...tokensAlong(eng, player, { x: 0, y: -1 }, [radius + (ARMORY_RECHARGE_STANDING_MIN + ARMORY_RECHARGE_STANDING_MAX) / 2]),
+            ];
+        });
+        const [far, near, inBand] = ids.map((id) => tokenAt(engine, id));
+        // Straight back toward the caster (north), not east toward where it last walked, by the full 50px.
+        expect(far!.x).toBeCloseTo(before[0]!.x);
+        expect(before[0]!.y - far!.y).toBeCloseTo(ARMORY_TOKEN_PULL_MAX_DISTANCE);
+        // Closer than 50px from the band: stops at its outer edge.
+        expect(near!.y - engine.units[0]!.y).toBeCloseTo(radius + ARMORY_RECHARGE_STANDING_MAX);
+        // Already in the band: stays.
+        expect(inBand).toEqual(before[2]);
+    });
+
+    it('Charge Sword and Charge Mace pull the 2 farthest of the 5 closest tokens toward the swing, before dropping their own', () => {
+        for (const [ability, impactTime] of [
+            [ImprovisedSwordAbility, IMPROVISED_SWORD_IMPACT_TIME],
+            [ChargeMaceAbility_1006, CHARGE_MACE_IMPACT_TIME],
+        ] as const) {
+            const { engine } = armoryBattle();
+            const player = engine.units[0]!;
+            // Walking north earlier must not matter: the strike aims at its hitbox (east, toward AIM).
+            player.lastMoveHeading = { x: 0, y: -1 };
+            const ids = tokensAlong(engine, player, { x: -1, y: 0 }, [40, 60, 80, 100, 120, 300]);
+            const before = ids.map((id) => tokenAt(engine, id));
+            executeUnitAbility(player, ability, [AIM], engine);
+            stepTicks(engine, Math.floor(impactTime / FIXED_DT) + 2);
+            const pulled = ids.filter((id, i) => {
+                const now = tokenAt(engine, id);
+                return now.x !== before[i]!.x || now.y !== before[i]!.y;
+            });
+            expect(pulled).toEqual([ids[3], ids[4]]);
+            for (const id of pulled) {
+                const i = ids.indexOf(id);
+                expect(tokenAt(engine, id).x - before[i]!.x).toBeGreaterThan(ARMORY_TOKEN_PULL_MAX_DISTANCE * 0.8);
+            }
+            // The swing's own token dropped and was not pulled.
+            const fresh = engine.state.fieldObjects.droppedWeapons.find((weapon) => !ids.includes(weapon.id));
+            expect(fresh?.slide).toBeUndefined();
+        }
     });
 });

@@ -33,6 +33,7 @@ import {
     type DeployableHealPulseAction,
     type DeployableShootAction,
 } from './deployableDefs';
+import type { DroppedWeaponSlide } from './pull';
 
 export interface DroppedWeapon {
     id: string;
@@ -48,6 +49,8 @@ export interface DroppedWeapon {
     durability?: number;
     /** Resting blade direction, chosen at random when the token is created. */
     facing: number;
+    /** Set when the token was pulled (`pull.ts`): where it slid from. Drawing only; `x`/`y` are already the new spot. */
+    slide?: DroppedWeaponSlide;
 }
 
 /** A deployable on the field. Def-based numbers live on its {@link DeployableDef}. */
@@ -89,6 +92,7 @@ export interface FieldObjectHost {
 
 const DROPPED_WEAPON_FINGERPRINT = 1;
 const DEPLOYABLE_FINGERPRINT = 2;
+const DROPPED_WEAPON_MOVE_FINGERPRINT = 3;
 
 /** `expireData.kind` for the projectile that becomes a deployable on arrival. */
 export const DEPLOYABLE_DELIVERY_KIND = 'deployable';
@@ -171,6 +175,20 @@ export class FieldObjectManager implements DeployableProvider {
             },
         }));
         return weapon;
+    }
+
+    /**
+     * Move a dropped weapon to (x, y) at once, recording where it came from so the renderer can draw
+     * a `slideDuration`-second slide. Returns false when no token has that id.
+     */
+    moveDroppedWeapon(engine: FieldObjectHost, id: string, x: number, y: number, slideDuration: number): boolean {
+        const weapon = this.droppedWeapons.find((entry) => entry.id === id);
+        if (!weapon) return false;
+        weapon.slide = { fromX: weapon.x, fromY: weapon.y, startedAtGameTime: engine.gameTime, duration: slideDuration };
+        weapon.x = x;
+        weapon.y = y;
+        mixSpawn(engine, DROPPED_WEAPON_MOVE_FINGERPRINT, x, y);
+        return true;
     }
 
     spawnDeployable(
@@ -344,13 +362,13 @@ export class FieldObjectManager implements DeployableProvider {
 
     toJSON(): SerializedFieldObjects {
         return {
-            droppedWeapons: this.droppedWeapons.map((weapon) => ({ ...weapon })),
+            droppedWeapons: this.droppedWeapons.map(copyDroppedWeapon),
             placedDeployables: this.placedDeployables.map((deployable) => ({ ...deployable })),
         };
     }
 
     restoreFromJSON(data: Partial<SerializedFieldObjects> | undefined): void {
-        this.droppedWeapons = (data?.droppedWeapons ?? []).map((weapon) => ({ ...weapon }));
+        this.droppedWeapons = (data?.droppedWeapons ?? []).map(copyDroppedWeapon);
         this.placedDeployables = (data?.placedDeployables ?? [])
             .filter((deployable) => deployableDefOrWarn(deployable.defId) != null)
             .map((deployable) => ({
@@ -400,6 +418,10 @@ export function spawnDeliveredDeployable(
         ownerUnitId: caster.id,
         abilityId,
     });
+}
+
+function copyDroppedWeapon(weapon: DroppedWeapon): DroppedWeapon {
+    return { ...weapon, ...(weapon.slide ? { slide: { ...weapon.slide } } : {}) };
 }
 
 function mixSpawn(engine: FieldObjectHost, kind: number, x: number, y: number, facing?: number): void {
