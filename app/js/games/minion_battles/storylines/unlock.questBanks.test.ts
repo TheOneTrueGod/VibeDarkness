@@ -28,6 +28,8 @@ import {
     WOD_SOUTH_GATE_SWARM_BANK,
     WOD_CRYSTAL_CORRUPTION_BANK,
     WOD_FORAGE_THE_GARDEN_BANK,
+    WOD_PICK_THE_ORCHARD_BANK,
+    WOD_RAID_THE_ICE_HOUSE_BANK,
     WorldOfDarknessStoryline,
 } from './WorldOfDarkness/WorldOfDarkness';
 import { SWARMLING_SOURCE } from './WorldOfDarkness/quests/swarmling_source';
@@ -109,6 +111,8 @@ describe('WorldOfDarkness chapter 2 quest banks', () => {
             WOD_SOUTH_GATE_SWARM_BANK,
             WOD_SWARMLING_SOURCE_BANK,
             WOD_FORAGE_THE_GARDEN_BANK,
+            WOD_PICK_THE_ORCHARD_BANK,
+            WOD_RAID_THE_ICE_HOUSE_BANK,
         ]);
         for (const bank of WorldOfDarknessStoryline.questSlotBanks ?? []) {
             expect(isDedicatedQuestBank(bank), bank.id).toBe(true);

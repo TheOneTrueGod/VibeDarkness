@@ -5,7 +5,7 @@
  * One world-grid address (one 22x22 segment) is a `WOD_CH3_TILE_PX` square. The block covers
  * cols 58-64 and rows 43-50, so it includes the cave road south of the gate (row 50).
  */
-import type { SegmentGridMapBackgroundDef } from '../types';
+import type { CampaignMapRegionDef, SegmentGridMapBackgroundDef } from '../types';
 
 /** Map-space edge length of one world-grid tile. */
 export const WOD_CH3_TILE_PX = 120;
@@ -90,4 +90,26 @@ export const WOD_CH3_MAP_BACKGROUND: SegmentGridMapBackgroundDef = {
     originX: WOD_CH3_MAP_ORIGIN_X,
     originY: WOD_CH3_MAP_ORIGIN_Y,
     opacity: 0.6,
+};
+
+/**
+ * Side Quest box in the castle map's south-east corner (row 50, east of the cave road): the one
+ * stretch of the map with no room and no node. It holds the optional food side quests.
+ */
+export const WOD_CH3_SIDE_QUEST_ORCHARD_POSITION = castleMapPosition(62.5, 50);
+export const WOD_CH3_SIDE_QUEST_ICE_HOUSE_POSITION = castleMapPosition(63.5, 50);
+/** Box half-width past each outer node: about half a node title plus padding (as chapter 2's box). */
+const SIDE_QUEST_BOX_PAD_X = 72;
+/** Box top above the node centre: clears the node and leaves a line for the label. */
+const SIDE_QUEST_BOX_ABOVE = 58;
+/** Box bottom below the node centre: clears the node's title. */
+const SIDE_QUEST_BOX_BELOW = 52;
+
+export const WOD_CH3_SIDE_QUEST_REGION: CampaignMapRegionDef = {
+    x: WOD_CH3_SIDE_QUEST_ORCHARD_POSITION.x - SIDE_QUEST_BOX_PAD_X,
+    y: WOD_CH3_SIDE_QUEST_ORCHARD_POSITION.y - SIDE_QUEST_BOX_ABOVE,
+    width: WOD_CH3_SIDE_QUEST_ICE_HOUSE_POSITION.x - WOD_CH3_SIDE_QUEST_ORCHARD_POSITION.x + SIDE_QUEST_BOX_PAD_X * 2,
+    height: SIDE_QUEST_BOX_ABOVE + SIDE_QUEST_BOX_BELOW,
+    label: 'Side Quest',
+    // No nodeKind: the box draws in the default side-quest purple.
 };

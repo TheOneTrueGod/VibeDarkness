@@ -356,4 +356,16 @@ export const questScripts = {
             ],
         },
     },
+    // TODO(story): placeholder copy for the chapter 3 Pick the Orchard side quest.
+    quest_castle_orchard: {
+        name: 'The Orchard',
+        description: 'Pick what is left of the castle orchard.',
+        objectives: {
+            search_fruit_trees: 'Gather fruit from the trees',
+            reach_exit: 'Reach the ice house door',
+        },
+        preMissionStory: {
+            phrases: [narratorLine('The orchard has gone wild, but the trees still bear fruit. Enough to eat, if you can pick it in the dark.')],
+        },
+    },
 } satisfies Record<string, MissionScript>;

@@ -8,9 +8,9 @@ import { SCAVENGE_THE_PLAINS } from './WorldOfDarkness/quests/scavenge_the_plain
 import { INVESTIGATE_THE_WILDLIFE } from './WorldOfDarkness/quests/investigate_the_wildlife';
 import { SOUTH_GATE_SWARM_QUEST } from './WorldOfDarkness/quests/south_gate_swarm';
 import { CRYSTAL_CORRUPTION_QUEST } from './WorldOfDarkness/quests/crystal_corruption';
-import { HUNT_THE_BOAR } from './WorldOfDarkness/quests/hunt_the_boar';
-import { FORAGE_THE_PLAINS } from './WorldOfDarkness/quests/forage_the_plains';
 import { FORAGE_THE_GARDEN } from './WorldOfDarkness/quests/forage_the_garden';
+import { PICK_THE_ORCHARD } from './WorldOfDarkness/quests/pick_the_orchard';
+import { RAID_THE_ICE_HOUSE } from './WorldOfDarkness/quests/raid_the_ice_house';
 
 export const QUEST_MAP: Record<string, QuestDef> = {
     /** Plumbing / fixed-slot fixture; also a dedicated chapter 2 map node. */
@@ -20,11 +20,11 @@ export const QUEST_MAP: Record<string, QuestDef> = {
     [CRYSTAL_CORRUPTION_QUEST.id]: CRYSTAL_CORRUPTION_QUEST,
     [SOUTH_GATE_SWARM_QUEST.id]: SOUTH_GATE_SWARM_QUEST,
     [INVESTIGATE_THE_WILDLIFE.id]: INVESTIGATE_THE_WILDLIFE,
-    /** Optional chapter 2 side quests that restore food. */
-    [HUNT_THE_BOAR.id]: HUNT_THE_BOAR,
-    [FORAGE_THE_PLAINS.id]: FORAGE_THE_PLAINS,
     /** Chapter 3 castle scavenging quests (dedicated map nodes). */
     [FORAGE_THE_GARDEN.id]: FORAGE_THE_GARDEN,
+    /** Optional chapter 3 castle side quests that restore food (Side Quest box on the castle map). */
+    [PICK_THE_ORCHARD.id]: PICK_THE_ORCHARD,
+    [RAID_THE_ICE_HOUSE.id]: RAID_THE_ICE_HOUSE,
 };
 
 export function getQuestDef(questDefId: string): QuestDef | undefined {

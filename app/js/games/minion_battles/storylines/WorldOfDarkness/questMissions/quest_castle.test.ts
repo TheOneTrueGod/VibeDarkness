@@ -20,16 +20,27 @@ import { registerWorldOfDarknessSegments } from '../registerSegments';
 import {
     WOD_FORAGE_THE_GARDEN_BANK,
     WOD_FORAGE_THE_GARDEN_BANK_ID,
+    WOD_PICK_THE_ORCHARD_BANK,
+    WOD_PICK_THE_ORCHARD_BANK_ID,
+    WOD_RAID_THE_ICE_HOUSE_BANK,
+    WOD_RAID_THE_ICE_HOUSE_BANK_ID,
     WorldOfDarknessStoryline,
 } from '../WorldOfDarkness';
-import { castleMapPosition } from '../chapter3Map';
+import {
+    castleMapPosition,
+    WOD_CH3_MIN_NODE_GAP_PX,
+    WOD_CH3_SIDE_QUEST_REGION,
+} from '../chapter3Map';
 import { CASTLE_REACH_RADIUS_TILES, type CastleMission } from '../missions/castle/castleMission';
 import { CASTLE_SPAWN_PRESETS } from '../missions/castle/castleSpawnPresets';
 import { THE_CASTLE_COURTYARD_MISSION_ID } from '../missions/012_the_castle_courtyard';
 import { OVERGROWN_GARDEN_MISSION_ID } from '../missions/019_overgrown_garden';
 import { FORAGE_THE_GARDEN, FORAGE_THE_GARDEN_QUEST_ID } from '../quests/forage_the_garden';
+import { PICK_THE_ORCHARD } from '../quests/pick_the_orchard';
+import { RAID_THE_ICE_HOUSE } from '../quests/raid_the_ice_house';
 import { QUEST_CASTLE_HERB_BEDS } from './quest_castle_herb_beds';
 import { QUEST_CASTLE_ICE_HOUSE } from './quest_castle_ice_house';
+import { QUEST_CASTLE_ORCHARD } from './quest_castle_orchard';
 import {
     CASTLE_ICE_HOUSE_HUNGER_RECOVERY,
     FORAGE_THE_GARDEN_COMPLETION_VIGOR,
@@ -42,8 +53,10 @@ type Cell = { col: number; row: number };
 
 const QUESTS = [
     { quest: FORAGE_THE_GARDEN, missions: [QUEST_CASTLE_HERB_BEDS, QUEST_CASTLE_ICE_HOUSE] },
+    { quest: PICK_THE_ORCHARD, missions: [QUEST_CASTLE_ORCHARD] },
+    { quest: RAID_THE_ICE_HOUSE, missions: [QUEST_CASTLE_ICE_HOUSE] },
 ];
-const MISSIONS: CastleMission[] = QUESTS.flatMap((q) => q.missions);
+const MISSIONS: CastleMission[] = [...new Set(QUESTS.flatMap((q) => q.missions))];
 
 function initMission(mission: CastleMission): GameEngine {
     resetGameObjectIdCounter(1);
@@ -186,7 +199,11 @@ describe('chapter 3 scavenging quests', () => {
 
     it('places a dedicated bank on the chapter 3 castle map, unlocked by the garden', () => {
         const ch3 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch3')!;
-        expect(ch3.questBankIds).toEqual([WOD_FORAGE_THE_GARDEN_BANK_ID]);
+        expect(ch3.questBankIds).toEqual([
+            WOD_FORAGE_THE_GARDEN_BANK_ID,
+            WOD_PICK_THE_ORCHARD_BANK_ID,
+            WOD_RAID_THE_ICE_HOUSE_BANK_ID,
+        ]);
         expect(WOD_FORAGE_THE_GARDEN_BANK.questDefId).toBe(FORAGE_THE_GARDEN_QUEST_ID);
         expect(WOD_FORAGE_THE_GARDEN_BANK.mapPosition).toEqual(castleMapPosition(63, 49));
 
@@ -194,5 +211,67 @@ describe('chapter 3 scavenging quests', () => {
         const victory = (missionId: string): MissionResult => ({ missionId, result: 'victory' });
         expect(isQuestSlotBankUnlocked(WOD_FORAGE_THE_GARDEN_BANK, [victory(THE_CASTLE_COURTYARD_MISSION_ID)], [], banks)).toBe(false);
         expect(isQuestSlotBankUnlocked(WOD_FORAGE_THE_GARDEN_BANK, [victory(OVERGROWN_GARDEN_MISSION_ID)], [], banks)).toBe(true);
+    });
+
+    it('offers two optional food side quests in the castle map Side Quest box, never gating the main path', () => {
+        const box = WOD_CH3_SIDE_QUEST_REGION;
+        const banks = WorldOfDarknessStoryline.questSlotBanks ?? [];
+        const edges = WorldOfDarknessStoryline.edges ?? [];
+        const ch3 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch3')!;
+        expect(ch3.mapRegions).toEqual([box]);
+
+        const foodBanks = [
+            { bank: WOD_PICK_THE_ORCHARD_BANK, mission: QUEST_CASTLE_ORCHARD },
+            { bank: WOD_RAID_THE_ICE_HOUSE_BANK, mission: QUEST_CASTLE_ICE_HOUSE },
+        ];
+        for (const { bank, mission } of foodBanks) {
+            expect(bank.isSideQuest, bank.id).toBe(true);
+            expect(banks).toContain(bank);
+            expect(ch3.questBankIds).toContain(bank.id);
+            const quest = QUEST_MAP[bank.questDefId!]!;
+            expect(quest.disabled, bank.id).toBeFalsy();
+            expect(quest.completionRewards?.resourceDelta?.hunger, bank.id).toBeGreaterThan(0);
+            expect(resolveQuestSlots(quest, { runSeed: 3 }), bank.id).toEqual([{ kind: 'fixed', missionId: mission.missionId }]);
+            // No main-path edge waits on a side quest, and the party can enter the castle without one.
+            expect(edges.some((e) => e.requiresQuestBankId === bank.id), bank.id).toBe(false);
+            // Inside the box, with room for its title.
+            const { x, y } = bank.mapPosition!;
+            expect(x, bank.id).toBeGreaterThan(box.x);
+            expect(x, bank.id).toBeLessThan(box.x + box.width);
+            expect(y, bank.id).toBeGreaterThan(box.y);
+            expect(y, bank.id).toBeLessThan(box.y + box.height);
+            // Open from the courtyard on, not before.
+            const victory = (missionId: string): MissionResult => ({ missionId, result: 'victory' });
+            expect(isQuestSlotBankUnlocked(bank, [], [], banks), bank.id).toBe(false);
+            expect(isQuestSlotBankUnlocked(bank, [victory(THE_CASTLE_COURTYARD_MISSION_ID)], [], banks), bank.id).toBe(true);
+        }
+    });
+
+    it('keeps every other chapter 3 node clear of the Side Quest box and of the side quest nodes', () => {
+        const box = WOD_CH3_SIDE_QUEST_REGION;
+        const ch3 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch3')!;
+        const sideBankIds = [WOD_PICK_THE_ORCHARD_BANK_ID, WOD_RAID_THE_ICE_HOUSE_BANK_ID];
+        const others = [
+            ...ch3.missionIds.map((id) => ({ id, pos: MISSION_MAP[id]?.mapPosition })),
+            ...(WorldOfDarknessStoryline.questSlotBanks ?? [])
+                .filter((b) => ch3.questBankIds?.includes(b.id) && !sideBankIds.includes(b.id))
+                .map((b) => ({ id: b.id, pos: b.mapPosition })),
+        ];
+        const mine = [WOD_PICK_THE_ORCHARD_BANK, WOD_RAID_THE_ICE_HOUSE_BANK].map((b) => b.mapPosition!);
+        expect(others.filter((o) => o.pos != null).length).toBeGreaterThan(10);
+        for (const { id, pos } of others) {
+            if (!pos) continue;
+            const inside = pos.x > box.x && pos.x < box.x + box.width && pos.y > box.y && pos.y < box.y + box.height;
+            expect(inside, `${id} is inside the Side Quest box`).toBe(false);
+            for (const m of mine) expect(Math.hypot(pos.x - m.x, pos.y - m.y), id).toBeGreaterThanOrEqual(WOD_CH3_MIN_NODE_GAP_PX);
+        }
+        const [a, b] = mine;
+        expect(Math.hypot(a!.x - b!.x, a!.y - b!.y)).toBeGreaterThanOrEqual(WOD_CH3_MIN_NODE_GAP_PX);
+    });
+
+    it('walks the orchard from its north door, past the fruit trees, to the ice house door', () => {
+        expect(QUEST_CASTLE_ORCHARD.segmentIds).toEqual(['63_48_orchard']);
+        expect(QUEST_CASTLE_ORCHARD.spawnPreset).toBe(CASTLE_SPAWN_PRESETS.castle_explore);
+        expect(QUEST_CASTLE_ORCHARD.battleObjectives.length).toBe(2);
     });
 });

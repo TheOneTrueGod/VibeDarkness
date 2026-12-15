@@ -10,8 +10,6 @@ import {
     WOD_CH2_MAP_X_COL3,
     WOD_CH2_MAP_Y_ROW0,
     WOD_CH2_MAP_Y_ROW1,
-    WOD_CH2_MAP_Y_ROW2,
-    WOD_CH2_MAP_Y_ROW3,
     WOD_CH2_SIDE_QUEST_REGION,
 } from './chapter2Map';
 import { WOD_CH0_MAP_X_COL2, WOD_CH0_MAP_Y_ROW1 } from './chapter0Map';
@@ -24,7 +22,14 @@ import {
     CAMPSITE_CH3_WALLS_MISSION_ID,
 } from './questMissions/campsite';
 import { CORE_UPGRADE_CH3_MISSION_ID } from './questMissions/coreUpgrade';
-import { castleMapPosition, WOD_CH3_MAP_BACKGROUND, WOD_CH3_MAP_SCALE } from './chapter3Map';
+import {
+    castleMapPosition,
+    WOD_CH3_MAP_BACKGROUND,
+    WOD_CH3_MAP_SCALE,
+    WOD_CH3_SIDE_QUEST_ICE_HOUSE_POSITION,
+    WOD_CH3_SIDE_QUEST_ORCHARD_POSITION,
+    WOD_CH3_SIDE_QUEST_REGION,
+} from './chapter3Map';
 import { chapter3MapFog } from './chapter3Fog';
 import { EAST_OF_THE_CAVE_MISSION_ID } from './missions/011_east_of_the_cave';
 import { THE_CASTLE_COURTYARD_MISSION_ID } from './missions/012_the_castle_courtyard';
@@ -63,9 +68,9 @@ import {
     CRYSTAL_CORRUPTION_QUEST,
     CRYSTAL_CORRUPTION_QUEST_ID,
 } from './quests/crystal_corruption';
-import { HUNT_THE_BOAR, HUNT_THE_BOAR_QUEST_ID } from './quests/hunt_the_boar';
-import { FORAGE_THE_PLAINS, FORAGE_THE_PLAINS_QUEST_ID } from './quests/forage_the_plains';
 import { FORAGE_THE_GARDEN, FORAGE_THE_GARDEN_QUEST_ID } from './quests/forage_the_garden';
+import { PICK_THE_ORCHARD, PICK_THE_ORCHARD_QUEST_ID } from './quests/pick_the_orchard';
+import { RAID_THE_ICE_HOUSE, RAID_THE_ICE_HOUSE_QUEST_ID } from './quests/raid_the_ice_house';
 
 /** Dedicated map node for Swarmling Source. */
 export const WOD_SWARMLING_SOURCE_BANK_ID = 'wod_swarmling_source';
@@ -76,10 +81,6 @@ export const WOD_SCAVENGE_THE_PLAINS_BANK_ID = 'wod_scavenge_the_plains';
 /** Dedicated map node for Investigate the Wildlife. */
 export const WOD_INVESTIGATE_THE_WILDLIFE_BANK_ID = 'wod_investigate_the_wildlife';
 
-/** Dedicated map nodes for the optional food side quests (chapter 2 Side Quest box). */
-export const WOD_HUNT_THE_BOAR_BANK_ID = 'wod_hunt_the_boar';
-export const WOD_FORAGE_THE_PLAINS_BANK_ID = 'wod_forage_the_plains';
-
 /** Dedicated map node for South Gate Swarm. */
 export const WOD_SOUTH_GATE_SWARM_BANK_ID = 'wod_south_gate_swarm';
 
@@ -88,6 +89,10 @@ export const WOD_CRYSTAL_CORRUPTION_BANK_ID = 'wod_crystal_corruption';
 
 /** Dedicated chapter 3 castle node for Forage the Garden. */
 export const WOD_FORAGE_THE_GARDEN_BANK_ID = 'wod_forage_the_garden';
+
+/** Dedicated map nodes for the optional food side quests (chapter 3 Side Quest box). */
+export const WOD_PICK_THE_ORCHARD_BANK_ID = 'wod_pick_the_orchard';
+export const WOD_RAID_THE_ICE_HOUSE_BANK_ID = 'wod_raid_the_ice_house';
 
 /** A dedicated quest node is complete after one clear of its pinned quest. */
 export const WOD_DEDICATED_QUEST_REQUIRED_CLEARS = 1;
@@ -137,32 +142,6 @@ export const WOD_INVESTIGATE_THE_WILDLIFE_BANK: QuestSlotBank = {
     questDefId: INVESTIGATE_THE_WILDLIFE_QUEST_ID,
 };
 
-/** Optional food side quest, in chapter 2's Side Quest box (column 0, row 2). Never gates the main path. */
-export const WOD_HUNT_THE_BOAR_BANK: QuestSlotBank = {
-    id: WOD_HUNT_THE_BOAR_BANK_ID,
-    title: HUNT_THE_BOAR.title,
-    unlockAfterMissionId: 'core_awakening',
-    requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
-    filters: {},
-    displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
-    mapPosition: { x: WOD_CH2_MAP_X_COL0, y: WOD_CH2_MAP_Y_ROW2 },
-    isSideQuest: true,
-    questDefId: HUNT_THE_BOAR_QUEST_ID,
-};
-
-/** Optional food side quest, in chapter 2's Side Quest box (column 0, row 3). Never gates the main path. */
-export const WOD_FORAGE_THE_PLAINS_BANK: QuestSlotBank = {
-    id: WOD_FORAGE_THE_PLAINS_BANK_ID,
-    title: FORAGE_THE_PLAINS.title,
-    unlockAfterMissionId: 'core_awakening',
-    requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
-    filters: {},
-    displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
-    mapPosition: { x: WOD_CH2_MAP_X_COL0, y: WOD_CH2_MAP_Y_ROW3 },
-    isSideQuest: true,
-    questDefId: FORAGE_THE_PLAINS_QUEST_ID,
-};
-
 /** Chapter 2 questline node after the second campsite; clearing it opens the campsite before Displacer. */
 export const WOD_SOUTH_GATE_SWARM_BANK: QuestSlotBank = {
     id: WOD_SOUTH_GATE_SWARM_BANK_ID,
@@ -200,6 +179,32 @@ export const WOD_FORAGE_THE_GARDEN_BANK: QuestSlotBank = {
     mapPosition: castleMapPosition(63, 49),
     isSideQuest: true,
     questDefId: FORAGE_THE_GARDEN_QUEST_ID,
+};
+
+/** Optional food side quest in chapter 3's Side Quest box, open once the party reaches the courtyard. Never gates the main path. */
+export const WOD_PICK_THE_ORCHARD_BANK: QuestSlotBank = {
+    id: WOD_PICK_THE_ORCHARD_BANK_ID,
+    title: PICK_THE_ORCHARD.title,
+    unlockAfterMissionId: THE_CASTLE_COURTYARD_MISSION_ID,
+    requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
+    filters: {},
+    displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
+    mapPosition: WOD_CH3_SIDE_QUEST_ORCHARD_POSITION,
+    isSideQuest: true,
+    questDefId: PICK_THE_ORCHARD_QUEST_ID,
+};
+
+/** Optional food side quest in chapter 3's Side Quest box, open once the party reaches the courtyard. Never gates the main path. */
+export const WOD_RAID_THE_ICE_HOUSE_BANK: QuestSlotBank = {
+    id: WOD_RAID_THE_ICE_HOUSE_BANK_ID,
+    title: RAID_THE_ICE_HOUSE.title,
+    unlockAfterMissionId: THE_CASTLE_COURTYARD_MISSION_ID,
+    requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
+    filters: {},
+    displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
+    mapPosition: WOD_CH3_SIDE_QUEST_ICE_HOUSE_POSITION,
+    isSideQuest: true,
+    questDefId: RAID_THE_ICE_HOUSE_QUEST_ID,
 };
 
 export const WorldOfDarknessStoryline: StorylineDef = {
@@ -285,9 +290,9 @@ export const WorldOfDarknessStoryline: StorylineDef = {
         WOD_INVESTIGATE_THE_WILDLIFE_BANK,
         WOD_SOUTH_GATE_SWARM_BANK,
         WOD_SWARMLING_SOURCE_BANK,
-        WOD_HUNT_THE_BOAR_BANK,
-        WOD_FORAGE_THE_PLAINS_BANK,
         WOD_FORAGE_THE_GARDEN_BANK,
+        WOD_PICK_THE_ORCHARD_BANK,
+        WOD_RAID_THE_ICE_HOUSE_BANK,
     ],
     chapters: [
         {
@@ -310,8 +315,6 @@ export const WorldOfDarknessStoryline: StorylineDef = {
                 WOD_SWARMLING_SOURCE_BANK_ID,
                 WOD_SOUTH_GATE_SWARM_BANK_ID,
                 WOD_INVESTIGATE_THE_WILDLIFE_BANK_ID,
-                WOD_HUNT_THE_BOAR_BANK_ID,
-                WOD_FORAGE_THE_PLAINS_BANK_ID,
             ],
             missionIds: [
                 CAMPSITE_CH2_FIRST_MISSION_ID, CAMPSITE_MISSION_ID, CAMPSITE_2_MISSION_ID, 'displacer',
@@ -326,7 +329,7 @@ export const WorldOfDarknessStoryline: StorylineDef = {
             description:
                 'Campsite missions in this chapter should generally grant tier 11 or 12 research (new first abilities, or upgrades to the ones chosen in chapter 2).',
             unlockAfterMissionId: 'displacer',
-            questBankIds: [WOD_FORAGE_THE_GARDEN_BANK_ID],
+            questBankIds: [WOD_FORAGE_THE_GARDEN_BANK_ID, WOD_PICK_THE_ORCHARD_BANK_ID, WOD_RAID_THE_ICE_HOUSE_BANK_ID],
             // Story order, one path at a time: training grounds, garden, court magician, royal
             // bedchamber, then the great hall and the king.
             missionIds: [
@@ -340,6 +343,7 @@ export const WorldOfDarknessStoryline: StorylineDef = {
                 GREAT_HALL_MISSION_ID, THE_KINGS_COURT_MISSION_ID,
             ],
             mapBackground: WOD_CH3_MAP_BACKGROUND,
+            mapRegions: [WOD_CH3_SIDE_QUEST_REGION],
             mapScale: WOD_CH3_MAP_SCALE,
             storyBackdrop: 'missionMap',
             mapFog: chapter3MapFog(`questBank:${WOD_FORAGE_THE_GARDEN_BANK_ID}`),

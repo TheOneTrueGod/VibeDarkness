@@ -58,12 +58,6 @@ export const INVESTIGATE_THE_WILDLIFE_COMPLETION_METAL = SCAVENGE_THE_PLAINS_COM
 /** Investigate the Wildlife quest completion food (Hunger recovered). */
 export const INVESTIGATE_THE_WILDLIFE_COMPLETION_FOOD = 20;
 
-/** Hunt the Boar side quest completion food (Hunger recovered). */
-export const HUNT_THE_BOAR_COMPLETION_FOOD = 25;
-
-/** Forage the Plains side quest completion food (Hunger recovered). */
-export const FORAGE_THE_PLAINS_COMPLETION_FOOD = 15;
-
 /** Crystal Corruption quest completion food (Hunger recovered). */
 export const CRYSTAL_CORRUPTION_COMPLETION_FOOD = 30;
 
@@ -81,6 +75,15 @@ export const CASTLE_ICE_HOUSE_HUNGER_RECOVERY = 10;
 export const CASTLE_ICE_HOUSE_EAT_HUNGER_RECOVERY = 10;
 /** Forage the Garden — "Pack the cold stores" Campaign Reward (chooser). */
 export const CASTLE_ICE_HOUSE_PACK_VIGOR = 2;
+/** Pick the Orchard side quest completion food (Hunger recovered): one walk through the trees. */
+export const PICK_THE_ORCHARD_COMPLETION_FOOD = 15;
+
+/**
+ * Raid the Ice House side quest completion food (Hunger recovered). Lower than the orchard because
+ * the ice house mission already recovers `CASTLE_ICE_HOUSE_HUNGER_RECOVERY` (plus an eat-or-pack pick).
+ */
+export const RAID_THE_ICE_HOUSE_COMPLETION_FOOD = 10;
+
 /** Forage the Garden quest completion Campaign Rewards. */
 export const FORAGE_THE_GARDEN_COMPLETION_VIGOR = 3;
 
