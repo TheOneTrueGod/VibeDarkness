@@ -108,7 +108,9 @@ export type BattleSessionEvent =
     | { type: 'order_submit_failed'; unitId: string; abilityId: string }
     | { type: 'sequential_targeting_rewind'; reason: SequentialTargetingRewindReason }
     /** The local player submitted an order from the battle UI (fired before it reaches BattleNet). */
-    | { type: 'local_order_submitted'; order: BattleOrder };
+    | { type: 'local_order_submitted'; order: BattleOrder }
+    /** `startEngine` built a fresh PlayerInteractionManager (resync / ITS rewind); UI subscribed to the old one must re-subscribe. */
+    | { type: 'interaction_manager_replaced' };
 
 export type BattleSessionListener = (event: BattleSessionEvent) => void;
 
@@ -426,6 +428,7 @@ export class BattleSession implements BattleSessionHandle {
                 session: this,
                 playerId: this.config.playerId,
             });
+            this.emit({ type: 'interaction_manager_replaced' });
         }
         eng.start();
     }

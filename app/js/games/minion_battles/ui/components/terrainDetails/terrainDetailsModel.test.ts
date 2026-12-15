@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TerrainType } from '../../../terrain/TerrainType';
+import { TerrainLayerManager } from '../../../game/TerrainLayerManager';
 import { BRAMBLE_SLOW_EFFECT_TYPE, MIASMA_EFFECT_TYPE } from '../../../game/terrainEffects/terrainEffectDefs';
 import {
     DEFAULT_LIGHT_TYPE,
@@ -27,6 +28,28 @@ function source(overrides: Partial<TerrainDetailsSource> = {}): TerrainDetailsSo
         ...overrides,
     };
 }
+
+describe('buildTerrainDetails with a live TerrainLayerManager', () => {
+    it('lists every placed effect on its layer with the def-driven description', () => {
+        const layers = new TerrainLayerManager();
+        const base = { placedAtGameTime: 0, ownerUnitId: 'u', teamId: 'enemy' as const, params: {} };
+        layers.add({ ...base, id: 'm', layer: 'air', effectType: MIASMA_EFFECT_TYPE, expiresAtGameTime: 4, area: { type: 'cell', col: 3, row: 2 } });
+        layers.add({ ...base, id: 'b', layer: 'ground', effectType: BRAMBLE_SLOW_EFFECT_TYPE, area: { type: 'cell', col: 3, row: 2 } });
+        const d = buildTerrainDetails(
+            source({
+                getAirEffectAt: (c, r) => layers.getAirEffectAt(c, r),
+                getGroundEffectAt: (c, r) => layers.getGroundEffectAt(c, r),
+                gameTime: 1,
+            }),
+            3,
+            2,
+        );
+        expect(d.air?.name).toBe('Miasma');
+        expect(d.air?.description).toMatch(/Slows/);
+        expect(d.air?.remainingSec).toBe(3);
+        expect(d.ground?.name).toBe('Brambles');
+    });
+});
 
 describe('buildTerrainDetails', () => {
     it('describes the terrain and leaves empty layers null', () => {

@@ -36,6 +36,15 @@ export function useInteractionManagerBridge({
 
     // Manager subscription: mirror selectedAbility, selectedCardIndex, nonconfirmedOrder
     // into local React state for AbilityBar rendering.
+    // `startEngine` (resync, ITS rewind) replaces the manager and clears the old one's listeners; the
+    // session announces it so this mirror (and the pushes below) re-bind instead of going stale.
+    const [managerGeneration, setManagerGeneration] = useState(0);
+    useEffect(() => {
+        return sessionRef.current?.subscribe((event) => {
+            if (event.type === 'interaction_manager_replaced') setManagerGeneration((g) => g + 1);
+        });
+    }, [battleInitPhase, sessionRef]);
+
     useEffect(() => {
         const manager = sessionRef.current?.getInteractionManager();
         if (!manager) return;
@@ -51,7 +60,7 @@ export function useInteractionManagerBridge({
         sync();
         return manager.subscribe(sync);
     // Re-subscribe whenever battleInitPhase goes to 'ready' (manager is created in startEngine).
-    }, [battleInitPhase, sessionRef]);
+    }, [battleInitPhase, sessionRef, managerGeneration]);
 
     // Push canUseOrderUi, waitingForOrders, and myAbilityIds into the manager.
     useEffect(() => {
@@ -64,7 +73,7 @@ export function useInteractionManagerBridge({
         mgr.setAbilityModeResolver((abilityId) => abilityModeByAbilityIdRef.current[abilityId]);
         // Last: a new pause plane can auto-continue a Combo, which needs the hand and mode set above.
         mgr.setWaitingForOrders(waitingForOrders);
-    }, [canUseOrderUi, waitingForOrders, myAbilityIds, battleInitPhase, abilityModeByAbilityId, sessionRef]);
+    }, [canUseOrderUi, waitingForOrders, myAbilityIds, battleInitPhase, abilityModeByAbilityId, sessionRef, managerGeneration]);
 
     // A Create card's replacement starts on its first mode, even if that card was toggled earlier.
     useEffect(() => {
