@@ -5,8 +5,8 @@
  * Two swarm nests are already placed, in the courtyard's northern corners, each marked with a "!".
  * Destroying both wins, and the objective counts them as they fall. Attuning every wall crystal is an
  * optional objective: tracked and recorded on the mission result, but not needed to win. One wolf stack
- * rises on the approach south of the moat every other round from round 2; from round 3 a second wolf
- * stack rises there every round (wolf stacks: R2 1, R3 1, R4 2, R5 1, ...).
+ * of 1 rises on the approach south of the moat every other round from round 2; from round 3 a wolf stack
+ * of 2 rises there every round (wolves: R2 1, R3 2, R4 3 as a 2-stack and a 1-stack, R5 2, ...).
  * Two wolves wait in the entrance corridor, with the husk that paces it just north of them. The husk
  * sets off south first, so the wolves charge the party on the bridge with the husk following behind.
  *
@@ -97,11 +97,12 @@ export const NEST_SPAWN_INTERVAL_SEC = ROUND_DURATION / 2;
 export const NEST_SWARMLING_STACK_SIZE = 1;
 /** Tokens per burst. */
 export const NEST_SPAWN_COUNT = 1;
-/** One wolf stack rises every other round from round 2 (each stack is `WOLF_STACK_SIZE` wolves). */
+/** One single-wolf stack rises every other round from round 2. */
 export const APPROACH_WAVE_OPENING_START_ROUND = 2;
 export const APPROACH_WAVE_OPENING_INTERVAL_ROUNDS = 2;
 export const APPROACH_WAVE_OPENING_WOLVES = 1;
-/** From round 3, a second wolf stack rises every round. */
+export const APPROACH_WAVE_OPENING_STACK_SIZE = 1;
+/** From round 3, a stack of `WOLF_STACK_SIZE` wolves rises every round. */
 export const APPROACH_WAVE_START_ROUND = 3;
 export const APPROACH_WAVE_WOLVES = 1;
 /**
@@ -179,18 +180,18 @@ function swarmNest(cell: { col: number; row: number }): EnemySpawnDef {
 }
 
 export const THE_CASTLE_COURTYARD_LEVEL_EVENTS: LevelEvent[] = [
-    // One wolf stack every other round from round 2, south of the moat.
+    // One single-wolf stack every other round from round 2, south of the moat.
     {
         type: 'continuousSpawn',
         trigger: { intervalRounds: APPROACH_WAVE_OPENING_INTERVAL_ROUNDS, startRound: APPROACH_WAVE_OPENING_START_ROUND },
         spawns: [
             darknessSpawn(ENEMY_DARK_WOLF, APPROACH_WAVE_OPENING_WOLVES, {
                 spawnZoneId: CASTLE_APPROACH_ZONE.id,
-                stackSize: WOLF_STACK_SIZE,
+                stackSize: APPROACH_WAVE_OPENING_STACK_SIZE,
             }),
         ],
     },
-    // From round 3, a second wolf stack rises there every round.
+    // From round 3, a wolf stack rises there every round.
     {
         type: 'continuousSpawn',
         trigger: { intervalRounds: 1, startRound: APPROACH_WAVE_START_ROUND },

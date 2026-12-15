@@ -17,6 +17,7 @@ import { EAST_OF_THE_CAVE_MISSION_ID, WOLF_STACK_SIZE } from './011_east_of_the_
 import {
     APPROACH_WAVE_OPENING_INTERVAL_ROUNDS,
     APPROACH_WAVE_OPENING_START_ROUND,
+    APPROACH_WAVE_OPENING_STACK_SIZE,
     APPROACH_WAVE_OPENING_WOLVES,
     APPROACH_WAVE_START_ROUND,
     APPROACH_WAVE_WOLVES,
@@ -194,7 +195,7 @@ describe('The Castle Courtyard (012)', () => {
         engine.destroy();
     });
 
-    it('a wolf stack rises every other round from round 2, and from round 3 another stack every round, and no slimes', () => {
+    it('a one-wolf stack rises every other round from round 2, and from round 3 a two-wolf stack every round, and no slimes', () => {
         const engine = initMission();
         const zone = THE_CASTLE_COURTYARD.composeMap()!.zones.find((z) => z.id === CASTLE_APPROACH_ZONE.id)!;
         expect(zone).toBeDefined();
@@ -230,7 +231,7 @@ describe('The Castle Courtyard (012)', () => {
         const opening = wolves().filter((u) => !beforeOpening.has(u.id));
         expect(opening).toHaveLength(APPROACH_WAVE_OPENING_WOLVES);
         for (const wolf of opening) {
-            expect(wolf.stackSize).toBe(WOLF_STACK_SIZE);
+            expect(wolf.stackSize).toBe(APPROACH_WAVE_OPENING_STACK_SIZE);
             inZone(wolf);
         }
         expect(engine.units.some((u) => u.characterId === SLIME.characterId)).toBe(false);
@@ -258,6 +259,7 @@ describe('The Castle Courtyard (012)', () => {
         expect(engine.roundNumber).toBe(bothRound);
         const both = wolves().filter((u) => !afterRound3.has(u.id));
         expect(both).toHaveLength(APPROACH_WAVE_OPENING_WOLVES + APPROACH_WAVE_WOLVES);
+        expect(both.map((u) => u.stackSize).sort()).toEqual([APPROACH_WAVE_OPENING_STACK_SIZE, WOLF_STACK_SIZE]);
         for (const u of both) inZone(u);
         expect(engine.units.some((u) => u.characterId === SLIME.characterId)).toBe(false);
         expect(thornbinders()).toHaveLength(0);
