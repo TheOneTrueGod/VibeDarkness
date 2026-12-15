@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { ResourceDisplay } from '../../../resources/Resource';
 import { ResourceIcon } from './ResourceIcon';
 import { AmmoBar } from './AmmoBar';
@@ -8,10 +8,13 @@ import { LightBar } from './LightBar';
 import { GenericResourceBar } from './GenericResourceBar';
 import { PipResourceBar } from './PipResourceBar';
 import { LiquidResourceBar } from './LiquidResourceBar';
+import { AnchoredPortalTooltip } from '../AnchoredPortalTooltip';
 import { resourceBarHudAnchorId, useHudAnchorRef } from '../hudAnchors';
 
 interface ResourceBarRowProps {
     resource: ResourceDisplay;
+    /** Hold the tooltip open (the storybook). Hover opens it otherwise. */
+    tooltipOpen?: boolean;
 }
 
 function ResourceBarContent({ resource }: { resource: ResourceDisplay }) {
@@ -55,13 +58,16 @@ function TooltipLine({ line, color, muted }: { line: string; color: string; mute
     );
 }
 
-export function ResourceBarRow({ resource }: ResourceBarRowProps) {
+export function ResourceBarRow({ resource, tooltipOpen = false }: ResourceBarRowProps) {
+    const tooltipAnchorRef = useRef<HTMLDivElement | null>(null);
+    const [hovered, setHovered] = useState(false);
     // The Reactions tutorial points at the Reflex row; resource cost tutorials point at any row.
     const reflexAnchorRef = useHudAnchorRef('reflexDisplay');
     const rowAnchorRef = useHudAnchorRef(resourceBarHudAnchorId(resource.id));
     const isReflex = resource.id === 'reflex';
     const anchorRef = useCallback(
         (el: HTMLDivElement | null) => {
+            tooltipAnchorRef.current = el;
             rowAnchorRef(el);
             if (isReflex) reflexAnchorRef(el);
         },
@@ -71,16 +77,25 @@ export function ResourceBarRow({ resource }: ResourceBarRowProps) {
         <div
             ref={anchorRef}
             data-testid={`resource-row-${resource.id}`}
-            className="group relative flex items-center gap-1.5"
+            className="relative flex items-center gap-1.5"
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
         >
-            {/* Tooltip */}
-            <div className="pointer-events-none absolute bottom-full mb-0.5 left-0 z-10 rounded border border-gray-200 bg-black px-1.5 py-0.5 text-[10px] text-gray-200 opacity-0 shadow transition-opacity duration-100 group-hover:opacity-100">
-                <div className="whitespace-nowrap">{resource.name}</div>
-                {resource.perRoundGain !== undefined && (
-                    <div className="whitespace-nowrap">
-                        +<span style={{ color: '#fef08a' }}>{resource.perRoundGain}</span> per round
-                    </div>
-                )}
+            {/* Tooltip: portaled so the clipped bottom-left HUD corner cannot cut it off. */}
+            <AnchoredPortalTooltip
+                anchorRef={tooltipAnchorRef}
+                open={tooltipOpen || hovered}
+                placement="top"
+                className="px-1.5 py-0.5 text-[10px] text-gray-200"
+            >
+                <div className="whitespace-nowrap">
+                    {resource.name}
+                    {resource.perRoundGain !== undefined && (
+                        <>
+                            : +<span style={{ color: '#fef08a' }}>{resource.perRoundGain}</span> per round
+                        </>
+                    )}
+                </div>
                 {resource.tooltipLines?.map((line, i) => (
                     <TooltipLine key={i} line={line} color={resource.color} muted={i > 0} />
                 ))}
@@ -91,26 +106,23 @@ export function ResourceBarRow({ resource }: ResourceBarRowProps) {
                     </div>
                 )}
                 {resource.reservedSlots && (
-                    <>
-                        <div className="whitespace-nowrap">
-                            {resource.reservedSlots.name}:{' '}
-                            <span style={{ color: resource.reservedSlots.color }}>{resource.reservedSlots.count}</span>
-                            {' '}(-{resource.reservedSlots.count} max {resource.name})
-                        </div>
+                    <div className="whitespace-nowrap">
+                        <span style={{ color: resource.reservedSlots.color }}>{resource.reservedSlots.count}</span>{' '}
+                        {resource.reservedSlots.name}
                         {resource.reservedSlots.perRoundLoss !== undefined && (
-                            <div className="whitespace-nowrap">
-                                -<span style={{ color: resource.reservedSlots.color }}>{resource.reservedSlots.perRoundLoss}</span>{' '}
-                                {resource.reservedSlots.name} per round
-                            </div>
+                            <>
+                                : -<span style={{ color: resource.reservedSlots.color }}>{resource.reservedSlots.perRoundLoss}</span>{' '}
+                                per round
+                            </>
                         )}
-                    </>
+                    </div>
                 )}
                 {resource.tooltipNotes?.map((line, i) => (
                     <div key={`note-${i}`} className="whitespace-nowrap text-gray-400">
                         {line}
                     </div>
                 ))}
-            </div>
+            </AnchoredPortalTooltip>
             {/* Icon with current-value badge overlaid */}
             <div className="relative shrink-0">
                 <ResourceIcon
