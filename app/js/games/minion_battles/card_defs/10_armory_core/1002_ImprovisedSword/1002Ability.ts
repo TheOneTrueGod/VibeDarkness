@@ -19,7 +19,7 @@ import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abi
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { MELEE_ATTACK_DEFAULT_IMPACT_AT } from '../../../abilities/CastBehaviours/MeleeAttack';
 import { landHeldWeaponStrike } from '../../../game/conjuredWeapons/runtime';
-import { createSlashTrailEffect } from '../../../abilities/effectHelpers';
+import { bandAcrossSwing, spawnBandCascade } from '../../../game/effects/fadeCascade';
 import {
     SWING_SWORD_BLEED_STACKS,
     SWING_SWORD_HITBOX,
@@ -35,7 +35,7 @@ import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import { heldWeaponAbilityModes } from '../../../abilities/heldWeaponModes';
 import {
-    ARMORY_SECONDARY_COLOR_NUM,
+    ARMORY_SWING_CASCADE,
     IMPROVISED_SWORD_ABILITY_ID,
     IMPROVISED_SWORD_MAX_USES,
     THROW_SWORD_ABILITY_ID,
@@ -51,9 +51,6 @@ const MAX_TARGETS = SWING_SWORD_HITBOX.numTargets;
 /** Game time of the slash hit, measured from the start of the cast. */
 export const IMPROVISED_SWORD_IMPACT_TIME = IMPROVISED_SWORD_SLASH_START
     + MELEE_ATTACK_DEFAULT_IMPACT_AT * (IMPROVISED_SWORD_SLASH_END - IMPROVISED_SWORD_SLASH_START);
-const SLASH_TRAIL_DURATION = 0.35;
-const SLASH_TRAIL_THICKNESS = 14;
-const SLASH_TRAIL_COLOR = ARMORY_SECONDARY_COLOR_NUM;
 
 const TOOLTIP_LINES = [
     `Deal {{DAMAGE}} damage to {{MAX_TARGETS}} enemies and nudge them. {Bleed ${SWING_SWORD_BLEED_STACKS}}`,
@@ -69,10 +66,8 @@ const slash = CastBehaviours.MeleeAttack()
     .withSlide({ forwardDistance: 9, backwardDistance: 4 })
     .withImpactVFX((ctx, _hitUnits, aimX, aimY) => {
         const ep = SWING_SWORD_HITBOX.getEndpoints(ctx.caster, aimX, aimY);
-        ctx.engine.addEffect(createSlashTrailEffect(
-            ep.leftX, ep.leftY, ep.rightX, ep.rightY,
-            SLASH_TRAIL_DURATION, SLASH_TRAIL_THICKNESS, SLASH_TRAIL_COLOR,
-        ));
+        // The Armory swing style: a very quick cascade of fading sections along the hitbox bar.
+        spawnBandCascade(ctx.engine, bandAcrossSwing(ep, SWING_SWORD_HITBOX.thickness), ARMORY_SWING_CASCADE);
         landHeldWeaponStrike(ctx.caster, ctx.engine, IMPROVISED_SWORD_ABILITY_ID);
     })
     .withDamage(IMPROVISED_SWORD_DAMAGE)

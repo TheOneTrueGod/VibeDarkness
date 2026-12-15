@@ -12,6 +12,7 @@ import { DEFAULT_THEME_SHADE_FACTOR, getThemeById } from '../../themes/abilityTh
 import { ARMORY_THEME } from '../../themes/abilityThemes';
 import type { AbilityRecoveryRule } from '../../abilities/Ability';
 import type { EchoSpec } from '../../abilities/echo/echo';
+import type { FadeCascadeStyle } from '../../game/effects/fadeCascade';
 
 const ARMORY_GROUP = formatGroupId(AbilityGroupId.Armory);
 
@@ -110,6 +111,19 @@ export const ARMORY_PRIMARY_SHADE_COLOR = ARMORY_RESOLVED_THEME.shade;
 export const ARMORY_PRIMARY_COLOR_NUM = ARMORY_RESOLVED_THEME.primaryNum;
 export const ARMORY_SECONDARY_COLOR_NUM = ARMORY_RESOLVED_THEME.secondaryNum;
 export const ARMORY_PRIMARY_SHADE_COLOR_NUM = ARMORY_RESOLVED_THEME.shadeNum;
+
+/**
+ * The Armory's swing style: Whirl's cascading, fading polygons (primary to secondary), played very
+ * fast across a basic attack's hitbox bar on its impact frame, left end to right end, in four
+ * sections (`spawnBandCascade` with `bandAcrossSwing`, `game/effects/fadeCascade.ts`). Visual only:
+ * the hit is the ability's own. Charge Sword and Charge Mace use it.
+ */
+export const ARMORY_SWING_CASCADE: FadeCascadeStyle = {
+    segments: 4,
+    sweepSeconds: 0.06,
+    segmentLifetime: 0.1,
+    visual: { colorFrom: ARMORY_PRIMARY_COLOR_NUM, colorTo: ARMORY_SECONDARY_COLOR_NUM },
+};
 
 // Dropped-weapon flight numbers are engine defaults in `game/fieldObjects/landing.ts`.
 // The card-art tip offset is `ConjuredWeaponDef.art.tipOffsetRad` (default in `game/conjuredWeapons/registry.ts`).

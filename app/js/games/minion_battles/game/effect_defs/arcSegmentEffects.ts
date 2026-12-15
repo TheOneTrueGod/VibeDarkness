@@ -1,6 +1,7 @@
 /**
  * One filled arc segment (a slice of a ring) that shifts colour and fades over its life.
- * Arc sweeps lay one down per step, so a chain of them reads as a spinning whirlwind.
+ * Arc sweeps lay one down per step, so a chain of them reads as a spinning whirlwind; an arc
+ * cascade (`game/effects/fadeCascade.ts`) spawns a staggered run of them for a quick swing.
  *
  * Data: `innerRadius`, `outerRadius`, `startAngle`, `sweepAngle` (radians, signed),
  * `colorFrom`, `colorTo`, `alphaFrom`, `alphaTo`.
@@ -21,6 +22,8 @@ export const arcSegmentEffectDef: IEffectDef = {
     updateVisual(visual, effect: Effect, _context: IEffectRenderContext): void {
         const g = visual as Graphics;
         g.clear();
+        // A staggered segment (game/effects/fadeCascade.ts) stays hidden until its delay elapses.
+        if (effect.delay !== undefined && effect.elapsed < effect.delay) return;
         const data = effect.effectData;
         const inner = numberOr(data, 'innerRadius', 0);
         const outer = numberOr(data, 'outerRadius', 0);
@@ -44,18 +47,18 @@ export const arcSegmentEffectDef: IEffectDef = {
     },
 };
 
-function lerp(from: number, to: number, t: number): number {
+export function lerp(from: number, to: number, t: number): number {
     return from + (to - from) * t;
 }
 
-function lerpColor(from: number, to: number, t: number): number {
+export function lerpColor(from: number, to: number, t: number): number {
     const r = Math.round(lerp((from >> 16) & 0xff, (to >> 16) & 0xff, t));
     const g = Math.round(lerp((from >> 8) & 0xff, (to >> 8) & 0xff, t));
     const b = Math.round(lerp(from & 0xff, to & 0xff, t));
     return (r << 16) | (g << 8) | b;
 }
 
-function numberOr(data: Record<string, unknown> | undefined, key: string, fallback: number): number {
+export function numberOr(data: Record<string, unknown> | undefined, key: string, fallback: number): number {
     const value = data?.[key];
     return typeof value === 'number' ? value : fallback;
 }

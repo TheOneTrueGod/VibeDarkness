@@ -17,20 +17,12 @@
 import type { Unit } from '../../game/units/Unit';
 import type { HitboxEngineContext } from '../../hitboxes/Hitbox';
 import { getUnitsInArcSegment, type ArcSegment } from '../../hitboxes/ArcSegmentHitbox';
-import { Effect } from '../../game/effects/Effect';
-import { ARC_SEGMENT_EFFECT_TYPE } from '../../game/effect_defs/arcSegmentEffects';
+import { createArcSegmentEffect, type FadeVisual } from '../../game/effects/fadeCascade';
 import type { CastBehaviour, CastBehaviourTickContext } from '../castBehaviourTypes';
 import { landAreaStrike, type AreaStrikeSpec } from '../areaStrike';
 import { consumeEchoTokens, findEchoTokens, type EchoSpec } from '../echo/echo';
 
-export interface ArcSweepVisual {
-    colorFrom: number;
-    colorTo: number;
-    /** Default 0.9. */
-    alphaFrom?: number;
-    /** Default 0. */
-    alphaTo?: number;
-}
+export type ArcSweepVisual = FadeVisual;
 
 export interface ArcSweepConfig {
     /** Inner edge around the caster. A function reads the caster (e.g. to clear its body). */
@@ -143,25 +135,7 @@ export class ArcSweepBehaviour implements CastBehaviour {
     private fireSegment(ctx: CastBehaviourTickContext, origin: SweepOrigin, index: number): void {
         const at = origin.followCaster ? { x: ctx.caster.x, y: ctx.caster.y } : { x: origin.x, y: origin.y };
         const segment = arcSweepSegment(this.config, ctx.caster, at, index, !origin.followCaster);
-        const visual = this.config.visual;
-        ctx.engine.addEffect(new Effect({
-            x: at.x,
-            y: at.y,
-            duration: this.config.segmentLifetime,
-            effectType: ARC_SEGMENT_EFFECT_TYPE,
-            // Game time, so a pause freezes the whole whirl rather than fading its tail.
-            timeDomain: 'world',
-            effectData: {
-                innerRadius: segment.innerRadius,
-                outerRadius: segment.outerRadius,
-                startAngle: segment.startAngle,
-                sweepAngle: segment.sweepAngle,
-                colorFrom: visual.colorFrom,
-                colorTo: visual.colorTo,
-                alphaFrom: visual.alphaFrom ?? 0.9,
-                alphaTo: visual.alphaTo ?? 0,
-            },
-        }));
+        ctx.engine.addEffect(createArcSegmentEffect(segment, this.config.visual, this.config.segmentLifetime));
 
         const cap = this.config.maxTargets ?? Infinity;
         if (origin.hitIds.length >= cap) return;

@@ -7,6 +7,7 @@ import { Container, Graphics } from 'pixi.js';
 import type { Effect } from '../effects/Effect';
 
 import { ARC_SEGMENT_EFFECT_TYPE, arcSegmentEffectDef } from './arcSegmentEffects';
+import { POLYGON_FADE_EFFECT_TYPE, polygonFadeEffectDef } from './polygonFadeEffects';
 import { GROUND_SLAM_EFFECT_TYPE, groundSlamEffectDef } from './groundSlamEffects';
 import { CHAIN_LINK_EFFECT_TYPE, chainLinkEffectDef } from './chainEffects';
 import { BEAM_SEGMENT_EFFECT_TYPE, beamSegmentEffectDef } from './beamEffects';
@@ -200,6 +201,7 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [WEAPON_DISCARD_ARC_EFFECT_TYPE]: weaponDiscardArcEffectDef,
     [WEAPON_WHIRL_EFFECT_TYPE]: weaponWhirlEffectDef,
     [ARC_SEGMENT_EFFECT_TYPE]: arcSegmentEffectDef,
+    [POLYGON_FADE_EFFECT_TYPE]: polygonFadeEffectDef,
     [GROUND_SLAM_EFFECT_TYPE]: groundSlamEffectDef,
     [CHAIN_LINK_EFFECT_TYPE]: chainLinkEffectDef,
     [BEAM_SEGMENT_EFFECT_TYPE]: beamSegmentEffectDef,

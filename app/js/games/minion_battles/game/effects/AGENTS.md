@@ -43,6 +43,10 @@ Render-only, hash-seeded (never engine RNG), coloured through a theme plus `WIND
 4. Construct it with `new Effect({ x, y, duration, effectType, effectData })` and call `engine.addEffect(effect)`.
 5. Keep it purely visual — no `engine` access inside the effect.
 
+### Fade cascades
+
+`fadeCascade.ts`: a staggered run of fading polygons, each fading as the next appears, spawned all at once with `delay`s (the painters draw nothing until a section's delay elapses), so a short hit window can play a whole sweep. Visual only. `spawnArcCascade` lays `ArcSegmentFade` slices of a ring (`effect_defs/arcSegmentEffects.ts`); `createArcSegmentEffect` is the one segment, shared with `CastBehaviours.ArcSweep` (Whirl). `spawnBandCascade` lays `PolygonFade` sections (`effect_defs/polygonFadeEffects.ts`) along a straight bar; `bandAcrossSwing` makes that bar from a perpendicular swing's hitbox, so the effect stays inside it. The Armory's swing style uses the band (`ARMORY_SWING_CASCADE`).
+
 ### Motes (spirit particles)
 
 `motes.ts` is the shared "spirit" particle: a flickering spark with a soft halo that rises and drifts. Describe one with a `MoteSpec` (`themedMoteSpec(themeId)` / `MOTE_PRESETS`); spawn with `createMote` (a render-only `Mote` effect), or draw one inside a larger painter with `drawMote` so every mote matches. Users:

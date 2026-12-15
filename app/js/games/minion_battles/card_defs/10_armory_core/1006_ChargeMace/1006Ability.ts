@@ -21,7 +21,8 @@ import { DEFAULT_MELEE_LUNGE, DEFAULT_UNIT_RADIUS } from '../../../game/units/un
 import type { Unit } from '../../../game/units/Unit';
 import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
 import { type CardDef } from '../../types';
-import { Effect } from '../../../game/effects/Effect';
+import type { Effect } from '../../../game/effects/Effect';
+import { bandAcrossSwing, spawnBandCascade } from '../../../game/effects/fadeCascade';
 import { setupWindupLungePayload } from '../../../abilities/WindupLunge';
 import {
     createChargeUpConfig,
@@ -33,7 +34,6 @@ import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../../../ab
 import {
     SWING_BAT_BASE_DAMAGE,
     SWING_BAT_COOLDOWN_END,
-    SWING_BAT_EFFECT_DURATION,
     SWING_BAT_HIT_END,
     SWING_BAT_HITBOX,
     SWING_BAT_KNOCKBACK_TIER,
@@ -44,6 +44,7 @@ import {
 import { heldWeaponAbilityModes } from '../../../abilities/heldWeaponModes';
 import {
     ARMORY_PRIMARY_COLOR_NUM,
+    ARMORY_SWING_CASCADE,
     CHARGE_MACE_ABILITY_ID,
     CHARGE_MACE_MAX_USES,
     WHIRL_ABILITY_ID,
@@ -77,14 +78,8 @@ const swing = CastBehaviours.MeleeAttack()
     .withSlide({ forwardDistance: SWING_BAT_SLIDE_FORWARD, backwardDistance: SWING_BAT_SLIDE_BACKWARD })
     .withImpactVFX((ctx, _hitUnits, aimX, aimY) => {
         const ep = SWING_BAT_HITBOX.getEndpoints(ctx.caster, aimX, aimY);
-        ctx.engine.addEffect(new Effect({
-            x: ep.rightX,
-            y: ep.rightY,
-            startX: ep.leftX,
-            startY: ep.leftY,
-            duration: SWING_BAT_EFFECT_DURATION,
-            effectType: 'punch',
-        }));
+        // The Armory swing style: a very quick cascade of fading sections along the hitbox bar.
+        spawnBandCascade(ctx.engine, bandAcrossSwing(ep, SWING_BAT_HITBOX.thickness), ARMORY_SWING_CASCADE);
         landHeldWeaponStrike(ctx.caster, ctx.engine, CHARGE_MACE_ABILITY_ID);
     })
     .withDamage(SWING_BAT_BASE_DAMAGE)
