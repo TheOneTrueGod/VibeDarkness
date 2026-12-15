@@ -2724,6 +2724,174 @@ describe('BattleNet', () => {
         });
     });
 
+    describe('deferred host rows ride with the snapshot that passes them', () => {
+        // A host row the server cannot take yet (atTick beyond the accept window) sits in the deferred queue.
+        // A later pause snapshot moves the server's hostTick past it, so it can only land in that snapshot's
+        // envelope (the server appends rows at or before the snapshot tick first). Before the fix the snapshot
+        // went out alone and the next flush dropped the row as behind the host tail: a hole in the order log.
+        const token = { engineEpoch: 0, __brand: 'CanonicalToken' as const };
+        const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+        function pausedHeartbeat(hostTick: number, seq = 1): Record<string, unknown> {
+            return lobby97305CHeartbeat({
+                hostTick,
+                ordersTipTick: hostTick,
+                orderBatchAtTick: hostTick + 1,
+                pausedAtTick: hostTick + 1,
+                heartbeatSeq: seq,
+            });
+        }
+
+        function pauseState(tick: number): SerializedGameState {
+            return { gameTick: tick, waitingForOrders: { atTick: tick + 1, waiters: [] } } as unknown as SerializedGameState;
+        }
+
+        function makeHostNet(api: LobbyClient, engineTick: number): BattleNet {
+            return new BattleNet({
+                api,
+                session: makeSession({
+                    getEngineTick: () => engineTick,
+                    isPausedForOrderSync: () => true,
+                    applyRemoteOrders: vi.fn().mockReturnValue({ newlyAppliedKeys: [], skippedKeys: [] }),
+                }),
+                isHost: true,
+                lobbyId: 'l1',
+                gameId: 'g1',
+                playerId: 'host',
+            });
+        }
+
+        function spyStaleRowRecovery(net: BattleNet): { resync: { mock: { calls: unknown[] } }; softAlign: { mock: { calls: unknown[] } } } {
+            return {
+                resync: vi.spyOn(net, 'requestResync'),
+                softAlign: vi.spyOn(
+                    net as unknown as { softAlignAfterStaleOrderBatch: (reason: string) => Promise<void> },
+                    'softAlignAfterStaleOrderBatch',
+                ),
+            };
+        }
+
+        it('AED201: ITS commit deferred against a lagging heartbeat lands with the next pause snapshot', async () => {
+            // Snapshot 50 was skipped (stale ITS token), so the server stayed at 26/27. The commit for 51 was
+            // deferred at engine tick 72, then snapshot 72 moved the tail to 72 and the row was dropped.
+            const persistHostCycles = vi.fn(async (
+                _l: string,
+                _g: string,
+                body: { orders: Array<{ idHash?: string }> },
+            ) => ({
+                accepted: true,
+                acceptedIdHashes: body.orders.map((row) => row.idHash ?? ''),
+                hostTick: 72,
+                snapshotTick: 72,
+            }));
+            const saveBattleSnapshot = vi.fn(async () => ({ success: true, tick: 72, hostTick: 72, orderBatchAtTick: 73 }));
+            const appendBattleOrder = vi.fn();
+            let hb = pausedHeartbeat(26);
+            const api = makeApi({
+                persistHostCycles,
+                saveBattleSnapshot,
+                appendBattleOrder,
+                getBattleHeartbeat: vi.fn(async () => hb),
+            });
+            const net = makeHostNet(api, 72);
+            await net.pollOnce();
+            const { resync, softAlign } = spyStaleRowRecovery(net);
+
+            const commit = net.persistCommittedOrder(
+                { unitId: 'unit_1', abilityId: '0112', targets: [], endTurn: true },
+                51,
+                token,
+            );
+            expect(commit.queued).toBe(true);
+            await settle();
+            expect(appendBattleOrder).not.toHaveBeenCalled();
+            expect(net.getOrderSyncSummary().queued).toBe(1);
+
+            await net.saveSnapshotOnPause(72, pauseState(72), token);
+
+            expect(saveBattleSnapshot).not.toHaveBeenCalled();
+            expect(persistHostCycles).toHaveBeenCalledTimes(1);
+            expect(persistHostCycles).toHaveBeenCalledWith(
+                'l1',
+                'g1',
+                expect.objectContaining({
+                    snapshot: expect.objectContaining({ tick: 72 }),
+                    orders: [expect.objectContaining({ atTick: 51 })],
+                    mergeBatchTicks: [51],
+                }),
+            );
+            expect(await commit.landed).toBe(true);
+            expect(net.getOrderSyncSummary().queued).toBe(0);
+
+            hb = pausedHeartbeat(72, 2);
+            await net.pollOnce({ forceHttp: true });
+            expect(net.getOrderSyncSummary().queued).toBe(0);
+            expect(softAlign).not.toHaveBeenCalled();
+            expect(resync).not.toHaveBeenCalled();
+        });
+
+        it('A4ACFE: a row whose POST failed on the network is not overtaken by the snapshot queued behind it', async () => {
+            const calls: string[] = [];
+            const appendBattleOrder = vi.fn(async () => {
+                calls.push('order');
+                throw new Error('Unexpected end of JSON input');
+            });
+            const persistHostCycles = vi.fn(async (
+                _l: string,
+                _g: string,
+                body: { orders: Array<{ idHash?: string }>; snapshot?: { tick: number } },
+            ) => {
+                calls.push(`cycles@${body.snapshot?.tick ?? 'none'}`);
+                return {
+                    accepted: true,
+                    acceptedIdHashes: body.orders.map((row) => row.idHash ?? ''),
+                    hostTick: 3159,
+                    snapshotTick: 3159,
+                };
+            });
+            const saveBattleSnapshot = vi.fn(async () => {
+                calls.push('snapshot');
+                return { success: true, tick: 3159, hostTick: 3159, orderBatchAtTick: 3160 };
+            });
+            let hb = pausedHeartbeat(3077);
+            const api = makeApi({
+                appendBattleOrder,
+                persistHostCycles,
+                saveBattleSnapshot,
+                getBattleHeartbeat: vi.fn(async () => hb),
+            });
+            const net = makeHostNet(api, 3159);
+            await net.pollOnce();
+            const { resync, softAlign } = spyStaleRowRecovery(net);
+
+            const commit = net.persistCommittedOrder(
+                { unitId: 'unit_1', abilityId: '0112', targets: [], endTurn: true },
+                3078,
+                token,
+            );
+            const snapshotSave = net.saveSnapshotOnPause(3159, pauseState(3159), token);
+            expect(await commit.landed).toBe(true);
+            await snapshotSave;
+
+            expect(calls).toEqual(['order', 'cycles@3159']);
+            expect(saveBattleSnapshot).not.toHaveBeenCalled();
+            expect(persistHostCycles).toHaveBeenCalledWith(
+                'l1',
+                'g1',
+                expect.objectContaining({
+                    snapshot: expect.objectContaining({ tick: 3159 }),
+                    orders: [expect.objectContaining({ atTick: 3078 })],
+                }),
+            );
+            expect(net.getOrderSyncSummary().queued).toBe(0);
+
+            hb = pausedHeartbeat(3159, 2);
+            await net.pollOnce({ forceHttp: true });
+            expect(softAlign).not.toHaveBeenCalled();
+            expect(resync).not.toHaveBeenCalled();
+        });
+    });
+
     it('97305C: in-place skipLocalApply at mark batch still POSTs inside the append window', async () => {
         const applyRemoteOrders = vi.fn().mockReturnValue({ newlyAppliedKeys: [], skippedKeys: [] });
         const appendBattleOrder = vi.fn(async (_l: string, _g: string, body: { idHash?: string }) => ({

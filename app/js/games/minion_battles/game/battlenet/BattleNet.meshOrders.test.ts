@@ -291,6 +291,37 @@ describe('BattleNet mesh orders: host sequencer', () => {
         net.stop();
     });
 
+    it('a relayed row whose save failed rides with the next pause snapshot, still under the joiner playerId', async () => {
+        let calls = 0;
+        const persistHostCycles = vi.fn(async (_l: string, _g: string, body: { orders?: Array<{ idHash?: string }> }) => {
+            calls += 1;
+            if (calls === 1) {
+                throw new Error('network down');
+            }
+            return {
+                accepted: true,
+                acceptedIdHashes: (body.orders ?? []).map((row) => row.idHash ?? ''),
+                hostTick: 20,
+                snapshotTick: 20,
+            };
+        });
+        const { net } = hostFixture(persistHostCycles);
+        await net.pollOnce();
+
+        const o = order('unit_j', { endTurn: true });
+        net.handleBattleOrderMessage(JOINER, joinerOrderMessage(o));
+        const state = { gameTick: 20, waitingForOrders: plane(21, [['unit_h', HOST]]) } as unknown as SerializedGameState;
+        await net.saveSnapshotOnPause(20, state, { engineEpoch: 0, __brand: 'CanonicalToken' as const });
+
+        expect(persistHostCycles).toHaveBeenCalledTimes(2);
+        expect(persistHostCycles.mock.calls[1][2]).toMatchObject({
+            snapshot: { tick: 20 },
+            orders: [{ atTick: 5, idHash: hashOrderId(JOINER, 5, o), playerId: JOINER }],
+        });
+        expect(net.getOrderSyncSummary().queued).toBe(0);
+        net.stop();
+    });
+
     it('rejects an order for a unit the sender does not own, without applying or persisting it', async () => {
         const { api, session, send, net } = hostFixture();
         await net.pollOnce();

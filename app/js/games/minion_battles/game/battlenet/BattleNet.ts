@@ -2574,12 +2574,16 @@ export class BattleNet implements BattleNetContext {
 	private async sendHostPersistEnvelope(
 		envelope: HostPersistEnvelope<BattleOrder, PersistHostCyclesSnapshot, CanonicalToken | null | undefined>,
 	): Promise<HostPersistSendResult> {
-		const rows: Array<{ idHash: string; atTick: number; order: BattleOrder; playerId?: string }> = envelope.orders.map((o) =>
+		const queueRows: Array<{ idHash: string; atTick: number; order: BattleOrder; playerId?: string }> = envelope.orders.map((o) =>
 			this.isRelayedPlayerId(o.playerId)
 				? { idHash: o.idHash, atTick: o.atTick, order: o.order, playerId: o.playerId }
 				: { idHash: o.idHash, atTick: o.atTick, order: o.order },
 		);
 		const snap = envelope.snapshot;
+		// Deferred host rows at or before the snapshot tick ride in front of it: the server appends them before
+		// writing the snapshot. Sent after it they would be tick_in_past and dropped (lobbies AED201, A4ACFE).
+		const behindSnapshot = snap != null ? this.takeDeferredHostRowsBehindSnapshot(snap, queueRows) : [];
+		const rows = [...behindSnapshot, ...queueRows];
 		try {
 			// `appendBattleOrder` posts as the host, so a relayed joiner row always goes through persist-cycles.
 			if (snap == null && rows.length === 1 && !this.isRelayedPlayerId(rows[0].playerId)) {
@@ -2599,7 +2603,7 @@ export class BattleNet implements BattleNetContext {
 			void this.flushPendingHostMerges();
 			return {
 				ok: snap == null || this.snapshotPersistence.getLastSnapshotTick() === snap.tick,
-				rejectedIdHashes: rows.filter((r) => !accepted.has(r.idHash)).map((r) => r.idHash),
+				rejectedIdHashes: queueRows.filter((r) => !accepted.has(r.idHash)).map((r) => r.idHash),
 			};
 		} catch (err) {
 			console.warn('[BattleNet] host persist queue send failed', err);
@@ -2609,6 +2613,35 @@ export class BattleNet implements BattleNetContext {
 			this.emitHostCatchupWaitState();
 			return { ok: false };
 		}
+	}
+
+	/**
+	 * Deferred host rows (not in the save queue) with `atTick <= snapshot.tick`, oldest first, capped so the
+	 * envelope stays within the server's row limit. A relayed joiner row keeps its `playerId`. Empty when the
+	 * snapshot's token is stale: the envelope then drops the snapshot, and the rows would only be rejected as
+	 * tick_ahead_of_host.
+	 */
+	private takeDeferredHostRowsBehindSnapshot(
+		snap: { tick: number; token: CanonicalToken | null | undefined },
+		queueRows: ReadonlyArray<{ idHash: string }>,
+	): Array<{ idHash: string; atTick: number; order: BattleOrder; playerId?: string }> {
+		if (!this.isHost) return [];
+		const currentEngineEpoch = this.session.getTimeline?.()?.engineEpoch ?? 0;
+		if (!isCanonicalTokenCurrent(snap.token, currentEngineEpoch)) return [];
+		const inEnvelope = new Set(queueRows.map((r) => r.idHash));
+		const room = Math.max(0, BATTLE_NET_MAX_DEFERRED_ORDERS - queueRows.length);
+		return this.deferredLocalOrders
+			.filter(
+				(row) =>
+					row.atTick <= snap.tick && !inEnvelope.has(row.idHash) && !this.hostQueuedRowKeys.has(row.idHash),
+			)
+			.sort((a, b) => a.atTick - b.atTick)
+			.slice(0, room)
+			.map((row) =>
+				this.isRelayedPlayerId(row.playerId)
+					? { idHash: row.idHash, atTick: row.atTick, order: row.order, playerId: row.playerId }
+					: { idHash: row.idHash, atTick: row.atTick, order: row.order },
+			);
 	}
 
 	private emitHostPersistQueueState(): void {

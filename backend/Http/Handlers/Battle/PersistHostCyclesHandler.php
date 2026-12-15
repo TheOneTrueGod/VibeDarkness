@@ -19,6 +19,11 @@ use RuntimeException;
  * The host may relay other players' rows (mesh orders): each `orders[]` row may carry a `playerId`
  * (must be a lobby member; omitted means the host). Trust comes from the host-only check plus the
  * per-row accept rules (unit-owner check, admin take-over) run for that row's player.
+ *
+ * Rows at or before the snapshot tick are appended before the snapshot is written: they are
+ * orders the snapshot already contains, which the host could not send earlier (the checkpoint that
+ * opens their window was never saved, or their POST failed). Written after it, they would be
+ * `tick_in_past` and lost from the order log (lobbies AED201, A4ACFE).
  */
 class PersistHostCyclesHandler
 {
@@ -165,12 +170,38 @@ class PersistHostCyclesHandler
         try {
             $storage = new BattleStorage();
 
+            $preSnapshotOrders = [];
+            $postSnapshotOrders = $parsedOrders;
+            $snapshotTickIn = null;
             if (is_array($snapshotIn)) {
                 $tickRaw = $snapshotIn['tick'] ?? ($snapshotIn['gameTick'] ?? null);
                 $state = $snapshotIn['state'] ?? null;
                 if ($tickRaw === null || !is_array($state)) {
                     http_response_code(400);
                     return ['success' => false, 'error' => 'snapshot requires tick and state'];
+                }
+                $snapshotTickIn = (int) $tickRaw;
+                $preSnapshotOrders = array_values(array_filter(
+                    $parsedOrders,
+                    static fn (array $row): bool => $row['atTick'] <= $snapshotTickIn,
+                ));
+                $postSnapshotOrders = array_values(array_filter(
+                    $parsedOrders,
+                    static fn (array $row): bool => $row['atTick'] > $snapshotTickIn,
+                ));
+                // A rejected pre-snapshot row can never land (the tail is already past it); keep going so
+                // the snapshot and the other rows still do.
+                foreach ($preSnapshotOrders as $row) {
+                    $result = self::appendRow($storage, $lobbyId, $gameId, $row, $snapshotTickIn);
+                    if ($result['rejectedReason'] !== null) {
+                        $rejectedReason ??= $result['rejectedReason'];
+                        $rejectedIdHash ??= $result['idHash'];
+                        continue;
+                    }
+                    if ($result['idHash'] !== null && $result['idHash'] !== '') {
+                        $acceptedIdHashes[] = $result['idHash'];
+                        $acceptedAtTicks[] = $row['atTick'];
+                    }
                 }
                 $checkpointFingerprint = '';
                 if (isset($snapshotIn['checkpointFingerprint']) && is_string($snapshotIn['checkpointFingerprint'])
@@ -196,16 +227,8 @@ class PersistHostCyclesHandler
                 );
             }
 
-            foreach ($parsedOrders as $row) {
-                $appendPayload = [
-                    'atTick' => $row['atTick'],
-                    'order' => $row['order'],
-                    'idHash' => $row['idHash'],
-                ];
-                if (isset($row['finalized'])) {
-                    $appendPayload['finalized'] = $row['finalized'];
-                }
-                $result = AppendOrderAccept::tryAppend($storage, $lobbyId, $gameId, $row['playerId'], $appendPayload);
+            foreach ($postSnapshotOrders as $row) {
+                $result = self::appendRow($storage, $lobbyId, $gameId, $row, null);
                 $hostTickOut = $result['hostTick'];
                 $hostFingerprintOut = $result['hostFingerprint'];
                 if (isset($result['maxAllowedTick'])) {
@@ -274,5 +297,34 @@ class PersistHostCyclesHandler
         }
 
         return $out;
+    }
+
+    /**
+     * Runs the accept rules as the row's own player (the host, or the joiner it relays).
+     *
+     * @param array{atTick: int, order: array<string, mixed>, idHash: string|null, finalized: bool, playerId: string} $row
+     * @return array<string, mixed> {@see AppendOrderAccept::tryAppend}
+     */
+    private static function appendRow(
+        BattleStorage $storage,
+        string $lobbyId,
+        string $gameId,
+        array $row,
+        ?int $coveredThroughTick,
+    ): array {
+        return AppendOrderAccept::tryAppend(
+            $storage,
+            $lobbyId,
+            $gameId,
+            $row['playerId'],
+            [
+                'atTick' => $row['atTick'],
+                'order' => $row['order'],
+                'idHash' => $row['idHash'],
+                'finalized' => $row['finalized'],
+            ],
+            false,
+            $coveredThroughTick,
+        );
     }
 }

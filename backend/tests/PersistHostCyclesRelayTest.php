@@ -111,6 +111,33 @@ $bad = AppendOrderAccept::tryAppend($s, $lobby, $game, 'p2', [
 check(($bad['rejectedReason'] ?? '') === 'not_unit_owner', 'a relayed row for another player\'s unit is not_unit_owner');
 check(count($s->getOrdersRange($lobby, $game, null, null)) === 1, 'the rejected row writes nothing');
 
+// 3. A row the next snapshot covers (host tail still 9, snapshot 20 follows in the same request).
+$late = static fn(string $hash, int $tick, ?int $covered): array => AppendOrderAccept::tryAppend($s, $lobby, $game, 'p2', [
+    'atTick' => $tick,
+    'order' => $order('u_p2'),
+    'idHash' => $hash,
+    'finalized' => true,
+], false, $covered);
+check($late('late1', 15, null)['rejectedReason'] === 'tick_ahead_of_host', 'without a covering snapshot the row is ahead of the host');
+check($late('late2', 21, 20)['rejectedReason'] === 'tick_ahead_of_host', 'a row past the covering snapshot is still ahead of the host');
+check($late('late3', 9, 20)['rejectedReason'] === 'tick_in_past', 'a covering snapshot does not reopen past ticks');
+
+$append = new ReflectionMethod(PersistHostCyclesHandler::class, 'appendRow');
+$append->setAccessible(true);
+$covered = $append->invoke(null, $s, $lobby, $game, [
+    'atTick' => 10,
+    'order' => $order('u_p2'),
+    'idHash' => 'late4',
+    'finalized' => true,
+    'playerId' => 'p2',
+], 20);
+check($covered['rejectedReason'] === null, 'a relayed row the snapshot covers is accepted');
+$stored = array_values(array_filter(
+    $s->getOrdersRange($lobby, $game, null, null),
+    static fn(array $r): bool => ($r['idHash'] ?? null) === 'late4',
+));
+check(count($stored) === 1 && ($stored[0]['playerId'] ?? null) === 'p2', 'the covered row is stored under the relayed player id');
+
 removeTree($root);
 echo $failures === 0 ? "All checks passed\n" : "{$failures} check(s) failed\n";
 exit($failures === 0 ? 0 : 1);

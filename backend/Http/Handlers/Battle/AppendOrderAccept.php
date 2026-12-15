@@ -32,6 +32,9 @@ final class AppendOrderAccept
      *   minAllowedTick?: int,
      *   telemetry: array<string, mixed>
      * }
+     * @param int|null $coveredThroughTick Host persist-cycles only: the tick of the snapshot written in the same
+     *   request, after this row. The host already simulated through it, so rows up to that tick are not
+     *   `tick_ahead_of_host` (the ceiling widens to it). `tick_in_past` is unchanged.
      */
     public static function tryAppend(
         BattleStorage $storage,
@@ -40,6 +43,7 @@ final class AppendOrderAccept
         string $playerId,
         array $payload,
         bool $skipUnitOwnerCheck = false,
+        ?int $coveredThroughTick = null,
     ): array {
         $requestedAtTick = (int) $payload['atTick'];
         $order = $payload['order'];
@@ -80,7 +84,7 @@ final class AppendOrderAccept
         }
         // When paused for orders atTick T, fingerprints often lag at T−1 until the next tick completes.
         // Using hostTick+1 avoids falsely rejecting legitimate orders while async snapshot catch-up races.
-        $maxAllowedTick = max($hostTick + 1, $pauseAtTick ?? -1);
+        $maxAllowedTick = max($hostTick + 1, $pauseAtTick ?? -1, $coveredThroughTick ?? -1);
         if ($requestedAtTick > $maxAllowedTick) {
             return [
                 'appended' => false,
