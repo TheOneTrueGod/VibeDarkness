@@ -9,6 +9,7 @@ import { circleOverlapsCone } from './coneGeometry';
 import { filterCombatHitTargets } from './combatTargetFilter';
 import { getDirectionFromTo } from './targetHelpers';
 import { priorityFillHits } from './priorityFillHits';
+import { isImmuneToForcedMovement } from '../game/units/unitTag';
 
 export interface SelectNearestToPointInConeOptions {
     caster: Pick<Unit, 'x' | 'y' | 'teamId'>;
@@ -58,6 +59,32 @@ export function selectNearestToPointInCone(options: SelectNearestToPointInConeOp
         .sort((a, b) => a.d - b.d || (a.unit.id < b.unit.id ? -1 : a.unit.id > b.unit.id ? 1 : 0))
         .map((e) => e.unit);
     return priorityFillHits(priorityUnitIds, byCursor, maxTargets);
+}
+
+export interface ConeMovedAndDamageOnly {
+    /** Units the gather moves (priority fill, nearest the cursor), at most `maxTargets`. */
+    moved: Unit[];
+    /** Units the gather cannot move (structures, forced-movement immune) that it still hits, at most `maxTargets`. */
+    damageOnly: Unit[];
+}
+
+/**
+ * Cone selection that splits targets by whether forced movement can move them. Movable units fill the
+ * gather's target cap, so an unmovable structure never wastes a slot or a landing spot; structures in the
+ * cone are returned separately, nearest the cursor, for damage only.
+ */
+export function selectConeMovedAndDamageOnly(options: SelectNearestToPointInConeOptions): ConeMovedAndDamageOnly {
+    const userFilter = options.filter;
+    const moved = selectNearestToPointInCone({
+        ...options,
+        filter: (u) => !isImmuneToForcedMovement(u) && (!userFilter || userFilter(u)),
+    });
+    const damageOnly = selectNearestToPointInCone({
+        ...options,
+        priorityUnitIds: [],
+        filter: (u) => isImmuneToForcedMovement(u) && (!userFilter || userFilter(u)),
+    });
+    return { moved, damageOnly };
 }
 
 export interface ComputeArcLandingSlotsOptions {

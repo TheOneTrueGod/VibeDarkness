@@ -4,12 +4,13 @@
  * Windup shows a violet cone that tightens inward. The cone faces the clicked point (never swings toward a
  * locked unit). On release the units locked on at the click that are still inside the cone come first, then
  * the enemies nearest the cursor inside the cone fill the rest (up to COLLAPSE_MAX_TARGETS); all are pulled into an arc in front of the caster, take flat damage and
- * are briefly Staggered. The cast ends COLLAPSE_FOLLOW_UP_OVERLAP before the pulled enemies land.
+ * are briefly Staggered. Structures in the cone take the damage but are never pulled and never take a pulled enemy's
+ * slot (see `selectConeMovedAndDamageOnly`). The cast ends COLLAPSE_FOLLOW_UP_OVERLAP before the pulled enemies land.
  *
  * Research: `damageFlat` adds damage, `maxTargetsFlat` pulls more enemies, and `rangeMult` lengthens the cone
  * (and the landing clamp with it).
  *
- * Reusable pieces: `selectNearestToPointInCone` / `computeArcLandingSlots` (abilities/gatherHelpers),
+ * Reusable pieces: `selectConeMovedAndDamageOnly` / `computeArcLandingSlots` (abilities/gatherHelpers),
  * aimed knockback with `durationOverride`, `tryApplyStagger`, and the ConeCollapse / TetherRibbon effects.
  */
 
@@ -18,7 +19,7 @@ import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { buildComboToTagCancelDef, castHitAtLeast, recordCastHits } from '../../../abilities/comboCancel/comboToTagCancel';
-import { computeArcLandingSlots, selectNearestToPointInCone } from '../../../abilities/gatherHelpers';
+import { computeArcLandingSlots, selectConeMovedAndDamageOnly } from '../../../abilities/gatherHelpers';
 import { drawConeSlice } from '../../../abilities/previewHelpers';
 import { getDirectionFromTo } from '../../../abilities/targetHelpers';
 import { resolveSelectStepAim, selectStepLockOnUnitIds } from '../../../abilities/targeting';
@@ -42,6 +43,7 @@ import { Effect } from '../../../game/effects/Effect';
 import type { EngineContext } from '../../../game/EngineContext';
 import type { ActiveAbility } from '../../../game/types';
 import type { Unit } from '../../../game/units/Unit';
+import { isImmuneToForcedMovement } from '../../../game/units/unitTag';
 import type { KnockbackSource } from '../../../game/units/unitTypes';
 import type { HitboxPreviewCaster } from '../../../hitboxes/Hitbox';
 import { TruncatedConeHitboxSpec } from '../../../hitboxes/TruncatedConeHitbox';
@@ -89,7 +91,7 @@ const COMBO_POINT = RELEASE_END + COLLAPSE_COOLDOWN_DURATION;
 const CAST_END = COMBO_POINT + COLLAPSE_COMBO_COOLDOWN;
 
 const TOOLTIP_LINES = [
-    `{Pull ${COLLAPSE_KNOCKBACK_TIER}} up to {{MAX_TARGETS}} enemies in front of you for {{DAMAGE}} damage and {Stagger ${formatTooltipNumber(COLLAPSE_FLING_DURATION + COLLAPSE_STAGGER_LINGER)}}`,
+    `{Pull ${COLLAPSE_KNOCKBACK_TIER}} up to {{MAX_TARGETS}} enemies in front of you for {{DAMAGE}} damage and {Stagger ${formatTooltipNumber(COLLAPSE_FLING_DURATION + COLLAPSE_STAGGER_LINGER)}}. Structures in the cone take the damage but are not pulled`,
 ] as const;
 
 type CollapseModifierHolder = { abilityModifiers?: { [abilityId: string]: Pick<AbilityModifier, 'rangeMult' | 'maxTargetsFlat'> } };
@@ -153,14 +155,18 @@ class CollapseConeHitbox extends TruncatedConeHitboxSpec {
             strokeAlpha: 0.5,
         });
         // Highlight only the units the release would pull: nearest the cursor, same tie-break as the selection.
-        return [...inCone]
+        const byCursor = [...inCone]
             .sort(
                 (a, b) =>
                     (a.x - mouseWorld.x) ** 2 + (a.y - mouseWorld.y) ** 2 -
                         ((b.x - mouseWorld.x) ** 2 + (b.y - mouseWorld.y) ** 2) ||
                     (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
             )
-            .slice(0, collapseMaxTargets(caster));
+        const max = collapseMaxTargets(caster);
+        return [
+            ...byCursor.filter((u) => !isImmuneToForcedMovement(u)).slice(0, max),
+            ...byCursor.filter((u) => isImmuneToForcedMovement(u)).slice(0, max),
+        ];
     }
 }
 
@@ -255,7 +261,7 @@ function releaseCollapse(
     const damage = COLLAPSE_DAMAGE + (caster.abilityModifiers?.[abilityId]?.damageFlat ?? 0);
     spawnReleaseEffects(engine, caster, aim, length);
 
-    const targets = selectNearestToPointInCone({
+    const { moved: targets, damageOnly } = selectConeMovedAndDamageOnly({
         caster,
         units: engine.units,
         aim,
@@ -267,7 +273,17 @@ function releaseCollapse(
         priorityUnitIds: lockedUnitIds,
         gameTime: engine.gameTime,
     });
-    if (targets.length === 0) return;
+    const impact = resolveHitImpactSeconds(getAbility(abilityId));
+    // Structures are not pulled, but the collapse still crushes them.
+    for (const structure of damageOnly) {
+        structure.takeDamage(damage, caster.id, engine.eventBus, { source: { kind: 'ability', abilityId: CARD_ID } });
+        applyUnitHitPause(caster, { seconds: impact.hitstopSeconds, kind: 'hit_stop' }, engine.gameTime, engine.roundNumber);
+        pulled++;
+    }
+    if (targets.length === 0) {
+        recordCastHits(caster, abilityId, pulled);
+        return;
+    }
 
     const slots = computeArcLandingSlots({
         caster,
@@ -280,7 +296,6 @@ function releaseCollapse(
 
     const knockbackEngine = knockbackCtxFromEngine(engine);
     const source: KnockbackSource = { unitId: caster.id, abilityId };
-    const impact = resolveHitImpactSeconds(getAbility(abilityId));
 
     targets.forEach((target, i) => {
         const slot = slots[i];
@@ -300,7 +315,7 @@ function releaseCollapse(
             // Gather, not a collision attack: pulled enemies pass through each other (Force Push owns collision damage).
             { collideWithUnits: false },
         );
-        // Juggernaut/structure/iFrames fully resist the pull: no damage, no stagger.
+        // Juggernaut/iFrames fully resist the pull: no damage, no stagger (structures were split off above).
         if (result.outcome === 'fully_resisted') return;
         pulled++;
 

@@ -15,6 +15,7 @@ import { getUnitEffectiveSpeed } from '../../../game/units/unitAbilityQueries';
 import { updateUnit } from '../../../game/units/unitMovementTick';
 import { DEFAULT_UNIT_RADIUS } from '../../../game/units/unit_defs/unitConstants';
 import type { TeamId } from '../../../game/teams';
+import { UnitTag } from '../../../game/units/unitTag';
 import { STAGGERED_BUFF_TYPE } from '../../../buffs/StaggeredBuff';
 import { ExposedBuff, EXPOSED_BUFF_TYPE } from '../../../buffs/ExposedBuff';
 import { GRAVITY_DEFAULT_MAX, Gravity } from '../../../resources/Gravity';
@@ -292,6 +293,28 @@ describe('CollapseAbility', () => {
         expect(a.x).toBeCloseTo(caster.x + radius, 0);
         // The others split to either side of the aim line.
         expect(Math.sign(b.y - SHARED_Y)).not.toBe(Math.sign(c.y - SHARED_Y));
+    });
+
+    it('damages a structure in the cone without pulling it or taking a pulled enemy\'s slot', () => {
+        const caster = makeCaster();
+        const structure = makeUnit('nest', 125, SHARED_Y, 'enemy');
+        structure.tags = [UnitTag.Structure];
+        const movers = ['a', 'b', 'c'].map((id, i) => makeUnit(id, 130 + i * 5, SHARED_Y + (i - 1) * 12, 'enemy'));
+        const units = [caster, structure, ...movers];
+        const { engine } = makeEngine(units);
+
+        cast(caster, engine);
+        advance(units, engine, AFTER_LANDING, [caster]);
+
+        expect(structure.x).toBe(125);
+        expect(structure.y).toBe(SHARED_Y);
+        expect(structure.hp).toBe(100 - COLLAPSE_DAMAGE);
+        expect(structure.hasBuff(STAGGERED_BUFF_TYPE)).toBe(false);
+        // The structure is nearest the cursor but does not use up one of the 3 pull slots.
+        for (const m of movers) {
+            expect(m.hp).toBe(100 - COLLAPSE_DAMAGE);
+            expect(Math.hypot(m.x - caster.x, m.y - caster.y)).toBeCloseTo(caster.radius + m.radius + COLLAPSE_ARC_SPACING, 0);
+        }
     });
 
     it('staggers pulled enemies (cannot act) and the stagger outlasts the landing', () => {
