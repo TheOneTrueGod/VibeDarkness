@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
     computeTeamPerception,
     getTeamPerception,
+    getTileSightMask,
     getUnitDetection,
     invalidateTeamPerception,
     isDetectionVisible,
+    isTileInSight,
     type PerceivedUnit,
     type PerceptionEngine,
 } from './teamPerception';
@@ -260,5 +262,25 @@ describe('getTeamPerception / getUnitDetection', () => {
         expect(isDetectionVisible('heard')).toBe(false);
         expect(isDetectionVisible('felt')).toBe(false);
         expect(isDetectionVisible('hidden')).toBe(false);
+    });
+});
+
+describe('getTileSightMask / isTileInSight', () => {
+    it('treats a null mask (perception off) as everything seen', () => {
+        expect(isTileInSight(null, 3, 3)).toBe(true);
+        expect(getTileSightMask(world([player()], { lightLevelEnabled: false }), 'player')).toBeNull();
+    });
+
+    it('counts a tile in vision as seen and a distant glimpsed lit tile as not seen', () => {
+        const mask = getTileSightMask(world([player()]), 'player');
+        expect(isTileInSight(mask, VIEWER_COL + 3, ROW)).toBe(true);
+        expect(isTileInSight(mask, VIEWER_COL + 12, ROW)).toBe(false);
+    });
+
+    it('does not count tremorsense as sight', () => {
+        const viewer = player({ senseGrants: [TREMORSENSE_GRANT] });
+        const e = world([viewer, unitAt('e', 'enemy', VIEWER_COL + 4)], { dark: () => true });
+        const mask = getTileSightMask(e, 'player');
+        expect(isTileInSight(mask, VIEWER_COL + 4, ROW)).toBe(false);
     });
 });

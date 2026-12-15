@@ -367,3 +367,21 @@ export function getUnitDetection(engine: PerceptionEngine, teamId: TeamId, unit:
     if (known) return known;
     return build.ctx ? detectUnit(build.ctx, teamId, unit) : 'seen';
 }
+
+/**
+ * The tiles `teamId` can actually see, for hiding tile-bound visuals (terrain effects, special tiles).
+ * Sight only: it is the vision mask, so hearing and tremorsense never reveal a tile, and neither does a
+ * lit tile that is merely glimpsed. Returns null when perception is not limiting what is drawn (light
+ * system off, or a debug bypass), meaning every tile counts as seen. Cached per tick like the rest.
+ */
+export function getTileSightMask(engine: PerceptionEngine, teamId: TeamId): TeamPerception | null {
+    if (!isPerceptionActive(engine)) return null;
+    return getTeamPerception(engine, teamId);
+}
+
+/** True when `col,row` is in `mask` (a {@link getTileSightMask} result; null = everything is seen). */
+export function isTileInSight(mask: Pick<TeamPerception, 'width' | 'height' | 'visibleTiles'> | null, col: number, row: number): boolean {
+    if (!mask) return true;
+    if (col < 0 || row < 0 || col >= mask.width || row >= mask.height) return true;
+    return mask.visibleTiles[row * mask.width + col] === 1;
+}

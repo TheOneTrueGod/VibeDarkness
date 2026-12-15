@@ -37,7 +37,7 @@ import { TerrainSiphonRenderer } from './renderers/TerrainSiphonRenderer';
 import { TetherRenderer } from './renderers/TetherRenderer';
 import { UnitGroundMarkRenderer } from './renderers/UnitGroundMarkRenderer';
 import { SelectedTileRenderer } from './renderers/SelectedTileRenderer';
-import { getUnitDetection, isDetectionVisible } from '../visibility/teamPerception';
+import { getTileSightMask, getUnitDetection, isDetectionVisible } from '../visibility/teamPerception';
 import { isRenderLayerVisible } from '../../../../debug/renderVisibilityStore';
 import {
 	PERF_UI,
@@ -384,7 +384,7 @@ export class GameRenderer {
 				const terrainEffectsVisible = isRenderLayerVisible('terrainEffects');
 				this.terrainEffectRenderer.setLayerVisible(terrainEffectsVisible);
 				if (terrainEffectsVisible) {
-					this.terrainEffectRenderer.render(engine, realDt ?? 0);
+					this.terrainEffectRenderer.render(engine, realDt ?? 0, getTileSightMask(engine, this.localTeamId));
 				}
 			});
 
@@ -436,7 +436,7 @@ export class GameRenderer {
 				const specialTilesVisible = isRenderLayerVisible('specialTiles');
 				this.specialTileRenderer.setLayerVisible(specialTilesVisible);
 				if (specialTilesVisible) {
-					this.specialTileRenderer.render(engine.specialTiles);
+					this.specialTileRenderer.render(engine.specialTiles, getTileSightMask(engine, this.localTeamId));
 				}
 			});
 

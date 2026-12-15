@@ -32,6 +32,11 @@ export interface TerrainEffectVisualDef {
      * set of effect tiles changes.
      */
     outline?: TerrainEffectOutlineStyle;
+    /**
+     * Keep drawing the effect on tiles the local team cannot see (sight only; hearing and tremorsense
+     * do not count). Default false: the effect is hidden on unseen tiles, per tile.
+     */
+    visibleInFog?: boolean;
 }
 
 export interface TerrainEffectOutlineStyle {

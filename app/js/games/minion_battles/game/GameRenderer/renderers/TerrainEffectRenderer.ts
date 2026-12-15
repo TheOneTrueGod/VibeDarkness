@@ -8,6 +8,7 @@ import {
     type TerrainEffectVisualDef,
 } from '../terrainEffectDefs';
 import { computeRegionOutlineLoops, type TileCell } from '../regionOutline';
+import { isTileInSight, type TeamPerception } from '../../visibility/teamPerception';
 import { getThornWearStage } from '../../terrainEffects/terrainEffectDefs';
 
 const Z_TERRAIN_EFFECTS = 10.5;
@@ -17,7 +18,7 @@ interface EffectVisual {
     effectType: string;
     container: Container;
     /** Each sprite with its full-size (scale 1) sprite scale, so fades can scale per cell in place. */
-    sprites: Array<{ sprite: Sprite; baseScaleX: number; baseScaleY: number }>;
+    sprites: Array<{ sprite: Sprite; baseScaleX: number; baseScaleY: number; col: number; row: number }>;
     /** Current visual scale / alpha multipliers (1 = as defined). */
     scale: number;
     alpha: number;
@@ -46,6 +47,10 @@ export class TerrainEffectRenderer {
     /** Perimeter outlines (`TerrainEffectVisualDef.outline`), drawn under the effect sprites. */
     private outlineGraphics: Graphics = new Graphics();
     private outlineSignature = '';
+    /** Hash of which outlined tiles were in sight when the outlines were last drawn. */
+    private outlineSightHash = 0;
+    /** Rasterized cells per outlined record (id@revision), so the per-frame sight hash allocates nothing. */
+    private outlineCells: Map<string, TileCell[]> = new Map();
 
     constructor(private readonly gameContainer: Container) {
         this.terrainEffectsContainer.zIndex = Z_TERRAIN_EFFECTS;
@@ -58,7 +63,7 @@ export class TerrainEffectRenderer {
     }
 
     /** `realDt` is wall-clock seconds since the last frame; it drives exit animations even while paused. */
-    render(engine: GameEngine, realDt = 0): void {
+    render(engine: GameEngine, realDt = 0, sight: TeamPerception | null = null): void {
         const activeEffects = engine.terrainLayers.allEffects;
         const activeIds = new Set<string>();
 
@@ -111,22 +116,53 @@ export class TerrainEffectRenderer {
         }
 
         this.advanceExits(realDt);
-        this.updateOutlines(activeEffects);
+        this.applyFogVisibility(sight);
+        this.updateOutlines(activeEffects, sight);
+    }
+
+    /**
+     * Hide each cell of an effect whose tile the local team cannot see (`sight` null = all seen). Defs
+     * opt out with `visibleInFog`. Indexed lookups only; exiting visuals keep their last state.
+     */
+    private applyFogVisibility(sight: TeamPerception | null): void {
+        for (const visual of this.effectVisuals.values()) {
+            const hides = sight !== null && !TERRAIN_EFFECT_VISUAL_DEFS[visual.effectType]?.visibleInFog;
+            for (const entry of visual.sprites) {
+                entry.sprite.visible = !hides || isTileInSight(sight, entry.col, entry.row);
+            }
+        }
     }
 
     /**
      * Perimeter outlines for defs with `outline`. Records sharing a style merge into one region; the
      * graphics are rebuilt only when the set of outlined records (id + revision) changes.
      */
-    private updateOutlines(activeEffects: ReadonlyMap<string, TerrainEffectRecord>): void {
+    private updateOutlines(activeEffects: ReadonlyMap<string, TerrainEffectRecord>, sight: TeamPerception | null): void {
         const parts: string[] = [];
+        const liveKeys = new Set<string>();
+        let sightHash = 0;
         for (const [id, record] of activeEffects) {
-            const style = TERRAIN_EFFECT_VISUAL_DEFS[record.effectType]?.outline;
-            if (style) parts.push(`${id}@${record.revision ?? 0}:${outlineStyleKey(style)}`);
+            const def = TERRAIN_EFFECT_VISUAL_DEFS[record.effectType];
+            const style = def?.outline;
+            if (!style) continue;
+            const key = `${id}@${record.revision ?? 0}`;
+            parts.push(`${key}:${outlineStyleKey(style)}`);
+            if (sight === null || def.visibleInFog) continue;
+            liveKeys.add(key);
+            let cells = this.outlineCells.get(key);
+            if (!cells) {
+                cells = rasterizeArea(record.area);
+                this.outlineCells.set(key, cells);
+            }
+            for (const cell of cells) {
+                sightHash = (Math.imul(sightHash, 31) + (isTileInSight(sight, cell.col, cell.row) ? 1 : 2)) | 0;
+            }
         }
+        for (const key of this.outlineCells.keys()) if (!liveKeys.has(key)) this.outlineCells.delete(key);
         const signature = parts.join('|');
-        if (signature === this.outlineSignature) return;
+        if (signature === this.outlineSignature && sightHash === this.outlineSightHash) return;
         this.outlineSignature = signature;
+        this.outlineSightHash = sightHash;
 
         const regions = new Map<string, { style: TerrainEffectOutlineStyle; tiles: Map<string, TileCell> }>();
         for (const record of activeEffects.values()) {
@@ -138,7 +174,11 @@ export class TerrainEffectRenderer {
                 region = { style, tiles: new Map() };
                 regions.set(key, region);
             }
-            for (const cell of rasterizeArea(record.area)) region.tiles.set(`${cell.col},${cell.row}`, cell);
+            const hides = sight !== null && !TERRAIN_EFFECT_VISUAL_DEFS[record.effectType]?.visibleInFog;
+            for (const cell of rasterizeArea(record.area)) {
+                if (hides && !isTileInSight(sight, cell.col, cell.row)) continue;
+                region.tiles.set(`${cell.col},${cell.row}`, cell);
+            }
         }
 
         const g = this.outlineGraphics;
@@ -223,7 +263,7 @@ export class TerrainEffectRenderer {
             sprite.x = col * CELL_SIZE + CELL_SIZE / 2;
             sprite.y = row * CELL_SIZE + yOffset;
             container.addChild(sprite);
-            sprites.push({ sprite, baseScaleX: sprite.scale.x, baseScaleY: sprite.scale.y });
+            sprites.push({ sprite, baseScaleX: sprite.scale.x, baseScaleY: sprite.scale.y, col, row });
         }
 
         this.terrainEffectsContainer.addChild(container);

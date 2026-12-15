@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
-import { getSpecialTileDef } from '../../../storylines/specialTileDefs';
+import { getSpecialTileDef, isSpecialTileHiddenInFog } from '../../../storylines/specialTileDefs';
+import { isTileInSight, type TeamPerception } from '../../visibility/teamPerception';
 import type { SpecialTile } from '../../specialTiles/SpecialTile';
 import type { AssetRegistry } from '../AssetRegistry';
 import { strokeClockwiseArc } from './castStateRingVisual';
@@ -66,7 +67,8 @@ export class SpecialTileRenderer {
             : this.specialTilesContainer;
     }
 
-    render(specialTiles: SpecialTile[]): void {
+    /** `sight` is the local team's sight mask (`getTileSightMask`); null = every tile is seen. */
+    render(specialTiles: SpecialTile[], sight: TeamPerception | null = null): void {
         for (const tile of specialTiles) {
             if (tile.hp <= 0) continue;
             let visual = this.specialTileVisuals.get(tile.id);
@@ -80,6 +82,8 @@ export class SpecialTileRenderer {
             if (visual) {
                 visual.x = tile.col * CELL_SIZE + CELL_SIZE / 2;
                 visual.y = tile.row * CELL_SIZE + CELL_SIZE / 2;
+                visual.visible =
+                    !isSpecialTileHiddenInFog(getSpecialTileDef(tile.defId)) || isTileInSight(sight, tile.col, tile.row);
                 if (tile.defId === 'Campfire' && visual.children.length > 1) {
                     const hpBar = visual.getChildAt(1) as Graphics;
                     if (hpBar) {

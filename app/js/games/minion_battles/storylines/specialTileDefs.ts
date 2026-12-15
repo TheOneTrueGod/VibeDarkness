@@ -31,6 +31,11 @@ interface SpecialTileDefBase {
      * (a landmark the players can find in the dark). Render-only; no effect on light or AI.
      */
     visibleInDarkness?: boolean;
+    /**
+     * Hide the tile while the local team cannot see its tile (sight only). Default: hidden, except
+     * for `visibleInDarkness` landmarks, which stay drawn. Render-only.
+     */
+    hiddenInFog?: boolean;
     /** Starts dormant and activates when players stand near it (see `ProximityActivationSpec`). */
     proximityActivation?: ProximityActivationSpec;
     /**
@@ -157,7 +162,7 @@ export const CORRUPTED_CRYSTAL_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' |
 
 /** Registry of special tile definitions by ID. Light and maxHp come from mission placement. */
 export const SPECIAL_TILE_DEFS: Record<string, SpecialTileDef> = {
-    Campfire: { id: 'Campfire', image: CAMPFIRE_DATA_URL },
+    Campfire: { id: 'Campfire', image: CAMPFIRE_DATA_URL, hiddenInFog: false },
     Crystal: { id: 'Crystal', image: CRYSTAL_DATA_URL },
     /** Ring in the Crystal's pale blue: a dark crystal's progress is its purification. */
     DarkCrystal: { id: 'DarkCrystal', image: DARK_CRYSTAL_DATA_URL, progressRingColor: 0x7dd3fc },
@@ -174,6 +179,12 @@ export const SPECIAL_TILE_DEFS: Record<string, SpecialTileDef> = {
         visibleInDarkness: true,
     },
 };
+
+/** Whether a special tile of this def is hidden while its tile is unseen (`hiddenInFog`, default: not a `visibleInDarkness` landmark). */
+export function isSpecialTileHiddenInFog(def: SpecialTileDef | undefined): boolean {
+    if (!def) return false;
+    return def.hiddenInFog ?? !def.visibleInDarkness;
+}
 
 export function getSpecialTileDef(id: string): SpecialTileDef | undefined {
     return SPECIAL_TILE_DEFS[id];
