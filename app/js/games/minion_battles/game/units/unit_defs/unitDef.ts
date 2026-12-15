@@ -3,6 +3,7 @@
  * GameRenderer calls renderUnit(unit, context); the appropriate UnitDef creates the visual.
  */
 
+import { STACK_OUTLINE_WIDTH, stackOutlineTier } from '../stackRules';
 import { PLAYER_BASE_HP, PLAYER_FOOD_HP } from '../../../character_defs/hungerHealth';
 import { Container, Graphics, Sprite, Text, TextStyle, type Texture } from 'pixi.js';
 import { createBadge, updateBadgeText } from '../../GameRenderer/PixiComponents';
@@ -1488,10 +1489,20 @@ export function paintUnitBody(body: Graphics, unit: Unit, bodyColor: number = ge
     if (spectral) {
         body.fill({ color: spectral.bodyColor, alpha: spectral.bodyAlpha });
         body.stroke({ color: spectral.tint, width: 1, alpha: 0.6 });
+        paintStackOutline(body, unit);
         return;
     }
     body.fill(bodyColor);
     body.stroke({ color: 0x000000, width: 1 });
+    paintStackOutline(body, unit);
+}
+
+/** Stacks of 2+ get a thicker inner ring coloured by stack size (`STACK_OUTLINE_TIERS`). Reuses `body`; no allocations. */
+function paintStackOutline(body: Graphics, unit: Unit): void {
+    const tier = stackOutlineTier(unit.stackSize);
+    if (!tier) return;
+    body.circle(0, 0, Math.max(1, unit.radius - STACK_OUTLINE_WIDTH / 2));
+    body.stroke({ color: tier.color, width: STACK_OUTLINE_WIDTH });
 }
 
 /** Per-character spectral sprite look (undefined = draw the sprite normally). */

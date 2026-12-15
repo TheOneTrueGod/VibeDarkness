@@ -21,3 +21,32 @@ export function getStackDamageMultiplier(stackSize: number): number {
     const extraMembers = Math.max(0, Math.floor(stackSize) - 1);
     return 1 + extraMembers * STACK_DAMAGE_SCALING.bonusPerExtraMember;
 }
+
+/** One stack-size outline tier: applies while `stackSize < below`. */
+export interface StackOutlineTier {
+    readonly name: string;
+    /** Exclusive upper bound; the last tier uses `Infinity`. */
+    readonly below: number;
+    readonly color: number;
+}
+
+/**
+ * Outline colour per stack size, ordered by `below`. Stacks of 1 get no outline. Tune thresholds/colours here.
+ */
+export const STACK_OUTLINE_TIERS: readonly StackOutlineTier[] = [
+    { name: 'light gray', below: 10, color: 0xd1d5db },
+    { name: 'dark gray', below: 25, color: 0x4b5563 },
+    { name: 'bronze', below: 50, color: 0xcd7f32 },
+    { name: 'silver', below: 75, color: 0xe5e7eb },
+    { name: 'gold', below: Infinity, color: 0xfacc15 },
+];
+
+/** Stroke width of the stack outline, drawn inside the unit's radius. */
+export const STACK_OUTLINE_WIDTH = 3;
+
+/** Outline tier for a stack of `stackSize`, or null for a lone unit (size 1 or less). */
+export function stackOutlineTier(stackSize: number): StackOutlineTier | null {
+    if (!(stackSize > 1)) return null;
+    for (const tier of STACK_OUTLINE_TIERS) if (stackSize < tier.below) return tier;
+    return STACK_OUTLINE_TIERS[STACK_OUTLINE_TIERS.length - 1];
+}
