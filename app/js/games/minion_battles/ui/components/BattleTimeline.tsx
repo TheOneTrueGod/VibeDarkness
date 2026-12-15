@@ -22,6 +22,7 @@ import { SHIELD_RESOURCE_COLOR } from '../../resources/resourceDisplayDefs';
 import { TimelinePhaseSegment } from './TimelinePhaseSegment';
 import { TimelineHoverFlyout, type TimelineHoverFlyoutProps } from './TimelineHoverFlyout';
 import { UnitBuffIconRow } from './buffs/BuffIconRow';
+import { ResourceBarRow } from './resources/ResourceBarRow';
 import { timelineShowsUnitName } from './timelineUnitName';
 import {
     AbilityPhase,
@@ -352,6 +353,19 @@ function hpBarColorClass(hp: number, maxHp: number, alive: boolean): string {
     if (pct > 60) return 'bg-green-500';
     if (pct > 30) return 'bg-yellow-500';
     return 'bg-red-500';
+}
+
+/** A unit's ability resource bars (not movement, not slot-reserving ones), small enough for a timeline row. */
+function TimelineResourceBars({ unit }: { unit: Unit }) {
+    const resources = unit.resources.filter((r) => r.id !== 'movement_points' && !r.reservesSlotsOf);
+    if (resources.length === 0) return null;
+    return (
+        <div data-testid="timeline-resource-bars" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+            {resources.map((r) => (
+                <ResourceBarRow key={r.id} resource={r} compact />
+            ))}
+        </div>
+    );
 }
 
 function UnitRailIcon({
@@ -1038,6 +1052,9 @@ function renderPlayerUnitTimelineUnified(
                         </button>
                     )}
                 </div>
+                <div className="relative z-10 pl-1 pt-0.5">
+                    <TimelineResourceBars unit={unit} />
+                </div>
             </div>
         );
     }
@@ -1101,6 +1118,7 @@ function renderPlayerUnitTimelineUnified(
                     </span>
                 )}
             </div>
+            <TimelineResourceBars unit={unit} />
             {track}
         </div>
     );

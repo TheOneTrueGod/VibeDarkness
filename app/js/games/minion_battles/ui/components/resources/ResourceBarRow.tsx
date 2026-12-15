@@ -15,6 +15,8 @@ interface ResourceBarRowProps {
     resource: ResourceDisplay;
     /** Hold the tooltip open (the storybook). Hover opens it otherwise. */
     tooltipOpen?: boolean;
+    /** Small icon and a narrow bar, for tight spots such as the timeline. Does not register tutorial HUD anchors. */
+    compact?: boolean;
 }
 
 function ResourceBarContent({ resource }: { resource: ResourceDisplay }) {
@@ -58,7 +60,7 @@ function TooltipLine({ line, color, muted }: { line: string; color: string; mute
     );
 }
 
-export function ResourceBarRow({ resource, tooltipOpen = false }: ResourceBarRowProps) {
+export function ResourceBarRow({ resource, tooltipOpen = false, compact = false }: ResourceBarRowProps) {
     const tooltipAnchorRef = useRef<HTMLDivElement | null>(null);
     const [hovered, setHovered] = useState(false);
     // The Reactions tutorial points at the Reflex row; resource cost tutorials point at any row.
@@ -68,10 +70,11 @@ export function ResourceBarRow({ resource, tooltipOpen = false }: ResourceBarRow
     const anchorRef = useCallback(
         (el: HTMLDivElement | null) => {
             tooltipAnchorRef.current = el;
+            if (compact) return;
             rowAnchorRef(el);
             if (isReflex) reflexAnchorRef(el);
         },
-        [rowAnchorRef, reflexAnchorRef, isReflex],
+        [rowAnchorRef, reflexAnchorRef, isReflex, compact],
     );
     return (
         <div
@@ -127,7 +130,7 @@ export function ResourceBarRow({ resource, tooltipOpen = false }: ResourceBarRow
             <div className="relative shrink-0">
                 <ResourceIcon
                     resourceId={resource.id}
-                    size={20}
+                    size={compact ? 14 : 20}
                 />
                 <span
                     className="absolute -bottom-0.5 -right-1 rounded px-0.5 text-[8px] font-bold leading-none text-white"
@@ -137,7 +140,7 @@ export function ResourceBarRow({ resource, tooltipOpen = false }: ResourceBarRow
                 </span>
             </div>
             {/* Bar — fixed width so all resource types align */}
-            <div className="w-[160px] shrink-0">
+            <div className={compact ? 'w-[64px] shrink-0' : 'w-[160px] shrink-0'}>
                 <ResourceBarContent resource={resource} />
             </div>
         </div>
