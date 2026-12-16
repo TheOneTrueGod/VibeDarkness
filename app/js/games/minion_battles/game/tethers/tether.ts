@@ -14,7 +14,9 @@
  * - Does NOT block projectiles, beams or hitboxes (they never ask), and does not block forced movement
  *   (knockback, nudge, hover) which does not go through the walk step.
  * - Keeps the child within `tetherMaxLength` of the parent (the Bud's leash; `clampToLeash`).
- * - Exposes a sway for the renderer (`tetherVinePoints`, `tetherSwayPhase`).
+ * - Exposes a sway for the renderer (`tetherVinePoints`, `tetherSwayPhase`). A child whose plant form has a stalk
+ *   (`PlantFormDef.stemJoin`) is drawn with the vine ending at the stalk tip and curving in along it (`TetherVineEnd`);
+ *   walk-blocking and Briar still use the straight line to the child's centre (about one stalk length apart).
  * - When the child dies it becomes Briar on the tiles it covered (`tetherCoveredTiles`).
  *
  * Known limit: the nav grid does not know about tethers, so a path planned through a living tether stalls
@@ -217,14 +219,30 @@ export const TETHER_SWAY_AMPLITUDE = 7;
 export const TETHER_SEGMENTS = 12;
 
 /**
+ * How a vine arrives at its child end (`tetherVinePoints`): `dirX/dirY` is the unit vector pointing out of the end,
+ * away from the head (a stalk's direction), and `leadPx` how far the curve keeps to that line before it bends.
+ */
+export interface TetherVineEnd {
+    dirX: number;
+    dirY: number;
+    leadPx: number;
+}
+
+/**
  * Vine polyline for the renderer: `segments + 1` points from the parent end to the child end, offset sideways by a
  * wave that travels from the parent to the child over `timeSec`. The ends do not move (the wave is pinned to 0 there).
+ *
+ * With `end`, the vine's base path is a cubic Bezier that leaves the parent end straight toward the child and comes
+ * into the child end along `-end.dir` (lined up with a stalk), so it bends round the head when the stalk points away
+ * from the parent; the sway rides on the curve's own normal. Without `end`, it is a straight line.
  */
 export function tetherVinePoints(
     seg: Pick<TetherSegment, 'ax' | 'ay' | 'bx' | 'by' | 'childId'>,
     timeSec: number,
     segments: number = TETHER_SEGMENTS,
+    end?: TetherVineEnd,
 ): { x: number; y: number }[] {
+    if (end) return curvedVinePoints(seg, timeSec, segments, end);
     const dx = seg.bx - seg.ax;
     const dy = seg.by - seg.ay;
     const len = Math.hypot(dx, dy) || 1;
@@ -239,6 +257,49 @@ export function tetherVinePoints(
         const envelope = Math.sin(Math.PI * t);
         const offset = Math.sin(t * Math.PI * 2 * waves - timeSec * 2.4 + phase) * TETHER_SWAY_AMPLITUDE * envelope;
         points.push({ x: seg.ax + dx * t + nx * offset, y: seg.ay + dy * t + ny * offset });
+    }
+    return points;
+}
+
+/** `tetherVinePoints` with an `end`: c1 = a + (b - a) / 3, c2 = b + dir * leadPx. */
+function curvedVinePoints(
+    seg: Pick<TetherSegment, 'ax' | 'ay' | 'bx' | 'by' | 'childId'>,
+    timeSec: number,
+    segments: number,
+    end: TetherVineEnd,
+): { x: number; y: number }[] {
+    const { ax, ay, bx, by } = seg;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.hypot(dx, dy) || 1;
+    const c1x = ax + dx / 3;
+    const c1y = ay + dy / 3;
+    const c2x = bx + end.dirX * end.leadPx;
+    const c2y = by + end.dirY * end.leadPx;
+    const phase = tetherSwayPhase(seg.childId);
+    const waves = Math.max(1, Math.min(4, len / 90));
+    const points: { x: number; y: number }[] = [];
+    for (let i = 0; i <= segments; i++) {
+        const t = i / segments;
+        const u = 1 - t;
+        const b0 = u * u * u;
+        const b1 = 3 * u * u * t;
+        const b2 = 3 * u * t * t;
+        const b3 = t * t * t;
+        const px = b0 * ax + b1 * c1x + b2 * c2x + b3 * bx;
+        const py = b0 * ay + b1 * c1y + b2 * c2y + b3 * by;
+        // Tangent (derivative / 3), for the sway's sideways direction; the chord's when the curve stalls.
+        let tx = u * u * (c1x - ax) + 2 * u * t * (c2x - c1x) + t * t * (bx - c2x);
+        let ty = u * u * (c1y - ay) + 2 * u * t * (c2y - c1y) + t * t * (by - c2y);
+        let tl = Math.hypot(tx, ty);
+        if (tl < 1e-6) {
+            tx = dx;
+            ty = dy;
+            tl = len;
+        }
+        const envelope = Math.sin(Math.PI * t);
+        const offset = Math.sin(t * Math.PI * 2 * waves - timeSec * 2.4 + phase) * TETHER_SWAY_AMPLITUDE * envelope;
+        points.push({ x: px + (-ty / tl) * offset, y: py + (tx / tl) * offset });
     }
     return points;
 }

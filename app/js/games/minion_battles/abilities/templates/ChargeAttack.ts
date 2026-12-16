@@ -2,6 +2,7 @@ import { AbilityBase } from '../AbilityBase';
 import type { AbilityRecoveryRule, AbilityAISettings, AbilityNinjutsuConfig } from '../Ability';
 import { AbilityPhase, withJuggernautBeforeCooldown, type AbilityTimingInterval } from '../abilityTimings';
 import type { AbilityStatic, ActivePreviewEngineContext, IAbilityPreviewGraphics, AttackBlockedInfo } from '../Ability';
+import type { CastBehaviourEntry } from '../castBehaviourTypes';
 import type { UnitTag } from '../../game/units/unitTag';
 import type { AbilityEngineContext } from '../AbilityEngineContext';
 import type { Unit } from '../../game/units/Unit';
@@ -25,6 +26,7 @@ import { resolveTooltipContext } from '../abilityModifierHelpers';
 import { getCastElapsedAt } from '../../game/time/actorClock';
 import type { GrabDef } from '../../crowdControl/grab/grabTypes';
 import { unitHasActiveEvade } from '../targetLockTracking';
+import { canHit, type HitRule } from '../../game/hitRule';
 
 export interface ChargeNote {
 	targetId: string;
@@ -76,10 +78,43 @@ export interface ChargeAttackConfig {
 	juggernautWindup?: boolean;
 	/** Grab the first enemy hit instead of damaging everything crossed (see `ChargeBehaviour.withGrab`). */
 	grab?: GrabDef;
+	/**
+	 * Who the charge may hit (default hostile), passed to the charge via `ChargeBehaviour.withHitRule`. A Wild
+	 * rule (`wildHitRule`) hits every unit except kin, on any team. Also filters `trackTarget: 'nearestInRange'`.
+	 */
+	hitRule?: HitRule;
+	/** The lunge ends at the first unit it hits (`ChargeBehaviour.withStopOnFirstHit`). Default false. */
+	stopOnFirstHit?: boolean;
+	/** Seconds the charger stays where its lunge ended (an Active `'latch'` interval after the lunge). Default 0 (none). */
+	latchSeconds?: number;
+	/**
+	 * Tethered chargers (`nodeTree` Stem): the lunge and the latch stretch the leash (`CastBehaviours.StretchLeash`,
+	 * reach = `baseMaxRange + caster.radius`), then an Active `'reel'` interval of this length pulls the charger back
+	 * inside its leash (`CastBehaviours.ReelToLeash`). Does nothing for an untethered charger. Default 0 (none).
+	 */
+	reelToLeashSeconds?: number;
+	/**
+	 * Who `'tracking'` windup ticks re-aim at. `'castTarget'` (default): the unit picked at cast start.
+	 * `'nearestInRange'`: each tracking tick picks the nearest living, targetable unit within
+	 * `getRange(caster).maxRange` that the charge may hit (`canHit` with `hitRule`, default hostile; never the
+	 * caster itself), stores its id in `note.targetId`, and re-aims at it; with none in range it keeps the last aim.
+	 */
+	trackTarget?: 'castTarget' | 'nearestInRange';
+	/**
+	 * No AI aim jitter: the lunge goes straight at the tracked point. For chargers that track their target to the
+	 * end of the windup.
+	 */
+	preciseAim?: boolean;
 }
 
 /** Interval id of the tracking part of a charge windup (`trackingFraction`). */
 export const CHARGE_TRACKING_INTERVAL_ID = 'windup_tracking';
+/** Interval id of the lunge (Active; carries the Charge behaviour). */
+export const CHARGE_LUNGE_INTERVAL_ID = 'lunge';
+/** Interval id of the latch after the lunge (`latchSeconds`; Active). */
+export const CHARGE_LATCH_INTERVAL_ID = 'latch';
+/** Interval id of the reel back inside the leash (`reelToLeashSeconds`; Active). */
+export const CHARGE_REEL_INTERVAL_ID = 'reel';
 
 export class ChargeAttack extends AbilityBase<ChargeNote> {
 	readonly id: string;
@@ -128,16 +163,54 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 			]
 			: [{ id: 'windup', start: 0, end: w, abilityPhase: AbilityPhase.Windup, doNotRefund: true }];
 		const windup = config.juggernautWindup ? withJuggernautBeforeCooldown(baseWindup) : baseWindup;
+		const latch = Math.max(0, config.latchSeconds ?? 0);
+		const reel = Math.max(0, config.reelToLeashSeconds ?? 0);
+		const lungeEnd = w + l;
+		const latchEnd = lungeEnd + latch;
+		const reelEnd = latchEnd + reel;
+		// With a reel, the lunge and latch may stretch a Stem past its leash; the reel pulls the charger back.
+		const stretch = (reachPx: number | ((caster: Unit) => number)): CastBehaviourEntry[] => (reel > 0
+			? [{
+				timingStart: 'start',
+				timingEnd: 'end',
+				behaviour: CastBehaviours.StretchLeash({
+					reachPx: typeof reachPx === 'number' ? reachPx : (ctx) => reachPx(ctx.caster),
+				}),
+			}]
+			: []);
 		this.abilityTimings = [
 			...windup,
 			{
-				id: 'lunge',
+				id: CHARGE_LUNGE_INTERVAL_ID,
 				start: w,
-				end: w + l,
+				end: lungeEnd,
 				abilityPhase: AbilityPhase.Active,
-				castBehaviours: [{ timingStart: 'start', timingEnd: 'end', behaviour: this.buildChargeBehaviour() }],
+				castBehaviours: [
+					// Listed first so the stretch is in place before the lunge's first move.
+					...stretch((caster) => config.baseMaxRange + caster.radius),
+					{ timingStart: 'start', timingEnd: 'end', behaviour: this.buildChargeBehaviour() },
+				],
 			},
-			{ id: 'cooldown', start: w + l, end: w + l + cd, abilityPhase: AbilityPhase.Cooldown },
+			...(latch > 0
+				? [{
+					id: CHARGE_LATCH_INTERVAL_ID,
+					start: lungeEnd,
+					end: latchEnd,
+					abilityPhase: AbilityPhase.Active,
+					// Holds where the lunge ended: reach 0 keeps the stretch at least the current length.
+					...(reel > 0 ? { castBehaviours: stretch(0) } : {}),
+				}]
+				: []),
+			...(reel > 0
+				? [{
+					id: CHARGE_REEL_INTERVAL_ID,
+					start: latchEnd,
+					end: reelEnd,
+					abilityPhase: AbilityPhase.Active,
+					castBehaviours: [{ timingStart: 'start', timingEnd: 'end', behaviour: CastBehaviours.ReelToLeash() }] as CastBehaviourEntry[],
+				}]
+				: []),
+			{ id: 'cooldown', start: reelEnd, end: reelEnd + cd, abilityPhase: AbilityPhase.Cooldown },
 		];
 		this.targets = [{ type: 'pixel', label: 'Charge direction' }] as TargetDef[];
 		this.aiSettings = {
@@ -186,6 +259,8 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 					effectRadius: ctx.caster.radius * 2,
 				}));
 			});
+		if (config.hitRule) behaviour.withHitRule(config.hitRule);
+		if (config.stopOnFirstHit) behaviour.withStopOnFirstHit();
 		return config.grab ? behaviour.withGrab(config.grab) : behaviour;
 	}
 
@@ -196,20 +271,55 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 
 	/**
 	 * `'tracking'` windup: re-aim the lunge at the tracked unit from the caster's current position. Stops
-	 * following (aim holds) while the target is dodging, once it is gone, or when nothing is tracked.
+	 * following (aim holds) while the target is dodging, once it is gone, or when nothing is tracked. With
+	 * `trackTarget: 'nearestInRange'` the tracked unit is re-picked every tick (see `findNearestHittableInRange`).
 	 */
 	onTrackingTick(engine: unknown, caster: Unit, active: ActiveAbility): void {
 		const note = this.getChargeNote(caster, active);
-		if (!note?.targetId) return;
-		const target = (engine as AbilityEngineContext).getUnit(note.targetId);
-		if (!target?.isAlive() || target.isUntargetable() || unitHasActiveEvade(target)) return;
+		if (!note) return;
+		const eng = engine as AbilityEngineContext;
+		const target = this.config.trackTarget === 'nearestInRange'
+			? this.findNearestHittableInRange(eng, caster)
+			: this.findCastTarget(eng, note);
+		if (!target) return;
+		note.targetId = target.id;
 		note.targetX = target.x;
 		note.targetY = target.y;
 		note.lungeStartX = caster.x;
 		note.lungeStartY = caster.y;
-		const { dirX, dirY } = computeLungeChargeDirection(caster, caster.x, caster.y, target.x, target.y);
+		const { dirX, dirY } = computeLungeChargeDirection(
+			caster, caster.x, caster.y, target.x, target.y, { jitter: !this.config.preciseAim },
+		);
 		note.chargeDirX = dirX;
 		note.chargeDirY = dirY;
+	}
+
+	/** The unit picked at cast start, while it can still be followed (alive, targetable, not dodging). */
+	private findCastTarget(eng: AbilityEngineContext, note: ChargeNote): Unit | null {
+		if (!note.targetId) return null;
+		const target = eng.getUnit(note.targetId);
+		if (!target?.isAlive() || target.isUntargetable() || unitHasActiveEvade(target)) return null;
+		return target;
+	}
+
+	/**
+	 * Nearest living, targetable, non-dodging unit (centre distance) within `getRange(caster).maxRange` that the
+	 * charge may hit under its `hitRule`; never the caster. Ties keep the first in `engine.units` order. Null when none.
+	 */
+	private findNearestHittableInRange(eng: AbilityEngineContext, caster: Unit): Unit | null {
+		const maxRange = this.getRange(caster).maxRange;
+		let best: Unit | null = null;
+		let bestDist = Infinity;
+		for (const unit of eng.units) {
+			if (unit.id === caster.id) continue;
+			if (!unit.isAlive() || unit.isUntargetable() || unitHasActiveEvade(unit)) continue;
+			if (!canHit(this.config.hitRule, caster.teamId, unit)) continue;
+			const dist = Math.hypot(unit.x - caster.x, unit.y - caster.y);
+			if (dist > maxRange || dist >= bestDist) continue;
+			best = unit;
+			bestDist = dist;
+		}
+		return best;
 	}
 
 	getTooltipText(gameState?: unknown): string[] {
@@ -341,7 +451,7 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 		const lungeStartX = caster.x;
 		const lungeStartY = caster.y;
 		const { dirX: chargeDirX, dirY: chargeDirY } = computeLungeChargeDirection(
-			caster, lungeStartX, lungeStartY, aim.targetX, aim.targetY,
+			caster, lungeStartX, lungeStartY, aim.targetX, aim.targetY, { jitter: !this.config.preciseAim },
 		);
 		return {
 			targetId: aim.targetId,

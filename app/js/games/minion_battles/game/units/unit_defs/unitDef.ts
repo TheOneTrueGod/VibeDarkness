@@ -65,6 +65,7 @@ import {
     ENEMY_POD_MORTAR,
     ENEMY_HIVE_GOURD,
     ENEMY_CREEPER,
+    ENEMY_SNAPJAW,
     ENEMY_GLOAM_LILY,
 } from '../../../constants/enemyConstants';
 import { NODE_TREE_COMPONENT } from '../components/nodeTree';
@@ -106,6 +107,9 @@ import {
     GARDEN_WILD_HIT_RULE,
     DRINK_LIGHT_ABILITY_ID,
     GLOAM_LILY_HP,
+    SNAPJAW_HP,
+    SNAPJAW_STEM_JOIN,
+    SNAPJAW_LEASH_BEYOND_SPOT_PX,
     NIGHTBLOOM_PRIMARY,
     NIGHTBLOOM_SECONDARY,
 } from '../../../card_defs/16_enemy_garden_heart/gardenHeartConstants';
@@ -210,6 +214,7 @@ export type EnemyUnitId =
     | 'pod_mortar'
     | 'hive_gourd'
     | 'creeper'
+    | 'snapjaw'
     | 'gloam_lily';
 export type UnitDefId = PlayerUnitDefId | EnemyUnitId;
 
@@ -1068,6 +1073,33 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         ],
         uiDescription:
             'A garden node that sends a runner vine across the ground, laying dark thorns that stay behind.',
+    },
+    snapjaw: {
+        bodyColor: 0x134e4a,
+        displayName: 'Snapjaw',
+        sprite: UNIT_SPRITE_URLS.curling_vines,
+        bestiary: { abilityIds: ['1610'] },
+        characterSpriteKey: 'curling_vines',
+        baseSpawn: ENEMY_SNAPJAW,
+        hp: SNAPJAW_HP,
+        // Rooted: nodes never walk (`burrowHop` moves them); it lunges and its Stem reels it back.
+        speed: 0,
+        size: 'Medium',
+        stamina: 1,
+        perceptionRange: 520,
+        creatureType: 'nature',
+        tags: [UnitTag.Structure, UnitTag.BleedImmune, UnitTag.GardenKin, UnitTag.GardenNode],
+        flatDamageReductions: [SHELL_REDUCTION],
+        renderOptions: gardenNodeLook('flytrap', { stemJoin: SNAPJAW_STEM_JOIN }),
+        components: [
+            componentSpec(NODE_TREE_COMPONENT, {
+                onLastChildDied: SHELL_OPEN_CALLBACK_ID,
+                leashBeyondSpotPx: SNAPJAW_LEASH_BEYOND_SPOT_PX,
+            }),
+            componentSpec(BURROW_HOP_COMPONENT, GARDEN_NODE_HOP),
+        ],
+        uiDescription:
+            'A garden node with a fly-trap head. It gapes, then lunges at whatever is nearest and hangs on for a second before its short stem yanks it back.',
     },
 };
 

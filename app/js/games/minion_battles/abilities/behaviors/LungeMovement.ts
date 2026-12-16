@@ -42,13 +42,17 @@ export interface LungeSegment {
     toY: number;
 }
 
-/** Same direction as `LungeMovement.advance` when `chargeDir*` are omitted (base aim + move jitter). */
+/**
+ * Same direction as `LungeMovement.advance` when `chargeDir*` are omitted (base aim + move jitter).
+ * `options.jitter: false` skips the AI aim jitter: the direction points straight at the target.
+ */
 export function computeLungeChargeDirection(
     caster: Unit,
     lungeStartX: number,
     lungeStartY: number,
     targetX: number,
     targetY: number,
+    options?: { jitter?: boolean },
 ): { dirX: number; dirY: number } {
     const dx = targetX - lungeStartX;
     const dy = targetY - lungeStartY;
@@ -56,7 +60,7 @@ export function computeLungeChargeDirection(
 
     // Player units never receive moveJitter (see UnitManager.addUnit); default 0 maps to -15°
     // and would skew ground-aim charges away from the click. AI-only imprecision.
-    if (caster.isPlayerControlled()) {
+    if (caster.isPlayerControlled() || options?.jitter === false) {
         const dist = Math.hypot(dx, dy);
         if (dist === 0) return { dirX: 1, dirY: 0 };
         return { dirX: dx / dist, dirY: dy / dist };

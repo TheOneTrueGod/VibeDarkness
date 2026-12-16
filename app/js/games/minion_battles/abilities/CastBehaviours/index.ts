@@ -28,6 +28,7 @@ import { DrainLightBehaviour, type DrainLightConfig } from './DrainLightBehaviou
 import { Tow, type TowOptions, type TowBehaviour } from './TowBehaviour';
 import { DashWings, type DashWingsOptions, type DashWingsBehaviour } from './DashWingsBehaviour';
 import { ClearHostileTerrainBehaviour, type HostileClearCells } from './ClearHostileTerrainBehaviour';
+import { StretchLeash, ReelToLeash, type StretchLeashConfig, type StretchLeashBehaviour, type ReelToLeashBehaviour } from './LeashBehaviours';
 import type { CastBehaviourTickContext } from '../castBehaviourTypes';
 
 export const CastBehaviours = {
@@ -103,6 +104,10 @@ export const CastBehaviours = {
      * (no interrupt). Put it on the same window as the caster's dash, after it (see `DashWingsBehaviour`).
      */
     DashWings: (opts: DashWingsOptions): DashWingsBehaviour => DashWings(opts),
+    /** Lets a tethered caster reach `reachPx` past its Stem's current length (a deliberate leash stretch); an interrupt releases it. Pair with `ReelToLeash`. */
+    StretchLeash: (config: StretchLeashConfig): StretchLeashBehaviour => StretchLeash(config),
+    /** Pulls a tethered caster back to its leash edge over its window and releases the stretch (the Snapjaw's reel). */
+    ReelToLeash: (): ReelToLeashBehaviour => ReelToLeash(),
 };
 
 export { BaseAttackBehaviour } from './BaseAttackBehaviour';

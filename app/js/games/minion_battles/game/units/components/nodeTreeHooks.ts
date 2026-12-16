@@ -1,8 +1,10 @@
 /**
  * `nodeTree` component hooks (state and API in `nodeTree.ts`).
  *
- * - `tick`: the leash. A tethered child farther than its `tetherMaxLength` from its parent (or its ground anchor) is
- *   pulled back to exactly the leash length (covers knockback, nudges and anything else that moved it).
+ * - `tick`: the leash. A tethered child farther than its allowed length (`effectiveLeashLength`: the leash, burrow
+ *   slack or a cast's deliberate stretch) from its parent (or its ground anchor) is pulled back to exactly that length
+ *   (covers knockback, nudges and anything else that moved it). A deliberate stretch (`leashStretchPx`) is released
+ *   first when the unit has no active cast left, so the node snaps back the same tick.
  * - `onDeath` (per unit, runs on every client from the `unit_died` listener):
  *     1. fires the unit's own `onDeath` callback,
  *     2. if it was tethered, its vine becomes Briar on the tiles it covered (`placeBriar`) or withers (see below),
@@ -79,11 +81,15 @@ function fire(
  * length is kept as slack (`leashSlackPx`) until the child is back within its leash, so a node left behind stays put
  * until it decides to move. Anything that moves the CHILD (a knockback, a nudge) is still clamped.
  * A grounded node is always clamped to its anchor (the anchor never burrows, so there is no slack).
+ *
+ * A deliberate stretch (`stretchNodeLeash`) lengthens the leash while the cast that set it runs. Safety net: with no
+ * active cast left, the stretch is released here, before the clamp.
  */
 export function applyLeash(child: Unit, ctx: UnitComponentContext): void {
     const state = peekNodeTreeState(child);
     const seg = getTetherSegment(ctx.engine, child);
     if (!seg || !state || state.tetherMaxLength === null) return;
+    if (state.leashStretchPx !== null && child.activeAbilities.length === 0) state.leashStretchPx = null;
     const length = Math.hypot(child.x - seg.ax, child.y - seg.ay);
     if (state.leashSlackPx !== null && (length <= state.tetherMaxLength || seg.parentId === null)) state.leashSlackPx = null;
     const parent = seg.parentId !== null ? ctx.engine.getUnit(seg.parentId) : undefined;

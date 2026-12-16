@@ -15,7 +15,7 @@ import { CELL_SIZE } from '../terrain/TerrainGrid';
 import { createUnitFromSpawnConfig } from './units/index';
 import { getUnitDefEntry } from './units/unit_defs/unitDef';
 import { ENEMY_GARDEN_HEART, ENEMY_THORNSPITTER } from '../constants/enemyConstants';
-import { CREEPER_ID, GLOAM_LILY_ID, HIVE_GOURD_ID, POD_MORTAR_ID, THORNSPITTER_ID } from '../card_defs/16_enemy_garden_heart/gardenHeartConstants';
+import { CREEPER_ID, SNAPJAW_ID, GLOAM_LILY_ID, HIVE_GOURD_ID, POD_MORTAR_ID, THORNSPITTER_ID } from '../card_defs/16_enemy_garden_heart/gardenHeartConstants';
 import { NODE_TREE_COMPONENT, linkNodeChild } from './units/components/nodeTree';
 import { NODE_REGROWTH_COMPONENT } from './units/components/nodeRegrowth';
 import { registerNodeRegrowthCallback } from './units/components/nodeRegrowthHooks';
@@ -107,10 +107,10 @@ describe('plated look', () => {
 
 describe('plant form', () => {
     it('every node kind has its own form; the Heart keeps the plated sprite look', () => {
-        const forms = [THORNSPITTER_ID, POD_MORTAR_ID, HIVE_GOURD_ID, CREEPER_ID, GLOAM_LILY_ID, 'pod_seed'].map(
+        const forms = [THORNSPITTER_ID, POD_MORTAR_ID, HIVE_GOURD_ID, CREEPER_ID, SNAPJAW_ID, GLOAM_LILY_ID, 'pod_seed'].map(
             (id) => getUnitDefEntry(id as never)!.renderOptions?.plantForm?.form,
         );
-        expect(forms).toEqual(['turret', 'mortar', 'gourd', 'creeper', 'lily', 'seed']);
+        expect(forms).toEqual(['turret', 'mortar', 'gourd', 'creeper', 'flytrap', 'lily', 'seed']);
         expect(getUnitDefEntry('garden_heart')!.renderOptions?.plantForm).toBeUndefined();
     });
 

@@ -20,8 +20,10 @@ import {
     getNodeChildIds,
     getNodeLayoutKey,
     markNodeDismissed,
+    nodeTreeOptionsOf,
     peekNodeTreeState,
     setNodeLayoutKey,
+    setNodeTetherMaxLength,
     type GroundStemDeath,
 } from '../units/components/nodeTree';
 import type { SpawnDefinition } from '../units/spawning/spawnDefinition';
@@ -77,8 +79,9 @@ function buildNodeSpawn(
 
 /**
  * Spawn one node of a layout: stand it where its spec says from `from` (turned by `turnDeg`, nudged to passable
- * ground), give it the usual Stem leash, then link it under `parent`, or tether it to the ground at `from` when
- * `parent` is null and `groundStemDeath` is given. Tags it with its layout key.
+ * ground), give it the usual Stem leash (or its kind's own, `NodeTreeOptions.leashBeyondSpotPx`), then link it under
+ * `parent`, or tether it to the ground at `from` when `parent` is null and `groundStemDeath` is given. Tags it with its
+ * layout key. Both growers go through here.
  */
 function spawnLayoutNode(
     ctx: GardenGrowContext,
@@ -99,7 +102,12 @@ function spawnLayoutNode(
         unit = spawnUnit(ctx, def, 'abilitySpawn')[0];
         if (unit) anchorNodeToGround(unit, from, { tetherMaxLength, stemDeath: link.groundStemDeath });
     }
-    if (unit) setNodeLayoutKey(unit, spec.key);
+    if (unit) {
+        // A kind with its own leash (`leashBeyondSpotPx`) gets exactly that much past its spot.
+        const own = nodeTreeOptionsOf(unit)?.leashBeyondSpotPx;
+        if (own !== undefined) setNodeTetherMaxLength(unit, Math.hypot(at.x - from.x, at.y - from.y) + own);
+        setNodeLayoutKey(unit, spec.key);
+    }
     return unit;
 }
 

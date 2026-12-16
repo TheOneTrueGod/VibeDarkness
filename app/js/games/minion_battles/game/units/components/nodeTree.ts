@@ -18,6 +18,13 @@
  *   (`Bud -> Knot -> ground`). The tree's top (`findNodeTreeRoot`) is then the grounded node, and a grounded tree
  *   passes no damage on: Severance never applies (`nodeTreeHooks.ts`). `nodeTreeTopPoint` is the point a tree hangs
  *   from (the anchor when grounded), e.g. for hop rules.
+ * - `leashSlackPx`: burrow slack. The parent burrowed away and left the child past its leash; the Stem stretches
+ *   instead of dragging it, and the slack clears itself as soon as the child is back inside its leash.
+ * - `leashStretchPx`: a DELIBERATE stretch. A cast lets the node reach past its leash (`stretchNodeLeash`, e.g. a
+ *   lunge) and holds it there until the cast lets go (`setNodeLeashStretch` to reel it in, `releaseNodeLeashStretch`).
+ *   It is not cleared by coming back inside the leash. Safety net: the leash tick releases it whenever the unit has
+ *   no active cast, so a cast that ended some other way never leaves a node over-long.
+ * - The Stem's current allowed length is the longest of the three (`effectiveLeashLength`).
  *
  * ## Declaring and linking
  * A def may declare the component to attach callbacks:
@@ -71,6 +78,11 @@ export interface NodeTreeOptions {
      * alive and has regrowth (`rootHasRegrowth`) the Stem just fades out and lays no Briar; a dismissal still lays Briar.
      */
     stemDeath?: NodeStemDeath;
+    /**
+     * For growers (`growGardenTree`): this kind's own leash, measured past the spot it grows at: leash = distance from
+     * its parent (or ground anchor) to that spot + this. Unset: the grower's default.
+     */
+    leashBeyondSpotPx?: number;
 }
 
 /** What a grounded node's Stem does when the node dies. */
@@ -96,6 +108,12 @@ export interface NodeTreeState {
      * instead of dragging it, until the unit is back within `tetherMaxLength` (then null). See `effectiveLeashLength`.
      */
     leashSlackPx: number | null;
+    /**
+     * A cast is deliberately stretching the Stem past its leash (`stretchNodeLeash`), up to this length, or null.
+     * Unlike `leashSlackPx` it is not cleared when the node comes back inside its leash; the cast releases it
+     * (`releaseNodeLeashStretch`). Safety net: the leash tick releases it when the unit has no active cast.
+     */
+    leashStretchPx: number | null;
     /** The death handling already ran (guards a double `unit_died`). */
     resolved: boolean;
     /**
@@ -112,7 +130,17 @@ export interface NodeTreeState {
 
 export const NODE_TREE_COMPONENT = defineUnitComponent<NodeTreeState, NodeTreeOptions>({
     id: 'nodeTree',
-    create: () => ({ parentId: null, groundAnchor: null, childIds: [], tetherMaxLength: null, leashSlackPx: null, resolved: false, dismissed: false, layoutKey: null }),
+    create: () => ({
+        parentId: null,
+        groundAnchor: null,
+        childIds: [],
+        tetherMaxLength: null,
+        leashSlackPx: null,
+        leashStretchPx: null,
+        resolved: false,
+        dismissed: false,
+        layoutKey: null,
+    }),
     toJSON: (state) => ({
         ...(state.parentId !== null ? { nodeParentId: state.parentId } : {}),
         ...(state.groundAnchor !== null
@@ -121,6 +149,7 @@ export const NODE_TREE_COMPONENT = defineUnitComponent<NodeTreeState, NodeTreeOp
         ...(state.childIds.length > 0 ? { nodeChildIds: [...state.childIds] } : {}),
         ...(state.tetherMaxLength !== null ? { nodeTetherMaxLength: state.tetherMaxLength } : {}),
         ...(state.leashSlackPx !== null ? { nodeLeashSlack: state.leashSlackPx } : {}),
+        ...(state.leashStretchPx !== null ? { nodeLeashStretch: state.leashStretchPx } : {}),
         ...(state.resolved ? { nodeResolved: true } : {}),
         ...(state.layoutKey !== null ? { nodeLayoutKey: state.layoutKey } : {}),
     }),
@@ -132,6 +161,7 @@ export const NODE_TREE_COMPONENT = defineUnitComponent<NodeTreeState, NodeTreeOp
             : [];
         state.tetherMaxLength = typeof data.nodeTetherMaxLength === 'number' ? data.nodeTetherMaxLength : null;
         state.leashSlackPx = typeof data.nodeLeashSlack === 'number' ? data.nodeLeashSlack : null;
+        state.leashStretchPx = typeof data.nodeLeashStretch === 'number' ? data.nodeLeashStretch : null;
         state.resolved = data.nodeResolved === true;
         state.layoutKey = typeof data.nodeLayoutKey === 'string' ? data.nodeLayoutKey : null;
     },
@@ -148,15 +178,55 @@ export function peekNodeTreeState(unit: Unit): NodeTreeState | undefined {
     return findComponentState(unit, NODE_TREE_COMPONENT);
 }
 
-/** How long the Stem may be right now: the leash, or longer while it has slack. Null when untethered. */
-export function effectiveLeashLength(state: Pick<NodeTreeState, 'tetherMaxLength' | 'leashSlackPx'>): number | null {
+/**
+ * How long the Stem may be right now: the leash, or longer while it has slack or a cast is stretching it. Null when
+ * untethered.
+ */
+export function effectiveLeashLength(
+    state: Pick<NodeTreeState, 'tetherMaxLength' | 'leashSlackPx' | 'leashStretchPx'>,
+): number | null {
     if (state.tetherMaxLength === null) return null;
-    return Math.max(state.tetherMaxLength, state.leashSlackPx ?? 0);
+    return Math.max(state.tetherMaxLength, state.leashSlackPx ?? 0, state.leashStretchPx ?? 0);
 }
 
 /** True when the unit's Stem is stretched past its leash (its parent burrowed away from it). */
 export function hasLeashSlack(unit: Unit): boolean {
     return (peekNodeTreeState(unit)?.leashSlackPx ?? null) !== null;
+}
+
+/**
+ * A cast lets the node's Stem reach up to `lengthPx` (never shortens an existing stretch). No-op for an untethered
+ * unit. Release it with `releaseNodeLeashStretch` when the cast is done.
+ */
+export function stretchNodeLeash(unit: Unit, lengthPx: number): void {
+    const state = peekNodeTreeState(unit);
+    if (!state || state.tetherMaxLength === null) return;
+    state.leashStretchPx = Math.max(state.leashStretchPx ?? 0, lengthPx);
+}
+
+/** Set the deliberate stretch to exactly `lengthPx`, which may shorten it (a reel uses this). No-op when untethered. */
+export function setNodeLeashStretch(unit: Unit, lengthPx: number): void {
+    const state = peekNodeTreeState(unit);
+    if (!state || state.tetherMaxLength === null) return;
+    state.leashStretchPx = lengthPx;
+}
+
+/** Drop any deliberate stretch: the Stem is back to its leash (or burrow slack). */
+export function releaseNodeLeashStretch(unit: Unit): void {
+    const state = peekNodeTreeState(unit);
+    if (state) state.leashStretchPx = null;
+}
+
+/** The deliberate stretch length, or null when none. */
+export function getNodeLeashStretch(unit: Unit): number | null {
+    return peekNodeTreeState(unit)?.leashStretchPx ?? null;
+}
+
+/** Change an existing tether's leash (px between the two ends). No-op for an untethered unit. */
+export function setNodeTetherMaxLength(unit: Unit, lengthPx: number): void {
+    const state = peekNodeTreeState(unit);
+    if (!state || state.tetherMaxLength === null) return;
+    state.tetherMaxLength = lengthPx;
 }
 
 export function nodeTreeOptionsOf(unit: Unit): NodeTreeOptions | undefined {
@@ -269,6 +339,7 @@ export function anchorNodeToGround(unit: Unit, at: { x: number; y: number }, opt
     state.groundAnchor = { x: at.x, y: at.y, stemDeath: options.stemDeath ?? 'wither' };
     state.tetherMaxLength = options.tetherMaxLength;
     state.leashSlackPx = null;
+    state.leashStretchPx = null;
 }
 
 /** The node's ground anchor, or null. */

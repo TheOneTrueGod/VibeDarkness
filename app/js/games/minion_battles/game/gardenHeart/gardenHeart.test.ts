@@ -39,6 +39,8 @@ import {
     POD_MORTAR_ID,
     POD_SEED_ID,
     RUNNER_VINE_ABILITY_ID,
+    SNAP_BITE_ABILITY_ID,
+    SNAPJAW_ID,
     SPIKE_RING_ABILITY_ID,
     SPIKE_RING_COUNT,
     BLOOM_BURST_ABILITY_ID,
@@ -201,11 +203,11 @@ const getNodeTreeState = (u: Unit): NodeTreeState => getComponentState(u, NODE_T
 
 describe('Garden Heart registration', () => {
     it('registers every ability and card, every unit def, and lists the node kinds in the Bestiary', () => {
-        for (const id of [THORN_FANS_ABILITY_ID, LOB_SEED_ABILITY_ID, RUNNER_VINE_ABILITY_ID, SPIKE_RING_ABILITY_ID, PINWHEEL_ABILITY_ID, PINWHEEL_DOUBLED_ABILITY_ID, BLOOM_BURST_ABILITY_ID, DRINK_LIGHT_ABILITY_ID]) {
+        for (const id of [THORN_FANS_ABILITY_ID, LOB_SEED_ABILITY_ID, RUNNER_VINE_ABILITY_ID, SPIKE_RING_ABILITY_ID, PINWHEEL_ABILITY_ID, PINWHEEL_DOUBLED_ABILITY_ID, BLOOM_BURST_ABILITY_ID, DRINK_LIGHT_ABILITY_ID, SNAP_BITE_ABILITY_ID]) {
             expect(getAbility(id), id).toBeDefined();
             expect(CARD_DEF_MAP.get(id), id).toBeDefined();
         }
-        for (const id of [THORNSPITTER_ID, POD_MORTAR_ID, HIVE_GOURD_ID, CREEPER_ID, GLOAM_LILY_ID, 'garden_heart']) {
+        for (const id of [THORNSPITTER_ID, POD_MORTAR_ID, HIVE_GOURD_ID, CREEPER_ID, SNAPJAW_ID, GLOAM_LILY_ID, 'garden_heart']) {
             expect(getUnitDefEntry(id), id).toBeDefined();
             expect(getBestiaryUnitIds()).toContain(id);
         }
@@ -213,7 +215,7 @@ describe('Garden Heart registration', () => {
     });
 
     it('every node kind and the Heart carries the Shell (condition hasLivingChildren) and a node-tree component', () => {
-        for (const id of [THORNSPITTER_ID, POD_MORTAR_ID, HIVE_GOURD_ID, CREEPER_ID, GLOAM_LILY_ID, 'garden_heart']) {
+        for (const id of [THORNSPITTER_ID, POD_MORTAR_ID, HIVE_GOURD_ID, CREEPER_ID, SNAPJAW_ID, GLOAM_LILY_ID, 'garden_heart']) {
             const def = getUnitDefEntry(id)!;
             expect(def.flatDamageReductions?.[0]?.condition, id).toBe('hasLivingChildren');
             expect(def.components?.some((c) => c.type.id === 'nodeTree'), id).toBe(true);
@@ -221,18 +223,18 @@ describe('Garden Heart registration', () => {
     });
 
     it('nothing in the garden walks; every node hops by burrowing (the Heart moves once a round instead)', () => {
-        for (const id of ['garden_heart', THORNSPITTER_ID, POD_MORTAR_ID, HIVE_GOURD_ID, CREEPER_ID, GLOAM_LILY_ID]) {
+        for (const id of ['garden_heart', THORNSPITTER_ID, POD_MORTAR_ID, HIVE_GOURD_ID, CREEPER_ID, SNAPJAW_ID, GLOAM_LILY_ID]) {
             expect(getUnitDefEntry(id)!.speed, id).toBe(0);
         }
         const hops = (id: string): boolean =>
             (getUnitDefEntry(id)!.components ?? []).some((c) => c.type.id === BURROW_HOP_COMPONENT_ID);
-        expect([THORNSPITTER_ID, POD_MORTAR_ID, CREEPER_ID, HIVE_GOURD_ID, GLOAM_LILY_ID].every(hops)).toBe(true);
+        expect([THORNSPITTER_ID, POD_MORTAR_ID, CREEPER_ID, SNAPJAW_ID, HIVE_GOURD_ID, GLOAM_LILY_ID].every(hops)).toBe(true);
         expect(hops('garden_heart')).toBe(false);
     });
 });
 
 describe('Garden Heart units are rooted plants', () => {
-    const GARDEN_UNITS = ['garden_heart', THORNSPITTER_ID, POD_MORTAR_ID, HIVE_GOURD_ID, CREEPER_ID, GLOAM_LILY_ID, POD_SEED_ID];
+    const GARDEN_UNITS = ['garden_heart', THORNSPITTER_ID, POD_MORTAR_ID, HIVE_GOURD_ID, CREEPER_ID, SNAPJAW_ID, GLOAM_LILY_ID, POD_SEED_ID];
 
     it('every Garden Heart unit is a Structure, bleed-immune and plant kin', () => {
         for (const id of GARDEN_UNITS) {
@@ -751,16 +753,16 @@ describe('phase tree layouts', () => {
         }
     });
 
-    it('matches the design: P1 one Bud; P2 two Buds; P3 three on the Heart and one chained Bud; P4 two Knots with two Buds, a Heart Pod Mortar and a Heart Gloam Lily', () => {
+    it('matches the design: P1 two Buds; P2 two Buds; P3 three on the Heart and one chained Bud; P4 two Knots with two Buds, a Heart Pod Mortar and a Heart Gloam Lily', () => {
         const [p1, p2, p3, p4] = GARDEN_TREE_LAYOUTS;
-        expect(p1).toHaveLength(1);
-        expect(p1![0]!.kind).toBe(THORNSPITTER_ID);
+        expect(p1!.map((n) => n.kind).sort()).toEqual([SNAPJAW_ID, THORNSPITTER_ID].sort());
+        expect(p1!.every((n) => n.parent === null)).toBe(true);
         expect(p2!.map((n) => n.kind).sort()).toEqual([POD_MORTAR_ID, THORNSPITTER_ID].sort());
         expect(p2!.every((n) => n.parent === null)).toBe(true);
 
         // P3: four nodes, three on the Heart and one chained from the Hive Gourd.
         expect(p3).toHaveLength(4);
-        expect(p3!.filter((n) => n.parent === null).map((n) => n.kind).sort()).toEqual([CREEPER_ID, GLOAM_LILY_ID, HIVE_GOURD_ID].sort());
+        expect(p3!.filter((n) => n.parent === null).map((n) => n.kind).sort()).toEqual([SNAPJAW_ID, GLOAM_LILY_ID, HIVE_GOURD_ID].sort());
         expect([...knotKeys(p3!)].map((k) => p3!.find((n) => n.key === k)!.kind)).toEqual([HIVE_GOURD_ID]);
         expect(p3!.filter((n) => n.parent !== null).map((n) => n.kind)).toEqual([THORNSPITTER_ID]);
 
@@ -771,6 +773,9 @@ describe('phase tree layouts', () => {
         expect(heartBuds).toHaveLength(2);
         expect(heartBuds.map((n) => n.kind).sort()).toEqual([GLOAM_LILY_ID, POD_MORTAR_ID].sort());
         expect(new Set(p4!.map((n) => n.kind)).size).toBe(5);
+
+        // The Snapjaw took the Creeper's places in the phase tables.
+        expect(GARDEN_TREE_LAYOUTS.flat().some((n) => n.kind === CREEPER_ID)).toBe(false);
     });
 
     it('returns undefined for a phase with no layout', () => {
@@ -1322,21 +1327,21 @@ describe('shelled nodes', () => {
         expect(fired).toBe(true);
     });
 
-    it("in the grown phase-4 tree, both shelled Knots (Hive Gourd, Creeper) act while their Buds live", () => {
+    it("in the grown phase-4 tree, both shelled Knots (Hive Gourd, Snapjaw) act while their Buds live", () => {
         setupEngine();
         const heart = addEnemy(ENEMY_GARDEN_HEART, centre(20), centre(20));
         const grown = growGardenTree(growCtx(), heart, 4);
         const gourd = grown.get('gourd')!;
-        const creeper = grown.get('creeper')!;
-        const player = addPlayer(creeper.x + 3 * 40, creeper.y);
-        let creeperCast = false;
+        const snapjaw = grown.get('snapjaw')!;
+        const player = addPlayer(snapjaw.x + 3 * 40, snapjaw.y);
+        let snapjawCast = false;
         stepSeconds(8, () => {
             player.hp = player.maxHp;
-            if (creeper.activeAbilities.length > 0) creeperCast = true;
+            if (snapjaw.activeAbilities.length > 0) snapjawCast = true;
         });
-        expect(hasLivingChildren(gourd) && hasLivingChildren(creeper)).toBe(true);
+        expect(hasLivingChildren(gourd) && hasLivingChildren(snapjaw)).toBe(true);
         expect(peekSpawnerState(gourd)!.spawnedIds.length).toBeGreaterThan(0);
-        expect(creeperCast).toBe(true);
+        expect(snapjawCast).toBe(true);
     });
 });
 

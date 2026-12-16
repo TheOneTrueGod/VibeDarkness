@@ -23,7 +23,10 @@ const PETAL_OPEN = 0x7f6aa8;
 const NODE_ART_RADIUS = 22;
 const SEED_ART_RADIUS = 19;
 
-/** Pen: art-unit coordinates, scaled by `s` and turned by `rot` about the unit centre. */
+/**
+ * Pen: art-unit coordinates, shifted by (`ox`, `oy`) art units, then scaled by `s` and turned by `rot` about the unit
+ * centre.
+ */
 class Pen {
     private readonly cos: number;
     private readonly sin: number;
@@ -31,15 +34,17 @@ class Pen {
         readonly g: Graphics,
         readonly s: number,
         rot = 0,
+        private readonly ox = 0,
+        private readonly oy = 0,
     ) {
         this.cos = Math.cos(rot);
         this.sin = Math.sin(rot);
     }
     x(x: number, y: number): number {
-        return (x * this.cos - y * this.sin) * this.s;
+        return ((x + this.ox) * this.cos - (y + this.oy) * this.sin) * this.s;
     }
     y(x: number, y: number): number {
-        return (x * this.sin + y * this.cos) * this.s;
+        return ((x + this.ox) * this.sin + (y + this.oy) * this.cos) * this.s;
     }
     poly(points: readonly number[]): this {
         const out: number[] = [];
@@ -78,6 +83,19 @@ class Pen {
     }
     curve(c1x: number, c1y: number, c2x: number, c2y: number, x: number, y: number): this {
         this.g.bezierCurveTo(this.x(c1x, c1y), this.y(c1x, c1y), this.x(c2x, c2y), this.y(c2x, c2y), this.x(x, y), this.y(x, y));
+        return this;
+    }
+    quad(cx: number, cy: number, x: number, y: number): this {
+        this.g.quadraticCurveTo(this.x(cx, cy), this.y(cx, cy), this.x(x, y), this.y(x, y));
+        return this;
+    }
+    close(): this {
+        this.g.closePath();
+        return this;
+    }
+    /** Stroke at a fixed screen width (px), not scaled with the art. */
+    strokePx(color: number, widthPx: number, alpha = 1): this {
+        this.g.stroke({ color, width: widthPx, alpha, cap: 'round', join: 'round' });
         return this;
     }
     fill(color: number, alpha = 1): this {
@@ -231,7 +249,124 @@ function drawSeed(pen: Pen, look: PlantFormLook, colors: PlatedLookDef): void {
     pen.moveTo(-2, 10).lineTo(-10, 14).stroke(colors.coreColor, 2, alpha);
 }
 
-/** Draw `look` into `g` (cleared by the caller), centred on the unit. `aim` is the turret's angle (radians). */
+// ---------------------------------------------------------------------------
+// Fly-trap (artbook "Twin jaw")
+// ---------------------------------------------------------------------------
+
+/** Artbook units to node art units: the head is drawn at this scale so it fits the node. */
+const FLYTRAP_ART_SCALE = 0.72;
+/**
+ * How far ahead of the unit centre the head sits (node art units), so its hinge is about 12 behind the centre and a
+ * stalk shows between it and the vine's end (`stemJoin`). The jaws then reach about 30 ahead, like the turret's barrel.
+ */
+const FLYTRAP_FORWARD = 8;
+/** The lobes' hinge, in artbook units (the head faces -y there). */
+const HINGE_Y = 28;
+/** How far each lobe swings open about the hinge at full gape (degrees). */
+const JAW_OPEN_DEG = 42;
+const TOOTH = 0xefe3c2;
+/** The stalk is drawn in the vine's colours and widths (`TetherRenderer`'s VINE_*), so the two read as one piece. */
+const STALK_DARK = 0x1f4d2b;
+const STALK_LIGHT = 0x4f9a57;
+const STALK_WIDTH_PX = 7;
+const STALK_CORE_WIDTH_PX = 3;
+/** Node art units of stalk drawn behind the hinge when the form sets no `stemJoin`. */
+const STALK_STUB = 5;
+/** Id of `ChargeAttack`'s lunge interval (`CHARGE_LUNGE_INTERVAL_ID`): the jaws stay wide through it. */
+const LUNGE_TIMING_ID = 'lunge';
+
+function smoothstep(t: number): number {
+    const x = Math.max(0, Math.min(1, t));
+    return x * x * (3 - 2 * x);
+}
+
+/**
+ * How open the fly-trap's jaws are (0 shut, 1 at full gape) for a cast pose: they ease open over the windup, stay
+ * wide through the lunge and are shut otherwise (the latch, the reel, cooldown, not casting).
+ */
+export function flytrapJawOpen(pose: PlantFormLook['castPose']): number {
+    if (!pose) return 0;
+    if (pose.phase === 'windup') return smoothstep(pose.windupProgress);
+    return pose.timingId === LUNGE_TIMING_ID ? 1 : 0;
+}
+
+/** Artbook point (x, y) turned by `deg` about the hinge. */
+function aboutHinge(x: number, y: number, deg: number): [number, number] {
+    const [rx, ry] = Pen.turn(x, y - HINGE_Y, deg);
+    return [rx, ry + HINGE_Y];
+}
+
+/** One jaw lobe: `side` -1 left, 1 right, swung `deg` about the hinge. Its seam edge is the line x = 0. */
+function lobePath(pen: Pen, side: -1 | 1, deg: number): Pen {
+    const p0 = aboutHinge(0, -30, deg);
+    const c1 = aboutHinge(28 * side, -24, deg);
+    const c2 = aboutHinge(28 * side, 22, deg);
+    const p3 = aboutHinge(0, HINGE_Y, deg);
+    return pen.moveTo(p0[0], p0[1]).curve(c1[0], c1[1], c2[0], c2[1], p3[0], p3[1]).close();
+}
+
+function drawFlytrap(g: Graphics, s: number, aim: number, look: PlantFormLook, colors: PlatedLookDef, timeSec: number): void {
+    // Art faces up (-y); turn it so up points along the aim.
+    const rot = aim + Math.PI / 2;
+    const nodePen = new Pen(g, s, rot);
+    const head = new Pen(g, s * FLYTRAP_ART_SCALE, rot, 0, -FLYTRAP_FORWARD / FLYTRAP_ART_SCALE);
+    const open = flytrapJawOpen(look.castPose);
+
+    // Stalk: from just under the hinge back to where the vine ends.
+    const hingeBehind = HINGE_Y * FLYTRAP_ART_SCALE - FLYTRAP_FORWARD;
+    const stalkEnd = Math.max(look.stemJoin ?? hingeBehind + STALK_STUB, hingeBehind + 2);
+    nodePen.moveTo(0, hingeBehind - 4).lineTo(0, stalkEnd).strokePx(STALK_DARK, STALK_WIDTH_PX, 0.95);
+    nodePen.moveTo(0, hingeBehind - 4).lineTo(0, stalkEnd).strokePx(STALK_LIGHT, STALK_CORE_WIDTH_PX, 0.9);
+
+    // The violet pad inside the jaws, growing as they open; the core's motes show on it once the Shell is off.
+    if (open > 0.02) {
+        const at = (x: number, y: number): [number, number] => [x * open, HINGE_Y + (y - HINGE_Y) * open];
+        const l = at(-30, -14);
+        const c = at(0, -40);
+        const r = at(30, -14);
+        head.moveTo(0, HINGE_Y).lineTo(l[0], l[1]).quad(c[0], c[1], r[0], r[1]).close().fill(CORE_DEEP, 0.95);
+        if (look.open) {
+            const pulse = 1 + Math.sin(timeSec * 3) * 0.12;
+            for (const [dx, dy] of [[0, -14], [-10, -4], [10, -4]] as const) {
+                const [px, py] = at(dx, dy);
+                head.circle(px, py, 3 * open * pulse).fill(colors.coreColor);
+            }
+        }
+    }
+
+    const swing = JAW_OPEN_DEG * open;
+    for (const side of [-1, 1] as const) {
+        const deg = side * swing;
+        lobePath(head, side, deg).fill(colors.plateColor, 0.97);
+        lobePath(head, side, deg).stroke(colors.seamColor, 1.6);
+    }
+
+    // Shell closed: the seam glows along each lobe's inner edge (one line while the jaws are shut).
+    if (!look.open) {
+        const glow = 0.5 + Math.sin(timeSec * 2.8) * 0.2;
+        for (const side of [-1, 1] as const) {
+            const a = aboutHinge(0, -27, side * swing);
+            const b = aboutHinge(0, HINGE_Y - 3, side * swing);
+            head.moveTo(a[0], a[1]).lineTo(b[0], b[1]).stroke(colors.coreColor, 1.4, glow);
+        }
+    }
+
+    // Teeth along each lobe's inner edge, pointing across the seam; offset so the rows interlock when shut.
+    const teeth: readonly { side: -1 | 1; ys: readonly number[] }[] = [
+        { side: -1, ys: [-24, -14, -4, 6, 16] },
+        { side: 1, ys: [-20, -10, 0, 10] },
+    ];
+    for (const { side, ys } of teeth) {
+        const deg = side * swing;
+        for (const y of ys) {
+            const pts = [aboutHinge(0, y, deg), aboutHinge(-9 * side, y + 3, deg), aboutHinge(0, y + 6, deg)].flat();
+            head.poly(pts).fill(TOOTH);
+            head.poly(pts).stroke(colors.seamColor, 0.6, 0.8);
+        }
+    }
+}
+
+/** Draw `look` into `g` (cleared by the caller), centred on the unit. `aim` is where an aiming form points (radians). */
 export function drawPlantForm(g: Graphics, look: PlantFormLook, radius: number, timeSec: number, aim: number): void {
     const colors = look.plated ?? DEFAULT_PLATES;
     if (look.form === 'seed') {
@@ -255,6 +390,9 @@ export function drawPlantForm(g: Graphics, look: PlantFormLook, radius: number, 
             break;
         case 'lily':
             drawLily(pen, look, colors, timeSec);
+            break;
+        case 'flytrap':
+            drawFlytrap(g, s, aim, look, colors, timeSec);
             break;
     }
 }

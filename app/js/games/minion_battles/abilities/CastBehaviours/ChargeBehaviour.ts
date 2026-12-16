@@ -30,6 +30,7 @@ import { tryDamageOrBlock } from '../blockingHelpers';
 import type { GrabDef } from '../../crowdControl/grab/grabTypes';
 import { isGrabImmune, tryApplyGrab } from '../../crowdControl/grab/tryApplyGrab';
 import type { EngineContext } from '../../game/EngineContext';
+import type { HitRule } from '../../game/hitRule';
 
 /** The slice of a charge note the behaviour reads and writes. Abilities may keep extra fields. */
 export interface ChargeNoteLike extends LungeTarget {
@@ -88,6 +89,30 @@ export function approachSideAttackSource(
     return { x: caster.x, y: caster.y };
 }
 
+/**
+ * Moves the caster back along the swept segment to the first point where its centre is exactly
+ * `caster.radius + unit.radius` from the unit's centre. Leaves it where it is when no such point lies on
+ * the segment (for example it already overlapped the unit at the segment start).
+ */
+function stopCasterAtContact(caster: Unit, unit: Unit, segment: LungeSegment): void {
+    const dx = segment.toX - segment.fromX;
+    const dy = segment.toY - segment.fromY;
+    const a = dx * dx + dy * dy;
+    if (a < 1e-9) return;
+    const fx = segment.fromX - unit.x;
+    const fy = segment.fromY - unit.y;
+    const reach = caster.radius + unit.radius;
+    const b = 2 * (fx * dx + fy * dy);
+    const c = fx * fx + fy * fy - reach * reach;
+    const disc = b * b - 4 * a * c;
+    if (disc < 0) return;
+    const t = (-b - Math.sqrt(disc)) / (2 * a);
+    if (t < 0 || t > 1) return;
+    caster.x = segment.fromX + dx * t;
+    caster.y = segment.fromY + dy * t;
+    caster.invalidateMovementPath();
+}
+
 export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> implements CastBehaviour {
     private readonly config: ChargeConfig<TNote>;
     private readonly lunge: LungeMovement;
@@ -98,6 +123,8 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
     private _onHit: ((hitUnit: Unit, ctx: CastBehaviourTickContext) => void) | null = null;
     private _onEnd: ((ctx: CastBehaviourTickContext, note: TNote) => void) | null = null;
     private _grab: GrabDef | null = null;
+    private _hitRule: HitRule | undefined;
+    private _stopOnFirstHit = false;
 
     constructor(config: ChargeConfig<TNote>) {
         this.config = config;
@@ -156,6 +183,24 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
         return this;
     }
 
+    /**
+     * Who the sweep may hit (default hostile). A Wild rule (`wildHitRule`) hits every unit except kin,
+     * on any team.
+     */
+    withHitRule(rule: HitRule): this {
+        this._hitRule = rule;
+        return this;
+    }
+
+    /**
+     * The lunge ends at the first unit it hits: the caster stops where it first touches that unit, and
+     * the rest of the window neither moves nor hits.
+     */
+    withStopOnFirstHit(enabled = true): this {
+        this._stopOnFirstHit = enabled;
+        return this;
+    }
+
     /** Runs on the last tick after any movement and hits, before the note is cleared. */
     withOnEnd(cb: (ctx: CastBehaviourTickContext, note: TNote) => void): this {
         this._onEnd = cb;
@@ -166,8 +211,8 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
         const note = this.config.getNote(ctx);
         if (!note) return;
 
-        // A landed grab ends the lunge: no more movement or hits for the rest of the window.
-        if (note.grabbedUnitId === undefined && (this._advanceOnLastTick || !ctx.isLastTick)) {
+        // A landed grab (or a stop-on-first-hit stop) ends the lunge: no more movement or hits.
+        if (note.grabbedUnitId === undefined && !(this._stopOnFirstHit && note.lungeStopped) && (this._advanceOnLastTick || !ctx.isLastTick)) {
             if (note.lungeOriginX === undefined) {
                 note.lungeOriginX = ctx.caster.x;
                 note.lungeOriginY = ctx.caster.y;
@@ -209,13 +254,14 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
         const capsuleRadius = caster.radius * this.config.capsuleRadiusMultiplier;
         const hitUnits = ThickLineHitbox.getUnitsInHitbox(
             eng, caster, segment.fromX, segment.fromY, segment.toX, segment.toY, capsuleRadius,
+            this._hitRule,
         );
         const source = this._blockSource === 'approach'
             ? approachSideAttackSource(caster, note, segment)
             : { x: caster.x, y: caster.y };
         const damage = typeof this.config.damage === 'function' ? this.config.damage(ctx) : this.config.damage;
         const grab = this._grab;
-        if (grab) {
+        if (grab || this._stopOnFirstHit) {
             // "First unit hit" along the lunge: nearest the start of this tick's swept segment.
             hitUnits.sort((a, b) =>
                 Math.hypot(a.x - segment.fromX, a.y - segment.fromY) - Math.hypot(b.x - segment.fromX, b.y - segment.fromY));
@@ -244,6 +290,11 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
             }
             note.hitTargetIds.push(unit.id);
             this._onHit?.(unit, ctx);
+            if (this._stopOnFirstHit) {
+                note.lungeStopped = true;
+                stopCasterAtContact(caster, unit, segment);
+                return;
+            }
             if (grab && unit.isAlive()) {
                 const result = tryApplyGrab(unit, caster, grab, ctx.abilityId, eng as unknown as EngineContext);
                 if (result.outcome === 'grabbed') {

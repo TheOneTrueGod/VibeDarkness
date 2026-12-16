@@ -1,7 +1,7 @@
 /**
  * Garden Heart enemy family: ability ids, unit ids and the numbers shared by abilities, unit defs, AI and the tree
  * layouts. Design: browser plan 0008 ("The fight", "Node kinds"). Vocabulary: Heart, Knot, Bud, Stem, Shell, Briar,
- * Tangle. The node KINDS (Thornspitter, Pod Mortar, Hive Gourd, Creeper, Gloam Lily) are behaviours; being a
+ * Tangle. The node KINDS (Thornspitter, Pod Mortar, Hive Gourd, Creeper, Gloam Lily, Snapjaw) are behaviours; being a
  * Knot or a Bud is a node's place in the tree, so every kind can sit anywhere.
  */
 
@@ -11,7 +11,7 @@ import { ROUND_DURATION } from '../../game/gameConstants';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import type { TerrainGrowSpec } from '../../terrain/terrainGrowth';
 import { AbilityGroupId, formatGroupId } from '../AbilityGroupId';
-import type { PlantFormId, UnitRenderOptions } from '../../game/units/unitRenderOptions';
+import type { PlantFormDef, PlantFormId, UnitRenderOptions } from '../../game/units/unitRenderOptions';
 import type { PinwheelPresetId } from '../../abilities/pinwheelPresets';
 import { wildHitRule } from '../../game/hitRule';
 import { UnitTag } from '../../game/units/unitTag';
@@ -31,6 +31,7 @@ export const PINWHEEL_ABILITY_ID = `${GROUP}07`;
 export const BLOOM_BURST_ABILITY_ID = `${GROUP}08`;
 /** The Pinwheel with the Doubled preset (a preset is fixed per ability, so each preset in play is its own ability). */
 export const PINWHEEL_DOUBLED_ABILITY_ID = `${GROUP}09`;
+export const SNAP_BITE_ABILITY_ID = `${GROUP}10`;
 
 /** Unit def ids. The Heart is the root Knot; the rest are node kinds. */
 export const GARDEN_HEART_ID = 'garden_heart';
@@ -40,6 +41,7 @@ export const HIVE_GOURD_ID = 'hive_gourd';
 export const CREEPER_ID = 'creeper';
 export const POD_SEED_ID = 'pod_seed';
 export const GLOAM_LILY_ID = 'gloam_lily';
+export const SNAPJAW_ID = 'snapjaw';
 
 /** Nightbloom palette: primary is the mass (stems, shells), secondary is the event (cores, thorns in flight, blasts). */
 export const NIGHTBLOOM_PRIMARY = 0x134e4a;
@@ -66,8 +68,8 @@ export const GARDEN_NODE_RENDER_OPTIONS: UnitRenderOptions = {
     burrow: { dirtColor: GARDEN_DIRT_COLOR },
 };
 /** A node kind's look: the shared plates and dirt, drawn as its own plant form (`renderOptions.plantForm`). */
-export function gardenNodeLook(form: PlantFormId): UnitRenderOptions {
-    return { ...GARDEN_NODE_RENDER_OPTIONS, plantForm: { form } };
+export function gardenNodeLook(form: PlantFormId, extra: Omit<PlantFormDef, 'form'> = {}): UnitRenderOptions {
+    return { ...GARDEN_NODE_RENDER_OPTIONS, plantForm: { form, ...extra } };
 }
 /** Node-tree callback id fired on a Knot when its last child dies (the Shell opens). */
 export const SHELL_OPEN_CALLBACK_ID = 'gardenShellOpen';
@@ -181,6 +183,25 @@ export const RUNNER_VINE_RETRACT_SEC = 0.8;
 export const RUNNER_VINE_COOLDOWN_SEC = 3;
 export const RUNNER_VINE_THORN_LIFETIME_SEC = 24;
 export const RUNNER_VINE_AI_RANGE = 360;
+
+// ---- Snapjaw ----
+/** Seconds the jaws take to open (the windup); the head keeps re-aiming at the nearest unit in range meanwhile. */
+export const SNAP_BITE_GAPE_SEC = 2;
+/** Seconds the lunge takes to cover its full range. */
+export const SNAP_BITE_LUNGE_SEC = 0.3;
+/** How far the Snapjaw lunges (px): twice the boar's charge. */
+export const SNAP_BITE_RANGE_PX = 200;
+/** Seconds the Snapjaw stays where its first bite landed before its Stem reels it back. */
+export const SNAP_BITE_LATCH_SEC = 1;
+/** Seconds the Stem takes to pull the Snapjaw back inside its leash. */
+export const SNAP_BITE_REEL_SEC = 0.5;
+export const SNAP_BITE_COOLDOWN_SEC = 1;
+export const SNAP_BITE_DAMAGE = 8;
+export const SNAPJAW_HP = 45;
+/** The Snapjaw's own short leash: this far past the spot it grows at, so the reel is a real yank back. */
+export const SNAPJAW_LEASH_BEYOND_SPOT_PX = 2 * CELL_SIZE;
+/** Art units behind the head's centre where the vine meets the stalk (`PlantFormDef.stemJoin`). */
+export const SNAPJAW_STEM_JOIN = 16;
 
 // ---- The Heart's Spike Ring ----
 /** Thorns per ring, fired evenly around the Heart. */

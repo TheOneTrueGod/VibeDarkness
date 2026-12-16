@@ -20,6 +20,9 @@ import { isFlatReductionActive } from './flatDamageReduction';
 import { getUnitDefEntry } from './unit_defs/unitDef';
 import { peekPhaseState } from './components/phaseComponent';
 import { asTelegraphPayload } from '../../abilities/telegraphTracking';
+import { AbilityPhase, type AbilityTimingInterval } from '../../abilities/abilityTimings';
+import type { ActiveAbility } from '../types';
+import { getCastElapsedAt, localNow } from '../time/actorClock';
 import { getBurrowVisual, type BurrowHolder, type BurrowVisual } from './components/phaseBurrow';
 import { peekBurrowHopState } from './components/burrowHop';
 import { peekBurrowEmergeState } from './components/burrowEmerge';
@@ -61,12 +64,19 @@ export interface TimerRingDef {
  * - `mortar`: a pod with an upright barrel. `gourd`: a two-lobed gourd whose holes glow open.
  * - `creeper`: tendrils curling out of the plates; open, a coiled thorny vine. `lily`: petals round a glowing core.
  * - `seed`: a cracked seed; its cracks glow while its fused-body blast is telegraphed.
+ * - `flytrap`: a two-lobed fly-trap head with interlocking teeth that turns to its aim; its jaws open over its cast's
+ *   windup, stay wide through the lunge and shut after.
  * The shell state comes from `plated` (closed while a flat reduction is active); its colours colour the plates.
  */
-export type PlantFormId = 'turret' | 'mortar' | 'gourd' | 'creeper' | 'lily' | 'seed';
+export type PlantFormId = 'turret' | 'mortar' | 'gourd' | 'creeper' | 'lily' | 'seed' | 'flytrap';
 
 export interface PlantFormDef {
     form: PlantFormId;
+    /**
+     * Art units behind the head's centre (opposite its aim) where the Stem vine ends; the head's stalk runs from there.
+     * Unset: the vine ends at the unit's centre.
+     */
+    stemJoin?: number;
 }
 
 export interface UnitRenderOptions {
@@ -109,8 +119,21 @@ export function resolvePlatedLook(unit: Unit): PlatedLook | null {
 // Plant form
 // ---------------------------------------------------------------------------
 
+/** Where a plant's cast is, for its painter (`PlantFormLook.castPose`). */
+export interface PlantCastPose {
+    /** Id of the timing interval the cast is in now (e.g. 'lunge', 'latch'). */
+    timingId: string;
+    phase: 'windup' | 'active' | 'cooldown';
+    /** 0-1: how far through the cast's windup (elapsed / end of the last Windup interval); 1 once past it. */
+    windupProgress: number;
+}
+
 export interface PlantFormLook {
     form: PlantFormId;
+    /** Where the unit's cast is, or null when the unit is not casting. */
+    castPose: PlantCastPose | null;
+    /** The form's `PlantFormDef.stemJoin` (art units behind the centre where the Stem vine ends), if it sets one. */
+    stemJoin?: number;
     /** Shell open (no flat reduction active, or no `plated` option at all). */
     open: boolean;
     /** Plate colours: the `plated` option's, else null (the painter's Nightbloom defaults). */
@@ -119,19 +142,89 @@ export interface PlantFormLook {
     bursting: number | null;
 }
 
-export function resolvePlantForm(unit: Unit): PlantFormLook | null {
+/**
+ * The resolved timing intervals of a running cast, or null when its ability is unknown. The painter supplies it
+ * (`GameRenderer/renderers/unitRenderOptionsVisual.ts`, which looks the ability up), so this module stays free of the
+ * ability registry.
+ */
+export type CastIntervalsLookup = (unit: Unit, active: ActiveAbility) => readonly AbilityTimingInterval[] | null;
+
+function castPosePhase(phase: AbilityPhase, elapsed: number, windupEnd: number): PlantCastPose['phase'] {
+    switch (phase) {
+        case AbilityPhase.Windup:
+            return 'windup';
+        case AbilityPhase.Active:
+            return 'active';
+        case AbilityPhase.Cooldown:
+        case AbilityPhase.CoopCooldown:
+            return 'cooldown';
+        default:
+            // Waiting (an input gate): before the strike it reads as windup, after it as active.
+            return elapsed < windupEnd ? 'windup' : 'active';
+    }
+}
+
+/**
+ * Where a cast is at `elapsed` seconds (its own clock) for a plant painter: the covering interval (earliest declared
+ * wins, as on the timeline), its phase, and how far through the windup it is. Null before 0 or once past every
+ * interval (the cast is over).
+ */
+export function resolvePlantCastPose(
+    timings: readonly Pick<AbilityTimingInterval, 'id' | 'start' | 'end' | 'abilityPhase'>[],
+    elapsed: number,
+): PlantCastPose | null {
+    if (elapsed < 0) return null;
+    let covering: Pick<AbilityTimingInterval, 'id' | 'abilityPhase'> | null = null;
+    let windupEnd = 0;
+    for (const it of timings) {
+        if (it.abilityPhase === AbilityPhase.Windup) windupEnd = Math.max(windupEnd, it.end);
+        if (!covering && it.start <= elapsed && elapsed < it.end) covering = it;
+    }
+    if (!covering) return null;
+    const windupProgress = windupEnd > 0 ? Math.min(1, elapsed / windupEnd) : 1;
+    return { timingId: covering.id, phase: castPosePhase(covering.abilityPhase, elapsed, windupEnd), windupProgress };
+}
+
+/**
+ * The cast pose of the unit's first running cast, or null when it is not casting. Elapsed is the unit's local clock
+ * (`clock` gives world time for a unit whose local clock has not started; without it such a unit reads as not casting).
+ */
+function resolveUnitCastPose(unit: Unit, castIntervals: CastIntervalsLookup | undefined, clock: { gameTime: number } | undefined): PlantCastPose | null {
+    const active = unit.activeAbilities[0];
+    if (!active || !castIntervals) return null;
+    if (!clock && !unit.localClockActive) return null;
+    const intervals = castIntervals(unit, active);
+    if (!intervals || intervals.length === 0) return null;
+    const castNow = clock ? localNow(unit, clock.gameTime) : unit.localTime;
+    return resolvePlantCastPose(intervals, getCastElapsedAt(active, castNow));
+}
+
+/**
+ * What to paint for a unit with `renderOptions.plantForm`, or null without one. `castIntervals` resolves a running
+ * cast's timings so `castPose` can be filled (omit it and `castPose` is null); `clock` is the engine's world time,
+ * only needed before the unit's local clock has started.
+ */
+export function resolvePlantForm(unit: Unit, castIntervals?: CastIntervalsLookup, clock?: { gameTime: number }): PlantFormLook | null {
     const options = getUnitRenderOptions(unit.characterId);
     const def = options?.plantForm;
     if (!def) return null;
     const plated = resolvePlatedLook(unit);
     const telegraph = resolveFusedBodyTelegraph(unit);
-    return { form: def.form, open: plated ? plated.state === 'open' : true, plated: plated?.def ?? null, bursting: telegraph ? telegraph.fill : null };
+    return {
+        form: def.form,
+        castPose: resolveUnitCastPose(unit, castIntervals, clock),
+        ...(def.stemJoin !== undefined ? { stemJoin: def.stemJoin } : {}),
+        open: plated ? plated.state === 'open' : true,
+        plated: plated?.def ?? null,
+        bursting: telegraph ? telegraph.fill : null,
+    };
 }
 
 /**
  * Where an aiming form points (radians, 0 = +x, screen y down): at the target of a cast in progress that telegraphs
- * one (`castPayload.telegraphTarget*`), so the barrel lines up with its telegraph; else at the unit's AI target when
- * it has one alive; else null (keep the last aim). `getUnit` looks a unit up by id.
+ * one (`castPayload.telegraphTarget*`), so the barrel lines up with its telegraph; else along a charge in progress
+ * (`castPayload.chargeDirX/Y`, the `ChargeAttack` note), so a lunging head faces where it goes; else at the unit's AI
+ * target when it has one alive; else null (keep the last aim). `getUnit` looks a unit up by id.
  */
 export function resolvePlantAim(
     unit: Unit,
@@ -144,6 +237,14 @@ export function resolvePlantAim(
         const dx = payload.telegraphTargetX - unit.x;
         const dy = payload.telegraphTargetY - unit.y;
         if (dx !== 0 || dy !== 0) return Math.atan2(dy, dx);
+    }
+    // Mid charge: face along the lunge.
+    for (const active of unit.activeAbilities) {
+        const note = active.castPayload as { chargeDirX?: unknown; chargeDirY?: unknown } | null | undefined;
+        if (!note || typeof note !== 'object') continue;
+        const { chargeDirX, chargeDirY } = note;
+        if (typeof chargeDirX !== 'number' || typeof chargeDirY !== 'number') continue;
+        if (chargeDirX !== 0 || chargeDirY !== 0) return Math.atan2(chargeDirY, chargeDirX);
     }
     const targetId = (unit.aiContext as { targetUnitId?: string } | undefined)?.targetUnitId;
     const target = targetId ? getUnit(targetId) : undefined;

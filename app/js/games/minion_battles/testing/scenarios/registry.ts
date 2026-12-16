@@ -181,6 +181,7 @@ import { HUNGER_SCENARIOS } from './general/hunger';
 import { BRICK_TERRAIN_SCENARIOS } from './general/brickTerrain';
 import { GARDEN_HEART_SCENARIOS } from './general/gardenHeart';
 import { GARDEN_NODES_STANDALONE_SCENARIOS } from './general/gardenNodesStandalone';
+import { GARDEN_SNAPJAW_SCENARIOS } from './general/gardenSnapjaw';
 import { TILE_DARKNESS_SCENARIOS } from './general/tileDarknessScenario';
 
 export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
@@ -347,6 +348,7 @@ export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     ...BRICK_TERRAIN_SCENARIOS,
     ...GARDEN_HEART_SCENARIOS,
     ...GARDEN_NODES_STANDALONE_SCENARIOS,
+    ...GARDEN_SNAPJAW_SCENARIOS,
     ...TILE_DARKNESS_SCENARIOS,
 ];
 

@@ -9,6 +9,7 @@
 import type { Unit } from '../game/units/Unit';
 import { Hitbox, type HitboxEngineContext, type HitboxPreviewCaster } from './Hitbox';
 import { areEnemies } from '../game/teams';
+import { canHit, type HitRule } from '../game/hitRule';
 import { clampToMaxRange } from '../abilities/previewHelpers';
 import { filterCombatHitTargets } from '../abilities/combatTargetFilter';
 import type { IAbilityPreviewGraphics } from '../abilities/Ability';
@@ -69,7 +70,8 @@ export abstract class ThickLineHitbox extends Hitbox {
     /**
      * Return all enemy units (relative to caster) that intersect the thick line:
      * segment from (x0, y0) to (x1, y1), with effective radius per unit =
-     * unit.radius + lineThickness.
+     * unit.radius + lineThickness. With `hitRule`, who counts is decided by `canHit` instead of
+     * team hostility (a Wild rule hits any team except kin).
      */
     static getUnitsInHitbox(
         engine: HitboxEngineContext,
@@ -79,11 +81,12 @@ export abstract class ThickLineHitbox extends Hitbox {
         x1: number,
         y1: number,
         lineThickness: number,
+        hitRule?: HitRule,
     ): Unit[] {
         const result: Unit[] = [];
         for (const unit of engine.units) {
             if (!unit.active || !unit.isAlive() || unit.isUntargetable()) continue;
-            if (!areEnemies(caster.teamId, unit.teamId)) continue;
+            if (hitRule ? !canHit(hitRule, caster.teamId, unit) : !areEnemies(caster.teamId, unit.teamId)) continue;
             if (unit.id === caster.id) continue;
 
             const dist = pointToSegmentDistance(x0, y0, x1, y1, unit.x, unit.y);

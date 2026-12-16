@@ -28,6 +28,7 @@ import { CrystalLaserCard_1490 } from './14_enemy_court_magician/1490_CrystalLas
 import { ThornFansCard_1601 } from './16_enemy_garden_heart/1601_ThornFans/1601Ability';
 import { LobSeedCard_1602 } from './16_enemy_garden_heart/1602_LobSeed/1602Ability';
 import { RunnerVineCard_1604 } from './16_enemy_garden_heart/1604_RunnerVine/1604Ability';
+import { SnapBiteCard_1610 } from './16_enemy_garden_heart/1610_SnapBite/1610Ability';
 import { SpikeRingCard_1605 } from './16_enemy_garden_heart/1605_SpikeRing/1605Ability';
 import { PinwheelCard_1607, PinwheelDoubledCard_1609 } from './16_enemy_garden_heart/1607_Pinwheel/1607Ability';
 import { BloomBurstCard_1608 } from './16_enemy_garden_heart/1608_BloomBurst/1608Ability';
@@ -157,6 +158,7 @@ const cardDefs: CardDef[] = [
     ThornFansCard_1601,
     LobSeedCard_1602,
     RunnerVineCard_1604,
+    SnapBiteCard_1610,
     SpikeRingCard_1605,
     PinwheelCard_1607,
     BloomBurstCard_1608,

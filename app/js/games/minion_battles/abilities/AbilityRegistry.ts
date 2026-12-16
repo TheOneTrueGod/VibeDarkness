@@ -87,6 +87,7 @@ import { ThornFansAbility_1601 } from '../card_defs/16_enemy_garden_heart/1601_T
 import { LobSeedAbility_1602 } from '../card_defs/16_enemy_garden_heart/1602_LobSeed/1602Ability';
 import '../card_defs/16_enemy_garden_heart/gardenHeartRegistrations';
 import { RunnerVineAbility_1604 } from '../card_defs/16_enemy_garden_heart/1604_RunnerVine/1604Ability';
+import { SnapBiteAbility_1610 } from '../card_defs/16_enemy_garden_heart/1610_SnapBite/1610Ability';
 import { SpikeRingAbility_1605 } from '../card_defs/16_enemy_garden_heart/1605_SpikeRing/1605Ability';
 import {
     PinwheelAbility_1607,
@@ -249,6 +250,7 @@ register(CrystalLaserAbility_1490);
 register(ThornFansAbility_1601);
 register(LobSeedAbility_1602);
 register(RunnerVineAbility_1604);
+register(SnapBiteAbility_1610);
 register(SpikeRingAbility_1605);
 register(PinwheelAbility_1607);
 register(BloomBurstAbility_1608);

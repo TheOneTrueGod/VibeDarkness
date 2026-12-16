@@ -210,7 +210,8 @@ export const ALLY_LANTERNITE_NEST: EnemySpawnDef = {
 /**
  * Garden Heart node spawn templates. Every kind can sit anywhere in a tree (the Heart's Knots and Buds); the tree
  * layouts and growing live in `game/gardenHeart/`. Abilities and numbers in `card_defs/16_enemy_garden_heart/`.
- * All use the `gardenNode` AI tree: Buds drift toward the party on their Stem's leash, Knots and the Heart hold still.
+ * All use the `gardenNode` AI tree: Buds drift toward the party on their Stem's leash, Knots and the Heart hold still. The Snapjaw (a fly-trap Bud)
+ * lunges past its short leash and is reeled back.
  */
 export const ENEMY_GARDEN_HEART: EnemySpawnDef = {
     characterId: 'garden_heart',
@@ -260,6 +261,16 @@ export const ENEMY_CREEPER: EnemySpawnDef = {
     teamId: 'enemy',
     abilities: ['1604'],
     aiSettings: { maxRange: 360 },
+    unitAITreeId: 'gardenNode',
+};
+
+export const ENEMY_SNAPJAW: EnemySpawnDef = {
+    characterId: 'snapjaw',
+    name: 'Snapjaw',
+    position: { x: 0, y: 0 },
+    teamId: 'enemy',
+    abilities: ['1610'],
+    aiSettings: { maxRange: 200 },
     unitAITreeId: 'gardenNode',
 };
 

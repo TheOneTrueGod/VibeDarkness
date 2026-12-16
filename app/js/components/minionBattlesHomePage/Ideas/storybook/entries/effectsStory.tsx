@@ -5,6 +5,14 @@ import { EventBus } from '../../../../../games/minion_battles/game/EventBus';
 import type { EngineContext } from '../../../../../games/minion_battles/game/EngineContext';
 import { DarknessLevel } from '../../../../../games/minion_battles/game/darknessLevels';
 import { syncDarknessNeedles } from '../../../../../games/minion_battles/game/GameRenderer/renderers/darknessNeedleVisual';
+import { drawPlantForm } from '../../../../../games/minion_battles/game/GameRenderer/renderers/plantFormVisual';
+import { stalkVineEnd } from '../../../../../games/minion_battles/game/GameRenderer/renderers/TetherRenderer';
+import { tetherVinePoints } from '../../../../../games/minion_battles/game/tethers/tether';
+import type {
+    PlantCastPose,
+    PlantFormId,
+    PlantFormLook,
+} from '../../../../../games/minion_battles/game/units/unitRenderOptions';
 import { syncStackOutline } from '../../../../../games/minion_battles/game/GameRenderer/renderers/stackOutlineVisual';
 import {
     DARKNESS_CORRUPTION_LOOKS,
@@ -901,6 +909,203 @@ function StackOutlineCard({ values, setValue }: { values: StorybookControlValues
     );
 }
 
+const PLANT_FORM_IDS: readonly PlantFormId[] = ['turret', 'mortar', 'gourd', 'creeper', 'lily', 'seed', 'flytrap'];
+const PLANT_POSES = ['windup', 'lunge', 'latch'] as const;
+type PlantPoseId = (typeof PLANT_POSES)[number];
+const DEFAULT_PLANT_FORM: PlantFormId = 'flytrap';
+const DEFAULT_PLANT_GAPE = 60;
+/** Radius (px) the card draws a plant node at: the garden nodes' art radius, so one art unit is one px. */
+const PLANT_NODE_RADIUS = 22;
+/** How far left of the node the parent dot sits (px). */
+const PLANT_PARENT_DISTANCE = 110;
+/** `spin=1` sweeps the aim round at this rate (degrees per second). */
+const PLANT_SPIN_DEG_PER_SEC = 45;
+/** The Snapjaw's `SNAPJAW_STEM_JOIN` (art units behind the head's centre where the vine meets the stalk). */
+const PLANT_STEM_JOIN = 16;
+const PLANT_VINE_DARK = 0x1f4d2b;
+const PLANT_VINE_LIGHT = 0x4f9a57;
+
+interface PlantFormsProps {
+    form: PlantFormId;
+    pose: PlantPoseId;
+    /** 0-100: how far through the windup, for `pose=windup`. */
+    gape: number;
+    aimDeg: number;
+    shellOpen: boolean;
+    spin: boolean;
+    paused: boolean;
+}
+
+/** A hand-built look for the card: no unit behind it, so the cast pose comes from the controls. */
+function plantLook(p: PlantFormsProps): PlantFormLook {
+    const castPose: PlantCastPose | null =
+        p.form !== 'flytrap'
+            ? null
+            : p.pose === 'windup'
+              ? { timingId: 'windup', phase: 'windup', windupProgress: p.gape / 100 }
+              : { timingId: p.pose, phase: 'active', windupProgress: 1 };
+    return {
+        form: p.form,
+        castPose,
+        stemJoin: p.form === 'flytrap' ? PLANT_STEM_JOIN : undefined,
+        open: p.shellOpen,
+        plated: null,
+        bursting: null,
+    };
+}
+
+/** One garden plant form drawn by the real `drawPlantForm`; the fly-trap also gets its Stem vine from a parent dot. */
+function PlantFormsPreview(props: PlantFormsProps) {
+    const propsRef = useRef(props);
+    propsRef.current = props;
+    return (
+        <EffectStage
+            ground="ground"
+            isPaused={() => propsRef.current.paused}
+            makeScene={() => {
+                const hero = makeUnit('hero', 'player', 'p1', 'player');
+                const graphics = new Map<unknown, Graphics>();
+                let wall = 0;
+                return {
+                    hero,
+                    effects: [],
+                    tick(dt) {
+                        wall += dt;
+                    },
+                    // The stage's own hero sprite would sit under the plant: hide it.
+                    decorateHero(heroVisual) {
+                        heroVisual.visible = false;
+                    },
+                    paintOverlay(layer) {
+                        let g = graphics.get(layer);
+                        if (!g) {
+                            g = new Graphics();
+                            layer.addChild(g);
+                            graphics.set(layer, g);
+                        }
+                        g.clear();
+                        const p = propsRef.current;
+                        const aim = ((p.spin ? p.aimDeg + wall * PLANT_SPIN_DEG_PER_SEC : p.aimDeg) * Math.PI) / 180;
+                        if (p.form === 'flytrap') {
+                            const parent = { x: -PLANT_PARENT_DISTANCE, y: 0 };
+                            const seg = { ax: parent.x, ay: parent.y, bx: 0, by: 0, childId: 'plant-forms-story' };
+                            const stalk = stalkVineEnd(seg, { x: 0, y: 0, radius: PLANT_NODE_RADIUS }, PLANT_STEM_JOIN, aim);
+                            const points = stalk
+                                ? tetherVinePoints({ ...seg, bx: stalk.x, by: stalk.y }, wall, undefined, stalk.end)
+                                : tetherVinePoints(seg, wall);
+                            for (const [color, width, alpha] of [
+                                [PLANT_VINE_DARK, 7, 0.95],
+                                [PLANT_VINE_LIGHT, 3, 0.9],
+                            ] as const) {
+                                g.moveTo(points[0].x, points[0].y);
+                                for (let i = 1; i < points.length; i++) g.lineTo(points[i].x, points[i].y);
+                                g.stroke({ color, width, alpha, cap: 'round', join: 'round' });
+                            }
+                            g.circle(parent.x, parent.y, 8).fill({ color: 0x8b5cf6, alpha: 0.9 });
+                        }
+                        drawPlantForm(g, plantLook(p), PLANT_NODE_RADIUS, wall, aim);
+                    },
+                };
+            }}
+        />
+    );
+}
+
+function PlantFormsCard({ values, setValue }: { values: StorybookControlValues; setValue: StorybookSetValue }) {
+    const rawForm = controlString(values, 'plantForm') as PlantFormId;
+    const form = PLANT_FORM_IDS.includes(rawForm) ? rawForm : DEFAULT_PLANT_FORM;
+    const rawPose = controlString(values, 'pose') as PlantPoseId;
+    const pose = PLANT_POSES.includes(rawPose) ? rawPose : 'windup';
+    const gape = Math.round(stateNumber(values, 'gape', DEFAULT_PLANT_GAPE, 0, 100));
+    const aimDeg = Math.round(stateNumber(values, 'aim', 0, 0, 359));
+    const shellOpen = controlString(values, 'shell') !== 'closed';
+    const spin = controlString(values, 'spin') === '1';
+    return (
+        <EffectCard
+            title="Plant forms"
+            description="The garden nodes' drawn plant bodies on the real painter. The fly-trap also shows a parent dot with its Stem vine ending at the stalk tip: aim 0 puts the stalk toward the parent, 180 makes the vine bend round the head (spin sweeps the aim). Gape is how far through the windup the jaws are; lunge holds them wide, latch shuts them."
+            controls={
+                <>
+                    <label className={LABEL_CLASS}>
+                        Form
+                        <select value={form} onChange={(e) => setValue('plantForm', e.target.value)} className={INPUT_CLASS}>
+                            {PLANT_FORM_IDS.map((id) => (
+                                <option key={id} value={id}>
+                                    {id}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label className={LABEL_CLASS}>
+                        Pose
+                        <select value={pose} onChange={(e) => setValue('pose', e.target.value)} className={INPUT_CLASS}>
+                            {PLANT_POSES.map((id) => (
+                                <option key={id} value={id}>
+                                    {id}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label className={LABEL_CLASS}>
+                        Gape
+                        <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={5}
+                            value={gape}
+                            onChange={(e) => setValue('gape', e.target.value)}
+                            className="accent-primary"
+                            aria-label="Windup progress"
+                        />
+                        <span className="font-mono text-white">{gape}%</span>
+                    </label>
+                    <label className={LABEL_CLASS}>
+                        Aim
+                        <input
+                            type="range"
+                            min={0}
+                            max={359}
+                            step={1}
+                            value={aimDeg}
+                            onChange={(e) => setValue('aim', e.target.value)}
+                            className="accent-primary"
+                            aria-label="Aim in degrees"
+                        />
+                        <span className="font-mono text-white">{aimDeg}°</span>
+                    </label>
+                    <label className={LABEL_CLASS}>
+                        Shell
+                        <select value={shellOpen ? 'open' : 'closed'} onChange={(e) => setValue('shell', e.target.value)} className={INPUT_CLASS}>
+                            <option value="open">open</option>
+                            <option value="closed">closed</option>
+                        </select>
+                    </label>
+                    <label className={LABEL_CLASS}>
+                        <input
+                            type="checkbox"
+                            checked={spin}
+                            onChange={(e) => setValue('spin', e.target.checked ? '1' : '')}
+                            className="accent-primary"
+                        />
+                        Spin
+                    </label>
+                </>
+            }
+        >
+            <PlantFormsPreview
+                form={form}
+                pose={pose}
+                gape={gape}
+                aimDeg={aimDeg}
+                shellOpen={shellOpen}
+                spin={spin}
+                paused={controlBoolean(values, 'paused')}
+            />
+        </EffectCard>
+    );
+}
+
 /** The Effects page's cards in order; `id` is the `card` control value that shows one alone. */
 const EFFECT_CARDS: readonly {
     id: string;
@@ -917,6 +1122,7 @@ const EFFECT_CARDS: readonly {
     { id: 'absorb-burst', Card: AbsorbBurstCard },
     { id: 'buff-badge', Card: BuffBadgeCard },
     { id: 'stack-outline', Card: StackOutlineCard },
+    { id: 'plant-forms', Card: PlantFormsCard },
 ];
 
 /**
@@ -937,6 +1143,12 @@ export const EFFECTS_STORY: StorybookEntry = {
         { kind: 'state', id: 'darkness', defaultValue: String(DEFAULT_TILE_DARKNESS) },
         { kind: 'state', id: 'locusField', defaultValue: DEFAULT_LOCUS_FIELD_VARIANT },
         { kind: 'state', id: 'stack', defaultValue: String(DEFAULT_STACK_SIZE) },
+        { kind: 'state', id: 'plantForm', defaultValue: DEFAULT_PLANT_FORM },
+        { kind: 'state', id: 'pose', defaultValue: 'windup' },
+        { kind: 'state', id: 'gape', defaultValue: String(DEFAULT_PLANT_GAPE) },
+        { kind: 'state', id: 'aim', defaultValue: '0' },
+        { kind: 'state', id: 'shell', defaultValue: 'open' },
+        { kind: 'state', id: 'spin', defaultValue: '' },
         { kind: 'state', id: 'card', defaultValue: '' },
     ],
     render: (values, setValue) => {

@@ -1,7 +1,15 @@
 import { Graphics } from 'pixi.js';
 import type { Container } from 'pixi.js';
 import type { Unit } from '../../units/Unit';
-import { resolvePlantForm, resolvePlatedLook, resolveTimerRing, type PlatedLook } from '../../units/unitRenderOptions';
+import {
+    resolvePlantForm,
+    resolvePlatedLook,
+    resolveTimerRing,
+    type CastIntervalsLookup,
+    type PlatedLook,
+} from '../../units/unitRenderOptions';
+import { getAbility } from '../../../abilities/AbilityRegistry';
+import { normalizeAbilityTimingsToIntervals, resolveAbilityTimingEntries } from '../../../abilities/abilityTimings';
 import { drawPlantForm } from './plantFormVisual';
 import { halfEllipsePoints } from './halfEllipse';
 
@@ -95,13 +103,24 @@ export function easePlantAim(unit: Unit, target: number | null, timeSec: number)
     return angle;
 }
 
+/** The last drawn (eased) aim of a plant form (radians), or null before it was first drawn. */
+export function peekPlantAim(unit: Unit): number | null {
+    return aimByUnit.get(unit)?.angle ?? null;
+}
+
+/** A running cast's timing intervals, the same way the cast-state ring resolves them (`castStateRing.ts`). */
+const plantCastIntervals: CastIntervalsLookup = (unit, active) => {
+    const ability = getAbility(active.abilityId);
+    return ability ? normalizeAbilityTimingsToIntervals(resolveAbilityTimingEntries(ability, unit)) : null;
+};
+
 /**
  * Add, update or hide the plated look child of a unit visual. Cheap when the def has no `plated` option (one def
  * lookup, nothing created). A unit with `renderOptions.plantForm` draws its plant form instead (which shows the same
- * shell state); `aim` is where an aiming form points (radians, null keeps the last aim).
+ * shell state and its cast pose); `aim` is where an aiming form points (radians, null keeps the last aim).
  */
 export function syncPlatedLook(visual: Container, unit: Unit, timeSec: number, aim: number | null = null): void {
-    const plant = unit.isAlive() ? resolvePlantForm(unit) : null;
+    const plant = unit.isAlive() ? resolvePlantForm(unit, plantCastIntervals) : null;
     const look = plant || !unit.isAlive() ? null : resolvePlatedLook(unit);
     let g = visual.children.find((c) => c.label === PLATED_LABEL) as Graphics | undefined;
     if (plant) {
