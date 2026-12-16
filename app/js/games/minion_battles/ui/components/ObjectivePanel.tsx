@@ -1,6 +1,8 @@
 import React from 'react';
 import { useHudAnchorRef } from './hudAnchors';
 import { OPTIONAL_OBJECTIVES_HEADING, splitOptionalObjectives } from './objectiveSections';
+import { ObjectiveProgressBar } from './ObjectiveProgressBar';
+import type { ObjectiveProgressBarData } from '../../game/managers/ObjectiveManager';
 
 export interface ObjectivePanelRow {
     id: string;
@@ -8,6 +10,8 @@ export interface ObjectivePanelRow {
     completed: boolean;
     /** Side objective: not needed to win. */
     optional?: boolean;
+    /** Progress bar with milestone icons (`progressDisplay: 'bar'`). */
+    progressBar?: ObjectiveProgressBarData;
 }
 
 interface ObjectivePanelProps {
@@ -31,7 +35,10 @@ function ObjectiveRow({ o }: { o: ObjectivePanelRow }) {
             >
                 {o.completed ? '✓' : ''}
             </span>
-            <span className={o.completed ? 'line-through' : ''}>{o.label}</span>
+            <span className="flex min-w-0 flex-1 flex-col">
+                <span className={o.completed ? 'line-through' : ''}>{o.label}</span>
+                {o.progressBar ? <ObjectiveProgressBar bar={o.progressBar} muted={o.completed} /> : null}
+            </span>
         </li>
     );
 }

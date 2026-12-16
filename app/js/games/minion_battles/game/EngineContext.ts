@@ -112,6 +112,9 @@ export interface EngineContext {
     /** Returns true when the objective with the given id is completed. */
     isObjectiveCompleted(id: string): boolean;
 
+    /** The objective's `progress` counter (`current` capped at `total`), or null when it has none. */
+    getObjectiveProgress(id: string): { current: number; total: number } | null;
+
     /** Record that a unit cast an ability this round (for per-round use tracking). */
     trackAbilityUse(unitId: string, abilityId: string): void;
 

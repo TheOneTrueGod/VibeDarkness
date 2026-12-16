@@ -618,7 +618,8 @@ export class GameEngine implements EngineContext {
     }
 
     getBattleObjectiveRows(): BattleObjectiveRow[] {
-        return this.state.objectiveManager.getDisplayRows();
+        const levelEvents = this.state.levelEventManager;
+        return this.state.objectiveManager.getDisplayRows((id) => levelEvents.getProgressMilestones(id));
     }
 
     /** Every optional objective and whether it was completed (for mission results). */
@@ -663,6 +664,10 @@ export class GameEngine implements EngineContext {
 
     isObjectiveCompleted(id: string): boolean {
         return this.state.objectiveManager.isCompleted(id);
+    }
+
+    getObjectiveProgress(id: string): { current: number; total: number } | null {
+        return this.state.objectiveManager.getProgress(id);
     }
 
     get worldModifierManager(): WorldModifierManager {

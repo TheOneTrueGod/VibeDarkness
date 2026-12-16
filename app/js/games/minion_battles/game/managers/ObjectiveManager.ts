@@ -14,7 +14,8 @@ import {
 import { getObjectiveTypeDef } from '../../storylines/objectiveTypes';
 import type { EffectImageKey } from '../effectImages';
 import type { UnitTag } from '../units/unitTag';
-import { countActiveSpecialTiles, evaluateVictoryCondition } from '../triggers/missionConditions';
+import { countActiveSpecialTiles, evaluateVictoryCondition, isProgressAtLeast } from '../triggers/missionConditions';
+import type { ProgressMilestone } from '../units/spawning/spawnReductions';
 
 export interface ObjectiveTileMarker {
     id: string;
@@ -50,6 +51,20 @@ export interface BattleObjectiveRow {
     completed: boolean;
     /** Side objective: not needed to win (see `BattleObjectiveDef.optional`). */
     optional?: boolean;
+    /** Set when the objective uses `progressDisplay: 'bar'`. */
+    progressBar?: ObjectiveProgressBarData;
+}
+
+/** A progress bar under an objective row, with milestone icons (see `SpawnReduction`). */
+export interface ObjectiveProgressBarData {
+    current: number;
+    total: number;
+    milestones: ObjectiveProgressBarMilestone[];
+}
+
+export interface ObjectiveProgressBarMilestone extends ProgressMilestone {
+    /** The threshold has been reached: the icon is gone. */
+    reached: boolean;
 }
 
 export class ObjectiveManager {
@@ -153,18 +168,38 @@ export class ObjectiveManager {
         return this.revealedIds.has(id) && !this.completedIds.has(id);
     }
 
-    getDisplayRows(): BattleObjectiveRow[] {
+    /**
+     * Revealed objectives in order. `milestonesFor` supplies the icons for objectives drawn as a progress bar
+     * (the engine passes the spawn reductions keyed to each objective's progress).
+     */
+    getDisplayRows(milestonesFor?: (objectiveId: string) => ProgressMilestone[]): BattleObjectiveRow[] {
         const rows: BattleObjectiveRow[] = [];
         for (const d of this.defs) {
             if (!this.revealedIds.has(d.id)) continue;
+            const progressBar = this.progressBarFor(d, milestonesFor);
             rows.push({
                 id: d.id,
                 label: this.labelWithProgress(d),
                 completed: this.completedIds.has(d.id),
                 ...(d.optional ? { optional: true } : {}),
+                ...(progressBar ? { progressBar } : {}),
             });
         }
         return rows;
+    }
+
+    private progressBarFor(
+        def: BattleObjectiveDef,
+        milestonesFor: ((objectiveId: string) => ProgressMilestone[]) | undefined,
+    ): ObjectiveProgressBarData | null {
+        if (def.progressDisplay !== 'bar') return null;
+        const progress = this.getProgress(def.id);
+        if (!progress) return null;
+        const milestones = (milestonesFor?.(def.id) ?? []).map((m) => ({
+            ...m,
+            reached: isProgressAtLeast(progress, m.fraction),
+        }));
+        return { ...progress, milestones };
     }
 
     /** Every optional objective of the mission (revealed or not) and whether it was completed. */
@@ -179,22 +214,30 @@ export class ObjectiveManager {
             }));
     }
 
-    /** The label with its `(current/total)` counter appended when the objective has `progress`. */
-    private labelWithProgress(def: BattleObjectiveDef): string {
-        const progress = def.progress;
-        if (!progress) return def.label;
+    /** The objective's `progress` counter (`current` capped at `total`), or null when it has none. */
+    getProgress(id: string): { current: number; total: number } | null {
+        const def = this.defById.get(id);
+        const progress = def?.progress;
+        if (!def || !progress) return null;
         if (progress.type === 'unitsKilled') {
             const killed = this.killedUnitIds.get(def.id)?.size ?? 0;
-            return `${def.label} (${Math.min(killed, progress.total)}/${progress.total})`;
+            return { current: Math.min(killed, progress.total), total: progress.total };
         }
         if (progress.type === 'unitsWithTagKilled') {
             const killed = this.killedUnitIds.get(def.id)?.size ?? 0;
             const total = progress.total ?? Math.max(this.taggedUnitsSeenOrPresent(def.id, progress.tag), killed);
-            return `${def.label} (${Math.min(killed, total)}/${total})`;
+            return { current: Math.min(killed, total), total };
         }
         const { active, total: standing } = countActiveSpecialTiles(this.ctx.specialTiles, progress.defId);
         const total = progress.total ?? standing;
-        return `${def.label} (${Math.min(active, total)}/${total})`;
+        return { current: Math.min(active, total), total };
+    }
+
+    /** The label with its `(current/total)` counter appended when the objective has `progress`. */
+    private labelWithProgress(def: BattleObjectiveDef): string {
+        const progress = this.getProgress(def.id);
+        if (!progress) return def.label;
+        return `${def.label} (${progress.current}/${progress.total})`;
     }
 
     /**

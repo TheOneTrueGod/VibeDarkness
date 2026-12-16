@@ -31,7 +31,7 @@ import type { QuestSlotBank } from './questTypes';
 import type { UnlockItemTierReward } from './unlockItemTiers';
 import type { ObjectiveType } from './objectiveTypes';
 import type { EffectImageKey } from '../game/effectImages';
-import type { TriggerDef } from '../game/triggers/triggerTypes';
+import type { TriggerCondition, TriggerDef } from '../game/triggers/triggerTypes';
 
 /** Trigger for level events: at round, after round (checks start), or after seconds. */
 export type LevelEventTrigger =
@@ -177,6 +177,29 @@ export interface SpawnWaveEntry {
          */
         maxDistance?: number;
     };
+    /**
+     * Ways this entry can shrink or switch off mid-battle. Each reduction whose `when` holds at spawn time takes
+     * creatures away; the rest spawn as usual. See {@link SpawnReduction}.
+     */
+    reductions?: SpawnReduction[];
+}
+
+/**
+ * Takes creatures off a spawn entry while `when` holds, checked each time the entry spawns (so a repeating spawn
+ * shrinks for good once, e.g., a side objective passes a threshold, and grows back if the condition stops holding).
+ *
+ * The entry is a budget of `spawnCount × stackSize` creatures. Every reduction that holds removes `creatures`
+ * from it (omitted: the whole entry is disabled). What is left spawns as full stacks of `stackSize`, plus one
+ * smaller stack for the remainder: a 2-stack reduced by 1 rises as a single creature.
+ *
+ * A reduction whose `when` is an `objectiveProgressAtLeast` leaf also draws a milestone icon on that objective's
+ * progress bar (`BattleObjectiveDef.progressDisplay: 'bar'`), so the bar always matches the spawn data.
+ */
+export interface SpawnReduction {
+    /** Any mission condition (victory-condition leaves, and / or / not, trigger state, battle variables). */
+    when: TriggerCondition;
+    /** Creatures removed while `when` holds. Omitted = all of them (the entry does not spawn). */
+    creatures?: number;
 }
 
 /** Victory condition: eliminate all enemy units. */
@@ -249,7 +272,19 @@ export interface VictoryConditionSpecialTilesActiveAtLeast {
     count: number;
 }
 
+/**
+ * True once the objective's progress counter (`BattleObjectiveDef.progress`) has reached `fraction` of its total,
+ * e.g. `fraction: 0.5` once half the crystals are attuned. False while the objective has no progress or a total of 0.
+ */
+export interface VictoryConditionObjectiveProgressAtLeast {
+    type: 'objectiveProgressAtLeast';
+    objectiveId: string;
+    /** 0–1. */
+    fraction: number;
+}
+
 export type VictoryCondition =
+    | VictoryConditionObjectiveProgressAtLeast
     | VictoryConditionSpecialTilesActiveAtLeast
     | VictoryConditionNoLivingUnitWithTag
     | VictoryConditionAllSpecialTilesActive
@@ -369,6 +404,13 @@ export interface BattleObjectiveDef {
     toComplete: VictoryCondition;
     /** When set, the objectives list appends `(current/total)` and updates it as the count changes. */
     progress?: ObjectiveProgress;
+    /**
+     * How `progress` is shown. `'count'` (default) appends `(current/total)` to the label only. `'bar'` also draws a
+     * progress bar under it, with an icon for every spawn reduction keyed to this objective's progress
+     * (`SpawnReduction` with an `objectiveProgressAtLeast` condition) at its threshold; an icon disappears once
+     * its threshold is reached.
+     */
+    progressDisplay?: 'count' | 'bar';
     onComplete?: ObjectiveOnCompleteEffect[];
     /** When set, renders a yellow exclamation marker above the target during battle. */
     showObjectiveMarker?: ShowObjectiveMarker;

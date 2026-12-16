@@ -21,6 +21,7 @@ import {
     APPROACH_WAVE_OPENING_WOLVES,
     APPROACH_WAVE_START_ROUND,
     APPROACH_WAVE_WOLVES,
+    APPROACH_WOLF_REDUCTIONS,
     BRIDGE_CAMPFIRE_CELL,
     BRIDGE_PLAYER_SPAWN_POINTS,
     CORRIDOR_WOLF_CELLS,
@@ -31,10 +32,12 @@ import {
     COURTYARD_POOL_COLUMN_LIGHTS,
     COURTYARD_SPAWNER_TOTAL,
     NEST_SWARMLING_STACK_SIZE,
+    NORTH_PATH_AREA,
     NORTHEAST_NEST_CELL,
     NORTHWEST_NEST_CELL,
     OBJECTIVE_ATTUNE_CRYSTALS,
     OBJECTIVE_DESTROY_SPAWNERS,
+    OBJECTIVE_REACH_NORTH_PATH,
     THE_CASTLE_COURTYARD,
     THE_CASTLE_COURTYARD_MISSION_ID,
 } from './012_the_castle_courtyard';
@@ -145,7 +148,7 @@ describe('The Castle Courtyard (012)', () => {
         });
     });
 
-    it('has two spawners from the start; the objective counts each kill, and destroying them wins', () => {
+    it('has two spawners from the start; the objective counts each kill, and destroying them reveals the path north', () => {
         const engine = initMission();
         step(engine, 2);
         const nests = engine.units.filter((u) => u.characterId === SWARM_NEST_CHARACTER_ID && u.isAlive());
@@ -162,15 +165,91 @@ describe('The Castle Courtyard (012)', () => {
         expect(label()).toBe(`${base} (1/${COURTYARD_SPAWNER_TOTAL})`);
         expect(engine.isObjectiveCompleted(OBJECTIVE_DESTROY_SPAWNERS)).toBe(false);
 
+        expect(engine.getBattleObjectiveRows().some((r) => r.id === OBJECTIVE_REACH_NORTH_PATH)).toBe(false);
         for (const nest of nests) if (nest.isAlive()) nest.takeDamage(10_000, null, engine.eventBus);
         expect(nests.every((n) => !n.isAlive())).toBe(true);
-        let guard = 0;
-        while (!engine.state.levelEventManager.isTerminal && guard++ < 60) step(engine, 1);
+        step(engine, 20);
         expect(label()).toBe(`${base} (${COURTYARD_SPAWNER_TOTAL}/${COURTYARD_SPAWNER_TOTAL})`);
         expect(engine.isObjectiveCompleted(OBJECTIVE_DESTROY_SPAWNERS)).toBe(true);
+        expect(engine.getBattleObjectiveRows()).toContainEqual(
+            expect.objectContaining({ id: OBJECTIVE_REACH_NORTH_PATH, completed: false }),
+        );
+        // Not won yet: the party still has to reach the path north.
+        expect(engine.state.levelEventManager.isTerminal).toBe(false);
+        engine.destroy();
+    });
+
+    it('wins once the whole party stands on the path north, after the spawners fall', () => {
+        const engine = initMission(7, 2);
+        step(engine, 2);
+        const players = engine.units.filter((u) => u.isPlayerControlled());
+        const moveTo = (cells: { col: number; row: number }[]) =>
+            players.forEach((p, i) => {
+                const cell = cells[i % cells.length]!;
+                p.x = (cell.col + 0.5) * CELL_SIZE;
+                p.y = (cell.row + 0.5) * CELL_SIZE;
+            });
+        const pathCells = [
+            { col: NORTH_PATH_AREA.col, row: NORTH_PATH_AREA.row },
+            { col: NORTH_PATH_AREA.col + NORTH_PATH_AREA.width - 1, row: NORTH_PATH_AREA.row + NORTH_PATH_AREA.height - 1 },
+        ];
+        const terrain = THE_CASTLE_COURTYARD.createTerrain();
+        for (let c = NORTH_PATH_AREA.col; c < NORTH_PATH_AREA.col + NORTH_PATH_AREA.width; c++) {
+            for (let r = NORTH_PATH_AREA.row; r < NORTH_PATH_AREA.row + NORTH_PATH_AREA.height; r++) {
+                expect(TERRAIN_PROPERTIES[terrain.get(c, r)].passable, `(${c},${r})`).toBe(true);
+            }
+        }
+        const stepHealthy = (n: number) => {
+            for (let i = 0; i < n; i++) {
+                for (const p of players) p.hp = p.maxHp;
+                step(engine, 1);
+            }
+        };
+
+        // Standing there first does nothing: the objective is not revealed yet.
+        moveTo(pathCells);
+        stepHealthy(20);
+        expect(engine.isObjectiveCompleted(OBJECTIVE_REACH_NORTH_PATH)).toBe(false);
+
+        for (const nest of engine.units.filter((u) => u.characterId === SWARM_NEST_CHARACTER_ID)) {
+            nest.takeDamage(10_000, null, engine.eventBus);
+        }
+        // One hero outside the area keeps it open.
+        moveTo([pathCells[0]!, BRIDGE_CAMPFIRE_CELL]);
+        stepHealthy(20);
+        expect(engine.isObjectiveCompleted(OBJECTIVE_DESTROY_SPAWNERS)).toBe(true);
+        expect(engine.isObjectiveCompleted(OBJECTIVE_REACH_NORTH_PATH)).toBe(false);
+        expect(engine.state.levelEventManager.isTerminal).toBe(false);
+
+        moveTo(pathCells);
+        let guard = 0;
+        while (!engine.state.levelEventManager.isTerminal && guard++ < 60) stepHealthy(1);
+        expect(engine.isObjectiveCompleted(OBJECTIVE_REACH_NORTH_PATH)).toBe(true);
         expect(engine.state.levelEventManager.getTerminalOutcome()).toEqual({ kind: 'victory', missionResult: 'victory' });
         // The optional objective was never done, and the win did not need it.
         expect(engine.isObjectiveCompleted(OBJECTIVE_ATTUNE_CRYSTALS)).toBe(false);
+        engine.destroy();
+    });
+
+    it('draws the crystal objective as a bar with a wolf icon at each approach-wave threshold', () => {
+        const engine = initMission();
+        step(engine, 2);
+        const bar = () => engine.getBattleObjectiveRows().find((r) => r.id === OBJECTIVE_ATTUNE_CRYSTALS)?.progressBar;
+        const crystals = engine.specialTiles.filter((t) => t.defId === 'WallCrystal');
+        expect(bar()).toMatchObject({ current: crystals.filter((c) => !c.dormant).length, total: crystals.length });
+        expect(bar()?.milestones).toEqual(
+            [...APPROACH_WOLF_REDUCTIONS]
+                .sort((a, b) => a.fraction - b.fraction)
+                .map((r) => ({ fraction: r.fraction, characterId: ENEMY_DARK_WOLF.characterId, creatures: r.creatures, reached: false })),
+        );
+        // Every approach wolf has a threshold.
+        expect(APPROACH_WOLF_REDUCTIONS.reduce((n, r) => n + r.creatures, 0)).toBe(
+            APPROACH_WAVE_OPENING_WOLVES * APPROACH_WAVE_OPENING_STACK_SIZE + APPROACH_WAVE_WOLVES * WOLF_STACK_SIZE,
+        );
+
+        for (const c of crystals) c.dormant = false;
+        step(engine, 2);
+        expect(bar()?.milestones.every((m) => m.reached)).toBe(true);
         engine.destroy();
     });
 
@@ -304,6 +383,60 @@ describe('The Castle Courtyard (012)', () => {
         const swarmlings = swarmlingsNow();
         expect(swarmlings.length).toBeGreaterThan(0);
         for (const s of swarmlings) expect(s.stackSize).toBe(NEST_SWARMLING_STACK_SIZE);
+        engine.destroy();
+    });
+
+    it('lighting the castle takes approach wolves away: one at 50%, the opening wave at 75%, the rest at 100%', () => {
+        const engine = initMission();
+        const zone = THE_CASTLE_COURTYARD.composeMap()!.zones.find((z) => z.id === CASTLE_APPROACH_ZONE.id)!;
+        const player = engine.units.find((u) => u.isPlayerControlled())!;
+        const crystals = engine.specialTiles.filter((t) => t.defId === 'WallCrystal');
+        const lightTo = (fraction: number) => {
+            const target = Math.ceil(crystals.length * fraction - 1e-9);
+            for (const c of crystals) {
+                if (crystals.filter((x) => !x.dormant).length >= target) break;
+                c.dormant = false;
+            }
+        };
+        const waveWolves = (known: Set<string>) =>
+            engine.units.filter((u) => {
+                if (u.characterId !== ENEMY_DARK_WOLF.characterId || known.has(u.id)) return false;
+                const { col, row } = cellOf(u);
+                return isTileInZone(zone, col, row);
+            });
+        const known = () => new Set(engine.units.map((u) => u.id));
+        const runToRound = (round: number) => {
+            let guard = 0;
+            while (engine.roundNumber < round && guard++ < 3000) {
+                player.hp = player.maxHp;
+                step(engine, 1);
+            }
+            // Waves land one tick after the round begins.
+            player.hp = player.maxHp;
+            step(engine, 1);
+        };
+
+        // 50%: the every-round stack is one wolf short; the opening single still rises.
+        lightTo(0.5);
+        step(engine, 2);
+        let before = known();
+        runToRound(APPROACH_WAVE_OPENING_START_ROUND);
+        expect(waveWolves(before).map((u) => u.stackSize ?? 1)).toEqual([APPROACH_WAVE_OPENING_STACK_SIZE]);
+        before = known();
+        runToRound(APPROACH_WAVE_START_ROUND);
+        expect(waveWolves(before).map((u) => u.stackSize ?? 1)).toEqual([WOLF_STACK_SIZE - 1]);
+
+        // 75%: the opening wave stops too, so its round brings only the single from the every-round wave.
+        lightTo(0.75);
+        before = known();
+        runToRound(APPROACH_WAVE_OPENING_START_ROUND + APPROACH_WAVE_OPENING_INTERVAL_ROUNDS);
+        expect(waveWolves(before).map((u) => u.stackSize ?? 1)).toEqual([1]);
+
+        // 100%: no approach wolves at all.
+        lightTo(1);
+        before = known();
+        runToRound(APPROACH_WAVE_OPENING_START_ROUND + APPROACH_WAVE_OPENING_INTERVAL_ROUNDS * 2);
+        expect(waveWolves(before)).toEqual([]);
         engine.destroy();
     });
 });

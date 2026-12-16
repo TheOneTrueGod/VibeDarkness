@@ -143,6 +143,15 @@ describe('label changes', () => {
         expect(objectiveLabelsChanged([], [counted('Clean (0/12)')])).toBe(false);
     });
 
+    it('detects a progress bar change (a milestone reached) even when the label is the same', () => {
+        const barred = (reached: boolean): ObjectivePresentationRow => ({
+            ...counted('Clean (6/12)'),
+            progressBar: { current: 6, total: 12, milestones: [{ fraction: 0.5, characterId: 'wolf', creatures: 1, reached }] },
+        });
+        expect(objectiveLabelsChanged([barred(false)], [barred(true)])).toBe(true);
+        expect(objectiveLabelsChanged([barred(true)], [barred(true)])).toBe(false);
+    });
+
     it('updates the intro card text in place without leaving the intro', () => {
         const intro = run(initialObjectivesPopoverState, { type: 'showIntro', rows: [counted('Clean (0/0)')] });
         const next = run(intro, { type: 'labelsChanged', rows: [counted('Clean (0/12)')] });

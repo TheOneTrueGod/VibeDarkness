@@ -68,6 +68,7 @@ export const chapter3Scripts = {
             'Past the moat bridge, the castle gate stands open. Something in the courtyard keeps the dark alive.',
         objectives: {
             destroy_spawners: 'Destroy Spawners',
+            reach_north_path: 'Reach the path north',
             attune_crystals: 'Attune all of the crystals',
         },
     },

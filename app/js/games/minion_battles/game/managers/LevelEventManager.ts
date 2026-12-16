@@ -21,7 +21,13 @@ import { enemySpawnDefToSpawnDefinition, spawnWaveEntryToSpawnDefinition } from 
 import { getEnemyHealthMultiplier } from '../../constants/enemyConstants';
 import { TriggerManager, type SerializedTriggerState, type TriggerActionHost } from '../triggers/TriggerManager';
 import type { TriggerDef } from '../triggers/triggerTypes';
-import { evaluateVictoryCondition } from '../triggers/missionConditions';
+import { evaluateTriggerCondition, evaluateVictoryCondition } from '../triggers/missionConditions';
+import type { TriggerCondition } from '../triggers/triggerTypes';
+import {
+    applySpawnReductions,
+    collectProgressMilestones,
+    type ProgressMilestone,
+} from '../units/spawning/spawnReductions';
 import { darkShare, lerpByShare } from '../lighting/darkShare';
 
 /** Darkness-scaled spawns sample the arena's darkness at most once per this many ticks (deterministic, tick-based). */
@@ -138,6 +144,23 @@ export class LevelEventManager {
         this.lastMissionResult = null;
     }
 
+    /** A mission condition, with trigger state (`triggerFired`) read from this manager's triggers. */
+    private isConditionMet(cond: TriggerCondition): boolean {
+        return evaluateTriggerCondition(this.ctx, cond, (id, afterSeconds) =>
+            this.triggerManager.hasFired(id, afterSeconds),
+        );
+    }
+
+    /** The entries to spawn now, after `SpawnWaveEntry.reductions` (see `spawnReductions.ts`). */
+    private resolveSpawnEntries(spawns: readonly SpawnWaveEntry[]): SpawnWaveEntry[] {
+        return spawns.flatMap((entry) => applySpawnReductions(entry, (cond) => this.isConditionMet(cond)));
+    }
+
+    /** Milestone icons for an objective's progress bar: the spawn reductions keyed to its progress. */
+    getProgressMilestones(objectiveId: string): ProgressMilestone[] {
+        return collectProgressMilestones(this.levelEvents, this.triggerManager.getTriggers(), objectiveId);
+    }
+
     private emitMessage(text: string, npcId?: string): void {
         this.onEmitMessage?.(text, npcId);
     }
@@ -206,7 +229,7 @@ export class LevelEventManager {
     private executeSpawnWaveSpawns(spawns: SpawnWaveEntry[]): void {
         const enemyHealthMult = getEnemyHealthMultiplier(this.ctx.enemyScalingPlayerCount);
 
-        for (const entry of spawns) {
+        for (const entry of this.resolveSpawnEntries(spawns)) {
             const base = BASE_SPAWN_DEFS[entry.characterId];
             if (!base) continue;
 
@@ -386,7 +409,7 @@ export class LevelEventManager {
         const isOverCap = (teamId: string): boolean =>
             maxUnits != null && unitCountByTeam != null && unitCountByTeam[teamId] > maxUnits;
 
-        for (const entry of evt.spawns) {
+        for (const entry of this.resolveSpawnEntries(evt.spawns)) {
             const base = BASE_SPAWN_DEFS[entry.characterId];
             if (!base) continue;
             if (isOverCap(base.teamId)) continue;

@@ -168,7 +168,7 @@ export interface CampaignState {
 /** Info pushed from a game component into the lobby sidebar. */
 export interface GameSidebarInfo {
     /** Battle objectives (Minion Battles); shown as a todo-style list in the sidebar. */
-    objectives: { id: string; label: string; completed: boolean }[];
+    objectives: import('./games/minion_battles/ui/components/ObjectivePanel').ObjectivePanelRow[];
 }
 
 export interface GameStatePayload {

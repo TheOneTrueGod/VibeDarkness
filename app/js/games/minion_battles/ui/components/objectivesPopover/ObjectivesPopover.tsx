@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TestIds } from '../../../../../testing/testIds';
 import { getHudAnchorRect } from '../hudAnchors';
+import { ObjectiveProgressBar } from '../ObjectiveProgressBar';
 import { OPTIONAL_OBJECTIVES_HEADING, splitOptionalObjectives } from '../objectiveSections';
 import {
     OBJECTIVES_POPOVER_ENABLED,
@@ -87,7 +88,10 @@ function PopoverRow({ row, animateCheck, checkDelayMs, sliding, fadeIn, reduced 
             >
                 {ticked ? '✓' : ''}
             </span>
-            <span className={ticked ? 'line-through' : ''}>{row.label}</span>
+            <span className="flex min-w-0 flex-1 flex-col">
+                <span className={ticked ? 'line-through' : ''}>{row.label}</span>
+                {row.progressBar ? <ObjectiveProgressBar bar={row.progressBar} muted={ticked} /> : null}
+            </span>
         </li>
     );
 }

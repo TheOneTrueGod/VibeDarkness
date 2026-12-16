@@ -121,6 +121,11 @@ export class TriggerManager {
         this.triggers = triggers;
     }
 
+    /** The mission's trigger definitions (read-only). */
+    getTriggers(): readonly TriggerDef[] {
+        return this.triggers;
+    }
+
     /** Whether the trigger has fired; with `afterSeconds`, at least that much battle time ago. */
     hasFired(triggerId: string, afterSeconds?: number): boolean {
         if ((this.fireCounts[triggerId] ?? 0) <= 0) return false;

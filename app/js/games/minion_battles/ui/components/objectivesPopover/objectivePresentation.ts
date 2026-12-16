@@ -5,6 +5,8 @@
  * advances phases by dispatching `phaseElapsed` after `OBJECTIVES_POPOVER_TIMINGS[phase]` ms.
  */
 
+import type { ObjectiveProgressBarData } from '../../../game/managers/ObjectiveManager';
+
 /**
  * Set false to disable the objectives popover entirely; battle UI falls back to the plain sidebar panel.
  * When false the reducer never leaves `hidden` and nothing is portaled.
@@ -17,6 +19,8 @@ export interface ObjectivePresentationRow {
     completed: boolean;
     /** Side objective: not needed to win. */
     optional?: boolean;
+    /** Progress bar with milestone icons (`progressDisplay: 'bar'`). */
+    progressBar?: ObjectiveProgressBarData;
 }
 
 export interface ObjectiveRowsDiff {
@@ -106,13 +110,21 @@ export function diffObjectiveRows(
     return { newlyCompleted, newlyRevealed, removed };
 }
 
-/** True when a row present in both snapshots has different label text (counters ticking, a total filling in). */
+/** What a row shows besides its completion: label text and progress bar. */
+function rowDisplayKey(row: ObjectivePresentationRow): string {
+    return row.progressBar ? `${row.label}\u0000${JSON.stringify(row.progressBar)}` : row.label;
+}
+
+/**
+ * True when a row present in both snapshots shows something different: label text (counters ticking, a total
+ * filling in) or its progress bar (a milestone reached).
+ */
 export function objectiveLabelsChanged(
     prev: readonly ObjectivePresentationRow[],
     next: readonly ObjectivePresentationRow[],
 ): boolean {
-    const prevLabels = new Map(prev.map((r) => [r.id, r.label]));
-    return next.some((r) => prevLabels.has(r.id) && prevLabels.get(r.id) !== r.label);
+    const prevKeys = new Map(prev.map((r) => [r.id, rowDisplayKey(r)]));
+    return next.some((r) => prevKeys.has(r.id) && prevKeys.get(r.id) !== rowDisplayKey(r));
 }
 
 export function isDiffEmpty(diff: ObjectiveRowsDiff): boolean {

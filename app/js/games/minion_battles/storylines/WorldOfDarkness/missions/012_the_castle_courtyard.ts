@@ -3,10 +3,15 @@
  * starts on the moat bridge of the castle gate (61_49), with the courtyard (61_48) beyond the gate yard.
  *
  * Two swarm nests are already placed, in the courtyard's northern corners, each marked with a "!".
- * Destroying both wins, and the objective counts them as they fall. Attuning every wall crystal is an
- * optional objective: tracked and recorded on the mission result, but not needed to win. One wolf stack
- * of 1 rises on the approach south of the moat every other round from round 2; from round 3 a wolf stack
- * of 2 rises there every round (wolves: R2 1, R3 2, R4 3 as a 2-stack and a 1-stack, R5 2, ...).
+ * The objective counts them as they fall; once both are gone, a second objective asks the party to reach
+ * the path north (the 4-wide exit at the top of the courtyard), and reaching it wins.
+ *
+ * Attuning every wall crystal is an optional objective: tracked and recorded on the mission result, but
+ * not needed to win. One wolf stack of 1 rises on the approach south of the moat every other round from
+ * round 2; from round 3 a wolf stack of 2 rises there every round (wolves: R2 1, R3 2, R4 3 as a 2-stack
+ * and a 1-stack, R5 2, ...). Lighting the castle thins those waves: each of `APPROACH_WOLF_REDUCTIONS`
+ * takes one wolf off them for good once that share of the crystals is attuned (spawn `reductions`), and
+ * the optional objective draws them as wolf icons on its progress bar.
  * Two wolves wait in the entrance corridor, with the husk that paces it just north of them. The husk
  * sets off south first, so the wolves charge the party on the bridge with the husk following behind.
  *
@@ -25,8 +30,10 @@ import type {
     LevelEvent,
     MissionMapLayout,
     PlayerSpawnPoint,
+    SpawnReduction,
     SpecialTilePlacement,
 } from '../../types';
+import { reduceAtObjectiveProgress } from '../../../game/units/spawning/spawnReductions';
 import { CELL_SIZE, type TerrainGrid } from '../../../terrain/TerrainGrid';
 import { ROUND_DURATION } from '../../../game/gameConstants';
 import { DarknessLevel } from '../../../game/darknessLevels';
@@ -72,6 +79,15 @@ const GATE_SLOT = { tileCol: 0, tileRow: 1 } as const;
 export const BRIDGE_CAMPFIRE_CELL = onMission(GATE_SLOT.tileCol, GATE_SLOT.tileRow, MOAT_BRIDGE);
 export const NORTHWEST_NEST_CELL = onMission(COURTYARD_SLOT.tileCol, COURTYARD_SLOT.tileRow, COURTYARD_NORTHWEST);
 export const NORTHEAST_NEST_CELL = onMission(COURTYARD_SLOT.tileCol, COURTYARD_SLOT.tileRow, COURTYARD_NORTHEAST);
+/**
+ * The path north: the 4-wide exit at the top of the courtyard (segment-local cols 9-12), rows 1-2, leaving a row
+ * of padding above against the map edge. The second objective.
+ */
+export const NORTH_PATH_AREA = {
+    ...onMission(COURTYARD_SLOT.tileCol, COURTYARD_SLOT.tileRow, { col: 9, row: 1 }),
+    width: 4,
+    height: 2,
+} as const;
 /** Every swarm nest the party has to destroy. */
 export const COURTYARD_NEST_CELLS = [NORTHWEST_NEST_CELL, NORTHEAST_NEST_CELL] as const;
 /** Denominator on the Destroy Spawners objective. */
@@ -105,6 +121,17 @@ export const APPROACH_WAVE_OPENING_STACK_SIZE = 1;
 /** From round 3, a stack of `WOLF_STACK_SIZE` wolves rises every round. */
 export const APPROACH_WAVE_START_ROUND = 3;
 export const APPROACH_WAVE_WOLVES = 1;
+/**
+ * Lighting the castle thins the approach waves. Each entry takes `creatures` wolves off one wave for good once
+ * `fraction` of the wall crystals are attuned (the optional objective's progress); the progress bar shows one wolf
+ * icon per wolf at each threshold. `wave`: `'opening'` = the every-other-round stack, `'main'` = the every-round
+ * stack. With 3 approach wolves in all, the last threshold leaves none.
+ */
+export const APPROACH_WOLF_REDUCTIONS: readonly { fraction: number; wave: 'opening' | 'main'; creatures: number }[] = [
+    { fraction: 0.5, wave: 'main', creatures: 1 },
+    { fraction: 0.75, wave: 'opening', creatures: 1 },
+    { fraction: 1, wave: 'main', creatures: 1 },
+];
 /**
  * Two wolves in the gate passage (local row 7). The corridor husk starts one cell north of them, on
  * the seam between these columns, and walks south first.
@@ -157,6 +184,8 @@ export const HUSK_ROUTES: readonly HuskRoute[] = [
 ];
 
 export const OBJECTIVE_DESTROY_SPAWNERS = 'destroy_spawners';
+/** Revealed once the spawners are destroyed: reach the path north. Completing it wins. */
+export const OBJECTIVE_REACH_NORTH_PATH = 'reach_north_path';
 /** Optional: wake every wall crystal in the gate and courtyard. */
 export const OBJECTIVE_ATTUNE_CRYSTALS = 'attune_crystals';
 
@@ -179,16 +208,26 @@ function swarmNest(cell: { col: number; row: number }): EnemySpawnDef {
     };
 }
 
+/** The spawn reductions for one approach wave (see `APPROACH_WOLF_REDUCTIONS`). */
+function approachWolfReductions(wave: 'opening' | 'main'): SpawnReduction[] {
+    return APPROACH_WOLF_REDUCTIONS.filter((r) => r.wave === wave).map((r) =>
+        reduceAtObjectiveProgress(OBJECTIVE_ATTUNE_CRYSTALS, r.fraction, r.creatures),
+    );
+}
+
 export const THE_CASTLE_COURTYARD_LEVEL_EVENTS: LevelEvent[] = [
     // One single-wolf stack every other round from round 2, south of the moat.
     {
         type: 'continuousSpawn',
         trigger: { intervalRounds: APPROACH_WAVE_OPENING_INTERVAL_ROUNDS, startRound: APPROACH_WAVE_OPENING_START_ROUND },
         spawns: [
-            darknessSpawn(ENEMY_DARK_WOLF, APPROACH_WAVE_OPENING_WOLVES, {
-                spawnZoneId: CASTLE_APPROACH_ZONE.id,
-                stackSize: APPROACH_WAVE_OPENING_STACK_SIZE,
-            }),
+            {
+                ...darknessSpawn(ENEMY_DARK_WOLF, APPROACH_WAVE_OPENING_WOLVES, {
+                    spawnZoneId: CASTLE_APPROACH_ZONE.id,
+                    stackSize: APPROACH_WAVE_OPENING_STACK_SIZE,
+                }),
+                reductions: approachWolfReductions('opening'),
+            },
         ],
     },
     // From round 3, a wolf stack rises there every round.
@@ -196,16 +235,19 @@ export const THE_CASTLE_COURTYARD_LEVEL_EVENTS: LevelEvent[] = [
         type: 'continuousSpawn',
         trigger: { intervalRounds: 1, startRound: APPROACH_WAVE_START_ROUND },
         spawns: [
-            darknessSpawn(ENEMY_DARK_WOLF, APPROACH_WAVE_WOLVES, {
-                spawnZoneId: CASTLE_APPROACH_ZONE.id,
-                stackSize: WOLF_STACK_SIZE,
-            }),
+            {
+                ...darknessSpawn(ENEMY_DARK_WOLF, APPROACH_WAVE_WOLVES, {
+                    spawnZoneId: CASTLE_APPROACH_ZONE.id,
+                    stackSize: WOLF_STACK_SIZE,
+                }),
+                reductions: approachWolfReductions('main'),
+            },
         ],
     },
     {
         type: 'victoryCheck',
         trigger: { afterRound: 1 },
-        conditions: [{ type: 'objectiveCompleted', objectiveId: OBJECTIVE_DESTROY_SPAWNERS }],
+        conditions: [{ type: 'objectiveCompleted', objectiveId: OBJECTIVE_REACH_NORTH_PATH }],
     },
 ];
 
@@ -227,11 +269,28 @@ export const THE_CASTLE_COURTYARD_OBJECTIVES: BattleObjectiveDef[] = [
         },
     },
     {
+        id: OBJECTIVE_REACH_NORTH_PATH,
+        objectiveType: ObjectiveType.ReachLocation,
+        label: chapter3Scripts.the_castle_courtyard.objectives.reach_north_path,
+        requiresCompletedId: OBJECTIVE_DESTROY_SPAWNERS,
+        toComplete: { type: 'allUnitsNearPosition', ...NORTH_PATH_AREA },
+        showObjectiveMarker: {
+            enable: true,
+            target: {
+                type: 'position',
+                x: (NORTH_PATH_AREA.col + NORTH_PATH_AREA.width / 2) * CELL_SIZE,
+                y: (NORTH_PATH_AREA.row + NORTH_PATH_AREA.height / 2) * CELL_SIZE,
+            },
+            showOffscreen: true,
+        },
+    },
+    {
         id: OBJECTIVE_ATTUNE_CRYSTALS,
         objectiveType: ObjectiveType.Activate,
         label: chapter3Scripts.the_castle_courtyard.objectives.attune_crystals,
         optional: true,
         progress: { type: 'specialTilesActive', defId: 'WallCrystal' },
+        progressDisplay: 'bar',
         toComplete: { type: 'allSpecialTilesActive', defId: 'WallCrystal' },
     },
 ];

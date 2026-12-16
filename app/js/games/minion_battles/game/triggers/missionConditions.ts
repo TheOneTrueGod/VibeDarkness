@@ -15,7 +15,7 @@ export type MissionConditionContext = Pick<
     EngineContext,
     'units' | 'terrainManager' | 'roundNumber' | 'isObjectiveCompleted' | 'battleVariables'
 > &
-    Partial<Pick<EngineContext, 'specialTiles' | 'gameTime'>>;
+    Partial<Pick<EngineContext, 'specialTiles' | 'gameTime' | 'getObjectiveProgress'>>;
 
 /** Standing special tiles of `defId`, and how many of them are awake (not dormant). */
 export function countActiveSpecialTiles(
@@ -30,6 +30,12 @@ export function countActiveSpecialTiles(
         if (!tile.dormant) active++;
     }
     return { active, total };
+}
+
+/** Progress has reached `fraction` of its total (tolerant of float error, so 9/12 counts for 0.75). */
+export function isProgressAtLeast(progress: { current: number; total: number } | null, fraction: number): boolean {
+    if (!progress || progress.total <= 0) return false;
+    return progress.current >= progress.total * fraction - 1e-9;
 }
 
 export function evaluateVictoryCondition(ctx: MissionConditionContext, cond: VictoryCondition): boolean {
@@ -70,6 +76,9 @@ export function evaluateVictoryCondition(ctx: MissionConditionContext, cond: Vic
     }
     if (cond.type === 'objectiveCompleted') {
         return ctx.isObjectiveCompleted(cond.objectiveId);
+    }
+    if (cond.type === 'objectiveProgressAtLeast') {
+        return isProgressAtLeast(ctx.getObjectiveProgress?.(cond.objectiveId) ?? null, cond.fraction);
     }
     if (cond.type === 'aliveUnitCount') {
         const count = ctx.units.filter(
