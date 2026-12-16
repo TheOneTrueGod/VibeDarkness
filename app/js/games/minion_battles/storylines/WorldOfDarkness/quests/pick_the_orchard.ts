@@ -1,5 +1,5 @@
 /**
- * Pick the Orchard - optional chapter 3 side quest (castle Side Quest box). A walk through the
+ * Pick the Orchard - optional chapter 3 side quest (its own map node on the orchard, after The Overgrown Garden). A walk through the
  * overgrown orchard for fruit. Not needed to progress; it only restores Hunger on completion.
  */
 

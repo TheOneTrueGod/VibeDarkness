@@ -361,8 +361,7 @@ export const questScripts = {
         name: 'The Orchard',
         description: 'Pick what is left of the castle orchard.',
         objectives: {
-            search_fruit_trees: 'Gather fruit from the trees',
-            reach_exit: 'Reach the ice house door',
+            collect_apples: 'Pick the apples',
         },
         preMissionStory: {
             phrases: [narratorLine('The orchard has gone wild, but the trees still bear fruit. Enough to eat, if you can pick it in the dark.')],

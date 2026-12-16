@@ -27,7 +27,7 @@ import {
     WOD_CH3_MAP_BACKGROUND,
     WOD_CH3_MAP_SCALE,
     WOD_CH3_SIDE_QUEST_ICE_HOUSE_POSITION,
-    WOD_CH3_SIDE_QUEST_ORCHARD_POSITION,
+    WOD_CH3_PICK_THE_ORCHARD_POSITION,
     WOD_CH3_SIDE_QUEST_REGION,
 } from './chapter3Map';
 import { chapter3MapFog } from './chapter3Fog';
@@ -90,7 +90,7 @@ export const WOD_CRYSTAL_CORRUPTION_BANK_ID = 'wod_crystal_corruption';
 /** Dedicated chapter 3 castle node for Forage the Garden. */
 export const WOD_FORAGE_THE_GARDEN_BANK_ID = 'wod_forage_the_garden';
 
-/** Dedicated map nodes for the optional food side quests (chapter 3 Side Quest box). */
+/** Dedicated map nodes for the optional food side quests (the orchard after the garden; the ice house in the Side Quest box). */
 export const WOD_PICK_THE_ORCHARD_BANK_ID = 'wod_pick_the_orchard';
 export const WOD_RAID_THE_ICE_HOUSE_BANK_ID = 'wod_raid_the_ice_house';
 
@@ -181,16 +181,18 @@ export const WOD_FORAGE_THE_GARDEN_BANK: QuestSlotBank = {
     questDefId: FORAGE_THE_GARDEN_QUEST_ID,
 };
 
-/** Optional food side quest in chapter 3's Side Quest box, open once the party reaches the courtyard. Never gates the main path. */
+/** Optional food side quest on the orchard, right of The Overgrown Garden, which opens it. Never gates the main path. */
 export const WOD_PICK_THE_ORCHARD_BANK: QuestSlotBank = {
     id: WOD_PICK_THE_ORCHARD_BANK_ID,
     title: PICK_THE_ORCHARD.title,
-    unlockAfterMissionId: THE_CASTLE_COURTYARD_MISSION_ID,
+    unlockAfterMissionId: OVERGROWN_GARDEN_MISSION_ID,
     requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
     filters: {},
     displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
-    mapPosition: WOD_CH3_SIDE_QUEST_ORCHARD_POSITION,
+    mapPosition: WOD_CH3_PICK_THE_ORCHARD_POSITION,
     isSideQuest: true,
+    // Drawn in the side-quest purple, apart from the red battle nodes around it.
+    mapNodeKind: 'optionalQuest',
     questDefId: PICK_THE_ORCHARD_QUEST_ID,
 };
 
@@ -204,6 +206,8 @@ export const WOD_RAID_THE_ICE_HOUSE_BANK: QuestSlotBank = {
     displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
     mapPosition: WOD_CH3_SIDE_QUEST_ICE_HOUSE_POSITION,
     isSideQuest: true,
+    // Drawn in the side-quest purple, like its box and Pick the Orchard.
+    mapNodeKind: 'optionalQuest',
     questDefId: RAID_THE_ICE_HOUSE_QUEST_ID,
 };
 

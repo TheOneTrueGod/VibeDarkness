@@ -93,10 +93,15 @@ export const WOD_CH3_MAP_BACKGROUND: SegmentGridMapBackgroundDef = {
 };
 
 /**
- * Side Quest box in the castle map's south-east corner (row 50, east of the cave road): the one
- * stretch of the map with no room and no node. It holds the optional food side quests.
+ * Pick the Orchard: on the orchard (63_48), right of The Overgrown Garden (centre of the herb garden, 62_48),
+ * which unlocks it.
  */
-export const WOD_CH3_SIDE_QUEST_ORCHARD_POSITION = castleMapPosition(62.5, 50);
+export const WOD_CH3_PICK_THE_ORCHARD_POSITION = castleMapPosition(63, 48);
+
+/**
+ * Side Quest box in the castle map's south-east corner (row 50, east of the cave road): the one
+ * stretch of the map with no room and no node. It holds Raid the Ice House.
+ */
 export const WOD_CH3_SIDE_QUEST_ICE_HOUSE_POSITION = castleMapPosition(63.5, 50);
 /** Box half-width past each outer node: about half a node title plus padding (as chapter 2's box). */
 const SIDE_QUEST_BOX_PAD_X = 72;
@@ -106,9 +111,9 @@ const SIDE_QUEST_BOX_ABOVE = 58;
 const SIDE_QUEST_BOX_BELOW = 52;
 
 export const WOD_CH3_SIDE_QUEST_REGION: CampaignMapRegionDef = {
-    x: WOD_CH3_SIDE_QUEST_ORCHARD_POSITION.x - SIDE_QUEST_BOX_PAD_X,
-    y: WOD_CH3_SIDE_QUEST_ORCHARD_POSITION.y - SIDE_QUEST_BOX_ABOVE,
-    width: WOD_CH3_SIDE_QUEST_ICE_HOUSE_POSITION.x - WOD_CH3_SIDE_QUEST_ORCHARD_POSITION.x + SIDE_QUEST_BOX_PAD_X * 2,
+    x: WOD_CH3_SIDE_QUEST_ICE_HOUSE_POSITION.x - SIDE_QUEST_BOX_PAD_X,
+    y: WOD_CH3_SIDE_QUEST_ICE_HOUSE_POSITION.y - SIDE_QUEST_BOX_ABOVE,
+    width: SIDE_QUEST_BOX_PAD_X * 2,
     height: SIDE_QUEST_BOX_ABOVE + SIDE_QUEST_BOX_BELOW,
     label: 'Side Quest',
     // No nodeKind: the box draws in the default side-quest purple.

@@ -687,7 +687,7 @@ describe('chapter 3 castle main path', () => {
     });
 
     it('garden and tower nodes sit on their tiles', () => {
-        expect(OVERGROWN_GARDEN.mapPosition).toEqual(castleMapPosition(62.5, 48));
+        expect(OVERGROWN_GARDEN.mapPosition).toEqual(castleMapPosition(62, 48));
         expect(GARDEN_HEART.mapPosition).toEqual(castleMapPosition(62.5, 47));
         expect(CHAPEL_WING.mapPosition).toEqual(castleMapPosition(62.5, 46));
         expect(EAST_WALL_WALK.mapPosition).toEqual(castleMapPosition(64, 45));

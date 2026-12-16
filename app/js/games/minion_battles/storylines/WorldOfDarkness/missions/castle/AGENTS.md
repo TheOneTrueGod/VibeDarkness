@@ -20,6 +20,8 @@ The building blocks every chapter 3 castle mission is made from, so a mission fi
 
 **Purify objectives (`CorruptedCrystal`):** place `CORRUPTED_CRYSTAL_TILE_DEFAULTS` tiles via `specialTiles` and pair them with `allSpecialTilesActive` / `specialTilesActive`. Heroes purify one by standing within 2 tiles for a round; progress keeps when they step away (`drainPerSecond: 0`). It gives no light. Wall crystals never land on a cell a configured special tile already uses. The Kennels (`018`) is the first user.
 
+**Pickups (`Apple`):** the same proximity activation as a corrupted crystal, on a short timer (`APPLE_ACTIVATION`: within 1 tile for 2 s, progress kept). Its def sets `hiddenWhenActive`, so a picked apple draws nothing and has no hint, but stays in the engine awake: `allSpecialTilesActive` / `specialTilesActive` count it as collected. A new pickup is a def with `proximityActivation` and `hiddenWhenActive`, plus a look and hint. Pick the Orchard (`questMissions/quest_castle_orchard.ts`) puts one on every fully ringed fruit tree (`ringedCells`).
+
 **Map doodads (`doodads`):** flavour pictures on mission-global cells (see `game/doodads/AGENTS.md`). The Kennels puts a `KennelCage` on each Brick hut.
 
 **`castle_scripted` preset:** no waves and no opening: the mission brings its own spawn events (`levelEvents`, often gated on `triggers`) and waiting enemies (`placedEnemies`). `wolfDenSpawn(count)` is a wolf stack out of the nearest dark wolf den (`enemySpawn` POIs tagged `CASTLE_WOLF_DEN_TAG`, e.g. the kennel yard's three dens; a lit den is skipped). The Kennels uses both, stepping its den waves down with `specialTilesActiveAtLeast` triggers as crystals are purified.
