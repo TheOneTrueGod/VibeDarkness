@@ -10,6 +10,8 @@ import { EARTH_NODE_EARTH_CORE, EARTH_TREE_ID } from './earth';
 import { LIGHT_TREE_ID } from './light';
 import { ARMORY_TREE_ID } from './armory';
 import { STORM_TREE_ID } from './storm';
+import { GRAVITY_NODE_CORE, GRAVITY_TREE_ID } from './gravity';
+import { ROUND_DURATION } from '../../games/minion_battles/game/gameConstants';
 import { WINDDANCER_TREE_ID, WINDDANCER_NODE_CORE, WINDDANCER_NODE_GALE_SPIN, WINDDANCER_NODE_WHIRLING_EDGE } from './winddancer';
 import {
     GALE_SPIN_ABILITY_ID,
@@ -63,6 +65,7 @@ export const TRAINING_NODE_EMPOWER_PET = COMMAND_CORE_NODE_EMPOWER_PET;
 export const TRAINING_NODE_BRIGHT_RESERVES = 'bright_reserves';
 export const TRAINING_NODE_SPARE_CHARGE = 'spare_charge';
 export const TRAINING_NODE_STORED_STATIC = 'stored_static';
+export const TRAINING_NODE_DEEP_WELL = 'deep_well';
 /** Winddancer Training nodes: upgrades for cards the core (or its later nodes) already grants. */
 export const TRAINING_NODE_MORE_BLADES = 'more_blades';
 export const TRAINING_NODE_STRONGER_SLASH = 'stronger_slash';
@@ -84,6 +87,11 @@ export const BRIGHT_RESERVES_GATHER_LIGHT_ADD = 1;
 export const SPARE_CHARGE_MAX_ADD = 1;
 /** Stored Static: extra max Static and extra Static at mission start. */
 export const STORED_STATIC_ADD = 2;
+/** Deep Well: extra max Gravity. */
+export const DEEP_WELL_GRAVITY_MAX_ADD = 4;
+/** Deep Well: Gravity per round added to the floor rate (+0.1/s) and to the closest-graze rates (+0.2/s). */
+export const DEEP_WELL_GRAVITY_MIN_PER_ROUND_ADD = 1;
+export const DEEP_WELL_GRAVITY_MAX_PER_ROUND_ADD = 2;
 
 /** Core Training: flat Max Health and Attack (passive bag, like Healthy and Mighty). */
 export const TRAINING_CORE_MAX_HEALTH_ADD = 10;
@@ -470,6 +478,28 @@ export const trainingTree: ResearchTreeDef = {
                     repeatCountFlat: WHIRLING_EDGE_EXTRA_THROWS,
                 },
             ],
+        },
+        {
+            id: TRAINING_NODE_DEEP_WELL,
+            title: 'Deep Well',
+            description: `+{${DEEP_WELL_GRAVITY_MAX_ADD}} max Gravity. Gravity builds +{${DEEP_WELL_GRAVITY_MIN_PER_ROUND_ADD / ROUND_DURATION}}/s when alone, up to +{${DEEP_WELL_GRAVITY_MAX_PER_ROUND_ADD / ROUND_DURATION}}/s when grazing.`,
+            flavorText: 'Your pull runs deeper, and danger feeds it faster.',
+            order: 89,
+            tier: CORE_UPGRADE_TRAINING_TIER,
+            position: { x: 40, y: 1310 },
+            prereqNodeIds: [],
+            exclusiveWithNodeIds: [],
+            chromeTreeId: GRAVITY_TREE_ID,
+            requirements: [
+                { type: 'characterHasEquippedItem', itemId: CORE_ITEM_IDS.GravityCore },
+                { type: 'anyResearched', treeId: GRAVITY_TREE_ID, nodeIds: [GRAVITY_NODE_CORE] },
+            ],
+            cost: TRAINING_CORE_NODE_COST,
+            effects: [{ type: 'increaseResourceMax', resourceId: 'gravity', amount: DEEP_WELL_GRAVITY_MAX_ADD }],
+            passiveBonus: {
+                [PassiveStatKey.GravityMinPerRound]: { add: DEEP_WELL_GRAVITY_MIN_PER_ROUND_ADD },
+                [PassiveStatKey.GravityMaxPerRound]: { add: DEEP_WELL_GRAVITY_MAX_PER_ROUND_ADD },
+            },
         },
         {
             // Playtest tool: lets the autoplay driver survive long co-op runs while testing sync.

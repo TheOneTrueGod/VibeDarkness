@@ -430,7 +430,7 @@ describe('GravityShieldAbility', () => {
             return caster;
         }
 
-        it('raises the shield to 3 and the hit limit to 7, and refunds 3 Gravity on each of the first 4 blocks', () => {
+        it('keeps the shield at 2, raises the hit limit to 7, and refunds 3 Gravity on each of the first 4 blocks', () => {
             const caster = upgradedCaster();
             // Room for all four refunds above the default pool max.
             caster.getResource('gravity')!.max = 100;
@@ -439,7 +439,7 @@ describe('GravityShieldAbility', () => {
 
             executeUnitAbility(caster, GravityShieldAbility, targetsFor(ally), engine);
             advanceSimulation([caster, ally], engine, ACTIVE_TICK_ADVANCE);
-            expect(allyShield(ally)?.refillFloor).toBe(3);
+            expect(allyShield(ally)?.refillFloor).toBe(GRAVITY_SHIELD_FLOOR);
 
             const hitDamage = 10;
             const hpBefore = ally.hp;
@@ -448,7 +448,7 @@ describe('GravityShieldAbility', () => {
                 expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND * i);
             }
             for (let i = 5; i <= 7; i++) strike(ally, engine, hitDamage);
-            expect(ally.hp).toBe(hpBefore - 7 * (hitDamage - 3));
+            expect(ally.hp).toBe(hpBefore - 7 * (hitDamage - GRAVITY_SHIELD_FLOOR));
             expect(gravityOf(caster)).toBe(GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND * 4);
             expect(allyShield(ally)?.isExpired(engine.gameTime, engine.roundNumber)).toBe(true);
         });
@@ -456,7 +456,6 @@ describe('GravityShieldAbility', () => {
         it('shows the upgraded numbers in the tooltip', () => {
             const caster = upgradedCaster();
             const text = GravityShieldAbility.getTooltipText({ getLocalPlayerUnit: () => caster }).join(' ');
-            expect(text).toContain('{*3}');
             expect(text).toContain('{7} hits');
             expect(text).toContain('first {4} hits');
             expect(text).toContain(`{${GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND}} Gravity each`);

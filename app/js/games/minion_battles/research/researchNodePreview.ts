@@ -20,6 +20,7 @@ import { PASSIVE_STAT_LABELS } from '../../../researchTrees/passiveStatLabels';
 import {
     getMissionStartResourcesFromResearch,
     getPetsFromResearch,
+    getResourceMaxIncreasesFromResearch,
     getSenseGrantsFromResearch,
 } from '../../../researchTrees/evaluator';
 import { RESEARCH_TREES } from '../../../researchTrees/list';
@@ -45,6 +46,7 @@ import { getPetDef } from '../game/units/pet_defs/petDef';
 import { MOVEMENT_BASE_MAX, MOVEMENT_BASE_RECOVERY_PER_ROUND } from '../resources/Movement';
 import { LIGHT_REGEN_ENABLED_ADD } from '../resources/Light';
 import { ALL_RESOURCE_DISPLAY_DEFS } from '../resources/resourceDisplayDefs';
+import { gravityRecoveryRangePerSecond } from '../resources/Gravity';
 
 /** Character research the preview diffs. The same shape is passed to ability `getTooltipText`. */
 export interface ResearchView {
@@ -113,7 +115,23 @@ const HANDLED_PASSIVE_KEYS = new Set<PassiveStatKey>([
     PassiveStatKey.MaxMovementPoints,
     PassiveStatKey.MovementRegenPerRound,
     PassiveStatKey.LightRegenEnabled,
+    PassiveStatKey.GravityMinPerRound,
+    PassiveStatKey.GravityMaxPerRound,
 ]);
+
+/**
+ * Battle resources whose recovery passives can change, each drawn as one "Recovery" row whose pill
+ * holds the range (`min/s - max/s`). A resource whose recovery research can raise gets an entry here, and its
+ * passive keys go in {@link HANDLED_PASSIVE_KEYS}.
+ */
+const RESOURCE_RECOVERY_PREVIEWS: readonly {
+    resourceId: string;
+    rangePerSecond: (passives: PassiveBonuses) => { min: number; max: number };
+}[] = [
+    { resourceId: 'gravity', rangePerSecond: gravityRecoveryRangePerSecond },
+];
+
+const RECOVERY_LABEL = 'Recovery';
 
 /**
  * Sense rows shown when research changes the player's senses (`grantSense`). Each reads one number from the
@@ -313,6 +331,7 @@ interface StatSheet {
     earthDamageMult: number;
     passives: PassiveBonuses;
     missionStart: Map<string, number>;
+    resourceMax: Map<string, number>;
     senses: SenseProfile;
     bonusRewards: Partial<Record<CampaignResourceKey, number>>;
 }
@@ -337,6 +356,7 @@ function readStatSheet(view: ResearchView): StatSheet {
         earthDamageMult: passives[PassiveStatKey.EarthDamage]?.mult ?? DEFAULT_PASSIVE_MULT,
         passives,
         missionStart: getMissionStartResourcesFromResearch(view.researchTrees),
+        resourceMax: getResourceMaxIncreasesFromResearch(view.researchTrees),
         senses: mergeSenseGrants(getUnitSensesDef(PLAYER_CHARACTER_ID), getSenseGrantsFromResearch(view.researchTrees)),
         bonusRewards: collectBonusRewards(view),
     };
@@ -438,6 +458,33 @@ function diffStatSheets(before: StatSheet, after: StatSheet): ResearchPreviewSta
         if (beforePhrase === afterPhrase) continue;
         rows.push({ id: `passive:${key}`, label: PASSIVE_STAT_LABELS[key], kind: 'text', before: beforePhrase, after: afterPhrase });
     }
+    const maxIds = new Set<string>([...before.resourceMax.keys(), ...after.resourceMax.keys()]);
+    for (const resourceId of [...maxIds].sort()) {
+        const beforeAmount = before.resourceMax.get(resourceId) ?? 0;
+        const afterAmount = after.resourceMax.get(resourceId) ?? 0;
+        if (beforeAmount === afterAmount) continue;
+        rows.push({
+            id: `resourceMax:${resourceId}`,
+            label: battleResourceName(resourceId),
+            kind: 'battle',
+            resourceId,
+            before: formatSigned(beforeAmount),
+            after: formatSigned(afterAmount),
+        });
+    }
+    for (const { resourceId, rangePerSecond } of RESOURCE_RECOVERY_PREVIEWS) {
+        const beforeRange = rangePerSecond(before.passives);
+        const afterRange = rangePerSecond(after.passives);
+        if (beforeRange.min === afterRange.min && beforeRange.max === afterRange.max) continue;
+        rows.push({
+            id: `recovery:${resourceId}`,
+            label: RECOVERY_LABEL,
+            kind: 'battle',
+            resourceId,
+            before: formatPerSecondRange(beforeRange),
+            after: formatPerSecondRange(afterRange),
+        });
+    }
     const resourceIds = new Set<string>([...before.missionStart.keys(), ...after.missionStart.keys()]);
     for (const resourceId of [...resourceIds].sort()) {
         const beforeAmount = before.missionStart.get(resourceId) ?? 0;
@@ -520,6 +567,16 @@ function formatSigned(n: number): string {
     if (n > 0) return `+${n}`;
     if (n === 0) return '+0';
     return String(n);
+}
+
+/** "0.25/s": a per-second rate, rounded to hundredths. */
+function formatPerSecond(perSecond: number): string {
+    return `${Math.round(perSecond * 100) / 100}/s`;
+}
+
+/** "0.2/s - 0.5/s": one pill's worth of recovery range. */
+function formatPerSecondRange(range: { min: number; max: number }): string {
+    return `${formatPerSecond(range.min)} - ${formatPerSecond(range.max)}`;
 }
 
 /**

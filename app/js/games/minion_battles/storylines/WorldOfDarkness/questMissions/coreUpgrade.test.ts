@@ -16,9 +16,13 @@ import { getResearchNodeChromeTree, getResearchTree } from '../../../../../resea
 import {
     BRIGHT_RESERVES_GATHER_LIGHT_ADD,
     BRIGHT_RESERVES_LIGHT_MAX_ADD,
+    DEEP_WELL_GRAVITY_MAX_ADD,
+    DEEP_WELL_GRAVITY_MAX_PER_ROUND_ADD,
+    DEEP_WELL_GRAVITY_MIN_PER_ROUND_ADD,
     SPARE_CHARGE_MAX_ADD,
     STORED_STATIC_ADD,
     TRAINING_NODE_BRIGHT_RESERVES,
+    TRAINING_NODE_DEEP_WELL,
     TRAINING_NODE_EARTH_ATTUNED,
     TRAINING_NODE_EMPOWER_PET,
     TRAINING_NODE_HEALTHY,
@@ -45,6 +49,14 @@ import {
 import { LIGHT_NODE_CORE, LIGHT_TREE_ID } from '../../../../../researchTrees/trees/light';
 import { ARMORY_NODE_CORE, ARMORY_TREE_ID } from '../../../../../researchTrees/trees/armory';
 import { STORM_NODE_CORE, STORM_TREE_ID } from '../../../../../researchTrees/trees/storm';
+import { GRAVITY_NODE_CORE, GRAVITY_TREE_ID } from '../../../../../researchTrees/trees/gravity';
+import { GRAVITY_CORE_MAX } from '../../../character_defs/items/core/018_core_gravity';
+import { getGravityRatesPerRound } from '../../../resources/Gravity';
+import {
+    GRAVITY_MAX_PER_ROUND_PROJECTILES,
+    GRAVITY_MAX_PER_ROUND_UNITS,
+    GRAVITY_MIN_PER_ROUND,
+} from '../../../card_defs/09_gravity_core/gravityConstants';
 import {
     COMMAND_CORE_NODE_LOYAL_COMPANION,
     COMMAND_CORE_TREE_ID,
@@ -176,6 +188,8 @@ describe('Chapter 3 Core Upgrade', () => {
         expect(offeredNodeIds({ [LIGHT_TREE_ID]: [LIGHT_NODE_CORE] }, [CORE_ITEM_IDS.LightCore])).toContain(TRAINING_NODE_BRIGHT_RESERVES);
         expect(offeredNodeIds({ [ARMORY_TREE_ID]: [ARMORY_NODE_CORE] }, [CORE_ITEM_IDS.ArmoryCore])).toContain(TRAINING_NODE_SPARE_CHARGE);
         expect(offeredNodeIds({ [STORM_TREE_ID]: [STORM_NODE_CORE] }, [CORE_ITEM_IDS.StormCore])).toContain(TRAINING_NODE_STORED_STATIC);
+        expect(offeredNodeIds({ [GRAVITY_TREE_ID]: [GRAVITY_NODE_CORE] }, [CORE_ITEM_IDS.GravityCore])).toContain(TRAINING_NODE_DEEP_WELL);
+        expect(offeredNodeIds({ [GRAVITY_TREE_ID]: [GRAVITY_NODE_CORE] }, [CORE_ITEM_IDS.BasicCore])).not.toContain(TRAINING_NODE_DEEP_WELL);
         expect(
             offeredNodeIds({ [COMMAND_CORE_TREE_ID]: [COMMAND_CORE_NODE_LOYAL_COMPANION] }, [CORE_ITEM_IDS.CommandCore]),
         ).toContain(TRAINING_NODE_EMPOWER_PET);
@@ -234,6 +248,7 @@ describe('Core-specific Training nodes', () => {
             [TRAINING_NODE_BRIGHT_RESERVES]: LIGHT_TREE_ID,
             [TRAINING_NODE_SPARE_CHARGE]: ARMORY_TREE_ID,
             [TRAINING_NODE_STORED_STATIC]: STORM_TREE_ID,
+            [TRAINING_NODE_DEEP_WELL]: GRAVITY_TREE_ID,
             [TRAINING_NODE_MORE_BLADES]: WINDDANCER_TREE_ID,
             [TRAINING_NODE_STRONGER_SLASH]: WINDDANCER_TREE_ID,
             [TRAINING_NODE_LONGER_GALE]: WINDDANCER_TREE_ID,
@@ -284,6 +299,19 @@ describe('Core-specific Training nodes', () => {
         const staticRes = player.getResource('static');
         expect(staticRes?.max).toBe(STATIC_MAX + STORED_STATIC_ADD);
         expect(staticRes?.current).toBe(STATIC_MISSION_START + STORED_STATIC_ADD);
+    });
+
+    it('Deep Well raises max Gravity and its floor and graze rates', () => {
+        const player = spawn([CORE_ITEM_IDS.GravityCore], {
+            [GRAVITY_TREE_ID]: [GRAVITY_NODE_CORE],
+            [TRAINING_TREE_ID]: [TRAINING_NODE_DEEP_WELL],
+        });
+        expect(player.getResource('gravity')?.max).toBe(GRAVITY_CORE_MAX + DEEP_WELL_GRAVITY_MAX_ADD);
+        expect(getGravityRatesPerRound(player)).toEqual({
+            min: GRAVITY_MIN_PER_ROUND + DEEP_WELL_GRAVITY_MIN_PER_ROUND_ADD,
+            maxUnits: GRAVITY_MAX_PER_ROUND_UNITS + DEEP_WELL_GRAVITY_MAX_PER_ROUND_ADD,
+            maxProjectiles: GRAVITY_MAX_PER_ROUND_PROJECTILES + DEEP_WELL_GRAVITY_MAX_PER_ROUND_ADD,
+        });
     });
 
     it('Winddancer Training nodes modify the cards the core already grants', () => {

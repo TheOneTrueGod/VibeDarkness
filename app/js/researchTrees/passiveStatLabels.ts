@@ -14,6 +14,8 @@ export const PASSIVE_STAT_LABELS: Record<PassiveStatKey, string> = {
     [PassiveStatKey.HealthRegenPerRound]: 'Health Regen / Round',
     [PassiveStatKey.InjuryPct]: 'Injury %',
     [PassiveStatKey.LightRegenEnabled]: 'Light Regen',
+    [PassiveStatKey.GravityMinPerRound]: 'Min Gravity / Round',
+    [PassiveStatKey.GravityMaxPerRound]: 'Max Gravity / Round',
     [PassiveStatKey.EnemyUnitSlimeMaxHealthBonus]: 'Enemy Slime Max Health',
     [PassiveStatKey.EnemyUnitSlimeExtraProjectiles]: 'Enemy Slime Extra Projectiles',
 };

@@ -15,7 +15,6 @@ import {
     GRAVITY_LOCUS_WIDE_WIDTH_MULT,
     GRAVITY_SHIELD_UPGRADE_HITS_FLAT,
     GRAVITY_SHIELD_UPGRADE_REFUND_BLOCKS_FLAT,
-    GRAVITY_SHIELD_UPGRADE_SHIELD_FLAT,
     SINGULARITY_ABILITY_ID,
 } from '../../games/minion_battles/card_defs/09_gravity_core/gravityConstants';
 
@@ -239,7 +238,7 @@ export const gravityTree: ResearchTreeDef = {
             id: GRAVITY_NODE_LEADEN_SHIELD,
             title: 'Leaden Shield',
             description:
-                'You learn to pull the air tighter. Gravity Shield blocks more, lasts longer, and returns more Gravity.',
+                'You learn to pull the air tighter. Gravity Shield absorbs more hits and returns more Gravity.',
             flavorText: 'Blades sink into it like stones into mud.',
             order: 14,
             tier: 12,
@@ -258,7 +257,6 @@ export const gravityTree: ResearchTreeDef = {
             abilityResearchModifiers: [
                 {
                     abilitySpecification: { type: 'abilityId', abilityId: GRAVITY_SHIELD_ABILITY_ID },
-                    shieldFlat: GRAVITY_SHIELD_UPGRADE_SHIELD_FLAT,
                     shieldHitsFlat: GRAVITY_SHIELD_UPGRADE_HITS_FLAT,
                     triggerCapFlat: GRAVITY_SHIELD_UPGRADE_REFUND_BLOCKS_FLAT,
                 },

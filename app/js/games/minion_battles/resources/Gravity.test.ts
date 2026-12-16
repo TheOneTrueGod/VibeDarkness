@@ -15,6 +15,7 @@ import {
     GRAVITY_MAX_PER_ROUND_UNITS,
     GRAVITY_MIN_PER_ROUND,
 } from '../card_defs/09_gravity_core/gravityConstants';
+import { PassiveStatKey } from '../../../researchTrees/types';
 
 const UNIT_RADIUS = 20;
 
@@ -75,6 +76,24 @@ describe('Gravity resource', () => {
 
         gravity.onTick(owner, engine, ONE_ROUND_DT);
         expect(gravity.current).toBe(GRAVITY_MIN_PER_ROUND);
+    });
+
+    it('adds Gravity rate passives to the floor and closest-graze rates', () => {
+        const engineFar = (owner: Unit) => makeEngineContext([
+            owner,
+            makeUnit('enemy', 'enemy', GRAVITY_GRAZE_MAX_DISTANCE + UNIT_RADIUS * 2 + 50, 0),
+        ]);
+        const engineClose = (owner: Unit) => makeEngineContext([
+            owner,
+            makeUnit('enemy', 'enemy', GRAVITY_GRAZE_MIN_DISTANCE + UNIT_RADIUS * 2, 0),
+        ]);
+        const owner = makeUnit('player', 'player', 0, 0);
+        owner.passiveBonuses = {
+            [PassiveStatKey.GravityMinPerRound]: { add: 1, mult: 1 },
+            [PassiveStatKey.GravityMaxPerRound]: { add: 2, mult: 1 },
+        };
+        expect(computeGravityGrazeRatePerRound(owner, engineFar(owner))).toBe(GRAVITY_MIN_PER_ROUND + 1);
+        expect(computeGravityGrazeRatePerRound(owner, engineClose(owner))).toBe(GRAVITY_MAX_PER_ROUND_UNITS + 2);
     });
 
     it('grants max unit rate at or under min graze distance', () => {

@@ -195,6 +195,10 @@ export enum PassiveStatKey {
     InjuryPct = 'injuryPct',
     /** Presence (add > 0) unlocks Light's tile-based per-round recovery. */
     LightRegenEnabled = 'lightRegenEnabled',
+    /** Gravity per round added to the Gravity resource's floor (far-from-enemies) rate. */
+    GravityMinPerRound = 'gravityMinPerRound',
+    /** Gravity per round added to the Gravity resource's closest-graze (max) rates, unit and projectile. */
+    GravityMaxPerRound = 'gravityMaxPerRound',
     /** Darkness upgrade: flat max health added to enemy slimes (`enemy_unit_<characterId>_<stat>`). */
     EnemyUnitSlimeMaxHealthBonus = 'enemy_unit_slime_max_health_bonus',
     /** Darkness upgrade: extra wedge projectiles fired by enemy slimes. */

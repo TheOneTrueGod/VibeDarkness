@@ -22,6 +22,7 @@ import {
     GRAVITY_MAX_PER_ROUND_UNITS,
     GRAVITY_MIN_PER_ROUND,
 } from '../card_defs/09_gravity_core/gravityConstants';
+import { PassiveStatKey, type PassiveBonuses } from '../../../researchTrees/types';
 
 function clamp01(value: number): number {
     return Math.max(0, Math.min(1, value));
@@ -43,12 +44,46 @@ function edgeToEdgeDistance(
     return Math.max(0, centerDist - aRadius - bRadius);
 }
 
-function grazeRatePerRound(grazeDistance: number, maxPerRound: number): number {
+function grazeRatePerRound(grazeDistance: number, maxPerRound: number, minPerRound: number): number {
     const span = GRAVITY_GRAZE_MAX_DISTANCE - GRAVITY_GRAZE_MIN_DISTANCE;
     const t = span <= 0
         ? 1
         : clamp01((grazeDistance - GRAVITY_GRAZE_MIN_DISTANCE) / span);
-    return lerp(maxPerRound, GRAVITY_MIN_PER_ROUND, t);
+    return lerp(maxPerRound, minPerRound, t);
+}
+
+export interface GravityRatesPerRound {
+    min: number;
+    maxUnits: number;
+    maxProjectiles: number;
+}
+
+/**
+ * Gravity rates per round for a passive bag: the floor, and the closest-graze max for units and
+ * projectiles. Passives (`PassiveStatKey.GravityMinPerRound` / `GravityMaxPerRound`) add to the base constants.
+ */
+export function gravityRatesPerRoundFromPassives(passives: PassiveBonuses | undefined): GravityRatesPerRound {
+    const minAdd = passives?.[PassiveStatKey.GravityMinPerRound]?.add ?? 0;
+    const maxAdd = passives?.[PassiveStatKey.GravityMaxPerRound]?.add ?? 0;
+    return {
+        min: GRAVITY_MIN_PER_ROUND + minAdd,
+        maxUnits: GRAVITY_MAX_PER_ROUND_UNITS + maxAdd,
+        maxProjectiles: GRAVITY_MAX_PER_ROUND_PROJECTILES + maxAdd,
+    };
+}
+
+/** The unit's Gravity rates per round (see {@link gravityRatesPerRoundFromPassives}). */
+export function getGravityRatesPerRound(owner: Unit): GravityRatesPerRound {
+    return gravityRatesPerRoundFromPassives(owner.passiveBonuses);
+}
+
+/** Gravity recovery per second, from the floor (nothing near) to the best graze. */
+export function gravityRecoveryRangePerSecond(passives: PassiveBonuses | undefined): { min: number; max: number } {
+    const rates = gravityRatesPerRoundFromPassives(passives);
+    return {
+        min: gravityGrazeRatePerSecond(rates.min),
+        max: gravityGrazeRatePerSecond(Math.max(rates.maxUnits, rates.maxProjectiles)),
+    };
 }
 
 function nearestEnemyUnitGrazeDistance(owner: Unit, engine: EngineContext): number | null {
@@ -83,15 +118,16 @@ function nearestEnemyProjectileGrazeDistance(owner: Unit, engine: EngineContext)
 export function computeGravityGrazeRatePerRound(owner: Unit, engine: EngineContext): number {
     const unitDist = nearestEnemyUnitGrazeDistance(owner, engine);
     const projectileDist = nearestEnemyProjectileGrazeDistance(owner, engine);
+    const rates = getGravityRatesPerRound(owner);
 
     const rateUnits = unitDist === null
         ? 0
-        : grazeRatePerRound(unitDist, GRAVITY_MAX_PER_ROUND_UNITS);
+        : grazeRatePerRound(unitDist, rates.maxUnits, rates.min);
     const rateProjectiles = projectileDist === null
         ? 0
-        : grazeRatePerRound(projectileDist, GRAVITY_MAX_PER_ROUND_PROJECTILES);
+        : grazeRatePerRound(projectileDist, rates.maxProjectiles, rates.min);
 
-    return Math.max(rateUnits, rateProjectiles, GRAVITY_MIN_PER_ROUND);
+    return Math.max(rateUnits, rateProjectiles, rates.min);
 }
 
 /** Convert a per-round graze rate to gravity gained per second. */

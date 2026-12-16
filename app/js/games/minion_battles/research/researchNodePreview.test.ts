@@ -12,7 +12,8 @@ import {
 } from '../card_defs/09_gravity_core/gravityConstants';
 import { rocksItem } from '../character_defs/items/hands/001_rocks';
 import { getDefaultHp, PLAYER_CHARACTER_ID } from '../game/units/unit_defs/unitDef';
-import { getAddAtLevel, getMultBonusAtLevel } from '../../../researchTrees/passiveBonuses';
+import { computePassiveBonuses, getAddAtLevel, getMultBonusAtLevel } from '../../../researchTrees/passiveBonuses';
+import { gravityRecoveryRangePerSecond } from '../resources/Gravity';
 import { PASSIVE_STAT_LABELS } from '../../../researchTrees/passiveStatLabels';
 import { PassiveStatKey, type ResearchNodeDef, type ResearchTreeDef } from '../../../researchTrees/types';
 import { earthTree, EARTH_NODE_ROCK_SYNERGY_DAMAGE, EARTH_TREE_ID } from '../../../researchTrees/trees/earth';
@@ -31,6 +32,8 @@ import {
     TRAINING_MIGHTY_LEVELS,
     TRAINING_NODE_CORE,
     TRAINING_NODE_DARKVISION,
+    TRAINING_NODE_DEEP_WELL,
+    DEEP_WELL_GRAVITY_MAX_ADD,
     TRAINING_NODE_DOUBLE_PUNCH,
     TRAINING_NODE_EARTH_ATTUNED,
     TRAINING_NODE_HEALTHY,
@@ -172,6 +175,33 @@ describe('buildResearchNodePreview', () => {
             before: '0',
             after: String(GRAVITY_CORE_MISSION_START_AMOUNT),
         });
+    });
+
+    it('shows a resource max bonus and a recovery range as battle-resource rows', () => {
+        const node = nodeById(trainingTree, TRAINING_NODE_DEEP_WELL);
+        const preview = buildResearchNodePreview({
+            treeId: TRAINING_TREE_ID,
+            node,
+            researchTrees: { [GRAVITY_TREE_ID]: [GRAVITY_NODE_CORE] },
+        });
+        expect(stat(preview, 'resourceMax:gravity')).toMatchObject({
+            kind: 'battle',
+            resourceId: 'gravity',
+            before: '+0',
+            after: `+${DEEP_WELL_GRAVITY_MAX_ADD}`,
+        });
+        const before = gravityRecoveryRangePerSecond({});
+        const after = gravityRecoveryRangePerSecond(computePassiveBonuses({ [TRAINING_TREE_ID]: [TRAINING_NODE_DEEP_WELL] }));
+        const range = (r: { min: number; max: number }) =>
+            `${Math.round(r.min * 100) / 100}/s - ${Math.round(r.max * 100) / 100}/s`;
+        expect(after.min).toBeGreaterThan(before.min);
+        expect(stat(preview, 'recovery:gravity')).toMatchObject({
+            kind: 'battle',
+            resourceId: 'gravity',
+            before: range(before),
+            after: range(after),
+        });
+        expect(preview.stats.some((row) => row.id.startsWith('passive:gravity'))).toBe(false);
     });
 
     it('shows a weapon virtual root as unlocking the item ability', () => {
