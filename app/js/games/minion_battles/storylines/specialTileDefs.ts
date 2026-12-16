@@ -7,6 +7,7 @@
 
 import type { SpecialTilePlacement } from './types';
 import { ROUND_DURATION } from '../game/gameConstants';
+import { specialTileIconSvg } from '../game/specialTiles/specialTileLook';
 
 /**
  * Proximity activation: the tile starts dormant and wakes once player-controlled units have stood
@@ -43,6 +44,11 @@ interface SpecialTileDefBase {
      * wind-up). Default: warm amber.
      */
     progressRingColor?: number;
+    /**
+     * A pickup: once the tile activates (is collected) it draws nothing and shows no hint. It stays in
+     * the engine, awake, so `allSpecialTilesActive` / `specialTilesActive` count it as collected.
+     */
+    hiddenWhenActive?: boolean;
 }
 
 /** Campfire: a tile with hit points and optional light. Light and maxHp are set per placement. */
@@ -77,7 +83,15 @@ export interface CorruptedCrystalDef extends SpecialTileDefBase {
     id: 'CorruptedCrystal';
 }
 
-export type SpecialTileDef = CampfireDef | CrystalDef | DarkCrystalDef | WallCrystalDef | CorruptedCrystalDef;
+/**
+ * Apple: fruit the party picks by standing next to it (proximity activation). Once picked it is gone
+ * (`hiddenWhenActive`); pair it with the `allSpecialTilesActive` objective to "collect the apples".
+ */
+export interface AppleDef extends SpecialTileDefBase {
+    id: 'Apple';
+}
+
+export type SpecialTileDef = CampfireDef | CrystalDef | DarkCrystalDef | WallCrystalDef | CorruptedCrystalDef | AppleDef;
 
 /** Inline campfire SVG: two logs and a small flame. */
 const CAMPFIRE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
@@ -160,6 +174,20 @@ export const CORRUPTED_CRYSTAL_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' |
     defId: 'CorruptedCrystal',
 };
 
+/** Picking an apple: 2 s standing next to it. Progress keeps when the party steps away. */
+export const APPLE_ACTIVATION: ProximityActivationSpec = {
+    radiusTiles: 1,
+    durationSeconds: 2,
+    drainPerSecond: 0,
+};
+
+/** Placement fields for an apple (add `col` / `row`). No light. */
+export const APPLE_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row'> = {
+    defId: 'Apple',
+};
+
+const APPLE_DATA_URL = `data:image/svg+xml;base64,${btoa(specialTileIconSvg('Apple', 'dormant')!)}`;
+
 /** Registry of special tile definitions by ID. Light and maxHp come from mission placement. */
 export const SPECIAL_TILE_DEFS: Record<string, SpecialTileDef> = {
     Campfire: { id: 'Campfire', image: CAMPFIRE_DATA_URL, hiddenInFog: false },
@@ -178,7 +206,21 @@ export const SPECIAL_TILE_DEFS: Record<string, SpecialTileDef> = {
         proximityActivation: CORRUPTED_CRYSTAL_ACTIVATION,
         visibleInDarkness: true,
     },
+    /** Ring in the apple's leaf green; seen in the dark so the party can find the trees. */
+    Apple: {
+        id: 'Apple',
+        image: APPLE_DATA_URL,
+        proximityActivation: APPLE_ACTIVATION,
+        visibleInDarkness: true,
+        hiddenWhenActive: true,
+        progressRingColor: 0x8fd16a,
+    },
 };
+
+/** Whether a tile of this def is drawn (and hinted) right now: not a picked-up `hiddenWhenActive` tile. */
+export function isSpecialTileShown(def: SpecialTileDef | undefined, tile: { dormant?: boolean }): boolean {
+    return !(def?.hiddenWhenActive && tile.dormant === false);
+}
 
 /** Whether a special tile of this def is hidden while its tile is unseen (`hiddenInFog`, default: not a `visibleInDarkness` landmark). */
 export function isSpecialTileHiddenInFog(def: SpecialTileDef | undefined): boolean {

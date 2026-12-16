@@ -36,6 +36,20 @@ export const CORRUPTED_CRYSTAL_LOOK = {
     corruptTint: 0x4a2470,
 } as const;
 
+/** Apple (`Apple`): red fruit with a brown stem, a green leaf and a pale highlight. Drawn only until picked. */
+export const APPLE_LOOK = {
+    body: { cx: 0, cy: 2, r: 7 },
+    fill: 0xd6332b,
+    stroke: 0x8f1d17,
+    highlight: { cx: -3, cy: -1, r: 2 },
+    highlightFill: 0xffd9d0,
+    highlightAlpha: 0.7,
+    stem: [[0, -4], [1, -9]] as const,
+    stemColor: 0x6b4423,
+    leaf: [[1, -7], [7, -10], [5, -5]] as const,
+    leafFill: 0x5fae3c,
+} as const;
+
 /** `#rrggbb` for a 0xRRGGBB colour. */
 export function hexColor(color: number): string {
     return `#${(color & 0xffffff).toString(16).padStart(6, '0')}`;
@@ -99,6 +113,16 @@ export function specialTileIconSvg(defId: string, state: SpecialTileLookState): 
             return svg(
                 polygon(l.body, t(l.fill), `stroke="${hexColor(t(l.stroke))}" stroke-width="1.5"`) +
                     polygon(l.facet, t(l.facetFill), `fill-opacity="${l.facetAlpha}"`),
+            );
+        }
+        case 'Apple': {
+            const l = APPLE_LOOK;
+            const [[sx1, sy1], [sx2, sy2]] = l.stem;
+            return svg(
+                `<line x1="${sx1}" y1="${sy1}" x2="${sx2}" y2="${sy2}" stroke="${hexColor(l.stemColor)}" stroke-width="2" stroke-linecap="round"/>` +
+                    polygon(l.leaf, l.leafFill) +
+                    `<circle cx="${l.body.cx}" cy="${l.body.cy}" r="${l.body.r}" fill="${hexColor(l.fill)}" stroke="${hexColor(l.stroke)}" stroke-width="1.5"/>` +
+                    `<circle cx="${l.highlight.cx}" cy="${l.highlight.cy}" r="${l.highlight.r}" fill="${hexColor(l.highlightFill)}" fill-opacity="${l.highlightAlpha}"/>`,
             );
         }
         default:

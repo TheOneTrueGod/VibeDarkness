@@ -15,7 +15,7 @@ import {
 } from '../game/specialTiles/specialTileLook';
 import { dayLightDamageForIntensity, DAYLIGHT_DAMAGE_INTERVAL_SECONDS } from '../game/lighting/dayLightDamage';
 import { LIGHT_TYPE_DISPLAY, resolveLightType } from '../game/lighting/lightTypes';
-import { getSpecialTileDef } from './specialTileDefs';
+import { getSpecialTileDef, isSpecialTileShown } from './specialTileDefs';
 
 /** World state a hint may read beyond the tile itself. */
 export interface SpecialTileHintContext {
@@ -104,6 +104,10 @@ export const SPECIAL_TILE_HINTS: Partial<Record<string, SpecialTileHintDef>> = {
                 ? `This is an unattuned crystal. ${describeProximityActivation(tile) ?? 'Stand near it'} to attune to it and light it up.`
                 : sentence('This attuned crystal', describeEmittedLight(tile, ctx), 'This crystal is attuned.'),
     },
+    Apple: {
+        name: 'Apple',
+        text: (tile) => `A ripe apple. ${describeProximityActivation(tile) ?? 'Stand next to it'} to pick it.`,
+    },
     CorruptedCrystal: {
         name: 'Corrupted crystal',
         text: (tile, _ctx, state) =>
@@ -125,7 +129,7 @@ function defaultState(tile: SpecialTile): SpecialTileLookState {
 
 /** The hint for one special tile, or null when its def has none or it is destroyed. */
 export function describeSpecialTile(tile: SpecialTile, ctx: SpecialTileHintContext = {}): SpecialTileHint | null {
-    if (tile.hp <= 0) return null;
+    if (tile.hp <= 0 || !isSpecialTileShown(getSpecialTileDef(tile.defId), tile)) return null;
     const hintDef = SPECIAL_TILE_HINTS[tile.defId];
     if (!hintDef) return null;
     const state = (hintDef.state ?? defaultState)(tile);

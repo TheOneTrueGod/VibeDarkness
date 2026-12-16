@@ -1,11 +1,12 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
-import { getSpecialTileDef, isSpecialTileHiddenInFog } from '../../../storylines/specialTileDefs';
+import { getSpecialTileDef, isSpecialTileHiddenInFog, isSpecialTileShown } from '../../../storylines/specialTileDefs';
 import { isTileInSight, type TeamPerception } from '../../visibility/teamPerception';
 import type { SpecialTile } from '../../specialTiles/SpecialTile';
 import type { AssetRegistry } from '../AssetRegistry';
 import { strokeClockwiseArc } from './castStateRingVisual';
 import {
+    APPLE_LOOK,
     CORRUPTED_CRYSTAL_LOOK,
     CRYSTAL_LOOK,
     DARK_CRYSTAL_LOOK,
@@ -82,8 +83,10 @@ export class SpecialTileRenderer {
             if (visual) {
                 visual.x = tile.col * CELL_SIZE + CELL_SIZE / 2;
                 visual.y = tile.row * CELL_SIZE + CELL_SIZE / 2;
+                const def = getSpecialTileDef(tile.defId);
                 visual.visible =
-                    !isSpecialTileHiddenInFog(getSpecialTileDef(tile.defId)) || isTileInSight(sight, tile.col, tile.row);
+                    isSpecialTileShown(def, tile) &&
+                    (!isSpecialTileHiddenInFog(def) || isTileInSight(sight, tile.col, tile.row));
                 if (tile.defId === 'Campfire' && visual.children.length > 1) {
                     const hpBar = visual.getChildAt(1) as Graphics;
                     if (hpBar) {
@@ -157,6 +160,22 @@ export class SpecialTileRenderer {
             g.stroke({ color: look.stroke, width: 1.5 });
             tracePolygon(g, look.facet);
             g.fill({ color: look.facetFill, alpha: look.facetAlpha });
+            container.addChild(g);
+        } else if (tile.defId === 'Apple') {
+            const l = APPLE_LOOK;
+            const g = new Graphics();
+            g.label = 'apple';
+            const [[sx1, sy1], [sx2, sy2]] = l.stem;
+            g.moveTo(sx1, sy1);
+            g.lineTo(sx2, sy2);
+            g.stroke({ color: l.stemColor, width: 2, cap: 'round' });
+            tracePolygon(g, l.leaf);
+            g.fill({ color: l.leafFill });
+            g.circle(l.body.cx, l.body.cy, l.body.r);
+            g.fill({ color: l.fill });
+            g.stroke({ color: l.stroke, width: 1.5 });
+            g.circle(l.highlight.cx, l.highlight.cy, l.highlight.r);
+            g.fill({ color: l.highlightFill, alpha: l.highlightAlpha });
             container.addChild(g);
         } else if (tile.defId === 'DarkCrystal') {
             const g = new Graphics();

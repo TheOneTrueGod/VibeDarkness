@@ -13,6 +13,7 @@ import { BOTTOM_BAND_HEIGHT_PX } from '../../../../battleUILayout/BattleUISlotLa
 import type { SpecialTile } from '../../../../../games/minion_battles/game/specialTiles/SpecialTile';
 import type { SpecialTilePlacement } from '../../../../../games/minion_battles/storylines/types';
 import {
+    APPLE_TILE_DEFAULTS,
     CORRUPTED_CRYSTAL_TILE_DEFAULTS,
     WALL_CRYSTAL_TILE_DEFAULTS,
 } from '../../../../../games/minion_battles/storylines/specialTileDefs';
@@ -83,6 +84,12 @@ const OBJECT_PRESETS: Record<string, { label: string; placement: Omit<SpecialTil
     corrupted: { label: 'Corrupted crystal', placement: CORRUPTED_CRYSTAL_TILE_DEFAULTS, tile: { dormant: true } },
     purified: { label: 'Corrupted crystal, purified', placement: CORRUPTED_CRYSTAL_TILE_DEFAULTS, tile: { dormant: false } },
     dark: { label: 'Dark crystal (DarkLight)', placement: DARK_CRYSTAL_TILE_DEFAULTS },
+    apple: { label: 'Apple', placement: APPLE_TILE_DEFAULTS, tile: { dormant: true } },
+    applePicking: {
+        label: 'Apple, half picked',
+        placement: APPLE_TILE_DEFAULTS,
+        tile: { dormant: true, activationProgress: 0.5 },
+    },
     campfire: {
         label: 'Campfire',
         placement: { defId: 'Campfire', emitsLight: { lightAmount: 5, radius: 4 } },
