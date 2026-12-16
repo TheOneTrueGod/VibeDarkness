@@ -6,6 +6,7 @@ import ArchiveGameStateTab from './tabs/ArchiveGameStateTab';
 import ArchiveLobbyLogTab from './tabs/ArchiveLobbyLogTab';
 import ArchiveUserStatesTab from './tabs/ArchiveUserStatesTab';
 import ArchivePerformanceTab from './tabs/ArchivePerformanceTab';
+import { TestIds } from '../../../testing/testIds';
 
 type DetailTab = 'game_state' | 'lobby_log' | 'user_states' | 'performance';
 
@@ -14,7 +15,8 @@ const VALID_TABS: DetailTab[] = ['game_state', 'lobby_log', 'user_states', 'perf
 interface LobbyDetailProps {
     lobbyId: string;
     lobbyClient: LobbyClient;
-    onJoinLobby: (lobbyId: string) => Promise<void>;
+    /** Open the full-screen replay of this lobby's battle. */
+    onWatchReplay: () => void;
 }
 
 const TABS: { id: DetailTab; label: string }[] = [
@@ -24,11 +26,10 @@ const TABS: { id: DetailTab; label: string }[] = [
     { id: 'performance', label: 'Performance' },
 ];
 
-export default function LobbyDetail({ lobbyId, lobbyClient, onJoinLobby }: LobbyDetailProps) {
+export default function LobbyDetail({ lobbyId, lobbyClient, onWatchReplay }: LobbyDetailProps) {
     const [searchParams, setSearchParams] = useSearchParams();
     const [clearingLog, setClearingLog] = useState(false);
     const [logCleared, setLogCleared] = useState(false);
-    const [joining, setJoining] = useState(false);
     // Managers see the archive read-only; clearing a log stays admin-only (server checks too).
     const { isAdmin } = useCurrentUser();
 
@@ -61,15 +62,6 @@ export default function LobbyDetail({ lobbyId, lobbyClient, onJoinLobby }: Lobby
         }
     };
 
-    const handleRejoin = async () => {
-        setJoining(true);
-        try {
-            await onJoinLobby(lobbyId);
-        } finally {
-            setJoining(false);
-        }
-    };
-
     return (
         <div className="flex-1 flex flex-col min-h-0">
             <div className="shrink-0 flex items-center gap-3 px-4 py-3 border-b border-border-custom">
@@ -88,10 +80,10 @@ export default function LobbyDetail({ lobbyId, lobbyClient, onJoinLobby }: Lobby
                     <button
                         type="button"
                         className="px-3 py-1.5 text-xs rounded border border-green-700 bg-green-900/40 text-green-300 hover:bg-green-900/60 disabled:opacity-50 transition-colors"
-                        disabled={joining}
-                        onClick={() => void handleRejoin()}
+                        onClick={onWatchReplay}
+                        data-testid={TestIds.lobbyArchiveWatchReplay}
                     >
-                        {joining ? 'Joining…' : 'Rejoin Lobby'}
+                        Watch Replay
                     </button>
                 </div>
             </div>

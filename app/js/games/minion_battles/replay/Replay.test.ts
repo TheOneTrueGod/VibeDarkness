@@ -188,6 +188,91 @@ describe('Replay', () => {
         replay.dispose();
     });
 
+    it('switches whose view it shows without changing the simulation, and keeps it across a backwards seek', () => {
+        const initialState = seedInitialState();
+        const live = playLive(initialState);
+        const replay = new Replay({
+            createEngine: replayEngineFactory(initialState),
+            orders: live.orders,
+            untilTick: live.tick,
+        });
+        replay.step(60);
+        replay.setLocalPlayerId('p2');
+        expect(replay.getEngine().localPlayerId).toBe('p2');
+        expect(replay.getEngine().getLocalPlayerUnit()?.id).toBe('unit_p2');
+
+        replay.seek(20);
+        expect(replay.getEngine().gameTick).toBe(20);
+        expect(replay.getEngine().localPlayerId).toBe('p2');
+
+        replay.step(live.tick);
+        expect(replay.getEndReason()).toBe('reached');
+        expect(replay.getCurrentFingerprint()).toBe(live.fingerprint);
+        replay.dispose();
+    });
+
+    it('bridges a hole in the order log by resuming from the next checkpoint', () => {
+        const initialState = seedInitialState();
+        // Live run that saves a snapshot at every order pause, like the host's saveSnapshotOnPause.
+        resetGameObjectIdCounter(1);
+        const liveEngine = GameEngine.fromJSON(initialState, 'p1', null);
+        const orders: { atTick: number; order: BattleOrder }[] = [];
+        const snapshots: { tick: number; state: SerializedGameState }[] = [];
+        while (liveEngine.gameTick < LIVE_TICKS) {
+            (liveEngine as unknown as { fixedUpdate(dt: number): void }).fixedUpdate(FIXED_DT);
+            const waiting = liveEngine.waitingForOrders;
+            if (!waiting) continue;
+            // Carry the fingerprint chain (as an ITS commit-plane snapshot does) so the end fingerprint is comparable.
+            const state = liveEngine.toJSON() as SerializedGameState;
+            state.checkpointRuntimeFingerprintHex = liveEngine.getRuntimeFingerprintHex();
+            snapshots.push({ tick: liveEngine.gameTick, state });
+            for (const waiter of waiting.waiters) {
+                const order = waitOrder(liveEngine, waiting.atTick, waiter.unitId);
+                orders.push({ atTick: waiting.atTick, order });
+                liveEngine.state.orderMgr.queueOrder(waiting.atTick, order);
+            }
+            liveEngine.tryResumeParallel();
+        }
+        const liveTick = liveEngine.gameTick;
+        const liveFingerprint = liveEngine.getRuntimeFingerprintHex();
+        liveEngine.destroy();
+
+        // The server never got the second pause's orders (the live client dropped them and resynced).
+        const batchTicks = [...new Set(orders.map((o) => o.atTick))];
+        expect(batchTicks.length).toBeGreaterThanOrEqual(3);
+        const droppedTick = batchTicks[1];
+        const holeyLog = orders.filter((o) => o.atTick !== droppedTick);
+        const checkpoints = snapshots
+            .filter((snap) => snap.tick >= droppedTick)
+            .map((snap) => ({ tick: snap.tick, createEngine: () => GameEngine.fromJSON(snap.state, 'p1', null) }));
+
+        const withoutCheckpoints = new Replay({ createEngine: replayEngineFactory(initialState), orders: holeyLog, untilTick: liveTick });
+        withoutCheckpoints.step(liveTick);
+        expect(withoutCheckpoints.getEndReason()).toBe('stalled');
+        expect(withoutCheckpoints.getEngine().gameTick).toBe(droppedTick - 1);
+        withoutCheckpoints.dispose();
+
+        const replay = new Replay({
+            createEngine: replayEngineFactory(initialState),
+            orders: holeyLog,
+            untilTick: liveTick,
+            checkpoints,
+        });
+        replay.step(liveTick);
+        expect(replay.getGaps()).toEqual([{ fromTick: droppedTick - 1, toTick: checkpoints[0].tick }]);
+        expect(replay.getEndReason()).toBe('reached');
+        expect(replay.getEngine().gameTick).toBe(liveTick);
+        expect(replay.getCurrentFingerprint()).toBe(liveFingerprint);
+
+        // Seeking back before the hole and playing on reaches the same end through the same gap.
+        replay.seek(2);
+        expect(replay.getEngine().gameTick).toBe(2);
+        replay.step(liveTick);
+        expect(replay.getGaps()).toHaveLength(1);
+        expect(replay.getCurrentFingerprint()).toBe(liveFingerprint);
+        replay.dispose();
+    });
+
     it('play() stops its frame loop once it reaches untilTick', () => {
         const frames: FrameRequestCallback[] = [];
         vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {

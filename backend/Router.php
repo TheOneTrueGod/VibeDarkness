@@ -60,6 +60,7 @@ use App\Http\Handlers\SetEmergencyRecoveryHandler;
 use App\Http\Handlers\SetAdminFavoriteHandler;
 use App\Http\Handlers\Admin\ListAdminLobbiesHandler;
 use App\Http\Handlers\Admin\GetAdminLobbyLogHandler;
+use App\Http\Handlers\Admin\GetAdminLobbyReplayHandler;
 use App\Http\Handlers\Admin\DeleteAdminLobbyHandler;
 use App\Http\Handlers\Admin\DeleteAdminLobbyLogHandler;
 use App\Http\Handlers\Admin\GetAdminLobbyUserStateIndexHandler;
@@ -100,6 +101,7 @@ class Router
             ['GET',    '#^/api/admin/lobbies$#',                                      ListAdminLobbiesHandler::class],
             ['DELETE', '#^/api/admin/lobbies/([A-Z0-9]+)$#',                          DeleteAdminLobbyHandler::class],
             ['GET',    '#^/api/admin/lobbies/([A-Z0-9]+)/log$#',                      GetAdminLobbyLogHandler::class],
+            ['GET',    '#^/api/admin/lobbies/([A-Z0-9]+)/replay$#',                   GetAdminLobbyReplayHandler::class],
             ['DELETE', '#^/api/admin/lobbies/([A-Z0-9]+)/log$#',                      DeleteAdminLobbyLogHandler::class],
             ['GET',    '#^/api/admin/lobbies/([A-Z0-9]+)/user-state-index$#',         GetAdminLobbyUserStateIndexHandler::class],
             ['GET', '#^/api/admin/accounts$#', ListAdminAccountsHandler::class],

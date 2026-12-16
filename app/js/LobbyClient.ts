@@ -171,6 +171,22 @@ export interface AdminLobbyEntry {
     hostId: string | null;
 }
 
+/** `GET /api/admin/lobbies/:id/replay`: what a manager needs to replay a lobby's battle without joining it. */
+export interface AdminLobbyReplay {
+    lobbyId: string;
+    gameId: string;
+    missionId: string;
+    /** Tick-0 battle state (`initial_state.json`). */
+    initialState: SerializedGameState;
+    /** Applied + pending order log, as `GET …/orders` returns it to battle clients. */
+    orders: BattleOrderRecord[];
+    players: { id: string; name: string; color: string; isHost: boolean }[];
+    /** Last tick the battle reached (fingerprints / snapshots / orders), or null when nothing was recorded. */
+    endTick: number | null;
+    /** Surviving host snapshots, by tick ascending: the replay resumes from these past holes in the order log. */
+    checkpoints: { tick: number; state: SerializedGameState }[];
+}
+
 export interface AdminUserStateFile {
     fileNum: number;
     fromTick: number;
@@ -1051,6 +1067,12 @@ export class LobbyClient {
             method: 'DELETE',
         });
         return { deleted: Boolean((data as { deleted?: boolean }).deleted) };
+    }
+
+    /** Manager-only: the lobby's battle as a replay (tick-0 state + order log). Null when it never reached a battle. */
+    async getAdminLobbyReplay(lobbyId: string): Promise<AdminLobbyReplay | null> {
+        const data = await this.request(`/api/admin/lobbies/${encodeURIComponent(lobbyId)}/replay`);
+        return (data as unknown as { replay?: AdminLobbyReplay | null }).replay ?? null;
     }
 
     async getAdminLobbyLog(lobbyId: string): Promise<object[]> {

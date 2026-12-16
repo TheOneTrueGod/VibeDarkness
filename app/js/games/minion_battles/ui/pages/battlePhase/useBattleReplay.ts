@@ -9,11 +9,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { MinionBattlesApi } from '../../../api/minionBattlesApi';
 import type { BattleSession } from '../../../game/BattleSession';
-import { Camera } from '../../../game/Camera';
-import { GameRenderer } from '../../../game/GameRenderer';
+import type { Camera } from '../../../game/Camera';
+import type { GameRenderer } from '../../../game/GameRenderer';
 import type { GameEngine } from '../../../game/GameEngine';
 import { MISSION_MAP } from '../../../storylines';
 import { Replay } from '../../../replay/Replay';
+import { createReplayView } from '../../../replay/replayView';
 import { registerBattleReplayHandler, setBattleReplayPhase } from '../../../replay/battleReplayControl';
 import { useToast } from '../../../../../contexts/ToastContext';
 
@@ -90,21 +91,13 @@ export function useBattleReplay(args: {
                     untilTick,
                 });
                 const engine = replay.getEngine();
-                const terrainManager = engine.terrainManager;
-                if (!terrainManager) {
+                const replayView = createReplayView(engine, mission, { zoom: liveZoom });
+                if (!replayView) {
                     replay.dispose();
                     stop();
                     return;
                 }
-                const renderer = new GameRenderer();
-                renderer.setTerrain(terrainManager);
-                renderer.setMissionLightConfig(mission.lightLevelEnabled ?? true, mission.globalLightLevel ?? 0);
-                const camera = new Camera(800, 600, terrainManager.grid.worldWidth, terrainManager.grid.worldHeight);
-                if (liveZoom != null) camera.setZoomLevel(liveZoom);
-                // Open on the player's unit; BattleCanvas then follows it like the live view.
-                const localUnit = engine.getLocalPlayerUnit();
-                if (localUnit) camera.snapTo(localUnit.x, localUnit.y);
-                setView({ replay, engine, camera, renderer });
+                setView({ replay, engine, ...replayView });
                 setProgress({ tick: engine.gameTick, untilTick, stalled: false });
                 setBattleReplayPhase('playing');
                 replay.play();

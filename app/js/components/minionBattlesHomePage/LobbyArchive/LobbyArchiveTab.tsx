@@ -3,22 +3,47 @@ import { useSearchParams } from 'react-router-dom';
 import type { LobbyClient } from '../../../LobbyClient';
 import LobbyList from './LobbyList';
 import LobbyDetail from './LobbyDetail';
+import LobbyReplayViewer from './LobbyReplayViewer';
 import PanelLayout from '../PanelLayout';
 
 interface LobbyArchiveTabProps {
     lobbyClient: LobbyClient;
-    onJoinLobby: (lobbyId: string) => Promise<void>;
 }
 
-export default function LobbyArchiveTab({ lobbyClient, onJoinLobby }: LobbyArchiveTabProps) {
+/** `?replay=1` (with `?lobby=`) shows the selected lobby's battle replay full screen. */
+const REPLAY_PARAM = 'replay';
+
+export default function LobbyArchiveTab({ lobbyClient }: LobbyArchiveTabProps) {
     const [searchParams, setSearchParams] = useSearchParams();
     const selectedLobbyId = searchParams.get('lobby');
+    const watchingReplay = selectedLobbyId != null && searchParams.get(REPLAY_PARAM) === '1';
+
+    // Pushed (not replaced) so the browser Back button leaves the replay.
+    const handleWatchReplay = () => {
+        setSearchParams((prev) => {
+            const next = new URLSearchParams(prev);
+            next.set(REPLAY_PARAM, '1');
+            return next;
+        });
+    };
+
+    const handleExitReplay = () => {
+        setSearchParams(
+            (prev) => {
+                const next = new URLSearchParams(prev);
+                next.delete(REPLAY_PARAM);
+                return next;
+            },
+            { replace: true },
+        );
+    };
 
     const handleSelect = (lobbyId: string) => {
         setSearchParams(
             (prev) => {
                 const next = new URLSearchParams(prev);
                 next.set('lobby', lobbyId);
+                next.delete(REPLAY_PARAM);
                 next.delete('tab');
                 next.delete('batch');
                 next.delete('tick');
@@ -27,6 +52,10 @@ export default function LobbyArchiveTab({ lobbyClient, onJoinLobby }: LobbyArchi
             { replace: true },
         );
     };
+
+    if (watchingReplay) {
+        return <LobbyReplayViewer lobbyId={selectedLobbyId} lobbyClient={lobbyClient} onExit={handleExitReplay} />;
+    }
 
     return (
         <PanelLayout
@@ -46,7 +75,7 @@ export default function LobbyArchiveTab({ lobbyClient, onJoinLobby }: LobbyArchi
                         key={selectedLobbyId}
                         lobbyId={selectedLobbyId}
                         lobbyClient={lobbyClient}
-                        onJoinLobby={onJoinLobby}
+                        onWatchReplay={handleWatchReplay}
                     />
                 ) : (
                     <div className="flex h-full items-center justify-center text-muted text-sm">

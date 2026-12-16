@@ -6,7 +6,13 @@
  * order pauses the live run formed, and the replay would drift (see `replayRoundTrip.test.ts`).
  * When a parallel order pause forms, the queued orders resolve it at once: a replay never waits.
  *
- * Used by the in-battle Replay button (`useBattleReplay`) and the admin Replay tab (`ReplayUi`).
+ * Checkpoints (optional) are saved states from the live battle, e.g. the server's host snapshots. When the
+ * order log has a hole (the live client dropped an order and resynced from a snapshot), the replay stalls
+ * on a pause nobody answered; with checkpoints it jumps to the first one after the stall and carries on,
+ * recording the skipped stretch as a {@link ReplayGap}. Seeks also start from the nearest checkpoint.
+ *
+ * Used by the in-battle Replay button (`useBattleReplay`), the Lobby Archive's Watch Replay viewer
+ * (`LobbyReplayViewer`) and the admin Replay tab (`ReplayUi`).
  */
 import type { BattleOrderRecord, PlayerState } from '../../../types';
 import type { IBaseMissionDef } from '../storylines/BaseMissionDef';
@@ -30,6 +36,22 @@ export interface ReplayState {
     finished: boolean;
     /** Why it finished: `reached` its target tick, or `stalled` before it. Null while still going. */
     endReason: ReplayEndReason | null;
+    /** Stretches skipped by jumping to a checkpoint, in tick order. */
+    gaps: readonly ReplayGap[];
+}
+
+/** A stretch the replay could not play from the order log and skipped by loading a later checkpoint. */
+export interface ReplayGap {
+    /** Tick the replay stalled on. */
+    fromTick: number;
+    /** Tick of the checkpoint it resumed from. */
+    toTick: number;
+}
+
+/** A saved battle state the replay can resume from (`state.gameTick` should equal `tick`). */
+export interface ReplayCheckpoint {
+    tick: number;
+    state: SerializedGameState;
 }
 
 /**
@@ -48,17 +70,27 @@ interface ReplaySharedArgs {
     untilTick?: number;
 }
 
+/** Builds the engine for one start point: tick 0, or a checkpoint. */
+interface ReplayAnchor {
+    tick: number;
+    create: () => GameEngine;
+}
+
 export interface ReplayMissionArgs extends ReplaySharedArgs {
     initialState: SerializedGameState;
     mission: IBaseMissionDef;
     /** Whose view the replay renders (vision, camera follow). Defaults to the host in `players`. */
     localPlayerId?: string;
     players?: PlayerState[];
+    /** Live-battle states to bridge order-log holes and speed up seeks (see the file comment). */
+    checkpoints?: readonly ReplayCheckpoint[];
 }
 
 export interface ReplayEngineFactoryArgs extends ReplaySharedArgs {
     /** Builds a fresh tick-0 engine (also called again on a backwards seek). */
     createEngine: () => GameEngine;
+    /** Checkpoint engines, by the tick each one starts on. */
+    checkpoints?: readonly { tick: number; createEngine: () => GameEngine }[];
 }
 
 export type ReplayConstructorArgs = ReplayMissionArgs | ReplayEngineFactoryArgs;
@@ -88,10 +120,30 @@ export function createMissionReplayEngine(args: ReplayMissionArgs): { engine: Ga
     return { engine, terrainManager };
 }
 
+function anchorsFromArgs(args: ReplayConstructorArgs): ReplayAnchor[] {
+    if ('createEngine' in args) {
+        const checkpoints = (args.checkpoints ?? []).map((c) => ({ tick: c.tick, create: c.createEngine }));
+        return [{ tick: 0, create: args.createEngine }, ...checkpoints];
+    }
+    const checkpoints = (args.checkpoints ?? []).map((checkpoint) => ({
+        tick: checkpoint.tick,
+        create: () => {
+            const { engine } = createMissionReplayEngine({ ...args, initialState: checkpoint.state });
+            // A snapshot without its own portrait map keeps the ones the battle started with.
+            applySnapshotPortraitOverrides(engine, args.initialState);
+            applySnapshotPortraitOverrides(engine, checkpoint.state);
+            return engine;
+        },
+    }));
+    return [{ tick: 0, create: () => createMissionReplayEngine(args).engine }, ...checkpoints];
+}
+
 export class Replay {
     private readonly orders: ReplayOrderRow[];
-    private readonly createEngine: () => GameEngine;
+    /** Start points by tick: tick 0 first, then checkpoints (unique ticks, ascending). */
+    private readonly anchors: ReplayAnchor[];
     private readonly untilTick: number | null;
+    private readonly gaps: ReplayGap[] = [];
     private engine: GameEngine;
     /** Index of the first order in {@link orders} not yet queued on {@link engine}. */
     private nextOrderIndex = 0;
@@ -103,15 +155,65 @@ export class Replay {
     private rafId: number | null = null;
     private lastFrameTimeMs: number | null = null;
     private stepRemainder = 0;
+    /** Whose view to render, set by {@link setLocalPlayerId}; re-applied to every rebuilt engine. */
+    private localPlayerIdOverride: string | null = null;
 
     constructor(args: ReplayConstructorArgs) {
         // Stable sort: rows on the same tick keep log order (a later row replaces an earlier one per unit).
         this.orders = [...args.orders].sort((a, b) => a.atTick - b.atTick);
         this.untilTick = args.untilTick != null ? Math.max(0, Math.floor(args.untilTick)) : null;
-        this.createEngine =
-            'createEngine' in args ? args.createEngine : () => createMissionReplayEngine(args).engine;
-        this.engine = this.createEngine();
+        const [start, ...checkpoints] = anchorsFromArgs(args);
+        const byTick = new Map<number, ReplayAnchor>();
+        for (const checkpoint of checkpoints) {
+            const tick = Math.floor(checkpoint.tick);
+            if (tick > 0) byTick.set(tick, { ...checkpoint, tick });
+        }
+        this.anchors = [start, ...[...byTick.values()].sort((a, b) => a.tick - b.tick)];
+        this.engine = this.buildEngine(start);
         this.emit();
+    }
+
+    /** Build the engine for `anchor` and point the order cursor just past it. */
+    private buildEngine(anchor: ReplayAnchor): GameEngine {
+        const engine = anchor.create();
+        if (this.localPlayerIdOverride != null) engine.localPlayerId = this.localPlayerIdOverride;
+        // Orders up to a checkpoint's tick already ran: it holds their effects and its own order queue.
+        const ranThrough = anchor === this.anchors[0] ? -1 : anchor.tick;
+        const next = this.orders.findIndex((row) => row.atTick > ranThrough);
+        this.nextOrderIndex = next === -1 ? this.orders.length : next;
+        return engine;
+    }
+
+    private loadAnchor(anchor: ReplayAnchor): void {
+        this.engine.destroy();
+        this.engine = this.buildEngine(anchor);
+        this.finished = false;
+        this.endReason = null;
+    }
+
+    /** Latest start point at or before `tick` (tick 0 when no checkpoint fits). */
+    private anchorAtOrBefore(tick: number): ReplayAnchor {
+        let best = this.anchors[0];
+        for (const anchor of this.anchors) {
+            if (anchor.tick <= tick) best = anchor;
+        }
+        return best;
+    }
+
+    /** First checkpoint after `tick` that is still within the replay's range. */
+    private checkpointAfter(tick: number): ReplayAnchor | null {
+        for (const anchor of this.anchors) {
+            if (anchor === this.anchors[0] || anchor.tick <= tick) continue;
+            if (this.untilTick != null && anchor.tick > this.untilTick) return null;
+            return anchor;
+        }
+        return null;
+    }
+
+    private recordGap(fromTick: number, toTick: number): void {
+        if (this.gaps.some((gap) => gap.fromTick === fromTick && gap.toTick === toTick)) return;
+        this.gaps.push({ fromTick, toTick });
+        this.gaps.sort((a, b) => a.fromTick - b.fromTick);
     }
 
     private getState(): ReplayState {
@@ -123,6 +225,7 @@ export class Replay {
             untilTick: this.untilTick,
             finished: this.finished,
             endReason: this.endReason,
+            gaps: [...this.gaps],
         };
     }
 
@@ -157,13 +260,12 @@ export class Replay {
     }
 
     /**
-     * Advance up to `n` ticks. Stops early (and marks the replay finished) at `untilTick`, or when a tick
-     * fails to advance: the level ended, or the log has no orders for a pause.
-     * @returns ticks actually advanced.
+     * Advance until `targetTick`. Stops early (and marks the replay finished) at `untilTick`, or when a tick
+     * fails to advance: the level ended, or the log has no orders for a pause and no checkpoint follows.
+     * A stall with a later checkpoint jumps to it (which may pass `targetTick`).
      */
-    private advance(n: number): number {
-        let advanced = 0;
-        while (advanced < n && !this.finished) {
+    private advanceTo(targetTick: number): void {
+        while (this.engine.gameTick < targetTick && !this.finished) {
             if (this.untilTick != null && this.engine.gameTick >= this.untilTick) {
                 this.finish('reached');
                 break;
@@ -174,10 +276,15 @@ export class Replay {
             this.engine.stepSimulationFixedTicks(1);
             this.resolveOrderPause();
             if (this.engine.gameTick === before) {
+                const next = this.engine.state.levelEventManager.isTerminal ? null : this.checkpointAfter(before);
+                if (next) {
+                    this.recordGap(before, next.tick);
+                    this.loadAnchor(next);
+                    continue;
+                }
                 this.finish('stalled');
                 break;
             }
-            advanced += 1;
         }
         if (!this.finished && this.untilTick != null && this.engine.gameTick >= this.untilTick) {
             this.finish('reached');
@@ -186,7 +293,6 @@ export class Replay {
             this.running = false;
             this.stopRaf();
         }
-        return advanced;
     }
 
     private finish(reason: ReplayEndReason): void {
@@ -215,7 +321,7 @@ export class Replay {
         const steps = Math.floor(this.stepRemainder);
         if (steps > 0) {
             this.stepRemainder -= steps;
-            this.advance(steps);
+            this.advanceTo(this.engine.gameTick + steps);
             this.emit();
         }
         if (this.running) {
@@ -248,27 +354,35 @@ export class Replay {
     step(n = 1): void {
         const safeN = Math.max(0, Math.floor(n));
         if (safeN === 0) return;
-        this.advance(safeN);
+        this.advanceTo(this.engine.gameTick + safeN);
         this.emit();
     }
 
     seek(tick: number): void {
         const safeTick = Math.max(0, Math.floor(tick));
         const currentTick = this.engine.gameTick;
-        if (safeTick < currentTick) {
-            this.engine.destroy();
-            this.engine = this.createEngine();
-            this.nextOrderIndex = 0;
-            this.finished = false;
-            this.endReason = null;
-            this.advance(safeTick);
-            this.emit();
-            return;
+        if (safeTick === currentTick) return;
+        // Backwards, or forwards past a checkpoint: start from the nearest checkpoint instead of stepping.
+        const anchor = this.anchorAtOrBefore(safeTick);
+        if (safeTick < currentTick || anchor.tick > currentTick) {
+            this.loadAnchor(anchor);
         }
-        if (safeTick > currentTick) {
-            this.advance(safeTick - currentTick);
-            this.emit();
-        }
+        this.advanceTo(safeTick);
+        this.emit();
+    }
+
+    /**
+     * Watch from another player's view (vision, camera follow). Only the viewpoint changes: the
+     * simulation does not read the local player, so the replay stays on the same tick and fingerprint.
+     */
+    setLocalPlayerId(playerId: string): void {
+        this.localPlayerIdOverride = playerId;
+        this.engine.localPlayerId = playerId;
+        this.emit();
+    }
+
+    getUntilTick(): number | null {
+        return this.untilTick;
     }
 
     getCurrentFingerprint(): string {
@@ -289,6 +403,10 @@ export class Replay {
 
     getEndReason(): ReplayEndReason | null {
         return this.endReason;
+    }
+
+    getGaps(): readonly ReplayGap[] {
+        return this.gaps;
     }
 
     subscribe(cb: ReplayListener): () => void {
