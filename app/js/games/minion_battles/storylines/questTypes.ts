@@ -11,6 +11,7 @@
 import type { CampaignResourceKey } from '../../../types';
 import type { LocationCardModification } from './locationCards';
 import type { TemporaryBuff } from './temporaryBuffs';
+import type { MissionMapNodeKind } from './types';
 
 /** Campaign map gate: N required quest clears matching filters. */
 export type QuestSlotBank = {
@@ -29,6 +30,11 @@ export type QuestSlotBank = {
     mapPosition?: { x: number; y: number };
     /** When true, render like a side-mission node (dashed edge, side-quest label). */
     isSideQuest?: boolean;
+    /**
+     * Map node kind (icon and colours) for this bank. Unset: picked from the bank's shape (a board of quests, a
+     * chain of missions, or a single side quest; see `questBankNodeKind`).
+     */
+    mapNodeKind?: MissionMapNodeKind;
     /**
      * When set, this map node is that specific quest (not a multi-quest picker).
      * Eligibility and join-fill match this id instead of `filters`.

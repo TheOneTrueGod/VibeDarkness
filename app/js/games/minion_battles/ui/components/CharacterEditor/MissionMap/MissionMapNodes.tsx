@@ -70,7 +70,7 @@ export function MissionNode({
                     // Only a win finishes a mission; a defeat alone leaves it open.
                     const finished = hasVictoryResult(id, missionResults);
                     // A finished combat or side quest shows a checkmark instead of its icon.
-                    const showCheck = finished && (kind === 'combat' || kind === 'sideQuest');
+                    const showCheck = finished && (kind === 'combat' || kind === 'sideQuest' || kind === 'optionalQuest');
                     const color = finished || isDisabled ? DISABLED_NODE_FILL : theme.fill;
                     const glowColor = finished
                         ? COMPLETED_MISSION_ACCENT

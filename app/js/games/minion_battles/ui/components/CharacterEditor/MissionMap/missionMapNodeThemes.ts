@@ -41,7 +41,7 @@ export const MISSION_MAP_SIDE_QUEST_PURPLE = {
     accent: '#c084fc', // purple-400
 } as const;
 
-/** The red shared by every optional quest kind (side quests, quest chains, quest boards). */
+/** The red shared by the optional quest kinds drawn by default (side quests, quest chains, quest boards). */
 const SIDE_QUEST_RED = {
     fill: '#b91c1c', // red-700
     ring: '#fca5a5', // red-300
@@ -99,6 +99,14 @@ export const MISSION_MAP_NODE_THEMES: Record<MissionMapNodeKind, MissionMapNodeT
     sideQuest: { label: 'Side Quest', icon: Swords, ...SIDE_QUEST_RED },
     questChain: { label: 'Quest Chain', icon: Route, ...SIDE_QUEST_RED },
     questBoard: { label: 'Quest Board', icon: Flag, ...SIDE_QUEST_RED },
+    optionalQuest: {
+        label: 'Side Quest',
+        icon: Swords,
+        fill: '#9333ea', // purple-600
+        ring: '#d8b4fe', // purple-300
+        ...MISSION_MAP_SIDE_QUEST_PURPLE,
+        edge: '#581c87', // purple-900
+    },
 };
 
 const MISSION_TYPE_NODE_KINDS: Record<MissionType, MissionMapNodeKind> = {
@@ -125,10 +133,11 @@ export function missionNodeKind(def: IBaseMissionDef | undefined, isSide: boolea
 }
 
 /**
- * Node kind of a quest bank: a picker of optional quests is a `questBoard`; a pinned quest of several
- * missions is a `questChain`; a pinned single-mission quest is a `sideQuest`.
+ * Node kind of a quest bank: its `mapNodeKind` when set; else a picker of optional quests is a `questBoard`, a
+ * pinned quest of several missions is a `questChain`, and a pinned single-mission quest is a `sideQuest`.
  */
 export function questBankNodeKind(bank: QuestSlotBank): MissionMapNodeKind {
+    if (bank.mapNodeKind) return bank.mapNodeKind;
     if (!bank.questDefId) return 'questBoard';
     const missions = getQuestDef(bank.questDefId)?.slots.length ?? 0;
     return missions > 1 ? 'questChain' : 'sideQuest';

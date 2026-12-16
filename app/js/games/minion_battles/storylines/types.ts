@@ -731,6 +731,8 @@ export type MissionType = 'battle' | 'story' | 'boss' | 'campsite' | 'coreUpgrad
  * - `sideQuest`: an optional single-mission quest or side mission (swords, dark red).
  * - `questChain`: a side quest of several missions in a row (winding route, dark red).
  * - `questBoard`: a bank of optional quests to pick from (flag, dark red).
+ * - `optionalQuest`: an optional detour off the main path (swords, side-quest purple, as the Side Quest boxes).
+ *   Never picked automatically: a quest bank opts in with `mapNodeKind`.
  */
 export type MissionMapNodeKind =
     | 'combat'
@@ -740,7 +742,8 @@ export type MissionMapNodeKind =
     | 'coreUpgrade'
     | 'sideQuest'
     | 'questChain'
-    | 'questBoard';
+    | 'questBoard'
+    | 'optionalQuest';
 
 /** Set on a mission def so non-admins cannot select or host it from the map. */
 export const MISSION_MAP_DISABLED = true;
