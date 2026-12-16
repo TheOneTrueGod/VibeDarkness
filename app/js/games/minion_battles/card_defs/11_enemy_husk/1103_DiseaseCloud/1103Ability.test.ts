@@ -22,6 +22,16 @@ import { getWindupMovementMultiplier, WINDUP_MOVEMENT_MULTIPLIERS } from '../../
 import { worldToTile } from '../../../abilities/tileAreaHelpers';
 import '../../../abilities/AbilityRegistry';
 import {
+    consumeAbilityUse,
+    getAbilityUseConfig,
+    initializeAbilityRuntimeForUnit,
+    QUARTER_ROUND_CHARGES_PER_ROUND,
+} from '../../../abilities/abilityUses';
+import { FIXED_DT, ROUND_DURATION } from '../../../game/gameConstants';
+import type { GameEngine } from '../../../game/GameEngine';
+import { createUnitFromSpawnConfig } from '../../../game/units/index';
+import { buildTinyBattleEngine, spawnTinyPlayerUnit, TINY_BATTLE_PLAYER_ID } from '../../../testing/harness/buildTinyBattleEngine';
+import {
     DISEASE_CLOUD_ABILITY_ID,
     DISEASE_CLOUD_ANGLE_RAD,
     DISEASE_CLOUD_BEHIND_DISTANCE,
@@ -290,5 +300,73 @@ describe('Husk Disease Cloud renderProjectilePreview (in-flight)', () => {
         expect(gr.filledTiles).toEqual(keysOf(resolveDiseaseCloudImpactCells(landing)));
         const landingTile = worldToTile(landing.x, landing.y);
         expect(gr.filledTiles.has(`${landingTile.col},${landingTile.row}`)).toBe(true);
+    });
+});
+
+describe('Husk Disease Cloud pacing', () => {
+    const QUARTER = ROUND_DURATION / QUARTER_ROUND_CHARGES_PER_ROUND;
+
+    function stepTo(engine: GameEngine, seconds: number): void {
+        for (let guard = 0; engine.gameTime < seconds; guard++) {
+            if (guard > 100_000) throw new Error(`engine stuck at t=${engine.gameTime}`);
+            engine.waitingForOrders = null;
+            engine.isPaused = false;
+            (engine as unknown as { fixedUpdate(dt: number): void }).fixedUpdate(FIXED_DT);
+        }
+    }
+
+    function battleWithHusk(): { engine: GameEngine; husk: Unit } {
+        const engine = buildTinyBattleEngine({ gridW: 6, gridH: 6, localPlayerId: TINY_BATTLE_PLAYER_ID });
+        spawnTinyPlayerUnit(engine, { playerId: TINY_BATTLE_PLAYER_ID, x: 220, y: 220, abilities: [] });
+        const husk = createUnitFromSpawnConfig(
+            {
+                id: 'husk',
+                characterId: 'husk',
+                name: 'Husk',
+                x: 100,
+                y: 100,
+                teamId: 'enemy',
+                ownerId: 'ai',
+                abilities: [DISEASE_CLOUD_ABILITY_ID],
+                unitAITreeId: 'static_test_no_ai',
+                aiSettings: { minRange: 0, maxRange: 0 },
+            },
+            engine.eventBus,
+            engine,
+        );
+        engine.addUnit(husk, 'initialGameSpawn');
+        initializeAbilityRuntimeForUnit(husk);
+        return { engine, husk };
+    }
+
+    const usesOf = (unit: Unit) => unit.abilityRuntime[DISEASE_CLOUD_ABILITY_ID]?.currentUses ?? 0;
+    const spendAll = (unit: Unit) => {
+        let spent = 0;
+        while (consumeAbilityUse(unit, DISEASE_CLOUD_ABILITY_ID)) spent++;
+        return spent;
+    };
+
+    it('does not refill at round start', () => {
+        expect(getAbilityUseConfig(DISEASE_CLOUD_ABILITY_ID).refillsEachRound).toBe(false);
+    });
+
+    it('gets one use back per half round, not a full refill each round', () => {
+        const { engine, husk } = battleWithHusk();
+        stepTo(engine, FIXED_DT);
+        expect(usesOf(husk)).toBe(DiseaseCloudAbility.maxUses);
+        spendAll(husk);
+
+        // Over each later round, exactly two uses come back, at most one per half round.
+        for (let round = 0; round < 2; round++) {
+            const start = round * ROUND_DURATION + QUARTER;
+            stepTo(engine, start + 0.05);
+            expect(spendAll(husk)).toBe(1);
+            stepTo(engine, start + 2 * QUARTER - 0.05);
+            expect(usesOf(husk)).toBe(0);
+            stepTo(engine, start + 2 * QUARTER + 0.05);
+            expect(spendAll(husk)).toBe(1);
+            stepTo(engine, start + 4 * QUARTER - 0.05);
+            expect(usesOf(husk)).toBe(0);
+        }
     });
 });

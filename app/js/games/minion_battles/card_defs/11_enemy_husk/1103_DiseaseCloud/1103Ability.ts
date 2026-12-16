@@ -62,8 +62,8 @@ export const DISEASE_CLOUD_DURATION_SEC = MIASMA_DURATION_SEC;
 export const DISEASE_CLOUD_TARGETING_RANGE = 280;
 /** Inside this the Husk is better off grasping; the cloud is for keeping distance. */
 export const DISEASE_CLOUD_MIN_AI_RANGE = 90;
-/** Lock after the globs launch. Short, so a close target is not stuck behind a long recovery. */
-export const DISEASE_CLOUD_COOLDOWN_SEC = 0.5;
+/** Lock after the globs launch. */
+export const DISEASE_CLOUD_COOLDOWN_SEC = 1;
 /** Windup ends / globs launch at this cast elapsed time. */
 export const DISEASE_CLOUD_WINDUP_SEC = 1.2;
 
@@ -83,8 +83,9 @@ const CLOUD_TELEGRAPH = TELEGRAPH_STYLES.danger;
 const CLOUD_ARC_COLOR = 0xef4444;
 
 const MAX_USES = 2;
+/** Two quarter-round charges per use: one use back every half round (no round-start refill). */
 const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
+    { chargeType: 'quarterRoundCharge', chargesPerRecovery: 2, usesRecovered: 1 },
 ];
 
 const DISEASE_CLOUD_PATCH: PassivePlaceTerrainEffect = {
