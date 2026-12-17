@@ -16,6 +16,7 @@ import type {
     EnemySpawnDef,
     MissionBattleConfig,
     MissionType,
+    MissionMapNodeKind,
     LevelEvent,
     PlayerSpawnPoint,
     BattleObjectiveDef,
@@ -151,6 +152,11 @@ export interface IBaseMissionDef extends MissionBattleConfig {
      */
     mapNodeType?: MissionType;
     /**
+     * Draw the Mission Map node as this kind (fill, icon and the colour of the line leading to it); wins
+     * over `mapNodeType`. E.g. `optionalActivity` for an optional minigame.
+     */
+    mapNodeKind?: MissionMapNodeKind;
+    /**
      * Fewest Darkness Upgrades the host must apply (capped by how many they own). Absent = 0.
      * See `researchTrees/darknessUpgradeSelection.ts`.
      */
@@ -251,6 +257,8 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
     isSideMission?: boolean;
     /** Mission Map node look override; see {@link IBaseMissionDef.mapNodeType}. */
     mapNodeType?: MissionType;
+    /** Mission Map node kind override; see {@link IBaseMissionDef.mapNodeKind}. */
+    mapNodeKind?: MissionMapNodeKind;
     /** Optional image URL or asset path shown inside the mission circle on the Mission Map. */
     image?: string;
     /** Short flavour description shown in the Mission Map tooltip. */

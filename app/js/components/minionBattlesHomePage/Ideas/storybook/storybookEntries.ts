@@ -22,6 +22,7 @@ import { BATTLE_TIMELINE_STORY } from './entries/battleTimelineStory';
 import { STORY_BACKDROPS_STORY } from './entries/storyBackdropsStory';
 import { TERRAIN_DETAILS_STORY } from './entries/terrainDetailsStory';
 import { COMBAT_LOG_STORY } from './entries/combatLogStory';
+import { FISHING_MINIGAME_STORY } from './entries/fishingMinigameStory';
 
 /** A section's entries sorted by name, as the left list shows them. */
 function byName(entries: readonly StorybookEntry[]): readonly StorybookEntry[] {
@@ -47,7 +48,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'menu-ui',
         label: 'Menu UI Components',
-        entries: [RESEARCH_CARDS_STORY, MISSION_MAP_STORY, PREP_ABILITIES_STORY, STORY_BUTTONS_STORY, STORY_CHOICES_STORY, STORY_BACKDROPS_STORY],
+        entries: [RESEARCH_CARDS_STORY, MISSION_MAP_STORY, PREP_ABILITIES_STORY, STORY_BUTTONS_STORY, STORY_CHOICES_STORY, STORY_BACKDROPS_STORY, FISHING_MINIGAME_STORY],
     },
     {
         id: 'other',

@@ -4,6 +4,7 @@ import type { CampaignChapterDef, CampaignMapFogDef, StorylineDef } from '../../
 import type { IBaseMissionDef } from '../../../../storylines/BaseMissionDef';
 import type { QuestResult, QuestSlotBank } from '../../../../storylines/questTypes';
 import { countQuestBankClears } from '../../../../storylines/unlock';
+import { MISSION_MAP } from '../../../../storylines/index';
 import { missionMapEdgeStroke, questBankMapNodeKey } from '../questBankUi';
 import { MissionNode, QuestBankNode } from './MissionMapNodes';
 import MissionMapBackground from './MissionMapBackground';
@@ -209,7 +210,10 @@ export default function MissionMapCanvas({
                     const to = shownPos(edge.toMissionId);
                     if (!from || !to) return null;
                     const style = missionMapEdgeStroke(edgeDone(edge.fromMissionId, edge.toMissionId), {
-                        stroke: edge.isSideMission ? MISSION_MAP_NODE_THEMES.sideQuest.edge : '#374151',
+                        // A side mission that picks its own node kind gets that kind's line colour too.
+                        stroke: edge.isSideMission
+                            ? MISSION_MAP_NODE_THEMES[MISSION_MAP[edge.toMissionId]?.mapNodeKind ?? 'sideQuest'].edge
+                            : '#374151',
                         strokeWidth: edge.isSideMission ? 2 : 3,
                         strokeDasharray: edge.isSideMission ? '5 4' : undefined,
                     });

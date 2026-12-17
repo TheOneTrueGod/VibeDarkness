@@ -4,15 +4,24 @@ import { fromCampaignCharacterData } from '../../../../../games/minion_battles/c
 import { WorldOfDarknessStoryline } from '../../../../../games/minion_battles/storylines/WorldOfDarkness/WorldOfDarkness';
 import MissionMapBackdrop from '../../../../../games/minion_battles/ui/components/CharacterEditor/MissionMap/MissionMapBackdrop';
 import { findMissionMapBackdrop } from '../../../../../games/minion_battles/ui/components/CharacterEditor/MissionMap/missionMapBackdropModel';
+import { THE_CASTLE_COURTYARD_MISSION_ID } from '../../../../../games/minion_battles/storylines/WorldOfDarkness/missions/012_the_castle_courtyard';
+import { isSideMissionId } from '../../../../../games/minion_battles/storylines/unlock';
 import { controlBoolean, controlString, type StorybookEntry } from '../storybookTypes';
 
-/** Missions won before chapter III, and the chapter III opening up to the courtyard. */
+/** Missions won before chapter III, and the chapter III opening up to the courtyard (its side missions left open). */
 function wonMissionIds(progress: string): string[] {
     const chapters = WorldOfDarknessStoryline.chapters ?? [];
     const ids: string[] = [];
     for (const chapter of chapters) {
         if (chapter.id === 'wod_ch3') {
-            if (progress === 'courtyard') ids.push(...chapter.missionIds.slice(0, 3));
+            if (progress === 'courtyard') {
+                const end = chapter.missionIds.indexOf(THE_CASTLE_COURTYARD_MISSION_ID) + 1;
+                ids.push(
+                    ...chapter.missionIds
+                        .slice(0, end)
+                        .filter((id) => !isSideMissionId(id, [WorldOfDarknessStoryline])),
+                );
+            }
             if (progress === 'all') ids.push(...chapter.missionIds);
             break;
         }

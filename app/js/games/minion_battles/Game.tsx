@@ -16,6 +16,7 @@ import CharacterSelectPhase from './ui/pages/CharacterSelectPhase';
 import PreMissionStoryPhase from './ui/pages/PreMissionStoryPhase';
 import PostMissionStoryPhase from './ui/pages/PostMissionStoryPhase';
 import BattlePhase from './ui/pages/BattlePhase';
+import MinigamePhase from './ui/pages/MinigamePhase';
 import { battlePhaseKey } from './battlePhaseKey';
 import {
     MISSION_MAP,
@@ -535,7 +536,22 @@ export default function MinionBattlesGame({
                     centerOverlay={centerOverlay}
                 />
             )}
-            {selectedMissionId && gamePhase === 'battle' && (
+            {selectedMissionId && gamePhase === 'battle' && missionDef?.minigame && (
+                <MinigamePhase
+                    def={missionDef.minigame}
+                    missionId={selectedMissionId}
+                    playerId={playerId}
+                    players={players}
+                    characterSelections={effective.characterSelections as Record<string, string>}
+                    headerSlot={headerSlot}
+                    sidebarSlot={sidebarSlot}
+                    centerOverlay={centerOverlay}
+                    onComplete={(rewardDelta) =>
+                        handleBattleVictory(victoryCtx, 'victory', 0, undefined, rewardDelta)
+                    }
+                />
+            )}
+            {selectedMissionId && gamePhase === 'battle' && !missionDef?.minigame && (
                 <BattlePhase
                     key={battlePhaseKey(battleInitState as Record<string, unknown> | null | undefined)}
                     api={api}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { QuestSlotBank } from '../../../../storylines/questTypes';
-import { MISSION_MAP_NODE_THEMES, MISSION_MAP_SIDE_QUEST_PURPLE, questBankNodeKind } from './missionMapNodeThemes';
+import type { IBaseMissionDef } from '../../../../storylines/BaseMissionDef';
+import { MISSION_MAP_NODE_THEMES, MISSION_MAP_SIDE_QUEST_PURPLE, missionNodeKind, questBankNodeKind } from './missionMapNodeThemes';
 
 const bank = (extra: Partial<QuestSlotBank> = {}): QuestSlotBank => ({
     id: 'test_bank',
@@ -23,5 +24,23 @@ describe('questBankNodeKind', () => {
         const theme = MISSION_MAP_NODE_THEMES.optionalQuest;
         expect(theme.glow).toBe(MISSION_MAP_SIDE_QUEST_PURPLE.glow);
         expect(theme.fill).not.toBe(MISSION_MAP_NODE_THEMES.sideQuest.fill);
+    });
+});
+
+describe('missionNodeKind', () => {
+    const mission = (extra: Partial<IBaseMissionDef>): IBaseMissionDef => ({ missionType: 'battle', ...extra }) as IBaseMissionDef;
+
+    it('uses the mission mapNodeKind over mapNodeType and side-mission status', () => {
+        expect(missionNodeKind(mission({ mapNodeKind: 'optionalActivity', mapNodeType: 'campsite' }), true)).toBe('optionalActivity');
+        expect(missionNodeKind(mission({ mapNodeType: 'campsite' }), true)).toBe('campsite');
+        expect(missionNodeKind(mission({}), true)).toBe('sideQuest');
+    });
+
+    it('draws an optional activity in the optional-quest purple, with its own icon', () => {
+        const activity = MISSION_MAP_NODE_THEMES.optionalActivity;
+        const quest = MISSION_MAP_NODE_THEMES.optionalQuest;
+        expect(activity.fill).toBe(quest.fill);
+        expect(activity.edge).toBe(quest.edge);
+        expect(activity.icon).not.toBe(quest.icon);
     });
 });

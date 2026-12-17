@@ -751,6 +751,8 @@ export type MissionType = 'battle' | 'story' | 'boss' | 'campsite' | 'coreUpgrad
  * - `questBoard`: a bank of optional quests to pick from (flag, dark red).
  * - `optionalQuest`: an optional detour off the main path (swords, side-quest purple, as the Side Quest boxes).
  *   Never picked automatically: a quest bank opts in with `mapNodeKind`.
+ * - `optionalActivity`: an optional detour that is not a battle, e.g. a minigame ("?", side-quest purple).
+ *   Never picked automatically: a mission or quest bank opts in with `mapNodeKind`.
  */
 export type MissionMapNodeKind =
     | 'combat'
@@ -761,7 +763,8 @@ export type MissionMapNodeKind =
     | 'sideQuest'
     | 'questChain'
     | 'questBoard'
-    | 'optionalQuest';
+    | 'optionalQuest'
+    | 'optionalActivity';
 
 /** Set on a mission def so non-admins cannot select or host it from the map. */
 export const MISSION_MAP_DISABLED = true;
@@ -839,6 +842,12 @@ export interface MissionBattleConfig {
      * Host advances directly into post_mission_story (when present).
      */
     skipBattle?: boolean;
+    /**
+     * A singleplayer minigame played in place of the battle (`minigames/`). The battle phase shows it
+     * instead of the battle; each player plays their own copy, and pressing Next records their victory
+     * with `rewardPerPoint` x their score (capped at the minigame's max score) added to `completionRewards`.
+     */
+    minigame?: import('../minigames/minigameTypes').MinigameDef;
     /**
      * If true, the Prepare screen readies each player automatically as soon as they have a
      * character, so the lobby moves straight on (e.g. campsites: nothing to prepare, the

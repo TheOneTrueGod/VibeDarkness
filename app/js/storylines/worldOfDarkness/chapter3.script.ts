@@ -62,6 +62,21 @@ export const chapter3Scripts = {
             reach_bridge: 'Explore the new cave exit',
         },
     },
+    go_fishing: {
+        name: 'Go Fishing',
+        description: 'A still pond beside the road. Every fish you catch is food for the road ahead.',
+        preMissionStory: {
+            phrases: [
+                {
+                    type: 'dialogue' as const,
+                    speakerId: '1',
+                    text: 'You decide to take a break and go fishing!',
+                    portraitSide: 'left' as const,
+                    backgroundImage: STORY_BACKGROUNDS.mountainLake,
+                },
+            ],
+        },
+    },
     the_castle_courtyard: {
         name: 'The Castle Courtyard',
         description:

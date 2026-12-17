@@ -12,6 +12,7 @@ import type { IBaseMissionDef } from '../../../../storylines/BaseMissionDef';
 import type { QuestSlotBank } from '../../../../storylines/questTypes';
 import { getQuestDef } from '../../../../storylines/questRegistry';
 import { CoreUpgradeIcon } from './CoreUpgradeIcon';
+import { QuestionMarkIcon } from './QuestionMarkIcon';
 
 export interface MissionMapNodeTheme {
     /** Display name of the kind (tooltip header, aria labels). */
@@ -39,6 +40,14 @@ export const BOSS_GRADIENT_ID = 'mission-map-boss-fill';
 export const MISSION_MAP_SIDE_QUEST_PURPLE = {
     glow: '#a855f7', // purple-500
     accent: '#c084fc', // purple-400
+} as const;
+
+/** The purple node shared by the optional detours (`optionalQuest`, `optionalActivity`). */
+const OPTIONAL_PURPLE = {
+    fill: '#9333ea', // purple-600
+    ring: '#d8b4fe', // purple-300
+    ...MISSION_MAP_SIDE_QUEST_PURPLE,
+    edge: '#581c87', // purple-900
 } as const;
 
 /** The red shared by the optional quest kinds drawn by default (side quests, quest chains, quest boards). */
@@ -99,14 +108,8 @@ export const MISSION_MAP_NODE_THEMES: Record<MissionMapNodeKind, MissionMapNodeT
     sideQuest: { label: 'Side Quest', icon: Swords, ...SIDE_QUEST_RED },
     questChain: { label: 'Quest Chain', icon: Route, ...SIDE_QUEST_RED },
     questBoard: { label: 'Quest Board', icon: Flag, ...SIDE_QUEST_RED },
-    optionalQuest: {
-        label: 'Side Quest',
-        icon: Swords,
-        fill: '#9333ea', // purple-600
-        ring: '#d8b4fe', // purple-300
-        ...MISSION_MAP_SIDE_QUEST_PURPLE,
-        edge: '#581c87', // purple-900
-    },
+    optionalQuest: { label: 'Side Quest', icon: Swords, ...OPTIONAL_PURPLE },
+    optionalActivity: { label: 'Side Quest', icon: QuestionMarkIcon, ...OPTIONAL_PURPLE },
 };
 
 const MISSION_TYPE_NODE_KINDS: Record<MissionType, MissionMapNodeKind> = {
@@ -123,10 +126,11 @@ export function missionTypeNodeKind(type: MissionType): MissionMapNodeKind {
 }
 
 /**
- * Node kind of a mission node: its `mapNodeType` when set, else a side mission is a `sideQuest`, else
- * its mission type's kind.
+ * Node kind of a mission node: its `mapNodeKind` when set, else its `mapNodeType`'s kind, else a side
+ * mission is a `sideQuest`, else its mission type's kind.
  */
 export function missionNodeKind(def: IBaseMissionDef | undefined, isSide: boolean): MissionMapNodeKind {
+    if (def?.mapNodeKind) return def.mapNodeKind;
     if (def?.mapNodeType) return missionTypeNodeKind(def.mapNodeType);
     if (isSide) return 'sideQuest';
     return missionTypeNodeKind(def?.missionType ?? 'battle');

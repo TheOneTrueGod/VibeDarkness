@@ -4,15 +4,21 @@ import { SPECTATOR_ID, isControlEnemy } from '../state';
 import { MessageType } from '../../../MessageTypes';
 import { resolveUnlockedTierItemIds } from '../storylines/unlockItemTiers';
 import { withHungerDelta } from '../storylines/matchHunger';
+import { mergeResourceDeltas, type CampaignResourceDelta } from '../../../campaignResources';
 import type { MissionVictoryRecord } from '../storylines/missionVictoryRecord';
 import type { VictorySnapshot } from '../storylines/victoryHealthConversion';
 import type { VictoryFlowContext } from './types';
 
+/**
+ * `bonusResourceDelta` is added to the mission's `completionRewards.resourceDelta` (e.g. a minigame's
+ * score reward). Ignored when the mission goes on to a post-mission story.
+ */
 export function handleBattleVictory(
     ctx: VictoryFlowContext,
     missionResult: string,
     hungerLoss: number,
     snapshot?: VictorySnapshot,
+    bonusResourceDelta?: CampaignResourceDelta,
 ): void {
     const {
         api,
@@ -77,7 +83,7 @@ export function handleBattleVictory(
         const hungerLoss = skipRewards ? 0 : matchHungerLossRef.current;
         const baseVictoryResourceDelta = skipRewards
             ? undefined
-            : missionDef?.completionRewards?.resourceDelta;
+            : mergeResourceDeltas(missionDef?.completionRewards?.resourceDelta, bonusResourceDelta);
         void (async () => {
             let shown: MissionVictoryRecord | null = null;
             try {

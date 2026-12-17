@@ -25,6 +25,8 @@ export const STORY_BACKGROUNDS = {
     whiskyCave: whiskyCaveUrl,
     /** Core Awakening: light through the trees, behind the story and the core choice. */
     forestLight: forestLightUrl,
+    /** Go Fishing: a still lake under the mountains (also one of the rest spots). */
+    mountainLake: restMountainLakeUrl,
 } as const;
 
 /** Sets of backdrops a story picks one of per lobby (`backgroundImageChoices`). */
