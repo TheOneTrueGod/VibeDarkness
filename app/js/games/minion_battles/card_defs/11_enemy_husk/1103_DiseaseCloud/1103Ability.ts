@@ -32,6 +32,7 @@ import type { PassivePlaceTerrainEffect } from '../../../abilities/passiveDef';
 import { resolveVSpread, type Point } from '../../../abilities/projectileLine';
 import { drawTileAreaTelegraph } from '../../../abilities/previewHelpers';
 import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
+import { HUSK_GLOB_PROJECTILE_TYPE } from '../../../game/projectiles/projectile_defs/brambleSpikeDef';
 import type { TileCoord } from '../../../abilities/tileAreaHelpers';
 import { cellsAroundPoint, rectFootprintAnchor, tileShapes } from '../../../hitboxes/TileAreaHitboxSpec';
 import type { EngineContext } from '../../../game/EngineContext';
@@ -78,9 +79,8 @@ const ARC_PREVIEW_SEGMENTS = 16;
 const MIN_LANDING_DISTANCE = CELL_SIZE * 1.5;
 /** Farthest patch is half a line further than the targeting range. */
 const MAX_PROJECTILE_RANGE = DISEASE_CLOUD_TARGETING_RANGE + DISEASE_CLOUD_SPACING;
-/** Red lob telegraph — same language as Thornbinder Bramble. */
-const CLOUD_TELEGRAPH = TELEGRAPH_STYLES.danger;
-const CLOUD_ARC_COLOR = 0xef4444;
+/** Subtle gas-green telegraph, matching the miasma the globs leave behind. */
+const CLOUD_TELEGRAPH = TELEGRAPH_STYLES.gas;
 
 const MAX_USES = 2;
 /** Two quarter-round charges per use: one use back every half round (no round-start refill). */
@@ -201,7 +201,7 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
                     .withSpeed(PROJECTILE_SPEED)
                     .withMaxRange(MAX_PROJECTILE_RANGE)
                     .withRadius(PROJECTILE_RADIUS)
-                    .withProjectileType('bramble_spike')
+                    .withProjectileType(HUSK_GLOB_PROJECTILE_TYPE)
                     // Lobbed: the glob flies over units and does its work where it lands.
                     .withPassThroughEnemies()
                     .withArcHeight(ARC_HEIGHT),
@@ -258,13 +258,17 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
         const fadeT = DISEASE_CLOUD_WINDUP_SEC > 0 ? elapsed / DISEASE_CLOUD_WINDUP_SEC : 1;
         for (const landing of landings) {
             drawArc(gr, origin, landing, ARC_HEIGHT);
-            gr.stroke({ color: CLOUD_ARC_COLOR, width: 2, alpha: 0.25 + 0.45 * fadeT });
+            gr.stroke({
+                color: CLOUD_TELEGRAPH.color,
+                width: CLOUD_TELEGRAPH.lineWidth,
+                alpha: CLOUD_TELEGRAPH.strokeAlpha * (0.3 + 0.5 * fadeT),
+            });
         }
 
         const cells = uniqueCells(landings.flatMap(resolveDiseaseCloudImpactCells));
         drawTileAreaTelegraph(gr, cells, {
             ...CLOUD_TELEGRAPH,
-            strokeAlpha: 0.25 + 0.55 * fadeT,
+            strokeAlpha: CLOUD_TELEGRAPH.strokeAlpha * (0.3 + 0.7 * fadeT),
             fillAlpha: CLOUD_TELEGRAPH.fillAlpha * fadeT,
         });
     },
@@ -284,8 +288,8 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
         const progress = Math.min(1, proj.distanceTraveled / proj.maxDistance);
         drawTileAreaTelegraph(gr, resolveDiseaseCloudImpactCells(landing), {
             ...CLOUD_TELEGRAPH,
-            strokeAlpha: 0.25 + 0.65 * progress,
-            fillAlpha: 0.08 + 0.22 * progress,
+            strokeAlpha: CLOUD_TELEGRAPH.strokeAlpha * (0.3 + 0.7 * progress),
+            fillAlpha: CLOUD_TELEGRAPH.fillAlpha * (0.3 + 0.7 * progress),
         });
     },
 });

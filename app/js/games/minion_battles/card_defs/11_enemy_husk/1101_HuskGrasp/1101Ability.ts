@@ -6,6 +6,7 @@
  */
 
 import { ChargeAttack } from '../../../abilities/templates/ChargeAttack';
+import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
 import type { AbilityRecoveryRule } from '../../../abilities/Ability';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { defineGrab } from '../../../crowdControl/grab/grabTypes';
@@ -69,7 +70,8 @@ const huskGrasp = new ChargeAttack({
     baseMaxRange: 90,
     aiMaxRange: 70,
     capsuleRadiusMultiplier: 1.2,
-    preview: { color: 0x8fa35a, width: 14 },
+    // Red danger line: the lunge is the threat, the green is kept for the gas it leaves.
+    preview: { color: TELEGRAPH_STYLES.danger.color, width: 14 },
     effectType: 'bite',
     effectDuration: 0.25,
     tooltipText: `{Tracking}. {Grab} the first enemy hit for {${HUSK_GRASP_GRAB_DAMAGE}} damage. Their time runs at {${MIASMA_SLOW_TEMPO * 100}%} for {${MIASMA_GRAB_SLOW_SEC}s}`,

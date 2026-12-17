@@ -18,6 +18,7 @@ export const TELEGRAPH_STYLES: {
     readonly dangerCore: TelegraphStyle;
     readonly dangerOuter: TelegraphStyle;
     readonly earth: TelegraphStyle;
+    readonly gas: TelegraphStyle;
     readonly invalid: TelegraphStyle;
 } = {
     /** Red telegraph used by Stone Tomb and Rock Spike. */
@@ -28,6 +29,11 @@ export const TELEGRAPH_STYLES: {
     dangerOuter: { color: 0xff8a8a, lineWidth: 2, fillAlpha: 0.1, strokeAlpha: 0.75 },
     /** Amber telegraph used by Gather Stone. */
     earth: { color: getThemeById('earth').primaryNum, lineWidth: 2, fillAlpha: 0.14, strokeAlpha: 0.6 },
+    /**
+     * Subtle gas-green telegraph for lingering clouds (Husk Disease Cloud): the miasma colour
+     * (`MIASMA_SLOW_AURA_COLOR`), faint enough to read as a warning without shouting.
+     */
+    gas: { color: 0x8fa35a, lineWidth: 1.5, fillAlpha: 0.07, strokeAlpha: 0.4 },
     /** Grey preview for a pick the ability would reject (`validatePick` false). */
     invalid: { color: 0x9ca3af, lineWidth: 2, fillAlpha: 0.16, strokeAlpha: 0.7 },
 };
