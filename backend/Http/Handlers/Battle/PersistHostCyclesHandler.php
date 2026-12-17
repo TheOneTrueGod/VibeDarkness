@@ -90,6 +90,10 @@ class PersistHostCyclesHandler
                 http_response_code(400);
                 return ['success' => false, 'error' => 'order.unitId is required'];
             }
+            if (BattleStorage::isAdminCommandOrder($order) || ($order['abilityId'] ?? null) === 'admin_command') {
+                http_response_code(400);
+                return ['success' => false, 'error' => 'admin commands are recorded via /orders/admin-command'];
+            }
             $idHash =
                 isset($row['idHash']) && is_string($row['idHash']) && $row['idHash'] !== ''
                     ? $row['idHash']

@@ -123,6 +123,13 @@ export function serializeEngine(engine: GameEngine): SerializedGameState {
         ...(Object.keys(engine.npcControl.assignments).length > 0
             ? { npcControlAssignments: { ...engine.npcControl.assignments } }
             : {}),
+        ...(Object.keys(engine.npcControl.controlOverrides).length > 0
+            ? {
+                  controlOverrides: Object.fromEntries(
+                      Object.entries(engine.npcControl.controlOverrides).map(([id, o]) => [id, { ...o }]),
+                  ),
+              }
+            : {}),
         ...(performanceLog != null ? { performanceLog } : {}),
     };
 }
@@ -387,6 +394,9 @@ export function deserializeEngine(
     // Assignments only — defs are re-registered by BattleSession from the mission def.
     engine.npcControl.assignments = data.npcControlAssignments
         ? { ...data.npcControlAssignments }
+        : {};
+    engine.npcControl.controlOverrides = data.controlOverrides
+        ? Object.fromEntries(Object.entries(data.controlOverrides).map(([id, o]) => [id, { ...o }]))
         : {};
 
     engine.syncObjectIdsFromSnapshot(data);

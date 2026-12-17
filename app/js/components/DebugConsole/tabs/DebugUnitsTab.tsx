@@ -42,9 +42,9 @@ export default function DebugUnitsTab({ isActive, inBattle, gameState }: DebugUn
         selectedDebugUnitId: selectedUnitId,
         setSelectedDebugUnitId: setSelectedUnitId,
         battleBridge,
-        adminMovePendingUnitId,
-        setAdminMovePendingUnitId,
     } = useDebugConsole();
+    const [adminPickLabel, setAdminPickLabel] = useState<string | null>(null);
+    const [canIssueAdmin, setCanIssueAdmin] = useState(false);
     const [hoveredUnitId, setHoveredUnitId] = useState<string | null>(null);
     const [unitStateOpen, setUnitStateOpen] = useState(false);
     const [aiStateOpen, setAiStateOpen] = useState(false);
@@ -171,9 +171,27 @@ export default function DebugUnitsTab({ isActive, inBattle, gameState }: DebugUn
         setUnitStateOpen(false);
         setAiStateOpen(false);
         setAbilitiesOpen(false);
-        // Cancel any pending admin move when selection changes.
-        setAdminMovePendingUnitId(null);
-    }, [selectedUnitId, setAdminMovePendingUnitId]);
+        // Cancel any pending admin pick when selection changes.
+        battleBridge?.cancelAdminTargetPick();
+        setAdminPickLabel(null);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedUnitId]);
+
+    // Mirror pick state (it ends inside the interaction manager) and whether commands can be issued.
+    useEffect(() => {
+        if (!isActive || !battleBridge) return;
+        const update = () => {
+            setAdminPickLabel(battleBridge.getAdminTargetPickLabel());
+            setCanIssueAdmin(battleBridge.canIssueAdminCommands());
+        };
+        update();
+        const unsub = battleBridge.subscribeAdminCommands(update);
+        const id = window.setInterval(update, 200);
+        return () => {
+            unsub();
+            window.clearInterval(id);
+        };
+    }, [isActive, battleBridge]);
 
     if (!isActive) return null;
 
@@ -272,36 +290,73 @@ export default function DebugUnitsTab({ isActive, inBattle, gameState }: DebugUn
                                 <div className="text-[11px] text-amber-400 font-mono font-semibold uppercase tracking-wide">
                                     Admin Commands
                                 </div>
-                                <div className="flex gap-2">
+                                <div className="flex flex-wrap gap-2">
                                     <DebugButton
+                                        disabled={!canIssueAdmin}
                                         onClick={() => {
-                                            if (adminMovePendingUnitId) {
-                                                setAdminMovePendingUnitId(null);
-                                            } else {
-                                                setAdminMovePendingUnitId(selectedUnit.id);
+                                            if (adminPickLabel) {
+                                                battleBridge?.cancelAdminTargetPick();
+                                                setAdminPickLabel(null);
+                                                return;
                                             }
+                                            const unitId = selectedUnit.id;
+                                            battleBridge?.beginAdminTargetPick({
+                                                mode: 'point',
+                                                label: 'set unit position',
+                                                onPicked: (pick) => {
+                                                    battleBridge.issueAdminCommand({
+                                                        kind: 'moveUnit',
+                                                        unitId,
+                                                        at: { x: pick.x, y: pick.y },
+                                                    });
+                                                },
+                                            });
+                                            setAdminPickLabel('set unit position');
                                         }}
                                     >
-                                        {adminMovePendingUnitId ? 'Cancel Move' : 'Move'}
+                                        {adminPickLabel ? 'Cancel pick' : 'Move'}
                                     </DebugButton>
                                     <DebugButton
+                                        disabled={!canIssueAdmin}
                                         onClick={() => {
-                                            battleBridge?.adminHealUnit(selectedUnit.id);
+                                            battleBridge?.issueAdminCommand({ kind: 'healUnit', unitId: selectedUnit.id });
                                         }}
                                     >
                                         Heal
                                     </DebugButton>
                                     <DebugButton
+                                        disabled={!canIssueAdmin}
                                         onClick={() => {
-                                            battleBridge?.adminKillUnit(selectedUnit.id);
+                                            battleBridge?.issueAdminCommand({ kind: 'killUnit', unitId: selectedUnit.id });
                                         }}
                                     >
                                         Kill
                                     </DebugButton>
+                                    <DebugButton
+                                        disabled={!canIssueAdmin}
+                                        onClick={() => {
+                                            battleBridge?.issueAdminCommand({ kind: 'takeControl', unitId: selectedUnit.id });
+                                        }}
+                                    >
+                                        Take over
+                                    </DebugButton>
+                                    <DebugButton
+                                        disabled={!canIssueAdmin}
+                                        onClick={() => {
+                                            battleBridge?.issueAdminCommand({ kind: 'releaseControl', unitId: selectedUnit.id });
+                                        }}
+                                    >
+                                        Release
+                                    </DebugButton>
                                 </div>
-                                {adminMovePendingUnitId && (
+                                {!canIssueAdmin && (
+                                    <div className="text-[11px] text-muted font-mono">
+                                        Admin commands unavailable (not connected to the host).
+                                    </div>
+                                )}
+                                {adminPickLabel && (
                                     <div className="text-[11px] text-amber-300 font-mono">
-                                        Click on the canvas to set unit position
+                                        Click the map: {adminPickLabel}
                                     </div>
                                 )}
                             </div>

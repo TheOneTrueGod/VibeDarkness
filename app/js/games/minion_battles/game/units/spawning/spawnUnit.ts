@@ -20,6 +20,7 @@ import { getEdgePositions } from '../../../storylines/edgeSpawns';
 import { resolveZoneTiles } from '../../../terrain/zones';
 import type { MapNetworkManager } from '../../managers/mapNetwork/MapNetworkManager';
 import type { SpawnDefinition, SpawnPlacement, SpawnAiHookup } from './spawnDefinition';
+import { NEAREST_OPEN_TO_DEFAULT_RADIUS_TILES } from './spawnDefinition';
 import type { ActiveDarknessStrength } from '../../../../../darknessStrength/resolve';
 import { applyDarknessStrengthStatBuffs } from '../../../../../darknessStrength/compile';
 import type { PassiveBonuses, PassiveStatKey } from '../../../../../researchTrees/types';
@@ -562,7 +563,53 @@ function resolvePlacements(ctx: SpawnUnitContext, placement: SpawnPlacement, cou
     if (placement.kind === 'towardNearestEdge') {
         return resolveTowardNearestEdgePositions(ctx, terrainManager, count, placement);
     }
+    if (placement.kind === 'nearestOpenTo') {
+        return resolveNearestOpenToPositions(ctx, terrainManager, count, placement);
+    }
     return [];
+}
+
+/**
+ * World positions a placement resolves to, without spawning anything. For callers that place an
+ * existing unit or build their own (moving a unit, joining a player character) but want the same
+ * placement rules as {@link spawnUnit}. May return fewer than `count` positions (or none).
+ */
+export function resolveSpawnPlacementPositions(
+    ctx: SpawnUnitContext,
+    placement: SpawnPlacement,
+    count: number,
+): WorldPos[] {
+    return resolvePlacements(ctx, placement, Math.max(0, count));
+}
+
+/** Ring search from the cell holding the point: first passable, unit-free cells in ring order, cell centres. */
+function resolveNearestOpenToPositions(
+    ctx: SpawnUnitContext,
+    terrainManager: TerrainManager,
+    count: number,
+    placement: Extract<SpawnPlacement, { kind: 'nearestOpenTo' }>,
+): WorldPos[] {
+    const grid = terrainManager.grid;
+    if (!Number.isFinite(placement.x) || !Number.isFinite(placement.y)) return [];
+    const origin = grid.worldToGrid(placement.x, placement.y);
+    const maxRadius = Math.max(0, Math.floor(placement.maxRadiusTiles ?? NEAREST_OPEN_TO_DEFAULT_RADIUS_TILES));
+    const occupied = collectUnitOccupiedCells(ctx, terrainManager);
+    const cells: GridCell[] = [];
+    outer: for (let r = 0; r <= maxRadius; r++) {
+        for (const cell of getRingCells(origin.col, origin.row, r, grid.width, grid.height)) {
+            if (!isValidSpawnCell(ctx, terrainManager, occupied, cell.col, cell.row, false)) continue;
+            occupied.add(`${cell.col},${cell.row}`);
+            cells.push(cell);
+            if (cells.length >= count) break outer;
+        }
+    }
+    if (cells.length < count) {
+        console.warn(
+            `spawnUnit: nearestOpenTo — requested ${count} spawns but only found ${cells.length} open tiles ` +
+                `within ${maxRadius} tiles of (${placement.x}, ${placement.y}).`,
+        );
+    }
+    return cells.map((cell) => grid.gridToWorld(cell.col, cell.row));
 }
 
 /** Tiles holding a living unit's centre: a placement that must not stack on anyone skips them. */

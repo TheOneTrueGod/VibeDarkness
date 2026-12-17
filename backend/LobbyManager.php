@@ -775,7 +775,8 @@ class LobbyManager
         string $lobbyId,
         string $playerId,
         string $playerName,
-        bool $adminBypassQuestParty = false
+        bool $adminBypassQuestParty = false,
+        bool $adminJoinInProgress = false
     ): ?array {
         $lobby = $this->getLobby($lobbyId);
         
@@ -793,12 +794,13 @@ class LobbyManager
             ];
         }
 
-        if ($lobby->isFull()) {
+        // An admin joining a battle in progress ignores both capacity and the quest-party roster.
+        if (!$adminJoinInProgress && $lobby->isFull()) {
             return ['error' => 'Lobby is full'];
         }
 
         // Later quest missions: only rostered party members may join, unless an admin bypasses.
-        if (!$adminBypassQuestParty) {
+        if (!$adminBypassQuestParty && !$adminJoinInProgress) {
             $joinBlock = $this->requiredPlayersJoinError($lobby, $playerName);
             if ($joinBlock !== null) {
                 return ['error' => $joinBlock];
@@ -807,7 +809,7 @@ class LobbyManager
 
         $player = new Player($playerId, $playerName);
         
-        if (!$lobby->addPlayer($player)) {
+        if (!$lobby->addPlayer($player, $adminJoinInProgress)) {
             return ['error' => 'Failed to join lobby'];
         }
 

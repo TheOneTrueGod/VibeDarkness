@@ -39,13 +39,13 @@ export function bindEngineCallbacks(session: BattleSession, engine: GameEngine):
                 assertNever(timeline);
         }
     });
-    engine.setOnTickComplete((gameTick, fingerprintHex, paused, adminReason) => {
+    engine.setOnTickComplete((gameTick, fingerprintHex, paused) => {
         const timeline = session.getTimeline();
         switch (timeline.kind) {
             case 'canonical': {
                 if (isHost) {
                     const token = session.mintCanonicalToken();
-                    session.netAdapter?.queueFingerprint(gameTick, fingerprintHex, paused, adminReason, token);
+                    session.netAdapter?.queueFingerprint(gameTick, fingerprintHex, paused, token);
                 }
                 logUserState({ api, playerId: session.config.playerId, engine, fingerprintHex });
                 break;
@@ -53,7 +53,7 @@ export function bindEngineCallbacks(session: BattleSession, engine: GameEngine):
             case 'preview': {
                 const buffer = session.getPreviewEmissionBuffer();
                 if (buffer) {
-                    buffer.recordFingerprint(gameTick, fingerprintHex, paused, adminReason, timeline.runId);
+                    buffer.recordFingerprint(gameTick, fingerprintHex, paused, timeline.runId);
                 }
                 break;
             }
@@ -84,12 +84,16 @@ export function bindEngineCallbacks(session: BattleSession, engine: GameEngine):
                     assertNever(timeline);
             }
         });
-        // A plane stays open while a co-op Reaction claim request for it is undecided (Step 16).
-        engine.setParallelResumeHold((plane) => session.netAdapter?.isReactionClaimUndecidedFor(plane.planeId) ?? false);
     } else {
         engine.setOnParallelBatchResolved(null);
-        engine.setParallelResumeHold(null);
     }
+    // A plane stays open while (host) a co-op Reaction claim request for it is undecided (Step 16), or (all roles)
+    // an admin command must land on it first (`AdminCommandController.isHoldFor`).
+    engine.setParallelResumeHold((plane) => {
+        const net = session.netAdapter;
+        if (!net) return false;
+        return (isHost && net.isReactionClaimUndecidedFor(plane.planeId)) || (net.isAdminCommandHoldFor?.(plane) ?? false);
+    });
     // Claimants give up when the plane with the matching id closes (all roles).
     engine.setOnParallelPlaneClosed((planeId) => {
         if (engine.isSequentialTargetingPreview) return;
@@ -190,6 +194,8 @@ export function finalizeEngine(session: BattleSession, engine: GameEngine): void
 
     engine.setOnWaitingForOrders((info) => {
         if (engine.isSequentialTargetingPreview) return;
+        // Host: an admin command waiting for a plane is scheduled on this one.
+        session.netAdapter?.handleParallelPlaneOpened?.(info);
         session.emit({
             type: 'waiting_for_orders',
             engine,
@@ -238,6 +244,8 @@ export function finalizeEngine(session: BattleSession, engine: GameEngine): void
     }
     session.emit({ type: 'card_state', engine });
     if (engine.waitingForOrders) {
+        // A plane restored from a snapshot never fires onWaitingForOrders: let awaiting admin commands use it.
+        if (!engine.isSequentialTargetingPreview) session.netAdapter?.handleParallelPlaneOpened?.(engine.waitingForOrders);
         session.emit({
             type: 'waiting_for_orders',
             engine,

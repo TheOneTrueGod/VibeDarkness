@@ -19,7 +19,7 @@ export interface FingerprintBatcherConfig {
  * `appendBattleFingerprints` POSTs. Failed flushes are re-prepended for retry.
  */
 export class FingerprintBatcher {
-    private pendingBatch: Array<{ tick: number; fp: string; paused: boolean; adminReason?: string }> = [];
+    private pendingBatch: Array<{ tick: number; fp: string; paused: boolean }> = [];
     private flushTimer: ReturnType<typeof setInterval> | null = null;
     private flushing = false;
     /** Dedupe stale-token diagnostic lines per episode. */
@@ -27,7 +27,7 @@ export class FingerprintBatcher {
 
     constructor(private readonly config: FingerprintBatcherConfig) {}
 
-    queueFingerprint(tick: number, fp: string, paused: boolean, adminReason?: string, token?: CanonicalToken | null): void {
+    queueFingerprint(tick: number, fp: string, paused: boolean, token?: CanonicalToken | null): void {
         if (!this.config.isHost) {
             return;
         }
@@ -59,7 +59,7 @@ export class FingerprintBatcher {
         }
 
         this.lastStaleTokenEpisodeKey = null;
-        this.pendingBatch.push(adminReason ? { tick, fp, paused, adminReason } : { tick, fp, paused });
+        this.pendingBatch.push({ tick, fp, paused });
     }
 
     /** Visible for testing; not part of the long-term controller contract. */

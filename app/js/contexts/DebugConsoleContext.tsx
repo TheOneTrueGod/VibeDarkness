@@ -1,6 +1,10 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { WorldModifierDebugEntry } from '../games/minion_battles/worldModifiers/WorldModifierManager';
 
+import type { AdminCommand } from '../games/minion_battles/game/admin/adminCommandTypes';
+import type { AdminCommandEntry } from '../games/minion_battles/game/battlenet/types';
+import type { AdminTargetPickRequest } from '../games/minion_battles/game/interaction/tools/AdminTargetPickTool';
+
 export type { WorldModifierDebugEntry };
 
 export interface BattleDebugSnapshot {
@@ -18,17 +22,21 @@ export interface BattleDebugSnapshotOptions {
 }
 
 export interface BattleDebugBridge {
-    adminHealUnit(unitId: string): void;
-    adminKillUnit(unitId: string): void;
-    adminMoveUnit(unitId: string, worldX: number, worldY: number): void;
+    /** Issue an admin command (host decides at a pause plane). Returns the command id, or null if nothing was sent. */
+    issueAdminCommand(command: AdminCommand): string | null;
+    getAdminCommands(): readonly AdminCommandEntry[];
+    subscribeAdminCommands(cb: () => void): () => void;
+    canIssueAdminCommands(): boolean;
+    /** Start a click-the-map / click-a-unit pick; the request's callbacks run when it resolves. */
+    beginAdminTargetPick(req: AdminTargetPickRequest): void;
+    cancelAdminTargetPick(): void;
+    getAdminTargetPickLabel(): string | null;
     setUnitHover(unitId: string | null): void;
     logLocalStateToLobby(): Promise<void>;
     triggerDesync(): void;
     triggerReplayFromStart(): void;
     getSnapshot(options?: BattleDebugSnapshotOptions): BattleDebugSnapshot;
     getWorldModifiersDebug(): WorldModifierDebugEntry[];
-    setWorldModifierDisabled(modifierId: string, disabled: boolean): void;
-    addTestWorldModifier(): void;
 }
 
 interface DebugConsoleContextValue {
@@ -39,11 +47,14 @@ interface DebugConsoleContextValue {
     setSelectedDebugUnitId: (id: string | null) => void;
     battleBridge: BattleDebugBridge | null;
     setBattleBridge: (bridge: BattleDebugBridge | null) => void;
-    adminMovePendingUnitId: string | null;
-    setAdminMovePendingUnitId: (id: string | null) => void;
     /** Drawer open; the header tab toggles this while debug mode is enabled. */
     debugConsoleExpanded: boolean;
     setDebugConsoleExpanded: (expanded: boolean) => void;
+    /** Tab another part of the UI asked the console to open (e.g. 'admin'); the console clears it once shown. */
+    requestedDebugTab: string | null;
+    /** Enables and expands the console and asks it to switch to `tabId`. */
+    requestDebugTab: (tabId: string) => void;
+    clearRequestedDebugTab: () => void;
 }
 
 const DebugConsoleContext = createContext<DebugConsoleContextValue>({
@@ -53,10 +64,11 @@ const DebugConsoleContext = createContext<DebugConsoleContextValue>({
     setSelectedDebugUnitId: () => {},
     battleBridge: null,
     setBattleBridge: () => {},
-    adminMovePendingUnitId: null,
-    setAdminMovePendingUnitId: () => {},
     debugConsoleExpanded: false,
     setDebugConsoleExpanded: () => {},
+    requestedDebugTab: null,
+    requestDebugTab: () => {},
+    clearRequestedDebugTab: () => {},
 });
 
 export function useDebugConsole(): DebugConsoleContextValue {
@@ -68,12 +80,19 @@ export function DebugConsoleProvider({ children }: { children: React.ReactNode }
     const [debugConsoleExpanded, setDebugConsoleExpanded] = useState(false);
     const [selectedDebugUnitId, setSelectedDebugUnitId] = useState<string | null>(null);
     const [battleBridge, setBattleBridge] = useState<BattleDebugBridge | null>(null);
-    const [adminMovePendingUnitId, setAdminMovePendingUnitId] = useState<string | null>(null);
 
     const setDebugConsoleEnabled = useCallback((enabled: boolean) => {
         setDebugConsoleEnabledState(enabled);
         if (!enabled) setDebugConsoleExpanded(false);
     }, []);
+
+    const [requestedDebugTab, setRequestedDebugTab] = useState<string | null>(null);
+    const requestDebugTab = useCallback((tabId: string) => {
+        setDebugConsoleEnabledState(true);
+        setDebugConsoleExpanded(true);
+        setRequestedDebugTab(tabId);
+    }, []);
+    const clearRequestedDebugTab = useCallback(() => setRequestedDebugTab(null), []);
 
     const value = useMemo(
         () => ({
@@ -83,18 +102,21 @@ export function DebugConsoleProvider({ children }: { children: React.ReactNode }
             setSelectedDebugUnitId,
             battleBridge,
             setBattleBridge,
-            adminMovePendingUnitId,
-            setAdminMovePendingUnitId,
             debugConsoleExpanded,
             setDebugConsoleExpanded,
+            requestedDebugTab,
+            requestDebugTab,
+            clearRequestedDebugTab,
         }),
         [
             debugConsoleEnabledState,
             setDebugConsoleEnabled,
             selectedDebugUnitId,
             battleBridge,
-            adminMovePendingUnitId,
             debugConsoleExpanded,
+            requestedDebugTab,
+            requestDebugTab,
+            clearRequestedDebugTab,
         ],
     );
     return <DebugConsoleContext.Provider value={value}>{children}</DebugConsoleContext.Provider>;

@@ -28,6 +28,7 @@ import {
 } from './general/enemies';
 import { npcControlScenario } from './general/npcControl';
 import { chessPiecesFallbackScenario } from './general/chessPieces';
+import { adminJoinTakeKillScenario, adminSummonBossAiScenario } from './general/adminCommands';
 import { empoweredSpiritsScenario } from './general/darknessUpgrades';
 import {
     punchChargingScenario,
@@ -226,6 +227,8 @@ export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     alphaWolfScratchScenario,
     npcControlScenario,
     chessPiecesFallbackScenario,
+    adminJoinTakeKillScenario,
+    adminSummonBossAiScenario,
     exposedDurationExtensionScenario,
     enemyArcherShotScenario,
     thornbinderThornBurstFallbackScenario,
@@ -419,6 +422,7 @@ const GENERAL_GROUP_ORDER: { slug: string; section: string }[] = [
     { slug: 'terrain', section: 'Terrain' },
     { slug: 'garden-heart', section: 'Garden Heart' },
     { slug: 'garden-nodes', section: 'Garden Nodes' },
+    { slug: 'admin-commands', section: 'Admin Commands' },
 ];
 
 export interface GeneralTestSidebarGroup {

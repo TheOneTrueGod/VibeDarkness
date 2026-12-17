@@ -6,7 +6,10 @@
  * and define their own missionId, name, enemies, and createTerrain.
  */
 
-import { equipStartingConjuredWeapons } from '../game/conjuredWeapons/runtime';
+// Keep first: it loads the same modules, in the same order, that this file's first imports used to
+// (conjuredWeapons/runtime, units/index, ... AbilityRegistry) BEFORE spawning/adapters below. Importing adapters
+// first breaks the adapters -> lanternite -> AbilityRegistry -> 0021Ability -> adapters cycle at load time.
+import { attachAmmoIfNeeded, spawnPlayerCharacterUnit } from './playerCharacterSpawn';
 import type { GameEngine } from '../game/GameEngine';
 import type {
     AIControllerId,
@@ -54,52 +57,19 @@ import {
     type HomeResolveContext,
 } from './homeBase';
 import type { MissionResult } from '../../../types';
-import { getCharacterMaxHunger, hungerFromDelta } from '../character_defs/characterHunger';
-import { applyFightStartHunger } from '../character_defs/hungerHealth';
-import { createPlayerUnit } from '../game/units/index';
 import { enemySpawnDefToSpawnDefinition } from '../game/units/spawning/adapters';
 import { getEnemyHealthMultiplier } from '../constants/enemyConstants';
-import { attachReflexIfKnown, playerKnowsReactions } from '../resources/Reflex';
+import { playerKnowsReactions } from '../resources/Reflex';
 import { getSpecialTileDef } from './specialTileDefs';
-import { getItemDef } from '../character_defs/items';
-import type { ItemRoundStartRecoveryCharge } from '../character_defs/items/types';
-import { spawnCarriedLightsFromEquipment } from '../game/lightSources/carriedLight';
 import {
     activeResearchByPlayer,
     activeResearchNodeLevelsByPlayer,
-    resolveCharacterLoadout,
 } from '../character_defs/characterLoadout';
-import { getDefaultHp, PLAYER_CHARACTER_ID, resolveEnemySpawnStats } from '../game/units/unit_defs/unitDef';
-import {
-    applyPassiveBonusToBase,
-    computePassiveBonuses,
-    computePassiveBonusesFromMaps,
-    DEFAULT_PASSIVE_MULT,
-    getOutgoingDamageMultiplier,
-} from '../../../researchTrees/passiveBonuses';
+import { resolveEnemySpawnStats } from '../game/units/unit_defs/unitDef';
 import type { TemporaryBuff } from './temporaryBuffs';
-import { compileStatBags, mergePassiveBonuses } from '../../../darknessStrength/compile';
-import { computeItemPassiveBonuses } from '../character_defs/items/itemPassiveBonuses';
-import {
-    applyChargedRocksEquipmentToAbilityRuntime,
-    applyStickSwordResearchToAbilityRuntime,
-    applyAbilityResearchModifiersToRuntime,
-    initializeAbilityRuntimeForUnit,
-} from '../abilities/abilityUses';
-import { computeAbilityModifiersFromResearch, getPetsFromResearch, getPetAbilitiesFromResearch, getMissionStartResourcesFromResearch, getResourceMaxIncreasesFromResearch, getSenseGrantsFromResearch, getKeywordsFromResearch } from '../../../researchTrees/evaluator';
+import { initializeAbilityRuntimeForUnit } from '../abilities/abilityUses';
 import { applyCharacterKeywordsAtMissionStart, type CharacterKeywordId } from '../research/characterKeywords';
-import { expandAttachedAbilityIds, mapPrepPicksThroughReplacements } from './questPrepLoadout';
-import { getAbility } from '../abilities/AbilityRegistry';
-import type { CharacterLoadout } from '../character_defs/characterLoadout';
-import { PassiveStatKey } from '../../../researchTrees/types';
-import { getPetDef } from '../game/units/pet_defs/petDef';
-import { spawnPetForOwner } from '../game/units/petSpawn';
-import { AbilityGroupId, formatGroupId } from '../card_defs/AbilityGroupId';
-import { getAbilityTagsForId } from '../abilities/Ability';
-import { expandAbilityIdsForResearchModifiers } from '../abilities/abilityModifierHelpers';
-import { Ammo } from '../resources/Ammo';
-import { Movement } from '../resources/Movement';
-import { createResourceFromId } from '../resources/createResourceFromId';
+import { mapPrepPicksThroughReplacements } from './questPrepLoadout';
 import {
     prepareLanterniteNestForMissionStart,
     upsertNestLightSource,
@@ -113,102 +83,13 @@ import { getControlGroupId } from '../state';
 import { peekLanterniteState } from '../game/units/components/lanterniteComponent';
 import { peekSwarmState } from '../game/units/components/swarmComponent';
 
-/** Gun abilities that require an ammo resource at mission start (not melee swords). */
-const AMMO_ABILITIES = new Set(['0203', '0204', '0205']);
-
-/**
- * Attaches the resources the equipped items bring: `resourcesToAdd` as bare resources, and `resourceGrants`
- * with the item's own max and starting amount (so the core decides how big e.g. the Water bar is).
- * A resource the unit already has is left alone.
- */
-export function attachResourcesFromEquipment(equippedIds: string[], unit: Unit, eventBus: EventBus): void {
-    for (const itemId of equippedIds) {
-        const def = getItemDef(itemId);
-        for (const rid of def?.resourcesToAdd ?? []) {
-            if (unit.getResource(rid)) continue;
-            // Every serializable resource id has a factory, so new resource-granting items need no edit here.
-            const resource = createResourceFromId(rid);
-            if (resource) unit.attachResource(resource, eventBus);
-        }
-        for (const grant of def?.resourceGrants ?? []) {
-            if (unit.getResource(grant.resourceId)) continue;
-            const resource = createResourceFromId(grant.resourceId);
-            if (!resource) continue;
-            resource.max = grant.max;
-            resource.current = Math.min(grant.max, grant.startingAmount);
-            unit.attachResource(resource, eventBus);
-        }
-    }
-}
-
-/** Item passives: round-start recovery charges from every equipped item (stored on the unit, so serialized). */
-export function collectRoundStartRecoveryCharges(equippedIds: string[]): ItemRoundStartRecoveryCharge[] {
-    const out: ItemRoundStartRecoveryCharge[] = [];
-    for (const itemId of equippedIds) {
-        for (const charge of getItemDef(itemId)?.roundStartRecoveryCharges ?? []) {
-            out.push({ ...charge });
-        }
-    }
-    return out;
-}
-
-function attachAmmoIfNeeded(engine: GameEngine, unit: Unit): void {
-    const needsAmmo = unit.abilities.some((abilityId) => AMMO_ABILITIES.has(abilityId));
-    if (!needsAmmo) return;
-    if (unit.getResource('ammo')) return;
-    unit.attachResource(new Ammo(), engine.eventBus);
-}
-
-/**
- * Locks, on each of the unit's ability slots with `abilityModes.ownedCardModes`, every listed mode whose
- * ability the character never owned (neither in the loadout nor a card research replaced). Shared by the
- * battle spawn and the tiny-battle harness.
- */
-export function applyLockedAbilityModes(
-    unit: Unit,
-    loadout: Pick<CharacterLoadout, 'abilityIds' | 'replacedCardIds'>,
-): void {
-    const owned = new Set<string>([...loadout.abilityIds, ...loadout.replacedCardIds]);
-    const locked: Record<string, string[]> = {};
-    for (const abilityId of unit.abilities) {
-        const modes = getAbility(abilityId)?.abilityModes;
-        if (!modes?.ownedCardModes) continue;
-        const lockedModes = modes.ownedCardModes.filter((mode) => {
-            const modeAbilityId = modes.modeAbilityIds?.[mode];
-            return !!modeAbilityId && !owned.has(modeAbilityId);
-        });
-        if (lockedModes.length > 0) locked[abilityId] = lockedModes;
-    }
-    unit.lockedAbilityModes = locked;
-}
-
-/**
- * Research resource effects on a freshly spawned player unit, after its resources are attached:
- * `increaseResourceMax` first, then `grantMissionStartResource` (so a start grant can fill the new room).
- * Neither attaches a resource the unit lacks. Shared by the battle spawn and the tiny-battle harness.
- */
-export function applyResearchResourceEffects(
-    unit: Unit,
-    researchTrees: Record<string, string[]> | undefined,
-): void {
-    for (const [resourceId, amount] of getResourceMaxIncreasesFromResearch(researchTrees)) {
-        const resource = unit.getResource(resourceId);
-        if (resource) resource.max = Math.max(0, resource.max + amount);
-    }
-    for (const [resourceId, amount] of getMissionStartResourcesFromResearch(researchTrees)) {
-        unit.getResource(resourceId)?.add(amount);
-    }
-}
-
-/** Research `grantSense` effects become instance sense grants on the unit (serialized with it). */
-function applySenseGrantsFromResearch(
-    unit: Unit,
-    researchTrees: Record<string, string[]> | undefined,
-): void {
-    for (const grant of getSenseGrantsFromResearch(researchTrees)) {
-        unit.addSenseGrant(grant);
-    }
-}
+// Player-character building helpers live in ./playerCharacterSpawn; re-exported here for existing importers.
+export {
+    applyLockedAbilityModes,
+    applyResearchResourceEffects,
+    attachResourcesFromEquipment,
+    collectRoundStartRecoveryCharges,
+} from './playerCharacterSpawn';
 
 /** Parameters for initializing game state. */
 export interface InitializeGameStateParams {
@@ -484,18 +365,8 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
         const keywordOwners: { unit: Unit; keywords: CharacterKeywordId[] }[] = [];
         for (let i = 0; i < playerCount; i++) {
             const pu = params.playerUnits[i];
-            // Abilities come only from equipment + research (see resolveCharacterLoadout).
-            const loadout = resolveCharacterLoadout(
-                params.equippedItemsByPlayer?.[pu.playerId] ?? [],
-                researchByPlayer[pu.playerId],
-            );
-            const equippedIds = [...loadout.battleEquipmentIds];
-            const abilities = [...loadout.abilityIds];
-
-            // Quest Prep / mission Prepare Carefully: selected primaries (+ free attached companions).
-            // Pass the pre-prep accessible pool so attachments like Imbued Mace only expand when
-            // research (or equipment) actually granted them.
-            const accessibleBeforePrep = [...abilities];
+            // Quest Prep / mission Prepare Carefully: selected primaries, mapped through replacements
+            // (the attached-companion expansion happens in spawnPlayerCharacterUnit).
             const charId = params.characterSelections?.[pu.playerId];
             const questPrimaries =
                 params.questPrepLoadoutsByPlayer?.[pu.playerId]
@@ -505,13 +376,6 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
             const prepPrimaries = rawPrepPrimaries
                 ? mapPrepPicksThroughReplacements(rawPrepPrimaries, researchByPlayer[pu.playerId])
                 : undefined;
-            if (prepPrimaries) {
-                abilities.length = 0;
-                abilities.push(...expandAttachedAbilityIds(prepPrimaries, accessibleBeforePrep));
-                if (abilities.length === 0) {
-                    abilities.push('0101', '0120');
-                }
-            }
 
             // Determine spawn position.
             let spawnX = worldW / 4;
@@ -524,118 +388,27 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
                 spawnY = sp.row * cellSize + cellSize / 2;
             }
 
-            const getResearchNodes = (treeId: string) =>
-                researchByPlayer[pu.playerId]?.[treeId] ?? [];
-            const researchPassives = computePassiveBonuses(
-                researchByPlayer[pu.playerId],
-                researchLevelsByPlayer[pu.playerId],
-            );
-            // Player-targeted DarknessStrength bags (starters are enemy-only; hook for future packs).
-            const dsPlayerBag = compileStatBags(engine.activeDarknessStrengths, {
-                characterId: PLAYER_CHARACTER_ID,
-            }).player;
-            // Equipped items' passives (e.g. Earth Core's +1 movement) stack with research.
-            const itemPassives = computeItemPassiveBonuses(equippedIds);
-            const buffPassives = computePassiveBonusesFromMaps(
-                (params.playerTemporaryBuffsByPlayer?.[pu.playerId] ?? []).map((buff) => buff.passiveBonus),
-            );
-            const passiveBonuses =
-                mergePassiveBonuses(
-                    mergePassiveBonuses(mergePassiveBonuses(researchPassives, itemPassives), buffPassives),
-                    dsPlayerBag,
-                )
-                ?? researchPassives;
-            const baseHp = getDefaultHp(PLAYER_CHARACTER_ID);
-            const maxHp = applyPassiveBonusToBase(baseHp, passiveBonuses.maxHealth);
-            const damageMultiplier = getOutgoingDamageMultiplier(passiveBonuses);
-            const combatSettings =
-                damageMultiplier !== DEFAULT_PASSIVE_MULT
-                    ? { damageModifier: { flatAmt: 0, multiplier: damageMultiplier } }
-                    : undefined;
-            const weaponAbilityIds = loadout.weaponAbilityIds.filter((id) => abilities.includes(id));
-            const unit = createPlayerUnit(
-                {
-                    x: spawnX,
-                    y: spawnY,
-                    teamId: 'player',
-                    ownerId: pu.playerId,
-                    name: pu.name,
-                    abilities,
-                    portraitId: pu.portraitId ?? 'warrior',
-                    hp: maxHp,
-                    maxHp,
-                    combatSettings,
-                    passiveBonuses,
-                    roundStartRecoveryCharges: collectRoundStartRecoveryCharges(equippedIds),
-                },
-                params.eventBus,
-                engine,
-            );
-            unit.weaponAbilityIds = weaponAbilityIds;
-            applyLockedAbilityModes(unit, loadout);
-            const maxHunger = getCharacterMaxHunger(
-                researchByPlayer[pu.playerId],
-                researchLevelsByPlayer[pu.playerId],
-            );
-            applyFightStartHunger(
-                unit,
-                hungerFromDelta(
-                    maxHunger,
-                    params.playerHungerDeltaByPlayer?.[pu.playerId] ?? 0,
-                    this.startingHungerFraction ?? params.playerHungerStartFractionByPlayer?.[pu.playerId],
+            keywordOwners.push(
+                spawnPlayerCharacterUnit(
+                    engine,
+                    {
+                        playerId: pu.playerId,
+                        name: pu.name,
+                        portraitId: pu.portraitId,
+                        equippedItemIds: params.equippedItemsByPlayer?.[pu.playerId] ?? [],
+                        activeResearchTrees: researchByPlayer[pu.playerId],
+                        activeResearchNodeLevels: researchLevelsByPlayer[pu.playerId],
+                        prepPrimaries,
+                        hungerDelta: params.playerHungerDeltaByPlayer?.[pu.playerId] ?? 0,
+                        hungerStartFraction:
+                            this.startingHungerFraction ?? params.playerHungerStartFractionByPlayer?.[pu.playerId],
+                        temporaryBuffs: params.playerTemporaryBuffsByPlayer?.[pu.playerId] ?? [],
+                        knowsReactions: playerKnowsReactions(engine, pu.playerId),
+                    },
+                    { x: spawnX, y: spawnY },
+                    'initialGameSpawn',
                 ),
-                maxHunger,
             );
-            unit.abilityModifiers = computeAbilityModifiersFromResearch(
-                researchByPlayer[pu.playerId],
-                getAbilityTagsForId,
-                expandAbilityIdsForResearchModifiers(unit.abilities),
-                researchLevelsByPlayer[pu.playerId],
-            );
-            initializeAbilityRuntimeForUnit(unit);
-            applyAbilityResearchModifiersToRuntime(unit, unit.abilityModifiers);
-            applyChargedRocksEquipmentToAbilityRuntime(unit);
-            applyStickSwordResearchToAbilityRuntime(unit, getResearchNodes);
-            equipStartingConjuredWeapons(unit);
-            attachAmmoIfNeeded(engine, unit);
-            attachResourcesFromEquipment(equippedIds, unit, engine.eventBus);
-            attachReflexIfKnown(unit, engine.eventBus, playerKnowsReactions(engine, pu.playerId));
-            applyResearchResourceEffects(unit, researchByPlayer[pu.playerId]);
-            applySenseGrantsFromResearch(unit, researchByPlayer[pu.playerId]);
-            for (const resource of unit.resources) {
-                resource.primeDisplayContext?.(unit, engine);
-            }
-            unit.attachResource(new Movement(), engine.eventBus);
-            engine.addUnit(unit, 'initialGameSpawn');
-            spawnCarriedLightsFromEquipment(engine, unit, equippedIds);
-            keywordOwners.push({ unit, keywords: getKeywordsFromResearch(researchByPlayer[pu.playerId]) });
-
-            // Spawn pets granted by research alongside this player unit.
-            const petAbilitiesById = getPetAbilitiesFromResearch(researchByPlayer[pu.playerId]);
-            const dogBiteAbilityId = `${formatGroupId(AbilityGroupId.Command)}01`;
-            for (const petId of getPetsFromResearch(researchByPlayer[pu.playerId])) {
-                const petDef = getPetDef(petId);
-                if (!petDef) continue;
-                const grantedAbilities = petAbilitiesById.get(petId) ?? [];
-                const abilityIds = [...petDef.abilityIds];
-                for (const id of grantedAbilities) {
-                    if (!abilityIds.includes(id)) abilityIds.push(id);
-                }
-                const petBaseHp = getDefaultHp(petDef.unitCharacterId);
-                const petMaxHp = applyPassiveBonusToBase(
-                    petBaseHp,
-                    passiveBonuses[PassiveStatKey.PetMaxHealth],
-                );
-                const biteDamageFlat = passiveBonuses[PassiveStatKey.Ability0701Damage]?.add ?? 0;
-                spawnPetForOwner(engine, unit, {
-                    petDefId: petId,
-                    at: { x: spawnX + 40, y: spawnY },
-                    abilityIds,
-                    maxHp: petMaxHp,
-                    abilityModifiers: biteDamageFlat > 0 ? { [dogBiteAbilityId]: { damageFlat: biteDamageFlat } } : undefined,
-                    spawnSource: 'initialGameSpawn',
-                });
-            }
         }
 
         applyCharacterKeywordsAtMissionStart(engine, keywordOwners);

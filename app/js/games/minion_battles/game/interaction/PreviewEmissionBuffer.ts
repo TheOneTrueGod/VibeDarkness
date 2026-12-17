@@ -12,7 +12,6 @@ export interface PreviewFingerprint {
     tick: number;
     fp: string;
     paused: boolean;
-    adminReason: string | undefined;
 }
 
 export class PreviewEmissionBuffer {
@@ -29,14 +28,14 @@ export class PreviewEmissionBuffer {
      * Record a fingerprint emission during preview.
      * Rejects writes for a different runId (defensive; should never happen if buffer is swapped correctly).
      */
-    recordFingerprint(tick: number, fp: string, paused: boolean, adminReason: string | undefined, runId: number): void {
+    recordFingerprint(tick: number, fp: string, paused: boolean, runId: number): void {
         if (runId !== this.runId) {
             throw new Error(
                 `PreviewEmissionBuffer.recordFingerprint: runId mismatch ` +
                 `(buffer=${this.runId}, emission=${runId}). Buffer/callback wiring error.`
             );
         }
-        this.fingerprints.push({ tick, fp, paused, adminReason });
+        this.fingerprints.push({ tick, fp, paused });
     }
 
     /**

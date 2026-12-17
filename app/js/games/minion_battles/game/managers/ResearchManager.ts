@@ -1,3 +1,11 @@
+function normalizeTrees(trees: Record<string, string[]> | null | undefined): Record<string, string[]> {
+    const normalizedTrees: Record<string, string[]> = {};
+    for (const [treeId, nodeIds] of Object.entries(trees ?? {})) {
+        normalizedTrees[treeId] = Array.isArray(nodeIds) ? [...nodeIds] : [];
+    }
+    return normalizedTrees;
+}
+
 /** Tracks each player's unlocked research nodes per tree. */
 export class ResearchManager {
     playerResearchTreesByPlayer: Record<string, Record<string, string[]>> = {};
@@ -5,12 +13,13 @@ export class ResearchManager {
     setPlayerResearchTreesByPlayer(map: Record<string, Record<string, string[]>>): void {
         this.playerResearchTreesByPlayer = {};
         for (const [playerId, trees] of Object.entries(map ?? {})) {
-            const normalizedTrees: Record<string, string[]> = {};
-            for (const [treeId, nodeIds] of Object.entries(trees ?? {})) {
-                normalizedTrees[treeId] = Array.isArray(nodeIds) ? [...nodeIds] : [];
-            }
-            this.playerResearchTreesByPlayer[playerId] = normalizedTrees;
+            this.playerResearchTreesByPlayer[playerId] = normalizeTrees(trees);
         }
+    }
+
+    /** Replaces one player's entry (same normalization as {@link setPlayerResearchTreesByPlayer}). */
+    setResearchForPlayer(playerId: string, trees: Record<string, string[]>): void {
+        this.playerResearchTreesByPlayer[playerId] = normalizeTrees(trees);
     }
 
     getPlayerResearchNodes(playerId: string, treeId: string): string[] {

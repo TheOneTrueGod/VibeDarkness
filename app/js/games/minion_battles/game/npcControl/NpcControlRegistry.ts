@@ -17,7 +17,41 @@ export class NpcControlRegistry {
     /** groupId -> playerId. Serialized by `engineSerialization.ts`. */
     assignments: Record<string, string> = {};
 
+    /**
+     * unitId -> owner before an admin take-over. Serialized by `engineSerialization.ts`
+     * (written only when non-empty).
+     */
+    controlOverrides: Record<string, { previousOwnerId: string }> = {};
+
     constructor(private readonly eventBus: EventBus) {}
+
+    /**
+     * Take a unit over for `playerId`, ignoring `controllable`. Records the previous owner only
+     * when no override exists yet, so repeated takes keep the original owner.
+     */
+    takeControl(unit: Unit, playerId: string): void {
+        if (this.controlOverrides[unit.id] === undefined) {
+            this.controlOverrides[unit.id] = { previousOwnerId: unit.ownerId };
+        }
+        this.assignControl(unit, playerId);
+    }
+
+    /** Undo `takeControl`. Returns false when the unit has no override. */
+    restoreControl(unit: Unit): boolean {
+        const override = this.controlOverrides[unit.id];
+        if (override === undefined) return false;
+        delete this.controlOverrides[unit.id];
+        if (override.previousOwnerId === 'ai') {
+            this.releaseControl(unit);
+        } else {
+            this.assignControl(unit, override.previousOwnerId);
+        }
+        return true;
+    }
+
+    getControlOverride(unitId: string): { previousOwnerId: string } | undefined {
+        return this.controlOverrides[unitId];
+    }
 
     /**
      * Register mission playerControl defs and group→player assignments.

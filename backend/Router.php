@@ -26,6 +26,7 @@ use App\Http\Handlers\Battle\AppendOrderHandler;
 use App\Http\Handlers\Battle\GetFingerprintsRangeHandler;
 use App\Http\Handlers\Battle\GetHeartbeatHandler;
 use App\Http\Handlers\Battle\GetInitialStateHandler;
+use App\Http\Handlers\Battle\AppendAdminCommandHandler;
 use App\Http\Handlers\Battle\AppendReactionClaimHandler;
 use App\Http\Handlers\Battle\MergeAppliedOrdersHandler;
 use App\Http\Handlers\Battle\PersistHostCyclesHandler;
@@ -132,6 +133,7 @@ class Router
             ['POST', '#^/api/lobbies/([A-Z0-9]+)/games/([A-Za-z0-9_-]+)/reset-to-initial-snapshot$#', ResetGameToInitialSnapshotHandler::class],
             ['POST', '#^/api/lobbies/([A-Z0-9]+)/games/([A-Za-z0-9_-]+)/orders/merge-applied$#', MergeAppliedOrdersHandler::class],
             ['POST', '#^/api/lobbies/([A-Z0-9]+)/games/([A-Za-z0-9_-]+)/orders/reaction-claim$#', AppendReactionClaimHandler::class],
+            ['POST', '#^/api/lobbies/([A-Z0-9]+)/games/([A-Za-z0-9_-]+)/orders/admin-command$#', AppendAdminCommandHandler::class],
             ['POST', '#^/api/lobbies/([A-Z0-9]+)/games/([A-Za-z0-9_-]+)/persist-cycles$#', PersistHostCyclesHandler::class],
             ['POST', '#^/api/lobbies/([A-Z0-9]+)/games/([A-Za-z0-9_-]+)/orders$#', AppendOrderHandler::class],
             ['GET', '#^/api/lobbies/([A-Z0-9]+)/games/([A-Za-z0-9_-]+)/orders$#', GetOrdersRangeHandler::class],

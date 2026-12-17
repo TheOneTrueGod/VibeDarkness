@@ -15,6 +15,12 @@ export {
     BATTLE_NET_DEFERRED_FORCE_FLUSH_POLLS,
 } from './BattleNet';
 export { PeerLinkTracker } from './PeerLinkTracker';
+export { AdminCommandController, type AdminCommandControllerDeps, type AdminCommandRecordOutcome } from './AdminCommandController';
+export {
+    ADMIN_COMMAND_RESEND_MS,
+    ADMIN_COMMAND_ISSUER_TIMEOUT_MS,
+    ADMIN_COMMAND_NONHOST_HOLD_MS,
+} from './constants';
 export { BATTLE_SYNC_NUDGE_KINDS, type BattleSyncNudgeKind } from './types';
 
 export type {
@@ -27,6 +33,9 @@ export type {
     ReactionClaimEntry,
     ReactionClaimMessage,
     ReactionClaimState,
+    AdminCommandEntry,
+    AdminCommandMessage,
+    AdminCommandStatus,
     LoadFromSnapshotOpts,
     LocalSyncAnomalyContext,
 	RemoteOrderWireRow,

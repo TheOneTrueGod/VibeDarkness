@@ -45,6 +45,8 @@ import type { ItsCommitPlane, ItsCommitPlaneCandidate } from './interaction/itsC
 import { LightingSystem } from './lighting/LightingSystem';
 import type { LightOcclusionCache } from './lighting/lightOcclusion';
 import { NpcControlRegistry } from './npcControl/NpcControlRegistry';
+import { applyAdminCommand } from './admin/applyAdminCommand';
+import { adminCommandOf, type AdminCommandPayload } from './admin/adminCommandTypes';
 import {
     FingerprintEvent,
     fingerprintInitial,
@@ -207,7 +209,7 @@ export class GameEngine implements EngineContext {
     onStateChanged: EngineStateCallback | null = null;
     /** @internal read by `OrderPauseController`. */
     onCheckpoint: ((gameTick: number, state: SerializedGameState, orders: OrderAtTick[]) => void) | null = null;
-    private onTickComplete: ((gameTick: number, fingerprintHex: string, paused: boolean, adminReason?: string) => void) | null = null;
+    private onTickComplete: ((gameTick: number, fingerprintHex: string, paused: boolean) => void) | null = null;
     /** @internal read by `OrderPauseController`. */
     onParallelBatchResolved: ((batchAtTick: number) => void | Promise<void>) | null = null;
     /**
@@ -245,7 +247,6 @@ export class GameEngine implements EngineContext {
      * `takeSnapshot` only then. Wiring only, never serialized. @internal read by `OrderPauseController`.
      */
     onItsCommitPlaneCandidate: ((candidate: ItsCommitPlaneCandidate) => void) | null = null;
-    private pendingAdminReason: string | null = null;
     /** @internal reset by `engineSerialization.ts` on restore. */
     appliedRoundStartRecovery = false;
     /** @internal reset by `engineSerialization.ts` on restore. */
@@ -298,6 +299,16 @@ export class GameEngine implements EngineContext {
     constructor() {
         // Also re-subscribed in registerCoreEventListeners, which clears the bus on prepare / fromJSON.
         this.eventBus.on('cast_ended_early', this.recordPreviewCastEndedEarly);
+        // Admin command rows due now (`OrderManager.queueOrder`) apply through the single admin entry point.
+        this.state.orderMgr.setAdminCommandApplier((payload) => this.applyAdminCommandPayload(payload));
+    }
+
+    /**
+     * Apply one admin command now (`game/admin/applyAdminCommand.ts`). The order queue calls it for a row due on the
+     * current tick; scheduled rows go through {@link tickApplyScheduledOrders}. Returns whether the handler ran.
+     */
+    applyAdminCommandPayload(payload: AdminCommandPayload): boolean {
+        return applyAdminCommand(this, payload);
     }
 
     /** Records the first `cast_ended_early` for the ITS preview cast (see `sequentialTargetingPreviewCast`). */
@@ -901,7 +912,7 @@ export class GameEngine implements EngineContext {
         this.onCheckpoint = cb;
     }
 
-    setOnTickComplete(cb: (gameTick: number, fingerprintHex: string, paused: boolean, adminReason?: string) => void): void {
+    setOnTickComplete(cb: (gameTick: number, fingerprintHex: string, paused: boolean) => void): void {
         this.onTickComplete = cb;
     }
 
@@ -915,40 +926,6 @@ export class GameEngine implements EngineContext {
 
     setOnParallelPlaneClosed(cb: ((planeId: string) => void) | null): void {
         this.onParallelPlaneClosed = cb;
-    }
-
-    // ========================================================================
-    // Admin commands — direct state mutations for debug/host use only.
-    // Each mixes ADMIN_STATE_CHANGE into the running fingerprint so non-host
-    // clients detect the divergence and resync with the saved snapshot.
-    // ========================================================================
-
-    adminHealUnit(unitId: string): void {
-        const unit = this.getUnit(unitId);
-        if (!unit) return;
-        unit.hp = unit.maxHp;
-        this.mixRuntimeFingerprint(FingerprintEvent.ADMIN_STATE_CHANGE, 1);
-        this.pendingAdminReason = 'admin_heal';
-    }
-
-    adminKillUnit(unitId: string): void {
-        const unit = this.getUnit(unitId);
-        if (!unit || !unit.active) return;
-        unit.hp = 0;
-        unit.active = false;
-        this.eventBus.emit('unit_died', { unitId: unit.id, killerUnitId: null });
-        this.mixRuntimeFingerprint(FingerprintEvent.ADMIN_STATE_CHANGE, 2);
-        this.pendingAdminReason = 'admin_kill';
-    }
-
-    adminMoveUnit(unitId: string, x: number, y: number): void {
-        const unit = this.getUnit(unitId);
-        if (!unit) return;
-        unit.x = x;
-        unit.y = y;
-        unit.clearMovement();
-        this.mixRuntimeFingerprint(FingerprintEvent.ADMIN_STATE_CHANGE, 3);
-        this.pendingAdminReason = 'admin_move';
     }
 
     /** True while {@link GameEngine.start} has started the rAF/tick loop and {@link GameEngine.stop} has not torn it down. */
@@ -1536,9 +1513,13 @@ export class GameEngine implements EngineContext {
         }
     }
 
-    /** Phase: apply scheduled orders (stable merge when multiple orders share this tick). */
+    /**
+     * Phase: apply scheduled orders (stable merge when multiple orders share this tick). Admin command rows due
+     * this tick apply first, sorted by `commandId`; the unit orders follow, sorted by `unitId`.
+     */
     private tickApplyScheduledOrders(): void {
         tickPerformanceTracker.measure([PERF_ENGINE_ORDERS], () => {
+            this.tickApplyDueAdminCommands();
             const toApply = this.pendingOrders.filter((o) => o.gameTick === this.gameTick);
             this.pendingOrders = this.pendingOrders.filter((o) => o.gameTick !== this.gameTick);
             toApply.sort((a, b) => {
@@ -1550,6 +1531,36 @@ export class GameEngine implements EngineContext {
                 this.state.orderMgr.applyOrderLogic(order);
             }
         });
+    }
+
+    /**
+     * Admin command rows due this tick (Design D2, `game/admin/applyAdminCommand.ts`): taken out of the queue and
+     * applied in `commandId` order, before the unit orders, so a unit order sees their effects (a killed unit's
+     * order no-ops; a taken-over unit's dropped orders never run). A unit order an admin effect queues for this
+     * tick applies on queue, as any same-tick order does, so it is set aside here and not applied a second time.
+     */
+    private tickApplyDueAdminCommands(): void {
+        const tick = this.gameTick;
+        if (!this.pendingOrders.some((o) => o.gameTick === tick && o.order.adminCommand !== undefined)) return;
+        const due: AdminCommandPayload[] = [];
+        const rest: OrderAtTick[] = [];
+        for (const entry of this.pendingOrders) {
+            const payload = entry.gameTick === tick ? adminCommandOf(entry.order) : null;
+            if (payload) due.push(payload);
+            else rest.push(entry);
+        }
+        this.pendingOrders = rest;
+        due.sort((a, b) => (a.commandId < b.commandId ? -1 : a.commandId > b.commandId ? 1 : 0));
+        const dueUnitOrders = new Set(rest.filter((o) => o.gameTick === tick));
+        for (const payload of due) {
+            applyAdminCommand(this, payload);
+        }
+        // Orders queued at this tick while the commands ran were applied on queue: keep them out of the unit pass.
+        const queuedDuringAdmin = this.pendingOrders.filter((o) => o.gameTick === tick && !dueUnitOrders.has(o));
+        if (queuedDuringAdmin.length > 0) {
+            const skip = new Set(queuedDuringAdmin);
+            this.pendingOrders = this.pendingOrders.filter((o) => !skip.has(o));
+        }
     }
 
     /** Phase: world-time decay of special-tile and standalone light sources. */
@@ -1712,8 +1723,7 @@ export class GameEngine implements EngineContext {
             this.deferredOrderPause != null ||
             this.storyPauseActive;
         this.state.runtimeFingerprintRing.push(this.gameTick, this.runtimeFingerprint, paused);
-        this.onTickComplete?.(this.gameTick, this.getRuntimeFingerprintHex(), paused, this.pendingAdminReason ?? undefined);
-        this.pendingAdminReason = null;
+        this.onTickComplete?.(this.gameTick, this.getRuntimeFingerprintHex(), paused);
         if (this.recordTickStateHistory) {
             // Always retain the same payload the console toggle would print; dump via «Log local state».
             const tickRecord = {

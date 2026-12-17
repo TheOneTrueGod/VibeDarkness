@@ -34,6 +34,8 @@ import type { ItsCommitPlane } from './interaction/itsCommitPlane';
 import { mintCanonicalToken, type CanonicalToken } from './battlenet/canonicalToken';
 import type { CommittedOrderPersist, ReactionClaimVerdict } from './battlenet/types';
 import { evaluateReactionClaimRequest } from './reactions/claimRule';
+import { validateAdminCommand } from './admin/applyAdminCommand';
+import { ADMIN_ORDER_UNIT_PREFIX, type AdminCommandPayload, type AdminCommandVerdict } from './admin/adminCommandTypes';
 import { bindEngineCallbacks } from './sessionEngineBinding';
 import {
     applyHeldRemoteOrdersFor,
@@ -637,6 +639,34 @@ export class BattleSession implements BattleSessionHandle {
         this.engine?.tryResumeParallel();
     }
 
+    /** Admin commands: judge a payload against the live engine (state-only; re-checked on every client at apply). */
+    evaluateAdminCommand(payload: AdminCommandPayload): AdminCommandVerdict {
+        const eng = this.engine;
+        if (!eng) return { ok: false, reason: 'no_engine' };
+        return validateAdminCommand(eng, payload);
+    }
+
+    /**
+     * True when the admin command's row is queued or applied on this engine, or held by an ITS preview (a held
+     * row forces a rollback/plane commit, which replays it at its tick, so it counts as landed).
+     */
+    hasAdminCommand(commandId: string): boolean {
+        if (this.engine?.state.orderMgr.hasAdminCommand(commandId)) return true;
+        return this.interactiveTargeting.isActive
+            && this.interactiveTargeting.heldRemoteOrders.has(ADMIN_ORDER_UNIT_PREFIX + commandId);
+    }
+
+    /**
+     * The pause plane open on the canonical timeline: the engine's plane, or while an ITS preview runs ahead the
+     * plane the preview started from (its mark). Null when no plane is open.
+     */
+    getCanonicalOpenPlane(): WaitingForOrders | null {
+        if (this.interactiveTargeting.isActive) {
+            return this.interactiveTargeting.mark?.waitingForOrders ?? null;
+        }
+        return this.engine?.waitingForOrders ?? null;
+    }
+
     /** Hold or release this client's simulation (local only; see `GameState.localSimulationHold`). */
     setLocalSimulationHold(held: boolean): void {
         const eng = this.engine;
@@ -753,7 +783,12 @@ export class BattleSession implements BattleSessionHandle {
 
     /** Apply orders delivered from the server for non-host (or late host) clients. */
     applyRemoteOrders(orders: RemoteOrderWireRow[]): ApplyRemoteOrdersResult {
-        return applyRemoteOrdersFor(this, orders);
+        const result = applyRemoteOrdersFor(this, orders);
+        // Every caller (poll, submit, catch-up): a skipped past-tick admin row means this client played ahead.
+        if (result.skippedPastAdminCommandIds?.length) {
+            this.netAdapter?.handleSkippedPastAdminCommands?.(result.skippedPastAdminCommandIds);
+        }
+        return result;
     }
 
     /**

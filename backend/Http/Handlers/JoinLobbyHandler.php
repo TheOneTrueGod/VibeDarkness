@@ -29,7 +29,15 @@ class JoinLobbyHandler
         $data = \getJsonBody();
         $requestedBypass = ($data['adminBypassQuestParty'] ?? false) === true;
         $adminBypass = $requestedBypass && $account->getRole() === PlayerAccount::ROLE_ADMIN;
-        $result = $manager->joinLobby($lobbyId, $playerId, $account->getName(), $adminBypass);
+        $isAdmin = $account->getRole() === PlayerAccount::ROLE_ADMIN;
+        $adminJoinInProgress = (($data['adminJoinInProgress'] ?? false) === true) && $isAdmin;
+        $result = $manager->joinLobby(
+            $lobbyId,
+            $playerId,
+            $account->getName(),
+            $adminBypass,
+            $adminJoinInProgress
+        );
 
         if ($result === null) {
             http_response_code(404);

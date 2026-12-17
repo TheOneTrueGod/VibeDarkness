@@ -17,6 +17,8 @@ interface LobbyDetailProps {
     lobbyClient: LobbyClient;
     /** Open the full-screen replay of this lobby's battle. */
     onWatchReplay: () => void;
+    /** Admin-only: join this lobby's battle in progress. Hidden when absent. */
+    onJoinBattle?: (lobbyId: string) => void | Promise<void>;
 }
 
 const TABS: { id: DetailTab; label: string }[] = [
@@ -26,7 +28,7 @@ const TABS: { id: DetailTab; label: string }[] = [
     { id: 'performance', label: 'Performance' },
 ];
 
-export default function LobbyDetail({ lobbyId, lobbyClient, onWatchReplay }: LobbyDetailProps) {
+export default function LobbyDetail({ lobbyId, lobbyClient, onWatchReplay, onJoinBattle }: LobbyDetailProps) {
     const [searchParams, setSearchParams] = useSearchParams();
     const [clearingLog, setClearingLog] = useState(false);
     const [logCleared, setLogCleared] = useState(false);
@@ -75,6 +77,15 @@ export default function LobbyDetail({ lobbyId, lobbyClient, onWatchReplay }: Lob
                             onClick={() => void handleClearLog()}
                         >
                             {logCleared ? 'Log Cleared' : clearingLog ? 'Clearing…' : 'Clear Lobby Log'}
+                        </button>
+                    )}
+                    {isAdmin && onJoinBattle && (
+                        <button
+                            type="button"
+                            className="px-3 py-1.5 text-xs rounded border border-blue-700 bg-blue-900/40 text-blue-300 hover:bg-blue-900/60 transition-colors"
+                            onClick={() => void onJoinBattle(lobbyId)}
+                        >
+                            Join Battle
                         </button>
                     )}
                     <button

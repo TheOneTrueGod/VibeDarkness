@@ -19,6 +19,7 @@ export class BattleEventBus {
         'host-persist-queue': new Set(),
         'waiting-for-host-poll-streak': new Set(),
         'reaction-claims-changed': new Set(),
+        'admin-commands-changed': new Set(),
     };
 
     on<K extends keyof BattleNetEventMap>(event: K, cb: BattleNetListener<K>): BattleNetUnsub {

@@ -25,6 +25,7 @@ import {
     LANTERNITE_RESPAWN_DELAY_SEC,
 } from '../../../game/lanternite/lanternitePulse';
 import { lanterniteStateOf } from '../../../game/units/components/lanterniteComponent';
+import { applyAdminCommand } from '../../../game/admin/applyAdminCommand';
 
 const P = TINY_BATTLE_PLAYER_ID;
 const CELL = 40;
@@ -103,7 +104,11 @@ export const lanterniteDeathBehaviorsScenario: ScenarioDefinition = {
         );
 
         // Kill the lanternite — fires onDeathBehaviors: removes torch, queues respawn.
-        engine.adminKillUnit(lanternite.id);
+        applyAdminCommand(engine, {
+            commandId: 'test_kill_1',
+            issuerPlayerId: 'admin',
+            command: { kind: 'killUnit', unitId: lanternite.id },
+        });
 
         return engine;
     },
@@ -191,7 +196,11 @@ export const lanterniteNestOwnedNoRespawnScenario: ScenarioDefinition = {
             }),
         );
 
-        engine.adminKillUnit(lanternite.id);
+        applyAdminCommand(engine, {
+            commandId: 'test_kill_2',
+            issuerPlayerId: 'admin',
+            command: { kind: 'killUnit', unitId: lanternite.id },
+        });
 
         return engine;
     },

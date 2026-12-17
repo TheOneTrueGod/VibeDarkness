@@ -611,6 +611,92 @@ final class BattleStorage
         return sha1('reaction_claim|' . $planeId . '|' . $unitId);
     }
 
+    /**
+     * True for the order body of a recorded admin command (`abilityId: 'admin_command'` + `adminCommand.commandId`).
+     * Mirrors `isAdminCommandOrder` in `game/admin/adminCommandTypes.ts`.
+     */
+    public static function isAdminCommandOrder(mixed $order): bool
+    {
+        return is_array($order)
+            && ($order['abilityId'] ?? null) === 'admin_command'
+            && isset($order['adminCommand'])
+            && is_array($order['adminCommand'])
+            && isset($order['adminCommand']['commandId'])
+            && is_string($order['adminCommand']['commandId']);
+    }
+
+    /** Deterministic row id of an admin command: a repeat of the same commandId is one row. */
+    public static function adminCommandIdHash(string $commandId): string
+    {
+        return sha1('admin_command|' . $commandId);
+    }
+
+    /**
+     * Finds a row (pending or applied) by its idHash.
+     *
+     * @return array{atTick:int,rec:array<string,mixed>}|null
+     */
+    public function findOrderRowByIdHash(string $lobbyId, string $gameId, string $idHash): ?array
+    {
+        $dir = $this->getGameDir($lobbyId, $gameId);
+        foreach (['/pending_orders.jsonl' => 'pending', '/applied_orders.jsonl' => 'applied'] as $suffix => $tag) {
+            foreach ($this->readOrdersJsonlRange($dir . $suffix, null, null, $tag, 0) as $item) {
+                $rec = $item['rec'];
+                if (isset($rec['idHash']) && $rec['idHash'] === $idHash) {
+                    return ['atTick' => (int) ($rec['atTick'] ?? 0), 'rec' => $rec];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * True when a recorded admin row with `snapshotTick < atTick <= requestedAtTick` and `issuerPlayerId === $playerId`
+     * hands `$playerId` control of `$unitId`: `takeControl` of that unit, `joinCharacter`, or `spawnUnitDef` with
+     * `control: 'issuer'` (the server cannot know engine-allocated unit ids). The latest snapshot's owner map can
+     * predate such a row, so the owner check consults this before rejecting.
+     */
+    public function adminCommandGrantsUnitControl(
+        string $lobbyId,
+        string $gameId,
+        string $playerId,
+        string $unitId,
+        int $snapshotTick,
+        int $requestedAtTick,
+    ): bool {
+        foreach ($this->getOrdersRange($lobbyId, $gameId, $snapshotTick + 1, $requestedAtTick) as $rec) {
+            $order = $rec['order'] ?? null;
+            if (!self::isAdminCommandOrder($order)) {
+                continue;
+            }
+            $payload = $order['adminCommand'];
+            if (($payload['issuerPlayerId'] ?? null) !== $playerId) {
+                continue;
+            }
+            $tick = (int) ($rec['atTick'] ?? 0);
+            if ($tick <= $snapshotTick || $tick > $requestedAtTick) {
+                continue;
+            }
+            $command = $payload['command'] ?? null;
+            if (!is_array($command)) {
+                continue;
+            }
+            $kind = $command['kind'] ?? null;
+            if ($kind === 'takeControl' && ($command['unitId'] ?? null) === $unitId) {
+                return true;
+            }
+            if ($kind === 'joinCharacter') {
+                return true;
+            }
+            if ($kind === 'spawnUnitDef' && ($command['control'] ?? null) === 'issuer') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Rows without the flag predate drafts and count as finalized (same default as {@see appendOrder}). */
     private static function isFinalizedOrderRecord(array $rec): bool
     {
@@ -1324,13 +1410,7 @@ final class BattleStorage
                     }
                     continue;
                 }
-                $adminReason = isset($rec['adminReason']) && is_string($rec['adminReason']) && $rec['adminReason'] !== ''
-                    ? $rec['adminReason']
-                    : null;
                 $rowData = ['tick' => $tick, 'fp' => $fp, 'paused' => $paused];
-                if ($adminReason !== null) {
-                    $rowData['adminReason'] = $adminReason;
-                }
                 $encoded = json_encode($rowData, JSON_UNESCAPED_SLASHES);
                 if ($encoded === false) {
                     continue;
@@ -1361,7 +1441,7 @@ final class BattleStorage
      * unbounded.
      *
      * Canonicalization rule: if multiple lines share the same tick,
-     * the first line in file order wins the `fp` (and `adminReason`). A later line
+     * the first line in file order wins the `fp`. A later line
      * with the same `fp` and `paused: true` upgrades a canonical `paused: false`
      * (pause correction); a different `fp` never replaces the hash and a later
      * `paused: false` never downgrades `paused: true`. Output is sorted by tick
@@ -1416,9 +1496,6 @@ final class BattleStorage
                         'fp' => $fp,
                         'paused' => $this->fingerprintRecordPaused($rec),
                     ];
-                    if (isset($rec['adminReason']) && is_string($rec['adminReason']) && $rec['adminReason'] !== '') {
-                        $row['adminReason'] = $rec['adminReason'];
-                    }
                     $bestByTick[$tick] = $row;
                 } elseif (
                     !$bestByTick[$tick]['paused']
@@ -1439,11 +1516,7 @@ final class BattleStorage
         ksort($bestByTick, SORT_NUMERIC);
         return array_values(array_map(
             static function (array $rec): array {
-                $out = ['tick' => $rec['tick'], 'fp' => $rec['fp'], 'paused' => $rec['paused']];
-                if (isset($rec['adminReason'])) {
-                    $out['adminReason'] = $rec['adminReason'];
-                }
-                return $out;
+                return ['tick' => $rec['tick'], 'fp' => $rec['fp'], 'paused' => $rec['paused']];
             },
             $bestByTick
         ));
@@ -1507,9 +1580,6 @@ final class BattleStorage
                         'fp' => $fp,
                         'paused' => $this->fingerprintRecordPaused($rec),
                     ];
-                    if (isset($rec['adminReason']) && is_string($rec['adminReason']) && $rec['adminReason'] !== '') {
-                        $row['adminReason'] = $rec['adminReason'];
-                    }
                     $latest = $row;
                 }
             }
@@ -1542,9 +1612,6 @@ final class BattleStorage
         $latestFingerprint = $this->getLatestFingerprint($lobbyId, $gameId);
         $fpTick = isset($latestFingerprint['tick']) ? (int) $latestFingerprint['tick'] : null;
         $fp = isset($latestFingerprint['fp']) && is_string($latestFingerprint['fp']) ? $latestFingerprint['fp'] : null;
-        $adminReason = isset($latestFingerprint['adminReason']) && is_string($latestFingerprint['adminReason'])
-            ? $latestFingerprint['adminReason']
-            : null;
 
         $latestSnapshot = $this->getSnapshotAtOrBefore($lobbyId, $gameId, null);
         $orderBatchAtTick = null;
@@ -1574,15 +1641,11 @@ final class BattleStorage
             }
         }
 
-        $result = [
+        return [
             'lastCompleted' => $hostTick >= 0 ? $hostTick : null,
             'fingerprint' => $fp,
             'orderBatchAtTick' => $orderBatchAtTick,
         ];
-        if ($adminReason !== null) {
-            $result['adminReason'] = $adminReason;
-        }
-        return $result;
     }
 
     // ------------------------------------------------------------------

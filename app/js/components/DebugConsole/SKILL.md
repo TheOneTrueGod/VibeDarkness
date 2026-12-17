@@ -44,6 +44,13 @@ Lazy loading rules by tab:
 - Units tab (battle only):
   - reads the unit list from `gameState`
   - lazily loads portrait rendering helpers when the tab is opened
+  - Heal, Kill, Move, Take over and Release issue admin commands (see below); they are disabled when the bridge says commands cannot be issued
+- Admin tab (admins in battle only, same gating as Battle Actions): `AdminJoinBattlePanel` with character join, summon, take over, release of controlled units, and the admin command status list. Spawn points and move targets are picked by clicking the map, take-over targets by clicking a unit.
+- World Modifiers tab: the toggle and "add test modifier" also issue admin commands.
+
+## Admin commands and the debug bridge
+
+Battle-mutating debug actions never touch the engine. `BattleDebugBridge` (in `DebugConsoleContext.tsx`, built by `buildAdminDebugActions` in `ui/pages/battlePhase/adminDebugActions.ts`) exposes `issueAdminCommand`, `getAdminCommands` / `subscribeAdminCommands`, `canIssueAdminCommands`, and `beginAdminTargetPick` / `cancelAdminTargetPick` / `getAdminTargetPickLabel` for map and unit picks. The old per-action members (`adminHealUnit`, `adminKillUnit`, `adminMoveUnit`, `setWorldModifierDisabled`, `addTestWorldModifier`) are gone. The context also offers `requestDebugTab(tabId)` so other UI (BattlePhase's "Admin: join battle" button) can open a tab. How commands sync and how to add a kind: `app/js/games/minion_battles/game/admin/AGENTS.md`.
 
 ## Units tab integration details
 

@@ -101,6 +101,18 @@ Host **`saveBattleSnapshot`** → **`SaveSnapshotHandler`**: persists snapshot w
 
 In-place sequential targeting commits can leave any client (host or not) legitimately ahead. Non-host in-place commits ride the optimistic-client-playahead rules: POST via `submitOrder(..., { skipLocalApply: true })` (no local re-apply), and defer under the standard ahead-of-host gates. See `docs/interactive-sequential-targeting.md` and `docs/game-sync-plan.md`.
 
+## Admin commands
+
+Admin debug actions (heal, kill, move, take over / release, summon, join a character, world modifier toggle / add) are **order rows**, not engine mutations, so every client, refresh, late joiner and replay applies them on the same tick. Engine side and how to add a kind: `app/js/games/minion_battles/game/admin/AGENTS.md`. The model is the co-op Reaction claim (`game/reactions/claimOrder.ts`, `ReactionClaimController`).
+
+- **Wire:** a `BattleOrder` with `adminCommand` set, `unitId` `admin:<commandId>`. Recorded only by the host via `POST …/orders/admin-command` (`AppendAdminCommandHandler`, issuer must be `ROLE_ADMIN`, idempotent by `commandId`, returns the existing `atTick` with `alreadyRecorded`). `POST …/orders` and `PersistHostCyclesHandler` refuse admin rows. Normal `merge-applied` then moves the row to `applied_orders`.
+- **Mesh:** transient `admin_command` event (`useAdminCommandMessages`): `admin-command-request` (issuer to all, resent every second while pending) and `admin-command-result` (host to all). Messages are hints; the row in the order stream is the truth.
+- **Controller:** `AdminCommandController` (owned by `BattleNet`) implements issuer, host and non-host roles. The host holds a plane synchronously on a request, validates, records at the open canonical plane (or the next one, via `handleParallelPlaneOpened`), applies locally and broadcasts the result. Non-hosts hold while a request is unanswered (bounded wait) or while an accepted plane's row has not arrived. `sessionEngineBinding` wires `parallelResumeHold` for **all roles** (claim hold OR admin hold). Commands land only at pause planes; with none open they wait.
+- **Played ahead:** a non-host past the plane without the row (accepted result for a passed tick, or `skippedPastAdminCommandIds` from `applyRemoteOrders`) calls `requestResync('admin-command-played-ahead')`; recovery loads snapshot plus orders, which include the row.
+- **Owner-check fallback:** `AppendOrderAccept` resolves unit owners from the latest snapshot, which can predate the admin row (take-over, join, issuer-controlled summon). `BattleStorage::adminCommandGrantsUnitControl` accepts the order when a qualifying admin row sits between the snapshot tick and the order tick.
+- **Lobby join:** `joinLobby` accepts `adminJoinInProgress: true` for `ROLE_ADMIN` accounts (skips the capacity and quest-party checks). The joined admin has no character selection; lobby payloads that feed the tick-0 init stay frozen.
+- **Removed:** `adminReason` / `hostFingerprintAdminReason` (admin edits used to force a resync); do not reintroduce them.
+
 ## Common pitfalls
 
 - **`merge-applied`** must succeed before authoritative playback lines exist for non-hosts merging **applied** replay; failures trigger host resync.

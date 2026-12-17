@@ -7,6 +7,7 @@ import type {
     BattleDebugSnapshot,
     BattleDebugSnapshotOptions,
 } from '../../../../../contexts/DebugConsoleContext';
+import { buildAdminDebugActions } from './adminDebugActions';
 
 declare global {
     interface Window {
@@ -22,23 +23,17 @@ interface UseBattleDebugBridgeParams {
     sessionRef: RefObject<BattleSession | null>;
     netRef: RefObject<BattleNet | null>;
     setBattleBridge: (bridge: BattleDebugBridge | null) => void;
-    adminMovePendingUnitId: string | null;
-    setAdminMovePendingUnitId: (unitId: string | null) => void;
 }
 
-/** Debug bridge registration + cheap admin-move pending sync (no eager toJSON). */
+/** Debug bridge registration (no eager toJSON). Admin actions are admin commands, see adminDebugActions. */
 export function useBattleDebugBridge({
     sessionRef,
     netRef,
     setBattleBridge,
-    adminMovePendingUnitId,
-    setAdminMovePendingUnitId,
 }: UseBattleDebugBridgeParams) {
     const snapshotRef = useRef<BattleDebugSnapshot>({ gameTick: null, gameState: null, synchash: null });
     /** Tick for which `snapshotRef.current.gameState` was last serialized. */
     const gameStateTickRef = useRef<number | null>(null);
-    const adminMovePendingRef = useRef<string | null>(null);
-    adminMovePendingRef.current = adminMovePendingUnitId;
 
     useEffect(() => {
         const refreshMeta = (): BattleDebugSnapshot => {
@@ -79,27 +74,10 @@ export function useBattleDebugBridge({
                 camera.snapTo(unit.x, unit.y, unit.radius);
                 window.__minionBattlesDebugAutoFollowPausedUntil = Date.now() + 2500;
             },
-            adminHealUnit: (unitId) => {
-                const engine = sessionRef.current?.getEngine();
-                const net = netRef.current;
-                if (!engine || !net) return;
-                engine.adminHealUnit(unitId);
-                void net.debugLogLocalStateAndSubmitSnapshot();
-            },
-            adminKillUnit: (unitId) => {
-                const engine = sessionRef.current?.getEngine();
-                const net = netRef.current;
-                if (!engine || !net) return;
-                engine.adminKillUnit(unitId);
-                void net.debugLogLocalStateAndSubmitSnapshot();
-            },
-            adminMoveUnit: (unitId, worldX, worldY) => {
-                const engine = sessionRef.current?.getEngine();
-                const net = netRef.current;
-                if (!engine || !net) return;
-                engine.adminMoveUnit(unitId, worldX, worldY);
-                void net.debugLogLocalStateAndSubmitSnapshot();
-            },
+            ...buildAdminDebugActions({
+                getNet: () => netRef.current,
+                getInteraction: () => sessionRef.current?.getInteractionManager() ?? null,
+            }),
             logLocalStateToLobby: async () => {
                 const net = netRef.current;
                 if (!net) {
@@ -145,47 +123,21 @@ export function useBattleDebugBridge({
                 const engine = sessionRef.current?.getEngine();
                 return engine ? engine.getWorldModifiersDebugSnapshot() : [];
             },
-            setWorldModifierDisabled: (modifierId, disabled) => {
-                const engine = sessionRef.current?.getEngine();
-                const net = netRef.current;
-                if (!engine || !net) return;
-                engine.state.worldModifierManager.setDisabled(modifierId, disabled);
-                void net.debugLogLocalStateAndSubmitSnapshot();
-            },
-            addTestWorldModifier: () => {
-                const engine = sessionRef.current?.getEngine();
-                const net = netRef.current;
-                if (!engine || !net) return;
-                void import('../../../worldModifiers/presets').then(({ rainyStormModifier }) => {
-                    engine.state.worldModifierManager.addModifier(rainyStormModifier());
-                    void net.debugLogLocalStateAndSubmitSnapshot();
-                });
-            },
         };
         setBattleBridge(bridge);
         return () => {
             sessionRef.current?.getRenderer()?.setDebugUnitOutline(null);
+            sessionRef.current?.getInteractionManager()?.clearAdminTargetPick();
             setBattleBridge(null);
         };
     }, [sessionRef, netRef, setBattleBridge]);
 
-    // Cheap poll: clear React admin-move pending when the interaction manager finishes.
-    // Full engine toJSON / synchash hashing is on-demand via getSnapshot({ includeGameState }).
+    // Reset cached snapshot state on unmount. Full engine toJSON / synchash hashing is on-demand
+    // via getSnapshot({ includeGameState }).
     useEffect(() => {
-        const id = window.setInterval(() => {
-            const mgr = sessionRef.current?.getInteractionManager();
-            if (adminMovePendingRef.current !== null && (mgr?.adminMovePendingUnitId ?? null) === null) {
-                setAdminMovePendingUnitId(null);
-            }
-        }, 100);
         return () => {
-            window.clearInterval(id);
             snapshotRef.current = { gameTick: null, gameState: null, synchash: null };
             gameStateTickRef.current = null;
         };
-    }, [sessionRef, setAdminMovePendingUnitId]);
-
-    useEffect(() => {
-        sessionRef.current?.getInteractionManager()?.setAdminMovePendingUnitId(adminMovePendingUnitId);
-    }, [sessionRef, adminMovePendingUnitId]);
+    }, []);
 }

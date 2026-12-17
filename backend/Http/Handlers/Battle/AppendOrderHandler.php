@@ -95,6 +95,11 @@ class AppendOrderHandler
             http_response_code(400);
             return ['success' => false, 'error' => 'reaction claims are recorded via /orders/reaction-claim'];
         }
+        if (BattleStorage::isAdminCommandOrder($order) || ($order['abilityId'] ?? null) === 'admin_command') {
+            // Admin commands only enter the stream through the host-only admin-command endpoint.
+            http_response_code(400);
+            return ['success' => false, 'error' => 'admin commands are recorded via /orders/admin-command'];
+        }
         $abilityId = isset($order['abilityId']) && is_string($order['abilityId']) ? $order['abilityId'] : null;
         $clientIdHash =
             isset($data['idHash']) && is_string($data['idHash']) && $data['idHash'] !== '' ? $data['idHash'] : null;

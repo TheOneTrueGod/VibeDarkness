@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { useDebugConsole, type WorldModifierDebugEntry } from '../../../contexts/DebugConsoleContext';
+import {
+    useDebugConsole,
+    type BattleDebugBridge,
+    type WorldModifierDebugEntry,
+} from '../../../contexts/DebugConsoleContext';
 import { useCurrentUser } from '../../../user/useCurrentUser';
 
 interface DebugWorldModifiersTabProps {
@@ -7,9 +11,30 @@ interface DebugWorldModifiersTabProps {
     inBattle: boolean;
 }
 
+/** Re-evaluates `canIssueAdminCommands` whenever admin commands change (also covers host-link changes). */
+function useAdminCanIssue(bridge: BattleDebugBridge | null): boolean {
+    const [canIssue, setCanIssue] = useState(false);
+    useEffect(() => {
+        if (!bridge) {
+            setCanIssue(false);
+            return;
+        }
+        const update = () => setCanIssue(bridge.canIssueAdminCommands());
+        update();
+        const unsub = bridge.subscribeAdminCommands(update);
+        const id = window.setInterval(update, 1000);
+        return () => {
+            unsub();
+            window.clearInterval(id);
+        };
+    }, [bridge]);
+    return canIssue;
+}
+
 export default function DebugWorldModifiersTab({ isActive, inBattle }: DebugWorldModifiersTabProps) {
     const { isAdmin } = useCurrentUser();
     const { battleBridge } = useDebugConsole();
+    const canIssue = useAdminCanIssue(battleBridge);
     const [entries, setEntries] = useState<WorldModifierDebugEntry[]>([]);
 
     useEffect(() => {
@@ -28,11 +53,12 @@ export default function DebugWorldModifiersTab({ isActive, inBattle }: DebugWorl
                 <button
                     type="button"
                     className="px-3 py-1.5 text-xs bg-warning text-secondary font-medium rounded hover:bg-warning/80 transition-colors"
-                    onClick={() => battleBridge?.addTestWorldModifier()}
+                    disabled={!canIssue}
+                    onClick={() => battleBridge?.issueAdminCommand({ kind: 'addWorldModifier', presetId: 'rainyStorm' })}
                 >
                     Add test modifier (rainy_storm)
                 </button>
-                <span className="text-[11px] text-muted">No-op if rainy_storm already installed.</span>
+                <span className="text-[11px] text-muted">Waits for the next pause plane; no-op if rainy_storm already installed.</span>
             </div>
 
             {entries.length === 0 ? (
@@ -86,8 +112,13 @@ export default function DebugWorldModifiersTab({ isActive, inBattle }: DebugWorl
                                     <button
                                         type="button"
                                         className="px-2 py-0.5 text-[10px] rounded border border-border-custom bg-surface-light text-white hover:bg-border-custom transition-colors"
+                                        disabled={!canIssue}
                                         onClick={() =>
-                                            battleBridge?.setWorldModifierDisabled(e.id, !e.disabled)
+                                            battleBridge?.issueAdminCommand({
+                                                kind: 'setWorldModifierDisabled',
+                                                modifierId: e.id,
+                                                disabled: !e.disabled,
+                                            })
                                         }
                                     >
                                         {e.disabled ? 'Enable' : 'Disable'}

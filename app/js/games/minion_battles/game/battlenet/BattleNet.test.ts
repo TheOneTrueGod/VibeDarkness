@@ -2938,7 +2938,7 @@ describe('BattleNet', () => {
             playerId: 'host',
         });
         const token = { engineEpoch: 0, __brand: 'CanonicalToken' as const };
-        net.queueFingerprint(3, 'deadbeefdeadbeef', true, undefined, token);
+        net.queueFingerprint(3, 'deadbeefdeadbeef', true, token);
         await net.pollOnce();
         expect(appendBattleFingerprints).toHaveBeenCalledWith('l1', 'g1', {
             playerId: 'host',
@@ -4446,7 +4446,7 @@ describe('BattleNet fingerprint queue epoch (playtest 0003, lobby DA8A43)', () =
             gameId: 'g1',
             playerId: 'p1',
         });
-        net.queueFingerprint(10, 'ffffffffffffffff', false, undefined, mintCanonicalToken(3));
+        net.queueFingerprint(10, 'ffffffffffffffff', false, mintCanonicalToken(3));
         expect(net.fingerprintBatcher.getPendingCount()).toBe(1);
     });
 });

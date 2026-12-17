@@ -3,7 +3,8 @@ import type { BattleSession } from '../BattleSession';
 import type { Camera } from '../Camera';
 import type { GameRenderer } from '../GameRenderer';
 import type { AbilityStatic } from '../../abilities/Ability';
-import type { BattleOrder, ResolvedTarget, SerializedGameState, WaitingForOrders } from '../types';
+import type { AdminTargetPickRequest } from './tools/AdminTargetPickTool';
+import type { BattleOrder,ResolvedTarget, SerializedGameState, WaitingForOrders } from '../types';
 
 export interface PlayerInteractionSession {
     submitPlayerOrder(order: BattleOrder, opts: { canSubmitOrders: boolean }): Promise<void>;
@@ -79,7 +80,6 @@ export type PlayerInteractionUIState = {
 export interface IPlayerInteractionManager {
     readonly canUseOrderUi: boolean;
     readonly waitingForOrders: WaitingForOrders | null;
-    readonly adminMovePendingUnitId: string | null;
     submitOrder(
         abilityId: string,
         targets: ResolvedTarget[],
@@ -97,8 +97,10 @@ export interface IPlayerInteractionManager {
         moveTargetUnitId: string | undefined,
         moveTargetPixel: { x: number; y: number } | undefined,
     ): void;
-    setAdminMovePendingUnitId(id: string | null): void;
-    clearAdminMovePending(): void;
+    /** Active admin click-to-pick request, or null. */
+    readonly adminTargetPick: AdminTargetPickRequest | null;
+    setAdminTargetPick(req: AdminTargetPickRequest | null): void;
+    clearAdminTargetPick(): void;
 }
 
 export interface InteractionTool {

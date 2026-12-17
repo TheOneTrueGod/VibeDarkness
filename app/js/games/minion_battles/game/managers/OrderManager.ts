@@ -25,6 +25,29 @@ import { preemptUnitAbilities } from '../units/unitAbilityLifecycle';
 import { canUseAbilityNow } from '../../abilities/abilityUses';
 import { ResourceId } from '../../resources/resourceIds';
 import { applyReactionClaim } from '../reactions/claimRule';
+import {
+    ADMIN_ORDER_UNIT_PREFIX,
+    adminCommandOf,
+    buildAdminCommandOrder,
+    type AdminCommandPayload,
+} from '../admin/adminCommandTypes';
+
+/** Applies one admin command payload to the engine (`game/admin/applyAdminCommand.ts`). Wired by `GameEngine`. */
+export type AdminCommandApplier = (payload: AdminCommandPayload) => void;
+
+/** How many applied admin command ids an engine remembers (runtime only; only recent commands matter). */
+const APPLIED_ADMIN_COMMAND_IDS_LIMIT = 256;
+
+/** Pending-order comparator: tick, then unitId, then abilityId (stable merge of same-tick orders). */
+function comparePendingOrders(a: OrderAtTick, b: OrderAtTick): number {
+    if (a.gameTick !== b.gameTick) return a.gameTick - b.gameTick;
+    const ua = a.order.unitId;
+    const ub = b.order.unitId;
+    if (ua !== ub) return ua < ub ? -1 : ua > ub ? 1 : 0;
+    const aa = a.order.abilityId;
+    const ab = b.order.abilityId;
+    return aa < ab ? -1 : aa > ab ? 1 : 0;
+}
 
 function specialActionKey(special: BattleOrderSpecialAction | undefined): string {
     if (!special) return '';
@@ -61,16 +84,72 @@ export class OrderManager {
         }
     }
 
+    /**
+     * Ids of admin commands this engine applied (`game/admin/applyAdminCommand.ts`). Runtime only and bounded,
+     * like {@link appliedReactionClaimKeys}: a checkpoint already holds the effects of the commands before it.
+     * Lets the network layer tell "the row landed" from "still waiting" ({@link hasAdminCommand}).
+     */
+    private readonly appliedAdminCommandIds = new Set<string>();
+
     private ctx: EngineContext;
     private onAfterOrderQueued: () => void;
+    private applyAdmin: AdminCommandApplier;
 
     /**
      * @param onAfterOrderQueued Called by applyOrder after queuing, if a parallel pause is active.
      *   Wired to GameEngine.tryResumeParallel by the engine.
+     * @param applyAdmin Applies an admin command row due now (see {@link queueOrder}). Wired to
+     *   `GameEngine.applyAdminCommandPayload` by the engine ({@link setAdminCommandApplier}); defaults to a no-op.
      */
-    constructor(ctx: EngineContext, onAfterOrderQueued: () => void) {
+    constructor(ctx: EngineContext, onAfterOrderQueued: () => void, applyAdmin: AdminCommandApplier = () => {}) {
         this.ctx = ctx;
         this.onAfterOrderQueued = onAfterOrderQueued;
+        this.applyAdmin = applyAdmin;
+    }
+
+    /** Install the admin command hook (the engine builds its `OrderManager` before it can hand itself over). */
+    setAdminCommandApplier(applyAdmin: AdminCommandApplier): void {
+        this.applyAdmin = applyAdmin;
+    }
+
+    /** True when the admin command's row is queued in `pendingOrders` or was applied on this engine. */
+    hasAdminCommand(commandId: string): boolean {
+        if (this.appliedAdminCommandIds.has(commandId)) return true;
+        const rowUnitId = ADMIN_ORDER_UNIT_PREFIX + commandId;
+        return this.pendingOrders.some((o) => o.order.unitId === rowUnitId && adminCommandOf(o.order) !== null);
+    }
+
+    /** Remember that an admin command was applied (called by `applyAdminCommand`, valid or not). */
+    recordAppliedAdminCommand(commandId: string): void {
+        this.appliedAdminCommandIds.add(commandId);
+        // Keep the set small: only recent commands matter.
+        if (this.appliedAdminCommandIds.size > APPLIED_ADMIN_COMMAND_IDS_LIMIT) {
+            const [oldest] = this.appliedAdminCommandIds;
+            if (oldest !== undefined) this.appliedAdminCommandIds.delete(oldest);
+        }
+    }
+
+    /**
+     * Admin command rows (Design D2 of `docs/plans/admin-join-in-progress.md`). Never clamped: a row for a tick
+     * this engine already passed is dropped (the network layer resyncs a client that played ahead). A row for the
+     * current tick applies now, like an ordinary order; a later one waits in `pendingOrders` and
+     * `GameEngine.tickApplyScheduledOrders` applies it before the unit orders of its tick. A repeat delivery of a
+     * queued or applied command is a no-op. The stored row is the normalized one, so a checkpoint carries it as is.
+     */
+    private queueAdminCommand(atTick: number, payload: AdminCommandPayload): void {
+        if (this.hasAdminCommand(payload.commandId)) return;
+        if (atTick < this.ctx.gameTick) {
+            console.warn(
+                `[OrderManager] dropped admin command ${payload.commandId} (${payload.command.kind}) for past tick ${atTick} (now ${this.ctx.gameTick})`,
+            );
+            return;
+        }
+        if (atTick === this.ctx.gameTick) {
+            this.applyAdmin(payload);
+            return;
+        }
+        this.pendingOrders.push({ gameTick: atTick, order: buildAdminCommandOrder(payload) });
+        this.pendingOrders.sort(comparePendingOrders);
     }
 
     /**
@@ -404,21 +483,24 @@ export class OrderManager {
     }
 
     queueOrder(atTick: number, order: BattleOrder): void {
+        // Admin command rows take their own path (never clamped, never a unit's order).
+        const adminPayload = order.adminCommand !== undefined ? adminCommandOf(order) : null;
+        if (adminPayload) {
+            this.queueAdminCommand(atTick, adminPayload);
+            return;
+        }
+        if (typeof order.unitId === 'string' && order.unitId.startsWith(ADMIN_ORDER_UNIT_PREFIX)) {
+            // A malformed admin row: every client reads the same row, so every client drops it.
+            console.warn(`[OrderManager] dropped malformed admin command row ${order.unitId}`);
+            return;
+        }
         const effectiveTick = atTick < this.ctx.gameTick ? this.ctx.gameTick : atTick;
         this.pendingOrders = this.pendingOrders.filter(
             (o) => !(o.gameTick === effectiveTick && o.order.unitId === order.unitId),
         );
         const entry: OrderAtTick = { gameTick: effectiveTick, order };
         this.pendingOrders.push(entry);
-        this.pendingOrders.sort((a, b) => {
-            if (a.gameTick !== b.gameTick) return a.gameTick - b.gameTick;
-            const ua = a.order.unitId;
-            const ub = b.order.unitId;
-            if (ua !== ub) return ua < ub ? -1 : ua > ub ? 1 : 0;
-            const aa = a.order.abilityId;
-            const ab = b.order.abilityId;
-            return aa < ab ? -1 : aa > ab ? 1 : 0;
-        });
+        this.pendingOrders.sort(comparePendingOrders);
 
         if (effectiveTick === this.ctx.gameTick) {
             this.applyOrderLogic(order);

@@ -3,6 +3,7 @@ import type { BattleOrder, SerializedGameState, WaitingForOrders } from '../type
 import type { SimTimeline } from '../interaction/simTimeline';
 import type { CanonicalToken } from './canonicalToken';
 import type { PeerLinkTracker } from './PeerLinkTracker';
+import type { AdminCommand, AdminCommandPayload, AdminCommandVerdict } from '../admin/adminCommandTypes';
 
 /**
  * Options for {@link BattleSessionHandle.loadFromSnapshot}. `ordersBakedThroughTick` is required so no caller can
@@ -29,6 +30,8 @@ export type RemoteOrderWireRow = {
 export type ApplyRemoteOrdersResult = {
     newlyAppliedKeys: string[];
     skippedKeys: string[];
+    /** Non-host: admin command ids whose rows were skipped because their `atTick` already passed (triggers a resync). */
+    skippedPastAdminCommandIds?: string[];
 };
 
 /** One pending order row on an automatic desync lobby trace (not a full order payload). */
@@ -136,6 +139,12 @@ export interface BattleSessionHandle {
     hasReactionClaimBeenApplied?(planeId: string, unitId: string): boolean;
     /** Re-run `tryResumeParallel` (host: after an undecided claim request settles and released its hold). */
     retryParallelResume?(): void;
+    /** Admin commands: judge a payload against the canonical engine (state-only). Optional on test doubles. */
+    evaluateAdminCommand?(payload: AdminCommandPayload): AdminCommandVerdict;
+    /** True when the admin command row is queued in `pendingOrders` or was applied on this engine. */
+    hasAdminCommand?(commandId: string): boolean;
+    /** The pause plane currently open on the canonical timeline (the ITS mark's plane while the host previews). */
+    getCanonicalOpenPlane?(): WaitingForOrders | null;
 }
 
 /** Outcome of judging a Reaction claim request against the engine (`evaluateReactionClaimRequest`). */
@@ -175,6 +184,30 @@ export interface ReactionClaimEntry {
     own: boolean;
 }
 
+/**
+ * Admin command hints over the WebRTC mesh. Hints only: the truth is the recorded admin row in the order stream.
+ * - request: issuer -> all (issuer = mesh `fromPlayerId`).
+ * - result: host -> all, after the row is durably recorded (accepted, with its `atTick`) or refused.
+ */
+export type AdminCommandMessage =
+    | { kind: 'admin-command-request'; commandId: string; command: AdminCommand }
+    | { kind: 'admin-command-result'; commandId: string; accepted: boolean; atTick: number | null; reason?: string };
+
+export type AdminCommandStatus = 'pending' | 'scheduled' | 'applied' | 'rejected' | 'failed';
+
+/** One tracked admin command (own commands and ones heard from other players). */
+export interface AdminCommandEntry {
+    commandId: string;
+    issuerPlayerId: string;
+    command: AdminCommand | null;
+    status: AdminCommandStatus;
+    atTick: number | null;
+    reason?: string;
+    /** True for a command this client issued. */
+    own: boolean;
+    updatedAtMs: number;
+}
+
 export type BattleNetSyncTerminalStatus =
     | 'synced'
     /** Non-host: local sim is past heartbeat `hostTick` but not yet at a parallel-order pause (benign optimistic playahead). */
@@ -185,6 +218,8 @@ export type BattleNetSyncTerminalStatus =
     | 'synced_pending_ack';
 
 export type BattleNetEventMap = {
+    /** Admin command list changed (`commandId` null when several changed at once). */
+    'admin-commands-changed': { commandId: string | null };
     'sync-status': BattleNetSyncTerminalStatus;
     /** Optional human-readable sync detail shown in Battle UI while recovering. */
     'sync-details': string | null;
@@ -200,7 +235,6 @@ export type BattleNetEventMap = {
         hostTick: number;
         hostFingerprint: string | null;
         hostPaused: boolean;
-        hostFingerprintAdminReason?: string | null;
         ordersTipTick: number;
         ordersRecordCount: number | null;
         orderBatchAtTick: number | null;
@@ -324,6 +358,18 @@ export interface BattleApi {
         gameId: string,
         body: { hostPlayerId: string; playerId: string; atTick: number; planeId: string; unitId: string },
     ): Promise<{ success: boolean; idHash: string | null; rejectedReason?: string }>;
+    /** Host-only admin command record. Optional so partial API stubs keep compiling; BattleNet treats missing as failure. */
+    appendAdminCommand?(
+        lobbyId: string,
+        gameId: string,
+        body: { hostPlayerId: string; issuerPlayerId: string; commandId: string; atTick: number; command: AdminCommand },
+    ): Promise<{
+        success: boolean;
+        idHash: string | null;
+        atTick: number | null;
+        alreadyRecorded?: boolean;
+        rejectedReason?: string;
+    }>;
     persistHostCycles(
         lobbyId: string,
         gameId: string,
@@ -368,7 +414,6 @@ export interface BattleApi {
         initialFingerprint: string | null;
         heartbeatSeq?: number | null;
         hostPaused?: boolean | null;
-        hostFingerprintAdminReason?: string | null;
         fingerprintTailTick?: number | null;
         fingerprintTailFingerprint?: string | null;
     }>;
@@ -438,6 +483,8 @@ export interface BattleNetArgs {
     hostPlayerId?: string;
     /** Broadcast a Reaction claim hint over the WebRTC mesh (see {@link ReactionClaimMessage}). Must be stable. */
     sendReactionClaimMessage?: (message: ReactionClaimMessage) => void;
+    /** Broadcast an admin command hint over the WebRTC mesh (see {@link AdminCommandMessage}). Must be stable. */
+    sendAdminCommandMessage?: (message: AdminCommandMessage) => void;
 }
 
 /**

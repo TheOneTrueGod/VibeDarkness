@@ -50,7 +50,7 @@ describe('FingerprintBatcher', () => {
     it('queueFingerprint is a no-op for non-host clients', async () => {
         const { batcher, api } = make(false);
         const token = { engineEpoch: 0, __brand: 'CanonicalToken' as const };
-        batcher.queueFingerprint(1, 'fp1', false, undefined, token);
+        batcher.queueFingerprint(1, 'fp1', false, token);
         await batcher.flush();
         expect(api.appendBattleFingerprints).not.toHaveBeenCalled();
         expect(batcher.getPendingCount()).toBe(0);
@@ -65,8 +65,8 @@ describe('FingerprintBatcher', () => {
     it('flush sends all queued records as one append batch', async () => {
         const { batcher, api } = make(true);
         const token = { engineEpoch: 0, __brand: 'CanonicalToken' as const };
-        batcher.queueFingerprint(1, 'a', false, undefined, token);
-        batcher.queueFingerprint(2, 'b', true, undefined, token);
+        batcher.queueFingerprint(1, 'a', false, token);
+        batcher.queueFingerprint(2, 'b', true, token);
         await batcher.flush();
         expect(api.appendBattleFingerprints).toHaveBeenCalledTimes(1);
         expect(api.appendBattleFingerprints).toHaveBeenCalledWith('l1', 'g1', {
@@ -93,7 +93,7 @@ describe('FingerprintBatcher', () => {
             getCurrentEngineEpoch: () => 0,
         });
         const token = { engineEpoch: 0, __brand: 'CanonicalToken' as const };
-        batcher.queueFingerprint(5, 'fp', false, undefined, token);
+        batcher.queueFingerprint(5, 'fp', false, token);
         await batcher.flush();
         expect(batcher.getPendingCount()).toBe(1);
     });
@@ -103,12 +103,12 @@ describe('FingerprintBatcher', () => {
         try {
             const { batcher, api } = make(true);
             const token = { engineEpoch: 0, __brand: 'CanonicalToken' as const };
-            batcher.queueFingerprint(1, 'fp', false, undefined, token);
+            batcher.queueFingerprint(1, 'fp', false, token);
             batcher.startPeriodicFlush(100);
             await vi.advanceTimersByTimeAsync(150);
             expect(api.appendBattleFingerprints).toHaveBeenCalledTimes(1);
             batcher.stopPeriodicFlush();
-            batcher.queueFingerprint(2, 'fp2', false, undefined, token);
+            batcher.queueFingerprint(2, 'fp2', false, token);
             await vi.advanceTimersByTimeAsync(200);
             expect(api.appendBattleFingerprints).toHaveBeenCalledTimes(1);
         } finally {
@@ -139,7 +139,7 @@ describe('FingerprintBatcher', () => {
         });
 
         // No token → not queued, diag logged
-        batcher.queueFingerprint(10, 'fp1', false, undefined, null);
+        batcher.queueFingerprint(10, 'fp1', false, null);
         expect(batcher.getPendingCount()).toBe(0);
         expect(logToLobbyLog).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -150,16 +150,16 @@ describe('FingerprintBatcher', () => {
 
         // Stale token (epoch 3 vs current 5) → not queued, one diag line per episode (not per tick)
         const staleToken = { engineEpoch: 3, __brand: 'CanonicalToken' as const };
-        batcher.queueFingerprint(11, 'fp2', false, undefined, staleToken);
+        batcher.queueFingerprint(11, 'fp2', false, staleToken);
         expect(logToLobbyLog).toHaveBeenCalledTimes(1);
-        batcher.queueFingerprint(12, 'fp3', false, undefined, staleToken); // Same episode, later tick: no new log
+        batcher.queueFingerprint(12, 'fp3', false, staleToken); // Same episode, later tick: no new log
         expect(logToLobbyLog).toHaveBeenCalledTimes(1);
         expect(batcher.getPendingCount()).toBe(0);
         logToLobbyLog.mockClear();
 
         // Current token (epoch 5) → queued
         const currentToken = { engineEpoch: 5, __brand: 'CanonicalToken' as const };
-        batcher.queueFingerprint(13, 'fp4', false, undefined, currentToken);
+        batcher.queueFingerprint(13, 'fp4', false, currentToken);
         expect(batcher.getPendingCount()).toBe(1);
         expect(logToLobbyLog).not.toHaveBeenCalled();
 

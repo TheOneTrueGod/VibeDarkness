@@ -40,6 +40,10 @@ import type { PeerLinkTracker } from './PeerLinkTracker';
 import { isAppendAtTickAccepted, isHostPlayaheadOverCap, maxAllowedAppendTick } from './hostPersistWindow';
 import { buildReactionClaimOrder } from '../reactions/claimOrder';
 import { ReactionClaimController } from './ReactionClaimController';
+import { AdminCommandController, type AdminCommandRecordOutcome } from './AdminCommandController';
+import { buildAdminCommandOrder } from '../admin/adminCommandTypes';
+import type { AdminCommand } from '../admin/adminCommandTypes';
+import type { WaitingForOrders } from '../types';
 import type {
 	ApplyRemoteOrdersResult,
 	BattleSessionHandle,
@@ -53,6 +57,8 @@ import type {
 	ReactionClaimEntry,
 	ReactionClaimMessage,
 	ReactionClaimState,
+	AdminCommandEntry,
+	AdminCommandMessage,
 	BattleHeartbeatApiResult,
 	BattleNetFactoryArgs,
 	SubmitOrderOptions,
@@ -87,6 +93,9 @@ export type {
 	ReactionClaimEntry,
 	ReactionClaimMessage,
 	ReactionClaimState,
+	AdminCommandEntry,
+	AdminCommandMessage,
+	AdminCommandStatus,
 	LoadFromSnapshotOpts,
 	LocalSyncAnomalyContext,
 	RemoteOrderWireRow,
@@ -145,6 +154,8 @@ export class BattleNet implements BattleNetContext {
 	private readonly hostPlayerId: string | null;
 	/** Co-op Reaction claim hints and state (Step 16). */
 	private readonly reactionClaims: ReactionClaimController;
+	/** Admin command hints, host decisions and plane holds (Design D3, `AdminCommandController`). */
+	private readonly adminCommands: AdminCommandController;
 
 	/** {@link BattleNetContext} requires the controllers as a public surface for siblings. */
 	get syncStatus(): SyncStatusController {
@@ -214,7 +225,22 @@ export class BattleNet implements BattleNetContext {
 			requestResync: (reason) => this.requestResync(reason),
 			onChanged: (planeId) => this.emit('reaction-claims-changed', { planeId }),
 		});
-		this.peerLinks?.subscribe(() => this.emit('reaction-claims-changed', { planeId: null }));
+		this.adminCommands = new AdminCommandController({
+			isHost: this.isHost,
+			playerId: this.playerId,
+			hostPlayerId: this.hostPlayerId,
+			session: this.session,
+			send: args.sendAdminCommandMessage ?? null,
+			isHostLinkUp: () => this.isHostLinkUp(),
+			recordCommand: (req) => this.recordAdminCommand(req),
+			requestResync: (reason) => this.requestResync(reason),
+			onChanged: (commandId) => this.emit('admin-commands-changed', { commandId }),
+		});
+		this.peerLinks?.subscribe(() => {
+			this.emit('reaction-claims-changed', { planeId: null });
+			// The host link gates canIssueAdminCommands().
+			this.emit('admin-commands-changed', { commandId: null });
+		});
 		this.heartbeatState.setHostTickChangeListener((prev, next) => this.logHostTailChange(prev, next));
 		this.heartbeatHttp = new HeartbeatHttp({
 			api: this.api,
@@ -305,6 +331,7 @@ export class BattleNet implements BattleNetContext {
 
 	stop(): void {
 		this.pollLoop.stop();
+		this.adminCommands.dispose();
 		this.unregisterUserStateHold?.();
 		this.unregisterUserStateHold = null;
 		if (this.hostPersistQueueTimer != null) {
@@ -1031,8 +1058,8 @@ export class BattleNet implements BattleNetContext {
 		this.recovery.setIsRecovering(false);
 	}
 
-	queueFingerprint(tick: number, fp: string, paused: boolean, adminReason?: string, token?: CanonicalToken | null): void {
-		this.fingerprintBatcher.queueFingerprint(tick, fp, paused, adminReason, token);
+	queueFingerprint(tick: number, fp: string, paused: boolean, token?: CanonicalToken | null): void {
+		this.fingerprintBatcher.queueFingerprint(tick, fp, paused, token);
 	}
 
 	async saveSnapshotOnPause(tick: number, state: SerializedGameState, token: CanonicalToken | null | undefined): Promise<void> {
@@ -1241,9 +1268,116 @@ export class BattleNet implements BattleNetContext {
 		return this.reactionClaims.isUndecidedFor(planeId);
 	}
 
-	/** `GameEngine.onParallelPlaneClosed`: claimants give up on the plane with this id. */
+	/** `GameEngine.onParallelPlaneClosed`: claimants give up on the plane with this id; admin commands land. */
 	handleParallelPlaneClosed(planeId: string): void {
 		this.reactionClaims.handlePlaneClosed(planeId);
+		this.adminCommands.handlePlaneClosed(planeId);
+	}
+
+	/**
+	 * Host-only: record an admin command row for `atTick` (the open canonical plane's tick) and apply it locally.
+	 * Called by {@link AdminCommandController} after it judged the payload; the result it broadcasts follows this.
+	 *
+	 * Same shape as {@link recordReactionClaim}: a dedicated endpoint (not {@link submitOrder}, so none of its
+	 * early returns or deferrals apply and a failed POST is never retried later), the batch merge for `atTick` is
+	 * held while the POST is in flight ({@link hostUnackedAppends}), and the local apply goes through
+	 * `session.applyRemoteOrders` with the server's idHash, the same path peers and replays use. If the server
+	 * already had the row (the host refreshed mid-flow) its `atTick` wins.
+	 */
+	async recordAdminCommand(req: {
+		commandId: string;
+		issuerPlayerId: string;
+		atTick: number;
+		command: AdminCommand;
+	}): Promise<AdminCommandRecordOutcome> {
+		if (!this.isHost || !this.api.appendAdminCommand) {
+			return { accepted: false, atTick: null, reason: 'record_failed' };
+		}
+		const unackedKey = `admin_command|${req.commandId}`;
+		this.hostUnackedAppends.set(unackedKey, req.atTick);
+		try {
+			const res = await this.api.appendAdminCommand(this.lobbyId, this.gameId, {
+				hostPlayerId: this.playerId,
+				issuerPlayerId: req.issuerPlayerId,
+				commandId: req.commandId,
+				atTick: req.atTick,
+				command: req.command,
+			});
+			if (!res.success || !res.idHash) {
+				return { accepted: false, atTick: null, reason: res.rejectedReason ?? 'record_failed' };
+			}
+			const atTick = res.alreadyRecorded === true && typeof res.atTick === 'number' ? res.atTick : req.atTick;
+			const idHash = res.idHash;
+			if (!this.appliedOrderIdHashes.has(idHash)) {
+				const applyResult = this.session.applyRemoteOrders([
+					{
+						atTick,
+						playerId: req.issuerPlayerId,
+						idHash,
+						order: buildAdminCommandOrder({
+							commandId: req.commandId,
+							issuerPlayerId: req.issuerPlayerId,
+							command: req.command,
+						}),
+					},
+				]);
+				this.registerAppliedOrderHashesFromRemoteApplyResult(applyResult);
+				this.appliedOrderIdHashes.add(idHash);
+			}
+			this.sendSyncNudge('order-appended', atTick);
+			return { accepted: true, atTick };
+		} catch (err) {
+			console.warn('[BattleNet] recordAdminCommand failed', err);
+			return { accepted: false, atTick: null, reason: 'record_failed' };
+		} finally {
+			this.hostUnackedAppends.delete(unackedKey);
+			void this.flushPendingHostMerges();
+		}
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Admin commands (Design D3). Client API for the debug bridge / admin panel:
+	//   issueAdminCommand(command)        -> command id, or null when nothing was sent
+	//   getAdminCommands()                -> tracked commands (own and heard), with status
+	//   canIssueAdminCommands()           -> host, or the mesh link to the host is up
+	//   on('admin-commands-changed', cb)  -> subscribe; also fires when the host link goes up/down
+	// ---------------------------------------------------------------------------------------------
+
+	/** Issue an admin command as this player (any role). See {@link AdminCommandController.issue}. */
+	issueAdminCommand(command: AdminCommand): string | null {
+		return this.adminCommands.issue(command);
+	}
+
+	getAdminCommands(): readonly AdminCommandEntry[] {
+		return this.adminCommands.getEntries();
+	}
+
+	/** Host, or the mesh link to the host is up (and a mesh is wired in). */
+	canIssueAdminCommands(): boolean {
+		return this.adminCommands.canIssue();
+	}
+
+	/** Mesh -> here: an `admin-command-request` / `admin-command-result` hint. */
+	handleAdminCommandMessage(fromPlayerId: string, message: AdminCommandMessage): void {
+		this.adminCommands.handleMessage(fromPlayerId, message);
+	}
+
+	/** `GameEngine.parallelResumeHold` (all roles): the plane must stay open for an admin command. */
+	isAdminCommandHoldFor(plane: WaitingForOrders): boolean {
+		return this.adminCommands.isHoldFor(plane);
+	}
+
+	/** Engine `onWaitingForOrders` on the canonical timeline: the host schedules awaiting admin commands. */
+	handleParallelPlaneOpened(plane: WaitingForOrders): void {
+		this.adminCommands.handlePlaneOpened(plane);
+	}
+
+	/**
+	 * The session skipped admin rows whose `atTick` this client already passed (`skippedPastAdminCommandIds`).
+	 * Called by `BattleSession.applyRemoteOrders`, so every caller (poll, submit, catch-up) is covered.
+	 */
+	handleSkippedPastAdminCommands(commandIds: readonly string[]): void {
+		this.adminCommands.handleSkippedPastAdminCommands(commandIds);
 	}
 
 	/** Clears the post-recovery "Continue" UX gate (see {@link BATTLE_RESYNC_PAUSE_SIM_FOR_RESYNC_ACK} in `global_constants.js`). */
@@ -1378,7 +1512,6 @@ export class BattleNet implements BattleNetContext {
 				hostTick: hbRaw.hostTick ?? 0,
 				hostFingerprint: hbRaw.hostFingerprint ?? null,
 				hostPaused: hbRaw.hostPaused === true,
-				hostFingerprintAdminReason: typeof hbRaw.hostFingerprintAdminReason === 'string' ? hbRaw.hostFingerprintAdminReason : null,
 				ordersTipTick: hbRaw.ordersTipTick ?? -1,
 				ordersRecordCount,
 				orderBatchAtTick,

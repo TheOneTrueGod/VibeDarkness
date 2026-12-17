@@ -131,8 +131,8 @@ describe('ITS timeline promotion & discard (Step 5)', () => {
         expect(buffer).toBeDefined();
 
         // Manually record some emissions
-        buffer.recordFingerprint(1, 'fp1', false, undefined, runId);
-        buffer.recordFingerprint(2, 'fp2', false, undefined, runId);
+        buffer.recordFingerprint(1, 'fp1', false, runId);
+        buffer.recordFingerprint(2, 'fp2', false, runId);
         buffer.recordCheckpoint(3, engine.toJSON(), runId);
         buffer.recordResolvedBatch(1, runId);
 

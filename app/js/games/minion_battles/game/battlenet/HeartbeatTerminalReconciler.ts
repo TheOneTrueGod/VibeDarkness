@@ -180,7 +180,7 @@ export class HeartbeatTerminalReconciler {
                     rowAtTickPaused: rowAtTail?.paused ?? null,
                 },
             });
-            this.ctx.requestResync(hb.hostFingerprintAdminReason ?? 'hash-mismatch');
+            this.ctx.requestResync('hash-mismatch');
         }
     }
 
@@ -342,7 +342,7 @@ export class HeartbeatTerminalReconciler {
 
         if (localRow != null && localRow.fp !== hostTailFp) {
             this.sr.resetNonHostAheadStreak();
-            this.ctx.requestResync(hb.hostFingerprintAdminReason ?? 'hash-mismatch');
+            this.ctx.requestResync('hash-mismatch');
             return;
         }
 

@@ -19,6 +19,7 @@ import type { BattleSession } from './BattleSession';
 import type { CommittedOrderPersist } from './battlenet/types';
 import type { ItsCommitPlane } from './interaction/itsCommitPlane';
 import { reactionClaimOf } from './reactions/claimOrder';
+import { adminCommandOf } from './admin/adminCommandTypes';
 
 export function applyHeldRemoteOrdersFor(
     session: BattleSession,
@@ -27,6 +28,7 @@ export function applyHeldRemoteOrdersFor(
     const engine = session.engine;
     if (!engine) return;
     let anyQueued = false;
+    const skippedPastAdminCommandIds: string[] = [];
     for (const { atTick, order, key } of rows) {
         if (key != null && session.appliedRemoteOrderKeys.has(key)) {
             // Already applied before or during the preview — skip to prevent double-application.
@@ -34,6 +36,13 @@ export function applyHeldRemoteOrdersFor(
         }
         if (session.isBakedIntoLoadedState(atTick)) {
             if (key != null) session.appliedRemoteOrderKeys.add(key);
+            continue;
+        }
+        // Same rule as applyRemoteOrdersFor: a non-host never runs an admin row late (queueOrder would drop it).
+        const heldAdmin = !session.config.isHost && atTick < engine.gameTick ? adminCommandOf(order) : null;
+        if (heldAdmin) {
+            if (key != null) session.appliedRemoteOrderKeys.add(key);
+            skippedPastAdminCommandIds.push(heldAdmin.commandId);
             continue;
         }
         const heldClaim = reactionClaimOf(order);
@@ -50,6 +59,9 @@ export function applyHeldRemoteOrdersFor(
     if (anyQueued) {
         engine.tryResumeParallel();
     }
+    if (skippedPastAdminCommandIds.length > 0) {
+        session.netAdapter?.handleSkippedPastAdminCommands?.(skippedPastAdminCommandIds);
+    }
 }
 
 export function applyRemoteOrdersFor(
@@ -58,6 +70,7 @@ export function applyRemoteOrdersFor(
 ): ApplyRemoteOrdersResult {
     const newlyAppliedKeys: string[] = [];
     const skippedKeys: string[] = [];
+    const skippedPastAdminCommandIds: string[] = [];
     // While an interactive targeting preview is running, hold all remote orders so they
     // don't interfere with the local preview engine state. They will be applied after
     // the preview ends (commit/reset/replay all call _restoreToMark which applies held orders).
@@ -115,6 +128,9 @@ export function applyRemoteOrdersFor(
         if (!session.config.isHost && atTick < eng.gameTick) {
             session.appliedRemoteOrderKeys.add(key);
             skippedKeys.push(key);
+            // An admin row this client played past: BattleNet resyncs (the row is in the recovered stream).
+            const skippedAdmin = adminCommandOf(rec.order);
+            if (skippedAdmin) skippedPastAdminCommandIds.push(skippedAdmin.commandId);
             continue;
         }
         const order = rec.order;
@@ -168,7 +184,9 @@ export function applyRemoteOrdersFor(
             },
         });
     }
-    return { newlyAppliedKeys, skippedKeys };
+    return skippedPastAdminCommandIds.length > 0
+        ? { newlyAppliedKeys, skippedKeys, skippedPastAdminCommandIds }
+        : { newlyAppliedKeys, skippedKeys };
 }
 
 export async function submitPlayerOrderFor(
@@ -356,7 +374,7 @@ export function promotePreviewAtPlaneFor(
             const token = session.mintCanonicalToken();
             for (const fp of buffer.fingerprints) {
                 if (fp.tick > plane.gameTick) continue;
-                session.netAdapter?.queueFingerprint(fp.tick, fp.fp, fp.paused, fp.adminReason, token);
+                session.netAdapter?.queueFingerprint(fp.tick, fp.fp, fp.paused, token);
             }
             // Buffered checkpoint intentionally dropped: forming the pause at the plane re-emits it.
             for (const batchAtTick of buffer.resolvedBatches) {
@@ -407,7 +425,7 @@ export function promotePreviewFor(
             const token = session.mintCanonicalToken();
             // Flush fingerprints in tick order.
             for (const fp of buffer.fingerprints) {
-                session.netAdapter?.queueFingerprint(fp.tick, fp.fp, fp.paused, fp.adminReason, token);
+                session.netAdapter?.queueFingerprint(fp.tick, fp.fp, fp.paused, token);
             }
             // Flush the latest checkpoint (if any).
             if (buffer.latestCheckpoint) {

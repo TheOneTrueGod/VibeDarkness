@@ -57,6 +57,7 @@ import { useInteractiveTargetingProgress } from './battlePhase/useInteractiveTar
 import { useBattleGhostPlans } from './battlePhase/useBattleGhostPlans';
 import { useBattleSyncNudges } from './battlePhase/useBattleSyncNudges';
 import { useReactionClaimMessages } from './battlePhase/useReactionClaimMessages';
+import { useAdminCommandMessages } from './battlePhase/useAdminCommandMessages';
 import { useRewindOverlay } from './battlePhase/useRewindOverlay';
 import ITSTimelineControls from '../components/ITSTimelineControls';
 import { abilityDurationSecondsToTicks } from '../components/itsTimelineMath';
@@ -173,8 +174,8 @@ export default function BattlePhase({
 }: BattlePhaseProps) {
     const canSubmitOrders = true;
 
-    const { setBattleBridge, adminMovePendingUnitId, setAdminMovePendingUnitId } = useDebugConsole();
-    const { knowledge: accountKnowledge, refetch: refetchUser } = useCurrentUser();
+    const { setBattleBridge, requestDebugTab } = useDebugConsole();
+    const { knowledge: accountKnowledge, refetch: refetchUser, isAdmin } = useCurrentUser();
 
     const sessionRef = useRef<BattleSession | null>(null);
     const netRef = useRef<BattleNet | null>(null);
@@ -183,6 +184,7 @@ export default function BattlePhase({
         Object.keys(players).filter((id) => id !== playerId),
     );
     const { sendReactionClaimMessage } = useReactionClaimMessages(netRef);
+    const { sendAdminCommandMessage } = useAdminCommandMessages(netRef);
     const hostPlayerId = useMemo(
         () => Object.values(players).find((p) => p.isHost)?.id,
         [players],
@@ -333,8 +335,6 @@ export default function BattlePhase({
         sessionRef,
         netRef,
         setBattleBridge,
-        adminMovePendingUnitId,
-        setAdminMovePendingUnitId,
     });
 
     const { bossHud } = useBossHudPolling(sessionRef);
@@ -397,6 +397,7 @@ export default function BattlePhase({
         peerLinks,
         hostPlayerId,
         sendReactionClaimMessage,
+        sendAdminCommandMessage,
     });
 
     const objectivesPresenter = useObjectivesPresenter({
@@ -513,6 +514,20 @@ export default function BattlePhase({
     const engine = sessionRef.current?.getEngine() ?? null;
     const renderer = sessionRef.current?.getRenderer() ?? null;
     const camera = sessionRef.current?.getCamera() ?? null;
+
+    // An admin with no living unit of their own (e.g. joined a battle in progress) gets a shortcut to the Admin tab.
+    const [adminHasNoUnits, setAdminHasNoUnits] = useState(false);
+    useEffect(() => {
+        if (!isAdmin || !engine) {
+            setAdminHasNoUnits(false);
+            return;
+        }
+        const check = () =>
+            setAdminHasNoUnits(!engine.units.some((u) => u.ownerId === playerId && u.isAlive()));
+        check();
+        const id = window.setInterval(check, 1000);
+        return () => window.clearInterval(id);
+    }, [isAdmin, engine, playerId]);
 
     const itsForPlayerTile = sessionRef.current?.interactiveTargeting;
     const playerTileOrderContext: PlayerTileOrderContext | undefined = !engine
@@ -762,6 +777,15 @@ export default function BattlePhase({
                         </div>
 
                         {centerOverlay}
+                        {isAdmin && adminHasNoUnits && (
+                            <button
+                                type="button"
+                                className="absolute right-3 top-3 z-20 rounded border border-amber-600/60 bg-amber-900/70 px-3 py-1.5 text-xs text-amber-200 hover:bg-amber-800/80"
+                                onClick={() => requestDebugTab('admin')}
+                            >
+                                Admin: join battle
+                            </button>
+                        )}
                     </div>
                 }
                 bottomLeftCorner={abilityBarSlots.bottomLeftCorner}

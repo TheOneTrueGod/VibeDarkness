@@ -12,17 +12,17 @@ describe('PreviewEmissionBuffer', () => {
 
     it('records fingerprints when runId matches', () => {
         const buffer = new PreviewEmissionBuffer(10);
-        buffer.recordFingerprint(100, 'abcd', false, undefined, 10);
-        buffer.recordFingerprint(101, 'efgh', true, 'some reason', 10);
+        buffer.recordFingerprint(100, 'abcd', false, 10);
+        buffer.recordFingerprint(101, 'efgh', true, 10);
 
         expect(buffer.fingerprints).toHaveLength(2);
-        expect(buffer.fingerprints[0]).toEqual({ tick: 100, fp: 'abcd', paused: false, adminReason: undefined });
-        expect(buffer.fingerprints[1]).toEqual({ tick: 101, fp: 'efgh', paused: true, adminReason: 'some reason' });
+        expect(buffer.fingerprints[0]).toEqual({ tick: 100, fp: 'abcd', paused: false });
+        expect(buffer.fingerprints[1]).toEqual({ tick: 101, fp: 'efgh', paused: true });
     });
 
     it('rejects fingerprint writes for mismatched runId', () => {
         const buffer = new PreviewEmissionBuffer(10);
-        expect(() => buffer.recordFingerprint(100, 'abcd', false, undefined, 99)).toThrow(
+        expect(() => buffer.recordFingerprint(100, 'abcd', false, 99)).toThrow(
             /runId mismatch.*buffer=10.*emission=99/
         );
     });
@@ -68,9 +68,9 @@ describe('PreviewEmissionBuffer', () => {
         const buffer = new PreviewEmissionBuffer(7);
         const state = { gameTick: 30, randomSeed: 456 } as any;
 
-        buffer.recordFingerprint(100, 'fp1', false, undefined, 7);
+        buffer.recordFingerprint(100, 'fp1', false, 7);
         buffer.recordCheckpoint(101, state, 7);
-        buffer.recordFingerprint(102, 'fp2', true, 'paused', 7);
+        buffer.recordFingerprint(102, 'fp2', true, 7);
         buffer.recordResolvedBatch(50, 7);
         buffer.recordResolvedBatch(60, 7);
 

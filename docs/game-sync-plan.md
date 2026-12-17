@@ -75,6 +75,9 @@ It should contain enough information to determine if there has been a desync.  I
 - pendingOrders;  The orders that have been queued up for the game.  MAY CONTAIN INVALID ORDERS.
 - appliedOrdersAtTick; The orders that have been applied for the tick.  Will only contain valid orders.
 
+### Admin commands
+Admin debug actions (heal, kill, move, take over, summon, join a character, world modifiers) are recorded as orders like any other, so they replay identically for every client. The old path, where an admin edit changed local state and flagged the fingerprint to force a resync (`adminReason` / `hostFingerprintAdminReason`), is gone. See the "Admin commands" section of the `game-sync-data-flow` skill and `app/js/games/minion_battles/game/admin/AGENTS.md`.
+
 ## "Full Resync"
 A full resync is a last resort that we use when we can't fix the game state locally.  It means something very similar to refreshing the page.
 - Get rid of local game state

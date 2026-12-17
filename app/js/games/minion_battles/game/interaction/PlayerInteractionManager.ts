@@ -9,7 +9,7 @@ import type { InteractionTool, PlayerInteractionContext, PlayerInteractionUIStat
 import { DefaultTool } from './tools/DefaultTool';
 import { AbilityTargetingTool } from './tools/AbilityTargetingTool';
 import { UnitSelectorDebugTool } from './tools/UnitSelectorDebugTool';
-import { AdminMoveDebugTool } from './tools/AdminMoveDebugTool';
+import { AdminTargetPickTool, type AdminTargetPickRequest } from './tools/AdminTargetPickTool';
 import { getDebugState } from '../../debugState';
 import { resolveClick, getInteractiveTargetDefsFromTimings, getSelectTargetDefsFromTimings } from '../../abilities/targeting';
 import { getAutoEndTurn } from '../autoEndTurnSetting';
@@ -64,7 +64,8 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
     private uiState: PlayerInteractionUIState = { ...EMPTY_UI_STATE };
     private _canUseOrderUi: boolean = false;
     private _waitingForOrders: WaitingForOrders | null = null;
-    private _adminMovePendingUnitId: string | null = null;
+    private _adminTargetPick: AdminTargetPickRequest | null = null;
+    private adminPickTool: AdminTargetPickTool | null = null;
     private myAbilityIds: string[] = [];
     private resolveAbilityMode: ((abilityId: string) => string | undefined) | null = null;
     private readonly listeners = new Set<UIListener>();
@@ -82,16 +83,24 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
         return this._waitingForOrders;
     }
 
-    get adminMovePendingUnitId(): string | null {
-        return this._adminMovePendingUnitId;
+    get adminTargetPick(): AdminTargetPickRequest | null {
+        return this._adminTargetPick;
     }
 
-    setAdminMovePendingUnitId(id: string | null): void {
-        this._adminMovePendingUnitId = id;
+    /** Start (or replace) an admin click-to-pick; null clears it. Replacing a pick does not call the old `onCancel`. */
+    setAdminTargetPick(req: AdminTargetPickRequest | null): void {
+        this._adminTargetPick = req;
+        if (!req) {
+            if (this.adminPickTool && this.activeTool === this.adminPickTool) this.deactivateTool();
+            this.adminPickTool = null;
+            return;
+        }
+        this.adminPickTool = new AdminTargetPickTool(req);
+        if (this.ctx) this.activateTool(this.adminPickTool);
     }
 
-    clearAdminMovePending(): void {
-        this._adminMovePendingUnitId = null;
+    clearAdminTargetPick(): void {
+        this.setAdminTargetPick(null);
     }
 
     // -------------------------------------------------------------------------
@@ -245,12 +254,11 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
             return;
         }
 
-        // Debug: admin move pending unit id.
-        const adminMovePendingUnitId = this._adminMovePendingUnitId;
-        if (adminMovePendingUnitId) {
-            const adminTool = new AdminMoveDebugTool(adminMovePendingUnitId);
-            this.activateTool(adminTool);
-            adminTool.onCanvasClick?.(screenX, screenY, this.ctx, this);
+        // Admin click-to-pick (spawn point / unit to act on) takes priority over order UI.
+        const pickTool = this.adminPickTool;
+        if (this._adminTargetPick && pickTool) {
+            if (this.activeTool !== pickTool) this.activateTool(pickTool);
+            pickTool.onCanvasClick(screenX, screenY, this.ctx, this);
             return;
         }
 
@@ -311,6 +319,10 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
         previewOnly = false,
     ): void {
         if (!this.ctx) return;
+        if (this._adminTargetPick && this.adminPickTool) {
+            this.adminPickTool.cancel(this);
+            return;
+        }
         const tool = this.activeTool;
         if (tool?.onCanvasRightClick) {
             const handled = tool.onCanvasRightClick(screenX, screenY, shiftKey, ctrlKey, this.ctx, this, previewOnly);
@@ -392,7 +404,9 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
 
         // Escape — cancel targeting or cancel nonconfirmed order
         if (e.code === 'Escape') {
-            if (this.activeTool instanceof AbilityTargetingTool) {
+            if (this._adminTargetPick && this.adminPickTool) {
+                this.adminPickTool.cancel(this);
+            } else if (this.activeTool instanceof AbilityTargetingTool) {
                 this.deactivateTool();
                 this.emitChange();
             } else if (this.uiState.nonconfirmedOrder) {

@@ -119,3 +119,13 @@ export const HOST_PERSIST_QUEUE_DANGER_DEPTH = 6;
 export const HOST_PERSIST_QUEUE_SHOW_AFTER_MS = 750;
 /** While the host save queue is non-empty, `host-persist-queue` re-emits this often so age-based UI updates. */
 export const HOST_PERSIST_QUEUE_REEMIT_MS = 250;
+
+/** Admin commands: the issuer re-sends an unanswered request this often (a host that missed it still gets it). */
+export const ADMIN_COMMAND_RESEND_MS = 1000;
+/** Admin commands: a non-host issuer marks its request `failed` when no result arrives within this time. */
+export const ADMIN_COMMAND_ISSUER_TIMEOUT_MS = 15000;
+/**
+ * Admin commands: a non-host holds its pause planes for an unanswered request heard less than this long ago
+ * (each re-send refreshes it), so it does not play past the plane the host is about to schedule the command on.
+ */
+export const ADMIN_COMMAND_NONHOST_HOLD_MS = 8000;

@@ -69,7 +69,23 @@ export type SpawnPlacement =
           kind: 'towardNearestEdge';
           from: { x: number; y: number };
           distanceTiles: number;
+      }
+    | {
+          /**
+           * The passable tile with no living unit on it nearest the cell holding (`x`, `y`): Chebyshev
+           * rings outward from that cell, first valid cell in ring order, placed at the cell centre.
+           * Each unit of a stacked spawn takes its own tile. Nothing within `maxRadiusTiles` (default
+           * {@link NEAREST_OPEN_TO_DEFAULT_RADIUS_TILES}) → no spawn. Deterministic (no RNG), so it suits
+           * a clicked point decided on one client and replayed on every other.
+           */
+          kind: 'nearestOpenTo';
+          x: number;
+          y: number;
+          maxRadiusTiles?: number;
       };
+
+/** Default ring-search radius, in tiles, of a `nearestOpenTo` placement. */
+export const NEAREST_OPEN_TO_DEFAULT_RADIUS_TILES = 6;
 
 /**
  * Resolved AI-hookup state to apply to the spawned unit. Each variant carries only concrete,

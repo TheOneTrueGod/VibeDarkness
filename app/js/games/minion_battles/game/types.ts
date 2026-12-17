@@ -6,6 +6,7 @@ import type { EnemySpawnDef } from '../storylines/types';
 import type { LightTileGridJSON } from './lightTileGrid/LightTileGrid';
 import type { ResolvedNetworkNode, ResolvedSegmentPlacement } from '../terrain/segmentRegistry';
 import type { NetworkEdgeDef } from '../terrain/networkSchema';
+import type { AdminCommandPayload } from './admin/adminCommandTypes';
 
 /**
  * Describes how a unit entered the battle, used to determine whether to play a spawn animation.
@@ -13,8 +14,9 @@ import type { NetworkEdgeDef } from '../terrain/networkSchema';
  * - `'initialGameSpawn'` — placed at mission start; appears immediately with no animation.
  * - `'abilitySpawn'` — created by an ability; appears immediately; the ability provides its own VFX.
  * - `'nestSpawn'` — born from a lanternite nest; plays a 0.3 s grow-in scale animation.
+ * - `'adminSpawn'` — summoned or joined by an admin command; appears immediately.
  */
-export type SpawnSource = 'darknessSpawn' | 'initialGameSpawn' | 'abilitySpawn' | 'nestSpawn';
+export type SpawnSource = 'darknessSpawn' | 'initialGameSpawn' | 'abilitySpawn' | 'nestSpawn' | 'adminSpawn';
 
 /** Snapshot of engine timing state. */
 export interface GameTime {
@@ -238,6 +240,8 @@ export interface SerializedGameState {
      * re-registered from the mission after restore; only the assignment map is checkpointed.
      */
     npcControlAssignments?: Record<string, string>;
+    /** Admin take-over records (unitId → previous owner), written by `NpcControlRegistry`; omitted when empty. */
+    controlOverrides?: Record<string, { previousOwnerId: string }>;
     /** Mission directors (`game/directors/`); omitted when the battle has none. */
     directors?: import('./directors/directorTypes').SerializedDirector[];
     /**
@@ -297,6 +301,11 @@ export interface BattleOrder {
     unitId: string;
     abilityId: string;
     targets: ResolvedTarget[];
+    /**
+     * Set only on admin command rows (`unitId` is `admin:<commandId>`). Read it via `adminCommandOf`, never directly.
+     * See `game/admin/adminCommandTypes.ts`.
+     */
+    adminCommand?: AdminCommandPayload;
     /** Grid-cell path for movement (from pathfinding). Null clears movement. */
     movePath?: { col: number; row: number }[] | null;
     /** Unit ID to pursue; the unit will re-pathfind toward this target as it moves. */

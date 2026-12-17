@@ -129,9 +129,9 @@ class Lobby
     /**
      * Add a player to the lobby
      */
-    public function addPlayer(Player $player): bool
+    public function addPlayer(Player $player, bool $ignoreCapacity = false): bool
     {
-        if ($this->isFull()) {
+        if (!$ignoreCapacity && $this->isFull()) {
             return false;
         }
 

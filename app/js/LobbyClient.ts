@@ -381,13 +381,14 @@ export class LobbyClient {
 
     async joinLobby(
         lobbyId: string,
-        options?: { adminBypassQuestParty?: boolean },
+        options?: { adminBypassQuestParty?: boolean; adminJoinInProgress?: boolean },
     ): Promise<JoinLobbyResult> {
+        const joinBody: { adminBypassQuestParty?: true; adminJoinInProgress?: true } = {};
+        if (options?.adminBypassQuestParty) joinBody.adminBypassQuestParty = true;
+        if (options?.adminJoinInProgress) joinBody.adminJoinInProgress = true;
         const data = await this.request(`/api/lobbies/${lobbyId}/join`, {
             method: 'POST',
-            body: JSON.stringify(
-                options?.adminBypassQuestParty ? { adminBypassQuestParty: true } : {},
-            ),
+            body: JSON.stringify(joinBody),
         });
         return {
             lobby: data.lobby as LobbyState,
@@ -770,6 +771,52 @@ export class LobbyClient {
         }
     }
 
+    /**
+     * Host-only: record an accepted admin command in the replayed order stream (`admin-command` endpoint).
+     * `issuerPlayerId` is the admin who issued it; `hostPlayerId` is the caller, who must be the lobby host.
+     * `success` is true only when the row is in the stream; a repeat of the same commandId returns
+     * `alreadyRecorded` with the ORIGINAL `atTick`. Never throws: errors map to `request_failed`.
+     */
+    async appendAdminCommand(
+        lobbyId: string,
+        gameId: string,
+        body: {
+            hostPlayerId: string;
+            issuerPlayerId: string;
+            commandId: string;
+            atTick: number;
+            command: import('./games/minion_battles/game/admin/adminCommandTypes').AdminCommand;
+        },
+    ): Promise<{
+        success: boolean;
+        idHash: string | null;
+        atTick: number | null;
+        alreadyRecorded?: boolean;
+        rejectedReason?: string;
+    }> {
+        try {
+            const data = await this.request(`/api/lobbies/${lobbyId}/games/${gameId}/orders/admin-command`, {
+                method: 'POST',
+                body: JSON.stringify(body),
+            }) as unknown as {
+                success?: boolean;
+                idHash?: string | null;
+                atTick?: number | null;
+                alreadyRecorded?: boolean;
+                rejectedReason?: string;
+            };
+            return {
+                success: data.success === true,
+                idHash: typeof data.idHash === 'string' ? data.idHash : null,
+                atTick: typeof data.atTick === 'number' ? data.atTick : null,
+                alreadyRecorded: data.alreadyRecorded === true ? true : undefined,
+                rejectedReason: typeof data.rejectedReason === 'string' ? data.rejectedReason : undefined,
+            };
+        } catch {
+            return { success: false, idHash: null, atTick: null, rejectedReason: 'request_failed' };
+        }
+    }
+
     async persistHostCycles(
         lobbyId: string,
         gameId: string,
@@ -1010,7 +1057,7 @@ export class LobbyClient {
     async appendBattleFingerprints(
         lobbyId: string,
         gameId: string,
-        body: { playerId: string; records: Array<{ tick: number; fp: string; paused: boolean; adminReason?: string }> },
+        body: { playerId: string; records: Array<{ tick: number; fp: string; paused: boolean }> },
     ): Promise<{ appended: number }> {
         const data = await this.request(`/api/lobbies/${lobbyId}/games/${gameId}/fingerprints`, {
             method: 'POST',

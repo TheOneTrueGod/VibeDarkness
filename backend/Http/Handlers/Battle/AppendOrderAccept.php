@@ -39,6 +39,7 @@ final class AppendOrderAccept
         string $gameId,
         string $playerId,
         array $payload,
+        bool $skipUnitOwnerCheck = false,
     ): array {
         $requestedAtTick = (int) $payload['atTick'];
         $order = $payload['order'];
@@ -93,10 +94,19 @@ final class AppendOrderAccept
             ];
         }
 
-        if ($latestSnapshot !== null) {
+        if ($latestSnapshot !== null && !$skipUnitOwnerCheck) {
             $stateForOwner = $latestSnapshot['state'] ?? null;
             if (is_array($stateForOwner)) {
-                $owner = BattleStorage::resolveUnitOwnerIdFromState($stateForOwner, (string) ($order['unitId'] ?? ''), $requestedAtTick);
+                $ownerUnitId = (string) ($order['unitId'] ?? '');
+                $owner = BattleStorage::resolveUnitOwnerIdFromState($stateForOwner, $ownerUnitId, $requestedAtTick);
+                // The snapshot can predate an admin take-over / join / spawn row that now owns this unit.
+                $snapshotTick = (int) ($latestSnapshot['tick'] ?? ($stateForOwner['gameTick'] ?? 0));
+                if (
+                    $owner !== $playerId
+                    && $storage->adminCommandGrantsUnitControl($lobbyId, $gameId, $playerId, $ownerUnitId, $snapshotTick, $requestedAtTick)
+                ) {
+                    $owner = $playerId;
+                }
                 if ($owner === null) {
                     return [
                         'appended' => false,

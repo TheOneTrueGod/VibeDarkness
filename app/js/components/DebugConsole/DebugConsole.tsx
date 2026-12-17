@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useCurrentUser } from '../../user/useCurrentUser';
 import type { GameStatePayload, CampaignState } from '../../types';
 import type { CampaignCharacterPayload, LobbyClient } from '../../LobbyClient';
+import DebugAdminTab from './tabs/DebugAdminTab';
 import DebugBattleActionsTab from './tabs/DebugBattleActionsTab';
 import DebugGameStateTab from './tabs/DebugGameStateTab';
 import DebugOrdersTab from './tabs/DebugOrdersTab';
@@ -23,6 +24,7 @@ import { getDebugState } from '../../games/minion_battles/debugState';
 import { Pause, Play, Repeat, SkipForward, Target } from 'lucide-react';
 
 export type TabId =
+    | 'admin'
     | 'battle-actions'
     | 'game-state'
     | 'units'
@@ -89,7 +91,7 @@ export default function DebugConsole({
 }: DebugConsoleProps) {
     const { isAdmin } = useCurrentUser();
     const { debugPauseMode, setDebugPauseMode, advanceOneDebugTick } = useDebugSettings();
-    const { setSelectedDebugUnitId, battleBridge, debugConsoleEnabled, setDebugConsoleEnabled, debugConsoleExpanded, setDebugConsoleExpanded } = useDebugConsole();
+    const { setSelectedDebugUnitId, battleBridge, debugConsoleEnabled, setDebugConsoleEnabled, debugConsoleExpanded, setDebugConsoleExpanded, requestedDebugTab, clearRequestedDebugTab } = useDebugConsole();
     const [, setTildeCount] = useState(0);
     const [activeTab, setActiveTab] = useState<TabId>(() => (inBattle && isAdmin ? 'battle-actions' : 'game-state'));
     const [dockSide, setDockSide] = useState<DebugDockSide>('bottom');
@@ -143,9 +145,19 @@ export default function DebugConsole({
         };
     }, []);
 
-    // When leaving battle or losing admin while on Battle Actions or World Modifiers tab, switch back to Game State.
+    // Another part of the UI (e.g. BattlePhase's "Admin: join battle" button) asked for a tab.
     useEffect(() => {
-        if ((!inBattle || !isAdmin) && (activeTab === 'battle-actions' || activeTab === 'world-modifiers')) {
+        if (!requestedDebugTab) return;
+        if (requestedDebugTab === 'admin' && inBattle && isAdmin) setActiveTab('admin');
+        clearRequestedDebugTab();
+    }, [requestedDebugTab, inBattle, isAdmin, clearRequestedDebugTab]);
+
+    // When leaving battle or losing admin while on an admin-only tab, switch back to Game State.
+    useEffect(() => {
+        if (
+            (!inBattle || !isAdmin) &&
+            (activeTab === 'battle-actions' || activeTab === 'world-modifiers' || activeTab === 'admin')
+        ) {
             setActiveTab('game-state');
         }
     }, [inBattle, isAdmin, activeTab]);
@@ -192,6 +204,12 @@ export default function DebugConsole({
 
     const debugTabs = (
             <>
+                <DebugAdminTab
+                    isActive={activeTab === 'admin'}
+                    inBattle={inBattle}
+                    lobbyClient={battleOrdersDebug?.lobbyClient ?? null}
+                    localPlayerId={battleOrdersDebug?.playerId ?? null}
+                />
                 <DebugBattleActionsTab isActive={activeTab === 'battle-actions'} inBattle={inBattle} isHost={isHost} skipCurrentTurn={skipCurrentTurn} />
                 <DebugWorldModifiersTab isActive={activeTab === 'world-modifiers'} inBattle={inBattle} />
                 <DebugGameStateTab
@@ -311,6 +329,12 @@ export default function DebugConsole({
 
             <div className="flex flex-col flex-1 min-h-0">
                     <div className="flex gap-1 px-2 border-b border-border-custom shrink-0">
+                        {inBattle && isAdmin && (
+                            <DebugTabButton isActive={activeTab === 'admin'} onClick={() => setActiveTab('admin')}>
+                                Admin
+                            </DebugTabButton>
+                        )}
+
                         {inBattle && isAdmin && (
                             <DebugTabButton
                                 isActive={activeTab === 'battle-actions'}

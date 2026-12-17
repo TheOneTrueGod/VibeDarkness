@@ -3,12 +3,12 @@ import LobbyArchiveTab from '../minionBattlesHomePage/LobbyArchive/LobbyArchiveT
 import type { CampaignHomeTabDef, CampaignHomeTabRenderProps } from './campaignHomeTabDef';
 import { CampaignHomeTabFrame } from './CampaignHomeTabFrame';
 
-export function CampaignHomeLobbyArchiveTab({ lobbyClient }: CampaignHomeTabRenderProps) {
+export function CampaignHomeLobbyArchiveTab({ lobbyClient, onJoinLobby }: CampaignHomeTabRenderProps) {
     const { canViewManagerScreens } = useCurrentUser();
     if (!canViewManagerScreens) return null;
     return (
         <CampaignHomeTabFrame>
-            <LobbyArchiveTab lobbyClient={lobbyClient} />
+            <LobbyArchiveTab lobbyClient={lobbyClient} onJoinLobby={onJoinLobby} />
         </CampaignHomeTabFrame>
     );
 }

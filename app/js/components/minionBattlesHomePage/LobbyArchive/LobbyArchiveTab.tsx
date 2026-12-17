@@ -8,12 +8,14 @@ import PanelLayout from '../PanelLayout';
 
 interface LobbyArchiveTabProps {
     lobbyClient: LobbyClient;
+    /** Admin-only: join a lobby's battle in progress. */
+    onJoinLobby?: (lobbyId: string) => void | Promise<void>;
 }
 
 /** `?replay=1` (with `?lobby=`) shows the selected lobby's battle replay full screen. */
 const REPLAY_PARAM = 'replay';
 
-export default function LobbyArchiveTab({ lobbyClient }: LobbyArchiveTabProps) {
+export default function LobbyArchiveTab({ lobbyClient, onJoinLobby }: LobbyArchiveTabProps) {
     const [searchParams, setSearchParams] = useSearchParams();
     const selectedLobbyId = searchParams.get('lobby');
     const watchingReplay = selectedLobbyId != null && searchParams.get(REPLAY_PARAM) === '1';
@@ -76,6 +78,7 @@ export default function LobbyArchiveTab({ lobbyClient }: LobbyArchiveTabProps) {
                         lobbyId={selectedLobbyId}
                         lobbyClient={lobbyClient}
                         onWatchReplay={handleWatchReplay}
+                        onJoinBattle={onJoinLobby}
                     />
                 ) : (
                     <div className="flex h-full items-center justify-center text-muted text-sm">

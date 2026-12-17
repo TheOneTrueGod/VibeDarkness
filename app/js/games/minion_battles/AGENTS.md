@@ -33,6 +33,7 @@ Paths below are relative to `app/js/games/minion_battles/`. **Do not treat this 
 | Directory | Purpose |
 |-----------|---------|
 | `game/` | Simulation and presentation: engine, state, renderer, camera, events, light grid, shared wire/runtime types, `GameObject`, and subfolders. |
+| `game/admin/` | Sync-safe admin commands (join character, summon, take over, heal/kill/move, world modifiers): order rows the host records at a pause plane, applied before unit orders. See `game/admin/AGENTS.md`. |
 | `game/managers/` | Slices of battle state (units, cards, projectiles, level events, special tiles). (`EffectManager` and `EffectEmitterManager` moved to `game/effects/`.) |
 | `game/deathEffects/` | Death VFX; standard purple Darkness dissolution is centralized in `darkCreatureDissolutionDef.ts` (see **writing-style-enemies** / **working-on-minion-battles** skills). |
 | `game/deathSequences/` | Cinematic (boss) deaths: pause → animation → resume, attached via `UnitDefEntry.deathSequence`. See its `AGENTS.md`. |
