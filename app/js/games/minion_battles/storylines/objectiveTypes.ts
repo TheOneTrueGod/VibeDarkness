@@ -4,6 +4,13 @@
  */
 
 import type { EffectImageKey } from '../game/effectImages';
+import type { BattleObjectiveDef, ShowObjectiveMarker } from './types';
+
+/**
+ * How few enemies must be left before an "eliminate them" objective marks each of them (a crowd needs no
+ * pointers; one or two stragglers rooted in the dark do).
+ */
+export const REMAINING_ENEMIES_MARKER_MAX = 3;
 
 export enum ObjectiveType {
     /** Move the party to a location (footprint tiles mark where to stand). */
@@ -26,11 +33,16 @@ export interface ObjectiveTypeDef {
      * hints — those objectives rely on the "!" marker alone.
      */
     tileImage: EffectImageKey | null;
+    /** Default "!" marker (`showObjectiveMarker`) for objectives of this type that set none. */
+    marker?: ShowObjectiveMarker;
 }
 
 export const OBJECTIVE_TYPE_DEFS: Record<ObjectiveType, ObjectiveTypeDef> = {
     [ObjectiveType.ReachLocation]: { tileImage: 'footprint' },
-    [ObjectiveType.EliminateAll]: { tileImage: null },
+    [ObjectiveType.EliminateAll]: {
+        tileImage: null,
+        marker: { enable: true, target: { type: 'remainingEnemies' }, showOffscreen: true },
+    },
     [ObjectiveType.KillTarget]: { tileImage: null },
     [ObjectiveType.Survive]: { tileImage: null },
     [ObjectiveType.Protect]: { tileImage: null },
@@ -39,4 +51,12 @@ export const OBJECTIVE_TYPE_DEFS: Record<ObjectiveType, ObjectiveTypeDef> = {
 
 export function getObjectiveTypeDef(type: ObjectiveType): ObjectiveTypeDef {
     return OBJECTIVE_TYPE_DEFS[type];
+}
+
+/**
+ * The "!" marker an objective draws: its own `showObjectiveMarker` (even `enable: false`) wins; otherwise its
+ * type's default `marker`; otherwise none.
+ */
+export function objectiveMarkerOf(def: BattleObjectiveDef): ShowObjectiveMarker | null {
+    return def.showObjectiveMarker ?? getObjectiveTypeDef(def.objectiveType).marker ?? null;
 }

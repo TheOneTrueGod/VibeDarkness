@@ -10,6 +10,7 @@ import { isTileInNearPositionArea } from '../../storylines/nearPositionArea';
 import { getBattleVariable } from '../battleVariables';
 import type { TriggerCondition } from './triggerTypes';
 import type { SpecialTile } from '../specialTiles/SpecialTile';
+import type { Unit } from '../units/Unit';
 
 export type MissionConditionContext = Pick<
     EngineContext,
@@ -38,12 +39,14 @@ export function isProgressAtLeast(progress: { current: number; total: number } |
     return progress.current >= progress.total * fraction - 1e-9;
 }
 
+/** A unit `eliminateAllEnemies` waits on: a living enemy that is not a clone. Also what its "!" markers point at. */
+export function isEliminationTarget(u: Unit): boolean {
+    return u.isAlive() && u.teamId === 'enemy' && !u.tags.includes(UnitTag.Clone);
+}
+
 export function evaluateVictoryCondition(ctx: MissionConditionContext, cond: VictoryCondition): boolean {
     if (cond.type === 'eliminateAllEnemies') {
-        const hasEnemies = ctx.units.some(
-            (u) => u.isAlive() && u.teamId === 'enemy' && !u.tags.includes(UnitTag.Clone),
-        );
-        return !hasEnemies;
+        return !ctx.units.some(isEliminationTarget);
     }
     if (cond.type === 'allUnitsNearPosition') {
         const alivePlayers = ctx.units.filter((u) => u.isPlayerControlled() && u.isAlive());

@@ -319,7 +319,13 @@ export type ObjectiveMarkerTarget =
     /** One marker above every living unit with this characterId (e.g. each spawner to destroy). */
     | { type: 'unitCharacterId'; characterId: string }
     /** One marker above the living unit with this tag nearest the local hero; moves on as it dies. */
-    | { type: 'nearestUnitTag'; tag: UnitTag };
+    | { type: 'nearestUnitTag'; tag: UnitTag }
+    /**
+     * One marker above every enemy `eliminateAllEnemies` still waits on, once at most `maxCount` (default
+     * `REMAINING_ENEMIES_MARKER_MAX`) are left, so stragglers out of sight can be found. The default marker of
+     * `ObjectiveType.EliminateAll`.
+     */
+    | { type: 'remainingEnemies'; maxCount?: number };
 
 /** Configuration for an in-world exclamation-mark marker shown above an objective target. */
 export interface ShowObjectiveMarker {

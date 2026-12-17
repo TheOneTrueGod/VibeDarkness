@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useMemo } from 'react';
 import type { GameEngine } from '../../game/GameEngine';
 import type { Camera } from '../../game/Camera';
-import type { BattleObjectiveDef, ObjectiveMarkerTarget } from '../../storylines/types';
+import type { BattleObjectiveDef, ObjectiveMarkerTarget, ShowObjectiveMarker } from '../../storylines/types';
+import { objectiveMarkerOf, REMAINING_ENEMIES_MARKER_MAX } from '../../storylines/objectiveTypes';
+import { isEliminationTarget } from '../../game/triggers/missionConditions';
 
 interface ObjectiveMarkerOverlayProps {
     engine: GameEngine;
@@ -19,7 +21,7 @@ const EDGE_PADDING = 44;
 const ARROW_RADIUS = 26;
 const ARROW_SIZE = 12;
 const MARKER_COLOR = '#facc15';
-/** Most markers one objective can draw (a `unitCharacterId` target marks every matching unit). */
+/** Most markers one objective can draw (`unitCharacterId` / `remainingEnemies` targets mark every match). */
 const MAX_MARKERS_PER_OBJECTIVE = 8;
 
 interface MarkerPoint {
@@ -31,12 +33,24 @@ interface MarkerPoint {
 }
 
 function markerSlots(target: ObjectiveMarkerTarget): number {
-    return target.type === 'unitCharacterId' ? MAX_MARKERS_PER_OBJECTIVE : 1;
+    if (target.type === 'unitCharacterId') return MAX_MARKERS_PER_OBJECTIVE;
+    if (target.type === 'remainingEnemies') {
+        return Math.min(target.maxCount ?? REMAINING_ENEMIES_MARKER_MAX, MAX_MARKERS_PER_OBJECTIVE);
+    }
+    return 1;
+}
+
+function unitPoint(u: { x: number; y: number; radius: number }): MarkerPoint {
+    return { x: u.x, y: u.y, displayY: u.y - u.radius - 20 };
 }
 
 /** Where each "!" of an objective goes this frame. */
 export function resolveObjectiveMarkerPoints(engine: GameEngine, target: ObjectiveMarkerTarget): MarkerPoint[] {
     if (target.type === 'position') return [{ x: target.x, y: target.y, displayY: target.y }];
+    if (target.type === 'remainingEnemies') {
+        const left = engine.units.filter(isEliminationTarget);
+        return left.length <= markerSlots(target) ? left.map(unitPoint) : [];
+    }
     if (target.type === 'nearestUnitTag') {
         const tagged = engine.units.filter((u) => u.isAlive() && u.tags.includes(target.tag));
         if (tagged.length === 0) return [];
@@ -53,7 +67,7 @@ export function resolveObjectiveMarkerPoints(engine: GameEngine, target: Objecti
                 }
             }
         }
-        return [{ x: nearest.x, y: nearest.y, displayY: nearest.y - nearest.radius - 20 }];
+        return [unitPoint(nearest)];
     }
     const matches = engine.units.filter((u) =>
         u.isAlive() &&
@@ -61,7 +75,7 @@ export function resolveObjectiveMarkerPoints(engine: GameEngine, target: Objecti
     );
     // A tag target keeps its old one-marker behaviour; a characterId target marks every match.
     const units = target.type === 'unitTag' ? matches.slice(0, 1) : matches.slice(0, MAX_MARKERS_PER_OBJECTIVE);
-    return units.map((u) => ({ x: u.x, y: u.y, displayY: u.y - u.radius - 20 }));
+    return units.map(unitPoint);
 }
 
 function slotKey(objectiveId: string, index: number): string {
@@ -74,7 +88,11 @@ export default function ObjectiveMarkerOverlay({
     battleObjectives,
 }: ObjectiveMarkerOverlayProps) {
     const markersWithConfig = useMemo(
-        () => battleObjectives.filter((obj) => obj.showObjectiveMarker?.enable),
+        () =>
+            battleObjectives.flatMap((obj) => {
+                const marker = objectiveMarkerOf(obj);
+                return marker?.enable ? [{ id: obj.id, marker }] : [];
+            }),
         [battleObjectives],
     );
 
@@ -171,7 +189,7 @@ export default function ObjectiveMarkerOverlay({
         const update = () => {
 
             for (const obj of markersWithConfig) {
-                const markerConfig = obj.showObjectiveMarker!;
+                const markerConfig: ShowObjectiveMarker = obj.marker;
                 const slots = markerSlots(markerConfig.target);
                 // Only objectives listed (and incomplete) in the objectives panel get a marker.
                 const points = engine.isBattleObjectiveActive(obj.id)
@@ -204,7 +222,7 @@ export default function ObjectiveMarkerOverlay({
     return (
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
             {markersWithConfig.flatMap((obj) =>
-                Array.from({ length: markerSlots(obj.showObjectiveMarker!.target) }, (_, i) => slotKey(obj.id, i)),
+                Array.from({ length: markerSlots(obj.marker.target) }, (_, i) => slotKey(obj.id, i)),
             ).map((key) => (
                 <div
                     key={key}
