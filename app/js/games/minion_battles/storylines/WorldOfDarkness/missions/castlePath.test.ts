@@ -105,7 +105,7 @@ const CASTLE_MISSIONS: CastleMission[] = [
     OVERGROWN_GARDEN, GARDEN_HEART, CHAPEL_WING, EAST_WALL_WALK, WIZARDS_TOWER, COURT_MAGICIAN_TOWER,
     BARRACKS_WING, WEST_WALL_WALK, ROYAL_CHAMBERS, ROYAL_BEDCHAMBER,
 ];
-const CH3_CAMPSITES: CampsiteMission[] = [CAMPSITE_CH3_CROSSROADS, CAMPSITE_CH3_TRAINING, CAMPSITE_CH3_WALLS];
+const CH3_CAMPSITES: CampsiteMission[] = [CAMPSITE_CH3_TRAINING, CAMPSITE_CH3_WALLS];
 
 function initMission(mission: CastleMission): GameEngine {
     resetGameObjectIdCounter(1);
@@ -221,11 +221,12 @@ describe('chapter 3 castle main path', () => {
         expect(CASTLE_CROSSROADS.mapPosition).toEqual(castleMapPosition(61, 47.5));
         expect(GREAT_HALL.mapPosition).toEqual(castleMapPosition(61, 45));
         expect(THE_KINGS_COURT.mapPosition).toEqual(castleMapPosition(61, 44));
-        expect(CAMPSITE_CH3_CROSSROADS.mapPosition).toEqual(castleMapPosition(61.42, 46.5));
         const ch3 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch3')!;
         expect(ch3.missionIds).toEqual(expect.arrayContaining([
-            CASTLE_CROSSROADS_MISSION_ID, CAMPSITE_CH3_CROSSROADS_MISSION_ID, GREAT_HALL_MISSION_ID, THE_KINGS_COURT_MISSION_ID,
+            CASTLE_CROSSROADS_MISSION_ID, GREAT_HALL_MISSION_ID, THE_KINGS_COURT_MISSION_ID,
         ]));
+        // The rest spot after the crossroads was taken off the map.
+        expect(ch3.missionIds).not.toContain(CAMPSITE_CH3_CROSSROADS_MISSION_ID);
     });
 
     it('every chapter 3 castle campsite but the training one grants rank 11-12 core research', () => {
@@ -263,7 +264,7 @@ describe('chapter 3 castle main path', () => {
         }
     });
 
-    it('unlocks crossroads -> great hall -> king in order, with the campsite after the crossroads', () => {
+    it('unlocks crossroads -> great hall -> king in order, with no campsite after the crossroads', () => {
         const unlockedAfter = (results: MissionResult[]) => getUnlockedMissionIds(WorldOfDarknessStoryline, results);
 
         let unlocked = unlockedAfter(THROUGH_COURTYARD);
@@ -274,13 +275,13 @@ describe('chapter 3 castle main path', () => {
 
         unlocked = unlockedAfter([...THROUGH_COURTYARD, victory(CASTLE_CROSSROADS_MISSION_ID)]);
         expect(unlocked.has(GREAT_HALL_MISSION_ID)).toBe(true);
-        expect(unlocked.has(CAMPSITE_CH3_CROSSROADS_MISSION_ID)).toBe(true);
+        expect(unlocked.has(CAMPSITE_CH3_CROSSROADS_MISSION_ID)).toBe(false);
         expect(unlocked.has(THE_KINGS_COURT_MISSION_ID)).toBe(false);
 
         unlocked = unlockedAfter([...THROUGH_COURTYARD, victory(CASTLE_CROSSROADS_MISSION_ID), victory(GREAT_HALL_MISSION_ID)]);
         expect(unlocked.has(THE_KINGS_COURT_MISSION_ID)).toBe(true);
 
-        // Continue after the crossroads goes on up the main path, not to the campsite.
+        // Continue after the crossroads goes on up the main path.
         expect(getNextVictoryMissionId(CASTLE_CROSSROADS_MISSION_ID, [WorldOfDarknessStoryline])).toBe(GREAT_HALL_MISSION_ID);
         expect(getNextVictoryMissionId('the_castle_courtyard', [WorldOfDarknessStoryline])).toBe(KENNELS_AND_RANGE_MISSION_ID);
     });

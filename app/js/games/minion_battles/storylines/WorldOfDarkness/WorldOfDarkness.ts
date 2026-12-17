@@ -12,23 +12,19 @@ import {
     WOD_CH2_MAP_Y_ROW1,
     WOD_CH2_SIDE_QUEST_REGION,
 } from './chapter2Map';
-import { WOD_CH0_MAP_X_COL2, WOD_CH0_MAP_Y_ROW1 } from './chapter0Map';
+import { WOD_CH0_MAP_X_COL2, WOD_CH0_MAP_X_COL3, WOD_CH0_MAP_Y_ROW0, WOD_CH0_MAP_Y_ROW1 } from './chapter0Map';
 import {
     CAMPSITE_CH2_FIRST_MISSION_ID,
     CAMPSITE_MISSION_ID,
     CAMPSITE_2_MISSION_ID,
-    CAMPSITE_CH3_CROSSROADS_MISSION_ID,
     CAMPSITE_CH3_TRAINING_MISSION_ID,
     CAMPSITE_CH3_WALLS_MISSION_ID,
 } from './questMissions/campsite';
 import { CORE_UPGRADE_CH3_MISSION_ID } from './questMissions/coreUpgrade';
 import {
-    castleMapPosition,
     WOD_CH3_MAP_BACKGROUND,
     WOD_CH3_MAP_SCALE,
-    WOD_CH3_SIDE_QUEST_ICE_HOUSE_POSITION,
     WOD_CH3_PICK_THE_ORCHARD_POSITION,
-    WOD_CH3_SIDE_QUEST_REGION,
 } from './chapter3Map';
 import { chapter3MapFog } from './chapter3Fog';
 import { EAST_OF_THE_CAVE_MISSION_ID } from './missions/011_east_of_the_cave';
@@ -87,10 +83,10 @@ export const WOD_SOUTH_GATE_SWARM_BANK_ID = 'wod_south_gate_swarm';
 /** Dedicated map node for Crystal Corruption. */
 export const WOD_CRYSTAL_CORRUPTION_BANK_ID = 'wod_crystal_corruption';
 
-/** Dedicated chapter 3 castle node for Forage the Garden. */
+/** Dedicated node for Forage the Garden (admin-only Chapter 0). */
 export const WOD_FORAGE_THE_GARDEN_BANK_ID = 'wod_forage_the_garden';
 
-/** Dedicated map nodes for the optional food side quests (the orchard after the garden; the ice house in the Side Quest box). */
+/** Dedicated map nodes for the optional food side quests (the orchard after the garden; the ice house in Chapter 0). */
 export const WOD_PICK_THE_ORCHARD_BANK_ID = 'wod_pick_the_orchard';
 export const WOD_RAID_THE_ICE_HOUSE_BANK_ID = 'wod_raid_the_ice_house';
 
@@ -168,15 +164,14 @@ export const WOD_CRYSTAL_CORRUPTION_BANK: QuestSlotBank = {
     questDefId: CRYSTAL_CORRUPTION_QUEST_ID,
 };
 
-/** Map node that starts Forage the Garden: on the ice house (63_49), after The Overgrown Garden. */
+/** Map node that starts Forage the Garden. Parked in the admin-only Chapter 0, open with no requirement. */
 export const WOD_FORAGE_THE_GARDEN_BANK: QuestSlotBank = {
     id: WOD_FORAGE_THE_GARDEN_BANK_ID,
     title: FORAGE_THE_GARDEN.title,
-    unlockAfterMissionId: OVERGROWN_GARDEN_MISSION_ID,
     requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
     filters: {},
     displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
-    mapPosition: castleMapPosition(63, 49),
+    mapPosition: { x: WOD_CH0_MAP_X_COL3, y: WOD_CH0_MAP_Y_ROW0 },
     isSideQuest: true,
     questDefId: FORAGE_THE_GARDEN_QUEST_ID,
 };
@@ -196,17 +191,16 @@ export const WOD_PICK_THE_ORCHARD_BANK: QuestSlotBank = {
     questDefId: PICK_THE_ORCHARD_QUEST_ID,
 };
 
-/** Optional food side quest in chapter 3's Side Quest box, open once the party reaches the courtyard. Never gates the main path. */
+/** Optional food side quest. Parked in the admin-only Chapter 0, open with no requirement. */
 export const WOD_RAID_THE_ICE_HOUSE_BANK: QuestSlotBank = {
     id: WOD_RAID_THE_ICE_HOUSE_BANK_ID,
     title: RAID_THE_ICE_HOUSE.title,
-    unlockAfterMissionId: THE_CASTLE_COURTYARD_MISSION_ID,
     requiredClears: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
     filters: {},
     displaySlotCount: WOD_DEDICATED_QUEST_REQUIRED_CLEARS,
-    mapPosition: WOD_CH3_SIDE_QUEST_ICE_HOUSE_POSITION,
+    mapPosition: { x: WOD_CH0_MAP_X_COL3, y: WOD_CH0_MAP_Y_ROW1 },
     isSideQuest: true,
-    // Drawn in the side-quest purple, like its box and Pick the Orchard.
+    // Drawn in the side-quest purple, like Pick the Orchard.
     mapNodeKind: 'optionalQuest',
     questDefId: RAID_THE_ICE_HOUSE_QUEST_ID,
 };
@@ -259,8 +253,6 @@ export const WorldOfDarknessStoryline: StorylineDef = {
         { fromMissionId: THE_CASTLE_COURTYARD_MISSION_ID, result: 'victory', toMissionId: CASTLE_CROSSROADS_MISSION_ID },
         { fromMissionId: CASTLE_CROSSROADS_MISSION_ID, result: 'victory', toMissionId: GREAT_HALL_MISSION_ID },
         { fromMissionId: GREAT_HALL_MISSION_ID, result: 'victory', toMissionId: THE_KINGS_COURT_MISSION_ID },
-        // Listed after the great hall edge, so Continue after the crossroads goes on to the great hall.
-        { fromMissionId: CASTLE_CROSSROADS_MISSION_ID, result: 'victory', toMissionId: CAMPSITE_CH3_CROSSROADS_MISSION_ID },
         // Training Grounds first, so Continue after the kennels goes on into the training ring.
         { fromMissionId: KENNELS_AND_RANGE_MISSION_ID, result: 'victory', toMissionId: TRAINING_GROUNDS_MISSION_ID },
         { fromMissionId: KENNELS_AND_RANGE_MISSION_ID, result: 'victory', toMissionId: CAMPSITE_CH3_TRAINING_MISSION_ID },
@@ -333,24 +325,23 @@ export const WorldOfDarknessStoryline: StorylineDef = {
             description:
                 'Campsite missions in this chapter should generally grant tier 11 or 12 research (new first abilities, or upgrades to the ones chosen in chapter 2).',
             unlockAfterMissionId: 'displacer',
-            questBankIds: [WOD_FORAGE_THE_GARDEN_BANK_ID, WOD_PICK_THE_ORCHARD_BANK_ID, WOD_RAID_THE_ICE_HOUSE_BANK_ID],
+            questBankIds: [WOD_PICK_THE_ORCHARD_BANK_ID],
             // Story order, one path at a time: training grounds, garden, court magician, royal
             // bedchamber, then the great hall and the king.
             missionIds: [
                 CORE_UPGRADE_CH3_MISSION_ID, EAST_OF_THE_CAVE_MISSION_ID, THE_CASTLE_COURTYARD_MISSION_ID,
                 KENNELS_AND_RANGE_MISSION_ID, TRAINING_GROUNDS_MISSION_ID, CAMPSITE_CH3_TRAINING_MISSION_ID,
                 OVERGROWN_GARDEN_MISSION_ID, GARDEN_HEART_MISSION_ID,
-                CASTLE_CROSSROADS_MISSION_ID, CAMPSITE_CH3_CROSSROADS_MISSION_ID,
+                CASTLE_CROSSROADS_MISSION_ID,
                 CHAPEL_WING_MISSION_ID, EAST_WALL_WALK_MISSION_ID, CAMPSITE_CH3_WALLS_MISSION_ID,
                 WIZARDS_TOWER_MISSION_ID, COURT_MAGICIAN_TOWER_MISSION_ID,
                 BARRACKS_WING_MISSION_ID, WEST_WALL_WALK_MISSION_ID, ROYAL_CHAMBERS_MISSION_ID, ROYAL_BEDCHAMBER_MISSION_ID,
                 GREAT_HALL_MISSION_ID, THE_KINGS_COURT_MISSION_ID,
             ],
             mapBackground: WOD_CH3_MAP_BACKGROUND,
-            mapRegions: [WOD_CH3_SIDE_QUEST_REGION],
             mapScale: WOD_CH3_MAP_SCALE,
             storyBackdrop: 'missionMap',
-            mapFog: chapter3MapFog(`questBank:${WOD_FORAGE_THE_GARDEN_BANK_ID}`),
+            mapFog: chapter3MapFog(),
         },
         {
             // Admin-only holding ground for missions not yet placed in a player chapter.
@@ -359,7 +350,7 @@ export const WorldOfDarknessStoryline: StorylineDef = {
             numeral: '0',
             title: 'Unused Missions',
             adminOnly: true,
-            questBankIds: [WOD_SCAVENGE_THE_PLAINS_BANK_ID],
+            questBankIds: [WOD_SCAVENGE_THE_PLAINS_BANK_ID, WOD_FORAGE_THE_GARDEN_BANK_ID, WOD_RAID_THE_ICE_HOUSE_BANK_ID],
             missionIds: ['thornbinder_arena', 'south_gate_swarm', 'crystal_corruption', 'the_circle', 'court_magician'],
         },
     ],

@@ -185,14 +185,15 @@ describe('groupMissionsByChapter', () => {
         const ids = listedIds(ch3);
         const standalone = ids.filter((id) => chapter.missionIds.includes(id));
         expect(standalone).toEqual(chapter.missionIds.filter((id) => battles.some((m) => m.missionId === id)));
-        const garden = ids.indexOf('quest_castle_herb_beds');
-        const unlockAfter = STORYLINES[0].questSlotBanks!.find((b) => b.questDefId === questItem('forage_the_garden')?.quest.id)
+        const orchard = ids.indexOf('quest_castle_orchard');
+        const unlockAfter = STORYLINES[0].questSlotBanks!.find((b) => b.questDefId === questItem('pick_the_orchard')?.quest.id)
             ?.unlockAfterMissionId;
-        expect(garden).toBe(ids.indexOf(unlockAfter!) + 1);
+        expect(orchard).toBe(ids.indexOf(unlockAfter!) + 1);
     });
 
     it('groups a quest into one item with its non-combat slots as placeholders', () => {
-        expect(groupOf('quest_castle_herb_beds')).toBe('world_of_darkness/wod_ch3');
+        expect(groupOf('quest_castle_orchard')).toBe('world_of_darkness/wod_ch3');
+        expect(groupOf('quest_castle_herb_beds')).toBe('world_of_darkness/wod_ch0');
         expect(groupOf('quest_push_north')).toBe('world_of_darkness/wod_ch2');
         expect(groupOf('swarm_pressure')).toBe('bunker_at_the_end/bunker_ch1');
         const swarmling = items.find(

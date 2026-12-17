@@ -72,36 +72,6 @@ export const chapter3Scripts = {
             attune_crystals: 'Attune all of the crystals',
         },
     },
-    // TODO(story): placeholder copy for the castle's main path.
-    castle_crossroads: {
-        name: 'The Crossroads',
-        description: 'Beyond the courtyard, old roads cross among the trees. The great hall stands to the north.',
-        objectives: {
-            enter_hall: 'Enter the great hall',
-            survive_horde: 'Survive the horde',
-            eliminate: 'Eliminate them',
-        },
-        preMissionStory: preMissionLine('The courtyard is quiet now. North, past the trees, a lamp still burns in the great hall.'),
-    },
-    campsite_ch3_crossroads: campsiteScript,
-    great_hall: {
-        name: 'The Great Hall',
-        description: 'The hall before the throne room has been laid out as a chessboard, and its black pieces are awake.',
-        objectives: {
-            clear_board: 'Clear the board',
-        },
-        preMissionStory: preMissionLine(
-            'The great hall floor is a chessboard of black and white stone. At the far end, sixteen black pieces stand in their ranks, and they turn to face you.',
-        ),
-    },
-    the_kings_court: {
-        name: "The King's Court",
-        description: 'Something waits on the throne at the end of the bridge.',
-        objectives: {
-            defeat_boss: 'Defeat the beast on the throne',
-        },
-        preMissionStory: preMissionLine('The throne room doors stand open. Something large is breathing in the dark.'),
-    },
     // TODO(story): placeholder copy for the optional training branch.
     kennels_and_range: {
         name: 'The Kennels',
@@ -141,6 +111,17 @@ export const chapter3Scripts = {
             defeat_boss: 'Defeat the beast in the garden',
         },
         preMissionStory: preMissionLine('The fountain still runs. Beyond it, among the hedges, something large is waiting.'),
+    },
+    // TODO(story): placeholder copy for the castle's main path.
+    castle_crossroads: {
+        name: 'The Crossroads',
+        description: 'Beyond the courtyard, old roads cross among the trees. The great hall stands to the north.',
+        objectives: {
+            enter_hall: 'Enter the great hall',
+            survive_horde: 'Survive the horde',
+            eliminate: 'Eliminate them',
+        },
+        preMissionStory: preMissionLine('The courtyard is quiet now. North, past the trees, a lamp still burns in the great hall.'),
     },
     // TODO(story): placeholder copy for the wizard tower branch.
     chapel_wing: {
@@ -210,5 +191,23 @@ export const chapter3Scripts = {
             defeat_boss: 'Defeat the beast in the bedchamber',
         },
         preMissionStory: preMissionLine('A low growl comes from the bedchamber. Whatever tore the bed has come home.'),
+    },
+    great_hall: {
+        name: 'The Great Hall',
+        description: 'The hall before the throne room has been laid out as a chessboard, and its black pieces are awake.',
+        objectives: {
+            clear_board: 'Clear the board',
+        },
+        preMissionStory: preMissionLine(
+            'The great hall floor is a chessboard of black and white stone. At the far end, sixteen black pieces stand in their ranks, and they turn to face you.',
+        ),
+    },
+    the_kings_court: {
+        name: "The King's Court",
+        description: 'Something waits on the throne at the end of the bridge.',
+        objectives: {
+            defeat_boss: 'Defeat the beast on the throne',
+        },
+        preMissionStory: preMissionLine('The throne room doors stand open. Something large is breathing in the dark.'),
     },
 } satisfies Record<string, MissionScript>;

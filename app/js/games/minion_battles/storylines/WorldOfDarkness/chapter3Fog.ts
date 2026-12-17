@@ -40,8 +40,8 @@ function tiles(col: number, row: number, cols = 1, rows = 1): CampaignMapRect {
     };
 }
 
-/** Chapter 3 `mapFog`. `forageBankKey` is the map node key of the Forage the Garden quest node. */
-export function chapter3MapFog(forageBankKey: string): CampaignMapFogDef {
+/** Chapter 3 `mapFog`. */
+export function chapter3MapFog(): CampaignMapFogDef {
     return {
         opacity: 0.68,
         defaultRevealSize: WOD_CH3_TILE_PX * 1.5,
@@ -67,7 +67,6 @@ export function chapter3MapFog(forageBankKey: string): CampaignMapFogDef {
             [ROYAL_BEDCHAMBER_MISSION_ID]: [tiles(60, 44, 1, 2)],
             [GREAT_HALL_MISSION_ID]: [tiles(61, 45, 1, 2)],
             [THE_KINGS_COURT_MISSION_ID]: [tiles(61, 43, 1, 2)],
-            [forageBankKey]: [tiles(63, 49, 2, 1)],
         },
     };
 }

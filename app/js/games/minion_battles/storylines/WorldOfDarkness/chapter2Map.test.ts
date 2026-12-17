@@ -106,7 +106,7 @@ describe('chapter 2 mission map grid', () => {
     it('parks Scavenge the Plains in Chapter 0, not chapter 2', () => {
         const ch0 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch0')!;
         const ch2 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch2')!;
-        expect(ch0.questBankIds).toEqual([WOD_SCAVENGE_THE_PLAINS_BANK.id]);
+        expect(ch0.questBankIds).toContain(WOD_SCAVENGE_THE_PLAINS_BANK.id);
         expect(ch2.questBankIds).not.toContain(WOD_SCAVENGE_THE_PLAINS_BANK.id);
         expect(WOD_SCAVENGE_THE_PLAINS_BANK.mapPosition).toEqual({ x: WOD_CH0_MAP_X_COL2, y: WOD_CH0_MAP_Y_ROW1 });
     });

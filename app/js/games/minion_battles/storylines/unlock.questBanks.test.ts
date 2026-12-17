@@ -142,6 +142,9 @@ describe('WorldOfDarkness chapter 2 quest banks', () => {
             WOD_CRYSTAL_CORRUPTION_BANK,
             WOD_SCAVENGE_THE_PLAINS_BANK,
             WOD_INVESTIGATE_THE_WILDLIFE_BANK,
+            // Parked in Chapter 0 with no requirement: always open.
+            WOD_FORAGE_THE_GARDEN_BANK,
+            WOD_RAID_THE_ICE_HOUSE_BANK,
         ]);
     });
 
