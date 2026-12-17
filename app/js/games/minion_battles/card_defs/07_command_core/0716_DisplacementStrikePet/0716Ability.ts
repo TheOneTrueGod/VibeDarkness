@@ -1,8 +1,8 @@
 /**
  * Displacement Strike (spirit side) - the pet ability behind the player's Displacement Strike card (0715).
  *
- * The spirit flickers apart (`CasterSplitFlicker`), then two clones of it appear round the target and the
- * spirit dashes through it (`DashStrike`). Each clone opens with a Dog Bite (0701, a dash-through strike) on a
+ * The spirit flickers apart (`CasterSplitFlicker`), then a clone of it appears near the target and the
+ * spirit dashes through it (`DashStrike`). The clone opens with a Dog Bite (0701, a dash-through strike) on a
  * living enemy target, then hunts on its own: clones are ordinary `spirit_clone` pets of the spirit's owner
  * (`spawnPetForOwner`), with the spirit's abilities and modifiers, so commands can pick them too. They last
  * `DISPLACEMENT_STRIKE_CLONE_SECONDS` with the `'finishCast'` expiry policy (a clone whose time runs out
@@ -223,7 +223,7 @@ export const DisplacementStrikePetAbility: AbilityStatic = defineAbility({
     getRange: () => ({ minRange: 0, maxRange: 100000 }),
     getTooltipText(): string[] {
         return [
-            `Dash through the target for {${DISPLACEMENT_STRIKE_DAMAGE}} damage. Clones hunt for {${DISPLACEMENT_STRIKE_CLONE_SECONDS}} seconds`,
+            `Dash through the target for {${DISPLACEMENT_STRIKE_DAMAGE}} damage. The clone hunts for {${DISPLACEMENT_STRIKE_CLONE_SECONDS}} seconds`,
         ];
     },
 });

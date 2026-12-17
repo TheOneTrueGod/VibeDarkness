@@ -174,8 +174,8 @@ export const commandCoreTree: ResearchTreeDef = {
         {
             id: COMMAND_CORE_NODE_DISPLACEMENT_STRIKE,
             title: 'Displacement Strike',
-            description: `Order your spirit to {Displacement Strike}: {${DISPLACEMENT_STRIKE_CLONE_COUNT}} clones strike the target, then hunt for {${DISPLACEMENT_STRIKE_CLONE_SECONDS}}s.`,
-            flavorText: 'One shadow, then four. Only one of them is real.',
+            description: `Order your spirit to {Displacement Strike}: {${DISPLACEMENT_STRIKE_CLONE_COUNT}} clone strikes the target, then hunts for {${DISPLACEMENT_STRIKE_CLONE_SECONDS}}s.`,
+            flavorText: 'One shadow, then two. Only one of them is real.',
             order: 22,
             tier: 11,
             position: { x: 370, y: 160 },

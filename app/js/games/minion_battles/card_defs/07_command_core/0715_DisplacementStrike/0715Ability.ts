@@ -1,7 +1,7 @@
 /**
  * Displacement Strike - player command card. The player picks a point round the spirit (an anchored select,
- * `anchorUnit: 'casterPet'`); the spirit splits there into two clones that dash through the enemy at that
- * point, then hunt on their own for a few seconds (pet ability 0716). Same pattern as Fling Thorns (0714 → 0705).
+ * `anchorUnit: 'casterPet'`); the spirit splits there, and it and a clone dash through the enemy at that
+ * point; the clone then hunts on its own for a few seconds (pet ability 0716). Same pattern as Fling Thorns (0714 → 0705).
  * Only a free pet that owns 0716 (the real spirit, never a clone) is commanded; with none the cast fizzles.
  */
 
@@ -114,7 +114,7 @@ export const DisplacementStrikeAbility = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Your spirit and {${DISPLACEMENT_STRIKE_CLONE_COUNT}} clones strike for {${DISPLACEMENT_STRIKE_DAMAGE}} damage, then the clones hunt for {${DISPLACEMENT_STRIKE_CLONE_SECONDS}} seconds`,
+            `Your spirit and {${DISPLACEMENT_STRIKE_CLONE_COUNT}} clone strike for {${DISPLACEMENT_STRIKE_DAMAGE}} damage, then the clone hunts for {${DISPLACEMENT_STRIKE_CLONE_SECONDS}} seconds`,
         ];
     },
 
