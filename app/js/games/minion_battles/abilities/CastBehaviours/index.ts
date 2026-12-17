@@ -29,6 +29,8 @@ import { Tow, type TowOptions, type TowBehaviour } from './TowBehaviour';
 import { DashWings, type DashWingsOptions, type DashWingsBehaviour } from './DashWingsBehaviour';
 import { ClearHostileTerrainBehaviour, type HostileClearCells } from './ClearHostileTerrainBehaviour';
 import { StretchLeash, ReelToLeash, type StretchLeashConfig, type StretchLeashBehaviour, type ReelToLeashBehaviour } from './LeashBehaviours';
+import { KinematicTravel, type KinematicTravelConfig, type KinematicTravelBehaviour } from './KinematicTravelBehaviour';
+import { TimeStopWindow, type TimeStopWindowConfig, type TimeStopWindowBehaviour } from './TimeStopWindowBehaviour';
 import type { CastBehaviourTickContext } from '../castBehaviourTypes';
 
 export const CastBehaviours = {
@@ -108,6 +110,18 @@ export const CastBehaviours = {
     StretchLeash: (config: StretchLeashConfig): StretchLeashBehaviour => StretchLeash(config),
     /** Pulls a tethered caster back to its leash edge over its window and releases the stretch (the Snapjaw's reel). */
     ReelToLeash: (): ReelToLeashBehaviour => ReelToLeash(),
+    /**
+     * Carries the caster through a list of waypoints over its window by setting its position (no forced movement,
+     * so structures can travel), on an easing curve, ending exactly on the last one. Optional render-only hop
+     * (`arc` leap, `hopPerSegment` steps, `hover` glide) and `onMove` / `onWaypoint` / `onLand` hooks. An interrupt
+     * snaps the caster onto the nearest point of its path. Board Move (1801) is the first user.
+     */
+    KinematicTravel: (config: KinematicTravelConfig): KinematicTravelBehaviour => KinematicTravel(config),
+    /**
+     * Stops time for its window (`engine.startTimeStop`), the caster exempt by default; ends on the window's last
+     * tick or an interrupt. Put it on an overlay interval to cover several intervals.
+     */
+    TimeStopWindow: (config?: TimeStopWindowConfig): TimeStopWindowBehaviour => TimeStopWindow(config),
 };
 
 export { BaseAttackBehaviour } from './BaseAttackBehaviour';

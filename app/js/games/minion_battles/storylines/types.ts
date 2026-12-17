@@ -20,6 +20,7 @@ import type {
     StoryChoiceOptionRow,
 } from './storyTypes';
 import type { WorldModifierDef } from '../worldModifiers/types';
+import type { DirectorConfig } from '../game/directors/directorConfig';
 import type { OverlapMethod } from '../game/LightGrid';
 import type { LightType } from '../game/lighting/lightTypes';
 import type {
@@ -864,6 +865,11 @@ export interface MissionBattleConfig {
     };
     /** World modifiers active for this mission (merged with builtins and story sources at load time). */
     worldModifiers?: WorldModifierDef[];
+    /**
+     * Directors (`game/directors/`): serialized per-tick controllers that coordinate a set of units, e.g. the
+     * `chessBoard` director that plays the board pieces standing on a board. Created after the units spawn.
+     */
+    directors?: DirectorConfig[];
     /**
      * Optional NPC groups players with CONTROL_NPCS permission may control instead of a hero.
      * Character select shows one card per entry; selection is `control_enemy:<groupId>`.

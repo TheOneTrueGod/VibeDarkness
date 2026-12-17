@@ -95,7 +95,7 @@ const THRONE_ROOM = [
     // Treasury rooms inside the north wall (rows 0-11 of row 43 are outside the moat).
     ...segmentRect(61, 43, { col: 0, row: 12 }, { col: SIZE - 1, row: SIZE - 1 }),
 ];
-/** The bridge's north door into the throne room. */
+/** The checkered hall's north door into the throne room. */
 const THRONE_DOOR = segmentRect(61, 44, { col: 10, row: 21 }, { col: 11, row: 21 });
 const ROYAL_CHAMBERS = segmentCells([[59, 44], [60, 44], [59, 45], [60, 45]]);
 /** The west wall walk's one 2-wide door into the royal chambers (58_44 guard room -> master bedroom). */
@@ -266,7 +266,7 @@ describe('castle segments (58-64 x 43-49)', () => {
         }
     });
 
-    it('reaches the throne room only over the chasm bridge', () => {
+    it('reaches the throne room only across the checkered hall', () => {
         const grid = stitchCastle();
         expect(reachedIn(grid, THRONE_ROOM)).toBeGreaterThan(0);
         expect(reachedIn(paintCells(grid, THRONE_DOOR, TerrainType.Rock), THRONE_ROOM)).toBe(0);
@@ -303,7 +303,7 @@ describe('castle segments (58-64 x 43-49)', () => {
         expect(reachedIn(shut, BARRACKS_YARD)).toBe(0);
         expect(reachedIn(shut, SALLY_PORT)).toBeGreaterThan(0);
 
-        // Great hall: north onto the bridge, the only way to the throne room.
+        // Great hall: north across the checkered hall, the only way to the throne room.
         expect(joined(grid, local(61, 46, { col: 10, row: 19 }), local(61, 44, { col: 10, row: 4 }))).toBe(true);
     });
 

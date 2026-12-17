@@ -84,10 +84,12 @@ registerWorldOfDarknessSegments();
 
 type Cell = { col: number; row: number };
 
-/** Walking missions: from the entry to the exit. (The Overgrown Garden and The Training Grounds have no exit.) */
+/**
+ * Walking missions: from the entry to the exit. (The Overgrown Garden and The Training Grounds have no exit; The Great
+ * Hall is a scripted set-piece fight, see `015_great_hall.test.ts`.)
+ */
 const WALKS: { mission: CastleMission; script: { objectives: { reach_exit: string } } }[] = [
     { mission: CASTLE_CROSSROADS, script: chapter3Scripts.castle_crossroads },
-    { mission: GREAT_HALL, script: chapter3Scripts.great_hall },
     { mission: CHAPEL_WING, script: chapter3Scripts.chapel_wing },
     { mission: EAST_WALL_WALK, script: chapter3Scripts.east_wall_walk },
     { mission: BARRACKS_WING, script: chapter3Scripts.barracks_wing },
@@ -218,7 +220,7 @@ describe('chapter 3 castle main path', () => {
 
     it('nodes sit on their castle tiles on the Mission Map', () => {
         expect(CASTLE_CROSSROADS.mapPosition).toEqual(castleMapPosition(61, 47.5));
-        expect(GREAT_HALL.mapPosition).toEqual(castleMapPosition(61, 45.5));
+        expect(GREAT_HALL.mapPosition).toEqual(castleMapPosition(61, 45));
         expect(THE_KINGS_COURT.mapPosition).toEqual(castleMapPosition(61, 44));
         expect(CAMPSITE_CH3_CROSSROADS.mapPosition).toEqual(castleMapPosition(61.42, 46.5));
         const ch3 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch3')!;

@@ -1,8 +1,8 @@
 /**
  * 61_46 Great Hall - part of the castle around the 61_49 gate (see castle/index.ts for the plan).
  *
- * Feasting hall and the door into the keep: from the crossroads (south) the walk leads north onto
- * the chasm bridge, and the wing runs west into the barracks yard and east into the chapel yard
+ * Feasting hall and the door into the keep: from the crossroads (south) the walk leads north into
+ * the checkered hall, and the wing runs west into the barracks yard and east into the chapel yard
  * through the gap between the long tables. A split high table at the north end.
  * No light spots unless listed in the POIs: the castle is meant to be dark.
  * Generated with terrain/mapTools-style painting on one castle-wide canvas, so seams always line up.

@@ -67,6 +67,19 @@ import {
     ENEMY_CREEPER,
     ENEMY_SNAPJAW,
     ENEMY_GLOAM_LILY,
+    ENEMY_CHESS_PAWN,
+    ENEMY_CHESS_KNIGHT,
+    ENEMY_CHESS_BISHOP,
+    ENEMY_CHESS_ROOK,
+    ENEMY_CHESS_QUEEN,
+    ENEMY_CHESS_KING,
+    CHESS_PAWN_HP,
+    CHESS_KNIGHT_HP,
+    CHESS_BISHOP_HP,
+    CHESS_ROOK_HP,
+    CHESS_QUEEN_HP,
+    CHESS_KING_HP,
+    CHESS_KING_LAST_STAND,
 } from '../../../constants/enemyConstants';
 import { NODE_TREE_COMPONENT } from '../components/nodeTree';
 import { NODE_REGROWTH_COMPONENT } from '../components/nodeRegrowth';
@@ -74,6 +87,8 @@ import { SPAWNER_COMPONENT } from '../components/spawnerComponent';
 import { BURROW_HOP_COMPONENT } from '../components/burrowHop';
 import { ROUND_HOP_COMPONENT } from '../components/roundHop';
 import { CADENCE_CAST_COMPONENT } from '../components/cadenceCast';
+import { BOARD_PIECE_COMPONENT } from '../components/boardPiece';
+import type { BoardLastStandDef, BoardMovesetId } from '../../boardPieces/boardTypes';
 import type { DamageTakenMultiplier, FlatDamageReduction } from '../flatDamageReduction';
 import type { UnitRenderOptions } from '../unitRenderOptions';
 import {
@@ -114,6 +129,7 @@ import {
     NIGHTBLOOM_SECONDARY,
 } from '../../../card_defs/16_enemy_garden_heart/gardenHeartConstants';
 import { GARDEN_HEART_MAX_HP, GARDEN_HEART_PHASES } from '../../../card_defs/16_enemy_garden_heart/gardenHeartPhases';
+import { BOARD_MOVE_ABILITY_ID } from '../../../card_defs/18_enemy_chess/chessConstants';
 
 /**
  * Defines the spawn animation played when a unit of this type enters the field via darknessSpawn.
@@ -215,7 +231,13 @@ export type EnemyUnitId =
     | 'hive_gourd'
     | 'creeper'
     | 'snapjaw'
-    | 'gloam_lily';
+    | 'gloam_lily'
+    | 'chess_pawn'
+    | 'chess_knight'
+    | 'chess_bishop'
+    | 'chess_rook'
+    | 'chess_queen'
+    | 'chess_king';
 export type UnitDefId = PlayerUnitDefId | EnemyUnitId;
 
 /**
@@ -406,6 +428,47 @@ export interface UnitDefEntry {
      * AI tree despawns it once no master of that type is alive. See `units/boundUnits.ts`.
      */
     boundToCharacterId?: string;
+}
+
+
+/** A chess piece breaking: its body shudders and wipes away while obsidian chips scatter. */
+const CHESS_PIECE_DEATH_VFX: VisualEffectDef[] = [
+    { type: 'remnant', duration: 0.45, dissolve: 'wipe', shakeAmplitudePx: 2.5, shakeAmplitudeEndPx: 0.5, corruptionTint: false },
+    { type: 'particleRing', imageKey: 'rockChip', count: 7 },
+    { type: 'particleRing', imageKey: 'darkBlob', count: 3 },
+];
+
+/**
+ * Shared shape of the chess army's defs (`game/boardPieces/`): animated obsidian pieces that never walk (`speed: 0`)
+ * and move only square to square through the `boardPiece` component. `Structure` keeps them from being pushed,
+ * nudged, knocked back or lifted, so they always stand on a cell centre; every radius stays under half a cell.
+ */
+function chessPieceDef(
+    moveset: BoardMovesetId,
+    def: Pick<UnitDefEntry, 'displayName' | 'baseSpawn' | 'hp' | 'uiDescription'> & { size?: UnitSize; radius?: number },
+    lastStand?: BoardLastStandDef,
+): UnitDefEntry {
+    const spriteKey = `chess_${moveset}` as const;
+    return {
+        bodyColor: 0x1a1024,
+        sprite: UNIT_SPRITE_URLS[spriteKey],
+        characterSpriteKey: spriteKey,
+        bestiary: { abilityIds: [BOARD_MOVE_ABILITY_ID] },
+        speed: 0,
+        stamina: 1,
+        perceptionRange: 520,
+        creatureType: 'dark_creature',
+        tags: [UnitTag.Structure, UnitTag.BoardPiece],
+        components: [
+            componentSpec(BOARD_PIECE_COMPONENT, {
+                moveset,
+                moveAbilityId: BOARD_MOVE_ABILITY_ID,
+                ...(lastStand ? { lastStand } : {}),
+            }),
+        ],
+        onDeathVisualEffects: CHESS_PIECE_DEATH_VFX,
+        ...def,
+    };
 }
 
 const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
@@ -1101,6 +1164,55 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         uiDescription:
             'A garden node with a fly-trap head. It gapes, then lunges at whatever is nearest and hangs on for a second before its short stem yanks it back.',
     },
+    // Chess army (`game/boardPieces/`): see `chessPieceDef`.
+    chess_pawn: chessPieceDef('pawn', {
+        displayName: 'Pawn',
+        baseSpawn: ENEMY_CHESS_PAWN,
+        hp: CHESS_PAWN_HP,
+        size: 'Extra Small',
+        uiDescription:
+            'A stone pawn that only ever steps forward, and strikes only on the diagonal ahead of it. Stand straight in front of one and it cannot touch you.',
+    }),
+    chess_knight: chessPieceDef('knight', {
+        displayName: 'Knight',
+        baseSpawn: ENEMY_CHESS_KNIGHT,
+        hp: CHESS_KNIGHT_HP,
+        size: 'Small',
+        uiDescription:
+            'A stone knight that leaps in an L, two squares one way and one to the side, over anything in its path. Next to it is the safest place to be.',
+    }),
+    chess_bishop: chessPieceDef('bishop', {
+        displayName: 'Bishop',
+        baseSpawn: ENEMY_CHESS_BISHOP,
+        hp: CHESS_BISHOP_HP,
+        size: 'Small',
+        uiDescription:
+            'A stone bishop that glides any distance along the diagonals and strikes the first thing it reaches. Step off its diagonals.',
+    }),
+    chess_rook: chessPieceDef('rook', {
+        displayName: 'Rook',
+        baseSpawn: ENEMY_CHESS_ROOK,
+        hp: CHESS_ROOK_HP,
+        size: 'Small',
+        uiDescription:
+            'A stone tower that grinds any distance along a row or column and rams the first thing in its way. Never share its line.',
+    }),
+    chess_queen: chessPieceDef('queen', {
+        displayName: 'Queen',
+        baseSpawn: ENEMY_CHESS_QUEEN,
+        hp: CHESS_QUEEN_HP,
+        radius: 19,
+        uiDescription:
+            'A stone queen that glides any distance in any straight line, row, column or diagonal. Only the squares a knight would use are safe from her.',
+    }),
+    chess_king: chessPieceDef('king', {
+        displayName: 'King',
+        baseSpawn: ENEMY_CHESS_KING,
+        hp: CHESS_KING_HP,
+        radius: 19,
+        uiDescription:
+            'A stone king that keeps to the back of its army and moves one square at a time. Whatever comes next to it, it strikes. The blow that should fell it does not: it flees five squares, untouchable, and calls in rooks, pawns and a queen round itself.',
+    }, CHESS_KING_LAST_STAND),
 };
 
 /** Enemy def ids (every def except the player), in registry order. */

@@ -23,6 +23,12 @@ import husk from '../../../assets/characters/husk.svg';
 import ironWarden from '../../../assets/characters/iron_warden.svg';
 import courtMagician from '../../../assets/characters/court_magician.svg';
 import courtCrystal from '../../../assets/characters/court_crystal.svg';
+import chessPawn from '../../../assets/characters/chess/pawn.svg';
+import chessKnight from '../../../assets/characters/chess/knight.svg';
+import chessBishop from '../../../assets/characters/chess/bishop.svg';
+import chessRook from '../../../assets/characters/chess/rook.svg';
+import chessQueen from '../../../assets/characters/chess/queen.svg';
+import chessKing from '../../../assets/characters/chess/king.svg';
 
 export const UNIT_SPRITE_URLS = {
     slime,
@@ -41,6 +47,12 @@ export const UNIT_SPRITE_URLS = {
     iron_warden: ironWarden,
     court_magician: courtMagician,
     court_crystal: courtCrystal,
+    chess_pawn: chessPawn,
+    chess_knight: chessKnight,
+    chess_bishop: chessBishop,
+    chess_rook: chessRook,
+    chess_queen: chessQueen,
+    chess_king: chessKing,
 } as const;
 
 export type UnitSpriteKey = keyof typeof UNIT_SPRITE_URLS;

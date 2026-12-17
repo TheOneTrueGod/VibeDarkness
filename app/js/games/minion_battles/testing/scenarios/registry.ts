@@ -27,6 +27,7 @@ import {
     enemyArcherShotScenario,
 } from './general/enemies';
 import { npcControlScenario } from './general/npcControl';
+import { chessPiecesFallbackScenario } from './general/chessPieces';
 import { empoweredSpiritsScenario } from './general/darknessUpgrades';
 import {
     punchChargingScenario,
@@ -224,6 +225,7 @@ export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     alphaWolfSummonScenario,
     alphaWolfScratchScenario,
     npcControlScenario,
+    chessPiecesFallbackScenario,
     exposedDurationExtensionScenario,
     enemyArcherShotScenario,
     thornbinderThornBurstFallbackScenario,

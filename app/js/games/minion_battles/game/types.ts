@@ -238,6 +238,8 @@ export interface SerializedGameState {
      * re-registered from the mission after restore; only the assignment map is checkpointed.
      */
     npcControlAssignments?: Record<string, string>;
+    /** Mission directors (`game/directors/`); omitted when the battle has none. */
+    directors?: import('./directors/directorTypes').SerializedDirector[];
     /**
      * Carried only by in-memory preview snapshots taken by InteractiveTargetingSession so
      * restore does not reset the runtime fingerprint; server checkpoints pass it out-of-band

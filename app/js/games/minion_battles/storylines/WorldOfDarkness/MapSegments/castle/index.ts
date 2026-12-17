@@ -9,7 +9,7 @@
  *          58           59              60              61               62              63              64
  *   43  NW tower     N wall walk     N stair tower   Royal treasury*  Observatory     N wall walk     NE tower
  *   44  wall walk~ = [Master bedroom  Royal solar ]  THRONE ROOM      [Great library  Alchemy lab  ] = wall walk~
- *   45  wall walk~   [Royal baths     Privy chamber]  Chasm bridge     [Wizard's study Summoning circle]  wall walk~
+ *   45  wall walk~   [Royal baths     Privy chamber]  Checkered hall   [Wizard's study Summoning circle]  wall walk~
  *   46  Sally port~ = Portcullis   = Barracks yard = Great hall     = [Chapel nave   Chapel altar] = E breach~  (the wing)
  *   47  wall walk    [Archery green   Training ring]  Crossroads       [Queen's garden  Conservatory]  wall walk
  *   48  wall walk    [Kennel yard     Sparring pit ]  (Courtyard)      [Herb garden     Orchard     ]  wall walk
@@ -35,7 +35,7 @@
  * and west into a walled lane along 60_47's north edge that ends at the barracks' south door. The
  * garden opens only to the courtyard, the crossroads and the east guardhouse / ice house (quest
  * doors, which have no other way in), not the wall walk or the chapel. The wing (row 46): the great
- * hall leads north onto the chasm bridge (61_45), the throne room's only way in, west into the
+ * hall leads north into the checkered hall (61_45), the throne room's only way in, west into the
  * barracks yard (then the portcullis hall and the sally port) and east into the chapel yard, whose
  * path runs round the chapel to the east breach.
  * The outer ring (wall walks, north wall walks and corner towers) opens inward only at the sally
@@ -55,7 +55,7 @@
  * shape or draw on it). About 13% of the stone is natural Rock, spread through every quarter, so
  * Earth Core always has something to work with: collapsed or slumped stretches of the curtain and
  * the towers' moat-side faces, rubble heaps (Rock in Gravel) on the wall walks and north walks, the
- * breach's broken wall, the chasm walls of 61_45, the bath's bedrock columns, the summoning circle's
+ * breach's broken wall, the rock ring round 61_45's chessboard, the bath's bedrock columns, the summoning circle's
  * standing stones, the ice blocks, the churchyard's fieldstone south wall, the yew and headstones,
  * and the outdoor trees, posts and targets of the south band (the kennel huts are Brick). The
  * outcrop south of the moat (into 59_50 / 60_50) stays Rock. `castle.test.ts` keeps Brick at 70% or

@@ -11,6 +11,7 @@ import type { MapSegmentPOI } from '../../../terrain/segmentSchema';
 import type { NinjutsuManager } from '../../ninjutsu/NinjutsuManager';
 import type { MapNetworkManager } from '../../managers/mapNetwork/MapNetworkManager';
 import type { AINav } from './aiNav';
+import type { BoardMovePlan } from '../../boardPieces/boardTypes';
 
 /** Light source for AI (e.g. Torch effect, crystal tile). */
 export interface AILightSource {
@@ -35,6 +36,8 @@ export interface AIContext {
             worldToGrid: (x: number, y: number) => { col: number; row: number };
             gridToWorld: (col: number, row: number) => { x: number; y: number };
         };
+        /** Unit-walkable at a world position (floor layer included). Optional: test stubs may omit it. */
+        isPassable?(worldX: number, worldY: number): boolean;
     } | null;
     /** How nodes move units: set a walk goal, the PathfindingManager plans the path. See `aiNav.ts`. */
     nav: AINav;
@@ -57,6 +60,12 @@ export interface AIContext {
     /** Announce that `unitId` became alerted (emits `unit_alerted`). Omitted in tests that have no event bus. */
     emitUnitAlerted?(unitId: string, targetUnitId?: string): void;
     getAbilityUsesThisRound?(unitId: string, abilityId: string): number;
+    /**
+     * Activate a board piece with a planned move (`game/boardPieces/boardPieceActivation.ts`): telegraph now, play
+     * it `leadSec` world seconds later. False when the piece is busy or not a living board piece. Omitted in
+     * engines that cannot drive board pieces (most tests); the `boardPiece` tree then holds still.
+     */
+    activateBoardPiece?(unit: Unit, plan: BoardMovePlan, leadSec: number): boolean;
     /** Map POIs available for AI targeting (e.g. nest sites for swarmlings). Optional — not all engines provide this. */
     mapPOIs?: readonly MapSegmentPOI[];
     /** Ninjutsu pool manager for throttling enemy attacks. Absent when ninjutsu is not configured for this session. */

@@ -84,11 +84,13 @@ export const chapter3Scripts = {
     campsite_ch3_crossroads: campsiteScript,
     great_hall: {
         name: 'The Great Hall',
-        description: 'The keep door opens on a long hall, and past it a bridge over a chasm.',
+        description: 'The hall before the throne room has been laid out as a chessboard, and its black pieces are awake.',
         objectives: {
-            reach_exit: 'Cross the bridge to the throne room',
+            clear_board: 'Clear the board',
         },
-        preMissionStory: preMissionLine('The great hall is set for a feast no one came to. Beyond it, a narrow bridge crosses the dark.'),
+        preMissionStory: preMissionLine(
+            'The great hall floor is a chessboard of black and white stone. At the far end, sixteen black pieces stand in their ranks, and they turn to face you.',
+        ),
     },
     the_kings_court: {
         name: "The King's Court",

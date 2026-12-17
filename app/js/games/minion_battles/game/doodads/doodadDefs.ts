@@ -8,6 +8,8 @@
  * brick under a kennel cage is broken). See `DoodadManager`.
  */
 
+import { CHESS_SQUARE_DARK_SVG, CHESS_SQUARE_LIGHT_SVG } from './chessSquareSvg';
+import { IRON_BARS_SVG } from './ironBarsSvg';
 import { KENNEL_CAGE_SVG } from './kennelCageSvg';
 
 export interface DoodadDef {
@@ -28,7 +30,15 @@ function svgDataUrl(svg: string): string {
 export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
     /** An iron cage on a brick floor; sits on a 2x2 Brick kennel hut and goes when the hut breaks. */
     KennelCage: { id: 'KennelCage', image: svgDataUrl(KENNEL_CAGE_SVG), cols: 2, rows: 2, tiedToTerrain: true },
+    /** A pale ivory marble chessboard square (see `checkerboardDoodads`); goes if its floor changes. */
+    ChessSquareLight: { id: 'ChessSquareLight', image: svgDataUrl(CHESS_SQUARE_LIGHT_SVG), cols: 1, rows: 1, tiedToTerrain: true },
+    /** A black obsidian chessboard square with a violet sheen (see `checkerboardDoodads`). */
+    ChessSquareDark: { id: 'ChessSquareDark', image: svgDataUrl(CHESS_SQUARE_DARK_SVG), cols: 1, rows: 1, tiedToTerrain: true },
+    /** Iron bars over a dark opening, on a wall cell: a barred gate. A row of them tiles into one wide gate; goes if the wall breaks. */
+    IronBars: { id: 'IronBars', image: svgDataUrl(IRON_BARS_SVG), cols: 1, rows: 1, tiedToTerrain: true },
 };
+
+export const IRON_BARS_DOODAD_ID = 'IronBars';
 
 export function getDoodadDef(id: string): DoodadDef | undefined {
     return DOODAD_DEFS[id];

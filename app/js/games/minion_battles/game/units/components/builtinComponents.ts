@@ -11,3 +11,4 @@ import './fusedBodyComponent';
 import './nodeTree';
 import './nodeRegrowth';
 import './spawnerComponent';
+import './boardPiece';

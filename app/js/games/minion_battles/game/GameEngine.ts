@@ -89,6 +89,7 @@ import { TerrainLayerManager } from './TerrainLayerManager';
 import { resetGameObjectIdCounter } from './GameObject';
 import type { EffectEmitter } from './effects/EffectEmitter';
 import type { WorldModifierManager } from '../worldModifiers/WorldModifierManager';
+import { PERF_ENGINE_DIRECTORS, type DirectorManager } from './directors/DirectorManager';
 import type { MapNetworkManager } from './managers/mapNetwork/MapNetworkManager';
 import { CellOccupancyManager } from './managers/CellOccupancyManager';
 import { CrowdSpacingManager } from './crowdSpacing/CrowdSpacingManager';
@@ -118,6 +119,7 @@ import { FIXED_DT, ROUND_DURATION } from './gameConstants';
 import type { ExileOptions, ExiledUnitRecord } from './units/exile';
 import type { StartTimeStopSpec, TimeManager, TimeStop } from './time/TimeManager';
 import { startLoopClock, type StopLoopClock } from './loopClock';
+import { activateBoardPiece } from './boardPieces/boardPieceActivation';
 
 /** Beat of the rAF stall clock, and how long rAF may be silent before the clock steps the loop. */
 const LOOP_STALL_CLOCK_MS = 50;
@@ -674,6 +676,11 @@ export class GameEngine implements EngineContext {
         return this.state.worldModifierManager;
     }
 
+    /** Mission directors (`game/directors/`): add with `directorManager.add(config)`, find with `get(id)`. */
+    get directorManager(): DirectorManager {
+        return this.state.directorManager;
+    }
+
     /** Read-only: mutation goes through `loadFromSegments`/`buildInitialMembership` (mission init
      *  and resync) and `updateUnitNode`/`unregisterUnit` (per-unit steady-state, from
      *  `UnitManager.gameTick` and the `unit_died` listener). */
@@ -838,6 +845,7 @@ export class GameEngine implements EngineContext {
         this.state.runtimeFingerprintRing.clear();
         this.pausePlaneCounter = 0;
         this.battleVariables = {};
+        this.state.directorManager.clear();
         this.appliedRoundStartRecovery = false;
         this.appliedMidRoundRecovery = false;
         this.appliedDotTicks = 0;
@@ -1516,6 +1524,7 @@ export class GameEngine implements EngineContext {
             this.tickProjectiles();
             this.tickEffects(dt);
             this.tickLighting(worldDt);
+            this.tickDirectors(worldDt);
             this.tickUnitComponents(worldDt);
             this.tickCleanup();
             this.tickMixEffectFingerprint();
@@ -1618,6 +1627,19 @@ export class GameEngine implements EngineContext {
         tickPerformanceTracker.measure([PERF_ENGINE_LIGHTING], () => {
             this.state.lightSourceManager.update(worldDt);
             if (this.gameTick % LIGHT_TICK_INTERVAL === 0) this.lighting.runLightGameTick();
+        });
+    }
+
+    /**
+     * Phase: mission directors (`game/directors/`). After orders, AI, units and projectiles, so a director sees
+     * this tick's deaths and positions and never races the units it drives; right before the unit-component hooks,
+     * so a move a director activates with no lead plays on this same tick (the `boardPiece` hook runs it). Skipped
+     * during a story pause, like level events and units.
+     */
+    private tickDirectors(worldDt: number): void {
+        if (this.storyPauseActive || this.state.directorManager.size === 0) return;
+        tickPerformanceTracker.measure([PERF_ENGINE_DIRECTORS], () => {
+            this.state.directorManager.tick(worldDt);
         });
     }
 
@@ -1810,6 +1832,7 @@ export class GameEngine implements EngineContext {
             generateRandomInteger: (min, max) => this.generateRandomInteger(min, max),
             getAbilityUsesThisRound: (unitId, abilityId) =>
                 this.state.abilityUseTracker.getAbilityUsesThisRound(unitId, abilityId),
+            activateBoardPiece: (unit, plan, leadSec) => activateBoardPiece(this, unit, plan, leadSec),
             WORLD_WIDTH: this.getWorldWidth(),
             WORLD_HEIGHT: this.getWorldHeight(),
             hasLineOfSight: (fromX, fromY, toX, toY) =>

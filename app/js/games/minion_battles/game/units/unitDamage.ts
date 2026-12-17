@@ -74,6 +74,20 @@ export interface DamageBreakdown {
 const NO_DAMAGE_BREAKDOWN: DamageBreakdown = { hpDamage: 0, armourRemoved: 0, shieldAbsorbed: 0 };
 
 /**
+ * A lethal-damage guard: called when a hit would kill `unit`. Return true to keep it alive at 1 HP instead (no
+ * `unit_died`). A guard decides from the unit's own (serialized) state, and should record what it did there so a
+ * component tick can follow up (a boss's last stand, a one-time cheat death). Registered once at module load.
+ */
+export type LethalDamageGuard = (unit: Unit, sourceUnitId: string | null) => boolean;
+
+const LETHAL_DAMAGE_GUARDS: LethalDamageGuard[] = [];
+
+/** Add a lethal-damage guard (module load only; order is import order, the first that returns true wins). */
+export function registerLethalDamageGuard(guard: LethalDamageGuard): void {
+    if (!LETHAL_DAMAGE_GUARDS.includes(guard)) LETHAL_DAMAGE_GUARDS.push(guard);
+}
+
+/**
  * Apply damage to a unit, returning the full breakdown (shield/armour/hp). Shields are
  * consumed before earth-core armour (shields are per-cast/temporary; armour is longer-lived).
  * `applyDamageToUnit`/`Unit.takeDamage` remain thin wrappers around this for existing callers.
@@ -180,7 +194,7 @@ export function applyDamageToUnitDetailed(
     });
 
     if (unit.hp <= 0) {
-        if (unit.hasBuff('cant_die')) {
+        if (unit.hasBuff('cant_die') || LETHAL_DAMAGE_GUARDS.some((guard) => guard(unit, sourceUnitId))) {
             unit.hp = 1;
             return breakdown;
         }

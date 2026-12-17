@@ -19,9 +19,21 @@ import type {
     PlayerControlDef,
 } from './types';
 import type { WorldModifierDef } from '../worldModifiers/types';
+import type { DirectorConfig } from '../game/directors/directorConfig';
 import type { TriggerDef } from '../game/triggers/triggerTypes';
 import type { NinjutsuPoolConfig } from '../game/ninjutsu/ninjutsuConfig';
 import type { TerrainGrid } from '../terrain/TerrainGrid';
+import type { TerrainType } from '../terrain/TerrainType';
+
+/**
+ * One cell a mission repaints on its composed map (mission-global), for a change that belongs to this mission and
+ * not to the segment every other mission shares: a gate shut, a bridge out, a doorway walled up.
+ */
+export interface MissionTerrainOverride {
+    col: number;
+    row: number;
+    terrain: TerrainType;
+}
 import type { EventBus } from '../game/EventBus';
 import type { Unit } from '../game/units/Unit';
 import type { MapSegmentPOI, MapSegmentZone } from '../terrain/segmentSchema';
@@ -292,6 +304,8 @@ export interface IBaseMissionDef extends MissionBattleConfig {
     mapLayout?: MissionMapLayout;
     /** Pin spawn/home segment for layout missions; omit to use {@link resolveHomeSegmentId}. */
     spawnSegmentId?: string;
+    /** Cells this mission repaints after composing `mapLayout` (see {@link MissionTerrainOverride}). */
+    terrainOverrides?: readonly MissionTerrainOverride[];
     /** Set up initial game state: player units, enemies, projectiles, effects, cards. */
     initializeGameState(engine: GameEngine, params: InitializeGameStateParams): void;
     /** Compose layout + resolved home, or null when this mission does not use `mapLayout`. */
@@ -329,6 +343,8 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
     battleObjectives?: BattleObjectiveDef[];
     /** Optional world modifiers active for this mission (merged with builtins by BattleSession). */
     worldModifiers?: WorldModifierDef[];
+    /** Optional directors (see `MissionBattleConfig.directors`), created at the end of {@link initializeGameState}. */
+    directors?: DirectorConfig[];
     /**
      * Optional NPC groups players with CONTROL_NPCS permission may control instead of a hero.
      * Registered on the engine during {@link initializeGameState} before enemies spawn.
@@ -378,11 +394,20 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
     mapLayout?: MissionMapLayout;
     /** Pin spawn/home segment; omit to resolve from campaign context. */
     spawnSegmentId?: string;
+    /** Cells repainted after composing `mapLayout` (mission-global). */
+    terrainOverrides?: readonly MissionTerrainOverride[];
 
     composeMap(ctx?: HomeResolveContext): ComposedMissionMap | null {
         if (!this.mapLayout) return null;
         const spawnId = resolveHomeSegmentId(ctx ?? {}, { missionOverride: this.spawnSegmentId });
-        return composeMissionMap(this.mapLayout, spawnId);
+        const composed = composeMissionMap(this.mapLayout, spawnId);
+        // The composer builds a fresh grid each call, so repainting it never touches the shared segments.
+        for (const o of this.terrainOverrides ?? []) {
+            if (o.col >= 0 && o.row >= 0 && o.col < composed.terrainGrid.width && o.row < composed.terrainGrid.height) {
+                composed.terrainGrid.set(o.col, o.row, o.terrain);
+            }
+        }
+        return composed;
     }
 
     /**
@@ -706,6 +731,9 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
         }
         this.placeHomeCampfiresFromLayout(engine, composed);
         for (const d of this.doodads ?? []) engine.state.doodadManager.addDoodad(d);
+
+        // Directors last: they claim the units spawned above (checkpointed, so restore needs no re-creation).
+        for (const config of this.directors ?? []) engine.state.directorManager.add(config);
 
         // Base implementation adds no projectiles or effects.
         // Subclasses may override to add initial projectiles/effects.

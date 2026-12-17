@@ -6,6 +6,9 @@ Small pictures that give an area flavour (a kennel cage, later carts, crates, bo
 |------|------|
 | `doodadDefs.ts` | `DOODAD_DEFS`: each doodad's SVG (as a data URL), footprint (`cols` x `rows` cells from its top-left cell) and default `tiedToTerrain`. |
 | `kennelCageSvg.ts` | The kennel cage art (2x2, iron bars over a brick floor). One file per larger SVG. |
+| `chessSquareSvg.ts` | Chessboard square art (1x1): `ChessSquareLight` (ivory marble) and `ChessSquareDark` (violet-sheened obsidian). Each fills its whole cell with an inset bevel, so squares tile seamlessly. |
+| `ironBarsSvg.ts` | Iron bars art (1x1): `IronBars`, a barred gate over a dark opening, laid on a wall cell (Brick) so the wall reads as a gate. Bars every 10 px and edge-to-edge bands, so a row tiles into one wide gate. The Great Hall bars its two doors with it. |
+| `checkerboard.ts` | `checkerboardDoodads(topLeft, files = 8, ranks = 8)`: one square doodad per board cell, top-left square light (chess convention). The Great Hall (`015`) lays its board with it. |
 | `../managers/DoodadManager.ts` | The doodads in play (`engine.state.doodadManager`, `engine.doodads`): placing, the per-tick terrain check, checkpoints (`doodads` on the serialized state, omitted when empty). |
 | `../GameRenderer/renderers/DoodadRenderer.ts` | One sprite per doodad, stretched over its cells, at z 3 (above terrain, under darkness and special tiles). Textures load in `AssetRegistry` from every def. Render-layer toggle `doodads`. |
 

@@ -33,6 +33,7 @@ import { SpikeRingCard_1605 } from './16_enemy_garden_heart/1605_SpikeRing/1605A
 import { PinwheelCard_1607, PinwheelDoubledCard_1609 } from './16_enemy_garden_heart/1607_Pinwheel/1607Ability';
 import { BloomBurstCard_1608 } from './16_enemy_garden_heart/1608_BloomBurst/1608Ability';
 import { DrinkLightCard_1606 } from './16_enemy_garden_heart/1606_DrinkLight/1606Ability';
+import { BoardMoveCard_1801 } from './18_enemy_chess/1801_BoardMove/1801Ability';
 import { AlphaWolfClawCard } from './dark_animals/0004_AlphaWolfClaw/0004Ability';
 import { AlphaWolfSummonCard } from './dark_animals/0005_AlphaWolfSummon/0005Ability';
 import { BoarChargeCard } from './dark_animals/0006_BoarCharge/0006Ability';
@@ -164,6 +165,7 @@ const cardDefs: CardDef[] = [
     BloomBurstCard_1608,
     PinwheelDoubledCard_1609,
     DrinkLightCard_1606,
+    BoardMoveCard_1801,
     AlphaWolfClawCard,
     AlphaWolfSummonCard,
     BoarChargeCard,

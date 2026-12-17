@@ -5,6 +5,7 @@
 
 import type { EnemySpawnDef } from '../storylines/types';
 import { UnitTag } from '../game/units/unitTag';
+import type { BoardLastStandDef, BoardMovesetId } from '../game/boardPieces/boardTypes';
 
 /** Enemy health multiplier by player count (2–6 players). 1 player uses 1.0. */
 export const ENEMY_HEALTH_MULTIPLIER_BY_PLAYER_COUNT: Readonly<Record<number, number>> = {
@@ -282,4 +283,63 @@ export const ENEMY_GLOAM_LILY: EnemySpawnDef = {
     abilities: ['1606'],
     aiSettings: { maxRange: 0 },
     unitAITreeId: 'gardenNode',
+};
+
+/**
+ * Chess army: animated obsidian chess pieces (`game/boardPieces/`). Each carries the `boardPiece` component, which
+ * plays its moves with Board Move (1801); nothing picks abilities for them. A director (the Chess Board) activates
+ * them; without one, their own `boardPiece` AI tree does. Structures: never pushed, and always on a cell centre.
+ */
+export const CHESS_PAWN_HP = 24;
+export const CHESS_KNIGHT_HP = 32;
+export const CHESS_BISHOP_HP = 32;
+export const CHESS_ROOK_HP = 50;
+export const CHESS_QUEEN_HP = 70;
+export const CHESS_KING_HP = 70;
+
+function chessPieceSpawn(characterId: string, name: string): EnemySpawnDef {
+    return {
+        characterId,
+        name,
+        position: { x: 0, y: 0 },
+        teamId: 'enemy',
+        abilities: [],
+        aiSettings: { maxRange: 0 },
+        unitAITreeId: 'boardPiece',
+    };
+}
+
+export const ENEMY_CHESS_PAWN: EnemySpawnDef = chessPieceSpawn('chess_pawn', 'Pawn');
+export const ENEMY_CHESS_KNIGHT: EnemySpawnDef = chessPieceSpawn('chess_knight', 'Knight');
+export const ENEMY_CHESS_BISHOP: EnemySpawnDef = chessPieceSpawn('chess_bishop', 'Bishop');
+export const ENEMY_CHESS_ROOK: EnemySpawnDef = chessPieceSpawn('chess_rook', 'Rook');
+export const ENEMY_CHESS_QUEEN: EnemySpawnDef = chessPieceSpawn('chess_queen', 'Queen');
+export const ENEMY_CHESS_KING: EnemySpawnDef = chessPieceSpawn('chess_king', 'King');
+
+/** Spawn template per moveset, for missions and directors that lay out an army. */
+export const CHESS_PIECE_TEMPLATES: Readonly<Record<BoardMovesetId, EnemySpawnDef>> = {
+    pawn: ENEMY_CHESS_PAWN,
+    knight: ENEMY_CHESS_KNIGHT,
+    bishop: ENEMY_CHESS_BISHOP,
+    rook: ENEMY_CHESS_ROOK,
+    queen: ENEMY_CHESS_QUEEN,
+    king: ENEMY_CHESS_KING,
+};
+
+/**
+ * The king's last stand: the blow that would kill him leaves him on 1 HP, invulnerable for 5 s, and he runs five
+ * squares from the party, then calls in a guard laid out by his facing (down the board): a rook either side, three
+ * pawns in front and the queen behind. Squares that are off the board or taken go to the nearest free square.
+ */
+export const CHESS_KING_LAST_STAND: BoardLastStandDef = {
+    invulnerableSec: 5,
+    fleeMoves: 5,
+    reinforcements: [
+        { spawn: ENEMY_CHESS_ROOK, forward: 0, right: -1 },
+        { spawn: ENEMY_CHESS_ROOK, forward: 0, right: 1 },
+        { spawn: ENEMY_CHESS_PAWN, forward: 1, right: -1 },
+        { spawn: ENEMY_CHESS_PAWN, forward: 1, right: 0 },
+        { spawn: ENEMY_CHESS_PAWN, forward: 1, right: 1 },
+        { spawn: ENEMY_CHESS_QUEEN, forward: -1, right: 0 },
+    ],
 };

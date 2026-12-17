@@ -44,6 +44,8 @@ Paths below are relative to `app/js/games/minion_battles/`. **Do not treat this 
 | `game/effect_defs/` | Visual effect definitions (replaced the old `game/effectDef.ts`). |
 | `game/spellCircles/` | Spell circles: the tree-styled windup visual around a charging caster (style registry, `spawnSpellCircle`). Painters in `game/effect_defs/spellCircleEffects.ts`; usage rules in the **creating-an-ability** skill. |
 | `game/visibility/` | Unit senses (vision, hearing, tremorsense) and presentation-only team perception that decides how enemies are drawn. See `game/visibility/AGENTS.md`. |
+| `game/boardPieces/` | Units that move square to square like chess pieces: movesets as data, move generation and choice, the `boardPiece` component's activate-then-play cycle. See `game/boardPieces/AGENTS.md`. |
+| `game/directors/` | Mission-declared, serialized per-tick controllers that coordinate a set of units (the Great Hall's Chess Board director). See `game/directors/AGENTS.md`. |
 | `game/time/` | Time dilation: tempo, local clocks, world pace, step pieces, Time Stop. Read `game/time/AGENTS.md` (and the **time-dilation** skill) before touching any clock, `gameTime`, or cast elapsed. |
 | `game/conjuredWeapons/` | Conjured weapon definitions (with their art) and the equip / release runtime. Content registers weapons. See `game/conjuredWeapons/AGENTS.md`. |
 | `game/fieldObjects/` | Dropped weapon tokens and placed deployables (`DeployableDef`: turret, Repair Post), landing, concealed arrival. See `game/fieldObjects/AGENTS.md`. Engine code must not import content folders (`game/contentLayering.test.ts`). |

@@ -76,6 +76,8 @@ Glow effects (motes, the spirit silhouette, cues, slashes, fields) pick colours 
 
 **Linked area field** (`linkedAreaField.ts`, painter `LinkedAreaField`): the visual for `LinkedAreaPulseBehaviour` — a circle round the caster, one round a linked unit, the band between; slow field motes, and a burst on each pulse share (the same shares the damage uses).
 
+**Board pieces** (`game/boardPieces/boardPieceVfx.ts` spawners, painters in `effect_defs/boardPieceEffects.ts`): `BoardSquareGlow` (a lit square: `wake`, `path`, `destination`, `strike` with a red crosshair, `lift`; draws nothing until its `delay`), `BoardMoveLine` (marching dots to the destination, an arc for a leap), `BoardLeapArc` (a leaper's shadow, arc trail and spin, read from the unit's live position), `BoardImpact` (square shockwave and black and white marble chips; `heavy` adds cracks and a flash), `BoardSpark`, `BoardDust`, `BoardNotation` (serif move notation rising; captures bigger and red). The activation telegraph is `timeDomain: 'world'` so it holds through another piece's Time Stop; the leap arc is `'owner'` (the piece's clock); bursts are wall time with `'hold'`. Seeds hash the unit id and tick (no RNG).
+
 **Particle batching:** `ParticleImage` / `StoryHomingParticle` draw through a Pixi `ParticleContainer` in `game/GameRenderer/renderers/EffectRenderer.ts` (shared `darkBlob` texture). Other effect types that need nested Containers stay on the normal sprite path.
 
 ---
@@ -106,6 +108,8 @@ Glow effects (motes, the spirit silhouette, cues, slashes, fields) pick colours 
 | `'stop'` | removed | deactivated |
 
 Defaults keep older behaviour: effects `'continue'` (but `timeDomain` `'world'`/`'owner'` effects `'hold'`), emitters `'hold'`. Ability-timing emitters from `createEmitterFromDef` default to `'continue'` so windups and channels stay readable; a def can set `pauseBehaviour` to opt out. The legacy `emitWhilePaused` flag maps to `'continue'`.
+
+**Intros settle while held.** A held effect freezes mid-animation. For an intro that should reach its resting pose anyway (a fade-in, brackets closing onto a target, a line drawing out, delayed parts lighting in turn), paint from `effect.settleSeconds` instead of `elapsed`: it counts wall time every frame even while the effect's own clock holds, so a telegraph finishes locking on at a pause plane or in another actor's Time Stop. Keep countdowns toward a game moment (fade-out, pulse speed-up) on `elapsed` / `progress`. The chess telegraph (`effect_defs/boardPieceEffects.ts`) uses it.
 
 Pick the value by what the visual means:
 - State that is still true while paused (fields, auras, windups, channels): `'continue'`.

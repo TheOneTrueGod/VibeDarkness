@@ -114,6 +114,22 @@ import {
     WEAPON_ORBIT_EFFECT_TYPE,
     WEAPON_WHIRL_EFFECT_TYPE,
 } from './weaponEffects';
+import {
+    BOARD_DUST_EFFECT_TYPE,
+    BOARD_IMPACT_EFFECT_TYPE,
+    BOARD_LEAP_ARC_EFFECT_TYPE,
+    BOARD_MOVE_LINE_EFFECT_TYPE,
+    BOARD_NOTATION_EFFECT_TYPE,
+    BOARD_SPARK_EFFECT_TYPE,
+    BOARD_SQUARE_GLOW_EFFECT_TYPE,
+    boardDustEffectDef,
+    boardImpactEffectDef,
+    boardLeapArcEffectDef,
+    boardMoveLineEffectDef,
+    boardNotationEffectDef,
+    boardSparkEffectDef,
+    boardSquareGlowEffectDef,
+} from './boardPieceEffects';
 
 /** Default effect: expanding ring that fades out. */
 const defaultEffectDef: IEffectDef = {
@@ -213,6 +229,13 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [WIND_CUT_EFFECT_TYPE]: windCutEffectDef,
     [WIND_SCATTER_EFFECT_TYPE]: windScatterEffectDef,
     [ABSORB_PARTICLE_EFFECT_TYPE]: absorbParticleEffectDef,
+    [BOARD_SQUARE_GLOW_EFFECT_TYPE]: boardSquareGlowEffectDef,
+    [BOARD_MOVE_LINE_EFFECT_TYPE]: boardMoveLineEffectDef,
+    [BOARD_LEAP_ARC_EFFECT_TYPE]: boardLeapArcEffectDef,
+    [BOARD_IMPACT_EFFECT_TYPE]: boardImpactEffectDef,
+    [BOARD_SPARK_EFFECT_TYPE]: boardSparkEffectDef,
+    [BOARD_DUST_EFFECT_TYPE]: boardDustEffectDef,
+    [BOARD_NOTATION_EFFECT_TYPE]: boardNotationEffectDef,
 };
 
 /** Get the effect def for an effect type. Falls back to default. */

@@ -47,6 +47,28 @@ describe('effect pauseBehaviour', () => {
     });
 });
 
+describe('effect settleSeconds', () => {
+    it('keeps counting wall time while the effect holds, so intros can finish at a pause plane', () => {
+        const mgr = new EffectManager(ctx);
+        const telegraph = new Effect({ x: 0, y: 0, duration: 1, delay: 0.2, effectType: 'Pulse', timeDomain: 'world' });
+        mgr.addEffect(telegraph);
+        mgr.renderUpdate(0.1, false);
+        expect(telegraph.settleSeconds).toBeCloseTo(-0.1);
+        // Halted: its own clock holds, the settle clock runs on past the delay.
+        mgr.renderUpdate(0.5, true);
+        expect(telegraph.elapsed).toBeCloseTo(0.1);
+        expect(telegraph.progress).toBe(0);
+        expect(telegraph.settleSeconds).toBeCloseTo(0.4);
+    });
+
+    it('follows the effect clock when it runs ahead of wall time', () => {
+        const e = fx();
+        e.elapsed = 0.8;
+        e.wallElapsed = 0.3;
+        expect(e.settleSeconds).toBeCloseTo(0.8);
+    });
+});
+
 describe('emitter pauseBehaviour', () => {
     const makeInterval = (pauseBehaviour?: 'continue' | 'hold' | 'stop') =>
         new IntervalEmitter({

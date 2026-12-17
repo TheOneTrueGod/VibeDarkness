@@ -7,7 +7,7 @@
  *
  * - `mapLayout` from the room addresses (north-west room top left, `null` for gaps), `segmentIds`
  *   and the world size;
- * - the party's spawn: a 4x2 block of open, reachable cells at the entry;
+ * - the party's spawn: a 4x2 block of open, reachable cells at the entry (or `partySpawnOffsets`);
  * - a reach-the-exit objective, extra reach objectives, the boss's objective, and one victory check
  *   that needs all of them;
  * - spawn cadence from a `castleSpawnPresets` preset (waves stop when the exit is reached) and its
@@ -26,7 +26,7 @@
  */
 
 import type { GameEngine } from '../../../../game/GameEngine';
-import { BaseMissionDef, type InitializeGameStateParams } from '../../../BaseMissionDef';
+import { BaseMissionDef, type InitializeGameStateParams, type MissionTerrainOverride } from '../../../BaseMissionDef';
 import { ObjectiveType } from '../../../objectiveTypes';
 import type {
     BattleObjectiveDef,
@@ -40,6 +40,7 @@ import type {
 import type { PostMissionStoryDef, PreMissionStoryDef } from '../../../storyTypes';
 import type { TriggerDef } from '../../../../game/triggers/triggerTypes';
 import type { DoodadPlacement } from '../../../../game/managers/DoodadManager';
+import type { DirectorConfig } from '../../../../game/directors/directorConfig';
 import { growGroundedGardenTree, type GardenGrowContext } from '../../../../game/gardenHeart/growGardenTree';
 import type { GardenNodeSpec } from '../../../../game/gardenHeart/gardenTreeLayouts';
 import type { GroundStemDeath } from '../../../../game/units/components/nodeTree';
@@ -113,6 +114,11 @@ export interface CastleMissionConfig {
     rooms: readonly string[];
     /** Where the party arrives. */
     entry: CastlePoiRef;
+    /**
+     * Offsets from `entry` the party's spawn cells are taken from first (open, reachable ones, in order).
+     * Default `PARTY_BLOCK_OFFSETS` (a 4x2 block); `PARTY_ROW_OFFSETS` lines the party up along a row.
+     */
+    partySpawnOffsets?: readonly (readonly [number, number])[];
     /** Where the party leaves; adds the reach-exit objective and stops the waves there. */
     exit?: CastlePoiRef;
     /** Objective label for the exit. */
@@ -147,6 +153,10 @@ export interface CastleMissionConfig {
     specialTiles?: readonly SpecialTilePlacement[];
     /** Map doodads (flavour pictures) on mission-global cells, e.g. kennel cages on their huts. */
     doodads?: readonly DoodadPlacement[];
+    /** Cells repainted on this mission's map only (mission-global), e.g. gates shut across shared corridors. */
+    terrainOverrides?: readonly MissionTerrainOverride[];
+    /** Directors (see `MissionBattleConfig.directors`), e.g. a `chessBoard` director on mission-global cells. */
+    directors?: readonly DirectorConfig[];
     /**
      * Dormant wall crystals along the walls (heroes wake them by standing near). Default
      * `CASTLE_WALL_CRYSTAL_SPOTS`; pass options to override parts of it, or `false` for none.
@@ -329,6 +339,7 @@ export class CastleMission extends BaseMissionDef {
     private readonly placedEnemies: readonly EnemySpawnDef[];
     private readonly wallCrystalSpots: Omit<WallLightSpotOptions, 'existingLights'> | null;
     private readonly litWallCrystalsNearEntryTiles: number | null;
+    private readonly partySpawnOffsets: readonly (readonly [number, number])[];
 
     constructor(config: CastleMissionConfig) {
         super();
@@ -344,9 +355,12 @@ export class CastleMission extends BaseMissionDef {
         this.configSpecialTiles = config.specialTiles ?? [];
         if (this.configSpecialTiles.length) this.specialTiles = [...this.configSpecialTiles];
         if (config.doodads?.length) this.doodads = [...config.doodads];
+        if (config.terrainOverrides?.length) this.terrainOverrides = [...config.terrainOverrides];
+        if (config.directors?.length) this.directors = [...config.directors];
         this.wallCrystalSpots =
             config.wallCrystals === false ? null : { ...CASTLE_WALL_CRYSTAL_SPOTS, ...config.wallCrystals };
         this.litWallCrystalsNearEntryTiles = config.litWallCrystalsNearEntryTiles ?? null;
+        this.partySpawnOffsets = config.partySpawnOffsets ?? PARTY_BLOCK_OFFSETS;
 
         this.rooms = castleRoomLayout(config.rooms);
         this.mapLayout = this.rooms.layout;
@@ -435,7 +449,7 @@ export class CastleMission extends BaseMissionDef {
 
     override initializeGameState(engine: GameEngine, params: InitializeGameStateParams): void {
         const grid = params.terrainManager?.grid ?? this.createTerrain();
-        this.playerSpawnPoints = openCellsNear(grid, this.entryCell, CASTLE_PARTY_SPAWN_COUNT, PARTY_BLOCK_OFFSETS);
+        this.playerSpawnPoints = openCellsNear(grid, this.entryCell, CASTLE_PARTY_SPAWN_COUNT, this.partySpawnOffsets);
         // Rebuilt every battle from the composed terrain (the mission def is shared across battles).
         const wallCrystals = this.wallCrystalSpots
             ? this.lightCrystalsNearEntry(castleWallCrystals(grid, this.wallCrystalSpots, this.configSpecialTiles))

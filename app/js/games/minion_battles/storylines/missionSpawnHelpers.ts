@@ -47,6 +47,14 @@ export const PARTY_BLOCK_OFFSETS: readonly (readonly [number, number])[] = [
     [0, 0], [1, 0], [0, 1], [1, 1], [-1, 0], [-1, 1], [2, 0], [2, 1],
 ];
 
+/**
+ * The party in one line along a row, centre out (0, +1, -1, +2, ...): 8 cells, e.g. a chessboard's back rank
+ * with the anchor on its fourth square (d1).
+ */
+export const PARTY_ROW_OFFSETS: readonly (readonly [number, number])[] = [
+    [0, 0], [1, 0], [-1, 0], [2, 0], [-2, 0], [3, 0], [-3, 0], [4, 0],
+];
+
 /** Most cells `openCellsNear` searches before giving up (a few rooms' worth). */
 const OPEN_CELL_SEARCH_LIMIT = 2000;
 

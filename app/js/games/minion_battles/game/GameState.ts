@@ -30,6 +30,7 @@ import type { NinjutsuManager } from './ninjutsu/NinjutsuManager';
 import { MapNetworkManager } from './managers/mapNetwork/MapNetworkManager';
 import { FieldObjectManager } from './fieldObjects/FieldObjectManager';
 import { TimeManager } from './time/TimeManager';
+import { DirectorManager } from './directors/DirectorManager';
 import { getActorTempo } from './time/actorClock';
 import type { PassiveBonuses } from '../../../researchTrees/types';
 import type { ActiveDarknessStrength } from '../../../darknessStrength/resolve';
@@ -83,6 +84,8 @@ export class GameState {
     readonly mapNetworkManager: MapNetworkManager;
     /** World pace + Time Stops (see `game/time/AGENTS.md`). */
     readonly timeManager = new TimeManager();
+    /** Mission directors: serialized per-tick controllers of unit sets (see `game/directors/AGENTS.md`). */
+    readonly directorManager: DirectorManager;
 
     terrainManager: TerrainManager | null = null;
 
@@ -186,6 +189,7 @@ export class GameState {
         this.worldModifierManager = new WorldModifierManager(ctx);
         this.mapNetworkManager = new MapNetworkManager();
         this.fieldObjects = new FieldObjectManager();
+        this.directorManager = new DirectorManager(ctx);
         this.deployables.registerProvider(this.fieldObjects);
         this.deployables.registerProvider(this.lightSourceManager);
         this.deployables.registerProvider(this.specialTileManager);

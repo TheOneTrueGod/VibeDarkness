@@ -95,6 +95,7 @@ import {
 } from '../card_defs/16_enemy_garden_heart/1607_Pinwheel/1607Ability';
 import { BloomBurstAbility_1608 } from '../card_defs/16_enemy_garden_heart/1608_BloomBurst/1608Ability';
 import { DrinkLightAbility_1606 } from '../card_defs/16_enemy_garden_heart/1606_DrinkLight/1606Ability';
+import { BoardMoveAbility_1801 } from '../card_defs/18_enemy_chess/1801_BoardMove/1801Ability';
 import { DogBiteAbility } from '../card_defs/07_command_core/0701_DogBite/0701Ability';
 import { PounceAbility } from '../card_defs/07_command_core/0702_Pounce/0702Ability';
 import { SicEmAbility } from '../card_defs/07_command_core/0704_SicEm/0704Ability';
@@ -256,6 +257,7 @@ register(PinwheelAbility_1607);
 register(BloomBurstAbility_1608);
 register(PinwheelDoubledAbility_1609);
 register(DrinkLightAbility_1606);
+register(BoardMoveAbility_1801);
 register(DogBiteAbility);
 register(PounceAbility);
 register(SicEmAbility);

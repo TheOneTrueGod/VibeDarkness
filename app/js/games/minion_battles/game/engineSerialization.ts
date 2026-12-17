@@ -107,6 +107,8 @@ export function serializeEngine(engine: GameEngine): SerializedGameState {
             : {}),
         ...(engine.state.pausePlaneCounter > 0 ? { pausePlaneCounter: engine.state.pausePlaneCounter } : {}),
         ...(Object.keys(engine.state.battleVariables).length > 0 ? { battleVariables: { ...engine.state.battleVariables } } : {}),
+        // Omitted when there are none, so director-free checkpoints keep their shape.
+        ...(engine.state.directorManager.size > 0 ? { directors: engine.state.directorManager.toJSON() } : {}),
         lightSources: engine.state.lightSourceManager.toJSON(),
         terrainEffects: engine.state.terrainLayers.toEffectsJSON(),
         floorTiles: engine.state.terrainLayers.toFloorTilesJSON(),
@@ -205,6 +207,9 @@ export function deserializeEngine(
 
     // Restore units (direct push, bypasses addUnit jitter since state is serialized)
     engine.state.unitManager.restoreFromJSON(data.units, engine.eventBus, engine.gameTick, data.exiledUnits);
+
+    // Directors hold unit ids, not references; restored after the units they coordinate (missing = none).
+    engine.state.directorManager.restoreFromJSON(data.directors);
 
     // Roster size is frozen at mission start; legacy checkpoints omit it — recover from heroes present.
     engine.enemyScalingPlayerCount =

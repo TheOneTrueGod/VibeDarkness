@@ -13,6 +13,7 @@
  * **16 = Garden Heart** enemy family (see `card_defs/16_enemy_garden_heart/`).
  * **15 = Water** skill tree (see `card_defs/15_water/AGENTS.md`); its first cards overlap the Blood Mage.
  * **17 = Winddancer** skill tree (see card_defs/17_winddancer_core/WinddancerCore.md)
+ * **18 = Chess** enemy family: the Great Hall's board pieces (see `card_defs/18_enemy_chess/AGENTS.md`).
  * **03 = Mage** is the Blood Mage tree (`card_defs/03_blood_mage/`, see its `AGENTS.md`).
  *
  * Convention for new groups (full rules in `card_defs/SKILL.md`, **Folder and id convention**): one group per
@@ -39,6 +40,7 @@ export enum AbilityGroupId {
     Water = 15,
     EnemyGardenHeart = 16,
     Winddancer = 17,
+    EnemyChess = 18,
 }
 
 export function formatGroupId(group: AbilityGroupId): string {

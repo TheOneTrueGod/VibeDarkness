@@ -87,6 +87,7 @@ export class EffectManager {
         for (const effect of this.effects) {
             if (!effect.active) { sawInactive = true; continue; }
             followOwner(this.ctx, effect);
+            effect.wallElapsed += realDt;
             // A cast-bound effect whose cast was cut fades on wall time and does not age normally.
             if (updateCastBound(effect, realDt, (id) => this.ctx.getUnit(id))) {
                 if (!effect.active) sawInactive = true;

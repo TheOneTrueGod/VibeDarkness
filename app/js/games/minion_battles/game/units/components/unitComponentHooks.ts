@@ -58,6 +58,8 @@ import { ROUND_HOP_HOOKS } from './roundHopHooks';
 import { CADENCE_CAST_COMPONENT } from './cadenceCast';
 import { CADENCE_CAST_HOOKS } from './cadenceCastHooks';
 import { SPAWNER_HOOKS } from './spawnerHooks';
+import { BOARD_PIECE_COMPONENT } from './boardPiece';
+import { BOARD_PIECE_HOOKS } from '../../boardPieces/boardPieceHooks';
 import { LANTERNITE_HOOKS } from '../../lanternite/lanterniteComponentHooks';
 import { SWARM_HOOKS } from '../../lanternite/swarmComponentHooks';
 
@@ -126,6 +128,8 @@ const HOOK_ENTRIES: HookEntry[] = [
     { type: CADENCE_CAST_COMPONENT, hooks: CADENCE_CAST_HOOKS },
     // Generic spawners (Hive Gourd): after node trees so a child spawned this tick is not leashed until next tick.
     { type: SPAWNER_COMPONENT, hooks: SPAWNER_HOOKS },
+    // Board pieces: after phases and cadence casts, so a piece stunned this tick (controlled) loses its move.
+    { type: BOARD_PIECE_COMPONENT, hooks: BOARD_PIECE_HOOKS },
 ];
 
 /** Append hooks for a component type (tests and future components). Returns a function that unregisters them. */

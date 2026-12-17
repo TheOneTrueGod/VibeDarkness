@@ -56,7 +56,11 @@ export type GameEventType =
     | 'fused_body_telegraph_started'
     | 'fused_body_reaction_frame'
     | 'special_tile_activated'
-    | 'tile_darkness_changed';
+    | 'tile_darkness_changed'
+    | 'board_piece_activated'
+    | 'board_piece_moved'
+    | 'board_piece_last_stand'
+    | 'board_piece_reinforced';
 
 /** Optional combat VFX hint — does not change damage rules. */
 export const DAMAGE_VISUAL_KIND_DAYLIGHT = 'daylight' as const;
@@ -496,6 +500,32 @@ export interface SpecialTileActivatedEvent {
     row: number;
 }
 
+/** A board piece was activated with a move it plays `leadSec` of world time later (`activateBoardPiece`). */
+export interface BoardPieceActivatedEvent {
+    unitId: string;
+    plan: import('./boardPieces/boardTypes').BoardMovePlan;
+    /** World time the move plays. */
+    executeAt: number;
+    leadSec: number;
+}
+
+/** A board piece started playing a move (its Board Move cast began). */
+export interface BoardPieceMovedEvent {
+    unitId: string;
+    plan: import('./boardPieces/boardTypes').BoardMovePlan;
+}
+
+/** A board piece survived a lethal hit and began its last stand (invulnerable, fleeing). */
+export interface BoardPieceLastStandEvent {
+    unitId: string;
+}
+
+/** A board piece's last stand called in its reinforcements. */
+export interface BoardPieceReinforcedEvent {
+    unitId: string;
+    spawnedIds: string[];
+}
+
 export interface TileDarknessChangedEvent {
     col: number;
     row: number;
@@ -554,6 +584,10 @@ export type GameEventDataMap = {
     fused_body_reaction_frame: FusedBodyTelegraphStartedEvent;
     special_tile_activated: SpecialTileActivatedEvent;
     tile_darkness_changed: TileDarknessChangedEvent;
+    board_piece_activated: BoardPieceActivatedEvent;
+    board_piece_moved: BoardPieceMovedEvent;
+    board_piece_last_stand: BoardPieceLastStandEvent;
+    board_piece_reinforced: BoardPieceReinforcedEvent;
 };
 
 type EventCallback<T extends GameEventType> = (data: GameEventDataMap[T]) => void;

@@ -18,6 +18,11 @@ export class Effect extends GameObject {
     delay?: number;
     /** Elapsed time in seconds. */
     elapsed: number = 0;
+    /**
+     * Wall seconds since the effect was added, advanced every render frame even while its own clock holds
+     * (pause plane, a 'world' effect in Time Stop). Read through {@link settleSeconds}. Render-only.
+     */
+    wallElapsed: number = 0;
     /** String key the renderer uses to decide how to draw this effect. */
     effectType: string;
     /** Optional radius for size-dependent effects (e.g. bite). */
@@ -209,6 +214,17 @@ export class Effect extends GameObject {
     }
 
     /** Progress 0..1 through the effect's lifetime (0 until delay elapses if set). */
+    /**
+     * Seconds since the effect went live (past its delay) on the faster of its own clock and wall time. Use it
+     * for intro animations (fade-ins, brackets closing, delayed parts appearing) that should play out to their
+     * resting pose even while the effect's clock holds, so a paused battlefield shows the settled visual rather
+     * than one frozen mid-intro. Countdowns toward a game moment keep using `elapsed` / `progress`.
+     * Negative while still waiting on the delay.
+     */
+    get settleSeconds(): number {
+        return Math.max(this.elapsed, this.wallElapsed) - (this.delay ?? 0);
+    }
+
     get progress(): number {
         if (this.delay !== undefined && this.elapsed < this.delay) return 0;
         const start = this.delay ?? 0;

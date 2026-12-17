@@ -2,7 +2,7 @@
  * 61_44 Throne Room - part of the castle around the 61_49 gate (see castle/index.ts for the plan).
  *
  * Boss arena. Two colonnades of 2x2 pillars, a grass carpet up to a raised dais and the throne.
- * No side doors: the chasm bridge (61_45) is the only way in. A secret 1-wide door behind the
+ * No side doors: the checkered hall (61_45) is the only way in. A secret 1-wide door behind the
  * throne leads to the royal treasury.
  * No light spots unless listed in the POIs: the castle is meant to be dark.
  * Generated with terrain/mapTools-style painting on one castle-wide canvas, so seams always line up.
@@ -58,7 +58,7 @@ export const SEGMENT_61_44_THRONE_ROOM: CastleSegment = {
         { id: '61_44_throne_colonnade_west', label: 'West Colonnade', col: 1, row: 8, type: 'enemySpawn' },
         // Behind the east colonnade.
         { id: '61_44_throne_colonnade_east', label: 'East Colonnade', col: 20, row: 8, type: 'enemySpawn' },
-        // On the carpet just inside the bridge door: where the king's-court mission starts.
+        // On the carpet just inside the south door: where the king's-court mission starts.
         { id: '61_44_entry_south', label: 'Entry: South', col: 10, row: 20, type: 'generic', tags: ['entry'] },
     ],
     network: {
