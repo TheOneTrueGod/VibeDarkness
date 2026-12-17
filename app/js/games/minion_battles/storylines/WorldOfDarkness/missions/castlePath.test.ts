@@ -85,11 +85,10 @@ registerWorldOfDarknessSegments();
 type Cell = { col: number; row: number };
 
 /**
- * Walking missions: from the entry to the exit. (The Overgrown Garden and The Training Grounds have no exit; The Great
- * Hall is a scripted set-piece fight, see `015_great_hall.test.ts`.)
+ * Walking missions: from the entry to the exit. (The Overgrown Garden and The Training Grounds have no exit; The
+ * Crossroads and The Great Hall are scripted fights, see `014_castle_crossroads.test.ts` and `015_great_hall.test.ts`.)
  */
 const WALKS: { mission: CastleMission; script: { objectives: { reach_exit: string } } }[] = [
-    { mission: CASTLE_CROSSROADS, script: chapter3Scripts.castle_crossroads },
     { mission: CHAPEL_WING, script: chapter3Scripts.chapel_wing },
     { mission: EAST_WALL_WALK, script: chapter3Scripts.east_wall_walk },
     { mission: BARRACKS_WING, script: chapter3Scripts.barracks_wing },

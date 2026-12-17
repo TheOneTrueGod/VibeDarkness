@@ -55,6 +55,14 @@ export const PARTY_ROW_OFFSETS: readonly (readonly [number, number])[] = [
     [0, 0], [1, 0], [-1, 0], [2, 0], [-2, 0], [3, 0], [-3, 0], [4, 0],
 ];
 
+/**
+ * The party in a ring around the centre cell, which is left free (e.g. for a campfire): the four sides
+ * first, then the corners.
+ */
+export const PARTY_RING_OFFSETS: readonly (readonly [number, number])[] = [
+    [0, 1], [-1, 0], [1, 0], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1],
+];
+
 /** Most cells `openCellsNear` searches before giving up (a few rooms' worth). */
 const OPEN_CELL_SEARCH_LIMIT = 2000;
 

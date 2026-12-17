@@ -1,7 +1,8 @@
 /**
  * Snap Bite - the Snapjaw, a fly-trap garden node. It never walks. Its cycle:
- * - gape (2 s): the jaws open slowly while the head turns to the nearest unit it may hit in range (it keeps its last
- *   aim when none is in range);
+ * - gape (2 s): the jaws open slowly. For the first half the head turns to the nearest unit it may hit in range (it
+ *   keeps its last aim when none is in range); then its aim locks on the ground there, like the Husk's grasp, so a
+ *   hero who sees it coming can step out of the line;
  * - lunge (0.3 s): it charges up to 200 px, stopping on the first unit it bites (8 damage), stretching its Stem
  *   past the leash to do it;
  * - latch (1 s): it hangs on where it stopped;
@@ -22,6 +23,7 @@ import {
     SNAP_BITE_LUNGE_SEC,
     SNAP_BITE_RANGE_PX,
     SNAP_BITE_REEL_SEC,
+    SNAP_BITE_TRACKING_FRACTION,
 } from '../gardenHeartConstants';
 import IMAGE from './snapBite.svg?raw';
 
@@ -36,7 +38,7 @@ const snapBite = new ChargeAttack({
     baseMaxRange: SNAP_BITE_RANGE_PX,
     aiMaxRange: SNAP_BITE_RANGE_PX,
     capsuleRadiusMultiplier: 1,
-    trackingFraction: 1,
+    trackingFraction: SNAP_BITE_TRACKING_FRACTION,
     trackTarget: 'nearestInRange',
     preciseAim: true,
     hitRule: GARDEN_WILD_HIT_RULE,
@@ -48,7 +50,7 @@ const snapBite = new ChargeAttack({
     preview: { color: 0xdc2626, width: 0 },
     effectType: 'bite',
     effectDuration: 0.2,
-    tooltipText: `Gapes for ${SNAP_BITE_GAPE_SEC} s, then lunges at the nearest unit in range for {${SNAP_BITE_DAMAGE}} damage and holds on for a second before its stem pulls it back. Hits everything but plants.`,
+    tooltipText: `{Tracking}. Gapes for ${SNAP_BITE_GAPE_SEC} s, then lunges at the nearest unit in range for {${SNAP_BITE_DAMAGE}} damage and holds on for a second before its stem pulls it back. Hits everything but plants.`,
 });
 
 export const SnapBiteAbility_1610 = snapBite;

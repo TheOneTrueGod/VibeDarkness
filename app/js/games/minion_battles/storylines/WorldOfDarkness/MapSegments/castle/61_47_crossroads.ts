@@ -3,7 +3,8 @@
  *
  * Outdoor four-way crossing north of the courtyard, among trees (rock trunks in thick-grass
  * undergrowth). Exits: north (4-wide) to the great hall, south (4-wide) to the courtyard, east
- * (3-wide) into the garden, and west (3-wide) into the walled barracks lane (60_47).
+ * (3-wide) into the garden, and west (3-wide) into the walled barracks lane (60_47). A pond on the
+ * west lawn and a puddle under the south-east trees.
  * No light spots unless listed in the POIs: the castle is meant to be dark.
  * Generated with terrain/mapTools-style painting on one castle-wide canvas, so seams always line up.
  */
@@ -16,6 +17,8 @@ const B = TerrainType.Brick;
 const D = TerrainType.Dirt;
 const R = TerrainType.Rock;
 const T = TerrainType.ThickGrass;
+const S = TerrainType.ShallowWater;
+const W = TerrainType.Water;
 
 export const SEGMENT_61_47_CROSSROADS: CastleSegment = {
     id: '61_47_crossroads',
@@ -34,9 +37,9 @@ export const SEGMENT_61_47_CROSSROADS: CastleSegment = {
         [B, _, D, D, D, D, D, D, D, D, D, D, D, D, D, _, _, _, T, T, T, B],
         [B, _, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D],
         [B, _, _, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D],
-        [B, _, _, _, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D],
-        [B, _, _, _, _, _, _, D, D, D, D, D, D, D, D, _, _, _, _, _, _, B],
-        [B, _, _, _, _, _, _, D, D, D, D, D, D, D, D, _, _, _, _, _, _, B],
+        [B, _, S, S, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D],
+        [B, S, W, W, S, _, _, D, D, D, D, D, D, D, D, _, _, S, S, _, _, B],
+        [B, S, W, S, _, _, _, D, D, D, D, D, D, D, D, _, _, W, S, _, _, B],
         [B, _, T, T, T, T, _, _, _, D, D, D, D, _, _, T, T, T, T, _, _, B],
         [B, _, T, R, R, T, _, _, _, D, D, D, D, _, _, T, R, R, T, _, _, B],
         [B, _, T, R, R, T, _, _, _, D, D, D, D, _, _, T, R, R, T, _, _, B],

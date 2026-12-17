@@ -185,8 +185,13 @@ export const RUNNER_VINE_THORN_LIFETIME_SEC = 24;
 export const RUNNER_VINE_AI_RANGE = 360;
 
 // ---- Snapjaw ----
-/** Seconds the jaws take to open (the windup); the head keeps re-aiming at the nearest unit in range meanwhile. */
+/** Seconds the jaws take to open (the windup). */
 export const SNAP_BITE_GAPE_SEC = 2;
+/**
+ * Share of the gape the head keeps re-aiming at the nearest unit in range (Tracking); for the rest its aim is locked
+ * on the ground where that unit stood, so a hero can step out of the line (as the Husk's grasp).
+ */
+export const SNAP_BITE_TRACKING_FRACTION = 0.5;
 /** Seconds the lunge takes to cover its full range. */
 export const SNAP_BITE_LUNGE_SEC = 0.3;
 /** How far the Snapjaw lunges (px): twice the boar's charge. */

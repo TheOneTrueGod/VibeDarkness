@@ -77,7 +77,9 @@ export const chapter3Scripts = {
         name: 'The Crossroads',
         description: 'Beyond the courtyard, old roads cross among the trees. The great hall stands to the north.',
         objectives: {
-            reach_exit: 'Reach the great hall doors',
+            enter_hall: 'Enter the great hall',
+            survive_horde: 'Survive the horde',
+            eliminate: 'Eliminate them',
         },
         preMissionStory: preMissionLine('The courtyard is quiet now. North, past the trees, a lamp still burns in the great hall.'),
     },

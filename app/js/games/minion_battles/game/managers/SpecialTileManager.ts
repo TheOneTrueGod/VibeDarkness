@@ -20,6 +20,7 @@ import { Effect } from '../effects/Effect';
 import type { Deployable } from '../deployables/Deployable';
 import type { DeployableProvider } from '../deployables/DeployableRegistry';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
+import { wakeSpecialTile } from '../specialTiles/wakeSpecialTile';
 
 const ROUND_DURATION = 10;
 
@@ -165,14 +166,7 @@ export class SpecialTileManager implements DeployableProvider {
             const drain = worldDt * (spec.drainPerSecond ?? 1 / spec.durationSeconds);
             const next = near ? progress + fill : Math.max(0, progress - drain);
             if (next >= 1 - 1e-9) {
-                tile.dormant = false;
-                tile.activationProgress = undefined;
-                this.ctx.eventBus.emit('special_tile_activated', {
-                    tileId: tile.id,
-                    defId: tile.defId,
-                    col: tile.col,
-                    row: tile.row,
-                });
+                wakeSpecialTile(this.ctx.eventBus, tile);
             } else {
                 tile.activationProgress = next;
             }

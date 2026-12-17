@@ -13,10 +13,12 @@ import { LIGHT_WAVE_EFFECT_TYPE } from '../effect_defs/dayLightEffects';
 import { isDarkCreatureCharacterId } from '../units/unit_defs/unitDef';
 import type { EnemySpawnDef, SpawnWaveEntry } from '../../storylines/types';
 import { evaluateTriggerCondition, type MissionConditionContext } from './missionConditions';
+import { setBattleVariable } from '../battleVariables';
 import type {
     TriggerAction,
     TriggerActionLightWave,
     TriggerActionSpawnWave,
+    TriggerActionWakeSpecialTiles,
     TriggerDef,
     TriggerEvent,
     TriggerRegion,
@@ -34,6 +36,39 @@ export interface TriggerActionHost {
     killUnit(unit: Unit): void;
     /** End the battle in victory with this mission result. */
     declareVictory(missionResult: string): void;
+    /** Wake a dormant special tile for good (see `wakeSpecialTile`). */
+    wakeSpecialTile(tileId: string): void;
+    /** Light a dormant special tile or put it out again without waking it (one step of a flicker). */
+    setSpecialTileFlickerLit(tileId: string, lit: boolean): void;
+}
+
+/**
+ * How a tile flickers on (`wakeSpecialTiles` with `flickerSeconds`): seconds after its turn starts, and whether it
+ * is lit then. The last step wakes it for good; the step before it is dark, so the wake is a real dormant-to-awake
+ * change and `special_tile_activated` fires.
+ */
+export const TILE_FLICKER_PATTERN: readonly { atSeconds: number; lit: boolean }[] = [
+    { atSeconds: 0, lit: true },
+    { atSeconds: 0.08, lit: false },
+    { atSeconds: 0.16, lit: true },
+    { atSeconds: 0.28, lit: false },
+    { atSeconds: 0.4, lit: true },
+];
+
+/** One step of a scheduled tile flicker. Plain data: serialized with the trigger state. */
+export interface PendingTileFlicker {
+    tileId: string;
+    at: number;
+    lit: boolean;
+    /** The last step: wake the tile for good. */
+    final: boolean;
+}
+
+/** A fixed pseudo-random rank for a cell, so tiles flicker on in a scattered but deterministic order. */
+function cellScatterRank(col: number, row: number): number {
+    let h = (Math.imul(col, 73856093) ^ Math.imul(row, 19349663)) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
+    return (h ^ (h >>> 15)) >>> 0;
 }
 
 /** A light wave in flight (from a `lightWave` action). Plain data: serialized with the trigger state. */
@@ -64,6 +99,7 @@ export interface SerializedTriggerState {
     /** Battle time each trigger first fired (for `triggerFired.afterSeconds`). */
     firedAt?: Record<string, number>;
     lightWaves?: ActiveLightWave[];
+    tileFlickers?: PendingTileFlicker[];
 }
 
 export function isUnitInRegion(unit: Pick<Unit, 'x' | 'y'>, region: TriggerRegion): boolean {
@@ -103,6 +139,7 @@ export class TriggerManager {
     private insideUnitIds: Record<string, Set<string>> = {};
     private firedAt: Record<string, number> = {};
     private lightWaves: ActiveLightWave[] = [];
+    private tileFlickers: PendingTileFlicker[] = [];
 
     constructor(private readonly ctx: MissionConditionContext) {}
 
@@ -114,6 +151,7 @@ export class TriggerManager {
         this.insideUnitIds = {};
         this.firedAt = {};
         this.lightWaves = [];
+        this.tileFlickers = [];
     }
 
     /** Checkpoint restore: set definitions, keep the restored runtime state. */
@@ -156,6 +194,7 @@ export class TriggerManager {
             }
         }
         this.advanceLightWaves(host);
+        this.advanceTileFlickers(host);
     }
 
     /**
@@ -210,6 +249,9 @@ export class TriggerManager {
             case 'setTriggerEnabled':
                 this.enabledOverrides[action.triggerId] = action.enabled;
                 return;
+            case 'setBattleVariable':
+                setBattleVariable(this.ctx, action.variable, action.value);
+                return;
             case 'addUnitTag':
                 for (const unit of this.ctx.units) {
                     if (!unit.isAlive() || !unitMatchesTriggerFilter(unit, action.units)) continue;
@@ -219,9 +261,49 @@ export class TriggerManager {
             case 'lightWave':
                 this.startLightWave(action, host);
                 return;
+            case 'wakeSpecialTiles':
+                this.wakeSpecialTiles(action, host);
+                return;
             case 'victory':
                 host.declareVictory(action.missionResult ?? 'victory');
                 return;
+        }
+    }
+
+    private wakeSpecialTiles(action: TriggerActionWakeSpecialTiles, host: TriggerActionHost): void {
+        const region = action.region;
+        const tiles = (this.ctx.specialTiles ?? [])
+            .filter((t) => t.defId === action.defId && t.hp > 0 && t.dormant)
+            .filter((t) => !region || (t.col >= region.col && t.col < region.col + region.width
+                && t.row >= region.row && t.row < region.row + region.height))
+            .sort((a, b) => cellScatterRank(a.col, a.row) - cellScatterRank(b.col, b.row) || a.col - b.col || a.row - b.row);
+        const spread = Math.max(0, action.flickerSeconds ?? 0);
+        if (spread === 0) {
+            for (const tile of tiles) host.wakeSpecialTile(tile.id);
+            return;
+        }
+        const now = this.now();
+        const last = TILE_FLICKER_PATTERN.length - 1;
+        tiles.forEach((tile, i) => {
+            const start = now + (tiles.length > 1 ? (spread * i) / (tiles.length - 1) : 0);
+            TILE_FLICKER_PATTERN.forEach((step, j) => {
+                this.tileFlickers.push({ tileId: tile.id, at: start + step.atSeconds, lit: step.lit, final: j === last });
+            });
+        });
+        // Steps due now run this tick.
+        this.advanceTileFlickers(host);
+    }
+
+    /** Runs every flicker step that is due, in time order; the last step of a tile wakes it for good. */
+    private advanceTileFlickers(host: TriggerActionHost): void {
+        if (this.tileFlickers.length === 0) return;
+        const now = this.now();
+        const due = this.tileFlickers.filter((f) => f.at <= now + 1e-9).sort((a, b) => a.at - b.at);
+        if (due.length === 0) return;
+        this.tileFlickers = this.tileFlickers.filter((f) => f.at > now + 1e-9);
+        for (const step of due) {
+            if (step.final) host.wakeSpecialTile(step.tileId);
+            else host.setSpecialTileFlickerLit(step.tileId, step.lit);
         }
     }
 
@@ -281,6 +363,7 @@ export class TriggerManager {
             ...(this.lightWaves.length > 0
                 ? { lightWaves: this.lightWaves.map((w) => ({ ...w, origins: w.origins.map((o) => ({ ...o })) })) }
                 : {}),
+            ...(this.tileFlickers.length > 0 ? { tileFlickers: this.tileFlickers.map((f) => ({ ...f })) } : {}),
         };
     }
 
@@ -292,5 +375,6 @@ export class TriggerManager {
         );
         this.firedAt = { ...(data?.firedAt ?? {}) };
         this.lightWaves = (data?.lightWaves ?? []).map((w) => ({ ...w, origins: w.origins.map((o) => ({ ...o })) }));
+        this.tileFlickers = (data?.tileFlickers ?? []).map((f) => ({ ...f }));
     }
 }

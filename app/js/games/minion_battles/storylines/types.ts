@@ -284,7 +284,18 @@ export interface VictoryConditionObjectiveProgressAtLeast {
     fraction: number;
 }
 
+/**
+ * True once the battle variable (`game/battleVariables.ts`) has reached `value` (unset variables read 0), e.g. a
+ * trigger chain's `setBattleVariable` counting the beats of a spawn sequence (`storylines/spawnSequence.ts`).
+ */
+export interface VictoryConditionBattleVariableAtLeast {
+    type: 'battleVariableAtLeast';
+    variable: string;
+    value: number;
+}
+
 export type VictoryCondition =
+    | VictoryConditionBattleVariableAtLeast
     | VictoryConditionObjectiveProgressAtLeast
     | VictoryConditionSpecialTilesActiveAtLeast
     | VictoryConditionNoLivingUnitWithTag

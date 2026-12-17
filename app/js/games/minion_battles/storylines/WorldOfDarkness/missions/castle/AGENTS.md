@@ -24,6 +24,8 @@ The building blocks every chapter 3 castle mission is made from, so a mission fi
 
 **Map doodads (`doodads`):** flavour pictures on mission-global cells (see `game/doodads/AGENTS.md`). The Kennels puts a `KennelCage` on each Brick hut.
 
+**Timed spawn sequences (`storylines/spawnSequence.ts`):** `spawnSequence({ id, startWhen, beats })` turns beats (spawns N seconds after a start condition) into mission triggers, and `spawnLanes(lanes, clusters, gap)` runs the same clusters through several spawn rects at staggered offsets. Pass `sequence.triggers` as `triggers`; `sequence.finished` (a `battleVariableAtLeast` on the beat counter) completes a "survive the horde" objective once the last beat is in. The Crossroads (`014`) is the first user: a horde through the great hall's three doors once the party enters it.
+
 **`castle_scripted` preset:** no waves and no opening: the mission brings its own spawn events (`levelEvents`, often gated on `triggers`) and waiting enemies (`placedEnemies`). `wolfDenSpawn(count)` is a wolf stack out of the nearest dark wolf den (`enemySpawn` POIs tagged `CASTLE_WOLF_DEN_TAG`, e.g. the kennel yard's three dens; a lit den is skipped). The Kennels uses both, stepping its den waves down with `specialTilesActiveAtLeast` triggers as crystals are purified.
 
 **`castle_garden` preset:** `castle_standard`'s waves and opening, with the per-round road swarmling as a stack of `SWARMLING_STACK_SIZE` (2) instead of a lone one; wolves already come as stacks of 2. Built from `roadDarknessWave({ swarmlingStackSize })`, whose default is unchanged.

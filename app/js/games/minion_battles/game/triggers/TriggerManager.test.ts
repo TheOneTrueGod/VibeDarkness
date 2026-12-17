@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import type { Unit } from '../units/Unit';
-import { TriggerManager, type TriggerActionHost } from './TriggerManager';
+import { TILE_FLICKER_PATTERN, TriggerManager, type TriggerActionHost } from './TriggerManager';
 import { UnitTag } from '../units/unitTag';
 import type { MissionConditionContext } from './missionConditions';
 import type { TriggerDef } from './triggerTypes';
@@ -53,6 +53,8 @@ function setup(triggers: TriggerDef[], units: FakeUnit[]) {
         addEffect: vi.fn(),
         killUnit: vi.fn((unit: Unit) => { (unit as unknown as FakeUnit).hp = 0; }),
         declareVictory: vi.fn(),
+        wakeSpecialTile: vi.fn(),
+        setSpecialTileFlickerLit: vi.fn(),
     };
     const manager = new TriggerManager(ctx);
     manager.registerTriggers(triggers);
@@ -284,5 +286,58 @@ describe('TriggerManager', () => {
             expect(far.hp).toBe(10);
             expect(manager.toJSON().lightWaves).toBeUndefined();
         });
+    });
+});
+
+describe('TriggerManager wakeSpecialTiles', () => {
+    type Tile = { id: string; defId: string; col: number; row: number; hp: number; dormant?: boolean };
+    const tile = (id: string, col: number, row: number, extra: Partial<Tile> = {}): Tile =>
+        ({ id, defId: 'WallCrystal', col, row, hp: 1, dormant: true, ...extra });
+    const wakeAll = (flickerSeconds?: number): TriggerDef => ({
+        id: 'lights_on',
+        events: [{ type: 'everyTick' }],
+        actions: [{
+            type: 'wakeSpecialTiles',
+            defId: 'WallCrystal',
+            region: { type: 'rect', col: 0, row: 0, width: 10, height: 10 },
+            ...(flickerSeconds != null ? { flickerSeconds } : {}),
+        }],
+    });
+    const tiles = () => [
+        tile('a', 1, 1), tile('b', 5, 5), tile('c', 9, 2),
+        tile('outside', 12, 2), tile('other', 2, 2, { defId: 'Crystal' }), tile('awake', 3, 3, { dormant: false }),
+        tile('broken', 4, 4, { hp: 0 }),
+    ];
+
+    it('wakes every dormant standing tile of the def in the region at once without flickerSeconds', () => {
+        const { manager, host, ctx } = setup([wakeAll()], []);
+        ctx.specialTiles = tiles() as unknown as typeof ctx.specialTiles;
+        manager.process(host);
+        expect(vi.mocked(host.wakeSpecialTile).mock.calls.map(([id]) => id).sort()).toEqual(['a', 'b', 'c']);
+        expect(host.setSpecialTileFlickerLit).not.toHaveBeenCalled();
+    });
+
+    it('flickers each tile on in turn over flickerSeconds, then wakes it, and keeps the schedule across a checkpoint', () => {
+        const { manager, host, ctx } = setup([wakeAll(1)], []);
+        ctx.specialTiles = tiles() as unknown as typeof ctx.specialTiles;
+        manager.process(host);
+        // The first tile starts flickering at once; nothing is awake for good yet.
+        expect(host.setSpecialTileFlickerLit).toHaveBeenCalledTimes(1);
+        expect(host.wakeSpecialTile).not.toHaveBeenCalled();
+
+        // Restore into a fresh manager mid-flicker: it carries on.
+        ctx.gameTime = 0.5;
+        const restored = new TriggerManager(ctx);
+        restored.setTriggers([wakeAll(1)]);
+        restored.restoreFromJSON(JSON.parse(JSON.stringify(manager.toJSON())));
+        const lastStep = TILE_FLICKER_PATTERN[TILE_FLICKER_PATTERN.length - 1]!.atSeconds;
+        for (let t = 0.5; t <= 1 + lastStep + 0.05; t += 0.02) {
+            ctx.gameTime = t;
+            restored.process(host);
+        }
+        expect(vi.mocked(host.wakeSpecialTile).mock.calls.map(([id]) => id).sort()).toEqual(['a', 'b', 'c']);
+        // Every tile flickered: each non-final step of the pattern, for each of the three.
+        expect(host.setSpecialTileFlickerLit).toHaveBeenCalledTimes(3 * (TILE_FLICKER_PATTERN.length - 1));
+        expect(restored.toJSON().tileFlickers).toBeUndefined();
     });
 });

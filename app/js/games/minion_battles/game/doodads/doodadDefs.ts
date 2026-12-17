@@ -9,6 +9,7 @@
  */
 
 import { CHESS_SQUARE_DARK_SVG, CHESS_SQUARE_LIGHT_SVG } from './chessSquareSvg';
+import { FEAST_TABLE_SVG, HALL_RUNNER_SVG, HIGH_TABLE_SVG, WALL_BANNER_SVG } from './hallFurnishingsSvg';
 import { IRON_BARS_SVG } from './ironBarsSvg';
 import { KENNEL_CAGE_SVG } from './kennelCageSvg';
 
@@ -36,9 +37,21 @@ export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
     ChessSquareDark: { id: 'ChessSquareDark', image: svgDataUrl(CHESS_SQUARE_DARK_SVG), cols: 1, rows: 1, tiedToTerrain: true },
     /** Iron bars over a dark opening, on a wall cell: a barred gate. A row of them tiles into one wide gate; goes if the wall breaks. */
     IronBars: { id: 'IronBars', image: svgDataUrl(IRON_BARS_SVG), cols: 1, rows: 1, tiedToTerrain: true },
+    /** A slice of a long feast table with a plate and goblet, on a Brick table cell; a column of them is one table. */
+    FeastTable: { id: 'FeastTable', image: svgDataUrl(FEAST_TABLE_SVG), cols: 1, rows: 1, tiedToTerrain: true },
+    /** A slice of the lord's high table under a gold-edged runner, with a candle; a row of them is one table. */
+    HighTable: { id: 'HighTable', image: svgDataUrl(HIGH_TABLE_SVG), cols: 1, rows: 1, tiedToTerrain: true },
+    /** A 2-wide slice of a crimson carpet runner; a column of them carpets an aisle. Goes if its floor changes. */
+    HallRunner: { id: 'HallRunner', image: svgDataUrl(HALL_RUNNER_SVG), cols: 2, rows: 1, tiedToTerrain: true },
+    /** A crimson banner hung on a wall cell; goes if the wall breaks. */
+    WallBanner: { id: 'WallBanner', image: svgDataUrl(WALL_BANNER_SVG), cols: 1, rows: 1, tiedToTerrain: true },
 };
 
 export const IRON_BARS_DOODAD_ID = 'IronBars';
+export const FEAST_TABLE_DOODAD_ID = 'FeastTable';
+export const HIGH_TABLE_DOODAD_ID = 'HighTable';
+export const HALL_RUNNER_DOODAD_ID = 'HallRunner';
+export const WALL_BANNER_DOODAD_ID = 'WallBanner';
 
 export function getDoodadDef(id: string): DoodadDef | undefined {
     return DOODAD_DEFS[id];

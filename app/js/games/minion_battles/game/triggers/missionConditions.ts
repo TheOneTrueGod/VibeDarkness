@@ -71,6 +71,9 @@ export function evaluateVictoryCondition(ctx: MissionConditionContext, cond: Vic
     if (cond.type === 'specialTilesActiveAtLeast') {
         return countActiveSpecialTiles(ctx.specialTiles, cond.defId).active >= cond.count;
     }
+    if (cond.type === 'battleVariableAtLeast') {
+        return getBattleVariable(ctx, cond.variable) >= cond.value;
+    }
     if (cond.type === 'atLeastRound') {
         return ctx.roundNumber >= cond.round;
     }
@@ -104,8 +107,6 @@ export function evaluateTriggerCondition(
             return !evaluateTriggerCondition(ctx, cond.condition, hasTriggerFired);
         case 'triggerFired':
             return hasTriggerFired(cond.triggerId, cond.afterSeconds);
-        case 'battleVariableAtLeast':
-            return getBattleVariable(ctx, cond.variable) >= cond.value;
         default:
             return evaluateVictoryCondition(ctx, cond);
     }

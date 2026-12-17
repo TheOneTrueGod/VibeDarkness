@@ -19,7 +19,7 @@ import {
 } from '../../card_defs/16_enemy_garden_heart/gardenHeartConstants';
 import { getBattleVariable } from '../battleVariables';
 import { getNodeGroundAnchor, peekNodeTreeState } from '../units/components/nodeTree';
-import type { GardenNodeSpec } from './gardenTreeLayouts';
+import { gardenTreeLayout, type GardenNodeSpec } from './gardenTreeLayouts';
 import { growGardenTree, growGroundedGardenTree, type GardenGrowContext } from './growGardenTree';
 
 const GRID = 40;
@@ -124,10 +124,11 @@ describe('growGardenTree (regression)', () => {
         );
         engine.addUnit(heart, 'initialGameSpawn');
         const grown = growGardenTree(growCtx(), heart, 1);
-        expect(grown.size).toBe(1);
-        const node = [...grown.values()][0]!;
-        expect(parentIdOf(node)).toBe(heart.id);
-        expect(getNodeGroundAnchor(node)).toBeNull();
+        expect([...grown.keys()].sort()).toEqual(gardenTreeLayout(1)!.map((n) => n.key).sort());
+        for (const node of grown.values()) {
+            expect(parentIdOf(node)).toBe(heart.id);
+            expect(getNodeGroundAnchor(node)).toBeNull();
+        }
         expect(getBattleVariable(engine, GARDEN_GROWTH_PHASE_VARIABLE)).toBe(1);
     });
 });

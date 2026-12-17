@@ -101,8 +101,8 @@ export interface ChargeAttackConfig {
 	 */
 	trackTarget?: 'castTarget' | 'nearestInRange';
 	/**
-	 * No AI aim jitter: the lunge goes straight at the tracked point. For chargers that track their target to the
-	 * end of the windup.
+	 * No AI aim jitter: the lunge goes straight at the last tracked point (where its aim locked, with
+	 * `trackingFraction` < 1).
 	 */
 	preciseAim?: boolean;
 }

@@ -73,9 +73,8 @@ export type TriggerCondition =
      * The trigger has fired. With `afterSeconds`, only once that much battle time has passed since it
      * first fired (chains timed beats, e.g. end the mission 1s after a finale starts).
      */
-    | { type: 'triggerFired'; triggerId: string; afterSeconds?: number }
-    /** A battle variable (`game/battleVariables.ts`) has reached `value` (unset variables read 0). */
-    | { type: 'battleVariableAtLeast'; variable: string; value: number };
+    | { type: 'triggerFired'; triggerId: string; afterSeconds?: number };
+// (`battleVariableAtLeast` is a `VictoryCondition` leaf, so objectives and victory checks can read battle variables too.)
 
 // ---- Actions --------------------------------------------------------------
 
@@ -109,12 +108,30 @@ export interface TriggerActionLightWave {
     color?: number;
 }
 
+/**
+ * Wake every dormant special tile of `defId` (standing, inside `region` when given), as if heroes had stood by it:
+ * its light comes on for good and `special_tile_activated` fires. With `flickerSeconds`, the tiles come on one by
+ * one over that many seconds (a fixed, coordinate-based order), each stuttering on and off (`TILE_FLICKER_PATTERN`)
+ * before it stays lit. The schedule is serialized with the trigger state.
+ */
+export interface TriggerActionWakeSpecialTiles {
+    type: 'wakeSpecialTiles';
+    defId: string;
+    /** Only tiles in this rect of grid cells. Omit for every tile of `defId`. */
+    region?: Extract<TriggerRegion, { type: 'rect' }>;
+    /** Spread over this many seconds, each tile flickering on. Omit or 0: all wake at once, no flicker. */
+    flickerSeconds?: number;
+}
+
 export type TriggerAction =
     | TriggerActionSpawnWave
     | TriggerActionLightWave
+    | TriggerActionWakeSpecialTiles
     | { type: 'message'; text: string; npcId?: string }
     | { type: 'revealObjectives'; objectiveIds: string[] }
     | { type: 'setTriggerEnabled'; triggerId: string; enabled: boolean }
+    /** Set a battle variable (`game/battleVariables.ts`); read back with `battleVariableAtLeast`. */
+    | { type: 'setBattleVariable'; variable: string; value: number }
     /** Add `tag` to every living unit matching `units` (e.g. `UnitTag.Cutscene` on the heroes for a finale). */
     | { type: 'addUnitTag'; units?: TriggerUnitFilter; tag: UnitTag }
     /** End the battle in victory now, recording `missionResult` (default 'victory'). */

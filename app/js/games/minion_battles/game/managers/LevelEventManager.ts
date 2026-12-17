@@ -29,6 +29,7 @@ import {
     type ProgressMilestone,
 } from '../units/spawning/spawnReductions';
 import { darkShare, lerpByShare } from '../lighting/darkShare';
+import { wakeSpecialTile } from '../specialTiles/wakeSpecialTile';
 
 /** Darkness-scaled spawns sample the arena's darkness at most once per this many ticks (deterministic, tick-based). */
 const DARKNESS_SPAWN_CHECK_TICKS = 10;
@@ -83,6 +84,14 @@ export class LevelEventManager {
                 this.ctx.eventBus.emit('unit_died', { unitId: unit.id, killerUnitId: null });
             },
             declareVictory: (missionResult) => this.declareVictory(missionResult),
+            wakeSpecialTile: (tileId) => {
+                const tile = this.ctx.specialTiles.find((t) => t.id === tileId);
+                if (tile && tile.hp > 0) wakeSpecialTile(this.ctx.eventBus, tile);
+            },
+            setSpecialTileFlickerLit: (tileId, lit) => {
+                const tile = this.ctx.specialTiles.find((t) => t.id === tileId);
+                if (tile && tile.hp > 0) tile.dormant = !lit;
+            },
         };
     }
 

@@ -22,6 +22,10 @@ Mission triggers in the Warcraft III style: a mission lists `TriggerDef`s (plain
 
 - `everyTick` fires once per tick with no triggering unit; with conditions such as `battleVariableAtLeast` (a battle variable has reached a value) and the default `fireOnce`, the trigger fires the first tick they hold. Level events then gate on it with `afterTrigger`.
 
+- `setBattleVariable` writes a battle variable; `battleVariableAtLeast` is a `VictoryCondition` leaf, so objectives and victory checks read it too. Timed spawn sequences (`storylines/spawnSequence.ts`) count their beats this way, so a "survive until the last beat" objective is pure data.
+
+- `wakeSpecialTiles` wakes every dormant tile of a def (optionally inside a rect) through `wakeSpecialTile`, the same path as proximity activation. With `flickerSeconds` the tiles come on one by one in a fixed scattered order, each stuttering through `TILE_FLICKER_PATTERN` before it stays lit; pending steps are serialized (`tileFlickers`). The Crossroads lights the great hall with it when the party walks in.
+
 - `triggerFired` takes an optional `afterSeconds`: true only once that much battle time has passed since the trigger first fired (`firedAt`, serialized). Chain timed beats with it.
 - Finale building blocks: `addUnitTag` (e.g. `UnitTag.Cutscene` on the heroes: no HP loss of any kind, never owes orders), `lightWave` (a `LightWave` effect per standing special tile of a def; with `destroysDarkCreatures` its front kills each dark creature it reaches; waves in flight are serialized), and `victory`. Quest: Crystal Corruption's finale uses all three.
 
