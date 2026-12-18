@@ -55,7 +55,7 @@ export function chapter3MapFog(): CampaignMapFogDef {
             [CAMPSITE_CH3_TRAINING_MISSION_ID]: [tiles(58, 47, 2, 1)],
             [OVERGROWN_GARDEN_MISSION_ID]: [tiles(62, 48, 2, 1), tiles(62, 49)],
             [GARDEN_HEART_MISSION_ID]: [tiles(62, 47, 2, 1)],
-            [CASTLE_CROSSROADS_MISSION_ID]: [tiles(61, 47)],
+            [CASTLE_CROSSROADS_MISSION_ID]: [tiles(61, 46, 1, 2)],
             [CHAPEL_WING_MISSION_ID]: [tiles(62, 46, 2, 1)],
             [EAST_WALL_WALK_MISSION_ID]: [tiles(64, 43, 1, 7)],
             [CAMPSITE_CH3_WALLS_MISSION_ID]: [tiles(59, 43, 3, 1)],

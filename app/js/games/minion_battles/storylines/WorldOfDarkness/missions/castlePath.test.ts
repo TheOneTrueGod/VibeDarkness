@@ -218,7 +218,7 @@ describe('chapter 3 castle main path', () => {
     });
 
     it('nodes sit on their castle tiles on the Mission Map', () => {
-        expect(CASTLE_CROSSROADS.mapPosition).toEqual(castleMapPosition(61, 47.5));
+        expect(CASTLE_CROSSROADS.mapPosition).toEqual(castleMapPosition(61, 46));
         expect(GREAT_HALL.mapPosition).toEqual(castleMapPosition(61, 45));
         expect(THE_KINGS_COURT.mapPosition).toEqual(castleMapPosition(61, 44));
         const ch3 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch3')!;

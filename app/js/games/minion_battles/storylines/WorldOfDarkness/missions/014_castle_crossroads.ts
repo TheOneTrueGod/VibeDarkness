@@ -240,8 +240,8 @@ export const CASTLE_CROSSROADS = defineCastleMission({
     entry: CROSSING,
     // Round the campfire, which keeps the middle cell.
     partySpawnOffsets: PARTY_RING_OFFSETS,
-    // The node stays on the crossroads, where the battle starts.
-    mapNode: { col: 61, row: 47.5 },
+    // The node sits one tile north of the crossroads, on the great hall tile.
+    mapNode: { col: 61, row: 46 },
     spawnPreset: 'castle_scripted',
     specialTiles: [
         CROSSROADS_CAMPFIRE,
