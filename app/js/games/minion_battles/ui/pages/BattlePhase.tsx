@@ -55,6 +55,7 @@ import { useBattleDebugBridge } from './battlePhase/useBattleDebugBridge';
 import { usePlaytestBridge } from './battlePhase/usePlaytestBridge';
 import { useInteractiveTargetingProgress } from './battlePhase/useInteractiveTargetingProgress';
 import { useBattleGhostPlans } from './battlePhase/useBattleGhostPlans';
+import { useTeammatePlanningStatus } from './battlePhase/useTeammatePlanningStatus';
 import { useBattleSyncNudges } from './battlePhase/useBattleSyncNudges';
 import { useReactionClaimMessages } from './battlePhase/useReactionClaimMessages';
 import { useAdminCommandMessages } from './battlePhase/useAdminCommandMessages';
@@ -542,6 +543,14 @@ export default function BattlePhase({
 
     const showWebRtcConnectionStatus = Object.keys(players).length > 1;
 
+    // Teammate chips beside the plaque (and this player's own planning_status over the mesh).
+    const teammateChips = useTeammatePlanningStatus({
+        sessionRef,
+        playerId,
+        players,
+        orderContext: playerTileOrderContext,
+    });
+
     const turnIndicatorState = computeTurnIndicatorProps({
         waitingForOrders,
         storyPauseActive,
@@ -588,6 +597,7 @@ export default function BattlePhase({
                 allyName={turnIndicatorState.allyName}
                 freezePresentation={rewindOverlay != null}
                 sideControls={sideControls}
+                teammateChips={storyPauseActive ? undefined : teammateChips}
                 noticeSlot={
                     <>
                         <BattleNoticeSlot notices={battleNotices} actions={sideControls.noticeActions} />

@@ -8,6 +8,12 @@ import {
     type BattleNoticeActions,
     type BattleNoticePresetId,
 } from '../../../../../games/minion_battles/ui/components/battleNotices';
+import {
+    teammateChipLabel,
+    type TeammateChipKind,
+    type TeammateStatusChip,
+} from '../../../../../games/minion_battles/ui/pages/battlePhase/turnIndicatorState';
+import { getAbility } from '../../../../../games/minion_battles/abilities/AbilityRegistry';
 import { controlBoolean, controlNumber, controlString, type StorybookEntry } from '../storybookTypes';
 
 const STATES: readonly { value: TurnIndicatorState; label: string }[] = [
@@ -16,18 +22,48 @@ const STATES: readonly { value: TurnIndicatorState; label: string }[] = [
     { value: 'playing', label: 'Playing' },
 ];
 
+const TEAMMATE_CHIP_OPTIONS: readonly { value: 'none' | TeammateChipKind | 'mixed'; label: string }[] = [
+    { value: 'none', label: 'None' },
+    { value: 'planning', label: 'Planning' },
+    { value: 'previewing', label: 'Previewing' },
+    { value: 'locked_in', label: 'Locked in' },
+    { value: 'thinking', label: 'Thinking' },
+    { value: 'mixed', label: 'Three teammates, mixed' },
+];
+
+/** Sample ability for the planning / previewing chips (name from the real registry). */
+const SAMPLE_ABILITY_ID = '0115';
+
+/** Builds Storybook chip models the way `computeTeammateStatusChips` would. */
+function sampleTeammateChips(choice: string, thinkingSeconds: number): TeammateStatusChip[] {
+    const abilityName = getAbility(SAMPLE_ABILITY_ID)?.name ?? 'Swing Bat';
+    const chip = (playerId: string, playerName: string, kind: TeammateChipKind): TeammateStatusChip => {
+        const name = kind === 'planning' || kind === 'previewing' ? abilityName : null;
+        const seconds = kind === 'thinking' ? thinkingSeconds : null;
+        return { playerId, playerName, kind, abilityName: name, thinkingSeconds: seconds, label: teammateChipLabel(kind, name, seconds) };
+    };
+    if (choice === 'mixed') {
+        return [chip('p2', 'Ally', 'previewing'), chip('p3', 'Bramble', 'locked_in'), chip('p4', 'Corvin', 'thinking')];
+    }
+    if (choice === 'planning' || choice === 'previewing' || choice === 'locked_in' || choice === 'thinking') {
+        return [chip('p2', 'Ally', choice)];
+    }
+    return [];
+}
+
 /**
  * The battle turn plaque (`TurnIndicator`) with its round pill, Pass (or Move, at the ITS final-move
  * pause) and the Options gear, whose card flies up out of the plaque. The options in the card are the
  * real per-browser settings, so toggling them here changes them for your battles too. With a combo count, the
  * Combo meter sits above it with its End Combo button (enabled at a combo pause, disabled while playing).
  * A battle notice (e.g. Interrupted, with its Continue button) can be shown above the plaque too.
+ * Teammate status chips (plan 0016 P1.2) sit on the left line against the plaque.
  */
 export const TURN_PLAQUE_STORY: StorybookEntry = {
     id: 'turn-plaque',
     name: 'Turn Plaque',
     description:
-        'TurnIndicator: round pill, Pass / Move, and the Options gear (its card flies up out of the plaque; the options are your real settings). E.g. ?options=1 opens the card, ?pass=move shows the final-move label, ?combo=3&comboPause=1 shows the Combo meter at a combo pause, ?notice=cast_interrupted shows Interrupted with Continue.',
+        'TurnIndicator: round pill, Pass / Move, and the Options gear (its card flies up out of the plaque; the options are your real settings). E.g. ?options=1 opens the card, ?pass=move shows the final-move label, ?combo=3&comboPause=1 shows the Combo meter at a combo pause, ?notice=cast_interrupted shows Interrupted with Continue, ?chips=previewing shows a teammate chip (planning, previewing, locked_in, thinking, mixed).',
     controls: [
         {
             kind: 'select',
@@ -62,6 +98,14 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
             defaultValue: 'none',
         },
         { kind: 'toggle', id: 'noticeActionEnabled', label: 'Notice button enabled (Continue)', defaultValue: true },
+        {
+            kind: 'select',
+            id: 'chips',
+            label: 'Teammate chips',
+            options: TEAMMATE_CHIP_OPTIONS.map((o) => ({ value: o.value, label: o.label })),
+            defaultValue: 'none',
+        },
+        { kind: 'range', id: 'thinking', label: 'Thinking seconds', min: 0, max: 90, defaultValue: 12, unit: 's' },
     ],
     render: (values) => {
         const state = controlString(values, 'state') as TurnIndicatorState;
@@ -92,6 +136,7 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
                     state={state}
                     allyName="Ally"
                     defaultOptionsOpen={optionsOpen}
+                    teammateChips={sampleTeammateChips(controlString(values, 'chips'), controlNumber(values, 'thinking'))}
                     noticeSlot={
                         notices.length > 0 || combo > 0 ? (
                             <>

@@ -1,7 +1,7 @@
 import type { SequentialTargetingRewindReason } from '../../../game/BattleSession';
 
 /** DOM rewind overlay fade duration (rollback restore under a frozen frame). */
-export const REWIND_OVERLAY_FADE_MS = 1000;
+export const REWIND_OVERLAY_FADE_MS = 250;
 
 /** Short fade for ability-swap rewinds, which usually discard only a few windup frames. */
 export const REWIND_OVERLAY_QUICK_FADE_MS = 150;

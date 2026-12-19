@@ -6,6 +6,8 @@
  * - Ally's turn: "<AllyName>'s Turn", yellow embossed border
  * - Playing (no one's turn): gray border, no text
  * - Awaiting server after submit: round pill, a centred spinner, and an empty slot where Pass sits
+ * - Teammate chips ("Planning Swing Bat…", "Locked in ✓", "Thinking · 12 s") sit on the left line, against
+ *   the plaque, while teammates owe orders at a pause.
  * - Round pill (left) and Options gear (right) show in every state when side controls are given;
  *   Pass shows beside the gear only on Your Turn. The gear opens the BattleOptionsCard, which flies
  *   up out of the plaque.
@@ -15,9 +17,11 @@
  */
 
 import type { BattleNoticeActions } from './battleNotices';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { Clock } from 'lucide-react';
 import SyncStatusCard from './SyncStatusCard';
+import TeammateStatusChips from './TeammateStatusChips';
+import type { TeammateStatusChip } from '../pages/battlePhase/turnIndicatorState';
 import { BattleOptionsButton, BattleOptionsCard } from './BattleOptionsCard';
 import { AnchoredPortalTooltip } from './AnchoredPortalTooltip';
 import { ROUND_DURATION } from '../../game/gameConstants';
@@ -126,9 +130,25 @@ interface TurnIndicatorProps {
     noticeSlot?: React.ReactNode;
     /** Options card open on mount (Storybook). */
     defaultOptionsOpen?: boolean;
+    /** One chip per teammate owing orders at this pause (see `computeTeammateStatusChips`). */
+    teammateChips?: readonly TeammateStatusChip[];
 }
 
 const BLINK_DURATION_MS = 220;
+
+const EMPTY_TEAMMATE_CHIPS: readonly TeammateStatusChip[] = [];
+/** Widest the teammate chip stack gets; wider sets wrap upward. */
+const TEAMMATE_CHIPS_MAX_WIDTH_PX = 240;
+/** Gap kept between the chips and the left edge they may run to. */
+const TEAMMATE_CHIPS_VIEWPORT_MARGIN_PX = 4;
+
+/** Left edge of the nearest ancestor that clips overflow (the viewport's 0 if none). */
+function clipLeftEdge(el: HTMLElement): number {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+        if (getComputedStyle(p).overflowX !== 'visible') return p.getBoundingClientRect().left;
+    }
+    return 0;
+}
 
 const PLAQUE_MAX_WIDTH_PX = 760;
 
@@ -148,6 +168,7 @@ export default function TurnIndicator({
     sideControls = null,
     noticeSlot = null,
     defaultOptionsOpen = false,
+    teammateChips = EMPTY_TEAMMATE_CHIPS,
 }: TurnIndicatorProps) {
     const [phase, setPhase] = useState<'open' | 'closing' | 'closed' | 'opening'>(() =>
         state === 'playing' ? 'closed' : 'open',
@@ -325,6 +346,28 @@ export default function TurnIndicator({
     ) : null;
     // The pill unmounts without a mouseleave when the plaque leaves Your Turn.
     const hasSides = sides != null;
+
+    // Teammate chips may run left past a short line, up to the nearest clipping edge (measured, since the
+    // plaque is not always centred in the viewport).
+    const leftLineRef = useRef<HTMLDivElement | null>(null);
+    const [teammateChipsMaxWidthPx, setTeammateChipsMaxWidthPx] = useState(TEAMMATE_CHIPS_MAX_WIDTH_PX);
+    const hasTeammateChips = teammateChips.length > 0;
+    useLayoutEffect(() => {
+        const line = leftLineRef.current;
+        if (!hasTeammateChips || !line) return;
+        const measure = () => {
+            const room = line.getBoundingClientRect().right - clipLeftEdge(line) - TEAMMATE_CHIPS_VIEWPORT_MARGIN_PX;
+            setTeammateChipsMaxWidthPx(Math.max(0, Math.min(TEAMMATE_CHIPS_MAX_WIDTH_PX, Math.floor(room))));
+        };
+        measure();
+        const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+        observer?.observe(line);
+        window.addEventListener('resize', measure);
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener('resize', measure);
+        };
+    }, [hasTeammateChips]);
     useEffect(() => {
         if (!hasSides) setShowRoundTooltip(false);
     }, [hasSides]);
@@ -431,11 +474,24 @@ export default function TurnIndicator({
                 </div>
             )}
             <div className="flex w-full items-center justify-center gap-0">
-            {/* Left line */}
+            {/* Left line, with the teammate chips sitting on it against the plaque */}
             <div
-                className={`flex-1 h-1 min-w-[8px] ${lineGradientLeft}`}
+                ref={leftLineRef}
+                className="relative flex min-w-[8px] flex-1 items-center self-stretch"
                 style={{ maxWidth: '40%' }}
-            />
+            >
+                <div className={`h-1 w-full ${lineGradientLeft}`} />
+                {teammateChips.length > 0 && (
+                    // Anchored to the plaque's edge and sized to the chips, so a chip may run past a short line to
+                    // its left (up to the nearest clipping edge); the first row sits centred on the line, more wrap upward.
+                    <div
+                        className="pointer-events-auto absolute right-0 bottom-[calc(50%-0.75rem)] w-max"
+                        style={{ maxWidth: teammateChipsMaxWidthPx }}
+                    >
+                        <TeammateStatusChips chips={teammateChips} />
+                    </div>
+                )}
+            </div>
             {/* 6-sided plaque: outer border layer + inner content layer so border is always visible */}
             <div
                 className="flex items-center justify-center mx-2"

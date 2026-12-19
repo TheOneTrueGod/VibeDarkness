@@ -57,3 +57,6 @@ export class PeerStateStore {
 }
 
 export const GHOST_PLAN_UPDATE_EVENT = 'ghost_plan_update';
+
+/** Per-player planning hint at a pause (`PlanningStatusPayload`; tick = the open batch's atTick). */
+export const PLANNING_STATUS_EVENT = 'planning_status';

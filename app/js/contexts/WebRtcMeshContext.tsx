@@ -13,6 +13,7 @@ import { WebRtcLobbyMesh, WebRtcPingTestFn } from '../WebRtcLobbyMesh';
 import type { LobbyState, PlayerState } from '../types';
 import {
     GHOST_PLAN_UPDATE_EVENT,
+    PLANNING_STATUS_EVENT,
     PeerStateStore,
     type ReceivedPeerState,
 } from './PeerStateStore';
@@ -64,6 +65,7 @@ interface WebRtcMeshProviderProps {
 function buildPeerStatesSnapshot(store: PeerStateStore): Record<string, Record<string, ReceivedPeerState>> {
     return {
         [GHOST_PLAN_UPDATE_EVENT]: store.getPeerStates(GHOST_PLAN_UPDATE_EVENT),
+        [PLANNING_STATUS_EVENT]: store.getPeerStates(PLANNING_STATUS_EVENT),
     };
 }
 
@@ -169,7 +171,9 @@ export const WebRtcMeshProvider = forwardRef<WebRtcMeshHandle, WebRtcMeshProvide
                     syncPeerStates();
                 } else if (eventType) {
                     const tick = typeof event.tick === 'number' ? event.tick : null;
-                    store.recordInbound(eventType, fromPlayerId, event.payload ?? event, tick, Date.now());
+                    // An explicit `payload: null` (e.g. "no status") is kept as null, not the whole event.
+                    const payload = 'payload' in event ? event.payload : event;
+                    store.recordInbound(eventType, fromPlayerId, payload, tick, Date.now());
                     syncPeerStates();
                 }
             },

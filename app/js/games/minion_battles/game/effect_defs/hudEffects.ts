@@ -72,8 +72,8 @@ export class TeamworkTextEffect extends HudEffect {
 // the TurnIndicator. Triggered on sequential-targeting rollback; the label depends
 // on why the preview rolled back (see REWIND_BANNER_LABELS).
 
-/** Seconds — long enough to read during the DOM frame crossfade. */
-export const REWINDING_TEXT_DURATION_SEC = 1.0;
+/** Seconds. Slightly outlives the ~0.25 s rewind overlay fade (ui/pages/battlePhase/rewindFade.ts) so the label stays readable; keep roughly in step with it. */
+export const REWINDING_TEXT_DURATION_SEC = 0.55;
 
 /** Banner text per {@link SequentialTargetingRewindReason}. */
 export const REWIND_BANNER_LABELS: Record<Exclude<SequentialTargetingRewindReason, 'swap'>, string> = {
