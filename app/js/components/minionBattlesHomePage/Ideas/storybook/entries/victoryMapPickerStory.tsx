@@ -81,7 +81,7 @@ function VictoryMapPickerPreview({ won, host, popover }: { won: string; host: bo
         <div className="flex flex-col gap-3">
             {pickedLine}
             {/* The popover footer's width and padding. */}
-            <div className="w-[min(860px,94vw)] rounded-lg border border-border-custom bg-surface-light px-5 py-3">{picker}</div>
+            <div className="w-[min(980px,94vw)] rounded-lg border border-border-custom bg-surface-light px-5 py-3">{picker}</div>
         </div>
     );
 }

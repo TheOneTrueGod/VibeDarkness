@@ -115,8 +115,12 @@ export default function VictoryMapPicker({
 
     return (
         <div data-classname="VictoryMapPicker" className="flex flex-col gap-3 text-left sm:flex-row" onClick={(e) => e.stopPropagation()}>
-            {/* The castle map; wheel zoom and drag pan as on the Mission Map. */}
-            <div className="relative h-[min(44vh,400px)] min-h-[220px] overflow-hidden rounded-lg border border-border-custom bg-black sm:w-[55%] sm:shrink-0">
+            {/* The castle map; wheel zoom and drag pan as on the Mission Map. Beside the list the panel takes the
+                map's own shape, so no empty bars take width from the list and buttons. */}
+            <div
+                className="relative h-[min(44vh,400px)] min-h-[220px] w-full overflow-hidden rounded-lg border border-border-custom bg-black sm:w-auto sm:max-w-[55%] sm:shrink-0"
+                style={{ aspectRatio: `${layout.viewBox.vbW} / ${layout.viewBox.vbH}` }}
+            >
                 <MissionMapCanvas
                     fill
                     svgRef={svgRef}
@@ -208,12 +212,13 @@ export default function VictoryMapPicker({
                         )}
                     </div>
                 )}
-                <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-1">
+                {/* Always one line: Mission Map left, Go right, with a long mission name cut short by an ellipsis. */}
+                <div className="mt-auto flex items-center gap-2 pt-1">
                     {canChoose ? (
                         <>
                             <button
                                 type="button"
-                                className="rounded border border-border-custom px-4 py-2 text-sm text-gray-300 transition-colors hover:bg-dark-900"
+                                className="shrink-0 whitespace-nowrap rounded border border-border-custom px-4 py-2 text-sm text-gray-300 transition-colors hover:bg-dark-900"
                                 onClick={onReturnToMap}
                             >
                                 Mission Map
@@ -222,7 +227,8 @@ export default function VictoryMapPicker({
                                 <button
                                     type="button"
                                     data-testid={TestIds.victoryPopoverContinue}
-                                    className="rounded bg-primary px-5 py-2 font-medium text-secondary transition-colors hover:bg-primary-hover"
+                                    className="ml-auto min-w-0 truncate rounded bg-primary px-5 py-2 font-medium text-secondary transition-colors hover:bg-primary-hover"
+                                    title={missionName(selected)}
                                     onClick={() => onChoose(selected)}
                                 >
                                     Go to {missionName(selected)}
@@ -230,7 +236,7 @@ export default function VictoryMapPicker({
                             )}
                         </>
                     ) : (
-                        waitingSlot
+                        <div className="ml-auto">{waitingSlot}</div>
                     )}
                 </div>
             </div>

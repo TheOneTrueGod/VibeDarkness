@@ -258,7 +258,7 @@ export default function VictoryPopover({
         >
             {/* Anchored near the top and fixed in width: content grows downward without moving the card or title. */}
             <div
-                className={`fixed left-1/2 top-[12vh] flex max-h-[80vh] ${nextMissionPicker ? 'w-[min(860px,94vw)]' : 'w-[min(560px,92vw)]'} -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-border-custom bg-surface-light text-center shadow-xl`}
+                className={`fixed left-1/2 top-[12vh] flex max-h-[80vh] ${nextMissionPicker ? 'w-[min(980px,94vw)]' : 'w-[min(560px,92vw)]'} -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-border-custom bg-surface-light text-center shadow-xl`}
             >
                 {/* Scrolling body; the Continue footer below stays put. */}
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-2">
