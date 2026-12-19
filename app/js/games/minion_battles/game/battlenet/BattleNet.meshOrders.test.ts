@@ -4,7 +4,7 @@
  * broadcasts batch-closed without waiting on the save, and the ahead-of-host reconcilers stay quiet while sequenced.
  * The sequencer and follower themselves are covered in `MeshOrderSequencer.test.ts` / `MeshOrderFollower.test.ts`.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { LobbyClient } from '../../../../LobbyClient';
 import { resetLobbyLogBatchQueueForTests } from '../../../../lobbyLogBatchQueue';
 import type { BattleOrder, SerializedGameState, WaitingForOrders } from '../types';
@@ -107,10 +107,9 @@ function makeJoiner(opts: {
     session?: BattleSessionHandle;
     links?: PeerLinkTracker;
     send?: ((m: BattleOrderMeshMessage) => void) | null;
-    Net?: typeof BattleNet;
+    meshOrdersEnabled?: boolean;
 }): BattleNet {
-    const Net = opts.Net ?? BattleNet;
-    return new Net({
+    return new BattleNet({
         api: opts.api ?? makeApi(),
         session: opts.session ?? makeSession(),
         isHost: false,
@@ -120,6 +119,7 @@ function makeJoiner(opts: {
         hostPlayerId: HOST,
         peerLinks: opts.links ?? makeLinks(true),
         ...(opts.send !== null ? { sendBattleOrderMessage: opts.send ?? vi.fn() } : {}),
+        ...(opts.meshOrdersEnabled !== undefined ? { meshOrdersEnabled: opts.meshOrdersEnabled } : {}),
     });
 }
 
@@ -220,29 +220,17 @@ describe('BattleNet mesh orders: joiner submit', () => {
         net.stop();
     });
 
-    describe('kill switch off', () => {
-        afterEach(() => {
-            vi.doUnmock('./constants');
-            vi.resetModules();
-        });
-
-        it('BATTLE_MESH_ORDERS_ENABLED = false: not sequenced, submit POSTs, no hold', async () => {
-            vi.resetModules();
-            vi.doMock('./constants', async (importOriginal) => ({
-                ...(await importOriginal<typeof import('./constants')>()),
-                BATTLE_MESH_ORDERS_ENABLED: false,
-            }));
-            const { BattleNet: KillSwitchedNet } = await import('./BattleNet');
-            const api = makeApi();
-            const send = vi.fn();
-            const net = makeJoiner({ api, send, Net: KillSwitchedNet });
-            expect(net.isMeshSequenced()).toBe(false);
-            expect(net.isMeshBatchHoldFor(plane(9, [['unit_j', JOINER]]))).toBe(false);
-            await net.submitOrder(order('unit_j'), 1);
-            expect(send).not.toHaveBeenCalled();
-            expect(api.appendBattleOrder).toHaveBeenCalledTimes(1);
-            net.stop();
-        });
+    it('meshOrdersEnabled: false: not sequenced, submit POSTs, no hold', async () => {
+        const api = makeApi();
+        const send = vi.fn();
+        const net = makeJoiner({ api, send, meshOrdersEnabled: false });
+        expect(net.isMeshSequenced()).toBe(false);
+        expect(net.isHostLinkUp()).toBe(true);
+        expect(net.isMeshBatchHoldFor(plane(9, [['unit_j', JOINER]]))).toBe(false);
+        await net.submitOrder(order('unit_j'), 1);
+        expect(send).not.toHaveBeenCalled();
+        expect(api.appendBattleOrder).toHaveBeenCalledTimes(1);
+        net.stop();
     });
 });
 
@@ -429,6 +417,7 @@ describe('BattleNet mesh orders: joiner poll while sequenced', () => {
             const net = makeJoiner({});
             await net.pollOnce();
             expect(fakeWindow.__minionBattlesSyncDebug?.meshSequenced).toBe(true);
+            expect(fakeWindow.__minionBattlesSyncDebug?.meshOrdersEnabled).toBe(true);
             expect(fakeWindow.__minionBattlesSyncDebug?.meshOrders).toMatchObject({ unconfirmedCount: 0 });
             net.stop();
         } finally {

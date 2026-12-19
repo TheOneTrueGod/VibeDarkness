@@ -492,6 +492,11 @@ export interface BattleNetArgs {
      * Must be stable. Hints plus the host's sequencing; the server rows stay the durable record.
      */
     sendBattleOrderMessage?: (message: BattleOrderMeshMessage) => void;
+    /**
+     * Lobby setting "Direct orders" (default true): whether a joiner sends its orders to the host over the mesh.
+     * Change it later with `BattleNet.setMeshOrdersEnabled`. The host speaks both paths whatever the value.
+     */
+    meshOrdersEnabled?: boolean;
 }
 
 /** One order row of a closed batch, as the host applied it. */

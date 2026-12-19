@@ -1,4 +1,4 @@
-import { useEffect, useState, type MutableRefObject, type RefObject } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import type { PlayerState } from '../../../../../types';
 import type { MinionBattlesApi } from '../../../api/minionBattlesApi';
 
@@ -55,6 +55,11 @@ interface UseBattleSessionLifecycleParams {
     sendBattleOrderMessage?: (message: BattleOrderMeshMessage) => void;
     /** Admin command hints over the mesh (see `useAdminCommandMessages`). Must be stable. */
     sendAdminCommandMessage?: (message: AdminCommandMessage) => void;
+    /**
+     * Lobby setting "Direct orders". The mount-time value goes to `createBattleNet`; later changes reach the live net
+     * through `BattleNet.setMeshOrdersEnabled`. Default true.
+     */
+    meshOrdersEnabled?: boolean;
 }
 
 /** Mount-once BattleSession load + UI subscription; preserves Strict Mode abort teardown (T1/T7). */
@@ -81,8 +86,14 @@ export function useBattleSessionLifecycle({
     sendReactionClaimMessage,
     sendBattleOrderMessage,
     sendAdminCommandMessage,
+    meshOrdersEnabled = true,
 }: UseBattleSessionLifecycleParams) {
     const [battleInitPhase, setBattleInitPhase] = useState<BattleInitPhase>('fetching_assets');
+    // Latest setting, read when the net is created, so a change before creation is not lost.
+    const meshOrdersEnabledRef = useRef(meshOrdersEnabled);
+    meshOrdersEnabledRef.current = meshOrdersEnabled;
+    // The net this hook created and has not yet torn down (netRef itself keeps a stopped net after cleanup).
+    const liveNetRef = useRef<BattleNet | null>(null);
 
     useEffect(() => {
         let effectAlive = true;
@@ -114,8 +125,10 @@ export function useBattleSessionLifecycle({
             sendReactionClaimMessage,
             sendBattleOrderMessage,
             sendAdminCommandMessage,
+            meshOrdersEnabled: meshOrdersEnabledRef.current,
         });
         netRef.current = net;
+        liveNetRef.current = net;
         session.setNetAdapter(net);
 
         const cleanupRef = {
@@ -185,6 +198,7 @@ export function useBattleSessionLifecycle({
 
         return () => {
             effectAlive = false;
+            liveNetRef.current = null;
             cleanupRef.current();
             unsub();
             session.destroy();
@@ -192,6 +206,11 @@ export function useBattleSessionLifecycle({
         };
         // Intentionally mount once: same pattern as previous loadGameState([]) (T1).
     }, []);
+
+    // Follow the lobby setting after mount. A no-op when the value is unchanged; never called on a stopped net.
+    useEffect(() => {
+        liveNetRef.current?.setMeshOrdersEnabled(meshOrdersEnabled);
+    }, [meshOrdersEnabled]);
 
     return { battleInitPhase };
 }

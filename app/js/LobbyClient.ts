@@ -8,6 +8,7 @@ import type { BattleOrder, SerializedGameState } from './games/minion_battles/ga
 import type { QuestResult, QuestRunState } from './games/minion_battles/storylines/questTypes';
 import type { ActiveQuestRunsMap } from './games/minion_battles/storylines/activeQuestRuns';
 import type { ResearchNodeSources, ResearchSource } from './researchTrees/types';
+import { parseLobbySettingsSnapshot, type LobbySettingValues, type LobbySettingsSnapshot } from './lobbySettings/lobbySettings';
 import { isBattleHeartbeatTraceEnvOn, traceBattleHeartbeatLine } from './battleHeartbeatTrace';
 import { OPEN_LOBBY_MAX_PLAYERS } from '../../global_constants.js';
 
@@ -68,6 +69,8 @@ export interface ActiveLobbyEntry {
 interface ApiResponse {
     success: boolean;
     error?: string;
+    /** Raw settings snapshot; read it through `parseLobbySettingsSnapshot`. */
+    lobbySettings?: unknown;
     /** Some account endpoints return `user` instead of `account`. */
     user?: AccountInfo;
     account?: AccountInfo;
@@ -361,17 +364,31 @@ export class LobbyClient {
         lobbyName: string,
         accountId: number,
         maxPlayers = OPEN_LOBBY_MAX_PLAYERS,
-        isPublic = true
+        isPublic = true,
+        options?: { copySettingsFromLobbyId?: string },
     ): Promise<CreateLobbyResult> {
+        const body: Record<string, unknown> = { name: lobbyName, accountId, maxPlayers, isPublic };
+        if (options?.copySettingsFromLobbyId) body.copySettingsFromLobbyId = options.copySettingsFromLobbyId;
         const data = await this.request('/api/lobbies', {
             method: 'POST',
-            body: JSON.stringify({ name: lobbyName, accountId, maxPlayers, isPublic }),
+            body: JSON.stringify(body),
         });
         return {
             lobby: data.lobby as LobbyState,
             player: data.player as PlayerInfo,
             account: data.account as AccountInfo,
         };
+    }
+
+    /** Host only. Returns the server's new snapshot; throws when the reply does not parse. */
+    async updateLobbySettings(lobbyId: string, patch: Partial<LobbySettingValues>): Promise<LobbySettingsSnapshot> {
+        const data = await this.request(`/api/lobbies/${lobbyId}/settings`, {
+            method: 'POST',
+            body: JSON.stringify({ settings: patch }),
+        });
+        const snapshot = parseLobbySettingsSnapshot(data.lobbySettings);
+        if (!snapshot) throw new Error('Invalid lobby settings response');
+        return snapshot;
     }
 
     async getLobby(lobbyId: string): Promise<LobbyState> {

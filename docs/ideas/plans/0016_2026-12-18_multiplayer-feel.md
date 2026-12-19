@@ -67,6 +67,8 @@ Baseline: written against `master` on 2026-12-18, after the host persist queue, 
 ### P0.2 Send orders over the mesh, with the host as sequencer
 **Complexity:** Large (BattleNet, LobbyClient, two PHP handlers; the engine is untouched). **Helps:** every co-op turn; removes most resync reasons from the normal path.
 
+**Status:** built 2026-12-18 (commit `2e63a1fe`, plan `docs/plans/mesh-orders-host-sequencer.md`). Automated tests pass; the live two-player check is still open, so this is not ticked yet.
+
 - A joiner sends its order straight to the host over the data channel. The host checks it, applies it and broadcasts "batch closed" with the batch's orders and its fingerprint.
 - Everyone resumes within one peer round trip (about 50 ms) instead of two to four HTTP round trips. The host writes the server log in the background, so late joiners, reloads and replays work as today.
 - While the host link is up, joiners stop guessing ahead of the host, so the ahead-of-host states and their resyncs go quiet. When the link is down, today's HTTP path takes over unchanged.

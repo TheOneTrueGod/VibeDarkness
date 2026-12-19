@@ -32,6 +32,7 @@ import { useCharacterSelectPhase } from './characterSelect/useCharacterSelectPha
 import { CharacterSelectHeader, getCharacterSelectPhaseTitle } from './characterSelect/CharacterSelectHeader';
 import { CharacterGrid } from './characterSelect/CharacterGrid';
 import { CharacterSelectFooter } from './characterSelect/CharacterSelectFooter';
+import { LobbySettingsButton } from '../components/lobbySettings/LobbySettingsButton';
 import CharacterSelectLayout from './characterSelect/CharacterSelectLayout';
 import { CharacterSelectCornerPortrait } from './characterSelect/CharacterSelectCornerPortrait';
 import { CharacterSelectAdminTabsCorner } from './characterSelect/CharacterSelectAdminTabsCorner';
@@ -482,7 +483,16 @@ export default function CharacterSelectPhase({
             ? <PrepEquipmentDrawer>{content}</PrepEquipmentDrawer>
             : content;
 
-    const bottomRowWithActions = footerInBottomBand ? withEquipmentDrawer(
+    /** Lobby Settings button, pinned to the top right of the bottom band (renders nothing without a provider). */
+    const lobbySettingsCorner = (
+        <div className="absolute right-0 top-1 z-20">
+            <LobbySettingsButton />
+        </div>
+    );
+
+    const bottomRowWithActions = footerInBottomBand ? (
+        <div className="relative h-full w-full min-h-0">
+            {withEquipmentDrawer(
         <div className="flex h-full w-full min-h-0 flex-col">
             {/* Equal flex spacers: padding above buttons, between buttons/cards, and below cards */}
             <div className="min-h-0 flex-1" aria-hidden />
@@ -493,6 +503,9 @@ export default function CharacterSelectPhase({
             </div>
             <div className="min-h-0 flex-1" aria-hidden />
         </div>,
+            )}
+            {lobbySettingsCorner}
+        </div>
     ) : abilityBottomRow;
 
     /** Prep loadout + equipment state shared by the center, corner and bottom row. */
@@ -616,7 +629,14 @@ export default function CharacterSelectPhase({
                 />
             )}
 
-            {!footerInBottomBand && !awaitingAutoPick && <CharacterSelectFooter {...footerProps} />}
+            {!footerInBottomBand && !awaitingAutoPick && (
+                <div className="relative shrink-0">
+                    <CharacterSelectFooter {...footerProps} />
+                    <div className="absolute right-3 top-1 z-20">
+                        <LobbySettingsButton />
+                    </div>
+                </div>
+            )}
         </>
     );
 

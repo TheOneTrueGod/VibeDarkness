@@ -1,0 +1,57 @@
+/**
+ * LobbySettingsList - one OptionRow per per-lobby setting (`LOBBY_SETTING_DEFS`). Only the host can change them;
+ * everyone else sees them read-only. Renders nothing without a `LobbySettingsContext` provider.
+ * `LobbySettingsSection` is the same list under a divider and heading, for the battle Options card.
+ */
+
+import React from 'react';
+import { LOBBY_SETTING_DEFS } from '../../../../../lobbySettings/lobbySettings';
+import {
+    useLobbySettingsOptional,
+    type LobbySettingsContextValue,
+} from '../../../../../contexts/LobbySettingsContext';
+import { TestIds, lobbySettingRowTestId } from '../../../../../testing/testIds';
+import { OptionRow } from '../OptionRow';
+
+/** Pure body of the list (no hooks), so it can be tested without a DOM. */
+export function LobbySettingsRows({ ctx }: { ctx: LobbySettingsContextValue }) {
+    const disabled = !ctx.canEdit || ctx.saving;
+    return (
+        <div className="flex flex-col gap-3">
+            {LOBBY_SETTING_DEFS.map((def) => (
+                <OptionRow
+                    key={def.key}
+                    testId={lobbySettingRowTestId(def.key)}
+                    label={def.label}
+                    description={def.description}
+                    checked={ctx.values[def.key]}
+                    disabled={disabled}
+                    onChange={(checked) => ctx.update({ [def.key]: checked })}
+                />
+            ))}
+            {!ctx.canEdit && (
+                <p data-testid={TestIds.lobbySettingsHostOnly} className="text-[11px] leading-snug text-gray-400">
+                    Only the host can change these.
+                </p>
+            )}
+        </div>
+    );
+}
+
+export function LobbySettingsList() {
+    const ctx = useLobbySettingsOptional();
+    if (!ctx) return null;
+    return <LobbySettingsRows ctx={ctx} />;
+}
+
+/** Divider + "Lobby Settings" heading + list; nothing at all without a provider. */
+export function LobbySettingsSection() {
+    const ctx = useLobbySettingsOptional();
+    if (!ctx) return null;
+    return (
+        <div className="mt-3 border-t border-border-custom pt-3">
+            <div className="mb-2 text-xs font-bold uppercase tracking-wide text-emerald-300">Lobby Settings</div>
+            <LobbySettingsRows ctx={ctx} />
+        </div>
+    );
+}

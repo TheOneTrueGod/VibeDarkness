@@ -38,6 +38,8 @@ import BattleSyncStatus from '../components/BattleSyncStatus';
 import BattleHostAnchorBanner from '../components/BattleHostAnchorBanner';
 import BossFightHud from '../components/boss/BossFightHud';
 import { useDebugConsole } from '../../../../contexts/DebugConsoleContext';
+import { useLobbySettingsOptional } from '../../../../contexts/LobbySettingsContext';
+import { DEFAULT_LOBBY_SETTING_VALUES } from '../../../../lobbySettings/lobbySettings';
 import HudEffectCanvas, { type HudEffectCanvasHandle } from '../components/HudEffectCanvas';
 import { MISSION_MAP } from '../../storylines';
 import { getAbility } from '../../abilities/AbilityRegistry';
@@ -379,6 +381,8 @@ export default function BattlePhase({
         [],
     );
 
+    const meshOrdersEnabled =
+        useLobbySettingsOptional()?.values.meshOrders ?? DEFAULT_LOBBY_SETTING_VALUES.meshOrders;
     const { battleInitPhase } = useBattleSessionLifecycle({
         api,
         missionId,
@@ -402,6 +406,7 @@ export default function BattlePhase({
         sendReactionClaimMessage,
         sendBattleOrderMessage,
         sendAdminCommandMessage,
+        meshOrdersEnabled,
     });
 
     const objectivesPresenter = useObjectivesPresenter({

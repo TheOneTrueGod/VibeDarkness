@@ -5,6 +5,7 @@ import type { CAMPAIGN_RESOURCE_DEFS } from './campaignResources';
 import type { BattleOrder } from './games/minion_battles/game/types';
 import type { MissionVictoryRecord } from './games/minion_battles/storylines/missionVictoryRecord';
 import type { ResearchNodeLevels, ResearchNodeSources } from './researchTrees/types';
+import type { LobbySettingsSnapshot } from './lobbySettings/lobbySettings';
 import type {
     DarknessStrengthAdminOverride,
     DarknessStrengthInstance,
@@ -179,6 +180,8 @@ export interface GameStatePayload {
     gameType?: string | null;
     /** Game-specific state (when in game); contents of game save file */
     game?: Record<string, unknown>;
+    /** Newest per-lobby settings snapshot (see lobbySettings/lobbySettings.ts). */
+    lobbySettings?: LobbySettingsSnapshot;
     players: Record<string, PlayerState>;
     clicks: Record<string, { playerId: string; playerName: string; color: string; x: number; y: number }>;
 }

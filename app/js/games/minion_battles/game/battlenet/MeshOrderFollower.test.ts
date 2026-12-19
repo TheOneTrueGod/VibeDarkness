@@ -549,6 +549,87 @@ describe('MeshOrderFollower', () => {
         });
     });
 
+    describe('lobby setting off', () => {
+        /** What BattleNet does on a change: the setting first, then the host link as "down" or "up". */
+        function setEnabled(rig: Rig, enabled: boolean): void {
+            rig.sequenced.value = enabled;
+            rig.f.setOrdersEnabled(enabled);
+            rig.f.handleHostLinkChanged(enabled);
+        }
+
+        it('a batch-closed only marks the tick closed: no rows, no fingerprint check, no resync', () => {
+            const rig = makeRig();
+            setEnabled(rig, false);
+            pauseAt(rig, 12, 'fp_local');
+            rig.s.retry.mockClear();
+            rig.f.handleMessage(HOST, closed(12, [row(OTHER, 12, 'u_other')], 'fp_host'));
+            rig.s.tick = 30; // played past tick 20, with a row never applied here
+            rig.f.handleMessage(HOST, closed(20, [row(OTHER, 20, 'u_other')], 'fp_host'));
+            expect(rig.applyRows).not.toHaveBeenCalled();
+            expect(rig.s.retry).not.toHaveBeenCalled();
+            expect(rig.requestResync).not.toHaveBeenCalled();
+            expect(rig.f.getDiag()).toMatchObject({ closedTicks: [12, 20], pendingFingerprintChecks: 0 });
+        });
+
+        it('on again: a plane closed while off is not held, a later one is', () => {
+            const rig = makeRig();
+            setEnabled(rig, false);
+            rig.f.handleMessage(HOST, closed(16, [], 'fp_host'));
+            setEnabled(rig, true); // still at tick 9, before plane 16 forms
+            expect(rig.f.isHoldFor(pauseAt(rig, 16))).toBe(false);
+            expect(rig.f.isHoldFor(pauseAt(rig, 20))).toBe(true);
+            expect(rig.requestResync).not.toHaveBeenCalled();
+        });
+
+        it('forgets a pending fingerprint check, also after turning on again', () => {
+            const rig = makeRig({ tick: 5 });
+            rig.f.handleMessage(HOST, closed(12, [], 'fp_host'));
+            expect(rig.f.getDiag().pendingFingerprintChecks).toBe(1);
+            setEnabled(rig, false);
+            setEnabled(rig, true);
+            pauseAt(rig, 12, 'fp_local');
+            rig.f.noteHeartbeatHostTick(4);
+            expect(rig.requestResync).not.toHaveBeenCalled();
+        });
+
+        it('a batch queued during a preview is only remembered as closed', () => {
+            const rig = makeRig();
+            pauseAt(rig, 12);
+            rig.s.preview = true;
+            rig.f.handleMessage(HOST, closed(12, [row(OTHER, 12, 'u_other')], 'fp_host'));
+            setEnabled(rig, false);
+            rig.f.handleMessage(HOST, closed(16, [], 'fp_host'));
+            expect(rig.f.getDiag()).toMatchObject({ queuedBatchClosed: 0, closedTicks: [12, 16] });
+            rig.s.preview = false;
+            rig.s.tick = 20; // committed in place past both
+            rig.f.handlePreviewEnded();
+            expect(rig.applyRows).not.toHaveBeenCalled();
+            expect(rig.requestResync).not.toHaveBeenCalled();
+        });
+
+        it('a result that arrives before the resend is honoured: not_open_yet posts the row once', async () => {
+            const rig = makeRig();
+            const mine = row(ME, 12, 'u_me');
+            rig.f.submit(mine, { skipLocalApply: false });
+            setEnabled(rig, false);
+            rig.f.handleMessage(HOST, result(mine, false, 'not_open_yet'));
+            await flush();
+            rig.clock.advance(MESH_ORDER_RESULT_TIMEOUT_MS * 2);
+            expect(rig.postViaHttp).toHaveBeenCalledTimes(1);
+        });
+
+        it('off, on, off before the forced poll returns still posts an unconfirmed row exactly once', async () => {
+            const rig = makeRig();
+            rig.f.submit(row(ME, 12, 'u_me'), { skipLocalApply: false });
+            setEnabled(rig, false);
+            setEnabled(rig, true);
+            setEnabled(rig, false);
+            await flush();
+            expect(rig.postViaHttp).toHaveBeenCalledTimes(1);
+            expect(rig.f.getDiag().unconfirmedCount).toBe(0);
+        });
+    });
+
     describe('recovery', () => {
         it('reset clears unconfirmed rows, closed ticks, holds and a pending link-drop resend', async () => {
             const rig = makeRig();

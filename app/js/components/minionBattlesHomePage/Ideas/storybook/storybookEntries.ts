@@ -24,6 +24,7 @@ import { STORY_BACKDROPS_STORY } from './entries/storyBackdropsStory';
 import { TERRAIN_DETAILS_STORY } from './entries/terrainDetailsStory';
 import { COMBAT_LOG_STORY } from './entries/combatLogStory';
 import { FISHING_MINIGAME_STORY } from './entries/fishingMinigameStory';
+import { LOBBY_SETTINGS_STORY } from './entries/lobbySettingsStory';
 import { PLAN_DIAGRAMS_STORY } from './entries/planDiagramsStory';
 
 /** A section's entries sorted by name, as the left list shows them. */
@@ -50,7 +51,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'menu-ui',
         label: 'Menu UI Components',
-        entries: [RESEARCH_CARDS_STORY, MISSION_MAP_STORY, PREP_ABILITIES_STORY, STORY_BUTTONS_STORY, STORY_CHOICES_STORY, STORY_BACKDROPS_STORY, FISHING_MINIGAME_STORY, VICTORY_MAP_PICKER_STORY],
+        entries: [LOBBY_SETTINGS_STORY, RESEARCH_CARDS_STORY, MISSION_MAP_STORY, PREP_ABILITIES_STORY, STORY_BUTTONS_STORY, STORY_CHOICES_STORY, STORY_BACKDROPS_STORY, FISHING_MINIGAME_STORY, VICTORY_MAP_PICKER_STORY],
     },
     {
         id: 'other',

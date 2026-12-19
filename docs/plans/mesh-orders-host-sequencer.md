@@ -1,5 +1,7 @@
 # Plan: Send orders over the mesh, with the host as sequencer
 
+> **Update 2026-12-19:** the `BATTLE_MESH_ORDERS_ENABLED` constant named below is gone; it is now the per-lobby "Direct orders" setting ([lobby-settings-mesh-orders-toggle.md](lobby-settings-mesh-orders-toggle.md)).
+
 > **Status 2026-12-18:** Steps 1-9 done, automated checks pass. Only Step 10's live two-player check is left (`npm run playtest -- dark_awakening`).
 
 Source: browser plan [0016 Multiplayer feel](../ideas/plans/0016_2026-12-18_multiplayer-feel.md), item **P0.2**.

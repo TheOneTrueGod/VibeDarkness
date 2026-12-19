@@ -204,7 +204,13 @@ export function useNextMissionHandoff({
                 const missionDef = MISSION_MAP[missionId];
                 const missionName = missionDef?.name ?? missionId;
                 const lobbyTitle = `Mission: ${missionName}`;
-                const result = await lobbyClient.createLobby(lobbyTitle, user.id);
+                const result = await lobbyClient.createLobby(
+                    lobbyTitle,
+                    user.id,
+                    undefined,
+                    undefined,
+                    oldLobbyId ? { copySettingsFromLobbyId: oldLobbyId } : undefined,
+                );
                 const newLobby = result.lobby as LobbyState;
                 const newPlayer = result.player as PlayerState;
                 const newAccount = result.account as AccountState;

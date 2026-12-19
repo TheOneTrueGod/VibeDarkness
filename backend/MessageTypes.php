@@ -31,6 +31,7 @@ enum MessageType: string
     // Lobby events
     case LOBBY_UPDATE = 'lobby_update';
     case HOST_CHANGED = 'host_changed';
+    case LOBBY_SETTINGS_CHANGED = 'lobby_settings_changed';
     
     // Minion Battles game messages
     case CHARACTER_SELECT = 'character_select';
@@ -61,6 +62,7 @@ enum MessageType: string
             self::PONG => [],
             self::LOBBY_UPDATE => ['players'],
             self::HOST_CHANGED => ['newHostId'],
+            self::LOBBY_SETTINGS_CHANGED => ['lobbyId', 'revision', 'values'],
             self::CHARACTER_SELECT => ['playerId', 'characterId'],
             self::CHARACTER_SELECT_READY => [],
             self::GAME_PHASE_CHANGED => ['gamePhase'],
@@ -107,7 +109,7 @@ enum MessageType: string
         return match($this) {
             self::CHAT, self::CLICK, self::PLAYER_JOIN, 
             self::PLAYER_LEAVE, self::PLAYER_REJOIN,
-            self::LOBBY_UPDATE, self::HOST_CHANGED,
+            self::LOBBY_UPDATE, self::HOST_CHANGED, self::LOBBY_SETTINGS_CHANGED,
             self::CHARACTER_SELECT, self::CHARACTER_SELECT_READY,
             self::GAME_PHASE_CHANGED,
             self::BATTLE_ORDERS_READY => true,

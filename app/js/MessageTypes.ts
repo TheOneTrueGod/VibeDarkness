@@ -18,6 +18,7 @@ export const MessageType = Object.freeze({
     PONG: 'pong',
     LOBBY_UPDATE: 'lobby_update',
     HOST_CHANGED: 'host_changed',
+    LOBBY_SETTINGS_CHANGED: 'lobby_settings_changed',
     CHARACTER_SELECT: 'character_select',
     CHARACTER_SELECT_READY: 'character_select_ready',
     GAME_PHASE_CHANGED: 'game_phase_changed',
@@ -54,6 +55,7 @@ const MessageSchema: Record<string, SchemaDef> = Object.freeze({
     [MessageType.PONG]: { required: [], optional: [] },
     [MessageType.LOBBY_UPDATE]: { required: ['players'], optional: [] },
     [MessageType.HOST_CHANGED]: { required: ['newHostId'], optional: [] },
+    [MessageType.LOBBY_SETTINGS_CHANGED]: { required: ['lobbyId', 'revision', 'values'], optional: [] },
     [MessageType.CHARACTER_SELECT]: {
         required: ['playerId', 'characterId'],
         optional: ['portraitId', 'characterDisplayName'],

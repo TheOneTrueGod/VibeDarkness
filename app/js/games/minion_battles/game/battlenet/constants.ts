@@ -120,8 +120,6 @@ export const HOST_PERSIST_QUEUE_SHOW_AFTER_MS = 750;
 /** While the host save queue is non-empty, `host-persist-queue` re-emits this often so age-based UI updates. */
 export const HOST_PERSIST_QUEUE_REEMIT_MS = 250;
 
-/** Kill switch: `false` restores the HTTP-only order path (no mesh sequencing). */
-export const BATTLE_MESH_ORDERS_ENABLED = true;
 /** Mesh orders: a joiner hands an unanswered `battle-order` to the HTTP path after this long. */
 export const MESH_ORDER_RESULT_TIMEOUT_MS = 3000;
 /** Mesh orders: the host's batch ledger keeps at most this many open ticks (oldest dropped first). */

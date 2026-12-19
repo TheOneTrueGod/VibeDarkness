@@ -12,6 +12,7 @@ use App\Http\Handlers\GetLobbyStateHandler;
 use App\Http\Handlers\GetMessagesHandler;
 use App\Http\Handlers\ClaimQuestContinuationHandler;
 use App\Http\Handlers\ClaimMissionRetryHandler;
+use App\Http\Handlers\UpdateLobbySettingsHandler;
 use App\Http\Handlers\JoinLobbyHandler;
 use App\Http\Handlers\LeaveLobbyHandler;
 use App\Http\Handlers\ListLobbiesHandler;
@@ -150,6 +151,7 @@ class Router
             ['POST', '#^/api/lobbies/([A-Z0-9]+)/messages$#', PostMessageHandler::class],
             ['POST', '#^/api/lobbies/([A-Z0-9]+)/continue-quest$#', ClaimQuestContinuationHandler::class],
             ['POST', '#^/api/lobbies/([A-Z0-9]+)/retry-mission$#', ClaimMissionRetryHandler::class],
+            ['POST', '#^/api/lobbies/([A-Z0-9]+)/settings$#', UpdateLobbySettingsHandler::class],
             ['POST', '#^/api/lobbies/([A-Z0-9]+)/join$#', JoinLobbyHandler::class],
             ['POST', '#^/api/lobbies/([A-Z0-9]+)/leave$#', LeaveLobbyHandler::class],
             ['GET', '#^/api/lobbies/([A-Z0-9]+)$#', GetLobbyHandler::class],

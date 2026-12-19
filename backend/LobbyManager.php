@@ -204,6 +204,7 @@ class LobbyManager
                 ? max(count($requiredPlayers), 1)
                 : \OPEN_LOBBY_MAX_PLAYERS;
             $created = $this->createLobby($lobbyName, $playerId, $playerName, $maxPlayers, !$reserveParty);
+            $this->copyLobbySettings($sourceLobbyId, (string) $created['lobby']['id']);
             $newLobbyId = (string) $created['lobby']['id'];
 
             if (!$this->setLobbyState($newLobbyId, $playerId, 'in_game', 'minion_battles')) {
@@ -478,6 +479,7 @@ class LobbyManager
             $lobbyName = 'Retry: ' . $sourceLobby->getName();
             $maxPlayers = max(count($partyPlayerIds), 1);
             $created = $this->createLobby($lobbyName, $playerId, $playerName, $maxPlayers, false);
+            $this->copyLobbySettings($sourceLobbyId, (string) $created['lobby']['id']);
             $newLobbyId = (string) $created['lobby']['id'];
 
             if (!$this->setLobbyState($newLobbyId, $playerId, 'in_game', 'minion_battles')) {
@@ -1200,6 +1202,141 @@ class LobbyManager
             @mkdir($dir, 0755, true);
         }
         return $dir;
+    }
+
+    // ---- Lobby settings (host-controlled; see LobbySettings) ----
+
+    private function lobbySettingsPath(string $lobbyId): ?string
+    {
+        // Existing lobbies only: lobbyDir() would otherwise create a directory for any id.
+        if (preg_match('/^[A-Z0-9]+$/', $lobbyId) !== 1 || $this->getLobby($lobbyId) === null) {
+            return null;
+        }
+        return $this->lobbyDir($lobbyId) . '/lobby_settings.json';
+    }
+
+    /**
+     * @return array{revision: int, values: array<string, mixed>}
+     */
+    private function readLobbySettingsFile(string $path): array
+    {
+        $defaults = ['revision' => 0, 'values' => LobbySettings::DEFAULTS];
+        if (!is_file($path)) {
+            return $defaults;
+        }
+        $fp = @fopen($path, 'rb');
+        if ($fp === false) {
+            return $defaults;
+        }
+        $json = false;
+        if (flock($fp, LOCK_SH)) {
+            $json = stream_get_contents($fp);
+            flock($fp, LOCK_UN);
+        }
+        fclose($fp);
+        $data = is_string($json) && $json !== '' ? json_decode($json, true) : null;
+        if (!is_array($data)) {
+            return $defaults;
+        }
+        $revision = $data['revision'] ?? 0;
+        return [
+            'revision' => is_int($revision) && $revision > 0 ? $revision : 0,
+            'values' => LobbySettings::normalize(is_array($data['values'] ?? null) ? $data['values'] : []),
+        ];
+    }
+
+    /**
+     * Current settings snapshot. No file or a broken one = defaults at revision 0.
+     *
+     * @return array{lobbyId: string, revision: int, values: array<string, mixed>}
+     */
+    public function getLobbySettings(string $lobbyId): array
+    {
+        $path = $this->lobbySettingsPath($lobbyId);
+        $stored = $path === null
+            ? ['revision' => 0, 'values' => LobbySettings::DEFAULTS]
+            : $this->readLobbySettingsFile($path);
+        return ['lobbyId' => $lobbyId, 'revision' => $stored['revision'], 'values' => $stored['values']];
+    }
+
+    /**
+     * Host-only patch. Bumps the revision only when a value changed; a change also posts a
+     * lobby_settings_changed message (data = the snapshot).
+     *
+     * @param array<string, mixed> $patch
+     * @return array{lobbyId: string, revision: int, values: array<string, mixed>}|array{error: string, status: int}
+     */
+    public function updateLobbySettings(string $lobbyId, string $playerId, array $patch): array
+    {
+        $lobby = $this->getLobby($lobbyId);
+        $path = $this->lobbySettingsPath($lobbyId);
+        if ($lobby === null || $path === null) {
+            return ['error' => 'Lobby not found', 'status' => 404];
+        }
+        if ($lobby->getHostId() !== $playerId) {
+            return ['error' => 'Only the host can change lobby settings', 'status' => 403];
+        }
+
+        $fp = fopen($path, 'c+');
+        if ($fp === false || !flock($fp, LOCK_EX)) {
+            if ($fp !== false) {
+                fclose($fp);
+            }
+            return ['error' => 'Failed to lock lobby settings', 'status' => 500];
+        }
+
+        $changed = false;
+        try {
+            $json = stream_get_contents($fp);
+            $data = is_string($json) && $json !== '' ? json_decode($json, true) : null;
+            $revision = is_array($data) && is_int($data['revision'] ?? null) && $data['revision'] > 0 ? $data['revision'] : 0;
+            $values = LobbySettings::normalize(is_array($data) && is_array($data['values'] ?? null) ? $data['values'] : []);
+
+            $next = LobbySettings::applyPatch($values, $patch);
+            if ($next === null) {
+                return ['error' => 'No valid setting in patch', 'status' => 400];
+            }
+            if ($next !== $values) {
+                $changed = true;
+                $revision++;
+                $values = $next;
+                ftruncate($fp, 0);
+                rewind($fp);
+                fwrite($fp, json_encode(['revision' => $revision, 'values' => $values], JSON_PRETTY_PRINT));
+                fflush($fp);
+            }
+        } finally {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+        }
+
+        $snapshot = ['lobbyId' => $lobbyId, 'revision' => $revision, 'values' => $values];
+        if ($changed) {
+            $lobby->addMessage('lobby_settings_changed', $snapshot);
+            $this->persistLobby($lobby);
+        }
+        return $snapshot;
+    }
+
+    /**
+     * Carries the values that differ from the defaults to a new lobby for the same party (revision 1).
+     * Nothing is written when the source has only defaults.
+     */
+    public function copyLobbySettings(string $fromLobbyId, string $toLobbyId): void
+    {
+        $values = $this->getLobbySettings($fromLobbyId)['values'];
+        if ($values === LobbySettings::DEFAULTS) {
+            return;
+        }
+        $path = $this->lobbySettingsPath($toLobbyId);
+        if ($path === null) {
+            return;
+        }
+        file_put_contents(
+            $path,
+            json_encode(['revision' => 1, 'values' => LobbySettings::normalize($values)], JSON_PRETTY_PRINT),
+            LOCK_EX
+        );
     }
 
     /**

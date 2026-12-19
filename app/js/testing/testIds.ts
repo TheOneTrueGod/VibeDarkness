@@ -3,6 +3,13 @@
  * Keep names kebab-case; do not encode display copy into the id.
  */
 export const TestIds = {
+    /** Prepare bottom band: opens the Lobby Settings popover. */
+    lobbySettingsButton: 'lobby-settings-button',
+    lobbySettingsPopover: 'lobby-settings-popover',
+    lobbySettingsHostOnly: 'lobby-settings-host-only',
+    /** Suffix with the setting key, e.g. lobby-setting-meshOrders */
+    lobbySettingRowPrefix: 'lobby-setting-',
+
     loginUsername: 'login-username',
     loginPassword: 'login-password',
     loginSubmit: 'login-submit',
@@ -205,4 +212,8 @@ export function battleAbilityCardTestId(abilityId: string): string {
 
 export function storyChoiceTestId(optionId: string): string {
     return `${TestIds.storyChoicePrefix}${optionId}`;
+}
+
+export function lobbySettingRowTestId(key: string): string {
+    return `${TestIds.lobbySettingRowPrefix}${key}`;
 }

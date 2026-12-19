@@ -26,6 +26,9 @@ class GetLobbyStateHandler
             $gameData = $manager->getGameStateData($lobbyId, $lobby->getGameId());
             $gameState['game'] = $gameData;
         }
+        // Read after the lobby (and so its message cursor): a client may then get a change message it already
+        // has, never miss one. Clients keep the highest revision.
+        $gameState['lobbySettings'] = $manager->getLobbySettings($lobbyId);
         return [
             'success' => true,
             'gameState' => $gameState,

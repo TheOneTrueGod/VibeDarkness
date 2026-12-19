@@ -4,6 +4,7 @@ import { MessageType } from '../MessageTypes';
 import { LobbyClient } from '../LobbyClient';
 import { debugLog } from '../debugLog';
 import { mergeOptimisticGameIntoPayload } from './gameSyncOptimisticPatch';
+import { newestLobbySettings, parseLobbySettingsSnapshot } from '../lobbySettings/lobbySettings';
 
 const FULL_STATE_FETCH_MIN_SPACING_MS = 200;
 
@@ -112,7 +113,12 @@ export function GameSyncProvider({
           setSyncStatus('synced');
           return;
         }
-        setGameState(gs as GameStatePayload);
+        const fetched = gs as GameStatePayload;
+        // A lobby-settings message may have been applied while this fetch was in flight: keep the newer snapshot.
+        setGameState((prev) => {
+          const newest = newestLobbySettings(lobbyId, fetched?.lobbySettings, prev?.lobbySettings);
+          return newest && fetched ? { ...fetched, lobbySettings: newest } : fetched;
+        });
         setSyncStatus('synced');
       } catch (err) {
         console.error('Failed to fetch full game state:', err);
@@ -138,6 +144,17 @@ export function GameSyncProvider({
           if (currentPhase !== 'battle') {
             debugLog('sync tracking', 'info', 'GAME_PHASE_CHANGED message — forcing full state fetch');
             forceResyncRef.current = true;
+          }
+        }
+        if (msg.type === MessageType.LOBBY_SETTINGS_CHANGED) {
+          // Patch in place (no full fetch: those are off during battle). Newest revision wins.
+          const snapshot = parseLobbySettingsSnapshot(msg.data);
+          if (snapshot) {
+            setGameState((prev) => {
+              if (!prev) return prev;
+              const newest = newestLobbySettings(lobbyId, prev.lobbySettings, snapshot);
+              return newest && newest !== prev.lobbySettings ? { ...prev, lobbySettings: newest } : prev;
+            });
           }
         }
         out.push(msg as PollMessagePayload);

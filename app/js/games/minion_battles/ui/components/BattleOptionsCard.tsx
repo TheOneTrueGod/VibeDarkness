@@ -18,37 +18,11 @@ import {
     subscribeTurnPromptEnabled,
 } from '../../featureFlags';
 import AbilityTooltipComplexitySelect from './AbilityTooltipComplexitySelect';
+import { OptionRow } from './OptionRow';
+import { LobbySettingsSection } from './lobbySettings/LobbySettingsList';
 
 /** Fly-up animation length (ms). */
 const FLY_MS = 180;
-
-interface OptionRowProps {
-    label: string;
-    description: string;
-    checked: boolean;
-    disabled?: boolean;
-    onChange: (checked: boolean) => void;
-}
-
-function OptionRow({ label, description, checked, disabled = false, onChange }: OptionRowProps) {
-    return (
-        <label
-            className={`flex items-start gap-2 select-none ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
-        >
-            <input
-                type="checkbox"
-                className="mt-0.5 h-4 w-4 shrink-0 rounded border border-border-custom bg-surface text-primary focus:ring-primary"
-                checked={checked}
-                disabled={disabled}
-                onChange={(e) => onChange(e.target.checked)}
-            />
-            <span className="min-w-0">
-                <span className="block text-sm font-semibold leading-snug text-gray-100">{label}</span>
-                <span className="block text-[11px] leading-snug text-gray-400">{description}</span>
-            </span>
-        </label>
-    );
-}
 
 /** The card's contents (also usable on its own, e.g. in a Storybook entry). */
 export function BattleOptionsList() {
@@ -143,6 +117,7 @@ export function BattleOptionsCard({ open, onClose, anchorRef }: BattleOptionsCar
                 Options
             </div>
             <BattleOptionsList />
+            <LobbySettingsSection />
         </div>
     );
 }

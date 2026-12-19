@@ -9,7 +9,7 @@ description: WebRTC peer-to-peer data channel mesh between lobby players — con
 
 `WebRtcLobbyMesh` provides a **client-to-client** data channel mesh between players in a lobby. It carries low-latency events — **ping flashes**, battle sync nudges, reaction claims, admin commands, and (while the host link is up) **battle orders and batch closes**.
 
-**The server log stays the durable record.** Heartbeats, snapshots, fingerprints and the order files still live on the HTTP layer described in `game-sync-data-flow`. While a joiner's link to the host is up, the joiner sends its orders to the host over the mesh (`battle_order`), and the host broadcasts `battle-batch-closed` when a pause resolves; the host, not the joiner, writes those rows to the server (persist-cycles with a per-row `playerId`). When the link is down (or a pair never connects) HTTP is the fallback and runs unchanged. Kill switch: `BATTLE_MESH_ORDERS_ENABLED`. Details: the "Mesh orders" subsection of `game-sync-data-flow`.
+**The server log stays the durable record.** Heartbeats, snapshots, fingerprints and the order files still live on the HTTP layer described in `game-sync-data-flow`. While a joiner's link to the host is up, the joiner sends its orders to the host over the mesh (`battle_order`), and the host broadcasts `battle-batch-closed` when a pause resolves; the host, not the joiner, writes those rows to the server (persist-cycles with a per-row `playerId`). When the link is down (or a pair never connects) HTTP is the fallback and runs unchanged. The host can switch this off per lobby (lobby setting "Direct orders"; joiners then use HTTP). Details: the "Mesh orders" subsection of `game-sync-data-flow`.
 
 ---
 
@@ -114,6 +114,7 @@ Received via `onPeerEvent(fromPlayerId, event)`. Current handlers:
 - `event.type === 'ping'` → `triggerPlayerFlash(fromPlayerId)` (App.tsx)
 - `battle_sync_nudge` → `BattleNet.handlePeerSyncNudge` (hint only, no order data)
 - `battle_order` → `BattleNet.handleBattleOrderMessage` (`useBattleOrderMessages`): `battle-order` (joiner → host), `battle-order-result` (host → sender), `battle-batch-closed` (host → joiners). Transient and broadcast; receivers filter by role and `idHash`.
+- `lobby_settings` → `LobbySettingsProvider` (host → all, via `broadcastPeerState` so it is re-sent to each peer that connects; accepted only from the lobby host, newest `revision` wins). See "Lobby settings" in `game-sync-data-flow`.
 - reaction claim and `admin_command` events (see `game-sync-data-flow`)
 
 ---

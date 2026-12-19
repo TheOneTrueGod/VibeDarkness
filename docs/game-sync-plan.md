@@ -167,13 +167,13 @@ After the submit orders call succeeds, there will be a few different possible st
 - After both of the above have completed, the heartbeat tick will match the paused game tick, and the heartbeat hash will match the paused game hash.  When this happens, the game state should be updated to "Synched".
 
 #### Mesh orders (sequenced mode, normative)
-While a non-host's WebRTC link to the host is up (and `BATTLE_MESH_ORDERS_ENABLED`, a mesh sender is wired, and the client is not recovering), battle orders are **sequenced by the host over the data channel** and this is the primary path; optimistic playahead (above) applies **only to the HTTP fallback**.
+While a non-host's WebRTC link to the host is up (and the lobby setting "Direct orders" is on, a mesh sender is wired, and the client is not recovering), battle orders are **sequenced by the host over the data channel** and this is the primary path; optimistic playahead (above) applies **only to the HTTP fallback**.
 
 - The joiner applies its own order locally at once, broadcasts `battle-order`, and does **not** POST. Its engine **holds every pause open** (`parallelResumeHold`) until the host's `battle-batch-closed` for that plane arrives, so it never resumes ahead of the host. Holds do not apply during an ITS preview, nor to the plane that was already open when the link came up.
 - The host validates against the canonical open plane (`bad_id_hash`, `not_open_yet`, `tick_in_past`, `not_waiter`, `not_unit_owner`), applies the row, answers `battle-order-result`, persists it **with the joiner's `playerId`** through its host save pipe (`persist-cycles`), and broadcasts `battle-batch-closed` (all rows of the batch plus the fingerprint at `atTick - 1`) when the pause resolves, without waiting for the server. The server log is still written, by the host only.
 - Fallback: `not_open_yet`, a result timeout, or a link drop sends the unconfirmed row through the ordinary HTTP POST (re-sends tolerate `tick_in_past`). A heartbeat showing `hostTick >= plane.atTick` releases a missed hold.
 - While sequenced the heartbeat runs at the idle cadence and the reconcilers about "local engine ahead of the persisted tail" / "waiting for host" are skipped; fingerprint checks at a tick both sides completed stay on, and the batch-closed fingerprint is verified (`mesh-batch-hash-mismatch`, `mesh-batch-played-past`, `mesh-order-rejected` trigger a resync).
-- Not sequenced (link down, no mesh, kill switch off): everything in this document applies unchanged.
+- Not sequenced (link down, no mesh, lobby setting "Direct orders" off): everything in this document applies unchanged. The setting only tells a **joiner** which path to use; the host always accepts `battle-order` and broadcasts `battle-batch-closed`, so a lobby where clients hear of a change at different times is briefly mixed but never desynced.
 
 See `docs/plans/mesh-orders-host-sequencer.md` and the `game-sync-data-flow` skill.
 

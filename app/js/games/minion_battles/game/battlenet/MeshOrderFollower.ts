@@ -21,6 +21,9 @@
  * - **Safety release**: a heartbeat with `hostTick >= plane.atTick` releases that plane's hold (the batch-closed was
  *   missed) and the HTTP path finishes it.
  * - **Link drop**: release all holds, force one poll, then POST every row still unconfirmed above the host tick.
+ * - **Setting off** ({@link setOrdersEnabled}): the link-drop path, but messages keep arriving. Results are handled as
+ *   above; a batch-closed only marks its tick closed (no rows, no fingerprint check, no resync), so turning the setting
+ *   back on never holds a pause the host already closed. The rows come from the server.
  *
  * Every message is a broadcast; this class acts only on results for its own rows and on batch closes from the host.
  */
@@ -110,6 +113,8 @@ export class MeshOrderFollower {
     private heldPlaneAtTick: number | null = null;
     /** Last known host-link state (for idempotent {@link handleHostLinkChanged}); sequenced implies up. */
     private linkUp = true;
+    /** Lobby setting "Direct orders" (see {@link setOrdersEnabled}). */
+    private ordersEnabled = true;
     /** Bumped by link drops and recovery so a stale link-drop continuation does nothing. */
     private generation = 0;
 
@@ -157,6 +162,10 @@ export class MeshOrderFollower {
         if (this.deps.hostPlayerId != null && fromPlayerId !== this.deps.hostPlayerId) return;
         if (message.kind === 'battle-order-result') {
             this.handleResult(message);
+            return;
+        }
+        if (!this.ordersEnabled) {
+            this.rememberClosed(message.atTick);
             return;
         }
         if (this.isPreviewActive()) {
@@ -224,6 +233,19 @@ export class MeshOrderFollower {
     }
 
     // ---------------------------------------------------------------- link / preview / recovery
+
+    /**
+     * Lobby setting. Turning it off drops what the mesh path still meant to do with closed batches: queued ones are
+     * only remembered as closed and pending fingerprint checks are forgotten (the HTTP reconcilers take over). Holds and
+     * unconfirmed rows are handled by {@link handleHostLinkChanged}, which BattleNet calls next.
+     */
+    setOrdersEnabled(enabled: boolean): void {
+        this.ordersEnabled = enabled;
+        if (enabled) return;
+        for (const message of this.queuedBatchClosed) this.rememberClosed(message.atTick);
+        this.queuedBatchClosed = [];
+        this.pendingChecks.clear();
+    }
 
     /** Rule 7 on down; on up, remember the canonical tick so only later planes are held. */
     handleHostLinkChanged(up: boolean): void {
@@ -384,8 +406,7 @@ export class MeshOrderFollower {
     private processBatchClosed(message: MeshBatchClosedMessage): void {
         const { atTick } = message;
         if (this.closedTicks.has(atTick)) return; // duplicate
-        this.closedTicks.add(atTick);
-        this.pruneClosedTicks();
+        this.rememberClosed(atTick);
         if (this.heldPlaneAtTick === atTick) this.heldPlaneAtTick = null;
         for (const row of message.rows) {
             const own = this.unconfirmed.get(row.idHash);
@@ -424,6 +445,11 @@ export class MeshOrderFollower {
         this.addFingerprintCheck(message, 'mesh-batch-hash-mismatch');
         this.runPendingFingerprintChecks();
         this.deps.session.retryParallelResume?.();
+    }
+
+    private rememberClosed(atTick: number): void {
+        this.closedTicks.add(atTick);
+        this.pruneClosedTicks();
     }
 
     private drainQueuedBatchClosed(): void {

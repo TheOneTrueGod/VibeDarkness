@@ -35,7 +35,6 @@ import {
 	BATTLE_NET_STRUCTURAL_DIVERGENCE_GRACE_MS,
 	BATTLE_NET_MAX_DEFERRED_ORDERS,
 	HOST_PERSIST_QUEUE_REEMIT_MS,
-	BATTLE_MESH_ORDERS_ENABLED,
 } from './constants';
 import type { PeerLinkTracker } from './PeerLinkTracker';
 import { isAppendAtTickAccepted, isHostPlayaheadOverCap, maxAllowedAppendTick } from './hostPersistWindow';
@@ -166,13 +165,20 @@ export class BattleNet implements BattleNetContext {
 	private readonly sendBattleOrderFn: ((message: BattleOrderMeshMessage) => void) | null;
 	/**
 	 * Mesh orders, host side (plan `docs/plans/mesh-orders-host-sequencer.md`): judges joiners' mesh orders and
-	 * broadcasts batch-closed. Null on joiners and when {@link BATTLE_MESH_ORDERS_ENABLED} is off.
+	 * broadcasts batch-closed. Null on joiners.
 	 */
 	private readonly meshSequencer: MeshOrderSequencer | null;
 	/** Mesh orders, joiner side: sends orders to the host and holds pauses for its batch-closed. Null on the host. */
 	private readonly meshFollower: MeshOrderFollower | null;
-	/** Last host-link state reported to {@link meshFollower} (peer-link callbacks fire for every peer). */
-	private lastHostLinkUp = false;
+	/** Lobby setting "Direct orders" (see {@link setMeshOrdersEnabled}). */
+	private meshOrdersEnabled: boolean;
+	/** Last {@link isHostLinkUsableForOrders} reported to {@link meshFollower} (peer-link callbacks fire for every peer). */
+	private lastHostOrderLinkUp = false;
+	/**
+	 * Joiner: idHashes of mesh rows re-sent over HTTP that the server has not settled yet. The host may already hold
+	 * them, so whichever path posts them (first POST, deferred flush, watchdog retry), `tick_in_past` is only logged.
+	 */
+	private readonly unsettledMeshResends = new Set<string>();
 	/** Joiner: ITS preview state seen last, so {@link MeshOrderFollower.handlePreviewEnded} runs once per preview. */
 	private meshPreviewWasActive = false;
 	/** `orders-applied` source while the follower applies the joiner's own submit. */
@@ -258,34 +264,34 @@ export class BattleNet implements BattleNetContext {
 			onChanged: (commandId) => this.emit('admin-commands-changed', { commandId }),
 		});
 		this.sendBattleOrderFn = args.sendBattleOrderMessage ?? null;
-		this.meshSequencer =
-			BATTLE_MESH_ORDERS_ENABLED && this.isHost
-				? new MeshOrderSequencer({
-						playerId: this.playerId,
-						session: this.session,
-						send: this.sendBattleOrderFn,
-						isAlreadyApplied: (idHash) => this.appliedOrderIdHashes.has(idHash),
-						applyRow: (row) => this.applyRelayedMeshRow(row),
-						persistRelayedRow: (row) => this.persistRelayedMeshRow(row),
-						log: (message, context) => this.logMeshLine(message, context),
-					})
-				: null;
-		this.meshFollower =
-			BATTLE_MESH_ORDERS_ENABLED && !this.isHost
-				? new MeshOrderFollower({
-						playerId: this.playerId,
-						hostPlayerId: this.hostPlayerId,
-						session: this.session,
-						send: this.sendBattleOrderFn,
-						isSequenced: () => this.isMeshSequenced(),
-						applyRows: (rows) => this.applyMeshRowsOnFollower(rows),
-						isApplied: (idHash) => this.appliedOrderIdHashes.has(idHash),
-						postViaHttp: (row, opts) => this.postMeshRowViaHttp(row, opts.resend),
-						forcePoll: () => this.forceMeshFallbackPoll(),
-						requestResync: (reason) => this.requestResync(reason),
-						log: (message, context) => this.logMeshLine(message, context),
-					})
-				: null;
+		this.meshOrdersEnabled = args.meshOrdersEnabled ?? true;
+		this.meshSequencer = this.isHost
+			? new MeshOrderSequencer({
+					playerId: this.playerId,
+					session: this.session,
+					send: this.sendBattleOrderFn,
+					isAlreadyApplied: (idHash) => this.appliedOrderIdHashes.has(idHash),
+					applyRow: (row) => this.applyRelayedMeshRow(row),
+					persistRelayedRow: (row) => this.persistRelayedMeshRow(row),
+					log: (message, context) => this.logMeshLine(message, context),
+				})
+			: null;
+		this.meshFollower = !this.isHost
+			? new MeshOrderFollower({
+					playerId: this.playerId,
+					hostPlayerId: this.hostPlayerId,
+					session: this.session,
+					send: this.sendBattleOrderFn,
+					isSequenced: () => this.isMeshSequenced(),
+					applyRows: (rows) => this.applyMeshRowsOnFollower(rows),
+					isApplied: (idHash) => this.appliedOrderIdHashes.has(idHash),
+					postViaHttp: (row, opts) => this.postMeshRowViaHttp(row, opts.resend),
+					forcePoll: () => this.forceMeshFallbackPoll(),
+					requestResync: (reason) => this.requestResync(reason),
+					log: (message, context) => this.logMeshLine(message, context),
+				})
+			: null;
+		this.meshFollower?.setOrdersEnabled(this.meshOrdersEnabled);
 		this.peerLinks?.subscribe(() => {
 			this.emit('reaction-claims-changed', { planeId: null });
 			// The host link gates canIssueAdminCommands().
@@ -374,7 +380,7 @@ export class BattleNet implements BattleNetContext {
 			syncReconciler: this.syncReconciler,
 			pollOnce: (opts) => this.pollOnce(opts),
 		});
-		this.lastHostLinkUp = this.isHostLinkUp();
+		this.lastHostOrderLinkUp = this.isHostLinkUsableForOrders();
 	}
 
 	start(): void {
@@ -1458,18 +1464,52 @@ export class BattleNet implements BattleNetContext {
 	// the host is up, a joiner sends its orders to the host over the data channel (`MeshOrderFollower`) and holds
 	// every pause until the host's `battle-batch-closed`; the host judges and applies them, relays them to the
 	// server in its persist-cycles envelopes and broadcasts each resolved batch (`MeshOrderSequencer`). With the
-	// link down (or `BATTLE_MESH_ORDERS_ENABLED` off) the HTTP path runs unchanged.
+	// link down (or the lobby's "Direct orders" setting off, see `setMeshOrdersEnabled`) the HTTP path runs unchanged.
 	// ---------------------------------------------------------------------------------------------
 
 	/**
+	 * Apply the lobby setting "Direct orders". It only tells a **joiner** which path its orders take: off runs the
+	 * host-link-drop path (release holds, poll, POST the unconfirmed rows), on runs the link-up path.
+	 *
+	 * On the **host** the value changes nothing (it is kept for the debug bridge): the host always accepts
+	 * `battle-order` and always broadcasts `battle-batch-closed`. Clients hear about a change at different times, so a
+	 * lobby is briefly mixed; as long as the host speaks both paths, a late client is slower, never desynced.
+	 */
+	setMeshOrdersEnabled(enabled: boolean): void {
+		if (enabled === this.meshOrdersEnabled) {
+			return;
+		}
+		this.meshOrdersEnabled = enabled;
+		this.logMeshLine('mesh orders: lobby setting changed', {
+			meshOrdersEnabled: enabled,
+			isHost: this.isHost,
+			hostLinkUp: this.isHostLinkUp(),
+		});
+		// Before the link change below: from here on the follower only remembers closed ticks (off) or acts again (on).
+		this.meshFollower?.setOrdersEnabled(enabled);
+		this.noteHostLinkMaybeChanged();
+		if (enabled && this.isMeshSequenced()) {
+			// Batches closed while off applied no rows here, and the sequenced poll cadence is slow: fetch them now.
+			void this.forceMeshFallbackPoll().catch((err: unknown) => {
+				console.warn('[BattleNet] poll after enabling mesh orders failed', err);
+			});
+		}
+	}
+
+	/** Joiner: the host link may carry orders (link up and the lobby setting on). Claims and admin commands ignore the setting. */
+	private isHostLinkUsableForOrders(): boolean {
+		return this.meshOrdersEnabled && this.isHostLinkUp();
+	}
+
+	/**
 	 * Non-host: orders go to the host over the mesh and pauses are held for its batch-closed. True while mesh orders
-	 * are enabled, a sender is wired, the host link is up and no recovery is running. Always false on the host.
+	 * are enabled for the lobby, a sender is wired, the host link is up and no recovery is running. Always false on the host.
 	 */
 	isMeshSequenced(): boolean {
 		if (this.isHost || this.meshFollower == null || this.sendBattleOrderFn == null) {
 			return false;
 		}
-		return this.isHostLinkUp() && !this.isRecovering;
+		return this.isHostLinkUsableForOrders() && !this.isRecovering;
 	}
 
 	/** `GameEngine.parallelResumeHold` (non-host): keep `plane` open until the host's batch-closed for it. */
@@ -1656,12 +1696,15 @@ export class BattleNet implements BattleNetContext {
 	/** Joiner: follower `postViaHttp`, the ordinary non-host POST (`persistOrder` -> `appendOrderViaApi`). */
 	private postMeshRowViaHttp(row: MeshOrderRow, resend: boolean): void {
 		this.ourOrdersAwaitingServerRange.add(row.idHash);
-		void this.persistOrder(row.order, row.atTick, row.idHash, true, { meshResend: resend }).catch((err: unknown) => {
+		if (resend) {
+			this.unsettledMeshResends.add(row.idHash);
+		}
+		void this.persistOrder(row.order, row.atTick, row.idHash, true).catch((err: unknown) => {
 			console.warn('[BattleNet] mesh row HTTP fallback failed', err);
 		});
 	}
 
-	/** Joiner: follower `forcePoll` after a link drop. Waits out a poll already in flight, then polls once. */
+	/** Joiner: follower `forcePoll` after a link drop (or a setting change). Waits out a poll already in flight, then polls once. */
 	private async forceMeshFallbackPoll(): Promise<void> {
 		const deadline = Date.now() + ITS_PRE_ACTION_POLL_TIMEOUT_MS;
 		while (this.isPolling && Date.now() < deadline) {
@@ -1672,13 +1715,13 @@ export class BattleNet implements BattleNetContext {
 		await this.pollOnce({ pollSource: 'peer-nudge', forceHttp: true });
 	}
 
-	/** Joiner: report a host-link change to the follower (peer-link callbacks fire for every peer). */
+	/** Joiner: report a change of {@link isHostLinkUsableForOrders} to the follower (peer-link callbacks fire for every peer). */
 	private noteHostLinkMaybeChanged(): void {
-		const up = this.isHostLinkUp();
-		if (up === this.lastHostLinkUp) {
+		const up = this.isHostLinkUsableForOrders();
+		if (up === this.lastHostOrderLinkUp) {
 			return;
 		}
-		this.lastHostLinkUp = up;
+		this.lastHostOrderLinkUp = up;
 		const follower = this.meshFollower;
 		if (this.isHost || follower == null || this.sendBattleOrderFn == null) {
 			return;
@@ -1687,7 +1730,13 @@ export class BattleNet implements BattleNetContext {
 			engineTick: this.session.getEngineTick(),
 			heartbeatHostTick: this.latestHeartbeatHostTick,
 			isRecovering: this.isRecovering,
+			meshOrdersEnabled: this.meshOrdersEnabled,
 		});
+		if (!up) {
+			// The waiter list may be a slow sequenced poll old and name only the previous plane's players; the HTTP
+			// submit gate would drop our order. Unknown until the forced poll refreshes it.
+			this.heartbeatState.setLatestExpectingFromPlayerIds(null);
+		}
 		follower.handleHostLinkChanged(up);
 	}
 
@@ -2445,8 +2494,6 @@ export class BattleNet implements BattleNetContext {
 		opts: {
 			/** Host: a joiner's mesh row relayed under that player's id (omitted: the host's own row). */
 			playerId?: string;
-			/** Non-host: a mesh row re-sent over HTTP; a `tick_in_past` reply is only logged. */
-			meshResend?: boolean;
 		} = {},
 	): Promise<boolean> {
 		logToLobbyLogBattleSync({
@@ -2469,7 +2516,7 @@ export class BattleNet implements BattleNetContext {
 				heartbeatPausedAtTick: this.latestHeartbeatPausedAtTick,
 				inDeferredQueue: this.deferredLocalOrders.some((row) => row.idHash === idHash),
 				relayedPlayerId: opts.playerId ?? null,
-				meshResend: opts.meshResend === true,
+				meshResend: this.unsettledMeshResends.has(idHash),
 				caller: (new Error().stack ?? '').split('\n').slice(2, 5).map((l) => l.trim()),
 				its: this.itsDiag(),
 			},
@@ -2486,7 +2533,7 @@ export class BattleNet implements BattleNetContext {
 			// sends a snapshot only after every row with `atTick <= snapshot.tick` (causal order).
 			return this.enqueueHostOrder(order, atTick, idHash, opts.playerId);
 		}
-		return this.appendOrderViaApi(order, atTick, idHash, allowDeferralOnHostLag, { meshResend: opts.meshResend });
+		return this.appendOrderViaApi(order, atTick, idHash, allowDeferralOnHostLag);
 	}
 
 	/**
@@ -2585,11 +2632,9 @@ export class BattleNet implements BattleNetContext {
 		atTick: number,
 		idHash: string,
 		allowDeferralOnHostLag: boolean,
-		opts: {
-			/** A mesh row re-sent over HTTP (timeout, link drop): the host may already have recorded it. */
-			meshResend?: boolean;
-		} = {},
 	): Promise<boolean> {
+		// Read before the POST: recovery may clear the mark while it is in flight.
+		const meshResend = this.unsettledMeshResends.has(idHash);
 		let res: {
 			accepted: boolean;
 			idHash: string;
@@ -2670,6 +2715,9 @@ export class BattleNet implements BattleNetContext {
 			});
 			this.emitHostCatchupWaitState();
 			return false;
+		}
+		if (res.accepted || res.rejectedReason !== 'tick_ahead_of_host') {
+			this.unsettledMeshResends.delete(idHash); // settled; `tick_ahead_of_host` keeps the row deferred for a retry
 		}
 		this.updateHeartbeatFromAppendResponse(res);
 		this.emitHostPersistBacklogState();
@@ -2783,7 +2831,7 @@ export class BattleNet implements BattleNetContext {
 			this.emitHostCatchupWaitState();
 			return false;
 		}
-		if (res.rejectedReason === 'tick_in_past' && opts.meshResend === true) {
+		if (res.rejectedReason === 'tick_in_past' && meshResend) {
 			// The host already applied and relayed this row over the mesh before the batch closed: nothing to repair.
 			this.deferredLocalOrders = this.deferredLocalOrders.filter((item) => item.idHash !== idHash);
 			logToLobbyLogBattleSync({
@@ -3557,6 +3605,12 @@ export class BattleNet implements BattleNetContext {
 		this.hostQueuedRowKeys.clear();
 		this.pendingMergeTicks.clear();
 		this.orderQueue.resetLocalOptimisticOrdersOnResync();
+		// Deferred rows survive recovery and are posted after it, so they keep their resend mark.
+		for (const idHash of [...this.unsettledMeshResends]) {
+			if (!this.deferredLocalOrders.some((row) => row.idHash === idHash)) {
+				this.unsettledMeshResends.delete(idHash);
+			}
+		}
 		this.resetNonHostAheadStreak();
 		this.previouslySyncedAtTick = null;
 		this.nonHostOptimisticPlayaheadAnchor = null;
@@ -4133,6 +4187,7 @@ export class BattleNet implements BattleNetContext {
 		}
 		// Mesh orders: joiner follower state, or the host's open ledger ticks.
 		bridge.meshSequenced = this.isMeshSequenced();
+		bridge.meshOrdersEnabled = this.meshOrdersEnabled;
 		bridge.meshOrders = this.meshFollower?.getDiag() ?? this.meshSequencer?.getDiag() ?? null;
 	}
 }

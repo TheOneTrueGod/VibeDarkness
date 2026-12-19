@@ -14,6 +14,7 @@ import {
     type TeammateStatusChip,
 } from '../../../../../games/minion_battles/ui/pages/battlePhase/turnIndicatorState';
 import { getAbility } from '../../../../../games/minion_battles/abilities/AbilityRegistry';
+import { LobbySettingsStoryProvider, type StoryLobbyRole } from './lobbySettingsStory';
 import { controlBoolean, controlNumber, controlString, type StorybookEntry } from '../storybookTypes';
 
 const STATES: readonly { value: TurnIndicatorState; label: string }[] = [
@@ -63,7 +64,7 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
     id: 'turn-plaque',
     name: 'Turn Plaque',
     description:
-        'TurnIndicator: round pill, Pass / Move, and the Options gear (its card flies up out of the plaque; the options are your real settings). E.g. ?options=1 opens the card, ?pass=move shows the final-move label, ?combo=3&comboPause=1 shows the Combo meter at a combo pause, ?notice=cast_interrupted shows Interrupted with Continue, ?chips=previewing shows a teammate chip (planning, previewing, locked_in, thinking, mixed).',
+        'TurnIndicator: round pill, Pass / Move, and the Options gear (its card flies up out of the plaque; the options are your real settings). E.g. ?options=1 opens the card, ?lobby=host (or guest) adds the Lobby Settings section to it, ?pass=move shows the final-move label, ?combo=3&comboPause=1 shows the Combo meter at a combo pause, ?notice=cast_interrupted shows Interrupted with Continue, ?chips=previewing shows a teammate chip (planning, previewing, locked_in, thinking, mixed).',
     controls: [
         {
             kind: 'select',
@@ -84,6 +85,17 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
             defaultValue: 'pass',
         },
         { kind: 'toggle', id: 'options', label: 'Options card open', defaultValue: false },
+        {
+            kind: 'select',
+            id: 'lobby',
+            label: 'Lobby settings (in the Options card)',
+            options: [
+                { value: 'none', label: 'None (no lobby)' },
+                { value: 'host', label: 'Host' },
+                { value: 'guest', label: 'Not host' },
+            ],
+            defaultValue: 'none',
+        },
         { kind: 'range', id: 'round', label: 'Round progress', min: 0, max: 100, defaultValue: 40, unit: '%' },
         { kind: 'range', id: 'combo', label: 'Combo count (0 = hidden)', min: 0, max: 12, defaultValue: 0 },
         { kind: 'toggle', id: 'comboPause', label: 'At a combo pause (End Combo enabled)', defaultValue: true },
@@ -129,7 +141,8 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
             title: 'End Combo: finish the current ability and stop chaining (Space)',
         };
         return (
-            // Room above for the options card, which sits over the plaque.
+            <LobbySettingsStoryProvider role={controlString(values, 'lobby') as StoryLobbyRole}>
+            {/* Room above for the options card, which sits over the plaque. */}
             <div className="flex min-h-[340px] w-full max-w-4xl items-end rounded-lg border border-border-custom bg-dark-900/60 px-2 pb-6">
                 <TurnIndicator
                     key={optionsOpen ? 'open' : 'closed'}
@@ -162,6 +175,7 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
                     }}
                 />
             </div>
+            </LobbySettingsStoryProvider>
         );
     },
 };

@@ -22,6 +22,7 @@ import { Messages } from './MessageTypes';
 import type { LobbyState, PlayerState, AccountState } from './types';
 import { WebRtcMeshProvider, type WebRtcMeshHandle } from './contexts/WebRtcMeshContext';
 import { GameSyncProvider } from './contexts/GameSyncContext';
+import { LobbySettingsProvider } from './contexts/LobbySettingsContext';
 import { campaignHomePath } from './components/ability-tests/campaignTabPaths';
 import { resolveCampaignInstanceId } from './resolveCampaignInstanceId';
 import { ENABLE_WEBRTC_LOBBY } from './app/constants';
@@ -396,7 +397,15 @@ function AppInner() {
                     onPollMessages={pollMessagesReady ? handlePollMessagesFromSync : undefined}
                     lobbyClient={lobbyClient}
                 >
-                    <>
+                    <LobbySettingsProvider
+                        lobbyId={currentLobby.id}
+                        playerId={currentPlayer.id}
+                        hostPlayerId={
+                            Object.values(players).find((p) => p.isHost)?.id
+                            ?? (currentPlayer.isHost ? currentPlayer.id : null)
+                        }
+                        lobbyClient={lobbyClient}
+                    >
                     <GameScreen
                         lobbyClient={lobbyClient}
                         lobby={currentLobby}
@@ -446,7 +455,7 @@ function AppInner() {
                         currentPlayer={currentPlayer}
                         lobbyId={currentLobby.id}
                     />
-                    </>
+                    </LobbySettingsProvider>
                 </GameSyncProvider>
             )}
             {screen === 'lobby' && (

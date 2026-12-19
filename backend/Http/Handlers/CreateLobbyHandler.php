@@ -31,6 +31,11 @@ class CreateLobbyHandler
         $playerId = (string) $account->getId();
         $result = $manager->createLobby($name, $playerId, $account->getName(), $maxPlayers, $isPublic);
 
+        $copyFrom = $data['copySettingsFromLobbyId'] ?? null;
+        if (is_string($copyFrom) && $copyFrom !== '' && $manager->isPlayerInLobby($copyFrom, $playerId)) {
+            $manager->copyLobbySettings($copyFrom, (string) $result['lobby']['id']);
+        }
+
         $accountService->recordRecentLobby($accountId, $result['lobby']['id']);
 
         return [
