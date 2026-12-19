@@ -410,15 +410,26 @@ describe('handleItsCanvasRightClick', () => {
         const camera = new Camera(800, 600, engine.getWorldWidth(), engine.getWorldHeight());
         camera.x = player.x;
         camera.y = player.y;
-        const resolveMovement = vi.fn<(label: string, payload: MovementReInput) => void>();
+        const collectedMovementByLabel: Record<string, MovementReInput> = {};
+        // Stores the move like InteractiveTargetingSession.resolveMovement does.
+        const resolveMovement = vi.fn<(label: string, payload: MovementReInput) => void>((label, payload) => {
+            collectedMovementByLabel[label] = payload;
+        });
         const session = {
-            interactiveTargeting: { isActive: true, unitId: player.id, previewOrderQueued: false, resolveMovement },
+            interactiveTargeting: {
+                isActive: true,
+                unitId: player.id,
+                previewOrderQueued: false,
+                resolveMovement,
+                collectedMovementByLabel,
+                movementWaypointsByLabel: {},
+            },
             getEngine: () => engine,
             getCamera: () => camera,
         } as unknown as BattleSession;
-        const rightClickWorld = (x: number, y: number, ctrlKey = false) => {
+        const rightClickWorld = (x: number, y: number, ctrlKey = false, shiftKey = false) => {
             const screen = camera.worldToScreen(x, y);
-            handleItsCanvasRightClick(session, screen.x, screen.y, false, ctrlKey);
+            handleItsCanvasRightClick(session, screen.x, screen.y, shiftKey, ctrlKey);
         };
         return { engine, resolveMovement, rightClickWorld };
     }
@@ -449,6 +460,33 @@ describe('handleItsCanvasRightClick', () => {
         const { engine, resolveMovement, rightClickWorld } = mountItsPausePlane();
         rightClickWorld(7 * CELL_SIZE + 6, 4 * CELL_SIZE + 31, true);
         expect(resolveMovement.mock.calls[0]![1].moveTargetPixel).toBeUndefined();
+        engine.destroy();
+    });
+
+    it('shift adds a waypoint to the move already queued at this pause (as on a normal turn)', () => {
+        const { engine, resolveMovement, rightClickWorld } = mountItsPausePlane();
+        const cell = (col: number, row: number) => ({ x: col * CELL_SIZE + CELL_SIZE / 2, y: row * CELL_SIZE + CELL_SIZE / 2 });
+        rightClickWorld(cell(6, 4).x, cell(6, 4).y);
+        rightClickWorld(cell(6, 1).x, cell(6, 1).y, false, true);
+        expect(resolveMovement).toHaveBeenCalledTimes(2);
+        const path = resolveMovement.mock.calls[1]![1].movePath;
+        // Through the first destination, then on to the shift-clicked one.
+        expect(path).toContainEqual({ col: 6, row: 4 });
+        expect(path[path.length - 1]).toEqual({ col: 6, row: 1 });
+        expect(resolveMovement.mock.calls[1]![1].moveTargetPixel).toBeUndefined();
+        // A third shift-click keeps extending the same move.
+        rightClickWorld(cell(9, 1).x, cell(9, 1).y, false, true);
+        const longer = resolveMovement.mock.calls[2]![1].movePath;
+        expect(longer.slice(0, path.length)).toEqual(path);
+        expect(longer[longer.length - 1]).toEqual({ col: 9, row: 1 });
+        engine.destroy();
+    });
+
+    it('shift with no move queued yet starts one at the clicked tile', () => {
+        const { engine, resolveMovement, rightClickWorld } = mountItsPausePlane();
+        rightClickWorld(5 * CELL_SIZE + 4, 4 * CELL_SIZE + 4, false, true);
+        const path = resolveMovement.mock.calls[0]![1].movePath;
+        expect(path[path.length - 1]).toEqual({ col: 5, row: 4 });
         engine.destroy();
     });
 });

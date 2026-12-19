@@ -100,13 +100,6 @@ export interface CastBehaviour {
      */
     readonly handlesOnProjectileHit?: true;
 
-    /**
-     * Movement behaviours (dashes, repositioning casts) set this so the "pause for final move" option pauses
-     * when this behaviour's window ends, even for an ability with no Cooldown phase after it. See
-     * `findFinalMovePauseElapsed`. Ignored when the ability has a Combo window or a Cooldown phase (those
-     * already give the pause point).
-     */
-    readonly pausesForFinalMoveAtEnd?: true;
     onSetup?(context: CastBehaviourSetupContext): void;
     onTick?(context: CastBehaviourTickContext): void;
     onInterrupt?(context: CastBehaviourInterruptContext): void;

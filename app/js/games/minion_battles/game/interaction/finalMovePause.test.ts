@@ -13,7 +13,12 @@ import {
     TINY_BATTLE_PLAYER_ID,
 } from '../../testing/harness/buildTinyBattleEngine';
 import { CastBehaviours } from '../../abilities/CastBehaviours';
-import { FINAL_MOVE_LABEL, findFinalMovePauseElapsed, isAtFinalMovePause } from './finalMovePause';
+import {
+    FINAL_MOVE_LABEL,
+    FINAL_MOVE_MIN_REMAINING_SECONDS,
+    findFinalMovePauseElapsed,
+    isAtFinalMovePause,
+} from './finalMovePause';
 
 /**
  * Final-move pause ("Pause for final move" option): the pause point, the preview-only lookahead pause,
@@ -24,8 +29,10 @@ const ABILITY_ID = 'test_final_move_pause';
 const CLEAR_ON_COMPLETE_ID = 'test_final_move_clear_on_complete';
 const COOLDOWN_START = 0.4;
 const DASH_ID = 'test_final_move_dash';
-const PLAIN_DASH_ID = 'test_final_move_plain_dash';
 const DASH_END = 0.4;
+const SHORT_COOLDOWN_ID = 'test_final_move_short_cooldown';
+const COMBO_ID = 'test_final_move_combo';
+const FINISHER_ID = 'test_final_move_finisher';
 
 const TIMINGS: AbilityTimingInterval[] = [
     { id: 'windup', start: 0, end: 0.2, abilityPhase: AbilityPhase.Windup },
@@ -33,7 +40,11 @@ const TIMINGS: AbilityTimingInterval[] = [
     { id: 'cooldown', start: COOLDOWN_START, end: 0.8, abilityPhase: AbilityPhase.Cooldown },
 ];
 
-function register(id: string, clearMovementOnComplete: boolean): void {
+function register(
+    id: string,
+    clearMovementOnComplete: boolean,
+    extra: { abilityTimings?: AbilityTimingInterval[]; innateCombo?: number; combosInto?: [] } = {},
+): void {
     registerAbilityForTest(defineAbility({
         id,
         name: 'Final Move Test',
@@ -46,13 +57,13 @@ function register(id: string, clearMovementOnComplete: boolean): void {
         getTooltipText: () => [],
         abilityTimings: TIMINGS,
         ...(clearMovementOnComplete ? { clearMovementOnComplete: true } : {}),
+        ...extra,
     }));
 }
 
 /** A Dodge-like ability: one Active dash window, no Cooldown phase. */
-function registerDash(id: string, optIn: boolean): void {
+function registerDash(id: string): void {
     const dash = CastBehaviours.Dash().withMaxDistance(60);
-    if (optIn) dash.withFinalMovePause();
     registerAbilityForTest(defineAbility({
         id,
         name: 'Final Move Dash',
@@ -75,14 +86,14 @@ const FINAL_MOVE = {
     movePath: [5, 6, 7, 8, 9].map((col) => ({ col, row: 5 })),
 };
 
-function buildEngine(abilityId: string): { engine: GameEngine; player: Unit } {
+function buildEngine(abilityId: string, otherAbilities: string[] = []): { engine: GameEngine; player: Unit } {
     resetGameObjectIdCounter(1);
     const engine = buildTinyBattleEngine({ gridW: 12, gridH: 10, localPlayerId: TINY_BATTLE_PLAYER_ID, grass: true });
     const player = spawnTinyPlayerUnit(engine, {
         playerId: TINY_BATTLE_PLAYER_ID,
         x: START.col * CELL_SIZE + CELL_SIZE / 2,
         y: START.row * CELL_SIZE + CELL_SIZE / 2,
-        abilities: [abilityId],
+        abilities: [abilityId, ...otherAbilities],
     });
     for (let i = 0; i < 300 && engine.waitingForOrders == null; i++) engine.stepSimulationFixedTicks(1);
     expect(engine.waitingForOrders).not.toBeNull();
@@ -146,8 +157,17 @@ beforeAll(() => {
     }
     register(ABILITY_ID, false);
     register(CLEAR_ON_COMPLETE_ID, true);
-    registerDash(DASH_ID, true);
-    registerDash(PLAIN_DASH_ID, false);
+    registerDash(DASH_ID);
+    register(SHORT_COOLDOWN_ID, false, {
+        abilityTimings: [
+            ...TIMINGS.slice(0, 2),
+            { id: 'cooldown', start: COOLDOWN_START, end: COOLDOWN_START + 2 / 60, abilityPhase: AbilityPhase.Cooldown },
+        ],
+    });
+    // Combo 1: any ability (itself included) may follow its first cast.
+    register(COMBO_ID, false, { innateCombo: 1 });
+    // A Combo window nothing may follow (a finisher, like Gale Spin): its condition holds, no follow-up.
+    register(FINISHER_ID, false, { innateCombo: 1, combosInto: [] });
 });
 
 afterAll(() => {
@@ -159,17 +179,36 @@ describe('findFinalMovePauseElapsed', () => {
         expect(findFinalMovePauseElapsed(TIMINGS)).toBe(COOLDOWN_START);
     });
 
-    it('is the Combo window frame when the ability has one', () => {
+    it('is the Combo decision frame when the ability has one: where the Combo window closes', () => {
         const withCombo = withComboCancelAtPhaseStart(TIMINGS, AbilityPhase.Cooldown);
-        const linger = withCombo.find((t) => t.id.endsWith('_combo_cancel_linger'))!;
-        expect(linger.start).toBe(COOLDOWN_START);
-        // The cooldown moved one linger later; the pause stays on the combo frame.
-        expect(withCombo.find((t) => t.abilityPhase === AbilityPhase.Cooldown)!.start).toBeGreaterThan(COOLDOWN_START);
-        expect(findFinalMovePauseElapsed(withCombo)).toBe(COOLDOWN_START);
+        const decision = withCombo.find((t) => t.conditionalCancel)!;
+        const cooldown = withCombo.find((t) => t.abilityPhase === AbilityPhase.Cooldown)!;
+        // The Combo pause is taken as the cancel window exits, which is where the (shifted) cooldown starts.
+        expect(decision.end).toBe(cooldown.start);
+        expect(cooldown.start).toBeGreaterThan(COOLDOWN_START);
+        expect(findFinalMovePauseElapsed(withCombo)).toBe(decision.end);
     });
 
     it('is null without a Cooldown phase', () => {
         expect(findFinalMovePauseElapsed(TIMINGS.filter((t) => t.abilityPhase !== AbilityPhase.Cooldown))).toBeNull();
+    });
+
+    it('is null when too little of the cast is left after it to walk', () => {
+        const short: AbilityTimingInterval[] = [
+            ...TIMINGS.slice(0, 2),
+            { id: 'cooldown', start: COOLDOWN_START, end: COOLDOWN_START + FINAL_MOVE_MIN_REMAINING_SECONDS / 2, abilityPhase: AbilityPhase.Cooldown },
+        ];
+        expect(findFinalMovePauseElapsed(short)).toBeNull();
+        const enough: AbilityTimingInterval[] = [
+            ...TIMINGS.slice(0, 2),
+            { id: 'cooldown', start: COOLDOWN_START, end: COOLDOWN_START + FINAL_MOVE_MIN_REMAINING_SECONDS, abilityPhase: AbilityPhase.Cooldown },
+        ];
+        expect(findFinalMovePauseElapsed(enough)).toBe(COOLDOWN_START);
+    });
+
+    it('is the window start plus finalMovePauseAt when an interval sets it', () => {
+        const explicit = TIMINGS.map((t) => (t.id === 'active' ? { ...t, finalMovePauseAt: 0.05 } : t));
+        expect(findFinalMovePauseElapsed(explicit)).toBeCloseTo(0.25);
     });
 });
 
@@ -283,58 +322,100 @@ describe('final move', () => {
     });
 });
 
-describe('movement behaviours opt into the end-of-move pause (Dodge)', () => {
-    const dashIntervals = (id: string) => [
-        { id: 'dash', start: 0, end: DASH_END, abilityPhase: AbilityPhase.Active, behaviour: getAbilityTimingBehaviour(id) },
-    ] as AbilityTimingInterval[];
+describe('short tails skip the pause (Dodge)', () => {
+    it('a dash with no Cooldown after it has no pause point', () => {
+        const dash: AbilityTimingInterval[] = [
+            { id: 'dash', start: 0, end: DASH_END, abilityPhase: AbilityPhase.Active, behaviour: CastBehaviours.Dash() },
+        ];
+        expect(findFinalMovePauseElapsed(dash)).toBeNull();
+    });
 
-    function getAbilityTimingBehaviour(id: string) {
-        const dash = CastBehaviours.Dash();
-        if (id === DASH_ID) dash.withFinalMovePause();
-        return dash;
+    it('does not pause a dash preview, nor a cast with only a couple of frames after its active frames', () => {
+        for (const id of [DASH_ID, SHORT_COOLDOWN_ID]) {
+            const { engine, player } = buildEngine(id);
+            startPreview(engine, player, id, true);
+            let pauses = 0;
+            runToEnd(engine, player, id, () => pauses++);
+            expect(pauses, id).toBe(0);
+            expect(castActive(player, id)).toBe(false);
+            engine.destroy();
+        }
+    });
+});
+
+/** Steps the preview until the cast ends or pauses at its Combo window; logs each pause kind. */
+function runToDecision(engine: GameEngine, player: Unit, abilityId: string): string[] {
+    const log: string[] = [];
+    for (let i = 0; i < 200 && (castActive(player, abilityId) || i === 0); i++) {
+        engine.stepSimulationFixedTicks(1);
+        const active = player.activeAbilities.find((a) => a.abilityId === abilityId);
+        if (isAtFinalMovePause(engine)) {
+            log.push(`move@${engine.gameTick}`);
+            answerFinalMove(engine, player, abilityId, false);
+        }
+        if (active?.conditionalCancelPaused) {
+            log.push(`combo@${engine.gameTick}`);
+            break;
+        }
     }
+    return log;
+}
 
-    it('pauses where an opted-in dash ends; a plain dash has no pause point', () => {
-        expect(findFinalMovePauseElapsed(dashIntervals(DASH_ID))).toBe(DASH_END);
-        expect(findFinalMovePauseElapsed(dashIntervals(PLAIN_DASH_ID))).toBeNull();
-    });
-
-    it('pauses the preview once just before the dash ends, and applies the queued move after it', () => {
-        const { engine, player } = buildEngine(DASH_ID);
-        startPreview(engine, player, DASH_ID, true);
-        let pauses = 0;
-        runToEnd(engine, player, DASH_ID, () => {
-            pauses++;
-            expect(castElapsed(engine, player, DASH_ID)).toBeLessThan(DASH_END);
-            answerFinalMove(engine, player, DASH_ID, true);
-        });
-        expect(pauses).toBe(1);
-        expect(player.movement).not.toBeNull();
-        expect(player.movement!.path[player.movement!.path.length - 1]).toEqual(DEST);
+describe('Combo window and final-move pause share one decision frame', () => {
+    it('a cast whose Combo fires gets only the Combo pause', () => {
+        // A second card in hand to follow up with.
+        const { engine, player } = buildEngine(COMBO_ID, [ABILITY_ID]);
+        startPreview(engine, player, COMBO_ID, true);
+        const log = runToDecision(engine, player, COMBO_ID);
+        expect(log).toHaveLength(1);
+        expect(log[0]).toMatch(/^combo@/);
         engine.destroy();
     });
 
-    it('does not pause a dash that did not opt in', () => {
-        const { engine, player } = buildEngine(PLAIN_DASH_ID);
-        startPreview(engine, player, PLAIN_DASH_ID, true);
-        let pauses = 0;
-        runToEnd(engine, player, PLAIN_DASH_ID, () => pauses++);
-        expect(pauses).toBe(0);
+    it('the finisher (the chain cannot go on) gets the move pause on that frame instead', () => {
+        const { engine, player } = buildEngine(COMBO_ID, [ABILITY_ID]);
+        startPreview(engine, player, COMBO_ID, true);
+        engine.stepSimulationFixedTicks(1);
+        // Its second appearance in the chain: Combo 1 is used up, so no Combo window opens.
+        player.activeAbilities.find((a) => a.abilityId === COMBO_ID)!.comboChainIds = [COMBO_ID];
+        const log = runToDecision(engine, player, COMBO_ID);
+        expect(log).toHaveLength(1);
+        expect(log[0]).toMatch(/^move@/);
         engine.destroy();
     });
 
-    it('committed run applies the carried move when the dash completes', () => {
-        const { engine, player } = buildEngine(DASH_ID);
-        engine.state.orderMgr.applyOrder({
-            unitId: player.id,
-            abilityId: DASH_ID,
-            targets: [],
-            endTurn: true,
-            movementByLabel: { [FINAL_MOVE_LABEL]: { ...FINAL_MOVE } },
-        });
-        runToEnd(engine, player, DASH_ID);
-        expect(player.movement).not.toBeNull();
-        expect(player.movement!.path[player.movement!.path.length - 1]).toEqual(DEST);
+    it('a Combo window nothing may follow is a move pause, not a decision', () => {
+        const { engine, player } = buildEngine(FINISHER_ID, [ABILITY_ID]);
+        startPreview(engine, player, FINISHER_ID, true);
+        const log = runToDecision(engine, player, FINISHER_ID);
+        expect(log).toHaveLength(1);
+        expect(log[0]).toMatch(/^move@/);
+        engine.destroy();
+    });
+
+    it('with the option off, the finisher plays through without a pause', () => {
+        const { engine, player } = buildEngine(FINISHER_ID);
+        startPreview(engine, player, FINISHER_ID, false);
+        expect(runToDecision(engine, player, FINISHER_ID)).toEqual([]);
+        engine.destroy();
+    });
+});
+
+describe('story pause (boss death animation)', () => {
+    it('never pauses for the final move while a story pause plays, so its animation runs out', () => {
+        const { engine, player } = buildEngine(ABILITY_ID);
+        startPreview(engine, player, ABILITY_ID, true);
+        engine.stepSimulationFixedTicks(5);
+        // Casts do not tick during a story pause, but their clock runs: the pause point passes inside it.
+        engine.startStoryPause('test_death', 1);
+        let storyTicks = 0;
+        for (let i = 0; i < 120 && engine.storyPauseActive; i++) {
+            engine.stepSimulationFixedTicks(1);
+            storyTicks++;
+            expect(isAtFinalMovePause(engine), `tick ${engine.gameTick}`).toBe(false);
+            expect(engine.isPaused).toBe(false);
+        }
+        expect(storyTicks).toBeGreaterThan(50);
         engine.destroy();
     });
 });

@@ -8,6 +8,9 @@
  *    circle round the spirit, and the band between them. Each pulse hits each enemy once, even one inside
  *    several parts. A field of slow motes fills the area; each pulse lands with a burst.
  *
+ * The player walks at medium speed through the windup and the storm, freely in the cooldown. The "Pause for
+ * final move" pause sits just after the first pulse (`finalMovePauseAt`), so the move happens mid-storm.
+ *
  * Needs a free spirit (`abilitySource.requireFree`). If none is free when the reposition starts (a busy one
  * is left alone), the storm is just the circle round the player. A free spirit that is biting has the bite
  * preempted before it is moved.
@@ -18,7 +21,8 @@ import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { defineAbility } from '../../../abilities/defineAbility';
 import type { AbilityRecoveryRule, AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
-import { LinkedAreaPulseBehaviour } from '../../../abilities/CastBehaviours/LinkedAreaPulseBehaviour';
+import { LinkedAreaPulseBehaviour, linkedAreaPulseShare } from '../../../abilities/CastBehaviours/LinkedAreaPulseBehaviour';
+import { FIXED_DT } from '../../../game/gameConstants';
 import { PetRelocateBehaviour, PetSpinBehaviour } from '../../../abilities/CastBehaviours/PetBehaviours';
 import { resolveCasterPetAnchor } from '../../../abilities/targeting';
 import { SPELL_CIRCLE_STYLE_COMMAND } from '../../../game/spellCircles/spellCircles';
@@ -53,6 +57,13 @@ export const SPIRIT_STORM_REPOSITION_LABEL = 'Storm point';
 
 const RELOCATE_END = SPIRIT_STORM_WINDUP + RELOCATE_SECONDS;
 const STORM_END = RELOCATE_END + SPIRIT_STORM_SECONDS;
+/** Seconds into the storm window when the first pulse lands. */
+const FIRST_PULSE_AT = linkedAreaPulseShare(0, SPIRIT_STORM_PULSES) * SPIRIT_STORM_SECONDS;
+/**
+ * "Pause for final move" point: one frame after the first pulse, so the player can walk during the storm
+ * (and drag its band along) instead of only after it.
+ */
+export const SPIRIT_STORM_FINAL_MOVE_AT = RELOCATE_END + FIRST_PULSE_AT + FIXED_DT;
 
 const RECOVERIES: AbilityRecoveryRule[] = [
     { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 },
@@ -108,6 +119,7 @@ const ABILITY_TIMINGS: AbilityTimingInterval[] = [
         end: STORM_END,
         abilityPhase: AbilityPhase.Active,
         doNotRefund: true,
+        finalMovePauseAt: FIRST_PULSE_AT + FIXED_DT,
         castBehaviours: [
             { timingStart: 'start', timingEnd: 'end', behaviour: spiritStormPulse },
             { timingStart: 'start', timingEnd: 'end', behaviour: new PetSpinBehaviour() },
@@ -136,7 +148,9 @@ export const SpiritStormAbility: AbilityStatic = defineAbility({
     maxUses: 2,
     recoveries: RECOVERIES,
     prefireTime: SPIRIT_STORM_WINDUP,
-    windupMovement: 'swift',
+    // Medium speed through the windup and the storm; free again for the cooldown.
+    windupMovement: 'medium',
+    windupMovementUntil: STORM_END,
     targets: [],
     abilityTimings: ABILITY_TIMINGS,
     abilitySource: { type: 'pet', selector: 'nearest', requireFree: true },

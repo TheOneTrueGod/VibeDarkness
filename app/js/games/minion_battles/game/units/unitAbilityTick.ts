@@ -21,7 +21,6 @@ import {
     AbilityPhase,
     getEffectiveCastBehaviours,
     isInTrackingWindow,
-    firstFiringConditionalCancel,
     type AbilityTimingInterval,
 } from '../../abilities/abilityTimings';
 import { advanceWindupLunge, type WindupLungePayload } from '../../abilities/WindupLunge';
@@ -45,7 +44,7 @@ import {
 import { getSelectTargetDefsFromTimings } from '../../abilities/targeting';
 import { findSelectGateSplit, selectGateDeferredIds } from '../interaction/selectTargetLookahead';
 import { fizzleUnitActiveAbility } from './unitAbilityLifecycle';
-import { hasConditionalCancelFollowUp } from './unitAbilityQueries';
+import { resolveFiringConditionalCancel } from './unitAbilityQueries';
 import { requestReactionFrame } from '../reactions/reactionFrame';
 import { resolveCastBehaviourTarget } from '../../abilities/resolveCastBehaviourTarget';
 import { resolveActiveAbilityMode } from '../../abilities/resolveAbilityMode';
@@ -637,11 +636,7 @@ export function tickUnitActiveAbilities(
                 const cc = interval.conditionalCancel;
                 if (!cc) continue;
                 // The first def in the `orElse` chain that holds and has an eligible follow-up pauses the cast.
-                const { def: fired, conditionMet } = firstFiringConditionalCancel(
-                    cc,
-                    { caster: unit, engine, targets: active.targets, abilityId: active.abilityId },
-                    (def) => hasConditionalCancelFollowUp(unit, active, def.abilityTagFilter, engine),
-                );
+                const { def: fired, conditionMet } = resolveFiringConditionalCancel(cc, unit, active, engine);
                 if (fired) {
                     active.conditionalCancelPaused = true;
                     active.conditionalCancelTagFilter = fired.abilityTagFilter ? [...fired.abilityTagFilter] : undefined;

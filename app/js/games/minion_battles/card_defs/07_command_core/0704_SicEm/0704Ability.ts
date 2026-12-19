@@ -3,6 +3,8 @@
  * The player clicks a target point; the nearest living pet leaps at it using Pounce (0702).
  * Targeting preview draws from the pet's position using the same terrain-aware dash math as
  * Pounce's DashBehaviour. If there are no living pets, the cast fizzles (no order queued).
+ * The pick is not clamped to the player's range (`clampPixelToRange: false`): the pounce caps its own
+ * distance from the spirit, so the clicked point is the direction the preview showed.
  */
 
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
@@ -44,7 +46,16 @@ const ABILITY_TIMINGS: AbilityTimingInterval[] = [
         end: CAST_DURATION,
         abilityPhase: AbilityPhase.Active,
         doNotRefund: true,
-        targetDef: { kind: 'select', label: 'Pounce target', hitbox: nullHitbox, filter: 'any', allowMiss: true },
+        // The pounce starts at the spirit, not the player: keep the clicked point (the preview draws from the
+        // spirit and the dash caps its own distance). Clamping to the player's range moved far picks.
+        targetDef: {
+            kind: 'select',
+            label: 'Pounce target',
+            hitbox: nullHitbox,
+            filter: 'any',
+            allowMiss: true,
+            clampPixelToRange: false,
+        },
         castBehaviours: [
             {
                 timingStart: 'start',

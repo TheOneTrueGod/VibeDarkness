@@ -50,8 +50,7 @@ export const DodgeAbility: AbilityStatic = {
             behaviour: CastBehaviours.Dash()
                 .withMaxDistance(DODGE_MAX_DISTANCE)
                 .withCollisionStep(DODGE_COLLISION_STEP)
-                .withAfterimages(true)
-                .withFinalMovePause(),
+                .withAfterimages(true),
         },
     ],
     targets: [],

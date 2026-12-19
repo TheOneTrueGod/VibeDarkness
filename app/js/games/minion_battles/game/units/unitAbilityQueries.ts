@@ -17,6 +17,8 @@ import {
     normalizeAbilityTimingsToIntervals,
     resolveAbilityTimingEntries,
     getDoNotRefundCutoffElapsed,
+    firstFiringConditionalCancel,
+    type ConditionalCancelDef,
 } from '../../abilities/abilityTimings';
 
 /**
@@ -207,4 +209,24 @@ export function hasConditionalCancelFollowUp(
         return true;
     }
     return false;
+}
+
+/**
+ * The one rule for whether a conditional cancel (Combo / Entombed) pauses `active` as the window carrying
+ * `cc` closes: the first def in the `orElse` chain whose condition holds and that has an eligible follow-up
+ * (`hasConditionalCancelFollowUp`). `conditionMet` reports whether any condition held, even with nothing to
+ * follow (then the cast just continues, as on Pass). The ability tick takes the pause from it, and the ITS
+ * final-move lookahead (`finalMovePause.ts`) reads the same answer, so the two never both pause one frame.
+ */
+export function resolveFiringConditionalCancel(
+    cc: ConditionalCancelDef,
+    unit: Unit,
+    active: ActiveAbility,
+    engine: EngineContext,
+): { def: ConditionalCancelDef | null; conditionMet: boolean } {
+    return firstFiringConditionalCancel(
+        cc,
+        { caster: unit, engine, targets: active.targets, abilityId: active.abilityId },
+        (def) => hasConditionalCancelFollowUp(unit, active, def.abilityTagFilter, engine),
+    );
 }

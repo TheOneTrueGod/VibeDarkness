@@ -244,6 +244,13 @@ export interface AbilityTimingInterval {
      */
     conditionalCancel?: ConditionalCancelDef;
     /**
+     * Moves the "Pause for final move" pause into this window: cast seconds after the window's `start`. For a
+     * cast the player should be able to walk through (Spirit Storm pauses just after its first pulse, so the
+     * walk happens during the storm). Without it the pause sits at the cast's decision point (see
+     * `findFinalMovePauseElapsed`). At most one interval per ability sets it.
+     */
+    finalMovePauseAt?: number;
+    /**
      * Reaction frame: when this window opens (`at: 'start'`) or closes (`at: 'end'`), every player unit that
      * knows Reactions, has at least 1 Reflex and is inside `area` is paused to answer (see
      * `game/reactions/reactionFrame.ts`). Valid only on abilities with `reactable: true`

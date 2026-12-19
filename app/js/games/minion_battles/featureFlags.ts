@@ -7,9 +7,9 @@
  * for every target up front (`AbilityTargetingTool`) and submits one full order. It only changes how
  * this player builds orders; the engine and other players see ordinary orders either way.
  *
- * **Pause for final move** (Options card; needs playahead): the playahead pauses once more after the
- * cast's active frames (the Combo window frame when there is one) so the player can queue a move.
- * See `game/interaction/finalMovePause.ts`.
+ * **Pause for final move** (Options card; needs playahead): the playahead pauses once more at the cast's
+ * decision point (the end of its active frames, or its Combo window, where it is the move pause only when
+ * no combo follows) so the player can queue a move. See `game/interaction/finalMovePause.ts`.
  *
  * **Turn prompt** (Options card; on by default): while it is this player's turn, the plaque glows, and if they
  * stay idle the cards ripple and then the screen edges glow. See `ui/components/turnPrompt/turnPromptStyles.tsx`.

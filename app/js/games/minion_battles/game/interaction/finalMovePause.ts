@@ -1,13 +1,21 @@
 /**
- * Final-move pause: one extra ITS playahead pause after a cast's active frames, where the player can
- * queue a move (right-click) before the preview plays on. "Pause for final move" setting.
+ * Final-move pause: one extra ITS playahead pause where the player can queue a move (right-click) before the
+ * preview plays on. "Pause for final move" setting.
+ *
+ * It shares its frame with the cast's **decision point**, the frame a Combo / Entombed decision (a
+ * conditional cancel on the window that hands over to the final Cooldown) would pause on. Which pause the
+ * player gets there depends on whether that decision actually fires (`resolveFiringConditionalCancel`: its
+ * condition holds and an ability may follow):
+ * - it fires: the Combo pause (no move pause: the chain goes on, and its finisher gets the move pause);
+ * - it does not (a finisher, or no Combo at all): the move pause, when the option is on.
  *
  * Engine pieces, all generic (no per-ability code):
  * - {@link findFinalMovePauseElapsed}: the cast elapsed time of the pause point, read from the timing
- *   structure only. The Combo window frame when the ability has one, else the start of Cooldown.
+ *   structure only. Null when too little cast is left after it to walk ({@link FINAL_MOVE_MIN_REMAINING_SECONDS}).
  * - {@link findImpendingFinalMoveNeed}: pre-tick lookahead (next to the select lookahead). Pauses the
  *   ITS preview cast, only when `sequentialTargetingPreviewCast.pauseForFinalMove` is set and the pause
- *   was not resolved yet. Never pauses a real (committed) timeline.
+ *   was not resolved yet. Never pauses a real (committed) timeline, nor during a story pause (a boss death
+ *   animation plays out first).
  * - {@link applyFinalMoveOnCrossing}: unit ability tick. The queued move is stored like any ITS movement
  *   re-input, as `movementByLabel[FINAL_MOVE_LABEL]` (serialized, carried by the committed order), and is
  *   applied on the tick the cast crosses the pause point, in preview and committed runs alike.
@@ -16,8 +24,6 @@
 import {
     AbilityPhase,
     computeTickElapsed,
-    firstFiringConditionalCancel,
-    getEffectiveCastBehaviours,
     normalizeAbilityTimingsToIntervals,
     resolveAbilityTimingEntries,
     type AbilityTimingInterval,
@@ -27,32 +33,51 @@ import { getAbility } from '../../abilities/AbilityRegistry';
 import type { EngineContext } from '../EngineContext';
 import type { ActiveAbility } from '../types';
 import type { Unit } from '../units/Unit';
+import { resolveFiringConditionalCancel } from '../units/unitAbilityQueries';
 import { projectNextLocalTime } from '../time/actorClock';
 import { isPreviewCastInstance, type SequentialTargetingPreviewCast } from './isITSPreviewComplete';
 import { applyMovementByLabelEntry, FINAL_MOVE_LABEL } from '../units/applyMovementByLabel';
 
 export { FINAL_MOVE_LABEL };
 
-/** Combo window linger interval id suffix (see `withComboCancelAtPhaseStart`). */
-const COMBO_LINGER_SUFFIX = '_combo_cancel_linger';
+/**
+ * Least cast time left after the pause point for the pause to be worth taking (seconds, about six frames).
+ * With less, the walk would barely start before the cast ends and the player can act again anyway (a dash
+ * whose last active frame is the end of the cast).
+ */
+export const FINAL_MOVE_MIN_REMAINING_SECONDS = 0.1;
 
 /**
- * Cast elapsed time of the final-move pause point, or null when the ability has no Cooldown phase.
- * - With a Combo window: the window's frame (its linger interval's start), the same frame the Combo
- *   decision pause uses.
- * - Otherwise: the start of the first Cooldown interval (the end of the active frames).
- * - Otherwise: the end of a window whose behaviour sets `pausesForFinalMoveAtEnd` (dashes, see
- *   `DashBehaviour.withFinalMovePause`).
+ * The cast's decision point: where the conditional cancel on the window that hands over to a Cooldown is
+ * decided (the end of that window, e.g. a Combo window's linger), else the start of the first Cooldown (the
+ * end of the active frames). Null without a Cooldown phase.
+ */
+export function findCastDecisionPointElapsed(intervals: readonly AbilityTimingInterval[]): number | null {
+    let decision: number | null = null;
+    for (const t of intervals) {
+        if (!t.conditionalCancel || t.end <= 0) continue;
+        if (intervals.some((c) => c.abilityPhase === AbilityPhase.Cooldown && c.start === t.end)) {
+            decision = decision === null ? t.end : Math.max(decision, t.end);
+        }
+    }
+    if (decision !== null) return decision;
+    const cooldown = intervals.find((t) => t.abilityPhase === AbilityPhase.Cooldown);
+    return cooldown && cooldown.start > 0 ? cooldown.start : null;
+}
+
+/**
+ * Cast elapsed time of the final-move pause point, or null when the cast has none:
+ * - an interval's `finalMovePauseAt` (seconds into that window) when one sets it;
+ * - otherwise the cast's decision point ({@link findCastDecisionPointElapsed});
+ * - null when less than {@link FINAL_MOVE_MIN_REMAINING_SECONDS} of the cast is left after the point.
  */
 export function findFinalMovePauseElapsed(intervals: readonly AbilityTimingInterval[]): number | null {
-    const linger = intervals.find((t) => t.id.endsWith(COMBO_LINGER_SUFFIX));
-    if (linger && linger.start > 0) return linger.start;
-    const cooldown = intervals.find((t) => t.abilityPhase === AbilityPhase.Cooldown);
-    if (cooldown && cooldown.start > 0) return cooldown.start;
-    // Movement behaviours with no Cooldown after them (Dodge) opt in: the pause is where their window ends.
-    const optedIn = intervals.find((t) =>
-        t.end > 0 && getEffectiveCastBehaviours(t)?.some((e) => e.behaviour.pausesForFinalMoveAtEnd));
-    return optedIn ? optedIn.end : null;
+    const explicit = intervals.find((t) => t.finalMovePauseAt !== undefined);
+    const p = explicit ? explicit.start + explicit.finalMovePauseAt! : findCastDecisionPointElapsed(intervals);
+    if (p === null || p <= 0) return null;
+    let castEnd = 0;
+    for (const t of intervals) castEnd = Math.max(castEnd, t.end);
+    return castEnd - p >= FINAL_MOVE_MIN_REMAINING_SECONDS - 1e-9 ? p : null;
 }
 
 /** True when the cast window `(prev, next]` crosses the pause point `p`. */
@@ -61,10 +86,10 @@ function crosses(p: number, prev: number, next: number): boolean {
 }
 
 /**
- * True when a conditional cancel (Combo / Entombed) that triggers at `p` would fire now. Its decision pause
- * already lets the player act there, so the final-move pause is skipped.
+ * True when a conditional cancel decided at `p` will pause the cast (same rule as the ability tick). Its
+ * decision pause is the plane there, so the final-move pause is skipped.
  */
-function conditionalCancelFiresAt(
+function decisionPauseFiresAt(
     p: number,
     intervals: readonly AbilityTimingInterval[],
     unit: Unit,
@@ -73,10 +98,7 @@ function conditionalCancelFiresAt(
 ): boolean {
     for (const interval of intervals) {
         if (interval.end !== p || !interval.conditionalCancel) continue;
-        const context = { caster: unit, engine, targets: active.targets, abilityId: active.abilityId };
-        if (firstFiringConditionalCancel(interval.conditionalCancel, context).conditionMet) {
-            return true;
-        }
+        if (resolveFiringConditionalCancel(interval.conditionalCancel, unit, active, engine).def) return true;
     }
     return false;
 }
@@ -94,11 +116,13 @@ interface FinalMoveLookaheadEngine extends EngineContext {
 }
 
 /**
- * Pre-tick lookahead: the ITS preview cast is about to cross its final-move pause point this tick, and the
- * preview asked for that pause (`pauseForFinalMove`) and has not resolved it yet.
+ * Pre-tick lookahead: the ITS preview cast is about to cross its final-move pause point this tick, the
+ * preview asked for that pause (`pauseForFinalMove`) and has not resolved it yet, and no Combo / Entombed
+ * decision pauses the cast on that frame. Never during a story pause: casts do not tick then, and pausing
+ * would freeze its animation (a boss death).
  */
 export function findImpendingFinalMoveNeed(engine: FinalMoveLookaheadEngine, dt: number): ImpendingFinalMoveNeed | null {
-    if (!engine.isSequentialTargetingPreview) return null;
+    if (!engine.isSequentialTargetingPreview || engine.storyPauseActive) return null;
     const previewCast = engine.sequentialTargetingPreviewCast;
     if (!previewCast?.pauseForFinalMove || previewCast.finalMoveResolved || previewCast.endedEarly) return null;
     const unit = engine.getUnit(previewCast.unitId);
@@ -115,7 +139,7 @@ export function findImpendingFinalMoveNeed(engine: FinalMoveLookaheadEngine, dt:
     const { next: localAfterTick, step } = projectNextLocalTime(unit, engine, dt);
     const { prevElapsed, nextElapsed } = computeTickElapsed(localAfterTick, step, active.startTime, active.processedElapsed);
     if (!crosses(p, prevElapsed, nextElapsed)) return null;
-    if (conditionalCancelFiresAt(p, intervals, unit, active, engine)) return null;
+    if (decisionPauseFiresAt(p, intervals, unit, active, engine)) return null;
     return { label: FINAL_MOVE_LABEL, unitId: unit.id, abilityId: active.abilityId };
 }
 
@@ -139,9 +163,6 @@ export function applyFinalMoveOnCrossing(
     if (!mov) return;
     const p = findFinalMovePauseElapsed(intervals);
     if (p == null || !crosses(p, prevElapsed, currentElapsed)) return;
-    // The pause point is the end of the whole cast (no Cooldown): the completion hook applies the move,
-    // after the movement behaviour finished its last tick.
-    if (p >= Math.max(...intervals.map((t) => t.end))) return;
     applyMovementByLabelEntry(unit, mov, engine, { repathFromCurrent: true });
     if (!ability.clearMovementOnComplete) delete active.movementByLabel![FINAL_MOVE_LABEL];
 }

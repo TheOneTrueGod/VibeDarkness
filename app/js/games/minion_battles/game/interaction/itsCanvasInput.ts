@@ -8,7 +8,14 @@ import {
 } from '../../abilities/targeting';
 import type { InteractiveTargetDef, SelectTargetDef } from '../../abilities/timingTargetDef';
 import { isConfirmRadiusTargetDef, isSelectTargetDef } from '../../abilities/timingTargetDef';
-import { buildPlayerMovePathThroughWaypoints, buildPlayerPixelMove } from '../../terrain/playerMovePath';
+import {
+    PLAYER_MOVE_WAYPOINT_MAX,
+    buildPlayerMovePathThroughWaypoints,
+    buildPlayerPixelMove,
+    type GridCell,
+} from '../../terrain/playerMovePath';
+import type { TerrainManager } from '../../terrain/TerrainManager';
+import type { MovementReInput } from './itsOrderBuilders';
 import type { Unit } from '../units/Unit';
 import type { ResolvedTarget } from '../types';
 import type { GameEngine } from '../GameEngine';
@@ -161,12 +168,48 @@ export function handleItsCanvasClick(
     return true;
 }
 
+/** A right-click move at an ITS pause, and the waypoints it ran through (kept for a later shift-click). */
+export interface ItsRightClickMove {
+    payload: MovementReInput;
+    waypoints: GridCell[];
+}
+
+/**
+ * The move a right-click at an ITS pause queues, with the same rules as `DefaultTool` on a normal turn:
+ * a plain click walks to the exact pixel, ctrl snaps to the clicked tile's centre, and shift appends a
+ * waypoint to the move already queued at this pause (`priorWaypoints`, up to `PLAYER_MOVE_WAYPOINT_MAX`).
+ * Null when the click queues nothing (no path, or the waypoint cap is reached).
+ */
+export function resolveItsRightClickMove(
+    terrain: TerrainManager,
+    caster: { x: number; y: number },
+    click: { x: number; y: number },
+    keys: { shiftKey: boolean; ctrlKey: boolean },
+    priorWaypoints: readonly GridCell[],
+): ItsRightClickMove | null {
+    const grid = terrain.grid;
+    const unitGrid = grid.worldToGrid(caster.x, caster.y);
+    const destGrid = grid.worldToGrid(click.x, click.y);
+    if (keys.ctrlKey || keys.shiftKey) {
+        const waypoints = keys.shiftKey ? [...priorWaypoints, { ...destGrid }] : [{ ...destGrid }];
+        if (waypoints.length > PLAYER_MOVE_WAYPOINT_MAX) return null;
+        const path = buildPlayerMovePathThroughWaypoints(terrain, unitGrid.col, unitGrid.row, waypoints);
+        return path !== null && path.length > 0 ? { payload: { movePath: path }, waypoints } : null;
+    }
+    const move = buildPlayerPixelMove(terrain, caster.x, caster.y, click);
+    if (move === null || move.path.length === 0) return null;
+    return {
+        payload: { movePath: move.path, ...(move.targetPixel ? { moveTargetPixel: move.targetPixel } : {}) },
+        waypoints: [{ ...destGrid }],
+    };
+}
+
 /** Returns true iff ITS is active (swallows the right-click even when prerequisites are missing). */
 export function handleItsCanvasRightClick(
     session: BattleSession,
     screenX: number,
     screenY: number,
-    _shiftKey: boolean,
+    shiftKey: boolean,
     ctrlKey: boolean,
 ): boolean {
     const its = session.interactiveTargeting;
@@ -183,28 +226,17 @@ export function handleItsCanvasRightClick(
         const label = waitingSignal.label;
         const caster = engine.getUnit(waitingSignal.unitId);
         if (caster) {
-            const grid = engine.terrainManager.grid;
             const worldPos = camera.screenToWorld(screenX, screenY);
-            const clampedX = Math.max(0, Math.min(worldPos.x, engine.getWorldWidth()));
-            const clampedY = Math.max(0, Math.min(worldPos.y, engine.getWorldHeight()));
-            // Same rules as DefaultTool: plain click moves to the exact pixel (own cell included);
-            // ctrl snaps to the clicked tile's centre.
-            if (ctrlKey) {
-                const unitGrid = grid.worldToGrid(caster.x, caster.y);
-                const destGrid = grid.worldToGrid(clampedX, clampedY);
-                const fullPath = buildPlayerMovePathThroughWaypoints(engine.terrainManager, unitGrid.col, unitGrid.row, [destGrid]);
-                if (fullPath !== null) {
-                    its.resolveMovement(label, { movePath: fullPath }, session);
-                }
-            } else {
-                const move = buildPlayerPixelMove(engine.terrainManager, caster.x, caster.y, { x: clampedX, y: clampedY });
-                if (move !== null && move.path.length > 0) {
-                    its.resolveMovement(
-                        label,
-                        { movePath: move.path, ...(move.targetPixel ? { moveTargetPixel: move.targetPixel } : {}) },
-                        session,
-                    );
-                }
+            const click = {
+                x: Math.max(0, Math.min(worldPos.x, engine.getWorldWidth())),
+                y: Math.max(0, Math.min(worldPos.y, engine.getWorldHeight())),
+            };
+            // Shift extends the move already queued at this pause (none queued: starts a new one).
+            const prior = its.collectedMovementByLabel[label] ? (its.movementWaypointsByLabel[label] ?? []) : [];
+            const move = resolveItsRightClickMove(engine.terrainManager, caster, click, { shiftKey, ctrlKey }, prior);
+            if (move) {
+                its.movementWaypointsByLabel[label] = move.waypoints;
+                its.resolveMovement(label, move.payload, session);
             }
         }
     }

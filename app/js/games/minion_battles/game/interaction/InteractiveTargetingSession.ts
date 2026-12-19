@@ -70,6 +70,11 @@ export class InteractiveTargetingSession {
     /** Movement re-inputs collected via resolveMovement(), keyed by SelectTargetDef label. */
     collectedMovementByLabel: Record<string, MovementReInput> = {};
     /**
+     * Waypoints behind each label's right-click move (`resolveItsRightClickMove`), so a shift-click appends to
+     * it. UI-only; read only while that label still has an entry in `collectedMovementByLabel`.
+     */
+    movementWaypointsByLabel: Record<string, { col: number; row: number }[]> = {};
+    /**
      * True once this run answered its final-move pause (`finalMovePause.ts`): Move was pressed. Survives Replay
      * (the replayed run does not ask again); cleared at begin / Undo / `_clearActive`. A move queued there lives in
      * `collectedMovementByLabel[FINAL_MOVE_LABEL]`.

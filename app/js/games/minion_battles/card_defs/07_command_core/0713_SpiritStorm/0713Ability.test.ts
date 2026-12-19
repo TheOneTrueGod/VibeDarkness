@@ -17,7 +17,17 @@ import { CAST_PRIORITY } from '../../../game/units/castPriority';
 import { isUnitHeldByCast } from '../../../game/units/castHold';
 import { FLING_THORN_ABILITY_ID } from '../0705_FlingThorn/0705Ability';
 import { getAbility } from '../../../abilities/AbilityRegistry';
-import { SPIRIT_STORM_ABILITY_ID, SPIRIT_STORM_PULSES } from './0713Ability';
+import {
+    SPIRIT_STORM_ABILITY_ID,
+    SPIRIT_STORM_FINAL_MOVE_AT,
+    SPIRIT_STORM_PULSES,
+    SPIRIT_STORM_SECONDS,
+    SPIRIT_STORM_WINDUP,
+    SpiritStormAbility,
+} from './0713Ability';
+import { normalizeAbilityTimingsToIntervals, resolveAbilityTimingEntries } from '../../../abilities/abilityTimings';
+import { getWindupMovementMultiplier, WINDUP_MOVEMENT_MULTIPLIERS } from '../../../abilities/windupMovement';
+import { findFinalMovePauseElapsed } from '../../../game/interaction/finalMovePause';
 
 function makeUnit(id: string, x: number, y: number, teamId: 'player' | 'enemy', characterId = 'target_dummy'): Unit {
     return new Unit({ id, x, y, hp: 100, maxHp: 100, speed: 100, teamId, ownerId: teamId === 'player' ? 'p1' : 'ai', characterId, name: id });
@@ -182,5 +192,30 @@ describe('Spirit Storm needs a free spirit', () => {
         expect(ended).toEqual([{ abilityId: '0701', reason: 'preempted' }]);
         expect(spirit.x).toBeCloseTo(160);
         expect(spirit.y).toBeCloseTo(40);
+    });
+});
+
+describe('Spirit Storm movement', () => {
+    const intervals = normalizeAbilityTimingsToIntervals(resolveAbilityTimingEntries(SpiritStormAbility));
+    const storm = intervals.find((t) => t.id === 'storm')!;
+    const castEnd = Math.max(...intervals.map((t) => t.end));
+
+    it('pauses for the final move just after the first pulse, so the walk happens mid-storm', () => {
+        const firstPulse = storm.start + linkedAreaPulseShare(0, SPIRIT_STORM_PULSES) * SPIRIT_STORM_SECONDS;
+        const p = findFinalMovePauseElapsed(intervals)!;
+        expect(p).toBe(SPIRIT_STORM_FINAL_MOVE_AT);
+        expect(p).toBeGreaterThan(firstPulse);
+        expect(p - firstPulse).toBeLessThanOrEqual(1 / 60 + 1e-9);
+        expect(p).toBeLessThan(storm.end);
+    });
+
+    it('walks at medium speed through the windup and the storm, freely in the cooldown', () => {
+        const medium = WINDUP_MOVEMENT_MULTIPLIERS.medium;
+        for (const t of [0, SPIRIT_STORM_WINDUP / 2, SPIRIT_STORM_WINDUP + 0.05, storm.start + 0.5, storm.end - 0.01]) {
+            expect(getWindupMovementMultiplier(SpiritStormAbility, t), `t=${t}`).toBe(medium);
+        }
+        for (const t of [storm.end, castEnd - 0.01]) {
+            expect(getWindupMovementMultiplier(SpiritStormAbility, t), `t=${t}`).toBe(1);
+        }
     });
 });
