@@ -1,7 +1,9 @@
 /**
  * Bramble Patch (pet strike) — commanded by the player's Bramble Patch card (0707).
- * Owns the slam windup (pet rooted) then Thorn Stomp–style payoff. Restored only by
- * commandCharge from the owner card.
+ * Opens with a short dash (`DashBehaviour`, terrain-aware, up to `BRAMBLE_PATCH_DASH_DISTANCE`) toward the
+ * command's "Patch point" pick, then the slam windup (pet rooted), then the Thorn Stomp–style payoff where the
+ * dash landed. Without a pick (an older order, a test cast) the dash stays put. Restored only by
+ * commandCharge from the owner card. Brambles last `BRAMBLE_PATCH_DURATION_ROUNDS` rounds.
  *
  * Tile-based: the slam snaps to the pet's tile and covers a square round it (3x3, 5x5 with Overgrowth's
  * `tileAreaRadiusFlat`). Each bramble survives `BRAMBLE_PATCH_THORN_USES` triggers. Damage, thorns and every preview (pet windup, owner telegraph, confirm step)
@@ -31,6 +33,10 @@ import { ROUND_DURATION } from '../../../game/gameConstants';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { getCastElapsedAt } from '../../../game/time/actorClock';
+import { DashBehaviour } from '../../../abilities/CastBehaviours/DashBehaviour';
+import { resolveTerrainAwareMovementDisplacement } from '../../../abilities/previewHelpers';
+import { themedSlashTrail } from '../../../game/effects/slashTrail';
+import { nullHitbox } from '../../../hitboxes';
 
 export const BRAMBLE_PATCH_STRIKE_ID = `${formatGroupId(AbilityGroupId.Command)}06`;
 
@@ -95,6 +101,31 @@ export function drawBramblePatchTelegraph(
         fillAlpha: BRAMBLE_PATCH_WINDUP_STYLE.fillAlpha * t,
     });
 }
+/** Label of the dash's pixel pick (the owner card's anchored select passes it on to the spirit). */
+export const BRAMBLE_PATCH_DASH_LABEL = 'Patch point';
+/** How far the spirit may dash before it slams (px): two tiles. */
+export const BRAMBLE_PATCH_DASH_DISTANCE = 2 * CELL_SIZE;
+/** Length of the opening dash (s). */
+export const BRAMBLE_PATCH_DASH_SECONDS = 0.15;
+/** Passability probe step along the dash (matches DashBehaviour's default). */
+export const BRAMBLE_PATCH_DASH_COLLISION_STEP = 4;
+
+/**
+ * Where a dash from `from` toward `aim` stops: the same terrain-aware displacement `DashBehaviour` uses, capped at
+ * {@link BRAMBLE_PATCH_DASH_DISTANCE}. Previews snap it to a tile with `bramblePatchCentre` / the telegraph.
+ */
+export function bramblePatchDashEnd(
+    from: { x: number; y: number },
+    aim: { x: number; y: number } | null | undefined,
+    gameState?: unknown,
+): { x: number; y: number } {
+    if (!aim) return { x: from.x, y: from.y };
+    const { dx, dy } = resolveTerrainAwareMovementDisplacement(
+        from.x, from.y, aim.x, aim.y, BRAMBLE_PATCH_DASH_DISTANCE, gameState, BRAMBLE_PATCH_DASH_COLLISION_STEP,
+    );
+    return { x: from.x + dx, y: from.y + dy };
+}
+
 export const BRAMBLE_PATCH_DAMAGE = 7;
 export const BRAMBLE_PATCH_KNOCKBACK_TIER = 2;
 /** Pet windup length — command card telegraph is timed to match. */
@@ -108,10 +139,15 @@ export const BRAMBLE_PATCH_THORN_EFFECT_TYPE = 'bramble_slow';
 const SLOW_MULT = 0.52;
 /** Shadow creatures a bramble can prick before it is torn away (`thornUses`; 1 for other thorns). */
 export const BRAMBLE_PATCH_THORN_USES = 5;
+/** Rounds the brambles last (each expires just before the round boundary, with a little jitter). */
+export const BRAMBLE_PATCH_DURATION_ROUNDS = 4;
 const THORN_CLEAR_BEFORE_NEXT_SEC = 0.15;
 const DURATION_JITTER_IN_SECONDS = 1;
 
-const WINDUP = BRAMBLE_PATCH_WINDUP;
+const DASH_END = BRAMBLE_PATCH_DASH_SECONDS;
+/** Pet-cast second the slam lands: after the dash and the windup. */
+export const BRAMBLE_PATCH_STRIKE_AT = DASH_END + BRAMBLE_PATCH_WINDUP;
+const WINDUP = BRAMBLE_PATCH_STRIKE_AT;
 const STRIKE_END = WINDUP + 1 / 60;
 const COOLDOWN_END = STRIKE_END + 0.1;
 
@@ -166,7 +202,7 @@ export function applyBramblePatchStrike(engine: EngineLike, caster: Unit): void 
         },
     });
 
-    const baseExpiresAt = engine.gameTime + ROUND_DURATION - THORN_CLEAR_BEFORE_NEXT_SEC;
+    const baseExpiresAt = engine.gameTime + BRAMBLE_PATCH_DURATION_ROUNDS * ROUND_DURATION - THORN_CLEAR_BEFORE_NEXT_SEC;
     placeJitteredGroundThorns({
         engine,
         caster,
@@ -191,10 +227,38 @@ export function applyBramblePatchStrike(engine: EngineLike, caster: Unit): void 
     }));
 }
 
+/** Interval id of the opening dash; its DashBehaviour payload is `castBehaviourPayloads['dash_0']`. */
+const DASH_INTERVAL_ID = 'dash';
+
+const bramblePatchDash = new DashBehaviour()
+    .withMaxDistance(BRAMBLE_PATCH_DASH_DISTANCE)
+    .withCollisionStep(BRAMBLE_PATCH_DASH_COLLISION_STEP)
+    .withSlashTrail(themedSlashTrail('command'));
+
+/** Where this cast's slam lands: the planned end of its dash once it has started, else where the spirit stands. */
+function bramblePatchSlamPoint(caster: Unit, activeAbility: ActiveAbility): { x: number; y: number } {
+    const dash = activeAbility.castBehaviourPayloads?.[`${DASH_INTERVAL_ID}_0`] as { endX?: number; endY?: number } | null | undefined;
+    return dash && typeof dash.endX === 'number' && typeof dash.endY === 'number' ? { x: dash.endX, y: dash.endY } : caster;
+}
+
 const ABILITY_TIMINGS: AbilityTimingInterval[] = [
     {
-        id: 'windup',
+        id: DASH_INTERVAL_ID,
         start: 0,
+        end: DASH_END,
+        abilityPhase: AbilityPhase.Active,
+        targetDef: {
+            kind: 'select',
+            label: BRAMBLE_PATCH_DASH_LABEL,
+            hitbox: nullHitbox,
+            filter: 'any',
+            allowMiss: true,
+        },
+        castBehaviours: [{ timingStart: 'start', timingEnd: 'end', behaviour: bramblePatchDash }],
+    },
+    {
+        id: 'windup',
+        start: DASH_END,
         end: WINDUP,
         abilityPhase: AbilityPhase.Windup,
         // The spirit gathers itself: the Command spell circle (motes rising off a pine ring) until the slam.
@@ -230,16 +294,20 @@ export const BramblePatchStrikeAbility_0706: AbilityStatic = defineAbility({
     recoveries: RECOVERIES,
     durationJitterInSeconds: DURATION_JITTER_IN_SECONDS,
     prefireTime: WINDUP,
-    // Full root for the windup so the pet cannot walk out of the slam telegraph.
+    // Full root through the dash and the windup so the pet cannot walk out of the slam telegraph (the dash
+    // moves it directly, not by walking).
     windupMovement: 'stopped',
     // No aiSettings — only commanded via 0707.
     targets: [],
     abilityTimings: ABILITY_TIMINGS,
-    getRange: (caster: Unit) => ({ minRange: 0, maxRange: bramblePatchRadius(bramblePatchHalfWidth(caster)) }),
+    getRange: (caster: Unit) => ({
+        minRange: 0,
+        maxRange: BRAMBLE_PATCH_DASH_DISTANCE + bramblePatchRadius(bramblePatchHalfWidth(caster)),
+    }),
 
     getTooltipText(): string[] {
         return [
-            `Deal {${BRAMBLE_PATCH_DAMAGE}} damage, leave {Brambles}, and {Knockback ${BRAMBLE_PATCH_KNOCKBACK_TIER}}`,
+            `Dash up to {${BRAMBLE_PATCH_DASH_DISTANCE / CELL_SIZE}} tiles, then deal {${BRAMBLE_PATCH_DAMAGE}} damage, leave {Brambles} for {${BRAMBLE_PATCH_DURATION_ROUNDS}} rounds, and {Knockback ${BRAMBLE_PATCH_KNOCKBACK_TIER}}`,
         ];
     },
 
@@ -250,6 +318,8 @@ export const BramblePatchStrikeAbility_0706: AbilityStatic = defineAbility({
         gameTime: number,
     ): void {
         const elapsed = getCastElapsedAt(activeAbility, gameTime);
-        drawBramblePatchTelegraph(gr, caster, elapsed >= WINDUP ? null : elapsed / WINDUP, bramblePatchHalfWidth(caster));
+        // Drawn where the dash will land (not on the moving spirit), fading in over the windup.
+        const windupT = elapsed >= WINDUP ? null : Math.max(0, elapsed - DASH_END) / BRAMBLE_PATCH_WINDUP;
+        drawBramblePatchTelegraph(gr, bramblePatchSlamPoint(caster, activeAbility), windupT, bramblePatchHalfWidth(caster));
     },
 });

@@ -20,8 +20,22 @@ import {
     normalizeAbilityTimingsToIntervals,
     normalizeLegacyAbilityTimings,
     resolveAbilityTimingEntries,
+    trackingWindowEnd,
     withJuggernautBeforeCooldown,
 } from './abilityTimings';
+
+describe('trackingWindowEnd', () => {
+    it('is the latest end of the tracking-tagged intervals, or 0 without any', () => {
+        expect(trackingWindowEnd([
+            { id: 'w', start: 0, end: 2, abilityPhase: AbilityPhase.Windup },
+        ])).toBe(0);
+        expect(trackingWindowEnd([
+            { id: 't1', start: 0, end: 0.5, abilityPhase: AbilityPhase.Windup, tags: ['tracking'] },
+            { id: 't2', start: 0.5, end: 0.75, abilityPhase: AbilityPhase.Windup, tags: ['tracking', 'juggernaut'] },
+            { id: 'w', start: 0.75, end: 1.5, abilityPhase: AbilityPhase.Windup, tags: ['juggernaut'] },
+        ])).toBe(0.75);
+    });
+});
 
 describe('normalizeLegacyAbilityTimings', () => {
     it('produces sequential half-open intervals whose max end equals sum of durations', () => {

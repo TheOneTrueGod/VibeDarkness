@@ -3,6 +3,8 @@ import {
     resolveTerrainAwareMovementDisplacement,
     createPetSourcedMovementPreview,
     drawTerrainAwareMovementLine,
+    chargeTimingRectProgress,
+    drawChargeCapsuleTimingTelegraph,
 } from './previewHelpers';
 import type { IAbilityPreviewGraphics } from './Ability';
 import type { Unit } from '../game/units/Unit';
@@ -115,5 +117,66 @@ describe('drawTerrainAwareMovementLine', () => {
         expect(result.endX).toBe(40);
         expect(result.endY).toBe(0);
         expect(result.distance).toBe(40);
+    });
+});
+
+describe('chargeTimingRectProgress', () => {
+    it('without a tracking window keeps full width and only lengthens', () => {
+        expect(chargeTimingRectProgress(0, 2)).toEqual({ lengthT: 0, widthT: 1 });
+        expect(chargeTimingRectProgress(1, 2)).toEqual({ lengthT: 0.5, widthT: 1 });
+        expect(chargeTimingRectProgress(3, 2)).toEqual({ lengthT: 1, widthT: 1 });
+    });
+
+    it('two stages: widens and lengthens while tracking, then only lengthens', () => {
+        // Windup 1.5 s, tracking for the first 0.75 s (Husk Grasp).
+        expect(chargeTimingRectProgress(0, 1.5, 0.75)).toEqual({ lengthT: 0, widthT: 0 });
+        const midTracking = chargeTimingRectProgress(0.375, 1.5, 0.75);
+        expect(midTracking.widthT).toBeCloseTo(0.5);
+        expect(midTracking.lengthT).toBeCloseTo(0.25);
+        // Width is full exactly when tracking ends; the length carries on with no jump.
+        const atLock = chargeTimingRectProgress(0.75, 1.5, 0.75);
+        expect(atLock.widthT).toBe(1);
+        expect(atLock.lengthT).toBeCloseTo(0.5);
+        const midLock = chargeTimingRectProgress(1.125, 1.5, 0.75);
+        expect(midLock.widthT).toBe(1);
+        expect(midLock.lengthT).toBeCloseTo(0.75);
+        expect(chargeTimingRectProgress(1.5, 1.5, 0.75)).toEqual({ lengthT: 1, widthT: 1 });
+    });
+
+    it('clamps negative elapsed to nothing', () => {
+        expect(chargeTimingRectProgress(-1, 1.5, 0.75)).toEqual({ lengthT: 0, widthT: 0 });
+    });
+});
+
+describe('drawChargeCapsuleTimingTelegraph inner timing rectangle', () => {
+    /** Draw a horizontal 100 px x 20 px capsule and return the inner (timing) rectangle's first moveTo + lineTos. */
+    function innerRect(elapsed: number, trackingEnd?: number): { x: number; y: number }[] {
+        const points: { x: number; y: number }[][] = [];
+        const gr = {
+            moveTo: vi.fn((x: number, y: number) => { points.push([{ x, y }]); }),
+            lineTo: vi.fn((x: number, y: number) => { points[points.length - 1]!.push({ x, y }); }),
+            fill: vi.fn(),
+            stroke: vi.fn(),
+        } as unknown as IAbilityPreviewGraphics;
+        drawChargeCapsuleTimingTelegraph(gr, 0, 0, 100, 0, 20, elapsed, 1.5, 0xff0000, { trackingEnd });
+        // Paths: fill, outer stroke, inner timing ring.
+        expect(points).toHaveLength(3);
+        return points[2]!;
+    }
+    const halfWidth = (pts: { y: number }[]): number => Math.max(...pts.map((p) => Math.abs(p.y)));
+    const length = (pts: { x: number }[]): number => Math.max(...pts.map((p) => p.x));
+
+    it('is full width at every point without a tracking window', () => {
+        expect(halfWidth(innerRect(0.3))).toBeCloseTo(10);
+        expect(length(innerRect(0.3))).toBeCloseTo(20);
+    });
+
+    it('is narrower while tracking and full width once tracking ends', () => {
+        const tracking = innerRect(0.375, 0.75);
+        expect(halfWidth(tracking)).toBeCloseTo(5);
+        expect(length(tracking)).toBeCloseTo(25);
+        const locked = innerRect(1.125, 0.75);
+        expect(halfWidth(locked)).toBeCloseTo(10);
+        expect(length(locked)).toBeCloseTo(75);
     });
 });

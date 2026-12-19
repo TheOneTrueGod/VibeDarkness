@@ -16,6 +16,7 @@ import { ABILITY_TIMING_TAG_COLORS } from '../abilities/abilityTimings';
 import {
     TUTORIAL_ALPHA_ENRAGE,
     TUTORIAL_CC_RESISTANCE,
+    TUTORIAL_HUSK_GRAB,
     TUTORIAL_JUGGERNAUT_FRAMES,
     TUTORIAL_REACTIONS,
     WORLD_OF_DARKNESS_TUTORIALS,
@@ -279,5 +280,20 @@ describe('screen trigger', () => {
     it('never starts in a battle, and battle tutorials never start on a screen', () => {
         expect(findTriggeredTutorial([PREP], {}, atStart('m1'))).toBeNull();
         expect(findScreenTutorial(ALL, {}, 'prepKnownAbilities')).toBeNull();
+    });
+});
+
+describe('husk grab tutorial', () => {
+    const ctx = (localGrabDefIds?: string[]) => ({ missionId: 'any', gameTimeSeconds: 100, localGrabDefIds });
+
+    it('starts only while a husk grab holds the local player', () => {
+        expect(findTriggeredTutorial([TUTORIAL_HUSK_GRAB], {}, ctx())).toBeNull();
+        expect(findTriggeredTutorial([TUTORIAL_HUSK_GRAB], {}, ctx(['otherGrab']))).toBeNull();
+        expect(findTriggeredTutorial([TUTORIAL_HUSK_GRAB], {}, ctx(['huskGrasp']))?.def).toBe(TUTORIAL_HUSK_GRAB);
+    });
+
+    it('never shows again once finished', () => {
+        const done = { [TUTORIAL_HUSK_GRAB.knowledgeKey]: { tutorials: { [TUTORIAL_HUSK_GRAB.id]: { step: 1, done: true } } } };
+        expect(findTriggeredTutorial([TUTORIAL_HUSK_GRAB], done, ctx(['huskGrasp']))).toBeNull();
     });
 });

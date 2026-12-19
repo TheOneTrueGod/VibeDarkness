@@ -121,4 +121,26 @@ describe('DashBehaviour extensions', () => {
         expect(reaching.ahead.maxHp - reaching.ahead.hp).toBe(5);
         expect(reaching.behind.hp).toBe(reaching.behind.maxHp);
     });
+
+    it('withSlashTrail leaves one slash from the start to where the dash will stop', () => {
+        const caster = makeUnit('a', 20, 20, 'player');
+        const effects: { x: number; y: number; effectType: string; effectData?: Record<string, unknown> }[] = [];
+        const engine = {
+            units: [caster], gameTime: 0, eventBus: new EventBus(), terrainManager: wallTerrain,
+            getUnit: () => undefined, addEffect: (e: (typeof effects)[number]) => effects.push(e),
+        } as unknown as AbilityEngineContext;
+        const base = { caster, abilityId: 'd', target, allTargets: [target], castPayload: {}, setBehaviourPayload: () => {}, engine };
+        new DashBehaviour().withMaxDistance(160).withSlashTrail({ color: 1, glowColor: 2 })
+            .onSetup({ ...base, behaviourPayload: undefined, windowSeconds: 0.15 } as CastBehaviourSetupContext);
+        expect(effects).toHaveLength(1);
+        expect(effects[0]!.x).toBe(20);
+        // The wall at x = 100 stops the dash, so the slash ends short of it.
+        expect(20 + (effects[0]!.effectData!.dx as number)).toBeLessThan(100);
+
+        const still = makeUnit('b', 20, 20, 'player');
+        const noMove: ResolvedTarget = { type: 'pixel', position: { x: 20, y: 20 } };
+        new DashBehaviour().withSlashTrail({ color: 1, glowColor: 2 })
+            .onSetup({ ...base, caster: still, target: noMove, allTargets: [noMove], behaviourPayload: undefined } as CastBehaviourSetupContext);
+        expect(effects).toHaveLength(1);
+    });
 });

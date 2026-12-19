@@ -63,6 +63,8 @@ const huskGrasp = new ChargeAttack({
     damage: 0,
     windupTime: 1.5,
     trackingFraction: 0.5,
+    // The charge line widens while the Husk still turns, then only lengthens once its aim holds.
+    telegraphGrowth: 'trackThenLength',
     juggernautWindup: true,
     grab: HUSK_GRASP_GRAB,
     lungeDuration: 0.35,

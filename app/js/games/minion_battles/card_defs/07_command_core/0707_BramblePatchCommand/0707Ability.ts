@@ -1,10 +1,16 @@
 /**
- * Bramble Patch — player command card. Owns the ITS timeline: windup → confirm (preview the slam's
- * tiles at the nearest pet) → the pet's slam. Commands the pet into strike 0706 at cast start so
- * the pet's windup (and movement root) runs in parallel with this telegraph.
+ * Bramble Patch — player command card. Owns the ITS timeline: dash pick → windup → confirm (preview the
+ * slam's tiles at the spirit) → the pet's slam. Commands the pet into strike 0706 at cast start so the
+ * pet's dash, windup (and movement root) run in parallel with this telegraph.
  *
- * The confirm opens `CONFIRM_LEAD` before the pet's windup ends, so the player confirms (or undoes)
- * before the brambles land, not after.
+ * Like Spirit Storm's reposition, the card opens with a "Patch point" pick anchored on the spirit
+ * (`anchorUnit: 'casterPet'`, up to `BRAMBLE_PATCH_DASH_DISTANCE`). It is the cast's first pixel pick, so it is
+ * collected up front; the spirit dashes there (terrain-aware, `bramblePatchDashEnd`) and slams where it lands.
+ * The targeting preview draws the slam's tiles at that landing point.
+ *
+ * Pause planes: the confirm opens `CONFIRM_LEAD` before the slam (after the dash and the windup), so the
+ * player confirms (or undoes) before the brambles land, not after. The "pause for final move" point is the
+ * start of the cooldown (just after the slam).
  * Mimic Brambles research grants this card and the pet strike ability.
  */
 
@@ -15,7 +21,12 @@ import { CAST_PRIORITY } from '../../../game/units/castPriority';
 import type { Unit } from '../../../game/units/Unit';
 import { type CardDef } from '../../types';
 import {
+    BRAMBLE_PATCH_DASH_DISTANCE,
+    BRAMBLE_PATCH_DASH_LABEL,
+    BRAMBLE_PATCH_DASH_SECONDS,
+    BRAMBLE_PATCH_DURATION_ROUNDS,
     BRAMBLE_PATCH_HALF_WIDTH,
+    BRAMBLE_PATCH_STRIKE_AT,
     BRAMBLE_PATCH_STRIKE_ID,
     bramblePatchHalfWidth,
     bramblePatchRadius,
@@ -23,8 +34,12 @@ import {
     BRAMBLE_PATCH_DAMAGE,
     BRAMBLE_PATCH_KNOCKBACK_TIER,
     BRAMBLE_PATCH_WINDUP,
+    bramblePatchDashEnd,
     drawBramblePatchTelegraph,
 } from '../0706_BramblePatch/0706Ability';
+import { resolveCasterPetAnchor } from '../../../abilities/targeting';
+import { nullHitbox } from '../../../hitboxes';
+import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { defineAbility } from '../../../abilities/defineAbility';
 import type { AbilityRecoveryRule, IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import type { AbilityEngineContext } from '../../../abilities/AbilityEngineContext';
@@ -42,11 +57,11 @@ const RECOVERIES: AbilityRecoveryRule[] = [
 export const BRAMBLE_PATCH_COMMAND_WINDUP = BRAMBLE_PATCH_WINDUP;
 /** How long before the slam the confirm pause opens (s). */
 export const BRAMBLE_PATCH_CONFIRM_LEAD = 0.15;
-/** Owner-cast time at which the confirm pause opens. */
-export const BRAMBLE_PATCH_CONFIRM_AT = BRAMBLE_PATCH_WINDUP - BRAMBLE_PATCH_CONFIRM_LEAD;
+/** Owner-cast time at which the confirm pause opens (the slam lands at `BRAMBLE_PATCH_STRIKE_AT`, after the dash). */
+export const BRAMBLE_PATCH_CONFIRM_AT = BRAMBLE_PATCH_STRIKE_AT - BRAMBLE_PATCH_CONFIRM_LEAD;
 const CONFIRM_END = BRAMBLE_PATCH_CONFIRM_AT + 1 / 60;
 /** The player's cast stays active until just after the pet's slam lands. */
-const CAST_ACTIVE_END = BRAMBLE_PATCH_WINDUP + 0.1;
+const CAST_ACTIVE_END = BRAMBLE_PATCH_STRIKE_AT + 0.1;
 const COOLDOWN_END = CAST_ACTIVE_END + 0.4;
 
 const BRAMBLE_PET_SOURCE = { type: 'pet' as const, selector: 'nearest' as const, requireFree: true as const };
@@ -55,8 +70,24 @@ const BRAMBLE_PET_SOURCE = { type: 'pet' as const, selector: 'nearest' as const,
 function buildBramblePatchCommandTimings(halfWidth: number): AbilityTimingInterval[] {
     return [
         {
-            id: 'windup',
+            // The spirit's dash (0706 runs it; this window holds the pick the command passes on).
+            id: 'dash',
             start: 0,
+            end: BRAMBLE_PATCH_DASH_SECONDS,
+            abilityPhase: AbilityPhase.Active,
+            targetDef: {
+                kind: 'select',
+                label: BRAMBLE_PATCH_DASH_LABEL,
+                hitbox: nullHitbox,
+                filter: 'any',
+                allowMiss: true,
+                anchorUnit: 'casterPet',
+                maxRangeFromAnchor: BRAMBLE_PATCH_DASH_DISTANCE,
+            },
+        },
+        {
+            id: 'windup',
+            start: BRAMBLE_PATCH_DASH_SECONDS,
             end: BRAMBLE_PATCH_CONFIRM_AT,
             abilityPhase: AbilityPhase.Windup,
         },
@@ -117,7 +148,7 @@ export const BramblePatchCommandAbility_0707 = defineAbility({
     rechargeTurns: 0,
     maxUses: MAX_USES,
     recoveries: RECOVERIES,
-    prefireTime: BRAMBLE_PATCH_WINDUP,
+    prefireTime: BRAMBLE_PATCH_STRIKE_AT,
     windupMovement: 'swift',
     targets: [],
     abilityTimings: bramblePatchCommandTimings(BRAMBLE_PATCH_HALF_WIDTH),
@@ -127,33 +158,38 @@ export const BramblePatchCommandAbility_0707 = defineAbility({
     },
     abilitySource: BRAMBLE_PET_SOURCE,
 
-    getRange(caster: Unit): { minRange: number; maxRange: number } {
-        return { minRange: 0, maxRange: bramblePatchRadius(bramblePatchHalfWidth(caster)) };
+    // How far the spirit can be sent (as Spirit Storm); the slam's tiles are the confirm step's shape.
+    getRange(_caster: Unit): { minRange: number; maxRange: number } {
+        return { minRange: 0, maxRange: BRAMBLE_PATCH_DASH_DISTANCE };
     },
 
     getTooltipText(): string[] {
         return [
-            `Your spirit deals {${BRAMBLE_PATCH_DAMAGE}} damage, leaves {Brambles}, and {Knockback ${BRAMBLE_PATCH_KNOCKBACK_TIER}}`,
+            `Your spirit dashes up to {${BRAMBLE_PATCH_DASH_DISTANCE / CELL_SIZE}} tiles, then deals {${BRAMBLE_PATCH_DAMAGE}} damage, leaves {Brambles} for {${BRAMBLE_PATCH_DURATION_ROUNDS}} rounds, and {Knockback ${BRAMBLE_PATCH_KNOCKBACK_TIER}}`,
         ];
     },
 
     beginActiveCast(
         engine: unknown,
         caster: Unit,
-        _targets: ResolvedTarget[],
+        targets: ResolvedTarget[],
         active: ActiveAbility,
     ): void {
         const eng = engine as AbilityEngineContext;
         const pets = resolveAbilitySourceUnits(BramblePatchCommandAbility_0707, caster, eng.units, undefined, eng);
         const pet = pets[0];
+        const pick = targets[0];
+        const aim = pick?.type === 'pixel' && pick.position ? pick.position : null;
+        // The slam lands where the spirit's dash stops (same terrain-aware math as its DashBehaviour).
+        const landing = pet ? bramblePatchDashEnd(pet, aim, eng) : caster;
         active.castPayload = {
-            previewX: pet?.x ?? caster.x,
-            previewY: pet?.y ?? caster.y,
+            previewX: landing.x,
+            previewY: landing.y,
             petUnitId: pet?.id,
         };
-        // Start the pet's windup immediately so its movement root matches this telegraph.
+        // Start the pet's dash and windup immediately so its movement root matches this telegraph.
         if (pets.length > 0) {
-            commandPetAbility(pets, BRAMBLE_PATCH_STRIKE_ID, [], eng, {
+            commandPetAbility(pets, BRAMBLE_PATCH_STRIKE_ID, aim ? [{ type: 'pixel', position: { ...aim } }] : [], eng, {
                 preGrantCharge: { chargeType: 'commandCharge', amount: 1 },
                 priority: CAST_PRIORITY.Major,
                 owner: caster,
@@ -174,12 +210,29 @@ export const BramblePatchCommandAbility_0707 = defineAbility({
         const ox = payload?.previewX ?? caster.x;
         const oy = payload?.previewY ?? caster.y;
         const elapsed = getCastElapsedAt(activeAbility, gameTime);
+        const fadeSpan = BRAMBLE_PATCH_CONFIRM_AT - BRAMBLE_PATCH_DASH_SECONDS;
         drawBramblePatchTelegraph(
             gr,
             { x: ox, y: oy },
-            elapsed >= BRAMBLE_PATCH_CONFIRM_AT ? null : elapsed / BRAMBLE_PATCH_CONFIRM_AT,
+            elapsed >= BRAMBLE_PATCH_CONFIRM_AT ? null : Math.max(0, elapsed - BRAMBLE_PATCH_DASH_SECONDS) / fadeSpan,
             bramblePatchHalfWidth(caster),
         );
+    },
+
+    // While picking the Patch point: the slam's tiles where the spirit's dash would land (the anchored select
+    // already draws the clamped line from the spirit). Later steps draw their own previews.
+    renderTargetingPreviewSelectedTargets(
+        gr: IAbilityPreviewGraphics,
+        caster: Unit,
+        currentTargets: ResolvedTarget[],
+        mouseWorld: { x: number; y: number },
+        _units: Unit[],
+        engine?: unknown,
+    ): void {
+        if (currentTargets.length > 0 || !engine) return;
+        const pet = resolveCasterPetAnchor(caster, engine, { requireFree: true });
+        if (!pet) return;
+        drawBramblePatchTelegraph(gr, bramblePatchDashEnd(pet, mouseWorld, engine), null, bramblePatchHalfWidth(caster));
     },
 });
 

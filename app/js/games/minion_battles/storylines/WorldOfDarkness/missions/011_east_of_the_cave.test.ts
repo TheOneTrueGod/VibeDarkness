@@ -12,6 +12,7 @@ import {
     BRIDGE_THRESHOLD,
     CAVE_MOUTH_LIGHT_CELLS,
     DARK_MOUTH_LIGHT_CELL,
+    DARK_BEND_LIGHT_CELLS,
     ROAD_BEND_LIGHT_CELLS,
     UNLIT_WALL_CELLS,
     CAVE_ROAD_REGION,
@@ -117,13 +118,13 @@ describe('East of the Cave (011)', () => {
         const isBendLight = (c: { col: number; row: number }) => ROAD_BEND_LIGHT_CELLS.some((m) => sameCell(c, m));
         const grid = engine.terrainManager!.grid;
         for (const c of crystals) {
-            if (isBendLight(c)) continue; // Bend lights stand on open grass, lit from the start.
+            if (isBendLight(c)) continue; // Bend lights stand on open grass; only the pond-side one starts dark.
             // Both mouth lights are wall crystals; only the lower one starts dark.
             expect(c.dormant).toBe(!isMouthLight(c) || sameCell(c, DARK_MOUTH_LIGHT_CELL));
             expect(grid.isPassable(c.col * CELL_SIZE + 1, c.row * CELL_SIZE + 1)).toBe(false);
         }
         for (const c of crystals.filter(isBendLight)) {
-            expect(c.dormant).toBe(false);
+            expect(c.dormant).toBe(DARK_BEND_LIGHT_CELLS.some((d) => sameCell(c, d)));
             expect(grid.isPassable(c.col * CELL_SIZE + 1, c.row * CELL_SIZE + 1)).toBe(true);
         }
         expect(crystals.filter(isBendLight)).toHaveLength(ROAD_BEND_LIGHT_CELLS.length);

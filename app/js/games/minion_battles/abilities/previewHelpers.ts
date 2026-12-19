@@ -255,8 +255,35 @@ export function chargeCapsuleTelegraphWidth(capsuleRadius: number): number {
 }
 
 /**
+ * How a charge telegraph's inner timing rectangle grows over the windup.
+ * - `'length'` (default): full width from the start; only its length grows, from the caster to the far end.
+ * - `'trackThenLength'`: two stages keyed off the cast's tracking window (`trackingWindowEnd`). While the cast
+ *   is still tracking, the rectangle expands (it widens from nothing to full width as it lengthens); once the aim
+ *   locks in, its width holds and it only gets longer until the lunge.
+ */
+export type ChargeTelegraphGrowth = 'length' | 'trackThenLength';
+
+/**
+ * Inner timing rectangle size as fractions (0-1) of the full capsule: `lengthT` along the segment, `widthT` across
+ * it. Length grows linearly over `[0, prefireTime]`; width grows linearly over `[0, trackingEnd]` and is full after
+ * (`trackingEnd` <= 0: always full, the plain `'length'` growth).
+ */
+export function chargeTimingRectProgress(
+    elapsed: number,
+    prefireTime: number,
+    trackingEnd = 0,
+): { lengthT: number; widthT: number } {
+    const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+    return {
+        lengthT: prefireTime > 0 ? clamp01(elapsed / prefireTime) : 1,
+        widthT: trackingEnd > 0 ? clamp01(elapsed / trackingEnd) : 1,
+    };
+}
+
+/**
  * Charge-style capsule telegraph: soft fill, outer border uses the dimmed hue with alpha ramp,
  * inner timing ring is **stroke only**, stretched along the segment from the caster toward the far end as `elapsed` approaches `prefireTime`.
+ * With `style.trackingEnd` it also widens until then (two-stage `'trackThenLength'` growth; see {@link chargeTimingRectProgress}).
  */
 export function drawChargeCapsuleTimingTelegraph(
     gr: IAbilityPreviewGraphics,
@@ -275,6 +302,11 @@ export function drawChargeCapsuleTimingTelegraph(
         outerStrokeAlphaEnd?: number;
         innerStrokeWidth?: number;
         outerStrokeWidth?: number;
+        /**
+         * Cast seconds at which tracking ends (`trackingWindowEnd`): the inner timing ring widens from nothing to
+         * full width until then, then only lengthens. Omitted or 0: full width throughout.
+         */
+        trackingEnd?: number;
     },
 ): void {
     const dx = x1 - x0;
@@ -299,7 +331,7 @@ export function drawChargeCapsuleTimingTelegraph(
     const innerW = style?.innerStrokeWidth ?? 2;
     const outerW = style?.outerStrokeWidth ?? 2;
 
-    const expandT = prefireTime > 0 ? Math.min(1, elapsed / prefireTime) : 1;
+    const { lengthT: expandT, widthT } = chargeTimingRectProgress(elapsed, prefireTime, style?.trackingEnd ?? 0);
     const outerStrokeAlpha = outerStart + (outerEnd - outerStart) * expandT;
 
     const fillC = corners[0]!;
@@ -324,14 +356,16 @@ export function drawChargeCapsuleTimingTelegraph(
     if (expandT > 1e-4) {
         const fx = x0 + expandT * (x1 - x0);
         const fy = y0 + expandT * (y1 - y0);
-        const nearLx = x0 + perpX;
-        const nearLy = y0 + perpY;
-        const nearRx = x0 - perpX;
-        const nearRy = y0 - perpY;
-        const farLx = fx + perpX;
-        const farLy = fy + perpY;
-        const farRx = fx - perpX;
-        const farRy = fy - perpY;
+        const ipx = perpX * widthT;
+        const ipy = perpY * widthT;
+        const nearLx = x0 + ipx;
+        const nearLy = y0 + ipy;
+        const nearRx = x0 - ipx;
+        const nearRy = y0 - ipy;
+        const farLx = fx + ipx;
+        const farLy = fy + ipy;
+        const farRx = fx - ipx;
+        const farRy = fy - ipy;
 
         gr.moveTo(nearLx, nearLy);
         gr.lineTo(farLx, farLy);

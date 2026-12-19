@@ -22,11 +22,20 @@ describe('resolveCharacterLoadout', () => {
         expect(activeResearchTrees.weapons).toEqual(['throw_charged_rock']);
     });
 
+    it('Loyal Companion alone gives Spirit Storm and Sic Em; Guard needs its own research', () => {
+        const base = resolveCharacterLoadout([CORE_ITEM_IDS.CommandCore], { [COMMAND_CORE_TREE_ID]: ['loyal_companion'] });
+        expect(base.abilityIds).toContain('0713');
+        expect(base.abilityIds).toContain('0704');
+        expect(base.abilityIds).not.toContain('0712');
+        const withGuard = resolveCharacterLoadout([CORE_ITEM_IDS.CommandCore], { [COMMAND_CORE_TREE_ID]: ['loyal_companion', 'guard'] });
+        expect(withGuard.abilityIds).toContain('0712');
+    });
+
     it('core research cards are on the bar but are not weapon abilities (only weapon items and weapon research)', () => {
         // Regression: Command Core cards (Spirit Storm etc.) counted as weapons, so their hits fired
         // the spirit's Spirit Strike reaction.
         const { abilityIds, weaponAbilityIds } = resolveCharacterLoadout([CORE_ITEM_IDS.CommandCore, STICK], {
-            [COMMAND_CORE_TREE_ID]: ['loyal_companion', 'mimic_thorn', 'mimic_brambles', 'spirit_storm'],
+            [COMMAND_CORE_TREE_ID]: ['loyal_companion', 'mimic_thorn', 'mimic_brambles', 'guard'],
         });
         for (const card of ['0704', '0707', '0712', '0713', '0714']) {
             expect(abilityIds).toContain(card);

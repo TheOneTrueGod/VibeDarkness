@@ -8,9 +8,10 @@
 import { BasicAttackBuilder } from '../../../abilities/archetypes/BasicAttackBuilder';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { themedSlashTrail } from '../../../game/effects/slashTrail';
+import { DOG_BITE_BASE_DAMAGE } from './0701Constants';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Command)}01`;
-const DAMAGE = 1;
+const DAMAGE = DOG_BITE_BASE_DAMAGE;
 /**
  * Seconds after the dash before the next bite. With no windup, this keeps the old bite's cadence
  * (0.6 s windup + 0.1 s strike + 0.9 s cooldown = 1.6 s per bite).

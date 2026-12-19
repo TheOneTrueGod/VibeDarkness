@@ -72,6 +72,18 @@ export const SHIELD_THEME_HUD: Partial<Record<ShieldBuffTheme, ShieldThemeHud>> 
             description: 'Hits the Gravity Shield can still absorb before it breaks.',
         },
     },
+    command: {
+        polarity: 'buff',
+        icon: 'shield',
+        backgroundColor: 0x0f766e,
+        label: 'Guard',
+        description: 'Your spirit stands guard, reducing each hit by the shield value until the guard ends. It returns when time or hits run out.',
+        hitsCounter: {
+            backgroundColor: 0x115e59,
+            label: 'Guard absorbs',
+            description: 'Hits the Guard can still absorb before the spirit returns.',
+        },
+    },
 };
 
 /**

@@ -86,6 +86,9 @@ export const KNOWLEDGE_TUTORIAL_CRYSTALS = 'TutorialCrystals';
 /** Tutorial: Attuning Lights. Carries the East of the Cave tutorial on dormant wall crystals waking when a hero lingers near. */
 export const KNOWLEDGE_TUTORIAL_ATTUNE_LIGHTS = 'TutorialAttuneLights';
 
+/** Tutorial: Grabs. Carries the tutorial shown (with the game held) the first time an enemy grab catches the local player. */
+export const KNOWLEDGE_TUTORIAL_GRABS = 'TutorialGrabs';
+
 /** Tutorial: CC Resistance. Carries the tutorial shown the first time a CC-resistant boss (the alpha wolf) is on screen. */
 export const KNOWLEDGE_TUTORIAL_CC_RESISTANCE = 'TutorialCcResistance';
 
@@ -307,6 +310,13 @@ export const ACCOUNT_KNOWLEDGE: readonly AccountKnowledgeDef[] = [
         type: 'tutorial',
         tier: 3,
         description: 'Recorded by the East of the Cave tutorial on lingering near a dark wall crystal to light it.',
+    },
+    {
+        key: KNOWLEDGE_TUTORIAL_GRABS,
+        label: 'Tutorial: Grabs',
+        type: 'tutorial',
+        tier: 2,
+        description: 'Recorded by the tutorial shown the first time an enemy grab catches you.',
     },
     {
         key: KNOWLEDGE_TUTORIAL_CC_RESISTANCE,

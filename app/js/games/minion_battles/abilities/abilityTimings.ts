@@ -477,6 +477,18 @@ export function isInTrackingWindow(intervals: readonly AbilityTimingInterval[], 
     return intervals.some((it) => it.tags?.includes('tracking') === true && it.start <= elapsed && elapsed < it.end);
 }
 
+/**
+ * Cast seconds at which the cast stops tracking: the latest `end` of its `'tracking'`-tagged intervals, or 0 when
+ * it never tracks. Telegraphs use it to show the aim locking in (see `chargeTimingRectProgress`).
+ */
+export function trackingWindowEnd(intervals: readonly AbilityTimingInterval[]): number {
+    let end = 0;
+    for (const it of intervals) {
+        if (it.tags?.includes('tracking') === true && it.end > end) end = it.end;
+    }
+    return end;
+}
+
 /** Ids of intervals active at `elapsed` (half-open: end is exclusive). */
 export function activeTimingIds(elapsed: number, intervals: AbilityTimingInterval[]): Set<string> {
     const s = new Set<string>();

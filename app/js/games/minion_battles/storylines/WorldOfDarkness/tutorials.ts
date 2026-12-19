@@ -4,6 +4,7 @@ import {
     KNOWLEDGE_TUTORIAL_BATTLE_BASICS,
     KNOWLEDGE_TUTORIAL_COMBOS,
     KNOWLEDGE_TUTORIAL_CRYSTALS,
+    KNOWLEDGE_TUTORIAL_GRABS,
     KNOWLEDGE_TUTORIAL_CC_RESISTANCE,
     KNOWLEDGE_TUTORIAL_JUGGERNAUT_FRAMES,
     KNOWLEDGE_REACTIONS,
@@ -12,7 +13,7 @@ import {
     KNOWLEDGE_TUTORIAL_STACKED_UNITS,
 } from '../../../../accountKnowledge';
 import type { TutorialDef } from '../../tutorials/tutorialTypes';
-import { ENEMY_ALPHA_WOLF, ENEMY_DARK_WOLF } from '../../constants/enemyConstants';
+import { ENEMY_ALPHA_WOLF, ENEMY_DARK_WOLF, ENEMY_HUSK } from '../../constants/enemyConstants';
 import { DARK_AWAKENING } from './missions/001_dark_awakening';
 import { TOWARDS_THE_LIGHT } from './missions/002_towards_the_light';
 import { LIGHT_EMPOWERED } from './missions/003_light_empowered';
@@ -23,6 +24,8 @@ import { PUNCH_LINE_SPEC, WEAPON_BASIC_ABILITIES_SPEC } from '../../../../resear
 
 const PUNCH_ABILITY_ID = '0120';
 const THROW_TORCH_ABILITY_ID = '0601';
+/** `HUSK_GRASP_GRAB.id` (1101Ability.ts); a literal here because importing the ability pulls the whole ability graph into the tutorial registry. */
+const HUSK_GRASP_GRAB_ID = 'huskGrasp';
 
 /** Mission 1 opening: a wolf is already on its way. Teaches moving, then pairing an attack with a move. */
 export const TUTORIAL_FIRST_BATTLE: TutorialDef = {
@@ -242,6 +245,27 @@ export const TUTORIAL_COMBOS: TutorialDef = {
     ],
 };
 
+/**
+ * The first time a husk's grab catches the local player. Holds the game for this player until dismissed, since the
+ * hold lasts barely a second.
+ */
+export const TUTORIAL_HUSK_GRAB: TutorialDef = {
+    id: 'husk_grab',
+    knowledgeKey: KNOWLEDGE_TUTORIAL_GRABS,
+    title: 'Grabbed',
+    trigger: { type: 'localUnitGrabbed', grabDefId: HUSK_GRASP_GRAB_ID },
+    pauseGame: true,
+    steps: [
+        {
+            text:
+                'The husk has grabbed you! While you are held you cannot act or move.\n' +
+                'When it lets go you take damage, are thrown a short way and are slowed for a few seconds.',
+            pointAt: { type: 'unit', characterId: ENEMY_HUSK.characterId, hostile: true },
+            advance: { type: 'next', label: 'Got it' },
+        },
+    ],
+};
+
 export const WORLD_OF_DARKNESS_TUTORIALS: readonly TutorialDef[] = [
     TUTORIAL_FIRST_BATTLE,
     TUTORIAL_LIGHT,
@@ -253,4 +277,5 @@ export const WORLD_OF_DARKNESS_TUTORIALS: readonly TutorialDef[] = [
     TUTORIAL_JUGGERNAUT_FRAMES,
     TUTORIAL_REACTIONS,
     TUTORIAL_COMBOS,
+    TUTORIAL_HUSK_GRAB,
 ];

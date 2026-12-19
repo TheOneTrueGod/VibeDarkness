@@ -39,7 +39,9 @@ const RELOCATE_SECONDS = 0.15;
 export const SPIRIT_STORM_SECONDS = 1.6;
 const COOLDOWN_SECONDS = 0.4;
 export const SPIRIT_STORM_PULSES = 4;
-export const SPIRIT_STORM_DAMAGE = 4;
+/** Total damage one enemy takes across every pulse. */
+export const SPIRIT_STORM_TOTAL_DAMAGE = 12;
+export const SPIRIT_STORM_DAMAGE = SPIRIT_STORM_TOTAL_DAMAGE / SPIRIT_STORM_PULSES;
 /** Radius of the circle round the player and round the spirit (px). */
 export const SPIRIT_STORM_RADIUS = 56;
 /** Full width of the band between them (px). */
@@ -131,7 +133,7 @@ export const SpiritStormAbility: AbilityStatic = defineAbility({
     image: SPIRIT_STORM_IMAGE,
     resourceCost: kinshipCost(SPIRIT_STORM_KINSHIP_COST),
     rechargeTurns: 0,
-    maxUses: 1,
+    maxUses: 2,
     recoveries: RECOVERIES,
     prefireTime: SPIRIT_STORM_WINDUP,
     windupMovement: 'swift',

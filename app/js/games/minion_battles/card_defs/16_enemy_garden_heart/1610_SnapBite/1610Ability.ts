@@ -39,6 +39,8 @@ const snapBite = new ChargeAttack({
     aiMaxRange: SNAP_BITE_RANGE_PX,
     capsuleRadiusMultiplier: 1,
     trackingFraction: SNAP_BITE_TRACKING_FRACTION,
+    // The bite line widens while the head still turns, then only lengthens once its aim locks.
+    telegraphGrowth: 'trackThenLength',
     trackTarget: 'nearestInRange',
     preciseAim: true,
     hitRule: GARDEN_WILD_HIT_RULE,

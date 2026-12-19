@@ -12,6 +12,7 @@ import type { GameEngine } from '../../../game/GameEngine';
 import { TUTORIALS } from '../../../storylines/tutorialRegistry';
 import { isLocalPlayerInReactionPause } from '../../../tutorials/reactionPauseQuery';
 import { tutorialUnitsOnScreen } from '../../../tutorials/tutorialUnits';
+import { localGrabDefIds } from '../../../tutorials/tutorialGrab';
 import { handCostResourceIds } from '../../../tutorials/tutorialHand';
 import { findTriggeredTutorial, stepAdvancedBy, type ActiveTutorial } from '../../../tutorials/tutorialLogic';
 import type { TutorialDef } from '../../../tutorials/tutorialTypes';
@@ -81,6 +82,7 @@ export function useBattleTutorial({
                     unitsOnScreen: camera ? tutorialUnitsOnScreen(engine, camera) : [],
                     reactionPause: isLocalPlayerInReactionPause(engine, localPlayerId),
                     handCostResourceIds: handCostResourceIds(engine),
+                    localGrabDefIds: localGrabDefIds(engine),
                 },
                 shownRef.current,
                 accept,

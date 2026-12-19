@@ -138,10 +138,12 @@ export const ROAD_BEND_LIGHT_CELLS = [
     onMission(2, 1, { col: 7, row: 8 }),
     onMission(2, 1, { col: 12, row: 7 }),
 ] as const;
+/** The bend light beside the pond (the first one) starts dark; the party lights it by lingering beside it. */
+export const DARK_BEND_LIGHT_CELLS = [ROAD_BEND_LIGHT_CELLS[0]] as const;
 export const ROAD_BEND_LIGHTS: SpecialTilePlacement[] = ROAD_BEND_LIGHT_CELLS.map((cell) => ({
     ...WALL_CRYSTAL_TILE_DEFAULTS,
     ...cell,
-    dormant: false,
+    dormant: (DARK_BEND_LIGHT_CELLS as readonly object[]).includes(cell),
 }));
 /** Wall cells the dormant wall-crystal spread leaves dark. */
 export const UNLIT_WALL_CELLS = [{ col: 24, row: 36 }] as const;

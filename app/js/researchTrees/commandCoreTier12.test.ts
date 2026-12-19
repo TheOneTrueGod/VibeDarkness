@@ -10,7 +10,6 @@ import {
     COMMAND_CORE_NODE_MIMIC_BRAMBLES,
     COMMAND_CORE_NODE_MIMIC_THORN,
     COMMAND_CORE_NODE_OVERGROWTH,
-    COMMAND_CORE_NODE_SPIRIT_STORM,
     COMMAND_CORE_NODE_STORM_SURGE,
     COMMAND_CORE_NODE_THORN_VOLLEY,
     COMMAND_CORE_TREE_ID,
@@ -21,7 +20,7 @@ const node = (id: string) => commandCoreTree.nodes.find((n) => n.id === id)!;
 
 describe('command core tier 12', () => {
     it('adds three tier 12 nodes, each after the node that grants its ability', () => {
-        expect(node(COMMAND_CORE_NODE_STORM_SURGE)).toMatchObject({ tier: 12, prereqNodeIds: [COMMAND_CORE_NODE_SPIRIT_STORM] });
+        expect(node(COMMAND_CORE_NODE_STORM_SURGE)).toMatchObject({ tier: 12, prereqNodeIds: [COMMAND_CORE_NODE_LOYAL_COMPANION] });
         expect(node(COMMAND_CORE_NODE_FRENZIED_FLURRY)).toMatchObject({ tier: 12, prereqNodeIds: [COMMAND_CORE_NODE_LOYAL_COMPANION] });
         expect(node(COMMAND_CORE_NODE_THORN_VOLLEY)).toMatchObject({ tier: 12, prereqNodeIds: [COMMAND_CORE_NODE_MIMIC_THORN] });
     });

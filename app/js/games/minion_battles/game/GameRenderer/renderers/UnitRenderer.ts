@@ -15,6 +15,7 @@ import { normalizeAbilityTimingsToIntervals, resolveAbilityTimingEntries, getEff
 import { resolveBehaviourTimingRef } from '../../../abilities/castBehaviourTypes';
 import { resolveCastBehaviourTarget } from '../../../abilities/resolveCastBehaviourTarget';
 import { HIT_STUN_BUFF_TYPE } from '../../../buffs/hitPause';
+import { Z_UNITS, Z_UNITS_RAISED, computeUnitZIndex } from './unitDrawLayers';
 import { isDrawnAboveGrabPartner } from '../../../crowdControl/grab/grabRuntime';
 import {
     LIFTED_BUFF_TYPE,
@@ -58,12 +59,6 @@ const HIT_FLASH_COLOR = 0xff0000;
 /** Flash colour when a shield buff soaked the whole hit (no HP lost). */
 const SHIELD_HIT_FLASH_COLOR = 0x3b82f6;
 
-const Z_UNITS = 10;
-/** Hovered / targeting-highlighted units (and their HP bars) draw above the other units. */
-// Stays below terrain effects (10.5) and projectiles (11).
-const Z_UNITS_RAISED = Z_UNITS + 0.25;
-/** The smaller unit of a grab pair draws just above its partner (both share one position). */
-const Z_GRAB_ON_TOP_BONUS = 0.1;
 const Z_KNOCKBACK_SHADOW = 9;
 /** Hit flash on an invisible unit: above the darkness overlay (5), sense pulses (8) and unit bodies. */
 const Z_HIDDEN_HIT_FLASH = Z_UNITS + 0.2;
@@ -211,8 +206,10 @@ export class UnitRenderer {
 
     /** Base unit layer, raised when hovered, plus a small lift for the smaller unit of a grab pair. */
     private unitZIndex(unit: Unit, engine: GameEngine): number {
-        const base = this.raisedUnitIds.has(unit.id) ? Z_UNITS_RAISED : Z_UNITS;
-        return isDrawnAboveGrabPartner(unit, engine) ? base + Z_GRAB_ON_TOP_BONUS : base;
+        return computeUnitZIndex(unit, {
+            raised: this.raisedUnitIds.has(unit.id),
+            drawnAboveGrabPartner: isDrawnAboveGrabPartner(unit, engine),
+        });
     }
 
     private renderUnits(engine: GameEngine, localTeamId: TeamId): void {

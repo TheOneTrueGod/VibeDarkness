@@ -17,6 +17,7 @@ export const COMMAND_CORE_NODE_MIMIC_BRAMBLES = 'mimic_brambles';
 /** Lives in the Training tree (`trainingTree`) since Training stations (now Core Upgrades); stored under `training`. */
 export const COMMAND_CORE_NODE_EMPOWER_PET = 'empower_pet';
 export const COMMAND_CORE_NODE_SPIRIT_STORM = 'spirit_storm';
+export const COMMAND_CORE_NODE_GUARD = 'guard';
 export const COMMAND_CORE_NODE_STORM_SURGE = 'storm_surge';
 export const COMMAND_CORE_NODE_FRENZIED_FLURRY = 'frenzied_flurry';
 export const COMMAND_CORE_NODE_THORN_VOLLEY = 'thorn_volley';
@@ -66,6 +67,7 @@ export const COMMAND_STORM_SURGE_COST = { attunement: 10, vigor: 12, metal: 2 };
 export const COMMAND_FRENZIED_FLURRY_COST = { attunement: 10, vigor: 11, metal: 3 };
 export const COMMAND_THORN_VOLLEY_COST = { attunement: 11, vigor: 12, metal: 2 };
 export const COMMAND_OVERGROWTH_COST = { attunement: 10, vigor: 12, metal: 3 };
+export const COMMAND_GUARD_COST = { attunement: 11, vigor: 11, metal: 2 };
 export const COMMAND_DISPLACEMENT_STRIKE_COST = { attunement: 11, vigor: 10, metal: 3 };
 
 export const commandCoreTree: ResearchTreeDef = {
@@ -80,7 +82,7 @@ export const commandCoreTree: ResearchTreeDef = {
         {
             id: COMMAND_CORE_NODE_LOYAL_COMPANION,
             title: 'Loyal Companion',
-            description: "A spirit hound joins you. It can't be harmed, stays where you send it, and strikes whatever your weapon hits. Grants {Guard} and {Sic 'Em}.",
+            description: "A spirit hound joins you. It can't be harmed, stays where you send it, and strikes whatever your weapon hits. Grants {Spirit Storm} and {Sic 'Em}.",
             flavorText: 'Some bonds are forged in silence, tested in blood.',
             order: 5,
             tier: 10,
@@ -102,7 +104,7 @@ export const commandCoreTree: ResearchTreeDef = {
                 { type: 'replaceEquippedItem', fromItemId: CORE_ITEM_IDS.StormCore, toItemId: CORE_ITEM_IDS.CommandCore },
                 { type: 'replaceEquippedItem', fromItemId: CORE_ITEM_IDS.WinddancerCore, toItemId: CORE_ITEM_IDS.CommandCore },
                 { type: 'grantPet', petId: 'dog' },
-                { type: 'addCard', cardId: '0712' },
+                { type: 'addCard', cardId: '0713' },
                 { type: 'addCard', cardId: '0704' },
             ],
         },
@@ -193,6 +195,8 @@ export const commandCoreTree: ResearchTreeDef = {
         {
             id: COMMAND_CORE_NODE_SPIRIT_STORM,
             title: 'Spirit Storm',
+            // Loyal Companion grants Spirit Storm now.
+            disabled: true,
             description: 'Gather a storm, send your spirit out, and pulse the ground round you both and the line between you.',
             flavorText: 'Two ends of one storm.',
             order: 25,
@@ -200,15 +204,29 @@ export const commandCoreTree: ResearchTreeDef = {
             position: { x: 870, y: 290 },
             prereqNodeIds: [COMMAND_CORE_NODE_LOYAL_COMPANION],
             exclusiveWithNodeIds: [],
-            requirements: [
-                { type: 'anyResearched', treeId: COMMAND_CORE_TREE_ID, nodeIds: [COMMAND_CORE_NODE_LOYAL_COMPANION] },
-            ],
+            requirements: [],
             cost: {
                 attunement: COMMAND_SIC_ATTUNEMENT_COST,
                 vigor: COMMAND_SIC_VIGOR_COST,
                 metal: COMMAND_SIC_METAL_COST,
             },
             effects: [{ type: 'addCard', cardId: '0713' }],
+        },
+        {
+            id: COMMAND_CORE_NODE_GUARD,
+            title: 'Guard',
+            description: 'Send your spirit to guard an ally, reducing every hit they take until it ends.',
+            flavorText: 'It steps into you and does not step out until the danger passes.',
+            order: 26,
+            tier: 11,
+            position: { x: 870, y: 290 },
+            prereqNodeIds: [COMMAND_CORE_NODE_LOYAL_COMPANION],
+            exclusiveWithNodeIds: [],
+            requirements: [
+                { type: 'anyResearched', treeId: COMMAND_CORE_TREE_ID, nodeIds: [COMMAND_CORE_NODE_LOYAL_COMPANION] },
+            ],
+            cost: COMMAND_GUARD_COST,
+            effects: [{ type: 'addCard', cardId: '0712' }],
         },
         {
             id: COMMAND_CORE_NODE_FRENZIED_FLURRY,
@@ -262,10 +280,10 @@ export const commandCoreTree: ResearchTreeDef = {
             order: 42,
             tier: 12,
             position: { x: 1120, y: 290 },
-            prereqNodeIds: [COMMAND_CORE_NODE_SPIRIT_STORM],
+            prereqNodeIds: [COMMAND_CORE_NODE_LOYAL_COMPANION],
             exclusiveWithNodeIds: [],
             requirements: [
-                { type: 'anyResearched', treeId: COMMAND_CORE_TREE_ID, nodeIds: [COMMAND_CORE_NODE_SPIRIT_STORM] },
+                { type: 'anyResearched', treeId: COMMAND_CORE_TREE_ID, nodeIds: [COMMAND_CORE_NODE_LOYAL_COMPANION] },
             ],
             cost: COMMAND_STORM_SURGE_COST,
             effects: [],

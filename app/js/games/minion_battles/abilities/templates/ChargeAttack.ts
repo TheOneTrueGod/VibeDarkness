@@ -1,6 +1,6 @@
 import { AbilityBase } from '../AbilityBase';
 import type { AbilityRecoveryRule, AbilityAISettings, AbilityNinjutsuConfig } from '../Ability';
-import { AbilityPhase, withJuggernautBeforeCooldown, type AbilityTimingInterval } from '../abilityTimings';
+import { AbilityPhase, trackingWindowEnd, withJuggernautBeforeCooldown, type AbilityTimingInterval } from '../abilityTimings';
 import type { AbilityStatic, ActivePreviewEngineContext, IAbilityPreviewGraphics, AttackBlockedInfo } from '../Ability';
 import type { CastBehaviourEntry } from '../castBehaviourTypes';
 import type { UnitTag } from '../../game/units/unitTag';
@@ -19,6 +19,7 @@ import {
 	createChargeCapsuleTargetPreview,
 	drawChargeCapsuleTimingTelegraph,
 	sweepTelegraphColorForViewer,
+	type ChargeTelegraphGrowth,
 } from '../previewHelpers';
 import { getDirectionFromTo } from '../targetHelpers';
 import { formatTooltipLegacyLines } from '../tooltipTokens';
@@ -105,6 +106,12 @@ export interface ChargeAttackConfig {
 	 * `trackingFraction` < 1).
 	 */
 	preciseAim?: boolean;
+	/**
+	 * How the windup telegraph's timing rectangle grows (`ChargeTelegraphGrowth`). `'trackThenLength'` shows the
+	 * aim locking in: the rectangle widens while the charge is still tracking (`trackingFraction`), then only
+	 * lengthens until the lunge. Default `'length'`.
+	 */
+	telegraphGrowth?: ChargeTelegraphGrowth;
 }
 
 /** Interval id of the tracking part of a charge windup (`trackingFraction`). */
@@ -136,6 +143,8 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 	private readonly config: ChargeAttackConfig;
 	/** End of windup interval (exclusive); same as lunge phase start. */
 	private readonly windupEnd: number;
+	/** Cast seconds the telegraph widens until (`telegraphGrowth: 'trackThenLength'`); 0 for plain length growth. */
+	private readonly telegraphTrackingEnd: number;
 
 	constructor(config: ChargeAttackConfig) {
 		super();
@@ -212,6 +221,9 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 				: []),
 			{ id: 'cooldown', start: reelEnd, end: reelEnd + cd, abilityPhase: AbilityPhase.Cooldown },
 		];
+		this.telegraphTrackingEnd = config.telegraphGrowth === 'trackThenLength'
+			? trackingWindowEnd(this.abilityTimings)
+			: 0;
 		this.targets = [{ type: 'pixel', label: 'Charge direction' }] as TargetDef[];
 		this.aiSettings = {
 			minRange: 0,
@@ -397,6 +409,7 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 			elapsed,
 			this.windupEnd,
 			c,
+			{ trackingEnd: this.telegraphTrackingEnd },
 		);
 	}
 

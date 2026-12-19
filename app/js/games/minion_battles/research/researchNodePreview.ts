@@ -16,7 +16,7 @@ import {
     getNodeLevel,
     getNodeMaxLevels,
 } from '../../../researchTrees/passiveBonuses';
-import { PASSIVE_STAT_LABELS } from '../../../researchTrees/passiveStatLabels';
+import { PASSIVE_STAT_BASES, PASSIVE_STAT_LABELS } from '../../../researchTrees/passiveStatLabels';
 import {
     getMissionStartResourcesFromResearch,
     getPetsFromResearch,
@@ -251,7 +251,7 @@ function collectAbilityChanges(
     }
     for (const effect of node.effects) {
         if (effect.type === 'addCard' && !replacedTo.has(effect.cardId)) pushUnique(unlocks, effect.cardId);
-        if (effect.type === 'grantPetAbility') pushUnique(unlocks, effect.abilityId);
+        // A pet ability is the spirit's own action; the player's command card that orders it is the unlock.
     }
     // Virtual roots are the weapon item, not a rewrite. Unlock the item's cards.
     for (const itemId of getVirtualRootItemIds(node)) {
@@ -599,6 +599,11 @@ function formatPassivePhrase(
     const label = PASSIVE_STAT_LABELS[key];
     const add = entry?.add ?? 0;
     const pct = Math.round(((entry?.mult ?? DEFAULT_PASSIVE_MULT) - DEFAULT_PASSIVE_MULT) * 100);
+    const base = PASSIVE_STAT_BASES[key];
+    if (base !== undefined) {
+        const total = applyPassiveBonusToBase(base, entry);
+        return `${label} ${Number.isInteger(total) ? total : total.toFixed(1)}`;
+    }
     if (add !== 0 && pct !== 0) return `${label} ${formatSigned(add)}, ${formatSigned(pct)}%`;
     if (pct !== 0) return `${label} ${formatSigned(pct)}%`;
     return `${label} ${formatSigned(add)}`;

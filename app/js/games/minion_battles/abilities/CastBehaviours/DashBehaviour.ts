@@ -27,6 +27,8 @@
  *  - withFinalMovePause(): the "pause for final move" option pauses where the dash ends (Dodge).
  *  - withOnEndWithoutHit(cb): called once when the window ends and the hitbox hit nothing (a whiff),
  *    so an ability can follow up where the dash landed (Pounce's Spirit Flurry).
+ *  - withSlashTrail(colors): a slash trail (`game/effects/slashTrail.ts`) from the start to the planned end,
+ *    growing over the window, like Spirit Storm's reposition (Bramble Patch's opening dash).
  */
 
 import type { Unit } from '../../game/units/Unit';
@@ -44,6 +46,7 @@ import type { HitboxDef } from '../hitboxDef';
 import { tryDamageOrBlock } from '../blockingHelpers';
 import { areEnemies } from '../../game/teams';
 import { worldToTile, type TileCoord } from '../tileAreaHelpers';
+import { createSlashTrail, type SlashTrailColors } from '../../game/effects/slashTrail';
 
 const AFTERIMAGE_DURATION = 6 / 60;
 const AFTERIMAGE_INITIAL_ALPHA = 0.75;
@@ -111,6 +114,7 @@ export class DashBehaviour implements CastBehaviour {
     /** When true a closer aim does not shorten the dash (see {@link withTravelFullDistance}). */
     private _travelFullDistance: boolean = false;
     private _onPathTile: ((ctx: CastBehaviourTickContext, tile: TileCoord) => void) | null = null;
+    private _slashTrail: SlashTrailColors | null = null;
     /**
      * Opt into the "pause for final move" pause at the end of the dash (a pause plane where the caster lands, so
      * the player can queue a move from there). For dashes with no Cooldown phase after them; one that has a
@@ -219,6 +223,12 @@ export class DashBehaviour implements CastBehaviour {
         return this;
     }
 
+    /** Leave a slash trail from the start to the planned end, growing over the window (a dash that moves). */
+    withSlashTrail(colors: SlashTrailColors): this {
+        this._slashTrail = colors;
+        return this;
+    }
+
     /**
      * Move at the fixed speed `maxDistance / windowLength` rather than spreading the (possibly
      * shorter) clamped distance over the whole window. A dash aimed closer than `maxDistance`
@@ -309,6 +319,14 @@ export class DashBehaviour implements CastBehaviour {
         );
         const endX = ctx.caster.x + dx;
         const endY = ctx.caster.y + dy;
+        if (this._slashTrail && totalDistance > 0) {
+            ctx.engine.addEffect(createSlashTrail(
+                { x: ctx.caster.x, y: ctx.caster.y },
+                { x: endX, y: endY },
+                ctx.windowSeconds ?? 0.15,
+                this._slashTrail,
+            ));
+        }
 
         let afterimage: DashPayload['afterimage'] = null;
         if (this._afterimagesEnabled) {

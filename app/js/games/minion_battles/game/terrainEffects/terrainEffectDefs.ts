@@ -134,8 +134,8 @@ export interface StandingTimeSlowDef {
 
 /** Shared id for every Miasma time slow (the cloud and Husk Grasp). They do not stack. */
 export const MIASMA_SLOW_SOURCE_ID = 'miasma_slow';
-/** Local time per world second while Miasma-slowed: 20% slower. */
-export const MIASMA_SLOW_TEMPO = 0.8;
+/** Local time per world second while Miasma-slowed: 30% slower. */
+export const MIASMA_SLOW_TEMPO = 0.7;
 /** World seconds of slow from standing in a Miasma cloud. */
 export const MIASMA_CLOUD_SLOW_SEC = 1;
 /** World seconds of slow from Husk Grasp's release. */

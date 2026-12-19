@@ -45,6 +45,9 @@ player sees their own.
    (`reactionPauseQuery.ts`). `requiresKnowledge` on a tutorial limits it to players holding another
    (e.g. systems) knowledge key, while progress stays under its own `tutorial` key.
 
+   `localUnitGrabbed` fires while the local player's unit holds a `GrabbedBuff`, optionally only for one
+   grab def (`grabDefId`; `tutorialGrab.ts`). Grabs are short, so pair it with `pauseGame: true` (Husk Grasp).
+
 5. Options on a tutorial:
    - `pauseGame: true` holds this player's simulation (`GameState.localSimulationHold`, local only, never
      synced) while the tutorial is up and lets it start on any frame, not just on their turn (the hook polls
