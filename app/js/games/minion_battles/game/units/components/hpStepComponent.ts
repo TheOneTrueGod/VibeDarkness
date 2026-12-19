@@ -11,7 +11,7 @@
  *  - A hit that crosses several steps queues ONE cast (the steps are all marked reached), or one per step with
  *    `castPerStep`, fired on successive ticks.
  *  - A queued cast waits while the unit casts any of `deferWhileCasting` (e.g. a channel that the cast would
- *    break), then fires on the first tick it can.
+ *    break) or burrows, then fires on the first tick it can.
  */
 
 import type { Unit } from '../Unit';

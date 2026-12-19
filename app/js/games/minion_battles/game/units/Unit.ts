@@ -76,6 +76,7 @@ import type {
 } from './unitTypes';
 import { attachDefComponents, type UnitComponentInstance } from './components/unitComponent';
 import './components/builtinComponents';
+import { isUnitBurrowing } from './components/burrowingNow';
 import { createCcArmourState, tickHardCcChainDecayAtRoundEnd, type UnitCcArmourState } from '../../crowdControl/ccArmourState';
 import { serializeUnit } from './unitToJSON';
 import { applySerializedUnitState, normalizeLegacyUnitIdentity } from './unitFromJSON';
@@ -694,7 +695,9 @@ export class Unit extends GameObject {
             !this.hasBuff(LIFTED_BUFF_TYPE) &&
             !this.hasBuff('exposed') &&
             !this.hasActingBlockingBuff() &&
-            !this.controlled
+            !this.controlled &&
+            // Read from the (serialized) burrow itself: `controlled` is not saved, so it is unset right after a restore.
+            !isUnitBurrowing(this)
         );
     }
 
@@ -707,11 +710,11 @@ export class Unit extends GameObject {
     }
 
     /**
-     * False while any buff with {@link Buff.blocksAbilities} is on this unit: it may still move, but must not
-     * start a cast. The single predicate read by AI cast picks and order application.
+     * False while any buff with {@link Buff.blocksAbilities} is on this unit (it may still move, but must not
+     * start a cast), or while it is burrowing (busy until it has fully risen). The single predicate read by AI cast picks and order application.
      */
     canStartAbilities(): boolean {
-        return !this.buffs.some((b) => b.blocksAbilities);
+        return !isUnitBurrowing(this) && !this.buffs.some((b) => b.blocksAbilities);
     }
 
     /** Fast check: does this unit have a buff of the given type? */

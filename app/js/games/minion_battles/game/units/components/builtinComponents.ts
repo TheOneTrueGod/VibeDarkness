@@ -12,3 +12,4 @@ import './nodeTree';
 import './nodeRegrowth';
 import './spawnerComponent';
 import './boardPiece';
+import './forcedCast';

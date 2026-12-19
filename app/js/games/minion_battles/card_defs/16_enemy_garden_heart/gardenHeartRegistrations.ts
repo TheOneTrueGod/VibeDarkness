@@ -17,12 +17,10 @@ import { registerRoundHopDestinationRule } from '../../game/units/components/rou
 import { ellipseOrbitAngle, ellipseOrbitClockwiseArc, moveAroundEllipseOrbit } from '../../game/geometry/ellipseOrbit';
 import { nearestPassablePoint } from '../../game/geometry/nearestPassablePoint';
 import { peekPhaseState } from '../../game/units/components/phaseComponent';
+import { forceCast } from '../../game/units/components/forcedCastHooks';
 import { registerCastRateRule } from '../../game/units/components/cadenceCastHooks';
 import { hasLivingChildren } from '../../game/units/components/nodeTree';
 import { registerNodeRegrowthCallback, registerNodeRegrowthTrickleRule } from '../../game/units/components/nodeRegrowthHooks';
-import { getAbility } from '../../abilities/AbilityRegistry';
-import { grantAbilityUses } from '../../abilities/abilityUses';
-import { executeUnitAbility } from '../../game/units/unitAbilityLifecycle';
 import { showUnitBanner } from '../../game/unitBanner';
 import type { GameEngine } from '../../game/GameEngine';
 import type { EngineContext } from '../../game/EngineContext';
@@ -206,17 +204,10 @@ registerNodeRegrowthCallback(GARDEN_REGROW_CALLBACK_ID, (heart, ctx, request) =>
     return grown.size;
 });
 
-/** Cast a forced (not on the ability list) ability from the Heart, the way the cadence cast does. */
-function castFromHeart(heart: Unit, abilityId: string | undefined, engine: EngineContext): void {
-    const ability = abilityId ? getAbility(abilityId) : undefined;
-    if (!ability) return;
-    grantAbilityUses(heart, ability.id, 1);
-    executeUnitAbility(heart, ability, [], engine);
-}
-
 /**
  * The Bared window opened (the Heart's last node died): the banner, and the phase's Bared attack: Bloom Burst in phase 1,
- * otherwise the Pinwheel for the phase's preset (`GARDEN_PINWHEEL_PRESET_BY_PHASE`).
+ * otherwise the Pinwheel for the phase's preset (`GARDEN_PINWHEEL_PRESET_BY_PHASE`). Bared mid-burrow, it attacks once
+ * it has risen (`forceCast`).
  */
 registerNodeRegrowthCallback(GARDEN_BARED_OPENED_CALLBACK_ID, (heart, ctx, request) => {
     if (request.event !== 'opened') return;
@@ -224,7 +215,7 @@ registerNodeRegrowthCallback(GARDEN_BARED_OPENED_CALLBACK_ID, (heart, ctx, reque
     const phase = gardenGrowthPhaseOf(heart);
     const preset = GARDEN_PINWHEEL_PRESET_BY_PHASE[phase];
     const abilityId = preset ? GARDEN_PINWHEEL_ABILITY_BY_PRESET[preset] : BLOOM_BURST_ABILITY_ID;
-    castFromHeart(heart, abilityId, ctx.engine);
+    forceCast(heart, abilityId, ctx.engine);
 });
 
 /** The Bared window ended and the whole tree regrew: the banner. */

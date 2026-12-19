@@ -6,6 +6,7 @@
 import type { EngineContext } from '../../EngineContext';
 import type { Unit } from '../Unit';
 import type { UnitComponentHooks } from './unitComponentHooks';
+import { isUnitBurrowing } from './burrowingNow';
 import { cadenceCastOptionsOf, peekCadenceCastState } from './cadenceCast';
 import { getAbility } from '../../../abilities/AbilityRegistry';
 import { grantAbilityUses } from '../../../abilities/abilityUses';
@@ -43,7 +44,7 @@ export const CADENCE_CAST_HOOKS: UnitComponentHooks = {
             // unit is held (a burrow, a stun): being held delays a cast, never loses it, banking no more than one.
             state.progress += (cadenceCastRate(unit, ctx.engine) * ctx.dt) / ROUND_DURATION;
             if (state.progress < 1) continue;
-            if (unit.controlled) {
+            if (unit.controlled || isUnitBurrowing(unit)) {
                 // Keep the overshoot (so the cadence does not slip by the hold), short of a second banked cast.
                 state.progress = Math.min(state.progress, 2 - 1e-6);
                 continue;

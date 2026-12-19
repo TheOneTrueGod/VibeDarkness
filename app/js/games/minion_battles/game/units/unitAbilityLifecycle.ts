@@ -31,6 +31,7 @@ import {
     syncNestedCardAbilityState,
 } from '../../abilities/abilityUses';
 import { initTelegraphCastPayload } from '../../abilities/telegraphTracking';
+import { isUnitBurrowing } from './components/burrowingNow';
 import { resolveActiveAbilityMode, resolveEffectiveMode, resolveModeAbilityId } from '../../abilities/resolveAbilityMode';
 
 function findCooldownInterval(intervals: AbilityTimingInterval[]): AbilityTimingInterval | undefined {
@@ -316,6 +317,9 @@ export function executeUnitAbility(
     /** Stamped on the new cast as `ActiveAbility.castPriority` (from `BattleOrder.castPriority`); omitted when undefined. */
     castPriority?: number,
 ): void {
+    // A burrowing unit is busy until it has fully risen, whoever asks: nothing starts and nothing is spent. A caller
+    // that owes the cast waits instead (`cadenceCast`, `hpStep`, `forceCast`).
+    if (isUnitBurrowing(unit)) return;
     // Cast-time fallback (e.g. Ice -> Blood when Water ran out since the order was submitted): same pure
     // resolver as the UI and order submission, so host and clients agree.
     let ability = abilityArg;

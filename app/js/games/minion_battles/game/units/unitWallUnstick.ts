@@ -17,6 +17,17 @@ import { CONTROLLED_SLINGSHOT } from '../gameConstants';
 import { interruptUnitAbilities } from './unitAbilityLifecycle';
 import { getUnitEffectiveSpeed, isEntombedProtectionActive, isUnitImmuneToTerrainHazards } from './unitAbilityQueries';
 import { isImmuneToForcedMovement } from './unitTag';
+import { isUnitBurrowing } from './components/burrowingNow';
+
+/**
+ * Wall recovery lets go of the unit. `controlled` is shared with burrows, and this runs every tick for every unit on
+ * open ground, so a burrow in progress keeps its hold: only the burrow itself ends it.
+ */
+function releaseWallControl(unit: Unit): void {
+    if (isUnitBurrowing(unit)) return;
+    unit.controlled = false;
+    unit.controlledUntilTime = null;
+}
 
 /**
  * Structures (units immune to forced movement, e.g. nests) cannot be pushed out of a wall. When rock
@@ -38,8 +49,7 @@ export function resolveStructureInTerrain(unit: Unit, engine: EngineContext): bo
     unit.wallStuckTime = 0;
     unit.wallEntryPoint = { x: unit.x, y: unit.y };
     unit.controlledSlingshotDir = null;
-    unit.controlled = false;
-    unit.controlledUntilTime = null;
+    releaseWallControl(unit);
     return true;
 }
 
@@ -59,8 +69,7 @@ export function tickWallUnstick(unit: Unit, dt: number, engine: EngineContext): 
         unit.wallEntryPoint = { x: unit.x, y: unit.y };
         unit.wallStuckTime = 0;
         unit.controlledSlingshotDir = null;
-        unit.controlled = false;
-        unit.controlledUntilTime = null;
+        releaseWallControl(unit);
         return;
     }
 
@@ -73,8 +82,7 @@ export function tickWallUnstick(unit: Unit, dt: number, engine: EngineContext): 
     // unit ignores terrain hazards (juggernaut): no ejection, no bounce damage, no interrupt.
     if (isEntombedProtectionActive(unit, engine) || isUnitImmuneToTerrainHazards(unit, gameTime)) {
         unit.wallStuckTime = 0;
-        unit.controlled = false;
-        unit.controlledUntilTime = null;
+        releaseWallControl(unit);
         return;
     }
 

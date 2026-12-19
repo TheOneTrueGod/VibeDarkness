@@ -6,6 +6,7 @@
 import type { EngineContext } from '../../EngineContext';
 import type { Unit } from '../Unit';
 import type { UnitComponentHooks } from './unitComponentHooks';
+import { isUnitBurrowing } from './burrowingNow';
 import { hpStepsReached, hpStepTriggersOf, peekHpStepState, type HpStepState, type HpStepTriggerDef } from './hpStepComponent';
 import { getAbility } from '../../../abilities/AbilityRegistry';
 import { grantAbilityUses } from '../../../abilities/abilityUses';
@@ -52,7 +53,8 @@ export const HP_STEP_HOOKS: UnitComponentHooks = {
             if (!state || !unit.isAlive()) continue;
             const triggers = hpStepTriggersOf(unit);
             updateHpSteps(unit, state, triggers);
-            if (state.pending.length > 0) tryFire(unit, state, triggers, ctx.engine);
+            // Burrowing: the queued casts wait until it has risen.
+            if (state.pending.length > 0 && !isUnitBurrowing(unit)) tryFire(unit, state, triggers, ctx.engine);
         }
     },
 };

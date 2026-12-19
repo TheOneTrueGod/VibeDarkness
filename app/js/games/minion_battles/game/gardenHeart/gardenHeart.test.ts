@@ -470,6 +470,10 @@ describe('Pod Mortar', () => {
     });
 });
 
+/** How long a node's own hop keeps it busy: a birth that comes due during one waits this long at most. */
+const NODE_HOP_SECONDS = (({ closeSeconds, sinkSeconds, travelSeconds, riseSeconds }) =>
+    closeSeconds + sinkSeconds + travelSeconds + riseSeconds)(GARDEN_NODE_HOP.burrow);
+
 describe('Hive Gourd', () => {
     it('keeps birthing swarmlings and slimes up to its cap, alternating the kinds', () => {
         setupEngine();
@@ -478,7 +482,7 @@ describe('Hive Gourd', () => {
         const run = (seconds: number): void => stepSeconds(seconds, () => (player.hp = player.maxHp));
         run(2);
         expect(peekSpawnerState(gourd)!.spawnedIds).toHaveLength(0);
-        run(5);
+        run(5 + NODE_HOP_SECONDS);
         const first = peekSpawnerState(gourd)!.spawnedIds;
         expect(first).toHaveLength(1);
         expect(engine.getUnit(first[0]!)!.characterId).toBe('swarmling');
@@ -502,7 +506,7 @@ describe('Hive Gourd', () => {
         run(0.1);
         expect(peekSpawnerState(gourd)!.spawnedIds).toHaveLength(HIVE_GOURD_MAX_CHILDREN - 1);
         // A fresh interval has to pass before the replacement grows.
-        run(HIVE_GOURD_INTERVAL_SEC + 0.5);
+        run(HIVE_GOURD_INTERVAL_SEC + NODE_HOP_SECONDS + 0.5);
         expect(peekSpawnerState(gourd)!.spawnedIds).toHaveLength(HIVE_GOURD_MAX_CHILDREN);
 
         const json = serializeUnit(gourd, engine.gameTick);
@@ -983,6 +987,23 @@ describe('Bared windows, Severance and regrowth', () => {
         expect(thorns.every((p) => p.hitRule?.kind === 'allExceptKin')).toBe(true);
     });
 
+    it('Bared in the middle of its round move, the Heart opens its attack only once it has risen', () => {
+        const heart = heartInPhase(2);
+        growGardenTree(growCtx(), heart, 2);
+        stepSeconds(1 / 60);
+        const hop = peekRoundHopState(heart)!;
+        hop.nextAtGameTime = 0;
+        for (let i = 0; i < 600 && !hop.burrow; i++) stepSeconds(1 / 60);
+        expect(hop.burrow).not.toBeNull();
+        killTree(heart);
+        for (let i = 0; i < 600 && hop.burrow; i++) {
+            stepSeconds(1 / 60);
+            if (hop.burrow) expect(heart.activeAbilities).toHaveLength(0);
+        }
+        stepSeconds(0.1);
+        expect(heart.activeAbilities.map((a) => a.abilityId)).toContain(PINWHEEL_ABILITY_ID);
+    });
+
     it('phase 4 opens with the Doubled Pinwheel', () => {
         const heart = heartInPhase(4);
         growGardenTree(growCtx(), heart, 4);
@@ -1372,7 +1393,7 @@ describe('Wild garden attacks', () => {
         setupEngine();
         const gourd = addEnemy(ENEMY_HIVE_GOURD, centre(20), centre(20));
         const player = addPlayer(centre(2), centre(2));
-        stepSeconds(8, () => (player.hp = player.maxHp));
+        stepSeconds(8 + NODE_HOP_SECONDS, () => (player.hp = player.maxHp));
         const children = peekSpawnerState(gourd)!.spawnedIds.map((id) => engine.getUnit(id)!);
         expect(children.length).toBeGreaterThan(0);
         for (const child of children) expect(hasUnitTag(child, UnitTag.GardenKin)).toBe(true);

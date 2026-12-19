@@ -2,7 +2,8 @@
  * `spawner` component hooks (state in `spawnerComponent.ts`). `tick` runs the shared spawner core once per living
  * spawner per simulation tick: the first tick schedules the first burst one interval away, later ticks spawn when the
  * timer is due and the cap allows. While the spawner is at its cap the timer is held one interval ahead, so killing a
- * child starts a fresh wait before its replacement grows. Spawn positions and ids come from the engine's seeded RNG and id source, so every
+ * child starts a fresh wait before its replacement grows. A burst that comes due while the spawner burrows waits until
+ * it has risen (delayed, not lost). Spawn positions and ids come from the engine's seeded RNG and id source, so every
  * client spawns the same children.
  *
  * What a child looks like is a `SpawnerSpec` registered by id (`registerSpawnerSpec`), keyed by the component's
@@ -11,6 +12,7 @@
 
 import type { Unit } from '../Unit';
 import { addUnitTag } from '../unitTag';
+import { isUnitBurrowing } from './burrowingNow';
 import type { UnitComponentContext, UnitComponentHooks } from './unitComponentHooks';
 import {
     buildNestSpawnContext,
@@ -56,6 +58,7 @@ export function tickSpawnerUnit(unit: Unit, ctx: UnitComponentContext): void {
         live.nextSpawnAtGameTime = ctx.gameTime + Math.max(MIN_SPAWN_INTERVAL_SEC, spec.intervalSec(options));
         return;
     }
+    if (isUnitBurrowing(unit)) return; // busy: the timer is left alone, so a due burst fires once it has risen
     tickSpawner({
         spawner: unit,
         cfg: options,

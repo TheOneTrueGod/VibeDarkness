@@ -38,6 +38,7 @@ import {
     type SproutExclusionZone,
 } from './phaseDef';
 import { TERRAIN_PROPERTIES } from '../../../terrain/TerrainType';
+import { peekForcedCastState } from './forcedCast';
 import { phasesOf, type ActiveBurrow, type UnitPhaseState } from './phaseComponent';
 
 // ---------------------------------------------------------------------------
@@ -271,6 +272,7 @@ export function beginBurrow(
     engine: EngineContext,
 ): void {
     interruptUnitAbilities(unit, engine);
+    dropForcedCasts(unit);
     unit.clearMovement();
     state.burrow = {
         phaseId: sourceId,
@@ -288,6 +290,12 @@ export function beginBurrow(
     applyTerraform(def, 'close', state.burrow, engine);
     runCallback(def, 'close', unit, engine);
     advanceStages(unit, state, def, engine); // zero-length stages
+}
+
+/** A new burrow (e.g. a phase retreat over a hop) ends the casts still waiting on the old one, as it does running ones. */
+function dropForcedCasts(unit: Unit): void {
+    const forced = peekForcedCastState(unit);
+    if (forced) forced.pending = [];
 }
 
 /** The telegraph fields an eruption puts on the burrow. A harmless eruption (no damage) shows no blast circle. */
@@ -316,6 +324,7 @@ export function beginBurrowUnderground(
     delaySeconds = 0,
 ): void {
     interruptUnitAbilities(unit, engine);
+    dropForcedCasts(unit);
     unit.clearMovement();
     unit.x = from.x;
     unit.y = from.y;

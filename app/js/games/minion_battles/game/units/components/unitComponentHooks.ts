@@ -57,6 +57,8 @@ import { ROUND_HOP_COMPONENT } from './roundHop';
 import { ROUND_HOP_HOOKS } from './roundHopHooks';
 import { CADENCE_CAST_COMPONENT } from './cadenceCast';
 import { CADENCE_CAST_HOOKS } from './cadenceCastHooks';
+import { FORCED_CAST_COMPONENT } from './forcedCast';
+import { FORCED_CAST_HOOKS } from './forcedCastHooks';
 import { SPAWNER_HOOKS } from './spawnerHooks';
 import { BOARD_PIECE_COMPONENT } from './boardPiece';
 import { BOARD_PIECE_HOOKS } from '../../boardPieces/boardPieceHooks';
@@ -126,6 +128,8 @@ const HOOK_ENTRIES: HookEntry[] = [
     { type: ROUND_HOP_COMPONENT, hooks: ROUND_HOP_HOOKS },
     // Cadence casts: after phases and hops, so a unit that started burrowing this tick (controlled) does not cast.
     { type: CADENCE_CAST_COMPONENT, hooks: CADENCE_CAST_HOOKS },
+    // Forced casts held back by a burrow: after every burrow source, so they fire on the tick the unit has risen.
+    { type: FORCED_CAST_COMPONENT, hooks: FORCED_CAST_HOOKS },
     // Generic spawners (Hive Gourd): after node trees so a child spawned this tick is not leashed until next tick.
     { type: SPAWNER_COMPONENT, hooks: SPAWNER_HOOKS },
     // Board pieces: after phases and cadence casts, so a piece stunned this tick (controlled) loses its move.
