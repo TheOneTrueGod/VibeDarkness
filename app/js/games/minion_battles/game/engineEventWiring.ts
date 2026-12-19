@@ -10,6 +10,7 @@ import type { DamageTakenEvent } from './EventBus';
 import { createDamageTakenEffect, createHealEffect } from './createDamageTakenEffect';
 import { applyDeathSequence } from './deathSequences/applyDeathSequence';
 import { Effect } from './effects/Effect';
+import { createRevivePulse } from './effects/revivePulse';
 import { applyVisualEffectDefs } from './effects/applyVisualEffectDefs';
 import { STACK_GHOST_DURATION } from './effect_defs/movementEffects';
 import { FingerprintEvent } from './Fingerprint';
@@ -29,7 +30,8 @@ import { registerGuardReturnListener } from '../card_defs/07_command_core/0712_G
 export function wireCoreEventListeners(engine: GameEngine): void {
     engine.eventBus.clear();
     // Clearing drops the listeners resources subscribed when their units were added or restored; re-attach them.
-    for (const unit of [...engine.units, ...engine.state.unitManager.getExiledUnits().map((r) => r.unit)]) {
+    const outOfPlay = [...engine.state.unitManager.getExiledUnits(), ...engine.state.unitManager.getCorpses()];
+    for (const unit of [...engine.units, ...outOfPlay.map((r) => r.unit)]) {
         for (const resource of unit.resources) resource.attach(unit, engine.eventBus);
     }
     engine.state.unitManager.registerListeners();
@@ -69,7 +71,7 @@ export function wireCoreEventListeners(engine: GameEngine): void {
         const def = getUnitDefEntry(unit.characterId as UnitDefId);
         if (def?.deathSequence) applyDeathSequence(def.deathSequence, unit, engine);
         else if (def?.onDeathVisualEffects?.length) applyVisualEffectDefs(def.onDeathVisualEffects, unit, engine);
-        // Component death hooks (e.g. lanternite torch removal and Spore Rebirth) run after the visual death.
+        // Component death hooks (e.g. lanternite torch removal) run after the visual death.
         runUnitComponentDeath(unit, engine.buildUnitComponentContext(0), data.killerUnitId ?? null);
         // Pets gone for good (spirit clones, other ephemeral pets) leave their owner's pet list.
         releaseDeadPetFromOwner(unit, (id) => engine.getUnit(id));
@@ -156,6 +158,10 @@ export function wireCoreEventListeners(engine: GameEngine): void {
             engine.hashString32(data.unitId),
             engine.hashString32(data.killerUnitId ?? ''),
         );
+    });
+    engine.eventBus.on('unit_revived', (data) => {
+        engine.mixRuntimeFingerprint(FingerprintEvent.SPAWN, engine.hashString32(data.unitId), Math.floor(data.x), Math.floor(data.y));
+        engine.addEffect(createRevivePulse(data.x, data.y));
     });
     engine.eventBus.on('projectile_hit', (data) => {
         engine.mixRuntimeFingerprint(

@@ -4,7 +4,7 @@
  */
 
 import type { UnitComponentHooks } from '../units/components/unitComponentHooks';
-import { isLanterniteCreature, lanterniteStateOf } from '../units/components/lanterniteComponent';
+import { isLanterniteCreature } from '../units/components/lanterniteComponent';
 import { processLanterniteNests } from './lanterniteNestTick';
 import { processLanternitePulseMilestone, removeLanterniteLightSources } from './lanternitePulse';
 
@@ -27,11 +27,6 @@ export const LANTERNITE_HOOKS: UnitComponentHooks = {
         });
     },
 
-    // Spore Rebirth respawns must follow every nest spawn of the tick (this used to run after both nest ticks).
-    lateTick(ctx) {
-        ctx.state.lanterniteRespawnManager.gameTick(ctx.gameTime, ctx.engine, ctx.eventBus);
-    },
-
     onRoundMilestone(milestone, ctx) {
         processLanternitePulseMilestone(milestone, {
             units: ctx.units,
@@ -43,12 +38,8 @@ export const LANTERNITE_HOOKS: UnitComponentHooks = {
     },
 
     onDeath(unit, ctx) {
-        // Nests carry the component too; only the creature drops a torch and is reborn.
+        // Nests carry the component too; only the creature drops a torch.
         if (!isLanterniteCreature(unit)) return;
         removeLanterniteLightSources(unit.id, ctx.lightSources);
-        // Nest-owned lanternites are replaced by their nest, not by Spore Rebirth.
-        if (lanterniteStateOf(unit).nestOwnerUnitId == null) {
-            ctx.state.lanterniteRespawnManager.onLanterniteUnitDied(unit.x, unit.y, ctx.gameTime);
-        }
     },
 };

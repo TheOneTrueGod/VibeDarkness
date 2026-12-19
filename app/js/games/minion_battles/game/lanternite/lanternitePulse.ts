@@ -10,7 +10,6 @@ import { createSpawnerState } from '../units/components/spawnerCore';
 
 export { LANTERNITE_CHARACTER_ID, LANTERNITE_NEST_CHARACTER_ID } from './lanterniteIds';
 export const LANTERNITE_SOUL_SAP_MAX_HP_FRACTION = 0.07;
-export const LANTERNITE_RESPAWN_DELAY_SEC = 3;
 export const LANTERNITE_TORCH_LIGHT = 4;
 export const LANTERNITE_TORCH_RADIUS_TILES = 3;
 export const LANTERNITE_NEST_LIGHT = 6;
@@ -37,7 +36,7 @@ function applySoulSap(lanternite: Unit, eventBus: EventBus): void {
     lanternite.hp = Math.min(lanternite.hp, lanternite.maxHp);
 }
 
-/** Remove lantern glow owned by this lantern unit (call on death before respawn bookkeeping). */
+/** Remove lantern glow owned by this lantern unit (call on death). */
 export function removeLanterniteLightSources(ownerLanternUnitId: string, lightSources: LightSource[]): void {
     const torchId = `lantern_torch_${ownerLanternUnitId}`;
     for (const ls of lightSources) {

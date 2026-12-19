@@ -73,6 +73,7 @@ import {
 import { shieldOfLightScenario } from './abilities/shieldOfLightScenario';
 import { shieldOfLightBlockScenario } from './abilities/shieldOfLightBlockScenario';
 import { wordCommandScenario } from './abilities/wordCommandScenario';
+import { proximityReviveScenario, resurrectFallenPlayerScenario } from './general/corpses';
 import {
     layHandsPunchAndBlastScenario,
     layHandsNoEmitterScenario,
@@ -90,7 +91,7 @@ import {
     shiningBlockStrengtheningLightScenario,
 } from './abilities/techShieldScenarios';
 import { lanterniteNestBuildScenario, lanterniteNestDualSpawnScenario, lanterniteSharedConstructionScenario, lanterniteDefenderAttackScenario, lanterniteDefenderTracksMovingTargetScenario, lanterniteNestThornSpreadScenario } from './general/lanternites';
-import { lanterniteDeathBehaviorsScenario, lanterniteNestOwnedNoRespawnScenario } from './general/lanterniteDeath';
+import { lanterniteDeathBehaviorsScenario } from './general/lanterniteDeath';
 import {
     petAutoEngageScenario,
     petBusyBlocksCommandScenario,
@@ -247,7 +248,6 @@ export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     lanterniteDefenderTracksMovingTargetScenario,
     lanterniteNestThornSpreadScenario,
     lanterniteDeathBehaviorsScenario,
-    lanterniteNestOwnedNoRespawnScenario,
     lightingIlluminatesAreaScenario,
     lightDelayedFadeScenario,
     campfireDecayScenario,
@@ -293,6 +293,8 @@ export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     shieldOfLightScenario,
     shieldOfLightBlockScenario,
     wordCommandScenario,
+    resurrectFallenPlayerScenario,
+    proximityReviveScenario,
     layHandsPunchAndBlastScenario,
     layHandsNoEmitterScenario,
     layHandsMissStillDetonatesScenario,
@@ -409,6 +411,7 @@ const GENERAL_GROUP_ORDER: { slug: string; section: string }[] = [
     { slug: 'lighting', section: 'Lighting' },
     { slug: 'visibility', section: 'Visibility' },
     { slug: 'pets', section: 'Pets' },
+    { slug: 'corpses', section: 'Corpses' },
     { slug: 'ai', section: 'AI' },
     { slug: 'world-modifiers', section: 'World Modifiers' },
     { slug: 'darkness-strength', section: 'Darkness Strength' },

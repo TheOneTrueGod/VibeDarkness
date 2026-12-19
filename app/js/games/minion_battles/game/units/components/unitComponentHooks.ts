@@ -9,7 +9,7 @@
  *
  * | Dispatcher | Called from `GameEngine` | Hook |
  * |---|---|---|
- * | `runUnitComponentTick` | the nest phase of the simulation tick (after lighting, before cleanup) | `tick` for every type, then `lateTick` for every type |
+ * | `runUnitComponentTick` | the nest phase of the simulation tick (after lighting, before cleanup) | `tick` |
  * | `runUnitComponentRoundMilestone` | the round-start block (after unit round-start work) and the round-half block | `onRoundMilestone` |
  * | `runUnitComponentDeath` | the `unit_died` listener, right after the def's death sequence / visual effects | `onDeath` for each component the dying unit carries |
  *
@@ -18,7 +18,7 @@
  * The `phase` component (`phaseHooks.ts`) uses `tick` to end phase transitions and check non-damage phase conditions;
  * HP conditions are also checked by `UnitManager` right after `damage_taken`.
  *
- * `tick`, `lateTick` and `onRoundMilestone` are type-level: they run once per call and iterate `ctx.units` themselves.
+ * `tick` and `onRoundMilestone` are type-level: they run once per call and iterate `ctx.units` themselves.
  * Many behaviours span units (pooled construction, a nest counting its children), and RNG draws and id allocation must
  * keep a fixed order across units, so one pass per type is the deterministic shape. `onDeath` is per unit.
  *
@@ -28,7 +28,6 @@
 
 import type { EventBus } from '../../EventBus';
 import type { EngineContext } from '../../EngineContext';
-import type { GameState } from '../../GameState';
 import type { MapSegmentPOI } from '../../../terrain/segmentSchema';
 import type { LightSource } from '../../lightSources/LightSource';
 import type { EffectEmitter } from '../../effects/EffectEmitter';
@@ -76,8 +75,6 @@ export interface UnitComponentContext {
     eventBus: EventBus;
     /** The engine, for id allocation and as the `EngineContext` managers expect. */
     engine: EngineContext;
-    /** Game state, for per-battle managers a component's hooks drive (e.g. the lanternite respawn queue). */
-    state: GameState;
     addUnit(unit: Unit, spawnSource?: SpawnSource): void;
     mapPOIs: readonly MapSegmentPOI[];
     mapNetwork: MapNetworkManager;
@@ -91,8 +88,6 @@ export interface UnitComponentContext {
 export interface UnitComponentHooks {
     /** Once per simulation tick, in the nest phase. Iterate `ctx.units` and act on units carrying the component. */
     tick?(ctx: UnitComponentContext): void;
-    /** After every type's `tick` (for work that must follow all spawning this tick, such as a respawn queue). */
-    lateTick?(ctx: UnitComponentContext): void;
     /** Round start / round half. */
     onRoundMilestone?(milestone: UnitComponentMilestone, ctx: UnitComponentContext): void;
     /** A unit carrying this component died. `ctx.units` still contains it. */
@@ -153,7 +148,6 @@ export function listHookedComponentIds(): string[] {
 
 export function runUnitComponentTick(ctx: UnitComponentContext): void {
     for (const e of HOOK_ENTRIES) e.hooks.tick?.(ctx);
-    for (const e of HOOK_ENTRIES) e.hooks.lateTick?.(ctx);
 }
 
 export function runUnitComponentRoundMilestone(milestone: UnitComponentMilestone, ctx: UnitComponentContext): void {

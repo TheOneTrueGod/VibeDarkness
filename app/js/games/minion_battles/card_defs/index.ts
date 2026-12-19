@@ -49,6 +49,7 @@ import { ThornStompCard } from './0016_ThornStomp/0016Ability';
 import { RaiseShieldCard } from './0104_RaiseShield/0104Ability';
 import { LaserShieldCard } from './0106_LaserShield/0106Ability';
 import { ThrowTorchCard } from './utility/0601_ThrowTorch/0601Ability';
+import { ResurrectCard } from './utility/0602_Resurrect/0602Ability';
 import { PistolCard } from './0203_Pistol/0203Ability';
 import { SMGCard } from './0204_SMG/0204Ability';
 import { ShotgunCard } from './0205_Shotgun/0205Ability';
@@ -186,6 +187,7 @@ const cardDefs: CardDef[] = [
     ShotgunCard,
     ShiningBlockCard,
     BeastClawCard,
+    ResurrectCard,
     ClawCard,
     SwingSwordCard,
     SwingBatPipeBatCard,

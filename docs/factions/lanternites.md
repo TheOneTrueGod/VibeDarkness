@@ -58,10 +58,6 @@ Networked Lanternites carry ability **`0010` (Light Pulse)**:
 - **Prefire:** 0.7 s (0.4 s aim + 0.3 s fire)
 - No chasing — Lanternites only fire when an enemy happens to be in range
 
-### Free Lanternite Respawn
-
-A Lanternite with **no** nest owner (spawned directly into a mission) respawns **3 seconds** after death at the position it died.
-
 ### Unit Stats
 
 | Unit | HP | Speed | Perception | Size | Team |
@@ -74,7 +70,7 @@ A Lanternite with **no** nest owner (spawned directly into a mission) respawns *
 ## Code Map [Draft]
 
 ### Core Lanternite systems
-- `app/js/games/minion_battles/game/lanternite/lanternitePulse.ts` — Soul Sap pulse, torch light management, free-unit respawn scheduling, mission start init (`prepareLanterniteNestForMissionStart`)
+- `app/js/games/minion_battles/game/lanternite/lanternitePulse.ts` — Soul Sap pulse, torch light management, mission start init (`prepareLanterniteNestForMissionStart`)
 - `app/js/games/minion_battles/game/lanternite/lanterniteNestTick.ts` — per-tick nest pacing; construction completion loop (scouts → new nest spawn); role-aware networked spawn logic; legacy patrol fallback
 - `app/js/games/minion_battles/game/lanternite/lanterniteNetworkUtils.ts` — nest-network query helpers built on `MapNetworkManager`: `findUnoccupiedConnectedNestPoi`, `countAliveChildrenByRole`
 
@@ -102,7 +98,7 @@ A Lanternite with **no** nest owner (spawned directly into a mission) respawns *
 - Mission POI `col`/`row` (e.g. in `007_ember_threshold.ts`) are **stitched-world coordinates** (not segment-local), matching `terrainGrid.gridToWorld(col, row)` in the 44×44 stitched grid; network node positions are segment-local and auto-offset by `getMissionSegmentNetwork`
 
 ### Engine integration
-- `app/js/games/minion_battles/game/GameEngine.ts` — passes `mapPOIs` and `mapNetwork` (the `MapNetworkManager` instance) to `processLanterniteNests` each tick; `drainLanterniteRespawns()` for free-unit respawn
+- `app/js/games/minion_battles/game/GameEngine.ts` — passes `mapPOIs` and `mapNetwork` (the `MapNetworkManager` instance) to `processLanterniteNests` each tick
 
 ### Mission
 - `app/js/games/minion_battles/storylines/WorldOfDarkness/missions/007_ember_threshold.ts` — `networked: true`, `nestPoiId: 'nest_west'`, `scoutConstructionSec: 12`; `maxLanternites: 3`, `spawnIntervalSec: 14`

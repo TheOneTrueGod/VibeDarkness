@@ -18,7 +18,7 @@ import {
 } from './lanternitePulse';
 import type { LightSource } from '../lightSources/LightSource';
 import { findUnoccupiedConnectedNestPoi, countAliveChildrenByRole } from './lanterniteNetworkUtils';
-import { UnitTag } from '../units/unitTag';
+import { addUnitTag, UnitTag } from '../units/unitTag';
 import { IntervalEmitter, type EffectEmitter } from '../effects/EffectEmitter';
 import { Effect } from '../effects/Effect';
 import { spawnUnit } from '../units/spawning/spawnUnit';
@@ -234,6 +234,7 @@ export function processLanterniteNests(params: {
                     lanterniteStateOf(u).homeNestPoiId === lanterniteStateOf(unit).targetNestPoiId,
             );
             if (alreadyOccupied) {
+                addUnitTag(unit, UnitTag.NoCorpse);
                 unit.hp = 0;
                 unit.active = false;
                 params.eventBus.emit('unit_died', { unitId: unit.id, killerUnitId: null });
@@ -289,10 +290,7 @@ export function processLanterniteNests(params: {
             upsertNestLightSource({ nest: newNest, addLightSource: params.addLightSource, lightSources: params.lightSources });
         }
 
-        // Claim the scout as owned by the new nest before killing it so the global
-        // respawn manager (which only respawns ownerless lanternites) does not queue
-        // a replacement. Pre-spawned scouts start with no owner.
-        lanterniteStateOf(unit).nestOwnerUnitId = newNest.id;
+        addUnitTag(unit, UnitTag.NoCorpse);
         unit.hp = 0;
         unit.active = false;
         params.eventBus.emit('unit_died', { unitId: unit.id, killerUnitId: null });

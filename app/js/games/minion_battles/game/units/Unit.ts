@@ -90,6 +90,7 @@ import { applyDamageToUnit, applyDamageToUnitDetailed, tickUnitDarknessCorruptio
 import type { FrozenHitPolicy } from '../time/timeConstants';
 import type { UnitTerrainHazardState } from '../terrainHazards/drowning';
 import { MIN_EFFECTIVE_MAX_HP_PCT } from './injury';
+import type { UnitStatistics } from './unitStatistics';
 import type { SenseGrant, SenseProfile } from '../visibility/senses';
 
 export type {
@@ -115,6 +116,8 @@ export class Unit extends GameObject {
     maxHp: number;
     /** Cumulative injury from damage taken (`injury.ts`): a "lost ceiling". Never mutates maxHp — see getEffectiveMaxHp(). */
     hpInjury: number = 0;
+    /** Battle counts for stats screens (`unitStatistics.ts`). Never read by the simulation. */
+    statistics: UnitStatistics = {};
     /**
      * Fraction of base max HP removed at fight start because the character was hungry (0, 0.25 or 0.5).
      * Informational: maxHp is already lowered when this is set (see `applyFightStartHunger`).

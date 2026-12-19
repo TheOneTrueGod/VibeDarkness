@@ -3,7 +3,7 @@ import type { Unit } from '../Unit';
 import { defineUnitComponent, findComponentState, getComponentOptions, getComponentState } from './unitComponent';
 
 export interface UnitLanterniteState {
-    /** Set on Lanternites from a nest; skips global Lanternite corpse respawn. */
+    /** The nest this Lanternite belongs to, if any. */
     nestOwnerUnitId: string | null;
     /** Fixed far endpoint for nest-spawn Lanternite patrol legs. */
     patrolFarWorld: { x: number; y: number } | null;

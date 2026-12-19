@@ -32,7 +32,6 @@ export interface ResolvedMapNetwork {
  * membership repopulates itself via `buildInitialMembership` immediately after any restore — so
  * there is nothing authoritative to persist yet. Kept as a real (if empty) type — rather than omitting
  * `toJSON`/`restoreFromJSON` entirely — so a future authoritative field has an obvious place to
- * land, and so this doesn't read as "forgot to serialize" the way `LanterniteRespawnManager`'s
- * total lack of serialization does (see `game/lanternite/LanterniteRespawnManager.ts`).
+ * land, and so this doesn't read as "forgot to serialize".
  */
 export type SerializedMapNetwork = Record<string, never>;

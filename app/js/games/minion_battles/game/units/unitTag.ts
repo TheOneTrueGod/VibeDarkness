@@ -66,6 +66,8 @@ export enum UnitTag {
      * See {@link isInCutscene}. Applied by the `addUnitTag` trigger action.
      */
     Cutscene = 'cutscene',
+    /** Leaves no corpse even when its def says it does: it was used up, not killed (e.g. a scout that became a nest). */
+    NoCorpse = 'noCorpse',
 }
 
 /** True while the unit carries {@link UnitTag.Cutscene}: immune to all HP loss and never owes orders. */

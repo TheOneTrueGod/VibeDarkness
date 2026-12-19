@@ -152,6 +152,8 @@ export interface SerializedGameState {
     units: Record<string, unknown>[];
     /** Units temporarily out of play (see `game/units/exile.ts`). Omitted when none. */
     exiledUnits?: import('./units/exile').SerializedExiledUnitRecord[];
+    /** Bodies of the dead, oldest first (see `game/units/corpses.ts`). Omitted when none. */
+    corpses?: import('./units/corpses').SerializedCorpseRecord[];
     projectiles: Record<string, unknown>[];
     waitingForOrders: WaitingForOrders | null;
     /** Orders scheduled for future ticks (included in checkpoints). */

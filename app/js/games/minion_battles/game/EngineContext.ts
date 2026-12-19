@@ -77,6 +77,12 @@ export interface EngineContext {
     /** An exiled unit by id (`getUnit` only finds units in play). */
     getExiledUnit(id: string): Unit | undefined;
     getExiledUnits(): readonly import('./units/exile').ExiledUnitRecord[];
+    /** A dead unit by id, while its corpse lies on the field (`game/units/corpses.ts`). */
+    getCorpse(id: string): Unit | undefined;
+    /** Corpses on the field, oldest first. None of them are in `units`. */
+    getCorpses(): readonly import('./units/corpses').CorpseRecord[];
+    /** Bring a dead unit back where its corpse lies. Undefined when it has no corpse. */
+    reviveCorpse(unitId: string, opts?: import('./units/corpses').ReviveOptions): Unit | undefined;
     getAllies(caster: Unit): Unit[];
     addSpecialTile(tile: SpecialTile): void;
     damageSpecialTile(tileId: string, amount: number): boolean;

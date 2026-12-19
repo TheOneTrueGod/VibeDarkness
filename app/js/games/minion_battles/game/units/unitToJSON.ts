@@ -17,6 +17,7 @@ export function serializeUnit(unit: Unit, currentGameTick: number): Record<strin
         maxHp: unit.maxHp,
         hpInjury: unit.hpInjury,
         hungerPenalty: unit.hungerPenalty,
+        ...(Object.keys(unit.statistics).length > 0 ? { statistics: { ...unit.statistics } } : {}),
         ...(unit.stackSize !== 1 ? { stackSize: unit.stackSize } : {}),
         speed: unit.speed,
         teamId: unit.teamId,

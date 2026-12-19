@@ -104,6 +104,8 @@ import { windCutEffectDef, windScatterEffectDef } from './windCutEffects';
 import { WIND_CUT_EFFECT_TYPE, WIND_SCATTER_EFFECT_TYPE } from '../effects/windCut';
 import { absorbParticleEffectDef } from './absorbBurstEffects';
 import { ABSORB_PARTICLE_EFFECT_TYPE } from '../effects/absorbBurst';
+import { homingIconEffectDef } from './homingIconEffects';
+import { HOMING_ICON_EFFECT_TYPE } from '../effects/homingIcons';
 import { COMMAND_CUE_EFFECT_TYPE } from '../effects/commandCue';
 import { TEMPO_ORB_EFFECT_TYPE, TEMPO_SPEED_LINE_EFFECT_TYPE } from '../effects/buffParticleAura';
 import {
@@ -229,6 +231,7 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [WIND_CUT_EFFECT_TYPE]: windCutEffectDef,
     [WIND_SCATTER_EFFECT_TYPE]: windScatterEffectDef,
     [ABSORB_PARTICLE_EFFECT_TYPE]: absorbParticleEffectDef,
+    [HOMING_ICON_EFFECT_TYPE]: homingIconEffectDef,
     [BOARD_SQUARE_GLOW_EFFECT_TYPE]: boardSquareGlowEffectDef,
     [BOARD_MOVE_LINE_EFFECT_TYPE]: boardMoveLineEffectDef,
     [BOARD_LEAP_ARC_EFFECT_TYPE]: boardLeapArcEffectDef,

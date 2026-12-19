@@ -1,3 +1,4 @@
+import { unitStatisticsFromJSON } from './unitStatistics';
 import type { Unit } from './Unit';
 import type { EventBus } from '../EventBus';
 import type { AbilityModifier } from '../../../../researchTrees/types';
@@ -154,6 +155,7 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
         : null;
     unit.hpInjury = Math.max(0, (data.hpInjury as number) ?? 0);
     unit.hungerPenalty = Math.max(0, (data.hungerPenalty as number) ?? 0);
+    unit.statistics = unitStatisticsFromJSON(data.statistics);
     const kb = data.knockback as KnockbackState | null;
     if (kb && typeof kb.knockbackElapsed === 'number') {
         unit.knockback = {

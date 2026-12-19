@@ -29,6 +29,7 @@ export type GameEventType =
     | 'unit_fade_in'
     | 'unit_exiled'
     | 'unit_returned'
+    | 'unit_revived'
     | 'projectile_hit'
     | 'attack_hit'
     | 'pet_attack_hit'
@@ -282,6 +283,14 @@ export interface UnitReturnedEvent {
     x: number;
     y: number;
     anchorUnitId: string | null;
+}
+
+/** A dead unit came back to life where its corpse lay (see `game/units/corpses.ts`). */
+export interface UnitRevivedEvent {
+    unitId: string;
+    sourceUnitId: string | null;
+    x: number;
+    y: number;
 }
 
 export interface ProjectileHitEvent {
@@ -555,6 +564,7 @@ export type GameEventDataMap = {
     unit_fade_in: UnitFadeInEvent;
     unit_exiled: UnitExiledEvent;
     unit_returned: UnitReturnedEvent;
+    unit_revived: UnitRevivedEvent;
     projectile_hit: ProjectileHitEvent;
     attack_hit: AttackHitEvent;
     pet_attack_hit: PetAttackHitEvent;

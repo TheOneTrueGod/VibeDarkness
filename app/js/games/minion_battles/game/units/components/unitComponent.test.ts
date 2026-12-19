@@ -176,22 +176,20 @@ describe('component hooks dispatch', () => {
         expect(listHookedComponentIds().slice(0, 2)).toEqual(['lanternite', 'swarm']);
     });
 
-    it('runs every tick hook, then every lateTick hook, in registration order', () => {
+    it('runs every tick hook in registration order', () => {
         const calls: string[] = [];
         unregister.push(
             registerUnitComponentHooks(COUNTER_TYPE, {
                 tick: () => calls.push('tick:a'),
-                lateTick: () => calls.push('late:a'),
             }),
             registerUnitComponentHooks(COUNTER_TYPE, {
                 tick: () => calls.push('tick:b'),
-                lateTick: () => calls.push('late:b'),
             }),
         );
-        // An empty world is enough for the built-in tick hooks to be no-ops; the respawn queue is stubbed.
-        const emptyWorld = { ...ctx, units: [], state: { lanterniteRespawnManager: { gameTick: () => {} } } };
+        // An empty world is enough for the built-in tick hooks to be no-ops.
+        const emptyWorld = { ...ctx, units: [] };
         runUnitComponentTick(emptyWorld as unknown as UnitComponentContext);
-        expect(calls).toEqual(['tick:a', 'tick:b', 'late:a', 'late:b']);
+        expect(calls).toEqual(['tick:a', 'tick:b']);
     });
 
     it('milestone and death hooks only reach what they should', () => {
@@ -202,7 +200,7 @@ describe('component hooks dispatch', () => {
                 onDeath: (u) => calls.push(`death:${u.id}`),
             }),
         );
-        const stubCtx = { ...ctx, units: [], lightSources: [], state: { lanterniteRespawnManager: { onLanterniteUnitDied: () => {} } } };
+        const stubCtx = { ...ctx, units: [], lightSources: [] };
         runUnitComponentRoundMilestone('round_half', stubCtx as unknown as UnitComponentContext);
         expect(calls).toEqual(['milestone:round_half']);
 
@@ -215,23 +213,16 @@ describe('component hooks dispatch', () => {
     });
 
     it('lanternite onDeath only reacts for creatures, not nests', () => {
-        const queued: Array<[number, number]> = [];
-        const stubCtx = {
-            ...ctx,
-            lightSources: [],
-            state: { lanterniteRespawnManager: { onLanterniteUnitDied: (x: number, y: number) => queued.push([x, y]) } },
-        } as unknown as UnitComponentContext;
+        const nest = makeUnit('lanternite_nest');
+        const creature = makeUnit('lanternite');
+        const torch = (unitId: string) => ({ id: `lantern_torch_${unitId}`, active: true });
+        const [nestTorch, creatureTorch] = [torch(nest.id), torch(creature.id)];
 
-        runUnitComponentDeath(makeUnit('lanternite_nest'), stubCtx);
-        expect(queued).toEqual([]);
-
-        const free = makeUnit('lanternite');
-        runUnitComponentDeath(free, stubCtx);
-        expect(queued).toEqual([[10, 20]]);
-
-        const owned = makeUnit('lanternite');
-        lanterniteStateOf(owned).nestOwnerUnitId = 'nest_1';
-        runUnitComponentDeath(owned, stubCtx);
-        expect(queued).toHaveLength(1);
+        const die = (unit: typeof nest, light: { active: boolean }) =>
+            runUnitComponentDeath(unit, { ...ctx, lightSources: [light] } as unknown as UnitComponentContext);
+        die(nest, nestTorch);
+        die(creature, creatureTorch);
+        expect(nestTorch.active).toBe(true);
+        expect(creatureTorch.active).toBe(false);
     });
 });

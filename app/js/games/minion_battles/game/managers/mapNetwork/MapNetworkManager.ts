@@ -225,9 +225,7 @@ export class MapNetworkManager {
      * any restore (see `GameEngine.fromJSON`), then stays current via `updateUnitNode`. This
      * method (and `restoreFromJSON`) exist for interface consistency with other managers and
      * to leave room for future authoritative state — they are deliberate no-ops today, not an
-     * oversight. Contrast `LanterniteRespawnManager`, which has no serialization at all and
-     * silently drops its respawn queue on every checkpoint reload; this comment exists so
-     * `MapNetworkManager` doesn't read the same way by omission.
+     * oversight.
      */
     toJSON(): SerializedMapNetwork {
         return {};

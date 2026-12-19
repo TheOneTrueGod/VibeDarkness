@@ -4,6 +4,7 @@ import type { Unit } from '../game/units/Unit';
 import type { ResolvedTarget } from '../game/types';
 import type { SelectStepLunge } from './stepLunge';
 import type { UnitTag } from '../game/units/unitTag';
+import type { TargetLife, TargetPlayers } from './targetPool';
 import type { TileOffset } from '../hitboxes/TileAreaHitboxSpec';
 
 /** AI auto-resolution for a select step (see `buildAiSelectTargets`). */
@@ -16,6 +17,13 @@ export interface SelectTargetDef {
     label: string;
     hitbox: HitboxSpec;
     filter: 'enemy' | 'ally' | 'any';
+    /**
+     * Whether this step picks living units (`'living'`, default), corpses (`'corpse'`) or both (`'any'`).
+     * A committed corpse is a normal `unit` target; behaviours read it with `engine.getCorpse(unitId)`.
+     */
+    targetLife?: TargetLife;
+    /** Whether this step picks player characters, non-players, or both (`'any'`, default). Applied with `filter`. */
+    targetPlayers?: TargetPlayers;
     /** Units carrying any of these tags can never be picked (e.g. `UnitTag.Structure` for forced movement). */
     excludeUnitTags?: readonly UnitTag[];
     /**

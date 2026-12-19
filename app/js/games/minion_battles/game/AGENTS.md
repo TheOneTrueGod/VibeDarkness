@@ -31,6 +31,17 @@ See `minion_battles/AGENTS.md` for the overall architecture (tick loop, data flo
 | `Camera.ts` | Ephemeral view state (never serialised) |
 | `GameRenderer.ts` | Pixi.js drawing; reads engine state each rAF frame |
 
+## Corpses (`units/corpses.ts`)
+
+A unit whose def sets `leavesCorpse` (players, the boar, lanternites; never a darkness creature) moves from `units` to `UnitManager.corpses` at the end of the tick it dies on. Like an exiled unit it is in no list that ticks, AI, collision, AoEs or targeting read, so nothing needs a corpse check. Clones, ephemeral despawns and units tagged `UnitTag.NoCorpse` (a lanternite scout used up by its errand) leave none.
+
+- Read with `engine.getCorpse(id)` / `getCorpses()`; `getUnit(id)` does not find one. Only an ability that opts in can target one (`targetLife`, see `abilities/AGENTS.md`).
+- `engine.reviveCorpse(id, { hp or hpFraction, sourceUnitId })` puts the **same** unit back where it fell and emits `unit_revived` (which also draws the pulse). It is not a heal; a fixed `hp` makes injury give way if needed (`ensureEffectiveMaxHp`). Uses, resources and injuries carry over; buffs, casts and movement do not; lights it carried are relit.
+- **Proximity revive** (`units/proximityRevive.ts`): a def with `proximityRevive` (players, `PROXIMITY_REVIVE_PRESETS.player`) comes back when a living ally player stands by the corpse. The bar is `CorpseRecord.reviveProgress`, on world time; `CorpseRenderer` draws it as a ring.
+- **Statistics** (`units/unitStatistics.ts`): `unit.statistics` holds battle counts for stats screens, serialized when non-empty. A revive of a player counts `timesRevived` on them and `playersRevived` on the player in `sourceUnitId`. The simulation must never read them.
+- At most `MAX_NON_PLAYER_CORPSES` (20) non-player corpses: past that the oldest is dropped. Player corpses neither count nor go. The engine drops it at once and `CorpseRenderer` fades it out on wall time, so the fade also plays during a pause plane.
+- Serialized as `corpses` in the snapshot (omitted when empty). Storybook: `/campaign/ideas/storybook/corpses`.
+
 ## Exile (units temporarily out of play)
 
 `UnitManager.exiledUnits` holds units that are **not** in `units`, so ticks, AI, collision, rendering, targeting and pet lookups skip them with no special cases. Entry points (on `GameEngine` and `EngineContext`): `exileUnit(unit, { reason, anchorUnitId?, returnAtGameTime? })` (cancels casts with no refund, clears movement, emits `unit_exiled`), `returnExiledUnit(unitId, at?)` (emits `unit_returned`; no-op for a unit that is not exiled), `getExiledUnit(id)`, `getExiledUnits()`. `getUnit(id)` only finds units in play. Returns are data-driven: once per tick the engine returns a unit whose `returnAtGameTime` has passed, or whose anchor died or vanished (at the anchor's last position). Users that return the unit themselves pass `returnAtGameTime: null`. Records round-trip through the snapshot as the optional `exiledUnits` key. Logic lives in `units/exile.ts`.

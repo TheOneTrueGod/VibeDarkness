@@ -5,6 +5,8 @@ export const EFFECT_IMAGE_SOURCES = {
     glowOrb: new URL('../assets/effects/glowOrb.svg', import.meta.url).href,
     /** Objective tile hint (see `ShowObjectiveTiles`). */
     footprint: new URL('../assets/effects/footprint.svg', import.meta.url).href,
+    /** The orange Hunger icon (a shank of meat), as in `ResourcePill`. */
+    food: new URL('../assets/effects/food.svg', import.meta.url).href,
 } as const;
 
 export type EffectImageKey = keyof typeof EFFECT_IMAGE_SOURCES;

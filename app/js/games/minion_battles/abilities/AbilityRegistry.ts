@@ -31,6 +31,7 @@ import { SwarmlingBiteAbility } from '../card_defs/dark_animals/0013_SwarmlingBi
 import { RaiseShieldAbility } from '../card_defs/0104_RaiseShield/0104Ability';
 import { LaserShieldAbility } from '../card_defs/0106_LaserShield/0106Ability';
 import { ThrowTorchAbility } from '../card_defs/utility/0601_ThrowTorch/0601Ability';
+import { ResurrectAbility } from '../card_defs/utility/0602_Resurrect/0602Ability';
 import { PistolAbility } from '../card_defs/0203_Pistol/0203Ability';
 import { SMGAbility } from '../card_defs/0204_SMG/0204Ability';
 import { ShotgunAbility } from '../card_defs/0205_Shotgun/0205Ability';
@@ -201,6 +202,7 @@ register(SMGAbility);
 register(ShotgunAbility);
 register(ShiningBlockAbility);
 register(BeastClawAbility);
+register(ResurrectAbility);
 register(ClawAbility);
 register(SwingSwordAbility);
 register(AbsorptionShieldAbility);

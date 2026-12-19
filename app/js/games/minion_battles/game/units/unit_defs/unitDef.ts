@@ -23,6 +23,7 @@ import { getPortrait } from '../../../character_defs/portraitLoader';
 import { DEFAULT_UNIT_SIZE, UNIT_SIZE_MAP, type UnitSize } from './unitConstants';
 import type { CcResistKey } from '../../../crowdControl/ccTypes';
 import { UnitTag, hidesWorldHpBar } from '../unitTag';
+import { PROXIMITY_REVIVE_PRESETS, type ProximityReviveDef } from '../proximityReviveDef';
 import { enragePreset, type UnitPhaseDef } from '../components/phaseDef';
 import { PHASE_COMPONENT } from '../components/phaseComponent';
 import {
@@ -339,6 +340,13 @@ export interface UnitDefEntry {
     huntsSinglePrey?: boolean;
     onDeathVisualEffects?: VisualEffectDef[];
     /**
+     * Leaves a corpse where it dies (see `units/corpses.ts`). Default false. Ignored for `creatureType:
+     * 'dark_creature'`: the darkness takes its own back.
+     */
+    leavesCorpse?: boolean;
+    /** Its corpse comes back when an ally player stands by it (see `units/proximityRevive.ts`). Needs `leavesCorpse`. */
+    proximityRevive?: ProximityReviveDef;
+    /**
      * Components this character carries (see `units/components/unitComponent.ts`): per-unit state slices that
      * serialize themselves and may hook tick, round milestones and death. Build entries with `componentSpec`.
      * Death behaviour that is not a visual effect belongs in a component's `onDeath` hook.
@@ -480,6 +488,8 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         size: 'Medium',
         stamina: 2,
         senses: PLAYER_SENSES,
+        leavesCorpse: true,
+        proximityRevive: PROXIMITY_REVIVE_PRESETS.player(),
         uiDescription: 'Adventurer — stats and abilities from equipment and research.',
     },
     // Enemies
@@ -554,7 +564,8 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         size: 'Large',
         stamina: 2,
         perceptionRange: 280,
-        onDeathVisualEffects: darkCreatureParticleBurstVFX(5),
+        onDeathVisualEffects: [{ type: 'homingIcons', icons: 'food' }],
+        leavesCorpse: true,
         uiDescription: 'Tough charger that bowls through the front line.',
     },
     thornbinder: {
@@ -662,6 +673,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         perceptionRange: 260,
         creatureType: 'nature',
         components: [componentSpec(LANTERNITE_COMPONENT, { role: 'creature' })],
+        leavesCorpse: true,
         uiDescription:
             'Lantern-bearing creature — strikes once each quarter round and wanders patrol routes beside its nest.',
         participatesInMapNetwork: true,
@@ -686,7 +698,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
     },
     /**
      * A Lanternite bound to a Light caster by Word: Command (pet def `lanternite`). The wild Lanternite's body
-     * without its family component: no Soul Sap, no nest, no Spore Rebirth, no map network. Not ethereal, so the
+     * without its family component: no Soul Sap, no nest, no map network. Not ethereal, so the
      * darkness can target and kill it (Word: Command shields it instead).
      */
     lanternite_bound: {
@@ -703,6 +715,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         stamina: 1,
         perceptionRange: 260,
         creatureType: 'nature',
+        leavesCorpse: true,
         uiDescription: 'A Lanternite bound by a word of light — trails its caster and strikes once each quarter round.',
     },
     swarm_nest: {
@@ -1615,6 +1628,16 @@ export function getUnitTerrainCrushDamage(characterId: string): number {
 /** Per-character `crowdMass` override (undefined = derive from size tier). */
 export function getUnitCrowdMassOverride(characterId: string): number | undefined {
     return UNIT_DEFS[characterId as UnitDefId]?.crowdMass;
+}
+
+/** Whether units of this character leave a corpse. Darkness creatures never do. Per unit, read `leavesCorpse`. */
+export function characterLeavesCorpse(characterId: string): boolean {
+    return UNIT_DEFS[characterId as UnitDefId]?.leavesCorpse === true && !isDarkCreatureCharacterId(characterId);
+}
+
+/** How this character's corpse is revived by standing near it, if it can be. */
+export function getProximityReviveDef(characterId: string): ProximityReviveDef | undefined {
+    return UNIT_DEFS[characterId as UnitDefId]?.proximityRevive;
 }
 
 /** Per-character baseline senses, falling back to `DEFAULT_UNIT_SENSES`. Read through `Unit.baseSenses`. */

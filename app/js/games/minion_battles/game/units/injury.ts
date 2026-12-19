@@ -33,6 +33,16 @@ export function resolveInjuryRatio(
 }
 
 /**
+ * Make sure `unit` can hold `hp` health: injury gives way first, then the real max. For effects that promise a
+ * fixed amount of health (a revive). Not a heal: current HP is left alone.
+ */
+export function ensureEffectiveMaxHp(unit: Unit, hp: number): void {
+    if (unit.getEffectiveMaxHp() >= hp) return;
+    unit.maxHp = Math.max(unit.maxHp, hp);
+    unit.hpInjury = Math.max(0, Math.min(unit.hpInjury, unit.maxHp - hp));
+}
+
+/**
  * Bank injury for `hpLost` HP of damage. Only player-controlled units are injured. HP is clamped to the new
  * effective max, which matters only for ratios above 1.
  */

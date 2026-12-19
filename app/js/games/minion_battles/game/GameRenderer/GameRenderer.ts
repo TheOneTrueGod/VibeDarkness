@@ -19,6 +19,7 @@ import type { AbilityStatic } from '../../abilities/Ability';
 import type { ResolvedTarget, GhostPlanData } from '../types';
 import { AssetRegistry } from './AssetRegistry';
 import { UnitRenderer } from './renderers/UnitRenderer';
+import { CorpseRenderer } from './renderers/CorpseRenderer';
 import { OverlayRenderer } from './renderers/OverlayRenderer';
 import { DoodadRenderer } from './renderers/DoodadRenderer';
 import { SpecialTileRenderer } from './renderers/SpecialTileRenderer';
@@ -73,6 +74,7 @@ export class GameRenderer {
 	/** Sub-renderer instances (instantiated in performCanvasInit). */
 	private assetRegistry!: AssetRegistry;
 	private unitRenderer!: UnitRenderer;
+	private corpseRenderer!: CorpseRenderer;
 	private overlayRenderer!: OverlayRenderer;
 	private specialTileRenderer!: SpecialTileRenderer;
 	private doodadRenderer!: DoodadRenderer;
@@ -235,6 +237,7 @@ export class GameRenderer {
 		this.assetRegistry = new AssetRegistry();
 		this.overlayRenderer = new OverlayRenderer(this.gameContainer, this.assetRegistry);
 		this.unitRenderer = new UnitRenderer(this.gameContainer, this.assetRegistry, this.overlayRenderer);
+		this.corpseRenderer = new CorpseRenderer(this.gameContainer, this.assetRegistry);
 		this.specialTileRenderer = new SpecialTileRenderer(this.gameContainer, this.assetRegistry);
 		this.doodadRenderer = new DoodadRenderer(this.gameContainer, this.assetRegistry);
 		this.objectiveTileRenderer = new ObjectiveTileRenderer(this.gameContainer, this.assetRegistry);
@@ -414,6 +417,7 @@ export class GameRenderer {
 			tickPerformanceTracker.measure([PERF_UI_CANVAS_UNITS], () => {
 				const unitsVisible = isRenderLayerVisible('units');
 				this.unitRenderer.setLayerVisible(unitsVisible);
+				this.corpseRenderer.setLayerVisible(unitsVisible);
 				this.senseIndicatorRenderer.setLayerVisible(unitsVisible);
 				this.terrainSiphonRenderer.setLayerVisible(unitsVisible);
 				this.tetherRenderer.setLayerVisible(unitsVisible);
@@ -421,6 +425,7 @@ export class GameRenderer {
 				if (unitsVisible) {
 					this.unitRenderer.setShowAllUnits(this.showAllUnits);
 					this.unitRenderer.render(engine, this.localTeamId, this.debugUnitOutlineId);
+					this.corpseRenderer.render(engine, this.localTeamId, realDt ?? 0, this.showAllUnits);
 					// Pulses for units the local team only hears or feels (their bodies are hidden above).
 					this.senseIndicatorRenderer.render(engine, this.localTeamId);
 					// Rings and droplets for units drawing a resource out of the ground (terrainSiphon).
@@ -524,6 +529,7 @@ export class GameRenderer {
 		this.terrainSprite = null;
 		this.assetRegistry.destroy();
 		this.unitRenderer.destroy();
+		this.corpseRenderer.destroy();
 		this.overlayRenderer.destroy();
 		this.floorTileRenderer.destroy();
 		this.terrainEffectRenderer.destroy();

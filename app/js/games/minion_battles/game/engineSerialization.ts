@@ -42,6 +42,11 @@ function exiledUnitsJSON(engine: GameEngine): Pick<SerializedGameState, 'exiledU
     return exiled.length === 0 ? {} : { exiledUnits: exiled };
 }
 
+function corpsesJSON(engine: GameEngine): Pick<SerializedGameState, 'corpses'> {
+    const corpses = engine.state.unitManager.corpsesToJSON(engine.gameTick);
+    return corpses.length === 0 ? {} : { corpses };
+}
+
 export function serializeEngine(engine: GameEngine): SerializedGameState {
     const levelEventData = engine.state.levelEventManager.toJSON();
     const performanceLog = tickPerformanceTracker.getLastPerformanceLog();
@@ -59,6 +64,7 @@ export function serializeEngine(engine: GameEngine): SerializedGameState {
         navEpoch: engine.terrainManager?.navEpoch ?? 0,
         units: engine.state.unitManager.toJSON(engine.gameTick),
         ...exiledUnitsJSON(engine),
+        ...corpsesJSON(engine),
         projectiles: engine.state.projectileManager.toJSON(),
         effectEmitters: engine.state.effectEmitterManager.toJSON(),
         waitingForOrders: engine.waitingForOrders
@@ -213,7 +219,7 @@ export function deserializeEngine(
     }));
 
     // Restore units (direct push, bypasses addUnit jitter since state is serialized)
-    engine.state.unitManager.restoreFromJSON(data.units, engine.eventBus, engine.gameTick, data.exiledUnits);
+    engine.state.unitManager.restoreFromJSON(data.units, engine.eventBus, engine.gameTick, data.exiledUnits, data.corpses);
 
     // Directors hold unit ids, not references; restored after the units they coordinate (missing = none).
     engine.state.directorManager.restoreFromJSON(data.directors);

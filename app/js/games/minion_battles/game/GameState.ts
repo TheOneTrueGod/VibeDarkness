@@ -19,7 +19,6 @@ import { fingerprintInitial, FingerprintRing, type Fingerprint64 } from './Finge
 import { TerrainLayerManager } from './TerrainLayerManager';
 import { DeployableRegistry } from './deployables/DeployableRegistry';
 import type { MapSegmentPOI, MapSegmentZone } from '../terrain/segmentSchema';
-import { LanterniteRespawnManager } from './lanternite/LanterniteRespawnManager';
 import { OrderManager } from './managers/OrderManager';
 import type { LightTileGrid } from './lightTileGrid/LightTileGrid';
 import { TileDarknessField } from './lighting/tileDarkness';
@@ -76,7 +75,6 @@ export class GameState {
     readonly levelEventManager: LevelEventManager;
     readonly objectiveManager: ObjectiveManager;
     readonly lightSourceManager: LightSourceManager;
-    readonly lanterniteRespawnManager: LanterniteRespawnManager;
     readonly orderMgr: OrderManager;
     readonly groupManager: GroupManager;
     readonly interruptSystem: InterruptSystem;
@@ -182,7 +180,6 @@ export class GameState {
         this.levelEventManager = new LevelEventManager(ctx);
         this.objectiveManager = new ObjectiveManager(ctx);
         this.lightSourceManager = new LightSourceManager(ctx);
-        this.lanterniteRespawnManager = new LanterniteRespawnManager();
         this.orderMgr = new OrderManager(ctx, () => ctx.tryResumeParallel());
         this.groupManager = new GroupManager();
         this.interruptSystem = new InterruptSystem(() => this.unitManager.units);

@@ -99,6 +99,15 @@ All reusable by any tree; none import `card_defs/17_winddancer_core/`.
 
 `SelectTargetDef.renderPreviewExtras(gr, { caster, aim, engine })` draws on top of a select step's hitbox preview at the current aim, both while targeting and for committed-order ghosts (`renderSelectTargetDef`). Use it to forecast what the pick will do: a label (`gr.label`, with `{ resourceIcon: 'rock' }` to draw the resource's `ResourceIcon` badge after the text, and `anchor: 'center'`) for a resource gain, or `renderMeleeTrackingHighlights` (red rings) for the units it will hit, found with the same read-only helper the cast uses (e.g. `enemiesInTiles`, the target list of `damageEnemiesInTiles`). A preview that draws its own ring or crosshair on a unit it would hit must also call `gr.markUnitHighlighted?.(unit.id)` (`renderMeleeTrackingHighlights` already does): that set is what the battle timeline highlights, through `GameRenderer.targetingHighlights`. Gather Stone shows its rock gain and, with Grinding Debris, the enemies on rubble. Build the hook per timings variant rather than re-checking research inside it.
 
+## Who a select step may pick: living or corpse, player or not
+
+Two tags on `SelectTargetDef`, both read by `selectTargetPool` (`targetPool.ts`), which the click, the companion lock-ons and the preview all start from, so what is ringed is always what gets picked:
+
+- `targetLife`: `'living'` (default), `'corpse'` or `'any'`.
+- `targetPlayers`: `'any'` (default), `'player'` or `'nonPlayer'`. "Player" is a player character; pets and bound lanternites are non-players.
+
+`filter`, range and `validatePick` then apply as usual. A picked corpse is a normal `{ type: 'unit', unitId }` target, but `engine.getUnit` will not find it: use `engine.getCorpse`, and handle it being gone by the time the cast lands. Do not build a target list from `engine.units` in a new picker; go through `selectTargetPool`. Example: Resurrect (`card_defs/utility/0602_Resurrect/`), a test ability nothing grants.
+
 ## Select gate and `validatePick`
 
 - A sustained behaviour window that enters and exits on the same tick gets one call with both `isFirstTick` and `isLastTick` set, so `Instant` still fires. The tick after a select gate also covers the rest of the gate tick, so a short window right after a gate (Collapse's 0.02s release) can enter and exit together.

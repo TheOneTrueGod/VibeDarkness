@@ -26,6 +26,7 @@ import { drawClampedLine, drawFacingIndicator, drawTileAreaTelegraph } from '../
 import { cellsAroundPoint } from '../../../hitboxes/TileAreaHitboxSpec';
 import { resolveMidCastSourceUnit } from '../../../abilities/abilitySourceUnits';
 import { getUnitAtPosition } from '../../../abilities/targeting';
+import { selectTargetPool } from '../../../abilities/targetPool';
 import { areEnemies } from '../../teams';
 import { getUnitDetection, isDetectionVisible } from '../../visibility/teamPerception';
 import type { TeamId } from '../../teams';
@@ -145,8 +146,9 @@ export function renderSelectTargetDef(
     // don't know about SelectTargetDef.filter, so an unfiltered unit list would let the
     // crosshair snap to units (e.g. enemies for a filter:'ally' ability) that could never
     // actually be selected. Draw hitbox first — some implementations call gr.clear() internally.
+    const pool = selectTargetPool(engine, selectDef);
     const teamFilteredUnits = filterSelectTargetCandidates(
-        engine.units, caster, selectDef.filter, selectDef.includeSelf, selectDef,
+        pool, caster, selectDef.filter, selectDef.includeSelf, selectDef,
     );
     const candidates = selectDef.hitbox.renderTargetingPreview(gr, effectiveCaster, effectiveAim, teamFilteredUnits);
     const highlightUnits: Unit[] = [];
@@ -168,10 +170,11 @@ export function renderSelectTargetDef(
         if (!primaryConnects && !companion.independent) continue;
         const companionFilter = companion.filter ?? selectDef.filter;
         const companionPool = filterSelectTargetCandidates(
-            engine.units,
+            pool,
             caster,
             companionFilter,
             selectDef.includeSelf,
+            selectDef,
         );
         const companionCandidates = companion.hitbox.renderTargetingPreview(
             gr,
@@ -950,7 +953,7 @@ export class PreviewRenderer {
         for (const t of targets) {
             if (t.type === 'pixel' && t.position) return { x: t.position.x, y: t.position.y };
             if (t.type === 'unit' && t.unitId) {
-                const u = engine.getUnit(t.unitId);
+                const u = engine.getUnit(t.unitId) ?? engine.getCorpse(t.unitId);
                 if (u) return { x: u.x, y: u.y };
             }
         }

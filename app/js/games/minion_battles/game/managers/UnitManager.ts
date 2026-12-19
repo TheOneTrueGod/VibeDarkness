@@ -33,6 +33,15 @@ import {
     type ExiledUnitRecord,
     type SerializedExiledUnitRecord,
 } from '../units/exile';
+import {
+    layCorpses,
+    restoreCorpses,
+    reviveCorpseFrom,
+    serializeCorpses,
+    type CorpseRecord,
+    type ReviveOptions,
+    type SerializedCorpseRecord,
+} from '../units/corpses';
 import { countNinjutsuEnemyUnits } from '../ninjutsu/NinjutsuManager';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { getUnitMaxPerTile, getUnitShovePriority } from '../units/unit_defs/unitDef';
@@ -123,6 +132,8 @@ export class UnitManager {
     units: Unit[] = [];
     /** Units temporarily out of play (not in `units`; see `game/units/exile.ts`). */
     exiledUnits: ExiledUnitRecord[] = [];
+    /** Bodies of the dead, oldest first (not in `units`; see `game/units/corpses.ts`). */
+    corpses: CorpseRecord[] = [];
     private ctx: EngineContext;
 
     constructor(ctx: EngineContext) {
@@ -183,6 +194,20 @@ export class UnitManager {
     /** Once per engine tick: return exiled units whose timer is up or whose anchor died. */
     tickExiledUnits(): void {
         tickExiledUnits(this, this.ctx);
+    }
+
+    /** A dead unit by id, while its corpse lies on the field. */
+    getCorpse(id: string): Unit | undefined {
+        return this.corpses.find((r) => r.unit.id === id)?.unit;
+    }
+
+    getCorpses(): readonly CorpseRecord[] {
+        return this.corpses;
+    }
+
+    /** Bring a dead unit back where its corpse lies (see `game/units/corpses.ts`). Undefined when it has no corpse. */
+    reviveCorpse(unitId: string, opts?: ReviveOptions): Unit | undefined {
+        return reviveCorpseFrom(this, this.ctx, unitId, opts);
     }
 
     getLocalPlayerUnit(localPlayerId: string): Unit | undefined {
@@ -481,8 +506,9 @@ export class UnitManager {
         for (const unit of this.units) unit.onRoundEnd(roundNumber);
     }
 
+    /** Drop inactive units; those that leave a body move to `corpses`. */
     cleanupInactive(): void {
-        this.units = this.units.filter((u) => u.active);
+        layCorpses(this, this.ctx);
     }
 
     toJSON(currentGameTick: number = 0): Record<string, unknown>[] {
@@ -493,14 +519,20 @@ export class UnitManager {
         return serializeExiledUnits(this.exiledUnits, currentGameTick);
     }
 
+    corpsesToJSON(currentGameTick: number = 0): SerializedCorpseRecord[] {
+        return serializeCorpses(this.corpses, currentGameTick);
+    }
+
     restoreFromJSON(
         unitDataArray: Record<string, unknown>[],
         eventBus: EventBus,
         currentGameTick: number = 0,
         exiledData?: readonly SerializedExiledUnitRecord[],
+        corpseData?: readonly SerializedCorpseRecord[],
     ): void {
         this.units = [];
         this.exiledUnits = restoreExiledUnits(exiledData, eventBus, currentGameTick, this.ctx);
+        this.corpses = restoreCorpses(corpseData, eventBus, currentGameTick, this.ctx);
         for (const unitData of unitDataArray) {
             this.units.push(restoreSerializedUnit(unitData, eventBus, currentGameTick, this.ctx));
         }

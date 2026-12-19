@@ -118,6 +118,8 @@ import {
 // Re-exports for backward compatibility
 
 import { FIXED_DT, ROUND_DURATION } from './gameConstants';
+import type { CorpseRecord, ReviveOptions } from './units/corpses';
+import { tickProximityRevives } from './units/proximityRevive';
 import type { ExileOptions, ExiledUnitRecord } from './units/exile';
 import type { StartTimeStopSpec, TimeManager, TimeStop } from './time/TimeManager';
 import { startLoopClock, type StopLoopClock } from './loopClock';
@@ -530,6 +532,11 @@ export class GameEngine implements EngineContext {
     returnExiledUnit(unitId: string, at?: { x: number; y: number }): boolean { return this.state.unitManager.returnExiledUnit(unitId, at); }
     getExiledUnit(id: string): Unit | undefined { return this.state.unitManager.getExiledUnit(id); }
     getExiledUnits(): readonly ExiledUnitRecord[] { return this.state.unitManager.getExiledUnits(); }
+    /** A dead unit by id, while its corpse lies on the field; see `game/units/corpses.ts`. */
+    getCorpse(id: string): Unit | undefined { return this.state.unitManager.getCorpse(id); }
+    getCorpses(): readonly CorpseRecord[] { return this.state.unitManager.getCorpses(); }
+    /** Bring a dead unit back where its corpse lies. Undefined when it has no corpse. */
+    reviveCorpse(unitId: string, opts?: ReviveOptions): Unit | undefined { return this.state.unitManager.reviveCorpse(unitId, opts); }
     getLocalPlayerUnit(): Unit | undefined { return this.state.unitManager.getLocalPlayerUnit(this.localPlayerId); }
     getAllies(caster: Unit): Unit[] { return this.state.unitManager.getAllies(caster); }
 
@@ -1503,6 +1510,7 @@ export class GameEngine implements EngineContext {
             this.tickLighting(worldDt);
             this.tickDirectors(worldDt);
             this.tickUnitComponents(worldDt);
+            tickProximityRevives(this, worldDt);
             this.tickCleanup();
             this.tickMixEffectFingerprint();
             this.tickStoryPauseAndEndChecks();
@@ -1923,7 +1931,6 @@ export class GameEngine implements EngineContext {
             units: this.units,
             eventBus: this.eventBus,
             engine: this,
-            state: this.state,
             addUnit: (u, src) => this.addUnit(u, src),
             mapPOIs: this.mapPOIs,
             mapNetwork: this.state.mapNetworkManager,
@@ -2000,6 +2007,7 @@ export class GameEngine implements EngineContext {
         this.eventBus.clear();
         this.state.unitManager.units = [];
         this.state.unitManager.exiledUnits = [];
+        this.state.unitManager.corpses = [];
         this.state.projectileManager.projectiles = [];
         this.state.effectManager.effects = [];
         this.state.effectEmitterManager.emitters = [];

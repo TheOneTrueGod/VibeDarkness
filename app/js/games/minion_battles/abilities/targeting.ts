@@ -12,6 +12,7 @@ import type { AbilityStatic, IAbilityPreviewGraphics, PetAbilitySource } from '.
 import type { InteractiveTargetDef, SelectTargetDef } from './timingTargetDef';
 import { lungeStepDistance } from './stepLunge';
 import { clampLungeToTerrain } from './lungeTerrain';
+import { matchesTargetPlayers, selectTargetPool, type TargetPoolEngine } from './targetPool';
 import { isInteractiveTargetDef, isSelectTargetDef } from './timingTargetDef';
 import { isAbilityTimingInterval } from './abilityTimings';
 import { areEnemies, areAllies } from '../game/teams';
@@ -146,11 +147,15 @@ export function renderMeleeTrackingHighlights(gr: IAbilityPreviewGraphics, hitUn
 }
 
 /** The unit-kind rules of a select step (pass the `SelectTargetDef` itself). */
-export type SelectCandidateRules = Pick<SelectTargetDef, 'excludeUnitTags' | 'requireCharacterIds'>;
+export type SelectCandidateRules = Pick<
+    SelectTargetDef,
+    'excludeUnitTags' | 'requireCharacterIds' | 'targetPlayers'
+>;
 
 /**
  * Filter a candidate unit list by a `SelectTargetDef.filter` value and exclude the caster.
- * `rules` adds the step's unit-kind rules (`excludeUnitTags`, `requireCharacterIds`).
+ * `rules` adds the step's unit-kind rules (`excludeUnitTags`, `requireCharacterIds`, `targetPlayers`).
+ * Living or corpse is decided by the pool (`selectTargetPool`).
  *
  * Call this after `HitboxSpec.renderTargetingPreview` (which does NOT self-exclude) and
  * after `HitboxSpec.resolveTargets` (which self-excludes but does NOT team-filter).
@@ -173,6 +178,7 @@ export function filterSelectTargetCandidates(
         if (u.id === caster.id && !includeSelf) return false;
         if (excludeUnitTags?.some((tag) => u.tags.includes(tag))) return false;
         if (requireCharacterIds && !requireCharacterIds.includes(u.characterId)) return false;
+        if (!matchesTargetPlayers(u, rules?.targetPlayers)) return false;
         if (filter === 'enemy') return areEnemies(caster.teamId, u.teamId);
         if (filter === 'ally')  return areAllies(caster.teamId, u.teamId);
         return true; // 'any'
@@ -214,9 +220,7 @@ export function computeLungeAimState(
     };
 }
 
-export type SelectLockOnEngine = {
-    units: readonly Unit[];
-};
+export type SelectLockOnEngine = TargetPoolEngine;
 
 /**
  * Resolve lock-on candidates for a SelectTargetDef click — **same geometry as the targeting
@@ -263,12 +267,9 @@ export function resolveSelectTargetLockOnCandidates(
     originCaster.x = originX;
     originCaster.y = originY;
 
-    // A required unit kind narrows the pool before the hitbox picks its nearest unit, as the preview does, so a
-    // pet standing by the nest cannot steal a Word: Command click.
-    const pool = selectDef.requireCharacterIds
-        ? (engine.units as Unit[]).filter((u) => selectDef.requireCharacterIds!.includes(u.characterId))
-        : engine.units as Unit[];
-    const raw = selectDef.hitbox.resolveTargets(originCaster, effectiveAim, pool);
+    // The pool is narrowed before the hitbox picks its nearest unit, as the preview does, so a pet standing by the
+    // nest cannot steal a Word: Command click.
+    const raw = selectDef.hitbox.resolveTargets(originCaster, effectiveAim, selectTargetPool(engine, selectDef));
     const candidates = filterSelectTargetCandidates(
         raw, caster, selectDef.filter, selectDef.includeSelf, selectDef,
     );
@@ -316,10 +317,11 @@ export function resolveSelectTargetCompanionLockOns(
     originCaster.x = originX;
     originCaster.y = originY;
 
+    const pool = selectTargetPool(engine, selectDef);
     const taken = new Set(primaryCandidates.map((u) => u.id));
     const result: Unit[] = [];
     for (const companion of companions) {
-        const raw = companion.hitbox.resolveTargets(originCaster, effectiveAim, engine.units as Unit[]);
+        const raw = companion.hitbox.resolveTargets(originCaster, effectiveAim, pool);
         const filter = companion.filter ?? selectDef.filter;
         const filtered = filterSelectTargetCandidates(raw, caster, filter, selectDef.includeSelf, selectDef)
             .filter((u) => !taken.has(u.id));
@@ -429,7 +431,7 @@ export function buildMeleeSelectOrderTargets(
 export function resolveSelectStepAim(
     target: ResolvedTarget,
     allTargets: readonly ResolvedTarget[],
-    engine: { getUnit(id: string): { x: number; y: number } | undefined | null },
+    engine: TargetPointEngine,
 ): { x: number; y: number } | null {
     if (target.stepAim) return target.stepAim;
     if (target.type === 'pixel' && target.position) return target.position;
@@ -444,7 +446,7 @@ export function resolveCommittedSelectAim(
     selectDef: Pick<SelectTargetDef, 'aimAtClick'>,
     target: ResolvedTarget,
     allTargets: readonly ResolvedTarget[],
-    engine: { getUnit(id: string): { x: number; y: number } | undefined | null },
+    engine: TargetPointEngine,
 ): { x: number; y: number } | null {
     return selectDef.aimAtClick
         ? resolveSelectStepAim(target, allTargets, engine)
@@ -457,13 +459,19 @@ export function selectStepLockOnUnitIds(target: ResolvedTarget): string[] {
     return [target.unitId, ...(target.stepLockOnUnitIds ?? [])];
 }
 
+/** What turning a committed target into a point needs: units, and corpses for steps that pick them (`targetLife`). */
+export interface TargetPointEngine {
+    getUnit(id: string): { x: number; y: number } | undefined | null;
+    getCorpse?(id: string): { x: number; y: number } | undefined | null;
+}
+
 /** Convert a committed `ResolvedTarget` to a world-space point, or null if unresolvable. */
 export function resolveTargetToPoint(
     target: ResolvedTarget,
-    engine: { getUnit(id: string): { x: number; y: number } | undefined | null },
+    engine: TargetPointEngine,
 ): { x: number; y: number } | null {
     if (target.type === 'unit' && target.unitId) {
-        const u = engine.getUnit(target.unitId);
+        const u = engine.getUnit(target.unitId) ?? engine.getCorpse?.(target.unitId);
         return u ? { x: u.x, y: u.y } : null;
     }
     if (target.type === 'pixel' && target.position) {
@@ -490,7 +498,7 @@ export function clampResolvedTargetToAbilityRange(
     ability: AbilityStatic,
     caster: Unit,
     target: ResolvedTarget,
-    engine: { getUnit(id: string): { x: number; y: number } | undefined | null },
+    engine: TargetPointEngine,
 ): ResolvedTarget {
     const maxRange = getAbilityMaxRange(ability, caster);
     if (maxRange == null || maxRange <= 0) return target;
@@ -552,7 +560,7 @@ export function resolveAnchorPointFromCollected(
     selectDefs: readonly SelectTargetDef[],
     collectedTargets: ResolvedTarget[],
     anchorLabel: string,
-    engine: { getUnit(id: string): { x: number; y: number } | undefined | null },
+    engine: TargetPointEngine,
 ): { x: number; y: number } | null {
     const anchorIdx = selectDefs.findIndex((d) => d.label === anchorLabel);
     if (anchorIdx < 0 || anchorIdx >= collectedTargets.length) return null;
@@ -626,7 +634,7 @@ export function resolveSelectAnchorPoint(
     caster: Unit,
     collectedTargetsByLabel: Record<string, ResolvedTarget>,
     collectedTargetsOrdered: ResolvedTarget[],
-    engine: { getUnit(id: string): { x: number; y: number } | undefined | null },
+    engine: TargetPointEngine,
     petAnchor: CasterPetAnchorOptions = {},
 ): { x: number; y: number } | null {
     if (selectDef.anchorUnit === 'casterPet') {
@@ -692,7 +700,7 @@ export function resolveTurnLimitReference(
     caster: { x: number; y: number },
     selectDef: SelectTargetDef,
     collectedTargets: Record<string, ResolvedTarget>,
-    engine: { getUnit(id: string): { x: number; y: number } | undefined | null },
+    engine: TargetPointEngine,
 ): { angle: number; maxRad: number } | null {
     const limit = selectDef.turnLimit;
     if (!limit) return null;
@@ -715,7 +723,7 @@ export function constrainSelectAim(
     selectDef: SelectTargetDef,
     aim: { x: number; y: number },
     collectedTargets: Record<string, ResolvedTarget>,
-    engine: { getUnit(id: string): { x: number; y: number } | undefined | null },
+    engine: TargetPointEngine,
 ): { x: number; y: number } {
     const ref = resolveTurnLimitReference(caster, selectDef, collectedTargets, engine);
     if (!ref) return aim;

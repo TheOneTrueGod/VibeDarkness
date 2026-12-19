@@ -12,8 +12,7 @@ top of that shared graph.
 |------|------|
 | `lanternitePulse.ts` | Constants (`LANTERNITE_CHARACTER_ID`, light amounts/radii), Soul Sap, `upsertLanternLightSource`, `upsertNestLightSource`, `processLanternitePulseMilestone`, nest hydration helpers |
 | `lanterniteNestTick.ts` | `processLanterniteNests` — scout construction completion, defender promotion, construction particle emitters; `LANTERNITE_SPAWNER` (the nest's `SpawnerSpec`: child shape plus legacy-patrol gate and network role assignment) |
-| `lanterniteComponentHooks.ts` / `swarmComponentHooks.ts` | The lanternite / swarm component's engine hooks (`tick`, `lateTick` respawn queue, round milestones, `onDeath`); `GameEngine` reaches them only through `units/components/unitComponentHooks.ts` |
-| `LanterniteRespawnManager.ts` | Queues and fires Spore rebirth respawns after `LANTERNITE_RESPAWN_DELAY_SEC` |
+| `lanterniteComponentHooks.ts` / `swarmComponentHooks.ts` | The lanternite / swarm component's engine hooks (`tick`, round milestones, `onDeath`); `GameEngine` reaches them only through `units/components/unitComponentHooks.ts` |
 | `lanterniteNetworkUtils.ts` | Helpers for networked nest expansion: finding unoccupied connected POIs, counting children by role |
 | `swarmNestTick.ts` | `SWARM_SPAWNER` (the swarm nest's `SpawnerSpec`); `processSwarmNests` — the `swarm_nest` (dark-creature) counterpart to the lanternite nest network; `isNodeClaimedBySwarm`/`isValidUnclaimedBuildNode` (build-eligibility) and `findUnclaimedNetworkNode` (bootstrap-only fallback target picker, see below) |
 
@@ -21,7 +20,7 @@ top of that shared graph.
 
 Lanternite and swarm state are **unit components**, not fields on `Unit`. `lanternite_nest` / `lanternite` / `swarm_nest` / `swarmling` declare `componentSpec(LANTERNITE_COMPONENT | SWARM_COMPONENT, { role })` on their defs; read the state with `lanterniteStateOf(unit)` / `swarmStateOf(unit)` (attaches a default slice when missing, use for the unit's own AI and writes) or `peekLanterniteState(unit)` / `peekSwarmState(unit)` (never attaches, use in scans over many units). `isLanterniteNest` / `isLanterniteCreature` / `isSwarmNest` / `isSwarmling` test the declared role. Serialized keys are unchanged (`lanterniteRole`, `swarmlingOrbitAngle`, ...). See `units/components/unitComponent.ts`.
 
-The engine runs these through component hooks at the same points as before: nest tick (lanternite, then swarm, then the lanternite respawn queue as `lateTick`), the `round_start` / `round_half` pulses, and `unit_died` (`onDeath`: torch removal and Spore Rebirth for creatures only).
+The engine runs these through component hooks at the same points as before: nest tick (lanternite, then swarm), the `round_start` / `round_half` pulses, and `unit_died` (`onDeath`: torch removal, for creatures only).
 
 Both nests spawn through the shared spawner core (`units/components/spawnerCore.ts`): `tickSpawner` does prune, cap, timer, burst, placement, team and invulnerability inheritance and rescheduling from a `SpawnerSpec`; each nest supplies only `describeChild` (AI tree and hookup) and an optional `canSpawn` gate. `spawnSpawnerChildren` is the one-shot entry point for on-death or boss-wave spawns. Shared-construction pooling is `poolSharedConstruction`. Scout/swarmling construction completion stays per nest (different dead-builder handling, unit_died emission and nest config).
 
@@ -38,7 +37,7 @@ Both nests spawn through the shared spawner core (`units/components/spawnerCore.
 
 **Contested nest POIs** — a lanternite scout will not start (or continue) construction while its target POI is contested by a hostile presence, e.g. a rival `swarm_nest` or its swarmlings sitting on the same spot (`isNestSiteContested` in `game/units/unitAI/lanterniteNetwork/scoutConstruction.ts`; the same file's `tryBeginScoutConstruction` is also run every tick by `processLanterniteNests`, so a scout starts building on the tick it arrives). While contested, the scout holds position and relies on its normal opportunistic-attack behavior — and the swarmlings' own hostile-detection AI — to fight over the site rather than building on top of the enemy. This is intentional: nest POIs are meant to be a contested resource between the lanternite and swarm-nest networks, not something either side can claim uncontested (see `WorldOfDarkness/missions/008_thorn_march.ts` for an example where a `swarm_nest` is pre-spawned on a lanternite build site). On the swarm side this same "ignore the other faction" principle is enforced structurally rather than checked per-tick: a swarmling's build-eligibility check (`isValidUnclaimedBuildNode`/`isNodeClaimedBySwarm` in `swarmNestTick.ts`) never looks at non-swarm units at all, so a lanternite-held node simply never registers as "claimed" from the swarm's perspective.
 
-**Respawn** — `LanterniteRespawnManager` is notified on lanternite death and re-spawns a replacement at the same position after the delay.
+**Death** — a dead lanternite stays dead and leaves a corpse (`units/corpses.ts`); only a nest replaces its own.
 
 **Swarm Nest network (`swarmNestTick.ts` + `game/units/unitAI/swarmlingNetwork/`)** — dark-creature counterpart to the lanternite network, driven by `processSwarmNests` each tick. Unlike the lanternite side (a single fixed scout target, assigned once), swarmlings use a **population-gradient hop-by-hop migration with reassign-on-arrival** — a state machine exclusive to this tree (`networkHunt` and `lanterniteNetwork` keep their existing simpler models):
 

@@ -1,5 +1,6 @@
 import type { EffectImageKey } from '../effectImages';
 import type { EffectProperties } from './effectProperties';
+import type { HomingIconPresetName } from './homingIcons';
 import type { DeathRemnantDef } from '../deathSequences/deathSequenceDef';
 
 /** Spawns N particles in a radial ring. Maps to existing `particleBurst` death effect. */
@@ -39,7 +40,14 @@ export interface RemnantVFXDef extends DeathRemnantDef {
     type: 'remnant';
 }
 
+/** A few icons that arc from the unit to the nearest living player character (`homingIcons.ts`). None alive: nothing. */
+export interface HomingIconsVFXDef {
+    type: 'homingIcons';
+    icons: HomingIconPresetName;
+}
+
 export type VisualEffectDef =
+    | HomingIconsVFXDef
     | ParticleRingVFXDef
     | RemnantVFXDef
     | DarkCreatureIconFlashVFXDef

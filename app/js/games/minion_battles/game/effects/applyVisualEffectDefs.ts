@@ -8,8 +8,9 @@
 import type { EngineContext } from '../EngineContext';
 import type { VisualEffectDef } from './visualEffectDef';
 import { Effect } from './Effect';
+import { createHomingIcons, HOMING_ICON_PRESETS, type HomingIconPresetName } from './homingIcons';
 import type { DeathRemnantDef } from '../deathSequences/deathSequenceDef';
-import { CHARACTER_SPRITE_SCALE, getCharacterSpriteKey } from '../units/unit_defs/unitDef';
+import { CHARACTER_SPRITE_SCALE, getCharacterSpriteKey, PLAYER_CHARACTER_ID } from '../units/unit_defs/unitDef';
 import {
     DARK_CREATURE_DEATH_PARTICLE_LIFE_SECONDS,
     DARK_CREATURE_DEATH_PARTICLE_OUTWARD_SPEED_MAX,
@@ -46,6 +47,23 @@ export function spawnDeathRemnant(engine: EngineContext, unit: MinimalUnit, def:
 // ---------------------------------------------------------------------------
 
 interface MinimalUnit { x: number; y: number; radius: number; characterId: string }
+
+/** Send a run of icons from (`from`) to the nearest living player character. */
+function spawnHomingIcons(engine: EngineContext, from: { x: number; y: number }, preset: HomingIconPresetName): void {
+    let target: { id: string; x: number; y: number } | undefined;
+    let best = Infinity;
+    for (const u of engine.units) {
+        if (u.characterId !== PLAYER_CHARACTER_ID || !u.isAlive()) continue;
+        const dist = Math.hypot(u.x - from.x, u.y - from.y);
+        if (dist >= best) continue;
+        best = dist;
+        target = u;
+    }
+    if (!target) return;
+    const seed = Math.imul(Math.floor(from.x), 73856093) ^ Math.imul(Math.floor(from.y), 19349663) ^ engine.gameTick;
+    const icons = createHomingIcons({ x: from.x, y: from.y, target, style: HOMING_ICON_PRESETS[preset](), seed });
+    for (const icon of icons) engine.addEffect(icon);
+}
 
 interface VFXContext {
     target?: { x: number; y: number; radius: number };
@@ -112,6 +130,10 @@ export function applyVisualEffectDefs(
                 for (let i = 0; i < n; i++) {
                     spawnDeathParticle(engine, unit, i, n, def.imageKey);
                 }
+                break;
+            }
+            case 'homingIcons': {
+                spawnHomingIcons(engine, unit, def.icons);
                 break;
             }
             case 'remnant': {
