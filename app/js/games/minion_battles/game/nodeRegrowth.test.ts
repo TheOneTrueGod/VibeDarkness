@@ -20,7 +20,7 @@ import { peekPhaseState } from './units/components/phaseComponent';
 import { burrowPreset } from './units/components/phaseDef';
 import { getUnitDefEntry } from './units/unit_defs/unitDef';
 import { growGardenTree, missingGardenNodeKeys, type GardenGrowContext } from './gardenHeart/growGardenTree';
-import { gardenTreeLayout } from './gardenHeart/gardenTreeLayouts';
+import { gardenTreeLayout, knotKeys } from './gardenHeart/gardenTreeLayouts';
 import { dismissGardenTree } from './gardenHeart/growGardenTree';
 import { ENEMY_GARDEN_HEART } from '../constants/enemyConstants';
 
@@ -237,6 +237,14 @@ describe('growGardenTree onlyMissing', () => {
         return { heart, grown: growGardenTree(growCtx(), heart, phase) };
     }
 
+    /** Two Knots of a phase, by key, read from the layout table: one with a Bud to cut alone, one to cut with all its Buds. */
+    function knotsOf(phase: number): { bud: string; knot: string; knotBuds: string[] } {
+        const layout = gardenTreeLayout(phase)!;
+        const [first, second] = [...knotKeys(layout)];
+        const budsOf = (knot: string): string[] => layout.filter((n) => n.parent === knot).map((n) => n.key);
+        return { bud: budsOf(first!)[0]!, knot: second!, knotBuds: budsOf(second!) };
+    }
+
     it('nodes remember their layout key', () => {
         const { grown } = heartWithTree(4);
         for (const [key, unit] of grown) expect(getNodeLayoutKey(unit)).toBe(key);
@@ -245,25 +253,26 @@ describe('growGardenTree onlyMissing', () => {
     it('grows only the missing keys, parents first, up to the limit, and nothing when whole', () => {
         const { heart, grown } = heartWithTree(4);
         const layout = gardenTreeLayout(4)!;
+        const cut = knotsOf(4);
         expect(missingGardenNodeKeys(engine, heart, 4)).toEqual([]);
         expect(growGardenTree(growCtx(), heart, 4, { onlyMissing: true }).size).toBe(0);
 
         // Cut a Knot's Bud and the Knot's own slot is untouched; cut the Bud's key only.
-        const bud = grown.get('gourdSpit')!;
+        const bud = grown.get(cut.bud)!;
         bud.hp = 0;
         bud.active = false;
         engine.eventBus.emit('unit_died', { unitId: bud.id, killerUnitId: null });
-        expect(missingGardenNodeKeys(engine, heart, 4)).toEqual(['gourdSpit']);
+        expect(missingGardenNodeKeys(engine, heart, 4)).toEqual([cut.bud]);
 
-        const knot = grown.get('creeper')!;
-        const knotBuds = ['creeperSpitB', 'creeperSpit'].map((k) => grown.get(k)!);
+        const knot = grown.get(cut.knot)!;
+        const knotBuds = cut.knotBuds.map((k) => grown.get(k)!);
         for (const u of [...knotBuds, knot]) {
             u.hp = 0;
             u.active = false;
             engine.eventBus.emit('unit_died', { unitId: u.id, killerUnitId: null });
         }
         const missing = missingGardenNodeKeys(engine, heart, 4);
-        expect(missing).toEqual(layout.map((s) => s.key).filter((k) => ['gourdSpit', 'creeper', 'creeperSpitB', 'creeperSpit'].includes(k)));
+        expect(missing).toEqual(layout.map((s) => s.key).filter((k) => [cut.bud, cut.knot, ...cut.knotBuds].includes(k)));
 
         // One at a time: first the missing bud under the surviving Knot, then the Knot, then its Buds (parent first).
         const order: string[] = [];
@@ -280,13 +289,14 @@ describe('growGardenTree onlyMissing', () => {
 
     it('a Bud waits for its missing Knot when the limit stops short of the Knot', () => {
         const { heart, grown } = heartWithTree(4);
-        for (const key of ['creeperSpitB', 'creeperSpit', 'creeper']) {
+        const { knot, knotBuds } = knotsOf(4);
+        for (const key of [...knotBuds, knot]) {
             const u = grown.get(key)!;
             u.hp = 0;
             u.active = false;
             engine.eventBus.emit('unit_died', { unitId: u.id, killerUnitId: null });
         }
-        const g = growGardenTree(growCtx(), heart, 3, { onlyMissing: true, limit: 1 });
-        expect([...g.keys()]).toEqual(['creeper']);
+        const g = growGardenTree(growCtx(), heart, 4, { onlyMissing: true, limit: 1 });
+        expect([...g.keys()]).toEqual([knot]);
     });
 });

@@ -11,7 +11,6 @@ import { ENEMY_DARK_WOLF, ENEMY_HUSK, ENEMY_IRON_WARDEN, ENEMY_THORNBINDER } fro
 import { SWARM_NEST_CHARACTER_ID } from '../../../game/lanternite/swarmNestTick';
 import { isTileInZone } from '../../../terrain/zones';
 import { CASTLE_APPROACH_ZONE } from '../MapSegments/61_49_castle_gate';
-import { CORE_UPGRADE_CH3_MISSION_ID } from '../questMissions/coreUpgrade';
 import { SLIME } from '../../../game/units/dark_animals/slime';
 import { EAST_OF_THE_CAVE_MISSION_ID, WOLF_STACK_SIZE } from './011_east_of_the_cave';
 import {
@@ -77,8 +76,10 @@ const cellOf = (u: { x: number; y: number }) => ({ col: Math.floor(u.x / CELL_SI
 describe('The Castle Courtyard (012)', () => {
     it('follows East of the Cave in Chapter 3', () => {
         const ch3 = WorldOfDarknessStoryline.chapters?.find((c) => c.id === 'wod_ch3');
-        // The chapter opens with these three; the castle missions follow (see castlePath.test.ts).
-        expect(ch3?.missionIds.slice(0, 3)).toEqual([CORE_UPGRADE_CH3_MISSION_ID, EAST_OF_THE_CAVE_MISSION_ID, THE_CASTLE_COURTYARD_MISSION_ID]);
+        // Other missions may be listed between them; the edge is what opens the Courtyard.
+        const order = [EAST_OF_THE_CAVE_MISSION_ID, THE_CASTLE_COURTYARD_MISSION_ID].map((id) => ch3!.missionIds.indexOf(id));
+        expect(order[0]).toBeGreaterThanOrEqual(0);
+        expect(order[1]).toBeGreaterThan(order[0]!);
         expect(WorldOfDarknessStoryline.edges).toContainEqual(
             expect.objectContaining({ fromMissionId: EAST_OF_THE_CAVE_MISSION_ID, toMissionId: THE_CASTLE_COURTYARD_MISSION_ID }),
         );
