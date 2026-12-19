@@ -42,6 +42,7 @@ describe('shouldCoverAutoAdvance', () => {
         soloParty: true,
         readyBlocked: false,
         loadoutIncomplete: false,
+        abilityChoiceNeeded: false,
         unreadiedAfterAutoReady: false,
     };
 
@@ -56,6 +57,7 @@ describe('shouldCoverAutoAdvance', () => {
     it('uncovers when the automatic Ready cannot or did not stick', () => {
         expect(shouldCoverAutoAdvance({ ...cover, readyBlocked: true })).toBe(false);
         expect(shouldCoverAutoAdvance({ ...cover, loadoutIncomplete: true })).toBe(false);
+        expect(shouldCoverAutoAdvance({ ...cover, abilityChoiceNeeded: true })).toBe(false);
         expect(shouldCoverAutoAdvance({ ...cover, unreadiedAfterAutoReady: true })).toBe(false);
     });
 

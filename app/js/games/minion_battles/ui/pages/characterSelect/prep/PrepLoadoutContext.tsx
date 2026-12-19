@@ -18,6 +18,7 @@ export function PrepLoadoutProvider({
     loadoutsByPlayer,
     onSelectedPrimaryIdsChange,
     onAbilityReadyChange,
+    onSelectionRequiredChange,
     children,
 }: {
     api: MinionBattlesApi;
@@ -28,6 +29,8 @@ export function PrepLoadoutProvider({
     /** Mirror local primaries for Ready/freeze (avoids lobby sync race). */
     onSelectedPrimaryIdsChange?: (ids: string[]) => void;
     onAbilityReadyChange?: (ready: boolean) => void;
+    /** More abilities are selectable than fit in the slots (the player must choose). */
+    onSelectionRequiredChange?: (required: boolean) => void;
     children: React.ReactNode;
 }) {
     const loadout = usePrepLoadout({
@@ -43,6 +46,9 @@ export function PrepLoadoutProvider({
     useEffect(() => {
         onAbilityReadyChange?.(loadout.abilityReady);
     }, [loadout.abilityReady, onAbilityReadyChange]);
+    useEffect(() => {
+        onSelectionRequiredChange?.(loadout.selectionRequired);
+    }, [loadout.selectionRequired, onSelectionRequiredChange]);
     return (
         <PrepLoadoutContext.Provider value={{ ...loadout, character }}>
             {children}

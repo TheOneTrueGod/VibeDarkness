@@ -33,6 +33,8 @@ export interface AutoAdvanceCoverInputs {
     readyBlocked: boolean;
     /** The ability picker reported an incomplete loadout. */
     loadoutIncomplete: boolean;
+    /** More abilities are available than fit in the slots, so the player picks on Prepare. */
+    abilityChoiceNeeded: boolean;
     /** Ready was sent automatically and the player has since un-readied. */
     unreadiedAfterAutoReady: boolean;
 }
@@ -43,5 +45,5 @@ export interface AutoAdvanceCoverInputs {
  */
 export function shouldCoverAutoAdvance(i: AutoAdvanceCoverInputs): boolean {
     if (!i.autoReadyWanted || !i.soloParty) return false;
-    return !i.readyBlocked && !i.loadoutIncomplete && !i.unreadiedAfterAutoReady;
+    return !i.readyBlocked && !i.loadoutIncomplete && !i.abilityChoiceNeeded && !i.unreadiedAfterAutoReady;
 }

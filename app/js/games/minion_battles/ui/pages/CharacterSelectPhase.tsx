@@ -10,7 +10,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { clearAutoReadyLobby, isLobbyMarkedForAutoReady } from '../../../../app/autoReadyLobby';
 import { useMissionMapBackdrop } from '../components/CharacterEditor/MissionMap/useMissionMapBackdrop';
 import { AutoAdvanceCover } from './characterSelect/AutoAdvanceCover';
-import { isSoloHandoff, loadoutAllowsAutoReady } from './characterSelect/handoffAutoReady';
+import { handoffAllowsSkippingPrepare, isSoloHandoff, loadoutAllowsAutoReady } from './characterSelect/handoffAutoReady';
 import { isAwaitingAutoPick, shouldCoverAutoAdvance } from './characterSelect/characterSelectTransition';
 import { useDelayedFlag } from '../../../../hooks/useDelayedFlag';
 import type { PlayerState } from '../../../../types';
@@ -258,6 +258,11 @@ export default function CharacterSelectPhase({
     const onPrepAbilityReadyChange = useCallback((ready: boolean) => {
         setPrepAbilityReady(ready);
     }, []);
+    /** Null until the ability picker reports; see {@link handoffAllowsSkippingPrepare}. */
+    const [prepSelectionRequired, setPrepSelectionRequired] = useState<boolean | null>(null);
+    const onPrepSelectionRequiredChange = useCallback((required: boolean) => {
+        setPrepSelectionRequired(required);
+    }, []);
 
     const phase = useCharacterSelectPhase({
         api,
@@ -385,11 +390,15 @@ export default function CharacterSelectPhase({
 
     // Send Ready automatically once the ability picker reports a complete loadout: on a single-player
     // Continue into the next mission (solo judged by the carried party, see isSoloHandoff), or for
-    // every player on a mission that skips the Prepare screen (e.g. campsites).
+    // every player on a mission that skips the Prepare screen (e.g. campsites). A Continue still shows
+    // Prepare when more abilities are available than fit in the slots: choosing them is what it is for.
     const footerAbilityReady = !hasSelectedCharacterLoadout || prepAbilityReady !== false;
     const autoReadyLoadoutReady = loadoutAllowsAutoReady(hasSelectedCharacterLoadout, prepAbilityReady);
     const footerModifiersBlockReason = hasSelectedCharacterLoadout ? modifiers.blockReason : null;
     const skipPrepareScreen = missionDef?.skipPrepareScreen === true;
+    const handoffSkipAllowed = handoffAllowsSkippingPrepare(hasSelectedCharacterLoadout, prepSelectionRequired);
+    /** The player has abilities to choose between, so a Continue stops on Prepare. */
+    const abilityChoiceNeeded = !skipPrepareScreen && hasSelectedCharacterLoadout && prepSelectionRequired === true;
     /** Guards against re-sending Ready if the player un-readies on a skip-Prepare mission. */
     const skipPrepareReadySentRef = useRef(false);
     useEffect(() => {
@@ -401,6 +410,11 @@ export default function CharacterSelectPhase({
         const wantsAutoReady = skipPrepareScreen ? !skipPrepareReadySentRef.current : handoffAutoReady;
         if (!wantsAutoReady) return;
         if (!mySelection) return;
+        if (!skipPrepareScreen && !handoffSkipAllowed) {
+            // Settled that the player has a choice to make: drop the mark so it cannot fire later.
+            if (abilityChoiceNeeded) clearAutoReadyLobby();
+            return;
+        }
         if (effectivelyReady || setReadyLoading || charactersLoading) return;
         if (!autoReadyLoadoutReady || footerModifiersBlockReason != null) return;
         if (handoffAutoReady) clearAutoReadyLobby();
@@ -409,6 +423,7 @@ export default function CharacterSelectPhase({
     }, [
         lobbyId, players, characterSelections, mySelection, effectivelyReady, setReadyLoading, charactersLoading,
         autoReadyLoadoutReady, footerModifiersBlockReason, phase, skipPrepareScreen,
+        handoffSkipAllowed, abilityChoiceNeeded,
     ]);
 
     /** Read once: the hand-off mark is cleared as soon as the automatic Ready goes out. */
@@ -418,6 +433,7 @@ export default function CharacterSelectPhase({
         soloParty: isSoloHandoff(players, characterSelections),
         readyBlocked: footerModifiersBlockReason != null,
         loadoutIncomplete: hasSelectedCharacterLoadout && prepAbilityReady === false,
+        abilityChoiceNeeded,
         unreadiedAfterAutoReady: skipPrepareReadySentRef.current && !effectivelyReady && !setReadyLoading,
     });
     /** Safety net: never hide the screen for long if the automatic advance stalls. */
@@ -490,6 +506,7 @@ export default function CharacterSelectPhase({
             loadoutsByPlayer={prepLoadoutsByPlayer}
             onSelectedPrimaryIdsChange={onSelectedPrimaryIdsChange}
             onAbilityReadyChange={onPrepAbilityReadyChange}
+            onSelectionRequiredChange={onPrepSelectionRequiredChange}
         >
             <PrepEquipmentProvider
                 api={api}

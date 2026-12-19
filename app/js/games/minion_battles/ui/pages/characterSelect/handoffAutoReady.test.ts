@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SPECTATOR_ID } from '../../../state';
-import { isSoloHandoff, loadoutAllowsAutoReady } from './handoffAutoReady';
+import { handoffAllowsSkippingPrepare, isSoloHandoff, loadoutAllowsAutoReady } from './handoffAutoReady';
 
 describe('isSoloHandoff', () => {
     it('is solo with one player and one carried character', () => {
@@ -29,5 +29,23 @@ describe('loadoutAllowsAutoReady', () => {
 
     it('needs no report when there is no picker', () => {
         expect(loadoutAllowsAutoReady(false, null)).toBe(true);
+    });
+});
+
+describe('handoffAllowsSkippingPrepare', () => {
+    it('skips Prepare when every available ability fits in the slots', () => {
+        expect(handoffAllowsSkippingPrepare(true, false)).toBe(true);
+    });
+
+    it('shows Prepare when more abilities are available than slots', () => {
+        expect(handoffAllowsSkippingPrepare(true, true)).toBe(false);
+    });
+
+    it('waits for the ability picker to report', () => {
+        expect(handoffAllowsSkippingPrepare(true, null)).toBe(false);
+    });
+
+    it('needs no report when there is no picker', () => {
+        expect(handoffAllowsSkippingPrepare(false, null)).toBe(true);
     });
 });

@@ -27,3 +27,13 @@ export function isSoloHandoff(
 export function loadoutAllowsAutoReady(hasLoadoutPicker: boolean, prepAbilityReady: boolean | null): boolean {
     return !hasLoadoutPicker || prepAbilityReady === true;
 }
+
+/**
+ * Whether a Continue hand-off may skip Prepare for this loadout: only when every available ability
+ * already fits in the slots. With more abilities than slots, picking which to bring is what Prepare is
+ * for, so it is shown (e.g. a rest spot just granted a new ability). `selectionRequired` is null until
+ * the ability picker reports; the skip waits for that report.
+ */
+export function handoffAllowsSkippingPrepare(hasLoadoutPicker: boolean, selectionRequired: boolean | null): boolean {
+    return !hasLoadoutPicker || selectionRequired === false;
+}
