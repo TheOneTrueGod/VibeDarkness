@@ -121,6 +121,35 @@ describe('fx studio blocks', () => {
     });
 });
 
+describe('diagram and details blocks', () => {
+    it('reads a diagram id and its caption, stopping at the first plain line', () => {
+        const blocks = parsePlanMarkdown('> [!DIAGRAM] order-path\n> Orders take **one** hop.\nAfter');
+        expect(blocks).toEqual([
+            { type: 'diagram', id: 'order-path', blocks: [{ type: 'paragraph', text: 'Orders take **one** hop.' }] },
+            { type: 'paragraph', text: 'After' },
+        ]);
+    });
+
+    it('reads a details summary and body, with cards nested by a second >', () => {
+        const blocks = parsePlanMarkdown('> [!DETAILS] Files\n> - `BattleNet.ts`\n>\n> > [!DIAGRAM] flow\n> > Caption');
+        expect(blocks).toEqual([
+            {
+                type: 'details',
+                summary: 'Files',
+                blocks: [
+                    { type: 'list', items: [{ text: '`BattleNet.ts`', children: [] }] },
+                    { type: 'diagram', id: 'flow', blocks: [{ type: 'paragraph', text: 'Caption' }] },
+                ],
+            },
+        ]);
+    });
+
+    it('ends a details block when another card starts', () => {
+        const blocks = parsePlanMarkdown('> [!DETAILS] A\n> body\n> [!DECISION] Q?\n> why');
+        expect(blocks.map((b) => b.type)).toEqual(['details', 'decision']);
+    });
+});
+
 describe('plan items', () => {
     it('strips a leading [x] from headings and marks them done', () => {
         expect(parsePlanMarkdown('### [x] P0.2 Done thing\n### P0.3 Open thing')).toEqual([

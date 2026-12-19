@@ -14,6 +14,7 @@ import {
     planSectionAnchor,
 } from './plansData';
 import PalettePreview from './PalettePreview';
+import { PlanDetailsBlock, PlanDiagramCard } from './PlanDiagramCard';
 import { FxPaletteCard, FxStudio, FxStudioProvider, type FxPalette } from './ParticleFxPreview';
 import PlanFilterBar from './PlanFilterBar';
 import PlanSizeChip from './PlanSizeChip';
@@ -119,6 +120,20 @@ function Block({ block }: { block: PlanBlock }) {
                     ))}
                 </FxStudio>
             );
+        case 'diagram':
+            return (
+                <PlanDiagramCard id={block.id}>
+                    {block.blocks.length > 0 ? block.blocks.map((child, i) => <Block key={i} block={child} />) : null}
+                </PlanDiagramCard>
+            );
+        case 'details':
+            return (
+                <PlanDetailsBlock summary={<InlineText text={block.summary} />}>
+                    {block.blocks.map((child, i) => (
+                        <Block key={i} block={child} />
+                    ))}
+                </PlanDetailsBlock>
+            );
     }
 }
 
@@ -128,7 +143,7 @@ function collectFxPalettes(blocks: PlanBlock[], out: FxPalette[] = []): FxPalett
         if (block.type === 'palette' && block.variant === 'fx') {
             out.push({ name: block.name, primary: block.primary.hex, secondary: block.secondary.hex });
         }
-        if (block.type === 'decision' || block.type === 'palette' || block.type === 'fxStudio') collectFxPalettes(block.blocks, out);
+        if ('blocks' in block) collectFxPalettes(block.blocks, out);
     }
     return out;
 }

@@ -24,6 +24,7 @@ import { STORY_BACKDROPS_STORY } from './entries/storyBackdropsStory';
 import { TERRAIN_DETAILS_STORY } from './entries/terrainDetailsStory';
 import { COMBAT_LOG_STORY } from './entries/combatLogStory';
 import { FISHING_MINIGAME_STORY } from './entries/fishingMinigameStory';
+import { PLAN_DIAGRAMS_STORY } from './entries/planDiagramsStory';
 
 /** A section's entries sorted by name, as the left list shows them. */
 function byName(entries: readonly StorybookEntry[]): readonly StorybookEntry[] {
@@ -54,7 +55,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'other',
         label: 'Other',
-        entries: [TERRAIN_STORY, GARDEN_HEART_STORY],
+        entries: [TERRAIN_STORY, GARDEN_HEART_STORY, PLAN_DIAGRAMS_STORY],
     },
 ] satisfies StorybookSection[]).map((section) => ({ ...section, entries: byName(section.entries) }));
 

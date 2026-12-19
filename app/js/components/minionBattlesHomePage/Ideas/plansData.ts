@@ -43,7 +43,17 @@ export type PlanBlock =
      * `> [!FX_STUDIO] title`: an interactive grid that applies the plan's `[!FX_PALETTE]` cards to every
      * particle style. Any following `>` lines are its note.
      */
-    | { type: 'fxStudio'; title: string; blocks: PlanBlock[]; fx?: PlanFxOptions };
+    | { type: 'fxStudio'; title: string; blocks: PlanBlock[]; fx?: PlanFxOptions }
+    /**
+     * `> [!DIAGRAM] id`: a registered diagram from `planDiagrams/` (an SVG flow, timeline or mock-up). Any
+     * following `>` lines are its caption.
+     */
+    | { type: 'diagram'; id: string; blocks: PlanBlock[] }
+    /**
+     * `> [!DETAILS] summary`: technical detail that starts collapsed under a one-line summary. The `>` lines
+     * are the body; nest other cards in it with `> >`.
+     */
+    | { type: 'details'; summary: string; blocks: PlanBlock[] };
 
 export type PlanPaletteVariant = 'armory' | 'fx';
 
@@ -88,6 +98,8 @@ const RULE_RE = /^\s*(-{3,}|\*{3,})\s*$/;
 const DECISION_RE = /^>\s?\[!DECISION\]\s*(.*)$/i;
 const PALETTE_RE = /^>\s?\[!(FX_)?PALETTE\]\s*(.*)$/i;
 const FX_STUDIO_RE = /^>\s?\[!FX_STUDIO\]\s*(.*)$/i;
+/** `[!DIAGRAM]` and `[!DETAILS]`: a head line, then `>` lines parsed as plan blocks. */
+const QUOTED_BLOCK_RE = /^>\s?\[!(DIAGRAM|DETAILS)\]\s*(.*)$/i;
 const PALETTE_COLOR_RE = /^(primary|secondary):\s*(#[0-9a-fA-F]{6})\s*(.*)$/i;
 const QUOTE_RE = /^>\s?(.*)$/;
 const FX_OPTION_RE = /^(styles|subject|palette|art|stage|intensity):\s*(.+)$/i;
@@ -119,7 +131,8 @@ function takeFxOptions(lines: string[]): { fx?: PlanFxOptions; body: string[] } 
 /**
  * Parses a plan body into blocks: `#` headings, paragraphs (consecutive lines joined), nested `-`
  * bullets (indent to nest; an indented non-bullet line continues the previous bullet), `---` rules,
- * `> [!DECISION]` cards and `> [!PALETTE]` cards (the following `>` lines are the card body).
+ * `> [!DECISION]` cards, `> [!PALETTE]` cards, and `> [!DIAGRAM]` / `> [!DETAILS]` blocks (the following
+ * `>` lines are the card body).
  */
 export function parsePlanMarkdown(markdown: string): PlanBlock[] {
     const blocks: PlanBlock[] = [];
@@ -128,6 +141,7 @@ export function parsePlanMarkdown(markdown: string): PlanBlock[] {
     let decision: { question: string; lines: string[] } | null = null;
     let palette: { name: string; variant: PlanPaletteVariant; lines: string[] } | null = null;
     let studio: { title: string; lines: string[] } | null = null;
+    let quoted: { kind: 'diagram' | 'details'; head: string; lines: string[] } | null = null;
 
     const flushParagraph = () => {
         if (paragraph.length > 0) blocks.push({ type: 'paragraph', text: paragraph.join(' ') });
@@ -178,23 +192,48 @@ export function parsePlanMarkdown(markdown: string): PlanBlock[] {
         }
         studio = null;
     };
+    const flushQuoted = () => {
+        if (quoted) {
+            const body = parsePlanMarkdown(quoted.lines.join('\n'));
+            blocks.push(
+                quoted.kind === 'diagram'
+                    ? { type: 'diagram', id: quoted.head, blocks: body }
+                    : { type: 'details', summary: quoted.head, blocks: body },
+            );
+        }
+        quoted = null;
+    };
 
     for (const line of markdown.split(/\r?\n/)) {
         const paletteStart = PALETTE_RE.exec(line);
         const decisionStart = DECISION_RE.exec(line);
         const studioStart = FX_STUDIO_RE.exec(line);
-        if (paletteStart || decisionStart || studioStart) {
+        const quotedStart = QUOTED_BLOCK_RE.exec(line);
+        if (paletteStart || decisionStart || studioStart || quotedStart) {
             flushParagraph();
             flushList();
             flushDecision();
             flushPalette();
             flushStudio();
+            flushQuoted();
             if (paletteStart) {
                 palette = { name: paletteStart[2].trim(), variant: paletteStart[1] ? 'fx' : 'armory', lines: [] };
             }
             if (decisionStart) decision = { question: decisionStart[1].trim(), lines: [] };
             if (studioStart) studio = { title: studioStart[1].trim(), lines: [] };
+            if (quotedStart) {
+                const kind = quotedStart[1].toUpperCase() === 'DIAGRAM' ? 'diagram' : 'details';
+                quoted = { kind, head: quotedStart[2].trim(), lines: [] };
+            }
             continue;
+        }
+        if (quoted) {
+            const quote = QUOTE_RE.exec(line);
+            if (quote) {
+                quoted.lines.push(quote[1]);
+                continue;
+            }
+            flushQuoted();
         }
         if (studio) {
             const quote = QUOTE_RE.exec(line);
@@ -273,6 +312,7 @@ export function parsePlanMarkdown(markdown: string): PlanBlock[] {
     flushDecision();
     flushPalette();
     flushStudio();
+    flushQuoted();
     return blocks;
 }
 
