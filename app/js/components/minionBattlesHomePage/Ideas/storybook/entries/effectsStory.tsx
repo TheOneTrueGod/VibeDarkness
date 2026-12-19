@@ -70,6 +70,12 @@ import { spawnGrabHoldVisuals } from '../../../../../games/minion_battles/crowdC
 import { spawnSentryAlertCue } from '../../../../../games/minion_battles/game/units/unitAI/sentryPatrol/sentryAlertCue';
 import { DEFAULT_SENTRY_ALERT_RADIUS_PX } from '../../../../../games/minion_battles/game/units/unitAI/sentryPatrol/sentryPatrolAlert';
 import { HUSK_GRASP_GRAB } from '../../../../../games/minion_battles/card_defs/11_enemy_husk/1101_HuskGrasp/1101Ability';
+import {
+    PROJECTILE_PARTICLE_TRAIL_PRESETS,
+    ProjectileParticleTrailSystem,
+} from '../../../../../games/minion_battles/game/effects/projectileParticleTrails';
+import { huskGlobDef } from '../../../../../games/minion_battles/game/projectiles/projectile_defs/brambleSpikeDef';
+import type { Projectile } from '../../../../../games/minion_battles/game/projectiles/Projectile';
 import { ABSORB_BURST_PRESETS, createAbsorbBurst } from '../../../../../games/minion_battles/game/effects/absorbBurst';
 import {
     controlBoolean,
@@ -526,6 +532,65 @@ function GrabCard({ values }: { values: StorybookControlValues }) {
             description="Husk Grasp holding a player: gas puffs close in on the held unit over the hold, then it flashes just before the release damage and throw. Paused holds it, as at a pause plane in battle."
         >
             <GrabHoldPreview paused={controlBoolean(values, 'paused')} />
+        </EffectCard>
+    );
+}
+
+/** The Husk's Disease Cloud glob lobbed across the stage, with its real visual and trail, again and again. */
+function HuskGlobPreview({ paused }: { paused: boolean }) {
+    const pausedRef = useRef(paused);
+    pausedRef.current = paused;
+    return (
+        <EffectStage
+            ground="ground"
+            isPaused={() => pausedRef.current}
+            makeScene={() => {
+                const hero = makeUnit('hero', 'player', 'p1', 'player');
+                const effects: Effect[] = [];
+                const trails = new ProjectileParticleTrailSystem();
+                const flight = { startX: -65, y: 45, distance: 130, speed: 90, radius: 6 };
+                let shot = 0;
+                const launch = () => ({
+                    id: `storybook_glob_${shot++}`,
+                    active: true,
+                    x: flight.startX,
+                    y: flight.y,
+                    radius: flight.radius,
+                    distanceTraveled: 0,
+                    maxDistance: flight.distance,
+                    arcHeight: 55,
+                    particleTrail: PROJECTILE_PARTICLE_TRAIL_PRESETS.gasPuffs(),
+                });
+                let glob = launch();
+                return {
+                    hero,
+                    effects,
+                    tick(dt, isPaused) {
+                        if (isPaused) return;
+                        if (glob.distanceTraveled >= flight.distance) glob = launch();
+                        glob.distanceTraveled = Math.min(flight.distance, glob.distanceTraveled + flight.speed * dt);
+                        glob.x = flight.startX + glob.distanceTraveled;
+                        trails.update([glob], dt, (fx) => effects.push(fx));
+                    },
+                    paintOverlay(layer) {
+                        const proj = glob as unknown as Projectile;
+                        const visual = layer.children[0] ?? layer.addChild(huskGlobDef.createVisual(proj));
+                        visual.position.set(proj.x, proj.y);
+                        huskGlobDef.updateVisual(visual, proj, 0);
+                    },
+                };
+            }}
+        />
+    );
+}
+
+function HuskGlobCard({ values }: { values: StorybookControlValues }) {
+    return (
+        <EffectCard
+            title="Husk glob"
+            description="The Husk's Disease Cloud shot in flight: a small see-through bead that pulses and leaves little gas clouds along its arc."
+        >
+            <HuskGlobPreview paused={controlBoolean(values, 'paused')} />
         </EffectCard>
     );
 }
@@ -1118,6 +1183,7 @@ const EFFECT_CARDS: readonly {
     { id: 'gravity-locus', Card: GravityLocusFieldCard },
     { id: 'tile-darkness', Card: TileDarknessCard },
     { id: 'grab', Card: GrabCard },
+    { id: 'husk-glob', Card: HuskGlobCard },
     { id: 'sentry-alert', Card: SentryAlertCard },
     { id: 'absorb-burst', Card: AbsorbBurstCard },
     { id: 'buff-badge', Card: BuffBadgeCard },

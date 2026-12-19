@@ -73,13 +73,13 @@ function recordingGraphics() {
 }
 
 describe('mote shapes', () => {
-    const shapes: MoteShape[] = ['frost', 'shard', 'droplet'];
+    const shapes: MoteShape[] = ['frost', 'shard', 'droplet', 'puff'];
 
     it.each(shapes)('round-trips the %s shape through createMote into effect data', (shape) => {
         const spec = { ...MOTE_PRESETS.frost('water'), shape };
         const data = createMote(0, 0, spec, moteRng(7)).effectData as unknown as MoteEffectData;
         expect(data.shape).toBe(shape);
-        if (shape === 'droplet') {
+        if (shape === 'droplet' || shape === 'puff') {
             expect(data.spin).toBeUndefined();
         } else {
             expect(typeof data.angle).toBe('number');

@@ -25,6 +25,7 @@ import { findMeleeAimPixelInTargets } from '../../../abilities/targeting';
 import type { CastBehaviour, CastBehaviourSetupContext } from '../../../abilities/castBehaviourTypes';
 import type { ProjectileLaunchBehaviour } from '../../../abilities/CastBehaviours/ProjectileLaunchBehaviour';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
+import { PROJECTILE_PARTICLE_TRAIL_PRESETS } from '../../../game/effects/projectileParticleTrails';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { getPixelTargetPosition } from '../../../abilities/targetHelpers';
 import { placeTerrain } from '../../../abilities/passiveRunner';
@@ -204,7 +205,8 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
                     .withProjectileType(HUSK_GLOB_PROJECTILE_TYPE)
                     // Lobbed: the glob flies over units and does its work where it lands.
                     .withPassThroughEnemies()
-                    .withArcHeight(ARC_HEIGHT),
+                    .withArcHeight(ARC_HEIGHT)
+                    .withParticleTrail(PROJECTILE_PARTICLE_TRAIL_PRESETS.gasPuffs()),
             ),
         },
         { id: 'cooldown', start: LAUNCH_END, end: COOLDOWN_END, abilityPhase: AbilityPhase.Cooldown },

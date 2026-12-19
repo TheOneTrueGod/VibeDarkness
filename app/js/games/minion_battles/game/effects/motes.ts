@@ -29,8 +29,9 @@ export const MOTE_EFFECT_TYPE = 'Mote';
  * - `'frost'`: a six-armed ice crystal that turns slowly as it rises.
  * - `'shard'`: a faceted sliver of ice that tumbles.
  * - `'droplet'`: a bead of water with a highlight.
+ * - `'puff'`: a soft little cloud that swells as it fades.
  */
-export type MoteShape = 'spark' | 'frost' | 'shard' | 'droplet';
+export type MoteShape = 'spark' | 'frost' | 'shard' | 'droplet' | 'puff';
 
 export interface MoteSpec {
     /** Shape drawn for each mote; default `'spark'`. */
@@ -123,6 +124,17 @@ export const MOTE_PRESETS = {
             flickerHz: 0,
             gravityPx: 5,
         }),
+    /** Little gas clouds that swell and fade, for things that leak miasma. */
+    gasPuff: (): MoteSpec => ({
+        shape: 'puff',
+        color: 0xa9c474,
+        glowColor: 0x5f7a3a,
+        sizePx: 2,
+        durationSec: 0.7,
+        risePx: 5,
+        driftPx: 4,
+        flickerHz: 0,
+    }),
 } as const;
 
 const vary = (rand: () => number, base: number, share: number) => base * (1 - share + 2 * share * rand());
@@ -292,6 +304,11 @@ export function loopingMotePose(spec: MoteSpec, seed: number, seconds: number): 
     };
 }
 
+/** Drawn size at a life share: puffs swell as they age, every other shape shrinks a little. */
+export function moteDrawSize(data: Pick<MoteEffectData, 'size' | 'shape'>, progress: number): number {
+    return data.size * (data.shape === 'puff' ? 1 + progress : 1 - 0.4 * progress);
+}
+
 /** Fade in fast, hold, fade out: life envelope (0..1) at a progress share. */
 export function moteLifeAlpha(progress: number): number {
     const p = progress < 0 ? 0 : progress > 1 ? 1 : progress;
@@ -331,6 +348,9 @@ export function drawMote(
             return;
         case 'droplet':
             drawDroplet(g, x, y, size, color, glowColor, alpha);
+            return;
+        case 'puff':
+            drawPuff(g, x, y, size, color, glowColor, alpha);
             return;
         default:
             break;
@@ -402,6 +422,18 @@ function drawDroplet(g: Graphics, x: number, y: number, size: number, color: num
     g.fill({ color, alpha: 0.9 * alpha });
     g.circle(x - size * 0.38, y - size * 0.48, size * 0.42);
     g.fill({ color: 0xffffff, alpha: 0.75 * alpha });
+}
+
+/** Small cloud: three overlapping translucent lobes over a wider, darker one. */
+function drawPuff(g: Graphics, x: number, y: number, size: number, color: number, glow: number, alpha: number) {
+    g.circle(x, y, size * 1.7);
+    g.fill({ color: glow, alpha: 0.22 * alpha });
+    g.circle(x - size * 0.9, y + size * 0.25, size);
+    g.fill({ color, alpha: 0.28 * alpha });
+    g.circle(x + size * 0.9, y + size * 0.2, size * 0.9);
+    g.fill({ color, alpha: 0.28 * alpha });
+    g.circle(x, y - size * 0.45, size * 1.15);
+    g.fill({ color, alpha: 0.32 * alpha });
 }
 
 /** Tiny seeded RNG for render-side emitters (mulberry32). */
