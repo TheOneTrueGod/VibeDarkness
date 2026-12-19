@@ -325,7 +325,12 @@ export type ObjectiveMarkerTarget =
      * `REMAINING_ENEMIES_MARKER_MAX`) are left, so stragglers out of sight can be found. The default marker of
      * `ObjectiveType.EliminateAll`.
      */
-    | { type: 'remainingEnemies'; maxCount?: number };
+    | { type: 'remainingEnemies'; maxCount?: number }
+    /**
+     * The first of `targets` that has anything to mark right now, e.g. a spawner while it lives, then the last
+     * enemies standing. Use it when an objective outlives its main target.
+     */
+    | { type: 'firstOf'; targets: ObjectiveMarkerTarget[] };
 
 /** Configuration for an in-world exclamation-mark marker shown above an objective target. */
 export interface ShowObjectiveMarker {

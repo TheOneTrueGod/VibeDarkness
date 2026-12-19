@@ -204,7 +204,14 @@ const BATTLE_OBJECTIVES: BattleObjectiveDef[] = [
         toComplete: { type: 'eliminateAllEnemies' },
         showObjectiveMarker: {
             enable: true,
-            target: { type: 'position', x: CENTRE_WORLD.x, y: CENTRE_WORLD.y },
+            // The objective stays open after the nest falls, until the rest of the swarm is dead too.
+            target: {
+                type: 'firstOf',
+                targets: [
+                    { type: 'unitCharacterId', characterId: SWARM_NEST_CHARACTER_ID },
+                    { type: 'remainingEnemies' },
+                ],
+            },
             showOffscreen: true,
         },
     },

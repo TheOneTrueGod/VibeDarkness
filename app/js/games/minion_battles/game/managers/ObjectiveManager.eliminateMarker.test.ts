@@ -75,6 +75,24 @@ describe('eliminate-all objective marker', () => {
         engine.destroy();
     });
 
+    it('firstOf marks the main target while it lives, then the stragglers, then nothing', () => {
+        const engine = makeEngine();
+        const nest = spawn(engine, 400, 400, { tag: UnitTag.Structure });
+        const straggler = spawn(engine, 900, 900);
+        const xs = () =>
+            resolveObjectiveMarkerPoints(engine, {
+                type: 'firstOf',
+                targets: [{ type: 'unitTag', tag: UnitTag.Structure }, { type: 'remainingEnemies' }],
+            }).map((p) => p.x);
+
+        expect(xs()).toEqual([nest.x]);
+        nest.hp = 0;
+        expect(xs()).toEqual([straggler.x]);
+        straggler.hp = 0;
+        expect(xs()).toEqual([]);
+        engine.destroy();
+    });
+
     it("an objective's own marker config wins over its type's default", () => {
         expect(objectiveMarkerOf({ ...eliminate, showObjectiveMarker: { enable: false, target: { type: 'remainingEnemies' }, showOffscreen: false } })?.enable).toBe(false);
         expect(objectiveMarkerOf({ ...eliminate, objectiveType: ObjectiveType.Survive })).toBeNull();

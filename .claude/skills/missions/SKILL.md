@@ -65,6 +65,7 @@ When instructed to have enemies "start spawned" or "spawn at the start", both ph
   - `toComplete: { type: 'noLivingUnitWithTag', tag }`: true when no living unit carries the tag. The tagged units must exist from battle start (spawn them in `initializeGameState`, or the objective is complete at once).
   - `progress: { type: 'unitsWithTagKilled', tag, total? }`: appends `(killed/total)` to the label. Without `total`, the denominator is the number of distinct tagged units **seen so far** (alive or dead), so the mission need not hard-code it; give `total` only for a fixed count.
   - `showObjectiveMarker.target: { type: 'nearestUnitTag', tag }`: one "!" over the living tagged unit nearest the local hero (falls back to the first living player unit); it moves on as that unit dies.
+  - `showObjectiveMarker.target: { type: 'firstOf', targets }`: marks the first target that has anything to mark (e.g. a spawner while it lives, then `remainingEnemies`). Never use `position` for something that can die while the objective stays open: the "!" would stay on the empty spot.
   ```ts
   {
       id: 'clean_up_garden',

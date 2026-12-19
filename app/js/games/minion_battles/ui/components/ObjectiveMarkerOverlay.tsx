@@ -37,6 +37,7 @@ function markerSlots(target: ObjectiveMarkerTarget): number {
     if (target.type === 'remainingEnemies') {
         return Math.min(target.maxCount ?? REMAINING_ENEMIES_MARKER_MAX, MAX_MARKERS_PER_OBJECTIVE);
     }
+    if (target.type === 'firstOf') return Math.max(0, ...target.targets.map(markerSlots));
     return 1;
 }
 
@@ -47,6 +48,13 @@ function unitPoint(u: { x: number; y: number; radius: number }): MarkerPoint {
 /** Where each "!" of an objective goes this frame. */
 export function resolveObjectiveMarkerPoints(engine: GameEngine, target: ObjectiveMarkerTarget): MarkerPoint[] {
     if (target.type === 'position') return [{ x: target.x, y: target.y, displayY: target.y }];
+    if (target.type === 'firstOf') {
+        for (const t of target.targets) {
+            const points = resolveObjectiveMarkerPoints(engine, t);
+            if (points.length > 0) return points;
+        }
+        return [];
+    }
     if (target.type === 'remainingEnemies') {
         const left = engine.units.filter(isEliminationTarget);
         return left.length <= markerSlots(target) ? left.map(unitPoint) : [];
@@ -128,7 +136,7 @@ export default function ObjectiveMarkerOverlay({
             }
 
             if (opacity === 0) {
-                el.style.opacity = '0';
+                el.style.display = 'none';
                 return;
             }
 
@@ -229,7 +237,7 @@ export default function ObjectiveMarkerOverlay({
                     ref={(el) => {
                         markerRefs.current.set(key, el);
                     }}
-                    className="absolute animate-pulse select-none"
+                    className="absolute select-none"
                     style={{
                         display: 'none',
                         willChange: 'left, top, opacity',
@@ -241,23 +249,26 @@ export default function ObjectiveMarkerOverlay({
                         fontFamily: 'sans-serif',
                     }}
                 >
-                    !
-                    <svg
-                        ref={(svg) => {
-                            arrowRefs.current.set(key, svg);
-                        }}
-                        width={ARROW_SIZE}
-                        height={ARROW_SIZE}
-                        viewBox="0 0 12 12"
-                        className="absolute"
-                        style={{
-                            display: 'none',
-                            filter: 'drop-shadow(0 0 4px rgba(250, 204, 21, 0.9))',
-                        }}
-                    >
-                        {/* Points right (+x); rotated towards the target. */}
-                        <polygon points="12,6 1,0.5 1,11.5" fill={MARKER_COLOR} />
-                    </svg>
+                    {/* The pulse animates opacity, so it must not share an element with the proximity fade. */}
+                    <div className="animate-pulse">
+                        !
+                        <svg
+                            ref={(svg) => {
+                                arrowRefs.current.set(key, svg);
+                            }}
+                            width={ARROW_SIZE}
+                            height={ARROW_SIZE}
+                            viewBox="0 0 12 12"
+                            className="absolute"
+                            style={{
+                                display: 'none',
+                                filter: 'drop-shadow(0 0 4px rgba(250, 204, 21, 0.9))',
+                            }}
+                        >
+                            {/* Points right (+x); rotated towards the target. */}
+                            <polygon points="12,6 1,0.5 1,11.5" fill={MARKER_COLOR} />
+                        </svg>
+                    </div>
                 </div>
             ))}
         </div>
