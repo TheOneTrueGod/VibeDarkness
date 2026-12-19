@@ -168,7 +168,7 @@ export const CROSSROADS_HORDE_DOORS = {
 } as const;
 
 /** Rounds between one cluster and the next through the same door. */
-export const CROSSROADS_HORDE_CLUSTER_GAP_ROUNDS = 0.2;
+export const CROSSROADS_HORDE_CLUSTER_GAP_ROUNDS = 0.24;
 export const CROSSROADS_HORDE_CLUSTER_GAP_SECONDS = CROSSROADS_HORDE_CLUSTER_GAP_ROUNDS * ROUND_DURATION;
 /**
  * Seconds between one door starting and the next (west, then north, then east): a third of the cluster gap, so
@@ -191,7 +191,7 @@ export const CROSSROADS_HORDE_CLUSTERS: readonly (readonly SpawnWaveEntry[])[] =
     [horde(ENEMY_SWARMLING, 1), horde(ENEMY_HUSK, 1)],
     [horde(ENEMY_SWARMLING, 2), horde(ENEMY_HUSK, 1)],
     [horde(ENEMY_HUSK, 1), horde(ENEMY_SWARMLING, 3, SWARMLING_STACK_SIZE)],
-    [horde(ENEMY_HUSK, 1), horde(ENEMY_SWARMLING, 2)],
+    [horde(ENEMY_SWARMLING, 2)],
     [horde(ENEMY_SWARMLING, 1, SWARMLING_STACK_SIZE)],
 ];
 
