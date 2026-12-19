@@ -171,6 +171,8 @@ export interface SelectTurnLimit {
  * Pause ITS after windup (or whenever this interval enters) so the player can confirm
  * or undo. Click does not change ability geometry — preview draws `radius` at the
  * ability source (caster, or pet when `abilitySource: 'pet'`).
+ *
+ * Preview only: it carries no pick, so a real cast runs straight through it and an order may omit it.
  */
 export interface ConfirmRadiusTargetDef {
     kind: 'confirmRadius';

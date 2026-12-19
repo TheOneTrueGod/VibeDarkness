@@ -38,7 +38,6 @@ import type { ActiveAbility, ResolvedTarget } from '../types';
 import {
     isSelectTargetDef,
     isHitTargetDef,
-    isInteractiveTargetDef,
     type SelectTargetDef,
 } from '../../abilities/timingTargetDef';
 import { getSelectTargetDefsFromTimings } from '../../abilities/targeting';
@@ -527,11 +526,12 @@ export function tickUnitActiveAbilities(
         // Emitter entry/exit loop + castBehaviour entry (via fireIntervalEntry).
         for (const interval of intervals) {
             if (entered.has(interval.id)) {
-                if (interval.targetDef && isInteractiveTargetDef(interval.targetDef) && active.targetsByLabel !== undefined) {
+                // Picks only: a confirm (`confirmRadius`) carries no pick, so a real cast may enter it without one.
+                if (interval.targetDef && isSelectTargetDef(interval.targetDef) && active.targetsByLabel !== undefined) {
                     const label = interval.targetDef.label;
                     if (active.targetsByLabel[label] === undefined) {
                         console.error(
-                            `[unitAbilityTick] Interactive-target interval "${interval.id}" entered without resolved label "${label}" during interactive preview (ability ${active.abilityId}). Lookahead invariant violated.`,
+                            `[unitAbilityTick] Select interval "${interval.id}" entered without resolved label "${label}" during interactive preview (ability ${active.abilityId}). Lookahead invariant violated.`,
                         );
                         continue;
                     }

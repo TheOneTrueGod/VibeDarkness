@@ -14,7 +14,7 @@ import {
     resolveAbilityTimingEntries,
     type AbilityTimingInterval,
 } from '../../abilities/abilityTimings';
-import { isInteractiveTargetDef, isSelectTargetDef } from '../../abilities/timingTargetDef';
+import { isConfirmRadiusTargetDef, isInteractiveTargetDef, isSelectTargetDef } from '../../abilities/timingTargetDef';
 import { nullHitbox } from '../../hitboxes';
 import type { EngineContext } from '../EngineContext';
 import type { ActiveAbility } from '../types';
@@ -26,6 +26,9 @@ export interface ImpendingSelectTargetNeed {
     unitId: string;
     abilityId: string;
 }
+
+/** The lookahead's engine: `isSequentialTargetingPreview` tells a targeting preview from a real cast. */
+type LookaheadEngine = EngineContext & { isSequentialTargetingPreview?: boolean };
 
 export interface SelectGateSplit {
     /** Interval id of the interactive select whose entry is gated. */
@@ -83,7 +86,7 @@ function findImpendingNeedForCast(
     active: ActiveAbility,
     prevElapsed: number,
     nextElapsed: number,
-    engine: EngineContext,
+    engine: LookaheadEngine,
 ): ImpendingSelectTargetNeed | null {
     if (active.targetsByLabel === undefined) return null;
 
@@ -110,6 +113,9 @@ function findImpendingNeedForCast(
         // findSelectGateSplit). Entering on any other tick means the gate tick is still running,
         // so do not pause yet. Selects at start 0 are not gated and keep the pre-tick pause.
         if (interval.start > 0 && active.pendingSelectGate !== interval.id) continue;
+        // A confirm only lets the previewing player review the cast; it carries no pick. A real cast never waits
+        // for one, so an order without it (ITS off, scripts, AI) cannot hang the battle.
+        if (isConfirmRadiusTargetDef(interval.targetDef) && !engine.isSequentialTargetingPreview) continue;
 
         const label = interval.targetDef.label;
         // A label the order is known to lack never pauses the lookahead: the real timeline handles it
@@ -195,7 +201,7 @@ export function findFirstSelectTargetLabelAtElapsedZero(
 }
 
 export function findImpendingSelectTargetNeed(
-    engine: EngineContext,
+    engine: LookaheadEngine,
     /** Base tick dt (FIXED_DT); each unit's local step is derived from it (world pace, tempo). */
     dt: number,
 ): ImpendingSelectTargetNeed | null {

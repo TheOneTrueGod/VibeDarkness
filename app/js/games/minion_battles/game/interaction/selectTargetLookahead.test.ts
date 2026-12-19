@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getAbility } from '../../abilities/AbilityRegistry';
+import { getAbilityResourceCosts } from '../../abilities/Ability';
 import { SwingBatCard } from '../../card_defs/0115_SwingBat/0115Ability';
 import { buildMoreRockTimings } from '../../card_defs/throwSharedTimings';
 import type { CastBehaviour } from '../../abilities/castBehaviourTypes';
@@ -9,6 +10,7 @@ import {
     TINY_BATTLE_PLAYER_ID,
 } from '../../testing/harness/buildTinyBattleEngine';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
+import { createResourceFromId } from '../../resources/createResourceFromId';
 import { resetGameObjectIdCounter } from '../GameObject';
 import {
     findFirstSelectTargetLabelAtElapsedZero,
@@ -100,4 +102,52 @@ describe('nextChainImmediateLabel', () => {
         ];
         expect(nextChainImmediateLabel(spaced, { Place: { type: 'pixel' } })).toBeNull();
     });
+});
+
+describe('confirm steps (confirmRadius)', () => {
+    /** Bramble Patch: a select at cast start, then a confirm just before the slam. Gale Spin: only a confirm. */
+    const CONFIRM_CASTS = [
+        { id: '0707', picks: ['Patch point'] },
+        { id: '1704', picks: [] },
+    ];
+
+    function runCast(abilityId: string, picks: readonly string[], preview: boolean) {
+        const { engine, player } = buildCasterWithAbility(abilityId);
+        const ability = getAbility(abilityId)!;
+        for (const cost of getAbilityResourceCosts(ability)) {
+            const resource = createResourceFromId(cost.resourceId)!;
+            player.attachResource(resource, engine.eventBus);
+            resource.add(resource.max);
+        }
+        for (let i = 0; i < 400 && !engine.waitingForOrders; i++) engine.stepSimulationFixedTicks(1);
+        engine.isSequentialTargetingPreview = preview;
+        const pick = { type: 'pixel' as const, position: { x: player.x, y: player.y } };
+        engine.state.orderMgr.applyOrder({
+            unitId: player.id,
+            abilityId,
+            targets: picks.map(() => pick),
+            targetsByLabel: Object.fromEntries(picks.map((label) => [label, pick])),
+            endTurn: true,
+        });
+        let cast = false;
+        for (let i = 0; i < 300 && !engine.waitingForTargetInput; i++) {
+            engine.stepSimulationFixedTicks(1);
+            const active = player.activeAbilities.some((a) => a.abilityId === abilityId);
+            if (cast && !active) break;
+            cast ||= active;
+        }
+        const result = { cast, waitingFor: engine.waitingForTargetInput, running: player.activeAbilities.length };
+        engine.destroy();
+        return result;
+    }
+
+    for (const { id, picks } of CONFIRM_CASTS) {
+        it(`a real cast of ${id} never waits for a confirm its order lacks`, () => {
+            expect(runCast(id, picks, false)).toEqual({ cast: true, waitingFor: null, running: 0 });
+        });
+
+        it(`a preview of ${id} still pauses for the confirm`, () => {
+            expect(runCast(id, picks, true).waitingFor).toMatchObject({ abilityId: id });
+        });
+    }
 });
