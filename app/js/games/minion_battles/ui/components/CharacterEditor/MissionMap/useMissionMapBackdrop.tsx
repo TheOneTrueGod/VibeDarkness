@@ -7,8 +7,8 @@ import type { MinionBattlesApi } from '../../../../api/minionBattlesApi';
 import MissionMapBackdrop from './MissionMapBackdrop';
 import { findMissionMapBackdrop } from './missionMapBackdropModel';
 
-/** The player's campaign character, loaded only while `wanted`. */
-function useBackdropCharacter(api: MinionBattlesApi, characterId: string, wanted: boolean): CampaignCharacter | null {
+/** The player's campaign character, loaded once `wanted` (also used by the victory map picker). */
+export function useBackdropCharacter(api: MinionBattlesApi, characterId: string, wanted: boolean): CampaignCharacter | null {
     const [character, setCharacter] = useState<CampaignCharacter | null>(null);
     useEffect(() => {
         if (!wanted || !characterId) return;

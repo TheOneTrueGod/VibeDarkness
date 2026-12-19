@@ -36,6 +36,9 @@ import {
     type DarknessUpgradeRewardLineItem,
 } from '../../researchTrees/darknessUpgradeRewards';
 import VictoryPopover from './ui/components/victoryPopover/VictoryPopover';
+import VictoryMapPicker from './ui/components/victoryPopover/VictoryMapPicker';
+import { findVictoryMapPicker } from './ui/components/victoryPopover/victoryMapPickerModel';
+import { useBackdropCharacter } from './ui/components/CharacterEditor/MissionMap/useMissionMapBackdrop';
 import DefeatModal from './ui/components/DefeatModal';
 import { MinionBattlesApi } from './api/minionBattlesApi';
 import { TestIds } from '../../testing/testIds';
@@ -207,6 +210,24 @@ export default function MinionBattlesGame({
     /** Defeat-retry lobbies skip the pre-mission story: Character Select goes straight to battle. */
     const skipPreMissionStory = raw.skipPreMissionStory === true;
     const postMissionStory = missionDef?.postMissionStory ?? null;
+
+    /**
+     * Branching chapters (`victoryNextPicker`, the chapter 3 castle) pick the next mission on the map
+     * after a win. Quest runs keep their own Continue.
+     */
+    const victoryMapTarget = useMemo(
+        () =>
+            victoryModalOpen && selectedMissionId && !victoryQuest && !questLobbyFields
+                ? findVictoryMapPicker(STORYLINES, selectedMissionId)
+                : null,
+        [victoryModalOpen, selectedMissionId, victoryQuest, questLobbyFields],
+    );
+    // Loaded once the win is recorded, so the map shows it (the picker adds it anyway if not).
+    const victoryMapCharacter = useBackdropCharacter(
+        api,
+        (effective.characterSelections as Record<string, string>)[playerId] ?? '',
+        victoryMapTarget != null && victoryRecord != null,
+    );
 
     const locationCardModifications = useMemo((): LocationCardModification[] | undefined => {
         if (!questLobbyFields?.questResolvedSlots || selectedMissionId === null) {
@@ -620,6 +641,39 @@ export default function MinionBattlesGame({
                     }
                     onStartSideMission={(sideMissionId) => startSideMission(modalCtx, sideMissionId)}
                     onClose={() => closeVictoryPopover(modalCtx, victoryQuest)}
+                    nextMissionPicker={
+                        victoryMapTarget ? (
+                            <VictoryMapPicker
+                                target={victoryMapTarget}
+                                character={victoryMapCharacter}
+                                canChoose={isHost !== false}
+                                onChoose={(missionId) =>
+                                    closeVictoryPopover(modalCtx, victoryQuest, { nextMissionId: missionId })
+                                }
+                                onReturnToMap={() => closeVictoryPopover(modalCtx, victoryQuest, { nextMissionId: null })}
+                                waitingSlot={
+                                    nextLobbyId ? (
+                                        <button
+                                            type="button"
+                                            data-testid={TestIds.victoryPopoverContinue}
+                                            className="rounded bg-primary px-5 py-2 font-medium text-secondary transition-colors hover:bg-primary-hover"
+                                            onClick={() => onJoinNextLobby?.(nextLobbyId)}
+                                        >
+                                            Continue
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            className="cursor-not-allowed rounded bg-gray-600 px-5 py-2 font-medium text-gray-400"
+                                            disabled
+                                        >
+                                            Waiting for host…
+                                        </button>
+                                    )
+                                }
+                            />
+                        ) : undefined
+                    }
                 />
             )}
             {gamePhase !== 'character_select' &&

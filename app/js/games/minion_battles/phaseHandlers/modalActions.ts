@@ -94,9 +94,15 @@ export async function startSideMission(ctx: ModalActionsContext, sideMissionId: 
     }
 }
 
+/**
+ * Continue from the victory popover. `options.nextMissionId` is a mission picked on the victory map
+ * (chapters with `victoryNextPicker`); `null` there means back to the Mission Map. Omitted, the next
+ * mission is the one on the first victory edge.
+ */
 export async function closeVictoryPopover(
     ctx: ModalActionsContext,
     victoryQuest: StoredQuestVictory | null,
+    options: { nextMissionId?: string | null } = {},
 ): Promise<void> {
     const {
         playerId,
@@ -135,9 +141,11 @@ export async function closeVictoryPopover(
     }
     // The last mission of a chapter returns to the Mission Map (next chapter selected).
     const nextMissionId =
-        selectedMissionId && !isLastMissionInChapter(selectedMissionId, STORYLINES)
-            ? getNextVictoryMissionId(selectedMissionId, STORYLINES)
-            : null;
+        options.nextMissionId !== undefined
+            ? options.nextMissionId
+            : selectedMissionId && !isLastMissionInChapter(selectedMissionId, STORYLINES)
+              ? getNextVictoryMissionId(selectedMissionId, STORYLINES)
+              : null;
     if (onTryAgain && nextMissionId) {
         const created = await onTryAgain(nextMissionId, characterSelections);
         if (created) return;

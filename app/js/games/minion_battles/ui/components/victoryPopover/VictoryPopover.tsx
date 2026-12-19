@@ -66,6 +66,11 @@ interface VictoryPopoverProps {
     questBanner?: string | null;
     /** Host Continue button label override. */
     continueLabel?: string;
+    /**
+     * Replaces the side quests and Continue footer (e.g. `VictoryMapPicker` for a branching chapter);
+     * the card widens to fit it.
+     */
+    nextMissionPicker?: React.ReactNode;
 }
 
 function prefersReducedMotion(): boolean {
@@ -215,6 +220,7 @@ export default function VictoryPopover({
     questBanner,
     continueLabel = 'Continue',
     knowledge,
+    nextMissionPicker,
 }: VictoryPopoverProps) {
     const fast = useSyncExternalStore(subscribeFastVictorySequence, getFastVictorySequence, getFastVictorySequence);
     const [reducedMotion] = useState(prefersReducedMotion);
@@ -251,7 +257,9 @@ export default function VictoryPopover({
             }}
         >
             {/* Anchored near the top and fixed in width: content grows downward without moving the card or title. */}
-            <div className="fixed left-1/2 top-[12vh] flex max-h-[80vh] w-[min(560px,92vw)] -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-border-custom bg-surface-light text-center shadow-xl">
+            <div
+                className={`fixed left-1/2 top-[12vh] flex max-h-[80vh] ${nextMissionPicker ? 'w-[min(860px,94vw)]' : 'w-[min(560px,92vw)]'} -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-border-custom bg-surface-light text-center shadow-xl`}
+            >
                 {/* Scrolling body; the Continue footer below stays put. */}
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-2">
                     {/* Title band: reserved from the first frame. */}
@@ -306,6 +314,8 @@ export default function VictoryPopover({
                 {showContinue ? (
                     <div className="shrink-0 border-t border-border-custom px-5 py-3">
                         <Reveal durationMs={stageDurationMs('continue')}>
+                            {nextMissionPicker ?? (
+                            <>
                             {sideMissions && sideMissions.length > 0 && (
                                 <div className="mb-4">
                                     <p className="mb-2 text-xs text-muted">Optional side quests available:</p>
@@ -371,6 +381,8 @@ export default function VictoryPopover({
                                     </>
                                 )}
                             </div>
+                            </>
+                            )}
                         </Reveal>
                     </div>
                 ) : null}

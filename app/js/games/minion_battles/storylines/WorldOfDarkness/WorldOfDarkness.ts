@@ -345,6 +345,8 @@ export const WorldOfDarknessStoryline: StorylineDef = {
             mapBackground: WOD_CH3_MAP_BACKGROUND,
             mapScale: WOD_CH3_MAP_SCALE,
             storyBackdrop: 'missionMap',
+            // The castle branches, so after a win the party picks its next room on the map.
+            victoryNextPicker: 'missionMap',
             mapFog: chapter3MapFog(),
         },
         {

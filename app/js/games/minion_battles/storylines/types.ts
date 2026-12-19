@@ -986,6 +986,13 @@ export interface CampaignChapterDef {
      */
     storyBackdrop?: 'missionMap';
     /**
+     * How the victory popover offers the next mission after a win in this chapter (default: one
+     * Continue, to the mission on the first victory edge). `missionMap`: this chapter's map, with every
+     * mission the party can play next marked to pick from, for chapters that branch (built by
+     * `ui/components/victoryPopover/VictoryMapPicker.tsx`).
+     */
+    victoryNextPicker?: 'missionMap';
+    /**
      * Fraction of the panel width this chapter's Mission Map renders at (default 1, full width).
      * Below 1, the castle (or other picture) and its nodes shrink together and the map is centered.
      */
