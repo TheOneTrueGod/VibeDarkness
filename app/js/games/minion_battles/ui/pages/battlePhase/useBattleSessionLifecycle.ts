@@ -11,6 +11,7 @@ import {
     type PeerLinkTracker,
     type ReactionClaimMessage,
     type AdminCommandMessage,
+    type BattleOrderMeshMessage,
 } from '../../../game/battlenet';
 import { runBattleBootstrap, type BattleInitPhase } from '../../../game/battleBootstrap';
 import type { BattleNetSyncWireResult } from './useBattleNetSyncState';
@@ -50,6 +51,8 @@ interface UseBattleSessionLifecycleParams {
     hostPlayerId?: string;
     /** Co-op Reaction claim hints over the mesh (see `useReactionClaimMessages`). Must be stable. */
     sendReactionClaimMessage?: (message: ReactionClaimMessage) => void;
+    /** Orders / batch-closed over the mesh (see `useBattleOrderMessages`). Must be stable. */
+    sendBattleOrderMessage?: (message: BattleOrderMeshMessage) => void;
     /** Admin command hints over the mesh (see `useAdminCommandMessages`). Must be stable. */
     sendAdminCommandMessage?: (message: AdminCommandMessage) => void;
 }
@@ -76,6 +79,7 @@ export function useBattleSessionLifecycle({
     peerLinks,
     hostPlayerId,
     sendReactionClaimMessage,
+    sendBattleOrderMessage,
     sendAdminCommandMessage,
 }: UseBattleSessionLifecycleParams) {
     const [battleInitPhase, setBattleInitPhase] = useState<BattleInitPhase>('fetching_assets');
@@ -108,6 +112,7 @@ export function useBattleSessionLifecycle({
             peerLinks,
             hostPlayerId,
             sendReactionClaimMessage,
+            sendBattleOrderMessage,
             sendAdminCommandMessage,
         });
         netRef.current = net;

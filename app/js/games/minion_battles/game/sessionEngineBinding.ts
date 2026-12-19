@@ -92,7 +92,12 @@ export function bindEngineCallbacks(session: BattleSession, engine: GameEngine):
     engine.setParallelResumeHold((plane) => {
         const net = session.netAdapter;
         if (!net) return false;
-        return (isHost && net.isReactionClaimUndecidedFor(plane.planeId)) || (net.isAdminCommandHoldFor?.(plane) ?? false);
+        return (
+            (isHost && net.isReactionClaimUndecidedFor(plane.planeId)) ||
+            (net.isAdminCommandHoldFor?.(plane) ?? false) ||
+            // A joiner holds each pause until the host's batch-closed arrives while the host link is up.
+            (net.isMeshBatchHoldFor?.(plane) ?? false)
+        );
     });
     // Claimants give up when the plane with the matching id closes (all roles).
     engine.setOnParallelPlaneClosed((planeId) => {

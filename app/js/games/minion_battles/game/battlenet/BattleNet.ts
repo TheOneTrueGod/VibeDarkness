@@ -35,12 +35,15 @@ import {
 	BATTLE_NET_STRUCTURAL_DIVERGENCE_GRACE_MS,
 	BATTLE_NET_MAX_DEFERRED_ORDERS,
 	HOST_PERSIST_QUEUE_REEMIT_MS,
+	BATTLE_MESH_ORDERS_ENABLED,
 } from './constants';
 import type { PeerLinkTracker } from './PeerLinkTracker';
 import { isAppendAtTickAccepted, isHostPlayaheadOverCap, maxAllowedAppendTick } from './hostPersistWindow';
 import { buildReactionClaimOrder } from '../reactions/claimOrder';
 import { ReactionClaimController } from './ReactionClaimController';
 import { AdminCommandController, type AdminCommandRecordOutcome } from './AdminCommandController';
+import { MeshOrderSequencer } from './MeshOrderSequencer';
+import { MeshOrderFollower } from './MeshOrderFollower';
 import { buildAdminCommandOrder } from '../admin/adminCommandTypes';
 import type { AdminCommand } from '../admin/adminCommandTypes';
 import type { WaitingForOrders } from '../types';
@@ -59,6 +62,9 @@ import type {
 	ReactionClaimState,
 	AdminCommandEntry,
 	AdminCommandMessage,
+	BattleOrderMeshMessage,
+	MeshOrderRow,
+	RemoteOrderWireRow,
 	BattleHeartbeatApiResult,
 	BattleNetFactoryArgs,
 	SubmitOrderOptions,
@@ -156,6 +162,21 @@ export class BattleNet implements BattleNetContext {
 	private readonly reactionClaims: ReactionClaimController;
 	/** Admin command hints, host decisions and plane holds (Design D3, `AdminCommandController`). */
 	private readonly adminCommands: AdminCommandController;
+	/** Optional mesh sender for `battle_order` messages (see {@link BattleNetArgs.sendBattleOrderMessage}). */
+	private readonly sendBattleOrderFn: ((message: BattleOrderMeshMessage) => void) | null;
+	/**
+	 * Mesh orders, host side (plan `docs/plans/mesh-orders-host-sequencer.md`): judges joiners' mesh orders and
+	 * broadcasts batch-closed. Null on joiners and when {@link BATTLE_MESH_ORDERS_ENABLED} is off.
+	 */
+	private readonly meshSequencer: MeshOrderSequencer | null;
+	/** Mesh orders, joiner side: sends orders to the host and holds pauses for its batch-closed. Null on the host. */
+	private readonly meshFollower: MeshOrderFollower | null;
+	/** Last host-link state reported to {@link meshFollower} (peer-link callbacks fire for every peer). */
+	private lastHostLinkUp = false;
+	/** Joiner: ITS preview state seen last, so {@link MeshOrderFollower.handlePreviewEnded} runs once per preview. */
+	private meshPreviewWasActive = false;
+	/** `orders-applied` source while the follower applies the joiner's own submit. */
+	private meshApplySource: 'poll' | 'submit' = 'poll';
 
 	/** {@link BattleNetContext} requires the controllers as a public surface for siblings. */
 	get syncStatus(): SyncStatusController {
@@ -236,10 +257,41 @@ export class BattleNet implements BattleNetContext {
 			requestResync: (reason) => this.requestResync(reason),
 			onChanged: (commandId) => this.emit('admin-commands-changed', { commandId }),
 		});
+		this.sendBattleOrderFn = args.sendBattleOrderMessage ?? null;
+		this.meshSequencer =
+			BATTLE_MESH_ORDERS_ENABLED && this.isHost
+				? new MeshOrderSequencer({
+						playerId: this.playerId,
+						session: this.session,
+						send: this.sendBattleOrderFn,
+						isAlreadyApplied: (idHash) => this.appliedOrderIdHashes.has(idHash),
+						applyRow: (row) => this.applyRelayedMeshRow(row),
+						persistRelayedRow: (row) => this.persistRelayedMeshRow(row),
+						log: (message, context) => this.logMeshLine(message, context),
+					})
+				: null;
+		this.meshFollower =
+			BATTLE_MESH_ORDERS_ENABLED && !this.isHost
+				? new MeshOrderFollower({
+						playerId: this.playerId,
+						hostPlayerId: this.hostPlayerId,
+						session: this.session,
+						send: this.sendBattleOrderFn,
+						isSequenced: () => this.isMeshSequenced(),
+						applyRows: (rows) => this.applyMeshRowsOnFollower(rows),
+						isApplied: (idHash) => this.appliedOrderIdHashes.has(idHash),
+						postViaHttp: (row, opts) => this.postMeshRowViaHttp(row, opts.resend),
+						forcePoll: () => this.forceMeshFallbackPoll(),
+						requestResync: (reason) => this.requestResync(reason),
+						log: (message, context) => this.logMeshLine(message, context),
+					})
+				: null;
 		this.peerLinks?.subscribe(() => {
 			this.emit('reaction-claims-changed', { planeId: null });
 			// The host link gates canIssueAdminCommands().
 			this.emit('admin-commands-changed', { commandId: null });
+			// Mesh orders: a joiner falls back to HTTP the moment the host link drops.
+			this.noteHostLinkMaybeChanged();
 		});
 		this.heartbeatState.setHostTickChangeListener((prev, next) => this.logHostTailChange(prev, next));
 		this.heartbeatHttp = new HeartbeatHttp({
@@ -305,6 +357,7 @@ export class BattleNet implements BattleNetContext {
 		this.syncReconciler = new SyncReconciler(this as unknown as BattleNetContext);
 		this.heartbeatTerminalReconciler = new HeartbeatTerminalReconciler(this);
 		this.orderQueue = new OrderQueueController(this);
+		this.orderQueue.setApplyRemoteRows((rows) => this.applyRemoteRows(rows));
 		this.hostAnchorWait = new HostAnchorWaitController(this);
 		this.hostAnchorWait.bindSiblings({
 			orderQueue: this.orderQueue,
@@ -321,6 +374,7 @@ export class BattleNet implements BattleNetContext {
 			syncReconciler: this.syncReconciler,
 			pollOnce: (opts) => this.pollOnce(opts),
 		});
+		this.lastHostLinkUp = this.isHostLinkUp();
 	}
 
 	start(): void {
@@ -332,6 +386,8 @@ export class BattleNet implements BattleNetContext {
 	stop(): void {
 		this.pollLoop.stop();
 		this.adminCommands.dispose();
+		// Mesh orders: drop the follower's result timers so a stopped battle never falls back to an HTTP POST.
+		this.meshFollower?.resetForRecovery();
 		this.unregisterUserStateHold?.();
 		this.unregisterUserStateHold = null;
 		if (this.hostPersistQueueTimer != null) {
@@ -584,6 +640,7 @@ export class BattleNet implements BattleNetContext {
 				heartbeatHostTick: this.latestHeartbeatHostTick,
 				heartbeatPausedAtTick: this.latestHeartbeatPausedAtTick,
 				deferredAtTicks: this.deferredLocalOrders.map((row) => row.atTick),
+				meshSequenced: this.isMeshSequenced(),
 				its: this.itsDiag(),
 			},
 		});
@@ -689,6 +746,14 @@ export class BattleNet implements BattleNetContext {
 				message: 'submitOrder skipped until user acknowledges post-resync continue',
 				context: { abilityId: order.abilityId, unitId: order.unitId },
 			});
+			return;
+		}
+
+		// Mesh orders (joiner, host link up): the order goes to the host over the data channel. This runs before
+		// every HTTP gate below (stale batch, expected waiter, ahead-of-heartbeat deferral): a sequenced joiner is
+		// routinely ahead of the persisted heartbeat tail, and the host judges the order against its own open plane.
+		if (!this.isHost && this.meshFollower != null && this.isMeshSequenced()) {
+			this.submitOrderViaMesh(this.meshFollower, order, atTick, skipLocalApply);
 			return;
 		}
 
@@ -798,7 +863,7 @@ export class BattleNet implements BattleNetContext {
 		// queue locally). Host apply-first lives in the host branch after these non-host gates.
 		// In-place ITS commit passes skipLocalApply — engine already ran the turn during preview.
 		if (!skipLocalApply && !this.appliedOrderIdHashes.has(idHash) && !this.isHost) {
-			const applyResult = this.session.applyRemoteOrders([
+			const applyResult = this.applyRemoteRows([
 				{ atTick, order, idHash, playerId: this.playerId },
 			]);
 			this.registerAppliedOrderHashesFromRemoteApplyResult(applyResult);
@@ -935,6 +1000,8 @@ export class BattleNet implements BattleNetContext {
 					effectiveHostTickCandidate,
 				});
 			} else if (skipLocalApply) {
+				// The engine already ran this row (no funnel apply): record it for the mesh batch-closed directly.
+				this.noteOwnRowInMeshLedger(order, atTick, idHash);
 				this.registerSkipLocalApplyDedupe(idHash);
 			}
 			const appendWindow = this.getHostEnvelopeWindow(this.latestHeartbeatHostTick);
@@ -1073,11 +1140,26 @@ export class BattleNet implements BattleNetContext {
 	}
 
 	/**
+	 * Engine hook (host, canonical timeline; also the ITS promotion flush): the batch at `batchAtTick` resolved.
+	 * Mesh orders first: the sequencer broadcasts `battle-batch-closed` for it at once (before the unacked-append
+	 * gate, so joiners never wait on the server). Then {@link mergeAppliedOrdersForBatchOnServer}.
+	 *
+	 * Internal merge retries (after an append lands) call {@link mergeAppliedOrdersForBatchOnServer} directly: they
+	 * can run for a batch that has not resolved yet, which must not close it on the mesh.
+	 */
+	async mergeAppliedOrdersForBatch(batchAtTick: number): Promise<boolean> {
+		if (this.isHost) {
+			this.closeMeshBatch(batchAtTick);
+		}
+		return this.mergeAppliedOrdersForBatchOnServer(batchAtTick);
+	}
+
+	/**
 	 * Host-only: after local parallel batch orders are satisfied, persist pending → applied on the server.
 	 * No-ops (resolves true) while this batch still has an unacked host append; the persist-accept
 	 * path invokes the retry loop once those rows land. Does not stall `tryResumeParallel`.
 	 */
-	async mergeAppliedOrdersForBatch(batchAtTick: number): Promise<boolean> {
+	private async mergeAppliedOrdersForBatchOnServer(batchAtTick: number): Promise<boolean> {
 		if (this.isHost && this.hasUnackedHostAppendForBatch(batchAtTick)) {
 			this.pendingMergeTicks.add(batchAtTick);
 			return true;
@@ -1150,6 +1232,9 @@ export class BattleNet implements BattleNetContext {
 				its: this.itsDiag(),
 			},
 		});
+		// The engine already ran this turn (no funnel apply). Record it for the mesh batch-closed now: the ITS
+		// promotion that follows flushes this batch's resolution, which broadcasts it.
+		this.noteOwnRowInMeshLedger(order, atTick, idHash);
 		this.hostUnackedAppends.set(idHash, atTick);
 		// persistOrder's host branch has no await: the row is queued (or deferred) before it returns.
 		const appended = this.persistOrder(order, atTick, idHash, true);
@@ -1201,8 +1286,8 @@ export class BattleNet implements BattleNetContext {
 			if (!res.success || !res.idHash) return false;
 			const idHash = res.idHash;
 			if (!this.appliedOrderIdHashes.has(idHash)) {
-				this.appliedOrderIdHashes.add(idHash);
-				this.session.applyRemoteOrders([
+				// Funnel first (the mesh ledger skips rows already registered as applied), then register.
+				this.applyRemoteRows([
 					{
 						atTick: claim.atTick,
 						playerId: claim.playerId,
@@ -1210,6 +1295,7 @@ export class BattleNet implements BattleNetContext {
 						order: buildReactionClaimOrder(claim.planeId, claim.unitId),
 					},
 				]);
+				this.appliedOrderIdHashes.add(idHash);
 			}
 			this.sendSyncNudge('order-appended', claim.atTick);
 			return true;
@@ -1309,7 +1395,7 @@ export class BattleNet implements BattleNetContext {
 			const atTick = res.alreadyRecorded === true && typeof res.atTick === 'number' ? res.atTick : req.atTick;
 			const idHash = res.idHash;
 			if (!this.appliedOrderIdHashes.has(idHash)) {
-				const applyResult = this.session.applyRemoteOrders([
+				const applyResult = this.applyRemoteRows([
 					{
 						atTick,
 						playerId: req.issuerPlayerId,
@@ -1365,6 +1451,276 @@ export class BattleNet implements BattleNetContext {
 	/** `GameEngine.parallelResumeHold` (all roles): the plane must stay open for an admin command. */
 	isAdminCommandHoldFor(plane: WaitingForOrders): boolean {
 		return this.adminCommands.isHoldFor(plane);
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Mesh orders, host as sequencer (plan `docs/plans/mesh-orders-host-sequencer.md`). While the WebRTC link to
+	// the host is up, a joiner sends its orders to the host over the data channel (`MeshOrderFollower`) and holds
+	// every pause until the host's `battle-batch-closed`; the host judges and applies them, relays them to the
+	// server in its persist-cycles envelopes and broadcasts each resolved batch (`MeshOrderSequencer`). With the
+	// link down (or `BATTLE_MESH_ORDERS_ENABLED` off) the HTTP path runs unchanged.
+	// ---------------------------------------------------------------------------------------------
+
+	/**
+	 * Non-host: orders go to the host over the mesh and pauses are held for its batch-closed. True while mesh orders
+	 * are enabled, a sender is wired, the host link is up and no recovery is running. Always false on the host.
+	 */
+	isMeshSequenced(): boolean {
+		if (this.isHost || this.meshFollower == null || this.sendBattleOrderFn == null) {
+			return false;
+		}
+		return this.isHostLinkUp() && !this.isRecovering;
+	}
+
+	/** `GameEngine.parallelResumeHold` (non-host): keep `plane` open until the host's batch-closed for it. */
+	isMeshBatchHoldFor(plane: WaitingForOrders): boolean {
+		const follower = this.meshFollower;
+		if (this.isHost || follower == null) {
+			return false;
+		}
+		// Runs inside `tryResumeParallel`: a preview that just ended is handled after it (processing a queued
+		// batch-closed applies rows and resumes the engine, which must not re-enter the resume in progress).
+		if (this.meshPreviewWasActive && !this.isPreviewActiveForMesh()) {
+			queueMicrotask(() => this.notePreviewTransitionForMesh());
+		}
+		return follower.isHoldFor(plane);
+	}
+
+	/** Mesh -> here: a `battle_order` message (host: a joiner's order; joiner: a result or a batch-closed). */
+	handleBattleOrderMessage(fromPlayerId: string, message: BattleOrderMeshMessage): void {
+		if (fromPlayerId === this.playerId) {
+			return;
+		}
+		if (this.meshSequencer != null) {
+			this.meshSequencer.handleMessage(fromPlayerId, message);
+			return;
+		}
+		if (this.meshFollower != null) {
+			this.notePreviewTransitionForMesh();
+			this.meshFollower.handleMessage(fromPlayerId, message);
+		}
+	}
+
+	/**
+	 * The single apply path for remote-shaped rows (submit, poll, catch-up, claims, admin commands, mesh rows). On
+	 * the host each row not yet applied goes to the mesh batch ledger first: applying the last order of a batch can
+	 * resolve it synchronously, and the batch-closed broadcast must already carry the row.
+	 */
+	private applyRemoteRows(rows: RemoteOrderWireRow[]): ApplyRemoteOrdersResult {
+		const sequencer = this.meshSequencer;
+		if (sequencer != null) {
+			for (const row of rows) {
+				const meshRow = this.toMeshOrderRow(row);
+				if (meshRow != null && !this.appliedOrderIdHashes.has(meshRow.idHash)) {
+					sequencer.noteRow(meshRow);
+				}
+			}
+		}
+		return this.session.applyRemoteOrders(rows);
+	}
+
+	/** Wire row -> ledger row; null when the row has no tick, unit or player (the ledger needs all three). */
+	private toMeshOrderRow(row: RemoteOrderWireRow): MeshOrderRow | null {
+		const atTick = row.atTick ?? row.gameTick;
+		if (typeof atTick !== 'number' || Number.isNaN(atTick)) {
+			return null;
+		}
+		const order = row.order as BattleOrder;
+		if (order == null || typeof order !== 'object' || typeof order.unitId !== 'string') {
+			return null;
+		}
+		const playerId = typeof row.playerId === 'string' && row.playerId.length > 0 ? row.playerId : null;
+		if (playerId == null) {
+			return null;
+		}
+		const idHash =
+			typeof row.idHash === 'string' && row.idHash.length > 0 ? row.idHash : hashOrderId(playerId, atTick, order);
+		return { atTick, playerId, idHash, order, finalized: order.endTurn === true };
+	}
+
+	/** Host: a row of its own the engine already ran without the funnel (in-place commit, `skipLocalApply`). */
+	private noteOwnRowInMeshLedger(order: BattleOrder, atTick: number, idHash: string): void {
+		this.meshSequencer?.noteRow({
+			atTick,
+			playerId: this.playerId,
+			idHash,
+			order,
+			finalized: order.endTurn === true,
+		});
+	}
+
+	/** Host: broadcast batch-closed for a resolved batch (once per tick; the sequencer ignores repeats). */
+	private closeMeshBatch(batchAtTick: number): void {
+		try {
+			this.meshSequencer?.handleBatchResolved(batchAtTick);
+		} catch (err) {
+			console.warn('[BattleNet] mesh batch close failed', err);
+		}
+	}
+
+	/** Host: apply an accepted joiner mesh row (sequencer `applyRow`). */
+	private applyRelayedMeshRow(row: MeshOrderRow): void {
+		const applyResult = this.applyRemoteRows([
+			{ atTick: row.atTick, order: row.order, idHash: row.idHash, playerId: row.playerId },
+		]);
+		this.registerAppliedOrderHashesFromRemoteApplyResult(applyResult);
+		this.emit('orders-applied', { count: applyResult.newlyAppliedKeys.length, source: 'poll' });
+	}
+
+	/**
+	 * Host: persist an accepted joiner mesh row through the host save pipe under the joiner's player id (sequencer
+	 * `persistRelayedRow`). Same window / deferral / merge gating ({@link hostUnackedAppends}) as the host's own rows.
+	 */
+	private persistRelayedMeshRow(row: MeshOrderRow): void {
+		if (!this.isHost) {
+			return;
+		}
+		void this.persistOrder(row.order, row.atTick, row.idHash, true, { playerId: row.playerId }).catch((err: unknown) => {
+			console.warn('[BattleNet] relayed mesh row persist failed', err);
+		});
+	}
+
+	/** True when `playerId` names a player other than this client (a host-relayed joiner row). */
+	private isRelayedPlayerId(playerId: string | undefined): playerId is string {
+		return typeof playerId === 'string' && playerId.length > 0 && playerId !== this.playerId;
+	}
+
+	/**
+	 * Joiner: submit while sequenced. Registers the row like the HTTP branch (applied hashes, skip-local-apply
+	 * dedupe, awaiting-server tracking), then the follower applies it locally and sends it to the host.
+	 */
+	private submitOrderViaMesh(
+		follower: MeshOrderFollower,
+		order: BattleOrder,
+		atTick: number,
+		skipLocalApply: boolean,
+	): void {
+		this.notePreviewTransitionForMesh();
+		const idHash = hashOrderId(this.playerId, atTick, order);
+		const alreadyApplied = this.appliedOrderIdHashes.has(idHash);
+		this.ourOrdersAwaitingServerRange.add(idHash);
+		if (skipLocalApply) {
+			this.registerSkipLocalApplyDedupe(idHash);
+		}
+		const row: MeshOrderRow = { atTick, playerId: this.playerId, idHash, order, finalized: order.endTurn === true };
+		this.meshApplySource = 'submit';
+		try {
+			follower.submit(row, { skipLocalApply: skipLocalApply || alreadyApplied });
+		} finally {
+			this.meshApplySource = 'poll';
+		}
+		this.appliedOrderIdHashes.add(idHash);
+		logToLobbyLogBattleSync({
+			lobbyClient: this.api as unknown as LobbyClient,
+			lobbyId: this.lobbyId,
+			playerId: this.playerId,
+			tick: atTick,
+			severity: 'info',
+			gameId: this.gameId,
+			message: 'mesh order: sent to host',
+			context: {
+				idHash,
+				atTick,
+				abilityId: order.abilityId,
+				unitId: order.unitId,
+				endTurn: order.endTurn === true,
+				skipLocalApply,
+				alreadyApplied,
+				engineTick: this.session.getEngineTick(),
+				heartbeatHostTick: this.latestHeartbeatHostTick,
+			},
+		});
+	}
+
+	/**
+	 * Joiner: follower `applyRows`. `allKnown` is false only when the session refused a row (it is neither applied
+	 * now nor known from before), never merely because a row was new.
+	 */
+	private applyMeshRowsOnFollower(rows: MeshOrderRow[]): { allKnown: boolean } {
+		if (rows.length === 0) {
+			return { allKnown: true };
+		}
+		const known = new Set(rows.filter((r) => this.appliedOrderIdHashes.has(r.idHash)).map((r) => r.idHash));
+		const applyResult = this.applyRemoteRows(
+			rows.map((r) => ({ atTick: r.atTick, order: r.order, idHash: r.idHash, playerId: r.playerId })),
+		);
+		this.registerAppliedOrderHashesFromRemoteApplyResult(applyResult);
+		for (const k of applyResult.newlyAppliedKeys) known.add(k);
+		for (const k of applyResult.skippedKeys) known.add(k);
+		if (applyResult.newlyAppliedKeys.length > 0) {
+			this.emit('orders-applied', { count: applyResult.newlyAppliedKeys.length, source: this.meshApplySource });
+		}
+		return { allKnown: rows.every((r) => known.has(r.idHash)) };
+	}
+
+	/** Joiner: follower `postViaHttp`, the ordinary non-host POST (`persistOrder` -> `appendOrderViaApi`). */
+	private postMeshRowViaHttp(row: MeshOrderRow, resend: boolean): void {
+		this.ourOrdersAwaitingServerRange.add(row.idHash);
+		void this.persistOrder(row.order, row.atTick, row.idHash, true, { meshResend: resend }).catch((err: unknown) => {
+			console.warn('[BattleNet] mesh row HTTP fallback failed', err);
+		});
+	}
+
+	/** Joiner: follower `forcePoll` after a link drop. Waits out a poll already in flight, then polls once. */
+	private async forceMeshFallbackPoll(): Promise<void> {
+		const deadline = Date.now() + ITS_PRE_ACTION_POLL_TIMEOUT_MS;
+		while (this.isPolling && Date.now() < deadline) {
+			await new Promise<void>((resolve) => {
+				setTimeout(resolve, 25);
+			});
+		}
+		await this.pollOnce({ pollSource: 'peer-nudge', forceHttp: true });
+	}
+
+	/** Joiner: report a host-link change to the follower (peer-link callbacks fire for every peer). */
+	private noteHostLinkMaybeChanged(): void {
+		const up = this.isHostLinkUp();
+		if (up === this.lastHostLinkUp) {
+			return;
+		}
+		this.lastHostLinkUp = up;
+		const follower = this.meshFollower;
+		if (this.isHost || follower == null || this.sendBattleOrderFn == null) {
+			return;
+		}
+		this.logMeshLine(up ? 'mesh orders: host link up' : 'mesh orders: host link down', {
+			engineTick: this.session.getEngineTick(),
+			heartbeatHostTick: this.latestHeartbeatHostTick,
+			isRecovering: this.isRecovering,
+		});
+		follower.handleHostLinkChanged(up);
+	}
+
+	private isPreviewActiveForMesh(): boolean {
+		return this.session.getTimeline?.()?.kind === 'preview' || this.session.isInteractiveTargetingPreviewActive();
+	}
+
+	/** Joiner: run {@link MeshOrderFollower.handlePreviewEnded} once when an ITS preview has ended. */
+	private notePreviewTransitionForMesh(): void {
+		const follower = this.meshFollower;
+		if (follower == null) {
+			return;
+		}
+		const active = this.isPreviewActiveForMesh();
+		const ended = this.meshPreviewWasActive && !active;
+		this.meshPreviewWasActive = active;
+		if (ended) {
+			follower.handlePreviewEnded();
+		}
+	}
+
+	/** Mesh sequencer / follower diagnostics -> one lobby-log battle-sync line. */
+	private logMeshLine(message: string, context: Record<string, unknown>): void {
+		logToLobbyLogBattleSync({
+			lobbyClient: this.api as unknown as LobbyClient,
+			lobbyId: this.lobbyId,
+			playerId: this.playerId,
+			tick: this.session.getEngineTick(),
+			severity: message.startsWith('diag:') || message.includes('resync') ? 'warn' : 'info',
+			gameId: this.gameId,
+			message,
+			context,
+		});
 	}
 
 	/** Engine `onWaitingForOrders` on the canonical timeline: the host schedules awaiting admin commands. */
@@ -1605,6 +1961,18 @@ export class BattleNet implements BattleNetContext {
 			engineTick = this.session.getEngineTick();
 			this.emitHostPersistBacklogState();
 
+			// Mesh orders (joiner): confirm sent rows the host passed, release a hold whose batch-closed was missed,
+			// and process batch-closed messages queued during an ITS preview that has since ended. After the order
+			// fetch, so the HTTP rows of a released plane are already applied.
+			const meshSequenced = !this.isHost && this.isMeshSequenced();
+			if (!this.isHost && this.meshFollower != null) {
+				this.notePreviewTransitionForMesh();
+				const meshHostTick = hbRaw.hostTick;
+				if (typeof meshHostTick === 'number' && !Number.isNaN(meshHostTick)) {
+					this.meshFollower.noteHeartbeatHostTick(meshHostTick);
+				}
+			}
+
 			if (!this.isHost) {
 				const hbTickRaw = hbRaw.hostTick;
 				const hbTick =
@@ -1619,7 +1987,12 @@ export class BattleNet implements BattleNetContext {
 			}
 
 			if (!this.isHost) {
-				this.updateNonHostOptimisticAnchor(engineTick, hb);
+				if (meshSequenced) {
+					// Sequenced: pauses are held for the host's batch-closed, so there is no optimistic playahead.
+					this.nonHostOptimisticPlayaheadAnchor = null;
+				} else {
+					this.updateNonHostOptimisticAnchor(engineTick, hb);
+				}
 				const behind = hb.hostTick - engineTick;
 				if (behind > BATTLE_NET_BEHIND_HOST_TICKS_THRESHOLD) {
 					this.emit('falling-behind', { active: true, ticksBehind: behind });
@@ -1629,13 +2002,14 @@ export class BattleNet implements BattleNetContext {
 				this.heartbeatTerminalReconciler.reconcileNonHostBehindHostTail(engineTick, hb, heartbeatMaterialChanged);
 			}
 
-			if (!this.isHost && engineTick < hb.hostTick) {
+			if (!this.isHost && (engineTick < hb.hostTick || meshSequenced)) {
 				this.resetNonHostAheadStreak();
 			}
 
 			if (engineTick === hb.hostTick) {
 				this.heartbeatTerminalReconciler.reconcileFingerprintsEqualHostTick(engineTick, hb);
-			} else if (!this.isHost && engineTick > hb.hostTick) {
+			} else if (!this.isHost && engineTick > hb.hostTick && !meshSequenced) {
+				// Skipped while sequenced: being ahead of the persisted tail (3 s heartbeat) is the normal state.
 				this.heartbeatTerminalReconciler.reconcileNonHostAheadOfHostTail(engineTick, hb);
 			}
 
@@ -1644,7 +2018,9 @@ export class BattleNet implements BattleNetContext {
 			}
 
 			if (!this.isHost) {
-				if (engineTick < hb.hostTick) {
+				if (engineTick < hb.hostTick || meshSequenced) {
+					// Sequenced: the host's batch-closed (not the persisted tail) releases our pauses, so there is no
+					// "waiting on the host anchor" to time out.
 					this.clearHostAnchorWaitState();
 					this.emitBlockingHostPausePlane(false);
 				} else {
@@ -1653,14 +2029,18 @@ export class BattleNet implements BattleNetContext {
 				}
 				const prevPlane = this.syncReconciler.getLastNonHostHbPausePlane();
 				if (
+					!meshSequenced &&
 					prevPlane !== null &&
 					this.syncReconciler.pausePlaneKeyFromSnap(prevPlane) !== this.syncReconciler.pausePlaneKeyFromHb(hb)
 				) {
 					this.heartbeatTerminalReconciler.reconcileNonHostPausePlaneTransition(prevPlane, hb, engineTick);
 				}
+				// Kept fresh while sequenced so a link drop does not compare against a stale plane.
 				this.syncReconciler.setLastNonHostHbPausePlane(this.syncReconciler.snapshotHbPausePlane(hb));
-				this.maybeDetectOptimisticPlaybackTrueDesync(engineTick, hb);
-				this.maybeLogPausePlaneStructuralDivergence(engineTick, hb);
+				if (!meshSequenced) {
+					this.maybeDetectOptimisticPlaybackTrueDesync(engineTick, hb);
+					this.maybeLogPausePlaneStructuralDivergence(engineTick, hb);
+				}
 				this.session.setMultiplayerAwaitHostCatchup(false);
 			}
 
@@ -1679,7 +2059,13 @@ export class BattleNet implements BattleNetContext {
 				}
 				this.emit('waiting-for-host-poll-streak', { streak: this.waitingForHostUiPollStreak });
 
-				if (!this.isRecovering) {
+				if (meshSequenced) {
+					// Sequenced: a held pause is the host's to close (heartbeat safety release covers a lost
+					// batch-closed). Reset the HTTP-path stall detectors so a link drop starts them fresh.
+					this.waitingForHostPausedStallSinceMs = null;
+					this.waitingForHostPausedStallMaterialKey = null;
+					this.resetStuckPausedHostAheadStreak();
+				} else if (!this.isRecovering) {
 					this.tickNonHostWaitingForHostPausedStall(hb);
 					await this.tickNonHostStuckPausedHostAhead(hb, heartbeatMaterialChanged, ordersRecordCount);
 				}
@@ -1711,7 +2097,7 @@ export class BattleNet implements BattleNetContext {
 		if (released.length === 0) {
 			return;
 		}
-		const applyResult = this.session.applyRemoteOrders(released);
+		const applyResult = this.applyRemoteRows(released);
 		this.registerAppliedOrderHashesFromRemoteApplyResult(applyResult);
 		this.emit('orders-applied', { count: applyResult.newlyAppliedKeys.length, source: 'poll' });
 		logToLobbyLogBattleSync({
@@ -1776,6 +2162,10 @@ export class BattleNet implements BattleNetContext {
 			toApply.push({ atTick, order: order as BattleOrder, idHash, playerId: pid });
 			maxAt = Math.max(maxAt, atTick);
 		}
+		// Mesh orders: our rows the server shows are durable, so the follower stops tracking them.
+		this.meshFollower?.noteServerRowIdHashes(
+			toApply.filter((row) => row.playerId === this.playerId).map((row) => row.idHash),
+		);
 		if (toApply.length > 0) {
 			const localPauseAtTick = this.session.getWaitingForOrdersBatch()?.atTick ?? null;
 			const hostTickForPartition = typeof hb.hostTick === 'number' ? hb.hostTick : this.latestHeartbeatHostTick;
@@ -1786,7 +2176,7 @@ export class BattleNet implements BattleNetContext {
 						localPauseAtTick,
 					});
 			const applyResult =
-				applyNow.length > 0 ? this.session.applyRemoteOrders(applyNow) : { newlyAppliedKeys: [], skippedKeys: [] };
+				applyNow.length > 0 ? this.applyRemoteRows(applyNow) : { newlyAppliedKeys: [], skippedKeys: [] };
 			logToLobbyLogBattleSync({
 				lobbyClient: this.api as unknown as LobbyClient,
 				lobbyId: this.lobbyId,
@@ -1846,6 +2236,10 @@ export class BattleNet implements BattleNetContext {
 				playerId: rec.playerId,
 			});
 		}
+		// Mesh orders: our rows the server shows are durable, so the follower stops tracking them.
+		this.meshFollower?.noteServerRowIdHashes(
+			toApply.filter((row) => row.playerId === this.playerId).map((row) => row.idHash),
+		);
 		if (toApply.length > 0) {
 			const localPauseAtTick = this.session.getWaitingForOrdersBatch()?.atTick ?? null;
 			const { applyNow, stagedCount } = this.isHost
@@ -1855,7 +2249,7 @@ export class BattleNet implements BattleNetContext {
 						localPauseAtTick,
 					});
 			const applyResult =
-				applyNow.length > 0 ? this.session.applyRemoteOrders(applyNow) : { newlyAppliedKeys: [], skippedKeys: [] };
+				applyNow.length > 0 ? this.applyRemoteRows(applyNow) : { newlyAppliedKeys: [], skippedKeys: [] };
 			logToLobbyLogBattleSync({
 				lobbyClient: this.api as unknown as LobbyClient,
 				lobbyId: this.lobbyId,
@@ -1919,8 +2313,15 @@ export class BattleNet implements BattleNetContext {
 		atTick: number,
 		order: BattleOrder,
 		appliedLocally: boolean,
+		playerId?: string,
 	): void {
-		this.orderQueue.deferLocalOrder(idHash, atTick, order, appliedLocally);
+		this.orderQueue.deferLocalOrder(
+			idHash,
+			atTick,
+			order,
+			appliedLocally,
+			this.isRelayedPlayerId(playerId) ? playerId : undefined,
+		);
 	}
 
 	private applyDeferredRowLocallyIfNeeded(item: {
@@ -1943,7 +2344,7 @@ export class BattleNet implements BattleNetContext {
 			effectiveHostTickCandidate: number | null;
 		},
 	): void {
-		const applyResult = this.session.applyRemoteOrders([
+		const applyResult = this.applyRemoteRows([
 			{ atTick, order, idHash, playerId: this.playerId },
 		]);
 		this.registerAppliedOrderHashesFromRemoteApplyResult(applyResult);
@@ -2041,6 +2442,12 @@ export class BattleNet implements BattleNetContext {
 		atTick: number,
 		idHash: string,
 		allowDeferralOnHostLag: boolean,
+		opts: {
+			/** Host: a joiner's mesh row relayed under that player's id (omitted: the host's own row). */
+			playerId?: string;
+			/** Non-host: a mesh row re-sent over HTTP; a `tick_in_past` reply is only logged. */
+			meshResend?: boolean;
+		} = {},
 	): Promise<boolean> {
 		logToLobbyLogBattleSync({
 			lobbyClient: this.api as unknown as LobbyClient,
@@ -2061,6 +2468,8 @@ export class BattleNet implements BattleNetContext {
 				heartbeatHostTick: this.latestHeartbeatHostTick,
 				heartbeatPausedAtTick: this.latestHeartbeatPausedAtTick,
 				inDeferredQueue: this.deferredLocalOrders.some((row) => row.idHash === idHash),
+				relayedPlayerId: opts.playerId ?? null,
+				meshResend: opts.meshResend === true,
 				caller: (new Error().stack ?? '').split('\n').slice(2, 5).map((l) => l.trim()),
 				its: this.itsDiag(),
 			},
@@ -2069,26 +2478,31 @@ export class BattleNet implements BattleNetContext {
 			this.hostUnackedAppends.set(idHash, atTick);
 			const envWindow = this.getHostEnvelopeWindow(this.latestHeartbeatHostTick);
 			if (!isAppendAtTickAccepted(atTick, envWindow.hostTick, envWindow.orderBatchAtTick)) {
-				this.deferLocalOrder(idHash, atTick, order, true);
+				this.deferLocalOrder(idHash, atTick, order, true, opts.playerId);
 				this.emitHostCatchupWaitState();
 				return false;
 			}
 			// One save pipe: the queue dedupes by idHash, coalesces rows into persist-cycles envelopes and
 			// sends a snapshot only after every row with `atTick <= snapshot.tick` (causal order).
-			return this.enqueueHostOrder(order, atTick, idHash);
+			return this.enqueueHostOrder(order, atTick, idHash, opts.playerId);
 		}
-		return this.appendOrderViaApi(order, atTick, idHash, allowDeferralOnHostLag);
+		return this.appendOrderViaApi(order, atTick, idHash, allowDeferralOnHostLag, { meshResend: opts.meshResend });
 	}
 
-	/** Host: queue one order row (idempotent per idHash). Resolves true on server ack, false on rejection. */
-	private enqueueHostOrder(order: BattleOrder, atTick: number, idHash: string): Promise<boolean> {
+	/**
+	 * Host: queue one order row (idempotent per idHash). Resolves true on server ack, false on rejection.
+	 * `playerId` marks a joiner's mesh row the host relays (sent as that row's `playerId` in persist-cycles).
+	 */
+	private enqueueHostOrder(order: BattleOrder, atTick: number, idHash: string, playerId?: string): Promise<boolean> {
 		const queue = this.hostPersistQueue;
 		if (queue == null) {
 			return Promise.resolve(false);
 		}
 		this.hostUnackedAppends.set(idHash, atTick);
 		this.hostQueuedRowKeys.add(idHash);
-		const landed = queue.enqueueOrder({ idHash, atTick, order });
+		const landed = queue.enqueueOrder(
+			this.isRelayedPlayerId(playerId) ? { idHash, atTick, order, playerId } : { idHash, atTick, order },
+		);
 		void landed.then(() => {
 			this.hostQueuedRowKeys.delete(idHash);
 		});
@@ -2113,10 +2527,15 @@ export class BattleNet implements BattleNetContext {
 	private async sendHostPersistEnvelope(
 		envelope: HostPersistEnvelope<BattleOrder, PersistHostCyclesSnapshot, CanonicalToken | null | undefined>,
 	): Promise<HostPersistSendResult> {
-		const rows = envelope.orders.map((o) => ({ idHash: o.idHash, atTick: o.atTick, order: o.order }));
+		const rows: Array<{ idHash: string; atTick: number; order: BattleOrder; playerId?: string }> = envelope.orders.map((o) =>
+			this.isRelayedPlayerId(o.playerId)
+				? { idHash: o.idHash, atTick: o.atTick, order: o.order, playerId: o.playerId }
+				: { idHash: o.idHash, atTick: o.atTick, order: o.order },
+		);
 		const snap = envelope.snapshot;
 		try {
-			if (snap == null && rows.length === 1) {
+			// `appendBattleOrder` posts as the host, so a relayed joiner row always goes through persist-cycles.
+			if (snap == null && rows.length === 1 && !this.isRelayedPlayerId(rows[0].playerId)) {
 				const accepted = await this.appendOrderViaApi(rows[0].order, rows[0].atTick, rows[0].idHash, true);
 				return { ok: true, rejectedIdHashes: accepted ? [] : [rows[0].idHash] };
 			}
@@ -2138,7 +2557,7 @@ export class BattleNet implements BattleNetContext {
 		} catch (err) {
 			console.warn('[BattleNet] host persist queue send failed', err);
 			for (const row of rows) {
-				this.deferLocalOrder(row.idHash, row.atTick, row.order, true);
+				this.deferLocalOrder(row.idHash, row.atTick, row.order, true, row.playerId);
 			}
 			this.emitHostCatchupWaitState();
 			return { ok: false };
@@ -2166,6 +2585,10 @@ export class BattleNet implements BattleNetContext {
 		atTick: number,
 		idHash: string,
 		allowDeferralOnHostLag: boolean,
+		opts: {
+			/** A mesh row re-sent over HTTP (timeout, link drop): the host may already have recorded it. */
+			meshResend?: boolean;
+		} = {},
 	): Promise<boolean> {
 		let res: {
 			accepted: boolean;
@@ -2360,6 +2783,26 @@ export class BattleNet implements BattleNetContext {
 			this.emitHostCatchupWaitState();
 			return false;
 		}
+		if (res.rejectedReason === 'tick_in_past' && opts.meshResend === true) {
+			// The host already applied and relayed this row over the mesh before the batch closed: nothing to repair.
+			this.deferredLocalOrders = this.deferredLocalOrders.filter((item) => item.idHash !== idHash);
+			logToLobbyLogBattleSync({
+				lobbyClient: this.api as unknown as LobbyClient,
+				lobbyId: this.lobbyId,
+				playerId: this.playerId,
+				tick: atTick,
+				severity: 'info',
+				gameId: this.gameId,
+				message: 'mesh order: HTTP resend rejected tick_in_past (host already recorded it); ignored',
+				context: {
+					idHash,
+					atTick,
+					unitId: order.unitId,
+					serverHostTickAtAppend: res.hostTick ?? null,
+				},
+			});
+			return false;
+		}
 		if (res.rejectedReason === 'tick_in_past') {
 			this.emitRejectedOrderSyncDetail(res.rejectedReason);
 			const hostTick = typeof res.hostTick === 'number' ? res.hostTick : this.latestHeartbeatHostTick;
@@ -2443,7 +2886,7 @@ export class BattleNet implements BattleNetContext {
 		});
 		this.hostUnackedAppends.delete(idHash);
 		if (this.isHost) {
-			await this.mergeAppliedOrdersForBatch(atTick);
+			await this.mergeAppliedOrdersForBatchOnServer(atTick);
 			await this.flushPendingHostMerges();
 		}
 		return false;
@@ -2461,7 +2904,7 @@ export class BattleNet implements BattleNetContext {
 	/** Host: merge the batch whose append was just accepted, then any merges that were waiting on it. */
 	private async mergeAfterHostAppend(atTick: number): Promise<void> {
 		try {
-			await this.mergeAppliedOrdersForBatch(atTick);
+			await this.mergeAppliedOrdersForBatchOnServer(atTick);
 			await this.flushPendingHostMerges();
 		} catch (err) {
 			console.error('[BattleNet] merge after host append failed', err);
@@ -2474,7 +2917,7 @@ export class BattleNet implements BattleNetContext {
 		}
 		for (const tick of [...this.pendingMergeTicks]) {
 			if (!this.hasUnackedHostAppendForBatch(tick)) {
-				await this.mergeAppliedOrdersForBatch(tick);
+				await this.mergeAppliedOrdersForBatchOnServer(tick);
 			}
 		}
 	}
@@ -2526,7 +2969,8 @@ export class BattleNet implements BattleNetContext {
 		snapshot: PersistHostCyclesSnapshot | null;
 		/** Token the snapshot was minted with (queue path); defaults to the pending pause snapshot's token. */
 		snapshotToken?: CanonicalToken | null;
-		rows: Array<{ idHash: string; atTick: number; order: BattleOrder }>;
+		/** `playerId`: a joiner's mesh row the host relays (omitted: the host's own row). */
+		rows: Array<{ idHash: string; atTick: number; order: BattleOrder; playerId?: string }>;
 		caller?: string;
 	}): Promise<Set<string>> {
 		const orders = args.rows.slice(0, BATTLE_NET_MAX_DEFERRED_ORDERS);
@@ -2552,6 +2996,9 @@ export class BattleNet implements BattleNetContext {
 				mergeBatchTicks,
 				snapshotTick: args.snapshot?.tick ?? null,
 				idHashes: orders.map((row) => row.idHash),
+				relayedRows: orders
+					.filter((row) => this.isRelayedPlayerId(row.playerId))
+					.map((row) => ({ idHash: row.idHash, playerId: row.playerId })),
 				caller: args.caller ?? 'unknown',
 				orderAtTicks: orders.map((row) => row.atTick),
 				rowsBehindSnapshot:
@@ -2594,12 +3041,16 @@ export class BattleNet implements BattleNetContext {
 			res = await this.api.persistHostCycles(this.lobbyId, this.gameId, {
 				playerId: this.playerId,
 				...(snapshotToInclude != null ? { snapshot: snapshotToInclude } : {}),
-				orders: orders.map((row) => ({
-					atTick: row.atTick,
-					order: row.order,
-					idHash: row.idHash,
-					finalized: row.order.endTurn === true,
-				})),
+				orders: orders.map((row) => {
+					const wire = {
+						atTick: row.atTick,
+						order: row.order,
+						idHash: row.idHash,
+						finalized: row.order.endTurn === true,
+					};
+					// Relayed joiner row: the server runs its accept rules (unit owner, admin take-over) for that player.
+					return this.isRelayedPlayerId(row.playerId) ? { ...wire, playerId: row.playerId } : wire;
+				}),
 				mergeBatchTicks,
 			});
 		} catch (_error) {
@@ -2615,7 +3066,7 @@ export class BattleNet implements BattleNetContext {
 				context: { error: err, orderCount: orders.length },
 			});
 			for (const row of orders) {
-				this.deferLocalOrder(row.idHash, row.atTick, row.order, true);
+				this.deferLocalOrder(row.idHash, row.atTick, row.order, true, row.playerId);
 			}
 			this.emitHostCatchupWaitState();
 			return new Set();
@@ -2658,7 +3109,7 @@ export class BattleNet implements BattleNetContext {
 				this.hostUnackedAppends.delete(row.idHash);
 				this.pendingMergeTicks.delete(row.atTick);
 			} else {
-				this.deferLocalOrder(row.idHash, row.atTick, row.order, true);
+				this.deferLocalOrder(row.idHash, row.atTick, row.order, true, row.playerId);
 			}
 		}
 		this.emitHostCatchupWaitState();
@@ -2917,7 +3368,13 @@ export class BattleNet implements BattleNetContext {
 				continue;
 			}
 			const skippedPastBatchApply = this.applyDeferredRowLocallyIfNeeded(item);
-			const persisted = this.persistOrder(item.order, item.atTick, item.idHash, true);
+			const persisted = this.persistOrder(
+				item.order,
+				item.atTick,
+				item.idHash,
+				true,
+				item.playerId != null ? { playerId: item.playerId } : {},
+			);
 			if (this.isHost) {
 				hostEnqueued.push(persisted);
 			} else {
@@ -3092,6 +3549,8 @@ export class BattleNet implements BattleNetContext {
 	 * are preserved — see {@link OrderQueueController.resetLocalOptimisticOrdersOnResync}.
 	 */
 	resetForDesyncRecoveryEntry(): void {
+		this.meshSequencer?.resetForRecovery();
+		this.meshFollower?.resetForRecovery();
 		this.nonHostPastAppliedHeartbeatLatch = false;
 		this.hostUnackedAppends.clear();
 		this.hostPersistQueue?.clear();
@@ -3664,6 +4123,17 @@ export class BattleNet implements BattleNetContext {
 
 	private publishSyncDebugBridge(hb: BattleNetEventMap['heartbeat']): void {
 		this.pollLoop.publishSyncDebugBridge(hb);
+		if (typeof window === 'undefined') {
+			return;
+		}
+		const bridge = (window as unknown as { __minionBattlesSyncDebug?: Record<string, unknown> })
+			.__minionBattlesSyncDebug;
+		if (bridge == null) {
+			return;
+		}
+		// Mesh orders: joiner follower state, or the host's open ledger ticks.
+		bridge.meshSequenced = this.isMeshSequenced();
+		bridge.meshOrders = this.meshFollower?.getDiag() ?? this.meshSequencer?.getDiag() ?? null;
 	}
 }
 

@@ -74,6 +74,11 @@ export class PollLoop {
         if (this.ctx.isRecovering) {
             return true;
         }
+        // Sequenced joiner: orders and batch closes travel over the mesh, so the heartbeat is only a safety net
+        // (idle cadence). The link dropping makes isMeshSequenced() false, restoring the 500 ms cadence.
+        if (!this.ctx.isHost && this.ctx.isMeshSequenced()) {
+            return orderQueue.getDeferredLocalOrders().length > 0;
+        }
         if (this.ctx.session.isPausedForOrderSync()) {
             return true;
         }

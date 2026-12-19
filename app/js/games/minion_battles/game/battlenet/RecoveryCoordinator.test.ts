@@ -133,6 +133,7 @@ function makeHarness(opts: {
         requestResync: () => {},
         softAlignToHostPausePlane: () => {},
         notePreviouslySyncedAnchorTick: vi.fn(),
+        isMeshSequenced: () => false,
         resetForDesyncRecoveryEntry(): void {
             orderQueueRef.current?.resetLocalOptimisticOrdersOnResync();
             syncReconcilerRef.current?.resetNonHostAheadStreak();
@@ -558,6 +559,7 @@ describe('RecoveryCoordinator.bindSiblings', () => {
             requestResync: () => {},
             softAlignToHostPausePlane: () => {},
             notePreviouslySyncedAnchorTick: vi.fn(),
+            isMeshSequenced: () => false,
             resetForDesyncRecoveryEntry: vi.fn(),
         };
         syncReconcilerRef.current = new SyncReconciler(ctx);

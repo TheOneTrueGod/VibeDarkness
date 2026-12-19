@@ -52,6 +52,12 @@ describe('hashOrderId', () => {
         );
     });
 
+    it('is unchanged by a JSON round trip when optional fields are undefined', () => {
+        const order: BattleOrder = { ...makeOrder('u1', 'wait'), movePath: undefined, moveTargetUnitId: undefined };
+        const overTheWire = JSON.parse(JSON.stringify(order)) as BattleOrder;
+        expect(hashOrderId('a', 5, overTheWire)).toBe(hashOrderId('a', 5, order));
+    });
+
     it('produces the same hash regardless of object key order in targets', () => {
         const orderA: BattleOrder = {
             unitId: 'u1',

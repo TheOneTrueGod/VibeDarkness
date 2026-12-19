@@ -58,6 +58,7 @@ import { useBattleGhostPlans } from './battlePhase/useBattleGhostPlans';
 import { useTeammatePlanningStatus } from './battlePhase/useTeammatePlanningStatus';
 import { useBattleSyncNudges } from './battlePhase/useBattleSyncNudges';
 import { useReactionClaimMessages } from './battlePhase/useReactionClaimMessages';
+import { useBattleOrderMessages } from './battlePhase/useBattleOrderMessages';
 import { useAdminCommandMessages } from './battlePhase/useAdminCommandMessages';
 import { useRewindOverlay } from './battlePhase/useRewindOverlay';
 import ITSTimelineControls from '../components/ITSTimelineControls';
@@ -186,6 +187,7 @@ export default function BattlePhase({
     );
     const { sendReactionClaimMessage } = useReactionClaimMessages(netRef);
     const { sendAdminCommandMessage } = useAdminCommandMessages(netRef);
+    const { sendBattleOrderMessage } = useBattleOrderMessages(netRef);
     const hostPlayerId = useMemo(
         () => Object.values(players).find((p) => p.isHost)?.id,
         [players],
@@ -398,6 +400,7 @@ export default function BattlePhase({
         peerLinks,
         hostPlayerId,
         sendReactionClaimMessage,
+        sendBattleOrderMessage,
         sendAdminCommandMessage,
     });
 

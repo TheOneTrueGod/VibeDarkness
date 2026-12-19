@@ -12,6 +12,11 @@ export interface HostPersistOrderItem<TOrder = unknown> {
     idHash: string;
     atTick: number;
     order: TOrder;
+    /**
+     * Mesh orders: a joiner's row the host relays (`persist-cycles` row `playerId`). Omitted means the host's own
+     * row. Dedupe stays by `idHash`.
+     */
+    playerId?: string;
 }
 
 export interface HostPersistSnapshotItem<TPayload = unknown, TToken = unknown> {

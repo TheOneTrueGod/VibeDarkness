@@ -828,7 +828,14 @@ export class LobbyClient {
                 checkpointFingerprint?: string;
                 checkpointFingerprintPaused?: boolean;
             };
-            orders: Array<{ atTick: number; order: BattleOrder; idHash?: string; finalized?: boolean }>;
+            orders: Array<{
+                atTick: number;
+                order: BattleOrder;
+                idHash?: string;
+                finalized?: boolean;
+                /** Host-relayed row: the player who issued it. Omitted means the host. */
+                playerId?: string;
+            }>;
             mergeBatchTicks: number[];
         },
     ): Promise<{

@@ -15,6 +15,10 @@ use RuntimeException;
  * Host-only envelope: optional pause snapshot, then pending-order appends (same accept window as
  * {@see AppendOrderHandler}), then merge-applied for requested batch ticks — one request so
  * playahead catch-up is not a serial round-trip per cycle (lobby 97305C: disk hostTick 224 → 329).
+ *
+ * The host may relay other players' rows (mesh orders): each `orders[]` row may carry a `playerId`
+ * (must be a lobby member; omitted means the host). Trust comes from the host-only check plus the
+ * per-row accept rules (unit-owner check, admin take-over) run for that row's player.
  */
 class PersistHostCyclesHandler
 {
@@ -23,6 +27,55 @@ class PersistHostCyclesHandler
      * in `app/js/games/minion_battles/game/battlenet/constants.ts`.
      */
     public const MAX_ORDERS = 32;
+
+    /**
+     * Validate and normalise `orders[]` rows. Pure (no I/O besides `$isLobbyMember`).
+     *
+     * @param callable(string): bool $isLobbyMember
+     * @return array{rows: list<array<string, mixed>>}|array{error: string}
+     */
+    public static function parseOrderRows(array $ordersIn, string $hostId, callable $isLobbyMember): array
+    {
+        $rows = [];
+        foreach ($ordersIn as $row) {
+            if (!is_array($row)) {
+                return ['error' => 'each order must be an object'];
+            }
+            $atTick = $row['atTick'] ?? null;
+            $order = $row['order'] ?? null;
+            if ($atTick === null || !is_array($order)) {
+                return ['error' => 'each order requires atTick and order'];
+            }
+            $unitId = isset($order['unitId']) ? (string) $order['unitId'] : '';
+            if ($unitId === '') {
+                return ['error' => 'order.unitId is required'];
+            }
+            if (BattleStorage::isAdminCommandOrder($order) || ($order['abilityId'] ?? null) === 'admin_command') {
+                return ['error' => 'admin commands are recorded via /orders/admin-command'];
+            }
+            $rowPlayerId = $hostId;
+            if (isset($row['playerId']) && is_string($row['playerId']) && $row['playerId'] !== '') {
+                $rowPlayerId = $row['playerId'];
+                if ($rowPlayerId !== $hostId && !$isLobbyMember($rowPlayerId)) {
+                    return ['error' => 'order playerId not in lobby'];
+                }
+            }
+            $idHash =
+                isset($row['idHash']) && is_string($row['idHash']) && $row['idHash'] !== ''
+                    ? $row['idHash']
+                    : null;
+            $finalized = isset($row['finalized']) && is_bool($row['finalized']) ? $row['finalized'] : true;
+            $rows[] = [
+                'atTick' => (int) $atTick,
+                'order' => $order,
+                'idHash' => $idHash,
+                'finalized' => $finalized,
+                'playerId' => $rowPlayerId,
+            ];
+        }
+
+        return ['rows' => $rows];
+    }
 
     public static function handle(LobbyManager $manager, AccountService $accountService, array $matches): array
     {
@@ -73,39 +126,16 @@ class PersistHostCyclesHandler
             return ['success' => false, 'error' => 'orders exceeds max ' . self::MAX_ORDERS];
         }
 
-        $parsedOrders = [];
-        foreach ($ordersIn as $row) {
-            if (!is_array($row)) {
-                http_response_code(400);
-                return ['success' => false, 'error' => 'each order must be an object'];
-            }
-            $atTick = $row['atTick'] ?? null;
-            $order = $row['order'] ?? null;
-            if ($atTick === null || !is_array($order)) {
-                http_response_code(400);
-                return ['success' => false, 'error' => 'each order requires atTick and order'];
-            }
-            $unitId = isset($order['unitId']) ? (string) $order['unitId'] : '';
-            if ($unitId === '') {
-                http_response_code(400);
-                return ['success' => false, 'error' => 'order.unitId is required'];
-            }
-            if (BattleStorage::isAdminCommandOrder($order) || ($order['abilityId'] ?? null) === 'admin_command') {
-                http_response_code(400);
-                return ['success' => false, 'error' => 'admin commands are recorded via /orders/admin-command'];
-            }
-            $idHash =
-                isset($row['idHash']) && is_string($row['idHash']) && $row['idHash'] !== ''
-                    ? $row['idHash']
-                    : null;
-            $finalized = isset($row['finalized']) && is_bool($row['finalized']) ? $row['finalized'] : true;
-            $parsedOrders[] = [
-                'atTick' => (int) $atTick,
-                'order' => $order,
-                'idHash' => $idHash,
-                'finalized' => $finalized,
-            ];
+        $parsed = self::parseOrderRows(
+            $ordersIn,
+            $playerId,
+            static fn(string $pid): bool => $manager->isPlayerInLobby($lobbyId, $pid),
+        );
+        if (isset($parsed['error'])) {
+            http_response_code(400);
+            return ['success' => false, 'error' => $parsed['error']];
         }
+        $parsedOrders = $parsed['rows'];
 
         $mergeBatchTicks = [];
         foreach ($mergeIn as $tickRaw) {
@@ -175,7 +205,7 @@ class PersistHostCyclesHandler
                 if (isset($row['finalized'])) {
                     $appendPayload['finalized'] = $row['finalized'];
                 }
-                $result = AppendOrderAccept::tryAppend($storage, $lobbyId, $gameId, $playerId, $appendPayload);
+                $result = AppendOrderAccept::tryAppend($storage, $lobbyId, $gameId, $row['playerId'], $appendPayload);
                 $hostTickOut = $result['hostTick'];
                 $hostFingerprintOut = $result['hostFingerprint'];
                 if (isset($result['maxAllowedTick'])) {

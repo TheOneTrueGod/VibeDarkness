@@ -123,6 +123,7 @@ function makeHarness(opts: HarnessOptions = {}): Harness {
         requestResync,
         softAlignToHostPausePlane: vi.fn(),
         notePreviouslySyncedAnchorTick: vi.fn(),
+        isMeshSequenced: () => false,
         resetForDesyncRecoveryEntry: vi.fn(),
     };
     const orderQueue = new OrderQueueController(ctx);
@@ -201,6 +202,7 @@ describe('HostAnchorWaitController.bindSiblings', () => {
             requestResync: () => {},
             softAlignToHostPausePlane: () => {},
             notePreviouslySyncedAnchorTick: vi.fn(),
+            isMeshSequenced: () => false,
             resetForDesyncRecoveryEntry: vi.fn(),
         };
         syncReconcilerRef.current = new SyncReconciler(ctx);

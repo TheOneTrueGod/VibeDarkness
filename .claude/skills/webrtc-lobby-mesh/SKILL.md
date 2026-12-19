@@ -7,9 +7,9 @@ description: WebRTC peer-to-peer data channel mesh between lobby players — con
 
 ## Purpose and scope
 
-`WebRtcLobbyMesh` provides a **client-to-client** data channel mesh between players in a lobby. It carries low-latency events that don't need server authority — currently **ping flashes**; future uses could include cursor positions, voice signaling, etc.
+`WebRtcLobbyMesh` provides a **client-to-client** data channel mesh between players in a lobby. It carries low-latency events — **ping flashes**, battle sync nudges, reaction claims, admin commands, and (while the host link is up) **battle orders and batch closes**.
 
-**It is completely separate from HTTP polling.** All authoritative game state (orders, heartbeats, snapshots, fingerprints) flows through the HTTP layer described in `game-sync-data-flow`. WebRTC supplements it; it never replaces it.
+**The server log stays the durable record.** Heartbeats, snapshots, fingerprints and the order files still live on the HTTP layer described in `game-sync-data-flow`. While a joiner's link to the host is up, the joiner sends its orders to the host over the mesh (`battle_order`), and the host broadcasts `battle-batch-closed` when a pause resolves; the host, not the joiner, writes those rows to the server (persist-cycles with a per-row `playerId`). When the link is down (or a pair never connects) HTTP is the fallback and runs unchanged. Kill switch: `BATTLE_MESH_ORDERS_ENABLED`. Details: the "Mesh orders" subsection of `game-sync-data-flow`.
 
 ---
 
@@ -110,8 +110,11 @@ Public methods:
 mesh.sendEventToAll({ type: 'ping', fromPlayerId: localId });
 ```
 
-Received via `onPeerEvent(fromPlayerId, event)`. Current handler in App.tsx:
-- `event.type === 'ping'` → `triggerPlayerFlash(fromPlayerId)`
+Received via `onPeerEvent(fromPlayerId, event)`. Current handlers:
+- `event.type === 'ping'` → `triggerPlayerFlash(fromPlayerId)` (App.tsx)
+- `battle_sync_nudge` → `BattleNet.handlePeerSyncNudge` (hint only, no order data)
+- `battle_order` → `BattleNet.handleBattleOrderMessage` (`useBattleOrderMessages`): `battle-order` (joiner → host), `battle-order-result` (host → sender), `battle-batch-closed` (host → joiners). Transient and broadcast; receivers filter by role and `idHash`.
+- reaction claim and `admin_command` events (see `game-sync-data-flow`)
 
 ---
 
@@ -120,8 +123,8 @@ Received via `onPeerEvent(fromPlayerId, event)`. Current handler in App.tsx:
 | Aspect | WebRTC mesh | HTTP polling |
 |--------|-------------|--------------|
 | Path | Client ↔ Client (P2P) | Client ↔ PHP server |
-| Authoritative? | No — supplementary only | Yes — all game state |
-| Latency | ~10–50 ms once connected | ~500 ms heartbeat |
+| Authoritative? | For orders while the host link is up: the host sequences them (it still persists them to the server). Otherwise hints only | Yes — durable record and fallback |
+| Latency | ~10–50 ms once connected | ~500 ms heartbeat (~3 s while orders are sequenced over the mesh) |
 | Reliability | Best-effort (data channels are reliable by default, but connection can drop) | Durable (disk-backed JSONL) |
 | When active | `pre_mission_story` / `battle` / `post_mission_story` | Always while in lobby |
 | Reconnect | Auto (3 s timer) + player-rejoin path | Stateless; clients just resume polling |

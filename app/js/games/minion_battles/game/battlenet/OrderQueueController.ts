@@ -4,7 +4,7 @@ import type { BattleOrder } from '../types';
 import type { BattleNetContext } from './BattleNetContext';
 import { BATTLE_NET_MAX_DEFERRED_ORDERS, BATTLE_NET_STAGED_REMOTE_ROWS_MAX } from './constants';
 import { summarizeRemoteWireRowsForLog } from './helpers/orderWireLogSummary';
-import type { RemoteOrderWireRow } from './types';
+import type { ApplyRemoteOrdersResult, RemoteOrderWireRow } from './types';
 
 /** Common `toApply` row shape shared by all remote-row delivery paths (poll fetch, replay, heartbeat pastAppliedActions). */
 export type PartitionableRemoteOrderRow = {
@@ -20,7 +20,12 @@ export interface DeferredOrderRow {
     order: BattleOrder;
     /** False when the order is queued but not yet applied to the local engine (ahead-of-host gate). */
     appliedLocally: boolean;
+    /** Host only: a joiner's mesh row the host relays under that player's id. Omitted means this client's own row. */
+    playerId?: string;
 }
+
+/** Apply funnel for remote rows (BattleNet's `applyRemoteRows`; falls back to `session.applyRemoteOrders`). */
+export type ApplyRemoteRowsFn = (rows: RemoteOrderWireRow[]) => ApplyRemoteOrdersResult;
 
 /**
  * Owns the local player-order pipeline: optimistic application, deferred POST queue,
@@ -53,8 +58,19 @@ export class OrderQueueController {
      * {@link appliedOrderIdHashes} entry.
      */
     private readonly stagedRemoteRows = new Map<string, RemoteOrderWireRow>();
+    /** Set by `BattleNet` so every remote apply goes through its funnel (mesh batch ledger); null in tests. */
+    private applyRemoteRowsFn: ApplyRemoteRowsFn | null = null;
 
     constructor(private readonly ctx: BattleNetContext) {}
+
+    /** `BattleNet` wires its apply funnel here (the host's mesh ledger sees every row this controller applies). */
+    setApplyRemoteRows(fn: ApplyRemoteRowsFn | null): void {
+        this.applyRemoteRowsFn = fn;
+    }
+
+    private applyRemoteRows(rows: RemoteOrderWireRow[]): ApplyRemoteOrdersResult {
+        return this.applyRemoteRowsFn ? this.applyRemoteRowsFn(rows) : this.ctx.session.applyRemoteOrders(rows);
+    }
 
     getDeferredLocalOrders(): DeferredOrderRow[] {
         return this.deferredLocalOrders;
@@ -220,6 +236,7 @@ export class OrderQueueController {
         atTick: number,
         order: BattleOrder,
         appliedLocally: boolean,
+        playerId?: string,
     ): void {
         if (this.deferredLocalOrders.some((item) => item.idHash === idHash)) {
             return;
@@ -239,7 +256,9 @@ export class OrderQueueController {
             this.ctx.requestResync('deferred-queue-overflow');
             return;
         }
-        this.deferredLocalOrders.push({ idHash, atTick, order, appliedLocally });
+        this.deferredLocalOrders.push(
+            playerId != null ? { idHash, atTick, order, appliedLocally, playerId } : { idHash, atTick, order, appliedLocally },
+        );
     }
 
     /**
@@ -280,7 +299,7 @@ export class OrderQueueController {
             return true;
         }
         if (!this.appliedOrderIdHashes.has(item.idHash)) {
-            const applyResult = this.ctx.session.applyRemoteOrders([
+            const applyResult = this.applyRemoteRows([
                 {
                     atTick: item.atTick,
                     order: item.order,
@@ -501,7 +520,7 @@ export class OrderQueueController {
                 : this.partitionApplicableRemoteRows(toApply, { hostTick, localPauseAtTick });
             const applyResult =
                 applyNow.length > 0
-                    ? this.ctx.session.applyRemoteOrders(applyNow)
+                    ? this.applyRemoteRows(applyNow)
                     : { newlyAppliedKeys: [], skippedKeys: [] };
             for (const k of applyResult.newlyAppliedKeys) {
                 this.appliedOrderIdHashes.add(k);

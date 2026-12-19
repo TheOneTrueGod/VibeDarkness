@@ -41,6 +41,11 @@ export interface BattleNetContext {
      * Falls back to {@link requestResync} when bootstrap fails or fingerprints still disagree.
      */
     softAlignToHostPausePlane(reason: string): void;
+    /**
+     * Non-host only: true while orders go to the host over the mesh and pauses are held for the
+     * host's batch-closed. Always false on the host.
+     */
+    isMeshSequenced(): boolean;
     /** Non-host: record that we aligned through this server-completed tick (host-anchor UX). */
     notePreviouslySyncedAnchorTick(hostAlignedTick: number): void;
     /**

@@ -120,6 +120,13 @@ export const HOST_PERSIST_QUEUE_SHOW_AFTER_MS = 750;
 /** While the host save queue is non-empty, `host-persist-queue` re-emits this often so age-based UI updates. */
 export const HOST_PERSIST_QUEUE_REEMIT_MS = 250;
 
+/** Kill switch: `false` restores the HTTP-only order path (no mesh sequencing). */
+export const BATTLE_MESH_ORDERS_ENABLED = true;
+/** Mesh orders: a joiner hands an unanswered `battle-order` to the HTTP path after this long. */
+export const MESH_ORDER_RESULT_TIMEOUT_MS = 3000;
+/** Mesh orders: the host's batch ledger keeps at most this many open ticks (oldest dropped first). */
+export const MESH_BATCH_LEDGER_MAX_TICKS = 16;
+
 /** Admin commands: the issuer re-sends an unanswered request this often (a host that missed it still gets it). */
 export const ADMIN_COMMAND_RESEND_MS = 1000;
 /** Admin commands: a non-host issuer marks its request `failed` when no result arrives within this time. */

@@ -112,6 +112,7 @@ function makeCtx(overrides: { isHost?: boolean } = {}): BattleNetContext & { req
         requestResync,
         softAlignToHostPausePlane: vi.fn(),
         notePreviouslySyncedAnchorTick: vi.fn(),
+        isMeshSequenced: () => false,
         resetForDesyncRecoveryEntry: vi.fn(),
     };
     syncReconcilerRef.current = new SyncReconciler(ctx);

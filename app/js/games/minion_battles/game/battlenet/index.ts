@@ -21,7 +21,14 @@ export {
     ADMIN_COMMAND_ISSUER_TIMEOUT_MS,
     ADMIN_COMMAND_NONHOST_HOLD_MS,
 } from './constants';
-export { BATTLE_SYNC_NUDGE_KINDS, type BattleSyncNudgeKind } from './types';
+export {
+    BATTLE_SYNC_NUDGE_KINDS,
+    MESH_ORDER_REJECT_REASONS,
+    type BattleSyncNudgeKind,
+    type BattleOrderMeshMessage,
+    type MeshOrderRow,
+    type MeshOrderRejectReason,
+} from './types';
 
 export type {
     ApplyRemoteOrdersResult,

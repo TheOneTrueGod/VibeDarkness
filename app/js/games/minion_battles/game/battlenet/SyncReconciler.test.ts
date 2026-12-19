@@ -97,6 +97,7 @@ function makeCtx(args: { isHost?: boolean; session?: Partial<BattleSessionHandle
         requestResync: () => {},
         softAlignToHostPausePlane: () => {},
         notePreviouslySyncedAnchorTick: vi.fn(),
+        isMeshSequenced: () => false,
         resetForDesyncRecoveryEntry: vi.fn(),
     };
     syncReconcilerRef.current = new SyncReconciler(ctx);

@@ -316,6 +316,8 @@ export type PersistHostCyclesOrder = {
     order: BattleOrder;
     idHash?: string;
     finalized?: boolean;
+    /** Player the row belongs to when the host relays a joiner's order; omitted means the host. */
+    playerId?: string;
 };
 
 export type PersistHostCyclesBody = {
@@ -485,7 +487,22 @@ export interface BattleNetArgs {
     sendReactionClaimMessage?: (message: ReactionClaimMessage) => void;
     /** Broadcast an admin command hint over the WebRTC mesh (see {@link AdminCommandMessage}). Must be stable. */
     sendAdminCommandMessage?: (message: AdminCommandMessage) => void;
+    /**
+     * Broadcast an order-sequencing message over the WebRTC mesh (see {@link BattleOrderMeshMessage}).
+     * Must be stable. Hints plus the host's sequencing; the server rows stay the durable record.
+     */
+    sendBattleOrderMessage?: (message: BattleOrderMeshMessage) => void;
 }
+
+/** One order row of a closed batch, as the host applied it. */
+export type MeshOrderRow = { atTick: number; playerId: string; idHash: string; order: BattleOrder; finalized: boolean };
+export const MESH_ORDER_REJECT_REASONS = ['bad_id_hash', 'not_open_yet', 'tick_in_past', 'not_waiter', 'not_unit_owner'] as const;
+export type MeshOrderRejectReason = (typeof MESH_ORDER_REJECT_REASONS)[number];
+/** Mesh event `battle_order`: joiner orders to the host, the host's verdicts, and its batch-closed broadcasts. */
+export type BattleOrderMeshMessage =
+    | { kind: 'battle-order'; atTick: number; idHash: string; order: BattleOrder; finalized: boolean }
+    | { kind: 'battle-order-result'; idHash: string; atTick: number; accepted: boolean; reason?: MeshOrderRejectReason }
+    | { kind: 'battle-batch-closed'; atTick: number; rows: MeshOrderRow[]; fingerprintTick: number; fingerprint: string | null };
 
 /**
  * Peer-to-peer "poll the server now" hint. Carries no order data. Sent after every server change a

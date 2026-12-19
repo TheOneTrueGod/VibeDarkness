@@ -128,6 +128,7 @@ function makeHarness(opts: {
         requestResync,
         softAlignToHostPausePlane: () => {},
         notePreviouslySyncedAnchorTick,
+        isMeshSequenced: () => false,
         resetForDesyncRecoveryEntry: vi.fn(),
     };
     syncReconcilerRef.current = new SyncReconciler(ctx);
