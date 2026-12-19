@@ -147,10 +147,41 @@ final class MigrationRunner
         }
     }
 
+    /**
+     * sha256 of the migration's source file with line endings normalized to LF, so the same
+     * committed file hashes the same from a Windows (CRLF) checkout and a Unix (LF) one.
+     */
     public static function checksum(Migration $m): string
     {
+        $file = self::sourceFile($m);
+        return $file !== null ? self::fileChecksum($file) : '';
+    }
+
+    public static function fileChecksum(string $path): string
+    {
+        return hash('sha256', self::normalizeEol((string) file_get_contents($path)));
+    }
+
+    /**
+     * Whether a ledger checksum still matches the file. Ledgers written before checksums were
+     * line-ending neutral hold the raw bytes' hash from either an LF or a CRLF copy: both count.
+     */
+    public static function fileChecksumMatches(string $recorded, string $path): bool
+    {
+        $lf = self::normalizeEol((string) file_get_contents($path));
+        $candidates = [hash('sha256', $lf), hash('sha256', str_replace("\n", "\r\n", $lf))];
+        return in_array($recorded, $candidates, true);
+    }
+
+    private static function normalizeEol(string $text): string
+    {
+        return str_replace("\r\n", "\n", $text);
+    }
+
+    private static function sourceFile(Migration $m): ?string
+    {
         $file = (new \ReflectionClass($m))->getFileName();
-        return $file !== false && is_file($file) ? hash_file('sha256', $file) : '';
+        return $file !== false && is_file($file) ? $file : null;
     }
 
     private function context(): MigrationContext
@@ -180,7 +211,8 @@ final class MigrationRunner
         foreach ($this->migrations as $m) {
             $entry = $ledger->entryFor($m->version());
             $recorded = is_array($entry) ? (string) ($entry['checksum'] ?? '') : '';
-            if ($recorded !== '' && $recorded !== self::checksum($m)) {
+            $file = self::sourceFile($m);
+            if ($recorded !== '' && $file !== null && !self::fileChecksumMatches($recorded, $file)) {
                 $this->say(sprintf(
                     'WARNING: applied migration %04d %s was modified after it ran. Shipped migrations must not change.',
                     $m->version(),
