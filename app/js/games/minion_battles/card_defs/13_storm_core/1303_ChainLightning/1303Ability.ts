@@ -229,6 +229,7 @@ export const ChainLightningAbility_1303 = defineAbility({
                 const stacks = getMarkStacks(hop.unit, CONDUCTIVE_MARK_ID, gameTime);
                 gr.circle(hop.x, hop.y, hop.unit.radius + 4 + stacks * 2);
                 gr.stroke({ color: STORM_SECONDARY, width: stacks > 0 ? 2.5 : 1.5, alpha: 0.9 });
+                gr.markUnitHighlighted?.(hop.unit.id);
             } else {
                 gr.circle(hop.x, hop.y, 8);
                 gr.stroke({ color: STORM_SECONDARY, width: 1.5, alpha: 0.6 });

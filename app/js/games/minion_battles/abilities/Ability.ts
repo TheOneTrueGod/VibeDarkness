@@ -35,6 +35,11 @@ export interface IAbilityPreviewGraphics {
     stroke(options: { color: number; width: number; alpha?: number }): void;
     /** World-space label. Omitted by recorders that only care about shapes. */
     label?(text: string, x: number, y: number, color: number, options?: PreviewLabelOptions): void;
+    /**
+     * Report that a highlight was just drawn on this unit, so other UI (the battle timeline) marks the same
+     * ones. Call it wherever a preview rings a unit it would hit. Forgotten by `clear()`, like the drawing.
+     */
+    markUnitHighlighted?(unitId: string): void;
 }
 
 /** Optional styling for {@link IAbilityPreviewGraphics.label}. */

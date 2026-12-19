@@ -195,6 +195,7 @@ export function drawBloodSplinterPreview(
     for (const { host, from, to } of getBloodSplinterPreviewSegments(caster, aim, units, BLOOD_SPLINTER_UPGRADED_HOSTS)) {
         gr.circle(host.x, host.y, host.radius + 6);
         gr.stroke({ color: SPLINTER_PREVIEW_COLOR, width: 2, alpha: 0.9 });
+        gr.markUnitHighlighted?.(host.id);
         gr.moveTo(from.x, from.y);
         gr.lineTo(to.x, to.y);
         gr.stroke({ color: SPLINTER_PREVIEW_COLOR, width: 1, alpha: 0.6 });
@@ -293,6 +294,7 @@ export const BloodShardAbility_0304 = defineAbility({
         for (const { host, from, to } of getBloodSplinterPreviewSegments(caster, mouseWorld, units, maxHosts)) {
             gr.circle(host.x, host.y, host.radius + 6);
             gr.stroke({ color: SPLINTER_PREVIEW_COLOR, width: 2, alpha: 0.9 });
+            gr.markUnitHighlighted?.(host.id);
             gr.moveTo(from.x, from.y);
             gr.lineTo(to.x, to.y);
             gr.stroke({ color: SPLINTER_PREVIEW_COLOR, width: 1, alpha: 0.6 });

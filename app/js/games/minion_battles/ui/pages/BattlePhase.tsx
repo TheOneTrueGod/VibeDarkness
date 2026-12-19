@@ -697,6 +697,7 @@ export default function BattlePhase({
                 leftColumn={
                     <ColumnSlotPartyAndActions
                         engine={engine}
+                        targetingHighlights={renderer.targetingHighlights}
                         players={players}
                         localPlayerId={playerId}
                         previewAbility={

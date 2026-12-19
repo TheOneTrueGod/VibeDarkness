@@ -403,6 +403,7 @@ export class PreviewRenderer {
         this.renderActiveAbilityPreviews(engine, localTeamId);
         this.renderGhostPlanPreviews(engine, targetingState?.ghostPlans ?? {});
         this.renderTargetingPreview(engine, targetingState);
+        for (const id of this.getHighlightedUnitIds()) this.raisedUnitIds.add(id);
     }
 
     private renderMoveTargets(units: Unit[], localTeamId: TeamId): void {
@@ -728,6 +729,14 @@ export class PreviewRenderer {
         return this.raisedUnitIds;
     }
 
+    /**
+     * Units the local player's targeting preview highlighted this frame (not merely hovered, and not other
+     * players' ghost plans). Live set, refilled every frame.
+     */
+    getHighlightedUnitIds(): ReadonlySet<string> {
+        return this.targetingPreview.getHighlightedUnitIds();
+    }
+
     private renderActiveAbilityPreviews(engine: GameEngine, localTeamId: TeamId): void {
         this.abilityPreviewGraphics.clear();
         for (const unit of engine.units) {
@@ -906,11 +915,9 @@ export class PreviewRenderer {
                                 engine,
                             );
                         } else {
-                            for (const u of renderConstrainedSelectTargetDef(
+                            renderConstrainedSelectTargetDef(
                                 gr, ability, caster, interactiveDef, ts.mouseWorld, collected, engine,
-                            )) {
-                                this.raisedUnitIds.add(u.id);
-                            }
+                            );
                         }
                         ability.renderSelectTargetPreviewExtras?.(gr, caster, engine);
                     }

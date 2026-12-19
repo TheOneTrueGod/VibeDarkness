@@ -82,22 +82,43 @@ function buildTimelineEngine(sick: number, casting: number, sensed: number, hidd
     return engine;
 }
 
+/** The first `count` wolves on the timeline, in this order: attacking, then spawned, then sensed. */
+function highlightedWolfIds(count: number, sick: number, casting: number, sensed: number): ReadonlySet<string> {
+    const ids: string[] = [];
+    for (let i = 0; i < casting; i++) ids.push(`wolf_${sick + i}`);
+    for (let i = 0; i < sick; i++) ids.push(`wolf_${i}`);
+    for (let i = 0; i < sensed; i++) ids.push(`wolf_${sick + casting + i}`);
+    return new Set(ids.slice(0, count));
+}
+
 function BattleTimelinePreview({
     sick,
     casting,
     sensed,
     hidden,
+    highlight,
     layout,
 }: {
     sick: number;
     casting: number;
     sensed: number;
     hidden: number;
+    highlight: number;
     layout: 'rail' | 'strip';
 }) {
     const engine = useMemo(() => buildTimelineEngine(sick, casting, sensed, hidden), [sick, casting, sensed, hidden]);
+    const highlightedUnitIds = useMemo(
+        () => highlightedWolfIds(highlight, sick, casting, sensed),
+        [highlight, sick, casting, sensed],
+    );
     const timeline = (
-        <BattleTimeline engine={engine} players={{}} localPlayerId={LOCAL_PLAYER_ID} layout={layout} />
+        <BattleTimeline
+            engine={engine}
+            players={{}}
+            localPlayerId={LOCAL_PLAYER_ID}
+            highlightedUnitIds={highlightedUnitIds}
+            layout={layout}
+        />
     );
     if (layout === 'rail') {
         return <div className="h-[320px] w-[300px] overflow-hidden rounded-md border border-dark-700">{timeline}</div>;
@@ -113,12 +134,13 @@ export const BATTLE_TIMELINE_STORY: StorybookEntry = {
     id: 'battle-timeline',
     name: 'Battle Timeline',
     description:
-        'BattleTimeline Enemies row: freshly spawned wolves show a thin blue summoning sickness bar, wolves mid-bite a red attack bar, each enemy at its own height. Heard-only wolves show as "?" and unperceived wolves are left off. E.g. ?sensed=2&hidden=3 shows those cases, ?sensed=0&hidden=0 has no fog, ?sick=4&casting=0 shows only spawns, ?layout=strip the full-width bar.',
+        'BattleTimeline Enemies row: freshly spawned wolves show a thin blue summoning sickness bar, wolves mid-bite a red attack bar, each enemy at its own height. Heard-only wolves show as "?" and unperceived wolves are left off. E.g. ?sensed=2&hidden=3 shows those cases, ?sensed=0&hidden=0 has no fog, ?sick=4&casting=0 shows only spawns, ?highlight=2 marks two wolves as the targeting preview would (attacking ones first), ?layout=strip the full-width bar.',
     controls: [
         { kind: 'range', id: 'sick', label: 'Spawned (sick)', min: 0, max: 8, defaultValue: 3 },
         { kind: 'range', id: 'casting', label: 'Attacking', min: 0, max: 8, defaultValue: 3 },
         { kind: 'range', id: 'sensed', label: 'Sensed only (?)', min: 0, max: 8, defaultValue: 0 },
         { kind: 'range', id: 'hidden', label: 'Hidden (not shown)', min: 0, max: 8, defaultValue: 0 },
+        { kind: 'range', id: 'highlight', label: 'Targeted (highlighted)', min: 0, max: 8, defaultValue: 0 },
         {
             kind: 'select',
             id: 'layout',
@@ -133,6 +155,7 @@ export const BATTLE_TIMELINE_STORY: StorybookEntry = {
             casting={controlNumber(values, 'casting')}
             sensed={controlNumber(values, 'sensed')}
             hidden={controlNumber(values, 'hidden')}
+            highlight={controlNumber(values, 'highlight')}
             layout={controlString(values, 'layout') === 'strip' ? 'strip' : 'rail'}
         />
     ),

@@ -69,6 +69,14 @@ const ENEMY_TIMELINE_TRACK_HEIGHT_CLASS = 'h-[7rem]';
 const ENEMY_LANE_TOP_MIN_PERCENT = 16;
 const ENEMY_LANE_TOP_MAX_PERCENT = 68;
 
+const NO_HIGHLIGHTED_UNITS: ReadonlySet<string> = new Set();
+/**
+ * Enemy marker icon while the targeting preview highlights that enemy: a ring in the canvas highlight red
+ * (see `renderMeleeTrackingHighlights`), off the icon by a white border since the icon itself is red, and
+ * above its neighbours. A box shadow, so nothing moves.
+ */
+const ENEMY_ICON_HIGHLIGHT_CLASS = 'z-40 border-white shadow-[0_0_0_2px_#ff2222,0_0_10px_3px_rgba(255,34,34,0.8)]';
+
 /**
  * Vertical centre of one enemy's markers on the Enemies track, as % of its height.
  * Hashed from the unit id so each enemy keeps the same height from frame to frame and
@@ -319,6 +327,11 @@ interface BattleTimelineProps {
      * Null at a pause plane so the icon returns to the ordinary border.
      */
     playaheadAbilityId?: string | null;
+    /**
+     * Units to highlight, normally the ones the targeting preview highlights on the canvas
+     * (`GameRenderer.targetingHighlights`). Only enemies already on the timeline show it.
+     */
+    highlightedUnitIds?: ReadonlySet<string>;
     /** When true, small PlayerTiles show WebRTC connected/disconnected (local player always connected). */
     showWebRtcConnectionStatus?: boolean;
     /**
@@ -514,12 +527,26 @@ function renderEnemyTimelineTrack(
     }[],
     exposedMarkers: EnemyBuffMarker[],
     setHover: (next: TimelinePanelHover) => void,
+    highlightedUnitIds: ReadonlySet<string>,
 ): React.ReactNode {
+    const highlightedLaneIds = new Set(
+        [...exposedMarkers, ...markers].map((m) => m.unit.id).filter((id) => highlightedUnitIds.has(id)),
+    );
     return (
         <div className={`relative overflow-hidden rounded-md bg-dark-800/80 ${ENEMY_TIMELINE_TRACK_HEIGHT_CLASS}`}>
             <TimelineTimeRuler windowSeconds={windowSeconds} />
             <div className="absolute inset-y-0 left-1 right-1 overflow-hidden rounded-md">
+                {[...highlightedLaneIds].map((unitId) => (
+                    <div
+                        key={`highlight-${unitId}`}
+                        data-testid="timeline-enemy-highlight"
+                        data-unit-id={unitId}
+                        className="pointer-events-none absolute inset-x-0 h-3 -translate-y-1/2 border-y border-[#ff2222]/60 bg-[#ff2222]/15"
+                        style={{ top: `${enemyLaneTopPercent(unitId)}%` }}
+                    />
+                ))}
                 {exposedMarkers.map((m) => {
+                    const highlighted = highlightedUnitIds.has(m.unit.id);
                     const laneTop = `${enemyLaneTopPercent(m.unit.id)}%`;
                     const clampedEnd = Math.min(m.endFromNow, windowSeconds);
                     const widthPercent = (clampedEnd / windowSeconds) * 100;
@@ -541,7 +568,7 @@ function renderEnemyTimelineTrack(
                                 <div className={`absolute inset-y-0 right-0 w-0.5 ${tone.edge}`} />
                             </div>
                             <div
-                                className={`absolute z-30 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 pointer-events-none items-center justify-center overflow-hidden rounded-sm border border-black ${tone.icon}`}
+                                className={`absolute flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 pointer-events-none items-center justify-center overflow-hidden rounded-sm border ${tone.icon} ${highlighted ? ENEMY_ICON_HIGHLIGHT_CLASS : 'z-30 border-black'}`}
                                 style={{ top: laneTop, left: `clamp(8px, ${widthPercent}%, calc(100% - 8px))` }}
                                 title={buffTitle}
                             >
@@ -589,6 +616,7 @@ function renderEnemyTimelineTrack(
                     const rowKey = `enemy:${marker.unit.id}:${idx}`;
                     const lanePercent = enemyLaneTopPercent(marker.unit.id);
                     const laneTop = `${lanePercent}%`;
+                    const highlighted = highlightedUnitIds.has(marker.unit.id);
 
                     const onMarkerEnter = () => {
                         if (marker.sensed) return;
@@ -651,7 +679,7 @@ function renderEnemyTimelineTrack(
                             ))}
                             {iconLeft !== null && (
                                 <div
-                                    className={`absolute z-30 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-default items-center justify-center overflow-hidden rounded-sm border border-black ${iconBg}`}
+                                    className={`absolute flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-default items-center justify-center overflow-hidden rounded-sm border ${iconBg} ${highlighted ? ENEMY_ICON_HIGHLIGHT_CLASS : 'z-30 border-black'}`}
                                     style={{ top: laneTop, left: iconLeft }}
                                     title={marker.sensed ? 'Unseen enemy' : undefined}
                                     onPointerEnter={onMarkerEnter}
@@ -751,6 +779,7 @@ function renderEnemyRow(
     layout: BattleTimelineLayout,
     setHover: (next: TimelinePanelHover) => void,
     localPlayerId: string,
+    highlightedUnitIds: ReadonlySet<string>,
 ): React.ReactNode {
     const markers = collectEnemyMarkers(engine, windowSeconds, localPlayerId);
     const exposedMarkers = collectEnemyBuffMarkers(engine, resolveLocalTeamId(engine, localPlayerId));
@@ -770,7 +799,7 @@ function renderEnemyRow(
         </div>
     );
 
-    const track = renderEnemyTimelineTrack(windowSeconds, markers, exposedMarkers, setHover);
+    const track = renderEnemyTimelineTrack(windowSeconds, markers, exposedMarkers, setHover, highlightedUnitIds);
 
     if (layout === 'rail') {
         return (
@@ -1311,6 +1340,7 @@ function BattleTimelineBody({
     showWebRtcConnectionStatus = false,
     layout = 'strip',
     playaheadAbilityId = null,
+    highlightedUnitIds = NO_HIGHLIGHTED_UNITS,
 }: BattleTimelineProps) {
     const orderContext = useMemo(
         () => resolveTimelineOrderContext(engine, playerTileOrderContext),
@@ -1377,7 +1407,7 @@ function BattleTimelineBody({
 
     const stripBody = (
         <>
-            {renderEnemyRow(engine, windowSeconds, 'strip', setPanelHover, localPlayerId)}
+            {renderEnemyRow(engine, windowSeconds, 'strip', setPanelHover, localPlayerId, highlightedUnitIds)}
             {orderedPlayers.map(([playerId, player]) =>
                 renderPlayerRow(
                     engine,
@@ -1429,7 +1459,7 @@ function BattleTimelineBody({
                 </div>
                 <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-2 py-2 [scrollbar-gutter:stable]">
                     <div className="flex min-w-0 flex-col gap-3">
-                        {renderEnemyRow(engine, windowSeconds, 'rail', setPanelHover, localPlayerId)}
+                        {renderEnemyRow(engine, windowSeconds, 'rail', setPanelHover, localPlayerId, highlightedUnitIds)}
                         <hr
                             className="border-0 border-t border-gray-500/80"
                             aria-hidden

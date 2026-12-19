@@ -616,7 +616,10 @@ export function createPetAnchoredAreaPreview(options: PetAnchoredAreaPreviewOpti
         gr.fill({ color: options.color, alpha: 0.12 });
         gr.circle(center.x, center.y, options.areaRadius);
         gr.stroke({ color: options.color, width: 2, alpha: 0.7 });
-        if (enemy) drawCrosshair(gr, enemy.x, enemy.y, 12, { color: options.color, width: 2, alpha: 0.95 });
+        if (enemy) {
+            drawCrosshair(gr, enemy.x, enemy.y, 12, { color: options.color, width: 2, alpha: 0.95 });
+            gr.markUnitHighlighted?.(enemy.id);
+        }
     };
 }
 
@@ -1118,6 +1121,7 @@ export function createUnitTargetPreview(options: UnitTargetPreviewOptions): Rend
             const { dist } = clampToMaxRange(caster, unitUnderMouse, maxR);
             if (dist >= minR && dist <= maxR) {
                 drawCrosshair(gr, unitUnderMouse.x, unitUnderMouse.y);
+                gr.markUnitHighlighted?.(unitUnderMouse.id);
             }
         }
     };

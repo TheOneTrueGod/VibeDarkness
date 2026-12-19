@@ -26,6 +26,7 @@ import { ObjectiveTileRenderer } from './renderers/ObjectiveTileRenderer';
 import { ProjectileRenderer } from './renderers/ProjectileRenderer';
 import { EffectRenderer } from './renderers/EffectRenderer';
 import { LightSourceRenderer } from './renderers/LightSourceRenderer';
+import { createUnitIdSetStore, type UnitIdSetStore } from './unitIdSetStore';
 import { PreviewRenderer } from './renderers/PreviewRenderer';
 import { TerrainEffectRenderer } from './renderers/TerrainEffectRenderer';
 import { TileDarknessRenderer } from './renderers/TileDarknessRenderer';
@@ -60,7 +61,7 @@ import { presentPixiApplicationWithTiming } from './pixiPresentWithTiming';
 /** Above every renderer layer (the highest, map-network debug, is 200). */
 const Z_WORLD_OVERLAY = 1000;
 
-const NO_RAISED_UNITS: ReadonlySet<string> = new Set();
+const NO_UNITS: ReadonlySet<string> = new Set();
 
 export class GameRenderer {
 	app: Application;
@@ -90,6 +91,12 @@ export class GameRenderer {
 	private tetherRenderer!: TetherRenderer;
 	private unitGroundMarkRenderer!: UnitGroundMarkRenderer;
 	private selectedTileRenderer!: SelectedTileRenderer;
+
+	/**
+	 * Units the targeting preview highlights on the canvas, published for React UI (the battle timeline).
+	 * Updated after each preview draw; listeners only hear about real changes. View state only.
+	 */
+	readonly targetingHighlights: UnitIdSetStore = createUnitIdSetStore();
 
 	/** Tile the player clicked to inspect (terrain details); highlighted above terrain, below units. */
 	private selectedTile: { col: number; row: number } | null = null;
@@ -484,7 +491,10 @@ export class GameRenderer {
 					this.previewRenderer.render(engine, this.localTeamId, targetingState ?? null);
 				}
 				this.unitRenderer.setRaisedUnitIds(
-					previewsVisible ? this.previewRenderer.getRaisedUnitIds() : NO_RAISED_UNITS,
+					previewsVisible ? this.previewRenderer.getRaisedUnitIds() : NO_UNITS,
+				);
+				this.targetingHighlights.set(
+					previewsVisible ? this.previewRenderer.getHighlightedUnitIds() : NO_UNITS,
 				);
 			});
 
@@ -526,6 +536,7 @@ export class GameRenderer {
 		this.effectRenderer.destroy();
 		this.lightSourceRenderer.destroy();
 		this.previewRenderer.destroy();
+		this.targetingHighlights.set(NO_UNITS);
 		this.senseIndicatorRenderer.destroy();
 		this.terrainSiphonRenderer.destroy();
 		this.tetherRenderer.destroy();

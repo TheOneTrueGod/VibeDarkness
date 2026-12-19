@@ -1,6 +1,7 @@
 /**
  * Targeting-preview graphics that can also place a world-space text label.
  * Labels are children of the same Graphics, so they follow the camera and clear with the layer.
+ * It also remembers which units were drawn highlighted since the last `clear()`.
  */
 import { Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
 import type { IAbilityPreviewGraphics, PreviewLabelOptions } from '../../../abilities/Ability';
@@ -14,10 +15,22 @@ const PREVIEW_ICON_SCALE = 1.2;
 const PREVIEW_ICON_GAP_PX = 2;
 
 export class LabelledPreviewGraphics implements IAbilityPreviewGraphics {
+    private readonly highlightedUnitIds = new Set<string>();
+
     constructor(private readonly graphics: Graphics) {}
+
+    /** Units highlighted on this layer since the last `clear()`. Live set: copy it to keep it. */
+    getHighlightedUnitIds(): ReadonlySet<string> {
+        return this.highlightedUnitIds;
+    }
+
+    markUnitHighlighted(unitId: string): void {
+        this.highlightedUnitIds.add(unitId);
+    }
 
     clear(): void {
         this.graphics.clear();
+        this.highlightedUnitIds.clear();
         // `children: true` frees each label's Text and icon Sprite; the shared icon texture is kept.
         for (const child of this.graphics.removeChildren()) child.destroy({ children: true });
     }
