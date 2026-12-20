@@ -18,6 +18,8 @@ Scripts:
 - **`npm run test:sim`** — headless AbilityTest / sim project
 - **`npm run test:all`** — both projects (full suite; CI / when the user asks)
 
+**Test functionality, not content.** Don't write tests that pin authored content: story text, the number of narrator pages or phrases, a mission's `preMissionStory` shape. Content changes as it is written, so those tests break on every edit without catching bugs. When wiring story content into a mission, rely on the type-check and existing tests; add tests only for mechanics (helpers, engine behaviour, objectives, spawns).
+
 Vitest discovery lives in `vitest.workspace.ts` (unit + sim). Root `vite.config.ts` keeps shared `globals` / `environment` / `setupFiles` only.
 
 ## Committing
