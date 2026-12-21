@@ -5,10 +5,19 @@
 import type { PlanDiagramDef } from './types';
 import { MULTIPLAYER_DIAGRAMS } from './multiplayerDiagrams';
 import { ACTIVE_FRAME_LOCK_DIAGRAMS } from './activeFrameLockDiagrams';
+import { WIZARDS_TOWER_DIAGRAMS } from './wizardsTowerDiagrams';
+import { WIZARDS_TOWER_RUNE_DIAGRAMS } from './wizardsTowerRuneDiagrams';
+import { WIZARDS_TOWER_ENEMY_DIAGRAMS } from './wizardsTowerEnemyDiagrams';
 
 export type { PlanDiagramDef } from './types';
 
-const ALL_DIAGRAMS: PlanDiagramDef[] = [...MULTIPLAYER_DIAGRAMS, ...ACTIVE_FRAME_LOCK_DIAGRAMS];
+const ALL_DIAGRAMS: PlanDiagramDef[] = [
+    ...MULTIPLAYER_DIAGRAMS,
+    ...ACTIVE_FRAME_LOCK_DIAGRAMS,
+    ...WIZARDS_TOWER_DIAGRAMS,
+    ...WIZARDS_TOWER_RUNE_DIAGRAMS,
+    ...WIZARDS_TOWER_ENEMY_DIAGRAMS,
+];
 
 const BY_ID: ReadonlyMap<string, PlanDiagramDef> = new Map(ALL_DIAGRAMS.map((d) => [d.id, d]));
 
