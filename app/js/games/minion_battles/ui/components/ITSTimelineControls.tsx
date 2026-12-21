@@ -11,6 +11,7 @@ import type { ItsPlayaheadTicks } from './GameTickPill';
 import type { TurnIndicatorPauseLabel } from './TurnIndicator';
 import ITSTimelineFrameStepper from './ITSTimelineFrameStepper';
 import { useAutoEndTurn } from './useAutoEndTurn';
+import { MOVE_PAUSE_PLAQUE_LABEL } from './battleUiSlots/MovePauseCardsOverlay';
 import {
     AnchoredPortalTooltip,
 } from './AnchoredPortalTooltip';
@@ -335,7 +336,7 @@ export default function ITSTimelineControls({
     // Other named pauses (e.g. Combo) read their label there too.
     const atFinalMove = sessionRef.current?.interactiveTargeting.isAtFinalMovePause(sessionRef.current.getEngine()) === true;
     const statusLabel: TurnIndicatorPauseLabel | null = atFinalMove
-        ? { text: 'Choose Move', title: 'Right-click to queue a move, then press Move (Space)' }
+        ? MOVE_PAUSE_PLAQUE_LABEL
         : pauseLabel;
 
     const undoDisabledRef = useRef(undoDisabled);

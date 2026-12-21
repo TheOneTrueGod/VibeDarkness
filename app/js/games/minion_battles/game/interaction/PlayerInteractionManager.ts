@@ -275,18 +275,14 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
     /**
      * Left click with nothing else to do: select the clicked terrain tile for inspection (terrain
      * details panel) and highlight it. Gated by {@link canSelectTile}: no selected ability, no aim
-     * pause, no Combo / missing-pick decision. Returns true when a tile was selected.
+     * pause, no missing-pick decision. Returns true when a tile was selected.
      */
     selectTileAtScreen(screenX: number, screenY: number): boolean {
         const ctx = this.ctx;
         if (!ctx) return false;
         const { engine, camera } = ctx;
         if (!engine.terrainManager) return false;
-        const its = ctx.session.interactiveTargeting;
-        const active = engine.state.orderMgr.getActiveOrderWaiterForPlayer(ctx.playerId);
-        const decisionUnitId = active?.unitId ?? its.unitId ?? null;
         const allowed = canSelectTile(this.uiState, engine, {
-            atConditionalCancelDecision: isAtConditionalCancelDecision(engine, decisionUnitId, its),
             atMissingPickDecision: this.isAtMissingPickPause(),
         });
         if (!allowed) return false;

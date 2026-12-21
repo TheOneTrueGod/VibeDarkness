@@ -18,7 +18,8 @@ import {
 import { getRewindTargetUnit } from '../../../game/interaction/itsHandView';
 import { useAutoEndTurn } from '../../components/useAutoEndTurn';
 import { isComboWindowCast } from '../../components/comboMeterCount';
-import { lockReleasePauseLabel } from '../../../game/activeFrameLock/lockPresentation';
+import { isLockMoveOnlyRelease } from '../../../game/activeFrameLock/lockPresentation';
+import { MOVE_PAUSE_PLAQUE_LABEL } from '../../components/battleUiSlots/MovePauseCardsOverlay';
 import { comboChainAfter } from '../../../abilities/comboCancel/comboFollowUpStatus';
 import { getCurrentCastAbilityId } from '../../components/battleUiSlots/abilityHandCardFlags';
 import CornerSlotPlayerStats from '../../components/battleUiSlots/CornerSlotPlayerStats';
@@ -157,6 +158,10 @@ export function useBattleAbilityBarSlots({
     // ITS final-move pause ("Pause for final move" option): Pass reads Move and lets the preview play on,
     // keeping any move right-clicked there. Same check as PlayerInteractionManager.handleWait.
     const atFinalMove = canUseOrderUi && its?.isAtFinalMovePause(engine) === true;
+    // Active Frame Time Lock release that offers no Combo: only a move or Wait. It reads as the move pause
+    // plane (plaque, Pass label, hand prompt); its Pass keeps the ordinary decision handler.
+    const atLockMovePause = canUseOrderUi && isConditionalCancelPause && isLockMoveOnlyRelease(pausedAbility);
+    const atMovePausePlane = atFinalMove || atLockMovePause;
     const passEnabled = isMyTurn || atMissingPickDecision || atEndedEarlyDone || atFollowUpPreview || atFinalMove;
     const onWait = nonconfirmedOrder && !autoEndTurn && !atEndedEarlyDone && !atFinalMove
         ? () => sessionRef.current?.getInteractionManager()?.handleEndTurn()
@@ -170,8 +175,8 @@ export function useBattleAbilityBarSlots({
     const passAction: TurnIndicatorPassAction = {
         onPass: onWait,
         disabled: !passEnabled,
-        ...(atFinalMove ? { label: 'Move' } : {}),
-        title: atFinalMove
+        ...(atMovePausePlane ? { label: 'Move' } : {}),
+        title: atMovePausePlane
             ? 'Move: right-click to queue a move, then continue (Space)'
             : isReactionPause
             ? 'Pass: let it land (free) (Space)'
@@ -196,7 +201,7 @@ export function useBattleAbilityBarSlots({
     // follow-up is dropped rather than confirmed.
     const endComboEnabled = isEndComboEnabled({
         canUseOrderUi,
-        atConditionalCancelDecision: isConditionalCancelPause,
+        atConditionalCancelDecision: isConditionalCancelPause && !atLockMovePause,
         atFollowUpPreview,
     });
     const endComboAction: TurnIndicatorEndComboAction = {
@@ -221,17 +226,16 @@ export function useBattleAbilityBarSlots({
             title: 'Accept your fate: go on to the defeat screen (Undo to rewind instead)',
         },
     };
-    // Combo pause plane: the plaque names the decision the game is waiting on.
-    // Active Frame Time Lock release pause: names the lock, whether or not a combo follows.
-    const lockReleaseLabel = lockReleasePauseLabel(pausedAbility);
+    // Combo pause plane: the plaque names the decision the game is waiting on (a lock release offering a Combo
+    // reads the same); the move pause plane reads Choose Move.
     const atComboPause = canUseOrderUi && isConditionalCancelPause && isComboWindowCast(pausedAbility);
     const sideControls: TurnIndicatorSideControls = {
         passAction,
         roundInfo: { roundNumber, progress: roundProgress, isPaused },
         endComboAction,
         noticeActions,
-        pauseLabel: canUseOrderUi && isConditionalCancelPause && lockReleaseLabel
-            ? lockReleaseLabel
+        pauseLabel: atLockMovePause
+            ? MOVE_PAUSE_PLAQUE_LABEL
             : atComboPause
               ? { text: 'Combo', title: 'Combo: pick a Combo ability to chain, or End Combo to finish (Space)' }
               : null,
@@ -280,7 +284,7 @@ export function useBattleAbilityBarSlots({
                 currentCastAbilityId={currentCastAbilityId}
                 isReactionPause={isReactionPause}
                 comboPauseChainIds={atComboPause && pausedAbility ? comboChainAfter(pausedAbility) : null}
-                atFinalMovePause={atFinalMove}
+                atFinalMovePause={atMovePausePlane}
                 turnPromptLayers={turnPromptLayers}
             />
         ),

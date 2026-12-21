@@ -29,10 +29,6 @@ describe('canSelectTile', () => {
         expect(canSelectTile({ selectedAbility: null }, engine)).toBe(false);
     });
 
-    it('does not select at a conditional-cancel (Combo) decision', () => {
-        expect(canSelectTile(null, notPaused, { atConditionalCancelDecision: true })).toBe(false);
-    });
-
     it('does not select at a missing-pick decision', () => {
         expect(canSelectTile(null, notPaused, { atMissingPickDecision: true })).toBe(false);
     });

@@ -12,6 +12,11 @@ import { Footprints } from 'lucide-react';
 export const MOVE_PAUSE_PROMPT_TEXT = 'Pick a movement target and end your turn';
 /** How to do it. */
 export const MOVE_PAUSE_PROMPT_HINT = 'Right-click the map, then press Move (Space)';
+/** Turn plaque at a move pause plane (the ITS final-move pause, an Active Frame Time Lock move-only release). */
+export const MOVE_PAUSE_PLAQUE_LABEL = {
+    text: 'Choose Move',
+    title: 'Right-click to queue a move, then press Move (Space)',
+} as const;
 
 const FADE_IN_MS = 260;
 const FADE_OUT_MS = 70;

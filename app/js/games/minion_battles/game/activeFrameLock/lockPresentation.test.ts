@@ -4,12 +4,11 @@ import {
     LOCK_FROZEN_ROW_OPACITY,
     LOCK_FROZEN_TINT,
     LOCK_MEMBER_TINT,
-    LOCK_RELEASE_PROMPT,
     isFrozenByLock,
     isLockOpen,
+    isLockMoveOnlyRelease,
     isLockReleaseDecision,
     isNoFollowUpFilter,
-    lockReleasePauseLabel,
     lockRowOpacity,
     lockTintFor,
     stepVignetteLevel,
@@ -53,21 +52,21 @@ describe('lockPresentation', () => {
         expect(isLockReleaseDecision(undefined)).toBe(false);
     });
 
-    it('labels a release decision, and notes when no combo is offered', () => {
-        const withCombo = lockReleasePauseLabel({
-            conditionalCancelPaused: true,
-            decisionPointConsumed: true,
-            conditionalCancelTagFilter: ['Combo'],
-        });
-        expect(withCombo?.title).toBe(LOCK_RELEASE_PROMPT);
-        const moveOnly = lockReleasePauseLabel({
+    it('recognises a move-only release (no follow-up offered)', () => {
+        expect(isLockMoveOnlyRelease({
             conditionalCancelPaused: true,
             decisionPointConsumed: true,
             conditionalCancelTagFilter: [ACTIVE_FRAME_LOCK_NO_FOLLOW_UP_TAG],
-        });
-        expect(moveOnly?.title).toContain(LOCK_RELEASE_PROMPT);
-        expect(moveOnly?.title).toContain('move or Wait');
-        expect(lockReleasePauseLabel({ conditionalCancelPaused: true })).toBeNull();
+        })).toBe(true);
+        expect(isLockMoveOnlyRelease({
+            conditionalCancelPaused: true,
+            decisionPointConsumed: true,
+            conditionalCancelTagFilter: ['Combo'],
+        })).toBe(false);
+        expect(isLockMoveOnlyRelease({
+            conditionalCancelPaused: true,
+            conditionalCancelTagFilter: [ACTIVE_FRAME_LOCK_NO_FOLLOW_UP_TAG],
+        })).toBe(false);
         expect(isNoFollowUpFilter([ACTIVE_FRAME_LOCK_NO_FOLLOW_UP_TAG])).toBe(true);
         expect(isNoFollowUpFilter(['Combo'])).toBe(false);
         expect(isNoFollowUpFilter(undefined)).toBe(false);

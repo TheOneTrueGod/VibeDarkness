@@ -19,9 +19,6 @@ export const LOCK_VIGNETTE_FADE_SECONDS = 0.25;
 export const LOCK_FROZEN_ROW_OPACITY = 0.45;
 /** Small label shown on the timeline while a lock is open. */
 export const LOCK_TIMELINE_LABEL = 'Time lock';
-/** Title of the release decision (the plaque reads this in place of "Your Turn"). */
-export const LOCK_RELEASE_LABEL = 'Lock released';
-export const LOCK_RELEASE_PROMPT = 'Lock released: pick a combo or a move';
 
 /** The slice of the engine the helpers read. */
 export interface LockPresentationEngine {
@@ -70,17 +67,13 @@ export function isNoFollowUpFilter(filter: readonly string[] | undefined): boole
     return filter?.length === 1 && filter[0] === ACTIVE_FRAME_LOCK_NO_FOLLOW_UP_TAG;
 }
 
-/** Plaque label for a release decision, or null when the cast is not at one. */
-export function lockReleasePauseLabel(
-    active: LockReleaseCastFields | null | undefined,
-): { text: string; title: string } | null {
-    if (!isLockReleaseDecision(active)) return null;
-    return {
-        text: LOCK_RELEASE_LABEL,
-        title: isNoFollowUpFilter(active?.conditionalCancelTagFilter)
-            ? `${LOCK_RELEASE_PROMPT} (no combo is available: move or Wait)`
-            : LOCK_RELEASE_PROMPT,
-    };
+/**
+ * A release decision that offers no follow-up: only a move or Wait. The UI presents it as the ordinary move
+ * pause plane (plaque, Pass label and hand prompt); a release that offers a Combo reads as the ordinary Combo
+ * pause. The release has no presentation of its own.
+ */
+export function isLockMoveOnlyRelease(active: LockReleaseCastFields | null | undefined): boolean {
+    return isLockReleaseDecision(active) && isNoFollowUpFilter(active?.conditionalCancelTagFilter);
 }
 
 /** Vignette alpha after `dt` seconds of fading toward open (1) or closed (0). Result 0..1 (a fraction of the peak). */

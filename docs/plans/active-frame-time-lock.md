@@ -288,7 +288,7 @@ Model: sonnet
 Files: `game/activeFrameLock/lockPresentation.ts` (new), `game/activeFrameLock/lockPresentation.test.ts` (new), `game/GameRenderer/renderers/UnitRenderer.ts`, `game/GameRenderer/renderers/ProjectileRenderer.ts`, `game/GameRenderer/renderers/HudEffectLayer.ts`, `ui/components/BattleTimeline.tsx`, plus the component that titles the Combo decision pause (find it from `conditionalCancelPaused` in `ui/`; no other step touches battle UI)
 
 - [x] `lockPresentation.ts`: pure helpers: `isFrozenByLock(engine, actorId)` (lock open and not a member), `isLockReleaseDecision(active)` (`conditionalCancelPaused && decisionPointConsumed`), and the tint constants.
-  - Done: `isLockOpen`, `isFrozenByLock`, `lockTintFor`, `lockRowOpacity`, `isLockReleaseDecision`, `isNoFollowUpFilter`, `lockReleasePauseLabel`, `stepVignetteLevel`; reads only `engine.activeFrameLockHooks`, so nothing is tinted with the rule off.
+  - Done: `isLockOpen`, `isFrozenByLock`, `lockTintFor`, `lockRowOpacity`, `isLockReleaseDecision`, `isNoFollowUpFilter`, `isLockMoveOnlyRelease`, `stepVignetteLevel`; reads only `engine.activeFrameLockHooks`, so nothing is tinted with the rule off.
 - [x] Units and projectiles frozen by a lock get a cool grey tint; members keep full colour.
   - Done: `UnitRenderer` sets `visual.tint = lockTintFor(...)`; `ProjectileRenderer.render` takes an optional 4th `isFrozenByLock` callback (wired by Step 13 in `GameRenderer.ts`).
 - [x] A light vignette while a lock is open, from `active_frame_lock_started` / `ended` (see the `hud-effects` skill).
@@ -297,6 +297,7 @@ Files: `game/activeFrameLock/lockPresentation.ts` (new), `game/activeFrameLock/l
   - Done: frozen rows at 0.45 opacity in rail and strip; "Time lock" badge in the rail header and as the first strip row.
 - [x] The Combo decision prompt reads "Lock released: pick a combo or a move" for a release decision (and lists no ability when the filter is `ACTIVE_FRAME_LOCK_NO_FOLLOW_UP_TAG`).
   - Done in `ui/pages/battlePhase/BattleAbilityBar.tsx`: plaque "Lock released", tooltip "Lock released: pick a combo or a move" (+ "no combo is available: move or Wait" for the move-only filter). Gap: a caster whose cast already ended shows the normal "Your Turn".
+  - Changed 2026-12-21: the release has no label of its own. A release offering a Combo reads as the ordinary Combo pause; a move-only release (`isLockMoveOnlyRelease`) reads as the move pause plane (Choose Move plaque, Move Pass, hand prompt). Terrain tiles stay clickable at a release, as at every Combo decision (`canSelectTile`).
 - [x] Test the pure helpers.
   - Done: written, not run.
 - Verify: `game/activeFrameLock/lockPresentation.test.ts`
