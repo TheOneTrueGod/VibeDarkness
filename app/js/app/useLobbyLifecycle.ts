@@ -203,7 +203,6 @@ export function useLobbyLifecycle({
         navigate(target, { replace: true });
         setScreen('lobby');
         refetchUser();
-        showToast('Left the lobby', 'info');
 
         try {
             await lobbyClient.leaveLobby(lobbyId, playerId);
@@ -242,7 +241,6 @@ export function useLobbyLifecycle({
         });
         setScreen('lobby');
         refetchUser();
-        showToast('Left the lobby', 'info');
 
         lobbyClient.leaveLobby(lobbyId, playerId).catch((error) => {
             console.error('Error leaving lobby:', error);
