@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import '../../../abilities/AbilityRegistry';
 import { DiggingClawsAbility } from './0534Ability';
 import { buildTinyBattleEngine, placePlayerAndDummy, TINY_BATTLE_PLAYER_ID } from '../../../testing/harness/buildTinyBattleEngine';
@@ -8,6 +8,7 @@ import { castToEnd, timingsFor } from '../earthCoreTestHelpers';
 import { Rock } from '../../../resources/Rock';
 import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRunner';
 import type { TerrainAccessId } from '../../../terrain/TerrainType';
+import type { IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { DIGGING_CLAWS_ROCK_GAIN_PER_TILE, DIGGING_CLAWS_THROW_USES_PER_TILE } from '../earthCoreConstants';
 
 const P = TINY_BATTLE_PLAYER_ID;
@@ -102,5 +103,37 @@ describe('Digging Claws on the Dash behaviour', () => {
             const cracked = floor !== null && (floor.terrainType === TerrainType.Gravel || (intact !== undefined && intact < floor.destructible!.maxHealth));
             expect(cracked).toBe(true);
         }
+    });
+});
+
+/** End x of the Digging Claws targeting line, aimed at col 7 from col 2 with `wall` on cols 4-5. */
+function previewEndX(wall: TerrainType, terrainAccess: TerrainAccessId[] = []): number {
+    const engine = buildTinyBattleEngine({ gridW: 14, gridH: 10, localPlayerId: P, grass: true });
+    for (const col of [4, 5]) engine.terrainManager!.grid.set(col, ROW, wall);
+    const { player } = placePlayerAndDummy(engine, {
+        playerId: P,
+        playerWorld: centre(2),
+        dummyWorld: { x: 12 * CELL + 20, y: 1 * CELL + 20 },
+        abilities: ['0534'],
+        terrainAccess,
+    });
+    const lineTo = vi.fn();
+    const gr = { clear: vi.fn(), moveTo: vi.fn(), lineTo, circle: vi.fn(), stroke: vi.fn() } as unknown as IAbilityPreviewGraphics;
+    DiggingClawsAbility.renderTargetingPreviewSelectedTargets!(gr, player, [], centre(7), engine.units, engine);
+    expect(lineTo).toHaveBeenCalledTimes(1);
+    return lineTo.mock.calls[0]![0] as number;
+}
+
+describe('Digging Claws targeting preview', () => {
+    it('runs through rock it can bore, to its full reach', () => {
+        expect(previewEndX(TerrainType.Rock) - centre(2).x).toBeGreaterThan(110);
+    });
+
+    it('stops at Brick it cannot bore, like the dash does', () => {
+        expect(previewEndX(TerrainType.Brick)).toBeLessThanOrEqual(4 * CELL);
+    });
+
+    it('runs through Brick for a caster with brick access', () => {
+        expect(previewEndX(TerrainType.Brick, ['brick']) - centre(2).x).toBeGreaterThan(110);
     });
 });

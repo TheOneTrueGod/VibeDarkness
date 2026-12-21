@@ -506,6 +506,21 @@ export function drawTerrainAwareMovementLine(
         options.collisionStep ?? 4,
         options.travelFullDistance ?? false,
     );
+    return drawMovementLine(gr, originX, originY, { dx, dy, distance }, options);
+}
+
+/**
+ * Draw a dash line for a displacement already resolved by the caller (e.g. a `DashBehaviour` with its own
+ * collision rules). Same look as {@link drawTerrainAwareMovementLine}. Returns endpoint and distance moved.
+ */
+export function drawMovementLine(
+    gr: IAbilityPreviewGraphics,
+    originX: number,
+    originY: number,
+    displacement: ForcedDisplacement,
+    options: { style?: Partial<TerrainAwareMovementLineStyle>; endpointRadius?: number } = {},
+): ForcedDisplacement & { endX: number; endY: number } {
+    const { dx, dy, distance } = displacement;
     if (distance <= 0) {
         return { dx: 0, dy: 0, distance: 0, endX: originX, endY: originY };
     }

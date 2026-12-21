@@ -18,7 +18,6 @@ import type { AbilityStatic, AbilityStateEntry } from '../../../abilities/Abilit
 import { AbilityState, AbilityEventType } from '../../../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { FIXED_DT } from '../../../game/gameConstants';
-import { createPixelTargetPreview } from '../../../abilities/previewHelpers';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { strikeTerrainForCast } from '../../../abilities/CastBehaviours/TerrainStrikeBehaviour';
 import { ROCK_THROW_ABILITY_IDS } from '../../rockThrowFamily';
@@ -105,6 +104,9 @@ function makeDiggingDash(maxDistance: number) {
 		});
 }
 
+/** One dash instance, so the targeting preview stops where the cast would (rock it can bore, Brick it cannot). */
+const DIGGING_DASH = makeDiggingDash(MAX_DISTANCE);
+
 const DIGGING_WALL_CANCEL: AbilityTimingInterval['conditionalCancel'] = {
 	condition: ({ caster, engine }) => {
 		const terrain = engine.terrainManager;
@@ -137,7 +139,7 @@ export const DiggingClawsAbility: AbilityStatic = {
 			doNotRefund: true,
 			tags: ['iframe'] as const,
 			targetDef: { kind: 'select', label: DASH_LABEL, hitbox: nullHitbox, filter: 'any', allowMiss: true },
-			behaviour: makeDiggingDash(MAX_DISTANCE),
+			behaviour: DIGGING_DASH,
 			conditionalCancel: DIGGING_WALL_CANCEL,
 		},
 		{
@@ -271,7 +273,7 @@ export const DiggingClawsAbility: AbilityStatic = {
 		};
 	},
 
-	renderTargetingPreviewSelectedTargets: createPixelTargetPreview(MAX_DISTANCE),
+	renderTargetingPreviewSelectedTargets: DIGGING_DASH.createTargetPreview(),
 };
 
 export const DiggingClawsCard: CardDef = {

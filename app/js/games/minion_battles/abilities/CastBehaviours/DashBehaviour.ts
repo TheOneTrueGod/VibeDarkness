@@ -26,6 +26,8 @@
  *    the dash connects before the bodies meet (Digging Claws striking a charger before it lands).
  *  - withOnEndWithoutHit(cb): called once when the window ends and the hitbox hit nothing (a whiff),
  *    so an ability can follow up where the dash landed (Pounce's Spirit Flurry).
+ *  - createTargetPreview(): a targeting preview whose line stops where this dash would, using the same
+ *    terrain rules (walls stop it; bore-through tiles do not), so the aim never promises more than the dash.
  *  - withSlashTrail(colors): a slash trail (`game/effects/slashTrail.ts`) from the start to the planned end,
  *    growing over the window, like Spirit Storm's reposition (Bramble Patch's opening dash).
  */
@@ -34,9 +36,12 @@ import type { Unit } from '../../game/units/Unit';
 import { FIXED_DT } from '../../game/gameConstants';
 import type {
     CastBehaviour,
+    CastBehaviourBaseContext,
     CastBehaviourSetupContext,
     CastBehaviourTickContext,
 } from '../castBehaviourTypes';
+import type { AbilityEngineContext } from '../AbilityEngineContext';
+import { drawMovementLine, type RenderTargetingPreviewFn } from '../previewHelpers';
 import { getDirectionFromTo } from '../targetHelpers';
 import { computeForcedDisplacement } from '../../game/forceMove';
 import { getBodyColorForUnit, getCharacterSpriteKey } from '../../game/units/unit_defs/unitDef';
@@ -46,6 +51,9 @@ import { tryDamageOrBlock } from '../blockingHelpers';
 import { areEnemies } from '../../game/teams';
 import { worldToTile, type TileCoord } from '../tileAreaHelpers';
 import { createSlashTrail, type SlashTrailColors } from '../../game/effects/slashTrail';
+
+/** What the dash's terrain rules read: the caster and the engine. A cast and a targeting preview both have them. */
+export type DashTerrainContext = Pick<CastBehaviourBaseContext, 'caster' | 'engine'>;
 
 const AFTERIMAGE_DURATION = 6 / 60;
 const AFTERIMAGE_INITIAL_ALPHA = 0.75;
@@ -105,7 +113,7 @@ export class DashBehaviour implements CastBehaviour {
     /** When true the dash ignores terrain collision (see {@link withPassThroughTerrain}). */
     private _passThroughTerrain: boolean = false;
     /** Impassable tiles the dash may still enter (see {@link withBoreThroughTerrain}); null = none. */
-    private _canBoreThrough: ((ctx: CastBehaviourSetupContext, tile: TileCoord) => boolean) | null = null;
+    private _canBoreThrough: ((ctx: DashTerrainContext, tile: TileCoord) => boolean) | null = null;
     /** When true the dash covers `maxDistance` over the window instead of the clamped distance. */
     private _constantSpeed: boolean = false;
     /** When true a closer aim does not shorten the dash (see {@link withTravelFullDistance}). */
@@ -174,13 +182,13 @@ export class DashBehaviour implements CastBehaviour {
      * at setup, from the terrain as it is when the dash starts. Ignored when
      * {@link withPassThroughTerrain} is on.
      */
-    withBoreThroughTerrain(canBore: (ctx: CastBehaviourSetupContext, tile: TileCoord) => boolean): this {
+    withBoreThroughTerrain(canBore: (ctx: DashTerrainContext, tile: TileCoord) => boolean): this {
         this._canBoreThrough = canBore;
         return this;
     }
 
     /** Collision options for the dash path: none, plain terrain, or terrain plus bore-through tiles. */
-    private _collisionOptions(ctx: CastBehaviourSetupContext): Parameters<typeof computeForcedDisplacement>[5] {
+    private _collisionOptions(ctx: DashTerrainContext): Parameters<typeof computeForcedDisplacement>[5] {
         const tm = ctx.engine.terrainManager ?? null;
         if (this._passThroughTerrain || !tm) return { terrainManager: null, step: this._collisionStep };
         const canBore = this._canBoreThrough;
@@ -195,6 +203,35 @@ export class DashBehaviour implements CastBehaviour {
                 const tile = worldToTile(x, y);
                 return (tile.col === start.col && tile.row === start.row) || canBore(ctx, tile);
             },
+        };
+    }
+
+    /**
+     * Where this dash would go from the caster toward `target`: the same terrain collision, bore-through
+     * tiles, max distance and full-distance rule the cast uses.
+     */
+    resolveDisplacement(ctx: DashTerrainContext, targetX: number, targetY: number): ReturnType<typeof computeForcedDisplacement> {
+        const maxDistance = this._maxDistanceFn ? this._maxDistanceFn(ctx.caster) : this._maxDistance;
+        const collision = this._collisionOptions(ctx);
+        return computeForcedDisplacement(
+            ctx.caster.x, ctx.caster.y,
+            targetX, targetY,
+            maxDistance,
+            this._travelFullDistance ? { ...collision, travelFullDistance: true } : collision,
+        );
+    }
+
+    /**
+     * Targeting preview for this dash: a line from the caster that stops where the dash would stop
+     * (at walls it cannot pass or bore through, and at its max distance). Use it as the ability's
+     * `renderTargetingPreviewSelectedTargets` so the aim matches the cast.
+     */
+    createTargetPreview(): RenderTargetingPreviewFn {
+        return (gr, caster, _currentTargets, mouseWorld, _units, gameState) => {
+            gr.clear();
+            const engine = (gameState ?? {}) as AbilityEngineContext;
+            const displacement = this.resolveDisplacement({ caster, engine }, mouseWorld.x, mouseWorld.y);
+            drawMovementLine(gr, caster.x, caster.y, displacement);
         };
     }
 
@@ -295,14 +332,7 @@ export class DashBehaviour implements CastBehaviour {
         const maxDistance = this._maxDistanceFn ? this._maxDistanceFn(ctx.caster) : this._maxDistance;
         const { dirX, dirY } = getDirectionFromTo(ctx.caster.x, ctx.caster.y, targetX, targetY);
 
-        const { dx, dy, distance: totalDistance } = computeForcedDisplacement(
-            ctx.caster.x, ctx.caster.y,
-            targetX, targetY,
-            maxDistance,
-            this._travelFullDistance
-                ? { ...this._collisionOptions(ctx), travelFullDistance: true }
-                : this._collisionOptions(ctx),
-        );
+        const { dx, dy, distance: totalDistance } = this.resolveDisplacement(ctx, targetX, targetY);
         const endX = ctx.caster.x + dx;
         const endY = ctx.caster.y + dy;
         if (this._slashTrail && totalDistance > 0) {
