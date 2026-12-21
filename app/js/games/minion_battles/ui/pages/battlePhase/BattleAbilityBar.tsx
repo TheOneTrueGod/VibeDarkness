@@ -18,6 +18,7 @@ import {
 import { getRewindTargetUnit } from '../../../game/interaction/itsHandView';
 import { useAutoEndTurn } from '../../components/useAutoEndTurn';
 import { isComboWindowCast } from '../../components/comboMeterCount';
+import { lockReleasePauseLabel } from '../../../game/activeFrameLock/lockPresentation';
 import { comboChainAfter } from '../../../abilities/comboCancel/comboFollowUpStatus';
 import { getCurrentCastAbilityId } from '../../components/battleUiSlots/abilityHandCardFlags';
 import CornerSlotPlayerStats from '../../components/battleUiSlots/CornerSlotPlayerStats';
@@ -215,15 +216,19 @@ export function useBattleAbilityBarSlots({
         },
     };
     // Combo pause plane: the plaque names the decision the game is waiting on.
+    // Active Frame Time Lock release pause: names the lock, whether or not a combo follows.
+    const lockReleaseLabel = lockReleasePauseLabel(pausedAbility);
     const atComboPause = canUseOrderUi && isConditionalCancelPause && isComboWindowCast(pausedAbility);
     const sideControls: TurnIndicatorSideControls = {
         passAction,
         roundInfo: { roundNumber, progress: roundProgress, isPaused },
         endComboAction,
         noticeActions,
-        pauseLabel: atComboPause
-            ? { text: 'Combo', title: 'Combo: pick a Combo ability to chain, or End Combo to finish (Space)' }
-            : null,
+        pauseLabel: canUseOrderUi && isConditionalCancelPause && lockReleaseLabel
+            ? lockReleaseLabel
+            : atComboPause
+              ? { text: 'Combo', title: 'Combo: pick a Combo ability to chain, or End Combo to finish (Space)' }
+              : null,
     };
     const currentCastAbilityId = canUseOrderUi
         ? getCurrentCastAbilityId({

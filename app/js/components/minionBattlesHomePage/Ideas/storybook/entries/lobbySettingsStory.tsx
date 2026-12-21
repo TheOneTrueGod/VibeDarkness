@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { LobbySettingsContext } from '../../../../../contexts/LobbySettingsContext';
 import { DEFAULT_LOBBY_SETTING_VALUES, type LobbySettingValues } from '../../../../../lobbySettings/lobbySettings';
 import { LobbySettingsButton, LobbySettingsPanel } from '../../../../../games/minion_battles/ui/components/lobbySettings/LobbySettingsButton';
-import { LobbySettingsList } from '../../../../../games/minion_battles/ui/components/lobbySettings/LobbySettingsList';
+import { LobbySettingsList, LobbySettingsSection } from '../../../../../games/minion_battles/ui/components/lobbySettings/LobbySettingsList';
 import { controlBoolean, controlString, type StorybookEntry } from '../storybookTypes';
 
 export type StoryLobbyRole = 'none' | 'host' | 'guest';
@@ -46,7 +46,7 @@ export const LOBBY_SETTINGS_STORY: StorybookEntry = {
     id: 'lobby-settings',
     name: 'Lobby Settings',
     description:
-        'LobbySettingsList and LobbySettingsButton. E.g. ?role=guest shows the read-only list with its host-only hint, ?saving=1 disables the rows, ?popover=1 opens the popover, ?meshOrders=0 starts with Direct orders off.',
+        'LobbySettingsList and LobbySettingsButton. E.g. ?role=guest shows the read-only list with its host-only hint, ?saving=1 disables the rows, ?popover=1 opens the popover, ?meshOrders=0 starts with Direct orders off, ?activeFrameTimeLock=1 starts with Active Frame Time Lock on, ?inBattle=1 shows the list as in the battle Options card (next-battle hint).',
     controls: [
         {
             kind: 'select',
@@ -62,24 +62,28 @@ export const LOBBY_SETTINGS_STORY: StorybookEntry = {
         { kind: 'toggle', id: 'saving', label: 'Saving', defaultValue: false },
         { kind: 'toggle', id: 'popover', label: 'Popover open', defaultValue: false },
         { kind: 'toggle', id: 'meshOrders', label: 'Direct orders on (initial value)', defaultValue: true },
+        { kind: 'toggle', id: 'activeFrameTimeLock', label: 'Active Frame Time Lock on (initial value)', defaultValue: false },
+        { kind: 'toggle', id: 'inBattle', label: 'Shown in a battle (Options card)', defaultValue: false },
     ],
     render: (values) => {
         const role = controlString(values, 'role') as StoryLobbyRole;
         const popover = controlBoolean(values, 'popover');
         const meshOrders = controlBoolean(values, 'meshOrders');
+        const activeFrameTimeLock = controlBoolean(values, 'activeFrameTimeLock');
+        const inBattle = controlBoolean(values, 'inBattle');
         return (
             <LobbySettingsStoryProvider
                 // Remount so a changed control resets the local value.
-                key={`${role}-${meshOrders}`}
+                key={`${role}-${meshOrders}-${activeFrameTimeLock}`}
                 role={role}
                 saving={controlBoolean(values, 'saving')}
-                initial={{ ...DEFAULT_LOBBY_SETTING_VALUES, meshOrders }}
+                initial={{ ...DEFAULT_LOBBY_SETTING_VALUES, meshOrders, activeFrameTimeLock }}
             >
                 <div className="flex min-h-[420px] w-full max-w-3xl flex-col gap-6 rounded-lg border border-border-custom bg-dark-900/60 p-4">
                     <div>
                         <div className="mb-2 text-xs uppercase tracking-wide text-muted">List</div>
                         <div className="w-72 rounded border border-border-custom bg-dark-800 p-3">
-                            <LobbySettingsList />
+                            {inBattle ? <LobbySettingsSection /> : <LobbySettingsList />}
                         </div>
                     </div>
                     <div>

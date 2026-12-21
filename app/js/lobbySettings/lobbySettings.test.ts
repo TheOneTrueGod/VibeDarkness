@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     DEFAULT_LOBBY_SETTING_VALUES,
+    LOBBY_SETTING_DEFS,
     newestLobbySettings,
     parseLobbySettingsSnapshot,
     type LobbySettingsSnapshot,
@@ -9,7 +10,7 @@ import {
 const snap = (lobbyId: string, revision: number, meshOrders: boolean): LobbySettingsSnapshot => ({
     lobbyId,
     revision,
-    values: { meshOrders },
+    values: { meshOrders, activeFrameTimeLock: false },
 });
 
 describe('parseLobbySettingsSnapshot', () => {
@@ -23,6 +24,14 @@ describe('parseLobbySettingsSnapshot', () => {
             DEFAULT_LOBBY_SETTING_VALUES,
         );
     });
+    it('Active Frame Time Lock defaults to off, is parsed when present, and is sticky', () => {
+        expect(DEFAULT_LOBBY_SETTING_VALUES.activeFrameTimeLock).toBe(false);
+        expect(
+            parseLobbySettingsSnapshot({ lobbyId: 'a', revision: 1, values: { activeFrameTimeLock: true } })?.values
+                .activeFrameTimeLock,
+        ).toBe(true);
+        expect(LOBBY_SETTING_DEFS.find((d) => d.key === 'activeFrameTimeLock')?.sticky).toBe(true);
+    });
     it('defaults a mistyped value', () => {
         expect(
             parseLobbySettingsSnapshot({ lobbyId: 'a', revision: 1, values: { meshOrders: 'no' } })?.values.meshOrders,
@@ -30,7 +39,7 @@ describe('parseLobbySettingsSnapshot', () => {
     });
     it('drops unknown keys', () => {
         const parsed = parseLobbySettingsSnapshot({ lobbyId: 'a', revision: 1, values: { meshOrders: false, other: 1 } });
-        expect(parsed?.values).toEqual({ meshOrders: false });
+        expect(parsed?.values).toEqual({ meshOrders: false, activeFrameTimeLock: false });
     });
     it('returns null for malformed input', () => {
         expect(parseLobbySettingsSnapshot(null)).toBeNull();

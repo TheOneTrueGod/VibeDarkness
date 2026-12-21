@@ -23,6 +23,16 @@ import {
     type ResilientTextData,
     type EnrageRingsData,
 } from '../../effect_defs/hudEffects';
+import {
+    LOCK_VIGNETTE_COLOR,
+    LOCK_VIGNETTE_MAX_ALPHA,
+    isLockOpen,
+    stepVignetteLevel,
+} from '../../activeFrameLock/lockPresentation';
+
+/** Vignette bands (edge to centre) and the share of the short screen side they cover. */
+const LOCK_VIGNETTE_BANDS = 8;
+const LOCK_VIGNETTE_DEPTH_FRAC = 0.22;
 
 // Banner icon layout constants (shared between create and flight-spawn logic).
 const ICON_CIRCLE_R = 28;           // radius of the main icon circle
@@ -102,6 +112,13 @@ export class HudEffectLayer {
     private readonly onBossExposedCcSuppressedBound: (data: BossExposedCcSuppressedEvent) => void;
     private readonly onUnitEnragedBound: (data: UnitEnragedEvent) => void;
     private readonly onActionTitleBound: (data: ActionTitleEvent) => void;
+    private readonly onLockStartedBound: () => void;
+    private readonly onLockEndedBound: () => void;
+    /** Active Frame Time Lock vignette: open flag (from the lock events), eased 0..1 level, and its lazily built visual. */
+    private lockOpenFlag = false;
+    private lockVignetteLevel = 0;
+    private lockVignette: Graphics | null = null;
+    private lockVignetteSize = { w: 0, h: 0 };
 
     constructor(
         private readonly hudContainer: Container,
@@ -112,6 +129,8 @@ export class HudEffectLayer {
         this.onBossExposedCcSuppressedBound = this.onBossExposedCcSuppressed.bind(this);
         this.onUnitEnragedBound = this.onUnitEnraged.bind(this);
         this.onActionTitleBound = this.onActionTitle.bind(this);
+        this.onLockStartedBound = () => { this.lockOpenFlag = true; };
+        this.onLockEndedBound = () => { this.lockOpenFlag = false; };
     }
 
     addEffect(effect: HudEffect): void {
@@ -138,14 +157,22 @@ export class HudEffectLayer {
                 this.engineSource.eventBus.off('boss_exposed_cc_suppressed', this.onBossExposedCcSuppressedBound);
                 this.engineSource.eventBus.off('unit_enraged', this.onUnitEnragedBound);
                 this.engineSource.eventBus.off('action_title', this.onActionTitleBound);
+                this.engineSource.eventBus.off('active_frame_lock_started', this.onLockStartedBound);
+                this.engineSource.eventBus.off('active_frame_lock_ended', this.onLockEndedBound);
             }
             this.engineSource = engine;
+            // A restored or swapped engine may already have a lock open.
+            this.lockOpenFlag = isLockOpen(engine);
+            engine.eventBus.on('active_frame_lock_started', this.onLockStartedBound);
+            engine.eventBus.on('active_frame_lock_ended', this.onLockEndedBound);
             engine.eventBus.on('round_start', this.onRoundStartBound);
             engine.eventBus.on('recovery_charge_granted', this.onRecoveryChargeGrantedBound);
             engine.eventBus.on('boss_exposed_cc_suppressed', this.onBossExposedCcSuppressedBound);
             engine.eventBus.on('unit_enraged', this.onUnitEnragedBound);
             engine.eventBus.on('action_title', this.onActionTitleBound);
         }
+
+        this.renderLockVignette(vw, vh, realDt);
 
         // Advance all active effects; collect deferred effects to spawn.
         const toSpawn: HudEffect[] = [];
@@ -199,8 +226,39 @@ export class HudEffectLayer {
         this.effects = this.effects.filter((e) => e.active);
     }
 
+    /** Light vignette while an Active Frame Time Lock is open; eased by wall-clock time, so it runs through the pause. */
+    private renderLockVignette(vw: number, vh: number, realDt: number): void {
+        this.lockVignetteLevel = stepVignetteLevel(this.lockVignetteLevel, this.lockOpenFlag, realDt);
+        if (this.lockVignetteLevel <= 0) {
+            if (this.lockVignette) this.lockVignette.visible = false;
+            return;
+        }
+        if (!this.lockVignette) {
+            this.lockVignette = new Graphics();
+            this.lockVignette.label = 'activeFrameLockVignette';
+            this.hudContainer.addChildAt(this.lockVignette, 0);
+        }
+        const g = this.lockVignette;
+        if (this.lockVignetteSize.w !== vw || this.lockVignetteSize.h !== vh) {
+            this.lockVignetteSize = { w: vw, h: vh };
+            g.clear();
+            const depth = Math.min(vw, vh) * LOCK_VIGNETTE_DEPTH_FRAC;
+            const bandW = depth / LOCK_VIGNETTE_BANDS;
+            for (let i = 0; i < LOCK_VIGNETTE_BANDS; i++) {
+                const inset = i * bandW + bandW / 2;
+                const falloff = 1 - i / LOCK_VIGNETTE_BANDS;
+                g.rect(inset, inset, vw - 2 * inset, vh - 2 * inset);
+                g.stroke({ color: LOCK_VIGNETTE_COLOR, width: bandW + 0.5, alpha: falloff * falloff });
+            }
+        }
+        g.visible = true;
+        g.alpha = this.lockVignetteLevel * LOCK_VIGNETTE_MAX_ALPHA;
+    }
+
     destroy(): void {
         if (this.engineSource) {
+            this.engineSource.eventBus.off('active_frame_lock_started', this.onLockStartedBound);
+            this.engineSource.eventBus.off('active_frame_lock_ended', this.onLockEndedBound);
             this.engineSource.eventBus.off('round_start', this.onRoundStartBound);
             this.engineSource.eventBus.off('recovery_charge_granted', this.onRecoveryChargeGrantedBound);
             this.engineSource.eventBus.off('boss_exposed_cc_suppressed', this.onBossExposedCcSuppressedBound);
@@ -213,6 +271,10 @@ export class HudEffectLayer {
         }
         this.effectVisuals.clear();
         this.effects = [];
+        this.lockVignette?.destroy();
+        this.lockVignette = null;
+        this.lockOpenFlag = false;
+        this.lockVignetteLevel = 0;
     }
 
     private onRoundStart(data: RoundStartEvent): void {

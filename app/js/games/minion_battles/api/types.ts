@@ -99,6 +99,11 @@ export interface MinionBattlesGameStatePayload {
      */
     battleSeed?: number;
     /**
+     * Per-battle rule switches, written once by the server next to `battleSeed` (from lobby
+     * settings). The engine latches them at battle start; absent = all defaults.
+     */
+    battleRules?: { activeFrameLock?: boolean };
+    /**
      * Lobby ID the host has created for the next mission.
      * Written by the host via updateGameState after victory; clients poll for
      * this to know when to show the "Continue" button.

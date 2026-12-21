@@ -141,6 +141,10 @@ export interface SerializedGameState {
      * player characters present in the snapshot.
      */
     enemyScalingPlayerCount?: number;
+    /** Per-battle rule switches. Omitted when all defaults. */
+    battleRules?: import('./battleRules').BattleRules;
+    /** Active Frame Time Lock controller state. Omitted when the rule is off or nothing is open/locked. */
+    activeFrameLock?: import('../abilities/activeFrameLockTypes').SerializedActiveFrameLockState;
     gameTime: number;
     gameTick: number;
     roundNumber: number;
@@ -462,6 +466,11 @@ export type UnitSpawnConfig = EnemySpawnDef & { ownerId: string };
 
 /** An ability actively being executed by a unit (tracked for tick-based effects). */
 export interface ActiveAbility {
+    /**
+     * The cast's mid-cast decision (Combo / conditional cancel, final-move pause) was already offered;
+     * skip any later one. Used by the Active Frame Time Lock release pause. Serialized only when true.
+     */
+    decisionPointConsumed?: boolean;
     /** The ability being used. */
     abilityId: string;
     /**

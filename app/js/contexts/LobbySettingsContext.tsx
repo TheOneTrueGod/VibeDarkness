@@ -7,6 +7,7 @@ import {
     type LobbySettingValues,
     type LobbySettingsSnapshot,
 } from '../lobbySettings/lobbySettings';
+import { rememberLobbySettings } from '../lobbySettings/rememberedLobbySettings';
 import { useGameSync } from './GameSyncContext';
 import { useToast } from './ToastContext';
 import { useWebRtcMeshOptional } from './WebRtcMeshContext';
@@ -127,6 +128,7 @@ export function LobbySettingsProvider({
                 onError: (message) => showToast(message, 'error'),
             }).then((snapshot) => {
                 // The effect above broadcasts it once it is the known snapshot.
+                if (snapshot) rememberLobbySettings(patch);
                 if (snapshot) setOwnSnapshot((prev) => newestLobbySettings(lobbyId, prev, snapshot));
                 savingRef.current = false;
                 setSaving(false);

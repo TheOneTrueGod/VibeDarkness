@@ -629,8 +629,14 @@ export function tickUnitActiveAbilities(
             }
         }
 
-        // conditionalCancel: evaluated on interval exit (after cast behaviour exit hooks)
-        if (!active.conditionalCancelPaused) {
+        // conditionalCancel: evaluated on interval exit (after cast behaviour exit hooks). Skipped when the cast's
+        // decision point was already offered (`decisionPointConsumed`), or while the unit's order pauses are held
+        // (the holder, the Active Frame Time Lock, offers the decision itself on release). The cast keeps ticking.
+        if (
+            !active.conditionalCancelPaused
+            && active.decisionPointConsumed !== true
+            && !(engine.isUnitOrderPauseHeld?.(unit.id) ?? false)
+        ) {
             for (const interval of intervals) {
                 if (!exited.has(interval.id)) continue;
                 const cc = interval.conditionalCancel;

@@ -58,13 +58,14 @@ function settingsMessages(\App\Lobby $lobby): array
 }
 
 // Pure helpers.
-check(LobbySettings::normalize([]) === ['meshOrders' => true], 'normalize: empty input gives the defaults');
-check(LobbySettings::normalize(['meshOrders' => 'no', 'junk' => 1]) === ['meshOrders' => true], 'normalize: mistyped value falls back, unknown key dropped');
-check(LobbySettings::normalize(['meshOrders' => false]) === ['meshOrders' => false], 'normalize: a valid value is kept');
-check(LobbySettings::applyPatch(['meshOrders' => true], ['meshOrders' => false]) === ['meshOrders' => false], 'applyPatch: applies a valid patch');
+check(LobbySettings::normalize([]) === ['meshOrders' => true, 'activeFrameTimeLock' => false], 'normalize: empty input gives the defaults');
+check(LobbySettings::normalize(['meshOrders' => 'no', 'junk' => 1]) === ['meshOrders' => true, 'activeFrameTimeLock' => false], 'normalize: mistyped value falls back, unknown key dropped');
+check(LobbySettings::normalize(['meshOrders' => false]) === ['meshOrders' => false, 'activeFrameTimeLock' => false], 'normalize: a valid value is kept');
+check(LobbySettings::applyPatch(LobbySettings::DEFAULTS, ['meshOrders' => false]) === ['meshOrders' => false, 'activeFrameTimeLock' => false], 'applyPatch: applies a valid patch');
 check(LobbySettings::applyPatch(['meshOrders' => true], ['junk' => true]) === null, 'applyPatch: no known key is refused');
+check(LobbySettings::applyPatch(LobbySettings::DEFAULTS, ['activeFrameTimeLock' => true]) === ['meshOrders' => true, 'activeFrameTimeLock' => true], 'applyPatch: Active Frame Time Lock defaults to off and can be turned on');
 check(LobbySettings::applyPatch(['meshOrders' => true], ['meshOrders' => 0]) === null, 'applyPatch: a mistyped value is refused');
-check(LobbySettings::applyPatch(['meshOrders' => true], ['meshOrders' => false, 'junk' => 1]) === ['meshOrders' => false], 'applyPatch: unknown keys beside a valid one are ignored');
+check(LobbySettings::applyPatch(['meshOrders' => true], ['meshOrders' => false, 'junk' => 1]) === ['meshOrders' => false, 'activeFrameTimeLock' => false], 'applyPatch: unknown keys beside a valid one are ignored');
 
 $m = LobbyManager::getInstance();
 $host = 'settings_test_host_' . bin2hex(random_bytes(3));
@@ -79,7 +80,7 @@ try {
     $settingsFile = dirname(__DIR__, 2) . '/storage/lobbies/' . $lobbyId . '/lobby_settings.json';
 
     $snap = $m->getLobbySettings($lobbyId);
-    check($snap === ['lobbyId' => $lobbyId, 'revision' => 0, 'values' => ['meshOrders' => true]], 'defaults at revision 0 with no file');
+    check($snap === ['lobbyId' => $lobbyId, 'revision' => 0, 'values' => ['meshOrders' => true, 'activeFrameTimeLock' => false]], 'defaults at revision 0 with no file');
     check(!is_file($settingsFile), 'reading creates no file');
 
     $messagesBefore = count(settingsMessages($m->getLobby($lobbyId)));

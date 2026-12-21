@@ -1,4 +1,5 @@
 import { getCastElapsed } from '../../time/actorClock';
+import { lockTintFor } from '../../activeFrameLock/lockPresentation';
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import type { GameEngine } from '../../GameEngine';
 import { getUnitDetection, isDetectionVisible, isPerceptionActive } from '../../visibility/teamPerception';
@@ -378,6 +379,8 @@ export class UnitRenderer {
                 perceptionAlpha = enemyUnitAlpha(detection, light);
             }
             visual.alpha = fadeAlpha * perceptionAlpha * getUnitDisplayAlpha(unit.characterId);
+            // Active Frame Time Lock: units the open lock freezes read cool grey; members keep full colour.
+            visual.tint = lockTintFor(engine, unit.id);
             const isDebugOutlined = this.debugUnitOutlineId === unit.id;
 
             const body = visual.children.find((c) => c.label === 'body') as Graphics | undefined;

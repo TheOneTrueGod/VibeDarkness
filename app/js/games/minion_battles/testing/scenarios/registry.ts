@@ -180,6 +180,7 @@ import { rapidThrowComboScenario } from './abilities/rapidThrowComboScenario';
 import { throwKnifeComboScenario } from './abilities/throwKnifeComboScenario';
 import { CAST_ENDED_EARLY_SCENARIOS } from './general/castEndedEarly';
 import { TIME_DILATION_SCENARIOS } from './general/timeDilation';
+import { ACTIVE_FRAME_LOCK_SCENARIOS } from './general/activeFrameLock';
 import { HUNGER_SCENARIOS } from './general/hunger';
 import { BRICK_TERRAIN_SCENARIOS } from './general/brickTerrain';
 import { GARDEN_HEART_SCENARIOS } from './general/gardenHeart';
@@ -351,6 +352,7 @@ export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     ...EQUIPMENT_LOADOUT_SCENARIOS,
     ...CAST_ENDED_EARLY_SCENARIOS,
     ...TIME_DILATION_SCENARIOS,
+    ...ACTIVE_FRAME_LOCK_SCENARIOS,
     ...HUNGER_SCENARIOS,
     ...BRICK_TERRAIN_SCENARIOS,
     ...GARDEN_HEART_SCENARIOS,
@@ -421,6 +423,7 @@ const GENERAL_GROUP_ORDER: { slug: string; section: string }[] = [
     { slug: 'equipment', section: 'Equipment' },
     { slug: 'cast-ended-early', section: 'Cast Ended Early' },
     { slug: 'time-dilation', section: 'Time Dilation' },
+    { slug: 'active-frame-lock', section: 'Active Frame Time Lock' },
     { slug: 'hunger', section: 'Hunger' },
     { slug: 'terrain', section: 'Terrain' },
     { slug: 'garden-heart', section: 'Garden Heart' },

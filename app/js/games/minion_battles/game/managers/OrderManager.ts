@@ -198,6 +198,9 @@ export class OrderManager {
         if (!unit.isPlayerControlled() || !unit.canAct() || !unit.isAlive()) return false;
         // A frozen unit (tempo 0) cannot act, so it never owes an order (see game/time/AGENTS.md).
         if (unit.localFrozen) return false;
+        // A held unit's order pauses wait for whoever holds them (the Active Frame Time Lock holds its casters
+        // until it releases them with one pause of its own).
+        if (this.ctx.isUnitOrderPauseHeld?.(unit.id)) return false;
         // A unit in a cutscene is not under player control, so the battle plays on without it.
         if (isInCutscene(unit)) return false;
         // Use "any" semantics: if something is queued (even a draft), don't pause again.

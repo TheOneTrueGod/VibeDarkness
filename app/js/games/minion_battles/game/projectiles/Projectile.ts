@@ -271,6 +271,13 @@ export class Projectile extends GameObject {
     onHitEffects?: VisualEffectDef[];
 
     /**
+     * Key (`castKeyOf`) of the cast that fired this projectile. Stamped by `ProjectileManager.addProjectile`
+     * only when the Active Frame Time Lock rule is on, so a lock can tell which projectiles belong to
+     * a caster. Omitted otherwise, and from saved JSON. Serialized when set.
+     */
+    sourceCastId?: string;
+
+    /**
      * Plain data the launching ability reads in `onProjectileExpired`.
      * Serialized, so a checkpoint mid-flight still delivers it. Scalars only.
      */
@@ -448,6 +455,8 @@ export class Projectile extends GameObject {
         radiusOverFlight?: ProjectileRadiusOverFlight;
         /** See {@link Projectile.gravityWell}. */
         gravityWell?: ProjectileGravityWell;
+        /** See {@link Projectile.sourceCastId}. */
+        sourceCastId?: string;
     }) {
         super(config.id ?? generateGameObjectId('proj'), config.x, config.y);
         this.velocityX = config.velocityX;
@@ -502,6 +511,7 @@ export class Projectile extends GameObject {
             this.radius = this.radiusOverFlight.startRadius;
         }
         if (config.gravityWell) this.gravityWell = createGravityWellState(config.gravityWell);
+        if (config.sourceCastId) this.sourceCastId = config.sourceCastId;
     }
 
     /** True while the launching cast still holds this projectile (before release). */
@@ -1284,6 +1294,7 @@ export class Projectile extends GameObject {
             ...(this.station ? { station: { ...this.station } } : {}),
             ...(this.radiusOverFlight ? { radiusOverFlight: cloneRadiusOverFlight(this.radiusOverFlight) } : {}),
             ...(this.gravityWell ? { gravityWell: cloneGravityWellState(this.gravityWell) } : {}),
+            ...(this.sourceCastId ? { sourceCastId: this.sourceCastId } : {}),
         };
     }
 
@@ -1363,6 +1374,7 @@ export class Projectile extends GameObject {
         }
         proj.radiusOverFlight = parseRadiusOverFlight(data.radiusOverFlight);
         proj.gravityWell = parseGravityWellState(data.gravityWell);
+        if (typeof data.sourceCastId === 'string' && data.sourceCastId) proj.sourceCastId = data.sourceCastId;
         return proj;
     }
 

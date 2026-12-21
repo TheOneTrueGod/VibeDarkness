@@ -4,10 +4,11 @@
  */
 import type { PlanDiagramDef } from './types';
 import { MULTIPLAYER_DIAGRAMS } from './multiplayerDiagrams';
+import { ACTIVE_FRAME_LOCK_DIAGRAMS } from './activeFrameLockDiagrams';
 
 export type { PlanDiagramDef } from './types';
 
-const ALL_DIAGRAMS: PlanDiagramDef[] = [...MULTIPLAYER_DIAGRAMS];
+const ALL_DIAGRAMS: PlanDiagramDef[] = [...MULTIPLAYER_DIAGRAMS, ...ACTIVE_FRAME_LOCK_DIAGRAMS];
 
 const BY_ID: ReadonlyMap<string, PlanDiagramDef> = new Map(ALL_DIAGRAMS.map((d) => [d.id, d]));
 

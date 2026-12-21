@@ -184,8 +184,10 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
     }
     unit.wallStuckTime = typeof data.wallStuckTime === 'number' ? data.wallStuckTime : 0;
     unit.pushedSinceAiPhase = data.pushedSinceAiPhase === true;
-    unit.activeAbilities = ((data.activeAbilities as ActiveAbility[]) ?? []).map((a) => ({
+    unit.activeAbilities = ((data.activeAbilities as ActiveAbility[]) ?? []).map(({ decisionPointConsumed, ...a }) => ({
         ...a,
+        // Only `true` is meaningful (and the only value `unitToJSON` writes); anything else is dropped.
+        ...(decisionPointConsumed === true ? { decisionPointConsumed: true } : {}),
         targets: a.targets.map((t) => ({ ...t })),
         castPayload:
             a.castPayload !== undefined

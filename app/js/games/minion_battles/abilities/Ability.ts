@@ -584,6 +584,11 @@ export interface AbilityStatic {
     /** Optional tags (e.g. recovery-charge priority). Distinct from `keywords`. */
     readonly tags?: readonly AbilityTag[];
     /**
+     * Active Frame Time Lock override for this ability (omitted = `default` preset, `false` = never locks).
+     * Resolved by `abilities/activeFrameLock.ts`; see browser plan 0017.
+     */
+    readonly activeFrameLock?: import('./activeFrameLockTypes').ActiveFrameLockSpec | false;
+    /**
      * Reactable: intervals of this ability may declare a `reactionFrame`, letting players who know Reactions
      * pause and answer it (see `game/reactions/reactionFrame.ts`). Not a CC interrupt.
      */

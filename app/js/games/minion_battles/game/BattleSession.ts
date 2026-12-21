@@ -67,6 +67,8 @@ export interface BattleSessionLoadArgs {
     players: Record<string, PlayerState>;
     characterSelections: Record<string, string>;
     battleSeed: number;
+    /** Raw `battleRules` from the game payload; falls back to the initial snapshot's field. */
+    battleRules?: unknown;
     initialSnapshot?: SerializedGameState;
     /**
      * Optional DarknessStrength resolve input (campaign instances + overrides + region/mission).
@@ -469,6 +471,7 @@ export class BattleSession implements BattleSessionHandle {
             players: this.players,
             characterSelections: this.characterSelections,
             battleSeed,
+            battleRules: init?.battleRules,
             initialSnapshot: (init as SerializedGameState | undefined) ?? undefined,
         });
     }

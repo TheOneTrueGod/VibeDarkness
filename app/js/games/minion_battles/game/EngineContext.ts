@@ -47,6 +47,11 @@ export interface EngineContext {
      */
     enemyScalingPlayerCount: number;
 
+    /** Per-battle rule switches. Optional so lightweight test contexts can omit it. */
+    readonly battleRules?: import('./battleRules').BattleRules;
+    /** True while the unit's order pauses are held (Active Frame Time Lock). Optional for test stubs. */
+    isUnitOrderPauseHeld?(unitId: string): boolean;
+
     readonly eventBus: EventBus;
     terrainManager: TerrainManager | null;
 

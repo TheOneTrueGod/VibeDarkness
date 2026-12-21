@@ -3,6 +3,7 @@ import { Projectile } from '../../projectiles/Projectile';
 import type { Unit } from '../../units/Unit';
 import type { AssetRegistry } from '../AssetRegistry';
 import { getProjectileDef } from '../../projectiles/projectile_defs';
+import { LOCK_FROZEN_TINT, LOCK_MEMBER_TINT } from '../../activeFrameLock/lockPresentation';
 
 const Z_PROJECTILES = 11;
 
@@ -31,6 +32,8 @@ export class ProjectileRenderer {
         projectiles: Projectile[],
         gameTime: number,
         getUnit?: (unitId: string) => Unit | undefined,
+        /** True for an actor an open Active Frame Time Lock freezes (`isFrozenByLock`); omitted = never tinted. */
+        isFrozenByLock?: (actorId: string) => boolean,
     ): void {
         for (const proj of projectiles) {
             let visual = this.projectileVisuals.get(proj.id);
@@ -44,6 +47,7 @@ export class ProjectileRenderer {
             visual.x = proj.x;
             visual.y = proj.y;
             visual.visible = proj.active;
+            visual.tint = isFrozenByLock?.(proj.id) ? LOCK_FROZEN_TINT : LOCK_MEMBER_TINT;
             getProjectileDef(proj.projectileType).updateVisual(visual, proj, gameTime, getUnit);
             if (proj.rotationSpeed) {
                 visual.rotation = (proj.rotation * Math.PI) / 180;

@@ -9,6 +9,7 @@ import type { QuestResult, QuestRunState } from './games/minion_battles/storylin
 import type { ActiveQuestRunsMap } from './games/minion_battles/storylines/activeQuestRuns';
 import type { ResearchNodeSources, ResearchSource } from './researchTrees/types';
 import { parseLobbySettingsSnapshot, type LobbySettingValues, type LobbySettingsSnapshot } from './lobbySettings/lobbySettings';
+import { readRememberedLobbySettings } from './lobbySettings/rememberedLobbySettings';
 import { isBattleHeartbeatTraceEnvOn, traceBattleHeartbeatLine } from './battleHeartbeatTrace';
 import { OPEN_LOBBY_MAX_PLAYERS } from '../../global_constants.js';
 
@@ -369,6 +370,8 @@ export class LobbyClient {
     ): Promise<CreateLobbyResult> {
         const body: Record<string, unknown> = { name: lobbyName, accountId, maxPlayers, isPublic };
         if (options?.copySettingsFromLobbyId) body.copySettingsFromLobbyId = options.copySettingsFromLobbyId;
+        const remembered = readRememberedLobbySettings();
+        if (Object.keys(remembered).length > 0) body.initialSettings = remembered;
         const data = await this.request('/api/lobbies', {
             method: 'POST',
             body: JSON.stringify(body),

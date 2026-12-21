@@ -6,6 +6,7 @@
 
 export interface LobbySettingValues {
     meshOrders: boolean;
+    activeFrameTimeLock: boolean;
 }
 
 export type LobbySettingKey = keyof LobbySettingValues;
@@ -21,6 +22,10 @@ export interface LobbySettingDef {
     label: string;
     description: string;
     defaultValue: boolean;
+    /** The host's choice is remembered in the browser and used for their new lobbies. */
+    sticky?: boolean;
+    /** `nextBattle`: changing it mid-battle does not affect the running battle (rules are latched at battle start). */
+    appliesFrom?: 'now' | 'nextBattle';
 }
 
 export const LOBBY_SETTING_DEFS: readonly LobbySettingDef[] = [
@@ -30,6 +35,15 @@ export const LOBBY_SETTING_DEFS: readonly LobbySettingDef[] = [
         description:
             'Orders go straight between players instead of through the server, so turns resume faster. Turn off if co-op battles get stuck or out of sync.',
         defaultValue: true,
+    },
+    {
+        key: 'activeFrameTimeLock',
+        label: 'Active Frame Time Lock',
+        description:
+            "The battle freezes while a unit's ability plays out, so you see the strike land. Then that unit picks a combo or a move before play resumes.",
+        defaultValue: false,
+        sticky: true,
+        appliesFrom: 'nextBattle',
     },
 ];
 

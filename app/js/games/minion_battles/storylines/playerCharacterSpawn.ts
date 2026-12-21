@@ -65,6 +65,8 @@ import { getPetDef } from '../game/units/pet_defs/petDef';
 import { spawnPetForOwner } from '../game/units/petSpawn';
 import { AbilityGroupId, formatGroupId } from '../card_defs/AbilityGroupId';
 import { getAbilityTagsForId } from '../abilities/Ability';
+import { getActiveFrameLockModifiers } from '../balance/activeFrameLockTuning';
+import { mergeAbilityModifierInto } from '../../../researchTrees/abilityModifierMerge';
 import { expandAbilityIdsForResearchModifiers } from '../abilities/abilityModifierHelpers';
 import { Ammo } from '../resources/Ammo';
 import { Movement } from '../resources/Movement';
@@ -282,6 +284,16 @@ export function spawnPlayerCharacterUnit(
         expandAbilityIdsForResearchModifiers(unit.abilities),
         researchLevels,
     );
+    if (engine.battleRules?.activeFrameLock) {
+        // Rule-scoped balance rows (balance/activeFrameLockTuning.ts), merged like research.
+        for (const abilityId of expandAbilityIdsForResearchModifiers(unit.abilities)) {
+            for (const modifier of getActiveFrameLockModifiers(abilityId, getAbilityTagsForId(abilityId))) {
+                const entry = unit.abilityModifiers[abilityId] ?? {};
+                mergeAbilityModifierInto(entry, modifier);
+                unit.abilityModifiers[abilityId] = entry;
+            }
+        }
+    }
     initializeAbilityRuntimeForUnit(unit);
     applyAbilityResearchModifiersToRuntime(unit, unit.abilityModifiers);
     applyChargedRocksEquipmentToAbilityRuntime(unit);

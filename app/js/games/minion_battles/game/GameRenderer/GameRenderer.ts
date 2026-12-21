@@ -25,6 +25,7 @@ import { DoodadRenderer } from './renderers/DoodadRenderer';
 import { SpecialTileRenderer } from './renderers/SpecialTileRenderer';
 import { ObjectiveTileRenderer } from './renderers/ObjectiveTileRenderer';
 import { ProjectileRenderer } from './renderers/ProjectileRenderer';
+import { isFrozenByLock } from '../activeFrameLock/lockPresentation';
 import { EffectRenderer } from './renderers/EffectRenderer';
 import { LightSourceRenderer } from './renderers/LightSourceRenderer';
 import { createUnitIdSetStore, type UnitIdSetStore } from './unitIdSetStore';
@@ -466,7 +467,12 @@ export class GameRenderer {
 				const projectilesVisible = isRenderLayerVisible('projectiles');
 				this.projectileRenderer.setLayerVisible(projectilesVisible);
 				if (projectilesVisible) {
-					this.projectileRenderer.render(engine.projectiles, engine.gameTime, (id) => engine.getUnit(id));
+					this.projectileRenderer.render(
+						engine.projectiles,
+						engine.gameTime,
+						(id) => engine.getUnit(id),
+						(id) => isFrozenByLock(engine, id),
+					);
 				}
 			});
 

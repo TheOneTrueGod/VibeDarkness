@@ -75,6 +75,34 @@ export class TimeManager {
         return this.timeStops.splice(i, 1)[0];
     }
 
+    /** The active Time Stop with this id, if any. */
+    getTimeStop(id: string): TimeStop | undefined {
+        return this.timeStops.find((s) => s.id === id);
+    }
+
+    /**
+     * Make `actorId` exempt from a running Time Stop (it keeps stepping at the stop's `exemptRate`).
+     * Returns false for an unknown stop or when the actor is already exempt (no duplicates). The change is read
+     * by `getStepRate`, so units feel it from the next tick's clock advance; projectiles from the next projectile
+     * phase. Saved by `toJSON` like the rest of the stop. Call through `engine.addTimeStopExempt` (emits the event).
+     */
+    addExempt(stopId: string, actorId: string): boolean {
+        const stop = this.getTimeStop(stopId);
+        if (!stop || stop.exemptActorIds.includes(actorId)) return false;
+        stop.exemptActorIds.push(actorId);
+        return true;
+    }
+
+    /** Remove `actorId` from a running Time Stop's exempt set. Returns false for an unknown stop or a non-member. */
+    removeExempt(stopId: string, actorId: string): boolean {
+        const stop = this.getTimeStop(stopId);
+        if (!stop) return false;
+        const i = stop.exemptActorIds.indexOf(actorId);
+        if (i < 0) return false;
+        stop.exemptActorIds.splice(i, 1);
+        return true;
+    }
+
     get isTimeStopActive(): boolean {
         return this.timeStops.length > 0;
     }

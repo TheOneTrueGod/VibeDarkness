@@ -31,9 +31,16 @@ class CreateLobbyHandler
         $playerId = (string) $account->getId();
         $result = $manager->createLobby($name, $playerId, $account->getName(), $maxPlayers, $isPublic);
 
+        // Browser-remembered defaults first (revision 1); a copy from the previous lobby replaces them.
+        $newLobbyId = (string) $result['lobby']['id'];
         $copyFrom = $data['copySettingsFromLobbyId'] ?? null;
-        if (is_string($copyFrom) && $copyFrom !== '' && $manager->isPlayerInLobby($copyFrom, $playerId)) {
-            $manager->copyLobbySettings($copyFrom, (string) $result['lobby']['id']);
+        $copying = is_string($copyFrom) && $copyFrom !== '' && $manager->isPlayerInLobby($copyFrom, $playerId);
+        $initialSettings = $data['initialSettings'] ?? null;
+        if (!$copying && is_array($initialSettings) && $initialSettings !== []) {
+            $manager->applyInitialLobbySettings($newLobbyId, $initialSettings);
+        }
+        if ($copying) {
+            $manager->copyLobbySettings($copyFrom, $newLobbyId);
         }
 
         $accountService->recordRecentLobby($accountId, $result['lobby']['id']);

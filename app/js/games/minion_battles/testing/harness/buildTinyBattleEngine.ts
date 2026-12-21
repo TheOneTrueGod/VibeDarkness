@@ -3,6 +3,7 @@ import { TerrainType, type TerrainAccessId } from '../../terrain/TerrainType';
 import { TerrainGrid } from '../../terrain/TerrainGrid';
 import { TerrainManager } from '../../terrain/TerrainManager';
 import { GameEngine } from '../../game/GameEngine';
+import { parseBattleRules, type BattleRules } from '../../game/battleRules';
 import type { Unit } from '../../game/units/Unit';
 import { createPlayerUnit } from '../../game/units/index';
 import { getDefaultHp, PLAYER_CHARACTER_ID } from '../../game/units/unit_defs/unitDef';
@@ -49,6 +50,8 @@ export interface BuildTinyBattleEngineOpts {
     playerResearchTreesByPlayer?: Record<string, Record<string, string[]>>;
     /** When true (default), fill the grid with grass; otherwise dirt. */
     grass?: boolean;
+    /** Per-battle rules latched before any unit spawns (default: all off). */
+    battleRules?: Partial<BattleRules>;
 }
 
 /**
@@ -67,6 +70,7 @@ export function buildTinyBattleEngine(opts: BuildTinyBattleEngineOpts): GameEngi
         terrainManager,
         aiControllerId: null,
     });
+    if (opts.battleRules) engine.battleRules = parseBattleRules(opts.battleRules);
     engine.setMissionLightConfig(false, 0);
 
     if (opts.playerResearchTreesByPlayer) {

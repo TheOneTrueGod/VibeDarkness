@@ -543,9 +543,17 @@ export class OrderPauseController {
         finalizeResume();
     }
 
-    /** Shared body: make `unit` a waiter in the deferred order pause committed at the end of this tick. */
+    /**
+     * Shared body: make `unit` a waiter in the deferred order pause committed at the end of this tick.
+     *
+     * A unit whose order pauses are held (`engine.isUnitOrderPauseHeld`, used by the Active Frame Time Lock) is
+     * not added. The cast keeps whatever flag the caller set (`conditionalCancelPaused`, `awaitingPickLabel`,
+     * `reactionPending`); the holder re-requests the pause when it releases the unit, so a holder must clear its
+     * hold before it calls a `request…Pause` method for that unit.
+     */
     requestMidCastOrderPause(unit: Unit): void {
         const { engine } = this;
+        if (engine.isUnitOrderPauseHeld(unit.id)) return;
         const waiter: OrderWaiter = { unitId: unit.id, ownerId: unit.ownerId };
         if (engine.deferredOrderPause) {
             if (!engine.deferredOrderPause.waiters.some((w) => w.unitId === unit.id)) {

@@ -73,6 +73,7 @@ export function serializeUnit(unit: Unit, currentGameTick: number): Record<strin
             ...(a.abilityMode !== undefined ? { abilityMode: a.abilityMode } : {}),
             ...(a.castPriority !== undefined ? { castPriority: a.castPriority } : {}),
             ...(a.conditionalCancelPaused ? { conditionalCancelPaused: true } : {}),
+            ...(a.decisionPointConsumed === true ? { decisionPointConsumed: true } : {}),
             ...(a.conditionalCancelTagFilter !== undefined
                 ? { conditionalCancelTagFilter: [...a.conditionalCancelTagFilter] }
                 : {}),

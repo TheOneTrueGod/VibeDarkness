@@ -20,6 +20,7 @@ import type { PassiveBonuses } from '../../../researchTrees/types';
 import type { BattleSession, BattleSessionLoadArgs } from './BattleSession';
 import type { TemporaryBuff } from '../storylines/temporaryBuffs';
 import { finalizeEngine } from './sessionEngineBinding';
+import { parseBattleRules } from './battleRules';
 import { resolvePlayerKnowledgeKeysByPlayer } from './reactions/playerKnowledge';
 import { applySnapshotPortraitOverrides, buildMissionEngineFromSnapshot } from './missionEngineFromSnapshot';
 
@@ -35,6 +36,7 @@ export async function loadSession(
     players,
     characterSelections,
     battleSeed,
+    battleRules,
     initialSnapshot,
     darknessStrength,
     darknessUpgradeBonuses,
@@ -122,6 +124,8 @@ export async function loadSession(
         terrainManager,
         aiControllerId: mission.aiController,
     });
+    // Latch the per-battle rules before anything spawns (player spawn reads them).
+    engine.battleRules = parseBattleRules(battleRules ?? snapshotRecord?.battleRules);
     engine.setMissionLightConfig(mission.lightLevelEnabled ?? true, mission.globalLightLevel ?? 0);
     if (mission.levelEvents && mission.levelEvents.length > 0) {
         engine.setLevelEvents(mission.levelEvents);

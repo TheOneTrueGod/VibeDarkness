@@ -13,8 +13,17 @@ import {
 import { TestIds, lobbySettingRowTestId } from '../../../../../testing/testIds';
 import { OptionRow } from '../OptionRow';
 
+export const NEXT_BATTLE_HINT = 'Takes effect from the next battle.';
+
 /** Pure body of the list (no hooks), so it can be tested without a DOM. */
-export function LobbySettingsRows({ ctx }: { ctx: LobbySettingsContextValue }) {
+export function LobbySettingsRows({
+    ctx,
+    inBattle = false,
+}: {
+    ctx: LobbySettingsContextValue;
+    /** Shown inside a battle: rows that only apply from the next battle say so. */
+    inBattle?: boolean;
+}) {
     const disabled = !ctx.canEdit || ctx.saving;
     return (
         <div className="flex flex-col gap-3">
@@ -23,7 +32,11 @@ export function LobbySettingsRows({ ctx }: { ctx: LobbySettingsContextValue }) {
                     key={def.key}
                     testId={lobbySettingRowTestId(def.key)}
                     label={def.label}
-                    description={def.description}
+                    description={
+                        inBattle && def.appliesFrom === 'nextBattle'
+                            ? `${def.description} ${NEXT_BATTLE_HINT}`
+                            : def.description
+                    }
                     checked={ctx.values[def.key]}
                     disabled={disabled}
                     onChange={(checked) => ctx.update({ [def.key]: checked })}
@@ -51,7 +64,7 @@ export function LobbySettingsSection() {
     return (
         <div className="mt-3 border-t border-border-custom pt-3">
             <div className="mb-2 text-xs font-bold uppercase tracking-wide text-emerald-300">Lobby Settings</div>
-            <LobbySettingsRows ctx={ctx} />
+            <LobbySettingsRows ctx={ctx} inBattle />
         </div>
     );
 }

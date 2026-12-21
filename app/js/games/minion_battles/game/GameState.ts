@@ -4,6 +4,7 @@
  */
 import type { TerrainManager } from '../terrain/TerrainManager';
 import type { EngineContext } from './EngineContext';
+import { DEFAULT_BATTLE_RULES, type BattleRules } from './battleRules';
 import { UnitManager } from './managers/UnitManager';
 import { ProjectileManager } from './managers/ProjectileManager';
 import { EffectManager } from './effects/EffectManager';
@@ -119,6 +120,9 @@ export class GameState {
      * Frozen for the whole battle; used for enemy HP scaling and solo-battle checks.
      */
     enemyScalingPlayerCount = 1;
+
+    /** Per-battle rule switches, latched at battle start. */
+    battleRules: BattleRules = DEFAULT_BATTLE_RULES;
 
     /**
      * Active DarknessStrength packages for this battle (resolve → compile at spawn / WM install).

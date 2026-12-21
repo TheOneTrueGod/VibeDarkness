@@ -122,6 +122,12 @@ import type { CorpseRecord, ReviveOptions } from './units/corpses';
 import { tickProximityRevives } from './units/proximityRevive';
 import type { ExileOptions, ExiledUnitRecord } from './units/exile';
 import type { StartTimeStopSpec, TimeManager, TimeStop } from './time/TimeManager';
+import { DEFAULT_BATTLE_RULES, type BattleRules } from './battleRules';
+import type { ActiveFrameLockHooks, SerializedActiveFrameLockState } from '../abilities/activeFrameLockTypes';
+import {
+    ActiveFrameLockController,
+    PERF_ENGINE_ACTIVE_FRAME_LOCK,
+} from './activeFrameLock/ActiveFrameLockController';
 import { startLoopClock, type StopLoopClock } from './loopClock';
 import { activateBoardPiece } from './boardPieces/boardPieceActivation';
 
@@ -418,6 +424,51 @@ export class GameEngine implements EngineContext {
 
     get enemyScalingPlayerCount(): number { return this.state.enemyScalingPlayerCount; }
     set enemyScalingPlayerCount(v: number) { this.state.enemyScalingPlayerCount = v; }
+    /** Per-battle rule switches latched at battle start. */
+    get battleRules(): BattleRules { return this.state.battleRules; }
+    set battleRules(v: BattleRules) { this.state.battleRules = v; }
+    /** Installed by the Active Frame Time Lock controller when that rule is on; null otherwise. */
+    activeFrameLockHooks: ActiveFrameLockHooks | null = null;
+    /** True while `unitId` is a caster of an open lock: its order pauses are held until release. */
+    isUnitOrderPauseHeld(unitId: string): boolean {
+        return this.activeFrameLockHooks?.isOrderPauseHeld(unitId) ?? false;
+    }
+    /**
+     * The Active Frame Time Lock controller (`game/activeFrameLock/`). Exists only while `battleRules.activeFrameLock`
+     * is on: created lazily on the first tick, or by a restore. Its state is saved in the checkpoint.
+     */
+    private activeFrameLockController: ActiveFrameLockController | null = null;
+    get activeFrameLock(): ActiveFrameLockController | null { return this.activeFrameLockController; }
+
+    /** The controller when the rule is on (created and subscribed on first use); drops it when the rule is off. */
+    private ensureActiveFrameLockController(): ActiveFrameLockController | null {
+        if (!this.battleRules.activeFrameLock) {
+            if (this.activeFrameLockController) this.resetActiveFrameLock();
+            return null;
+        }
+        if (!this.activeFrameLockController) {
+            const controller = new ActiveFrameLockController(this);
+            controller.subscribe();
+            this.activeFrameLockController = controller;
+            this.activeFrameLockHooks = controller;
+        }
+        return this.activeFrameLockController;
+    }
+
+    /** Drop the controller and its hooks and listeners (new game, or the rule turned off). */
+    private resetActiveFrameLock(): void {
+        const controller = this.activeFrameLockController;
+        if (!controller) return;
+        controller.dispose();
+        if (this.activeFrameLockHooks === controller) this.activeFrameLockHooks = null;
+        this.activeFrameLockController = null;
+    }
+
+    /** @internal `engineSerialization.ts`: rebuild the controller from a checkpoint (after `battleRules`). */
+    restoreActiveFrameLock(data: SerializedActiveFrameLockState | null | undefined): void {
+        this.resetActiveFrameLock();
+        this.ensureActiveFrameLockController()?.restoreFromJSON(data);
+    }
 
     /** Active DarknessStrength packages (statBag at spawn; WM/spawnTweaks in later steps). */
     get activeDarknessStrengths(): ActiveDarknessStrength[] { return this.state.activeDarknessStrengths; }
@@ -800,6 +851,8 @@ export class GameEngine implements EngineContext {
     /** @internal also called by `engineSerialization.ts` after a restore. */
     registerCoreEventListeners(): void {
         wireCoreEventListeners(this);
+        // The wiring clears the bus: the lock controller (if any) subscribes again.
+        this.activeFrameLockController?.subscribe();
     }
 
     startStoryPause(reason: string, durationSeconds: number): void {
@@ -833,6 +886,8 @@ export class GameEngine implements EngineContext {
         terrainManager?: TerrainManager | null;
         aiControllerId?: string | null;
     }): void {
+        this.resetActiveFrameLock();
+        this.activeFrameLockHooks = null;
         this.registerCoreEventListeners();
         this.localPlayerId = config.localPlayerId;
         this.terrainManager = config.terrainManager ?? null;
@@ -856,6 +911,7 @@ export class GameEngine implements EngineContext {
         }
         this.aiControllerId = config.aiControllerId ?? null;
         this.enemyScalingPlayerCount = 1;
+        this.battleRules = DEFAULT_BATTLE_RULES;
         this.state.levelEventManager.resetTerminalState();
         this.resetObjectIdSequence(1);
         this.randomSeed = config.randomSeed >>> 0;
@@ -1355,6 +1411,29 @@ export class GameEngine implements EngineContext {
     }
 
     /**
+     * Add `actorId` to a running Time Stop's exempt set and emit `time_stop_exempt_changed`. Returns false (no
+     * event) for an unknown stop or an actor already exempt. Units feel the change from the next tick's clock
+     * advance (`advanceUnitLocalClocks` reads the stops); projectiles from the next projectile phase. Both are
+     * in tick order, so the change is deterministic. Saved with the stop. See `game/time/AGENTS.md`.
+     */
+    addTimeStopExempt(stopId: string, actorId: string): boolean {
+        if (!this.state.timeManager.addExempt(stopId, actorId)) return false;
+        this.eventBus.emit('time_stop_exempt_changed', { id: stopId, actorId, exempt: true, gameTick: this.gameTick });
+        return true;
+    }
+
+    /**
+     * Remove `actorId` from a running Time Stop's exempt set and emit `time_stop_exempt_changed`. Returns false
+     * (no event) for an unknown stop or a non-member. A removed unit is `localFrozen` from the next tick: it keeps
+     * its orders (held), stores knockback and releases it when it thaws.
+     */
+    removeTimeStopExempt(stopId: string, actorId: string): boolean {
+        if (!this.state.timeManager.removeExempt(stopId, actorId)) return false;
+        this.eventBus.emit('time_stop_exempt_changed', { id: stopId, actorId, exempt: false, gameTick: this.gameTick });
+        return true;
+    }
+
+    /**
      * Focal world-pace requests from actors (each in `[WORLD_PACE_MIN, 1]`): one per living unit buff whose
      * `timeModifier.focal` is set. Projectile buffs join in Step 6.
      */
@@ -1607,6 +1686,12 @@ export class GameEngine implements EngineContext {
                     aiCtx,
                 );
             });
+            // Active Frame Time Lock (rule on only): open / grow / close the lock. A close releases its casters with a
+            // mid-cast pause request, so it must run before the parallel pause is scheduled below.
+            const activeFrameLock = this.ensureActiveFrameLockController();
+            if (activeFrameLock) {
+                tickPerformanceTracker.measure([PERF_ENGINE_ACTIVE_FRAME_LOCK], () => activeFrameLock.update());
+            }
             // Preview stop: pause when isITSPreviewComplete (natural completion or conditional cancel).
             if (isITSPreviewComplete(this) && !this.isPaused) {
                 this.isPaused = true;

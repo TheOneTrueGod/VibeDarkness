@@ -9,7 +9,7 @@ import { DEFAULT_LOBBY_SETTING_VALUES } from '../../../../../lobbySettings/lobby
 import { TestIds } from '../../../../../testing/testIds';
 import { OptionRow } from '../OptionRow';
 import { LobbySettingsButton, LobbySettingsPanel, isLobbySettingsCloseKey } from './LobbySettingsButton';
-import { LobbySettingsList, LobbySettingsRows } from './LobbySettingsList';
+import { LobbySettingsList, LobbySettingsRows, NEXT_BATTLE_HINT } from './LobbySettingsList';
 
 function ctxValue(over: Partial<LobbySettingsContextValue> = {}): LobbySettingsContextValue {
     return { values: DEFAULT_LOBBY_SETTING_VALUES, canEdit: true, saving: false, update: vi.fn(), ...over };
@@ -20,8 +20,8 @@ function withCtx(ctx: LobbySettingsContextValue | null, node: React.ReactNode): 
 }
 
 /** Finds the OptionRow elements in the (hook-free) rows component's output. */
-function rowElements(ctx: LobbySettingsContextValue): React.ReactElement<React.ComponentProps<typeof OptionRow>>[] {
-    const tree = LobbySettingsRows({ ctx }) as React.ReactElement<{ children: unknown }>;
+function rowElements(ctx: LobbySettingsContextValue, inBattle = false): React.ReactElement<React.ComponentProps<typeof OptionRow>>[] {
+    const tree = LobbySettingsRows({ ctx, inBattle }) as React.ReactElement<{ children: unknown }>;
     const out: React.ReactElement<React.ComponentProps<typeof OptionRow>>[] = [];
     const walk = (node: unknown) => {
         if (Array.isArray(node)) node.forEach(walk);
@@ -38,10 +38,12 @@ describe('LobbySettingsList', () => {
     it('host toggling a row calls update with that setting', () => {
         const update = vi.fn();
         const rows = rowElements(ctxValue({ update }));
-        expect(rows).toHaveLength(1);
+        expect(rows).toHaveLength(2);
         expect(rows[0].props.disabled).toBe(false);
         rows[0].props.onChange(false);
         expect(update).toHaveBeenCalledWith({ meshOrders: false });
+        rows[1].props.onChange(true);
+        expect(update).toHaveBeenCalledWith({ activeFrameTimeLock: true });
     });
 
     it('guest rows are disabled and show the host-only hint', () => {
@@ -55,6 +57,14 @@ describe('LobbySettingsList', () => {
     it('host sees no hint, and rows are disabled while saving', () => {
         expect(withCtx(ctxValue(), <LobbySettingsList />)).not.toContain('Only the host');
         expect(rowElements(ctxValue({ saving: true }))[0].props.disabled).toBe(true);
+    });
+
+    it('shows the next-battle hint on the Active Frame Time Lock row only inside a battle', () => {
+        const lobby = rowElements(ctxValue(), false);
+        const battle = rowElements(ctxValue(), true);
+        expect(lobby[1].props.description).not.toContain(NEXT_BATTLE_HINT);
+        expect(battle[1].props.description).toContain(NEXT_BATTLE_HINT);
+        expect(battle[0].props.description).not.toContain(NEXT_BATTLE_HINT);
     });
 
     it('renders nothing without a provider', () => {

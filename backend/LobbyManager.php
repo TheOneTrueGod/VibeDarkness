@@ -1096,6 +1096,21 @@ class LobbyManager
     }
 
     /**
+     * Latch the per-battle rules (today: the "Active Frame Time Lock" lobby setting) into the game JSON
+     * once, next to the battle seed. Only when missing, so changing the lobby setting mid-battle (or a
+     * later phase change) never alters a battle's rules. The Active Frame Time Lock is read once, at the
+     * moment the lobby first leaves character_select.
+     */
+    private function ensureBattleRules(array &$gameState, string $lobbyId): void
+    {
+        if (isset($gameState['battleRules'])) {
+            return;
+        }
+        $values = $this->getLobbySettings($lobbyId)['values'];
+        $gameState['battleRules'] = ['activeFrameLock' => (bool) ($values['activeFrameTimeLock'] ?? false)];
+    }
+
+    /**
      * Admin-only: remove all battle checkpoint files and strip engine runtime fields from the
      * persisted game JSON. Keeps lobby/story payload (mission votes, character selections, story
      * choices, equipment maps, etc.) as after pre-mission story; sets gamePhase to battle so
@@ -1140,6 +1155,7 @@ class LobbyManager
 
         // Phase is now non-character_select; preserve existing seed if present, otherwise mint one.
         $this->ensureBattleSeed($data);
+        $this->ensureBattleRules($data, $lobbyId);
 
         $this->persistGameState($lobbyId, $gameId, $data);
 
@@ -1340,6 +1356,29 @@ class LobbyManager
     }
 
     /**
+     * Applies browser-remembered defaults (the sticky settings) to a brand-new lobby as revision 1.
+     * An invalid patch, or one that changes nothing, is ignored. Call before copyLobbySettings so a copy wins.
+     *
+     * @param array<string, mixed> $patch
+     */
+    public function applyInitialLobbySettings(string $lobbyId, array $patch): void
+    {
+        $next = LobbySettings::applyPatch(LobbySettings::DEFAULTS, $patch);
+        if ($next === null || $next === LobbySettings::DEFAULTS) {
+            return;
+        }
+        $path = $this->lobbySettingsPath($lobbyId);
+        if ($path === null) {
+            return;
+        }
+        file_put_contents(
+            $path,
+            json_encode(['revision' => 1, 'values' => $next], JSON_PRETTY_PRINT),
+            LOCK_EX
+        );
+    }
+
+    /**
      * Persist lobby to shared storage (used for getLobby when not in memory)
      */
     public function persistLobby(Lobby $lobby): void
@@ -1438,7 +1477,7 @@ class LobbyManager
                                 'questDefId', 'questRunId', 'questSlotIndex', 'questRunSeed',
                                 'questResolvedSlots', 'requiredPlayers', 'questPrepLoadoutsByPlayer',
                                 'questAbilityLoadoutsByCharacterId', 'missionPrepLoadoutsByPlayer',
-                                'nextLobbyId', 'battleSeed', 'storyGrantedEquipment', 'storyGrantsApplied',
+                                'nextLobbyId', 'battleSeed', 'battleRules', 'storyGrantedEquipment', 'storyGrantsApplied',
                                 'battleRestartCount',
                             ] as $key) {
                     if (array_key_exists($key, $baseData) && $baseData[$key] !== null) {
@@ -1664,6 +1703,7 @@ class LobbyManager
         $mergedPhase = $newState['gamePhase'] ?? $newState['game_phase'] ?? '';
         if ($mergedPhase !== '' && $mergedPhase !== 'character_select') {
             $this->ensureBattleSeed($newState);
+            $this->ensureBattleRules($newState, $lobbyId);
         }
 
         $this->persistGameState($lobbyId, $gameId, $newState);

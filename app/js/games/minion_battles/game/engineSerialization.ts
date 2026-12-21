@@ -30,6 +30,7 @@ import {
     type SerializedGameState,
 } from './types';
 import type { GameEngine } from './GameEngine';
+import { isDefaultBattleRules, parseBattleRules } from './battleRules';
 
 function fieldObjectsJSON(engine: GameEngine): Pick<SerializedGameState, 'droppedWeapons' | 'placedDeployables'> {
     const saved = engine.state.fieldObjects.toJSON();
@@ -40,6 +41,12 @@ function fieldObjectsJSON(engine: GameEngine): Pick<SerializedGameState, 'droppe
 function exiledUnitsJSON(engine: GameEngine): Pick<SerializedGameState, 'exiledUnits'> {
     const exiled = engine.state.unitManager.exiledToJSON(engine.gameTick);
     return exiled.length === 0 ? {} : { exiledUnits: exiled };
+}
+
+/** The Active Frame Time Lock's state; omitted when the rule is off or nothing is open or locked. */
+function activeFrameLockJSON(engine: GameEngine): Pick<SerializedGameState, 'activeFrameLock'> {
+    const saved = engine.activeFrameLock?.toJSON() ?? null;
+    return saved ? { activeFrameLock: saved } : {};
 }
 
 function corpsesJSON(engine: GameEngine): Pick<SerializedGameState, 'corpses'> {
@@ -56,11 +63,13 @@ export function serializeEngine(engine: GameEngine): SerializedGameState {
         cards: {},
         randomSeed: engine.randomSeed,
         enemyScalingPlayerCount: engine.enemyScalingPlayerCount,
+        ...(isDefaultBattleRules(engine.battleRules) ? {} : { battleRules: { ...engine.battleRules } }),
         gameTime: engine.gameTime,
         gameTick: engine.gameTick,
         roundNumber: engine.roundNumber,
         snapshotIndex: engine.snapshotIndex,
         ...(engine.state.timeManager.isDefault() ? {} : { timeManager: engine.state.timeManager.toJSON() }),
+        ...activeFrameLockJSON(engine),
         navEpoch: engine.terrainManager?.navEpoch ?? 0,
         units: engine.state.unitManager.toJSON(engine.gameTick),
         ...exiledUnitsJSON(engine),
@@ -224,6 +233,11 @@ export function deserializeEngine(
     // Directors hold unit ids, not references; restored after the units they coordinate (missing = none).
     engine.state.directorManager.restoreFromJSON(data.directors);
 
+    engine.battleRules = parseBattleRules(data.battleRules);
+    // The lock controller exists only with the rule on. Restored before the waiter merge / inference below,
+    // which skip units whose order pauses it holds.
+    engine.restoreActiveFrameLock(data.activeFrameLock);
+
     // Roster size is frozen at mission start; legacy checkpoints omit it — recover from heroes present.
     engine.enemyScalingPlayerCount =
         data.enemyScalingPlayerCount ??
@@ -244,8 +258,9 @@ export function deserializeEngine(
         const extra: OrderWaiter[] = [];
         for (const unit of engine.units) {
             if (!unit.active || !unit.isAlive()) continue;
-            // Frozen units never owe orders (OrderManager.shouldPauseForOrders).
+            // Frozen or held units never owe orders (OrderManager.shouldPauseForOrders).
             if (!unit.isPlayerControlled() || !unit.canAct() || unit.localFrozen) continue;
+            if (engine.isUnitOrderPauseHeld(unit.id)) continue;
             if (waiterUnitIds.has(unit.id)) continue;
             // Drafts don't count as having answered; only confirmed orders satisfy a waiter's pause.
             if (!engine.state.orderMgr.hasConfirmedOrderForUnit(unit.id, atTick)) {
@@ -415,8 +430,11 @@ export function deserializeEngine(
         const inferredWaiters: OrderWaiter[] = [];
         for (const unit of engine.units) {
             if (!unit.active) continue;
-            // Frozen units never owe orders (OrderManager.shouldPauseForOrders).
-            if (unit.isPlayerControlled() && unit.canAct() && unit.isAlive() && !unit.localFrozen) {
+            // Frozen or held units never owe orders (OrderManager.shouldPauseForOrders).
+            if (
+                unit.isPlayerControlled() && unit.canAct() && unit.isAlive() && !unit.localFrozen
+                && !engine.isUnitOrderPauseHeld(unit.id)
+            ) {
                 // Drafts don't count as confirmed; re-infer if only drafts exist from this tick on.
                 if (!engine.state.orderMgr.hasConfirmedOrderForUnit(unit.id, engine.gameTick)) {
                     inferredWaiters.push({ unitId: unit.id, ownerId: unit.ownerId });

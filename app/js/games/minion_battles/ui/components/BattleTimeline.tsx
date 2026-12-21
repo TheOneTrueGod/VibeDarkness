@@ -44,6 +44,7 @@ import { getUnitControlState } from '../../game/units/unitControlState';
 import { EXPOSED_BUFF_TYPE } from '../../buffs/ExposedBuff';
 import { SUMMONING_SICKNESS_BUFF_TYPE, SUMMONING_SICKNESS_LABEL } from '../../buffs/SummoningSicknessBuff';
 import { getCastElapsed } from '../../game/time/actorClock';
+import { LOCK_TIMELINE_LABEL, isLockOpen, lockRowOpacity } from '../../game/activeFrameLock/lockPresentation';
 import { playerKnowsReactions } from '../../game/reactions/playerKnowledge';
 import { useHudAnchorRef } from './hudAnchors';
 import { getTimelineVisibility, resolveLocalTeamId } from './timelineVisibility';
@@ -1302,9 +1303,14 @@ function renderPlayerRow(
         );
     }
 
+    // Active Frame Time Lock: dim the row of a unit the open lock freezes.
+    const rowOpacity = lockRowOpacity(engine, unit.id);
     return (
         <div className="contents" key={playerId}>
-            <div className="flex min-w-0 items-center gap-2 text-xs">
+            <div
+                className="flex min-w-0 items-center gap-2 text-xs"
+                style={rowOpacity < 1 ? { opacity: rowOpacity } : undefined}
+            >
                 {avatar}
                 <span className="min-w-0 truncate text-gray-200" title={player.name}>
                     {player.name}
@@ -1313,8 +1319,23 @@ function renderPlayerRow(
                     )}
                 </span>
             </div>
-            {track}
+            {rowOpacity < 1 ? (
+                <div className="min-w-0" style={{ opacity: rowOpacity }}>{track}</div>
+            ) : track}
         </div>
+    );
+}
+
+/** Small label shown while an Active Frame Time Lock is open (frozen units are dimmed). */
+function TimeLockBadge() {
+    return (
+        <span
+            data-classname="TimeLockBadge"
+            className="rounded bg-slate-500/30 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-200"
+            title="Active Frame Time Lock: only the casting unit, its attack and what it struck are moving"
+        >
+            {LOCK_TIMELINE_LABEL}
+        </span>
     );
 }
 
@@ -1405,8 +1426,14 @@ function BattleTimelineBody({
         );
     })();
 
+    const lockOpen = isLockOpen(engine);
     const stripBody = (
         <>
+            {lockOpen && (
+                <div className="col-span-2 flex items-center">
+                    <TimeLockBadge />
+                </div>
+            )}
             {renderEnemyRow(engine, windowSeconds, 'strip', setPanelHover, localPlayerId, highlightedUnitIds)}
             {orderedPlayers.map(([playerId, player]) =>
                 renderPlayerRow(
@@ -1436,6 +1463,7 @@ function BattleTimelineBody({
                     <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">
                         Party and actions
                     </span>
+                    {lockOpen && <TimeLockBadge />}
                     <button
                         type="button"
                         className="shrink-0 rounded px-2 py-0.5 text-[10px] font-medium text-primary hover:bg-dark-700"
@@ -1494,7 +1522,7 @@ function BattleTimelineBody({
                                                 const rowToggle = railCompact
                                                     ? null
                                                     : () => toggleRailCollapsedUnitId(unit.id);
-                                                return renderPlayerUnitTimelineUnified(
+                                                const rowEl = renderPlayerUnitTimelineUnified(
                                                     engine,
                                                     unit,
                                                     playerId,
@@ -1510,6 +1538,10 @@ function BattleTimelineBody({
                                                     setPanelHover,
                                                     playaheadAbilityId,
                                                 );
+                                                const rowOpacity = lockRowOpacity(engine, unit.id);
+                                                return rowOpacity < 1 ? (
+                                                    <div key={unit.id} style={{ opacity: rowOpacity }}>{rowEl}</div>
+                                                ) : rowEl;
                                             })}
                                         </div>
                                     )}

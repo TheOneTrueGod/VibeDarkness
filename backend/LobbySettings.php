@@ -10,7 +10,7 @@ namespace App;
  */
 final class LobbySettings
 {
-    public const DEFAULTS = ['meshOrders' => true];
+    public const DEFAULTS = ['meshOrders' => true, 'activeFrameTimeLock' => false];
 
     /**
      * Every known key, in DEFAULTS order. A missing or mistyped value falls back to the default;

@@ -53,7 +53,10 @@ export type GameEventType =
     | 'cast_ended_early'
     | 'time_stop_started'
     | 'time_stop_ended'
+    | 'time_stop_exempt_changed'
     | 'world_pace_changed'
+    | 'active_frame_lock_started'
+    | 'active_frame_lock_ended'
     | 'fused_body_telegraph_started'
     | 'fused_body_reaction_frame'
     | 'special_tile_activated'
@@ -481,6 +484,39 @@ export interface TimeStopEndedEvent {
     gameTick: number;
 }
 
+/**
+ * An actor joined (`exempt: true`) or left (`exempt: false`) a running Time Stop's exempt set
+ * (`engine.addTimeStopExempt` / `removeTimeStopExempt`). Units feel it from the next tick's clock advance.
+ */
+export interface TimeStopExemptChangedEvent {
+    /** The Time Stop's id. */
+    id: string;
+    actorId: string;
+    exempt: boolean;
+    gameTick: number;
+}
+
+/**
+ * An Active Frame Time Lock opened (`game/activeFrameLock/`): its Time Stop `timeStopId` freezes everything but the
+ * casters (`casterIds`, in (ownerId, unitId) order), their casts' projectiles and the units they strike.
+ */
+export interface ActiveFrameLockStartedEvent {
+    timeStopId: string;
+    casterIds: string[];
+    gameTick: number;
+}
+
+/**
+ * An Active Frame Time Lock closed: nothing in it still moved (`settled`) or its Time Stop ran out (`cap`). Its
+ * casters are released at one order pause formed on this tick.
+ */
+export interface ActiveFrameLockEndedEvent {
+    timeStopId: string;
+    casterIds: string[];
+    reason: import('../abilities/activeFrameLockTypes').ActiveFrameLockEndReason;
+    gameTick: number;
+}
+
 /** World pace changed value at a tick boundary (focal dilation start/stop, Time Stop start/stop). */
 export interface WorldPaceChangedEvent {
     previousPace: number;
@@ -588,7 +624,10 @@ export type GameEventDataMap = {
     cast_ended_early: CastEndedEarlyEvent;
     time_stop_started: TimeStopStartedEvent;
     time_stop_ended: TimeStopEndedEvent;
+    time_stop_exempt_changed: TimeStopExemptChangedEvent;
     world_pace_changed: WorldPaceChangedEvent;
+    active_frame_lock_started: ActiveFrameLockStartedEvent;
+    active_frame_lock_ended: ActiveFrameLockEndedEvent;
     fused_body_telegraph_started: FusedBodyTelegraphStartedEvent;
     /** A Reactable fused body's reaction frame opened (`reactionLeadSeconds` before the burst). */
     fused_body_reaction_frame: FusedBodyTelegraphStartedEvent;

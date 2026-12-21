@@ -15,7 +15,9 @@
  * - {@link findImpendingFinalMoveNeed}: pre-tick lookahead (next to the select lookahead). Pauses the
  *   ITS preview cast, only when `sequentialTargetingPreviewCast.pauseForFinalMove` is set and the pause
  *   was not resolved yet. Never pauses a real (committed) timeline, nor during a story pause (a boss death
- *   animation plays out first).
+ *   animation plays out first), nor for a cast whose decision point was already offered
+ *   (`decisionPointConsumed`) or a unit whose order pauses are held (`isUnitOrderPauseHeld`, used by the
+ *   Active Frame Time Lock).
  * - {@link applyFinalMoveOnCrossing}: unit ability tick. The queued move is stored like any ITS movement
  *   re-input, as `movementByLabel[FINAL_MOVE_LABEL]` (serialized, carried by the committed order), and is
  *   applied on the tick the cast crosses the pause point, in preview and committed runs alike.
@@ -130,6 +132,9 @@ export function findImpendingFinalMoveNeed(engine: FinalMoveLookaheadEngine, dt:
     const active = unit.activeAbilities.find((a) =>
         isPreviewCastInstance(previewCast, unit.id, a.abilityId, a.startTime));
     if (!active || active.conditionalCancelPaused || active.awaitingPickLabel !== undefined) return null;
+    // The cast's decision point was already offered, or a holder (the Active Frame Time Lock) owns this unit's
+    // pauses and offers the move itself on release.
+    if (active.decisionPointConsumed === true || (engine.isUnitOrderPauseHeld?.(unit.id) ?? false)) return null;
     const ability = getAbility(active.abilityId);
     if (!ability) return null;
 

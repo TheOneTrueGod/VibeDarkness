@@ -19,7 +19,7 @@ import {
 const snap = (revision: number, meshOrders: boolean, lobbyId = 'L1'): LobbySettingsSnapshot => ({
     lobbyId,
     revision,
-    values: { meshOrders },
+    values: { meshOrders, activeFrameTimeLock: false },
 });
 
 function Probe() {
