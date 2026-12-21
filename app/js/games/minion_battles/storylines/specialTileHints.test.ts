@@ -43,8 +43,9 @@ describe('describeSpecialTile', () => {
 
     it('cave crystal: damage follows the tile emission (HP) and the world DayLight multiplier', () => {
         const hurt = caveCrystal({ hp: 1, maxHp: 4 });
-        const expected = dayLightDamageForIntensity(specialTileLightEmission(hurt), 0.5);
-        expect(describeSpecialTile(hurt, { dayLightDamageMultiplier: 0.5 })!.text).toContain(`${expected} damage`);
+        const expected = dayLightDamageForIntensity(specialTileLightEmission(hurt), 2);
+        expect(expected).toBeGreaterThan(0);
+        expect(describeSpecialTile(hurt, { dayLightDamageMultiplier: 2 })!.text).toContain(`${expected} damage`);
         expect(describeSpecialTile(caveCrystal(), { dayLightDamageMultiplier: 0 })!.text).not.toContain('damage');
     });
 

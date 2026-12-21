@@ -12,7 +12,7 @@ import { ROUND_DURATION } from '../gameConstants';
 import { DAMAGE_VISUAL_KIND_DAYLIGHT } from '../EventBus';
 
 /** Damage dealt per 1.0 DayLight intensity each damage pulse. */
-export const DAYLIGHT_DAMAGE_PER_INTENSITY = 2;
+export const DAYLIGHT_DAMAGE_PER_INTENSITY = 1;
 
 /** How often DayLight damage pulses, in rounds (aligned with even DOT milestones). */
 export const DAYLIGHT_DAMAGE_INTERVAL_ROUNDS = 0.25;

@@ -33,7 +33,7 @@ function mockEngine(intensity: number, dayLightDamageMultiplier?: number) {
 const DAYLIGHT_DAMAGE_OPTS = { visualKind: DAMAGE_VISUAL_KIND_DAYLIGHT, source: { kind: 'hazard' } };
 
 describe('tickDayLightDamage', () => {
-    it('damages dark creatures by 2× DayLight intensity on even DOT milestones', () => {
+    it('damages dark creatures in proportion to DayLight intensity on even DOT milestones', () => {
         const unit = mockUnit({ characterId: 'dark_wolf' });
         const engine = mockEngine(3);
 
