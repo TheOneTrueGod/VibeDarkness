@@ -36,6 +36,7 @@ import {
     trainingCampsiteDescription,
 } from '../../../../../storylines/worldOfDarkness/chapter3.script';
 import { CORE_UPGRADE_TRAINING_TIER, TRAINING_TREE_ID } from '../../../../../researchTrees/trees/training';
+import type { ResearchTag } from '../../../../../researchTrees/types';
 import type { PostMissionStoryDef, ResearchRewardSlot } from '../../storyTypes';
 import { MISSION_MAP_DISABLED } from '../../types';
 
@@ -69,24 +70,38 @@ export const CAMPSITE_CH3_RESEARCH_MAX_TIER = 12;
 
 const CAMPSITE_SCRIPT = chapter2Scripts.campsite;
 
-function campsiteResearchSlots(minTier: number, maxTier: number): ResearchRewardSlot[] {
+/** Chapter 3 rest spots also offer `restSpot` research (e.g. Bright Reserves), which Core Upgrades never do. */
+const CH3_REST_SPOT_ALLOW_TAGS: ResearchTag[] = ['restSpot'];
+
+function campsiteResearchSlots(minTier: number, maxTier: number, allowTags?: ResearchTag[]): ResearchRewardSlot[] {
     return Array.from({ length: CAMPSITE_CORE_PICKS }, () => ({
         tag: 'core' as const,
         random: true,
         omitWhenUnavailable: true,
         minTier,
         maxTier,
+        ...(allowTags ? { allowTags } : {}),
     }));
 }
 
-/** `offers` random slots from one research tree, ranks `minTier`–`maxTier`; a slot with nothing left is dropped. */
-export function randomTreeResearchSlots(treeId: string, offers: number, minTier: number, maxTier: number): ResearchRewardSlot[] {
+/**
+ * `offers` random slots from one research tree, ranks `minTier`–`maxTier`; a slot with nothing left is dropped.
+ * `allowTags` lets them offer opt-in tagged nodes (see `OPT_IN_RESEARCH_TAGS`).
+ */
+export function randomTreeResearchSlots(
+    treeId: string,
+    offers: number,
+    minTier: number,
+    maxTier: number,
+    allowTags?: ResearchTag[],
+): ResearchRewardSlot[] {
     return Array.from({ length: offers }, () => ({
         treeId,
         random: true,
         omitWhenUnavailable: true,
         minTier,
         maxTier,
+        ...(allowTags ? { allowTags } : {}),
     }));
 }
 
@@ -197,12 +212,12 @@ export const CAMPSITE_2 = new CampsiteMission(CAMPSITE_2_MISSION_ID, {
 export const CAMPSITE_CH3_CROSSROADS = new CampsiteMission(
     CAMPSITE_CH3_CROSSROADS_MISSION_ID,
     castleMapPosition(61.42, 46.5),
-    campsiteResearchSlots(CAMPSITE_CH3_RESEARCH_MIN_TIER, CAMPSITE_CH3_RESEARCH_MAX_TIER),
+    campsiteResearchSlots(CAMPSITE_CH3_RESEARCH_MIN_TIER, CAMPSITE_CH3_RESEARCH_MAX_TIER, CH3_REST_SPOT_ALLOW_TAGS),
     { disabled: MISSION_MAP_DISABLED },
 );
 
-/** Hunger (food) the training campsite recovers. */
-export const CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY = 50;
+/** Hunger (food) the training campsite recovers, the same as every rest spot. */
+export const CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY = CAMPSITE_HUNGER_RECOVERY;
 /** Training upgrades (Training tree, Core Upgrade rank) offered at the training campsite; the player picks one. */
 export const CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS = 6;
 /** How far north of the campfires (tiles) the training campsite's node sits, to clear the kennels' node. */
@@ -218,7 +233,13 @@ export const CAMPSITE_CH3_TRAINING = new CampsiteMission(
         x: (TRAINING_WEST_FIRE.x + TRAINING_EAST_FIRE.x) / 2,
         y: (TRAINING_WEST_FIRE.y + TRAINING_EAST_FIRE.y) / 2 - CAMPSITE_CH3_TRAINING_NORTH_SHIFT_TILES * WOD_CH3_TILE_PX,
     },
-    randomTreeResearchSlots(TRAINING_TREE_ID, CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS, CORE_UPGRADE_TRAINING_TIER, CORE_UPGRADE_TRAINING_TIER),
+    randomTreeResearchSlots(
+        TRAINING_TREE_ID,
+        CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS,
+        CORE_UPGRADE_TRAINING_TIER,
+        CORE_UPGRADE_TRAINING_TIER,
+        CH3_REST_SPOT_ALLOW_TAGS,
+    ),
     {
         hungerRecovery: CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY,
         description: trainingCampsiteDescription(CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY),
@@ -232,6 +253,6 @@ export const CAMPSITE_CH3_TRAINING = new CampsiteMission(
 export const CAMPSITE_CH3_WALLS = new CampsiteMission(
     CAMPSITE_CH3_WALLS_MISSION_ID,
     castleMapPosition(61, 43),
-    campsiteResearchSlots(CAMPSITE_CH3_RESEARCH_MIN_TIER, CAMPSITE_CH3_RESEARCH_MAX_TIER),
+    campsiteResearchSlots(CAMPSITE_CH3_RESEARCH_MIN_TIER, CAMPSITE_CH3_RESEARCH_MAX_TIER, CH3_REST_SPOT_ALLOW_TAGS),
     { disabled: MISSION_MAP_DISABLED },
 );

@@ -14,8 +14,8 @@ import { KNOWLEDGE_RESEARCH } from '../../../../../accountKnowledge';
 import { CORE_ITEM_IDS } from '../../../character_defs/items';
 import { getResearchNodeChromeTree, getResearchTree } from '../../../../../researchTrees/list';
 import {
-    BRIGHT_RESERVES_GATHER_LIGHT_ADD,
     BRIGHT_RESERVES_LIGHT_MAX_ADD,
+    BRIGHT_RESERVES_MAX_HEALTH_ADD,
     DEEP_WELL_GRAVITY_MAX_ADD,
     DEEP_WELL_GRAVITY_MAX_PER_ROUND_ADD,
     DEEP_WELL_GRAVITY_MIN_PER_ROUND_ADD,
@@ -46,7 +46,9 @@ import {
     EARTH_TREE_ID,
     earthTree,
 } from '../../../../../researchTrees/trees/earth';
-import { LIGHT_NODE_CORE, LIGHT_TREE_ID } from '../../../../../researchTrees/trees/light';
+import { LIGHT_CORE_MAX_HEALTH_MULT, LIGHT_NODE_CORE, LIGHT_TREE_ID } from '../../../../../researchTrees/trees/light';
+import { CAMPSITE_CH3_TRAINING } from './campsite';
+import { getDefaultHp, PLAYER_CHARACTER_ID } from '../../../game/units/unit_defs/unitDef';
 import { ARMORY_NODE_CORE, ARMORY_TREE_ID } from '../../../../../researchTrees/trees/armory';
 import { STORM_NODE_CORE, STORM_TREE_ID } from '../../../../../researchTrees/trees/storm';
 import { GRAVITY_NODE_CORE, GRAVITY_TREE_ID } from '../../../../../researchTrees/trees/gravity';
@@ -67,6 +69,7 @@ import { LIGHT_STARTING_MAX } from '../../../resources/Light';
 import { type Charge, CHARGE_MAX, CHARGE_MISSION_START, CHARGE_PER_ROUND } from '../../../resources/Charge';
 import { STATIC_MAX, STATIC_MISSION_START } from '../../../resources/Static';
 import { GATHER_LIGHT_ABILITY_ID } from '../../../card_defs/08_light_core/0804_GatherLight/0804Constants';
+import { researchTagsAllowedBySlot } from '../../../../../researchTrees/types';
 import {
     GALE_SPIN_ABILITY_ID,
     GALE_SPIN_EXTRA_TURNS,
@@ -185,7 +188,8 @@ describe('Chapter 3 Core Upgrade', () => {
         const earth = offeredNodeIds({ [EARTH_TREE_ID]: [EARTH_NODE_EARTH_CORE] }, [CORE_ITEM_IDS.EarthCore]);
         expect(earth.sort()).toEqual([TRAINING_NODE_HEALTHY, TRAINING_NODE_MIGHTY, TRAINING_NODE_EARTH_ATTUNED].sort());
 
-        expect(offeredNodeIds({ [LIGHT_TREE_ID]: [LIGHT_NODE_CORE] }, [CORE_ITEM_IDS.LightCore])).toContain(TRAINING_NODE_BRIGHT_RESERVES);
+        // Bright Reserves is a rest spot node: Core Upgrades never offer it.
+        expect(offeredNodeIds({ [LIGHT_TREE_ID]: [LIGHT_NODE_CORE] }, [CORE_ITEM_IDS.LightCore])).not.toContain(TRAINING_NODE_BRIGHT_RESERVES);
         expect(offeredNodeIds({ [ARMORY_TREE_ID]: [ARMORY_NODE_CORE] }, [CORE_ITEM_IDS.ArmoryCore])).toContain(TRAINING_NODE_SPARE_CHARGE);
         expect(offeredNodeIds({ [STORM_TREE_ID]: [STORM_NODE_CORE] }, [CORE_ITEM_IDS.StormCore])).toContain(TRAINING_NODE_STORED_STATIC);
         expect(offeredNodeIds({ [GRAVITY_TREE_ID]: [GRAVITY_NODE_CORE] }, [CORE_ITEM_IDS.GravityCore])).toContain(TRAINING_NODE_DEEP_WELL);
@@ -271,13 +275,35 @@ describe('Core-specific Training nodes', () => {
         }).player;
     }
 
-    it('Bright Reserves raises max Light and carries a Gather Light yield modifier', () => {
+    it('Bright Reserves raises max Light and Max Health (scaled by Light Core), and leaves Gather Light alone', () => {
         const player = spawn([CORE_ITEM_IDS.LightCore], {
             [LIGHT_TREE_ID]: [LIGHT_NODE_CORE],
             [TRAINING_TREE_ID]: [TRAINING_NODE_BRIGHT_RESERVES],
         });
+        const coreOnly = spawn([CORE_ITEM_IDS.LightCore], { [LIGHT_TREE_ID]: [LIGHT_NODE_CORE] });
         expect(player.getResource('light')?.max).toBe(LIGHT_STARTING_MAX + BRIGHT_RESERVES_LIGHT_MAX_ADD);
-        expect(player.abilityModifiers[GATHER_LIGHT_ABILITY_ID]?.resourceGainFlat).toBe(BRIGHT_RESERVES_GATHER_LIGHT_ADD);
+        expect(player.maxHp - coreOnly.maxHp).toBe(Math.round(BRIGHT_RESERVES_MAX_HEALTH_ADD * LIGHT_CORE_MAX_HEALTH_MULT));
+        expect(coreOnly.maxHp).toBe(Math.round(getDefaultHp(PLAYER_CHARACTER_ID) * LIGHT_CORE_MAX_HEALTH_MULT));
+        expect(player.abilityModifiers[GATHER_LIGHT_ABILITY_ID]?.resourceGainFlat).toBeUndefined();
+    });
+
+    it('Bright Reserves is offered at the chapter 3 training rest spot', () => {
+        const choice = CAMPSITE_CH3_TRAINING.postMissionStory.phrases.find((p): p is ChoicePhrase => p.type === 'choice');
+        const rows = resolveResearchRewardSlots(
+            choice?.researchRewardSlots ?? [],
+            { [LIGHT_TREE_ID]: [LIGHT_NODE_CORE] },
+            [CORE_ITEM_IDS.LightCore],
+            'seed',
+            { accountKnowledge: KNOWLEDGE },
+        );
+        expect(rows.map((row) => (row.action as { nodeId: string }).nodeId)).toContain(TRAINING_NODE_BRIGHT_RESERVES);
+    });
+
+    it('opt-in tags only match slots that name them', () => {
+        expect(researchTagsAllowedBySlot(['stat', 'restSpot'], undefined, undefined)).toBe(false);
+        expect(researchTagsAllowedBySlot(['stat', 'restSpot'], undefined, ['restSpot'])).toBe(true);
+        expect(researchTagsAllowedBySlot(['stat', 'restSpot'], 'restSpot', undefined)).toBe(true);
+        expect(researchTagsAllowedBySlot(['stat'], undefined, undefined)).toBe(true);
     });
 
     it('Spare Charge raises max and starting Charge, not recovery', () => {

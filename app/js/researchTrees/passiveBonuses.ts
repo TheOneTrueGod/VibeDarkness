@@ -167,6 +167,9 @@ function pruneZeroEntries(result: PassiveBonuses): void {
     }
 }
 
+/** Slack for float error before flooring, so `90 * 1.4` (125.99999999999999) floors to 126. */
+const FLOOR_EPSILON = 1e-9;
+
 /**
  * Apply add+mult to a base numeric stat. Integer results are floored.
  */
@@ -175,7 +178,7 @@ export function applyPassiveBonusToBase(
     entry: { add: number; mult: number } | undefined,
 ): number {
     if (!entry) return Math.floor(base);
-    return Math.floor((base + entry.add) * entry.mult);
+    return Math.floor((base + entry.add) * entry.mult + FLOOR_EPSILON);
 }
 
 export { ATTACK_DAMAGE_MULT_PER_POINT };

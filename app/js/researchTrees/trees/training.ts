@@ -5,7 +5,6 @@ import { DescriptiveValue } from '../descriptiveValue';
 import { WEAPON_ITEM_CHARGED_ROCKS } from './weaponTreeIds';
 import { statPillToken } from '../../characterStats';
 import { CORE_ITEM_IDS } from '../../games/minion_battles/character_defs/items';
-import { GATHER_LIGHT_ABILITY_ID } from '../../games/minion_battles/card_defs/08_light_core/0804_GatherLight/0804Constants';
 import { EARTH_NODE_EARTH_CORE, EARTH_TREE_ID } from './earth';
 import { LIGHT_TREE_ID } from './light';
 import { ARMORY_TREE_ID } from './armory';
@@ -80,9 +79,9 @@ export const EARTH_ATTUNED_CLAW_USES = 1;
 /** Card ids Earth Attuned boosts: Bone Claws and its Digging Claws upgrade. */
 export const EARTH_ATTUNED_CLAW_ABILITY_IDS = ['0111', '0534'] as const;
 export const EARTH_ATTUNED_COST = { attunement: 10, vigor: 5, metal: 9 };
-/** Bright Reserves: extra max Light, and extra Light per Gather Light. */
+/** Bright Reserves: extra max Light and flat Max Health (Light Core's +40% scales it to +14). */
 export const BRIGHT_RESERVES_LIGHT_MAX_ADD = 2;
-export const BRIGHT_RESERVES_GATHER_LIGHT_ADD = 1;
+export const BRIGHT_RESERVES_MAX_HEALTH_ADD = 10;
 /** Spare Charge: extra max Charge and extra Charge at mission start. */
 export const SPARE_CHARGE_MAX_ADD = 1;
 /** Stored Static: extra max Static and extra Static at mission start. */
@@ -328,7 +327,7 @@ export const trainingTree: ResearchTreeDef = {
         {
             id: TRAINING_NODE_BRIGHT_RESERVES,
             title: 'Bright Reserves',
-            description: `+{${BRIGHT_RESERVES_LIGHT_MAX_ADD}} max Light, and Gather Light yields +{${BRIGHT_RESERVES_GATHER_LIGHT_ADD}} more.`,
+            description: `+{${BRIGHT_RESERVES_LIGHT_MAX_ADD}} max Light ${statPillToken('health', `+${BRIGHT_RESERVES_MAX_HEALTH_ADD}`)}`,
             flavorText: 'Hold a little more of the day inside you.',
             order: 82,
             tier: CORE_UPGRADE_TRAINING_TIER,
@@ -336,15 +335,14 @@ export const trainingTree: ResearchTreeDef = {
             prereqNodeIds: [],
             exclusiveWithNodeIds: [],
             chromeTreeId: LIGHT_TREE_ID,
+            // Chapter 3 rest spots only: Core Upgrades and other Training offers leave it out.
+            tags: ['restSpot'],
             requirements: [{ type: 'characterHasEquippedItem', itemId: CORE_ITEM_IDS.LightCore }],
             cost: TRAINING_CORE_NODE_COST,
             effects: [{ type: 'increaseResourceMax', resourceId: 'light', amount: BRIGHT_RESERVES_LIGHT_MAX_ADD }],
-            abilityResearchModifiers: [
-                {
-                    abilitySpecification: { type: 'abilityId', abilityId: GATHER_LIGHT_ABILITY_ID },
-                    resourceGainFlat: BRIGHT_RESERVES_GATHER_LIGHT_ADD,
-                },
-            ],
+            passiveBonus: {
+                [PassiveStatKey.MaxHealth]: { add: BRIGHT_RESERVES_MAX_HEALTH_ADD },
+            },
         },
         {
             id: TRAINING_NODE_SPARE_CHARGE,

@@ -4,7 +4,7 @@
  * Adding one is an edit here (plus its icon in `components/StatPill.tsx`).
  */
 
-import { ATTACK_DAMAGE_MULT_PER_POINT } from './researchTrees/types';
+import { ATTACK_DAMAGE_MULT_PER_POINT, PassiveStatKey, type PassiveBonuses } from './researchTrees/types';
 
 /**
  * `resource`: a pool the unit spends or loses (Health). `stat`: a number that scales what the unit does
@@ -13,7 +13,15 @@ import { ATTACK_DAMAGE_MULT_PER_POINT } from './researchTrees/types';
 export type CharacterValueKind = 'resource' | 'stat';
 
 export const CHARACTER_STAT_DEFS = [
-    { key: 'health', label: 'Max Health', color: '#22c55e', kind: 'resource', reminder: null },
+    {
+        key: 'health',
+        label: 'Max Health',
+        color: '#22c55e',
+        kind: 'resource',
+        reminder: null,
+        // Max Health is `(base + adds) * mult`, so a +N pill is worth N * mult to this character.
+        scaledByPassive: PassiveStatKey.MaxHealth,
+    },
     {
         key: 'attack',
         label: 'Attack',
@@ -21,6 +29,7 @@ export const CHARACTER_STAT_DEFS = [
         kind: 'stat',
         // Spelled with tokens so the reminder card draws the pill: "[sword +1] = +10% damage".
         reminder: `{stat:attack:+1} = {+${Math.round(ATTACK_DAMAGE_MULT_PER_POINT * 100)}%} damage`,
+        scaledByPassive: null,
     },
 ] as const satisfies readonly {
     key: string;
@@ -32,6 +41,12 @@ export const CHARACTER_STAT_DEFS = [
      * (like keyword cards beside ability tooltips). Description-token syntax; null when the pill says it all.
      */
     reminder: string | null;
+    /**
+     * The passive whose `mult` scales this stat's flat bonuses (the stat is `(base + adds) * mult`), so a
+     * flat pill shows what it is worth to this character ({@link scaleStatPillsInText}). Null when no mult
+     * scales the stat's adds.
+     */
+    scaledByPassive: PassiveStatKey | null;
 }[];
 
 export type CharacterStatKey = (typeof CHARACTER_STAT_DEFS)[number]['key'];
@@ -77,6 +92,25 @@ export function statRemindersInText(text: string): { key: CharacterStatKey; titl
         if (def.reminder) out.push({ key: pill.key, title: def.label, reminder: def.reminder });
     }
     return out;
+}
+
+const FLAT_STAT_PILL_RE = /\{stat:([a-z]+):([+-]?)(\d+(?:\.\d+)?)\}/g;
+
+/**
+ * Flat stat pills in `text` rewritten to what they are worth to a character with these passives: a stat
+ * whose adds a mult scales ({@link CharacterStatDef.scaledByPassive}) shows its amount times that mult,
+ * rounded (with Light Core's +40% Max Health, Healthy's `+20` reads `+28`). Percent pills and unscaled
+ * stats are left as written.
+ */
+export function scaleStatPillsInText(text: string, passives: PassiveBonuses | undefined): string {
+    if (!passives) return text;
+    return text.replace(FLAT_STAT_PILL_RE, (token, key: string, sign: string, amount: string) => {
+        if (!isCharacterStatKey(key)) return token;
+        const passiveKey = characterStatDef(key).scaledByPassive;
+        const mult = passiveKey ? passives[passiveKey]?.mult ?? 1 : 1;
+        if (mult === 1) return token;
+        return statPillToken(key, `${sign}${Math.round(Number(amount) * mult)}`);
+    });
 }
 
 /** Plain-text form of a stat pill (titles, tooltips, logs). */

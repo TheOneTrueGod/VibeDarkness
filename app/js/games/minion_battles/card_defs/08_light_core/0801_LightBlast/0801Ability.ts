@@ -17,11 +17,8 @@ import { areEnemies } from '../../../game/teams';
 import type { Unit } from '../../../game/units/Unit';
 import { applyHeal } from '../../../game/units/unitHeal';
 import { Effect } from '../../../game/effects/Effect';
-import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
-import {
-    formatTooltipLegacyLines,
-    type TooltipTokenBindings,
-} from '../../../abilities/tooltipTokens';
+import { flatDamageFor, flatDamageTooltip } from '../../../abilities/archetypes/flatDamage';
+import type { TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import {
     collectStrictAoEHits,
     extractCommittedUnitIds,
@@ -61,8 +58,8 @@ const TOOLTIP_LINES = [
     `Deal {{DAMAGE}} damage to up to {{MAX_TARGETS}} enemies, heal allies for {{HEAL}} health, and {Bright ${LIGHT_BLAST_BRIGHT_MAGNITUDE}}`,
 ] as const;
 
+/** Every binding but `DAMAGE`, which adds the caster's research `damageFlat` (Increased Radiance). */
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
-    DAMAGE: { kind: 'damage', base: LIGHT_BLAST_DAMAGE },
     MAX_TARGETS: { kind: 'plain', value: LIGHT_BLAST_MAX_TARGETS },
     HEAL: { kind: 'magnitude', value: LIGHT_BLAST_HEAL },
 };
@@ -173,7 +170,7 @@ export const LightBlastAbility = defineAbility({
                         attackerY: pos.y,
                         attackerId: ctx.caster.id,
                         abilityId: CARD_ID,
-                        damage: LIGHT_BLAST_DAMAGE,
+                        damage: flatDamageFor(CARD_ID, LIGHT_BLAST_DAMAGE, ctx.caster),
                         attackType: 'melee',
                     });
                 }
@@ -210,13 +207,7 @@ export const LightBlastAbility = defineAbility({
         return { minRange: 0, maxRange: MAX_RANGE };
     },
 
-    getTooltipText(gameState?: unknown): string[] {
-        return formatTooltipLegacyLines(
-            TOOLTIP_LINES,
-            TOOLTIP_BINDINGS,
-            resolveTooltipContext(gameState, { ability: { id: CARD_ID } }),
-        );
-    },
+    getTooltipText: flatDamageTooltip(CARD_ID, LIGHT_BLAST_DAMAGE, () => [...TOOLTIP_LINES], TOOLTIP_BINDINGS),
 
 });
 

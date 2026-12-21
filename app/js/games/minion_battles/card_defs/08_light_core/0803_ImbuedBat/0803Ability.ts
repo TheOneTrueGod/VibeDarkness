@@ -27,11 +27,8 @@ import { tryDamageOrBlock } from '../../../abilities/blockingHelpers';
 import type { Unit } from '../../../game/units/Unit';
 import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
 import { EngineWithGatherLight, spawnGatherLightWindupRing } from '@/games/minion_battles/abilities/gatherLightHelpers';
-import { resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
-import {
-    formatTooltipLegacyLines,
-    type TooltipTokenBindings,
-} from '../../../abilities/tooltipTokens';
+import { flatDamageFor, flatDamageTooltip } from '../../../abilities/archetypes/flatDamage';
+import type { TooltipTokenBindings } from '../../../abilities/tooltipTokens';
 import {
     resolveStrictAoEHits,
     splitSelectOrderTargets,
@@ -59,13 +56,13 @@ export const LIGHT_CONE_DAMAGE = 8;
 const LIGHT_CONE_MAX_TARGETS = 5;
 
 const TOOLTIP_LINES = [
-    'Deal {{DAMAGE}} damage to up to {{MAX_TARGETS}} enemies and {{KNOCKBACK}}. An arc ahead deals {{DAMAGE_2}} damage to up to {{LIGHT_CONE_MAX_TARGETS}} enemies',
+    'Deal {{DAMAGE}} damage to up to {{MAX_TARGETS}} targets and {{KNOCKBACK}}. An arc ahead deals {{DAMAGE_2}} damage to up to {{LIGHT_CONE_MAX_TARGETS}} enemies',
 ] as const;
 
+/** Every binding but `DAMAGE`, which adds the caster's research `damageFlat` (Radiant Reach). */
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
-    DAMAGE: { kind: 'damage', base: PRIMARY_DAMAGE },
     MAX_TARGETS: { kind: 'plain', value: MAX_TARGETS },
-    KNOCKBACK: { kind: 'knockback', tier: KNOCKBACK_TIER },
+    KNOCKBACK: { kind: 'knockback', tier: KNOCKBACK_TIER, phrase: 'knock them back' },
     DAMAGE_2: { kind: 'damage', base: LIGHT_CONE_DAMAGE },
     LIGHT_CONE_MAX_TARGETS: { kind: 'plain', value: LIGHT_CONE_MAX_TARGETS },
 };
@@ -184,8 +181,9 @@ const imbuedBatBehaviour = CastBehaviours.MeleeAttack()
             });
         }
     })
-    .withDamage(PRIMARY_DAMAGE)
-    .withKnockback(3);
+    // Research `damageFlat` (Radiant Reach) adds to the mace hit only; the light arc stays LIGHT_CONE_DAMAGE.
+    .withDamage((ctx) => flatDamageFor(CARD_ID, PRIMARY_DAMAGE, ctx.caster))
+    .withKnockback(KNOCKBACK_TIER);
 
 // ---- Ability export ----
 
@@ -247,11 +245,5 @@ export const ImbuedBatAbility = defineAbility({
         spawnRadiusScaledChargeUp(engine as { addEffect(effect: Effect): void }, caster, IMBUED_BAT_PROFILE);
     },
 
-    getTooltipText(gameState?: unknown): string[] {
-        return formatTooltipLegacyLines(
-            TOOLTIP_LINES,
-            TOOLTIP_BINDINGS,
-            resolveTooltipContext(gameState, { ability: { id: CARD_ID } }),
-        );
-    },
+    getTooltipText: flatDamageTooltip(CARD_ID, PRIMARY_DAMAGE, () => [...TOOLTIP_LINES], TOOLTIP_BINDINGS),
 });

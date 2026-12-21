@@ -1,7 +1,8 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { isDisabledResearchNode, type ResearchNodeDef, type ResearchNodeLevels, type ResearchTreeDef } from '../../../../researchTrees/types';
 import { getResearchNodePurchaseCost } from '../../../../researchTrees/evaluator';
 import { getNodeMaxLevels } from '../../../../researchTrees/passiveBonuses';
+import { resolveResearchNodeDescription } from '../../../../researchTrees/researchNodeDescription';
 import { getResearchNodeChromeTree, getResearchTreeContainingNode } from '../../../../researchTrees/list';
 import { researchChromeSurfaceStyle, resolveResearchTreeChrome } from '../../../../researchTrees/researchTreeChrome';
 import ResourcePill, {
@@ -217,6 +218,11 @@ export default function ResearchNodeCard({
     const showRequirementsStrip = showPrereqRow && hasUnmetResearchRequirements(researchRequirementEntries);
     const [reqHover, setReqHover] = useState(false);
     const owningTree = treeProp ?? getResearchTreeContainingNode(node.id);
+    // Stat pills read as worth to this character (Light Core's +40% Max Health shows Healthy as +28).
+    const description = useMemo(
+        () => resolveResearchNodeDescription(node, researchTrees, researchNodeLevels),
+        [node, researchTrees, researchNodeLevels],
+    );
     const { hasContent: hasTooltipContent, content: tooltipGroup } = useResearchNodeTooltipContent({
         node,
         tree: owningTree,
@@ -343,7 +349,7 @@ export default function ResearchNodeCard({
             <div
                 className={`${descSizeClass} shrink-0 ${bodyTextClass} line-clamp-3`}
                 // Full text on hover when the clamp cuts the description short.
-                title={researchDescriptionPlainText(node.description)}
+                title={researchDescriptionPlainText(description)}
                 style={{
                     display: '-webkit-box',
                     WebkitLineClamp: descClampLines,
@@ -357,7 +363,7 @@ export default function ResearchNodeCard({
                         : { minHeight: 0 }),
                 }}
             >
-                <ResearchDescriptionText text={node.description} keyPrefix={`${node.id}-desc`} textClass={bodyTextClass} />
+                <ResearchDescriptionText text={description} keyPrefix={`${node.id}-desc`} textClass={bodyTextClass} />
             </div>
             </div>
             {showCost && (

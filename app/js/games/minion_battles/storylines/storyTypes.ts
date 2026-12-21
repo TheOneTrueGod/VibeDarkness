@@ -169,6 +169,11 @@ export type ResearchRewardSlot =
         /** Only nodes carrying this tag (tree tags + node tags), e.g. `'weapon'`. */
         tag?: ResearchTag;
         /**
+         * Opt-in tags (`OPT_IN_RESEARCH_TAGS`, e.g. `'restSpot'`) this slot may also offer. Nodes with an
+         * opt-in tag are left out of any slot that does not name it here or as its `tag`.
+         */
+        allowTags?: ResearchTag[];
+        /**
          * Pick a seeded-random matching node instead of the first one. Random slots only offer
          * what the player could legitimately unlock: tree open, prereqs met, requirements truly
          * met (no `missionReward`-only nodes such as alternative Cores).

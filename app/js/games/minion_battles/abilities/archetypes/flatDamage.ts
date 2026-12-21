@@ -7,7 +7,7 @@
  */
 import type { Unit } from '../../game/units/Unit';
 import { getAbilityDamageForDisplay } from '../damageModifiers';
-import { resolveTooltipContext } from '../abilityModifierHelpers';
+import { getAbilityModifier, resolveTooltipContext } from '../abilityModifierHelpers';
 import { formatTooltipLegacyLines, type TooltipTokenBindings } from '../tooltipTokens';
 
 /** Base damage plus the caster's `damageFlat` research on this ability. */
@@ -36,9 +36,11 @@ export function flatDamageTooltip(
             line.includes('{{DAMAGE}}') ? line : line.split(`{${base}}`).join('{{DAMAGE}}'),
         );
         const tipCtx = resolveTooltipContext(gameState, { ability: { id: abilityId } });
+        // In battle from the caster; out of battle (research preview) from the research snapshot.
+        const damageFlat = getAbilityModifier(gameState, tipCtx.attacker, abilityId).damageFlat ?? 0;
         const bindings: TooltipTokenBindings = {
             ...extraBindings,
-            DAMAGE: { kind: 'damage', base: flatDamageFor(abilityId, base, tipCtx.attacker) },
+            DAMAGE: { kind: 'damage', base: base + damageFlat },
         };
         return formatTooltipLegacyLines(templates, bindings, tipCtx);
     };

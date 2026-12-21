@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import '../games/minion_battles/abilities/AbilityRegistry';
+import { LightBlastAbility } from '../games/minion_battles/card_defs/08_light_core/0801_LightBlast/0801Ability';
+import { LIGHT_INCREASED_RADIANCE_DAMAGE_ADD } from './trees/light';
 import { computeAbilityModifiersFromResearch } from './evaluator';
 import { LIGHT_BLAST_ABILITY_ID } from '../games/minion_battles/card_defs/08_light_core/0801_LightBlast/0801Constants';
 import {
@@ -22,6 +25,7 @@ describe('Increased Radiance research', () => {
             abilitySpecification: { type: 'abilityId', abilityId: LIGHT_BLAST_ABILITY_ID },
             rangeMult: LIGHT_INCREASED_RADIANCE_RANGE_MULT,
             maxUsesFlat: LIGHT_INCREASED_RADIANCE_USES_PER_RANK,
+            damageFlat: LIGHT_INCREASED_RADIANCE_DAMAGE_ADD,
         });
     });
 
@@ -53,5 +57,17 @@ describe('Increased Radiance research', () => {
             { [LIGHT_TREE_ID]: { [LIGHT_NODE_INCREASED_RADIANCE]: LIGHT_INCREASED_RADIANCE_LEVELS } },
         );
         expect(rankMax[LIGHT_BLAST_ABILITY_ID]?.rangeMult).toBe(LIGHT_INCREASED_RADIANCE_RANGE_MULT);
+    });
+});
+
+describe('Increased Radiance damage', () => {
+    it('raises Light Blast damage from 8 to 10', () => {
+        expect(LightBlastAbility.getTooltipText({ researchTrees: { [LIGHT_TREE_ID]: [] } }).join(' ')).toContain('Deal {8} damage');
+        const text = LightBlastAbility.getTooltipText({
+            researchTrees: { [LIGHT_TREE_ID]: [LIGHT_NODE_INCREASED_RADIANCE] },
+            researchNodeLevels: { [LIGHT_TREE_ID]: { [LIGHT_NODE_INCREASED_RADIANCE]: 1 } },
+        }).join(' ');
+        expect(text).toContain(`Deal {${8 + LIGHT_INCREASED_RADIANCE_DAMAGE_ADD}} damage`);
+        expect(LIGHT_INCREASED_RADIANCE_DAMAGE_ADD).toBe(2);
     });
 });

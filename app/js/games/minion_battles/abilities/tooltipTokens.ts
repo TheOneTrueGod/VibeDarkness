@@ -43,8 +43,12 @@ export type TooltipTokenBinding =
     | { kind: 'plain'; value: string | number; decimals?: number }
     /** A strength that is not the word "damage" (a heal). Verbal tooltips say a word for it. */
     | { kind: 'magnitude'; value: number; decimals?: number }
-    | { kind: 'knockback'; tier: number }
-    | { kind: 'pull'; tier: number };
+    /**
+     * `phrase`: say the keyword as words in the sentence (`knock them back`), one of the keyword's
+     * `inlineForms` so it still opens the reminder card. Omit for `Knockback N`.
+     */
+    | { kind: 'knockback'; tier: number; phrase?: string }
+    | { kind: 'pull'; tier: number; phrase?: string };
 
 export type TooltipTokenBindings = Record<string, TooltipTokenBinding>;
 
@@ -96,12 +100,12 @@ const DEFAULT_KIND_RESOLVERS: Record<TooltipTokenBinding['kind'], TooltipTokenKi
         return { text: formatTooltipNumber(value, decimals), role: 'dynamic', magnitude: true };
     },
     knockback: (binding) => {
-        const tier = (binding as { kind: 'knockback'; tier: number }).tier;
-        return { text: formatKeywordText('knockback', tier), role: 'dynamic' };
+        const { tier, phrase } = binding as { kind: 'knockback'; tier: number; phrase?: string };
+        return { text: phrase ?? formatKeywordText('knockback', tier), role: 'dynamic' };
     },
     pull: (binding) => {
-        const tier = (binding as { kind: 'pull'; tier: number }).tier;
-        return { text: formatKeywordText('pull', tier), role: 'dynamic' };
+        const { tier, phrase } = binding as { kind: 'pull'; tier: number; phrase?: string };
+        return { text: phrase ?? formatKeywordText('pull', tier), role: 'dynamic' };
     },
 };
 

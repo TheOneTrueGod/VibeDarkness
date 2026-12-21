@@ -6,7 +6,7 @@ import { GATHER_LIGHT_ABILITY_ID, GATHER_LIGHT_WIDE_TAG } from '../games/minion_
 import { IMBUED_BAT_ABILITY_ID } from '../games/minion_battles/card_defs/08_light_core/0803_ImbuedBat/0803Constants';
 import {
     LIGHT_CORE_FOLLOWUP_TIER,
-    LIGHT_CORE_MAX_HEALTH_ADD,
+    LIGHT_CORE_MAX_HEALTH_MULT,
     LIGHT_CORE_MOVEMENT_PENALTY,
     LIGHT_IMBUEMENT_TIER,
     LIGHT_NODE_CORE,
@@ -36,15 +36,15 @@ describe('Gather Light research', () => {
         );
     });
 
-    it('Light Core grants +20 max health and -1 movement', () => {
+    it('Light Core grants +40% max health and -1 movement', () => {
         const core = lightTree.nodes.find((n) => n.id === LIGHT_NODE_CORE);
         expect(core?.passiveBonus).toEqual({
-            [PassiveStatKey.MaxHealth]: { add: LIGHT_CORE_MAX_HEALTH_ADD },
+            [PassiveStatKey.MaxHealth]: { mult: LIGHT_CORE_MAX_HEALTH_MULT },
             [PassiveStatKey.MaxMovementPoints]: { add: -LIGHT_CORE_MOVEMENT_PENALTY },
             [PassiveStatKey.MovementRegenPerRound]: { add: -LIGHT_CORE_MOVEMENT_PENALTY },
         });
         const bonuses = computePassiveBonuses({ [LIGHT_TREE_ID]: [LIGHT_NODE_CORE] });
-        expect(bonuses[PassiveStatKey.MaxHealth]?.add).toBe(LIGHT_CORE_MAX_HEALTH_ADD);
+        expect(bonuses[PassiveStatKey.MaxHealth]?.mult).toBe(LIGHT_CORE_MAX_HEALTH_MULT);
         expect(bonuses[PassiveStatKey.MaxMovementPoints]?.add).toBe(-LIGHT_CORE_MOVEMENT_PENALTY);
         expect(bonuses[PassiveStatKey.MovementRegenPerRound]?.add).toBe(-LIGHT_CORE_MOVEMENT_PENALTY);
     });

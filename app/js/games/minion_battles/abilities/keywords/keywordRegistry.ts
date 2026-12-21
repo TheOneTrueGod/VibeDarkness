@@ -85,6 +85,12 @@ export function keywordGlossaryEntries(keywordTexts: readonly string[]): Keyword
         }
         for (const def of registry.values()) {
             if (!def.describe) continue;
+            if (def.inlineForms?.includes(lower)) {
+                if (seen.has(def.displayName)) continue;
+                seen.add(def.displayName);
+                entries.push({ title: def.displayName, description: def.describe(1) });
+                continue;
+            }
             const prefix = `${def.displayName} `;
             if (!text.startsWith(prefix)) continue;
             const n = Number(text.slice(prefix.length));
@@ -180,17 +186,38 @@ registerGlossaryTerm({
  * Knockback and Pull are the same forced-movement mechanic (tiered by `crowdControl/knockbackKeywords.ts`)
  * in opposite directions, so both are built from one factory and cannot drift apart.
  */
-function forcedMovementKeyword(id: 'knockback' | 'pull', displayName: string, describeText: string): KeywordDef {
+function forcedMovementKeyword(
+    id: 'knockback' | 'pull',
+    displayName: string,
+    describeText: string,
+    inlineForms: readonly string[],
+): KeywordDef {
     return {
         id,
         displayName,
         formatTooltip: (n) => `${displayName} ${formatTooltipNumber(n)}`,
         describe: () => describeText,
+        inlineForms,
     };
 }
 
-registerKeyword(forcedMovementKeyword('knockback', 'Knockback', 'Pushes the target away and interrupts it.'));
-registerKeyword(forcedMovementKeyword('pull', 'Pull', 'Pulls the target toward the source and interrupts it.'));
+/** `verb`, `verbs`, `verbed`, `verbing` + `back`/`in`, plain and with `them`/`it` (e.g. `knock them back`). */
+function forcedMovementInlineForms(forms: readonly string[], particle: string): string[] {
+    return forms.flatMap((verb) => [`${verb} ${particle}`, `${verb} them ${particle}`, `${verb} it ${particle}`]);
+}
+
+registerKeyword(forcedMovementKeyword(
+    'knockback',
+    'Knockback',
+    'Pushes the target away and interrupts it.',
+    forcedMovementInlineForms(['knock', 'knocks', 'knocked', 'knocking'], 'back'),
+));
+registerKeyword(forcedMovementKeyword(
+    'pull',
+    'Pull',
+    'Pulls the target toward the source and interrupts it.',
+    forcedMovementInlineForms(['pull', 'pulls', 'pulled', 'pulling'], 'in'),
+));
 
 registerKeyword(devourLightKeyword);
 registerKeyword(rendKeyword);

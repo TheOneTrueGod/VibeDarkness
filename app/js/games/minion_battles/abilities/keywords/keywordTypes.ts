@@ -35,6 +35,11 @@ export interface KeywordDef {
      * Tooltips that show this keyword add a reminder card for it (`keywordGlossaryEntries`).
      */
     describe?(n: number): string;
+    /**
+     * Other words that name this keyword inside a sentence (`knock them back` for Knockback), lower case.
+     * A tooltip highlight of one opens this keyword's reminder card, titled with `displayName`.
+     */
+    inlineForms?: readonly string[];
     /** Optional cast-time trigger. Keywords without one are tooltip-only. */
     resolve?: KeywordResolve;
 }

@@ -348,8 +348,27 @@ export interface CrossTreeNodeRef {
  * - `stat`: stat upgrades (the Training tree)
  * - `core`: trees tied to a core item (Light, Earth, Command, Gravity, Blood Mage)
  * - `equipment`: trees whose nodes are bound to equipment (the Weapons tree); listed after all other trees in the Upgrades sidebar
+ * - `restSpot`: offered only at rest spots that allow it (an opt-in tag, see {@link OPT_IN_RESEARCH_TAGS})
  */
-export type ResearchTag = 'weapon' | 'stat' | 'core' | 'equipment';
+export type ResearchTag = 'weapon' | 'stat' | 'core' | 'equipment' | 'restSpot';
+
+/**
+ * Tags that keep a node out of every filter reward slot except those that name the tag, as their `tag` or
+ * in `allowTags`. A `restSpot` node (e.g. Bright Reserves) is offered by the rest spots that allow it, and
+ * by nothing else that draws from its tree.
+ */
+export const OPT_IN_RESEARCH_TAGS: readonly ResearchTag[] = ['restSpot'];
+
+/** True when a slot asking for `slotTag` and `allowTags` may offer a node with these tags. */
+export function researchTagsAllowedBySlot(
+    nodeTags: readonly ResearchTag[],
+    slotTag: ResearchTag | undefined,
+    allowTags: readonly ResearchTag[] | undefined,
+): boolean {
+    return nodeTags.every(
+        (tag) => !OPT_IN_RESEARCH_TAGS.includes(tag) || tag === slotTag || (allowTags?.includes(tag) ?? false),
+    );
+}
 
 /** Item ids that make this node a virtual root (empty for ordinary nodes). */
 export function getVirtualRootItemIds(node: Pick<ResearchNodeDef, 'virtualRootFor'>): readonly string[] {

@@ -5,6 +5,7 @@ import {
     isDisabledResearchNode,
     isDraftResearchNode,
     isVirtualRootNode,
+    researchTagsAllowedBySlot,
     type Requirement,
     type ResearchTreeDef,
     getResearchNodeTags,
@@ -60,6 +61,9 @@ function sortCandidatesDeterministic(candidates: NodeCandidate[]): NodeCandidate
  *   offer) and uses the strict eligibility rules (`requirementsStrictlyMet`, `treeOpenForRandomReward`).
  *
  * - A filter slot with `preferHighestTier` only draws from the highest rank among its matches.
+ *
+ * - Nodes with an opt-in tag (`OPT_IN_RESEARCH_TAGS`, e.g. `restSpot`) only match slots that name it as
+ *   their `tag` or in `allowTags`.
  *
  * - A filter slot with `omitWhenUnavailable` is left out when nothing matches, instead of a disabled row.
  *
@@ -143,7 +147,9 @@ export function resolveResearchRewardSlots(
                 // Virtual roots come from equipment, never from rewards.
                 if (isVirtualRootNode(node) || inactive.has(node.id)) continue;
                 if (researchedSet.has(node.id) && !canLevelUpNode(node, tree.id, researched, researchNodeLevels)) continue;
-                if (slot.tag && !getResearchNodeTags(tree, node).includes(slot.tag)) continue;
+                const nodeTags = getResearchNodeTags(tree, node);
+                if (slot.tag && !nodeTags.includes(slot.tag)) continue;
+                if (!researchTagsAllowedBySlot(nodeTags, slot.tag, slot.allowTags)) continue;
                 // Multi-level nodes are offered at the rank of the level they would grant next.
                 const nextRank = getNodeRankForLevel(node, getNodeLevel(tree.id, node.id, researched, researchNodeLevels) + 1) ?? 0;
                 if (slot.minTier !== undefined && nextRank < slot.minTier) continue;

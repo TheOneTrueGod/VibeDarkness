@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { applyPassiveBonusToBase } from './passiveBonuses';
 import {
     canLevelUpNode,
     computePassiveBonuses,
@@ -155,5 +156,12 @@ describe('leveled research availability', () => {
         };
         const check = canResearchNode(trainingTree, TRAINING_NODE_HEALTHY, ctx);
         expect(check.ok).toBe(true);
+    });
+});
+
+describe('applyPassiveBonusToBase float error', () => {
+    it('floors a percent result that float error leaves just under a whole number (90 x 1.4 = 126)', () => {
+        expect(applyPassiveBonusToBase(50, { add: 40, mult: 1.4 })).toBe(126);
+        expect(applyPassiveBonusToBase(50, { add: 120, mult: 1.4 })).toBe(238);
     });
 });

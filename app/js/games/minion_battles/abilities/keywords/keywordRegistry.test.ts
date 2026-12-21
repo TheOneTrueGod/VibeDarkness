@@ -107,3 +107,16 @@ describe('keywordRegistry', () => {
         expect(titles).not.toContain('Devour Light');
     });
 });
+
+describe('keyword inline forms', () => {
+    it('a sentence form of Knockback opens the Knockback reminder card', () => {
+        expect(keywordGlossaryEntries(['knock them back']).map((e) => e.title)).toEqual(['Knockback']);
+        expect(keywordGlossaryEntries(['knocks back']).map((e) => e.title)).toEqual(['Knockback']);
+        expect(keywordGlossaryEntries(['pulls them in']).map((e) => e.title)).toEqual(['Pull']);
+    });
+
+    it('a knockback binding with a phrase shows the phrase instead of "Knockback N"', () => {
+        const segs = resolveTooltipLine('{{K}}', { K: { kind: 'knockback', tier: 3, phrase: 'knock them back' } }, {});
+        expect(segs).toEqual([{ text: 'knock them back', role: 'dynamic' }]);
+    });
+});

@@ -50,6 +50,10 @@ export const LIGHT_INCREASED_RADIANCE_RANGE_MULT = 1.5;
 export const LIGHT_INCREASED_RADIANCE_USES_PER_RANK = 1;
 /** Cone outer radius multiplier at max rank (rank 1 is half the bonus). */
 export const LIGHT_RADIANT_REACH_RANGE_MULT = 2;
+/** Imbued Mace hit damage Radiant Reach adds (8 to 12) from rank 1; the light arc is unchanged. */
+export const LIGHT_RADIANT_REACH_MACE_DAMAGE_ADD = 4;
+/** Light Blast damage Increased Radiance adds (8 to 10) from rank 1. */
+export const LIGHT_INCREASED_RADIANCE_DAMAGE_ADD = 2;
 
 /**
  * Campaign research costs. Light leans Attunement (about half to two-thirds of each node),
@@ -59,8 +63,11 @@ export const LIGHT_RADIANT_REACH_RANGE_MULT = 2;
 export const LIGHT_CORE_ATTUNEMENT_COST = 12;
 export const LIGHT_CORE_VIGOR_COST = 3;
 export const LIGHT_CORE_METAL_COST = 5;
-/** Flat max health granted by Light Core. */
-export const LIGHT_CORE_MAX_HEALTH_ADD = 20;
+/**
+ * Max Health multiplier from Light Core: +40%. It scales base health and every flat Max Health bonus
+ * (Healthy's +20 is worth +28), and research cards show those bonuses scaled.
+ */
+export const LIGHT_CORE_MAX_HEALTH_MULT = 1.4;
 /** Movement points (max and per-round recovery) Light Core takes away. */
 export const LIGHT_CORE_MOVEMENT_PENALTY = 1;
 
@@ -112,7 +119,7 @@ export const lightTree: ResearchTreeDef = {
         {
             id: LIGHT_NODE_CORE,
             title: 'Light Core',
-            description: `Channel the power of light into a blast of energy. Start each mission with {${LIGHT_CORE_MISSION_START_AMOUNT}} Light. ${statPillToken('health', `+${LIGHT_CORE_MAX_HEALTH_ADD}`)} {-${LIGHT_CORE_MOVEMENT_PENALTY}} movement.`,
+            description: `Channel the power of light into a blast of energy. Start each mission with {${LIGHT_CORE_MISSION_START_AMOUNT}} Light. ${statPillToken('health', `+${Math.round((LIGHT_CORE_MAX_HEALTH_MULT - 1) * 100)}%`)} {-${LIGHT_CORE_MOVEMENT_PENALTY}} movement.`,
             flavorText: 'Light does not ask permission to fill the dark.',
             order: 5,
             tier: 10,
@@ -138,7 +145,7 @@ export const lightTree: ResearchTreeDef = {
                 { type: 'grantMissionStartResource', resourceId: 'light', amount: LIGHT_CORE_MISSION_START_AMOUNT },
             ],
             passiveBonus: {
-                [PassiveStatKey.MaxHealth]: { add: LIGHT_CORE_MAX_HEALTH_ADD },
+                [PassiveStatKey.MaxHealth]: { mult: LIGHT_CORE_MAX_HEALTH_MULT },
                 [PassiveStatKey.MaxMovementPoints]: { add: -LIGHT_CORE_MOVEMENT_PENALTY },
                 [PassiveStatKey.MovementRegenPerRound]: { add: -LIGHT_CORE_MOVEMENT_PENALTY },
             },
@@ -170,8 +177,8 @@ export const lightTree: ResearchTreeDef = {
         },
         {
             id: LIGHT_NODE_GATHER_LIGHT,
-            title: 'Gather Light',
-            description: `Gather Light also takes one more tile on each side of its patch.`,
+            title: 'Gather More Light',
+            description: 'Gather Light collects light from more tiles',
             flavorText: 'Draw ambient light from nearby tiles into yourself.',
             order: 12,
             tier: LIGHT_CORE_FOLLOWUP_TIER,
@@ -199,7 +206,7 @@ export const lightTree: ResearchTreeDef = {
             id: LIGHT_NODE_INCREASED_RADIANCE,
             title: 'Increased Radiance',
             description:
-                `Increase Light Blast size by a {${DescriptiveValue.Huge}} amount, and get {${LIGHT_INCREASED_RADIANCE_USES_PER_RANK}} additional use of it per round.`,
+                `Increase Light Blast size by a {${DescriptiveValue.Huge}} amount and its damage by {${LIGHT_INCREASED_RADIANCE_DAMAGE_ADD}}, and get {${LIGHT_INCREASED_RADIANCE_USES_PER_RANK}} additional use of it per round.`,
             flavorText: 'The glow learns to take more of the room.',
             order: 14,
             tier: LIGHT_CORE_FOLLOWUP_TIER,
@@ -221,6 +228,7 @@ export const lightTree: ResearchTreeDef = {
                     abilitySpecification: { type: 'abilityId', abilityId: LIGHT_BLAST_ABILITY_ID },
                     rangeMult: LIGHT_INCREASED_RADIANCE_RANGE_MULT,
                     maxUsesFlat: LIGHT_INCREASED_RADIANCE_USES_PER_RANK,
+                    damageFlat: LIGHT_INCREASED_RADIANCE_DAMAGE_ADD,
                 },
             ],
             modifiesAbility: { from: LIGHT_BLAST_ABILITY_ID, to: LIGHT_BLAST_ABILITY_ID },
@@ -229,7 +237,7 @@ export const lightTree: ResearchTreeDef = {
             id: LIGHT_NODE_RADIANT_REACH,
             title: 'Radiant Reach',
             description:
-                `Imbued Mace's light cone reaches a {${DescriptiveValue.Huge}} amount farther per rank (doubles at max).`,
+                `Imbued Mace's hit deals {${LIGHT_RADIANT_REACH_MACE_DAMAGE_ADD}} more damage, and its light cone reaches a {${DescriptiveValue.Huge}} amount farther per rank (doubles at max).`,
             flavorText: 'Light stretches until the dark has nowhere left to stand.',
             order: 11,
             tier: 12,
@@ -250,6 +258,7 @@ export const lightTree: ResearchTreeDef = {
                 {
                     abilitySpecification: { type: 'abilityId', abilityId: IMBUED_BAT_ABILITY_ID },
                     rangeMult: LIGHT_RADIANT_REACH_RANGE_MULT,
+                    damageFlat: LIGHT_RADIANT_REACH_MACE_DAMAGE_ADD,
                 },
             ],
             modifiesAbility: { from: IMBUED_BAT_ABILITY_ID, to: IMBUED_BAT_ABILITY_ID },
@@ -306,7 +315,7 @@ export const lightTree: ResearchTreeDef = {
             id: LIGHT_NODE_BLINDING_FLARE,
             title: 'Blinding Flare',
             description:
-                `Shield of Light explodes around you, dealing {${LIGHT_SHIELD_FLARE_DAMAGE}} damage and {Knockback ${LIGHT_SHIELD_FLARE_KNOCKBACK_TIER}} to nearby darkness creatures.`,
+                `Shield of Light explodes around you, dealing {${LIGHT_SHIELD_FLARE_DAMAGE}} damage to nearby darkness creatures and {knocking them back}.`,
             flavorText: 'The shield does not only hold. It shoves the dark away.',
             order: 16,
             tier: LIGHT_SHIELD_FLARE_TIER,

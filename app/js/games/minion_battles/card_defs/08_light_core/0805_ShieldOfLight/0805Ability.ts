@@ -177,8 +177,7 @@ export const ShieldOfLightAbility = defineDirectionalShield({
         ];
         if (mod.addTags?.includes(LIGHT_SHIELD_FLARE_TAG)) {
             const damage = mod.explosionDamageFlat ?? LIGHT_SHIELD_FLARE_DAMAGE;
-            const knockbackTier = mod.knockbackTier ?? LIGHT_SHIELD_FLARE_KNOCKBACK_TIER;
-            lines.push(`A burst deals {${damage}} damage to nearby dark creatures and {Knockback ${knockbackTier}}`);
+            lines.push(`A burst deals {${damage}} damage to nearby dark creatures and {knocks them back}`);
         }
         return lines;
     },
