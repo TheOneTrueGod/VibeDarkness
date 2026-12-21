@@ -279,8 +279,8 @@ export const earthTree: ResearchTreeDef = {
         {
             id: EARTH_NODE_CLAW_HURL,
             title: 'Hurling Claws',
-            description: 'Throw a charged rock mid-dash',
-            flavorText: 'The dash is the windup. The rock leaves at the turn.',
+            description: 'Each rock tile Digging Claws breaks is thrown at the nearest enemy',
+            flavorText: 'Nothing the claws dig up goes to waste.',
             order: 16,
             tier: EARTH_CHAPTER3_UPGRADE_TIER,
             position: { x: 870, y: 90 },
@@ -293,7 +293,7 @@ export const earthTree: ResearchTreeDef = {
                 metal: EARTH_CLAW_HURL_METAL_COST,
             },
             effects: [],
-            modifiesAbility: { from: '0111', to: '0111' },
+            modifiesAbility: { from: '0534', to: '0534' },
         },
     ],
 };

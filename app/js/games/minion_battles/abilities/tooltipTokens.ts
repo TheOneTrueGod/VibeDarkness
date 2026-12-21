@@ -36,9 +36,13 @@ export interface TooltipResolveContext {
 
 export type TooltipTokenBinding =
     | { kind: 'damage'; base: number }
-    | { kind: 'plain'; value: string | number }
+    /**
+     * `decimals`: places a number keeps (default 0, see {@link formatTooltipNumber}). Give it only where a
+     * fraction means something, e.g. seconds (`decimals: 1` shows a 0.5 s pulse as 0.5).
+     */
+    | { kind: 'plain'; value: string | number; decimals?: number }
     /** A strength that is not the word "damage" (a heal). Verbal tooltips say a word for it. */
-    | { kind: 'magnitude'; value: number }
+    | { kind: 'magnitude'; value: number; decimals?: number }
     | { kind: 'knockback'; tier: number }
     | { kind: 'pull'; tier: number };
 
@@ -52,13 +56,16 @@ export type ParsedTooltipPart =
 const TOKEN_RE = /\{\{([A-Z][A-Z0-9_]*)\}\}/g;
 
 /**
- * Display rounding for tooltip numbers (combat still uses integer Math.round).
- * abs ≥ 10 → Math.round; abs < 10 → nearest 0.1.
+ * Display rounding for tooltip numbers. Tooltips show whole numbers unless a number says otherwise:
+ * by default it rounds to the nearest integer (combat damage rounds the same way, so a 6.6 hit shows as
+ * the 7 it deals). Pass `decimals` where a fraction matters (seconds, tiles, part-resources); trailing
+ * zeros are dropped, so `formatTooltipNumber(2, 1)` is "2" and `formatTooltipNumber(0.5, 1)` is "0.5".
  */
-export function formatTooltipNumber(n: number): string {
-    const abs = Math.abs(n);
-    const rounded = abs >= 10 ? Math.round(n) : Math.round(n * 10) / 10;
-    return String(rounded);
+export function formatTooltipNumber(n: number, decimals: number = 0): string {
+    const scale = 10 ** Math.max(0, Math.floor(decimals));
+    const rounded = Math.round(n * scale) / scale;
+    // Avoid "-0".
+    return String(rounded === 0 ? 0 : rounded);
 }
 
 /**
@@ -80,13 +87,13 @@ const DEFAULT_KIND_RESOLVERS: Record<TooltipTokenBinding['kind'], TooltipTokenKi
         return { text: resolveDamageToken(base, ctx), role: 'dynamic' };
     },
     plain: (binding) => {
-        const value = (binding as { kind: 'plain'; value: string | number }).value;
-        const text = typeof value === 'number' ? formatTooltipNumber(value) : String(value);
+        const { value, decimals } = binding as { kind: 'plain'; value: string | number; decimals?: number };
+        const text = typeof value === 'number' ? formatTooltipNumber(value, decimals) : String(value);
         return { text, role: 'dynamic' };
     },
     magnitude: (binding) => {
-        const value = (binding as { kind: 'magnitude'; value: number }).value;
-        return { text: formatTooltipNumber(value), role: 'dynamic', magnitude: true };
+        const { value, decimals } = binding as { kind: 'magnitude'; value: number; decimals?: number };
+        return { text: formatTooltipNumber(value, decimals), role: 'dynamic', magnitude: true };
     },
     knockback: (binding) => {
         const tier = (binding as { kind: 'knockback'; tier: number }).tier;

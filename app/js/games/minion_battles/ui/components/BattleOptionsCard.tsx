@@ -1,7 +1,9 @@
 /**
  * BattleOptionsCard - small per-player options card that flies up out of the turn plaque when the
  * plaque's gear button (right of Pass) is pressed. The checkboxes live in this browser (`featureFlags.ts`);
- * Ability Tooltip Complexity is saved on the account (the same setting as the header gear).
+ * Ability Tooltip Complexity is saved on the account (the same setting as the header gear). Inside a lobby
+ * the card has two columns, player options on the left and Lobby Settings on the right, so it stays short
+ * enough for small screens; it also scrolls if the window is shorter still.
  */
 
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -20,6 +22,7 @@ import {
 import AbilityTooltipComplexitySelect from './AbilityTooltipComplexitySelect';
 import { OptionRow } from './OptionRow';
 import { LobbySettingsSection } from './lobbySettings/LobbySettingsList';
+import { useLobbySettingsOptional } from '../../../../contexts/LobbySettingsContext';
 
 /** Fly-up animation length (ms). */
 const FLY_MS = 180;
@@ -98,13 +101,17 @@ export function BattleOptionsCard({ open, onClose, anchorRef }: BattleOptionsCar
         return () => window.removeEventListener('pointerdown', onPointerDown, true);
     }, [open, onClose, anchorRef]);
 
+    const hasLobbySettings = useLobbySettingsOptional() != null;
+
     if (!mounted) return null;
     return (
         <div
             ref={cardRef}
             role="dialog"
             aria-label="Battle options"
-            className="pointer-events-auto absolute bottom-full left-1/2 z-[80] mb-2 w-[min(20rem,calc(100vw-1.5rem))] rounded-lg border border-emerald-500/60 bg-dark-800/95 p-3 shadow-xl backdrop-blur-[2px]"
+            className={`pointer-events-auto absolute bottom-full left-1/2 z-[80] mb-2 max-h-[calc(100dvh-7rem)] overflow-y-auto ${
+                hasLobbySettings ? 'w-[min(38rem,calc(100vw-1.5rem))]' : 'w-[min(20rem,calc(100vw-1.5rem))]'
+            } rounded-lg border border-emerald-500/60 bg-dark-800/95 p-3 shadow-xl backdrop-blur-[2px]`}
             style={{
                 transform: `translateX(-50%) translateY(${shown ? 0 : 28}px) scale(${shown ? 1 : 0.85})`,
                 transformOrigin: 'bottom center',
@@ -116,8 +123,12 @@ export function BattleOptionsCard({ open, onClose, anchorRef }: BattleOptionsCar
                 <Settings className="h-3.5 w-3.5" aria-hidden="true" />
                 Options
             </div>
-            <BattleOptionsList />
-            <LobbySettingsSection />
+            <div className="flex gap-4">
+                <div className="min-w-0 flex-1">
+                    <BattleOptionsList />
+                </div>
+                <LobbySettingsSection className="min-w-0 flex-1 border-l border-border-custom pl-4" />
+            </div>
         </div>
     );
 }

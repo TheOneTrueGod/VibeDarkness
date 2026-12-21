@@ -9,6 +9,9 @@
  *
  * If the dash still ends inside a wall (it started in one), the dash's conditional cancel lets the
  * player chain another Entombed ability; otherwise the shared wall-unstick system pushes the unit out.
+ *
+ * Hurling Claws (research `EARTH_NODE_CLAW_HURL`): each rock tile the dash breaks is thrown, as an ordinary
+ * Throw Rock rock, at the nearest enemy in throw range of that tile (`launchProjectileAtNearestEnemy`).
  */
 
 import type { AbilityStatic, AbilityStateEntry } from '../../../abilities/Ability';
@@ -32,7 +35,9 @@ import type { AbilityEngineContext } from '../../../abilities/AbilityEngineConte
 import { TerrainType } from '../../../terrain/TerrainType';
 import { hasResearchNode, resolveTooltipContext } from '../../../abilities/abilityModifierHelpers';
 import { EARTH_NODE_CLAW_HURL, EARTH_TREE_ID } from '../../../../../researchTrees/trees/earth';
-import { clawDashWithHurl, clawHurlDashEnd } from '../clawHurl';
+import { THROW_PROJECTILE_SPEED, THROW_RANGE } from '../../throwNumbers';
+import { THROW_ROCK_SPRITE_CONFIG } from '../../throwSharedTimings';
+import { THROW_ROCK_BASE_DAMAGE } from '../../0107_ThrowRock/0107Ability';
 import {
 	formatTooltipLegacyLines,
 	type TooltipTokenBindings,
@@ -58,12 +63,15 @@ const TOOLTIP_LINES = [
 	`{Knockback ${KNOCKBACK_TIER}}`,
 ] as const;
 
-const HURL_TOOLTIP_LINE = 'Throw a charged rock mid-dash';
+const HURL_TOOLTIP_LINE = 'Each rock it breaks is thrown at the nearest enemy for {{ROCK_DAMAGE}} damage';
 const DASH_LABEL = 'Direction to dash';
+/** Hurling Claws throws an ordinary Throw Rock rock (its hit rules apply). */
+const HURL_ROCK_ABILITY_ID = 'throw_rock';
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
 	DAMAGE: { kind: 'damage', base: UNIT_DAMAGE },
 	MAX_TARGETS: { kind: 'plain', value: DIGGING_CLAWS_MAX_TARGETS },
+	ROCK_DAMAGE: { kind: 'damage', base: THROW_ROCK_BASE_DAMAGE },
 };
 const AFTERIMAGE_DURATION = 6 / 60;
 
@@ -150,39 +158,28 @@ export const DiggingClawsAbility: AbilityStatic = {
 			conditions: [{ type: 'always' }],
 			effects: [{ type: 'applyKnockbackToPrimaryTarget', tier: KNOCKBACK_TIER, sourceAbilityId: CARD_ID }],
 		}],
-		[AbilityEventType.ON_ROCK_BROKEN]: [{
-			conditions: [{ type: 'always' }],
-			effects: [
-				{ type: 'grantResource', resourceId: 'rock', amount: DIGGING_CLAWS_ROCK_GAIN_PER_TILE },
-				{ type: 'restoreUses', abilityIds: ROCK_THROW_ABILITY_IDS, amount: DIGGING_CLAWS_THROW_USES_PER_TILE },
-				{ type: 'absorbBurst', burst: 'rockChips' },
-			],
-		}],
-	},
-
-	getAbilityTimings(caster, gameState) {
-		if (!diggingHurlResearched(gameState as AbilityEngineContext | undefined, caster)) {
-			return DiggingClawsAbility.abilityTimings;
-		}
-		const dash = DiggingClawsAbility.abilityTimings[0];
-		if (!dash || !('targetDef' in dash) || !dash.targetDef || dash.targetDef.kind !== 'select') {
-			return DiggingClawsAbility.abilityTimings;
-		}
-		return clawDashWithHurl({
-			duration: DASH_DURATION,
-			fullDistance: MAX_DISTANCE,
-			dashLabel: DASH_LABEL,
-			dashSelect: dash.targetDef,
-			makeDash: makeDiggingDash,
-			conditionalCancel: DIGGING_WALL_CANCEL,
-			after: (dashEnd) => [{
-				id: 'dashEnd',
-				start: dashEnd,
-				end: dashEnd + FIXED_DT,
-				abilityPhase: AbilityPhase.Active,
-				doNotRefund: true,
-			}],
-		});
+		[AbilityEventType.ON_ROCK_BROKEN]: [
+			{
+				conditions: [{ type: 'always' }],
+				effects: [
+					{ type: 'grantResource', resourceId: 'rock', amount: DIGGING_CLAWS_ROCK_GAIN_PER_TILE },
+					{ type: 'restoreUses', abilityIds: ROCK_THROW_ABILITY_IDS, amount: DIGGING_CLAWS_THROW_USES_PER_TILE },
+					{ type: 'absorbBurst', burst: 'rockChips' },
+				],
+			},
+			{
+				// Hurling Claws: the broken rock flies at the nearest enemy within throw range of the tile.
+				conditions: [{ type: 'casterHasResearchNode', treeId: EARTH_TREE_ID, nodeId: EARTH_NODE_CLAW_HURL }],
+				effects: [{
+					type: 'launchProjectileAtNearestEnemy',
+					sourceAbilityId: HURL_ROCK_ABILITY_ID,
+					damage: THROW_ROCK_BASE_DAMAGE,
+					speed: THROW_PROJECTILE_SPEED,
+					maxRange: THROW_RANGE,
+					spriteConfig: THROW_ROCK_SPRITE_CONFIG,
+				}],
+			},
+		],
 	},
 
 	getTooltipText(gameState?: unknown): string[] {
@@ -203,21 +200,13 @@ export const DiggingClawsAbility: AbilityStatic = {
 		return [];
 	},
 
-	getAbilityStatesForActive(currentTime, active): AbilityStateEntry[] {
-		const hurl = (active.castPayload as { hurl?: boolean } | undefined)?.hurl === true;
-		const end = hurl ? clawHurlDashEnd(DASH_DURATION) : DASH_DURATION;
-		if (currentTime < end) return [{ state: AbilityState.IFRAMES }];
-		return [];
-	},
-
 	beginActiveCast(engine: unknown, caster: Unit, _targets: ResolvedTarget[], active: ActiveAbility): void {
 		const eng = engine as AbilityEngineContext;
 		const bodyColor = getBodyColorForUnit(caster);
 		const radius = caster.radius;
 		const characterSpriteKey = getCharacterSpriteKey(caster.characterId);
 
-		const hurl = diggingHurlResearched(eng, caster);
-		const trailEnd = hurl ? clawHurlDashEnd(DASH_DURATION) : DASH_DURATION;
+		const trailEnd = DASH_DURATION;
 		const emitter = new ContinuousEmitter({
 			x: caster.x,
 			y: caster.y,
@@ -279,7 +268,6 @@ export const DiggingClawsAbility: AbilityStatic = {
 
 		active.castPayload = {
 			afterimageEmitter: emitter,
-			hurl,
 		};
 	},
 

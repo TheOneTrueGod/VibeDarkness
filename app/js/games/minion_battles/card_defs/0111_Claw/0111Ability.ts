@@ -5,9 +5,9 @@
 
 import { AbilityState, AbilityEventType } from '../../abilities/Ability';
 import type { AbilityStatic, AbilityStateEntry, AttackBlockedInfo } from '../../abilities/Ability';
-import { AbilityPhase, isAbilityTimingInterval } from '../../abilities/abilityTimings';
+import { AbilityPhase } from '../../abilities/abilityTimings';
 import { createMovementTargetPreview } from '../../abilities/previewHelpers';
-import { hasResearchNode, resolveTooltipContext } from '../../abilities/abilityModifierHelpers';
+import { resolveTooltipContext } from '../../abilities/abilityModifierHelpers';
 import {
 	formatTooltipLegacyLines,
 	type TooltipTokenBindings,
@@ -17,9 +17,6 @@ import { type CardDef } from '../types';
 import { AbilityGroupId, formatGroupId } from '../AbilityGroupId';
 import { CastBehaviours } from '../../abilities/CastBehaviours';
 import { nullHitbox } from '../../hitboxes';
-import type { AbilityEngineContext } from '../../abilities/AbilityEngineContext';
-import { EARTH_NODE_CLAW_HURL, EARTH_TREE_ID } from '../../../../researchTrees/trees/earth';
-import { clawDashWithHurl, clawHurlDashEnd } from '../05_earth_core/clawHurl';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Warrior)}11` as '0111';
 const MAX_USES = 2;
@@ -34,8 +31,6 @@ const TOOLTIP_LINES = [
 	'Invulnerable dash that deals {{DAMAGE}} damage to enemies you touch',
 	`{Knockback ${KNOCKBACK_TIER}}`,
 ] as const;
-
-const HURL_TOOLTIP_LINE = 'Throw a charged rock mid-dash';
 
 const DASH_LABEL = 'Dash direction';
 
@@ -57,10 +52,6 @@ function makeClawDash(maxDistance: number) {
 			damage: DAMAGE,
 			attackType: 'melee',
 		});
-}
-
-function clawHurlResearched(engine: AbilityEngineContext | undefined, caster: Unit | undefined): boolean {
-	return hasResearchNode(engine, caster, EARTH_TREE_ID, EARTH_NODE_CLAW_HURL);
 }
 
 export const ClawAbility: AbilityStatic = {
@@ -104,46 +95,9 @@ export const ClawAbility: AbilityStatic = {
 		],
 	},
 
-	getAbilityTimings(caster, gameState) {
-		if (!clawHurlResearched(gameState as AbilityEngineContext | undefined, caster)) {
-			return ClawAbility.abilityTimings;
-		}
-		const dash = ClawAbility.abilityTimings[0];
-		if (!dash || !('targetDef' in dash) || !dash.targetDef || dash.targetDef.kind !== 'select') {
-			return ClawAbility.abilityTimings;
-		}
-		const found = ClawAbility.abilityTimings.find(
-			(entry) => isAbilityTimingInterval(entry) && entry.id === 'cooldown',
-		);
-		const cooldown = found && isAbilityTimingInterval(found) ? found : undefined;
-		return clawDashWithHurl({
-			duration: CLAW_DURATION,
-			fullDistance: CLAW_MAX_DISTANCE,
-			dashLabel: DASH_LABEL,
-			dashSelect: dash.targetDef,
-			makeDash: makeClawDash,
-			firstHalf: { emitterDef: dash.emitterDef },
-			after: (dashEnd) => cooldown
-				? [{
-					id: 'cooldown',
-					start: dashEnd,
-					end: dashEnd + (cooldown.end - cooldown.start),
-					abilityPhase: AbilityPhase.Cooldown,
-				}]
-				: [],
-		});
-	},
-
-	beginActiveCast(engine, caster, _targets, active) {
-		active.castPayload = { hurl: clawHurlResearched(engine as AbilityEngineContext, caster) };
-	},
-
 	getTooltipText(gameState?: unknown): string[] {
-		const lines = clawHurlResearched(gameState as AbilityEngineContext | undefined, undefined)
-			? [...TOOLTIP_LINES, HURL_TOOLTIP_LINE]
-			: TOOLTIP_LINES;
 		return formatTooltipLegacyLines(
-			lines,
+			TOOLTIP_LINES,
 			TOOLTIP_BINDINGS,
 			resolveTooltipContext(gameState, { ability: { id: CARD_ID } }),
 		);
@@ -153,13 +107,6 @@ export const ClawAbility: AbilityStatic = {
 		if (currentTime < CLAW_DURATION) {
 			return [{ state: AbilityState.IFRAMES }];
 		}
-		return [];
-	},
-
-	getAbilityStatesForActive(currentTime, active): AbilityStateEntry[] {
-		const hurl = (active.castPayload as { hurl?: boolean } | undefined)?.hurl === true;
-		const end = hurl ? clawHurlDashEnd(CLAW_DURATION) : CLAW_DURATION;
-		if (currentTime < end) return [{ state: AbilityState.IFRAMES }];
 		return [];
 	},
 

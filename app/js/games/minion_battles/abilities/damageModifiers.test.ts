@@ -160,12 +160,10 @@ describe('resolveDamageToken (wired to display helper)', () => {
         ).toBe('12');
     });
 
-    it('sub-10 raw shows tenths (not combat integer round)', () => {
-        // 5 * 1.3 = 6.5 → formatTooltipNumber → "6.5"
+    it('shows the whole number combat deals (6.5 raw → "7")', () => {
         expect(
             resolveDamageToken(5, { damageModifier: { flatAmt: 0, multiplier: 1.3 } }),
-        ).toBe('6.5');
-        // combat would Math.round(6.5) → 7
+        ).toBe('7');
         expect(Math.round(applyDamageModifier(5, { flatAmt: 0, multiplier: 1.3 }))).toBe(7);
     });
 });

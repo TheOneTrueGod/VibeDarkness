@@ -220,9 +220,9 @@ const TOOLTIP_LINES = [
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: FROZEN_FIELD_IMPACT_DAMAGE },
-    LIFETIME: { kind: 'plain', value: FROZEN_FIELD_LIFETIME_SEC },
+    LIFETIME: { kind: 'plain', value: FROZEN_FIELD_LIFETIME_SEC, decimals: 1 },
     PULSE_DAMAGE: { kind: 'damage', base: FROZEN_FIELD_PULSE_DAMAGE },
-    EVERY: { kind: 'plain', value: FROZEN_FIELD_PULSE_EVERY_SEC },
+    EVERY: { kind: 'plain', value: FROZEN_FIELD_PULSE_EVERY_SEC, decimals: 2 },
 };
 
 export const FrozenFieldAbility_1503 = defineAbility({

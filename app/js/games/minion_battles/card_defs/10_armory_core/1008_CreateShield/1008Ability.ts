@@ -42,7 +42,7 @@ const TOOLTIP_LINES = [
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
-    DURATION: { kind: 'plain', value: CREATE_SHIELD_CAST_DURATION },
+    DURATION: { kind: 'plain', value: CREATE_SHIELD_CAST_DURATION, decimals: 1 },
     CHARGE: { kind: 'plain', value: SHIELD_BLOCK_CHARGE_GRANT },
 };
 

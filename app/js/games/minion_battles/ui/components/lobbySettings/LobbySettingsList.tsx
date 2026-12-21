@@ -57,12 +57,18 @@ export function LobbySettingsList() {
     return <LobbySettingsRows ctx={ctx} />;
 }
 
-/** Divider + "Lobby Settings" heading + list; nothing at all without a provider. */
-export function LobbySettingsSection() {
+/** Default wrapper: a divider above the heading (stacked layout). */
+const SECTION_STACKED_CLASS = 'mt-3 border-t border-border-custom pt-3';
+
+/**
+ * Divider + "Lobby Settings" heading + list; nothing at all without a provider. `className` replaces the
+ * wrapper's divider styling (the battle Options card puts it in a second column with a side divider).
+ */
+export function LobbySettingsSection({ className = SECTION_STACKED_CLASS }: { className?: string } = {}) {
     const ctx = useLobbySettingsOptional();
     if (!ctx) return null;
     return (
-        <div className="mt-3 border-t border-border-custom pt-3">
+        <div className={className}>
             <div className="mb-2 text-xs font-bold uppercase tracking-wide text-emerald-300">Lobby Settings</div>
             <LobbySettingsRows ctx={ctx} inBattle />
         </div>

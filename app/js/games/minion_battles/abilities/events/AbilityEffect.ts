@@ -3,6 +3,7 @@ import type { ExplosionEffectProperties } from '../../game/effects/effectPropert
 import type { TerrainClearPresetName, TerrainClearSpec } from '../../game/terrainEffects/terrainClearing';
 import type { AbsorbBurstPresetName, AbsorbBurstStyle } from '../../game/effects/absorbBurst';
 import type { SpellCircleFlashSpec } from '../../game/spellCircles/spellCircles';
+import type { SpriteProjectileConfig } from '../../game/projectiles/projectile_defs';
 
 /**
  * Declarative effect variants for ability event rules.
@@ -134,6 +135,27 @@ export type AbilityEffect =
         type: 'absorbBurst';
         /** An `ABSORB_BURST_PRESETS` name, or an explicit style. */
         burst: AbsorbBurstPresetName | AbsorbBurstStyle;
+    }
+    /**
+     * Fires one projectile at the nearest living, targetable enemy of the caster within `searchRadius` of
+     * the event's source: the event's tile centre (ON_ROCK_BROKEN), else the primary target, else the caster.
+     * No enemy in range, no launch. Ties go to the first unit in `engine.units` order, so it is deterministic.
+     * The projectile flies `maxRange` along that aim and carries `sourceAbilityId`, so that ability's
+     * projectile hit rules run (e.g. `'throw_rock'` for an ordinary thrown rock).
+     */
+    | {
+        type: 'launchProjectileAtNearestEnemy';
+        /** Ability whose projectile this is (its hit and block rules apply). */
+        sourceAbilityId: string;
+        damage: number;
+        /** Px per second. */
+        speed: number;
+        /** Flight distance in px. */
+        maxRange: number;
+        /** How far (px) from the source to look for an enemy. Default `maxRange`. */
+        searchRadius?: number;
+        projectileType?: string;
+        spriteConfig?: SpriteProjectileConfig;
     }
     | AbilityCustomEffect;
 

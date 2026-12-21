@@ -19,17 +19,21 @@ const MIGHTY_ONE_LEVEL_MULT =
     1 + ((TRAINING_MIGHTY_DAMAGE_MULT_AT_MAX - 1) * 1) / TRAINING_MIGHTY_LEVELS;
 
 describe('formatTooltipNumber', () => {
-    it('abs ≥ 10 rounds to integer (14.4 → "14")', () => {
+    it('rounds to a whole number by default, large or small', () => {
         expect(formatTooltipNumber(14.4)).toBe('14');
         expect(formatTooltipNumber(10)).toBe('10');
         expect(formatTooltipNumber(-14.4)).toBe('-14');
+        expect(formatTooltipNumber(6.6)).toBe('7');
+        expect(formatTooltipNumber(9.44)).toBe('9');
+        expect(formatTooltipNumber(3)).toBe('3');
+        expect(formatTooltipNumber(-0.2)).toBe('0');
     });
 
-    it('abs < 10 rounds to nearest 0.1 (9.44 → "9.4")', () => {
-        expect(formatTooltipNumber(9.44)).toBe('9.4');
-        expect(formatTooltipNumber(3)).toBe('3');
-        expect(formatTooltipNumber(9.96)).toBe('10');
-        expect(formatTooltipNumber(-3.14)).toBe('-3.1');
+    it('keeps the decimals a number asks for, without trailing zeros', () => {
+        expect(formatTooltipNumber(0.5, 1)).toBe('0.5');
+        expect(formatTooltipNumber(2, 1)).toBe('2');
+        expect(formatTooltipNumber(0.25, 2)).toBe('0.25');
+        expect(formatTooltipNumber(-3.14, 1)).toBe('-3.1');
     });
 });
 
@@ -87,7 +91,7 @@ describe('resolveTooltipLine / formatTooltipLines', () => {
             { text: '10', role: 'dynamic' },
             { text: '.', role: 'static' },
         ]);
-        expect(resolveDamageToken(9.44, EMPTY_CTX)).toBe('9.4');
+        expect(resolveDamageToken(9.44, EMPTY_CTX)).toBe('9');
     });
 
     it('{{DAMAGE}} with Mighty-style damageModifier shows combat-matched display value', () => {
@@ -159,5 +163,23 @@ describe('resolveTooltipLine / formatTooltipLines', () => {
             { damageModifier: { flatAmt: 0, multiplier: MIGHTY_ONE_LEVEL_MULT } },
         );
         expect(lines).toEqual(['Deals {12} damage']);
+    });
+});
+
+describe('number bindings and decimals', () => {
+    it('plain and magnitude round unless the binding gives decimals', () => {
+        const line = 'Every {{EVERY}}s, heal {{HEAL}}, {{COUNT}} times';
+        const text = (bindings: Parameters<typeof resolveTooltipLine>[1]) =>
+            resolveTooltipLine(line, bindings, EMPTY_CTX).map((s) => s.text).join('');
+        expect(text({
+            EVERY: { kind: 'plain', value: 0.5 },
+            HEAL: { kind: 'magnitude', value: 2.6 },
+            COUNT: { kind: 'plain', value: 3 },
+        })).toBe('Every 1s, heal 3, 3 times');
+        expect(text({
+            EVERY: { kind: 'plain', value: 0.5, decimals: 1 },
+            HEAL: { kind: 'magnitude', value: 2.6, decimals: 1 },
+            COUNT: { kind: 'plain', value: 3 },
+        })).toBe('Every 0.5s, heal 2.6, 3 times');
     });
 });

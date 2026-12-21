@@ -68,7 +68,7 @@ const TOOLTIP_LINES = [
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     MAX_TARGETS: { kind: 'plain', value: GRAVITY_INVERSION_MAX_TARGETS },
-    LIFT_DURATION: { kind: 'plain', value: GRAVITY_INVERSION_LIFT_DURATION },
+    LIFT_DURATION: { kind: 'plain', value: GRAVITY_INVERSION_LIFT_DURATION, decimals: 1 },
     DAMAGE: { kind: 'damage', base: GRAVITY_INVERSION_SLAM_DAMAGE },
 };
 

@@ -91,7 +91,7 @@ const COMBO_POINT = RELEASE_END + COLLAPSE_COOLDOWN_DURATION;
 const CAST_END = COMBO_POINT + COLLAPSE_COMBO_COOLDOWN;
 
 const TOOLTIP_LINES = [
-    `{Pull ${COLLAPSE_KNOCKBACK_TIER}} up to {{MAX_TARGETS}} enemies in front of you for {{DAMAGE}} damage and {Stagger ${formatTooltipNumber(COLLAPSE_FLING_DURATION + COLLAPSE_STAGGER_LINGER)}}. Structures in the cone take the damage but are not pulled`,
+    `{Pull ${COLLAPSE_KNOCKBACK_TIER}} up to {{MAX_TARGETS}} enemies in front of you for {{DAMAGE}} damage and {Stagger ${formatTooltipNumber(COLLAPSE_FLING_DURATION + COLLAPSE_STAGGER_LINGER, 1)}}. Structures in the cone take the damage but are not pulled`,
 ] as const;
 
 type CollapseModifierHolder = { abilityModifiers?: { [abilityId: string]: Pick<AbilityModifier, 'rangeMult' | 'maxTargetsFlat'> } };

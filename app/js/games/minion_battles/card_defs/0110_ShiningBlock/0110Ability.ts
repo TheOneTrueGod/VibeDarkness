@@ -55,7 +55,7 @@ const TOOLTIP_LINES = [
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: RETALIATION_DAMAGE },
     MAX_TARGETS: { kind: 'plain', value: RETALIATION_MAX_TARGETS },
-    STUN: { kind: 'plain', value: STUN_DURATION },
+    STUN: { kind: 'plain', value: STUN_DURATION, decimals: 1 },
 };
 
 const SHINING_BLOCK_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">

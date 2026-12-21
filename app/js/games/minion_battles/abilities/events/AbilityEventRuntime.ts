@@ -12,7 +12,7 @@ import { tryApplyHardCcStun } from '../../crowdControl/tryApplyHardCcStun';
 import type { GameEngine } from '../../game/GameEngine';
 import type { ActiveAbility, ResolvedTarget } from '../../game/types';
 import type { Unit } from '../../game/units/Unit';
-import type { Projectile } from '../../game/projectiles/Projectile';
+import { Projectile } from '../../game/projectiles/Projectile';
 import { areEnemies } from '../../game/teams';
 import { Effect } from '../../game/effects/Effect';
 import { createAbsorbBurst, resolveAbsorbBurstStyle } from '../../game/effects/absorbBurst';
@@ -89,6 +89,8 @@ interface GameEngineLike {
     terrainLayers?: TerrainLayerManager;
     /** Used by the 'nudgePrimaryTarget' effect to clamp the push against terrain. */
     terrainManager?: TerrainManager | null;
+    /** Required by the 'launchProjectileAtNearestEnemy' effect. */
+    addProjectile?(projectile: Projectile): void;
 }
 
 interface CastPayloadWithAbilityEvents {
@@ -541,12 +543,62 @@ function applyEffect(effect: AbilityEffect, context: AbilityEventRuntimeContext)
             );
             return;
         }
+        case 'launchProjectileAtNearestEnemy': {
+            if (!context.engine.addProjectile) return;
+            const source = context.tile
+                ? tileCentre(context.tile)
+                : (context.primaryTarget ?? context.caster);
+            const target = findNearestEnemy(
+                context.engine.units ?? [],
+                context.caster,
+                source,
+                effect.searchRadius ?? effect.maxRange,
+            );
+            if (!target) return;
+            const dist = Math.hypot(target.x - source.x, target.y - source.y);
+            if (dist === 0) return;
+            const projectile = new Projectile({
+                x: source.x,
+                y: source.y,
+                velocityX: ((target.x - source.x) / dist) * effect.speed,
+                velocityY: ((target.y - source.y) / dist) * effect.speed,
+                damage: effect.damage,
+                sourceTeamId: context.caster.teamId,
+                sourceUnitId: context.caster.id,
+                sourceAbilityId: effect.sourceAbilityId,
+                maxDistance: effect.maxRange,
+                projectileType: effect.projectileType,
+                spriteConfig: effect.spriteConfig,
+            });
+            context.engine.addProjectile(projectile);
+            return;
+        }
         case 'custom':
             context.customEffectHandlers?.[effect.effectId]?.(effect.params, context);
             return;
         default:
             return;
     }
+}
+
+/** Nearest living, targetable enemy of `caster` within `radius` of `from`; ties keep `units` order. */
+function findNearestEnemy(
+    units: readonly Unit[],
+    caster: Unit,
+    from: { x: number; y: number },
+    radius: number,
+): Unit | undefined {
+    let best: Unit | undefined;
+    let bestDist = radius;
+    for (const unit of units) {
+        if (!unit.isAlive() || unit.isUntargetable() || !areEnemies(unit.teamId, caster.teamId)) continue;
+        const d = Math.hypot(unit.x - from.x, unit.y - from.y);
+        if (d <= bestDist && (best === undefined || d < bestDist)) {
+            best = unit;
+            bestDist = d;
+        }
+    }
+    return best;
 }
 
 export function getAbilityEventFlag(active: ActiveAbility | undefined, flag: string): boolean {

@@ -38,7 +38,7 @@ const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: CONE_OF_LIGHT_DAMAGE },
     MAX_TARGETS: { kind: 'plain', value: CONE_OF_LIGHT_MAX_TARGETS },
     ARC_DEGREES: { kind: 'plain', value: CONE_OF_LIGHT_ARC_DEGREES },
-    STUN: { kind: 'plain', value: CONE_OF_LIGHT_STUN_SECONDS },
+    STUN: { kind: 'plain', value: CONE_OF_LIGHT_STUN_SECONDS, decimals: 1 },
 };
 
 const CONE_OF_LIGHT_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
