@@ -123,7 +123,7 @@ export function buildThrowRockAbility(config: ThrowRockVariantConfig): AbilitySt
         maxUses,
         recoveries: recoveries ?? RECOVERIES,
         prefireTime: ROCK_THROW_PROFILE.prefireTime,
-        windupMovement: 'heavy',
+        windupMovement: 'light',
         abilityTimings: baseTimings,
         getAbilityTimings(caster, gameState) {
             const research = getCrystalRocksResearch(gameState as import('../../abilities/AbilityEngineContext').AbilityEngineContext | undefined, caster);
@@ -173,7 +173,7 @@ export function buildThrowRockAbility(config: ThrowRockVariantConfig): AbilitySt
         },
 
         getAbilityStatesForActive(currentTime, active) {
-            return throwMovementPenaltyStatesForActive(currentTime, active);
+            return throwMovementPenaltyStatesForActive(currentTime, active, ROCK_THROW_PROFILE);
         },
 
         getAbilityStates(currentTime) {

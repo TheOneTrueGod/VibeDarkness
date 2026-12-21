@@ -164,7 +164,7 @@ export const ThrowChargedRock: AbilityStatic = {
     maxUses: MAX_USES,
     recoveries: ROCK_THROW_ROUND_RECOVERIES,
     prefireTime: ROCK_THROW_PROFILE.prefireTime,
-    windupMovement: 'heavy',
+    windupMovement: 'light',
     abilityTimings: THROW_CHARGED_ROCK_BASE_TIMINGS,
     getAbilityTimings(caster, gameState) {
         const research = getCrystalRocksResearch(gameState as AbilityEngineContext | undefined, caster);
@@ -247,7 +247,7 @@ export const ThrowChargedRock: AbilityStatic = {
     },
 
     getAbilityStatesForActive(currentTime, active) {
-        return throwMovementPenaltyStatesForActive(currentTime, active);
+        return throwMovementPenaltyStatesForActive(currentTime, active, ROCK_THROW_PROFILE);
     },
 
     getAbilityStates(currentTime) {

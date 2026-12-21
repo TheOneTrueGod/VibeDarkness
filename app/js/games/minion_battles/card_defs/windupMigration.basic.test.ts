@@ -31,7 +31,8 @@ describe('basic weapon windup movement presets', () => {
         ['0203', 'Pistol', 'swift'],
         ['0120', 'Punch', 'stopped'],
         ['0103', 'Swing Stick', 'stopped'],
-        ['throw_rock', 'Throw Rock', 'heavy'],
+        ['throw_rock', 'Throw Rock', 'light'],
+        ['throw_charged_rock', 'Throw Charged Rock', 'light'],
     ] as const)('%s (%s) moves at the %s preset mid-windup', (id, _name, preset) => {
         const ability = getAbility(id);
         const windupEnd = ability?.prefireTime ?? 0;

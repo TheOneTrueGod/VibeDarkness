@@ -30,9 +30,9 @@ describe('rock throw timing profile', () => {
         expect(ROCK_THROW_PROFILE.prefireTime).toBeCloseTo(ROCK_THROW_PROFILE.windupEnd);
     });
 
-    it('slows (never stops) movement, harder during the windup than the base throw', () => {
-        expect(ROCK_THROW_PROFILE.windupMovementPenalty).toBeGreaterThan(0);
-        expect(ROCK_THROW_PROFILE.windupMovementPenalty).toBeLessThan(BASE_THROW_PROFILE.windupMovementPenalty);
+    it('slows (never stops) movement, more lightly than the base throw', () => {
+        expect(ROCK_THROW_PROFILE.windupMovementPenalty).toBeGreaterThan(BASE_THROW_PROFILE.windupMovementPenalty);
+        expect(ROCK_THROW_PROFILE.windupMovementPenalty).toBeLessThan(1);
 
         const active = { castPayload: beginThrowCastPayload(false, ROCK_THROW_PROFILE) } as ActiveAbility;
         expect(penaltyAt(active, 0.1)).toBe(ROCK_THROW_PROFILE.windupMovementPenalty);

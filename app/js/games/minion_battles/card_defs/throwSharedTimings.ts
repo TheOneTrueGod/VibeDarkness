@@ -92,9 +92,11 @@ const ROCK_THROW_WINDUP_EXTRA = BASE_THROW_WINDUP_END * (ROCK_THROW_WINDUP_SCALE
 
 /**
  * Rock throws (Throw Rock, Earth Core Throw Rock, Throw Charged Rock): windup is 20% longer
- * (0.3s -> 0.36s, rest of the timeline shifted) and the windup slow is heavier (15% speed
- * instead of 30%). Movement is never stopped outright.
+ * (0.3s -> 0.36s, rest of the timeline shifted) and the slow is the `light` windup preset
+ * (75% speed) instead of `heavy`. Movement is never stopped outright.
  */
+export const ROCK_THROW_MOVEMENT_PENALTY = WINDUP_MOVEMENT_MULTIPLIERS.light;
+
 /** Throw Rock and Throw Charged Rock recover 2 uses each round (not a full refill). */
 export const ROCK_THROW_ROUND_RECOVERIES: AbilityRecoveryRule[] = [
     { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 2 },
@@ -105,8 +107,8 @@ export const ROCK_THROW_PROFILE: ThrowTimingProfile = {
     activeEnd: BASE_THROW_ACTIVE_END + ROCK_THROW_WINDUP_EXTRA,
     cooldownEnd: BASE_THROW_COOLDOWN_END + ROCK_THROW_WINDUP_EXTRA,
     movementPenaltyUntil: BASE_MOVEMENT_PENALTY_UNTIL + ROCK_THROW_WINDUP_EXTRA,
-    windupMovementPenalty: 0.15,
-    movementPenalty: BASE_THROW_MOVEMENT_PENALTY,
+    windupMovementPenalty: ROCK_THROW_MOVEMENT_PENALTY,
+    movementPenalty: ROCK_THROW_MOVEMENT_PENALTY,
     prefireTime: BASE_THROW_WINDUP_END + ROCK_THROW_WINDUP_EXTRA,
 };
 
@@ -429,15 +431,21 @@ function penaltyEntry(amount: number): AbilityStateEntry[] {
     return [{ state: AbilityState.MOVEMENT_PENALTY, data: { amount } }];
 }
 
+/**
+ * Movement-penalty states for a live throw. Reads the per-cast payload set in `beginActiveCast`;
+ * with no payload (cast not begun through the engine) it falls back to `profile`.
+ */
 export function throwMovementPenaltyStatesForActive(
     currentTime: number,
     active: ActiveAbility,
+    profile: ThrowTimingProfile = BASE_THROW_PROFILE,
 ): AbilityStateEntry[] {
     const payload = active.castPayload as ThrowCastPayload | undefined;
-    const until = payload?.movementPenaltyUntil ?? BASE_MOVEMENT_PENALTY_UNTIL;
-    const amount = payload?.movementPenalty ?? BASE_THROW_MOVEMENT_PENALTY;
+    if (!payload) return throwMovementPenaltyStates(currentTime, profile);
+    const until = payload.movementPenaltyUntil ?? profile.movementPenaltyUntil;
+    const amount = payload.movementPenalty ?? profile.movementPenalty;
     if (
-        payload?.windupPenaltyUntil !== undefined
+        payload.windupPenaltyUntil !== undefined
         && payload.windupMovementPenalty !== undefined
         && currentTime < payload.windupPenaltyUntil
     ) {
