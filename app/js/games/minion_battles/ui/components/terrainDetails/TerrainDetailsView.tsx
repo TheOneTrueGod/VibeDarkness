@@ -1,11 +1,15 @@
-import React, { useRef, useState } from 'react';
+import React from 'react';
 import { Eclipse, Lamp, Moon, Mountain, Sparkles, Sun, Wind, type LucideIcon } from 'lucide-react';
 import { BOTTOM_BAND_HEIGHT_PX } from '../../../../../components/battleUILayout/BattleUISlotLayout';
 import type { LightIconId } from '../../../game/lighting/lightTypes';
 import type { SpecialTileHint } from '../../../storylines/specialTileHints';
-import { AnchoredPortalTooltip } from '../AnchoredPortalTooltip';
 import TerrainTilePreview from './TerrainTilePreview';
-import type { TerrainDetailsData, TerrainLayerDetail, TerrainLightDetail } from './terrainDetailsModel';
+import {
+    LIGHT_BAR_FULL_LEVEL,
+    type TerrainDetailsData,
+    type TerrainLayerDetail,
+    type TerrainLightDetail,
+} from './terrainDetailsModel';
 
 /**
  * Height the panel is laid out for: the battle's bottom-right corner slot, which is the bottom band
@@ -45,9 +49,9 @@ function TileLightBar({ light }: { light: TerrainLightDetail }) {
     return (
         <div
             className="flex items-center gap-1"
-            title={`Light ${pct}% (${what})`}
+            title={`Light ${light.amount} (${what}); the bar is full at ${LIGHT_BAR_FULL_LEVEL}`}
             data-light-type={light.type ?? 'none'}
-            aria-label={`Light ${pct}%, ${what}`}
+            aria-label={`Light ${light.amount}, ${what}`}
         >
             <Icon
                 className="h-3 w-3 shrink-0 text-yellow-300"
@@ -75,7 +79,7 @@ function LayerRow({ layer, detail }: { layer: LayerKind; detail: TerrainLayerDet
     if (!detail) {
         return (
             <div
-                className="flex h-10 items-center gap-2 rounded-md border border-border-custom/40 px-2"
+                className="flex h-9 items-center gap-2 rounded-md border border-border-custom/40 px-2"
                 data-layer={layer}
                 data-empty="true"
                 title={`${label}: nothing`}
@@ -87,7 +91,7 @@ function LayerRow({ layer, detail }: { layer: LayerKind; detail: TerrainLayerDet
     }
     return (
         <div
-            className="flex h-10 items-center gap-2 rounded-md border border-gray-500 bg-dark-700/80 px-2"
+            className="flex h-9 items-center gap-2 rounded-md border border-gray-500 bg-dark-700/80 px-2"
             data-layer={layer}
             title={`${label}: ${detail.name}. ${detail.description}`}
         >
@@ -112,33 +116,31 @@ function LayerRow({ layer, detail }: { layer: LayerKind; detail: TerrainLayerDet
     );
 }
 
-/** A special tile on the cell: its state-aware icon, with its hint in a tooltip on hover or focus. */
-function ObjectIcon({ hint }: { hint: SpecialTileHint }) {
-    const ref = useRef<HTMLDivElement>(null);
-    const [open, setOpen] = useState(false);
+/**
+ * A special tile on the cell, inline: its title (right-aligned, next to its state-aware icon) with the
+ * hint underneath, a step smaller than the terrain's own name and description.
+ */
+function ObjectRow({ hint }: { hint: SpecialTileHint }) {
     return (
-        <>
+        <div
+            className="flex shrink-0 items-start gap-2"
+            data-testid="terrain-details-object"
+            data-def-id={hint.defId}
+            data-state={hint.state}
+        >
+            <div className="min-w-0 flex-1">
+                <div className="truncate text-right text-xs font-semibold leading-4 text-gray-100">{hint.name}</div>
+                <p className="line-clamp-2 text-[11px] leading-[14px] text-gray-300" title={hint.text}>
+                    {hint.text}
+                </p>
+            </div>
             <div
-                ref={ref}
-                tabIndex={0}
-                className="flex shrink-0 cursor-help items-center justify-center rounded border border-border-custom bg-dark-800"
+                className="flex shrink-0 items-center justify-center rounded border border-border-custom bg-dark-800"
                 style={{ width: OBJECT_ICON_PX, height: OBJECT_ICON_PX }}
-                onPointerEnter={() => setOpen(true)}
-                onPointerLeave={() => setOpen(false)}
-                onFocus={() => setOpen(true)}
-                onBlur={() => setOpen(false)}
-                data-testid="terrain-details-object"
-                data-def-id={hint.defId}
-                data-state={hint.state}
-                aria-label={`${hint.name}: ${hint.text}`}
             >
                 <img src={hint.image} alt="" className="h-6 w-6 object-contain" draggable={false} />
             </div>
-            <AnchoredPortalTooltip anchorRef={ref} open={open} placement="top" className="max-w-[240px] px-2 py-1.5">
-                <div className="text-xs font-semibold text-gray-100">{hint.name}</div>
-                <div className="text-[11px] leading-4 text-gray-300">{hint.text}</div>
-            </AnchoredPortalTooltip>
-        </>
+        </div>
     );
 }
 
@@ -151,8 +153,8 @@ export interface TerrainDetailsViewProps {
 
 /**
  * Terrain Details panel body: the selected tile's light bar (plus "col, row" for admins), terrain
- * (square preview with the name and what it does beside it, then the special-tile icons right-aligned
- * underneath) and its Air and Ground layers. A hidden tile shows "?" and no description. Borderless and
+ * (square preview with the name and what it does beside it), the special tiles on it (title right-aligned
+ * by its icon, hint underneath; a second one scrolls) and its Air and Ground layers. A hidden tile shows "?" and no description. Borderless and
  * `h-full`: it fills the battle's bottom-right corner slot, which draws the borders. Every row is
  * reserved, so it never jumps between tiles; laid out to fit {@link TERRAIN_DETAILS_HEIGHT_PX}.
  */
@@ -209,15 +211,16 @@ export default function TerrainDetailsView({ details, isAdmin = false }: Terrain
                         </div>
                     </div>
                     <div
-                        className="flex shrink-0 items-center justify-end gap-1"
-                        style={{ height: OBJECT_ICON_PX }}
+                        className={`flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto ${
+                            details.objects.length > 1 ? 'pr-2.5' : ''
+                        }`}
                         data-testid="terrain-details-objects"
                     >
                         {details.objects.map((o) => (
-                            <ObjectIcon key={o.tileId} hint={o} />
+                            <ObjectRow key={o.tileId} hint={o} />
                         ))}
                     </div>
-                    <div className="mt-auto flex shrink-0 flex-col gap-1">
+                    <div className="flex shrink-0 flex-col gap-1">
                         <LayerRow layer="air" detail={details.air} />
                         <LayerRow layer="ground" detail={details.ground} />
                     </div>

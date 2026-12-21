@@ -27,7 +27,7 @@ export const LIGHT_BAR_FULL_LEVEL = 5;
 /** Name shown for a tile the player cannot see (no light and outside their team's vision). */
 export const HIDDEN_TERRAIN_NAME = '?????';
 
-/** Most special-tile icons the panel shows for one cell. */
+/** Most special tiles the panel describes for one cell. */
 export const MAX_TERRAIN_OBJECT_HINTS = 2;
 
 /** A ground or air layer effect on a cell, ready to show. */
@@ -43,8 +43,10 @@ export interface TerrainLayerDetail {
 
 /** A tile's light, ready to show as a bar. */
 export interface TerrainLightDetail {
-    /** Bar fill 0..1: tile light over {@link LIGHT_BAR_FULL_LEVEL}, clamped. */
+    /** Bar fill 0..1: tile light over {@link LIGHT_BAR_FULL_LEVEL}, clamped (0 or less empty, 5 or more full). */
     level: number;
+    /** The tile's light level itself, rounded to one decimal (can exceed {@link LIGHT_BAR_FULL_LEVEL}). */
+    amount: number;
     /** Dominant light type, or null when no typed light reaches the tile (ambient only). */
     type: LightType | null;
     /** Plain-words light name (`LIGHT_TYPE_DISPLAY`), e.g. "firelight". */
@@ -150,6 +152,7 @@ export function describeTileLight(
     const display = lightTypeDisplay(type);
     return {
         level: Math.min(1, Math.max(0, raw / LIGHT_BAR_FULL_LEVEL)),
+        amount: Math.round(raw * 10) / 10,
         type,
         label: display.label,
         iconId: display.iconId,
@@ -175,11 +178,11 @@ export function describeCellObjects(
 }
 
 function objectsSignature(objects: readonly SpecialTileHint[]): string {
-    return objects.map((o) => `${o.tileId}:${o.state}:${o.text}`).join(';');
+    return objects.map((o) => `${o.tileId}:${o.state}:${o.name}:${o.text}`).join(';');
 }
 
 function lightSignature(d: TerrainLightDetail | null): string {
-    return d ? `${Math.round(d.level * 100)}:${d.type ?? ''}` : '-';
+    return d ? `${d.amount}:${d.type ?? ''}` : '-';
 }
 
 /**

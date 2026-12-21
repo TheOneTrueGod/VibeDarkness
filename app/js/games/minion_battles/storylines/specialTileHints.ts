@@ -1,8 +1,8 @@
 /**
- * Short player-facing hints for special tiles (Terrain Details panel icons and tooltips).
+ * Short player-facing hints for special tiles (shown inline in the Terrain Details panel).
  *
- * One registry entry per special tile def id: it picks the tile's visual state (dormant vs active)
- * and a one- or two-sentence hint built from live numbers (light, DayLight damage, activation spec).
+ * One registry entry per special tile def id: it picks the tile's visual state (dormant vs active),
+ * a title for that state and a one- or two-sentence hint built from live numbers (light, DayLight damage).
  * A new special tile gets a hint by adding an entry here; defs without one show nothing.
  */
 
@@ -23,22 +23,23 @@ export interface SpecialTileHintContext {
     dayLightDamageMultiplier?: number;
 }
 
-/** A special tile, ready to show as an icon with a tooltip. */
+/** A special tile, ready to show as an icon with its title and hint. */
 export interface SpecialTileHint {
     tileId: string;
     defId: string;
     state: SpecialTileLookState;
-    /** Object name for the tooltip heading, e.g. "Wall crystal". */
+    /** Title for the tile in its current state, e.g. "Dim Crystal". */
     name: string;
-    /** The hint itself: what the object does, in a sentence or two. */
+    /** The hint itself: what the object does, in one or two short sentences. */
     text: string;
     /** Icon image URL (state-aware SVG data URI, else the def's image). */
     image: string;
 }
 
-/** One def's hint: its name and how to describe a tile of it. */
+/** One def's hint: its title and how to describe a tile of it. */
 export interface SpecialTileHintDef {
-    name: string;
+    /** Title; a function when it changes with the tile's state ("Dim Crystal" / "Attuned Crystal"). */
+    name: string | ((state: SpecialTileLookState) => string);
     /** Visual state; default: `dormant` while `tile.dormant`, else `active`. */
     state?: (tile: SpecialTile) => SpecialTileLookState;
     text: (tile: SpecialTile, ctx: SpecialTileHintContext, state: SpecialTileLookState) => string;
@@ -53,72 +54,59 @@ function tiles(n: number): string {
     return n === 1 ? '1 tile' : `${n} tiles`;
 }
 
+function capitalize(s: string): string {
+    return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
 /**
- * What a tile's light does, as a verb phrase ("emanates daylight that deals 6 damage ..."), or null
- * when it gives no light right now. Numbers come from the tile's current emission and the DayLight
- * damage constants.
+ * What a tile's light does, as short sentences ("Daylight within 4 tiles. Burns darkness creatures
+ * for up to 6 damage every 2.5 seconds."), or null when it gives no light right now. Numbers come from
+ * the tile's current emission and the DayLight damage constants.
  */
 export function describeEmittedLight(tile: SpecialTile, ctx: SpecialTileHintContext = {}): string | null {
     const emission = specialTileLightEmission(tile);
     const light = tile.emitsLight;
     if (!light || emission <= 0) return null;
     const type = resolveLightType(light.lightType);
-    const range = tiles(Math.round(light.radius));
+    const reach = `${capitalize(LIGHT_TYPE_DISPLAY[type].label)} within ${tiles(Math.round(light.radius))}.`;
     if (type === 'DayLight') {
         const damage = dayLightDamageForIntensity(emission, ctx.dayLightDamageMultiplier ?? 1);
         if (damage > 0) {
-            return `emanates daylight that deals up to ${damage} damage to darkness creatures within ${range} every ${formatHintSeconds(DAYLIGHT_DAMAGE_INTERVAL_SECONDS)} seconds`;
+            return `${reach} Burns darkness creatures for up to ${damage} damage every ${formatHintSeconds(DAYLIGHT_DAMAGE_INTERVAL_SECONDS)} seconds.`;
         }
-        return `emanates daylight within ${range}`;
     }
-    return `gives off ${LIGHT_TYPE_DISPLAY[type].label} within ${range}`;
+    return reach;
 }
 
-/** "Stand within 2 tiles of it for 10 seconds" from the def's proximity activation, or null without one. */
-export function describeProximityActivation(tile: SpecialTile): string | null {
-    const spec = getSpecialTileDef(tile.defId)?.proximityActivation;
-    if (!spec) return null;
-    const progress = tile.activationProgress ?? 0;
-    const done = progress > 0 ? ` (${Math.floor(progress * 100)}% done)` : '';
-    return `Stand within ${tiles(spec.radiusTiles)} of it for ${formatHintSeconds(spec.durationSeconds)} seconds${done}`;
-}
-
-function sentence(subject: string, phrase: string | null, fallback: string): string {
-    return phrase ? `${subject} ${phrase}.` : fallback;
-}
-
-/** Hint defs by special tile def id. */
+/** Hint defs by special tile def id. Keep each hint to one or two short sentences. */
 export const SPECIAL_TILE_HINTS: Partial<Record<string, SpecialTileHintDef>> = {
     Crystal: {
-        name: 'Cave crystal',
-        text: (tile, ctx) => sentence('This crystal', describeEmittedLight(tile, ctx), 'This crystal has gone dark.'),
+        name: 'Cave Crystal',
+        text: (tile, ctx) => describeEmittedLight(tile, ctx) ?? 'It has gone dark.',
     },
     DarkCrystal: {
-        name: 'Dark crystal',
-        text: (tile, ctx) => sentence('This dark crystal', describeEmittedLight(tile, ctx), 'This dark crystal is dormant.'),
+        name: 'Dark Crystal',
+        text: (tile, ctx) => describeEmittedLight(tile, ctx) ?? 'It is dormant.',
     },
     WallCrystal: {
-        name: 'Wall crystal',
+        name: (state) => (state === 'dormant' ? 'Dim Crystal' : 'Attuned Crystal'),
         text: (tile, ctx, state) =>
             state === 'dormant'
-                ? `This is an unattuned crystal. ${describeProximityActivation(tile) ?? 'Stand near it'} to attune to it and light it up.`
-                : sentence('This attuned crystal', describeEmittedLight(tile, ctx), 'This crystal is attuned.'),
+                ? 'You have not attuned to this crystal yet. Stay near it to attune to it.'
+                : (describeEmittedLight(tile, ctx) ?? 'It gives no light right now.'),
     },
     Apple: {
         name: 'Apple',
-        text: (tile) => `A ripe apple. ${describeProximityActivation(tile) ?? 'Stand next to it'} to pick it.`,
+        text: () => 'Stay near it to pick it.',
     },
     CorruptedCrystal: {
-        name: 'Corrupted crystal',
-        text: (tile, _ctx, state) =>
-            state === 'dormant'
-                ? `This crystal is corrupted. ${describeProximityActivation(tile) ?? 'Stand near it'} to purify it.`
-                : 'This crystal has been purified.',
+        name: (state) => (state === 'dormant' ? 'Corrupted Crystal' : 'Purified Crystal'),
+        text: (_tile, _ctx, state) => (state === 'dormant' ? 'Stay near it to purify it.' : 'The corruption is gone.'),
     },
     Campfire: {
         name: 'Campfire',
         text: (tile, ctx) =>
-            sentence('This campfire', describeEmittedLight(tile, ctx), 'This campfire has gone out.') +
+            (describeEmittedLight(tile, ctx) ?? 'It has gone out.') +
             (tile.destructible ? ' Darkness creatures try to put it out.' : ''),
     },
 };
@@ -140,7 +128,7 @@ export function describeSpecialTile(tile: SpecialTile, ctx: SpecialTileHintConte
         tileId: tile.id,
         defId: tile.defId,
         state,
-        name: hintDef.name,
+        name: typeof hintDef.name === 'function' ? hintDef.name(state) : hintDef.name,
         text: hintDef.text(tile, ctx, state),
         image,
     };

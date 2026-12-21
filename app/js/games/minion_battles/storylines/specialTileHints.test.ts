@@ -8,10 +8,8 @@ import {
     dayLightDamageForIntensity,
 } from '../game/lighting/dayLightDamage';
 import {
-    CORRUPTED_CRYSTAL_ACTIVATION,
     CORRUPTED_CRYSTAL_TILE_DEFAULTS,
     SPECIAL_TILE_DEFS,
-    WALL_CRYSTAL_ACTIVATION,
     WALL_CRYSTAL_TILE_DEFAULTS,
 } from './specialTileDefs';
 import {
@@ -49,22 +47,16 @@ describe('describeSpecialTile', () => {
         expect(describeSpecialTile(caveCrystal(), { dayLightDamageMultiplier: 0 })!.text).not.toContain('damage');
     });
 
-    it('wall crystal: dim and lit states pick different text and icons', () => {
+    it('wall crystal: dim and lit states pick different titles, text and icons', () => {
         const dim = describeSpecialTile(wallCrystal({ dormant: true }))!;
         const lit = describeSpecialTile(wallCrystal({ dormant: false }))!;
         expect(dim.state).toBe('dormant');
         expect(lit.state).toBe('active');
+        expect(dim.name).not.toBe(lit.name);
         expect(dim.text).not.toBe(lit.text);
         expect(dim.image).not.toBe(lit.image);
-        // Dim: how to attune, from the def's activation spec. Lit: its light, no attune instructions.
-        expect(dim.text).toContain(`${WALL_CRYSTAL_ACTIVATION.radiusTiles} tiles`);
-        expect(dim.text).toContain(`${formatHintSeconds(WALL_CRYSTAL_ACTIVATION.durationSeconds)} seconds`);
-        expect(lit.text).not.toContain('Stand within');
+        // Lit: its light reach comes from the tile's emitter.
         expect(lit.text).toContain(`${WALL_CRYSTAL_TILE_DEFAULTS.emitsLight!.radius} tiles`);
-    });
-
-    it('wall crystal: dim text shows attunement progress', () => {
-        expect(describeSpecialTile(wallCrystal({ dormant: true, activationProgress: 0.4 }))!.text).toContain('40%');
     });
 
     it('corrupted crystal: corrupted vs purified', () => {
@@ -72,9 +64,14 @@ describe('describeSpecialTile', () => {
         const clean = describeSpecialTile(corrupted({ dormant: false }))!;
         expect(dirty.state).toBe('dormant');
         expect(clean.state).toBe('active');
-        expect(dirty.text).toContain(`${formatHintSeconds(CORRUPTED_CRYSTAL_ACTIVATION.durationSeconds)} seconds`);
+        expect(clean.name).not.toBe(dirty.name);
         expect(clean.text).not.toBe(dirty.text);
         expect(clean.image).not.toBe(dirty.image);
+    });
+
+    it('a lightless emitter falls back to its def text', () => {
+        const dark = describeSpecialTile(caveCrystal({ emitsLight: undefined }))!;
+        expect(dark.text).not.toContain('tiles');
     });
 
     it('returns null for destroyed tiles and defs without a hint', () => {
