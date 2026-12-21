@@ -3,7 +3,10 @@
  * Deploy script: bump version, build, zip production files, upload via SFTP, unzip on server,
  * then apply any pending data migrations on the server (backend/scripts/migrate.php — only
  * migrations newer than the server's recorded version run).
- * Usage: npm run deploy [-- --no-build] [-- --no-migrate]
+ *
+ * Hashed build assets (dist/assets/*-<hash>.*) that the server already has, with the same size,
+ * are left out of the zip (see scripts/deployAssetDiff.js); pass --full to upload everything.
+ * Usage: npm run deploy [-- --no-build] [-- --no-migrate] [-- --full]
  * Optional .env.deploy key: DEPLOY_PHP_BIN (server PHP CLI path; default `php`).
  *
  * Requires `.env.deploy` placed ONE LEVEL ABOVE the project root (i.e. alongside VibeDarkness/,
@@ -18,6 +21,7 @@ import { posix } from 'node:path';
 import { fileURLToPath } from 'url';
 import archiver from 'archiver';
 import { Client } from 'ssh2';
+import { HASHED_ASSETS_DIR, partitionBuildFiles, shouldStore } from './deployAssetDiff.js';
 
 /** Single files to include in the deploy archive (relative to project root). */
 const DEPLOY_FILES = [
@@ -34,9 +38,11 @@ const DEPLOY_RENAMED_FILES = [
   ['deploy/apache.htaccess', '.htaccess'],
 ];
 
-/** Directories to include in the deploy archive (relative to project root). */
+/** Build output directory: zipped file by file, leaving out assets the server already has. */
+const BUILD_DIR = 'dist';
+
+/** Other directories to include whole in the deploy archive (relative to project root). */
 const DEPLOY_DIRS = [
-  'dist',
   'backend',
   'vendor',
 ];
@@ -262,12 +268,87 @@ async function runRemoteMigrations(conn, quotedDir, phpBin) {
   }
 }
 
-async function uploadAndExtract(config, { migrate }) {
-  const zipBytes = fs.statSync(zipPath).size;
+/** SFTP status code for a path that does not exist. */
+const SFTP_NO_SUCH_FILE = 2;
+
+function sftpReaddir(sftp, remote) {
+  return new Promise((resolve, reject) => {
+    sftp.readdir(remote, (err, list) => (err ? reject(err) : resolve(list)));
+  });
+}
+
+/**
+ * Lists the files under `remoteRoot/relDir` on the server, recursively.
+ * @returns {Promise<Map<string, number>>} path relative to `remoteRoot` (posix) → size in bytes;
+ *   empty when the folder does not exist yet (first deploy).
+ */
+async function listRemoteFiles(sftp, remoteRoot, relDir) {
+  const sizes = new Map();
+  const walk = async (rel) => {
+    let entries;
+    try {
+      entries = await sftpReaddir(sftp, posix.join(remoteRoot, rel));
+    } catch (e) {
+      if (e.code === SFTP_NO_SUCH_FILE) {
+        return;
+      }
+      throw e;
+    }
+    for (const entry of entries) {
+      const childRel = posix.join(rel, entry.filename);
+      if (entry.attrs.isDirectory()) {
+        await walk(childRel);
+      } else if (entry.attrs.isFile()) {
+        sizes.set(childRel, entry.attrs.size);
+      }
+    }
+  };
+  await walk(relDir);
+  return sizes;
+}
+
+/** Lists the files under `rootDir/relDir`, recursively, as `{ rel, abs, size }` (rel is posix). */
+function listLocalFiles(relDir) {
+  const files = [];
+  const walk = (rel) => {
+    for (const entry of fs.readdirSync(path.join(rootDir, rel), { withFileTypes: true })) {
+      const childRel = posix.join(rel, entry.name);
+      const abs = path.join(rootDir, childRel);
+      if (entry.isDirectory()) {
+        walk(childRel);
+      } else if (entry.isFile()) {
+        files.push({ rel: childRel, abs, size: fs.statSync(abs).size });
+      }
+    }
+  };
+  walk(relDir);
+  return files;
+}
+
+const formatMb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+/**
+ * Opens one SSH connection for the whole deploy: lists the assets already on the server,
+ * zips what is missing, uploads, extracts and migrates.
+ */
+async function deploy(config, { migrate, full }) {
   const conn = await sshConnect(config);
   try {
     const sftp = await sftpSession(conn);
     const remoteDir = await resolveRemoteDir(sftp, config.remotePath);
+
+    let remoteAssetSizes = null;
+    if (full) {
+      console.log('Deploy: uploading every build asset (--full).');
+    } else {
+      console.log(`Deploy: listing ${HASHED_ASSETS_DIR}/ on server...`);
+      remoteAssetSizes = await listRemoteFiles(sftp, remoteDir, HASHED_ASSETS_DIR);
+      console.log(`Deploy: server has ${remoteAssetSizes.size} build assets.`);
+    }
+
+    await createDeployZip(remoteAssetSizes);
+
+    const zipBytes = fs.statSync(zipPath).size;
     const remoteZip = posix.join(remoteDir, DEPLOY_ZIP_NAME);
     console.log(`Deploy: uploading to ${remoteZip}...`);
     await sftpFastPut(sftp, zipPath, remoteZip, zipBytes);
@@ -287,8 +368,21 @@ async function uploadAndExtract(config, { migrate }) {
   }
 }
 
-async function createDeployZip() {
+/**
+ * Writes deploy.zip. Build files are added one by one: hashed assets the server already has
+ * (`remoteAssetSizes`, null = none) are left out, and already-compressed media is stored
+ * rather than deflated again.
+ */
+async function createDeployZip(remoteAssetSizes) {
   console.log(`Deploy: creating ${DEPLOY_ZIP_NAME}...`);
+  const buildFiles = fs.existsSync(path.join(rootDir, BUILD_DIR)) ? listLocalFiles(BUILD_DIR) : [];
+  const { upload, skipped } = partitionBuildFiles(buildFiles, remoteAssetSizes);
+  const sum = (files) => files.reduce((n, f) => n + f.size, 0);
+  console.log(
+    `Deploy: build files — ${upload.length} to upload (${formatMb(sum(upload))}), `
+    + `${skipped.length} already on server (${formatMb(sum(skipped))} skipped).`,
+  );
+
   const output = fs.createWriteStream(zipPath);
   const archive = archiver('zip', { zlib: { level: 9 } });
 
@@ -313,13 +407,19 @@ async function createDeployZip() {
         archive.directory(fullPath, name);
       }
     }
+    // Hashed assets come first in `upload`, so they extract before the index.html that needs them.
+    for (const file of upload) {
+      archive.file(file.abs, { name: file.rel, store: shouldStore(file.rel) });
+    }
 
     archive.finalize();
   });
+  console.log(`Deploy: ${DEPLOY_ZIP_NAME} is ${formatMb(fs.statSync(zipPath).size)}.`);
 }
 
 const noBuild = process.argv.includes('--no-build');
 const noMigrate = process.argv.includes('--no-migrate');
+const fullUpload = process.argv.includes('--full');
 
 const deployConfig = requireDeployConfig(loadDeployEnv());
 
@@ -335,8 +435,7 @@ if (noBuild) {
   });
 }
 
-await createDeployZip();
-await uploadAndExtract(deployConfig, { migrate: !noMigrate });
+await deploy(deployConfig, { migrate: !noMigrate, full: fullUpload });
 
 console.log('Deploy: done.');
 
