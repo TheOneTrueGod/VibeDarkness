@@ -47,7 +47,9 @@ import {
     submitPlayerOrderFor,
 } from './sessionOrders';
 import {
+    acceptHeldTerminalOutcome,
     commitPreviewForTerminalOutcome,
+    isPreviewTerminalOutcomeHeld,
     matchHungerLossFor,
     reemitSuppressedTerminalOutcome,
     victorySnapshotFor,
@@ -414,6 +416,16 @@ export class BattleSession implements BattleSessionHandle {
     /** @internal */
     commitPreviewForTerminalOutcome(engine: GameEngine): void {
         return commitPreviewForTerminalOutcome(this, engine);
+    }
+
+    /** True while the ITS preview holds a defeat for the player to Undo or accept (see `HELD_PREVIEW_TERMINAL_OUTCOMES`). */
+    isPreviewTerminalOutcomeHeld(): boolean {
+        return isPreviewTerminalOutcomeHeld(this, this.engine);
+    }
+
+    /** "Accept your fate": commit the held preview, which surfaces the defeat. No-op when nothing is held. */
+    acceptHeldTerminalOutcome(): void {
+        acceptHeldTerminalOutcome(this);
     }
 
     /** Start the simulation loop (RAF). Call after host has persisted tick-0 initial state when appropriate. Idempotent with GameEngine.start. */

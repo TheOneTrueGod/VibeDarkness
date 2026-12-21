@@ -165,6 +165,8 @@ export interface MountItsHarnessOpts {
     isHost: boolean;
     /** Add a second p1 unit before the opening batch forms (for local-only pause tests). */
     extraLocalUnit?: boolean;
+    /** Session `onDefeat` (the defeat screen); bound to every engine the session builds. */
+    onDefeat?: () => void;
 }
 
 export function setUnitAbilities(unit: Unit, abilityIds: string[]): void {
@@ -183,6 +185,7 @@ export async function mountItsHarness(opts: MountItsHarnessOpts): Promise<ItsHar
         missionId: 'dark_awakening',
         playerId: HARNESS_LOCAL_PLAYER_ID,
         isHost: opts.isHost,
+        ...(opts.onDefeat != null ? { onDefeat: opts.onDefeat } : {}),
     });
     const players: Record<string, PlayerState> = {
         [HARNESS_LOCAL_PLAYER_ID]: { id: HARNESS_LOCAL_PLAYER_ID, name: 'P1', color: '#fff' },

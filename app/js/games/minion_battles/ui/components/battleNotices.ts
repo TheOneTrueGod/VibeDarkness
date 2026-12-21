@@ -7,11 +7,12 @@
  */
 
 /** A button a notice can carry. The handler for each id is supplied by the battle page (see BattleNoticeSlot). */
-export type BattleNoticeActionId = 'continue';
+export type BattleNoticeActionId = 'continue' | 'accept_fate';
 
 /** Button text per action id. */
 export const BATTLE_NOTICE_ACTION_LABELS: Record<BattleNoticeActionId, string> = {
     continue: 'Continue',
+    accept_fate: 'Accept your fate',
 };
 
 /** Handler and state for one notice action button. */
@@ -55,6 +56,13 @@ export const BATTLE_NOTICE_PRESETS = {
         action: 'continue',
         title: 'Defeated',
         minVisibleMs: DEFAULT_BATTLE_NOTICE_MIN_VISIBLE_MS,
+    },
+    /** Defeat held on the pause plane while Undo can still rewind it; Accept your fate goes on to the defeat screen. */
+    battle_defeated: {
+        id: 'battle_defeated',
+        action: 'accept_fate',
+        title: 'Defeated',
+        minVisibleMs: 0,
     },
     pick_required: {
         id: 'pick_required',

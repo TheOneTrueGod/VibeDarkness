@@ -3,8 +3,10 @@ import TurnIndicator, { type TurnIndicatorState } from '../../../../../games/min
 import { ComboMeterBadge } from '../../../../../games/minion_battles/ui/components/ComboMeter';
 import BattleNoticeSlot from '../../../../../games/minion_battles/ui/components/BattleNoticeSlot';
 import {
+    BATTLE_NOTICE_ACTION_LABELS,
     BATTLE_NOTICE_PRESETS,
     buildPresetNotice,
+    type BattleNotice,
     type BattleNoticeActions,
     type BattleNoticePresetId,
 } from '../../../../../games/minion_battles/ui/components/battleNotices';
@@ -64,7 +66,7 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
     id: 'turn-plaque',
     name: 'Turn Plaque',
     description:
-        'TurnIndicator: round pill, Pass / Move, and the Options gear (its card flies up out of the plaque; the options are your real settings). E.g. ?options=1 opens the card, ?lobby=host (or guest) adds the Lobby Settings section to it, ?pass=move shows the final-move label, ?combo=3&comboPause=1 shows the Combo meter at a combo pause, ?notice=cast_interrupted shows Interrupted with Continue, ?chips=previewing shows a teammate chip (planning, previewing, locked_in, thinking, mixed).',
+        'TurnIndicator: round pill, Pass / Move, and the Options gear (its card flies up out of the plaque; the options are your real settings). E.g. ?options=1 opens the card, ?lobby=host (or guest) adds the Lobby Settings section to it, ?pass=move shows the final-move label, ?combo=3&comboPause=1 shows the Combo meter at a combo pause, ?notice=cast_interrupted shows Interrupted with Continue, ?notice=battle_defeated shows Defeated with Accept your fate, ?chips=previewing shows a teammate chip (planning, previewing, locked_in, thinking, mixed).',
     controls: [
         {
             kind: 'select',
@@ -105,11 +107,14 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
             label: 'Battle notice',
             options: [
                 { value: 'none', label: 'None' },
-                ...Object.values(BATTLE_NOTICE_PRESETS).map((n) => ({ value: n.id, label: n.title })),
+                ...Object.values(BATTLE_NOTICE_PRESETS).map((n: BattleNotice) => ({
+                    value: n.id,
+                    label: n.action ? `${n.title} (${BATTLE_NOTICE_ACTION_LABELS[n.action]})` : n.title,
+                })),
             ],
             defaultValue: 'none',
         },
-        { kind: 'toggle', id: 'noticeActionEnabled', label: 'Notice button enabled (Continue)', defaultValue: true },
+        { kind: 'toggle', id: 'noticeActionEnabled', label: 'Notice button enabled', defaultValue: true },
         {
             kind: 'select',
             id: 'chips',
@@ -133,6 +138,11 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
                 onClick: () => {},
                 disabled: !controlBoolean(values, 'noticeActionEnabled'),
                 title: 'Continue: commit this timeline (Space)',
+            },
+            accept_fate: {
+                onClick: () => {},
+                disabled: !controlBoolean(values, 'noticeActionEnabled'),
+                title: 'Accept your fate: go on to the defeat screen (Undo to rewind instead)',
             },
         };
         const endCombo = {

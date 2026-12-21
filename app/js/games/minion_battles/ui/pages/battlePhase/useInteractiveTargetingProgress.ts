@@ -158,18 +158,24 @@ export function useInteractiveTargetingProgress({
             }
 
             // The preview cast ended early (interrupt / fizzle / death): it keeps playing forward (no
-            // rewind). Tell the player once per early end.
+            // rewind). Tell the player once per early end. A defeat the preview holds for Undo
+            // (`isPreviewTerminalOutcomeHeld`) replaces that notice with Defeated / Accept your fate.
             const endedEarly = its.getPreviewCastEndedEarly(eng);
-            if (endedEarly == null) {
+            const defeatHeld = session?.isPreviewTerminalOutcomeHeld() === true;
+            if (endedEarly == null && !defeatHeld) {
                 endedEarlyKeyRef.current = null;
                 endedEarlyStopLoggedRef.current = false;
             } else {
-                const key = `${endedEarly.reason}:${endedEarly.atTick ?? 'none'}`;
+                const endedEarlyKey = endedEarly != null ? `${endedEarly.reason}:${endedEarly.atTick ?? 'none'}` : 'none';
+                const key = `${endedEarlyKey}:${defeatHeld ? 'defeat_held' : ''}`;
                 if (endedEarlyKeyRef.current !== key) {
+                    const endedEarlyChanged = endedEarlyKeyRef.current?.startsWith(`${endedEarlyKey}:`) !== true;
                     endedEarlyKeyRef.current = key;
                     endedEarlyStopLoggedRef.current = false;
-                    const presetId = ENDED_EARLY_NOTICE_PRESET[endedEarly.reason];
-                    const sourceAbilityName = endedEarly.source != null
+                    const presetId: BattleNoticePresetId = defeatHeld
+                        ? 'battle_defeated'
+                        : ENDED_EARLY_NOTICE_PRESET[endedEarly!.reason];
+                    const sourceAbilityName = !defeatHeld && endedEarly?.source != null
                         ? getAbility(endedEarly.source.abilityId)?.name
                         : undefined;
                     const previousNoticeId = endedEarlyNoticeIdRef.current;
@@ -178,11 +184,13 @@ export function useInteractiveTargetingProgress({
                     }
                     battleNoticeStore.show(buildPresetNotice(presetId, { detail: sourceAbilityName }));
                     endedEarlyNoticeIdRef.current = presetId;
-                    logItsPreviewEndedEarly(session!, its, {
-                        reason: endedEarly.reason,
-                        atTick: endedEarly.atTick,
-                        ...(endedEarly.source != null ? { source: endedEarly.source } : {}),
-                    });
+                    if (endedEarly != null && endedEarlyChanged) {
+                        logItsPreviewEndedEarly(session!, its, {
+                            reason: endedEarly.reason,
+                            atTick: endedEarly.atTick,
+                            ...(endedEarly.source != null ? { source: endedEarly.source } : {}),
+                        });
+                    }
                 }
             }
 
@@ -208,10 +216,12 @@ export function useInteractiveTargetingProgress({
             let commitStarted = false;
             // Ended-early previews follow the Undo rule (commit when Undo is not allowed, otherwise wait for
             // Pass / Done); everything else follows Auto End. See shouldAutoCommitItsPreview.
+            // A held defeat never auto-commits: the player Undoes or presses Accept your fate.
             if (
                 nextState === 'done'
                 && (getAutoEndTurn() || endedEarlyNow)
                 && !autoCommitItsAttemptedRef.current
+                && !defeatHeld
                 && session
             ) {
                 const allTargetsCollected = its.allTargetsCollected();
@@ -251,7 +261,7 @@ export function useInteractiveTargetingProgress({
                 }
             }
             // A follow-up preview that finished on another Combo pause: continue the combo again.
-            if (nextState === 'done' && !commitStarted && session) {
+            if (nextState === 'done' && !commitStarted && !defeatHeld && session) {
                 session.getInteractionManager()?.maybeAutoContinueCombo();
             }
             setInteractiveTargetingState(nextState);

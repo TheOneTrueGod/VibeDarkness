@@ -214,6 +214,12 @@ export function useBattleAbilityBarSlots({
             disabled: !continueEnabled,
             title: continueEnabled ? 'Continue: commit this timeline (Space)' : 'Nothing to continue',
         },
+        // Held defeat (Undo could still rewind it): accepting commits the timeline and opens the defeat screen.
+        accept_fate: {
+            onClick: () => sessionRef.current?.acceptHeldTerminalOutcome(),
+            disabled: its?.isCommitInFlight === true || sessionRef.current?.isPreviewTerminalOutcomeHeld() !== true,
+            title: 'Accept your fate: go on to the defeat screen (Undo to rewind instead)',
+        },
     };
     // Combo pause plane: the plaque names the decision the game is waiting on.
     // Active Frame Time Lock release pause: names the lock, whether or not a combo follows.

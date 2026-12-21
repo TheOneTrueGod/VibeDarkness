@@ -17,7 +17,9 @@ export type ItsActionSource =
     | 'conditional_cancel_follow_up'
     | 'conditional_cancel_continue'
     | 'combo_window_after_assumed_pass'
-    | 'pass_ended_early';
+    | 'pass_ended_early'
+    /** "Accept your fate" on a held defeat (see `HELD_PREVIEW_TERMINAL_OUTCOMES`). */
+    | 'accept_held_outcome';
 
 /** AUTO_END_TURN refused commit because not every SelectTargetDef label was collected. */
 export const ITS_AUTO_COMMIT_BLOCK_TARGETS_INCOMPLETE = 'targets_incomplete';
@@ -80,6 +82,7 @@ const ITS_BUTTON_CLICK_MESSAGES: Partial<Record<ItsActionSource, string>> = {
     ui_replay: 'ITS: Replay button clicked',
     ui_done: 'ITS: Done button clicked',
     auto_end_turn: 'ITS: auto end turn commit',
+    accept_held_outcome: 'ITS: held outcome accepted',
 };
 
 function summarizeTarget(target: ResolvedTarget): Record<string, unknown> {
