@@ -37,8 +37,8 @@ function render(gameState: unknown, playerId: string, hostId: string | null) {
 }
 
 describe('LobbySettingsProvider (initial render; the React test environment has no DOM for effects)', () => {
-    it('defaults to meshOrders on with no snapshot', () => {
-        expect(render(null, 'g', 'h')).toContain('true|false');
+    it('defaults to meshOrders off with no snapshot', () => {
+        expect(render(null, 'g', 'h')).toContain('false|false');
     });
 
     it('reads the snapshot from game state', () => {
@@ -46,7 +46,7 @@ describe('LobbySettingsProvider (initial render; the React test environment has 
     });
 
     it('ignores a game-state snapshot for another lobby', () => {
-        expect(render({ lobbySettings: snap(9, false, 'OTHER') }, 'g', 'h')).toContain('true|');
+        expect(render({ lobbySettings: snap(9, true, 'OTHER') }, 'g', 'h')).toContain('false|');
     });
 
     it('only the host can edit', () => {

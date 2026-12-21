@@ -65,7 +65,7 @@ try {
     $createdLobbyIds[] = $aId;
     $m->applyInitialLobbySettings($aId, ['activeFrameTimeLock' => true, 'junk' => 1]);
     $snap = $m->getLobbySettings($aId);
-    check($snap['revision'] === 1 && $snap['values']['activeFrameTimeLock'] === true && $snap['values']['meshOrders'] === true, 'initialSettings applied as revision 1, other values stay default');
+    check($snap['revision'] === 1 && $snap['values']['activeFrameTimeLock'] === true && $snap['values']['meshOrders'] === false, 'initialSettings applied as revision 1, other values stay default');
 
     $b = $m->createLobby('Initial B', $host, 'Host Name');
     $bId = (string) $b['lobby']['id'];
@@ -80,14 +80,14 @@ try {
     $src = $m->createLobby('Copy source', $host, 'Host Name');
     $srcId = (string) $src['lobby']['id'];
     $createdLobbyIds[] = $srcId;
-    $m->updateLobbySettings($srcId, $host, ['meshOrders' => false]);
+    $m->updateLobbySettings($srcId, $host, ['meshOrders' => true]);
     $dst = $m->createLobby('Copy target', $host, 'Host Name');
     $dstId = (string) $dst['lobby']['id'];
     $createdLobbyIds[] = $dstId;
     $m->applyInitialLobbySettings($dstId, ['activeFrameTimeLock' => true]);
     $m->copyLobbySettings($srcId, $dstId);
     $copied = $m->getLobbySettings($dstId)['values'];
-    check($copied['meshOrders'] === false && $copied['activeFrameTimeLock'] === false, 'a copy replaces the remembered defaults');
+    check($copied['meshOrders'] === true && $copied['activeFrameTimeLock'] === false, 'a copy replaces the remembered defaults');
 
     // battleRules latch, setting on.
     [$onId, $onGame] = $startLobby('Latch on');

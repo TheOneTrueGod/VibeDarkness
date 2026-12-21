@@ -34,7 +34,7 @@ export const LOBBY_SETTING_DEFS: readonly LobbySettingDef[] = [
         label: 'Direct orders',
         description:
             'Orders go straight between players instead of through the server, so turns resume faster. Turn off if co-op battles get stuck or out of sync.',
-        defaultValue: true,
+        defaultValue: false,
     },
     {
         key: 'activeFrameTimeLock',

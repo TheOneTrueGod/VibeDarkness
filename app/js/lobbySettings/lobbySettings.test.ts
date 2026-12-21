@@ -35,7 +35,7 @@ describe('parseLobbySettingsSnapshot', () => {
     it('defaults a mistyped value', () => {
         expect(
             parseLobbySettingsSnapshot({ lobbyId: 'a', revision: 1, values: { meshOrders: 'no' } })?.values.meshOrders,
-        ).toBe(true);
+        ).toBe(false);
     });
     it('drops unknown keys', () => {
         const parsed = parseLobbySettingsSnapshot({ lobbyId: 'a', revision: 1, values: { meshOrders: false, other: 1 } });

@@ -46,7 +46,7 @@ export const LOBBY_SETTINGS_STORY: StorybookEntry = {
     id: 'lobby-settings',
     name: 'Lobby Settings',
     description:
-        'LobbySettingsList and LobbySettingsButton. E.g. ?role=guest shows the read-only list with its host-only hint, ?saving=1 disables the rows, ?popover=1 opens the popover, ?meshOrders=0 starts with Direct orders off, ?activeFrameTimeLock=1 starts with Active Frame Time Lock on, ?inBattle=1 shows the list as in the battle Options card (next-battle hint).',
+        'LobbySettingsList and LobbySettingsButton. E.g. ?role=guest shows the read-only list with its host-only hint, ?saving=1 disables the rows, ?popover=1 opens the popover, ?meshOrders=1 starts with Direct orders on, ?activeFrameTimeLock=1 starts with Active Frame Time Lock on, ?inBattle=1 shows the list as in the battle Options card (next-battle hint).',
     controls: [
         {
             kind: 'select',
@@ -61,7 +61,7 @@ export const LOBBY_SETTINGS_STORY: StorybookEntry = {
         },
         { kind: 'toggle', id: 'saving', label: 'Saving', defaultValue: false },
         { kind: 'toggle', id: 'popover', label: 'Popover open', defaultValue: false },
-        { kind: 'toggle', id: 'meshOrders', label: 'Direct orders on (initial value)', defaultValue: true },
+        { kind: 'toggle', id: 'meshOrders', label: 'Direct orders on (initial value)', defaultValue: false },
         { kind: 'toggle', id: 'activeFrameTimeLock', label: 'Active Frame Time Lock on (initial value)', defaultValue: false },
         { kind: 'toggle', id: 'inBattle', label: 'Shown in a battle (Options card)', defaultValue: false },
     ],
