@@ -395,6 +395,12 @@ function summarizeTrigger(
             case 'setTriggerEnabled':
                 otherEffects.push(`Trigger "${trigger.id}": ${action.enabled ? 'enables' : 'disables'} trigger "${action.triggerId}"`);
                 break;
+            case 'extinguishSpecialTiles':
+                otherEffects.push(
+                    `Trigger "${trigger.id}": puts out ${action.defId} tiles${action.region ? ' in a region' : ''}`
+                    + (action.lock ? ' and locks them' : ''),
+                );
+                break;
         }
     }
 }

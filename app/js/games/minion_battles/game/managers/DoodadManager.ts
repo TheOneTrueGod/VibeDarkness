@@ -19,6 +19,22 @@ export interface Doodad {
     row: number;
     /** Terrain of each covered cell at placement (row-major); absent when not tied to its tiles. */
     anchors?: TerrainType[];
+    /** Clockwise turn of the drawing (and footprint); absent = 0. */
+    rotation?: DoodadRotation;
+    /** Fractional shift of the drawing, in cells (render only; tied cells stay whole). */
+    offset?: DoodadOffset;
+}
+
+export type DoodadRotation = 0 | 90 | 180 | 270;
+export interface DoodadOffset {
+    cols: number;
+    rows: number;
+}
+
+/** Accepts only 0/90/180/270 (also wrapped, e.g. -90 or 360); anything else is 0. */
+export function normalizeDoodadRotation(value: unknown): DoodadRotation {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value % 90 !== 0) return 0;
+    return (((value % 360) + 360) % 360) as DoodadRotation;
 }
 
 /** Where a doodad goes: its def, top-left cell and, optionally, whether it is tied to its tiles. */
@@ -28,6 +44,10 @@ export interface DoodadPlacement {
     row: number;
     /** Override the def's `tiedToTerrain`. */
     tiedToTerrain?: boolean;
+    /** Clockwise turn: 90 and 270 swap the footprint's cols and rows. */
+    rotation?: DoodadRotation;
+    /** Draw shifted by a fraction of a cell (e.g. a 2-wide runner centred on a 3-wide aisle). Tied cells are unchanged. */
+    offset?: DoodadOffset;
 }
 
 type TerrainAt = (col: number, row: number) => TerrainType;
@@ -52,9 +72,14 @@ export class DoodadManager {
             col: placement.col,
             row: placement.row,
         };
+        const rotation = normalizeDoodadRotation(placement.rotation);
+        if (rotation !== 0) doodad.rotation = rotation;
+        if (placement.offset && (placement.offset.cols !== 0 || placement.offset.rows !== 0)) {
+            doodad.offset = { cols: placement.offset.cols, rows: placement.offset.rows };
+        }
         const terrainAt = this.terrainAt();
         if ((placement.tiedToTerrain ?? def.tiedToTerrain) && terrainAt) {
-            doodad.anchors = footprint(doodad, def.cols, def.rows).map(([c, r]) => terrainAt(c, r));
+            doodad.anchors = doodadCells(doodad, def).map(([c, r]) => terrainAt(c, r));
         }
         this.doodads.push(doodad);
         return doodad;
@@ -68,22 +93,40 @@ export class DoodadManager {
             if (!d.anchors) return true;
             const def = getDoodadDef(d.defId);
             if (!def) return false;
-            return footprint(d, def.cols, def.rows).every(([c, r], i) => terrainAt(c, r) === d.anchors![i]);
+            return doodadCells(d, def).every(([c, r], i) => terrainAt(c, r) === d.anchors![i]);
         });
     }
 
     toJSON(): Doodad[] {
-        return this.doodads.map((d) => ({ ...d, ...(d.anchors ? { anchors: [...d.anchors] } : {}) }));
+        return this.doodads.map(cloneDoodad);
     }
 
     restoreFromJSON(data: readonly Doodad[]): void {
-        this.doodads = data.map((d) => ({ ...d, ...(d.anchors ? { anchors: [...d.anchors] } : {}) }));
+        this.doodads = data.map(cloneDoodad);
     }
 }
 
-/** Covered cells of a doodad, row-major. */
-function footprint(d: { col: number; row: number }, cols: number, rows: number): [number, number][] {
+function cloneDoodad(d: Doodad): Doodad {
+    return {
+        ...d,
+        ...(d.anchors ? { anchors: [...d.anchors] } : {}),
+        ...(d.offset ? { offset: { ...d.offset } } : {}),
+    };
+}
+
+/** Cells a doodad covers after rotation (cols and rows swap at 90 and 270). */
+export function doodadFootprintSize(d: Pick<Doodad, 'rotation'>, def: { cols: number; rows: number }): { cols: number; rows: number } {
+    const turned = d.rotation === 90 || d.rotation === 270;
+    return turned ? { cols: def.rows, rows: def.cols } : { cols: def.cols, rows: def.rows };
+}
+
+/** Covered cells of a doodad (rotation applied), row-major from its top-left cell. */
+export function doodadCells(
+    d: Pick<Doodad, 'col' | 'row' | 'rotation'>,
+    def: { cols: number; rows: number },
+): [number, number][] {
+    const size = doodadFootprintSize(d, def);
     const cells: [number, number][] = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push([d.col + c, d.row + r]);
+    for (let r = 0; r < size.rows; r++) for (let c = 0; c < size.cols; c++) cells.push([d.col + c, d.row + r]);
     return cells;
 }

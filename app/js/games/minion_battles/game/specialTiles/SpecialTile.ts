@@ -63,6 +63,11 @@ export interface SpecialTile {
      * `convertSpecialTile` wind-up (`windUpRounds`). The renderer draws a progress ring while it is > 0.
      */
     activationProgress?: number;
+    /**
+     * Proximity activation never runs for this tile: no progress, no ring. Only a trigger (`wakeSpecialTiles`) wakes
+     * it. Set per placement, or by the `extinguishSpecialTiles` trigger action with `lock`.
+     */
+    activationLocked?: boolean;
 }
 
 /**
@@ -88,6 +93,7 @@ export function specialTileToJSON(t: SpecialTile): Record<string, unknown> {
     if (t.colorFilter !== undefined) out.colorFilter = t.colorFilter;
     if (t.dormant !== undefined) out.dormant = t.dormant;
     if (t.activationProgress !== undefined) out.activationProgress = t.activationProgress;
+    if (t.activationLocked !== undefined) out.activationLocked = t.activationLocked;
     return out;
 }
 
@@ -141,6 +147,7 @@ export function specialTileFromJSON(
         colorFilter: data.colorFilter as { color: number; alpha: number; filterRadius: number } | undefined,
         dormant: data.dormant as boolean | undefined,
         activationProgress: data.activationProgress as number | undefined,
+        activationLocked: data.activationLocked as boolean | undefined,
     };
 }
 

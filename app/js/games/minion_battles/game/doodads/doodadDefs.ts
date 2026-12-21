@@ -8,6 +8,7 @@
  * brick under a kennel cage is broken). See `DoodadManager`.
  */
 
+import { ALTAR_SVG, CANDLE_STAND_SVG, CHAPEL_EMBLEM_SVG, PEW_END_NORTH_SVG, PEW_END_SOUTH_SVG, PEW_SVG } from './chapelFurnishingsSvg';
 import { CHESS_SQUARE_DARK_SVG, CHESS_SQUARE_LIGHT_SVG } from './chessSquareSvg';
 import { FEAST_TABLE_SVG, HALL_RUNNER_SVG, HIGH_TABLE_SVG, WALL_BANNER_SVG } from './hallFurnishingsSvg';
 import { IRON_BARS_SVG } from './ironBarsSvg';
@@ -45,8 +46,26 @@ export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
     HallRunner: { id: 'HallRunner', image: svgDataUrl(HALL_RUNNER_SVG), cols: 2, rows: 1, tiedToTerrain: true },
     /** A crimson banner hung on a wall cell; goes if the wall breaks. */
     WallBanner: { id: 'WallBanner', image: svgDataUrl(WALL_BANNER_SVG), cols: 1, rows: 1, tiedToTerrain: true },
+    /** A slice of a wooden chapel pew (runs north-south); a column of them is one pew. Goes if its floor changes. */
+    Pew: { id: 'Pew', image: svgDataUrl(PEW_SVG), cols: 1, rows: 1, tiedToTerrain: true },
+    /** The north end of a pew (its top cell): stops short of the cell's top edge. */
+    PewEndNorth: { id: 'PewEndNorth', image: svgDataUrl(PEW_END_NORTH_SVG), cols: 1, rows: 1, tiedToTerrain: true },
+    /** The south end of a pew (its bottom cell): stops short of the cell's bottom edge. */
+    PewEndSouth: { id: 'PewEndSouth', image: svgDataUrl(PEW_END_SOUTH_SVG), cols: 1, rows: 1, tiedToTerrain: true },
+    /** A stone altar with a cloth and candles, laid on a 3x3 Brick altar block. */
+    Altar: { id: 'Altar', image: svgDataUrl(ALTAR_SVG), cols: 3, rows: 3, tiedToTerrain: true },
+    /** A worn rose inlay for the centre of the chapel's cross. */
+    ChapelEmblem: { id: 'ChapelEmblem', image: svgDataUrl(CHAPEL_EMBLEM_SVG), cols: 2, rows: 2, tiedToTerrain: true },
+    /** A standing candelabrum, for either side of the cross centre or the dais. */
+    CandleStand: { id: 'CandleStand', image: svgDataUrl(CANDLE_STAND_SVG), cols: 1, rows: 1, tiedToTerrain: true },
 };
 
+export const PEW_DOODAD_ID = 'Pew';
+export const PEW_END_NORTH_DOODAD_ID = 'PewEndNorth';
+export const PEW_END_SOUTH_DOODAD_ID = 'PewEndSouth';
+export const ALTAR_DOODAD_ID = 'Altar';
+export const CHAPEL_EMBLEM_DOODAD_ID = 'ChapelEmblem';
+export const CANDLE_STAND_DOODAD_ID = 'CandleStand';
 export const IRON_BARS_DOODAD_ID = 'IronBars';
 export const FEAST_TABLE_DOODAD_ID = 'FeastTable';
 export const HIGH_TABLE_DOODAD_ID = 'HighTable';

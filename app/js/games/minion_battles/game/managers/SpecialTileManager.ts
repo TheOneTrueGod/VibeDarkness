@@ -36,7 +36,7 @@ export class SpecialTileManager implements DeployableProvider {
         // Tiles whose def has proximity activation start dormant (restored tiles keep their state).
         if (tile.dormant === undefined && getSpecialTileDef(tile.defId)?.proximityActivation) {
             tile.dormant = true;
-            tile.activationProgress = 0;
+            if (!tile.activationLocked) tile.activationProgress = 0;
         }
         this.specialTiles.push(normalizeSpecialTile(tile));
         // Bump navEpoch if this is a crystal (blocks enemy pathfinding).
@@ -144,7 +144,7 @@ export class SpecialTileManager implements DeployableProvider {
      * Proximity activation (`ProximityActivationSpec` on the def): each dormant tile fills while a
      * living player-controlled unit is within `radiusTiles` (Chebyshev) and drains otherwise; at full
      * it wakes (`dormant` cleared, `emitsLight` takes over) and emits `special_tile_activated`.
-     * `worldDt` is world seconds this tick.
+     * `worldDt` is world seconds this tick. `activationLocked` tiles are skipped (no progress, no ring).
      */
     tickProximityActivations(units: readonly Unit[], worldDt: number): void {
         if (worldDt <= 0) return;
@@ -152,7 +152,7 @@ export class SpecialTileManager implements DeployableProvider {
         if (!grid) return;
         let heroes: { col: number; row: number }[] | null = null;
         for (const tile of this.specialTiles) {
-            if (!tile.dormant || tile.hp <= 0) continue;
+            if (!tile.dormant || tile.hp <= 0 || tile.activationLocked) continue;
             const spec = getSpecialTileDef(tile.defId)?.proximityActivation;
             if (!spec || spec.durationSeconds <= 0) continue;
             heroes ??= units

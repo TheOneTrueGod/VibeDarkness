@@ -55,6 +55,8 @@ function setup(triggers: TriggerDef[], units: FakeUnit[]) {
         declareVictory: vi.fn(),
         wakeSpecialTile: vi.fn(),
         setSpecialTileFlickerLit: vi.fn(),
+        extinguishSpecialTile: vi.fn(),
+        lockSpecialTileActivation: vi.fn(),
     };
     const manager = new TriggerManager(ctx);
     manager.registerTriggers(triggers);

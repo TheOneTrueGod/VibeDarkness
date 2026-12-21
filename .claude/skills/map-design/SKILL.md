@@ -68,6 +68,21 @@ Keep light spots **sparse** — only where the segment's own feature needs them 
 
 Light types and their gameplay effects: `game/lighting/AGENTS.md`.
 
+### The party's spawn starts lit
+
+Unless the mission says otherwise, the party's spawn area starts lit with **FireLight**, so the first thing players see is themselves.
+- **Chapter 3:** use lit crystals (`WALL_CRYSTAL_TILE_DEFAULTS` with `dormant: false`), placed symmetrically about the entry.
+- **Keep them out of the stone.** A crystal deep in a wall is shaded by it. Put entry crystals at the mouth of the opening (a door's jambs, the end of a wall), not further along the wall.
+- **Check it:** after `engine.applyInstantLightingPass()`, every party spawn cell has `getLightIntensity(col, row, 'FireLight') > 0`. See `021_chapel_wing.test.ts`.
+
+### Natural vs constructed placement
+
+Where lights go depends on the place.
+- **Natural places** (caves, fields, rocky ground, woods): scatter crystal spots so they feel unplanned. No rows, no mirroring, uneven gaps.
+- **Constructed places** (buildings, chapels, halls, arenas): place crystals symmetrically, mirrored about the room's axis, because someone built them.
+  - A few may be missing where the place has fallen apart. Drop them as deliberate gaps in the pattern, not at random.
+  - Prefer spots the party can reach from the main route, such as pew ends beside the aisle or pillars along the hall. Don't make them thread a maze to wake a light.
+
 ## Terrain palette
 
 Read `terrain/TerrainType.ts` for the list of terrain types and their properties before painting. Do not copy the list into this skill.

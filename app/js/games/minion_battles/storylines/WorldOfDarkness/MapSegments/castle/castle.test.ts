@@ -104,6 +104,21 @@ const WIZARDS_TOWER = segmentCells([[62, 44], [63, 44], [62, 45], [63, 45]]);
 /** The east wall walk's one 2-wide door into the tower (64_44 guard room -> alchemy lab). */
 const TOWER_DOORS = segmentRect(64, 44, { col: 0, row: 10 }, { col: 0, row: 11 });
 const CHAPEL_YARD = segmentCells([[62, 46], [63, 46]]);
+/**
+ * The chapel yard's 2-wide gap in its north wall (63_46 row 0, cols 7-8), the Chapel Wing's exit.
+ * It is the edge of that mission's map; on the castle canvas it meets 63_45's solid south wall,
+ * so it is a dead-end notch, not a way into the summoning circle.
+ */
+const CHAPEL_NORTH_GAP = segmentRect(63, 46, { col: 7, row: 0 }, { col: 8, row: 0 });
+
+/**
+ * Seams allowed to disagree on passability, keyed `${address} ${side}` as in the seam test, with
+ * the edge indices that may differ. Keep each one named and explained.
+ */
+const SEAM_EXCEPTIONS: Record<string, number[]> = {
+    // The chapel's north gap (above) against 63_45's south wall.
+    '63_45 south': [7, 8],
+};
 /** The great hall's west / east doors (rows 9-11) and the chapel yard's door to the breach. */
 const GREAT_HALL_WEST_DOOR = segmentRect(61, 46, { col: 0, row: 9 }, { col: 0, row: 11 });
 const GREAT_HALL_EAST_DOOR = segmentRect(61, 46, { col: 21, row: 9 }, { col: 21, row: 11 });
@@ -168,12 +183,14 @@ describe('castle segments (58-64 x 43-49)', () => {
     });
 
     it('lines up with every neighbour, including the existing gate, courtyard and 60_50', () => {
+        const unexpected = (key: string, mismatches: { index: number }[]) =>
+            mismatches.filter((m) => !(SEAM_EXCEPTIONS[key] ?? []).includes(m.index));
         for (const [address, terrain] of byAddress) {
             const [col, row] = address.split('_').map(Number);
             const east = byAddress.get(`${col + 1}_${row}`);
             const south = byAddress.get(`${col}_${row + 1}`);
-            if (east) expect(checkSeam(terrain, east, 'east').mismatches, `${address} east`).toEqual([]);
-            if (south) expect(checkSeam(terrain, south, 'south').mismatches, `${address} south`).toEqual([]);
+            if (east) expect(unexpected(`${address} east`, checkSeam(terrain, east, 'east').mismatches), `${address} east`).toEqual([]);
+            if (south) expect(unexpected(`${address} south`, checkSeam(terrain, south, 'south').mismatches), `${address} south`).toEqual([]);
         }
         const westGuardhouse = byAddress.get('60_49')!;
         expect(checkSeam(westGuardhouse, MAP_SEGMENT_60_50_CAVE_ROAD, 'south').mismatches).toEqual([]);
@@ -288,8 +305,12 @@ describe('castle segments (58-64 x 43-49)', () => {
         // Chapel yard: from the great hall door round to the breach without leaving the yard.
         const chapelEntry = local(62, 46, { col: 1, row: 10 });
         const chapelExit = local(64, 46, { col: 6, row: 10 });
-        expect(joined(paintCells(grid, GREAT_HALL_EAST_DOOR, TerrainType.Rock), chapelEntry, chapelExit)).toBe(true);
-        // ...and it opens only to the great hall and the breach.
+        const yardOnly46 = paintCells(grid, GREAT_HALL_EAST_DOOR, TerrainType.Rock);
+        expect(joined(yardOnly46, chapelEntry, chapelExit)).toBe(true);
+        // The north gap is open and reached from the entry within the yard.
+        for (const cell of CHAPEL_NORTH_GAP) expect(joined(yardOnly46, chapelEntry, cell)).toBe(true);
+        // ...and it opens only to the great hall, the breach and the north gap, which leads nowhere
+        // on the castle canvas (63_45's wall is behind it): shutting the two doors seals the yard.
         expect(reachedIn(paintCells(grid, [...GREAT_HALL_EAST_DOOR, ...BREACH_WEST_DOOR], TerrainType.Rock), CHAPEL_YARD)).toBe(0);
 
         // Barracks yard: from the lane door west through the portcullis hall to the sally port.
@@ -318,6 +339,7 @@ describe('castle segments (58-64 x 43-49)', () => {
             '59_46_exit_west',
             '62_46_entry_west',
             '63_46_exit_east',
+            '63_46_exit_north',
             '59_44_entry_west',
             '59_44_exit_east',
             '59_44_boss',

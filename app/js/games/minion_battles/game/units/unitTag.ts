@@ -68,6 +68,8 @@ export enum UnitTag {
     Cutscene = 'cutscene',
     /** Leaves no corpse even when its def says it does: it was used up, not killed (e.g. a scout that became a nest). */
     NoCorpse = 'noCorpse',
+    /** Units an objective counts, e.g. the tokens of a kill-count onslaught (`unitsWithTagKilled`). */
+    ObjectiveTarget = 'objectiveTarget',
 }
 
 /** True while the unit carries {@link UnitTag.Cutscene}: immune to all HP loss and never owes orders. */

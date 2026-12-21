@@ -507,6 +507,7 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
                 if (p.colorFilter !== undefined) tile.colorFilter = p.colorFilter;
                 if (p.dormant !== undefined) tile.dormant = p.dormant;
                 if (p.lightDrainImmune !== undefined) tile.lightDrainImmune = p.lightDrainImmune;
+                if (p.activationLocked !== undefined) tile.activationLocked = p.activationLocked;
                 engine.addSpecialTile(tile);
             }
         }

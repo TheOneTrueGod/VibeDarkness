@@ -714,6 +714,11 @@ export interface SpecialTilePlacement {
      * instead of dormant until a hero stands nearby.
      */
     dormant?: boolean;
+    /**
+     * Proximity activation never runs for this tile (it stays dormant until a trigger wakes it, e.g.
+     * `wakeSpecialTiles`). The `extinguishSpecialTiles` trigger action can also set it mid-battle.
+     */
+    activationLocked?: boolean;
 }
 
 /** Grid-based player spawn point (col/row on the terrain grid). */

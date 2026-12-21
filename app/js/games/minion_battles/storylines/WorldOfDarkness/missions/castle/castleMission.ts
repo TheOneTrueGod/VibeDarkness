@@ -123,6 +123,8 @@ export interface CastleMissionConfig {
     exit?: CastlePoiRef;
     /** Objective label for the exit. */
     exitLabel?: string;
+    /** The exit objective stays hidden and cannot complete until this objective completes (e.g. a hold-the-altar beat). */
+    exitAfterObjective?: string;
     /** More objectives, all needed to win (reach specs are resolved against the rooms). */
     objectives?: readonly CastleObjectiveSpec[];
     spawnPreset: CastleSpawnPresetId;
@@ -395,7 +397,10 @@ export class CastleMission extends BaseMissionDef {
 
         const objectives: BattleObjectiveDef[] = [];
         if (this.exitCell) {
-            objectives.push(reachObjective(CASTLE_EXIT_OBJECTIVE_ID, config.exitLabel ?? CASTLE_DEFAULT_EXIT_LABEL, this.exitCell));
+            const exitObjective = reachObjective(CASTLE_EXIT_OBJECTIVE_ID, config.exitLabel ?? CASTLE_DEFAULT_EXIT_LABEL, this.exitCell);
+            // ObjectiveManager only evaluates revealed objectives, and a requiresCompletedId one is revealed once its prerequisite completes.
+            if (config.exitAfterObjective) exitObjective.requiresCompletedId = config.exitAfterObjective;
+            objectives.push(exitObjective);
         }
         for (const spec of config.objectives ?? []) {
             objectives.push('reach' in spec ? reachObjective(spec.id, spec.label, castlePoiCell(this.rooms, spec.reach)) : spec);

@@ -86,10 +86,10 @@ type Cell = { col: number; row: number };
 
 /**
  * Walking missions: from the entry to the exit. (The Overgrown Garden and The Training Grounds have no exit; The
- * Crossroads and The Great Hall are scripted fights, see `014_castle_crossroads.test.ts` and `015_great_hall.test.ts`.)
+ * Crossroads, The Great Hall and The Chapel Wing are scripted fights, see `014_castle_crossroads.test.ts`,
+ * `015_great_hall.test.ts` and `021_chapel_wing.test.ts`.)
  */
 const WALKS: { mission: CastleMission; script: { objectives: { reach_exit: string } } }[] = [
-    { mission: CHAPEL_WING, script: chapter3Scripts.chapel_wing },
     { mission: EAST_WALL_WALK, script: chapter3Scripts.east_wall_walk },
     { mission: BARRACKS_WING, script: chapter3Scripts.barracks_wing },
     { mission: WEST_WALL_WALK, script: chapter3Scripts.west_wall_walk },
@@ -258,8 +258,8 @@ describe('chapter 3 castle main path', () => {
         }
     });
 
-    it('the kennels, the training grounds and the training campsite are playable from the Mission Map', () => {
-        for (const mission of [KENNELS_AND_RANGE, TRAINING_GROUNDS, CAMPSITE_CH3_TRAINING]) {
+    it('the kennels, the training grounds, the training campsite and the chapel wing are playable from the Mission Map', () => {
+        for (const mission of [KENNELS_AND_RANGE, TRAINING_GROUNDS, CAMPSITE_CH3_TRAINING, CHAPEL_WING]) {
             expect(mission.disabled, mission.missionId).toBeFalsy();
         }
     });

@@ -113,6 +113,8 @@ export interface TriggerActionLightWave {
  * its light comes on for good and `special_tile_activated` fires. With `flickerSeconds`, the tiles come on one by
  * one over that many seconds (a fixed, coordinate-based order), each stuttering on and off (`TILE_FLICKER_PATTERN`)
  * before it stays lit. The schedule is serialized with the trigger state.
+ *
+ * Wakes `activationLocked` tiles too: the lock only blocks proximity activation, never a mission wake.
  */
 export interface TriggerActionWakeSpecialTiles {
     type: 'wakeSpecialTiles';
@@ -123,10 +125,29 @@ export interface TriggerActionWakeSpecialTiles {
     flickerSeconds?: number;
 }
 
+/**
+ * The reverse of `wakeSpecialTiles`: put every awake special tile of `defId` (standing, inside `region` when given)
+ * back to dormant, so its light goes out. With `flickerSeconds`, the tiles go out one by one over that many seconds
+ * in the same scattered order as the wake, each stuttering through `TILE_EXTINGUISH_PATTERN` before it stays dark.
+ * With `lock`, every matched tile (awake or dormant) is `activationLocked` at once, so heroes standing by it can
+ * never relight it (a later `wakeSpecialTiles` still can). The schedule is serialized with the trigger state.
+ */
+export interface TriggerActionExtinguishSpecialTiles {
+    type: 'extinguishSpecialTiles';
+    defId: string;
+    /** Only tiles in this rect of grid cells. Omit for every tile of `defId`. */
+    region?: Extract<TriggerRegion, { type: 'rect' }>;
+    /** Spread over this many seconds, each awake tile stuttering off. Omit or 0: all at once. */
+    flickerSeconds?: number;
+    /** Also lock every matched tile (awake or dormant) against proximity activation for good. */
+    lock?: boolean;
+}
+
 export type TriggerAction =
     | TriggerActionSpawnWave
     | TriggerActionLightWave
     | TriggerActionWakeSpecialTiles
+    | TriggerActionExtinguishSpecialTiles
     | { type: 'message'; text: string; npcId?: string }
     | { type: 'revealObjectives'; objectiveIds: string[] }
     | { type: 'setTriggerEnabled'; triggerId: string; enabled: boolean }

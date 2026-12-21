@@ -92,6 +92,19 @@ export class LevelEventManager {
                 const tile = this.ctx.specialTiles.find((t) => t.id === tileId);
                 if (tile && tile.hp > 0) tile.dormant = !lit;
             },
+            extinguishSpecialTile: (tileId, lock) => {
+                const tile = this.ctx.specialTiles.find((t) => t.id === tileId);
+                if (!tile || tile.hp <= 0) return;
+                tile.dormant = true;
+                tile.activationProgress = undefined;
+                if (lock) tile.activationLocked = true;
+            },
+            lockSpecialTileActivation: (tileId) => {
+                const tile = this.ctx.specialTiles.find((t) => t.id === tileId);
+                if (!tile || tile.hp <= 0) return;
+                tile.activationLocked = true;
+                if (tile.dormant) tile.activationProgress = undefined;
+            },
         };
     }
 

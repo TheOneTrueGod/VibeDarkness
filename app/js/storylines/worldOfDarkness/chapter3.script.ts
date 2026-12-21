@@ -141,11 +141,13 @@ export const chapter3Scripts = {
     // TODO(story): placeholder copy for the wizard tower branch.
     chapel_wing: {
         name: 'The Chapel Wing',
-        description: 'East of the crossroads a chapel stands in its churchyard. Past it, the castle wall has fallen in.',
+        description: 'East of the crossroads an old stone chapel stands in its churchyard. Something dark has taken root inside.',
         objectives: {
-            reach_exit: 'Reach the breach in the east wall',
+            purify_chapel: 'Purify the chapel',
+            survive_onslaught: 'Survive the onslaught',
+            reach_exit: 'Exit to the north',
         },
-        preMissionStory: preMissionLine('The chapel doors hang open. Past the headstones, the east wall lies in rubble.'),
+        preMissionStory: preMissionLine('The chapel doors hang open. At the far end, something pulses darkly.'),
     },
     east_wall_walk: {
         name: 'The East Wall Walk',

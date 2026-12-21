@@ -18,8 +18,11 @@ import { findContactDisturbance, nearestEnemy, sentryWakeTriggers, wakeSentries 
 
 /** Default px within which a sentry notices an enemy it can see. */
 export const DEFAULT_SENTRY_NOTICE_RANGE_PX = 160;
-/** How often (in rounds) a patrolling sentry looks around. */
-const SCAN_INTERVAL_ROUNDS = 0.25;
+/**
+ * How often (in rounds) a patrolling sentry looks around. Sight is only checked when its AI runs, which for a
+ * sentry standing guard is after each 1 s wait, so this is about as often as it can look.
+ */
+const SCAN_INTERVAL_ROUNDS = 0.1;
 /** Distance (px) at which a waypoint counts as reached. */
 const ARRIVAL_PX = 24;
 

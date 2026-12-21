@@ -16,6 +16,7 @@ import { evaluateTriggerCondition, type MissionConditionContext } from './missio
 import { setBattleVariable } from '../battleVariables';
 import type {
     TriggerAction,
+    TriggerActionExtinguishSpecialTiles,
     TriggerActionLightWave,
     TriggerActionSpawnWave,
     TriggerActionWakeSpecialTiles,
@@ -40,6 +41,13 @@ export interface TriggerActionHost {
     wakeSpecialTile(tileId: string): void;
     /** Light a dormant special tile or put it out again without waking it (one step of a flicker). */
     setSpecialTileFlickerLit(tileId: string, lit: boolean): void;
+    /**
+     * Put a special tile out for good: back to dormant, activation progress cleared. With `lock`, also
+     * `activationLocked`, so proximity can never relight it.
+     */
+    extinguishSpecialTile(tileId: string, lock: boolean): void;
+    /** Lock a special tile against proximity activation (`activationLocked`), clearing any progress ring. */
+    lockSpecialTileActivation(tileId: string): void;
 }
 
 /**
@@ -55,13 +63,34 @@ export const TILE_FLICKER_PATTERN: readonly { atSeconds: number; lit: boolean }[
     { atSeconds: 0.4, lit: true },
 ];
 
+/**
+ * How a tile flickers off (`extinguishSpecialTiles` with `flickerSeconds`): `TILE_FLICKER_PATTERN` played backwards
+ * in time with light and dark swapped, so a lit tile stutters dark, lit, dark, lit and ends dark. The last step puts
+ * it out for good.
+ */
+export const TILE_EXTINGUISH_PATTERN: readonly { atSeconds: number; lit: boolean }[] = (() => {
+    const last = TILE_FLICKER_PATTERN[TILE_FLICKER_PATTERN.length - 1]!.atSeconds;
+    return [...TILE_FLICKER_PATTERN].reverse().map((step) => ({ atSeconds: last - step.atSeconds, lit: !step.lit }));
+})();
+
 /** One step of a scheduled tile flicker. Plain data: serialized with the trigger state. */
 export interface PendingTileFlicker {
     tileId: string;
     at: number;
     lit: boolean;
-    /** The last step: wake the tile for good. */
+    /** The last step: wake the tile for good (`kind: 'wake'`) or put it out for good (`kind: 'extinguish'`). */
     final: boolean;
+    /** What the final step does. Missing means `'wake'` (checkpoints from before extinguishing existed). */
+    kind?: 'wake' | 'extinguish';
+    /** `extinguish` only: the final step also locks the tile against proximity activation. */
+    lock?: boolean;
+}
+
+type RectRegion = Extract<TriggerRegion, { type: 'rect' }>;
+
+function tileInRect(tile: { col: number; row: number }, region: RectRegion | undefined): boolean {
+    return !region || (tile.col >= region.col && tile.col < region.col + region.width
+        && tile.row >= region.row && tile.row < region.row + region.height);
 }
 
 /** A fixed pseudo-random rank for a cell, so tiles flicker on in a scattered but deterministic order. */
@@ -264,37 +293,88 @@ export class TriggerManager {
             case 'wakeSpecialTiles':
                 this.wakeSpecialTiles(action, host);
                 return;
+            case 'extinguishSpecialTiles':
+                this.extinguishSpecialTiles(action, host);
+                return;
             case 'victory':
                 host.declareVictory(action.missionResult ?? 'victory');
                 return;
         }
     }
 
-    private wakeSpecialTiles(action: TriggerActionWakeSpecialTiles, host: TriggerActionHost): void {
-        const region = action.region;
-        const tiles = (this.ctx.specialTiles ?? [])
-            .filter((t) => t.defId === action.defId && t.hp > 0 && t.dormant)
-            .filter((t) => !region || (t.col >= region.col && t.col < region.col + region.width
-                && t.row >= region.row && t.row < region.row + region.height))
+    /** Standing tiles of `defId` inside `region`, in the fixed scattered order flickers run in. */
+    private matchSpecialTiles(defId: string, region: RectRegion | undefined) {
+        return (this.ctx.specialTiles ?? [])
+            .filter((t) => t.defId === defId && t.hp > 0 && tileInRect(t, region))
             .sort((a, b) => cellScatterRank(a.col, a.row) - cellScatterRank(b.col, b.row) || a.col - b.col || a.row - b.row);
-        const spread = Math.max(0, action.flickerSeconds ?? 0);
-        if (spread === 0) {
-            for (const tile of tiles) host.wakeSpecialTile(tile.id);
-            return;
-        }
+    }
+
+    /** Ids of tiles with a pending flicker whose final step is `kind`. */
+    private pendingFlickerIds(kind: 'wake' | 'extinguish'): Set<string> {
+        return new Set(this.tileFlickers.filter((f) => (f.kind ?? 'wake') === kind).map((f) => f.tileId));
+    }
+
+    /** Drop every pending flicker step of these tiles (a newer wake / extinguish replaces it). */
+    private cancelTileFlickers(tileIds: ReadonlySet<string>): void {
+        if (tileIds.size === 0) return;
+        this.tileFlickers = this.tileFlickers.filter((f) => !tileIds.has(f.tileId));
+    }
+
+    /**
+     * Schedule each tile's flicker `pattern` (its turn spread evenly over `spread` seconds, in the given order),
+     * then run the steps due now.
+     */
+    private scheduleTileFlickers(
+        tileIds: readonly string[],
+        spread: number,
+        pattern: readonly { atSeconds: number; lit: boolean }[],
+        final: Pick<PendingTileFlicker, 'kind' | 'lock'>,
+        host: TriggerActionHost,
+    ): void {
         const now = this.now();
-        const last = TILE_FLICKER_PATTERN.length - 1;
-        tiles.forEach((tile, i) => {
-            const start = now + (tiles.length > 1 ? (spread * i) / (tiles.length - 1) : 0);
-            TILE_FLICKER_PATTERN.forEach((step, j) => {
-                this.tileFlickers.push({ tileId: tile.id, at: start + step.atSeconds, lit: step.lit, final: j === last });
+        const last = pattern.length - 1;
+        tileIds.forEach((tileId, i) => {
+            const start = now + (tileIds.length > 1 ? (spread * i) / (tileIds.length - 1) : 0);
+            pattern.forEach((step, j) => {
+                this.tileFlickers.push({ tileId, at: start + step.atSeconds, lit: step.lit, final: j === last, ...final });
             });
         });
         // Steps due now run this tick.
         this.advanceTileFlickers(host);
     }
 
-    /** Runs every flicker step that is due, in time order; the last step of a tile wakes it for good. */
+    private wakeSpecialTiles(action: TriggerActionWakeSpecialTiles, host: TriggerActionHost): void {
+        // A tile still flickering off counts as dormant: the wake replaces its pending extinguish.
+        const goingOut = this.pendingFlickerIds('extinguish');
+        const tiles = this.matchSpecialTiles(action.defId, action.region).filter((t) => t.dormant || goingOut.has(t.id));
+        const ids = tiles.map((t) => t.id);
+        this.cancelTileFlickers(new Set(ids.filter((id) => goingOut.has(id))));
+        const spread = Math.max(0, action.flickerSeconds ?? 0);
+        if (spread === 0) {
+            for (const id of ids) host.wakeSpecialTile(id);
+            return;
+        }
+        this.scheduleTileFlickers(ids, spread, TILE_FLICKER_PATTERN, {}, host);
+    }
+
+    private extinguishSpecialTiles(action: TriggerActionExtinguishSpecialTiles, host: TriggerActionHost): void {
+        const lock = action.lock === true;
+        const matched = this.matchSpecialTiles(action.defId, action.region);
+        // Lock first, so no tile can be relit by proximity while the flicker plays (dark steps leave it dormant).
+        if (lock) for (const tile of matched) host.lockSpecialTileActivation(tile.id);
+        // A tile still flickering on counts as awake: the extinguish replaces its pending wake.
+        const comingOn = this.pendingFlickerIds('wake');
+        const ids = matched.filter((t) => !t.dormant || comingOn.has(t.id)).map((t) => t.id);
+        this.cancelTileFlickers(new Set(ids.filter((id) => comingOn.has(id))));
+        const spread = Math.max(0, action.flickerSeconds ?? 0);
+        if (spread === 0) {
+            for (const id of ids) host.extinguishSpecialTile(id, lock);
+            return;
+        }
+        this.scheduleTileFlickers(ids, spread, TILE_EXTINGUISH_PATTERN, { kind: 'extinguish', ...(lock ? { lock } : {}) }, host);
+    }
+
+    /** Runs every flicker step that is due, in time order; the last step of a tile wakes it or puts it out for good. */
     private advanceTileFlickers(host: TriggerActionHost): void {
         if (this.tileFlickers.length === 0) return;
         const now = this.now();
@@ -302,8 +382,9 @@ export class TriggerManager {
         if (due.length === 0) return;
         this.tileFlickers = this.tileFlickers.filter((f) => f.at > now + 1e-9);
         for (const step of due) {
-            if (step.final) host.wakeSpecialTile(step.tileId);
-            else host.setSpecialTileFlickerLit(step.tileId, step.lit);
+            if (!step.final) host.setSpecialTileFlickerLit(step.tileId, step.lit);
+            else if (step.kind === 'extinguish') host.extinguishSpecialTile(step.tileId, step.lock === true);
+            else host.wakeSpecialTile(step.tileId);
         }
     }
 
