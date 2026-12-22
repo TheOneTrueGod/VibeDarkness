@@ -943,7 +943,8 @@ export interface AbilityStatic {
 
     /**
      * Optional. Extra preview drawn after a select-target hitbox preview, both while targeting and
-     * for committed-order ghosts (e.g. Lay Hands' locked light emitter + blast radius).
+     * for committed-order ghosts (e.g. the turrets Whirl would echo). For extras that need the aim, use
+     * `SelectTargetDef.renderPreviewExtras`.
      */
     renderSelectTargetPreviewExtras?(
         gr: IAbilityPreviewGraphics,

@@ -1,10 +1,11 @@
 /**
- * Lay Hands — a Punch with a tripled lunge that also detonates the nearest light emitter.
+ * Lay Hands — a Punch with a tripled lunge that also throws the nearest light emitter at the target.
  *
  * The emitter is locked when the cast begins (nearest reachable emitter in the 5×5 around the
  * caster, the same definition Devour Light uses) and stored in the caster's ability note. At the
- * punch's impact the emitter explodes for area damage and is consumed, even if the punch missed.
- * If the emitter is gone by then, the blast still lands at the frozen position.
+ * punch's impact the emitter is consumed and becomes a small light projectile that flies from where it
+ * stood toward the clicked target, even if the punch missed. It hits the first enemy in its way.
+ * If the emitter is gone by then, the projectile still leaves from the frozen position.
  *
  * Timings mirror Punch: 0.0–0.2 windup (lunge), 0.2–0.4 strike, 0.4–1.2 cooldown.
  */
@@ -13,21 +14,26 @@ import type { AbilityRecoveryRule, AbilityStatic, IAbilityPreviewGraphics } from
 import { defineMeleeStrike } from '../../../abilities/archetypes/defineMeleeStrike';
 import type { AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
-import type { CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
-import { damageEnemiesInCircle } from '../../../abilities/targetHelpers';
+import type { CastBehaviourBaseContext, CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
+import { getDirectionFromTo } from '../../../abilities/targetHelpers';
+import { findMeleeAimPixelInTargets } from '../../../abilities/targeting';
 import { REACH_5X5_HALF_EXTENT, type Deployable } from '../../../game/deployables/Deployable';
 import { isAbilityNote } from '../../../game/AbilityNote';
 import type { Unit } from '../../../game/units/Unit';
 import type { EngineContext } from '../../../game/EngineContext';
+import { PROJECTILE_PARTICLE_TRAIL_PRESETS } from '../../../game/effects/projectileParticleTrails';
+import { LIGHT_ORB_PROJECTILE_TYPE } from '../../../game/projectiles/projectile_defs/glowOrbDef';
 import { type CardDef } from '../../types';
 import {
     LAY_HANDS_ABILITY_ID,
     LAY_HANDS_ACTIVE,
     LAY_HANDS_COLOR,
     LAY_HANDS_COOLDOWN,
-    LAY_HANDS_EXPLOSION_DAMAGE,
-    LAY_HANDS_EXPLOSION_RADIUS,
     LAY_HANDS_IMPACT_AT,
+    LAY_HANDS_LIGHT_DAMAGE,
+    LAY_HANDS_LIGHT_RADIUS,
+    LAY_HANDS_LIGHT_RANGE,
+    LAY_HANDS_LIGHT_SPEED,
     LAY_HANDS_LUNGE_DISTANCE,
     LAY_HANDS_MAX_USES,
     LAY_HANDS_PUNCH_DAMAGE,
@@ -35,7 +41,7 @@ import {
     LAY_HANDS_THICKNESS,
     LAY_HANDS_WINDUP,
 } from './0806Constants';
-import { spawnLayHandsBlast, spawnLayHandsMotes, type LayHandsVfxEngine } from './0806Vfx';
+import { spawnLayHandsGather, type LayHandsVfxEngine } from './0806Vfx';
 import { LAY_HANDS_SPELL_CIRCLE_INTENSITY, lightSpellCircle } from '../lightSpellCircle';
 
 const CARD_ID = LAY_HANDS_ABILITY_ID;
@@ -58,10 +64,11 @@ const LAY_HANDS_IMAGE = `<svg width="64" height="64" viewBox="0 0 64 64" xmlns="
   <path d="M32 8 L32 16 M14 20 L20 24 M50 20 L44 24" stroke="#fffbe6" stroke-width="2" stroke-linecap="round"/>
 </svg>`;
 
+type Point = { x: number; y: number };
 type DeployableEngine = Pick<EngineContext, 'findDeployables' | 'consumeDeployable'>;
 
 /**
- * The single emitter query shared by lock, detonate and preview (they must agree): own-team light
+ * The single emitter query shared by lock and preview (they must agree): own-team light
  * emitters in the caster's 5x5, nearest-first. Returns the nearest, or null.
  */
 function findNearestEmitter(engine: unknown, caster: Unit): Deployable | null {
@@ -77,7 +84,7 @@ function findNearestEmitter(engine: unknown, caster: Unit): Deployable | null {
     );
 }
 
-/** Windup start: lock the nearest reachable emitter into the cast note and draw motes toward the fist. */
+/** Windup start: lock the nearest reachable emitter into the cast note and draw its light inward. */
 function lockEmitter(ctx: CastBehaviourTickContext): void {
     const emitter = findNearestEmitter(ctx.engine, ctx.caster);
     ctx.caster.setAbilityNote({
@@ -85,40 +92,54 @@ function lockEmitter(ctx: CastBehaviourTickContext): void {
         abilityNote: { emitterId: emitter?.id ?? null, x: emitter?.x ?? 0, y: emitter?.y ?? 0 },
     });
     if (emitter) {
-        spawnLayHandsMotes(ctx.engine as unknown as LayHandsVfxEngine, ctx.caster, emitter);
+        spawnLayHandsGather(ctx.engine as unknown as LayHandsVfxEngine, emitter);
     }
 }
 
-/** Strike impact: explode the locked emitter (live position if still active, else the frozen one). */
-function detonateEmitter(ctx: CastBehaviourTickContext): void {
+/**
+ * The locked emitter re-resolved by id (same team + tag filter as the lock; no reach limit, since the
+ * lunge may have carried the caster away). `emitter` is null once it is gone; `at` is then the frozen
+ * position. Null when the cast locked nothing.
+ */
+function lockedLight(ctx: CastBehaviourBaseContext): { emitter: Deployable | null; at: Point } | null {
     const note = ctx.caster.abilityNote;
-    if (!isAbilityNote(note, NOTE_ID) || note.abilityNote.emitterId == null) return;
+    if (!isAbilityNote(note, NOTE_ID) || note.abilityNote.emitterId == null) return null;
     const { emitterId, x, y } = note.abilityNote;
     const eng = ctx.engine as unknown as Partial<DeployableEngine>;
-    // Re-resolve the locked emitter by id (same team + tag filter as the lock; no reach limit, since the
-    // lunge may have carried the caster away). Gone/inactive -> blast at the frozen position.
     const emitter = eng.findDeployables?.({
         castingTeam: ctx.caster.teamId,
         near: { x, y },
         tags: ['lightEmitter'],
-    }).find((d) => d.id === emitterId);
-    const center = emitter ? { x: emitter.x, y: emitter.y } : { x, y };
-    if (emitter) eng.consumeDeployable?.(emitter);
-
-    spawnLayHandsBlast(ctx.engine as unknown as LayHandsVfxEngine, center);
-    damageEnemiesInCircle({
-        engine: ctx.engine as unknown as EngineContext,
-        caster: ctx.caster,
-        center,
-        radius: LAY_HANDS_EXPLOSION_RADIUS,
-        damage: LAY_HANDS_EXPLOSION_DAMAGE,
-        abilityId: CARD_ID,
-        attackType: 'melee',
-    });
+    }).find((d) => d.id === emitterId) ?? null;
+    return { emitter, at: emitter ? { x: emitter.x, y: emitter.y } : { x, y } };
 }
 
-/** Preview: the emitter that would lock (ring + tether) and the blast radius around it. */
-function drawLayHandsPreviewExtras(gr: IAbilityPreviewGraphics, caster: Unit, gameState?: unknown): void {
+/** The clicked target: the picked unit where it stands now, else the clicked point. */
+function clickedPoint(ctx: CastBehaviourBaseContext): Point | null {
+    const picked = ctx.target?.type === 'unit' && ctx.target.unitId ? ctx.engine.getUnit(ctx.target.unitId) : undefined;
+    return picked ? { x: picked.x, y: picked.y } : findMeleeAimPixelInTargets(ctx.allTargets);
+}
+
+/** Unit direction from the locked light to the clicked target; null (no launch) without a light or a heading. */
+function lightHeading(ctx: CastBehaviourBaseContext): Point | null {
+    const light = lockedLight(ctx);
+    const to = clickedPoint(ctx);
+    if (!light || !to) return null;
+    const { dirX, dirY, dist } = getDirectionFromTo(light.at.x, light.at.y, to.x, to.y);
+    return dist > 0 ? { x: dirX, y: dirY } : null;
+}
+
+/** Strike impact, right after the launch: the emitter became the projectile, so it leaves the map. */
+function consumeLight(ctx: CastBehaviourTickContext): void {
+    const emitter = lockedLight(ctx)?.emitter;
+    if (emitter) (ctx.engine as unknown as Partial<DeployableEngine>).consumeDeployable?.(emitter);
+}
+
+/** Preview: the emitter that would lock, and the path its light would fly toward the aim. */
+function drawLayHandsPreviewExtras(
+    gr: IAbilityPreviewGraphics,
+    { caster, aim, engine }: { caster: Unit; aim: Point; engine: unknown },
+): void {
     const half = REACH_5X5_HALF_EXTENT;
     // Faint 5×5 reach square around the caster.
     gr.moveTo(caster.x - half, caster.y - half);
@@ -128,15 +149,17 @@ function drawLayHandsPreviewExtras(gr: IAbilityPreviewGraphics, caster: Unit, ga
     gr.lineTo(caster.x - half, caster.y - half);
     gr.stroke({ color: LAY_HANDS_COLOR, width: 1, alpha: 0.2 });
 
-    const emitter = findNearestEmitter(gameState, caster);
+    const emitter = findNearestEmitter(engine, caster);
     if (!emitter) return;
-    gr.moveTo(caster.x, caster.y);
-    gr.lineTo(emitter.x, emitter.y);
-    gr.stroke({ color: LAY_HANDS_COLOR, width: 2, alpha: 0.55 });
-    gr.circle(emitter.x, emitter.y, LAY_HANDS_EXPLOSION_RADIUS);
-    gr.fill({ color: LAY_HANDS_COLOR, alpha: 0.12 });
-    gr.circle(emitter.x, emitter.y, LAY_HANDS_EXPLOSION_RADIUS);
-    gr.stroke({ color: LAY_HANDS_COLOR, width: 2, alpha: 0.8 });
+    const { dirX, dirY, dist } = getDirectionFromTo(emitter.x, emitter.y, aim.x, aim.y);
+    if (dist > 0) {
+        gr.moveTo(emitter.x, emitter.y);
+        gr.lineTo(emitter.x + dirX * LAY_HANDS_LIGHT_RANGE, emitter.y + dirY * LAY_HANDS_LIGHT_RANGE);
+        gr.stroke({ color: LAY_HANDS_COLOR, width: LAY_HANDS_LIGHT_RADIUS * 2, alpha: 0.15 });
+        gr.moveTo(emitter.x, emitter.y);
+        gr.lineTo(aim.x, aim.y);
+        gr.stroke({ color: LAY_HANDS_COLOR, width: 2, alpha: 0.6 });
+    }
     // Locked marker on the emitter itself.
     gr.circle(emitter.x, emitter.y, 8);
     gr.stroke({ color: 0xffffff, width: 2, alpha: 0.95 });
@@ -168,10 +191,23 @@ const base = defineMeleeStrike({
 
     getTooltipText(): string[] {
         return [
-            `Deal {{DAMAGE}} damage, and the nearest light emitter explodes for {${LAY_HANDS_EXPLOSION_DAMAGE}} damage`,
+            `Deal {{DAMAGE}} damage, and the nearest light emitter flies at the target for {${LAY_HANDS_LIGHT_DAMAGE}} damage`,
         ];
     },
 });
+
+const LAUNCH_AT = `${LAY_HANDS_IMPACT_AT * 100}%` as const;
+
+const launchLight = CastBehaviours.ProjectileLaunch()
+    .withProjectileType(LIGHT_ORB_PROJECTILE_TYPE)
+    .withParticleTrail(PROJECTILE_PARTICLE_TRAIL_PRESETS.themedMotes('light'))
+    .withSpeed(LAY_HANDS_LIGHT_SPEED)
+    .withRadius(LAY_HANDS_LIGHT_RADIUS)
+    .withMaxRange(LAY_HANDS_LIGHT_RANGE)
+    .withBaseDamage(LAY_HANDS_LIGHT_DAMAGE)
+    .withModifiers(['stopsAtWalls'])
+    .withOrigin((ctx) => lockedLight(ctx)?.at ?? ctx.caster)
+    .withDirection(lightHeading);
 
 export const LayHandsAbility: AbilityStatic = {
     ...base,
@@ -186,21 +222,20 @@ export const LayHandsAbility: AbilityStatic = {
                 ],
             };
         }
-        if (timing.id === 'strike' && timing.behaviour) {
+        if (timing.id === 'strike' && timing.behaviour && timing.targetDef?.kind === 'select') {
             return {
                 ...timing,
+                targetDef: { ...timing.targetDef, renderPreviewExtras: drawLayHandsPreviewExtras },
                 castBehaviours: [
                     { timingStart: 'start' as const, timingEnd: 'end' as const, behaviour: timing.behaviour },
-                    {
-                        timingStart: `${LAY_HANDS_IMPACT_AT * 100}%` as const,
-                        behaviour: CastBehaviours.Instant(detonateEmitter),
-                    },
+                    // Launch before consuming: both read the emitter's live position.
+                    { timingStart: LAUNCH_AT, behaviour: launchLight },
+                    { timingStart: LAUNCH_AT, behaviour: CastBehaviours.Instant(consumeLight) },
                 ],
             };
         }
         return entry;
     }),
-    renderSelectTargetPreviewExtras: drawLayHandsPreviewExtras,
 };
 
 export const LayHandsCard: CardDef = {

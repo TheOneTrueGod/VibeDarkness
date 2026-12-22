@@ -1,7 +1,7 @@
 import type { IProjectileDef } from './types';
 import { defaultProjectileDef } from './defaultProjectileDef';
 import { chargedRockDef } from './chargedRockDef';
-import { energyBlastDef } from './energyBlastDef';
+import { energyBlastDef, lightOrbDef, LIGHT_ORB_PROJECTILE_TYPE } from './glowOrbDef';
 import { brambleSpikeDef, HUSK_GLOB_PROJECTILE_TYPE, huskGlobDef } from './brambleSpikeDef';
 import { throwingKnifeDef } from './throwingKnifeDef';
 import { torchDef } from './torchDef';
@@ -30,6 +30,7 @@ const registry: Record<string, IProjectileDef> = {
     default: defaultProjectileDef,
     charged_rock: chargedRockDef,
     energy_blast: energyBlastDef,
+    [LIGHT_ORB_PROJECTILE_TYPE]: lightOrbDef,
     bramble_spike: brambleSpikeDef,
     [HUSK_GLOB_PROJECTILE_TYPE]: huskGlobDef,
     throwing_knife: throwingKnifeDef,

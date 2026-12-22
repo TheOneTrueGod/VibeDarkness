@@ -75,9 +75,9 @@ import { shieldOfLightBlockScenario } from './abilities/shieldOfLightBlockScenar
 import { wordCommandScenario } from './abilities/wordCommandScenario';
 import { proximityReviveScenario, resurrectFallenPlayerScenario } from './general/corpses';
 import {
-    layHandsPunchAndBlastScenario,
+    layHandsPunchAndLightScenario,
     layHandsNoEmitterScenario,
-    layHandsMissStillDetonatesScenario,
+    layHandsMissStillThrowsLightScenario,
     layHandsIgnoresStoryCampfireScenario,
     layHandsIgnoresEnemyLightScenario,
 } from './abilities/layHandsScenarios';
@@ -296,9 +296,9 @@ export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     wordCommandScenario,
     resurrectFallenPlayerScenario,
     proximityReviveScenario,
-    layHandsPunchAndBlastScenario,
+    layHandsPunchAndLightScenario,
     layHandsNoEmitterScenario,
-    layHandsMissStillDetonatesScenario,
+    layHandsMissStillThrowsLightScenario,
     layHandsIgnoresStoryCampfireScenario,
     layHandsIgnoresEnemyLightScenario,
     deployableBrambleFoundAndConsumedScenario,

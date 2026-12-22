@@ -42,7 +42,7 @@ export const LIGHT_SHIELD_TIER = 11;
 export const LIGHT_SHIELD_FLARE_TIER = 12;
 export const LIGHT_CORE_FOLLOWUP_TIER = 12;
 export const LIGHT_IMBUEMENT_TIER = 11;
-export const LIGHT_LAY_HANDS_TIER = 13;
+export const LIGHT_LAY_HANDS_TIER = 12;
 export const LIGHT_INCREASED_RADIANCE_LEVELS = 2;
 /** Light Blast radius multiplier at max rank (rank 1 is half the bonus). */
 export const LIGHT_INCREASED_RADIANCE_RANGE_MULT = 1.5;
@@ -345,7 +345,7 @@ export const lightTree: ResearchTreeDef = {
             id: LIGHT_NODE_LAY_HANDS,
             title: 'Lay Hands',
             description:
-                'Strike a target, and then cause the nearest light source to detonate.',
+                'Strike a target, and send the nearest light source flying at it.',
             flavorText: 'Touch the glow, and it remembers it was a flame.',
             order: 17,
             tier: LIGHT_LAY_HANDS_TIER,

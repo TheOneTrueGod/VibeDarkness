@@ -3,7 +3,7 @@
  *
  * Layout (cells are 40 px): the player stands at the centre. A punch dummy sits 35 px to the right,
  * inside punch reach. A light emitter sits 70 px to the left (inside the 5×5 reach square), with a
- * blast dummy 30 px below it (inside the blast radius, far from the punch dummy).
+ * second dummy 30 px below it: off the light's path to the punch dummy, and out of punch reach.
  */
 
 import type { ScenarioDefinition } from '../../types';
@@ -18,7 +18,7 @@ import { LightSource } from '../../../game/lightSources/LightSource';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import {
     LAY_HANDS_ABILITY_ID,
-    LAY_HANDS_EXPLOSION_DAMAGE,
+    LAY_HANDS_LIGHT_DAMAGE,
     LAY_HANDS_PUNCH_DAMAGE,
 } from '../../../card_defs/08_light_core/0806_LayHands/0806Constants';
 
@@ -26,17 +26,17 @@ const P = TINY_BATTLE_PLAYER_ID;
 const PLAYER = { x: 5 * CELL_SIZE + CELL_SIZE / 2, y: 5 * CELL_SIZE + CELL_SIZE / 2 };
 const PUNCH_DUMMY_POS = { x: PLAYER.x + 35, y: PLAYER.y };
 const EMITTER_POS = { x: PLAYER.x - 70, y: PLAYER.y };
-const BLAST_DUMMY_POS = { x: EMITTER_POS.x, y: EMITTER_POS.y + 30 };
+const FAR_DUMMY_POS = { x: EMITTER_POS.x, y: EMITTER_POS.y + 30 };
 const EMITTER_ID = 'lay_hands_emitter';
 const PUNCH_DUMMY_ID = 'lay_hands_punch_dummy';
-const BLAST_DUMMY_ID = 'lay_hands_blast_dummy';
+const FAR_DUMMY_ID = 'lay_hands_far_dummy';
 const DUMMY_HP = 500;
 
 type Engine = ReturnType<typeof buildTinyBattleEngine>;
 
 /**
- * `own`: player-team light (detonatable). `enemy`: enemy-team light. `campfire`: ownerless story special tile.
- * Only `own` may be detonated — Lay Hands queries deployables by the caster's team.
+ * `own`: player-team light (throwable). `enemy`: enemy-team light. `campfire`: ownerless story special tile.
+ * Only `own` may be thrown — Lay Hands queries deployables by the caster's team.
  */
 type EmitterKind = 'none' | 'own' | 'enemy' | 'campfire';
 
@@ -56,7 +56,7 @@ function buildEngine(options: { emitter: EmitterKind; punchDummy: boolean }): En
         engine.addUnit(dummy, 'initialGameSpawn');
     };
     if (options.punchDummy) addDummy(PUNCH_DUMMY_ID, PUNCH_DUMMY_POS);
-    addDummy(BLAST_DUMMY_ID, BLAST_DUMMY_POS);
+    addDummy(FAR_DUMMY_ID, FAR_DUMMY_POS);
     if (options.emitter === 'own' || options.emitter === 'enemy') {
         engine.addLightSource(new LightSource({
             id: EMITTER_ID,
@@ -110,24 +110,24 @@ function punchOrder(engine: Engine) {
 function describe(engine: Engine): string {
     return [
         `punch dummy lost=${lost(engine, PUNCH_DUMMY_ID)}`,
-        `blast dummy lost=${lost(engine, BLAST_DUMMY_ID)}`,
+        `far dummy lost=${lost(engine, FAR_DUMMY_ID)}`,
         `emitter active=${emitterActive(engine)}`,
     ].join(' | ');
 }
 
-export const layHandsPunchAndBlastScenario: ScenarioDefinition = {
-    id: 'lay_hands_punch_and_blast',
-    title: 'Lay Hands (0806): punches the target and detonates the nearest light emitter',
+export const layHandsPunchAndLightScenario: ScenarioDefinition = {
+    id: 'lay_hands_punch_and_light',
+    title: 'Lay Hands (0806): punches the target and the nearest light emitter flies into it',
     category: 'ability',
     maxDurationMs: 4000,
     buildEngine: () => buildEngine({ emitter: 'own', punchDummy: true }),
     getInitialOrders: punchOrder,
     assertPass: (engine) =>
-        lost(engine, PUNCH_DUMMY_ID) === LAY_HANDS_PUNCH_DAMAGE
-        && lost(engine, BLAST_DUMMY_ID) === LAY_HANDS_EXPLOSION_DAMAGE
+        lost(engine, PUNCH_DUMMY_ID) === LAY_HANDS_PUNCH_DAMAGE + LAY_HANDS_LIGHT_DAMAGE
+        && lost(engine, FAR_DUMMY_ID) === 0
         && !emitterActive(engine),
     failureMessage: (engine) =>
-        `${describe(engine)} (expected punch=${LAY_HANDS_PUNCH_DAMAGE}, blast=${LAY_HANDS_EXPLOSION_DAMAGE}, emitter consumed)`,
+        `${describe(engine)} (expected punch dummy=${LAY_HANDS_PUNCH_DAMAGE + LAY_HANDS_LIGHT_DAMAGE}, far dummy untouched, emitter consumed)`,
     describeState: describe,
 };
 
@@ -139,14 +139,14 @@ export const layHandsNoEmitterScenario: ScenarioDefinition = {
     buildEngine: () => buildEngine({ emitter: 'none', punchDummy: true }),
     getInitialOrders: punchOrder,
     assertPass: (engine) =>
-        lost(engine, PUNCH_DUMMY_ID) === LAY_HANDS_PUNCH_DAMAGE && lost(engine, BLAST_DUMMY_ID) === 0,
+        lost(engine, PUNCH_DUMMY_ID) === LAY_HANDS_PUNCH_DAMAGE && lost(engine, FAR_DUMMY_ID) === 0,
     failureMessage: (engine) => `${describe(engine)} (expected punch only)`,
     describeState: describe,
 };
 
-export const layHandsMissStillDetonatesScenario: ScenarioDefinition = {
-    id: 'lay_hands_miss_still_detonates',
-    title: 'Lay Hands (0806): the emitter still explodes when the punch hits nothing',
+export const layHandsMissStillThrowsLightScenario: ScenarioDefinition = {
+    id: 'lay_hands_miss_still_throws_light',
+    title: 'Lay Hands (0806): the light still flies at the clicked point when the punch hits nothing',
     category: 'ability',
     maxDurationMs: 4000,
     buildEngine: () => buildEngine({ emitter: 'own', punchDummy: false }),
@@ -155,12 +155,12 @@ export const layHandsMissStillDetonatesScenario: ScenarioDefinition = {
         return [{
             unitId: player.id,
             abilityId: LAY_HANDS_ABILITY_ID,
-            targets: [{ type: 'pixel' as const, position: { x: PUNCH_DUMMY_POS.x, y: PUNCH_DUMMY_POS.y } }],
+            targets: [{ type: 'pixel' as const, position: { x: FAR_DUMMY_POS.x, y: FAR_DUMMY_POS.y } }],
         }];
     },
     assertPass: (engine) =>
-        lost(engine, BLAST_DUMMY_ID) === LAY_HANDS_EXPLOSION_DAMAGE && !emitterActive(engine),
-    failureMessage: (engine) => `${describe(engine)} (expected blast only, emitter consumed)`,
+        lost(engine, FAR_DUMMY_ID) === LAY_HANDS_LIGHT_DAMAGE && !emitterActive(engine),
+    failureMessage: (engine) => `${describe(engine)} (expected light hit only, emitter consumed)`,
     describeState: describe,
 };
 
@@ -168,26 +168,26 @@ export const layHandsMissStillDetonatesScenario: ScenarioDefinition = {
 // contract from reach, and each ignored source (ownerless story tile vs enemy-team light) goes through a different provider.
 export const layHandsIgnoresStoryCampfireScenario: ScenarioDefinition = {
     id: 'lay_hands_ignores_story_campfire',
-    title: 'Lay Hands (0806): an ownerless campfire special tile is never detonated',
+    title: 'Lay Hands (0806): an ownerless campfire special tile is never thrown',
     category: 'ability',
     maxDurationMs: 4000,
     buildEngine: () => buildEngine({ emitter: 'campfire', punchDummy: true }),
     getInitialOrders: punchOrder,
     assertPass: (engine) =>
-        lost(engine, PUNCH_DUMMY_ID) === LAY_HANDS_PUNCH_DAMAGE && lost(engine, BLAST_DUMMY_ID) === 0 && campfireIntact(engine),
+        lost(engine, PUNCH_DUMMY_ID) === LAY_HANDS_PUNCH_DAMAGE && lost(engine, FAR_DUMMY_ID) === 0 && campfireIntact(engine),
     failureMessage: (engine) => `${describe(engine)} | campfire intact=${campfireIntact(engine)} (expected punch only, campfire untouched)`,
     describeState: describe,
 };
 
 export const layHandsIgnoresEnemyLightScenario: ScenarioDefinition = {
     id: 'lay_hands_ignores_enemy_light',
-    title: 'Lay Hands (0806): an enemy-team light source in reach is not detonated',
+    title: 'Lay Hands (0806): an enemy-team light source in reach is not thrown',
     category: 'ability',
     maxDurationMs: 4000,
     buildEngine: () => buildEngine({ emitter: 'enemy', punchDummy: true }),
     getInitialOrders: punchOrder,
     assertPass: (engine) =>
-        lost(engine, PUNCH_DUMMY_ID) === LAY_HANDS_PUNCH_DAMAGE && lost(engine, BLAST_DUMMY_ID) === 0 && emitterActive(engine),
+        lost(engine, PUNCH_DUMMY_ID) === LAY_HANDS_PUNCH_DAMAGE && lost(engine, FAR_DUMMY_ID) === 0 && emitterActive(engine),
     failureMessage: (engine) => `${describe(engine)} (expected punch only, enemy light still active)`,
     describeState: describe,
 };

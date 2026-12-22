@@ -11,5 +11,5 @@ Light skill cards. The shared windup circle is `lightSpellCircle.ts`.
 | `0803_ImbuedBat/` | The one-use mace Gather Light grants |
 | `0804_GatherLight/` | Darken lit tiles and gain Light |
 | `0805_ShieldOfLight/` | Front block and a short shield |
-| `0806_LayHands/` | A punch that detonates the nearest light |
+| `0806_LayHands/` | A punch that throws the nearest light at the target |
 | `0807_WordCommand/` | Bind Lanternites from a nest |

@@ -16,7 +16,7 @@
 import type { Effect } from './Effect';
 import { projectileArcLiftPx, type ArcingProjectile } from '../projectiles/projectileArc';
 import { BREEZE_LINE_PRESETS, createBreezeLine, type BreezeLineStyle } from './breezeLines';
-import { createMote, hashMoteSeed, MOTE_PRESETS, moteRng, type MoteSpec } from './motes';
+import { createMote, hashMoteSeed, MOTE_PRESETS, moteRng, themedMoteSpec, type MoteSpec } from './motes';
 
 /** Motes shed along the path. A def without `kind` is a mote trail, so saved projectiles still work. */
 export interface MoteParticleTrailDef {
@@ -43,6 +43,11 @@ export type ProjectileParticleTrailDef = MoteParticleTrailDef | BreezeParticleTr
 export const PROJECTILE_PARTICLE_TRAIL_PRESETS = {
     /** Command spirit motes behind a thrown thorn or pulse. */
     spiritMotes: (): MoteParticleTrailDef => ({ ratePerSec: 70, spec: MOTE_PRESETS.spiritTrail() }),
+    /** Short-lived sparks behind a projectile, in a theme's colours (`'light'` for a thrown light). */
+    themedMotes: (themeId: string): MoteParticleTrailDef => ({
+        ratePerSec: 60,
+        spec: themedMoteSpec(themeId, { sizePx: 1.7, durationSec: 0.45, risePx: 8, driftPx: 3 }),
+    }),
     /** Six-armed ice crystals behind a thrown shard, in a theme's colours (`'water'` for Tidewater). */
     frost: (themeId: string): MoteParticleTrailDef => ({ ratePerSec: 50, spec: MOTE_PRESETS.frostTrail(themeId) }),
     /** Small gas clouds left behind a lobbed miasma glob. */
