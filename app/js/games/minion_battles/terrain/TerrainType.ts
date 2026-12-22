@@ -52,6 +52,11 @@ export enum TerrainType {
      * The top of the growth chain (`growsInto`): Garden Heart growth turns the arena to flowers over a fight.
      */
     Flowers = 12,
+    /**
+     * Sealed stone floor (runtime only, never authored): nothing walks, is pushed, blinks or spawns onto it, but
+     * sight, light and projectiles cross it freely. Only `TerrainManager.replaceFloorTile` opens it.
+     */
+    SealedFloor = 13,
     // Append new types only; checkpoints store these numbers, so never renumber.
 }
 
@@ -170,6 +175,11 @@ export interface TerrainProperties {
      * Omitted when there is no gate. Checked with `canUnitAffectTerrain`.
      */
     access?: TerrainAccessId;
+    /**
+     * Abilities cannot reshape this terrain: rock cannot be raised on it and `reshapeTerrain` skips it. Scripted
+     * changes go through `TerrainManager.replaceFloorTile`.
+     */
+    unalterable?: boolean;
     /**
      * Terrain with health that is not rock (Briar). A floor tile of this type carries a
      * `DestructibleState` of `kind` at `maxHealth`; at 0 it becomes `becomes`. Damage it with
@@ -431,6 +441,23 @@ export const TERRAIN_PROPERTIES: Record<TerrainType, TerrainProperties> = {
         hardEdgeFamily: [],
         surfacePattern: 'flowers',
         variantOf: TerrainType.ThickGrass,
+    },
+    [TerrainType.SealedFloor]: {
+        name: 'Sealed Floor',
+        // Dark violet stone: unlike Gravel's limestone and the unpainted void.
+        color: '#453062',
+        passable: false,
+        forcedMovementPassable: false,
+        speedMultiplier: 0,
+        pathfindingWeight: Infinity,
+        projectilePassable: true,
+        blocksProjectiles: false,
+        blocksVision: false,
+        blocksLight: false,
+        renderStrategy: 'hard-edge',
+        blocksBleed: true,
+        hardEdgeFamily: [],
+        unalterable: true,
     },
 };
 

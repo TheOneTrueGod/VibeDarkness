@@ -12,7 +12,7 @@
 
 import type { Unit } from '../units/Unit';
 import type { TeamId } from '../teams';
-import { getEnemyHealthMultiplier } from '../../constants/enemyConstants';
+import { enemyHealthMultiplierFor } from '../units/enemyHealthScaling';
 import { getDefaultHp, getUnitDefEntry } from '../units/unit_defs/unitDef';
 import { spawnNodeChild } from '../units/components/nodeTreeSpawn';
 import {
@@ -62,7 +62,7 @@ function buildNodeSpawn(
     const base = getUnitDefEntry(spec.kind)?.baseSpawn;
     if (!base) throw new Error(`growGardenTree: unit def "${spec.kind}" has no baseSpawn`);
     const baseHp = getDefaultHp(spec.kind);
-    const hp = teamId === 'enemy' ? Math.max(1, Math.round(baseHp * getEnemyHealthMultiplier(playerCount))) : baseHp;
+    const hp = teamId === 'enemy' ? Math.max(1, Math.round(baseHp * enemyHealthMultiplierFor(spec.kind, playerCount))) : baseHp;
     return {
         characterId: base.characterId,
         name: base.name,

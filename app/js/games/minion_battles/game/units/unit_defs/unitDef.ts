@@ -59,6 +59,9 @@ import {
     COURT_MAGICIAN_SWAP_HP_STEP,
     COURT_CRYSTAL_CONJURE_HP_STEP,
     COURT_CRYSTAL_CONJURE_STEPS,
+    SEALED_MAGICIAN_BROKEN_VARIABLE,
+    ENEMY_FAMILIAR_RAVEN,
+    FAMILIAR_SHOUT_SEQUENCE_VARIABLE,
     ENEMY_SWARMLING,
     ALLY_LANTERNITE,
     ENEMY_GARDEN_HEART,
@@ -89,6 +92,8 @@ import { BURROW_HOP_COMPONENT } from '../components/burrowHop';
 import { ROUND_HOP_COMPONENT } from '../components/roundHop';
 import { CADENCE_CAST_COMPONENT } from '../components/cadenceCast';
 import { BOARD_PIECE_COMPONENT } from '../components/boardPiece';
+import { REFLECTION_COMPONENT } from '../components/reflection';
+import { LOOP_SEQUENCE_SHOUT_PROVIDER, SHOUT_ON_HIT_COMPONENT } from '../components/shoutOnHit';
 import type { BoardLastStandDef, BoardMovesetId } from '../../boardPieces/boardTypes';
 import type { DamageTakenMultiplier, FlatDamageReduction } from '../flatDamageReduction';
 import type { UnitRenderOptions } from '../unitRenderOptions';
@@ -224,7 +229,10 @@ export type EnemyUnitId =
     | 'husk'
     | 'iron_warden'
     | 'court_magician'
+    | 'court_magician_sealed'
     | 'court_crystal'
+    | 'familiar_raven'
+    | 'familiar_raven_reflection'
     | 'pod_seed'
     | 'garden_heart'
     | 'thornspitter'
@@ -431,11 +439,23 @@ export interface UnitDefEntry {
      */
     displayAlpha?: number;
     /**
+     * A landmark: enemies of this character are always seen, whatever darkness, walls or range say, and are not
+     * drawn fainter in the dark. Display-only; the special-tile field of the same name does this for tiles.
+     */
+    visibleInDarkness?: boolean;
+    /**
      * This character belongs to a master of another character type on its team (e.g. the Court
      * Magician's crystals). Its master's abilities find it with `getBoundUnits`, and the `boundFixture`
      * AI tree despawns it once no master of that type is alive. See `units/boundUnits.ts`.
      */
     boundToCharacterId?: string;
+    /**
+     * This character counts as a living master of that character id for its team's bound units, so they
+     * don't fade while it is alive. See `units/boundUnits.ts`.
+     */
+    standsInFor?: string;
+    /** Health ignores the number of players (no player-count multiplier). See `units/enemyHealthScaling.ts`. */
+    fixedHealth?: boolean;
 }
 
 
@@ -478,6 +498,9 @@ function chessPieceDef(
         ...def,
     };
 }
+
+/** Court magic's lighter and darker colours, for the familiar's shouts and its reflection's pulse. */
+const COURT_GLOW = themeGlowPair(getThemeById('court_magic'));
 
 const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
     // All player units: baseline stats; portrait defs may override body color and size on the token.
@@ -904,6 +927,29 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         uiDescription:
             'The castle\'s last illusionist. Fights through his dark crystals: rearranges them, bursts them into shard rings, flings them at you, and blinks away when cornered. Every tenth of his health lost, he swaps places with a crystal.',
     },
+    /** The magician bound in his circle: scenery with a body. Keeps his crystals alive (`standsInFor`). */
+    court_magician_sealed: {
+        bodyColor: 0x3b0764,
+        displayName: 'Bound Figure', // TODO(story)
+        sprite: UNIT_SPRITE_URLS.court_magician,
+        bestiary: { abilityIds: [], hidden: true },
+        characterSpriteKey: 'court_magician',
+        hp: 170,
+        fixedHealth: true,
+        speed: 0,
+        size: 'Medium',
+        stamina: 1,
+        perceptionRange: 0,
+        creatureType: 'dark_creature',
+        ethereal: true,
+        displayAlpha: 0.55,
+        visibleInDarkness: true,
+        // A structure is never pushed out of ground it cannot walk on (he stands on sealed floor).
+        tags: [UnitTag.Structure],
+        standsInFor: 'court_magician',
+        renderOptions: { anchorChains: { count: 4, radiusPx: 180, brokenVariable: SEALED_MAGICIAN_BROKEN_VARIABLE } },
+        uiDescription: 'Chained at the heart of his own circle. Nothing reaches him there.', // TODO(story)
+    },
     court_crystal: {
         bodyColor: 0x3b0764,
         displayName: 'Dark Crystal',
@@ -921,6 +967,72 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         boundToCharacterId: 'court_magician',
         onDeathVisualEffects: darkCreatureParticleBurstVFX(3),
         uiDescription: 'A shard of the Court Magician\'s focus. It cannot be harmed, and shatters when he falls.',
+    },
+    familiar_raven: {
+        bodyColor: 0x1e1030,
+        displayName: 'Twisted Raven',
+        sprite: UNIT_SPRITE_URLS.raven,
+        bestiary: { abilityIds: ['1410'] },
+        baseSpawn: ENEMY_FAMILIAR_RAVEN,
+        characterSpriteKey: 'raven',
+        hp: 4,
+        fixedHealth: true,
+        speed: 95,
+        size: 'Small',
+        stamina: 1,
+        perceptionRange: 400,
+        creatureType: 'dark_creature',
+        tags: [UnitTag.CcImmune, UnitTag.BleedImmune],
+        // Every hit takes exactly 1.
+        flatDamageReductions: [{ amount: 1e9, floor: 1 }],
+        components: [
+            componentSpec(REFLECTION_COMPONENT, {
+                reflectionCharacterId: 'familiar_raven_reflection',
+                offsetTiles: 2,
+                pulseColors: [COURT_GLOW.light, COURT_GLOW.dark, 0x12001f],
+            }),
+            componentSpec(SHOUT_ON_HIT_COMPONENT, {
+                provider: LOOP_SEQUENCE_SHOUT_PROVIDER,
+                sequenceVariable: FAMILIAR_SHOUT_SEQUENCE_VARIABLE,
+                emptyText: 'Kraaa!', // TODO(story)
+                style: { color: COURT_GLOW.light, glow: COURT_GLOW.dark, emphasis: true },
+            }),
+        ],
+        onDeathVisualEffects: darkCreatureIconFlashVFX(5),
+        // TODO(story)
+        uiDescription:
+            'A raven that has kept strange company for too long. Any blow, heavy or light, hurts it just a little, and nothing knocks it off course. Its reflection cannot be touched.',
+        maxPerTile: 1,
+    },
+    /** The raven's see-through double: spawned, moved and made to cast by its owner's `reflection` component. */
+    familiar_raven_reflection: {
+        bodyColor: 0x1e1030,
+        displayName: 'Raven Reflection',
+        sprite: UNIT_SPRITE_URLS.raven,
+        bestiary: { abilityIds: ['1410'], hidden: true },
+        characterSpriteKey: 'raven',
+        hp: 4,
+        fixedHealth: true,
+        speed: 95,
+        size: 'Small',
+        stamina: 1,
+        perceptionRange: 0,
+        creatureType: 'dark_creature',
+        ethereal: true,
+        displayAlpha: 0.45,
+        appearFadeInMs: 200,
+        tags: [UnitTag.Clone],
+        boundToCharacterId: 'familiar_raven',
+        noSummoningSickness: true,
+        onDeathVisualEffects: [{
+            type: 'remnant',
+            duration: 0.35,
+            dissolve: 'fade',
+            shakeAmplitudePx: 0,
+            startAlpha: 0.45,
+            corruptionTint: false,
+        }],
+        uiDescription: 'A reflection with nothing solid in it.', // TODO(story)
     },
     pod_seed: {
         bodyColor: 0x134e4a,
@@ -1284,6 +1396,11 @@ export function getUnitAppearFadeInMs(characterId: string): number {
 /** Display-only opacity the unit is drawn at (`UnitDefEntry.displayAlpha`); 1 = opaque. */
 export function getUnitDisplayAlpha(characterId: string): number {
     return UNIT_DEFS[characterId as UnitDefId]?.displayAlpha ?? 1;
+}
+
+/** Whether this character is always seen and never fades in the dark (`UnitDefEntry.visibleInDarkness`). */
+export function isCharacterVisibleInDarkness(characterId: string): boolean {
+    return UNIT_DEFS[characterId as UnitDefId]?.visibleInDarkness === true;
 }
 
 /** Resources (and starting values) attached to every spawn of this character id. */

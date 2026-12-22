@@ -152,10 +152,11 @@ export const FROZEN_FIELD_INTERVAL_SEC = 0.5;
 /** Stun each Frozen Field pulse applies; longer than the interval, so a unit held on the ice stays stunned. */
 export const FROZEN_FIELD_STUN_SEC = 0.6;
 
-/** Terrain a ground growth (thorns, brambles) cannot take root on: rock (and its variants) and every depth of water. */
+/** Terrain a ground growth (thorns, brambles) cannot take root on: rock (and its variants), sealed floor and every depth of water. */
 export const ROCK_AND_WATER_TERRAIN: readonly TerrainType[] = [
     TerrainType.Rock,
     TerrainType.Impassable,
+    TerrainType.SealedFloor,
     TerrainType.ShallowWater,
     TerrainType.Water,
     TerrainType.DeepWater,

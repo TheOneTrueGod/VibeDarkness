@@ -59,6 +59,10 @@ import { CADENCE_CAST_HOOKS } from './cadenceCastHooks';
 import { FORCED_CAST_COMPONENT } from './forcedCast';
 import { FORCED_CAST_HOOKS } from './forcedCastHooks';
 import { SPAWNER_HOOKS } from './spawnerHooks';
+import { REFLECTION_COMPONENT } from './reflection';
+import { REFLECTION_HOOKS } from './reflectionHooks';
+import { SHOUT_ON_HIT_COMPONENT } from './shoutOnHit';
+import { SHOUT_ON_HIT_HOOKS } from './shoutOnHitHooks';
 import { BOARD_PIECE_COMPONENT } from './boardPiece';
 import { BOARD_PIECE_HOOKS } from '../../boardPieces/boardPieceHooks';
 import { LANTERNITE_HOOKS } from '../../lanternite/lanterniteComponentHooks';
@@ -129,6 +133,10 @@ const HOOK_ENTRIES: HookEntry[] = [
     { type: SPAWNER_COMPONENT, hooks: SPAWNER_HOOKS },
     // Board pieces: after phases and cadence casts, so a piece stunned this tick (controlled) loses its move.
     { type: BOARD_PIECE_COMPONENT, hooks: BOARD_PIECE_HOOKS },
+    // Reflections: after everything that can start a cast this tick, so the double joins it at once.
+    { type: REFLECTION_COMPONENT, hooks: REFLECTION_HOOKS },
+    // Shouts: after reflections, so a shout rises above the place the unit has just traded to.
+    { type: SHOUT_ON_HIT_COMPONENT, hooks: SHOUT_ON_HIT_HOOKS },
 ];
 
 /** Append hooks for a component type (tests and future components). Returns a function that unregisters them. */

@@ -54,6 +54,8 @@ export const SEGMENT_62_45_WIZARDS_STUDY: CastleSegment = {
         { id: '62_45_study_shelves', label: 'Study Shelves', col: 4, row: 4, type: 'enemySpawn' },
         // Behind the desk.
         { id: '62_45_study_desk', label: 'Study Desk', col: 17, row: 18, type: 'enemySpawn' },
+        // Beside the great circle: where the west end of the tower is entered.
+        { id: '62_45_entry_circle', label: 'Entry: Circle', col: 15, row: 1, type: 'generic', tags: ['entry'] },
     ],
     network: {
         nodes: [{ id: '62_45_center', position: { kind: 'gridPoint', col: 15, row: 8 }, tags: ['castle'] }],

@@ -24,6 +24,9 @@ import { CrystalRamCard_1404 } from './14_enemy_court_magician/1404_CrystalRam/1
 import { BlinkCard_1405 } from './14_enemy_court_magician/1405_Blink/1405Ability';
 import { MirrorSwapCard_1406 } from './14_enemy_court_magician/1406_MirrorSwap/1406Ability';
 import { ConjureCrystalCard_1407 } from './14_enemy_court_magician/1407_ConjureCrystal/1407Ability';
+import { CrystalBurstCard_1408 } from './14_enemy_court_magician/1408_CrystalBurst/1408Ability';
+import { CrystalGlideCard_1409 } from './14_enemy_court_magician/1409_CrystalGlide/1409Ability';
+import { PeckCard_1410 } from './14_enemy_court_magician/1410_Peck/1410Ability';
 import { CrystalLaserCard_1490 } from './14_enemy_court_magician/1490_CrystalLaser/1490Ability';
 import { ThornFansCard_1601 } from './16_enemy_garden_heart/1601_ThornFans/1601Ability';
 import { LobSeedCard_1602 } from './16_enemy_garden_heart/1602_LobSeed/1602Ability';
@@ -156,6 +159,9 @@ const cardDefs: CardDef[] = [
     BlinkCard_1405,
     MirrorSwapCard_1406,
     ConjureCrystalCard_1407,
+    CrystalBurstCard_1408,
+    CrystalGlideCard_1409,
+    PeckCard_1410,
     CrystalLaserCard_1490,
     ThornFansCard_1601,
     LobSeedCard_1602,

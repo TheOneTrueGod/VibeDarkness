@@ -6,19 +6,26 @@
  * through `toJSON` / `restoreFromJSON` inside the level-event checkpoint fields.
  */
 
+import { swapUnitPositions } from '../../abilities/CastBehaviours/SwapPlacesBehaviour';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
+import type { TerrainType } from '../../terrain/TerrainType';
+import type { EngineContext } from '../EngineContext';
+import { FIXED_DT } from '../gameConstants';
 import type { Unit } from '../units/Unit';
 import { Effect } from '../effects/Effect';
 import { LIGHT_WAVE_EFFECT_TYPE } from '../effect_defs/dayLightEffects';
+import { createEchoEffects } from '../effect_defs/echoEffects';
 import { isDarkCreatureCharacterId } from '../units/unit_defs/unitDef';
 import type { EnemySpawnDef, SpawnWaveEntry } from '../../storylines/types';
 import { evaluateTriggerCondition, type MissionConditionContext } from './missionConditions';
-import { setBattleVariable } from '../battleVariables';
+import { getBattleVariable, setBattleVariable } from '../battleVariables';
 import type {
     TriggerAction,
     TriggerActionExtinguishSpecialTiles,
     TriggerActionLightWave,
+    TriggerActionPlayEcho,
     TriggerActionSpawnWave,
+    TriggerActionSwapUnits,
     TriggerActionWakeSpecialTiles,
     TriggerDef,
     TriggerEvent,
@@ -48,6 +55,10 @@ export interface TriggerActionHost {
     extinguishSpecialTile(tileId: string, lock: boolean): void;
     /** Lock a special tile against proximity activation (`activationLocked`), clearing any progress ring. */
     lockSpecialTileActivation(tileId: string): void;
+    /** Repaint floor cells, blocked ground included. Optional, like `startTimeStop`, for bare test hosts. */
+    paintTerrain?(cells: readonly { col: number; row: number }[], terrain: TerrainType): void;
+    /** Stop time for `seconds` of tick time with nobody exempt. */
+    startTimeStop?(seconds: number): void;
 }
 
 /**
@@ -85,6 +96,18 @@ export interface PendingTileFlicker {
     /** `extinguish` only: the final step also locks the tile against proximity activation. */
     lock?: boolean;
 }
+
+/** A scheduled trade of two units' places (`swapUnits`). Plain data: serialized with the trigger state. */
+export interface PendingUnitSwap {
+    unitId: string;
+    withUnitId: string;
+    /** Sim tick the trade happens on. Ticks, so it runs through a Time Stop. */
+    atTick: number;
+}
+
+/** Rings on both spots of a trade. */
+const SWAP_PULSE_COLORS: readonly number[] = [0xffffff, 0xcfe8ff, 0x9fb8e8];
+const SWAP_PULSE_SECONDS = 0.45;
 
 type RectRegion = Extract<TriggerRegion, { type: 'rect' }>;
 
@@ -129,6 +152,7 @@ export interface SerializedTriggerState {
     firedAt?: Record<string, number>;
     lightWaves?: ActiveLightWave[];
     tileFlickers?: PendingTileFlicker[];
+    unitSwaps?: PendingUnitSwap[];
 }
 
 export function isUnitInRegion(unit: Pick<Unit, 'x' | 'y'>, region: TriggerRegion): boolean {
@@ -169,8 +193,9 @@ export class TriggerManager {
     private firedAt: Record<string, number> = {};
     private lightWaves: ActiveLightWave[] = [];
     private tileFlickers: PendingTileFlicker[] = [];
+    private unitSwaps: PendingUnitSwap[] = [];
 
-    constructor(private readonly ctx: MissionConditionContext) {}
+    constructor(private readonly ctx: MissionConditionContext & Partial<Pick<EngineContext, 'gameTick'>>) {}
 
     /** Fresh battle: set definitions and clear all runtime state. */
     registerTriggers(triggers: TriggerDef[]): void {
@@ -181,6 +206,7 @@ export class TriggerManager {
         this.firedAt = {};
         this.lightWaves = [];
         this.tileFlickers = [];
+        this.unitSwaps = [];
     }
 
     /** Checkpoint restore: set definitions, keep the restored runtime state. */
@@ -224,6 +250,7 @@ export class TriggerManager {
         }
         this.advanceLightWaves(host);
         this.advanceTileFlickers(host);
+        this.advanceUnitSwaps(host);
     }
 
     /**
@@ -281,6 +308,30 @@ export class TriggerManager {
             case 'setBattleVariable':
                 setBattleVariable(this.ctx, action.variable, action.value);
                 return;
+            case 'addBattleVariable':
+                setBattleVariable(this.ctx, action.variable, getBattleVariable(this.ctx, action.variable) + action.amount);
+                return;
+            case 'paintTerrain':
+                host.paintTerrain?.(action.cells, action.terrain);
+                return;
+            case 'timeStop':
+                host.startTimeStop?.(action.seconds);
+                return;
+            case 'pulse':
+                host.addEffect(new Effect({
+                    ...action.at,
+                    duration: action.seconds,
+                    effectType: 'Pulse',
+                    effectData: { maxRadius: action.radiusPx, ...(action.colors ? { colors: [...action.colors] } : {}) },
+                    pauseBehaviour: 'hold',
+                }));
+                return;
+            case 'swapUnits':
+                this.scheduleUnitSwaps(action);
+                return;
+            case 'playEcho':
+                this.playEcho(action, host);
+                return;
             case 'addUnitTag':
                 for (const unit of this.ctx.units) {
                     if (!unit.isAlive() || !unitMatchesTriggerFilter(unit, action.units)) continue;
@@ -302,10 +353,11 @@ export class TriggerManager {
         }
     }
 
-    /** Standing tiles of `defId` inside `region`, in the fixed scattered order flickers run in. */
-    private matchSpecialTiles(defId: string, region: RectRegion | undefined) {
+    /** Standing tiles of `defId` inside `region` and in `groupId`, in the fixed scattered order flickers run in. */
+    private matchSpecialTiles({ defId, region, groupId }: { defId: string; region?: RectRegion; groupId?: string }) {
         return (this.ctx.specialTiles ?? [])
-            .filter((t) => t.defId === defId && t.hp > 0 && tileInRect(t, region))
+            .filter((t) => t.defId === defId && t.hp > 0 && tileInRect(t, region)
+                && (groupId === undefined || t.groupId === groupId))
             .sort((a, b) => cellScatterRank(a.col, a.row) - cellScatterRank(b.col, b.row) || a.col - b.col || a.row - b.row);
     }
 
@@ -346,7 +398,7 @@ export class TriggerManager {
     private wakeSpecialTiles(action: TriggerActionWakeSpecialTiles, host: TriggerActionHost): void {
         // A tile still flickering off counts as dormant: the wake replaces its pending extinguish.
         const goingOut = this.pendingFlickerIds('extinguish');
-        const tiles = this.matchSpecialTiles(action.defId, action.region).filter((t) => t.dormant || goingOut.has(t.id));
+        const tiles = this.matchSpecialTiles(action).filter((t) => t.dormant || goingOut.has(t.id));
         const ids = tiles.map((t) => t.id);
         this.cancelTileFlickers(new Set(ids.filter((id) => goingOut.has(id))));
         const spread = Math.max(0, action.flickerSeconds ?? 0);
@@ -359,7 +411,7 @@ export class TriggerManager {
 
     private extinguishSpecialTiles(action: TriggerActionExtinguishSpecialTiles, host: TriggerActionHost): void {
         const lock = action.lock === true;
-        const matched = this.matchSpecialTiles(action.defId, action.region);
+        const matched = this.matchSpecialTiles(action);
         // Lock first, so no tile can be relit by proximity while the flicker plays (dark steps leave it dormant).
         if (lock) for (const tile of matched) host.lockSpecialTileActivation(tile.id);
         // A tile still flickering on counts as awake: the extinguish replaces its pending wake.
@@ -386,6 +438,59 @@ export class TriggerManager {
             else if (step.kind === 'extinguish') host.extinguishSpecialTile(step.tileId, step.lock === true);
             else host.wakeSpecialTile(step.tileId);
         }
+    }
+
+    /** Pair the two groups in engine order and schedule their trades. `process` runs the ones due now this tick. */
+    private scheduleUnitSwaps(action: TriggerActionSwapUnits): void {
+        const living = this.ctx.units.filter((u) => u.isAlive());
+        const units = living.filter((u) => unitMatchesTriggerFilter(u, action.units));
+        const partners = living.filter(
+            (u) => !units.includes(u) && unitMatchesTriggerFilter(u, action.withUnits)
+                && (!action.region || isUnitInRegion(u, action.region)),
+        );
+        const now = this.ctx.gameTick ?? 0;
+        const intervalTicks = Math.max(0, action.intervalSeconds) / FIXED_DT;
+        const pairs = Math.min(units.length, partners.length);
+        for (let i = 0; i < pairs; i++) {
+            this.unitSwaps.push({
+                unitId: units[i]!.id,
+                withUnitId: partners[i]!.id,
+                atTick: now + Math.round(intervalTicks * (i + 1)),
+            });
+        }
+    }
+
+    /** Trade the places of every pair that is due. A pair with a dead or missing member is dropped. */
+    private advanceUnitSwaps(host: TriggerActionHost): void {
+        if (this.unitSwaps.length === 0) return;
+        const now = this.ctx.gameTick ?? 0;
+        const due = this.unitSwaps.filter((s) => s.atTick <= now);
+        if (due.length === 0) return;
+        this.unitSwaps = this.unitSwaps.filter((s) => s.atTick > now);
+        for (const swap of due) {
+            const a = this.ctx.units.find((u) => u.id === swap.unitId);
+            const b = this.ctx.units.find((u) => u.id === swap.withUnitId);
+            if (!a?.isAlive() || !b?.isAlive()) continue;
+            swapUnitPositions(a, b);
+            for (const unit of [a, b]) {
+                host.addEffect(new Effect({
+                    x: unit.x,
+                    y: unit.y,
+                    duration: SWAP_PULSE_SECONDS,
+                    effectType: 'Pulse',
+                    effectData: { colors: [...SWAP_PULSE_COLORS] },
+                }));
+            }
+        }
+    }
+
+    private playEcho(action: TriggerActionPlayEcho, host: TriggerActionHost): void {
+        const index = getBattleVariable(this.ctx, action.counterVariable);
+        const echo = action.echoes[index];
+        if (!echo) return;
+        setBattleVariable(this.ctx, action.counterVariable, index + 1);
+        host.startTimeStop?.(echo.seconds);
+        for (const effect of createEchoEffects(echo, action.at)) host.addEffect(effect);
     }
 
     private startLightWave(action: TriggerActionLightWave, host: TriggerActionHost): void {
@@ -445,6 +550,7 @@ export class TriggerManager {
                 ? { lightWaves: this.lightWaves.map((w) => ({ ...w, origins: w.origins.map((o) => ({ ...o })) })) }
                 : {}),
             ...(this.tileFlickers.length > 0 ? { tileFlickers: this.tileFlickers.map((f) => ({ ...f })) } : {}),
+            ...(this.unitSwaps.length > 0 ? { unitSwaps: this.unitSwaps.map((s) => ({ ...s })) } : {}),
         };
     }
 
@@ -457,5 +563,6 @@ export class TriggerManager {
         this.firedAt = { ...(data?.firedAt ?? {}) };
         this.lightWaves = (data?.lightWaves ?? []).map((w) => ({ ...w, origins: w.origins.map((o) => ({ ...o })) }));
         this.tileFlickers = (data?.tileFlickers ?? []).map((f) => ({ ...f }));
+        this.unitSwaps = (data?.unitSwaps ?? []).map((s) => ({ ...s }));
     }
 }

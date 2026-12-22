@@ -7,11 +7,16 @@ import type { AssetRegistry } from '../AssetRegistry';
 import { strokeClockwiseArc } from './castStateRingVisual';
 import {
     APPLE_LOOK,
+    BRACE_LOOK,
     CORRUPTED_CRYSTAL_LOOK,
     CRYSTAL_LOOK,
     DARK_CRYSTAL_LOOK,
+    RUNE_STONE_LOOK,
+    SEAL_LOOK,
     WALL_CRYSTAL_LOOK,
 } from '../../specialTiles/specialTileLook';
+import { runeGlyph } from '../../runes/runeGlyphs';
+import { runeReadability } from './runeReadability';
 
 const Z_SPECIAL_TILES = 6;
 /** Defs with `visibleInDarkness`: above the darkness (5) and fog tint (13) overlays. */
@@ -31,10 +36,25 @@ const WALL_CRYSTAL_GLOW_LABEL = 'wallCrystalGlow';
 /** Corrupted crystal look (`CORRUPTED_CRYSTAL_LOOK`): dark violet while corrupted, pale once purified. */
 const CORRUPTED_CRYSTAL_LABEL = 'corruptedCrystal';
 
+/** Seal and crucible brace: one child per state, swapped when the tile is woken (= broken). */
+const UNBROKEN_LABEL = 'unbroken';
+const BROKEN_LABEL = 'broken';
+
+/** Rune stone: the awake glow and the tile's glyph. */
+const RUNE_GLOW_LABEL = 'runeGlow';
+const RUNE_GLYPH_LABEL = 'runeGlyph';
+
 type ShapePoints = readonly (readonly [number, number])[];
 
-function tracePolygon(g: Graphics, points: ShapePoints): void {
+/** Light level at a grid cell, or null when there is no light data. */
+export type TileLightLookup = (col: number, row: number) => number | null;
+
+function tracePolyline(g: Graphics, points: ShapePoints): void {
     points.forEach(([x, y], i) => (i === 0 ? g.moveTo(x, y) : g.lineTo(x, y)));
+}
+
+function tracePolygon(g: Graphics, points: ShapePoints): void {
+    tracePolyline(g, points);
     g.closePath();
 }
 
@@ -68,8 +88,11 @@ export class SpecialTileRenderer {
             : this.specialTilesContainer;
     }
 
-    /** `sight` is the local team's sight mask (`getTileSightMask`); null = every tile is seen. */
-    render(specialTiles: SpecialTile[], sight: TeamPerception | null = null): void {
+    /**
+     * `sight` is the local team's sight mask (`getTileSightMask`); null = every tile is seen.
+     * `lightAt` fades rune glyphs on lit tiles; without it they draw as in darkness.
+     */
+    render(specialTiles: SpecialTile[], sight: TeamPerception | null = null, lightAt?: TileLightLookup): void {
         for (const tile of specialTiles) {
             if (tile.hp <= 0) continue;
             let visual = this.specialTileVisuals.get(tile.id);
@@ -102,6 +125,8 @@ export class SpecialTileRenderer {
                 }
                 syncWallCrystalLook(visual, tile);
                 syncCorruptedCrystalLook(visual, tile);
+                syncBrokenLook(visual, tile);
+                syncRuneLook(visual, tile, lightAt);
                 syncActivationRing(visual, tile);
             }
         }
@@ -184,6 +209,12 @@ export class SpecialTileRenderer {
             g.fill({ color: DARK_CRYSTAL_LOOK.fill });
             g.stroke({ color: DARK_CRYSTAL_LOOK.stroke, width: 1.5 });
             container.addChild(g);
+        } else if (tile.defId === 'Seal') {
+            container.addChild(drawSeal(false), drawSeal(true));
+        } else if (tile.defId === 'CrucibleBrace') {
+            container.addChild(drawBrace(false), drawBrace(true));
+        } else if (tile.defId === 'RuneStone') {
+            addRuneStone(container, tile.symbol);
         } else {
             return undefined;
         }
@@ -196,6 +227,96 @@ export class SpecialTileRenderer {
         this.specialTilesContainer.destroy();
         this.aboveDarknessContainer.destroy();
     }
+}
+
+function drawSeal(broken: boolean): Container {
+    const l = SEAL_LOOK;
+    const root = new Container();
+    root.label = broken ? BROKEN_LABEL : UNBROKEN_LABEL;
+    const ring = new Graphics();
+    ring.circle(0, 0, l.outerRadius);
+    ring.fill({ color: l.fill, alpha: l.fillAlpha });
+    ring.stroke({ color: l.color, width: 1.5 });
+    ring.circle(0, 0, l.innerRadius);
+    ring.stroke({ color: l.color, width: 1 });
+    for (const mark of l.script) {
+        tracePolyline(ring, mark);
+        ring.stroke({ color: l.color, width: 1 });
+    }
+    root.addChild(ring);
+    if (broken) {
+        ring.alpha = l.brokenAlpha;
+        const crack = new Graphics();
+        tracePolyline(crack, l.crack);
+        crack.stroke({ color: l.crackColor, width: l.crackWidth });
+        root.addChild(crack);
+    }
+    return root;
+}
+
+function drawBrace(broken: boolean): Graphics {
+    const l = BRACE_LOOK;
+    const g = new Graphics();
+    g.label = broken ? BROKEN_LABEL : UNBROKEN_LABEL;
+    const iron = (points: ShapePoints, color: number) => {
+        tracePolygon(g, points);
+        g.fill({ color });
+        g.stroke({ color: l.stroke, width: 1 });
+    };
+    iron(l.bottomHalf, l.fill);
+    iron(broken ? l.leaningTopHalf : l.topHalf, l.fill);
+    if (broken) {
+        tracePolyline(g, l.crack);
+        g.stroke({ color: l.crackColor, width: l.crackWidth });
+    } else {
+        iron(l.band, l.bandFill);
+    }
+    return g;
+}
+
+/** Slab, awake glow and glyph. The glyph is drawn white and tinted by state. */
+function addRuneStone(container: Container, symbol: number | undefined): void {
+    const l = RUNE_STONE_LOOK;
+    const slab = new Graphics();
+    tracePolygon(slab, l.slab);
+    slab.fill({ color: l.slabFill });
+    slab.stroke({ color: l.slabStroke, width: 1 });
+
+    const glow = new Graphics();
+    glow.label = RUNE_GLOW_LABEL;
+    glow.circle(0, 0, l.glowRadius);
+    glow.fill({ color: l.glowColor, alpha: l.glowAlpha });
+
+    const glyph = new Graphics();
+    glyph.label = RUNE_GLYPH_LABEL;
+    for (const line of runeGlyph(symbol ?? 0)) {
+        tracePolyline(
+            glyph,
+            line.map(([x, y]) => [x * l.glyphRadius, y * l.glyphRadius] as const),
+        );
+        glyph.stroke({ color: 0xffffff, width: l.glyphWidth, cap: 'round', join: 'round' });
+    }
+    container.addChild(slab, glow, glyph);
+}
+
+/** A woken seal or brace is a broken one. */
+function syncBrokenLook(visual: Container, tile: SpecialTile): void {
+    const broken = tile.dormant !== true;
+    for (const child of visual.children) {
+        if (child.label === UNBROKEN_LABEL) child.visible = !broken;
+        else if (child.label === BROKEN_LABEL) child.visible = broken;
+    }
+}
+
+/** Awake runes glow whatever the light; the glyph itself fades on lit tiles (`runeReadability`). */
+function syncRuneLook(visual: Container, tile: SpecialTile, lightAt: TileLightLookup | undefined): void {
+    const glyph = visual.children.find((c) => c.label === RUNE_GLYPH_LABEL) as Graphics | undefined;
+    if (!glyph) return;
+    const awake = tile.dormant !== true;
+    glyph.tint = awake ? RUNE_STONE_LOOK.awakeColor : RUNE_STONE_LOOK.asleepColor;
+    glyph.alpha = runeReadability(lightAt?.(tile.col, tile.row) ?? 0, awake);
+    const glow = visual.children.find((c) => c.label === RUNE_GLOW_LABEL);
+    if (glow) glow.visible = awake;
 }
 
 /** Dormant wall crystals are dim and unlit; awake ones are bright with a glow. */

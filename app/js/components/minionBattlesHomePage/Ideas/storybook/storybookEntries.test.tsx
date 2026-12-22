@@ -43,7 +43,7 @@ describe('storybook entries', () => {
         const order = STORYBOOK_SECTIONS.flatMap((s) => [s.label, ...s.entries.map((e) => e.name)]);
         let at = 0;
         for (const text of order) {
-            const next = html.indexOf(`>${text}<`, at);
+            const next = html.indexOf(`>${text.replace("'", '&#x27;')}<`, at);
             expect(next, text).toBeGreaterThanOrEqual(at);
             at = next;
         }

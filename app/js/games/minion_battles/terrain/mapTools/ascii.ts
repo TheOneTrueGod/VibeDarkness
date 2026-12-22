@@ -26,6 +26,7 @@ export const TERRAIN_ASCII: Record<TerrainType, string> = {
     [TerrainType.Briar]: '&',
     [TerrainType.Tangle]: '*',
     [TerrainType.Flowers]: '+',
+    [TerrainType.SealedFloor]: '^',
 };
 
 /** Segment-file shorthand consts (`const _ = TerrainType.Grass` etc.), as used across `MapSegments/`. */

@@ -23,6 +23,7 @@ import type { WorldModifierDef } from '../worldModifiers/types';
 import type { DirectorConfig } from '../game/directors/directorConfig';
 import type { OverlapMethod } from '../game/LightGrid';
 import type { LightType } from '../game/lighting/lightTypes';
+import type { ProximityActivationSpec } from './specialTileDefs';
 import type {
     SwarmNestMissionConfig,
     LanternitePatrolDestination,
@@ -271,6 +272,8 @@ export interface VictoryConditionSpecialTilesActiveAtLeast {
     type: 'specialTilesActiveAtLeast';
     defId: string;
     count: number;
+    /** Only tiles with this `groupId`. Omit for every tile of `defId`. */
+    groupId?: string;
 }
 
 /**
@@ -719,6 +722,12 @@ export interface SpecialTilePlacement {
      * `wakeSpecialTiles`). The `extinguishSpecialTiles` trigger action can also set it mid-battle.
      */
     activationLocked?: boolean;
+    /** Names a set of tiles, so conditions and trigger actions can match just that set. */
+    groupId?: string;
+    /** Which glyph this tile carries (rune stones: 1-8). */
+    symbol?: number;
+    /** Overrides fields of the def's `proximityActivation` for this tile. */
+    activation?: Partial<ProximityActivationSpec>;
 }
 
 /** Grid-based player spawn point (col/row on the terrain grid). */

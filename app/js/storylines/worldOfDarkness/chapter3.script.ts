@@ -7,6 +7,7 @@
 
 import type { MissionScript } from '../missionScript';
 import type { PreMissionStoryDef } from '../../games/minion_battles/storylines/storyTypes';
+import type { EchoDef } from '../../games/minion_battles/game/triggers/triggerTypes';
 import { STORY_BACKGROUNDS } from '../../games/minion_battles/assets/story';
 import { chapter2Scripts } from './chapter2.script';
 
@@ -50,6 +51,42 @@ function preMissionLine(...lines: string[]): PreMissionStoryDef {
         })),
     };
 }
+
+/** Length of each echo's scene and Time Stop (the engine allows 5 at most). */
+const ECHO_SECONDS = 4.5;
+
+/** One echo of the wizard's tower: the king, then the man he asked. */
+function towerEcho(id: string, line: string): EchoDef {
+    return {
+        id,
+        line,
+        seconds: ECHO_SECONDS,
+        figures: [
+            { sprite: 'chess_king', dx: -44, dy: 0 },
+            { sprite: 'court_magician', dx: 44, dy: 0, faceLeft: true, enterAtSec: 0.8 },
+        ],
+    };
+}
+
+// TODO(story): placeholder lines.
+/**
+ * The wizard's tower's four echoes in story order, two per mission. Each mission plays its own list in order,
+ * whichever of its seals breaks first.
+ */
+export const WIZARDS_TOWER_ECHOES: Readonly<Record<'east' | 'west', readonly EchoDef[]>> = {
+    east: [
+        towerEcho('wt_echo_traitor', '"There is a traitor in my court. Build me a cage."'),
+        towerEcho('wt_echo_four_seals', '"Four seals, far apart. No single hand must ever open it."'),
+    ],
+    west: [
+        towerEcho('wt_echo_names', 'He strikes out name after name. One is left.'),
+        towerEcho('wt_echo_step_inside', '"Step inside. Show me that it holds."'),
+    ],
+};
+
+// TODO(story): placeholder line.
+/** Chat line as the east end's ending starts, after both of its echoes. */
+export const WIZARDS_TOWER_EYES_OPEN_LINE = 'In the great circle, the figure opens its eyes.';
 
 export const chapter3Scripts = {
     campsite_ch3: coreUpgradeScript,
@@ -158,15 +195,31 @@ export const chapter3Scripts = {
         preMissionStory: preMissionLine('Stairs climb from the breach onto the wall. Far along it, a tower door glows faintly.'),
     },
     campsite_ch3_walls: campsiteScript,
+    // TODO(story): placeholder copy for the two halves of the wizard's tower.
     wizards_tower: {
         name: "The Wizard's Tower",
-        description: 'The tower is quiet, but its rooms are not empty. Search them before going deeper.',
+        description: 'The wall walk door opens into the east rooms of the tower. Someone stands chained in the great circle.',
         objectives: {
-            reach_crucible: 'Search the great crucible',
-            reach_binding_circle: 'Find the binding circle',
-            reach_great_circle: 'Reach the great summoning circle',
+            break_lab_seal: 'Break the seal in the alchemy lab',
+            break_binding_seal: 'Break the seal at the binding circle',
         },
-        preMissionStory: preMissionLine('Inside the tower the air hums. Shelves, vats and circles of old stone fill the dark.'),
+        preMissionStory: preMissionLine(
+            'The tower door gives way. Inside the air hums, and channels of pale water run from room to room toward the middle of the floor.',
+            'A figure stands in the great circle, faint as breath on glass, held by chains that run out into the dark. It does not stir.',
+            'They say the king trusted no one, not even those closest to him. Whatever holds that figure was made to last.',
+        ),
+    },
+    wizards_tower_west: {
+        name: 'The Western Rooms',
+        description: 'Two seals are broken. Two more hold the figure in the circle, among the books on the far side of the tower.',
+        objectives: {
+            break_library_seal: 'Break the seal in the great library',
+            break_study_seal: 'Break the seal in the study',
+        },
+        preMissionStory: preMissionLine(
+            'You come round to the west side of the circle. The figure has opened its eyes, and they follow you.',
+            'A king who trusts no one leaves nothing to chance. The last two seals wait in the library and the study.',
+        ),
     },
     court_magician_tower: {
         name: 'The Court Magician',

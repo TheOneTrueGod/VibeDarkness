@@ -14,3 +14,13 @@ export function wakeSpecialTile(eventBus: Pick<EventBus, 'emit'>, tile: SpecialT
     if (!wasDormant) return;
     eventBus.emit('special_tile_activated', { tileId: tile.id, defId: tile.defId, col: tile.col, row: tile.row });
 }
+
+/**
+ * Puts a special tile back to dormant: its light goes out and any activation progress clears. With `lock`,
+ * proximity can never wake it again (`activationLocked`); a mission wake still can.
+ */
+export function extinguishTile(tile: SpecialTile, lock: boolean): void {
+    tile.dormant = true;
+    tile.activationProgress = undefined;
+    if (lock) tile.activationLocked = true;
+}

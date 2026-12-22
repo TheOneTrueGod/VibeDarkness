@@ -335,6 +335,7 @@ export class TerrainManager {
 
         // Check if effective passability actually changes.
         const previousEffective = this.getEffectiveTerrainType(col, row);
+        if (TERRAIN_PROPERTIES[previousEffective].unalterable) return null;
         // Rock dropped into water raises the ground (deep -> shallow, water/shallow -> gravel).
         const raised = raiseGround(previousEffective, GROUND_RAISE.rock);
         if (raised !== null) {
@@ -614,6 +615,21 @@ export class TerrainManager {
         return true;
     }
 
+    /**
+     * Scripted counterpart of `convertFloorTile` that also repaints blocked ground (opening Sealed Floor, or
+     * turning a wall into floor). Refuses off-grid cells and `Impassable` void. Stored on the floor layer, so it is
+     * saved in checkpoints. Returns true when the tile changed.
+     */
+    replaceFloorTile(col: number, row: number, terrainType: TerrainType): boolean {
+        if (!this.terrainLayers) return false;
+        if (!this.isInBounds(col, row)) return false;
+        const current = this.getEffectiveTerrainType(col, row);
+        if (current === terrainType || current === TerrainType.Impassable) return false;
+        this.writeFloorTile(col, row, { terrainType });
+        this.notifyNavChanged(col, row);
+        return true;
+    }
+
     // -------------------------------------------------------------------------
     // Water draining — floor tile layer
     // -------------------------------------------------------------------------
@@ -806,7 +822,7 @@ export class TerrainManager {
         for (const { col, row } of tiles) {
             if (!this.isInBounds(col, row)) continue;
             const current = this.getEffectiveTerrainType(col, row);
-            if (current === type) continue;
+            if (current === type || TERRAIN_PROPERTIES[current].unalterable) continue;
             if (options.onlyOn && !options.onlyOn.includes(current)) continue;
             this.writeFloorTile(col, row, { terrainType: type });
             this.notifyNavChanged(col, row);

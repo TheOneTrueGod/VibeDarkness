@@ -2,9 +2,11 @@ import { Graphics } from 'pixi.js';
 import type { Container } from 'pixi.js';
 import type { Unit } from '../../units/Unit';
 import {
+    resolveAnchorChains,
     resolvePlantForm,
     resolvePlatedLook,
     resolveTimerRing,
+    type AnchorChain,
     type CastIntervalsLookup,
     type PlatedLook,
 } from '../../units/unitRenderOptions';
@@ -176,4 +178,69 @@ export function syncTimerRing(visual: Container, unit: Unit, timeSec: number): v
         width: ring.width,
         alpha: ring.alpha,
     });
+}
+
+const ANCHOR_CHAINS_LABEL = 'anchorChains';
+/** Distance between link centres along a chain (px). */
+const CHAIN_LINK_SPACING = 9;
+/** Half length and half width of a link seen face on. */
+const CHAIN_LINK_HALF_LENGTH = 6.5;
+const CHAIN_LINK_HALF_WIDTH = 3.5;
+const CHAIN_IRON = 0x9ca3af;
+const CHAIN_SHADOW = 0x111827;
+const CHAIN_STAKE_RADIUS = 5;
+
+/** One taut chain, in unit-visual space: links alternately face on and edge on, out to a stake in the ground. */
+function drawAnchorChain(g: Graphics, chain: AnchorChain, bodyRadius: number): void {
+    const { dirX, dirY, lengthPx } = chain;
+    const at = (along: number, across: number): [number, number] => [dirX * along - dirY * across, dirY * along + dirX * across];
+    const links = Math.max(0, Math.floor((lengthPx - bodyRadius) / CHAIN_LINK_SPACING));
+    for (let i = 0; i < links; i++) {
+        const c = bodyRadius + (i + 0.5) * CHAIN_LINK_SPACING;
+        const a = c - CHAIN_LINK_HALF_LENGTH;
+        const b = c + CHAIN_LINK_HALF_LENGTH;
+        // A dark stroke under a light one, so the links read on any floor.
+        for (const [color, width] of [[CHAIN_SHADOW, 4], [CHAIN_IRON, 1.8]] as const) {
+            if (i % 2 === 0) {
+                const w = CHAIN_LINK_HALF_WIDTH;
+                g.poly([...at(a, 0), ...at(a + w, w), ...at(b - w, w), ...at(b, 0), ...at(b - w, -w), ...at(a + w, -w)]);
+            } else {
+                g.moveTo(...at(a, 0));
+                g.lineTo(...at(b, 0));
+            }
+            g.stroke({ color, width, alpha: 0.95 });
+        }
+    }
+    const [x, y] = at(lengthPx, 0);
+    g.circle(x, y, CHAIN_STAKE_RADIUS);
+    g.fill({ color: CHAIN_SHADOW, alpha: 0.95 });
+    g.circle(x, y, CHAIN_STAKE_RADIUS);
+    g.stroke({ color: CHAIN_IRON, width: 2, alpha: 0.95 });
+}
+
+/** Chains last painted into each graphic; they hang still, so they are repainted only when one breaks. */
+const paintedChainCount = new WeakMap<Graphics, number>();
+
+/**
+ * Add, update or hide the chains of a unit visual (`renderOptions.anchorChains`), drawn beneath the body. `battle`
+ * carries the battle variables (the engine). Cheap when the def has no `anchorChains` option.
+ */
+export function syncAnchorChains(visual: Container, unit: Unit, battle: unknown): void {
+    const chains = unit.isAlive() ? resolveAnchorChains(unit, battle) : null;
+    let g = visual.children.find((c) => c.label === ANCHOR_CHAINS_LABEL) as Graphics | undefined;
+    if (!chains || chains.length === 0) {
+        if (g) g.visible = false;
+        return;
+    }
+    if (!g) {
+        g = new Graphics();
+        g.label = ANCHOR_CHAINS_LABEL;
+        g.eventMode = 'none';
+        visual.addChildAt(g, 0);
+    }
+    g.visible = true;
+    if (paintedChainCount.get(g) === chains.length) return;
+    paintedChainCount.set(g, chains.length);
+    g.clear();
+    for (const chain of chains) drawAnchorChain(g, chain, unit.radius);
 }

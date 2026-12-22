@@ -16,6 +16,7 @@ export const LAYER_ORDER: readonly TerrainType[] = [
     TerrainType.Water,
     TerrainType.DeepWater,
     TerrainType.Gravel,
+    TerrainType.SealedFloor,
     TerrainType.Rock,
     TerrainType.Brick,
     TerrainType.Briar,

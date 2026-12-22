@@ -38,6 +38,12 @@ Ground/air overlays: `game/GameRenderer/renderers/TerrainEffectRenderer.ts` and 
 
 **Draining water:** `TerrainManager.drainWater(col, row, fraction, sourceUnitId?)` is the counterpart of `damageRock`. A water tile's remaining water is a lazily created floor `destructible` of kind `WATER_DESTRUCTIBLE_KIND` (health `WATER_TILE_HEALTH` = 1; `fraction` is health removed). At 0 the tile drops one level through `lowerWaterLevel` (deep -> water -> shallow -> **dirt**: a drained puddle, unlike `raiseGround`'s gravel) and its water resets; at most one level per call. A level drop bumps `navEpoch` (pathfinding, terrain repaint) and emits `terrain_water_drained` (`TerrainWaterDrainedTransition`; AI path interrupts listen to it like `terrain_stone_damaged`). Partial drains return the transition but emit nothing. Stone on a part-drained tile rewrites the floor, so the new level starts full.
 
+## Sealed Floor and repainting blocked ground
+
+`SealedFloor` is runtime only (not in `AUTHORED_TERRAIN_TYPES`; paint it with mission terrain overrides or `replaceFloorTile`). It is neither `passable` nor `forcedMovementPassable`, so walking, knockback, blinks and spawning all stop at it, while projectiles, sight and light cross it. It has no hazard, health or growth, and it is not a Rock variant. `TerrainProperties.unalterable` keeps abilities off it: `createOrMarkRock` and `reshapeTerrain` leave it alone.
+
+`TerrainManager.replaceFloorTile(col, row, type)` is the scripted repaint: like `convertFloorTile`, but it also works on impassable ground (opening sealed floor or a wall). It refuses off-grid cells and `Impassable` void. Both write the floor layer and call `notifyNavChanged`, so the change is saved in checkpoints and paths update.
+
 ## Terrain variants
 
 A variant is its own `TerrainType` (append only, never renumber: checkpoints store the numbers) that behaves as a base type. Two optional `TerrainProperties` fields drive it:

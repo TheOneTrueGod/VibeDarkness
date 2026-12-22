@@ -40,6 +40,7 @@ import { GARDEN_HEART_MISSION_ID } from './missions/020_garden_heart';
 import { CHAPEL_WING_MISSION_ID } from './missions/021_chapel_wing';
 import { EAST_WALL_WALK_MISSION_ID } from './missions/022_east_wall_walk';
 import { WIZARDS_TOWER_MISSION_ID } from './missions/023_wizards_tower';
+import { WIZARDS_TOWER_WEST_MISSION_ID } from './missions/029_wizards_tower_west';
 import { COURT_MAGICIAN_TOWER_MISSION_ID } from './missions/024_court_magician_tower';
 import { BARRACKS_WING_MISSION_ID } from './missions/025_barracks_wing';
 import { WEST_WALL_WALK_MISSION_ID } from './missions/026_west_wall_walk';
@@ -264,12 +265,13 @@ export const WorldOfDarknessStoryline: StorylineDef = {
         // kennels edge, so Continue after the courtyard goes to Kennels and Range.
         { fromMissionId: THE_CASTLE_COURTYARD_MISSION_ID, result: 'victory', toMissionId: OVERGROWN_GARDEN_MISSION_ID },
         { fromMissionId: OVERGROWN_GARDEN_MISSION_ID, result: 'victory', toMissionId: GARDEN_HEART_MISSION_ID },
-        // Wizard tower branch east from the crossroads: chapel -> east wall walk -> tower -> magician.
+        // Wizard tower branch east from the crossroads: chapel -> east wall walk -> tower east -> tower west -> magician.
         // Listed after the great hall edge, so Continue after the crossroads goes to the great hall.
         { fromMissionId: CASTLE_CROSSROADS_MISSION_ID, result: 'victory', toMissionId: CHAPEL_WING_MISSION_ID },
         { fromMissionId: CHAPEL_WING_MISSION_ID, result: 'victory', toMissionId: EAST_WALL_WALK_MISSION_ID },
         { fromMissionId: EAST_WALL_WALK_MISSION_ID, result: 'victory', toMissionId: WIZARDS_TOWER_MISSION_ID },
-        { fromMissionId: WIZARDS_TOWER_MISSION_ID, result: 'victory', toMissionId: COURT_MAGICIAN_TOWER_MISSION_ID },
+        { fromMissionId: WIZARDS_TOWER_MISSION_ID, result: 'victory', toMissionId: WIZARDS_TOWER_WEST_MISSION_ID },
+        { fromMissionId: WIZARDS_TOWER_WEST_MISSION_ID, result: 'victory', toMissionId: COURT_MAGICIAN_TOWER_MISSION_ID },
         // Walls campsite: either wall walk unlocks it (any one incoming victory is enough). Listed
         // after the tower edge, so Continue after the wall walk goes into the tower.
         { fromMissionId: EAST_WALL_WALK_MISSION_ID, result: 'victory', toMissionId: CAMPSITE_CH3_WALLS_MISSION_ID },
@@ -338,7 +340,7 @@ export const WorldOfDarknessStoryline: StorylineDef = {
                 OVERGROWN_GARDEN_MISSION_ID, GARDEN_HEART_MISSION_ID,
                 CASTLE_CROSSROADS_MISSION_ID,
                 CHAPEL_WING_MISSION_ID, EAST_WALL_WALK_MISSION_ID, CAMPSITE_CH3_WALLS_MISSION_ID,
-                WIZARDS_TOWER_MISSION_ID, COURT_MAGICIAN_TOWER_MISSION_ID,
+                WIZARDS_TOWER_MISSION_ID, WIZARDS_TOWER_WEST_MISSION_ID, COURT_MAGICIAN_TOWER_MISSION_ID,
                 BARRACKS_WING_MISSION_ID, WEST_WALL_WALK_MISSION_ID, ROYAL_CHAMBERS_MISSION_ID, ROYAL_BEDCHAMBER_MISSION_ID,
                 GREAT_HALL_MISSION_ID, THE_KINGS_COURT_MISSION_ID,
             ],

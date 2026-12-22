@@ -40,6 +40,8 @@ export interface PerceivedUnit extends SensingUnit {
     readonly teamId: TeamId;
     /** Unit tags; any of {@link ALWAYS_PERCEIVED_TAGS} makes the unit always `'seen'`. */
     readonly tags?: readonly string[];
+    /** A landmark unit: always `'seen'`. */
+    readonly visibleInDarkness?: boolean;
     isAlive(): boolean;
 }
 
@@ -49,9 +51,9 @@ export interface PerceivedUnit extends SensingUnit {
  */
 export const ALWAYS_PERCEIVED_TAGS: readonly string[] = [UnitTag.Boss, UnitTag.Clone];
 
-/** True when the unit carries an {@link ALWAYS_PERCEIVED_TAGS} tag. */
-export function isAlwaysPerceived(unit: Pick<PerceivedUnit, 'tags'>): boolean {
-    return unit.tags?.some((t) => ALWAYS_PERCEIVED_TAGS.includes(t)) ?? false;
+/** True when the unit is `visibleInDarkness` or carries an {@link ALWAYS_PERCEIVED_TAGS} tag. */
+export function isAlwaysPerceived(unit: Pick<PerceivedUnit, 'tags' | 'visibleInDarkness'>): boolean {
+    return unit.visibleInDarkness === true || (unit.tags?.some((t) => ALWAYS_PERCEIVED_TAGS.includes(t)) ?? false);
 }
 
 /** The engine fields perception reads. `GameEngine` satisfies this. */

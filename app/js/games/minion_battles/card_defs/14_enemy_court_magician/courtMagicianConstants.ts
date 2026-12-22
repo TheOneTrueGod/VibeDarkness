@@ -28,9 +28,19 @@ export const MIRROR_SWAP_ABILITY_ID = `${GROUP}06`;
 /** Enemy super (90+ range). */
 export const CRYSTAL_LASER_ABILITY_ID = `${GROUP}90`;
 export const CONJURE_CRYSTAL_ABILITY_ID = `${GROUP}07`;
+/** One crystal's own Shard Nova ring. Cast only by whatever commands the crystal, never by the magician. */
+export const CRYSTAL_BURST_ABILITY_ID = `${GROUP}08`;
+/** One crystal's own Rearrange glide. Cast only by whatever commands the crystal, never by the magician. */
+export const CRYSTAL_GLIDE_ABILITY_ID = `${GROUP}09`;
+/** The familiar raven's melee attack. */
+export const PECK_ABILITY_ID = `${GROUP}10`;
 
 export const COURT_MAGICIAN_ID = 'court_magician';
+/** The magician sealed in his circle: untouchable, and a living master for his crystals. */
+export const COURT_MAGICIAN_SEALED_ID = 'court_magician_sealed';
 export const COURT_CRYSTAL_ID = 'court_crystal';
+export const FAMILIAR_RAVEN_ID = 'familiar_raven';
+export const FAMILIAR_RAVEN_REFLECTION_ID = 'familiar_raven_reflection';
 
 const THEME = resolveAbilityTheme(COURT_MAGIC_THEME);
 /** Crystal mass: bodies, telegraph fills. */
@@ -55,12 +65,27 @@ export function crystalLandingStrikeRadius(crystalRadius: number): number {
     return CRYSTAL_LANDING_STRIKE_EXTRA_RADIUS + crystalRadius;
 }
 
+/** What a landing crystal does to the ground around it. Unset fields are Rearrange's. */
+export interface CrystalLandingStrikeOptions {
+    /** Reach in px from the crystal's centre (default `crystalLandingStrikeRadius` of the crystal). */
+    radius?: number;
+    /** Default `CRYSTAL_LANDING_DAMAGE`. */
+    damage?: number;
+    /** Ability the damage is credited to (default Rearrange). */
+    abilityId?: string;
+}
+
 /**
- * A crystal settles into place (Rearrange): a small shockwave marks the area and every enemy of `caster`
- * inside it takes `CRYSTAL_LANDING_DAMAGE`.
+ * A crystal settles into place (Rearrange, Crystal Glide): a small shockwave marks the area and every enemy of
+ * `caster` inside it takes the landing damage.
  */
-export function crystalLandingStrike(engine: EngineContext, caster: Unit, crystal: Unit): void {
-    const radius = crystalLandingStrikeRadius(crystal.radius);
+export function crystalLandingStrike(
+    engine: EngineContext,
+    caster: Unit,
+    crystal: Unit,
+    options: CrystalLandingStrikeOptions = {},
+): void {
+    const radius = options.radius ?? crystalLandingStrikeRadius(crystal.radius);
     engine.addEffect(crystalLandingPulse(crystal, { effectData: landingPulseData(radius) }));
     for (const target of CircleHitbox.getUnitsInHitbox(engine, caster, crystal.x, crystal.y, radius)) {
         tryDamageOrBlock(target, {
@@ -70,8 +95,8 @@ export function crystalLandingStrike(engine: EngineContext, caster: Unit, crysta
             attackerX: crystal.x,
             attackerY: crystal.y,
             attackerId: caster.id,
-            abilityId: REARRANGE_ABILITY_ID,
-            damage: CRYSTAL_LANDING_DAMAGE,
+            abilityId: options.abilityId ?? REARRANGE_ABILITY_ID,
+            damage: options.damage ?? CRYSTAL_LANDING_DAMAGE,
             attackType: 'melee',
         });
     }

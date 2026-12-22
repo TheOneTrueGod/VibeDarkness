@@ -103,6 +103,25 @@ export const SPECIAL_TILE_HINTS: Partial<Record<string, SpecialTileHintDef>> = {
         name: (state) => (state === 'dormant' ? 'Corrupted Crystal' : 'Purified Crystal'),
         text: (_tile, _ctx, state) => (state === 'dormant' ? 'Stay near it to purify it.' : 'The corruption is gone.'),
     },
+    Seal: {
+        name: (state) => (state === 'dormant' ? 'Seal' : 'Broken Seal'),
+        text: (tile, _ctx, state) => {
+            if (state !== 'dormant') return 'The seal is broken.';
+            return tile.activationLocked ? 'Standing near it does nothing yet.' : 'Stay near it to break it.';
+        },
+    },
+    CrucibleBrace: {
+        name: (state) => (state === 'dormant' ? 'Iron Brace' : 'Cracked Brace'),
+        text: (_tile, _ctx, state) =>
+            state === 'dormant'
+                ? "Too solid to break by hand. A crystal's charge can crack it."
+                : 'It has cracked.',
+    },
+    RuneStone: {
+        name: (state) => (state === 'dormant' ? 'Sleeping Rune' : 'Awake Rune'),
+        text: (_tile, _ctx, state) =>
+            `${state === 'dormant' ? 'Stay near it to wake it.' : 'It is awake.'} Its mark is hard to make out in bright light.`,
+    },
     Campfire: {
         name: 'Campfire',
         text: (tile, ctx) =>

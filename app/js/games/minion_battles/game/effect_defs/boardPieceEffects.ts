@@ -12,11 +12,11 @@
  *   cracks and a bright flash for a strike.
  * - `BoardSpark`: a short hot streak thrown back from a grinding slide.
  * - `BoardDust`: a puff of dust where a heavy step lands.
- * - `BoardNotation`: the move's notation ("Nf6", "Bxc4") rising above the piece in a serif face; a capture is
- *   bigger and red.
+ *
+ * Move notation is a `Shout` (`shoutEffects.ts`).
  */
 
-import { Container, Graphics, Text, TextStyle } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import type { Effect } from '../effects/Effect';
 import type { IEffectDef, IEffectRenderContext } from './types';
 
@@ -26,7 +26,6 @@ export const BOARD_LEAP_ARC_EFFECT_TYPE = 'BoardLeapArc';
 export const BOARD_IMPACT_EFFECT_TYPE = 'BoardImpact';
 export const BOARD_SPARK_EFFECT_TYPE = 'BoardSpark';
 export const BOARD_DUST_EFFECT_TYPE = 'BoardDust';
-export const BOARD_NOTATION_EFFECT_TYPE = 'BoardNotation';
 
 /** Small deterministic hash -> [0, 1). */
 function hash01(n: number): number {
@@ -436,52 +435,5 @@ export const boardDustEffectDef: IEffectDef = {
             g.circle(Math.cos(a) * dist, Math.sin(a) * dist * 0.6 - 3 * ease, r);
             g.fill({ color: d.color, alpha: 0.4 * (1 - p) });
         }
-    },
-};
-
-// ---------------------------------------------------------------------------
-// BoardNotation
-// ---------------------------------------------------------------------------
-
-export interface BoardNotationData {
-    text: string;
-    capture: boolean;
-    color: number;
-    glow: number;
-}
-
-const NOTATION_RISE_PX = 30;
-
-export const boardNotationEffectDef: IEffectDef = {
-    createVisual(effect: Effect): Container {
-        const d = effect.effectData as unknown as BoardNotationData;
-        const container = new Container();
-        const fontSize = d.capture ? 24 : 16;
-        const text = new Text({
-            text: d.text ?? '',
-            style: new TextStyle({
-                fontFamily: 'Georgia, "Palatino Linotype", "Book Antiqua", "Times New Roman", serif',
-                fontSize,
-                fontStyle: 'italic',
-                fontWeight: '700',
-                fill: d.color,
-                stroke: { color: 0x050508, width: d.capture ? 4 : 3 },
-                dropShadow: { alpha: 0.7, angle: Math.PI / 2, blur: 6, color: d.glow, distance: 0 },
-            }),
-        });
-        text.anchor.set(0.5, 1);
-        text.label = 'notation';
-        container.addChild(text);
-        return container;
-    },
-    updateVisual(visual: Container, effect: Effect): void {
-        const text = visual.children[0];
-        if (!text) return;
-        const p = effect.progress;
-        const rise = 1 - (1 - p) ** 3;
-        text.y = -NOTATION_RISE_PX * rise;
-        const pop = Math.max(0, 1 - p / 0.12);
-        text.scale.set(1 + pop * 0.5);
-        text.alpha = p < 0.65 ? 1 : Math.max(0, 1 - (p - 0.65) / 0.35);
     },
 };

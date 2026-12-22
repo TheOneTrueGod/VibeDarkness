@@ -7,12 +7,13 @@
  * (`abilityDamagePerRound.ts`). Non-spawn triggered effects are listed as text.
  */
 import { estimateUnitDamagePerRound } from '../../abilities/abilityDamagePerRound';
-import { getEnemyHealthMultiplier } from '../../constants/enemyConstants';
+import { enemyHealthMultiplierFor } from '../../game/units/enemyHealthScaling';
 import { ROUND_DURATION } from '../../game/gameConstants';
 import type { TeamId } from '../../game/teams';
-import type { TriggerDef, TriggerRegion } from '../../game/triggers/triggerTypes';
+import type { TriggerDef, TriggerRegion, TriggerUnitFilter } from '../../game/triggers/triggerTypes';
 import { getBaseSpawnDefs, getUnitDefEntry, resolveEnemySpawnStats, type UnitDefId } from '../../game/units/unit_defs/unitDef';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
+import { TERRAIN_PROPERTIES } from '../../terrain/TerrainType';
 import type { EnemySpawnDef, LevelEvent, MissionBattleConfig, SpawnWaveEntry } from '../types';
 
 /** One authoring spawn the overview can drop onto the preview map (raw counts, not the per-round rate). */
@@ -89,7 +90,7 @@ function unitName(characterId: string, fallback?: string): string {
     return fallback ?? getUnitDefEntry(characterId as UnitDefId)?.displayName ?? characterId;
 }
 
-function fromWaveEntry(entry: SpawnWaveEntry, countScale: number, hpMult: number): SpawnSummaryUnit | null {
+function fromWaveEntry(entry: SpawnWaveEntry, countScale: number, playerCount: number): SpawnSummaryUnit | null {
     const base = BASE_SPAWN_DEFS[entry.characterId];
     if (!base) return null;
     const stats = resolveEnemySpawnStats({ ...base, ...entry });
@@ -98,20 +99,20 @@ function fromWaveEntry(entry: SpawnWaveEntry, countScale: number, hpMult: number
         name: unitName(entry.characterId, entry.name ?? base.name),
         teamId: base.teamId,
         count: Math.max(0, entry.spawnCount ?? 1) * countScale,
-        hpEach: Math.round(stats.hp * (base.teamId === 'enemy' ? hpMult : 1)),
+        hpEach: Math.round(stats.hp * (base.teamId === 'enemy' ? enemyHealthMultiplierFor(entry.characterId, playerCount) : 1)),
         stackSize: stats.stackSize,
         damagePerRoundEach: estimateUnitDamagePerRound(base.abilities, stats.stackSize),
     };
 }
 
-function fromEnemySpawnDef(def: EnemySpawnDef, hpMult: number): SpawnSummaryUnit {
+function fromEnemySpawnDef(def: EnemySpawnDef, playerCount: number): SpawnSummaryUnit {
     const stats = resolveEnemySpawnStats(def);
     return {
         characterId: def.characterId,
         name: unitName(def.characterId, def.name),
         teamId: def.teamId,
         count: 1,
-        hpEach: Math.round(stats.hp * (def.teamId === 'enemy' ? hpMult : 1)),
+        hpEach: Math.round(stats.hp * (def.teamId === 'enemy' ? enemyHealthMultiplierFor(def.characterId, playerCount) : 1)),
         stackSize: stats.stackSize,
         damagePerRoundEach: estimateUnitDamagePerRound(def.abilities, stats.stackSize),
     };
@@ -209,7 +210,6 @@ export function summarizeMissionSpawns(
     mission: MissionSpawnSource,
     opts: { startingUnits: readonly StartingUnitInput[]; playerCount: number },
 ): MissionSpawnSummary {
-    const hpMult = getEnemyHealthMultiplier(opts.playerCount);
     const objectiveLabels = new Map((mission.battleObjectives ?? []).map((o) => [o.id, o.label]));
 
     const starting = makeGroup(
@@ -221,7 +221,7 @@ export function summarizeMissionSpawns(
             name: u.name,
             teamId: u.teamId,
             count: 1,
-            hpEach: Math.round(u.baseHp * (u.teamId === 'enemy' ? hpMult : 1)),
+            hpEach: Math.round(u.baseHp * (u.teamId === 'enemy' ? enemyHealthMultiplierFor(u.characterId, opts.playerCount) : 1)),
             stackSize: u.stackSize,
             damagePerRoundEach: estimateUnitDamagePerRound(u.abilities, u.stackSize),
         })),
@@ -236,8 +236,8 @@ export function summarizeMissionSpawns(
     const otherEffects: string[] = [];
 
     const waveUnits = (spawns: SpawnWaveEntry[], extra: EnemySpawnDef[] | undefined, countScale = 1) => [
-        ...spawns.map((e) => fromWaveEntry(e, countScale, hpMult)).filter((u): u is SpawnSummaryUnit => u != null),
-        ...(extra ?? []).map((d) => fromEnemySpawnDef(d, hpMult)),
+        ...spawns.map((e) => fromWaveEntry(e, countScale, opts.playerCount)).filter((u): u is SpawnSummaryUnit => u != null),
+        ...(extra ?? []).map((d) => fromEnemySpawnDef(d, opts.playerCount)),
     ];
 
     (mission.levelEvents ?? []).forEach((evt, i) => {
@@ -360,6 +360,14 @@ export function describeTriggerEvents(trigger: TriggerDef): string {
         .join(' or ');
 }
 
+/** A unit filter in words, from its set fields ("any unit" when empty). */
+function describeUnitFilter(filter: TriggerUnitFilter): string {
+    const owner = filter.owner === 'anyPlayer' ? 'heroes' : filter.owner === 'ai' ? 'AI units' : undefined;
+    const name = filter.characterId !== undefined ? unitName(filter.characterId) : undefined;
+    const parts = [owner, filter.teamId && `team ${filter.teamId}`, name, filter.tag && `tag ${filter.tag}`].filter(Boolean);
+    return parts.join(', ') || 'any unit';
+}
+
 /** Short flags for a trigger: disabled at start, once / repeats, and how many conditions it checks. */
 export function describeTriggerFlags(trigger: TriggerDef): (string | undefined)[] {
     return [
@@ -400,6 +408,24 @@ function summarizeTrigger(
                     `Trigger "${trigger.id}": puts out ${action.defId} tiles${action.region ? ' in a region' : ''}`
                     + (action.lock ? ' and locks them' : ''),
                 );
+                break;
+            case 'paintTerrain':
+                otherEffects.push(`Trigger "${trigger.id}": turns ${action.cells.length} tiles into ${TERRAIN_PROPERTIES[action.terrain].name}`);
+                break;
+            case 'addBattleVariable':
+                otherEffects.push(`Trigger "${trigger.id}": adds ${action.amount} to ${action.variable}`);
+                break;
+            case 'timeStop':
+                otherEffects.push(`Trigger "${trigger.id}": stops time for ${action.seconds}s`);
+                break;
+            case 'pulse':
+                otherEffects.push(`Trigger "${trigger.id}": a pulse of light at a set point`);
+                break;
+            case 'swapUnits':
+                otherEffects.push(`Trigger "${trigger.id}": swaps ${describeUnitFilter(action.units)} with ${describeUnitFilter(action.withUnits)}, one pair every ${action.intervalSeconds}s`);
+                break;
+            case 'playEcho':
+                otherEffects.push(`Trigger "${trigger.id}": plays the next of ${action.echoes.length} echoes`);
                 break;
         }
     }

@@ -3,7 +3,7 @@
  * seed lands; the body's own fuse and effects then run from the `fusedBody` component.
  */
 
-import { getEnemyHealthMultiplier } from '../../../constants/enemyConstants';
+import { enemyHealthMultiplierFor } from '../enemyHealthScaling';
 import type { TeamId } from '../../teams';
 import type { Unit } from '../Unit';
 import { getDefaultHp } from '../unit_defs/unitDef';
@@ -11,9 +11,9 @@ import type { SpawnDefinition } from '../spawning/spawnDefinition';
 import { spawnUnit, type SpawnUnitContext } from '../spawning/spawnUnit';
 import { UnitTag } from '../unitTag';
 
-/** Base health scaled like every other enemy: `getEnemyHealthMultiplier(playerCount)`, never below 1. */
-export function scaledFusedBodyHp(baseHp: number, playerCount: number): number {
-    return Math.max(1, Math.round(baseHp * getEnemyHealthMultiplier(playerCount)));
+/** Base health scaled like every other enemy (`enemyHealthMultiplierFor`), never below 1. */
+export function scaledFusedBodyHp(baseHp: number, playerCount: number, characterId = ''): number {
+    return Math.max(1, Math.round(baseHp * enemyHealthMultiplierFor(characterId, playerCount)));
 }
 
 export interface SpawnFusedBodyParams {
@@ -34,7 +34,7 @@ export function buildFusedBodySpawn(params: SpawnFusedBodyParams, playerCount: n
     return {
         characterId: params.characterId,
         unitId: params.unitId,
-        hp: teamId === 'enemy' ? scaledFusedBodyHp(baseHp, playerCount) : baseHp,
+        hp: teamId === 'enemy' ? scaledFusedBodyHp(baseHp, playerCount, params.characterId) : baseHp,
         speed: 0,
         abilities: [],
         teamId,

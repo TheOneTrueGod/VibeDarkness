@@ -153,8 +153,10 @@ export class SpecialTileManager implements DeployableProvider {
         let heroes: { col: number; row: number }[] | null = null;
         for (const tile of this.specialTiles) {
             if (!tile.dormant || tile.hp <= 0 || tile.activationLocked) continue;
-            const spec = getSpecialTileDef(tile.defId)?.proximityActivation;
-            if (!spec || spec.durationSeconds <= 0) continue;
+            const defSpec = getSpecialTileDef(tile.defId)?.proximityActivation;
+            if (!defSpec) continue;
+            const spec = { ...defSpec, ...tile.activation };
+            if (spec.durationSeconds <= 0) continue;
             heroes ??= units
                 .filter((u) => u.isAlive() && u.isPlayerControlled())
                 .map((u) => grid.worldToGrid(u.x, u.y));

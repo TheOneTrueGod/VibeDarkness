@@ -16,6 +16,7 @@ const S = TerrainType.ShallowWater;
 const P = TerrainType.DeepWater;
 const T = TerrainType.ThickGrass;
 const F = TerrainType.Flowers;
+const X = TerrainType.SealedFloor;
 
 /** Hand-made patches: one big gravel floor with neighbours, and a castle-room strip. */
 const LAYOUTS: Record<string, readonly (readonly TerrainType[])[]> = {
@@ -39,6 +40,18 @@ const LAYOUTS: Record<string, readonly (readonly TerrainType[])[]> = {
         [B, G, G, G, G, G, G, R, R, R, G, B],
         [B, G, G, G, G, G, G, G, R, G, G, B],
         [B, G, G, G, G, G, G, G, G, G, G, B],
+        [B, B, B, B, B, B, B, B, B, B, B, B],
+    ],
+    /** Sealed floor against dirt, gravel and brick, with rock pillars standing in it. */
+    sealed: [
+        [B, B, B, B, B, B, B, B, B, B, B, B],
+        [B, D, D, D, D, X, X, X, X, X, X, B],
+        [B, D, D, D, X, X, X, R, X, X, X, B],
+        [B, D, D, X, X, X, X, X, X, X, X, B],
+        [B, G, G, G, G, X, X, X, X, X, X, B],
+        [B, D, D, X, X, X, X, X, X, X, X, B],
+        [B, D, D, D, X, X, X, R, X, X, X, B],
+        [B, D, D, D, D, X, X, X, X, X, X, B],
         [B, B, B, B, B, B, B, B, B, B, B, B],
     ],
     /** Corner cuts (`cornerOwner.ts`): rock in a gravel cross, a rubble chequerboard, diagonal rocks. */
@@ -99,6 +112,7 @@ const COPY_LETTERS: Partial<Record<TerrainType, string>> = {
     [TerrainType.Brick]: 'b',
     [TerrainType.Briar]: 'x',
     [TerrainType.Impassable]: '#',
+    [TerrainType.SealedFloor]: 'z',
 };
 
 /**
@@ -318,6 +332,7 @@ export const TERRAIN_STORY: StorybookEntry = {
             options: [
                 { value: 'floor', label: 'Open floor' },
                 { value: 'castle', label: 'Castle room' },
+                { value: 'sealed', label: 'Sealed floor' },
                 { value: 'corners', label: 'Corner cuts' },
                 { value: 'water', label: 'Soft corners & lone tiles' },
                 { value: 'meadow', label: 'Flower meadow (growth chain)' },

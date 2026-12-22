@@ -7,6 +7,7 @@
 import type { OverlapMethod } from '../LightGrid';
 import type { LightType } from '../lighting/lightTypes';
 import { resolveLightType } from '../lighting/lightTypes';
+import type { ProximityActivationSpec } from '../../storylines/specialTileDefs';
 
 /** Runtime special tile (position, hp, etc.). */
 export interface SpecialTile {
@@ -68,6 +69,12 @@ export interface SpecialTile {
      * it. Set per placement, or by the `extinguishSpecialTiles` trigger action with `lock`.
      */
     activationLocked?: boolean;
+    /** Names a set of tiles, so conditions and trigger actions can match just that set. */
+    groupId?: string;
+    /** Which glyph this tile carries (rune stones: 1-8). */
+    symbol?: number;
+    /** Overrides fields of the def's `proximityActivation` for this tile. */
+    activation?: Partial<ProximityActivationSpec>;
 }
 
 /**
@@ -94,6 +101,9 @@ export function specialTileToJSON(t: SpecialTile): Record<string, unknown> {
     if (t.dormant !== undefined) out.dormant = t.dormant;
     if (t.activationProgress !== undefined) out.activationProgress = t.activationProgress;
     if (t.activationLocked !== undefined) out.activationLocked = t.activationLocked;
+    if (t.groupId !== undefined) out.groupId = t.groupId;
+    if (t.symbol !== undefined) out.symbol = t.symbol;
+    if (t.activation !== undefined) out.activation = t.activation;
     return out;
 }
 
@@ -148,6 +158,9 @@ export function specialTileFromJSON(
         dormant: data.dormant as boolean | undefined,
         activationProgress: data.activationProgress as number | undefined,
         activationLocked: data.activationLocked as boolean | undefined,
+        groupId: data.groupId as string | undefined,
+        symbol: data.symbol as number | undefined,
+        activation: data.activation as Partial<ProximityActivationSpec> | undefined,
     };
 }
 

@@ -98,7 +98,7 @@ describe('Board Move (1801)', () => {
 
         tick(eng, 15);
         // Lifted: its notation rose over it, in the capture style.
-        expect(eng.effects.some((e) => e.effectType === 'BoardNotation' && (e.effectData as { capture: boolean }).capture)).toBe(true);
+        expect(eng.effects.some((e) => e.effectType === 'Shout' && (e.effectData as { emphasis: boolean }).emphasis)).toBe(true);
         const stops = stopsOf(eng);
         expect(stops).toHaveLength(1);
         expect(stops[0]!.exemptActorIds).toEqual([piece.id]);

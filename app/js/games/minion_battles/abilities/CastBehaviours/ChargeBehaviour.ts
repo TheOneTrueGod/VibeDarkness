@@ -3,7 +3,8 @@
  *
  * Attach it to the lunge interval (`timingStart: 'start'`, `timingEnd: 'end'`). Each tick it moves the
  * caster along the lunge (reusing {@link LungeMovement}) and damages every enemy the swept capsule
- * touched, once per unit (de-duplicated through the note's `hitTargetIds`).
+ * touched, once per unit (de-duplicated through the note's `hitTargetIds`). Special tiles that list the
+ * ability in `wokenByAbilities` are woken along the same capsule.
  *
  * The lunge note (aim, fixed direction, origin, hit list) is owned by the ability: it builds the note in
  * `beginActiveCast` and tells the behaviour how to find it via `getNote`. The behaviour captures the
@@ -31,6 +32,7 @@ import type { GrabDef } from '../../crowdControl/grab/grabTypes';
 import { isGrabImmune, tryApplyGrab } from '../../crowdControl/grab/tryApplyGrab';
 import type { EngineContext } from '../../game/EngineContext';
 import type { HitRule } from '../../game/hitRule';
+import { wakeTilesHitBy } from '../../game/specialTiles/specialTileImpacts';
 
 /** The slice of a charge note the behaviour reads and writes. Abilities may keep extra fields. */
 export interface ChargeNoteLike extends LungeTarget {
@@ -225,6 +227,7 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
                 ctx.engine,
             );
             this.damageEnemiesInPath(ctx, note, segment);
+            this.wakeTilesInPath(ctx, note, segment);
         }
 
         if (ctx.isLastTick) {
@@ -246,6 +249,19 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
         const active = ctx.caster.activeAbilities.find((a) => a.abilityId === ctx.abilityId);
         if (active) active.castPayload = undefined;
         ctx.caster.clearAbilityNote();
+    }
+
+    /** Tiles the lunge crossed this tick (`wokenByAbilities`). They never stop the charge. */
+    private wakeTilesInPath(ctx: CastBehaviourTickContext, note: TNote, segment: LungeSegment): void {
+        // A stop-on-first-hit lunge pulls the caster back to the contact point: the sweep ends there too.
+        const stoppedAtHit = this._stopOnFirstHit && note.lungeStopped;
+        wakeTilesHitBy(
+            ctx.engine,
+            ctx.abilityId,
+            { x: segment.fromX, y: segment.fromY },
+            stoppedAtHit ? ctx.caster : { x: segment.toX, y: segment.toY },
+            ctx.caster.radius * this.config.capsuleRadiusMultiplier,
+        );
     }
 
     private damageEnemiesInPath(ctx: CastBehaviourTickContext, note: TNote, segment: LungeSegment): void {

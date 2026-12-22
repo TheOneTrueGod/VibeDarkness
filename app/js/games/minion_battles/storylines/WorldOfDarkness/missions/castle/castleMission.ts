@@ -9,7 +9,7 @@
  *   and the world size;
  * - the party's spawn: a 4x2 block of open, reachable cells at the entry (or `partySpawnOffsets`);
  * - a reach-the-exit objective, extra reach objectives, the boss's objective, and one victory check
- *   that needs all of them;
+ *   that needs all of them (plus `victoryAlsoRequires`);
  * - spawn cadence from a `castleSpawnPresets` preset (waves stop when the exit is reached) and its
  *   opening enemies at the rooms' `enemySpawn` POIs;
  * - dormant wall crystals spread along the walls (`CASTLE_WALL_CRYSTAL_SPOTS`, placed from the
@@ -36,6 +36,7 @@ import type {
     MissionType,
     PlayerSpawnPoint,
     SpecialTilePlacement,
+    VictoryCondition,
 } from '../../../types';
 import type { PostMissionStoryDef, PreMissionStoryDef } from '../../../storyTypes';
 import type { TriggerDef } from '../../../../game/triggers/triggerTypes';
@@ -47,6 +48,7 @@ import type { GroundStemDeath } from '../../../../game/units/components/nodeTree
 import type { MapSegmentPOI } from '../../../../terrain/segmentSchema';
 import { CELL_SIZE, type TerrainGrid } from '../../../../terrain/TerrainGrid';
 import { DarknessLevel } from '../../../../game/darknessLevels';
+import { setBattleVariable } from '../../../../game/battleVariables';
 import { openCellsNear, PARTY_BLOCK_OFFSETS } from '../../../missionSpawnHelpers';
 import { WALL_CRYSTAL_LIGHT_RADIUS, WALL_CRYSTAL_TILE_DEFAULTS } from '../../../specialTileDefs';
 import { wallLightSpots, type WallLightSpotOptions } from '../../../../terrain/mapTools/wallLightSpots';
@@ -99,8 +101,12 @@ export interface CastleGroundedNodeTreeSpec {
 
 /** An enemy waiting at a castle cell when the battle starts (e.g. Thornbinders guarding a cluster of plants). */
 export interface CastlePlacedEnemySpec {
-    /** Where it stands (segment-local POI ref with `room`). Moved to the nearest open cell if blocked. */
-    at: CastlePoiRef;
+    /** Where it stands (segment-local POI ref with `room`). Needed unless `position` is set. */
+    at?: CastlePoiRef;
+    /** Exact world point it stands on (e.g. a corner where rooms meet); wins over `at`. */
+    position?: { x: number; y: number };
+    /** Leave it where it is put, even on blocked ground. Default: moved to the nearest open cell. */
+    keepOnBlockedGround?: boolean;
     template: EnemySpawnDef;
     /** Creatures in the token (a unit stack) when > 1. */
     stackSize?: number;
@@ -127,6 +133,10 @@ export interface CastleMissionConfig {
     exitAfterObjective?: string;
     /** More objectives, all needed to win (reach specs are resolved against the rooms). */
     objectives?: readonly CastleObjectiveSpec[];
+    /** Conditions victory needs on top of the objectives, e.g. a closing beat that plays after the last one completes. */
+    victoryAlsoRequires?: readonly VictoryCondition[];
+    /** Battle variables set at battle start, before directors are created (see `game/battleVariables.ts`). */
+    initialBattleVariables?: Readonly<Record<string, number>>;
     spawnPreset: CastleSpawnPresetId;
     boss?: CastleBossSpec;
     /** Garden nodes rooted in the ground, grown at battle start (`growGroundedGardenTree`). */
@@ -164,6 +174,8 @@ export interface CastleMissionConfig {
      * `CASTLE_WALL_CRYSTAL_SPOTS`; pass options to override parts of it, or `false` for none.
      */
     wallCrystals?: Partial<WallLightSpotOptions> | false;
+    /** Wall cells (mission-global) left without a wall crystal. */
+    wallCrystalExcludedCells?: readonly GridCell[];
     /**
      * Wall crystals within this many tiles (Chebyshev) of the party's entry start awake and lit, so the party
      * arrives in light. Default: none (every wall crystal starts dormant).
@@ -337,8 +349,10 @@ export class CastleMission extends BaseMissionDef {
     private readonly groundedTrees: readonly { cell: GridCell; spec: CastleGroundedNodeTreeSpec }[];
     /** Special tiles from the config; wall crystals are added to these at battle start. */
     private readonly configSpecialTiles: readonly SpecialTilePlacement[];
-    /** Placed enemies with their mission-global positions. */
-    private readonly placedEnemies: readonly EnemySpawnDef[];
+    /** Placed enemies with their world positions. */
+    private readonly placedEnemies: readonly { enemy: EnemySpawnDef; keepOnBlockedGround: boolean }[];
+    private readonly wallCrystalExcludedCells: readonly GridCell[];
+    private readonly initialBattleVariables: Readonly<Record<string, number>>;
     private readonly wallCrystalSpots: Omit<WallLightSpotOptions, 'existingLights'> | null;
     private readonly litWallCrystalsNearEntryTiles: number | null;
     private readonly partySpawnOffsets: readonly (readonly [number, number])[];
@@ -363,6 +377,8 @@ export class CastleMission extends BaseMissionDef {
             config.wallCrystals === false ? null : { ...CASTLE_WALL_CRYSTAL_SPOTS, ...config.wallCrystals };
         this.litWallCrystalsNearEntryTiles = config.litWallCrystalsNearEntryTiles ?? null;
         this.partySpawnOffsets = config.partySpawnOffsets ?? PARTY_BLOCK_OFFSETS;
+        this.wallCrystalExcludedCells = config.wallCrystalExcludedCells ?? [];
+        this.initialBattleVariables = config.initialBattleVariables ?? {};
 
         this.rooms = castleRoomLayout(config.rooms);
         this.mapLayout = this.rooms.layout;
@@ -388,11 +404,17 @@ export class CastleMission extends BaseMissionDef {
             cell: castlePoiCell(this.rooms, spec.at),
             spec,
         }));
-        this.placedEnemies = (config.placedEnemies ?? []).map(({ at, template, stackSize }) => ({
-            ...template,
-            position: cellCentre(castlePoiCell(this.rooms, at)),
-            ...(stackSize != null && stackSize > 1 ? { stackSize } : {}),
-        }));
+        this.placedEnemies = (config.placedEnemies ?? []).map(({ at, position, keepOnBlockedGround, template, stackSize }) => {
+            if (!position && !at) throw new Error(`defineCastleMission ${config.id}: a placed enemy needs \`at\` or \`position\``);
+            return {
+                enemy: {
+                    ...template,
+                    position: position ? { ...position } : cellCentre(castlePoiCell(this.rooms, at!)),
+                    ...(stackSize != null && stackSize > 1 ? { stackSize } : {}),
+                },
+                keepOnBlockedGround: keepOnBlockedGround ?? false,
+            };
+        });
         this.missionType = this.bossSetup ? 'boss' : 'battle';
 
         const objectives: BattleObjectiveDef[] = [];
@@ -419,7 +441,10 @@ export class CastleMission extends BaseMissionDef {
             {
                 type: 'victoryCheck',
                 trigger: { afterRound: 0 },
-                conditions: objectives.map((o) => ({ type: 'objectiveCompleted' as const, objectiveId: o.id })),
+                conditions: [
+                    ...objectives.map((o) => ({ type: 'objectiveCompleted' as const, objectiveId: o.id })),
+                    ...(config.victoryAlsoRequires ?? []),
+                ],
             },
         ];
     }
@@ -457,17 +482,32 @@ export class CastleMission extends BaseMissionDef {
         this.playerSpawnPoints = openCellsNear(grid, this.entryCell, CASTLE_PARTY_SPAWN_COUNT, this.partySpawnOffsets);
         // Rebuilt every battle from the composed terrain (the mission def is shared across battles).
         const wallCrystals = this.wallCrystalSpots
-            ? this.lightCrystalsNearEntry(castleWallCrystals(grid, this.wallCrystalSpots, this.configSpecialTiles))
+            ? this.lightCrystalsNearEntry(
+                  castleWallCrystals(grid, this.wallCrystalSpots, this.configSpecialTiles, this.wallCrystalExcludedCells),
+              )
             : [];
         const tiles = [...this.configSpecialTiles, ...wallCrystals];
         this.specialTiles = tiles.length ? tiles : undefined;
         const pois = params.terrainSegmentPOIs ?? this.composeMap()?.pois ?? [];
-        const spawnCells = pois.filter((p) => p.type === 'enemySpawn').map((p) => ({ col: p.col, row: p.row }));
-        this.enemies = onOpenGround(grid, [
-            ...(this.bossSetup?.enemies ?? []),
-            ...castleOpeningEnemies(this.spawnPreset, spawnCells, this.entryCell),
-            ...this.placedEnemies,
-        ]);
+        // Opening enemies only use spawn points this mission's own terrain leaves open (overrides may wall some off).
+        const spawnCells = pois
+            .filter((p) => p.type === 'enemySpawn')
+            .map((p) => ({ col: p.col, row: p.row }))
+            .filter((c) => {
+                const { x, y } = cellCentre(c);
+                return grid.isPassable(x, y);
+            });
+        this.enemies = [
+            ...onOpenGround(grid, [
+                ...(this.bossSetup?.enemies ?? []),
+                ...castleOpeningEnemies(this.spawnPreset, spawnCells, this.entryCell),
+            ]),
+            ...this.placedEnemies.flatMap(({ enemy, keepOnBlockedGround }) =>
+                keepOnBlockedGround ? [enemy] : onOpenGround(grid, [enemy]),
+            ),
+        ];
+        // Before super: directors are created there and may read these.
+        for (const [id, value] of Object.entries(this.initialBattleVariables)) setBattleVariable(engine, id, value);
         super.initializeGameState(engine, params);
         this.growGroundedTrees(engine);
         this.bossSetup?.onMissionStart?.(engine);

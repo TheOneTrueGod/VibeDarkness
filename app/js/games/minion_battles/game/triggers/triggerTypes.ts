@@ -6,6 +6,7 @@
  * below and handle it in `TriggerManager` (events / actions) or `missionConditions.ts` (conditions).
  */
 
+import type { TerrainType } from '../../terrain/TerrainType';
 import type { TeamId } from '../teams';
 import type { UnitTag } from '../units/unitTag';
 import type { EnemySpawnDef, SpawnWaveEntry, VictoryCondition } from '../../storylines/types';
@@ -119,6 +120,8 @@ export interface TriggerActionLightWave {
 export interface TriggerActionWakeSpecialTiles {
     type: 'wakeSpecialTiles';
     defId: string;
+    /** Only tiles with this `groupId`. Omit for every tile of `defId`. */
+    groupId?: string;
     /** Only tiles in this rect of grid cells. Omit for every tile of `defId`. */
     region?: Extract<TriggerRegion, { type: 'rect' }>;
     /** Spread over this many seconds, each tile flickering on. Omit or 0: all wake at once, no flicker. */
@@ -135,6 +138,8 @@ export interface TriggerActionWakeSpecialTiles {
 export interface TriggerActionExtinguishSpecialTiles {
     type: 'extinguishSpecialTiles';
     defId: string;
+    /** Only tiles with this `groupId`. Omit for every tile of `defId`. */
+    groupId?: string;
     /** Only tiles in this rect of grid cells. Omit for every tile of `defId`. */
     region?: Extract<TriggerRegion, { type: 'rect' }>;
     /** Spread over this many seconds, each awake tile stuttering off. Omit or 0: all at once. */
@@ -143,16 +148,89 @@ export interface TriggerActionExtinguishSpecialTiles {
     lock?: boolean;
 }
 
+/**
+ * Repaint floor cells for good (draining a channel, opening sealed floor or a wall) through
+ * `TerrainManager.replaceFloorTile`. Off-grid cells and `Impassable` void are left alone.
+ */
+export interface TriggerActionPaintTerrain {
+    type: 'paintTerrain';
+    cells: readonly { col: number; row: number }[];
+    terrain: TerrainType;
+}
+
+/**
+ * Trade the places of units matching `units` with units matching `withUnits`, one pair every `intervalSeconds`
+ * (the first pair after one interval; 0 trades every pair at once). Living units are paired in engine order when the
+ * action runs; extras on either side stay put, and a pair that loses a member before its turn is skipped.
+ *
+ * The interval counts sim ticks, not world time, so the trades keep going through a Time Stop: put a `timeStop`
+ * action before this one for a staged scene. Pending trades are serialized with the trigger state.
+ */
+export interface TriggerActionSwapUnits {
+    type: 'swapUnits';
+    units: TriggerUnitFilter;
+    withUnits: TriggerUnitFilter;
+    /** Only `withUnits` standing in this rect of grid cells are used. */
+    region?: Extract<TriggerRegion, { type: 'rect' }>;
+    intervalSeconds: number;
+}
+
+/** One posed figure of an echo. */
+export interface EchoFigureDef {
+    /** Character sprite key (`UnitDefEntry.characterSpriteKey`). */
+    sprite: string;
+    /** Offset (px) of the figure's centre from the echo's `at`. */
+    dx: number;
+    dy: number;
+    /** Mirror the sprite. */
+    faceLeft?: boolean;
+    /** Appears this many seconds into the scene. Default 0. */
+    enterAtSec?: number;
+    /** Sprite tint. Default a pale blue. */
+    tint?: number;
+}
+
+/** A short memory played over the battlefield: pale posed figures and one line of text. */
+export interface EchoDef {
+    id: string;
+    figures: readonly EchoFigureDef[];
+    line: string;
+    /** Length of the scene and of its Time Stop (capped at `MAX_TIME_STOP_TICK_SECONDS`). */
+    seconds: number;
+}
+
+/**
+ * Play the next echo: `echoes[counterVariable]`, then raise that battle variable by 1. Triggers that share `echoes`
+ * and `counterVariable` therefore play the scenes in list order, whichever fires first. Past the end it does nothing.
+ * The world is stopped (nobody exempt) while the scene plays.
+ */
+export interface TriggerActionPlayEcho {
+    type: 'playEcho';
+    echoes: readonly EchoDef[];
+    counterVariable: string;
+    /** World px the figures are placed around. */
+    at: { x: number; y: number };
+}
+
 export type TriggerAction =
     | TriggerActionSpawnWave
     | TriggerActionLightWave
     | TriggerActionWakeSpecialTiles
     | TriggerActionExtinguishSpecialTiles
+    | TriggerActionPaintTerrain
+    | TriggerActionSwapUnits
+    | TriggerActionPlayEcho
     | { type: 'message'; text: string; npcId?: string }
     | { type: 'revealObjectives'; objectiveIds: string[] }
     | { type: 'setTriggerEnabled'; triggerId: string; enabled: boolean }
     /** Set a battle variable (`game/battleVariables.ts`); read back with `battleVariableAtLeast`. */
     | { type: 'setBattleVariable'; variable: string; value: number }
+    /** Add `amount` (may be negative) to a battle variable; an unset one counts from 0. */
+    | { type: 'addBattleVariable'; variable: string; amount: number }
+    /** Stop time for everyone for `seconds` of tick time (capped at `MAX_TIME_STOP_TICK_SECONDS`). */
+    | { type: 'timeStop'; seconds: number }
+    /** Rings spreading from a world point (px) out to `radiusPx` over `seconds`. Render-only. */
+    | { type: 'pulse'; at: { x: number; y: number }; radiusPx: number; seconds: number; colors?: readonly number[] }
     /** Add `tag` to every living unit matching `units` (e.g. `UnitTag.Cutscene` on the heroes for a finale). */
     | { type: 'addUnitTag'; units?: TriggerUnitFilter; tag: UnitTag }
     /** End the battle in victory now, recording `missionResult` (default 'victory'). */

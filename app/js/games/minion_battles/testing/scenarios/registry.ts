@@ -187,6 +187,7 @@ import { GARDEN_HEART_SCENARIOS } from './general/gardenHeart';
 import { GARDEN_NODES_STANDALONE_SCENARIOS } from './general/gardenNodesStandalone';
 import { GARDEN_SNAPJAW_SCENARIOS } from './general/gardenSnapjaw';
 import { TILE_DARKNESS_SCENARIOS } from './general/tileDarknessScenario';
+import { RUNE_PUZZLE_SCENARIOS } from './general/runePuzzle';
 
 export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     pathStraightMoveScenario,
@@ -359,6 +360,7 @@ export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     ...GARDEN_NODES_STANDALONE_SCENARIOS,
     ...GARDEN_SNAPJAW_SCENARIOS,
     ...TILE_DARKNESS_SCENARIOS,
+    ...RUNE_PUZZLE_SCENARIOS,
 ];
 
 export function getScenarioById(id: string): ScenarioDefinition | undefined {
@@ -428,6 +430,7 @@ const GENERAL_GROUP_ORDER: { slug: string; section: string }[] = [
     { slug: 'terrain', section: 'Terrain' },
     { slug: 'garden-heart', section: 'Garden Heart' },
     { slug: 'garden-nodes', section: 'Garden Nodes' },
+    { slug: 'puzzles', section: 'Puzzles' },
     { slug: 'admin-commands', section: 'Admin Commands' },
 ];
 

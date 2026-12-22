@@ -41,7 +41,7 @@ import {
 import { getSpawnRenderState } from '../../units/spawnVisuals';
 import { getDrowningRenderState, type DrowningRenderState } from '../../terrainHazards/drowning';
 import { resolveBurrowRender, resolvePlantAim } from '../../units/unitRenderOptions';
-import { syncPlatedLook, syncTimerRing } from './unitRenderOptionsVisual';
+import { syncAnchorChains, syncPlatedLook, syncTimerRing } from './unitRenderOptionsVisual';
 import { DisplayWiggle } from '../displayWiggle';
 import { shouldShowJuggernautRing, syncJuggernautRing } from './juggernautRing';
 import { syncCastStateRing } from './castStateRingVisual';
@@ -373,7 +373,7 @@ export class UnitRenderer {
             const isEnemy = areEnemies(localTeamId, unit.teamId);
             let perceptionAlpha = 1;
             if (isEnemy && !this.showAllUnits) {
-                const light = perceptionActive
+                const light = perceptionActive && !unit.visibleInDarkness
                     ? this.overlayRenderer.getLightAt(Math.floor(unit.x / cellSize), Math.floor(unit.y / cellSize))
                     : null;
                 perceptionAlpha = enemyUnitAlpha(detection, light);
@@ -425,6 +425,8 @@ export class UnitRenderer {
             syncPlatedLook(visual, unit, nowMs / 1000, resolvePlantAim(unit, (id) => engine.getUnit(id)));
             // Timer ring (`renderOptions.timerRing`): a thin arc outside the body draining over a status window (world time).
             syncTimerRing(visual, unit, engine.gameTime);
+            // Chains to points around the body (`renderOptions.anchorChains`), one fewer per point of a battle variable.
+            syncAnchorChains(visual, unit, engine);
             // Player units: timed buffs with a HUD presentation (e.g. Gravity Shield) above the health bar.
             syncBuffBadges(visual, unit, engine.gameTime, getHpBarTopY(unit));
 

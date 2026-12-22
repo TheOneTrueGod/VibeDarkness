@@ -28,6 +28,7 @@ import { LOBBY_SETTINGS_STORY } from './entries/lobbySettingsStory';
 import { PLAN_DIAGRAMS_STORY } from './entries/planDiagramsStory';
 import { CORPSES_STORY } from './entries/corpsesStory';
 import { ACTIVE_FRAME_LOCK_AUDIT_STORY } from './entries/activeFrameLockAuditStory';
+import { WIZARDS_TOWER_STORY } from './entries/wizardsTowerStory';
 
 /** A section's entries sorted by name, as the left list shows them. */
 function byName(entries: readonly StorybookEntry[]): readonly StorybookEntry[] {
@@ -43,7 +44,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'ability-effects',
         label: 'Ability effects',
-        entries: [GRAVITY_CIRCLES_STORY, LIGHT_CIRCLES_STORY, WINDDANCER_STORY, SINGULARITY_STORY, EFFECTS_STORY, CORPSES_STORY, ACTIVE_FRAME_LOCK_AUDIT_STORY],
+        entries: [GRAVITY_CIRCLES_STORY, LIGHT_CIRCLES_STORY, WINDDANCER_STORY, SINGULARITY_STORY, EFFECTS_STORY, CORPSES_STORY, ACTIVE_FRAME_LOCK_AUDIT_STORY, WIZARDS_TOWER_STORY],
     },
     {
         id: 'battle-ui',

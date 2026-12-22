@@ -23,6 +23,7 @@ import { GARDEN_HEART_MISSION_ID } from './missions/020_garden_heart';
 import { CHAPEL_WING_MISSION_ID } from './missions/021_chapel_wing';
 import { EAST_WALL_WALK_MISSION_ID } from './missions/022_east_wall_walk';
 import { WIZARDS_TOWER_MISSION_ID } from './missions/023_wizards_tower';
+import { WIZARDS_TOWER_WEST_MISSION_ID } from './missions/029_wizards_tower_west';
 import { COURT_MAGICIAN_TOWER_MISSION_ID } from './missions/024_court_magician_tower';
 import { BARRACKS_WING_MISSION_ID } from './missions/025_barracks_wing';
 import { WEST_WALL_WALK_MISSION_ID } from './missions/026_west_wall_walk';
@@ -60,7 +61,9 @@ export function chapter3MapFog(): CampaignMapFogDef {
             [EAST_WALL_WALK_MISSION_ID]: [tiles(64, 43, 1, 7)],
             [CAMPSITE_CH3_WALLS_MISSION_ID]: [tiles(59, 43, 3, 1)],
             [WIZARDS_TOWER_MISSION_ID]: [tiles(63, 43, 1, 3)],
-            [COURT_MAGICIAN_TOWER_MISSION_ID]: [tiles(62, 43, 1, 3)],
+            [WIZARDS_TOWER_WEST_MISSION_ID]: [tiles(62, 43, 1, 3)],
+            // The tower rooms round the node, all already cleared by the two Wizard's Tower nodes.
+            [COURT_MAGICIAN_TOWER_MISSION_ID]: [tiles(62, 44, 2, 2)],
             [BARRACKS_WING_MISSION_ID]: [tiles(59, 46, 2, 1)],
             [WEST_WALL_WALK_MISSION_ID]: [tiles(58, 43, 1, 7)],
             [ROYAL_CHAMBERS_MISSION_ID]: [tiles(59, 44, 1, 2)],

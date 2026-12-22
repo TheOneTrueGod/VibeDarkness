@@ -74,6 +74,7 @@ import { GARDEN_HEART, GARDEN_HEART_MISSION_ID } from './020_garden_heart';
 import { CHAPEL_WING, CHAPEL_WING_MISSION_ID } from './021_chapel_wing';
 import { EAST_WALL_WALK, EAST_WALL_WALK_MISSION_ID } from './022_east_wall_walk';
 import { WIZARDS_TOWER, WIZARDS_TOWER_MISSION_ID } from './023_wizards_tower';
+import { WIZARDS_TOWER_WEST, WIZARDS_TOWER_WEST_MISSION_ID } from './029_wizards_tower_west';
 import { COURT_MAGICIAN_TOWER, COURT_MAGICIAN_TOWER_MISSION_ID } from './024_court_magician_tower';
 import { BARRACKS_WING, BARRACKS_WING_MISSION_ID } from './025_barracks_wing';
 import { WEST_WALL_WALK, WEST_WALL_WALK_MISSION_ID } from './026_west_wall_walk';
@@ -102,7 +103,7 @@ const PLACEHOLDER_BOSSES: { mission: CastleMission; script: { objectives: { defe
 ];
 const CASTLE_MISSIONS: CastleMission[] = [
     CASTLE_CROSSROADS, GREAT_HALL, THE_KINGS_COURT, TRAINING_GROUNDS, KENNELS_AND_RANGE,
-    OVERGROWN_GARDEN, GARDEN_HEART, CHAPEL_WING, EAST_WALL_WALK, WIZARDS_TOWER, COURT_MAGICIAN_TOWER,
+    OVERGROWN_GARDEN, GARDEN_HEART, CHAPEL_WING, EAST_WALL_WALK, WIZARDS_TOWER, WIZARDS_TOWER_WEST, COURT_MAGICIAN_TOWER,
     BARRACKS_WING, WEST_WALL_WALK, ROYAL_CHAMBERS, ROYAL_BEDCHAMBER,
 ];
 const CH3_CAMPSITES: CampsiteMission[] = [CAMPSITE_CH3_TRAINING, CAMPSITE_CH3_WALLS];
@@ -185,6 +186,9 @@ describe('chapter 3 castle main path', () => {
         ]);
         expect(WIZARDS_TOWER.battleObjectives.map((o) => [o.id, o.label])).toEqual(
             Object.entries(chapter3Scripts.wizards_tower.objectives),
+        );
+        expect(WIZARDS_TOWER_WEST.battleObjectives.map((o) => [o.id, o.label])).toEqual(
+            Object.entries(chapter3Scripts.wizards_tower_west.objectives),
         );
         expect(COURT_MAGICIAN_TOWER.battleObjectives.map((o) => [o.id, o.label])).toEqual([
             [COURT_MAGICIAN_OBJECTIVE_ID, chapter3Scripts.court_magician_tower.objectives.defeat_court_magician],
@@ -365,14 +369,18 @@ describe('chapter 3 castle main path', () => {
     it('walking and explore missions start with the party at the entry and opening enemies on open ground', () => {
         for (const mission of [
             TRAINING_GROUNDS, KENNELS_AND_RANGE, OVERGROWN_GARDEN, CHAPEL_WING, EAST_WALL_WALK, WIZARDS_TOWER,
-            BARRACKS_WING, WEST_WALL_WALK, ROYAL_CHAMBERS,
+            WIZARDS_TOWER_WEST, BARRACKS_WING, WEST_WALL_WALK, ROYAL_CHAMBERS,
         ]) {
             const engine = initMission(mission);
             const grid = mission.createTerrain();
             const enemies = engine.units.filter((u) => u.teamId !== 'player');
             expect(enemies.length, mission.missionId).toBeGreaterThan(0);
             for (const u of [...engine.units]) {
-                expect(grid.isPassable(u.x, u.y), `${mission.missionId} ${u.characterId}`).toBe(true);
+                // Sealed floor holds only what a mission put there on purpose (the tower's bound figure and his crystals).
+                const isSealedIn =
+                    u.teamId !== 'player' &&
+                    grid.get(Math.floor(u.x / CELL_SIZE), Math.floor(u.y / CELL_SIZE)) === TerrainType.SealedFloor;
+                expect(isSealedIn || grid.isPassable(u.x, u.y), `${mission.missionId} ${u.characterId}`).toBe(true);
             }
             engine.destroy();
         }
@@ -563,7 +571,10 @@ describe('chapter 3 castle main path', () => {
 
     it('the tower branch: crossroads -> chapel -> east wall walk -> tower -> court magician, with the walls campsite after the wall walk', () => {
         const unlockedAfter = (results: MissionResult[]) => getUnlockedMissionIds(WorldOfDarknessStoryline, results);
-        const chain = [CHAPEL_WING_MISSION_ID, EAST_WALL_WALK_MISSION_ID, WIZARDS_TOWER_MISSION_ID, COURT_MAGICIAN_TOWER_MISSION_ID];
+        const chain = [
+            CHAPEL_WING_MISSION_ID, EAST_WALL_WALK_MISSION_ID, WIZARDS_TOWER_MISSION_ID, WIZARDS_TOWER_WEST_MISSION_ID,
+            COURT_MAGICIAN_TOWER_MISSION_ID,
+        ];
 
         let results = [...THROUGH_COURTYARD, victory(CASTLE_CROSSROADS_MISSION_ID)];
         for (let i = 0; i < chain.length; i++) {
@@ -580,19 +591,24 @@ describe('chapter 3 castle main path', () => {
         expect(getNextVictoryMissionId(EAST_WALL_WALK_MISSION_ID, [WorldOfDarknessStoryline])).toBe(WIZARDS_TOWER_MISSION_ID);
     });
 
-    it("the wizard's tower is an explore mission: three reach objectives, the explore cadence, no boss and no exit", () => {
-        expect(WIZARDS_TOWER.spawnPreset).toBe(CASTLE_SPAWN_PRESETS.castle_explore);
-        expect(WIZARDS_TOWER.missionType).toBe('battle');
-        expect(WIZARDS_TOWER.exitCell).toBeNull();
-        expect(WIZARDS_TOWER.bossCell).toBeNull();
-        expect(WIZARDS_TOWER.levelEvents.some((e) => e.type === 'continuousSpawn')).toBe(true);
-        const grid = WIZARDS_TOWER.createTerrain();
-        expect(WIZARDS_TOWER.battleObjectives).toHaveLength(3);
-        for (const o of WIZARDS_TOWER.battleObjectives) {
-            expect(o.toComplete.type, o.id).toBe('allUnitsNearPosition');
-            if (o.toComplete.type !== 'allUnitsNearPosition') continue;
-            const target = { col: o.toComplete.col, row: o.toComplete.row };
-            expect(walkable(grid, WIZARDS_TOWER.entryCell, target), o.id).toBe(true);
+    it("the two wizard's tower missions are explore missions over all four rooms: two objectives, no boss and no exit", () => {
+        for (const mission of [WIZARDS_TOWER, WIZARDS_TOWER_WEST]) {
+            const id = mission.missionId;
+            expect(mission.disabled, id).toBe(true);
+            expect(mission.spawnPreset, id).toBe(CASTLE_SPAWN_PRESETS.castle_explore);
+            expect(mission.missionType, id).toBe('battle');
+            expect(mission.exitCell, id).toBeNull();
+            expect(mission.bossCell, id).toBeNull();
+            expect(mission.rooms.cols, id).toBe(2);
+            expect(mission.rooms.rows, id).toBe(2);
+            expect(mission.levelEvents.some((e) => e.type === 'continuousSpawn'), id).toBe(true);
+            const grid = mission.createTerrain();
+            expect(mission.battleObjectives, id).toHaveLength(2);
+            for (const o of mission.battleObjectives) {
+                if (o.toComplete.type !== 'allUnitsNearPosition') continue;
+                const target = { col: o.toComplete.col, row: o.toComplete.row };
+                expect(walkable(grid, mission.entryCell, target), o.id).toBe(true);
+            }
         }
     });
 
@@ -652,7 +668,8 @@ describe('chapter 3 castle main path', () => {
         const ch3 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch3')!;
         expect(ch3.missionIds).toEqual(expect.arrayContaining([
             OVERGROWN_GARDEN_MISSION_ID, GARDEN_HEART_MISSION_ID, CHAPEL_WING_MISSION_ID, EAST_WALL_WALK_MISSION_ID,
-            CAMPSITE_CH3_WALLS_MISSION_ID, WIZARDS_TOWER_MISSION_ID, COURT_MAGICIAN_TOWER_MISSION_ID,
+            CAMPSITE_CH3_WALLS_MISSION_ID, WIZARDS_TOWER_MISSION_ID, WIZARDS_TOWER_WEST_MISSION_ID,
+            COURT_MAGICIAN_TOWER_MISSION_ID,
             BARRACKS_WING_MISSION_ID, WEST_WALL_WALK_MISSION_ID, ROYAL_CHAMBERS_MISSION_ID, ROYAL_BEDCHAMBER_MISSION_ID,
         ]));
         // Quest banks are map nodes too, joined to the mission that unlocks them.
@@ -694,7 +711,8 @@ describe('chapter 3 castle main path', () => {
         expect(CHAPEL_WING.mapPosition).toEqual(castleMapPosition(62.5, 46));
         expect(EAST_WALL_WALK.mapPosition).toEqual(castleMapPosition(64, 45));
         expect(WIZARDS_TOWER.mapPosition).toEqual(castleMapPosition(63, 45));
-        expect(COURT_MAGICIAN_TOWER.mapPosition).toEqual(castleMapPosition(62.25, 44.75));
+        expect(WIZARDS_TOWER_WEST.mapPosition).toEqual(castleMapPosition(62, 45));
+        expect(COURT_MAGICIAN_TOWER.mapPosition).toEqual(castleMapPosition(62.5, 44.5));
         expect(CAMPSITE_CH3_WALLS.mapPosition).toEqual(castleMapPosition(61, 43));
     });
 

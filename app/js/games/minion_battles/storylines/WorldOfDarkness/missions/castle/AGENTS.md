@@ -16,7 +16,9 @@ The building blocks every chapter 3 castle mission is made from, so a mission fi
 - **Stem on death:** the top node's Stem withers (default) or leaves Briar with `stemDeath: 'briar'`. The anchor never burrows: the node's leash is measured from it, and hops stay between the anchor and the party within the leash.
 - **Objectives:** pair it with the tag objective blocks (`noLivingUnitWithTag`, `unitsWithTagKilled`, `nearestUnitTag`; see the `missions` skill). The Overgrown Garden (`019`) is the first user.
 
-**Placed enemies (`placedEnemies`):** `{ at, template, stackSize? }[]`: enemies waiting at fixed POI cells at battle start, on top of the preset's opening enemies (moved to open ground if blocked). The Overgrown Garden uses it for the Thornbinders guarding its east cluster.
+**Placed enemies (`placedEnemies`):** `{ at, template, stackSize? }[]`: enemies waiting at fixed POI cells at battle start, on top of the preset's opening enemies (moved to open ground if blocked). The Overgrown Garden uses it for the Thornbinders guarding its east cluster. `position` (an exact world point) wins over `at`, and `keepOnBlockedGround` skips the move to open ground.
+
+**Closing beats and starting state:** `victoryAlsoRequires` adds conditions to the automatic victory check, so a scene can finish after the last objective. `initialBattleVariables` are set before directors are created. `wallCrystalExcludedCells` keeps wall crystals off given wall cells. Opening enemies only use `enemySpawn` points the mission's own terrain leaves open.
 
 **Purify objectives (`CorruptedCrystal`):** place `CORRUPTED_CRYSTAL_TILE_DEFAULTS` tiles via `specialTiles` and pair them with `allSpecialTilesActive` / `specialTilesActive`. Heroes purify one by standing within 2 tiles for a round; progress keeps when they step away (`drainPerSecond: 0`). It gives no light. Wall crystals never land on a cell a configured special tile already uses. The Kennels (`018`) is the first user.
 

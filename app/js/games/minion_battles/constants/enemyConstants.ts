@@ -164,15 +164,56 @@ export const ENEMY_COURT_MAGICIAN: EnemySpawnDef = {
     unitAITreeId: 'courtMagician',
 };
 
-/** Court Magician's dark crystal: an untouchable fixture that only rams (1404) on his command. */
+/** Battle variable that counts his broken seals: each point drops one of his chains (`renderOptions.anchorChains`). */
+export const SEALED_MAGICIAN_BROKEN_VARIABLE = 'wt_seals_broken';
+
+/**
+ * The Court Magician bound in his circle: seen but never fought. Nothing can hit, target or move him, and he has no
+ * abilities of his own. While he stands, dark crystals on his team have a living master (`standsInFor`) and do not fade.
+ */
+export const ENEMY_COURT_MAGICIAN_SEALED: EnemySpawnDef = {
+    characterId: 'court_magician_sealed',
+    name: 'Bound Figure', // TODO(story)
+    position: { x: 0, y: 0 },
+    teamId: 'enemy',
+    abilities: [],
+    aiSettings: { maxRange: 0 },
+    unitAITreeId: 'boundFixture',
+};
+
+/**
+ * Court Magician's dark crystal: an untouchable fixture that never acts by itself. It rams (1404) on the magician's
+ * command; Crystal Burst (1408) and Crystal Glide (1409) are for whatever else commands a crystal (a director, a trap).
+ */
 export const ENEMY_COURT_CRYSTAL: EnemySpawnDef = {
     characterId: 'court_crystal',
     name: 'Dark Crystal',
     position: { x: 0, y: 0 },
     teamId: 'enemy',
-    abilities: ['1404'],
+    abilities: ['1404', '1408', '1409'],
     aiSettings: { maxRange: 0 },
     unitAITreeId: 'boundFixture',
+};
+
+/**
+ * Prefix of the battle variables a familiar shouts from, one rune per hit: `<prefix>_0`, `<prefix>_1`, ... hold the
+ * symbols. While they are unset it only screeches. See the `loopSequence` shout provider.
+ */
+export const FAMILIAR_SHOUT_SEQUENCE_VARIABLE = 'wt_rune_answer';
+
+/**
+ * Familiar raven: a quick nuisance that takes 1 damage from any hit and cannot be stunned or pushed. It trades places
+ * with its see-through reflection (`reflection` component, which spawns `familiar_raven_reflection`) and calls out
+ * (`shoutOnHit`) each time it is hit. Peck (1410) comes from both bodies at once.
+ */
+export const ENEMY_FAMILIAR_RAVEN: EnemySpawnDef = {
+    characterId: 'familiar_raven',
+    name: 'Twisted Raven',
+    position: { x: 0, y: 0 },
+    teamId: 'enemy',
+    abilities: ['1410'],
+    aiSettings: { maxRange: 70 },
+    unitAITreeId: 'hunt',
 };
 
 /** Swarmling: fast small biter — two copies of Bite (0013) per round. */

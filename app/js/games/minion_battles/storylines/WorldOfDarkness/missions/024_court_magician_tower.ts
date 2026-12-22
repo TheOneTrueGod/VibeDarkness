@@ -5,8 +5,8 @@
  * `castle_boss` preset adds its opening escort. A unit that would start on blocked ground (one of
  * the circle's standing stones) is moved to open ground by `defineCastleMission`.
  *
- * The Mission Map node sits west of the circle, clear of The Wizard's Tower node and of the line
- * from the east wall walk to the walls campsite.
+ * The Mission Map node sits on the great circle, where the four rooms meet, clear of both Wizard's
+ * Tower nodes and of the line from the east wall walk to the walls campsite.
  */
 
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
@@ -39,5 +39,5 @@ export const COURT_MAGICIAN_TOWER = defineCastleMission({
         poi: castlePoi(SEGMENT_63_45_SUMMONING_CIRCLE, '63_45_great_circle'),
         setup: (centre) => courtMagicianBossSetup(centre, SCRIPT.objectives.defeat_court_magician),
     },
-    mapNode: { col: 62.25, row: 44.75 },
+    mapNode: { col: 62.5, row: 44.5 },
 });

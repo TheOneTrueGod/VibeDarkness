@@ -66,7 +66,7 @@ export interface MidBattleStoryEntry {
     trigger: string;
     /** Where it is defined (level event, objective, mission trigger, in-battle story). */
     source: string;
-    /** In-battle story runs as a story; the rest are chat lines. */
+    /** In-battle story and echoes run as a story; the rest are chat lines. */
     channel: 'story' | 'chat';
     steps: StoryStepView[];
 }
@@ -281,6 +281,19 @@ function chatLine(text: string, npcId: string | undefined): StoryStepView[] {
     return buildStorySteps([phrase]);
 }
 
+/** An echo's line. No one on the battlefield says it, so it has no NPC speaker. */
+function echoLineStep(text: string): StoryStepView {
+    return {
+        kind: 'dialogue',
+        index: 0,
+        speakerId: '',
+        speakerName: 'Echo',
+        text,
+        continuesPrevious: false,
+        continuesNext: false,
+    };
+}
+
 function describeInBattleTrigger(story: InBattleStoryDef): string {
     const d = story.triggerDetail;
     const detail = joinDetail(
@@ -364,10 +377,24 @@ export function collectMidBattleStory(mission: MissionStorySource): MidBattleSto
 
     for (const trigger of mission.triggers ?? []) {
         trigger.actions.forEach((action, i) => {
+            const when = joinDetail(`when ${describeTriggerEvents(trigger)}`, ...describeTriggerFlags(trigger))!;
+            if (action.type === 'playEcho') {
+                action.echoes.forEach((echo, n) => {
+                    entries.push({
+                        key: `trigger-${trigger.id}-${i}-${echo.id}`,
+                        trigger: when,
+                        // Each firing plays the next scene, so any one of these may be the one it plays.
+                        source: `Trigger "${trigger.id}", echo ${n + 1} of ${action.echoes.length} (plays the next one)`,
+                        channel: 'story',
+                        steps: [echoLineStep(echo.line)],
+                    });
+                });
+                return;
+            }
             if (action.type !== 'message') return;
             entries.push({
                 key: `trigger-${trigger.id}-${i}`,
-                trigger: joinDetail(`when ${describeTriggerEvents(trigger)}`, ...describeTriggerFlags(trigger))!,
+                trigger: when,
                 source: `Trigger "${trigger.id}"`,
                 channel: 'chat',
                 steps: chatLine(action.text, action.npcId),

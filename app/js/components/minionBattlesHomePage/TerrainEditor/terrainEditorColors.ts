@@ -18,6 +18,7 @@ export const TERRAIN_COLORS: Record<TerrainType, string> = {
     [TerrainType.Briar]: TERRAIN_PROPERTIES[TerrainType.Briar].color,
     [TerrainType.Tangle]: TERRAIN_PROPERTIES[TerrainType.Tangle].color,
     [TerrainType.Flowers]: TERRAIN_PROPERTIES[TerrainType.Flowers].color,
+    [TerrainType.SealedFloor]: TERRAIN_PROPERTIES[TerrainType.SealedFloor].color,
 };
 
 export interface POIStyle {

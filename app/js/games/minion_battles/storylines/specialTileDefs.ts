@@ -49,6 +49,8 @@ interface SpecialTileDefBase {
      * the engine, awake, so `allSpecialTilesActive` / `specialTilesActive` count it as collected.
      */
     hiddenWhenActive?: boolean;
+    /** Ids of abilities whose hit wakes this tile. */
+    wokenByAbilities?: readonly string[];
 }
 
 /** Campfire: a tile with hit points and optional light. Light and maxHp are set per placement. */
@@ -91,7 +93,34 @@ export interface AppleDef extends SpecialTileDefBase {
     id: 'Apple';
 }
 
-export type SpecialTileDef = CampfireDef | CrystalDef | DarkCrystalDef | WallCrystalDef | CorruptedCrystalDef | AppleDef;
+/**
+ * Seal: a sealing mark the party breaks by standing by it (proximity activation). A woken seal is a
+ * **broken** one. No light.
+ */
+export interface SealDef extends SpecialTileDefBase {
+    id: 'Seal';
+}
+
+/** Rune Stone: a glyph-carrying stone (`symbol`) woken by standing next to it. No light. */
+export interface RuneStoneDef extends SpecialTileDefBase {
+    id: 'RuneStone';
+}
+
+/** Crucible Brace: woken only by abilities (`wokenByAbilities`). A woken brace is a **cracked** one. No light. */
+export interface CrucibleBraceDef extends SpecialTileDefBase {
+    id: 'CrucibleBrace';
+}
+
+export type SpecialTileDef =
+    | CampfireDef
+    | CrystalDef
+    | DarkCrystalDef
+    | WallCrystalDef
+    | CorruptedCrystalDef
+    | AppleDef
+    | SealDef
+    | RuneStoneDef
+    | CrucibleBraceDef;
 
 /** Inline campfire SVG: two logs and a small flame. */
 const CAMPFIRE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
@@ -188,6 +217,53 @@ export const APPLE_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row'> = {
 
 const APPLE_DATA_URL = `data:image/svg+xml;base64,${btoa(specialTileIconSvg('Apple', 'dormant')!)}`;
 
+/** Breaking a seal: one round within 2 tiles. Progress keeps when the party steps away. */
+export const SEAL_ACTIVATION: ProximityActivationSpec = {
+    radiusTiles: 2,
+    durationSeconds: ROUND_DURATION,
+    drainPerSecond: 0,
+};
+
+/** Placement fields for a seal (add `col` / `row`). Starts unbroken (dormant). */
+export const SEAL_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row'> = {
+    defId: 'Seal',
+};
+
+/** Waking a rune stone: 2 s next to it, draining when left. */
+export const RUNE_STONE_ACTIVATION: ProximityActivationSpec = {
+    radiusTiles: 1,
+    durationSeconds: 2,
+};
+
+/** Placement fields for a rune stone (add `col` / `row` / `symbol`). */
+export const RUNE_STONE_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row'> = {
+    defId: 'RuneStone',
+};
+
+/**
+ * Placement fields for a crucible brace (add `col` / `row`). `dormant` is set here because the def has no
+ * proximity activation to start it dormant.
+ */
+export const CRUCIBLE_BRACE_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row'> = {
+    defId: 'CrucibleBrace',
+    dormant: true,
+};
+
+const svgDataUrl = (body: string): string =>
+    `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">${body}</svg>`)}`;
+
+const SEAL_DATA_URL = svgDataUrl(
+    '<circle cx="16" cy="16" r="13" fill="#3b2a55" stroke="#c9a6ff" stroke-width="2"/>' +
+        '<polygon points="16,6 25,22 7,22" fill="none" stroke="#c9a6ff" stroke-width="1.5"/>',
+);
+const RUNE_STONE_DATA_URL = svgDataUrl(
+    '<path d="M8 29 L7 10 L16 3 L25 10 L24 29 Z" fill="#6b7280" stroke="#374151" stroke-width="1.5"/>',
+);
+const CRUCIBLE_BRACE_DATA_URL = svgDataUrl(
+    '<rect x="11" y="4" width="10" height="24" fill="#4b5563" stroke="#1f2937" stroke-width="1.5"/>' +
+        '<rect x="7" y="8" width="18" height="4" fill="#b45309"/><rect x="7" y="21" width="18" height="4" fill="#b45309"/>',
+);
+
 /** Registry of special tile definitions by ID. Light and maxHp come from mission placement. */
 export const SPECIAL_TILE_DEFS: Record<string, SpecialTileDef> = {
     Campfire: { id: 'Campfire', image: CAMPFIRE_DATA_URL, hiddenInFog: false },
@@ -214,6 +290,25 @@ export const SPECIAL_TILE_DEFS: Record<string, SpecialTileDef> = {
         visibleInDarkness: true,
         hiddenWhenActive: true,
         progressRingColor: 0x8fd16a,
+    },
+    Seal: {
+        id: 'Seal',
+        image: SEAL_DATA_URL,
+        proximityActivation: SEAL_ACTIVATION,
+        visibleInDarkness: true,
+        progressRingColor: 0xc9a6ff,
+    },
+    RuneStone: {
+        id: 'RuneStone',
+        image: RUNE_STONE_DATA_URL,
+        proximityActivation: RUNE_STONE_ACTIVATION,
+        visibleInDarkness: true,
+    },
+    CrucibleBrace: {
+        id: 'CrucibleBrace',
+        image: CRUCIBLE_BRACE_DATA_URL,
+        visibleInDarkness: true,
+        wokenByAbilities: ['1404'],
     },
 };
 

@@ -121,17 +121,17 @@ import {
     BOARD_IMPACT_EFFECT_TYPE,
     BOARD_LEAP_ARC_EFFECT_TYPE,
     BOARD_MOVE_LINE_EFFECT_TYPE,
-    BOARD_NOTATION_EFFECT_TYPE,
     BOARD_SPARK_EFFECT_TYPE,
     BOARD_SQUARE_GLOW_EFFECT_TYPE,
     boardDustEffectDef,
     boardImpactEffectDef,
     boardLeapArcEffectDef,
     boardMoveLineEffectDef,
-    boardNotationEffectDef,
     boardSparkEffectDef,
     boardSquareGlowEffectDef,
 } from './boardPieceEffects';
+import { SHOUT_EFFECT_TYPE, shoutEffectDef } from './shoutEffects';
+import { ECHO_FIGURE_EFFECT_TYPE, ECHO_LINE_EFFECT_TYPE, echoFigureEffectDef, echoLineEffectDef } from './echoEffects';
 
 /** Default effect: expanding ring that fades out. */
 const defaultEffectDef: IEffectDef = {
@@ -238,7 +238,9 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [BOARD_IMPACT_EFFECT_TYPE]: boardImpactEffectDef,
     [BOARD_SPARK_EFFECT_TYPE]: boardSparkEffectDef,
     [BOARD_DUST_EFFECT_TYPE]: boardDustEffectDef,
-    [BOARD_NOTATION_EFFECT_TYPE]: boardNotationEffectDef,
+    [SHOUT_EFFECT_TYPE]: shoutEffectDef,
+    [ECHO_FIGURE_EFFECT_TYPE]: echoFigureEffectDef,
+    [ECHO_LINE_EFFECT_TYPE]: echoLineEffectDef,
 };
 
 /** Get the effect def for an effect type. Falls back to default. */

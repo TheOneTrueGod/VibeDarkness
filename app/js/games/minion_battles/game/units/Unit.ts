@@ -40,6 +40,7 @@ import {
     getUnitTerrainCrushDamage,
     getUnitCrowdMassOverride,
     getUnitSensesDef,
+    isCharacterVisibleInDarkness,
     isEtherealCharacter,
     PLAYER_CHARACTER_ID,
     resolvePlayerUnitRadius,
@@ -333,6 +334,11 @@ export class Unit extends GameObject {
     /** Def baseline senses (`UnitDefEntry.senses`, default `DEFAULT_UNIT_SENSES`). Def-sourced. Resolve with `getUnitSenses`. */
     get baseSenses(): Readonly<SenseProfile> {
         return getUnitSensesDef(this.characterId);
+    }
+
+    /** Always seen, and never drawn fainter in the dark (`UnitDefEntry.visibleInDarkness`). Def-sourced. */
+    get visibleInDarkness(): boolean {
+        return isCharacterVisibleInDarkness(this.characterId);
     }
 
     /**

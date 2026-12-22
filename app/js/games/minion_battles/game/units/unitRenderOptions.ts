@@ -4,13 +4,15 @@
  * and `UnitGroundMarkRenderer.ts`) read these results, so the rules are unit-testable and the renderer holds no
  * knowledge of any one boss.
  *
- * Four options, each driven by state the unit already has:
+ * Each option is driven by state the unit already has:
  * - `plated`: a closed plated look while any of the unit's flat damage reductions is active (the Garden Heart Shell,
  *   but any armoured unit can opt in), and an open core look once none is.
  * - `burrow`: colours for the ground mask, hole and trail drawn while the unit is mid `burrow` phase transition
  *   (`getBurrowVisual`). Any unit that burrows is drawn sinking; this only restyles it.
  * - `timerRing`: a thin ring just outside the body draining over a status window (`resolveTimerRing`); `source` names a
  *   registered status reader (`registerTimerRingSource`), e.g. `nodeRegrowth` for the Garden Heart's Bared window.
+ * - `anchorChains`: taut chains from the unit to fixed points around it, one fewer for each point of a battle variable
+ *   (`resolveAnchorChains`), e.g. a prisoner whose bonds break one by one.
  * - fused bodies need no option: any unit with the `fusedBody` component gets a blast circle for its telegraph window
  *   (`resolveFusedBodyTelegraph`), coloured by `FusedBodyOptions.telegraphColor`.
  */
@@ -22,6 +24,7 @@ import { peekPhaseState } from './components/phaseComponent';
 import { asTelegraphPayload } from '../../abilities/telegraphTracking';
 import { AbilityPhase, type AbilityTimingInterval } from '../../abilities/abilityTimings';
 import type { ActiveAbility } from '../types';
+import { getBattleVariable } from '../battleVariables';
 import { getCastElapsedAt, localNow } from '../time/actorClock';
 import { getBurrowVisual, type BurrowHolder, type BurrowVisual } from './components/phaseBurrow';
 import { peekBurrowHopState } from './components/burrowHop';
@@ -79,11 +82,22 @@ export interface PlantFormDef {
     stemJoin?: number;
 }
 
+/** Taut chains holding the unit to points around it (render only: they block and hold nothing). */
+export interface AnchorChainsDef {
+    /** Chains while none is broken, spread evenly round the unit. */
+    count: number;
+    /** Distance from the unit's centre to each chain's far end. */
+    radiusPx: number;
+    /** Battle variable (`game/battleVariables.ts`) counting the chains that are gone. */
+    brokenVariable: string;
+}
+
 export interface UnitRenderOptions {
     plated?: PlatedLookDef;
     burrow?: BurrowLookDef;
     timerRing?: TimerRingDef;
     plantForm?: PlantFormDef;
+    anchorChains?: AnchorChainsDef;
 }
 
 /** Red used for a blast telegraph when the fused body does not set its own. */
@@ -378,4 +392,33 @@ export function resolveTimerRing(unit: Unit, time: number): TimerRing | null {
     const fraction = timerRingSources.get(def.source)?.(unit, time);
     if (fraction == null) return null;
     return { fraction, color: def.color, width: def.width, alpha: def.alpha, offsetPx: def.offsetPx };
+}
+
+// ---------------------------------------------------------------------------
+// Anchor chains
+// ---------------------------------------------------------------------------
+
+export interface AnchorChain {
+    /** Unit vector from the unit's centre to the chain's anchor. */
+    dirX: number;
+    dirY: number;
+    /** Distance from the unit's centre to the anchor. */
+    lengthPx: number;
+}
+
+/**
+ * The chains still holding `unit`, or null when it has no `anchorChains` option. They run clockwise from the top,
+ * starting half a step in (four chains sit on the diagonals: north-east, south-east, south-west, north-west), and break
+ * in that order. `battle` is anything that carries the battle's variables (the engine).
+ */
+export function resolveAnchorChains(unit: Unit, battle: unknown): AnchorChain[] | null {
+    const def = getUnitRenderOptions(unit.characterId)?.anchorChains;
+    if (!def) return null;
+    const broken = Math.max(0, Math.floor(getBattleVariable(battle, def.brokenVariable)));
+    const chains: AnchorChain[] = [];
+    for (let i = broken; i < def.count; i++) {
+        const angle = ((i + 0.5) / def.count) * Math.PI * 2 - Math.PI / 2;
+        chains.push({ dirX: Math.cos(angle), dirY: Math.sin(angle), lengthPx: def.radiusPx });
+    }
+    return chains;
 }

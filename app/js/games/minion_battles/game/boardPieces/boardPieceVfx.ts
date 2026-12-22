@@ -19,19 +19,18 @@ import {
     BOARD_IMPACT_EFFECT_TYPE,
     BOARD_LEAP_ARC_EFFECT_TYPE,
     BOARD_MOVE_LINE_EFFECT_TYPE,
-    BOARD_NOTATION_EFFECT_TYPE,
     BOARD_SPARK_EFFECT_TYPE,
     BOARD_SQUARE_GLOW_EFFECT_TYPE,
     type BoardDustData,
     type BoardImpactData,
     type BoardLeapArcData,
     type BoardMoveLineData,
-    type BoardNotationData,
     type BoardSparkData,
     type BoardSquareGlowData,
     type BoardSquareGlowStyle,
 } from '../effect_defs/boardPieceEffects';
 import { GROUND_SLAM_EFFECT_TYPE, type GroundSlamEffectData } from '../effect_defs/groundSlamEffects';
+import { spawnShoutVfx } from '../shouts/shoutVfx';
 import { boardPieceOptionsOf } from '../units/components/boardPiece';
 import { getBoardMoveset } from './boardMovesets';
 import { cellCentre } from './boardView';
@@ -164,24 +163,11 @@ export function spawnBoardLiftVfx(engine: VfxEngine, unit: Unit, plan: Pick<Boar
 
 /** The move's notation ("Nf6", "Bxc4") rising above the piece in a serif face; a capture is bigger and red. */
 export function spawnBoardNotationVfx(engine: VfxEngine, unit: Unit, notation: string, capture: boolean): void {
-    if (!notation) return;
-    const data: BoardNotationData = {
-        text: notation,
-        capture,
+    spawnShoutVfx(engine, unit, { kind: 'text', text: notation }, {
         color: capture ? BOARD_PIECE_VFX_COLORS.notationCapture : BOARD_PIECE_VFX_COLORS.notationQuiet,
         glow: capture ? BOARD_PIECE_VFX_COLORS.red : BOARD_PIECE_VFX_COLORS.violet,
-    };
-    add(
-        engine,
-        new Effect({
-            x: unit.x,
-            y: unit.y - unit.radius - 6,
-            duration: capture ? 1.5 : 1.1,
-            effectType: BOARD_NOTATION_EFFECT_TYPE,
-            effectData: { ...data },
-            pauseBehaviour: 'hold',
-        }),
-    );
+        emphasis: capture,
+    });
 }
 
 /** Travel begins: a leap gets its shadow, arc trail and spin; heavy movers kick dust off their square. */

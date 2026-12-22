@@ -115,14 +115,16 @@ describe('computeTeamPerception', () => {
         expect(detectionOf(e, 'e')).toBe('seen');
     });
 
-    it('always sees a Boss or a Clone, even in the dark behind a wall', () => {
+    it('always sees a Boss, a Clone or a landmark unit, even in the dark behind a wall', () => {
         const wall = { walls: wallColumn(VIEWER_COL + 6), dark: () => true };
         const boss = { ...unitAt('b', 'enemy', VIEWER_COL + 10), tags: [UnitTag.Boss] };
         const clone = { ...unitAt('c', 'enemy', VIEWER_COL + 10, ROW + 1), tags: [UnitTag.Clone] };
         const grunt = { ...unitAt('g', 'enemy', VIEWER_COL + 10, ROW + 2), tags: [UnitTag.Structure] };
-        const e = world([player(), boss, clone, grunt], wall);
+        const landmark = { ...unitAt('l', 'enemy', VIEWER_COL + 10, ROW - 1), visibleInDarkness: true };
+        const e = world([player(), boss, clone, grunt, landmark], wall);
         expect(detectionOf(e, 'b')).toBe('seen');
         expect(detectionOf(e, 'c')).toBe('seen');
+        expect(detectionOf(e, 'l')).toBe('seen');
         expect(detectionOf(e, 'g')).toBe('hidden');
     });
 

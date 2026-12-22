@@ -449,7 +449,9 @@ export class GameRenderer {
 				const specialTilesVisible = isRenderLayerVisible('specialTiles');
 				this.specialTileRenderer.setLayerVisible(specialTilesVisible);
 				if (specialTilesVisible) {
-					this.specialTileRenderer.render(engine.specialTiles, getTileSightMask(engine, this.localTeamId));
+					this.specialTileRenderer.render(engine.specialTiles, getTileSightMask(engine, this.localTeamId), (col, row) =>
+						engine.getLightAt(col, row),
+					);
 				}
 			});
 

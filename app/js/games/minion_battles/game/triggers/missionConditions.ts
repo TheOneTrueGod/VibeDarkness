@@ -18,15 +18,17 @@ export type MissionConditionContext = Pick<
 > &
     Partial<Pick<EngineContext, 'specialTiles' | 'gameTime' | 'getObjectiveProgress'>>;
 
-/** Standing special tiles of `defId`, and how many of them are awake (not dormant). */
+/** Standing special tiles of `defId` (in `groupId` when given), and how many of them are awake (not dormant). */
 export function countActiveSpecialTiles(
     tiles: readonly SpecialTile[] | undefined,
     defId: string,
+    groupId?: string,
 ): { active: number; total: number } {
     let active = 0;
     let total = 0;
     for (const tile of tiles ?? []) {
         if (tile.defId !== defId || tile.hp <= 0) continue;
+        if (groupId !== undefined && tile.groupId !== groupId) continue;
         total++;
         if (!tile.dormant) active++;
     }
@@ -72,7 +74,7 @@ export function evaluateVictoryCondition(ctx: MissionConditionContext, cond: Vic
         return total > 0 && active === total;
     }
     if (cond.type === 'specialTilesActiveAtLeast') {
-        return countActiveSpecialTiles(ctx.specialTiles, cond.defId).active >= cond.count;
+        return countActiveSpecialTiles(ctx.specialTiles, cond.defId, cond.groupId).active >= cond.count;
     }
     if (cond.type === 'battleVariableAtLeast') {
         return getBattleVariable(ctx, cond.variable) >= cond.value;

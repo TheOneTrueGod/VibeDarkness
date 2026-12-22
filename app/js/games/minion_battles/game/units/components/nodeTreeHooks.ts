@@ -41,7 +41,7 @@ import {
     effectiveLeashLength,
 } from './nodeTree';
 import { openNodeRegrowth } from './nodeRegrowthHooks';
-import { getEnemyHealthMultiplier } from '../../../constants/enemyConstants';
+import { enemyHealthMultiplierFor } from '../enemyHealthScaling';
 import { Effect } from '../../effects/Effect';
 
 export type NodeTreeCallbackEvent = 'onLastChildDied' | 'onDeath';
@@ -161,7 +161,9 @@ export function resolveNodeDeath(unit: Unit, ctx: UnitComponentContext, killerUn
     // A grounded tree passes no damage on: its top is a node, never a Heart-style root.
     const severance = grounded ? undefined : rootOptions?.severance;
     if (severance && !state.dismissed && root.isAlive()) {
-        const scale = severance.scaleWithEnemyHealth ? getEnemyHealthMultiplier(ctx.engine.enemyScalingPlayerCount) : 1;
+        const scale = severance.scaleWithEnemyHealth
+            ? enemyHealthMultiplierFor(root.characterId, ctx.engine.enemyScalingPlayerCount)
+            : 1;
         const amount = Math.max(0, Math.round(severance.damage * scale));
         if (amount > 0) root.takeDamage(amount, killerUnitId ?? unit.id, ctx.eventBus, {
             ignoreTargetModifiers: true,

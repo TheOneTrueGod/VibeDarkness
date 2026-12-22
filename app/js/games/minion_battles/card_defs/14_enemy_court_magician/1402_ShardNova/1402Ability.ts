@@ -17,7 +17,7 @@ import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
 import type { TargetDef } from '../../../abilities/targeting';
 import type { AbilityEngineContext } from '../../../abilities/AbilityEngineContext';
-import { fireProjectileRing, projectileRingDirections } from '../../../abilities/projectileRing';
+import { fireProjectileRing, projectileRingDirections, type ProjectileRingSpec } from '../../../abilities/projectileRing';
 import { deactivateProjectileOnBlock } from '../../../abilities/effectHelpers';
 import { Effect } from '../../../game/effects/Effect';
 import { Projectile } from '../../../game/projectiles/Projectile';
@@ -79,13 +79,14 @@ export function shardNovaRingRotation(base: number, index: number, count: number
     return base + (index % 2) * (Math.PI / count);
 }
 
-/** One dark shard from `from`, owned by `caster` (team and damage attribution). */
+/** One dark shard from `from`, owned by `caster` and credited to `sourceAbilityId` (team and damage attribution). */
 export function spawnDarkShard(
     engine: Pick<AbilityEngineContext, 'addProjectile'>,
     caster: Unit,
     from: { x: number; y: number },
     dirX: number,
     dirY: number,
+    sourceAbilityId: string = SHARD_NOVA_ABILITY_ID,
 ): Projectile {
     const projectile = new Projectile({
         x: from.x,
@@ -95,7 +96,7 @@ export function spawnDarkShard(
         damage: SHARD_NOVA_DAMAGE,
         sourceTeamId: caster.teamId,
         sourceUnitId: caster.id,
-        sourceAbilityId: SHARD_NOVA_ABILITY_ID,
+        sourceAbilityId,
         maxDistance: SHARD_NOVA_TRAVEL_DISTANCE,
         projectileType: DARK_SHARD_PROJECTILE_TYPE,
         collidesWithTerrain: [TerrainType.Rock],
@@ -106,23 +107,51 @@ export function spawnDarkShard(
     return projectile;
 }
 
+/** One crystal bursts at `from`: a ring of dark shards and a violet pulse. Shared with Crystal Burst (1408). */
+export function burstShardRing(
+    engine: Pick<AbilityEngineContext, 'addProjectile' | 'addEffect'>,
+    caster: Unit,
+    from: { x: number; y: number },
+    ring: ProjectileRingSpec,
+    sourceAbilityId?: string,
+): void {
+    fireProjectileRing(ring, (dx, dy) => spawnDarkShard(engine, caster, from, dx, dy, sourceAbilityId));
+    engine.addEffect(
+        new Effect({
+            x: from.x,
+            y: from.y,
+            duration: 0.35,
+            effectType: 'Pulse',
+            effectData: { colors: [...COURT_PULSE_COLORS] },
+        }),
+    );
+}
+
+/**
+ * The windup crown on one crystal: a spoke along each direction its shards will fly, growing and brightening until the
+ * burst. `t` is 0-1 through the windup. Shared with Crystal Burst (1408).
+ */
+export function drawShardSpokes(
+    gr: IAbilityPreviewGraphics,
+    centre: { x: number; y: number },
+    ring: ProjectileRingSpec,
+    t: number,
+): void {
+    const inner = 14;
+    const outer = inner + 8 + 22 * t;
+    for (const d of projectileRingDirections(ring)) {
+        gr.moveTo(centre.x + d.x * inner, centre.y + d.y * inner);
+        gr.lineTo(centre.x + d.x * outer, centre.y + d.y * outer);
+    }
+    gr.stroke({ color: t > 0.7 ? COURT_TELEGRAPH_RED : COURT_ORCHID, width: 2, alpha: 0.35 + 0.5 * t });
+}
+
 function burst(ctx: CastBehaviourTickContext): void {
     const payload = readPayload({ castPayload: ctx.castPayload });
     const base = payload?.rotation ?? 0;
     const count = shardNovaRingCount(ctx.caster);
     getBoundUnits(ctx.engine.units, ctx.caster, COURT_CRYSTAL_ID).forEach((crystal, i) => {
-        fireProjectileRing({ count, rotation: shardNovaRingRotation(base, i, count) }, (dx, dy) =>
-            spawnDarkShard(ctx.engine, ctx.caster, crystal, dx, dy),
-        );
-        ctx.engine.addEffect(
-            new Effect({
-                x: crystal.x,
-                y: crystal.y,
-                duration: 0.35,
-                effectType: 'Pulse',
-                effectData: { colors: [...COURT_PULSE_COLORS] },
-            }),
-        );
+        burstShardRing(ctx.engine, ctx.caster, crystal, { count, rotation: shardNovaRingRotation(base, i, count) });
     });
 }
 
@@ -203,18 +232,12 @@ export const ShardNovaAbility_1402: AbilityStatic = {
         if (!payload) return;
         const t = elapsed / SHARD_NOVA_WINDUP_SEC;
         const count = shardNovaRingCount(caster);
-        const inner = 14;
-        const outer = inner + 8 + 22 * t;
         payload.crystals.forEach((stored, i) => {
             // Spokes ride on the crystal: one still ramming from Crystal Volley carries its charge along.
             const id = payload.crystalIds?.[i];
             const live = id ? engine?.getUnit?.(id) : undefined;
             const c = live?.isAlive() ? live : stored;
-            for (const d of projectileRingDirections({ count, rotation: shardNovaRingRotation(payload.rotation, i, count) })) {
-                gr.moveTo(c.x + d.x * inner, c.y + d.y * inner);
-                gr.lineTo(c.x + d.x * outer, c.y + d.y * outer);
-            }
-            gr.stroke({ color: t > 0.7 ? COURT_TELEGRAPH_RED : COURT_ORCHID, width: 2, alpha: 0.35 + 0.5 * t });
+            drawShardSpokes(gr, c, { count, rotation: shardNovaRingRotation(payload.rotation, i, count) }, t);
         });
     },
 };

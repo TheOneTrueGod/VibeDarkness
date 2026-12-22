@@ -32,9 +32,17 @@ Mission triggers in the Warcraft III style: a mission lists `TriggerDef`s (plain
 - `triggerFired` takes an optional `afterSeconds`: true only once that much battle time has passed since the trigger first fired (`firedAt`, serialized). Chain timed beats with it.
 - Finale building blocks: `addUnitTag` (e.g. `UnitTag.Cutscene` on the heroes: no HP loss of any kind, never owes orders), `lightWave` (a `LightWave` effect per standing special tile of a def; with `destroysDarkCreatures` its front kills each dark creature it reaches; waves in flight are serialized), and `victory`. Quest: Crystal Corruption's finale uses all three.
 
+### Staged scenes
+
+- `timeStop` stops the world for everyone (`engine.startTimeStop`, nobody exempt, capped at `MAX_TIME_STOP_TICK_SECONDS`). Triggers keep running during it, but world time does not: `triggerFired.afterSeconds`, `lightWave` and tile flickers wait until it ends. To follow a scene, chain on `triggerFired` with a small `afterSeconds`; it counts from when time resumes.
+- `swapUnits` trades the places of two groups, one pair every `intervalSeconds` (the first after one interval). It counts **sim ticks**, so it runs through a Time Stop. Pairs are fixed when the action runs (living units, engine order; `region` narrows `withUnits` only); a pair that loses a member is skipped. Pending trades are serialized (`unitSwaps`).
+- `playEcho` plays `echoes[counterVariable]` and raises the counter, so triggers that share the list and the counter play it in order whichever fires first. It starts a Time Stop of the echo's length and shows `EchoFigure` / `EchoLine` effects (`effect_defs/echoEffects.ts`), which run on wall time and hold at a pause plane. The effects are not in checkpoints: a client that rejoins mid-scene sees only the rest of the stop.
+- **Orders:** a hero who becomes free on the very tick a scene starts still gets that one order pause (units freeze from the next tick). The scene holds until it is answered, the order is kept until time resumes, and frozen heroes never owe orders, so nothing stalls. The Crystal Laser behaves the same way.
+- `paintTerrain` repaints cells through `TerrainManager.replaceFloorTile`, blocked ground included (not `Impassable` void). `addBattleVariable` adds to a battle variable. `pulse` draws spreading rings at a world point (render-only).
+
 ## Adding to the system
 
 - **Event:** add a member to `TriggerEvent` and a `case` in `TriggerManager.collectEventFirings`. Any per-event memory goes in serialized state, keyed `${triggerId}#${eventIndex}`.
 - **Condition:** add a `VictoryCondition` leaf (it then works for victory checks too) or a trigger-only member in `evaluateTriggerCondition`.
-- **Action:** add a member to `TriggerAction` and a `case` in `TriggerManager.runAction`. Reach engine services through `TriggerActionHost`; do not import managers directly.
+- **Action:** add a member to `TriggerAction` and a `case` in `TriggerManager.runAction`. Reach engine services through `TriggerActionHost`; do not import managers directly. Describe it in `storylines/missionOverview/missionSpawnSummary.ts` (and `missionStoryOverview.ts` if it says something).
 - Never rename a trigger `id` that has shipped: checkpoints key state by it.

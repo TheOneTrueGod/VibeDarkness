@@ -50,6 +50,87 @@ export const APPLE_LOOK = {
     leafFill: 0x5fae3c,
 } as const;
 
+type Points = readonly (readonly [number, number])[];
+
+/** Script marks around the seal's ring: one short polyline per slot, between the inner and outer circle. */
+function sealScript(slots: number, innerR: number, outerR: number): readonly Points[] {
+    // [angle offset (radians), radius blend 0 = inner, 1 = outer] per point; the slots cycle through them.
+    const marks: Points[] = [
+        [[-0.16, 0], [0.04, 1], [0.16, 0.4]],
+        [[0, 0], [0, 1], [0.18, 0.7]],
+        [[-0.14, 0.9], [0.14, 0.9], [-0.04, 0.1]],
+    ];
+    return Array.from({ length: slots }, (_, i) =>
+        marks[i % marks.length]!.map(([da, blend]) => {
+            const angle = (i / slots) * Math.PI * 2 + da;
+            const r = innerR + (outerR - innerR) * blend;
+            return [Math.cos(angle) * r, Math.sin(angle) * r] as const;
+        }),
+    );
+}
+
+/** Seal (`Seal`): a ring of violet script, bright while whole; dim with a crack across it once broken. */
+export const SEAL_LOOK = {
+    outerRadius: 11,
+    innerRadius: 6,
+    script: sealScript(9, 7.2, 9.8),
+    color: 0xc9a6ff,
+    fill: 0x3b2a55,
+    fillAlpha: 0.45,
+    brokenAlpha: 0.4,
+    crack: [[-10, -8], [-4, -4], [-5, 1], [2, 2], [1, 6], [9, 9]] as Points,
+    crackColor: 0x120a1c,
+    crackWidth: 2.5,
+} as const;
+
+/** Turns points around `(px, py)` by `angle` radians (clockwise on screen). */
+function rotatePoints(points: Points, px: number, py: number, angle: number): Points {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    return points.map(
+        ([x, y]) => [px + (x - px) * cos - (y - py) * sin, py + (x - px) * sin + (y - py) * cos] as const,
+    );
+}
+
+const BRACE_TOP_HALF: Points = [[-7, -11], [7, -11], [7, -8], [3, -8], [3, 0], [-3, 0], [-3, -8], [-7, -8]];
+const BRACE_BOTTOM_HALF: Points = [[-3, 0], [3, 0], [3, 8], [7, 8], [7, 11], [-7, 11], [-7, 8], [-3, 8]];
+
+/** Crucible brace (`CrucibleBrace`): a dark iron strut; once broken its top half leans off a glowing crack. */
+export const BRACE_LOOK = {
+    topHalf: BRACE_TOP_HALF,
+    bottomHalf: BRACE_BOTTOM_HALF,
+    leaningTopHalf: rotatePoints(BRACE_TOP_HALF, 3, 0, 0.45),
+    band: [[-5, -2], [5, -2], [5, 2], [-5, 2]] as Points,
+    fill: 0x343a46,
+    bandFill: 0x1f232c,
+    stroke: 0x8a93a3,
+    crack: [[-7, 1], [-3, -2], [-1, 1], [2, -2], [6, 0]] as Points,
+    crackColor: 0xff9a5c,
+    crackWidth: 1.5,
+} as const;
+
+/**
+ * Rune stone (`RuneStone`): a dark slab. In battle it carries the tile's glyph (`runeGlyph`); icons show
+ * anonymous scratches instead, so a UI panel never gives away a mark that light is hiding.
+ */
+export const RUNE_STONE_LOOK = {
+    slab: [[-9, 11], [-11, -5], [0, -12], [11, -5], [9, 11]] as Points,
+    slabFill: 0x2b2a36,
+    slabStroke: 0x55526a,
+    glyphRadius: 8,
+    glyphWidth: 2,
+    asleepColor: 0x9a7fd1,
+    awakeColor: 0xe2c6ff,
+    glowRadius: 14,
+    glowColor: 0xa96bff,
+    glowAlpha: 0.35,
+    scratches: [
+        [[-5, -3], [-1, 5]],
+        [[1, -5], [2, 3]],
+        [[3, -1], [6, 4]],
+    ] as readonly Points[],
+} as const;
+
 /** `#rrggbb` for a 0xRRGGBB colour. */
 export function hexColor(color: number): string {
     return `#${(color & 0xffffff).toString(16).padStart(6, '0')}`;
@@ -66,7 +147,10 @@ export function tintColor(color: number, tint: number): number {
     return out;
 }
 
-type Points = readonly (readonly [number, number])[];
+function polyline(points: Points, color: number, width: number): string {
+    const pts = points.map(([x, y]) => `${x},${y}`).join(' ');
+    return `<polyline points="${pts}" fill="none" stroke="${hexColor(color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
 
 function polygon(points: Points, fill: number, extra = ''): string {
     const pts = points.map(([x, y]) => `${x},${y}`).join(' ');
@@ -84,7 +168,7 @@ function svg(body: string): string {
 /** Visual state of a special tile icon. */
 export type SpecialTileLookState = 'default' | 'dormant' | 'active';
 
-/** SVG markup for a crystal-type tile in a state, matching `SpecialTileRenderer`; null for defs it does not draw. */
+/** SVG markup for a tile in a state, matching `SpecialTileRenderer`; null for defs without a shared shape. */
 export function specialTileIconSvg(defId: string, state: SpecialTileLookState): string | null {
     switch (defId) {
         case 'Crystal': {
@@ -123,6 +207,44 @@ export function specialTileIconSvg(defId: string, state: SpecialTileLookState): 
                     polygon(l.leaf, l.leafFill) +
                     `<circle cx="${l.body.cx}" cy="${l.body.cy}" r="${l.body.r}" fill="${hexColor(l.fill)}" stroke="${hexColor(l.stroke)}" stroke-width="1.5"/>` +
                     `<circle cx="${l.highlight.cx}" cy="${l.highlight.cy}" r="${l.highlight.r}" fill="${hexColor(l.highlightFill)}" fill-opacity="${l.highlightAlpha}"/>`,
+            );
+        }
+        case 'Seal': {
+            const l = SEAL_LOOK;
+            const broken = state === 'active';
+            const ring =
+                `<circle cx="0" cy="0" r="${l.outerRadius}" fill="${hexColor(l.fill)}" fill-opacity="${l.fillAlpha}" stroke="${hexColor(l.color)}" stroke-width="1.5"/>` +
+                `<circle cx="0" cy="0" r="${l.innerRadius}" fill="none" stroke="${hexColor(l.color)}" stroke-width="1"/>` +
+                l.script.map((mark) => polyline(mark, l.color, 1)).join('');
+            return svg(
+                `<g opacity="${broken ? l.brokenAlpha : 1}">${ring}</g>` +
+                    (broken ? polyline(l.crack, l.crackColor, l.crackWidth) : ''),
+            );
+        }
+        case 'CrucibleBrace': {
+            const l = BRACE_LOOK;
+            const iron = `stroke="${hexColor(l.stroke)}" stroke-width="1"`;
+            return svg(
+                state === 'active'
+                    ? polygon(l.bottomHalf, l.fill, iron) +
+                          polygon(l.leaningTopHalf, l.fill, iron) +
+                          polyline(l.crack, l.crackColor, l.crackWidth)
+                    : polygon(l.topHalf, l.fill, iron) +
+                          polygon(l.bottomHalf, l.fill, iron) +
+                          polygon(l.band, l.bandFill, iron),
+            );
+        }
+        case 'RuneStone': {
+            const l = RUNE_STONE_LOOK;
+            const awake = state === 'active';
+            const glow = awake
+                ? `<circle cx="0" cy="0" r="12" fill="${hexColor(l.glowColor)}" fill-opacity="${l.glowAlpha}"/>`
+                : '';
+            const color = awake ? l.awakeColor : l.asleepColor;
+            return svg(
+                glow +
+                    polygon(l.slab, l.slabFill, `stroke="${hexColor(l.slabStroke)}" stroke-width="1"`) +
+                    l.scratches.map((mark) => polyline(mark, color, 1.5)).join(''),
             );
         }
         default:

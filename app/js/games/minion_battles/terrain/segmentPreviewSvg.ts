@@ -25,6 +25,8 @@ export const SEGMENT_PREVIEW_PRIORITY: Record<TerrainType, number> = {
     [TerrainType.ThickGrass]: 1,
     // Same as Thick Grass: Flowers is a Thick Grass variant.
     [TerrainType.Flowers]: 1,
+    // Runtime-only; never authored into a segment. A barrier, so it ranks with Rock.
+    [TerrainType.SealedFloor]: 4,
     [TerrainType.Grass]: 0,
 };
 

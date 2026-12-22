@@ -59,7 +59,7 @@ import {
 } from './homeBase';
 import type { MissionResult } from '../../../types';
 import { enemySpawnDefToSpawnDefinition } from '../game/units/spawning/adapters';
-import { getEnemyHealthMultiplier } from '../constants/enemyConstants';
+import { enemyHealthMultiplierFor } from '../game/units/enemyHealthScaling';
 import { playerKnowsReactions } from '../resources/Reflex';
 import { getSpecialTileDef } from './specialTileDefs';
 import {
@@ -448,11 +448,11 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
         engine.registerPlayerControl(controlDefs, assignmentsByGroup);
 
         // Add enemies (health scaled by frozen player-character roster size)
-        const enemyHealthMult = getEnemyHealthMultiplier(engine.enemyScalingPlayerCount);
         for (const e of this.enemies) {
             const def = enemySpawnDefToSpawnDefinition(e, 'ai');
             const stats = resolveEnemySpawnStats(e);
-            def.hp = Math.round(stats.hp * (e.teamId === 'enemy' ? enemyHealthMult : 1));
+            const healthMult = e.teamId === 'enemy' ? enemyHealthMultiplierFor(e.characterId, engine.enemyScalingPlayerCount) : 1;
+            def.hp = Math.round(stats.hp * healthMult);
             def.speed = stats.speed;
             const [unit] = engine.spawnUnit(def, 'initialGameSpawn');
             if (!unit) continue;
@@ -508,6 +508,9 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
                 if (p.dormant !== undefined) tile.dormant = p.dormant;
                 if (p.lightDrainImmune !== undefined) tile.lightDrainImmune = p.lightDrainImmune;
                 if (p.activationLocked !== undefined) tile.activationLocked = p.activationLocked;
+                if (p.groupId !== undefined) tile.groupId = p.groupId;
+                if (p.symbol !== undefined) tile.symbol = p.symbol;
+                if (p.activation !== undefined) tile.activation = p.activation;
                 engine.addSpecialTile(tile);
             }
         }

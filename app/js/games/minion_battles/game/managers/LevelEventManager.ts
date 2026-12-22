@@ -18,7 +18,7 @@ import type {
 import { getBaseSpawnDefs, resolveEnemySpawnStats } from '../units/unit_defs/unitDef';
 import { spawnUnit } from '../units/spawning/spawnUnit';
 import { enemySpawnDefToSpawnDefinition, spawnWaveEntryToSpawnDefinition } from '../units/spawning/adapters';
-import { getEnemyHealthMultiplier } from '../../constants/enemyConstants';
+import { enemyHealthMultiplierFor } from '../units/enemyHealthScaling';
 import { TriggerManager, type SerializedTriggerState, type TriggerActionHost } from '../triggers/TriggerManager';
 import type { TriggerDef } from '../triggers/triggerTypes';
 import { evaluateTriggerCondition, evaluateVictoryCondition } from '../triggers/missionConditions';
@@ -29,7 +29,7 @@ import {
     type ProgressMilestone,
 } from '../units/spawning/spawnReductions';
 import { darkShare, lerpByShare } from '../lighting/darkShare';
-import { wakeSpecialTile } from '../specialTiles/wakeSpecialTile';
+import { extinguishTile, wakeSpecialTile } from '../specialTiles/wakeSpecialTile';
 
 /** Darkness-scaled spawns sample the arena's darkness at most once per this many ticks (deterministic, tick-based). */
 const DARKNESS_SPAWN_CHECK_TICKS = 10;
@@ -95,15 +95,19 @@ export class LevelEventManager {
             extinguishSpecialTile: (tileId, lock) => {
                 const tile = this.ctx.specialTiles.find((t) => t.id === tileId);
                 if (!tile || tile.hp <= 0) return;
-                tile.dormant = true;
-                tile.activationProgress = undefined;
-                if (lock) tile.activationLocked = true;
+                extinguishTile(tile, lock);
             },
             lockSpecialTileActivation: (tileId) => {
                 const tile = this.ctx.specialTiles.find((t) => t.id === tileId);
                 if (!tile || tile.hp <= 0) return;
                 tile.activationLocked = true;
                 if (tile.dormant) tile.activationProgress = undefined;
+            },
+            paintTerrain: (cells, terrain) => {
+                for (const { col, row } of cells) this.ctx.terrainManager?.replaceFloorTile(col, row, terrain);
+            },
+            startTimeStop: (seconds) => {
+                this.ctx.startTimeStop({ durationTickSeconds: seconds });
             },
         };
     }
@@ -248,16 +252,18 @@ export class LevelEventManager {
         }
     }
 
-    private executeSpawnWaveSpawns(spawns: SpawnWaveEntry[]): void {
-        const enemyHealthMult = getEnemyHealthMultiplier(this.ctx.enemyScalingPlayerCount);
+    private enemyHealthMultFor(teamId: string, characterId: string): number {
+        return teamId === 'enemy' ? enemyHealthMultiplierFor(characterId, this.ctx.enemyScalingPlayerCount) : 1;
+    }
 
+    private executeSpawnWaveSpawns(spawns: SpawnWaveEntry[]): void {
         for (const entry of this.resolveSpawnEntries(spawns)) {
             const base = BASE_SPAWN_DEFS[entry.characterId];
             if (!base) continue;
 
             const def = spawnWaveEntryToSpawnDefinition(base, entry, 'ai');
             const stats = resolveEnemySpawnStats({ ...base, ...entry });
-            def.hp = Math.round(stats.hp * (base.teamId === 'enemy' ? enemyHealthMult : 1));
+            def.hp = Math.round(stats.hp * this.enemyHealthMultFor(base.teamId, entry.characterId));
             def.speed = stats.speed;
 
             spawnUnit(this.ctx, def, undefined);
@@ -295,11 +301,10 @@ export class LevelEventManager {
     /** Spawns mission-defined enemies at exact positions, with player-count health scaling. */
     private executeEnemySpawnDefs(defs: EnemySpawnDef[] | undefined): void {
         if (!defs?.length) return;
-        const enemyHealthMult = getEnemyHealthMultiplier(this.ctx.enemyScalingPlayerCount);
         for (const enemyDef of defs) {
             const def = enemySpawnDefToSpawnDefinition(enemyDef, 'ai');
             const stats = resolveEnemySpawnStats(enemyDef);
-            def.hp = Math.round(stats.hp * (enemyDef.teamId === 'enemy' ? enemyHealthMult : 1));
+            def.hp = Math.round(stats.hp * this.enemyHealthMultFor(enemyDef.teamId, enemyDef.characterId));
             def.speed = stats.speed;
 
             spawnUnit(this.ctx, def, undefined);
@@ -417,8 +422,6 @@ export class LevelEventManager {
             ? scaling.maxUnits.base + Math.floor(scaling.maxUnits.perShare * share)
             : null;
 
-        const enemyHealthMult = getEnemyHealthMultiplier(this.ctx.enemyScalingPlayerCount);
-
         const maxUnits = evt.maxUnits;
         const unitCountByTeam: Record<string, number> | null =
             maxUnits != null
@@ -444,7 +447,7 @@ export class LevelEventManager {
 
             const def = spawnWaveEntryToSpawnDefinition(base, entry, 'ai');
             const stats = resolveEnemySpawnStats({ ...base, ...entry });
-            def.hp = Math.round(stats.hp * (base.teamId === 'enemy' ? enemyHealthMult : 1));
+            def.hp = Math.round(stats.hp * this.enemyHealthMultFor(base.teamId, entry.characterId));
             def.speed = stats.speed;
 
             if (maxUnits != null) {

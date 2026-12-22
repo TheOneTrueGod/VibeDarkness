@@ -15,10 +15,8 @@ import { spawnUnit } from '../game/units/spawning/spawnUnit';
 import type { SpawnDefinition, SpawnPlacement } from '../game/units/spawning/spawnDefinition';
 import type { SpawnUnitContext } from '../game/units/spawning/spawnUnit';
 import { resolveEnemySpawnStats } from '../game/units/unit_defs/unitDef';
-import {
-    ENEMY_SWARMLING,
-    getEnemyHealthMultiplier,
-} from '../constants/enemyConstants';
+import { ENEMY_SWARMLING } from '../constants/enemyConstants';
+import { enemyHealthMultiplierFor } from '../game/units/enemyHealthScaling';
 import type { EnemySpawnDef } from '../storylines/types';
 import type { SpawnBehaviour } from '../storylines/types';
 import type { ActiveDarknessStrength } from '../../../darknessStrength/resolve';
@@ -236,7 +234,7 @@ export function applyEffect(
             const teamId = effect.teamId ?? template?.teamId ?? 'enemy';
             const stats = resolveEnemySpawnStats({ characterId: effect.characterId });
             const enemyHealthMult =
-                teamId === 'enemy' ? getEnemyHealthMultiplier(engine.enemyScalingPlayerCount) : 1;
+                teamId === 'enemy' ? enemyHealthMultiplierFor(effect.characterId, engine.enemyScalingPlayerCount) : 1;
             const def: SpawnDefinition = {
                 characterId: effect.characterId,
                 name: template?.name,

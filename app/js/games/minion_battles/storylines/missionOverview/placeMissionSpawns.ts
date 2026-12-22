@@ -8,7 +8,7 @@
  */
 import type { GameEngine } from '../../game/GameEngine';
 import type { Unit } from '../../game/units/Unit';
-import { getEnemyHealthMultiplier } from '../../constants/enemyConstants';
+import { enemyHealthMultiplierFor } from '../../game/units/enemyHealthScaling';
 import { enemySpawnDefToSpawnDefinition, spawnWaveEntryToSpawnDefinition } from '../../game/units/spawning/adapters';
 import { getBaseSpawnDefs, resolveEnemySpawnStats } from '../../game/units/unit_defs/unitDef';
 import type { EnemySpawnDef, SpawnWaveEntry } from '../types';
@@ -26,14 +26,15 @@ function spawnsAround(spawns: readonly SpawnWaveEntry[], x: number, y: number, r
 }
 
 function placeWaveEntries(engine: GameEngine, spawns: readonly SpawnWaveEntry[]): Unit[] {
-    const hpMult = getEnemyHealthMultiplier(engine.enemyScalingPlayerCount);
     const spawned: Unit[] = [];
     for (const entry of spawns) {
         const base = BASE_SPAWN_DEFS[entry.characterId];
         if (!base) continue;
         const def = spawnWaveEntryToSpawnDefinition(base, entry, 'ai');
         const stats = resolveEnemySpawnStats({ ...base, ...entry });
-        def.hp = Math.round(stats.hp * (base.teamId === 'enemy' ? hpMult : 1));
+        const healthMult =
+            base.teamId === 'enemy' ? enemyHealthMultiplierFor(entry.characterId, engine.enemyScalingPlayerCount) : 1;
+        def.hp = Math.round(stats.hp * healthMult);
         def.speed = stats.speed;
         spawned.push(...engine.spawnUnit(def, 'initialGameSpawn'));
     }
@@ -42,12 +43,15 @@ function placeWaveEntries(engine: GameEngine, spawns: readonly SpawnWaveEntry[])
 
 function placeEnemyDefs(engine: GameEngine, defs: readonly EnemySpawnDef[] | undefined): Unit[] {
     if (!defs?.length) return [];
-    const hpMult = getEnemyHealthMultiplier(engine.enemyScalingPlayerCount);
     const spawned: Unit[] = [];
     for (const enemyDef of defs) {
         const def = enemySpawnDefToSpawnDefinition(enemyDef, 'ai');
         const stats = resolveEnemySpawnStats(enemyDef);
-        def.hp = Math.round(stats.hp * (enemyDef.teamId === 'enemy' ? hpMult : 1));
+        const healthMult =
+            enemyDef.teamId === 'enemy'
+                ? enemyHealthMultiplierFor(enemyDef.characterId, engine.enemyScalingPlayerCount)
+                : 1;
+        def.hp = Math.round(stats.hp * healthMult);
         def.speed = stats.speed;
         spawned.push(...engine.spawnUnit(def, 'initialGameSpawn'));
     }
