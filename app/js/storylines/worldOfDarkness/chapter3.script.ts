@@ -90,6 +90,8 @@ export const WIZARDS_TOWER_EYES_OPEN_LINE = 'In the great circle, the figure ope
 
 export const chapter3Scripts = {
     campsite_ch3: coreUpgradeScript,
+    core_upgrade_ch3_garden: coreUpgradeScript,
+    core_upgrade_ch3_tower: coreUpgradeScript,
     east_of_the_cave: {
         name: 'East of the Cave',
         description:
@@ -210,7 +212,7 @@ export const chapter3Scripts = {
         ),
     },
     wizards_tower_west: {
-        name: 'The Western Rooms',
+        name: 'The Study',
         description: 'Two seals are broken. Two more hold the figure in the circle, among the books on the far side of the tower.',
         objectives: {
             break_library_seal: 'Break the seal in the great library',

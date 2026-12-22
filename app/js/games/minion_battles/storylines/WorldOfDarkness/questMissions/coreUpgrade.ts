@@ -159,3 +159,21 @@ export class CoreUpgradeMission extends BaseMissionDef {
 export const CORE_UPGRADE_CH3_MISSION_ID = 'campsite_ch3';
 
 export const CORE_UPGRADE_CH3 = new CoreUpgradeMission(CORE_UPGRADE_CH3_MISSION_ID, castleMapPosition(59, 50), { picks: 1 });
+
+/** After The Garden Heart: right of its node, in the queen's garden. */
+export const CORE_UPGRADE_CH3_GARDEN_MISSION_ID = 'core_upgrade_ch3_garden';
+
+export const CORE_UPGRADE_CH3_GARDEN = new CoreUpgradeMission(
+    CORE_UPGRADE_CH3_GARDEN_MISSION_ID,
+    castleMapPosition(63.25, 47),
+    { picks: 1 },
+);
+
+/** After The Court Magician: north of its node, above the wizard's tower. */
+export const CORE_UPGRADE_CH3_TOWER_MISSION_ID = 'core_upgrade_ch3_tower';
+
+export const CORE_UPGRADE_CH3_TOWER = new CoreUpgradeMission(
+    CORE_UPGRADE_CH3_TOWER_MISSION_ID,
+    castleMapPosition(62.5, 43.5),
+    { picks: 1 },
+);

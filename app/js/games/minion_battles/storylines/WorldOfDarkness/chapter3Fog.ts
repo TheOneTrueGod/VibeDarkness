@@ -11,7 +11,11 @@ import {
     CAMPSITE_CH3_TRAINING_MISSION_ID,
     CAMPSITE_CH3_WALLS_MISSION_ID,
 } from './questMissions/campsite';
-import { CORE_UPGRADE_CH3_MISSION_ID } from './questMissions/coreUpgrade';
+import {
+    CORE_UPGRADE_CH3_GARDEN_MISSION_ID,
+    CORE_UPGRADE_CH3_MISSION_ID,
+    CORE_UPGRADE_CH3_TOWER_MISSION_ID,
+} from './questMissions/coreUpgrade';
 import { THE_CASTLE_COURTYARD_MISSION_ID } from './missions/012_the_castle_courtyard';
 import { CASTLE_CROSSROADS_MISSION_ID } from './missions/014_castle_crossroads';
 import { GREAT_HALL_MISSION_ID } from './missions/015_great_hall';
@@ -56,6 +60,7 @@ export function chapter3MapFog(): CampaignMapFogDef {
             [CAMPSITE_CH3_TRAINING_MISSION_ID]: [tiles(58, 47, 2, 1)],
             [OVERGROWN_GARDEN_MISSION_ID]: [tiles(62, 48, 2, 1), tiles(62, 49)],
             [GARDEN_HEART_MISSION_ID]: [tiles(62, 47, 2, 1)],
+            [CORE_UPGRADE_CH3_GARDEN_MISSION_ID]: [tiles(63, 47)],
             [CASTLE_CROSSROADS_MISSION_ID]: [tiles(61, 46, 1, 2)],
             [CHAPEL_WING_MISSION_ID]: [tiles(62, 46, 2, 1)],
             [EAST_WALL_WALK_MISSION_ID]: [tiles(64, 43, 1, 7)],
@@ -64,6 +69,7 @@ export function chapter3MapFog(): CampaignMapFogDef {
             [WIZARDS_TOWER_WEST_MISSION_ID]: [tiles(62, 43, 1, 3)],
             // The tower rooms round the node, all already cleared by the two Wizard's Tower nodes.
             [COURT_MAGICIAN_TOWER_MISSION_ID]: [tiles(62, 44, 2, 2)],
+            [CORE_UPGRADE_CH3_TOWER_MISSION_ID]: [tiles(62, 43, 2, 1)],
             [BARRACKS_WING_MISSION_ID]: [tiles(59, 46, 2, 1)],
             [WEST_WALL_WALK_MISSION_ID]: [tiles(58, 43, 1, 7)],
             [ROYAL_CHAMBERS_MISSION_ID]: [tiles(59, 44, 1, 2)],

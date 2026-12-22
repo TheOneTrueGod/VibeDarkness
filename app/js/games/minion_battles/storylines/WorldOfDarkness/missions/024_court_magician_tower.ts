@@ -6,7 +6,7 @@
  * the circle's standing stones) is moved to open ground by `defineCastleMission`.
  *
  * The Mission Map node sits on the great circle, where the four rooms meet, clear of both Wizard's
- * Tower nodes and of the line from the east wall walk to the walls campsite.
+ * Tower nodes. Both of those must be won to unlock it (`requiresAll` edges).
  */
 
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';

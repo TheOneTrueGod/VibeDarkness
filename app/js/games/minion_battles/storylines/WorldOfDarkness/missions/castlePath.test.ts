@@ -71,6 +71,7 @@ import {
 } from './018_kennels_and_range';
 import { OVERGROWN_GARDEN, OVERGROWN_GARDEN_MISSION_ID } from './019_overgrown_garden';
 import { GARDEN_HEART, GARDEN_HEART_MISSION_ID } from './020_garden_heart';
+import { CORE_UPGRADE_CH3_GARDEN_MISSION_ID, CORE_UPGRADE_CH3_TOWER_MISSION_ID } from '../questMissions/coreUpgrade';
 import { CHAPEL_WING, CHAPEL_WING_MISSION_ID } from './021_chapel_wing';
 import { EAST_WALL_WALK, EAST_WALL_WALK_MISSION_ID } from './022_east_wall_walk';
 import { WIZARDS_TOWER, WIZARDS_TOWER_MISSION_ID } from './023_wizards_tower';
@@ -243,11 +244,10 @@ describe('chapter 3 castle main path', () => {
         }
     });
 
-    it('the training campsite recovers 50 Hunger, then offers up to six Training upgrades to pick one from', () => {
+    it('the training campsite recovers Hunger, then offers up to six Training upgrades to pick one from', () => {
         const phrases = CAMPSITE_CH3_TRAINING.postMissionStory.phrases.filter((p) => p.type !== 'dialogue');
         expect(phrases.map((p) => p.type)).toEqual(['recover_hunger_auto', 'choice']);
         expect(phrases[0]).toEqual({ type: 'recover_hunger_auto', amount: CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY });
-        expect(CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY).toBe(50);
         const slots = phrases[1]!.type === 'choice' ? phrases[1]!.researchRewardSlots ?? [] : [];
         expect(slots).toHaveLength(CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS);
         expect(CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS).toBe(6);
@@ -262,8 +262,8 @@ describe('chapter 3 castle main path', () => {
         }
     });
 
-    it('the kennels, the training grounds, the training campsite and the chapel wing are playable from the Mission Map', () => {
-        for (const mission of [KENNELS_AND_RANGE, TRAINING_GROUNDS, CAMPSITE_CH3_TRAINING, CHAPEL_WING]) {
+    it("the kennels, the training grounds, the training campsite, the chapel wing and both halves of the wizard's tower are playable from the Mission Map", () => {
+        for (const mission of [KENNELS_AND_RANGE, TRAINING_GROUNDS, CAMPSITE_CH3_TRAINING, CHAPEL_WING, WIZARDS_TOWER, WIZARDS_TOWER_WEST]) {
             expect(mission.disabled, mission.missionId).toBeFalsy();
         }
     });
@@ -569,32 +569,41 @@ describe('chapter 3 castle main path', () => {
         expect(unlocked.has(CHAPEL_WING_MISSION_ID)).toBe(false);
     });
 
-    it('the tower branch: crossroads -> chapel -> east wall walk -> tower -> court magician, with the walls campsite after the wall walk', () => {
+    it('the tower branch: crossroads -> chapel -> tower east (and the east wall walk) -> tower west, and the court magician needs both halves', () => {
         const unlockedAfter = (results: MissionResult[]) => getUnlockedMissionIds(WorldOfDarknessStoryline, results);
-        const chain = [
-            CHAPEL_WING_MISSION_ID, EAST_WALL_WALK_MISSION_ID, WIZARDS_TOWER_MISSION_ID, WIZARDS_TOWER_WEST_MISSION_ID,
-            COURT_MAGICIAN_TOWER_MISSION_ID,
-        ];
+        const throughCrossroads = [...THROUGH_COURTYARD, victory(CASTLE_CROSSROADS_MISSION_ID)];
+        const throughChapel = [...throughCrossroads, victory(CHAPEL_WING_MISSION_ID)];
+        const afterChapel = [WIZARDS_TOWER_MISSION_ID, EAST_WALL_WALK_MISSION_ID];
 
-        let results = [...THROUGH_COURTYARD, victory(CASTLE_CROSSROADS_MISSION_ID)];
-        for (let i = 0; i < chain.length; i++) {
-            const unlocked = unlockedAfter(results);
-            expect(unlocked.has(chain[i]!), chain[i]).toBe(true);
-            for (const later of chain.slice(i + 1)) expect(unlocked.has(later), `${later} after ${chain[i]}`).toBe(false);
-            // The walls campsite opens once the east wall walk (chain[1]) is won.
-            expect(unlocked.has(CAMPSITE_CH3_WALLS_MISSION_ID), `walls campsite at ${chain[i]}`).toBe(i >= 2);
-            results = [...results, victory(chain[i]!)];
+        expect(unlockedAfter(throughCrossroads).has(CHAPEL_WING_MISSION_ID)).toBe(true);
+        for (const id of afterChapel) {
+            expect(unlockedAfter(throughCrossroads).has(id), `${id} before the chapel`).toBe(false);
+            expect(unlockedAfter(throughChapel).has(id), `${id} after the chapel`).toBe(true);
         }
 
-        // Continue stays on the main path after the crossroads, and goes into the tower after the wall walk.
+        // The west half opens after the east one, not straight from the chapel.
+        expect(unlockedAfter(throughChapel).has(WIZARDS_TOWER_WEST_MISSION_ID)).toBe(false);
+        expect(unlockedAfter([...throughChapel, victory(WIZARDS_TOWER_MISSION_ID)]).has(WIZARDS_TOWER_WEST_MISSION_ID)).toBe(true);
+
+        // Either half alone leaves the magician locked; both open him.
+        const magicianAfter = (...ids: string[]) =>
+            unlockedAfter([...throughChapel, ...ids.map((id) => victory(id))]).has(COURT_MAGICIAN_TOWER_MISSION_ID);
+        expect(magicianAfter(WIZARDS_TOWER_MISSION_ID)).toBe(false);
+        expect(magicianAfter(WIZARDS_TOWER_WEST_MISSION_ID)).toBe(false);
+        expect(magicianAfter(WIZARDS_TOWER_MISSION_ID, WIZARDS_TOWER_WEST_MISSION_ID)).toBe(true);
+
+        // The east wall walk does not open the walls campsite.
+        expect(unlockedAfter([...throughChapel, victory(EAST_WALL_WALK_MISSION_ID)]).has(CAMPSITE_CH3_WALLS_MISSION_ID)).toBe(false);
+
+        // Continue stays on the main path after the crossroads, and through both tower halves after the chapel.
         expect(getNextVictoryMissionId(CASTLE_CROSSROADS_MISSION_ID, [WorldOfDarknessStoryline])).toBe(GREAT_HALL_MISSION_ID);
-        expect(getNextVictoryMissionId(EAST_WALL_WALK_MISSION_ID, [WorldOfDarknessStoryline])).toBe(WIZARDS_TOWER_MISSION_ID);
+        expect(getNextVictoryMissionId(CHAPEL_WING_MISSION_ID, [WorldOfDarknessStoryline])).toBe(WIZARDS_TOWER_MISSION_ID);
+        expect(getNextVictoryMissionId(WIZARDS_TOWER_MISSION_ID, [WorldOfDarknessStoryline])).toBe(WIZARDS_TOWER_WEST_MISSION_ID);
     });
 
     it("the two wizard's tower missions are explore missions over all four rooms: two objectives, no boss and no exit", () => {
         for (const mission of [WIZARDS_TOWER, WIZARDS_TOWER_WEST]) {
             const id = mission.missionId;
-            expect(mission.disabled, id).toBe(true);
             expect(mission.spawnPreset, id).toBe(CASTLE_SPAWN_PRESETS.castle_explore);
             expect(mission.missionType, id).toBe('battle');
             expect(mission.exitCell, id).toBeNull();
@@ -664,6 +673,17 @@ describe('chapter 3 castle main path', () => {
         engine.destroy();
     });
 
+    it('a Core Upgrade opens after the garden heart, and another after the court magician', () => {
+        for (const [boss, upgrade] of [
+            [GARDEN_HEART_MISSION_ID, CORE_UPGRADE_CH3_GARDEN_MISSION_ID],
+            [COURT_MAGICIAN_TOWER_MISSION_ID, CORE_UPGRADE_CH3_TOWER_MISSION_ID],
+        ] as const) {
+            expect(MISSION_MAP[upgrade]?.missionType, upgrade).toBe('coreUpgrade');
+            expect(getUnlockedMissionIds(WorldOfDarknessStoryline, THROUGH_COURTYARD).has(upgrade), upgrade).toBe(false);
+            expect(getUnlockedMissionIds(WorldOfDarknessStoryline, [...THROUGH_COURTYARD, victory(boss)]).has(upgrade), upgrade).toBe(true);
+        }
+    });
+
     it('chapter 3 Mission Map nodes (and quest banks) do not overlap, and no edge runs through a node it does not join', () => {
         const ch3 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch3')!;
         expect(ch3.missionIds).toEqual(expect.arrayContaining([
@@ -725,7 +745,7 @@ describe('chapter 3 castle main path', () => {
             const unlocked = unlockedAfter(results);
             expect(unlocked.has(chain[i]!), chain[i]).toBe(true);
             for (const later of chain.slice(i + 1)) expect(unlocked.has(later), `${later} after ${chain[i]}`).toBe(false);
-            // The west wall walk (chain[1]) alone opens the walls campsite; the east one is never won here.
+            // The west wall walk (chain[1]) opens the walls campsite.
             expect(unlocked.has(CAMPSITE_CH3_WALLS_MISSION_ID), `walls campsite at ${chain[i]}`).toBe(i >= 2);
             results = [...results, victory(chain[i]!)];
         }

@@ -1,7 +1,7 @@
 /**
  * The East Wall Walk - Chapter 3. From the breach (64_46) up the winding east wall walk through
  * the murder-hole galleries (64_45) to the guard room (64_44) at the wizard's tower door, under the
- * standard castle spawn cadence. The walls campsite unlocks after it.
+ * standard castle spawn cadence. Nothing unlocks after it.
  */
 
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';

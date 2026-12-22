@@ -27,7 +27,7 @@ import { UnitTag } from '../../../game/units/unitTag';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { TerrainType } from '../../../terrain/TerrainType';
 import { RUNE_STONE_TILE_DEFAULTS, SEAL_TILE_DEFAULTS } from '../../specialTileDefs';
-import { MISSION_MAP_DISABLED, type SpecialTilePlacement } from '../../types';
+import type { SpecialTilePlacement } from '../../types';
 import { SEGMENT_62_45_WIZARDS_STUDY } from '../MapSegments/castle/62_45_wizards_study';
 import { castlePoi, defineCastleMission, type CastlePlacedEnemySpec } from './castle/castleMission';
 import { cellCentre } from './castle/castleSpawnPresets';
@@ -248,7 +248,6 @@ const TRIGGERS: readonly TriggerDef[] = [
 ];
 
 export const WIZARDS_TOWER_WEST = defineCastleMission({
-    disabled: MISSION_MAP_DISABLED,
     id: WIZARDS_TOWER_WEST_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

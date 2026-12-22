@@ -3,7 +3,7 @@
  * Also: quest slot bank unlock / eligibility / join-fill placement helpers.
  */
 
-import type { CampaignChapterDef, StorylineDef } from './types';
+import type { CampaignChapterDef, StorylineDef, StorylineFlowEdge } from './types';
 import type { MissionResult } from '../../../types';
 import { getQuestDef, listQuestsForCampaign } from './questRegistry';
 import type {
@@ -137,7 +137,8 @@ export function getHighestUnlockedChapterIndex(
 
 /**
  * Missions next in line after a result: the target of every edge whose result (and quest bank gate) is
- * met. Ignores chapter locks, which {@link getUnlockedMissionIds} applies on top.
+ * met. `requiresAll` edges count only once every such edge into the same target is met. Ignores chapter
+ * locks, which {@link getUnlockedMissionIds} applies on top.
  */
 export function getMissionIdsFollowingResults(
     storyline: StorylineDef,
@@ -145,17 +146,19 @@ export function getMissionIdsFollowingResults(
     questResults: QuestResult[] = [],
 ): Set<string> {
     const following = new Set<string>();
+    const edges = storyline.edges ?? [];
     const latest = latestMissionResultsOnly(missionResults);
-    for (const edge of storyline.edges ?? []) {
-        const fromResult = latest.find((r) => r.missionId === edge.fromMissionId && r.result === edge.result);
-        if (!fromResult) continue;
-        if (edge.requiresQuestBankId) {
-            const bank = (storyline.questSlotBanks ?? []).find((b) => b.id === edge.requiresQuestBankId);
-            if (!bank || !isQuestBankRequiredClearsSatisfied(bank, questResults)) {
-                continue;
-            }
-        }
-        following.add(edge.toMissionId);
+    const isMet = (edge: StorylineFlowEdge): boolean => {
+        if (!latest.some((r) => r.missionId === edge.fromMissionId && r.result === edge.result)) return false;
+        if (!edge.requiresQuestBankId) return true;
+        const bank = (storyline.questSlotBanks ?? []).find((b) => b.id === edge.requiresQuestBankId);
+        return bank != null && isQuestBankRequiredClearsSatisfied(bank, questResults);
+    };
+    for (const edge of edges) {
+        const needed = edge.requiresAll
+            ? edges.filter((e) => e.requiresAll && e.toMissionId === edge.toMissionId)
+            : [edge];
+        if (needed.every(isMet)) following.add(edge.toMissionId);
     }
     return following;
 }
@@ -164,6 +167,7 @@ export function getMissionIdsFollowingResults(
  * Return set of mission IDs that are unlocked for this storyline given campaign missionResults.
  * Unlocked = start mission + any toMissionId where fromMissionId has a matching result.
  * Edges with `requiresQuestBankId` also need that bank's requiredClears satisfied (via questResults).
+ * `requiresAll` edges into one mission must all be met.
  *
  * When the storyline defines `chapters`, unlock is additionally gated by chapter: an unlocked
  * chapter's "entry" missions (no incoming edge from the same chapter) become available, and any

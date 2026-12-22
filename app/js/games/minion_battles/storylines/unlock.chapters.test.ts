@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MissionResult } from '../../../types';
 import type { QuestResult } from './questTypes';
+import type { StorylineDef } from './types';
 import {
     getAllMissionIdsInOrder,
     getCampaignChapters,
@@ -48,6 +49,35 @@ describe('isChapterUnlocked', () => {
         expect(isChapterUnlocked(wodChapters[1], 1, THROUGH_CORE_AWAKENING)).toBe(true);
     });
 
+});
+
+describe('requiresAll edges', () => {
+    const storyline: StorylineDef = {
+        id: 'test_requires_all',
+        title: 'Test',
+        startMissionId: 'start',
+        edges: [
+            { fromMissionId: 'a', result: 'victory', toMissionId: 'joint', requiresAll: true },
+            { fromMissionId: 'b', result: 'victory', toMissionId: 'joint', requiresAll: true },
+            { fromMissionId: 'shortcut', result: 'victory', toMissionId: 'joint' },
+            { fromMissionId: 'a', result: 'victory', toMissionId: 'either' },
+            { fromMissionId: 'b', result: 'victory', toMissionId: 'either' },
+        ],
+    };
+    const unlocks = (id: string, ...results: MissionResult[]) => getUnlockedMissionIds(storyline, results).has(id);
+
+    it('unlock their target only once every one of them is met', () => {
+        expect(unlocks('joint', victory('a'))).toBe(false);
+        expect(unlocks('joint', victory('b'))).toBe(false);
+        expect(unlocks('joint', victory('a'), { missionId: 'b', result: 'defeat' })).toBe(false);
+        expect(unlocks('joint', victory('b'), victory('a'))).toBe(true);
+    });
+
+    it('leave ordinary edges alone: any one is enough, even into the same target', () => {
+        expect(unlocks('either', victory('a'))).toBe(true);
+        expect(unlocks('either', victory('b'))).toBe(true);
+        expect(unlocks('joint', victory('shortcut'))).toBe(true);
+    });
 });
 
 describe('admin-only Chapter 0', () => {

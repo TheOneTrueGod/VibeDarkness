@@ -20,7 +20,11 @@ import {
     CAMPSITE_CH3_TRAINING_MISSION_ID,
     CAMPSITE_CH3_WALLS_MISSION_ID,
 } from './questMissions/campsite';
-import { CORE_UPGRADE_CH3_MISSION_ID } from './questMissions/coreUpgrade';
+import {
+    CORE_UPGRADE_CH3_GARDEN_MISSION_ID,
+    CORE_UPGRADE_CH3_MISSION_ID,
+    CORE_UPGRADE_CH3_TOWER_MISSION_ID,
+} from './questMissions/coreUpgrade';
 import {
     WOD_CH3_MAP_BACKGROUND,
     WOD_CH3_MAP_SCALE,
@@ -265,16 +269,19 @@ export const WorldOfDarknessStoryline: StorylineDef = {
         // kennels edge, so Continue after the courtyard goes to Kennels and Range.
         { fromMissionId: THE_CASTLE_COURTYARD_MISSION_ID, result: 'victory', toMissionId: OVERGROWN_GARDEN_MISSION_ID },
         { fromMissionId: OVERGROWN_GARDEN_MISSION_ID, result: 'victory', toMissionId: GARDEN_HEART_MISSION_ID },
-        // Wizard tower branch east from the crossroads: chapel -> east wall walk -> tower east -> tower west -> magician.
+        { fromMissionId: GARDEN_HEART_MISSION_ID, result: 'victory', toMissionId: CORE_UPGRADE_CH3_GARDEN_MISSION_ID },
+        // Wizard tower branch east from the crossroads: the chapel opens the tower's east half and the east
+        // wall walk, the east half opens the west one (The Study), and the magician needs both halves won.
         // Listed after the great hall edge, so Continue after the crossroads goes to the great hall.
         { fromMissionId: CASTLE_CROSSROADS_MISSION_ID, result: 'victory', toMissionId: CHAPEL_WING_MISSION_ID },
+        // Tower first, so Continue after the chapel goes into the tower.
+        { fromMissionId: CHAPEL_WING_MISSION_ID, result: 'victory', toMissionId: WIZARDS_TOWER_MISSION_ID },
         { fromMissionId: CHAPEL_WING_MISSION_ID, result: 'victory', toMissionId: EAST_WALL_WALK_MISSION_ID },
-        { fromMissionId: EAST_WALL_WALK_MISSION_ID, result: 'victory', toMissionId: WIZARDS_TOWER_MISSION_ID },
+        // The west half first, so Continue after the east half goes into it.
         { fromMissionId: WIZARDS_TOWER_MISSION_ID, result: 'victory', toMissionId: WIZARDS_TOWER_WEST_MISSION_ID },
-        { fromMissionId: WIZARDS_TOWER_WEST_MISSION_ID, result: 'victory', toMissionId: COURT_MAGICIAN_TOWER_MISSION_ID },
-        // Walls campsite: either wall walk unlocks it (any one incoming victory is enough). Listed
-        // after the tower edge, so Continue after the wall walk goes into the tower.
-        { fromMissionId: EAST_WALL_WALK_MISSION_ID, result: 'victory', toMissionId: CAMPSITE_CH3_WALLS_MISSION_ID },
+        { fromMissionId: WIZARDS_TOWER_MISSION_ID, result: 'victory', toMissionId: COURT_MAGICIAN_TOWER_MISSION_ID, requiresAll: true },
+        { fromMissionId: WIZARDS_TOWER_WEST_MISSION_ID, result: 'victory', toMissionId: COURT_MAGICIAN_TOWER_MISSION_ID, requiresAll: true },
+        { fromMissionId: COURT_MAGICIAN_TOWER_MISSION_ID, result: 'victory', toMissionId: CORE_UPGRADE_CH3_TOWER_MISSION_ID },
         // Royal chambers branch west from the crossroads: barracks -> west wall walk -> royal chambers
         // -> placeholder boss in the bedchamber. Listed after the great hall edge, so Continue after
         // the crossroads goes to the great hall.
@@ -282,7 +289,7 @@ export const WorldOfDarknessStoryline: StorylineDef = {
         { fromMissionId: BARRACKS_WING_MISSION_ID, result: 'victory', toMissionId: WEST_WALL_WALK_MISSION_ID },
         { fromMissionId: WEST_WALL_WALK_MISSION_ID, result: 'victory', toMissionId: ROYAL_CHAMBERS_MISSION_ID },
         { fromMissionId: ROYAL_CHAMBERS_MISSION_ID, result: 'victory', toMissionId: ROYAL_BEDCHAMBER_MISSION_ID },
-        // The west wall walk also unlocks the walls campsite. Listed after the royal chambers edge,
+        // The west wall walk unlocks the walls campsite. Listed after the royal chambers edge,
         // so Continue after the wall walk goes into the royal chambers.
         { fromMissionId: WEST_WALL_WALK_MISSION_ID, result: 'victory', toMissionId: CAMPSITE_CH3_WALLS_MISSION_ID },
     ],
@@ -337,10 +344,11 @@ export const WorldOfDarknessStoryline: StorylineDef = {
             missionIds: [
                 CORE_UPGRADE_CH3_MISSION_ID, EAST_OF_THE_CAVE_MISSION_ID, GO_FISHING_MISSION_ID, THE_CASTLE_COURTYARD_MISSION_ID,
                 KENNELS_AND_RANGE_MISSION_ID, TRAINING_GROUNDS_MISSION_ID, CAMPSITE_CH3_TRAINING_MISSION_ID,
-                OVERGROWN_GARDEN_MISSION_ID, GARDEN_HEART_MISSION_ID,
+                OVERGROWN_GARDEN_MISSION_ID, GARDEN_HEART_MISSION_ID, CORE_UPGRADE_CH3_GARDEN_MISSION_ID,
                 CASTLE_CROSSROADS_MISSION_ID,
                 CHAPEL_WING_MISSION_ID, EAST_WALL_WALK_MISSION_ID, CAMPSITE_CH3_WALLS_MISSION_ID,
                 WIZARDS_TOWER_MISSION_ID, WIZARDS_TOWER_WEST_MISSION_ID, COURT_MAGICIAN_TOWER_MISSION_ID,
+                CORE_UPGRADE_CH3_TOWER_MISSION_ID,
                 BARRACKS_WING_MISSION_ID, WEST_WALL_WALK_MISSION_ID, ROYAL_CHAMBERS_MISSION_ID, ROYAL_BEDCHAMBER_MISSION_ID,
                 GREAT_HALL_MISSION_ID, THE_KINGS_COURT_MISSION_ID,
             ],

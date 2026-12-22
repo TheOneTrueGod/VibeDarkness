@@ -12,8 +12,7 @@
  * Each broken seal gives him back one attack and plays the next echo. After both, a short closing beat
  * runs, and victory waits for it (`WT_ENDING_DONE`). Parts shared with part 2: `castle/wizardsTowerCast`.
  *
- * The Mission Map node sits on the summoning-circle tile, below the line from the east wall walk
- * to the walls campsite.
+ * The Mission Map node sits on the summoning-circle tile.
  */
 
 import {
@@ -29,7 +28,6 @@ import type { TriggerDef } from '../../../game/triggers/triggerTypes';
 import { COURT_PULSE_COLORS } from '../../../card_defs/14_enemy_court_magician/courtMagicianConstants';
 import { CRUCIBLE_BRACE_TILE_DEFAULTS, SEAL_TILE_DEFAULTS } from '../../specialTileDefs';
 import { SEGMENT_63_44_ALCHEMY_LAB } from '../MapSegments/castle/63_44_alchemy_lab';
-import { MISSION_MAP_DISABLED } from '../../types';
 import { castlePoi, defineCastleMission } from './castle/castleMission';
 import { cellCentre, SEGMENT_SIZE } from './castle/castleSpawnPresets';
 import {
@@ -170,7 +168,6 @@ const ENDING: readonly TriggerDef[] = [
 ];
 
 export const WIZARDS_TOWER = defineCastleMission({
-    disabled: MISSION_MAP_DISABLED,
     id: WIZARDS_TOWER_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

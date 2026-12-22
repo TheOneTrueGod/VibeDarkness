@@ -951,6 +951,11 @@ export interface StorylineFlowEdge {
      * victory placements before `toMissionId` unlocks (see unlock.ts).
      */
     requiresQuestBankId?: string;
+    /**
+     * By default any one met edge unlocks `toMissionId`. When true, every `requiresAll` edge into that
+     * mission must be met before they unlock it (set it on each of them).
+     */
+    requiresAll?: boolean;
 }
 
 /** An ordered stage within a campaign. The first chapter is always unlocked. */
