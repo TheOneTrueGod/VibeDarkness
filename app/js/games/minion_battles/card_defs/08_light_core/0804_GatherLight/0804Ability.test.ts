@@ -21,6 +21,8 @@ import { CORE_ITEM_IDS } from '../../../character_defs/items';
 import { executeUnitAbility } from '../../../game/units/unitAbilityLifecycle';
 import { FIXED_DT } from '../../../game/gameConstants';
 import { LAYERED_SPELL_CIRCLE_EFFECT_TYPE } from '../../../game/effect_defs/layeredSpellCircle';
+import type { IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import type { AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import type { ResolvedTarget } from '../../../game/types';
 import type { Unit } from '../../../game/units/Unit';
 import type { TileAreaHitboxSpec } from '../../../hitboxes/TileAreaHitboxSpec';
@@ -167,6 +169,57 @@ describe('Gather Light cast', () => {
         castAt(engine, player, 10, 13);
         expect(engine.state.tileDarkness.entries()).toHaveLength(13);
         expect(light.current).toBeCloseTo(13 * GATHER_LIGHT_LIGHT_PER_TILE);
+    });
+});
+
+/** The `mark` select's preview labels when aiming at a tile, as "text icon". */
+function forecast(engine: GameEngine, caster: Unit, col: number, row: number): string[] {
+    const timings = GatherLightAbility.getAbilityTimings!(caster, engine) as AbilityTimingInterval[];
+    const def = timings.find((i) => i.id === 'mark')?.targetDef;
+    if (!def || def.kind !== 'select' || !def.renderPreviewExtras) throw new Error('mark select has no forecast');
+    const labels: string[] = [];
+    const gr: IAbilityPreviewGraphics = {
+        clear: () => {},
+        moveTo: () => {},
+        lineTo: () => {},
+        circle: () => {},
+        fill: () => {},
+        stroke: () => {},
+        label: (text, _x, _y, _color, options) => labels.push(`${text} ${options?.resourceIcon ?? ''}`),
+    };
+    def.renderPreviewExtras(gr, { caster, aim: centre(col, row), engine });
+    return labels;
+}
+
+describe('Gather Light aim forecast', () => {
+    it.each([
+        ['base patch', [LIGHT_NODE_CORE]],
+        ['wide patch', [LIGHT_NODE_CORE, LIGHT_NODE_GATHER_LIGHT]],
+    ])('labels the Light the cast then gives, counting only lit tiles and the flat bonus (%s)', (_name, nodes) => {
+        const { engine, player, light } = setup({ nodes, unlit: [9, 10, 11].map((col) => ({ col, row: 12 })) });
+        player.abilityModifiers[GatherLightAbility.id] = {
+            ...player.abilityModifiers[GatherLightAbility.id],
+            resourceGainFlat: 1,
+        };
+        const labels = forecast(engine, player, 10, 13);
+        expect(engine.state.tileDarkness.entries()).toHaveLength(3);
+        castAt(engine, player, 10, 13);
+        expect(light.current).toBeGreaterThan(1);
+        expect(labels).toEqual([`+${light.current} light`]);
+    });
+
+    it('caps the label at the Light the caster has room for', () => {
+        const { engine, player, light } = setup();
+        light.current = light.max - 0.5;
+        expect(forecast(engine, player, 10, 13)).toEqual(['+0.5 light']);
+    });
+
+    it('shows no gain, flat bonus included, when no tile is lit', () => {
+        const unlit = [];
+        for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) unlit.push({ col: 10 + dc, row: 13 + dr });
+        const { engine, player } = setup({ unlit });
+        player.abilityModifiers[GatherLightAbility.id] = { resourceGainFlat: 1 };
+        expect(forecast(engine, player, 10, 13)).toEqual(['+0 light']);
     });
 });
 

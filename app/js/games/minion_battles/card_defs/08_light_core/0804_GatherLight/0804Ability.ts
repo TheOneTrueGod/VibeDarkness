@@ -5,6 +5,9 @@
  * Light. The patch can only be picked when at least one of its tiles is lit, and a patch with no lit
  * tile left when the cast resolves does nothing. Yellow orbs fly in from each darkened tile.
  *
+ * The aim preview forecasts the cast (`renderPreviewExtras` on the `mark` select): "+N" and the Light icon,
+ * centred in the patch, say how much Light it will give (capped at the caster's room).
+ *
  * The `gather_light` research node widens the patch to a 13-tile diamond (research-variant pattern of
  * Gather Stone: `getAbilityTimings` returns the timings built on the wide hitbox).
  *
@@ -16,7 +19,7 @@ import type { AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
 import { tileAreaHitbox, tileShapes } from '../../../hitboxes/TileAreaHitboxSpec';
-import { drawTileAreaTelegraph } from '../../../abilities/previewHelpers';
+import { drawResourceGainForecast, drawTileAreaTelegraph } from '../../../abilities/previewHelpers';
 import { themedTelegraphStyle } from '../../../abilities/telegraphStyles';
 import { getCastElapsedAt } from '../../../game/time/actorClock';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
@@ -30,6 +33,7 @@ import {
 import type { AbilityEngineContext } from '../../../abilities/AbilityEngineContext';
 import { getAbilityModifier, hasResearchNode } from '../../../abilities/abilityModifierHelpers';
 import { LightImbueBuff } from '../../../buffs/LightImbueBuff';
+import { LIGHT_RESOURCE_COLOR_NUMBER } from '../../../resources/Light';
 import { IMBUED_BAT_ABILITY_ID } from '../0803_ImbuedBat/0803Constants';
 import {
     LIGHT_TREE_ID,
@@ -126,6 +130,12 @@ function litCells(engine: unknown, cells: readonly { col: number; row: number }[
         (!tm || tm.isInBounds(col, row)) && (eng.getLightAt(col, row) ?? 0) > 0);
 }
 
+/** Light the cast gives for darkening `litCount` tiles, flat research bonus included; none lit = nothing. */
+function lightGainFor(engine: unknown, caster: Unit, litCount: number): number {
+    if (litCount === 0) return 0;
+    return GATHER_LIGHT_LIGHT_PER_TILE * litCount + (getAbilityModifier(engine, caster, CARD_ID)?.resourceGainFlat ?? 0);
+}
+
 function buildTimings(hitbox: GatherHitbox): AbilityTimingInterval[] {
     return [
         {
@@ -145,6 +155,15 @@ function buildTimings(hitbox: GatherHitbox): AbilityTimingInterval[] {
                 validatePick({ caster, engine, pick }) {
                     const pixel = pick.type === 'pixel' ? pick.position : null;
                     return pixel ? litCells(engine, hitbox.resolveCells(caster, pixel)).length > 0 : false;
+                },
+                renderPreviewExtras(gr, { caster, aim, engine }) {
+                    const cells = hitbox.resolveCells(caster, aim);
+                    drawResourceGainForecast(gr, caster, {
+                        resourceId: 'light',
+                        gain: lightGainFor(engine, caster, litCells(engine, cells).length),
+                        cells,
+                        color: LIGHT_RESOURCE_COLOR_NUMBER,
+                    });
                 },
             },
         },
@@ -185,8 +204,7 @@ function buildTimings(hitbox: GatherHitbox): AbilityTimingInterval[] {
                                 abilityId: CARD_ID,
                             });
                         }
-                        const bonus = getAbilityModifier(eng, ctx.caster, CARD_ID)?.resourceGainFlat ?? 0;
-                        ctx.caster.getResource('light')?.add(GATHER_LIGHT_LIGHT_PER_TILE * cells.length + bonus);
+                        ctx.caster.getResource('light')?.add(lightGainFor(eng, ctx.caster, cells.length));
                         spawnGatherLightOrbs(eng, ctx.caster, cells);
                         if (hasLightImbuementResearch(eng, ctx.caster)) {
                             ctx.caster.addBuff(

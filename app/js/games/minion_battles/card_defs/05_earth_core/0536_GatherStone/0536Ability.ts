@@ -38,9 +38,8 @@ import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { CastBehaviourEntry, CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
 import { damageEnemiesInTiles, enemiesInTiles } from '../../../abilities/targetHelpers';
 import { renderMeleeTrackingHighlights } from '../../../abilities/targeting';
-import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { tryDamageOrBlock } from '../../../abilities/blockingHelpers';
-import { drawTileAreaTelegraph } from '../../../abilities/previewHelpers';
+import { drawResourceGainForecast, drawTileAreaTelegraph } from '../../../abilities/previewHelpers';
 import type { TerrainManager } from '../../../terrain/TerrainManager';
 import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
 import { EARTH_TREE_ID, EARTH_NODE_GATHER_STONE_RUBBLE_STRIKE } from '../../../../../researchTrees/trees/earth';
@@ -83,8 +82,6 @@ const MARK_INTERVAL = 1 / 60;
 
 /** Colour of the "+N" rock forecast in the aimed patch (light earth, readable on dark ground). */
 const ROCK_FORECAST_LABEL_COLOR = 0xfcd34d;
-/** Font size (world px) of the rock forecast; a little under the default preview label. */
-const ROCK_FORECAST_FONT_PX = 10;
 
 /** Rock banked for `rockDamaged` tiles' worth of stone (siphon credit included). */
 function rockForTiles(rockDamaged: number): number {
@@ -160,14 +157,9 @@ const rubbleStrike = CastBehaviours.Instant((ctx) => {
     });
 });
 
-/** "+1.5": at most two decimals, trailing zeros dropped. The rock icon follows it. */
-function formatRockForecast(amount: number): string {
-    return `+${Math.round(amount * 100) / 100}`;
-}
-
 /**
  * Aim forecast for the `mark` select: the rock the harvest would bank at `aim` (capped at the caster's
- * room), labelled under the patch, and with Grinding Debris a red ring on each enemy the rubble strike
+ * room), labelled in the patch, and with Grinding Debris a red ring on each enemy the rubble strike
  * would hit. Reads the same cells and rules as the cast.
  */
 function renderGatherForecast(withRubbleStrike: boolean) {
@@ -186,19 +178,7 @@ function renderGatherForecast(withRubbleStrike: boolean) {
         }
 
         const gain = rockForTiles(gatherHarvest.preview(eng, caster, cells).rockDamaged);
-        const rock = caster.getResource('rock');
-        const banked = rock ? Math.max(0, Math.min(gain, rock.max - rock.current)) : gain;
-        const minCol = Math.min(...cells.map((c) => c.col));
-        const maxCol = Math.max(...cells.map((c) => c.col));
-        const minRow = Math.min(...cells.map((c) => c.row));
-        const maxRow = Math.max(...cells.map((c) => c.row));
-        gr.label?.(
-            formatRockForecast(banked),
-            ((minCol + maxCol + 1) / 2) * CELL_SIZE,
-            ((minRow + maxRow + 1) / 2) * CELL_SIZE,
-            ROCK_FORECAST_LABEL_COLOR,
-            { resourceIcon: 'rock', fontPx: ROCK_FORECAST_FONT_PX, anchor: 'center' },
-        );
+        drawResourceGainForecast(gr, caster, { resourceId: 'rock', gain, cells, color: ROCK_FORECAST_LABEL_COLOR });
     };
 }
 

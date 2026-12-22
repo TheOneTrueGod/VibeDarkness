@@ -28,6 +28,44 @@ import { CELL_SIZE } from '../terrain/TerrainGrid';
 import { getTileAreaEdges, getTileAreaOutlineLoops, type TileCoord } from './tileAreaHelpers';
 import { TELEGRAPH_STYLES, type TelegraphStyle } from './telegraphStyles';
 
+/** Font size (world px) of a resource gain forecast; a little under the default preview label. */
+const RESOURCE_FORECAST_FONT_PX = 10;
+
+export interface ResourceGainForecast {
+    /** Resource id (e.g. `'rock'`): caps the gain at the caster's room and picks the icon. */
+    resourceId: string;
+    /** What the cast would grant before the cap. */
+    gain: number;
+    /** The aimed patch; the label is centred on it. Empty draws nothing. */
+    cells: readonly TileCoord[];
+    /** Text colour. */
+    color: number;
+}
+
+/**
+ * Forecast of a tile-area cast's resource gain: "+1.5" (at most two decimals) and the resource's icon,
+ * centred in the patch, capped at the room the caster has left. For `SelectTargetDef.renderPreviewExtras`;
+ * compute `gain` with the same helper the cast pays out with.
+ */
+export function drawResourceGainForecast(
+    gr: IAbilityPreviewGraphics,
+    caster: Unit,
+    { resourceId, gain, cells, color }: ResourceGainForecast,
+): void {
+    if (cells.length === 0) return;
+    const resource = caster.getResource(resourceId);
+    const banked = resource ? Math.max(0, Math.min(gain, resource.capacity - resource.current)) : gain;
+    const cols = cells.map((c) => c.col);
+    const rows = cells.map((c) => c.row);
+    gr.label?.(
+        `+${Math.round(banked * 100) / 100}`,
+        ((Math.min(...cols) + Math.max(...cols) + 1) / 2) * CELL_SIZE,
+        ((Math.min(...rows) + Math.max(...rows) + 1) / 2) * CELL_SIZE,
+        color,
+        { resourceIcon: resourceId, fontPx: RESOURCE_FORECAST_FONT_PX, anchor: 'center' },
+    );
+}
+
 /**
  * Fills each cell and strokes only the outer outline of the union of cells (shared edges cancel),
  * so a plus reads as one perimeter. `gridLines` also strokes the internal boundaries between
