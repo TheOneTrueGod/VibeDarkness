@@ -424,6 +424,11 @@ export interface UnitDefEntry {
      */
     crowdMass?: number;
     /**
+     * Characters this one walks through: CrowdSpacing never pushes the pair apart nor counts it as a bump. Declaring
+     * it on one side is enough. Both still collide with everyone else. See `canCrowdSpacingPairCollide`.
+     */
+    crowdPassThrough?: readonly UnitDefId[];
+    /**
      * Display-only wiggle radius (px). When set, the renderer eases the unit's sprite around a
      * random point within this radius. Purely local presentation: never touches engine state.
      */
@@ -696,6 +701,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         perceptionRange: 260,
         creatureType: 'nature',
         components: [componentSpec(LANTERNITE_COMPONENT, { role: 'creature' })],
+        crowdPassThrough: [PLAYER_CHARACTER_ID],
         leavesCorpse: true,
         uiDescription:
             'Lantern-bearing creature — strikes once each quarter round and wanders patrol routes beside its nest.',
@@ -738,6 +744,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         stamina: 1,
         perceptionRange: 260,
         creatureType: 'nature',
+        crowdPassThrough: [PLAYER_CHARACTER_ID],
         leavesCorpse: true,
         uiDescription: 'A Lanternite bound by a word of light — trails its caster and strikes once each quarter round.',
     },
@@ -1745,6 +1752,11 @@ export function getUnitTerrainCrushDamage(characterId: string): number {
 /** Per-character `crowdMass` override (undefined = derive from size tier). */
 export function getUnitCrowdMassOverride(characterId: string): number | undefined {
     return UNIT_DEFS[characterId as UnitDefId]?.crowdMass;
+}
+
+/** Whether this character's def lists `otherCharacterId` in `crowdPassThrough` (one direction only). */
+export function unitDefPassesThroughCrowd(characterId: string, otherCharacterId: string): boolean {
+    return UNIT_DEFS[characterId as UnitDefId]?.crowdPassThrough?.includes(otherCharacterId as UnitDefId) ?? false;
 }
 
 /** Whether units of this character leave a corpse. Darkness creatures never do. Per unit, read `leavesCorpse`. */

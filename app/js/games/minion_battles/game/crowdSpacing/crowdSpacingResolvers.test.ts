@@ -14,7 +14,7 @@ const RADIUS = 20;
 const SPEED = 100;
 const SPREAD_TICKS = 120;
 
-function makeUnit(id: string, x: number, y: number, tags: UnitTag[] = []): Unit {
+function makeUnit(id: string, x: number, y: number, tags: UnitTag[] = [], characterId = 'alpha_wolf'): Unit {
     const unit = new Unit({
         id,
         x,
@@ -23,7 +23,7 @@ function makeUnit(id: string, x: number, y: number, tags: UnitTag[] = []): Unit 
         speed: SPEED,
         teamId: 'enemy',
         ownerId: 'ai',
-        characterId: 'alpha_wolf',
+        characterId,
         name: id,
         radius: RADIUS,
         abilities: [],
@@ -72,6 +72,34 @@ describe.each(RESOLVERS)('CrowdSpacing resolver invariants (%s)', (_name, makeRe
         expect(exempt.x).toBe(0);
         expect(soft.x).toBe(10);
         expect(manager.getContacts('b_soft')).toEqual([]);
+    });
+
+    it.each(['lanternite', 'lanternite_bound'])('players and %s creatures walk through each other', (characterId) => {
+        // Both id orders, so the rule holds whichever unit is the pair's first.
+        const before = makeUnit('a', 0, 0, [], characterId);
+        const player = makeUnit('m', 10, 0, [], 'player');
+        const manager = new CrowdSpacingManager(makeResolver());
+        manager.tick([before, player], null, DT, 0);
+        expect([before.x, player.x]).toEqual([0, 10]);
+        expect(manager.getContacts('m')).toEqual([]);
+
+        const after = makeUnit('z', 0, 0, [], characterId);
+        manager.tick([player, after], null, DT, DT);
+        expect([player.x, after.x]).toEqual([10, 0]);
+        expect(manager.getContacts('m')).toEqual([]);
+    });
+
+    it.each([
+        ['lanternite_nest', 'player'],
+        ['lanternite', 'lanternite'],
+        ['lanternite', 'alpha_wolf'],
+    ])('%s still collides with %s', (first, second) => {
+        const a = makeUnit('a', 0, 0, [], first);
+        const b = makeUnit('b', 10, 0, [], second);
+        const manager = new CrowdSpacingManager(makeResolver());
+        manager.tick([a, b], null, DT, 0);
+        expect(manager.getContacts('a')).toEqual(['b']);
+        expect(b.x - a.x).toBeGreaterThan(10);
     });
 
     it('an overlapping soft pack spreads over N ticks', () => {

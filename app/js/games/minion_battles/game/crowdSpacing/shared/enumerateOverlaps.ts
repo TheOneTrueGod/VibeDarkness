@@ -6,6 +6,7 @@
 import type { Unit } from '../../units/Unit';
 import { CROWD_SPACING_OVERLAP_EPSILON } from '../crowdSpacingConstants';
 import type { CrowdSpacingGrid } from './CrowdSpacingGrid';
+import { canCrowdSpacingPairCollide } from './crowdSpacingParticipation';
 
 /** Fallback axis when two units share the exact same center (deterministic). */
 export const CROWD_SPACING_COINCIDENT_AXIS_X = 1;
@@ -53,7 +54,8 @@ export type EnumerateOverlapsArgs = IndexedParticipants & {
 
 /**
  * Visit every unique overlapping pair once, A in ascending id order and B > A ascending.
- * Overlaps ≤ {@link CROWD_SPACING_OVERLAP_EPSILON} are skipped.
+ * Overlaps ≤ {@link CROWD_SPACING_OVERLAP_EPSILON} are skipped, as are
+ * pairs that walk through each other ({@link canCrowdSpacingPairCollide}).
  */
 export function enumerateCrowdSpacingOverlaps(args: EnumerateOverlapsArgs): void {
     const { byId, sortedIds, grid, radius, considerPair, visit } = args;
@@ -70,6 +72,7 @@ export function enumerateCrowdSpacingOverlaps(args: EnumerateOverlapsArgs): void
             seenPairs.add(pairKey);
 
             const b = byId.get(idB)!;
+            if (!canCrowdSpacingPairCollide(a, b)) continue;
             if (considerPair && !considerPair(a, b)) continue;
 
             const dx = b.x - a.x;

@@ -5,6 +5,7 @@
 
 import type { Unit } from '../../units/Unit';
 import { UnitTag, hasUnitTag } from '../../units/unitTag';
+import { unitDefPassesThroughCrowd } from '../../units/unit_defs/unitDef';
 import { isUnitAirborne } from '../../terrainEffects/tileTransitions';
 import { CROWD_SPACING_PLAYER_RADIUS_PADDING } from '../crowdSpacingConstants';
 
@@ -38,6 +39,14 @@ export function isCrowdSpacingExempt(unit: Unit): boolean {
     if (unit.abilityOwnsMovementThisTick) return true;
     if (isUnitBodyHeld(unit)) return true;
     return hasUnitTag(unit, UnitTag.CrowdSpacingExempt);
+}
+
+/** False when either unit's def walks through the other (`UnitDefEntry.crowdPassThrough`). Symmetric. */
+export function canCrowdSpacingPairCollide(a: Unit, b: Unit): boolean {
+    return (
+        !unitDefPassesThroughCrowd(a.characterId, b.characterId) &&
+        !unitDefPassesThroughCrowd(b.characterId, a.characterId)
+    );
 }
 
 /** True while a `bodyHeld` buff pins this unit's position (e.g. a grab holding it on the grabber). */
