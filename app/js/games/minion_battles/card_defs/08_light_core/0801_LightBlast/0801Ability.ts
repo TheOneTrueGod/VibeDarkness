@@ -193,7 +193,7 @@ export const LightBlastAbility = defineAbility({
         {
             id: 'cooldown',
             start: PREFIRE_TIME + 0.05,
-            end: PREFIRE_TIME + 1.5,
+            end: PREFIRE_TIME + 1,
             abilityPhase: AbilityPhase.Cooldown,
         },
     ],
