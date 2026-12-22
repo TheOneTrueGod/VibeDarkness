@@ -402,7 +402,7 @@ export type AbilityTag =
     | 'weaponCombo'
     /** Gravity Locus detonates its field on expiry instead of just fading (Repulse research). */
     | 'GravityRepulse'
-    /** Shield of Light burst on cast that knocks back darkness creatures (Blinding Flare research). */
+    /** Shield of Light burst, when its block ends, that knocks back darkness creatures (Blinding Flare research). */
     | 'LightShieldFlare'
     /** Granted by another ability; not selectable for prep loadouts and does not occupy a slot. */
     | 'secondary';

@@ -5,9 +5,12 @@
  * at half the block. No windup: the block opens on the first frame, while the Light spell circle plays over
  * its first half second. When the block opens it also wraps the caster in the HP shield: same absorb rules
  * as Gravity Shield, full for half a round, then draining over the rest of that round
- * (`shieldHoldThenDrain`). Blinding Flare research adds a darkness-only knockback explosion then.
+ * (`shieldHoldThenDrain`). Blinding Flare research adds a darkness-only knockback explosion when the block
+ * ends (`ON_CAST_END`): after its full length, or early when it is broken off or interrupted.
  */
 
+import { AbilityEventType } from '../../../abilities/Ability';
+import type { AbilityEventRuntimeContext } from '../../../abilities/events';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineDirectionalShield } from '../../../abilities/archetypes/defineDirectionalShield';
 import { WINDUP_MOVEMENT_MULTIPLIERS } from '../../../abilities/windupMovement';
@@ -72,8 +75,9 @@ function spawnShieldOfLightImpact(engine: EngineContext, position: { x: number; 
     }));
 }
 
-/** Blinding Flare: knockback explosion that only hits darkness creatures. */
+/** Blinding Flare: knockback explosion, as the block ends, that only hits darkness creatures. */
 function applyLightShieldFlare(engine: EngineContext, caster: Unit): void {
+    if (!caster.isAlive()) return;
     const mod = caster.abilityModifiers[CARD_ID];
     if (!mod?.addTags?.includes(LIGHT_SHIELD_FLARE_TAG)) return;
 
@@ -121,7 +125,6 @@ function applyShieldOfLightCast(engine: EngineContext, caster: Unit): void {
         engine.eventBus,
     );
     spawnShieldOfLightImpact(engine, { x: caster.x, y: caster.y }, caster.radius + 8);
-    applyLightShieldFlare(engine, caster);
 }
 
 export const ShieldOfLightAbility = defineDirectionalShield({
@@ -170,6 +173,26 @@ export const ShieldOfLightAbility = defineDirectionalShield({
         );
     },
 
+    abilityEvents: {
+        [AbilityEventType.ON_CAST_END]: [
+            {
+                conditions: [{ type: 'always' }],
+                effects: [{
+                    type: 'custom',
+                    effectId: 'lightShieldFlare',
+                    comment: 'Blinding Flare: the block bursts when it ends, whether it ran out or was cut short.',
+                }],
+            },
+        ],
+    },
+
+    customEffectHandlers: {
+        lightShieldFlare: (_params, ctx) => {
+            const runtime = ctx as AbilityEventRuntimeContext;
+            applyLightShieldFlare(runtime.engine as EngineContext, runtime.caster);
+        },
+    },
+
     getTooltipText(gameState?: unknown): string[] {
         const mod = getAbilityModifier(gameState, undefined, CARD_ID);
         const lines = [
@@ -177,7 +200,7 @@ export const ShieldOfLightAbility = defineDirectionalShield({
         ];
         if (mod.addTags?.includes(LIGHT_SHIELD_FLARE_TAG)) {
             const damage = mod.explosionDamageFlat ?? LIGHT_SHIELD_FLARE_DAMAGE;
-            lines.push(`A burst deals {${damage}} damage to nearby dark creatures and {knocks them back}`);
+            lines.push(`When the block ends, a burst deals {${damage}} damage to nearby dark creatures and {knocks them back}`);
         }
         return lines;
     },

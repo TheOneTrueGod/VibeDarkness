@@ -227,7 +227,7 @@ describe('ShieldOfLightAbility', () => {
         ]);
     });
 
-    it('Blinding Flare damages and knocks back darkness creatures only', () => {
+    it('Blinding Flare waits for the block to end, then damages and knocks back darkness creatures only', () => {
         const caster = makeCaster(LIGHT_SHIELD_LIGHT_COST, true);
         const dark = makeEnemy('dark', DARK_CREATURE_CHARACTER_ID, 80);
         const beast = makeEnemy('beast', BEAST_CHARACTER_ID, 90);
@@ -236,7 +236,18 @@ describe('ShieldOfLightAbility', () => {
         const beastHpBefore = beast.hp;
 
         executeUnitAbility(caster, ShieldOfLightAbility, [AIM], engine);
-        advanceSimulation([caster, dark, beast], engine, ACTIVE_TICK_ADVANCE);
+        advanceSimulation([caster, dark, beast], engine, LIGHT_SHIELD_BLOCK_INTERRUPT_AT - 0.05);
+        expect(dark.hp).toBe(darkHpBefore);
+        expect(dark.knockback).toBeNull();
+
+        for (const active of caster.activeAbilities) active.conditionalCancelPaused = false;
+        // Stop on the tick the block ends, while the knockback is still running.
+        for (let t = 0; t < LIGHT_SHIELD_BLOCK_DURATION && caster.activeAbilities.length > 0; t += TICK_DT) {
+            expect(dark.hp).toBe(darkHpBefore);
+            advanceSimulation([caster, dark, beast], engine, TICK_DT);
+        }
+        expect(caster.activeAbilities).toHaveLength(0);
+        expect(engine.gameTime).toBeCloseTo(LIGHT_SHIELD_BLOCK_DURATION, 1);
 
         expect(dark.hp).toBe(darkHpBefore - LIGHT_SHIELD_FLARE_DAMAGE);
         expect(dark.knockback).toBeDefined();
@@ -246,6 +257,21 @@ describe('ShieldOfLightAbility', () => {
         expect(casterShield(caster)?.theme).toBe('light');
     });
 
+    it('Blinding Flare bursts once when the block is cut short', () => {
+        const caster = makeCaster(LIGHT_SHIELD_LIGHT_COST, true);
+        const dark = makeEnemy('dark', DARK_CREATURE_CHARACTER_ID, 80);
+        const engine = makeEngine([caster, dark]);
+        const darkHpBefore = dark.hp;
+
+        executeUnitAbility(caster, ShieldOfLightAbility, [AIM], engine);
+        advanceSimulation([caster, dark], engine, ACTIVE_TICK_ADVANCE);
+        expect(dark.hp).toBe(darkHpBefore);
+
+        caster.cancelActiveAbility(CARD_ID, engine);
+        expect(dark.hp).toBe(darkHpBefore - LIGHT_SHIELD_FLARE_DAMAGE);
+        advanceSimulation([caster, dark], engine, LIGHT_SHIELD_BLOCK_DURATION);
+        expect(dark.hp).toBe(darkHpBefore - LIGHT_SHIELD_FLARE_DAMAGE);
+    });
 });
 
 const PLAYER = { x: 200, y: 200 };

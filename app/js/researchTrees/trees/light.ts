@@ -315,7 +315,7 @@ export const lightTree: ResearchTreeDef = {
             id: LIGHT_NODE_BLINDING_FLARE,
             title: 'Blinding Flare',
             description:
-                `Shield of Light explodes around you, dealing {${LIGHT_SHIELD_FLARE_DAMAGE}} damage to nearby darkness creatures and {knocking them back}.`,
+                `When Shield of Light's block ends, it explodes around you, dealing {${LIGHT_SHIELD_FLARE_DAMAGE}} damage to nearby darkness creatures and {knocking them back}.`,
             flavorText: 'The shield does not only hold. It shoves the dark away.',
             order: 16,
             tier: LIGHT_SHIELD_FLARE_TIER,

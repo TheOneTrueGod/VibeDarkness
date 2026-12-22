@@ -76,7 +76,7 @@ export const ABILITY_TAG_CATALOG: AbilityTagCatalog = {
         displayName: 'Secondary',
     },
     GravityRepulse: { hint: 'Detonates on field expiry' },
-    LightShieldFlare: { hint: 'Bursts darkness creatures on cast' },
+    LightShieldFlare: { hint: 'Bursts darkness creatures when the block ends' },
 };
 
 export function getAbilityTagCatalogEntry<K extends AbilityTag>(tag: K): AbilityTagCatalogEntry<K> {
