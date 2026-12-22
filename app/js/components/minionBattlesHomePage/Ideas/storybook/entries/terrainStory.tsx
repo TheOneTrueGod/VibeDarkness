@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { CELL_SIZE } from '../../../../../games/minion_battles/terrain/TerrainGrid';
 import { TERRAIN_PROPERTIES, TerrainType } from '../../../../../games/minion_battles/terrain/TerrainType';
 import { HardEdgeLayerRenderer } from '../../../../../games/minion_battles/terrain/HardEdgeLayerRenderer';
-import { MarchingSquaresLayerRenderer } from '../../../../../games/minion_battles/terrain/MarchingSquaresLayerRenderer';
+import { DEFAULT_STRIP_WIDTH, MarchingSquaresLayerRenderer } from '../../../../../games/minion_battles/terrain/MarchingSquaresLayerRenderer';
 import { LAYER_ORDER } from '../../../../../games/minion_battles/terrain/terrainLayerOrder';
-import { controlNumber, controlString, type StorybookEntry, type StorybookSetValue } from '../storybookTypes';
+import { controlBoolean, controlNumber, controlString, type StorybookEntry, type StorybookSetValue } from '../storybookTypes';
 
 const D = TerrainType.Dirt;
 const G = TerrainType.Gravel;
@@ -66,7 +66,7 @@ const LAYOUTS: Record<string, readonly (readonly TerrainType[])[]> = {
         [W, W, G, W, W, W, W, W, W, W, W, W],
         [W, W, W, W, W, W, W, W, W, W, W, W],
     ],
-    /** Soft corners: shallow tiles off rock corners (no slivers), lone tiles and a one-tile strip (diamonds). */
+    /** Soft corners: shallow tiles off rock corners (no slivers), lone tiles (diamonds) and a one-tile strip (joined). */
     water: [
         [P, P, A, A, A, A, D, D, D, D, D, D],
         [P, A, A, S, A, A, D, W, D, D, D, D],
@@ -78,6 +78,22 @@ const LAYOUTS: Record<string, readonly (readonly TerrainType[])[]> = {
         [W, D, D, W, W, W, W, W, W, W, W, W],
         [W, D, W, D, W, W, W, W, W, W, W, W],
         [W, R, D, W, W, W, W, W, W, W, W, W],
+    ],
+    /**
+     * One-tile strips: grass in dirt (a line under water past a rock, a hook, a branch, a line into a patch, a lone
+     * tile) and shallows in water (a line into a patch, a hook, a diagonal pair).
+     */
+    strips: [
+        [A, A, A, A, D, D, D, D, D, A, A, A, A, A, A, A],
+        [D, W, D, D, W, W, W, D, D, A, S, A, S, S, S, A],
+        [D, W, D, D, W, D, W, D, D, A, S, A, S, A, S, A],
+        [D, W, R, D, W, D, W, D, D, A, S, A, A, A, S, A],
+        [D, W, R, R, D, D, W, D, D, A, S, S, S, A, A, A],
+        [D, D, R, R, D, D, W, D, D, A, A, S, A, A, S, A],
+        [D, D, D, W, W, W, W, W, D, A, A, S, A, S, A, A],
+        [D, W, D, W, W, D, W, D, D, A, S, S, S, A, A, A],
+        [D, D, W, W, W, D, W, D, D, A, S, S, S, A, P, P],
+        [D, D, D, W, W, D, D, D, D, A, A, A, A, A, P, P],
     ],
     /** Garden growth (`growsInto`): a flower meadow (no repeating tile) fading through thick grass, grass and dirt to water and rock. */
     meadow: [
@@ -185,28 +201,33 @@ interface TerrainPatchProps {
     zoom: number;
     paint: string;
     brush: TerrainType;
+    /** Strip width to draw soft layers with (`MarchingSquaresOptions.stripWidth`). */
+    stripWidth: number;
+    /** Also draw the patch with strips unjoined (width 0), beside this one. */
+    compare: boolean;
     setValue: StorybookSetValue;
 }
 
 const BUTTON_CLASS =
     'rounded border border-border-custom px-2.5 py-1 text-xs text-gray-200 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40 disabled:hover:bg-transparent';
 
-function TerrainPatch({ layout, zoom, paint, brush, setValue }: TerrainPatchProps) {
+interface TerrainCanvasProps {
+    rows: readonly (readonly TerrainType[])[];
+    zoom: number;
+    stripWidth: number;
+    onPaint: (col: number, row: number) => void;
+}
+
+/** One drawing of a patch; click or drag reports the cells to paint. */
+function TerrainCanvas({ rows, zoom, stripWidth, onPaint }: TerrainCanvasProps) {
     const ref = useRef<HTMLCanvasElement>(null);
     const painting = useRef(false);
-    const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
-    const painted = useMemo(() => decodeTerrainPaint(paint, layout), [paint, layout]);
-    const rows = useMemo(
-        () => painted ?? (LAYOUTS[layout] ?? LAYOUTS.floor).map((row) => [...row]),
-        [painted, layout],
-    );
     const height = rows.length;
     const width = rows[0].length;
 
     useEffect(() => {
-        const canvas = ref.current;
-        const ctx = canvas?.getContext('2d');
-        if (!canvas || !ctx) return;
+        const ctx = ref.current?.getContext('2d');
+        if (!ctx) return;
         const getTypeAt = (c: number, r: number): TerrainType => rows[r]?.[c] ?? TerrainType.Rock;
         // Same pipeline as TerrainRenderer.buildSprite: dirt base, then every layer in LAYER_ORDER.
         ctx.fillStyle = TERRAIN_PROPERTIES[TerrainType.Dirt].color;
@@ -215,10 +236,55 @@ function TerrainPatch({ layout, zoom, paint, brush, setValue }: TerrainPatchProp
             const renderer =
                 TERRAIN_PROPERTIES[type].renderStrategy === 'hard-edge'
                     ? new HardEdgeLayerRenderer(type)
-                    : new MarchingSquaresLayerRenderer(type);
+                    : new MarchingSquaresLayerRenderer(type, { stripWidth });
             renderer.drawLayer(ctx, getTypeAt, width, height, CELL_SIZE);
         }
-    }, [rows, width, height]);
+    }, [rows, width, height, stripWidth]);
+
+    const paintAt = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const col = Math.floor(((e.clientX - rect.left) / rect.width) * width);
+        const row = Math.floor(((e.clientY - rect.top) / rect.height) * height);
+        if (col >= 0 && row >= 0 && col < width && row < height) onPaint(col, row);
+    };
+
+    return (
+        <canvas
+            ref={ref}
+            width={width * CELL_SIZE}
+            height={height * CELL_SIZE}
+            className="cursor-crosshair"
+            style={{
+                width: width * CELL_SIZE * zoom,
+                height: height * CELL_SIZE * zoom,
+                imageRendering: 'pixelated',
+                touchAction: 'none',
+            }}
+            onPointerDown={(e) => {
+                painting.current = true;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                paintAt(e);
+            }}
+            onPointerMove={(e) => {
+                if (painting.current) paintAt(e);
+            }}
+            onPointerUp={() => {
+                painting.current = false;
+            }}
+            onPointerCancel={() => {
+                painting.current = false;
+            }}
+        />
+    );
+}
+
+function TerrainPatch({ layout, zoom, paint, brush, stripWidth, compare, setValue }: TerrainPatchProps) {
+    const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+    const painted = useMemo(() => decodeTerrainPaint(paint, layout), [paint, layout]);
+    const rows = useMemo(
+        () => painted ?? (LAYOUTS[layout] ?? LAYOUTS.floor).map((row) => [...row]),
+        [painted, layout],
+    );
 
     useEffect(() => {
         if (copyStatus === 'idle') return;
@@ -226,11 +292,8 @@ function TerrainPatch({ layout, zoom, paint, brush, setValue }: TerrainPatchProp
         return () => window.clearTimeout(timer);
     }, [copyStatus]);
 
-    const paintAt = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        const col = Math.floor(((e.clientX - rect.left) / rect.width) * width);
-        const row = Math.floor(((e.clientY - rect.top) / rect.height) * height);
-        if (col < 0 || row < 0 || col >= width || row >= height || rows[row][col] === brush) return;
+    const paintCell = (col: number, row: number): void => {
+        if (rows[row][col] === brush) return;
         const next = rows.map((r) => [...r]);
         next[row][col] = brush;
         setValue('paint', encodeTerrainPaint(layout, next));
@@ -283,32 +346,18 @@ function TerrainPatch({ layout, zoom, paint, brush, setValue }: TerrainPatchProp
                 </button>
             </div>
             <div className="overflow-auto">
-                <canvas
-                    ref={ref}
-                    width={width * CELL_SIZE}
-                    height={height * CELL_SIZE}
-                    className="cursor-crosshair"
-                    style={{
-                        width: width * CELL_SIZE * zoom,
-                        height: height * CELL_SIZE * zoom,
-                        imageRendering: 'pixelated',
-                        touchAction: 'none',
-                    }}
-                    onPointerDown={(e) => {
-                        painting.current = true;
-                        e.currentTarget.setPointerCapture(e.pointerId);
-                        paintAt(e);
-                    }}
-                    onPointerMove={(e) => {
-                        if (painting.current) paintAt(e);
-                    }}
-                    onPointerUp={() => {
-                        painting.current = false;
-                    }}
-                    onPointerCancel={() => {
-                        painting.current = false;
-                    }}
-                />
+                <div className="flex w-max flex-wrap gap-4">
+                    {(compare ? [0, stripWidth] : [stripWidth]).map((w, i) => (
+                        <figure key={i} className="flex flex-col gap-1">
+                            {compare && (
+                                <figcaption className="text-xs text-muted">
+                                    {i === 0 ? 'Unjoined' : `Strip width ${w}`}
+                                </figcaption>
+                            )}
+                            <TerrainCanvas rows={rows} zoom={zoom} stripWidth={w} onPaint={paintCell} />
+                        </figure>
+                    ))}
+                </div>
             </div>
         </div>
     );
@@ -335,11 +384,23 @@ export const TERRAIN_STORY: StorybookEntry = {
                 { value: 'sealed', label: 'Sealed floor' },
                 { value: 'corners', label: 'Corner cuts' },
                 { value: 'water', label: 'Soft corners & lone tiles' },
+                { value: 'strips', label: 'One-tile strips' },
                 { value: 'meadow', label: 'Flower meadow (growth chain)' },
             ],
             defaultValue: 'floor',
         },
         { kind: 'range', id: 'zoom', label: 'Zoom', min: 0.5, max: 3, step: 0.5, defaultValue: 1 },
+        /** How much of a pinched edge stays open between same-terrain cells; 0 is separate diamonds. */
+        {
+            kind: 'range',
+            id: 'strip',
+            label: 'Strip width',
+            min: 0,
+            max: 1,
+            step: 0.05,
+            defaultValue: DEFAULT_STRIP_WIDTH,
+        },
+        { kind: 'toggle', id: 'compare', label: 'Compare unjoined', defaultValue: false },
         /** Painted grid (`encodeTerrainPaint`); empty shows the layout as authored. */
         { kind: 'state', id: 'paint', defaultValue: '' },
         /** Selected palette terrain, as its `TerrainType` number. */
@@ -351,6 +412,8 @@ export const TERRAIN_STORY: StorybookEntry = {
             zoom={controlNumber(values, 'zoom')}
             paint={controlString(values, 'paint')}
             brush={brushFromValue(controlString(values, 'brush'))}
+            stripWidth={controlNumber(values, 'strip')}
+            compare={controlBoolean(values, 'compare')}
             setValue={setValue}
         />
     ),

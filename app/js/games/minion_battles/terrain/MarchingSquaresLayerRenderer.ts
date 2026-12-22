@@ -132,11 +132,31 @@ export function marchingSquareCase(
     return tl | tr | br | bl;
 }
 
+/** Corners of cell (col, row) that soft layers above its own type cover between them, as marching-squares bits. */
+function cornersCoveredByHigherLayers(
+    col: number,
+    row: number,
+    getTypeAt: (c: number, r: number) => TerrainType,
+    isInBounds?: (c: number, r: number) => boolean,
+): number {
+    const ownRank = LAYER_ORDER.indexOf(getTypeAt(col, row));
+    let covered = MARCHING_SQUARE_NONE;
+    if (ownRank < 0) return covered;
+    for (let i = ownRank + 1; i < LAYER_ORDER.length; i++) {
+        const layer = LAYER_ORDER[i];
+        if (TERRAIN_PROPERTIES[layer].renderStrategy !== 'marching-squares') continue;
+        covered |= marchingSquareCase(col, row, layer, getTypeAt, isInBounds);
+        if (covered === MARCHING_SQUARE_ALL) break;
+    }
+    return covered;
+}
+
 /**
  * True when soft layers above the cell's own type would cover all four of its corners between
- * them. Such a cell (a lone shallow tile in water, a one-tile strip of grass between dirt rows)
+ * them. Such a cell (a lone shallow tile in water, a lone grass tile in dirt)
  * would vanish, so `drawCellCase` paints those layers as separate corner triangles instead,
- * leaving the cell's own terrain as a diamond between its edge midpoints.
+ * leaving the cell's own terrain as a diamond between its edge midpoints. Cells next to one of their own
+ * terrain are joined to it instead (`joinedStripPolygon`).
  */
 export function isCellFullyCoveredByHigherLayers(
     col: number,
@@ -144,25 +164,84 @@ export function isCellFullyCoveredByHigherLayers(
     getTypeAt: (c: number, r: number) => TerrainType,
     isInBounds?: (c: number, r: number) => boolean,
 ): boolean {
-    const ownRank = LAYER_ORDER.indexOf(getTypeAt(col, row));
-    if (ownRank < 0) return false;
-    let covered = MARCHING_SQUARE_NONE;
-    for (let i = ownRank + 1; i < LAYER_ORDER.length; i++) {
-        const layer = LAYER_ORDER[i];
-        if (TERRAIN_PROPERTIES[layer].renderStrategy !== 'marching-squares') continue;
-        covered |= marchingSquareCase(col, row, layer, getTypeAt, isInBounds);
-        if (covered === MARCHING_SQUARE_ALL) return true;
-    }
-    return false;
+    return cornersCoveredByHigherLayers(col, row, getTypeAt, isInBounds) === MARCHING_SQUARE_ALL;
 }
+
+/** A cell's edges clockwise from north: step to the neighbour, and the two corners the edge joins. */
+const CELL_EDGES = [
+    { dc: 0, dr: -1, corners: MARCHING_SQUARE_TL | MARCHING_SQUARE_TR },
+    { dc: 1, dr: 0, corners: MARCHING_SQUARE_TR | MARCHING_SQUARE_BR },
+    { dc: 0, dr: 1, corners: MARCHING_SQUARE_BOTTOM },
+    { dc: -1, dr: 0, corners: MARCHING_SQUARE_LEFT },
+] as const;
+
+/**
+ * The part of cell (col, row) that stays its own terrain so a narrow strip reads as joined, as a convex
+ * polygon in cell units (0 to 1), or null when no edge needs it.
+ *
+ * An edge needs it when higher soft layers cover both of its corners although the cell across it has the
+ * same terrain: without this the two cells meet at a point (one-tile strips) or not at all (a strip running
+ * into a wider patch). Such an edge stays open for `stripWidth` of its length, centred.
+ */
+export function joinedStripPolygon(
+    col: number,
+    row: number,
+    stripWidth: number,
+    getTypeAt: (c: number, r: number) => TerrainType,
+    isInBounds: (c: number, r: number) => boolean,
+): [number, number][] | null {
+    if (stripWidth <= 0) return null;
+    const own = getTypeAt(col, row);
+    const covered = cornersCoveredByHigherLayers(col, row, getTypeAt, isInBounds);
+    const pinched = CELL_EDGES.map((e) => (covered & e.corners) === e.corners);
+    const open = CELL_EDGES.map(
+        (e, i) => pinched[i] && isInBounds(col + e.dc, row + e.dr) && getTypeAt(col + e.dc, row + e.dr) === own,
+    );
+    if (!open.includes(true)) return null;
+
+    const half = stripWidth / 2;
+    const points: [number, number][] = [];
+    CELL_EDGES.forEach(({ dc, dr }, i) => {
+        if (open[i]) {
+            // Both ends of the opening, in clockwise order.
+            points.push([0.5 + dc / 2 + dr * half, 0.5 + dr / 2 - dc * half]);
+            points.push([0.5 + dc / 2 - dr * half, 0.5 + dr / 2 + dc * half]);
+            return;
+        }
+        // A closed side runs along the strip when the strip turns or passes beside it; otherwise it is the
+        // strip's tapered end, or an edge the cell keeps anyway, and reaches the edge midpoint.
+        const besideStrip = pinched[i] && (open[(i + 1) % 4] || open[(i + 3) % 4]);
+        const reach = besideStrip ? half : 0.5;
+        points.push([0.5 + dc * reach, 0.5 + dr * reach]);
+    });
+    return points;
+}
+
+/** Drawing options shared by every soft layer of a map. */
+export interface MarchingSquaresOptions {
+    /**
+     * Width, as a fraction of a cell, kept open between same-terrain cells that higher soft layers would pinch
+     * apart (see {@link joinedStripPolygon}). 0 leaves them as separate diamonds.
+     */
+    stripWidth?: number;
+}
+
+/** Strip width the game draws with. */
+export const DEFAULT_STRIP_WIDTH = 0.75;
 
 const SINGLE_CORNER_CASES = [MARCHING_SQUARE_TL, MARCHING_SQUARE_TR, MARCHING_SQUARE_BR, MARCHING_SQUARE_BL] as const;
 
 export class MarchingSquaresLayerRenderer extends TerrainLayerRenderer {
     override readonly blocksBleed = false;
 
-    constructor(private readonly terrainType: TerrainType) {
+    private readonly stripWidth: number;
+
+    constructor(
+        private readonly terrainType: TerrainType,
+        options: MarchingSquaresOptions = {},
+    ) {
         super();
+        this.stripWidth = options.stripWidth ?? DEFAULT_STRIP_WIDTH;
     }
 
     /**
@@ -261,7 +340,8 @@ export class MarchingSquaresLayerRenderer extends TerrainLayerRenderer {
 
     /**
      * Draw this layer's case on a cell. On a cell of another type that higher layers would cover
-     * completely, draw each corner as its own triangle so the cell keeps its own diamond.
+     * completely, draw each corner as its own triangle so the cell keeps its own diamond. On a lower cell
+     * joined to its neighbours as a strip, draw around the strip.
      */
     private drawCellCase(
         ctx: CanvasRenderingContext2D,
@@ -274,8 +354,27 @@ export class MarchingSquaresLayerRenderer extends TerrainLayerRenderer {
         getTypeAt: (c: number, r: number) => TerrainType,
         isInBounds: (c: number, r: number) => boolean,
     ): void {
+        const own = getTypeAt(col, row);
+        const strip =
+            LAYER_ORDER.indexOf(this.terrainType) > LAYER_ORDER.indexOf(own)
+                ? joinedStripPolygon(col, row, this.stripWidth, getTypeAt, isInBounds)
+                : null;
+        if (strip) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(x, y, s, s);
+            strip.forEach(([px, py], i) => {
+                if (i === 0) ctx.moveTo(x + px * s, y + py * s);
+                else ctx.lineTo(x + px * s, y + py * s);
+            });
+            ctx.closePath();
+            ctx.clip('evenodd');
+            this.drawMarchingCase(ctx, x, y, s, caseIdx);
+            ctx.restore();
+            return;
+        }
         if (
-            getTypeAt(col, row) !== this.terrainType &&
+            own !== this.terrainType &&
             isCellFullyCoveredByHigherLayers(col, row, getTypeAt, isInBounds)
         ) {
             for (const corner of SINGLE_CORNER_CASES) {

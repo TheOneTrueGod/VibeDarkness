@@ -10,6 +10,7 @@ import {
     MARCHING_SQUARE_TR,
     MarchingSquaresLayerRenderer,
     isCellFullyCoveredByHigherLayers,
+    joinedStripPolygon,
     marchingSquareCase,
 } from './MarchingSquaresLayerRenderer';
 
@@ -186,5 +187,53 @@ describe('lone soft tiles stay visible', () => {
         const { ctx, fills } = countingContext();
         new MarchingSquaresLayerRenderer(W).drawCell(ctx, 40, 40, 40, 1, 1, pair.getTypeAt, 4, 4);
         expect(fills()).toBe(1);
+    });
+});
+
+describe('joinedStripPolygon', () => {
+    const WIDTH = 0.5;
+    const polygon = (cells: TerrainType[][], col: number, row: number, width = WIDTH) => {
+        const { getTypeAt, isInBounds } = gridLookup(cells);
+        return joinedStripPolygon(col, row, width, getTypeAt, isInBounds);
+    };
+    /** Where the kept shape meets the cell's north, east, south and west edges, sorted along each edge. */
+    const contacts = (points: [number, number][] | null) => {
+        const along = (axis: 0 | 1, at: number) =>
+            (points ?? []).filter((p) => p[axis] === at).map((p) => p[1 - axis]).sort((a, b) => a - b);
+        return { n: along(1, 0), e: along(0, 1), s: along(1, 1), w: along(0, 0) };
+    };
+    const OPEN = [0.25, 0.75];
+
+    it('keeps the shared edges of a vertical and a horizontal strip open', () => {
+        const vertical = [[D, D, D], [D, G, D], [D, G, D], [D, G, D], [D, D, D]];
+        expect(contacts(polygon(vertical, 1, 2))).toEqual({ n: OPEN, e: [], s: OPEN, w: [] });
+        const horizontal = [[D, D, D, D, D], [D, G, G, G, D], [D, D, D, D, D]];
+        expect(contacts(polygon(horizontal, 2, 1))).toEqual({ n: [], e: OPEN, s: [], w: OPEN });
+    });
+
+    it('tapers the end of a strip to the middle of its far edge', () => {
+        const cells = [[D, D, D], [D, G, D], [D, G, D], [D, D, D]];
+        expect(contacts(polygon(cells, 1, 1))).toEqual({ n: [0.5], e: [], s: OPEN, w: [] });
+    });
+
+    it('joins both arms of a bend', () => {
+        const cells = [[D, D, D, D], [D, G, G, D], [D, G, D, D], [D, D, D, D]];
+        expect(contacts(polygon(cells, 1, 1))).toEqual({ n: [], e: OPEN, s: OPEN, w: [] });
+    });
+
+    it('opens the wider patch where a strip runs into it', () => {
+        const cells = [[D, D, G, D, D], [D, D, G, D, D], [D, G, G, G, D], [D, G, G, G, D], [D, D, D, D, D]];
+        expect(contacts(polygon(cells, 2, 2)).n).toEqual(OPEN);
+    });
+
+    it('leaves lone tiles, diagonal pairs, wide patches and width 0 alone', () => {
+        const lone = [[D, D, D], [D, G, D], [D, D, D]];
+        expect(polygon(lone, 1, 1)).toBeNull();
+        const diagonal = [[D, D, D, D], [D, G, D, D], [D, D, G, D], [D, D, D, D]];
+        expect(polygon(diagonal, 1, 1)).toBeNull();
+        const patch = [[D, D, D, D], [D, G, G, D], [D, G, G, D], [D, D, D, D]];
+        expect(polygon(patch, 1, 1)).toBeNull();
+        const strip = [[D, D, D], [D, G, D], [D, G, D], [D, D, D]];
+        expect(polygon(strip, 1, 1, 0)).toBeNull();
     });
 });
