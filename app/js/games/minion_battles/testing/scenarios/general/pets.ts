@@ -22,6 +22,7 @@ import { createUnitFromSpawnConfig } from '../../../game/units/index';
 import { createTargetDummyAtWorld } from '../../fixtures/targetDummies';
 import { initializeAbilityRuntimeForUnit } from '../../../abilities/abilityUses';
 import type { StunnedBuff } from '../../../buffs/StunnedBuff';
+import { FIXED_DT } from '../../../game/gameConstants';
 import { petStateOf } from '../../../game/units/components/petComponent';
 import { getPetDef } from '../../../game/units/pet_defs/petDef';
 import {
@@ -630,6 +631,8 @@ const DS_OWNER_POS = { x: 200, y: 200 };
 const DS_SPIRIT_POS = { x: 260, y: 200 };
 /** Strike target: 120 px from the spirit (inside the card's 150 px), 180 px from the owner (outside guard range). */
 const DS_TARGET_POS = { x: 380, y: 200 };
+/** The player keeps waiting until the clone's time is up, plus a couple of seconds for its last cast. */
+const DS_WAITS_UNTIL_TICK = Math.ceil((DISPLACEMENT_STRIKE_CLONE_SECONDS + 2) / FIXED_DT);
 
 /** Owner with the given cards, a guarding spirit that owns Displacement Strike, and the strike target dummy. */
 function buildDisplacementBattle(cards: string[], targetHp: number): GameEngine {
@@ -672,19 +675,19 @@ function queuePlayerWaits(engine: GameEngine, untilTick: number): void {
 /**
  * The player plays Displacement Strike (0715) at a fragile dummy; the spirit casts 0716 and a clone appears near
  * it and opens on it. The fragile dummy dies quickly, so the clone (autoEngage, 400 px engage leash round the owner)
- * hunt the two sturdy dummies beyond it. After their 6 s they fade; the real spirit stays.
+ * hunt the two sturdy dummies beyond it. After its lifetime it fades; the real spirit stays.
  *
  * Assertions:
  *   1. Exactly 1 clone ever existed.
  *   2. A clone hit the strike target, and a clone hit one of the other dummies (hunting).
- *   3. Past 6 s no clones are alive (the 7.5 s cap fails a lingering clone) and the real spirit is alive.
+ *   3. Past its lifetime no clones are alive (a cap 1.5 s later fails a lingering clone) and the real spirit is alive.
  */
 export const petDisplacementStrikeClonesHuntScenario: ScenarioDefinition = {
     id: 'pet_displacement_strike_clones_hunt',
     title: 'Displacement Strike (0715 + 0716): a spirit clone strikes the target, hunts other enemies, then fades',
     category: 'general',
     generalSection: 'Pets',
-    maxDurationMs: 7500,
+    maxDurationMs: (DISPLACEMENT_STRIKE_CLONE_SECONDS + 1.5) * 1000,
 
     buildEngine() {
         // The spirit's strike (3) plus the clone's bite (1) kill it, so the clone must hunt the others.
@@ -694,7 +697,7 @@ export const petDisplacementStrikeClonesHuntScenario: ScenarioDefinition = {
             initializeAbilityRuntimeForUnit(d);
             engine.addUnit(d, 'initialGameSpawn');
         }
-        queuePlayerWaits(engine, 480);
+        queuePlayerWaits(engine, DS_WAITS_UNTIL_TICK);
         return engine;
     },
 
@@ -733,15 +736,15 @@ export const petDisplacementStrikeClonesHuntScenario: ScenarioDefinition = {
 // ---- Scenario 6: a lingering clone finishes its cast ----
 
 /**
- * Tick the player plays Sic 'em (5.4 s): the clones appear about 0.3 s in and last 6 s, so the commanded clone's
+ * Tick the player plays Sic 'em, 0.6 s short of the clone's lifetime: the clone appears about 0.3 s in, so its
  * Pounce (0.5 s) into Spirit Flurry (1.0 s) is still running when its time is up.
  */
-const DS_SIC_EM_TICK = 324;
+const DS_SIC_EM_TICK = Math.round((DISPLACEMENT_STRIKE_CLONE_SECONDS - 0.6) / FIXED_DT);
 
 /**
  * After Displacement Strike, the clones bite the (sturdy) target. Near the end of their lifetime the player plays
  * Sic 'em (0704) at the target: the nearest free pet there is a clone (the real spirit went back to guard its owner),
- * so a clone pounces and locks on into Spirit Flurry. Its 6 s run out mid-flurry; with the `'finishCast'` expiry
+ * so a clone pounces and locks on into Spirit Flurry. Its time runs out mid-flurry; with the `'finishCast'` expiry
  * policy it lingers until the flurry is over, then fades.
  *
  * Assertions:
@@ -751,10 +754,10 @@ const DS_SIC_EM_TICK = 324;
  */
 export const petDisplacementCloneFinishesCastScenario: ScenarioDefinition = {
     id: 'pet_displacement_clone_finishes_cast',
-    title: "Displacement Strike: a clone ordered by Sic 'em finishes its Spirit Flurry past its 6 s, then fades",
+    title: "Displacement Strike: a clone ordered by Sic 'em finishes its Spirit Flurry past its lifetime, then fades",
     category: 'general',
     generalSection: 'Pets',
-    maxDurationMs: 9000,
+    maxDurationMs: (DISPLACEMENT_STRIKE_CLONE_SECONDS + 3) * 1000,
 
     buildEngine() {
         const engine = buildDisplacementBattle([DISPLACEMENT_STRIKE_CARD_ID, SIC_EM_CARD_ID], 1000);
@@ -763,7 +766,7 @@ export const petDisplacementCloneFinishesCastScenario: ScenarioDefinition = {
             abilityId: SIC_EM_CARD_ID,
             targets: [pixel(DS_TARGET_POS)],
         });
-        queuePlayerWaits(engine, 480);
+        queuePlayerWaits(engine, DS_WAITS_UNTIL_TICK);
         return engine;
     },
 
