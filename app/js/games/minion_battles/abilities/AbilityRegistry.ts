@@ -85,7 +85,7 @@ import { MirrorSwapAbility_1406 } from '../card_defs/14_enemy_court_magician/140
 import { ConjureCrystalAbility_1407 } from '../card_defs/14_enemy_court_magician/1407_ConjureCrystal/1407Ability';
 import { CrystalBurstAbility_1408 } from '../card_defs/14_enemy_court_magician/1408_CrystalBurst/1408Ability';
 import { CrystalGlideAbility_1409 } from '../card_defs/14_enemy_court_magician/1409_CrystalGlide/1409Ability';
-import { PeckAbility_1410 } from '../card_defs/14_enemy_court_magician/1410_Peck/1410Ability';
+import { ForkedBoltAbility_1410 } from '../card_defs/14_enemy_court_magician/1410_ForkedBolt/1410Ability';
 import { CrystalLaserAbility_1490 } from '../card_defs/14_enemy_court_magician/1490_CrystalLaser/1490Ability';
 import { ThornFansAbility_1601 } from '../card_defs/16_enemy_garden_heart/1601_ThornFans/1601Ability';
 import { LobSeedAbility_1602 } from '../card_defs/16_enemy_garden_heart/1602_LobSeed/1602Ability';
@@ -254,7 +254,7 @@ register(MirrorSwapAbility_1406);
 register(ConjureCrystalAbility_1407);
 register(CrystalBurstAbility_1408);
 register(CrystalGlideAbility_1409);
-register(PeckAbility_1410);
+register(ForkedBoltAbility_1410);
 register(CrystalLaserAbility_1490);
 register(ThornFansAbility_1601);
 register(LobSeedAbility_1602);

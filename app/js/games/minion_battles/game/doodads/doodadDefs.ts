@@ -11,6 +11,7 @@
 import {
     ALCHEMY_TABLE_SVG,
     AMBER_VAT_SVG,
+    BOTTLE_SHELF_CAPS,
     BOTTLE_SHELF_SVG,
     BROKEN_GLASS_SVG,
     COPPER_PIPE_SVG,
@@ -22,7 +23,15 @@ import {
 } from './alchemyFurnishingsSvg';
 import { ALTAR_SVG, CANDLE_STAND_SVG, CHAPEL_EMBLEM_SVG, PEW_END_NORTH_SVG, PEW_END_SOUTH_SVG, PEW_SVG } from './chapelFurnishingsSvg';
 import { CHESS_SQUARE_DARK_SVG, CHESS_SQUARE_LIGHT_SVG } from './chessSquareSvg';
-import { FEAST_TABLE_SVG, HALL_RUNNER_SVG, HIGH_TABLE_SVG, WALL_BANNER_SVG } from './hallFurnishingsSvg';
+import {
+    FEAST_TABLE_CAPS,
+    FEAST_TABLE_SVG,
+    HALL_RUNNER_SVG,
+    HIGH_TABLE_CAPS,
+    HIGH_TABLE_SVG,
+    WALL_BANNER_SVG,
+} from './hallFurnishingsSvg';
+import type { DoodadRunPieces } from './doodadRun';
 import { IRON_BARS_SVG } from './ironBarsSvg';
 import { KENNEL_CAGE_SVG } from './kennelCageSvg';
 import {
@@ -32,6 +41,7 @@ import {
     CHALK_CIRCLE_SVG,
     CLAW_MARKS_SVG,
     GREAT_CIRCLE_SVG,
+    OFFERING_SLAB_CAPS,
     OFFERING_SLAB_SVG,
     ORRERY_INLAY_SVG,
     SCRYING_RIM_SVG,
@@ -40,11 +50,14 @@ import {
 import {
     ARCANE_BANNER_SVG,
     ARCANE_RUG_SVG,
+    BOOKSHELF_CAPS,
     BOOKSHELF_SVGS,
+    CURIO_SHELF_CAPS,
     CURIO_SHELF_SVG,
     FALLEN_BOOKS_SVG,
     LOOSE_PAGES_SVG,
     READING_TABLE_SVG,
+    SCRIBE_DESK_CAPS,
     SCRIBE_DESK_SVG,
     WIZARD_DESK_SVG,
 } from './studyFurnishingsSvg';
@@ -85,8 +98,12 @@ export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
     IronBars: { id: 'IronBars', image: svgDataUrl(IRON_BARS_SVG), cols: 1, rows: 1, tiedToTerrain: true },
     /** A slice of a long feast table with a plate and goblet, on a Brick table cell; a column of them is one table. */
     FeastTable: { id: 'FeastTable', image: svgDataUrl(FEAST_TABLE_SVG), cols: 1, rows: 1, tiedToTerrain: true },
+    FeastTableCapStart: furnishing('FeastTableCapStart', FEAST_TABLE_CAPS.start, 1, 1),
+    FeastTableCapEnd: furnishing('FeastTableCapEnd', FEAST_TABLE_CAPS.end, 1, 1),
     /** A slice of the lord's high table under a gold-edged runner, with a candle; a row of them is one table. */
     HighTable: { id: 'HighTable', image: svgDataUrl(HIGH_TABLE_SVG), cols: 1, rows: 1, tiedToTerrain: true },
+    HighTableCapStart: furnishing('HighTableCapStart', HIGH_TABLE_CAPS.start, 1, 1),
+    HighTableCapEnd: furnishing('HighTableCapEnd', HIGH_TABLE_CAPS.end, 1, 1),
     /** A 2-wide slice of a crimson carpet runner; a column of them carpets an aisle. Goes if its floor changes. */
     HallRunner: { id: 'HallRunner', image: svgDataUrl(HALL_RUNNER_SVG), cols: 2, rows: 1, tiedToTerrain: true },
     /** A crimson banner hung on a wall cell; goes if the wall breaks. */
@@ -105,14 +122,20 @@ export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
     CandleStand: { id: 'CandleStand', image: svgDataUrl(CANDLE_STAND_SVG), cols: 1, rows: 1, tiedToTerrain: true },
 
     // Library and study (`studyFurnishingsSvg.ts`). Shelves, desks and tables go on Brick cells.
-    /** Slices of a double-sided library stack; lay a run with `doodadLine(BOOKSHELF_DOODAD_IDS, ...)`. */
+    /** A double-sided library stack. Lay it, and every piece here with caps, as a run: `doodadRun(DOODAD_RUNS.bookshelf, ...)`. */
     BookshelfA: furnishing('BookshelfA', BOOKSHELF_SVGS[0]!, 1, 1),
     BookshelfB: furnishing('BookshelfB', BOOKSHELF_SVGS[1]!, 1, 1),
     BookshelfC: furnishing('BookshelfC', BOOKSHELF_SVGS[2]!, 1, 1),
+    BookshelfCapStart: furnishing('BookshelfCapStart', BOOKSHELF_CAPS.start, 1, 1),
+    BookshelfCapEnd: furnishing('BookshelfCapEnd', BOOKSHELF_CAPS.end, 1, 1),
     ScribeDesk: furnishing('ScribeDesk', SCRIBE_DESK_SVG, 1, 1),
+    ScribeDeskCapStart: furnishing('ScribeDeskCapStart', SCRIBE_DESK_CAPS.start, 1, 1),
+    ScribeDeskCapEnd: furnishing('ScribeDeskCapEnd', SCRIBE_DESK_CAPS.end, 1, 1),
     ReadingTable: furnishing('ReadingTable', READING_TABLE_SVG, 2, 2),
     WizardDesk: furnishing('WizardDesk', WIZARD_DESK_SVG, 3, 2),
     CurioShelf: furnishing('CurioShelf', CURIO_SHELF_SVG, 1, 1),
+    CurioShelfCapStart: furnishing('CurioShelfCapStart', CURIO_SHELF_CAPS.start, 1, 1),
+    CurioShelfCapEnd: furnishing('CurioShelfCapEnd', CURIO_SHELF_CAPS.end, 1, 1),
     /** Place it before the desk that stands on it (doodads draw in placement order). */
     ArcaneRug: inlay('ArcaneRug', ARCANE_RUG_SVG, 5, 4),
     FallenBooks: furnishing('FallenBooks', FALLEN_BOOKS_SVG, 1, 1),
@@ -125,6 +148,8 @@ export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
     AlchemyTable: furnishing('AlchemyTable', ALCHEMY_TABLE_SVG, 2, 1),
     Furnace: furnishing('Furnace', FURNACE_SVG, 1, 1),
     BottleShelf: furnishing('BottleShelf', BOTTLE_SHELF_SVG, 1, 1),
+    BottleShelfCapStart: furnishing('BottleShelfCapStart', BOTTLE_SHELF_CAPS.start, 1, 1),
+    BottleShelfCapEnd: furnishing('BottleShelfCapEnd', BOTTLE_SHELF_CAPS.end, 1, 1),
     CopperPipe: furnishing('CopperPipe', COPPER_PIPE_SVG, 1, 1),
     /** Vats sit over a 3x3 pool whose middle cell is deep. */
     GreenVat: inlay('GreenVat', GREEN_VAT_SVG, 3, 3),
@@ -140,6 +165,8 @@ export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
     ChalkCircle: inlay('ChalkCircle', CHALK_CIRCLE_SVG, 4, 4),
     BindingPost: furnishing('BindingPost', BINDING_POST_SVG, 1, 1),
     OfferingSlab: furnishing('OfferingSlab', OFFERING_SLAB_SVG, 1, 1),
+    OfferingSlabCapStart: furnishing('OfferingSlabCapStart', OFFERING_SLAB_CAPS.start, 1, 1),
+    OfferingSlabCapEnd: furnishing('OfferingSlabCapEnd', OFFERING_SLAB_CAPS.end, 1, 1),
     CandleCluster: furnishing('CandleCluster', CANDLE_CLUSTER_SVG, 1, 1),
     WallShackles: furnishing('WallShackles', WALL_SHACKLES_SVG, 1, 1),
     ClawMarks: inlay('ClawMarks', CLAW_MARKS_SVG, 2, 1),
@@ -147,8 +174,22 @@ export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
     OrreryInlay: inlay('OrreryInlay', ORRERY_INLAY_SVG, 4, 4),
 };
 
-/** Bookshelf slices to cycle through along a run. */
-export const BOOKSHELF_DOODAD_IDS: readonly string[] = ['BookshelfA', 'BookshelfB', 'BookshelfC'];
+const runOf = (id: string, centers: readonly string[] = [id]): DoodadRunPieces => ({
+    centers,
+    capStart: `${id}CapStart`,
+    capEnd: `${id}CapEnd`,
+});
+
+/** Long furniture made of center and cap pieces, laid with `doodadRun`. */
+export const DOODAD_RUNS = {
+    bookshelf: runOf('Bookshelf', ['BookshelfA', 'BookshelfB', 'BookshelfC']),
+    scribeDesk: runOf('ScribeDesk'),
+    curioShelf: runOf('CurioShelf'),
+    bottleShelf: runOf('BottleShelf'),
+    offeringSlab: runOf('OfferingSlab'),
+    feastTable: { ...runOf('FeastTable'), drawn: 'northSouth' },
+    highTable: runOf('HighTable'),
+} satisfies Record<string, DoodadRunPieces>;
 
 export const PEW_DOODAD_ID = 'Pew';
 export const PEW_END_NORTH_DOODAD_ID = 'PewEndNorth';
@@ -157,8 +198,6 @@ export const ALTAR_DOODAD_ID = 'Altar';
 export const CHAPEL_EMBLEM_DOODAD_ID = 'ChapelEmblem';
 export const CANDLE_STAND_DOODAD_ID = 'CandleStand';
 export const IRON_BARS_DOODAD_ID = 'IronBars';
-export const FEAST_TABLE_DOODAD_ID = 'FeastTable';
-export const HIGH_TABLE_DOODAD_ID = 'HighTable';
 export const HALL_RUNNER_DOODAD_ID = 'HallRunner';
 export const WALL_BANNER_DOODAD_ID = 'WallBanner';
 

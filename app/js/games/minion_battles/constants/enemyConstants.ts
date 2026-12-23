@@ -204,7 +204,8 @@ export const FAMILIAR_SHOUT_SEQUENCE_VARIABLE = 'wt_rune_answer';
 /**
  * Familiar raven: a quick nuisance that takes 1 damage from any hit and cannot be stunned or pushed. It trades places
  * with its see-through reflection (`reflection` component, which spawns `familiar_raven_reflection`) and calls out
- * (`shoutOnHit`) each time it is hit. Peck (1410) comes from both bodies at once.
+ * (`shoutOnHit`) each time it is hit. It hovers just out of reach, and Forked Bolt (1410)
+ * comes from both bodies at once.
  */
 export const ENEMY_FAMILIAR_RAVEN: EnemySpawnDef = {
     characterId: 'familiar_raven',
@@ -212,7 +213,7 @@ export const ENEMY_FAMILIAR_RAVEN: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: ['1410'],
-    aiSettings: { maxRange: 70 },
+    aiSettings: { edgeDistance: 20 },
     unitAITreeId: 'hunt',
 };
 

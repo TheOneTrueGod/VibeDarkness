@@ -28,7 +28,7 @@ import {
 registerWorldOfDarknessSegments();
 
 const TICKS_PER_SEC = 60;
-/** More than enough to outlive the rams, rings and pecks of a whole test. */
+/** More than enough to outlive the rams, rings and bolts of a whole test. */
 const TEST_HERO_HP = 100000;
 
 const engines: GameEngine[] = [];

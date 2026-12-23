@@ -185,6 +185,9 @@ at 80% of the smaller of `maxRange` and its shortest ability reach (`getAIAbilit
 stands closer than touching plus `MIN_FOLLOW_RADIUS`, and it steps back when it touches or overlaps
 its target. Leave `minRange` out rather than writing `minRange: 0`.
 
+`edgeDistance` replaces both bounds: the unit keeps that many px between its own edge and its target's,
+whatever their sizes (the familiar raven hovers at 20). Its abilities must reach at least both radii plus the gap.
+
 The tree does not think mid-cast, but once every running cast has only its Cooldown left,
 `keepAIRangeDuringCastRecovery` (`aiCastRecovery.ts`, run from the AI phase in `UnitManager`) applies
 the back-off half of the band against `aiContext.targetUnitId`. It never chases. This is the AI's

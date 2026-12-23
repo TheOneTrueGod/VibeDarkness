@@ -1,6 +1,7 @@
 /** Alchemy lab art, seen from above (40 px per cell): benches, a furnace, bottle shelves, vats, pipes and spills. */
 
-import { aroundCircle, cellSvg } from './svgShapes';
+import { SHELF_END } from './studyFurnishingsSvg';
+import { aroundCircle, cellSvg, endCaps, type CapPair } from './svgShapes';
 
 const COPPER = '#a8653a';
 const COPPER_DARK = '#5e3420';
@@ -49,14 +50,13 @@ export const FURNACE_SVG = cellSvg(
   <path d="M14 9 V31 M20 8 V32 M26 9 V31" stroke="#1a1412" stroke-width="2.2"/>`,
 );
 
-/** A slice of a rack of bottles and jars (runs east-west; turn it 90 for north-south). */
-export const BOTTLE_SHELF_SVG = cellSvg(
-    1,
-    1,
-    `<rect width="40" height="40" fill="#2f1d10"/><rect y="4" width="40" height="14" fill="#54341b"/><rect y="22" width="40" height="14" fill="#54341b"/><rect width="40" height="1" fill="#8a5d34"/>
-  ${FLASK(7, 11, 5, '#6fbf4f')}${FLASK(19, 11, 4.2, '#c9572f')}${FLASK(31, 11, 5.4, '#4f7fc4')}
-  ${FLASK(9, 29, 5.6, '#d1a53a')}${FLASK(22, 29, 4.4, '#7e63c4')}${FLASK(33, 29, 4.6, '#b8c4bd')}`,
-);
+const BOTTLE_SHELF_BOARDS = `<rect width="40" height="40" fill="#2f1d10"/><rect y="4" width="40" height="14" fill="#54341b"/><rect y="22" width="40" height="14" fill="#54341b"/><rect width="40" height="1" fill="#8a5d34"/>`;
+const BOTTLES = `${FLASK(7, 11, 5, '#6fbf4f')}${FLASK(19, 11, 4.2, '#c9572f')}${FLASK(31, 11, 5.4, '#4f7fc4')}
+  ${FLASK(9, 29, 5.6, '#d1a53a')}${FLASK(22, 29, 4.4, '#7e63c4')}${FLASK(33, 29, 4.6, '#b8c4bd')}`;
+
+/** The center of a rack of bottles and jars (a run, drawn east-west). */
+export const BOTTLE_SHELF_SVG = cellSvg(1, 1, BOTTLE_SHELF_BOARDS + BOTTLES);
+export const BOTTLE_SHELF_CAPS: CapPair = endCaps(BOTTLE_SHELF_BOARDS, SHELF_END, BOTTLES, 3);
 
 /** A straight copper pipe with a riveted collar, laid on the floor (runs east-west). */
 export const COPPER_PIPE_SVG = cellSvg(

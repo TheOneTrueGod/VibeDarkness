@@ -16,6 +16,7 @@ import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRun
 import { ENEMY_DARK_WOLF } from '../../../constants/enemyConstants';
 import { ensureAbilityRuntimeState } from '../../../abilities/abilityUses';
 import { createAINav } from './aiNav';
+import { AI_EDGE_TOLERANCE_PX } from './aiRangeBand';
 import { applyAIMovementToUnit, pickBestAbility } from './utils';
 import { getAbility } from '../../../abilities/AbilityRegistry';
 import type { AIContext } from './types';
@@ -103,6 +104,19 @@ describe('AI range keeping (engine)', () => {
         });
         // The recovery alone is 2s; stepping back must start well before it ends.
         expect(longestPressedTicks).toBeLessThan(TICKS_PER_SEC);
+    });
+
+    it.each([
+        ['from afar', 300],
+        ['from contact', 40],
+    ])('with an edgeDistance, settles at that gap between the two edges (%s)', (_name, startDistance) => {
+        const { wolf, player } = setup();
+        wolf.aiSettings = { edgeDistance: 20 };
+        wolf.x = player.x - startDistance;
+        wolf.y = player.y;
+        stepSeconds(6, () => setUses(wolf, BITE_ID, 0));
+        const gap = Math.hypot(wolf.x - player.x, wolf.y - player.y) - wolf.radius - player.radius;
+        expect(Math.abs(gap - 20)).toBeLessThanOrEqual(AI_EDGE_TOLERANCE_PX + 1);
     });
 
     it('stands within reach of its shortest-range ability when its maxRange is longer', () => {

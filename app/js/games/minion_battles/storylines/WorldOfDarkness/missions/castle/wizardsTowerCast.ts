@@ -36,8 +36,6 @@ import {
     type WizardsTowerSeal,
 } from './wizardsTowerLayout';
 
-/** Rounds from the familiar's death (or the battle's start) to the next one. */
-const FAMILIAR_DELAY_ROUNDS = 1;
 /** Seconds the next familiar takes after a wrong rune answer. */
 const FAMILIAR_HURRY_SECONDS = 2;
 /** Rounds between the attacks he throws from the circle. */
@@ -60,8 +58,9 @@ export function sealedWizard(): CastlePlacedEnemySpec {
 }
 
 /**
- * The familiar that keeps climbing out of the circle: one at a time, two for three or more players. A wrong
- * rune answer brings the next one early; the ending stops them.
+ * The familiar that keeps climbing out of the circle: one at a time, two for three or more players. The
+ * first is there as round 1 starts, and a dead one is replaced as the next round starts. A wrong rune answer brings the
+ * next one early; the ending stops them.
  */
 export function familiarRespawner(half: WizardsTowerHalf): RespawnerDirectorConfig {
     return {
@@ -69,7 +68,9 @@ export function familiarRespawner(half: WizardsTowerHalf): RespawnerDirectorConf
         id: 'wt_familiar',
         template: ENEMY_FAMILIAR_RAVEN,
         at: WT_FAMILIAR_CELLS[half],
-        delayRounds: FAMILIAR_DELAY_ROUNDS,
+        timing: 'roundStart',
+        firstDelayRounds: 0,
+        delayRounds: 1,
         maxAliveByPlayers: [
             { minPlayers: 1, count: 1 },
             { minPlayers: 3, count: 2 },

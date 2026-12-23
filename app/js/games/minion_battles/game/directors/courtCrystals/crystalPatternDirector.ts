@@ -9,6 +9,7 @@
  * - **`ram`:** one crystal rams (1404) a hero on each beat. See {@link commandRam}.
  * - **`nova`:** the crystals take turns to burst (1408).
  * - **`swapSquares`:** every crystal glides (1409) to its partner square, and back on the next beat.
+ * - **`cycle`:** every crystal glides (1409) to the next tile of its own route, round and round.
  * - **Stop:** once `stopWhenVariable` is 1 or more its crystals shatter, mid-cast or not, and it is finished.
  *
  * The helpers at the bottom (casting for a crystal, finding open ground in sight) are shared with the Crystal Ambush
@@ -69,12 +70,25 @@ export type CrystalPattern =
           /** Reach of a landing in px from the crystal's CENTRE (its own radius included), as in `CrystalGlideStrike`. */
           strikeRadiusPx: number;
           damage: number;
+      }
+    | {
+          kind: 'cycle';
+          /** Keep it longer than one glide cast (1.6 s), or crystals miss beats. */
+          intervalSec: number;
+          /**
+           * One loop of tiles per crystal. A crystal follows the route its start cell is on, from that cell, so `cells`
+           * also sets who starts where in the loop. Routes of one length keep the crystals' formation.
+           */
+          routes: readonly (readonly Cell[])[];
+          /** As in `swapSquares`. A hero is hit when their own circle touches it, so leave gaps between the landings. */
+          strikeRadiusPx: number;
+          damage: number;
       };
 
 export interface CrystalPatternDirectorConfig {
     type: typeof CRYSTAL_PATTERN_DIRECTOR_TYPE;
     id: string;
-    /** Mission-global cells its crystals rise at. For `swapSquares`, squares of one colour. */
+    /** Mission-global cells its crystals rise at. For `swapSquares`, squares of one colour; for `cycle`, one cell of each route. */
     cells: readonly Cell[];
     pattern: CrystalPattern;
     /** Mission-global cells: it acts only while a living hero is inside, and only rams heroes inside. Default: always. */
@@ -92,11 +106,14 @@ export interface CrystalPatternDirectorState {
     unitIds: string[];
     /** World time of the next beat. */
     nextBeatAt: number;
-    /** Beats acted on: whose turn it is (`nova`), or which side the crystals are on (`swapSquares`). */
+    /** Beats acted on: whose turn it is (`nova`), or how many moves the crystals have made (`swapSquares`, `cycle`). */
     step: number;
     /** `ram`: the crystal gliding closer, which rams as soon as it has landed. */
     approachingId?: string;
 }
+
+/** The patterns in which every crystal glides to a set tile on each beat. */
+type GlidePattern = Extract<CrystalPattern, { kind: 'swapSquares' | 'cycle' }>;
 
 /** A crystal that glides closer stops between these fractions of its ram distance, leaving the hero room to move. */
 const APPROACH_MIN_FRACTION = 0.5;
@@ -111,6 +128,16 @@ function partnerSquare(squares: readonly Cell[], cell: Cell): Cell | undefined {
         .filter((c) => isDark(c) === isDark(cell))
         .findIndex((c) => c.col === cell.col && c.row === cell.row);
     return index < 0 ? undefined : squares.filter((c) => isDark(c) !== isDark(cell))[index];
+}
+
+/** Where a crystal that started on `home` stands after `moves` moves, or undefined when the pattern has no place for it. */
+function cellAfterMoves(pattern: GlidePattern, home: Cell, moves: number): Cell | undefined {
+    if (pattern.kind === 'swapSquares') return moves % 2 === 1 ? partnerSquare(pattern.squares, home) : home;
+    for (const route of pattern.routes) {
+        const start = route.findIndex((c) => c.col === home.col && c.row === home.row);
+        if (start >= 0) return route[(start + moves) % route.length];
+    }
+    return undefined;
 }
 
 function isIdle(unit: Unit | undefined): unit is Unit {
@@ -223,17 +250,15 @@ function commandNova(state: CrystalPatternDirectorState, engine: EngineContext):
     }
 }
 
-function commandSwap(
+function commandGlides(
     state: CrystalPatternDirectorState,
-    pattern: Extract<CrystalPattern, { kind: 'swapSquares' }>,
+    pattern: GlidePattern,
     engine: EngineContext,
 ): void {
     state.step += 1;
-    const away = state.step % 2 === 1;
     state.unitIds.forEach((id, i) => {
         const crystal = engine.getUnit(id);
-        const home = state.cells[i]!;
-        const to = away ? partnerSquare(pattern.squares, home) : home;
+        const to = cellAfterMoves(pattern, state.cells[i]!, state.step);
         if (!to || !isIdle(crystal)) return;
         if (!castCrystalAbility(engine, crystal, CRYSTAL_GLIDE_ABILITY_ID, cellCentre(to))) return;
         setCrystalGlideStrike(crystal, { strikeRadiusPx: pattern.strikeRadiusPx, damage: pattern.damage });
@@ -252,10 +277,10 @@ export const CRYSTAL_PATTERN_DIRECTOR = defineDirectorType<CrystalPatternDirecto
     id: CRYSTAL_PATTERN_DIRECTOR_TYPE,
     create(config, ctx) {
         const { pattern, activeRegion, stopWhenVariable } = config;
-        if (pattern.kind === 'swapSquares') {
-            const stray = config.cells.find((cell) => !partnerSquare(pattern.squares, cell));
+        if (pattern.kind === 'swapSquares' || pattern.kind === 'cycle') {
+            const stray = config.cells.find((cell) => !cellAfterMoves(pattern, cell, 1));
             if (stray) {
-                throw new Error(`Director "${config.id}": cell (${stray.col}, ${stray.row}) has no partner in squares`);
+                throw new Error(`Director "${config.id}": cell (${stray.col}, ${stray.row}) has nowhere to glide to`);
             }
         }
         const crystals = config.cells.flatMap((cell) =>
@@ -297,7 +322,7 @@ export const CRYSTAL_PATTERN_DIRECTOR = defineDirectorType<CrystalPatternDirecto
         if (state.pattern.kind === 'ram') commandRam(state, state.pattern, heroes, isBeat, engine);
         else if (!isBeat) return;
         else if (state.pattern.kind === 'nova') commandNova(state, engine);
-        else commandSwap(state, state.pattern, engine);
+        else commandGlides(state, state.pattern, engine);
     },
     toJSON: (s) => ({
         cells: s.cells.map((c) => ({ ...c })),

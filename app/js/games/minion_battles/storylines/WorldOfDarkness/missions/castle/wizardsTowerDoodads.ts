@@ -7,8 +7,9 @@
  * runes and the crystals' squares: those have to be read at a glance.
  */
 
-import { BOOKSHELF_DOODAD_IDS } from '../../../../game/doodads/doodadDefs';
+import { DOODAD_RUNS } from '../../../../game/doodads/doodadDefs';
 import { doodadLine } from '../../../../game/doodads/doodadLine';
+import { doodadRun, type DoodadRunEnds, type DoodadRunPieces } from '../../../../game/doodads/doodadRun';
 import type { DoodadPlacement } from '../../../../game/managers/DoodadManager';
 import { SEGMENT_SIZE } from './castleSpawnPresets';
 import { WT_BINDING_SEAL_CELL, WT_LAB_SEAL_CELL, WT_STUDY_SEAL_CELL, type WizardsTowerHalf } from './wizardsTowerLayout';
@@ -25,11 +26,17 @@ const centredOn = (defId: string, cell: Cell, size: number): DoodadPlacement => 
     row: cell.row - (size - 1) / 2,
 });
 
-/** A run of `defIds` along a row, or turned to run down a column. */
-const alongRow = (defIds: string | readonly string[], row: number, fromCol: number, toCol: number): DoodadPlacement[] =>
-    doodadLine(defIds, { col: fromCol, row }, { col: toCol, row });
-const downColumn = (defIds: string | readonly string[], col: number, fromRow: number, toRow: number): DoodadPlacement[] =>
-    doodadLine(defIds, { col, row: fromRow }, { col, row: toRow }, 1, 90);
+/** A pipe: bare pieces along a row, or turned to run down a column. */
+const pipeAlongRow = (row: number, fromCol: number, toCol: number): DoodadPlacement[] =>
+    doodadLine('CopperPipe', { col: fromCol, row }, { col: toCol, row });
+const pipeDownColumn = (col: number, fromRow: number, toRow: number): DoodadPlacement[] =>
+    doodadLine('CopperPipe', { col, row: fromRow }, { col, row: toRow }, 1, 90);
+
+/** Long furniture along a row or down a column, capped at both ends unless `ends` leaves one open. */
+const alongRow = (pieces: DoodadRunPieces, row: number, fromCol: number, toCol: number, ends?: DoodadRunEnds): DoodadPlacement[] =>
+    doodadRun(pieces, { col: fromCol, row }, { col: toCol, row }, ends);
+const downColumn = (pieces: DoodadRunPieces, col: number, fromRow: number, toRow: number, ends?: DoodadRunEnds): DoodadPlacement[] =>
+    doodadRun(pieces, { col, row: fromRow }, { col, row: toRow }, ends);
 
 const GREAT_CIRCLE_CELLS = 14;
 /** Candles outside the great circle's rim in its south-east quarter (cells from the centre), two either side of the ley line. */
@@ -54,19 +61,19 @@ function greatCircle(half: WizardsTowerHalf): DoodadPlacement[] {
 const ALCHEMY_LAB: readonly DoodadPlacement[] = [
     ...at('ScorchMark', [32, 18], [36, 12], [25, 6]),
     ...at('ChalkCircle', [37, 18]),
-    ...downColumn('CopperPipe', 36, 1, 4),
-    ...downColumn('CopperPipe', 29, 1, 2),
-    ...alongRow('CopperPipe', 15, 41, 42),
+    ...pipeDownColumn(36, 1, 4),
+    ...pipeDownColumn(29, 1, 2),
+    ...pipeAlongRow(15, 41, 42),
     centredOn('CrucibleRim', WT_LAB_SEAL_CELL, 5),
     ...at('GreenVat', [28, 3]),
     ...at('AmberVat', [38, 14]),
     ...at('DistillingBench', [40, 4]),
     ...at('AlchemyTable', [25, 9], [31, 17]),
     ...at('Furnace', [33, 17]),
-    ...alongRow('BottleShelf', 0, 23, 26),
-    ...alongRow('BottleShelf', 0, 31, 34),
-    ...alongRow('BottleShelf', 0, 38, 41),
-    ...downColumn('BottleShelf', 43, 3, 7),
+    ...alongRow(DOODAD_RUNS.bottleShelf, 0, 23, 26),
+    ...alongRow(DOODAD_RUNS.bottleShelf, 0, 31, 34),
+    ...alongRow(DOODAD_RUNS.bottleShelf, 0, 38, 41),
+    ...downColumn(DOODAD_RUNS.bottleShelf, 43, 3, 7),
     ...at('BrokenGlass', [26, 10], [39, 3], [41, 18], [32, 12]),
     ...at('LoosePages', [39, 6], [27, 8], [31, 16], [24, 2]),
 ];
@@ -79,8 +86,8 @@ const SUMMONING_ROOM: readonly DoodadPlacement[] = [
     centredOn('BindingCircle', WT_BINDING_SEAL_CELL, 7),
     ...at('BindingPost', [37, 34], [34, 37], [40, 37], [37, 40]),
     ...at('CandleCluster', [35, 33], [39, 33], [33, 35], [41, 35], [33, 39], [41, 39], [35, 41], [39, 41]),
-    ...alongRow('OfferingSlab', 41, 24, 28),
-    ...downColumn('OfferingSlab', 41, 24, 28),
+    ...alongRow(DOODAD_RUNS.offeringSlab, 41, 24, 28),
+    ...downColumn(DOODAD_RUNS.offeringSlab, 41, 24, 28),
     ...at('ClawMarks', [38, 27], [38, 31], [30, 37]),
     ...at('WallShackles', [43, 33], [43, 36], [43, 39], [33, 43], [36, 43], [39, 43]),
     ...at('ArcaneBanner', [43, 24], [43, 28], [24, 43], [28, 43]),
@@ -89,21 +96,21 @@ const SUMMONING_ROOM: readonly DoodadPlacement[] = [
 /** Books everywhere: the stacks, shelves along both outer walls, a copying desk on its rug, volumes dropped in the aisles. */
 const GREAT_LIBRARY: readonly DoodadPlacement[] = [
     ...at('ArcaneRug', [2, 16]),
-    // The stacks, and the shelves that wall off the seal's corner.
-    ...alongRow(BOOKSHELF_DOODAD_IDS, 3, 15, 20),
-    ...alongRow(BOOKSHELF_DOODAD_IDS, 6, 15, 20),
-    ...alongRow(BOOKSHELF_DOODAD_IDS, 9, 17, 20),
-    ...alongRow(BOOKSHELF_DOODAD_IDS, 5, 9, 12),
-    ...alongRow(BOOKSHELF_DOODAD_IDS, 9, 1, 12),
-    ...downColumn(BOOKSHELF_DOODAD_IDS, 9, 1, 4),
-    ...[3, 6, 9].flatMap((col) => downColumn(BOOKSHELF_DOODAD_IDS, col, 10, 15)),
+    // The stacks, and the shelves that wall off the seal's corner. The three that branch off a long shelf's side stay open there.
+    ...alongRow(DOODAD_RUNS.bookshelf, 3, 15, 20),
+    ...alongRow(DOODAD_RUNS.bookshelf, 6, 15, 20),
+    ...alongRow(DOODAD_RUNS.bookshelf, 9, 17, 20),
+    ...alongRow(DOODAD_RUNS.bookshelf, 5, 9, 12),
+    ...alongRow(DOODAD_RUNS.bookshelf, 9, 1, 12),
+    ...downColumn(DOODAD_RUNS.bookshelf, 9, 1, 4),
+    ...[3, 6, 9].flatMap((col) => downColumn(DOODAD_RUNS.bookshelf, col, 10, 15, { start: false })),
     // The outer walls.
-    ...alongRow(BOOKSHELF_DOODAD_IDS, 0, 2, 7),
-    ...alongRow(BOOKSHELF_DOODAD_IDS, 0, 14, 19),
-    ...downColumn(BOOKSHELF_DOODAD_IDS, 0, 2, 7),
+    ...alongRow(DOODAD_RUNS.bookshelf, 0, 2, 7),
+    ...alongRow(DOODAD_RUNS.bookshelf, 0, 14, 19),
+    ...downColumn(DOODAD_RUNS.bookshelf, 0, 2, 7),
     ...at('ArcaneBanner', [10, 0], [12, 0], [0, 13], [0, 20], [22, 5], [22, 9]),
     ...at('ReadingTable', [4, 4]),
-    ...alongRow('ScribeDesk', 19, 2, 6),
+    ...alongRow(DOODAD_RUNS.scribeDesk, 19, 2, 6),
     ...at('FallenBooks', [4, 12], [8, 14], [17, 4], [19, 8], [11, 14], [13, 2], [2, 3]),
     ...at('LoosePages', [7, 11], [18, 5], [14, 7], [2, 7], [7, 3], [8, 18], [5, 14], [12, 14], [4, 21]),
 ];
@@ -114,9 +121,9 @@ const WIZARDS_STUDY: readonly DoodadPlacement[] = [
     centredOn('ScryingRim', WT_STUDY_SEAL_CELL, 5),
     ...at('ArcaneRug', [15, 37]),
     ...at('WizardDesk', [16, 38]),
-    ...downColumn(BOOKSHELF_DOODAD_IDS, 2, 24, 30),
-    ...alongRow(BOOKSHELF_DOODAD_IDS, 41, 14, 19),
-    ...alongRow('CurioShelf', 41, 4, 7),
+    ...downColumn(DOODAD_RUNS.bookshelf, 2, 24, 30),
+    ...alongRow(DOODAD_RUNS.bookshelf, 41, 14, 19),
+    ...alongRow(DOODAD_RUNS.curioShelf, 41, 4, 7),
     ...at('ArcaneBanner', [0, 33], [0, 39], [10, 43], [12, 43], [22, 33], [22, 38]),
     ...at('FallenBooks', [3, 28], [20, 40], [13, 32]),
     ...at('LoosePages', [12, 39], [20, 33], [7, 32], [3, 26]),

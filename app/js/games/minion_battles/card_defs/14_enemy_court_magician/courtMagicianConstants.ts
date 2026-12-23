@@ -32,8 +32,8 @@ export const CONJURE_CRYSTAL_ABILITY_ID = `${GROUP}07`;
 export const CRYSTAL_BURST_ABILITY_ID = `${GROUP}08`;
 /** One crystal's own Rearrange glide. Cast only by whatever commands the crystal, never by the magician. */
 export const CRYSTAL_GLIDE_ABILITY_ID = `${GROUP}09`;
-/** The familiar raven's melee attack. */
-export const PECK_ABILITY_ID = `${GROUP}10`;
+/** The familiar raven's two-bolt shot. */
+export const FORKED_BOLT_ABILITY_ID = `${GROUP}10`;
 
 export const COURT_MAGICIAN_ID = 'court_magician';
 /** The magician sealed in his circle: untouchable, and a living master for his crystals. */

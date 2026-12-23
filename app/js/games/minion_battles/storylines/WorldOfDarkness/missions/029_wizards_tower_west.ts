@@ -4,6 +4,7 @@
  * half closed off (`wizardsTowerTerrain`).
  *
  * - **Great library (62_44):** the only way to the seal is a gap where crystals trade squares on a steady beat.
+ *   More crystals march round the seal itself, so whoever breaks it has to keep moving.
  * - **Wizard's study (62_45):** four of eight runes, woken in the right order (a loop), unlock the seal. The
  *   familiar shouts the order as it is hit. A rune's symbol only shows in firelight,
  *   which wall crystals give once the party wakes them; the seal's dark light reveals nothing.
@@ -51,6 +52,7 @@ import {
     WT_GROUP_SEAL_STUDY,
     WT_LIBRARY_GAP,
     WT_LIBRARY_SEAL_CELL,
+    WT_LIBRARY_SEAL_ROUTES,
     WT_RUNE_ANSWER,
     WT_RUNE_CELLS,
     WT_RUNES_SOLVED,
@@ -77,6 +79,10 @@ const LIBRARY_SWAP_SECONDS = 3;
 const LIBRARY_LANDING_DAMAGE = 3;
 /** A landing reaches this far (px) from the crystal's edge. */
 const LIBRARY_LANDING_REACH_PX = 16;
+const LIBRARY_LANDING = {
+    strikeRadiusPx: UNIT_SIZE_MAP.Tiny + LIBRARY_LANDING_REACH_PX,
+    damage: LIBRARY_LANDING_DAMAGE,
+};
 /** The crystals move while a hero is within this many tiles of the gap. */
 const LIBRARY_ACTIVE_TILES = 5;
 
@@ -94,8 +100,7 @@ const LIBRARY_CRYSTALS: DirectorConfig = {
         kind: 'swapSquares',
         intervalSec: LIBRARY_SWAP_SECONDS,
         squares: GAP_SQUARES,
-        strikeRadiusPx: UNIT_SIZE_MAP.Tiny + LIBRARY_LANDING_REACH_PX,
-        damage: LIBRARY_LANDING_DAMAGE,
+        ...LIBRARY_LANDING,
     },
     activeRegion: {
         col: WT_LIBRARY_GAP.col - LIBRARY_ACTIVE_TILES,
@@ -104,6 +109,29 @@ const LIBRARY_CRYSTALS: DirectorConfig = {
         height: WT_LIBRARY_GAP.height + 2 * LIBRARY_ACTIVE_TILES,
     },
     // Set as the library seal breaks.
+    stopWhenVariable: WT_UNLOCK_REARRANGE,
+};
+
+/** Shorter than the seal takes to break, so a landing always comes while a hero stands by it. */
+const LIBRARY_MARCH_SECONDS = 2;
+/** The march goes on while a hero is within this many tiles of the seal: its whole corner and the gap. */
+const LIBRARY_MARCH_ACTIVE_TILES = 6;
+
+/**
+ * The march round the seal. A landing hits a hero standing within 48 px of a column's line and the columns are 120 px
+ * apart, so a narrow lane midway between them is safe, one tile further along on every beat.
+ */
+const LIBRARY_SEAL_CRYSTALS: DirectorConfig = {
+    type: CRYSTAL_PATTERN_DIRECTOR_TYPE,
+    id: 'wt_library_seal_crystals',
+    cells: WT_LIBRARY_SEAL_ROUTES.map((route) => route[0]!),
+    pattern: { kind: 'cycle', intervalSec: LIBRARY_MARCH_SECONDS, routes: WT_LIBRARY_SEAL_ROUTES, ...LIBRARY_LANDING },
+    activeRegion: {
+        col: WT_LIBRARY_SEAL_CELL.col - LIBRARY_MARCH_ACTIVE_TILES,
+        row: WT_LIBRARY_SEAL_CELL.row - LIBRARY_MARCH_ACTIVE_TILES,
+        width: 2 * LIBRARY_MARCH_ACTIVE_TILES + 1,
+        height: 2 * LIBRARY_MARCH_ACTIVE_TILES + 1,
+    },
     stopWhenVariable: WT_UNLOCK_REARRANGE,
 };
 
@@ -278,7 +306,7 @@ export const WIZARDS_TOWER_WEST = defineCastleMission({
     ],
     // Only the crystal beside the party; the next is 4 tiles away.
     litWallCrystalsNearEntryTiles: 2,
-    directors: [familiarRespawner('west'), crystalAttacksFromCircle(), LIBRARY_CRYSTALS, RUNE_ORDER],
+    directors: [familiarRespawner('west'), crystalAttacksFromCircle(), LIBRARY_CRYSTALS, LIBRARY_SEAL_CRYSTALS, RUNE_ORDER],
     triggers: TRIGGERS,
     spawnPreset: 'castle_explore',
     mapNode: { col: 62, row: 45 },

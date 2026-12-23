@@ -15,7 +15,7 @@ import { CELL_SIZE, TerrainGrid } from '../../../terrain/TerrainGrid';
 import { TerrainManager } from '../../../terrain/TerrainManager';
 import { TerrainType } from '../../../terrain/TerrainType';
 import { getAbility } from '../../../abilities/AbilityRegistry';
-import { PECK_ABILITY_ID } from '../../../card_defs/14_enemy_court_magician/courtMagicianConstants';
+import { FORKED_BOLT_ABILITY_ID } from '../../../card_defs/14_enemy_court_magician/courtMagicianConstants';
 import { ENEMY_FAMILIAR_RAVEN, FAMILIAR_SHOUT_SEQUENCE_VARIABLE } from '../../../constants/enemyConstants';
 import { knockbackCtxFromEngine, tryApplyKnockbackByTier } from '../../../crowdControl/knockbackKeywords';
 import { tryApplyHardCcStun } from '../../../crowdControl/tryApplyHardCcStun';
@@ -226,13 +226,41 @@ describe('reflection component', () => {
         step(engine, 60);
         const double = reflectionOf(engine, raven);
         expect(double.activeAbilities).toHaveLength(0);
-        executeUnitAbility(raven, getAbility(PECK_ABILITY_ID)!, [{ type: 'unit', unitId: player.id }], engine);
+        executeUnitAbility(raven, getAbility(FORKED_BOLT_ABILITY_ID)!, [{ type: 'unit', unitId: player.id }], engine);
         step(engine, 1);
-        const joined = double.activeAbilities.find((a) => a.abilityId === PECK_ABILITY_ID)!;
+        const joined = double.activeAbilities.find((a) => a.abilityId === FORKED_BOLT_ABILITY_ID)!;
         expect(joined.targets[0]?.unitId).toBe(player.id);
         const { castTick } = joined;
         step(engine, 10);
         expect(double.activeAbilities.map((a) => a.castTick)).toEqual([castTick]);
+        engine.destroy();
+    });
+
+    it('hovers at its gap and fires two bolts in a V, as does its reflection', () => {
+        const engine = setupEngine();
+        const raven = createUnitFromSpawnConfig(
+            { ...ENEMY_FAMILIAR_RAVEN, x: centre(8), y: centre(15), ownerId: 'ai' },
+            engine.eventBus,
+            engine,
+        );
+        engine.addUnit(raven, 'initialGameSpawn');
+        const player = addPlayer(engine, 14, 15);
+        player.maxHp = player.hp = 9999;
+        const shots = new Map<string, Set<Projectile>>();
+        step(engine, 480, () => {
+            for (const p of engine.projectiles) {
+                const from = p.sourceUnitId!;
+                shots.set(from, (shots.get(from) ?? new Set()).add(p));
+            }
+        });
+        const gap = distance(raven, player) - raven.radius - player.radius;
+        expect(Math.abs(gap - ENEMY_FAMILIAR_RAVEN.aiSettings!.edgeDistance!)).toBeLessThan(8);
+        for (const body of [raven, reflectionOf(engine, raven)]) {
+            const [a, b] = [...shots.get(body.id)!];
+            const turn = Math.atan2(a!.velocityY, a!.velocityX) - Math.atan2(b!.velocityY, b!.velocityX);
+            expect(Math.abs(Math.sin(turn))).toBeCloseTo(0.5);
+        }
+        expect(player.hp).toBeLessThan(player.maxHp);
         engine.destroy();
     });
 

@@ -103,7 +103,7 @@ export const runePuzzleFromShoutsScenario: ScenarioDefinition = {
         engine.enemyScalingPlayerCount = 1;
         // Between the two rows of stones, next to none of them.
         const hero = spawnTinyPlayerUnit(engine, { playerId: P1, x: cell(1), y: cell(5), abilities: [] });
-        hero.maxHp = hero.hp = 9999; // the raven pecks
+        hero.maxHp = hero.hp = 9999; // the raven shoots
         RUNE_CELLS.forEach(({ col, row }, i) => {
             engine.addSpecialTile({
                 ...RUNE_STONE_TILE_DEFAULTS,

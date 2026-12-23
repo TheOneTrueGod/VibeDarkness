@@ -25,6 +25,11 @@ export interface AISettings {
     minRange?: number;
     /** Maximum desired distance (px) to target. AI approaches if farther. Omit to never approach. */
     maxRange?: number;
+    /**
+     * Gap (px) to keep between the unit's edge and the target's edge, whatever the size of either. The unit closes in
+     * when farther and backs off when closer. Set it instead of `minRange` / `maxRange`, which it overrides.
+     */
+    edgeDistance?: number;
 }
 
 export type DamageModifier = { flatAmt: number; multiplier: number };

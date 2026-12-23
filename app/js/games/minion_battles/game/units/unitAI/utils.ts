@@ -182,7 +182,14 @@ function cellOfPoint(x: number, y: number): { col: number; row: number } {
 }
 
 /** Back away from (fromX, fromY) by `retreatDistance` px, if there is somewhere reachable to go. */
-function retreatFrom(unit: Unit, fromX: number, fromY: number, retreatDistance: number, context: AIContext): void {
+function retreatFrom(
+    unit: Unit,
+    fromX: number,
+    fromY: number,
+    retreatDistance: number,
+    context: AIContext,
+    exact = false,
+): void {
     const dx = unit.x - fromX;
     const dy = unit.y - fromY;
     const dist = Math.sqrt(dx * dx + dy * dy);
@@ -191,7 +198,9 @@ function retreatFrom(unit: Unit, fromX: number, fromY: number, retreatDistance: 
     const destY = Math.max(0, Math.min(context.WORLD_HEIGHT, unit.y + (dy / dist) * retreatDistance));
     const dest = cellOfPoint(destX, destY);
     if (!context.nav.isReachable(unit, dest.col, dest.row)) return;
-    context.nav.moveToCell(unit, dest.col, dest.row);
+    // Whole pixels, so a retreat from a target that stands still keeps the same goal.
+    if (exact) context.nav.moveToPoint(unit, Math.round(destX), Math.round(destY), { exact: true });
+    else context.nav.moveToCell(unit, dest.col, dest.row);
 }
 
 /**
@@ -220,7 +229,7 @@ export function applyAIMovementToPosition(unit: Unit, target: { x: number; y: nu
         const approach = dist - band.standAt;
         context.nav.moveToPoint(unit, unit.x + (dx / dist) * approach, unit.y + (dy / dist) * approach);
     } else if (dist < band.retreatInside) {
-        retreatFrom(unit, target.x, target.y, band.standAt - dist, context);
+        retreatFrom(unit, target.x, target.y, band.standAt - dist, context, band.exact);
     }
 }
 
@@ -253,7 +262,7 @@ function applyAIRangeToUnit(unit: Unit, targetUnit: Unit, context: AIContext, op
     if (dist > band.approachBeyond) {
         if (opts.approach) context.nav.chaseUnit(unit, targetUnit, { stopRange: band.standAt });
     } else if (dist < band.retreatInside) {
-        retreatFrom(unit, targetUnit.x, targetUnit.y, band.standAt - dist, context);
+        retreatFrom(unit, targetUnit.x, targetUnit.y, band.standAt - dist, context, band.exact);
     }
 }
 

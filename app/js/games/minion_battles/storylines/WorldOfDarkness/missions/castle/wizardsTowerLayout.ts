@@ -105,6 +105,17 @@ export const WT_LIBRARY_GAP: Readonly<{ col: number; row: number; width: number;
     height: 3,
 };
 
+/**
+ * The tiles round the library seal, one route per crystal: three tiles in a row, west to east. All routes start on
+ * the same step, so the crystals march in columns three tiles apart. Together they cover every open cell within 2 tiles
+ * of the seal and carry on up to the gap.
+ */
+export const WT_LIBRARY_SEAL_ROUTES: readonly (readonly Cell[])[] = [
+    { col: 6, row: 4 },
+    { col: 6, row: 5 },
+    ...[6, 7, 8].flatMap((row) => [{ col: 3, row }, { col: 6, row }]),
+].map(({ col, row }) => [0, 1, 2].map((step) => ({ col: col + step, row })));
+
 /** The study seal, in the scrying pool (locked until the runes are solved). */
 export const WT_STUDY_SEAL_CELL: Cell = { col: 7, row: 36 };
 /** The eight runes; index 0 carries symbol 1, and so on to symbol 8. */

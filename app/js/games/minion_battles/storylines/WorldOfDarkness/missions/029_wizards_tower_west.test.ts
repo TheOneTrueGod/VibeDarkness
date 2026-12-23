@@ -179,6 +179,49 @@ describe("wizard's tower west", () => {
         engine.destroy();
     });
 
+    it('the crystals round the library seal reach every open tile near it in three beats, and always leave safe ground', () => {
+        const engine = startBattle();
+        const hero = heroesOf(engine)[0]!;
+        const { col, row } = WT_LIBRARY_SEAL_CELL;
+        const landings: { t: number; x: number; y: number }[] = [];
+        const gliding = new Set<string>();
+        // Far enough into the corner to wake the march, out of the seal's own reach.
+        stepUntil(engine, () => false, 10, () => {
+            hero.clearMovement();
+            Object.assign(hero, cellCentre({ col: 2, row: 2 }));
+            for (const u of engine.units) {
+                if (u.characterId !== ENEMY_COURT_CRYSTAL.characterId) continue;
+                const flying = u.activeAbilities.some((a) => a.abilityId === '1409');
+                if (gliding.has(u.id) && !flying) landings.push({ t: Math.round(engine.gameTime * 10), x: u.x, y: u.y });
+                if (flying) gliding.add(u.id);
+                else gliding.delete(u.id);
+            }
+        });
+        const landed = new Set(landings.map((l) => `${cellOf(l).col},${cellOf(l).row}`));
+        const missed: string[] = [];
+        for (let c = col - 2; c <= col + 2; c++) {
+            for (let r = row - 2; r <= row + 2; r++) {
+                const { x, y } = cellCentre({ col: c, row: r });
+                if (engine.terrainManager!.isPassable(x, y) && !landed.has(`${c},${r}`)) missed.push(`${c},${r}`);
+            }
+        }
+        expect(missed).toEqual([]);
+
+        const strike = 28 + hero.radius;
+        for (const t of new Set(landings.map((l) => l.t))) {
+            const now = landings.filter((l) => l.t === t);
+            let safe = 0;
+            for (let x = (col - 1) * CELL_SIZE; x < (col + 2) * CELL_SIZE; x += 4) {
+                for (let y = (row - 1) * CELL_SIZE; y < (row + 2) * CELL_SIZE; y += 4) {
+                    if (!engine.terrainManager!.isPassable(x, y)) continue;
+                    if (now.every((l) => Math.hypot(l.x - x, l.y - y) > strike)) safe++;
+                }
+            }
+            expect(safe, `safe spots by the seal at ${t / 10} s`).toBeGreaterThan(0);
+        }
+        engine.destroy();
+    });
+
     it('a wrong rune order puts every rune out and leaves the seal whole', () => {
         const engine = startBattle();
         // Backwards is never a rotation of the answer.

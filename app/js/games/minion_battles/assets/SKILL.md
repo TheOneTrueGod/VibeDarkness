@@ -19,3 +19,7 @@ Do not dump new files at the `assets/` root; add or reuse a kind folder.
 Use a static `import` or `new URL(..., import.meta.url)`. For a named catalog of URLs, follow `assets/story/index.ts`. Battle sprites are registered in `game/GameRenderer/AssetRegistry.ts`.
 
 Prefer compressed audio (`.ogg` or `.mp3`) over uncompressed `.wav`.
+
+## Map doodads
+
+Doodad art is inline SVG under `game/doodads/`; read its `AGENTS.md` before adding any. A repeating piece (shelf, table, desk, rack, pew) is always a **center** piece that tiles plus a **cap** piece for each end, never one slice laid in a row, which looks sawn off. Lay it with `doodadRun`.

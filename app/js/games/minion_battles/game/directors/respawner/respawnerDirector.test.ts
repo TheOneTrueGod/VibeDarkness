@@ -122,6 +122,38 @@ describe('Respawner director', () => {
         expect(alive(engine)).toHaveLength(expected);
     });
 
+    it('with round-start timing, fills every free slot as the next round starts', () => {
+        const engine = makeEngine({
+            timing: 'roundStart',
+            firstDelayRounds: 0,
+            maxAliveByPlayers: [{ minPlayers: 1, count: 2 }],
+        });
+        advance(engine, DT);
+        const first = alive(engine);
+        expect(first).toHaveLength(2);
+
+        // Late in round 1, one after the other: both are back as round 2 starts.
+        advance(engine, ROUND_DURATION - 3);
+        kill(first[0]!);
+        advance(engine, 1);
+        kill(first[1]!);
+        advance(engine, 1.5);
+        expect(alive(engine)).toHaveLength(0);
+        advance(engine, 0.6);
+        expect(alive(engine)).toHaveLength(2);
+    });
+
+    it('keeps round-start timing through a checkpoint', () => {
+        const engine = makeEngine({ timing: 'roundStart', firstDelayRounds: 0 });
+        advance(engine, DT);
+        const json = JSON.parse(JSON.stringify(engine.toJSON()));
+        const restored = GameEngine.fromJSON(json, 'p1', makeTerrain(), { inferMissingOrderPause: false });
+        advance(restored, ROUND_DURATION - 1);
+        kill(alive(restored)[0]!);
+        advance(restored, 1.5);
+        expect(alive(restored)).toHaveLength(1);
+    });
+
     it('scales health with the party as other enemy spawns do', () => {
         const engine = makeEngine({ firstDelayRounds: 0 }, 2);
         advance(engine, DT);

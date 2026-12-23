@@ -6,6 +6,8 @@
  *   spawned itself, by id. A unit out of play for a moment (exiled) still holds its slot.
  * - **Timer:** one, on world time (a Time Stop holds it). It starts when a slot is free and the previous spawn is
  *   done, so two free slots fill one after the other, `delayRounds` apart.
+ * - **Round starts:** with `timing: 'roundStart'` the wait ends as a round starts instead (`delayRounds: 1` = the next
+ *   round after the slot came free), and every free slot fills together.
  * - **Hurry:** when `hurryVariable` rises, a running wait drops to `hurrySeconds` (never gets longer). With every slot
  *   taken there is no wait to shorten, and the rise is not saved up.
  * - **Place:** the open tile nearest `at` (`nearestOpenTo`). With none open it tries again a second later.
@@ -31,6 +33,8 @@ export const RESPAWNER_DEFAULT_HURRY_SECONDS = 2;
 /** Wait before trying again when no tile near `at` was open. */
 const BLOCKED_RETRY_SECONDS = 1;
 
+export type RespawnerTiming = 'delay' | 'roundStart';
+
 export interface RespawnerDirectorConfig {
     type: typeof RESPAWNER_DIRECTOR_TYPE;
     id: string;
@@ -40,7 +44,12 @@ export interface RespawnerDirectorConfig {
     at: { col: number; row: number };
     /** Rounds from a slot coming free to the next spawn. */
     delayRounds: number;
-    /** Rounds before the first spawn. Default `delayRounds`. */
+    /**
+     * How `delayRounds` is counted: `'delay'` (default) in full rounds of time, `'roundStart'` in round starts, so 1
+     * is the start of the next round however late in this one the slot came free.
+     */
+    timing?: RespawnerTiming;
+    /** Rounds before the first spawn, counted as `timing` says (0 = right away). Default `delayRounds`. */
     firstDelayRounds?: number;
     /** How many may be alive: the entry with the highest `minPlayers` the party reaches. Default 1. */
     maxAliveByPlayers?: readonly { minPlayers: number; count: number }[];
@@ -56,6 +65,7 @@ export interface RespawnerDirectorState {
     template: EnemySpawnDef;
     at: { col: number; row: number };
     delayRounds: number;
+    timing: RespawnerTiming;
     maxAlive: number;
     hurryVariable?: string;
     hurrySeconds: number;
@@ -80,6 +90,12 @@ function maxAliveFor(config: RespawnerDirectorConfig, playerCount: number): numb
         if (entry.minPlayers <= playerCount && (!best || entry.minPlayers > best.minPlayers)) best = entry;
     }
     return best?.count ?? 1;
+}
+
+/** World time `rounds` from `now`: a full delay, or the start of that many rounds after the current one. */
+function spawnTimeAfter(now: number, rounds: number, timing: RespawnerTiming): number {
+    if (timing === 'delay' || rounds <= 0) return now + rounds * ROUND_DURATION;
+    return (Math.floor(now / ROUND_DURATION) + rounds) * ROUND_DURATION;
 }
 
 function isInPlay(ctx: DirectorContext, unitId: string): boolean {
@@ -130,18 +146,19 @@ function spawnNext(state: RespawnerDirectorState, ctx: DirectorContext): Unit | 
 export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, RespawnerDirectorState>({
     id: RESPAWNER_DIRECTOR_TYPE,
     create(config, ctx) {
-        const { hurryVariable, stopWhenVariable } = config;
+        const { hurryVariable, stopWhenVariable, timing = 'delay' } = config;
         return {
             template: structuredClone(config.template),
             at: { col: config.at.col, row: config.at.row },
             delayRounds: config.delayRounds,
+            timing,
             maxAlive: maxAliveFor(config, ctx.engine.enemyScalingPlayerCount),
             ...(hurryVariable !== undefined ? { hurryVariable } : {}),
             hurrySeconds: config.hurrySeconds ?? RESPAWNER_DEFAULT_HURRY_SECONDS,
             hurrySeen: hurryVariable !== undefined ? getBattleVariable(ctx.engine, hurryVariable) : 0,
             ...(stopWhenVariable !== undefined ? { stopWhenVariable } : {}),
             unitIds: [],
-            nextSpawnAt: ctx.gameTime + (config.firstDelayRounds ?? config.delayRounds) * ROUND_DURATION,
+            nextSpawnAt: spawnTimeAfter(ctx.gameTime, config.firstDelayRounds ?? config.delayRounds, timing),
         };
     },
     tick(state, ctx) {
@@ -154,18 +171,27 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
             state.nextSpawnAt = null;
             return;
         }
-        state.nextSpawnAt ??= ctx.gameTime + state.delayRounds * ROUND_DURATION;
+        state.nextSpawnAt ??= spawnTimeAfter(ctx.gameTime, state.delayRounds, state.timing);
         if (hurry) state.nextSpawnAt = Math.min(state.nextSpawnAt, ctx.gameTime + state.hurrySeconds);
         if (ctx.gameTime < state.nextSpawnAt) return;
 
-        const unit = spawnNext(state, ctx);
-        if (unit) state.unitIds.push(unit.id);
-        state.nextSpawnAt = unit ? null : ctx.gameTime + BLOCKED_RETRY_SECONDS;
+        const free = state.maxAlive - state.unitIds.length;
+        const count = state.timing === 'roundStart' ? free : 1;
+        state.nextSpawnAt = null;
+        for (let i = 0; i < count; i++) {
+            const unit = spawnNext(state, ctx);
+            if (!unit) {
+                state.nextSpawnAt = ctx.gameTime + BLOCKED_RETRY_SECONDS;
+                break;
+            }
+            state.unitIds.push(unit.id);
+        }
     },
     toJSON: (s) => ({
         template: structuredClone(s.template),
         at: { ...s.at },
         delayRounds: s.delayRounds,
+        ...(s.timing !== 'delay' ? { timing: s.timing } : {}),
         maxAlive: s.maxAlive,
         ...(s.hurryVariable !== undefined
             ? { hurryVariable: s.hurryVariable, hurrySeconds: s.hurrySeconds, hurrySeen: s.hurrySeen }
@@ -178,6 +204,7 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
         template: structuredClone(d.template as EnemySpawnDef),
         at: { ...(d.at as { col: number; row: number }) },
         delayRounds: Number(d.delayRounds),
+        timing: d.timing === 'roundStart' ? 'roundStart' : 'delay',
         maxAlive: Number(d.maxAlive ?? 1),
         ...(typeof d.hurryVariable === 'string' ? { hurryVariable: d.hurryVariable } : {}),
         hurrySeconds: Number(d.hurrySeconds ?? RESPAWNER_DEFAULT_HURRY_SECONDS),

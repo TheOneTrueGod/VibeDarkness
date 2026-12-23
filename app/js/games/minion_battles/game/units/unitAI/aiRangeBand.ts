@@ -8,6 +8,8 @@
  *    `getAIAbilityReach`), so a boss whose fallback swing is shorter than its `maxRange` still gets
  *    close enough to use it;
  *  - only `minRange`: back off to a little beyond it (`AI_MIN_ONLY_BUFFER_PX`) and never approach.
+ * `edgeDistance` overrides both: stand with that gap between the two bodies' edges, give or take
+ * `AI_EDGE_TOLERANCE_PX`. Abilities do not cap it, so give the unit one that reaches that far.
  *
  * Bodies never overlap on purpose: the stand distance is at least touching distance plus a gap, and a
  * unit that ends up touching or inside its target (a lunge carried it there) backs off even with no `minRange`.
@@ -22,6 +24,8 @@ import { getAbility } from '../../../abilities/AbilityRegistry';
 export const AI_STANDOFF_FRACTION = 0.8;
 /** With only a `minRange`, the unit backs off to this far beyond it. */
 export const AI_MIN_ONLY_BUFFER_PX = 20;
+/** With an `edgeDistance`, the unit moves once its gap is off by more than this many px. */
+export const AI_EDGE_TOLERANCE_PX = 5;
 /**
  * A unit within this many px of touching its target counts as pressed against it and steps back.
  * Kept under `MIN_FOLLOW_RADIUS` so a unit that walked up to its stand distance never trips it.
@@ -35,6 +39,8 @@ export interface AIRangeBand {
     retreatInside: number;
     /** Where to stand: the stop distance when approaching and the goal distance when backing off. */
     standAt: number;
+    /** Back off to exactly `standAt` rather than to somewhere in the grid cell it falls in. */
+    exact?: boolean;
 }
 
 /** A positive `minRange`, else undefined. */
@@ -64,6 +70,16 @@ export function getAIAbilityReach(unit: Unit): number {
  * `getAIAbilityReach`) caps the standoff when only `maxRange` is set.
  */
 export function resolveAIRangeBand(ai: AISettings, bodies: number, abilityReach = Infinity): AIRangeBand {
+    if (ai.edgeDistance !== undefined) {
+        const standAt = bodies + ai.edgeDistance;
+        return {
+            approachBeyond: standAt + AI_EDGE_TOLERANCE_PX,
+            retreatInside: Math.max(0, standAt - AI_EDGE_TOLERANCE_PX),
+            standAt,
+            exact: true,
+        };
+    }
+
     const min = effectiveMinRange(ai);
     const max = ai.maxRange;
 

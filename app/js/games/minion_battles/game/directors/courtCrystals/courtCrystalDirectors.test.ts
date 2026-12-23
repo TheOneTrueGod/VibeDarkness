@@ -241,6 +241,41 @@ describe('Crystal Pattern: swapSquares', () => {
     });
 });
 
+describe('Crystal Pattern: cycle', () => {
+    const routes = [
+        [cell(10, 6), cell(11, 6), cell(12, 6)],
+        [cell(10, 9), cell(11, 9), cell(12, 9)],
+    ];
+    const cycle: CrystalPattern = { kind: 'cycle', intervalSec: 2, routes, strikeRadiusPx: 28, damage: 2 };
+
+    it('moves each crystal round its own route from where it starts, hurting whoever is under a landing', () => {
+        const engine = makeEngine();
+        const under = addHero(engine, cell(12, 6));
+        addPattern(engine, [cell(10, 6), cell(11, 9)], cycle);
+        const seen: string[][] = [];
+        for (let i = 0; i < 4; i++) {
+            stepSeconds(engine, i === 0 ? 3.8 : 2);
+            seen.push(crystalCells(engine));
+            if (i === 0) under.hp = under.maxHp;
+            if (i === 1) {
+                expect(under.maxHp - under.hp).toBe(2);
+                moveTo(under, cell(20, 20));
+            }
+        }
+        expect(seen).toEqual([
+            ['11,6', '12,9'],
+            ['10,9', '12,6'],
+            ['10,6', '11,9'],
+            ['11,6', '12,9'],
+        ]);
+    });
+
+    it('refuses a start cell that is on no route', () => {
+        const engine = makeEngine();
+        expect(() => addPattern(engine, [cell(2, 2)], cycle)).toThrow();
+    });
+});
+
 describe('Crystal Pattern: region, ownership and stop', () => {
     it('acts only while a hero is in its region, without losing the beat', () => {
         const engine = makeEngine();

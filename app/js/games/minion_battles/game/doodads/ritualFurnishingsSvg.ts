@@ -4,7 +4,7 @@
  * units and the floor's own terrain stay easy to read. Their script is plain strokes, never a rune stone's glyph.
  */
 
-import { aroundCircle, cellSvg, starPath } from './svgShapes';
+import { aroundCircle, cellSvg, endCaps, starPath, type CapPair } from './svgShapes';
 
 /** Strokes of the invented ritual script, drawn about (0, 0) with "up" pointing away from the circle's middle. */
 const SCRIPT_MARKS = [
@@ -94,15 +94,16 @@ export const CANDLE_CLUSTER_SVG = cellSvg(
   ${MELTED_CANDLE(17, 18, 4.6)}${MELTED_CANDLE(26, 20, 3.8)}${MELTED_CANDLE(20, 27, 3.2)}`,
 );
 
-/** A slice of a black offering slab (runs east-west; turn it 90 for north-south): a skull, a bowl and a candle. */
-export const OFFERING_SLAB_SVG = cellSvg(
-    1,
-    1,
-    `<rect width="40" height="40" fill="#1d1b22"/><rect y="3" width="40" height="34" fill="#3a3742"/><rect y="3" width="40" height="1.2" fill="#5c5868"/>
-  <rect y="10" width="40" height="20" fill="#4a1f3a"/><path d="M0 11 H40 M0 29 H40" stroke="#a8843a" stroke-width="1.2"/>
-  <circle cx="10" cy="19" r="5.5" fill="#ddd3bb"/><rect x="7.5" y="22.5" width="5" height="4" fill="#ddd3bb"/><circle cx="8" cy="19" r="1.4" fill="#1d1b22"/><circle cx="12" cy="19" r="1.4" fill="#1d1b22"/>
-  <circle cx="24" cy="20" r="6" fill="#a8843a"/><circle cx="24" cy="20" r="4.2" fill="#5a1020"/>${MELTED_CANDLE(35, 15, 3)}`,
-);
+const OFFERING_SLAB_TOP = `<rect width="40" height="40" fill="#1d1b22"/><rect y="3" width="40" height="34" fill="#3a3742"/><rect y="3" width="40" height="1.2" fill="#5c5868"/>
+  <rect y="10" width="40" height="20" fill="#4a1f3a"/><path d="M0 11 H40 M0 29 H40" stroke="#a8843a" stroke-width="1.2"/>`;
+const OFFERINGS = `<circle cx="10" cy="19" r="5.5" fill="#ddd3bb"/><rect x="7.5" y="22.5" width="5" height="4" fill="#ddd3bb"/><circle cx="8" cy="19" r="1.4" fill="#1d1b22"/><circle cx="12" cy="19" r="1.4" fill="#1d1b22"/>
+  <circle cx="24" cy="20" r="6" fill="#a8843a"/><circle cx="24" cy="20" r="4.2" fill="#5a1020"/>${MELTED_CANDLE(35, 15, 3)}`;
+/** West end of the slab: bare stone past the cloth's gilt hem. */
+const OFFERING_SLAB_END = `<rect width="5" height="40" fill="#1d1b22"/><rect x="3" y="3" width="4" height="34" fill="#3a3742"/><rect x="3" y="3" width="4" height="1.2" fill="#5c5868"/><path d="M7.6 10.4 V29.6" stroke="#a8843a" stroke-width="1.2"/>`;
+
+/** The center of a black offering slab (a run, drawn east-west): a skull, a bowl and a candle. */
+export const OFFERING_SLAB_SVG = cellSvg(1, 1, OFFERING_SLAB_TOP + OFFERINGS);
+export const OFFERING_SLAB_CAPS: CapPair = endCaps(OFFERING_SLAB_TOP, OFFERING_SLAB_END, OFFERINGS, 3);
 
 /** Shackles hanging from a ring, for a wall cell. */
 export const WALL_SHACKLES_SVG = cellSvg(

@@ -1,10 +1,10 @@
 /**
  * Library and study art, seen from above (40 px per cell): bookshelf stacks, desks, a rug, fallen books and papers.
- * The bookshelf, scribe desk and curio shelf are slices of an east-west run (no side edges); turn them 90 for a
- * north-south run.
+ * The bookshelf, scribe desk and curio shelf are runs: center pieces with no side edges, and a cap for each end. All
+ * are drawn east-west; `doodadRun` turns them for a north-south run.
  */
 
-import { cellSvg } from './svgShapes';
+import { cellSvg, endCaps, type CapPair } from './svgShapes';
 
 const BOOK_COLORS = ['#7a2430', '#2f4a72', '#3f6146', '#8a6a2c', '#5a3a70', '#6b4a35', '#2f6468', '#8c4a2a'];
 const PAPER = '#e4d8b8';
@@ -27,27 +27,28 @@ function bookRow(y: number, height: number, widths: readonly number[], firstColo
         .join('');
 }
 
+/** Upright end board of a wooden shelf, on its west edge. */
+export const SHELF_END = `<rect width="6" height="40" fill="#1f130a"/><rect x="0.8" y="0.8" width="4.2" height="38.4" fill="#6b4423"/><rect x="0.8" y="0.8" width="1.2" height="38.4" fill="#8a5d34"/>`;
+
 function bookshelf(north: readonly number[], south: readonly number[], firstColor: number): string {
-    return cellSvg(
-        1,
-        1,
-        `<rect width="40" height="40" fill="#1f130a"/>
+    return `<rect width="40" height="40" fill="#1f130a"/>
   ${bookRow(3.5, 13, north, firstColor)}
   ${bookRow(23.5, 13, south, firstColor + 2)}
   <rect y="17" width="40" height="6" fill="#6b4423"/>
   <rect y="17" width="40" height="1.2" fill="#8a5d34"/>
   <rect width="40" height="3" fill="#5a3819"/>
   <rect y="37" width="40" height="3" fill="#432812"/>
-  <rect width="40" height="0.8" fill="#8a5d34"/>`,
-    );
+  <rect width="40" height="0.8" fill="#8a5d34"/>`;
 }
 
-/** A slice of a double-sided library stack, books facing both ways. Three slices, so a long run does not repeat. */
+/** The centers of a double-sided library stack, books facing both ways. Three of them, so a long run does not repeat. */
 export const BOOKSHELF_SVGS: readonly string[] = [
     bookshelf([6, 5, 8, 5, 7, 4, 5], [5, 7, 4, 6, 5, 8, 5], 0),
     bookshelf([5, 8, 5, 6, 4, 7, 5], [7, 5, 5, 8, 4, 6, 5], 3),
     bookshelf([8, 4, 6, 5, 6, 5, 6], [4, 6, 8, 5, 6, 5, 6], 5),
-];
+].map((body) => cellSvg(1, 1, body));
+
+export const BOOKSHELF_CAPS: CapPair = endCaps(bookshelf([6, 6, 5, 7, 5, 5, 6], [6, 5, 7, 5, 6, 5, 6], 6), SHELF_END);
 
 const OPEN_BOOK = (x: number, y: number, turn: number): string => `<g transform="translate(${x} ${y}) rotate(${turn})">
     <rect x="-11" y="-7.5" width="22" height="15" rx="1" fill="#5a2a1c"/>
@@ -61,17 +62,18 @@ const CANDLE = (x: number, y: number): string =>
 const DESK_TOP = (w: number, h: number): string => `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="2" fill="#2c190b"/>
   <rect x="3" y="3" width="${w - 6}" height="${h - 6}" rx="1" fill="#6b4423"/>`;
 
-/** A slice of a long copying desk: an open book, a quill and an inkwell. */
-export const SCRIBE_DESK_SVG = cellSvg(
-    1,
-    1,
-    `<rect width="40" height="40" fill="#6b4423"/>
+const SCRIBE_DESK_TOP = `<rect width="40" height="40" fill="#6b4423"/>
   <rect width="40" height="3" fill="#2c190b"/><rect y="37" width="40" height="3" fill="#2c190b"/>
-  <path d="M0 14 H40 M0 26 H40" stroke="#563519" stroke-width="1"/>
-  ${OPEN_BOOK(16, 20, -6)}
+  <path d="M0 14 H40 M0 26 H40" stroke="#563519" stroke-width="1"/>`;
+const SCRIBE_DESK_PROPS = `${OPEN_BOOK(16, 20, -6)}
   <circle cx="33" cy="12" r="3.4" fill="#17171c" stroke="#55555c" stroke-width="1"/>
-  <path d="M33 12 L36.5 27" stroke="#d9d5c8" stroke-width="1.6" stroke-linecap="round"/>`,
-);
+  <path d="M33 12 L36.5 27" stroke="#d9d5c8" stroke-width="1.6" stroke-linecap="round"/>`;
+/** West end of the desk: its dark edge turning the corner, and a board across the planks. */
+const SCRIBE_DESK_END = `<rect x="3" y="3" width="5" height="34" fill="#7a5030"/><path d="M8 3 V37" stroke="#563519" stroke-width="1"/><rect width="3" height="40" fill="#2c190b"/>`;
+
+/** The center of a long copying desk: an open book, a quill and an inkwell. */
+export const SCRIBE_DESK_SVG = cellSvg(1, 1, SCRIBE_DESK_TOP + SCRIBE_DESK_PROPS);
+export const SCRIBE_DESK_CAPS: CapPair = endCaps(SCRIBE_DESK_TOP, SCRIBE_DESK_END, SCRIBE_DESK_PROPS, 1.5);
 
 /** A 2x2 reading table: an open book, a stack, a scroll and a candle. */
 export const READING_TABLE_SVG = cellSvg(
@@ -106,17 +108,16 @@ export const WIZARD_DESK_SVG = cellSvg(
   <circle cx="106" cy="67" r="3" fill="#17171c"/><path d="M106 67 L99 60" stroke="#d9d5c8" stroke-width="1.4"/>`,
 );
 
-/** A slice of a shelf of curiosities: a skull, a globe, a crystal and a sealed jar. */
-export const CURIO_SHELF_SVG = cellSvg(
-    1,
-    1,
-    `<rect width="40" height="40" fill="#3a2412"/><rect y="4" width="40" height="32" fill="#54341b"/>
-  <rect width="40" height="1" fill="#8a5d34"/>
-  <circle cx="10" cy="13" r="5.5" fill="#ddd3bb"/><rect x="7.5" y="16.5" width="5" height="4" fill="#ddd3bb"/><circle cx="8" cy="13" r="1.4" fill="#2a2018"/><circle cx="12" cy="13" r="1.4" fill="#2a2018"/>
+const CURIO_SHELF_BOARDS = `<rect width="40" height="40" fill="#3a2412"/><rect y="4" width="40" height="32" fill="#54341b"/>
+  <rect width="40" height="1" fill="#8a5d34"/>`;
+const CURIOS = `<circle cx="10" cy="13" r="5.5" fill="#ddd3bb"/><rect x="7.5" y="16.5" width="5" height="4" fill="#ddd3bb"/><circle cx="8" cy="13" r="1.4" fill="#2a2018"/><circle cx="12" cy="13" r="1.4" fill="#2a2018"/>
   <circle cx="29" cy="13" r="6.5" fill="#2f6468" stroke="#c49a35" stroke-width="1.2"/><path d="M25 11 C28 8 31 11 29 14 C27 16 30 17 32 15" fill="#8a9a52"/>
   <path d="M10 24 L14 29 L10 35 L6 29 Z" fill="#8f77d6"/><path d="M10 24 L10 35 L6 29 Z" fill="#b9a6ee"/>
-  <circle cx="29" cy="29" r="5" fill="#7a9a6a" stroke="#c8d6c0" stroke-width="1.2"/><circle cx="29" cy="29" r="2" fill="#5a3819"/>`,
-);
+  <circle cx="29" cy="29" r="5" fill="#7a9a6a" stroke="#c8d6c0" stroke-width="1.2"/><circle cx="29" cy="29" r="2" fill="#5a3819"/>`;
+
+/** The center of a shelf of curiosities: a skull, a globe, a crystal and a sealed jar. */
+export const CURIO_SHELF_SVG = cellSvg(1, 1, CURIO_SHELF_BOARDS + CURIOS);
+export const CURIO_SHELF_CAPS: CapPair = endCaps(CURIO_SHELF_BOARDS, SHELF_END, CURIOS, 2);
 
 /** A 5x4 deep blue rug with gilt borders and a moon and stars. Lay it before the desk that stands on it. */
 export const ARCANE_RUG_SVG = cellSvg(
