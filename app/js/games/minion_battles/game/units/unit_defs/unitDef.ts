@@ -153,8 +153,8 @@ export function getHpBarTopY(unit: Unit): number {
 }
 
 function getHpBarSize(unit: Unit): HpBarSize {
-    // Ethereal units (spirits) take no damage, so they get no bar and no name label.
-    if (hidesWorldHpBar(unit) || isEtherealCharacter(unit.characterId)) return 'hidden';
+    // Intangible units (spirits, reflections) take no damage, so they get no bar and no name label.
+    if (hidesWorldHpBar(unit) || isIntangibleCharacter(unit.characterId)) return 'hidden';
     if (unit.teamId === 'player') return 'large';
     return 'small';
 }
@@ -301,10 +301,10 @@ export interface UnitDefEntry {
      */
     particleAura?: BuffParticleAuraDef;
     /**
-     * Ethereal (a spirit): untargetable by everyone, takes no damage, ignored by hitboxes and projectiles,
-     * and has no unit collision (crowd spacing and pathing skip it). Feeds `Unit.isUntargetable()`.
+     * Always Intangible (a spirit, a reflection): never aimed at or hit, takes no damage, not moved by force,
+     * and has no unit collision (crowd spacing and pathing skip it). Feeds `Unit.isIntangible()`.
      */
-    ethereal?: boolean;
+    intangible?: boolean;
     /**
      * Skip summoning sickness: units of this character may start casts the moment they spawn (e.g. clones that
      * echo a cast made the same instant). See `units/summoningSickness.ts`.
@@ -727,7 +727,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
     },
     /**
      * A Lanternite bound to a Light caster by Word: Command (pet def `lanternite`). The wild Lanternite's body
-     * without its family component: no Soul Sap, no nest, no map network. Not ethereal, so the
+     * without its family component: no Soul Sap, no nest, no map network. Not intangible, so the
      * darkness can target and kill it (Word: Command shields it instead).
      */
     lanternite_bound: {
@@ -773,7 +773,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         sprite: UNIT_SPRITE_URLS.dog,
         spectralSprite: themedSpectralSprite('command'),
         particleAura: BUFF_PARTICLE_AURA_PRESETS.spiritMotes(),
-        ethereal: true,
+        intangible: true,
         rootedWhileCasting: true,
         castStateRing: true,
         bestiary: { abilityIds: ['0701'] },
@@ -793,7 +793,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         sprite: UNIT_SPRITE_URLS.dog,
         spectralSprite: themedSpectralSprite('command'),
         particleAura: BUFF_PARTICLE_AURA_PRESETS.spiritMotes(),
-        ethereal: true,
+        intangible: true,
         rootedWhileCasting: true,
         castStateRing: true,
         bestiary: { abilityIds: ['0701'], hidden: true },
@@ -820,7 +820,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
     },
     /**
      * Test and Ability Test stand-in: the dog's old solid body (Small, targetable, collides). Fixtures use
-     * this instead of the dog so they do not follow the spirit animal's def (Tiny, ethereal).
+     * this instead of the dog so they do not follow the spirit animal's def (Tiny, intangible).
      */
     target_dummy: {
         bodyColor: 0x8a5a2b,
@@ -947,7 +947,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         stamina: 1,
         perceptionRange: 0,
         creatureType: 'dark_creature',
-        ethereal: true,
+        intangible: true,
         displayAlpha: 0.55,
         visibleInDarkness: true,
         // A structure is never pushed out of ground it cannot walk on (he stands on sealed floor).
@@ -968,7 +968,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         stamina: 1,
         perceptionRange: 0,
         creatureType: 'dark_creature',
-        // Untouchable fixture: cannot be hurt, targeted or pushed; moves only when the magician moves it.
+        // Invincible fixture: hits land on it but never hurt it. A structure, so nothing pushes it; it moves only when the magician moves it.
         tags: [UnitTag.Invincible, UnitTag.Structure],
         boundToCharacterId: 'court_magician',
         onDeathVisualEffects: darkCreatureParticleBurstVFX(3),
@@ -1024,7 +1024,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         stamina: 1,
         perceptionRange: 0,
         creatureType: 'dark_creature',
-        ethereal: true,
+        intangible: true,
         displayAlpha: 0.45,
         appearFadeInMs: 200,
         tags: [UnitTag.Clone],
@@ -1809,9 +1809,9 @@ export function isExemptFromSummoningSickness(characterId: string): boolean {
     return UNIT_DEFS[characterId as UnitDefId]?.noSummoningSickness === true;
 }
 
-/** True when the character is ethereal (see `UnitDefEntry.ethereal`). */
-export function isEtherealCharacter(characterId: string): boolean {
-    return UNIT_DEFS[characterId as UnitDefId]?.ethereal === true;
+/** True when the character is always Intangible (see `UnitDefEntry.intangible`). */
+export function isIntangibleCharacter(characterId: string): boolean {
+    return UNIT_DEFS[characterId as UnitDefId]?.intangible === true;
 }
 
 /** Per-character render-only particle aura (undefined = none). */

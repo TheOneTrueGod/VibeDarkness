@@ -137,7 +137,7 @@ function tombFootprint(caster: Unit, aim: Point, walled: boolean): { stone: Tile
 /** Enemies (or allies, when `enemies` is false) standing on any of `tiles`, alive only. */
 function unitsOnTiles(engine: AbilityEngineContext, caster: Unit, tiles: TileCoord[], enemies: boolean): Unit[] {
     return getUnitsInTiles(engine.units, tiles, (unit) =>
-        unit.isAlive() && areEnemies(caster.teamId, unit.teamId) === enemies,
+        unit.isAlive() && !unit.isUntargetable() && areEnemies(caster.teamId, unit.teamId) === enemies,
     );
 }
 

@@ -31,8 +31,8 @@ export interface BurrowEmergeRequest {
 }
 
 function finishEmerge(unit: Unit, state: BurrowEmergeState): void {
-    if (state.addedInvincibleTag) removeUnitTag(unit, UnitTag.Invincible);
-    state.addedInvincibleTag = false;
+    if (state.addedIntangibleTag) removeUnitTag(unit, UnitTag.Intangible);
+    state.addedIntangibleTag = false;
     state.eruption = null;
 }
 
@@ -47,9 +47,9 @@ export function startBurrowEmerge(unit: Unit, engine: EngineContext, request: Bu
     state.eruption = request.eruption ?? null;
     state.travelSeconds = Math.max(0, request.travelSeconds);
     state.riseSeconds = Math.max(0, request.riseSeconds);
-    if (!hasUnitTag(unit, UnitTag.Invincible)) {
-        addUnitTag(unit, UnitTag.Invincible);
-        state.addedInvincibleTag = true;
+    if (!hasUnitTag(unit, UnitTag.Intangible)) {
+        addUnitTag(unit, UnitTag.Intangible);
+        state.addedIntangibleTag = true;
     }
     const to = { x: unit.x, y: unit.y };
     beginBurrowUnderground(
@@ -87,9 +87,9 @@ export function startBurrowMove(unit: Unit, engine: EngineContext, request: Burr
     state.travelSeconds = Math.max(0, request.travelSeconds);
     state.riseSeconds = Math.max(0, request.riseSeconds);
     state.eruption = request.eruption ?? null;
-    if (!hasUnitTag(unit, UnitTag.Invincible)) {
-        addUnitTag(unit, UnitTag.Invincible);
-        state.addedInvincibleTag = true;
+    if (!hasUnitTag(unit, UnitTag.Intangible)) {
+        addUnitTag(unit, UnitTag.Intangible);
+        state.addedIntangibleTag = true;
     }
     beginBurrow(unit, state, BURROW_EMERGE_COMPONENT_ID, burrowEmergeDef(state), request.to, engine);
     if (!state.burrow) finishEmerge(unit, state); // zero-length move

@@ -5,6 +5,7 @@
  */
 
 import type { Unit } from '../game/units/Unit';
+import { byHitPriority } from '../game/units/hitPriority';
 import type { IAbilityPreviewGraphics } from '../abilities/Ability';
 import { clampToMaxRange, drawClampedLine, drawCrosshair } from '../abilities/previewHelpers';
 import { CircleHitbox, unitOverlapsCircle } from './CircleHitbox';
@@ -83,18 +84,18 @@ export class CircleAoEHitboxSpec extends HitboxSpec {
     ): Unit[] {
         const result: Unit[] = [];
         for (const unit of units) {
-            if (!unit.active || !unit.isAlive()) continue;
+            if (!unit.active || !unit.isAlive() || unit.isUntargetable()) continue;
             if (excludeId != null && unit.id === excludeId) continue;
             // Match CircleHitbox combat geometry (disk overlaps unit circle).
             if (unitOverlapsCircle(unit, center.x, center.y, aoeRadius)) {
                 result.push(unit);
             }
         }
-        result.sort((a, b) => {
+        result.sort(byHitPriority((a, b) => {
             const da = (a.x - center.x) ** 2 + (a.y - center.y) ** 2;
             const db = (b.x - center.x) ** 2 + (b.y - center.y) ** 2;
             return da - db;
-        });
+        }));
         return result;
     }
 

@@ -144,7 +144,7 @@ describe('burrow transition', () => {
         hit(e2, u2, 90);
         expect(u2.hp).toBe(75);
         expect(peekPhaseState(u2)!.burrow?.stage).toBe('close');
-        expect(u2.isInvincible()).toBe(true);
+        expect(u2.isIntangible()).toBe(true);
         expect(u2.canAct()).toBe(false);
         expect(hit(e2, u2, 10)).toBe(0);
 
@@ -154,14 +154,14 @@ describe('burrow transition', () => {
             step(e2, 1 / TICKS_PER_SEC);
             const b = peekPhaseState(u2)!.burrow;
             if (b) {
-                expect(u2.isInvincible()).toBe(true);
+                expect(u2.isIntangible()).toBe(true);
                 expect(u2.canAct()).toBe(false);
                 if (seen[seen.length - 1] !== b.stage) seen.push(b.stage);
             }
         }
         expect(seen).toEqual(['close', 'sink', 'travel', 'rise']);
         expect(peekPhaseState(u2)!.burrow).toBeNull();
-        expect(u2.isInvincible()).toBe(false);
+        expect(u2.isIntangible()).toBe(false);
         expect(u2.canAct()).toBe(true);
         expect([u2.x, u2.y]).toEqual([FAR.x, FAR.y]); // farthest from the player at (0,0)
         expect(u2.hp).toBe(75);

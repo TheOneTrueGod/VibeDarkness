@@ -120,7 +120,7 @@ describe('Pet unit toJSON / fromJSON', () => {
 
 describe('applyDirectionalKnockback', () => {
     it('displaces the target along the passed direction (tier 2)', () => {
-        const target = makeUnit({ id: 'target', teamId: 'enemy', x: 100, y: 100 });
+        const target = makeUnit({ id: 'target', teamId: 'enemy', characterId: 'slime', x: 100, y: 100 });
         // No CC armour or resistance.
         target.ccArmour.hardFloor = 0;
         target.ccArmour.bonusHard = 0;

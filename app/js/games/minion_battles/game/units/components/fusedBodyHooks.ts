@@ -53,7 +53,7 @@ registerFusedBodyEffect(FUSED_BODY_EFFECT_AREA_DAMAGE, (unit, ctx, spec, options
     const damage = spec.params?.damage ?? 0;
     if (damage <= 0) return;
     for (const target of [...ctx.units]) {
-        if (target.id === unit.id || !target.isAlive() || !canHit(spec.hitRule, unit.teamId, target)) continue;
+        if (target.id === unit.id || !target.isAlive() || target.isUntargetable() || !canHit(spec.hitRule, unit.teamId, target)) continue;
         if (Math.hypot(target.x - unit.x, target.y - unit.y) > options.radiusPx + target.radius) continue;
         target.takeDamage(damage, unit.id, ctx.eventBus, { source: { kind: 'buff', buffType: 'fusedBody' } });
     }

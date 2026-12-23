@@ -12,8 +12,17 @@ export enum UnitTag {
     Boss = 'boss',
     /** Boar enemy — used for objective marker targeting. */
     Boar = 'boar',
-    /** Unit cannot be targeted, takes no damage, and shows no health bar. */
+    /**
+     * Takes no damage and shows no health bar, but is still a body: it is aimed at, counts as hit, blocks, and can be
+     * pushed, lifted or flung (what it collides with is hurt, it is not). Picked last (`units/hitPriority.ts`).
+     */
     Invincible = 'invincible',
+    /**
+     * Nothing touches it: never aimed at or hit, takes no damage, is not moved by force or crowd-controlled, and has
+     * no unit collision. For a state a unit enters and leaves (burrowed). A character that is always so sets
+     * `UnitDefEntry.intangible`. See `Unit.isIntangible()`.
+     */
+    Intangible = 'intangible',
     /** Boss is enraged — triggers alternate ability set and increased aggression. */
     Enraged = 'enraged',
     /** Stationary structure (e.g. a lanternite_nest, swarm_nest or Garden Heart node) — AI targeting plus
@@ -103,9 +112,9 @@ export function hasUnitTag(unit: Unit, tag: UnitTag): boolean {
     return unit.tags.includes(tag);
 }
 
-/** Structures cannot be knockbacked, pulled, nudged, lifted, or otherwise forcibly displaced. */
+/** Structures and Intangible units cannot be knockbacked, pulled, nudged, lifted, or otherwise forcibly displaced. */
 export function isImmuneToForcedMovement(unit: Unit): boolean {
-    return hasUnitTag(unit, UnitTag.Structure);
+    return hasUnitTag(unit, UnitTag.Structure) || unit.isIntangible();
 }
 
 /** Units that ignore all crowd control ({@link UnitTag.CcImmune}); checked at the top of every shared CC gate. */
@@ -114,12 +123,13 @@ export function isCcImmune(unit: Unit): boolean {
 }
 
 /**
- * Units no hard CC (stun, stagger, grab, lift) can land on: {@link UnitTag.CcImmune} units and structures.
+ * Units no hard CC (stun, stagger, grab, lift) can land on: {@link UnitTag.CcImmune} units, structures and
+ * Intangible units.
  * Checked at the top of the shared hard-CC gate, so no armour is spent and `ExposedBuff` never applies.
  * Unlike `CcImmune`, a structure can still be interrupted by a plain CC interrupt.
  */
 export function isImmuneToHardCc(unit: Unit): boolean {
-    return isCcImmune(unit) || hasUnitTag(unit, UnitTag.Structure);
+    return isCcImmune(unit) || hasUnitTag(unit, UnitTag.Structure) || unit.isIntangible();
 }
 
 /** Units that never take bleed stacks ({@link UnitTag.BleedImmune}). */

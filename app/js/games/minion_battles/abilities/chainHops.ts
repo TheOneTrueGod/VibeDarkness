@@ -3,11 +3,12 @@
  * spreading curses). Pure and deterministic, so the targeting preview and the cast agree exactly.
  *
  * Each leap goes to an unvisited enemy within `jumpRange` of the current point (collected through
- * `CircleHitbox`), choosing the highest `priority` first, then the nearest, then the lowest id. When no
+ * `CircleHitbox`), Invincible enemies last, choosing the highest `priority` first, then the nearest, then the lowest id. When no
  * enemy is in reach, the chain may **relay** through a point (e.g. a `conductor` deployable) that has an
  * unvisited enemy within reach beyond it. Relays are free: they do not use up a jump.
  */
 import type { Unit } from '../game/units/Unit';
+import { byHitPriority } from '../game/units/hitPriority';
 import { CircleHitbox, type HitboxEngineContext } from '../hitboxes';
 
 export interface ChainRelayPoint {
@@ -64,7 +65,7 @@ export function resolveChainHops(opts: ResolveChainHopsOpts): ChainHop[] {
         const reach = enemiesInReach(opts, at.x, at.y, visited);
         if (reach.length > 0) {
             const distSort = byIdThenDistance(at.x, at.y);
-            reach.sort((a, b) => priority(b) - priority(a) || distSort(a, b));
+            reach.sort(byHitPriority((a, b) => priority(b) - priority(a) || distSort(a, b)));
             const next = reach[0]!;
             hops.push({ kind: 'unit', unit: next, x: next.x, y: next.y });
             visited.add(next.id);

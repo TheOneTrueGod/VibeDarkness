@@ -26,6 +26,8 @@ Hitboxes live in `app/js/games/minion_battles/hitboxes/` and provide reusable hi
 
 **True-strike (rare):** pass `respectIFrames: false` into the filter / apply helpers when a future ability must ignore iframes. No live cards use this yet — do not add it casually.
 
+**Intangible and Invincible units:** a hitbox never returns an Intangible unit (`unit.isUntargetable()`), and any sort that picks targets goes through `byHitPriority` (`game/units/hitPriority.ts`) so Invincible units come last. See `game/AGENTS.md`.
+
 ## Available Hitbox Types
 
 ### RingHitbox

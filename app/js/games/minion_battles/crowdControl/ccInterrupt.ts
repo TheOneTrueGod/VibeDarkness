@@ -9,7 +9,7 @@ import { isCcImmune } from '../game/units/unitTag';
  * blocks interrupts outright.
  */
 export function canCcInterrupt(target: Unit, gameTime: number): boolean {
-    if (isCcImmune(target)) return false;
+    if (isCcImmune(target) || target.isIntangible()) return false;
     if (target.isInJuggernautWindow(gameTime)) return false;
     if (target.hasBuff('exposed')) return true;
     return getEffectiveHardCcThreshold(target) <= 0;

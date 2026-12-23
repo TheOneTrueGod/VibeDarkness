@@ -5,6 +5,7 @@
 
 import type { ResolvedTarget } from '../game/types';
 import type { Unit } from '../game/units/Unit';
+import { compareHitPriority } from '../game/units/hitPriority';
 import type { EventBus } from '../game/EventBus';
 import { tryDamageOrBlock } from './blockingHelpers';
 import type { TryDamageOrBlockParams } from './blockingHelpers';
@@ -194,7 +195,7 @@ export function damageUnitsInCircle(options: DamageUnitsInCircleOptions): Unit[]
                 unit,
                 distSq: (unit.x - center.x) ** 2 + (unit.y - center.y) ** 2,
             }))
-            .sort((a, b) => a.distSq - b.distSq)
+            .sort((a, b) => compareHitPriority(a.unit, b.unit) || a.distSq - b.distSq)
             .slice(0, maxTargets)
             .map((entry) => entry.unit);
     }
@@ -269,7 +270,7 @@ export function damageEnemiesInTruncatedCone(options: {
                 unit,
                 distSq: (unit.x - originX) ** 2 + (unit.y - originY) ** 2,
             }))
-            .sort((a, b) => a.distSq - b.distSq)
+            .sort((a, b) => compareHitPriority(a.unit, b.unit) || a.distSq - b.distSq)
             .slice(0, maxTargets)
             .map((entry) => entry.unit);
     }
@@ -311,7 +312,7 @@ export function damageEnemiesTouchingCaster(options: {
 
     const candidates: Unit[] = [];
     for (const unit of eng.units) {
-        if (!unit.isAlive() || !areEnemies(caster.teamId, unit.teamId)) continue;
+        if (!unit.isAlive() || unit.isUntargetable() || !areEnemies(caster.teamId, unit.teamId)) continue;
         if (alreadyHitIds.includes(unit.id)) continue;
         if (respectIFrames && unit.hasIFrames(eng.gameTime)) continue;
         const dx = unit.x - caster.x;
@@ -327,7 +328,7 @@ export function damageEnemiesTouchingCaster(options: {
                 unit,
                 distSq: (unit.x - caster.x) ** 2 + (unit.y - caster.y) ** 2,
             }))
-            .sort((a, b) => a.distSq - b.distSq)
+            .sort((a, b) => compareHitPriority(a.unit, b.unit) || a.distSq - b.distSq)
             .slice(0, slotsRemaining)
             .map((entry) => entry.unit)
         : candidates;

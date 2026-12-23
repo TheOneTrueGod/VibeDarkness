@@ -107,7 +107,7 @@ export interface BeginHoverLiftParams {
     wallImpactDamage?: number;
 }
 
-/** Start the rise. Structures never leave the ground. Replaces any flight already on the unit. */
+/** Start the rise. Structures and Intangible units never leave the ground. Replaces any flight already on the unit. */
 export function beginHoverLift(unit: Unit, params: BeginHoverLiftParams): boolean {
     if (isImmuneToForcedMovement(unit)) return false;
     unit.knockback = null;
@@ -434,10 +434,10 @@ function classifyHit(
     state: HoverFlightState,
     gameTime: number,
 ): 'ignore' | 'pass' | 'ricochet' | 'stop' {
-    if (other === mover || !other.isAlive()) return 'ignore';
+    if (other === mover || !other.isAlive() || other.isUntargetable()) return 'ignore';
     if (other.id === state.source.unitId) return 'ignore';
     if (other.hasIFrames(gameTime)) return 'ignore';
-    if (isImmuneToForcedMovement(other) || hasUnitTag(other, UnitTag.Structure)) return 'stop';
+    if (isImmuneToForcedMovement(other)) return 'stop';
     if (areAllies(state.casterTeamId, other.teamId)) return 'ricochet';
     return 'pass';
 }

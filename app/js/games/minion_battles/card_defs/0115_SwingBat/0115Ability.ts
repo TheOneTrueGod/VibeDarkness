@@ -27,7 +27,7 @@ import {
     spawnRadiusScaledChargeUp,
     type MeleeAnimationProfile,
 } from '../../abilities/meleeAnimationProfile';
-import { renderMeleeTrackingHighlights } from '../../abilities/targeting';
+import { byDistanceToAim, renderMeleeTrackingHighlights } from '../../abilities/targeting';
 import type { AbilityEngineContext } from '../../abilities/AbilityEngineContext';
 import { hasResearchNode, resolveTooltipContext } from '../../abilities/abilityModifierHelpers';
 import {
@@ -224,11 +224,7 @@ export const SwingBatAbility_0115: AbilityStatic = {
         };
         const hits = ThickLineHitbox.getUnitsInHitbox(ctx, caster, leftX, leftY, rightX, rightY, LINE_THICKNESS);
         if (hits.length > 0) {
-            hits.sort((a, b) => {
-                const da = (a.x - mouseWorld.x) ** 2 + (a.y - mouseWorld.y) ** 2;
-                const db = (b.x - mouseWorld.x) ** 2 + (b.y - mouseWorld.y) ** 2;
-                return da - db;
-            });
+            hits.sort(byDistanceToAim(mouseWorld));
             renderMeleeTrackingHighlights(gr, hits.slice(0, MAX_TARGETS));
         }
     },

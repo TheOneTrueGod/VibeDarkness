@@ -4,7 +4,7 @@
  *
  * Declare on a def with
  * `componentSpec(REFLECTION_COMPONENT, { reflectionCharacterId: 'some_reflection', offsetTiles: 2 })`. The double is a
- * character of its own, normally `ethereal` (nothing can hit it), with a `displayAlpha`, the `Clone` tag and
+ * character of its own, normally `intangible` (nothing can hit it), with a `displayAlpha`, the `Clone` tag and
  * `boundToCharacterId` set to the owner's character.
  *
  * Rules:

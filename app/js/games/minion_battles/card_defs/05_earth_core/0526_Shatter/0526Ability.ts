@@ -11,6 +11,7 @@ import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abi
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { HitboxDef } from '../../../abilities/hitboxDef';
 import type { Unit } from '../../../game/units/Unit';
+import { isBetterHitPick } from '../../../game/units/hitPriority';
 import type { ResolvedTarget } from '../../../game/types';
 import type { TargetDef } from '../../../abilities/targeting';
 import { resolveTargetToPoint } from '../../../abilities/targeting';
@@ -46,10 +47,10 @@ function nearestEnemyTo(caster: Unit, point: { x: number; y: number }, units: re
     let best: Unit | undefined;
     let bestDistSq = Number.POSITIVE_INFINITY;
     for (const unit of units) {
-        if (unit.id === caster.id || !unit.active || !unit.isAlive()) continue;
+        if (unit.id === caster.id || !unit.active || !unit.isAlive() || unit.isUntargetable()) continue;
         if (!areEnemies(caster.teamId, unit.teamId)) continue;
         const distSq = (unit.x - point.x) ** 2 + (unit.y - point.y) ** 2;
-        if (distSq < bestDistSq) {
+        if (isBetterHitPick(unit, distSq, best, bestDistSq)) {
             best = unit;
             bestDistSq = distSq;
         }

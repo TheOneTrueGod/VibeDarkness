@@ -17,6 +17,7 @@
 
 import type { Projectile } from './Projectile';
 import type { Unit } from '../units/Unit';
+import { compareHitPriority } from '../units/hitPriority';
 import type { TerrainManager } from '../../terrain/TerrainManager';
 import { canHit } from '../hitRule';
 import { applyNudgeToUnit, clampNudgeVectorToTerrain } from '../units/unitNudge';
@@ -222,7 +223,7 @@ function pulseGravityWell(
     const max = well.maxTargetsPerPulse;
     if (max !== undefined && candidates.length > max) {
         const distSq = (u: Unit) => (u.x - proj.x) ** 2 + (u.y - proj.y) ** 2;
-        candidates.sort((a, b) => distSq(a.unit) - distSq(b.unit) || (a.unit.id < b.unit.id ? -1 : a.unit.id > b.unit.id ? 1 : 0));
+        candidates.sort((a, b) => compareHitPriority(a.unit, b.unit) || distSq(a.unit) - distSq(b.unit) || (a.unit.id < b.unit.id ? -1 : a.unit.id > b.unit.id ? 1 : 0));
         candidates.length = Math.max(0, max);
     }
     for (const { unit, released, count } of candidates) {

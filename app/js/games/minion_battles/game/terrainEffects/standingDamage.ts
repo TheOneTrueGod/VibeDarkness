@@ -64,7 +64,7 @@ export function getStandingDamageAmount(
 
 /** Apply this tick's standing-damage pulses to one unit. `dt` is the world time just elapsed. */
 export function tickStandingTerrainDamage(unit: Unit, dt: number, engine: StandingDamageEngine): void {
-    if (!unit.active || !unit.isAlive()) return;
+    if (!unit.active || !unit.isAlive() || unit.isUntargetable()) return;
     const col = Math.floor(unit.x / CELL_SIZE);
     const row = Math.floor(unit.y / CELL_SIZE);
     for (const layer of LAYERS) {

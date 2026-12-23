@@ -70,8 +70,8 @@ function carryTree(unit: Unit, to: { x: number; y: number }, options: RoundHopOp
 }
 
 function finishMove(unit: Unit, state: RoundHopState): void {
-    if (state.addedInvincibleTag) removeUnitTag(unit, UnitTag.Invincible);
-    state.addedInvincibleTag = false;
+    if (state.addedIntangibleTag) removeUnitTag(unit, UnitTag.Intangible);
+    state.addedIntangibleTag = false;
 }
 
 function schedule(state: RoundHopState, gameTime: number): void {
@@ -121,9 +121,9 @@ function tickUnit(
         return;
     }
     if (options.carryNodeTree) carryTree(unit, to, options, engine);
-    if (!hasUnitTag(unit, UnitTag.Invincible)) {
-        addUnitTag(unit, UnitTag.Invincible);
-        state.addedInvincibleTag = true;
+    if (!hasUnitTag(unit, UnitTag.Intangible)) {
+        addUnitTag(unit, UnitTag.Intangible);
+        state.addedIntangibleTag = true;
     }
     beginBurrow(unit, state, ROUND_HOP_COMPONENT_ID, roundHopDef(options), to, engine);
     if (!state.burrow) {

@@ -43,6 +43,7 @@ import { Effect } from '../../../game/effects/Effect';
 import type { EngineContext } from '../../../game/EngineContext';
 import type { ActiveAbility } from '../../../game/types';
 import type { Unit } from '../../../game/units/Unit';
+import { byHitPriority } from '../../../game/units/hitPriority';
 import { isImmuneToForcedMovement } from '../../../game/units/unitTag';
 import type { KnockbackSource } from '../../../game/units/unitTypes';
 import type { HitboxPreviewCaster } from '../../../hitboxes/Hitbox';
@@ -157,10 +158,10 @@ class CollapseConeHitbox extends TruncatedConeHitboxSpec {
         // Highlight only the units the release would pull: nearest the cursor, same tie-break as the selection.
         const byCursor = [...inCone]
             .sort(
-                (a, b) =>
+                byHitPriority((a, b) =>
                     (a.x - mouseWorld.x) ** 2 + (a.y - mouseWorld.y) ** 2 -
                         ((b.x - mouseWorld.x) ** 2 + (b.y - mouseWorld.y) ** 2) ||
-                    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+                    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
             )
         const max = collapseMaxTargets(caster);
         return [

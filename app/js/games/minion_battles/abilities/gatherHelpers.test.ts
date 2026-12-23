@@ -3,7 +3,7 @@ import { computeArcLandingSlots, selectNearestToPointInCone } from './gatherHelp
 import type { Unit } from '../game/units/Unit';
 
 function unit(id: string, x: number, y: number, teamId = 'enemy'): Unit {
-    return { id, x, y, teamId, radius: 10, isAlive: () => true } as unknown as Unit;
+    return { id, x, y, teamId, radius: 10, isAlive: () => true, isUntargetable: () => false, isInvincible: () => false } as unknown as Unit;
 }
 const caster = { x: 0, y: 0, teamId: 'player' } as Unit;
 const base = { caster, aim: { x: 100, y: 0 }, cursor: { x: 100, y: 0 }, length: 110, widthDeg: 70, maxTargets: 3 };

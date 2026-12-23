@@ -22,6 +22,7 @@ import { defineAbility } from '../../../abilities/defineAbility';
 import { HitboxSpec } from '../../../hitboxes/HitboxSpec';
 import type { HitboxEngineContext, HitboxPreviewCaster } from '../../../hitboxes';
 import type { Unit } from '../../../game/units/Unit';
+import { byHitPriority } from '../../../game/units/hitPriority';
 import type { EngineContext } from '../../../game/EngineContext';
 import { Projectile } from '../../../game/projectiles/Projectile';
 import { getDirectionFromTo, pointInCone } from '../../../abilities/targetHelpers';
@@ -101,7 +102,7 @@ class BurstHitboxSpec extends HitboxSpec {
             strokeAlpha: 0.8,
         });
         return units.filter(
-            (u) => u.isAlive() &&
+            (u) => u.isAlive() && !u.isUntargetable() &&
                 pointInCone(caster.x, caster.y, u.x, u.y, dirX, dirY, 0, RANGE, HALF_ANGLE_RAD),
         );
     }
@@ -114,7 +115,7 @@ class BurstHitboxSpec extends HitboxSpec {
         const dirX = dx / dist;
         const dirY = dy / dist;
         return units.filter(
-            (u) => u.id !== caster.id && u.isAlive() &&
+            (u) => u.id !== caster.id && u.isAlive() && !u.isUntargetable() &&
                 pointInCone(caster.x, caster.y, u.x, u.y, dirX, dirY, 0, RANGE, HALF_ANGLE_RAD),
         );
     }
@@ -128,15 +129,15 @@ class BurstHitboxSpec extends HitboxSpec {
         const dirY = dy / dist;
         const hits: Unit[] = [];
         for (const u of engine.units) {
-            if (u.id === caster.id || !u.isAlive()) continue;
+            if (u.id === caster.id || !u.isAlive() || u.isUntargetable()) continue;
             if (!areEnemies(caster.teamId, u.teamId)) continue;
             if (pointInCone(caster.x, caster.y, u.x, u.y, dirX, dirY, 0, RANGE, HALF_ANGLE_RAD)) {
                 hits.push(u);
             }
         }
-        hits.sort((a, b) =>
+        hits.sort(byHitPriority((a, b) =>
             Math.hypot(a.x - caster.x, a.y - caster.y) - Math.hypot(b.x - caster.x, b.y - caster.y),
-        );
+        ));
         return hits;
     }
 }

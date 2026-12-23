@@ -264,7 +264,7 @@ describe('Garden Heart mission', () => {
         // out to their spots, then stand there like any node.
         for (const u of fresh) {
             expect(isBurrowEmerging(u)).toBe(true);
-            expect(u.tags.includes(UnitTag.Invincible)).toBe(true);
+            expect(u.tags.includes(UnitTag.Intangible)).toBe(true);
             // Each comes up in a hop's blast, marked where it will rise.
             expect(resolveBurrowRender(u, engine.tickTime)?.eruption).toBeTruthy();
             expect(Math.hypot(u.x - heart.x, u.y - heart.y)).toBeLessThan(1);
@@ -272,7 +272,7 @@ describe('Garden Heart mission', () => {
         for (let i = 0; i < 60 * 2; i++) stepTick(engine);
         for (const u of fresh) {
             expect(isBurrowEmerging(u)).toBe(false);
-            expect(u.tags.includes(UnitTag.Invincible)).toBe(false);
+            expect(u.tags.includes(UnitTag.Intangible)).toBe(false);
             expect(Math.hypot(u.x - heart.x, u.y - heart.y)).toBeGreaterThan(2 * CELL_SIZE);
         }
         engine.destroy();

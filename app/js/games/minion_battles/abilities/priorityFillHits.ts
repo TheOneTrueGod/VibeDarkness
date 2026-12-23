@@ -4,6 +4,7 @@
  */
 
 import type { Unit } from '../game/units/Unit';
+import { invincibleLast } from '../game/units/hitPriority';
 import type { HitboxSpec } from '../hitboxes/HitboxSpec';
 import type { HitboxEngineContext } from '../hitboxes/Hitbox';
 import { CircleHitbox } from '../hitboxes/CircleHitbox';
@@ -11,14 +12,15 @@ import type { ResolvedTarget } from '../game/types';
 import { findMeleeAimPixelInTargets } from './targeting';
 
 /**
- * Assign up to `cap` hit slots to candidates, one per unique unit in candidate order.
+ * Assign up to `cap` hit slots to candidates, one per unique unit in candidate order, Invincible units last
+ * (even committed ones), so they never take a slot from a unit that can be hurt.
  * A unit stack is a single target (see `game/units/stackRules.ts`): it takes one slot
  * however many members it has, so leftover slots go unused.
  */
 export function assignHitSlots(candidates: Unit[], cap: number): Unit[] {
     const seen = new Set<string>();
     const result: Unit[] = [];
-    for (const u of candidates) {
+    for (const u of invincibleLast(candidates)) {
         if (result.length >= cap) break;
         if (seen.has(u.id)) continue;
         seen.add(u.id);

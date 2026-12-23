@@ -20,6 +20,7 @@ import { CastBehaviours } from '../CastBehaviours';
 import { HitboxSpec } from '../../hitboxes/HitboxSpec';
 import type { HitboxEngineContext, HitboxPreviewCaster } from '../../hitboxes';
 import type { Unit } from '../../game/units/Unit';
+import { byHitPriority } from '../../game/units/hitPriority';
 import { Effect } from '../../game/effects/Effect';
 import { getDirectionFromTo, pointInCone } from '../targetHelpers';
 import { areEnemies } from '../../game/teams';
@@ -110,7 +111,7 @@ export class ConeStrikeHitboxSpec extends HitboxSpec {
             strokeAlpha: 0.7,
         });
         return units.filter(
-            (u) => u.isAlive() &&
+            (u) => u.isAlive() && !u.isUntargetable() &&
                 pointInCone(caster.x, caster.y, u.x, u.y, dirX, dirY, 0, this.range, this.halfAngleRad),
         );
     }
@@ -123,7 +124,7 @@ export class ConeStrikeHitboxSpec extends HitboxSpec {
         const dirX = dx / dist;
         const dirY = dy / dist;
         return units.filter(
-            (u) => u.id !== caster.id && u.isAlive() &&
+            (u) => u.id !== caster.id && u.isAlive() && !u.isUntargetable() &&
                 pointInCone(caster.x, caster.y, u.x, u.y, dirX, dirY, 0, this.range, this.halfAngleRad),
         );
     }
@@ -137,15 +138,15 @@ export class ConeStrikeHitboxSpec extends HitboxSpec {
         const dirY = dy / dist;
         const hits: Unit[] = [];
         for (const u of engine.units) {
-            if (u.id === caster.id || !u.isAlive()) continue;
+            if (u.id === caster.id || !u.isAlive() || u.isUntargetable()) continue;
             if (!areEnemies(caster.teamId, u.teamId)) continue;
             if (pointInCone(caster.x, caster.y, u.x, u.y, dirX, dirY, 0, this.range, this.halfAngleRad)) {
                 hits.push(u);
             }
         }
-        hits.sort((a, b) =>
+        hits.sort(byHitPriority((a, b) =>
             Math.hypot(a.x - caster.x, a.y - caster.y) - Math.hypot(b.x - caster.x, b.y - caster.y),
-        );
+        ));
         return hits;
     }
 }

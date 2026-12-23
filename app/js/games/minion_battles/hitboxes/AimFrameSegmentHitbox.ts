@@ -11,6 +11,7 @@
  */
 
 import type { Unit } from '../game/units/Unit';
+import { byHitPriority } from '../game/units/hitPriority';
 import type { IAbilityPreviewGraphics } from '../abilities/Ability';
 import type { HitboxEngineContext, HitboxPreviewCaster } from './Hitbox';
 import { HitboxSpec } from './HitboxSpec';
@@ -136,7 +137,7 @@ export class AimFrameSegmentHitboxSpec extends HitboxSpec {
         const seg = this.getSegment(caster, { x: aimX, y: aimY });
         const hits = ThickLineHitbox.getUnitsInHitbox(engine, caster, seg.x0, seg.y0, seg.x1, seg.y1, this.halfThickness);
         // Nearest the caster first, so the per-hitbox target cap keeps the closest units.
-        hits.sort((a, b) => Math.hypot(a.x - caster.x, a.y - caster.y) - Math.hypot(b.x - caster.x, b.y - caster.y));
+        hits.sort(byHitPriority((a, b) => Math.hypot(a.x - caster.x, a.y - caster.y) - Math.hypot(b.x - caster.x, b.y - caster.y)));
         if (lockOnId) {
             const idx = hits.findIndex((u) => u.id === lockOnId);
             if (idx > 0) hits.unshift(...hits.splice(idx, 1));
@@ -147,7 +148,7 @@ export class AimFrameSegmentHitboxSpec extends HitboxSpec {
     /** Units whose edge is within `halfThickness` of the segment. No team filter (callers filter). */
     private unitsOnSegment(seg: WorldSegment, units: Unit[]): Unit[] {
         return units.filter(
-            (u) => u.active && u.isAlive() && distanceToSegment(seg, u.x, u.y) <= u.radius + this.halfThickness,
+            (u) => u.active && u.isAlive() && !u.isUntargetable() && distanceToSegment(seg, u.x, u.y) <= u.radius + this.halfThickness,
         );
     }
 }

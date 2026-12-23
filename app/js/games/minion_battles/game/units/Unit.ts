@@ -41,7 +41,7 @@ import {
     getUnitCrowdMassOverride,
     getUnitSensesDef,
     isCharacterVisibleInDarkness,
-    isEtherealCharacter,
+    isIntangibleCharacter,
     PLAYER_CHARACTER_ID,
     resolvePlayerUnitRadius,
 } from './unit_defs/unitDef';
@@ -525,7 +525,7 @@ export class Unit extends GameObject {
         return Math.max(pool * MIN_EFFECTIVE_MAX_HP_PCT, pool - this.hpInjury);
     }
 
-    /** Whether this unit cannot be damaged, targeted, or shown a health bar. */
+    /** Whether this unit takes no damage. It can still be aimed at, hit and moved; see {@link UnitTag.Invincible}. */
     isInvincible(): boolean {
         return this.tags.includes(UnitTag.Invincible) ||
             (this.invulnerabilityGenerations != null && this.invulnerabilityGenerations > 0);
@@ -543,10 +543,15 @@ export class Unit extends GameObject {
 
     /**
      * Whether targeting, hitboxes, projectiles, damage, crowd spacing and pathing blockers must skip this unit:
-     * spawning, in a terrain hazard, or an ethereal character (a spirit; see `UnitDefEntry.ethereal`).
+     * Intangible, or briefly out of reach while spawning or in a terrain hazard.
      */
     isUntargetable(): boolean {
-        return this.isSpawning() || this.isInTerrainHazard() || isEtherealCharacter(this.characterId);
+        return this.isSpawning() || this.isInTerrainHazard() || this.isIntangible();
+    }
+
+    /** Whether nothing can touch this unit: `UnitTag.Intangible`, or its character is (`UnitDefEntry.intangible`). */
+    isIntangible(): boolean {
+        return this.tags.includes(UnitTag.Intangible) || isIntangibleCharacter(this.characterId);
     }
 
     /** Return this unit's damage modifier; defaults to no bonus. */

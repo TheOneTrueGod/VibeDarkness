@@ -39,7 +39,7 @@ export function triggerThorns(
 ): boolean {
     const thorns = getTerrainEffectDef(effect.effectType)?.thorns;
     if (!thorns) return false;
-    if (!unit.isAlive()) return false;
+    if (!unit.isAlive() || unit.isUntargetable()) return false;
     if (!unitIsHurtByThorns(thorns, unit)) return false;
     const amount = kind === 'enter' ? thorns.enterDamage : thorns.landDamage;
     unit.takeDamage(amount, effect.ownerUnitId ?? null, engine.eventBus, {

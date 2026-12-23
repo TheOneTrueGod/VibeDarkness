@@ -6,6 +6,7 @@
  */
 
 import type { Unit } from '../game/units/Unit';
+import { byHitPriority } from '../game/units/hitPriority';
 import type { IAbilityPreviewGraphics } from '../abilities/Ability';
 import { drawArcWedge } from '../abilities/previewHelpers';
 import { circleOverlapsCone } from '../abilities/coneGeometry';
@@ -112,7 +113,7 @@ export class TruncatedConeHitboxSpec extends HitboxSpec {
     ): Unit[] {
         const { originX, originY, dirX, dirY, minR, maxR, halfArcRad } = this.getGeometry(caster, aimX, aimY);
         return units.filter((u) => {
-            if (u.id === caster.id || !u.isAlive()) return false;
+            if (u.id === caster.id || !u.isAlive() || u.isUntargetable()) return false;
             if (enemiesOnly && caster.teamId != null && !areEnemies(caster.teamId, u.teamId)) return false;
             // Any overlap of the unit's body with the wedge counts, not just its centre.
             return circleOverlapsCone(originX, originY, u.x, u.y, u.radius ?? 0, dirX, dirY, minR, maxR, halfArcRad);
@@ -155,9 +156,9 @@ export class TruncatedConeHitboxSpec extends HitboxSpec {
     resolveHits(engine: HitboxEngineContext, caster: Unit, aimX: number, aimY: number): Unit[] {
         const { originX, originY } = this.getGeometry(caster, aimX, aimY);
         const hits = this.unitsInCone(caster, aimX, aimY, engine.units, true);
-        hits.sort((a, b) =>
+        hits.sort(byHitPriority((a, b) =>
             Math.hypot(a.x - originX, a.y - originY) - Math.hypot(b.x - originX, b.y - originY),
-        );
+        ));
         return hits.slice(0, this._numTargets);
     }
 }

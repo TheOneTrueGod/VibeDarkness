@@ -16,7 +16,7 @@ import {
 import { CONTROLLED_SLINGSHOT } from '../gameConstants';
 import { interruptUnitAbilities } from './unitAbilityLifecycle';
 import { getUnitEffectiveSpeed, isEntombedProtectionActive, isUnitImmuneToTerrainHazards } from './unitAbilityQueries';
-import { isImmuneToForcedMovement } from './unitTag';
+import { hasUnitTag, UnitTag } from './unitTag';
 import { isUnitBurrowing } from './components/burrowingNow';
 
 /**
@@ -30,14 +30,14 @@ function releaseWallControl(unit: Unit): void {
 }
 
 /**
- * Structures (units immune to forced movement, e.g. nests) cannot be pushed out of a wall. When rock
+ * Structures (e.g. nests) cannot be pushed out of a wall. When rock
  * rises on a structure's tile it shatters instead: the rock becomes rubble (via `destroyRock`, which
  * emits the usual stone-damaged transition) and the structure takes its def-level
  * `terrainCrushDamage` once. Non-rock impassable terrain (map walls) is left alone and deals no
  * damage. Returns true when the unit is a structure (the slingshot path never runs for it).
  */
 export function resolveStructureInTerrain(unit: Unit, engine: EngineContext): boolean {
-    if (!isImmuneToForcedMovement(unit)) return false;
+    if (!hasUnitTag(unit, UnitTag.Structure)) return false;
     const tm = engine.terrainManager;
     if (!tm) return true;
     const col = Math.floor(unit.x / CELL_SIZE);

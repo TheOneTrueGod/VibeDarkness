@@ -1,4 +1,5 @@
 import type { Unit } from '../Unit';
+import { isUnitTag, type UnitTag } from '../unitTag';
 import { defineUnitComponent, findComponentState, getComponentOptions, getComponentState } from './unitComponent';
 import { BURROW_STAGES, type BurrowStage, type UnitPhaseDef } from './phaseDef';
 
@@ -9,8 +10,8 @@ export interface ActivePhaseTransition {
     endsAtTickTime: number;
     /** `engine.tickTime` when the invulnerability window ends; null when none. */
     invulnerableUntilTickTime: number | null;
-    /** True when this transition added `UnitTag.Invincible` (so only it removes the tag). */
-    addedInvincibleTag: boolean;
+    /** The tag this transition added (`Invincible`, or `Intangible` for a burrow), so only it removes it. Null = none. */
+    addedTag: UnitTag | null;
     /** Id of the Time Stop this transition started (informational). */
     timeStopId: string | null;
     banner: string | null;
@@ -91,7 +92,7 @@ function applyPhaseStateFromJSON(state: UnitPhaseState, data: Record<string, unk
                   endsAtTickTime: t.endsAtTickTime,
                   invulnerableUntilTickTime:
                       typeof t.invulnerableUntilTickTime === 'number' ? t.invulnerableUntilTickTime : null,
-                  addedInvincibleTag: t.addedInvincibleTag === true,
+                  addedTag: typeof t.addedTag === 'string' && isUnitTag(t.addedTag) ? t.addedTag : null,
                   timeStopId: typeof t.timeStopId === 'string' ? t.timeStopId : null,
                   banner: typeof t.banner === 'string' ? t.banner : null,
               }

@@ -6,6 +6,7 @@
  */
 
 import type { Unit } from '../game/units/Unit';
+import { byHitPriority, isBetterHitPick } from '../game/units/hitPriority';
 import type { Camera } from '../game/Camera';
 import type { ResolvedTarget } from '../game/types';
 import type { AbilityStatic, IAbilityPreviewGraphics, PetAbilitySource } from './Ability';
@@ -57,7 +58,7 @@ export function resolveClick(
         const dx = unit.x - worldPos.x;
         const dy = unit.y - worldPos.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist <= unit.radius && dist < closestDist) {
+        if (dist <= unit.radius && isBetterHitPick(unit, dist, closestUnit, closestDist)) {
             closestDist = dist;
             closestUnit = unit;
         }
@@ -78,7 +79,7 @@ export function getUnitAtPosition(worldPos: { x: number; y: number }, units: Uni
         const dx = unit.x - worldPos.x;
         const dy = unit.y - worldPos.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist <= unit.radius && dist < closestDist) {
+        if (dist <= unit.radius && isBetterHitPick(unit, dist, closestUnit, closestDist)) {
             closestDist = dist;
             closestUnit = unit;
         }
@@ -222,6 +223,12 @@ export function computeLungeAimState(
 
 export type SelectLockOnEngine = TargetPoolEngine;
 
+/** Lock-on order, shared by the click and the preview: nearest the aim first, Invincible units last. */
+export function byDistanceToAim(aim: { x: number; y: number }): (a: Unit, b: Unit) => number {
+    return byHitPriority((a, b) =>
+        (a.x - aim.x) ** 2 + (a.y - aim.y) ** 2 - ((b.x - aim.x) ** 2 + (b.y - aim.y) ** 2));
+}
+
 /**
  * Resolve lock-on candidates for a SelectTargetDef click — **same geometry as the targeting
  * preview highlights** (including windup-lunge virtual caster / adjusted aim).
@@ -273,11 +280,7 @@ export function resolveSelectTargetLockOnCandidates(
     const candidates = filterSelectTargetCandidates(
         raw, caster, selectDef.filter, selectDef.includeSelf, selectDef,
     );
-    candidates.sort((a, b) => {
-        const da = (a.x - effectiveAim.x) ** 2 + (a.y - effectiveAim.y) ** 2;
-        const db = (b.x - effectiveAim.x) ** 2 + (b.y - effectiveAim.y) ** 2;
-        return da - db;
-    });
+    candidates.sort(byDistanceToAim(effectiveAim));
     const maxCandidates = selectDef.numTargets ?? selectDef.hitbox.numTargets;
     return candidates.slice(0, maxCandidates);
 }
@@ -325,11 +328,7 @@ export function resolveSelectTargetCompanionLockOns(
         const filter = companion.filter ?? selectDef.filter;
         const filtered = filterSelectTargetCandidates(raw, caster, filter, selectDef.includeSelf, selectDef)
             .filter((u) => !taken.has(u.id));
-        filtered.sort((a, b) => {
-            const da = (a.x - effectiveAim.x) ** 2 + (a.y - effectiveAim.y) ** 2;
-            const db = (b.x - effectiveAim.x) ** 2 + (b.y - effectiveAim.y) ** 2;
-            return da - db;
-        });
+        filtered.sort(byDistanceToAim(effectiveAim));
         const max = companion.numTargets ?? companion.hitbox.numTargets;
         for (const u of filtered.slice(0, max)) {
             taken.add(u.id);

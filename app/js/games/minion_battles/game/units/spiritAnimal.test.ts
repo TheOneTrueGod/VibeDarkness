@@ -1,5 +1,5 @@
 /**
- * The spirit animal (Command Core): ethereal body, anchors (Guard), owner weapon-hit
+ * The spirit animal (Command Core): intangible body, anchors (Guard), owner weapon-hit
  * reactions, and the dash strike that Spirit Strike and Spirit Flurry are built from.
  */
 import { describe, expect, it } from 'vitest';
@@ -38,7 +38,7 @@ function makeSpirit(owner: Unit, x = 50, y = 50): Unit {
     return pet;
 }
 
-describe('ethereal spirit', () => {
+describe('intangible spirit', () => {
     it('is untargetable, so enemies never pick it', () => {
         const owner = makeUnit('owner', 0, 0, 'player');
         const spirit = makeSpirit(owner);

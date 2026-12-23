@@ -13,7 +13,7 @@
  * - A registered destination rule (`registerRoundHopDestinationRule`) picks where it goes. No answer: it stays.
  * - `carryNodeTree`: everything under the unit in its node tree burrows the same way by the same offset, at the same
  *   time, so Stems keep their length (`burrowEmerge`'s `startBurrowMove`). Nodes already burrowing stay put.
- * - The unit is untargetable (`UnitTag.Invincible`) and cannot act while it is under. A phase's burrow overrides it.
+ * - The unit is Intangible (`UnitTag.Intangible`) and cannot act while it is under. A phase's burrow overrides it.
  */
 
 import type { Unit } from '../Unit';
@@ -44,24 +44,24 @@ export interface RoundHopState {
     nextAtGameTime: number | null;
     /** The move in progress. */
     burrow: ActiveBurrow | null;
-    /** The move added `UnitTag.Invincible` (so only it removes the tag). */
-    addedInvincibleTag: boolean;
+    /** The move added `UnitTag.Intangible` (so only it removes the tag). */
+    addedIntangibleTag: boolean;
 }
 
 export const ROUND_HOP_COMPONENT = defineUnitComponent<RoundHopState, RoundHopOptions>({
     id: ROUND_HOP_COMPONENT_ID,
-    create: () => ({ offsetSeconds: null, nextAtGameTime: null, burrow: null, addedInvincibleTag: false }),
+    create: () => ({ offsetSeconds: null, nextAtGameTime: null, burrow: null, addedIntangibleTag: false }),
     toJSON: (s) => ({
         ...(s.offsetSeconds !== null ? { roundHopOffset: s.offsetSeconds } : {}),
         ...(s.nextAtGameTime !== null ? { roundHopNextAt: s.nextAtGameTime } : {}),
         ...(s.burrow ? { roundHopBurrow: { ...s.burrow } } : {}),
-        ...(s.addedInvincibleTag ? { roundHopAddedInvincible: true } : {}),
+        ...(s.addedIntangibleTag ? { roundHopAddedIntangible: true } : {}),
     }),
     fromJSON: (s, data) => {
         s.offsetSeconds = typeof data.roundHopOffset === 'number' ? data.roundHopOffset : null;
         s.nextAtGameTime = typeof data.roundHopNextAt === 'number' ? data.roundHopNextAt : null;
         s.burrow = parseActiveBurrow(data.roundHopBurrow);
-        s.addedInvincibleTag = data.roundHopAddedInvincible === true;
+        s.addedIntangibleTag = data.roundHopAddedIntangible === true;
     },
 });
 

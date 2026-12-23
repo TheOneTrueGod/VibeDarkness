@@ -6,7 +6,8 @@
  * - Rays: one per point from `origins` (re-read every pulse, so the emitters may move), all pointing the
  *   same way. Each ray is a thin capsule of `rayRadius`; it stops at walls (projectile-obstructing
  *   terrain, or the map edge) and at the first unit it touches. `passThrough` lists units rays ignore
- *   (default: the caster); units with iFrames (dodging) or `UnitTag.Invincible` are always ignored.
+ *   (default: the caster); units with iFrames (dodging) and Intangible units are always ignored, and so are
+ *   the caster's own Invincible allies (its crystals). An Invincible enemy stops the ray like any body.
  * - Aim: the direction is taken from the rays' centre toward `aim` when the window opens. With
  *   `turnRateDegPerSec` it then keeps turning toward `aim` at that rate (a slow sweep that follows a
  *   target); without it the beam stays locked. The angle lives in the behaviour payload (serialized).
@@ -24,11 +25,11 @@
  */
 
 import type { Unit } from '../../game/units/Unit';
-import { hasUnitTag, UnitTag } from '../../game/units/unitTag';
 import { applyNudgeToUnit } from '../../game/units/unitNudge';
 import type { CastBehaviour, CastBehaviourTickContext } from '../castBehaviourTypes';
 import { tryDamageOrBlock, type DamageOutcome } from '../blockingHelpers';
 import { pulsesLandedBy, type PulseConfig } from './PulseBehaviour';
+import { areEnemies } from '../../game/teams';
 import { FIXED_DT } from '../../game/gameConstants';
 
 type Point = { x: number; y: number };
@@ -167,7 +168,8 @@ export class BeamBehaviour implements CastBehaviour {
             (u) =>
                 u.isAlive() &&
                 u.id !== ctx.caster.id &&
-                !hasUnitTag(u, UnitTag.Invincible) &&
+                !u.isUntargetable() &&
+                !(u.isInvincible() && !areEnemies(ctx.caster.teamId, u.teamId)) &&
                 !u.hasIFrames(gameTime) &&
                 !(this.config.passThrough?.(u, ctx) ?? false),
         );

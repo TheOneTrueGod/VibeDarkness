@@ -19,6 +19,7 @@
  * Use `createCharge(config)` in `castBehaviours`; `CastBehaviours.Charge` should be the same call.
  */
 import type { Unit } from '../../game/units/Unit';
+import { byHitPriority } from '../../game/units/hitPriority';
 import type { AbilityEngineContext } from '../AbilityEngineContext';
 import type {
     CastBehaviour,
@@ -279,8 +280,8 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
         const grab = this._grab;
         if (grab || this._stopOnFirstHit) {
             // "First unit hit" along the lunge: nearest the start of this tick's swept segment.
-            hitUnits.sort((a, b) =>
-                Math.hypot(a.x - segment.fromX, a.y - segment.fromY) - Math.hypot(b.x - segment.fromX, b.y - segment.fromY));
+            hitUnits.sort(byHitPriority((a, b) =>
+                Math.hypot(a.x - segment.fromX, a.y - segment.fromY) - Math.hypot(b.x - segment.fromX, b.y - segment.fromY)));
         }
 
         for (const unit of hitUnits) {

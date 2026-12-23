@@ -10,6 +10,8 @@ function makeUnit(id: string, x: number, y: number, teamId: string): Unit {
         y,
         teamId,
         isAlive: () => true,
+        isUntargetable: () => false,
+        isInvincible: () => false,
     } as Unit;
 }
 
@@ -77,7 +79,7 @@ describe('TruncatedConeHitboxSpec', () => {
 const CASTER = { id: 'caster', x: 0, y: 0, radius: 10, teamId: 'player', isAlive: () => true } as unknown as Unit;
 
 function bodyUnit(id: string, x: number, y: number, radius = 10): Unit {
-    return { id, x, y, radius, teamId: 'enemy', isAlive: () => true } as unknown as Unit;
+    return { id, x, y, radius, teamId: 'enemy', isAlive: () => true, isUntargetable: () => false, isInvincible: () => false } as unknown as Unit;
 }
 
 /** A 90 degree cone (45 either side) aimed east, reaching 60 px from the caster's centre. */

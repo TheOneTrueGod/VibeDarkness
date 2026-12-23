@@ -34,6 +34,20 @@ See `minion_battles/AGENTS.md` for the overall architecture (tick loop, data flo
 | `Camera.ts` | Ephemeral view state (never serialised) |
 | `GameRenderer.ts` | Pixi.js drawing; reads engine state each rAF frame |
 
+## Intangible and Invincible units
+
+| | Intangible | Invincible |
+|---|---|---|
+| Set by | `UnitDefEntry.intangible` (always, e.g. the mirror clone) or `UnitTag.Intangible` (for a while, e.g. burrowed) | `UnitTag.Invincible` (e.g. the court crystals) |
+| Aimed at, in previews | never | yes, after every unit that can be hurt |
+| Counts as hit | no | yes, last, for no damage |
+| Lifted, flung, knocked back, struck by a flung unit | no | yes; only what it collides with is hurt |
+| Deep water | cannot be forced in; no damage there | sinks, no damage |
+
+- Ask `unit.isUntargetable()` before aiming at, hitting or moving a unit. It covers Intangible plus the moments a unit spawns or drowns. `Unit.isIntangible()` is the property alone.
+- Rank candidates through `units/hitPriority.ts` (`byHitPriority`, `isBetterHitPick`, `invincibleLast`) wherever only some are kept, so an Invincible unit never takes a slot from one that can be hurt.
+- "Cannot be moved" is a separate property, `UnitTag.Structure`. The court crystals have both tags.
+
 ## Corpses (`units/corpses.ts`)
 
 A unit whose def sets `leavesCorpse` (players, the boar, lanternites; never a darkness creature) moves from `units` to `UnitManager.corpses` at the end of the tick it dies on. Like an exiled unit it is in no list that ticks, AI, collision, AoEs or targeting read, so nothing needs a corpse check. Clones, ephemeral despawns and units tagged `UnitTag.NoCorpse` (a lanternite scout used up by its errand) leave none.

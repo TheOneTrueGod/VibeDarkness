@@ -254,10 +254,12 @@ function startTransition(unit: Unit, state: UnitPhaseState, phase: UnitPhaseDef,
         engine.startStoryPause(`phase:${phase.id}`, duration);
     }
 
-    let addedInvincibleTag = false;
-    if (invulnerable > 0 && !hasUnitTag(unit, UnitTag.Invincible)) {
-        addUnitTag(unit, UnitTag.Invincible);
-        addedInvincibleTag = true;
+    // Underground it cannot be touched at all; otherwise it stands there shrugging hits off.
+    const tag = burrow ? UnitTag.Intangible : UnitTag.Invincible;
+    let addedTag: UnitTag | null = null;
+    if (invulnerable > 0 && !hasUnitTag(unit, tag)) {
+        addUnitTag(unit, tag);
+        addedTag = tag;
     }
 
     const total = Math.max(duration, invulnerable);
@@ -266,7 +268,7 @@ function startTransition(unit: Unit, state: UnitPhaseState, phase: UnitPhaseDef,
         phaseId: phase.id,
         endsAtTickTime: engine.tickTime + total,
         invulnerableUntilTickTime: invulnerable > 0 ? engine.tickTime + invulnerable : null,
-        addedInvincibleTag,
+        addedTag,
         timeStopId,
         banner: t.banner ?? null,
     };
@@ -277,7 +279,7 @@ function startTransition(unit: Unit, state: UnitPhaseState, phase: UnitPhaseDef,
 function clearTransition(unit: Unit, state: UnitPhaseState): void {
     const tr = state.transition;
     if (!tr) return;
-    if (tr.addedInvincibleTag) removeUnitTag(unit, UnitTag.Invincible);
+    if (tr.addedTag) removeUnitTag(unit, tr.addedTag);
     state.transition = null;
 }
 
@@ -286,8 +288,8 @@ export function tickPhaseTransition(unit: Unit, state: UnitPhaseState, engine: E
     const tr = state.transition;
     if (!tr) return;
     if (tr.invulnerableUntilTickTime != null && engine.tickTime >= tr.invulnerableUntilTickTime) {
-        if (tr.addedInvincibleTag) removeUnitTag(unit, UnitTag.Invincible);
-        tr.addedInvincibleTag = false;
+        if (tr.addedTag) removeUnitTag(unit, tr.addedTag);
+        tr.addedTag = null;
         tr.invulnerableUntilTickTime = null;
     }
     if (engine.tickTime >= tr.endsAtTickTime) clearTransition(unit, state);

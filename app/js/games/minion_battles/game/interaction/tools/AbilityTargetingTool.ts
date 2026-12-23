@@ -47,7 +47,9 @@ export class AbilityTargetingTool implements InteractionTool {
     ): boolean {
         const { engine, camera } = ctx;
 
-        const clickResult = resolveClick(screenX, screenY, camera, engine.units);
+        const clickResult = resolveClick(
+            screenX, screenY, camera, engine.units.filter((u) => !u.isUntargetable()),
+        );
         const targetIndex = this.currentTargets.length;
         const caster = engine.getUnit(this.casterUnitId) ?? undefined;
 

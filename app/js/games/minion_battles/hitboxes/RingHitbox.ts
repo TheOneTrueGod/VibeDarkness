@@ -5,6 +5,7 @@
  */
 
 import type { Unit } from '../game/units/Unit';
+import { byHitPriority } from '../game/units/hitPriority';
 import type { IAbilityPreviewGraphics } from '../abilities/Ability';
 import { filterCombatHitTargets } from '../abilities/combatTargetFilter';
 import { areEnemies } from '../game/teams';
@@ -85,17 +86,17 @@ export class RingHitboxSpec extends HitboxSpec {
     ): Unit[] {
         const result: Unit[] = [];
         for (const unit of units) {
-            if (!unit.active || !unit.isAlive()) continue;
+            if (!unit.active || !unit.isAlive() || unit.isUntargetable()) continue;
             if (excludeId != null && unit.id === excludeId) continue;
             if (unitOverlapsRing(unit, center.x, center.y, innerRadius, outerRadius)) {
                 result.push(unit);
             }
         }
-        result.sort((a, b) => {
+        result.sort(byHitPriority((a, b) => {
             const da = (a.x - center.x) ** 2 + (a.y - center.y) ** 2;
             const db = (b.x - center.x) ** 2 + (b.y - center.y) ** 2;
             return da - db;
-        });
+        }));
         return result;
     }
 
@@ -152,11 +153,11 @@ export class RingHitboxSpec extends HitboxSpec {
                 result.push(unit);
             }
         }
-        result.sort((a, b) => {
+        result.sort(byHitPriority((a, b) => {
             const da = (a.x - caster.x) ** 2 + (a.y - caster.y) ** 2;
             const db = (b.x - caster.x) ** 2 + (b.y - caster.y) ** 2;
             return da - db;
-        });
+        }));
         return filterCombatHitTargets(result, engine.gameTime);
     }
 }

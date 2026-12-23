@@ -24,6 +24,7 @@ import { BLOOD_MIST_IMPACT_EFFECT_TYPE } from '../../../game/effect_defs/bloodMa
 import type { EngineContext } from '../../../game/EngineContext';
 import { areEnemies } from '../../../game/teams';
 import type { Unit } from '../../../game/units/Unit';
+import { byHitPriority } from '../../../game/units/hitPriority';
 import { consumeBleedStacks, isBleeding } from '../../../buffs/bleedRuntime';
 import { BLOOD_MAGE_NODE_SPLINTERS, BLOOD_MAGE_TREE_ID } from '../../../../../researchTrees/trees/blood_mage';
 import {
@@ -100,12 +101,13 @@ export function findBloodSplinterHosts(
         .filter(
             (u) =>
                 u.isAlive()
+                && !u.isUntargetable()
                 && areEnemies(caster.teamId, u.teamId)
                 && isBleeding(u)
                 && distTo(u) <= BLOOD_SHARD_RANGE + u.radius,
         )
         // Plain id comparison (not localeCompare) so every client orders ties identically.
-        .sort((a, b) => distTo(a) - distTo(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+        .sort(byHitPriority((a, b) => distTo(a) - distTo(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)))
         .slice(0, maxHosts);
 }
 

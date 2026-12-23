@@ -13,6 +13,7 @@
  */
 
 import type { Unit } from '../game/units/Unit';
+import { isBetterHitPick } from '../game/units/hitPriority';
 import type { IAbilityPreviewGraphics } from '../abilities/Ability';
 import type { HitboxEngineContext, HitboxPreviewCaster } from './Hitbox';
 import { HitboxSpec, type GroundPointMarker } from './HitboxSpec';
@@ -63,7 +64,7 @@ export class UnitRangeHitboxSpec extends HitboxSpec {
         let bestDistSq = Infinity;
 
         for (const unit of units) {
-            if (!unit.isAlive()) continue;
+            if (!unit.isAlive() || unit.isUntargetable()) continue;
             if (unit.id === caster.id && !this.includeCaster) continue;
             if (!this.unitCenterDistanceInRange(caster, unit)) continue;
 
@@ -73,7 +74,7 @@ export class UnitRangeHitboxSpec extends HitboxSpec {
             const pickRadius = UNIT_RANGE_PICK_CURSOR_EXTRA + unit.radius;
             if (distSq > pickRadius * pickRadius) continue;
 
-            if (distSq < bestDistSq) {
+            if (isBetterHitPick(unit, distSq, best, bestDistSq)) {
                 bestDistSq = distSq;
                 best = unit;
             }

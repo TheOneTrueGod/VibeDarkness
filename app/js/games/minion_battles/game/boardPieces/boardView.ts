@@ -3,7 +3,7 @@
  * strike-only cells it may hit but not enter (the moat round a chessboard), and who stands where.
  *
  * Occupancy is read from unit positions: a unit stands on the cell its centre is in. A hostile is something to
- * capture; anything else that is not ethereal (other pieces, allied enemies, neutral units) blocks like a piece.
+ * capture; anything else that is not Intangible (other pieces, allied enemies, neutral units) blocks like a piece.
  * Squares reserved by other pieces' pending moves block too, so two activations never pick the same square.
  */
 
@@ -45,7 +45,7 @@ export function inBounds(bounds: BoardBounds, cell: BoardCell, margin = 0): bool
     );
 }
 
-/** Units that take part in occupancy: alive, in play and not ethereal. */
+/** Units that take part in occupancy: alive, in play and not Intangible. */
 function standsOnBoard(unit: Unit): boolean {
     return unit.isAlive() && !unit.isUntargetable();
 }

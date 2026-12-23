@@ -157,8 +157,8 @@ export function chooseHopPoint(
 }
 
 function finishHop(unit: Unit, state: BurrowHopState, options: BurrowHopOptions, gameTime: number, rng: (min: number, max: number) => number): void {
-    if (state.addedInvincibleTag) removeUnitTag(unit, UnitTag.Invincible);
-    state.addedInvincibleTag = false;
+    if (state.addedIntangibleTag) removeUnitTag(unit, UnitTag.Intangible);
+    state.addedIntangibleTag = false;
     scheduleNextHop(state, options, gameTime, rng);
 }
 
@@ -182,9 +182,9 @@ function tickUnit(unit: Unit, state: BurrowHopState, options: BurrowHopOptions, 
         scheduleNextHop(state, options, gameTime, rng);
         return;
     }
-    if (!hasUnitTag(unit, UnitTag.Invincible)) {
-        addUnitTag(unit, UnitTag.Invincible);
-        state.addedInvincibleTag = true;
+    if (!hasUnitTag(unit, UnitTag.Intangible)) {
+        addUnitTag(unit, UnitTag.Intangible);
+        state.addedIntangibleTag = true;
     }
     beginBurrow(unit, state, BURROW_HOP_COMPONENT_ID, burrowHopDef(options), to, engine);
     if (!state.burrow) finishHop(unit, state, options, gameTime, rng); // zero-length hop

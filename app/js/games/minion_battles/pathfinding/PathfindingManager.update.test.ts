@@ -415,7 +415,7 @@ describe('PathfindingManager.update', () => {
         expect(tm.pathQuery.goalFieldCount).toBeLessThanOrEqual(2);
     });
 
-    it('plans a path for an ethereal unit (the spirit dog is untargetable but still walks)', () => {
+    it('plans a path for an intangible unit (the spirit dog is untargetable but still walks)', () => {
         const engine = buildEngine();
         const spirit = addWalker(engine, 'spirit', 4, 4, 'player');
         spirit.characterId = 'dog';

@@ -20,6 +20,7 @@
 
 import { areEnemies } from '../game/teams';
 import type { Unit } from '../game/units/Unit';
+import { invincibleLast } from '../game/units/hitPriority';
 import type { IAbilityPreviewGraphics } from '../abilities/Ability';
 import type { HitboxEngineContext, HitboxPreviewCaster } from './Hitbox';
 import { HitboxSpec } from './HitboxSpec';
@@ -110,7 +111,7 @@ function getUnitsInQuad(
 ): Unit[] {
     const result: Unit[] = [];
     for (const unit of units) {
-        if (!unit.active || !unit.isAlive()) continue;
+        if (!unit.active || !unit.isAlive() || unit.isUntargetable()) continue;
         if (unit.x === caster.x && unit.y === caster.y && 'id' in caster) continue;
         if (pointInConvexQuad(unit.x, unit.y, corners[0]!, corners[1]!, corners[2]!, corners[3]!)) {
             result.push(unit);
@@ -209,16 +210,17 @@ export class ConvexQuadHitboxSpec extends HitboxSpec {
             }
         }
 
+        const ordered = invincibleLast(hits);
         if (lockOnId) {
-            const priorityIdx = hits.findIndex(u => u.id === lockOnId);
+            const priorityIdx = ordered.findIndex(u => u.id === lockOnId);
             if (priorityIdx === -1) return [];
             if (priorityIdx !== 0) {
-                const [priorityUnit] = hits.splice(priorityIdx, 1);
-                hits.unshift(priorityUnit!);
+                const [priorityUnit] = ordered.splice(priorityIdx, 1);
+                ordered.unshift(priorityUnit!);
             }
         }
 
-        return hits;
+        return ordered;
     }
 
     /**

@@ -315,7 +315,7 @@ export class GravityLocusFieldBuff extends Buff {
     ): Unit[] {
         const hit: Unit[] = [];
         for (const target of engine.units) {
-            if (!target.isAlive()) continue;
+            if (!target.isAlive() || target.isUntargetable()) continue;
             if (!areEnemies(caster.teamId, target.teamId)) continue;
             if (!fieldShapeContains(shape, target.x, target.y)) continue;
             hit.push(target);
@@ -396,7 +396,7 @@ export class GravityLocusFieldBuff extends Buff {
         });
 
         for (const target of ctx.units ?? []) {
-            if (!target.isAlive()) continue;
+            if (!target.isAlive() || target.isUntargetable()) continue;
             if (!areEnemies(unit.teamId, target.teamId)) continue;
             if (!fieldShapeContains(shape, target.x, target.y)) continue;
 

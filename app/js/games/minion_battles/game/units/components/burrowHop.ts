@@ -17,7 +17,7 @@
  *   point wins. Nothing valid: the unit stays and a fresh interval is rolled.
  * - `burrow.eruption` makes the resurfacing a blast (see `BurrowEruptionDef`: size-scaled radius, early telegraph,
  *   rock shower).
- * - The unit is untargetable (`UnitTag.Invincible`) and cannot act while it is under.
+ * - The unit is Intangible (`UnitTag.Intangible`) and cannot act while it is under.
  */
 
 import type { Unit } from '../Unit';
@@ -49,22 +49,22 @@ export interface BurrowHopState {
     nextHopAtGameTime: number | null;
     /** The hop in progress. */
     burrow: ActiveBurrow | null;
-    /** The hop added `UnitTag.Invincible` (so only it removes the tag). */
-    addedInvincibleTag: boolean;
+    /** The hop added `UnitTag.Intangible` (so only it removes the tag). */
+    addedIntangibleTag: boolean;
 }
 
 export const BURROW_HOP_COMPONENT = defineUnitComponent<BurrowHopState, BurrowHopOptions>({
     id: BURROW_HOP_COMPONENT_ID,
-    create: () => ({ nextHopAtGameTime: null, burrow: null, addedInvincibleTag: false }),
+    create: () => ({ nextHopAtGameTime: null, burrow: null, addedIntangibleTag: false }),
     toJSON: (s) => ({
         ...(s.nextHopAtGameTime !== null ? { hopNextAt: s.nextHopAtGameTime } : {}),
         ...(s.burrow ? { hopBurrow: { ...s.burrow } } : {}),
-        ...(s.addedInvincibleTag ? { hopAddedInvincible: true } : {}),
+        ...(s.addedIntangibleTag ? { hopAddedIntangible: true } : {}),
     }),
     fromJSON: (s, data) => {
         s.nextHopAtGameTime = typeof data.hopNextAt === 'number' ? data.hopNextAt : null;
         s.burrow = parseActiveBurrow(data.hopBurrow);
-        s.addedInvincibleTag = data.hopAddedInvincible === true;
+        s.addedIntangibleTag = data.hopAddedIntangible === true;
     },
 });
 

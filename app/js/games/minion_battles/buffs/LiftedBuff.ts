@@ -118,7 +118,7 @@ export class LiftedBuff extends Buff {
         }
 
         // Combat slam: skip damage during iFrames (env-style takeDamage is not gated globally).
-        if (!unit.hasIFrames(ctx.gameTime)) {
+        if (!unit.isUntargetable() && !unit.hasIFrames(ctx.gameTime)) {
             // Flat slam damage; return value unused, so no need for the shield/armour breakdown.
             // `ctx.gameTime` is world time. The lifter is the striking unit; the slamming unit is the victim.
             unit.takeDamage(this.slamDamage, this.sourceUnitId, ctx.eventBus, {

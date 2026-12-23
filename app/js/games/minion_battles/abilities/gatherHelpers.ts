@@ -4,6 +4,7 @@
  */
 
 import type { Unit } from '../game/units/Unit';
+import { compareHitPriority } from '../game/units/hitPriority';
 import { areEnemies } from '../game/teams';
 import { circleOverlapsCone } from './coneGeometry';
 import { filterCombatHitTargets } from './combatTargetFilter';
@@ -49,6 +50,7 @@ export function selectNearestToPointInCone(options: SelectNearestToPointInConeOp
     let candidates = units.filter(
         (u) =>
             u.isAlive() &&
+            !u.isUntargetable() &&
             areEnemies(caster.teamId, u.teamId) &&
             circleOverlapsCone(caster.x, caster.y, u.x, u.y, u.radius ?? 0, dirX, dirY, minRadius, length, half) &&
             (!filter || filter(u)),
@@ -56,7 +58,7 @@ export function selectNearestToPointInCone(options: SelectNearestToPointInConeOp
     if (gameTime != null) candidates = filterCombatHitTargets(candidates, gameTime);
     const byCursor = candidates
         .map((unit) => ({ unit, d: (unit.x - cursor.x) ** 2 + (unit.y - cursor.y) ** 2 }))
-        .sort((a, b) => a.d - b.d || (a.unit.id < b.unit.id ? -1 : a.unit.id > b.unit.id ? 1 : 0))
+        .sort((a, b) => compareHitPriority(a.unit, b.unit) || a.d - b.d || (a.unit.id < b.unit.id ? -1 : a.unit.id > b.unit.id ? 1 : 0))
         .map((e) => e.unit);
     return priorityFillHits(priorityUnitIds, byCursor, maxTargets);
 }

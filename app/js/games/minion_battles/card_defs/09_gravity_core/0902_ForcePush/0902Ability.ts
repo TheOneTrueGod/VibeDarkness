@@ -125,7 +125,7 @@ const FORCE_PUSH_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2
 
 /** Bosses (and any armoured unit) can be picked only while Exposed. Structures never can. */
 export function isForcePushTarget(unit: Unit, gameTime: number): boolean {
-    if (!unit.isAlive()) return false;
+    if (!unit.isAlive() || unit.isUntargetable()) return false;
     if (hasUnitTag(unit, UnitTag.Structure)) return false;
     if (unit.isInJuggernautWindow(gameTime) || unit.hasIFrames(gameTime)) return false;
     const needsExposed = hasUnitTag(unit, UnitTag.Boss) || getEffectiveHardCcThreshold(unit) > 0;

@@ -290,7 +290,8 @@ function findFirstUnitCollisionAlongSegment(
     const ignoreOverlapAtStart = (unitCollisionStartFraction ?? 0) > 0;
 
     for (const other of units) {
-        if (other === mover || !other.isAlive()) continue;
+        // Intangible units are not there to be struck.
+        if (other === mover || !other.isAlive() || other.isUntargetable()) continue;
         // The unit that authored the knockback (usually the caster) must not block the
         // flung unit — especially when the target was picked while adjacent/overlapping.
         if (knockbackSource && other.id === knockbackSource.unitId) continue;

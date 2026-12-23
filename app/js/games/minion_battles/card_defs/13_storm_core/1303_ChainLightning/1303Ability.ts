@@ -18,6 +18,7 @@ import { tryApplyStagger } from '../../../crowdControl/tryApplyStagger';
 import type { EngineContext } from '../../../game/EngineContext';
 import { areEnemies } from '../../../game/teams';
 import type { Unit } from '../../../game/units/Unit';
+import { isBetterHitPick } from '../../../game/units/hitPriority';
 import { unitRangeHitbox, type HitboxEngineContext } from '../../../hitboxes';
 import { type CardDef } from '../../types';
 import { STORM_NODE_FORKED_LIGHTNING, STORM_TREE_ID } from '../../../../../researchTrees/trees/storm';
@@ -96,10 +97,10 @@ function nearestEnemyInRangeOfCursor(caster: Unit, units: Unit[], mouse: { x: nu
     let best: Unit | undefined;
     let bestD = Infinity;
     for (const u of units) {
-        if (!u.isAlive() || !areEnemies(caster.teamId, u.teamId)) continue;
+        if (!u.isAlive() || u.isUntargetable() || !areEnemies(caster.teamId, u.teamId)) continue;
         if (Math.hypot(u.x - caster.x, u.y - caster.y) > CHAIN_LIGHTNING_RANGE) continue;
         const d = Math.hypot(u.x - mouse.x, u.y - mouse.y);
-        if (d < bestD && d <= u.radius + 50) {
+        if (d <= u.radius + 50 && isBetterHitPick(u, d, best, bestD)) {
             best = u;
             bestD = d;
         }
@@ -110,7 +111,7 @@ function nearestEnemyInRangeOfCursor(caster: Unit, units: Unit[], mouse: { x: nu
 const strikeChain = CastBehaviours.Instant((ctx) => {
     const eng = ctx.engine as EngineContext;
     const first = ctx.target.type === 'unit' && ctx.target.unitId ? eng.getUnit(ctx.target.unitId) : undefined;
-    if (!first?.isAlive()) return;
+    if (!first?.isAlive() || first.isUntargetable()) return;
     const hops = resolveChainLightningHops(eng as unknown as ChainEngine, ctx.caster, first, eng.units, eng.gameTime);
 
     let prev: { x: number; y: number; unitId?: string } = { x: ctx.caster.x, y: ctx.caster.y, unitId: ctx.caster.id };

@@ -31,6 +31,7 @@ function makeEnemy(
         isAlive: () => true,
         isSpawning: () => false,
         isUntargetable: () => false,
+        isInvincible: () => false,
         hasIFrames: () => opts?.hasIFrames ?? false,
     } as unknown as Unit;
 }

@@ -18,6 +18,7 @@
  */
 import { applyMark, getMarkStacks } from '../buffs/MarkBuff';
 import type { Unit } from '../game/units/Unit';
+import { byHitPriority } from '../game/units/hitPriority';
 import { CircleHitbox, type HitboxEngineContext } from '../hitboxes';
 
 export interface MarkBounceEngine extends HitboxEngineContext {
@@ -62,10 +63,10 @@ function nextRung(opts: ResolveMarkBounceOpts, from: Unit, fromStacks: number, v
             : (stacks: number): boolean => stacks === fromStacks - 1;
     return CircleHitbox.getUnitsInHitbox(engine, opts.caster, from.x, from.y, opts.jumpRange)
         .filter((u) => !visited.has(u.id) && u.isAlive() && fits(stacksOf(u)))
-        .sort((a, b) =>
+        .sort(byHitPriority((a, b) =>
             (opts.stepDown === 'preferLower' ? stacksOf(a) - stacksOf(b) : 0)
             || Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y)
-            || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0];
+            || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)))[0];
 }
 
 export function resolveMarkBounce(opts: ResolveMarkBounceOpts): MarkBounceResult {

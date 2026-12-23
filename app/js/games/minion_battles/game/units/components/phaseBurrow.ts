@@ -425,7 +425,7 @@ function landEruption(unit: Unit, b: ActiveBurrow, def: BurrowTransitionDef, eng
     if (!eruption) return;
     const radius = b.eruptionRadiusPx ?? eruptionRadiusPx(eruption, unit);
     for (const target of eruption.damage > 0 ? [...engine.units] : []) {
-        if (target.id === unit.id || !target.isAlive() || !canHit(eruption.hitRule, unit.teamId, target)) continue;
+        if (target.id === unit.id || !target.isAlive() || target.isUntargetable() || !canHit(eruption.hitRule, unit.teamId, target)) continue;
         if (Math.hypot(target.x - unit.x, target.y - unit.y) > radius + target.radius) continue;
         target.takeDamage(eruption.damage, unit.id, engine.eventBus, { source: { kind: 'buff', buffType: 'phase' } });
     }

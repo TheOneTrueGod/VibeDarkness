@@ -12,6 +12,7 @@ import { tryApplyHardCcStun } from '../../crowdControl/tryApplyHardCcStun';
 import type { GameEngine } from '../../game/GameEngine';
 import type { ActiveAbility, ResolvedTarget } from '../../game/types';
 import type { Unit } from '../../game/units/Unit';
+import { isBetterHitPick } from '../../game/units/hitPriority';
 import { Projectile } from '../../game/projectiles/Projectile';
 import { areEnemies } from '../../game/teams';
 import { Effect } from '../../game/effects/Effect';
@@ -593,7 +594,7 @@ function findNearestEnemy(
     for (const unit of units) {
         if (!unit.isAlive() || unit.isUntargetable() || !areEnemies(unit.teamId, caster.teamId)) continue;
         const d = Math.hypot(unit.x - from.x, unit.y - from.y);
-        if (d <= bestDist && (best === undefined || d < bestDist)) {
+        if (d <= radius && isBetterHitPick(unit, d, best, bestDist)) {
             best = unit;
             bestDist = d;
         }

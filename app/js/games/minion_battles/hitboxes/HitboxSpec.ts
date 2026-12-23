@@ -202,7 +202,7 @@ export class MeleeLineHitboxSpec extends HitboxSpec {
         const lenSq = dx * dx + dy * dy;
 
         for (const unit of units) {
-            if (!unit.active || !unit.isAlive()) continue;
+            if (!unit.active || !unit.isAlive() || unit.isUntargetable()) continue;
             // Skip self — use radius check so we don't need a Unit reference on caster.
             // We check by position equality for HitboxPreviewCaster callers.
             const dist = pointToSegmentDistance(x0, y0, endX, endY, dx, dy, lenSq, unit.x, unit.y);
@@ -393,7 +393,7 @@ export class PerpendicularSwingHitboxSpec extends HitboxSpec {
         const lenSq = bdx * bdx + bdy * bdy;
         const result: Unit[] = [];
         for (const unit of units) {
-            if (!unit.active || !unit.isAlive()) continue;
+            if (!unit.active || !unit.isAlive() || unit.isUntargetable()) continue;
             const dist = pointToSegmentDistance(
                 ep.leftX, ep.leftY, ep.rightX, ep.rightY,
                 bdx, bdy, lenSq,

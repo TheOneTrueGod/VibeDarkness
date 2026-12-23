@@ -16,6 +16,7 @@
  */
 
 import type { Unit } from '../game/units/Unit';
+import { byHitPriority } from '../game/units/hitPriority';
 import type { IAbilityPreviewGraphics } from '../abilities/Ability';
 import { areEnemies } from '../game/teams';
 import { filterCombatHitTargets } from '../abilities/combatTargetFilter';
@@ -292,7 +293,7 @@ export class OrientedRectHitboxSpec extends HitboxSpec {
 
     /** Active, alive units overlapping the rectangle, nearest the centre first. No team filter. */
     private unitsInRect(rect: OrientedRect, units: Unit[]): Unit[] {
-        const result = units.filter((u) => u.active && u.isAlive() && unitOverlapsOrientedRect(rect, u));
+        const result = units.filter((u) => u.active && u.isAlive() && !u.isUntargetable() && unitOverlapsOrientedRect(rect, u));
         sortNearestCentre(result, rect);
         return result;
     }
@@ -300,9 +301,9 @@ export class OrientedRectHitboxSpec extends HitboxSpec {
 
 function sortNearestCentre(units: Unit[], rect: OrientedRect): void {
     units.sort(
-        (a, b) =>
+        byHitPriority((a, b) =>
             (a.x - rect.centerX) ** 2 + (a.y - rect.centerY) ** 2
-            - ((b.x - rect.centerX) ** 2 + (b.y - rect.centerY) ** 2),
+            - ((b.x - rect.centerX) ** 2 + (b.y - rect.centerY) ** 2)),
     );
 }
 

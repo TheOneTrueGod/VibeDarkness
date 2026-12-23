@@ -6,6 +6,7 @@ import type { CastBehaviourEntry } from '../castBehaviourTypes';
 import type { UnitTag } from '../../game/units/unitTag';
 import type { AbilityEngineContext } from '../AbilityEngineContext';
 import type { Unit } from '../../game/units/Unit';
+import { isBetterHitPick } from '../../game/units/hitPriority';
 import type { TargetDef } from '../targeting';
 import type { ActiveAbility, ResolvedTarget } from '../../game/types';
 import type { CardDef } from '../../card_defs/types';
@@ -327,7 +328,7 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 			if (!unit.isAlive() || unit.isUntargetable() || unitHasActiveEvade(unit)) continue;
 			if (!canHit(this.config.hitRule, caster.teamId, unit)) continue;
 			const dist = Math.hypot(unit.x - caster.x, unit.y - caster.y);
-			if (dist > maxRange || dist >= bestDist) continue;
+			if (dist > maxRange || !isBetterHitPick(unit, dist, best, bestDist)) continue;
 			best = unit;
 			bestDist = dist;
 		}

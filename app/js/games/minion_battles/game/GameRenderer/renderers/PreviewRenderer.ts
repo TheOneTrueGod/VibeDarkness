@@ -25,7 +25,7 @@ import {
 import { drawClampedLine, drawFacingIndicator, drawTileAreaTelegraph } from '../../../abilities/previewHelpers';
 import { cellsAroundPoint } from '../../../hitboxes/TileAreaHitboxSpec';
 import { resolveMidCastSourceUnit } from '../../../abilities/abilitySourceUnits';
-import { getUnitAtPosition } from '../../../abilities/targeting';
+import { byDistanceToAim, getUnitAtPosition } from '../../../abilities/targeting';
 import { selectTargetPool } from '../../../abilities/targetPool';
 import { areEnemies } from '../../teams';
 import { getUnitDetection, isDetectionVisible } from '../../visibility/teamPerception';
@@ -153,11 +153,7 @@ export function renderSelectTargetDef(
     const candidates = selectDef.hitbox.renderTargetingPreview(gr, effectiveCaster, effectiveAim, teamFilteredUnits);
     const highlightUnits: Unit[] = [];
     if (candidates.length > 0) {
-        candidates.sort(
-            (a, b) =>
-                (a.x - effectiveAim.x) ** 2 + (a.y - effectiveAim.y) ** 2
-                - ((b.x - effectiveAim.x) ** 2 + (b.y - effectiveAim.y) ** 2),
-        );
+        candidates.sort(byDistanceToAim(effectiveAim));
         const maxHighlights = selectDef.numTargets ?? selectDef.hitbox.numTargets;
         highlightUnits.push(...candidates.slice(0, maxHighlights));
     }
@@ -182,11 +178,7 @@ export function renderSelectTargetDef(
             effectiveAim,
             companionPool,
         );
-        companionCandidates.sort(
-            (a, b) =>
-                (a.x - effectiveAim.x) ** 2 + (a.y - effectiveAim.y) ** 2
-                - ((b.x - effectiveAim.x) ** 2 + (b.y - effectiveAim.y) ** 2),
-        );
+        companionCandidates.sort(byDistanceToAim(effectiveAim));
         const maxCompanion = companion.numTargets ?? companion.hitbox.numTargets;
         for (const u of companionCandidates.slice(0, maxCompanion)) {
             if (takenIds.has(u.id)) continue;

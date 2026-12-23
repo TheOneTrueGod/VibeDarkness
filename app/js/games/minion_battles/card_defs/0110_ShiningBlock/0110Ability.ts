@@ -25,6 +25,7 @@ import {
 } from '../../abilities/tooltipTokens';
 import type { AbilityEventRuntimeContext } from '../../abilities/events/AbilityEventRuntime';
 import type { Unit } from '../../game/units/Unit';
+import { compareHitPriority } from '../../game/units/hitPriority';
 import type { EventBus } from '../../game/EventBus';
 import { STANDARD_SHIELD_HALF_ARC_RAD } from '../../abilities/shieldHelpers';
 
@@ -89,12 +90,12 @@ function executeShiningBlockRetaliation(engine: unknown, defender: Unit, aimPos:
 
     const enemiesInCone: { unit: Unit; dist: number }[] = [];
     for (const u of eng.units) {
-        if (!u.isAlive() || !areEnemies(defender.teamId, u.teamId)) continue;
+        if (!u.isAlive() || u.isUntargetable() || !areEnemies(defender.teamId, u.teamId)) continue;
         if (!pointInCone(defender.x, defender.y, u.x, u.y, dirX, dirY, minR, maxR, STANDARD_SHIELD_HALF_ARC_RAD)) continue;
         const dist = Math.hypot(u.x - defender.x, u.y - defender.y);
         enemiesInCone.push({ unit: u, dist });
     }
-    enemiesInCone.sort((a, b) => a.dist - b.dist);
+    enemiesInCone.sort((a, b) => compareHitPriority(a.unit, b.unit) || a.dist - b.dist);
 
     const impact = resolveHitImpactSeconds(getAbility(CARD_ID));
     for (const { unit } of enemiesInCone.slice(0, RETALIATION_MAX_TARGETS)) {

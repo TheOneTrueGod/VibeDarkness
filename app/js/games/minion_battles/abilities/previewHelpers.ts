@@ -1169,7 +1169,7 @@ export function createUnitTargetPreview(options: UnitTargetPreviewOptions): Rend
         gr.lineTo(mouseWorld.x, mouseWorld.y);
         gr.stroke({ color: 0xc8c8c8, width: 2, alpha: 0.6 });
 
-        const unitUnderMouse = getUnitAtPosition(mouseWorld, units);
+        const unitUnderMouse = getUnitAtPosition(mouseWorld, units.filter((u) => !u.isUntargetable()));
         if (unitUnderMouse && areEnemies(caster.teamId, unitUnderMouse.teamId)) {
             const { dist } = clampToMaxRange(caster, unitUnderMouse, maxR);
             if (dist >= minR && dist <= maxR) {

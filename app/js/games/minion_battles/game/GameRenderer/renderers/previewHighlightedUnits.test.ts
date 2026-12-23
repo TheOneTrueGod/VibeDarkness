@@ -15,7 +15,7 @@ function setup() {
         const enemy = new Unit({
             id, x, y: 200, hp: 10, maxHp: 10, speed: 100, teamId: 'enemy', ownerId: 'ai', characterId: 'dark_wolf', name: id,
         });
-        engine.addUnit(enemy);
+        engine.addUnit(enemy, 'initialGameSpawn');
         return enemy;
     };
     const near = addEnemy('near', 135);

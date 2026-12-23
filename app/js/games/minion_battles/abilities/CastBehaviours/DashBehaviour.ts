@@ -33,6 +33,7 @@
  */
 
 import type { Unit } from '../../game/units/Unit';
+import { compareHitPriority } from '../../game/units/hitPriority';
 import { FIXED_DT } from '../../game/gameConstants';
 import type {
     CastBehaviour,
@@ -445,7 +446,7 @@ export class DashBehaviour implements CastBehaviour {
 
         const candidates: Unit[] = [];
         for (const unit of ctx.engine.units) {
-            if (!unit.active || !unit.isAlive()) continue;
+            if (!unit.active || !unit.isAlive() || unit.isUntargetable()) continue;
             if (unit.id === ctx.caster.id) continue;
             if (filter === 'enemy' && !areEnemies(ctx.caster.teamId, unit.teamId)) continue;
             if (filter === 'ally' && areEnemies(ctx.caster.teamId, unit.teamId)) continue;
@@ -462,7 +463,7 @@ export class DashBehaviour implements CastBehaviour {
         const toHit = candidates.length > slotsRemaining
             ? candidates
                 .map((unit) => ({ unit, distSq: (unit.x - hitX) ** 2 + (unit.y - hitY) ** 2 }))
-                .sort((a, b) => a.distSq - b.distSq)
+                .sort((a, b) => compareHitPriority(a.unit, b.unit) || a.distSq - b.distSq)
                 .slice(0, Math.max(0, slotsRemaining))
                 .map((entry) => entry.unit)
             : candidates;

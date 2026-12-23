@@ -50,7 +50,7 @@ function applyEffects(caster: Unit, abilityId: string, effects: PassiveEffect[],
         if (effect.type === 'aoe_damage') {
             let hitSomething = false;
             for (const target of engine.units) {
-                if (!target.isAlive()) continue;
+                if (!target.isAlive() || target.isUntargetable()) continue;
                 if (!matchesFilter(target, effect.targetFilter, caster)) continue;
                 if (effect.range !== undefined) {
                     const dx = target.x - caster.x;

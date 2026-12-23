@@ -5,7 +5,7 @@
  *
  * Reusable engine piece: nothing here names the Garden Heart. It is attached on first use (any unit can emerge, with
  * or without a def-declared `burrowHop`) and runs the same burrow stage machine as phases and hops (`phaseBurrow.ts`,
- * drawn by the same renderer). The unit is untargetable (`UnitTag.Invincible`) and cannot act until it has risen.
+ * drawn by the same renderer). The unit is Intangible (`UnitTag.Intangible`) and cannot act until it has risen.
  *
  * The same component also carries a unit on a whole burrow to a point (`startBurrowMove`: close, sink, travel, rise),
  * e.g. a node that moves with its tree's root. Either way it is one burrow at a time.
@@ -37,13 +37,13 @@ export interface BurrowEmergeState {
     riseSeconds: number;
     /** The surfacing of the burrow in progress; null = the harmless default (`BURROW_EMERGE_ERUPTION`). */
     eruption: BurrowEruptionDef | null;
-    /** The emergence added `UnitTag.Invincible` (so only it removes the tag). */
-    addedInvincibleTag: boolean;
+    /** The emergence added `UnitTag.Intangible` (so only it removes the tag). */
+    addedIntangibleTag: boolean;
 }
 
 export const BURROW_EMERGE_COMPONENT = defineUnitComponent<BurrowEmergeState>({
     id: BURROW_EMERGE_COMPONENT_ID,
-    create: () => ({ burrow: null, closeSeconds: 0, sinkSeconds: 0, travelSeconds: 0, riseSeconds: 0, eruption: null, addedInvincibleTag: false }),
+    create: () => ({ burrow: null, closeSeconds: 0, sinkSeconds: 0, travelSeconds: 0, riseSeconds: 0, eruption: null, addedIntangibleTag: false }),
     toJSON: (s) =>
         s.burrow
             ? {
@@ -53,7 +53,7 @@ export const BURROW_EMERGE_COMPONENT = defineUnitComponent<BurrowEmergeState>({
                   emergeTravelSeconds: s.travelSeconds,
                   emergeRiseSeconds: s.riseSeconds,
                   ...(s.eruption ? { emergeEruption: { ...s.eruption } } : {}),
-                  ...(s.addedInvincibleTag ? { emergeAddedInvincible: true } : {}),
+                  ...(s.addedIntangibleTag ? { emergeAddedIntangible: true } : {}),
               }
             : {},
     fromJSON: (s, data) => {
@@ -63,7 +63,7 @@ export const BURROW_EMERGE_COMPONENT = defineUnitComponent<BurrowEmergeState>({
         s.travelSeconds = typeof data.emergeTravelSeconds === 'number' ? data.emergeTravelSeconds : 0;
         s.riseSeconds = typeof data.emergeRiseSeconds === 'number' ? data.emergeRiseSeconds : 0;
         s.eruption = parseEruption(data.emergeEruption);
-        s.addedInvincibleTag = data.emergeAddedInvincible === true;
+        s.addedIntangibleTag = data.emergeAddedIntangible === true;
     },
 });
 

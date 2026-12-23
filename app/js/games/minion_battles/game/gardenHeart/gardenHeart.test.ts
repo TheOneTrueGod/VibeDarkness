@@ -625,7 +625,7 @@ describe('node movement: rooted, hopping by burrow', () => {
         let guard = 0;
         while (!state.burrow && guard++ < TICKS_PER_SEC) stepSeconds(1 / TICKS_PER_SEC);
         expect(state.burrow).not.toBeNull();
-        expect(hasUnitTag(bud, UnitTag.Invincible)).toBe(true);
+        expect(hasUnitTag(bud, UnitTag.Intangible)).toBe(true);
         expect(getBurrowVisual(state, engine.tickTime)).not.toBeNull();
 
         guard = 0;
@@ -636,7 +636,7 @@ describe('node movement: rooted, hopping by burrow', () => {
         expect(moved).toBeLessThanOrEqual(GARDEN_NODE_HOP.maxDistancePx + 1);
         expect(Math.hypot(bud.x - knot.x, bud.y - knot.y)).toBeLessThanOrEqual(STEM_LEASH_PX);
         expect(engine.terrainManager!.isPassable(bud.x, bud.y)).toBe(true);
-        expect(hasUnitTag(bud, UnitTag.Invincible)).toBe(false);
+        expect(hasUnitTag(bud, UnitTag.Intangible)).toBe(false);
         // The next hop is a fresh 5-7 s from landing.
         expect(state.nextHopAtGameTime! - engine.gameTime).toBeGreaterThanOrEqual(GARDEN_NODE_HOP.intervalSeconds.min - 0.05);
         expect(state.nextHopAtGameTime! - engine.gameTime).toBeLessThanOrEqual(GARDEN_NODE_HOP.intervalSeconds.max);
@@ -1035,7 +1035,7 @@ describe('the Heart circles the pond', () => {
             const b = state.burrow;
             if (b && !wasMoving) {
                 moves.push({ at: engine.gameTime, from: { x: b.fromX, y: b.fromY }, to: { x: b.toX, y: b.toY } });
-                expect(hasUnitTag(heart, UnitTag.Invincible)).toBe(true);
+                expect(hasUnitTag(heart, UnitTag.Intangible)).toBe(true);
             }
             wasMoving = b !== null;
         });
@@ -1051,7 +1051,7 @@ describe('the Heart circles the pond', () => {
         // Each landing is somewhere new: not a perfect ellipse (the depth across the band is rolled per move).
         const depths = moves.map((m) => Math.hypot(m.to.x - GARDEN_ORBIT.cx, m.to.y - GARDEN_ORBIT.cy));
         expect(new Set(depths.map((d) => Math.round(d))).size).toBeGreaterThan(1);
-        expect(hasUnitTag(heart, UnitTag.Invincible)).toBe(false);
+        expect(hasUnitTag(heart, UnitTag.Intangible)).toBe(false);
     });
 
     it('surfaces from its round move in a marked blast that hits what stands there', () => {
@@ -1201,7 +1201,7 @@ describe('growing and dismissing a tree', () => {
             const unit = grown.get(spec.key)!;
             const from = spec.parent === null ? heart : spots.get(spec.parent)!;
             expect(isBurrowEmerging(unit)).toBe(true);
-            expect(hasUnitTag(unit, UnitTag.Invincible)).toBe(true);
+            expect(hasUnitTag(unit, UnitTag.Intangible)).toBe(true);
             expect(Math.hypot(unit.x - from.x, unit.y - from.y)).toBeLessThan(1);
             expect(resolveBurrowRender(unit, engine.tickTime)).not.toBeNull();
         }
@@ -1215,7 +1215,7 @@ describe('growing and dismissing a tree', () => {
         for (const key of knots) {
             const unit = grown.get(key)!;
             expect(isBurrowEmerging(unit)).toBe(false);
-            expect(hasUnitTag(unit, UnitTag.Invincible)).toBe(false);
+            expect(hasUnitTag(unit, UnitTag.Intangible)).toBe(false);
             expect(Math.hypot(unit.x - spots.get(key)!.x, unit.y - spots.get(key)!.y)).toBeLessThan(1);
         }
         for (const spec of buds) expect(isBurrowEmerging(grown.get(spec.key)!)).toBe(true);
@@ -1223,7 +1223,7 @@ describe('growing and dismissing a tree', () => {
         stepSeconds(hop);
         for (const [key, unit] of grown) {
             expect(isBurrowEmerging(unit)).toBe(false);
-            expect(hasUnitTag(unit, UnitTag.Invincible)).toBe(false);
+            expect(hasUnitTag(unit, UnitTag.Intangible)).toBe(false);
             expect(Math.hypot(unit.x - spots.get(key)!.x, unit.y - spots.get(key)!.y)).toBeLessThan(1);
         }
     });

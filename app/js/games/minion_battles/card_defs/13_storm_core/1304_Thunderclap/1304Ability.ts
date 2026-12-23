@@ -6,6 +6,7 @@
  */
 
 import { AbilityPhase } from '../../../abilities/abilityTimings';
+import { byHitPriority } from '../../../game/units/hitPriority';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { tryDamageOrBlock } from '../../../abilities/blockingHelpers';
@@ -77,8 +78,8 @@ const clap = CastBehaviours.Instant((ctx) => {
     }
 
     const hits = CircleHitbox.getUnitsInHitbox(eng, caster, caster.x, caster.y, THUNDERCLAP_RADIUS)
-        .sort((a, b) => Math.hypot(a.x - caster.x, a.y - caster.y) - Math.hypot(b.x - caster.x, b.y - caster.y)
-            || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+        .sort(byHitPriority((a, b) => Math.hypot(a.x - caster.x, a.y - caster.y) - Math.hypot(b.x - caster.x, b.y - caster.y)
+            || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)))
         .slice(0, THUNDERCLAP_MAX_TARGETS);
     let charges = 0;
     for (const target of hits) {

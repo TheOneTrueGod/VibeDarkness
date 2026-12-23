@@ -15,6 +15,7 @@
  */
 
 import type { Unit } from '../../game/units/Unit';
+import { byHitPriority } from '../../game/units/hitPriority';
 import type { HitboxEngineContext } from '../../hitboxes/Hitbox';
 import { getUnitsInArcSegment, type ArcSegment } from '../../hitboxes/ArcSegmentHitbox';
 import { createArcSegmentEffect, type FadeVisual } from '../../game/effects/fadeCascade';
@@ -141,7 +142,7 @@ export class ArcSweepBehaviour implements CastBehaviour {
         if (origin.hitIds.length >= cap) return;
         const candidates = getUnitsInArcSegment(ctx.engine as unknown as HitboxEngineContext, ctx.caster, segment)
             .filter((unit) => !origin.hitIds.includes(unit.id))
-            .sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y) || (a.id < b.id ? -1 : 1));
+            .sort(byHitPriority((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y) || (a.id < b.id ? -1 : 1)));
         for (const unit of candidates) {
             if (origin.hitIds.length >= cap) break;
             origin.hitIds.push(unit.id);

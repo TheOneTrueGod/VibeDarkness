@@ -44,8 +44,8 @@ function corpseStandIn(corpse: Unit): Unit {
 }
 
 /**
- * Units a select step may pick from. The rules narrow the pool before the hitbox picks its nearest unit, so a
- * unit that could never be picked cannot steal the click from one that can.
+ * Units a select step may pick from: never Intangible ones. The rules narrow the pool before the hitbox picks its
+ * nearest unit, so a unit that could never be picked cannot steal the click from one that can.
  */
 export function selectTargetPool(engine: TargetPoolEngine, rules: TargetPoolRules): Unit[] {
     const life = rules.targetLife ?? 'living';
@@ -56,6 +56,7 @@ export function selectTargetPool(engine: TargetPoolEngine, rules: TargetPoolRule
     }
     return pool.filter(
         (u) =>
+            !u.isUntargetable() &&
             matchesTargetPlayers(u, targetPlayers) &&
             (!requireCharacterIds || requireCharacterIds.includes(u.characterId)),
     );

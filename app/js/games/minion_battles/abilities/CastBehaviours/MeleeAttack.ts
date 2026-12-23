@@ -394,7 +394,7 @@ export class MeleeAttackBehaviour extends BaseAttackBehaviour implements CastBeh
             for (const locked of payload.lockedUnits) {
                 if (payload.evadedUnitIds.has(locked.unitId)) continue; // evaded
                 const liveUnit = ctx.engine.getUnit(locked.unitId);
-                if (!liveUnit || !liveUnit.isAlive()) continue;
+                if (!liveUnit || !liveUnit.isAlive() || liveUnit.isUntargetable()) continue;
                 const lockOnRange = this.lockOnExtraOverride !== null
                     ? ctx.caster.radius + liveUnit.radius + this.lockOnExtraOverride
                     : defaultLockOnRange;

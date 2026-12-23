@@ -22,6 +22,7 @@ function makeUnit(overrides: {
         isAlive: () => alive,
         isSpawning: () => spawning,
         isUntargetable: () => spawning,
+        isInvincible: () => false,
         hasIFrames: () => hasIFrames,
     } as unknown as Unit;
 }

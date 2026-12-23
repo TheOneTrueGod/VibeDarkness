@@ -6,6 +6,9 @@
  * the nearest walkable tile and takes the hazard's damage. If no walkable tile exists it logs an
  * error and stays on the water, unharmed.
  *
+ * An Invincible unit sinks and comes back like anyone, but takes no damage. An Intangible one should never be
+ * forced in; if it lands there anyway it is not hurt either (`takeDamage` ignores both).
+ *
  * State lives on `unit.terrainHazard` and is checkpointed with the unit.
  */
 

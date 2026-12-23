@@ -11,6 +11,7 @@ import { Effect } from '../effects/Effect';
 import type { TeamId } from '../teams';
 import { canHit, cloneHitRule, parseHitRuleFromJSON, type HitRule } from '../hitRule';
 import type { Unit } from '../units/Unit';
+import { compareHitPriority, isBetterHitPick } from '../units/hitPriority';
 import type { EventBus } from '../EventBus';
 import { canAttackBeBlocked, dealAttackDamage, getBlockingArcForUnit, executeBlock } from '../../abilities/blockingHelpers';
 import { getAbility } from '../../abilities/AbilityRegistry';
@@ -1009,7 +1010,7 @@ export class Projectile extends GameObject {
         }
 
         if (candidates.length === 0) return null;
-        candidates.sort((a, b) => a.dist - b.dist);
+        candidates.sort((a, b) => compareHitPriority(a.unit, b.unit) || a.dist - b.dist);
 
         const bouncing = (this.bounceRange ?? 0) > 0;
         const toHit = candidates.slice(0, Math.max(0, bouncing ? Math.min(1, hitsRemaining) : hitsRemaining));
@@ -1148,7 +1149,7 @@ export class Projectile extends GameObject {
             if (this.hitUnitIds.has(unit.id)) continue;
             const dist = Math.hypot(unit.x - lastHit.x, unit.y - lastHit.y);
             if (dist > range) continue;
-            if (nearest == null || dist < nearestDist) {
+            if (isBetterHitPick(unit, dist, nearest, nearestDist)) {
                 nearest = unit;
                 nearestDist = dist;
             }

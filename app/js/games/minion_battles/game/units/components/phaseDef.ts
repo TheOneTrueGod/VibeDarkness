@@ -48,7 +48,7 @@ export interface PhaseTransitionDef {
     kind: 'none' | 'timeStop' | 'storyPause' | 'burrow';
     /** Length of the transition. Used by `timeStop` and `storyPause`; bounds the banner for `none`. */
     durationSeconds?: number;
-    /** Unit takes no damage and cannot be targeted for this long after entering (`UnitTag.Invincible`). */
+    /** Unit takes no damage for this long after entering (`UnitTag.Invincible`). A burrow is Intangible throughout instead. */
     invulnerableSeconds?: number;
     /** Text for the boss HUD banner while the transition lasts. */
     banner?: string;

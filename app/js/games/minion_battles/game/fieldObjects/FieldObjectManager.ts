@@ -6,6 +6,7 @@
 import { generateGameObjectId } from '../GameObject';
 import type { TerrainManager } from '../../terrain/TerrainManager';
 import type { Unit } from '../units/Unit';
+import { compareHitPriority } from '../units/hitPriority';
 import type { EventBus } from '../EventBus';
 import type { Deployable } from '../deployables/Deployable';
 import type { DeployableProvider } from '../deployables/DeployableRegistry';
@@ -488,9 +489,9 @@ function aimPointForShot(
 ): { x: number; y: number } {
     const dirX = Math.cos(deployable.facing);
     const dirY = Math.sin(deployable.facing);
-    let best: { id: string; x: number; y: number; dist: number } | null = null;
+    let best: { unit: Unit; dist: number } | null = null;
     for (const unit of engine.units) {
-        if (!unit.isAlive()) continue;
+        if (!unit.isAlive() || unit.isUntargetable()) continue;
         if (!areEnemies(deployable.teamId, unit.teamId)) continue;
         if (!circleOverlapsCone(
             deployable.x,
@@ -505,11 +506,10 @@ function aimPointForShot(
             action.coneHalfAngleRad,
         )) continue;
         const dist = Math.hypot(unit.x - deployable.x, unit.y - deployable.y);
-        if (!best || dist < best.dist || (dist === best.dist && unit.id < best.id)) {
-            best = { id: unit.id, x: unit.x, y: unit.y, dist };
-        }
+        const order = best ? compareHitPriority(unit, best.unit) || dist - best.dist : -1;
+        if (!best || order < 0 || (order === 0 && unit.id < best.unit.id)) best = { unit, dist };
     }
-    if (best && best.dist > SHOT_AIM_MIN_DISTANCE) return { x: best.x, y: best.y };
+    if (best && best.dist > SHOT_AIM_MIN_DISTANCE) return { x: best.unit.x, y: best.unit.y };
     return {
         x: deployable.x + dirX * action.range,
         y: deployable.y + dirY * action.range,

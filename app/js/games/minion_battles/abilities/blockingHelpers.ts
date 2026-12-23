@@ -297,6 +297,7 @@ function applyStrikeHitPauses(
 /**
  * If the defender can block the attack (from attacker position), execute block and return
  * `{ hit: false, amountDealt: 0 }`. Otherwise deal damage and return the modified amount.
+ * Intangible defenders are never hit. An Invincible one is: everything but the damage lands.
  * Active iFrames (when `respectIFrames` is not false) miss without damage or block side-effects.
  * A contact that is not that miss and not a facing block — including a hit fully absorbed by
  * shields — freezes the defender (hitstun) and the attacker unit (hitstop) before returning.
@@ -319,7 +320,7 @@ export function tryDamageOrBlock(
         fireAbilityEvents = true,
         beatsBlocks = false,
     } = params;
-    if (respectIFrames && defender.hasIFrames(gameTime)) {
+    if (defender.isUntargetable() || (respectIFrames && defender.hasIFrames(gameTime))) {
         return { hit: false, amountDealt: 0 };
     }
     if (canAttackBeBlocked(defender, attackerX, attackerY, gameTime)) {
