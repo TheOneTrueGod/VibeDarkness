@@ -9,6 +9,7 @@ import { CELL_SIZE, TerrainGrid } from '../../terrain/TerrainGrid';
 import { ROUND_DURATION } from '../gameConstants';
 import {
     CORRUPTED_CRYSTAL_TILE_DEFAULTS,
+    SEAL_TILE_DEFAULTS,
     WALL_CRYSTAL_LIGHT_AMOUNT,
     WALL_CRYSTAL_LIGHT_RADIUS,
     WALL_CRYSTAL_TILE_DEFAULTS,
@@ -57,6 +58,15 @@ describe('special tile proximity activation (wall crystal)', () => {
         expect(mgr.buildLightSourcesFromSpecialTiles()).toEqual([]);
         expect(mgr.listDeployables()[0]!.active).toBe(false);
         expect(isTileDefendPoint({ ...tile, defendPoint: true })).toBe(false);
+    });
+
+    it('a `litWhileDormant` tile shines while dormant, and still has to be activated', () => {
+        const { mgr, tile } = setup(SEAL_TILE_DEFAULTS);
+        const { lightAmount, radius, lightType } = SEAL_TILE_DEFAULTS.emitsLight!;
+        expect(tile.dormant).toBe(true);
+        expect(mgr.buildLightSourcesFromSpecialTiles()).toMatchObject([{ emission: lightAmount, radius, lightType }]);
+        tile.hp = 0;
+        expect(mgr.buildLightSourcesFromSpecialTiles()).toEqual([]);
     });
 
     it('wakes after ~2s with a hero within 2 tiles, emits the event, then gives full FireLight', () => {

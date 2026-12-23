@@ -1,26 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import { DarknessLevel } from '../../darknessLevels';
-import { WALL_CRYSTAL_LIGHT_AMOUNT } from '../../../storylines/specialTileDefs';
-import { runeReadability } from './runeReadability';
+import { RUNE_READABLE_LIGHT, runeReadability, runeRevealingLight } from './runeReadability';
+
+describe('runeRevealingLight', () => {
+    const lit = (fire: number | null, seen: number | null) =>
+        runeRevealingLight({ getLightIntensity: (_c, _r, type) => (type === 'FireLight' ? fire : 9), getLightAt: () => seen }, 0, 0);
+
+    it('is the firelight alone, less any void darkness, and null without lighting', () => {
+        expect(lit(0, 9)).toBe(0);
+        expect(lit(3, 9)).toBe(3);
+        expect(lit(3, 1)).toBe(1);
+        expect(lit(null, null)).toBeNull();
+    });
+});
 
 describe('runeReadability', () => {
-    it('is full in darkness, for awake and (fainter) sleeping runes', () => {
-        expect(runeReadability(DarknessLevel.FULL_DARKNESS, true)).toBe(1);
-        const asleep = runeReadability(DarknessLevel.FULL_DARKNESS, false);
+    it('is nothing in darkness (or void), awake or not', () => {
+        for (const awake of [true, false]) {
+            expect(runeReadability(DarknessLevel.FULL_DARKNESS, awake)).toBe(0);
+            expect(runeReadability(-3, awake)).toBe(0);
+        }
+    });
+
+    it('is full in light, fainter for a sleeping rune', () => {
+        expect(runeReadability(RUNE_READABLE_LIGHT, true)).toBe(1);
+        expect(runeReadability(DarknessLevel.SUNLIGHT, true)).toBe(1);
+        const asleep = runeReadability(RUNE_READABLE_LIGHT, false);
         expect(asleep).toBeGreaterThan(0);
         expect(asleep).toBeLessThan(1);
     });
 
-    it('is almost nothing in the middle of a wall crystal light, awake or not', () => {
-        expect(runeReadability(WALL_CRYSTAL_LIGHT_AMOUNT, true)).toBeLessThan(0.1);
-        expect(runeReadability(WALL_CRYSTAL_LIGHT_AMOUNT, false)).toBeLessThan(0.1);
-        expect(runeReadability(DarknessLevel.SUNLIGHT, true)).toBe(runeReadability(WALL_CRYSTAL_LIGHT_AMOUNT, true));
-    });
-
-    it('fades steadily as light rises and treats negative light as darkness', () => {
-        const half = runeReadability(WALL_CRYSTAL_LIGHT_AMOUNT / 2, true);
-        expect(half).toBeLessThan(runeReadability(1, true));
-        expect(half).toBeGreaterThan(runeReadability(WALL_CRYSTAL_LIGHT_AMOUNT, true));
-        expect(runeReadability(-3, true)).toBe(runeReadability(DarknessLevel.FULL_DARKNESS, true));
+    it('rises steadily with the light', () => {
+        const half = runeReadability(RUNE_READABLE_LIGHT / 2, true);
+        expect(half).toBeGreaterThan(0);
+        expect(half).toBeLessThan(1);
     });
 });

@@ -10,7 +10,7 @@ Light transitions are gradual (proportional: 10% of remaining delta each light t
 |------|------------------|-------|
 | `FireLight` | Campfires, torches, Bright defaults, rock explosions | Default when type omitted |
 | `DayLight` | Crystals, Light Core tile lights | Damages `dark_creature` units |
-| `DarkLight` | Dark crystals | Purple appearance; more effects later |
+| `DarkLight` | Dark crystals, seals | Purple appearance; more effects later |
 | `LanternLight` | Lanternites / nests | Green appearance; more effects later |
 
 **UI display:** `LIGHT_TYPE_DISPLAY` / `lightTypeDisplay(type)` in `lightTypes.ts` give each type a plain-words label and an icon id. FireLight (and unlit/untyped light) is the default `sun`; DayLight (`sparkles`), DarkLight (`eclipse`) and LanternLight (`lamp`) are `special` and get their own icon. A new light type adds its row there; UIs map icon ids to icons, never switch on the type.
@@ -20,7 +20,7 @@ Light transitions are gradual (proportional: 10% of remaining delta each light t
 ### Emission shape
 
 Within `radius`: contribution goes to the source’s `lightType`.
-Beyond `radius`: linear falloff contributes to **FireLight** only (same falloff math as before).
+Beyond `radius`: linear falloff contributes to **FireLight** only (same falloff math as before), unless the source sets `typedFalloff`, which keeps its own type to the edge (seals).
 
 ### Visibility vs gameplay vs render
 
@@ -48,7 +48,7 @@ A "light emitter" that abilities can target (Devour Light, Lay Hands) is a deplo
 
 ## Proximity-activated tiles (wall crystals)
 
-A special tile def with `proximityActivation` (`storylines/specialTileDefs.ts`) starts `dormant`: it emits no light, is not an AI light, defend point or active emitter. `SpecialTileManager.tickProximityActivations` fills `activationProgress` (world time) while a living player-controlled unit is within `radiusTiles` (Chebyshev) and drains it otherwise; at full the tile wakes for good, its `emitsLight` takes over and `special_tile_activated` fires. `SpecialTileRenderer` draws the progress ring for any such tile. A def with `visibleInDarkness` (wall crystals) is drawn above the darkness and fog overlays, so unlit crystals still show in the dark.
+A special tile def with `proximityActivation` (`storylines/specialTileDefs.ts`) starts `dormant`: it emits no light, is not an AI light, defend point or active emitter. `SpecialTileManager.tickProximityActivations` fills `activationProgress` (world time) while a living player-controlled unit is within `radiusTiles` (Chebyshev) and drains it otherwise; at full the tile wakes for good, its `emitsLight` takes over and `special_tile_activated` fires. `SpecialTileRenderer` draws the progress ring for any such tile. A def with `visibleInDarkness` (wall crystals) is drawn above the darkness and fog overlays, so unlit crystals still show in the dark. A def with `litWhileDormant` (seals) is a beacon: its `emitsLight` shines while dormant too. Ask `isSpecialTileShining` whether a tile gives light, never `dormant`. Rune glyphs show only in FireLight (`runeRevealingLight`).
 
 `WallCrystal` is the first user: FireLight (lights the way, no DayLight damage), 2 s within 2 tiles. Castle missions spread them along walls with `terrain/mapTools/wallLightSpots.ts` (see `missions/castle/AGENTS.md`).
 

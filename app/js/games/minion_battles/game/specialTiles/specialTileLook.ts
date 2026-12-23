@@ -111,7 +111,7 @@ export const BRACE_LOOK = {
 
 /**
  * Rune stone (`RuneStone`): a dark slab. In battle it carries the tile's glyph (`runeGlyph`); icons show
- * anonymous scratches instead, so a UI panel never gives away a mark that light is hiding.
+ * anonymous scratches instead, so a UI panel never gives away a mark that darkness is hiding.
  */
 export const RUNE_STONE_LOOK = {
     slab: [[-9, 11], [-11, -5], [0, -12], [11, -5], [9, 11]] as Points,

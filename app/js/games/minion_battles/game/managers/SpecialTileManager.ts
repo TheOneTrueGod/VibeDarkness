@@ -10,6 +10,7 @@ import {
     specialTileFromJSON,
     specialTileLightEmission,
     specialTileToJSON,
+    isSpecialTileShining,
 } from '../specialTiles/SpecialTile';
 import { getSpecialTileDef } from '../../storylines/specialTileDefs';
 import type { EngineContext } from '../EngineContext';
@@ -123,10 +124,8 @@ export class SpecialTileManager implements DeployableProvider {
     buildLightSourcesFromSpecialTiles(): LightSource[] {
         const sources: LightSource[] = [];
         for (const tile of this.specialTiles) {
-            if (tile.hp <= 0) continue;
-            if (tile.dormant) continue; // Dormant tiles give no light until they activate.
             const light = tile.emitsLight;
-            if (light != null && tile.maxHp > 0) {
+            if (light != null && isSpecialTileShining(tile)) {
                 sources.push({
                     col: tile.col,
                     row: tile.row,
@@ -134,6 +133,7 @@ export class SpecialTileManager implements DeployableProvider {
                     radius: light.radius,
                     overlapMethod: light.overlapMethod,
                     lightType: light.lightType,
+                    typedFalloff: light.typedFalloff,
                 });
             }
         }
@@ -296,7 +296,7 @@ export class SpecialTileManager implements DeployableProvider {
                 kind: 'specialTile',
                 x: pos.x,
                 y: pos.y,
-                active: tile.hp > 0 && !tile.dormant,
+                active: isSpecialTileShining(tile),
                 tags: ['lightEmitter'],
             });
         }

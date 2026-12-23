@@ -12,7 +12,8 @@ import { specialTileIconSvg } from '../game/specialTiles/specialTileLook';
 /**
  * Proximity activation: the tile starts dormant and wakes once player-controlled units have stood
  * within `radiusTiles` (Chebyshev, grid cells) of it for `durationSeconds` of world time. While
- * dormant it emits no light (the placement's `emitsLight` waits) and shows a progress ring.
+ * dormant it emits no light (the placement's `emitsLight` waits, unless the def is `litWhileDormant`) and
+ * shows a progress ring.
  * Progress drains at `drainPerSecond` (fraction of the full bar per world second) when nobody is in
  * range. Activation is one-way and emits `special_tile_activated`.
  */
@@ -39,6 +40,11 @@ interface SpecialTileDefBase {
     hiddenInFog?: boolean;
     /** Starts dormant and activates when players stand near it (see `ProximityActivationSpec`). */
     proximityActivation?: ProximityActivationSpec;
+    /**
+     * A beacon: the placement's `emitsLight` shines while the tile is dormant too, so players can find it.
+     * Default: a dormant tile gives no light.
+     */
+    litWhileDormant?: boolean;
     /**
      * Fill colour of the tile's progress ring (proximity activation, or a `convertSpecialTile`
      * wind-up). Default: warm amber.
@@ -224,9 +230,20 @@ export const SEAL_ACTIVATION: ProximityActivationSpec = {
     drainPerSecond: 0,
 };
 
-/** Placement fields for a seal (add `col` / `row`). Starts unbroken (dormant). */
+/** DarkLight a seal gives, broken or not, so the party can see where it is. */
+export const SEAL_LIGHT_AMOUNT = 4;
+export const SEAL_LIGHT_RADIUS = 2;
+
+/** Placement fields for a seal (add `col` / `row`). Starts unbroken (dormant), already lit (`litWhileDormant`). */
 export const SEAL_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row'> = {
     defId: 'Seal',
+    emitsLight: {
+        lightAmount: SEAL_LIGHT_AMOUNT,
+        radius: SEAL_LIGHT_RADIUS,
+        lightType: 'DarkLight',
+        // No FireLight at its edge: that would reveal runes.
+        typedFalloff: true,
+    },
 };
 
 /** Waking a rune stone: 2 s next to it, draining when left. */
@@ -295,6 +312,7 @@ export const SPECIAL_TILE_DEFS: Record<string, SpecialTileDef> = {
         id: 'Seal',
         image: SEAL_DATA_URL,
         proximityActivation: SEAL_ACTIVATION,
+        litWhileDormant: true,
         visibleInDarkness: true,
         progressRingColor: 0xc9a6ff,
     },

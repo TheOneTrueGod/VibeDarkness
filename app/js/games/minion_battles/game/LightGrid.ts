@@ -2,7 +2,7 @@
  * LightGrid - Per-tile multi-channel light computation.
  *
  * Each positive source has a flat-brightness zone out to `radius` tiles in its lightType,
- * then linear falloff contributed to FireLight. Negative emission is void darkness (untyped).
+ * then linear falloff contributed to FireLight (or to its own type with `typedFalloff`). Negative emission is void darkness (untyped).
  * Sources combine according to their overlapMethod (defaults to 'max') per channel / void pool.
  */
 
@@ -45,6 +45,8 @@ export interface LightSource {
      * Ignored when emission is negative (void darkness).
      */
     lightType?: LightType;
+    /** Light beyond `radius` stays in `lightType`'s channel, instead of falling off as FireLight. */
+    typedFalloff?: boolean;
 }
 
 /**
@@ -159,7 +161,7 @@ function emptyGrid(width: number, height: number, fill = 0): number[][] {
 
 /**
  * Compute multi-channel light levels for every tile.
- * Positive sources contribute to their lightType within radius; falloff goes to FireLight.
+ * Positive sources contribute to their lightType within radius; falloff goes to FireLight unless `typedFalloff`.
  * Negative emission feeds the void pool only.
  *
  * With `occlusion`, a source (positive or void) only contributes to tiles its occlusion mask marks
@@ -219,9 +221,9 @@ export function computeLightChannelGrid(
                     continue;
                 }
 
-                // Within radius: source type. Beyond radius: FireLight falloff.
+                // Within radius: source type. Beyond radius: FireLight falloff, unless the source keeps its type.
                 const channel: LightType =
-                    d <= radius ? resolveLightType(s.lightType ?? DEFAULT_LIGHT_TYPE) : 'FireLight';
+                    d <= radius || s.typedFalloff ? resolveLightType(s.lightType ?? DEFAULT_LIGHT_TYPE) : 'FireLight';
                 channelContribs[channel].push({ amount: contrib, overlapMethod });
             }
 

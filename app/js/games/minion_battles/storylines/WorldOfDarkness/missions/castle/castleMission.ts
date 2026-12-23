@@ -50,7 +50,7 @@ import { CELL_SIZE, type TerrainGrid } from '../../../../terrain/TerrainGrid';
 import { DarknessLevel } from '../../../../game/darknessLevels';
 import { setBattleVariable } from '../../../../game/battleVariables';
 import { openCellsNear, PARTY_BLOCK_OFFSETS } from '../../../missionSpawnHelpers';
-import { WALL_CRYSTAL_LIGHT_RADIUS, WALL_CRYSTAL_TILE_DEFAULTS } from '../../../specialTileDefs';
+import { getSpecialTileDef, WALL_CRYSTAL_LIGHT_RADIUS, WALL_CRYSTAL_TILE_DEFAULTS } from '../../../specialTileDefs';
 import { wallLightSpots, type WallLightSpotOptions } from '../../../../terrain/mapTools/wallLightSpots';
 import { castleCellMapPosition, castleMapPosition } from '../../chapter3Map';
 import { placeholderBossSetup, type CastleBossSetup } from './castleBosses';
@@ -89,6 +89,12 @@ export type CastleBossSpec =
     | { kind: 'placeholder'; poi: CastlePoiRef; label?: string }
     /** Any other boss: `setup` gets the mission-global cell of `poi` (e.g. `courtMagicianBossSetup`). */
     | { kind: 'custom'; poi: CastlePoiRef; setup: (centre: GridCell) => CastleBossSetup };
+
+/** Moves one generated wall crystal to another wall cell. */
+export interface WallCrystalMove {
+    from: GridCell;
+    to: GridCell;
+}
 
 /** A tree of Garden nodes tethered to the ground at a castle cell. */
 export interface CastleGroundedNodeTreeSpec {
@@ -177,6 +183,13 @@ export interface CastleMissionConfig {
     /** Wall cells (mission-global) left without a wall crystal. */
     wallCrystalExcludedCells?: readonly GridCell[];
     /**
+     * Nudges for generated wall crystals (mission-global wall cells): the crystal picked at `from` stands at `to`
+     * instead. Every other crystal keeps its place. A move whose `from` holds no crystal does nothing.
+     */
+    movedWallCrystals?: readonly WallCrystalMove[];
+    /** Extra wall crystals (mission-global wall cells) on top of the generated ones, which keep their places. */
+    addedWallCrystals?: readonly GridCell[];
+    /**
      * Wall crystals within this many tiles (Chebyshev) of the party's entry start awake and lit, so the party
      * arrives in light. Default: none (every wall crystal starts dormant).
      */
@@ -200,6 +213,7 @@ export const CASTLE_WALL_CRYSTAL_SPOTS: Omit<WallLightSpotOptions, 'existingLigh
 
 /**
  * Wall crystal placements for a composed castle map (`wallLightSpots` over its terrain).
+ * Lights in `existing` count as lit floor, except beacons (`litWhileDormant`), which only mark a spot.
  * `excludedCells` are wall cells the mission wants left dark: a crystal picked there is dropped.
  */
 export function castleWallCrystals(
@@ -208,7 +222,9 @@ export function castleWallCrystals(
     existing: readonly SpecialTilePlacement[] = [],
     excludedCells: readonly GridCell[] = [],
 ): SpecialTilePlacement[] {
-    const existingLights = existing.filter((t) => t.emitsLight).map((t) => ({ col: t.col, row: t.row }));
+    const existingLights = existing
+        .filter((t) => t.emitsLight && !getSpecialTileDef(t.defId)?.litWhileDormant)
+        .map((t) => ({ col: t.col, row: t.row }));
     const taken = new Set([...existing, ...excludedCells].map((t) => `${t.col},${t.row}`));
     // A wall crystal never shares a cell with a tile the mission placed (e.g. a crystal set in a hut wall).
     const spots = wallLightSpots(grid, { ...options, existingLights }).filter((c) => !taken.has(`${c.col},${c.row}`));
@@ -352,6 +368,8 @@ export class CastleMission extends BaseMissionDef {
     /** Placed enemies with their world positions. */
     private readonly placedEnemies: readonly { enemy: EnemySpawnDef; keepOnBlockedGround: boolean }[];
     private readonly wallCrystalExcludedCells: readonly GridCell[];
+    private readonly movedWallCrystals: readonly WallCrystalMove[];
+    private readonly addedWallCrystals: readonly GridCell[];
     private readonly initialBattleVariables: Readonly<Record<string, number>>;
     private readonly wallCrystalSpots: Omit<WallLightSpotOptions, 'existingLights'> | null;
     private readonly litWallCrystalsNearEntryTiles: number | null;
@@ -378,6 +396,8 @@ export class CastleMission extends BaseMissionDef {
         this.litWallCrystalsNearEntryTiles = config.litWallCrystalsNearEntryTiles ?? null;
         this.partySpawnOffsets = config.partySpawnOffsets ?? PARTY_BLOCK_OFFSETS;
         this.wallCrystalExcludedCells = config.wallCrystalExcludedCells ?? [];
+        this.movedWallCrystals = config.movedWallCrystals ?? [];
+        this.addedWallCrystals = config.addedWallCrystals ?? [];
         this.initialBattleVariables = config.initialBattleVariables ?? {};
 
         this.rooms = castleRoomLayout(config.rooms);
@@ -467,6 +487,17 @@ export class CastleMission extends BaseMissionDef {
         }
     }
 
+    /** Applies `movedWallCrystals` and `addedWallCrystals` to the generated crystals. */
+    private adjustWallCrystals(crystals: SpecialTilePlacement[]): SpecialTilePlacement[] {
+        const moved = crystals.map((c) => {
+            const move = this.movedWallCrystals.find(({ from }) => from.col === c.col && from.row === c.row);
+            return move ? { ...c, ...move.to } : c;
+        });
+        const taken = new Set(moved.map((c) => `${c.col},${c.row}`));
+        const added = this.addedWallCrystals.filter((c) => !taken.has(`${c.col},${c.row}`));
+        return [...moved, ...added.map((cell) => ({ ...WALL_CRYSTAL_TILE_DEFAULTS, ...cell }))];
+    }
+
     /** Wall crystals within `litWallCrystalsNearEntryTiles` of the entry, set to start awake. */
     private lightCrystalsNearEntry(crystals: SpecialTilePlacement[]): SpecialTilePlacement[] {
         const range = this.litWallCrystalsNearEntryTiles;
@@ -483,7 +514,9 @@ export class CastleMission extends BaseMissionDef {
         // Rebuilt every battle from the composed terrain (the mission def is shared across battles).
         const wallCrystals = this.wallCrystalSpots
             ? this.lightCrystalsNearEntry(
-                  castleWallCrystals(grid, this.wallCrystalSpots, this.configSpecialTiles, this.wallCrystalExcludedCells),
+                  this.adjustWallCrystals(
+                      castleWallCrystals(grid, this.wallCrystalSpots, this.configSpecialTiles, this.wallCrystalExcludedCells),
+                  ),
               )
             : [];
         const tiles = [...this.configSpecialTiles, ...wallCrystals];

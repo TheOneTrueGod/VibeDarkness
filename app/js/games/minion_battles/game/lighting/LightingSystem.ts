@@ -4,6 +4,7 @@
  * `GameEngine` keeps the public methods as one-line delegates.
  */
 
+import { isSpecialTileShining, specialTileLightEmission } from '../specialTiles/SpecialTile';
 import { computeLightChannelGrid, type LightSource as GridLightInput } from '../LightGrid';
 import { LightTileGrid } from '../lightTileGrid/LightTileGrid';
 import type { AILightSource } from '../units/unitAI';
@@ -167,15 +168,13 @@ export class LightingSystem {
     getLightSourcesForAI(): AILightSource[] {
         const out: AILightSource[] = [];
         for (const tile of this.engine.specialTiles) {
-            if (tile.hp <= 0 || tile.dormant) continue;
             const light = tile.emitsLight;
-            if (light != null && tile.maxHp > 0) {
-                const scale = 0.5 + 0.5 * (tile.hp / tile.maxHp);
+            if (light != null && isSpecialTileShining(tile)) {
                 out.push({
                     id: tile.id,
                     col: tile.col,
                     row: tile.row,
-                    emission: light.lightAmount * scale,
+                    emission: specialTileLightEmission(tile),
                     radius: light.radius,
                 });
             }

@@ -1,5 +1,5 @@
 /**
- * Storybook: the Wizard's Tower pieces on the real renderers. Rune stones (asleep, awake, and hiding in light),
+ * Storybook: the Wizard's Tower pieces on the real renderers. Rune stones (asleep, awake, and hidden in darkness),
  * rune and text shouts, seal and crucible brace, the mirror familiar with its reflection, and the bound wizard's
  * chains.
  */
@@ -419,12 +419,12 @@ function WizardsTowerPreview({ values }: { values: StorybookControlValues }) {
 
     return (
         <div className="flex flex-col gap-6">
-            <Section title="Rune stones" note="The eight glyphs in darkness. Top row asleep, bottom row awake.">
+            <Section title="Rune stones" note="The eight glyphs in full firelight. Top row asleep, bottom row awake.">
                 <TilePanel tiles={runes} captions={SYMBOLS.map((s) => String(s))} />
             </Section>
             <Section
                 title="Rune under light"
-                note={`Symbol ${symbol} at ${light}% of a wall crystal's light (controls: Symbol, Light). Only the tile's look changes.`}
+                note={`Symbol ${symbol} at ${light}% of a wall crystal's light (controls: Symbol, Light). Without firelight the symbol is hidden.`}
             >
                 <TilePanel tiles={litRunes} captions={['Asleep', 'Awake']} lightAt={() => lightLevel} />
             </Section>
@@ -466,7 +466,7 @@ export const WIZARDS_TOWER_STORY: StorybookEntry = {
     name: "Wizard's Tower",
     description: 'Runes, shouts, seals and braces, the mirrored raven and the bound wizard, on the real renderers.',
     controls: [
-        { kind: 'range', id: 'light', label: 'Light', min: 0, max: 100, step: 5, defaultValue: 0, unit: '%' },
+        { kind: 'range', id: 'light', label: 'Light', min: 0, max: 100, step: 5, defaultValue: 50, unit: '%' },
         { kind: 'range', id: 'broken', label: 'Chains broken', min: 0, max: CHAIN_COUNT, step: 1, defaultValue: 0 },
         {
             kind: 'select',

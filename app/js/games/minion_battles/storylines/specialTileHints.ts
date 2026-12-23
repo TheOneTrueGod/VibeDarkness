@@ -120,7 +120,7 @@ export const SPECIAL_TILE_HINTS: Partial<Record<string, SpecialTileHintDef>> = {
     RuneStone: {
         name: (state) => (state === 'dormant' ? 'Sleeping Rune' : 'Awake Rune'),
         text: (_tile, _ctx, state) =>
-            `${state === 'dormant' ? 'Stay near it to wake it.' : 'It is awake.'} Its mark is hard to make out in bright light.`,
+            `${state === 'dormant' ? 'Stay near it to wake it.' : 'It is awake.'} Its mark only shows in firelight.`,
     },
     Campfire: {
         name: 'Campfire',

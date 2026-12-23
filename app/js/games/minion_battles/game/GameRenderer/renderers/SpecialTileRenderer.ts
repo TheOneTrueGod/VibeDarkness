@@ -16,7 +16,7 @@ import {
     WALL_CRYSTAL_LOOK,
 } from '../../specialTiles/specialTileLook';
 import { runeGlyph } from '../../runes/runeGlyphs';
-import { runeReadability } from './runeReadability';
+import { RUNE_READABLE_LIGHT, runeReadability } from './runeReadability';
 
 const Z_SPECIAL_TILES = 6;
 /** Defs with `visibleInDarkness`: above the darkness (5) and fog tint (13) overlays. */
@@ -90,7 +90,7 @@ export class SpecialTileRenderer {
 
     /**
      * `sight` is the local team's sight mask (`getTileSightMask`); null = every tile is seen.
-     * `lightAt` fades rune glyphs on lit tiles; without it they draw as in darkness.
+     * `lightAt` (`runeRevealingLight`) hides rune glyphs on tiles without firelight; without it they draw as fully lit.
      */
     render(specialTiles: SpecialTile[], sight: TeamPerception | null = null, lightAt?: TileLightLookup): void {
         for (const tile of specialTiles) {
@@ -308,13 +308,13 @@ function syncBrokenLook(visual: Container, tile: SpecialTile): void {
     }
 }
 
-/** Awake runes glow whatever the light; the glyph itself fades on lit tiles (`runeReadability`). */
+/** Awake runes glow whatever the light; the glyph itself shows only in firelight (`runeReadability`). */
 function syncRuneLook(visual: Container, tile: SpecialTile, lightAt: TileLightLookup | undefined): void {
     const glyph = visual.children.find((c) => c.label === RUNE_GLYPH_LABEL) as Graphics | undefined;
     if (!glyph) return;
     const awake = tile.dormant !== true;
     glyph.tint = awake ? RUNE_STONE_LOOK.awakeColor : RUNE_STONE_LOOK.asleepColor;
-    glyph.alpha = runeReadability(lightAt?.(tile.col, tile.row) ?? 0, awake);
+    glyph.alpha = runeReadability(lightAt?.(tile.col, tile.row) ?? RUNE_READABLE_LIGHT, awake);
     const glow = visual.children.find((c) => c.label === RUNE_GLOW_LABEL);
     if (glow) glow.visible = awake;
 }

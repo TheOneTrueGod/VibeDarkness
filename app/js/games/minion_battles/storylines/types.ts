@@ -707,6 +707,8 @@ export interface SpecialTilePlacement {
         overlapMethod?: OverlapMethod;
         /** Typed light channel. Defaults to FireLight. */
         lightType?: LightType;
+        /** The falloff beyond `radius` keeps `lightType` (default: it falls off as FireLight). */
+        typedFalloff?: boolean;
     };
     /** Legacy crystal protect aura (Chebyshev). Optional for old data; new missions omit. */
     protectRadius?: number;

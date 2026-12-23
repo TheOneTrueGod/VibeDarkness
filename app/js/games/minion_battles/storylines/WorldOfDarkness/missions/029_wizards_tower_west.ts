@@ -5,7 +5,8 @@
  *
  * - **Great library (62_44):** the only way to the seal is a gap where crystals trade squares on a steady beat.
  * - **Wizard's study (62_45):** four of eight runes, woken in the right order (a loop), unlock the seal. The
- *   familiar shouts the order as it is hit. No wall crystal grows near a rune: light hides them.
+ *   familiar shouts the order as it is hit. A rune's symbol only shows in firelight,
+ *   which wall crystals give once the party wakes them; the seal's dark light reveals nothing.
  * - **Finale:** after the last echo, time stops and each hero trades places with a crystal in the heart of the
  *   circle. The boss mission (`024_court_magician_tower`) follows.
  *
@@ -111,9 +112,10 @@ const LIBRARY_CRYSTALS: DirectorConfig = {
 
 /**
  * Wall crystals stay further than this (tiles, as proximity activation measures) from every rune. A hero waking a
- * rune stands within 1 tile of it and a wall crystal wakes from 2, so nobody lights a rune by waking it.
+ * rune stands within 1 tile of it and a wall crystal wakes from 2, so waking a
+ * rune never lights it by accident: the party has to go and wake the light that reveals it.
  */
-const RUNE_DARK_TILES = 3;
+const RUNE_CRYSTAL_GAP_TILES = 3;
 
 const RUNE_ORDER: DirectorConfig = {
     type: ORDERED_ACTIVATION_DIRECTOR_TYPE,
@@ -264,7 +266,16 @@ export const WIZARDS_TOWER_WEST = defineCastleMission({
     victoryAlsoRequires: [{ type: 'battleVariableAtLeast', variable: WT_ENDING_DONE, value: 1 }],
     placedEnemies: [sealedWizard(), ...heartCrystals()],
     specialTiles: SPECIAL_TILES,
-    wallCrystalExcludedCells: WT_RUNE_CELLS.flatMap((cell) => cellsAround(cell, RUNE_DARK_TILES)),
+    wallCrystalExcludedCells: WT_RUNE_CELLS.flatMap((cell) => cellsAround(cell, RUNE_CRYSTAL_GAP_TILES)),
+    // The crystal beside the party, onto the north half of its pillar.
+    movedWallCrystals: [{ from: { col: 14, row: 25 }, to: { col: 14, row: 24 } }],
+    // For the runes no generated crystal reaches: 3 and 5 from the west wall, 6 from the wall block in the south.
+    addedWallCrystals: [
+        { col: 0, row: 34 },
+        { col: 14, row: 41 },
+    ],
+    // Only the crystal beside the party; the next is 4 tiles away.
+    litWallCrystalsNearEntryTiles: 2,
     directors: [familiarRespawner('west'), crystalAttacksFromCircle(), LIBRARY_CRYSTALS, RUNE_ORDER],
     triggers: TRIGGERS,
     spawnPreset: 'castle_explore',

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ENEMY_COURT_CRYSTAL } from '../../../constants/enemyConstants';
 import { getBattleVariable } from '../../../game/battleVariables';
 import { GameEngine } from '../../../game/GameEngine';
+import { RUNE_READABLE_LIGHT, runeRevealingLight } from '../../../game/GameRenderer/renderers/runeReadability';
 import { resetGameObjectIdCounter } from '../../../game/GameObject';
 import type { Unit } from '../../../game/units/Unit';
 import { isInCutscene } from '../../../game/units/unitTag';
@@ -144,6 +145,18 @@ describe("wizard's tower west", () => {
                 const tiles = Math.max(Math.abs(c.col - rune.col), Math.abs(c.row - rune.row));
                 expect(tiles, `rune ${rune.col},${rune.row}`).toBeGreaterThan(3);
             }
+        }
+        engine.destroy();
+    });
+
+    it('every rune can be lit, so its symbol can be read, by waking wall crystals, and not by the seal', () => {
+        const engine = startBattle();
+        const revealed = (rune: Cell) => runeRevealingLight(engine, rune.col, rune.row);
+        expect(WT_RUNE_CELLS.map(revealed)).toEqual(WT_RUNE_CELLS.map(() => 0));
+        for (const t of engine.specialTiles) if (t.defId === 'WallCrystal') t.dormant = false;
+        engine.applyInstantLightingPass();
+        for (const rune of WT_RUNE_CELLS) {
+            expect(revealed(rune), `rune ${rune.col},${rune.row}`).toBeGreaterThanOrEqual(RUNE_READABLE_LIGHT);
         }
         engine.destroy();
     });

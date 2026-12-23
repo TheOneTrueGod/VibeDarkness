@@ -206,9 +206,9 @@ export const chapter3Scripts = {
             break_binding_seal: 'Break the seal at the binding circle',
         },
         preMissionStory: preMissionLine(
-            'The tower door gives way. Inside the air hums, and channels of pale water run from room to room toward the middle of the floor.',
-            'A figure stands in the great circle, faint as breath on glass, held by chains that run out into the dark. It does not stir.',
-            'They say the king trusted no one, not even those closest to him. Whatever holds that figure was made to last.',
+            'The tower door gives way. Inside the air hums, and channels of pale water run from room to room toward the middle of the floor.\n' +
+                'A figure stands in the great circle, faint as breath on glass, held by chains that run out into the dark. It does not stir.\n' +
+                'Whatever holds that figure was made to last.',
         ),
     },
     wizards_tower_west: {
@@ -219,8 +219,8 @@ export const chapter3Scripts = {
             break_study_seal: 'Break the seal in the study',
         },
         preMissionStory: preMissionLine(
-            'You come round to the west side of the circle. The figure has opened its eyes, and they follow you.',
-            'A king who trusts no one leaves nothing to chance. The last two seals wait in the library and the study.',
+            'You come round to the west side of the circle. The figure has opened its eyes, and they follow you.\n' +
+                'A king who trusts no one leaves nothing to chance. The last two seals wait in the library and the study.',
         ),
     },
     court_magician_tower: {

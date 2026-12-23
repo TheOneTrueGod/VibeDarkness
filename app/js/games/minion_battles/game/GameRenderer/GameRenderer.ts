@@ -22,6 +22,7 @@ import { UnitRenderer } from './renderers/UnitRenderer';
 import { CorpseRenderer } from './renderers/CorpseRenderer';
 import { OverlayRenderer } from './renderers/OverlayRenderer';
 import { DoodadRenderer } from './renderers/DoodadRenderer';
+import { runeRevealingLight } from './renderers/runeReadability';
 import { SpecialTileRenderer } from './renderers/SpecialTileRenderer';
 import { ObjectiveTileRenderer } from './renderers/ObjectiveTileRenderer';
 import { ProjectileRenderer } from './renderers/ProjectileRenderer';
@@ -450,7 +451,7 @@ export class GameRenderer {
 				this.specialTileRenderer.setLayerVisible(specialTilesVisible);
 				if (specialTilesVisible) {
 					this.specialTileRenderer.render(engine.specialTiles, getTileSightMask(engine, this.localTeamId), (col, row) =>
-						engine.getLightAt(col, row),
+						runeRevealingLight(engine, col, row),
 					);
 				}
 			});

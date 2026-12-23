@@ -7,7 +7,7 @@
 import type { OverlapMethod } from '../LightGrid';
 import type { LightType } from '../lighting/lightTypes';
 import { resolveLightType } from '../lighting/lightTypes';
-import type { ProximityActivationSpec } from '../../storylines/specialTileDefs';
+import { getSpecialTileDef, type ProximityActivationSpec } from '../../storylines/specialTileDefs';
 
 /** Runtime special tile (position, hp, etc.). */
 export interface SpecialTile {
@@ -44,6 +44,8 @@ export interface SpecialTile {
         overlapMethod?: OverlapMethod;
         /** Typed light channel. Defaults to FireLight. */
         lightType?: LightType;
+        /** The falloff beyond `radius` keeps `lightType` (default: it falls off as FireLight). */
+        typedFalloff?: boolean;
     };
     /** Internal: next time (in rounds since start) we apply one decay step. */
     lightDecayNextAtRound?: number;
@@ -56,7 +58,7 @@ export interface SpecialTile {
     colorFilter?: { color: number; alpha: number; filterRadius: number };
     /**
      * Waiting for proximity activation (the def's `proximityActivation`): emits no light (its
-     * `emitsLight` waits). Set on add for defs with the spec; cleared when it activates.
+     * `emitsLight` waits, unless the def is `litWhileDormant`). Set on add for defs with the spec; cleared when it activates.
      */
     dormant?: boolean;
     /**
@@ -127,6 +129,7 @@ export function specialTileFromJSON(
                   decayInterval: (rawEmits as { decayInterval?: number }).decayInterval,
                   overlapMethod: (rawEmits as { overlapMethod?: OverlapMethod }).overlapMethod,
                   lightType: resolveLightType((rawEmits as { lightType?: unknown }).lightType),
+                  ...((rawEmits as { typedFalloff?: boolean }).typedFalloff ? { typedFalloff: true } : {}),
               }
             : undefined;
     const maxHp = (data.maxHp as number) ?? 1;
@@ -164,13 +167,19 @@ export function specialTileFromJSON(
     };
 }
 
+/** Whether the tile's `emitsLight` shines right now: it stands, and is awake or its def is `litWhileDormant`. */
+export function isSpecialTileShining(tile: SpecialTile): boolean {
+    if (!tile.emitsLight || tile.hp <= 0 || tile.maxHp <= 0) return false;
+    return !tile.dormant || getSpecialTileDef(tile.defId)?.litWhileDormant === true;
+}
+
 /**
  * Light a tile emits right now (its light source's `emission`): `emitsLight.lightAmount` scaled from
- * half at 1 HP to full at max HP. 0 when it has no light, is dormant or is destroyed.
+ * half at 1 HP to full at max HP. 0 when it is not shining (`isSpecialTileShining`).
  */
 export function specialTileLightEmission(tile: SpecialTile): number {
     const light = tile.emitsLight;
-    if (!light || tile.hp <= 0 || tile.dormant || tile.maxHp <= 0) return 0;
+    if (!light || !isSpecialTileShining(tile)) return 0;
     return light.lightAmount * (0.5 + 0.5 * (tile.hp / tile.maxHp));
 }
 

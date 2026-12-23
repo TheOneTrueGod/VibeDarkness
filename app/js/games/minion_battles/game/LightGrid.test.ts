@@ -46,6 +46,13 @@ describe('computeLightGrid base overlap', () => {
 });
 
 describe('computeLightChannelGrid typed emission', () => {
+    it('keeps the falloff in the source type with `typedFalloff`', () => {
+        const source = { col: 0, row: 0, emission: 3, radius: 1, lightType: 'DarkLight' as const, typedFalloff: true };
+        const { channels } = computeLightChannelGrid(0, 6, 1, [source]);
+        expect(channels.DarkLight[0]).toEqual([3, 3, 2, 1, 0, 0]);
+        expect(channels.FireLight[0]).toEqual([0, 0, 0, 0, 0, 0]);
+    });
+
     it('keeps DayLight flat within radius and puts falloff on FireLight', () => {
         const sources: LightSource[] = [
             { col: CENTER_COL, row: CENTER_ROW, emission: 5, radius: 1, lightType: 'DayLight' },

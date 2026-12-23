@@ -1,6 +1,6 @@
 /**
  * Castle builder options: `victoryAlsoRequires`, placed enemies at an exact point (kept on blocked
- * ground), `wallCrystalExcludedCells`, opening enemies on overridden terrain and `initialBattleVariables`.
+ * ground), `wallCrystalExcludedCells`, `movedWallCrystals`, `addedWallCrystals`, opening enemies on overridden terrain and `initialBattleVariables`.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { GameEngine } from '../../../../game/GameEngine';
@@ -127,6 +127,32 @@ describe('castle wallCrystalExcludedCells', () => {
         const excluded = wallCrystalCells(before)[0]!;
         const after = initMission(defineCastleMission({ ...BASE, wallCrystalExcludedCells: [excluded] }));
         expect(wallCrystalCells(after)).not.toContainEqual(excluded);
+        before.destroy();
+        after.destroy();
+    });
+});
+
+describe('castle movedWallCrystals', () => {
+    it('moves the crystal at `from` and leaves the others where they were', () => {
+        const before = initMission(defineCastleMission(BASE));
+        const [from, ...others] = wallCrystalCells(before);
+        const to = { col: from!.col, row: from!.row + 1 };
+        const after = initMission(defineCastleMission({ ...BASE, movedWallCrystals: [{ from: from!, to }] }));
+        expect(wallCrystalCells(after)).toEqual([to, ...others]);
+        before.destroy();
+        after.destroy();
+    });
+});
+
+describe('castle addedWallCrystals', () => {
+    it('adds a sleeping crystal, once, and leaves the generated ones where they were', () => {
+        const before = initMission(defineCastleMission(BASE));
+        const generated = wallCrystalCells(before);
+        const extra = { col: 0, row: 1 };
+        expect(generated).not.toContainEqual(extra);
+        const after = initMission(defineCastleMission({ ...BASE, addedWallCrystals: [extra, generated[0]!] }));
+        expect(wallCrystalCells(after)).toEqual([...generated, extra]);
+        expect(after.specialTiles.find((t) => t.col === extra.col && t.row === extra.row)?.dormant).toBe(true);
         before.destroy();
         after.destroy();
     });
