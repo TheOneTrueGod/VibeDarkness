@@ -10,7 +10,7 @@ import type { ResolvedTarget } from '../../game/types';
 import type { Unit } from '../../game/units/Unit';
 import { TerrainType } from '../../terrain/TerrainType';
 import { type CardDef } from '../types';
-import { DIRECTIONAL_ORB_LOOK } from '../../game/projectiles/projectile_defs/directionalOrb';
+import { BASIC_PROJECTILE_RADIUS, BASIC_PROJECTILE_SPRITE_CONFIG } from '../../game/projectiles/projectile_defs/basicProjectile';
 import { AbilityGroupId, formatGroupId } from '../AbilityGroupId';
 import { isAbilityNote } from '../../game/AbilityNote';
 import { getPixelTargetPosition, getDirectionFromTo } from '../../abilities/targetHelpers';
@@ -55,8 +55,6 @@ const MAX_DISTANCE = SLIME_SHOT_MAX_DISTANCE;
 export const SLIME_SHOT_MAX_PROJECTILE_DISTANCE = 1000;
 const MAX_PROJECTILE_DISTANCE = SLIME_SHOT_MAX_PROJECTILE_DISTANCE;
 const DAMAGE = 4;
-const PROJECTILE_RADIUS = 5;
-const PROJECTILE_SCALE = 0.5;
 const RED = 0xff0000;
 
 const TOOLTIP_LINES = [
@@ -66,11 +64,6 @@ const TOOLTIP_LINES = [
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: DAMAGE },
 };
-
-const SLIME_SPIT_F1_URL = new URL('../../assets/projectiles/slime_spit_f1.svg', import.meta.url).href;
-const SLIME_SPIT_F2_URL = new URL('../../assets/projectiles/slime_spit_f2.svg', import.meta.url).href;
-const SLIME_SPIT_F3_URL = new URL('../../assets/projectiles/slime_spit_f3.svg', import.meta.url).href;
-const SLIME_SPIT_F4_URL = new URL('../../assets/projectiles/slime_spit_f4.svg', import.meta.url).href;
 
 const SLIME_SHOT_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <defs>
@@ -171,13 +164,9 @@ const _base: AbilityStatic = defineAbility({
                 .withSpeed(PROJECTILE_SPEED)
                 .withMaxRange(MAX_PROJECTILE_DISTANCE)
                 .withBaseDamage(DAMAGE)
-                .withRadius(PROJECTILE_RADIUS)
+                .withRadius(BASIC_PROJECTILE_RADIUS)
                 .withCollidesWithTerrain([TerrainType.Rock])
-                .withSpriteConfig({
-                    sprite: { fps: 8, scale: PROJECTILE_SCALE, frameFiles: [SLIME_SPIT_F1_URL, SLIME_SPIT_F2_URL, SLIME_SPIT_F3_URL, SLIME_SPIT_F4_URL] },
-                    loop: true,
-                    ...DIRECTIONAL_ORB_LOOK,
-                })),
+                .withSpriteConfig(BASIC_PROJECTILE_SPRITE_CONFIG)),
         },
         {
             id: 'cooldown',

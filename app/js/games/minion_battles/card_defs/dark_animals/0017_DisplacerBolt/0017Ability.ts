@@ -16,7 +16,7 @@ import { hasUnitTag, UnitTag } from '../../../game/units/unitTag';
 import { mirrorAbilityToClones, type MirrorEngineLike } from '../../../game/displacer/mirrorToClones';
 import { DISPLACER_BOLT_USES_PER_ROUND } from '../../../game/displacer/displacerConstants';
 import { type CardDef } from '../../types';
-import { DIRECTIONAL_ORB_LOOK } from '../../../game/projectiles/projectile_defs/directionalOrb';
+import { BASIC_PROJECTILE_RADIUS, BASIC_PROJECTILE_SPRITE_CONFIG } from '../../../game/projectiles/projectile_defs/basicProjectile';
 import type { SpriteProjectileConfig } from '../../../game/projectiles/projectile_defs/types';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
@@ -47,9 +47,8 @@ const MAX_USES = DISPLACER_BOLT_USES_PER_ROUND;
 const RECOVERIES: AbilityRecoveryRule[] = [
     { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: MAX_USES },
 ];
-export const DISPLACER_BOLT_PROJECTILE_RADIUS = 2.5;
+export const DISPLACER_BOLT_PROJECTILE_RADIUS = BASIC_PROJECTILE_RADIUS;
 const PROJECTILE_RADIUS = DISPLACER_BOLT_PROJECTILE_RADIUS;
-const PROJECTILE_SCALE = 0.25;
 
 /** Targeting / use / AI range: identical to the slime's. */
 export const DISPLACER_BOLT_TARGET_RANGE = SLIME_SHOT_MAX_DISTANCE;
@@ -71,17 +70,8 @@ const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     DAMAGE: { kind: 'damage', base: DAMAGE },
 };
 
-const SPIT_URLS = [1, 2, 3, 4].map(
-    (n) => new URL(`../../../assets/projectiles/slime_spit_f${n}.svg`, import.meta.url).href,
-);
-
 /** Sprite config shared by the cast bolt and Light Eater's ring bolts. */
-/** Slightly translucent spit orb with a lagging rear-edge circle that shows its heading. */
-export const DISPLACER_BOLT_SPRITE_CONFIG: SpriteProjectileConfig = {
-    sprite: { fps: 8, scale: PROJECTILE_SCALE, frameFiles: SPIT_URLS },
-    loop: true,
-    ...DIRECTIONAL_ORB_LOOK,
-};
+export const DISPLACER_BOLT_SPRITE_CONFIG: SpriteProjectileConfig = BASIC_PROJECTILE_SPRITE_CONFIG;
 
 /**
  * Spawn one Displacer Bolt projectile directly (no telegraph, no cast, no clone mirroring) heading
