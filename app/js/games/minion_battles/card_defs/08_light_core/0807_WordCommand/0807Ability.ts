@@ -1,10 +1,13 @@
 /**
- * Word: Command - the caster speaks a word of light at a Lanternite Nest, and three Lanternites answer. They
+ * Word: Command - the caster speaks a word of light at a Lanternite Nest, and three Lanternites answer, or at
+ * open ground, and one answers. They
  * trail behind the caster in an arc (pet def `lanternite`, `followFormation`), each firing Lanternite Strike once
  * each quarter round at enemies in reach, wrapped in a 20 health Shield of Light. The darkness can still hunt them down;
- * a recast at any nest only replaces the fallen, so the caster always walks with three.
+ * a recast at any nest only replaces the fallen, and a ground cast adds one, so the caster never walks with
+ * more than three.
  */
 
+import { unitOrOpenGroundValidator } from '../../../abilities/archetypes/deployablePlacement';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
@@ -31,6 +34,9 @@ import {
     WORD_COMMAND_COLOR,
     WORD_COMMAND_COLOR_CORE,
     WORD_COMMAND_COOLDOWN,
+    WORD_COMMAND_GROUND_MARKER_ALPHA,
+    WORD_COMMAND_GROUND_MARKER_RADIUS,
+    WORD_COMMAND_GROUND_PET_COUNT,
     WORD_COMMAND_LIGHT_COST,
     WORD_COMMAND_NEST_CHARACTER_ID,
     WORD_COMMAND_PET_COUNT,
@@ -47,7 +53,14 @@ import {
 const CARD_ID = WORD_COMMAND_ABILITY_ID;
 const ACTIVE_END = WORD_COMMAND_WINDUP + WORD_COMMAND_ACTIVE;
 const COOLDOWN_END = ACTIVE_END + WORD_COMMAND_COOLDOWN;
-const WORD_COMMAND_HITBOX = unitRangeHitbox(WORD_COMMAND_RANGE);
+const WORD_COMMAND_HITBOX = unitRangeHitbox(WORD_COMMAND_RANGE, 0, false, {
+    color: WORD_COMMAND_COLOR,
+    groundMarker: {
+        radius: WORD_COMMAND_GROUND_MARKER_RADIUS,
+        color: WORD_COMMAND_COLOR,
+        alpha: WORD_COMMAND_GROUND_MARKER_ALPHA,
+    },
+});
 
 /** A lantern on a dark gold field, three small lights trailing it. */
 const WORD_COMMAND_IMAGE = `<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
@@ -77,6 +90,11 @@ function targetNest(ctx: CastBehaviourTickContext): Unit | null {
     return nest?.isAlive() && nest.characterId === WORD_COMMAND_NEST_CHARACTER_ID ? nest : null;
 }
 
+/** The open-ground point the cast was aimed at, or null when it was aimed at a unit. */
+function targetGround(ctx: CastBehaviourTickContext): { x: number; y: number } | null {
+    return ctx.target?.type === 'pixel' ? ctx.target.position ?? null : null;
+}
+
 /** Bound Lanternite max health: its unit's base, raised by the owner's pet health bonus. */
 function boundLanterniteMaxHp(owner: Unit): number {
     const def = getPetDef(WORD_COMMAND_PET_DEF_ID);
@@ -84,14 +102,16 @@ function boundLanterniteMaxHp(owner: Unit): number {
     return applyPassiveBonusToBase(base, owner.passiveBonuses?.[PassiveStatKey.PetMaxHealth]);
 }
 
-/** Spawns only the Lanternites the caster is missing, round the nest, each in its own Shield of Light. */
+/** Spawns the Lanternites the caster is missing round the nest, or just one at a ground point, each in its own Shield of Light. */
 const bindLanternites = CastBehaviours.SpawnUnits({
     positions: (ctx) => {
-        const nest = targetNest(ctx);
-        if (!nest) return [];
         const eng = ctx.engine as EngineContext;
         const missing = WORD_COMMAND_PET_COUNT - countLivingPetsOfDef(ctx.caster, eng.units, WORD_COMMAND_PET_DEF_ID);
         if (missing <= 0) return [];
+        const ground = targetGround(ctx);
+        if (ground) return Array.from({ length: Math.min(missing, WORD_COMMAND_GROUND_PET_COUNT) }, () => ({ ...ground }));
+        const nest = targetNest(ctx);
+        if (!nest) return [];
         return pickCloneSpawnPositions(nest, {
             count: missing,
             minDistanceFromCenter: nest.radius + WORD_COMMAND_SPAWN_RING_INNER,
@@ -164,7 +184,9 @@ export const WordCommandAbility = defineAbility({
                 hitbox: WORD_COMMAND_HITBOX,
                 filter: 'any',
                 requireCharacterIds: [WORD_COMMAND_NEST_CHARACTER_ID],
-                allowMiss: false,
+                // No nest under the cursor: the pick is the ground there.
+                allowMiss: true,
+                validatePick: unitOrOpenGroundValidator,
             },
             behaviour: bindLanternites,
         },
@@ -196,7 +218,7 @@ export const WordCommandAbility = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Bind Lanternites from a nest, up to {${WORD_COMMAND_PET_COUNT}}`,
+            `Summon {${WORD_COMMAND_PET_COUNT}} leafy friends from a nest or one from the spores in the ground`,
             `They strike {${LANTERNITE_STRIKE_ATTACKS_PER_ROUND}} times a round`,
             `Each gains a {*${WORD_COMMAND_SHIELD_HP}} shield`,
         ];

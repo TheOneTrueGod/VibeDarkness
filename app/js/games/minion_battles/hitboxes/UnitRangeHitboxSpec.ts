@@ -15,7 +15,7 @@
 import type { Unit } from '../game/units/Unit';
 import type { IAbilityPreviewGraphics } from '../abilities/Ability';
 import type { HitboxEngineContext, HitboxPreviewCaster } from './Hitbox';
-import { HitboxSpec } from './HitboxSpec';
+import { HitboxSpec, type GroundPointMarker } from './HitboxSpec';
 import { drawCrosshair, drawRangeRings } from '../abilities/previewHelpers';
 
 /** Extra px beyond a unit's radius within which a cursor pick can snap to that unit. */
@@ -25,6 +25,11 @@ export const UNIT_RANGE_PICK_CURSOR_EXTRA = 50;
 export interface UnitRangePreviewStyle {
     /** Range ring and crosshair colour (e.g. the ability theme's `primaryNum`). */
     color?: number;
+    /**
+     * For a select that also takes the ground (`allowMiss: true`): drawn at the aim, pulled onto the range
+     * ring, while no unit is under the cursor.
+     */
+    groundMarker?: GroundPointMarker;
 }
 
 export class UnitRangeHitboxSpec extends HitboxSpec {
@@ -95,8 +100,25 @@ export class UnitRangeHitboxSpec extends HitboxSpec {
         if (primary) {
             if (color !== undefined) drawCrosshair(gr, primary.x, primary.y, 16, { color, width: 2, alpha: 0.95 });
             else drawCrosshair(gr, primary.x, primary.y);
+        } else {
+            this.drawGroundMarker(gr, caster, mouseWorld);
         }
         return candidates;
+    }
+
+    private drawGroundMarker(
+        gr: IAbilityPreviewGraphics,
+        caster: { x: number; y: number },
+        aim: { x: number; y: number },
+    ): void {
+        const marker = this.previewStyle.groundMarker;
+        if (!marker) return;
+        const dx = aim.x - caster.x;
+        const dy = aim.y - caster.y;
+        const dist = Math.hypot(dx, dy);
+        const scale = dist > this.maxRange ? this.maxRange / dist : 1;
+        gr.circle(caster.x + dx * scale, caster.y + dy * scale, marker.radius);
+        gr.fill({ color: marker.color, alpha: marker.alpha });
     }
 
     resolveTargets(

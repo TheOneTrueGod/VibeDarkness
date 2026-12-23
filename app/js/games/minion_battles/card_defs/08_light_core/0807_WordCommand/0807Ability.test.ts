@@ -1,11 +1,11 @@
 /**
- * Word: Command (0807): the cast's target must be a Lanternite Nest; the cast tops the caster up to three bound
- * Lanternites (pets of def `lanternite`), each in a 20 health Shield of Light, striking once each quarter round.
+ * Word: Command (0807): the cast takes a Lanternite Nest or open ground. At a nest it tops the caster up to three bound
+ * Lanternites, on the ground it adds one (pets of def `lanternite`), each in a 20 health Shield of Light, striking once each quarter round.
  */
 import { describe, expect, it } from 'vitest';
 import '../../../abilities/AbilityRegistry';
 import { getAbility } from '../../../abilities/AbilityRegistry';
-import { filterSelectTargetCandidates, getInteractiveTargetDefsFromTimings } from '../../../abilities/targeting';
+import { filterSelectTargetCandidates, getInteractiveTargetDefsFromTimings, resolveSelectPickForAim } from '../../../abilities/targeting';
 import { isSelectTargetDef, type SelectTargetDef } from '../../../abilities/timingTargetDef';
 import type { CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
 import type { AbilityTimingInterval } from '../../../abilities/abilityTimings';
@@ -13,14 +13,18 @@ import { SHIELD_BUFF_TYPE, type ShieldBuff } from '../../../buffs/ShieldBuff';
 import { createUnitFromSpawnConfig } from '../../../game/units/index';
 import { peekPetState } from '../../../game/units/components/petComponent';
 import { isPetRevivable } from '../../../game/units/petHelpers';
+import type { ResolvedTarget } from '../../../game/types';
 import type { Unit } from '../../../game/units/Unit';
 import { LANTERNITE_STRIKE_ID } from '../../0010_LanterniteStrike/0010Constants';
 import { buildTinyBattleEngine, spawnTinyPlayerUnit, TINY_BATTLE_PLAYER_ID } from '../../../testing/harness/buildTinyBattleEngine';
 import { createTargetDummyAtWorld } from '../../../testing/fixtures/targetDummies';
+import { TerrainType } from '../../../terrain/TerrainType';
+import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import type { GameEngine } from '../../../game/GameEngine';
 import { WordCommandAbility } from './0807Ability';
 import {
     WORD_COMMAND_ABILITY_ID,
+    WORD_COMMAND_GROUND_PET_COUNT,
     WORD_COMMAND_NEST_CHARACTER_ID,
     WORD_COMMAND_PET_COUNT,
     WORD_COMMAND_PET_DEF_ID,
@@ -59,8 +63,11 @@ function selectDef(): SelectTargetDef {
 
 /** Run the bind behaviour (the active window's instant) on `nest`. */
 function bind(engine: GameEngine, player: Unit, nest: Unit): void {
+    runBind(engine, player, { type: 'unit', unitId: nest.id });
+}
+
+function runBind(engine: GameEngine, player: Unit, target: ResolvedTarget): void {
     const active = WordCommandAbility.abilityTimings.find((t) => (t as AbilityTimingInterval).id === 'active') as AbilityTimingInterval;
-    const target = { type: 'unit' as const, unitId: nest.id };
     active.behaviour!.onTick?.({
         caster: player, abilityId: WORD_COMMAND_ABILITY_ID, target, allTargets: [target], castPayload: {},
         behaviourPayload: undefined, setBehaviourPayload: () => {}, engine,
@@ -76,15 +83,50 @@ function boundLanternites(engine: GameEngine, owner: Unit): Unit[] {
 }
 
 describe('Word: Command 0807', () => {
-    it('only a Lanternite Nest in reach can be the target', () => {
+    it('a Lanternite Nest in reach is the only unit it can target', () => {
         const { engine, player, nest } = setup();
         const dummy = createTargetDummyAtWorld(engine, 200, 200);
         engine.addUnit(dummy, 'initialGameSpawn');
         const def = selectDef();
         expect(def.requireCharacterIds).toEqual([WORD_COMMAND_NEST_CHARACTER_ID]);
         expect(filterSelectTargetCandidates(engine.units, player, def.filter, def.includeSelf, def).map((u) => u.id)).toEqual([nest.id]);
-        expect(def.allowMiss).toBe(false);
         expect(WordCommandAbility.getRange!(player)).toEqual({ minRange: 0, maxRange: WORD_COMMAND_RANGE });
+    });
+
+    it('picks the nest near the cursor, and otherwise the ground, pulled into range', () => {
+        const { engine, player } = setup();
+        player.x = 200;
+        const pickAt = (x: number, y: number) =>
+            resolveSelectPickForAim(WordCommandAbility, player, selectDef(), { x, y }, { x, y }, {}, engine)!.resolved;
+        expect(pickAt(300, 200)).toEqual({ type: 'unit', unitId: 'nest' });
+        expect(pickAt(100, 220)).toEqual({ type: 'pixel', position: { x: 100, y: 220 } });
+        const far = pickAt(200, 390).position!;
+        expect(Math.hypot(far.x - player.x, far.y - player.y)).toBeCloseTo(WORD_COMMAND_RANGE);
+    });
+
+    it('rejects ground that is a wall or has a unit on it', () => {
+        const { engine, player, nest } = setup();
+        const valid = (pick: ResolvedTarget) => selectDef().validatePick!({ caster: player, engine, pick, collectedTargets: {} });
+        const at = { x: 4.5 * CELL_SIZE, y: 2.5 * CELL_SIZE };
+        expect(valid({ type: 'unit', unitId: nest.id })).toBe(true);
+        expect(valid({ type: 'pixel', position: at })).toBe(true);
+        expect(valid({ type: 'pixel', position: { x: player.x, y: player.y } })).toBe(false);
+        engine.terrainManager!.grid.set(4, 2, TerrainType.Rock);
+        expect(valid({ type: 'pixel', position: at })).toBe(false);
+    });
+
+    it('a ground cast summons one shielded Lanternite there, never past the cap', () => {
+        const { engine, player } = setup();
+        const position = { x: 180, y: 120 };
+        for (let cast = 1; cast <= WORD_COMMAND_PET_COUNT + 1; cast++) {
+            runBind(engine, player, { type: 'pixel', position });
+            const pets = boundLanternites(engine, player);
+            expect(pets).toHaveLength(Math.min(cast * WORD_COMMAND_GROUND_PET_COUNT, WORD_COMMAND_PET_COUNT));
+            if (cast === 1) {
+                expect({ x: pets[0]!.x, y: pets[0]!.y }).toEqual(position);
+                expect(pets[0]!.buffs.some((b) => b._type === SHIELD_BUFF_TYPE)).toBe(true);
+            }
+        }
     });
 
     it('binds three shielded Lanternites, and a recast only replaces the fallen', () => {

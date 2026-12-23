@@ -369,7 +369,7 @@ export const lightTree: ResearchTreeDef = {
             id: LIGHT_NODE_WORD_COMMAND,
             title: 'Word: Command',
             description:
-                `Speak to a Lanternite Nest to bind {${WORD_COMMAND_PET_COUNT}} Lanternites that follow you and fight, each in a {${WORD_COMMAND_SHIELD_HP}} health Shield of Light. {Lanternite Affinity}`,
+                `Summon {${WORD_COMMAND_PET_COUNT}} leafy friends from a nest or one from the spores in the ground, each with a {${WORD_COMMAND_SHIELD_HP}} health shield. {Lanternite Affinity}`,
             flavorText: 'Light has a voice. The small lights listen.',
             order: 18,
             tier: LIGHT_WORD_COMMAND_TIER,
