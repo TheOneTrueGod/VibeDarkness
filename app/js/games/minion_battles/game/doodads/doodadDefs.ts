@@ -8,11 +8,46 @@
  * brick under a kennel cage is broken). See `DoodadManager`.
  */
 
+import {
+    ALCHEMY_TABLE_SVG,
+    AMBER_VAT_SVG,
+    BOTTLE_SHELF_SVG,
+    BROKEN_GLASS_SVG,
+    COPPER_PIPE_SVG,
+    CRUCIBLE_RIM_SVG,
+    DISTILLING_BENCH_SVG,
+    FURNACE_SVG,
+    GREEN_VAT_SVG,
+    SCORCH_MARK_SVG,
+} from './alchemyFurnishingsSvg';
 import { ALTAR_SVG, CANDLE_STAND_SVG, CHAPEL_EMBLEM_SVG, PEW_END_NORTH_SVG, PEW_END_SOUTH_SVG, PEW_SVG } from './chapelFurnishingsSvg';
 import { CHESS_SQUARE_DARK_SVG, CHESS_SQUARE_LIGHT_SVG } from './chessSquareSvg';
 import { FEAST_TABLE_SVG, HALL_RUNNER_SVG, HIGH_TABLE_SVG, WALL_BANNER_SVG } from './hallFurnishingsSvg';
 import { IRON_BARS_SVG } from './ironBarsSvg';
 import { KENNEL_CAGE_SVG } from './kennelCageSvg';
+import {
+    BINDING_CIRCLE_SVG,
+    BINDING_POST_SVG,
+    CANDLE_CLUSTER_SVG,
+    CHALK_CIRCLE_SVG,
+    CLAW_MARKS_SVG,
+    GREAT_CIRCLE_SVG,
+    OFFERING_SLAB_SVG,
+    ORRERY_INLAY_SVG,
+    SCRYING_RIM_SVG,
+    WALL_SHACKLES_SVG,
+} from './ritualFurnishingsSvg';
+import {
+    ARCANE_BANNER_SVG,
+    ARCANE_RUG_SVG,
+    BOOKSHELF_SVGS,
+    CURIO_SHELF_SVG,
+    FALLEN_BOOKS_SVG,
+    LOOSE_PAGES_SVG,
+    READING_TABLE_SVG,
+    SCRIBE_DESK_SVG,
+    WIZARD_DESK_SVG,
+} from './studyFurnishingsSvg';
 
 export interface DoodadDef {
     id: string;
@@ -27,6 +62,16 @@ export interface DoodadDef {
 
 function svgDataUrl(svg: string): string {
     return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
+}
+
+/** A piece that goes with the ground it stands on (its brick bench breaks, its floor changes). */
+function furnishing(id: string, svg: string, cols: number, rows: number): DoodadDef {
+    return { id, image: svgDataUrl(svg), cols, rows, tiedToTerrain: true };
+}
+
+/** A large marking that stays when single cells under it change. */
+function inlay(id: string, svg: string, cols: number, rows: number): DoodadDef {
+    return { id, image: svgDataUrl(svg), cols, rows, tiedToTerrain: false };
 }
 
 export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
@@ -58,7 +103,52 @@ export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
     ChapelEmblem: { id: 'ChapelEmblem', image: svgDataUrl(CHAPEL_EMBLEM_SVG), cols: 2, rows: 2, tiedToTerrain: true },
     /** A standing candelabrum, for either side of the cross centre or the dais. */
     CandleStand: { id: 'CandleStand', image: svgDataUrl(CANDLE_STAND_SVG), cols: 1, rows: 1, tiedToTerrain: true },
+
+    // Library and study (`studyFurnishingsSvg.ts`). Shelves, desks and tables go on Brick cells.
+    /** Slices of a double-sided library stack; lay a run with `doodadLine(BOOKSHELF_DOODAD_IDS, ...)`. */
+    BookshelfA: furnishing('BookshelfA', BOOKSHELF_SVGS[0]!, 1, 1),
+    BookshelfB: furnishing('BookshelfB', BOOKSHELF_SVGS[1]!, 1, 1),
+    BookshelfC: furnishing('BookshelfC', BOOKSHELF_SVGS[2]!, 1, 1),
+    ScribeDesk: furnishing('ScribeDesk', SCRIBE_DESK_SVG, 1, 1),
+    ReadingTable: furnishing('ReadingTable', READING_TABLE_SVG, 2, 2),
+    WizardDesk: furnishing('WizardDesk', WIZARD_DESK_SVG, 3, 2),
+    CurioShelf: furnishing('CurioShelf', CURIO_SHELF_SVG, 1, 1),
+    /** Place it before the desk that stands on it (doodads draw in placement order). */
+    ArcaneRug: inlay('ArcaneRug', ARCANE_RUG_SVG, 5, 4),
+    FallenBooks: furnishing('FallenBooks', FALLEN_BOOKS_SVG, 1, 1),
+    LoosePages: furnishing('LoosePages', LOOSE_PAGES_SVG, 1, 1),
+    /** A violet moon banner, on a wall cell. */
+    ArcaneBanner: furnishing('ArcaneBanner', ARCANE_BANNER_SVG, 1, 1),
+
+    // Alchemy lab (`alchemyFurnishingsSvg.ts`). Benches, the furnace and bottle shelves go on Brick cells.
+    DistillingBench: furnishing('DistillingBench', DISTILLING_BENCH_SVG, 2, 3),
+    AlchemyTable: furnishing('AlchemyTable', ALCHEMY_TABLE_SVG, 2, 1),
+    Furnace: furnishing('Furnace', FURNACE_SVG, 1, 1),
+    BottleShelf: furnishing('BottleShelf', BOTTLE_SHELF_SVG, 1, 1),
+    CopperPipe: furnishing('CopperPipe', COPPER_PIPE_SVG, 1, 1),
+    /** Vats sit over a 3x3 pool whose middle cell is deep. */
+    GreenVat: inlay('GreenVat', GREEN_VAT_SVG, 3, 3),
+    AmberVat: inlay('AmberVat', AMBER_VAT_SVG, 3, 3),
+    CrucibleRim: inlay('CrucibleRim', CRUCIBLE_RIM_SVG, 5, 5),
+    ScorchMark: inlay('ScorchMark', SCORCH_MARK_SVG, 2, 2),
+    BrokenGlass: furnishing('BrokenGlass', BROKEN_GLASS_SVG, 1, 1),
+
+    // Ritual rooms (`ritualFurnishingsSvg.ts`). Posts and slabs go on Brick cells, shackles on a wall.
+    GreatCircle: inlay('GreatCircle', GREAT_CIRCLE_SVG, 14, 14),
+    /** Its chains start at the middle cell of each side: put a `BindingPost` on each. */
+    BindingCircle: inlay('BindingCircle', BINDING_CIRCLE_SVG, 7, 7),
+    ChalkCircle: inlay('ChalkCircle', CHALK_CIRCLE_SVG, 4, 4),
+    BindingPost: furnishing('BindingPost', BINDING_POST_SVG, 1, 1),
+    OfferingSlab: furnishing('OfferingSlab', OFFERING_SLAB_SVG, 1, 1),
+    CandleCluster: furnishing('CandleCluster', CANDLE_CLUSTER_SVG, 1, 1),
+    WallShackles: furnishing('WallShackles', WALL_SHACKLES_SVG, 1, 1),
+    ClawMarks: inlay('ClawMarks', CLAW_MARKS_SVG, 2, 1),
+    ScryingRim: inlay('ScryingRim', SCRYING_RIM_SVG, 5, 5),
+    OrreryInlay: inlay('OrreryInlay', ORRERY_INLAY_SVG, 4, 4),
 };
+
+/** Bookshelf slices to cycle through along a run. */
+export const BOOKSHELF_DOODAD_IDS: readonly string[] = ['BookshelfA', 'BookshelfB', 'BookshelfC'];
 
 export const PEW_DOODAD_ID = 'Pew';
 export const PEW_END_NORTH_DOODAD_ID = 'PewEndNorth';

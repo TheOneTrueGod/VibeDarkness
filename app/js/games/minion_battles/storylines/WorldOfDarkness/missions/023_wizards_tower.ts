@@ -37,6 +37,7 @@ import {
     sealedWizard,
     sealObjective,
 } from './castle/wizardsTowerCast';
+import { wizardsTowerDoodads } from './castle/wizardsTowerDoodads';
 import {
     WIZARDS_TOWER_CENTRE_PX,
     WIZARDS_TOWER_ROOMS,
@@ -174,6 +175,7 @@ export const WIZARDS_TOWER = defineCastleMission({
     preMissionStory: SCRIPT.preMissionStory,
     rooms: WIZARDS_TOWER_ROOMS,
     terrainOverrides: wizardsTowerTerrain('east'),
+    doodads: wizardsTowerDoodads('east'),
     entry: castlePoi(SEGMENT_63_44_ALCHEMY_LAB, '63_44_entry_east'),
     litWallCrystalsNearEntryTiles: 4,
     placedEnemies: [sealedWizard()],

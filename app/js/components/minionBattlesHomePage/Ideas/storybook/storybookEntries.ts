@@ -29,6 +29,7 @@ import { PLAN_DIAGRAMS_STORY } from './entries/planDiagramsStory';
 import { CORPSES_STORY } from './entries/corpsesStory';
 import { ACTIVE_FRAME_LOCK_AUDIT_STORY } from './entries/activeFrameLockAuditStory';
 import { WIZARDS_TOWER_STORY } from './entries/wizardsTowerStory';
+import { MISSION_FURNISHINGS_STORY } from './entries/missionFurnishingsStory';
 
 /** A section's entries sorted by name, as the left list shows them. */
 function byName(entries: readonly StorybookEntry[]): readonly StorybookEntry[] {
@@ -59,7 +60,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'other',
         label: 'Other',
-        entries: [TERRAIN_STORY, GARDEN_HEART_STORY, PLAN_DIAGRAMS_STORY],
+        entries: [TERRAIN_STORY, MISSION_FURNISHINGS_STORY, GARDEN_HEART_STORY, PLAN_DIAGRAMS_STORY],
     },
 ] satisfies StorybookSection[]).map((section) => ({ ...section, entries: byName(section.entries) }));
 

@@ -39,6 +39,7 @@ import {
     sealedWizard,
     sealObjective,
 } from './castle/wizardsTowerCast';
+import { wizardsTowerDoodads } from './castle/wizardsTowerDoodads';
 import {
     sealedHeartCells,
     WIZARDS_TOWER_CENTRE_PX,
@@ -256,6 +257,7 @@ export const WIZARDS_TOWER_WEST = defineCastleMission({
     preMissionStory: SCRIPT.preMissionStory,
     rooms: WIZARDS_TOWER_ROOMS,
     terrainOverrides: wizardsTowerTerrain('west'),
+    doodads: wizardsTowerDoodads('west'),
     entry: castlePoi(SEGMENT_62_45_WIZARDS_STUDY, '62_45_entry_circle'),
     // Part 1 broke two seals and gave him these two attacks.
     initialBattleVariables: { [WT_SEALS_BROKEN]: 2, [WT_UNLOCK_RAM]: 1, [WT_UNLOCK_NOVA]: 1 },
