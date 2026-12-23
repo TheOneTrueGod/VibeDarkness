@@ -54,7 +54,6 @@ export const EaseBurdensAbility = defineAbility({
     resourceCost: { resourceId: 'gravity', amount: EASE_BURDENS_GRAVITY_COST },
     rechargeTurns: 1,
     maxUses: EASE_BURDENS_MAX_USES,
-    recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 }],
     prefireTime: EASE_BURDENS_PREFIRE_TIME,
     windupMovement: 'heavy',
     aiSettings: { minRange: 0, maxRange: EASE_BURDENS_MAX_RANGE },

@@ -32,9 +32,16 @@ Drawing happens at the **end of each round** inside `handleRoundEnd`. The engine
 
 ### 4. Ability uses and recharge
 
-**Uses are tracked separately from cards**, in `ABILITY_USE_CONFIGS` in `abilities/abilityUses.ts`. Each entry maps an ability ID to `{ maxUses, recoveries }`. When a unit uses an ability, `consumeAbilityUse` decrements `currentUses`. When `currentUses` reaches zero, `canUseAbilityNow` returns false and the ability is unavailable. Uses recover via `addRecoveryChargeToUnitAbilities` when the matching `chargeType` is granted (typically stamina at round end).
+**Uses are tracked separately from cards.** They are declared on the ability itself (`maxUses`, `startingUses`, `recoverySeconds`, `recoveries` on `AbilityStatic`) and read through `abilities/abilityUses.ts`. When a unit uses an ability, `consumeAbilityUse` decrements `currentUses`; at zero, `canUseAbilityNow` returns false.
 
-**To change how many times an ability can be used**, edit the `maxUses` value in `ABILITY_USE_CONFIGS` for that ability ID. If the ability has no entry yet, add one — it falls back to `DEFAULT_USE_CONFIG` (`maxUses: 1`, stamina recovery) otherwise.
+**Uses recover steadily, one at a time, on the world clock** (`tickAbilityRecovery`, once per tick). Haste, slow and freezes on the unit never change it.
+
+- `recoverySeconds` omitted: a full set of uses takes one round, so one use takes `ROUND_DURATION / maxUses` (4 uses in a 10s round = 2.5s each). Research that adds max uses shortens it. This is right for most abilities.
+- `recoverySeconds: <n>`: one use every n world seconds, whatever the max uses. Write it as a share of `ROUND_DURATION`.
+- `recoverySeconds: null`: never (a conjured weapon that breaks when spent).
+- `recoveries: [{ chargeType, chargesPerRecovery, usesRecovered }]`: uses come back from charges (energy, light, command) instead of time. Set `recoverySeconds` too to have both.
+
+The card shows the countdown on its next empty pip, and the tooltip's reach row shows the time per use.
 
 When an ability's `currentUses` hits zero, the engine calls `onCardUsed` which moves the card to discard via `moveToDiscard`, resolving `discardDuration` from the `CardDef`.
 
@@ -58,7 +65,7 @@ Abilities should read like a **list of behaviours**. Prefer utility functions in
 
 When **editing card behaviour**, follow this checklist:
 
-1. **Changing uses**: Edit `maxUses` in `ABILITY_USE_CONFIGS` (`abilities/abilityUses.ts`) for the ability ID. Add an entry if one doesn't exist — missing entries fall back to `maxUses: 1`. Also set `recoveries` to define how uses are restored (typically `staminaCharge`).
+1. **Changing uses**: Edit `maxUses` on the ability def (default 1). Leave `recoverySeconds` out to get a full set back over a round; set it only when the ability should recover faster or slower than that (see section 4).
 2. **Changing discard timing**: Use `unit: 'rounds'` for round-tied pacing, `unit: 'seconds'` for real-time cooldown-like behaviour. Ensure the card can still be meaningfully drawn given hand size and draw rate.
 3. **Changing cast timing or prefire**: Distinguish **card cycle** (`discardDuration`) from **cast timeline** (`abilityTimings` + `prefireTime` used in behaviour / default movement lock). Keep `abilityTimings` consistent with what the `castBehaviours` do so the unit is not stuck “casting” longer or shorter than the real effects. Avoid stacking very long discard timers with very long casts so the card still shows up in play.
 4. **Changing resource cost**: Make sure the owning unit actually has the required resource.

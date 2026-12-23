@@ -1,11 +1,11 @@
 /**
- * The reach row under an ability tooltip's timeline: max range (left), area of effect (centre) and targets
- * (right), each "<icon> <number>" with a hover explanation. Given a `previous` reach (a research upgrade), a
+ * The reach row under an ability tooltip's timeline: max range (left), area of effect, targets, and the time to
+ * recover one use (right), each "<icon> <number>" with a hover explanation. Given a `previous` reach (a research upgrade), a
  * changed value reads old in red, a white arrow, then new in green.
  */
 
 import React from 'react';
-import { Move, Target, Users } from 'lucide-react';
+import { Clock, Move, Target, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
     abilityReachIsEmpty,
@@ -13,10 +13,11 @@ import {
     formatReachTargets,
     type AbilityReach,
 } from '../../abilities/abilityReach';
+import { formatRecoverySeconds } from '../recoveryTime';
 import { DiffArrow } from './InlineDiffText';
 
 interface ReachCell {
-    id: 'range' | 'area' | 'targets';
+    id: 'range' | 'area' | 'targets' | 'recovery';
     Icon: LucideIcon;
     align: string;
     value: (reach: AbilityReach) => string | undefined;
@@ -42,10 +43,17 @@ const CELLS: readonly ReachCell[] = [
     {
         id: 'targets',
         Icon: Users,
-        align: 'justify-self-end',
-        // Everything in the area ('all') draws nothing: the empty slot keeps the area centred.
+        align: 'justify-self-center',
+        // Everything in the area ('all') draws nothing: the empty slot keeps the others in place.
         value: (r) => (r.targets === undefined || r.targets === 'all' ? undefined : formatReachTargets(r.targets)),
         explain: (v) => `Targets ${v}: the most units it affects.`,
+    },
+    {
+        id: 'recovery',
+        Icon: Clock,
+        align: 'justify-self-end',
+        value: (r) => (r.recoverySeconds === undefined ? undefined : formatRecoverySeconds(r.recoverySeconds)),
+        explain: (v) => `Recovery ${v}: the time for one use to come back.`,
     },
 ];
 
@@ -76,11 +84,11 @@ export default function AbilityReachRow({
 }) {
     if (abilityReachIsEmpty(reach) && (!previous || abilityReachIsEmpty(previous))) return null;
     return (
-        <div data-classname="AbilityReachRow" className={`grid grid-cols-3 items-center text-[11px] tabular-nums ${className}`}>
+        <div data-classname="AbilityReachRow" className={`grid grid-cols-4 items-center text-[11px] tabular-nums ${className}`}>
             {CELLS.map(({ id, Icon, align, value, explain }) => {
                 const now = value(reach);
                 const before = previous ? value(previous) : undefined;
-                // An empty cell still takes its third of the row, so the others stay left / centre / right.
+                // An empty cell still takes its quarter of the row, so the others stay in place.
                 if (now === undefined && before === undefined) return <span key={id} />;
                 return (
                     <span key={id} className={`inline-flex items-center gap-1 ${align}`} title={explain(now ?? before!)}>

@@ -28,7 +28,7 @@ export interface AbilityTooltipParts {
     keywordCards: boolean;
     /** The windup / active / cooldown bar. */
     timeline: boolean;
-    /** The range / area / targets row (`AbilityReachRow`). */
+    /** The range / area / targets / recovery row (`AbilityReachRow`). */
     reach: boolean;
     /** Card text says a word for damage and other strengths (`tooltipMagnitude.ts`). Other numbers stay. */
     verbalNumbers: boolean;

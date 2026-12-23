@@ -8,7 +8,7 @@ Storm is the **skirmisher** core. Its resource trickles in on its own; the burst
 
 ## Ability spine
 
-Every Storm card refills all its uses at round start (no `recoveries`, the engine default).
+Every Storm card recovers a full set of uses over a round, one at a time (the engine default).
 
 | Card | Ability | Research | Cost | Uses | Role |
 |------|---------|----------|------|------|------|

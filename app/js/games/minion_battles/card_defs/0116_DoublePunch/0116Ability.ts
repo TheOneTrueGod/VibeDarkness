@@ -9,7 +9,6 @@
  * boilerplate.
  */
 
-import type { AbilityRecoveryRule } from '../../abilities/Ability';
 import { defineAbility } from '../../abilities/defineAbility';
 import { AbilityPhase, type AbilityTimingInterval } from '../../abilities/abilityTimings';
 import { CastBehaviours } from '../../abilities/CastBehaviours';
@@ -23,9 +22,6 @@ import { meleeLineHitbox } from '../../hitboxes';
 
 export const CARD_ID = `${formatGroupId(AbilityGroupId.Warrior)}16`;
 const MAX_USES = 2;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 const MAX_RANGE = 30; // px
 const LINE_THICKNESS = 20; // px
 export const PUNCH_DAMAGE = 8;
@@ -98,7 +94,6 @@ export const DoublePunchAbility = defineAbility({
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: 0.15,
     targets: [],
     abilityTimings: ABILITY_TIMINGS,

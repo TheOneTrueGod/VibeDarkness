@@ -32,6 +32,7 @@ export abstract class AbilityBase<TNote = never> implements AbilityStatic {
     readonly rechargeTurns: number = 0;
     readonly maxUses: number = 1;
     readonly startingUses?: number;
+    readonly recoverySeconds?: number | null;
     readonly recoveries?: readonly AbilityRecoveryRule[];
     readonly aiSettings?: AbilityAISettings;
     abstract readonly abilityTimings: AbilityTimingEntry[];

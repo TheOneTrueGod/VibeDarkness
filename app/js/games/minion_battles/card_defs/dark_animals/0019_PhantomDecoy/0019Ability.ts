@@ -6,7 +6,7 @@
  * phase). Used in the second half of every third round (rounds 0, 3, 6, ...), i.e. at 0.5, 3.5, 6.5 rounds.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic } from '../../../abilities/Ability';
+import type { AbilityStatic } from '../../../abilities/Ability';
 import { AbilityPhase, withJuggernautBeforeCooldown } from '../../../abilities/abilityTimings';
 import { defineAbility } from '../../../abilities/defineAbility';
 import type { TargetDef } from '../../../abilities/targeting';
@@ -44,10 +44,6 @@ const COOLDOWN_END = PHANTOM_DECOY_WINDUP + 0.1 + 1.0;
 export const PHANTOM_DECOY_AI_RANGE = Number.POSITIVE_INFINITY;
 
 const SPIRIT_BLUE = 0x3366cc;
-
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 
 const PHANTOM_DECOY_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <circle cx="22" cy="34" r="14" fill="#3366cc" opacity="0.45"/>
@@ -134,7 +130,6 @@ export const PhantomDecoyAbility: AbilityStatic = defineAbility({
     resourceCost: { resourceId: 'super', amount: PHANTOM_DECOY_SUPER_COST },
     rechargeTurns: 1,
     maxUses: 1,
-    recoveries: RECOVERIES,
     prefireTime: PHANTOM_DECOY_WINDUP,
     windupMovement: 'swift',
     abilityTimings: withJuggernautBeforeCooldown([

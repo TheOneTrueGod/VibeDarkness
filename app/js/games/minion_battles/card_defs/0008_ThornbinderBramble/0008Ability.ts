@@ -8,7 +8,7 @@
  * get thorns. Light Hate weakens damage and slow, not the footprint, so the preview stays exact.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, AbilityStateEntry, AttackBlockedInfo, IAbilityPreviewGraphics } from '../../abilities/Ability';
+import type { AbilityStatic, AbilityStateEntry, AttackBlockedInfo, IAbilityPreviewGraphics } from '../../abilities/Ability';
 import type { ActiveAbility } from '../../game/types';
 import { Projectile } from '../../game/projectiles/Projectile';
 import { Effect } from '../../game/effects/Effect';
@@ -39,9 +39,6 @@ export const THORNBINDER_ABILITY_ID = `${formatGroupId(AbilityGroupId.Enemy)}08`
 
 // Once per round: the AI falls back to Slime Shot (0001) the rest of the time.
 const MAX_USES = 1;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 /** Base windup before the +50% reactability stretch. */
 const THORNBINDER_BASE_WINDUP = 1.3;
 /** Windup ends / projectile launches at this elapsed time (seconds). */
@@ -119,7 +116,6 @@ export const ThornbinderBrambleAbility: AbilityStatic = {
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     durationJitterInSeconds: DURATION_JITTER_IN_SECONDS,
     prefireTime: STRIKE_TIME,
     windupMovement: 'swift',

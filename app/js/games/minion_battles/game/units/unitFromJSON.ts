@@ -258,6 +258,7 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
                 currentUses: runtime.currentUses,
                 maxUses: runtime.maxUses,
                 recoveryChargesByType: { ...(runtime.recoveryChargesByType ?? {}) },
+                ...(runtime.recoveryElapsed ? { recoveryElapsed: runtime.recoveryElapsed } : {}),
                 active: (runtime as any).active ?? true,          // default true for old snapshots
                 replacedAbilityId: (runtime as any).replacedAbilityId ?? null,
                 ...(typeof runtime.passiveFires === 'number'

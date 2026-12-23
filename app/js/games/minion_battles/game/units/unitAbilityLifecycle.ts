@@ -27,7 +27,6 @@ import {
     canUseAbilityNow,
     consumeAbilityUse,
     ensureAbilityRuntimeState,
-    refillUsesAtRoundStart,
     syncNestedCardAbilityState,
 } from '../../abilities/abilityUses';
 import { initTelegraphCastPayload } from '../../abilities/telegraphTracking';
@@ -400,8 +399,6 @@ export function executeUnitAbility(
 
 export function unitRoundStart(unit: Unit, engine: EngineContext): void {
     if (!unit.isAlive()) return;
-    refillUsesAtRoundStart(unit);
-    unit.grantRoundCharges();
     const movement = unit.getResource('movement_points');
     if (movement) {
         const recovery = Math.max(0, unit.getMovementRecoveryPerRound() - unit.getMovementSlowStacks(engine));

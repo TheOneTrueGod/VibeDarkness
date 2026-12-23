@@ -11,7 +11,7 @@ import { resolveAbilitySourceUnits, playCommandCues } from '../../../abilities/p
 import { asCastPriorityEngine } from '../../../abilities/abilitySourceUnits';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
-import type { AbilityRecoveryRule, PetAbilitySource } from '../../../abilities/Ability';
+import type { PetAbilitySource } from '../../../abilities/Ability';
 import { drawNoPetSourceFizzle, drawRangeRings } from '../../../abilities/previewHelpers';
 import { createGuardShield } from '../../../buffs/guardShield';
 import type { EngineContext } from '../../../game/EngineContext';
@@ -35,9 +35,6 @@ export { GUARD_ABILITY_ID, GUARD_RANGE, GUARD_SECONDS, GUARD_SHIELD_FLOOR, GUARD
 export const GUARD_TARGET_LABEL = 'Guard target';
 
 const MAX_USES = 1;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 const CAST_DURATION = 0.1;
 const COOLDOWN_DURATION = 0.4;
 /** Command Core lime, for the range ring. */
@@ -130,7 +127,6 @@ export const GuardAbility = defineAbility({
     resourceCost: null,
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: 0,
     targets: [],
     abilityTimings: ABILITY_TIMINGS,

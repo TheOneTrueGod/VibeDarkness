@@ -5,7 +5,7 @@
  * casts it, up to three of its clones echo the shot a beat apart; clones' own casts never echo.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, AimLinesTelegraph, AttackBlockedInfo } from '../../../abilities/Ability';
+import type { AbilityStatic, AimLinesTelegraph, AttackBlockedInfo } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import type { TargetDef } from '../../../abilities/targeting';
 import type { Unit } from '../../../game/units/Unit';
@@ -44,9 +44,6 @@ const COOLDOWN_SEC = DISPLACER_BOLT_COOLDOWN_SEC;
 export const DISPLACER_BOLT_DAMAGE = 4;
 const DAMAGE = DISPLACER_BOLT_DAMAGE;
 const MAX_USES = DISPLACER_BOLT_USES_PER_ROUND;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: MAX_USES },
-];
 export const DISPLACER_BOLT_PROJECTILE_RADIUS = BASIC_PROJECTILE_RADIUS;
 const PROJECTILE_RADIUS = DISPLACER_BOLT_PROJECTILE_RADIUS;
 
@@ -131,7 +128,6 @@ const _base: AbilityStatic = defineAbility({
     resourceCost: null,
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: PREFIRE_TIME,
     windupMovement: 'medium',
     telegraph: DISPLACER_BOLT_TELEGRAPH,

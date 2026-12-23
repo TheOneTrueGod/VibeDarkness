@@ -84,7 +84,7 @@ export function defineDashStrikeAttack(config: DashStrikeAttackConfig): AbilityS
         image: config.image,
         resourceCost: null,
         rechargeTurns: 0,
-        recoveries: [],
+        recoverySeconds: null,
         tags: config.tags,
         prefireTime: windupEnd,
         targets: [{ type: 'unit', label: 'Target' }] as TargetDef[],

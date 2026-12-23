@@ -47,7 +47,7 @@ const snapBite = new ChargeAttack({
     stopOnFirstHit: true,
     latchSeconds: SNAP_BITE_LATCH_SEC,
     reelToLeashSeconds: SNAP_BITE_REEL_SEC,
-    // A bite cycle is about 4.8 s and a round is 10 s: two uses (refilled each round) keep it biting all round.
+    // A bite cycle is about 4.8 s and a round is 10 s: two uses (one back every 5 s) keep it biting all round.
     maxUses: 2,
     preview: { color: 0xdc2626, width: 0 },
     effectType: 'bite',

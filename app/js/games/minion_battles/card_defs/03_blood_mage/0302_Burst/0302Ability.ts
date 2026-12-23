@@ -14,7 +14,7 @@
  * over time instead of resolved instantly.
  */
 
-import type { AbilityRecoveryRule, IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import type { IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { payHpCost } from '../../../abilities/hpCost';
@@ -72,10 +72,6 @@ const PREVIEW_FILL_COLOR = 0x8b1220;
 const PREVIEW_STROKE_COLOR = 0x1a0508;
 
 export const BURST_MAX_USES = 2;
-// Refills fully every round (like Blood Shard), not from stamina charges.
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: BURST_MAX_USES },
-];
 
 class BurstHitboxSpec extends HitboxSpec {
     get maxRange(): number { return RANGE; }
@@ -175,7 +171,6 @@ export const BurstAbility_0302 = defineAbility({
     // No hpCostGate override — default 'requireSurplus' (must have hp > HP_COST to cast).
     rechargeTurns: 1,
     maxUses: BURST_MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: WINDUP_DURATION,
     windupMovement: 'swift',
     aiSettings: { minRange: 0, maxRange: RANGE },

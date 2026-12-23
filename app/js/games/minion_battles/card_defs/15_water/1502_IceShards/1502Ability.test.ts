@@ -186,7 +186,7 @@ describe('IceShardsAbility_1502', () => {
         expect(modes.fallbackMode).toBe('blood');
         expect(modes.ownedCardModes).toEqual(['blood']);
         expect(IceShardsAbility_1502.maxUses).toBe(3);
-        expect(IceShardsAbility_1502.recoveries).toEqual(BloodShardAbility_0304.recoveries);
+        expect(IceShardsAbility_1502.recoverySeconds).toBe(BloodShardAbility_0304.recoverySeconds);
         expect(IceShardsAbility_1502.hpCost ?? 0).toBe(0);
         expect(ICE_SHARDS_DAMAGE).toBeGreaterThan(BLOOD_SHARD_DAMAGE);
     });

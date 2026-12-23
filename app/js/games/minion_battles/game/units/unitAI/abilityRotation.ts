@@ -117,7 +117,7 @@ export function tryQueueRotationAbility(
     const next = queue[0];
     if (next === undefined) return false;
     // Not on 0 uses: an order for an exhausted ability is dropped when applied, and the step would be lost
-    // (e.g. the tick before round-start refills). Retry next tick instead.
+    // (e.g. the tick before a use recovers). Retry next tick instead.
     const ability = getAbility(next);
     if (!ability || !canUseAbilityNow(unit, ability)) return false;
     if (!tryQueueAbilityOrder(unit, context, enemies, undefined, { only: [next] })) return false;

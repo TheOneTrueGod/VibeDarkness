@@ -14,7 +14,7 @@ import type { ResolvedTarget } from '../../../game/types';
 import { type CardDef } from '../../types';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
-import type { AbilityRecoveryRule, IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import type { IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { resolveCasterPetAnchor } from '../../../abilities/targeting';
 import { nullHitbox } from '../../../hitboxes';
 import { getCasterAbilityModifier, getRepeatCount } from '../../../abilities/abilityModifierScales';
@@ -33,9 +33,6 @@ export const FLING_THORN_COMMAND_ID = `${formatGroupId(AbilityGroupId.Command)}1
 export const FLING_THORN_AIM_LABEL = 'Thorn aim';
 
 const MAX_USES = 2;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 const CAST_DURATION = 0.1;
 /** Recovery on the owner, so the spirit's windup and thorns play out during the command. */
 const COOLDOWN_DURATION = 0.6;
@@ -94,7 +91,6 @@ export const FlingThornCommandAbility_0714 = defineAbility({
     resourceCost: kinshipCost(FLING_THORNS_KINSHIP_COST),
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: 0,
     targets: [],
     abilityTimings: ABILITY_TIMINGS,

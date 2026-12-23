@@ -9,6 +9,7 @@
  * a small knockback wave around the landing unit (see LiftedBuff).
  */
 
+import { ROUND_DURATION } from '../../../game/gameConstants';
 import { AbilityEventType } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { defineAbility } from '../../../abilities/defineAbility';
@@ -227,7 +228,8 @@ export const GravityInversionAbility = defineAbility({
     resourceCost: { resourceId: 'gravity', amount: GRAVITY_INVERSION_GRAVITY_COST },
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 }],
+    // Holds two casts but recovers one a round.
+    recoverySeconds: ROUND_DURATION,
     prefireTime: GRAVITY_INVERSION_PREFIRE_TIME,
     abilityTimings: [
         {

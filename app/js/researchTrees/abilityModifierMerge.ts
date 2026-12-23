@@ -9,9 +9,6 @@ import type { AbilityModifier } from './types';
 export function mergeAbilityModifierInto(entry: AbilityModifier, modifier: AbilityModifier): void {
     if (modifier.damageFlat !== undefined) entry.damageFlat = (entry.damageFlat ?? 0) + modifier.damageFlat;
     if (modifier.maxUsesFlat !== undefined) entry.maxUsesFlat = (entry.maxUsesFlat ?? 0) + modifier.maxUsesFlat;
-    if (modifier.roundRecoveryFlat !== undefined) {
-        entry.roundRecoveryFlat = (entry.roundRecoveryFlat ?? 0) + modifier.roundRecoveryFlat;
-    }
     if (modifier.explosionDamageFlat !== undefined) entry.explosionDamageFlat = (entry.explosionDamageFlat ?? 0) + modifier.explosionDamageFlat;
     if (modifier.durationMult !== undefined) entry.durationMult = (entry.durationMult ?? 1) * modifier.durationMult;
     if (modifier.rangeMult !== undefined) entry.rangeMult = (entry.rangeMult ?? 1) * modifier.rangeMult;

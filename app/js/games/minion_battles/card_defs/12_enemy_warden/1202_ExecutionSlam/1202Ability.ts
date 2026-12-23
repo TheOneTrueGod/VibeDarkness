@@ -6,7 +6,7 @@
  * the Warden is stuck in place with its shield down, the party's best window to hit it.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import type { AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import type { TargetDef } from '../../../abilities/targeting';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
@@ -41,9 +41,6 @@ export const EXECUTION_SLAM_REACH_PX = EXECUTION_SLAM_OFFSET_PX + EXECUTION_SLAM
 const SLAM_EFFECT_SEC = 1.4;
 
 const MAX_USES = 2;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 
 const SLAM_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <circle cx="32" cy="32" r="30" fill="#1b1d22"/>
@@ -139,7 +136,6 @@ export const ExecutionSlamAbility_1202: AbilityStatic = defineAbility({
     resourceCost: null,
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: EXECUTION_SLAM_WINDUP_SEC,
     abilityTimings: [
         {

@@ -5,7 +5,7 @@
  * cover beats it; stepping off the line during the wind-up does too.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, AttackBlockedInfo, IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import type { AbilityStatic, AttackBlockedInfo, IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { AbilityEventType } from '../../../abilities/Ability';
 import type { AbilityEventRuntimeContext } from '../../../abilities/events/AbilityEventRuntime';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
@@ -45,9 +45,6 @@ export const GAOLERS_HOOK_REEL_TIER = 3;
 export const GAOLERS_HOOK_AI_MIN_RANGE = 110;
 
 const MAX_USES = 1;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 
 export const GAOLERS_HOOK_HIT_POLICY: ProjectileHitPolicy = {
     damagingHits: 1,
@@ -128,7 +125,6 @@ export const GaolersHookAbility_1201: AbilityStatic = defineAbility({
     resourceCost: null,
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: GAOLERS_HOOK_WINDUP_SEC,
     abilityTimings: [
         {

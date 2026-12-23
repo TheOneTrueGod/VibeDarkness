@@ -25,7 +25,6 @@ import {
     BLOODY_CLAWS_LUNGE_DURATION,
     BLOODY_CLAWS_MAX_TURN_DEGREES,
     BLOODY_CLAWS_MAX_USES,
-    BLOODY_CLAWS_RECOVERIES,
     BLOODY_CLAWS_STRIKE_SLIDE,
     BLOODY_CLAWS_TARGETS_PER_CLAW,
     BLOODY_CLAWS_TIMINGS,
@@ -40,7 +39,7 @@ export const ICE_CLAWS_WATER_COST = 2;
 /** Mode ids on the card's Ice / Blood strip. */
 export const ICE_CLAWS_ICE_MODE = 'ice';
 export const ICE_CLAWS_BLOOD_MODE = 'blood';
-/** Same uses (and round refill) as Bloody Claws; the Ice mode also needs a use left. */
+/** Same uses (and recovery) as Bloody Claws; the Ice mode also needs a use left. */
 export const ICE_CLAWS_MAX_USES = BLOODY_CLAWS_MAX_USES;
 /** Left claw ("/") in the aim frame: Bloody Claws' claw pushed out and lengthened (artbook `ICE_CLAWS_CLAW`). */
 export const ICE_CLAWS_CLAW_BASE = { forward: 16, side: -60 };
@@ -94,7 +93,6 @@ export const IceClawsAbility_1501 = defineAbility({
     resourceCost: { resourceId: ResourceId.Water, amount: ICE_CLAWS_WATER_COST },
     rechargeTurns: 1,
     maxUses: ICE_CLAWS_MAX_USES,
-    recoveries: BLOODY_CLAWS_RECOVERIES,
     prefireTime: BLOODY_CLAWS_TIMINGS.swipeLeftImpact,
     targets: [],
     abilityTimings: COMBO.abilityTimings,

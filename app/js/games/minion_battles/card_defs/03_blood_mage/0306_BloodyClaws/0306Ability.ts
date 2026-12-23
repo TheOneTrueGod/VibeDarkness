@@ -5,7 +5,6 @@
  * re-aimed independently but may only turn a little from the previous strike.
  */
 
-import type { AbilityRecoveryRule } from '../../../abilities/Ability';
 import { AbilityEventType } from '../../../abilities/Ability';
 import { buildClawCombo, type ClawComboTimings } from '../../../abilities/clawCombo';
 import { defineAbility } from '../../../abilities/defineAbility';
@@ -66,11 +65,6 @@ export const BLOODY_CLAWS_LUNGE_DURATION = 0.08;
 /** Small drawn slide on top of the step (no movement): ease forward into the hit, settle behind. */
 export const BLOODY_CLAWS_STRIKE_SLIDE = { forwardDistance: 6, backwardDistance: 2 };
 
-/** Uses refill every round (`roundCharge`). Ice Claws reuses the same rule. */
-export const BLOODY_CLAWS_RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: BLOODY_CLAWS_MAX_USES },
-];
-
 const COMBO = buildClawCombo({
     base: BLOODY_CLAWS_CLAW_BASE,
     tip: BLOODY_CLAWS_CLAW_TIP,
@@ -113,7 +107,6 @@ export const BloodyClawsAbility_0306 = defineAbility({
     // Default 'requireSurplus' gate (hp > cost to cast); paid on the first swipe.
     rechargeTurns: 1,
     maxUses: BLOODY_CLAWS_MAX_USES,
-    recoveries: BLOODY_CLAWS_RECOVERIES,
     prefireTime: BLOODY_CLAWS_TIMINGS.swipeLeftImpact,
     targets: [],
     abilityTimings: COMBO.abilityTimings,

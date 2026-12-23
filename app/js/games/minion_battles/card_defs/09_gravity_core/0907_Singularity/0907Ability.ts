@@ -134,7 +134,6 @@ export const SingularityAbility_0907 = defineAbility({
     resourceCost: { resourceId: 'gravity', amount: SINGULARITY_GRAVITY_COST },
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: SINGULARITY_USES_PER_ROUND }],
     prefireTime: SINGULARITY_PREFIRE_TIME,
     abilityTimings: [
         {

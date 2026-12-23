@@ -7,7 +7,6 @@
 
 import { ChargeAttack } from '../../../abilities/templates/ChargeAttack';
 import { TELEGRAPH_STYLES } from '../../../abilities/telegraphStyles';
-import type { AbilityRecoveryRule } from '../../../abilities/Ability';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { defineGrab } from '../../../crowdControl/grab/grabTypes';
 import {
@@ -20,9 +19,6 @@ import {
 export const HUSK_GRASP_ABILITY_ID = `${formatGroupId(AbilityGroupId.EnemyHusk)}01`;
 
 const MAX_USES = 2;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 
 const HUSK_GRASP_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <circle cx="32" cy="32" r="20" fill="#3a4a2a" stroke="#1a1a1a" stroke-width="2"/>
@@ -78,7 +74,6 @@ const huskGrasp = new ChargeAttack({
     effectDuration: 0.25,
     tooltipText: `{Tracking}. {Grab} the first enemy hit for {${HUSK_GRASP_GRAB_DAMAGE}} damage. Their time runs at {${MIASMA_SLOW_TEMPO * 100}%} for {${MIASMA_GRAB_SLOW_SEC}s}`,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
 });
 
 export const HuskGraspAbility = huskGrasp;

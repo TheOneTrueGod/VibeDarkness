@@ -12,6 +12,7 @@ import type { Effect } from '../../../game/effects/Effect';
 import { bloodMistBurstEffectDef, bloodMistImpactEffectDef } from '../../../game/effect_defs/bloodMageEffects';
 import type { IEffectDef } from '../../../game/effect_defs/types';
 import { BLOOD_MIST_SUBDUED_REACH } from '../../../abilities/bloodMageVfx';
+import { getUnitRecoverySeconds, tickAbilityRecovery } from '../../../abilities/abilityUses';
 import { getAbilityDisabledReason } from '../../../ui/components/abilityDisabledReason';
 import { getSelectTargetDefsFromTimings, resolveSelectTargetLockOnCandidates } from '../../../abilities/targeting';
 import type { TeamId } from '../../../game/teams';
@@ -350,7 +351,7 @@ describe('BloodMendAbility_0301', () => {
             conditionalCancelContext: null,
         })).toMatchObject({ reason_id: 'no_uses_remaining' });
 
-        caster.grantRoundCharges();
+        tickAbilityRecovery(caster, getUnitRecoverySeconds(caster, CARD_ID)!);
         expect(runtime.currentUses).toBe(1);
     });
 });

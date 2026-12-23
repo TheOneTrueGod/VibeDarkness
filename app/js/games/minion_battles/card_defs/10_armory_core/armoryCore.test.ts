@@ -1258,13 +1258,10 @@ function durabilityOf(engine: GameEngine, id: string): number | undefined {
 }
 
 describe('Echo', () => {
-    it('makes the Create abilities cheap, with two uses refilled each round, and the echo abilities cost Charge', () => {
+    it('makes the Create abilities cheap, with two uses, and the echo abilities cost Charge', () => {
         for (const ability of [CreateSwordAbility, CreateMaceAbility_1005, CreateShieldAbility_1008]) {
             expect(ability.resourceCosts).toEqual([{ resourceId: 'heat', amount: ARMORY_CREATE_HEAT_COST }]);
             expect(ability.maxUses).toBe(ARMORY_CREATE_MAX_USES);
-            expect(ability.recoveries).toEqual([
-                { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: ARMORY_CREATE_MAX_USES },
-            ]);
         }
         for (const ability of [ThrowSwordAbility, WhirlAbility_1007, ReleaseChargeAbility_1009]) {
             expect(ability.resourceCost).toEqual({ resourceId: 'charge', amount: ARMORY_ECHO_CHARGE_COST });

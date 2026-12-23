@@ -104,6 +104,7 @@ export interface MeleeStrikeConfig {
     resourceCost?: AbilityStatic['resourceCost'];
     rechargeTurns?: number;
     maxUses?: number;
+    recoverySeconds?: number | null;
     recoveries?: readonly AbilityRecoveryRule[];
     targets?: AbilityStatic['targets'];
     /**
@@ -245,6 +246,7 @@ export function defineMeleeStrike(config: MeleeStrikeConfig): AbilityStatic {
         resourceCost: config.resourceCost ?? null,
         rechargeTurns: config.rechargeTurns ?? 0,
         maxUses: config.maxUses,
+        recoverySeconds: config.recoverySeconds,
         recoveries: config.recoveries,
         tags: [...new Set<AbilityTag>([...(config.melee === false ? [] : ['melee' as const]), ...(config.tags ?? [])])],
         prefireTime: windupEnd,

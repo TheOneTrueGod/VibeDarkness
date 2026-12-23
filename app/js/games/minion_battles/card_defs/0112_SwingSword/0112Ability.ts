@@ -13,7 +13,7 @@
  *   0.30â€“1.30  cooldown
  */
 
-import { AbilityEventType, type AbilityRecoveryRule } from '../../abilities/Ability';
+import { AbilityEventType } from '../../abilities/Ability';
 import { defineAbility } from '../../abilities/defineAbility';
 import swordItemIconSvg from '../../character_defs/items/assets/013_sword.svg?raw';
 import { AbilityPhase, type AbilityTimingInterval } from '../../abilities/abilityTimings';
@@ -45,9 +45,6 @@ import {
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Warrior)}12`;
 export const SWORD_BASE_MAX_USES = 3;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 
 const BASE_MAX_RANGE = 48;
 export const SWING_SWORD_DAMAGE = 8;
@@ -150,7 +147,6 @@ export const SwingSwordAbility = defineAbility({
     resourceCosts: [],
     rechargeTurns: 1,
     maxUses: SWORD_BASE_MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: 0.2,
     targets: [],
     abilityTimings: ABILITY_TIMINGS,

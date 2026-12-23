@@ -4,7 +4,7 @@
  * The turret is not a unit. It cannot be attacked. It fires four rocks down a 45 degree
  * cone over one round, including a shot along its facing when the cone is empty.
  * Costs no Charge: it needs {@link ARMORY_DEPLOYABLE_WEAPON_COST} of the caster's dropped weapons within
- * placing range, and destroys them. One use, recovered at each round start.
+ * placing range, and destroys them. One use, recovered over a round.
  *
  *   place, then facing, with no time between the two clicks
  *   the cast launches a folded-turret projectile on the simulation clock
@@ -13,7 +13,7 @@
  * A cursor outside the ring, or on a blocked tile, is rejected. The ring stays visible.
  */
 
-import type { AbilityRecoveryRule, IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import type { IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { ACTOR_ANIMATION_TYPE_ATTACK, ACTOR_ANIMATION_VARIANT_RANGED } from '../../../game/animation/actorAnimation';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
@@ -59,9 +59,6 @@ import {
 import { TURRET_BODY_COLOR } from '../../../game/effect_defs/turretDeployDraw';
 import { TURRET_BODY_RADIUS } from '../../../game/effect_defs/turretDeployPose';
 
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 
 const PLACE_HITBOX = groundPointHitbox(TURRET_PLACE_RANGE, {
     radius: TURRET_BODY_RADIUS,
@@ -206,7 +203,6 @@ export const DeployTurretAbility = defineAbility({
     resourceCosts: [],
     rechargeTurns: 1,
     maxUses: 1,
-    recoveries: RECOVERIES,
     prefireTime: TURRET_PLACE_WINDOW_END,
     targets: [],
     abilityTimings: ABILITY_TIMINGS,

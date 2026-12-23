@@ -54,7 +54,7 @@ export const ReleaseChargeAbility_1009: AbilityStatic = {
     image: releaseChargeSvg,
     resourceCost: { resourceId: ResourceId.Charge, amount: ARMORY_ECHO_CHARGE_COST },
     maxUses: SHIELD_FOLLOWUP_USES,
-    recoveries: [],
+    recoverySeconds: null,
     range: CONE_OF_LIGHT_RANGE,
     halfAngleRad: CONE_OF_LIGHT_HALF_ANGLE_RAD,
     damage: RELEASE_CHARGE_DAMAGE,

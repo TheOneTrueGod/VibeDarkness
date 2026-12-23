@@ -37,7 +37,6 @@ import {
     SINGULARITY_SPEED,
     SINGULARITY_SPELL_CIRCLE_INTENSITY,
     SINGULARITY_START_RADIUS,
-    SINGULARITY_USES_PER_ROUND,
 } from '../gravityConstants';
 import { SINGULARITY_AIM_LABEL, SINGULARITY_DESCRIPTION, SingularityAbility_0907, singularityHeldOrb } from './0907Ability';
 import type { ActiveAbility } from '../../../game/types';
@@ -280,14 +279,6 @@ describe('Singularity (0907)', () => {
         expect(pulses).toBeGreaterThan(countAtHit);
         expect(pulses).toBeLessThanOrEqual(SINGULARITY_PULL_NUDGES.length);
         expect(dummy.maxHp - dummy.hp).toBe(SINGULARITY_DAMAGE + pulses * SINGULARITY_PULL_DAMAGE);
-    });
-
-    it('has 2 uses per round', () => {
-        expect(SingularityAbility_0907.maxUses).toBe(SINGULARITY_USES_PER_ROUND);
-        expect(SINGULARITY_USES_PER_ROUND).toBe(2);
-        expect(SingularityAbility_0907.recoveries).toEqual([
-            { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: SINGULARITY_USES_PER_ROUND },
-        ]);
     });
 
     it('holds the orb inside the caster, growing to full size just short of the launch point', () => {

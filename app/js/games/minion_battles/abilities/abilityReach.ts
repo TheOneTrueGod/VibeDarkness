@@ -1,5 +1,6 @@
 /**
- * An ability's reach, shown under its tooltip timeline: max range, area of effect and how many units it affects.
+ * An ability's reach, shown under its tooltip timeline: max range, area of effect, how many units it affects and
+ * how long a use takes to recover.
  *
  * Resolved from what the ability already uses in play, with research applied:
  * - **Range**: `getRange` for the caster (a research-aware preview caster out of battle), else the first select
@@ -7,6 +8,8 @@
  * - **Area**: the first select step whose hitbox has an `areaFor` (a ground circle's radius).
  * - **Targets**: the most any select step hits (its `numTargets`, else its hitbox's `numTargetsFor`), when it is
  *   above 1 or there is an area (a plain single-target hit shows none). `'all'` (a field) is not drawn.
+ * - **Recovery**: world seconds for one use to come back, at the caster's max uses (research included). Not shown
+ *   when uses do not come back over time.
  *
  * An ability whose numbers do not sit on a hitbox (a field laid by a buff, a summon) declares them with
  * `AbilityStatic.getReach`, which overrides the derived values one field at a time.
@@ -16,6 +19,7 @@ import type { AbilityModifier } from '../../../researchTrees/types';
 import type { Unit } from '../game/units/Unit';
 import { DEFAULT_UNIT_RADIUS } from '../game/units/unit_defs/unitConstants';
 import type { AbilityStatic } from './Ability';
+import { getAbilityUseConfig, getUnitRecoverySeconds, resolveRecoverySeconds } from './abilityUses';
 import { getAbilityModifier, getLocalPlayerUnitFromGameState } from './abilityModifierHelpers';
 import { isAbilityTimingInterval, resolveAbilityTimingEntries } from './abilityTimings';
 import { isSelectTargetDef } from './timingTargetDef';
@@ -32,6 +36,8 @@ export interface AbilityReach {
     range?: number;
     area?: AbilityArea;
     targets?: AbilityTargetCount;
+    /** World seconds to recover one use. */
+    recoverySeconds?: number;
 }
 
 /** A caster for reading `getRange` / hitbox resolvers out of battle: at the origin, with the research modifier. */
@@ -67,6 +73,13 @@ function resolveRange(ability: AbilityStatic, caster: Unit, hitbox: HitboxSpec |
     return hitbox?.maxRange ?? ability.aiSettings?.maxRange;
 }
 
+function resolveReachRecovery(ability: AbilityStatic, unit: Unit | undefined, mod: AbilityModifier): number | undefined {
+    const seconds = unit?.abilityRuntime?.[ability.id]
+        ? getUnitRecoverySeconds(unit, ability.id)
+        : resolveRecoverySeconds(ability, getAbilityUseConfig(ability.id).maxUses + (mod.maxUsesFlat ?? 0));
+    return seconds ?? undefined;
+}
+
 /** The ability's reach for this caster, or for the research in `gameState` when there is no caster. */
 export function getAbilityReach(ability: AbilityStatic, gameState?: unknown, caster?: Unit): AbilityReach {
     const unit = caster ?? getLocalPlayerUnitFromGameState(gameState) ?? undefined;
@@ -84,6 +97,7 @@ export function getAbilityReach(ability: AbilityStatic, gameState?: unknown, cas
         area,
         // A lone target is only worth showing beside an area ("1 unit in this circle").
         targets: targets !== undefined && (area || targets > 1) ? targets : undefined,
+        recoverySeconds: resolveReachRecovery(ability, unit, mod),
     };
     const declared = ability.getReach?.(mod) ?? {};
     const reach: AbilityReach = { ...derived, ...declared };
@@ -94,7 +108,10 @@ export function getAbilityReach(ability: AbilityStatic, gameState?: unknown, cas
 
 /** True when the reach has nothing to show. */
 export function abilityReachIsEmpty(reach: AbilityReach): boolean {
-    return reach.range === undefined && reach.area === undefined && reach.targets === undefined;
+    return reach.range === undefined
+        && reach.area === undefined
+        && reach.targets === undefined
+        && reach.recoverySeconds === undefined;
 }
 
 /** "160" for a distance in px (rounded). */

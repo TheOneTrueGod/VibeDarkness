@@ -15,6 +15,7 @@
  * glow) and the cast applies LightImbueBuff so the next Swing Mace swaps to Imbued Mace (0803) for one use.
  */
 
+import { ROUND_DURATION } from '../../../game/gameConstants';
 import type { AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
@@ -237,7 +238,8 @@ export const GatherLightAbility: AbilityStatic = defineAbility({
     resourceCost: null,
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 }],
+    // Holds two casts but recovers one a round.
+    recoverySeconds: ROUND_DURATION,
     prefireTime: GATHER_LIGHT_PREFIRE_TIME,
     windupMovement: 'medium',
     targets: [],

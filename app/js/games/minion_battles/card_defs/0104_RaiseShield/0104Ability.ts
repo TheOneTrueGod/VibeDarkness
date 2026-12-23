@@ -3,16 +3,12 @@
  * Movement speed penalty 0.1, blocks attacks from within a 120° arc.
  */
 
-import type { AbilityRecoveryRule } from '../../abilities/Ability';
 import { defineDirectionalShield } from '../../abilities/archetypes/defineDirectionalShield';
 import { type CardDef } from '../types';
 import { AbilityGroupId, formatGroupId } from '../AbilityGroupId';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Warrior)}04`;
 const MAX_USES = 3;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 2, usesRecovered: 1 },
-];
 const DURATION = 1.3;
 const COOLDOWN_TIME = 0.2;
 const SHIELD_FILL_COLOR = 0xbdbdbd;
@@ -31,7 +27,6 @@ export const RaiseShieldAbility = defineDirectionalShield({
     resourceCost: null,
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     duration: DURATION,
     cooldownDuration: COOLDOWN_TIME,
     fillColor: SHIELD_FILL_COLOR,

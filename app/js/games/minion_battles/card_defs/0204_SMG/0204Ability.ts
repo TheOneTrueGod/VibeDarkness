@@ -1,4 +1,4 @@
-import type { AbilityRecoveryRule, AbilityStatic } from '../../abilities/Ability';
+import type { AbilityStatic } from '../../abilities/Ability';
 import { type CardDef } from '../types';
 import { AbilityGroupId, formatGroupId } from '../AbilityGroupId';
 import { defineGunAbility } from '../../abilities/archetypes/defineGunAbility';
@@ -10,9 +10,6 @@ import {
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Ranger)}04`;
 const MAX_USES = 2;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 const FIRST_SHOT_TIME = 0.5;
 const LAST_SHOT_TIME = 1.0;
 const NUM_SHOTS = 8;
@@ -46,7 +43,6 @@ export const SMGAbility: AbilityStatic = defineGunAbility({
     resourceCosts: [{ resourceId: 'ammo', amount: 20, allowPartialIfPositive: true }],
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     damage: BULLET_DAMAGE,
     maxDistance: MAX_DISTANCE,
     bulletSpeed: BULLET_SPEED,

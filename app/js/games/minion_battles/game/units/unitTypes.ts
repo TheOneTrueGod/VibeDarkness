@@ -158,6 +158,8 @@ export interface UnitAbilityRuntimeState {
     currentUses: number;
     maxUses: number;
     recoveryChargesByType: Partial<Record<RecoveryChargeType, number>>;
+    /** World seconds counted toward the next recovered use (`tickAbilityRecovery`). 0 or unset at max uses. */
+    recoveryElapsed?: number;
     /** False when this ability is hidden by the swap network (not shown in UI, not usable). Defaults to true. */
     active: boolean;
     /** The ability ID this ability pushed aside when it activated. Null when not currently swapped in. */

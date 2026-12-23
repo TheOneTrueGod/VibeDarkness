@@ -74,7 +74,7 @@ export const TRAINING_NODE_SECOND_EDGE = 'second_edge';
 /** Rank Core Upgrades offer. */
 export const CORE_UPGRADE_TRAINING_TIER = 11;
 
-/** Earth Attuned: extra max uses and uses restored each round for Bone Claws (0111) and Digging Claws (0534). */
+/** Earth Attuned: extra max uses (and so uses recovered per round) for Bone Claws (0111) and Digging Claws (0534). */
 export const EARTH_ATTUNED_CLAW_USES = 1;
 /** Card ids Earth Attuned boosts: Bone Claws and its Digging Claws upgrade. */
 export const EARTH_ATTUNED_CLAW_ABILITY_IDS = ['0111', '0534'] as const;
@@ -296,7 +296,6 @@ export const trainingTree: ResearchTreeDef = {
             abilityResearchModifiers: EARTH_ATTUNED_CLAW_ABILITY_IDS.map((abilityId) => ({
                 abilitySpecification: { type: 'abilityId' as const, abilityId },
                 maxUsesFlat: EARTH_ATTUNED_CLAW_USES,
-                roundRecoveryFlat: EARTH_ATTUNED_CLAW_USES,
             })),
         },
         {

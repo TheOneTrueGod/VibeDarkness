@@ -1292,6 +1292,8 @@ describe('Gloam Lily', () => {
         expect(lightOf('far')).toBe(5);
 
         run(3);
+        // Its one use takes a round to recover; hand it back now.
+        lily.abilityRuntime[DRINK_LIGHT_ABILITY_ID]!.currentUses = 1;
         cast(lily, DRINK_LIGHT_ABILITY_ID, []);
         run(1.2);
         expect(isLit('near')).toBe(false);

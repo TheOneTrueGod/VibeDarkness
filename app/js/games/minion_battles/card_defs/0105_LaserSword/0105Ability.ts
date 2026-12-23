@@ -1,12 +1,12 @@
 /*
- * Laser Sword — stamina-gated melee burst (no ammo cost).
+ * Laser Sword — melee burst (no ammo cost).
  *
  * Wider perpendicular slash than Swing Sword, hitting up to 2 enemies for double damage with a
  * strong knockback and a distinctive light-cyan slash trail. Intended as an occasional power swing
  * the player holds for grouped targets or finish attempts rather than a rotation filler.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic } from '../../abilities/Ability';
+import type { AbilityStatic } from '../../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../../abilities/abilityTimings';
 import { CastBehaviours } from '../../abilities/CastBehaviours';
 import { resolveTooltipContext } from '../../abilities/abilityModifierHelpers';
@@ -22,9 +22,6 @@ import { type CardDef } from '../types';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Warrior)}05`;
 const MAX_USES = 2;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 const PREFIRE_TIME = 0.2;
 const BASE_MAX_RANGE = 56;
 export const LASER_SWORD_DAMAGE = 20;
@@ -83,7 +80,6 @@ export const LaserSwordAbility: AbilityStatic = {
     resourceCosts: [],
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: PREFIRE_TIME,
     windupMovement: 'stopped',
     getAbilityStates(): [] {

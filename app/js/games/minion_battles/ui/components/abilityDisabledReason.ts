@@ -6,11 +6,13 @@ import { getLivingPetsOfUnit } from '../../game/units/petHelpers';
 import { isUnitBusy, type CastPriorityEngine } from '../../game/units/castPriority';
 import {
     getAbilityUseConfig,
+    getUnitRecoverySeconds,
     unitAbilityHasTag,
     type AbilityRecoveryRule,
     type RecoveryChargeType,
 } from '../../abilities/abilityUses';
-import { describeChargeRequirement, describeRoundRecovery, FULL_ROUND_REFILL_DESCRIPTION } from './recoveryChargeDefinitions';
+import { describeChargeRequirement } from './recoveryChargeDefinitions';
+import { formatRecoverySeconds } from '../recoveryTime';
 import { ALL_RESOURCE_DISPLAY_DEFS } from '../../resources/resourceDisplayDefs';
 
 export type DisabledReasonId =
@@ -31,8 +33,8 @@ export interface DisabledReason {
     resourceId?: string;
     /** Populated for 'no_uses_remaining' — how the ability gets uses back. */
     recoveries?: readonly AbilityRecoveryRule[];
-    /** Populated for 'no_uses_remaining' when the ability refills at round start. */
-    refillsEachRound?: boolean;
+    /** Populated for 'no_uses_remaining': seconds to recover one use, or null when time restores none. */
+    recoverySeconds?: number | null;
     /** Populated for 'no_uses_remaining': recovery charges the unit gains each round, by type. */
     chargesPerRound?: Partial<Record<RecoveryChargeType, number>>;
     /** Populated for 'unusable_at_rewind': the previewed ability a click would rewind to before. */
@@ -48,14 +50,12 @@ function getResourceDisplayName(resourceId: string): string {
     return ALL_RESOURCE_DISPLAY_DEFS.find((d) => d.id === resourceId)?.name ?? resourceId;
 }
 
-/** One sentence per recovery rule: what it needs, and how much of it comes back each round. */
+/** The time to recover a use, or one sentence per charge rule: what it needs and how much comes back each round. */
 function describeNoUsesRecovery(reason: DisabledReason): string {
-    if (reason.refillsEachRound) return FULL_ROUND_REFILL_DESCRIPTION;
+    if (reason.recoverySeconds) return `A use recovers every ${formatRecoverySeconds(reason.recoverySeconds)}.`;
     if (!reason.recoveries?.length) return 'This ability has no uses left.';
     return reason.recoveries
-        .map((rule) => rule.chargeType === 'roundCharge'
-            ? describeRoundRecovery(rule)
-            : describeChargeRequirement(rule, reason.chargesPerRound?.[rule.chargeType] ?? 0))
+        .map((rule) => describeChargeRequirement(rule, reason.chargesPerRound?.[rule.chargeType] ?? 0))
         .join(' ');
 }
 
@@ -148,7 +148,7 @@ export function getAbilityDisabledReason(params: {
             return {
                 reason_id: 'no_uses_remaining',
                 recoveries: useConfig.recoveries,
-                refillsEachRound: useConfig.refillsEachRound,
+                recoverySeconds: playerUnit ? getUnitRecoverySeconds(playerUnit, abilityId) : useConfig.recoverySeconds,
                 chargesPerRound: getChargesPerRound(playerUnit),
             };
         }

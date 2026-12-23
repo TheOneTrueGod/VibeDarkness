@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { getAbilityUseConfig, initializeAbilityRuntimeForUnit, refillUsesAtRoundStart } from './abilityUses';
-import { Unit } from '../game/units/Unit';
+import { getAbilityUseConfig } from './abilityUses';
+import { ROUND_DURATION } from '../game/gameConstants';
 import { SWORD_BASE_MAX_USES } from '../card_defs/0112_SwingSword/0112Ability';
 import { SWING_BAT_MAX_USES } from '../card_defs/0115_SwingBat/0115Ability';
 import { THROW_KNIFE_MAX_USES } from '../card_defs/0109_ThrowKnife/0109Ability';
@@ -21,21 +21,6 @@ describe('shield ability use configs', () => {
 });
 
 describe('migrated ability use configs', () => {
-    it('gives Dodge a full refill each round', () => {
-        const config = getAbilityUseConfig('0101');
-        expect(config.maxUses).toBe(2);
-        expect(config.refillsEachRound).toBe(true);
-        expect(config.recoveries).toEqual([]);
-    });
-
-    it('gives Throw Torch, Claw, and Digging Claws a full refill each round', () => {
-        for (const id of ['0601', '0111', '0534'] as const) {
-            const config = getAbilityUseConfig(id);
-            expect(config.refillsEachRound).toBe(true);
-            expect(config.recoveries).toEqual([]);
-        }
-    });
-
     it('gives Swing Bat, Swing Sword, Throw Knife, and Throw Rock their base use counts', () => {
         expect(getAbilityUseConfig('0115').maxUses).toBe(SWING_BAT_MAX_USES);
         expect(getAbilityUseConfig('0112').maxUses).toBe(SWORD_BASE_MAX_USES);
@@ -52,59 +37,20 @@ describe('migrated ability use configs', () => {
         ]);
     });
 
-    it('gives Throw Charged Rock and Throw Rock 2 uses back each round rather than a full refill', () => {
-        const charged = getAbilityUseConfig('throw_charged_rock');
-        expect(charged.maxUses).toBe(3);
-        for (const config of [charged, getAbilityUseConfig('throw_rock')]) {
-            expect(config.refillsEachRound).toBe(false);
-            expect(config.recoveries).toEqual([{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 2 }]);
+    it('recovers Throw Charged Rock and Throw Rock slower than a full set a round', () => {
+        for (const id of ['throw_charged_rock', 'throw_rock']) {
+            const config = getAbilityUseConfig(id);
+            expect(config.recoverySeconds).toBeGreaterThan(ROUND_DURATION / config.maxUses);
         }
-    });
-
-    it("gives Sic 'em two uses that refill each round", () => {
-        const config = getAbilityUseConfig('0704');
-        expect(config.maxUses).toBe(2);
-        expect(config.refillsEachRound).toBe(true);
-        expect(config.recoveries).toEqual([]);
     });
 });
 
 describe('default ability use config fallback', () => {
-    it('refills unconfigured abilities like wait each round', () => {
+    it('recovers one use a round for abilities with no use settings', () => {
         const config = getAbilityUseConfig('wait');
         expect(config.maxUses).toBe(1);
         expect(config.startingUses).toBeUndefined();
-        expect(config.refillsEachRound).toBe(true);
+        expect(config.recoverySeconds).toBe(ROUND_DURATION);
         expect(config.recoveries).toEqual([]);
-    });
-});
-
-describe('round-start use refill', () => {
-    it('refills default abilities and leaves explicit charge rules', () => {
-        const unit = new Unit({
-            id: 'refill_unit',
-            x: 0,
-            y: 0,
-            hp: 100,
-            maxHp: 100,
-            speed: 100,
-            teamId: 'player',
-            ownerId: 'p1',
-            characterId: 'player',
-            name: 'Refill',
-            abilities: ['0112', '0101', '0111', '0114'],
-        });
-        initializeAbilityRuntimeForUnit(unit);
-        unit.abilityRuntime['0112']!.currentUses = 0;
-        unit.abilityRuntime['0101']!.currentUses = 0;
-        unit.abilityRuntime['0111']!.currentUses = 0;
-        unit.abilityRuntime['0114']!.currentUses = 0;
-
-        refillUsesAtRoundStart(unit);
-
-        expect(unit.abilityRuntime['0112']!.currentUses).toBe(SWORD_BASE_MAX_USES);
-        expect(unit.abilityRuntime['0101']!.currentUses).toBe(getAbilityUseConfig('0101').maxUses);
-        expect(unit.abilityRuntime['0111']!.currentUses).toBe(getAbilityUseConfig('0111').maxUses);
-        expect(unit.abilityRuntime['0114']!.currentUses).toBe(0);
     });
 });

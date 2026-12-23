@@ -195,7 +195,7 @@ export const ImbuedBatAbility = defineAbility({
     resourceCost: null,
     rechargeTurns: 0,
     maxUses: 1,
-    recoveries: [],
+    recoverySeconds: null,
     prefireTime: 0.2,
     windupMovement: 'swift',
     abilityTimings: [

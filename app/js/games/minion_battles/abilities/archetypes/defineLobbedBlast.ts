@@ -88,7 +88,8 @@ export interface LobbedBlastConfig {
     maxUses?: number;
     /** Default 0. */
     rechargeTurns?: number;
-    /** Omitted refills every use at round start (see `AbilityStatic.recoveries`). */
+    /** See `AbilityStatic.recoverySeconds`; omitted recovers a full set of uses over a round. */
+    recoverySeconds?: number | null;
     recoveries?: AbilityRecoveryRule[];
     /** Merged over `{ minRange, maxRange: range, enforceRangeWhenUntargeted: true }`. */
     aiSettings?: Partial<AbilityAISettings>;
@@ -169,6 +170,7 @@ export function defineLobbedBlast(config: LobbedBlastConfig): AbilityStatic {
         resourceCost: null,
         rechargeTurns: config.rechargeTurns ?? 0,
         ...(config.maxUses != null ? { maxUses: config.maxUses } : {}),
+        ...(config.recoverySeconds !== undefined ? { recoverySeconds: config.recoverySeconds } : {}),
         ...(config.recoveries ? { recoveries: config.recoveries } : {}),
         ...(config.durationJitterInSeconds != null ? { durationJitterInSeconds: config.durationJitterInSeconds } : {}),
         prefireTime: strikeEnd,

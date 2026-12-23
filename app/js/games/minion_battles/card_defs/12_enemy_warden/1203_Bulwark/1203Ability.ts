@@ -5,7 +5,7 @@
  * drop: the Warden cannot hook or slam while it is up.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic } from '../../../abilities/Ability';
+import type { AbilityStatic } from '../../../abilities/Ability';
 import { defineDirectionalShield } from '../../../abilities/archetypes/defineDirectionalShield';
 import { WINDUP_MOVEMENT_MULTIPLIERS } from '../../../abilities/windupMovement';
 import type { CardDef } from '../../types';
@@ -23,9 +23,6 @@ export const BULWARK_AI_MAX_RANGE = 320;
 const COOLDOWN_SEC = 0.3;
 
 const MAX_USES = 1;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 
 const BULWARK_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <circle cx="32" cy="32" r="30" fill="#1b1d22"/>
@@ -38,7 +35,6 @@ export const BulwarkAbility_1203: AbilityStatic = defineDirectionalShield({
     name: 'Bulwark',
     image: BULWARK_IMAGE,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     duration: BULWARK_DURATION_SEC,
     cooldownDuration: COOLDOWN_SEC,
     movementPenalty: BULWARK_MOVEMENT_PENALTY,

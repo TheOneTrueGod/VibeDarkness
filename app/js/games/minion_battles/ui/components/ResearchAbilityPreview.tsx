@@ -25,9 +25,7 @@ import InlineDiffText, { DiffArrow, InlineDiffLineView } from './InlineDiffText'
 import { AbilityTooltipCards, tooltipKeywordEntries } from './AbilityTooltip';
 import { useAbilityTooltipParts } from '../abilityTooltipComplexity';
 import { verbalizeTooltipSegments } from '../../abilities/tooltipMagnitude';
-import { recoveryGlossaryEntries } from './recoveryChargeDefinitions';
 import { getAbilityReach, type AbilityReach } from '../../abilities/abilityReach';
-import { getAbilityUseConfig } from '../../abilities/abilityUses';
 import type { KeywordGlossaryEntry } from '../../abilities/keywords/keywordRegistry';
 import {
     SIMPLIFIED_TIMELINE_SECTION_ORDER,
@@ -166,6 +164,10 @@ function sameTimeline(a: SimplifiedTimelineModel, b: SimplifiedTimelineModel): b
     return SIMPLIFIED_TIMELINE_SECTION_ORDER.every((id) => Math.abs(a[id] - b[id]) < 1e-6);
 }
 
+/**
+ * Recovery time is left out: it changes with max uses, and an upgrade that changes only uses reads better as the
+ * before / after cards, which show the pips.
+ */
 function sameReach(a: AbilityReach, b: AbilityReach): boolean {
     return a.range === b.range && a.targets === b.targets && a.area?.radius === b.area?.radius;
 }
@@ -184,7 +186,6 @@ function diffUpgrade({ pair, beforeView, afterView }: UpgradeProps, verbalNumber
     const shown = (rows: typeof afterLines) => (verbalNumbers ? verbalizeTooltipSegments(rows) : rows);
     const timeline = simplifiedAbilityTimelineFor(after, undefined, afterView);
     const previousTimeline = simplifiedAbilityTimelineFor(before, undefined, beforeView);
-    const useConfig = getAbilityUseConfig(after.id);
     return {
         title: diffInlineText(before.name, after.name),
         lines: diffInlineLines(shown(beforeLines), shown(afterLines)),
@@ -193,10 +194,7 @@ function diffUpgrade({ pair, beforeView, afterView }: UpgradeProps, verbalNumber
         previousTimeline: sameTimeline(timeline, previousTimeline) ? undefined : previousTimeline,
         reach: getAbilityReach(after, afterView),
         previousReach: getAbilityReach(before, beforeView),
-        keywordEntries: tooltipKeywordEntries(
-            afterLines,
-            recoveryGlossaryEntries(useConfig.recoveries, useConfig.refillsEachRound),
-        ),
+        keywordEntries: tooltipKeywordEntries(afterLines),
     };
 }
 

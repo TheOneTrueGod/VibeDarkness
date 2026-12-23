@@ -4,7 +4,7 @@
  * `QUICK_THROW_PROFILE` pace via `dualThrowPacing`).
  */
 
-import { AbilityState, type AbilityRecoveryRule, type AbilityStateEntry } from '../abilities/Ability';
+import { AbilityState, type AbilityStateEntry } from '../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../abilities/abilityTimings';
 import { WINDUP_MOVEMENT_MULTIPLIERS } from '../abilities/windupMovement';
 import { hasResearchNode } from '../abilities/abilityModifierHelpers';
@@ -14,6 +14,7 @@ import { withEntombedWallConditionalCancelAndLinger } from '../abilities/entombe
 import type { TargetDef } from '../abilities/targeting';
 import type { SelectTargetDef } from '../abilities/timingTargetDef';
 import { nullHitbox, type HitboxSpec } from '../hitboxes';
+import { ROUND_DURATION } from '../game/gameConstants';
 import type { ActiveAbility } from '../game/types';
 import type { Unit } from '../game/units/Unit';
 import type { VisualEffectDef } from '../game/effects/visualEffectDef';
@@ -97,10 +98,8 @@ const ROCK_THROW_WINDUP_EXTRA = BASE_THROW_WINDUP_END * (ROCK_THROW_WINDUP_SCALE
  */
 export const ROCK_THROW_MOVEMENT_PENALTY = WINDUP_MOVEMENT_MULTIPLIERS.light;
 
-/** Throw Rock and Throw Charged Rock recover 2 uses each round (not a full refill). */
-export const ROCK_THROW_ROUND_RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 2 },
-];
+/** Seconds for Throw Rock and Throw Charged Rock to recover one use: two a round, fewer than they hold. */
+export const ROCK_THROW_RECOVERY_SECONDS = ROUND_DURATION / 2;
 
 export const ROCK_THROW_PROFILE: ThrowTimingProfile = {
     windupEnd: BASE_THROW_WINDUP_END + ROCK_THROW_WINDUP_EXTRA,

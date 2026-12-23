@@ -5,7 +5,6 @@
  * Exclusive upgrade to Punch via the Training research tree.
  */
 
-import type { AbilityRecoveryRule } from '../../abilities/Ability';
 import { getAbility } from '../../abilities/AbilityRegistry';
 import { defineMeleeStrike } from '../../abilities/archetypes/defineMeleeStrike';
 import { applyUnitHitPause, resolveHitImpactSeconds } from '../../buffs/hitPause';
@@ -18,9 +17,6 @@ import { type CardDef } from '../types';
 
 export const CARD_ID = `${formatGroupId(AbilityGroupId.Warrior)}18`;
 const MAX_USES = 2;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 2, usesRecovered: 1 },
-];
 const MAX_RANGE = 36; // px
 const LINE_THICKNESS = 22; // px
 const BASE_DAMAGE = 8;
@@ -60,7 +56,6 @@ export const SneakyPunchAbility = defineMeleeStrike({
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     damage: BASE_DAMAGE,
     range: MAX_RANGE,
     thickness: LINE_THICKNESS,

@@ -1,13 +1,10 @@
+import { ROUND_DURATION } from '../../game/gameConstants';
 import { AbilityEventType } from '../../abilities/Ability';
-import type { AbilityRecoveryRule } from '../../abilities/Ability';
 import { defineDirectionalShield } from '../../abilities/archetypes/defineDirectionalShield';
 import { type CardDef } from '../types';
 
 const CARD_ID = '0113';
 const MAX_USES = 3;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 2 },
-];
 const DURATION = 1.5;
 const SHIELD_FILL_COLOR = 0x7de2f5;
 const SHIELD_STROKE_COLOR = 0x35a7c1;
@@ -26,7 +23,8 @@ export const AbsorptionShieldAbility = defineDirectionalShield({
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
+    // Two blocks back a round: slower than its three uses would recover by default.
+    recoverySeconds: ROUND_DURATION / 2,
     duration: DURATION,
     fillColor: SHIELD_FILL_COLOR,
     strokeColor: SHIELD_STROKE_COLOR,

@@ -5,7 +5,6 @@
  */
 
 import { AbilityEventType } from '../../abilities/Ability';
-import type { AbilityRecoveryRule } from '../../abilities/Ability';
 import { defineDirectionalShield } from '../../abilities/archetypes/defineDirectionalShield';
 import { spawnBrightLight, type EngineWithLight } from '../../abilities/brightKeyword';
 import { type CardDef } from '../types';
@@ -32,9 +31,6 @@ import { STANDARD_SHIELD_HALF_ARC_RAD } from '../../abilities/shieldHelpers';
 const CARD_ID = `${formatGroupId(AbilityGroupId.Warrior)}10` as '0110';
 const BRIGHT_MAGNITUDE = 2;
 const MAX_USES = 2;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 2, usesRecovered: 1 },
-];
 const DURATION = 1;
 const SHIELD_FILL_COLOR = 0x27d3c8;
 const SHIELD_STROKE_COLOR = 0x1a9d94;
@@ -146,7 +142,6 @@ export const ShiningBlockAbility = {
     resourceCost: null,
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     duration: DURATION,
     fillColor: SHIELD_FILL_COLOR,
     strokeColor: SHIELD_STROKE_COLOR,

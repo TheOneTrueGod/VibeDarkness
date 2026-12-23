@@ -5,7 +5,7 @@
  * If both Throwing Knives and More Rock are researched, throws a second knife.
  */
 
-import { AbilityEventType, type AbilityRecoveryRule, type AbilityStatic, type AttackBlockedInfo } from '../../abilities/Ability';
+import { AbilityEventType, type AbilityStatic, type AttackBlockedInfo } from '../../abilities/Ability';
 import { getAbilityModifier, resolveTooltipContext } from '../../abilities/abilityModifierHelpers';
 import {
     formatTooltipLegacyLines,
@@ -34,9 +34,6 @@ import type { AbilityEngineContext } from '../../abilities/AbilityEngineContext'
 
 const ABILITY_ID = 'throw_knife';
 export const THROW_KNIFE_MAX_USES = 4;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 2 },
-];
 export const THROW_KNIFE_BASE_DAMAGE = 7;
 const BASE_DAMAGE = THROW_KNIFE_BASE_DAMAGE;
 const MULTI_THROW_HIT_COUNT = 2;
@@ -94,7 +91,6 @@ export const ThrowKnife: AbilityStatic = {
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: THROW_KNIFE_MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: 0.3,
     windupMovement: 'heavy',
     abilityTimings: buildThrowBaseTimings({ launchBehaviour: knifeLaunchBehaviour() }),

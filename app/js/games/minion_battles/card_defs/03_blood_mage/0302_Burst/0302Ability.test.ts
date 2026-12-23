@@ -15,7 +15,6 @@ import {
     BURST_HP_COST,
     BURST_KNOCKBACK_TIER,
     BURST_MAX_TARGETS,
-    BURST_MAX_USES,
     BURST_WAVE_TRAVEL_DURATION,
     BURST_WINDUP_DURATION,
     BurstAbility_0302,
@@ -208,16 +207,6 @@ describe('BurstAbility_0302', () => {
 
         advanceSimulation(caster, engine, projectiles, 0.12);
         expect(caster.hp).toBe(100 - BURST_HP_COST);
-    });
-});
-
-describe('Burst uses', () => {
-    it('has 2 uses that fully refill each round', () => {
-        expect(BurstAbility_0302.maxUses).toBe(BURST_MAX_USES);
-        expect(BURST_MAX_USES).toBe(2);
-        expect(BurstAbility_0302.recoveries).toEqual([
-            { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: BURST_MAX_USES },
-        ]);
     });
 });
 

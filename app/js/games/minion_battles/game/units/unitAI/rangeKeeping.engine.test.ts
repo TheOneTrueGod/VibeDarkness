@@ -57,7 +57,8 @@ function setup(): { wolf: Unit; player: Unit } {
 
 function setUses(unit: Unit, abilityId: string, uses: number): void {
     ensureAbilityRuntimeState(unit, abilityId);
-    unit.abilityRuntime[abilityId]!.currentUses = uses;
+    // Restart the recovery timer too, so a unit held at 0 uses does not get one back.
+    Object.assign(unit.abilityRuntime[abilityId]!, { currentUses: uses, recoveryElapsed: 0 });
 }
 
 function stepSeconds(seconds: number, each: () => void): void {

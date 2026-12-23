@@ -10,7 +10,7 @@
  *   0.30â€“1.65  cooldown
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, IAbilityPreviewGraphics } from '../../abilities/Ability';
+import type { AbilityStatic, IAbilityPreviewGraphics } from '../../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../../abilities/abilityTimings';
 import { CastBehaviours } from '../../abilities/CastBehaviours';
 import type { Unit } from '../../game/units/Unit';
@@ -39,9 +39,6 @@ import { getApproxIntegerIncrease, DescriptiveValue } from '../../../../research
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Warrior)}15`;
 export const SWING_BAT_MAX_USES = 3;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 2, usesRecovered: 1 },
-];
 const BASE_MIN_RANGE = 0;
 const BASE_MAX_RANGE = 25;
 export const SWING_BAT_BASE_DAMAGE = 8;
@@ -148,7 +145,6 @@ export const SwingBatAbility_0115: AbilityStatic = {
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: SWING_BAT_MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: SWING_BAT_WINDUP_END,
     windupMovement: 'stopped',
     getAbilityStates(): [] {

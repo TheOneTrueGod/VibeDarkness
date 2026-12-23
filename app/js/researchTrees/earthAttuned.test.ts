@@ -15,10 +15,10 @@ import { Unit } from '../games/minion_battles/game/units/Unit';
 import {
     applyAbilityResearchModifiersToRuntime,
     getAbilityUseConfig,
-    grantRoundChargesToEligibleAbilities,
     initializeAbilityRuntimeForUnit,
-    refillUsesAtRoundStart,
+    tickAbilityRecovery,
 } from '../games/minion_battles/abilities/abilityUses';
+import { ROUND_DURATION } from '../games/minion_battles/game/gameConstants';
 
 const CLAW_IDS = ['0111', '0534'] as const;
 
@@ -52,43 +52,24 @@ describe('Earth Attuned research', () => {
         expect(bag[PassiveStatKey.MovementRegenPerRound]).toBeUndefined();
     });
 
-    it('gives Bone Claws and Digging Claws +1 max use and +1 use per round', () => {
+    it('gives Bone Claws and Digging Claws +1 max use', () => {
         const mods = computeAbilityModifiersFromResearch({ [TRAINING_TREE_ID]: [TRAINING_NODE_EARTH_ATTUNED] });
         for (const id of CLAW_IDS) {
             expect(mods[id]?.maxUsesFlat).toBe(EARTH_ATTUNED_CLAW_USES);
-            expect(mods[id]?.roundRecoveryFlat).toBe(EARTH_ATTUNED_CLAW_USES);
         }
     });
 });
 
 describe('Bone Claws / Digging Claws recovery', () => {
-    it('both claws use the default recovery: every use refills at round start', () => {
-        for (const id of CLAW_IDS) {
-            const config = getAbilityUseConfig(id);
-            expect(config.refillsEachRound).toBe(true);
-            expect(config.recoveries).toEqual([]);
-        }
-    });
-
-    it('without Earth Attuned, each claw refills to its base max at round start', () => {
-        for (const id of CLAW_IDS) {
-            const unit = makeClawUnit(id, {});
-            unit.abilityRuntime[id]!.currentUses = 0;
-            refillUsesAtRoundStart(unit);
-            expect(unit.abilityRuntime[id]!.currentUses).toBe(getAbilityUseConfig(id).maxUses);
-        }
-    });
-
-    it('with Earth Attuned, each claw gains a max use and refills to the raised max', () => {
+    it('Earth Attuned adds a max use and recovers one more use over a round', () => {
         for (const id of CLAW_IDS) {
             const baseMax = getAbilityUseConfig(id).maxUses;
-            const unit = makeClawUnit(id, { [id]: { maxUsesFlat: 1, roundRecoveryFlat: 1 } });
+            const unit = makeClawUnit(id, { [id]: { maxUsesFlat: 1 } });
             const runtime = unit.abilityRuntime[id]!;
             expect(runtime.maxUses).toBe(baseMax + 1);
 
             runtime.currentUses = 0;
-            refillUsesAtRoundStart(unit);
-            grantRoundChargesToEligibleAbilities(unit);
+            tickAbilityRecovery(unit, ROUND_DURATION);
             expect(runtime.currentUses).toBe(baseMax + 1);
         }
     });

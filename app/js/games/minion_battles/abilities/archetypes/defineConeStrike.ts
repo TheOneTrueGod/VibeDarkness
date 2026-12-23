@@ -45,6 +45,7 @@ export interface ConeStrikeConfig {
     windupMovement?: WindupMovementPreset;
     /** End of the windup movement window in cast seconds. Omitted = `prefireTime`. */
     windupMovementUntil?: number;
+    recoverySeconds?: number | null;
     recoveries?: readonly AbilityRecoveryRule[];
 
     range: number;
@@ -190,6 +191,7 @@ export function defineConeStrike(config: ConeStrikeConfig): AbilityStatic {
         rechargeTurns: config.rechargeTurns ?? 0,
         maxUses: config.maxUses,
         ...(config.startingUses !== undefined ? { startingUses: config.startingUses } : {}),
+        recoverySeconds: config.recoverySeconds,
         recoveries: config.recoveries,
         prefireTime: config.windupEnd,
         ...(config.windupMovement !== undefined ? { windupMovement: config.windupMovement } : {}),

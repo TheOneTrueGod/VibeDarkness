@@ -134,7 +134,7 @@ export const WhirlAbility_1007 = defineAbility({
     resourceCosts: [],
     rechargeTurns: 1,
     maxUses: 1,
-    recoveries: [],
+    recoverySeconds: null,
     prefireTime: SWING_BAT_WINDUP_END,
     targets: [],
     getRange: () => ({ minRange: 0, maxRange: MACE_WHIRL_OUTER_RADIUS }),

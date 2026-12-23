@@ -135,7 +135,7 @@ export function defineThrownWeapon(config: ThrownWeaponConfig): AbilityStatic {
         resourceCosts: [],
         rechargeTurns: config.rechargeTurns ?? 1,
         maxUses: config.maxUses ?? 1,
-        recoveries: [],
+        recoverySeconds: null,
         prefireTime: config.windupEnd,
         ...(config.windupMovement !== undefined ? { windupMovement: config.windupMovement } : {}),
         ...(config.windupMovementUntil !== undefined ? { windupMovementUntil: config.windupMovementUntil } : {}),

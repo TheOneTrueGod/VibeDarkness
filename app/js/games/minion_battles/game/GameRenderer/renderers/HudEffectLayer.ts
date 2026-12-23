@@ -74,19 +74,13 @@ export function actionTitlePose(p: number): { offset: number; drift: number; ske
 // Must stay in sync with recoveryChargeDefinitions.ts mainHex / softHex.
 // Must stay in sync with recoveryChargeDefinitions.ts mainHex / softHex.
 const CHARGE_TYPE_MAIN_COLORS: Record<string, number> = {
-    staminaCharge: 0xd97706, // amber-600
     lightCharge:   0xb45309, // amber-700
     energyCharge:  0x0e7490, // cyan-700
-    roundCharge:   0x111827, // gray-900
-    quarterRoundCharge: 0x374151, // gray-700
 };
 
 const CHARGE_TYPE_SOFT_COLORS: Record<string, number> = {
-    staminaCharge: 0xffffff, // white
     lightCharge:   0xfffbeb, // amber-50
     energyCharge:  0xecfeff, // cyan-50
-    roundCharge:   0xffffff, // white
-    quarterRoundCharge: 0xffffff, // white
 };
 
 function iconColor(chargeType: string): number {
@@ -280,18 +274,7 @@ export class HudEffectLayer {
     private onRoundStart(data: RoundStartEvent): void {
         if (data.roundNumber <= 1) return;
 
-        const resources: RoundStartResourceGrant[] = [];
-        const roundChargeAbilityIds = data.roundChargeAbilityIds ?? [];
-        if (roundChargeAbilityIds.length > 0) {
-            resources.push({
-                chargeType: 'roundCharge',
-                amount: 1,
-                color: iconColor('roundCharge'),
-                targetAbilityIds: roundChargeAbilityIds,
-            });
-        }
-
-        this.addEffect(new RoundStartBannerEffect(data.roundNumber, resources));
+        this.addEffect(new RoundStartBannerEffect(data.roundNumber, []));
     }
 
     private onRecoveryChargeGranted(data: RecoveryChargeGrantedEvent): void {
@@ -647,7 +630,6 @@ export class HudEffectLayer {
     private drawParticleIcon(g: Graphics, chargeType: string, color: number, r: number): void {
         const s = r * 0.52;
         switch (chargeType) {
-            case 'staminaCharge':
             case 'energyCharge':
                 // Lightning bolt — zigzag stroke
                 g.moveTo(s * 0.35, -s);
@@ -670,17 +652,6 @@ export class HudEffectLayer {
                 g.stroke({ color, width: r * 0.13, alpha: 1 });
                 break;
             }
-            case 'roundCharge':
-            case 'quarterRoundCharge':
-                // Clock face — ring + two hands
-                g.circle(0, 0, s * 0.85);
-                g.stroke({ color, width: r * 0.13, alpha: 1 });
-                g.moveTo(0, 0);
-                g.lineTo(0, -s * 0.6);
-                g.moveTo(0, 0);
-                g.lineTo(s * 0.5, 0);
-                g.stroke({ color, width: r * 0.11, alpha: 1 });
-                break;
             default:
                 break;
         }

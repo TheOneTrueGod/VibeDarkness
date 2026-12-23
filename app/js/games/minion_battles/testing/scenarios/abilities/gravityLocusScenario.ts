@@ -76,8 +76,8 @@ export const gravityLocusScenario: ScenarioDefinition = {
         player.attachResource(gravity, engine.eventBus);
         gravity.add(GRAVITY_LOCUS_GRAVITY_COST * 2 + 10);
 
-        // Shipping maxUses is 1 (recovered per round); grant a second use so one
-        // battle can exercise both modes without waiting for round recovery.
+        // Shipping maxUses is 1 (recovered over a round); grant a second use so one
+        // battle can exercise both modes without waiting for it to recover.
         const locusRuntime = player.abilityRuntime[GRAVITY_LOCUS_ID];
         if (locusRuntime) {
             locusRuntime.maxUses = 2;

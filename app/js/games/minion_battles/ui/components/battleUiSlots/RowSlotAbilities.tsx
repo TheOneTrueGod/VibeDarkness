@@ -25,7 +25,6 @@ import { simplifiedAbilityTimelineFor } from '../../../abilities/simplifiedAbili
 import { getAbilityReach } from '../../../abilities/abilityReach';
 import { comboFollowUpStatus } from '../../../abilities/comboCancel/comboFollowUpStatus';
 import { asCastPriorityEngine } from '../../../abilities/abilitySourceUnits';
-import { recoveryGlossaryEntries } from '../recoveryChargeDefinitions';
 import { getAbilityBarLayoutKey, splitAbilityRows } from '../../../abilities/abilityBarLayout';
 import { abilityCardHudAnchorId, registerHudAnchor, unregisterHudAnchor, useHudAnchorRef } from '../hudAnchors';
 import {
@@ -35,7 +34,7 @@ import {
 } from './battleBottomBarLayout';
 import { abilityHandCardFlags, isCardForAbility, isModeStripInteractive, type ItsHandPreviewPhase } from './abilityHandCardFlags';
 
-const RECOVERY_CHARGE_TYPES: RecoveryChargeType[] = ['staminaCharge', 'lightCharge', 'energyCharge', 'roundCharge'];
+const RECOVERY_CHARGE_TYPES: RecoveryChargeType[] = ['lightCharge', 'energyCharge', 'commandCharge'];
 
 /** Reflex cost badge on each card during a reaction pause. */
 const REACTION_CARD_COST_LABEL = '1 Reflex';
@@ -439,7 +438,6 @@ export default function RowSlotAbilities({
         if (!card) return null;
         return card.ability;
     }, [mobileDescIndex, handCards]);
-    const mobileDescUseConfig = mobileDescAbility ? getAbilityUseConfig(mobileDescAbility.id) : null;
 
     const renderHandCard = (card: (typeof handCards)[number], index: number) => {
         if (!playerUnit) return null;
@@ -655,10 +653,6 @@ export default function RowSlotAbilities({
                     flavorText={mobileDescAbility.flavorText}
                     timeline={simplifiedAbilityTimelineFor(mobileDescAbility, playerUnit ?? undefined, gameState)}
                     reach={getAbilityReach(mobileDescAbility, gameState, playerUnit ?? undefined)}
-                    extraKeywordEntries={recoveryGlossaryEntries(
-                        mobileDescUseConfig?.recoveries ?? [],
-                        mobileDescUseConfig?.refillsEachRound ?? false,
-                    )}
                     isMobileOverlay
                     onDismiss={handleMobileDescDismiss}
                 />

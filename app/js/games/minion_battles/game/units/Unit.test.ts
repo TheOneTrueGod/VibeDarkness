@@ -173,7 +173,7 @@ function buildGoldenSerializationUnit(eventBus: EventBus): Unit {
         '0101': {
             currentUses: 2,
             maxUses: 6,
-            recoveryChargesByType: { staminaCharge: 1 },
+            recoveryChargesByType: { energyCharge: 1 },
             active: true,
             replacedAbilityId: '0115',
         },
@@ -258,7 +258,7 @@ describe('Unit', () => {
                 "currentUses": 2,
                 "maxUses": 6,
                 "recoveryChargesByType": {
-                  "staminaCharge": 1,
+                  "energyCharge": 1,
                 },
                 "replacedAbilityId": "0115",
               },

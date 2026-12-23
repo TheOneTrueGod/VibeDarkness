@@ -56,9 +56,6 @@ import {
 } from './Fingerprint';
 import {
     addRecoveryChargeToUnitAbilities,
-    getRoundChargeEligibleAbilityIds,
-    grantQuarterRoundChargesToEligibleAbilities,
-    QUARTER_ROUND_CHARGES_PER_ROUND,
     syncNestedCardAbilityState,
 } from '../abilities/abilityUses';
 import { debugSettingsSnapshot, consumeDebugAdvanceTickRequest } from '../../../debug/debugSettingsStore';
@@ -261,8 +258,6 @@ export class GameEngine implements EngineContext {
     appliedMidRoundRecovery = false;
     /** @internal reset by `engineSerialization.ts` on restore. */
     appliedDotTicks = 0;
-    /** Quarter-round charge grants done this round (0..QUARTER_ROUND_CHARGES_PER_ROUND). @internal reset on restore. */
-    appliedQuarterRoundCharges = 0;
 
     /**
      * Mission playerControl defs and group->player assignments (`npcControl/NpcControlRegistry.ts`).
@@ -923,7 +918,6 @@ export class GameEngine implements EngineContext {
         this.appliedRoundStartRecovery = false;
         this.appliedMidRoundRecovery = false;
         this.appliedDotTicks = 0;
-        this.appliedQuarterRoundCharges = 0;
         clearUnitTileTransitionState();
         this.crowdSpacingManager.clear();
         this.pathfindingManager.clear();
@@ -1665,7 +1659,6 @@ export class GameEngine implements EngineContext {
             this.appliedRoundStartRecovery = false;
             this.appliedMidRoundRecovery = false;
             this.appliedDotTicks = 0;
-            this.appliedQuarterRoundCharges = 0;
         }
     }
 
@@ -1963,8 +1956,8 @@ export class GameEngine implements EngineContext {
 
     /**
      * Round timer milestones (same cadence as UI round progress: 0% and 50%).
-     * Use refills run at round start; quarter-round charges at 0/25/50/75%; all DoT effects tick
-     * DOT_TICKS_PER_ROUND times per round.
+     * All DoT effects tick DOT_TICKS_PER_ROUND times per round. Ability uses recover on their own timers
+     * (`tickAbilityRecovery`), not here.
      */
     private processRoundProgressMilestones(roundTime: number): void {
         const bleedFx = {
@@ -1972,28 +1965,12 @@ export class GameEngine implements EngineContext {
             generateRandomInteger: (min: number, max: number) => this.generateRandomInteger(min, max),
         };
         if (!this.appliedRoundStartRecovery) {
-            const surgeUnit = this.units.find(u => u.isPlayerControlled() && u.isAlive());
-            const roundChargeAbilityIds = surgeUnit ? getRoundChargeEligibleAbilityIds(surgeUnit) : [];
-            this.eventBus.emit('round_start', {
-                roundNumber: this.roundNumber,
-                roundChargeCount: roundChargeAbilityIds.length,
-                roundChargeAbilityIds,
-            });
+            this.eventBus.emit('round_start', { roundNumber: this.roundNumber });
             this.state.unitManager.onRoundStart(this.roundNumber, this);
             this.state.ninjutsuManager?.onRoundStart(this.roundNumber, countNinjutsuEnemyUnits(this.units));
             this.applyItemRoundStartRecoveryCharges();
             runUnitComponentRoundMilestone('round_start', this.buildUnitComponentContext(0));
             this.appliedRoundStartRecovery = true;
-        }
-        const quarter = ROUND_DURATION / QUARTER_ROUND_CHARGES_PER_ROUND;
-        while (
-            this.appliedQuarterRoundCharges < QUARTER_ROUND_CHARGES_PER_ROUND
-            && roundTime >= this.appliedQuarterRoundCharges * quarter
-        ) {
-            for (const unit of this.units) {
-                if (unit.isAlive()) grantQuarterRoundChargesToEligibleAbilities(unit);
-            }
-            this.appliedQuarterRoundCharges++;
         }
         if (!this.appliedMidRoundRecovery && roundTime >= ROUND_DURATION / 2) {
             runUnitComponentRoundMilestone('round_half', this.buildUnitComponentContext(0));

@@ -49,7 +49,7 @@ export const ICE_SHARDS_ICE_MODE = 'ice';
 export const ICE_SHARDS_BLOOD_MODE = 'blood';
 /** Each shard passes through this many enemies and stops on the next. */
 export const ICE_SHARDS_PIERCE = 1;
-/** Same uses (and round refill) as Blood Shard; the Ice mode also needs a use left. */
+/** Same uses (and recovery) as Blood Shard; the Ice mode also needs a use left. */
 export const ICE_SHARDS_MAX_USES = BLOOD_SHARD_MAX_USES;
 export const ICE_SHARDS_RANGE = BLOOD_SHARD_RANGE;
 export const ICE_SHARDS_PROJECTILE_SPEED = BLOOD_SHARD_PROJECTILE_SPEED;
@@ -118,7 +118,6 @@ export const IceShardsAbility_1502 = defineAbility({
     resourceCost: { resourceId: ResourceId.Water, amount: ICE_SHARDS_WATER_COST },
     rechargeTurns: 1,
     maxUses: ICE_SHARDS_MAX_USES,
-    recoveries: BloodShardAbility_0304.recoveries,
     prefireTime: ICE_SHARDS_PACING.firstThrow,
     windupMovement: 'heavy',
     aiSettings: { minRange: 0, maxRange: ICE_SHARDS_RANGE },

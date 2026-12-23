@@ -12,7 +12,7 @@
  *   0.30â€“1.55  cooldown
  */
 
-import type { AbilityRecoveryRule, AbilityStatic } from '../../abilities/Ability';
+import type { AbilityStatic } from '../../abilities/Ability';
 import { AbilityEventType } from '../../abilities/Ability';
 import { setupWindupLungePayload } from '../../abilities/WindupLunge';
 import { resolveTooltipContext } from '../../abilities/abilityModifierHelpers';
@@ -37,9 +37,6 @@ import { type CardDef } from '../types';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Warrior)}03`;
 const MAX_USES = 2;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 2, usesRecovered: 2 },
-];
 
 const BASE_MAX_RANGE = 25;
 export const SWING_STICK_DAMAGE = 10;
@@ -121,7 +118,6 @@ export const SwingStickAbility_0103: AbilityStatic = {
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: 0.2,
     windupMovement: 'stopped',
     getAbilityStates(): [] {

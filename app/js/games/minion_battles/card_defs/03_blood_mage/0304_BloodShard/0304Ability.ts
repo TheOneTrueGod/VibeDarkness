@@ -5,7 +5,7 @@
  * Knife, so the mage can chip at enemies between the slower, riskier Mend / Burst / Protect casts.
  */
 
-import type { AbilityRecoveryRule, AttackBlockedInfo, IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import type { AttackBlockedInfo, IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
 import type { AbilityEngineContext } from '../../../abilities/AbilityEngineContext';
@@ -61,10 +61,6 @@ const SPLINTER_PREVIEW_COLOR = 0xb91c1c;
 const IMPACT_DURATION = 0.25;
 const WINDUP_MIST_DURATION = BLOOD_SHARD_PROFILE.windupEnd + 0.1;
 const PREVIEW_COLOR = 0xdc2626;
-
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: BLOOD_SHARD_MAX_USES },
-];
 
 const BLOOD_SHARD_PROJECTILE_URL = new URL('../../../assets/projectiles/blood_shard.svg', import.meta.url).href;
 
@@ -272,7 +268,6 @@ export const BloodShardAbility_0304 = defineAbility({
     // No hpCostGate override — default 'requireSurplus' (must have hp > HP_COST to cast).
     rechargeTurns: 1,
     maxUses: BLOOD_SHARD_MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: BLOOD_SHARD_PROFILE.prefireTime,
     windupMovement: 'heavy',
     aiSettings: { minRange: 0, maxRange: BLOOD_SHARD_RANGE },

@@ -1,3 +1,4 @@
+import { tickAbilityRecovery } from '../../abilities/abilityUses';
 import type { Unit } from './Unit';
 import type { EngineContext } from '../EngineContext';
 import type { TerrainManager } from '../../terrain/TerrainManager';
@@ -128,13 +129,15 @@ export interface UnitMovementTickOptions {
 }
 
 /**
- * Per-tick upkeep that runs on world time, not on the unit's step: buff `onGameTick` hooks, buff expiry and the
- * wait lockout. Runs once per tick, including for frozen units (a `freeze` buff must still be able to expire).
+ * Per-tick upkeep that runs on world time, not on the unit's step: ability use recovery, buff `onGameTick` hooks,
+ * buff expiry and the wait lockout. Runs once per tick, including for frozen units (a `freeze` buff must still be able to expire).
  */
 export function tickUnitUpkeep(unit: Unit, dt: number, engine: unknown): void {
     const eng = engine as { gameTime: number; roundNumber: number };
     const gameTime = eng.gameTime;
     const roundNumber = eng.roundNumber ?? 1;
+
+    tickAbilityRecovery(unit, dt);
 
     // Per-tick buff hooks (e.g. gravity locus field pulses) run before the expiry check
     const engCtx = engine as EngineContext;

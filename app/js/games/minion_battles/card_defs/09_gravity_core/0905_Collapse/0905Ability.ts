@@ -346,8 +346,6 @@ export const CollapseAbility = defineAbility({
     resourceCost: { resourceId: 'gravity', amount: COLLAPSE_GRAVITY_COST },
     rechargeTurns: 1,
     maxUses: COLLAPSE_MAX_USES,
-    // All uses return each round (recovery is clamped to maxUses).
-    recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: COLLAPSE_MAX_USES }],
     prefireTime: COLLAPSE_PREFIRE_TIME,
     windupMovement: 'swift',
     abilityTimings: [

@@ -22,6 +22,8 @@ export const ABILITY_MODE_STRIP_HEIGHT_PX = 18;
  * lift padding and is not clipped by the hand row.
  */
 export const ABILITY_USE_DIAMOND_SIZE_PX = ABILITY_CARD_LIFT_PADDING_Y_PX * 2;
+/** Diameter of the circle for the use being recovered: larger than a diamond, so its countdown is readable. */
+export const ABILITY_USE_RECOVERING_SIZE_PX = 22;
 /** Space between use diamonds along the card's bottom edge. */
 export const ABILITY_USE_DIAMOND_GAP_PX = 4;
 /** Smallest a diamond shrinks to when a card has many uses. */

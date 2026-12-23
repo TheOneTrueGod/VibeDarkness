@@ -23,7 +23,6 @@ import {
     canUseAbilityNow,
     consumeAbilityUse as consumeAbilityUseUtil,
     ensureAbilityRuntimeState as ensureAbilityRuntimeStateUtil,
-    grantRoundChargesToEligibleAbilities,
     syncNestedCardAbilityState,
 } from '../../abilities/abilityUses';
 import type { ResolvedTarget } from '../types';
@@ -786,7 +785,6 @@ export class Unit extends GameObject {
     // ---- Ability management OOP wrappers ----
 
     addRecoveryCharge(type: import('../../abilities/abilityUses').RecoveryChargeType, amount: number, rng: () => number): void { addRecoveryChargeToUnitAbilities(this, type, amount, rng); }
-    grantRoundCharges(): void { grantRoundChargesToEligibleAbilities(this); }
     syncNestedCardState(): void { syncNestedCardAbilityState(this); }
     ensureAbilityRuntimeState(abilityId: string): void { ensureAbilityRuntimeStateUtil(this, abilityId); }
     canUseAbility(ability: AbilityStatic): boolean { return canUseAbilityNow(this, ability); }

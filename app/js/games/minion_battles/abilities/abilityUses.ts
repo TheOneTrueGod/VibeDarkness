@@ -5,7 +5,8 @@ import {
     type AbilityTag,
     type RecoveryChargeType,
 } from './Ability';
-import type { Unit } from '../game/units/Unit';
+import { ROUND_DURATION } from '../game/gameConstants';
+import type { Unit, UnitAbilityRuntimeState } from '../game/units/Unit';
 import type { EventBus } from '../game/EventBus';
 import { NODE_IRON_WRISTS, WEAPONS_TREE_ID } from '../../../researchTrees/trees/weaponTreeIds';
 import { getAbility } from './AbilityRegistry';
@@ -20,46 +21,94 @@ export type { RecoveryChargeType, AbilityRecoveryRule };
 export interface AbilityUseConfig {
     maxUses: number;
     startingUses?: number;
-    /** Charge rules that still apply. Empty when the ability refills every round. */
-    recoveries: AbilityRecoveryRule[];
-    /** Round start sets current uses to max uses. Charge rules are not applied. */
-    refillsEachRound: boolean;
+    /** Charge rules that restore uses (energy, command, ...), separate from the recovery timer. */
+    recoveries: readonly AbilityRecoveryRule[];
+    /** World seconds to recover one use at base max uses, or null when uses do not come back over time. */
+    recoverySeconds: number | null;
 }
 
-const DEFAULT_USE_CONFIG: AbilityUseConfig = {
-    maxUses: 1,
-    recoveries: [],
-    refillsEachRound: true,
-};
+/** Slack for summed tick lengths, so a use lands on its own tick rather than the one after. */
+const RECOVERY_EPSILON_SECONDS = 1e-6;
 
 /**
- * Default recovery is a full refill at round start.
- * An explicit empty `recoveries` array opts out.
- * Any non-stamina charge rule opts out (those charges still restore uses).
- * A stamina-only rule is the old default and now refills fully.
+ * World seconds for one use to come back with `maxUses` uses, or null when time never restores any.
+ *
+ * `AbilityStatic.recoverySeconds` wins. Otherwise a full set of uses takes one round, so extra max uses
+ * (research) also shorten the wait. Abilities with charge rules recover from those charges alone, and
+ * passives and `free` abilities never spend a use.
  */
-export function abilityRefillsUsesEachRound(ability: Pick<AbilityStatic, 'recoveries'> | undefined): boolean {
-    if (!ability) return true;
-    const recoveries = ability.recoveries;
-    if (recoveries === undefined) return true;
-    if (recoveries.length === 0) return false;
-    return recoveries.every((rule) => rule.chargeType === 'staminaCharge');
+export function resolveRecoverySeconds(
+    ability: Pick<AbilityStatic, 'recoverySeconds' | 'recoveries' | 'passive' | 'tags'> | undefined,
+    maxUses: number,
+): number | null {
+    if (ability?.passive || ability?.tags?.includes('free')) return null;
+    const authored = ability?.recoverySeconds;
+    if (authored !== undefined) return authored !== null && authored > 0 ? authored : null;
+    if (ability?.recoveries?.length) return null;
+    return maxUses > 0 && Number.isFinite(maxUses) ? ROUND_DURATION / maxUses : null;
 }
 
 export function getAbilityUseConfig(abilityId: string): AbilityUseConfig {
     const ability = getAbility(abilityId);
-    if (!ability) return { ...DEFAULT_USE_CONFIG, recoveries: [] };
-    const refillsEachRound = abilityRefillsUsesEachRound(ability);
-    const raw = ability.recoveries ?? [];
-    const recoveries = refillsEachRound
-        ? []
-        : raw.filter((rule) => rule.chargeType !== 'staminaCharge');
+    const maxUses = ability?.getMaxUses?.() ?? ability?.maxUses ?? 1;
     return {
-        maxUses: ability.getMaxUses?.() ?? ability.maxUses ?? DEFAULT_USE_CONFIG.maxUses,
-        startingUses: ability.startingUses,
-        recoveries,
-        refillsEachRound,
+        maxUses,
+        startingUses: ability?.startingUses,
+        recoveries: ability?.recoveries ?? [],
+        recoverySeconds: resolveRecoverySeconds(ability, maxUses),
     };
+}
+
+/** World seconds for `unit` to recover one use of `abilityId`, with its current max uses. Null: not over time. */
+export function getUnitRecoverySeconds(unit: Unit, abilityId: string): number | null {
+    const poolId = getUsesPoolAbilityId(abilityId);
+    const maxUses = unit.abilityRuntime[poolId]?.maxUses;
+    return maxUses === undefined
+        ? getAbilityUseConfig(poolId).recoverySeconds
+        : resolveRecoverySeconds(getAbility(poolId), maxUses);
+}
+
+/** Progress of the use `runtime` is recovering now. Null: at max uses, or not recovering over time. */
+export function getRecoveryProgress(
+    abilityId: string,
+    runtime: Pick<UnitAbilityRuntimeState, 'currentUses' | 'maxUses' | 'recoveryElapsed'>,
+): { fraction: number; secondsLeft: number } | null {
+    if (runtime.currentUses >= runtime.maxUses) return null;
+    const seconds = resolveRecoverySeconds(getAbility(getUsesPoolAbilityId(abilityId)), runtime.maxUses);
+    if (seconds === null) return null;
+    const elapsed = Math.min(seconds, runtime.recoveryElapsed ?? 0);
+    return { fraction: elapsed / seconds, secondsLeft: seconds - elapsed };
+}
+
+/**
+ * Advance every spent ability's recovery timer by `worldDt` WORLD seconds (never the unit's own local step),
+ * so haste, slow and freezes on the unit leave its recovery alone. One use comes back at a time; the timer
+ * carries over to the next missing use and stops at max uses. Called once per tick from `tickUnitUpkeep`.
+ */
+export function tickAbilityRecovery(unit: Unit, worldDt: number): void {
+    if (worldDt <= 0 || !unit.isAlive()) return;
+    let advanced = false;
+    let restored = false;
+    for (const abilityId in unit.abilityRuntime) {
+        const runtime = unit.abilityRuntime[abilityId]!;
+        if (runtime.currentUses >= runtime.maxUses) {
+            if (runtime.recoveryElapsed) runtime.recoveryElapsed = 0;
+            continue;
+        }
+        if (sharesUses(abilityId)) continue;
+        const seconds = resolveRecoverySeconds(getAbility(abilityId), runtime.maxUses);
+        if (seconds === null) continue;
+        let elapsed = (runtime.recoveryElapsed ?? 0) + worldDt;
+        while (elapsed >= seconds - RECOVERY_EPSILON_SECONDS && runtime.currentUses < runtime.maxUses) {
+            elapsed = Math.max(0, elapsed - seconds);
+            runtime.currentUses += 1;
+            restored = true;
+        }
+        runtime.recoveryElapsed = runtime.currentUses < runtime.maxUses ? elapsed : 0;
+        advanced = true;
+    }
+    if (restored) syncNestedCardAbilityState(unit);
+    else if (advanced) syncSharedUses(unit);
 }
 
 export function ensureAbilityRuntimeState(unit: Unit, abilityId: string): void {
@@ -177,6 +226,8 @@ export function consumeAbilityUse(unit: Unit, abilityId: string, eventBus?: Even
     ensureAbilityRuntimeState(unit, abilityId);
     const runtime = unit.abilityRuntime[abilityId];
     if (!runtime || runtime.currentUses <= 0) return false;
+    // The timer starts with the first missing use, not from leftovers of a refunded one.
+    if (runtime.currentUses >= runtime.maxUses) runtime.recoveryElapsed = 0;
     runtime.currentUses -= 1;
     if (runtime.currentUses === 0) {
         evaluateSwapTriggers(unit, { type: 'abilityExhausted', abilityId }, eventBus);
@@ -219,19 +270,6 @@ function addAbilityUses(unit: Unit, abilityIdArg: string, amount: number): void 
     const runtime = unit.abilityRuntime[abilityId];
     if (!runtime) return;
     runtime.currentUses = Math.min(runtime.maxUses, runtime.currentUses + amount);
-    syncNestedCardAbilityState(unit);
-}
-
-/** Round start: abilities on the default recovery refill to max uses. Opt-outs are left alone. */
-export function refillUsesAtRoundStart(unit: Unit): void {
-    for (const abilityId of getAbilityIdsEligibleForRecovery(unit)) {
-        if (sharesUses(abilityId)) continue;
-        if (!abilityRefillsUsesEachRound(getAbility(abilityId))) continue;
-        ensureAbilityRuntimeState(unit, abilityId);
-        const runtime = unit.abilityRuntime[abilityId];
-        if (!runtime) continue;
-        runtime.currentUses = runtime.maxUses;
-    }
     syncNestedCardAbilityState(unit);
 }
 
@@ -462,53 +500,6 @@ function getAbilityIdsEligibleForRecovery(unit: Unit): string[] {
         }
     }
     return [...allAbilityIds];
-}
-
-/** Abilities that will receive a roundCharge at round start (pre-recovery snapshot). */
-export function getRoundChargeEligibleAbilityIds(unit: Unit): string[] {
-    return unit.abilities.filter((abilityId) =>
-        canAbilityReceiveRecoveryCharge(unit, abilityId, 'roundCharge'),
-    );
-}
-
-/**
- * One roundCharge per eligible ability at round start (not random pool distribution), then the
- * research `roundRecoveryFlat` uses (e.g. Earth Attuned on the claws), capped at max uses.
- * Mode-swap abilities (e.g. Throw Rock attached to Throw Charged Rock) recover too, though they
- * hold no slot of their own.
- */
-export function grantRoundChargesToEligibleAbilities(unit: Unit): void {
-    for (const abilityId of getAbilityIdsEligibleForRecovery(unit)) {
-        if (!canAbilityReceiveRecoveryCharge(unit, abilityId, 'roundCharge')) continue;
-        applyRecoveryChargeToAbility(unit, abilityId, 'roundCharge', 1);
-    }
-    applyResearchRoundRecovery(unit);
-    syncNestedCardAbilityState(unit);
-}
-
-/** Quarter-round charges handed out each round: at 0%, 25%, 50% and 75% of the round timer. */
-export const QUARTER_ROUND_CHARGES_PER_ROUND = 4;
-
-/** One quarterRoundCharge per eligible ability (one with a `quarterRoundCharge` recovery rule, mode-swap abilities included), capped at max uses. */
-export function grantQuarterRoundChargesToEligibleAbilities(unit: Unit): void {
-    let granted = false;
-    for (const abilityId of getAbilityIdsEligibleForRecovery(unit)) {
-        if (!canAbilityReceiveRecoveryCharge(unit, abilityId, 'quarterRoundCharge')) continue;
-        granted = applyRecoveryChargeToAbility(unit, abilityId, 'quarterRoundCharge', 1) || granted;
-    }
-    if (granted) syncNestedCardAbilityState(unit);
-}
-
-/** Restores `roundRecoveryFlat` uses (from research modifiers) to each of the unit's abilities. */
-function applyResearchRoundRecovery(unit: Unit): void {
-    for (const abilityId of unit.abilities) {
-        const flat = unit.abilityModifiers[abilityId]?.roundRecoveryFlat ?? 0;
-        if (flat <= 0) continue;
-        ensureAbilityRuntimeState(unit, abilityId);
-        const runtime = unit.abilityRuntime[abilityId];
-        if (!runtime) continue;
-        runtime.currentUses = Math.min(runtime.maxUses, runtime.currentUses + flat);
-    }
 }
 
 function canAbilityAppearAsNestedParent(unit: Unit, abilityId: string): boolean {

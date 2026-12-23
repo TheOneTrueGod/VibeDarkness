@@ -156,6 +156,7 @@ export function serializeUnit(unit: Unit, currentGameTick: number): Record<strin
                     currentUses: runtime.currentUses,
                     maxUses: runtime.maxUses,
                     recoveryChargesByType: { ...runtime.recoveryChargesByType },
+                    ...(runtime.recoveryElapsed ? { recoveryElapsed: runtime.recoveryElapsed } : {}),
                     active: runtime.active,
                     ...(runtime.replacedAbilityId != null ? { replacedAbilityId: runtime.replacedAbilityId } : {}),
                     ...(runtime.passiveFires != null

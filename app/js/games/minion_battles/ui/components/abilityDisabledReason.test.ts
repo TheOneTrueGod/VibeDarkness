@@ -3,6 +3,7 @@ import { Unit } from '../../game/units/Unit';
 import { DEFAULT_UNIT_RADIUS } from '../../game/units/unit_defs/unitConstants';
 import { getAbility } from '../../abilities/AbilityRegistry';
 import { getAbilityDisabledReason, getDisabledReasonDisplay } from './abilityDisabledReason';
+import { initializeAbilityRuntimeForUnit } from '../../abilities/abilityUses';
 import { AbilityPhase, normalizeAbilityTimingsToIntervals } from '../../abilities/abilityTimings';
 import { petStateOf } from '../../game/units/components/petComponent';
 import { CAST_PRIORITY } from '../../game/units/castPriority';
@@ -54,6 +55,21 @@ describe('no uses remaining on a charge-recovered ability', () => {
 
     it('reports zero per-round gain when no equipment grants the charge', () => {
         expect(noUsesText(makePlayer(0))).toBe('Requires 3 Energy charges. You gain 0 per round.');
+    });
+});
+
+describe('no uses remaining on an ability that recovers over time', () => {
+    it('says how long one use takes at the unit\'s own max uses', () => {
+        const player = makePlayer(0);
+        const id = '0103'; // Swing Stick: no cost, default recovery
+        initializeAbilityRuntimeForUnit(player);
+        player.abilityRuntime[id] = {
+            currentUses: 0, maxUses: 4, recoveryChargesByType: {}, active: true, replacedAbilityId: null,
+        };
+        const reason = getAbilityDisabledReason({
+            playerUnit: player, ability: getAbility(id)!, abilityId: id, currentUses: 0, isMyTurn: true, allUnits: [player],
+        });
+        expect(getDisabledReasonDisplay(reason!).description).toBe('A use recovers every 2.5s.');
     });
 });
 

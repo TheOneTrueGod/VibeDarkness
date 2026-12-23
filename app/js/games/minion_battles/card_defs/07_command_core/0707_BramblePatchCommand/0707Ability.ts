@@ -41,7 +41,7 @@ import { resolveCasterPetAnchor } from '../../../abilities/targeting';
 import { nullHitbox } from '../../../hitboxes';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { defineAbility } from '../../../abilities/defineAbility';
-import type { AbilityRecoveryRule, IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import type { IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import type { AbilityEngineContext } from '../../../abilities/AbilityEngineContext';
 import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
 import { getCastElapsedAt } from '../../../game/time/actorClock';
@@ -49,9 +49,6 @@ import { kinshipCost, BRAMBLE_PATCH_KINSHIP_COST } from '../commandKinshipCosts'
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Command)}07`;
 const MAX_USES = 1;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 
 /** Re-export for callers that historically imported windup from the command card. */
 export const BRAMBLE_PATCH_COMMAND_WINDUP = BRAMBLE_PATCH_WINDUP;
@@ -147,7 +144,6 @@ export const BramblePatchCommandAbility_0707 = defineAbility({
     resourceCost: kinshipCost(BRAMBLE_PATCH_KINSHIP_COST),
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: BRAMBLE_PATCH_STRIKE_AT,
     windupMovement: 'swift',
     targets: [],

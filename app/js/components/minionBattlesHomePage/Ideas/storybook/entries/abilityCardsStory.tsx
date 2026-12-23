@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import AbilitySlot from '../../../../../games/minion_battles/ui/components/AbilitySlot';
 import { ComboMeterBadge } from '../../../../../games/minion_battles/ui/components/ComboMeter';
 import { getAbility } from '../../../../../games/minion_battles/abilities/AbilityRegistry';
+import { getAbilityUseConfig, resolveRecoverySeconds } from '../../../../../games/minion_battles/abilities/abilityUses';
 import type { AbilityStatic } from '../../../../../games/minion_battles/abilities/Ability';
 import type { UnitAbilityRuntimeState } from '../../../../../games/minion_battles/game/units/Unit';
 import {
@@ -22,6 +23,7 @@ import {
     isAbilityTooltipComplexity,
 } from '../../../../../games/minion_battles/ui/abilityTooltipComplexity';
 import {
+    controlNumber,
     controlString,
     type StorybookControl,
     type StorybookControlValues,
@@ -62,9 +64,15 @@ const PAUSES: readonly { value: string; label: string; chain: readonly string[] 
     { value: 'none', label: 'Not at a combo pause', chain: [] },
 ];
 
-function fullUses(ability: AbilityStatic): UnitAbilityRuntimeState {
+/** Uses spent on every card, and how far the use being recovered is (0-100% of its recovery time). */
+function storyRuntime(ability: AbilityStatic, spent: string, progressPct: number): UnitAbilityRuntimeState {
     const maxUses = Math.max(1, ability.maxUses ?? 1);
-    return { currentUses: maxUses, maxUses, recoveryChargesByType: {}, active: true, replacedAbilityId: null };
+    const currentUses = spent === 'all' ? 0 : spent === 'one' ? maxUses - 1 : maxUses;
+    const seconds = resolveRecoverySeconds(ability, maxUses) ?? 0;
+    return {
+        currentUses, maxUses, recoveryElapsed: (seconds * progressPct) / 100,
+        recoveryChargesByType: {}, active: true, replacedAbilityId: null,
+    };
 }
 
 /** Usable at the pause when the paused cast's combo classes admit it (the real bar uses `getAbilityDisabledReason`). */
@@ -79,6 +87,9 @@ function AbilityCardsPreview({ values }: { values: StorybookControlValues }) {
     const [hovered, setHovered] = useState<string | null>(null);
     const pinned = controlString(values, 'tip');
     const pause = PAUSES.find((p) => p.value === controlString(values, 'pause')) ?? PAUSES[0]!;
+    const spent = controlString(values, 'spent');
+    const outOfUses = spent === 'all';
+    const recovery = controlNumber(values, 'recovery');
     const atPause = pause.chain.length > 0;
     const paused = atPause ? getAbility(pause.chain[pause.chain.length - 1]!) : undefined;
     return (
@@ -93,9 +104,12 @@ function AbilityCardsPreview({ values }: { values: StorybookControlValues }) {
                         <AbilitySlot
                             key={id}
                             ability={ability}
-                            runtime={fullUses(ability)}
+                            runtime={storyRuntime(ability, spent, recovery)}
                             isSelected={paused?.id === id}
-                            disabledReason={usable ? null : { reason_id: 'tag_filter_mismatch' }}
+                            disabledReason={!usable ? { reason_id: 'tag_filter_mismatch' } : outOfUses ? {
+                                reason_id: 'no_uses_remaining',
+                                recoverySeconds: getAbilityUseConfig(id).recoverySeconds,
+                            } : null}
                             onSelect={() => {}}
                             isHovered={hovered === id || pinned === id}
                             onHoverChange={(on) => setHovered(on ? id : (h) => (h === id ? null : h))}
@@ -104,7 +118,7 @@ function AbilityCardsPreview({ values }: { values: StorybookControlValues }) {
                             onMobileDescriptionToggle={() => {}}
                             onMobileDescriptionDismiss={() => {}}
                             liftOnHover={false}
-                            comboLink={atPause && usable ? comboFollowUpStatus(id, ability, undefined, pause.chain) : null}
+                            comboLink={atPause && usable && !outOfUses ? comboFollowUpStatus(id, ability, undefined, pause.chain) : null}
                         />
                     );
                 })}
@@ -121,7 +135,7 @@ export const ABILITY_CARDS_STORY: StorybookEntry = {
     id: 'ability-cards',
     name: 'Ability Cards',
     description:
-        'Battle hand cards (AbilitySlot) with the Winddancer hand. At a combo pause each usable card shows COMBO used/allowed or FINISHER between its icon and name. Hover a card for its tooltip (with the windup / active / cooldown timeline), or pin one with tip. complexity overrides the Ability Tooltip Complexity setting (minimal, veryLow, low, high). Minimal says a word for damage and other strengths (Negligible, Tiny, Small, …) and leaves counts as digits. Very Low adds the keyword descriptions. E.g. ?pause=blade (a second Wind Blade is a finisher), ?tip=<ability id>&complexity=minimal.',
+        'Battle hand cards (AbilitySlot) with the Winddancer hand. At a combo pause each usable card shows COMBO used/allowed or FINISHER between its icon and name. Hover a card for its tooltip (with the windup / active / cooldown timeline), or pin one with tip. complexity overrides the Ability Tooltip Complexity setting (minimal, veryLow, low, high). Minimal says a word for damage and other strengths (Negligible, Tiny, Small, …) and leaves counts as digits. Very Low adds the keyword descriptions. spent and recovery show the next use recovering on its pip. E.g. ?spent=one&recovery=70, ?pause=blade (a second Wind Blade is a finisher), ?tip=<ability id>&complexity=minimal.',
     controls: [
         {
             kind: 'select',
@@ -137,6 +151,14 @@ export const ABILITY_CARDS_STORY: StorybookEntry = {
             options: [{ value: 'none', label: 'None (hover a card)' }, ...HAND.map((id) => ({ value: id, label: getAbility(id)?.name ?? id }))],
             defaultValue: 'none',
         },
+        {
+            kind: 'select',
+            id: 'spent',
+            label: 'Uses spent',
+            options: [{ value: 'none', label: 'None' }, { value: 'one', label: 'One' }, { value: 'all', label: 'All' }],
+            defaultValue: 'none',
+        },
+        { kind: 'range', id: 'recovery', label: 'Recovery progress', min: 0, max: 99, defaultValue: 40, unit: '%' },
         TOOLTIP_COMPLEXITY_CONTROL,
     ],
     render: (values) => (

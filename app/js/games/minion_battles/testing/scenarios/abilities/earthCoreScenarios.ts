@@ -998,8 +998,7 @@ const GS_EXPECTED_ROCK = GS_ROCK_CELLS.length * GATHER_STONE_ROCK_RESOURCE_PER_T
 
 export const earthCoreGatherStoneRockHarvestScenario: ScenarioDefinition = {
     id: 'earth_core_0536_gather_stone_rock_harvest',
-    // The Throw Rock use refund per 2 tiles is covered by 0536Ability.test.ts: round-start recovery
-    // refills every use on a scenario's first tick, so a scenario cannot start with spent throws.
+    // The Throw Rock use refund per 2 tiles is covered by 0536Ability.test.ts.
     title: 'Gather Stone (0536) breaks every rock tile in the patch and banks rock',
     category: 'ability',
     maxDurationMs: 5000,

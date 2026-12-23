@@ -234,7 +234,7 @@ export const IMPACT_WALL_ROCK_COST = 2;
 /** Uses of Rock Spike per round. */
 export const ROCK_SPIKE_MAX_USES = 2;
 
-/** Uses of Impact Wall per round (refilled each round), one more than Rock Spike. */
+/** Uses of Impact Wall per round, one more than Rock Spike. */
 export const IMPACT_WALL_MAX_USES = ROCK_SPIKE_MAX_USES + 1;
 
 /** Rounds before Rock Spike can be recast. */

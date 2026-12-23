@@ -111,13 +111,6 @@ describe('Bramble Patch command 0707', () => {
         expect(ability?.abilitySource).toEqual({ type: 'pet', selector: 'nearest', requireFree: true });
     });
 
-    it('recovers one use per roundCharge (not stamina)', () => {
-        const ability = getAbility('0707');
-        expect(ability?.recoveries).toEqual([
-            { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-        ]);
-    });
-
     it('confirms a 5x5 square when the owner has Overgrowth', () => {
         const ability = getAbility('0707')!;
         const owner = { abilityModifiers: { '0706': { tileAreaRadiusFlat: 1 } } } as unknown as Unit;

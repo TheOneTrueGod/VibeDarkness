@@ -9,7 +9,7 @@
  * The first block refunds the Charge it cost. Either mode puts the buckler away.
  * Equipped weapon abilities stay.
  * The buckler starts out of ammo: a battle opens on this card. Other held weapons stay.
- * Costs Charge. Two uses, both recovered at each round start.
+ * Costs Charge. Two uses, both recovered over a round.
  */
 
 import { AbilityEventType } from '../../../abilities/Ability';
@@ -22,7 +22,6 @@ import { ResourceId } from '../../../resources/resourceIds';
 import {
     ARMORY_CREATE_RESOURCE_COSTS,
     ARMORY_CREATE_MAX_USES,
-    ARMORY_CREATE_RECOVERIES,
     ARMORY_CONJURE_ORBIT,
     ARMORY_SHIELD_WEAPON_ID,
     CREATE_SHIELD_ABILITY_ID,
@@ -55,7 +54,6 @@ export const CreateShieldAbility_1008 = defineDirectionalShield({
     resourceCosts: ARMORY_CREATE_RESOURCE_COSTS,
     rechargeTurns: 1,
     maxUses: ARMORY_CREATE_MAX_USES,
-    recoveries: ARMORY_CREATE_RECOVERIES,
     duration: CREATE_SHIELD_CAST_DURATION,
     conjureEndAt: CREATE_SHIELD_CONJURE_DURATION,
     freeInterruptAt: CREATE_SHIELD_INTERRUPT_AT,

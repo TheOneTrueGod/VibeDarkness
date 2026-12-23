@@ -58,6 +58,7 @@ export interface MultiChargeAttackConfig {
 	requiredTags?: readonly UnitTag[];
 	forbiddenTags?: readonly UnitTag[];
 	maxUses?: number;
+	recoverySeconds?: number | null;
 	recoveries?: readonly AbilityRecoveryRule[];
 	/** Apply juggernaut tag to windup/dash intervals (enemy charge pattern). */
 	juggernautDuringActive?: boolean;
@@ -93,6 +94,7 @@ export class MultiChargeAttack extends AbilityBase<MultiChargeNote> {
 	readonly requiredTags?: readonly UnitTag[];
 	readonly forbiddenTags?: readonly UnitTag[];
 	readonly maxUses: number;
+	readonly recoverySeconds?: number | null;
 	readonly recoveries?: readonly AbilityRecoveryRule[];
 	readonly interruptPolicy = { beforeCooldown: 'skipToCooldown' as const };
 
@@ -181,6 +183,7 @@ export class MultiChargeAttack extends AbilityBase<MultiChargeNote> {
 		if (config.requiredTags) this.requiredTags = config.requiredTags;
 		if (config.forbiddenTags) this.forbiddenTags = config.forbiddenTags;
 		this.maxUses = config.maxUses ?? 1;
+		if (config.recoverySeconds !== undefined) this.recoverySeconds = config.recoverySeconds;
 		if (config.recoveries) this.recoveries = config.recoveries;
 	}
 

@@ -8,7 +8,6 @@ import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { payHpCost } from '../../../abilities/hpCost';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { resolveTargetToPoint } from '../../../abilities/targeting';
-import type { AbilityRecoveryRule } from '../../../abilities/Ability';
 import type { EngineContext } from '../../../game/EngineContext';
 import { ShieldBuff } from '../../../buffs/ShieldBuff';
 import {
@@ -59,10 +58,6 @@ const TRAVEL_FLIGHT_DURATION = BLOOD_MIST_TRAVEL_DEFAULT_DURATION;
 const TRAVEL_HANG_TIME = WINDUP_DURATION - TRAVEL_FLIGHT_DURATION;
 const TARGET_LABEL = 'Ally';
 
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
-
 // includeCaster: Blood Mend can shield the caster themselves, not just other allies.
 // The circle drawn around the hovered ally is Rend's area.
 const BLOOD_MEND_HITBOX = unitRangeWithAllySplashHitbox(HEAL_RANGE, BLOOD_MAGE_ALLY_SPLASH_RADIUS, true);
@@ -105,7 +100,6 @@ export const BloodMendAbility_0301 = defineAbility({
     hpCostGate: 'floorAtOne',
     rechargeTurns: 1,
     maxUses: 1,
-    recoveries: RECOVERIES,
     prefireTime: WINDUP_DURATION,
     windupMovement: 'swift',
     aiSettings: { minRange: 0, maxRange: HEAL_RANGE },

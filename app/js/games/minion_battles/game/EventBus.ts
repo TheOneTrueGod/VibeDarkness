@@ -183,10 +183,6 @@ export interface TurnStartEvent {
 
 export interface RoundStartEvent {
     roundNumber: number;
-    /** Number of player abilities that will receive roundCharge at round start. */
-    roundChargeCount?: number;
-    /** Ability ids that will receive roundCharge (computed before recovery is applied). */
-    roundChargeAbilityIds?: string[];
 }
 
 export interface TurnEndEvent {

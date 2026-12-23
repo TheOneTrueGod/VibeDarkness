@@ -40,7 +40,6 @@ import {
     FORCE_PUSH_WALL_UNIT_DAMAGE,
 } from '../gravityConstants';
 import { ForcePushAbility, isForcePushTarget } from './0902Ability';
-import { getAbilityUseConfig } from '../../../abilities/abilityUses';
 
 const TICK_DT = FIXED_DT;
 
@@ -191,13 +190,6 @@ describe('ForcePushAbility', () => {
         expect(getWindupMovementMultiplier(ForcePushAbility, 0)).toBe(GRAVITY_CAST_MOVE_MULT);
         expect(getWindupMovementMultiplier(ForcePushAbility, end - 0.001)).toBe(GRAVITY_CAST_MOVE_MULT);
         expect(getWindupMovementMultiplier(ForcePushAbility, end)).toBe(1);
-    });
-
-    it('refills every use at round start', () => {
-        const config = getAbilityUseConfig(ForcePushAbility.id);
-        expect(config.maxUses).toBe(ForcePushAbility.maxUses);
-        expect(config.refillsEachRound).toBe(true);
-        expect(config.recoveries).toEqual([]);
     });
 
     it('rejects bosses and structures unless the boss is exposed', () => {

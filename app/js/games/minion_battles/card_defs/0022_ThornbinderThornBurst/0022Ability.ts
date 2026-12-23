@@ -27,7 +27,7 @@ export const THORN_BURST_LOCK_TIME = THORN_BURST_BASE_WINDUP * 1.5;
 export const THORN_BURST_FLIGHT_DURATION = 1.6;
 const THORN_BURST_ARC_HEIGHT = 80;
 const THORN_BURST_COOLDOWN = 1.2;
-/** Uses per round. No `recoveries` set, so round start refills all 3 (the default refill). */
+/** Uses held; a full set recovers over a round (the default). */
 export const THORN_BURST_MAX_USES = 3;
 
 export const ThornbinderThornBurstAbility: AbilityStatic = defineLobbedBlast({

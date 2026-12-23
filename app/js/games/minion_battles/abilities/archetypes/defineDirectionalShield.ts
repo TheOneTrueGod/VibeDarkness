@@ -55,6 +55,7 @@ export interface DirectionalShieldConfig {
     resourceCosts?: AbilityStatic['resourceCosts'];
     rechargeTurns?: number;
     maxUses?: number;
+    recoverySeconds?: number | null;
     recoveries?: readonly AbilityRecoveryRule[];
 
     // ---- Timings ----
@@ -388,6 +389,7 @@ export function defineDirectionalShield(config: DirectionalShieldConfig): Abilit
         ...(config.resourceCosts !== undefined ? { resourceCosts: config.resourceCosts } : {}),
         rechargeTurns: config.rechargeTurns ?? 0,
         maxUses: config.maxUses,
+        recoverySeconds: config.recoverySeconds,
         recoveries: config.recoveries,
         prefireTime: blockEnd,
         ...(config.windupMovement !== undefined ? { windupMovement: config.windupMovement } : {}),

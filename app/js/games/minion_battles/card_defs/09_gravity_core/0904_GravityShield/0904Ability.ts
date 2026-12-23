@@ -92,7 +92,6 @@ export const GravityShieldAbility = defineAbility({
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 }],
     prefireTime: GRAVITY_SHIELD_PREFIRE_TIME,
     aiSettings: { minRange: 0, maxRange: GRAVITY_SHIELD_MAX_RANGE },
     clearMovementOnComplete: true,

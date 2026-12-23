@@ -2,7 +2,7 @@
  * EarthCoreThrowRock - Throw Rock's Earth Core variant.
  *
  * Identical to Throw Rock in every way (targeting, timing, damage, More Rock/More Power
- * research) except it costs 1 rock resource per throw instead of a stamina-charged use,
+ * research) except it costs 1 rock resource per throw instead of a recovering use,
  * and never runs out. Granted by researching Earth Core, which replaces the base Throw Rock card.
  */
 

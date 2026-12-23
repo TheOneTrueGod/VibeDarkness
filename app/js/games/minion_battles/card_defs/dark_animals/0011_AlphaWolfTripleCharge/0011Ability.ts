@@ -1,14 +1,10 @@
 ﻿import { MultiChargeAttack } from '../../../abilities/templates/MultiChargeAttack';
-import type { AbilityRecoveryRule } from '../../../abilities/Ability';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { UnitTag } from '../../../game/units/unitTag';
 
 const ABILITY_ID = `${formatGroupId(AbilityGroupId.Enemy)}11`;
 
 const MAX_USES = 2;
-const RECOVERIES: AbilityRecoveryRule[] = [
-	{ chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 
 const IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <circle cx="32" cy="32" r="24" fill="#5a1a1a" stroke="#1a1a1a" stroke-width="3"/>
@@ -34,7 +30,6 @@ const alphaWolfTripleCharge = new MultiChargeAttack({
 	tooltipText: 'The enraged Alpha charges three times in quick succession, dealing {5} damage per hit',
 	requiredTags: [UnitTag.Enraged],
 	maxUses: MAX_USES,
-	recoveries: RECOVERIES,
 	juggernautDuringActive: true,
 	rangeIncludesCasterRadius: false,
 	aiNinjutsu: { ignore: true },

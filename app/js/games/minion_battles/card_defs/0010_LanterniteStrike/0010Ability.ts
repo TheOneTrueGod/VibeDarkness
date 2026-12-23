@@ -4,7 +4,8 @@
  * Migrated to CastBehaviours.ProjectileLaunch() on the fire interval.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, AttackBlockedInfo, IAbilityPreviewGraphics } from '../../abilities/Ability';
+import { ROUND_DURATION } from '../../game/gameConstants';
+import type { AbilityStatic, AttackBlockedInfo, IAbilityPreviewGraphics } from '../../abilities/Ability';
 import { AbilityPhase } from '../../abilities/abilityTimings';
 import type { TargetDef } from '../../abilities/targeting';
 import type { ActiveAbility } from '../../game/types';
@@ -39,9 +40,6 @@ const DAMAGE = 2;
 const LIGHT_COLOR = 0xffe080;
 /** One strike at a time; the quarter-round charge brings it back, pacing strikes to one per quarter round. */
 const MAX_USES = 1;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'quarterRoundCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 
 const TOOLTIP_LINES = [
     'Emits a light pulse dealing {{DAMAGE}} damage',
@@ -58,7 +56,8 @@ export const LanterniteStrikeAbility: AbilityStatic = defineAbility({
     resourceCost: null,
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
+    // One strike at a time, paced to the strikes per round.
+    recoverySeconds: ROUND_DURATION / LANTERNITE_STRIKE_ATTACKS_PER_ROUND,
     prefireTime: PREFIRE_TIME,
     windupMovement: 'swift',
     abilityTimings: [

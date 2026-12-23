@@ -99,7 +99,7 @@ export interface AbilityTooltipProps {
     flavorText?: string;
     /** The cast's windup / active / cooldown, drawn as a segmented bar at the bottom of the card. */
     timeline?: SimplifiedTimelineModel;
-    /** Range, area and targets, drawn on one line under the timeline (`getAbilityReach`). */
+    /** Range, area, targets and recovery time, drawn on one line under the timeline (`getAbilityReach`). */
     reach?: AbilityReach;
 }
 

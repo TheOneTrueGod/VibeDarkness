@@ -5,7 +5,7 @@
  * per round. Swapped in by `requiredTags: [Enraged]`; the calm version forbids that tag.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, AttackBlockedInfo } from '../../../abilities/Ability';
+import type { AbilityStatic, AttackBlockedInfo } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import type { TargetDef } from '../../../abilities/targeting';
 import type { Unit } from '../../../game/units/Unit';
@@ -46,10 +46,6 @@ export const FRENZIED_BOLT_PREFIRE_TIME = DISPLACER_BOLT_PREFIRE_TIME * SCALE;
 export const FRENZIED_BOLT_COOLDOWN_SEC = DISPLACER_BOLT_COOLDOWN_SEC * SCALE;
 
 const MAX_USES = DISPLACER_BOLT_ENRAGED_USES_PER_ROUND;
-/** Full refill each stamina charge (once per round), enough for the extra shots. */
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: MAX_USES },
-];
 
 const _base: AbilityStatic = defineAbility({
     id: CARD_ID,
@@ -58,7 +54,6 @@ const _base: AbilityStatic = defineAbility({
     resourceCost: null,
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: FRENZIED_BOLT_PREFIRE_TIME,
     windupMovement: 'medium',
     telegraph: DISPLACER_BOLT_TELEGRAPH,

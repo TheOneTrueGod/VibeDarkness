@@ -30,9 +30,9 @@ function createUnit(config?: Partial<{ id: string; ownerId: string; abilities: s
 
 describe('AbilityEventRuntime', () => {
     it('evaluates built-in AND conditions and executes built-in effects', () => {
-        const caster = createUnit({ id: 'caster', abilities: ['0301'] });
-        ensureAbilityRuntimeState(caster, '0301');
-        const runtime = caster.abilityRuntime['0301'];
+        const caster = createUnit({ id: 'caster', abilities: ['0114'] });
+        ensureAbilityRuntimeState(caster, '0114');
+        const runtime = caster.abilityRuntime['0114'];
         expect(runtime).toBeDefined();
         if (runtime) runtime.currentUses = 0;
 
@@ -60,7 +60,7 @@ describe('AbilityEventRuntime', () => {
                         ],
                         effects: [
                             { type: 'setFlag', flag: 'didHit', value: true },
-                            { type: 'recoverCharge', chargeType: 'roundCharge', amount: 1, recipient: 'randomAbility' },
+                            { type: 'recoverCharge', chargeType: 'energyCharge', amount: 3, recipient: 'randomAbility' },
                         ],
                     },
                 ],
@@ -88,13 +88,13 @@ describe('AbilityEventRuntime', () => {
 
         const matchedRuleIds = triggerAbilityEvent(context);
         expect(matchedRuleIds).toEqual(['combo_rule']);
-        expect(caster.abilityRuntime['0301']?.currentUses).toBe(1);
+        expect(caster.abilityRuntime['0114']?.currentUses).toBe(1);
     });
 
     it('evaluates rules in deterministic priority order and applies OR semantics across rules', () => {
-        const caster = createUnit({ id: 'caster', ownerId: 'p1', abilities: ['0301'] });
-        ensureAbilityRuntimeState(caster, '0301');
-        const runtime = caster.abilityRuntime['0301'];
+        const caster = createUnit({ id: 'caster', ownerId: 'p1', abilities: ['0114'] });
+        ensureAbilityRuntimeState(caster, '0114');
+        const runtime = caster.abilityRuntime['0114'];
         if (runtime) runtime.currentUses = 0;
 
         const activeAbility = { abilityId: 'test_ability', startTime: 0, targets: [{ type: 'pixel' as const }] };
@@ -152,9 +152,9 @@ describe('AbilityEventRuntime', () => {
     });
 
     it('honors maxTriggers condition caps while preserving rule evaluation semantics', () => {
-        const caster = createUnit({ id: 'caster', ownerId: 'p1', abilities: ['0301'] });
-        ensureAbilityRuntimeState(caster, '0301');
-        const runtime = caster.abilityRuntime['0301'];
+        const caster = createUnit({ id: 'caster', ownerId: 'p1', abilities: ['0114'] });
+        ensureAbilityRuntimeState(caster, '0114');
+        const runtime = caster.abilityRuntime['0114'];
         if (runtime) runtime.currentUses = 0;
 
         const activeAbility = { abilityId: 'test_ability', startTime: 0, targets: [{ type: 'pixel' as const }] };
@@ -175,7 +175,7 @@ describe('AbilityEventRuntime', () => {
                     {
                         id: 'single_trigger_recover',
                         conditions: [{ type: 'maxTriggers', count: 1 }],
-                        effects: [{ type: 'recoverCharge', chargeType: 'roundCharge', amount: 1 }],
+                        effects: [{ type: 'recoverCharge', chargeType: 'energyCharge', amount: 3 }],
                     },
                 ],
             },
@@ -204,7 +204,7 @@ describe('AbilityEventRuntime', () => {
         const secondMatchedRuleIds = triggerAbilityEvent(context);
         expect(firstMatchedRuleIds).toEqual(['single_trigger_recover']);
         expect(secondMatchedRuleIds).toEqual([]);
-        expect(caster.abilityRuntime['0301']?.currentUses).toBe(1);
+        expect(caster.abilityRuntime['0114']?.currentUses).toBe(1);
     });
 
     it('keeps declaration order when priorities tie', () => {

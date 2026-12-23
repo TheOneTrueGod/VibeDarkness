@@ -23,9 +23,7 @@ import { worldToTile } from '../../../abilities/tileAreaHelpers';
 import '../../../abilities/AbilityRegistry';
 import {
     consumeAbilityUse,
-    getAbilityUseConfig,
     initializeAbilityRuntimeForUnit,
-    QUARTER_ROUND_CHARGES_PER_ROUND,
 } from '../../../abilities/abilityUses';
 import { FIXED_DT, ROUND_DURATION } from '../../../game/gameConstants';
 import type { GameEngine } from '../../../game/GameEngine';
@@ -304,7 +302,7 @@ describe('Husk Disease Cloud renderProjectilePreview (in-flight)', () => {
 });
 
 describe('Husk Disease Cloud pacing', () => {
-    const QUARTER = ROUND_DURATION / QUARTER_ROUND_CHARGES_PER_ROUND;
+    const HALF_ROUND = ROUND_DURATION / 2;
 
     function stepTo(engine: GameEngine, seconds: number): void {
         for (let guard = 0; engine.gameTime < seconds; guard++) {
@@ -346,27 +344,16 @@ describe('Husk Disease Cloud pacing', () => {
         return spent;
     };
 
-    it('does not refill at round start', () => {
-        expect(getAbilityUseConfig(DISEASE_CLOUD_ABILITY_ID).refillsEachRound).toBe(false);
-    });
-
-    it('gets one use back per half round, not a full refill each round', () => {
+    it('gets one use back per half round, not all of them at round start', () => {
         const { engine, husk } = battleWithHusk();
         stepTo(engine, FIXED_DT);
-        expect(usesOf(husk)).toBe(DiseaseCloudAbility.maxUses);
-        spendAll(husk);
-
-        // Over each later round, exactly two uses come back, at most one per half round.
-        for (let round = 0; round < 2; round++) {
-            const start = round * ROUND_DURATION + QUARTER;
-            stepTo(engine, start + 0.05);
-            expect(spendAll(husk)).toBe(1);
-            stepTo(engine, start + 2 * QUARTER - 0.05);
+        const spentAt = engine.gameTime;
+        expect(spendAll(husk)).toBe(DiseaseCloudAbility.maxUses);
+        for (let half = 1; half <= 4; half++) {
+            stepTo(engine, spentAt + half * HALF_ROUND - 0.05);
             expect(usesOf(husk)).toBe(0);
-            stepTo(engine, start + 2 * QUARTER + 0.05);
+            stepTo(engine, spentAt + half * HALF_ROUND + 0.05);
             expect(spendAll(husk)).toBe(1);
-            stepTo(engine, start + 4 * QUARTER - 0.05);
-            expect(usesOf(husk)).toBe(0);
         }
     });
 });

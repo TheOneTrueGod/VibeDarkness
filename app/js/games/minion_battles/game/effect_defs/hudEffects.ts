@@ -114,7 +114,7 @@ export type ResourceFlightData = {
     particles: ResourceFlightParticle[];
     /** When true, particles scale from 0→1 in the first 15% of flight to produce a pop-out effect. */
     scaleUp: boolean;
-    /** Charge type string (e.g. 'staminaCharge') used to draw the icon inside each particle. */
+    /** Charge type string (e.g. 'energyCharge') used to draw the icon inside each particle. */
     chargeType?: string;
 };
 

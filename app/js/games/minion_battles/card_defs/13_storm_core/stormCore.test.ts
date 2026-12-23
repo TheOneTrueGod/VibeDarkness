@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIXED_DT } from '../../game/gameConstants';
+import { FIXED_DT, ROUND_DURATION } from '../../game/gameConstants';
 import { GameEngine } from '../../game/GameEngine';
 import type { ResolvedTarget } from '../../game/types';
 import type { Unit } from '../../game/units/Unit';
@@ -32,7 +32,7 @@ import { getAbilityTheme } from '../../themes/abilityTheme';
 import { resolveChainHops } from '../../abilities/chainHops';
 import { rainyStormModifier, RAINY_STORM_STATIC_GAIN_MULT } from '../../worldModifiers/presets/rainyStorm';
 import { getAbility } from '../../abilities/AbilityRegistry';
-import { abilityRefillsUsesEachRound } from '../../abilities/abilityUses';
+import { getAbilityUseConfig } from '../../abilities/abilityUses';
 import { keywordGlossaryEntries } from '../../abilities/keywords/keywordRegistry';
 import { getCardDef } from '../index';
 import { LIGHTNING_BOLT_EFFECT_TYPE, STORM_SPARK_EFFECT_TYPE } from '../../game/effect_defs/stormEffects';
@@ -234,7 +234,8 @@ describe('Storm Core research and loadout', () => {
 
     it('every Storm ability recovers all its uses each round', () => {
         for (const id of [ARC_BOLT_ABILITY_ID, STATIC_STEP_ABILITY_ID, CHAIN_LIGHTNING_ABILITY_ID, THUNDERCLAP_ABILITY_ID]) {
-            expect(abilityRefillsUsesEachRound(getAbility(id)), id).toBe(true);
+            const { maxUses, recoverySeconds } = getAbilityUseConfig(id);
+            expect(maxUses * recoverySeconds!, id).toBeCloseTo(ROUND_DURATION);
         }
         expect(getAbility(ARC_BOLT_ABILITY_ID)!.maxUses).toBe(ARC_BOLT_MAX_USES);
         expect(ARC_BOLT_MAX_USES).toBe(3);

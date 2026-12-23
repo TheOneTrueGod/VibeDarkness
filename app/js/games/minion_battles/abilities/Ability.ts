@@ -433,16 +433,10 @@ export interface AbilityKeywordDefs {
     };
 }
 
-/**
- * `quarterRoundCharge`: one charge per eligible ability at 0%, 25%, 50% and 75% of every round
- * (`grantQuarterRoundChargesToEligibleAbilities`). With one max use this paces an ability to once per quarter round.
- */
+/** Charges that restore uses when something grants them. Recovery over time is `AbilityStatic.recoverySeconds`. */
 export type RecoveryChargeType =
-    | 'staminaCharge'
     | 'lightCharge'
     | 'energyCharge'
-    | 'roundCharge'
-    | 'quarterRoundCharge'
     | 'commandCharge';
 
 export interface AbilityRecoveryRule {
@@ -571,8 +565,13 @@ export interface AbilityStatic {
     /** Uses available at battle start when different from maxUses (e.g. Energy Blast starts at 0). */
     readonly startingUses?: number;
     /**
-     * Charge rules that restore uses. Omit to refill every use at round start.
-     * An empty array opts out of that refill. A stamina-only list is treated as the refill default.
+     * World seconds to recover one use. Omit for a full set of uses every round (`ROUND_DURATION / max uses`,
+     * research included). `null`: uses never come back over time. Haste and slow on the caster do not affect it.
+     */
+    readonly recoverySeconds?: number | null;
+    /**
+     * Charge rules that restore uses. With `recoverySeconds` omitted, an ability that has any recovers from
+     * its charges only.
      */
     readonly recoveries?: readonly AbilityRecoveryRule[];
     /** Max-uses lookup. Default implementation returns this.maxUses; override for dynamic values. */

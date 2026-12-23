@@ -10,7 +10,7 @@
  * Timings mirror Punch: 0.0–0.2 windup (lunge), 0.2–0.4 strike, 0.4–1.2 cooldown.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import type { AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { defineMeleeStrike } from '../../../abilities/archetypes/defineMeleeStrike';
 import type { AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
@@ -47,9 +47,6 @@ import { LAY_HANDS_SPELL_CIRCLE_INTENSITY, lightSpellCircle } from '../lightSpel
 const CARD_ID = LAY_HANDS_ABILITY_ID;
 /** Literal form of the id for the typed ability-note map (asserted equal in the test). */
 const NOTE_ID = '0806' as const;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 
 const LAY_HANDS_IMAGE = `<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
   <defs>
@@ -173,7 +170,6 @@ const base = defineMeleeStrike({
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: LAY_HANDS_MAX_USES,
-    recoveries: RECOVERIES,
     damage: LAY_HANDS_PUNCH_DAMAGE,
     range: LAY_HANDS_RANGE,
     thickness: LAY_HANDS_THICKNESS,

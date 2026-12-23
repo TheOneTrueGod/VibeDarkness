@@ -86,7 +86,6 @@ describe('Guard card 0712', () => {
         expect(ability.getRange!(null as unknown as Unit)!.maxRange).toBe(GUARD_RANGE);
         expect(ability.abilitySource).toEqual({ type: 'pet', selector: 'nearest', requireFree: true });
         expect(ability.maxUses).toBe(1);
-        expect(ability.recoveries).toEqual([{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 }]);
     });
 
     it('exiles the free spirit and shields the caster when cast on self', () => {

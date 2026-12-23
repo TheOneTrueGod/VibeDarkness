@@ -5,7 +5,6 @@
  * away evenly over the pact rather than up front, so it rewards a Blood Mage who can stay healthy.
  */
 
-import type { AbilityRecoveryRule } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
@@ -41,10 +40,6 @@ const ACTIVE_END = WINDUP_DURATION + BLOOD_PACT_ACTIVE_DURATION;
 const TRAVEL_FLIGHT_DURATION = 0.3;
 const TRAVEL_HANG_TIME = WINDUP_DURATION - TRAVEL_FLIGHT_DURATION;
 
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
-
 // Other allies only: a pact with yourself would redirect nothing.
 const BLOOD_PACT_HITBOX = unitRangeHitbox(BLOOD_PACT_RANGE);
 
@@ -78,7 +73,6 @@ export const BloodPactAbility_0305 = defineAbility({
     // Default 'requireSurplus' gate (hp > cost to cast), but paid over time by an HpDrainBuff.
     rechargeTurns: 1,
     maxUses: 1,
-    recoveries: RECOVERIES,
     prefireTime: WINDUP_DURATION,
     windupMovement: 'swift',
     aiSettings: { minRange: 0, maxRange: BLOOD_PACT_RANGE },

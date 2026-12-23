@@ -6,7 +6,7 @@
  * starts; it detonates a moment after landing. The AI casts it every other round (rounds 0, 2, 4, ...), second or third quarter of the round only.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import type { AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { AbilityPhase, withJuggernautBeforeCooldown } from '../../../abilities/abilityTimings';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
@@ -71,10 +71,6 @@ const COOLDOWN_END = STRIKE_END + 0.6;
 
 const DARK_PURPLE = 0x9933cc;
 const TELEGRAPH_RED = 0xef4444;
-
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 
 const LIGHT_EATER_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <circle cx="32" cy="32" r="24" fill="#1b1030" stroke="#9933cc" stroke-width="3"/>
@@ -222,7 +218,6 @@ const _base: AbilityStatic = defineAbility({
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: 1,
-    recoveries: RECOVERIES,
     prefireTime: LIGHT_EATER_EXPLODE_TIME,
     windupMovement: 'swift',
     abilityTimings: withJuggernautBeforeCooldown([

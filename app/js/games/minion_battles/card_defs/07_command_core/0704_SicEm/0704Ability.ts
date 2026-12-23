@@ -25,15 +25,11 @@ import { getLocalPlayerUnitFromGameState } from '../../../abilities/abilityModif
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { createPetSourcedMovementPreview } from '../../../abilities/previewHelpers';
-import type { AbilityRecoveryRule } from '../../../abilities/Ability';
 import { nullHitbox } from '../../../hitboxes';
 import { kinshipCost, SIC_EM_KINSHIP_COST } from '../commandKinshipCosts';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Command)}04`;
 const MAX_USES = 2;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 2, usesRecovered: 1 },
-];
 const POUNCE_ABILITY_ID = `${formatGroupId(AbilityGroupId.Command)}02`;
 
 const CAST_DURATION = 0.1;
@@ -101,7 +97,6 @@ export const SicEmAbility = defineAbility({
     resourceCost: kinshipCost(SIC_EM_KINSHIP_COST),
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: 0,
     targets: [],
     abilityTimings: ABILITY_TIMINGS,

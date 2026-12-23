@@ -9,7 +9,7 @@ export type UseDiamondState = 'filled' | 'goneAtRewind' | 'empty';
 /**
  * Pip states for a card. `rewindUses` is set while a click would rewind an ITS preview
  * (`getRewindTargetUnit`): the click acts at the rewind target, so its uses are the filled pips, and any
- * live uses beyond them (for example a round refill during the preview's windup) get the red outline.
+ * live uses beyond them (for example one recovered during the preview's windup) get the red outline.
  */
 export function getUseDiamondStates(
     liveUses: number,

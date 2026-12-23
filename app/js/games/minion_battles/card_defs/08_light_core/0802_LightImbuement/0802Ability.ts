@@ -7,7 +7,7 @@
  *
  * Self-cast with no targets. After a long windup, applies a LightImbueBuff to the caster and
  * generates Light. The buff fires the swap-network trigger which replaces Swing Mace (0115) with
- * Imbued Mace (0803) for one use. Costs no Light. Recovers once per round.
+ * Imbued Mace (0803) for one use. Costs no Light. Recovers over a round.
  */
 
 import { AbilityPhase } from '../../../abilities/abilityTimings';
@@ -57,7 +57,6 @@ export const LightImbuementAbility = defineAbility({
         : null,
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 }],
     prefireTime: PREFIRE_TIME,
     targets: [],
     windupMovement: 'stopped',

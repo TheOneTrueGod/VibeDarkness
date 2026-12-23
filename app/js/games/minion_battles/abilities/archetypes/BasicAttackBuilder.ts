@@ -127,7 +127,7 @@ class BasicAttackBuilderInstance {
             image: config.image ?? '',
             resourceCost: null,
             rechargeTurns: 0,
-            recoveries: [],
+            recoverySeconds: null,
             damage: config.damage,
             range: 30,
             thickness: 20,

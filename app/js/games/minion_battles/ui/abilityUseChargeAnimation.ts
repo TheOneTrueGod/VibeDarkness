@@ -299,8 +299,7 @@ export function useAbilityUseChargeAnimation(
     rule: AbilityChargeAnimRule | undefined,
 ): AnimatedChargeDisplay & { isAnimating: boolean } {
     const N = Math.max(1, rule?.chargesPerRecovery ?? 1);
-    const chargeType = rule?.chargeType ?? 'staminaCharge';
-    const chargeVal = rule ? (runtime.recoveryChargesByType[chargeType] ?? 0) : 0;
+    const chargeVal = rule ? (runtime.recoveryChargesByType[rule.chargeType] ?? 0) : 0;
     const targetSig = `${abilityId}|${runtime.currentUses}|${chargeVal}|${runtime.maxUses}`;
 
     const target = snapshotChargeAnimState(runtime, rule);

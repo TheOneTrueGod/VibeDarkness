@@ -4,10 +4,10 @@
  * Targets a pixel. After windup, creates a projectile that travels up to 200px toward
  * the target. Base 6 damage on hit; **More Power** research increases damage. **More Rock**
  * (Weapons tree) adds a second target and throw on a longer timeline. `buildThrowRockAbility`
- * is reused by Earth Core Throw Rock (0535) with a rock-resource cost instead of stamina uses.
+ * is reused by Earth Core Throw Rock (0535) with a rock-resource cost instead of uses.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, AbilityTag, AttackBlockedInfo, ResourceCost } from '../../abilities/Ability';
+import type { AbilityStatic, AbilityTag, AttackBlockedInfo, ResourceCost } from '../../abilities/Ability';
 import { getAbilityModifier, resolveTooltipContext } from '../../abilities/abilityModifierHelpers';
 import {
     formatTooltipLegacyLines,
@@ -28,7 +28,7 @@ import {
     hasMoreRockResearch,
     ONE_PIXEL_TARGET,
     ROCK_THROW_PROFILE,
-    ROCK_THROW_ROUND_RECOVERIES,
+    ROCK_THROW_RECOVERY_SECONDS,
     THROW_PROJECTILE_SPEED,
     THROW_RANGE,
     THROW_ROCK_SPRITE_CONFIG,
@@ -38,9 +38,6 @@ import {
 } from '../throwSharedTimings';
 
 export const THROW_ROCK_MAX_USES = 4;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 export const THROW_ROCK_BASE_DAMAGE = 6;
 const BASE_DAMAGE = THROW_ROCK_BASE_DAMAGE;
 /** Matches More Power bump used on Throw Charged Rock explosion damage. */
@@ -95,16 +92,16 @@ export interface ThrowRockVariantConfig {
     tags: readonly AbilityTag[];
     resourceCost: ResourceCost | null;
     maxUses: number;
-    recoveries?: readonly AbilityRecoveryRule[];
+    recoverySeconds?: number;
 }
 
 /**
  * Builds a Throw Rock ability variant. Only `id`/`name`/`tags`/`resourceCost`/`maxUses`/
- * `recoveries` differ between variants (e.g. stamina-gated Throw Rock vs rock-resource-gated
+ * `recoverySeconds` differ between variants (e.g. use-gated Throw Rock vs rock-resource-gated
  * Earth Core Throw Rock) — targeting, timings, damage, and tooltip logic are fully shared.
  */
 export function buildThrowRockAbility(config: ThrowRockVariantConfig): AbilityStatic & { range: number } {
-    const { id, name, tags, resourceCost, maxUses, recoveries } = config;
+    const { id, name, tags, resourceCost, maxUses, recoverySeconds } = config;
 
     const baseTimings = buildThrowBaseTimings({
         profile: ROCK_THROW_PROFILE,
@@ -121,7 +118,7 @@ export function buildThrowRockAbility(config: ThrowRockVariantConfig): AbilitySt
         resourceCost,
         rechargeTurns: 1,
         maxUses,
-        recoveries: recoveries ?? RECOVERIES,
+        recoverySeconds,
         prefireTime: ROCK_THROW_PROFILE.prefireTime,
         windupMovement: 'light',
         abilityTimings: baseTimings,
@@ -215,7 +212,7 @@ export const ThrowRock = buildThrowRockAbility({
     tags: ['RockThrow'],
     resourceCost: null,
     maxUses: THROW_ROCK_MAX_USES,
-    recoveries: ROCK_THROW_ROUND_RECOVERIES,
+    recoverySeconds: ROCK_THROW_RECOVERY_SECONDS,
 });
 
 export const ThrowRockCard: CardDef = {

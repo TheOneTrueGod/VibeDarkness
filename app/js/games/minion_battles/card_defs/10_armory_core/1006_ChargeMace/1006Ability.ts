@@ -2,7 +2,7 @@
  * Charge Mace — the strike a conjured Armory mace grants.
  *
  * Same swing as Swing Mace: reach, targets, knockback, and timing, at that swing's
- * base damage. Three uses (shared with Whirl), and no refill. Training Regime does not apply here.
+ * base damage. Three uses (shared with Whirl), and no recovery. Training Regime does not apply here.
  * Every swing drops a mace token on its impact frame; the last one discards the mace.
  *
  * Timings match Swing Mace:
@@ -112,7 +112,7 @@ export const ChargeMaceAbility_1006 = defineAbility({
     resourceCosts: [],
     rechargeTurns: 1,
     maxUses: CHARGE_MACE_MAX_USES,
-    recoveries: [],
+    recoverySeconds: null,
     prefireTime: SWING_BAT_WINDUP_END,
     targets: [],
     abilityTimings: ABILITY_TIMINGS,

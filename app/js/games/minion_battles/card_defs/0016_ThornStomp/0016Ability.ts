@@ -6,7 +6,7 @@
  * already closed inside half the stomp's blast radius despite the unit's usual kiting.
  */
 
-import type { AbilityRecoveryRule, AbilityStatic, AbilityStateEntry, IAbilityPreviewGraphics } from '../../abilities/Ability';
+import type { AbilityStatic, AbilityStateEntry, IAbilityPreviewGraphics } from '../../abilities/Ability';
 import { Effect } from '../../game/effects/Effect';
 import { CastBehaviours } from '../../abilities/CastBehaviours';
 import type { CastBehaviourTickContext } from '../../abilities/castBehaviourTypes';
@@ -29,9 +29,6 @@ import { getCastElapsedAt } from '../../game/time/actorClock';
 export const THORN_STOMP_ABILITY_ID = `${formatGroupId(AbilityGroupId.Enemy)}16`;
 
 const MAX_USES = 1;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 /** Base windup before the +50% reactability stretch. */
 const THORN_STOMP_BASE_WINDUP = 1;
 export const THORN_STOMP_WINDUP_TIME = THORN_STOMP_BASE_WINDUP * 1.5;
@@ -129,7 +126,6 @@ export const ThornStompAbility: AbilityStatic = {
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     durationJitterInSeconds: DURATION_JITTER_IN_SECONDS,
     prefireTime: WINDUP_TIME,
     windupMovement: 'swift',

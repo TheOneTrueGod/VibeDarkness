@@ -800,10 +800,6 @@ function scaleAbilityResearchModifierByLevel(
         // Template maxUsesFlat is the per-rank unit; total grows by that much each rank.
         scaled.maxUsesFlat = fields.maxUsesFlat * level;
     }
-    if (fields.roundRecoveryFlat !== undefined) {
-        // Per-rank unit, like maxUsesFlat.
-        scaled.roundRecoveryFlat = fields.roundRecoveryFlat * level;
-    }
     if (fields.rangeMult !== undefined) {
         scaled.rangeMult = DEFAULT_PASSIVE_MULT + getMultBonusAtLevel(fields.rangeMult, level, maxLevels);
     }

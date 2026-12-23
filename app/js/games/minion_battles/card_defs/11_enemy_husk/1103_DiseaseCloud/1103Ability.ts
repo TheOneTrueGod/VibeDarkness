@@ -13,7 +13,6 @@
  */
 
 import type {
-    AbilityRecoveryRule,
     AbilityStatic,
     ActivePreviewEngineContext,
     AttackBlockedInfo,
@@ -84,10 +83,6 @@ const MAX_PROJECTILE_RANGE = DISEASE_CLOUD_TARGETING_RANGE + DISEASE_CLOUD_SPACI
 const CLOUD_TELEGRAPH = TELEGRAPH_STYLES.gas;
 
 const MAX_USES = 2;
-/** Two quarter-round charges per use: one use back every half round (no round-start refill). */
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'quarterRoundCharge', chargesPerRecovery: 2, usesRecovered: 1 },
-];
 
 const DISEASE_CLOUD_PATCH: PassivePlaceTerrainEffect = {
     type: 'place_terrain',
@@ -186,7 +181,6 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: LAUNCH_END,
     windupMovement: 'heavy',
     abilityTimings: [

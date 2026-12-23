@@ -12,7 +12,7 @@ import type { Unit } from '../../../game/units/Unit';
 import { type CardDef } from '../../types';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
-import type { AbilityRecoveryRule, PetAbilitySource } from '../../../abilities/Ability';
+import type { PetAbilitySource } from '../../../abilities/Ability';
 import { nullHitbox } from '../../../hitboxes';
 import { createPetAnchoredAreaPreview } from '../../../abilities/previewHelpers';
 import {
@@ -31,9 +31,6 @@ export const DISPLACEMENT_STRIKE_RANGE = 150;
 export const DISPLACEMENT_STRIKE_AIM_LABEL = 'Strike point';
 
 const MAX_USES = 1;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 const CAST_DURATION = 0.1;
 /** Recovery on the owner, so the spirit's split plays out during the command. */
 const COOLDOWN_DURATION = 0.4;
@@ -102,7 +99,6 @@ export const DisplacementStrikeAbility = defineAbility({
     resourceCost: kinshipCost(DISPLACEMENT_STRIKE_KINSHIP_COST),
     rechargeTurns: 0,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: 0,
     targets: [],
     abilityTimings: ABILITY_TIMINGS,

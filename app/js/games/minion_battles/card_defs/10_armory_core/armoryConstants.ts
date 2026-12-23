@@ -10,7 +10,6 @@ import { ResourceId } from '../../resources/resourceIds';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { DEFAULT_THEME_SHADE_FACTOR, getThemeById } from '../../themes/abilityTheme';
 import { ARMORY_THEME } from '../../themes/abilityThemes';
-import type { AbilityRecoveryRule } from '../../abilities/Ability';
 import type { EchoSpec } from '../../abilities/echo/echo';
 import type { DroppedWeaponPullSpec } from '../../game/fieldObjects/pull';
 import type { ConjureTokenPull } from '../../abilities/archetypes/defineConjure';
@@ -56,11 +55,8 @@ export const ARMORY_CREATE_HEAT_COST = 1;
 export const ARMORY_CREATE_RESOURCE_COSTS = [{ resourceId: ResourceId.Heat, amount: ARMORY_CREATE_HEAT_COST }];
 /** Charge for Throw Sword, Whirl and Release Charge: the abilities that echo at the tokens. */
 export const ARMORY_ECHO_CHARGE_COST = 1;
-/** Uses on each Create ability, all refilled at round start. */
+/** Uses on each Create ability. A full set recovers over a round. */
 export const ARMORY_CREATE_MAX_USES = 2;
-export const ARMORY_CREATE_RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: ARMORY_CREATE_MAX_USES },
-];
 
 /** Echo for Throw Sword, Whirl and Release Charge: repeat at the two closest dropped weapons. */
 export const ARMORY_ECHO_COUNT = 2;

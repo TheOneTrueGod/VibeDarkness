@@ -8,7 +8,7 @@ Winddancer is the **skirmisher with blades**: dash in, cut, and push enemies off
 
 ## Ability spine
 
-Every card refills all its uses at round start (the engine default).
+Every card recovers a full set of uses over a round, one at a time (the engine default).
 
 | Card | Ability | Research | Cost | Uses | Role |
 |------|---------|----------|------|------|------|

@@ -3,7 +3,7 @@
  *
  * A conjured weapon's secondary attack (Throw Sword, Whirl, Burst) shares its basic attack's uses, so
  * either one spends from the same pool and both cards show the same pips. Content registers the pairs
- * (`registerSharedUses`); `abilityUses.ts` reads them when checking, spending, adding and refilling uses.
+ * (`registerSharedUses`); `abilityUses.ts` reads them when checking, spending, adding and recovering uses.
  *
  * The sharing ability keeps its own runtime entry, mirrored from the pool owner by `syncSharedUses`,
  * so every reader of `abilityRuntime[id]` (the bar, tooltips, the timeline) sees the pool's numbers.
@@ -38,5 +38,6 @@ export function syncSharedUses(unit: Unit): void {
         if (!runtime || !pool) continue;
         runtime.maxUses = pool.maxUses;
         runtime.currentUses = pool.currentUses;
+        runtime.recoveryElapsed = pool.recoveryElapsed;
     }
 }

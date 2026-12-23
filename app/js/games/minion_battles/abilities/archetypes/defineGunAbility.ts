@@ -123,6 +123,7 @@ export interface GunAbilityConfig {
     resourceCosts?: AbilityStatic['resourceCosts'];
     rechargeTurns?: number;
     maxUses?: number;
+    recoverySeconds?: number | null;
     recoveries?: readonly AbilityRecoveryRule[];
     damageModifierMultiplier?: number;
 
@@ -293,6 +294,7 @@ export function defineGunAbility(config: GunAbilityConfig): AbilityStatic {
         resourceCosts: config.resourceCosts,
         rechargeTurns: config.rechargeTurns ?? 0,
         maxUses: config.maxUses,
+        recoverySeconds: config.recoverySeconds,
         recoveries: config.recoveries,
         damageModifierMultiplier: config.damageModifierMultiplier,
         prefireTime: config.prefireTime,

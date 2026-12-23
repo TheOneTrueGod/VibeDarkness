@@ -16,10 +16,11 @@
  * preempted before it is moved.
  * Built from engine blocks: `SpellCircle`, `PetRelocateBehaviour`, `PetSpinBehaviour`, `LinkedAreaPulseBehaviour`.
  */
+import { ROUND_DURATION } from '../../../game/gameConstants';
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { defineAbility } from '../../../abilities/defineAbility';
-import type { AbilityRecoveryRule, AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import type { AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { LinkedAreaPulseBehaviour, linkedAreaPulseShare } from '../../../abilities/CastBehaviours/LinkedAreaPulseBehaviour';
 import { FIXED_DT } from '../../../game/gameConstants';
@@ -64,10 +65,6 @@ const FIRST_PULSE_AT = linkedAreaPulseShare(0, SPIRIT_STORM_PULSES) * SPIRIT_STO
  * (and drag its band along) instead of only after it.
  */
 export const SPIRIT_STORM_FINAL_MOVE_AT = RELOCATE_END + FIRST_PULSE_AT + FIXED_DT;
-
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 
 const glow = themeGlowPair(getThemeById('command'));
 
@@ -146,7 +143,8 @@ export const SpiritStormAbility: AbilityStatic = defineAbility({
     resourceCost: kinshipCost(SPIRIT_STORM_KINSHIP_COST),
     rechargeTurns: 0,
     maxUses: 2,
-    recoveries: RECOVERIES,
+    // Holds two casts but recovers one a round.
+    recoverySeconds: ROUND_DURATION,
     prefireTime: SPIRIT_STORM_WINDUP,
     // Medium speed through the windup and the storm; free again for the cooldown.
     windupMovement: 'medium',

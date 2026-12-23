@@ -40,6 +40,7 @@ export interface ConjureConfig {
     /** Default 1. */
     rechargeTurns?: number;
     maxUses?: number;
+    recoverySeconds?: number | null;
     recoveries?: readonly AbilityRecoveryRule[];
     /** Seconds of the conjure window. */
     duration: number;
@@ -94,6 +95,7 @@ export function defineConjure(config: ConjureConfig): AbilityStatic {
         resourceCosts: config.resourceCosts ?? [],
         rechargeTurns: config.rechargeTurns ?? 1,
         maxUses: config.maxUses,
+        recoverySeconds: config.recoverySeconds,
         recoveries: config.recoveries,
         prefireTime: duration,
         ...(config.windupMovement !== undefined ? { windupMovement: config.windupMovement } : {}),

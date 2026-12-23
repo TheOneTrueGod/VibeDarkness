@@ -11,7 +11,6 @@
  * `GroundPatch` with `cells` placing the `frozen_field` standing hazard (team-aware damage + stun).
  */
 
-import type { AbilityRecoveryRule } from '../../../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
@@ -45,7 +44,7 @@ const CARD_ID = `${formatGroupId(AbilityGroupId.Water)}03`;
 
 /** A flat 6 Water, whatever the caster's max. */
 export const FROZEN_FIELD_WATER_COST = 6;
-/** Same uses (and round refill) as Blood Burst; the Frozen mode also needs a use left. */
+/** Same uses (and recovery) as Blood Burst; the Frozen mode also needs a use left. */
 export const FROZEN_FIELD_MAX_USES = BURST_MAX_USES;
 /** Extent along caster -> target (px). */
 export const FROZEN_FIELD_LENGTH = 160;
@@ -78,10 +77,6 @@ const WATER = getThemeById('water');
 /** How long the rising ice stays up (from the pick): up by the impact, fading once the field has landed. */
 const SPIKES_RISE_SECONDS = 1.2;
 const ICE_CHIPS_PER_HIT = 6;
-
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: FROZEN_FIELD_MAX_USES },
-];
 
 /**
  * The field: one oriented rectangle for the pick preview, the impact hit, the rising ice and the ground
@@ -234,7 +229,6 @@ export const FrozenFieldAbility_1503 = defineAbility({
     resourceCost: { resourceId: ResourceId.Water, amount: FROZEN_FIELD_WATER_COST },
     rechargeTurns: 1,
     maxUses: FROZEN_FIELD_MAX_USES,
-    recoveries: RECOVERIES,
     prefireTime: T.impactAt,
     windupMovement: 'swift',
     aiSettings: { minRange: 0, maxRange: FROZEN_FIELD_RANGE },

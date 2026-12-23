@@ -158,7 +158,6 @@ export const WordCommandAbility = defineAbility({
     resourceCost: { resourceId: 'light', amount: WORD_COMMAND_LIGHT_COST },
     rechargeTurns: 1,
     maxUses: 1,
-    recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 }],
     prefireTime: WORD_COMMAND_WINDUP,
     windupMovement: 'heavy',
     clearMovementOnComplete: true,

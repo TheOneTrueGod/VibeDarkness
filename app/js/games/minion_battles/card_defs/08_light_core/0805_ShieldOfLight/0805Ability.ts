@@ -134,7 +134,6 @@ export const ShieldOfLightAbility = defineDirectionalShield({
     resourceCost: { resourceId: 'light', amount: LIGHT_SHIELD_LIGHT_COST },
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    recoveries: [{ chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 }],
     clearMovementOnComplete: true,
 
     // No windup: the block (aimed at cast start) and the HP shield are up from the first frame.

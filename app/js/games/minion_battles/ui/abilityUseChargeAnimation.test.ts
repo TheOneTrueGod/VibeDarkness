@@ -80,16 +80,16 @@ describe('buildUsesOnlyAnimFrames', () => {
 });
 
 describe('snapshotChargeAnimState', () => {
-    it('reads stamina charge from runtime', () => {
+    it('reads the charge of the rule from runtime', () => {
         const runtime: UnitAbilityRuntimeState = {
             maxUses: 2,
             currentUses: 1,
-            recoveryChargesByType: { staminaCharge: 1, lightCharge: 0, energyCharge: 0 },
+            recoveryChargesByType: { lightCharge: 0, energyCharge: 1 },
             active: true,
             replacedAbilityId: null,
         };
         const snap = snapshotChargeAnimState(runtime, {
-            chargeType: 'staminaCharge',
+            chargeType: 'energyCharge',
             chargesPerRecovery: 2,
             usesRecovered: 1,
         });

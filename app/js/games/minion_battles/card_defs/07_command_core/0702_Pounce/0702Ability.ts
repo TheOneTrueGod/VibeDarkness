@@ -33,7 +33,7 @@ import { SPIRIT_STRIKE_DAMAGE } from '../0710_SpiritStrike/0710Ability';
 
 const CARD_ID = `${formatGroupId(AbilityGroupId.Command)}02`;
 
-/** Pounce is restored only by Sic 'em granting a commandCharge — never by stamina. */
+/** Pounce is restored only by Sic 'em granting a commandCharge — never over time. */
 const RECOVERIES: AbilityRecoveryRule[] = [
     { chargeType: 'commandCharge', chargesPerRecovery: 1, usesRecovered: 1 },
 ];

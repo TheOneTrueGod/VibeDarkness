@@ -5,7 +5,6 @@
  * Exclusive upgrade to Punch via the Training research tree.
  */
 
-import type { AbilityRecoveryRule } from '../../abilities/Ability';
 import { AbilityEventType } from '../../abilities/Ability';
 import { defineMeleeStrike } from '../../abilities/archetypes/defineMeleeStrike';
 import { AbilityGroupId, formatGroupId } from '../AbilityGroupId';
@@ -13,9 +12,6 @@ import { type CardDef } from '../types';
 
 export const CARD_ID = `${formatGroupId(AbilityGroupId.Warrior)}17`;
 const MAX_USES = 4;
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'staminaCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 const MAX_RANGE = 36; // px
 const LINE_THICKNESS = 24; // px
 // 8 base + ~20% small bonus = 10
@@ -54,7 +50,6 @@ export const StrongPunchAbility = defineMeleeStrike({
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    recoveries: RECOVERIES,
     damage: PUNCH_DAMAGE,
     range: MAX_RANGE,
     thickness: LINE_THICKNESS,

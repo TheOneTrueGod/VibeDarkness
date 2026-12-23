@@ -5,14 +5,13 @@
  * The post is a deployable, not a unit: it cannot be attacked and does not block movement.
  * It pulses {@link REPAIR_POST_PULSES} times, then leaves. Costs no Charge: it needs
  * {@link ARMORY_DEPLOYABLE_WEAPON_COST} of the caster's dropped weapons within placing range, and
- * destroys them. One use, recovered at each round start.
+ * destroys them. One use, recovered over a round.
  *
  *   one pick: the tile (the ring shows the heal reach)
  *   the cast launches the folded post on the simulation clock
  *   the post appears when that projectile reaches the tile, then opens
  */
 
-import type { AbilityRecoveryRule } from '../../../abilities/Ability';
 import { ACTOR_ANIMATION_TYPE_ATTACK, ACTOR_ANIMATION_VARIANT_BURST } from '../../../game/animation/actorAnimation';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
@@ -53,10 +52,6 @@ import {
     REPAIR_POST_PREVIEW_COLOR,
     REPAIR_POST_PULSES,
 } from './1011Constants';
-
-const RECOVERIES: AbilityRecoveryRule[] = [
-    { chargeType: 'roundCharge', chargesPerRecovery: 1, usesRecovered: 1 },
-];
 
 /** The marker under the cursor is the heal reach, so the player can see who it will cover. */
 const PLACE_HITBOX = groundPointHitbox(REPAIR_POST_PLACE_RANGE, {
@@ -148,7 +143,6 @@ export const RepairPostAbility_1011 = defineAbility({
     resourceCosts: [],
     rechargeTurns: 1,
     maxUses: 1,
-    recoveries: RECOVERIES,
     prefireTime: REPAIR_POST_PLACE_WINDOW_END,
     targets: [],
     abilityTimings: ABILITY_TIMINGS,
