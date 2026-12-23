@@ -134,3 +134,10 @@ describe('serialization', () => {
         for (const key of ['groupId', 'symbol', 'activation']) expect(json).not.toHaveProperty(key);
     });
 });
+
+describe('drawOffset', () => {
+    it('survives a checkpoint round trip', () => {
+        const tile = { id: 't', defId: 'WallCrystal', col: 1, row: 2, hp: 1, maxHp: 1, drawOffset: { col: -0.5, row: 0.5 } };
+        expect(specialTileFromJSON(JSON.parse(JSON.stringify(specialTileToJSON(tile)))).drawOffset).toEqual(tile.drawOffset);
+    });
+});

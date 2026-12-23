@@ -57,8 +57,8 @@ import {
     ENEMY_COURT_MAGICIAN,
     COURT_MAGICIAN_ENRAGE_THRESHOLD,
     COURT_MAGICIAN_SWAP_HP_STEP,
-    COURT_CRYSTAL_CONJURE_HP_STEP,
-    COURT_CRYSTAL_CONJURE_STEPS,
+    COURT_CRYSTAL_CONJURE_AT,
+    COURT_MAGICIAN_HP,
     SEALED_MAGICIAN_BROKEN_VARIABLE,
     ENEMY_FAMILIAR_RAVEN,
     FAMILIAR_SHOUT_SEQUENCE_VARIABLE,
@@ -895,10 +895,10 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         bodyColor: 0x3b0764,
         displayName: 'Court Magician',
         sprite: UNIT_SPRITE_URLS.court_magician,
-        bestiary: { abilityIds: ['1401', '1402', '1403', '1405', '1406', '1407', '1490'] },
+        bestiary: { abilityIds: ['1405', '1406', '1407', '1490'] },
         baseSpawn: ENEMY_COURT_MAGICIAN,
         characterSpriteKey: 'court_magician',
-        hp: 170,
+        hp: COURT_MAGICIAN_HP,
         // Slow on foot on purpose: the party can catch him, and Blink is how he gets away.
         speed: 55,
         size: 'Medium',
@@ -906,7 +906,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         perceptionRange: 520,
         creatureType: 'dark_creature',
         deathSequence: DISPLACER_SPIRIT_DEATH_SEQUENCE,
-        // Enraged: denser Shard Novas, two more crystals per Crystal Volley, and the Crystal Laser super
+        // Enraged: denser Crystal Bursts, and the Crystal Laser super
         // (which announces itself with an action title when it stops time).
         phases: [enragePreset(COURT_MAGICIAN_ENRAGE_THRESHOLD)],
         // Mirror Swap (1406) every 10% of max HP lost; held while the Crystal Laser (1490) wall is up.
@@ -916,8 +916,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
                     // Conjure Crystal (1407) first, so a swap in the same tick can pick the new crystal.
                     {
                         id: 'conjureCrystal',
-                        stepFraction: COURT_CRYSTAL_CONJURE_HP_STEP,
-                        maxSteps: COURT_CRYSTAL_CONJURE_STEPS,
+                        atHpFractions: COURT_CRYSTAL_CONJURE_AT,
                         abilityId: '1407',
                         showOnHpBar: true,
                         castPerStep: true,
@@ -932,7 +931,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
             }),
         ],
         uiDescription:
-            'The castle\'s last illusionist. Fights through his dark crystals: rearranges them, bursts them into shard rings, flings them at you, and blinks away when cornered. Every tenth of his health lost, he swaps places with a crystal.',
+            'The castle\'s last illusionist. Fights through his dark crystals, ordering one after another to leap at you, ram you or burst into shards, faster the closer he is to defeat, and blinks away when cornered. Every tenth of his health lost, he swaps places with a crystal.',
     },
     /** The magician bound in his circle: scenery with a body. Keeps his crystals alive (`standsInFor`). */
     court_magician_sealed: {
@@ -941,7 +940,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         sprite: UNIT_SPRITE_URLS.court_magician,
         bestiary: { abilityIds: [], hidden: true },
         characterSpriteKey: 'court_magician',
-        hp: 170,
+        hp: COURT_MAGICIAN_HP,
         fixedHealth: true,
         speed: 0,
         size: 'Medium',
@@ -961,7 +960,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         bodyColor: 0x3b0764,
         displayName: 'Dark Crystal',
         sprite: UNIT_SPRITE_URLS.court_crystal,
-        bestiary: { abilityIds: ['1404'] },
+        bestiary: { abilityIds: ['1404', '1408', '1409'] },
         characterSpriteKey: 'court_crystal',
         hp: 1,
         speed: 0,

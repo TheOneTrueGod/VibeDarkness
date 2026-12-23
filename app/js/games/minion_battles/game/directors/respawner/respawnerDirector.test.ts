@@ -12,6 +12,8 @@ import { cellCentre, unitCell } from '../../boardPieces/boardView';
 import { GameEngine } from '../../GameEngine';
 import { ROUND_DURATION } from '../../gameConstants';
 import { resetGameObjectIdCounter } from '../../GameObject';
+import { enemySpawnDefToSpawnDefinition } from '../../units/spawning/adapters';
+import { spawnUnit } from '../../units/spawning/spawnUnit';
 import type { Unit } from '../../units/Unit';
 import type { RespawnerDirectorConfig } from './respawnerDirector';
 
@@ -141,6 +143,37 @@ describe('Respawner director', () => {
         expect(alive(engine)).toHaveLength(0);
         advance(engine, 0.6);
         expect(alive(engine)).toHaveLength(2);
+    });
+
+    it('with a summoner, rises beside it wherever it stands, and never without one', () => {
+        const engine = makeEngine({ at: undefined, summonerCharacterId: 'slime', timing: 'roundStart', firstDelayRounds: 0 });
+        advance(engine, 1);
+        expect(alive(engine)).toHaveLength(0);
+
+        const summoner = spawnUnit(engine, {
+            ...enemySpawnDefToSpawnDefinition({ ...TEMPLATE, characterId: 'slime', unitId: undefined }),
+            placement: { kind: 'nearestOpenTo', ...cellCentre({ col: 4, row: 4 }) },
+        })[0]!;
+        const wolves = () => alive(engine).filter((u) => u.id !== summoner.id);
+        advance(engine, DT);
+        const first = wolves()[0]!;
+        expect(Math.hypot(first.x - summoner.x, first.y - summoner.y)).toBeLessThan(2 * CELL_SIZE);
+
+        // Moved, saved and restored: the next one comes to where it is now.
+        Object.assign(summoner, cellCentre({ col: 15, row: 15 }));
+        const json = JSON.parse(JSON.stringify(engine.toJSON()));
+        const restored = GameEngine.fromJSON(json, 'p1', makeTerrain(), { inferMissingOrderPause: false });
+        kill(restored.getUnit(first.id)!);
+        advance(restored, ROUND_DURATION);
+        const next = alive(restored).filter((u) => u.id !== summoner.id);
+        expect(next).toHaveLength(1);
+        expect(Math.hypot(next[0]!.x - summoner.x, next[0]!.y - summoner.y)).toBeLessThan(2 * CELL_SIZE);
+
+        // With the summoner dead, no more come.
+        kill(next[0]!);
+        kill(restored.getUnit(summoner.id)!);
+        advance(restored, ROUND_DURATION * 2);
+        expect(alive(restored)).toHaveLength(0);
     });
 
     it('keeps round-start timing through a checkpoint', () => {

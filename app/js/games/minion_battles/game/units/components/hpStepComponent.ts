@@ -6,7 +6,8 @@
  * `components: [componentSpec(HP_STEP_COMPONENT, { triggers: [{ id: 'swap', stepFraction: 0.1, abilityId: '1406' }] })]`.
  *
  * Rules:
- *  - Steps are counted from max HP: with `stepFraction: 0.1` the trigger fires at 90%, 80%, ... 10%.
+ *  - Steps are counted from max HP: with `stepFraction: 0.1` the trigger fires at 90%, 80%, ... 10%. For uneven
+ *    steps list them instead: `atHpFractions: [0.9, 0.7, 0.4]`.
  *  - One-way: `reached` only grows, so healing back above a step never re-arms it.
  *  - A hit that crosses several steps queues ONE cast (the steps are all marked reached), or one per step with
  *    `castPerStep`, fired on successive ticks.
@@ -17,22 +18,35 @@
 import type { Unit } from '../Unit';
 import { defineUnitComponent, findComponentState, getComponentOptions } from './unitComponent';
 
-export interface HpStepTriggerDef {
+interface HpStepTriggerBase {
     /** Stable id, unique within the def (state is keyed by it). */
     id: string;
-    /** Fraction of max HP per step (0.1 = every 10% lost). */
-    stepFraction: number;
     /** Ability the unit casts (targetless; granted a use if it has none). */
     abilityId: string;
     /** Hold the cast while the unit has any of these abilities active. */
     deferWhileCasting?: readonly string[];
     /** A hit that crosses several steps queues one cast per step (default: one cast in total). */
     castPerStep?: boolean;
-    /** Stop after this many steps (0.1 steps with `maxSteps: 5` fire at 90% .. 50%). Default: every step down to 0. */
-    maxSteps?: number;
     /** Draw each of this trigger's steps as a tick mark on the boss HP bar (see `hpStepBarMarks`). */
     showOnHpBar?: boolean;
 }
+
+interface EvenHpSteps {
+    /** Fraction of max HP per step (0.1 = every 10% lost). */
+    stepFraction: number;
+    /** Stop after this many steps (0.1 steps with `maxSteps: 5` fire at 90% .. 50%). Default: every step down to 0. */
+    maxSteps?: number;
+    atHpFractions?: undefined;
+}
+
+interface ListedHpSteps {
+    /** HP fractions (0-1) of the steps, highest first. */
+    atHpFractions: readonly number[];
+    stepFraction?: undefined;
+    maxSteps?: undefined;
+}
+
+export type HpStepTriggerDef = HpStepTriggerBase & (EvenHpSteps | ListedHpSteps);
 
 export interface HpStepComponentOptions {
     triggers: readonly HpStepTriggerDef[];
@@ -51,8 +65,11 @@ export function hpStepsLost(hp: number, maxHp: number, stepFraction: number): nu
     return Math.max(0, Math.floor((maxHp - hp) / (maxHp * stepFraction) + 1e-9));
 }
 
-/** Steps of `trigger` lost at this HP, capped by `maxSteps`. */
+/** Steps of `trigger` lost at this HP (evenly spaced ones capped by `maxSteps`). */
 export function hpStepsReached(hp: number, maxHp: number, trigger: HpStepTriggerDef): number {
+    if (trigger.atHpFractions) {
+        return maxHp <= 0 ? 0 : trigger.atHpFractions.filter((f) => hp <= maxHp * f + 1e-6).length;
+    }
     const steps = hpStepsLost(hp, maxHp, trigger.stepFraction);
     return trigger.maxSteps === undefined ? steps : Math.min(steps, trigger.maxSteps);
 }
@@ -61,7 +78,12 @@ export function hpStepsReached(hp: number, maxHp: number, trigger: HpStepTrigger
 export function hpStepBarMarks(triggers: readonly HpStepTriggerDef[] | undefined): number[] {
     const out = new Set<number>();
     for (const t of triggers ?? []) {
-        if (!t.showOnHpBar || t.stepFraction <= 0) continue;
+        if (!t.showOnHpBar) continue;
+        if (t.atHpFractions) {
+            for (const f of t.atHpFractions) out.add(Math.round(f * 1e4) / 1e4);
+            continue;
+        }
+        if (t.stepFraction <= 0) continue;
         const last = t.maxSteps ?? Math.floor(1 / t.stepFraction + 1e-9) - 1;
         for (let k = 1; k <= last; k++) out.add(Math.round((1 - k * t.stepFraction) * 1e4) / 1e4);
     }

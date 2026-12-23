@@ -511,6 +511,7 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
                 if (p.groupId !== undefined) tile.groupId = p.groupId;
                 if (p.symbol !== undefined) tile.symbol = p.symbol;
                 if (p.activation !== undefined) tile.activation = p.activation;
+                if (p.drawOffset !== undefined) tile.drawOffset = p.drawOffset;
                 engine.addSpecialTile(tile);
             }
         }

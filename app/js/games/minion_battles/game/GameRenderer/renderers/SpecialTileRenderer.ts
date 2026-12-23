@@ -104,8 +104,8 @@ export class SpecialTileRenderer {
                 }
             }
             if (visual) {
-                visual.x = tile.col * CELL_SIZE + CELL_SIZE / 2;
-                visual.y = tile.row * CELL_SIZE + CELL_SIZE / 2;
+                visual.x = (tile.col + 0.5 + (tile.drawOffset?.col ?? 0)) * CELL_SIZE;
+                visual.y = (tile.row + 0.5 + (tile.drawOffset?.row ?? 0)) * CELL_SIZE;
                 const def = getSpecialTileDef(tile.defId);
                 visual.visible =
                     isSpecialTileShown(def, tile) &&

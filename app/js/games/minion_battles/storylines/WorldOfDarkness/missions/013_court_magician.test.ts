@@ -71,7 +71,7 @@ describe('CourtMagicianMission', () => {
         const start = crystals.map((c) => ({ x: c.x, y: c.y }));
         const used = new Set<string>();
         engine.eventBus.on('ability_used', (e) => {
-            if (e.unitId === mage.id) used.add(e.abilityId);
+            if (engine.getUnit(e.unitId)?.characterId === 'court_crystal') used.add(e.abilityId);
         });
         let blinked = false;
         for (let i = 0; i < 40 * 60; i++) {
@@ -86,23 +86,25 @@ describe('CourtMagicianMission', () => {
             engine.stepSimulationFixedTicks(1);
             if (Math.hypot(mage.x - before.x, mage.y - before.y) > 100) blinked = true;
         }
-        expect([...used]).toEqual(expect.arrayContaining(['1401', '1402', '1403']));
+        expect([...used]).toEqual(expect.arrayContaining(['1404', '1408', '1409']));
         expect(blinked).toBe(true);
         expect(crystals.some((c, i) => Math.hypot(c.x - start[i]!.x, c.y - start[i]!.y) > CELL_SIZE)).toBe(true);
         engine.destroy();
     });
 
-    it('AI rotation: each half round opens with Rearrange then Nova and Volley; first round fixed, later random', () => {
+    /** Holds the player at mid range (no Blinks), records each crystal attack, and keeps his HP at `hpShare`. */
+    function recordCrystalAttacks(hpShare: number, seconds: number, onTick?: (engine: GameEngine) => void) {
         const engine = initMission();
         const mage = engine.units.find((u) => u.characterId === 'court_magician')!;
         const player = engine.units.find((u) => u.teamId === 'player')!;
-        const casts: { t: number; id: string }[] = [];
-        const rotation = new Set(['1401', '1402', '1403']);
+        const casts: { t: number; unitId: string; id: string }[] = [];
         engine.eventBus.on('ability_used', (e) => {
-            if (e.unitId === mage.id && rotation.has(e.abilityId)) casts.push({ t: engine.gameTime, id: e.abilityId });
+            if (engine.getUnit(e.unitId)?.characterId === 'court_crystal') {
+                casts.push({ t: engine.gameTime, unitId: e.unitId, id: e.abilityId });
+            }
         });
-        for (let i = 0; i < 80 * 60; i++) {
-            // Hold the player at mid range (no Blinks) and alive.
+        mage.takeDamage(Math.round(mage.maxHp * (1 - hpShare)), player.id, engine.eventBus);
+        for (let i = 0; i < seconds * 60; i++) {
             player.hp = player.maxHp;
             const d = Math.hypot(player.x - mage.x, player.y - mage.y);
             if (Math.abs(d - 230) > 30) {
@@ -112,23 +114,39 @@ describe('CourtMagicianMission', () => {
             }
             resolveParallelOrderPause(engine);
             engine.stepSimulationFixedTicks(1);
+            onTick?.(engine);
         }
-        const halves = new Map<number, string[]>();
-        for (const c of casts) {
-            const h = Math.floor(c.t / 5 + 1e-6);
-            halves.set(h, [...(halves.get(h) ?? []), c.id]);
-        }
-        expect(halves.get(0)).toEqual(['1401', '1402', '1403']);
-        expect(halves.get(1)).toEqual(['1401', '1402', '1403']);
-        const orders = new Set<string>();
-        for (let h = 2; h < 16; h++) {
-            const seq = halves.get(h)!;
-            expect(seq, `half ${h}`).toHaveLength(3);
-            expect(seq[0]).toBe('1401');
-            orders.add(seq.join(','));
-        }
-        expect(orders).toEqual(new Set(['1401,1402,1403', '1401,1403,1402']));
         engine.destroy();
+        return casts;
+    }
+
+    it('orders one crystal at a time, taking turns, with a gap that shrinks as he loses HP', () => {
+        const gapsOf = (casts: { t: number }[]) => casts.slice(1).map((c, i) => c.t - casts[i]!.t);
+        const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
+        const fresh = recordCrystalAttacks(1, 20);
+        expect(Math.min(...gapsOf(fresh))).toBeGreaterThan(1.45);
+        for (let i = 1; i < fresh.length; i++) expect(fresh[i]!.unitId).not.toBe(fresh[i - 1]!.unitId);
+
+        const worn = recordCrystalAttacks(0.1, 20);
+        expect(Math.min(...gapsOf(worn))).toBeGreaterThan(0.55);
+        expect(median(gapsOf(worn))).toBeLessThan(0.7);
+        expect(new Set(worn.map((c) => c.unitId)).size).toBeGreaterThan(4);
+    });
+
+    it('the Crystal Laser cuts off every crystal attack, and none starts until it is over', () => {
+        let lasers = 0;
+        let wasFiring = false;
+        recordCrystalAttacks(0.1, 25, (engine) => {
+            const mage = engine.units.find((u) => u.characterId === 'court_magician')!;
+            const cast = mage.activeAbilities.find((a) => a.abilityId === '1490');
+            if (cast && !wasFiring) lasers++;
+            if (cast && wasFiring) {
+                const busy = engine.units.filter((u) => u.characterId === 'court_crystal' && u.activeAbilities.length > 0);
+                expect(busy).toHaveLength(0);
+            }
+            wasFiring = cast !== undefined;
+        });
+        expect(lasers).toBeGreaterThan(0);
     });
 
     it('AI smoke: enraged, he stops time for the Crystal Laser', () => {

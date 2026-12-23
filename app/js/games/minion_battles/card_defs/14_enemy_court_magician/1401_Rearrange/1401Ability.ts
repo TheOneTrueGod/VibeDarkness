@@ -1,9 +1,10 @@
 /**
- * Rearrange - Court Magician. He sweeps a hand and every crystal glides into a new shape around the
+ * Rearrange - Court Magician. He sweeps a hand and every crystal leaps into a new shape around the
  * fight: a line pointing at a player, a line across his facing, a cage around them, a guard ring around
  * himself, or a wide ring around them. The shape is picked at cast start and laid out from where he and
  * his target stand, so the next Shard Nova or Crystal Volley comes from somewhere new every time. Each
- * crystal that lands shocks a small area (40px + its radius) for 3 damage; the glide previews those areas.
+ * crystal that slams down hits a small area (40px + its radius) for 3 damage. Those areas are marked from the start
+ * of the cast; the flight itself is quick (`crystalLeap.ts`).
  */
 
 import type { AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
@@ -13,6 +14,7 @@ import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
 import type { TargetDef } from '../../../abilities/targeting';
 import { resolveTargetToPoint } from '../../../abilities/targeting';
+import { drawEnemyCircleHitboxTelegraph } from '../../../abilities/previewHelpers';
 import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
 import type { Unit } from '../../../game/units/Unit';
 import { getBoundUnits } from '../../../game/units/boundUnits';
@@ -35,6 +37,7 @@ import {
     CRYSTAL_LANDING_DAMAGE,
     REARRANGE_ABILITY_ID,
 } from '../courtMagicianConstants';
+import { CRYSTAL_LEAP_ARRANGE, CRYSTAL_LEAP_SEC } from '../crystalLeap';
 import type { EngineContext } from '../../../game/EngineContext';
 import { UNIT_SIZE_MAP } from '../../../game/units/unit_defs/unitConstants';
 import IMAGE from './rearrange.svg?raw';
@@ -58,10 +61,10 @@ export function pickRearrangeFormation(eng: Pick<AbilityEngineContext, 'generate
     return REARRANGE_FORMATIONS[Math.floor((draw / 0x10000) * REARRANGE_FORMATIONS.length)] ?? 'ringAroundCaster';
 }
 
-export const REARRANGE_GESTURE_SEC = 0.4;
-export const REARRANGE_GLIDE_SEC = 1.0;
-const GLIDE_END = REARRANGE_GESTURE_SEC + REARRANGE_GLIDE_SEC;
-const COOLDOWN_END = GLIDE_END + 0.5;
+/** The landing spots are marked for this long before the crystals leave. */
+export const REARRANGE_GESTURE_SEC = 0.95;
+const LAND_SEC = REARRANGE_GESTURE_SEC + CRYSTAL_LEAP_SEC;
+const COOLDOWN_END = LAND_SEC + 0.5;
 export const REARRANGE_AI_RANGE = 520;
 
 export interface RearrangePayload {
@@ -81,7 +84,7 @@ export function readRearrangePayload(active: { castPayload?: unknown } | undefin
     return p as RearrangePayload;
 }
 
-/** Where `count` crystals go for a payload (shape, fitted to the map). Shared by the glide and the preview. */
+/** Where `count` crystals go for a payload (shape, fitted to the map). Shared by the leaps and the preview. */
 export function rearrangeSlots(
     payload: Omit<RearrangePayload, 'slots'>,
     count: number,
@@ -105,14 +108,14 @@ const _base: AbilityStatic = defineAbility({
     resourceCost: null,
     rechargeTurns: 1,
     maxUses: 2,
-    prefireTime: GLIDE_END,
+    prefireTime: LAND_SEC,
     windupMovement: 'swift',
     abilityTimings: [
         { id: 'gesture', start: 0, end: REARRANGE_GESTURE_SEC, abilityPhase: AbilityPhase.Windup },
         {
-            id: 'glide',
+            id: 'leap',
             start: REARRANGE_GESTURE_SEC,
-            end: GLIDE_END,
+            end: LAND_SEC,
             abilityPhase: AbilityPhase.Active,
             doNotRefund: true,
             castBehaviours: [
@@ -123,15 +126,15 @@ const _base: AbilityStatic = defineAbility({
                         units: crystalsOf,
                         // A crystal still ramming from Crystal Volley finishes its ram instead.
                         leaveCastingUnits: true,
-                        // Crystals float over rock on the way; one landing on rock shatters it.
-                        flight: true,
+                        // One landing on rock shatters it.
+                        ...CRYSTAL_LEAP_ARRANGE,
                         slots: (ctx) => readRearrangePayload({ castPayload: ctx.castPayload })?.slots ?? [],
                         onArrive: (ctx, unit) => crystalLandingStrike(ctx.engine as unknown as EngineContext, ctx.caster, unit),
                     }),
                 },
             ],
         },
-        { id: 'cooldown', start: GLIDE_END, end: COOLDOWN_END, abilityPhase: AbilityPhase.Cooldown },
+        { id: 'cooldown', start: LAND_SEC, end: COOLDOWN_END, abilityPhase: AbilityPhase.Cooldown },
     ],
     targets: [{ type: 'pixel', label: 'Focus' }] as TargetDef[],
     aiSettings: {
@@ -146,8 +149,8 @@ const _base: AbilityStatic = defineAbility({
     getRange: () => ({ minRange: 0, maxRange: REARRANGE_AI_RANGE }),
     getTooltipText(): string[] {
         return [
-            'Glide every crystal into a new shape: a line toward the target, a line across his facing, a cage around them, or a ring around either of you',
-            `Each crystal that lands shocks the ground around it for {${CRYSTAL_LANDING_DAMAGE}} damage`,
+            'Hurl every crystal into a new shape: a line toward the target, a line across his facing, a cage around them, or a ring around either of you',
+            `Each crystal slams into the ground and deals {${CRYSTAL_LANDING_DAMAGE}} damage`,
         ];
     },
 });
@@ -155,7 +158,7 @@ const _base: AbilityStatic = defineAbility({
 export const RearrangeAbility_1401: AbilityStatic = {
     ..._base,
 
-    /** Pick the shape and freeze the layout points once, so every client glides the same way. */
+    /** Pick the shape and freeze the layout points once, so every client plays the same leaps. */
     beginActiveCast(engine: unknown, caster: Unit, targets: ResolvedTarget[], active: ActiveAbility): void {
         const eng = engine as AbilityEngineContext;
         const aim = (targets[0] && resolveTargetToPoint(targets[0], eng)) ?? { x: caster.x + 1, y: caster.y };
@@ -166,19 +169,15 @@ export const RearrangeAbility_1401: AbilityStatic = {
         active.castPayload = payload;
     },
 
-    /** Faint markers on the destination slots while the crystals are gliding. */
+    /** Where each crystal will slam down and hurt, from the start of the cast until it does. */
     renderActivePreview(gr: IAbilityPreviewGraphics, _caster: Unit, active: ActiveAbility, gameTime: number): void {
         const elapsed = getCastElapsedAt(active, gameTime);
-        if (elapsed < 0 || elapsed >= GLIDE_END) return;
+        if (elapsed < 0 || elapsed >= LAND_SEC) return;
         const payload = readRearrangePayload(active);
         if (!payload) return;
-        // The landing area: where each crystal will touch down and hurt.
         const strikeRadius = crystalLandingStrikeRadius(UNIT_SIZE_MAP.Tiny);
         for (const s of payload.slots) {
-            gr.circle(s.x, s.y, strikeRadius);
-            gr.fill({ color: COURT_TELEGRAPH_RED, alpha: 0.12 });
-            gr.circle(s.x, s.y, strikeRadius);
-            gr.stroke({ color: COURT_TELEGRAPH_RED, width: 1.5, alpha: 0.5 });
+            drawEnemyCircleHitboxTelegraph(gr, s.x, s.y, strikeRadius, elapsed, LAND_SEC, { color: COURT_TELEGRAPH_RED });
             gr.circle(s.x, s.y, 10);
             gr.stroke({ color: COURT_ORCHID, width: 1.5, alpha: 0.45 });
         }

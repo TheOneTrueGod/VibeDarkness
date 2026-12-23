@@ -71,6 +71,17 @@ export interface DoodadDef {
     rows: number;
     /** Default for placements: removed once the terrain under any covered cell changes. */
     tiedToTerrain: boolean;
+    /** Opacity, 0-1. Default 1. */
+    alpha?: number;
+    /** Fades slowly from `alpha` to nothing and back, once every this many seconds (wall clock, looks only). */
+    pulseSeconds?: number;
+}
+
+/** Opacity of a doodad at `nowSeconds` on the wall clock. */
+export function doodadAlphaAt(def: Pick<DoodadDef, 'alpha' | 'pulseSeconds'>, nowSeconds: number): number {
+    const alpha = def.alpha ?? 1;
+    if (!def.pulseSeconds) return alpha;
+    return (alpha * (1 + Math.cos((nowSeconds / def.pulseSeconds) * Math.PI * 2))) / 2;
 }
 
 function svgDataUrl(svg: string): string {
@@ -159,7 +170,7 @@ export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
     BrokenGlass: furnishing('BrokenGlass', BROKEN_GLASS_SVG, 1, 1),
 
     // Ritual rooms (`ritualFurnishingsSvg.ts`). Posts and slabs go on Brick cells, shackles on a wall.
-    GreatCircle: inlay('GreatCircle', GREAT_CIRCLE_SVG, 14, 14),
+    GreatCircle: { ...inlay('GreatCircle', GREAT_CIRCLE_SVG, 14, 14), alpha: 0.8, pulseSeconds: 8 },
     /** Its chains start at the middle cell of each side: put a `BindingPost` on each. */
     BindingCircle: inlay('BindingCircle', BINDING_CIRCLE_SVG, 7, 7),
     ChalkCircle: inlay('ChalkCircle', CHALK_CIRCLE_SVG, 4, 4),

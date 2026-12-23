@@ -21,6 +21,14 @@ export function getBoundMasterCharacterId(unit: Unit): string | undefined {
     return getUnitDefEntry(unit.characterId as UnitDefId)?.boundToCharacterId;
 }
 
+/** The living master `unit` is bound to, if there is one (not a stand-in). */
+export function getBoundMaster(units: readonly Unit[], unit: Unit): Unit | undefined {
+    const masterId = getBoundMasterCharacterId(unit);
+    return masterId === undefined
+        ? undefined
+        : units.find((u) => u.isAlive() && u.characterId === masterId && u.teamId === unit.teamId);
+}
+
 /** Whether `u` is `masterCharacterId`, or stands in for it (`UnitDefEntry.standsInFor`). */
 function countsAsMaster(u: Unit, masterCharacterId: string): boolean {
     return (

@@ -1,10 +1,10 @@
 /**
  * Court Magician enemy family: ids, colours and the numbers several abilities share. The Court
- * Magician is the castle's last illusionist, fighting through a set of dark crystals: he rearranges
- * them around the fight (Rearrange), makes every crystal burst into a ring of shards (Shard Nova),
- * flings them at a player one after another (Crystal Volley, each crystal using Crystal Ram), and
- * blinks away when cornered (Blink). Enraged, he stops time and fuses the crystals into one laser
- * (Crystal Laser) that the party has to shield in turns.
+ * Magician is the castle's last illusionist, fighting through a set of dark crystals: he orders them one at a
+ * time to leap (Crystal Glide), charge (Crystal Ram) or burst into shards (Crystal Burst), and blinks away when
+ * cornered (Blink). Enraged, he stops time and fuses the crystals into one laser (Crystal Laser) that the party
+ * has to shield in turns. Rearrange, Shard Nova and Crystal Volley order every crystal at once; he no longer
+ * uses them, but they remain for anything else that commands crystals.
  */
 
 import { AbilityGroupId, formatGroupId } from '../AbilityGroupId';
@@ -12,6 +12,7 @@ import { resolveAbilityTheme } from '../../themes/abilityTheme';
 import { COURT_MAGIC_THEME } from '../../themes/abilityThemes';
 import { Effect } from '../../game/effects/Effect';
 import type { PulseEffectData } from '../../game/effect_defs/aoeEffects';
+import { GROUND_SLAM_EFFECT_TYPE, type GroundSlamEffectData } from '../../game/effect_defs/groundSlamEffects';
 import type { Unit } from '../../game/units/Unit';
 import type { EngineContext } from '../../game/EngineContext';
 import { tryDamageOrBlock } from '../../abilities/blockingHelpers';
@@ -28,9 +29,9 @@ export const MIRROR_SWAP_ABILITY_ID = `${GROUP}06`;
 /** Enemy super (90+ range). */
 export const CRYSTAL_LASER_ABILITY_ID = `${GROUP}90`;
 export const CONJURE_CRYSTAL_ABILITY_ID = `${GROUP}07`;
-/** One crystal's own Shard Nova ring. Cast only by whatever commands the crystal, never by the magician. */
+/** One crystal's own Shard Nova ring, cast on command. */
 export const CRYSTAL_BURST_ABILITY_ID = `${GROUP}08`;
-/** One crystal's own Rearrange glide. Cast only by whatever commands the crystal, never by the magician. */
+/** One crystal's own Rearrange leap, cast on command. */
 export const CRYSTAL_GLIDE_ABILITY_ID = `${GROUP}09`;
 /** The familiar raven's two-bolt shot. */
 export const FORKED_BOLT_ABILITY_ID = `${GROUP}10`;
@@ -75,9 +76,32 @@ export interface CrystalLandingStrikeOptions {
     abilityId?: string;
 }
 
+const CRYSTAL_SLAM_SEC = 0.9;
+
+/** A crystal slamming down: a violet flash, dust and small cracks that linger where it hit. `radius` is the hit area. */
+export function crystalSlam(at: { x: number; y: number }, radius: number): Effect {
+    const data: GroundSlamEffectData = {
+        color: COURT_ORCHID,
+        flashColor: 0xf5e6ff,
+        dustColor: 0x8f877c,
+        // From the spot alone, so every client draws the same cracks.
+        seed: at.x * 0.13 + at.y * 0.37,
+        crackScale: 0.65,
+    };
+    return new Effect({
+        x: at.x,
+        y: at.y,
+        duration: CRYSTAL_SLAM_SEC,
+        effectRadius: radius,
+        effectType: GROUND_SLAM_EFFECT_TYPE,
+        effectData: { ...data },
+        pauseBehaviour: 'hold',
+    });
+}
+
 /**
- * A crystal settles into place (Rearrange, Crystal Glide): a small shockwave marks the area and every enemy of
- * `caster` inside it takes the landing damage.
+ * A crystal slams into place (Rearrange, Crystal Glide): the ground cracks, a small shockwave marks the area and
+ * every enemy of `caster` inside it takes the landing damage.
  */
 export function crystalLandingStrike(
     engine: EngineContext,
@@ -86,6 +110,7 @@ export function crystalLandingStrike(
     options: CrystalLandingStrikeOptions = {},
 ): void {
     const radius = options.radius ?? crystalLandingStrikeRadius(crystal.radius);
+    engine.addEffect(crystalSlam(crystal, radius));
     engine.addEffect(crystalLandingPulse(crystal, { effectData: landingPulseData(radius) }));
     for (const target of CircleHitbox.getUnitsInHitbox(engine, caster, crystal.x, crystal.y, radius)) {
         tryDamageOrBlock(target, {

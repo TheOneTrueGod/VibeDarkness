@@ -23,6 +23,8 @@ export interface GroundSlamEffectData {
     dustColor?: number;
     /** Varies the crack pattern between slams. */
     seed?: number;
+    /** Length of the cracks as a share of their usual reach (about the blast radius). Default 1. */
+    crackScale?: number;
 }
 
 const DEFAULT_RADIUS = 60;
@@ -92,7 +94,7 @@ export const groundSlamEffectDef: IEffectDef = {
         g.circle(0, 0, radius * 0.95);
         g.fill({ color: 0x000000, alpha: 0.28 * (1 - p) });
 
-        drawCracks(g, radius, p, seed, color);
+        drawCracks(g, radius * (data.crackScale ?? 1), p, seed, color);
 
         // Shockwave ring racing past the blast edge.
         const ringT = Math.min(1, p / 0.45);

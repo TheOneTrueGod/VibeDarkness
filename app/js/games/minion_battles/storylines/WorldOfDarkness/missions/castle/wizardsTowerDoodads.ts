@@ -45,16 +45,23 @@ const RIM_CANDLES: readonly Cell[] = [
     { col: 6, row: 4 },
 ];
 
-/** The great circle, which both halves share, and the candles round the half that is played. */
-function greatCircle(half: WizardsTowerHalf): DoodadPlacement[] {
+/** The great circle itself, which every tower mission shares. */
+function greatCircleInlay(): DoodadPlacement {
     const corner = SEGMENT_SIZE - GREAT_CIRCLE_CELLS / 2;
+    return { defId: 'GreatCircle', col: corner, row: corner };
+}
+
+/** The candles round one half of the great circle. */
+function rimCandles(half: WizardsTowerHalf): DoodadPlacement[] {
     const col = (c: number) => (half === 'east' ? SEGMENT_SIZE + c : SEGMENT_SIZE - 1 - c);
-    return [
-        { defId: 'GreatCircle', col: corner, row: corner },
-        ...RIM_CANDLES.flatMap((c) =>
-            at('CandleCluster', [col(c.col), SEGMENT_SIZE + c.row], [col(c.col), SEGMENT_SIZE - 1 - c.row]),
-        ),
-    ];
+    return RIM_CANDLES.flatMap((c) =>
+        at('CandleCluster', [col(c.col), SEGMENT_SIZE + c.row], [col(c.col), SEGMENT_SIZE - 1 - c.row]),
+    );
+}
+
+/** The boss arena: the great circle with candles all the way round. */
+export function greatCircleDoodads(): DoodadPlacement[] {
+    return [greatCircleInlay(), ...rimCandles('east'), ...rimCandles('west')];
 }
 
 /** Copper and glass: the plumbed crucible and vats, benches, bottle racks, and the marks of old accidents. */
@@ -132,5 +139,5 @@ const WIZARDS_STUDY: readonly DoodadPlacement[] = [
 /** Doodads of the tower mission played in `half`. */
 export function wizardsTowerDoodads(half: WizardsTowerHalf): DoodadPlacement[] {
     const rooms = half === 'east' ? [ALCHEMY_LAB, SUMMONING_ROOM] : [GREAT_LIBRARY, WIZARDS_STUDY];
-    return [...greatCircle(half), ...rooms.flat()];
+    return [greatCircleInlay(), ...rimCandles(half), ...rooms.flat()];
 }

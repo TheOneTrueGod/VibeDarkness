@@ -10,30 +10,23 @@
 
 import type { Unit } from '../../Unit';
 import type { CourtMagicianAITreeContext } from './context';
-import { rotationAbilityIds, type AbilityRotationDef } from '../abilityRotation';
+import type { CommandCadenceDef } from '../commandCadence';
 import {
-    CRYSTAL_VOLLEY_ABILITY_ID,
-    REARRANGE_ABILITY_ID,
-    SHARD_NOVA_ABILITY_ID,
+    COURT_CRYSTAL_ID,
+    CRYSTAL_BURST_ABILITY_ID,
+    CRYSTAL_GLIDE_ABILITY_ID,
+    CRYSTAL_RAM_ABILITY_ID,
 } from '../../../../card_defs/14_enemy_court_magician/courtMagicianConstants';
 
 /**
- * His attack order, replayed each half round: Rearrange, then Shard Nova and Crystal Volley in a random
- * order. His first round always goes Nova then Volley so the party learns the pattern first. A half he
- * only reaches late (the Crystal Laser ran into it) is skipped. The laser and Blink are not part of it.
+ * How he commands his crystals: one at a time, in turn, each leaping, ramming or bursting. The gap between orders
+ * shrinks with his HP, until several crystals attack at once. The laser and Blink are not part of it.
  */
-export const COURT_MAGICIAN_ROTATION: AbilityRotationDef = {
-    windowsPerRound: 2,
-    steps: [{ abilityId: REARRANGE_ABILITY_ID }, { anyOrder: [SHARD_NOVA_ABILITY_ID, CRYSTAL_VOLLEY_ABILITY_ID] }],
-    firstRoundSteps: [
-        { abilityId: REARRANGE_ABILITY_ID },
-        { abilityId: SHARD_NOVA_ABILITY_ID },
-        { abilityId: CRYSTAL_VOLLEY_ABILITY_ID },
-    ],
-    skipWindowIfEnteredAfter: 0.5,
+export const COURT_MAGICIAN_COMMANDS: CommandCadenceDef = {
+    characterId: COURT_CRYSTAL_ID,
+    abilityIds: [CRYSTAL_GLIDE_ABILITY_ID, CRYSTAL_RAM_ABILITY_ID, CRYSTAL_BURST_ABILITY_ID],
+    gapSeconds: { start: 1.5, end: 0.5 },
 };
-
-export const COURT_MAGICIAN_ROTATION_IDS: readonly string[] = rotationAbilityIds(COURT_MAGICIAN_ROTATION);
 
 export const CONTACT_RANGE_PX = 110;
 export const CONTACT_GRACE_SEC = 3;

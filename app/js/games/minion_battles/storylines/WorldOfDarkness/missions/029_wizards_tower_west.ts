@@ -8,8 +8,9 @@
  * - **Wizard's study (62_45):** four of eight runes, woken in the right order (a loop), unlock the seal. The
  *   familiar shouts the order as it is hit. A rune's symbol only shows in firelight,
  *   which wall crystals give once the party wakes them; the seal's dark light reveals nothing.
- * - **Finale:** after the last echo, time stops and each hero trades places with a crystal in the heart of the
- *   circle. The boss mission (`024_court_magician_tower`) follows.
+ * - **Finale:** after the last echo, time stops, the great circle opens and the floor outside it is sealed, and
+ *   each hero trades places with a crystal round the magician, who never leaves the centre. Everyone is locked in
+ *   together, on the ground the boss mission (`024_court_magician_tower`) is fought on.
  *
  * What both halves share is in `castle/wizardsTowerCast.ts`; cells and names in `castle/wizardsTowerLayout.ts`.
  *
@@ -27,7 +28,6 @@ import type { TriggerDef } from '../../../game/triggers/triggerTypes';
 import { UNIT_SIZE_MAP } from '../../../game/units/unit_defs/unitConstants';
 import { UnitTag } from '../../../game/units/unitTag';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
-import { TerrainType } from '../../../terrain/TerrainType';
 import { RUNE_STONE_TILE_DEFAULTS, SEAL_TILE_DEFAULTS } from '../../specialTileDefs';
 import type { SpecialTilePlacement } from '../../types';
 import { SEGMENT_62_45_WIZARDS_STUDY } from '../MapSegments/castle/62_45_wizards_study';
@@ -42,6 +42,7 @@ import {
 } from './castle/wizardsTowerCast';
 import { wizardsTowerDoodads } from './castle/wizardsTowerDoodads';
 import {
+    sealCirclePaints,
     sealedHeartCells,
     WIZARDS_TOWER_CENTRE_PX,
     WIZARDS_TOWER_ROOMS,
@@ -258,8 +259,8 @@ const TRIGGERS: readonly TriggerDef[] = [
         actions: [
             // First, so nobody can be hurt or owes an order from here on.
             { type: 'addUnitTag', units: { owner: 'anyPlayer' }, tag: UnitTag.Cutscene },
-            // Before the trades, so every hero arrives on open ground.
-            { type: 'paintTerrain', cells: HEART_CELLS, terrain: TerrainType.Dirt },
+            // Before the trades, so every hero arrives on open ground. Whoever still stands outside is frozen by the stop.
+            ...sealCirclePaints('west').map((paint) => ({ type: 'paintTerrain' as const, ...paint })),
             { type: 'timeStop', seconds: FINALE_TIME_STOP_SECONDS },
             {
                 type: 'swapUnits',

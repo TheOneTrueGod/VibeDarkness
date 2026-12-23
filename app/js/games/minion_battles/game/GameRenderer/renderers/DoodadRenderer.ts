@@ -1,6 +1,6 @@
 import { Container, Sprite } from 'pixi.js';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
-import { getDoodadDef } from '../../doodads/doodadDefs';
+import { doodadAlphaAt, getDoodadDef } from '../../doodads/doodadDefs';
 import { doodadFootprintSize, type Doodad } from '../../managers/DoodadManager';
 import type { AssetRegistry } from '../AssetRegistry';
 
@@ -24,10 +24,15 @@ export class DoodadRenderer {
 
     render(doodads: readonly Doodad[]): void {
         const live = new Set<string>();
+        const nowSeconds = performance.now() / 1000;
         for (const d of doodads) {
             live.add(d.id);
-            if (this.sprites.has(d.id)) continue;
             const def = getDoodadDef(d.defId);
+            const drawn = this.sprites.get(d.id);
+            if (drawn) {
+                if (def?.pulseSeconds) drawn.alpha = doodadAlphaAt(def, nowSeconds);
+                continue;
+            }
             const texture = this.assets.getDoodadTexture(d.defId);
             if (!def || !texture) continue; // Texture still loading: try again next frame.
             const sprite = new Sprite(texture);
@@ -39,6 +44,7 @@ export class DoodadRenderer {
             sprite.rotation = ((d.rotation ?? 0) * Math.PI) / 180;
             sprite.width = def.cols * CELL_SIZE;
             sprite.height = def.rows * CELL_SIZE;
+            sprite.alpha = doodadAlphaAt(def, nowSeconds);
             this.sprites.set(d.id, sprite);
             this.container.addChild(sprite);
         }

@@ -1,7 +1,7 @@
 /**
  * Conjure Crystal - Court Magician. He starts the fight with only a couple of crystals; every time he
- * loses another 10% of his max HP (90% down to 50%, `COURT_CRYSTAL_CONJURE_STEPS` steps) a new one forms
- * beside him, and the next Rearrange carries it out to the fight. Never chosen by the AI: the `hpStep`
+ * loses another stretch of HP (`COURT_CRYSTAL_CONJURE_AT`) a new one forms
+ * beside him and joins the ones he commands. Never chosen by the AI: the `hpStep`
  * component casts it (see the `court_magician` def), and marks each step on his HP bar.
  */
 
@@ -16,8 +16,7 @@ import { Effect } from '../../../game/effects/Effect';
 import { fitSlotsToTerrain } from '../../../game/formations/formationPlacement';
 import { enemySpawnDefToSpawnDefinition } from '../../../game/units/spawning/adapters';
 import {
-    COURT_CRYSTAL_CONJURE_HP_STEP,
-    COURT_CRYSTAL_CONJURE_STEPS,
+    COURT_CRYSTAL_CONJURE_AT,
     ENEMY_COURT_CRYSTAL,
 } from '../../../constants/enemyConstants';
 import type { CardDef } from '../../types';
@@ -90,7 +89,7 @@ export const ConjureCrystalAbility_1407: AbilityStatic = defineAbility({
     getRange: () => ({ minRange: 0, maxRange: 0 }),
     getTooltipText(): string[] {
         return [
-            `Each time he loses ${Math.round(COURT_CRYSTAL_CONJURE_HP_STEP * 100)}% of his max HP (down to ${Math.round((1 - COURT_CRYSTAL_CONJURE_STEPS * COURT_CRYSTAL_CONJURE_HP_STEP) * 100)}%), a new crystal forms beside him`,
+            `A new crystal forms beside him at ${COURT_CRYSTAL_CONJURE_AT.map((f) => `${Math.round(f * 100)}%`).join(', ')} of his max HP`,
         ];
     },
 });

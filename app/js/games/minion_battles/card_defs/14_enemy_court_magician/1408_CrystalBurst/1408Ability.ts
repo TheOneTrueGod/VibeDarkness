@@ -16,9 +16,11 @@ import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
 import type { TargetDef } from '../../../abilities/targeting';
 import type { AbilityEngineContext } from '../../../abilities/AbilityEngineContext';
+import type { ProjectileRingSpec } from '../../../abilities/projectileRing';
 import { deactivateProjectileOnBlock } from '../../../abilities/effectHelpers';
 import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
 import type { Unit } from '../../../game/units/Unit';
+import { getBoundMaster } from '../../../game/units/boundUnits';
 import { getCastElapsedAt } from '../../../game/time/actorClock';
 import type { CardDef } from '../../types';
 import {
@@ -40,6 +42,8 @@ const COOLDOWN_END = FIRE_END + 0.6;
 export interface CrystalBurstPayload {
     /** Direction of the ring's first shard (radians), fixed at cast start so the spokes show where shards will fly. */
     rotation: number;
+    /** Shards in the ring: more while the crystal's master is enraged. */
+    count?: number;
 }
 
 function rotationOf(castPayload: unknown): number {
@@ -47,12 +51,17 @@ function rotationOf(castPayload: unknown): number {
     return typeof rotation === 'number' ? rotation : 0;
 }
 
+function ringOf(crystal: Unit, castPayload: unknown): ProjectileRingSpec {
+    const count = (castPayload as Partial<CrystalBurstPayload> | null | undefined)?.count;
+    return { count: count ?? shardNovaRingCount(crystal), rotation: rotationOf(castPayload) };
+}
+
 function burst(ctx: CastBehaviourTickContext): void {
     burstShardRing(
         ctx.engine,
         ctx.caster,
         ctx.caster,
-        { count: shardNovaRingCount(ctx.caster), rotation: rotationOf(ctx.castPayload) },
+        ringOf(ctx.caster, ctx.castPayload),
         CRYSTAL_BURST_ABILITY_ID,
     );
 }
@@ -94,10 +103,14 @@ const _base: AbilityStatic = defineAbility({
 export const CrystalBurstAbility_1408: AbilityStatic = {
     ..._base,
 
-    beginActiveCast(engine: unknown, _caster: Unit, _targets: ResolvedTarget[], active: ActiveAbility): void {
+    beginActiveCast(engine: unknown, caster: Unit, _targets: ResolvedTarget[], active: ActiveAbility): void {
         // From the high bits of the draw: a crystal bursting on a steady beat would see the low bits repeat.
-        const draw = (engine as AbilityEngineContext).generateRandomInteger(0, 0xffff);
-        const payload: CrystalBurstPayload = { rotation: (draw / 0x10000) * Math.PI * 2 };
+        const eng = engine as AbilityEngineContext;
+        const draw = eng.generateRandomInteger(0, 0xffff);
+        const payload: CrystalBurstPayload = {
+            rotation: (draw / 0x10000) * Math.PI * 2,
+            count: shardNovaRingCount(getBoundMaster(eng.units, caster) ?? caster),
+        };
         active.castPayload = payload;
     },
 
@@ -114,8 +127,7 @@ export const CrystalBurstAbility_1408: AbilityStatic = {
     ): void {
         const elapsed = getCastElapsedAt(active, gameTime);
         if (elapsed < 0 || elapsed >= CRYSTAL_BURST_WINDUP_SEC) return;
-        const ring = { count: shardNovaRingCount(caster), rotation: rotationOf(active.castPayload) };
-        drawShardSpokes(gr, caster, ring, elapsed / CRYSTAL_BURST_WINDUP_SEC);
+        drawShardSpokes(gr, caster, ringOf(caster, active.castPayload), elapsed / CRYSTAL_BURST_WINDUP_SEC);
     },
 };
 

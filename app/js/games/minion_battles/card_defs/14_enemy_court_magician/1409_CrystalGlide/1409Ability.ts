@@ -1,6 +1,6 @@
 /**
- * Crystal Glide - one dark crystal's own Rearrange (1401): a warning on the landing spot, a 1 s glide through the air,
- * then a shockwave where it lands. Where Rearrange moves every crystal on the map, this lets one move alone. Never
+ * Crystal Glide - one dark crystal's own Rearrange (1401): a warning on the landing spot, then a
+ * quick leap through the air (`crystalLeap.ts`) and a slam where it lands. Where Rearrange moves every crystal on the map, this lets one move alone. Never
  * chosen by AI: whatever commands the crystal casts it (`grantAbilityUses`, then `executeUnitAbility` with a pixel
  * target) and may then set the landing strike with `setCrystalGlideStrike`. A strike of 0 damage is a harmless move:
  * no red warning, and nobody is hurt.
@@ -29,13 +29,13 @@ import {
     crystalLandingStrike,
     crystalLandingStrikeRadius,
 } from '../courtMagicianConstants';
+import { CRYSTAL_LEAP_ARRANGE, CRYSTAL_LEAP_SEC } from '../crystalLeap';
 import IMAGE from './crystalGlide.svg?raw';
 
 /** The landing spot is marked for this long before the crystal leaves. */
-export const CRYSTAL_GLIDE_WARNING_SEC = 0.4;
-export const CRYSTAL_GLIDE_SEC = 1.0;
+export const CRYSTAL_GLIDE_WARNING_SEC = 1.05;
 /** Cast start to landing. */
-export const CRYSTAL_GLIDE_LAND_SEC = CRYSTAL_GLIDE_WARNING_SEC + CRYSTAL_GLIDE_SEC;
+export const CRYSTAL_GLIDE_LAND_SEC = CRYSTAL_GLIDE_WARNING_SEC + CRYSTAL_LEAP_SEC;
 const COOLDOWN_END = CRYSTAL_GLIDE_LAND_SEC + 0.2;
 export const CRYSTAL_GLIDE_RANGE = 520;
 
@@ -96,7 +96,7 @@ const _base: AbilityStatic = defineAbility({
     abilityTimings: [
         { id: 'warning', start: 0, end: CRYSTAL_GLIDE_WARNING_SEC, abilityPhase: AbilityPhase.Windup },
         {
-            id: 'glide',
+            id: 'leap',
             start: CRYSTAL_GLIDE_WARNING_SEC,
             end: CRYSTAL_GLIDE_LAND_SEC,
             abilityPhase: AbilityPhase.Active,
@@ -108,7 +108,7 @@ const _base: AbilityStatic = defineAbility({
                     behaviour: CastBehaviours.Arrange({
                         // The crystal moves itself, so `leaveCastingUnits` must stay off: it is always casting here.
                         units: (ctx) => [ctx.caster],
-                        flight: true,
+                        ...CRYSTAL_LEAP_ARRANGE,
                         slots: (ctx) => {
                             const payload = readCrystalGlidePayload({ castPayload: ctx.castPayload });
                             return payload ? [{ x: payload.toX, y: payload.toY }] : [];
@@ -126,7 +126,7 @@ const _base: AbilityStatic = defineAbility({
     getRange: () => ({ minRange: 0, maxRange: CRYSTAL_GLIDE_RANGE }),
     getDamage: () => CRYSTAL_LANDING_DAMAGE,
     getTooltipText(): string[] {
-        return [`Glide to a new spot and shock the ground around it for {${CRYSTAL_LANDING_DAMAGE}} damage`];
+        return [`Leap to a new spot and slam into the ground there for {${CRYSTAL_LANDING_DAMAGE}} damage`];
     },
 });
 

@@ -1,6 +1,7 @@
 /**
  * Geometry and shared names of The Wizard's Tower, the two missions that take turns in the tower's
- * four rooms (62-63 x 44-45): `023_wizards_tower` (east half) and `029_wizards_tower_west` (west half).
+ * four rooms (62-63 x 44-45): `023_wizards_tower` (east half) and `029_wizards_tower_west` (west half), and of
+ * the arena they lead to: the sealed great circle of the boss fight (`024_court_magician_tower`).
  *
  * All cells are mission-global: the rooms load as a 2x2 block of 44 x 44 cells, so a room-local cell
  * gains 22 columns in the `63_*` rooms and 22 rows in the `*_45` rooms. The exact centre of the great
@@ -71,6 +72,31 @@ export const WIZARDS_TOWER_CENTRE_PX: Readonly<{ x: number; y: number }> = {
     y: SEGMENT_SIZE * CELL_SIZE,
 };
 
+/** The same point as a cell position (its centre is the corner where the rooms meet), for APIs that take cells. */
+export const WIZARDS_TOWER_CENTRE_CELL: Readonly<Cell> = { col: SEGMENT_SIZE - 0.5, row: SEGMENT_SIZE - 0.5 };
+
+/** Points of the star drawn in the great circle, and how far (tiles) they are from its centre (`GREAT_CIRCLE_SVG`). */
+const GREAT_CIRCLE_POINTS = 8;
+const GREAT_CIRCLE_POINT_RADIUS_TILES = 6.05;
+
+/**
+ * Each point of the great circle's star, clockwise from the east: its cell, and the `drawOffset` from that cell's
+ * centre to the exact point. The circle is centred on a corner, so the four points on the axes fall between two
+ * cells: each takes the one further round, which keeps the ring even.
+ */
+export const GREAT_CIRCLE_POINT_TILES: readonly (Cell & { drawOffset: Cell })[] = Array.from({ length: GREAT_CIRCLE_POINTS }, (_, i) => {
+    const pointAt = (angle: number): Cell => ({
+        col: SEGMENT_SIZE + Math.cos(angle) * GREAT_CIRCLE_POINT_RADIUS_TILES,
+        row: SEGMENT_SIZE + Math.sin(angle) * GREAT_CIRCLE_POINT_RADIUS_TILES,
+    });
+    const angle = (i * 2 * Math.PI) / GREAT_CIRCLE_POINTS;
+    const point = pointAt(angle);
+    // A hair further round, so a point on the line between two cells always falls in the same one.
+    const nudged = pointAt(angle + 0.001);
+    const cell = { col: Math.floor(nudged.col), row: Math.floor(nudged.row) };
+    return { ...cell, drawOffset: { col: point.col - cell.col - 0.5, row: point.row - cell.row - 0.5 } };
+});
+
 /** Where the familiar climbs out of the circle, per half. */
 export const WT_FAMILIAR_CELLS: Readonly<Record<WizardsTowerHalf, Cell>> = {
     east: { col: 27, row: 22 },
@@ -136,8 +162,11 @@ export const WT_RUNE_CELLS: readonly Cell[] = [
 
 /** The playable half's cells nearer than this (tiles, cell centre to circle centre) are sealed. */
 const SEALED_HEART_RADIUS_TILES = 3.9;
-/** The far half is sealed floor nearer than this, void and a wall beyond. */
-const FAR_SEALED_RADIUS_TILES = 8;
+/**
+ * The whole great circle, out to its standing stones. In the two seal missions the far half is sealed floor nearer
+ * than this, void and a wall beyond. In the boss arena it is the other way round: open inside, sealed outside.
+ */
+const GREAT_CIRCLE_RADIUS_TILES = 8;
 const BLOCK_SIZE = SEGMENT_SIZE * 2;
 
 /** Walls that close off the library gap (west half only), as inclusive mission-global rectangles. */
@@ -172,7 +201,7 @@ function isPlayableSide(half: WizardsTowerHalf, col: number): boolean {
 function overrideAt(half: WizardsTowerHalf, col: number, row: number): TerrainType | null {
     const distance = distanceToCentre(col, row);
     if (!isPlayableSide(half, col)) {
-        if (distance < FAR_SEALED_RADIUS_TILES) {
+        if (distance < GREAT_CIRCLE_RADIUS_TILES) {
             return roomTerrainAt(col, row) === TerrainType.Rock ? null : TerrainType.SealedFloor;
         }
         const besideTheLine = col === (half === 'east' ? SEGMENT_SIZE - 1 : SEGMENT_SIZE);
@@ -239,4 +268,47 @@ export function channelCells(seal: WizardsTowerSeal): Cell[] {
         row += stepRow;
     }
     return cells;
+}
+
+// ---------------------------------------------------------------------------
+// The boss arena: the great circle, sealed all round
+// ---------------------------------------------------------------------------
+
+const WALL_TERRAIN: ReadonlySet<TerrainType> = new Set([TerrainType.Rock, TerrainType.Brick, TerrainType.Impassable]);
+
+export function isInGreatCircle({ col, row }: Cell): boolean {
+    return distanceToCentre(col, row) < GREAT_CIRCLE_RADIUS_TILES;
+}
+
+/** Every cell of the arena map: the rooms' own floor inside the circle (channels drained), sealed floor outside; walls stay. */
+function arenaTerrain(): MissionTerrainOverride[] {
+    const drained = new Set((Object.keys(CHANNELS) as WizardsTowerSeal[]).flatMap(channelCells).map((c) => `${c.col},${c.row}`));
+    return Array.from({ length: BLOCK_SIZE * BLOCK_SIZE }, (_, i) => {
+        const cell = { col: i % BLOCK_SIZE, row: Math.floor(i / BLOCK_SIZE) };
+        const own = roomTerrainAt(cell.col, cell.row);
+        if (WALL_TERRAIN.has(own)) return { ...cell, terrain: own };
+        if (!isInGreatCircle(cell)) return { ...cell, terrain: TerrainType.SealedFloor };
+        return { ...cell, terrain: drained.has(`${cell.col},${cell.row}`) ? TerrainType.Gravel : own };
+    });
+}
+
+/** The terrain overrides of the boss mission: nobody inside the great circle can leave it. */
+export function sealedCircleTerrain(): MissionTerrainOverride[] {
+    return arenaTerrain().filter(({ col, row, terrain }) => terrain !== roomTerrainAt(col, row));
+}
+
+/**
+ * The repaints that turn the map of a mission played in `half` into the boss arena mid-battle, grouped by terrain:
+ * the whole circle opens and the floor outside it is sealed. Walls that mission put up stay.
+ */
+export function sealCirclePaints(half: WizardsTowerHalf): { terrain: TerrainType; cells: Cell[] }[] {
+    const byTerrain = new Map<TerrainType, Cell[]>();
+    for (const { col, row, terrain } of arenaTerrain()) {
+        const now = overrideAt(half, col, row) ?? roomTerrainAt(col, row);
+        if (now === terrain || WALL_TERRAIN.has(now)) continue;
+        const cells = byTerrain.get(terrain) ?? [];
+        cells.push({ col, row });
+        byTerrain.set(terrain, cells);
+    }
+    return [...byTerrain].map(([terrain, cells]) => ({ terrain, cells }));
 }

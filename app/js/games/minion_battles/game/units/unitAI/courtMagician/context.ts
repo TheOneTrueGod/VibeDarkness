@@ -3,11 +3,11 @@
  */
 
 import type { UnitAIContextBase } from '../contextBase';
-import type { AbilityRotationState } from '../abilityRotation';
+import type { CommandCadenceState } from '../commandCadence';
 
 export type CourtMagicianNodeId = 'courtMagician_idle' | 'courtMagician_attack';
 
-export interface CourtMagicianAITreeContext extends UnitAIContextBase, AbilityRotationState {
+export interface CourtMagicianAITreeContext extends UnitAIContextBase, CommandCadenceState {
     aiTree: 'courtMagician';
     aiState?: CourtMagicianNodeId;
     /** Where he first noticed the party; Blink retreats stay within reach of it. */

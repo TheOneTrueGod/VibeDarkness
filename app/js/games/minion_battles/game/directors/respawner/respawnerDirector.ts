@@ -11,6 +11,8 @@
  * - **Hurry:** when `hurryVariable` rises, a running wait drops to `hurrySeconds` (never gets longer). With every slot
  *   taken there is no wait to shorten, and the rise is not saved up.
  * - **Place:** the open tile nearest `at` (`nearestOpenTo`). With none open it tries again a second later.
+ * - **Summoner:** with `summonerCharacterId` it rises beside that unit instead, wherever it stands. While no such unit is
+ *   alive nothing comes; a spawn that fell due meanwhile comes as soon as one is.
  * - **Finished** once `stopWhenVariable` is 1 or more. Units already alive stay.
  */
 
@@ -40,8 +42,10 @@ export interface RespawnerDirectorConfig {
     id: string;
     /** The enemy to spawn. Its `position` and `unitId` are ignored: it rises at `at`, each time with a new id. */
     template: EnemySpawnDef;
-    /** Mission-global cell it rises at, or the open tile nearest it. */
-    at: { col: number; row: number };
+    /** Mission-global cell it rises at, or the open tile nearest it. Needed unless `summonerCharacterId` is set. */
+    at?: { col: number; row: number };
+    /** The unit that summons it: it rises beside the first living one, and none come without one. Wins over `at`. */
+    summonerCharacterId?: string;
     /** Rounds from a slot coming free to the next spawn. */
     delayRounds: number;
     /**
@@ -63,7 +67,8 @@ export interface RespawnerDirectorConfig {
 
 export interface RespawnerDirectorState {
     template: EnemySpawnDef;
-    at: { col: number; row: number };
+    at?: { col: number; row: number };
+    summonerCharacterId?: string;
     delayRounds: number;
     timing: RespawnerTiming;
     maxAlive: number;
@@ -111,7 +116,14 @@ function hurryRose(state: RespawnerDirectorState, ctx: DirectorContext): boolean
     return rose;
 }
 
-function spawnNext(state: RespawnerDirectorState, ctx: DirectorContext): Unit | undefined {
+/** World point the next one rises at, or null while its summoner is gone. */
+function spawnPoint(state: RespawnerDirectorState, ctx: DirectorContext): { x: number; y: number } | null {
+    if (state.summonerCharacterId === undefined) return state.at ? cellCentre(state.at) : null;
+    const summoner = ctx.engine.units.find((u) => u.characterId === state.summonerCharacterId && u.isAlive());
+    return summoner ? { x: summoner.x, y: summoner.y } : null;
+}
+
+function spawnNext(state: RespawnerDirectorState, ctx: DirectorContext, at: { x: number; y: number }): Unit | undefined {
     const { engine } = ctx;
     const { template } = state;
     const stats = resolveEnemySpawnStats(template);
@@ -122,7 +134,7 @@ function spawnNext(state: RespawnerDirectorState, ctx: DirectorContext): Unit | 
         hp: Math.round(stats.hp * healthMultiplier),
         speed: stats.speed,
         unitId: undefined,
-        placement: { kind: 'nearestOpenTo', ...cellCentre(state.at) },
+        placement: { kind: 'nearestOpenTo', ...at },
     };
     const [unit] = spawnUnit(engine, def);
     if (!unit) return undefined;
@@ -146,10 +158,14 @@ function spawnNext(state: RespawnerDirectorState, ctx: DirectorContext): Unit | 
 export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, RespawnerDirectorState>({
     id: RESPAWNER_DIRECTOR_TYPE,
     create(config, ctx) {
-        const { hurryVariable, stopWhenVariable, timing = 'delay' } = config;
+        const { hurryVariable, stopWhenVariable, summonerCharacterId, timing = 'delay' } = config;
+        if (!config.at && summonerCharacterId === undefined) {
+            throw new Error(`respawner ${config.id}: needs \`at\` or \`summonerCharacterId\``);
+        }
         return {
             template: structuredClone(config.template),
-            at: { col: config.at.col, row: config.at.row },
+            ...(config.at ? { at: { col: config.at.col, row: config.at.row } } : {}),
+            ...(summonerCharacterId !== undefined ? { summonerCharacterId } : {}),
             delayRounds: config.delayRounds,
             timing,
             maxAlive: maxAliveFor(config, ctx.engine.enemyScalingPlayerCount),
@@ -174,12 +190,14 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
         state.nextSpawnAt ??= spawnTimeAfter(ctx.gameTime, state.delayRounds, state.timing);
         if (hurry) state.nextSpawnAt = Math.min(state.nextSpawnAt, ctx.gameTime + state.hurrySeconds);
         if (ctx.gameTime < state.nextSpawnAt) return;
+        const at = spawnPoint(state, ctx);
+        if (!at) return;
 
         const free = state.maxAlive - state.unitIds.length;
         const count = state.timing === 'roundStart' ? free : 1;
         state.nextSpawnAt = null;
         for (let i = 0; i < count; i++) {
-            const unit = spawnNext(state, ctx);
+            const unit = spawnNext(state, ctx, at);
             if (!unit) {
                 state.nextSpawnAt = ctx.gameTime + BLOCKED_RETRY_SECONDS;
                 break;
@@ -189,7 +207,8 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
     },
     toJSON: (s) => ({
         template: structuredClone(s.template),
-        at: { ...s.at },
+        ...(s.at ? { at: { ...s.at } } : {}),
+        ...(s.summonerCharacterId !== undefined ? { summonerCharacterId: s.summonerCharacterId } : {}),
         delayRounds: s.delayRounds,
         ...(s.timing !== 'delay' ? { timing: s.timing } : {}),
         maxAlive: s.maxAlive,
@@ -202,7 +221,8 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
     }),
     fromJSON: (d) => ({
         template: structuredClone(d.template as EnemySpawnDef),
-        at: { ...(d.at as { col: number; row: number }) },
+        ...(d.at ? { at: { ...(d.at as { col: number; row: number }) } } : {}),
+        ...(typeof d.summonerCharacterId === 'string' ? { summonerCharacterId: d.summonerCharacterId } : {}),
         delayRounds: Number(d.delayRounds),
         timing: d.timing === 'roundStart' ? 'roundStart' : 'delay',
         maxAlive: Number(d.maxAlive ?? 1),

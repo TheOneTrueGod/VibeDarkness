@@ -730,6 +730,11 @@ export interface SpecialTilePlacement {
     symbol?: number;
     /** Overrides fields of the def's `proximityActivation` for this tile. */
     activation?: Partial<ProximityActivationSpec>;
+    /**
+     * Draws the tile this far (in tiles) from its cell's centre, e.g. to line it up with floor art centred between
+     * cells. Looks only: its light, activation and every rule still use `col` / `row`.
+     */
+    drawOffset?: { col: number; row: number };
 }
 
 /** Grid-based player spawn point (col/row on the terrain grid). */

@@ -1,8 +1,8 @@
 /**
  * courtMagician_attack - Keep his distance on foot (slowly, so the party can catch him), Blink away
- * once they have had a few hits up close (see `courtMagicianAI.ts`), and otherwise cast the best
- * eligible ability. The Crystal Laser (enraged, every other round) goes first when allowed; otherwise
- * he follows `COURT_MAGICIAN_ROTATION` (Rearrange, then Shard Nova / Crystal Volley, each half round).
+ * once they have had a few hits up close (see `courtMagicianAI.ts`), and otherwise command
+ * his crystals one at a time (`COURT_MAGICIAN_COMMANDS`). The Crystal Laser (enraged, every other round) goes first
+ * when allowed: it takes every crystal, whatever it was doing, and the commands start over once it is done.
  */
 
 import type { Unit } from '../../Unit';
@@ -12,20 +12,31 @@ import { applyAIMovementToUnit, distance, tryQueueAbilityOrder } from '../utils'
 import { getEnemiesInRangeNearestFirst, getVisibleEnemiesNearestFirst } from '../displacer/displacerPerception';
 import { getAbility } from '../../../../abilities/AbilityRegistry';
 import { canUseAbilityNow } from '../../../../abilities/abilityUses';
-import { BLINK_ABILITY_ID } from '../../../../card_defs/14_enemy_court_magician/courtMagicianConstants';
+import { Effect } from '../../../effects/Effect';
+import { BLINK_ABILITY_ID, COURT_PULSE_COLORS } from '../../../../card_defs/14_enemy_court_magician/courtMagicianConstants';
 import { CELL_SIZE } from '../../../../terrain/TerrainGrid';
 import { pickRetreatPoint } from '../aiRetreatPoint';
-import { tryQueueRotationAbility } from '../abilityRotation';
+import { restartCommandCadence, tickCommandCadence } from '../commandCadence';
 import {
     BLINK_COOLDOWN_SEC,
-    COURT_MAGICIAN_ROTATION,
-    COURT_MAGICIAN_ROTATION_IDS,
+    COURT_MAGICIAN_COMMANDS,
     RETREAT_MIN_HOP_PX,
     RETREAT_RADIUS_PX,
     clearContact,
     shouldBlink,
     updateContact,
 } from './courtMagicianAI';
+
+/** The crystal he has just called on flares. */
+function commandPulse(crystal: Unit): Effect {
+    return new Effect({
+        x: crystal.x,
+        y: crystal.y,
+        duration: 0.4,
+        effectType: 'Pulse',
+        effectData: { colors: [...COURT_PULSE_COLORS] },
+    });
+}
 
 /** Queue a Blink to the best retreat point. Returns false when Blink is unavailable or nowhere is open. */
 function tryBlinkAway(unit: Unit, ctx: CourtMagicianAITreeContext, threats: Unit[], context: AIContext): boolean {
@@ -80,9 +91,13 @@ export const courtMagician_attack: AINode<'courtMagician', CourtMagicianNodeId> 
 
             applyAIMovementToUnit(unit, nearest, context);
             if (inSight.length > 0) {
-                // Anything outside the rotation first (the Crystal Laser super), then the rotation's next step.
-                if (tryQueueAbilityOrder(unit, context, inSight, undefined, { exclude: COURT_MAGICIAN_ROTATION_IDS })) return;
-                if (tryQueueRotationAbility(unit, context, inSight, ctx, COURT_MAGICIAN_ROTATION)) return;
+                // His own abilities first (the Crystal Laser super), then the next crystal's order.
+                if (tryQueueAbilityOrder(unit, context, inSight)) {
+                    restartCommandCadence(ctx);
+                    return;
+                }
+                const ordered = tickCommandCadence(unit, context, inSight, ctx, COURT_MAGICIAN_COMMANDS);
+                if (ordered) context.addEffect?.(commandPulse(ordered));
             }
             context.emitTurnEnd(unit.id);
         },

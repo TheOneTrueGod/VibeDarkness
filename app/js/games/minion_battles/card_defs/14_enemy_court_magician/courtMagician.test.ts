@@ -207,7 +207,7 @@ describe('Rearrange', () => {
 });
 
 describe('Conjure Crystal', () => {
-    it('adds one crystal per 10% HP lost from 90% to 50%, then stops, and marks each step on the HP bar', () => {
+    it('adds one crystal at each listed HP level, then stops, and marks the levels on the HP bar', () => {
         const engine = setupEngine();
         const mage = addMagician(engine, centre(15), centre(15));
         const player = addPlayer(engine, centre(22));
@@ -223,7 +223,7 @@ describe('Conjure Crystal', () => {
         stepSeconds(engine, 1);
         expect(crystalsOf(engine)).toHaveLength(3);
 
-        // Past the last step (50%) nothing more is conjured.
+        // Past the last level nothing more is conjured.
         mage.takeDamage(Math.ceil(mage.maxHp * 0.3), player.id, engine.eventBus);
         stepSeconds(engine, 1);
         expect(crystalsOf(engine)).toHaveLength(5);
@@ -235,6 +235,9 @@ describe('Conjure Crystal', () => {
         expect(
             hpStepBarMarks([{ id: 'x', stepFraction: 0.1, maxSteps: 5, abilityId: '1407', showOnHpBar: true }]),
         ).toEqual([0.9, 0.8, 0.7, 0.6, 0.5]);
+        expect(hpStepBarMarks([{ id: 'x', atHpFractions: [0.9, 0.7, 0.4], abilityId: '1407', showOnHpBar: true }])).toEqual([
+            0.9, 0.7, 0.4,
+        ]);
     });
 });
 

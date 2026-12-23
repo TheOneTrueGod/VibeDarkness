@@ -17,9 +17,10 @@
  */
 
 import type { Unit } from '../../game/units/Unit';
-import type { CastBehaviour, CastBehaviourTickContext } from '../castBehaviourTypes';
+import type { CastBehaviour, CastBehaviourRenderContext, CastBehaviourTickContext, UnitRenderOffset } from '../castBehaviourTypes';
 import { assignUnitsToSlots, type FormationPoint } from '../../game/formations/formationDef';
 import { easeInOutQuad } from '../easing';
+import { kinematicHopHeight, type KinematicHopProfile } from './kinematicTravelMath';
 
 export interface ArrangeConfig {
     /** Units to move, resolved once when the window opens. */
@@ -39,6 +40,10 @@ export interface ArrangeConfig {
      * whose slot is rock lands in it (a structure shatters it, anything else is pushed out).
      */
     flight?: boolean;
+    /** Render-only height over the move (`arc` = a leap). Pair it with `flight`. Default: along the ground. */
+    hop?: { heightPx: number; profile: KinematicHopProfile };
+    /** Called once per unit as it sets off, still on its starting spot (VFX). */
+    onDepart?: (ctx: CastBehaviourTickContext, unit: Unit, to: FormationPoint) => void;
     /** Called once per unit when it lands on its slot (VFX). */
     onArrive?: (ctx: CastBehaviourTickContext, unit: Unit) => void;
 }
@@ -81,12 +86,16 @@ export class ArrangeBehaviour implements CastBehaviour {
                 .units(ctx)
                 .filter((u) => u.isAlive() && !(this.config.leaveCastingUnits && u.activeAbilities.length > 0));
             const moves = planArrangeMoves(units, this.config.slots(ctx, units));
-            for (const m of moves) ctx.engine.getUnit(m.unitId)?.clearMovement();
+            for (const m of moves) {
+                const unit = ctx.engine.getUnit(m.unitId);
+                if (!unit) continue;
+                unit.clearMovement();
+                this.config.onDepart?.(ctx, unit, { x: m.toX, y: m.toY });
+            }
             payload = { moves };
             ctx.setBehaviourPayload(payload);
         }
-        const ease = this.config.easing ?? easeInOutQuad;
-        const t = ctx.isLastTick ? 1 : ease(Math.max(0, Math.min(1, ctx.windowProgress)));
+        const t = ctx.isLastTick ? 1 : this.travelShare(ctx.windowProgress);
         for (const m of payload.moves) {
             const unit = ctx.engine.getUnit(m.unitId);
             if (!unit?.isAlive() || m.released) continue;
@@ -101,6 +110,19 @@ export class ArrangeBehaviour implements CastBehaviour {
             else unit.claimAbilityMovement({ external: true });
             if (ctx.isLastTick) this.config.onArrive?.(ctx, unit);
         }
+    }
+
+    getUnitRenderOffsets(ctx: CastBehaviourRenderContext): readonly UnitRenderOffset[] | null {
+        const { hop } = this.config;
+        const payload = hop ? readPayload(ctx.behaviourPayload) : null;
+        if (!hop || !payload) return null;
+        const y = -kinematicHopHeight(hop.profile, hop.heightPx, this.travelShare(ctx.windowProgress));
+        return payload.moves.filter((m) => !m.released).map(({ unitId }) => ({ unitId, x: 0, y }));
+    }
+
+    /** Eased share of the way covered at `progress` through the window. */
+    private travelShare(progress: number): number {
+        return (this.config.easing ?? easeInOutQuad)(Math.max(0, Math.min(1, progress)));
     }
 }
 

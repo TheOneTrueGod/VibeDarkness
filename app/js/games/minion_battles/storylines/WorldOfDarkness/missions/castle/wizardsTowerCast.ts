@@ -4,7 +4,8 @@
  * does. Each mission file adds its own two rooms. Geometry and names are in `wizardsTowerLayout.ts`.
  */
 
-import { ENEMY_COURT_MAGICIAN_SEALED, ENEMY_FAMILIAR_RAVEN } from '../../../../constants/enemyConstants';
+import { ROUND_DURATION } from '../../../../game/gameConstants';
+import { ENEMY_COURT_MAGICIAN, ENEMY_COURT_MAGICIAN_SEALED, ENEMY_FAMILIAR_RAVEN } from '../../../../constants/enemyConstants';
 import {
     CRYSTAL_AMBUSH_DIRECTOR_TYPE,
     type CrystalAmbushDirectorConfig,
@@ -78,6 +79,21 @@ export function familiarRespawner(half: WizardsTowerHalf): RespawnerDirectorConf
         hurryVariable: WT_RUNES_WRONG,
         hurrySeconds: FAMILIAR_HURRY_SECONDS,
         stopWhenVariable: WT_ENDING_DONE,
+    };
+}
+
+/** In the boss fight he summons a new raven this long after the last one died. */
+export const MAGICIAN_FAMILIAR_RESPAWN_SECONDS = 10;
+
+/** In the boss fight he summons it himself, at his side: one as the fight starts, then another a while after each dies. */
+export function magicianFamiliarSummon(): RespawnerDirectorConfig {
+    return {
+        type: RESPAWNER_DIRECTOR_TYPE,
+        id: 'court_magician_familiar',
+        template: ENEMY_FAMILIAR_RAVEN,
+        summonerCharacterId: ENEMY_COURT_MAGICIAN.characterId,
+        firstDelayRounds: 0,
+        delayRounds: MAGICIAN_FAMILIAR_RESPAWN_SECONDS / ROUND_DURATION,
     };
 }
 

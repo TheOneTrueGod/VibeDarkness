@@ -12,7 +12,8 @@ import { resetGameObjectIdCounter } from '../../../game/GameObject';
 import { TerrainManager } from '../../../terrain/TerrainManager';
 import { CELL_SIZE, type TerrainGrid } from '../../../terrain/TerrainGrid';
 import { TERRAIN_PROPERTIES, TerrainType } from '../../../terrain/TerrainType';
-import { ENEMY_ALPHA_WOLF, ENEMY_COURT_CRYSTAL, ENEMY_COURT_MAGICIAN, ENEMY_DARK_WOLF, ENEMY_HUSK } from '../../../constants/enemyConstants';
+import { ENEMY_ALPHA_WOLF, ENEMY_COURT_CRYSTAL, ENEMY_COURT_MAGICIAN, ENEMY_DARK_WOLF, ENEMY_FAMILIAR_RAVEN, ENEMY_HUSK } from '../../../constants/enemyConstants';
+import { ROUND_DURATION } from '../../../game/gameConstants';
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
 import { MISSION_MAP } from '../../index';
 import { getUnlockedMissionIds, getNextVictoryMissionId, getSideMissionIds } from '../../unlock';
@@ -23,7 +24,6 @@ import { castleMapPosition, sideBySideMapPositions, WOD_CH3_MIN_NODE_GAP_PX } fr
 import { KENNEL_YARD_HUTS, SEGMENT_59_48_KENNEL_YARD } from '../MapSegments/castle/59_48_kennel_yard';
 import { SEGMENT_60_48_SPARRING_PIT } from '../MapSegments/castle/60_48_sparring_pit';
 import { SEGMENT_59_47_ARCHERY_GREEN } from '../MapSegments/castle/59_47_archery_green';
-import { SEGMENT_63_45_SUMMONING_CIRCLE } from '../MapSegments/castle/63_45_summoning_circle';
 import { SEGMENT_59_44_MASTER_BEDROOM } from '../MapSegments/castle/59_44_master_bedroom';
 import { SEGMENT_59_45_ROYAL_BATHS } from '../MapSegments/castle/59_45_royal_baths';
 import { SEGMENT_60_45_PRIVY_CHAMBER } from '../MapSegments/castle/60_45_privy_chamber';
@@ -48,6 +48,7 @@ import {
     castlePoiMapPosition,
     type CastleMission,
 } from './castle/castleMission';
+import { MAGICIAN_FAMILIAR_RESPAWN_SECONDS } from './castle/wizardsTowerCast';
 import { COURT_CRYSTAL_COUNT, COURT_MAGICIAN_OBJECTIVE_ID, PLACEHOLDER_BOSS_OBJECTIVE_ID } from './castle/castleBosses';
 import { CASTLE_SPAWN_PRESETS } from './castle/castleSpawnPresets';
 import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRunner';
@@ -77,6 +78,7 @@ import { EAST_WALL_WALK, EAST_WALL_WALK_MISSION_ID } from './022_east_wall_walk'
 import { WIZARDS_TOWER, WIZARDS_TOWER_MISSION_ID } from './023_wizards_tower';
 import { WIZARDS_TOWER_WEST, WIZARDS_TOWER_WEST_MISSION_ID } from './029_wizards_tower_west';
 import { COURT_MAGICIAN_TOWER, COURT_MAGICIAN_TOWER_MISSION_ID } from './024_court_magician_tower';
+import { GREAT_CIRCLE_POINT_TILES, isInGreatCircle, WIZARDS_TOWER_CENTRE_PX } from './castle/wizardsTowerLayout';
 import { BARRACKS_WING, BARRACKS_WING_MISSION_ID } from './025_barracks_wing';
 import { WEST_WALL_WALK, WEST_WALL_WALK_MISSION_ID } from './026_west_wall_walk';
 import { ROYAL_CHAMBERS, ROYAL_CHAMBERS_MISSION_ID } from './027_royal_chambers';
@@ -621,22 +623,25 @@ describe('chapter 3 castle main path', () => {
         }
     });
 
-    it('the court magician fights in the great summoning circle over the whole tower, with every unit on open ground', () => {
+    it('the court magician fights sealed inside the great summoning circle, with every unit in it on open ground', () => {
         expect(COURT_MAGICIAN_TOWER.missionType).toBe('boss');
         expect(COURT_MAGICIAN_TOWER.rooms.cols).toBe(2);
         expect(COURT_MAGICIAN_TOWER.rooms.rows).toBe(2);
         expect(COURT_MAGICIAN_TOWER.spawnPreset).toBe(CASTLE_SPAWN_PRESETS.castle_boss);
         expect(COURT_MAGICIAN_TOWER.levelEvents.some((e) => e.type === 'continuousSpawn')).toBe(false);
         const grid = COURT_MAGICIAN_TOWER.createTerrain();
-        const centre = COURT_MAGICIAN_TOWER.bossCell!;
-        expect(centre).toEqual(castlePoiCell(COURT_MAGICIAN_TOWER.rooms, castlePoi(SEGMENT_63_45_SUMMONING_CIRCLE, '63_45_great_circle')));
-        expect(walkable(grid, COURT_MAGICIAN_TOWER.entryCell, centre)).toBe(true);
+        // The floor outside the circle is sealed, so nothing can walk out of it.
+        for (let row = 0; row < grid.height; row++) {
+            for (let col = 0; col < grid.width; col++) {
+                if (TERRAIN_PROPERTIES[grid.get(col, row)].passable) expect(isInGreatCircle({ col, row }), `${col},${row}`).toBe(true);
+            }
+        }
 
         const engine = initMission(COURT_MAGICIAN_TOWER);
         const magicians = engine.units.filter((u) => u.characterId === ENEMY_COURT_MAGICIAN.characterId);
         expect(magicians).toHaveLength(1);
         const m = magicians[0]!;
-        expect({ col: Math.floor(m.x / CELL_SIZE), row: Math.floor(m.y / CELL_SIZE) }).toEqual(centre);
+        expect({ x: m.x, y: m.y }).toEqual(WIZARDS_TOWER_CENTRE_PX);
         expect(engine.units.filter((u) => u.characterId === ENEMY_COURT_CRYSTAL.characterId)).toHaveLength(COURT_CRYSTAL_COUNT);
         expect(engine.units.filter((u) => u.characterId === 'dark_wolf')).toHaveLength(CASTLE_SPAWN_PRESETS.castle_boss.openingMax);
         for (const u of [...engine.units]) {
@@ -644,17 +649,23 @@ describe('chapter 3 castle main path', () => {
             const cell = { col: Math.floor(u.x / CELL_SIZE), row: Math.floor(u.y / CELL_SIZE) };
             expect(walkable(grid, COURT_MAGICIAN_TOWER.entryCell, cell), u.characterId).toBe(true);
         }
+        // The only lights are the crystals on the circle's points, all lit from the start.
+        expect(engine.specialTiles.map(({ col, row }) => ({ col, row }))).toEqual(GREAT_CIRCLE_POINT_TILES.map(({ col, row }) => ({ col, row })));
+        for (const t of engine.specialTiles) {
+            expect(t.dormant, `${t.col},${t.row}`).toBe(false);
+            expect(grid.isPassable((t.col + 0.5) * CELL_SIZE, (t.row + 0.5) * CELL_SIZE), `${t.col},${t.row}`).toBe(true);
+        }
         engine.destroy();
     });
 
-    it('AI smoke: in the tower the magician opens with Rearrange, Nova and Volley, and his crystals stay on open ground', () => {
+    it('AI smoke: in the tower the magician works his crystals through every attack, and they stay on open ground', () => {
         const engine = initMission(COURT_MAGICIAN_TOWER);
         const grid = COURT_MAGICIAN_TOWER.createTerrain();
         const mage = engine.units.find((u) => u.characterId === ENEMY_COURT_MAGICIAN.characterId)!;
         const player = engine.units.find((u) => u.teamId === 'player')!;
         const used = new Set<string>();
         engine.eventBus.on('ability_used', (e) => {
-            if (e.unitId === mage.id) used.add(e.abilityId);
+            if (engine.getUnit(e.unitId)?.characterId === ENEMY_COURT_CRYSTAL.characterId) used.add(e.abilityId);
         });
         // Hold the player alive in the circle, a little east of the magician (toward the entry).
         const spot = { x: mage.x + 3 * CELL_SIZE, y: mage.y };
@@ -666,10 +677,38 @@ describe('chapter 3 castle main path', () => {
             resolveParallelOrderPause(engine);
             engine.stepSimulationFixedTicks(1);
         }
-        expect([...used]).toEqual(expect.arrayContaining(['1401', '1402', '1403']));
-        for (const c of engine.units.filter((u) => u.characterId === ENEMY_COURT_CRYSTAL.characterId && u.isAlive())) {
+        expect([...used]).toEqual(expect.arrayContaining(['1404', '1408', '1409']));
+        for (const c of engine.units.filter((u) => u.characterId === ENEMY_COURT_CRYSTAL.characterId && u.isAlive() && u.activeAbilities.length === 0)) {
             expect(grid.isPassable(c.x, c.y)).toBe(true);
         }
+        engine.destroy();
+    });
+
+    it('the magician summons his raven again a set time after it dies, wherever that falls in the round', () => {
+        const engine = initMission(COURT_MAGICIAN_TOWER);
+        const player = engine.units.find((u) => u.teamId === 'player')!;
+        const ravens = () => engine.units.filter((u) => u.characterId === ENEMY_FAMILIAR_RAVEN.characterId && u.isAlive());
+        const playTo = (seconds: number) => {
+            while (engine.gameTime < seconds) {
+                player.hp = player.maxHp;
+                resolveParallelOrderPause(engine);
+                engine.stepSimulationFixedTicks(1);
+            }
+        };
+        playTo(1);
+        const [first] = ravens();
+        expect(ravens()).toHaveLength(1);
+        // Alive as round 2 starts: the same raven, and no second one.
+        playTo(ROUND_DURATION + 3);
+        expect(ravens().map((u) => u.id)).toEqual([first!.id]);
+        // Every hit takes exactly 1.
+        for (let i = 0; i < 10 && first!.isAlive(); i++) first!.takeDamage(1, null, engine.eventBus);
+        expect(ravens()).toHaveLength(0);
+        const diedAt = engine.gameTime;
+        playTo(diedAt + MAGICIAN_FAMILIAR_RESPAWN_SECONDS - 0.2);
+        expect(ravens()).toHaveLength(0);
+        playTo(diedAt + MAGICIAN_FAMILIAR_RESPAWN_SECONDS + 0.2);
+        expect(ravens()).toHaveLength(1);
         engine.destroy();
     });
 

@@ -11,19 +11,18 @@
 
 import type { EngineContext } from '../EngineContext';
 import { Effect } from '../effects/Effect';
+import { createLeapArc } from '../effects/leapArc';
 import type { Unit } from '../units/Unit';
 import { getBodyColorForUnit, getCharacterSpriteKey } from '../units/unit_defs/unitDef';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import {
     BOARD_DUST_EFFECT_TYPE,
     BOARD_IMPACT_EFFECT_TYPE,
-    BOARD_LEAP_ARC_EFFECT_TYPE,
     BOARD_MOVE_LINE_EFFECT_TYPE,
     BOARD_SPARK_EFFECT_TYPE,
     BOARD_SQUARE_GLOW_EFFECT_TYPE,
     type BoardDustData,
     type BoardImpactData,
-    type BoardLeapArcData,
     type BoardMoveLineData,
     type BoardSparkData,
     type BoardSquareGlowData,
@@ -180,25 +179,14 @@ export function spawnBoardTravelStartVfx(
     hopPx: number,
 ): void {
     if (style === 'leap') {
-        const data: BoardLeapArcData = {
-            unitId: unit.id,
-            toDx: to.x - unit.x,
-            toDy: to.y - unit.y,
-            heightPx: hopPx,
-            radius: unit.radius,
-            color: BOARD_PIECE_VFX_COLORS.violet,
-            accent: BOARD_PIECE_VFX_COLORS.violetBright,
-        };
         add(
             engine,
-            new Effect({
-                x: unit.x,
-                y: unit.y,
-                duration: travelSec,
-                effectType: BOARD_LEAP_ARC_EFFECT_TYPE,
-                effectData: { ...data },
-                timeDomain: 'owner',
-                ownerActorId: unit.id,
+            createLeapArc(unit, {
+                to,
+                seconds: travelSec,
+                heightPx: hopPx,
+                color: BOARD_PIECE_VFX_COLORS.violet,
+                accent: BOARD_PIECE_VFX_COLORS.violetBright,
             }),
         );
     }

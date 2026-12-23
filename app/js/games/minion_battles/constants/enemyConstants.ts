@@ -137,28 +137,31 @@ export const ENEMY_IRON_WARDEN: EnemySpawnDef = {
 
 /**
  * Court Magician: castle boss who fights through his dark crystals (`ENEMY_COURT_CRYSTAL`, placed by
- * the mission). Rearrange (1401), Shard Nova (1402), Crystal Volley (1403), Blink (1405, ordered by
+ * the mission). He orders them one at a time to ram, burst or leap (`COURT_MAGICIAN_COMMANDS`). Blink (1405, ordered by
  * his AI tree), Mirror Swap (1406, cast every 10% HP lost by the `hpStep` component) and, enraged, the Crystal Laser super (1490). Keeps his distance (`aiSettings`), lets
  * the party land a few hits up close, then blinks away. Abilities and numbers in
  * `card_defs/14_enemy_court_magician/`.
  */
-/** HP fraction at which the Court Magician enrages (denser novas, longer volleys, Crystal Laser). */
-export const COURT_MAGICIAN_ENRAGE_THRESHOLD = 0.5;
+export const COURT_MAGICIAN_HP = 170;
+/** HP he loses in each stretch before his final phase; a new crystal (Conjure Crystal 1407) ends each one. */
+export const COURT_MAGICIAN_STRETCH_HP = [18, 19, 20, 22, 23] as const;
+/** HP fractions at which he conjures a crystal: the end of each stretch. */
+export const COURT_CRYSTAL_CONJURE_AT: readonly number[] = COURT_MAGICIAN_STRETCH_HP.map(
+    (_, i) => 1 - COURT_MAGICIAN_STRETCH_HP.slice(0, i + 1).reduce((sum, hp) => sum + hp, 0) / COURT_MAGICIAN_HP,
+);
+/** HP fraction at which he enrages, with the last crystal (denser bursts, Crystal Laser). The rest is his final phase. */
+export const COURT_MAGICIAN_ENRAGE_THRESHOLD = COURT_CRYSTAL_CONJURE_AT[COURT_CRYSTAL_CONJURE_AT.length - 1]!;
 /** He casts Mirror Swap (1406) every time he loses this fraction of max HP. */
 export const COURT_MAGICIAN_SWAP_HP_STEP = 0.1;
-/** Crystals he starts with; Conjure Crystal (1407) adds one at each of the next `COURT_CRYSTAL_CONJURE_STEPS` steps. */
+/** Crystals he starts with; Conjure Crystal (1407) adds one at each of `COURT_CRYSTAL_CONJURE_AT`. */
 export const COURT_CRYSTAL_START_COUNT = 2;
-/** He conjures one more crystal each time he loses this fraction of max HP... */
-export const COURT_CRYSTAL_CONJURE_HP_STEP = 0.1;
-/** ...for this many steps (90%, 80%, 70%, 60%, 50%). */
-export const COURT_CRYSTAL_CONJURE_STEPS = 5;
 
 export const ENEMY_COURT_MAGICIAN: EnemySpawnDef = {
     characterId: 'court_magician',
     name: 'Court Magician',
     position: { x: 0, y: 0 },
     teamId: 'enemy',
-    abilities: ['1401', '1402', '1403', '1405', '1406', '1407', '1490'],
+    abilities: ['1405', '1406', '1407', '1490'],
     aiSettings: { minRange: 160, maxRange: 300 },
     unitTags: [UnitTag.Boss, UnitTag.CrowdSpacingAnchor],
     unitAITreeId: 'courtMagician',
@@ -182,8 +185,8 @@ export const ENEMY_COURT_MAGICIAN_SEALED: EnemySpawnDef = {
 };
 
 /**
- * Court Magician's dark crystal: an untouchable fixture that never acts by itself. It rams (1404) on the magician's
- * command; Crystal Burst (1408) and Crystal Glide (1409) are for whatever else commands a crystal (a director, a trap).
+ * Court Magician's dark crystal: an untouchable fixture that never acts by itself. It rams (1404), bursts (1408) or
+ * leaps (1409) when the magician, or whatever else commands it (a director, a trap), says so.
  */
 export const ENEMY_COURT_CRYSTAL: EnemySpawnDef = {
     characterId: 'court_crystal',

@@ -77,6 +77,11 @@ export interface SpecialTile {
     symbol?: number;
     /** Overrides fields of the def's `proximityActivation` for this tile. */
     activation?: Partial<ProximityActivationSpec>;
+    /**
+     * Draws the tile this far (in tiles) from its cell's centre, e.g. to line it up with floor art centred between
+     * cells. Looks only: its light, activation and every rule still use `col` / `row`.
+     */
+    drawOffset?: { col: number; row: number };
 }
 
 /**
@@ -106,6 +111,7 @@ export function specialTileToJSON(t: SpecialTile): Record<string, unknown> {
     if (t.groupId !== undefined) out.groupId = t.groupId;
     if (t.symbol !== undefined) out.symbol = t.symbol;
     if (t.activation !== undefined) out.activation = t.activation;
+    if (t.drawOffset !== undefined) out.drawOffset = t.drawOffset;
     return out;
 }
 
@@ -164,6 +170,7 @@ export function specialTileFromJSON(
         groupId: data.groupId as string | undefined,
         symbol: data.symbol as number | undefined,
         activation: data.activation as Partial<ProximityActivationSpec> | undefined,
+        drawOffset: data.drawOffset as { col: number; row: number } | undefined,
     };
 }
 

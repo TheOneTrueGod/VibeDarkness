@@ -18,6 +18,8 @@ The building blocks every chapter 3 castle mission is made from, so a mission fi
 
 **Placed enemies (`placedEnemies`):** `{ at, template, stackSize? }[]`: enemies waiting at fixed POI cells at battle start, on top of the preset's opening enemies (moved to open ground if blocked). The Overgrown Garden uses it for the Thornbinders guarding its east cluster. `position` (an exact world point) wins over `at`, and `keepOnBlockedGround` skips the move to open ground.
 
+**Wizard's Tower boss arena:** `sealedCircleTerrain()` (`wizardsTowerLayout.ts`) seals every floor cell outside the great circle (8 tiles) for the boss mission (`024`); `sealCirclePaints(half)` gives the same ground as `paintTerrain` groups, which the finale of `029` uses. Change the arena there and both follow. A boss `poi` may be a fractional cell (`WIZARDS_TOWER_CENTRE_CELL`) to stand on a corner between cells.
+
 **Closing beats and starting state:** `victoryAlsoRequires` adds conditions to the automatic victory check, so a scene can finish after the last objective. `initialBattleVariables` are set before directors are created. `wallCrystalExcludedCells` keeps wall crystals off given wall cells. Opening enemies only use `enemySpawn` points the mission's own terrain leaves open.
 
 **Purify objectives (`CorruptedCrystal`):** place `CORRUPTED_CRYSTAL_TILE_DEFAULTS` tiles via `specialTiles` and pair them with `allSpecialTilesActive` / `specialTilesActive`. Heroes purify one by standing within 2 tiles for a round; progress keeps when they step away (`drainPerSecond: 0`). It gives no light. Wall crystals never land on a cell a configured special tile already uses. The Kennels (`018`) is the first user.

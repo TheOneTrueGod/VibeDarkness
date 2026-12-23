@@ -3,7 +3,7 @@
  * order by heroes standing where they should, a wrong rune order, and the finale that moves everyone into the circle.
  */
 import { describe, expect, it } from 'vitest';
-import { ENEMY_COURT_CRYSTAL } from '../../../constants/enemyConstants';
+import { ENEMY_COURT_CRYSTAL, ENEMY_COURT_MAGICIAN_SEALED } from '../../../constants/enemyConstants';
 import { getBattleVariable } from '../../../game/battleVariables';
 import { GameEngine } from '../../../game/GameEngine';
 import { RUNE_READABLE_LIGHT, runeRevealingLight } from '../../../game/GameRenderer/renderers/runeReadability';
@@ -16,7 +16,7 @@ import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRun
 import { getNextVictoryMissionId } from '../../unlock';
 import { registerWorldOfDarknessSegments } from '../registerSegments';
 import { WorldOfDarknessStoryline } from '../WorldOfDarkness';
-import { COURT_MAGICIAN_TOWER_MISSION_ID } from './024_court_magician_tower';
+import { COURT_MAGICIAN_TOWER, COURT_MAGICIAN_TOWER_MISSION_ID } from './024_court_magician_tower';
 import { WIZARDS_TOWER_WEST, WIZARDS_TOWER_WEST_MISSION_ID } from './029_wizards_tower_west';
 import { cellCentre } from './castle/castleSpawnPresets';
 import {
@@ -265,6 +265,19 @@ describe("wizard's tower west", () => {
             expect(Math.hypot(hero.x - WIZARDS_TOWER_CENTRE_PX.x, hero.y - WIZARDS_TOWER_CENTRE_PX.y)).toBeGreaterThan(CELL_SIZE);
         }
         expect(new Set(places.map((c) => `${c.col},${c.row}`)).size).toBe(players);
+
+        // He stays at the centre, and the ground is now the boss mission's: open in the circle, closed outside.
+        const wizard = engine.units.find((u) => u.characterId === ENEMY_COURT_MAGICIAN_SEALED.characterId)!;
+        expect({ x: wizard.x, y: wizard.y }).toEqual(WIZARDS_TOWER_CENTRE_PX);
+        const arena = COURT_MAGICIAN_TOWER.createTerrain();
+        const differs: string[] = [];
+        for (let row = 0; row < arena.height; row++) {
+            for (let col = 0; col < arena.width; col++) {
+                const { x, y } = cellCentre({ col, row });
+                if (engine.terrainManager!.isPassable(x, y) !== arena.isPassable(x, y)) differs.push(`${col},${row}`);
+            }
+        }
+        expect(differs).toEqual([]);
         engine.destroy();
     });
 

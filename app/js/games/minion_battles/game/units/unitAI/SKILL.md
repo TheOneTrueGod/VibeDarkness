@@ -215,8 +215,9 @@ counterpart to the player's final move, so a lunge that ends inside its target s
    windows; each window replays `steps` (single abilities, or `anyOrder` groups shuffled with the engine RNG),
    with optional `firstRoundSteps` and `skipWindowIfEnteredAfter`. The node calls
    `tryQueueAbilityOrder(..., { exclude: rotationIds })` for out-of-rotation abilities (supers) first, then
-   `tryQueueRotationAbility`. State lives on the tree context (`AbilityRotationState`). Reference:
-   `courtMagician/courtMagician_attack.ts`.
+   `tryQueueRotationAbility`. State lives on the tree context (`AbilityRotationState`).
+   - **Commanding bound units one at a time:** `commandCadence.ts`. A `CommandCadenceDef` names the units, their
+     attacks and the gap between orders at full and at no HP. Reference: `courtMagician/courtMagician_attack.ts`.
    - **RNG pitfall:** `generateRandomInteger(0, n)` with a small `n` uses the LCG's low bits, which cycle
      (the lowest bit alternates every draw). The rotation shuffle scales a 2^30 draw instead; do the same
      for any coin flip that must vary.

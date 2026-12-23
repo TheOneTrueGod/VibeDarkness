@@ -10,8 +10,8 @@ import { COURT_ORCHID, CRYSTAL_RAM_ABILITY_ID } from '../courtMagicianConstants'
 import IMAGE from './crystalRam.svg?raw';
 
 export const CRYSTAL_RAM_DAMAGE = 5;
-export const CRYSTAL_RAM_WINDUP_SEC = 0.9;
-export const CRYSTAL_RAM_LUNGE_SEC = 0.35;
+export const CRYSTAL_RAM_WINDUP_SEC = 1.2;
+export const CRYSTAL_RAM_LUNGE_SEC = 0.3;
 export const CRYSTAL_RAM_RANGE = 260;
 
 const crystalRam = new ChargeAttack({

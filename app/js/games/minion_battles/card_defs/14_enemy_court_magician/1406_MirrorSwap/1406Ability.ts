@@ -1,7 +1,7 @@
 /**
  * Mirror Swap - Court Magician. Every time he loses another 10% of his max HP he trades places with
  * one of his crystals in a flash, leaving the crystal where the party was hitting him. He picks the
- * crystal farthest from the nearest player, so the swap is an escape. Never chosen by the AI: the
+ * crystal farthest from the nearest player, so the swap is an escape, and one that is not attacking if he can. Never chosen by the AI: the
  * `hpStep` unit component casts it (see `HP_STEP_COMPONENT` on the `court_magician` def). It waits
  * while he is casting Crystal Laser, whose wall is built from the crystals.
  */
@@ -26,11 +26,13 @@ const SWAP_END = 1 / 60;
 const COOLDOWN_END = SWAP_END + 0.2;
 
 /**
- * The crystal farthest from the nearest living enemy of `caster` (ties: engine order). Any crystal when
- * there are no enemies; null when he has no crystals.
+ * The idle crystal farthest from the nearest living enemy of `caster` (ties: engine order), or the farthest of
+ * all when every one is casting. Any crystal when there are no enemies; null when he has no crystals.
  */
 export function pickSwapCrystal(units: readonly Unit[], caster: Unit): Unit | null {
-    const crystals = getBoundUnits(units, caster, COURT_CRYSTAL_ID);
+    const all = getBoundUnits(units, caster, COURT_CRYSTAL_ID);
+    const idle = all.filter((c) => c.activeAbilities.length === 0);
+    const crystals = idle.length > 0 ? idle : all;
     const enemies = units.filter((u) => u.isAlive() && areEnemies(caster.teamId, u.teamId));
     let best: Unit | null = null;
     let bestDist = -Infinity;

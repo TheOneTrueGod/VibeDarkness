@@ -272,7 +272,7 @@ describe('Crystal Glide', () => {
         const crystal = addCrystal(engine, 15, 9);
         addPlayer(engine, centre(3), centre(3));
         glide(engine, crystal, landing, { damage: 0 });
-        stepSeconds(engine, CRYSTAL_GLIDE_WARNING_SEC + 0.5);
+        stepSeconds(engine, (CRYSTAL_GLIDE_WARNING_SEC + CRYSTAL_GLIDE_LAND_SEC) / 2);
         const json = JSON.parse(JSON.stringify(engine.toJSON())) as SerializedGameState;
         const restored = GameEngine.fromJSON(json, PLAYER_ID, engine.terrainManager);
         const copy = restored.getUnit(crystal.id)!;
