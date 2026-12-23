@@ -13,6 +13,7 @@
  *   registered status reader (`registerTimerRingSource`), e.g. `nodeRegrowth` for the Garden Heart's Bared window.
  * - `anchorChains`: taut chains from the unit to fixed points around it, one fewer for each point of a battle variable
  *   (`resolveAnchorChains`), e.g. a prisoner whose bonds break one by one.
+ * - `castTint`: the unit takes a colour for the attack it is making or about to make (`castTint.ts`).
  * - fused bodies need no option: any unit with the `fusedBody` component gets a blast circle for its telegraph window
  *   (`resolveFusedBodyTelegraph`), coloured by `FusedBodyOptions.telegraphColor`.
  */
@@ -92,12 +93,21 @@ export interface AnchorChainsDef {
     brokenVariable: string;
 }
 
+/** Colours (0xRRGGBB) a unit is drawn in by the attack it is making or about to make, keyed by ability id. */
+export interface CastTintDef {
+    /** The unit's own casts, and orders queued for it. */
+    own: Readonly<Record<string, number>>;
+    /** Casts of its bound master that act through it. */
+    master?: Readonly<Record<string, number>>;
+}
+
 export interface UnitRenderOptions {
     plated?: PlatedLookDef;
     burrow?: BurrowLookDef;
     timerRing?: TimerRingDef;
     plantForm?: PlantFormDef;
     anchorChains?: AnchorChainsDef;
+    castTint?: CastTintDef;
 }
 
 /** Red used for a blast telegraph when the fused body does not set its own. */

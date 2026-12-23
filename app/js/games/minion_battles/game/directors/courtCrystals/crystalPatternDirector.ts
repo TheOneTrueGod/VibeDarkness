@@ -60,7 +60,7 @@ export type CrystalPattern =
     | { kind: 'nova'; intervalSec: number }
     | {
           kind: 'swapSquares';
-          /** Keep it longer than one glide cast (1.6 s), or crystals miss beats. */
+          /** Keep it longer than one glide cast (1.7 s), or crystals miss beats. */
           intervalSec: number;
           /**
            * The checkerboard: every crystal's start cell and the squares they move to. The nth light square and the nth
@@ -73,7 +73,7 @@ export type CrystalPattern =
       }
     | {
           kind: 'cycle';
-          /** Keep it longer than one glide cast (1.6 s), or crystals miss beats. */
+          /** Keep it longer than one glide cast (1.7 s), or crystals miss beats. */
           intervalSec: number;
           /**
            * One loop of tiles per crystal. A crystal follows the route its start cell is on, from that cell, so `cells`

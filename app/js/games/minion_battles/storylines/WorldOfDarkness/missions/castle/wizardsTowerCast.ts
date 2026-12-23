@@ -40,7 +40,7 @@ import {
 /** Seconds the next familiar takes after a wrong rune answer. */
 const FAMILIAR_HURRY_SECONDS = 2;
 /** Rounds between the attacks he throws from the circle. */
-const CIRCLE_ATTACK_INTERVAL_ROUNDS = 1.5;
+const CIRCLE_ATTACK_INTERVAL_ROUNDS = 0.5;
 
 const SEAL_GROUPS: Readonly<Record<WizardsTowerSeal, string>> = {
     lab: WT_GROUP_SEAL_LAB,

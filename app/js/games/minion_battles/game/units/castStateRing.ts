@@ -10,6 +10,7 @@
  * recovering casts the longest remaining. Elapsed time is the unit's local clock, so haste/slow apply.
  * Render-only: reads state, keeps none.
  */
+import type { ActiveAbility } from '../types';
 import type { Unit } from './Unit';
 import { getAbility } from '../../abilities/AbilityRegistry';
 import {
@@ -30,20 +31,35 @@ function isCooldown(phase: AbilityPhase | undefined): boolean {
     return phase === AbilityPhase.Cooldown || phase === AbilityPhase.CoopCooldown;
 }
 
+export interface CastBusyWindow {
+    /** Seconds into the cast, on the caster's local clock. */
+    elapsed: number;
+    /** When its cooldown begins (its end, without one): until then the unit is acting. */
+    busyEnd: number;
+    end: number;
+}
+
+/** How far a running cast is and when it stops being an action, or null for an ability with no timings. */
+export function getCastBusyWindow(unit: Unit, active: ActiveAbility, engine: { gameTime: number }): CastBusyWindow | null {
+    const ability = getAbility(active.abilityId);
+    if (!ability) return null;
+    const intervals = normalizeAbilityTimingsToIntervals(resolveAbilityTimingEntries(ability, unit, engine));
+    if (intervals.length === 0) return null;
+    const end = Math.max(...intervals.map((it) => it.end));
+    const cooldowns = intervals.filter((it) => isCooldown(it.abilityPhase));
+    const busyEnd = cooldowns.length > 0 ? Math.min(...cooldowns.map((it) => it.start)) : end;
+    return { elapsed: Math.max(0, getCastElapsed(unit, active, engine)), busyEnd, end };
+}
+
 /** The ring to show for `unit`, or `null` when it has none (no flag, or ready). */
 export function getCastStateRing(unit: Unit, engine: { gameTime: number }): CastStateRing | null {
     if (!hasCastStateRing(unit.characterId)) return null;
     let acting: number | null = null;
     let recovering: number | null = null;
     for (const active of unit.activeAbilities) {
-        const ability = getAbility(active.abilityId);
-        if (!ability) continue;
-        const intervals = normalizeAbilityTimingsToIntervals(resolveAbilityTimingEntries(ability, unit, engine));
-        if (intervals.length === 0) continue;
-        const end = Math.max(...intervals.map((it) => it.end));
-        const cooldowns = intervals.filter((it) => isCooldown(it.abilityPhase));
-        const busyEnd = cooldowns.length > 0 ? Math.min(...cooldowns.map((it) => it.start)) : end;
-        const elapsed = Math.max(0, getCastElapsed(unit, active, engine));
+        const window = getCastBusyWindow(unit, active, engine);
+        if (!window) continue;
+        const { elapsed, busyEnd, end } = window;
         if (elapsed < busyEnd) {
             const filled = busyEnd > 0 ? elapsed / busyEnd : 1;
             acting = acting === null ? filled : Math.min(acting, filled);

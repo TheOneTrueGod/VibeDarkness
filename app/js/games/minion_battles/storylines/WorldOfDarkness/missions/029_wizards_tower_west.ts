@@ -28,7 +28,7 @@ import type { TriggerDef } from '../../../game/triggers/triggerTypes';
 import { UNIT_SIZE_MAP } from '../../../game/units/unit_defs/unitConstants';
 import { UnitTag } from '../../../game/units/unitTag';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
-import { RUNE_STONE_TILE_DEFAULTS, SEAL_TILE_DEFAULTS } from '../../specialTileDefs';
+import { RUNE_STONE_TILE_DEFAULTS, SEAL_ACTIVATION, SEAL_TILE_DEFAULTS } from '../../specialTileDefs';
 import type { SpecialTilePlacement } from '../../types';
 import { SEGMENT_62_45_WIZARDS_STUDY } from '../MapSegments/castle/62_45_wizards_study';
 import { castlePoi, defineCastleMission, type CastlePlacedEnemySpec } from './castle/castleMission';
@@ -113,7 +113,7 @@ const LIBRARY_CRYSTALS: DirectorConfig = {
     stopWhenVariable: WT_UNLOCK_REARRANGE,
 };
 
-/** Shorter than the seal takes to break, so a landing always comes while a hero stands by it. */
+/** Much shorter than the seal takes to break, so whoever breaks it has to keep moving. */
 const LIBRARY_MARCH_SECONDS = 2;
 /** The march goes on while a hero is within this many tiles of the seal: its whole corner and the gap. */
 const LIBRARY_MARCH_ACTIVE_TILES = 6;
@@ -172,7 +172,8 @@ const SPECIAL_TILES: readonly SpecialTilePlacement[] = [
         ...SEAL_TILE_DEFAULTS,
         ...WT_LIBRARY_SEAL_CELL,
         groupId: WT_GROUP_SEAL_LIBRARY,
-        activation: { radiusTiles: 1, durationSeconds: 3 },
+        // As every seal, but from closer: right in the crystals' march.
+        activation: { ...SEAL_ACTIVATION, radiusTiles: 1 },
     },
     { ...SEAL_TILE_DEFAULTS, ...WT_STUDY_SEAL_CELL, groupId: WT_GROUP_SEAL_STUDY, activationLocked: true },
     ...WT_RUNE_CELLS.map((cell, i) => ({ ...RUNE_STONE_TILE_DEFAULTS, ...cell, groupId: WT_GROUP_RUNES, symbol: i + 1 })),

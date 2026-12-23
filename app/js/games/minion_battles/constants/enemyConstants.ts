@@ -5,6 +5,7 @@
 
 import type { EnemySpawnDef } from '../storylines/types';
 import { UnitTag } from '../game/units/unitTag';
+import type { CastTintDef } from '../game/units/unitRenderOptions';
 import type { BoardLastStandDef, BoardMovesetId } from '../game/boardPieces/boardTypes';
 
 /** Enemy health multiplier by player count (2–6 players). 1 player uses 1.0. */
@@ -218,6 +219,22 @@ export const ENEMY_FAMILIAR_RAVEN: EnemySpawnDef = {
     abilities: ['1410'],
     aiSettings: { edgeDistance: 20 },
     unitAITreeId: 'hunt',
+};
+
+/** The colour a dark crystal takes for its next attack, whoever commands it. */
+export const COURT_CRYSTAL_ATTACK_COLORS = { ram: 0xef4444, nova: 0xff6ec7, glide: 0x8b3dff } as const;
+
+/** Crystal attacks by ability id: the crystal's own (1404, 1408, 1409) and the magician's through it (1401, 1402). */
+export const COURT_CRYSTAL_CAST_TINT: CastTintDef = {
+    own: {
+        '1404': COURT_CRYSTAL_ATTACK_COLORS.ram,
+        '1408': COURT_CRYSTAL_ATTACK_COLORS.nova,
+        '1409': COURT_CRYSTAL_ATTACK_COLORS.glide,
+    },
+    master: {
+        '1401': COURT_CRYSTAL_ATTACK_COLORS.glide,
+        '1402': COURT_CRYSTAL_ATTACK_COLORS.nova,
+    },
 };
 
 /** Swarmling: fast small biter — two copies of Bite (0013) per round. */

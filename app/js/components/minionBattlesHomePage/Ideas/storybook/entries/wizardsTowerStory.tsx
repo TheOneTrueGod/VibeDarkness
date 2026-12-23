@@ -4,7 +4,7 @@
  * chains.
  */
 import React, { useEffect, useRef } from 'react';
-import { Application, Assets, Container, type Texture } from 'pixi.js';
+import { Application, Assets, Container, Graphics, type Texture } from 'pixi.js';
 import { CELL_SIZE } from '../../../../../games/minion_battles/terrain/TerrainGrid';
 import { AssetRegistry } from '../../../../../games/minion_battles/game/GameRenderer/AssetRegistry';
 import {
@@ -26,10 +26,27 @@ import {
     syncUnitCharacterSpriteIfNeeded,
     type IUnitRenderContext,
 } from '../../../../../games/minion_battles/game/units/unit_defs/unitDef';
+import { addUnitTag, UnitTag } from '../../../../../games/minion_battles/game/units/unitTag';
+import { UNIT_SIZE_MAP } from '../../../../../games/minion_battles/game/units/unit_defs/unitConstants';
 import { UNIT_SPRITE_URLS } from '../../../../../games/minion_battles/game/units/unit_defs/unitSprites';
 import { reflectionOptionsOf } from '../../../../../games/minion_battles/game/units/components/reflection';
 import { shoutOnHitOptionsOf } from '../../../../../games/minion_battles/game/units/components/shoutOnHit';
-import { SEALED_MAGICIAN_BROKEN_VARIABLE } from '../../../../../games/minion_battles/constants/enemyConstants';
+import { COURT_CRYSTAL_ATTACK_COLORS, SEALED_MAGICIAN_BROKEN_VARIABLE } from '../../../../../games/minion_battles/constants/enemyConstants';
+import { createConvergingCopies } from '../../../../../games/minion_battles/game/effects/convergingCopies';
+import { syncCastTint } from '../../../../../games/minion_battles/game/GameRenderer/renderers/castTintVisual';
+import { CRYSTAL_AMBUSH_ARRIVAL_SECONDS } from '../../../../../games/minion_battles/game/directors/courtCrystals/crystalAmbushDirector';
+import { kinematicHopHeight } from '../../../../../games/minion_battles/abilities/CastBehaviours/kinematicTravelMath';
+import {
+    COURT_TELEGRAPH_RED,
+    crystalLandingStrikeRadius,
+    crystalSlam,
+} from '../../../../../games/minion_battles/card_defs/14_enemy_court_magician/courtMagicianConstants';
+import {
+    CRYSTAL_LEAP_HEIGHT_PX,
+    CRYSTAL_LEAP_SEC,
+    crystalLeapArc,
+    crystalLeapEasing,
+} from '../../../../../games/minion_battles/card_defs/14_enemy_court_magician/crystalLeap';
 import { makeStageUnit, STAGE_GROUNDS } from '../../effectStage/EffectStage';
 import { controlNumber, controlString, type StorybookControlValues, type StorybookEntry } from '../storybookTypes';
 
@@ -63,7 +80,7 @@ function makeUnitVisual(unit: Unit, textures: SpriteTextures): { visual: Contain
         sync() {
             syncUnitCharacterSpriteIfNeeded(visual, unit, context);
             visual.alpha = getUnitDisplayAlpha(unit.characterId);
-            if (unit.isUntargetable()) {
+            if (unit.isUntargetable() || unit.isInvincible()) {
                 for (const child of visual.children) {
                     if (child.label === 'hpBg' || child.label === 'hpFill' || child.label === 'hpInjury') child.visible = false;
                 }
@@ -73,14 +90,14 @@ function makeUnitVisual(unit: Unit, textures: SpriteTextures): { visual: Contain
 }
 
 /** Battle effects drawn by their registered defs into `world`, advanced and removed like the battle does. */
-function makeEffectLayer(world: Container) {
+function makeEffectLayer(world: Container, context: IEffectRenderContext = EFFECT_RENDER_CONTEXT) {
     const effects: { effect: Effect; visual: Container }[] = [];
     return {
         count: () => effects.length,
         add(effect: Effect) {
-            const visual = createEffectVisual(effect, EFFECT_RENDER_CONTEXT);
+            const visual = createEffectVisual(effect, context);
             visual.position.set(effect.x, effect.y);
-            updateEffectVisual(visual, effect, EFFECT_RENDER_CONTEXT);
+            updateEffectVisual(visual, effect, context);
             world.addChild(visual);
             effects.push({ effect, visual });
         },
@@ -92,7 +109,7 @@ function makeEffectLayer(world: Container) {
                     visual.destroy();
                     effects.splice(i, 1);
                 } else {
-                    updateEffectVisual(visual, effect, EFFECT_RENDER_CONTEXT);
+                    updateEffectVisual(visual, effect, context);
                 }
             }
         },
@@ -351,6 +368,146 @@ function FamiliarPreview() {
     );
 }
 
+const CRYSTAL_LOOKS: readonly { label: string; color: number | null }[] = [
+    { label: 'Idle', color: null },
+    { label: 'Ram', color: COURT_CRYSTAL_ATTACK_COLORS.ram },
+    { label: 'Burst', color: COURT_CRYSTAL_ATTACK_COLORS.nova },
+    { label: 'Glide', color: COURT_CRYSTAL_ATTACK_COLORS.glide },
+];
+const CRYSTAL_VIEW_PX = 190;
+const CRYSTAL_ZOOM = 1.6;
+const CRYSTAL_STAND_SECONDS = 1;
+
+/** Dark crystals, one per look, arriving again and again; `speed` slows the arrival down (1 = as in battle). */
+function CrystalsPreview({ speed }: { speed: number }) {
+    const speedRef = useRef(speed);
+    speedRef.current = speed;
+    const width = CRYSTAL_LOOKS.length * CRYSTAL_VIEW_PX;
+    return (
+        <div className="flex max-w-full flex-col gap-1">
+            {/* One canvas for all: the page is close to the browser's limit of live WebGL contexts. */}
+            <PixiPanel
+                width={width}
+                height={CRYSTAL_VIEW_PX}
+                build={(stage) => {
+                    const textures: SpriteTextures = new Map();
+                    loadSprites(['court_crystal'], textures);
+                    const updates = CRYSTAL_LOOKS.map(({ label, color }, i) => {
+                        const world = new Container();
+                        world.position.set((i + 0.5) * CRYSTAL_VIEW_PX, CRYSTAL_VIEW_PX / 2);
+                        world.scale.set(CRYSTAL_ZOOM);
+                        stage.addChild(world);
+                        return buildCrystal(world, textures, label, color);
+                    });
+                    return (dt) => updates.forEach((update) => update(dt, speedRef.current));
+                }}
+            />
+            <div className="flex text-center text-xs text-gray-400" style={{ width, maxWidth: '100%' }}>
+                {CRYSTAL_LOOKS.map(({ label }) => (
+                    <span key={label} style={{ width: CRYSTAL_VIEW_PX }}>
+                        {label}
+                    </span>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+/** One crystal in the middle of `world`, coloured for its attack; without one it just stands there. */
+function buildCrystal(
+    world: Container,
+    textures: SpriteTextures,
+    id: string,
+    color: number | null,
+): (dt: number, speed: number) => void {
+    const crystal = makeStageUnit(id, 'court_crystal', 'ai', 'enemy');
+    crystal.radius = UNIT_SIZE_MAP.Tiny;
+    addUnitTag(crystal, UnitTag.Invincible);
+    const view = makeUnitVisual(crystal, textures);
+    world.addChild(view.visual);
+    const effects = makeEffectLayer(world, {
+        ...EFFECT_RENDER_CONTEXT,
+        getCharacterTexture: (key) => textures.get(key) ?? null,
+    });
+    let standing = CRYSTAL_STAND_SECONDS;
+    return (dt, speed) => {
+        view.sync();
+        syncCastTint(view.visual, crystal.radius, color);
+        effects.update(dt * speed);
+        if (color === null || effects.count() > 0) return;
+        view.visual.visible = true;
+        standing -= dt;
+        if (standing > 0) return;
+        standing = CRYSTAL_STAND_SECONDS;
+        view.visual.visible = false;
+        effects.add(
+            createConvergingCopies({
+                x: 0,
+                y: 0,
+                seconds: CRYSTAL_AMBUSH_ARRIVAL_SECONDS,
+                sprite: 'court_crystal',
+                unitRadius: crystal.radius,
+                color,
+            }),
+        );
+    };
+}
+
+const SLAM_VIEW = { width: 760, height: 260, zoom: 1.6 };
+/** How far each leap goes, and the pause between two. */
+const SLAM_LEAP_PX = 260;
+const SLAM_REST_SECONDS = 1.1;
+
+/** A dark crystal leaping back and forth as Rearrange and Crystal Glide throw it, at `speed` (1 = as in battle). */
+function CrystalSlamPreview({ speed }: { speed: number }) {
+    const speedRef = useRef(speed);
+    speedRef.current = speed;
+    return (
+        <PixiPanel
+            width={SLAM_VIEW.width}
+            height={SLAM_VIEW.height}
+            build={(stage) => {
+                const textures: SpriteTextures = new Map();
+                loadSprites(['court_crystal'], textures);
+                const world = new Container();
+                world.position.set(SLAM_VIEW.width / 2, SLAM_VIEW.height * 0.65);
+                world.scale.set(SLAM_VIEW.zoom);
+                stage.addChild(world);
+                const crystal = makeStageUnit('slam', 'court_crystal', 'ai', 'enemy', -SLAM_LEAP_PX / 2);
+                crystal.radius = UNIT_SIZE_MAP.Tiny;
+                const radius = crystalLandingStrikeRadius(crystal.radius);
+                const effects = makeEffectLayer(world, { ...EFFECT_RENDER_CONTEXT, getUnitPosition: () => crystal });
+                const area = new Graphics();
+                const view = makeUnitVisual(crystal, textures);
+                world.addChild(area, view.visual);
+                let from = crystal.x;
+                /** Seconds into the leap; negative while resting before it. */
+                let t = -SLAM_REST_SECONDS;
+                return (dt) => {
+                    const before = t;
+                    t += dt * speedRef.current;
+                    if (before < 0 && t >= 0) effects.add(crystalLeapArc(crystal, { x: -from, y: 0 }));
+                    const share = crystalLeapEasing(Math.max(0, t) / CRYSTAL_LEAP_SEC);
+                    crystal.x = from + (-from - from) * share;
+                    if (t >= CRYSTAL_LEAP_SEC) {
+                        crystal.x = -from;
+                        from = crystal.x;
+                        t = -SLAM_REST_SECONDS;
+                        effects.add(crystalSlam(crystal, radius));
+                    }
+                    area.clear().circle(-from, 0, radius).stroke({ color: COURT_TELEGRAPH_RED, width: 1.5, alpha: 0.5 });
+                    view.visual.position.set(
+                        crystal.x,
+                        t < 0 ? 0 : -kinematicHopHeight('arc', CRYSTAL_LEAP_HEIGHT_PX, share),
+                    );
+                    view.sync();
+                    effects.update(dt * speedRef.current);
+                };
+            }}
+        />
+    );
+}
+
 const WIZARD_LARGE_PX = 400;
 const WIZARD_SMALL_PX = 150;
 const WIZARD_SMALL_ZOOM = 0.37;
@@ -397,6 +554,7 @@ function Section({ title, note, children }: { title: string; note: string; child
 function WizardsTowerPreview({ values }: { values: StorybookControlValues }) {
     const light = controlNumber(values, 'light');
     const broken = controlNumber(values, 'broken');
+    const arrivalSpeed = controlNumber(values, 'arrival');
     const symbol = Number(controlString(values, 'symbol'));
     const lightLevel = (light / 100) * WALL_CRYSTAL_LIGHT_AMOUNT;
 
@@ -444,6 +602,18 @@ function WizardsTowerPreview({ values }: { values: StorybookControlValues }) {
                 <FamiliarPreview />
             </Section>
             <Section
+                title="Dark crystals"
+                note={`Coloured for the attack to come, arriving as an ambush does, at ${arrivalSpeed}% speed (control: Arrival speed).`}
+            >
+                <CrystalsPreview speed={arrivalSpeed / 100} />
+            </Section>
+            <Section
+                title="Crystal slam"
+                note={`How Rearrange and Crystal Glide throw a crystal, at ${arrivalSpeed}% speed (control: Arrival speed). The ring is the hit area.`}
+            >
+                <CrystalSlamPreview speed={arrivalSpeed / 100} />
+            </Section>
+            <Section
                 title="Bound wizard"
                 note={`${broken} of ${CHAIN_COUNT} chains broken (control: Chains broken). Below: every count from 0 to ${CHAIN_COUNT}.`}
             >
@@ -468,6 +638,7 @@ export const WIZARDS_TOWER_STORY: StorybookEntry = {
     controls: [
         { kind: 'range', id: 'light', label: 'Light', min: 0, max: 100, step: 5, defaultValue: 50, unit: '%' },
         { kind: 'range', id: 'broken', label: 'Chains broken', min: 0, max: CHAIN_COUNT, step: 1, defaultValue: 0 },
+        { kind: 'range', id: 'arrival', label: 'Arrival speed', min: 5, max: 100, step: 5, defaultValue: 100, unit: '%' },
         {
             kind: 'select',
             id: 'symbol',

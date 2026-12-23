@@ -131,6 +131,8 @@ import {
     boardSquareGlowEffectDef,
 } from './boardPieceEffects';
 import { SHOUT_EFFECT_TYPE, shoutEffectDef } from './shoutEffects';
+import { CONVERGING_COPIES_EFFECT_TYPE } from '../effects/convergingCopies';
+import { convergingCopiesEffectDef } from './convergingCopiesEffects';
 import { ECHO_FIGURE_EFFECT_TYPE, ECHO_LINE_EFFECT_TYPE, echoFigureEffectDef, echoLineEffectDef } from './echoEffects';
 
 /** Default effect: expanding ring that fades out. */
@@ -241,6 +243,7 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [SHOUT_EFFECT_TYPE]: shoutEffectDef,
     [ECHO_FIGURE_EFFECT_TYPE]: echoFigureEffectDef,
     [ECHO_LINE_EFFECT_TYPE]: echoLineEffectDef,
+    [CONVERGING_COPIES_EFFECT_TYPE]: convergingCopiesEffectDef,
 };
 
 /** Get the effect def for an effect type. Falls back to default. */

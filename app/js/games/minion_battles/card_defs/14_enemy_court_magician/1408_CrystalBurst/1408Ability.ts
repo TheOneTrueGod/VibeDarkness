@@ -1,5 +1,5 @@
 /**
- * Crystal Burst - one dark crystal's own Shard Nova (1402): the same crown of spokes over the same windup, then a
+ * Crystal Burst - one dark crystal's own Shard Nova (1402): the same crown of spokes over a longer windup, then a
  * single ring of slow dark shards. Where Shard Nova commands every crystal on the map, this lets one act alone. Never
  * chosen by AI: whatever commands the crystal casts it (`grantAbilityUses`, then `executeUnitAbility` with no targets).
  */
@@ -29,13 +29,12 @@ import {
     SHARD_NOVA_DAMAGE,
     SHARD_NOVA_RING_COUNT,
     SHARD_NOVA_ROCK_HITS_TO_BREAK,
-    SHARD_NOVA_WINDUP_SEC,
     shardNovaRingCount,
 } from '../1402_ShardNova/1402Ability';
 import { CRYSTAL_BURST_ABILITY_ID } from '../courtMagicianConstants';
 import IMAGE from './crystalBurst.svg?raw';
 
-export const CRYSTAL_BURST_WINDUP_SEC = SHARD_NOVA_WINDUP_SEC;
+export const CRYSTAL_BURST_WINDUP_SEC = 1.5;
 const FIRE_END = CRYSTAL_BURST_WINDUP_SEC + 1 / 60;
 const COOLDOWN_END = FIRE_END + 0.6;
 

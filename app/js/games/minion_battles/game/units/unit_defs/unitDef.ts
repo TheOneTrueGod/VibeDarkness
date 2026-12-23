@@ -84,6 +84,7 @@ import {
     CHESS_QUEEN_HP,
     CHESS_KING_HP,
     CHESS_KING_LAST_STAND,
+    COURT_CRYSTAL_CAST_TINT,
 } from '../../../constants/enemyConstants';
 import { NODE_TREE_COMPONENT } from '../components/nodeTree';
 import { NODE_REGROWTH_COMPONENT } from '../components/nodeRegrowth';
@@ -971,6 +972,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         // Invincible fixture: hits land on it but never hurt it. A structure, so nothing pushes it; it moves only when the magician moves it.
         tags: [UnitTag.Invincible, UnitTag.Structure],
         boundToCharacterId: 'court_magician',
+        renderOptions: { castTint: COURT_CRYSTAL_CAST_TINT },
         onDeathVisualEffects: darkCreatureParticleBurstVFX(3),
         uiDescription: 'A shard of the Court Magician\'s focus. It cannot be harmed, and shatters when he falls.',
     },

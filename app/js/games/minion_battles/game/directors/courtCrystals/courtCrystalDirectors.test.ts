@@ -12,7 +12,7 @@ import {
     CRYSTAL_GLIDE_ABILITY_ID,
     CRYSTAL_RAM_ABILITY_ID,
 } from '../../../card_defs/14_enemy_court_magician/courtMagicianConstants';
-import { ENEMY_COURT_MAGICIAN_SEALED } from '../../../constants/enemyConstants';
+import { COURT_CRYSTAL_ATTACK_COLORS, ENEMY_COURT_MAGICIAN_SEALED } from '../../../constants/enemyConstants';
 import { CRUCIBLE_BRACE_TILE_DEFAULTS } from '../../../storylines/specialTileDefs';
 import { CELL_SIZE, TerrainGrid } from '../../../terrain/TerrainGrid';
 import { TerrainManager } from '../../../terrain/TerrainManager';
@@ -21,11 +21,17 @@ import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRun
 import { setBattleVariable } from '../../battleVariables';
 import { cellCentre, unitCell } from '../../boardPieces/boardView';
 import { ROUND_DURATION } from '../../gameConstants';
+import { CONVERGING_COPIES_EFFECT_TYPE } from '../../effects/convergingCopies';
 import { resetGameObjectIdCounter } from '../../GameObject';
 import type { SpecialTile } from '../../specialTiles/SpecialTile';
 import { createUnitFromSpawnConfig } from '../../units';
+import { resolveCastTint } from '../../units/castTint';
 import type { Unit } from '../../units/Unit';
-import type { CrystalAmbushAttackKind, CrystalAmbushDirectorConfig } from './crystalAmbushDirector';
+import {
+    CRYSTAL_AMBUSH_ARRIVAL_SECONDS,
+    type CrystalAmbushAttackKind,
+    type CrystalAmbushDirectorConfig,
+} from './crystalAmbushDirector';
 import {
     CRYSTAL_PATTERN_DIRECTOR,
     type CrystalPattern,
@@ -175,7 +181,7 @@ describe('Crystal Pattern: ram', () => {
         addPattern(engine, [cell(5, 5)], { kind: 'ram', intervalSec: 4, aimRangePx });
         const casts = recordCasts(engine);
         let hpAtRam: number | undefined;
-        stepSeconds(engine, 7.5, () => {
+        stepSeconds(engine, 7.8, () => {
             if (casts.length === 2) hpAtRam ??= hero.hp;
         });
 
@@ -354,7 +360,11 @@ describe('Crystal Ambush', () => {
         addAmbush(engine);
         const casts = recordCasts(engine);
         setBattleVariable(engine, kind, 1);
-        stepSeconds(engine, INTERVAL_SEC + 0.2);
+        stepSeconds(engine, INTERVAL_SEC + 0.1);
+        // Still arriving: seen coming, not there yet.
+        expect(engine.effects.some((e) => e.effectType === CONVERGING_COPIES_EFFECT_TYPE)).toBe(true);
+        expect(livingCrystals(engine)).toHaveLength(0);
+        stepSeconds(engine, CRYSTAL_AMBUSH_ARRIVAL_SECONDS);
         expect(casts.map((c) => c.abilityId)).toEqual([abilityId]);
         const { from, payload } = casts[0]!;
         const tiles = Math.hypot(from.x - hero.x, from.y - hero.y) / CELL_SIZE;
@@ -366,7 +376,9 @@ describe('Crystal Ambush', () => {
         }
         expect(livingCrystals(engine)).toHaveLength(1);
 
-        stepSeconds(engine, 2);
+        expect(resolveCastTint(livingCrystals(engine)[0]!, engine)).toBe(COURT_CRYSTAL_ATTACK_COLORS[kind]);
+
+        stepSeconds(engine, 2.5);
         expect(livingCrystals(engine)).toHaveLength(0);
         expect(casts).toHaveLength(1);
     });
@@ -418,6 +430,27 @@ describe('Crystal Ambush', () => {
 });
 
 describe('save and restore', () => {
+    it('brings a crystal that was still arriving', () => {
+        const engine = makeEngine();
+        addHero(engine, cell(12, 12));
+        engine.directorManager.add({
+            type: 'crystalAmbush',
+            id: 'ambush',
+            intervalRounds: 0.3,
+            attacks: [{ kind: 'nova', whenVariable: 'nova' }],
+        });
+        setBattleVariable(engine, 'nova', 1);
+        stepSeconds(engine, 3.1);
+        expect(livingCrystals(engine)).toHaveLength(0);
+
+        const json = JSON.parse(JSON.stringify(engine.toJSON()));
+        const restored = GameEngine.fromJSON(json, 'p1', makeTerrain(), { inferMissingOrderPause: false });
+        engines.push(restored);
+        for (const e of [engine, restored]) stepSeconds(e, CRYSTAL_AMBUSH_ARRIVAL_SECONDS);
+        expect(crystalCells(engine)).toHaveLength(1);
+        expect(crystalCells(restored)).toEqual(crystalCells(engine));
+    });
+
     it('carries on exactly the same from the middle of an approach', () => {
         const engine = makeEngine();
         addHero(engine, cell(12, 12));

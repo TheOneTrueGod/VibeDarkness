@@ -40,8 +40,10 @@ import {
 } from '../../units/unit_defs/unitDef';
 import { getSpawnRenderState } from '../../units/spawnVisuals';
 import { getDrowningRenderState, type DrowningRenderState } from '../../terrainHazards/drowning';
-import { resolveBurrowRender, resolvePlantAim } from '../../units/unitRenderOptions';
+import { resolveCastTint } from '../../units/castTint';
+import { getUnitRenderOptions, resolveBurrowRender, resolvePlantAim } from '../../units/unitRenderOptions';
 import { syncAnchorChains, syncPlatedLook, syncTimerRing } from './unitRenderOptionsVisual';
+import { syncCastTint } from './castTintVisual';
 import { DisplayWiggle } from '../displayWiggle';
 import { shouldShowJuggernautRing, syncJuggernautRing } from './juggernautRing';
 import { syncCastStateRing } from './castStateRingVisual';
@@ -427,6 +429,8 @@ export class UnitRenderer {
             syncTimerRing(visual, unit, engine.gameTime);
             // Chains to points around the body (`renderOptions.anchorChains`), one fewer per point of a battle variable.
             syncAnchorChains(visual, unit, engine);
+            // Colour of the attack it is making or about to make (`renderOptions.castTint`).
+            if (getUnitRenderOptions(unit.characterId)?.castTint) syncCastTint(visual, unit.radius, resolveCastTint(unit, engine));
             // Player units: timed buffs with a HUD presentation (e.g. Gravity Shield) above the health bar.
             syncBuffBadges(visual, unit, engine.gameTime, getHpBarTopY(unit));
 
