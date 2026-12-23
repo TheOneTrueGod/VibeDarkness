@@ -63,6 +63,7 @@ use App\Http\Handlers\SetAdminFavoriteHandler;
 use App\Http\Handlers\Admin\ListAdminLobbiesHandler;
 use App\Http\Handlers\Admin\GetAdminLobbyLogHandler;
 use App\Http\Handlers\Admin\GetAdminLobbyReplayHandler;
+use App\Http\Handlers\Admin\CleanUpAdminLobbiesHandler;
 use App\Http\Handlers\Admin\DeleteAdminLobbyHandler;
 use App\Http\Handlers\Admin\DeleteAdminLobbyLogHandler;
 use App\Http\Handlers\Admin\GetAdminLobbyUserStateIndexHandler;
@@ -101,6 +102,7 @@ class Router
             ['POST', '#^/api/account/battle-start-knowledge$#', GrantBattleStartKnowledgeHandler::class],
             ['GET', '#^/api/admin/ci-status$#', GetCiStatusHandler::class],
             ['GET',    '#^/api/admin/lobbies$#',                                      ListAdminLobbiesHandler::class],
+            ['POST',   '#^/api/admin/lobbies/cleanup$#',                              CleanUpAdminLobbiesHandler::class],
             ['DELETE', '#^/api/admin/lobbies/([A-Z0-9]+)$#',                          DeleteAdminLobbyHandler::class],
             ['GET',    '#^/api/admin/lobbies/([A-Z0-9]+)/log$#',                      GetAdminLobbyLogHandler::class],
             ['GET',    '#^/api/admin/lobbies/([A-Z0-9]+)/replay$#',                   GetAdminLobbyReplayHandler::class],

@@ -1135,6 +1135,16 @@ export class LobbyClient {
         return (data as unknown as { lobbies: AdminLobbyEntry[] }).lobbies ?? [];
     }
 
+    /** Admin-only: permanently delete lobbies created more than `olderThanDays` ago. Lobbies still being played are kept. */
+    async cleanUpAdminLobbies(olderThanDays: number): Promise<{ deletedIds: string[]; failedIds: string[] }> {
+        const data = await this.request('/api/admin/lobbies/cleanup', {
+            method: 'POST',
+            body: JSON.stringify({ olderThanDays }),
+        });
+        const d = data as unknown as { deletedIds?: string[]; failedIds?: string[] };
+        return { deletedIds: d.deletedIds ?? [], failedIds: d.failedIds ?? [] };
+    }
+
     /** Admin-only: force-unload a live lobby (keeps on-disk archive). */
     async deleteAdminLobby(lobbyId: string): Promise<{ deleted: boolean }> {
         const data = await this.request(`/api/admin/lobbies/${encodeURIComponent(lobbyId)}`, {

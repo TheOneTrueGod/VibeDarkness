@@ -55,6 +55,18 @@ export default function LobbyArchiveTab({ lobbyClient, onJoinLobby }: LobbyArchi
         );
     };
 
+    const handleLobbiesDeleted = (deletedIds: string[]) => {
+        if (selectedLobbyId == null || !deletedIds.includes(selectedLobbyId)) return;
+        setSearchParams(
+            (prev) => {
+                const next = new URLSearchParams(prev);
+                for (const param of ['lobby', REPLAY_PARAM, 'tab', 'batch', 'tick']) next.delete(param);
+                return next;
+            },
+            { replace: true },
+        );
+    };
+
     if (watchingReplay) {
         return <LobbyReplayViewer lobbyId={selectedLobbyId} lobbyClient={lobbyClient} onExit={handleExitReplay} />;
     }
@@ -67,6 +79,7 @@ export default function LobbyArchiveTab({ lobbyClient, onJoinLobby }: LobbyArchi
                     lobbyClient={lobbyClient}
                     selectedLobbyId={selectedLobbyId}
                     onSelect={handleSelect}
+                    onDeleted={handleLobbiesDeleted}
                 />
             }
             leftSize="medium"

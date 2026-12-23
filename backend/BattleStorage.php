@@ -1683,6 +1683,19 @@ final class BattleStorage
         }
     }
 
+    /**
+     * Permanently delete everything stored for a lobby (lobby state, game files, logs, battle artifacts).
+     * Returns false when some of it could not be removed.
+     */
+    public function deleteLobbyStorage(string $lobbyId): bool
+    {
+        $this->assertSafeId('lobbyId', $lobbyId);
+        $lobbyDir = $this->storageRoot . '/lobbies/' . $lobbyId;
+        $this->removeTreeRecursively($lobbyDir);
+        clearstatcache();
+        return !is_dir($lobbyDir);
+    }
+
     // ------------------------------------------------------------------
     // Internal helpers
     // ------------------------------------------------------------------

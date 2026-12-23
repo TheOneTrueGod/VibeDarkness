@@ -120,6 +120,7 @@ export const TestIds = {
     battleReplay: 'battle-replay',
     /** Lobby Archive "Watch Replay" button and its full-screen viewer. */
     lobbyArchiveWatchReplay: 'lobby-archive-watch-replay',
+    lobbyArchiveCleanUp: 'lobby-archive-clean-up',
     lobbyReplayViewer: 'lobby-replay-viewer',
     lobbyReplayExit: 'lobby-replay-exit',
     lobbyReplayPlayPause: 'lobby-replay-play-pause',
