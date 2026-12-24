@@ -1184,10 +1184,10 @@ export class Projectile extends GameObject {
      * a facing block never reach here. Stub collisions with no engine round apply nothing.
      */
     private applyStrikeContactPauses(unit: Unit, gameTime: number, engine: unknown): void {
-        const roundNumber = (engine as { roundNumber?: number } | undefined)?.roundNumber;
+        const { roundNumber, timeManager } = (engine ?? {}) as Partial<Pick<EngineContext, 'roundNumber' | 'timeManager'>>;
         if (roundNumber === undefined) return;
         const impact = resolveHitImpactSeconds(getAbility(this.sourceAbilityId));
-        applyProjectileHitStop(this, impact.hitstopSeconds, gameTime);
+        applyProjectileHitStop(this, impact.hitstopSeconds, gameTime, timeManager?.basePace);
         applyUnitHitPause(unit, { seconds: impact.hitstunSeconds, kind: 'hit_stun' }, gameTime, roundNumber);
     }
 

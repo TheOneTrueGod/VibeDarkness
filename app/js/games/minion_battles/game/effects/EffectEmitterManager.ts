@@ -16,9 +16,9 @@ export class EffectEmitterManager {
     /** Hook: per-actor tempo for 'owner' time-domain emitters (default tempo 1). */
     ownerTempoResolver?: OwnerTempoResolver;
 
-    /** Sets emitter.timeRate and returns it; exactly 1 for the default 'wall' domain. */
+    /** Sets emitter.timeRate and returns it; the base pace (normally 1) for the default 'wall' domain. */
     private applyRate(emitter: EffectEmitter, engine: EngineContext | undefined): number {
-        if (!engine || emitter.timeDomain === 'wall') { emitter.timeRate = 1; return 1; }
+        if (!engine) { emitter.timeRate = 1; return 1; }
         const rate = resolveTimeDomainRate(
             emitter.timeDomain, emitter.ownerActorId ?? emitter.attachedToUnitId, engine, this.ownerTempoResolver,
         );
@@ -56,9 +56,11 @@ export class EffectEmitterManager {
             if (halted) {
                 if (emitter.pauseBehaviour === 'hold') continue;
                 if (emitter.pauseBehaviour === 'stop') { emitter.active = false; continue; }
-                // 'continue': emit on wall time. World/owner rates are not applied (no world time passes while halted).
-                emitter.timeRate = 1;
-                newEffects.push(...emitter.renderUpdateWhileHalted(realDt, posSnapshot, engine));
+                // 'continue': emit on wall time (at the base pace). World/owner rates are not applied (no world
+                // time passes while halted).
+                const pace = engine?.timeManager?.basePace ?? 1;
+                emitter.timeRate = pace;
+                newEffects.push(...emitter.renderUpdateWhileHalted(pace === 1 ? realDt : realDt * pace, posSnapshot, engine));
                 continue;
             }
             const rate = this.applyRate(emitter, engine);

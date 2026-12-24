@@ -1,6 +1,6 @@
 /**
  * Browser memory for the lobby settings the host wants on by default in new lobbies.
- * Only defs marked `sticky` are remembered; a new lobby is created with them as its initial settings.
+ * Only toggle defs marked `sticky` are remembered; a new lobby is created with them as its initial settings.
  */
 
 import { LOBBY_SETTING_DEFS, type LobbySettingValues } from './lobbySettings';
@@ -15,7 +15,8 @@ function storage(): Storage | null {
     }
 }
 
-const stickyKeys = (): string[] => LOBBY_SETTING_DEFS.filter((d) => d.sticky).map((d) => d.key);
+const stickyKeys = (): string[] =>
+    LOBBY_SETTING_DEFS.filter((d) => d.kind === 'toggle' && d.sticky).map((d) => d.key);
 
 /** Remembered sticky values (booleans only). Missing or corrupt storage gives `{}`. */
 export function readRememberedLobbySettings(): Partial<LobbySettingValues> {
@@ -41,7 +42,7 @@ export function readRememberedLobbySettings(): Partial<LobbySettingValues> {
 export function rememberLobbySettings(patch: Partial<LobbySettingValues>): void {
     const store = storage();
     if (!store) return;
-    const next: Record<string, boolean> = { ...readRememberedLobbySettings() };
+    const next: Record<string, unknown> = { ...readRememberedLobbySettings() };
     let changed = false;
     for (const key of stickyKeys()) {
         const v = (patch as Record<string, unknown>)[key];

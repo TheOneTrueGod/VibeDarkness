@@ -18,6 +18,7 @@ import { hoverFlightFromJSON } from './hoverFlight';
 import { deserializeCastBehaviourPayloads, deserializeSetupFiredBehaviourKeys } from './castBehaviourStateSerialization';
 import type { PendingFrozenHit } from './unitDamage';
 import type { DamageTakenMultiplier, FlatDamageReduction } from './flatDamageReduction';
+import type { SteerAxis, SteerDirection } from '../realtime/realtimeTypes';
 import type { HeldConjuredWeaponState } from '../conjuredWeapons/registry';
 import { readActorAnimation } from '../animation/actorAnimation';
 import type { UnitTerrainHazardState } from '../terrainHazards/drowning';
@@ -114,6 +115,8 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
     } else {
         unit.walkIntent = null;
     }
+
+    unit.steer = parseSteer(data.steer);
 
     const heading = data.lastMoveHeading as { x?: unknown; y?: unknown } | undefined;
     unit.lastMoveHeading =
@@ -283,6 +286,14 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
     }
 
     // Resources are reattached by the unit subclass factory
+}
+
+function parseSteer(raw: unknown): SteerDirection | null {
+    if (raw == null || typeof raw !== 'object') return null;
+    const { x, y } = raw as { x?: unknown; y?: unknown };
+    const isAxis = (v: unknown): v is SteerAxis => v === -1 || v === 0 || v === 1;
+    if (!isAxis(x) || !isAxis(y) || (x === 0 && y === 0)) return null;
+    return { x, y };
 }
 
 /** `heldConjuredWeapons` list; an older save's single `heldConjuredWeapon` becomes a one-entry list. */

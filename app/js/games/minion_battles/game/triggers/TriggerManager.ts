@@ -195,7 +195,7 @@ export class TriggerManager {
     private tileFlickers: PendingTileFlicker[] = [];
     private unitSwaps: PendingUnitSwap[] = [];
 
-    constructor(private readonly ctx: MissionConditionContext & Partial<Pick<EngineContext, 'gameTick'>>) {}
+    constructor(private readonly ctx: MissionConditionContext & Partial<Pick<EngineContext, 'gameTick' | 'timeManager'>>) {}
 
     /** Fresh battle: set definitions and clear all runtime state. */
     registerTriggers(triggers: TriggerDef[]): void {
@@ -449,7 +449,9 @@ export class TriggerManager {
                 && (!action.region || isUnitInRegion(u, action.region)),
         );
         const now = this.ctx.gameTick ?? 0;
-        const intervalTicks = Math.max(0, action.intervalSeconds) / FIXED_DT;
+        // The interval is seconds at normal speed: a slowed battle waits more ticks.
+        const basePace = this.ctx.timeManager?.basePace ?? 1;
+        const intervalTicks = Math.max(0, action.intervalSeconds) / FIXED_DT / basePace;
         const pairs = Math.min(units.length, partners.length);
         for (let i = 0; i < pairs; i++) {
             this.unitSwaps.push({

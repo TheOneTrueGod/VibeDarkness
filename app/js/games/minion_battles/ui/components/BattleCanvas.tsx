@@ -38,6 +38,11 @@ interface BattleCanvasProps {
      * views (Mission Overview): drag / keys pan freely and zoom pivots on the cursor or viewport centre.
      */
     followLocalPlayer?: boolean;
+    /**
+     * Default 'turnBased'. 'realTime' leaves WASD / arrows and R to the battle's own input handling, has no
+     * key or drag panning, and keeps the camera locked on the local player's unit (zoom never pauses it).
+     */
+    controlScheme?: 'turnBased' | 'realTime';
 }
 
 export default function BattleCanvas({
@@ -49,7 +54,9 @@ export default function BattleCanvas({
     onCanvasRightClick,
     onCanvasMouseMove,
     followLocalPlayer = true,
+    controlScheme = 'turnBased',
 }: BattleCanvasProps) {
+    const isRealTime = controlScheme === 'realTime';
     const containerRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const rafRef = useRef<number>(0);
@@ -148,7 +155,13 @@ export default function BattleCanvas({
                         .__minionBattlesDebugAutoFollowPausedUntil;
                     const isDebugAutoFollowPaused = typeof debugPauseUntil === 'number' && Date.now() < debugPauseUntil;
                     const isAutoFollowPaused = isDebugAutoFollowPaused || Date.now() < autoFollowPausedUntilRef.current;
-                    if (!dragStateRef.current?.dragging && !isAutoFollowPaused) {
+                    if (isRealTime) {
+                        // Locked follow of where the unit is drawn (`setUnitDrawOffset`).
+                        if (!isDebugAutoFollowPaused) {
+                            const offset = renderer.getUnitDrawOffset(playerUnit.id);
+                            camera.followLocked(playerUnit.x + (offset?.x ?? 0), playerUnit.y + (offset?.y ?? 0), realDt);
+                        }
+                    } else if (!dragStateRef.current?.dragging && !isAutoFollowPaused) {
                         camera.centerOn(playerUnit.x, playerUnit.y, playerUnit.radius);
                     }
                 }
@@ -189,7 +202,7 @@ export default function BattleCanvas({
             }
             clearResumeAutoFollowTimer();
         };
-    }, [engine, camera, renderer, targetingStateRef, clearResumeAutoFollowTimer, followLocalPlayer]);
+    }, [engine, camera, renderer, targetingStateRef, clearResumeAutoFollowTimer, followLocalPlayer, isRealTime]);
 
     // Handle resize — only when size crosses a threshold to avoid flicker from small layout changes
     const lastBucketRef = useRef({ wBucket: -1, hBucket: -1 });
@@ -234,7 +247,7 @@ export default function BattleCanvas({
         };
         const handleKeyDown = (e: KeyboardEvent) => {
             if (isTyping()) return;
-            if (movementKeys.has(e.code)) {
+            if (!isRealTime && movementKeys.has(e.code)) {
                 e.preventDefault();
                 keysHeldRef.current.add(e.code);
             }
@@ -245,14 +258,14 @@ export default function BattleCanvas({
                 const pu = followLocalPlayer ? engine.getLocalPlayerUnit() : null;
                 const piv = pu ? camera.worldToScreen(pu.x, pu.y) : { x: camera.viewportWidth / 2, y: camera.viewportHeight / 2 };
                 camera.zoomIn(piv.x, piv.y);
-                autoFollowPausedUntilRef.current = Date.now() + 5000;
+                if (!isRealTime) autoFollowPausedUntilRef.current = Date.now() + 5000;
             }
-            if (e.code === 'KeyG' || (e.code === 'KeyR' && plainKey)) {
+            if (e.code === 'KeyG' || (!isRealTime && e.code === 'KeyR' && plainKey)) {
                 e.preventDefault();
                 const pu = followLocalPlayer ? engine.getLocalPlayerUnit() : null;
                 const piv = pu ? camera.worldToScreen(pu.x, pu.y) : { x: camera.viewportWidth / 2, y: camera.viewportHeight / 2 };
                 camera.zoomOut(piv.x, piv.y);
-                autoFollowPausedUntilRef.current = Date.now() + 5000;
+                if (!isRealTime) autoFollowPausedUntilRef.current = Date.now() + 5000;
             }
             if (e.code === 'Home' || e.code === 'KeyH') {
                 e.preventDefault();
@@ -263,7 +276,7 @@ export default function BattleCanvas({
             }
         };
         const handleKeyUp = (e: KeyboardEvent) => {
-            if (movementKeys.has(e.code)) {
+            if (!isRealTime && movementKeys.has(e.code)) {
                 e.preventDefault();
                 keysHeldRef.current.delete(e.code);
             }
@@ -274,7 +287,7 @@ export default function BattleCanvas({
             window.removeEventListener('keydown', handleKeyDown);
             window.removeEventListener('keyup', handleKeyUp);
         };
-    }, [camera, engine, followLocalPlayer]);
+    }, [camera, engine, followLocalPlayer, isRealTime]);
 
     // Scroll-wheel zoom — must be a native listener with passive:false to call preventDefault
     useEffect(() => {
@@ -286,11 +299,11 @@ export default function BattleCanvas({
             const piv = pu ? camera.worldToScreen(pu.x, pu.y) : { x: camera.viewportWidth / 2, y: camera.viewportHeight / 2 };
             if (e.deltaY < 0) camera.zoomIn(piv.x, piv.y);
             else camera.zoomOut(piv.x, piv.y);
-            autoFollowPausedUntilRef.current = Date.now() + 5000;
+            if (!isRealTime) autoFollowPausedUntilRef.current = Date.now() + 5000;
         };
         canvas.addEventListener('wheel', handleWheel, { passive: false });
         return () => canvas.removeEventListener('wheel', handleWheel);
-    }, [camera, engine, followLocalPlayer]);
+    }, [camera, engine, followLocalPlayer, isRealTime]);
 
     // Holding the right button keeps the move PREVIEW at the cursor (no order submitted). The interval
     // (not just pointermove) also covers a stationary cursor while the camera scrolls under it. Shift is
@@ -381,6 +394,7 @@ export default function BattleCanvas({
             return;
         }
         if (e.button !== 0) return;
+        if (isRealTime) return; // No drag panning: the camera stays on the unit.
         const targetingState = targetingStateRef?.current as { selectedAbility?: unknown } | null;
         // ITS select pause can land before React copies waitingForTargetInput into targetingState.
         // Treat that as targeting so aim-moves are not stolen as camera pan (no click fires).
@@ -398,7 +412,7 @@ export default function BattleCanvas({
         };
         suppressClickRef.current = false;
         e.currentTarget.setPointerCapture(e.pointerId);
-    }, [engine, targetingStateRef, onCanvasRightClick]);
+    }, [engine, targetingStateRef, onCanvasRightClick, isRealTime]);
 
     const handlePointerMove = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
         const { x, y } = getScreenPoint(e);

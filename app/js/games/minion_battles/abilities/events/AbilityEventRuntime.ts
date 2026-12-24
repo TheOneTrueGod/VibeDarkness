@@ -29,6 +29,7 @@ import {
 } from '../priorityFillHits';
 import type { HitboxEngineContext } from '../../hitboxes/Hitbox';
 import type { EngineContext } from '../../game/EngineContext';
+import type { AbilityEngineContext } from '../AbilityEngineContext';
 import type { TerrainLayerManager } from '../../game/TerrainLayerManager';
 import { TERRAIN_CLEARS, clearTerrainEffects } from '../../game/terrainEffects/terrainClearing';
 import { applyNudgeToUnit, clampNudgeVectorToTerrain } from '../../game/units/unitNudge';
@@ -76,6 +77,8 @@ export interface AbilityEventRuntimeContext {
 interface GameEngineLike {
     gameTime: number;
     roundNumber: number;
+    /** Base pace, for tick-counted pauses (absent on test stubs: normal speed). */
+    timeManager?: AbilityEngineContext['timeManager'];
     getUnit(id: string): Unit | undefined;
     generateRandomInteger(min: number, max: number): number;
     getPlayerResearchNodes?(playerId: string, treeId: string): string[];
@@ -492,7 +495,12 @@ function applyEffect(effect: AbilityEffect, context: AbilityEventRuntimeContext)
                     context.engine.gameTime,
                     context.engine.roundNumber,
                 );
-                applyProjectileHitStop(projectile, impact.hitstopSeconds, context.engine.gameTime);
+                applyProjectileHitStop(
+                    projectile,
+                    impact.hitstopSeconds,
+                    context.engine.gameTime,
+                    context.engine.timeManager?.basePace,
+                );
                 if (knockbackTier != null) {
                     tryApplyKnockbackByTier(
                         unit,

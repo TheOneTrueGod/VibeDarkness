@@ -1096,10 +1096,10 @@ class LobbyManager
     }
 
     /**
-     * Latch the per-battle rules (today: the "Active Frame Time Lock" lobby setting) into the game JSON
-     * once, next to the battle seed. Only when missing, so changing the lobby setting mid-battle (or a
-     * later phase change) never alters a battle's rules. The Active Frame Time Lock is read once, at the
-     * moment the lobby first leaves character_select.
+     * Latch the per-battle rules (the "Active Frame Time Lock" and "Real time" lobby settings) into the
+     * game JSON once, next to the battle seed. Real time wins over the lock. Only when missing, so
+     * changing the lobby setting mid-battle (or a later phase change) never alters a battle's rules.
+     * The settings are read once, at the moment the lobby first leaves character_select.
      */
     private function ensureBattleRules(array &$gameState, string $lobbyId): void
     {
@@ -1107,6 +1107,14 @@ class LobbyManager
             return;
         }
         $values = $this->getLobbySettings($lobbyId)['values'];
+        if ($values['realTime']) {
+            $gameState['battleRules'] = [
+                'activeFrameLock' => false,
+                'realTime' => true,
+                'basePace' => $values['realTimeSpeedPercent'] / 100,
+            ];
+            return;
+        }
         $gameState['battleRules'] = ['activeFrameLock' => (bool) ($values['activeFrameTimeLock'] ?? false)];
     }
 
@@ -1222,6 +1230,18 @@ class LobbyManager
 
     // ---- Lobby settings (host-controlled; see LobbySettings) ----
 
+    /** Settings that are fixed once the battle has latched its rules (see ensureBattleRules). */
+    private const LOCKED_DURING_BATTLE = ['realTime', 'realTimeSpeedPercent'];
+
+    private function hasLatchedBattleRules(Lobby $lobby): bool
+    {
+        $gameId = $lobby->getGameId();
+        if ($gameId === null) {
+            return false;
+        }
+        return isset($this->readMissionGamePayload($lobby->getId(), $gameId)['battleRules']);
+    }
+
     private function lobbySettingsPath(string $lobbyId): ?string
     {
         // Existing lobbies only: lobbyDir() would otherwise create a directory for any id.
@@ -1277,7 +1297,8 @@ class LobbyManager
 
     /**
      * Host-only patch. Bumps the revision only when a value changed; a change also posts a
-     * lobby_settings_changed message (data = the snapshot).
+     * lobby_settings_changed message (data = the snapshot). A patch touching LOCKED_DURING_BATTLE is
+     * refused (409) once the active game has latched its battleRules.
      *
      * @param array<string, mixed> $patch
      * @return array{lobbyId: string, revision: int, values: array<string, mixed>}|array{error: string, status: int}
@@ -1291,6 +1312,9 @@ class LobbyManager
         }
         if ($lobby->getHostId() !== $playerId) {
             return ['error' => 'Only the host can change lobby settings', 'status' => 403];
+        }
+        if (array_intersect_key($patch, array_flip(self::LOCKED_DURING_BATTLE)) !== [] && $this->hasLatchedBattleRules($lobby)) {
+            return ['error' => 'This setting cannot change once the battle has started', 'status' => 409];
         }
 
         $fp = fopen($path, 'c+');

@@ -70,7 +70,7 @@ export function buildTinyBattleEngine(opts: BuildTinyBattleEngineOpts): GameEngi
         terrainManager,
         aiControllerId: null,
     });
-    if (opts.battleRules) engine.battleRules = parseBattleRules(opts.battleRules);
+    if (opts.battleRules) engine.latchBattleRules(parseBattleRules(opts.battleRules));
     engine.setMissionLightConfig(false, 0);
 
     if (opts.playerResearchTreesByPlayer) {

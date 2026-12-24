@@ -324,7 +324,7 @@ export const ThrowChargedRock: AbilityStatic = {
             // Flat explosion damage; return value unused, so no need for the shield/armour breakdown.
             unit.takeDamage(modifiedDamage, sourceUnit.id, eng.eventBus, { source: { kind: 'ability', abilityId: CARD_ID } });
             applyUnitHitPause(unit, { seconds: impact.hitstunSeconds, kind: 'hit_stun' }, eng.gameTime, roundNumber);
-            applyProjectileHitStop(proj, impact.hitstopSeconds, eng.gameTime);
+            applyProjectileHitStop(proj, impact.hitstopSeconds, eng.gameTime, eng.timeManager?.basePace);
             if (unit.id === primaryId) {
                 tryApplyHardCcStun(unit, THROW_CHARGED_ROCK_STUN_SECONDS, eng);
             } else {

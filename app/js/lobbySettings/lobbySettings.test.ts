@@ -10,7 +10,7 @@ import {
 const snap = (lobbyId: string, revision: number, meshOrders: boolean): LobbySettingsSnapshot => ({
     lobbyId,
     revision,
-    values: { meshOrders, activeFrameTimeLock: false },
+    values: { ...DEFAULT_LOBBY_SETTING_VALUES, meshOrders },
 });
 
 describe('parseLobbySettingsSnapshot', () => {
@@ -30,7 +30,7 @@ describe('parseLobbySettingsSnapshot', () => {
             parseLobbySettingsSnapshot({ lobbyId: 'a', revision: 1, values: { activeFrameTimeLock: true } })?.values
                 .activeFrameTimeLock,
         ).toBe(true);
-        expect(LOBBY_SETTING_DEFS.find((d) => d.key === 'activeFrameTimeLock')?.sticky).toBe(true);
+        expect(LOBBY_SETTING_DEFS.find((d) => d.key === 'activeFrameTimeLock')).toMatchObject({ sticky: true });
     });
     it('defaults a mistyped value', () => {
         expect(
@@ -39,7 +39,16 @@ describe('parseLobbySettingsSnapshot', () => {
     });
     it('drops unknown keys', () => {
         const parsed = parseLobbySettingsSnapshot({ lobbyId: 'a', revision: 1, values: { meshOrders: false, other: 1 } });
-        expect(parsed?.values).toEqual({ meshOrders: false, activeFrameTimeLock: false });
+        expect(parsed?.values).toEqual(DEFAULT_LOBBY_SETTING_VALUES);
+    });
+    it('accepts a choice value only when it is one of the options', () => {
+        const speed = (v: unknown) =>
+            parseLobbySettingsSnapshot({ lobbyId: 'a', revision: 1, values: { realTimeSpeedPercent: v } })?.values
+                .realTimeSpeedPercent;
+        expect(speed(75)).toBe(75);
+        for (const bad of [60, '75', true, null]) {
+            expect(speed(bad)).toBe(DEFAULT_LOBBY_SETTING_VALUES.realTimeSpeedPercent);
+        }
     });
     it('returns null for malformed input', () => {
         expect(parseLobbySettingsSnapshot(null)).toBeNull();

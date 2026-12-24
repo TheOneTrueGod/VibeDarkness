@@ -194,11 +194,11 @@ export interface AuraMotion {
 
 /**
  * Resolve whether a unit is moving and its travel direction. Uses the displacement since the last render
- * frame when there is one, else the direction toward its next path waypoint (so a paused unit with a queued
- * move still reads as moving).
+ * frame when there is one, else the direction toward its next path waypoint or the one it is steered in (so a
+ * paused unit with a queued move, or one whose tick has not run yet, still reads as moving).
  */
 export function resolveAuraMotion(
-    unit: Pick<Unit, 'x' | 'y' | 'movement'>,
+    unit: Pick<Unit, 'x' | 'y' | 'movement' | 'steer'>,
     last: { x: number; y: number } | undefined,
 ): AuraMotion {
     if (last) {
@@ -220,6 +220,11 @@ export function resolveAuraMotion(
             const d = Math.hypot(dx, dy);
             if (d > WAYPOINT_MIN_DIST_PX) return { moving: true, dirX: dx / d, dirY: dy / d };
         }
+    }
+    if (unit.steer) {
+        // Not `getSteerVector`: importing it loads the unit defs, which need this module's presets to be there first.
+        const d = Math.hypot(unit.steer.x, unit.steer.y);
+        return { moving: true, dirX: unit.steer.x / d, dirY: unit.steer.y / d };
     }
     return { moving: false, dirX: 0, dirY: 0 };
 }

@@ -22,6 +22,8 @@ export class Camera {
     lerpSpeed: number = 0.005;
     /** When the unit is within this many pixels of screen center after lerp, snap to centered for a clean stop. */
     private readonly centerSnapThresholdPx: number = 2;
+    /** Convergence rate (per second) of {@link followLocked}: about 95% of the gap closes in 0.25 s. */
+    private readonly lockedFollowRate: number = 12;
 
     /** Discrete zoom steps available. */
     static readonly ZOOM_LEVELS = [0.5, 0.75, 1.0, 1.5, 2.0];
@@ -75,6 +77,17 @@ export class Camera {
                 this.clamp();
             }
         }
+    }
+
+    /**
+     * Keep the target centred: no dead zone, and the same motion at any frame rate. `dt` is the frame
+     * time in seconds. The map bounds still apply.
+     */
+    followLocked(targetX: number, targetY: number, dt: number): void {
+        const blend = 1 - Math.exp(-this.lockedFollowRate * Math.max(0, dt));
+        this.x += (targetX - this.x) * blend;
+        this.y += (targetY - this.y) * blend;
+        this.clamp();
     }
 
     /** Immediately snap the camera to a world position. */

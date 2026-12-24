@@ -31,6 +31,7 @@ import { ACTIVE_FRAME_LOCK_AUDIT_STORY } from './entries/activeFrameLockAuditSto
 import { WIZARDS_TOWER_STORY } from './entries/wizardsTowerStory';
 import { MISSION_FURNISHINGS_STORY } from './entries/missionFurnishingsStory';
 import { END_SCREENS_STORY } from './entries/endScreensStory';
+import { REALTIME_HUD_STORY } from './entries/realtimeHudStory';
 
 /** A section's entries sorted by name, as the left list shows them. */
 function byName(entries: readonly StorybookEntry[]): readonly StorybookEntry[] {
@@ -51,7 +52,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'battle-ui',
         label: 'Battle UI Components',
-        entries: [TURN_PLAQUE_STORY, TURN_PROMPTS_STORY, ABILITY_CARDS_STORY, ABILITY_TIMELINE_STORY, RESOURCES_STORY, BUFFS_STORY, OBJECTIVES_STORY, BATTLE_TIMELINE_STORY, COMBAT_LOG_STORY, TERRAIN_DETAILS_STORY],
+        entries: [TURN_PLAQUE_STORY, TURN_PROMPTS_STORY, ABILITY_CARDS_STORY, ABILITY_TIMELINE_STORY, RESOURCES_STORY, BUFFS_STORY, OBJECTIVES_STORY, BATTLE_TIMELINE_STORY, COMBAT_LOG_STORY, TERRAIN_DETAILS_STORY, REALTIME_HUD_STORY],
     },
     {
         id: 'menu-ui',

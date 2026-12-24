@@ -25,9 +25,9 @@ export class EffectManager {
         this.effects.push(effect);
     }
 
-    /** Elapsed-time multiplier for an effect this step; exactly 1 for the default 'wall' domain. */
+    /** Elapsed-time multiplier for an effect this step; the base pace (normally 1) for the default 'wall' domain. */
     private rateFor(effect: Effect): number {
-        if (effect.timeDomain === undefined) return 1;
+        if (effect.timeDomain === undefined) return this.ctx.timeManager?.basePace ?? 1;
         const ownerId = effect.ownerActorId ?? (effect.effectData.ownerUnitId as string | undefined);
         return resolveTimeDomainRate(effect.timeDomain, ownerId, this.ctx, this.ownerTempoResolver);
     }
@@ -49,7 +49,7 @@ export class EffectManager {
                 ownerAbilityId?: string;
                 teamId?: TeamId;
             };
-            // 'wall' (default) adds exactly 1 per tick; 'world'/'owner' add the domain's step rate.
+            // 'wall' (default) adds the base pace per tick (normally exactly 1); 'world'/'owner' add the domain's step rate.
             data.ticksAlive = (data.ticksAlive ?? 0) + this.rateFor(effect);
             if (data.ticksAlive < Math.round(effect.duration / FIXED_DT)) continue;
             data.ticksAlive = undefined;

@@ -89,6 +89,7 @@ import type { DamageTakenMultiplier, FlatDamageReduction } from './flatDamageRed
 import { applyDamageToUnit, applyDamageToUnitDetailed, tickUnitDarknessCorruption, type DamageBreakdown, type PendingFrozenHit } from './unitDamage';
 import type { FrozenHitPolicy } from '../time/timeConstants';
 import type { UnitTerrainHazardState } from '../terrainHazards/drowning';
+import type { SteerDirection } from '../realtime/realtimeTypes';
 import { MIN_EFFECTIVE_MAX_HP_PCT } from './injury';
 import type { UnitStatistics } from './unitStatistics';
 import type { SenseGrant, SenseProfile } from '../visibility/senses';
@@ -231,7 +232,14 @@ export class Unit extends GameObject {
     walkIntent: UnitWalkIntent | null = null;
 
     /**
-     * Unit vector of the unit's last walking step (path movement only; dashes, knockback and shoves leave it).
+     * Direction the unit is being steered in, or null. A steered unit walks that way every tick with no path or
+     * destination, and counts as walking. Set with `setUnitSteer` (`unitSteering.ts`), never directly. Survives
+     * dashes, crowd control and `clearMovement`, so walking resumes by itself. Serialized only when set.
+     */
+    steer: SteerDirection | null = null;
+
+    /**
+     * Unit vector of the unit's last walking step (path or steering; dashes, knockback and shoves leave it).
      * Kept after the unit stops, so it reads as "the way it last walked". Null until it first walks.
      * Used e.g. by pet follow formations (`PetFollowFormation`) to trail behind the owner.
      */

@@ -630,12 +630,14 @@ export function tickUnitActiveAbilities(
         }
 
         // conditionalCancel: evaluated on interval exit (after cast behaviour exit hooks). Skipped when the cast's
-        // decision point was already offered (`decisionPointConsumed`), or while the unit's order pauses are held
-        // (the holder, the Active Frame Time Lock, offers the decision itself on release). The cast keeps ticking.
+        // decision point was already offered (`decisionPointConsumed`). While the unit's order pauses are held the
+        // cast keeps ticking: the decision goes to `offerHeldDecision` if that is set, else it is skipped (the
+        // Active Frame Time Lock offers it itself on release).
+        const pauseHeld = engine.isUnitOrderPauseHeld?.(unit.id) ?? false;
         if (
             !active.conditionalCancelPaused
             && active.decisionPointConsumed !== true
-            && !(engine.isUnitOrderPauseHeld?.(unit.id) ?? false)
+            && (!pauseHeld || engine.offerHeldDecision)
         ) {
             for (const interval of intervals) {
                 if (!exited.has(interval.id)) continue;
@@ -643,6 +645,10 @@ export function tickUnitActiveAbilities(
                 if (!cc) continue;
                 // The first def in the `orElse` chain that holds and has an eligible follow-up pauses the cast.
                 const { def: fired, conditionMet } = resolveFiringConditionalCancel(cc, unit, active, engine);
+                if (fired && pauseHeld) {
+                    engine.offerHeldDecision?.(unit, active, fired);
+                    break;
+                }
                 if (fired) {
                     active.conditionalCancelPaused = true;
                     active.conditionalCancelTagFilter = fired.abilityTagFilter ? [...fired.abilityTagFilter] : undefined;

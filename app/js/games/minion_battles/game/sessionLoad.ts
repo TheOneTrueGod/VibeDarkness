@@ -125,7 +125,7 @@ export async function loadSession(
         aiControllerId: mission.aiController,
     });
     // Latch the per-battle rules before anything spawns (player spawn reads them).
-    engine.battleRules = parseBattleRules(battleRules ?? snapshotRecord?.battleRules);
+    engine.latchBattleRules(parseBattleRules(battleRules ?? snapshotRecord?.battleRules));
     engine.setMissionLightConfig(mission.lightLevelEnabled ?? true, mission.globalLightLevel ?? 0);
     if (mission.levelEvents && mission.levelEvents.length > 0) {
         engine.setLevelEvents(mission.levelEvents);

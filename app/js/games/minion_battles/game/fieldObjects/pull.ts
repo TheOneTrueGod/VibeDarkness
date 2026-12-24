@@ -60,14 +60,16 @@ interface PullHost extends FieldObjectHost {
 }
 
 /** Unit vector the unit is walking along right now, or null while it stands still. */
-export function walkingHeading(unit: Pick<Unit, 'lastMoveHeading' | 'movement'>): { x: number; y: number } | null {
+export function walkingHeading(
+    unit: Pick<Unit, 'lastMoveHeading' | 'movement' | 'steer'>,
+): { x: number; y: number } | null {
     const heading = unit.lastMoveHeading;
-    if (!unit.movement || !heading) return null;
+    if ((!unit.movement && !unit.steer) || !heading) return null;
     const len = Math.hypot(heading.x, heading.y);
     return len > 1e-6 ? { x: heading.x / len, y: heading.y / len } : null;
 }
 
-type PullUnit = Pick<Unit, 'x' | 'y' | 'radius' | 'lastMoveHeading' | 'movement'>;
+type PullUnit = Pick<Unit, 'x' | 'y' | 'radius' | 'lastMoveHeading' | 'movement' | 'steer'>;
 
 /** Where `spec` aims a token at (x, y) when the caller gives no aim point, and the scatter to apply. */
 function defaultAim(

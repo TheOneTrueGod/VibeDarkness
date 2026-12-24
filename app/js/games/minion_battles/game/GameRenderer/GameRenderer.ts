@@ -102,6 +102,9 @@ export class GameRenderer {
 	 */
 	readonly targetingHighlights: UnitIdSetStore = createUnitIdSetStore();
 
+	/** Display-only offsets of drawn units, by unit id (`setUnitDrawOffset`). */
+	private readonly unitDrawOffsets = new Map<string, { x: number; y: number }>();
+
 	/** Tile the player clicked to inspect (terrain details); highlighted above terrain, below units. */
 	private selectedTile: { col: number; row: number } | null = null;
 	/** Optional debug: draw a yellow outline around this unit. */
@@ -162,6 +165,19 @@ export class GameRenderer {
 	setDebugUnitOutline(unitId: string | null): void {
 		this.debugUnitOutlineId = unitId;
 		if (this.initialized) this.unitRenderer.setDebugUnitOutline(unitId);
+	}
+
+	/**
+	 * Draw a unit away from its simulated position (body and the visuals attached to it), or pass null to
+	 * draw it where it is. Display only: the engine never sees it.
+	 */
+	setUnitDrawOffset(unitId: string, offset: { x: number; y: number } | null): void {
+		if (offset) this.unitDrawOffsets.set(unitId, { x: offset.x, y: offset.y });
+		else this.unitDrawOffsets.delete(unitId);
+	}
+
+	getUnitDrawOffset(unitId: string): { x: number; y: number } | null {
+		return this.unitDrawOffsets.get(unitId) ?? null;
 	}
 
 	/** Highlight the tile the player selected to inspect (or null to clear). */
@@ -238,7 +254,12 @@ export class GameRenderer {
 
 		this.assetRegistry = new AssetRegistry();
 		this.overlayRenderer = new OverlayRenderer(this.gameContainer, this.assetRegistry);
-		this.unitRenderer = new UnitRenderer(this.gameContainer, this.assetRegistry, this.overlayRenderer);
+		this.unitRenderer = new UnitRenderer(
+			this.gameContainer,
+			this.assetRegistry,
+			this.overlayRenderer,
+			this.unitDrawOffsets,
+		);
 		this.corpseRenderer = new CorpseRenderer(this.gameContainer, this.assetRegistry);
 		this.specialTileRenderer = new SpecialTileRenderer(this.gameContainer, this.assetRegistry);
 		this.doodadRenderer = new DoodadRenderer(this.gameContainer, this.assetRegistry);
@@ -487,7 +508,9 @@ export class GameRenderer {
 						engine.effects,
 						(id) => {
 							const u = engine.getUnit(id);
-							return u && u.isAlive() ? { x: u.x, y: u.y } : undefined;
+							if (!u || !u.isAlive()) return undefined;
+							const offset = this.unitDrawOffsets.get(id);
+							return { x: u.x + (offset?.x ?? 0), y: u.y + (offset?.y ?? 0) };
 						},
 						// `concealedWithOwner` effects (spell circles) hide while their owner is invisible.
 						(id) => {

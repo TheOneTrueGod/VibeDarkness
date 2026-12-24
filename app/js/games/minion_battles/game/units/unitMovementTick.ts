@@ -19,6 +19,7 @@ import { tickWallUnstick } from './unitWallUnstick';
 import { localNow } from '../time/actorClock';
 import { shouldEphemeralUnitExpire } from './ephemeralExpiry';
 import { slideAlongTethers, type TetherUnitLookup } from '../tethers/tether';
+import { stepUnitSteering } from './unitSteering';
 
 /** End a wait lockout immediately so the unit can act again. */
 export function clearWaitLockout(unit: Unit): void {
@@ -86,7 +87,7 @@ function isWalkableStep(terrainManager: TerrainManager, x0: number, y0: number, 
  * The step to take toward (x1,y1): unchanged when walkable, otherwise its component along one
  * axis (the longer one first) so the unit slides along the wall. Null when both are blocked.
  */
-function slideAlongWalls(
+export function slideAlongWalls(
     terrainManager: TerrainManager,
     x0: number,
     y0: number,
@@ -100,6 +101,88 @@ function slideAlongWalls(
         if ((x !== x0 || y !== y0) && isWalkableStep(terrainManager, x0, y0, x, y)) return { x, y };
     }
     return null;
+}
+
+/**
+ * Walking speed (px per local second) where the unit stands: base x ability penalties x ground effects x
+ * terrain. The one formula for every kind of walking (path, steering) and for step planning.
+ */
+export function getUnitWalkSpeedPx(unit: Unit, engine: EngineContext): number {
+    let speed = unit.getEffectiveSpeed(engine.gameTime);
+    const layers = (engine as { terrainLayers?: TerrainLayerManager }).terrainLayers;
+    if (layers) {
+        speed *= layers.getGroundMovementMultiplier(unit.x, unit.y);
+    }
+    if (engine.terrainManager) {
+        speed *= engine.terrainManager.getSpeedMultiplier(unit.x, unit.y);
+    }
+
+    // Debug: super speed for player-controlled units
+    if (debugSettingsSnapshot.superSpeedEnabled && unit.isPlayerControlled()) {
+        speed *= 10;
+    }
+    return speed;
+}
+
+/**
+ * How a walking step ended. Only `'moved'` changed the unit; otherwise it stayed put because of rock on every
+ * open axis (`'wall'`), a tether (`'tether'`) or the cell it would have entered (`'cell'`).
+ */
+export type WalkStepResult = 'moved' | 'wall' | 'tether' | 'cell';
+
+/** Whether a walking unit must not step into the cell `(nextCol, nextRow)` it is about to cross into. */
+export type CellCrossingGate = (unit: Unit, engine: EngineContext, nextCol: number, nextRow: number) => boolean;
+
+/**
+ * Take one walking step toward `(nextX, nextY)`: slide along walls, then along tethers, then ask `isCellClosed`
+ * when the step enters another cell, then move the unit and record its heading. Every kind of walking goes
+ * through here; what to do when the step was not taken is up to the caller.
+ */
+export function takeWalkStep(
+    unit: Unit,
+    nextX: number,
+    nextY: number,
+    engine: EngineContext,
+    isCellClosed: CellCrossingGate,
+): WalkStepResult {
+    // Never walk into rock. A waypoint can have been planned from a slightly different position
+    // (crowd spacing and shoves move units), so the straight line may clip a wall corner: slide
+    // along the wall on whichever axis stays clear.
+    const terrainManager = engine.terrainManager ?? null;
+    if (terrainManager) {
+        const slid = slideAlongWalls(terrainManager, unit.x, unit.y, nextX, nextY);
+        if (!slid) return 'wall';
+        nextX = slid.x;
+        nextY = slid.y;
+    }
+
+    // A living Stem tether blocks walking along its length: slide along the vine, or hold. Like the
+    // terrain check, skipped for a caller whose engine has no unit list (a bare movement tick).
+    const tetherLookup = engine as Partial<TetherUnitLookup>;
+    if ((nextX !== unit.x || nextY !== unit.y) && tetherLookup.units && tetherLookup.getUnit) {
+        const slidTether = slideAlongTethers(tetherLookup as TetherUnitLookup, unit, unit.x, unit.y, nextX, nextY);
+        if (!slidTether) return 'tether';
+        nextX = slidTether.x;
+        nextY = slidTether.y;
+    }
+
+    // Cell boundary check: only a step that enters another cell asks the gate.
+    const nextCol = Math.floor(nextX / CELL_SIZE);
+    const nextRow = Math.floor(nextY / CELL_SIZE);
+    if (
+        (nextCol !== Math.floor(unit.x / CELL_SIZE) || nextRow !== Math.floor(unit.y / CELL_SIZE))
+        && isCellClosed(unit, engine, nextCol, nextRow)
+    ) {
+        return 'cell';
+    }
+
+    const stepX = nextX - unit.x;
+    const stepY = nextY - unit.y;
+    const stepLen = Math.sqrt(stepX * stepX + stepY * stepY);
+    if (stepLen > 1e-6) unit.lastMoveHeading = { x: stepX / stepLen, y: stepY / stepLen };
+    unit.x = nextX;
+    unit.y = nextY;
+    return 'moved';
 }
 
 /** During wait+move: true if any live enemy is within Chebyshev distance on the grid from this unit's cell. */
@@ -166,7 +249,7 @@ export function tickUnitUpkeep(unit: Unit, dt: number, engine: unknown): void {
     // enemy damage (handled elsewhere), max safety cap, or (non-far) enemy proximity failsafe.
     if (unit.waitMinEndTime !== null && unit.waitMaxEndTime !== null) {
         const isFarWait = unit.waitAbilityMode === WAIT_ABILITY_MODE_FAR;
-        const reachedMovementTarget = !unit.movement && !unit.walkIntent;
+        const reachedMovementTarget = !unit.movement && !unit.walkIntent && !unit.steer;
         const afterMin = gameTime >= unit.waitMinEndTime;
         const afterMax = gameTime >= unit.waitMaxEndTime;
         const enemyProximityFailsafe =
@@ -188,9 +271,6 @@ export function tickUnitUpkeep(unit: Unit, dt: number, engine: unknown): void {
 }
 
 export function updateUnit(unit: Unit, dt: number, engine: unknown, opts?: UnitMovementTickOptions): void {
-    const eng = engine as { gameTime: number; roundNumber: number };
-    const gameTime = eng.gameTime;
-
     if (!opts?.skipUpkeep) tickUnitUpkeep(unit, opts?.upkeepDt ?? dt, engine);
 
     const terrainManager = (engine as { terrainManager?: TerrainManager }).terrainManager ?? null;
@@ -239,8 +319,16 @@ export function updateUnit(unit: Unit, dt: number, engine: unknown, opts?: UnitM
         return;
     }
 
+    if (!unit.isAlive()) return;
+
+    // Steered units walk by direction instead of along a path.
+    if (unit.steer) {
+        stepUnitSteering(unit, dt, engine as EngineContext);
+        return;
+    }
+
     // Move along grid path
-    if (!unit.isAlive() || !unit.movement || unit.movement.path.length === 0 || unit.movementPaused) return;
+    if (!unit.movement || unit.movement.path.length === 0 || unit.movementPaused) return;
 
     // Pursuit mode: stop when within (myRadius + targetRadius + gap) of the target's actual position.
     if (unit.movement.targetUnitId) {
@@ -276,20 +364,7 @@ export function updateUnit(unit: Unit, dt: number, engine: unknown, opts?: UnitM
         return;
     }
 
-    // Compute effective speed: base × ability penalties × terrain modifier × ground effects
-    let effectiveSpeed = unit.getEffectiveSpeed(gameTime);
-    const terrainLayers = (engine as { terrainLayers?: TerrainLayerManager }).terrainLayers;
-    if (terrainLayers) {
-        effectiveSpeed *= terrainLayers.getGroundMovementMultiplier(unit.x, unit.y);
-    }
-    if (terrainManager) {
-        effectiveSpeed *= terrainManager.getSpeedMultiplier(unit.x, unit.y);
-    }
-
-    // Debug: super speed for player-controlled units
-    if (debugSettingsSnapshot.superSpeedEnabled && unit.isPlayerControlled()) {
-        effectiveSpeed *= 10;
-    }
+    const effectiveSpeed = getUnitWalkSpeedPx(unit, engine as EngineContext);
 
     const centerX = nextCell.col * CELL_SIZE + CELL_SIZE / 2;
     const centerY = nextCell.row * CELL_SIZE + CELL_SIZE / 2;
@@ -345,45 +420,11 @@ export function updateUnit(unit: Unit, dt: number, engine: unknown, opts?: UnitM
         nextY += (dy / dist) * step;
     }
 
-    // Never walk into rock. A waypoint can have been planned from a slightly different position
-    // (crowd spacing and shoves move units), so the straight line may clip a wall corner: slide
-    // along the wall on whichever axis stays clear, or drop the path to have it re-planned.
-    if (terrainManager) {
-        const slid = slideAlongWalls(terrainManager, unit.x, unit.y, nextX, nextY);
-        if (!slid) {
-            unit.invalidateMovementPath();
-            return;
-        }
-        nextX = slid.x;
-        nextY = slid.y;
-    }
-
-    // A living Stem tether blocks walking along its length: slide along the vine, or hold (path kept). Like the
-    // terrain check, skipped for a caller whose engine has no unit list (a bare movement tick).
-    const tetherLookup = engine as Partial<TetherUnitLookup>;
-    if ((nextX !== unit.x || nextY !== unit.y) && tetherLookup.units && tetherLookup.getUnit) {
-        const slidTether = slideAlongTethers(tetherLookup as TetherUnitLookup, unit, unit.x, unit.y, nextX, nextY);
-        if (!slidTether) return;
-        nextX = slidTether.x;
-        nextY = slidTether.y;
-    }
-
-    // Cell boundary check: if this move enters a full cell, slide around it instead of moving.
-    const nextCol = Math.floor(nextX / CELL_SIZE);
-    const nextRow = Math.floor(nextY / CELL_SIZE);
-    if (
-        (nextCol !== Math.floor(unit.x / CELL_SIZE) || nextRow !== Math.floor(unit.y / CELL_SIZE))
-        && checkCellCrossingOccupancy(unit, engine as EngineContext, nextCol, nextRow)
-    ) {
-        return;
-    }
-
-    const stepX = nextX - unit.x;
-    const stepY = nextY - unit.y;
-    const stepLen = Math.sqrt(stepX * stepX + stepY * stepY);
-    if (stepLen > 1e-6) unit.lastMoveHeading = { x: stepX / stepLen, y: stepY / stepLen };
-    unit.x = nextX;
-    unit.y = nextY;
+    // Into a full cell, `checkCellCrossingOccupancy` puts a detour in front of the path instead of moving.
+    const result = takeWalkStep(unit, nextX, nextY, engine as EngineContext, checkCellCrossingOccupancy);
+    // Walled in on both axes: drop the path to have it re-planned. Held by a tether: keep it.
+    if (result === 'wall') unit.invalidateMovementPath();
+    if (result !== 'moved') return;
 
     // Only advance the path when we've effectively reached the jittered target position
     const remainingDx = targetX - unit.x;
@@ -421,7 +462,8 @@ function tickUnitEphemeralExpiry(unit: Unit, engine: EngineContext): void {
 
 /**
  * Fastest speed (px per local second) this unit may cover this tick, for step-piece travel splitting: the
- * knockback's peak speed while knocked back, else its walking speed while it has a path. 0 when it is still.
+ * knockback's peak speed while knocked back, else its walking speed while it has a path or is steered. 0 when
+ * it is still.
  * An upper-bound estimate: it only decides how finely a long step is cut.
  */
 export function getUnitTravelSpeedPx(unit: Unit, engine: EngineContext): number {
@@ -433,15 +475,8 @@ export function getUnitTravelSpeedPx(unit: Unit, engine: EngineContext): number 
         const slide = k.knockbackSlideTime > 0 ? (0.5 * len) / k.knockbackSlideTime : 0;
         return Math.max(air, slide);
     }
-    if (!unit.movement || unit.movement.path.length === 0) return 0;
-    let speed = unit.getEffectiveSpeed(engine.gameTime);
-    const layers = (engine as { terrainLayers?: TerrainLayerManager }).terrainLayers;
-    if (layers) {
-        speed *= layers.getGroundMovementMultiplier(unit.x, unit.y);
-    }
-    if (engine.terrainManager) speed *= engine.terrainManager.getSpeedMultiplier(unit.x, unit.y);
-    if (debugSettingsSnapshot.superSpeedEnabled && unit.isPlayerControlled()) speed *= 10;
-    return Math.max(0, speed);
+    if (!unit.steer && (!unit.movement || unit.movement.path.length === 0)) return 0;
+    return Math.max(0, getUnitWalkSpeedPx(unit, engine));
 }
 
 /** Build walkIntent from a non-empty path's last cell (+ chase/pixel/stopRange). */

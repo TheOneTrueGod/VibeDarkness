@@ -1,3 +1,4 @@
+import type { EngineContext } from '../game/EngineContext';
 import type { Unit } from '../game/units/Unit';
 import type { Effect } from '../game/effects/Effect';
 import type { EventBus } from '../game/EventBus';
@@ -28,6 +29,8 @@ export interface AbilityEngineContext {
     /** Host's active darkness-upgrade bonuses (optional on test stubs). */
     darknessUpgradeBonuses?: PassiveBonuses;
     gameTick?: number;
+    /** Base pace and actor step rates (optional on test stubs; a missing one means normal speed). */
+    readonly timeManager?: EngineContext['timeManager'];
     roundNumber?: number;
     /**
      * Human player-character roster size at mission start (not pets/summons).

@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
-import type { LobbySettingsSnapshot } from '../lobbySettings/lobbySettings';
+import { DEFAULT_LOBBY_SETTING_VALUES, type LobbySettingsSnapshot } from '../lobbySettings/lobbySettings';
 
 const hoisted = vi.hoisted(() => ({ gameState: null as unknown }));
 
@@ -19,7 +19,7 @@ import {
 const snap = (revision: number, meshOrders: boolean, lobbyId = 'L1'): LobbySettingsSnapshot => ({
     lobbyId,
     revision,
-    values: { meshOrders, activeFrameTimeLock: false },
+    values: { ...DEFAULT_LOBBY_SETTING_VALUES, meshOrders },
 });
 
 function Probe() {

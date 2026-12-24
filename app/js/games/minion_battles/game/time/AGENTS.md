@@ -23,11 +23,12 @@ Never say bare "time". Name the clock.
 |---|---|---|
 | Tick | One lockstep step. Always +1. Orders, networking, fingerprints, AI cadence. | `engine.gameTick` |
 | Wall time | Real seconds the player experiences; render loop only. | `realDt` |
-| Tick time | `gameTick x FIXED_DT`. Advances even during Time Stop. | `engine.tickTime` |
+| Tick time | `gameTick x FIXED_DT`, slowed by base pace. Advances even during Time Stop. | `engine.tickTime`, `timeManager.tickTimeAt` |
+| Base pace | Speed of the whole battle (1 normal; real time mode defaults to 0.5). | `timeManager.basePace`, `setBasePace` |
 | World time | Reference clock for undilated things. | `engine.gameTime` (advances by `worldPace x FIXED_DT`) |
 | Local time | Time an actor has experienced. | `unit.localTime`, `projectile.localTime` |
 | Tempo | Actor local-time rate vs world time; product of modifiers, clamped; 0 only when frozen. | `getActorTempo`, `resolveTempo` |
-| World pace | World seconds per tick / `FIXED_DT`. 1 normal, 0.5 slow-mo, 0 Time Stop. | `engine.worldPace` |
+| World pace | World seconds per tick / `FIXED_DT`, base pace included. 1 normal, 0.5 slow-mo, 0 Time Stop. | `engine.worldPace` |
 | Focal dilation | Tempo modifier that also asks the world to slow so the actor looks normal speed. | `TimeModifier.focal` |
 | Local dilation | Tempo modifier with no `focal`; world pace unaffected. | `TimeModifier` |
 | Time Stop | World pace 0 for a tick-time duration; exempt actors keep their own rate. | `engine.startTimeStop` |
@@ -38,11 +39,26 @@ Never say bare "time". Name the clock.
 ## Core rules
 
 - **Actor step per tick** = `timeManager.getStepRate(actor, tempo) x FIXED_DT` local seconds (`worldPace x tempo`). Time-Stop-exempt actors use `exemptRate x tempo` and ignore world pace.
-- **World pace** = min over active focal requests, clamped to `[WORLD_PACE_MIN, 1]`; 1 with none; 0 during any Time Stop. A focal modifier's default request is `1 / tempo` (actor steps exactly one `FIXED_DT`); an explicit `focal.worldPace` overrides it.
+- **World pace** = base pace x the min over active focal requests (that min clamped to `[WORLD_PACE_MIN, 1]`, 1 with none); 0 during any Time Stop. A focal modifier's default request is `1 / tempo` (actor steps exactly one `FIXED_DT`); an explicit `focal.worldPace` overrides it.
 - **Tempo** multiplies across modifiers, then clamps to `[TEMPO_MIN, TEMPO_MAX]`. 0 comes only from Time Stop or a `freeze` modifier.
 - **Inheritance:** projectiles and summons start at tempo 1 and never inherit the caster's tempo. Anything driven by the caster's ability timeline follows the caster's clock automatically.
 - **Pace-1 invariance (the safety net).** With no modifiers every step is exactly `FIXED_DT` and `gameTime` advances exactly as before. Only multiply when pace is not 1; mix pace/Time Stops into JSON and fingerprints only when non-default. Existing tests must keep their expectations; if one needs new numbers, that is a regression, not a test to update.
 - Tick rate in wall time never changes, so BattleNet needs nothing for dilation.
+
+## Base pace
+
+`TimeManager.basePace` is a constant factor on the whole battle. At 1 every formula takes its plain path. Set it with `engine.latchBattleRules` for a new battle, or `setBasePace(pace, engine.gameTick)` for a live change (passing the tick keeps tick time continuous).
+
+It scales:
+
+- world pace (so `gameTime`, units, projectiles and everything on the world clock) and Time-Stop-exempt step rates;
+- Time Stop lengths in ticks, `engine.tickTime`, and other tick-counted gameplay delays (hit pauses, trigger unit swaps);
+- per-tick pushes (`Tow`, `DashWings` nudge over `FIXED_DT x basePace`);
+- visuals on wall time: `'wall'` effects and emitters, buff auras, projectile afterimages and particle trails. `'world'` / `'owner'` already include it, so never multiply them again.
+
+It does **not** scale what stays on ticks: AI cadence, the group manager, `LIGHT_TICK_INTERVAL`, orders and fingerprints. So at half speed AI thinks twice as often per world second (a tuning point).
+
+A new tick-counted gameplay delay must divide by base pace (or use `tickTime`); a new wall-time visual must multiply by it.
 
 ## Which clock do I use?
 
@@ -91,7 +107,7 @@ Never count ticks for a gameplay duration, and never compute cast elapsed from `
 
 Hitstop and hitstun freeze only the bodies in the hit. Hitstop freezes the striking unit, or the striking projectile (the caster keeps moving). Hitstun freezes the unit that was hit. Every other unit and projectile keeps its tempo. Do not call `startTimeStop`, do not write `worldPace`, and do not set `focal` on the modifier.
 
-Defaults are seconds at tempo 1: hitstop `DEFAULT_HIT_STOP_SECONDS` (`2 * FIXED_DT`), hitstun `DEFAULT_HIT_STUN_SECONDS` (`4 * FIXED_DT`). `hitPauseTicks` scales that length by the actor's tempo (freeze modifiers ignored when sampling) into a whole tick count. World pace does not scale it. A cast on a paused actor delays and continues when the freeze ends; it is not cancelled. Stored momentum (knockback, hover flight) resumes the same way.
+Defaults are seconds at tempo 1: hitstop `DEFAULT_HIT_STOP_SECONDS` (`2 * FIXED_DT`), hitstun `DEFAULT_HIT_STUN_SECONDS` (`4 * FIXED_DT`). `hitPauseTicks` scales that length by the actor's tempo (freeze modifiers ignored when sampling) and by base pace into a whole tick count. Focal world pace does not scale it. A unit's pause is stretched for base pace on its first upkeep; a projectile's takes it as the `basePace` argument of `applyProjectileHitStop`. A cast on a paused actor delays and continues when the freeze ends; it is not cancelled. Stored momentum (knockback, hover flight) resumes the same way.
 
 Force Push uses the same helper with `FORCE_PUSH_HIT_STOP_SECONDS` (`3 * FIXED_DT`) and hitstop only. It does not also apply hitstun.
 

@@ -603,7 +603,7 @@ export class OrderManager {
     }
 
     /** Apply a special action without touching movement or the primary cast. */
-    private applySpecialActionOnly(unitId: string, special: BattleOrderSpecialAction): void {
+    applySpecialActionOnly(unitId: string, special: BattleOrderSpecialAction): void {
         const unit = this.ctx.getUnit(unitId);
         if (!unit || !unit.isAlive()) return;
         this.runSpecialAction(unit, special);

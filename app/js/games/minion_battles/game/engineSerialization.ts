@@ -29,7 +29,7 @@ import {
     type SerializedGameState,
 } from './types';
 import type { GameEngine } from './GameEngine';
-import { isDefaultBattleRules, parseBattleRules } from './battleRules';
+import { isDefaultBattleRules, parseBattleRules, serializeBattleRules } from './battleRules';
 
 function fieldObjectsJSON(engine: GameEngine): Pick<SerializedGameState, 'droppedWeapons' | 'placedDeployables'> {
     const saved = engine.state.fieldObjects.toJSON();
@@ -48,6 +48,12 @@ function activeFrameLockJSON(engine: GameEngine): Pick<SerializedGameState, 'act
     return saved ? { activeFrameLock: saved } : {};
 }
 
+/** The real time mode's state; omitted when the rule is off or nothing is waiting. */
+function realTimeJSON(engine: GameEngine): Pick<SerializedGameState, 'realTime'> {
+    const saved = engine.realTime?.toJSON() ?? null;
+    return saved ? { realTime: saved } : {};
+}
+
 function corpsesJSON(engine: GameEngine): Pick<SerializedGameState, 'corpses'> {
     const corpses = engine.state.unitManager.corpsesToJSON(engine.gameTick);
     return corpses.length === 0 ? {} : { corpses };
@@ -62,13 +68,14 @@ export function serializeEngine(engine: GameEngine): SerializedGameState {
         cards: {},
         randomSeed: engine.randomSeed,
         enemyScalingPlayerCount: engine.enemyScalingPlayerCount,
-        ...(isDefaultBattleRules(engine.battleRules) ? {} : { battleRules: { ...engine.battleRules } }),
+        ...(isDefaultBattleRules(engine.battleRules) ? {} : { battleRules: serializeBattleRules(engine.battleRules) }),
         gameTime: engine.gameTime,
         gameTick: engine.gameTick,
         roundNumber: engine.roundNumber,
         snapshotIndex: engine.snapshotIndex,
         ...(engine.state.timeManager.isDefault() ? {} : { timeManager: engine.state.timeManager.toJSON() }),
         ...activeFrameLockJSON(engine),
+        ...realTimeJSON(engine),
         navEpoch: engine.terrainManager?.navEpoch ?? 0,
         units: engine.state.unitManager.toJSON(engine.gameTick),
         ...exiledUnitsJSON(engine),
@@ -232,10 +239,12 @@ export function deserializeEngine(
     // Directors hold unit ids, not references; restored after the units they coordinate (missing = none).
     engine.state.directorManager.restoreFromJSON(data.directors);
 
+    // Not `latchBattleRules`: the live speed is the one restored with `timeManager` above.
     engine.battleRules = parseBattleRules(data.battleRules);
-    // The lock controller exists only with the rule on. Restored before the waiter merge / inference below,
-    // which skip units whose order pauses it holds.
+    // The lock and real time controllers exist only with their rule on. Restored before the waiter merge /
+    // inference below, which skip units whose order pauses are held.
     engine.restoreActiveFrameLock(data.activeFrameLock);
+    engine.restoreRealTime(data.realTime);
 
     // Roster size is frozen at mission start; legacy checkpoints omit it — recover from heroes present.
     engine.enemyScalingPlayerCount =

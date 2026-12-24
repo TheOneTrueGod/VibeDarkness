@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { parseBattleRules } from '../game/battleRules';
 import { GameEngine } from '../game/GameEngine';
 import { resetGameObjectIdCounter } from '../game/GameObject';
 import { TerrainGrid, CELL_SIZE } from '../terrain/TerrainGrid';
@@ -26,7 +27,7 @@ function spawnHero(lockOn: boolean) {
         randomSeed: 1,
         terrainManager: new TerrainManager(new TerrainGrid(12, 12, CELL_SIZE, TerrainType.Grass)),
     });
-    if (lockOn) engine.battleRules = { activeFrameLock: true };
+    if (lockOn) engine.battleRules = parseBattleRules({ activeFrameLock: true });
     const input = buildAdminJoinSpawnInput(
         { characterId: 'c1', name: 'P1', portraitId: 'warrior', equippedItemIds: EQUIPMENT, researchTrees: {} },
         'p1',

@@ -29,6 +29,11 @@ export interface WebRtcMeshContextValue {
      * in {@link PeerStateStore} or resent on reconnect), so use this for fire-and-forget signals.
      */
     subscribePeerEvent: (eventType: string, listener: PeerEventListener) => () => void;
+    /**
+     * Link to these players now, on top of the ones the app asks for. For a screen that cannot work without links
+     * (a real-time battle). One request at a time: a newer one replaces it. Returns a function that ends the request.
+     */
+    requestPeerLinks: (peerIds: readonly string[]) => () => void;
 }
 
 export type PeerEventListener = (fromPlayerId: string, event: Record<string, unknown>) => void;
@@ -75,8 +80,10 @@ export const WebRtcMeshProvider = forwardRef<WebRtcMeshHandle, WebRtcMeshProvide
 ) {
     const meshRef = useRef<WebRtcLobbyMesh | null>(null);
     const storeRef = useRef(new PeerStateStore());
-    const peerIdsRef = useRef(peerIds);
-    peerIdsRef.current = peerIds;
+    const [requestedPeerIds, setRequestedPeerIds] = useState<readonly string[]>([]);
+    const linkedPeerIds = useMemo(() => [...new Set([...peerIds, ...requestedPeerIds])], [peerIds, requestedPeerIds]);
+    const linkedPeerIdsRef = useRef(linkedPeerIds);
+    linkedPeerIdsRef.current = linkedPeerIds;
     const onTransientEventRef = useRef(onTransientEvent);
     onTransientEventRef.current = onTransientEvent;
     const peerEventListenersRef = useRef(new Map<string, Set<PeerEventListener>>());
@@ -123,6 +130,11 @@ export const WebRtcMeshProvider = forwardRef<WebRtcMeshHandle, WebRtcMeshProvide
             set.delete(listener);
             if (set.size === 0) listeners.delete(eventType);
         };
+    }, []);
+
+    const requestPeerLinks = useCallback((ids: readonly string[]) => {
+        setRequestedPeerIds(ids);
+        return () => setRequestedPeerIds((current) => (current === ids ? [] : current));
     }, []);
 
     const handleSignal = useCallback((fromPlayerId: string, signal: Record<string, unknown>) => {
@@ -206,7 +218,7 @@ export const WebRtcMeshProvider = forwardRef<WebRtcMeshHandle, WebRtcMeshProvide
         // Bootstrap peer connections if the game is already in progress when the mesh is (re)created.
         // Effect B only re-runs when peerIds change; if lobby changes independently
         // (common during mission-flow transitions) the new mesh would otherwise never get updatePeers called.
-        mesh.updatePeers(peerIdsRef.current);
+        mesh.updatePeers(linkedPeerIdsRef.current);
 
         setReady(true);
 
@@ -226,11 +238,11 @@ export const WebRtcMeshProvider = forwardRef<WebRtcMeshHandle, WebRtcMeshProvide
         };
     }, [enabled, lobby, player, sendSignal, syncPeerStates]);
 
-    // Keep WebRTC peers in sync with current player list; only connect once the game starts
+    // Keep WebRTC peers in sync with current player list; only connect once the game starts (or a screen asks)
     useEffect(() => {
         if (!enabled || !meshRef.current) return;
-        meshRef.current.updatePeers(peerIds);
-    }, [enabled, peerIds]);
+        meshRef.current.updatePeers(linkedPeerIds);
+    }, [enabled, linkedPeerIds]);
 
     const contextValue = useMemo(
         (): WebRtcMeshContextValue => ({
@@ -240,8 +252,17 @@ export const WebRtcMeshProvider = forwardRef<WebRtcMeshHandle, WebRtcMeshProvide
             broadcastPeerState,
             sendTransientEvent,
             subscribePeerEvent,
+            requestPeerLinks,
         }),
-        [ready, peerConnected, peerStatesByType, broadcastPeerState, sendTransientEvent, subscribePeerEvent],
+        [
+            ready,
+            peerConnected,
+            peerStatesByType,
+            broadcastPeerState,
+            sendTransientEvent,
+            subscribePeerEvent,
+            requestPeerLinks,
+        ],
     );
 
     return <WebRtcMeshContext.Provider value={contextValue}>{children}</WebRtcMeshContext.Provider>;

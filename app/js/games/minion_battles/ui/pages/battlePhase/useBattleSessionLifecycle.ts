@@ -16,12 +16,8 @@ import {
 import { runBattleBootstrap, type BattleInitPhase } from '../../../game/battleBootstrap';
 import type { BattleNetSyncWireResult } from './useBattleNetSyncState';
 import type { DarknessUpgradesState } from '../../../../../types';
-import { resolveBattleDarknessUpgrades } from '../../../../../researchTrees/darknessUpgradeRewards';
-import { getCompletedMissionIds } from '../../../../../researchTrees/darknessUpgrades';
-import { getMissionDarknessUpgradeLimits } from '../../../../../researchTrees/darknessUpgradeSelection';
-import { MISSION_MAP } from '../../../storylines';
-import { SPECTATOR_ID, isControlEnemy } from '../../../state';
 import type { VictorySnapshot } from '../../../storylines/victoryHealthConversion';
+import { resolveHostDarknessUpgrades } from './resolveHostDarknessUpgrades';
 
 export type { BattleInitPhase };
 
@@ -138,34 +134,16 @@ export function useBattleSessionLifecycle({
         void (async () => {
             // Host-only: resolve the host's Darkness Upgrades into the bag that lands in the initial
             // snapshot. Non-hosts get `undefined` and read the bag from that snapshot instead.
-            let resolvedUpgrades: ReturnType<typeof resolveBattleDarknessUpgrades>;
-            if (isHost) {
-                let localDarknessUpgrades: DarknessUpgradesState | undefined;
-                try {
-                    localDarknessUpgrades = await onLoadDarknessUpgrades?.();
-                } catch {
-                    localDarknessUpgrades = undefined;
-                }
-                // Upgrades earned from a mission only apply for a character who has completed that mission.
-                let completedMissionIds: Set<string> = new Set();
-                const characterId = characterSelections[playerId];
-                if (characterId && characterId !== SPECTATOR_ID && !isControlEnemy(characterId)) {
-                    try {
-                        const rawChar = await api.getCharacter(characterId);
-                        completedMissionIds = getCompletedMissionIds(rawChar.missionResults);
-                    } catch {
-                        completedMissionIds = new Set();
-                    }
-                }
-                resolvedUpgrades = resolveBattleDarknessUpgrades({
-                    isHost,
-                    playerId,
-                    players,
-                    localDarknessUpgrades,
-                    completedMissionIds,
-                    maximumDarknessUpgrades: getMissionDarknessUpgradeLimits(MISSION_MAP[missionId]).max,
-                });
-            }
+            const resolvedUpgrades = isHost
+                ? await resolveHostDarknessUpgrades({
+                      api,
+                      missionId,
+                      playerId,
+                      players,
+                      characterSelections,
+                      onLoadDarknessUpgrades,
+                  })
+                : undefined;
             await runBattleBootstrap({
                 session,
                 net,

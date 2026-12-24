@@ -1,11 +1,21 @@
 import React, { useState } from 'react';
 import { LobbySettingsContext } from '../../../../../contexts/LobbySettingsContext';
-import { DEFAULT_LOBBY_SETTING_VALUES, type LobbySettingValues } from '../../../../../lobbySettings/lobbySettings';
+import {
+    DEFAULT_LOBBY_SETTING_VALUES,
+    LOBBY_SETTING_DEFS,
+    type LobbySettingValues,
+} from '../../../../../lobbySettings/lobbySettings';
 import { LobbySettingsButton, LobbySettingsPanel } from '../../../../../games/minion_battles/ui/components/lobbySettings/LobbySettingsButton';
 import { LobbySettingsList, LobbySettingsSection } from '../../../../../games/minion_battles/ui/components/lobbySettings/LobbySettingsList';
 import { controlBoolean, controlString, type StorybookEntry } from '../storybookTypes';
 
 export type StoryLobbyRole = 'none' | 'host' | 'guest';
+
+const SPEED_OPTIONS = LOBBY_SETTING_DEFS.flatMap((def) =>
+    def.key === 'realTimeSpeedPercent' && def.kind === 'choice'
+        ? def.options.map((o) => ({ value: String(o.value), label: o.label }))
+        : [],
+);
 
 /**
  * Local-only LobbySettingsContext (no network): clicking a row changes the value in state, the way the host's
@@ -40,13 +50,13 @@ export function LobbySettingsStoryProvider({
 
 /**
  * Per-lobby settings: the list (also inside the battle Options card, see the Turn Plaque entry) and the
- * Settings button with its Lobby Settings popover on the Prepare screen. Clicking a row toggles it locally.
+ * Settings button with its Lobby Settings popover on the Prepare screen. Clicking a row changes it locally.
  */
 export const LOBBY_SETTINGS_STORY: StorybookEntry = {
     id: 'lobby-settings',
     name: 'Lobby Settings',
     description:
-        'LobbySettingsList and LobbySettingsButton. E.g. ?role=guest shows the read-only list with its host-only hint, ?saving=1 disables the rows, ?popover=1 opens the popover, ?meshOrders=1 starts with Direct orders on, ?activeFrameTimeLock=1 starts with Active Frame Time Lock on, ?inBattle=1 shows the list as in the battle Options card (next-battle hint).',
+        'LobbySettingsList and LobbySettingsButton. E.g. ?role=guest shows the read-only list with its host-only hint, ?saving=1 disables the rows, ?popover=1 opens the popover, ?meshOrders=1 starts with Direct orders on, ?activeFrameTimeLock=1 starts with Active Frame Time Lock on, ?realTime=1 starts with Real time on (speed row shown, Active Frame Time Lock disabled), ?realTimeSpeed=75 picks the speed, ?inBattle=1 shows the list as in the battle Options card (next-battle hint, locked rows).',
     controls: [
         {
             kind: 'select',
@@ -63,6 +73,14 @@ export const LOBBY_SETTINGS_STORY: StorybookEntry = {
         { kind: 'toggle', id: 'popover', label: 'Popover open', defaultValue: false },
         { kind: 'toggle', id: 'meshOrders', label: 'Direct orders on (initial value)', defaultValue: false },
         { kind: 'toggle', id: 'activeFrameTimeLock', label: 'Active Frame Time Lock on (initial value)', defaultValue: false },
+        { kind: 'toggle', id: 'realTime', label: 'Real time on (initial value)', defaultValue: false },
+        {
+            kind: 'select',
+            id: 'realTimeSpeed',
+            label: 'Real time speed (initial value)',
+            options: SPEED_OPTIONS,
+            defaultValue: String(DEFAULT_LOBBY_SETTING_VALUES.realTimeSpeedPercent),
+        },
         { kind: 'toggle', id: 'inBattle', label: 'Shown in a battle (Options card)', defaultValue: false },
     ],
     render: (values) => {
@@ -70,14 +88,16 @@ export const LOBBY_SETTINGS_STORY: StorybookEntry = {
         const popover = controlBoolean(values, 'popover');
         const meshOrders = controlBoolean(values, 'meshOrders');
         const activeFrameTimeLock = controlBoolean(values, 'activeFrameTimeLock');
+        const realTime = controlBoolean(values, 'realTime');
+        const realTimeSpeedPercent = Number(controlString(values, 'realTimeSpeed'));
         const inBattle = controlBoolean(values, 'inBattle');
         return (
             <LobbySettingsStoryProvider
                 // Remount so a changed control resets the local value.
-                key={`${role}-${meshOrders}-${activeFrameTimeLock}`}
+                key={`${role}-${meshOrders}-${activeFrameTimeLock}-${realTime}-${realTimeSpeedPercent}`}
                 role={role}
                 saving={controlBoolean(values, 'saving')}
-                initial={{ ...DEFAULT_LOBBY_SETTING_VALUES, meshOrders, activeFrameTimeLock }}
+                initial={{ meshOrders, activeFrameTimeLock, realTime, realTimeSpeedPercent }}
             >
                 <div className="flex min-h-[420px] w-full max-w-3xl flex-col gap-6 rounded-lg border border-border-custom bg-dark-900/60 p-4">
                     <div>

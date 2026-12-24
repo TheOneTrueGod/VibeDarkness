@@ -248,6 +248,7 @@ export class UnitManager {
      * For any managed unit that finds itself in an overfull cell (e.g. displaced by a shover),
      * set a 1-step escape movement toward the nearest passable, less-full adjacent cell.
      * `shoveFromCell` on the unit prevents it from bouncing back to where it came from.
+     * A unit that is already walking (path or steering) finds its own way out.
      */
     private applyOccupancyDisplacement(mgr: CellOccupancyManager, engine: EngineContext): void {
         const grid = engine.terrainManager?.grid;
@@ -267,7 +268,7 @@ export class UnitManager {
 
             // Find an escape cell — prefer less-full, exclude shoveFromCell to prevent bounce
             const escape = findEscapeCell(col, row, maxPerTile, unit.moveJitter ?? 0, mgr, grid, unit.shoveFromCell);
-            if (escape && !unit.movement && !unit.abilityOwnsMovementThisTick) {
+            if (escape && !unit.movement && !unit.steer && !unit.abilityOwnsMovementThisTick) {
                 unit.setMovement([escape], undefined, engine.gameTick);
                 unit.shoveFromCell = { col, row };
             }

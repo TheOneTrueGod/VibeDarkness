@@ -55,6 +55,7 @@ export function serializeUnit(unit: Unit, currentGameTick: number): Record<strin
                 },
             }
             : {}),
+        ...(unit.steer ? { steer: { ...unit.steer } } : {}),
         ...(unit.lastMoveHeading ? { lastMoveHeading: { ...unit.lastMoveHeading } } : {}),
         abilities: unit.abilities,
         ...(unit.weaponAbilityIds.length > 0 ? { weaponAbilityIds: unit.weaponAbilityIds } : {}),

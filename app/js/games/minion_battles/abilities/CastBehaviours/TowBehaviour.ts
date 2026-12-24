@@ -146,6 +146,8 @@ export class TowBehaviour implements CastBehaviour {
         const maxStep = casterMove * this.opts.followFraction;
         if (maxStep <= TOW_MIN_STEP_PX) return;
         const terrainManager = ctx.engine.terrainManager ?? null;
+        // One tick of the victim's clock, so the whole push lands at any battle speed.
+        const nudgeSeconds = FIXED_DT * (ctx.engine.timeManager?.basePace ?? 1);
         for (const id of payload.towedIds) {
             const unit = ctx.engine.getUnit(id);
             if (!unit || !unit.active || !unit.isAlive()) continue;
@@ -162,7 +164,7 @@ export class TowBehaviour implements CastBehaviour {
                 null,
             );
             if (Math.hypot(vector.x, vector.y) <= TOW_MIN_STEP_PX) continue;
-            applyNudgeToUnit(unit, vector, FIXED_DT, ctx.engine.gameTime);
+            applyNudgeToUnit(unit, vector, nudgeSeconds, ctx.engine.gameTime);
         }
     }
 

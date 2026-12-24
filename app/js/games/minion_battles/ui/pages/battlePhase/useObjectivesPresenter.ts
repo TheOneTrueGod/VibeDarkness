@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { BattleSession } from '../../../game/BattleSession';
 import type { GameEngine } from '../../../game/GameEngine';
@@ -32,6 +32,11 @@ export interface UseObjectivesPresenterInput {
 
 export interface UseObjectivesPresenterResult {
     state: ObjectivesPopoverState;
+    /**
+     * This player has nothing left to read before the battle starts: they clicked Start, or no card is shown at the
+     * start. Never goes back to false.
+     */
+    introDone: boolean;
     onStart: () => void;
     onPhaseAnimationEnd: (phase: ObjectivesPopoverPhase) => void;
     /** Mission won: hide the objectives card now; the victory popover takes over. */
@@ -64,6 +69,7 @@ function writeDismissed(key: string): void {
 export function useObjectivesPresenter(input: UseObjectivesPresenterInput): UseObjectivesPresenterResult {
     const { sessionRef, engine, missionId, lobbyId, storyPauseActive, suppress, objectivesIntro } = input;
     const [state, dispatch] = useReducer(objectivesPopoverReducer, initialObjectivesPopoverState);
+    const [introDone, setIntroDone] = useState(!OBJECTIVES_POPOVER_ENABLED);
 
     const stateRef = useRef(state);
     stateRef.current = state;
@@ -91,6 +97,8 @@ export function useObjectivesPresenter(input: UseObjectivesPresenterInput): UseO
             lastRowsRef.current = rows;
 
             if (rows.length === 0) {
+                // No objectives, or none revealed yet: those only appear once the battle runs.
+                setIntroDone(true);
                 if (prevRows && prevRows.length > 0) {
                     dispatch({ type: 'rebaseline', rows });
                 }
@@ -101,6 +109,7 @@ export function useObjectivesPresenter(input: UseObjectivesPresenterInput): UseO
             if (!introHandledRef.current && stateRef.current.phase === 'hidden') {
                 if (objectivesIntro === false || readDismissed(storageKey) || currentEngine.gameTick > 0) {
                     introHandledRef.current = true;
+                    setIntroDone(true);
                     dispatch({ type: 'skipIntro', rows });
                     return;
                 }
@@ -138,6 +147,7 @@ export function useObjectivesPresenter(input: UseObjectivesPresenterInput): UseO
 
     const onStart = useCallback(() => {
         writeDismissed(storageKey);
+        setIntroDone(true);
         dispatch({ type: 'start' });
     }, [storageKey]);
 
@@ -152,5 +162,5 @@ export function useObjectivesPresenter(input: UseObjectivesPresenterInput): UseO
         dispatch({ type: 'victory' });
     }, []);
 
-    return { state, onStart, onPhaseAnimationEnd, hideForVictory };
+    return { state, introDone, onStart, onPhaseAnimationEnd, hideForVictory };
 }

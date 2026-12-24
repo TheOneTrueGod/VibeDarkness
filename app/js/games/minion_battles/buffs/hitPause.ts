@@ -2,8 +2,8 @@
  * Strike pauses. Hitstop freezes the striking body; hitstun freezes the unit that was hit.
  *
  * The deadline is a tick count (`hitPauseTicks`): authored seconds divided by `FIXED_DT` and by the
- * actor's tempo, sampled at the hit with `freeze` modifiers removed. It is not stored on the owner
- * clock, and world pace does not scale it. The buff is a `freeze` modifier with no focal, so the
+ * actor's tempo, sampled at the hit with `freeze` modifiers removed, and by the battle's base pace.
+ * It is not stored on the owner clock, and focal world pace does not scale it. The buff is a `freeze` modifier with no focal, so the
  * rest of the battle keeps its tempo and `worldPace` stays put.
  *
  * Unit buffs are read by `advanceUnitLocalClocks` and removed later in `tickUnitUpkeep`, so a count
@@ -58,6 +58,8 @@ interface HitPauseBuffSerialized extends BuffSerialized {
     pauseTicks: number;
     /** The apply-tick upkeep already ran and must not be skipped again after a restore. */
     ignoredApplyUpkeep?: boolean;
+    /** The count was stretched for a base pace other than 1. */
+    paceScaled?: boolean;
 }
 
 /**
@@ -69,12 +71,12 @@ function tempoIgnoringFreeze(modifiers: readonly TimeModifier[]): number {
 }
 
 /**
- * Frozen lockstep ticks for an authored duration. `seconds / FIXED_DT / tempo`, nearest whole tick.
- * `0` when that rounds to 0 or `seconds <= 0` (no pause). Tempo 0 yields no pause.
+ * Frozen lockstep ticks for an authored duration. `seconds / FIXED_DT / tempo / basePace`, nearest whole
+ * tick. `0` when that rounds to 0 or `seconds <= 0` (no pause). Tempo 0 yields no pause.
  */
-export function hitPauseTicks(seconds: number, tempo: number): number {
+export function hitPauseTicks(seconds: number, tempo: number, basePace = 1): number {
     if (!(seconds > 0) || !(tempo > 0)) return 0;
-    const ticks = Math.round(seconds / FIXED_DT / tempo);
+    const ticks = Math.round(seconds / FIXED_DT / tempo / basePace);
     return ticks > 0 ? ticks : 0;
 }
 
@@ -89,6 +91,7 @@ export class HitPauseBuff extends Buff {
     override readonly timeModifier: TimeModifier;
     ticksRemaining: number;
     private ignoredApplyUpkeep = false;
+    private paceScaled = false;
 
     constructor(kind: HitPauseKind, ticks: number) {
         super({ value: ticks * FIXED_DT, unit: 'seconds' });
@@ -102,6 +105,13 @@ export class HitPauseBuff extends Buff {
     }
 
     override onGameTick(_unit: Unit, engine: EngineContext): void {
+        // Callers of `applyUnitHitPause` do not know the base pace, so the count is stretched on the
+        // first upkeep, before any tick of it is consumed or it can expire.
+        const basePace = engine.timeManager?.basePace ?? 1;
+        if (!this.paceScaled && basePace !== 1) {
+            this.paceScaled = true;
+            this.ticksRemaining = hitPauseTicks(this.ticksRemaining * FIXED_DT, 1, basePace);
+        }
         if (!this.ignoredApplyUpkeep && engine.gameTime === this.appliedAtTime) {
             this.ignoredApplyUpkeep = true;
             return;
@@ -119,6 +129,7 @@ export class HitPauseBuff extends Buff {
             durationValue: this.ticksRemaining * FIXED_DT,
             pauseTicks: this.ticksRemaining,
             ...(this.ignoredApplyUpkeep ? { ignoredApplyUpkeep: true } : {}),
+            ...(this.paceScaled ? { paceScaled: true } : {}),
         };
     }
 
@@ -129,6 +140,7 @@ export class HitPauseBuff extends Buff {
         buff.appliedAtTime = serialized.appliedAtTime ?? 0;
         buff.appliedAtRound = serialized.appliedAtRound ?? 1;
         buff.ignoredApplyUpkeep = serialized.ignoredApplyUpkeep === true;
+        buff.paceScaled = serialized.paceScaled === true;
         return buff;
     }
 }
@@ -161,10 +173,15 @@ export function applyUnitHitPause(
 /**
  * Freeze `projectile` for `hitPauseTicks` subsequent steps. `seconds <= 0` or a count that rounds
  * to 0 applies nothing and does not clear a pause already playing. Replacing removes only this
- * source. `gameTime` is world time (`engine.gameTime`).
+ * source. `gameTime` is world time (`engine.gameTime`); `basePace` is `engine.timeManager.basePace`.
  */
-export function applyProjectileHitStop(projectile: Projectile, seconds: number, gameTime: number): void {
-    const ticks = hitPauseTicks(seconds, tempoIgnoringFreeze(projectile.getTimeModifiers()));
+export function applyProjectileHitStop(
+    projectile: Projectile,
+    seconds: number,
+    gameTime: number,
+    basePace = 1,
+): void {
+    const ticks = hitPauseTicks(seconds, tempoIgnoringFreeze(projectile.getTimeModifiers()), basePace);
     if (ticks <= 0) return;
     projectile.removeBuffsFromSource(PROJECTILE_HIT_STOP_SOURCE_ID);
     const buff = projectile.addBuff({

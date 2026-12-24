@@ -97,10 +97,12 @@ export class DashWingsBehaviour implements CastBehaviour {
                 && wings.some((wing) => unitOverlapsOrientedRect(wing, unit)))
             .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
+        // One tick of the victim's clock, so the whole slide lands at any battle speed.
+        const nudgeSeconds = FIXED_DT * (ctx.engine.timeManager?.basePace ?? 1);
         for (const unit of inWings) {
             const vector = clampNudgeVectorToTerrain(unit, { x: headingX * slide, y: headingY * slide }, terrainManager, null);
             if (Math.hypot(vector.x, vector.y) <= MIN_SLIDE_PX) continue;
-            applyNudgeToUnit(unit, vector, FIXED_DT, ctx.engine.gameTime);
+            applyNudgeToUnit(unit, vector, nudgeSeconds, ctx.engine.gameTime);
         }
     }
 }

@@ -16,8 +16,10 @@ import CharacterSelectPhase from './ui/pages/CharacterSelectPhase';
 import PreMissionStoryPhase from './ui/pages/PreMissionStoryPhase';
 import PostMissionStoryPhase from './ui/pages/PostMissionStoryPhase';
 import BattlePhase from './ui/pages/BattlePhase';
+import RealtimeBattlePhase from './ui/pages/realtimeBattle/RealtimeBattlePhase';
 import MinigamePhase from './ui/pages/MinigamePhase';
 import { battlePhaseKey } from './battlePhaseKey';
+import { parseBattleRules } from './game/battleRules';
 import {
     MISSION_MAP,
     STORYLINES,
@@ -273,6 +275,11 @@ export default function MinionBattlesGame({
      * This avoids a flash when GameSyncContext later receives checkpoint data — we keep a stable
      * initial state instead of remounting BattlePhase when raw gets units/gameTick. */
     const battleInitState = gamePhase === 'battle' ? (phaseChangeGameState ?? raw) : raw;
+    /** Chosen by the rules this battle was started with, never by the live lobby setting. */
+    const BattlePage = parseBattleRules((battleInitState as Record<string, unknown> | null | undefined)?.battleRules)
+        .realTime
+        ? RealtimeBattlePhase
+        : BattlePhase;
 
     /** Positive Hunger the local player lost in the last match (before heal-wounds and caps). */
     const matchHungerLossRef = useRef(0);
@@ -575,7 +582,7 @@ export default function MinionBattlesGame({
                 />
             )}
             {selectedMissionId && gamePhase === 'battle' && !missionDef?.minigame && (
-                <BattlePhase
+                <BattlePage
                     key={battlePhaseKey(battleInitState as Record<string, unknown> | null | undefined)}
                     api={api}
                     playerId={playerId}

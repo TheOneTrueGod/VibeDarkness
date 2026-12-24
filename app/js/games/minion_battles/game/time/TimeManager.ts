@@ -1,7 +1,8 @@
 /**
- * TimeManager — owned by `GameState`. Holds world pace and active Time Stops, and answers
+ * TimeManager — owned by `GameState`. Holds the base pace, world pace and active Time Stops, and answers
  * "how fast does this actor step this tick?". See `./AGENTS.md`.
  */
+import { BASE_PACE_MAX, BASE_PACE_MIN } from '../battleRules';
 import { FIXED_DT } from '../gameConstants';
 import {
     MAX_TIME_STOP_TICK_SECONDS,
@@ -17,7 +18,7 @@ export interface TimeStop {
     durationTicks: number;
     /** Actors that keep stepping during the stop (at `exemptRate`). */
     exemptActorIds: string[];
-    /** Multiplier of FIXED_DT for exempt actors (ignores world pace). */
+    /** Multiplier of FIXED_DT for exempt actors (ignores focal pace and the stop; base pace still applies). */
     exemptRate: number;
     /** The Time Stop def's own policy. Undefined = not specified (per-hit option, then the engine default decide). */
     frozenHitPolicy?: FrozenHitPolicy;
@@ -25,7 +26,7 @@ export interface TimeStop {
 
 export interface StartTimeStopSpec {
     sourceActorId?: string | null;
-    /** Tick-time seconds; clamped to `MAX_TIME_STOP_TICK_SECONDS`. */
+    /** Tick-time seconds at base pace 1; clamped to `MAX_TIME_STOP_TICK_SECONDS`, then stretched by `1 / basePace`. */
     durationTickSeconds: number;
     exemptActorIds?: readonly string[];
     exemptRate?: number;
@@ -36,9 +37,22 @@ export interface SerializedTimeManager {
     worldPace: number;
     timeStops: TimeStop[];
     nextTimeStopSeq: number;
+    /** Omitted while 1. */
+    basePace?: number;
+    /** Omitted until the speed has been something other than 1. */
+    tickAnchor?: TickTimeAnchor;
 }
 
-/** Pure rule: min of focal requests clamped to `[WORLD_PACE_MIN, 1]`; 1 when none. (Time Stop → 0 is applied by the manager.) */
+/** Tick time `time` was reached at `tick`; later ticks count from here at the current base pace. */
+export interface TickTimeAnchor {
+    tick: number;
+    time: number;
+}
+
+/**
+ * Pure rule for the focal part of world pace: min of focal requests clamped to `[WORLD_PACE_MIN, 1]`; 1 when
+ * none. (Base pace and Time Stop → 0 are applied by the manager.)
+ */
 export function computeWorldPace(focalRequests: readonly number[]): number {
     let pace = 1;
     for (const r of focalRequests) if (r < pace) pace = r;
@@ -47,19 +61,59 @@ export function computeWorldPace(focalRequests: readonly number[]): number {
 }
 
 export class TimeManager {
-    /** World seconds per tick ÷ FIXED_DT. Resolved at the start of each tick. */
+    /** World seconds per tick ÷ FIXED_DT, base pace included. Resolved at the start of each tick. */
     worldPace = 1;
     timeStops: TimeStop[] = [];
     private nextTimeStopSeq = 0;
+    private _basePace = 1;
+    /** Null while the pace has always been 1: tick time is then plain `gameTick * FIXED_DT`. */
+    private tickAnchor: TickTimeAnchor | null = null;
+
+    /**
+     * Speed of the whole battle: a constant factor on world pace, on Time-Stop-exempt actors and on Time Stop
+     * lengths. 1 is normal speed, where every formula takes its plain path (no extra multiply).
+     */
+    get basePace(): number {
+        return this._basePace;
+    }
+
+    /**
+     * Change the battle's speed, clamped to `[BASE_PACE_MIN, BASE_PACE_MAX]` (a non-finite value is ignored).
+     * World pace follows from the next tick. A Time Stop already running keeps its length in ticks.
+     * `atTick` = `engine.gameTick` for a change during a battle, so tick time carries on from where it is.
+     * Leave it 0 only at the start of a battle, which forgets any earlier speed.
+     */
+    setBasePace(pace: number, atTick = 0): void {
+        if (!Number.isFinite(pace)) return;
+        const next = Math.min(BASE_PACE_MAX, Math.max(BASE_PACE_MIN, pace));
+        if (atTick <= 0) {
+            this.tickAnchor = next === 1 ? null : { tick: 0, time: 0 };
+        } else if (next !== this._basePace) {
+            this.tickAnchor = { tick: atTick, time: this.tickTimeAt(atTick) };
+        }
+        this._basePace = next;
+    }
+
+    /**
+     * Tick time at `gameTick`: seconds of battle at its base pace. Advances every tick, Time Stop included.
+     * A speed change never makes it jump or run backwards (for ticks from the change on).
+     */
+    tickTimeAt(gameTick: number): number {
+        const anchor = this.tickAnchor;
+        if (!anchor) return gameTick * FIXED_DT;
+        return anchor.time + (gameTick - anchor.tick) * FIXED_DT * this._basePace;
+    }
 
     /** Single entry point to start a Time Stop (duration clamped). `currentTick` = `engine.gameTick`. */
     startTimeStop(spec: StartTimeStopSpec, currentTick: number): TimeStop {
         const seconds = Math.min(MAX_TIME_STOP_TICK_SECONDS, Math.max(0, spec.durationTickSeconds));
+        const ticks = seconds / FIXED_DT;
         const stop: TimeStop = {
             id: `timestop_${this.nextTimeStopSeq++}`,
             sourceActorId: spec.sourceActorId ?? null,
             startTick: currentTick,
-            durationTicks: Math.max(1, Math.round(seconds / FIXED_DT)),
+            // Exempt actors step at base pace, so a slower battle needs more ticks for the same action.
+            durationTicks: Math.max(1, Math.round(this._basePace === 1 ? ticks : ticks / this._basePace)),
             exemptActorIds: [...(spec.exemptActorIds ?? [])],
             exemptRate: spec.exemptRate ?? 1,
             ...(spec.frozenHitPolicy !== undefined ? { frozenHitPolicy: spec.frozenHitPolicy } : {}),
@@ -117,11 +171,16 @@ export class TimeManager {
 
     /**
      * Resolve `worldPace` for the tick about to run: expire stops, then 0 while any stop is active,
-     * else the focal rule. Returns the ended stops (for events).
+     * else base pace times the focal rule. Returns the ended stops (for events).
      */
     resolveWorldPace(focalRequests: readonly number[], tickToRun: number): TimeStop[] {
         const ended = this.expireTimeStops(tickToRun);
-        this.worldPace = this.timeStops.length > 0 ? 0 : computeWorldPace(focalRequests);
+        if (this.timeStops.length > 0) {
+            this.worldPace = 0;
+        } else {
+            const focalPace = computeWorldPace(focalRequests);
+            this.worldPace = this._basePace === 1 ? focalPace : this._basePace * focalPace;
+        }
         return ended;
     }
 
@@ -142,20 +201,28 @@ export class TimeManager {
     }
 
     /**
-     * Per-tick multiplier of FIXED_DT for an actor: `worldPace × tempo`, or `exemptRate × tempo`
+     * Per-tick multiplier of FIXED_DT for an actor: `worldPace × tempo`, or `exemptRate × tempo × basePace`
      * for Time-Stop-exempt actors. `tempo` defaults to 1 until actors carry tempo (Step 3).
      */
     getStepRate(actor: { id: string }, tempo = 1): number {
         if (this.timeStops.length > 0) {
             const stop = this.getExemptStop(actor.id);
-            return stop ? stop.exemptRate * tempo : 0;
+            if (!stop) return 0;
+            const rate = stop.exemptRate * tempo;
+            return this._basePace === 1 ? rate : rate * this._basePace;
         }
         return this.worldPace === 1 ? tempo : this.worldPace * tempo;
     }
 
     /** True when state equals a fresh manager (used to omit it from JSON/fingerprints). */
     isDefault(): boolean {
-        return this.worldPace === 1 && this.timeStops.length === 0 && this.nextTimeStopSeq === 0;
+        return (
+            this.worldPace === 1 &&
+            this.timeStops.length === 0 &&
+            this.nextTimeStopSeq === 0 &&
+            this._basePace === 1 &&
+            this.tickAnchor === null
+        );
     }
 
     toJSON(): SerializedTimeManager {
@@ -163,6 +230,8 @@ export class TimeManager {
             worldPace: this.worldPace,
             timeStops: this.timeStops.map((s) => ({ ...s, exemptActorIds: [...s.exemptActorIds] })),
             nextTimeStopSeq: this.nextTimeStopSeq,
+            ...(this._basePace === 1 ? {} : { basePace: this._basePace }),
+            ...(this.tickAnchor === null ? {} : { tickAnchor: { ...this.tickAnchor } }),
         };
     }
 
@@ -171,6 +240,8 @@ export class TimeManager {
         this.worldPace = data?.worldPace ?? 1;
         this.timeStops = (data?.timeStops ?? []).map((s) => ({ ...s, exemptActorIds: [...s.exemptActorIds] }));
         this.nextTimeStopSeq = data?.nextTimeStopSeq ?? 0;
+        this._basePace = data?.basePace ?? 1;
+        this.tickAnchor = data?.tickAnchor ? { ...data.tickAnchor } : null;
     }
 
     static fromJSON(data: SerializedTimeManager | null | undefined): TimeManager {

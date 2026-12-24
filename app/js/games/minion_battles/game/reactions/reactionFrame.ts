@@ -78,8 +78,15 @@ export function unitInReactionArea(unit: Unit, area: ReactionArea): boolean {
     return area.segments.some((s) => distanceToSegmentSq(unit.x, unit.y, s) <= reach * reach);
 }
 
-/** The one rule for "may this unit be offered a Reaction": a living player unit that knows Reactions and has Reflex. */
-export function unitCanReact(engine: Pick<EngineContext, 'playerKnowledgeKeysByPlayer'>, unit: Unit): boolean {
+/**
+ * The one rule for "may this unit be offered a Reaction": a living player unit that knows Reactions and has Reflex,
+ * in a battle that offers them (`reactionsOffered`).
+ */
+export function unitCanReact(
+    engine: Pick<EngineContext, 'playerKnowledgeKeysByPlayer' | 'reactionsOffered'>,
+    unit: Unit,
+): boolean {
+    if (engine.reactionsOffered === false) return false;
     if (!unit.active || !unit.isAlive() || !unit.isPlayerControlled()) return false;
     if (!playerKnowsReactions(engine, unit.ownerId)) return false;
     const reflex = unit.getResource(ResourceId.Reflex);

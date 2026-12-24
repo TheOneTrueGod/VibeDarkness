@@ -292,11 +292,11 @@ export class ContinuousEmitter extends EffectEmitter {
             const pos = posSnapshot.get(this.attachedToUnitId);
             if (pos) { this.x = pos.x; this.y = pos.y; }
         }
-        if (this.timeDomain === 'wall') {
+        if (this.timeDomain === 'wall' && this.timeRate === 1) {
             this.frameCount++;
             if (this.frameCount % this.emitIntervalFrames !== 0) return [];
         } else {
-            // 'world' / 'owner': cadence counts frames scaled by the domain rate (slow-mo => fewer emits).
+            // Cadence counts frames scaled by the rate ('world' / 'owner', or a slowed battle => fewer emits).
             this.frameAccum += this.timeRate;
             if (this.frameAccum < this.emitIntervalFrames) return [];
             this.frameAccum -= this.emitIntervalFrames;

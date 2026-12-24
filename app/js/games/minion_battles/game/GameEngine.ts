@@ -120,11 +120,14 @@ import { tickProximityRevives } from './units/proximityRevive';
 import type { ExileOptions, ExiledUnitRecord } from './units/exile';
 import type { StartTimeStopSpec, TimeManager, TimeStop } from './time/TimeManager';
 import { DEFAULT_BATTLE_RULES, type BattleRules } from './battleRules';
+import type { TickPacer } from './tickPacer';
 import type { ActiveFrameLockHooks, SerializedActiveFrameLockState } from '../abilities/activeFrameLockTypes';
 import {
     ActiveFrameLockController,
     PERF_ENGINE_ACTIVE_FRAME_LOCK,
 } from './activeFrameLock/ActiveFrameLockController';
+import { RealTimeController } from './realtime/RealTimeController';
+import type { SerializedRealTimeState } from './realtime/realtimeTypes';
 import { startLoopClock, type StopLoopClock } from './loopClock';
 import { activateBoardPiece } from './boardPieces/boardPieceActivation';
 
@@ -169,6 +172,12 @@ export class GameEngine implements EngineContext {
     /** True while rAF has gone quiet and the stall clock is stepping the loop (see `loopClock.ts`). */
     private rafStalled = false;
     private stopLoopClock: StopLoopClock | null = null;
+    /**
+     * Decides when the frame loop may run the next tick, and how fast frame time is fed to it (`tickPacer.ts`).
+     * Null in turn-based battles: the loop then runs exactly as before. Read only by {@link loop} and
+     * {@link isSimulationHalted}; {@link stepSimulationFixedTicks} ignores it. Wiring only, never serialized.
+     */
+    tickPacer: TickPacer | null = null;
 
     /** Monotonic id suffix for new GameObjects created while this engine is authoritative. */
     /** @internal read by `engineSerialization.ts`. */
@@ -334,14 +343,14 @@ export class GameEngine implements EngineContext {
     get gameTime(): number { return this.state.gameTime; }
     set gameTime(v: number) { this.state.gameTime = v; }
 
-    /** World seconds per tick / FIXED_DT (1 normal, 0 Time Stop). Resolved at the start of each tick. */
+    /** World seconds per tick / FIXED_DT, base pace included (1 normal, 0 Time Stop). Resolved at the start of each tick. */
     get worldPace(): number {
         return this.state.timeManager.worldPace;
     }
 
-    /** `gameTick * FIXED_DT`: always advances, even during Time Stop. */
+    /** `gameTick * FIXED_DT`, slowed by the base pace: always advances, even during Time Stop. */
     get tickTime(): number {
-        return this.state.gameTick * FIXED_DT;
+        return this.state.timeManager.tickTimeAt(this.state.gameTick);
     }
 
     get timeManager(): TimeManager {
@@ -422,12 +431,30 @@ export class GameEngine implements EngineContext {
     /** Per-battle rule switches latched at battle start. */
     get battleRules(): BattleRules { return this.state.battleRules; }
     set battleRules(v: BattleRules) { this.state.battleRules = v; }
+    /**
+     * Latch the rules of a **new** battle: sets `battleRules` and the starting world speed. A checkpoint restore
+     * assigns `battleRules` only, because the saved `timeManager` may hold a speed that was changed since.
+     */
+    latchBattleRules(rules: BattleRules): void {
+        this.battleRules = rules;
+        this.state.timeManager.setBasePace(rules.basePace);
+    }
     /** Installed by the Active Frame Time Lock controller when that rule is on; null otherwise. */
     activeFrameLockHooks: ActiveFrameLockHooks | null = null;
-    /** True while `unitId` is a caster of an open lock: its order pauses are held until release. */
+    /**
+     * True while `unitId` never pauses the battle for an order: it is a caster of an open lock (held until release),
+     * or the battle runs in real time. The latter reads the rule and not the controller, so it holds from the start.
+     */
     isUnitOrderPauseHeld(unitId: string): boolean {
-        return this.activeFrameLockHooks?.isOrderPauseHeld(unitId) ?? false;
+        return this.battleRules.realTime || (this.activeFrameLockHooks?.isOrderPauseHeld(unitId) ?? false);
     }
+    /** Whether units may be offered a Reaction. It is answered at an order pause, so not in real time. */
+    get reactionsOffered(): boolean { return !this.battleRules.realTime; }
+    /**
+     * Takes over the mid-cast decision (Combo / conditional cancel) of a unit whose order pauses are held, while its
+     * cast runs on. Null: the holder deals with it itself later, as the Active Frame Time Lock does on release.
+     */
+    offerHeldDecision: NonNullable<EngineContext['offerHeldDecision']> | null = null;
     /**
      * The Active Frame Time Lock controller (`game/activeFrameLock/`). Exists only while `battleRules.activeFrameLock`
      * is on: created lazily on the first tick, or by a restore. Its state is saved in the checkpoint.
@@ -463,6 +490,37 @@ export class GameEngine implements EngineContext {
     restoreActiveFrameLock(data: SerializedActiveFrameLockState | null | undefined): void {
         this.resetActiveFrameLock();
         this.ensureActiveFrameLockController()?.restoreFromJSON(data);
+    }
+
+    /**
+     * The real time mode controller (`game/realtime/`), or null when `battleRules.realTime` is off. Created on first
+     * use, so inputs can be queued before the first tick. Its state is saved in the checkpoint.
+     */
+    private realTimeController: RealTimeController | null = null;
+    get realTime(): RealTimeController | null {
+        if (!this.battleRules.realTime) {
+            if (this.realTimeController) this.resetRealTime();
+            return null;
+        }
+        if (!this.realTimeController) {
+            const controller = new RealTimeController(this);
+            this.realTimeController = controller;
+            this.offerHeldDecision = (unit, active, def) => controller.offerHeldDecision(unit, active, def);
+        }
+        return this.realTimeController;
+    }
+
+    /** Drop the controller and its hook (new game, or the rule turned off). */
+    private resetRealTime(): void {
+        if (!this.realTimeController) return;
+        this.realTimeController = null;
+        this.offerHeldDecision = null;
+    }
+
+    /** @internal `engineSerialization.ts`: rebuild the controller from a checkpoint (after `battleRules`). */
+    restoreRealTime(data: SerializedRealTimeState | null | undefined): void {
+        this.resetRealTime();
+        this.realTime?.restoreFromJSON(data);
     }
 
     /** Active DarknessStrength packages (statBag at spawn; WM/spawnTweaks in later steps). */
@@ -883,6 +941,7 @@ export class GameEngine implements EngineContext {
     }): void {
         this.resetActiveFrameLock();
         this.activeFrameLockHooks = null;
+        this.resetRealTime();
         this.registerCoreEventListeners();
         this.localPlayerId = config.localPlayerId;
         this.terrainManager = config.terrainManager ?? null;
@@ -906,7 +965,7 @@ export class GameEngine implements EngineContext {
         }
         this.aiControllerId = config.aiControllerId ?? null;
         this.enemyScalingPlayerCount = 1;
-        this.battleRules = DEFAULT_BATTLE_RULES;
+        this.latchBattleRules(DEFAULT_BATTLE_RULES);
         this.state.levelEventManager.resetTerminalState();
         this.resetObjectIdSequence(1);
         this.randomSeed = config.randomSeed >>> 0;
@@ -1066,8 +1125,8 @@ export class GameEngine implements EngineContext {
     }
 
     /**
-     * Advance the simulation by N fixed physics steps (60 Hz), independent of `requestAnimationFrame` / pause.
-     * Intended for headless tests and tooling.
+     * Advance the simulation by N fixed physics steps (60 Hz), independent of `requestAnimationFrame`, pause and
+     * {@link tickPacer}. Intended for headless tests and tooling.
      */
     stepSimulationFixedTicks(n: number): void {
         const steps = Math.max(0, Math.floor(n));
@@ -1078,7 +1137,8 @@ export class GameEngine implements EngineContext {
 
     /**
      * True while game ticks are not running: explicit pause, a parallel order batch (pause plane), waiting for
-     * target input, host catch-up, or a finished level. Effects and emitters use it for their `pauseBehaviour`.
+     * target input, host catch-up, a halted {@link tickPacer}, or a finished level. Effects and emitters use it for
+     * their `pauseBehaviour`.
      * Story pauses are not halts (game ticks keep running through them).
      */
     get isSimulationHalted(): boolean {
@@ -1087,6 +1147,7 @@ export class GameEngine implements EngineContext {
             || this.waitingForTargetInput != null
             || this.state.multiplayerAwaitHostCatchup
             || this.state.localSimulationHold
+            || (this.tickPacer?.isHalted() ?? false)
             || this.state.levelEventManager.isTerminal;
     }
 
@@ -1115,15 +1176,17 @@ export class GameEngine implements EngineContext {
                 fx.id = this.allocateEffectObjectId('fx');
                 this.state.effectManager.addEffect(fx);
             }
-            this.buffRenderEmitters.update(this.units, realDt, (fx) => {
+            // Auras and trails follow the base pace, so they are not denser in a slowed battle.
+            const pacedDt = realDt * this.state.timeManager.basePace;
+            this.buffRenderEmitters.update(this.units, pacedDt, (fx) => {
                 fx.id = this.allocateEffectObjectId('fx');
                 this.state.effectManager.addEffect(fx);
             }, { gameTime: this.gameTime, halted }, (u) => getUnitParticleAura(u.characterId) ?? resolveCastParticleAura(u, this));
-            this.projectileAfterimages.update(this.projectiles, realDt, (fx) => {
+            this.projectileAfterimages.update(this.projectiles, pacedDt, (fx) => {
                 fx.id = this.allocateEffectObjectId('fx');
                 this.state.effectManager.addEffect(fx);
             }, this.gameTime);
-            this.projectileParticleTrails.update(this.projectiles, realDt, (fx) => {
+            this.projectileParticleTrails.update(this.projectiles, pacedDt, (fx) => {
                 fx.id = this.allocateEffectObjectId('fx');
                 this.state.effectManager.addEffect(fx);
             });
@@ -1159,6 +1222,7 @@ export class GameEngine implements EngineContext {
             if (unit.activeAbilities.length > 0) return false;
             if (unit.isInKnockback()) return false;
             if (unit.movement != null && unit.movement.path.length > 0) return false;
+            if (unit.steer) return false;
             if (unit.isInWaitLockout()) return false;
         }
         for (const p of this.projectiles) {
@@ -1263,12 +1327,17 @@ export class GameEngine implements EngineContext {
                     this.accumulator = 0;
                 }
             } else {
-                this.accumulator += frameTime;
+                this.accumulator += this.tickPacer ? frameTime * this.tickPacer.timeScale() : frameTime;
             }
         }
 
         let stateChanged = false;
         while (this.accumulator >= FIXED_DT && this.canRunSimulationNow()) {
+            if (this.tickPacer && !this.tickPacer.beforeTick(this.gameTick + 1)) {
+                // Time spent waiting for the pacer is not owed to the simulation (as for a pause above).
+                this.accumulator = 0;
+                break;
+            }
             const hadWaitingOrders = this.waitingForOrders != null;
             const wasPaused = this.isPaused;
             this.fixedUpdate(FIXED_DT);
@@ -1596,10 +1665,12 @@ export class GameEngine implements EngineContext {
 
     /**
      * Phase: apply scheduled orders (stable merge when multiple orders share this tick). Admin command rows due
-     * this tick apply first, sorted by `commandId`; the unit orders follow, sorted by `unitId`.
+     * this tick apply first, sorted by `commandId`; the unit orders follow, sorted by `unitId`. In a real-time battle
+     * the players' stamped inputs come before both.
      */
     private tickApplyScheduledOrders(): void {
         tickPerformanceTracker.measure([PERF_ENGINE_ORDERS], () => {
+            this.realTime?.beginTick();
             this.tickApplyDueAdminCommands();
             const toApply = this.pendingOrders.filter((o) => o.gameTick === this.gameTick);
             this.pendingOrders = this.pendingOrders.filter((o) => o.gameTick !== this.gameTick);

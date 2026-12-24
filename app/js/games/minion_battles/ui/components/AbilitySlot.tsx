@@ -214,6 +214,8 @@ interface AbilitySlotProps {
      * between the icon and the name. Null / omitted: no badge (not at a combo pause, or the card is unusable).
      */
     comboLink?: ComboFollowUpStatus | null;
+    /** Keyboard key that picks this card (real-time battles), drawn as a key badge on its top-left corner. */
+    hotkeyLabel?: string;
 }
 
 export default function AbilitySlot({
@@ -241,6 +243,7 @@ export default function AbilitySlot({
     heightPx = ABILITY_SLOT_HEIGHT_PX,
     liftOnHover = true,
     comboLink = null,
+    hotkeyLabel,
 }: AbilitySlotProps) {
     const cardRef = useRef<HTMLDivElement | null>(null);
     const isDisabled = disabledReason !== null;
@@ -312,7 +315,8 @@ export default function AbilitySlot({
             onPointerEnter={() => onHoverChange(true)}
             onPointerLeave={() => onHoverChange(false)}
             onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
+                // On a card with a hotkey, Space is the battle's pause key, not "press this card".
+                if (e.key === 'Enter' || (e.key === ' ' && !hotkeyLabel)) {
                     e.preventDefault();
                     handleClick();
                 }
@@ -341,6 +345,12 @@ export default function AbilitySlot({
                 `}
                 style={{ width: ABILITY_SLOT_WIDTH_PX, height: cardHeightPx }}
             >
+                {hotkeyLabel && (
+                    <kbd className="pointer-events-none absolute -left-1.5 -top-1.5 z-20 min-w-[18px] rounded border border-gray-300 bg-black px-1 text-center font-sans text-[11px] font-bold leading-4 text-white">
+                        {hotkeyLabel}
+                    </kbd>
+                )}
+
                 {showRecovery && (
                 <div
                     className={`relative z-10 flex max-w-[calc(100%-32px)] shrink-0 items-center gap-0.5 pointer-events-none ${isDisabled ? 'opacity-50' : ''}`}

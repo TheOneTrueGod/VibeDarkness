@@ -100,6 +100,8 @@ export class UnitRenderer {
         private readonly gameContainer: Container,
         private readonly assets: AssetRegistry,
         private readonly overlayRenderer: OverlayRenderer,
+        /** Display-only per-unit draw offsets, owned by `GameRenderer.setUnitDrawOffset`. */
+        private readonly drawOffsets: ReadonlyMap<string, { x: number; y: number }> = new Map(),
     ) {}
 
     setDebugUnitOutline(unitId: string | null): void {
@@ -247,6 +249,10 @@ export class UnitRenderer {
 
             visual.zIndex = this.unitZIndex(unit, engine);
 
+            const drawOffset = this.drawOffsets.get(unit.id);
+            const drawX = unit.x + (drawOffset?.x ?? 0);
+            const drawY = unit.y + (drawOffset?.y ?? 0);
+
             const castOffset = castRenderOffsets.get(unit.id);
             let renderOffsetX = castOffset?.x ?? 0;
             let renderOffsetY = castOffset?.y ?? 0;
@@ -295,8 +301,8 @@ export class UnitRenderer {
                 const shadowRy = unit.radius * 0.35 * shadowScale;
                 knockbackShadow.ellipse(0, 0, shadowRx, shadowRy);
                 knockbackShadow.fill({ color: 0x222222, alpha: 0.55 });
-                knockbackShadow.x = unit.x;
-                knockbackShadow.y = unit.y + unit.radius - 4;
+                knockbackShadow.x = drawX;
+                knockbackShadow.y = drawY + unit.radius - 4;
             } else {
                 if (knockbackShadow) knockbackShadow.visible = false;
             }
@@ -336,8 +342,8 @@ export class UnitRenderer {
 
             const spawnState = getSpawnRenderState(unit);
             const drowning = getDrowningRenderState(unit) ?? this.getBurrowSinkState(unit, engine.tickTime);
-            visual.x = unit.x + renderOffsetX + wiggleX;
-            visual.y = unit.y + renderOffsetY + wiggleY + knockupYOffset + (spawnState?.yOffset ?? 0) + (drowning?.sinkY ?? 0);
+            visual.x = drawX + renderOffsetX + wiggleX;
+            visual.y = drawY + renderOffsetY + wiggleY + knockupYOffset + (spawnState?.yOffset ?? 0) + (drowning?.sinkY ?? 0);
             this.drawHoverFlightJuice(unit, visual.x, visual.y, wiggleDt);
             visual.visible = unit.active && (spawnState ? spawnState.visible : true);
             let fadeAlpha = 1;
@@ -349,7 +355,8 @@ export class UnitRenderer {
                     fadeAlpha = unitFadeInAlpha(nowMs, fadeIn);
                 }
             }
-            this.updateDrowningMask(unit.id, visual, drowning, unit.x, unit.radius);
+            const clip = drowning && drawOffset ? { ...drowning, waterLineY: drowning.waterLineY + drawOffset.y } : drowning;
+            this.updateDrowningMask(unit.id, visual, clip, drawX, unit.radius);
 
             // Grow-in animation: scale from 0 → 1 over growAnimTimer duration (nestSpawn units)
             if (unit.growAnimTimer > 0) {
@@ -627,8 +634,9 @@ export class UnitRenderer {
             if (!followUnit) return;
             const unit = this.currentEngine?.getUnit(unitId);
             if (unit) {
-                hitFlash.x = unit.x;
-                hitFlash.y = unit.y;
+                const offset = this.drawOffsets.get(unitId);
+                hitFlash.x = unit.x + (offset?.x ?? 0);
+                hitFlash.y = unit.y + (offset?.y ?? 0);
             }
         };
         followPosition();

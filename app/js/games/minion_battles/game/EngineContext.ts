@@ -30,12 +30,12 @@ export interface EngineContext {
     gameTime: number;
     gameTick: number;
     /**
-     * World seconds per tick divided by FIXED_DT: 1 normal, 0.5 slow-mo, 0 Time Stop.
+     * World seconds per tick divided by FIXED_DT, base pace included: 1 normal, 0.5 slow-mo, 0 Time Stop.
      * `gameTime` advances by `worldPace * FIXED_DT` per tick. See `game/time/AGENTS.md`.
      */
     readonly worldPace: number;
-    /** Per-actor step rates (see `game/time`). Optional so lightweight test contexts can omit it. */
-    readonly timeManager?: Pick<import('./time/TimeManager').TimeManager, 'getStepRate'>;
+    /** Per-actor step rates and the base pace (see `game/time`). Optional so lightweight test contexts can omit it. */
+    readonly timeManager?: Pick<import('./time/TimeManager').TimeManager, 'getStepRate' | 'basePace'>;
     /** `gameTick * FIXED_DT`. Always advances, even during Time Stop. */
     readonly tickTime: number;
     roundNumber: number;
@@ -49,8 +49,21 @@ export interface EngineContext {
 
     /** Per-battle rule switches. Optional so lightweight test contexts can omit it. */
     readonly battleRules?: import('./battleRules').BattleRules;
-    /** True while the unit's order pauses are held (Active Frame Time Lock). Optional for test stubs. */
+    /** True while the unit's order pauses are held (Active Frame Time Lock, real time). Optional for test stubs. */
     isUnitOrderPauseHeld?(unitId: string): boolean;
+    /**
+     * Given the mid-cast decision (Combo / conditional cancel) of a unit whose order pauses are held; the cast runs on.
+     * Null or missing: the decision is skipped, and whoever holds the pauses deals with it later.
+     */
+    readonly offerHeldDecision?:
+        | ((
+              unit: Unit,
+              active: import('./types').ActiveAbility,
+              def: import('../abilities/abilityTimings').ConditionalCancelDef,
+          ) => void)
+        | null;
+    /** False when no unit may be offered a Reaction. Missing (test stubs): they are offered. */
+    readonly reactionsOffered?: boolean;
 
     readonly eventBus: EventBus;
     terrainManager: TerrainManager | null;

@@ -7,6 +7,7 @@ import { MISSION_MAP, DARK_AWAKENING } from '../storylines';
 import { logToLobbyLogBattleSync } from '../../../lobbyLog';
 import { GameEngine } from './GameEngine';
 import { logUserState } from './battlenet/userStateLog';
+import { REALTIME_SNAPSHOT_INTERVAL_TICKS } from './realtime/realtimeConstants';
 import { buildWorldModifiersFromSources } from '../worldModifiers/buildWorldModifiers';
 import { BUILTIN_WORLD_MODIFIERS } from '../worldModifiers/builtins/index';
 import { compileWorldModifiers } from '../../../darknessStrength/compile';
@@ -47,7 +48,11 @@ export function bindEngineCallbacks(session: BattleSession, engine: GameEngine):
                     const token = session.mintCanonicalToken();
                     session.netAdapter?.queueFingerprint(gameTick, fingerprintHex, paused, token);
                 }
-                logUserState({ api, playerId: session.config.playerId, engine, fingerprintHex });
+                // A real-time battle never stops, so it logs a tick now and then instead of all of them. The same
+                // ticks on every client, so that they can be compared.
+                if (!engine.battleRules.realTime || gameTick % REALTIME_SNAPSHOT_INTERVAL_TICKS === 0) {
+                    logUserState({ api, playerId: session.config.playerId, engine, fingerprintHex });
+                }
                 break;
             }
             case 'preview': {

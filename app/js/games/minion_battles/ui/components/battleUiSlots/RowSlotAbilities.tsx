@@ -141,6 +141,8 @@ interface RowSlotAbilitiesProps {
     atFinalMovePause?: boolean;
     /** The idle turn prompt's per-card layer (e.g. Card Ripple), from `BATTLE_TURN_PROMPT_LADDER`. */
     turnPromptLayers?: Pick<TurnPromptLayers, 'cardClassName' | 'cardStyle'>;
+    /** Key badge for each card, by its place in the row (real-time battles). Omitted: no badges. */
+    hotkeyLabels?: readonly string[];
 }
 
 export default function RowSlotAbilities({
@@ -169,6 +171,7 @@ export default function RowSlotAbilities({
     currentCastAbilityId = null,
     isReactionPause = false,
     comboPauseChainIds = null,
+    hotkeyLabels,
 }: RowSlotAbilitiesProps) {
     // The Reactions tutorial points at the whole ability bar.
     const abilityBarAnchorRef = useHudAnchorRef('abilityBar');
@@ -559,6 +562,7 @@ export default function RowSlotAbilities({
                     }
                     modeStripInteractive={isModeStripInteractive({ isMyTurn, isSwapTarget: isSwapTarget || canSwapViaMode })}
                     comboLink={comboLink}
+                    hotkeyLabel={hotkeyLabels?.[index]}
                 />
                 {isReactionPause && (
                     <span

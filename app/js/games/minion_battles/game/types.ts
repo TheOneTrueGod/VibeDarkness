@@ -141,10 +141,12 @@ export interface SerializedGameState {
      * player characters present in the snapshot.
      */
     enemyScalingPlayerCount?: number;
-    /** Per-battle rule switches. Omitted when all defaults. */
-    battleRules?: import('./battleRules').BattleRules;
+    /** Per-battle rule switches, non-default fields only. Omitted when all defaults. */
+    battleRules?: Partial<import('./battleRules').BattleRules>;
     /** Active Frame Time Lock controller state. Omitted when the rule is off or nothing is open/locked. */
     activeFrameLock?: import('../abilities/activeFrameLockTypes').SerializedActiveFrameLockState;
+    /** Real time mode controller state. Omitted when the rule is off or nothing is waiting. */
+    realTime?: import('./realtime/realtimeTypes').SerializedRealTimeState;
     gameTime: number;
     gameTick: number;
     roundNumber: number;
