@@ -54,6 +54,8 @@ This skill keeps a **list of component names** and a **one-line description** of
 | **ColumnSlotLobbySidebar** | Battle right-column content: header buttons (Replay / Restart / Ping / Leave), sync card + objectives, scrolls when tall; `inline` stacks it under the page on mobile. Lives in `app/js/components/battleUILayout/`. |
 | **UnitPortraitIcon** | Small square unit face (`sm` / `md`): campaign portrait for players, else the unit def sprite, else a letter tile. Takes a `Unit` or a `characterId` / `portraitId` snapshot. Lives in `minion_battles/ui/components/`. |
 | **AbilityIconBox** | Inline ability art (`AbilityStatic.image` SVG/img string) scaled to fill a box sized by `className`. Lives in `minion_battles/ui/components/`. |
+| **ReplayScreen** | Full-screen replay player for a recorded battle: takes a stable `load` returning a `LoadReplayResult` (`replay/loadedReplay.ts`), with play / pause, restart, speed, scrub and view controls; `exitAtEnd` leaves by itself when the battle ends. Used by the Lobby Archive and, through `useEndScreenReplay`, the end screens. Lives in `minion_battles/replay/`. |
+| **WatchReplayButton** | "Watch Replay" on `VictoryPopover` and `DefeatModal`, shown when they get `onWatchReplay`. Lives in `minion_battles/ui/components/`. |
 
 ## When to use
 

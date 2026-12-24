@@ -40,6 +40,7 @@ import VictoryMapPicker from './ui/components/victoryPopover/VictoryMapPicker';
 import { findVictoryMapPicker } from './ui/components/victoryPopover/victoryMapPickerModel';
 import { useBackdropCharacter } from './ui/components/CharacterEditor/MissionMap/useMissionMapBackdrop';
 import DefeatModal from './ui/components/DefeatModal';
+import { useEndScreenReplay } from './replay/useEndScreenReplay';
 import { MinionBattlesApi } from './api/minionBattlesApi';
 import { TestIds } from '../../testing/testIds';
 import { useGameSyncOptional } from '../../contexts/GameSyncContext';
@@ -94,6 +95,7 @@ export default function MinionBattlesGame({
             new MinionBattlesApi(lobbyClient, lobbyId, gameId, playerId),
         [minionBattlesApiProp, lobbyClient, lobbyId, gameId, playerId],
     );
+    const { onBattleRecorded, watchReplay, replayScreen } = useEndScreenReplay({ api, players });
     const [defeatModalOpen, setDefeatModalOpen] = useState(false);
     const [victoryModalOpen, setVictoryModalOpen] = useState(false);
     /**
@@ -593,17 +595,20 @@ export default function MinionBattlesGame({
                         handleBattleVictory(victoryCtx, missionResult, hungerLoss, snapshot)
                     }
                     onDefeat={() => handleBattleDefeat(victoryCtx)}
+                    onBattleRecorded={onBattleRecorded}
                 />
             )}
             {defeatModalOpen && (
                 <DefeatModal
                     questLobbyFields={questLobbyFields}
                     modalCtx={modalCtx}
+                    onWatchReplay={watchReplay}
                 />
             )}
             {victoryModalOpen && (
                 <VictoryPopover
                     isHost={isHost}
+                    onWatchReplay={watchReplay}
                     nextLobbyId={nextLobbyId}
                     onJoinNextLobby={onJoinNextLobby}
                     questContinuation={victoryQuest?.kind === 'continued'}
@@ -676,6 +681,7 @@ export default function MinionBattlesGame({
                     }
                 />
             )}
+            {(victoryModalOpen || defeatModalOpen) && replayScreen}
             {gamePhase !== 'character_select' &&
                 gamePhase !== 'pre_mission_story' &&
                 gamePhase !== 'battle' &&

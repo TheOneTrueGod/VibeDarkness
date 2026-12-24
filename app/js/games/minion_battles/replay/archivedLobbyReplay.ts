@@ -7,23 +7,8 @@
 import type { AdminLobbyReplay } from '../../../LobbyClient';
 import { MISSION_MAP } from '../storylines';
 import type { IBaseMissionDef } from '../storylines/BaseMissionDef';
+import type { LoadReplayResult } from './loadedReplay';
 import { Replay } from './Replay';
-
-export type ArchivedLobbyReplayPlayer = AdminLobbyReplay['players'][number];
-
-export interface ArchivedLobbyReplay {
-    replay: Replay;
-    mission: IBaseMissionDef;
-    players: ArchivedLobbyReplayPlayer[];
-    /** Whose view the replay opens on: the host, else the first player. */
-    viewerPlayerId: string;
-    /** Tick the replay plays to (the lobby's last recorded tick), or null when unknown. */
-    endTick: number | null;
-}
-
-export type BuildArchivedLobbyReplayResult =
-    | { ok: true; value: ArchivedLobbyReplay }
-    | { ok: false; error: string };
 
 /** Host first, then the first listed player, then the first player who picked a character. */
 export function defaultReplayViewerId(data: Pick<AdminLobbyReplay, 'players' | 'initialState'>): string {
@@ -38,7 +23,7 @@ export function defaultReplayViewerId(data: Pick<AdminLobbyReplay, 'players' | '
 export function buildArchivedLobbyReplay(
     data: AdminLobbyReplay,
     opts?: { missions?: Record<string, IBaseMissionDef> },
-): BuildArchivedLobbyReplayResult {
+): LoadReplayResult {
     const missions = opts?.missions ?? MISSION_MAP;
     const mission = missions[data.missionId];
     if (!mission) {

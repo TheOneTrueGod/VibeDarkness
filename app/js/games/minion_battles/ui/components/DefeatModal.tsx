@@ -1,4 +1,4 @@
-/** Defeat modal shown after a lost battle (Retry / Abandon Quest / Leave). */
+/** Defeat modal shown after a lost battle (Retry / Watch Replay / Abandon Quest / Leave). */
 import React, { useState } from 'react';
 import { TestIds } from '../../../../testing/testIds';
 import type { QuestLobbyFields } from '../../storylines';
@@ -8,13 +8,16 @@ import {
     retryAfterDefeat,
     type ModalActionsContext,
 } from '../../phaseHandlers/modalActions';
+import WatchReplayButton from './WatchReplayButton';
 
 interface DefeatModalProps {
     questLobbyFields: QuestLobbyFields | null;
     modalCtx: ModalActionsContext;
+    /** Plays the lost battle back over this modal; the button is hidden without it. */
+    onWatchReplay?: () => void;
 }
 
-export default function DefeatModal({ questLobbyFields, modalCtx }: DefeatModalProps) {
+export default function DefeatModal({ questLobbyFields, modalCtx, onWatchReplay }: DefeatModalProps) {
     const [retrying, setRetrying] = useState(false);
     const canRetry = modalCtx.onRetryMission != null;
     const handleRetry = async () => {
@@ -45,6 +48,7 @@ export default function DefeatModal({ questLobbyFields, modalCtx }: DefeatModalP
                             {retrying ? 'Retrying…' : 'Retry'}
                         </button>
                     )}
+                    {onWatchReplay && <WatchReplayButton onClick={onWatchReplay} />}
                     {questLobbyFields && (
                         <button
                             type="button"

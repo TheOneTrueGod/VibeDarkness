@@ -30,6 +30,7 @@ import { CORPSES_STORY } from './entries/corpsesStory';
 import { ACTIVE_FRAME_LOCK_AUDIT_STORY } from './entries/activeFrameLockAuditStory';
 import { WIZARDS_TOWER_STORY } from './entries/wizardsTowerStory';
 import { MISSION_FURNISHINGS_STORY } from './entries/missionFurnishingsStory';
+import { END_SCREENS_STORY } from './entries/endScreensStory';
 
 /** A section's entries sorted by name, as the left list shows them. */
 function byName(entries: readonly StorybookEntry[]): readonly StorybookEntry[] {
@@ -55,7 +56,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'menu-ui',
         label: 'Menu UI Components',
-        entries: [LOBBY_SETTINGS_STORY, RESEARCH_CARDS_STORY, MISSION_MAP_STORY, PREP_ABILITIES_STORY, STORY_BUTTONS_STORY, STORY_CHOICES_STORY, STORY_BACKDROPS_STORY, FISHING_MINIGAME_STORY, VICTORY_MAP_PICKER_STORY],
+        entries: [LOBBY_SETTINGS_STORY, RESEARCH_CARDS_STORY, MISSION_MAP_STORY, PREP_ABILITIES_STORY, STORY_BUTTONS_STORY, STORY_CHOICES_STORY, STORY_BACKDROPS_STORY, FISHING_MINIGAME_STORY, VICTORY_MAP_PICKER_STORY, END_SCREENS_STORY],
     },
     {
         id: 'other',

@@ -12,8 +12,8 @@ import type { BattleSession } from '../../../game/BattleSession';
 import type { Camera } from '../../../game/Camera';
 import type { GameRenderer } from '../../../game/GameRenderer';
 import type { GameEngine } from '../../../game/GameEngine';
-import { MISSION_MAP } from '../../../storylines';
-import { Replay } from '../../../replay/Replay';
+import { loadLobbyBattleReplay } from '../../../replay/lobbyBattleReplay';
+import type { Replay } from '../../../replay/Replay';
 import { createReplayView } from '../../../replay/replayView';
 import { registerBattleReplayHandler, setBattleReplayPhase } from '../../../replay/battleReplayControl';
 import { useToast } from '../../../../../contexts/ToastContext';
@@ -62,34 +62,30 @@ export function useBattleReplay(args: {
     const start = useCallback(() => {
         const session = sessionRef.current;
         const liveEngine = session?.getEngine();
-        const mission = MISSION_MAP[missionId];
-        if (!session || !liveEngine || !mission) return;
+        if (!session || !liveEngine) return;
         const untilTick = liveEngine.gameTick;
         const liveZoom = session.getCamera()?.zoom ?? null;
         const generation = ++generationRef.current;
         setBattleReplayPhase('loading');
 
-        const lobbyClient = api.getLobbyClient();
-        const lobbyId = api.getLobbyId();
-        const gameId = api.getGameId();
-        void Promise.all([
-            lobbyClient.getBattleInitialState(lobbyId, gameId, playerId),
-            lobbyClient.getBattleOrdersRange(lobbyId, gameId, { playerId, sinceTick: 0 }),
-        ])
-            .then(([initial, range]) => {
-                if (generation !== generationRef.current) return;
-                if (initial == null) {
-                    showToast('Replay unavailable: this battle has no saved starting state', 'error');
+        void loadLobbyBattleReplay(api.getLobbyClient(), {
+            lobbyId: api.getLobbyId(),
+            gameId: api.getGameId(),
+            missionId,
+            viewerPlayerId: playerId,
+            endTick: untilTick,
+        })
+            .then((result) => {
+                if (generation !== generationRef.current) {
+                    if (result.ok) result.value.replay.dispose();
+                    return;
+                }
+                if (!result.ok) {
+                    showToast(`Replay unavailable: ${result.error}`, 'error');
                     stop();
                     return;
                 }
-                const replay = new Replay({
-                    initialState: initial.state,
-                    orders: range.orders,
-                    mission,
-                    localPlayerId: playerId,
-                    untilTick,
-                });
+                const { replay, mission } = result.value;
                 const engine = replay.getEngine();
                 const replayView = createReplayView(engine, mission, { zoom: liveZoom });
                 if (!replayView) {
@@ -120,9 +116,9 @@ export function useBattleReplay(args: {
         return view.replay.subscribe((state) => {
             const stalled = state.endReason === 'stalled';
             setProgress((prev) => (prev ? { ...prev, tick: state.tick, stalled } : prev));
-            // Reaching "now" returns to the live view. A stall holds the last frame with an explanation
-            // (instead of silently jumping to the present); the player leaves with Exit replay.
-            if (state.endReason === 'reached') stop();
+            // Reaching "now" (or the end of the battle) returns to the live view. A stall holds the last frame
+            // with an explanation (instead of silently jumping to the present); the player leaves with Exit replay.
+            if (state.finished && !stalled) stop();
         });
     }, [view, stop]);
 

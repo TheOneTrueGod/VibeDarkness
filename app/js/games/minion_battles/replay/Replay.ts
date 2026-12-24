@@ -11,8 +11,8 @@
  * on a pause nobody answered; with checkpoints it jumps to the first one after the stall and carries on,
  * recording the skipped stretch as a {@link ReplayGap}. Seeks also start from the nearest checkpoint.
  *
- * Used by the in-battle Replay button (`useBattleReplay`), the Lobby Archive's Watch Replay viewer
- * (`LobbyReplayViewer`) and the admin Replay tab (`ReplayUi`).
+ * Used by the in-battle Replay button (`useBattleReplay`), the full-screen `ReplayScreen` (the end screens'
+ * Watch Replay button and the Lobby Archive) and the admin Replay tab (`ReplayUi`).
  */
 import type { BattleOrderRecord, PlayerState } from '../../../types';
 import type { IBaseMissionDef } from '../storylines/BaseMissionDef';
@@ -34,7 +34,7 @@ export interface ReplayState {
     untilTick: number | null;
     /** True once the replay reached `untilTick` or could not advance (missing orders, level ended). */
     finished: boolean;
-    /** Why it finished: `reached` its target tick, or `stalled` before it. Null while still going. */
+    /** Why it finished (see {@link ReplayEndReason}). Null while still going. */
     endReason: ReplayEndReason | null;
     /** Stretches skipped by jumping to a checkpoint, in tick order. */
     gaps: readonly ReplayGap[];
@@ -55,11 +55,13 @@ export interface ReplayCheckpoint {
 }
 
 /**
- * `stalled`: a tick could not advance before `untilTick`. Usually an order pause the log has no order
- * for: the replay's timing drifted from the recorded battle (ability code changed since it was played),
- * so the pause forms on a tick where nobody gave an order. Also when the level ended early.
+ * - `ended`: the level reached victory or defeat (also when that is on `untilTick` itself).
+ * - `reached`: got to `untilTick` with the battle still going.
+ * - `stalled`: a tick could not advance before `untilTick`. Usually an order pause the log has no order
+ *   for: the replay's timing drifted from the recorded battle (ability code changed since it was played),
+ *   so the pause forms on a tick where nobody gave an order.
  */
-export type ReplayEndReason = 'reached' | 'stalled';
+export type ReplayEndReason = 'ended' | 'reached' | 'stalled';
 
 /** Order rows a replay consumes: the server log (`BattleOrderRecord`) or any `{ atTick, order }` list. */
 export type ReplayOrderRow = Pick<BattleOrderRecord, 'atTick'> & { order: BattleOrder | BattleOrderRecord['order'] };
@@ -260,8 +262,8 @@ export class Replay {
     }
 
     /**
-     * Advance until `targetTick`. Stops early (and marks the replay finished) at `untilTick`, or when a tick
-     * fails to advance: the level ended, or the log has no orders for a pause and no checkpoint follows.
+     * Advance until `targetTick`. Stops early (and marks the replay finished) when the level ends, at
+     * `untilTick`, or when a tick fails to advance: the log has no orders for a pause and no checkpoint follows.
      * A stall with a later checkpoint jumps to it (which may pass `targetTick`).
      */
     private advanceTo(targetTick: number): void {
@@ -274,9 +276,13 @@ export class Replay {
             this.queueDueOrders();
             const before = this.engine.gameTick;
             this.engine.stepSimulationFixedTicks(1);
+            if (this.engine.state.levelEventManager.isTerminal) {
+                this.finish('ended');
+                break;
+            }
             this.resolveOrderPause();
             if (this.engine.gameTick === before) {
-                const next = this.engine.state.levelEventManager.isTerminal ? null : this.checkpointAfter(before);
+                const next = this.checkpointAfter(before);
                 if (next) {
                     this.recordGap(before, next.tick);
                     this.loadAnchor(next);

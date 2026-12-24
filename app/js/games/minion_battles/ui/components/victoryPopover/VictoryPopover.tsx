@@ -10,6 +10,7 @@ import { getFastVictorySequence, subscribeFastVictorySequence } from '../../../.
 import type { CampaignRewardsPayload } from '../../../storylines/questRun';
 import type { VictoryHealthConversion } from '../../../storylines/victoryHealthConversion';
 import { OPTIONAL_OBJECTIVES_HEADING, splitOptionalObjectives } from '../objectiveSections';
+import WatchReplayButton from '../WatchReplayButton';
 import HungerToHealthConversion from './HungerToHealthConversion';
 import VictoryRewardSections, { type VictoryMissionRewards } from './VictoryRewardSections';
 import { useVictorySequence } from './useVictorySequence';
@@ -71,6 +72,8 @@ interface VictoryPopoverProps {
      * the card widens to fit it.
      */
     nextMissionPicker?: React.ReactNode;
+    /** Plays the won battle back over this popover; the button is hidden without it. */
+    onWatchReplay?: () => void;
 }
 
 function prefersReducedMotion(): boolean {
@@ -221,6 +224,7 @@ export default function VictoryPopover({
     continueLabel = 'Continue',
     knowledge,
     nextMissionPicker,
+    onWatchReplay,
 }: VictoryPopoverProps) {
     const fast = useSyncExternalStore(subscribeFastVictorySequence, getFastVictorySequence, getFastVictorySequence);
     const [reducedMotion] = useState(prefersReducedMotion);
@@ -245,6 +249,7 @@ export default function VictoryPopover({
 
     const continueButtonClass =
         'px-6 py-2 bg-primary hover:bg-primary-hover text-secondary font-medium rounded transition-colors';
+    const watchReplayButton = onWatchReplay ? <WatchReplayButton onClick={onWatchReplay} /> : null;
 
     return (
         <div
@@ -314,7 +319,12 @@ export default function VictoryPopover({
                 {showContinue ? (
                     <div className="shrink-0 border-t border-border-custom px-5 py-3">
                         <Reveal durationMs={stageDurationMs('continue')}>
-                            {nextMissionPicker ?? (
+                            {nextMissionPicker ? (
+                            <>
+                            {nextMissionPicker}
+                            {watchReplayButton ? <div className="mt-3 flex justify-center">{watchReplayButton}</div> : null}
+                            </>
+                            ) : (
                             <>
                             {sideMissions && sideMissions.length > 0 && (
                                 <div className="mb-4">
@@ -333,7 +343,8 @@ export default function VictoryPopover({
                                     </div>
                                 </div>
                             )}
-                            <div className="flex justify-center">
+                            <div className="flex flex-wrap justify-center gap-3">
+                                {watchReplayButton}
                                 {/* Quest continuation: any party member claims the same next lobby. */}
                                 {questContinuation ? (
                                     <button

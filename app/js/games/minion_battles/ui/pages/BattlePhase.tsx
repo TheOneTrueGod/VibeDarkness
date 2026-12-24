@@ -76,6 +76,7 @@ import { useObjectivesPresenter } from './battlePhase/useObjectivesPresenter';
 import { useBattleSidebarPolling } from './battlePhase/useBattleSidebarPolling';
 import { useBattleHudPanelsPolling } from './battlePhase/useBattleHudPanelsPolling';
 import type { VictorySnapshot } from '../../storylines/victoryHealthConversion';
+import type { LobbyBattleRecording } from '../../replay/lobbyBattleReplay';
 import { useHudEffectCanvasBridge } from './battlePhase/useHudEffectCanvasBridge';
 import { useBattleTutorial } from './battlePhase/useBattleTutorial';
 import TutorialOverlay from '../components/tutorial/TutorialOverlay';
@@ -113,6 +114,11 @@ interface BattlePhaseProps {
     onVictory?: (missionResult: string, hungerLoss?: number, snapshot?: VictorySnapshot) => void;
     /** Called when defeat is achieved (all player units dead). */
     onDefeat?: () => void;
+    /**
+     * Called just before `onVictory` / `onDefeat` with what a replay of this battle needs. Only a page whose
+     * battle can be rebuilt from its order log reports one: the end screen offers Watch Replay on it.
+     */
+    onBattleRecorded?: (recording: LobbyBattleRecording) => void;
     /** Propagates Minion Battles BattleNet recovery overlay to GameScreen (`GET /heartbeat`-driven resync only). */
     onBattleNetResyncingChange?: (resyncing: boolean) => void;
     /** Header slot content, built by GameScreen (player/CI/lobby info). */
@@ -171,6 +177,7 @@ export default function BattlePhase({
     onActiveDarknessUpgradeNodeIds,
     onVictory,
     onDefeat,
+    onBattleRecorded,
     onBattleNetResyncingChange,
     headerSlot,
     sidebarSlot,
@@ -356,11 +363,22 @@ export default function BattlePhase({
     });
     const { activeWorldModifiers, ninjutsuPools } = useBattleHudPanelsPolling(sessionRef);
 
-    // BattleSession captures `onVictory` once at creation (mount-once lifecycle), so hand it a stable wrapper
-    // that reads the latest prop through a ref. The victory popover plays the objectives cross-off itself, so
-    // the snapshot only carries the rows still on the list (not the ones the objectives card already dismissed).
-    const onVictoryPropRef = useRef(onVictory);
-    onVictoryPropRef.current = onVictory;
+    // BattleSession captures `onVictory` / `onDefeat` once at creation (mount-once lifecycle), so hand it stable
+    // wrappers that read the latest props through a ref. The victory popover plays the objectives cross-off itself,
+    // so the snapshot only carries the rows still on the list (not the ones the objectives card already dismissed).
+    const outcomePropsRef = useRef({ onVictory, onDefeat, onBattleRecorded });
+    outcomePropsRef.current = { onVictory, onDefeat, onBattleRecorded };
+    const reportRecording = useCallback(() => {
+        const endTick = sessionRef.current?.getEngine()?.gameTick;
+        if (endTick == null) return;
+        outcomePropsRef.current.onBattleRecorded?.({
+            lobbyId: api.getLobbyId(),
+            gameId: api.getGameId(),
+            missionId,
+            viewerPlayerId: playerId,
+            endTick,
+        });
+    }, [api, missionId, playerId]);
     const dismissedObjectiveIdsRef = useRef<string[]>([]);
     const hideObjectivesForVictoryRef = useRef<() => void>(() => undefined);
     const victoryForwardedRef = useRef(false);
@@ -369,8 +387,9 @@ export default function BattlePhase({
             if (victoryForwardedRef.current) return;
             victoryForwardedRef.current = true;
             hideObjectivesForVictoryRef.current();
+            reportRecording();
             const dismissed = new Set(dismissedObjectiveIdsRef.current);
-            onVictoryPropRef.current?.(
+            outcomePropsRef.current.onVictory?.(
                 missionResult,
                 hungerLoss,
                 snapshot
@@ -378,8 +397,12 @@ export default function BattlePhase({
                     : undefined,
             );
         },
-        [],
+        [reportRecording],
     );
+    const handleDefeat = useCallback(() => {
+        reportRecording();
+        outcomePropsRef.current.onDefeat?.();
+    }, [reportRecording]);
 
     const meshOrdersEnabled =
         useLobbySettingsOptional()?.values.meshOrders ?? DEFAULT_LOBBY_SETTING_VALUES.meshOrders;
@@ -394,7 +417,7 @@ export default function BattlePhase({
         onLoadDarknessUpgrades,
         onActiveDarknessUpgradeNodeIds,
         onVictory: handleVictory,
-        onDefeat,
+        onDefeat: handleDefeat,
         sessionRef,
         netRef,
         wireNetEvents,
