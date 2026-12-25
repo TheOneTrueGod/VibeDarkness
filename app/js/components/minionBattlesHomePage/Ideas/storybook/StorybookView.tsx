@@ -36,7 +36,12 @@ export function StorybookEntryList({
                                 key={entry.id}
                                 selected={entry.id === selectedId}
                                 onClick={() => onSelect(entry.id)}
-                                label={entry.name}
+                                label={entry.deprecated ? <span className="text-gray-400/80">{entry.name}</span> : entry.name}
+                                detail={
+                                    entry.deprecated ? (
+                                        <span className="rounded border border-gray-600 bg-black/30 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-gray-400">deprecated</span>
+                                    ) : undefined
+                                }
                             />
                         ))}
                     </div>

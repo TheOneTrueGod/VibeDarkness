@@ -21,6 +21,7 @@ import {
     WIND_WHIRL_PROJECTILE_TYPE,
 } from './windBladeDef';
 import { GREEN_THORN_PROJECTILE_TYPE, greenThornDef, thornDef, THORN_PROJECTILE_TYPE } from './thornDef';
+import { ironBoltDef, IRON_BOLT_PROJECTILE_TYPE } from './ironBoltDef';
 import {
     DEPLOYABLE_DELIVERY_PROJECTILE_TYPE,
     LEGACY_TURRET_DELIVERY_PROJECTILE_TYPE,
@@ -47,6 +48,7 @@ const registry: Record<string, IProjectileDef> = {
     [WIND_WHIRL_PROJECTILE_TYPE]: windWhirlDef,
     [THORN_PROJECTILE_TYPE]: thornDef,
     [GREEN_THORN_PROJECTILE_TYPE]: greenThornDef,
+    [IRON_BOLT_PROJECTILE_TYPE]: ironBoltDef,
     [DEPLOYABLE_DELIVERY_PROJECTILE_TYPE]: foldedDeployableDef,
     [LEGACY_TURRET_DELIVERY_PROJECTILE_TYPE]: foldedDeployableDef,
 };

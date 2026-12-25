@@ -452,7 +452,7 @@ export class Unit extends GameObject {
     /** Active EffectEmitters created from declarative `emitterDef` on AbilityTimingInterval. Keyed by `intervalId`. Runtime-only. */
     activeTimingEmitters: Map<string, import('../effects/EffectEmitter').EffectEmitter> = new Map();
 
-    /** Active sustained CastBehaviours for this unit's casts. Keyed by `${intervalId}_${behaviourIdx}`. Runtime-only. */
+    /** Active sustained CastBehaviours for this unit's casts, by `castBehaviourRecordKey`. Runtime-only. */
     activeCastBehaviours: Map<string, ActiveCastBehaviourRecord> = new Map();
 
     /**

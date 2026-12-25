@@ -11,6 +11,7 @@
  *    `.withImpactAt(impactAt)`, `.withKnockback(knockbackTier)` declaratively.
  *  - Supports an optional `onDamage` per-hit rider (bleed, bonus-damage, etc.).
  *  - Forwards `telegraph`, `abilityEvents`, `maxHits`, and all standard AbilityStatic meta.
+ *  - Optional look: `hitEffect` replaces the impact visual, `maxDrawnWidthPx` caps the size of everything drawn.
  *  - Defaults `movementLock.until` to `windupEnd + activeDuration` when not supplied.
  *  - Tags the ability `'melee'` by default (opt out with `melee: false`); caller `tags` are merged.
  *  - Passes through aiSettings; auto-derives maxRange from the hitbox when not provided.
@@ -27,6 +28,7 @@ import type {
 import type { AbilityEventRule } from '../events/AbilityEventRule';
 import type { CastBehaviourTickContext } from '../castBehaviourTypes';
 import type { Unit } from '../../game/units/Unit';
+import { Effect } from '../../game/effects/Effect';
 import { AbilityPhase, type AbilityTimingInterval } from '../abilityTimings';
 import { CastBehaviours } from '../CastBehaviours';
 import { meleeLineHitbox } from '../../hitboxes';
@@ -40,6 +42,14 @@ import { flatDamageFor, flatDamageGetDamage, flatDamageTooltip } from './flatDam
 // ---------------------------------------------------------------------------
 // Config interface
 // ---------------------------------------------------------------------------
+
+/** What is drawn where a strike lands. */
+export interface MeleeHitEffect {
+    /** Key in the effect registry. Its def is given `effectRadius` and `effectData.angle` (the way the strike goes). */
+    effectType: string;
+    /** Px. */
+    radius: number;
+}
 
 export interface MeleeStrikeConfig {
     // ---- Identity ----
@@ -59,6 +69,14 @@ export interface MeleeStrikeConfig {
     onDamage?: (ctx: CastBehaviourTickContext, unit: Unit, amountDealt: number) => void;
     /** Impact effect type string (default: `'punch'`). */
     impactType?: string;
+    /** Drawn on the spot where the strike lands, instead of the `impactType` visual that flies out from the caster. */
+    hitEffect?: MeleeHitEffect;
+    /**
+     * Nothing drawn for the strike is wider than this (px): it caps the telegraph circle and `hitEffect`, for small
+     * bodies whose attack must not look bigger than they are. The default punch has a fixed size (17 px across), so
+     * set `hitEffect` too when the limit is smaller.
+     */
+    maxDrawnWidthPx?: number;
 
     // ---- Hitbox ----
     /**
@@ -170,6 +188,23 @@ export interface MeleeStrikeConfig {
 }
 
 // ---------------------------------------------------------------------------
+// Look
+// ---------------------------------------------------------------------------
+
+/** Same as the default impact visual. */
+const HIT_EFFECT_SECONDS = 0.2;
+/** Half the line `PreviewRenderer` draws the telegraph circle with, which lies outside its radius. */
+const TELEGRAPH_LINE_HALF_WIDTH = 1;
+
+/** The telegraph as the ability carries it: it tracks its target by default, and its circle keeps to the size limit. */
+function resolveTelegraph(telegraph: AbilityTelegraph, maxDrawnWidthPx: number | undefined): AbilityTelegraph {
+    if (telegraph.kind === 'groundTiles') return telegraph;
+    const tracked = { ...telegraph, trackTarget: telegraph.trackTarget ?? true };
+    if (tracked.kind !== 'shrinkingCircle' || maxDrawnWidthPx === undefined) return tracked;
+    return { ...tracked, startRadius: Math.min(tracked.startRadius, maxDrawnWidthPx / 2 - TELEGRAPH_LINE_HALF_WIDTH) };
+}
+
+// ---------------------------------------------------------------------------
 // Factory
 // ---------------------------------------------------------------------------
 
@@ -201,6 +236,15 @@ export function defineMeleeStrike(config: MeleeStrikeConfig): AbilityStatic {
             backwardDistance: config.backwardDistance ?? 0,
         })
         .withDamage((ctx) => flatDamageFor(config.id, config.damage, ctx.caster));
+
+    if (config.hitEffect) {
+        const { effectType, radius } = config.hitEffect;
+        const effectRadius = Math.min(radius, (config.maxDrawnWidthPx ?? Infinity) / 2);
+        behaviour = behaviour.withImpactVFX((ctx, _hitUnits, x, y) => {
+            const angle = Math.atan2(y - ctx.caster.y, x - ctx.caster.x);
+            ctx.engine.addEffect(new Effect({ x, y, duration: HIT_EFFECT_SECONDS, effectType, effectRadius, effectData: { angle } }));
+        });
+    }
 
     if (config.knockbackTier !== undefined) {
         behaviour = behaviour.withKnockback(config.knockbackTier);
@@ -253,11 +297,7 @@ export function defineMeleeStrike(config: MeleeStrikeConfig): AbilityStatic {
         targets: config.targets ?? [{ type: 'unit', label: 'Target' }],
         abilityTimings: ABILITY_TIMINGS,
         aiSettings,
-        telegraph: config.telegraph
-            ? config.telegraph.kind === 'groundTiles'
-                ? config.telegraph
-                : { ...config.telegraph, trackTarget: config.telegraph.trackTarget ?? true }
-            : undefined,
+        telegraph: config.telegraph ? resolveTelegraph(config.telegraph, config.maxDrawnWidthPx) : undefined,
         trackTargetUntilLabel: config.trackTargetUntilLabel,
         abilityEvents: config.abilityEvents,
         movementLock: { until: movementLockUntil },

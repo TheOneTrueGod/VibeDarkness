@@ -41,6 +41,8 @@ export interface StorybookEntry {
     name: string;
     /** One line under the name in the preview header. */
     description?: string;
+    /** Superseded, kept for reference: the left list greys the name and adds a "deprecated" badge. The page itself is unchanged. */
+    deprecated?: boolean;
     controls: readonly StorybookControl[];
     /**
      * Renders the examples for the current control values. `setValue` changes a control from inside the preview

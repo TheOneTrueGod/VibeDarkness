@@ -26,7 +26,6 @@ import { SEGMENT_60_48_SPARRING_PIT } from '../MapSegments/castle/60_48_sparring
 import { SEGMENT_59_47_ARCHERY_GREEN } from '../MapSegments/castle/59_47_archery_green';
 import { SEGMENT_59_44_MASTER_BEDROOM } from '../MapSegments/castle/59_44_master_bedroom';
 import { SEGMENT_59_45_ROYAL_BATHS } from '../MapSegments/castle/59_45_royal_baths';
-import { SEGMENT_60_45_PRIVY_CHAMBER } from '../MapSegments/castle/60_45_privy_chamber';
 import {
     CAMPSITE_CH3_CROSSROADS,
     CAMPSITE_CH3_CROSSROADS_MISSION_ID,
@@ -49,7 +48,12 @@ import {
     type CastleMission,
 } from './castle/castleMission';
 import { MAGICIAN_FAMILIAR_RESPAWN_SECONDS } from './castle/wizardsTowerCast';
-import { COURT_CRYSTAL_COUNT, COURT_MAGICIAN_OBJECTIVE_ID, PLACEHOLDER_BOSS_OBJECTIVE_ID } from './castle/castleBosses';
+import {
+    COURT_CRYSTAL_COUNT,
+    COURT_MAGICIAN_OBJECTIVE_ID,
+    JAILOR_OBJECTIVE_ID,
+    PLACEHOLDER_BOSS_OBJECTIVE_ID,
+} from './castle/castleBosses';
 import { CASTLE_SPAWN_PRESETS } from './castle/castleSpawnPresets';
 import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRunner';
 import { CASTLE_CROSSROADS, CASTLE_CROSSROADS_MISSION_ID } from './014_castle_crossroads';
@@ -99,10 +103,12 @@ const WALKS: { mission: CastleMission; script: { objectives: { reach_exit: strin
     { mission: WEST_WALL_WALK, script: chapter3Scripts.west_wall_walk },
     { mission: ROYAL_CHAMBERS, script: chapter3Scripts.royal_chambers },
 ];
-/** Placeholder-boss missions (an Alpha Wolf on the boss POI). The Garden Heart has its own fight (`castle/gardenHeartMission.test.ts`). */
+/**
+ * Placeholder-boss missions (an Alpha Wolf on the boss POI). The Garden Heart and the Royal Bedchamber have their own
+ * fights (`castle/gardenHeartMission.test.ts`, `castle/gaolYard.test.ts`).
+ */
 const PLACEHOLDER_BOSSES: { mission: CastleMission; script: { objectives: { defeat_boss: string } } }[] = [
     { mission: THE_KINGS_COURT, script: chapter3Scripts.the_kings_court },
-    { mission: ROYAL_BEDCHAMBER, script: chapter3Scripts.royal_bedchamber },
 ];
 const CASTLE_MISSIONS: CastleMission[] = [
     CASTLE_CROSSROADS, GREAT_HALL, THE_KINGS_COURT, TRAINING_GROUNDS, KENNELS_AND_RANGE,
@@ -187,6 +193,9 @@ describe('chapter 3 castle main path', () => {
         expect(GARDEN_HEART.battleObjectives.map((o) => [o.id, o.label])).toEqual([
             [PLACEHOLDER_BOSS_OBJECTIVE_ID, chapter3Scripts.garden_heart.objectives.defeat_boss],
         ]);
+        expect(ROYAL_BEDCHAMBER.battleObjectives.map((o) => [o.id, o.label])).toEqual([
+            [JAILOR_OBJECTIVE_ID, chapter3Scripts.royal_bedchamber.objectives.defeat_boss],
+        ]);
         expect(WIZARDS_TOWER.battleObjectives.map((o) => [o.id, o.label])).toEqual(
             Object.entries(chapter3Scripts.wizards_tower.objectives),
         );
@@ -206,7 +215,7 @@ describe('chapter 3 castle main path', () => {
         }
     });
 
-    it("the king's court and the royal bedchamber are a placeholder Alpha Wolf on the boss spot, reachable from the entry", () => {
+    it("the king's court is a placeholder Alpha Wolf on the boss spot, reachable from the entry", () => {
         for (const { mission } of PLACEHOLDER_BOSSES) {
             const id = mission.missionId;
             expect(mission.missionType, id).toBe('boss');
@@ -798,29 +807,14 @@ describe('chapter 3 castle main path', () => {
         expect(getNextVictoryMissionId(ROYAL_CHAMBERS_MISSION_ID, [WorldOfDarknessStoryline])).toBe(ROYAL_BEDCHAMBER_MISSION_ID);
     });
 
-    it('the royal chambers end at the privy chamber door, where the bedchamber fight starts, and the boss is in the master bedroom', () => {
+    it('the bedchamber fight is a 2x2 block that takes in both of the royal chambers', () => {
         expect(ROYAL_CHAMBERS.rooms.layout.flat().map((c) => c?.kind === 'segment' && c.id)).toEqual([
             SEGMENT_59_44_MASTER_BEDROOM.id, SEGMENT_59_45_ROYAL_BATHS.id,
         ]);
+        const fightRooms = ROYAL_BEDCHAMBER.rooms.layout.flat().map((c) => c?.kind === 'segment' && c.id);
+        expect(fightRooms).toEqual(expect.arrayContaining([SEGMENT_59_44_MASTER_BEDROOM.id, SEGMENT_59_45_ROYAL_BATHS.id]));
         expect(ROYAL_BEDCHAMBER.rooms.cols).toBe(2);
         expect(ROYAL_BEDCHAMBER.rooms.rows).toBe(2);
-        // 027's exit and 028's entry are the two sides of the baths -> privy chamber door.
-        const exit = castlePoiMapPosition(castlePoi(SEGMENT_59_45_ROYAL_BATHS, '59_45_exit_east'));
-        const entry = castlePoiMapPosition(castlePoi(SEGMENT_60_45_PRIVY_CHAMBER, '60_45_entry_west'));
-        expect(Math.hypot(exit.x - entry.x, exit.y - entry.y)).toBeLessThan(4 * (castleMapPosition(59, 44).x - castleMapPosition(58, 44).x) / 22);
-        expect(ROYAL_BEDCHAMBER.bossCell).toEqual(castlePoiCell(ROYAL_BEDCHAMBER.rooms, castlePoi(SEGMENT_59_44_MASTER_BEDROOM, '59_44_boss')));
-        // The bedroom can be reached from the privy chamber both through the baths and through the solar:
-        // shut either door into it and the boss is still reachable.
-        const bathsDoor = [{ col: 10, row: 21 }, { col: 11, row: 21 }]; // bedroom -> baths (59_44 south wall)
-        const solarDoor = [{ col: 21, row: 10 }, { col: 21, row: 11 }]; // bedroom -> solar (59_44 east wall)
-        for (const door of [bathsDoor, solarDoor]) {
-            const grid = ROYAL_BEDCHAMBER.createTerrain();
-            for (const c of door) {
-                expect(TERRAIN_PROPERTIES[grid.get(c.col, c.row)].passable, `${c.col},${c.row}`).toBe(true);
-                grid.set(c.col, c.row, TerrainType.Brick);
-            }
-            expect(walkable(grid, ROYAL_BEDCHAMBER.entryCell, ROYAL_BEDCHAMBER.bossCell!), `${door[0]!.col},${door[0]!.row} shut`).toBe(true);
-        }
     });
 
     it('royal chambers branch nodes sit on their tiles', () => {

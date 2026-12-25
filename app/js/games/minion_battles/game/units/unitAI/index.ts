@@ -20,6 +20,7 @@ import { COURT_MAGICIAN_AI_TREE } from './courtMagician/index';
 import { GARDEN_NODE_AI_TREE } from './gardenNode/index';
 import { BOUND_FIXTURE_AI_TREE } from './boundFixture/index';
 import { BOARD_PIECE_AI_TREE } from './boardPiece/index';
+import { SCRIPTED_BOSS_AI_TREE } from './scriptedBoss/index';
 
 export type { AIContext, AILightSource, UnitAITree, AINode, AIEdgeCondition, AINodeId } from './types';
 export { isNodeInTree } from './types';
@@ -96,6 +97,7 @@ const TREE_REGISTRY: Record<string, UnitAITree> = {
     gardenNode: GARDEN_NODE_AI_TREE,
     boundFixture: BOUND_FIXTURE_AI_TREE,
     boardPiece: BOARD_PIECE_AI_TREE,
+    scriptedBoss: SCRIPTED_BOSS_AI_TREE,
 };
 
 export function getUnitAITree(treeId: string): UnitAITree | null {

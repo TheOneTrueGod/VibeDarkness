@@ -273,6 +273,11 @@ export interface DamageOutcome {
     hit: boolean;
     /** Post-attacker-modifier damage passed to takeDamage. 0 when blocked. */
     amountDealt: number;
+    /**
+     * True when the attack reached the defender and was stopped (a facing block, or shields that soaked all of it).
+     * Absent on a clean miss (iFrames, untargetable), so `hit || blocked` means "it touched somebody".
+     */
+    blocked?: true;
 }
 
 /**
@@ -338,7 +343,7 @@ export function tryDamageOrBlock(
                 abilityId,
                 block,
             );
-            return { hit: false, amountDealt: 0 };
+            return { hit: false, amountDealt: 0, blocked: true };
         }
     }
     const attacker = (engine as { getUnit?: (id: string) => Unit | undefined }).getUnit?.(attackerId);
@@ -355,7 +360,7 @@ export function tryDamageOrBlock(
     // A 0-damage attack (one that only applies CC, like Pounce) still lands: it is a hit, not a block.
     if (modifiedDamage > 0 && breakdown.shieldAbsorbed >= modifiedDamage && breakdown.hpDamage <= 0) {
         fireAttackBlockedHooks(engine, abilityId, defender, attackInfo);
-        return { hit: false, amountDealt: 0 };
+        return { hit: false, amountDealt: 0, blocked: true };
     }
     if (!fireAbilityEvents) return { hit: true, amountDealt: modifiedDamage };
     triggerAbilityEventFromAttack({

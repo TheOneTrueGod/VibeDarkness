@@ -14,6 +14,7 @@ import {
     ENEMY_COURT_CRYSTAL,
     ENEMY_COURT_MAGICIAN,
     ENEMY_GARDEN_HEART,
+    ENEMY_JAILOR,
 } from '../../../../constants/enemyConstants';
 import { cellCentre } from './castleSpawnPresets';
 
@@ -122,5 +123,28 @@ export function gardenHeartBossSetup(centre: GridCell, objectiveLabel: string): 
                 : undefined;
             if (heart) growGardenTree(engine as unknown as GardenGrowContext, heart, 1, { faceToward });
         },
+    };
+}
+
+// --- The Jailor --------------------------------------------------------------
+
+export const JAILOR_OBJECTIVE_ID = PLACEHOLDER_BOSS_OBJECTIVE_ID;
+
+/**
+ * The Jailor fight: him at `at`, alone, and the defeat-him objective. The rest of the fight is not placed here: the
+ * yard round him is the mission's (`gaolYardLayout.ts`: terrain and directors), and his attacks, phases and rats live
+ * on the `jailor` def (`card_defs/19_enemy_jailor/`).
+ */
+export function jailorBossSetup(at: GridCell, objectiveLabel: string): CastleBossSetup {
+    return {
+        enemies: [{ ...ENEMY_JAILOR, position: cellCentre(at) }],
+        objectives: [
+            {
+                id: JAILOR_OBJECTIVE_ID,
+                objectiveType: ObjectiveType.KillTarget,
+                label: objectiveLabel,
+                toComplete: { type: 'unitDead', unitCharacterId: ENEMY_JAILOR.characterId },
+            },
+        ],
     };
 }

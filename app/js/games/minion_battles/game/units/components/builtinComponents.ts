@@ -13,3 +13,5 @@ import './nodeRegrowth';
 import './spawnerComponent';
 import './boardPiece';
 import './forcedCast';
+import './chainBind';
+import './proximityCast';

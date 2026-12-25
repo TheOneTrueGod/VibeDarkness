@@ -6,13 +6,10 @@ The third Chapter 3 boss, fought in the royal quarters part of the map. It intro
 
 ## The fight {section}
 
-### Placeholder
+### The Jailor
 
-**Status:** not started. It will be fought in the royal quarters part of the map, the Royal Bedchamber (`royal_bedchamber`, rooms `59_44` to `60_45`), and it introduces **time dilation**.
+**Status:** the fight is built; the upper left wing's missions are next. The Jailor is that wing's boss, fought in the Royal Bedchamber (`royal_bedchamber`, rooms `59_44` to `60_45`), now a prison yard. Play testing by a person is still to do.
 
-Nothing about the boss is decided. What the engine already has to build on:
+Time dilation comes in as a third of the yard where the heroes are slowed, moving each time the bell tolls. Code guide: `app/js/games/minion_battles/card_defs/19_enemy_jailor/AGENTS.md`.
 
-- Per-actor local time and tempo (haste and slow), world pace and Time Stop, in `game/time/`. The Crystal Laser already uses a Time Stop.
-- Focal dilations, where a dilated actor looks normal and the rest of the world slows.
-
-How time dilation becomes something the party uses, rather than something done to them, is the open question for [The Fallen King](plan:0010) too.
+How time dilation becomes something the party uses, rather than something done to them, is still open, for [The Fallen King](plan:0010) too.

@@ -16,6 +16,7 @@ import { GroundPatch, type GroundPatchConfig, type GroundPatchBehaviour } from '
 import { GroundTrail, GroundTrailPlanner, type GroundTrailConfig, type GroundTrailBehaviour, type GroundTrailPlannerBehaviour } from './GroundTrailBehaviour';
 import { terrainStrike, type TerrainStrikeBehaviour } from './TerrainStrikeBehaviour';
 import { pulse, type PulseConfig, type PulseBehaviour } from './PulseBehaviour';
+import { shapeStrike, type ShapeStrikeConfig, type ShapeStrikeBehaviour } from './ShapeStrikeBehaviour';
 import { arcSweep, type ArcSweepConfig, type ArcSweepBehaviour } from './ArcSweepBehaviour';
 import { SpinProjectileBlockBehaviour, type SpinProjectileBlockConfig } from './SpinProjectileBlockBehaviour';
 import { Arrange, type ArrangeConfig, type ArrangeBehaviour } from './ArrangeBehaviour';
@@ -74,6 +75,11 @@ export const CastBehaviours = {
     TerrainStrike: (): TerrainStrikeBehaviour => terrainStrike(),
     /** Repeated pulses through its window; the damage function receives the pulse number. */
     Pulse: (config: PulseConfig): PulseBehaviour => pulse(config),
+    /**
+     * A warned area made of shapes (circles, rings, lanes, sectors) that hits everyone inside once when its window
+     * closes. Put it on a windup interval and set `renderActivePreview: renderShapeStrikeTelegraph` on the ability.
+     */
+    ShapeStrike: (config: ShapeStrikeConfig): ShapeStrikeBehaviour => shapeStrike(config),
     /** A whirlwind: arc segments laid around the caster one after another, each a fading effect and a hitbox. Supports Echo. */
     ArcSweep: (config: ArcSweepConfig): ArcSweepBehaviour => arcSweep(config),
     /** A blade head spinning round the caster that blocks the enemy projectiles it passes over. */

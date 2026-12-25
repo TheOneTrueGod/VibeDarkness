@@ -30,6 +30,7 @@ describe('defineMeleeStrike tooltip / getDamage tokens', () => {
             getLocalPlayerUnit: () => ({
                 getDamageModifier: () => ({ flatAmt: 0, multiplier }),
                 stackSize: 1,
+                abilityModifiers: {},
             }),
         };
         const lines = melee.getTooltipText(gameState);
@@ -39,6 +40,7 @@ describe('defineMeleeStrike tooltip / getDamage tokens', () => {
         const caster = {
             getDamageModifier: () => ({ flatAmt: 0, multiplier }),
             stackSize: 1,
+            abilityModifiers: {},
         } as unknown as Unit;
         expect(melee.getDamage?.(caster)).toBe(8 * 1.4);
     });
@@ -55,6 +57,7 @@ describe('defineMeleeStrike tooltip / getDamage tokens', () => {
             getLocalPlayerUnit: () => ({
                 getDamageModifier: () => ({ flatAmt: 0, multiplier: 1.4 }),
                 stackSize: 1,
+                abilityModifiers: {},
             }),
         };
         expect(legacy.getTooltipText(gameState)).toEqual(['Deal {14} damage']);

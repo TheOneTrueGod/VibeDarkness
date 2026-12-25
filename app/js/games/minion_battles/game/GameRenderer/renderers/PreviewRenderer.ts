@@ -30,7 +30,10 @@ import { selectTargetPool } from '../../../abilities/targetPool';
 import { areEnemies } from '../../teams';
 import { getUnitDetection, isDetectionVisible } from '../../visibility/teamPerception';
 import type { TeamId } from '../../teams';
+import { clampToChain, clampWalkToChain } from '../../chains/chainGeometry';
+import { chainOn } from '../../units/components/chainBind';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
+import { cutMoveToReach } from '../../../terrain/playerMovePath';
 import type { AssetRegistry } from '../AssetRegistry';
 import type { OverlayRenderer } from './OverlayRenderer';
 import type { AbilityStatic, AbilityTelegraph, IAbilityPreviewGraphics } from '../../../abilities/Ability';
@@ -52,16 +55,26 @@ import type { HitboxPreviewCaster } from '../../../hitboxes/Hitbox';
 /**
  * Pure geometry for the lunge preview. Returns null when the aim point is already
  * within the hitbox range (no lunge needed) or the direction is degenerate.
+ * The lunge of a chained caster ends inside its chain, and the strike starts from there.
  */
 function computeLungePreviewState(
-    caster: HitboxPreviewCaster,
+    caster: Unit,
     mouseWorld: { x: number; y: number },
     hitboxMax: number,
     lungeMax: number,
-    engine?: unknown,
+    engine: GameEngine,
 ): { virtualX: number; virtualY: number; adjustedMouse: { x: number; y: number }; dirX: number; dirY: number } | null {
-    const state = computeLungeAimState(caster, mouseWorld, hitboxMax, lungeMax, engine);
-    if (!state) return null;
+    const free = computeLungeAimState(caster, mouseWorld, hitboxMax, lungeMax, engine);
+    if (!free) return null;
+    const end = clampToChain(engine, caster, free.virtualX, free.virtualY);
+    const state = {
+        virtualX: end.x,
+        virtualY: end.y,
+        adjustedMouse: {
+            x: free.adjustedMouse.x + end.x - free.virtualX,
+            y: free.adjustedMouse.y + end.y - free.virtualY,
+        },
+    };
     const dx = state.virtualX - caster.x;
     const dy = state.virtualY - caster.y;
     const len = Math.sqrt(dx * dx + dy * dy);
@@ -393,7 +406,7 @@ export class PreviewRenderer {
             const hovered = getUnitAtPosition(targetingState.mouseWorld, engine.units);
             if (hovered) this.raisedUnitIds.add(hovered.id);
         }
-        this.renderMoveTargets(engine.units, localTeamId);
+        this.renderMoveTargets(engine, localTeamId);
         this.renderGhostPreviews(engine, localTeamId);
         this.renderActiveAbilityPreviews(engine, localTeamId);
         this.renderGhostPlanPreviews(engine, targetingState?.ghostPlans ?? {});
@@ -401,7 +414,8 @@ export class PreviewRenderer {
         for (const id of this.getHighlightedUnitIds()) this.raisedUnitIds.add(id);
     }
 
-    private renderMoveTargets(units: Unit[], localTeamId: TeamId): void {
+    private renderMoveTargets(engine: GameEngine, localTeamId: TeamId): void {
+        const units = engine.units;
         const activeIds = new Set<string>();
 
         for (const unit of units) {
@@ -436,9 +450,7 @@ export class PreviewRenderer {
                 }
             }
 
-            const pixelTarget = unit.movement.targetPixel;
-
-            this.drawPlayerMoveTargetPathWithCap(visual, unit.x, unit.y, unit.movement.path, pursuitTarget, pixelTarget);
+            this.drawPlayerWalk(visual, engine, unit, unit.movement.path, pursuitTarget, unit.movement.targetPixel);
         }
 
         for (const [key, visual] of this.moveTargetVisuals) {
@@ -446,6 +458,28 @@ export class PreviewRenderer {
                 visual.visible = false;
             }
         }
+    }
+
+    /** Draw where an ally's walk leads. A chained unit's ends where its chain does, as the walk itself will. */
+    private drawPlayerWalk(
+        g: Graphics,
+        engine: GameEngine,
+        unit: Unit,
+        path: { col: number; row: number }[],
+        pursuitTarget?: { x: number; y: number; circleRadius: number },
+        pixelTarget?: { x: number; y: number },
+    ): void {
+        const terrain = engine.terrainManager;
+        if (terrain && chainOn(unit)) {
+            const walk = { path, targetPixel: pursuitTarget ?? pixelTarget };
+            const cut = cutMoveToReach(terrain, unit.x, unit.y, walk, (x, y) => clampWalkToChain(engine, unit, x, y));
+            if (!cut) return;
+            if (cut !== walk) {
+                this.drawPlayerMoveTargetPathWithCap(g, unit.x, unit.y, cut.path, undefined, cut.targetPixel);
+                return;
+            }
+        }
+        this.drawPlayerMoveTargetPathWithCap(g, unit.x, unit.y, path, pursuitTarget, pixelTarget);
     }
 
     private drawPlayerMoveTargetPathWithCap(
@@ -554,10 +588,10 @@ export class PreviewRenderer {
                     }
                 } else {
                     const pursuit = entry.order.moveTargetUnitId ? engine.getUnit(entry.order.moveTargetUnitId) : undefined;
-                    this.drawPlayerMoveTargetPathWithCap(
+                    this.drawPlayerWalk(
                         this.ghostPreviewGraphics,
-                        unit.x,
-                        unit.y,
+                        engine,
+                        unit,
                         path,
                         pursuit?.isAlive() ? { x: pursuit.x, y: pursuit.y, circleRadius: pursuit.radius + 6 } : undefined,
                         entry.order.moveTargetPixel,

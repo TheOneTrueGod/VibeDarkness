@@ -32,6 +32,22 @@ import {
     WALL_BANNER_SVG,
 } from './hallFurnishingsSvg';
 import type { DoodadRunPieces } from './doodadRun';
+import {
+    CELL_BARS_CAPS,
+    CELL_BARS_PLAIN_SVG,
+    CELL_BARS_SVG,
+    CHAIN_RING_SVG,
+    GAOL_GATE_SVG,
+    LEDGER_DESK_SVG,
+    LISTENING_PIPE_CAPS,
+    LISTENING_PIPE_SVG,
+    RAT_GRATE_SVG,
+    STRAW_BED_SVG,
+    TALLY_SCRATCHES_SVG,
+    YARD_DRAIN_SVG,
+    YARD_LAMP_SVG,
+    YARD_POST_SVG,
+} from './gaolFurnishingsSvg';
 import { IRON_BARS_SVG } from './ironBarsSvg';
 import { KENNEL_CAGE_SVG } from './kennelCageSvg';
 import {
@@ -183,6 +199,28 @@ export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
     ClawMarks: inlay('ClawMarks', CLAW_MARKS_SVG, 2, 1),
     ScryingRim: inlay('ScryingRim', SCRYING_RIM_SVG, 5, 5),
     OrreryInlay: inlay('OrreryInlay', ORRERY_INLAY_SVG, 4, 4),
+
+    // Gaol (`gaolFurnishingsSvg.ts`). Cell fronts, beds, posts, pipes, the desk and the gate go on wall or blocked cells.
+    /** A barred cell front with a lock plate. Lay it as a run: `doodadRun(DOODAD_RUNS.gaolCellBars, ...)`. */
+    GaolCellBars: furnishing('GaolCellBars', CELL_BARS_SVG, 1, 1),
+    GaolCellBarsPlain: furnishing('GaolCellBarsPlain', CELL_BARS_PLAIN_SVG, 1, 1),
+    GaolCellBarsCapStart: furnishing('GaolCellBarsCapStart', CELL_BARS_CAPS.start, 1, 1),
+    GaolCellBarsCapEnd: furnishing('GaolCellBarsCapEnd', CELL_BARS_CAPS.end, 1, 1),
+    StrawBed: furnishing('StrawBed', STRAW_BED_SVG, 2, 1),
+    RatGrate: inlay('RatGrate', RAT_GRATE_SVG, 2, 1),
+    ChainRing: inlay('ChainRing', CHAIN_RING_SVG, 1, 1),
+    YardDrain: inlay('YardDrain', YARD_DRAIN_SVG, 2, 2),
+    YardPost: furnishing('YardPost', YARD_POST_SVG, 1, 1),
+    /** A brass speaking pipe along a wall, drawn east-west; its ends are horns. */
+    ListeningPipe: furnishing('ListeningPipe', LISTENING_PIPE_SVG, 1, 1),
+    ListeningPipeCapStart: furnishing('ListeningPipeCapStart', LISTENING_PIPE_CAPS.start, 1, 1),
+    ListeningPipeCapEnd: furnishing('ListeningPipeCapEnd', LISTENING_PIPE_CAPS.end, 1, 1),
+    LedgerDesk: furnishing('LedgerDesk', LEDGER_DESK_SVG, 2, 1),
+    GaolGate: furnishing('GaolGate', GAOL_GATE_SVG, 4, 1),
+    /** Old marks scratched into a wall cell. */
+    TallyScratches: inlay('TallyScratches', TALLY_SCRATCHES_SVG, 2, 1),
+    /** Drawn hanging south from a wall; turn it for the other walls. */
+    YardLamp: furnishing('YardLamp', YARD_LAMP_SVG, 1, 1),
 };
 
 const runOf = (id: string, centers: readonly string[] = [id]): DoodadRunPieces => ({
@@ -200,6 +238,8 @@ export const DOODAD_RUNS = {
     offeringSlab: runOf('OfferingSlab'),
     feastTable: { ...runOf('FeastTable'), drawn: 'northSouth' },
     highTable: runOf('HighTable'),
+    gaolCellBars: runOf('GaolCellBars', ['GaolCellBars', 'GaolCellBarsPlain']),
+    listeningPipe: runOf('ListeningPipe'),
 } satisfies Record<string, DoodadRunPieces>;
 
 export const PEW_DOODAD_ID = 'Pew';

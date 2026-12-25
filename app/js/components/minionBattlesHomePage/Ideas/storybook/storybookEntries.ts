@@ -32,6 +32,8 @@ import { WIZARDS_TOWER_STORY } from './entries/wizardsTowerStory';
 import { MISSION_FURNISHINGS_STORY } from './entries/missionFurnishingsStory';
 import { END_SCREENS_STORY } from './entries/endScreensStory';
 import { REALTIME_HUD_STORY } from './entries/realtimeHudStory';
+import { JAILOR_EFFECTS_STORY } from './entries/jailorEffectsStory';
+import { CHAPTER_3_STORIES, WING_IDEA_STORIES } from '../bossConcepts';
 
 /** A section's entries sorted by name, as the left list shows them. */
 function byName(entries: readonly StorybookEntry[]): readonly StorybookEntry[] {
@@ -47,7 +49,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'ability-effects',
         label: 'Ability effects',
-        entries: [GRAVITY_CIRCLES_STORY, LIGHT_CIRCLES_STORY, WINDDANCER_STORY, SINGULARITY_STORY, EFFECTS_STORY, CORPSES_STORY, ACTIVE_FRAME_LOCK_AUDIT_STORY, WIZARDS_TOWER_STORY],
+        entries: [GRAVITY_CIRCLES_STORY, LIGHT_CIRCLES_STORY, WINDDANCER_STORY, SINGULARITY_STORY, EFFECTS_STORY, CORPSES_STORY, ACTIVE_FRAME_LOCK_AUDIT_STORY, WIZARDS_TOWER_STORY, JAILOR_EFFECTS_STORY],
     },
     {
         id: 'battle-ui',
@@ -63,6 +65,16 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
         id: 'other',
         label: 'Other',
         entries: [TERRAIN_STORY, MISSION_FURNISHINGS_STORY, GARDEN_HEART_STORY, PLAN_DIAGRAMS_STORY],
+    },
+    {
+        id: 'chapter-3-brainstorm',
+        label: 'Chapter 3 brainstorm',
+        entries: CHAPTER_3_STORIES,
+    },
+    {
+        id: 'upper-left-wing',
+        label: 'Upper left wing ideas',
+        entries: WING_IDEA_STORIES,
     },
 ] satisfies StorybookSection[]).map((section) => ({ ...section, entries: byName(section.entries) }));
 

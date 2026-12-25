@@ -14,8 +14,8 @@ export function isUnitHeldByCast(unit: Unit, units: readonly Unit[]): boolean {
 
 /** True when one of `holder`'s own running casts holds `unit` (e.g. the pet its Spirit Storm is moving). */
 export function isUnitHeldByCastOf(unit: Unit, holder: Unit): boolean {
-    for (const [behaviourKey, rec] of holder.activeCastBehaviours) {
-        const held = rec.entry.behaviour.getHeldUnitIds?.(rec.active.castBehaviourPayloads?.[behaviourKey]);
+    for (const [recordKey, rec] of holder.activeCastBehaviours) {
+        const held = rec.entry.behaviour.getHeldUnitIds?.(rec.active.castBehaviourPayloads?.[rec.behaviourKey ?? recordKey]);
         if (held?.includes(unit.id)) return true;
     }
     return false;

@@ -3,7 +3,9 @@
  * Add a new director type here: its config to `DirectorConfig`, its def to `BUILTIN_DIRECTOR_TYPES`.
  */
 
+import { ARENA_FIRE_DIRECTOR, type ArenaFireDirectorConfig } from './arenaFire/arenaFireDirector';
 import { CHESS_BOARD_DIRECTOR, type ChessBoardDirectorConfig } from './chessBoard/chessBoardDirector';
+import { CLOSING_AREA_DIRECTOR, type ClosingAreaDirectorConfig } from './closingArea/closingAreaDirector';
 import { CRYSTAL_AMBUSH_DIRECTOR, type CrystalAmbushDirectorConfig } from './courtCrystals/crystalAmbushDirector';
 import { CRYSTAL_PATTERN_DIRECTOR, type CrystalPatternDirectorConfig } from './courtCrystals/crystalPatternDirector';
 import type { DirectorDef } from './directorTypes';
@@ -12,13 +14,17 @@ import {
     type OrderedActivationDirectorConfig,
 } from './orderedActivation/orderedActivationDirector';
 import { RESPAWNER_DIRECTOR, type RespawnerDirectorConfig } from './respawner/respawnerDirector';
+import { SLOW_SECTION_DIRECTOR, type SlowSectionDirectorConfig } from './slowSection/slowSectionDirector';
 
 export type DirectorConfig =
     | ChessBoardDirectorConfig
     | OrderedActivationDirectorConfig
     | RespawnerDirectorConfig
     | CrystalPatternDirectorConfig
-    | CrystalAmbushDirectorConfig;
+    | CrystalAmbushDirectorConfig
+    | ClosingAreaDirectorConfig
+    | ArenaFireDirectorConfig
+    | SlowSectionDirectorConfig;
 
 /** Importing this list is what registers the built-in types (`defineDirectorType` runs at module load). */
 export const BUILTIN_DIRECTOR_TYPES: readonly DirectorDef<any, any>[] = [
@@ -27,4 +33,7 @@ export const BUILTIN_DIRECTOR_TYPES: readonly DirectorDef<any, any>[] = [
     RESPAWNER_DIRECTOR,
     CRYSTAL_PATTERN_DIRECTOR,
     CRYSTAL_AMBUSH_DIRECTOR,
+    CLOSING_AREA_DIRECTOR,
+    ARENA_FIRE_DIRECTOR,
+    SLOW_SECTION_DIRECTOR,
 ];

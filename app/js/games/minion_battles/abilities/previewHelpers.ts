@@ -15,6 +15,7 @@
  */
 
 import type { ActivePreviewEngineContext, IAbilityPreviewGraphics, PetAbilitySource } from './Ability';
+import type { AbilityEngineContext } from './AbilityEngineContext';
 import type { Unit } from '../game/units/Unit';
 import type { ResolvedTarget } from '../game/types';
 import { getUnitAtPosition, petAnchorOptionsOf, resolveCasterPetAnchor } from './targeting';
@@ -22,6 +23,8 @@ import { findNearestEnemyInArea } from './nearestEnemyInArea';
 import { areEnemies } from '../game/teams';
 import { getDistanceBasedInaccuracy } from './gunInaccuracy';
 import { computeForcedDisplacement, type ForcedDisplacement } from '../game/forceMove';
+import { clampToChain } from '../game/chains/chainGeometry';
+import { chainOn } from '../game/units/components/chainBind';
 import type { TerrainManager } from '../terrain/TerrainManager';
 import { asCastPriorityEngine, resolveAbilitySourceUnits } from './abilitySourceUnits';
 import { CELL_SIZE } from '../terrain/TerrainGrid';
@@ -532,9 +535,11 @@ export function drawTerrainAwareMovementLine(
         endpointRadius?: number;
         /** Draw the full `maxDistance` along the aim, even when the aim point is closer. */
         travelFullDistance?: boolean;
+        /** Who dashes: on a chain the line stops where the chain does. */
+        mover?: Unit;
     } = {},
 ): ForcedDisplacement & { endX: number; endY: number } {
-    const { dx, dy, distance } = resolveTerrainAwareMovementDisplacement(
+    const free = resolveTerrainAwareMovementDisplacement(
         originX,
         originY,
         towardX,
@@ -544,7 +549,8 @@ export function drawTerrainAwareMovementLine(
         options.collisionStep ?? 4,
         options.travelFullDistance ?? false,
     );
-    return drawMovementLine(gr, originX, originY, { dx, dy, distance }, options);
+    const dash = options.mover ? holdDashOnChain(options.mover, free, options.gameState, options.collisionStep ?? 4) : free;
+    return drawMovementLine(gr, originX, originY, dash, options);
 }
 
 /**
@@ -733,9 +739,24 @@ export function createChargeCapsuleTargetPreview(
 }
 
 /**
+ * A dash of a chained caster ends inside its chain (`chainBind`), and before a wall on the way there, as
+ * `DashBehaviour.resolveDisplacement` plans it. Unchanged for a caster without a chain.
+ */
+function holdDashOnChain(caster: Unit, dash: ForcedDisplacement, gameState: unknown, collisionStep: number): ForcedDisplacement {
+    if (!gameState || !chainOn(caster)) return dash;
+    const end = clampToChain(gameState as AbilityEngineContext, caster, caster.x + dash.dx, caster.y + dash.dy);
+    const dx = end.x - caster.x;
+    const dy = end.y - caster.y;
+    if (Math.hypot(dx - dash.dx, dy - dash.dy) < 1e-6) return dash;
+    return resolveTerrainAwareMovementDisplacement(
+        caster.x, caster.y, end.x, end.y, Math.hypot(dx, dy), gameState, collisionStep, false,
+    );
+}
+
+/**
  * Preset: Terrain-aware pixel-target preview for dash/movement abilities.
  * Uses computeForcedDisplacement to show the actual reachable endpoint after terrain collision,
- * matching how DashBehaviour resolves movement at runtime.
+ * matching how DashBehaviour resolves movement at runtime. On a chain the line stops where the chain does.
  */
 export function createMovementTargetPreview(
     maxDistance: number,
@@ -750,7 +771,7 @@ export function createMovementTargetPreview(
             mouseWorld.x,
             mouseWorld.y,
             maxDistance,
-            { gameState, collisionStep },
+            { gameState, collisionStep, mover: caster },
         );
     };
 }

@@ -23,6 +23,7 @@ import type { SentryPatrolAITreeContext } from './sentryPatrol/context';
 import type { CourtMagicianAITreeContext } from './courtMagician/context';
 import type { GardenNodeAITreeContext } from './gardenNode/context';
 import type { BoardPieceAITreeContext } from './boardPiece/context';
+import type { ScriptedBossAITreeContext } from './scriptedBoss/context';
 
 /** Maps tree IDs to their typed context shape. Extend when adding a new tree. */
 export interface AITreeContextMap {
@@ -43,6 +44,7 @@ export interface AITreeContextMap {
     gardenNode: GardenNodeAITreeContext;
     boundFixture: UnitAIContextBase & { aiTree: 'boundFixture' };
     boardPiece: BoardPieceAITreeContext;
+    scriptedBoss: ScriptedBossAITreeContext;
 }
 
 export type AITreeId = keyof AITreeContextMap;

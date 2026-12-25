@@ -257,12 +257,17 @@ export const chapter3Scripts = {
         preMissionStory: preMissionLine('The master bedroom is cold and the bed is torn. Water drips somewhere in the baths below.'),
     },
     royal_bedchamber: {
-        name: 'The Royal Bedchamber',
-        description: 'Something has come back to the master bedroom.',
+        name: 'The Last Name',
+        description: 'The king had a prison built inside his own rooms, and its keeper is still at work.',
         objectives: {
-            defeat_boss: 'Defeat the beast in the bedchamber',
+            defeat_boss: 'Defeat the Jailor',
         },
-        preMissionStory: preMissionLine('A low growl comes from the bedchamber. Whatever tore the bed has come home.'),
+        preMissionStory: preMissionLine(
+            "These were the king's rooms. There is still a carpet. The bars go straight through it.",
+            'The yard gate is open. It was not open a moment ago. You go in, and it shuts behind you.',
+            'A man hung with keys stands at the far end with a list in his hand. Every name on it is crossed out but the last. The last line is blank.',
+            'He looks at you for a long time. Then he takes out his pen.',
+        ),
     },
     great_hall: {
         name: 'The Great Hall',

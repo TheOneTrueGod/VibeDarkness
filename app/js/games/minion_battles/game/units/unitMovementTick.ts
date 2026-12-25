@@ -20,6 +20,9 @@ import { tickWallUnstick } from './unitWallUnstick';
 import { localNow } from '../time/actorClock';
 import { shouldEphemeralUnitExpire } from './ephemeralExpiry';
 import { slideAlongTethers, type TetherUnitLookup } from '../tethers/tether';
+import { clampWalkToChain, holdStepOnChain, isStepHeldByChain } from '../chains/chainGeometry';
+import { chainOn } from './components/chainBind';
+import { cutMoveToReach } from '../../terrain/playerMovePath';
 import { stepUnitSteering } from './unitSteering';
 
 /** End a wait lockout immediately so the unit can act again. */
@@ -136,9 +139,9 @@ export type WalkStepResult = 'moved' | 'wall' | 'tether' | 'cell';
 export type CellCrossingGate = (unit: Unit, engine: EngineContext, nextCol: number, nextRow: number) => boolean;
 
 /**
- * Take one walking step toward `(nextX, nextY)`: slide along walls, then along tethers, then ask `isCellClosed`
- * when the step enters another cell, then move the unit and record its heading. Every kind of walking goes
- * through here; what to do when the step was not taken is up to the caller.
+ * Take one walking step toward `(nextX, nextY)`: stay within the unit's chain, slide along walls, then along tethers,
+ * then ask `isCellClosed` when the step enters another cell, then move the unit and record its heading. Every kind of
+ * walking goes through here; what to do when the step was not taken is up to the caller.
  */
 export function takeWalkStep(
     unit: Unit,
@@ -147,6 +150,11 @@ export function takeWalkStep(
     engine: EngineContext,
     isCellClosed: CellCrossingGate,
 ): WalkStepResult {
+    // A chained unit walks along the end of its chain, not past it.
+    const held = holdStepOnChain(engine, unit, nextX, nextY);
+    nextX = held.x;
+    nextY = held.y;
+
     // Never walk into rock. A waypoint can have been planned from a slightly different position
     // (crowd spacing and shoves move units), so the straight line may clip a wall corner: slide
     // along the wall on whichever axis stays clear.
@@ -272,6 +280,32 @@ export function tickUnitUpkeep(unit: Unit, dt: number, engine: unknown): void {
     }
 }
 
+/** A walking step that brings a unit closer to its target by less than this share of the step is no headway. */
+const NO_HEADWAY_SHARE = 0.1;
+
+/**
+ * A chained unit walks only as far as its chain lets it: a walk that would end past it ends at the nearest spot within
+ * it instead. Pursuits and goals an AI controller manages keep their target; the chain just holds those at its end.
+ * Returns false when there is nothing left to walk.
+ */
+function cutWalkToChain(unit: Unit, engine: EngineContext): boolean {
+    const { movement, walkIntent } = unit;
+    const terrain = engine.terrainManager;
+    if (!movement || !terrain || !chainOn(unit)) return true;
+    if (movement.targetUnitId !== undefined || walkIntent?.managed) return true;
+
+    const cut = cutMoveToReach(terrain, unit.x, unit.y, movement, (x, y) => clampWalkToChain(engine, unit, x, y));
+    if (cut === movement) return true;
+    if (!cut) {
+        clearUnitMovement(unit);
+        return false;
+    }
+    setUnitMovement(unit, cut.path, undefined, movement.pathfindingTick, cut.targetPixel);
+    // Still the walk that was ordered back then (`endWalkQueuedBeforeCast` compares this with later casts).
+    if (unit.walkIntent && walkIntent?.issuedTick !== undefined) unit.walkIntent.issuedTick = walkIntent.issuedTick;
+    return true;
+}
+
 export function updateUnit(unit: Unit, dt: number, engine: unknown, opts?: UnitMovementTickOptions): void {
     if (!opts?.skipUpkeep) tickUnitUpkeep(unit, opts?.upkeepDt ?? dt, engine);
 
@@ -355,6 +389,8 @@ export function updateUnit(unit: Unit, dt: number, engine: unknown, opts?: UnitM
         }
     }
 
+    if (!cutWalkToChain(unit, engine as EngineContext)) return;
+
     // Target: jittered position around the center of the next grid cell in the path
     const nextCell = unit.movement.path[0];
 
@@ -422,8 +458,22 @@ export function updateUnit(unit: Unit, dt: number, engine: unknown, opts?: UnitM
         nextY += (dy / dist) * step;
     }
 
+    const heldByChain = isStepHeldByChain(engine as EngineContext, unit, nextX, nextY);
     // Into a full cell, `checkCellCrossingOccupancy` puts a detour in front of the path instead of moving.
     const result = takeWalkStep(unit, nextX, nextY, engine as EngineContext, checkCellCrossingOccupancy);
+
+    const EPSILON = 1; // 1px tolerance
+
+    // At the end of its chain and getting no closer: the walk is over, or the unit would run on the spot and hold up
+    // whoever waits for it to arrive. An AI controller plans its own goals again, so those are left to it.
+    if (heldByChain && result !== 'cell' && !unit.walkIntent?.managed) {
+        const left = Math.hypot(targetX - unit.x, targetY - unit.y);
+        if (left > EPSILON && dist - left < step * NO_HEADWAY_SHARE) {
+            clearUnitMovement(unit);
+            return;
+        }
+    }
+
     // Walled in on both axes: drop the path to have it re-planned. Held by a tether: keep it.
     if (result === 'wall') unit.invalidateMovementPath();
     if (result !== 'moved') return;
@@ -432,7 +482,6 @@ export function updateUnit(unit: Unit, dt: number, engine: unknown, opts?: UnitM
     const remainingDx = targetX - unit.x;
     const remainingDy = targetY - unit.y;
     const remainingDistSq = remainingDx * remainingDx + remainingDy * remainingDy;
-    const EPSILON = 1; // 1px tolerance
     if (remainingDistSq <= EPSILON * EPSILON) {
         unit.movement.path.shift();
         if (unit.movement.path.length === 0) {

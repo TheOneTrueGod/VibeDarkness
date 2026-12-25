@@ -1,0 +1,108 @@
+/**
+ * Attack scripts: the order a scripted boss works through its attacks, as data on its unit def (`attackScript`), run
+ * by the `scriptedBoss` AI tree.
+ *
+ * - One `AttackScriptPhase` per unit phase (`phases` on the def): index 0 before the first one is entered. Entering a
+ *   phase starts its script from the top (`opener` once, then `loop` for ever). A unit phase past the end of the list
+ *   carries on with the last script.
+ * - Steps run one after the other. A `cast` waits until the unit can act, then casts; the next step starts when that
+ *   cast is over. `stalk` walks after the nearest enemy. `anyOrder` plays a group in a random order (seeded), never
+ *   starting with the step the last shuffle ended on, so the order cannot be learnt by heart.
+ * - The script decides when an ability is cast: its uses, and the schedule and range in its `aiSettings`, do not count.
+ *   Its `canUse`, tags and cost do. A cast that is not possible for 2 seconds is dropped, so a script never hangs.
+ * - Enemies are living fighters of a hostile team: no pets, illusions, structures or stand-ins. While there is none,
+ *   the script waits.
+ * - Durations are world seconds. State is plain JSON on the unit's AI context.
+ *
+ * Different from an ability rotation (`abilityRotation.ts`), which replays a queue in fixed windows of the round.
+ */
+
+/**
+ * Who a scripted cast is aimed at. Every pick breaks ties by unit order, so all clients agree. One that fits nobody
+ * (`chained` with no chain out, `farthestUnchained` with everybody chained) looks at all enemies instead: to skip the
+ * step in that case, give it an `onlyIf`. An ability without targets is not aimed.
+ */
+export type AttackScriptTarget =
+    /** Each living enemy in turn, so nobody is singled out. Default. */
+    | 'inTurn'
+    | 'nearest'
+    | 'farthest'
+    /** The farthest enemy without a chain on it. */
+    | 'farthestUnchained'
+    /** An enemy this unit has chained (in turn). */
+    | 'chained';
+
+/** Skip the step unless this holds when it comes up. `Chained` is chained by this unit, `Unchained` without any chain. */
+export type AttackScriptCondition = 'someoneChained' | 'nobodyChained' | 'someoneUnchained' | 'atLeastTwoEnemies';
+
+export type AttackScriptStep =
+    | { cast: string; at?: AttackScriptTarget; onlyIf?: AttackScriptCondition }
+    | { stalk: number; onlyIf?: AttackScriptCondition }
+    | { anyOrder: readonly AttackScriptStep[]; onlyIf?: AttackScriptCondition };
+
+export interface AttackScriptPhase {
+    opener?: readonly AttackScriptStep[];
+    loop: readonly AttackScriptStep[];
+}
+
+export interface AttackScriptDef {
+    phases: readonly AttackScriptPhase[];
+    /** While stalking, he stops this far (px, centre to centre) from the one he follows. */
+    stalkStopPx: number;
+}
+
+/** Every ability id a script can cast. */
+export function attackScriptAbilityIds(script: AttackScriptDef): string[] {
+    const ids = new Set<string>();
+    const visit = (steps: readonly AttackScriptStep[] | undefined): void => {
+        for (const step of steps ?? []) {
+            if ('cast' in step) ids.add(step.cast);
+            else if ('anyOrder' in step) visit(step.anyOrder);
+        }
+    };
+    for (const phase of script.phases) {
+        visit(phase.opener);
+        visit(phase.loop);
+    }
+    return [...ids];
+}
+
+/** Draw span for shuffles (2^30): the engine RNG's low bits cycle, so a small range would repeat the same orders. */
+const RNG_SPAN = 0x40000000;
+
+/**
+ * An `anyOrder` group in a random order whose first cast is not `lastCast`, the ability the previous shuffle ended on
+ * (unless the group has no other). `randomInt` has inclusive bounds.
+ */
+export function shuffleAttackGroup(
+    group: readonly AttackScriptStep[],
+    lastCast: string | undefined,
+    randomInt: (min: number, max: number) => number,
+): AttackScriptStep[] {
+    const below = (n: number): number => Math.floor((randomInt(0, RNG_SPAN - 1) / RNG_SPAN) * n);
+    const order = [...group];
+    const swap = (i: number, j: number): void => {
+        [order[i], order[j]] = [order[j]!, order[i]!];
+    };
+    for (let i = order.length - 1; i > 0; i--) swap(i, below(i + 1));
+
+    const castAt = (i: number): string | undefined => {
+        const step = order[i];
+        return step && 'cast' in step ? step.cast : undefined;
+    };
+    const first = order.findIndex((step) => 'cast' in step);
+    if (lastCast !== undefined && castAt(first) === lastCast) {
+        const others = order.map((_, i) => i).filter((i) => castAt(i) !== undefined && castAt(i) !== lastCast);
+        if (others.length > 0) swap(first, others[below(others.length)]!);
+    }
+    return order;
+}
+
+/** The ability a run of steps ends on, for the next shuffle. */
+export function lastCastOf(steps: readonly AttackScriptStep[]): string | undefined {
+    for (let i = steps.length - 1; i >= 0; i--) {
+        const step = steps[i]!;
+        if ('cast' in step) return step.cast;
+    }
+    return undefined;
+}

@@ -85,7 +85,38 @@ import {
     CHESS_KING_HP,
     CHESS_KING_LAST_STAND,
     COURT_CRYSTAL_CAST_TINT,
+    ENEMY_JAILOR,
+    ENEMY_GAOL_STAKE,
+    ENEMY_CELL_RAT,
 } from '../../../constants/enemyConstants';
+import {
+    CELL_RAT_BITE_ID,
+    CELL_RAT_HP,
+    CELL_RAT_SPEED,
+    GAOL_STAKE_HP_SOLO,
+    JAILOR_BASE_HP,
+    JAILOR_BELL_ID,
+    JAILOR_CHAIN_LANE_ID,
+    JAILOR_CHAIN_RING_ID,
+    JAILOR_CHARGE_ID,
+    JAILOR_DEAD_WEIGHT_ID,
+    JAILOR_DOUBLE_BELL_ID,
+    JAILOR_HP_PER_PLAYER,
+    JAILOR_KEYS,
+    JAILOR_KEYS_ID,
+    JAILOR_LAST_NAME_AT,
+    JAILOR_LAST_NAME_ID,
+    JAILOR_LOCKDOWN_AT,
+    JAILOR_RAT_PACKS,
+    JAILOR_RATS_ID,
+    JAILOR_REEL_ID,
+    JAILOR_SHACKLE_ID,
+    JAILOR_SLAM_ID,
+    JAILOR_SPEED,
+    JAILOR_TWIN_LANES_ID,
+} from '../../../card_defs/19_enemy_jailor/jailorConstants';
+import { JAILOR_ATTACK_SCRIPT } from '../../../card_defs/19_enemy_jailor/jailorScript';
+import { PROXIMITY_CAST_COMPONENT } from '../components/proximityCast';
 import { NODE_TREE_COMPONENT } from '../components/nodeTree';
 import { NODE_REGROWTH_COMPONENT } from '../components/nodeRegrowth';
 import { SPAWNER_COMPONENT } from '../components/spawnerComponent';
@@ -98,6 +129,7 @@ import { LOOP_SEQUENCE_SHOUT_PROVIDER, SHOUT_ON_HIT_COMPONENT } from '../compone
 import type { BoardLastStandDef, BoardMovesetId } from '../../boardPieces/boardTypes';
 import type { DamageTakenMultiplier, FlatDamageReduction } from '../flatDamageReduction';
 import type { UnitRenderOptions } from '../unitRenderOptions';
+import type { AttackScriptDef } from '../unitAI/scriptedBoss/attackScript';
 import {
     HIVE_GOURD_INTERVAL_SEC,
     HIVE_GOURD_BURST,
@@ -247,7 +279,10 @@ export type EnemyUnitId =
     | 'chess_bishop'
     | 'chess_rook'
     | 'chess_queen'
-    | 'chess_king';
+    | 'chess_king'
+    | 'jailor'
+    | 'gaol_stake'
+    | 'cell_rat';
 export type UnitDefId = PlayerUnitDefId | EnemyUnitId;
 
 /**
@@ -462,6 +497,15 @@ export interface UnitDefEntry {
     standsInFor?: string;
     /** Health ignores the number of players (no player-count multiplier). See `units/enemyHealthScaling.ts`. */
     fixedHealth?: boolean;
+    /**
+     * Health added per player instead of the player-count multiplier: a spawn has `hp + healthPerPlayer * players`.
+     * See `units/enemyHealthScaling.ts`.
+     */
+    healthPerPlayer?: number;
+    /** Who a hunting unit goes for first: enemies with a chain on them (`chainBind`), then the nearest. Default nearest. */
+    prefersPrey?: 'chained';
+    /** Attacks a unit on the `scriptedBoss` AI tree works through, per phase. See `unitAI/scriptedBoss/attackScript.ts`. */
+    attackScript?: AttackScriptDef;
 }
 
 
@@ -504,6 +548,40 @@ function chessPieceDef(
         ...def,
     };
 }
+
+/** How long the Jailor stands untouchable as a new phase begins (tick seconds). */
+const JAILOR_PHASE_BANNER_SEC = 1.5;
+
+function jailorPhase(id: string, label: string, threshold: number, banner: string): UnitPhaseDef {
+    return {
+        id,
+        label,
+        enterWhen: { kind: 'health_below_percent', threshold },
+        clampHitAtThreshold: true,
+        transition: {
+            kind: 'none',
+            durationSeconds: JAILOR_PHASE_BANNER_SEC,
+            invulnerableSeconds: JAILOR_PHASE_BANNER_SEC,
+            banner,
+        },
+    };
+}
+
+/** He sinks to his knees (the sprite wipes away from the top) and his chains fall apart. */
+const JAILOR_DEATH_SEQUENCE: DeathSequenceDef = {
+    pauseSeconds: 3.2,
+    pauseReason: 'jailor_death',
+    remnant: {
+        duration: 2.4,
+        shakeFrequencyHz: 4,
+        shakeAmplitudePx: 1.5,
+        shakeAmplitudeEndPx: 0,
+        dissolve: 'wipe',
+        sizePx: 60,
+        corruptionTint: false,
+    },
+    visualEffects: [{ type: 'effect', effectType: 'ChainBreak', duration: 0.7 }],
+};
 
 /** Court magic's lighter and darker colours, for the familiar's shouts and its reflection's pulse. */
 const COURT_GLOW = themeGlowPair(getThemeById('court_magic'));
@@ -1346,6 +1424,123 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         uiDescription:
             'A stone king that keeps to the back of its army and moves one square at a time. Whatever comes next to it, it strikes. The blow that should fell it does not: it flees five squares, untouchable, and calls in rooks, pawns and a queen round itself.',
     }, CHESS_KING_LAST_STAND),
+    // ---- The Jailor's yard (`card_defs/19_enemy_jailor/`). Only the rat has a `creatureType`: none of them is a creature of the dark. ----
+    jailor: {
+        bodyColor: 0x3b3f46,
+        displayName: 'The Jailor',
+        sprite: UNIT_SPRITE_URLS.jailor,
+        bestiary: {
+            abilityIds: [
+                JAILOR_SLAM_ID,
+                JAILOR_SHACKLE_ID,
+                JAILOR_CHAIN_LANE_ID,
+                JAILOR_CHAIN_RING_ID,
+                JAILOR_TWIN_LANES_ID,
+                JAILOR_DEAD_WEIGHT_ID,
+                JAILOR_CHARGE_ID,
+                JAILOR_BELL_ID,
+                JAILOR_DOUBLE_BELL_ID,
+                JAILOR_LAST_NAME_ID,
+                JAILOR_REEL_ID,
+                JAILOR_KEYS_ID,
+                JAILOR_RATS_ID,
+            ],
+        },
+        baseSpawn: ENEMY_JAILOR,
+        characterSpriteKey: 'jailor',
+        hp: JAILOR_BASE_HP,
+        healthPerPlayer: JAILOR_HP_PER_PLAYER,
+        speed: JAILOR_SPEED,
+        size: 'Giant',
+        stamina: 2,
+        perceptionRange: 900,
+        attackScript: JAILOR_ATTACK_SCRIPT,
+        combatCc: {
+            ccDurationResistPct: { ALL: 0.3 },
+            knockbackResistance: 1,
+        },
+        phases: [
+            jailorPhase('lockdown', 'Lockdown', JAILOR_LOCKDOWN_AT, 'He locks the yard down.'),
+            jailorPhase('last_name', 'The Last Name', JAILOR_LAST_NAME_AT, 'He takes every chain in his own hands.'),
+        ],
+        components: [
+            // Open the Cells as his health drops, never over a bell or The Last Name.
+            componentSpec(HP_STEP_COMPONENT, {
+                triggers: [
+                    {
+                        id: 'openCells',
+                        atHpFractions: JAILOR_RAT_PACKS.map((pack) => pack.healthBelow),
+                        abilityId: JAILOR_RATS_ID,
+                        castPerStep: true,
+                        deferWhileCasting: [JAILOR_BELL_ID, JAILOR_DOUBLE_BELL_ID, JAILOR_LAST_NAME_ID],
+                    },
+                ],
+            }),
+            // The key ring on whoever stays beside him.
+            componentSpec(PROXIMITY_CAST_COMPONENT, {
+                triggers: [
+                    {
+                        id: 'keys',
+                        abilityId: JAILOR_KEYS_ID,
+                        radiusPx: JAILOR_KEYS.radius,
+                        lingerSec: JAILOR_KEYS.lingerSec,
+                        everySec: JAILOR_KEYS.everySec,
+                        notDuring: [JAILOR_CHARGE_ID, JAILOR_BELL_ID, JAILOR_DOUBLE_BELL_ID, JAILOR_LAST_NAME_ID],
+                    },
+                ],
+            }),
+        ],
+        deathSequence: JAILOR_DEATH_SEQUENCE,
+        uiDescription:
+            'Keeper of the castle cells. Chains whoever is farthest from him, strikes round the stake that holds them, and tolls the yard bell. Stay beside him and he swings his keys.',
+    },
+    gaol_stake: {
+        bodyColor: 0x2b2f36,
+        displayName: 'Gaol Stake',
+        sprite: UNIT_SPRITE_URLS.gaol_stake,
+        bestiary: { abilityIds: [], hidden: true },
+        baseSpawn: ENEMY_GAOL_STAKE,
+        characterSpriteKey: 'gaol_stake',
+        // The shackle sets the exact health, by party size.
+        hp: GAOL_STAKE_HP_SOLO,
+        fixedHealth: true,
+        speed: 0,
+        size: 'Small',
+        stamina: 1,
+        perceptionRange: 0,
+        // Never pushed. It rises at its hero's feet, so the two may overlap.
+        tags: [UnitTag.Structure, UnitTag.BleedImmune],
+        crowdPassThrough: [PLAYER_CHARACTER_ID],
+        onDeathVisualEffects: [{ type: 'particleRing', imageKey: 'rockChip', count: 5 }],
+        uiDescription: 'An iron stake with a chain on it. Break it and the chain comes off.',
+    },
+    cell_rat: {
+        bodyColor: 0x4a4038,
+        displayName: 'Cell Rat',
+        sprite: UNIT_SPRITE_URLS.cell_rat,
+        bestiary: { abilityIds: [CELL_RAT_BITE_ID] },
+        baseSpawn: ENEMY_CELL_RAT,
+        characterSpriteKey: 'cell_rat',
+        hp: CELL_RAT_HP,
+        fixedHealth: true,
+        speed: CELL_RAT_SPEED,
+        size: 'Tiny',
+        stamina: 1,
+        perceptionRange: 900,
+        creatureType: 'beast',
+        prefersPrey: 'chained',
+        maxPerTile: 3,
+        spawnDef: { type: 'burstRise', duration: 0.5, riseHeight: 10 },
+        onDeathVisualEffects: [{
+            type: 'remnant',
+            duration: 0.35,
+            dissolve: 'fade',
+            shakeAmplitudePx: 0,
+            sizePx: 24,
+            corruptionTint: false,
+        }],
+        uiDescription: 'A rat from under the cells. Small, quick, and fond of anyone who cannot get away.',
+    },
 };
 
 /** Enemy def ids (every def except the player), in registry order. */

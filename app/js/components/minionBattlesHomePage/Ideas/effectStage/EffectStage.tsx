@@ -10,13 +10,14 @@
  * screen, the app is destroyed (which releases the context) and the stage keeps its size as an empty box;
  * scrolling back builds a fresh scene.
  */
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef } from 'react';
 import { Application, Container, Graphics } from 'pixi.js';
 import { Unit } from '../../../../games/minion_battles/game/units/Unit';
 import { renderUnit, type IUnitRenderContext } from '../../../../games/minion_battles/game/units/unit_defs/unitDef';
 import type { Effect } from '../../../../games/minion_battles/game/effects/Effect';
 import { createEffectVisual, effectDrawsUnderUnits, updateEffectVisual } from '../../../../games/minion_battles/game/effect_defs';
 import type { IEffectRenderContext } from '../../../../games/minion_battles/game/effect_defs/types';
+import { useNearViewport } from './useNearViewport';
 
 /** The battle camera's closest and farthest zoom (`Camera.ZOOM_LEVELS`). */
 const VIEWS = [
@@ -69,38 +70,6 @@ export interface EffectScene {
      * effects are). Called every frame per view; the layer starts empty and is the scene's to fill and reuse.
      */
     paintOverlay?(layer: Container, view: number): void;
-}
-
-/** The nearest ancestor that scrolls vertically, or null for the page itself. */
-function scrollParent(el: HTMLElement): HTMLElement | null {
-    for (let p = el.parentElement; p; p = p.parentElement) {
-        if (/(auto|scroll|overlay)/.test(getComputedStyle(p).overflowY)) return p;
-    }
-    return null;
-}
-
-/**
- * True while `ref`'s element is on screen or within `margin` of it. The margin is measured from the
- * nearest scrolling panel (the Storybook and plan pages scroll an inner panel, and an observer's margin
- * only widens its root, not the panels that clip it). Without IntersectionObserver (old browsers, jsdom)
- * it is always true.
- */
-function useNearViewport(ref: RefObject<HTMLElement | null>, margin: string): boolean {
-    const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
-    useEffect(() => {
-        const el = ref.current;
-        if (!el || typeof IntersectionObserver === 'undefined') return;
-        const observer = new IntersectionObserver(
-            (entries) => {
-                const entry = entries[entries.length - 1];
-                if (entry) setNear(entry.isIntersecting);
-            },
-            { root: scrollParent(el), rootMargin: margin },
-        );
-        observer.observe(el);
-        return () => observer.disconnect();
-    }, [ref, margin]);
-    return near;
 }
 
 /**

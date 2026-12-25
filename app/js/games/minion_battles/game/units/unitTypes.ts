@@ -205,7 +205,17 @@ export interface UnitConfig {
 }
 
 /** Active sustained CastBehaviour record keyed by `${intervalId}_${behaviourIdx}`. Runtime-only. */
+/**
+ * Key of a cast behaviour's record on its unit. It names the ability, so two casts that run at once (a boss swinging
+ * his keys during a slam) keep their records apart even when their windows share an id.
+ */
+export function castBehaviourRecordKey(abilityId: string, behaviourKey: string): string {
+    return `${abilityId}:${behaviourKey}`;
+}
+
 export interface ActiveCastBehaviourRecord {
+    /** `${intervalId}_${behaviourIdx}`: the entry's key within its own cast (`castBehaviourPayloads`). Default the record's key. */
+    behaviourKey?: string;
     entry: CastBehaviourEntry;
     intervalStart: number;
     intervalEnd: number;

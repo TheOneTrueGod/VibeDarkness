@@ -44,6 +44,7 @@ import { getSelectTargetDefsFromTimings } from '../../abilities/targeting';
 import { findSelectGateSplit, selectGateDeferredIds } from '../interaction/selectTargetLookahead';
 import { fizzleUnitActiveAbility } from './unitAbilityLifecycle';
 import { resolveFiringConditionalCancel } from './unitAbilityQueries';
+import { castBehaviourRecordKey } from './unitTypes';
 import { requestReactionFrame } from '../reactions/reactionFrame';
 import { resolveCastBehaviourTarget } from '../../abilities/resolveCastBehaviourTarget';
 import { resolveActiveAbilityMode } from '../../abilities/resolveAbilityMode';
@@ -258,7 +259,8 @@ function startCastBehaviourEntry(
     entry.behaviour.onSetup?.(setupCtx);
 
     if (resolvedEnd !== null) {
-        unit.activeCastBehaviours.set(behaviourKey, {
+        unit.activeCastBehaviours.set(castBehaviourRecordKey(active.abilityId, behaviourKey), {
+            behaviourKey,
             entry,
             intervalStart: resolvedStart,
             intervalEnd: resolvedEnd,
@@ -310,12 +312,14 @@ export function rehydrateSustainedCastBehaviours(
         for (let bIdx = 0; bIdx < behaviours.length; bIdx++) {
             const entry = behaviours[bIdx]!;
             const behaviourKey = `${interval.id}_${bIdx}`;
-            if (!fired.has(behaviourKey) || unit.activeCastBehaviours.has(behaviourKey)) continue;
+            const recordKey = castBehaviourRecordKey(active.abilityId, behaviourKey);
+            if (!fired.has(behaviourKey) || unit.activeCastBehaviours.has(recordKey)) continue;
             if (entry.timingEnd === undefined) continue;
             const resolvedStart = resolveBehaviourTimingRef(entry.timingStart, interval.start, interval.end);
             const resolvedEnd = resolveBehaviourTimingRef(entry.timingEnd, interval.start, interval.end);
             if (prevElapsed >= resolvedEnd) continue;
-            unit.activeCastBehaviours.set(behaviourKey, {
+            unit.activeCastBehaviours.set(recordKey, {
+                behaviourKey,
                 entry,
                 intervalStart: resolvedStart,
                 intervalEnd: resolvedEnd,
@@ -587,7 +591,8 @@ export function tickUnitActiveAbilities(
                 const entry = effectiveBehavioursExit[bIdx]!;
                 if (!exited.has(interval.id)) continue;
                 const behaviourKey = `${interval.id}_${bIdx}`;
-                const rec = unit.activeCastBehaviours.get(behaviourKey);
+                const recordKey = castBehaviourRecordKey(active.abilityId, behaviourKey);
+                const rec = unit.activeCastBehaviours.get(recordKey);
                 if (!rec) continue;
                 const target = resolveCastBehaviourTarget(entry, interval, active, unit, ability, engine);
                 const tickCtx: import('../../abilities/castBehaviourTypes').CastBehaviourTickContext = {
@@ -609,7 +614,7 @@ export function tickUnitActiveAbilities(
                     isLastTick: true,
                 };
                 entry.behaviour.onTick?.(tickCtx);
-                unit.activeCastBehaviours.delete(behaviourKey);
+                unit.activeCastBehaviours.delete(recordKey);
             }
         }
 
@@ -670,8 +675,9 @@ export function tickUnitActiveAbilities(
         // Evade-break (evade ability) is handled by the loop below.
         const distBreak = detectAndFreezeTelegraphDistanceBreak(unit, active, ability, currentTime, engine);
         if (distBreak) {
-            for (const [behaviourKey, rec] of unit.activeCastBehaviours) {
+            for (const [recordKey, rec] of unit.activeCastBehaviours) {
                 if (rec.active !== active) continue;
+                const behaviourKey = rec.behaviourKey ?? recordKey;
                 const fallback = rec.active.targets[rec.entry.targetIndex ?? 0];
                 if (fallback?.type !== 'unit' || fallback.unitId !== distBreak.unitId) continue;
                 const baseCtx: CastBehaviourBaseContext = {
@@ -731,7 +737,8 @@ export function tickUnitActiveAbilities(
             const snapshot = { x: unit.x, y: unit.y };
             for (const otherUnit of engine.units) {
                 if (otherUnit.id === unit.id) continue;
-                for (const [behaviourKey, rec] of otherUnit.activeCastBehaviours) {
+                for (const [recordKey, rec] of otherUnit.activeCastBehaviours) {
+                    const behaviourKey = rec.behaviourKey ?? recordKey;
                     // Resolve the target for this behaviour, checking targetsByLabel first.
                     const evadeFallback = rec.active.targets[rec.entry.targetIndex ?? 0];
                     let behaviourTarget = evadeFallback;
@@ -797,8 +804,9 @@ export function tickUnitActiveAbilities(
         }
 
         // castBehaviours: per-tick for active sustained behaviours belonging to this cast
-        for (const [behaviourKey, rec] of unit.activeCastBehaviours) {
+        for (const [recordKey, rec] of unit.activeCastBehaviours) {
             if (rec.active !== active) continue;
+            const behaviourKey = rec.behaviourKey ?? recordKey;
             const windowLen = rec.intervalEnd - rec.intervalStart;
             const rawProgress = windowLen > 0 ? (currentTime - rec.intervalStart) / windowLen : 1;
             const rawPrevProgress = windowLen > 0 ? (safePrevTime - rec.intervalStart) / windowLen : 0;
@@ -840,7 +848,7 @@ export function tickUnitActiveAbilities(
             };
             rec.entry.behaviour.onTick?.(tickCtx);
             if (tickCtx.isFirstTick) rec.firstTickDone = true;
-            if (windowEnded) unit.activeCastBehaviours.delete(behaviourKey);
+            if (windowEnded) unit.activeCastBehaviours.delete(recordKey);
             if (rec.fireOnHitAtFirstTick && tickCtx.isFirstTick && rec.onProjectileHit?.length) {
                 const contextTargetUnit =
                     target.type === 'unit' ? engine.getUnit(target.unitId!) : undefined;

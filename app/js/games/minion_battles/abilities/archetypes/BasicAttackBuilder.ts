@@ -12,7 +12,7 @@
 import type { AbilityStatic, AbilityNinjutsuConfig } from '../Ability';
 import type { WindupMovementPreset } from '../windupMovement';
 import type { CardDef } from '../../card_defs/types';
-import { defineMeleeStrike } from './defineMeleeStrike';
+import { defineMeleeStrike, type MeleeHitEffect } from './defineMeleeStrike';
 import { defineDashStrikeAttack } from './defineDashStrikeAttack';
 import type { SlashTrailColors } from '../../game/effects/slashTrail';
 import { BASIC_ATTACK_LOCK_ON_EXTRA, BASIC_ATTACK_MAX_LOCK_ON_EXTRA } from '../targetLockTracking';
@@ -34,6 +34,16 @@ export type BasicAttackStrike =
           /** How far past the target's edge (px) the dash starts and ends. */
           overshootPx?: number;
       };
+
+/** How a lunge basic attack is drawn. Whatever is left out keeps the standard look. */
+export interface BasicAttackLook {
+    /** Radius (px) the `shrinkingCircle` telegraph starts at. Default 18. */
+    telegraphStartRadius?: number;
+    /** Drawn where the hit lands. Default the punch, which flies out from the caster. */
+    hitEffect?: MeleeHitEffect;
+    /** Nothing drawn for the attack is wider than this (px); see `MeleeStrikeConfig.maxDrawnWidthPx`. Default no limit. */
+    maxDrawnWidthPx?: number;
+}
 
 export interface BasicAttackConfig {
     id: string;
@@ -57,6 +67,8 @@ export interface BasicAttackConfig {
     telegraphColor?: number;
     /** Telegraph animation style. Default 'shrinkingCircle'. */
     telegraphKind?: 'shrinkingCircle' | 'growingLine';
+    /** Sizes and hit visual, e.g. for a body too small for the standard ones. */
+    look?: BasicAttackLook;
     /**
      * `abilityTimings` interval id after which windup target-tracking (e.g. the telegraph aim)
      * freezes instead of continuing until `prefireTime`. See `AbilityStatic.trackTargetUntilLabel`.
@@ -64,7 +76,7 @@ export interface BasicAttackConfig {
     trackTargetUntilLabel?: string;
     /** Ninjutsu pool config. Use `{ ignore: true }` for boss abilities that bypass the pool. */
     aiNinjutsu?: AbilityNinjutsuConfig;
-    /** How the hit lands. Default `{ kind: 'meleeLunge' }`. Telegraph options apply to the lunge only. */
+    /** How the hit lands. Default `{ kind: 'meleeLunge' }`. Telegraph options and `look` apply to the lunge only. */
     strike?: BasicAttackStrike;
     /** How fast the caster walks during the windup; see `windupMovement.ts`. Omitted = the archetype's default. */
     windupMovement?: WindupMovementPreset;
@@ -134,6 +146,8 @@ class BasicAttackBuilderInstance {
             forwardDistance: 8,
             backwardDistance: 0,
             impactType: 'punch',
+            hitEffect: config.look?.hitEffect,
+            maxDrawnWidthPx: config.look?.maxDrawnWidthPx,
             activeDuration: 0.1,
             windupDuration: config.windupDuration ?? 1.0,
             cooldownDuration: config.cooldownDuration ?? 1.1,
@@ -144,7 +158,12 @@ class BasicAttackBuilderInstance {
             maxLockOnExtra: BASIC_ATTACK_MAX_LOCK_ON_EXTRA,
             telegraph: config.telegraphKind === 'growingLine'
                 ? { kind: 'growingLine', color: config.telegraphColor ?? 0xff8800, alpha: 0.3 }
-                : { kind: 'shrinkingCircle', startRadius: 18, color: config.telegraphColor ?? 0xff8800, alpha: 0.3 },
+                : {
+                    kind: 'shrinkingCircle',
+                    startRadius: config.look?.telegraphStartRadius ?? 18,
+                    color: config.telegraphColor ?? 0xff8800,
+                    alpha: 0.3,
+                },
             trackTargetUntilLabel: config.trackTargetUntilLabel,
             windupMovement: config.windupMovement,
             windupMovementUntil: config.windupMovementUntil,

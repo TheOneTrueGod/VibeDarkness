@@ -23,6 +23,19 @@ Declarative cast timing, targeting, hitboxes, and reusable cast behaviours for M
 | `sharedUses.ts` | An ability that spends and shows another ability's uses (`registerSharedUses`). `abilityUses.ts` checks, spends, adds and recovers through the pool owner, and `syncNestedCardAbilityState` mirrors the owner's uses onto the sharer. A conjured weapon's secondary attack shares its basic attack's uses. |
 | `echo/` | Echo N: an ability also happens at the N closest dropped weapons of the caster (any kind), then wears them by `durabilityCost` (omitted: destroys them). Burst echoes via `MeleeAttack.withEcho`, sweeps via `ArcSweep`'s `echo`; `defineThrownWeapon` and `defineConeStrike` take an `echo` config. Tooltip line `{Echo 2}` has a glossary card. |
 | `keywords/` | Reusable ability keywords (`bright`, `knockback`, `devourLight`), registry, and cast-time runner. See `keywords/AGENTS.md`. |
+| `strikeShapes.ts` | Circle, ring, lane and sector as data: hit test, outline, clipping and telegraph drawing. `CastBehaviours.ShapeStrike` (below) strikes with them. |
+
+## Boss building blocks
+
+Reusable by any boss; the Jailor (`card_defs/19_enemy_jailor/AGENTS.md`) is the worked example. Paths from `minion_battles/`.
+
+- **`CastBehaviours.ShapeStrike`** (`CastBehaviours/ShapeStrikeBehaviour.ts`): a warning on the floor that lands when its window closes. The ability also sets `renderActivePreview: renderShapeStrikeTelegraph`. A strike on a Windup window after the last Active interval is silently dropped.
+- **Stoppable charges:** `Charge(...).withStopCheck` ends a lunge on the spot, `withOnFinish` says how it went.
+- **Chains:** `game/units/components/chainBind.ts` holds a unit within a length of an anchor unit; `game/chains/` changes and queries them (`chainOps.ts`, `chainGeometry.ts`). Movement, dashes and knockback are held by it. A preview that computes its own landing spot has to clamp it itself (`clampToChain`).
+- **Attack scripts:** a unit def's `attackScript` run by the `scriptedBoss` AI tree (`game/units/unitAI/scriptedBoss/attackScript.ts` has the rules).
+- **Proximity casts:** the `proximityCast` unit component (`game/units/components/proximityCast.ts`) casts beside whatever the unit is doing when an enemy lingers close.
+- **`healthPerPlayer`** on a unit def adds health per player instead of the player-count multiplier (`game/units/enemyHealthScaling.ts`).
+- **Arenas:** bars that close in, walls that shoot and slow floor are directors (`game/directors/AGENTS.md`).
 
 ## Windup movement
 

@@ -63,6 +63,10 @@ import { REFLECTION_COMPONENT } from './reflection';
 import { REFLECTION_HOOKS } from './reflectionHooks';
 import { SHOUT_ON_HIT_COMPONENT } from './shoutOnHit';
 import { SHOUT_ON_HIT_HOOKS } from './shoutOnHitHooks';
+import { CHAIN_BIND_COMPONENT } from './chainBind';
+import { CHAIN_BIND_HOOKS } from './chainBindHooks';
+import { PROXIMITY_CAST_COMPONENT } from './proximityCast';
+import { PROXIMITY_CAST_HOOKS } from './proximityCastHooks';
 import { BOARD_PIECE_COMPONENT } from './boardPiece';
 import { BOARD_PIECE_HOOKS } from '../../boardPieces/boardPieceHooks';
 import { LANTERNITE_HOOKS } from '../../lanternite/lanterniteComponentHooks';
@@ -137,6 +141,10 @@ const HOOK_ENTRIES: HookEntry[] = [
     { type: REFLECTION_COMPONENT, hooks: REFLECTION_HOOKS },
     // Shouts: after reflections, so a shout rises above the place the unit has just traded to.
     { type: SHOUT_ON_HIT_COMPONENT, hooks: SHOUT_ON_HIT_HOOKS },
+    // Proximity casts: after phases, so a unit stunned or in a transition this tick does not cast.
+    { type: PROXIMITY_CAST_COMPONENT, hooks: PROXIMITY_CAST_HOOKS },
+    // Chains last: whatever moved a chained unit this tick, it ends the tick inside its length.
+    { type: CHAIN_BIND_COMPONENT, hooks: CHAIN_BIND_HOOKS },
 ];
 
 /** Append hooks for a component type (tests and future components). Returns a function that unregisters them. */

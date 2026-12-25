@@ -4,6 +4,7 @@ import {
     buildPlayerMovePathThroughWaypoints,
     buildPlayerPixelMove,
 } from '../../../terrain/playerMovePath';
+import { clampWalkToChain } from '../../chains/chainGeometry';
 import type { Unit } from '../../units/Unit';
 
 const UNIT_HIT_RADIUS = 20;
@@ -89,9 +90,12 @@ export class DefaultTool implements InteractionTool {
         // same pause must see the walk as its own, not as one queued before it (endWalkQueuedBeforeCast).
         const issuedTick = engine.state.orderMgr.getOrderEffectTick();
 
+        // A chained unit is sent to the nearest spot its chain lets it reach (the click itself for any other unit).
+        const reachable = clampWalkToChain(engine, unit, clampedX, clampedY);
+        const destGrid = grid.worldToGrid(reachable.x, reachable.y);
+
         // CTRL path: snap to the centre of the clicked tile (no exact pixel target)
         if (ctrlKey) {
-            const destGrid = grid.worldToGrid(clampedX, clampedY);
             const waypoints = [{ ...destGrid }];
             const fullPath = buildPlayerMovePathThroughWaypoints(
                 engine.terrainManager,
@@ -135,8 +139,6 @@ export class DefaultTool implements InteractionTool {
             return true;
         }
 
-        const destGrid = grid.worldToGrid(clampedX, clampedY);
-
         // Shift path: append waypoint
         if (shiftKey) {
             if (this.pendingMoveWaypoints.length >= PLAYER_MOVE_WAYPOINT_MAX) return true;
@@ -158,7 +160,7 @@ export class DefaultTool implements InteractionTool {
         }
 
         // Default path: single-waypoint move to the exact clicked pixel (own cell included).
-        const move = buildPlayerPixelMove(engine.terrainManager, unit.x, unit.y, { x: clampedX, y: clampedY });
+        const move = buildPlayerPixelMove(engine.terrainManager, unit.x, unit.y, reachable);
         if (move === null || move.path.length === 0) return true;
         const { path: fullPath, targetPixel } = move;
         const waypoints = [{ ...destGrid }];

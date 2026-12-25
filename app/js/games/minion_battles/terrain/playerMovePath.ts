@@ -125,6 +125,42 @@ export function buildPlayerPixelMove(
     return { path, targetPixel };
 }
 
+/** A walk as it was ordered: the cells to go through and, optionally, the exact pixel to stop on in the last one. */
+export interface PlannedMove {
+    path: GridCell[];
+    targetPixel?: { x: number; y: number };
+}
+
+/** The spot itself, or the nearest one to it that a unit held back by something (a chain) can get to. */
+export type MoveReach = (x: number, y: number) => { x: number; y: number };
+
+/** A walk may end this far (px) past the unit's reach and still counts as within it. */
+const REACH_SLACK_PX = 1;
+
+/**
+ * Cut a walk to what the unit can reach. One that ends within reach is returned as it is (the same object); any other
+ * becomes a walk from (`unitX`, `unitY`) to the reachable spot nearest to where it was going. Null when that leaves
+ * nothing to walk.
+ */
+export function cutMoveToReach(
+    terrain: TerrainManager,
+    unitX: number,
+    unitY: number,
+    move: PlannedMove,
+    reach: MoveReach,
+): PlannedMove | null {
+    const last = move.path[move.path.length - 1];
+    if (!last) return move;
+    const end = move.targetPixel ?? {
+        x: last.col * CELL_SIZE + CELL_SIZE / 2,
+        y: last.row * CELL_SIZE + CELL_SIZE / 2,
+    };
+    const spot = reach(end.x, end.y);
+    if (Math.hypot(spot.x - end.x, spot.y - end.y) <= REACH_SLACK_PX) return move;
+    const cut = buildPlayerPixelMove(terrain, unitX, unitY, spot);
+    return cut && cut.path.length > 0 ? cut : null;
+}
+
 /**
  * Concatenate A→B and B→C segments (8‑connected grid paths), dropping a duplicate junction cell.
  */

@@ -30,7 +30,6 @@ export const WIND_SLIDE_INTERVAL_ID = 'slide';
 const WIND_SLIDE_COLLISION_STEP = 4;
 
 type Point = { x: number; y: number };
-type Caster = Point & { radius: number };
 
 /** Distance of one slide: 1.12 of the caster's body lengths, so it follows the caster's size. */
 export function windSlidePx(caster: { radius: number }): number {
@@ -152,10 +151,10 @@ function drawTakenSlide(gr: IAbilityPreviewGraphics, caster: Unit, abilityId: st
     gr.stroke({ color, width: 2, alpha: 0.8 });
 }
 
-/** The slide path toward the mouse (terrain-aware), with a ring where the caster stops. Returns the stop. */
+/** The slide path toward the mouse (stopped by terrain and by a chain on the caster), with a ring where the caster stops. Returns the stop. */
 export function drawWindSlidePreview(
     gr: IAbilityPreviewGraphics,
-    caster: Caster,
+    caster: Unit,
     mouseWorld: Point,
     gameState?: unknown,
 ): SlideStop {
@@ -164,6 +163,7 @@ export function drawWindSlidePreview(
         gameState,
         collisionStep: WIND_SLIDE_COLLISION_STEP,
         travelFullDistance: true,
+        mover: caster,
         style: { lineStroke: { color, width: 3, alpha: 0.8 } },
         endpointRadius: caster.radius,
     });

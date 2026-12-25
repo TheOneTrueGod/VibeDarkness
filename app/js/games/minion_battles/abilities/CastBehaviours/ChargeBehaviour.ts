@@ -16,6 +16,10 @@
  * grabbed right now (held, just released) are passed through; one whose CC gate absorbs the grab is hit (no grab)
  * and the lunge carries on.
  *
+ * With `withStopCheck(check, onStop)` the ability can end the lunge on the spot (a chain across the way, a trap line):
+ * each tick the check sees the stretch just covered and may name the point where the caster stops. `withOnFinish`
+ * tells the ability once how the lunge went.
+ *
  * Use `createCharge(config)` in `castBehaviours`; `CastBehaviours.Charge` should be the same call.
  */
 import type { Unit } from '../../game/units/Unit';
@@ -41,6 +45,22 @@ export interface ChargeNoteLike extends LungeTarget {
     hitTargetIds: string[];
     /** Set by a grab charge when its grab lands; the lunge stops moving and hitting. */
     grabbedUnitId?: string;
+    /** Set when the stop check (`withStopCheck`) ended the lunge; it stops moving and hitting. */
+    lungeCutShort?: boolean;
+    /** Set once the lunge reached somebody, blocked hits included. Only kept for `withOnFinish`. */
+    touchedAnyone?: boolean;
+    /** Set once `withOnFinish` has run. */
+    lungeFinished?: boolean;
+}
+
+/** How a lunge went (`withOnFinish`). */
+export interface ChargeFinish {
+    /** Somebody took a hit. */
+    hitAnyone: boolean;
+    /** It reached somebody, blocked hits included. A clean dodge does not count. */
+    touchedAnyone: boolean;
+    /** The stop check ended it early. */
+    stopped: boolean;
 }
 
 export interface ChargeConfig<TNote extends ChargeNoteLike> {
@@ -128,6 +148,9 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
     private _grab: GrabDef | null = null;
     private _hitRule: HitRule | undefined;
     private _stopOnFirstHit = false;
+    private _stopCheck: ((segment: LungeSegment, ctx: CastBehaviourTickContext) => { x: number; y: number } | null) | null = null;
+    private _onStop: ((point: { x: number; y: number }, ctx: CastBehaviourTickContext) => void) | null = null;
+    private _onFinish: ((ctx: CastBehaviourTickContext, finish: ChargeFinish) => void) | null = null;
 
     constructor(config: ChargeConfig<TNote>) {
         this.config = config;
@@ -204,6 +227,30 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
         return this;
     }
 
+    /**
+     * Lets something in the way end the lunge. `check` gets the stretch covered this tick (already cut at walls) and
+     * returns the point on it where the caster stops, or null to run on. The caster then stands exactly there, units
+     * met before the point are still hit, the rest of the window neither moves nor hits, and `onStop` runs once.
+     * A lunge that a hit ends first (`withStopOnFirstHit`, `withGrab`) never reaches the point.
+     */
+    withStopCheck(
+        check: (segment: LungeSegment, ctx: CastBehaviourTickContext) => { x: number; y: number } | null,
+        onStop: (point: { x: number; y: number }, ctx: CastBehaviourTickContext) => void,
+    ): this {
+        this._stopCheck = check;
+        this._onStop = onStop;
+        return this;
+    }
+
+    /**
+     * Runs once when the lunge is over: on the tick a stop check, first hit or grab ends it (after `onStop`), else on
+     * the window's last tick (before `withOnEnd`). An interrupted lunge never finishes.
+     */
+    withOnFinish(cb: (ctx: CastBehaviourTickContext, finish: ChargeFinish) => void): this {
+        this._onFinish = cb;
+        return this;
+    }
+
     /** Runs on the last tick after any movement and hits, before the note is cleared. */
     withOnEnd(cb: (ctx: CastBehaviourTickContext, note: TNote) => void): this {
         this._onEnd = cb;
@@ -214,27 +261,62 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
         const note = this.config.getNote(ctx);
         if (!note) return;
 
-        // A landed grab (or a stop-on-first-hit stop) ends the lunge: no more movement or hits.
-        if (note.grabbedUnitId === undefined && !(this._stopOnFirstHit && note.lungeStopped) && (this._advanceOnLastTick || !ctx.isLastTick)) {
+        // A landed grab, a stop-on-first-hit stop or a stop check ends the lunge: no more movement or hits.
+        const lungeOver = note.grabbedUnitId !== undefined
+            || note.lungeCutShort === true
+            || (this._stopOnFirstHit && note.lungeStopped === true);
+        let endedNow = false;
+        if (!lungeOver && (this._advanceOnLastTick || !ctx.isLastTick)) {
             if (note.lungeOriginX === undefined) {
                 note.lungeOriginX = ctx.caster.x;
                 note.lungeOriginY = ctx.caster.y;
             }
-            const segment = this.lunge.advanceByProgress(
+            const covered = this.lunge.advanceByProgress(
                 ctx.caster,
                 note,
                 this.prevProgress(ctx),
                 ctx.windowProgress,
                 ctx.engine,
             );
-            this.damageEnemiesInPath(ctx, note, segment);
+            const stopAt = this.findStop(ctx, covered);
+            const segment = stopAt ? { ...covered, toX: stopAt.x, toY: stopAt.y } : covered;
+            const endedByHit = this.damageEnemiesInPath(ctx, note, segment);
             this.wakeTilesInPath(ctx, note, segment);
+            if (stopAt && !endedByHit) {
+                note.lungeCutShort = true;
+                this._onStop?.(stopAt, ctx);
+            }
+            endedNow = endedByHit || stopAt !== null;
         }
 
+        if (endedNow || ctx.isLastTick) this.finish(ctx, note);
         if (ctx.isLastTick) {
             this._onEnd?.(ctx, note);
             if (this._clearNoteOnEnd) this.clearNote(ctx);
         }
+    }
+
+    /** Asks the stop check about the stretch just covered, and puts the caster on the point it names. */
+    private findStop(ctx: CastBehaviourTickContext, covered: LungeSegment): { x: number; y: number } | null {
+        // Standing against a wall covers nothing.
+        if (!this._stopCheck || (covered.fromX === covered.toX && covered.fromY === covered.toY)) return null;
+        const point = this._stopCheck(covered, ctx);
+        if (!point) return null;
+        ctx.caster.x = point.x;
+        ctx.caster.y = point.y;
+        ctx.caster.invalidateMovementPath();
+        return point;
+    }
+
+    private finish(ctx: CastBehaviourTickContext, note: TNote): void {
+        if (!this._onFinish || note.lungeFinished) return;
+        note.lungeFinished = true;
+        const hitAnyone = note.hitTargetIds.length > 0;
+        this._onFinish(ctx, {
+            hitAnyone,
+            touchedAnyone: hitAnyone || note.touchedAnyone === true,
+            stopped: note.lungeCutShort === true,
+        });
     }
 
     /**
@@ -265,7 +347,8 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
         );
     }
 
-    private damageEnemiesInPath(ctx: CastBehaviourTickContext, note: TNote, segment: LungeSegment): void {
+    /** Hits the units along the segment. Returns whether a hit ended the lunge (first hit or grab). */
+    private damageEnemiesInPath(ctx: CastBehaviourTickContext, note: TNote, segment: LungeSegment): boolean {
         const eng: AbilityEngineContext = ctx.engine;
         const caster = ctx.caster;
         const capsuleRadius = caster.radius * this.config.capsuleRadiusMultiplier;
@@ -301,8 +384,9 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
                 attackType: 'charging',
                 beatsBlocks: grab !== null,
             });
+            if (outcome.blocked && this._onFinish) note.touchedAnyone = true;
             if (!outcome.hit) {
-                if (this._stopOnBlocked) return;
+                if (this._stopOnBlocked) return false;
                 continue;
             }
             note.hitTargetIds.push(unit.id);
@@ -310,16 +394,17 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
             if (this._stopOnFirstHit) {
                 note.lungeStopped = true;
                 stopCasterAtContact(caster, unit, segment);
-                return;
+                return true;
             }
             if (grab && unit.isAlive()) {
                 const result = tryApplyGrab(unit, caster, grab, ctx.abilityId, eng as unknown as EngineContext);
                 if (result.outcome === 'grabbed') {
                     note.grabbedUnitId = unit.id;
-                    return;
+                    return true;
                 }
             }
         }
+        return false;
     }
 }
 

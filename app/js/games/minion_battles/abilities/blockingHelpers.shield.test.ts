@@ -63,7 +63,7 @@ describe('tryDamageOrBlock with a ShieldBuff', () => {
             attackType: 'melee',
         });
 
-        expect(outcome).toEqual({ hit: false, amountDealt: 0 });
+        expect(outcome).toEqual({ hit: false, amountDealt: 0, blocked: true });
         expect(onAttackBlocked).toHaveBeenCalledTimes(1);
         expect((defender.buffs[0] as ShieldBuff).remainingHp).toBe(20);
         expect(defender.hp).toBe(40);

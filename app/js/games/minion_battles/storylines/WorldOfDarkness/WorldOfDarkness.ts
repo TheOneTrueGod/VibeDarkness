@@ -283,7 +283,7 @@ export const WorldOfDarknessStoryline: StorylineDef = {
         { fromMissionId: WIZARDS_TOWER_WEST_MISSION_ID, result: 'victory', toMissionId: COURT_MAGICIAN_TOWER_MISSION_ID, requiresAll: true },
         { fromMissionId: COURT_MAGICIAN_TOWER_MISSION_ID, result: 'victory', toMissionId: CORE_UPGRADE_CH3_TOWER_MISSION_ID },
         // Royal chambers branch west from the crossroads: barracks -> west wall walk -> royal chambers
-        // -> placeholder boss in the bedchamber. Listed after the great hall edge, so Continue after
+        // -> the Jailor in the yard behind them. Listed after the great hall edge, so Continue after
         // the crossroads goes to the great hall.
         { fromMissionId: CASTLE_CROSSROADS_MISSION_ID, result: 'victory', toMissionId: BARRACKS_WING_MISSION_ID },
         { fromMissionId: BARRACKS_WING_MISSION_ID, result: 'victory', toMissionId: WEST_WALL_WALK_MISSION_ID },

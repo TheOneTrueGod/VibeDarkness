@@ -45,6 +45,7 @@ import type { AbilityEngineContext } from '../AbilityEngineContext';
 import { drawMovementLine, type RenderTargetingPreviewFn } from '../previewHelpers';
 import { getDirectionFromTo } from '../targetHelpers';
 import { computeForcedDisplacement } from '../../game/forceMove';
+import { clampToChain } from '../../game/chains/chainGeometry';
 import { getBodyColorForUnit, getCharacterSpriteKey } from '../../game/units/unit_defs/unitDef';
 import { Effect } from '../../game/effects/Effect';
 import type { HitboxDef } from '../hitboxDef';
@@ -214,12 +215,19 @@ export class DashBehaviour implements CastBehaviour {
     resolveDisplacement(ctx: DashTerrainContext, targetX: number, targetY: number): ReturnType<typeof computeForcedDisplacement> {
         const maxDistance = this._maxDistanceFn ? this._maxDistanceFn(ctx.caster) : this._maxDistance;
         const collision = this._collisionOptions(ctx);
-        return computeForcedDisplacement(
+        const free = computeForcedDisplacement(
             ctx.caster.x, ctx.caster.y,
             targetX, targetY,
             maxDistance,
             this._travelFullDistance ? { ...collision, travelFullDistance: true } : collision,
         );
+        // A chained caster dashes no farther than its chain, so plan (and show) that end.
+        const end = clampToChain(ctx.engine, ctx.caster, ctx.caster.x + free.dx, ctx.caster.y + free.dy);
+        const dx = end.x - ctx.caster.x;
+        const dy = end.y - ctx.caster.y;
+        if (Math.hypot(dx - free.dx, dy - free.dy) < 1e-6) return free;
+        // That is another way than the one just checked: a wall or post can stand on it.
+        return computeForcedDisplacement(ctx.caster.x, ctx.caster.y, end.x, end.y, Math.hypot(dx, dy), collision);
     }
 
     /**

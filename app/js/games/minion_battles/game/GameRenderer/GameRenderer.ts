@@ -39,6 +39,8 @@ import { FieldObjectRenderer } from './renderers/FieldObjectRenderer';
 import { SenseIndicatorRenderer } from './renderers/SenseIndicatorRenderer';
 import { TerrainSiphonRenderer } from './renderers/TerrainSiphonRenderer';
 import { TetherRenderer } from './renderers/TetherRenderer';
+import { ChainRenderer } from './renderers/ChainRenderer';
+import { ArenaRenderer } from './renderers/ArenaRenderer';
 import { UnitGroundMarkRenderer } from './renderers/UnitGroundMarkRenderer';
 import { SelectedTileRenderer } from './renderers/SelectedTileRenderer';
 import { getTileSightMask, getUnitDetection, isDetectionVisible } from '../visibility/teamPerception';
@@ -93,6 +95,8 @@ export class GameRenderer {
 	private senseIndicatorRenderer!: SenseIndicatorRenderer;
 	private terrainSiphonRenderer!: TerrainSiphonRenderer;
 	private tetherRenderer!: TetherRenderer;
+	private chainRenderer!: ChainRenderer;
+	private arenaRenderer!: ArenaRenderer;
 	private unitGroundMarkRenderer!: UnitGroundMarkRenderer;
 	private selectedTileRenderer!: SelectedTileRenderer;
 
@@ -276,6 +280,8 @@ export class GameRenderer {
 		this.senseIndicatorRenderer = new SenseIndicatorRenderer(this.gameContainer);
 		this.terrainSiphonRenderer = new TerrainSiphonRenderer(this.gameContainer);
 		this.tetherRenderer = new TetherRenderer(this.gameContainer);
+		this.chainRenderer = new ChainRenderer(this.gameContainer);
+		this.arenaRenderer = new ArenaRenderer(this.gameContainer);
 		this.unitGroundMarkRenderer = new UnitGroundMarkRenderer(this.gameContainer);
 		this.selectedTileRenderer = new SelectedTileRenderer(this.gameContainer);
 
@@ -444,6 +450,7 @@ export class GameRenderer {
 				this.senseIndicatorRenderer.setLayerVisible(unitsVisible);
 				this.terrainSiphonRenderer.setLayerVisible(unitsVisible);
 				this.tetherRenderer.setLayerVisible(unitsVisible);
+				this.chainRenderer.setLayerVisible(unitsVisible);
 				this.unitGroundMarkRenderer.setLayerVisible(unitsVisible);
 				if (unitsVisible) {
 					this.unitRenderer.setShowAllUnits(this.showAllUnits);
@@ -455,11 +462,14 @@ export class GameRenderer {
 					this.terrainSiphonRenderer.render(engine, this.localTeamId);
 					// Stem tether vines (nodeTree children joined to their parent).
 					this.tetherRenderer.render(engine, this.localTeamId);
+					// Iron chains (units bound to a stake or to another unit).
+					this.chainRenderer.render(engine, this.localTeamId);
 					// Burrow hole / trail and fused-body blast circles (state-driven ground marks).
 					this.unitGroundMarkRenderer.render(engine, this.localTeamId);
 				}
 			});
 
+			this.arenaRenderer.render(engine);
 			this.objectiveTileRenderer.render(engine);
 			this.selectedTileRenderer.render(this.selectedTile);
 
@@ -578,6 +588,8 @@ export class GameRenderer {
 		this.senseIndicatorRenderer.destroy();
 		this.terrainSiphonRenderer.destroy();
 		this.tetherRenderer.destroy();
+		this.chainRenderer.destroy();
+		this.arenaRenderer.destroy();
 		this.unitGroundMarkRenderer.destroy();
 		this.selectedTileRenderer.destroy();
 		this.gameContainer.destroy();

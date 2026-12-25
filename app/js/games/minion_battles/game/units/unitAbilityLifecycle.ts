@@ -117,6 +117,7 @@ export function cleanupCastBehavioursForAbility(unit: Unit, active: ActiveAbilit
     const ability = getAbility(active.abilityId);
     for (const [key, rec] of unit.activeCastBehaviours) {
         if (rec.active !== active) continue;
+        const behaviourKey = rec.behaviourKey ?? key;
         const intervalForTarget = rec.targetDef
             ? ({ targetDef: rec.targetDef } as AbilityTimingInterval)
             : ({} as AbilityTimingInterval);
@@ -132,10 +133,10 @@ export function cleanupCastBehavioursForAbility(unit: Unit, active: ActiveAbilit
             target,
             allTargets: active.targets,
             castPayload: active.castPayload,
-            behaviourPayload: active.castBehaviourPayloads?.[key],
+            behaviourPayload: active.castBehaviourPayloads?.[behaviourKey],
             setBehaviourPayload: (data) => {
                 if (!active.castBehaviourPayloads) active.castBehaviourPayloads = {};
-                active.castBehaviourPayloads[key] = data;
+                active.castBehaviourPayloads[behaviourKey] = data;
             },
             engine,
         };

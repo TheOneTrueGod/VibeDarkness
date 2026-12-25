@@ -1,4 +1,5 @@
 import type { IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import { clipToRect } from '../../../abilities/strikeShapes';
 
 type Point = { x: number; y: number };
 type StrokeOptions = { color: number; width: number; alpha?: number };
@@ -9,6 +10,8 @@ type FillOptions = { color: number; alpha?: number };
 const SAMPLE_SPACING_PX = 8;
 const MIN_CIRCLE_SEGMENTS = 24;
 const MAX_CIRCLE_SEGMENTS = 96;
+/** A partly lit area is filled in squares of this size (half a tile). */
+const FILL_CELL_PX = 20;
 
 /**
  * Wraps an `IAbilityPreviewGraphics` so `stroke()`/`fill()` only draw the portions of the
@@ -50,11 +53,15 @@ export class LitClippingPreviewGraphics implements IAbilityPreviewGraphics {
     }
 
     fill(options: FillOptions): void {
-        // Only ever used here for tiny solid dots (e.g. SlimeShot's aim-point marker) — clipping
-        // by the center point alone is enough; there's no meaningful "half the dot is lit" case.
+        // Filled circles are tiny solid dots here (e.g. SlimeShot's aim-point marker), so clipping by the
+        // center point alone is enough; there's no meaningful "half the dot is lit" case.
         if (this.pendingCircle && this.isLit(this.pendingCircle.x, this.pendingCircle.y)) {
             this.target.circle(this.pendingCircle.x, this.pendingCircle.y, this.pendingCircle.r);
             this.target.fill(options);
+        } else if (!this.pendingCircle) {
+            for (const path of this.paths) {
+                if (path.length >= 3) fillLitPolygon(this.target, this.isLit, path, options);
+            }
         }
         this.pendingCircle = null;
         this.paths = [];
@@ -170,4 +177,54 @@ function drawLitClippedPolyline(
             target.stroke(options);
         }
     }
+}
+
+function fillPolygon(target: IAbilityPreviewGraphics, points: readonly Point[], options: FillOptions): void {
+    if (points.length < 3) return;
+    target.moveTo(points[0]!.x, points[0]!.y);
+    for (let i = 1; i < points.length; i++) target.lineTo(points[i]!.x, points[i]!.y);
+    target.fill(options);
+}
+
+/** Fill the lit part of a polygon: whole when all of it is lit, else row by row in runs of lit squares. */
+function fillLitPolygon(
+    target: IAbilityPreviewGraphics,
+    isLit: (x: number, y: number) => boolean,
+    path: Point[],
+    options: FillOptions,
+): void {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const p of path) {
+        minX = Math.min(minX, p.x);
+        minY = Math.min(minY, p.y);
+        maxX = Math.max(maxX, p.x);
+        maxY = Math.max(maxY, p.y);
+    }
+    const col0 = Math.floor(minX / FILL_CELL_PX);
+    const col1 = Math.ceil(maxX / FILL_CELL_PX);
+    const row0 = Math.floor(minY / FILL_CELL_PX);
+    const row1 = Math.ceil(maxY / FILL_CELL_PX);
+
+    const runs: { x: number; y: number; w: number; h: number }[] = [];
+    let allLit = true;
+    for (let row = row0; row < row1; row++) {
+        let start = -1;
+        for (let col = col0; col <= col1; col++) {
+            const lit = col < col1 && isLit((col + 0.5) * FILL_CELL_PX, (row + 0.5) * FILL_CELL_PX);
+            if (lit && start < 0) start = col;
+            if (lit) continue;
+            if (col < col1) allLit = false;
+            if (start < 0) continue;
+            runs.push({ x: start * FILL_CELL_PX, y: row * FILL_CELL_PX, w: (col - start) * FILL_CELL_PX, h: FILL_CELL_PX });
+            start = -1;
+        }
+    }
+    if (allLit) {
+        fillPolygon(target, path, options);
+        return;
+    }
+    for (const run of runs) fillPolygon(target, clipToRect(path, run), options);
 }

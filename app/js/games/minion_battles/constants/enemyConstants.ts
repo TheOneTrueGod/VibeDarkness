@@ -7,6 +7,27 @@ import type { EnemySpawnDef } from '../storylines/types';
 import { UnitTag } from '../game/units/unitTag';
 import type { CastTintDef } from '../game/units/unitRenderOptions';
 import type { BoardLastStandDef, BoardMovesetId } from '../game/boardPieces/boardTypes';
+import { CROWD_SPACING_PLAYER_RADIUS_PADDING } from '../game/crowdSpacing/crowdSpacingConstants';
+import {
+    CELL_RAT_BITE,
+    CELL_RAT_BITE_ID,
+    CELL_RAT_CHARACTER_ID,
+    GAOL_STAKE_CHARACTER_ID,
+    JAILOR_BELL_ID,
+    JAILOR_CHAIN_LANE_ID,
+    JAILOR_CHAIN_RING_ID,
+    JAILOR_CHARACTER_ID,
+    JAILOR_CHARGE_ID,
+    JAILOR_DEAD_WEIGHT_ID,
+    JAILOR_DOUBLE_BELL_ID,
+    JAILOR_KEYS_ID,
+    JAILOR_LAST_NAME_ID,
+    JAILOR_RATS_ID,
+    JAILOR_REEL_ID,
+    JAILOR_SHACKLE_ID,
+    JAILOR_SLAM_ID,
+    JAILOR_TWIN_LANES_ID,
+} from '../card_defs/19_enemy_jailor/jailorConstants';
 
 /** Enemy health multiplier by player count (2–6 players). 1 player uses 1.0. */
 export const ENEMY_HEALTH_MULTIPLIER_BY_PLAYER_COUNT: Readonly<Record<number, number>> = {
@@ -404,4 +425,56 @@ export const CHESS_KING_LAST_STAND: BoardLastStandDef = {
         { spawn: ENEMY_CHESS_PAWN, forward: 1, right: 1 },
         { spawn: ENEMY_CHESS_QUEEN, forward: -1, right: 0 },
     ],
+};
+
+/**
+ * The Jailor: chapter 3's boss. His attack script (`jailorScript.ts`, run by the `scriptedBoss` tree) picks what he
+ * casts; the key ring and the rats go off from his def's components. He has no `aiSettings`: nothing keeps him at a
+ * range or steps him back while a cast recovers. Abilities and numbers in `card_defs/19_enemy_jailor/`.
+ */
+export const ENEMY_JAILOR: EnemySpawnDef = {
+    characterId: JAILOR_CHARACTER_ID,
+    name: 'The Jailor',
+    position: { x: 0, y: 0 },
+    teamId: 'enemy',
+    abilities: [
+        JAILOR_SLAM_ID,
+        JAILOR_SHACKLE_ID,
+        JAILOR_CHAIN_LANE_ID,
+        JAILOR_CHAIN_RING_ID,
+        JAILOR_TWIN_LANES_ID,
+        JAILOR_DEAD_WEIGHT_ID,
+        JAILOR_CHARGE_ID,
+        JAILOR_BELL_ID,
+        JAILOR_DOUBLE_BELL_ID,
+        JAILOR_LAST_NAME_ID,
+        JAILOR_REEL_ID,
+        JAILOR_KEYS_ID,
+        JAILOR_RATS_ID,
+    ],
+    unitTags: [UnitTag.Boss, UnitTag.CrowdSpacingAnchor],
+    unitAITreeId: 'scriptedBoss',
+};
+
+/** The stake a shackle holds a hero to. It only stands there to be broken. */
+export const ENEMY_GAOL_STAKE: EnemySpawnDef = {
+    characterId: GAOL_STAKE_CHARACTER_ID,
+    name: 'Gaol Stake',
+    position: { x: 0, y: 0 },
+    teamId: 'enemy',
+    abilities: [],
+    aiSettings: { maxRange: 0 },
+    unitAITreeId: 'boundFixture',
+};
+
+/** Cell rat: runs for whoever is chained and nips. */
+export const ENEMY_CELL_RAT: EnemySpawnDef = {
+    characterId: CELL_RAT_CHARACTER_ID,
+    name: 'Cell Rat',
+    position: { x: 0, y: 0 },
+    teamId: 'enemy',
+    abilities: [CELL_RAT_BITE_ID],
+    // Units give a hero more room than its body takes up; the reach counts that in.
+    aiSettings: { maxRange: CELL_RAT_BITE.reachPx + CROWD_SPACING_PLAYER_RADIUS_PADDING },
+    unitAITreeId: 'hunt',
 };

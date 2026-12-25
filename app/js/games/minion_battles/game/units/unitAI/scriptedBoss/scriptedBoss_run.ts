@@ -1,0 +1,243 @@
+/**
+ * scriptedBoss_run - play the next step of the unit's attack script (rules in `attackScript.ts`).
+ *
+ * The tree only thinks while the unit can act, so "wait until the cast is over" needs no state: the turn after a cast
+ * goes straight to the next step. Every turn ends at once, whatever the script is waiting for, so the round and the
+ * order pauses go on as with any other AI.
+ */
+
+import type { Unit } from '../../Unit';
+import type { AIContext, AINode } from '../types';
+import type { ScriptedBossAITreeContext, ScriptedBossNodeId } from './context';
+import type { BattleOrder } from '../../../types';
+import type { AbilityStatic } from '../../../../abilities/Ability';
+import type { AttackScriptCondition, AttackScriptDef, AttackScriptPhase, AttackScriptStep, AttackScriptTarget } from './attackScript';
+import { canAffordAbility } from '../../../../abilities/Ability';
+import { getAbility } from '../../../../abilities/AbilityRegistry';
+import { hasCastTimeline } from '../../../../abilities/abilityTimings';
+import { grantAbilityUses, meetsTagRequirements } from '../../../../abilities/abilityUses';
+import { buildAiSelectTargets, getSelectTargetDefsFromTimings } from '../../../../abilities/targeting';
+import { chainOn } from '../../components/chainBind';
+import { peekPetState } from '../../components/petComponent';
+import { peekPhaseState } from '../../components/phaseComponent';
+import { UnitTag, hasUnitTag, isCloneUnit } from '../../unitTag';
+import { getUnitDefEntry, type UnitDefId } from '../../unit_defs/unitDef';
+import { buildResolvedTargets, distance, findEnemies } from '../utils';
+import { lastCastOf, shuffleAttackGroup } from './attackScript';
+
+type CastStep = Extract<AttackScriptStep, { cast: string }>;
+
+/** World seconds a cast may stay impossible before the script moves on. */
+const STEP_PATIENCE_SEC = 2;
+/** Steps looked at in one turn. Only a script that skips step after step gets here; it goes on next turn. */
+const MAX_STEPS_PER_TURN = 32;
+/** Slack for world times built up from many small steps. */
+const TIME_EPSILON = 1e-6;
+
+/** Who the script fights: living enemies, without what only stands in for one (pets, illusions) or stands around. */
+function scriptEnemies(unit: Unit, context: AIContext): Unit[] {
+    return findEnemies(unit, context.getUnits()).filter(
+        (u) =>
+            !isCloneUnit(u) &&
+            !hasUnitTag(u, UnitTag.Structure) &&
+            u.unitAITreeId !== 'boundFixture' &&
+            peekPetState(u)?.ownerUnitId === undefined &&
+            getUnitDefEntry(u.characterId as UnitDefId)?.standsInFor === undefined,
+    );
+}
+
+/** The script of the unit's current phase. Entering a phase drops what was left of the old one. */
+function enterCurrentPhase(unit: Unit, ctx: ScriptedBossAITreeContext, script: AttackScriptDef): AttackScriptPhase | undefined {
+    const index = Math.min(peekPhaseState(unit)?.index ?? 0, script.phases.length - 1);
+    const phase = script.phases[index];
+    if (phase && ctx.scriptPhase !== index) {
+        ctx.scriptPhase = index;
+        ctx.scriptQueue = [...(phase.opener ?? []), ...phase.loop];
+        delete ctx.scriptStepSince;
+    }
+    return phase;
+}
+
+/** The step at the front; an empty queue starts the loop again. */
+function frontStep(ctx: ScriptedBossAITreeContext, phase: AttackScriptPhase): AttackScriptStep | undefined {
+    if (!ctx.scriptQueue?.length) ctx.scriptQueue = [...phase.loop];
+    return ctx.scriptQueue[0];
+}
+
+/** Take the front step off the queue, with `instead` in its place. */
+function finishStep(ctx: ScriptedBossAITreeContext, instead: readonly AttackScriptStep[] = []): void {
+    ctx.scriptQueue = [...instead, ...(ctx.scriptQueue ?? []).slice(1)];
+    delete ctx.scriptStepSince;
+}
+
+const isChainedBy = (binder: Unit, u: Unit): boolean => chainOn(u)?.sourceUnitId === binder.id;
+const isUnchained = (u: Unit): boolean => chainOn(u) === null;
+
+function holds(condition: AttackScriptCondition, unit: Unit, enemies: readonly Unit[]): boolean {
+    switch (condition) {
+        case 'someoneChained':
+            return enemies.some((u) => isChainedBy(unit, u));
+        case 'nobodyChained':
+            return !enemies.some((u) => isChainedBy(unit, u));
+        case 'someoneUnchained':
+            return enemies.some(isUnchained);
+        case 'atLeastTwoEnemies':
+            return enemies.length >= 2;
+    }
+}
+
+/** The unit with the lowest score; the first of them on a tie. `units` is never empty. */
+function lowest(units: readonly Unit[], score: (u: Unit) => number): Unit {
+    return units.reduce((best, u) => (score(u) < score(best) ? u : best));
+}
+
+/** Who to aim at. `enemies` is never empty. */
+function pickTarget(at: AttackScriptTarget, unit: Unit, enemies: readonly Unit[], ctx: ScriptedBossAITreeContext): Unit {
+    const orElseAll = (some: readonly Unit[]): readonly Unit[] => (some.length > 0 ? some : enemies);
+    const away = (u: Unit): number => distance(unit.x, unit.y, u.x, u.y);
+    switch (at) {
+        case 'nearest':
+            return lowest(enemies, away);
+        case 'farthest':
+            return lowest(enemies, (u) => -away(u));
+        case 'farthestUnchained':
+            return lowest(orElseAll(enemies.filter(isUnchained)), (u) => -away(u));
+        case 'inTurn':
+        case 'chained': {
+            const pool = at === 'chained' ? orElseAll(enemies.filter((u) => isChainedBy(unit, u))) : enemies;
+            // Whoever's turn is longest ago; -1, never yet, comes before all of them.
+            const turns = ctx.scriptTurns?.[at] ?? [];
+            return lowest(pool, (u) => turns.indexOf(u.id));
+        }
+    }
+}
+
+/** Remember whose turn it was, for the picks that go round. */
+function noteTurn(at: AttackScriptTarget, target: Unit, ctx: ScriptedBossAITreeContext): void {
+    if (at !== 'inTurn' && at !== 'chained') return;
+    const turns = (ctx.scriptTurns?.[at] ?? []).filter((id) => id !== target.id);
+    ctx.scriptTurns = { ...ctx.scriptTurns, [at]: [...turns, target.id] };
+}
+
+/** The order's targets for a cast at `target`, or null when the ability cannot be aimed there. */
+function aimAt(
+    unit: Unit,
+    ability: AbilityStatic,
+    target: Unit,
+    context: AIContext,
+): Pick<BattleOrder, 'targets' | 'targetsByLabel'> | null {
+    const engine = { getUnit: context.getUnit, terrainManager: context.terrainManager };
+    if (getSelectTargetDefsFromTimings(ability, unit, engine).length > 0) {
+        const { valid, targets, targetsByLabel } = buildAiSelectTargets(unit, ability, target, engine);
+        return valid ? { targets, targetsByLabel } : null;
+    }
+    return { targets: ability.targets.length > 0 ? buildResolvedTargets(ability, target) : [] };
+}
+
+/** Cast the step's ability now. False when that is not possible, or the cast did not start. */
+function tryCastStep(
+    unit: Unit,
+    step: CastStep,
+    enemies: readonly Unit[],
+    ctx: ScriptedBossAITreeContext,
+    context: AIContext,
+): boolean {
+    const ability = getAbility(step.cast);
+    if (!ability || !hasCastTimeline(ability, unit)) return false;
+    if (!meetsTagRequirements(unit, ability) || !canAffordAbility(unit, ability)) return false;
+    if (ability.aiSettings?.canUse && !ability.aiSettings.canUse(unit, context)) return false;
+
+    const at = step.at ?? 'inTurn';
+    const target = pickTarget(at, unit, enemies, ctx);
+    const aim = aimAt(unit, ability, target, context);
+    if (!aim) return false;
+
+    grantAbilityUses(unit, ability.id, 1);
+    context.queueOrder(context.gameTick, { unitId: unit.id, abilityId: ability.id, ...aim });
+    // An order for this tick is carried out at once, and he was not casting anything: this is the cast, or it was refused.
+    if (unit.activeAbilities.length === 0) return false;
+    if (aim.targets.length > 0) noteTurn(at, target, ctx);
+    return true;
+}
+
+/** Walk after the nearest enemy, up to `stalkStopPx` from it. */
+function stalk(unit: Unit, enemies: readonly Unit[], script: AttackScriptDef, ctx: ScriptedBossAITreeContext, context: AIContext): void {
+    const prey = pickTarget('nearest', unit, enemies, ctx);
+    ctx.targetUnitId = prey.id;
+    if (distance(unit.x, unit.y, prey.x, prey.y) > script.stalkStopPx) {
+        context.nav.chaseUnit(unit, prey, { stopRange: script.stalkStopPx });
+    } else {
+        context.nav.stop(unit);
+    }
+}
+
+/** Stand still, following nobody (a combat target would have him back away from it while a cast recovers). */
+function stand(unit: Unit, ctx: ScriptedBossAITreeContext, context: AIContext): void {
+    delete ctx.targetUnitId;
+    context.nav.stop(unit);
+}
+
+function playScript(unit: Unit, ctx: ScriptedBossAITreeContext, context: AIContext): void {
+    const script = getUnitDefEntry(unit.characterId as UnitDefId)?.attackScript;
+    const phase = script && enterCurrentPhase(unit, ctx, script);
+    if (!script || !phase) return;
+
+    const enemies = scriptEnemies(unit, context);
+    if (enemies.length === 0) {
+        delete ctx.scriptStepSince;
+        stand(unit, ctx, context);
+        return;
+    }
+
+    for (let i = 0; i < MAX_STEPS_PER_TURN; i++) {
+        const step = frontStep(ctx, phase);
+        if (!step) return;
+
+        if (ctx.scriptStepSince === undefined) {
+            if (step.onlyIf && !holds(step.onlyIf, unit, enemies)) {
+                finishStep(ctx);
+                continue;
+            }
+            ctx.scriptStepSince = context.gameTime;
+        }
+        const waited = context.gameTime - ctx.scriptStepSince + TIME_EPSILON;
+
+        if ('anyOrder' in step) {
+            const order = shuffleAttackGroup(step.anyOrder, ctx.scriptLastShuffled, (min, max) =>
+                context.generateRandomInteger(min, max),
+            );
+            ctx.scriptLastShuffled = lastCastOf(order) ?? ctx.scriptLastShuffled;
+            finishStep(ctx, order);
+        } else if ('stalk' in step) {
+            if (waited < step.stalk) {
+                stalk(unit, enemies, script, ctx, context);
+                return;
+            }
+            finishStep(ctx);
+        } else if (!unit.canStartAbilities()) {
+            // Not allowed to cast anything for now (summoning sickness): that is no reason to lose the step.
+            ctx.scriptStepSince = context.gameTime;
+            stalk(unit, enemies, script, ctx, context);
+            return;
+        } else {
+            stand(unit, ctx, context);
+            if (tryCastStep(unit, step, enemies, ctx, context)) {
+                finishStep(ctx);
+                return;
+            }
+            if (waited < STEP_PATIENCE_SEC) return;
+            finishStep(ctx);
+        }
+    }
+}
+
+export const scriptedBoss_run: AINode<'scriptedBoss', ScriptedBossNodeId> = {
+    nodeId: 'scriptedBoss_run',
+    actions: {
+        execute(unit: Unit, context: AIContext): void {
+            playScript(unit, unit.aiContext as ScriptedBossAITreeContext, context);
+            context.emitTurnEnd(unit.id);
+        },
+    },
+    edges: [],
+};

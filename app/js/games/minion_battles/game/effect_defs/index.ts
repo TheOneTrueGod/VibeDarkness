@@ -24,6 +24,7 @@ import {
     stormSpellCircleEffectDef,
 } from './spellCircleEffects';
 import { LAYERED_SPELL_CIRCLE_EFFECT_TYPE, layeredSpellCircleEffectDef } from './layeredSpellCircle';
+import { JAILOR_EFFECT_DEFS } from './jailorEffects';
 import { grabConvergePuffEffectDef, unitFlashEffectDef } from './grabEffects';
 import { alertMarkEffectDef } from './alertMarkEffects';
 import { GRAB_CONVERGE_PUFF_EFFECT_TYPE, UNIT_FLASH_EFFECT_TYPE } from '../../crowdControl/grab/grabTypes';
@@ -244,6 +245,7 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [ECHO_FIGURE_EFFECT_TYPE]: echoFigureEffectDef,
     [ECHO_LINE_EFFECT_TYPE]: echoLineEffectDef,
     [CONVERGING_COPIES_EFFECT_TYPE]: convergingCopiesEffectDef,
+    ...JAILOR_EFFECT_DEFS,
 };
 
 /** Get the effect def for an effect type. Falls back to default. */
