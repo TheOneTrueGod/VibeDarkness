@@ -7,6 +7,7 @@ import type { UnitWalkIntent, UnitWalkGoal } from './unitTypes';
 import { LIFTED_BUFF_TYPE } from '../../buffs/liftedBuffType';
 import { areEnemies } from '../teams';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
+import { hasLineOfWalk } from '../../pathfinding/lineOfWalk';
 import { debugSettingsSnapshot } from '../../../../debug/debugSettingsStore';
 import { PLAYER_WAIT_ENDS_ON_MOVEMENT_COMPLETE } from '../../../../gameConstants';
 import { MIN_FOLLOW_RADIUS } from '../gameConstants';
@@ -32,12 +33,14 @@ export function clearWaitLockout(unit: Unit): void {
 export const WAIT_ENEMY_PROXIMITY_FAILSAFE_GRID = 4;
 
 /**
- * True unless `(toCol, toRow)` is a diagonal step from the unit's current cell that corner-cuts a
- * wall (destination open, but one of the two flanking orthogonal cells is not) — mirrors the
- * corner-cutting guard `Pathfinder.astar` already applies when building AI paths. Movement walks
- * a straight line toward `path[0]`'s cell center every tick with no terrain check along the way,
- * so a malformed path (e.g. a skipped waypoint) could otherwise carry a unit straight through a
- * wall corner. Only evaluated for cells adjacent (≤1 cell away) to the unit's current position —
+ * False when `(toCol, toRow)` is an adjacent cell the unit cannot walk straight into: it is impassable, or it is
+ * diagonal and the line from the unit's position to its centre crosses rock beside the corner. A malformed path
+ * (e.g. a skipped waypoint) could otherwise send a unit at a wall corner.
+ *
+ * Judges the line from the unit's exact position, the same one the planner tested (`smoothPath`, `trimPath`), not
+ * whole cells: past a corner with rock on one side, a unit may still have a clear line through the open side.
+ * Rejecting a line the planner accepts would plan and drop the same path every tick, so this check must never be
+ * stricter than the planner. Only evaluated for cells adjacent (≤1 cell away) to the unit's current position:
  * player click-to-move can legitimately jump straight to a distant, separately-validated cell
  * (see `playerMovePath.ts`'s `resolvePlayerMoveSegment`), so anything farther is left alone.
  */
@@ -54,15 +57,14 @@ function isValidAdjacentPathStep(
     const dr = toRow - fromRow;
     if (Math.abs(dc) > 1 || Math.abs(dr) > 1) return true;
 
-    const cellPassable = (col: number, row: number) =>
-        terrainManager.isPassable(col * CELL_SIZE + CELL_SIZE / 2, row * CELL_SIZE + CELL_SIZE / 2);
-
-    if (!cellPassable(toCol, toRow)) return false;
-    if (dc !== 0 && dr !== 0) {
-        if (!cellPassable(fromCol + dc, fromRow)) return false;
-        if (!cellPassable(fromCol, fromRow + dr)) return false;
-    }
-    return true;
+    const nav = terrainManager.nav;
+    if (!nav.isPassable('default', toCol, toRow)) return false;
+    if (dc === 0 || dr === 0) return true;
+    // Both side cells open: every line across the corner is clear.
+    if (nav.isPassable('default', toCol, fromRow) && nav.isPassable('default', fromCol, toRow)) return true;
+    const toX = toCol * CELL_SIZE + CELL_SIZE / 2;
+    const toY = toRow * CELL_SIZE + CELL_SIZE / 2;
+    return hasLineOfWalk(nav, 'default', fromX, fromY, toX, toY, 0);
 }
 
 /**

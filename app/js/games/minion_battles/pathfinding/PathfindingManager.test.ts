@@ -352,6 +352,86 @@ describe('PathfindingManager', () => {
         expect(dist).toBeGreaterThan(40);
     });
 
+    describe('beside a rock corner (the planner and the movement tick must agree on the first step)', () => {
+        /** Step until the walk ends, checking every tick that the unit is not in rock. */
+        function walkToEnd(engine: GameEngine, unit: Unit, maxTicks: number): void {
+            const nav = engine.terrainManager!.nav;
+            for (let i = 0; i < maxTicks && unit.walkIntent; i++) {
+                step(engine);
+                const cell = cellOf(unit);
+                expect(nav.isPassable('default', cell.col, cell.row), `in rock at ${unit.x}, ${unit.y}`).toBe(true);
+            }
+        }
+
+        // The unit stands in (10, 6), high up against its right edge. The rock at (9, 6) flanks the diagonal to
+        // (9, 5), but the straight line there passes through the open cell (10, 5).
+        const OFFSET = { x: 39.32, y: 8.3 };
+
+        function buildCorner(): { engine: GameEngine; unit: Unit } {
+            const engine = buildEngine();
+            engine.terrainManager!.grid.set(9, 6, TerrainType.Rock);
+            engine.terrainManager!.clearPathCache();
+            const unit = addWalker(engine, 'u1', 10, 6);
+            unit.x = 10 * CELL_SIZE + OFFSET.x;
+            unit.y = 6 * CELL_SIZE + OFFSET.y;
+            return { engine, unit };
+        }
+
+        it('a managed cell goal is reached', () => {
+            const { engine, unit } = buildCorner();
+            unit.setWalkGoal({ kind: 'cell', col: 9, row: 5 });
+            walkToEnd(engine, unit, 200);
+            expect(unit.walkIntent).toBeNull();
+            expect(cellOf(unit)).toEqual({ col: 9, row: 5 });
+        });
+
+        it('an explicit player path is walked', () => {
+            const { engine } = buildCorner();
+            const player = addWalker(engine, 'p1', 10, 6, 'player');
+            player.x = 10 * CELL_SIZE + OFFSET.x;
+            player.y = 6 * CELL_SIZE + OFFSET.y;
+            player.setMovement([{ col: 9, row: 5 }, { col: 4, row: 5 }], undefined, engine.gameTick);
+            walkToEnd(engine, player, 400);
+            expect(player.walkIntent).toBeNull();
+            expect(cellOf(player)).toEqual({ col: 4, row: 5 });
+        });
+
+        it('a chaser reaches its target', () => {
+            const { engine, unit } = buildCorner();
+            const target = addWalker(engine, 'target', 3, 5, 'player');
+            unit.setWalkGoal({ kind: 'unit', unitId: target.id, col: 3, row: 5, stopRange: 50 });
+            walkToEnd(engine, unit, 400);
+            expect(unit.walkIntent).toBeNull();
+            expect(Math.hypot(unit.x - target.x, unit.y - target.y)).toBeLessThanOrEqual(50);
+        });
+
+        it('every pixel position in the cell gets round every kind of corner', () => {
+            // One rock on either flank of each of the four diagonals.
+            for (const dc of [-1, 1]) {
+                for (const dr of [-1, 1]) {
+                    for (const rock of [{ col: 10 + dc, row: 6 }, { col: 10, row: 6 + dr }]) {
+                        const engine = buildEngine();
+                        engine.terrainManager!.grid.set(rock.col, rock.row, TerrainType.Rock);
+                        engine.terrainManager!.clearPathCache();
+                        const unit = addWalker(engine, 'u1', 10, 6);
+                        const goal = { col: 10 + dc, row: 6 + dr };
+                        for (let ox = 0.5; ox < CELL_SIZE; ox += 6.5) {
+                            for (let oy = 0.5; oy < CELL_SIZE; oy += 6.5) {
+                                unit.moveJitter = ((ox * 7 + oy * 3) % 10) / 10;
+                                unit.x = 10 * CELL_SIZE + ox;
+                                unit.y = 6 * CELL_SIZE + oy;
+                                unit.setWalkGoal({ kind: 'cell', ...goal });
+                                walkToEnd(engine, unit, 200);
+                                expect(cellOf(unit), `from ${ox}, ${oy} past rock ${rock.col}, ${rock.row}`).toEqual(goal);
+                                expect(unit.walkIntent).toBeNull();
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    });
+
     it('scheduling state and the managed flag survive serialization', () => {
         const engine = buildEngine();
         const unit = addWalker(engine, 'u1', 4, 4);

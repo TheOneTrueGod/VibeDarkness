@@ -28,6 +28,7 @@ Turns walk goals (unit chase targets or cell/pixel destinations) into sparse way
 
 - **Pathfinding never moves a unit.** It only turns goals into paths.
 - **Movement never searches.** It only follows waypoints (a slide inserts a detour waypoint and marks the path for re-validation with `navEpoch = -1`).
+- **Movement never rejects a step the planner accepts.** The guard on the next waypoint (`isValidAdjacentPathStep`) judges the line from the unit's exact pixel position with `hasLineOfWalk(..., halfWidth 0)`. Anything stricter plans and drops the same path every tick, and the unit stands still for good.
 - **AI never sees paths.** Nodes state goals; "still on its way?" is `context.nav.isWalking(unit)`.
 
 ## Determinism Rule

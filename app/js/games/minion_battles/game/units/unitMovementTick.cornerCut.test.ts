@@ -61,6 +61,24 @@ describe('updateUnit - corner-cutting path guard', () => {
         expect(unit.y).toBeCloseTo(startY, 5);
     });
 
+    it('allows a diagonal step past a rock corner when the line from the unit passes through the open side', () => {
+        // Same rock, but the unit stands low in its cell: its line to (2,2) crosses (1,2), not the rock.
+        const grid = new TerrainGrid(10, 10, CELL_SIZE, TerrainType.Grass);
+        grid.set(2, 1, TerrainType.Rock);
+        const terrainManager = new TerrainManager(grid);
+
+        const startX = 1 * CELL_SIZE + 4;
+        const startY = 1 * CELL_SIZE + 34;
+        const unit = makeUnit(startX, startY);
+        unit.setMovement([{ col: 2, row: 2 }], undefined, 0);
+
+        updateUnit(unit, 1 / 60, makeEngine(terrainManager, unit));
+
+        expect(unit.movement).not.toBeNull();
+        expect(unit.x).toBeGreaterThan(startX);
+        expect(unit.y).toBeGreaterThan(startY);
+    });
+
     it('allows a legitimate diagonal step when both flanking cells are open', () => {
         const grid = new TerrainGrid(10, 10, CELL_SIZE, TerrainType.Grass);
         const terrainManager = new TerrainManager(grid);
