@@ -261,11 +261,12 @@ export class GameEngine implements EngineContext {
      * `takeSnapshot` only then. Wiring only, never serialized. @internal read by `OrderPauseController`.
      */
     onItsCommitPlaneCandidate: ((candidate: ItsCommitPlaneCandidate) => void) | null = null;
-    /** @internal reset by `engineSerialization.ts` on restore. */
+    // Round milestones already run this round; saved as `SerializedGameState.roundMilestones`.
+    /** @internal saved and restored by `engineSerialization.ts`. */
     appliedRoundStartRecovery = false;
-    /** @internal reset by `engineSerialization.ts` on restore. */
+    /** @internal saved and restored by `engineSerialization.ts`. */
     appliedMidRoundRecovery = false;
-    /** @internal reset by `engineSerialization.ts` on restore. */
+    /** DoT ticks run this round (0..DOT_TICKS_PER_ROUND). @internal saved and restored by `engineSerialization.ts`. */
     appliedDotTicks = 0;
 
     /**

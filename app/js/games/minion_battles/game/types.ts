@@ -120,6 +120,14 @@ export interface SerializedSpecialTile {
     defendPoint?: boolean;
 }
 
+/** Which of the current round's milestones have run (`GameEngine.processRoundProgressMilestones`). */
+export interface SerializedRoundMilestones {
+    startRecovery: boolean;
+    midRecovery: boolean;
+    /** DoT ticks run this round (0..DOT_TICKS_PER_ROUND). */
+    dotTicks: number;
+}
+
 /** Serialized game state for server sync. */
 export interface SerializedGameState {
     /**
@@ -150,6 +158,11 @@ export interface SerializedGameState {
     gameTime: number;
     gameTick: number;
     roundNumber: number;
+    /**
+     * Round milestones already run. Must be saved: the round time alone cannot tell whether the milestone at that
+     * exact moment has run. Missing on old checkpoints, where `GameEngine.fromJSON` estimates it from the round time.
+     */
+    roundMilestones?: SerializedRoundMilestones;
     snapshotIndex: number;
     /** World pace / Time Stops. Omitted while default (pace 1, no stops). */
     timeManager?: import('./time/TimeManager').SerializedTimeManager;

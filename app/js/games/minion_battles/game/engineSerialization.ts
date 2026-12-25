@@ -27,6 +27,7 @@ import {
     type GameEngineFromJSONOpts,
     type OrderWaiter,
     type SerializedGameState,
+    type SerializedRoundMilestones,
 } from './types';
 import type { GameEngine } from './GameEngine';
 import { isDefaultBattleRules, parseBattleRules, serializeBattleRules } from './battleRules';
@@ -59,6 +60,34 @@ function corpsesJSON(engine: GameEngine): Pick<SerializedGameState, 'corpses'> {
     return corpses.length === 0 ? {} : { corpses };
 }
 
+function roundMilestonesJSON(engine: GameEngine): SerializedRoundMilestones {
+    return {
+        startRecovery: engine.appliedRoundStartRecovery,
+        midRecovery: engine.appliedMidRoundRecovery,
+        dotTicks: engine.appliedDotTicks,
+    };
+}
+
+/**
+ * Old checkpoints without `roundMilestones` only: a guess from the round time. It is one DoT tick short inside a
+ * round, and takes a checkpoint saved on a round end as having started the next round already.
+ */
+function estimateRoundMilestones(engine: GameEngine): SerializedRoundMilestones {
+    const roundTime = engine.gameTime - (engine.roundNumber - 1) * ROUND_DURATION;
+    return {
+        startRecovery: roundTime > 0,
+        midRecovery: roundTime >= ROUND_DURATION / 2,
+        dotTicks: Math.min(DOT_TICKS_PER_ROUND, Math.floor(roundTime / (ROUND_DURATION / DOT_TICKS_PER_ROUND))),
+    };
+}
+
+function restoreRoundMilestones(engine: GameEngine, saved: SerializedRoundMilestones | undefined): void {
+    const milestones = saved ?? estimateRoundMilestones(engine);
+    engine.appliedRoundStartRecovery = milestones.startRecovery;
+    engine.appliedMidRoundRecovery = milestones.midRecovery;
+    engine.appliedDotTicks = milestones.dotTicks;
+}
+
 export function serializeEngine(engine: GameEngine): SerializedGameState {
     const levelEventData = engine.state.levelEventManager.toJSON();
     const performanceLog = tickPerformanceTracker.getLastPerformanceLog();
@@ -72,6 +101,7 @@ export function serializeEngine(engine: GameEngine): SerializedGameState {
         gameTime: engine.gameTime,
         gameTick: engine.gameTick,
         roundNumber: engine.roundNumber,
+        roundMilestones: roundMilestonesJSON(engine),
         snapshotIndex: engine.snapshotIndex,
         ...(engine.state.timeManager.isDefault() ? {} : { timeManager: engine.state.timeManager.toJSON() }),
         ...activeFrameLockJSON(engine),
@@ -458,10 +488,7 @@ export function deserializeEngine(
         }
     }
 
-    const roundTime = engine.gameTime - (engine.roundNumber - 1) * ROUND_DURATION;
-    engine.appliedRoundStartRecovery = roundTime > 0;
-    engine.appliedMidRoundRecovery = roundTime >= ROUND_DURATION / 2;
-    engine.appliedDotTicks = Math.min(DOT_TICKS_PER_ROUND, Math.floor(roundTime / (ROUND_DURATION / DOT_TICKS_PER_ROUND)));
+    restoreRoundMilestones(engine, data.roundMilestones);
     clearUnitTileTransitionState();
     // CrowdSpacing grid is ephemeral — never restore from JSON; rebuild on first tick.
     engine.crowdSpacingManager.clear();

@@ -6,6 +6,11 @@
   "gameTime": 2.166666666666664,
   "gameTick": 130,
   "roundNumber": 1,
+  "roundMilestones": {
+    "startRecovery": true,
+    "midRecovery": false,
+    "dotTicks": 2
+  },
   "snapshotIndex": 3,
   "navEpoch": 0,
   "units": [
