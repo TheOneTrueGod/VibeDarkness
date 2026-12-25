@@ -698,7 +698,8 @@ function pursueReport(engine: GameEngine): string {
 /**
  * The player orders a pursuit of a unit on the far side of a created-rock wall. The quarry keeps
  * moving (two legs); the player's goal follows it and the route bends round the wall's open end
- * each time. The player ends up stopped at touching distance from the quarry, never in rock.
+ * each time. The pursuit ends at touching distance from the quarry, never in rock. Judged at that moment:
+ * a pursuit ends on contact, so a quarry caught on the move walks on afterwards.
  */
 export const movePlayerPursueMovingUnitScenario: ScenarioDefinition = {
     id: 'move_player_pursue_moving_unit',
@@ -743,10 +744,11 @@ export const movePlayerPursueMovingUnitScenario: ScenarioDefinition = {
         }
         const m = playerMotion(engine, target);
         const lastLeg = PURSUE_TARGET_LEGS[PURSUE_TARGET_LEGS.length - 1]!;
-        const targetDone = engine.gameTick > lastLeg.atTick && target.walkIntent === null;
+        const onLastLeg = engine.gameTick > lastLeg.atTick;
+        const pursuitEnded = player.walkIntent === null && player.movement === null;
         const dist = Math.hypot(player.x - target.x, player.y - target.y);
-        return targetDone && t.destGoals.size >= 3 && !!m && !m.inRock
-            && player.movement === null && dist <= pursueStopDist(player, target) + 2;
+        return onLastLeg && t.destGoals.size >= 3 && !!m && !m.inRock
+            && pursuitEnded && dist <= pursueStopDist(player, target) + 2;
     },
 
     failureMessage: pursueReport,
