@@ -5,16 +5,13 @@ import { tickWallUnstick } from './unitWallUnstick';
 import { tickUnitActiveAbilities } from './unitAbilityTick';
 import { AbilityPhase } from '../../abilities/abilityTimings';
 import { AbilityEventType, type AbilityInterruptPolicy, type AbilityStatic } from '../../abilities/Ability';
-import { triggerAbilityEvent } from '../../abilities/events';
 import { registerAbilityForTest } from '../../abilities/AbilityRegistry';
+import { createAbilityEventRecorder } from '../../testing/harness/abilityEventRecorder';
 import type { EngineContext } from '../EngineContext';
 import type { ActiveAbility } from '../types';
 
-// Capture ON_CAST_END (and other) ability events without running real event rules.
-vi.mock('../../abilities/events', async (importOriginal) => ({
-    ...(await importOriginal<Record<string, unknown>>()),
-    triggerAbilityEvent: vi.fn(),
-}));
+/** Captures ON_CAST_END (and other) ability events reaching the abilities built by {@link makeAbility}. */
+const abilityEvents = createAbilityEventRecorder();
 
 type BehaviourRecord = Parameters<Unit['activeCastBehaviours']['set']>[1];
 
@@ -38,6 +35,7 @@ function makeAbility(
         maxUses: 5,
         abilityTimings: opts.timings ?? CAST_TIMINGS,
         interruptPolicy: opts.interruptPolicy,
+        ...abilityEvents.abilityFields,
     } as unknown as AbilityStatic;
     // Hand-built abilities go into the real registry (ids are unique to this file), so every module that
     // looks them up sees them. A module mock of the registry is not reliable: the registry's own import graph
@@ -101,13 +99,11 @@ function attachBehaviour(unit: Unit, active: ActiveAbility, key: string): Return
 }
 
 function castEndCount(): number {
-    return vi.mocked(triggerAbilityEvent).mock.calls
-        .filter(([ctx]) => ctx.eventType === AbilityEventType.ON_CAST_END)
-        .length;
+    return abilityEvents.ofType(AbilityEventType.ON_CAST_END).length;
 }
 
 beforeEach(() => {
-    vi.clearAllMocks();
+    abilityEvents.clear();
 });
 
 describe('interrupt pipeline runs the same steps on every path', () => {
@@ -380,9 +376,7 @@ describe('interruptPolicy', () => {
         expect(midSetup).not.toHaveBeenCalled();
         expect(unit.activeAbilities).toEqual([active]);
         // The processed window starts at the cooldown start, not at the stale resume point 0.4.
-        const tickEvent = vi.mocked(triggerAbilityEvent).mock.calls
-            .map(([ctx]) => ctx)
-            .find((ctx) => ctx.eventType === AbilityEventType.ON_CAST_TICK);
+        const [tickEvent] = abilityEvents.ofType(AbilityEventType.ON_CAST_TICK);
         expect(tickEvent?.prevTime).toBeCloseTo(1);
     });
 

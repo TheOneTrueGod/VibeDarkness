@@ -5,34 +5,28 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerAbilityForTest } from '../../abilities/AbilityRegistry';
-import { AbilityEventType, refundAbilityCost, type AbilityStatic } from '../../abilities/Ability';
+import { AbilityEventType, refundAbilityCost, type AbilityStatic, type ResourceCost } from '../../abilities/Ability';
 import { AbilityPhase } from '../../abilities/abilityTimings';
-import { triggerAbilityEvent } from '../../abilities/events';
+import { Mana } from '../../resources/Mana';
+import { createAbilityEventRecorder } from '../../testing/harness/abilityEventRecorder';
 import type { EngineContext } from '../EngineContext';
+import { EventBus } from '../EventBus';
 import { OrderManager } from '../managers/OrderManager';
 import type { ActiveAbility, BattleOrder } from '../types';
 import { CAST_PRIORITY } from './castPriority';
 import { Unit } from './Unit';
 
-vi.mock('../../abilities/events', async (importOriginal) => ({
-    ...(await importOriginal<Record<string, unknown>>()),
-    triggerAbilityEvent: vi.fn(),
-}));
-
-vi.mock('../../abilities/Ability', async (importOriginal) => {
-    const original = await importOriginal<typeof import('../../abilities/Ability')>();
-    return { ...original, refundAbilityCost: vi.fn(original.refundAbilityCost) };
-});
+const abilityEvents = createAbilityEventRecorder();
 
 type BehaviourRecord = Parameters<Unit['activeCastBehaviours']['set']>[1];
 
 /** Windup [0,1), active [1,2), cooldown [2,3). */
-function phasedAbility(id: string): AbilityStatic {
+function phasedAbility(id: string, resourceCost: ResourceCost | null = null): AbilityStatic {
     const ability = {
         id,
         name: id,
         image: '',
-        resourceCost: null,
+        resourceCost,
         rechargeTurns: 0,
         targets: [],
         abilityTimings: [
@@ -40,12 +34,14 @@ function phasedAbility(id: string): AbilityStatic {
             { id: 'active', start: 1, end: 2, abilityPhase: AbilityPhase.Active },
             { id: 'cooldown', start: 2, end: 3, abilityPhase: AbilityPhase.Cooldown },
         ],
+        ...abilityEvents.abilityFields,
     } as unknown as AbilityStatic;
     registerAbilityForTest(ability);
     return ability;
 }
 
-const A = phasedAbility('test_preempt_a');
+const A_MANA_COST = 10;
+const A = phasedAbility('test_preempt_a', { resourceId: 'mana', amount: A_MANA_COST });
 const B = phasedAbility('test_preempt_b');
 const C = phasedAbility('test_preempt_c');
 
@@ -109,18 +105,19 @@ function order(abilityId: string, castPriority?: number, followUpOf?: string): B
 }
 
 function castEndsFor(abilityId: string): number {
-    return vi.mocked(triggerAbilityEvent).mock.calls
-        .filter(([ctx]) => ctx.eventType === AbilityEventType.ON_CAST_END && ctx.ability.id === abilityId)
-        .length;
+    return abilityEvents.ofType(AbilityEventType.ON_CAST_END, abilityId).length;
 }
 
 beforeEach(() => {
-    vi.clearAllMocks();
+    abilityEvents.clear();
 });
 
 describe('preempting orders', () => {
     it('a Major order replaces an unstamped cast in windup: end hooks fire, no refund, B is stamped', () => {
         const unit = makeUnit();
+        const mana = new Mana();
+        unit.attachResource(mana, new EventBus());
+        const manaBefore = mana.current;
         const a = startCast(unit, A.id, 0);
         const onInterrupt = attachBehaviour(unit, a, 'a_beh');
         unit.setAbilityNote({ abilityId: A.id, abilityNote: 'x' });
@@ -136,8 +133,11 @@ describe('preempting orders', () => {
         expect(emit).toHaveBeenCalledWith('cast_ended_early', expect.objectContaining({
             unitId: 'u', abilityId: A.id, castStartTime: 0, reason: 'preempted', outcome: 'cancelled',
         }));
-        expect(vi.mocked(refundAbilityCost)).not.toHaveBeenCalled();
+        expect(mana.current).toBe(manaBefore);
         expect(unit.abilityNote).toBeNull();
+        // Control: a refund of this cast at this moment would have shown up in the mana check above.
+        refundAbilityCost(unit, A, 0.5, a);
+        expect(mana.current).toBe(manaBefore + A_MANA_COST);
     });
 
     it('a Minor order on a unit running a Minor cast is dropped and the cast is untouched', () => {
