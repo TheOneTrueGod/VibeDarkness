@@ -341,7 +341,7 @@ Files: whatever a failure needs, in the files of the step that owns them
 **Report.** 1665 ordinary tests of everything touched, the 224 battle scenarios and the type check pass. No bot playthrough was run for this step: the last ones, during tuning, were before the final lunge fix (`moveLungerTo`) and before the bot runs moved to `*.playthrough.test.ts`.
 
 - **Looked at in the browser:** both missions in `mission-furnishings`, `castle-traps` (also the plate at the last winch), `shelter-strike`, the plan page, and both missions in the real battle view with a frozen engine. Neither was started from the mission map in the app.
-- **Engine faults found on the way and fixed:** bots and heroes that stood still beside a wall, and lunges that ended inside a wall's corner and cost 5 damage.
+- **Engine faults found on the way and fixed, for every mission:** who ends up in a wall comes straight out of it and not out on the far side; a gate waits for somebody dashing through; nobody is placed in a shut gate when a mission starts; a lunge no longer ends inside a wall's corner (5 damage).
 
 ## Parallel layout
 
