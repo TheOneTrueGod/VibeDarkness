@@ -16,7 +16,6 @@ import { LightTileGrid } from './lightTileGrid/LightTileGrid';
 import { TileDarknessField } from './lighting/tileDarkness';
 import { TerrainLayerManager } from './TerrainLayerManager';
 import { DOT_TICKS_PER_ROUND } from './dotTick';
-import { clearUnitTileTransitionState } from './terrainEffects/tileTransitions';
 import { PLAYER_CHARACTER_ID } from './units/unit_defs/unitDef';
 import { ROUND_DURATION } from './gameConstants';
 import { fingerprintFromHex, fingerprintInitial } from './Fingerprint';
@@ -88,6 +87,11 @@ function restoreRoundMilestones(engine: GameEngine, saved: SerializedRoundMilest
     engine.appliedDotTicks = milestones.dotTicks;
 }
 
+function abilityUsesJSON(engine: GameEngine): Pick<SerializedGameState, 'abilityUsesThisRound'> {
+    const saved = engine.state.abilityUseTracker.toJSON();
+    return saved ? { abilityUsesThisRound: saved } : {};
+}
+
 export function serializeEngine(engine: GameEngine): SerializedGameState {
     const levelEventData = engine.state.levelEventManager.toJSON();
     const performanceLog = tickPerformanceTracker.getLastPerformanceLog();
@@ -102,6 +106,7 @@ export function serializeEngine(engine: GameEngine): SerializedGameState {
         gameTick: engine.gameTick,
         roundNumber: engine.roundNumber,
         roundMilestones: roundMilestonesJSON(engine),
+        ...abilityUsesJSON(engine),
         snapshotIndex: engine.snapshotIndex,
         ...(engine.state.timeManager.isDefault() ? {} : { timeManager: engine.state.timeManager.toJSON() }),
         ...activeFrameLockJSON(engine),
@@ -489,7 +494,7 @@ export function deserializeEngine(
     }
 
     restoreRoundMilestones(engine, data.roundMilestones);
-    clearUnitTileTransitionState();
+    engine.state.abilityUseTracker.restoreFromJSON(data.abilityUsesThisRound);
     // CrowdSpacing grid is ephemeral — never restore from JSON; rebuild on first tick.
     engine.crowdSpacingManager.clear();
     // Pathfinding manager and caches are ephemeral — never restore from JSON; rebuild on first tick.

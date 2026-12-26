@@ -116,6 +116,7 @@ export function serializeUnit(unit: Unit, currentGameTick: number): Record<strin
         moveJitter: unit.moveJitter,
         spawnTimer: unit.spawnTimer,
         ...(unit.terrainHazard ? { terrainHazard: { ...unit.terrainHazard } } : {}),
+        ...(unit.lastTile ? { lastTile: { ...unit.lastTile } } : {}),
         growAnimTimer: unit.growAnimTimer,
         waitMinEndTime: unit.waitMinEndTime,
         waitMaxEndTime: unit.waitMaxEndTime,

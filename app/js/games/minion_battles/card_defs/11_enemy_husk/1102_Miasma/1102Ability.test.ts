@@ -2,17 +2,14 @@
  * Husk Miasma: stepping into a new cell exhales one air cell of miasma — on the Husk's cell, or a
  * random free neighbour when that cell is already gassed (the same path UnitManager runs: tile transition, then the onCellEnter passive dispatch).
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { EventBus } from '../../../game/EventBus';
 import { TerrainLayerManager } from '../../../game/TerrainLayerManager';
 import { Unit } from '../../../game/units/Unit';
 import type { EngineContext } from '../../../game/EngineContext';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { processUnitPassiveEvent } from '../../../abilities/passiveRunner';
-import {
-    clearUnitTileTransitionState,
-    processUnitTileTransition,
-} from '../../../game/terrainEffects/tileTransitions';
+import { processUnitTileTransition } from '../../../game/terrainEffects/tileTransitions';
 import { MIASMA_EFFECT_TYPE } from '../../../game/terrainEffects/terrainEffectDefs';
 import { ENEMY_HUSK } from '../../../constants/enemyConstants';
 import { MIASMA_ABILITY_ID, MIASMA_DURATION_SEC } from './1102Ability';
@@ -54,8 +51,6 @@ function step(unit: Unit, engine: EngineContext): void {
 }
 
 describe('Husk Miasma (1102)', () => {
-    beforeEach(() => clearUnitTileTransitionState());
-
     it('is on the Husk spawn template', () => {
         expect(ENEMY_HUSK.abilities).toContain(MIASMA_ABILITY_ID);
     });

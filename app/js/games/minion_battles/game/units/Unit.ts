@@ -89,6 +89,7 @@ import type { DamageTakenMultiplier, FlatDamageReduction } from './flatDamageRed
 import { applyDamageToUnit, applyDamageToUnitDetailed, tickUnitDarknessCorruption, type DamageBreakdown, type PendingFrozenHit } from './unitDamage';
 import type { FrozenHitPolicy } from '../time/timeConstants';
 import type { UnitTerrainHazardState } from '../terrainHazards/drowning';
+import type { UnitLastTile } from '../terrainEffects/tileTransitions';
 import type { SteerDirection } from '../realtime/realtimeTypes';
 import { MIN_EFFECTIVE_MAX_HP_PCT } from './injury';
 import type { UnitStatistics } from './unitStatistics';
@@ -288,6 +289,8 @@ export class Unit extends GameObject {
     spawnTimer: number = 0;
     /** Active terrain hazard (e.g. drowning in Water); untargetable and unable to act while set. See `game/terrainHazards/`. */
     terrainHazard: UnitTerrainHazardState | null = null;
+    /** Tile at the last tile-transition check; null until the first. See `game/terrainEffects/tileTransitions.ts`. */
+    lastTile: UnitLastTile | null = null;
     /** Seconds remaining in grow-in scale animation (0 = not growing). Set when spawned via nestSpawn. */
     growAnimTimer: number = 0;
 

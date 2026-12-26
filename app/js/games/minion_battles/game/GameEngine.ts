@@ -75,7 +75,6 @@ import {
 } from './performance/tickPerformanceTracker';
 import { tickAllDots, DOT_TICKS_PER_ROUND } from './dotTick';
 import { tickDayLightDamage } from './lighting/dayLightDamage';
-import { clearUnitTileTransitionState } from './terrainEffects/tileTransitions';
 import { CantDieBuff } from '../buffs/CantDieBuff';
 import {
     runUnitComponentRoundMilestone,
@@ -978,7 +977,6 @@ export class GameEngine implements EngineContext {
         this.appliedRoundStartRecovery = false;
         this.appliedMidRoundRecovery = false;
         this.appliedDotTicks = 0;
-        clearUnitTileTransitionState();
         this.crowdSpacingManager.clear();
         this.pathfindingManager.clear();
         this.terrainManager?.pathQuery.clearCache();

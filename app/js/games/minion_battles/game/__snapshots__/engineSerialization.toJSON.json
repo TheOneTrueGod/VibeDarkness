@@ -41,6 +41,11 @@
       "unitAITreeId": "hunt",
       "moveJitter": 0,
       "spawnTimer": 0,
+      "lastTile": {
+        "col": 2,
+        "row": 2,
+        "airborne": false
+      },
       "growAnimTimer": 0,
       "waitMinEndTime": 3.083333333333331,
       "waitMaxEndTime": 3.083333333333331,
@@ -106,6 +111,11 @@
       "unitAITreeId": "static_test_no_ai",
       "moveJitter": 0.165,
       "spawnTimer": 0,
+      "lastTile": {
+        "col": 10,
+        "row": 7,
+        "airborne": false
+      },
       "growAnimTimer": 0,
       "waitMinEndTime": null,
       "waitMaxEndTime": null,

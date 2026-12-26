@@ -22,6 +22,7 @@ import type { SteerAxis, SteerDirection } from '../realtime/realtimeTypes';
 import type { HeldConjuredWeaponState } from '../conjuredWeapons/registry';
 import { readActorAnimation } from '../animation/actorAnimation';
 import type { UnitTerrainHazardState } from '../terrainHazards/drowning';
+import type { UnitLastTile } from '../terrainEffects/tileTransitions';
 import { parseSenseGrantsFromJSON } from '../visibility/senses';
 import { TERRAIN_PROPERTIES, type TerrainAccessId } from '../../terrain/TerrainType';
 
@@ -139,6 +140,8 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
     unit.spawnTimer = (data.spawnTimer as number | undefined) ?? 0;
     const hazard = data.terrainHazard as UnitTerrainHazardState | undefined;
     unit.terrainHazard = hazard ? { ...hazard } : null;
+    const lastTile = data.lastTile as UnitLastTile | undefined;
+    unit.lastTile = lastTile ? { ...lastTile } : null;
     unit.growAnimTimer = (data.growAnimTimer as number | undefined) ?? 0;
     unit.waitMinEndTime = (data.waitMinEndTime as number | null) ?? null;
     unit.waitMaxEndTime = (data.waitMaxEndTime as number | null) ?? null;

@@ -163,6 +163,8 @@ export interface SerializedGameState {
      * exact moment has run. Missing on old checkpoints, where `GameEngine.fromJSON` estimates it from the round time.
      */
     roundMilestones?: SerializedRoundMilestones;
+    /** How often each unit has used each ability this round. Omitted when nothing was used yet. */
+    abilityUsesThisRound?: import('./managers/AbilityUseTracker').SerializedAbilityUses;
     snapshotIndex: number;
     /** World pace / Time Stops. Omitted while default (pace 1, no stops). */
     timeManager?: import('./time/TimeManager').SerializedTimeManager;
