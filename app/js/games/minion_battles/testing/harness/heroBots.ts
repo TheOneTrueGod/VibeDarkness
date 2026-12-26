@@ -25,7 +25,7 @@ import type { Unit } from '../../game/units/Unit';
 import { hasLineOfWalk } from '../../pathfinding/lineOfWalk';
 import { buildPlayerPixelMove } from '../../terrain/playerMovePath';
 
-const DODGE_ID = '0101';
+export const DODGE_ID = '0101';
 const DODGE_PX = 140;
 const DODGE_SEC = 0.4;
 

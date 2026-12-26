@@ -84,6 +84,7 @@ import { CELL_SIZE } from '../../../../terrain/TerrainGrid';
 import { TerrainManager } from '../../../../terrain/TerrainManager';
 import {
     canWalkClear,
+    DODGE_ID,
     findWayOut,
     heroWalkSpeed,
     HeroBot,
@@ -652,15 +653,20 @@ class Party {
     }
 
     /**
-     * Real time only: a hero who is still swinging cannot act, but may click another spot to walk to as soon as the
-     * swing lets go of their feet. They do when they stand where something big is about to land.
+     * Real time only: a hero who is still swinging cannot act, but may click. Another spot to walk to as soon as the swing
+     * lets go of their feet, when they stand where something big is about to land. Else their next blow: the game keeps
+     * that click for half a second, which is how a player lands a combo.
      */
     orderWhileBusy(engine: GameEngine, hero: Unit): BattleOrder | null {
         const bell = bellOf(engine);
         const inDanger =
             threatsIn(engine).some((t) => t.big && t.touches(hero, hero.x, hero.y, t.from)) ||
             (bell?.phase === 'warning' && isStruckAt(bell, hero));
-        if (!inDanger) return null;
+        if (!inDanger) {
+            const next = this.order(engine, hero);
+            const isBlow = next.targets.length > 0 && next.abilityId !== DODGE_ID;
+            return isBlow ? { ...next, movePath: undefined, moveTargetPixel: undefined } : null;
+        }
         const order = this.decide(engine, hero, []);
         return order.abilityId === 'wait' && order.movePath ? order : null;
     }
@@ -795,7 +801,8 @@ class Party {
             const isLate = (away(hero, { x, y }) + px) / speed > left;
             return -px - (isLate ? LATE_PX : 0);
         };
-        return this.bot(engine, []).order(hero, { ...view, bonus, spots: way.ahead(hero) });
+        // Nobody keeps their distance from a Warden on the way to the light.
+        return this.bot(engine, []).order(hero, { ...view, keepOut: [], bonus, spots: way.ahead(hero) });
     }
 
     /** On along the route. */
