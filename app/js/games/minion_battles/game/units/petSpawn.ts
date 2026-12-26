@@ -11,6 +11,11 @@ import type { EphemeralExpiryPolicy, Unit } from './Unit';
 import type { SpawnDefinition } from './spawning/spawnDefinition';
 import type { UnitTag } from './unitTag';
 import { getPetDef } from './pet_defs/petDef';
+import { getDefaultHp } from './unit_defs/unitDef';
+import { ShieldBuff, type ShieldBuffTheme } from '../../buffs/ShieldBuff';
+import { applyPassiveBonusToBase } from '../../../../researchTrees/passiveBonuses';
+import { PassiveStatKey } from '../../../../researchTrees/types';
+import type { EventBus } from '../EventBus';
 import { inheritOwnerAbilityModifiers, inheritOwnerAttack } from './petHelpers';
 
 /** Default pet AI ranges (melee pets). */
@@ -87,6 +92,64 @@ export function spawnPetForOwner(engine: PetSpawnEngine, owner: Unit, options: S
     pet.hp = options.maxHp;
     initializeAbilityRuntimeForUnit(pet);
     applyAbilityResearchModifiersToRuntime(pet, pet.abilityModifiers);
+    return pet;
+}
+
+/** Max health of a pet kind for this owner: its unit's base, raised by the owner's pet health bonus. */
+export function petMaxHpForOwner(owner: Unit, petDefId: string): number {
+    const def = getPetDef(petDefId);
+    return applyPassiveBonusToBase(def ? getDefaultHp(def.unitCharacterId) : 1, owner.passiveBonuses?.[PassiveStatKey.PetMaxHealth]);
+}
+
+/** A shield a summoned pet arrives in: no drain, it lasts until broken. */
+export interface PetShieldSpec {
+    hp: number;
+    theme: ShieldBuffTheme;
+    /** Ability credited as the shield's source. */
+    abilityId: string;
+}
+
+/** What to summon: a pet kind with its standard abilities, optionally shielded. */
+export interface PetSummonSpec {
+    petDefId: string;
+    shield?: PetShieldSpec;
+}
+
+export interface PetSummonEngine extends PetSpawnEngine {
+    readonly gameTime: number;
+    readonly roundNumber: number;
+    readonly eventBus: EventBus;
+}
+
+/**
+ * Summon a standard pet of its kind: the def's own abilities, health from {@link petMaxHpForOwner}, and the spec's
+ * shield. Used by summoning abilities (Word: Command) and mission-start keywords, so both bring the same pet.
+ */
+export function summonPetForOwner(
+    engine: PetSummonEngine,
+    owner: Unit,
+    spec: PetSummonSpec,
+    at: { x: number; y: number },
+    spawnSource: SpawnSource,
+): Unit | undefined {
+    const def = getPetDef(spec.petDefId);
+    if (!def) return undefined;
+    const pet = spawnPetForOwner(engine, owner, {
+        petDefId: def.id,
+        at,
+        abilityIds: def.abilityIds,
+        maxHp: petMaxHpForOwner(owner, def.id),
+        spawnSource,
+    });
+    if (pet && spec.shield) {
+        const { hp, theme, abilityId } = spec.shield;
+        pet.addBuff(
+            new ShieldBuff(hp, 0, theme, 0, { unitId: owner.id, abilityId }),
+            engine.gameTime,
+            engine.roundNumber,
+            engine.eventBus,
+        );
+    }
     return pet;
 }
 

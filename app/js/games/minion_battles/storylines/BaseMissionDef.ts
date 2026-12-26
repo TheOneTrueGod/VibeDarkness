@@ -70,7 +70,8 @@ import {
 import { resolveEnemySpawnStats } from '../game/units/unit_defs/unitDef';
 import type { TemporaryBuff } from './temporaryBuffs';
 import { initializeAbilityRuntimeForUnit } from '../abilities/abilityUses';
-import { applyCharacterKeywordsAtMissionStart, type CharacterKeywordId } from '../research/characterKeywords';
+import { applyCharacterKeywordsAtMissionStart } from '../research/applyCharacterKeywords';
+import type { CharacterKeywordId } from '../research/characterKeywords';
 import { mapPrepPicksThroughReplacements } from './questPrepLoadout';
 import {
     prepareLanterniteNestForMissionStart,

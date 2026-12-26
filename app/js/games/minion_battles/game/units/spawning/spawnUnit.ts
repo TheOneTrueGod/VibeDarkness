@@ -20,7 +20,7 @@ import { getEdgePositions } from '../../../storylines/edgeSpawns';
 import { resolveZoneTiles } from '../../../terrain/zones';
 import type { MapNetworkManager } from '../../managers/mapNetwork/MapNetworkManager';
 import type { SpawnDefinition, SpawnPlacement, SpawnAiHookup } from './spawnDefinition';
-import { NEAREST_OPEN_TO_DEFAULT_RADIUS_TILES } from './spawnDefinition';
+import { NEAREST_OPEN_TO_DEFAULT_RADIUS_TILES, RING_AROUND_DEFAULT_NUDGE_TILES } from './spawnDefinition';
 import type { ActiveDarknessStrength } from '../../../../../darknessStrength/resolve';
 import { applyDarknessStrengthStatBuffs } from '../../../../../darknessStrength/compile';
 import type { PassiveBonuses, PassiveStatKey } from '../../../../../researchTrees/types';
@@ -30,6 +30,7 @@ import { swarmStateOf } from '../components/swarmComponent';
 import { petStateOf } from '../components/petComponent';
 import { initTreeContext } from '../unitAI/contextTypes';
 import { pickTileTowardNearestEdge } from './towardNearestEdge';
+import { pickRingPositions } from './ringAround';
 
 /**
  * Narrow, structural context spawnUnit needs. `GameEngine` (which implements `EngineContext`)
@@ -563,6 +564,9 @@ function resolvePlacements(ctx: SpawnUnitContext, placement: SpawnPlacement, cou
     if (placement.kind === 'towardNearestEdge') {
         return resolveTowardNearestEdgePositions(ctx, terrainManager, count, placement);
     }
+    if (placement.kind === 'ringAround') {
+        return resolveRingAroundPositions(ctx, terrainManager, count, placement);
+    }
     if (placement.kind === 'nearestOpenTo') {
         return resolveNearestOpenToPositions(ctx, terrainManager, count, placement);
     }
@@ -641,6 +645,34 @@ function resolveTowardNearestEdgePositions(
         if (!cell) break;
         occupied.add(`${cell.col},${cell.row}`);
         positions.push(grid.gridToWorld(cell.col, cell.row));
+    }
+    return positions;
+}
+
+function resolveRingAroundPositions(
+    ctx: SpawnUnitContext,
+    terrainManager: TerrainManager,
+    count: number,
+    placement: Extract<SpawnPlacement, { kind: 'ringAround' }>,
+): WorldPos[] {
+    const grid = terrainManager.grid;
+    const occupied = collectUnitOccupiedCells(ctx, terrainManager);
+    const positions = pickRingPositions({
+        center: { x: placement.x, y: placement.y },
+        count,
+        radiusPx: placement.radiusPx,
+        startAngle: placement.startAngle ?? 0,
+        maxNudgeTiles: placement.maxNudgeTiles ?? RING_AROUND_DEFAULT_NUDGE_TILES,
+        cellSize: grid.cellSize,
+        isPassable: (col, row) => {
+            if (col < 0 || row < 0 || col >= grid.width || row >= grid.height) return false;
+            const at = grid.gridToWorld(col, row);
+            return terrainManager.isPassable(at.x, at.y);
+        },
+        isOccupied: (col, row) => occupied.has(`${col},${row}`),
+    });
+    if (positions.length < count) {
+        console.warn(`spawnUnit: ringAround — requested ${count} spawns but only found ${positions.length} open tiles.`);
     }
     return positions;
 }

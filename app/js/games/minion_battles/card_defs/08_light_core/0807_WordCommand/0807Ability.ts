@@ -13,19 +13,14 @@ import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { spawnCasterChargeUpEffect } from '../../../abilities/casterChargeUpVisual';
-import { ShieldBuff } from '../../../buffs/ShieldBuff';
 import { pickCloneSpawnPositions } from '../../../game/displacer/clonePlacement';
 import { Effect } from '../../../game/effects/Effect';
 import type { EngineContext } from '../../../game/EngineContext';
 import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
 import type { Unit } from '../../../game/units/Unit';
-import { countLivingPetsOfDef, spawnPetForOwner } from '../../../game/units/petSpawn';
-import { getPetDef } from '../../../game/units/pet_defs/petDef';
+import { countLivingPetsOfDef, summonPetForOwner, type PetSummonEngine } from '../../../game/units/petSpawn';
 import { LANTERNITE_STRIKE_ATTACKS_PER_ROUND } from '../../0010_LanterniteStrike/0010Constants';
-import { getDefaultHp } from '../../../game/units/unit_defs/unitDef';
 import { unitRangeHitbox } from '../../../hitboxes';
-import { applyPassiveBonusToBase } from '../../../../../researchTrees/passiveBonuses';
-import { PassiveStatKey } from '../../../../../researchTrees/types';
 import { type CardDef } from '../../types';
 import { lightSpellCircle, WORD_COMMAND_SPELL_CIRCLE_INTENSITY } from '../lightSpellCircle';
 import {
@@ -46,6 +41,7 @@ import {
     WORD_COMMAND_SPAWN_MIN_SPACING,
     WORD_COMMAND_SPAWN_RING_INNER,
     WORD_COMMAND_SPAWN_RING_OUTER,
+    WORD_COMMAND_SUMMON,
     WORD_COMMAND_TARGET_LABEL,
     WORD_COMMAND_WINDUP,
 } from './0807Constants';
@@ -95,13 +91,6 @@ function targetGround(ctx: CastBehaviourTickContext): { x: number; y: number } |
     return ctx.target?.type === 'pixel' ? ctx.target.position ?? null : null;
 }
 
-/** Bound Lanternite max health: its unit's base, raised by the owner's pet health bonus. */
-function boundLanterniteMaxHp(owner: Unit): number {
-    const def = getPetDef(WORD_COMMAND_PET_DEF_ID);
-    const base = def ? getDefaultHp(def.unitCharacterId) : 1;
-    return applyPassiveBonusToBase(base, owner.passiveBonuses?.[PassiveStatKey.PetMaxHealth]);
-}
-
 /** Spawns the Lanternites the caster is missing round the nest, or just one at a ground point, each in its own Shield of Light. */
 const bindLanternites = CastBehaviours.SpawnUnits({
     positions: (ctx) => {
@@ -122,27 +111,10 @@ const bindLanternites = CastBehaviours.SpawnUnits({
             randomInt: (min, max) => eng.generateRandomInteger(min, max),
         });
     },
-    spawnOne: (ctx, at) => {
-        const eng = ctx.engine;
-        const def = getPetDef(WORD_COMMAND_PET_DEF_ID);
-        if (!def || !eng.spawnUnit) return undefined;
-        return spawnPetForOwner({ spawnUnit: eng.spawnUnit.bind(eng) }, ctx.caster, {
-            petDefId: def.id,
-            at,
-            abilityIds: def.abilityIds,
-            maxHp: boundLanterniteMaxHp(ctx.caster),
-            spawnSource: 'abilitySpawn',
-        });
-    },
-    onSpawned: (ctx, pet, _index, at) => {
-        const eng = ctx.engine as EngineContext;
-        pet.addBuff(
-            new ShieldBuff(WORD_COMMAND_SHIELD_HP, 0, 'light', 0, { unitId: ctx.caster.id, abilityId: CARD_ID }),
-            eng.gameTime,
-            eng.roundNumber,
-            eng.eventBus,
-        );
-        eng.addEffect(lightPulse(at.x, at.y));
+    spawnOne: (ctx, at) =>
+        summonPetForOwner(ctx.engine as EngineContext & PetSummonEngine, ctx.caster, WORD_COMMAND_SUMMON, at, 'abilitySpawn'),
+    onSpawned: (ctx, _pet, _index, at) => {
+        (ctx.engine as EngineContext).addEffect(lightPulse(at.x, at.y));
     },
     onBatchSpawned: (ctx, spawned) => {
         const nest = targetNest(ctx);

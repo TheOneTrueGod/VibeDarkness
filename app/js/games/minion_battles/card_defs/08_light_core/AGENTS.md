@@ -12,4 +12,4 @@ Light skill cards. The shared windup circle is `lightSpellCircle.ts`.
 | `0804_GatherLight/` | Darken lit tiles and gain Light |
 | `0805_ShieldOfLight/` | Front block and a short shield |
 | `0806_LayHands/` | A punch that throws the nearest light at the target |
-| `0807_WordCommand/` | Bind three Lanternites from a nest, or one from open ground |
+| `0807_WordCommand/` | Bind three Lanternites from a nest, or one from open ground. Its `WORD_COMMAND_SUMMON` is also what Lanternite Affinity (`research/characterKeywords.ts`) gives at mission start |

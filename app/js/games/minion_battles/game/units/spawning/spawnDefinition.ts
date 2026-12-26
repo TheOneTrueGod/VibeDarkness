@@ -72,6 +72,20 @@ export type SpawnPlacement =
       }
     | {
           /**
+           * Evenly spaced on a circle of `radiusPx` round (`x`, `y`) (`ringAround.ts`). A slot in a wall or on a
+           * tile with a living unit is nudged to the nearest open tile walkable from the centre, at most
+           * `maxNudgeTiles` (default {@link RING_AROUND_DEFAULT_NUDGE_TILES}) past the ring. Deterministic (no RNG).
+           */
+          kind: 'ringAround';
+          x: number;
+          y: number;
+          radiusPx: number;
+          /** Angle of the first slot in radians. Default 0 (right of the centre). */
+          startAngle?: number;
+          maxNudgeTiles?: number;
+      }
+    | {
+          /**
            * The passable tile with no living unit on it nearest the cell holding (`x`, `y`): Chebyshev
            * rings outward from that cell, first valid cell in ring order, placed at the cell centre.
            * Each unit of a stacked spawn takes its own tile. Nothing within `maxRadiusTiles` (default
@@ -83,6 +97,9 @@ export type SpawnPlacement =
           y: number;
           maxRadiusTiles?: number;
       };
+
+/** Default distance, in tiles, a `ringAround` placement may nudge a unit past its ring. */
+export const RING_AROUND_DEFAULT_NUDGE_TILES = 3;
 
 /** Default ring-search radius, in tiles, of a `nearestOpenTo` placement. */
 export const NEAREST_OPEN_TO_DEFAULT_RADIUS_TILES = 6;

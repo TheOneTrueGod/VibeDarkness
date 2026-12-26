@@ -56,7 +56,7 @@ export type ResearchEffect =
     | { type: 'grantSense'; grant: SenseGrant }
     /**
      * Gives the character a keyword (`games/minion_battles/research/characterKeywords.ts`): a named trait
-     * with a reminder card and mission-start behaviour (e.g. Lanternite Affinity's nest).
+     * with a reminder card and mission-start behaviour (e.g. Lanternite Affinity's friends).
      */
     | { type: 'grantKeyword'; keyword: CharacterKeywordId };
 

@@ -1,3 +1,4 @@
+import type { PetSummonSpec } from '../../../game/units/petSpawn';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 
 export const WORD_COMMAND_ABILITY_ID = `${formatGroupId(AbilityGroupId.Light)}07`;
@@ -14,6 +15,12 @@ export const WORD_COMMAND_PET_COUNT = 3;
 export const WORD_COMMAND_GROUND_PET_COUNT = 1;
 /** Shield of Light each new Lanternite gets (no drain: it lasts until broken). */
 export const WORD_COMMAND_SHIELD_HP = 20;
+
+/** The friend Word: Command calls, also given at mission start by Lanternite Affinity (`research/characterKeywords.ts`). */
+export const WORD_COMMAND_SUMMON: PetSummonSpec = {
+    petDefId: WORD_COMMAND_PET_DEF_ID,
+    shield: { hp: WORD_COMMAND_SHIELD_HP, theme: 'light', abilityId: WORD_COMMAND_ABILITY_ID },
+};
 
 /** Max distance (px) from the caster to the nest's centre or the ground point. */
 export const WORD_COMMAND_RANGE = 150;

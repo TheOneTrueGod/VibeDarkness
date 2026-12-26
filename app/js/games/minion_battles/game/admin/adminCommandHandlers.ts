@@ -22,7 +22,7 @@ import { resolveSpawnPlacementPositions } from '../units/spawning/spawnUnit';
 import { enemySpawnDefToSpawnDefinition } from '../units/spawning/adapters';
 import { getBaseSpawnDefs } from '../units/unit_defs/unitDef';
 import { buildAdminJoinSpawnInput, spawnPlayerCharacterUnit } from '../../storylines/playerCharacterSpawn';
-import { applyCharacterKeywordsAtMissionStart } from '../../research/characterKeywords';
+import { applyCharacterKeywordsAtMissionStart } from '../../research/applyCharacterKeywords';
 import { darkSwarmModifier, gentleDayLightModifier, rainyStormModifier } from '../../worldModifiers/presets';
 
 /** The world modifier presets an admin may add, by `AdminWorldModifierPresetId`. */
