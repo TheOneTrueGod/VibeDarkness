@@ -14,13 +14,16 @@ import { GAOL_STAKE_CHARACTER_ID, YARD_ARROW } from '../19_enemy_jailor/jailorCo
 export const WALL_ARROW_ID = '2001';
 export const IRON_RING_ID = '2002';
 
-/** The arrows of the Jailor's yard, with more warning. One is enough for a rat. */
+/**
+ * The arrows of the Jailor's yard, with more warning. They hurt whoever is no hero a good deal more: one is enough for a
+ * rat, four or five for a husk, and a Warden who stops on a plate loses a tenth of his health when he is fought alone.
+ */
 export const WALL_ARROW: Omit<WallTrapArrow, 'abilityId'> = {
     damage: YARD_ARROW.damage,
-    creatureDamage: 5,
+    creatureDamage: 10,
     speed: YARD_ARROW.speed,
     radius: YARD_ARROW.radius,
-    warnSec: 1,
+    warnSec: 1.5,
 };
 /** A plate is ready again this long after it went off. */
 export const PLATE_RESET_SEC = 3;

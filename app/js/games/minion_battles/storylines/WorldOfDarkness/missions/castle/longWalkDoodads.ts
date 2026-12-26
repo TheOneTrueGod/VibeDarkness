@@ -1,6 +1,6 @@
 /**
  * How The Long Walk is furnished (map doodads, pure decoration): the guard's corner by the portcullis, the drain with its
- * two grates, the open cells beside the lane, the track worn up the lane and the winch room. Gates, slits, plates, rings
+ * two grates, the open cells beside the lane, the track worn up the lane, the winch room and the chains of the winches. Gates, slits, plates, rings
  * and lamps are not doodads, and the winch draws itself.
  *
  * Only flat things lie on open floor, because units walk over them; the rest is in the walls (`longWalkLayout.ts`).
@@ -31,7 +31,10 @@ function guardCorner(): DoodadPlacement[] {
 
 // --- The drain -----------------------------------------------------------------------
 
-/** A grate in the wall beside each hole, and the channel's stone lips from one to the other. */
+/**
+ * A grate in the wall beside each hole, and the channel's stone lips from one to the other. The winch between them (cols
+ * 14 to 16) lets its chain out along its east side, north under the bars at the foot of the lane.
+ */
 function drain(): DoodadPlacement[] {
     const [west, east] = LONG_WALK_DRAINS;
     const { col, cols } = LONG_WALK_DRAIN_ROOM;
@@ -41,13 +44,14 @@ function drain(): DoodadPlacement[] {
         place('RatGrate', east!.col + 1, east!.row, 90),
         place('ClawMarks', 11, 22),
         place('ClawMarks', 19, 22),
+        ...doodadRun(DOODAD_RUNS.winchChain, { col: 17, row: 20 }, { col: 17, row: 21 }, { start: false }),
     ];
 }
 
 // --- The open cells ------------------------------------------------------------------
 
-/** Top row of each open cell's floor (cols 11 to 15, three rows). */
-const OPEN_CELL_ROWS = [7, 11, 15] as const;
+/** Top row of the upper and the middle cell's floor (cols 11 to 15, three rows). */
+const OPEN_CELL_ROWS = [7, 11] as const;
 
 /** Straw, irons on the back wall and days counted on the wall above. */
 function openCells(): DoodadPlacement[] {
@@ -58,6 +62,21 @@ function openCells(): DoodadPlacement[] {
         place('TallyScratches', 11 + (i % 2), row - 1),
         place('ClawMarks', 13, row + 1),
     ]);
+}
+
+/**
+ * The lowest cell (rows 15 to 17) has a winch in it (cols 12 to 14): straw along the back wall, where whoever lies in it
+ * gets up. Its chain goes to a ring in the floor by the corner, and from there north under the bars across the lane.
+ */
+function lowestCell(): DoodadPlacement[] {
+    return [
+        place('PenStraw', 11, 15, 90),
+        place('WallShackles', 10, 15, 270),
+        place('WallShackles', 10, 17, 270),
+        place('TallyScratches', 11, 14),
+        place('WinchChain', 15, 16),
+        ...doodadRun(DOODAD_RUNS.winchChain, { col: 16, row: 15 }, { col: 16, row: 16 }, { start: false }),
+    ];
 }
 
 // --- The worn track ------------------------------------------------------------------
@@ -97,9 +116,8 @@ function winchRoom(): DoodadPlacement[] {
     return [
         // No cap at the west end: the chain comes out of the winch.
         ...doodadRun(DOODAD_RUNS.winchChain, { col: 14, row: 3 }, { col: 20, row: 3 }, { start: false }),
-        place('ToolRack', 10, 3, 270),
         place('ToolRack', 11, 1),
-        place('WallHooks', 10, 4, 270),
+        place('WallHooks', 10, 5, 270),
         place('KeyRack', 12, 1),
         place('TippedStool', 14, 5),
     ];
@@ -107,5 +125,5 @@ function winchRoom(): DoodadPlacement[] {
 
 /** Doodads of mission 2. */
 export function longWalkDoodads(): DoodadPlacement[] {
-    return [...wornTrack(), ...drain(), ...openCells(), ...guardCorner(), ...winchRoom()];
+    return [...wornTrack(), ...drain(), ...openCells(), ...lowestCell(), ...guardCorner(), ...winchRoom()];
 }
