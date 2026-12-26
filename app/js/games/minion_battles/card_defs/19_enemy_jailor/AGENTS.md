@@ -60,5 +60,5 @@ The same in turn based and real time.
 ## Tests
 
 - `chainAttacks.test.ts`, `yardAbilities.test.ts` and `jailorUnits.test.ts` here; each director and engine piece has its own beside it.
-- `jailorFight.test.ts` plays the real mission to the end with bots for 1, 2 and 4 heroes in both modes (about two minutes). `jailorFightHarness.ts` starts the mission; the bots are `testing/harness/heroBots.ts`. They never block or heal, so their damage is an upper bound: use it to compare two tunings, not as a difficulty.
+- `jailorFight.playthrough.test.ts` plays the real mission to the end with bots for 1, 2 and 4 heroes in both modes (about two minutes). **Run it only when the user asks** (`npm run test:playthrough`, see the **mission-playthroughs** skill). `jailorFightHarness.ts` starts the mission; the bots are `testing/harness/heroBots.ts`. They never block or heal, so their damage is an upper bound: use it to compare two tunings, not as a difficulty.
 - Scenarios `testing/scenarios/general/jailor_{chain,trip,bell}.ts` share the yard in `jailor_yard.ts`.

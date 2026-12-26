@@ -175,6 +175,6 @@ Run these checks in a scratch script (see [Map tools](#map-tools)) before asking
 4. **Chokepoints** — `passageWidth` at each intended chokepoint must match its width (narrow 1, medium 2, wide 3). `findNarrowGaps` must find no other gaps that narrow.
 5. **Lights** — `lightCoverage` over each safe area: no uncovered cells.
 6. **Look** — `terrainToAscii` with routes and POIs marked; compare with the approved sketch.
-7. **User check** — ask the user to check it in the terrain editor or in game.
+7. **User check** — ask the user to check it in the terrain editor or in game. If the map belongs to a mission with a bot playthrough, also offer to run it; never run it unasked (see **mission-playthroughs**).
 
 `findPath` reads base terrain only: crystals, created rock and units are not included.

@@ -83,7 +83,8 @@ When no unchecked items remain:
 1. Run final verification: `npm run lint:changed`, then the final step's listed tests. Do **not** run `npm run test:all` at Completion. Run `npm run test:sim` only when the plan's final step says so.
 2. Write a short completion note at the top of the plan (date + one-paragraph summary, including follow-ups).
 3. **Report plan complete to the user** in this chat: automated results, anything still needing a human (e.g. browser checklist), and open questions.
-4. Ask whether to archive the plan (e.g. `done/` next to it); do not move or delete it unprompted.
+4. If the plan designed or reworked a level, ask whether to run the bot playthrough and tune it (see **mission-playthroughs**). Do not run it unasked, even if an older plan lists it.
+5. Ask whether to archive the plan (e.g. `done/` next to it); do not move or delete it unprompted.
 
 ## Rules
 
