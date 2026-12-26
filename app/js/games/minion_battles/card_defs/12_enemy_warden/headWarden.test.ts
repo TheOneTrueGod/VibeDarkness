@@ -14,6 +14,7 @@ import type { Unit } from '../../game/units/Unit';
 import { attackScriptAbilityIds } from '../../game/units/unitAI/scriptedBoss/attackScript';
 import { findEnemies } from '../../game/units/unitAI/utils';
 import { getBestiaryUnitIds, getUnitDefEntry } from '../../game/units/unit_defs/unitDef';
+import { isAlwaysPerceived } from '../../game/visibility/teamPerception';
 import { placeTargetDummy } from '../../testing/harness/buildTinyBattleEngine';
 import { JAILOR_BIG_ATTACK_IDS, JAILOR_ON_ROUNDS_CHARACTER_ID } from '../19_enemy_jailor/jailorConstants';
 import {
@@ -219,6 +220,11 @@ describe('the Jailor on his round', () => {
         for (const unit of [jailor, hero]) expect({ x: unit.x, y: unit.y }).toEqual(WARDEN_AT);
         expect(casts).toEqual([]);
         expect(hero.hp).toBe(hero.maxHp);
+    });
+
+    it('is seen from wherever they are, so that they know when he goes to his bell', () => {
+        const { jailor } = meet();
+        expect(isAlwaysPerceived(jailor)).toBe(true);
     });
 
     it('is not listed as another enemy', () => {

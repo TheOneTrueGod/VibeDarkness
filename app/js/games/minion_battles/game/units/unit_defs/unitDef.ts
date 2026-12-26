@@ -1568,6 +1568,8 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         stamina: 1,
         perceptionRange: 0,
         intangible: true,
+        // The party watches him from wherever it is: he walks to his bell before it rings.
+        visibleInDarkness: true,
         // He starts no casts, so nothing about him belongs on the timeline.
         noSummoningSickness: true,
         uiDescription: 'Keeper of the castle cells, on his round behind the bars. Nothing reaches him there.',
