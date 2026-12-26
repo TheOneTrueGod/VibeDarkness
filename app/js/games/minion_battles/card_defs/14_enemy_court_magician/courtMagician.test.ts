@@ -22,7 +22,7 @@ import { getBestiaryUnitIds, getUnitDefEntry } from '../../game/units/unit_defs/
 import { addUnitTag, hasUnitTag, UnitTag } from '../../game/units/unitTag';
 import { despawnIfMasterGone } from '../../game/units/boundUnits';
 import type { ResolvedTarget } from '../../game/types';
-import { ENEMY_COURT_CRYSTAL, ENEMY_COURT_MAGICIAN } from '../../constants/enemyConstants';
+import { ENEMY_COURT_CRYSTAL, ENEMY_COURT_MAGICIAN, ENEMY_FAMILIAR_RAVEN } from '../../constants/enemyConstants';
 import {
     BLINK_ABILITY_ID,
     CONJURE_CRYSTAL_ABILITY_ID,
@@ -750,6 +750,23 @@ describe('Crystal Laser', () => {
             player.hp = player.maxHp;
             expect(inWall()).toBe(true);
         });
+        engine.destroy();
+    });
+
+    it('passes through his own side, hurting the player behind it', () => {
+        const { engine, mage, front } = laserScene();
+        const ally = createUnitFromSpawnConfig(
+            { ...ENEMY_FAMILIAR_RAVEN, x: centre(10), y: front.y, ownerId: 'ai', unitAITreeId: 'none' },
+            engine.eventBus,
+            engine,
+        );
+        engine.addUnit(ally, 'initialGameSpawn');
+        const allyHp = ally.hp;
+        const frontHp = front.hp;
+        stepSeconds(engine, CRYSTAL_LASER_FREEZE_SEC + CRYSTAL_LASER_AIM_SEC + 1.5);
+        expect(front.hp).toBeLessThan(frontHp);
+        expect(ally.hp).toBe(allyHp);
+        expect(mage.isAlive()).toBe(true);
         engine.destroy();
     });
 

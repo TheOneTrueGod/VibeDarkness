@@ -1,21 +1,23 @@
 /**
  * Beam — reusable CastBehaviour for a sustained laser: one or more parallel rays that each stop at
- * the FIRST thing in their path (a wall, or any unit, friend or foe) and hurt what they stop on in
+ * the FIRST thing in their path (a wall, or a unit; see `blockedBy`) and hurt what they stop on in
  * pulses (boss lasers, a held flamethrower, a turret's focusing beam).
  *
  * - Rays: one per point from `origins` (re-read every pulse, so the emitters may move), all pointing the
  *   same way. Each ray is a thin capsule of `rayRadius`; it stops at walls (projectile-obstructing
- *   terrain, or the map edge) and at the first unit it touches. `passThrough` lists units rays ignore
- *   (default: the caster); units with iFrames (dodging) and Intangible units are always ignored, and so are
- *   the caster's own Invincible allies (its crystals). An Invincible enemy stops the ray like any body.
+ *   terrain, or the map edge) and at the first unit it touches. `blockedBy` picks which units can stop it:
+ *   `anyUnit` (default), or `enemies` of the caster only, so the beam has no friendly fire and its own side
+ *   never soaks it. `passThrough` lists further units rays ignore. The caster, units with iFrames (dodging),
+ *   Intangible units and the caster's own Invincible allies (its crystals) are always ignored. An Invincible
+ *   enemy stops the ray like any body.
  * - Aim: the direction is taken from the rays' centre toward `aim` when the window opens. With
  *   `turnRateDegPerSec` it then keeps turning toward `aim` at that rate (a slow sweep that follows a
  *   target); without it the beam stays locked. The angle lives in the behaviour payload (serialized).
  * - Pulses: same schedule maths as `Pulse` (`everySeconds`, `firstPulseAt`, default 0 = fire on entry).
  *   Each pulse, every unit some ray stopped on is attacked ONCE through `tryDamageOrBlock` with the
  *   attack coming from that ray's origin, so a facing shield blocks it, and because the ray stopped
- *   on the shield-bearer, everyone behind is covered too. Allies of the caster block rays but take no
- *   damage. A landed hit nudges the victim `pushPx` along the beam without interrupting it
+ *   on the shield-bearer, everyone behind is covered too. The caster's own team blocks rays (with
+ *   `anyUnit`) but takes no damage. A landed hit nudges the victim `pushPx` along the beam without interrupting it
  *   (`applyNudgeToUnit`); a blocked hit nudges `pushOnBlockPx` (default 0).
  * - `rockHitsToBreak` makes rays chip the rock they stop on (once per rock cell per pulse).
  * - `onPulse` receives the resolved rays (for VFX), whether or not anything was hit.
@@ -69,7 +71,9 @@ export interface BeamConfig {
     pushOnBlockPx?: number;
     /** Seconds each push takes. Default `everySeconds`. */
     pushSeconds?: number;
-    /** Units the rays pass straight through (default: only the caster). */
+    /** Which units can stop a ray. Default `anyUnit`; `enemies` lets rays pass through everyone not hostile to the caster. */
+    blockedBy?: 'anyUnit' | 'enemies';
+    /** More units the rays pass straight through (the caster is always one). */
     passThrough?: (unit: Unit, ctx: CastBehaviourTickContext) => boolean;
     /**
      * Rays stopped by intact rock chip it so a full-health rock breaks after this many pulses (each rock
@@ -169,7 +173,7 @@ export class BeamBehaviour implements CastBehaviour {
                 u.isAlive() &&
                 u.id !== ctx.caster.id &&
                 !u.isUntargetable() &&
-                !(u.isInvincible() && !areEnemies(ctx.caster.teamId, u.teamId)) &&
+                (areEnemies(ctx.caster.teamId, u.teamId) || (this.config.blockedBy !== 'enemies' && !u.isInvincible())) &&
                 !u.hasIFrames(gameTime) &&
                 !(this.config.passThrough?.(u, ctx) ?? false),
         );

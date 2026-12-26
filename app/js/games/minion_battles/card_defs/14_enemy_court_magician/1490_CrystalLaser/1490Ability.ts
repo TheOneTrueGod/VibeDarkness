@@ -2,8 +2,8 @@
  * Crystal Laser - Court Magician super, enraged only. Time stops: he gathers violet light while every
  * crystal glides in to form a tight wall in front of him, facing a player. Time resumes with red
  * sight-lines showing the lane, then the wall fires one huge laser (a ray from every crystal) for half
- * a round, slowly turning to follow that player. Each ray stops on the first body it meets and burns
- * and pushes it; a raised shield stops it cold and covers everyone behind, so the party wins by
+ * a round, slowly turning to follow that player. Each ray stops on the first enemy of his it meets (his
+ * own side is passed through) and burns and pushes it; a raised shield stops it cold and covers everyone behind, so the party wins by
  * taking turns in front with their shields.
  */
 
@@ -272,6 +272,7 @@ const _base: AbilityStatic = defineAbility({
                         rockHitsToBreak: CRYSTAL_LASER_ROCK_HITS_TO_BREAK,
                         length: CRYSTAL_LASER_LENGTH,
                         rayRadius: CRYSTAL_LASER_RAY_RADIUS,
+                        blockedBy: 'enemies',
                         damage: CRYSTAL_LASER_PULSE_DAMAGE,
                         pushPx: CRYSTAL_LASER_PUSH_PX,
                         pushOnBlockPx: CRYSTAL_LASER_PUSH_PX / 2,
@@ -303,7 +304,7 @@ const _base: AbilityStatic = defineAbility({
     getTooltipText(): string[] {
         return [
             'Enraged only. Stop time and draw every crystal into a wall, then fire one great laser for half a round',
-            `Each ray stops on the first body it meets, dealing {${CRYSTAL_LASER_PULSE_DAMAGE}} damage every ${CRYSTAL_LASER_PULSE_SEC}s and pushing it back`,
+            `Each ray stops on the first player unit it meets, dealing {${CRYSTAL_LASER_PULSE_DAMAGE}} damage every ${CRYSTAL_LASER_PULSE_SEC}s and pushing it back`,
             'A raised shield blocks the beam and protects everyone behind it',
             `Rock stops the beam but crumbles after ${(CRYSTAL_LASER_ROCK_HITS_TO_BREAK * CRYSTAL_LASER_PULSE_SEC).toFixed(1)}s of it`,
         ];
