@@ -222,13 +222,17 @@ Depends on: Step 2, Step 3, Step 4, Step 5, Step 6
 Model: opus (bots have to understand every new threat)
 Files: `C/prisonMissionHarness.ts` (new, test only), `C/intakeMissionHarness.ts`, `C/intakeMission.test.ts` (imports only)
 
-- [ ] Take what is not about The Intake out of `intakeMissionHarness.ts` (starting a mission the way the live game does, saving and restoring, the bots' view of threats, the report) into `prisonMissionHarness.ts`; the intake keeps its own part on top and its test stays green.
-- [ ] The bots' view gets the new threats, from the directors' state and in the same form as the ones there: announced arrows (a line with the time it fires), plates and rings (floor a careful hero walks around when there is a way), the bell (everything outside the safe cells is dangerous at `until`; a careful hero goes to the nearest safe cell by path and stays until the gates open), the Head Warden's attacks.
-- [ ] Goals for the bots: a route of points and conditions ("go there", "stand at the winch until it is turned", "fight what is in the way", "leave"), so a mission is a short list. Careful and greedy heroes as before (a greedy one fights on until the last second); a "runner" who hardly fights.
-- [ ] The report adds: arrows, plates, rings and bells (hit, avoided, how far the nearest safe cell was), packs and how many were alive at most, time per part of the mission, longest quiet stretch, and any tile a hero stood on that was dark.
-- [ ] One quick check in `intakeMission.test.ts` style that the harness itself runs both new layouts is **not** needed; Steps 12 and 13 do that.
+- [x] Take what is not about The Intake out of `intakeMissionHarness.ts` (starting a mission the way the live game does, saving and restoring, the bots' view of threats, the report) into `prisonMissionHarness.ts`; the intake keeps its own part on top and its test stays green.
+- [x] The bots' view gets the new threats, from the directors' state and in the same form as the ones there: announced arrows (a line with the time it fires), plates and rings (floor a careful hero walks around when there is a way), the bell (everything outside the safe cells is dangerous at `until`; a careful hero goes to the nearest safe cell by path and stays until the gates open), the Head Warden's attacks.
+- [x] Goals for the bots: a route of points and conditions ("go there", "stand at the winch until it is turned", "fight what is in the way", "leave"), so a mission is a short list. Careful and greedy heroes as before (a greedy one fights on until the last second); a "runner" who hardly fights.
+- [x] The report adds: arrows, plates, rings and bells (hit, avoided, how far the nearest safe cell was), packs and how many were alive at most, time per part of the mission, longest quiet stretch, and any tile a hero stood on that was dark.
+- [x] One quick check in `intakeMission.test.ts` style that the harness itself runs both new layouts is **not** needed; Steps 12 and 13 do that.
 
 Verify: `intakeMission.test.ts` (this step may run it once)
+
+**Report.** Built; `intakeMission.test.ts` passes (9) and takes 24 s instead of 67. How to start a mission, write a route and read a report is in the header of `prisonMissionHarness.ts`. Both layouts were played from entry to exit as trial missions; ten restores of each kind (a warning, a lock, arrows in the air, fixed times, both modes) went on the same.
+
+First numbers, with trial triggers. The Long Walk: a lone careful hero 58 s in turns, 90 s in real time; the runner about 32 s; an arrow announced while a hero is mid-order can come too late to answer; plate `run_1` can hardly be stepped off in time; the default block of the party puts the second and fourth hero into the shut portcullis (use `partySpawnOffsets`). Lights Out: 225 to 390 s; real time much harsher than turns; quiet for 14 to 20 s on the way to the Listening Room. Word: Command puts its nest into the shut entry gate in both.
 
 ### Step 12: The Long Walk, put together
 Depends on: Step 2, Step 3, Step 6, Step 7, Step 10, Step 11

@@ -72,6 +72,10 @@ export interface HeroBotView {
     avoid?: (x: number, y: number) => number;
     /** A spot that is worth going to (px of detour it is worth), e.g. where a chain trips a charge. */
     bonus?: (x: number, y: number) => number;
+    /** Px of detour it is worth to a careful bot not to walk straight from here to there, e.g. over a floor plate. */
+    crossing?: (from: Point, to: Point) => number;
+    /** Places to look at besides the ones all round it, e.g. the next corners of a path. */
+    spots?: readonly Point[];
 }
 
 export interface HeroBotAttack {
@@ -358,13 +362,15 @@ export class HeroBot {
         const earlySec = this.style === 'careful' ? CAREFUL_EARLY_SEC : 0;
         const wanted = this.wantedDistance(hero, view);
         let best: { to: Point; cost: Cost; score: number } | null = null;
-        for (const to of spotsRound(engine, hero, view.floor, hero)) {
+        const further = (view.spots ?? []).filter((spot) => isWalkable(engine, hero, view.floor, hero, spot));
+        for (const to of [...spotsRound(engine, hero, view.floor, hero), ...further]) {
             const cost = costOf(engine, hero, walkRoute(hero, to, heldSec), threats, speedAt, earlySec);
             let score = total(cost) * 1000 + distance(hero, to) * (shortest ? 5 : 0.1);
             if (view.foe) score += Math.abs(distance(to, view.foe) - wanted) * (shortest ? 0.1 : 1);
             if (this.style === 'careful') {
                 for (const zone of view.keepOut) score += Math.max(0, zone.r - distance(to, zone)) * 2;
                 score += view.avoid?.(to.x, to.y) ?? 0;
+                score += view.crossing?.(hero, to) ?? 0;
             }
             score -= view.bonus?.(to.x, to.y) ?? 0;
             if (!best || score < best.score) best = { to, cost, score };
