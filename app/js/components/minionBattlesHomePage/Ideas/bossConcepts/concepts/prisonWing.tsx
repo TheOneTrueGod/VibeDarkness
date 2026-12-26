@@ -71,7 +71,7 @@ export const PRISON_WING_CONCEPT: BossConcept = {
     sections: ['overview', 'missions', 'map', 'demos', 'enemies', 'mechanics', 'story', 'build'],
     pitch: [
         'Three missions, then the finished fight. Each has two map pieces and asks for one new thing: the chain, the traps, the bell.',
-        'The new map and all three missions are in the game. Missions 2 and 3 are both playable, and their numbers are still being tuned.',
+        'The new map and all three missions are in the game. Missions 2 and 3 have been tuned with bots once; the rest is tuned by hand while playing.',
         'The Iron Warden is the thread through all three. He has the Jailor’s own chain, strip and slam, a size smaller, so that by the last mission players read the boss’s attacks without being told.',
         'Each mission puts him in different company: husks and rats, then the traps, then the bell. The chain stays the same. What it costs you to be on it does not.',
         'One tutorial in the whole wing, for the first chain. Everything else is shown before it can hurt you.',
