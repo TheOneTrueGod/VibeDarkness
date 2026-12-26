@@ -36,6 +36,8 @@ export interface TutorialBattleContext {
     handCostResourceIds?: readonly string[];
     /** Grab def ids currently holding the local player's unit (for `localUnitGrabbed` triggers; `localGrabDefIds`). */
     localGrabDefIds?: readonly string[];
+    /** A live chain holds the local player's unit (for `localUnitChained` triggers; `isLocalUnitChained`). */
+    localUnitChained?: boolean;
 }
 
 export interface ActiveTutorial {
@@ -69,6 +71,8 @@ function triggerMatches(def: TutorialDef, ctx: TutorialBattleContext): boolean {
             return (ctx.handCostResourceIds ?? []).includes(trigger.resourceId);
         case 'localUnitGrabbed':
             return (ctx.localGrabDefIds ?? []).some((id) => trigger.grabDefId == null || id === trigger.grabDefId);
+        case 'localUnitChained':
+            return ctx.localUnitChained === true;
         case 'screen':
             return false;
     }

@@ -1,6 +1,7 @@
 /**
  * The shape of a boss wing concept: everything a wing needs to be judged before it is built. One concept is one
- * Storybook entry (`concepts/*.tsx`), drawn by `ConceptPage`. Concepts are proposals: nothing here is in the game.
+ * Storybook entry (`concepts/*.tsx`), drawn by `ConceptPage`. Concepts are proposals: nothing here is in the game,
+ * except what is marked as built.
  */
 import type { ReactNode } from 'react';
 import type { TerrainArray } from '../../../../games/minion_battles/terrain/mapTools';
@@ -46,6 +47,8 @@ export interface MissionBeat {
 export interface ConceptMission {
     id: string;
     name: string;
+    /** `built`: in the game as described. `placeholder`: in the game with its map and a way out only. */
+    status?: 'built' | 'placeholder';
     /** What stands there today. */
     replaces: string;
     objective: string;
@@ -55,6 +58,11 @@ export interface ConceptMission {
     beats: readonly MissionBeat[];
     /** What the player leaves knowing about the boss. */
     leavesKnowing: string;
+    /** Whether something here needs a tutorial, and what. */
+    tutorial?: string;
+    /** The mission's map (`ConceptMapView.id`) and the demos that show its parts. */
+    map?: string;
+    demos?: readonly string[];
 }
 
 export interface ConceptEnemy {
@@ -65,6 +73,8 @@ export interface ConceptEnemy {
     does: string;
     where: string;
     size: ConceptSize;
+    /** The enemy side by side with others: today's version, the boss it takes after. */
+    compare?: FightTimeline;
 }
 
 export interface BossPhase {
@@ -216,14 +226,19 @@ export interface BossConcept {
     build: {
         reuse: readonly { what: string; where: string }[];
         fresh: readonly BuildPiece[];
+        /** What is still open. */
         questions: readonly string[];
+        /** What has been answered. */
+        decisions?: readonly string[];
+        /** The order to build it in, or it was built in. */
+        steps?: readonly { what: string; text: string }[];
     };
     /** Anything extra on the overview, under the pitch. */
     aside?: ReactNode;
     /** The page's tabs in order, when not all of them in the usual order. */
     sections?: readonly ConceptSectionId[];
-    /** Tabs that wait for something else to be built first, and why. */
-    later?: { sections: readonly ConceptSectionId[]; note: string };
+    /** Built since: the page is kept as the design behind it. */
+    built?: boolean;
     /** Party sizes the demos can be watched with, the usual one first. */
     parties?: readonly number[];
 }

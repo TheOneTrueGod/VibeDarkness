@@ -231,30 +231,38 @@ export const chapter3Scripts = {
         },
         preMissionStory: preMissionLine('Crystals hang in the air over the great circle. In the middle of them, a figure turns to look.'),
     },
-    // TODO(story): placeholder copy for the royal chambers branch.
+    // The prison wing: The Intake, The Long Walk, Lights Out, then the Jailor.
     barracks_wing: {
-        name: 'The Barracks Wing',
-        description: 'West of the crossroads, the old barracks yard leads to the portcullis hall and the sally port.',
+        name: 'The Intake',
+        description: 'The barracks were turned into the way into a prison. Somebody in there is still counting.',
         objectives: {
-            reach_exit: 'Reach the sally port',
+            defeat_warden: 'Defeat the Iron Warden at the winch',
+            reach_exit: 'Leave through the portcullis',
         },
-        preMissionStory: preMissionLine('The barracks lane runs west from the crossroads. Bunks and weapon racks stand empty in the yard.'),
+        preMissionStory: preMissionLine(
+            'The barracks door is barred. The bar is on the outside.',
+            'Inside, the bunks are made. On each pillow lies a belt, folded, with the buckle cut off.',
+            'A ledger lies open on the table. Name. Crime. Door.',
+            'The first page is thieves. The second page is cooks, and a stable boy. Under crime, someone has written: looked at me.',
+            'Above you, something heavy drags across the floor. It stops. It starts to count.',
+        ),
     },
+    // TODO(story): placeholder copy until The Long Walk and Lights Out are built.
     west_wall_walk: {
-        name: 'The West Wall Walk',
-        description: 'From the sally port, the old wall walk winds north through guard rooms and galleries toward the royal chambers.',
+        name: 'The Long Walk',
+        description: 'Past the portcullis a long lane climbs beside the open cells to the door of the cell block.',
         objectives: {
-            reach_exit: 'Reach the royal chambers door',
+            reach_exit: 'Reach the cell block door',
         },
-        preMissionStory: preMissionLine('Stairs climb from the sally port onto the wall. At the top, a door leads into the royal chambers.'),
+        preMissionStory: preMissionLine('Past the portcullis the lane is long, and every lamp in it is lit.'),
     },
     royal_chambers: {
-        name: 'The Royal Chambers',
-        description: "Past the guard room, the king's own rooms lie dark. Search the bedroom and the baths.",
+        name: 'Lights Out',
+        description: "The king's own rooms are a cell block now. The winch for the yard gate is in the keeper's office.",
         objectives: {
-            reach_exit: 'Reach the privy chamber door',
+            reach_exit: 'Reach the winch in the office',
         },
-        preMissionStory: preMissionLine('The master bedroom is cold and the bed is torn. Water drips somewhere in the baths below.'),
+        preMissionStory: preMissionLine('A corridor runs all the way round a yard. Beyond the wall, somebody rings a bell.'),
     },
     royal_bedchamber: {
         name: 'The Last Name',

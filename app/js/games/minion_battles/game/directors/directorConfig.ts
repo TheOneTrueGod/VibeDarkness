@@ -4,11 +4,13 @@
  */
 
 import { ARENA_FIRE_DIRECTOR, type ArenaFireDirectorConfig } from './arenaFire/arenaFireDirector';
+import { CELL_RELEASE_DIRECTOR, type CellReleaseDirectorConfig } from './cellRelease/cellReleaseDirector';
 import { CHESS_BOARD_DIRECTOR, type ChessBoardDirectorConfig } from './chessBoard/chessBoardDirector';
 import { CLOSING_AREA_DIRECTOR, type ClosingAreaDirectorConfig } from './closingArea/closingAreaDirector';
 import { CRYSTAL_AMBUSH_DIRECTOR, type CrystalAmbushDirectorConfig } from './courtCrystals/crystalAmbushDirector';
 import { CRYSTAL_PATTERN_DIRECTOR, type CrystalPatternDirectorConfig } from './courtCrystals/crystalPatternDirector';
 import type { DirectorDef } from './directorTypes';
+import { GATE_DIRECTOR, type GateDirectorConfig } from './gate/gateDirector';
 import {
     ORDERED_ACTIVATION_DIRECTOR,
     type OrderedActivationDirectorConfig,
@@ -24,7 +26,9 @@ export type DirectorConfig =
     | CrystalAmbushDirectorConfig
     | ClosingAreaDirectorConfig
     | ArenaFireDirectorConfig
-    | SlowSectionDirectorConfig;
+    | SlowSectionDirectorConfig
+    | GateDirectorConfig
+    | CellReleaseDirectorConfig;
 
 /** Importing this list is what registers the built-in types (`defineDirectorType` runs at module load). */
 export const BUILTIN_DIRECTOR_TYPES: readonly DirectorDef<any, any>[] = [
@@ -36,4 +40,6 @@ export const BUILTIN_DIRECTOR_TYPES: readonly DirectorDef<any, any>[] = [
     CLOSING_AREA_DIRECTOR,
     ARENA_FIRE_DIRECTOR,
     SLOW_SECTION_DIRECTOR,
+    GATE_DIRECTOR,
+    CELL_RELEASE_DIRECTOR,
 ];

@@ -7,6 +7,7 @@ The building blocks every chapter 3 castle mission is made from, so a mission fi
 | `castleMission.ts` | `defineCastleMission` / `CastleMission`: derives the layout, party spawn, objectives, victory check, spawn events, opening enemies and Mission Map node from the config. Also the POI helpers (`castlePoi`, `castlePoiMapPosition` for placing a map node on a POI, room address parsing). |
 | `castleSpawnPresets.ts` | The spawn presets (waves per round interval, opening enemies at `enemySpawn` POIs) and the shared spawn helpers first written for East of the Cave (`011` re-exports them). |
 | `castleBosses.ts` | Boss setups (units around a centre cell plus their objective): the placeholder Alpha Wolf, the Court Magician (also used by the Chapter 0 test bed, `013`), the Garden Heart and the Jailor. |
+| `intakeLayout.ts`, `intakeDoodads.ts` | Mission 1 of the prison wing (`025`): its cells, battle variables, gates and cell releases, and its furniture. |
 | `gaolYardLayout.ts`, `gaolYardDoodads.ts` | The gaol yard of the Jailor's fight (`028`): terrain, named cells, its three directors, and its furniture. |
 
 **Wall crystals:** every castle mission places dormant `WallCrystal`s on wall faces at battle start (`castleWallCrystals`: `wallLightSpots` greedy cover over the composed terrain, tuned by `CASTLE_WALL_CRYSTAL_SPOTS` to light ~70% of the floor and leave small dark pockets). Heroes wake one by standing within 2 tiles for 2 s. Override with `wallCrystals: { ... }` or turn off with `wallCrystals: false`. `litWallCrystalsNearEntryTiles: n` starts every crystal within `n` tiles (Chebyshev) of the entry awake, so the party arrives in light (The Overgrown Garden uses 4). `movedWallCrystals: [{ from, to }]` nudges a generated crystal to another wall cell without disturbing the rest; `addedWallCrystals: [cell]` adds one the same way. They are generated, not segment POIs, so they follow the terrain automatically. The hand-written chapter 3 missions (`011_east_of_the_cave`, `012_the_castle_courtyard`) call `castleWallCrystals` themselves in `initializeGameState`; a new hand-written castle mission must do the same.
@@ -21,7 +22,34 @@ The building blocks every chapter 3 castle mission is made from, so a mission fi
 
 **Wizard's Tower boss arena:** `sealedCircleTerrain()` (`wizardsTowerLayout.ts`) seals every floor cell outside the great circle (8 tiles) for the boss mission (`024`); `sealCirclePaints(half)` gives the same ground as `paintTerrain` groups, which the finale of `029` uses. Change the arena there and both follow. A boss `poi` may be a fractional cell (`WIZARDS_TOWER_CENTRE_CELL`) to stand on a corner between cells.
 
-**Gaol yard (`gaolYardLayout.ts`, `028`):** a square yard in the middle of the four royal rooms, with everything outside its brick wall sealed. How big it is, how it closes, what its walls shoot and where the rats and posts come up are numbers in `card_defs/19_enemy_jailor/jailorConstants.ts`; the layout reads them, so tune the fight there.
+## The prison wing
+
+The upper left of the castle (columns 58 to 60, rows 44 to 46) is the Jailor's prison. The room plan is in the header of `MapSegments/castle/index.ts`; the approved design is the Storybook entry `chapter3-jailor-missions` (the game never imports from it). Mission ids are older than the prison.
+
+| Mission | Rooms | State |
+|---------|-------|-------|
+| `025_barracks_wing`, The Intake | 59_46 intake hall, 60_46 bunkhouse and counting square | Built |
+| `026_west_wall_walk`, The Long Walk | 58_45, 58_46 | Placeholder: a way to the exit under `castle_standard` |
+| `027_royal_chambers`, Lights Out | 59_45, 60_45 (southern cell block) | Placeholder, as above |
+| `028_royal_bedchamber`, the Jailor | 59-60 x 44-45 | Boss fight, see Gaol yard below |
+
+**The Intake:** the party comes up through the bunkhouse (two sleeping husks, a way round them), meets one Iron Warden in the counting square and a second at the winch in the hall, and leaves west. From half health the first Warden's call brings husk pairs through the bunkhouse doorways; in the hall pairs come out of opposite pens. Never more than one called pair alive. The one tutorial is the first chain (`TUTORIAL_CHAINED` in `../../tutorials.ts`). The charge and the trip are the Jailor's surprise: no mission teaches them.
+
+**Gates and cells** are directors (`game/directors/gate/`, `game/directors/cellRelease/`), listed in `intakeDirectors()`. A gate is told by a battle variable and drawn by `GateRenderer`; it is not a doodad and is never painted into a room. A cell release lets prisoners out a group at a time and only writes its gates' variables. Doodads stay out of gate cells.
+
+**Where to tune:**
+
+| What | File |
+|------|------|
+| The Warden's numbers and pace | `card_defs/12_enemy_warden/wardenConstants.ts` |
+| His attack order | `card_defs/12_enemy_warden/wardenScript.ts` |
+| Husk pair timings, pen order, gate and cell positions, where the Wardens and husks stand | `intakeLayout.ts` |
+| Wall crystals (every tile of both fights has to be lit) | `intakeLayout.ts` |
+| Furniture | `intakeDoodads.ts` |
+| Measure it: bots play the whole mission and report time, damage, chains and quiet stretches | `playIntake` in `intakeMissionHarness.ts` |
+| Terrain | the room files in `MapSegments/castle/` |
+
+**Gaol yard (`gaolYardLayout.ts`, `028`):** a square yard in the middle of the cell block's four rooms, with everything outside its brick wall sealed. How big it is, how it closes, what its walls shoot and where the rats and posts come up are numbers in `card_defs/19_enemy_jailor/jailorConstants.ts`; the layout reads them, so tune the fight there.
 - **Directors:** `closingArea` first (the bars, and the lamps that are the fight's only light), then `arenaFire` and `slowSection`, which read the bars. There are no wall crystals and no waves (`castle_boss_alone`).
 - **Floor:** drawn as an ASCII map (`FLOOR`). Flagstones are `Gravel`, which slows heroes, so keep the part inside 16 tiles mostly `Dirt`: that is where heroes have to outrun the bell.
 - **Holes in the wall:** cells, the desk and the gate stand on `SealedFloor` recesses, not on brick. Nobody can enter them, but light gets in, so they can be seen.

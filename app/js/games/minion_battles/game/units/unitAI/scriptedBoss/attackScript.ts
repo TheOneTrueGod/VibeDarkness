@@ -49,6 +49,11 @@ export interface AttackScriptDef {
     phases: readonly AttackScriptPhase[];
     /** While stalking, he stops this far (px, centre to centre) from the one he follows. */
     stalkStopPx: number;
+    /**
+     * He stands guard first: the script does not start until an enemy in his line of sight is within `noticePx`
+     * (centre to centre), or he has lost health. Once awake he stays awake. None: he starts at once.
+     */
+    guard?: { noticePx: number };
 }
 
 /** Every ability id a script can cast. */

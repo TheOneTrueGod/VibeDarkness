@@ -8,12 +8,12 @@
  *
  * Light comes from the lamps on the bars, which move in with them, so there are no wall crystals.
  *
- * The mission id is from before this fight existed. The Mission Map node sits on the solar / privy chamber column,
- * east of the line from the west wall walk to the walls campsite (which runs through the bedroom tile).
+ * The mission id is from before this fight existed. The Mission Map node sits on the cell block's eastern column,
+ * clear of the line from the Long Walk to the walls campsite (which crosses the western one).
  */
 
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
-import { SEGMENT_59_44_MASTER_BEDROOM } from '../MapSegments/castle/59_44_master_bedroom';
+import { SEGMENT_59_44_CELL_BLOCK_NORTHWEST } from '../MapSegments/castle/59_44_cell_block_northwest';
 import { MISSION_MAP_DISABLED } from '../../types';
 import { jailorBossSetup } from './castle/castleBosses';
 import { defineCastleMission } from './castle/castleMission';
@@ -31,7 +31,7 @@ export const ROYAL_BEDCHAMBER_MISSION_ID = 'royal_bedchamber';
 const SCRIPT = chapter3Scripts.royal_bedchamber;
 
 /** The north-west room's cells are also the map's. */
-const MAP_ROOM = SEGMENT_59_44_MASTER_BEDROOM.id;
+const MAP_ROOM = SEGMENT_59_44_CELL_BLOCK_NORTHWEST.id;
 
 export const ROYAL_BEDCHAMBER = defineCastleMission({
     disabled: MISSION_MAP_DISABLED,

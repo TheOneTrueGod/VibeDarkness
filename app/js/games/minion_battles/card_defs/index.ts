@@ -14,9 +14,6 @@ import { SwingStickCard } from './0103_SwingStick/0103Ability';
 import { LaserSwordCard } from './0105_LaserSword/0105Ability';
 import { DarkWolfBiteCard } from './dark_animals/0003_DarkWolfBite/0003Ability';
 import { HuskGraspCard } from './11_enemy_husk/1101_HuskGrasp/1101Ability';
-import { GaolersHookCard } from './12_enemy_warden/1201_GaolersHook/1201Ability';
-import { ExecutionSlamCard } from './12_enemy_warden/1202_ExecutionSlam/1202Ability';
-import { BulwarkCard } from './12_enemy_warden/1203_Bulwark/1203Ability';
 import { RearrangeCard_1401 } from './14_enemy_court_magician/1401_Rearrange/1401Ability';
 import { ShardNovaCard_1402 } from './14_enemy_court_magician/1402_ShardNova/1402Ability';
 import { CrystalVolleyCard_1403 } from './14_enemy_court_magician/1403_CrystalVolley/1403Ability';
@@ -149,9 +146,6 @@ const cardDefs: CardDef[] = [
     LaserSwordCard,
     DarkWolfBiteCard,
     HuskGraspCard,
-    GaolersHookCard,
-    ExecutionSlamCard,
-    BulwarkCard,
     RearrangeCard_1401,
     ShardNovaCard_1402,
     CrystalVolleyCard_1403,

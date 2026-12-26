@@ -67,6 +67,13 @@ export type TutorialTrigger =
       }
     | {
           /**
+           * In any mission, while a live chain holds the local player's unit (`isLocalUnitChained`). Pair it with
+           * `pauseGame`, since it starts mid-fight.
+           */
+          type: 'localUnitChained';
+      }
+    | {
+          /**
            * Outside battle: whenever `screen` is showing for the local player (the screen decides when it
            * applies and starts it with `findScreenTutorial`). Never matches in a battle.
            */

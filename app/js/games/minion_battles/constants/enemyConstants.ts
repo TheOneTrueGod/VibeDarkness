@@ -28,6 +28,14 @@ import {
     JAILOR_SLAM_ID,
     JAILOR_TWIN_LANES_ID,
 } from '../card_defs/19_enemy_jailor/jailorConstants';
+import {
+    WARDEN_CALL_ID,
+    WARDEN_CHARACTER_ID,
+    WARDEN_FLICK_ID,
+    WARDEN_SHACKLE_ID,
+    WARDEN_SLAM_ID,
+    WARDEN_STRIP_ID,
+} from '../card_defs/12_enemy_warden/wardenConstants';
 
 /** Enemy health multiplier by player count (2–6 players). 1 player uses 1.0. */
 export const ENEMY_HEALTH_MULTIPLIER_BY_PLAYER_COUNT: Readonly<Record<number, number>> = {
@@ -139,22 +147,17 @@ export const ENEMY_HUSK: EnemySpawnDef = {
 };
 
 /**
- * Iron Warden: hollowed castle gaoler in plate, an elite that takes a party to bring down. Gaoler's
- * Hook (1201) drags a distant enemy in, Execution Slam (1202) crushes what is in front of it, and
- * Bulwark (1203) blocks everything from the front while it advances. Usually placed with
- * `unitAITreeId: 'sentryPatrol'` guarding a doorway; wakes on sight or when hurt.
+ * Iron Warden: a gaoler of the prison wing, an elite. He stands guard until a hero comes near, then his attack script
+ * (`wardenScript.ts`, run by the `scriptedBoss` tree) picks what he casts; the chain flick and the call go off from his
+ * def's components. No `aiSettings`, like the Jailor. Abilities and numbers in `card_defs/12_enemy_warden/`.
  */
-/** HP fraction at which the Iron Warden's shield breaks (Shieldbreak phase: loses Bulwark, speeds up). */
-export const IRON_WARDEN_SHIELDBREAK_THRESHOLD = 0.4;
-
 export const ENEMY_IRON_WARDEN: EnemySpawnDef = {
-    characterId: 'iron_warden',
+    characterId: WARDEN_CHARACTER_ID,
     name: 'Iron Warden',
     position: { x: 0, y: 0 },
     teamId: 'enemy',
-    abilities: ['1201', '1202', '1203'],
-    aiSettings: { maxRange: 90 },
-    unitAITreeId: 'hunt',
+    abilities: [WARDEN_SHACKLE_ID, WARDEN_SLAM_ID, WARDEN_STRIP_ID, WARDEN_FLICK_ID, WARDEN_CALL_ID],
+    unitAITreeId: 'scriptedBoss',
 };
 
 /**

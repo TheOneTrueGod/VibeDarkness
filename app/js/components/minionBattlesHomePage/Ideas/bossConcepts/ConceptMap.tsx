@@ -4,6 +4,8 @@ import { paintTerrain } from './demo/painter';
 import type { ConceptMapView, MapMarker, MapProp } from './conceptTypes';
 
 const MAP_WIDTH = 616;
+/** Tall maps get narrower instead of running off the screen. */
+const MAP_MAX_HEIGHT = 880;
 const MARKER_COLORS: Record<NonNullable<MapMarker['kind']>, string> = {
     place: '#4ECDC4',
     big: '#fbbf24',
@@ -117,7 +119,7 @@ export function ConceptMap({ view }: { view: ConceptMapView }) {
 
     return (
         <div className="flex flex-wrap items-start gap-5">
-            <div className="flex flex-col gap-2" style={{ width: MAP_WIDTH, maxWidth: '100%' }}>
+            <div className="flex flex-col gap-2" style={{ width: Math.min(MAP_WIDTH, (MAP_MAX_HEIGHT * cols) / rows), maxWidth: '100%' }}>
                 <div className="relative overflow-hidden rounded-lg border border-border-custom" style={{ aspectRatio: `${cols} / ${rows}` }}>
                     <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
                     <svg viewBox={`0 0 ${cols} ${rows}`} className="absolute inset-0 h-full w-full" role="img" aria-label={view.label}>

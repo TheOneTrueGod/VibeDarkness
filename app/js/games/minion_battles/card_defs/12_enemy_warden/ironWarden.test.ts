@@ -1,59 +1,86 @@
 /**
- * Iron Warden kit on a full engine tick: the hook reels a distant enemy in (and walls stop it), the
- * slam crushes what is in its disc, Bulwark blocks the front only, the AI picks the right tool by
- * range, and Shieldbreak takes Bulwark away below the threshold.
+ * The Iron Warden on a real engine: his attacks one by one (a target dummy stands in for him, so nothing but the cast
+ * under test happens), then the real one with his script, his flick and his call.
  */
-import { describe, expect, it } from 'vitest';
-import { GameEngine } from '../../game/GameEngine';
+import { afterEach, describe, expect, it } from 'vitest';
+// AbilityRegistry first (avoids the CastBehaviours import cycle).
+import { getAbility } from '../../abilities/AbilityRegistry';
+import { grantAbilityUses } from '../../abilities/abilityUses';
+import type { Point, StrikeShape } from '../../abilities/strikeShapes';
+import { ENEMY_IRON_WARDEN } from '../../constants/enemyConstants';
+import { getBattleVariable } from '../../game/battleVariables';
+import type { GameEngine } from '../../game/GameEngine';
 import { resetGameObjectIdCounter } from '../../game/GameObject';
-import { TerrainGrid, CELL_SIZE } from '../../terrain/TerrainGrid';
-import { TerrainManager } from '../../terrain/TerrainManager';
-import { TerrainType } from '../../terrain/TerrainType';
 import { createUnitFromSpawnConfig } from '../../game/units';
+import { chainOn } from '../../game/units/components/chainBind';
+import { HP_STEP_COMPONENT } from '../../game/units/components/hpStepComponent';
+import { PROXIMITY_CAST_COMPONENT } from '../../game/units/components/proximityCast';
+import { enemyHealthMultiplierFor } from '../../game/units/enemyHealthScaling';
 import type { Unit } from '../../game/units/Unit';
 import { executeUnitAbility } from '../../game/units/unitAbilityLifecycle';
-import { getAbility } from '../../abilities/AbilityRegistry';
-import { getWindupMovementMultiplier } from '../../abilities/windupMovement';
-import { canAttackBeBlocked } from '../../abilities/blockingHelpers';
-import { pickBestAbility } from '../../game/units/unitAI/utils';
-import { resolveParallelOrderPause } from '../../testing/runner/SimulationRunner';
-import type { AIContext } from '../../game/units/unitAI/types';
-import { CARD_DEF_MAP } from '../index';
-import { getBestiaryUnitIds, getUnitDefEntry } from '../../game/units/unit_defs/unitDef';
-import { ENEMY_IRON_WARDEN, IRON_WARDEN_SHIELDBREAK_THRESHOLD } from '../../constants/enemyConstants';
-import { BULWARK_ABILITY_ID, EXECUTION_SLAM_ABILITY_ID, GAOLERS_HOOK_ABILITY_ID, HOOK_REEL_STANDOFF_PX } from './wardenConstants';
-import { GAOLERS_HOOK_DAMAGE, GAOLERS_HOOK_RANGE_PX, GaolersHookAbility_1201 } from './1201_GaolersHook/1201Ability';
+import { attackScriptAbilityIds } from '../../game/units/unitAI/scriptedBoss/attackScript';
+import { getDefaultHp, getUnitComponentSpecs, getUnitDefEntry } from '../../game/units/unit_defs/unitDef';
+import { CELL_SIZE } from '../../terrain/TerrainGrid';
+import { TerrainType } from '../../terrain/TerrainType';
 import {
-    EXECUTION_SLAM_DAMAGE,
-    EXECUTION_SLAM_OFFSET_PX,
-    EXECUTION_SLAM_RADIUS_PX,
-    EXECUTION_SLAM_REACH_PX,
-    EXECUTION_SLAM_WINDUP_SEC,
-    ExecutionSlamAbility_1202,
-} from './1202_ExecutionSlam/1202Ability';
-import { BULWARK_DURATION_SEC, BulwarkAbility_1203 } from './1203_Bulwark/1203Ability';
+    buildTinyBattleEngine,
+    placeTargetDummy,
+    spawnTinyPlayerUnit,
+    TINY_BATTLE_PLAYER_ID,
+} from '../../testing/harness/buildTinyBattleEngine';
+import { resolveParallelOrderPause } from '../../testing/runner/SimulationRunner';
+import { GAOL_STAKE_CHARACTER_ID, GAOL_STAKE_HP_PARTY, GAOL_STAKE_HP_SOLO, JAILOR_TALLY_VARIABLE } from '../19_enemy_jailor/jailorConstants';
+import {
+    WARDEN_BASE_HP,
+    WARDEN_BIG_DAMAGE,
+    WARDEN_CALL,
+    WARDEN_CALL_VARIABLE,
+    WARDEN_CHARACTER_ID,
+    WARDEN_FLICK,
+    WARDEN_FLICK_ID,
+    WARDEN_HP_PER_PLAYER,
+    WARDEN_SHACKLE,
+    WARDEN_SHACKLE_ID,
+    WARDEN_SLAM,
+    WARDEN_SLAM_ID,
+    WARDEN_STAKE_HP,
+    WARDEN_STRIP,
+    WARDEN_STRIP_ID,
+} from './wardenConstants';
 
-const GRID = 16;
-const ROW = 8;
-const WARDEN_COL = 3;
-const PLAYER_ID = 'p1';
-const TICKS_PER_SEC = 60;
+const GRID_COLS = 30;
+const GRID_ROWS = 12;
+/** The middle of a row of tiles, so a line along it runs through the middle of each. */
+const ROW = 6;
+const ROW_Y = (ROW + 0.5) * CELL_SIZE;
+/** Enough to be past the tick a window opens or closes on, and past a hit's freeze. */
+const A_MOMENT = 0.3;
 
-const centre = (cell: number) => (cell + 0.5) * CELL_SIZE;
+const engines: GameEngine[] = [];
+afterEach(() => {
+    for (const engine of engines.splice(0)) engine.destroy();
+});
 
-function setupEngine(rockCells: Array<[number, number]> = []): GameEngine {
+// --- The scene ------------------------------------------------------------------------
+
+function field(): GameEngine {
     resetGameObjectIdCounter(1);
-    const grid = new TerrainGrid(GRID, GRID, CELL_SIZE, TerrainType.Grass);
-    for (const [col, row] of rockCells) grid.set(col, row, TerrainType.Rock);
-    const engine = new GameEngine();
-    engine.prepareForNewGame({ localPlayerId: PLAYER_ID, randomSeed: 1, terrainManager: new TerrainManager(grid), aiControllerId: null });
-    engine.setMissionLightConfig(false, 0);
+    const engine = buildTinyBattleEngine({ gridW: GRID_COLS, gridH: GRID_ROWS, localPlayerId: TINY_BATTLE_PLAYER_ID });
+    engines.push(engine);
     return engine;
 }
 
-function addWarden(engine: GameEngine, x = centre(WARDEN_COL), y = centre(ROW)): Unit {
+/** Hard to kill, so a test can watch several rounds. */
+function addHero(engine: GameEngine, at: Point, playerId = TINY_BATTLE_PLAYER_ID): Unit {
+    const hero = spawnTinyPlayerUnit(engine, { playerId, x: at.x, y: at.y, abilities: [] });
+    hero.maxHp = 5000;
+    hero.hp = hero.maxHp;
+    return hero;
+}
+
+function addWarden(engine: GameEngine, at: Point): Unit {
     const warden = createUnitFromSpawnConfig(
-        { ...ENEMY_IRON_WARDEN, x, y, ownerId: 'ai', unitAITreeId: 'none' },
+        { ...ENEMY_IRON_WARDEN, characterId: WARDEN_CHARACTER_ID, x: at.x, y: at.y, ownerId: 'ai' },
         engine.eventBus,
         engine,
     );
@@ -61,175 +88,230 @@ function addWarden(engine: GameEngine, x = centre(WARDEN_COL), y = centre(ROW)):
     return warden;
 }
 
-function addPlayer(engine: GameEngine, x: number, y = centre(ROW)): Unit {
-    const player = createUnitFromSpawnConfig(
-        { characterId: 'player', name: 'P', x, y, teamId: 'player', ownerId: PLAYER_ID, abilities: [] },
-        engine.eventBus,
-        engine,
-    );
-    engine.addUnit(player, 'initialGameSpawn');
-    return player;
-}
-
-function cast(engine: GameEngine, unit: Unit, abilityId: string, at: { x: number; y: number }): void {
-    executeUnitAbility(unit, getAbility(abilityId)!, [{ type: 'pixel', position: at }], engine);
-}
-
-/** Step whole ticks, answering any player-order pause with a pass so the sim keeps running. */
-function stepTicks(engine: GameEngine, ticks: number): void {
-    for (let i = 0; i < ticks; i++) {
+function step(engine: GameEngine, seconds: number, each?: () => void): void {
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
         resolveParallelOrderPause(engine);
         engine.stepSimulationFixedTicks(1);
+        each?.();
     }
 }
 
-function stepSeconds(engine: GameEngine, seconds: number): void {
-    stepTicks(engine, Math.round(seconds * TICKS_PER_SEC));
+function cast(engine: GameEngine, caster: Unit, abilityId: string, target: Unit): void {
+    grantAbilityUses(caster, abilityId, 1);
+    executeUnitAbility(caster, getAbility(abilityId)!, [{ type: 'unit', unitId: target.id }], engine);
 }
 
-const dist = (a: Unit, b: Unit) => Math.hypot(a.x - b.x, a.y - b.y);
-
-function aiContext(engine: GameEngine): AIContext {
-    return {
-        gameTime: engine.gameTime,
-        gameTick: engine.gameTick,
-        getUnit: (id: string) => engine.getUnit(id),
-        getUnits: () => engine.units,
-        getSpecialTiles: () => [],
-        generateRandomInteger: (min: number) => min,
-    } as unknown as AIContext;
+interface Cast {
+    abilityId: string;
+    targetId: string | undefined;
+    time: number;
 }
 
-describe('Iron Warden registration', () => {
-    it('registers all three abilities and cards, and lists them in the Bestiary', () => {
-        for (const id of [GAOLERS_HOOK_ABILITY_ID, EXECUTION_SLAM_ABILITY_ID, BULWARK_ABILITY_ID]) {
-            expect(getAbility(id)).toBeDefined();
-            expect(CARD_DEF_MAP.get(id)).toBeDefined();
+function recordCasts(engine: GameEngine, casterId: string): Cast[] {
+    const casts: Cast[] = [];
+    engine.eventBus.on('ability_used', ({ unitId, abilityId }) => {
+        if (unitId !== casterId) return;
+        const active = engine.getUnit(casterId)?.activeAbilities.find((a) => a.abilityId === abilityId);
+        casts.push({ abilityId, targetId: active?.targets[0]?.unitId, time: engine.gameTime });
+    });
+    return casts;
+}
+
+/** What the running cast has marked. */
+function marked(caster: Unit): StrikeShape[] {
+    return caster.activeAbilities.flatMap((active) =>
+        Object.values(active.castBehaviourPayloads ?? {}).flatMap(
+            (payload) => (payload as { shapes?: StrikeShape[] } | undefined)?.shapes ?? [],
+        ),
+    );
+}
+
+const stakes = (engine: GameEngine): Unit[] =>
+    engine.units.filter((u) => u.characterId === GAOL_STAKE_CHARACTER_ID && u.isAlive());
+const chained = (heroes: readonly Unit[]): Unit[] => heroes.filter((hero) => chainOn(hero) !== null);
+const calls = (engine: GameEngine): number => getBattleVariable(engine, WARDEN_CALL_VARIABLE);
+
+// --- One attack at a time ---------------------------------------------------------------
+
+describe('shackle', () => {
+    const CASTER_AT = { x: 200, y: ROW_Y };
+    const NEAR = { x: 380, y: ROW_Y - 60 };
+    const FAR = { x: 420, y: ROW_Y + 60 };
+
+    it.each([
+        [1, WARDEN_STAKE_HP.solo, GAOL_STAKE_HP_SOLO],
+        [2, WARDEN_STAKE_HP.party, GAOL_STAKE_HP_PARTY],
+    ])('chains a hero for as long as it holds, to a stake weaker than the Jailor’s (party of %i)', (players, stakeHp, jailorStakeHp) => {
+        const engine = field();
+        engine.enemyScalingPlayerCount = players;
+        const caster = placeTargetDummy(engine, CASTER_AT, 'warden');
+        const hero = addHero(engine, NEAR);
+        cast(engine, caster, WARDEN_SHACKLE_ID, hero);
+        step(engine, WARDEN_SHACKLE.windupSec + A_MOMENT);
+
+        expect(stakes(engine).map((stake) => stake.hp)).toEqual([stakeHp]);
+        expect(stakeHp).toBeLessThan(jailorStakeHp);
+        const bind = chainOn(hero)!;
+        expect(bind.anchorUnitId).toBe(stakes(engine)[0]!.id);
+        expect(bind.expiresAt! - bind.startedAt).toBeCloseTo(WARDEN_SHACKLE.holdSec);
+        expect(hero.hp).toBe(hero.maxHp);
+
+        step(engine, WARDEN_SHACKLE.holdSec);
+        expect(chainOn(hero)).toBeNull();
+        expect(stakes(engine)).toEqual([]);
+    });
+
+    it('takes one hero, however hurt he is', () => {
+        const engine = field();
+        const caster = placeTargetDummy(engine, CASTER_AT, 'warden');
+        const heroes = [addHero(engine, NEAR, 'tiny_p1'), addHero(engine, FAR, 'tiny_p2')];
+        caster.hp = Math.floor(caster.maxHp * 0.1);
+        cast(engine, caster, WARDEN_SHACKLE_ID, heroes[0]!);
+        step(engine, WARDEN_SHACKLE.windupSec + A_MOMENT);
+        expect(chained(heroes)).toEqual([heroes[0]]);
+    });
+});
+
+describe('chain strip', () => {
+    const CASTER_AT = { x: 100, y: ROW_Y };
+    const AIMED_AT = { x: 260, y: ROW_Y };
+    const BEHIND = { x: 500, y: ROW_Y };
+    const MAP_EDGE = GRID_COLS * CELL_SIZE;
+
+    it.each([
+        { name: 'runs to the edge of the map over open floor', tile: null, end: MAP_EDGE, hit: ['aimed', 'behind'] },
+        { name: 'stops at a pillar', tile: { col: 10, type: TerrainType.Brick }, end: 10 * CELL_SIZE, hit: ['aimed'] },
+        { name: 'does not reach a hero behind a pillar', tile: { col: 4, type: TerrainType.Brick }, end: 4 * CELL_SIZE, hit: [] },
+        { name: 'goes past a sealed gate', tile: { col: 10, type: TerrainType.SealedFloor }, end: MAP_EDGE, hit: ['aimed', 'behind'] },
+    ])('$name', ({ tile, end, hit }) => {
+        const engine = field();
+        if (tile) engine.terrainManager!.replaceFloorTile(tile.col, ROW, tile.type);
+        const caster = placeTargetDummy(engine, CASTER_AT, 'warden');
+        const heroes = { aimed: addHero(engine, AIMED_AT, 'tiny_p1'), behind: addHero(engine, BEHIND, 'tiny_p2') };
+        cast(engine, caster, WARDEN_STRIP_ID, heroes.aimed);
+        step(engine, 0.1);
+
+        const [lane] = marked(caster) as Extract<StrikeShape, { kind: 'lane' }>[];
+        expect(lane!.x0).toBeCloseTo(CASTER_AT.x);
+        expect(lane!.x1).toBeCloseTo(end);
+        expect(lane!.y1).toBeCloseTo(ROW_Y);
+
+        step(engine, WARDEN_STRIP.windupSec + A_MOMENT);
+        const hurt = Object.entries(heroes).filter(([, hero]) => hero.hp < hero.maxHp);
+        expect(hurt.map(([who]) => who)).toEqual(hit);
+        for (const [, hero] of hurt) expect(hero.maxHp - hero.hp).toBe(WARDEN_BIG_DAMAGE);
+    });
+});
+
+describe('slam', () => {
+    it.each([['stands still', false], ['walks out', true]])('lands where the hero stood: a hero who %s', (_name, leaves) => {
+        const engine = field();
+        const caster = placeTargetDummy(engine, { x: 200, y: ROW_Y }, 'warden');
+        const hero = addHero(engine, { x: 400, y: ROW_Y });
+        cast(engine, caster, WARDEN_SLAM_ID, hero);
+        step(engine, A_MOMENT);
+        if (leaves) hero.x += WARDEN_SLAM.radius + hero.radius;
+        step(engine, WARDEN_SLAM.windupSec);
+        expect(hero.maxHp - hero.hp).toBe(leaves ? 0 : WARDEN_BIG_DAMAGE);
+        // Nobody keeps a tally of his misses: that is the Jailor's.
+        expect(getBattleVariable(engine, JAILOR_TALLY_VARIABLE)).toBe(0);
+    });
+});
+
+// --- The whole Warden -------------------------------------------------------------------
+
+describe('the Iron Warden', () => {
+    const WARDEN_AT = { x: 200, y: ROW_Y };
+    const ROUND = [WARDEN_SHACKLE_ID, WARDEN_STRIP_ID, WARDEN_SLAM_ID, WARDEN_SLAM_ID];
+    const TWO_ROUNDS_SEC = 26;
+
+    it('has his base health and a share for each hero', () => {
+        const hpWith = (players: number) =>
+            Math.round(getDefaultHp(WARDEN_CHARACTER_ID) * enemyHealthMultiplierFor(WARDEN_CHARACTER_ID, players));
+        for (const players of [1, 2, 4]) expect(hpWith(players)).toBe(WARDEN_BASE_HP + players * WARDEN_HP_PER_PLAYER);
+    });
+
+    it('lists what his script and components cast among his abilities, all of them registered', () => {
+        const triggers = (getUnitComponentSpecs(WARDEN_CHARACTER_ID) ?? [])
+            .filter((spec) => [HP_STEP_COMPONENT.id, PROXIMITY_CAST_COMPONENT.id].includes(spec.type.id))
+            .flatMap((spec) => (spec.options as { triggers: { abilityId: string }[] }).triggers);
+        const script = getUnitDefEntry(WARDEN_CHARACTER_ID)!.attackScript!;
+        const ids = [...attackScriptAbilityIds(script), ...triggers.map((t) => t.abilityId)];
+        expect([...ids].sort()).toEqual([...ENEMY_IRON_WARDEN.abilities].sort());
+        for (const id of ids) expect(getAbility(id), id).toBeDefined();
+    });
+
+    /** Two rounds of his script with nobody moving, and the most heroes on chains at any moment. */
+    function watch(spots: readonly Point[]): { rounds: Cast[][]; heroes: Unit[]; mostChained: number } {
+        const engine = field();
+        const heroes = spots.map((at, i) => addHero(engine, at, `tiny_p${i + 1}`));
+        const casts = recordCasts(engine, addWarden(engine, WARDEN_AT).id);
+        let mostChained = 0;
+        step(engine, TWO_ROUNDS_SEC, () => {
+            mostChained = Math.max(mostChained, chained(heroes).length);
+        });
+        const scripted = casts.filter((c) => c.abilityId !== WARDEN_FLICK_ID);
+        return { rounds: [scripted.slice(0, 4), scripted.slice(4, 8)], heroes, mostChained };
+    }
+
+    function expectChainHoldsThroughStripAndSlam([shackle, strip, slam]: readonly Cast[]): void {
+        const chainEnds = shackle!.time + WARDEN_SHACKLE.windupSec + WARDEN_SHACKLE.holdSec;
+        expect(strip!.time + WARDEN_STRIP.windupSec).toBeLessThan(chainEnds);
+        expect(slam!.time + WARDEN_SLAM.windupSec).toBeLessThan(chainEnds);
+    }
+
+    it('alone with one hero: shackle, strip, slam, slam, and again', () => {
+        const { rounds, mostChained } = watch([{ x: 450, y: ROW_Y }]);
+        for (const round of rounds) {
+            expect(round.map((c) => c.abilityId)).toEqual(ROUND);
+            expectChainHoldsThroughStripAndSlam(round);
         }
-        expect(getAbility(GAOLERS_HOOK_ABILITY_ID)).toBe(GaolersHookAbility_1201);
-        expect(getAbility(EXECUTION_SLAM_ABILITY_ID)).toBe(ExecutionSlamAbility_1202);
-        expect(getAbility(BULWARK_ABILITY_ID)).toBe(BulwarkAbility_1203);
-        expect(ENEMY_IRON_WARDEN.abilities).toEqual([GAOLERS_HOOK_ABILITY_ID, EXECUTION_SLAM_ABILITY_ID, BULWARK_ABILITY_ID]);
-        expect(getBestiaryUnitIds()).toContain('iron_warden');
-        expect(getUnitDefEntry('iron_warden')!.hp!).toBeGreaterThan(getUnitDefEntry('husk')!.hp!);
+        expect(mostChained).toBe(1);
     });
 
-    it('lands a hooked victim inside the slam disc, so the hook sets up the slam', () => {
-        const reelToBlastCentre = Math.abs(EXECUTION_SLAM_OFFSET_PX - HOOK_REEL_STANDOFF_PX);
-        expect(reelToBlastCentre).toBeLessThan(EXECUTION_SLAM_RADIUS_PX);
-    });
-});
-
-describe("Gaoler's Hook (1201)", () => {
-    it('hits a distant enemy and reels it back to the Warden', () => {
-        const engine = setupEngine();
-        const warden = addWarden(engine);
-        const player = addPlayer(engine, centre(WARDEN_COL + 5));
-        const startDist = dist(warden, player);
-        const hp0 = player.hp;
-        cast(engine, warden, GAOLERS_HOOK_ABILITY_ID, { x: player.x, y: player.y });
-        stepSeconds(engine, 2);
-        expect(player.hp).toBe(hp0 - GAOLERS_HOOK_DAMAGE);
-        expect(dist(warden, player)).toBeLessThan(startDist / 2);
-        expect(dist(warden, player)).toBeLessThan(HOOK_REEL_STANDOFF_PX + CELL_SIZE);
-        engine.destroy();
+    it('with two heroes: chains the farther one, strips that one, and slams them in turn', () => {
+        const { rounds, heroes, mostChained } = watch([{ x: 460, y: ROW_Y }, { x: 200, y: ROW_Y + 170 }]);
+        for (const round of rounds) {
+            expect(round.map((c) => c.abilityId)).toEqual(ROUND);
+            expectChainHoldsThroughStripAndSlam(round);
+            const [shackle, strip, first, second] = round;
+            expect(strip!.targetId).toBe(shackle!.targetId);
+            expect(new Set([first!.targetId, second!.targetId])).toEqual(new Set(heroes.map((h) => h.id)));
+        }
+        expect(rounds[0]![0]!.targetId).toBe(heroes[0]!.id);
+        expect(mostChained).toBe(1);
     });
 
-    it('is stopped by a wall between the Warden and its target', () => {
-        const engine = setupEngine([[WARDEN_COL + 2, ROW]]);
-        const warden = addWarden(engine);
-        const player = addPlayer(engine, centre(WARDEN_COL + 5));
-        const start = { x: player.x, y: player.y };
-        const hp0 = player.hp;
-        cast(engine, warden, GAOLERS_HOOK_ABILITY_ID, { x: player.x, y: player.y });
-        stepSeconds(engine, 2);
-        expect(player.hp).toBe(hp0);
-        expect(Math.hypot(player.x - start.x, player.y - start.y)).toBeLessThan(1);
-        engine.destroy();
+    it('flicks his chain at a hero who stays beside him: a light hit and a shove', () => {
+        const engine = field();
+        const hero = addHero(engine, { x: WARDEN_AT.x + 60, y: ROW_Y });
+        const warden = addWarden(engine, WARDEN_AT);
+        const casts = recordCasts(engine, warden.id);
+        step(engine, WARDEN_FLICK.lingerSec + WARDEN_FLICK.windupSec + A_MOMENT);
+        expect(casts.filter((c) => c.abilityId === WARDEN_FLICK_ID)).toHaveLength(1);
+        expect(hero.maxHp - hero.hp).toBe(WARDEN_FLICK.damage);
+        expect(hero.x).toBeGreaterThan(WARDEN_AT.x + 60);
     });
 
-    it('misses an enemy that steps off the line during the wind-up', () => {
-        const engine = setupEngine();
-        const warden = addWarden(engine);
-        const player = addPlayer(engine, centre(WARDEN_COL + 5));
-        const hp0 = player.hp;
-        cast(engine, warden, GAOLERS_HOOK_ABILITY_ID, { x: player.x, y: player.y });
-        player.y += CELL_SIZE * 2;
-        stepSeconds(engine, 2);
-        expect(player.hp).toBe(hp0);
-        engine.destroy();
-    });
-});
+    it('calls once, at half health', () => {
+        const engine = field();
+        addHero(engine, { x: 450, y: ROW_Y });
+        const warden = addWarden(engine, WARDEN_AT);
+        const callSec = WARDEN_CALL.windupSec + A_MOMENT;
 
-describe('Execution Slam (1202)', () => {
-    it('damages and knocks back an enemy in the disc, and spares one outside it', () => {
-        const engine = setupEngine();
-        const warden = addWarden(engine);
-        const inside = addPlayer(engine, warden.x + EXECUTION_SLAM_OFFSET_PX);
-        const outside = addPlayer(engine, warden.x - CELL_SIZE * 3);
-        const insideHp = inside.hp;
-        const outsideHp = outside.hp;
-        cast(engine, warden, EXECUTION_SLAM_ABILITY_ID, { x: warden.x + 100, y: warden.y });
-        stepSeconds(engine, 0.5);
-        expect(inside.hp).toBe(insideHp); // still winding up
-        const xBefore = inside.x;
-        stepSeconds(engine, 1.5);
-        expect(inside.hp).toBe(insideHp - EXECUTION_SLAM_DAMAGE);
-        expect(inside.x).toBeGreaterThan(xBefore);
-        expect(outside.hp).toBe(outsideHp);
-        engine.destroy();
-    });
+        warden.hp = warden.maxHp * 0.6;
+        step(engine, callSec);
+        expect(calls(engine)).toBe(0);
 
-    it('keeps the Warden planted from wind-up through its recovery', () => {
-        // The windup movement preset (`stopped` until the cooldown ends) is what roots it.
-        expect(getWindupMovementMultiplier(ExecutionSlamAbility_1202, 0.1)).toBe(0);
-        expect(getWindupMovementMultiplier(ExecutionSlamAbility_1202, EXECUTION_SLAM_WINDUP_SEC + 1)).toBe(0);
-        expect(getWindupMovementMultiplier(ExecutionSlamAbility_1202, EXECUTION_SLAM_WINDUP_SEC + 2)).toBe(1);
-    });
-});
+        warden.hp = warden.maxHp * 0.5;
+        step(engine, callSec);
+        expect(calls(engine)).toBe(1);
 
-describe('Bulwark (1203)', () => {
-    it('blocks attacks from the front but not from behind', () => {
-        const engine = setupEngine();
-        const warden = addWarden(engine);
-        addPlayer(engine, centre(GRID - 2));
-        cast(engine, warden, BULWARK_ABILITY_ID, { x: warden.x + 100, y: warden.y });
-        stepTicks(engine, 2);
-        expect(canAttackBeBlocked(warden, warden.x + 60, warden.y, engine.gameTime)).toBe(true);
-        expect(canAttackBeBlocked(warden, warden.x - 60, warden.y, engine.gameTime)).toBe(false);
-        stepSeconds(engine, BULWARK_DURATION_SEC + 0.2);
-        expect(canAttackBeBlocked(warden, warden.x + 60, warden.y, engine.gameTime)).toBe(false);
-        engine.destroy();
-    });
-});
-
-describe('Iron Warden AI', () => {
-    it('slams up close, hooks at mid range and raises the shield beyond hook range', () => {
-        const engine = setupEngine();
-        const warden = addWarden(engine);
-        const close = addPlayer(engine, warden.x + EXECUTION_SLAM_REACH_PX - 20);
-        const mid = addPlayer(engine, warden.x + 180);
-        const far = addPlayer(engine, warden.x + GAOLERS_HOOK_RANGE_PX + 30);
-        const ctx = aiContext(engine);
-        expect(pickBestAbility(warden, [close], ctx)?.ability.id).toBe(EXECUTION_SLAM_ABILITY_ID);
-        expect(pickBestAbility(warden, [mid], ctx)?.ability.id).toBe(GAOLERS_HOOK_ABILITY_ID);
-        expect(pickBestAbility(warden, [far], ctx)?.ability.id).toBe(BULWARK_ABILITY_ID);
-        engine.destroy();
-    });
-});
-
-describe('Shieldbreak phase', () => {
-    it('drops Bulwark once the Warden falls below the threshold', () => {
-        const engine = setupEngine();
-        const warden = addWarden(engine);
-        addPlayer(engine, centre(GRID - 2));
-        expect(warden.abilities).toContain(BULWARK_ABILITY_ID);
-        const toDeal = Math.ceil(warden.maxHp * (1 - IRON_WARDEN_SHIELDBREAK_THRESHOLD)) + 1;
-        warden.takeDamage(toDeal, null, engine.eventBus);
-        stepTicks(engine, 2);
-        expect(warden.abilities).not.toContain(BULWARK_ABILITY_ID);
-        expect(warden.abilities).toContain(GAOLERS_HOOK_ABILITY_ID);
-        expect(warden.abilities).toContain(EXECUTION_SLAM_ABILITY_ID);
-        engine.destroy();
+        // Not again further down, nor when he has been healed and drops a second time.
+        for (const share of [0.2, 1, 0.4]) {
+            warden.hp = warden.maxHp * share;
+            step(engine, callSec);
+        }
+        expect(calls(engine)).toBe(1);
     });
 });

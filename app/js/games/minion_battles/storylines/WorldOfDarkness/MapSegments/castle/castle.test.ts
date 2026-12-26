@@ -83,7 +83,7 @@ function reachedIn(grid: TerrainType[][], cells: GridCell[], except: GridCell[] 
 }
 
 const TRAINING_RING = segmentCells([[59, 47], [60, 47], [59, 48], [60, 48]]);
-/** The walled barracks lane along 60_47's north edge (crossroads -> barracks), not part of the ring. */
+/** The walled barracks lane along 60_47's north edge (crossroads -> bunkhouse), not part of the ring. */
 const BARRACKS_LANE = segmentRect(60, 47, { col: 8, row: 0 }, { col: 21, row: 4 });
 const GARDEN = segmentCells([[62, 47], [63, 47], [62, 48], [63, 48]]);
 /** The courtyard's 4-wide doors (rows 13-16): west into the training ring, east into the garden. */
@@ -97,9 +97,9 @@ const THRONE_ROOM = [
 ];
 /** The checkered hall's north door into the throne room. */
 const THRONE_DOOR = segmentRect(61, 44, { col: 10, row: 21 }, { col: 11, row: 21 });
-const ROYAL_CHAMBERS = segmentCells([[59, 44], [60, 44], [59, 45], [60, 45]]);
-/** The west wall walk's one 2-wide door into the royal chambers (58_44 guard room -> master bedroom). */
-const ROYAL_CHAMBER_DOORS = segmentRect(58, 44, { col: 21, row: 10 }, { col: 21, row: 11 });
+const CELL_BLOCK = segmentCells([[59, 44], [60, 44], [59, 45], [60, 45]]);
+/** The cell block's one way in: the 3-wide door at the end of the Long Walk (58_45 -> 59_45). */
+const CELL_BLOCK_DOOR = segmentRect(58, 45, { col: 21, row: 2 }, { col: 21, row: 4 });
 const WIZARDS_TOWER = segmentCells([[62, 44], [63, 44], [62, 45], [63, 45]]);
 /** The east wall walk's one 2-wide door into the tower (64_44 guard room -> alchemy lab). */
 const TOWER_DOORS = segmentRect(64, 44, { col: 0, row: 10 }, { col: 0, row: 11 });
@@ -123,11 +123,11 @@ const SEAM_EXCEPTIONS: Record<string, number[]> = {
 const GREAT_HALL_WEST_DOOR = segmentRect(61, 46, { col: 0, row: 9 }, { col: 0, row: 11 });
 const GREAT_HALL_EAST_DOOR = segmentRect(61, 46, { col: 21, row: 9 }, { col: 21, row: 11 });
 const BREACH_WEST_DOOR = segmentRect(64, 46, { col: 0, row: 9 }, { col: 0, row: 12 });
-const BARRACKS_YARD = segmentCells([[60, 46]]);
+const COUNTING_SQUARE = segmentCells([[60, 46]]);
 const BARRACKS_LANE_DOOR = segmentRect(60, 46, { col: 10, row: 21 }, { col: 11, row: 21 });
-const PORTCULLIS_WEST_DOOR = segmentRect(59, 46, { col: 0, row: 9 }, { col: 0, row: 11 });
+const PORTCULLIS_DOOR = segmentRect(59, 46, { col: 0, row: 9 }, { col: 0, row: 11 });
 const SALLY_PORT = segmentCells([[58, 46]]);
-/** The sally port's passage into the portcullis hall. */
+/** The sally port's passage into the intake hall. */
 const SALLY_PORT_DOOR = segmentRect(58, 46, { col: 21, row: 9 }, { col: 21, row: 11 });
 /** The ways onto the ring from outside the moat: the sally bridge and the breach ford. */
 const SALLY_BRIDGE = segmentRect(58, 46, { col: 9, row: 9 }, { col: 9, row: 12 });
@@ -147,7 +147,7 @@ const WALL_WALK_INSIDE = [
 
 /** Castle areas that must each keep some natural Rock (Earth Core always has stone to work with). */
 const STONE_AREAS: Record<string, [number, number][]> = {
-    'royal chambers': [[59, 44], [60, 44], [59, 45], [60, 45]],
+    'cell block': [[59, 44], [60, 44], [59, 45], [60, 45]],
     'wizard tower': [[62, 44], [63, 44], [62, 45], [63, 45]],
     'training ring': [[59, 47], [60, 47], [59, 48], [60, 48]],
     garden: [[62, 47], [63, 47], [62, 48], [63, 48]],
@@ -289,10 +289,10 @@ describe('castle segments (58-64 x 43-49)', () => {
         expect(reachedIn(paintCells(grid, THRONE_DOOR, TerrainType.Rock), THRONE_ROOM)).toBe(0);
     });
 
-    it('reaches the royal chambers only from the west wall walk, and the tower only from the east', () => {
+    it('reaches the cell block only from the Long Walk, and the tower only from the east wall walk', () => {
         const grid = stitchCastle();
-        expect(reachedIn(grid, ROYAL_CHAMBERS)).toBeGreaterThan(0);
-        expect(reachedIn(paintCells(grid, ROYAL_CHAMBER_DOORS, TerrainType.Rock), ROYAL_CHAMBERS)).toBe(0);
+        expect(reachedIn(grid, CELL_BLOCK)).toBeGreaterThan(0);
+        expect(reachedIn(paintCells(grid, CELL_BLOCK_DOOR, TerrainType.Rock), CELL_BLOCK)).toBe(0);
         expect(reachedIn(grid, WIZARDS_TOWER)).toBeGreaterThan(0);
         expect(reachedIn(paintCells(grid, TOWER_DOORS, TerrainType.Rock), WIZARDS_TOWER)).toBe(0);
     });
@@ -313,15 +313,15 @@ describe('castle segments (58-64 x 43-49)', () => {
         // on the castle canvas (63_45's wall is behind it): shutting the two doors seals the yard.
         expect(reachedIn(paintCells(grid, [...GREAT_HALL_EAST_DOOR, ...BREACH_WEST_DOOR], TerrainType.Rock), CHAPEL_YARD)).toBe(0);
 
-        // Barracks yard: from the lane door west through the portcullis hall to the sally port.
+        // Counting square: from the lane door west through the intake hall to the sally port.
         const barracksEntry = local(60, 46, { col: 10, row: 19 });
-        const sallyPort = local(58, 46, { col: 15, row: 10 });
+        const sallyPort = local(58, 46, { col: 13, row: 10 });
         const yardOnly = paintCells(grid, [...GREAT_HALL_WEST_DOOR, ...BARRACKS_LANE_DOOR], TerrainType.Rock);
         expect(joined(yardOnly, barracksEntry, sallyPort)).toBe(true);
-        expect(reachedIn(grid, BARRACKS_YARD)).toBeGreaterThan(0);
-        // ...and it opens only to the lane, the great hall and the portcullis hall.
-        const shut = paintCells(grid, [...GREAT_HALL_WEST_DOOR, ...BARRACKS_LANE_DOOR, ...PORTCULLIS_WEST_DOOR], TerrainType.Rock);
-        expect(reachedIn(shut, BARRACKS_YARD)).toBe(0);
+        expect(reachedIn(grid, COUNTING_SQUARE)).toBeGreaterThan(0);
+        // ...and it opens only to the lane, the great hall and the intake hall.
+        const shut = paintCells(grid, [...GREAT_HALL_WEST_DOOR, ...BARRACKS_LANE_DOOR, ...PORTCULLIS_DOOR], TerrainType.Rock);
+        expect(reachedIn(shut, COUNTING_SQUARE)).toBe(0);
         expect(reachedIn(shut, SALLY_PORT)).toBeGreaterThan(0);
 
         // Great hall: north across the checkered hall, the only way to the throne room.
@@ -340,11 +340,10 @@ describe('castle segments (58-64 x 43-49)', () => {
             '62_46_entry_west',
             '63_46_exit_east',
             '63_46_exit_north',
-            '59_44_entry_west',
-            '59_44_exit_east',
             '59_44_boss',
-            '59_45_exit_east',
-            '60_45_entry_west',
+            '59_45_entry_west',
+            '58_45_exit_east',
+            '60_45_office_winch',
             '63_44_entry_east',
             '63_44_crucible',
             '63_45_binding_circle',
@@ -357,19 +356,19 @@ describe('castle segments (58-64 x 43-49)', () => {
         expect(pois.get('59_44_boss')!.tags).toContain('boss');
     });
 
-    it('opens the outer ring inward only at the sally port, the breach and one door each into the royal chambers and the tower', () => {
+    it('opens the outer ring inward only at the sally port, the breach and one door each into the cell block and the tower', () => {
         const grid = stitchCastle();
         const outside = [...SALLY_BRIDGE, ...BREACH_FORD];
         expect(reachedIn(paintCells(grid, outside, TerrainType.Rock), WALL_WALK_INSIDE)).toBeGreaterThan(0);
         const shut = paintCells(
             grid,
-            [...outside, ...SALLY_PORT_DOOR, ...BREACH_WEST_DOOR, ...ROYAL_CHAMBER_DOORS, ...TOWER_DOORS],
+            [...outside, ...SALLY_PORT_DOOR, ...BREACH_WEST_DOOR, ...CELL_BLOCK_DOOR, ...TOWER_DOORS],
             TerrainType.Rock,
         );
         expect(reachedIn(shut, WALL_WALK_INSIDE)).toBe(0);
     });
 
-    it('winds the west and east wall walks at least 2 wide from entry to exit', () => {
+    it('winds the Long Walk and the east wall walk at least 2 wide from entry to exit', () => {
         const pois = new Map(CASTLE_SEGMENTS.flatMap((s) => s.pointsOfInterest.map((p) => [p.id, { poi: p, seg: s }] as const)));
         const at = (id: string): GridCell => {
             const found = pois.get(id);
@@ -377,7 +376,7 @@ describe('castle segments (58-64 x 43-49)', () => {
             return segmentBlockCell(BLOCK, SIZE, found.seg.gridCol, found.seg.gridRow, found.poi);
         };
         const walks: [[number, number][], string, string][] = [
-            [[[58, 46], [58, 45], [58, 44]], '58_46_entry_east', '58_44_exit_east'],
+            [[[58, 46], [58, 45]], '58_46_entry_east', '58_45_exit_east'],
             [[[64, 46], [64, 45], [64, 44]], '64_46_entry_west', '64_44_exit_west'],
         ];
         for (const [rooms, entry, exit] of walks) {
@@ -387,7 +386,7 @@ describe('castle segments (58-64 x 43-49)', () => {
             expect(pois.get(exit)!.poi.tags).toContain('exit');
             const { grid, path } = routeWithin(rooms, from, to);
             expect(path, `${entry} -> ${exit}`).not.toBeNull();
-            // Winding: well over the straight line (it doubles back through the murder-hole gallery).
+            // Winding: well over the straight line (both double back on themselves).
             expect(path!.length).toBeGreaterThan(1.6 * Math.hypot(from.col - to.col, from.row - to.row));
             // Never squeezed to 1 wide on the way.
             const narrow = new Set(findNarrowGaps(grid, 1).map((g) => `${g.cell.col},${g.cell.row}`));

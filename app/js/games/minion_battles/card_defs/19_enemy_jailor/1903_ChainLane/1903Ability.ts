@@ -1,11 +1,9 @@
-/**
- * Chain Lane - a wide strip from him over the target's stake and on to the bars. It covers the middle of a chained
- * hero's circle and leaves both sides of it: out to the end of the chain, across the lane, is safe.
- */
+/** Chain Lane - a wide strip from him over the target's stake and on to the bars (`defineChainLane`). */
 
 import type { AbilityStatic } from '../../../abilities/Ability';
+import { defineChainLane } from '../../gaolerAttacks/chainLane';
 import { JAILOR_BIG_DAMAGE, JAILOR_CHAIN_LANE, JAILOR_CHAIN_LANE_ID } from '../jailorConstants';
-import { defineBigAttack, stakeSpot, yardWallPoint } from '../jailorStrikes';
+import { JAILOR_BIG_STRIKE } from '../jailorStrikes';
 
 const IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <circle cx="32" cy="32" r="30" fill="#14171d"/>
@@ -14,17 +12,13 @@ const IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <circle cx="32" cy="32" r="5" fill="#4a505c" stroke="#dbe4f0" stroke-width="2"/>
 </svg>`;
 
-export const ChainLaneAbility_1903: AbilityStatic = defineBigAttack({
+export const ChainLaneAbility_1903: AbilityStatic = defineChainLane({
     id: JAILOR_CHAIN_LANE_ID,
     name: 'Chain Lane',
     image: IMAGE,
-    timing: JAILOR_CHAIN_LANE,
     windupLabel: 'Chain drawn back',
-    targets: [{ type: 'unit', label: 'Target' }],
-    shapes: (ctx) => {
-        const { caster, engine } = ctx;
-        const end = yardWallPoint(engine, caster, stakeSpot(ctx));
-        return [{ kind: 'lane', x0: caster.x, y0: caster.y, x1: end.x, y1: end.y, width: JAILOR_CHAIN_LANE.width }];
-    },
     tooltip: `Whips a chain across the yard: {${JAILOR_BIG_DAMAGE}} damage in a lane through the stake`,
+    numbers: JAILOR_CHAIN_LANE,
+    strike: JAILOR_BIG_STRIKE,
+    runsTo: 'bars',
 });

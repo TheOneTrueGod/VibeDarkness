@@ -1,11 +1,9 @@
-/**
- * Iron Slam - his plain big attack: a circle on the target's spot, marked where they stand as he starts and landing
- * there however far they have gone since.
- */
+/** Iron Slam - his plain big attack: a circle on the target's spot (`defineSlam`). */
 
 import type { AbilityStatic } from '../../../abilities/Ability';
+import { defineSlam } from '../../gaolerAttacks/slam';
 import { JAILOR_BIG_DAMAGE, JAILOR_SLAM, JAILOR_SLAM_ID } from '../jailorConstants';
-import { castTargetSpot, defineBigAttack } from '../jailorStrikes';
+import { JAILOR_BIG_STRIKE } from '../jailorStrikes';
 
 const IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <circle cx="32" cy="32" r="30" fill="#14171d"/>
@@ -15,13 +13,12 @@ const IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <path d="M14 38 L8 32 M50 38 L56 32 M20 54 L15 60 M44 54 L49 60" stroke="#ff4d3d" stroke-width="2.5" stroke-linecap="round"/>
 </svg>`;
 
-export const IronSlamAbility_1901: AbilityStatic = defineBigAttack({
+export const IronSlamAbility_1901: AbilityStatic = defineSlam({
     id: JAILOR_SLAM_ID,
     name: 'Iron Slam',
     image: IMAGE,
-    timing: JAILOR_SLAM,
     windupLabel: 'Iron raised',
-    targets: [{ type: 'unit', label: 'Target' }],
-    shapes: (ctx) => [{ kind: 'circle', ...castTargetSpot(ctx), r: JAILOR_SLAM.radius }],
     tooltip: `Slams a marked circle for {${JAILOR_BIG_DAMAGE}} damage`,
+    numbers: JAILOR_SLAM,
+    strike: JAILOR_BIG_STRIKE,
 });

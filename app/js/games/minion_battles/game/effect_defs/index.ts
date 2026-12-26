@@ -9,7 +9,7 @@ import type { Effect } from '../effects/Effect';
 import { ARC_SEGMENT_EFFECT_TYPE, arcSegmentEffectDef } from './arcSegmentEffects';
 import { POLYGON_FADE_EFFECT_TYPE, polygonFadeEffectDef } from './polygonFadeEffects';
 import { GROUND_SLAM_EFFECT_TYPE, groundSlamEffectDef } from './groundSlamEffects';
-import { CHAIN_LINK_EFFECT_TYPE, chainLinkEffectDef } from './chainEffects';
+import { CHAIN_SWING_EFFECT_TYPE, chainSwingEffectDef } from './chainEffects';
 import { BEAM_SEGMENT_EFFECT_TYPE, beamSegmentEffectDef } from './beamEffects';
 import {
     LIGHTNING_BOLT_EFFECT_TYPE,
@@ -224,7 +224,7 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [ARC_SEGMENT_EFFECT_TYPE]: arcSegmentEffectDef,
     [POLYGON_FADE_EFFECT_TYPE]: polygonFadeEffectDef,
     [GROUND_SLAM_EFFECT_TYPE]: groundSlamEffectDef,
-    [CHAIN_LINK_EFFECT_TYPE]: chainLinkEffectDef,
+    [CHAIN_SWING_EFFECT_TYPE]: chainSwingEffectDef,
     [BEAM_SEGMENT_EFFECT_TYPE]: beamSegmentEffectDef,
     [LIGHTNING_BOLT_EFFECT_TYPE]: lightningBoltEffectDef,
     [STORM_SPARK_EFFECT_TYPE]: stormSparkEffectDef,

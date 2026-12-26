@@ -14,6 +14,8 @@ A director is a mission-declared, serialized, per-tick controller that coordinat
 | `closingArea/` | The Closing Area director: a floor rectangle whose edges close in at the owner's health steps, pushing units in, sealing the tiles left outside and carrying its lamps with it. Never leaves a unit in a wall. Others read the live rectangle through `game/arenas/closingAreaView.ts`. |
 | `arenaFire/` | The Arena Fire director: the walls of a closing area shoot arrows and lob darkness while the owner lives, faster as it is hurt, with a shot alongside its big attacks and volleys when a tally battle variable fills. Declare it **after** its closing area. |
 | `slowSection/` | The Slow Section director: one slice (`game/arenas/areaSections.ts`) of a closing area slows heroes; a rise of its cue variable moves it, warned first. A rise while a move is already announced is dropped. |
+| `gate/` | The Gate director: bars, a portcullis or a door across a doorway, open while its battle variable is 1 or more. Until it is all the way open its cells are `SealedFloor` (sight, light and shots pass); it never starts to shut while anybody living, or a fallen hero, reaches into the doorway or its `clearArea` (structures do not count). Drawn from its state by `GateRenderer`. |
+| `cellRelease/` | The Cell Release director: prisoners in groups, one group after another, never two at once (`afterPrisonersOf` stretches that over several of these directors). They stand harmless behind their bars for a warning (on the `boundFixture` AI tree), then get their own AI back while the director opens their gates through the gates' variables. It opens a gate while anybody free is in the cell, so nobody is locked in, and goes on doing so after it has stopped. Start, stop and hurry are battle variables. |
 
 ## Rules
 
@@ -21,4 +23,5 @@ A director is a mission-declared, serialized, per-tick controller that coordinat
 - **Tick.** Once per simulation tick in `GameEngine.tickDirectors`: after orders, AI, units and projectiles, right before the unit-component hooks; skipped during a story pause. A director whose `tick` returns `'finished'` stays (and serializes) but is not ticked again.
 - **Claiming.** A director marks the units it drives (for board pieces, `boardPiece.directorId`); their fallback AI leaves claimed units alone.
 - **Determinism.** Seeded RNG only (`ctx.engine.generateRandomInteger`), world time (`ctx.gameTime`) for cadences, unit ids (never references) in state.
+- **Raising enemies.** Use `spawnScaledEnemy` (`game/units/spawning/`): party-scaled health, a new id, the open tile nearest a point.
 - **Checkpoint.** The `directors` key is written only when the battle has directors, so director-free checkpoints keep their shape. Renaming or restructuring a director's serialized state needs an upgrade step (`game-engine` skill).

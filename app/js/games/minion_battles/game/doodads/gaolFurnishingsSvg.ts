@@ -1,6 +1,7 @@
 /**
  * Gaol art, seen from above (40 px per cell): cell fronts, straw beds, rat grates, chain rings, the yard drain and
- * posts, listening pipes, the gaoler's ledger desk, the shut gate, tally scratches and lamps. Stone and iron are
+ * posts, listening pipes, the gaoler's ledger desk, the shut gate, tally scratches and lamps; and for the Intake the
+ * portcullis winch and its chain, pen straw and benches, and the standing marks prisoners were counted on. Stone and iron are
  * muted; only the small lit things take the Jailor's amber.
  */
 
@@ -187,3 +188,69 @@ export const YARD_LAMP_SVG = cellSvg(
   <path d="M20 22 C23 25 23 29 20 29 C17 29 17 25 20 22 Z" fill="#fff2cf"/>
   <path d="M16 18 V31 M24 18 V31" stroke="${EDGE}" stroke-width="1.4"/><rect x="15" y="32" width="10" height="4" rx="1" fill="${IRON}" stroke="${EDGE}" stroke-width="1.6"/>`,
 );
+
+// --- Where prisoners were taken in -------------------------------------------------
+
+const WINCH = { x: 60, y: 60 };
+
+/**
+ * The 3x3 capstan that lifts the portcullis, let into the floor: a toothed iron plate, a wound drum and worn wooden
+ * spokes lying low. Its chain leaves by the middle of the west side. Flat, so whoever walks over it reads as on top.
+ */
+export const PORTCULLIS_WINCH_SVG = cellSvg(
+    3,
+    3,
+    `<circle cx="60" cy="60" r="56" fill="#17151b" opacity="0.3"/>
+  <g fill="none"><circle cx="60" cy="60" r="50" stroke="${STONE_DARK}" stroke-width="9" opacity="0.8"/><circle cx="60" cy="60" r="50" stroke="#17151b" stroke-width="2" stroke-dasharray="14 8" opacity="0.6"/></g>
+  <circle cx="60" cy="60" r="34" fill="${EDGE}"/><circle cx="60" cy="60" r="31" fill="${STONE_DARK}"/>
+  <g fill="${IRON}">${aroundCircle(16, WINCH, 33, (p, deg) => `<rect transform="translate(${p.x} ${p.y}) rotate(${deg})" x="-2.5" y="-3" width="5" height="6"/>`)}</g>
+  <g stroke-linecap="round">${aroundCircle(6, WINCH, 46, (p) => `<path d="M60 60 L${p.x} ${p.y}" stroke="${EDGE}" stroke-width="8"/><path d="M60 60 L${p.x} ${p.y}" stroke="#5b4331" stroke-width="5"/><circle cx="${p.x}" cy="${p.y}" r="3" fill="${IRON}" stroke="${EDGE}" stroke-width="1.2"/>`, 30)}</g>
+  <circle cx="60" cy="60" r="21" fill="${EDGE}"/>
+  ${[18, 14, 10].map((r) => `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${IRON}" stroke-width="2.6" stroke-dasharray="5 2"/>`).join('')}
+  <circle cx="60" cy="60" r="6.5" fill="${IRON_LIGHT}" stroke="${EDGE}" stroke-width="2"/><rect x="57.5" y="57.5" width="5" height="5" fill="${EDGE}"/>
+  ${[5, 15, 25].map((x, i) => ring(x, 60, i === 1 ? 6.5 : 7, i === 1 ? 2.2 : 4.4, 2.4)).join('')}${rod('M30 60 H42', 3.2)}`,
+);
+
+/** A slice of the winch's chain lying in a groove of the floor, east-west, edge to edge so slices tile. */
+const CHAIN_GROOVE = (x: number): string => `<rect x="${x}" y="13" width="${40 - x}" height="14" fill="#17151b" opacity="0.55"/>`;
+const CHAIN_LINKS = `${ring(10, 20, 7, 4.4, 2.4)}${ring(30, 20, 7, 4.4, 2.4)}${rod('M15 20 H25', 3)}${rod('M0 20 H5', 3)}${rod('M35 20 H40', 3)}`;
+const CHAIN_EYE = `<rect x="3" y="9" width="12" height="22" rx="2" fill="${IRON}" stroke="${EDGE}" stroke-width="1.6"/>${ring(16, 20, 6, 6, 2.6)}<circle cx="7" cy="13" r="1.3" fill="${IRON_LIGHT}"/><circle cx="7" cy="27" r="1.3" fill="${IRON_LIGHT}"/>`;
+const CHAIN_END = `${CHAIN_GROOVE(9)}${ring(30, 20, 7, 4.4, 2.4)}${rod('M20 20 H25', 3)}${rod('M35 20 H40', 3)}${CHAIN_EYE}`;
+
+export const WINCH_CHAIN_SVG = cellSvg(1, 1, CHAIN_GROOVE(0) + CHAIN_LINKS);
+/** The chain's ends: made fast to an eye plate, not sawn off. */
+export const WINCH_CHAIN_CAPS: CapPair = {
+    start: cellSvg(1, 1, CHAIN_END),
+    end: cellSvg(1, 1, `<g transform="translate(40 0) scale(-1 1)">${CHAIN_END}</g>`),
+};
+
+/** A 2x1 scatter of old straw trodden into a holding pen's floor. */
+export const PEN_STRAW_SVG = cellSvg(
+    2,
+    1,
+    `<ellipse cx="38" cy="21" rx="33" ry="15" fill="#2a2315" opacity="0.55"/>
+  ${STRAW('M8 15 L19 11 M12 27 L24 30 M20 19 L31 23 M26 9 L37 13 M33 31 L44 27 M39 17 L50 14 M46 24 L58 28 M55 12 L66 17 M62 23 L72 19 M17 22 L21 13 M35 21 L42 12 M52 33 L61 31 M28 27 L33 33 M66 27 L69 33 M5 22 L11 19')}`,
+);
+
+/** A 2x1 plank bench bolted along the foot of a wall (the south edge of the cell; turn it for the other walls). */
+export const WALL_BENCH_SVG = cellSvg(
+    2,
+    1,
+    `<rect x="5" y="23" width="72" height="17" rx="2" fill="#000" opacity="0.4"/>
+  <rect x="3" y="20" width="74" height="17" rx="2" fill="#24170f"/><rect x="5" y="22" width="70" height="6" fill="#5b3d28"/><rect x="5" y="29" width="70" height="6" fill="#4d3322"/><rect x="5" y="22" width="70" height="1.3" fill="#7a573b"/>
+  <g fill="${IRON}" stroke="${EDGE}" stroke-width="1"><rect x="11" y="19" width="6" height="19"/><rect x="63" y="19" width="6" height="19"/></g>
+  <g fill="${IRON_LIGHT}"><circle cx="14" cy="25" r="1.2"/><circle cx="14" cy="32" r="1.2"/><circle cx="66" cy="25" r="1.2"/><circle cx="66" cy="32" r="1.2"/></g>`,
+);
+
+/** Where one prisoner stood to be counted: two worn footprints, a line at the toes and a scratched number. */
+const standingPlace = (x: number, strokes: number): string =>
+    `<ellipse cx="${x + 20}" cy="22" rx="12" ry="11" fill="${STONE_LIGHT}" opacity="0.22"/>
+  <g fill="#17151b" opacity="0.5"><ellipse cx="${x + 15}" cy="24" rx="3.6" ry="7" transform="rotate(-9 ${x + 15} 24)"/><ellipse cx="${x + 25}" cy="24" rx="3.6" ry="7" transform="rotate(9 ${x + 25} 24)"/></g>
+  <path d="M${x + 8} 13 H${x + 32}" stroke="#d8cdbd" stroke-width="2" opacity="0.55"/>
+  <path d="${Array.from({ length: strokes }, (_, i) => `M${x + 20 - (strokes - 1) * 2 + i * 4} 4 v6`).join(' ')}" stroke="#d8cdbd" stroke-width="1.6" opacity="0.6"/>`;
+
+/** Two 2x1 pieces of a counting row, so neighbouring places do not repeat. */
+export const STANDING_MARKS_SVGS: readonly string[] = [
+    cellSvg(2, 1, standingPlace(0, 1) + standingPlace(40, 2)),
+    cellSvg(2, 1, standingPlace(0, 3) + standingPlace(40, 4)),
+];

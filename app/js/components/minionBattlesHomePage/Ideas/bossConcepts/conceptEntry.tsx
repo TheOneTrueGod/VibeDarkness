@@ -8,12 +8,19 @@ function partySize(sizes: readonly number[], asked: string): number {
     return sizes.find((n) => String(n) === asked) ?? sizes[0];
 }
 
+/** How much of a concept is in the game. */
+function builtLabel({ built, missions }: BossConcept): string {
+    if (built) return 'Built.';
+    const done = missions.filter((m) => m.status === 'built').length;
+    return done > 0 ? `${done} of ${missions.length} missions built.` : 'Idea, not in the game.';
+}
+
 /** The Storybook entry for one concept. Every view is a link: `?section=map&map=after`, `?section=demos&freeze=1&at=40`, `?players=2`. */
 export function bossConceptEntry(concept: BossConcept): StorybookEntry {
     return {
         id: concept.id,
         name: concept.name,
-        description: `Idea, not in the game. ${concept.wing}`,
+        description: `${builtLabel(concept)} ${concept.wing}`,
         controls: [
             { kind: 'select', id: 'section', label: 'Section', options: conceptSections(concept), defaultValue: 'overview' },
             { kind: 'range', id: 'speed', label: 'Demo speed', min: 0.25, max: 2, step: 0.25, defaultValue: 1, unit: 'x' },

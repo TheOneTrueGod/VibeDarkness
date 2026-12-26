@@ -1,15 +1,17 @@
 /**
- * The Royal Chambers - Chapter 3. In through the wall walk door to the master bedroom (59_44),
- * south into the royal baths (59_45) and round the bath to the door east into the privy chamber,
- * under the standard castle spawn cadence. The boss waits in the next mission.
+ * Lights Out - Chapter 3, third mission of the prison wing. In from the Long Walk to the southern half of the cell block
+ * (59-60 x 45) and along the corridor round the yard to the winch in the keeper's office. The boss waits in the yard, in
+ * the next mission.
  *
- * The Mission Map node sits on the baths tile: the rooms' centre (the bedroom / baths seam) is
- * too close to the line from the west wall walk to the walls campsite.
+ * TODO: placeholder. The map is final; the mission is only a way to the winch under the standard castle spawns until the
+ * bell, the Head Warden and the way back are built (Storybook: `chapter3-jailor-missions`, "Lights Out").
+ *
+ * The mission id is from before this part of the castle was a prison.
  */
 
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
-import { SEGMENT_59_44_MASTER_BEDROOM } from '../MapSegments/castle/59_44_master_bedroom';
-import { SEGMENT_59_45_ROYAL_BATHS } from '../MapSegments/castle/59_45_royal_baths';
+import { SEGMENT_59_45_CELL_BLOCK_SOUTHWEST } from '../MapSegments/castle/59_45_cell_block_southwest';
+import { SEGMENT_60_45_CELL_BLOCK_SOUTHEAST } from '../MapSegments/castle/60_45_cell_block_southeast';
 import { castlePoi, defineCastleMission } from './castle/castleMission';
 import { MISSION_MAP_DISABLED } from '../../types';
 
@@ -23,10 +25,9 @@ export const ROYAL_CHAMBERS = defineCastleMission({
     name: SCRIPT.name,
     description: SCRIPT.description,
     preMissionStory: SCRIPT.preMissionStory,
-    rooms: [SEGMENT_59_44_MASTER_BEDROOM.id, SEGMENT_59_45_ROYAL_BATHS.id],
-    entry: castlePoi(SEGMENT_59_44_MASTER_BEDROOM, '59_44_entry_west'),
-    exit: castlePoi(SEGMENT_59_45_ROYAL_BATHS, '59_45_exit_east'),
+    rooms: [SEGMENT_59_45_CELL_BLOCK_SOUTHWEST.id, SEGMENT_60_45_CELL_BLOCK_SOUTHEAST.id],
+    entry: castlePoi(SEGMENT_59_45_CELL_BLOCK_SOUTHWEST, '59_45_entry_west'),
+    exit: castlePoi(SEGMENT_60_45_CELL_BLOCK_SOUTHEAST, '60_45_office_winch'),
     exitLabel: SCRIPT.objectives.reach_exit,
     spawnPreset: 'castle_standard',
-    mapNode: { col: 59, row: 45 },
 });

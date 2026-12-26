@@ -41,6 +41,7 @@ import { TerrainSiphonRenderer } from './renderers/TerrainSiphonRenderer';
 import { TetherRenderer } from './renderers/TetherRenderer';
 import { ChainRenderer } from './renderers/ChainRenderer';
 import { ArenaRenderer } from './renderers/ArenaRenderer';
+import { GateRenderer } from './renderers/GateRenderer';
 import { UnitGroundMarkRenderer } from './renderers/UnitGroundMarkRenderer';
 import { SelectedTileRenderer } from './renderers/SelectedTileRenderer';
 import { getTileSightMask, getUnitDetection, isDetectionVisible } from '../visibility/teamPerception';
@@ -97,6 +98,7 @@ export class GameRenderer {
 	private tetherRenderer!: TetherRenderer;
 	private chainRenderer!: ChainRenderer;
 	private arenaRenderer!: ArenaRenderer;
+	private gateRenderer!: GateRenderer;
 	private unitGroundMarkRenderer!: UnitGroundMarkRenderer;
 	private selectedTileRenderer!: SelectedTileRenderer;
 
@@ -282,6 +284,7 @@ export class GameRenderer {
 		this.tetherRenderer = new TetherRenderer(this.gameContainer);
 		this.chainRenderer = new ChainRenderer(this.gameContainer);
 		this.arenaRenderer = new ArenaRenderer(this.gameContainer);
+		this.gateRenderer = new GateRenderer(this.gameContainer);
 		this.unitGroundMarkRenderer = new UnitGroundMarkRenderer(this.gameContainer);
 		this.selectedTileRenderer = new SelectedTileRenderer(this.gameContainer);
 
@@ -470,6 +473,7 @@ export class GameRenderer {
 			});
 
 			this.arenaRenderer.render(engine);
+			this.gateRenderer.render(engine);
 			this.objectiveTileRenderer.render(engine);
 			this.selectedTileRenderer.render(this.selectedTile);
 
@@ -590,6 +594,7 @@ export class GameRenderer {
 		this.tetherRenderer.destroy();
 		this.chainRenderer.destroy();
 		this.arenaRenderer.destroy();
+		this.gateRenderer.destroy();
 		this.unitGroundMarkRenderer.destroy();
 		this.selectedTileRenderer.destroy();
 		this.gameContainer.destroy();

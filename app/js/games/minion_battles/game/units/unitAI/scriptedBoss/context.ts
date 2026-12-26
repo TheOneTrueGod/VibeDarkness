@@ -11,6 +11,8 @@ export type ScriptTurnKind = 'inTurn' | 'chained';
 export interface ScriptedBossAITreeContext extends UnitAIContextBase {
     aiTree: 'scriptedBoss';
     aiState?: ScriptedBossNodeId;
+    /** He has seen somebody, or been hurt (`AttackScriptDef.guard`): the script runs from now on. */
+    scriptAwake?: boolean;
     /** Index of the script phase being played (the unit phase, 0 before the first one is entered). */
     scriptPhase?: number;
     /** Steps still to play before the script loops, front first. */

@@ -1,13 +1,16 @@
 /**
- * The West Wall Walk - Chapter 3. From the sally port (58_46) up the winding west wall walk
- * through the murder-hole galleries (58_45) to the guard room (58_44) at the royal chambers' door,
- * under the standard castle spawn cadence. The walls campsite unlocks after it (as after the east
- * wall walk).
+ * The Long Walk - Chapter 3, second mission of the prison wing. From the portcullis (58_46) along the curtain wall,
+ * through the drain room and up the long lane beside the open cells (58_45) to the winch room and the door into the cell
+ * block. The walls campsite unlocks after it (as after the east wall walk).
+ *
+ * TODO: placeholder. The map is final; the mission is only a way to the exit under the standard castle spawns until its
+ * traps, rats and winch are built (Storybook: `chapter3-jailor-missions`, "The Long Walk").
+ *
+ * The mission id is from before this part of the castle was a prison.
  */
 
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
-import { SEGMENT_58_44_WEST_WALL_WALK_GUARDROOM } from '../MapSegments/castle/58_44_west_wall_walk_guardroom';
-import { SEGMENT_58_45_WEST_WALL_WALK_MURDER_HOLES } from '../MapSegments/castle/58_45_west_wall_walk_murder_holes';
+import { SEGMENT_58_45_LONG_WALK_GALLERIES } from '../MapSegments/castle/58_45_long_walk_galleries';
 import { SEGMENT_58_46_WEST_SALLY_PORT } from '../MapSegments/castle/58_46_west_sally_port';
 import { castlePoi, defineCastleMission } from './castle/castleMission';
 import { MISSION_MAP_DISABLED } from '../../types';
@@ -22,13 +25,9 @@ export const WEST_WALL_WALK = defineCastleMission({
     name: SCRIPT.name,
     description: SCRIPT.description,
     preMissionStory: SCRIPT.preMissionStory,
-    rooms: [
-        SEGMENT_58_44_WEST_WALL_WALK_GUARDROOM.id,
-        SEGMENT_58_45_WEST_WALL_WALK_MURDER_HOLES.id,
-        SEGMENT_58_46_WEST_SALLY_PORT.id,
-    ],
+    rooms: [SEGMENT_58_45_LONG_WALK_GALLERIES.id, SEGMENT_58_46_WEST_SALLY_PORT.id],
     entry: castlePoi(SEGMENT_58_46_WEST_SALLY_PORT, '58_46_entry_east'),
-    exit: castlePoi(SEGMENT_58_44_WEST_WALL_WALK_GUARDROOM, '58_44_exit_east'),
+    exit: castlePoi(SEGMENT_58_45_LONG_WALK_GALLERIES, '58_45_exit_east'),
     exitLabel: SCRIPT.objectives.reach_exit,
     spawnPreset: 'castle_standard',
 });

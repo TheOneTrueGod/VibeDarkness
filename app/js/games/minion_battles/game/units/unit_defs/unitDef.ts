@@ -42,7 +42,7 @@ import { UNIT_SPRITE_URLS } from './unitSprites';
 import { componentSpec, type UnitComponentSpec } from '../components/unitComponent';
 import { LANTERNITE_COMPONENT } from '../components/lanterniteComponent';
 import { SWARM_COMPONENT } from '../components/swarmComponent';
-import { HP_STEP_COMPONENT } from '../components/hpStepComponent';
+import { HP_STEP_COMPONENT, hpStepBarMarks, hpStepTriggersOf } from '../components/hpStepComponent';
 import { FUSED_BODY_COMPONENT } from '../components/fusedBodyComponent';
 import { SLIME } from '../dark_animals/slime';
 import {
@@ -53,7 +53,6 @@ import {
     ENEMY_THORNBINDER,
     ENEMY_HUSK,
     ENEMY_IRON_WARDEN,
-    IRON_WARDEN_SHIELDBREAK_THRESHOLD,
     ENEMY_COURT_MAGICIAN,
     COURT_MAGICIAN_ENRAGE_THRESHOLD,
     COURT_MAGICIAN_SWAP_HP_STEP,
@@ -116,6 +115,19 @@ import {
     JAILOR_TWIN_LANES_ID,
 } from '../../../card_defs/19_enemy_jailor/jailorConstants';
 import { JAILOR_ATTACK_SCRIPT } from '../../../card_defs/19_enemy_jailor/jailorScript';
+import {
+    WARDEN_BASE_HP,
+    WARDEN_CALL_AT,
+    WARDEN_CALL_ID,
+    WARDEN_FLICK,
+    WARDEN_FLICK_ID,
+    WARDEN_HP_PER_PLAYER,
+    WARDEN_SHACKLE_ID,
+    WARDEN_SLAM_ID,
+    WARDEN_SPEED,
+    WARDEN_STRIP_ID,
+} from '../../../card_defs/12_enemy_warden/wardenConstants';
+import { WARDEN_ATTACK_SCRIPT } from '../../../card_defs/12_enemy_warden/wardenScript';
 import { PROXIMITY_CAST_COMPONENT } from '../components/proximityCast';
 import { NODE_TREE_COMPONENT } from '../components/nodeTree';
 import { NODE_REGROWTH_COMPONENT } from '../components/nodeRegrowth';
@@ -502,7 +514,10 @@ export interface UnitDefEntry {
      * See `units/enemyHealthScaling.ts`.
      */
     healthPerPlayer?: number;
-    /** Who a hunting unit goes for first: enemies with a chain on them (`chainBind`), then the nearest. Default nearest. */
+    /**
+     * Who a hunting unit goes for first: enemies with a chain on them (`chainBind`), then the nearest. It leaves
+     * whoever it is chasing the moment somebody is chained. Default: the nearest, until that one is gone.
+     */
     prefersPrey?: 'chained';
     /** Attacks a unit on the `scriptedBoss` AI tree works through, per phase. See `unitAI/scriptedBoss/attackScript.ts`. */
     attackScript?: AttackScriptDef;
@@ -934,41 +949,59 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         uiDescription:
             'Hollowed former resident of the castle — slow and hard to put down, it trails a cloud of choking miasma wherever it walks.',
     },
+    // The Jailor's lesser cousin (`card_defs/12_enemy_warden/`), and like him no creature of the dark.
     iron_warden: {
         bodyColor: 0x3b3f46,
         displayName: 'Iron Warden',
         sprite: UNIT_SPRITE_URLS.iron_warden,
-        bestiary: { abilityIds: ['1201', '1202', '1203'] },
+        bestiary: { abilityIds: [WARDEN_SHACKLE_ID, WARDEN_SLAM_ID, WARDEN_STRIP_ID, WARDEN_FLICK_ID, WARDEN_CALL_ID] },
         baseSpawn: ENEMY_IRON_WARDEN,
         characterSpriteKey: 'iron_warden',
-        hp: 160,
-        speed: 48,
+        hp: WARDEN_BASE_HP,
+        healthPerPlayer: WARDEN_HP_PER_PLAYER,
+        speed: WARDEN_SPEED,
         size: 'Large',
         stamina: 2,
         perceptionRange: 320,
-        creatureType: 'dark_creature',
-        // Plate and a planted stance: light shoves do nothing, and it stands its ground in a crowd.
+        attackScript: WARDEN_ATTACK_SCRIPT,
+        // An elite in plate: shoves do not move him and a stun wears off sooner, but it does stop him.
         combatCc: {
             ccDurationResistPct: { ALL: 0.3 },
             knockbackResistance: 1,
         },
         tags: [UnitTag.CrowdSpacingAnchor],
-        // Shieldbreak: below the threshold the cracked shield is cast off. No more Bulwark (so no more
-        // need to flank), but the Warden hooks and slams faster for the rest of the fight.
-        phases: [
-            {
-                id: 'shieldbreak',
-                label: 'Shieldbreak',
-                enterWhen: { kind: 'health_below_percent', threshold: IRON_WARDEN_SHIELDBREAK_THRESHOLD },
-                tags: { add: [UnitTag.Enraged] },
-                abilities: { remove: ['1203'] },
-                modifiers: { tempo: 1.3 },
-                transition: { kind: 'none', durationSeconds: 1.5, banner: 'The Warden casts off its shattered shield!' },
-            },
+        components: [
+            // Calls the husks once, at half health.
+            componentSpec(HP_STEP_COMPONENT, {
+                triggers: [{ id: 'call', atHpFractions: [WARDEN_CALL_AT], abilityId: WARDEN_CALL_ID, showOnHpBar: true }],
+            }),
+            // The chain flick on whoever stays beside him.
+            componentSpec(PROXIMITY_CAST_COMPONENT, {
+                triggers: [
+                    {
+                        id: 'flick',
+                        abilityId: WARDEN_FLICK_ID,
+                        radiusPx: WARDEN_FLICK.radius,
+                        lingerSec: WARDEN_FLICK.lingerSec,
+                        everySec: WARDEN_FLICK.everySec,
+                    },
+                ],
+            }),
         ],
-        onDeathVisualEffects: darkCreatureParticleBurstVFX(6),
+        // He wipes away from the top and his chain falls apart.
+        onDeathVisualEffects: [
+            {
+                type: 'remnant',
+                duration: 0.8,
+                dissolve: 'wipe',
+                shakeAmplitudePx: 1.5,
+                shakeAmplitudeEndPx: 0,
+                corruptionTint: false,
+            },
+            { type: 'effect', effectType: 'ChainBreak', duration: 0.6 },
+        ],
         uiDescription:
-            'Hollowed castle gaoler in plate. Hooks stragglers in with a chain, crushes them with its tower shield, and blocks everything from the front until the shield breaks.',
+            'A gaoler of the prison wing. Chains whoever is farthest from him, then strikes along the chain and slams. Pillars stop his chain. At half health he calls the husks from their cells.',
     },
     court_magician: {
         bodyColor: 0x3b0764,
@@ -2044,6 +2077,10 @@ export function renderUnit(unit: Unit, context: IUnitRenderContext): Container {
     return def.createVisual(unit, context);
 }
 
+/** Where something happens on the way down (`showOnHpBar` of an `hpStep` trigger): a tick across the bar. */
+const HP_BAR_MARK_PX = 2;
+const HP_BAR_MARK_COLOR = 0xf8fafc;
+
 /** Update the HP bar child inside a unit visual container. Call each frame from GameRenderer. */
 export function updateUnitHpBar(visual: Container, unit: Unit): void {
     const hpFill = visual.children.find((c) => c.label === 'hpFill') as Graphics | undefined;
@@ -2059,6 +2096,14 @@ export function updateUnitHpBar(visual: Container, unit: Unit): void {
     hpFill.fill(barColor);
 
     const barFullWidth = unit.radius * 2;
+    const hpStepTriggers = hpStepTriggersOf(unit);
+    if (hpStepTriggers.length > 0) {
+        for (const mark of hpStepBarMarks(hpStepTriggers)) {
+            hpFill.rect(-unit.radius + barFullWidth * mark - HP_BAR_MARK_PX / 2, barY, HP_BAR_MARK_PX, barHeight);
+            hpFill.fill(HP_BAR_MARK_COLOR);
+        }
+    }
+
     const hpInjury = visual.children.find((c) => c.label === 'hpInjury') as Graphics | undefined;
     if (hpInjury) {
         hpInjury.clear();

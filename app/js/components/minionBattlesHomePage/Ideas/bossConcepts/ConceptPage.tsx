@@ -1,6 +1,6 @@
 /** One boss wing concept, a section at a time: overview, demos, story, missions, map, mechanics, boss, enemies, build notes. */
 import React, { useEffect, useState } from 'react';
-import type { BeatKind, BossConcept, ConceptEnemy, ConceptSectionId, FightTimeline, PartyRow } from './conceptTypes';
+import type { BeatKind, BossConcept, ConceptEnemy, ConceptMission, ConceptSectionId, FightTimeline, PartyRow } from './conceptTypes';
 import { ConceptMap } from './ConceptMap';
 import { ConceptMechanics, MechanicLadder, SizeChip, readPicks } from './ConceptMechanics';
 import { ConceptStory } from './ConceptStory';
@@ -133,10 +133,12 @@ function Overview({ concept, freezeAt, speed, picks, players, onPlayers }: Pick<
                     ))}
                 </div>
             </section>
-            <section>
-                <Heading>How the boss is taught before you meet it</Heading>
-                <MechanicLadder concept={concept} picks={readPicks(concept.mechanics, picks)} />
-            </section>
+            {concept.missions.length > 0 && (
+                <section>
+                    <Heading>How the boss is taught before you meet it</Heading>
+                    <MechanicLadder concept={concept} picks={readPicks(concept.mechanics, picks)} />
+                </section>
+            )}
             <section>
                 <Heading>Where it stands</Heading>
                 <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-[180px_1fr]">
@@ -153,8 +155,14 @@ function Overview({ concept, freezeAt, speed, picks, players, onPlayers }: Pick<
     );
 }
 
-function Missions({ concept }: { concept: BossConcept }) {
+const MISSION_STATUS: Record<NonNullable<ConceptMission['status']>, { label: string; className: string }> = {
+    built: { label: 'built', className: 'border-green-500/60 text-green-300' },
+    placeholder: { label: 'placeholder in the game', className: 'border-amber-500/60 text-amber-300' },
+};
+
+function Missions({ concept, onMap, onWatch }: { concept: BossConcept; onMap: (id: string) => void; onWatch: (demoId: string) => void }) {
     const big = concept.missions.flatMap((m) => m.beats.filter((b) => b.kind === 'big').map((b) => ({ ...b, mission: m.name })));
+    const link = 'rounded border border-border-custom bg-surface-light px-3 py-1 text-xs font-semibold text-white hover:border-primary';
     return (
         <div className="flex flex-col gap-8">
             <section>
@@ -173,8 +181,23 @@ function Missions({ concept }: { concept: BossConcept }) {
                 <section key={m.id}>
                     <h4 className="text-base font-semibold text-white">
                         {i + 1}. {m.name}
+                        {m.status && <span className={`ml-2 rounded border px-1.5 py-0.5 align-middle text-[11px] font-semibold ${MISSION_STATUS[m.status].className}`}>{MISSION_STATUS[m.status].label}</span>}
                     </h4>
                     <p className="mb-3 text-xs text-muted">{m.replaces}</p>
+                    {(m.map || m.demos) && (
+                        <div className="mb-3 flex flex-wrap gap-1.5">
+                            {m.map && (
+                                <button type="button" className={link} onClick={() => onMap(m.map!)}>
+                                    See the map
+                                </button>
+                            )}
+                            {m.demos?.map((id) => (
+                                <button key={id} type="button" className={link} onClick={() => onWatch(id)}>
+                                    Watch: {concept.demos.find((d) => d.id === id)?.title ?? id}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
                         <ol className="flex flex-col">
                             {m.beats.map((b, k) => (
@@ -197,6 +220,7 @@ function Missions({ concept }: { concept: BossConcept }) {
                                 ['The one new thing', m.newThing],
                                 ['Objective', m.objective],
                                 ['Spawns', m.spawns],
+                                ...(m.tutorial ? [['Tutorial', m.tutorial]] : []),
                                 ['You leave knowing', m.leavesKnowing],
                             ].map(([label, text]) => (
                                 <React.Fragment key={label}>
@@ -212,13 +236,13 @@ function Missions({ concept }: { concept: BossConcept }) {
     );
 }
 
-function Timeline({ timeline, accent }: { timeline: FightTimeline; accent: string }) {
+function Timeline({ timeline, accent, corner = 'His health' }: { timeline: FightTimeline; accent: string; corner?: string }) {
     return (
         <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] border-separate border-spacing-1 text-sm">
                 <thead>
                     <tr>
-                        <th className="w-40 px-2 py-1 text-left text-xs font-semibold text-muted">His health</th>
+                        <th className="w-40 px-2 py-1 text-left text-xs font-semibold text-muted">{corner}</th>
                         {timeline.columns.map((c) => (
                             <th key={c} className="px-2 py-1 text-left text-xs font-semibold" style={{ color: accent }}>
                                 {c}
@@ -376,9 +400,9 @@ function Enemies({ concept }: { concept: BossConcept }) {
     return (
         <div className="grid gap-3 lg:grid-cols-2">
             {concept.enemies.map((e) => (
-                <article key={e.name} className="flex gap-4 rounded-lg border border-border-custom bg-surface p-3 text-sm">
+                <article key={e.name} className={`flex gap-4 rounded-lg border border-border-custom bg-surface p-3 text-sm ${e.compare ? 'lg:col-span-2' : ''}`}>
                     <img src={e.sprite} alt="" width={76} height={76} className="h-[76px] w-[76px] shrink-0 rounded-full" />
-                    <div>
+                    <div className="min-w-0 flex-1">
                         <div className="mb-1 flex flex-wrap items-center gap-2">
                             <h5 className="font-semibold text-white">{e.name}</h5>
                             <span className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${STATUS_CLASSES[e.status]}`}>{e.status}</span>
@@ -389,6 +413,11 @@ function Enemies({ concept }: { concept: BossConcept }) {
                         <p className="mt-1 text-gray-300">
                             <b>Where:</b> {e.where}
                         </p>
+                        {e.compare && (
+                            <div className="mt-3">
+                                <Timeline timeline={e.compare} accent={concept.accent} corner="" />
+                            </div>
+                        )}
                     </div>
                 </article>
             ))}
@@ -397,17 +426,41 @@ function Enemies({ concept }: { concept: BossConcept }) {
 }
 
 function Build({ concept }: { concept: BossConcept }) {
-    const { reuse, fresh, questions } = concept.build;
+    const { reuse, fresh, questions, decisions, steps } = concept.build;
     return (
         <div className="flex flex-col gap-8">
-            <section>
-                <Heading>Questions I need you to answer</Heading>
-                <ol className="max-w-3xl list-decimal space-y-2 pl-5 text-sm text-gray-200">
-                    {questions.map((q) => (
-                        <li key={q}>{q}</li>
-                    ))}
-                </ol>
-            </section>
+            {decisions && (
+                <section>
+                    <Heading>Decided</Heading>
+                    <ol className="max-w-3xl list-decimal space-y-2 pl-5 text-sm text-gray-200">
+                        {decisions.map((d) => (
+                            <li key={d}>{d}</li>
+                        ))}
+                    </ol>
+                </section>
+            )}
+            {questions.length > 0 && (
+                <section>
+                    <Heading>Questions I need you to answer</Heading>
+                    <ol className="max-w-3xl list-decimal space-y-2 pl-5 text-sm text-gray-200">
+                        {questions.map((q) => (
+                            <li key={q}>{q}</li>
+                        ))}
+                    </ol>
+                </section>
+            )}
+            {steps && (
+                <section>
+                    <Heading>Build order</Heading>
+                    <ol className="max-w-3xl list-decimal space-y-2 pl-5 text-sm text-gray-300">
+                        {steps.map((s) => (
+                            <li key={s.what}>
+                                <b className="text-white">{s.what}.</b> {s.text}
+                            </li>
+                        ))}
+                    </ol>
+                </section>
+            )}
             <section>
                 <Heading>New pieces, built so other missions can use them</Heading>
                 <ul className="flex flex-col gap-2">
@@ -446,6 +499,10 @@ export function ConceptPage(props: ConceptPageProps) {
     }, [section, jump]);
 
     const view = concept.maps.find((m) => m.id === mapId) ?? concept.maps[0];
+    const watch = (demoId: string) => {
+        setJump(demoId);
+        onSection('demos');
+    };
     return (
         <div className="flex flex-col gap-5">
             <header>
@@ -466,9 +523,6 @@ export function ConceptPage(props: ConceptPageProps) {
                     </button>
                 ))}
             </nav>
-            {concept.later?.sections.some((id) => id === section) && (
-                <p className="max-w-3xl rounded border border-border-custom bg-surface px-3 py-2 text-sm text-gray-200">{concept.later.note}</p>
-            )}
             {section === 'overview' && <Overview concept={concept} freezeAt={freezeAt} speed={speed} picks={picks} players={players} onPlayers={onPlayers} />}
             {section === 'demos' && (
                 <div className="flex flex-col gap-10">
@@ -486,7 +540,16 @@ export function ConceptPage(props: ConceptPageProps) {
                 </div>
             )}
             {section === 'story' && <ConceptStory concept={concept} sceneId={sceneId} onScene={onScene} />}
-            {section === 'missions' && <Missions concept={concept} />}
+            {section === 'missions' && (
+                <Missions
+                    concept={concept}
+                    onMap={(id) => {
+                        onMap(id);
+                        onSection('map');
+                    }}
+                    onWatch={watch}
+                />
+            )}
             {section === 'map' && (
                 <div className="flex flex-col gap-4">
                     {concept.maps.length > 1 && (
@@ -511,10 +574,7 @@ export function ConceptPage(props: ConceptPageProps) {
                     concept={concept}
                     saved={picks}
                     onSave={onPicks}
-                    onWatch={(id) => {
-                        setJump(id);
-                        onSection('demos');
-                    }}
+                    onWatch={watch}
                 />
             )}
             {section === 'boss' && <BossFight concept={concept} />}

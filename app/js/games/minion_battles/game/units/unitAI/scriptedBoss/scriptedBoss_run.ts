@@ -20,6 +20,7 @@ import { buildAiSelectTargets, getSelectTargetDefsFromTimings } from '../../../.
 import { chainOn } from '../../components/chainBind';
 import { peekPetState } from '../../components/petComponent';
 import { peekPhaseState } from '../../components/phaseComponent';
+import { areEnemies } from '../../../teams';
 import { UnitTag, hasUnitTag, isCloneUnit } from '../../unitTag';
 import { getUnitDefEntry, type UnitDefId } from '../../unit_defs/unitDef';
 import { buildResolvedTargets, distance, findEnemies } from '../utils';
@@ -43,6 +44,20 @@ function scriptEnemies(unit: Unit, context: AIContext): Unit[] {
             u.unitAITreeId !== 'boundFixture' &&
             peekPetState(u)?.ownerUnitId === undefined &&
             getUnitDefEntry(u.characterId as UnitDefId)?.standsInFor === undefined,
+    );
+}
+
+/**
+ * Whether a unit that stands guard (`AttackScriptDef.guard`) has something to wake for: it has lost health, an enemy
+ * has a chain on it, or one of `enemies` is within `noticePx` with line of sight.
+ */
+function isDisturbed(unit: Unit, enemies: readonly Unit[], noticePx: number, context: AIContext): boolean {
+    if (unit.hp < unit.maxHp) return true;
+    const chainedBy = chainOn(unit)?.sourceUnitId;
+    const binder = chainedBy === undefined ? undefined : context.getUnit(chainedBy);
+    if (binder && areEnemies(unit.teamId, binder.teamId)) return true;
+    return enemies.some(
+        (e) => distance(unit.x, unit.y, e.x, e.y) <= noticePx && context.hasLineOfSight(unit.x, unit.y, e.x, e.y),
     );
 }
 
@@ -183,6 +198,13 @@ function playScript(unit: Unit, ctx: ScriptedBossAITreeContext, context: AIConte
     if (!script || !phase) return;
 
     const enemies = scriptEnemies(unit, context);
+    if (script.guard && !ctx.scriptAwake) {
+        if (!isDisturbed(unit, enemies, script.guard.noticePx, context)) {
+            stand(unit, ctx, context);
+            return;
+        }
+        ctx.scriptAwake = true;
+    }
     if (enemies.length === 0) {
         delete ctx.scriptStepSince;
         stand(unit, ctx, context);

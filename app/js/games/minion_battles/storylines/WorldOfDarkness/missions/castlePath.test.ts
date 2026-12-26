@@ -24,8 +24,14 @@ import { castleMapPosition, sideBySideMapPositions, WOD_CH3_MIN_NODE_GAP_PX } fr
 import { KENNEL_YARD_HUTS, SEGMENT_59_48_KENNEL_YARD } from '../MapSegments/castle/59_48_kennel_yard';
 import { SEGMENT_60_48_SPARRING_PIT } from '../MapSegments/castle/60_48_sparring_pit';
 import { SEGMENT_59_47_ARCHERY_GREEN } from '../MapSegments/castle/59_47_archery_green';
-import { SEGMENT_59_44_MASTER_BEDROOM } from '../MapSegments/castle/59_44_master_bedroom';
-import { SEGMENT_59_45_ROYAL_BATHS } from '../MapSegments/castle/59_45_royal_baths';
+import { SEGMENT_59_44_CELL_BLOCK_NORTHWEST } from '../MapSegments/castle/59_44_cell_block_northwest';
+import { SEGMENT_59_45_CELL_BLOCK_SOUTHWEST } from '../MapSegments/castle/59_45_cell_block_southwest';
+import { SEGMENT_58_45_LONG_WALK_GALLERIES } from '../MapSegments/castle/58_45_long_walk_galleries';
+import { SEGMENT_58_46_WEST_SALLY_PORT } from '../MapSegments/castle/58_46_west_sally_port';
+import { SEGMENT_59_46_INTAKE_HALL } from '../MapSegments/castle/59_46_intake_hall';
+import { SEGMENT_60_44_CELL_BLOCK_NORTHEAST } from '../MapSegments/castle/60_44_cell_block_northeast';
+import { SEGMENT_60_45_CELL_BLOCK_SOUTHEAST } from '../MapSegments/castle/60_45_cell_block_southeast';
+import { SEGMENT_60_46_COUNTING_SQUARE } from '../MapSegments/castle/60_46_counting_square';
 import {
     CAMPSITE_CH3_CROSSROADS,
     CAMPSITE_CH3_CROSSROADS_MISSION_ID,
@@ -207,9 +213,11 @@ describe('chapter 3 castle main path', () => {
         ]);
     });
 
-    it('walking missions run the standard cadence and the exit can be walked to from the entry', () => {
+    it('walking missions run their cadence and the exit can be walked to from the entry', () => {
         for (const { mission } of WALKS) {
-            expect(mission.spawnPreset).toBe(CASTLE_SPAWN_PRESETS.castle_standard);
+            // The Intake is scripted: its enemies and cells are its own, with no castle waves.
+            const preset = mission === BARRACKS_WING ? CASTLE_SPAWN_PRESETS.castle_scripted : CASTLE_SPAWN_PRESETS.castle_standard;
+            expect(mission.spawnPreset, mission.missionId).toBe(preset);
             expect(mission.missionType).toBe('battle');
             expect(walkable(mission.createTerrain(), mission.entryCell, mission.exitCell!), mission.missionId).toBe(true);
         }
@@ -784,7 +792,7 @@ describe('chapter 3 castle main path', () => {
         expect(CAMPSITE_CH3_WALLS.mapPosition).toEqual(castleMapPosition(61, 43));
     });
 
-    it('the royal chambers branch: crossroads -> barracks -> west wall walk -> royal chambers -> bedchamber, with the walls campsite after the wall walk', () => {
+    it('the prison branch: crossroads -> the intake -> the long walk -> lights out -> the jailor, with the walls campsite after the long walk', () => {
         const unlockedAfter = (results: MissionResult[]) => getUnlockedMissionIds(WorldOfDarknessStoryline, results);
         const chain = [BARRACKS_WING_MISSION_ID, WEST_WALL_WALK_MISSION_ID, ROYAL_CHAMBERS_MISSION_ID, ROYAL_BEDCHAMBER_MISSION_ID];
 
@@ -793,34 +801,92 @@ describe('chapter 3 castle main path', () => {
             const unlocked = unlockedAfter(results);
             expect(unlocked.has(chain[i]!), chain[i]).toBe(true);
             for (const later of chain.slice(i + 1)) expect(unlocked.has(later), `${later} after ${chain[i]}`).toBe(false);
-            // The west wall walk (chain[1]) opens the walls campsite.
+            // The Long Walk (chain[1]) opens the walls campsite.
             expect(unlocked.has(CAMPSITE_CH3_WALLS_MISSION_ID), `walls campsite at ${chain[i]}`).toBe(i >= 2);
             results = [...results, victory(chain[i]!)];
         }
-        // The royal chambers branch does not open the tower branch past the chapel.
+        // The prison branch does not open the tower branch past the chapel.
         expect(unlockedAfter(results).has(EAST_WALL_WALK_MISSION_ID)).toBe(false);
 
-        // Continue stays on the main path after the crossroads, and goes into the royal chambers after the wall walk.
+        // Continue stays on the main path after the crossroads, and goes into the cell block after the Long Walk.
         expect(getNextVictoryMissionId(CASTLE_CROSSROADS_MISSION_ID, [WorldOfDarknessStoryline])).toBe(GREAT_HALL_MISSION_ID);
         expect(getNextVictoryMissionId(BARRACKS_WING_MISSION_ID, [WorldOfDarknessStoryline])).toBe(WEST_WALL_WALK_MISSION_ID);
         expect(getNextVictoryMissionId(WEST_WALL_WALK_MISSION_ID, [WorldOfDarknessStoryline])).toBe(ROYAL_CHAMBERS_MISSION_ID);
         expect(getNextVictoryMissionId(ROYAL_CHAMBERS_MISSION_ID, [WorldOfDarknessStoryline])).toBe(ROYAL_BEDCHAMBER_MISSION_ID);
     });
 
-    it('the bedchamber fight is a 2x2 block that takes in both of the royal chambers', () => {
-        expect(ROYAL_CHAMBERS.rooms.layout.flat().map((c) => c?.kind === 'segment' && c.id)).toEqual([
-            SEGMENT_59_44_MASTER_BEDROOM.id, SEGMENT_59_45_ROYAL_BATHS.id,
+    it('the prison wing missions load their rooms, and come in and leave by the right doors', () => {
+        const roomIds = (mission: CastleMission) => mission.rooms.layout.flat().map((c) => c?.kind === 'segment' && c.id);
+        const wing = [
+            {
+                mission: BARRACKS_WING,
+                rooms: [SEGMENT_59_46_INTAKE_HALL, SEGMENT_60_46_COUNTING_SQUARE],
+                entry: castlePoi(SEGMENT_60_46_COUNTING_SQUARE, '60_46_entry_south'),
+                exit: castlePoi(SEGMENT_59_46_INTAKE_HALL, '59_46_exit_west'),
+            },
+            {
+                mission: WEST_WALL_WALK,
+                rooms: [SEGMENT_58_45_LONG_WALK_GALLERIES, SEGMENT_58_46_WEST_SALLY_PORT],
+                entry: castlePoi(SEGMENT_58_46_WEST_SALLY_PORT, '58_46_entry_east'),
+                exit: castlePoi(SEGMENT_58_45_LONG_WALK_GALLERIES, '58_45_exit_east'),
+            },
+            {
+                mission: ROYAL_CHAMBERS,
+                rooms: [SEGMENT_59_45_CELL_BLOCK_SOUTHWEST, SEGMENT_60_45_CELL_BLOCK_SOUTHEAST],
+                entry: castlePoi(SEGMENT_59_45_CELL_BLOCK_SOUTHWEST, '59_45_entry_west'),
+                exit: castlePoi(SEGMENT_60_45_CELL_BLOCK_SOUTHEAST, '60_45_office_winch'),
+            },
+        ];
+        for (const { mission, rooms, entry, exit } of wing) {
+            expect(roomIds(mission), mission.missionId).toEqual(rooms.map((r) => r.id));
+            expect(mission.entryCell, mission.missionId).toEqual(castlePoiCell(mission.rooms, entry));
+            expect(mission.exitCell, mission.missionId).toEqual(castlePoiCell(mission.rooms, exit));
+        }
+    });
+
+    it('each walk in the prison wing starts where the one before it ended, with open floor between', () => {
+        const rooms = [
+            SEGMENT_59_46_INTAKE_HALL, SEGMENT_58_46_WEST_SALLY_PORT,
+            SEGMENT_58_45_LONG_WALK_GALLERIES, SEGMENT_59_45_CELL_BLOCK_SOUTHWEST,
+        ];
+        /** A POI's cell on the world grid, across rooms (every room is as wide as it is tall). */
+        const worldCell = (room: (typeof rooms)[number], id: string) => {
+            const poi = castlePoi(room, id);
+            const size = room.terrain.length;
+            return { col: room.gridCol * size + poi.col, row: room.gridRow * size + poi.row };
+        };
+        const passable = ({ col, row }: Cell) => {
+            const size = rooms[0]!.terrain.length;
+            const room = rooms.find((r) => r.gridCol === Math.floor(col / size) && r.gridRow === Math.floor(row / size))!;
+            return TERRAIN_PROPERTIES[room.terrain[row % size]![col % size]!].passable;
+        };
+        const joins = [
+            [worldCell(SEGMENT_59_46_INTAKE_HALL, '59_46_exit_west'), worldCell(SEGMENT_58_46_WEST_SALLY_PORT, '58_46_entry_east')],
+            [worldCell(SEGMENT_58_45_LONG_WALK_GALLERIES, '58_45_exit_east'), worldCell(SEGMENT_59_45_CELL_BLOCK_SOUTHWEST, '59_45_entry_west')],
+        ] as const;
+        for (const [left, entry] of joins) {
+            expect(entry.row).toBe(left.row);
+            for (let col = Math.min(left.col, entry.col); col <= Math.max(left.col, entry.col); col++) {
+                expect(passable({ col, row: left.row }), `${col},${left.row}`).toBe(true);
+            }
+        }
+    });
+
+    it('the Jailor fight is a 2x2 block that takes in the rooms of Lights Out', () => {
+        const rooms = (mission: CastleMission) => mission.rooms.layout.flat().map((c) => c?.kind === 'segment' && c.id);
+        expect(rooms(ROYAL_BEDCHAMBER)).toEqual([
+            SEGMENT_59_44_CELL_BLOCK_NORTHWEST.id, SEGMENT_60_44_CELL_BLOCK_NORTHEAST.id,
+            SEGMENT_59_45_CELL_BLOCK_SOUTHWEST.id, SEGMENT_60_45_CELL_BLOCK_SOUTHEAST.id,
         ]);
-        const fightRooms = ROYAL_BEDCHAMBER.rooms.layout.flat().map((c) => c?.kind === 'segment' && c.id);
-        expect(fightRooms).toEqual(expect.arrayContaining([SEGMENT_59_44_MASTER_BEDROOM.id, SEGMENT_59_45_ROYAL_BATHS.id]));
+        expect(rooms(ROYAL_BEDCHAMBER)).toEqual(expect.arrayContaining(rooms(ROYAL_CHAMBERS)));
         expect(ROYAL_BEDCHAMBER.rooms.cols).toBe(2);
         expect(ROYAL_BEDCHAMBER.rooms.rows).toBe(2);
     });
 
-    it('royal chambers branch nodes sit on their tiles', () => {
+    it('prison wing nodes sit on their tiles', () => {
         expect(BARRACKS_WING.mapPosition).toEqual(castleMapPosition(59.5, 46));
-        expect(WEST_WALL_WALK.mapPosition).toEqual(castleMapPosition(58, 45));
-        expect(ROYAL_CHAMBERS.mapPosition).toEqual(castleMapPosition(59, 45));
+        expect(WEST_WALL_WALK.mapPosition).toEqual(castleMapPosition(58, 45.5));
+        expect(ROYAL_CHAMBERS.mapPosition).toEqual(castleMapPosition(59.5, 45));
         expect(ROYAL_BEDCHAMBER.mapPosition).toEqual(castleMapPosition(60, 44.5));
     });
 });

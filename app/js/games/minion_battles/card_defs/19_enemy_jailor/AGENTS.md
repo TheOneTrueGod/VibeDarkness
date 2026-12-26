@@ -8,7 +8,8 @@ Chapter 3 boss of the upper left wing. This folder owns his abilities, numbers a
 |---|---|
 | `jailorConstants.ts` (here) | Every id and number. Unit defs import it, so it stays dependency-light. |
 | `jailorScript.ts` | The order of his big attacks and the Shackle, one script per phase (Intake, Lockdown, The Last Name). |
-| `jailorStrikes.ts` | What the big attacks share: `defineBigAttack`, `bigStrike`, `landBigStrike` (strike effect and tally), the yard's middle and walls, his own chains (`takeReins`, `changeReins`). |
+| `../gaolerAttacks/` | The attacks he shares with the Iron Warden, as factories fed by a table of numbers: slam (1901), shackle (1902), chain lane (1903), close swing (1912), and what every big attack is made of. |
+| `jailorStrikes.ts` | His side of those: `JAILOR_BIG_STRIKE` (red, damage, tally on a miss) and `defineBigAttack`, `bigStrike`, `landBigStrike` bound to it. Also the yard's middle and his own chains (`takeReins`, `changeReins`). |
 | `bell.ts` | `defineBell`: The Bell (1908) and Twice Round (1909), and which floor is safe. |
 | `1901_*` to `1916_*` | One ability each. `chainAttackAbilities.ts`, `yardAbilities.ts`, `yardFireAbilities.ts` list them; `jailorAbilities.ts` is what `AbilityRegistry` registers. 1915 and 1916 are never cast: they own the walls' damage. |
 | `game/units/unit_defs/unitDef.ts` | `jailor`, `gaol_stake`, `cell_rat`: phases, rat releases (`hpStep`), key ring (`proximityCast`). Spawn defs in `constants/enemyConstants.ts`. |
@@ -21,6 +22,7 @@ Effects can be looked at on their own at `/campaign/ideas/storybook/jailor-effec
 
 - **The script** (`scriptedBoss` AI tree) casts everything except the two below. Change the order in `jailorScript.ts`.
 - **The key ring** goes off when a hero lingers beside him, and **the rats** at health steps. Both run beside whatever the script is doing, and both have `canUse: () => false` so AI picking never chooses them. What they wait for is listed on the `jailor` def.
+- **The rats' own target** is whoever is chained (`prefersPrey` on the `cell_rat` def, `unitAI/hunt/prey.ts`). They leave the hero they are chasing the moment another is chained.
 
 ## How the pieces talk (battle variables)
 
@@ -43,7 +45,8 @@ The same in turn based and real time.
 
 ## Traps
 
-- `JAILOR_BELL.bodyShare` is also the share of a hero's body every other big attack needs, Run Down's width included.
+- `JAILOR_BELL.bodyShare` is also the share of a hero's body every other big attack needs, Run Down's width and the Iron Warden's attacks included.
+- A change in `../gaolerAttacks/` changes the Iron Warden too. What only the Jailor does there is an option he passes: `onMiss`, `secondHeroAtHealth`, `runsTo: 'bars'`.
 - The bell has to leave a safe spot that can be walked to at every yard size. After touching `JAILOR_BELL`, `YARD_STEPS` or the phase thresholds, run `yardAbilities.test.ts`.
 - A new big attack goes through `defineBigAttack` or `landBigStrike` (or it never counts on the tally) and into `JAILOR_BIG_ATTACK_IDS` (or the walls send no shot with it).
 - A `ShapeStrike` in a windup window after the cast's last Active interval is silently dropped: make its window Active, as the bell and Reel In do.

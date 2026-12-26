@@ -1,22 +1,13 @@
 /**
- * Chains: a drawn run of iron links between two points, and the `ChainLink` effect that keeps a
- * chain stretched between two units while it lasts (reeling a hooked victim in, shackles, tethers).
- *
- * `ChainLink` effect: `effectData` is `ChainLinkEffectData` (`fromUnitId`, `toUnitId`). It follows
- * both units through `IEffectRenderContext.getUnitPosition`; when either is gone it draws nothing.
- * The last ~30% of its life the chain goes slack and fades. Purely visual.
+ * Chains: a drawn run of iron links between two points, and the `ChainSwing` effect: a length of chain that comes
+ * once round the spot, its end `effectRadius` px out. Purely visual.
  */
 
 import { Graphics, type Container } from 'pixi.js';
 import type { Effect } from '../effects/Effect';
-import type { IEffectDef, IEffectRenderContext } from './types';
+import type { IEffectDef } from './types';
 
-export const CHAIN_LINK_EFFECT_TYPE = 'ChainLink';
-
-export interface ChainLinkEffectData {
-    fromUnitId: string;
-    toUnitId: string;
-}
+export const CHAIN_SWING_EFFECT_TYPE = 'ChainSwing';
 
 export interface ChainStyle {
     color: number;
@@ -79,32 +70,27 @@ export function drawChainLinks(
     }
 }
 
-/** Fraction of the effect's life after which the chain goes slack and fades. */
-const SLACK_START = 0.7;
+/** Clear of the body it swings round, as a share of its length. */
+const SWING_FROM = 0.3;
+/** How far the middle of the chain hangs back behind its end, as a share of its length. */
+const SWING_LAG = 0.22;
+/** Share of the effect's life after which the chain fades. */
+const SWING_FADE_FROM = 0.75;
+/** It starts and ends straight up. */
+const SWING_START = -Math.PI / 2;
 
-export const chainLinkEffectDef: IEffectDef = {
-    createVisual(_effect: Effect, _context: IEffectRenderContext): Graphics {
-        return new Graphics();
-    },
-    updateVisual(visual: Container, effect: Effect, context: IEffectRenderContext): void {
+export const chainSwingEffectDef: IEffectDef = {
+    createVisual: () => new Graphics(),
+    updateVisual(visual: Container, effect: Effect): void {
         const g = visual as Graphics;
         g.clear();
-        const data = effect.effectData as Partial<ChainLinkEffectData>;
-        if (!data.fromUnitId || !data.toUnitId || !context.getUnitPosition) return;
-        const from = context.getUnitPosition(data.fromUnitId);
-        const to = context.getUnitPosition(data.toUnitId);
-        if (!from || !to) return;
+        const reach = effect.effectRadius ?? 80;
         const p = effect.progress;
-        const slackT = p < SLACK_START ? 0 : (p - SLACK_START) / (1 - SLACK_START);
-        const style: ChainStyle = { ...IRON_CHAIN_STYLE, alpha: IRON_CHAIN_STYLE.alpha * (1 - slackT) };
-        drawChainLinks(
-            g,
-            from.x - effect.x,
-            from.y - effect.y,
-            to.x - effect.x,
-            to.y - effect.y,
-            style,
-            slackT * 10,
-        );
+        const alpha = p < SWING_FADE_FROM ? 1 : Math.max(0, (1 - p) / (1 - SWING_FADE_FROM));
+        const angle = SWING_START + Math.PI * 2 * p;
+        const dx = Math.cos(angle) * reach;
+        const dy = Math.sin(angle) * reach;
+        const style: ChainStyle = { ...IRON_CHAIN_STYLE, alpha: IRON_CHAIN_STYLE.alpha * alpha };
+        drawChainLinks(g, dx * SWING_FROM, dy * SWING_FROM, dx, dy, style, -reach * SWING_LAG);
     },
 };

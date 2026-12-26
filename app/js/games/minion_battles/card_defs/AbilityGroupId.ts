@@ -7,7 +7,7 @@
  * **09 = Gravity** skill tree (see `card_defs/09_gravity_core/` and `GravityCore.md`).
  * **10 = Armory** skill tree (see `card_defs/10_armory_core/AGENTS.md` and `ArmoryCore.md`).
  * **11 = Husk** enemy family (see `card_defs/11_enemy_husk/`).
- * **12 = Iron Warden** enemy family (see `card_defs/12_enemy_warden/`).
+ * **12 = Iron Warden** enemy family: a lesser gaoler with a chain (see `card_defs/12_enemy_warden/`).
  * **13 = Storm** skill tree (see `card_defs/13_storm_core/StormCore.md`).
  * **14 = Court Magician** enemy family (see `card_defs/14_enemy_court_magician/`).
  * **16 = Garden Heart** enemy family (see `card_defs/16_enemy_garden_heart/`).

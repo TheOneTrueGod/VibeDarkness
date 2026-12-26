@@ -20,12 +20,13 @@ import { getBattleVariable } from '../../battleVariables';
 import { cellCentre } from '../../boardPieces/boardView';
 import { Effect } from '../../effects/Effect';
 import { ROUND_DURATION } from '../../gameConstants';
-import { enemyHealthMultiplierFor } from '../../units/enemyHealthScaling';
-import { enemySpawnDefToSpawnDefinition } from '../../units/spawning/adapters';
-import type { SpawnDefinition } from '../../units/spawning/spawnDefinition';
-import { spawnUnit } from '../../units/spawning/spawnUnit';
+import {
+    countForParty,
+    isStillInPlay,
+    spawnScaledEnemy,
+    type CountByPlayers,
+} from '../../units/spawning/spawnScaledEnemy';
 import type { Unit } from '../../units/Unit';
-import { resolveEnemySpawnStats } from '../../units/unit_defs/unitDef';
 import type { EnemySpawnDef } from '../../../storylines/types';
 import { defineDirectorType, type DirectorContext } from '../directorTypes';
 
@@ -56,7 +57,7 @@ export interface RespawnerDirectorConfig {
     /** Rounds before the first spawn, counted as `timing` says (0 = right away). Default `delayRounds`. */
     firstDelayRounds?: number;
     /** How many may be alive: the entry with the highest `minPlayers` the party reaches. Default 1. */
-    maxAliveByPlayers?: readonly { minPlayers: number; count: number }[];
+    maxAliveByPlayers?: CountByPlayers;
     /** Battle variable: when it rises, a running wait drops to `hurrySeconds`. */
     hurryVariable?: string;
     /** Default {@link RESPAWNER_DEFAULT_HURRY_SECONDS}. */
@@ -89,22 +90,10 @@ const SPAWN_PULSE_ALPHA = 0.5;
 /** Outer radius of the pulse, in radii of the unit that rose. */
 const SPAWN_PULSE_RADII = 3;
 
-function maxAliveFor(config: RespawnerDirectorConfig, playerCount: number): number {
-    let best: { minPlayers: number; count: number } | undefined;
-    for (const entry of config.maxAliveByPlayers ?? []) {
-        if (entry.minPlayers <= playerCount && (!best || entry.minPlayers > best.minPlayers)) best = entry;
-    }
-    return best?.count ?? 1;
-}
-
 /** World time `rounds` from `now`: a full delay, or the start of that many rounds after the current one. */
 function spawnTimeAfter(now: number, rounds: number, timing: RespawnerTiming): number {
     if (timing === 'delay' || rounds <= 0) return now + rounds * ROUND_DURATION;
     return (Math.floor(now / ROUND_DURATION) + rounds) * ROUND_DURATION;
-}
-
-function isInPlay(ctx: DirectorContext, unitId: string): boolean {
-    return ctx.engine.getUnit(unitId)?.isAlive() === true || ctx.engine.getExiledUnit(unitId) !== undefined;
 }
 
 /** Read the hurry variable: true when it rose since the last read. */
@@ -124,21 +113,9 @@ function spawnPoint(state: RespawnerDirectorState, ctx: DirectorContext): { x: n
 }
 
 function spawnNext(state: RespawnerDirectorState, ctx: DirectorContext, at: { x: number; y: number }): Unit | undefined {
-    const { engine } = ctx;
-    const { template } = state;
-    const stats = resolveEnemySpawnStats(template);
-    const healthMultiplier =
-        template.teamId === 'enemy' ? enemyHealthMultiplierFor(template.characterId, engine.enemyScalingPlayerCount) : 1;
-    const def: SpawnDefinition = {
-        ...enemySpawnDefToSpawnDefinition(template),
-        hp: Math.round(stats.hp * healthMultiplier),
-        speed: stats.speed,
-        unitId: undefined,
-        placement: { kind: 'nearestOpenTo', ...at },
-    };
-    const [unit] = spawnUnit(engine, def);
+    const unit = spawnScaledEnemy(ctx.engine, state.template, at);
     if (!unit) return undefined;
-    engine.addEffect(
+    ctx.engine.addEffect(
         new Effect({
             x: unit.x,
             y: unit.y,
@@ -168,7 +145,7 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
             ...(summonerCharacterId !== undefined ? { summonerCharacterId } : {}),
             delayRounds: config.delayRounds,
             timing,
-            maxAlive: maxAliveFor(config, ctx.engine.enemyScalingPlayerCount),
+            maxAlive: countForParty(config.maxAliveByPlayers, ctx.engine.enemyScalingPlayerCount) ?? 1,
             ...(hurryVariable !== undefined ? { hurryVariable } : {}),
             hurrySeconds: config.hurrySeconds ?? RESPAWNER_DEFAULT_HURRY_SECONDS,
             hurrySeen: hurryVariable !== undefined ? getBattleVariable(ctx.engine, hurryVariable) : 0,
@@ -182,7 +159,7 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
             return 'finished';
         }
         const hurry = hurryRose(state, ctx);
-        state.unitIds = state.unitIds.filter((id) => isInPlay(ctx, id));
+        state.unitIds = state.unitIds.filter((id) => isStillInPlay(ctx.engine, id));
         if (state.unitIds.length >= state.maxAlive) {
             state.nextSpawnAt = null;
             return;

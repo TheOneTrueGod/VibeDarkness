@@ -2,7 +2,7 @@
  * 60_43 North Stair Tower - part of the castle around the 61_49 gate (see castle/index.ts for the plan).
  *
  * Stair landing inside the north wall; a stair core blocks the middle. Its old stair down to the
- * royal chambers is walled up (they are reached only from the west wall walk).
+ * cell block (once the royal chambers) is walled up: the only way in is at the end of the Long Walk (58_45).
  * No light spots unless listed in the POIs: the castle is meant to be dark.
  * Generated with terrain/mapTools-style painting on one castle-wide canvas, so seams always line up.
  */

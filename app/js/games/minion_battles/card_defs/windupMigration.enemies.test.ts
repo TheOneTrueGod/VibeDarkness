@@ -10,9 +10,7 @@ import { SWIFT_KEYWORD_TOOLTIP_LINE, WINDUP_MOVEMENT_MULTIPLIERS } from '../abil
 import { Unit } from '../game/units/Unit';
 import { getUnitEffectiveSpeed } from '../game/units/unitAbilityQueries';
 import './dark_animals/0003_DarkWolfBite/0003Ability';
-import './12_enemy_warden/1203_Bulwark/1203Ability';
 import './0022_ThornbinderThornBurst/0022Ability';
-import './12_enemy_warden/1202_ExecutionSlam/1202Ability';
 
 const SPEED = 100;
 
@@ -37,16 +35,19 @@ function speedMultiplierAt(abilityId: string, castElapsed: number): number {
 describe('enemy windup movement presets', () => {
     it.each([
         ['0003', 'Dark Wolf Bite', 'stopped'],
-        ['1203', 'Bulwark', 'medium'],
         ['0022', 'Thorn Burst', 'swift'],
-        ['1202', 'Execution Slam', 'stopped'],
+        ['1201', 'Warden Shackle', 'stopped'],
+        ['1202', 'Warden Slam', 'stopped'],
+        ['1203', 'Warden Chain Strip', 'stopped'],
+        ['1204', 'Warden Chain Flick', 'swift'],
+        ['1205', 'Warden Call', 'swift'],
     ] as const)('%s (%s) moves at the %s preset mid-windup', (id, _name, preset) => {
         const windupEnd = getAbility(id)?.prefireTime ?? 0;
         expect(windupEnd).toBeGreaterThan(0);
         expect(speedMultiplierAt(id, windupEnd * 0.5)).toBeCloseTo(WINDUP_MOVEMENT_MULTIPLIERS[preset]);
     });
 
-    it('Execution Slam stays planted through its recovery, the Wolf Bite is free after its windup', () => {
+    it('the Warden’s Slam stays planted through its recovery, the Wolf Bite is free after its windup', () => {
         const slam = getAbility('1202')!;
         expect(speedMultiplierAt('1202', (slam.prefireTime ?? 0) + 0.05)).toBe(0);
         const bite = getAbility('0003')!;

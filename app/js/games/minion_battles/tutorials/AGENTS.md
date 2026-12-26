@@ -48,6 +48,9 @@ player sees their own.
    `localUnitGrabbed` fires while the local player's unit holds a `GrabbedBuff`, optionally only for one
    grab def (`grabDefId`; `tutorialGrab.ts`). Grabs are short, so pair it with `pauseGame: true` (Husk Grasp).
 
+   `localUnitChained` fires while a live chain holds the local player's unit (`tutorialChain.ts`). A chain can
+   start on any frame, so pair it with `pauseGame: true` (the Iron Warden's and the Jailor's shackle).
+
 5. Options on a tutorial:
    - `pauseGame: true` holds this player's simulation (`GameState.localSimulationHold`, local only, never
      synced) while the tutorial is up and lets it start on any frame, not just on their turn (the hook polls

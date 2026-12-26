@@ -89,6 +89,9 @@ export const KNOWLEDGE_TUTORIAL_ATTUNE_LIGHTS = 'TutorialAttuneLights';
 /** Tutorial: Grabs. Carries the tutorial shown (with the game held) the first time an enemy grab catches the local player. */
 export const KNOWLEDGE_TUTORIAL_GRABS = 'TutorialGrabs';
 
+/** Tutorial: Chains. Carries the tutorial shown (with the game held) the first time the local player is chained. */
+export const KNOWLEDGE_TUTORIAL_CHAINS = 'TutorialChains';
+
 /** Tutorial: CC Resistance. Carries the tutorial shown the first time a CC-resistant boss (the alpha wolf) is on screen. */
 export const KNOWLEDGE_TUTORIAL_CC_RESISTANCE = 'TutorialCcResistance';
 
@@ -317,6 +320,13 @@ export const ACCOUNT_KNOWLEDGE: readonly AccountKnowledgeDef[] = [
         type: 'tutorial',
         tier: 2,
         description: 'Recorded by the tutorial shown the first time an enemy grab catches you.',
+    },
+    {
+        key: KNOWLEDGE_TUTORIAL_CHAINS,
+        label: 'Tutorial: Chains',
+        type: 'tutorial',
+        tier: 2,
+        description: 'Recorded by the tutorial shown, with the game held, the first time you are chained.',
     },
     {
         key: KNOWLEDGE_TUTORIAL_CC_RESISTANCE,

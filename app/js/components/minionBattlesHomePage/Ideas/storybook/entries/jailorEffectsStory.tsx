@@ -1,6 +1,6 @@
 /**
  * The Jailor fight's effects: every effect def of `jailorEffects.ts`, the chain attacks and the bell from warning to
- * strike, and the cell rat's bite beside the rat at true size.
+ * strike, and the cell rat's bite beside the rat at true size. The Iron Warden's versions of his attacks are here too.
  *
  * Nothing is redrawn here. Warnings come from the abilities' own preview code (and `PreviewRenderer`'s telegraph for
  * the bite), strikes from the abilities' own landing code, and the effects from their registered defs. The stage only
@@ -15,6 +15,10 @@ import { MeleeAttackBehaviour } from '../../../../../games/minion_battles/abilit
 import { ShapeStrikeBehaviour } from '../../../../../games/minion_battles/abilities/CastBehaviours/ShapeStrikeBehaviour';
 import type { CastBehaviourTickContext } from '../../../../../games/minion_battles/abilities/castBehaviourTypes';
 import type { StrikeShape } from '../../../../../games/minion_battles/abilities/strikeShapes';
+import { SlamAbility_1202 } from '../../../../../games/minion_battles/card_defs/12_enemy_warden/1202_Slam/1202Ability';
+import { ChainStripAbility_1203 } from '../../../../../games/minion_battles/card_defs/12_enemy_warden/1203_ChainStrip/1203Ability';
+import { ChainFlickAbility_1204 } from '../../../../../games/minion_battles/card_defs/12_enemy_warden/1204_ChainFlick/1204Ability';
+import { WARDEN_CHARACTER_ID, WARDEN_FLICK } from '../../../../../games/minion_battles/card_defs/12_enemy_warden/wardenConstants';
 import {
     JAILOR_BELL_RINGS_VARIABLE,
     JAILOR_BELL_THIRD_VARIABLE,
@@ -38,7 +42,7 @@ import { CLOSING_AREA_DIRECTOR } from '../../../../../games/minion_battles/game/
 import { chainUnit } from '../../../../../games/minion_battles/game/chains/chainOps';
 import { listLiveChains } from '../../../../../games/minion_battles/game/chains/chainGeometry';
 import { createEffectVisual, effectDrawsUnderUnits, updateEffectVisual } from '../../../../../games/minion_battles/game/effect_defs';
-import { drawChainLinks, IRON_CHAIN_STYLE } from '../../../../../games/minion_battles/game/effect_defs/chainEffects';
+import { CHAIN_SWING_EFFECT_TYPE, drawChainLinks, IRON_CHAIN_STYLE } from '../../../../../games/minion_battles/game/effect_defs/chainEffects';
 import {
     BELL_TOLL_EFFECT_TYPE,
     CHAIN_BREAK_EFFECT_TYPE,
@@ -170,6 +174,7 @@ function castScene(
 }
 
 const jailorAt = (x: number, y: number) => makeStageUnit('jailor', 'jailor', 'ai', 'enemy', x, y);
+const wardenAt = (x: number, y: number) => makeStageUnit('warden', WARDEN_CHARACTER_ID, 'ai', 'enemy', x, y);
 const heroAt = (id: string, x: number, y: number) => makeStageUnit(id, 'player', id, 'player', x, y);
 
 /** A stake at (x, y) with `hero` chained to it. */
@@ -206,6 +211,15 @@ function slamScene(): PreviewScene {
     return castScene(IronSlamAbility_1901, makeBattle([caster, hero]), caster, hero);
 }
 
+function wardenScene(ability: AbilityStatic): PreviewScene {
+    const caster = wardenAt(-130, -30);
+    const close = ability === ChainFlickAbility_1204;
+    const hero = close ? heroAt('p1', -80, -10) : heroAt('p1', 60, 20);
+    const battle = makeBattle([caster, hero]);
+    if (!close) stakeFor(battle, hero, 20, 60);
+    return castScene(ability, battle, caster, hero);
+}
+
 function bellScene(): PreviewScene {
     const caster = jailorAt(0, 0);
     const toll = { third: 1, rings: 'near' as const };
@@ -236,6 +250,9 @@ const ATTACKS: readonly AttackCard[] = [
     { id: 'weight', name: 'Dead Weight', note: 'two chained heroes', fit: 0.325, build: () => chainedScene(DeadWeightAbility_1906, 2) },
     { id: 'slam', name: 'Iron Slam', note: 'the plain circle', fit: 0.325, build: slamScene },
     { id: 'bell', name: 'The Bell', note: 'walk left out; lines, then marks, then the toll. The hero stands on the outlined floor', fit: 0.3, build: bellScene },
+    { id: 'warden_strip', name: 'Iron Warden: Chain Strip', note: 'in a battle it ends at the first wall or pillar', fit: 0.325, build: () => wardenScene(ChainStripAbility_1203) },
+    { id: 'warden_slam', name: 'Iron Warden: Slam', note: 'on the hero, chained or not', fit: 0.325, build: () => wardenScene(SlamAbility_1202) },
+    { id: 'warden_flick', name: 'Iron Warden: Chain Flick', note: 'light, on whoever stays beside him', fit: 0.325, build: () => wardenScene(ChainFlickAbility_1204) },
 ];
 
 // --- Effects on their own -----------------------------------------------------------
@@ -247,7 +264,7 @@ interface EffectCard {
     note: string;
     /** World px to screen px at `zoom` 1. */
     fit?: number;
-    unit?: 'player' | 'jailor';
+    unit?: 'player' | 'jailor' | 'warden';
     effect: () => Effect;
 }
 
@@ -286,6 +303,13 @@ const EFFECTS: readonly EffectCard[] = [
         effect: () => new Effect({ x: 0, y: 0, duration: 0.35, effectType: KEY_SWING_EFFECT_TYPE, effectRadius: JAILOR_KEYS.radius }),
     },
     {
+        type: CHAIN_SWING_EFFECT_TYPE,
+        note: "at the reach of the Iron Warden's flick",
+        fit: 0.6,
+        unit: 'warden',
+        effect: () => new Effect({ x: 0, y: 0, duration: 0.35, effectType: CHAIN_SWING_EFFECT_TYPE, effectRadius: WARDEN_FLICK.radius }),
+    },
+    {
         type: TRIP_EFFECT_TYPE,
         note: 'he was running to the right',
         unit: 'jailor',
@@ -305,7 +329,8 @@ const EFFECTS: readonly EffectCard[] = [
 ];
 
 function effectScene(card: EffectCard): PreviewScene {
-    const units = card.unit === 'jailor' ? [jailorAt(0, 0)] : card.unit === 'player' ? [heroAt('p1', 0, 0)] : [];
+    const at0 = { jailor: () => jailorAt(0, 0), warden: () => wardenAt(0, 0), player: () => heroAt('p1', 0, 0) };
+    const units = card.unit ? [at0[card.unit]()] : [];
     const effect = card.effect();
     return { units, period: effect.duration + 0.6, cues: [{ effect, at: 0.1 }] };
 }
@@ -460,7 +485,7 @@ function PreviewStage({
                 }
                 const scene = argsRef.current.build();
                 const textures = new Map<string, Texture>();
-                for (const key of ['jailor', 'cell_rat', 'gaol_stake'] as const) {
+                for (const key of ['jailor', 'iron_warden', 'cell_rat', 'gaol_stake'] as const) {
                     void Assets.load(UNIT_SPRITE_URLS[key]).then((texture) => textures.set(key, texture as Texture));
                 }
                 const unitContext: IUnitRenderContext = {
@@ -576,7 +601,7 @@ function RatBiteCard({ zoom, clock }: { zoom: number; clock: Clock }) {
 export const JAILOR_EFFECTS_STORY: StorybookEntry = {
     id: 'jailor-effects',
     name: 'Jailor Effects',
-    description: "The Jailor fight's warnings, strikes and effects, and the cell rat's bite beside the rat.",
+    description: "The Jailor fight's warnings, strikes and effects, the Iron Warden's attacks, and the cell rat's bite beside the rat.",
     controls: [
         {
             kind: 'select',

@@ -41,9 +41,15 @@ import {
     LEDGER_DESK_SVG,
     LISTENING_PIPE_CAPS,
     LISTENING_PIPE_SVG,
+    PEN_STRAW_SVG,
+    PORTCULLIS_WINCH_SVG,
     RAT_GRATE_SVG,
+    STANDING_MARKS_SVGS,
     STRAW_BED_SVG,
     TALLY_SCRATCHES_SVG,
+    WALL_BENCH_SVG,
+    WINCH_CHAIN_CAPS,
+    WINCH_CHAIN_SVG,
     YARD_DRAIN_SVG,
     YARD_LAMP_SVG,
     YARD_POST_SVG,
@@ -221,6 +227,18 @@ export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
     TallyScratches: inlay('TallyScratches', TALLY_SCRATCHES_SVG, 2, 1),
     /** Drawn hanging south from a wall; turn it for the other walls. */
     YardLamp: furnishing('YardLamp', YARD_LAMP_SVG, 1, 1),
+    /** The capstan that lifts the Intake's portcullis, flat in the floor; its chain leaves by the west side. */
+    PortcullisWinch: inlay('PortcullisWinch', PORTCULLIS_WINCH_SVG, 3, 3),
+    /** The winch's chain lying in a floor groove, drawn east-west. Lay it as a run: `DOODAD_RUNS.winchChain`. */
+    WinchChain: inlay('WinchChain', WINCH_CHAIN_SVG, 1, 1),
+    WinchChainCapStart: inlay('WinchChainCapStart', WINCH_CHAIN_CAPS.start, 1, 1),
+    WinchChainCapEnd: inlay('WinchChainCapEnd', WINCH_CHAIN_CAPS.end, 1, 1),
+    PenStraw: furnishing('PenStraw', PEN_STRAW_SVG, 2, 1),
+    /** On a wall cell, along its south edge; turn it for the other walls. */
+    WallBench: furnishing('WallBench', WALL_BENCH_SVG, 2, 1),
+    /** Worn places on the floor where prisoners stood to be counted. */
+    StandingMarksA: inlay('StandingMarksA', STANDING_MARKS_SVGS[0]!, 2, 1),
+    StandingMarksB: inlay('StandingMarksB', STANDING_MARKS_SVGS[1]!, 2, 1),
 };
 
 const runOf = (id: string, centers: readonly string[] = [id]): DoodadRunPieces => ({
@@ -240,6 +258,7 @@ export const DOODAD_RUNS = {
     highTable: runOf('HighTable'),
     gaolCellBars: runOf('GaolCellBars', ['GaolCellBars', 'GaolCellBarsPlain']),
     listeningPipe: runOf('ListeningPipe'),
+    winchChain: runOf('WinchChain'),
 } satisfies Record<string, DoodadRunPieces>;
 
 export const PEW_DOODAD_ID = 'Pew';

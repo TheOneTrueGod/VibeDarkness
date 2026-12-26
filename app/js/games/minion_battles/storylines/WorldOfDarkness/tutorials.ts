@@ -2,6 +2,7 @@
 import {
     KNOWLEDGE_TUTORIAL_ATTUNE_LIGHTS,
     KNOWLEDGE_TUTORIAL_BATTLE_BASICS,
+    KNOWLEDGE_TUTORIAL_CHAINS,
     KNOWLEDGE_TUTORIAL_COMBOS,
     KNOWLEDGE_TUTORIAL_CRYSTALS,
     KNOWLEDGE_TUTORIAL_GRABS,
@@ -14,6 +15,7 @@ import {
 } from '../../../../accountKnowledge';
 import type { TutorialDef } from '../../tutorials/tutorialTypes';
 import { ENEMY_ALPHA_WOLF, ENEMY_DARK_WOLF, ENEMY_HUSK } from '../../constants/enemyConstants';
+import { GAOL_STAKE_CHARACTER_ID } from '../../card_defs/19_enemy_jailor/jailorConstants';
 import { DARK_AWAKENING } from './missions/001_dark_awakening';
 import { TOWARDS_THE_LIGHT } from './missions/002_towards_the_light';
 import { LIGHT_EMPOWERED } from './missions/003_light_empowered';
@@ -266,6 +268,24 @@ export const TUTORIAL_HUSK_GRAB: TutorialDef = {
     ],
 };
 
+/** The first chain on the local player, wherever it happens: what it allows and how it ends. */
+export const TUTORIAL_CHAINED: TutorialDef = {
+    id: 'chained',
+    knowledgeKey: KNOWLEDGE_TUTORIAL_CHAINS,
+    title: 'Chained',
+    trigger: { type: 'localUnitChained' },
+    pauseGame: true,
+    steps: [
+        {
+            text:
+                'You are chained to a stake. You can still move, dodge and use your cards, but only inside this circle.\n' +
+                'Break the stake to get free, or hold out until the chain falls off.',
+            pointAt: { type: 'unit', characterId: GAOL_STAKE_CHARACTER_ID, hostile: true },
+            advance: { type: 'next', label: 'Got it' },
+        },
+    ],
+};
+
 export const WORLD_OF_DARKNESS_TUTORIALS: readonly TutorialDef[] = [
     TUTORIAL_FIRST_BATTLE,
     TUTORIAL_LIGHT,
@@ -278,4 +298,5 @@ export const WORLD_OF_DARKNESS_TUTORIALS: readonly TutorialDef[] = [
     TUTORIAL_REACTIONS,
     TUTORIAL_COMBOS,
     TUTORIAL_HUSK_GRAB,
+    TUTORIAL_CHAINED,
 ];

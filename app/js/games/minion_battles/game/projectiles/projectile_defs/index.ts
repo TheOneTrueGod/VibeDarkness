@@ -9,7 +9,6 @@ import { spriteProjectileDef } from './spriteProjectileDef';
 import { bloodWaveDef } from './bloodWaveDef';
 import { rockSpikeDef } from './rockSpikeDef';
 import { foldedDeployableDef } from './foldedDeployableDef';
-import { tetheredHookDef, TETHERED_HOOK_PROJECTILE_TYPE } from './tetheredHookDef';
 import { arcBoltDef, ARC_BOLT_PROJECTILE_TYPE } from './arcBoltDef';
 import { darkShardDef, DARK_SHARD_PROJECTILE_TYPE } from './darkShardDef';
 import { burrowingDef, BURROWING_PROJECTILE_TYPE } from './burrowingDef';
@@ -39,7 +38,6 @@ const registry: Record<string, IProjectileDef> = {
     sprite_projectile: spriteProjectileDef,
     blood_wave: bloodWaveDef,
     rock_spike: rockSpikeDef,
-    [TETHERED_HOOK_PROJECTILE_TYPE]: tetheredHookDef,
     [ARC_BOLT_PROJECTILE_TYPE]: arcBoltDef,
     [DARK_SHARD_PROJECTILE_TYPE]: darkShardDef,
     [BURROWING_PROJECTILE_TYPE]: burrowingDef,

@@ -1,7 +1,10 @@
 /**
- * The gaol yard, where the Jailor is fought (`028_royal_bedchamber`): the king had the walls between his own four
- * rooms (59-60 x 44-45) torn out and a prison yard put in their place. A square of floor on the corner where the
- * rooms meet, walled in brick, with cells, a gate and a desk let into the wall.
+ * The gaol yard, where the Jailor is fought (`028_royal_bedchamber`): the walled yard in the middle of the cell block
+ * (59-60 x 44-45) that was made out of the king's own four rooms. A square of floor on the corner where the rooms
+ * meet, walled in brick, with cells, a gate and a desk let into the wall.
+ *
+ * The rooms as painted already have this yard and its corridor of cells. The fight lays its own floor, wall and
+ * recesses over them; beyond the wall the rooms keep their walls and their open floor is sealed.
  *
  * All cells are mission-global: the rooms load as a 2x2 block of 44 x 44 cells. The fight's own numbers (how big the
  * yard is, how it closes, what its walls shoot) come from `card_defs/19_enemy_jailor/jailorConstants.ts`.
@@ -41,19 +44,19 @@ import {
 import type { DirectorConfig } from '../../../../game/directors/directorConfig';
 import { TerrainType } from '../../../../terrain/TerrainType';
 import type { MissionTerrainOverride } from '../../../BaseMissionDef';
-import { SEGMENT_59_44_MASTER_BEDROOM } from '../../MapSegments/castle/59_44_master_bedroom';
-import { SEGMENT_59_45_ROYAL_BATHS } from '../../MapSegments/castle/59_45_royal_baths';
-import { SEGMENT_60_44_ROYAL_SOLAR } from '../../MapSegments/castle/60_44_royal_solar';
-import { SEGMENT_60_45_PRIVY_CHAMBER } from '../../MapSegments/castle/60_45_privy_chamber';
+import { SEGMENT_59_44_CELL_BLOCK_NORTHWEST } from '../../MapSegments/castle/59_44_cell_block_northwest';
+import { SEGMENT_59_45_CELL_BLOCK_SOUTHWEST } from '../../MapSegments/castle/59_45_cell_block_southwest';
+import { SEGMENT_60_44_CELL_BLOCK_NORTHEAST } from '../../MapSegments/castle/60_44_cell_block_northeast';
+import { SEGMENT_60_45_CELL_BLOCK_SOUTHEAST } from '../../MapSegments/castle/60_45_cell_block_southeast';
 import { SEGMENT_SIZE } from './castleSpawnPresets';
 
 type Cell = { col: number; row: number };
 
 export const GAOL_YARD_ROOMS: readonly string[] = [
-    SEGMENT_59_44_MASTER_BEDROOM.id,
-    SEGMENT_60_44_ROYAL_SOLAR.id,
-    SEGMENT_59_45_ROYAL_BATHS.id,
-    SEGMENT_60_45_PRIVY_CHAMBER.id,
+    SEGMENT_59_44_CELL_BLOCK_NORTHWEST.id,
+    SEGMENT_60_44_CELL_BLOCK_NORTHEAST.id,
+    SEGMENT_59_45_CELL_BLOCK_SOUTHWEST.id,
+    SEGMENT_60_45_CELL_BLOCK_SOUTHEAST.id,
 ];
 
 const BLOCK_SIZE = SEGMENT_SIZE * 2;
@@ -174,8 +177,8 @@ const RECESSES: readonly Cell[] = [
 // ---------------------------------------------------------------------------
 
 /**
- * The yard's floor, one letter a tile: `s` the flagstones of the royal rooms, `.` earth. The prisoners' rounds have
- * worn the middle down to earth; the slabs left in it are a cross, where the walls between the rooms stood.
+ * The yard's floor, one letter a tile: `s` the flagstones of the king's old rooms, `.` earth. The prisoners' rounds
+ * have worn the middle down to earth; the slabs left in it are a cross, where the walls between the rooms stood.
  *
  * Flagstones (gravel) slow heroes a little, so they lie where little running is done: along the walls, in the part
  * the bars take first.
@@ -209,8 +212,8 @@ const WALL_TILES = 2;
 
 /** The rooms' own terrain by block quadrant: `[row][col]`. */
 const ROOM_TERRAIN: readonly (readonly (readonly TerrainType[])[])[][] = [
-    [SEGMENT_59_44_MASTER_BEDROOM.terrain, SEGMENT_60_44_ROYAL_SOLAR.terrain],
-    [SEGMENT_59_45_ROYAL_BATHS.terrain, SEGMENT_60_45_PRIVY_CHAMBER.terrain],
+    [SEGMENT_59_44_CELL_BLOCK_NORTHWEST.terrain, SEGMENT_60_44_CELL_BLOCK_NORTHEAST.terrain],
+    [SEGMENT_59_45_CELL_BLOCK_SOUTHWEST.terrain, SEGMENT_60_45_CELL_BLOCK_SOUTHEAST.terrain],
 ];
 const WALL_TERRAIN: ReadonlySet<TerrainType> = new Set([TerrainType.Rock, TerrainType.Brick, TerrainType.Impassable]);
 
