@@ -173,28 +173,34 @@ Depends on: Step 2, Step 3
 Model: sonnet
 Files: `game/GameRenderer/renderers/TrapRenderer.ts`, `game/GameRenderer/renderers/trapDrawing.ts` (new), `app/js/components/minionBattlesHomePage/Ideas/storybook/entries/castleTrapsStory.tsx`
 
-- [ ] `trapDrawing.ts`: pure drawing from plain values, used by the renderer and the Storybook. Reuse `drawArrowLine` and `drawHotSlit` of `arenaDrawing.ts`, so an arrow of the lane reads like an arrow of the yard.
+- [x] `trapDrawing.ts`: pure drawing from plain values, used by the renderer and the Storybook. Reuse `drawArrowLine` and `drawHotSlit` of `arenaDrawing.ts`, so an arrow of the lane reads like an arrow of the yard.
   - **Slit:** a dark slot in its wall cell, always there, so a wall full of them can be read before anything happens. Announced: it glows and its line runs over the floor to where the arrow ends, with a clock (the line fills or closes towards `firesAt`).
   - **Plate:** a pale scrubbed stone, one cell, a little raised, quiet but clearly unlike the floor around it. Pressed: sunk and dark until it is ready again, rising in the last moments.
   - **Ring:** an iron ring lying flat with a few links. Spent: the ring stands up; nothing while its chain is out.
   - **A stirring hole** (packs director `stirring`): pairs of small eyes blinking in the dark and a rattling of dust, growing towards `at`. For holes in the middle of a corridor the same.
-- [ ] `TrapRenderer.ts`: still parts (slits, plates, rings) drawn once and redrawn only when their state changes; the announced ones per frame. Floor parts under units and doodads that lie flat, lines at the height of other warnings (see the z-order constants in `ArenaRenderer`). Warnings must follow the same light rule as every other floor warning (nothing drawn in the dark), and the traps on the floor must look right in the mission's light.
-- [ ] Storybook entry `castle-traps` with the real drawing code: every state side by side, a loop that plays a whole volley, plate and ring, and controls for the look and the moment (all as URL parameters).
+- [x] `TrapRenderer.ts`: still parts (slits, plates, rings) drawn once and redrawn only when their state changes; the announced ones per frame. Floor parts under units and doodads that lie flat, lines at the height of other warnings (see the z-order constants in `ArenaRenderer`). Warnings must follow the same light rule as every other floor warning (nothing drawn in the dark), and the traps on the floor must look right in the mission's light.
+- [x] Storybook entry `castle-traps` with the real drawing code: every state side by side, a loop that plays a whole volley, plate and ring, and controls for the look and the moment (all as URL parameters).
 
 Verify: ESLint and `tsc`; the orchestrator looks at it in the browser
+
+**Report.** Built and looked at in the Storybook (`castle-traps`, all views) by the worker and the orchestrator. Announced arrows are amber lines with a clock that reaches the far end as the arrow leaves; a ring whose chain is out is not drawn. Warnings show only on lit floor. Not yet seen in a live battle: check after Step 12.
+
+Pixi: `app.destroy(true)` also releases Pixi's shared pools and can blacken the next canvas on the page; use `app.destroy({ removeView: true }, { children: true })`. Done in all Storybook entries. A Vite server started in a worktree does not watch its files: restart it to see an edit.
 
 ### Step 9: What the bell looks like
 Depends on: Step 4
 Model: sonnet
 Files: `game/GameRenderer/renderers/ShelterRenderer.ts`, `game/GameRenderer/renderers/shelterDrawing.ts` (new), `app/js/components/minionBattlesHomePage/Ideas/storybook/entries/shelterStrikeStory.tsx`
 
-- [ ] `shelterDrawing.ts`: pure drawing from plain values. In the warning the struck floor is marked in red, as every big attack is (hatching or a rising edge that thickens towards the strike, `JAILOR_RED`, over a floor that has gone dark), without hiding units, husks or other warnings. The two safe cells stand out at once, also at the edge of the view: warm amber light on their floor and spilling through the doorway. A clock over each safe doorway and, if `clockOverCharacterId` is there, over his head: a ring that closes, no numbers.
+- [x] `shelterDrawing.ts`: pure drawing from plain values. In the warning the struck floor is marked in red, as every big attack is (hatching or a rising edge that thickens towards the strike, `JAILOR_RED`, over a floor that has gone dark), without hiding units, husks or other warnings. The two safe cells stand out at once, also at the edge of the view: warm amber light on their floor and spilling through the doorway. A clock over each safe doorway and, if `clockOverCharacterId` is there, over his head: a ring that closes, no numbers.
   - **The strike:** the dark comes up out of the floor like black water for a moment and sinks back (no violet, no shake). The locked cells keep their light while the bars are shut.
   - Somebody off screen must be able to tell where to go: if the engine has off-screen markers for objectives, reuse their drawing for the nearest safe doorway; if that is not a small thing, leave it out and say so.
-- [ ] `ShelterRenderer.ts`: from the director's state alone, so a restored battle shows the same; static shapes are built once per strike, not per frame; same z-order family as other warnings, the rising dark over the floor and under units' health bars. Warnings are only drawn where there is light in this game: the mission keeps an ambient light of 3 for that reason; check that the red reads at that level and say so if it does not.
-- [ ] Storybook entry `shelter-strike` with the real drawing code: a small block of cells, a control for the moment (idle, warning at 0 to 100 percent, the strike, locked), one for which cells are safe, and a loop.
+- [x] `ShelterRenderer.ts`: from the director's state alone, so a restored battle shows the same; static shapes are built once per strike, not per frame; same z-order family as other warnings, the rising dark over the floor and under units' health bars. Warnings are only drawn where there is light in this game: the mission keeps an ambient light of 3 for that reason; check that the red reads at that level and say so if it does not.
+- [x] Storybook entry `shelter-strike` with the real drawing code: a small block of cells, a control for the moment (idle, warning at 0 to 100 percent, the strike, locked), one for which cells are safe, and a loop.
 
 Verify: ESLint and `tsc`; the orchestrator looks at it in the browser
+
+**Report.** Built and looked at in the Storybook (`shelter-strike`, both views) by the worker and the orchestrator. No marker for a safe cell that is off screen: the game's only one is a React overlay bound to objectives. Not yet seen in a live battle: check after Step 13.
 
 ### Step 10: Furnishing both missions
 Depends on: Step 1

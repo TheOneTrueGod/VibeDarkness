@@ -93,7 +93,7 @@ function FurnishedMap({ missionId, zoom, col, row, span, doodads, tiles, gates, 
             .init({ width: size, height: size, background: '#000000', antialias: true, autoStart: false })
             .then(() => {
                 if (cancelled) {
-                    app.destroy(true);
+                    app.destroy({ removeView: true }, { children: true });
                     return;
                 }
                 host.appendChild(app.canvas);
@@ -123,7 +123,7 @@ function FurnishedMap({ missionId, zoom, col, row, span, doodads, tiles, gates, 
         return () => {
             cancelled = true;
             cancelAnimationFrame(rafId);
-            if (app.renderer) app.destroy(true);
+            if (app.renderer) app.destroy({ removeView: true }, { children: true });
         };
     }, [missionId, zoom, col, row, size, doodads, tiles, gates, openness]);
 
