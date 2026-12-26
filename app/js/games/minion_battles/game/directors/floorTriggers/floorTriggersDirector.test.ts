@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { registerAbilityForTest } from '../../../abilities/AbilityRegistry';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { defineAbility } from '../../../abilities/defineAbility';
+import { WARDEN_STAKE_HITS } from '../../../card_defs/12_enemy_warden/wardenConstants';
 import { IRON_RING } from '../../../card_defs/20_castle_traps/trapConstants';
 import {
     buildTinyBattleEngine,
@@ -216,7 +217,7 @@ describe('floor triggers: a ring', () => {
         put(unit, RING_CELL);
         step(engine, SLACK);
         const stake = stakeOf(engine, unit)!;
-        expect(stake).toMatchObject({ teamId: 'enemy', characterId: IRON_RING.stake.characterId, hp: IRON_RING.stake.hpSolo });
+        expect(stake).toMatchObject({ teamId: 'enemy', characterId: IRON_RING.stake.characterId, hp: WARDEN_STAKE_HITS });
         const cell = unitCell(stake);
         expect(cell).not.toEqual(RING_CELL);
         expect(Math.max(Math.abs(cell.col - RING_CELL.col), Math.abs(cell.row - RING_CELL.row))).toBe(1);
@@ -237,12 +238,18 @@ describe('floor triggers: a ring', () => {
         expect(stakeOf(engine, unit)!.id).not.toBe(stake.id);
     });
 
-    it('raises the harder stake when there are more heroes', () => {
+    it.each([1, 2])('lets go when its stake has taken its hits, however hard they are (party of %i)', (players) => {
         const { engine, hero } = setup();
-        engine.enemyScalingPlayerCount = 2;
+        engine.enemyScalingPlayerCount = players;
         put(hero, RING_CELL);
         step(engine, SLACK);
-        expect(stakeOf(engine, hero)!.maxHp).toBe(IRON_RING.stake.hpParty);
+        const stake = stakeOf(engine, hero)!;
+        for (let hit = 0; hit < WARDEN_STAKE_HITS; hit++) {
+            expect(chainOn(hero)).not.toBeNull();
+            stake.takeDamage(500, hero.id, engine.eventBus);
+            step(engine, SLACK);
+        }
+        expect(chainOn(hero)).toBeNull();
     });
 
     it('takes one at a time', () => {
@@ -279,7 +286,7 @@ describe('floor triggers: a ring', () => {
 
     it.each<[string, (engine: GameEngine, chained: Unit, stake: Unit, hero: Unit) => void]>([
         ['its stake is broken', (engine, _chained, stake, hero) => {
-            stake.takeDamage(1e6, hero.id, engine.eventBus);
+            for (let hit = 0; hit < WARDEN_STAKE_HITS; hit++) stake.takeDamage(1e6, hero.id, engine.eventBus);
         }],
         ['whoever is on it dies', (engine, chained, _stake, hero) => {
             chained.takeDamage(1e6, hero.id, engine.eventBus);

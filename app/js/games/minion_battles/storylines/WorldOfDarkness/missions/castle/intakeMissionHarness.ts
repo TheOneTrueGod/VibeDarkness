@@ -29,7 +29,7 @@ import {
 const FIXED_DT = 1 / 60;
 /** A husk this near counts as being about. */
 const HUSK_ABOUT_PX = 420;
-/** A careful party goes round the sleeping husks: along the bunkhouse to its west doorway. */
+/** A careful party slips past the husks on patrol: along the bunkhouse to its west doorway. */
 const WAY_ROUND = [{ col: 28, row: 16 }, { col: 26, row: 12 }];
 
 const routeOf = (style: MissionBotStyle): RouteStep[] => [

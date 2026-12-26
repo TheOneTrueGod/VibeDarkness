@@ -17,7 +17,7 @@ import { defineAbility } from '../../abilities/defineAbility';
 import { strikeShapesTouch, type Point, type StrikeShape } from '../../abilities/strikeShapes';
 import { liveChainOn } from '../../game/chains/chainGeometry';
 import { chainUnit } from '../../game/chains/chainOps';
-import { chainStakeSpawn, type ChainStake } from '../../game/chains/chainStake';
+import { raiseChainStake, type ChainStake } from '../../game/chains/chainStake';
 import { SHACKLE_SNAP_EFFECT_TYPE } from '../../game/effect_defs/jailorEffects';
 import { Effect } from '../../game/effects/Effect';
 import { getCastElapsedAt } from '../../game/time/actorClock';
@@ -102,8 +102,8 @@ function besideHero(engine: AbilityEngineContext, caster: Unit, hero: Unit): Poi
 
 /** A stake of his beside a hero. */
 function raiseStake(engine: AbilityEngineContext, caster: Unit, hero: Unit, stake: ChainStake): Unit | undefined {
-    const party = { teamId: caster.teamId, playerCount: engine.enemyScalingPlayerCount ?? 1 };
-    return engine.spawnUnit?.(chainStakeSpawn(stake, besideHero(engine, caster, hero), party), 'abilitySpawn')[0];
+    const at = { ...besideHero(engine, caster, hero), teamId: caster.teamId, playerCount: engine.enemyScalingPlayerCount ?? 1 };
+    return raiseChainStake(stake, at, (definition) => engine.spawnUnit?.(definition, 'abilitySpawn')[0]);
 }
 
 // --- Drawing ------------------------------------------------------------------------

@@ -9,6 +9,7 @@ import type { BigStrikeRules } from '../gaolerAttacks/bigAttack';
 import { defineChainLane, type ChainLaneDef } from '../gaolerAttacks/chainLane';
 import { defineShackle, type ShackleNumbers } from '../gaolerAttacks/shackle';
 import { defineSlam, type SlamDef } from '../gaolerAttacks/slam';
+import { WARDEN_SLAM_REACH, WARDEN_STAKE_HITS, WARDEN_STRIP_REACH } from './wardenConstants';
 
 const SHACKLE_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <circle cx="32" cy="32" r="30" fill="#14171d"/>
@@ -34,20 +35,15 @@ const STRIP_IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/s
 </svg>`;
 
 /** Chains one hero to a stake that comes up beside them. */
-export function wardenShackle(id: string, numbers: ShackleNumbers, stakeHp: { solo: number; party: number }): AbilityStatic {
+export function wardenShackle(id: string, numbers: ShackleNumbers): AbilityStatic {
     return defineShackle({
         id,
         name: 'Shackle',
         image: SHACKLE_IMAGE,
         windupLabel: 'Shackle thrown',
-        tooltip: `Chains a hero to a stake for {${numbers.holdSec}} seconds; dodge it, or break the stake`,
+        tooltip: `Chains a hero to a stake for {${numbers.holdSec}} seconds; dodge it, or break the stake with {${WARDEN_STAKE_HITS}} hits`,
         numbers,
-        stake: {
-            characterId: GAOL_STAKE_CHARACTER_ID,
-            name: 'Gaol Stake',
-            hpSolo: stakeHp.solo,
-            hpParty: stakeHp.party,
-        },
+        stake: { characterId: GAOL_STAKE_CHARACTER_ID, name: 'Gaol Stake', health: { hits: WARDEN_STAKE_HITS } },
         color: JAILOR_IRON,
     });
 }
@@ -62,6 +58,7 @@ export function wardenSlam(id: string, numbers: SlamDef['numbers'], strike: BigS
         tooltip: `Slams a marked circle for {${strike.damage}} damage`,
         numbers,
         strike,
+        reach: WARDEN_SLAM_REACH,
     });
 }
 
@@ -75,6 +72,7 @@ export function wardenStrip(id: string, numbers: ChainLaneDef['numbers'], strike
         tooltip: `Whips a chain through the stake: {${strike.damage}} damage in a strip up to the first wall or pillar`,
         numbers,
         strike,
+        reach: WARDEN_STRIP_REACH,
         runsTo: 'solid',
     });
 }

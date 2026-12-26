@@ -24,7 +24,6 @@ import {
     HEAD_WARDEN_SHACKLE_ID,
     HEAD_WARDEN_SLAM,
     HEAD_WARDEN_SLAM_ID,
-    HEAD_WARDEN_STAKE_HP,
     HEAD_WARDEN_STRIP,
     HEAD_WARDEN_STRIP_ID,
     WARDEN_CALL,
@@ -34,6 +33,7 @@ import {
     WARDEN_FLICK_ID,
     WARDEN_NO_CHAINS_VARIABLE,
     WARDEN_SHACKLE_ID,
+    WARDEN_STAKE_HITS,
 } from './wardenConstants';
 import { A_MOMENT, addEnemy, addHero, cast, chained, clearFields, field, recordCasts, ROW_Y, stakes, step, type Cast } from './wardenTestField';
 
@@ -46,19 +46,15 @@ const addHeadWarden = (engine: GameEngine, at: Point = WARDEN_AT): Unit => addEn
 const idsOf = (casts: readonly Cast[]): string[] => casts.map((c) => c.abilityId);
 
 describe('his attacks', () => {
-    it.each([
-        [1, HEAD_WARDEN_STAKE_HP.solo],
-        [2, HEAD_WARDEN_STAKE_HP.party],
-    ])('the shackle holds one hero for its whole time, on his own chain and stake (party of %i)', (players, stakeHp) => {
+    it('the shackle holds one hero for its whole time, on his own chain and a Warden’s stake', () => {
         const engine = field();
-        engine.enemyScalingPlayerCount = players;
         const caster = placeTargetDummy(engine, WARDEN_AT, 'warden');
         const heroes = [addHero(engine, { x: 380, y: ROW_Y - 60 }, 'tiny_p1'), addHero(engine, { x: 420, y: ROW_Y + 60 }, 'tiny_p2')];
         cast(engine, caster, HEAD_WARDEN_SHACKLE_ID, heroes[0]!);
         step(engine, HEAD_WARDEN_SHACKLE.windupSec + A_MOMENT);
 
         expect(chained(heroes)).toEqual([heroes[0]]);
-        expect(stakes(engine).map((stake) => stake.hp)).toEqual([stakeHp]);
+        expect(stakes(engine).map((stake) => stake.hp)).toEqual([WARDEN_STAKE_HITS]);
         expect(chainOn(heroes[0]!)!.lengthPx).toBe(HEAD_WARDEN_SHACKLE.lengthPx);
 
         step(engine, HEAD_WARDEN_SHACKLE.holdSec - 2 * A_MOMENT);

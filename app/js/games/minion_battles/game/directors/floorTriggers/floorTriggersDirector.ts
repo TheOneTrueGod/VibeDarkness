@@ -17,7 +17,7 @@
 import { getBattleVariable, setBattleVariable } from '../../battleVariables';
 import { cellCentre } from '../../boardPieces/boardView';
 import { chainUnit } from '../../chains/chainOps';
-import { chainStakeSpawn, type ChainStake } from '../../chains/chainStake';
+import { raiseChainStake, type ChainStake } from '../../chains/chainStake';
 import type { EngineContext } from '../../EngineContext';
 import { isUnitAirborne } from '../../terrainEffects/tileTransitions';
 import { isUnitInRegion, unitMatchesTriggerFilter } from '../../triggers/TriggerManager';
@@ -140,11 +140,8 @@ function chainToFloor(
     unit: Unit,
     { engine, gameTime }: DirectorContext,
 ): void {
-    const spawn = chainStakeSpawn(effect.stake, stakeSpot(state, trigger, unit, engine), {
-        teamId: 'enemy',
-        playerCount: engine.enemyScalingPlayerCount,
-    });
-    const [stake] = spawnUnit(engine, spawn, 'abilitySpawn');
+    const at = { ...stakeSpot(state, trigger, unit, engine), teamId: 'enemy' as const, playerCount: engine.enemyScalingPlayerCount };
+    const stake = raiseChainStake(effect.stake, at, (definition) => spawnUnit(engine, definition, 'abilitySpawn')[0]);
     if (!stake) return;
     chainUnit(engine, unit, {
         anchorUnitId: stake.id,

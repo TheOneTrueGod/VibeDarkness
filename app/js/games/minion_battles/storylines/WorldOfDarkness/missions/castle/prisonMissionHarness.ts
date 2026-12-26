@@ -148,7 +148,7 @@ const NO_WAY_PX = 100_000;
 
 const HUSK_CHARACTER_ID = 'husk';
 /** Half the width of a husk's lunge, in radii of the husk, and how far it goes. */
-const GRASP_WIDTH_RADII = 1.2;
+const GRASP_WIDTH_RADII = 0.9;
 const GRASP_LENGTH_PX = 90;
 /** What the marked attacks do. Any other one (a shackle) is not worth leaving. */
 const STRIKES: Readonly<Record<string, { damage: number; big: boolean; bodyShare: number }>> = {
@@ -252,6 +252,8 @@ const isWarden = (unit: Unit): boolean => unit.characterId === WARDEN_CHARACTER_
 
 /** The living Wardens, the Head Warden among them. */
 export const wardensOf = (engine: GameEngine): Unit[] => engine.units.filter((u) => isWarden(u) && u.isAlive());
+
+export const ratsOf = (engine: GameEngine): Unit[] => engine.units.filter((u) => u.characterId === CELL_RAT_CHARACTER_ID && u.isAlive());
 
 /** Has this Warden noticed anybody? One who stands no guard always has. */
 export function isAwake(warden: Unit): boolean {

@@ -2,8 +2,8 @@
  * Husk Disease Cloud — a ranged volley of gas globs fired in a V (`resolveVSpread`): one lands on the
  * target, one each to its left and right ending behind it, so the cloud closes in around and behind the
  * target. Each lands as a 2x2 patch of the same `miasma` the Husk trails as it walks.
- * The landing deals no damage. The gas that stays slows the local time of units hostile to the
- * Husk; the Husk's own side, including itself, is left alone. The Husk is heavily slowed only
+ * Each landing deals a little damage to the enemies on its patch. The gas that stays deals none: it slows
+ * the local time of units hostile to the Husk; the Husk's own side, including itself, is left alone. The Husk is heavily slowed only
  * while winding up the lob (`windupMovement`), which ends when the globs launch — not for the
  * life of the gas.
  *
@@ -26,7 +26,7 @@ import type { ProjectileLaunchBehaviour } from '../../../abilities/CastBehaviour
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { PROJECTILE_PARTICLE_TRAIL_PRESETS } from '../../../game/effects/projectileParticleTrails';
 import { defineAbility } from '../../../abilities/defineAbility';
-import { getPixelTargetPosition } from '../../../abilities/targetHelpers';
+import { damageEnemiesInTiles, getPixelTargetPosition } from '../../../abilities/targetHelpers';
 import { placeTerrain } from '../../../abilities/passiveRunner';
 import type { PassivePlaceTerrainEffect } from '../../../abilities/passiveDef';
 import { resolveVSpread, type Point } from '../../../abilities/projectileLine';
@@ -49,6 +49,8 @@ export const DISEASE_CLOUD_ABILITY_ID = `${formatGroupId(AbilityGroupId.EnemyHus
 
 /** Projectiles per cast, fired in a V. */
 export const DISEASE_CLOUD_PROJECTILE_COUNT = 3;
+/** Damage a landing glob deals to each enemy on its patch. The gas it leaves deals none. */
+export const DISEASE_CLOUD_DAMAGE = 2;
 /** Side of each square patch, in cells (2x2), centred on the grid corner nearest the landing. */
 export const DISEASE_CLOUD_PATCH_CELLS = 2;
 /** Neighbouring patches touch edge to edge, so the three form one continuous band. */
@@ -213,13 +215,18 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
         // Above Husk Grasp (default 0): at range the Husk fences the target in; up close it grasps.
         priority: 1,
     },
-    // It only slows. Whom a Husk goes for is up to its Grasp.
+    // Its damage is a graze. Whom a Husk goes for is still up to its Grasp.
     canStrike: false,
     getRange: (_caster: Unit) => ({ minRange: 0, maxRange: DISEASE_CLOUD_TARGETING_RANGE }),
 
+    /** Base damage per landing (before modifiers); read by damage-per-round estimates. */
+    getDamage(): number {
+        return DISEASE_CLOUD_DAMAGE;
+    },
+
     getTooltipText(): string[] {
         return [
-            `Lob {${DISEASE_CLOUD_PROJECTILE_COUNT}} globs in a V: one at the target, one either side landing behind it, leaving gas for {${DISEASE_CLOUD_DURATION_SEC}s}. Enemies in the gas run at {${MIASMA_SLOW_TEMPO * 100}%} time for {${MIASMA_CLOUD_SLOW_SEC}s}`,
+            `Lob {${DISEASE_CLOUD_PROJECTILE_COUNT}} globs in a V: one at the target, one either side landing behind it. Each deals {${DISEASE_CLOUD_DAMAGE}} damage and leaves gas for {${DISEASE_CLOUD_DURATION_SEC}s}. Enemies in the gas run at {${MIASMA_SLOW_TEMPO * 100}%} time for {${MIASMA_CLOUD_SLOW_SEC}s}`,
         ];
     },
 
@@ -227,7 +234,17 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
         const eng = engine as EngineContext;
         const proj = projectile as Projectile;
         // Snap the landing to the nearest grid corner so the 2x2 patch sits on whole cells.
-        placeTerrain(caster, DISEASE_CLOUD_PATCH, eng, diseaseCloudPatchAnchor({ x: proj.x, y: proj.y }));
+        const landing = { x: proj.x, y: proj.y };
+        const anchor = diseaseCloudPatchAnchor(landing);
+        damageEnemiesInTiles({
+            engine: eng,
+            caster,
+            tiles: resolveDiseaseCloudImpactCells(landing),
+            origin: anchor,
+            damage: DISEASE_CLOUD_DAMAGE,
+            abilityId: DISEASE_CLOUD_ABILITY_ID,
+        });
+        placeTerrain(caster, DISEASE_CLOUD_PATCH, eng, anchor);
     },
 
     onAttackBlocked(_engine: unknown, _defender: Unit, _attackInfo: AttackBlockedInfo): void {},

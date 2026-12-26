@@ -8,7 +8,7 @@
 
 import type { FloorTriggerEffect } from '../../game/directors/floorTriggers/floorTriggersDirector';
 import type { WallTrapArrow } from '../../game/directors/wallTraps/wallTrapsDirector';
-import { WARDEN_SHACKLE, WARDEN_STAKE_HP } from '../12_enemy_warden/wardenConstants';
+import { WARDEN_SHACKLE, WARDEN_STAKE_HITS } from '../12_enemy_warden/wardenConstants';
 import { GAOL_STAKE_CHARACTER_ID, YARD_ARROW } from '../19_enemy_jailor/jailorConstants';
 
 export const WALL_ARROW_ID = '2001';
@@ -34,7 +34,7 @@ export const IRON_RING: Extract<FloorTriggerEffect, { kind: 'chain' }> = {
     abilityId: IRON_RING_ID,
     lengthPx: WARDEN_SHACKLE.lengthPx,
     holdSec: WARDEN_SHACKLE.holdSec,
-    stake: { characterId: GAOL_STAKE_CHARACTER_ID, name: 'Iron Ring', hpSolo: WARDEN_STAKE_HP.solo, hpParty: WARDEN_STAKE_HP.party },
+    stake: { characterId: GAOL_STAKE_CHARACTER_ID, name: 'Iron Ring', health: { hits: WARDEN_STAKE_HITS } },
 };
 /** From its chain coming off to the ring being ready again. */
 export const RING_RESET_SEC = 4;

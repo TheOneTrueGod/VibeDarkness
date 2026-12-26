@@ -2,7 +2,7 @@
  * Whom a unit's attacks can hit at all, so that its AI leaves everybody else alone.
  *
  * Each ability answers for itself (`AbilityStatic.canStrike`), by the rule its own hit uses: a grab cannot take hold
- * of everybody, a slowing cloud hits nobody. Whoever picks targets asks here and never looks at what the target is, so
+ * of everybody, a slowing cloud counts as hitting nobody, even if its landing grazes. Whoever picks targets asks here and never looks at what the target is, so
  * a new attack that some units shrug off needs no change to any AI.
  */
 

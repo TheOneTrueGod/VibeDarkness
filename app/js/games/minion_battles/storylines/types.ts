@@ -524,6 +524,11 @@ export interface LevelEventContinuousSpawn extends LevelEventBase {
      */
     maxUnits?: number;
     /**
+     * Optional cap per kind of enemy: an entry only spawns as many as keep its character at or under this many
+     * living units. Unlike `maxUnits`, nobody else on the team counts.
+     */
+    maxAliveOfKind?: number;
+    /**
      * Scale the spawn with how dark the arena is (`darkShare`: share of passable tiles in full darkness, sampled
      * only when a spawn check runs). Below `minShare` nothing spawns. Otherwise the interval runs from `atMin`
      * rounds (at `minShare`) to `atFull` rounds (fully dark), replacing `trigger.intervalRounds`, and each entry's

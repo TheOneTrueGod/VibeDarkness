@@ -20,6 +20,9 @@ export interface FlatDamageReduction {
     condition?: string;
 }
 
+/** Every hit, however hard, takes exactly 1 health: the unit's health is the number of hits it takes to kill it. */
+export const ONE_DAMAGE_PER_HIT: Readonly<FlatDamageReduction> = { amount: 1e9, floor: 1 };
+
 export type FlatReductionCondition = (unit: Unit) => boolean;
 
 const conditionRegistry = new Map<string, FlatReductionCondition>();
