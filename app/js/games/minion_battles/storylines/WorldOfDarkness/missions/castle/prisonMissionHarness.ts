@@ -117,8 +117,10 @@ const FIGHT_RANGE_PX = 420;
 const HUSK_NEAR_PX = 170;
 /** Rats are quicker than a fight with them is worth: they are only turned on when they are here. */
 const RAT_NEAR_PX = 130;
-/** Being this near a place is having been there. */
+/** This near the place they go to, heroes are there. */
 const REACHED_PX = 50;
+/** ... and this near is enough to have been there: somebody else may be standing on it. */
+const BEEN_THERE_PX = 80;
 /** This near the place they have to hold, heroes stay there whoever comes. */
 const HOLDING_PX = 3 * CELL_SIZE;
 /** A runner who has got no nearer for this long is held up, and fights. */
@@ -630,7 +632,7 @@ class Party {
         while (this.index < this.route.length) {
             const { until } = this.step;
             const at = this.placeOf(engine);
-            for (const hero of heroesOf(engine)) if (away(hero, at) < REACHED_PX) this.been.add(hero.ownerId);
+            for (const hero of heroesOf(engine)) if (away(hero, at) < BEEN_THERE_PX) this.been.add(hero.ownerId);
             if (until ? !until(engine) : this.been.size < this.kits.length) return;
             this.index++;
             this.been.clear();
@@ -1031,10 +1033,13 @@ class Watcher {
             const line = this.report.arrows[this.volleyOf.get(projectileId) ?? ''];
             const target = on.getUnit(targetUnitId);
             if (!line || !target) return;
-            if (target.isPlayerControlled()) line.heroesHit++;
-            if (this.news.get(targetUnitId)?.delete(this.volleyOf.get(projectileId)!)) line.tooLate++;
-            else line.creaturesHit++;
-            if (!target.isPlayerControlled() && !target.isAlive()) line.creaturesKilled++;
+            if (target.isPlayerControlled()) {
+                line.heroesHit++;
+                if (this.news.get(targetUnitId)?.delete(this.volleyOf.get(projectileId)!)) line.tooLate++;
+            } else {
+                line.creaturesHit++;
+                if (!target.isAlive()) line.creaturesKilled++;
+            }
         });
     }
 

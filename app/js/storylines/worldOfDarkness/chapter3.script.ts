@@ -267,6 +267,8 @@ export const chapter3Scripts = {
         name: 'The Long Walk',
         description: 'Past the portcullis a long lane climbs beside the open cells to the door of the cell block.',
         objectives: {
+            turn_drain_winch: 'Turn the winch in the drain room',
+            turn_cell_winch: 'Turn the winch in the open cell',
             turn_winch: 'Turn the winch at the top of the lane',
             reach_exit: 'Go through the cell block door',
         },
