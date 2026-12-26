@@ -14,7 +14,7 @@
 import type { CastBehaviour, CastBehaviourSetupContext, CastBehaviourTickContext, CastBehaviourInterruptContext } from './castBehaviourTypes';
 import type { SelectTargetDef } from './timingTargetDef';
 import type { ResolvedTarget } from '../game/types';
-import { clampLungeToTerrain } from './lungeTerrain';
+import { clampLungeToTerrain, moveLungerTo } from './lungeTerrain';
 
 /** See `SelectTargetDef.lunge`. */
 export interface SelectStepLunge {
@@ -91,8 +91,7 @@ export class StepLungeBehaviour implements CastBehaviour {
         const payload = ctx.behaviourPayload as StepLungePayload | undefined;
         if (!payload || payload.stopped || payload.distance <= 0) return;
         const travelled = payload.distance * ctx.windowProgress;
-        ctx.caster.x = payload.startX + payload.dirX * travelled;
-        ctx.caster.y = payload.startY + payload.dirY * travelled;
+        moveLungerTo(ctx.caster, ctx.engine, payload.startX + payload.dirX * travelled, payload.startY + payload.dirY * travelled);
         ctx.caster.invalidateMovementPath();
         ctx.caster.claimAbilityMovement();
     }

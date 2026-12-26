@@ -37,6 +37,7 @@ import { getAbility } from '../../../../abilities/AbilityRegistry';
 import { getEffectiveCastBehaviours, normalizeAbilityTimingsToIntervals, resolveAbilityTimingEntries } from '../../../../abilities/abilityTimings';
 import { ShapeStrikeBehaviour } from '../../../../abilities/CastBehaviours/ShapeStrikeBehaviour';
 import { resolveBehaviourTimingRef } from '../../../../abilities/castBehaviourTypes';
+import { findMeleeAimPixelInTargets } from '../../../../abilities/targeting';
 import { rayThroughRect, strikeShapesTouch, type Point, type StrikeShape, type WorldRect } from '../../../../abilities/strikeShapes';
 import type { ChargeNote } from '../../../../abilities/templates/ChargeAttack';
 import { HUSK_GRASP_ABILITY_ID, HUSK_GRASP_GRAB_DAMAGE } from '../../../../card_defs/11_enemy_husk/1101_HuskGrasp/1101Ability';
@@ -88,6 +89,7 @@ import {
     findWayOut,
     heroWalkSpeed,
     HeroBot,
+    hurtsStandingStill,
     type HeroBotAttack,
     type HeroBotStyle,
     type HeroBotView,
@@ -97,6 +99,14 @@ import {
 import { registerWorldOfDarknessSegments } from '../../registerSegments';
 import type { CastleMission } from './castleMission';
 import { cellCentre } from './castleSpawnPresets';
+// Last: loaded before the others, this one would load itself in a circle.
+import {
+    DISEASE_CLOUD_ABILITY_ID,
+    DISEASE_CLOUD_DAMAGE,
+    DISEASE_CLOUD_WINDUP_SEC,
+    resolveDiseaseCloudImpactCells,
+    resolveDiseaseCloudLandings,
+} from '../../../../card_defs/11_enemy_husk/1103_DiseaseCloud/1103Ability';
 
 const FIXED_DT = 1 / 60;
 /** Steps in a row without a tick (it is waiting for orders) after which nobody is going to answer any more. */
@@ -150,6 +160,8 @@ const HUSK_CHARACTER_ID = 'husk';
 /** Half the width of a husk's lunge, in radii of the husk, and how far it goes. */
 const GRASP_WIDTH_RADII = 0.9;
 const GRASP_LENGTH_PX = 90;
+/** Px a second a husk's glob flies. */
+const GLOB_SPEED = 180;
 /** What the marked attacks do. Any other one (a shackle) is not worth leaving. */
 const STRIKES: Readonly<Record<string, { damage: number; big: boolean; bodyShare: number }>> = {
     [WARDEN_SLAM_ID]: { damage: WARDEN_BIG_DAMAGE, big: true, bodyShare: WARDEN_BIG_STRIKE.bodyShare },
@@ -386,6 +398,38 @@ function biteOf(engine: GameEngine, rat: Unit): Threat[] {
     }];
 }
 
+/** The globs of the husks, from the wind-up until they come down: each hurts whoever stands on its cells then. */
+function globsOf(engine: GameEngine): Threat[] {
+    const { gameTime } = engine;
+    const glob = (at: Point, landsAt: number): Threat => {
+        const cells = resolveDiseaseCloudImpactCells(at);
+        return {
+            abilityId: DISEASE_CLOUD_ABILITY_ID,
+            damage: DISEASE_CLOUD_DAMAGE,
+            big: false,
+            announced: true,
+            from: landsAt,
+            until: landsAt,
+            touches: (_hero, x, y) => {
+                const { col, row } = cellOf({ x, y });
+                return cells.some((cell) => cell.col === col && cell.row === row);
+            },
+        };
+    };
+    const lobbed = engine.units.filter((u) => u.isAlive()).flatMap((husk) => {
+        const active = husk.activeAbilities.find((a) => a.abilityId === DISEASE_CLOUD_ABILITY_ID);
+        const left = active ? DISEASE_CLOUD_WINDUP_SEC - getCastElapsedAt(active, localNow(husk, gameTime)) : 0;
+        const aim = left > 0 ? findMeleeAimPixelInTargets(active!.targets) : null;
+        return aim ? resolveDiseaseCloudLandings(husk, aim).map((at) => glob(at, gameTime + left + away(husk, at) / GLOB_SPEED)) : [];
+    });
+    const flying = engine.projectiles.filter((p) => p.active && p.sourceAbilityId === DISEASE_CLOUD_ABILITY_ID).map((p) => {
+        const speed = Math.hypot(p.velocityX, p.velocityY) || GLOB_SPEED;
+        const left = Math.max(0, p.maxDistance - p.distanceTraveled) / speed;
+        return glob({ x: p.x + p.velocityX * left, y: p.y + p.velocityY * left }, gameTime + left);
+    });
+    return [...lobbed, ...flying];
+}
+
 interface ArrowFlight {
     abilityId: string;
     damage: number;
@@ -405,6 +449,7 @@ function arrowThreat({ abilityId, damage, from: { x: ax, y: ay }, angle, length,
         abilityId,
         damage,
         big: false,
+        announced: true,
         from: leavesAt,
         until: leavesAt + length / speed + room.sec,
         touches: (hero, x, y, at) => {
@@ -460,6 +505,7 @@ function threatsIn(engine: GameEngine): Threat[] {
         ...bodies.filter(isWarden).flatMap((w) => strikesOf(engine, w)),
         ...bodies.filter((u) => u.characterId === HUSK_CHARACTER_ID).flatMap((h) => graspOf(engine, h)),
         ...bodies.filter((u) => u.characterId === CELL_RAT_CHARACTER_ID).flatMap((r) => biteOf(engine, r)),
+        ...globsOf(engine),
         ...arrowsOf(engine, ARROW_ROOM),
     ];
 }
@@ -658,13 +704,15 @@ class Party {
 
     /**
      * Real time only: a hero who is still swinging cannot act, but may click. Another spot to walk to as soon as the swing
-     * lets go of their feet, when they stand where something big is about to land. Else their next blow: the game keeps
-     * that click for half a second, which is how a player lands a combo.
+     * lets go of their feet, when they stand where something big (or, unless they are greedy, something announced) is
+     * about to land. Else their next blow: the game keeps that click for half a second, which is how a player lands a combo.
      */
     orderWhileBusy(engine: GameEngine, hero: Unit): BattleOrder | null {
         const bell = bellOf(engine);
         const inDanger =
-            threatsIn(engine).some((t) => t.big && t.touches(hero, hero.x, hero.y, t.from)) ||
+            threatsIn(engine).some((t) => t.big
+                ? t.touches(hero, hero.x, hero.y, t.from)
+                : t.announced && this.style !== 'greedy' && hurtsStandingStill(engine, hero, t)) ||
             (bell?.phase === 'warning' && isStruckAt(bell, hero));
         if (!inDanger) {
             const next = this.order(engine, hero);

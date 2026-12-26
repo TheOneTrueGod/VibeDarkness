@@ -24,8 +24,7 @@ All paths are relative to `app/js/games/minion_battles/` unless they start with 
 ## State (2026-12-26)
 
 - **Both missions can be played from start to end** alone and in a party, in both modes, and are open on the mission map (the "coming soon" lock of the placeholders is gone).
-- **Tuning is still going on**, in the worktree, with bots. What is left to do is listed under Steps 12 and 13. Known: two or more heroes in real time lose too much health in Lights Out, and a sword hero in real time too much in The Long Walk.
-- Step 15 (final verification) comes after the tuning.
+- **Tuned with bots, once.** The user tunes the rest by hand. The final tables are under Steps 12 and 13; bot runs only when the user asks for them (skill `mission-playthroughs`, `*.playthrough.test.ts`).
 
 ## How mission 2 plays (22 x 44 cells, 58_46 below 58_45)
 
@@ -258,17 +257,26 @@ Files: `W/missions/026_west_wall_walk.ts`, `C/longWalkLayout.ts`, `C/longWalkMis
 
 Verify: `longWalkMission.test.ts`
 
-**Report.** Playable from the portcullis to the cell block with one, two and four heroes in both modes; **the numbers are still being tuned** (open points below).
+**Report.** Playable from the portcullis to the cell block with one, two and four heroes in both modes.
 
 - **As built, not as first planned:** three winches instead of one, each its own objective that opens the next bars: drain room (8 s), lowest open cell (9 s), winch room at the top (12 s). The drain never shuts before the last one is turned. A husk comes behind the first crowd, husks get up in the cells, and the Iron Warden's call brings rats out of the open cells as well.
 - **Never more than 8 rats alive** alone, 10 for two, 12 for more, both sources together. Packs of 3 / 4 / 5 / 5 every 8 s from the drain, 3 / 4 / 4 / 4 from the cells after his call. A plate is ready again after 4 s, so that it cannot go off before its own arrows have landed.
-- **Measured** (bots that cannot die, do not block and do not heal). Alone, careful: 119 to 132 s in turns with 13 to 33 health lost of 70 or 84, 143 to 184 s in real time with 45 to 64 lost. Alone, greedy: 34 to 112 lost, sometimes more than a hero has. In 20 runs no arrow without a way out, no quiet stretch over 6 s, 12 to 19 rats killed by arrows in a careful run in turns.
-- **Open, for the tuning pass:**
-  1. The sword hero in real time loses two to three times what they lose in turns, and is often in the middle of a swing when arrows are announced. First thing to look at.
-  2. Two heroes in real time: one careful sword hero would have died in one of two runs.
-  3. Two and four heroes and the runner to be measured again with the numbers as they are now.
-  4. Stepping on a plate on purpose: how many rats it is worth, and the way out, in both modes.
-  5. Two greedy bots can still block each other head on in the lane (harness only).
+- **The plate at the last winch** shoots across the lane outside as well, where the rats come up. Plates in the long lane are worth stepping on (about one rat a volley, and the Warden loses health to them); the ones in the drain room are there for the rats.
+- **Final table** (seeds 11 and 12, not used for tuning; health lost, lowest to highest hero). The bots cannot die, block or heal, so this is an upper bound.
+
+  | Heroes | Style | Turns | Real time |
+  |---|---|---|---|
+  | 1, sword | careful | 30 to 77%, 178 s | 45 to 46%, 171 s |
+  | 1, sword | greedy | 40 to 67%, 136 s | 71 to 89%, 165 s |
+  | 1, rocks | careful | 16 to 21%, 103 s | 43 to 74%, 138 s |
+  | 1, rocks | greedy | 60 to 79%, 107 s | 66 to 84%, 129 s |
+  | 1, either | runner | 26 to 81%, 88 to 103 s | 69 to 103%, 88 to 93 s |
+  | 2 | careful | 27 to 33%, 132 s | 19 to 45%, 138 s |
+  | 2 | greedy | 38 to 74%, 113 s | 44 to 80%, 168 s |
+  | 4 | careful | 14 to 66%, 142 s | 14 to 61%, 183 s |
+  | 4 | greedy | 41 to 83%, 133 s | 40 to 109%, 156 s |
+
+- **For tuning by hand:** a lone hero's runs differ a lot, mostly from rat bites while the Warden fight drags on; with four the husks' gas hurts most, so their number is the first thing to look at.
 
 ### Step 13: Lights Out, put together
 Depends on: Step 3, Step 4, Step 5, Step 6, Step 7, Step 10, Step 11
@@ -284,19 +292,26 @@ Files: `W/missions/027_royal_chambers.ts`, `C/lightsOutLayout.ts`, `C/lightsOutM
 
 Verify: `lightsOutMission.test.ts`
 
-**Report.** Playable from the door to the opened yard gate, alone and by two, in both modes; **the numbers are still being tuned** (the checked items above are built, the open ones are listed here).
+**Report.** Playable from the door to the opened yard gate, alone and by two, in both modes.
 
 - **As built:** the Jailor walks to his bell and rings when somebody reaches the first window; every lamp but two cells goes out and any hero outside them is struck for 12. Husks follow each dark. The Iron Warden guards the south corridor. The bell waits while everybody is in the Listening Room, or in the office before the winch. The winch brings the Head Warden, and from then on the bell strikes the office too, with 6 s of warning instead of 5. When he falls the bell stops, and the Jailor opens the yard gate.
 - **The bell hits heroes only:** lanternite nests, pets, illusions and companions lose nothing. The two cells with sleepers are never the lit pair (`neverTogether`, a general option of the shelter strike).
 - **Head Warden:** 40 health + 85 per hero (125 alone, where the Iron Warden has 90).
-- **Measured** (bots that cannot die, 1 to 3 runs a row, health lost per hero out of 70 or 84): alone 142 to 206 s, 26 to 42 lost, nobody would have died, hit by the bell 3 times in 99. Two in turns: careful 206 s, 34 lost; greedy 183 s, 84 lost.
-- **Open, for the tuning pass:**
-  1. Parties in real time lose far too much: two careful heroes 122 each, four 209. About half is the husks' cloud: fewer husks at once for parties first.
-  2. Not checked: both scenes at the chair play, the light wave leaves no husk, the gate opens by itself after 14 s.
-  3. Test cases to write: the first bell with nobody else awake, no bell while all are in the Listening Room, a checkpoint during a warning and during a lock.
-  4. One party run reported somebody in a wall or a shut gate for a moment.
-  5. The bell is fair by walking distance from every corridor tile; not checked with a Warden or a husk in the way.
-  6. The final table on seeds not used for tuning.
+- **Few husks for any party:** never more than two at once out of the corridor, one with a Warden's call. More of them followed a party into the light and cost it far more than the bell did.
+- **Doorways:** the bell never lights a cell with an enemy in its doorway, unless the hero is inside already; if there is no other in reach it waits, 10 s at most.
+- **Checked:** both scenes at the chair play; the last light leaves no husk; the gate opens by itself 14 s after they reach it when the Jailor does not come. A Warden who steps into a doorway after the bell has rung can cost somebody the 12 damage: 7 times in about 70 when it was set up on purpose.
+- **Final table** (seeds 11 to 14, not used for tuning; average health lost). The bots cannot die, block or heal, so this is an upper bound.
+
+  | Heroes | Style | Turns | Struck by the bell | Real time | Struck by the bell |
+  |---|---|---|---|---|---|
+  | 1 | careful | 24%, 162 s | 0 of 17 | 29%, 208 s | 0 of 20 |
+  | 1 | greedy | 63%, 134 s | 0 of 15 | 21%, 145 s | 0 of 14 |
+  | 2 | careful | 29%, 184 s | 0 of 42 | 39%, 276 s | 0 of 54 |
+  | 2 | greedy | 96%, 194 s | 8 of 44 | 61%, 214 s | 1 of 42 |
+  | 4 | careful | 36%, 188 s | 6 of 88 | 47%, 286 s | 3 of 124 |
+  | 4 | greedy | 92%, 214 s | 23 of 104 | 74%, 239 s | 11 of 92 |
+
+- **For tuning by hand:** alone it is on the soft side. The levers are `size` and `maxAliveByPlayers` of `lights_out_husks`. Three heroes were not measured.
 
 ### Step 14: The plan page and the docs
 Depends on: Step 12, Step 13
@@ -320,8 +335,13 @@ Depends on: Step 2, Step 3, Step 4, Step 5, Step 6, Step 7, Step 8, Step 9, Step
 Model: opus (failures can be in any of the engine pieces)
 Files: whatever a failure needs, in the files of the step that owns them
 
-- [ ] Run every test file listed above once, in parallel groups, plus `card_defs/19_enemy_jailor/*.test.ts`, `W/missions/castlePath.test.ts`, `C/*.test.ts`, `game/triggers/*.test.ts`, the ability registry, bestiary, unit sprite and mission registry tests. Then `npm run test:sim`. Fix what fails.
-- [ ] Browser (orchestrator): both missions in the mission furnishings Storybook, `castle-traps`, `shelter-strike`, the Jailor effects entry, the plan page, and both missions started in the app if that is possible without an account of the user's.
+- [x] Run every test file listed above once, in parallel groups (no `*.playthrough.test.ts`), plus `card_defs/19_enemy_jailor/*.test.ts`, `W/missions/castlePath.test.ts`, `C/*.test.ts`, `game/triggers/*.test.ts`, the ability registry, bestiary, unit sprite and mission registry tests. Then `npm run test:sim`. Fix what fails.
+- [x] Browser (orchestrator): both missions in the mission furnishings Storybook, `castle-traps`, `shelter-strike`, the Jailor effects entry, the plan page, and both missions started in the app if that is possible without an account of the user's.
+
+**Report.** 1665 ordinary tests of everything touched, the 224 battle scenarios and the type check pass. No bot playthrough was run for this step: the last ones, during tuning, were before the final lunge fix (`moveLungerTo`) and before the bot runs moved to `*.playthrough.test.ts`.
+
+- **Looked at in the browser:** both missions in `mission-furnishings`, `castle-traps` (also the plate at the last winch), `shelter-strike`, the plan page, and both missions in the real battle view with a frozen engine. Neither was started from the mission map in the app.
+- **Engine faults found on the way and fixed, for every mission:** who ends up in a wall comes straight out of it and not out on the far side; a gate waits for somebody dashing through; nobody is placed in a shut gate when a mission starts; a lunge no longer ends inside a wall's corner (5 damage).
 
 ## Parallel layout
 

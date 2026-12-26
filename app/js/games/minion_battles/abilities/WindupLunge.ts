@@ -3,7 +3,7 @@ import type { Unit } from '../game/units/Unit';
 import type { AbilityStatic } from './Ability';
 import type { ActiveAbility, ResolvedTarget } from '../game/types';
 import { findMeleeAimPixelInTargets } from './targeting';
-import { clampLungeToTerrain } from './lungeTerrain';
+import { clampLungeToTerrain, moveLungerTo } from './lungeTerrain';
 
 export interface WindupLungeConfig {
     /** Max lunge distance in px (base, before terrain/research modifiers). */
@@ -153,8 +153,8 @@ export function advanceWindupLunge(
     // Linear interpolation over the windup duration.
     const progress = windupEnd > 0 ? Math.min(1, currentTime / windupEnd) : 1;
 
-    unit.x = payload.lungeStartX + dirX * actualLunge * progress;
-    unit.y = payload.lungeStartY + dirY * actualLunge * progress;
+    const travelled = actualLunge * progress;
+    moveLungerTo(unit, engine, payload.lungeStartX + dirX * travelled, payload.lungeStartY + dirY * travelled);
     unit.invalidateMovementPath();
     unit.claimAbilityMovement();
 }

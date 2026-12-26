@@ -9,6 +9,8 @@
 import { describe, expect, it } from 'vitest';
 import { HEAD_WARDEN_CHARACTER_ID, WARDEN_CHARACTER_ID } from '../../../../card_defs/12_enemy_warden/wardenConstants';
 import { ROCKS_KIT, SWORD_KIT } from '../../../../card_defs/19_enemy_jailor/jailorFightHarness';
+import { SHELTER_STRIKE_DIRECTOR } from '../../../../game/directors/shelterStrike/shelterStrikeDirector';
+import type { GameEngine } from '../../../../game/GameEngine';
 import { ROYAL_CHAMBERS } from '../027_royal_chambers';
 import { LIGHTS_OUT_WARDEN_CELL, LIGHTS_OUT_WINCH_CELL, LIGHTS_OUT_WINCH_TURNED, LISTENING_CHAIR_CELL } from './lightsOutLayout';
 import { defeat, goTo, leaveBy, playMission, standAt, variableIs, type MissionReport } from './prisonMissionHarness';
@@ -19,6 +21,7 @@ const SOLO = [ROCKS_KIT];
 const PAIR = [SWORD_KIT, ROCKS_KIT];
 
 const YARD_GATE_ID = 'lights_out_yard_gate';
+const BELL_ID = 'lights_out_bell';
 const EXIT_CELL = ROYAL_CHAMBERS.exitCell!;
 
 const ROUTE = [
@@ -57,5 +60,18 @@ describe('Lights Out, played by bots', () => {
                 );
             });
         }
+
+        it(`plays on the same from saves while the bell warns and while the bars are shut (${mode})`, () => {
+            // The second bell too: by then a husk is about.
+            const play = (restoreAt: number[], listen?: (engine: GameEngine) => void): MissionReport =>
+                playMission({ mission: ROYAL_CHAMBERS, route: ROUTE, kits: SOLO, style: 'careful', seed: 7, realTime, maxSeconds: 50, restoreAt, listen });
+            const straight = play([]);
+            const saves = straight.bells.slice(0, 2).flatMap(({ at, landedAt }) => [(at + landedAt) / 2, landedAt + 0.5]);
+            // Heard at the start as well, before any save.
+            const phases: string[] = [];
+            const report = play(saves, (engine) => phases.push(engine.directorManager.getState(BELL_ID, SHELTER_STRIKE_DIRECTOR)!.phase));
+            expect(phases.slice(1)).toEqual(['warning', 'locked', 'warning', 'locked']);
+            expect(report.fingerprint).toBe(straight.fingerprint);
+        });
     }
 });

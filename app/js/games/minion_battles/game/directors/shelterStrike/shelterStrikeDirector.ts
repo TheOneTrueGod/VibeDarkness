@@ -4,8 +4,8 @@
  *
  * - **On a cue:** it begins when `cueVariable` rises. From then on, in order:
  *   1. *Waiting*, usually no time at all: while every living hero is in a `quietAreas` cell, while an enemy is casting
- *      one of `waitsForCasts`, or while a hero on a chain could not get to any shelter. The last two hold it for
- *      `maxWaitSec` at most.
+ *      one of `waitsForCasts`, or while a hero could not get to any shelter for a chain they are on or an enemy in the
+ *      doorway. The last two hold it for `maxWaitSec` at most.
  *   2. *Warning*, `strike.warnSec` (half as long again in real time, `warningSeconds`): it picks `safeCount` shelters,
  *      puts out every lamp of `lampGroupIds` except the ones that belong to them, and marks the rest of the area.
  *   3. *The strike*: every hero whose middle is in the area and not in a safe shelter takes `strike.damage`, by the
@@ -14,10 +14,10 @@
  *      out or in).
  *   4. The gates open and the lamps that it put out come back on.
  * - **Which ones are safe** (`shelterChoice.ts`): one every hero can walk to in time from where they stand, on their
- *   chain if they have one; the pair that keeps the longest walk short, and not the ones that were safe last time as
- *   long as others will do. Heroes outside the area are in no danger and do not count, unless all of them are.
- *   Of `neverTogether` it picks one at most. `firstSafe` settles the first ones by hand, unless nobody could get to
- *   them, or somebody's chain would not let them.
+ *   chain if they have one, and without an enemy in its doorway unless they are inside; the pair that keeps the
+ *   longest walk short, and not the ones that were safe last time as long as others will do. Heroes outside the area
+ *   are in no danger and do not count, unless all of them are. Of `neverTogether` it picks one at most. `firstSafe`
+ *   settles the first ones by hand, unless nobody could get to them, or somebody's chain would not let them.
  * - A cue that comes while one is under way is dropped. It stops for good when `stopWhenVariable` is 1 or more: a strike
  *   that has not landed never does, the lamps come back on and the gates open.
  * - It hits heroes and nobody else: they are the ones who can walk to a shelter. Pets, illusions, companions and
@@ -35,7 +35,7 @@ import type { TeamId } from '../../teams';
 import { chainOn } from '../../units/components/chainBind';
 import { peekPetState } from '../../units/components/petComponent';
 import type { Unit } from '../../units/Unit';
-import { isCloneUnit } from '../../units/unitTag';
+import { hasUnitTag, isCloneUnit, UnitTag } from '../../units/unitTag';
 import { warningSeconds } from '../../warningTime';
 import { defineDirectorType, type DirectorContext } from '../directorTypes';
 import { touchesCellArea, type CellArea } from '../gate/gateDirector';
@@ -88,7 +88,10 @@ export interface ShelterStrikeDirectorConfig {
     quietAreas?: readonly CellArea[];
     /** Abilities that hold a hero down: it does not begin while an enemy is casting one. */
     waitsForCasts?: readonly string[];
-    /** Longest it waits for a cast or a chain. Time that everybody spends in a quiet area does not count. */
+    /**
+     * Longest it waits for a cast, a chain or an enemy in the way. Time that everybody spends in a quiet area does not
+     * count.
+     */
     maxWaitSec: number;
     /** Battle variable that is 1 from the beginning of the warning until the gates open again. */
     runningVariable?: string;
@@ -160,12 +163,10 @@ function isHoldingCastRunning({ waitsForCasts = [] }: ShelterStrikeDirectorConfi
 
 const isOnChain = (hero: Unit): boolean => chainOn(hero) !== null;
 
-/** Seconds each of these heroes needs to each shelter, in the order of the config. */
-function walksToShelters({ shelters }: ShelterStrikeDirectorConfig, heroes: readonly Unit[], engine: EngineContext): number[][] {
-    return heroes.map((hero) => {
-        const walkTo = walkSecondsFrom(engine, hero);
-        return shelters.map(({ area }) => walkTo(area));
-    });
+/** For each shelter: an enemy stands in its doorway. The stake of a chain does not count: one gets past it. */
+function doorwaysBlocked({ shelters }: ShelterStrikeDirectorConfig, engine: EngineContext): boolean[] {
+    const enemies = engine.units.filter((u) => u.isAlive() && u.teamId === STRIKE_TEAM && !hasUnitTag(u, UnitTag.Structure));
+    return shelters.map(({ doorway }) => enemies.some((u) => touchesCellArea(doorway, u, u.radius)));
 }
 
 /** The longest walk that still leaves some of the warning. */
@@ -173,11 +174,28 @@ function longestFairWalk({ strike }: ShelterStrikeDirectorConfig, engine: Engine
     return Math.max(0, warningSeconds(engine, strike.warnSec) - SPARE_SEC);
 }
 
-/** A hero is on a chain that keeps every shelter out of reach. */
-function isSomebodyHeldAway(config: ShelterStrikeDirectorConfig, heroes: readonly Unit[], engine: EngineContext): boolean {
-    const chained = heroesInDanger(config, heroes).filter(isOnChain);
+interface HeroWalks {
+    /** Seconds to each shelter, in the order of the config. Infinity with an enemy in the way, unless all are. */
+    walks: number[];
+    /** No shelter is in reach, but one would be without the chain or the enemy in the way: both pass. */
+    isHeldAway: boolean;
+}
+
+function walksToShelters(config: ShelterStrikeDirectorConfig, heroes: readonly Unit[], engine: EngineContext): HeroWalks[] {
     const withinSec = longestFairWalk(config, engine);
-    return walksToShelters(config, chained, engine).some((walks) => walks.every((sec) => sec > withinSec));
+    const isInReach = (sec: number): boolean => sec <= withinSec;
+    const isBlocked = doorwaysBlocked(config, engine);
+    return heroes.map((hero) => {
+        const walkTo = walkSecondsFrom(engine, hero);
+        const all = config.shelters.map(({ area }) => walkTo(area));
+        const free = all.map((sec, i) => (sec > 0 && isBlocked[i] ? Infinity : sec));
+        if (free.some(isInReach)) return { walks: free, isHeldAway: false };
+        return { walks: all, isHeldAway: isOnChain(hero) || all.some(isInReach) };
+    });
+}
+
+function isSomebodyHeldAway(config: ShelterStrikeDirectorConfig, heroes: readonly Unit[], engine: EngineContext): boolean {
+    return walksToShelters(config, heroesInDanger(config, heroes), engine).some(({ isHeldAway }) => isHeldAway);
 }
 
 // --- The four steps ----------------------------------------------------------------
@@ -204,7 +222,7 @@ function mayBegin(state: ShelterStrikeState, { engine, gameTime }: DirectorConte
 function pickSafe({ config, begun, safe }: ShelterStrikeState, engine: EngineContext): string[] {
     const { shelters, safeCount, firstSafe = [], neverTogether = [] } = config;
     const heroes = heroesInDanger(config, livingHeroes(engine));
-    const walks = walksToShelters(config, heroes, engine);
+    const walks = walksToShelters(config, heroes, engine).map((hero) => hero.walks);
     const withinSec = longestFairWalk(config, engine);
     const indexesOf = (ids: readonly string[]): number[] => ids.map((id) => shelters.findIndex((s) => s.id === id));
 
