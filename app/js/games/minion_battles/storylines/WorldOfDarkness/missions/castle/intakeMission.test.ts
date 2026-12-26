@@ -6,14 +6,15 @@
 
 import { describe, expect, it } from 'vitest';
 import { ROCKS_KIT, SWORD_KIT } from '../../../../card_defs/19_enemy_jailor/jailorFightHarness';
+import { ROUND_DURATION } from '../../../../game/gameConstants';
 import type { GameEngine } from '../../../../game/GameEngine';
 import type { Unit } from '../../../../game/units/Unit';
 import { CELL_SIZE } from '../../../../terrain/TerrainGrid';
-import { BARRACKS_WING, INTAKE_WARDEN_OBJECTIVE_ID } from '../025_barracks_wing';
+import { BARRACKS_WING, INTAKE_SQUARE_WARDEN_OBJECTIVE_ID, INTAKE_WINCH_WARDEN_OBJECTIVE_ID } from '../025_barracks_wing';
 import { CASTLE_EXIT_OBJECTIVE_ID } from './castleMission';
 import { cellCentre } from './castleSpawnPresets';
 import { SECOND_WARDEN_CELL } from './intakeLayout';
-import { gateOpenness, isAwake, playIntake, startIntake, wardensOf, type IntakeOptions, type IntakeReport } from './intakeMissionHarness';
+import { gateOpenness, isAwake, playIntake, ratsOf, startIntake, wardensOf, type IntakeOptions, type IntakeReport } from './intakeMissionHarness';
 
 /** Far longer than any of these runs takes: one that gets here is stuck. */
 const STUCK_SECONDS = 500;
@@ -69,7 +70,7 @@ describe('The Intake, played by bots', () => {
             const report = play({ realTime });
             expectSoundRun(report);
             expectGatesInOrder(report);
-            // The door shuts behind the party before anything else moves, and nobody by the beds has to wake up.
+            // The door shuts behind the party before anything else moves, and the patrols can be slipped past.
             expect(report.gates[0]).toMatchObject({ id: ENTRY, isOpen: false });
             expect(report.gates.filter((g) => g.id === ENTRY)).toHaveLength(1);
             expect(Math.min(...report.sleepersWokeAt, Infinity)).toBeGreaterThan(report.wardens[0]!.wokeAt);
@@ -114,16 +115,18 @@ describe('The Intake without a fight', () => {
         const expectNoWayOut = (): void => {
             put(hero, exit.col, exit.row);
             run(1);
-            expect(engine.isObjectiveCompleted(INTAKE_WARDEN_OBJECTIVE_ID)).toBe(false);
+            expect(engine.isObjectiveCompleted(INTAKE_WINCH_WARDEN_OBJECTIVE_ID)).toBe(false);
             expect(engine.isObjectiveCompleted(CASTLE_EXIT_OBJECTIVE_ID)).toBe(false);
             expect(engine.state.levelEventManager.isTerminal).toBe(false);
         };
         expectNoWayOut();
+        expect(engine.isObjectiveCompleted(INTAKE_SQUARE_WARDEN_OBJECTIVE_ID)).toBe(false);
         kill(engine, first);
         expectNoWayOut();
+        expect(engine.isObjectiveCompleted(INTAKE_SQUARE_WARDEN_OBJECTIVE_ID)).toBe(true);
         kill(engine, second);
         run(3);
-        expect(engine.isObjectiveCompleted(INTAKE_WARDEN_OBJECTIVE_ID)).toBe(true);
+        expect(engine.isObjectiveCompleted(INTAKE_WINCH_WARDEN_OBJECTIVE_ID)).toBe(true);
         expect(engine.state.levelEventManager.getTerminalOutcome()?.kind).toBe('victory');
     });
 
@@ -157,8 +160,49 @@ describe('The Intake without a fight', () => {
         expect(isAwake(second)).toBe(true);
     });
 
-    it('has light on every tile of both fights, and none in the hall before its bars open', () => {
-        const { engine, run } = start();
+    it('sends rats in by the entrance from when its door shuts until the portcullis opens', () => {
+        const { engine, hero, run } = start();
+        const seen = new Set<string>();
+        const newRats = (): Unit[] => ratsOf(engine).filter((rat) => !seen.has(rat.id) && seen.add(rat.id));
+        run(6);
+        expect(newRats()).toEqual([]);
+        put(hero, 28, 15);
+        for (let wave = 0; wave < 3; wave++) {
+            run(ROUND_DURATION / 2 + 0.1);
+            const rats = newRats();
+            expect(rats).toHaveLength(2);
+            for (const rat of rats) expect(rat.y).toBeGreaterThan(16 * CELL_SIZE);
+        }
+        for (const warden of wardensOf(engine)) kill(engine, warden);
+        run(1);
+        newRats();
+        run(ROUND_DURATION);
+        expect(newRats()).toEqual([]);
+    });
+
+    it('has husks patrol the bunkhouse from one end to the other', () => {
+        const { engine, hero, run } = start();
+        // Out of everybody's way: nothing wakes the husks.
+        put(hero, 42, 2);
+        hero.maxHp = hero.hp = 100_000;
+        const husks = engine.units.filter((u) => u.unitAITreeId === 'sentryPatrol');
+        const reach = husks.map(() => ({ west: Infinity, east: 0 }));
+        for (let second = 0; second < 25; second++) {
+            run(1);
+            husks.forEach((husk, i) => {
+                const col = husk.x / CELL_SIZE;
+                reach[i] = { west: Math.min(reach[i]!.west, col), east: Math.max(reach[i]!.east, col) };
+            });
+        }
+        expect(husks).toHaveLength(2);
+        for (const { west, east } of reach) {
+            expect(west).toBeLessThan(27);
+            expect(east).toBeGreaterThan(39);
+        }
+    });
+
+    it('has light on every tile of both fights, and none in either room before its lights come on', () => {
+        const { engine, hero, run } = start();
         const lightOn = (cols: [number, number], rows: [number, number]): number[] => {
             const out: number[] = [];
             for (let col = cols[0]; col <= cols[1]; col++) {
@@ -170,6 +214,11 @@ describe('The Intake without a fight', () => {
         };
         const hall = () => lightOn([1, 20], [4, 17]);
         run(1);
+        // Where the party starts, and not the square beyond the west doorway.
+        expect(engine.getLightAt(Math.floor(hero.x / CELL_SIZE), Math.floor(hero.y / CELL_SIZE))).toBeGreaterThan(0);
+        expect(Math.max(...lightOn([34, 42], [1, 11]))).toBe(0);
+        put(hero, 26, 11);
+        run(2);
         expect(Math.min(...lightOn([23, 42], [1, 11]))).toBeGreaterThan(0);
         expect(Math.max(...lightOn([5, 16], [4, 17]))).toBe(0);
         kill(engine, wardensInOrder(engine)[0]!);

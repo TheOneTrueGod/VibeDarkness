@@ -7,7 +7,7 @@ import type { AbilityStatic } from '../../abilities/Ability';
 import type { CastBehaviourBaseContext } from '../../abilities/castBehaviourTypes';
 import type { Point } from '../../abilities/strikeShapes';
 import { stakeSpot } from './aim';
-import { defineBigAttack, type BigStrikeRules, type GaolerAttackText } from './bigAttack';
+import { defineBigAttack, type BigStrikeRules, type GaolerAttackText, type StrikeReach } from './bigAttack';
 import { closingAreaEdge, firstSolidPoint } from './laneReach';
 
 /**
@@ -19,6 +19,7 @@ export type LaneEnd = 'bars' | 'solid';
 export interface ChainLaneDef extends GaolerAttackText {
     numbers: { width: number; windupSec: number; recoverSec: number };
     strike: BigStrikeRules;
+    reach?: StrikeReach;
     runsTo: LaneEnd;
 }
 
@@ -26,10 +27,11 @@ function laneEnd({ caster, engine }: CastBehaviourBaseContext, through: Point, r
     return runsTo === 'bars' ? closingAreaEdge(engine, caster, through) : firstSolidPoint(engine.terrainManager, caster, through);
 }
 
-export function defineChainLane({ numbers, strike, runsTo, ...text }: ChainLaneDef): AbilityStatic {
+export function defineChainLane({ numbers, strike, runsTo, reach, ...text }: ChainLaneDef): AbilityStatic {
     return defineBigAttack(strike, {
         ...text,
         timing: numbers,
+        reach,
         targets: [{ type: 'unit', label: 'Target' }],
         shapes: (ctx) => {
             const { caster } = ctx;

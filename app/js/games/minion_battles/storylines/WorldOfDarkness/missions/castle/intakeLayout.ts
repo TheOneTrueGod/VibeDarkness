@@ -7,13 +7,13 @@
  * its two doorways into the counting square (north-east), and west through the hall to the portcullis.
  */
 
-import { ENEMY_HUSK } from '../../../../constants/enemyConstants';
+import { ENEMY_CELL_RAT, ENEMY_HUSK } from '../../../../constants/enemyConstants';
 import { WARDEN_CALL_VARIABLE } from '../../../../card_defs/12_enemy_warden/wardenConstants';
 import type { CellReleaseCell } from '../../../../game/directors/cellRelease/cellReleaseDirector';
 import type { DirectorConfig } from '../../../../game/directors/directorConfig';
 import type { CellArea } from '../../../../game/directors/gate/gateDirector';
 import { WALL_CRYSTAL_TILE_DEFAULTS } from '../../../specialTileDefs';
-import type { EnemySpawnDef, SpecialTilePlacement } from '../../../types';
+import type { EnemySpawnDef, LevelEvent, SpawnRect, SpecialTilePlacement } from '../../../types';
 
 type Cell = { col: number; row: number };
 
@@ -36,6 +36,8 @@ export const INTAKE_DONE = 'intake_done';
 
 /** The bunkhouse past the way in: once somebody is here the door shuts behind the party. */
 export const INTAKE_BUNKHOUSE_AREA: Readonly<CellArea> = { col: 24, row: 13, cols: 18, rows: 5 };
+/** The counting square's floor: its lights come on when somebody walks in. */
+export const INTAKE_SQUARE_AREA: Readonly<CellArea> = { col: 23, row: 1, cols: 20, rows: 11 };
 /** The hall's floor between its two walls, to tell when somebody has come in. */
 export const INTAKE_HALL_AREA: Readonly<CellArea> = { col: 2, row: 4, cols: 18, rows: 14 };
 
@@ -44,14 +46,17 @@ export const FIRST_WARDEN_CELL: Readonly<Cell> = { col: 35, row: 7 };
 /** The second stands at the winch, between the four pillars. */
 export const SECOND_WARDEN_CELL: Readonly<Cell> = { col: 10, row: 10 };
 
-/** Two husks by their beds, in the east half of the bunkhouse: there is a way round them to the west doorway. */
+/** Two husks who start by their beds, in the east half of the bunkhouse. The lane between their two rows stays free. */
 export const BUNKHOUSE_HUSK_CELLS: readonly Cell[] = [
     { col: 38, row: 14 },
     { col: 38, row: 17 },
 ];
 
-/** Each of them walks this many tiles east past the beds and back. */
-export const BUNKHOUSE_HUSK_ROUND_TILES = 2;
+/** Each of them walks its row between these columns, first east and then the whole way to the west wall. */
+export const BUNKHOUSE_HUSK_ROUND_COLUMNS = [40, 25] as const;
+
+/** Just inside the door from the barracks lane: the rats come in here behind the party. */
+const RAT_CELLS: Readonly<SpawnRect> = { minCol: 32, maxCol: 33, minRow: 18, maxRow: 19 };
 
 /** The two doorways from the bunkhouse to the square. The Warden calls his husks in through them. */
 const BUNKHOUSE_DOORWAYS: readonly CellReleaseCell[] = [26, 38].map((col) => ({
@@ -120,13 +125,19 @@ const crystals = (dormant: boolean, cells: readonly (readonly [col: number, row:
     }));
 
 export const INTAKE_CRYSTALS: readonly SpecialTilePlacement[] = [
-    // The square is kept lit, and so is the way in, by the one across from the door.
-    ...crystals(false, [[22, 1, 6], [43, 1, 6], [27, 0, 8], [37, 0, 8], [24, 12, 3], [41, 12, 3], [33, 12, 6]]),
+    // The one light of the square before the party is in it: beside the west doorway from the bunkhouse.
+    ...crystals(false, [[25, 12, 3]]),
+    // Beside the door the party comes in by, so that they do not start in the dark. None of it reaches the square.
+    ...crystals(false, [[34, 19, 2]]),
+    // The square, dark until somebody walks in, then all at once (`INTAKE_SQUARE_ROOM`).
+    ...crystals(true, [[22, 1, 6], [43, 1, 6], [27, 0, 8], [37, 0, 8], [40, 12, 3], [33, 12, 6]]),
     // Both ends of the bunkhouse, for whoever stops beside them.
     ...crystals(true, [[23, 15, 6], [42, 15, 6]]),
     // The hall, on its pillars and in its corners: dark until its bars open, then all at once (`INTAKE_HALL_ROOM`).
     ...crystals(true, [[7, 7], [14, 7], [7, 13], [14, 13], [1, 5], [20, 5], [1, 16], [20, 16]]),
 ];
+/** The bunkhouse and the square, walls included. */
+export const INTAKE_SQUARE_ROOM: Readonly<CellArea> = { col: 22, row: 0, cols: 22, rows: 22 };
 /** The whole room of the hall, walls included. */
 export const INTAKE_HALL_ROOM: Readonly<CellArea> = { col: 0, row: 0, cols: 22, rows: 22 };
 
@@ -141,6 +152,27 @@ const CALLED_HUSKS_ID = 'intake_called_husks';
 
 /** Husks come in pairs, and never a pair before the last one is dead. World seconds. */
 const HUSK_PAIRS = { warnSeconds: 2, delaySeconds: 12 } as const;
+
+/** Rats, for as long as the prison is shut: this many, this often. */
+const RATS = { count: 2, everyRounds: 0.5 } as const;
+
+/** Rats out of the entrance from the moment `afterTrigger` fires until `untilTrigger` does. */
+export function intakeRats(gates: { afterTrigger: string; untilTrigger: string }): LevelEvent {
+    return {
+        type: 'continuousSpawn',
+        trigger: { intervalRounds: RATS.everyRounds },
+        spawns: [
+            {
+                characterId: ENEMY_CELL_RAT.characterId,
+                unitAITreeId: ENEMY_CELL_RAT.unitAITreeId!,
+                spawnCount: RATS.count,
+                spawnBehaviour: 'anywhere',
+                spawnRect: RAT_CELLS,
+            },
+        ],
+        ...gates,
+    };
+}
 
 export function intakeDirectors(): DirectorConfig[] {
     return [

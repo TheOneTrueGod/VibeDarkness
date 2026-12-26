@@ -24,6 +24,7 @@ import {
     stormSpellCircleEffectDef,
 } from './spellCircleEffects';
 import { LAYERED_SPELL_CIRCLE_EFFECT_TYPE, layeredSpellCircleEffectDef } from './layeredSpellCircle';
+import { IRON_REACH_EFFECT_TYPE, ironReachEffectDef } from './ironReachEffects';
 import { JAILOR_EFFECT_DEFS } from './jailorEffects';
 import { grabConvergePuffEffectDef, unitFlashEffectDef } from './grabEffects';
 import { alertMarkEffectDef } from './alertMarkEffects';
@@ -225,6 +226,7 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [POLYGON_FADE_EFFECT_TYPE]: polygonFadeEffectDef,
     [GROUND_SLAM_EFFECT_TYPE]: groundSlamEffectDef,
     [CHAIN_SWING_EFFECT_TYPE]: chainSwingEffectDef,
+    [IRON_REACH_EFFECT_TYPE]: ironReachEffectDef,
     [BEAM_SEGMENT_EFFECT_TYPE]: beamSegmentEffectDef,
     [LIGHTNING_BOLT_EFFECT_TYPE]: lightningBoltEffectDef,
     [STORM_SPARK_EFFECT_TYPE]: stormSparkEffectDef,

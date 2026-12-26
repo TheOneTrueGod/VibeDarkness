@@ -2,7 +2,7 @@
 
 import type { AbilityStatic } from '../../../abilities/Ability';
 import { defineSlam } from '../../gaolerAttacks/slam';
-import { WARDEN_BIG_DAMAGE, WARDEN_SLAM, WARDEN_SLAM_ID } from '../wardenConstants';
+import { WARDEN_BIG_DAMAGE, WARDEN_SLAM, WARDEN_SLAM_ID, WARDEN_SLAM_REACH } from '../wardenConstants';
 import { WARDEN_BIG_STRIKE } from '../wardenStrikes';
 
 const IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
@@ -21,4 +21,5 @@ export const SlamAbility_1202: AbilityStatic = defineSlam({
     tooltip: `Slams a marked circle for {${WARDEN_BIG_DAMAGE}} damage`,
     numbers: WARDEN_SLAM,
     strike: WARDEN_BIG_STRIKE,
+    reach: WARDEN_SLAM_REACH,
 });

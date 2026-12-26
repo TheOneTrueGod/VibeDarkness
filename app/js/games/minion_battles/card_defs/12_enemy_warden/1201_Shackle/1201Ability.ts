@@ -3,7 +3,7 @@
 import type { AbilityStatic } from '../../../abilities/Ability';
 import { GAOL_STAKE_CHARACTER_ID, JAILOR_IRON } from '../../19_enemy_jailor/jailorConstants';
 import { defineShackle } from '../../gaolerAttacks/shackle';
-import { WARDEN_SHACKLE, WARDEN_SHACKLE_ID, WARDEN_STAKE_HP } from '../wardenConstants';
+import { WARDEN_SHACKLE, WARDEN_SHACKLE_ID, WARDEN_STAKE_HITS } from '../wardenConstants';
 
 const IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <circle cx="32" cy="32" r="30" fill="#14171d"/>
@@ -18,13 +18,12 @@ export const ShackleAbility_1201: AbilityStatic = defineShackle({
     name: 'Shackle',
     image: IMAGE,
     windupLabel: 'Shackle thrown',
-    tooltip: `Chains a hero to a stake for {${WARDEN_SHACKLE.holdSec}} seconds; dodge it, or break the stake`,
+    tooltip: `Chains a hero to a stake for {${WARDEN_SHACKLE.holdSec}} seconds; dodge it, or break the stake with {${WARDEN_STAKE_HITS}} hits`,
     numbers: WARDEN_SHACKLE,
     stake: {
         characterId: GAOL_STAKE_CHARACTER_ID,
         name: 'Gaol Stake',
-        hpSolo: WARDEN_STAKE_HP.solo,
-        hpParty: WARDEN_STAKE_HP.party,
+        health: { hits: WARDEN_STAKE_HITS },
     },
     color: JAILOR_IRON,
 });

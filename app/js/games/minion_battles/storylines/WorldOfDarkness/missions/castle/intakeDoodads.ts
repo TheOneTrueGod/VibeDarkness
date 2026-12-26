@@ -38,7 +38,7 @@ function bunkhouse(): DoodadPlacement[] {
 
 // --- The counting square -----------------------------------------------------------
 
-/** Iron staples in the floor where the slow ones were chained. */
+/** Rings the slow ones were chained to, each on a stone block of its own (Brick in the room's terrain): solid, and cover. */
 const STAKE_CELLS = [
     [27, 4],
     [38, 4],

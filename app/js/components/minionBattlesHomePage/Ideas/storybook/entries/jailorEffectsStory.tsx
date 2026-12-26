@@ -13,7 +13,8 @@ import type { AbilityEngineContext } from '../../../../../games/minion_battles/a
 import { getEffectiveCastBehaviours, normalizeAbilityTimingsToIntervals } from '../../../../../games/minion_battles/abilities/abilityTimings';
 import { MeleeAttackBehaviour } from '../../../../../games/minion_battles/abilities/CastBehaviours/MeleeAttack';
 import { ShapeStrikeBehaviour } from '../../../../../games/minion_battles/abilities/CastBehaviours/ShapeStrikeBehaviour';
-import type { CastBehaviourTickContext } from '../../../../../games/minion_battles/abilities/castBehaviourTypes';
+import { InstantBehaviour } from '../../../../../games/minion_battles/abilities/CastBehaviours/InstantBehaviour';
+import { resolveBehaviourTimingRef, type CastBehaviourTickContext } from '../../../../../games/minion_battles/abilities/castBehaviourTypes';
 import type { StrikeShape } from '../../../../../games/minion_battles/abilities/strikeShapes';
 import { SlamAbility_1202 } from '../../../../../games/minion_battles/card_defs/12_enemy_warden/1202_Slam/1202Ability';
 import { ChainStripAbility_1203 } from '../../../../../games/minion_battles/card_defs/12_enemy_warden/1203_ChainStrip/1203Ability';
@@ -110,6 +111,8 @@ interface PreviewScene {
     /** Length of one loop, in seconds. */
     period: number;
     cues: Cue[];
+    /** How far a unit is drawn from its place at `t` seconds into the loop (a caster's lunge). */
+    offset?(unit: Unit, t: number): { x: number; y: number } | null;
     /** The warning at `t` seconds into the loop. */
     warn?(gr: LabelledPreviewGraphics, t: number): void;
     /** Anything on the floor under the units: chains, a ruler, the yard's edge. */
@@ -153,13 +156,28 @@ function castScene(
     } as unknown as CastBehaviourTickContext;
     behaviour.onSetup(ctx);
     const shapes = (payloads[key] as { shapes: StrikeShape[] }).shapes;
-    behaviour['_onLand']?.(ctx, { shapes, hit: [hero], touched: [hero] });
     const at = end - from;
     const active = { abilityId: ability.id, startTime: 0, castBehaviourPayloads: payloads } as unknown as ActiveAbility;
+    // What leaves his hand on the way to the mark, each at its own moment of the windup.
+    caster.activeAbilities = [active];
+    const cues: Cue[] = [];
+    const collect = (when: number) => cues.push(...battle.effects.splice(0).map((effect) => ({ effect, at: when })));
+    for (const interval of normalizeAbilityTimingsToIntervals(ability.abilityTimings)) {
+        for (const entry of getEffectiveCastBehaviours(interval) ?? []) {
+            if (!(entry.behaviour instanceof InstantBehaviour) || interval.end > end) continue;
+            entry.behaviour.onTick({ ...ctx, isFirstTick: true, isLastTick: true });
+            collect(resolveBehaviourTimingRef(entry.timingStart, interval.start, interval.end) - from);
+        }
+    }
+    behaviour['_onLand']?.(ctx, { shapes, hit: [hero], touched: [hero] });
+    collect(at);
+    caster.activeAbilities = [];
     return {
         units: battle.engine.units,
         period: at + 1.6,
-        cues: battle.effects.map((effect) => ({ effect, at })),
+        cues,
+        offset: (unit, t) =>
+            (unit === caster && ability.getCasterRenderOffset?.(caster, active, t + from, { gameTime: t + from })) || null,
         warn: (gr, t) => {
             if (t < at) ability.renderActivePreview?.(gr, caster, active, t + from, battle.host);
         },
@@ -529,7 +547,11 @@ function PreviewStage({
                             : paused
                               ? (at / 100) * scene.period
                               : ((now - start) / 1000) % scene.period;
-                    for (const { unit, visual } of units) syncUnitCharacterSpriteIfNeeded(visual, unit, unitContext);
+                    for (const { unit, visual } of units) {
+                        syncUnitCharacterSpriteIfNeeded(visual, unit, unitContext);
+                        const { x, y } = scene.offset?.(unit, t) ?? { x: 0, y: 0 };
+                        visual.position.set(unit.x + x, unit.y + y);
+                    }
                     pen.clear();
                     scene.warn?.(pen, t);
                     for (const cue of cues) {

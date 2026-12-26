@@ -9,6 +9,7 @@ import { grantAbilityUses } from '../../abilities/abilityUses';
 import type { Point, StrikeShape } from '../../abilities/strikeShapes';
 import { ENEMY_IRON_WARDEN } from '../../constants/enemyConstants';
 import { getBattleVariable } from '../../game/battleVariables';
+import { IRON_REACH_EFFECT_TYPE, type IronReachEffectData } from '../../game/effect_defs/ironReachEffects';
 import type { GameEngine } from '../../game/GameEngine';
 import { resetGameObjectIdCounter } from '../../game/GameObject';
 import { createUnitFromSpawnConfig } from '../../game/units';
@@ -29,7 +30,7 @@ import {
     TINY_BATTLE_PLAYER_ID,
 } from '../../testing/harness/buildTinyBattleEngine';
 import { resolveParallelOrderPause } from '../../testing/runner/SimulationRunner';
-import { GAOL_STAKE_CHARACTER_ID, GAOL_STAKE_HP_PARTY, GAOL_STAKE_HP_SOLO, JAILOR_TALLY_VARIABLE } from '../19_enemy_jailor/jailorConstants';
+import { GAOL_STAKE_CHARACTER_ID, JAILOR_TALLY_VARIABLE } from '../19_enemy_jailor/jailorConstants';
 import {
     WARDEN_BASE_HP,
     WARDEN_BIG_DAMAGE,
@@ -43,7 +44,7 @@ import {
     WARDEN_SHACKLE_ID,
     WARDEN_SLAM,
     WARDEN_SLAM_ID,
-    WARDEN_STAKE_HP,
+    WARDEN_STAKE_HITS,
     WARDEN_STRIP,
     WARDEN_STRIP_ID,
 } from './wardenConstants';
@@ -138,19 +139,13 @@ describe('shackle', () => {
     const NEAR = { x: 380, y: ROW_Y - 60 };
     const FAR = { x: 420, y: ROW_Y + 60 };
 
-    it.each([
-        [1, WARDEN_STAKE_HP.solo, GAOL_STAKE_HP_SOLO],
-        [2, WARDEN_STAKE_HP.party, GAOL_STAKE_HP_PARTY],
-    ])('chains a hero for as long as it holds, to a stake weaker than the Jailor’s (party of %i)', (players, stakeHp, jailorStakeHp) => {
+    it('chains a hero for as long as it holds', () => {
         const engine = field();
-        engine.enemyScalingPlayerCount = players;
         const caster = placeTargetDummy(engine, CASTER_AT, 'warden');
         const hero = addHero(engine, NEAR);
         cast(engine, caster, WARDEN_SHACKLE_ID, hero);
         step(engine, WARDEN_SHACKLE.windupSec + A_MOMENT);
 
-        expect(stakes(engine).map((stake) => stake.hp)).toEqual([stakeHp]);
-        expect(stakeHp).toBeLessThan(jailorStakeHp);
         const bind = chainOn(hero)!;
         expect(bind.anchorUnitId).toBe(stakes(engine)[0]!.id);
         expect(bind.expiresAt! - bind.startedAt).toBeCloseTo(WARDEN_SHACKLE.holdSec);
@@ -159,6 +154,23 @@ describe('shackle', () => {
         step(engine, WARDEN_SHACKLE.holdSec);
         expect(chainOn(hero)).toBeNull();
         expect(stakes(engine)).toEqual([]);
+    });
+
+    it.each([1, 2])('holds to a stake that breaks at the third hit, however hard they are (party of %i)', (players) => {
+        const engine = field();
+        engine.enemyScalingPlayerCount = players;
+        const hero = addHero(engine, NEAR);
+        cast(engine, placeTargetDummy(engine, CASTER_AT, 'warden'), WARDEN_SHACKLE_ID, hero);
+        step(engine, WARDEN_SHACKLE.windupSec + A_MOMENT);
+        const [stake] = stakes(engine);
+        for (const [i, damage] of [500, 1, 30].entries()) {
+            expect(stake!.hp).toBe(WARDEN_STAKE_HITS - i);
+            expect(chainOn(hero)).not.toBeNull();
+            stake!.takeDamage(damage, hero.id, engine.eventBus);
+            step(engine, 0.1);
+        }
+        expect(stakes(engine)).toEqual([]);
+        expect(chainOn(hero)).toBeNull();
     });
 
     it('takes one hero, however hurt he is', () => {
@@ -215,6 +227,35 @@ describe('slam', () => {
         expect(hero.maxHp - hero.hp).toBe(leaves ? 0 : WARDEN_BIG_DAMAGE);
         // Nobody keeps a tally of his misses: that is the Jailor's.
         expect(getBattleVariable(engine, JAILOR_TALLY_VARIABLE)).toBe(0);
+    });
+});
+
+describe('what crosses the gap to the mark', () => {
+    it.each([
+        [WARDEN_SLAM_ID, WARDEN_SLAM.windupSec, 400],
+        [WARDEN_STRIP_ID, WARDEN_STRIP.windupSec, GRID_COLS * CELL_SIZE],
+    ])('%s: a weight gets to the mark as the blow lands, and he lunges at it', (abilityId, windupSec, markX) => {
+        const engine = field();
+        const caster = placeTargetDummy(engine, { x: 200, y: ROW_Y }, 'warden');
+        const hero = addHero(engine, { x: 400, y: ROW_Y });
+        const reaches: { data: IronReachEffectData; arrivesAt: number }[] = [];
+        const addEffect = engine.addEffect.bind(engine);
+        engine.addEffect = (effect) => {
+            const data = effect.effectData as unknown as IronReachEffectData;
+            if (effect.effectType === IRON_REACH_EFFECT_TYPE) reaches.push({ data, arrivesAt: engine.gameTime + effect.duration * data.landAt });
+            addEffect(effect);
+        };
+        cast(engine, caster, abilityId, hero);
+        const startedAt = engine.gameTime;
+        const ability = getAbility(abilityId)!;
+        const lunge = () => ability.getCasterRenderOffset!(caster, caster.activeAbilities[0]!, engine.gameTime, engine)?.x ?? 0;
+        step(engine, windupSec / 2);
+        expect(lunge()).toBe(0);
+        step(engine, windupSec / 2);
+        expect(lunge()).toBeGreaterThan(10);
+        expect(reaches).toHaveLength(1);
+        expect(reaches[0]!.data.toX).toBeCloseTo(markX);
+        expect(Math.abs(reaches[0]!.arrivesAt - startedAt - windupSec)).toBeLessThan(0.05);
     });
 });
 

@@ -11,4 +11,6 @@ The elite of the prison wing: the Jailor's chain, strip and slam a size smaller,
 
 - **The call** only adds one to `WARDEN_CALL_VARIABLE`. What comes is up to the mission: a director or level event listens to it.
 - **One chain at a time:** the script shackles only when nobody is on a chain of his. The strip and the first slam have to land while it holds: `ironWarden.test.ts` checks it after a change of timings.
+- **His stake** breaks at the third hit, however hard the hits are (`WARDEN_STAKE_HITS`); the Jailor's posts have health.
+- **What crosses the gap** to a slam or a strip is `WARDEN_SLAM_REACH` and `WARDEN_STRIP_REACH` (see `StrikeReach`): drawing only.
 - No `aiSettings` on `ENEMY_IRON_WARDEN`: they would make him step back while a cast recovers.

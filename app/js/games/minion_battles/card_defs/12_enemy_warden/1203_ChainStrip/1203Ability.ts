@@ -2,7 +2,7 @@
 
 import type { AbilityStatic } from '../../../abilities/Ability';
 import { defineChainLane } from '../../gaolerAttacks/chainLane';
-import { WARDEN_BIG_DAMAGE, WARDEN_STRIP, WARDEN_STRIP_ID } from '../wardenConstants';
+import { WARDEN_BIG_DAMAGE, WARDEN_STRIP, WARDEN_STRIP_ID, WARDEN_STRIP_REACH } from '../wardenConstants';
 import { WARDEN_BIG_STRIKE } from '../wardenStrikes';
 
 const IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
@@ -20,5 +20,6 @@ export const ChainStripAbility_1203: AbilityStatic = defineChainLane({
     tooltip: `Whips a chain through the stake: {${WARDEN_BIG_DAMAGE}} damage in a strip up to the first wall or pillar`,
     numbers: WARDEN_STRIP,
     strike: WARDEN_BIG_STRIKE,
+    reach: WARDEN_STRIP_REACH,
     runsTo: 'solid',
 });

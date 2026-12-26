@@ -33,8 +33,7 @@ export const ShackleAbility_1902: AbilityStatic = defineShackle({
     stake: {
         characterId: GAOL_STAKE_CHARACTER_ID,
         name: 'Gaol Stake',
-        hpSolo: GAOL_STAKE_HP_SOLO,
-        hpParty: GAOL_STAKE_HP_PARTY,
+        health: { solo: GAOL_STAKE_HP_SOLO, party: GAOL_STAKE_HP_PARTY },
     },
     color: JAILOR_IRON,
     secondHeroAtHealth: JAILOR_LOCKDOWN_AT,

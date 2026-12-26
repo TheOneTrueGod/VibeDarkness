@@ -22,6 +22,7 @@ import { Effect } from '../../game/effects/Effect';
 import { getCastElapsedAt } from '../../game/time/actorClock';
 import type { ActiveAbility, ResolvedTarget } from '../../game/types';
 import { enemySpawnDefToSpawnDefinition } from '../../game/units/spawning/adapters';
+import { ONE_DAMAGE_PER_HIT } from '../../game/units/flatDamageReduction';
 import type { Unit } from '../../game/units/Unit';
 import { UNIT_SIZE_MAP } from '../../game/units/unit_defs/unitConstants';
 import { getUnitDefEntry, type UnitDefId } from '../../game/units/unit_defs/unitDef';
@@ -43,12 +44,17 @@ export interface ShackleNumbers {
     holdSec: number;
 }
 
-/** The unit a chained hero is tied to. Its health is a number of hits, so the party size only picks which. */
+/**
+ * How long a stake lasts: health by party size (one hero, or more), or a number of hits of which every one takes
+ * exactly 1 (`ONE_DAMAGE_PER_HIT`), whoever lands it.
+ */
+export type StakeHealth = { solo: number; party: number } | { hits: number };
+
+/** The unit a chained hero is tied to. */
 export interface ShackleStake {
     characterId: string;
     name: string;
-    hpSolo: number;
-    hpParty: number;
+    health: StakeHealth;
 }
 
 export interface ShackleDef extends GaolerAttackText {
@@ -112,7 +118,9 @@ function besideHero(engine: AbilityEngineContext, caster: Unit, hero: Unit): Poi
 function raiseStake(engine: AbilityEngineContext, caster: Unit, hero: Unit, stake: ShackleStake): Unit | undefined {
     const { x, y } = besideHero(engine, caster, hero);
     const base = getUnitDefEntry(stake.characterId as UnitDefId)?.baseSpawn;
-    return engine.spawnUnit?.(
+    const { health } = stake;
+    const byHits = 'hits' in health;
+    const raised = engine.spawnUnit?.(
         {
             characterId: stake.characterId,
             name: stake.name,
@@ -120,12 +128,14 @@ function raiseStake(engine: AbilityEngineContext, caster: Unit, hero: Unit, stak
             abilities: [],
             unitAITreeId: 'boundFixture',
             ...(base ? enemySpawnDefToSpawnDefinition(base) : {}),
-            hp: (engine.enemyScalingPlayerCount ?? 1) > 1 ? stake.hpParty : stake.hpSolo,
+            hp: byHits ? health.hits : (engine.enemyScalingPlayerCount ?? 1) > 1 ? health.party : health.solo,
             teamId: caster.teamId,
             placement: { kind: 'fixedWorld', x, y },
         },
         'abilitySpawn',
     )[0];
+    if (raised && byHits) raised.flatDamageReductions = [{ ...ONE_DAMAGE_PER_HIT }];
+    return raised;
 }
 
 // --- Drawing ------------------------------------------------------------------------

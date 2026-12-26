@@ -4,9 +4,9 @@ The attacks every gaoler of the prison wing has, as factories: each takes a tabl
 
 | File | Owns |
 |---|---|
-| `bigAttack.ts` | `BigStrikeRules` (damage, colour, body share, `onMiss`) and `defineBigAttack`, `bigStrike`, `landBigStrike`: he plants himself, the floor is marked, it lands. One rules object per gaoler. |
+| `bigAttack.ts` | `BigStrikeRules` (damage, colour, body share, `onMiss`) and `defineBigAttack`, `bigStrike`, `landBigStrike`: he plants himself, the floor is marked, it lands. One rules object per gaoler. The optional `reach` (`StrikeReach`) draws how the blow gets there: he lunges, and a weight on a chain arrives as it lands (`game/effect_defs/ironReachEffects.ts`). |
 | `slam.ts`, `chainLane.ts` | `defineSlam`: a circle where the target stood. `defineChainLane`: a strip over the target's stake; `runsTo` says where it ends (`bars` or `solid`). |
-| `shackle.ts` | `defineShackle`: the mark that follows a hero, the stake, the chain. `secondHeroAtHealth` lets one cast take two. |
+| `shackle.ts` | `defineShackle`: the mark that follows a hero, the stake, the chain. A stake has health by party size, or a number of `hits`. `secondHeroAtHealth` lets one cast take two. |
 | `closeSwing.ts` | `defineCloseSwing`: the light hit round him, cast by the `proximityCast` component. |
 | `aim.ts`, `laneReach.ts`, `airMarks.ts` | Who and where a cast is aimed, how far a lane runs, words and rings in the air. |
 

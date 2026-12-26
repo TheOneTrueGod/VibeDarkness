@@ -21,7 +21,7 @@ import {
     WARDEN_STRIP_ID,
 } from '../../../../card_defs/12_enemy_warden/wardenConstants';
 import { WARDEN_BIG_STRIKE } from '../../../../card_defs/12_enemy_warden/wardenStrikes';
-import { GAOL_STAKE_CHARACTER_ID } from '../../../../card_defs/19_enemy_jailor/jailorConstants';
+import { CELL_RAT_CHARACTER_ID, GAOL_STAKE_CHARACTER_ID } from '../../../../card_defs/19_enemy_jailor/jailorConstants';
 import { heroesOf, type HeroKit } from '../../../../card_defs/19_enemy_jailor/jailorFightHarness';
 import { parseBattleRules } from '../../../../game/battleRules';
 import { liveChainOn } from '../../../../game/chains/chainGeometry';
@@ -61,6 +61,8 @@ const FIGHT_RANGE_PX = 420;
 /** Husks this near go first. */
 const HUSK_NEAR_PX = 170;
 const HUSK_CHARACTER_ID = 'husk';
+/** Rats this near are worth a swing; farther ones come by themselves. */
+const RAT_NEAR_PX = 90;
 const WARDEN_BIG_ATTACK_IDS: readonly string[] = [WARDEN_SLAM_ID, WARDEN_STRIP_ID];
 /** Half the width of a husk's lunge, in radii of the husk, and how far it goes. */
 const GRASP_WIDTH_RADII = 1.2;
@@ -139,6 +141,10 @@ export function calledHusksOf(engine: GameEngine): Unit[] {
     return engine.units.filter((u) => u.characterId === HUSK_CHARACTER_ID && u.isAlive() && u.unitAITreeId !== 'sentryPatrol');
 }
 
+export function ratsOf(engine: GameEngine): Unit[] {
+    return engine.units.filter((u) => u.characterId === CELL_RAT_CHARACTER_ID && u.isAlive());
+}
+
 const GATE_IDS: readonly string[] = intakeDirectors().filter((d) => d.type === 'gate').map((d) => d.id);
 
 /** 1 open, 0 shut. */
@@ -151,7 +157,7 @@ const isHeld = (husk: Unit): boolean => husk.unitAITreeId === 'boundFixture';
 /** Everybody who is after the party right now. */
 function hunters(engine: GameEngine): Unit[] {
     const husks = engine.units.filter((u) => u.characterId === HUSK_CHARACTER_ID && u.isAlive() && !isHeld(u) && !isSleepingSentry(u));
-    return [...wardensOf(engine).filter(isAwake), ...husks];
+    return [...wardensOf(engine).filter(isAwake), ...husks, ...ratsOf(engine)];
 }
 
 const away = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -226,7 +232,10 @@ function viewFor(engine: GameEngine, hero: Unit): HeroBotView {
     const enemies = hunters(engine).sort((a, b) => away(a, hero) - away(b, hero));
     const warden = enemies.find((u) => u.characterId === WARDEN_CHARACTER_ID) ?? null;
     const husks = enemies.filter((u) => u.characterId === HUSK_CHARACTER_ID);
-    const near = husks.filter((u) => away(u, hero) < HUSK_NEAR_PX);
+    const near = [
+        ...husks.filter((u) => away(u, hero) < HUSK_NEAR_PX),
+        ...enemies.filter((u) => u.characterId === CELL_RAT_CHARACTER_ID && away(u, hero) < RAT_NEAR_PX),
+    ];
     return {
         threats: [...wardensOf(engine).flatMap((w) => strikesOf(engine, w)), ...husks.flatMap((h) => graspOf(engine, h))],
         prey: [
@@ -341,6 +350,9 @@ export interface IntakeReport {
     /** Groups of called husks, and the most called husks alive at once. */
     huskPairs: number;
     mostCalledHusks: number;
+    /** Rats that came in, and the most alive at once. */
+    rats: number;
+    mostRats: number;
     huskGrabs: number;
     calls: number;
     /** From the first Warden waking to the last one dying: longest world seconds in which no enemy attacked. */
@@ -363,7 +375,7 @@ export function playIntake(options: IntakeOptions): IntakeReport {
     const report: IntakeReport = {
         won: false, seconds: 0, fingerprint: '', wardens: [], diedAt: {}, heroHealth: {}, damage: {},
         pressure: { neither: { seconds: 0, damage: 0 }, chained: { seconds: 0, damage: 0 }, husks: { seconds: 0, damage: 0 }, both: { seconds: 0, damage: 0 } },
-        chains: 0, stakesBroken: 0, huskPairs: 0, mostCalledHusks: 0, huskGrabs: 0, calls: 0,
+        chains: 0, stakesBroken: 0, huskPairs: 0, mostCalledHusks: 0, rats: 0, mostRats: 0, huskGrabs: 0, calls: 0,
         longestQuiet: { seconds: 0, until: 0 }, marks: { onHero: 0, noWayOut: [], inTheDark: 0 }, gates: [], sleepersWokeAt: [], problems: [],
     };
     for (const hero of heroesOf(engine)) {
@@ -378,6 +390,7 @@ export function playIntake(options: IntakeOptions): IntakeReport {
     const chainsSeen = new Set<string>();
     const husksSeen = new Set<string>();
     const marksSeen = new Set<string>();
+    const ratsSeen = new Set<string>();
     const awakeSleepers = new Set<string>();
     /** 1 open, 0 shut, as they last stood still. */
     const gatesAt = new Map(GATE_IDS.map((id) => [id, gateOpenness(engine, id)]));
@@ -484,8 +497,13 @@ export function playIntake(options: IntakeOptions): IntakeReport {
         }
         report.mostCalledHusks = Math.max(report.mostCalledHusks, called.length);
 
+        const rats = ratsOf(on);
+        for (const rat of rats) ratsSeen.add(rat.id);
+        report.rats = ratsSeen.size;
+        report.mostRats = Math.max(report.mostRats, rats.length);
+
         const isFight = wokeAt.size > 0 && wardensOf(on).length > 0;
-        const enemies = on.units.filter((u) => u.isAlive() && (u.characterId === WARDEN_CHARACTER_ID || u.characterId === HUSK_CHARACTER_ID));
+        const enemies = on.units.filter((u) => u.isAlive() && [WARDEN_CHARACTER_ID, HUSK_CHARACTER_ID, CELL_RAT_CHARACTER_ID].includes(u.characterId));
         quiet = isFight && enemies.every((u) => u.activeAbilities.length === 0) ? quiet + FIXED_DT : 0;
         if (quiet > report.longestQuiet.seconds) report.longestQuiet = { seconds: quiet, until: now };
 

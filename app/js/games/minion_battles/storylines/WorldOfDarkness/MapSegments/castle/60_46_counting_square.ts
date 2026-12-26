@@ -5,6 +5,7 @@
  * (60_47) comes up into one long bunkhouse; two 2-wide doorways, one at either end, lead on into the
  * counting square, where the garrison and later the prisoners were counted. The wing path crosses
  * the square on rows 9-11: west to the intake hall, east to the great hall. No door north.
+ * Five 1x1 stone blocks in it carry the rings the prisoners were chained to.
  * No light spots unless listed in the POIs: the castle is meant to be dark.
  */
 
@@ -26,11 +27,11 @@ export const SEGMENT_60_46_COUNTING_SQUARE: CastleSegment = {
         [B, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, B],
         [R, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, B],
         [R, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, R],
-        [R, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, R],
+        [R, D, D, D, D, B, D, D, D, D, D, D, D, D, D, D, B, D, D, D, D, R],
         [B, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, R],
+        [B, D, D, D, D, D, D, D, D, D, B, D, D, D, D, D, D, D, D, D, D, B],
         [B, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, B],
-        [B, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, B],
-        [B, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, B],
+        [B, D, D, D, D, B, D, D, D, D, D, D, D, D, D, D, B, D, D, D, D, B],
         [D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D],
         [D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D],
         [D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D],
@@ -46,8 +47,8 @@ export const SEGMENT_60_46_COUNTING_SQUARE: CastleSegment = {
         [B, B, B, B, B, B, B, B, B, B, D, D, B, B, B, B, B, B, B, B, B, B],
     ],
     pointsOfInterest: [
-        // Middle of the counting square.
-        { id: '60_46_counting_square', label: 'Counting Square', col: 10, row: 6, type: 'patrol_point' },
+        // Middle of the counting square, below the block in its centre.
+        { id: '60_46_counting_square', label: 'Counting Square', col: 10, row: 7, type: 'patrol_point' },
         // West end of the bunkhouse.
         { id: '60_46_bunks_west', label: 'West Bunks', col: 4, row: 15, type: 'enemySpawn' },
         // East end of the bunkhouse.

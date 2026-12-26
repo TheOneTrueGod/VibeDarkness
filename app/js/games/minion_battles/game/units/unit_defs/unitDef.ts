@@ -139,7 +139,7 @@ import { BOARD_PIECE_COMPONENT } from '../components/boardPiece';
 import { REFLECTION_COMPONENT } from '../components/reflection';
 import { LOOP_SEQUENCE_SHOUT_PROVIDER, SHOUT_ON_HIT_COMPONENT } from '../components/shoutOnHit';
 import type { BoardLastStandDef, BoardMovesetId } from '../../boardPieces/boardTypes';
-import type { DamageTakenMultiplier, FlatDamageReduction } from '../flatDamageReduction';
+import { ONE_DAMAGE_PER_HIT, type DamageTakenMultiplier, type FlatDamageReduction } from '../flatDamageReduction';
 import type { UnitRenderOptions } from '../unitRenderOptions';
 import type { AttackScriptDef } from '../unitAI/scriptedBoss/attackScript';
 import {
@@ -1102,8 +1102,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         perceptionRange: 400,
         creatureType: 'dark_creature',
         tags: [UnitTag.CcImmune, UnitTag.BleedImmune],
-        // Every hit takes exactly 1.
-        flatDamageReductions: [{ amount: 1e9, floor: 1 }],
+        flatDamageReductions: [ONE_DAMAGE_PER_HIT],
         components: [
             componentSpec(REFLECTION_COMPONENT, {
                 reflectionCharacterId: 'familiar_raven_reflection',

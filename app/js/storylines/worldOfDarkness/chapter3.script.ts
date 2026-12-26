@@ -236,7 +236,8 @@ export const chapter3Scripts = {
         name: 'The Intake',
         description: 'The barracks were turned into the way into a prison. Somebody in there is still counting.',
         objectives: {
-            defeat_warden: 'Defeat the Iron Warden at the winch',
+            defeat_warden_square: 'Defeat the Iron Warden in the counting square',
+            defeat_warden_winch: 'Defeat the Iron Warden at the winch',
             reach_exit: 'Leave through the portcullis',
         },
         preMissionStory: preMissionLine(
