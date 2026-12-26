@@ -42,6 +42,8 @@ import { TetherRenderer } from './renderers/TetherRenderer';
 import { ChainRenderer } from './renderers/ChainRenderer';
 import { ArenaRenderer } from './renderers/ArenaRenderer';
 import { GateRenderer } from './renderers/GateRenderer';
+import { ShelterRenderer } from './renderers/ShelterRenderer';
+import { TrapRenderer } from './renderers/TrapRenderer';
 import { UnitGroundMarkRenderer } from './renderers/UnitGroundMarkRenderer';
 import { SelectedTileRenderer } from './renderers/SelectedTileRenderer';
 import { getTileSightMask, getUnitDetection, isDetectionVisible } from '../visibility/teamPerception';
@@ -99,6 +101,8 @@ export class GameRenderer {
 	private chainRenderer!: ChainRenderer;
 	private arenaRenderer!: ArenaRenderer;
 	private gateRenderer!: GateRenderer;
+	private trapRenderer!: TrapRenderer;
+	private shelterRenderer!: ShelterRenderer;
 	private unitGroundMarkRenderer!: UnitGroundMarkRenderer;
 	private selectedTileRenderer!: SelectedTileRenderer;
 
@@ -285,6 +289,8 @@ export class GameRenderer {
 		this.chainRenderer = new ChainRenderer(this.gameContainer);
 		this.arenaRenderer = new ArenaRenderer(this.gameContainer);
 		this.gateRenderer = new GateRenderer(this.gameContainer);
+		this.trapRenderer = new TrapRenderer(this.gameContainer);
+		this.shelterRenderer = new ShelterRenderer(this.gameContainer);
 		this.unitGroundMarkRenderer = new UnitGroundMarkRenderer(this.gameContainer);
 		this.selectedTileRenderer = new SelectedTileRenderer(this.gameContainer);
 
@@ -474,6 +480,8 @@ export class GameRenderer {
 
 			this.arenaRenderer.render(engine);
 			this.gateRenderer.render(engine);
+			this.trapRenderer.render(engine);
+			this.shelterRenderer.render(engine);
 			this.objectiveTileRenderer.render(engine);
 			this.selectedTileRenderer.render(this.selectedTile);
 
@@ -595,6 +603,8 @@ export class GameRenderer {
 		this.chainRenderer.destroy();
 		this.arenaRenderer.destroy();
 		this.gateRenderer.destroy();
+		this.trapRenderer.destroy();
+		this.shelterRenderer.destroy();
 		this.unitGroundMarkRenderer.destroy();
 		this.selectedTileRenderer.destroy();
 		this.gameContainer.destroy();

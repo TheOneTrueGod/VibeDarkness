@@ -2,6 +2,7 @@ import { Assets, Texture } from 'pixi.js';
 import type { EffectImageKey } from '../effectImages';
 import { EFFECT_IMAGE_SOURCES } from '../effectImages';
 import { getSpecialTileDef } from '../../storylines/specialTileDefs';
+import { SPECIAL_TILE_SPRITES, svgDataUri } from '../specialTiles/specialTileLook';
 import { DOODAD_DEFS } from '../doodads/doodadDefs';
 import { UNIT_SPRITE_URLS } from '../units/unit_defs/unitSprites';
 import { getPortraitIds, PORTRAITS } from '../../character_defs/portraitLoader';
@@ -14,6 +15,8 @@ export class AssetRegistry {
     private effectTextures: Partial<Record<EffectImageKey, Texture>> = {};
     private playerPortraitTextures: Map<string, Texture> = new Map();
     private doodadTextures: Map<string, Texture> = new Map();
+    /** Textures of special tile art (`SPECIAL_TILE_SPRITES`), by SVG markup. */
+    private specialTileTextures: Map<string, Texture> = new Map();
 
     /** Set to true after load() completes so UnitRenderer can sync deferred character sprites. */
     pendingUnitSync: boolean = false;
@@ -32,6 +35,10 @@ export class AssetRegistry {
 
     getDoodadTexture(defId: string): Texture | null {
         return this.doodadTextures.get(defId) ?? null;
+    }
+
+    getSpecialTileTexture(svg: string): Texture | null {
+        return this.specialTileTextures.get(svg) ?? null;
     }
 
     getCampfireTexture(): Texture | null {
@@ -54,6 +61,12 @@ export class AssetRegistry {
         const campfireDef = getSpecialTileDef('Campfire');
         if (campfireDef?.image) {
             await loadOne('Campfire tile', campfireDef.image, (t) => { this.campfireTexture = t; });
+        }
+
+        for (const [defId, look] of Object.entries(SPECIAL_TILE_SPRITES)) {
+            for (const { svg } of look!.layers) {
+                await loadOne(`${defId} tile`, svgDataUri(svg), (t) => { this.specialTileTextures.set(svg, t); });
+            }
         }
 
         for (const def of Object.values(DOODAD_DEFS)) {
@@ -88,5 +101,6 @@ export class AssetRegistry {
         this.effectTextures = {};
         this.playerPortraitTextures.clear();
         this.doodadTextures.clear();
+        this.specialTileTextures.clear();
     }
 }

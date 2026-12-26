@@ -17,6 +17,7 @@ import { getAbility } from '../../../../abilities/AbilityRegistry';
 import { hasCastTimeline } from '../../../../abilities/abilityTimings';
 import { grantAbilityUses, meetsTagRequirements } from '../../../../abilities/abilityUses';
 import { buildAiSelectTargets, getSelectTargetDefsFromTimings } from '../../../../abilities/targeting';
+import { getBattleVariable } from '../../../battleVariables';
 import { chainOn } from '../../components/chainBind';
 import { peekPetState } from '../../components/petComponent';
 import { peekPhaseState } from '../../components/phaseComponent';
@@ -30,8 +31,6 @@ type CastStep = Extract<AttackScriptStep, { cast: string }>;
 
 /** World seconds a cast may stay impossible before the script moves on. */
 const STEP_PATIENCE_SEC = 2;
-/** Steps looked at in one turn. Only a script that skips step after step gets here; it goes on next turn. */
-const MAX_STEPS_PER_TURN = 32;
 /** Slack for world times built up from many small steps. */
 const TIME_EPSILON = 1e-6;
 
@@ -47,6 +46,13 @@ function scriptEnemies(unit: Unit, context: AIContext): Unit[] {
     );
 }
 
+/** Whether one of `enemies` is within `px` (centre to centre), with line of sight. */
+function seesOneWithin(unit: Unit, enemies: readonly Unit[], px: number, context: AIContext): boolean {
+    return enemies.some(
+        (e) => distance(unit.x, unit.y, e.x, e.y) <= px && context.hasLineOfSight(unit.x, unit.y, e.x, e.y),
+    );
+}
+
 /**
  * Whether a unit that stands guard (`AttackScriptDef.guard`) has something to wake for: it has lost health, an enemy
  * has a chain on it, or one of `enemies` is within `noticePx` with line of sight.
@@ -56,9 +62,7 @@ function isDisturbed(unit: Unit, enemies: readonly Unit[], noticePx: number, con
     const chainedBy = chainOn(unit)?.sourceUnitId;
     const binder = chainedBy === undefined ? undefined : context.getUnit(chainedBy);
     if (binder && areEnemies(unit.teamId, binder.teamId)) return true;
-    return enemies.some(
-        (e) => distance(unit.x, unit.y, e.x, e.y) <= noticePx && context.hasLineOfSight(unit.x, unit.y, e.x, e.y),
-    );
+    return seesOneWithin(unit, enemies, noticePx, context);
 }
 
 /** The script of the unit's current phase. Entering a phase drops what was left of the old one. */
@@ -71,12 +75,6 @@ function enterCurrentPhase(unit: Unit, ctx: ScriptedBossAITreeContext, script: A
         delete ctx.scriptStepSince;
     }
     return phase;
-}
-
-/** The step at the front; an empty queue starts the loop again. */
-function frontStep(ctx: ScriptedBossAITreeContext, phase: AttackScriptPhase): AttackScriptStep | undefined {
-    if (!ctx.scriptQueue?.length) ctx.scriptQueue = [...phase.loop];
-    return ctx.scriptQueue[0];
 }
 
 /** Take the front step off the queue, with `instead` in its place. */
@@ -99,6 +97,15 @@ function holds(condition: AttackScriptCondition, unit: Unit, enemies: readonly U
         case 'atLeastTwoEnemies':
             return enemies.length >= 2;
     }
+}
+
+/**
+ * Whether to pass over the step at the front. Its `onlyIf` counts at the moment the step comes up (`isNew`), its
+ * `unlessVariable` for as long as the cast has not started.
+ */
+function isPassedOver(step: AttackScriptStep, isNew: boolean, unit: Unit, enemies: readonly Unit[], context: AIContext): boolean {
+    if (isNew && step.onlyIf && !holds(step.onlyIf, unit, enemies)) return true;
+    return 'cast' in step && step.unlessVariable !== undefined && getBattleVariable(context, step.unlessVariable) >= 1;
 }
 
 /** The unit with the lowest score; the first of them on a tie. `units` is never empty. */
@@ -211,17 +218,21 @@ function playScript(unit: Unit, ctx: ScriptedBossAITreeContext, context: AIConte
         return;
     }
 
-    for (let i = 0; i < MAX_STEPS_PER_TURN; i++) {
-        const step = frontStep(ctx, phase);
-        if (!step) return;
-
-        if (ctx.scriptStepSince === undefined) {
-            if (step.onlyIf && !holds(step.onlyIf, unit, enemies)) {
-                finishStep(ctx);
-                continue;
-            }
-            ctx.scriptStepSince = context.gameTime;
+    let startedLoop = false;
+    for (;;) {
+        if (!ctx.scriptQueue?.length) {
+            // The whole loop was passed over in this turn: nothing to play for now.
+            if (startedLoop || phase.loop.length === 0) break;
+            startedLoop = true;
+            ctx.scriptQueue = [...phase.loop];
         }
+        const step = ctx.scriptQueue[0]!;
+
+        if (isPassedOver(step, ctx.scriptStepSince === undefined, unit, enemies, context)) {
+            finishStep(ctx);
+            continue;
+        }
+        ctx.scriptStepSince ??= context.gameTime;
         const waited = context.gameTime - ctx.scriptStepSince + TIME_EPSILON;
 
         if ('anyOrder' in step) {
@@ -231,7 +242,8 @@ function playScript(unit: Unit, ctx: ScriptedBossAITreeContext, context: AIConte
             ctx.scriptLastShuffled = lastCastOf(order) ?? ctx.scriptLastShuffled;
             finishStep(ctx, order);
         } else if ('stalk' in step) {
-            if (waited < step.stalk) {
+            const arrived = step.untilSeenPx !== undefined && seesOneWithin(unit, enemies, step.untilSeenPx, context);
+            if (waited < step.stalk && !arrived) {
                 stalk(unit, enemies, script, ctx, context);
                 return;
             }
@@ -251,6 +263,7 @@ function playScript(unit: Unit, ctx: ScriptedBossAITreeContext, context: AIConte
             finishStep(ctx);
         }
     }
+    stalk(unit, enemies, script, ctx, context);
 }
 
 export const scriptedBoss_run: AINode<'scriptedBoss', ScriptedBossNodeId> = {

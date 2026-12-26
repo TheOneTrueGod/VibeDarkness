@@ -22,10 +22,11 @@ import type { GameEngine } from '../../game/GameEngine';
 import { getActorTempo } from '../../game/time/actorClock';
 import type { BattleOrder } from '../../game/types';
 import type { Unit } from '../../game/units/Unit';
-import { hasLineOfWalk } from '../../pathfinding/lineOfWalk';
+import { hasLineOfWalk, NAV_AGENT_HALF_WIDTH } from '../../pathfinding/lineOfWalk';
 import { buildPlayerPixelMove } from '../../terrain/playerMovePath';
+import { CELL_SIZE } from '../../terrain/TerrainGrid';
 
-const DODGE_ID = '0101';
+export const DODGE_ID = '0101';
 const DODGE_PX = 140;
 const DODGE_SEC = 0.4;
 
@@ -72,6 +73,10 @@ export interface HeroBotView {
     avoid?: (x: number, y: number) => number;
     /** A spot that is worth going to (px of detour it is worth), e.g. where a chain trips a charge. */
     bonus?: (x: number, y: number) => number;
+    /** Px of detour it is worth to a careful bot not to walk straight from here to there, e.g. over a floor plate. */
+    crossing?: (from: Point, to: Point) => number;
+    /** Places to look at besides the ones all round it, e.g. the next corners of a path. */
+    spots?: readonly Point[];
 }
 
 export interface HeroBotAttack {
@@ -116,8 +121,16 @@ export function isWalkable(engine: GameEngine, hero: Unit, floor: WorldRect, fro
     if (!terrain || !onFloor(floor, hero, to) || !terrain.isPassable(to.x, to.y)) return false;
     const held = clampWalkToChain(engine, hero, to.x, to.y);
     if (distance(held, to) > 1) return false;
-    return hasLineOfWalk(terrain.nav, 'default', from.x, from.y, to.x, to.y);
+    // Pressed against a wall there is no room beside any line along it. The game walks them on from there all the same.
+    const room = NAV_AGENT_HALF_WIDTH;
+    const isAtWall = [[room, 0], [-room, 0], [0, room], [0, -room]].some(([dx, dy]) => !terrain.isPassable(from.x + dx!, from.y + dy!));
+    return hasLineOfWalk(terrain.nav, 'default', from.x, from.y, to.x, to.y, isAtWall ? 0 : room);
 }
+
+const middleOfCell = ({ x, y }: Point): Point => ({
+    x: (Math.floor(x / CELL_SIZE) + 0.5) * CELL_SIZE,
+    y: (Math.floor(y / CELL_SIZE) + 0.5) * CELL_SIZE,
+});
 
 /** Spots round `from` the hero could walk to. The first is where it stands. */
 function spotsRound(engine: GameEngine, hero: Unit, floor: WorldRect, from: Point): Point[] {
@@ -128,6 +141,13 @@ function spotsRound(engine: GameEngine, hero: Unit, floor: WorldRect, from: Poin
             const spot = { x: from.x + Math.cos(angle) * px, y: from.y + Math.sin(angle) * px };
             if (isWalkable(engine, hero, floor, from, spot)) spots.push(spot);
         }
+    }
+    if (spots.length === 1) {
+        // Shoved onto the edge of a wall there is no straight line anywhere, but the game still walks them off it.
+        const middle = middleOfCell(from);
+        const held = clampWalkToChain(engine, hero, middle.x, middle.y);
+        const isOpen = engine.terrainManager?.isPassable(middle.x, middle.y) === true;
+        if (isOpen && onFloor(floor, hero, middle) && distance(held, middle) <= 1) spots.push(middle);
     }
     return spots;
 }
@@ -358,13 +378,15 @@ export class HeroBot {
         const earlySec = this.style === 'careful' ? CAREFUL_EARLY_SEC : 0;
         const wanted = this.wantedDistance(hero, view);
         let best: { to: Point; cost: Cost; score: number } | null = null;
-        for (const to of spotsRound(engine, hero, view.floor, hero)) {
+        const further = (view.spots ?? []).filter((spot) => isWalkable(engine, hero, view.floor, hero, spot));
+        for (const to of [...spotsRound(engine, hero, view.floor, hero), ...further]) {
             const cost = costOf(engine, hero, walkRoute(hero, to, heldSec), threats, speedAt, earlySec);
             let score = total(cost) * 1000 + distance(hero, to) * (shortest ? 5 : 0.1);
             if (view.foe) score += Math.abs(distance(to, view.foe) - wanted) * (shortest ? 0.1 : 1);
             if (this.style === 'careful') {
                 for (const zone of view.keepOut) score += Math.max(0, zone.r - distance(to, zone)) * 2;
                 score += view.avoid?.(to.x, to.y) ?? 0;
+                score += view.crossing?.(hero, to) ?? 0;
             }
             score -= view.bonus?.(to.x, to.y) ?? 0;
             if (!best || score < best.score) best = { to, cost, score };

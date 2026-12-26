@@ -13,6 +13,7 @@ describe('timelineShowsUnitName', () => {
         expect(timelineShowsUnitName({ characterId: 'swarmling', tags: [] })).toBe(false);
         expect(timelineShowsUnitName({ characterId: 'lanternite', tags: [] })).toBe(false);
         expect(timelineShowsUnitName({ characterId: 'iron_warden', tags: [] })).toBe(false);
+        expect(timelineShowsUnitName({ characterId: 'head_warden', tags: [] })).toBe(false);
         expect(timelineShowsUnitName({ characterId: 'dog', tags: [] })).toBe(false);
     });
 });

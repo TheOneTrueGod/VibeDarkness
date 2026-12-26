@@ -39,12 +39,16 @@ export const JAILOR_BIG_ATTACK_IDS: readonly string[] = [
 
 // --- Characters --------------------------------------------------------------
 export const JAILOR_CHARACTER_ID = 'jailor';
+/** The Jailor as part of the map: on his round behind the bars, out of everybody's reach. Not the boss. */
+export const JAILOR_ON_ROUNDS_CHARACTER_ID = 'jailor_on_rounds';
 export const GAOL_STAKE_CHARACTER_ID = 'gaol_stake';
 export const CELL_RAT_CHARACTER_ID = 'cell_rat';
 
 export const JAILOR_BASE_HP = 400;
 export const JAILOR_HP_PER_PLAYER = 200;
 export const JAILOR_SPEED = 42;
+/** On his round, where nobody is after him. Quicker than in the fight, so that he gets to his bell in time. */
+export const JAILOR_ON_ROUNDS_SPEED = 60;
 /** Health below which each unit phase starts: Lockdown, then The Last Name. */
 export const JAILOR_LOCKDOWN_AT = 0.65;
 export const JAILOR_LAST_NAME_AT = 0.3;

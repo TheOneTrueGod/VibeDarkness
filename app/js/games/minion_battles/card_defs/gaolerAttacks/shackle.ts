@@ -17,15 +17,13 @@ import { defineAbility } from '../../abilities/defineAbility';
 import { strikeShapesTouch, type Point, type StrikeShape } from '../../abilities/strikeShapes';
 import { liveChainOn } from '../../game/chains/chainGeometry';
 import { chainUnit } from '../../game/chains/chainOps';
+import { raiseChainStake, type ChainStake } from '../../game/chains/chainStake';
 import { SHACKLE_SNAP_EFFECT_TYPE } from '../../game/effect_defs/jailorEffects';
 import { Effect } from '../../game/effects/Effect';
 import { getCastElapsedAt } from '../../game/time/actorClock';
 import type { ActiveAbility, ResolvedTarget } from '../../game/types';
-import { enemySpawnDefToSpawnDefinition } from '../../game/units/spawning/adapters';
-import { ONE_DAMAGE_PER_HIT } from '../../game/units/flatDamageReduction';
 import type { Unit } from '../../game/units/Unit';
 import { UNIT_SIZE_MAP } from '../../game/units/unit_defs/unitConstants';
-import { getUnitDefEntry, type UnitDefId } from '../../game/units/unit_defs/unitDef';
 import { castTargetUnit, livingHeroes, SCRIPT_REACH_PX, SCRIPTED_CAST, STRIKE_SEC } from './aim';
 import type { GaolerAttackText } from './bigAttack';
 
@@ -44,22 +42,10 @@ export interface ShackleNumbers {
     holdSec: number;
 }
 
-/**
- * How long a stake lasts: health by party size (one hero, or more), or a number of hits of which every one takes
- * exactly 1 (`ONE_DAMAGE_PER_HIT`), whoever lands it.
- */
-export type StakeHealth = { solo: number; party: number } | { hits: number };
-
-/** The unit a chained hero is tied to. */
-export interface ShackleStake {
-    characterId: string;
-    name: string;
-    health: StakeHealth;
-}
-
 export interface ShackleDef extends GaolerAttackText {
     numbers: ShackleNumbers;
-    stake: ShackleStake;
+    /** What a chained hero is tied to. */
+    stake: ChainStake;
     color: number;
     /**
      * From this share of his health on, one cast goes for a second hero as well, as long as no more than half of the
@@ -115,27 +101,9 @@ function besideHero(engine: AbilityEngineContext, caster: Unit, hero: Unit): Poi
 }
 
 /** A stake of his beside a hero. */
-function raiseStake(engine: AbilityEngineContext, caster: Unit, hero: Unit, stake: ShackleStake): Unit | undefined {
-    const { x, y } = besideHero(engine, caster, hero);
-    const base = getUnitDefEntry(stake.characterId as UnitDefId)?.baseSpawn;
-    const { health } = stake;
-    const byHits = 'hits' in health;
-    const raised = engine.spawnUnit?.(
-        {
-            characterId: stake.characterId,
-            name: stake.name,
-            speed: 0,
-            abilities: [],
-            unitAITreeId: 'boundFixture',
-            ...(base ? enemySpawnDefToSpawnDefinition(base) : {}),
-            hp: byHits ? health.hits : (engine.enemyScalingPlayerCount ?? 1) > 1 ? health.party : health.solo,
-            teamId: caster.teamId,
-            placement: { kind: 'fixedWorld', x, y },
-        },
-        'abilitySpawn',
-    )[0];
-    if (raised && byHits) raised.flatDamageReductions = [{ ...ONE_DAMAGE_PER_HIT }];
-    return raised;
+function raiseStake(engine: AbilityEngineContext, caster: Unit, hero: Unit, stake: ChainStake): Unit | undefined {
+    const at = { ...besideHero(engine, caster, hero), teamId: caster.teamId, playerCount: engine.enemyScalingPlayerCount ?? 1 };
+    return raiseChainStake(stake, at, (definition) => engine.spawnUnit?.(definition, 'abilitySpawn')[0]);
 }
 
 // --- Drawing ------------------------------------------------------------------------

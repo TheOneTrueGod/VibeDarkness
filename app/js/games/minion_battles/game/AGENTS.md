@@ -29,6 +29,7 @@ See `minion_battles/AGENTS.md` for the overall architecture (tick loop, data flo
 | `darknessLevels.ts` | Light threshold constants used across lighting, rendering, and gameplay |
 | `LightGrid.ts` | Stateless light-level math (see `game/lighting/AGENTS.md`) |
 | `lightHate.ts` | Light Hate gameplay keyword |
+| `units/unitWallUnstick.ts` | A unit that ends up in a wall comes straight out of it, back the way it came, not out on the far side |
 | `Fingerprint.ts` | Determinism fingerprinting for lockstep sync |
 | `EventBus.ts` | Typed in-battle event bus |
 | `Camera.ts` | Ephemeral view state (never serialised) |

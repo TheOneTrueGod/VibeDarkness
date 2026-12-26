@@ -8,8 +8,8 @@
  * - **Moves** over `moveSeconds` of world time. The cells are blocked from the moment it starts to shut until the
  *   moment it has finished opening. Told to turn round half way, it goes back from where it is.
  * - **Never on anybody:** it starts to shut only when no living unit and no fallen hero has any part of its body in
- *   the doorway or in `clearArea`. Until then it stands open and keeps trying. Structures never walk away, so it does
- *   not wait for them.
+ *   the doorway or in `clearArea`, nor is near the doorway in the middle of a dash. Until then it stands open and keeps
+ *   trying. Structures never walk away, so it does not wait for them.
  * - Drawn by `GameRenderer/renderers/GateRenderer.ts` from this state alone.
  */
 
@@ -91,10 +91,14 @@ export function bodiesInTheWay(engine: EngineContext): Unit[] {
     ];
 }
 
+/** Where a dash ends is settled when it begins, so a gate waits a moment for one this near instead of shutting on it. */
+const DASH_REACH_PX = 2.5 * CELL_SIZE;
+
 function isDoorwayClear({ area, clearArea }: GateDirectorState, engine: EngineContext): boolean {
-    return !bodiesInTheWay(engine).some(
-        (unit) => touchesCellArea(area, unit, unit.radius) || touchesCellArea(clearArea, unit, unit.radius),
-    );
+    return !bodiesInTheWay(engine).some((unit) => {
+        const reach = unit.radius + (unit.abilityOwnsMovementThisTick ? DASH_REACH_PX : 0);
+        return touchesCellArea(area, unit, reach) || touchesCellArea(clearArea, unit, unit.radius);
+    });
 }
 
 /** Its cells, row by row (the order of `GateDirectorState.floor`). */
@@ -121,6 +125,7 @@ function unseal(state: GateDirectorState, { terrainManager }: EngineContext): vo
 
 export const GATE_DIRECTOR = defineDirectorType<GateDirectorConfig, GateDirectorState>({
     id: GATE_DIRECTOR_TYPE,
+    changesFloor: true,
     create(config, { engine }) {
         const state: GateDirectorState = {
             area: { ...config.area },

@@ -14,7 +14,8 @@ import { BARRACKS_WING, INTAKE_SQUARE_WARDEN_OBJECTIVE_ID, INTAKE_WINCH_WARDEN_O
 import { CASTLE_EXIT_OBJECTIVE_ID } from './castleMission';
 import { cellCentre } from './castleSpawnPresets';
 import { SECOND_WARDEN_CELL } from './intakeLayout';
-import { gateOpenness, isAwake, playIntake, ratsOf, startIntake, wardensOf, type IntakeOptions, type IntakeReport } from './intakeMissionHarness';
+import { playIntake, startIntake, type IntakeOptions, type IntakeReport } from './intakeMissionHarness';
+import { gateOpenness, isAwake, ratsOf, wardensOf } from './prisonMissionHarness';
 
 /** Far longer than any of these runs takes: one that gets here is stuck. */
 const STUCK_SECONDS = 500;

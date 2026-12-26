@@ -167,6 +167,8 @@ export interface CastleMissionConfig {
     postMissionStory?: PostMissionStoryDef;
     /** Granted when the battle starts (see `MissionDef.startRewards`), e.g. the Garden Heart's `Reactions`. */
     startRewards?: { knowledgeKeys?: string[] };
+    /** Light everywhere without a lamp (`DarknessLevel`). Default full darkness, where nothing is seen and standing hurts. */
+    globalLightLevel?: number;
     /** Special tiles (lights, crystals) on mission-global cells, e.g. from `mirrorFourWays`. */
     specialTiles?: readonly SpecialTilePlacement[];
     /** Map doodads (flavour pictures) on mission-global cells, e.g. kennel cages on their huts. */
@@ -351,7 +353,7 @@ export class CastleMission extends BaseMissionDef {
     startRewards?: { knowledgeKeys?: string[] };
 
     lightLevelEnabled = true;
-    globalLightLevel = DarknessLevel.FULL_DARKNESS;
+    globalLightLevel: number;
 
     /** The rooms as placed (layout plus the block's grid address). */
     readonly rooms: CastleRoomLayout;
@@ -386,6 +388,7 @@ export class CastleMission extends BaseMissionDef {
         this.preMissionStory = config.preMissionStory;
         this.postMissionStory = config.postMissionStory;
         this.startRewards = config.startRewards;
+        this.globalLightLevel = config.globalLightLevel ?? DarknessLevel.FULL_DARKNESS;
         this.configSpecialTiles = config.specialTiles ?? [];
         if (this.configSpecialTiles.length) this.specialTiles = [...this.configSpecialTiles];
         if (config.doodads?.length) this.doodads = [...config.doodads];

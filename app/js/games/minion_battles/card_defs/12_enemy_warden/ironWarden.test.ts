@@ -5,32 +5,22 @@
 import { afterEach, describe, expect, it } from 'vitest';
 // AbilityRegistry first (avoids the CastBehaviours import cycle).
 import { getAbility } from '../../abilities/AbilityRegistry';
-import { grantAbilityUses } from '../../abilities/abilityUses';
 import type { Point, StrikeShape } from '../../abilities/strikeShapes';
 import { ENEMY_IRON_WARDEN } from '../../constants/enemyConstants';
 import { getBattleVariable } from '../../game/battleVariables';
 import { IRON_REACH_EFFECT_TYPE, type IronReachEffectData } from '../../game/effect_defs/ironReachEffects';
 import type { GameEngine } from '../../game/GameEngine';
-import { resetGameObjectIdCounter } from '../../game/GameObject';
-import { createUnitFromSpawnConfig } from '../../game/units';
 import { chainOn } from '../../game/units/components/chainBind';
 import { HP_STEP_COMPONENT } from '../../game/units/components/hpStepComponent';
 import { PROXIMITY_CAST_COMPONENT } from '../../game/units/components/proximityCast';
 import { enemyHealthMultiplierFor } from '../../game/units/enemyHealthScaling';
 import type { Unit } from '../../game/units/Unit';
-import { executeUnitAbility } from '../../game/units/unitAbilityLifecycle';
 import { attackScriptAbilityIds } from '../../game/units/unitAI/scriptedBoss/attackScript';
 import { getDefaultHp, getUnitComponentSpecs, getUnitDefEntry } from '../../game/units/unit_defs/unitDef';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { TerrainType } from '../../terrain/TerrainType';
-import {
-    buildTinyBattleEngine,
-    placeTargetDummy,
-    spawnTinyPlayerUnit,
-    TINY_BATTLE_PLAYER_ID,
-} from '../../testing/harness/buildTinyBattleEngine';
-import { resolveParallelOrderPause } from '../../testing/runner/SimulationRunner';
-import { GAOL_STAKE_CHARACTER_ID, JAILOR_TALLY_VARIABLE } from '../19_enemy_jailor/jailorConstants';
+import { placeTargetDummy } from '../../testing/harness/buildTinyBattleEngine';
+import { JAILOR_TALLY_VARIABLE } from '../19_enemy_jailor/jailorConstants';
 import {
     WARDEN_BASE_HP,
     WARDEN_BIG_DAMAGE,
@@ -48,75 +38,26 @@ import {
     WARDEN_STRIP,
     WARDEN_STRIP_ID,
 } from './wardenConstants';
+import {
+    A_MOMENT,
+    addEnemy,
+    addHero,
+    cast,
+    chained,
+    clearFields,
+    field,
+    GRID_COLS,
+    recordCasts,
+    ROW,
+    ROW_Y,
+    stakes,
+    step,
+    type Cast,
+} from './wardenTestField';
 
-const GRID_COLS = 30;
-const GRID_ROWS = 12;
-/** The middle of a row of tiles, so a line along it runs through the middle of each. */
-const ROW = 6;
-const ROW_Y = (ROW + 0.5) * CELL_SIZE;
-/** Enough to be past the tick a window opens or closes on, and past a hit's freeze. */
-const A_MOMENT = 0.3;
+afterEach(clearFields);
 
-const engines: GameEngine[] = [];
-afterEach(() => {
-    for (const engine of engines.splice(0)) engine.destroy();
-});
-
-// --- The scene ------------------------------------------------------------------------
-
-function field(): GameEngine {
-    resetGameObjectIdCounter(1);
-    const engine = buildTinyBattleEngine({ gridW: GRID_COLS, gridH: GRID_ROWS, localPlayerId: TINY_BATTLE_PLAYER_ID });
-    engines.push(engine);
-    return engine;
-}
-
-/** Hard to kill, so a test can watch several rounds. */
-function addHero(engine: GameEngine, at: Point, playerId = TINY_BATTLE_PLAYER_ID): Unit {
-    const hero = spawnTinyPlayerUnit(engine, { playerId, x: at.x, y: at.y, abilities: [] });
-    hero.maxHp = 5000;
-    hero.hp = hero.maxHp;
-    return hero;
-}
-
-function addWarden(engine: GameEngine, at: Point): Unit {
-    const warden = createUnitFromSpawnConfig(
-        { ...ENEMY_IRON_WARDEN, characterId: WARDEN_CHARACTER_ID, x: at.x, y: at.y, ownerId: 'ai' },
-        engine.eventBus,
-        engine,
-    );
-    engine.addUnit(warden, 'initialGameSpawn');
-    return warden;
-}
-
-function step(engine: GameEngine, seconds: number, each?: () => void): void {
-    for (let i = 0; i < Math.round(seconds * 60); i++) {
-        resolveParallelOrderPause(engine);
-        engine.stepSimulationFixedTicks(1);
-        each?.();
-    }
-}
-
-function cast(engine: GameEngine, caster: Unit, abilityId: string, target: Unit): void {
-    grantAbilityUses(caster, abilityId, 1);
-    executeUnitAbility(caster, getAbility(abilityId)!, [{ type: 'unit', unitId: target.id }], engine);
-}
-
-interface Cast {
-    abilityId: string;
-    targetId: string | undefined;
-    time: number;
-}
-
-function recordCasts(engine: GameEngine, casterId: string): Cast[] {
-    const casts: Cast[] = [];
-    engine.eventBus.on('ability_used', ({ unitId, abilityId }) => {
-        if (unitId !== casterId) return;
-        const active = engine.getUnit(casterId)?.activeAbilities.find((a) => a.abilityId === abilityId);
-        casts.push({ abilityId, targetId: active?.targets[0]?.unitId, time: engine.gameTime });
-    });
-    return casts;
-}
+const addWarden = (engine: GameEngine, at: Point): Unit => addEnemy(engine, ENEMY_IRON_WARDEN, at);
 
 /** What the running cast has marked. */
 function marked(caster: Unit): StrikeShape[] {
@@ -127,9 +68,6 @@ function marked(caster: Unit): StrikeShape[] {
     );
 }
 
-const stakes = (engine: GameEngine): Unit[] =>
-    engine.units.filter((u) => u.characterId === GAOL_STAKE_CHARACTER_ID && u.isAlive());
-const chained = (heroes: readonly Unit[]): Unit[] => heroes.filter((hero) => chainOn(hero) !== null);
 const calls = (engine: GameEngine): number => getBattleVariable(engine, WARDEN_CALL_VARIABLE);
 
 // --- One attack at a time ---------------------------------------------------------------

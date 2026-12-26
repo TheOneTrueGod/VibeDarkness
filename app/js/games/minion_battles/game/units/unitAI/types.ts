@@ -60,6 +60,8 @@ export interface AIContext {
     /** Announce that `unitId` became alerted (emits `unit_alerted`). Omitted in tests that have no event bus. */
     emitUnitAlerted?(unitId: string, targetUnitId?: string): void;
     getAbilityUsesThisRound?(unitId: string, abilityId: string): number;
+    /** Named battle-wide numbers; read them with `getBattleVariable(context, id)`. Omitted by most test stubs. */
+    battleVariables?: Record<string, number>;
     /**
      * Activate a board piece with a planned move (`game/boardPieces/boardPieceActivation.ts`): telegraph now, play
      * it `leadSec` world seconds later. False when the piece is busy or not a living board piece. Omitted in

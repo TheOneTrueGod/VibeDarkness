@@ -254,3 +254,160 @@ export const STANDING_MARKS_SVGS: readonly string[] = [
     cellSvg(2, 1, standingPlace(0, 1) + standingPlace(40, 2)),
     cellSvg(2, 1, standingPlace(0, 3) + standingPlace(40, 4)),
 ];
+
+// --- The long walk -----------------------------------------------------------------
+
+/** One boot print, toes to the north. */
+const footprint = (x: number, y: number, turn: number): string =>
+    `<g transform="rotate(${turn} ${x} ${y})" fill="#17151b" opacity="0.34"><ellipse cx="${x}" cy="${y - 3}" rx="3" ry="4.6"/><ellipse cx="${x}" cy="${y + 5}" rx="2.3" ry="2.6"/></g>`;
+
+/** The floor worn pale and smooth by one file of people, along `d`. */
+const wornPath = (d: string): string =>
+    `<path d="${d}" fill="none" stroke="#17151b" stroke-width="21" opacity="0.12"/><path d="${d}" fill="none" stroke="#d8cdbd" stroke-width="14" opacity="0.09"/>`;
+
+/** A 1x1 slice of the worn track, north-south, edge to edge so slices tile. */
+export const WORN_TRACK_SVG = cellSvg(1, 1, `${wornPath('M20 0 V40')}${footprint(15, 11, -5)}${footprint(25, 30, 5)}`);
+
+const SHIFT_EAST = `${wornPath('M20 40 C20 20 60 20 60 0')}${footprint(22, 30, 14)}${footprint(36, 19, 58)}${footprint(52, 14, 40)}`;
+
+/** The track stepping one column over, 2x1: in at the south of one cell, out at the north of the other. */
+export const WORN_TRACK_SHIFT_EAST_SVG = cellSvg(2, 1, SHIFT_EAST);
+export const WORN_TRACK_SHIFT_WEST_SVG = cellSvg(2, 1, `<g transform="translate(80 0) scale(-1 1)">${SHIFT_EAST}</g>`);
+
+/** A 1x2 slice of the stone lips of a drain channel, east-west: one along the top edge and one along the bottom. */
+const kerb = (y: number): string =>
+    `<rect y="${y}" width="40" height="7" fill="${STONE_DARK}"/><rect y="${y + 1}" width="40" height="4" fill="${STONE}"/><path d="M19 ${y} v7" stroke="${EDGE}" stroke-width="1.2"/>`;
+export const DRAIN_CHANNEL_SVG = cellSvg(1, 2, `${kerb(0)}${kerb(73)}<rect y="7" width="40" height="4" fill="${DARK}" opacity="0.35"/>`);
+
+// --- Small things of the guards and the keeper (walls, drawn for a north wall) -------
+
+const WOOD = '#5b3d28';
+const WOOD_DARK = '#24170f';
+/** A plank rail with two nails, everything else hangs from it. */
+const RAIL = `<rect x="2" y="5" width="36" height="7" rx="1.5" fill="${WOOD}" stroke="${WOOD_DARK}" stroke-width="1.6"/><circle cx="6" cy="8.5" r="1.2" fill="${IRON_LIGHT}"/><circle cx="34" cy="8.5" r="1.2" fill="${IRON_LIGHT}"/>`;
+
+/** A guard's hooks: a coil of rope, a leather strap and an empty hook. */
+export const WALL_HOOKS_SVG = cellSvg(
+    1,
+    1,
+    `${RAIL}${rod('M10 11 V16', 2)}${rod('M22 11 V16', 2)}${rod('M33 11 V17 Q33 21 29 19', 2)}
+  <g fill="none" stroke="#8a7450"><circle cx="10" cy="24" r="7" stroke-width="2.6"/><circle cx="10" cy="25" r="4.4" stroke-width="2"/></g>
+  <path d="M20 16 L19 35 H24 L23 16 Z" fill="#4a2f1c" stroke="${EDGE}" stroke-width="1.2"/><rect x="19" y="29" width="5" height="4" fill="none" stroke="${IRON_LIGHT}" stroke-width="1.2"/>`,
+);
+
+/** The winch keeper's tools: a hammer, tongs and an oil can. */
+export const TOOL_RACK_SVG = cellSvg(
+    1,
+    1,
+    `${RAIL}<path d="M9 11 V32" stroke="${EDGE}" stroke-width="5"/><path d="M9 11 V32" stroke="#7a573b" stroke-width="2.6"/><rect x="3" y="28" width="12" height="7" rx="1" fill="${IRON}" stroke="${EDGE}" stroke-width="1.4"/>
+  ${rod('M19 12 L23 35', 2.2)}${rod('M24 12 L20 35', 2.2)}<circle cx="21.5" cy="23" r="1.6" fill="${IRON_LIGHT}"/>
+  <path d="M29 24 h8 v11 h-8 z" fill="${STONE_LIGHT}" stroke="${EDGE}" stroke-width="1.4"/>${rod('M33 24 V19 L38 15', 1.8)}`,
+);
+
+/** A board of keys, each on its own nail, one nail bare. */
+export const KEY_RACK_SVG = cellSvg(
+    1,
+    1,
+    `<rect x="1" y="5" width="38" height="31" rx="2" fill="${WOOD}" stroke="${WOOD_DARK}" stroke-width="1.8"/>
+  ${[8, 20, 32].map((x) => `<circle cx="${x}" cy="10" r="1.4" fill="${IRON_LIGHT}"/>`).join('')}
+  ${[8, 20].map((x) => `${ring(x, 16, 4, 4, 1.8)}${rod(`M${x} 20 V31 M${x} 27 h4 M${x} 31 h3`, 1.6, IRON_LIGHT)}`).join('')}`,
+);
+
+/** A keeper's three-legged stool, knocked over so it lies flat. */
+export const TIPPED_STOOL_SVG = cellSvg(
+    1,
+    1,
+    `<ellipse cx="20" cy="24" rx="16" ry="9" fill="#000" opacity="0.25"/>
+  <g stroke-linecap="round">${['M16 20 L33 10', 'M17 23 L35 22', 'M16 26 L31 33'].map((d) => `<path d="${d}" stroke="${WOOD_DARK}" stroke-width="5"/><path d="${d}" stroke="${WOOD}" stroke-width="2.6"/>`).join('')}</g>
+  <ellipse cx="13" cy="23" rx="6" ry="11" fill="${WOOD}" stroke="${WOOD_DARK}" stroke-width="2"/><ellipse cx="12" cy="23" rx="3" ry="7" fill="none" stroke="#7a573b" stroke-width="1"/>`,
+);
+
+// --- What tells one cell from the next ----------------------------------------------
+
+/** A child's drawing pinned up: a house, and two people holding hands, one of them small. */
+export const CHILDS_DRAWING_SVG = cellSvg(
+    1,
+    1,
+    `<g transform="rotate(-6 20 21)"><rect x="5" y="8" width="30" height="26" fill="#d9ceb0" stroke="#6f6857" stroke-width="1"/>
+  <g fill="none" stroke="#453a2c" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 30 V21 L14 16 L19 21 V30 Z M12 30 v-4 h3 v4"/>
+  <circle cx="25" cy="19" r="2.4"/><path d="M25 22 v5 l-2 4 M25 27 l2 4 M25 23 l-3 3 M25 23 l4 2"/><circle cx="31" cy="24" r="1.8"/><path d="M31 26 v2.6 l-1.4 2.6 M31 28.6 l1.4 2.6 M31 27 l-2 -2"/></g>
+  <circle cx="20" cy="10.5" r="1.6" fill="#7c2b22"/></g>`,
+);
+
+/** A cook's stained apron, hung on a hook by its neck loop. */
+export const COOKS_APRON_SVG = cellSvg(
+    1,
+    1,
+    `<circle cx="20" cy="6" r="2.6" fill="${IRON_LIGHT}" stroke="${EDGE}" stroke-width="1"/><path d="M15 14 Q20 1 25 14" fill="none" stroke="#b9b09a" stroke-width="1.8"/>
+  <path d="M14 13 H26 L27 21 L33 37 H7 L13 21 Z" fill="#cfc7b2" stroke="#4a4538" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M13 21 L5 24 M27 21 L35 24" stroke="#b9b09a" stroke-width="1.8"/><rect x="14" y="26" width="12" height="6" fill="none" stroke="#8d8570" stroke-width="1.2"/>
+  <ellipse cx="23" cy="20" rx="3.4" ry="2.4" fill="#7a5a3a" opacity="0.7"/><ellipse cx="14" cy="33" rx="3" ry="2" fill="#6b2f22" opacity="0.6"/>`,
+);
+
+/** A brass plate where a name should be, scraped bare. */
+export const NAME_PLATE_SVG = cellSvg(
+    1,
+    1,
+    `<rect x="3" y="13" width="34" height="17" rx="2" fill="${BRASS}" stroke="${EDGE}" stroke-width="1.8"/><rect x="6" y="16" width="28" height="11" fill="none" stroke="#6e5626" stroke-width="1.2"/>
+  <path d="M10 24 L17 19 M15 25 L24 18 M23 24 L29 20" stroke="${BRASS_LIGHT}" stroke-width="1" opacity="0.8"/>
+  <circle cx="6" cy="21.5" r="1.3" fill="${DARK}"/><circle cx="34" cy="21.5" r="1.3" fill="${DARK}"/>`,
+);
+
+/** A tin bowl with a wooden spoon, on the floor. */
+export const TIN_BOWL_SVG = cellSvg(
+    1,
+    1,
+    `<ellipse cx="18" cy="24" rx="12" ry="11" fill="#000" opacity="0.3"/><circle cx="17" cy="22" r="11" fill="${IRON_LIGHT}" stroke="${EDGE}" stroke-width="1.6"/><circle cx="17" cy="22" r="7.5" fill="${IRON}"/><ellipse cx="17" cy="23" rx="4.5" ry="3.6" fill="#3a3320"/>
+  <path d="M25 31 L36 12" stroke="${WOOD_DARK}" stroke-width="4" stroke-linecap="round"/><path d="M25 31 L36 12" stroke="#8a6a45" stroke-width="2" stroke-linecap="round"/><ellipse cx="25" cy="31" rx="3" ry="4" transform="rotate(30 25 31)" fill="#8a6a45" stroke="${WOOD_DARK}" stroke-width="1.2"/>`,
+);
+
+/** A pair of worn boots set side by side, as if their owner meant to come back. */
+export const BOOTS_SVG = cellSvg(
+    1,
+    1,
+    [9, 23]
+        .map(
+            (x) => `<path d="M${x} 14 Q${x} 7 ${x + 5} 7 Q${x + 9} 7 ${x + 9} 14 L${x + 8} 31 Q${x + 4} 35 ${x + 1} 31 Z" fill="#4a2f1c" stroke="${EDGE}" stroke-width="1.6"/>
+  <ellipse cx="${x + 4.5}" cy="27" rx="3" ry="4" fill="${DARK}"/><path d="M${x + 2} 12 h5 M${x + 2} 16 h5" stroke="#8a7450" stroke-width="1"/>`,
+        )
+        .join(''),
+);
+
+// --- The Listening Room and the yard -------------------------------------------------
+
+/**
+ * The listener's chair, 3x3: a high-backed seat in the middle and nine brass pipes, one from each cell, coming in from
+ * all round and ending at its head. The pipes leave the picture at the middle of each side, to meet runs of pipe there.
+ */
+export const LISTENING_CHAIR_SVG = cellSvg(
+    3,
+    3,
+    `<g fill="none" stroke-linecap="round">${[
+        'M0 60 H38', 'M120 60 H82', 'M60 0 V34', 'M60 120 V88', 'M14 6 Q22 30 42 40', 'M106 6 Q98 30 78 40',
+        'M12 112 Q18 90 40 76', 'M108 112 Q102 90 80 76', 'M32 0 Q34 20 50 34',
+    ]
+        .map((d) => `<path d="${d}" stroke="${EDGE}" stroke-width="9"/><path d="${d}" stroke="${BRASS}" stroke-width="6"/><path d="${d}" stroke="${BRASS_LIGHT}" stroke-width="1.6"/>`)
+        .join('')}</g>
+  <rect x="36" y="34" width="52" height="60" rx="6" fill="#000" opacity="0.4"/>
+  <rect x="36" y="30" width="48" height="58" rx="5" fill="${WOOD_DARK}"/>
+  <rect x="40" y="32" width="40" height="17" rx="4" fill="${WOOD}"/><rect x="42" y="34" width="36" height="2" fill="#7a573b"/>
+  <rect x="47" y="51" width="26" height="31" rx="4" fill="#4c4a54" stroke="${EDGE}" stroke-width="1.4"/><ellipse cx="60" cy="69" rx="8" ry="9" fill="${DARK}" opacity="0.4"/>
+  ${[37, 73].map((x) => `<rect x="${x}" y="48" width="10" height="38" rx="3" fill="${WOOD}" stroke="${WOOD_DARK}" stroke-width="1.6"/><circle cx="${x + 5}" cy="82" r="3" fill="${IRON}"/>`).join('')}
+  ${[48, 60, 72].map((x) => `<circle cx="${x}" cy="40" r="5.5" fill="${BRASS}" stroke="${EDGE}" stroke-width="1.4"/><circle cx="${x}" cy="40" r="2.8" fill="${DARK}"/>`).join('')}`,
+);
+
+/** The prison's bell, 2x2, hung in a square iron frame: seen from above, a heavy bronze dome with its crown and yoke. */
+export const YARD_BELL_SVG = cellSvg(
+    2,
+    2,
+    `<ellipse cx="44" cy="46" rx="32" ry="31" fill="#000" opacity="0.45"/>
+  <g>${['M7 7 L20 20', 'M73 7 L60 20', 'M7 73 L20 60', 'M73 73 L60 60'].map((d) => rod(d, 5)).join('')}</g>
+  ${[[2, 2], [68, 2], [2, 68], [68, 68]].map(([x, y]) => `<rect x="${x}" y="${y}" width="10" height="10" rx="2" fill="${IRON}" stroke="${EDGE}" stroke-width="1.8"/><circle cx="${x! + 5}" cy="${y! + 5}" r="1.5" fill="${IRON_LIGHT}"/>`).join('')}
+  <circle cx="40" cy="40" r="30" fill="${EDGE}"/><circle cx="40" cy="40" r="28" fill="#5e4a2a"/><circle cx="40" cy="40" r="24" fill="#4a3a22"/>
+  <circle cx="40" cy="40" r="19" fill="#6b552f"/><circle cx="38" cy="38" r="12" fill="#7d6538"/>
+  <path d="M18 31 A24 24 0 0 1 34 17" fill="none" stroke="#b39a62" stroke-width="2.6" stroke-linecap="round" opacity="0.7"/>
+  <path d="M55 24 L51 32 L54 37" fill="none" stroke="${DARK}" stroke-width="1.2"/>
+  <rect x="7" y="35" width="66" height="10" rx="2" fill="${IRON}" stroke="${EDGE}" stroke-width="2"/><rect x="8" y="36" width="64" height="2" fill="${IRON_LIGHT}"/>
+  ${[11, 69].map((x) => `<circle cx="${x}" cy="40" r="2.2" fill="${IRON_LIGHT}"/>`).join('')}
+  ${ring(40, 40, 8, 8, 3.4)}`,
+);

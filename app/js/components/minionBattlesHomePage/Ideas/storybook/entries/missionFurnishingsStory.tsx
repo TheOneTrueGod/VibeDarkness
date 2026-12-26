@@ -93,7 +93,7 @@ function FurnishedMap({ missionId, zoom, col, row, span, doodads, tiles, gates, 
             .init({ width: size, height: size, background: '#000000', antialias: true, autoStart: false })
             .then(() => {
                 if (cancelled) {
-                    app.destroy(true);
+                    app.destroy({ removeView: true }, { children: true });
                     return;
                 }
                 host.appendChild(app.canvas);
@@ -123,7 +123,7 @@ function FurnishedMap({ missionId, zoom, col, row, span, doodads, tiles, gates, 
         return () => {
             cancelled = true;
             cancelAnimationFrame(rafId);
-            if (app.renderer) app.destroy(true);
+            if (app.renderer) app.destroy({ removeView: true }, { children: true });
         };
     }, [missionId, zoom, col, row, size, doodads, tiles, gates, openness]);
 
@@ -133,7 +133,7 @@ function FurnishedMap({ missionId, zoom, col, row, span, doodads, tiles, gates, 
 export const MISSION_FURNISHINGS_STORY: StorybookEntry = {
     id: 'mission-furnishings',
     name: 'Mission Furnishings',
-    description: "A mission's map at battle start with its doodads, special tiles and gates, fully lit and without units.",
+    description: "A mission's map at battle start with its doodads, special tiles and gates, fully lit and without units. The prison's traps and bell have their own entries: castle-traps and shelter-strike.",
     controls: [
         {
             kind: 'select',

@@ -8,6 +8,9 @@ The building blocks every chapter 3 castle mission is made from, so a mission fi
 | `castleSpawnPresets.ts` | The spawn presets (waves per round interval, opening enemies at `enemySpawn` POIs) and the shared spawn helpers first written for East of the Cave (`011` re-exports them). |
 | `castleBosses.ts` | Boss setups (units around a centre cell plus their objective): the placeholder Alpha Wolf, the Court Magician (also used by the Chapter 0 test bed, `013`), the Garden Heart and the Jailor. |
 | `intakeLayout.ts`, `intakeDoodads.ts` | Mission 1 of the prison wing (`025`): its cells, battle variables, gates and cell releases, and its furniture. |
+| `longWalkLayout.ts`, `longWalkDoodads.ts` | Mission 2 (`026`): cells, winches, lamps, traps, gates and packs, and its furniture. |
+| `lightsOutLayout.ts`, `lightsOutDoodads.ts`, `gaolLamps.ts` | Mission 3 (`027`): cells and windows, lamps, the bell, the Jailor's round and the husks, and its furniture. `gaolLamps` places the lamps of both. |
+| `prisonMissionHarness.ts`, `intakeMissionHarness.ts` | Test only: bots play a whole prison mission. The second adds mission 1's own counts on top. |
 | `gaolYardLayout.ts`, `gaolYardDoodads.ts` | The gaol yard of the Jailor's fight (`028`): terrain, named cells, its three directors, and its furniture. |
 
 **Wall crystals:** every castle mission places dormant `WallCrystal`s on wall faces at battle start (`castleWallCrystals`: `wallLightSpots` greedy cover over the composed terrain, tuned by `CASTLE_WALL_CRYSTAL_SPOTS` to light ~70% of the floor and leave small dark pockets). Heroes wake one by standing within 2 tiles for 2 s. Override with `wallCrystals: { ... }` or turn off with `wallCrystals: false`. `litWallCrystalsNearEntryTiles: n` starts every crystal within `n` tiles (Chebyshev) of the entry awake, so the party arrives in light (The Overgrown Garden uses 4). `movedWallCrystals: [{ from, to }]` nudges a generated crystal to another wall cell without disturbing the rest; `addedWallCrystals: [cell]` adds one the same way. They are generated, not segment POIs, so they follow the terrain automatically. The hand-written chapter 3 missions (`011_east_of_the_cave`, `012_the_castle_courtyard`) call `castleWallCrystals` themselves in `initializeGameState`; a new hand-written castle mission must do the same.
@@ -29,15 +32,19 @@ The upper left of the castle (columns 58 to 60, rows 44 to 46) is the Jailor's p
 | Mission | Rooms | State |
 |---------|-------|-------|
 | `025_barracks_wing`, The Intake | 59_46 intake hall, 60_46 bunkhouse and counting square | Built |
-| `026_west_wall_walk`, The Long Walk | 58_45, 58_46 | Placeholder: a way to the exit under `castle_standard` |
-| `027_royal_chambers`, Lights Out | 59_45, 60_45 (southern cell block) | Placeholder, as above |
+| `026_west_wall_walk`, The Long Walk | 58_45, 58_46 | Built |
+| `027_royal_chambers`, Lights Out | 59_45, 60_45 (southern cell block) | Built |
 | `028_royal_bedchamber`, the Jailor | 59-60 x 44-45 | Boss fight, see Gaol yard below |
 
 **The Intake:** the party comes up through the bunkhouse (two husks who patrol its whole length), meets one Iron Warden in the counting square and a second at the winch in the hall, and leaves west. From half health the first Warden's call brings husk pairs through the bunkhouse doorways; in the hall pairs come out of opposite pens. Never more than one called pair alive. Rats come in by the entrance behind the party until the portcullis opens, never more than eight alive (`intakeRats`). The square is dark but for the light by its west doorway, and the hall is dark: each room's crystals come on when the party gets into it. The one tutorial is the first chain (`TUTORIAL_CHAINED` in `../../tutorials.ts`). The charge and the trip are the Jailor's surprise: no mission teaches them.
 
+**The Long Walk:** its one new thing is the floor and the walls: arrow slits, plates that set them off and iron rings, which hurt or chain anybody, creatures far more than heroes. Three sets of bars, each held by a winch to be stood at (drain room, lowest open cell, winch room at the top), each with its own objective; the last opens the way out and stops the rats. A first rat shows the first plate and a crowd follows. The Warden's call, or somebody at the last winch, starts rats out of the open cells too. Husks lie in the open cells; an Iron Warden stands at the top of the lane.
+
+**Lights Out:** its one new thing is the bell. The Jailor walks his round behind barred windows (cut with `terrainOverrides`, barred by gates that never open) and walks to his bell to ring it: every lamp but two goes out, the dark hurts heroes only (two cells with a sleeper are never the lit pair), and husks walk out of the north afterwards. The bell waits for a shackle that is being cast or holds somebody. The office winch brings the Head Warden, and from then on the bell reaches the office. Once he falls the party walks to the yard gate and the Jailor opens it (`victoryAlsoRequires`).
+
 **Gates and cells** are directors (`game/directors/gate/`, `game/directors/cellRelease/`), listed in `intakeDirectors()`. A gate is told by a battle variable and drawn by `GateRenderer`; it is not a doodad and is never painted into a room. A cell release lets prisoners out a group at a time and only writes its gates' variables. Doodads stay out of gate cells.
 
-**Where to tune:**
+**Where to tune mission 1:**
 
 | What | File |
 |------|------|
@@ -48,6 +55,18 @@ The upper left of the castle (columns 58 to 60, rows 44 to 46) is the Jailor's p
 | Furniture | `intakeDoodads.ts` |
 | Measure it: bots play the whole mission and report time, damage, chains and quiet stretches | `playIntake` in `intakeMissionHarness.ts` |
 | Terrain | the room files in `MapSegments/castle/` |
+
+**Where to tune missions 2 and 3:**
+
+| What | File |
+|------|------|
+| Winches, lamps, plates and slits, rings, packs and party sizes | `longWalkLayout.ts` |
+| Cells, lamps, the Jailor's round and errands, the husks | `lightsOutLayout.ts` |
+| What sets things off, objectives, the ending | `026_west_wall_walk.ts`, `027_royal_chambers.ts` (one level up) |
+| Arrows, plates, rings and the bell in numbers | `card_defs/20_castle_traps/` |
+| Both Wardens | `card_defs/12_enemy_warden/wardenConstants.ts` |
+| Furniture | `longWalkDoodads.ts`, `lightsOutDoodads.ts` |
+| Measure it: a mission as a route of steps, played by careful, greedy or running bots | `playMission` in `prisonMissionHarness.ts` (its header explains it; the bots are `testing/harness/heroBots.ts`) |
 
 **Gaol yard (`gaolYardLayout.ts`, `028`):** a square yard in the middle of the cell block's four rooms, with everything outside its brick wall sealed. How big it is, how it closes, what its walls shoot and where the rats and posts come up are numbers in `card_defs/19_enemy_jailor/jailorConstants.ts`; the layout reads them, so tune the fight there.
 - **Directors:** `closingArea` first (the bars, and the lamps that are the fight's only light), then `arenaFire` and `slowSection`, which read the bars. There are no wall crystals and no waves (`castle_boss_alone`).

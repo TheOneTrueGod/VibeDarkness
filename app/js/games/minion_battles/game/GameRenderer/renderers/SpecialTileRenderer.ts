@@ -13,7 +13,9 @@ import {
     DARK_CRYSTAL_LOOK,
     RUNE_STONE_LOOK,
     SEAL_LOOK,
+    SPECIAL_TILE_SPRITES,
     WALL_CRYSTAL_LOOK,
+    type SpecialTileSpriteLook,
 } from '../../specialTiles/specialTileLook';
 import { runeGlyph } from '../../runes/runeGlyphs';
 import { RUNE_READABLE_LIGHT, runeReadability } from './runeReadability';
@@ -28,6 +30,11 @@ const ACTIVATION_RING_RADIUS = 14;
 const ACTIVATION_RING_WIDTH = 3;
 const ACTIVATION_RING_TRACK_COLOR = 0x3a3226;
 const ACTIVATION_RING_FILL_COLOR = 0xffd27a;
+const DEFAULT_RING = {
+    radius: ACTIVATION_RING_RADIUS,
+    width: ACTIVATION_RING_WIDTH,
+    trackColor: ACTIVATION_RING_TRACK_COLOR,
+};
 
 /** Wall crystal look (`WALL_CRYSTAL_LOOK`): dormant (unlit, cool grey) vs awake (bright amber with a glow). */
 const WALL_CRYSTAL_LABEL = 'wallCrystal';
@@ -127,6 +134,7 @@ export class SpecialTileRenderer {
                 syncCorruptedCrystalLook(visual, tile);
                 syncBrokenLook(visual, tile);
                 syncRuneLook(visual, tile, lightAt);
+                syncSpriteLook(visual, tile);
                 syncActivationRing(visual, tile);
             }
         }
@@ -144,6 +152,9 @@ export class SpecialTileRenderer {
     private createSpecialTileVisual(tile: SpecialTile): Container | undefined {
         const def = getSpecialTileDef(tile.defId);
         if (!def) return undefined;
+        const sprite = SPECIAL_TILE_SPRITES[tile.defId];
+        // Undefined while the art is still loading: `render` tries again next frame.
+        if (sprite) return createSpriteVisual(sprite, this.assets);
         const container = new Container();
         if (tile.defId === 'Campfire' && this.assets.getCampfireTexture()) {
             const sprite = new Sprite(this.assets.getCampfireTexture()!);
@@ -227,6 +238,40 @@ export class SpecialTileRenderer {
         this.specialTilesContainer.destroy();
         this.aboveDarknessContainer.destroy();
     }
+}
+
+/** Layer children of a sprite look are labelled with their index in `layers`. */
+const SPRITE_LAYER_LABEL = 'spriteLayer';
+
+function createSpriteVisual(look: SpecialTileSpriteLook, assets: AssetRegistry): Container | undefined {
+    const textures = look.layers.map((layer) => assets.getSpecialTileTexture(layer.svg));
+    if (textures.some((t) => !t)) return undefined;
+    const container = new Container();
+    textures.forEach((texture, i) => {
+        const sprite = new Sprite(texture!);
+        sprite.label = `${SPRITE_LAYER_LABEL}${i}`;
+        sprite.anchor.set(0.5);
+        sprite.width = look.sizeTiles * CELL_SIZE;
+        sprite.height = look.sizeTiles * CELL_SIZE;
+        container.addChild(sprite);
+    });
+    return container;
+}
+
+/** Shows the layers of the tile's state and turns the ones that spin. */
+function syncSpriteLook(visual: Container, tile: SpecialTile): void {
+    const look = SPECIAL_TILE_SPRITES[tile.defId];
+    if (!look) return;
+    const dormant = tile.dormant === true;
+    look.layers.forEach((layer, i) => {
+        const sprite = visual.children.find((c) => c.label === `${SPRITE_LAYER_LABEL}${i}`);
+        if (!sprite) return;
+        sprite.visible = layer.state === undefined || layer.state === (dormant ? 'dormant' : 'active');
+        if (layer.spinDegrees !== undefined) {
+            const turned = dormant ? (tile.activationProgress ?? 0) : 1;
+            sprite.angle = turned * layer.spinDegrees;
+        }
+    });
 }
 
 function drawSeal(broken: boolean): Container {
@@ -354,12 +399,13 @@ function syncActivationRing(visual: Container, tile: SpecialTile): void {
         ring.eventMode = 'none';
         visual.addChild(ring);
     }
+    const { radius, width, trackColor } = SPECIAL_TILE_SPRITES[tile.defId]?.ring ?? DEFAULT_RING;
     ring.visible = true;
     ring.clear();
-    ring.circle(0, 0, ACTIVATION_RING_RADIUS);
-    ring.stroke({ color: ACTIVATION_RING_TRACK_COLOR, width: ACTIVATION_RING_WIDTH, alpha: 0.7 });
-    strokeClockwiseArc(ring, ACTIVATION_RING_RADIUS, progress, {
+    ring.circle(0, 0, radius);
+    ring.stroke({ color: trackColor, width, alpha: 0.7 });
+    strokeClockwiseArc(ring, radius, progress, {
         color: getSpecialTileDef(tile.defId)?.progressRingColor ?? ACTIVATION_RING_FILL_COLOR,
-        width: ACTIVATION_RING_WIDTH,
+        width,
     });
 }
