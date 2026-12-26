@@ -66,8 +66,9 @@ export const WARDEN_CALL_VARIABLE = 'iron_warden_calls';
 export const WARDEN_NO_CHAINS_VARIABLE = 'wardens_throw_no_chains';
 
 // --- The Head Warden ---------------------------------------------------------------
-export const HEAD_WARDEN_BASE_HP = 20;
-export const HEAD_WARDEN_HP_PER_PLAYER = 190;
+/** Less of it per hero than the Iron Warden's: his bell keeps sending a party apart, so two are not twice as fast. */
+export const HEAD_WARDEN_BASE_HP = 70;
+export const HEAD_WARDEN_HP_PER_PLAYER = 100;
 export const HEAD_WARDEN_SPEED = 50;
 /**
  * One round is the shackle, then twice the strip, a slam and a walk. The second strip still lands on whoever has not
@@ -83,7 +84,7 @@ export const HEAD_WARDEN_PACE = {
     secondWalkSec: 2.6,
 } as const;
 export const HEAD_WARDEN_BIG_DAMAGE = 7;
-export const HEAD_WARDEN_SLAM = { radius: 64, windupSec: 1.8, recoverSec: 0.6 } as const;
+export const HEAD_WARDEN_SLAM = { radius: 64, windupSec: 2, recoverSec: 0.6 } as const;
 export const HEAD_WARDEN_STRIP = { width: 64, windupSec: 1.5, recoverSec: 0.5 } as const;
 export const HEAD_WARDEN_SHACKLE = { markRadius: 26, windupSec: 1, recoverSec: 0.4, lengthPx: 4 * CELL_SIZE, holdSec: 8 } as const;
 export const HEAD_WARDEN_STAKE_HP = { solo: 20, party: 32 } as const;

@@ -46,8 +46,8 @@ function cells(): DoodadPlacement[] {
         // South, second: nobody's name.
         place('StrawBed', 15, 19, 270),
         place('PenStraw', 12, 20),
-        place('NamePlate', 14, 21, 180),
-        // South, third: two beds with sleepers.
+        place('NamePlate', 13, 21, 180),
+        // South, third: two beds, and a sleeper by one.
         place('StrawBed', 17, 19, 270),
         place('StrawBed', 20, 19, 270),
         place('PenStraw', 18, 18),
@@ -63,7 +63,7 @@ function cells(): DoodadPlacement[] {
         place('PenStraw', 28, 19),
         place('LoosePages', 29, 20),
         place('LoosePages', 28, 18),
-        // East, second: two beds with sleepers, and somebody who tried to dig.
+        // East, second: two beds and a sleeper by one, and somebody who tried to dig.
         place('StrawBed', 41, 11, 180),
         place('StrawBed', 41, 14, 180),
         place('PenStraw', 39, 13),
