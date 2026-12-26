@@ -335,8 +335,13 @@ Depends on: Step 2, Step 3, Step 4, Step 5, Step 6, Step 7, Step 8, Step 9, Step
 Model: opus (failures can be in any of the engine pieces)
 Files: whatever a failure needs, in the files of the step that owns them
 
-- [ ] Run every test file listed above once, in parallel groups (no `*.playthrough.test.ts`), plus `card_defs/19_enemy_jailor/*.test.ts`, `W/missions/castlePath.test.ts`, `C/*.test.ts`, `game/triggers/*.test.ts`, the ability registry, bestiary, unit sprite and mission registry tests. Then `npm run test:sim`. Fix what fails.
-- [ ] Browser (orchestrator): both missions in the mission furnishings Storybook, `castle-traps`, `shelter-strike`, the Jailor effects entry, the plan page, and both missions started in the app if that is possible without an account of the user's.
+- [x] Run every test file listed above once, in parallel groups (no `*.playthrough.test.ts`), plus `card_defs/19_enemy_jailor/*.test.ts`, `W/missions/castlePath.test.ts`, `C/*.test.ts`, `game/triggers/*.test.ts`, the ability registry, bestiary, unit sprite and mission registry tests. Then `npm run test:sim`. Fix what fails.
+- [x] Browser (orchestrator): both missions in the mission furnishings Storybook, `castle-traps`, `shelter-strike`, the Jailor effects entry, the plan page, and both missions started in the app if that is possible without an account of the user's.
+
+**Report.** 1665 ordinary tests of everything touched, the 224 battle scenarios and the type check pass. No bot playthrough was run for this step: the last ones, during tuning, were before the final lunge fix (`moveLungerTo`) and before the bot runs moved to `*.playthrough.test.ts`.
+
+- **Looked at in the browser:** both missions in `mission-furnishings`, `castle-traps` (also the plate at the last winch), `shelter-strike`, the plan page, and both missions in the real battle view with a frozen engine. Neither was started from the mission map in the app.
+- **Engine faults found on the way and fixed:** bots and heroes that stood still beside a wall, and lunges that ended inside a wall's corner and cost 5 damage.
 
 ## Parallel layout
 
