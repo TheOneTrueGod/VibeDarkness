@@ -24,6 +24,7 @@ import type { BattleOrder } from '../../game/types';
 import type { Unit } from '../../game/units/Unit';
 import { hasLineOfWalk } from '../../pathfinding/lineOfWalk';
 import { buildPlayerPixelMove } from '../../terrain/playerMovePath';
+import { CELL_SIZE } from '../../terrain/TerrainGrid';
 
 export const DODGE_ID = '0101';
 const DODGE_PX = 140;
@@ -123,6 +124,11 @@ export function isWalkable(engine: GameEngine, hero: Unit, floor: WorldRect, fro
     return hasLineOfWalk(terrain.nav, 'default', from.x, from.y, to.x, to.y);
 }
 
+const middleOfCell = ({ x, y }: Point): Point => ({
+    x: (Math.floor(x / CELL_SIZE) + 0.5) * CELL_SIZE,
+    y: (Math.floor(y / CELL_SIZE) + 0.5) * CELL_SIZE,
+});
+
 /** Spots round `from` the hero could walk to. The first is where it stands. */
 function spotsRound(engine: GameEngine, hero: Unit, floor: WorldRect, from: Point): Point[] {
     const spots: Point[] = [{ x: from.x, y: from.y }];
@@ -132,6 +138,13 @@ function spotsRound(engine: GameEngine, hero: Unit, floor: WorldRect, from: Poin
             const spot = { x: from.x + Math.cos(angle) * px, y: from.y + Math.sin(angle) * px };
             if (isWalkable(engine, hero, floor, from, spot)) spots.push(spot);
         }
+    }
+    if (spots.length === 1) {
+        // Shoved onto the edge of a wall there is no straight line anywhere, but the game still walks them off it.
+        const middle = middleOfCell(from);
+        const held = clampWalkToChain(engine, hero, middle.x, middle.y);
+        const isOpen = engine.terrainManager?.isPassable(middle.x, middle.y) === true;
+        if (isOpen && onFloor(floor, hero, middle) && distance(held, middle) <= 1) spots.push(middle);
     }
     return spots;
 }
