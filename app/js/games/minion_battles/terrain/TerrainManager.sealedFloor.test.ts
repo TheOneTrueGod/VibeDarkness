@@ -23,13 +23,16 @@ describe('SealedFloor', () => {
         expect(manager.isForcedMovementPassable(CENTRE, CENTRE)).toBe(false);
     });
 
-    it('lets sight, light and projectiles pass', () => {
+    it('lets sight and projectiles pass', () => {
         const manager = managerWith(TerrainType.SealedFloor);
         expect(manager.blocksVisionAt(2, 2)).toBe(false);
-        expect(manager.blocksLightAt(2, 2)).toBe(false);
         expect(manager.isProjectilePassable(CENTRE, CENTRE)).toBe(true);
         expect(manager.isProjectileObstructedAt(CENTRE, CENTRE)).toBe(false);
         expect(isTileLineClear(0, 2, 4, 2, (col, row) => manager.blocksVisionAt(col, row))).toBe(true);
+    });
+
+    it('stops light, like rock', () => {
+        expect(managerWith(TerrainType.SealedFloor).blocksLightAt(2, 2)).toBe(true);
     });
 
     it('cannot be built over by abilities', () => {

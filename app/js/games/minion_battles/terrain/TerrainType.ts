@@ -54,7 +54,8 @@ export enum TerrainType {
     Flowers = 12,
     /**
      * Sealed stone floor (runtime only, never authored): nothing walks, is pushed, blinks or spawns onto it, but
-     * sight, light and projectiles cross it freely. Only `TerrainManager.replaceFloorTile` opens it.
+     * sight and projectiles cross it freely. It stops light as Rock does. Only
+     * `TerrainManager.replaceFloorTile` opens it.
      */
     SealedFloor = 13,
     // Append new types only; checkpoints store these numbers, so never renumber.
@@ -137,8 +138,8 @@ export interface TerrainProperties {
      */
     blocksVision: boolean;
     /**
-     * Whether this terrain stops light from a source reaching tiles behind it. Same set as
-     * `blocksVision`. The blocking tile itself still receives light, so a wall's face is lit.
+     * Whether this terrain stops light from a source reaching tiles behind it. The
+     * `blocksVision` set plus Sealed Floor. The blocking tile itself still receives light, so a wall's face is lit.
      * Read through `TerrainManager.blocksLightAt` (effective terrain).
      */
     blocksLight: boolean;
@@ -453,7 +454,7 @@ export const TERRAIN_PROPERTIES: Record<TerrainType, TerrainProperties> = {
         projectilePassable: true,
         blocksProjectiles: false,
         blocksVision: false,
-        blocksLight: false,
+        blocksLight: true,
         renderStrategy: 'hard-edge',
         blocksBleed: true,
         hardEdgeFamily: [],

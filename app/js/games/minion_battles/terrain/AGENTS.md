@@ -40,7 +40,7 @@ Ground/air overlays: `game/GameRenderer/renderers/TerrainEffectRenderer.ts` and 
 
 ## Sealed Floor and repainting blocked ground
 
-`SealedFloor` is runtime only (not in `AUTHORED_TERRAIN_TYPES`; paint it with mission terrain overrides or `replaceFloorTile`). It is neither `passable` nor `forcedMovementPassable`, so walking, knockback, blinks and spawning all stop at it, while projectiles, sight and light cross it. It has no hazard, health or growth, and it is not a Rock variant. `TerrainProperties.unalterable` keeps abilities off it: `createOrMarkRock` and `reshapeTerrain` leave it alone.
+`SealedFloor` is runtime only (not in `AUTHORED_TERRAIN_TYPES`; paint it with mission terrain overrides or `replaceFloorTile`). It is neither `passable` nor `forcedMovementPassable`, so walking, knockback, blinks and spawning all stop at it, while projectiles and sight cross it. It stops light as Rock does: the first sealed tile is lit, what lies behind it is not (unless a light source sits there). It has no hazard, health or growth, and it is not a Rock variant. `TerrainProperties.unalterable` keeps abilities off it: `createOrMarkRock` and `reshapeTerrain` leave it alone.
 
 `TerrainManager.replaceFloorTile(col, row, type)` is the scripted repaint: like `convertFloorTile`, but it also works on impassable ground (opening sealed floor or a wall). It refuses off-grid cells and `Impassable` void. Both write the floor layer and call `notifyNavChanged`, so the change is saved in checkpoints and paths update.
 

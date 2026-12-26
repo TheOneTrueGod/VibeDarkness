@@ -1,7 +1,7 @@
 /**
  * Gate director: one set of bars across a doorway that shuts and opens while the battle runs.
  *
- * - **Shut** means its cells are `SealedFloor`: nothing walks, is pushed or blinks through, but sight, light and
+ * - **Shut** means its cells are `SealedFloor`: nothing walks, is pushed or blinks through, but sight and
  *   projectiles pass, as they do between bars. The floor that was there comes back once the gate is all the way open.
  * - **Told by a battle variable:** open while `openVariable` is 1 or more, shut while it is below. Whoever wants the
  *   gate moved (a trigger, a cell release director) writes that variable. Without one it stays as it starts.

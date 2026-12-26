@@ -160,8 +160,8 @@ export const GAOL_GATE_CELLS_WIDE = 4;
 const between = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 /**
- * Holes in the wall. They are sealed floor, not brick: nothing walks or is pushed into them, but light and sight reach
- * the back of them, so what stands there can be seen from the yard.
+ * Holes in the wall. They are sealed floor, not brick: nothing walks or is pushed into them, and sight reaches the back
+ * of them. Light stops at them as at any sealed floor, so only their front tile is lit.
  */
 const RECESSES: readonly Cell[] = [
     ...GAOL_CELLS.flatMap(({ side, from, to, bed }) => [
