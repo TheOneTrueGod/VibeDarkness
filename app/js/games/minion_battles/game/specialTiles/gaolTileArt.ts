@@ -78,8 +78,8 @@ const WINCH_IDLE_TOP = `${drum([17, 11])}
 /** Wound: the chain wraps the drum in heavy turns, runs out taut, and a pawl holds the plate. */
 const WINCH_WOUND_TOP = `${drum([10])}
   <g fill="none">${[18.5, 13.5].map((r) => `<circle cx="60" cy="60" r="${r}" stroke="${IRON_LIGHT}" stroke-width="3.8" stroke-dasharray="7 2.4"/><circle cx="60" cy="60" r="${r}" stroke="${EDGE}" stroke-width="1.2" stroke-dasharray="3 6.4" stroke-dashoffset="-2"/>`).join('')}</g>
-  ${[86, 100, 114].map((x) => link(x, 42, 6.5, 4.2, 2.6)).join('')}${[93, 107].map((x) => link(x, 42, 6.5, 1.8, 2.4)).join('')}
-  ${rod('M60 41.5 H80', 3.6, IRON_LIGHT)}
+  ${[86, 100, 114].map((x) => link(x, 60, 6.5, 4.2, 2.6)).join('')}${[93, 107].map((x) => link(x, 60, 6.5, 1.8, 2.4)).join('')}
+  ${rod('M78 60 H81', 3.6, IRON_LIGHT)}
   <path d="M28 92 L40 80 L44 86 Z" fill="${IRON_LIGHT}" stroke="${EDGE}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="28" cy="92" r="4.5" fill="${IRON}" stroke="${EDGE}" stroke-width="1.8"/>`;
 
 export const WINCH_PLATE_SVG = cellSvg(3, 3, WINCH_PLATE);

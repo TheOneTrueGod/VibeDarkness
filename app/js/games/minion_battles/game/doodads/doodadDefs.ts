@@ -33,23 +33,38 @@ import {
 } from './hallFurnishingsSvg';
 import type { DoodadRunPieces } from './doodadRun';
 import {
+    BOOTS_SVG,
     CELL_BARS_CAPS,
     CELL_BARS_PLAIN_SVG,
     CELL_BARS_SVG,
     CHAIN_RING_SVG,
+    CHILDS_DRAWING_SVG,
+    COOKS_APRON_SVG,
+    DRAIN_CHANNEL_SVG,
     GAOL_GATE_SVG,
+    KEY_RACK_SVG,
     LEDGER_DESK_SVG,
+    LISTENING_CHAIR_SVG,
     LISTENING_PIPE_CAPS,
     LISTENING_PIPE_SVG,
+    NAME_PLATE_SVG,
     PEN_STRAW_SVG,
     PORTCULLIS_WINCH_SVG,
     RAT_GRATE_SVG,
     STANDING_MARKS_SVGS,
     STRAW_BED_SVG,
     TALLY_SCRATCHES_SVG,
+    TIN_BOWL_SVG,
+    TIPPED_STOOL_SVG,
+    TOOL_RACK_SVG,
     WALL_BENCH_SVG,
+    WALL_HOOKS_SVG,
     WINCH_CHAIN_CAPS,
     WINCH_CHAIN_SVG,
+    WORN_TRACK_SHIFT_EAST_SVG,
+    WORN_TRACK_SHIFT_WEST_SVG,
+    WORN_TRACK_SVG,
+    YARD_BELL_SVG,
     YARD_DRAIN_SVG,
     YARD_LAMP_SVG,
     YARD_POST_SVG,
@@ -236,6 +251,28 @@ export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
     PenStraw: furnishing('PenStraw', PEN_STRAW_SVG, 2, 1),
     /** On a wall cell, along its south edge; turn it for the other walls. */
     WallBench: furnishing('WallBench', WALL_BENCH_SVG, 2, 1),
+    // The prison's other two missions: the long walk and the cell block.
+    /** The floor worn by one file of walkers, north-south; step it a column over with the shift pieces. */
+    WornTrack: inlay('WornTrack', WORN_TRACK_SVG, 1, 1),
+    /** Going north, the track moves one column east. */
+    WornTrackShiftEast: inlay('WornTrackShiftEast', WORN_TRACK_SHIFT_EAST_SVG, 2, 1),
+    WornTrackShiftWest: inlay('WornTrackShiftWest', WORN_TRACK_SHIFT_WEST_SVG, 2, 1),
+    /** The stone lips of a two-cell-wide drain channel, east-west; it tiles and runs into the walls. */
+    DrainChannel: inlay('DrainChannel', DRAIN_CHANNEL_SVG, 1, 2),
+    /** On a wall cell, like the other hanging things below; drawn for a north wall. */
+    WallHooks: furnishing('WallHooks', WALL_HOOKS_SVG, 1, 1),
+    ToolRack: furnishing('ToolRack', TOOL_RACK_SVG, 1, 1),
+    KeyRack: furnishing('KeyRack', KEY_RACK_SVG, 1, 1),
+    TippedStool: furnishing('TippedStool', TIPPED_STOOL_SVG, 1, 1),
+    ChildsDrawing: furnishing('ChildsDrawing', CHILDS_DRAWING_SVG, 1, 1),
+    CooksApron: furnishing('CooksApron', COOKS_APRON_SVG, 1, 1),
+    NamePlate: furnishing('NamePlate', NAME_PLATE_SVG, 1, 1),
+    /** Flat on a cell's floor. */
+    TinBowl: furnishing('TinBowl', TIN_BOWL_SVG, 1, 1),
+    PairOfBoots: furnishing('PairOfBoots', BOOTS_SVG, 1, 1),
+    /** The listener's chair; pipe runs meet the middle of each of its sides. */
+    ListeningChair: furnishing('ListeningChair', LISTENING_CHAIR_SVG, 3, 3),
+    YardBell: furnishing('YardBell', YARD_BELL_SVG, 2, 2),
     /** Worn places on the floor where prisoners stood to be counted. */
     StandingMarksA: inlay('StandingMarksA', STANDING_MARKS_SVGS[0]!, 2, 1),
     StandingMarksB: inlay('StandingMarksB', STANDING_MARKS_SVGS[1]!, 2, 1),
