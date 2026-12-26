@@ -1998,6 +1998,7 @@ export class GameEngine implements EngineContext {
             generateRandomInteger: (min, max) => this.generateRandomInteger(min, max),
             getAbilityUsesThisRound: (unitId, abilityId) =>
                 this.state.abilityUseTracker.getAbilityUsesThisRound(unitId, abilityId),
+            battleVariables: this.battleVariables,
             activateBoardPiece: (unit, plan, leadSec) => activateBoardPiece(this, unit, plan, leadSec),
             WORLD_WIDTH: this.getWorldWidth(),
             WORLD_HEIGHT: this.getWorldHeight(),

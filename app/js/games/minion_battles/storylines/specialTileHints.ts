@@ -122,6 +122,14 @@ export const SPECIAL_TILE_HINTS: Partial<Record<string, SpecialTileHintDef>> = {
         text: (_tile, _ctx, state) =>
             `${state === 'dormant' ? 'Stay near it to wake it.' : 'It is awake.'} Its mark only shows in firelight.`,
     },
+    GaolLamp: {
+        name: 'Gaol Lamp',
+        text: (tile, ctx) => describeEmittedLight(tile, ctx) ?? 'It has gone out.',
+    },
+    Winch: {
+        name: (state) => (state === 'dormant' ? 'Winch' : 'Turned Winch'),
+        text: (_tile, _ctx, state) => (state === 'dormant' ? 'Stand beside it to turn it.' : 'It has been turned.'),
+    },
     Campfire: {
         name: 'Campfire',
         text: (tile, ctx) =>

@@ -1,7 +1,7 @@
 /**
  * Slit Arrow (2001), Iron Ring (2002) and Lights Out (2003): the name and picture of what the prison wing does to
- * people. Nobody casts them; directors set them off (see `trapConstants.ts`, `bellConstants.ts`) and these own the hit, so it can be
- * blocked and is named in the battle log.
+ * people. Nobody casts them; directors set them off (see `trapConstants.ts`, `bellConstants.ts`) and these own the hit,
+ * so it can be blocked and is named in the battle log.
  */
 
 import type { AbilityStatic } from '../../abilities/Ability';

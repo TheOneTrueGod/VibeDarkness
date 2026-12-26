@@ -22,6 +22,7 @@ import curlingVines from '../../../assets/characters/curling_vines.svg';
 import dog from '../../../assets/characters/dog.png';
 import husk from '../../../assets/characters/husk.svg';
 import ironWarden from '../../../assets/characters/iron_warden.svg';
+import headWarden from '../../../assets/characters/head_warden.svg';
 import courtMagician from '../../../assets/characters/court_magician.svg';
 import courtCrystal from '../../../assets/characters/court_crystal.svg';
 import jailor from '../../../assets/characters/jailor.svg';
@@ -50,6 +51,7 @@ export const UNIT_SPRITE_URLS = {
     dog,
     husk,
     iron_warden: ironWarden,
+    head_warden: headWarden,
     court_magician: courtMagician,
     court_crystal: courtCrystal,
     jailor,

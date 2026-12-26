@@ -198,6 +198,12 @@ function cloneTerrainClear(clear: ProjectileTerrainClear): ProjectileTerrainClea
     };
 }
 
+/**
+ * `sourceUnitId` of a projectile nobody shot (a trap in a wall). It is no unit's id: nobody gets the credit, the
+ * resources, the hitstop or the retaliation for what it does, and the hit names no source unit.
+ */
+export const NOBODY_UNIT_ID = '';
+
 export class Projectile extends GameObject {
     velocityX: number;
     velocityY: number;
@@ -209,7 +215,10 @@ export class Projectile extends GameObject {
      */
     turnRate: number = 0;
     damage: number;
+    /** Dealt instead of `damage` to units no player controls. Absent = everybody takes `damage`. Serialized when set. */
+    creatureDamage?: number;
     sourceTeamId: TeamId;
+    /** Who shot it; {@link NOBODY_UNIT_ID} when nobody did. */
     sourceUnitId: string;
     /** Ability ID that created this projectile (e.g. throw_knife, 0001). Used to call that ability's onAttackBlocked when blocked. */
     sourceAbilityId: string;
@@ -403,6 +412,8 @@ export class Projectile extends GameObject {
         /** See {@link Projectile.turnRate}. Default 0 (straight). */
         turnRate?: number;
         damage: number;
+        /** See {@link Projectile.creatureDamage}. */
+        creatureDamage?: number;
         sourceTeamId: TeamId;
         sourceUnitId: string;
         sourceAbilityId: string;
@@ -464,6 +475,7 @@ export class Projectile extends GameObject {
         this.velocityY = config.velocityY;
         if (config.turnRate) this.turnRate = config.turnRate;
         this.damage = config.damage;
+        if (config.creatureDamage !== undefined) this.creatureDamage = config.creatureDamage;
         this.sourceTeamId = config.sourceTeamId;
         this.sourceUnitId = config.sourceUnitId;
         this.sourceAbilityId = config.sourceAbilityId;
@@ -926,12 +938,22 @@ export class Projectile extends GameObject {
         );
     }
 
+    /** The unit that shot it, as an attack names it: undefined when nobody did. */
+    private get shooterId(): string | undefined {
+        return this.sourceUnitId === NOBODY_UNIT_ID ? undefined : this.sourceUnitId;
+    }
+
+    /** What a hit on `unit` deals, before the shooter's modifiers. */
+    private damageTo(unit: Unit): number {
+        return this.creatureDamage !== undefined && !unit.isPlayerControlled() ? this.creatureDamage : this.damage;
+    }
+
     /** This projectile as an attack at its current position (block and shield hooks). */
     private attackInfoAt(): AttackBlockedInfo {
         return {
             type: 'projectile',
             projectile: this,
-            sourceUnitId: this.sourceUnitId,
+            sourceUnitId: this.shooterId,
             attackSourceX: this.x,
             attackSourceY: this.y,
             abilityId: this.sourceAbilityId,
@@ -1040,7 +1062,7 @@ export class Projectile extends GameObject {
                         {
                             type: 'projectile',
                             projectile: this,
-                            sourceUnitId: this.sourceUnitId,
+                            sourceUnitId: this.shooterId,
                             attackSourceX: this.x,
                             attackSourceY: this.y,
                         },
@@ -1055,7 +1077,7 @@ export class Projectile extends GameObject {
             const sourceAbility = getAbility(this.sourceAbilityId);
             const modifiedDamage = getModifiedAbilityDamage(
                 sourceUnit,
-                this.damage,
+                this.damageTo(unit),
                 sourceAbility?.damageModifierMultiplier,
             );
             // Shields that absorb part of the hit fire their granting ability's ON_BLOCK_SUCCESS rules
@@ -1249,6 +1271,7 @@ export class Projectile extends GameObject {
             velocityY: this.velocityY,
             ...(this.turnRate !== 0 ? { turnRate: this.turnRate } : {}),
             damage: this.damage,
+            ...(this.creatureDamage !== undefined ? { creatureDamage: this.creatureDamage } : {}),
             sourceTeamId: this.sourceTeamId,
             sourceUnitId: this.sourceUnitId,
             sourceAbilityId: this.sourceAbilityId,
@@ -1309,6 +1332,7 @@ export class Projectile extends GameObject {
             velocityY: data.velocityY as number,
             turnRate: typeof data.turnRate === 'number' ? data.turnRate : 0,
             damage: data.damage as number,
+            creatureDamage: typeof data.creatureDamage === 'number' ? data.creatureDamage : undefined,
             sourceTeamId: data.sourceTeamId as TeamId,
             sourceUnitId: data.sourceUnitId as string,
             sourceAbilityId: (data.sourceAbilityId as string) ?? 'throw_knife',
@@ -1415,8 +1439,8 @@ export class Projectile extends GameObject {
     }
 
     /**
-     * One pulse: every enemy overlapping the (already grown) radius takes `damageFraction` of the
-     * projectile's damage. Separate from the flight's hit-once list, so an enemy the blade already
+     * One pulse: every enemy overlapping the (already grown) radius takes `damageFraction` of what a hit of the
+     * projectile deals it. Separate from the flight's hit-once list, so an enemy the blade already
      * cut still takes the stay. A block on one enemy does not end the stay.
      * No hitstop here: the pulses are a cadence, and freezing the projectile would bunch them.
      */
@@ -1433,22 +1457,20 @@ export class Projectile extends GameObject {
         const gameTime = eng?.gameTime ?? 0;
         const sourceUnit = eng?.getUnit?.(this.sourceUnitId);
         const sourceAbility = getAbility(this.sourceAbilityId);
-        const full = getModifiedAbilityDamage(sourceUnit, this.damage, sourceAbility?.damageModifierMultiplier);
-        const amount = full * damageFraction;
-        if (amount <= 0) return;
-
-        const hit: Unit[] = [];
+        const hit: { unit: Unit; amount: number }[] = [];
         for (const unit of units) {
             if (!unit.isAlive() || unit.isUntargetable()) continue;
             if (!canHit(this.hitRule, this.sourceTeamId, unit)) continue;
             if (unit.hasIFrames(gameTime)) continue;
             const dist = Math.hypot(unit.x - this.x, unit.y - this.y);
             if (dist > this.radius + unit.radius) continue;
-            hit.push(unit);
+            const full = getModifiedAbilityDamage(sourceUnit, this.damageTo(unit), sourceAbility?.damageModifierMultiplier);
+            const amount = full * damageFraction;
+            if (amount > 0) hit.push({ unit, amount });
         }
-        hit.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        hit.sort((a, b) => (a.unit.id < b.unit.id ? -1 : a.unit.id > b.unit.id ? 1 : 0));
 
-        for (const unit of hit) this.landPulseHit(engine, unit, amount, gameTime);
+        for (const { unit, amount } of hit) this.landPulseHit(engine, unit, amount, gameTime);
     }
 
     /**
@@ -1485,7 +1507,7 @@ export class Projectile extends GameObject {
                     {
                         type: 'projectile',
                         projectile: this,
-                        sourceUnitId: this.sourceUnitId,
+                        sourceUnitId: this.shooterId,
                         attackSourceX: this.x,
                         attackSourceY: this.y,
                     },

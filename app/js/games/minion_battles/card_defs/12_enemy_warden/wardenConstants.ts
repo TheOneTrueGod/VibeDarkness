@@ -1,9 +1,10 @@
 /**
- * The Iron Warden in numbers: ids, sizes, timings and damage, in one place so the fight can be tuned here. World
- * seconds and world px unless a name says otherwise. Dependency-light on purpose (unit defs import it).
+ * The Wardens in numbers, the Iron Warden first and the Head Warden at the end: ids, sizes, timings and damage, in one
+ * place so their fights can be tuned here. World seconds and world px unless a name says otherwise. Dependency-light on
+ * purpose (unit defs import it).
  *
- * He is the Jailor's lesser cousin: his attacks are the shared ones in `../gaolerAttacks`, slower and lighter, and
- * his colours, his stake and how much of a body a big attack needs are the Jailor's.
+ * They are the Jailor's lesser cousins: their attacks are the shared ones in `../gaolerAttacks`, slower and lighter,
+ * and their colours, their stake and how much of a body a big attack needs are the Jailor's.
  */
 
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
@@ -21,7 +22,7 @@ export const HEAD_WARDEN_STRIP_ID = '1208';
 
 // --- The unit ------------------------------------------------------------------
 export const WARDEN_CHARACTER_ID = 'iron_warden';
-/** The stronger one, with the keys (`docs/plans/prison-missions-2-3.md`, Step 6). */
+/** The stronger one, with the keys. His numbers are at the end of this file. */
 export const HEAD_WARDEN_CHARACTER_ID = 'head_warden';
 /** Nearly all of it per hero: two heroes take him down more than twice as fast as one. */
 export const WARDEN_BASE_HP = 10;
@@ -63,3 +64,26 @@ export const WARDEN_CALL_VARIABLE = 'iron_warden_calls';
 
 /** Battle variable: while it is 1 or more no Warden throws a chain. A mission sets it while everybody has to run. */
 export const WARDEN_NO_CHAINS_VARIABLE = 'wardens_throw_no_chains';
+
+// --- The Head Warden ---------------------------------------------------------------
+export const HEAD_WARDEN_BASE_HP = 20;
+export const HEAD_WARDEN_HP_PER_PLAYER = 190;
+export const HEAD_WARDEN_SPEED = 50;
+/**
+ * One round is the shackle, then twice the strip, a slam and a walk. The second strip still lands on whoever has not
+ * broken the stake by then: the chain has to hold until it does (`HEAD_WARDEN_SHACKLE.holdSec`), and no longer than
+ * the round.
+ */
+export const HEAD_WARDEN_PACE = {
+    /** Nobody has to come near him: he walks after them until he sees one this close, but no longer than `comeSec`. */
+    seenPx: WARDEN_PACE.noticePx,
+    comeSec: 30,
+    stalkStopPx: WARDEN_PACE.stalkStopPx,
+    firstWalkSec: 1.2,
+    secondWalkSec: 2.6,
+} as const;
+export const HEAD_WARDEN_BIG_DAMAGE = 7;
+export const HEAD_WARDEN_SLAM = { radius: 64, windupSec: 1.8, recoverSec: 0.6 } as const;
+export const HEAD_WARDEN_STRIP = { width: 64, windupSec: 1.5, recoverSec: 0.5 } as const;
+export const HEAD_WARDEN_SHACKLE = { markRadius: 26, windupSec: 1, recoverSec: 0.4, lengthPx: 4 * CELL_SIZE, holdSec: 8 } as const;
+export const HEAD_WARDEN_STAKE_HP = { solo: 20, party: 32 } as const;

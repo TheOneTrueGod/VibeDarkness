@@ -17,6 +17,7 @@ import {
     JAILOR_CHAIN_LANE_ID,
     JAILOR_CHAIN_RING_ID,
     JAILOR_CHARACTER_ID,
+    JAILOR_ON_ROUNDS_CHARACTER_ID,
     JAILOR_CHARGE_ID,
     JAILOR_DEAD_WEIGHT_ID,
     JAILOR_DOUBLE_BELL_ID,
@@ -29,6 +30,10 @@ import {
     JAILOR_TWIN_LANES_ID,
 } from '../card_defs/19_enemy_jailor/jailorConstants';
 import {
+    HEAD_WARDEN_CHARACTER_ID,
+    HEAD_WARDEN_SHACKLE_ID,
+    HEAD_WARDEN_SLAM_ID,
+    HEAD_WARDEN_STRIP_ID,
     WARDEN_CALL_ID,
     WARDEN_CHARACTER_ID,
     WARDEN_FLICK_ID,
@@ -157,6 +162,19 @@ export const ENEMY_IRON_WARDEN: EnemySpawnDef = {
     position: { x: 0, y: 0 },
     teamId: 'enemy',
     abilities: [WARDEN_SHACKLE_ID, WARDEN_SLAM_ID, WARDEN_STRIP_ID, WARDEN_FLICK_ID, WARDEN_CALL_ID],
+    unitAITreeId: 'scriptedBoss',
+};
+
+/**
+ * Head Warden: the one above the Iron Wardens. Stronger, on a longer chain, and he stands no guard: he goes for the
+ * party from wherever he is raised (`HEAD_WARDEN_ATTACK_SCRIPT`). No boss HUD: he has a health bar like the others.
+ */
+export const ENEMY_HEAD_WARDEN: EnemySpawnDef = {
+    characterId: HEAD_WARDEN_CHARACTER_ID,
+    name: 'Head Warden',
+    position: { x: 0, y: 0 },
+    teamId: 'enemy',
+    abilities: [HEAD_WARDEN_SHACKLE_ID, HEAD_WARDEN_SLAM_ID, HEAD_WARDEN_STRIP_ID, WARDEN_FLICK_ID, WARDEN_CALL_ID],
     unitAITreeId: 'scriptedBoss',
 };
 
@@ -457,6 +475,20 @@ export const ENEMY_JAILOR: EnemySpawnDef = {
     ],
     unitTags: [UnitTag.Boss, UnitTag.CrowdSpacingAnchor],
     unitAITreeId: 'scriptedBoss',
+};
+
+/**
+ * The Jailor as part of the map: on his round behind the bars, where nothing reaches him and he does nothing by
+ * himself. A `rounds` director walks him. He is no enemy to beat.
+ */
+export const ENEMY_JAILOR_ON_ROUNDS: EnemySpawnDef = {
+    characterId: JAILOR_ON_ROUNDS_CHARACTER_ID,
+    name: 'The Jailor',
+    position: { x: 0, y: 0 },
+    teamId: 'enemy',
+    abilities: [],
+    aiSettings: { maxRange: 0 },
+    unitAITreeId: 'boundFixture',
 };
 
 /** The stake a shackle holds a hero to. It only stands there to be broken. */

@@ -1,8 +1,22 @@
 /**
  * How special tiles look, shared by the battle renderer (`SpecialTileRenderer`, PixiJS shapes) and UI
  * icons (`specialTileIconDataUri`, the same shapes as SVG). Change a colour or shape here and both
- * follow. Coordinates are in px around the tile centre.
+ * follow. Coordinates are in px around the tile centre. A tile drawn from art instead of shapes is a
+ * `SpecialTileSpriteLook` in `SPECIAL_TILE_SPRITES`.
  */
+
+import { JAILOR_IRON } from '../../card_defs/19_enemy_jailor/jailorConstants';
+import {
+    GAOL_LAMP_LIT_SVG,
+    GAOL_LAMP_OUT_SVG,
+    WINCH_IDLE_SVG,
+    WINCH_IDLE_TOP_SVG,
+    WINCH_PLATE_SVG,
+    WINCH_SPOKES_SVG,
+    WINCH_TURN_DEGREES,
+    WINCH_TURNED_SVG,
+    WINCH_WOUND_TOP_SVG,
+} from './gaolTileArt';
 
 /** Cave crystal (`Crystal`): pale-blue diamond. */
 export const CRYSTAL_LOOK = { halfSize: 8, fill: 0x7dd3fc, stroke: 0x38bdf8 } as const;
@@ -51,6 +65,54 @@ export const APPLE_LOOK = {
 } as const;
 
 type Points = readonly (readonly [number, number])[];
+
+/** One picture of a sprite look, filling the look's drawn size. Layers draw in order. */
+export interface SpecialTileSpriteLayer {
+    svg: string;
+    /** The only state the layer shows in (`dormant` while `tile.dormant`, else `active`). Default: both. */
+    state?: 'dormant' | 'active';
+    /** Turns about the tile centre with `activationProgress`, up to this many degrees, and stays there once active. */
+    spinDegrees?: number;
+}
+
+/** A special tile drawn from SVG art. */
+export interface SpecialTileSpriteLook {
+    /** Drawn size in cells (square), centred on the tile's cell. Looks only. */
+    sizeTiles: number;
+    layers: readonly SpecialTileSpriteLayer[];
+    /** The whole picture per state, for icons. */
+    icon: { dormant: string; active: string };
+    /** The progress ring around this tile, where the usual one does not fit. Its fill is the def's `progressRingColor`. */
+    ring?: { radius: number; width: number; trackColor: number };
+}
+
+/** Sprite looks by special tile def id. */
+export const SPECIAL_TILE_SPRITES: Partial<Record<string, SpecialTileSpriteLook>> = {
+    /** Iron wall lamp: lit, or cold once the mission puts it out. */
+    GaolLamp: {
+        sizeTiles: 1,
+        layers: [
+            { svg: GAOL_LAMP_OUT_SVG, state: 'dormant' },
+            { svg: GAOL_LAMP_LIT_SVG, state: 'active' },
+        ],
+        icon: { dormant: GAOL_LAMP_OUT_SVG, active: GAOL_LAMP_LIT_SVG },
+    },
+    /** 3 x 3 winch: the spokes go round while it is turned; turned, its chain is wound on the drum. */
+    Winch: {
+        sizeTiles: 3,
+        layers: [
+            { svg: WINCH_PLATE_SVG },
+            { svg: WINCH_SPOKES_SVG, spinDegrees: WINCH_TURN_DEGREES },
+            { svg: WINCH_IDLE_TOP_SVG, state: 'dormant' },
+            { svg: WINCH_WOUND_TOP_SVG, state: 'active' },
+        ],
+        icon: { dormant: WINCH_IDLE_SVG, active: WINCH_TURNED_SVG },
+        ring: { radius: 30, width: 5, trackColor: 0x6c6f79 },
+    },
+};
+
+/** The progress ring's amber on iron tiles. */
+export const IRON_TILE_RING_COLOR = JAILOR_IRON;
 
 /** Script marks around the seal's ring: one short polyline per slot, between the inner and outer circle. */
 function sealScript(slots: number, innerR: number, outerR: number): readonly Points[] {
@@ -247,8 +309,10 @@ export function specialTileIconSvg(defId: string, state: SpecialTileLookState): 
                     l.scratches.map((mark) => polyline(mark, color, 1.5)).join(''),
             );
         }
-        default:
-            return null;
+        default: {
+            const sprite = SPECIAL_TILE_SPRITES[defId];
+            return sprite ? sprite.icon[state === 'dormant' ? 'dormant' : 'active'] : null;
+        }
     }
 }
 

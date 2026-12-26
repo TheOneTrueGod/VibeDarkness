@@ -4,6 +4,7 @@
  */
 
 import { UnitTag } from '../units/unitTag';
+import { isIntangibleCharacter } from '../units/unit_defs/unitDef';
 import type { EngineContext } from '../EngineContext';
 import type { VictoryCondition } from '../../storylines/types';
 import { isTileInNearPositionArea } from '../../storylines/nearPositionArea';
@@ -41,9 +42,14 @@ export function isProgressAtLeast(progress: { current: number; total: number } |
     return progress.current >= progress.total * fraction - 1e-9;
 }
 
-/** A unit `eliminateAllEnemies` waits on: a living enemy that is not a clone. Also what its "!" markers point at. */
+/**
+ * A unit `eliminateAllEnemies` waits on: a living enemy that is not a clone, and that something can beat at some time.
+ * Also what its "!" markers point at.
+ */
 export function isEliminationTarget(u: Unit): boolean {
-    return u.isAlive() && u.teamId === 'enemy' && !u.tags.includes(UnitTag.Clone);
+    return (
+        u.isAlive() && u.teamId === 'enemy' && !u.tags.includes(UnitTag.Clone) && !isIntangibleCharacter(u.characterId)
+    );
 }
 
 export function evaluateVictoryCondition(ctx: MissionConditionContext, cond: VictoryCondition): boolean {

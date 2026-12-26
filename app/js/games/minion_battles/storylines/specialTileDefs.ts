@@ -7,7 +7,7 @@
 
 import type { SpecialTilePlacement } from './types';
 import { ROUND_DURATION } from '../game/gameConstants';
-import { specialTileIconSvg } from '../game/specialTiles/specialTileLook';
+import { IRON_TILE_RING_COLOR, specialTileIconSvg } from '../game/specialTiles/specialTileLook';
 
 /**
  * Proximity activation: the tile starts dormant and wakes once player-controlled units have stood
@@ -260,6 +260,8 @@ export const APPLE_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row'> = {
 };
 
 const APPLE_DATA_URL = `data:image/svg+xml;base64,${btoa(specialTileIconSvg('Apple', 'dormant')!)}`;
+const GAOL_LAMP_DATA_URL = `data:image/svg+xml;base64,${btoa(specialTileIconSvg('GaolLamp', 'active')!)}`;
+const WINCH_DATA_URL = `data:image/svg+xml;base64,${btoa(specialTileIconSvg('Winch', 'dormant')!)}`;
 
 /** Breaking a seal: one round within 2 tiles. Progress keeps when the party steps away. */
 export const SEAL_ACTIVATION: ProximityActivationSpec = {
@@ -366,9 +368,19 @@ export const SPECIAL_TILE_DEFS: Record<string, SpecialTileDef> = {
         visibleInDarkness: true,
         wokenByAbilities: ['1404'],
     },
-    // Step 7 of docs/plans/prison-missions-2-3.md gives these two their own look.
-    GaolLamp: { id: 'GaolLamp', image: WALL_CRYSTAL_DATA_URL, visibleInDarkness: true },
-    Winch: { id: 'Winch', image: CRUCIBLE_BRACE_DATA_URL, proximityActivation: WINCH_ACTIVATION, visibleInDarkness: true },
+    /** Seen lit or out, also in the dark. */
+    GaolLamp: { id: 'GaolLamp', image: GAOL_LAMP_DATA_URL, visibleInDarkness: true },
+    /**
+     * Drawn under units (heroes walk over it), so not `visibleInDarkness`, which draws above them; `hiddenInFog`
+     * keeps it drawn where the party cannot see.
+     */
+    Winch: {
+        id: 'Winch',
+        image: WINCH_DATA_URL,
+        proximityActivation: WINCH_ACTIVATION,
+        hiddenInFog: false,
+        progressRingColor: IRON_TILE_RING_COLOR,
+    },
 };
 
 /** Whether a tile of this def is drawn (and hinted) right now: not a picked-up `hiddenWhenActive` tile. */

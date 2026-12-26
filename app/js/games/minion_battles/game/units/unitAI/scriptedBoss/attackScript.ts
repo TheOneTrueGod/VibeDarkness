@@ -8,6 +8,9 @@
  * - Steps run one after the other. A `cast` waits until the unit can act, then casts; the next step starts when that
  *   cast is over. `stalk` walks after the nearest enemy. `anyOrder` plays a group in a random order (seeded), never
  *   starting with the step the last shuffle ended on, so the order cannot be learnt by heart.
+ * - A step whose `onlyIf` does not hold when it comes up is passed over until the next time round, and so is a cast
+ *   whose `unlessVariable` is set before it has started. While a loop has nothing to play at all, he walks after the
+ *   nearest enemy.
  * - The script decides when an ability is cast: its uses, and the schedule and range in its `aiSettings`, do not count.
  *   Its `canUse`, tags and cost do. A cast that is not possible for 2 seconds is dropped, so a script never hangs.
  * - Enemies are living fighters of a hostile team: no pets, illusions, structures or stand-ins. While there is none,
@@ -36,8 +39,10 @@ export type AttackScriptTarget =
 export type AttackScriptCondition = 'someoneChained' | 'nobodyChained' | 'someoneUnchained' | 'atLeastTwoEnemies';
 
 export type AttackScriptStep =
-    | { cast: string; at?: AttackScriptTarget; onlyIf?: AttackScriptCondition }
-    | { stalk: number; onlyIf?: AttackScriptCondition }
+    /** `unlessVariable`: passed over while that battle variable (`game/battleVariables.ts`) is 1 or more. */
+    | { cast: string; at?: AttackScriptTarget; onlyIf?: AttackScriptCondition; unlessVariable?: string }
+    /** `untilSeenPx`: over sooner, the moment an enemy in his line of sight is this close (px, centre to centre). */
+    | { stalk: number; untilSeenPx?: number; onlyIf?: AttackScriptCondition }
     | { anyOrder: readonly AttackScriptStep[]; onlyIf?: AttackScriptCondition };
 
 export interface AttackScriptPhase {

@@ -53,6 +53,7 @@ import {
     ENEMY_THORNBINDER,
     ENEMY_HUSK,
     ENEMY_IRON_WARDEN,
+    ENEMY_HEAD_WARDEN,
     ENEMY_COURT_MAGICIAN,
     COURT_MAGICIAN_ENRAGE_THRESHOLD,
     COURT_MAGICIAN_SWAP_HP_STEP,
@@ -106,6 +107,7 @@ import {
     JAILOR_LAST_NAME_AT,
     JAILOR_LAST_NAME_ID,
     JAILOR_LOCKDOWN_AT,
+    JAILOR_ON_ROUNDS_SPEED,
     JAILOR_RAT_PACKS,
     JAILOR_RATS_ID,
     JAILOR_REEL_ID,
@@ -116,18 +118,18 @@ import {
 } from '../../../card_defs/19_enemy_jailor/jailorConstants';
 import { JAILOR_ATTACK_SCRIPT } from '../../../card_defs/19_enemy_jailor/jailorScript';
 import {
+    HEAD_WARDEN_BASE_HP,
+    HEAD_WARDEN_HP_PER_PLAYER,
+    HEAD_WARDEN_SPEED,
     WARDEN_BASE_HP,
     WARDEN_CALL_AT,
     WARDEN_CALL_ID,
     WARDEN_FLICK,
     WARDEN_FLICK_ID,
     WARDEN_HP_PER_PLAYER,
-    WARDEN_SHACKLE_ID,
-    WARDEN_SLAM_ID,
     WARDEN_SPEED,
-    WARDEN_STRIP_ID,
 } from '../../../card_defs/12_enemy_warden/wardenConstants';
-import { WARDEN_ATTACK_SCRIPT } from '../../../card_defs/12_enemy_warden/wardenScript';
+import { HEAD_WARDEN_ATTACK_SCRIPT, WARDEN_ATTACK_SCRIPT } from '../../../card_defs/12_enemy_warden/wardenScript';
 import { PROXIMITY_CAST_COMPONENT } from '../components/proximityCast';
 import { NODE_TREE_COMPONENT } from '../components/nodeTree';
 import { NODE_REGROWTH_COMPONENT } from '../components/nodeRegrowth';
@@ -273,6 +275,7 @@ export type EnemyUnitId =
     | 'target_dummy'
     | 'husk'
     | 'iron_warden'
+    | 'head_warden'
     | 'court_magician'
     | 'court_magician_sealed'
     | 'court_crystal'
@@ -293,6 +296,7 @@ export type EnemyUnitId =
     | 'chess_queen'
     | 'chess_king'
     | 'jailor'
+    | 'jailor_on_rounds'
     | 'gaol_stake'
     | 'cell_rat';
 export type UnitDefId = PlayerUnitDefId | EnemyUnitId;
@@ -560,6 +564,64 @@ function chessPieceDef(
             }),
         ],
         onDeathVisualEffects: CHESS_PIECE_DEATH_VFX,
+        ...def,
+    };
+}
+
+/**
+ * The Wardens (`card_defs/12_enemy_warden/`): the Jailor's lesser cousins, and like him no creatures of the dark. They
+ * share the chain flick and the call; their own attacks are in their scripts.
+ */
+function wardenDef(
+    characterId: 'iron_warden' | 'head_warden',
+    def: Pick<UnitDefEntry, 'displayName' | 'hp' | 'healthPerPlayer' | 'speed' | 'attackScript' | 'uiDescription'> & {
+        baseSpawn: EnemySpawnDef;
+    },
+): UnitDefEntry {
+    return {
+        bodyColor: 0x3b3f46,
+        sprite: UNIT_SPRITE_URLS[characterId],
+        characterSpriteKey: characterId,
+        bestiary: { abilityIds: [...def.baseSpawn.abilities] },
+        size: 'Large',
+        stamina: 2,
+        perceptionRange: 320,
+        // Elites in plate: shoves do not move them and a stun wears off sooner, but it does stop them.
+        combatCc: {
+            ccDurationResistPct: { ALL: 0.3 },
+            knockbackResistance: 1,
+        },
+        tags: [UnitTag.CrowdSpacingAnchor],
+        components: [
+            // Calls the husks once, at half health.
+            componentSpec(HP_STEP_COMPONENT, {
+                triggers: [{ id: 'call', atHpFractions: [WARDEN_CALL_AT], abilityId: WARDEN_CALL_ID, showOnHpBar: true }],
+            }),
+            // The chain flick on whoever stays beside him.
+            componentSpec(PROXIMITY_CAST_COMPONENT, {
+                triggers: [
+                    {
+                        id: 'flick',
+                        abilityId: WARDEN_FLICK_ID,
+                        radiusPx: WARDEN_FLICK.radius,
+                        lingerSec: WARDEN_FLICK.lingerSec,
+                        everySec: WARDEN_FLICK.everySec,
+                    },
+                ],
+            }),
+        ],
+        // He wipes away from the top and his chain falls apart.
+        onDeathVisualEffects: [
+            {
+                type: 'remnant',
+                duration: 0.8,
+                dissolve: 'wipe',
+                shakeAmplitudePx: 1.5,
+                shakeAmplitudeEndPx: 0,
+                corruptionTint: false,
+            },
+            { type: 'effect', effectType: 'ChainBreak', duration: 0.6 },
+        ],
         ...def,
     };
 }
@@ -949,60 +1011,26 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         uiDescription:
             'Hollowed former resident of the castle — slow and hard to put down, it trails a cloud of choking miasma wherever it walks.',
     },
-    // The Jailor's lesser cousin (`card_defs/12_enemy_warden/`), and like him no creature of the dark.
-    iron_warden: {
-        bodyColor: 0x3b3f46,
+    iron_warden: wardenDef('iron_warden', {
         displayName: 'Iron Warden',
-        sprite: UNIT_SPRITE_URLS.iron_warden,
-        bestiary: { abilityIds: [WARDEN_SHACKLE_ID, WARDEN_SLAM_ID, WARDEN_STRIP_ID, WARDEN_FLICK_ID, WARDEN_CALL_ID] },
         baseSpawn: ENEMY_IRON_WARDEN,
-        characterSpriteKey: 'iron_warden',
         hp: WARDEN_BASE_HP,
         healthPerPlayer: WARDEN_HP_PER_PLAYER,
         speed: WARDEN_SPEED,
-        size: 'Large',
-        stamina: 2,
-        perceptionRange: 320,
         attackScript: WARDEN_ATTACK_SCRIPT,
-        // An elite in plate: shoves do not move him and a stun wears off sooner, but it does stop him.
-        combatCc: {
-            ccDurationResistPct: { ALL: 0.3 },
-            knockbackResistance: 1,
-        },
-        tags: [UnitTag.CrowdSpacingAnchor],
-        components: [
-            // Calls the husks once, at half health.
-            componentSpec(HP_STEP_COMPONENT, {
-                triggers: [{ id: 'call', atHpFractions: [WARDEN_CALL_AT], abilityId: WARDEN_CALL_ID, showOnHpBar: true }],
-            }),
-            // The chain flick on whoever stays beside him.
-            componentSpec(PROXIMITY_CAST_COMPONENT, {
-                triggers: [
-                    {
-                        id: 'flick',
-                        abilityId: WARDEN_FLICK_ID,
-                        radiusPx: WARDEN_FLICK.radius,
-                        lingerSec: WARDEN_FLICK.lingerSec,
-                        everySec: WARDEN_FLICK.everySec,
-                    },
-                ],
-            }),
-        ],
-        // He wipes away from the top and his chain falls apart.
-        onDeathVisualEffects: [
-            {
-                type: 'remnant',
-                duration: 0.8,
-                dissolve: 'wipe',
-                shakeAmplitudePx: 1.5,
-                shakeAmplitudeEndPx: 0,
-                corruptionTint: false,
-            },
-            { type: 'effect', effectType: 'ChainBreak', duration: 0.6 },
-        ],
         uiDescription:
             'A gaoler of the prison wing. Chains whoever is farthest from him, then strikes along the chain and slams. Pillars stop his chain. At half health he calls the husks from their cells.',
-    },
+    }),
+    head_warden: wardenDef('head_warden', {
+        displayName: 'Head Warden',
+        baseSpawn: ENEMY_HEAD_WARDEN,
+        hp: HEAD_WARDEN_BASE_HP,
+        healthPerPlayer: HEAD_WARDEN_HP_PER_PLAYER,
+        speed: HEAD_WARDEN_SPEED,
+        attackScript: HEAD_WARDEN_ATTACK_SCRIPT,
+        uiDescription:
+            'Keeper of the keys to the cell block. His chain is longer than an Iron Warden\'s and holds for longer, and he strikes along it twice before it lets go. Break the stake, or stand clear of the line. At half health he calls the husks from their cells.',
+    }),
     court_magician: {
         bodyColor: 0x3b0764,
         displayName: 'Court Magician',
@@ -1526,6 +1554,24 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         deathSequence: JAILOR_DEATH_SEQUENCE,
         uiDescription:
             'Keeper of the castle cells. Chains whoever is farthest from him, strikes round the stake that holds them, and tolls the yard bell. Stay beside him and he swings his keys.',
+    },
+    /** The Jailor behind his bars: seen on his round (`rounds` director), never fought. Part of the map. */
+    jailor_on_rounds: {
+        bodyColor: 0x3b3f46,
+        displayName: 'The Jailor',
+        sprite: UNIT_SPRITE_URLS.jailor,
+        bestiary: { abilityIds: [], hidden: true },
+        characterSpriteKey: 'jailor',
+        hp: JAILOR_BASE_HP,
+        fixedHealth: true,
+        speed: JAILOR_ON_ROUNDS_SPEED,
+        size: 'Giant',
+        stamina: 1,
+        perceptionRange: 0,
+        intangible: true,
+        // He starts no casts, so nothing about him belongs on the timeline.
+        noSummoningSickness: true,
+        uiDescription: 'Keeper of the castle cells, on his round behind the bars. Nothing reaches him there.',
     },
     gaol_stake: {
         bodyColor: 0x2b2f36,

@@ -6,19 +6,39 @@
  *   `warningSeconds`), then an arrow flies down that line. It goes straight and stops at the first wall; sealed floor
  *   and shut gates let it through, so `reachTiles` ends a slit that faces one.
  * - **Whoever is there:** the walls do not care who they hit. An arrow hits heroes and creatures alike and is spent on
- *   the first body. Heroes can block or dodge it; it deals `creatureDamage` to everybody no player controls.
+ *   the first body. Heroes can block or dodge it; it deals `creatureDamage` to everybody no player controls. Nobody
+ *   shot it, so nobody gets the credit for it (`NOBODY_UNIT_ID`).
  * - **Beat:** `everySec` from one announcement to the next, for ever. **Cue:** one volley each time the battle variable
- *   rises (a floor plate, a trigger). A cue that comes while its volley is still announced is dropped.
+ *   rises (a floor plate, a trigger). A cue that comes before the last arrow of its volley is off is dropped.
  * - Runs from the moment `startVariable` is 1 or more (at once without one) until `stopWhenVariable` is; arrows already
- *   announced still fly. All times are world seconds.
+ *   announced still fly. All times are world seconds, so a Time Stop holds them.
  * - Drawn by `GameRenderer/renderers/TrapRenderer.ts` from this state alone.
  */
 
-import { defineDirectorType } from '../directorTypes';
+import { CELL_SIZE } from '../../../terrain/TerrainGrid';
+import { getBattleVariable } from '../../battleVariables';
+import { cellCentre } from '../../boardPieces/boardView';
+import type { EngineContext } from '../../EngineContext';
+import { ANYONE_HIT_RULE } from '../../hitRule';
+import { NOBODY_UNIT_ID, Projectile } from '../../projectiles/Projectile';
+import { IRON_BOLT_PROJECTILE_TYPE } from '../../projectiles/projectile_defs/ironBoltDef';
+import { warningSeconds } from '../../warningTime';
+import { defineDirectorType, type DirectorContext, type DirectorTickStatus } from '../directorTypes';
 
 export const WALL_TRAPS_DIRECTOR_TYPE = 'wallTraps' as const;
 
+/** Slack for comparing world times built up from many small steps. */
+const TIME_EPSILON = 1e-9;
+
 export type SlitFacing = 'north' | 'east' | 'south' | 'west';
+
+/** One cell the way a slit shoots, and that way in radians. */
+const FACINGS: Record<SlitFacing, { dc: number; dr: number; angle: number }> = {
+    north: { dc: 0, dr: -1, angle: -Math.PI / 2 },
+    east: { dc: 1, dr: 0, angle: 0 },
+    south: { dc: 0, dr: 1, angle: Math.PI / 2 },
+    west: { dc: -1, dr: 0, angle: Math.PI },
+};
 
 /** An arrow slit: the wall cell it is in (mission-global) and the way it shoots. */
 export interface ArrowSlit {
@@ -68,6 +88,7 @@ export interface WallTrapsDirectorConfig {
 
 /** An arrow that has been announced and has not been shot yet. World px and world time. */
 export interface WallTrapShot {
+    volleyId: string;
     /** The mouth of the slit, on the edge of its wall cell. */
     x: number;
     y: number;
@@ -82,18 +103,171 @@ export interface WallTrapShot {
 export interface WallTrapsState {
     config: WallTrapsDirectorConfig;
     shots: WallTrapShot[];
+    /** Slits of volleys under way whose turn has not come (`staggerSec`): index in `slits`, and when it is announced. */
+    waiting: { volleyId: string; slit: number; at: number }[];
     /** World time it started, or null while `startVariable` holds it. */
     startedAt: number | null;
     /** By volley id. `nextAt`: when a beat is announced next. `cueSeen`: its variable when last read, so only a rise counts. */
     volleys: Record<string, { nextAt: number; cueSeen: number }>;
 }
 
+const isSet = (engine: EngineContext, variable: string | undefined): boolean =>
+    variable !== undefined && getBattleVariable(engine, variable) >= 1;
+
+// --- When -----------------------------------------------------------------------
+
+function begin(state: WallTrapsState, now: number): void {
+    state.startedAt = now;
+    for (const { id, cue } of state.config.volleys) {
+        if (cue.kind === 'beat') state.volleys[id]!.nextAt = now + (cue.firstSec ?? 0);
+    }
+}
+
+/** Read every cue variable, also while nothing may go off. Returns the volleys whose variable has risen. */
+function readCues(state: WallTrapsState, engine: EngineContext): Set<string> {
+    const risen = new Set<string>();
+    for (const { id, cue } of state.config.volleys) {
+        if (cue.kind !== 'variable') continue;
+        const volley = state.volleys[id]!;
+        const value = getBattleVariable(engine, cue.variable);
+        if (value > volley.cueSeen) risen.add(id);
+        volley.cueSeen = value;
+    }
+    return risen;
+}
+
+const isUnderWay = ({ shots, waiting }: WallTrapsState, id: string): boolean =>
+    waiting.some((w) => w.volleyId === id) || shots.some((s) => s.volleyId === id);
+
+/** Is it time for this volley? For a beat this also sets the next one, on the same beat however late this tick is. */
+function isDue(state: WallTrapsState, { id, cue }: WallTrapVolley, risen: Set<string>, now: number): boolean {
+    if (cue.kind === 'variable') return risen.has(id) && !isUnderWay(state, id);
+    const volley = state.volleys[id]!;
+    if (now + TIME_EPSILON < volley.nextAt) return false;
+    // A beat that went by altogether is not made up for.
+    const missed = Math.max(0, Math.floor((now - volley.nextAt) / cue.everySec));
+    volley.nextAt += (missed + 1) * cue.everySec;
+    return true;
+}
+
+// --- Announcing -------------------------------------------------------------------
+
+/** How far an arrow out of this slit gets: to the first terrain that stops it, or to the end of its reach. */
+function flightLength({ terrainManager }: EngineContext, { col, row, facing, reachTiles }: ArrowSlit): number {
+    if (!terrainManager) return (reachTiles ?? 0) * CELL_SIZE;
+    const { dc, dr } = FACINGS[facing];
+    const reach = reachTiles ?? Infinity;
+    let open = 0;
+    while (open < reach) {
+        const { x, y } = cellCentre({ col: col + dc * (open + 1), row: row + dr * (open + 1) });
+        // Everything off the map stops it too.
+        if (terrainManager.isProjectileObstructedAt(x, y)) break;
+        open++;
+    }
+    return Math.min(open, reach) * CELL_SIZE;
+}
+
+function announce(state: WallTrapsState, volleyId: string, slit: ArrowSlit, { engine, gameTime }: DirectorContext): void {
+    const length = flightLength(engine, slit);
+    // Something solid has come to stand right in front of it.
+    if (length <= 0) return;
+    const { dc, dr, angle } = FACINGS[slit.facing];
+    const { x, y } = cellCentre(slit);
+    state.shots.push({
+        volleyId,
+        x: x + (dc * CELL_SIZE) / 2,
+        y: y + (dr * CELL_SIZE) / 2,
+        angle,
+        length,
+        announcedAt: gameTime,
+        firesAt: gameTime + warningSeconds(engine, state.config.arrow.warnSec),
+    });
+}
+
+function announceWaiting(state: WallTrapsState, ctx: DirectorContext): void {
+    const isTurn = ({ at }: { at: number }): boolean => ctx.gameTime + TIME_EPSILON >= at;
+    const turns = state.waiting.filter(isTurn);
+    if (turns.length === 0) return;
+    state.waiting = state.waiting.filter((w) => !isTurn(w));
+    for (const { volleyId, slit } of turns) {
+        const volley = state.config.volleys.find((v) => v.id === volleyId)!;
+        announce(state, volleyId, volley.slits[slit]!, ctx);
+    }
+}
+
+// --- Shooting ---------------------------------------------------------------------
+
+function shoot({ arrow }: WallTrapsDirectorConfig, shot: WallTrapShot, engine: EngineContext): void {
+    const bolt = new Projectile({
+        x: shot.x,
+        y: shot.y,
+        velocityX: Math.cos(shot.angle) * arrow.speed,
+        velocityY: Math.sin(shot.angle) * arrow.speed,
+        damage: arrow.damage,
+        ...(arrow.creatureDamage !== undefined ? { creatureDamage: arrow.creatureDamage } : {}),
+        // An enemy's arrow to whatever stops or shows those. Whom it hits is up to the rule alone.
+        sourceTeamId: 'enemy',
+        hitRule: ANYONE_HIT_RULE,
+        sourceUnitId: NOBODY_UNIT_ID,
+        sourceAbilityId: arrow.abilityId,
+        maxDistance: shot.length,
+        projectileType: IRON_BOLT_PROJECTILE_TYPE,
+        // A wall that has come up since it was announced is cover.
+        modifiers: ['stopsAtWalls'],
+    });
+    bolt.radius = arrow.radius;
+    engine.addProjectile(bolt);
+}
+
+function shootDue(state: WallTrapsState, { engine, gameTime }: DirectorContext): void {
+    const isDueNow = (shot: WallTrapShot): boolean => gameTime + TIME_EPSILON >= shot.firesAt;
+    const due = state.shots.filter(isDueNow);
+    if (due.length === 0) return;
+    state.shots = state.shots.filter((shot) => !isDueNow(shot));
+    for (const shot of due) shoot(state.config, shot, engine);
+}
+
+// --- The director -------------------------------------------------------------------
+
+function tick(state: WallTrapsState, ctx: DirectorContext): DirectorTickStatus {
+    // World time stands still, and so do the walls.
+    if (ctx.dt <= 0) return;
+    const { engine, gameTime: now } = ctx;
+    const { config } = state;
+    shootDue(state, ctx);
+    const risen = readCues(state, engine);
+    if (isSet(engine, config.stopWhenVariable)) {
+        state.waiting = [];
+        return state.shots.length === 0 ? 'finished' : undefined;
+    }
+    if (state.startedAt === null) {
+        if (!isSet(engine, config.startVariable)) return;
+        begin(state, now);
+    }
+    for (const volley of config.volleys) {
+        if (!isDue(state, volley, risen, now)) continue;
+        const { id, slits, staggerSec = 0 } = volley;
+        slits.forEach((_, slit) => state.waiting.push({ volleyId: id, slit, at: now + slit * staggerSec }));
+    }
+    announceWaiting(state, ctx);
+}
+
 export const WALL_TRAPS_DIRECTOR = defineDirectorType<WallTrapsDirectorConfig, WallTrapsState>({
     id: WALL_TRAPS_DIRECTOR_TYPE,
-    create: (config) => ({ config: structuredClone(config), shots: [], startedAt: null, volleys: {} }),
-    tick() {
-        // Step 2 of docs/plans/prison-missions-2-3.md
+    create(config, { engine, gameTime }) {
+        const state: WallTrapsState = {
+            config: structuredClone(config),
+            shots: [],
+            waiting: [],
+            startedAt: null,
+            volleys: Object.fromEntries(config.volleys.map(({ id }) => [id, { nextAt: 0, cueSeen: 0 }])),
+        };
+        // What a cue variable stands at now is no rise.
+        readCues(state, engine);
+        if (config.startVariable === undefined) begin(state, gameTime);
+        return state;
     },
+    tick,
     toJSON: (state) => structuredClone(state) as unknown as Record<string, unknown>,
     fromJSON: (data) => structuredClone(data) as unknown as WallTrapsState,
 });

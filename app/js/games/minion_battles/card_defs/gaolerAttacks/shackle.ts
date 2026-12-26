@@ -17,14 +17,13 @@ import { defineAbility } from '../../abilities/defineAbility';
 import { strikeShapesTouch, type Point, type StrikeShape } from '../../abilities/strikeShapes';
 import { liveChainOn } from '../../game/chains/chainGeometry';
 import { chainUnit } from '../../game/chains/chainOps';
+import { chainStakeSpawn, type ChainStake } from '../../game/chains/chainStake';
 import { SHACKLE_SNAP_EFFECT_TYPE } from '../../game/effect_defs/jailorEffects';
 import { Effect } from '../../game/effects/Effect';
 import { getCastElapsedAt } from '../../game/time/actorClock';
 import type { ActiveAbility, ResolvedTarget } from '../../game/types';
-import { enemySpawnDefToSpawnDefinition } from '../../game/units/spawning/adapters';
 import type { Unit } from '../../game/units/Unit';
 import { UNIT_SIZE_MAP } from '../../game/units/unit_defs/unitConstants';
-import { getUnitDefEntry, type UnitDefId } from '../../game/units/unit_defs/unitDef';
 import { castTargetUnit, livingHeroes, SCRIPT_REACH_PX, SCRIPTED_CAST, STRIKE_SEC } from './aim';
 import type { GaolerAttackText } from './bigAttack';
 
@@ -43,17 +42,10 @@ export interface ShackleNumbers {
     holdSec: number;
 }
 
-/** The unit a chained hero is tied to. Its health is a number of hits, so the party size only picks which. */
-export interface ShackleStake {
-    characterId: string;
-    name: string;
-    hpSolo: number;
-    hpParty: number;
-}
-
 export interface ShackleDef extends GaolerAttackText {
     numbers: ShackleNumbers;
-    stake: ShackleStake;
+    /** What a chained hero is tied to. */
+    stake: ChainStake;
     color: number;
     /**
      * From this share of his health on, one cast goes for a second hero as well, as long as no more than half of the
@@ -109,23 +101,9 @@ function besideHero(engine: AbilityEngineContext, caster: Unit, hero: Unit): Poi
 }
 
 /** A stake of his beside a hero. */
-function raiseStake(engine: AbilityEngineContext, caster: Unit, hero: Unit, stake: ShackleStake): Unit | undefined {
-    const { x, y } = besideHero(engine, caster, hero);
-    const base = getUnitDefEntry(stake.characterId as UnitDefId)?.baseSpawn;
-    return engine.spawnUnit?.(
-        {
-            characterId: stake.characterId,
-            name: stake.name,
-            speed: 0,
-            abilities: [],
-            unitAITreeId: 'boundFixture',
-            ...(base ? enemySpawnDefToSpawnDefinition(base) : {}),
-            hp: (engine.enemyScalingPlayerCount ?? 1) > 1 ? stake.hpParty : stake.hpSolo,
-            teamId: caster.teamId,
-            placement: { kind: 'fixedWorld', x, y },
-        },
-        'abilitySpawn',
-    )[0];
+function raiseStake(engine: AbilityEngineContext, caster: Unit, hero: Unit, stake: ChainStake): Unit | undefined {
+    const party = { teamId: caster.teamId, playerCount: engine.enemyScalingPlayerCount ?? 1 };
+    return engine.spawnUnit?.(chainStakeSpawn(stake, besideHero(engine, caster, hero), party), 'abilitySpawn')[0];
 }
 
 // --- Drawing ------------------------------------------------------------------------
