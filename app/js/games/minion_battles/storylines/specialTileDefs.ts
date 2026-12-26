@@ -117,6 +117,16 @@ export interface CrucibleBraceDef extends SpecialTileDefBase {
     id: 'CrucibleBrace';
 }
 
+/** Gaol Lamp: an iron lamp on a wall, lit from the start. Only the mission puts it out and on again (never proximity). */
+export interface GaolLampDef extends SpecialTileDefBase {
+    id: 'GaolLamp';
+}
+
+/** Winch: a capstan the party turns by standing at it (proximity activation). A woken winch **has been turned**. No light. */
+export interface WinchDef extends SpecialTileDefBase {
+    id: 'Winch';
+}
+
 export type SpecialTileDef =
     | CampfireDef
     | CrystalDef
@@ -126,7 +136,9 @@ export type SpecialTileDef =
     | AppleDef
     | SealDef
     | RuneStoneDef
-    | CrucibleBraceDef;
+    | CrucibleBraceDef
+    | GaolLampDef
+    | WinchDef;
 
 /** Inline campfire SVG: two logs and a small flame. */
 const CAMPFIRE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
@@ -207,6 +219,32 @@ export const CORRUPTED_CRYSTAL_ACTIVATION: ProximityActivationSpec = {
 /** Placement fields for a corrupted crystal (add `col` / `row`). No light, before or after. */
 export const CORRUPTED_CRYSTAL_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row'> = {
     defId: 'CorruptedCrystal',
+};
+
+/** Turning a winch: 3 s right beside it. It slips back when nobody is at it, slower than it is turned. */
+export const WINCH_ACTIVATION: ProximityActivationSpec = {
+    radiusTiles: 1,
+    durationSeconds: 3,
+    drainPerSecond: 0.2,
+};
+
+/** Placement fields for a winch (add `col` / `row`: the middle of the winch). */
+export const WINCH_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row'> = {
+    defId: 'Winch',
+};
+
+/** Light a gaol lamp gives (full strength within `radius`, then it falls off 1 per tile). */
+export const GAOL_LAMP_LIGHT_AMOUNT = 6;
+export const GAOL_LAMP_LIGHT_RADIUS = 4;
+
+/** Placement fields for a gaol lamp (add `col` / `row`: a wall cell). */
+export const GAOL_LAMP_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row'> = {
+    defId: 'GaolLamp',
+    emitsLight: {
+        lightAmount: GAOL_LAMP_LIGHT_AMOUNT,
+        radius: GAOL_LAMP_LIGHT_RADIUS,
+        lightType: 'FireLight',
+    },
 };
 
 /** Picking an apple: 2 s standing next to it. Progress keeps when the party steps away. */
@@ -328,6 +366,9 @@ export const SPECIAL_TILE_DEFS: Record<string, SpecialTileDef> = {
         visibleInDarkness: true,
         wokenByAbilities: ['1404'],
     },
+    // Step 7 of docs/plans/prison-missions-2-3.md gives these two their own look.
+    GaolLamp: { id: 'GaolLamp', image: WALL_CRYSTAL_DATA_URL, visibleInDarkness: true },
+    Winch: { id: 'Winch', image: CRUCIBLE_BRACE_DATA_URL, proximityActivation: WINCH_ACTIVATION, visibleInDarkness: true },
 };
 
 /** Whether a tile of this def is drawn (and hinted) right now: not a picked-up `hiddenWhenActive` tile. */

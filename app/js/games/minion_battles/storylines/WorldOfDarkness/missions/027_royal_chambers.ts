@@ -27,7 +27,7 @@ export const ROYAL_CHAMBERS = defineCastleMission({
     preMissionStory: SCRIPT.preMissionStory,
     rooms: [SEGMENT_59_45_CELL_BLOCK_SOUTHWEST.id, SEGMENT_60_45_CELL_BLOCK_SOUTHEAST.id],
     entry: castlePoi(SEGMENT_59_45_CELL_BLOCK_SOUTHWEST, '59_45_entry_west'),
-    exit: castlePoi(SEGMENT_60_45_CELL_BLOCK_SOUTHEAST, '60_45_office_winch'),
+    exit: castlePoi(SEGMENT_59_45_CELL_BLOCK_SOUTHWEST, '59_45_yard_gate'),
     exitLabel: SCRIPT.objectives.reach_exit,
     spawnPreset: 'castle_standard',
 });

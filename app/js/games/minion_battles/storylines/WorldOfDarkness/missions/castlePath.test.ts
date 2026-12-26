@@ -215,8 +215,9 @@ describe('chapter 3 castle main path', () => {
 
     it('walking missions run their cadence and the exit can be walked to from the entry', () => {
         for (const { mission } of WALKS) {
-            // The Intake is scripted: its enemies and cells are its own, with no castle waves.
-            const preset = mission === BARRACKS_WING ? CASTLE_SPAWN_PRESETS.castle_scripted : CASTLE_SPAWN_PRESETS.castle_standard;
+            // The prison wing is scripted: its enemies and cells are its own, with no castle waves.
+            const scripted = [BARRACKS_WING, WEST_WALL_WALK, ROYAL_CHAMBERS].includes(mission);
+            const preset = scripted ? CASTLE_SPAWN_PRESETS.castle_scripted : CASTLE_SPAWN_PRESETS.castle_standard;
             expect(mission.spawnPreset, mission.missionId).toBe(preset);
             expect(mission.missionType).toBe('battle');
             expect(walkable(mission.createTerrain(), mission.entryCell, mission.exitCell!), mission.missionId).toBe(true);
@@ -834,7 +835,7 @@ describe('chapter 3 castle main path', () => {
                 mission: ROYAL_CHAMBERS,
                 rooms: [SEGMENT_59_45_CELL_BLOCK_SOUTHWEST, SEGMENT_60_45_CELL_BLOCK_SOUTHEAST],
                 entry: castlePoi(SEGMENT_59_45_CELL_BLOCK_SOUTHWEST, '59_45_entry_west'),
-                exit: castlePoi(SEGMENT_60_45_CELL_BLOCK_SOUTHEAST, '60_45_office_winch'),
+                exit: castlePoi(SEGMENT_59_45_CELL_BLOCK_SOUTHWEST, '59_45_yard_gate'),
             },
         ];
         for (const { mission, rooms, entry, exit } of wing) {

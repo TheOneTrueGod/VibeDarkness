@@ -88,6 +88,22 @@ export const WIZARDS_TOWER_ECHOES: Readonly<Record<'east' | 'west', readonly Ech
 /** Chat line as the east end's ending starts, after both of its echoes. */
 export const WIZARDS_TOWER_EYES_OPEN_LINE = 'In the great circle, the figure opens its eyes.';
 
+/** Lights Out, in the Listening Room: what comes back when somebody comes near the chair, one after the other. */
+export const LISTENING_ROOM_ECHOES: readonly EchoDef[] = [
+    {
+        id: 'lights_out_chair',
+        line: 'One pipe from every cell. They all lead to this chair.',
+        seconds: ECHO_SECONDS,
+        figures: [{ sprite: 'chess_king', dx: 0, dy: 0 }],
+    },
+    {
+        id: 'lights_out_pipe',
+        line: 'Somebody breathes in the pipe. Then, very quietly: "Is he gone?"',
+        seconds: ECHO_SECONDS,
+        figures: [],
+    },
+];
+
 export const chapter3Scripts = {
     campsite_ch3: coreUpgradeScript,
     core_upgrade_ch3_garden: coreUpgradeScript,
@@ -247,22 +263,34 @@ export const chapter3Scripts = {
             'Above you, something heavy drags across the floor. It stops. It starts to count.',
         ),
     },
-    // TODO(story): placeholder copy until The Long Walk and Lights Out are built.
     west_wall_walk: {
         name: 'The Long Walk',
         description: 'Past the portcullis a long lane climbs beside the open cells to the door of the cell block.',
         objectives: {
-            reach_exit: 'Reach the cell block door',
+            turn_winch: 'Turn the winch at the top of the lane',
+            reach_exit: 'Go through the cell block door',
         },
-        preMissionStory: preMissionLine('Past the portcullis the lane is long, and every lamp in it is lit.'),
+        preMissionStory: preMissionLine(
+            'Past the portcullis the lane is long, and every lamp in it is lit.',
+            'There are pale stones in the floor. Somebody has scrubbed around them for years, and never on them.',
+            'Something small runs behind the wall. Then something else. Then a great many.',
+        ),
     },
     royal_chambers: {
         name: 'Lights Out',
         description: "The king's own rooms are a cell block now. The winch for the yard gate is in the keeper's office.",
         objectives: {
-            reach_exit: 'Reach the winch in the office',
+            turn_winch: "Turn the winch in the keeper's office",
+            defeat_head_warden: 'Defeat the Head Warden',
+            reach_exit: 'Go back to the yard gate',
         },
-        preMissionStory: preMissionLine('A corridor runs all the way round a yard. Beyond the wall, somebody rings a bell.'),
+        preMissionStory: preMissionLine(
+            'At the top of the walk the torches go still. Two figures stand at the rail, made of light.',
+            'The king says: "I cannot hear them from down there."',
+            'A man hung with keys says: "They are not saying anything, sire. They are asleep."',
+            'The king says: "That is what they want you to think. Bring them up. Put them round my bed."',
+            'The light goes out. Beyond the door, somebody rings a bell.',
+        ),
     },
     royal_bedchamber: {
         name: 'The Last Name',

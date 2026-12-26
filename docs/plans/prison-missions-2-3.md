@@ -1,0 +1,275 @@
+# Prison missions 2 and 3: "The Long Walk" and "Lights Out"
+
+Build the second and third mission of the chapter 3 prison wing from the approved design: a lane full of arrow slits and floor plates with rats that keep coming, and a cell block where the Jailor rings a bell that puts out every lamp but two. Both end up ready for the user's playtest, on their own branch, which the orchestrator merges into `master` when everything is checked.
+
+The approved design is the Storybook page `/campaign/ideas/storybook/chapter3-jailor-missions` (code: `app/js/components/minionBattlesHomePage/Ideas/bossConcepts/concepts/prisonWing.tsx`, `prisonDemos.ts`, `prisonMaps.ts`). The game must not import from the Ideas folder. How mission 1 was built: `docs/plans/prison-mission-1.md`.
+
+**This work happens in the worktree `.claude/worktrees/prison-missions-2-3` (branch `claude/prison-missions-2-3`). The user is playing in the main checkout at the same time: never read from, write to or run anything in `C:/Users/TheOn/Documents/Programming/VibeDarkness/app` or its other folders outside this worktree.**
+
+All paths are relative to `app/js/games/minion_battles/` unless they start with `app/` or `docs/`. `W/` is `storylines/WorldOfDarkness/`, `C/` is `W/missions/castle/`.
+
+## Context
+
+**Standing design rules for this wing (the user's):**
+
+- Big attacks are fair: red, telegraphed, always a way out. Light ones (1 to 3 damage) are woven in, so shields and dodges have to be chosen and no fight is "solved".
+- Tuned for 1 and 2 players. Solo has to be fun. More players must still work.
+- One new thing per mission. Mission 2: the floor and the walls. Mission 3: the bell.
+- "The game generally has constant waves of enemies": rats every 12 s in mission 2 until the winch is turned; in mission 3 every bell brings husks down from the northern half.
+- The Jailor's charge and his trip are **not** shown in either mission. They stay a surprise for the boss fight.
+- Nothing a mission does is remembered in another. Tutorials sparingly: **none** in these two.
+- No sound effects, no screen shake.
+- Build the engine, not the feature (`AGENTS.md`). Turn based is the primary mode. Real time runs the same clocks and numbers, except that a hazard of the map warns half as long again (`warningSeconds`, approved by the user).
+
+## How mission 2 plays (22 x 44 cells, 58_46 below 58_45)
+
+1. In through the portcullis in the south-east, round by the south. Three slits in the east wall shoot one after another on a slow beat, in an empty lane: nothing else there yet.
+2. Round the bend and north. A cell rat comes running down the lane, straight over a pale stone. A second later five arrows cross the lane and the rat is dead. Now the party knows what the stones do, and that they do it to rats as well.
+3. The drain room: the grates in both side walls open and rats come, five and one more per extra friend, every twelve seconds. A plate lies in the middle of the room.
+4. The long lane north, with a pack from behind every twelve seconds: four more plates and two iron rings that chain the first foot that touches them, hero's or rat's. The open cells beside it are places to stand out of the lane, but the arrows fly into them too.
+5. An Iron Warden at the top, in front of the winch room. Beat him, or slip past and turn the winch: that opens the way out and shuts the drain.
+
+## How mission 3 plays (44 x 22 cells, 59_45 beside 60_45)
+
+1. The door shuts behind the party. Through the first barred window they see the Jailor walk his round in the lamplit yard, stop at the bell and ring it. All lamps go out except in two cells beside them; four seconds later the dark comes up out of the floor everywhere else (12 damage), and the lit cells' bars shut for two seconds. Nobody else is there: a first time to understand it.
+2. The south corridor: cells with husks asleep in them, an Iron Warden, and a bell every quarter of a minute or so. The nearest lit cell may have somebody in it. A chain never holds anybody away from every lit cell, and no chain is thrown once the bell has rung. After every bell a husk comes down from the dark northern half.
+3. The Listening Room, off the corner: no bell in there, a chair, and an echo.
+4. The winch in the keeper's office. When it turns, the Head Warden comes round the corner: a stronger Warden with a longer chain, while the bell goes on.
+5. When he is down it is quiet. The party walks back to the yard gate. The Jailor looks up, walks over, and opens it himself.
+
+## Architecture
+
+Step 1 wrote the types, the wiring and the layouts for everything below; each header comment is the contract. If a contract is wrong or short of a field, the step that owns the file changes it and says so in its report.
+
+| Piece | File | What it is |
+|---|---|---|
+| Warning time | `game/warningTime.ts` (complete) | `warningSeconds(engine, sec)`: half as long again in real time |
+| Wall traps | `game/directors/wallTraps/wallTrapsDirector.ts` (types, stub tick) | arrow slits in volleys, on a beat or on a cue |
+| Floor triggers | `game/directors/floorTriggers/floorTriggersDirector.ts` (types, stub tick) | plates that raise a battle variable, rings that chain |
+| Packs | `game/directors/packs/packsDirector.ts` (types, stub tick) | creatures that keep coming out of the same holes |
+| Shelter strike | `game/directors/shelterStrike/shelterStrikeDirector.ts` (types, stub tick) | the bell: a strike on a whole area that spares two shelters |
+| Rounds | `game/directors/rounds/roundsDirector.ts` (types, stub tick) | somebody who walks a round and runs errands |
+| Names and numbers of the traps | `card_defs/20_castle_traps/{trapConstants,bellConstants,trapAbilities}.ts` (complete; numbers tuned in Steps 12 and 13) | abilities 2001 Slit Arrow, 2002 Iron Ring, 2003 Lights Out; nobody casts them |
+| Drawing | `game/GameRenderer/renderers/{TrapRenderer,ShelterRenderer}.ts` (stubs, wired into `GameRenderer`) | drawn from the directors' state alone |
+| Tiles | `GaolLamp`, `Winch` in `storylines/specialTileDefs.ts` (placeholder looks) | lamps a mission puts out and on again; a winch turned by standing at it |
+| Ambient light | `CastleMissionConfig.globalLightLevel` (complete) | mission 3 is never full dark |
+| Warden constants | `card_defs/12_enemy_warden/wardenConstants.ts` | `WARDEN_NO_CHAINS_VARIABLE`, `HEAD_WARDEN_CHARACTER_ID = 'head_warden'`, ids 1206 to 1208 |
+| The Jailor on his round | `JAILOR_ON_ROUNDS_CHARACTER_ID = 'jailor_on_rounds'` in `jailorConstants.ts` | not the boss: part of the map |
+| Layouts | `C/longWalkLayout.ts`, `C/lightsOutLayout.ts`, `C/gaolLamps.ts` | cells, lamps, gates, traps, bell, packs; Steps 12 and 13 own them |
+| Missions | `W/missions/026_west_wall_walk.ts`, `027_royal_chambers.ts` | still placeholders |
+| Copy | `app/js/storylines/worldOfDarkness/chapter3.script.ts` (complete) | names, objectives, stories, `LISTENING_ROOM_ECHOES` |
+| Storybook | `castle-traps`, `shelter-strike` entries (stubs, registered) | Steps 8 and 9 |
+
+**Clocks.** World seconds (`gameTime`) for everything. Randomness only through the engine's `generateRandomInteger`. State is plain JSON with unit ids and survives `toJSON` / `fromJSON` in every phase. A battle variable's **rise** is a cue: remember the value last read (`cueSeen`), as `slowSection` does.
+
+**Director order.** Directors tick in the order a mission lists them: floor triggers before wall traps, rounds before the bell, the bell before the packs. A cue is acted on in the same tick when the one who raises it comes first, and one tick later otherwise; both are fine, but it must be the same after a restore.
+
+**Colours.** `JAILOR_RED` for the big thing (the bell's floor). Arrows and their lines are light attacks: steel and amber as in the Jailor's yard (`arenaDrawing.ts`), never red. Safe is amber lamplight. Chains `JAILOR_IRON`, links `JAILOR_STEEL`.
+
+---
+
+### Step 1: Contracts, layouts and wiring
+Depends on: none
+Model: opus (done by the orchestrator)
+Files: the files marked "complete", "types" or "stub" above, `abilities/AbilityRegistry.ts`, `card_defs/AbilityGroupId.ts`, `game/directors/directorConfig.ts`, `game/GameRenderer/GameRenderer.ts`, `C/castleMission.ts`, `W/missions/castlePath.test.ts`, Storybook `storybookEntries.ts`
+
+- [x] Five director contracts, registered; trap abilities; warning time; ambient light; two special tiles; renderer stubs wired; Storybook stubs
+- [x] Both layouts, checked against the rooms: lamps and slits in walls, plates, holes and enemies on open floor, gates in doorways; mission copy; `castlePath.test.ts` describes the finished missions
+
+### Step 2: Arrow slits, plates and rings
+Depends on: Step 1
+Model: opus (hits, chains and serialization in the simulation)
+Files: `game/directors/wallTraps/{wallTrapsDirector.ts,wallTrapsDirector.test.ts (new)}`, `game/directors/floorTriggers/{floorTriggersDirector.ts,floorTriggersDirector.test.ts (new)}`, `game/hitRule.ts`, `game/projectiles/Projectile.ts`, the projectile manager if a hit is resolved there, a new test beside `hitRule.ts`
+
+- [ ] **Who an arrow hits.** New `HitRule` `{ kind: 'anyone' }` (see `game/hitRule.ts`: `canHit`, `cloneHitRule`, `parseHitRuleFromJSON`) for things nobody aimed: every unit that can be hit at all, whichever team, friend or foe. Everything that switches on the rule must know it, and the rest of the game must behave as before. New option on `Projectile`: `creatureDamage`, dealt instead of `damage` to units no player controls; serialized. Such an arrow has no owner in the battle: no caster gets credit, resources, hitstop or a retaliation (see how the Jailor's yard arrows do it in `game/directors/arenaFire/arenaFireDirector.ts` `fireArrow`; here there is no source unit at all, so check every place that reads it, the battle log and the AI's "who hurt me" included). A sleeping or guarding enemy that is hit by one is hurt, as by anything.
+- [ ] **Wall traps** as the header says. The mouth of a slit is the middle of the edge of its wall cell on the side it faces; the announced `length` is to the first terrain that blocks projectiles or `reachTiles`, whichever is nearer. Use `IRON_BOLT_PROJECTILE_TYPE` and the `stopsAtWalls` modifier like the yard's arrows. Shots leave `shots` in the tick they fire. A beat never drifts and never bunches up after a Time Stop.
+- [ ] **Floor triggers** as the header says. A ring raises its stake with `engine.spawnUnit` exactly as the shared shackle does (`card_defs/gaolerAttacks/`), on an open cell beside the ring, on the enemy team, and chains the unit with `chainUnit`. A rat on a ring is chained too (the stake then holds it; heroes may hit the stake or the rat). When the chain is gone, whatever the reason, the stake goes as it does after a shackle, and `readyAt` is set. A unit that is already on a chain is not chained again and does not spend the ring.
+- [ ] Tests: beat timing and offsets, cue, stagger, an arrow stops at a wall and flies through a sealed gate, hits hero and creature with their own damage, is blocked by a shield; longer warning in real time; plate pressed by hero and by enemy, not by somebody dodging through, resets; ring chains hero and rat, one at a time, ready again after; start and stop variables; checkpoints with announced shots, a pressed plate and a live chain play on the same.
+
+Verify: both new director tests, the new hit rule test, existing `game/projectiles/*.test.ts` and `game/directors/arenaFire/*.test.ts`
+
+### Step 3: Packs
+Depends on: Step 1
+Model: sonnet
+Files: `game/directors/packs/{packsDirector.ts,packsDirector.test.ts (new)}`
+
+- [ ] **The director** as the header says, with `spawnScaledEnemy`, `countForParty` and `isStillInPlay` (`game/units/spawning/spawnScaledEnemy.ts`), modelled on `respawner` and `cellRelease`. Spread a pack over open cells around its hole with the existing spawn placement; tiny units may share a cell. Rats come out with their usual rise if they have one (`burstRise`); do not add another.
+- [ ] A clock keeps its beat when a pack is skipped or cut. Several cues in the time of one warning each bring a pack. `alive` only holds living units, and a unit that is dead, gone or no longer an enemy leaves it.
+- [ ] Tests: sizes and limits by party size; clock with first delay; cue; warning, with the holes fixed when it begins; `all`, `inTurn`, `farthest` (none of the heroes alive: any hole); stop while a pack stirs; a checkpoint in every state.
+
+Verify: `packsDirector.test.ts`
+
+### Step 4: The bell
+Depends on: Step 1
+Model: opus (fairness rules over paths, chains and gates; serialization)
+Files: `game/directors/shelterStrike/{shelterStrikeDirector.ts,shelterStrikeDirector.test.ts (new)}`, and one new helper file beside it if the choice of shelters is worth its own
+
+- [ ] **The phases** as the header says. The Jailor's own bell already answers the hard questions, read it first: `card_defs/19_enemy_jailor/bell.ts` (`longestWalkSec`, which third all heroes can reach on their chains) and `bigAttack.ts` (what a big attack does on a hit: dodge and block rules, injuries). Share code with it by moving a helper to a neutral place only if the Jailor's behaviour stays exactly the same; otherwise call what is exported.
+- [ ] **Which shelters.** Walk time by path from where each hero stands (sealed cells and shut gates block it; their real speed; slows count), at most the warning minus a second of margin. A hero on a chain can only go where the chain reaches, along the path. `firstSafe` wins over the rule, except that a hand-picked pair no hero can reach is replaced by the rule. If nothing fits everybody, take the pair that keeps the longest walk shortest, and never stall longer than `maxWaitSec`. The same battle gives the same choice on every client.
+- [ ] **Lamps and gates.** Lamps are special tiles: put out with `extinguishTile`, lit again with `wakeSpecialTile` (`game/specialTiles/wakeSpecialTile.ts`), found by `groupId`. Lamps that were out before stay out. The safe shelters' gate variables go to 0 on the strike and back to 1 `lockSec` later; the gate director itself waits for bodies in the doorway, so somebody standing in it is not shut in, but is not safe either.
+- [ ] **The strike** hits heroes (and their companions) only: it is an enemy's attack with the ordinary hostile rule, so husks, asleep or not, are never touched. No source unit is needed; it may name the unit of `clockOverCharacterId` as its source if that is simpler for the log.
+- [ ] `runningVariable` and `landedVariable` as in the config; `stopWhenVariable` in any phase cleans everything up, once.
+- [ ] Tests: hits outside, spares inside, doorway not safe, outside the area nobody hit; always a shelter within reach from many random places, also on a chain; waiting while everybody is in a quiet area, during a listed cast, not longer than `maxWaitSec`; lamps and gates before, during, after; a husk in a safe cell untouched; stop in every phase; longer warning in real time; a checkpoint in every phase plays on the same.
+
+Verify: `shelterStrikeDirector.test.ts`, `card_defs/19_enemy_jailor/yardAbilities.test.ts`
+
+### Step 5: Somebody on his round
+Depends on: Step 1
+Model: sonnet
+Files: `game/directors/rounds/{roundsDirector.ts,roundsDirector.test.ts (new)}`
+
+- [ ] **The director** as the header says. It walks the unit itself at the unit's own speed on world time, straight from cell to cell where the way is open (his yard is one open room) and by path otherwise, and turns him the way he goes. Use the engine's own way of moving a unit so that his legs, his facing and his position on the grid are right in turn based and real time (see how `sentryPatrol`, `moveToPoint` and `unit.walkIntent` work, and what `boundFixture` does to a turn); do not write positions behind the engine's back if a mover for scripted walks already exists.
+- [ ] A turn never waits for him, a pause or Time Stop holds him, and he is never aimed at (his unit def is `intangible`, Step 6). In tests use any unit def with the `boundFixture` tree.
+- [ ] Two errands due at once: the first in the list goes first, the other is not lost. An errand with `stopWhenVariable` set while he is on his way to it is dropped and he turns back.
+- [ ] Tests: the round closes; clock and variable errands; raise once per errand; `prepareSec`, `staySec`, `stayWhileVariable`; start and stop variables; no unit, dead unit; a checkpoint in every phase.
+
+Verify: `roundsDirector.test.ts`
+
+### Step 6: The Head Warden, and the Jailor behind bars
+Depends on: Step 1
+Model: opus (a change to the shared boss script and a new enemy with its art)
+Files: `card_defs/12_enemy_warden/**`, `card_defs/19_enemy_jailor/jailorConstants.ts` (only if needed), `game/units/unitAI/scriptedBoss/{attackScript,context,scriptedBoss_run}.ts`, `game/units/unitAI/scriptedBoss/scriptedBoss.unless.test.ts` (new), `constants/enemyConstants.ts`, `game/units/unit_defs/unitDef.ts`, `assets/characters/head_warden.svg` (new), the file that lists unit art (`unitSprites.ts`), `ui/components/timelineUnitName.test.ts`, `app/js/components/minionBattlesHomePage/Ideas/storybook/entries/jailorEffectsStory.tsx`
+
+- [ ] **Attack script:** cast steps take `unlessVariable?: string`: the step is passed over while that battle variable is 1 or more (like `onlyIf` when it does not hold; look at what a script does when no step of its loop can be played, it must not spin). `WARDEN_ATTACK_SCRIPT`'s shackle gets `unlessVariable: WARDEN_NO_CHAINS_VARIABLE`. Nothing changes for him or for the Jailor while the variable is not set.
+- [ ] **Head Warden** (`head_warden`, ids `HEAD_WARDEN_*_ID`), made from the same factories in `card_defs/gaolerAttacks/` with his own table of numbers in `wardenConstants.ts` (start: 20 health + 190 per hero, speed 50, big attacks 7 damage, chain of 4 tiles that holds 8 s, stake 20 health alone and 32 with friends, slam radius 64, warnings no shorter than the Iron Warden's). His script: shackle, strip, slam, walk, **strip**, slam, walk, never more than one chain. He wakes at once wherever he stands (`guard` left out). He shares the Iron Warden's flick and call. **Not** his: the charge, the trip, or anything else of the Jailor's that mission 3 would give away. If the abilities need a second copy of a small file per attack, share what the Iron Warden's have rather than copying it.
+- [ ] **His def and art:** like `iron_warden` in `unitDef.ts` (call at half health, close swing), bestiary text, `ENEMY_HEAD_WARDEN` in `enemyConstants.ts`, a health bar like the Iron Warden's, no boss HUD. Token `head_warden.svg`: the same man in the same 512 px style, unmistakably the one above him: a big ring of keys, a crest or a second slit row on the helmet, a longer loop of chain. Nothing violet. Look at `iron_warden.svg` and `jailor.svg` first.
+- [ ] **`jailor_on_rounds`:** the Jailor's own art and name, `intangible: true` (nothing aims at him, hits him, bumps him or counts him as an enemy to beat), `boundFixture` tree, no abilities, a calm walking speed (about 60), no health bar, not in the bestiary as another enemy. Check what lists "all enemies left" (victory, music, end of battle, timeline) and that he appears in none of them; that a turn never waits for him; and `ENEMY_JAILOR_ON_ROUNDS` for `placedEnemies`.
+- [ ] Extend the Jailor effects Storybook entry with the Head Warden's slam, strip and shackle beside the Iron Warden's, if its structure makes that a few lines.
+- [ ] Tests: `card_defs/12_enemy_warden/headWarden.test.ts` (new): one hero chained for 8 s, never two chains, the order of his attacks with one and two heroes, no charge; `scriptedBoss.unless.test.ts`: step passed over while the variable is set, played again after, no spinning, unchanged without it. `jailor_on_rounds` cannot be targeted, hit or bumped.
+
+Verify: the two new tests, `card_defs/12_enemy_warden/ironWarden.test.ts`, `game/units/unitAI/scriptedBoss/*.test.ts`, `ui/components/timelineUnitName.test.ts`, `card_defs/windupMigration.enemies.test.ts`
+
+### Step 7: Lamps and winches
+Depends on: Step 1
+Model: sonnet
+Files: `storylines/specialTileDefs.ts`, `game/specialTiles/specialTileLook.ts`, any drawing helper of special tiles that needs it, new art files beside the existing special tile art, `game/specialTiles/gaolLampAndWinch.test.ts` (new)
+
+- [ ] **`GaolLamp`:** its own look instead of the crystal's: an iron wall lamp with a warm flame, seen from above on a wall cell, in the style of `YardLamp` (`game/doodads/gaolFurnishingsSvg.ts`). Lit and out look clearly different (out: cold iron, a thread of smoke at most; not hidden). No violet, no crystal. Its light goes out and comes back with the existing helpers `extinguishTile` / `wakeSpecialTile`; make sure that a lamp placed without `dormant` starts lit, that putting it out removes its light at once, that waking it gives it back, and that this survives a checkpoint. If a lamp needs a short fade the lighting already has, use it; do not build one.
+- [ ] **`Winch`:** draws the whole winch, 3 x 3 cells around its own (`PortcullisWinch` art, so no doodad goes there). Standing at it turns it (`WINCH_ACTIVATION`: 3 s within a tile, draining slowly), shown by the usual progress ring in iron and amber; once turned it stays turned and looks it (spokes at another angle, chain wound). No light, no crystal colours, no "awakened crystal" text or effect that would read wrong. Heroes can stand on and walk over it. Its def may need a drawn size: extend the look, not a special case by id.
+- [ ] Tests: lamp out and on again with its light; the winch turns with a hero beside it, slips back when alone, turns once, `specialTilesActiveAtLeast` sees it; a checkpoint halfway.
+
+Verify: `gaolLampAndWinch.test.ts`, existing `game/specialTiles/*.test.ts` and `storylines/*specialTile*.test.ts`
+
+### Step 8: What the traps look like
+Depends on: Step 2, Step 3
+Model: sonnet
+Files: `game/GameRenderer/renderers/TrapRenderer.ts`, `game/GameRenderer/renderers/trapDrawing.ts` (new), `app/js/components/minionBattlesHomePage/Ideas/storybook/entries/castleTrapsStory.tsx`
+
+- [ ] `trapDrawing.ts`: pure drawing from plain values, used by the renderer and the Storybook. Reuse `drawArrowLine` and `drawHotSlit` of `arenaDrawing.ts`, so an arrow of the lane reads like an arrow of the yard.
+  - **Slit:** a dark slot in its wall cell, always there, so a wall full of them can be read before anything happens. Announced: it glows and its line runs over the floor to where the arrow ends, with a clock (the line fills or closes towards `firesAt`).
+  - **Plate:** a pale scrubbed stone, one cell, a little raised, quiet but clearly unlike the floor around it. Pressed: sunk and dark until it is ready again, rising in the last moments.
+  - **Ring:** an iron ring lying flat with a few links. Spent: the ring stands up; nothing while its chain is out.
+  - **A stirring hole** (packs director `stirring`): pairs of small eyes blinking in the dark and a rattling of dust, growing towards `at`. For holes in the middle of a corridor the same.
+- [ ] `TrapRenderer.ts`: still parts (slits, plates, rings) drawn once and redrawn only when their state changes; the announced ones per frame. Floor parts under units and doodads that lie flat, lines at the height of other warnings (see the z-order constants in `ArenaRenderer`). Warnings must follow the same light rule as every other floor warning (nothing drawn in the dark), and the traps on the floor must look right in the mission's light.
+- [ ] Storybook entry `castle-traps` with the real drawing code: every state side by side, a loop that plays a whole volley, plate and ring, and controls for the look and the moment (all as URL parameters).
+
+Verify: ESLint and `tsc`; the orchestrator looks at it in the browser
+
+### Step 9: What the bell looks like
+Depends on: Step 4
+Model: sonnet
+Files: `game/GameRenderer/renderers/ShelterRenderer.ts`, `game/GameRenderer/renderers/shelterDrawing.ts` (new), `app/js/components/minionBattlesHomePage/Ideas/storybook/entries/shelterStrikeStory.tsx`
+
+- [ ] `shelterDrawing.ts`: pure drawing from plain values. In the warning the struck floor is marked in red, as every big attack is (hatching or a rising edge that thickens towards the strike, `JAILOR_RED`, over a floor that has gone dark), without hiding units, husks or other warnings. The two safe cells stand out at once, also at the edge of the view: warm amber light on their floor and spilling through the doorway. A clock over each safe doorway and, if `clockOverCharacterId` is there, over his head: a ring that closes, no numbers.
+  - **The strike:** the dark comes up out of the floor like black water for a moment and sinks back (no violet, no shake). The locked cells keep their light while the bars are shut.
+  - Somebody off screen must be able to tell where to go: if the engine has off-screen markers for objectives, reuse their drawing for the nearest safe doorway; if that is not a small thing, leave it out and say so.
+- [ ] `ShelterRenderer.ts`: from the director's state alone, so a restored battle shows the same; static shapes are built once per strike, not per frame; same z-order family as other warnings, the rising dark over the floor and under units' health bars. Warnings are only drawn where there is light in this game: the mission keeps an ambient light of 3 for that reason; check that the red reads at that level and say so if it does not.
+- [ ] Storybook entry `shelter-strike` with the real drawing code: a small block of cells, a control for the moment (idle, warning at 0 to 100 percent, the strike, locked), one for which cells are safe, and a loop.
+
+Verify: ESLint and `tsc`; the orchestrator looks at it in the browser
+
+### Step 10: Furnishing both missions
+Depends on: Step 1
+Model: sonnet
+Files: `C/longWalkDoodads.ts` (new), `C/lightsOutDoodads.ts` (new), `game/doodads/doodadDefs.ts`, `game/doodads/gaolFurnishingsSvg.ts`
+
+- [ ] Read the `map-doodads` skill, `C/intakeDoodads.ts` and `C/gaolYardDoodads.ts` (the same prison). Export `longWalkDoodads()` and `lightsOutDoodads()`. Print both maps first (rooms `W/MapSegments/castle/{58_45,58_46,59_45,60_45}_*.ts`, cells in the two layout files).
+  - **The Long Walk:** a guard's bench and wall hooks by the portcullis; the two drain grates in the drain room's side walls (`RatGrate`, at the holes `LONG_WALK_DRAINS`) and the drain channel between them; the open cells beside the lane with straw, shackles and scratches; the worn track of feet up the middle of the lane that goes **round** every plate; the winch room: chain running from the winch to the exit door (`WinchChain`), tools, a keeper's stool. The winch itself is drawn by its special tile: nothing on its 3 x 3 cells.
+  - **Lights Out:** nine cells (`GAOL_BLOCK_CELLS`), each with one or two beds, straw, and something that tells one from the next (a child's drawing, tally scratches, a cook's apron on a hook, an empty name plate); the runner of royal carpet that goes straight through the bars in the corridor; the Listening Room: a brass pipe from every cell along its walls (`ListeningPipe`) that all end at one big chair (new piece) at `LISTENING_CHAIR_CELL`; the office: a desk with the ledger, a rack of keys, the winch's chain (the winch itself is a special tile); the yard behind the bars: **the bell**, a heavy bronze bell on an iron frame (new piece, 2 x 2, upper left at `YARD_BELL_CELL`), and what the fight's yard has where it can be seen (`gaolYardDoodads.ts`). The yard must look like the yard of the boss fight, not more cheerful.
+- [ ] Solid-looking pieces stand on wall cells; on open floor only flat ones, because units walk over them (nobody but the Jailor gets into the yard, so the bell may stand; the chair may too, if it stands clear of the way). Gates, slits, plates, rings and lamps are **not** doodads. Nothing in a gate's cells, nothing that looks like a plate or a ring, nothing amber that could be taken for a lit cell. The lamps are special tiles on the wall cells listed in the layouts: keep those cells free.
+- [ ] New pieces only where the existing gaol, study, hall and chapel art has nothing fitting. Muted stone and iron, no violet.
+
+Verify: ESLint, `tsc`; `game/doodads/*.test.ts` in the final step; the orchestrator looks at it in the browser
+
+### Step 11: One harness for the prison missions
+Depends on: Step 2, Step 3, Step 4, Step 5, Step 6
+Model: opus (bots have to understand every new threat)
+Files: `C/prisonMissionHarness.ts` (new, test only), `C/intakeMissionHarness.ts`, `C/intakeMission.test.ts` (imports only)
+
+- [ ] Take what is not about The Intake out of `intakeMissionHarness.ts` (starting a mission the way the live game does, saving and restoring, the bots' view of threats, the report) into `prisonMissionHarness.ts`; the intake keeps its own part on top and its test stays green.
+- [ ] The bots' view gets the new threats, from the directors' state and in the same form as the ones there: announced arrows (a line with the time it fires), plates and rings (floor a careful hero walks around when there is a way), the bell (everything outside the safe cells is dangerous at `until`; a careful hero goes to the nearest safe cell by path and stays until the gates open), the Head Warden's attacks.
+- [ ] Goals for the bots: a route of points and conditions ("go there", "stand at the winch until it is turned", "fight what is in the way", "leave"), so a mission is a short list. Careful and greedy heroes as before (a greedy one fights on until the last second); a "runner" who hardly fights.
+- [ ] The report adds: arrows, plates, rings and bells (hit, avoided, how far the nearest safe cell was), packs and how many were alive at most, time per part of the mission, longest quiet stretch, and any tile a hero stood on that was dark.
+- [ ] One quick check in `intakeMission.test.ts` style that the harness itself runs both new layouts is **not** needed; Steps 12 and 13 do that.
+
+Verify: `intakeMission.test.ts` (this step may run it once)
+
+### Step 12: The Long Walk, put together
+Depends on: Step 2, Step 3, Step 6, Step 7, Step 10, Step 11
+Model: opus (pacing and tuning by judgement, over a headless playthrough)
+Files: `W/missions/026_west_wall_walk.ts`, `C/longWalkLayout.ts`, `C/longWalkMission.test.ts` (new), `card_defs/20_castle_traps/trapConstants.ts`
+
+- [ ] **Mission file** in the manner of `025_barracks_wing.ts`: `castle_scripted`, no wall crystals, `LONG_WALK_LAMPS` and `LONG_WALK_WINCH` as special tiles, `longWalkDoodads()`, `longWalkDirectors()`, one Iron Warden at `LONG_WALK_WARDEN_CELL`. Objectives: turn the winch (`ActivateSpecialTiles` kind of objective if there is one, marker at the winch), then the exit (`exitAfterObjective`). Header comment as in mission 1.
+- [ ] **Triggers:** the rat that shows the plate (when a hero enters `LONG_WALK_RAT_CUE_AREA`: a cell rat at `from` that runs straight to `to` whoever is there; on `sentryPatrol` with exact waypoints or whatever does it, it must step on the plate and die on its own arrows every time); the drain (`LONG_WALK_DRAIN_ROOM` entered: `LONG_WALK_DRAIN_OPEN`); the winch turned (`LONG_WALK_WINCH_TURNED`).
+- [ ] **Light:** every tile the party can stand on is at least dimly lit (`DarknessLevel.MEDIUM_LIGHT_MIN` where anything is announced); check with the engine's light grid, light does not pass walls.
+- [ ] **Tune** with the harness; 1 and 2 heroes, careful, greedy and the runner, turn based and real time, a few seeds, one run with 4. Goals: a lone careful chapter 3 hero wins and has been hurt; a greedy one is in real danger; about 2.5 to 5 minutes of world time; the runner who slips past the Warden can win, but only just; plates kill rats when a hero uses them on purpose (say how many); never a stretch over about 12 s with nothing to do once the drain is open; every arrow can be walked out of. Move, add or drop plates, rings and slits freely.
+- [ ] **Test file** (under a minute in all): winnable with 1 and 2 heroes in both modes; the first rat dies on the plate; the drain opens and shuts; the exit cannot complete before the winch; no dark tile on the way; a checkpoint in the middle of the long lane plays on the same.
+
+Verify: `longWalkMission.test.ts`
+
+### Step 13: Lights Out, put together
+Depends on: Step 3, Step 4, Step 5, Step 6, Step 7, Step 10, Step 11
+Model: opus (pacing and tuning by judgement, over a headless playthrough)
+Files: `W/missions/027_royal_chambers.ts`, `C/lightsOutLayout.ts`, `C/lightsOutMission.test.ts` (new), `card_defs/20_castle_traps/bellConstants.ts`, `card_defs/12_enemy_warden/wardenConstants.ts` (the Head Warden's numbers only)
+
+- [ ] **Mission file:** `castle_scripted`, `globalLightLevel: LIGHTS_OUT_AMBIENT_LIGHT`, `terrainOverrides: lightsOutTerrain()`, no wall crystals, lamps, winch, `lightsOutDoodads()`, `lightsOutDirectors()`, `LIGHTS_OUT_INITIAL_VARIABLES`. Placed: the Jailor on his round (`JAILOR_START_CELL`), one Iron Warden, two husks asleep in each of `SLEEPING_HUSK_CELLS` (the `sentryPatrol` set-up of mission 1's bunkhouse with next to no round; they wake when touched or hurt). Objectives one after another: turn the winch, defeat the Head Warden (marker on him), then the exit at the yard gate (`59_45_yard_gate`, `exitAfterObjective`).
+- [ ] **Triggers:** the bell starts when a hero is in `LIGHTS_OUT_FIRST_WINDOW_AREA`, and nobody can get past that without starting it; husks from `LIGHTS_OUT_SOUTH_CORRIDOR` on; the two `LISTENING_ROOM_ECHOES` at the chair, the second when the first is over (a scene stops time; it must not start while something is about to hit somebody); the winch: `LIGHTS_OUT_WINCH_TURNED` and the Head Warden at `HEAD_WARDEN_CELL`, who comes for them at once; his death: `LIGHTS_OUT_OVER`.
+- [ ] **The ending:** when the exit objective is complete the heroes stop (`UnitTag.Cutscene`), `LIGHTS_OUT_AT_GATE` is set, the Jailor comes to the gate and opens it, and the mission is won about 1.5 s after it is open (`victoryAlsoRequires`). Husks that are still alive must not spoil it: they stop or fall. Nothing here can hang: if he is not there, the mission is still won.
+- [ ] **Fair bell:** from anywhere in the corridor a hero can get to a safe cell in the warning time, also round the Warden, also past a husk in the doorway, also on a chain. If a cell with sleeping husks is one of the two, the other is empty.
+- [ ] **Tune** with the harness as in Step 12. Goals: a careful lone hero is hit by the bell once or not at all and is hurt by the rest; a greedy one is hit and in real danger; 3 to 6 minutes of world time; a bell about every 15 to 20 s (from one strike to the next), never two at once; the Head Warden clearly harder than the Iron Warden and beatable alone while the bell goes on; the Listening Room and the office are a moment of quiet, not a place to win the fight from.
+- [ ] **Test file** (under a minute in all): winnable with 1 and 2 heroes in both modes; the first bell with nobody else awake; no bell while everybody is in the Listening Room; the Head Warden comes with the winch; the ending plays through and the gate opens; a checkpoint during a warning and during a lock plays on the same.
+
+Verify: `lightsOutMission.test.ts`
+
+### Step 14: The plan page and the docs
+Depends on: Step 12, Step 13
+Model: sonnet
+Files: `app/js/components/minionBattlesHomePage/Ideas/bossConcepts/concepts/{prisonWing.tsx,prisonMaps.ts}`, `C/AGENTS.md`, `game/directors/AGENTS.md`, `card_defs/20_castle_traps/AGENTS.md` (new, short), `card_defs/12_enemy_warden/AGENTS.md` or the Warden's section in `card_defs/19_enemy_jailor/AGENTS.md`, `app/js/components/minionBattlesHomePage/Ideas/storybook/entries/missionFurnishingsStory.tsx`
+
+- [ ] `prisonWing.tsx`: missions 2 and 3 as built, with what they really do now (numbers from the constants, beats as tuned); the engine lists as finished; decisions: every bell brings husks, the bell hurts heroes only, the Head Warden has to fall before the Jailor opens the gate. `prisonMaps.ts`: props and captions as built (import the layouts, as mission 1 does).
+- [ ] `game/directors/AGENTS.md`: one table row for each of the five new directors. `C/AGENTS.md`: the prison wing section covers all three missions, where to tune each, and the shared harness. Read the `writing-nested-agents-files` skill.
+- [ ] Mission furnishings Storybook: the traps and the bell's area are drawn as well with the real renderer code, if the entry's structure makes it cheap; special tiles (lamps, winches) show for these missions.
+
+Verify: `app/js/components/minionBattlesHomePage/Ideas/bossConcepts/bossConcepts.test.ts`, `app/js/components/minionBattlesHomePage/Ideas/storybook/storybookEntries.test.tsx`
+
+### Step 15: Final verification
+Depends on: Step 2, Step 3, Step 4, Step 5, Step 6, Step 7, Step 8, Step 9, Step 10, Step 11, Step 12, Step 13, Step 14
+Model: opus (failures can be in any of the engine pieces)
+Files: whatever a failure needs, in the files of the step that owns them
+
+- [ ] Run every test file listed above once, in parallel groups, plus `card_defs/19_enemy_jailor/*.test.ts`, `W/missions/castlePath.test.ts`, `C/*.test.ts`, `game/triggers/*.test.ts`, the ability registry, bestiary, unit sprite and mission registry tests. Then `npm run test:sim`. Fix what fails.
+- [ ] Browser (orchestrator): both missions in the mission furnishings Storybook, `castle-traps`, `shelter-strike`, the Jailor effects entry, the plan page, and both missions started in the app if that is possible without an account of the user's.
+
+## Parallel layout
+
+| Wave | Steps | Notes |
+|------|-------|-------|
+| 1 | Step 1 | Contracts, done by the orchestrator |
+| 2 | Steps 2, 3, 4, 6 | Independent; disjoint files |
+| 3 | Steps 5, 7, 8, 9, 10 | As soon as a worker is free; 8 needs 2 and 3, 9 needs 4 |
+| 4 | Step 11 | Needs 2, 3, 4, 5, 6 |
+| 5 | Steps 12, 13 | Both missions, disjoint files |
+| 6 | Step 14 | Docs |
+| 7 | Step 15 | Final verification |
+
+## Agent Instructions
+
+This plan is executed by `/jp-implement-plan` (`.claude/skills/jp-implement-plan/SKILL.md`). The invoking agent is the orchestrator only: it runs ready steps in parallel workers (Sonnet unless the step says `opus`, at most four at a time), owns this file, checks and commits each wave on the branch, and reports to the user. A worker does exactly one step, edits only its step's files, does not edit this file, reports one line per item, and stops without spawning agents.
+
+- **Stay in the worktree** (see the top). `node_modules` is found from there by itself. Never `git stash`, never switch branches, **do not commit**.
+- Regular steps **do not run Vitest**: write the tests, run ESLint on your own files and `npx tsc --noEmit --incremental --tsBuildInfoFile <a file of your own in the temp folder>` when you cross an interface (about 50 s the first time). Only errors in your files are yours. Steps 11, 12 and 13 are the exception: they may run their own harness and test files while tuning, one or two at a time, each run about a minute at most.
+- One step 1 stub says "Step N of docs/plans/…" where your code goes: replace that comment.
+- Test functionality, not content: no tests of story text, names, counts or exact numbers that tuning will change; read the constants instead.
+- If turn based and real time would behave differently in a way this plan does not say, stop and report it as a question.
+- Known failures that are not ours: 3 tests in `themes/svgPalette.test.ts`.
+- Useful skills: `game-engine`, `working-on-ai-controllers`, `creating-an-ability`, `map-doodads`, `map-segments`, `missions`, `time-dilation`, `scoped-testing`, `writing-nested-agents-files`.

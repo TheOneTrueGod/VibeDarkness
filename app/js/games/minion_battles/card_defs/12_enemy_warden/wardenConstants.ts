@@ -14,9 +14,15 @@ export const WARDEN_SLAM_ID = '1202';
 export const WARDEN_STRIP_ID = '1203';
 export const WARDEN_FLICK_ID = '1204';
 export const WARDEN_CALL_ID = '1205';
+/** The Head Warden's own. The flick and the call are every Warden's. */
+export const HEAD_WARDEN_SHACKLE_ID = '1206';
+export const HEAD_WARDEN_SLAM_ID = '1207';
+export const HEAD_WARDEN_STRIP_ID = '1208';
 
 // --- The unit ------------------------------------------------------------------
 export const WARDEN_CHARACTER_ID = 'iron_warden';
+/** The stronger one, with the keys (`docs/plans/prison-missions-2-3.md`, Step 6). */
+export const HEAD_WARDEN_CHARACTER_ID = 'head_warden';
 /** Nearly all of it per hero: two heroes take him down more than twice as fast as one. */
 export const WARDEN_BASE_HP = 10;
 export const WARDEN_HP_PER_PLAYER = 140;
@@ -54,3 +60,6 @@ export const WARDEN_CALL_AT = 0.5;
 export const WARDEN_CALL = { windupSec: 0.8, recoverSec: 0.3, ringPx: 70 } as const;
 /** Battle variable that counts how often a Warden has called for his husks. Missions and directors listen to it. */
 export const WARDEN_CALL_VARIABLE = 'iron_warden_calls';
+
+/** Battle variable: while it is 1 or more no Warden throws a chain. A mission sets it while everybody has to run. */
+export const WARDEN_NO_CHAINS_VARIABLE = 'wardens_throw_no_chains';

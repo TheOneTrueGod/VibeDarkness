@@ -10,13 +10,18 @@ import { CLOSING_AREA_DIRECTOR, type ClosingAreaDirectorConfig } from './closing
 import { CRYSTAL_AMBUSH_DIRECTOR, type CrystalAmbushDirectorConfig } from './courtCrystals/crystalAmbushDirector';
 import { CRYSTAL_PATTERN_DIRECTOR, type CrystalPatternDirectorConfig } from './courtCrystals/crystalPatternDirector';
 import type { DirectorDef } from './directorTypes';
+import { FLOOR_TRIGGERS_DIRECTOR, type FloorTriggersDirectorConfig } from './floorTriggers/floorTriggersDirector';
 import { GATE_DIRECTOR, type GateDirectorConfig } from './gate/gateDirector';
 import {
     ORDERED_ACTIVATION_DIRECTOR,
     type OrderedActivationDirectorConfig,
 } from './orderedActivation/orderedActivationDirector';
+import { PACKS_DIRECTOR, type PacksDirectorConfig } from './packs/packsDirector';
 import { RESPAWNER_DIRECTOR, type RespawnerDirectorConfig } from './respawner/respawnerDirector';
+import { ROUNDS_DIRECTOR, type RoundsDirectorConfig } from './rounds/roundsDirector';
+import { SHELTER_STRIKE_DIRECTOR, type ShelterStrikeDirectorConfig } from './shelterStrike/shelterStrikeDirector';
 import { SLOW_SECTION_DIRECTOR, type SlowSectionDirectorConfig } from './slowSection/slowSectionDirector';
+import { WALL_TRAPS_DIRECTOR, type WallTrapsDirectorConfig } from './wallTraps/wallTrapsDirector';
 
 export type DirectorConfig =
     | ChessBoardDirectorConfig
@@ -28,7 +33,12 @@ export type DirectorConfig =
     | ArenaFireDirectorConfig
     | SlowSectionDirectorConfig
     | GateDirectorConfig
-    | CellReleaseDirectorConfig;
+    | CellReleaseDirectorConfig
+    | FloorTriggersDirectorConfig
+    | WallTrapsDirectorConfig
+    | PacksDirectorConfig
+    | ShelterStrikeDirectorConfig
+    | RoundsDirectorConfig;
 
 /** Importing this list is what registers the built-in types (`defineDirectorType` runs at module load). */
 export const BUILTIN_DIRECTOR_TYPES: readonly DirectorDef<any, any>[] = [
@@ -42,4 +52,9 @@ export const BUILTIN_DIRECTOR_TYPES: readonly DirectorDef<any, any>[] = [
     SLOW_SECTION_DIRECTOR,
     GATE_DIRECTOR,
     CELL_RELEASE_DIRECTOR,
+    FLOOR_TRIGGERS_DIRECTOR,
+    WALL_TRAPS_DIRECTOR,
+    PACKS_DIRECTOR,
+    SHELTER_STRIKE_DIRECTOR,
+    ROUNDS_DIRECTOR,
 ];

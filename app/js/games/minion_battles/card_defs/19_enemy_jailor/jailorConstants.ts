@@ -39,6 +39,8 @@ export const JAILOR_BIG_ATTACK_IDS: readonly string[] = [
 
 // --- Characters --------------------------------------------------------------
 export const JAILOR_CHARACTER_ID = 'jailor';
+/** The Jailor as part of the map: on his round behind the bars, out of everybody's reach. Not the boss. */
+export const JAILOR_ON_ROUNDS_CHARACTER_ID = 'jailor_on_rounds';
 export const GAOL_STAKE_CHARACTER_ID = 'gaol_stake';
 export const CELL_RAT_CHARACTER_ID = 'cell_rat';
 
