@@ -15,3 +15,4 @@ import './boardPiece';
 import './forcedCast';
 import './chainBind';
 import './proximityCast';
+import './departure';

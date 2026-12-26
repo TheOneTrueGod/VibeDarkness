@@ -22,19 +22,14 @@ export interface BoardPieceOptions {
     soloIntervalSec?: number;
     /** Fallback (no director): world seconds from activation to the move. Default `BOARD_PIECE_ACTIVATION_LEAD_SEC`. */
     activationLeadSec?: number;
-    /** Survive the first lethal hit, flee, then call in reinforcements (see `BoardLastStandDef`). */
+    /** Survive killing blows by castling, then leave by air (see `BoardLastStandDef`). */
     lastStand?: BoardLastStandDef;
 }
 
-/** A last stand under way (or over). Kept once over, so it runs only once. */
+/** A last stand in progress (null between them: castling can happen any number of times). */
 export interface BoardLastStandState {
-    stage: 'start' | 'flee' | 'done';
-    /** Flee moves still to play. */
-    movesLeft: number;
-    /** Tick time invulnerability may end (it also waits for the reinforcements); null before it starts or once ended. */
-    invulnerableUntilTickTime: number | null;
-    /** The last stand added `Invincible` (and so removes it). */
-    addedInvincibleTag: boolean;
+    /** `triggered`: a killing blow was refused and is answered on the next tick. `departing`: it is leaving. */
+    stage: 'triggered' | 'departing';
 }
 
 export interface BoardPiecePending {
@@ -61,7 +56,7 @@ export interface BoardPieceState {
     nextSoloAt: number | null;
     /** The board its director plays it on (set when claimed); null on an open map. */
     bounds: BoardBounds | null;
-    /** Its last stand, once triggered (null = not yet). */
+    /** Its last stand, while one is being played out. */
     lastStand: BoardLastStandState | null;
 }
 
@@ -116,10 +111,9 @@ export function boardPieceOptionsOf(unit: Unit): BoardPieceOptions | undefined {
     return getComponentOptions(unit, BOARD_PIECE_COMPONENT);
 }
 
-/** Its last stand has started and is not over yet (it plays its own moves; nothing else activates it). */
+/** Its last stand is being played out; nothing else activates it. */
 export function isInBoardLastStand(unit: Unit): boolean {
-    const stage = boardPieceStateOf(unit)?.lastStand?.stage;
-    return stage === 'start' || stage === 'flee';
+    return boardPieceStateOf(unit)?.lastStand != null;
 }
 
 export function isBoardPiece(unit: Unit): boolean {

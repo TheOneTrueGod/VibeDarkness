@@ -73,29 +73,6 @@ export function chooseBoardMove(view: BoardView, piece: BoardPieceSnapshot, rng:
     return best;
 }
 
-/**
- * The quiet move that takes the piece furthest from its threats (a fleeing king): the largest distance to the nearest
- * threat, then the largest total distance, then generation order. Never a capture. Null with no threats or no quiet move.
- */
-export function chooseFleeMove(view: BoardView, piece: BoardPieceSnapshot, threats: readonly BoardCell[]): BoardMovePlan | null {
-    if (threats.length === 0) return null;
-    let best: { plan: BoardMovePlan; nearest: number; total: number } | null = null;
-    for (const plan of generateBoardMoves(view, piece)) {
-        if (isCapture(plan)) continue;
-        let nearest = Infinity;
-        let total = 0;
-        for (const t of threats) {
-            const d = Math.hypot(plan.to.col - t.col, plan.to.row - t.row);
-            nearest = Math.min(nearest, d);
-            total += d;
-        }
-        if (!best || nearest > best.nearest || (nearest === best.nearest && total > best.total)) {
-            best = { plan, nearest, total };
-        }
-    }
-    return best?.plan ?? null;
-}
-
 /** A piece a director may activate. */
 export interface BoardActivationCandidate {
     unit: Unit;

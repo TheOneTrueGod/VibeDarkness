@@ -16,7 +16,7 @@ import { normalizeAbilityTimingsToIntervals, resolveAbilityTimingEntries, getEff
 import { resolveBehaviourTimingRef } from '../../../abilities/castBehaviourTypes';
 import { resolveCastBehaviourTarget } from '../../../abilities/resolveCastBehaviourTarget';
 import { HIT_STUN_BUFF_TYPE } from '../../../buffs/hitPause';
-import { Z_UNITS, Z_UNITS_RAISED, computeUnitZIndex } from './unitDrawLayers';
+import { Z_UNITS, Z_UNITS_RAISED, computeUnitZIndex, Z_DEPARTING_UNIT } from './unitDrawLayers';
 import { isDrawnAboveGrabPartner } from '../../../crowdControl/grab/grabRuntime';
 import {
     LIFTED_BUFF_TYPE,
@@ -39,6 +39,7 @@ import {
     type IUnitRenderContext,
 } from '../../units/unit_defs/unitDef';
 import { getSpawnRenderState } from '../../units/spawnVisuals';
+import { getDepartureRenderState } from '../../units/components/departure';
 import { getDrowningRenderState, type DrowningRenderState } from '../../terrainHazards/drowning';
 import { resolveCastTint } from '../../units/castTint';
 import { getUnitRenderOptions, resolveBurrowRender, resolvePlantAim } from '../../units/unitRenderOptions';
@@ -260,6 +261,8 @@ export class UnitRenderer {
             // Knockback air arc: quadratic Y lift during the airborne phase only.
             let knockupYOffset = 0;
             let knockupMaxHeight = 0;
+            const departure = getDepartureRenderState(unit, engine.tickTime);
+            if (departure) visual.zIndex = Z_DEPARTING_UNIT;
             if (unit.knockback !== null) {
                 const kb = unit.knockback;
                 const airTime = kb.knockbackAirTime;
@@ -272,6 +275,9 @@ export class UnitRenderer {
                     knockupMaxHeight = Math.min(magnitude * 0.25, LIFTED_RENDER_MAX_HEIGHT_PX);
                     knockupYOffset = -arcFactor * knockupMaxHeight;
                 }
+            } else if (departure) {
+                knockupMaxHeight = departure.maxHeight;
+                knockupYOffset = -departure.height;
             } else if (unit.hoverFlight) {
                 const height = getHoverFlightRenderHeight(unit.hoverFlight);
                 knockupMaxHeight = Math.max(unit.hoverFlight.hoverHeight, 1);
@@ -387,7 +393,7 @@ export class UnitRenderer {
                     : null;
                 perceptionAlpha = enemyUnitAlpha(detection, light);
             }
-            visual.alpha = fadeAlpha * perceptionAlpha * getUnitDisplayAlpha(unit.characterId);
+            visual.alpha = fadeAlpha * perceptionAlpha * getUnitDisplayAlpha(unit.characterId) * (departure?.alpha ?? 1);
             // Active Frame Time Lock: units the open lock freezes read cool grey; members keep full colour.
             visual.tint = lockTintFor(engine, unit.id);
             const isDebugOutlined = this.debugUnitOutlineId === unit.id;

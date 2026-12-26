@@ -5,7 +5,7 @@
  * ability and directors. No engine imports here.
  */
 
-import type { EnemySpawnDef } from '../../storylines/types';
+import type { DepartureDef } from '../units/components/departure';
 
 /** A terrain grid cell (mission-global). */
 export interface BoardCell {
@@ -80,31 +80,26 @@ export interface BoardBounds {
 }
 
 /**
- * One piece of a formation, placed relative to an anchor piece and its facing: `forward` squares ahead of it (negative
- * = behind) and `right` squares to its right (negative = left). Facing down the board, right is the board's west.
+ * Castling: a killing blow with another of its pieces still standing makes it trade places with that piece instead,
+ * heal `heal` HP and take `partnerCostShare` of that out of the other piece (never more than the other's max HP).
  */
-export interface BoardFormationSlot {
-    spawn: EnemySpawnDef;
-    forward: number;
-    right: number;
+export interface BoardCastleDef {
+    heal: number;
+    partnerCostShare: number;
+    /** Word that rises from the piece as it castles. */
+    shout: string;
 }
 
 /**
- * A piece's last stand: the first hit that would kill it leaves it at 1 HP instead. It turns invulnerable for
- * `invulnerableSec` (tick time; never ending before the reinforcements arrive), plays `fleeMoves` moves in a row away
- * from its enemies (each telegraphed for `fleeLeadSec`, world time), then calls in `reinforcements` round itself.
- * Once over, the next lethal hit kills it.
+ * A piece's last stand: a killing blow leaves it at 1 HP instead. While another piece of its side stands it castles
+ * (every time); once it is the last one it leaves the battle by air (`exit`), over the far end of its board (north
+ * on an open map) by `exitRows` squares.
  */
 export interface BoardLastStandDef {
-    invulnerableSec: number;
-    fleeMoves: number;
-    /** Telegraph per flee move (world seconds). Default `BOARD_LAST_STAND_FLEE_LEAD_SEC`. */
-    fleeLeadSec?: number;
-    reinforcements: readonly BoardFormationSlot[];
+    castle: BoardCastleDef;
+    exit: DepartureDef;
+    exitRows: number;
 }
-
-/** Default telegraph of a last-stand flee move: short, so the moves come in quick succession. */
-export const BOARD_LAST_STAND_FLEE_LEAD_SEC = 0.3;
 
 export function sameCell(a: BoardCell, b: BoardCell): boolean {
     return a.col === b.col && a.row === b.row;

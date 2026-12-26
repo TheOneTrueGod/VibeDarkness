@@ -63,8 +63,9 @@ export type GameEventType =
     | 'tile_darkness_changed'
     | 'board_piece_activated'
     | 'board_piece_moved'
-    | 'board_piece_last_stand'
-    | 'board_piece_reinforced';
+    | 'board_piece_castled'
+    | 'unit_departing'
+    | 'unit_departed';
 
 /** Optional combat VFX hint — does not change damage rules. */
 export const DAMAGE_VISUAL_KIND_DAYLIGHT = 'daylight' as const;
@@ -556,15 +557,15 @@ export interface BoardPieceMovedEvent {
     plan: import('./boardPieces/boardTypes').BoardMovePlan;
 }
 
-/** A board piece survived a lethal hit and began its last stand (invulnerable, fleeing). */
-export interface BoardPieceLastStandEvent {
+/** A board piece escaped a killing blow by trading places with one of its own pieces. */
+export interface BoardPieceCastledEvent {
     unitId: string;
+    partnerId: string;
 }
 
-/** A board piece's last stand called in its reinforcements. */
-export interface BoardPieceReinforcedEvent {
+/** A unit started, or finished, leaving the battle by air (`units/departure.ts`). */
+export interface UnitDepartureEvent {
     unitId: string;
-    spawnedIds: string[];
 }
 
 export interface TileDarknessChangedEvent {
@@ -631,8 +632,9 @@ export type GameEventDataMap = {
     tile_darkness_changed: TileDarknessChangedEvent;
     board_piece_activated: BoardPieceActivatedEvent;
     board_piece_moved: BoardPieceMovedEvent;
-    board_piece_last_stand: BoardPieceLastStandEvent;
-    board_piece_reinforced: BoardPieceReinforcedEvent;
+    board_piece_castled: BoardPieceCastledEvent;
+    unit_departing: UnitDepartureEvent;
+    unit_departed: UnitDepartureEvent;
 };
 
 type EventCallback<T extends GameEventType> = (data: GameEventDataMap[T]) => void;

@@ -20,7 +20,13 @@ import {
     GREAT_HALL_BOARD_LIGHTS,
     GREAT_HALL_BOARD_RANKS,
     GREAT_HALL_BOARD_TOP_LEFT,
+    GREAT_HALL_CLEAR_BOARD_OBJECTIVE_ID,
+    GREAT_HALL_FOLLOW_KING_OBJECTIVE_ID,
+    GREAT_HALL_NORTH_EXIT,
+    GREAT_HALL_NORTH_GATE_CELLS,
 } from './015_great_hall';
+import { CELL_SIZE } from '../../../terrain/TerrainGrid';
+import { departureOf } from '../../../game/units/components/departure';
 import '../../../abilities/AbilityRegistry';
 import { FIXED_DT } from '../../../game/gameConstants';
 import { UnitTag } from '../../../game/units/unitTag';
@@ -213,75 +219,85 @@ describe('The Great Hall', () => {
             unit.clearMovement();
         }
 
-        it("refuses the king's death once: he flees five squares untouchable, then calls in his guard", () => {
+        const kingOf = (engine: GameEngine) => pieces(engine).find((u) => boardPieceOptionsOf(u)?.moveset === 'king')!;
+        const pieceOn = (engine: GameEngine, square: string) =>
+            pieces(engine).find((u) => unitCell(u).col === sq(square).col && unitCell(u).row === sq(square).row)!;
+        const defeat = (engine: GameEngine, unit: Unit) => unit.takeDamage(unit.hp + 50, hero(engine).id, engine.eventBus);
+
+        it('castles out of a killing blow: swaps squares, heals 30 and the other piece pays 15', () => {
             const engine = startBattle();
             engine.isPaused = false;
             step(engine);
-            const king = pieces(engine).find((u) => boardPieceOptionsOf(u)?.moveset === 'king')!;
-            const lonePawn = pieces(engine).find((u) => unitCell(u).col === sq('h7').col && unitCell(u).row === sq('h7').row)!;
-            for (const u of pieces(engine)) if (u !== king && u !== lonePawn) u.hp = 0;
-            placeAt(hero(engine), sq('d4'));
+            const king = kingOf(engine);
+            const rook = pieceOn(engine, 'h8');
+            for (const u of pieces(engine)) if (u !== king && u !== rook) u.hp = 0;
             step(engine);
+            const kingAt = { x: king.x, y: king.y };
+            const rookAt = { x: rook.x, y: rook.y };
+            const rookHp = rook.hp;
+            const before = pieces(engine).length;
 
-            const kingMoves: string[] = [];
-            const otherActivations: string[] = [];
-            let lastStandAt = -1;
-            let spawnedIds: string[] = [];
-            engine.eventBus.on('board_piece_moved', (e) => {
-                if (e.unitId === king.id) kingMoves.push(e.plan.notation);
-            });
-            engine.eventBus.on('board_piece_activated', (e) => {
-                if (e.unitId !== king.id && lastStandAt >= 0 && spawnedIds.length === 0) otherActivations.push(e.unitId);
-            });
-            engine.eventBus.on('board_piece_last_stand', (e) => {
-                if (e.unitId === king.id) lastStandAt = engine.tickTime;
-            });
-            engine.eventBus.on('board_piece_reinforced', (e) => {
-                if (e.unitId === king.id) spawnedIds = e.spawnedIds;
-            });
-
-            // The killing blow leaves him on 1 HP.
-            king.takeDamage(king.hp + 50, hero(engine).id, engine.eventBus);
-            expect(king.isAlive()).toBe(true);
+            defeat(engine, king);
             expect(king.hp).toBe(1);
             step(engine);
-            expect(lastStandAt).toBeGreaterThanOrEqual(0);
-            expect(king.isInvincible()).toBe(true);
-            // Untouchable while he runs.
-            king.takeDamage(500, hero(engine).id, engine.eventBus);
+            expect({ x: king.x, y: king.y }).toEqual(rookAt);
+            expect({ x: rook.x, y: rook.y }).toEqual(kingAt);
+            expect(king.hp).toBe(31);
+            expect(rook.hp).toBe(rookHp - 15);
+            expect(pieces(engine)).toHaveLength(before);
+
+            // And again, every time he is defeated while one stands.
+            defeat(engine, king);
+            step(engine);
+            expect(king.hp).toBe(31);
+            expect({ x: king.x, y: king.y }).toEqual(kingAt);
+        });
+
+        it('flies off north when he is the last, then the gate opens and the party follows him out', () => {
+            const engine = startBattle();
+            engine.isPaused = false;
+            step(engine);
+            const king = kingOf(engine);
+            for (const u of pieces(engine)) if (u !== king) u.hp = 0;
+            step(engine);
+            const gateDoodads = () =>
+                engine.doodads.filter(
+                    (d) => d.defId === IRON_BARS_DOODAD_ID && GREAT_HALL_NORTH_GATE_CELLS.some((c) => c.col === d.col && c.row === d.row),
+                );
+            const startY = king.y;
+
+            defeat(engine, king);
+            step(engine);
             expect(king.isAlive()).toBe(true);
+            expect(hero(engine).tags).toContain(UnitTag.Cutscene);
+            expect(gateDoodads()).toHaveLength(2);
 
-            const startCell = unitCell(king);
-            const heroCell = unitCell(hero(engine));
-            for (let i = 0; i < 2400 && spawnedIds.length === 0; i++) step(engine);
-            expect(kingMoves).toHaveLength(5);
-            expect(kingMoves.every((n) => !n.includes('x'))).toBe(true);
-            expect(otherActivations).toEqual([]);
-            const dist = (c: Cell) => Math.hypot(c.col - heroCell.col, c.row - heroCell.row);
-            expect(dist(unitCell(king))).toBeGreaterThan(dist(startCell));
+            // A checkpoint mid-flight carries on.
+            const restored = GameEngine.fromJSON(JSON.parse(JSON.stringify(engine.toJSON())), 'p1', engine.terrainManager!, {
+                inferMissingOrderPause: false,
+            });
+            expect(departureOf(restored.getUnit(king.id)!)).toEqual(departureOf(king));
 
-            // The guard: two rooks, three pawns and a queen, on distinct free board squares round him, in the army.
-            const guard = spawnedIds.map((id) => engine.getUnit(id)!);
-            expect(guard.map((u) => boardPieceOptionsOf(u)?.moveset).sort()).toEqual(['pawn', 'pawn', 'pawn', 'queen', 'rook', 'rook']);
-            const cells = guard.map(unitCell);
-            expect(new Set(cells.map((c) => `${c.col},${c.row}`)).size).toBe(6);
-            const kingCell = unitCell(king);
-            for (const [i, c] of cells.entries()) {
-                expect(BOARD_CELLS.some((b) => b.col === c.col && b.row === c.row), `${c.col},${c.row}`).toBe(true);
-                expect(c).not.toEqual(kingCell);
-                expect(Math.max(Math.abs(c.col - kingCell.col), Math.abs(c.row - kingCell.row))).toBeLessThanOrEqual(3);
-                expect(guard[i]!.x).toBe(cellCentre(c).x);
-                expect(guard[i]!.y).toBe(cellCentre(c).y);
-                expect(boardPieceStateOf(guard[i]!)?.directorId).toBe(GREAT_HALL_BOARD_DIRECTOR_ID);
-                expect(boardPieceStateOf(guard[i]!)?.forward).toEqual({ dc: 0, dr: 1 });
+            let lastY = startY;
+            for (let i = 0; i < 2400 && engine.getUnit(king.id); i++) {
+                lastY = king.y;
+                // No orders are answered: the flight must never stop to ask for one.
+                (engine as unknown as { fixedUpdate(dt: number): void }).fixedUpdate(FIXED_DT);
+                expect(engine.waitingForOrders).toBeNull();
             }
+            expect(engine.getUnit(king.id)).toBeUndefined();
+            expect(lastY).toBeLessThan(GREAT_HALL_NORTH_GATE_CELLS[0]!.row * CELL_SIZE);
+            expect(pieces(engine)).toHaveLength(0);
+            expect(hero(engine).tags).not.toContain(UnitTag.Cutscene);
+            runTicks(engine, 5);
+            expect(gateDoodads()).toHaveLength(0);
+            for (const c of GREAT_HALL_NORTH_GATE_CELLS) expect(engine.terrainManager!.getEffectiveTerrainType(c.col, c.row)).toBe(TerrainType.Dirt);
+            expect(engine.isObjectiveCompleted(GREAT_HALL_CLEAR_BOARD_OBJECTIVE_ID)).toBe(true);
+            expect(engine.isObjectiveCompleted(GREAT_HALL_FOLLOW_KING_OBJECTIVE_ID)).toBe(false);
 
-            // Invulnerable for 5 s from the start of the stand; after that the next killing blow lands.
-            for (let i = 0; i < 2400 && king.isInvincible(); i++) step(engine);
-            expect(king.isInvincible()).toBe(false);
-            expect(engine.tickTime - lastStandAt).toBeGreaterThanOrEqual(5 - 1e-6);
-            king.takeDamage(king.hp + 50, hero(engine).id, engine.eventBus);
-            expect(king.isAlive()).toBe(false);
+            placeAt(hero(engine), { col: GREAT_HALL_NORTH_EXIT.col, row: GREAT_HALL_NORTH_EXIT.row + 1 });
+            runTicks(engine, 5);
+            expect(engine.isObjectiveCompleted(GREAT_HALL_FOLLOW_KING_OBJECTIVE_ID)).toBe(true);
         });
 
         it('speeds the board up as it falls: two pieces a beat at half, a 0.7 s beat at three quarters', () => {

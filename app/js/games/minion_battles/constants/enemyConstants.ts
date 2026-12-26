@@ -431,21 +431,13 @@ export const CHESS_PIECE_TEMPLATES: Readonly<Record<BoardMovesetId, EnemySpawnDe
 };
 
 /**
- * The king's last stand: the blow that would kill him leaves him on 1 HP, invulnerable for 5 s, and he runs five
- * squares from the party, then calls in a guard laid out by his facing (down the board): a rook either side, three
- * pawns in front and the queen behind. Squares that are off the board or taken go to the nearest free square.
+ * The king's last stand: a killing blow while any of his pieces stands makes him castle with one (30 HP back, half
+ * of that out of the other piece). Alone, he lifts off the floor and flies out over the north end of the board.
  */
 export const CHESS_KING_LAST_STAND: BoardLastStandDef = {
-    invulnerableSec: 5,
-    fleeMoves: 5,
-    reinforcements: [
-        { spawn: ENEMY_CHESS_ROOK, forward: 0, right: -1 },
-        { spawn: ENEMY_CHESS_ROOK, forward: 0, right: 1 },
-        { spawn: ENEMY_CHESS_PAWN, forward: 1, right: -1 },
-        { spawn: ENEMY_CHESS_PAWN, forward: 1, right: 0 },
-        { spawn: ENEMY_CHESS_PAWN, forward: 1, right: 1 },
-        { spawn: ENEMY_CHESS_QUEEN, forward: -1, right: 0 },
-    ],
+    castle: { heal: 30, partnerCostShare: 0.5, shout: 'castling' },
+    exit: { riseSec: 1.5, riseHeightPx: 36, flySec: 3, flyHeightPx: 90, fadeSec: 0.8, holdsHeroes: true },
+    exitRows: 4,
 };
 
 /**

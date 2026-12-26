@@ -8,13 +8,12 @@ Units that move square to square like chess pieces: the Great Hall's chess army 
 | `boardMovesets.ts` | `BOARD_MOVESETS`: the chess presets (vectors, slide limit, leaps, pawn rules, travel look, AI weights). |
 | `boardView.ts` | `BoardView` (squares, strike-only cells, occupancy, hostiles) and `buildBoardView`; `boundedBoardRules` for a board with a strike ring round it. |
 | `boardMoves.ts` | `generateBoardMoves` (chess-legal moves and captures), `revalidateBoardMove` (re-check at play time), notation. |
-| `boardMoveChoice.ts` | `chooseBoardMove` (capture first, else advance with a threat bonus and seeded jitter) and `pickBoardActivations` for directors (captures, opening book, quiet moves; reserved squares); `chooseFleeMove` (the quiet move furthest from the threats). |
+| `boardMoveChoice.ts` | `chooseBoardMove` (capture first, else advance with a threat bonus and seeded jitter) and `pickBoardActivations` for directors (captures, opening book, quiet moves; reserved squares). |
 | `boardOpenings.ts` | `CHESS_OPENINGS` (Black's moves of a few openings) and `resolveOpeningMove`. |
 | `boardPieceSnapshot.ts` | `boardPieceSnapshot(unit)`: a live unit as the move generator sees it. |
 | `boardPieceActivation.ts` | `activateBoardPiece`: the one entry point that drives a piece (telegraph now, play `leadSec` world seconds later). `isBoardPieceBusy`. |
 | `boardPieceHooks.ts` | The `boardPiece` component tick: plays due moves by casting the def's `moveAbilityId` with `activeMove` set. |
-| `boardFormation.ts` | `placeBoardFormation`: slots relative to an anchor and its facing (`BoardFormationSlot`), exact squares first, blocked ones to the nearest free square (so it fits in a corner). |
-| `boardLastStand.ts` | `BoardLastStandDef` runtime: a lethal-damage guard (`registerLethalDamageGuard` in `units/unitDamage.ts`) leaves the piece on 1 HP, then it turns invulnerable, plays N flee moves in a row and spawns its formation (`board_piece_last_stand`, `board_piece_reinforced`). Run from the component tick; works with or without a director. The king's is `CHESS_KING_LAST_STAND`. |
+| `boardLastStand.ts` | `BoardLastStandDef` runtime: a lethal-damage guard (`registerLethalDamageGuard` in `units/unitDamage.ts`) leaves the piece on 1 HP; while another piece of its side stands it castles (swaps squares, heals, the other pays) as often as it is defeated, and once alone it departs by air (`units/departure.ts`). Run from the component tick; works with or without a director. The king's is `CHESS_KING_LAST_STAND`. |
 | `boardPieceVfx.ts` | Activation telegraph and Board Move visuals (lift, travel by style, landing, strike, notation); painters in `game/effect_defs/boardPieceEffects.ts`. |
 
 State lives on the unit: the `boardPiece` component (`game/units/components/boardPiece.ts`), declared on a def with `componentSpec(BOARD_PIECE_COMPONENT, { moveset, moveAbilityId })`.

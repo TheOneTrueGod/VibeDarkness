@@ -10,11 +10,14 @@
  * The enemy is the board itself: a black chess army of 16 board pieces on the north two ranks, driven by
  * the Chess Board director (`game/directors/chessBoard/`). Each beat (`GREAT_HALL_BOARD_TEMPO`) it wakes a
  * piece, telegraphs a chess move, then plays it with the world stopped around the piece; a piece with a
- * line onto a hero captures it (4 damage and knockback). Won by clearing the board (`UnitTag.BoardPiece`).
+ * line onto a hero captures it (4 damage and knockback). The king castles out of killing blows while any piece
+ * stands and flies off north when he is the last (`CHESS_KING_LAST_STAND`). Then the board is clear
+ * (`UnitTag.BoardPiece`), the north gate opens, and the party wins by walking out after him.
  */
 
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
 import { TerrainType } from '../../../terrain/TerrainType';
+import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { checkerboardDoodads } from '../../../game/doodads/checkerboard';
 import { IRON_BARS_DOODAD_ID } from '../../../game/doodads/doodadDefs';
 import { DARK_CRYSTAL_TILE_DEFAULTS } from '../MapSegments/50_50_crystal_cave';
@@ -61,6 +64,11 @@ export const GREAT_HALL_GATE_CELLS: readonly { col: number; row: number }[] = [
     { col: 10, row: 15 },
     { col: 11, row: 15 },
 ].map(onMission);
+
+/** The north pair of them, which opens once the board is cleared, and the corridor past it. */
+export const GREAT_HALL_NORTH_GATE_CELLS = GREAT_HALL_GATE_CELLS.slice(0, 2);
+/** North corridor beyond the gate, up to the throne room door (segment-local rows 0 to 5). */
+export const GREAT_HALL_NORTH_EXIT = { ...onMission({ col: 10, row: 0 }), width: 2, height: 6 } as const;
 
 /** Dark crystal light over the board: brighter and wider than a cave crystal's. */
 export const GREAT_HALL_BOARD_LIGHT = { lightAmount: 7, radius: 5, lightType: 'DarkLight' } as const;
@@ -115,7 +123,7 @@ export const GREAT_HALL_BOARD_TEMPO = { moveIntervalSec: 1, activationLeadSec: 1
 
 /**
  * The board speeds up as it falls: two pieces a beat once half the army is gone, and a 0.7 s beat once three
- * quarters are. (The king's last stand, its reinforcements included, is the king's own: `CHESS_KING_LAST_STAND`.)
+ * quarters are. (The king's last stand is the king's own: `CHESS_KING_LAST_STAND`.)
  */
 export const GREAT_HALL_BOARD_ESCALATION: readonly ChessBoardEscalationStage[] = [
     { clearedFraction: 0.5, piecesPerActivation: 2 },
@@ -135,6 +143,7 @@ export const GREAT_HALL_BOARD_DIRECTOR: ChessBoardDirectorConfig = {
 };
 
 export const GREAT_HALL_CLEAR_BOARD_OBJECTIVE_ID = 'clear_board';
+export const GREAT_HALL_FOLLOW_KING_OBJECTIVE_ID = 'follow_king';
 
 export const GREAT_HALL = defineCastleMission({
     id: GREAT_HALL_MISSION_ID,
@@ -157,6 +166,31 @@ export const GREAT_HALL = defineCastleMission({
                 target: { type: 'nearestUnitTag', tag: UnitTag.BoardPiece },
                 showOffscreen: true,
             },
+        },
+        {
+            id: GREAT_HALL_FOLLOW_KING_OBJECTIVE_ID,
+            objectiveType: ObjectiveType.ReachLocation,
+            label: SCRIPT.objectives.follow_king,
+            requiresCompletedId: GREAT_HALL_CLEAR_BOARD_OBJECTIVE_ID,
+            toComplete: { type: 'allUnitsNearPosition', ...GREAT_HALL_NORTH_EXIT },
+            showObjectiveMarker: {
+                enable: true,
+                target: {
+                    type: 'position',
+                    x: (GREAT_HALL_NORTH_EXIT.col + GREAT_HALL_NORTH_EXIT.width / 2) * CELL_SIZE,
+                    y: (GREAT_HALL_NORTH_EXIT.row + 1) * CELL_SIZE,
+                },
+                showOffscreen: true,
+            },
+        },
+    ],
+    triggers: [
+        {
+            // The king has left: the way he went opens (the bars are tied to their brick and go with it).
+            id: 'great_hall_north_gate_opens',
+            events: [{ type: 'everyTick' }],
+            conditions: [{ type: 'objectiveCompleted', objectiveId: GREAT_HALL_CLEAR_BOARD_OBJECTIVE_ID }],
+            actions: [{ type: 'paintTerrain', cells: GREAT_HALL_NORTH_GATE_CELLS, terrain: TerrainType.Dirt }],
         },
     ],
     placedEnemies: GREAT_HALL_ARMY,

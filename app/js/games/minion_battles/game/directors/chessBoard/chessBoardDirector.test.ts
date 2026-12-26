@@ -278,15 +278,15 @@ describe('Chess Board director', () => {
         addPiece(engine, 'r1', 'rook', 'a8');
         addDirector(engine, { moveIntervalSec: 0.25, openings: [] });
         const acts = recordActivations(engine);
-        boardPieceStateOf(king)!.lastStand = { stage: 'flee', movesLeft: 3, invulnerableUntilTickTime: null, addedInvincibleTag: false };
+        boardPieceStateOf(king)!.lastStand = { stage: 'departing' };
         runUntilWorldTime(engine, 1);
         expect(acts).toHaveLength(0);
-        boardPieceStateOf(king)!.lastStand!.stage = 'done';
+        boardPieceStateOf(king)!.lastStand = null;
         runUntilWorldTime(engine, 1.3);
         expect(acts.length).toBeGreaterThan(0);
     });
 
-    it('runs a last stand without any director: survives, flees, then reinforces on open ground', () => {
+    it('runs a last stand without any director: castles, then leaves over the north once alone', () => {
         const engine = makeEngine();
         const hero = addHero(engine, { col: 10, row: 12 });
         const king = addUnit(engine, { id: 'k1', cell: { col: 10, row: 9 }, teamId: 'enemy', ownerId: 'ai' });
@@ -294,23 +294,21 @@ describe('Chess Board director', () => {
             king,
             componentSpec(BOARD_PIECE_COMPONENT, { moveset: 'king', moveAbilityId: NO_MOVE_ABILITY, lastStand: CHESS_KING_LAST_STAND }),
         );
-        let spawned: string[] = [];
-        engine.eventBus.on('board_piece_reinforced', (e) => (spawned = e.spawnedIds));
-        const acts = recordActivations(engine);
+        const pawn = addPiece(engine, 'p1', 'pawn', { col: 6, row: 6 });
         king.takeDamage(1000, hero.id, engine.eventBus);
-        expect(king.hp).toBe(1);
-        for (let i = 0; i < 2000 && spawned.length === 0; i++) step(engine);
-        expect(spawned).toHaveLength(6);
-        // Five flee moves telegraphed, each away from the hero (this harness drops them unplayed, so he stays put).
-        expect(acts.filter((a) => a.unitId === king.id)).toHaveLength(5);
-        for (const a of acts) expect(a.plan.to.row).toBeLessThan(a.plan.from.row);
-        const cells = spawned.map((id) => unitCell(engine.getUnit(id)!));
-        expect(new Set(cells.map((c) => `${c.col},${c.row}`)).size).toBe(6);
-        expect(boardPieceStateOf(king)?.lastStand?.stage).toBe('done');
-        // A checkpoint keeps the spent stand, so it never runs twice.
-        const json = JSON.parse(JSON.stringify(engine.toJSON()));
-        const restored = GameEngine.fromJSON(json, 'p1', engine.terrainManager, { inferMissingOrderPause: false });
-        expect(boardPieceStateOf(restored.getUnit(king.id)!)?.lastStand?.stage).toBe('done');
+        step(engine);
+        expect(unitCell(king)).toEqual({ col: 6, row: 6 });
+        expect(unitCell(pawn)).toEqual({ col: 10, row: 9 });
+        expect(pawn.hp).toBe(100 - 15);
+
+        pawn.hp = 0;
+        step(engine);
+        const startY = king.y;
+        king.takeDamage(1000, hero.id, engine.eventBus);
+        for (let i = 0; i < 2000 && king.active; i++) step(engine);
+        expect(king.active).toBe(false);
+        expect(king.hp).toBeGreaterThan(0);
+        expect(king.y).toBeLessThan(startY);
     });
 
     it('finishes once its pieces are gone, and round-trips through a checkpoint', () => {

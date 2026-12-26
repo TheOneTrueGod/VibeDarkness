@@ -68,6 +68,8 @@ import { CHAIN_BIND_HOOKS } from './chainBindHooks';
 import { PROXIMITY_CAST_COMPONENT } from './proximityCast';
 import { PROXIMITY_CAST_HOOKS } from './proximityCastHooks';
 import { BOARD_PIECE_COMPONENT } from './boardPiece';
+import { DEPARTURE_COMPONENT } from './departure';
+import { DEPARTURE_HOOKS } from './departureHooks';
 import { BOARD_PIECE_HOOKS } from '../../boardPieces/boardPieceHooks';
 import { LANTERNITE_HOOKS } from '../../lanternite/lanterniteComponentHooks';
 import { SWARM_HOOKS } from '../../lanternite/swarmComponentHooks';
@@ -137,6 +139,8 @@ const HOOK_ENTRIES: HookEntry[] = [
     { type: SPAWNER_COMPONENT, hooks: SPAWNER_HOOKS },
     // Board pieces: after phases and cadence casts, so a piece stunned this tick (controlled) loses its move.
     { type: BOARD_PIECE_COMPONENT, hooks: BOARD_PIECE_HOOKS },
+    // Departures: after board pieces, so one that starts this tick is already on its way.
+    { type: DEPARTURE_COMPONENT, hooks: DEPARTURE_HOOKS },
     // Reflections: after everything that can start a cast this tick, so the double joins it at once.
     { type: REFLECTION_COMPONENT, hooks: REFLECTION_HOOKS },
     // Shouts: after reflections, so a shout rises above the place the unit has just traded to.

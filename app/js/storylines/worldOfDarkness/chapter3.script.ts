@@ -313,6 +313,7 @@ export const chapter3Scripts = {
         description: 'The hall before the throne room has been laid out as a chessboard, and its black pieces are awake.',
         objectives: {
             clear_board: 'Clear the board',
+            follow_king: 'Follow the king',
         },
         preMissionStory: preMissionLine(
             'The great hall floor is a chessboard of black and white stone. At the far end, sixteen black pieces stand in their ranks, and they turn to face you.',
