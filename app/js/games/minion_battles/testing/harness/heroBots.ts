@@ -3,8 +3,9 @@
  * at what is coming (`Threat`, handed in by the fight's own harness), works out where it could be when each of them
  * lands at walking speed, and gives one order: attack, walk or dodge.
  *
- * - `careful` leaves every big attack it can leave, only attacks when that costs no more than a scratch, and keeps out
- *   of the places the fight says it should not linger in (`HeroBotView.keepOut`).
+ * - `careful` leaves every big attack it can leave, only attacks when that costs no more than a scratch and nothing that
+ *   was announced (`Threat.announced`), and keeps out of the places the fight says it should not linger in
+ *   (`HeroBotView.keepOut`).
  * - `greedy` does not look at light attacks, and at a big one only when it thinks it has to leave right now. It does
  *   not count the time its own attack holds it, so it is sometimes late.
  *
@@ -47,6 +48,8 @@ export interface Threat {
     damage: number;
     /** One of the fight's big attacks. */
     big: boolean;
+    /** Light, but shown well before it hurts, e.g. an arrow out of a wall: a careful bot does not start a blow through it. */
+    announced?: boolean;
     /** From when until when it hurts. The same for one that lands at once. */
     from: number;
     until: number;
@@ -99,6 +102,8 @@ interface Route {
 interface Cost {
     big: number;
     light: number;
+    /** How much of the light damage was announced. */
+    announced: number;
 }
 
 function distance(a: Point, b: Point): number {
@@ -186,6 +191,11 @@ function isTouchedOn(engine: GameEngine, hero: Unit, trace: Trace, safeSec: numb
     }
 }
 
+/** Is it going to hurt a hero who stays where they are? */
+export function hurtsStandingStill(engine: GameEngine, hero: Unit, threat: Threat): boolean {
+    return isTouchedOn(engine, hero, () => hero, 0, threat);
+}
+
 function costOf(
     engine: GameEngine,
     hero: Unit,
@@ -194,10 +204,12 @@ function costOf(
     speedAt: SpeedAt,
     earlySec: number,
 ): Cost {
-    const cost: Cost = { big: 0, light: 0 };
+    const cost: Cost = { big: 0, light: 0, announced: 0 };
     const trace = traceRoute(engine, hero, route, speedAt);
     for (const threat of threats) {
-        if (isTouchedOn(engine, hero, trace, route.safeSec, threat, earlySec)) cost[threat.big ? 'big' : 'light'] += threat.damage;
+        if (!isTouchedOn(engine, hero, trace, route.safeSec, threat, earlySec)) continue;
+        cost[threat.big ? 'big' : 'light'] += threat.damage;
+        if (threat.announced && !threat.big) cost.announced += threat.damage;
     }
     return cost;
 }
@@ -325,7 +337,8 @@ export class HeroBot {
             const after = this.bestWalk(hero, view, view.threats, heldSec);
             // Going to be hit whatever it does: then it may as well hit back.
             const isDoomed = walk.cost.big > 0 && !dodgeHelps;
-            if (isDoomed || (after.cost.big === 0 && after.cost.light <= walk.cost.light + SCRATCH)) {
+            const isScratch = after.cost.light <= walk.cost.light + SCRATCH && after.cost.announced <= walk.cost.announced;
+            if (isDoomed || (after.cost.big === 0 && isScratch)) {
                 return this.attackOrder(hero, attack, after.to);
             }
         }
@@ -401,7 +414,7 @@ export class HeroBot {
             .filter((t) => t.big && t.from === t.until && t.touches(hero, hero.x, hero.y, t.from))
             .sort((a, b) => a.from - b.from)[0];
         const way = next && findWayOut(this.engine, hero, view.floor, next, 0, view.speedAt);
-        return way ? { to: way.to, cost: { big: 0, light: walk.cost.light } } : walk;
+        return way ? { to: way.to, cost: { ...walk.cost, big: 0 } } : walk;
     }
 
     private bestDodge(hero: Unit, view: HeroBotView): { to: Point; cost: Cost } | null {
