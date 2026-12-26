@@ -3,7 +3,7 @@
  *
  * A director TYPE is registered once with `defineDirectorType` (like unit components): it owns `create`, `tick`,
  * `toJSON` and `fromJSON`. A director INSTANCE is declared by a mission (`directors: [{ type, id, ... }]`), created
- * in `initializeGameState` after the units spawn, ticked by `DirectorManager` every simulation tick and checkpointed
+ * in `initializeGameState` after the units spawn (before them with `changesFloor`), ticked by `DirectorManager` every simulation tick and checkpointed
  * with the battle.
  *
  * Determinism: directors run on every client. They may only use the engine's seeded RNG
@@ -35,7 +35,12 @@ export type DirectorTickStatus = 'finished' | void;
 export interface DirectorDef<C extends DirectorConfigBase = DirectorConfigBase, S = unknown> {
     /** Type id; matches `config.type`. */
     readonly id: C['type'];
-    /** Initial runtime state from the mission config. Runs once, after the mission's units are spawned. */
+    /**
+     * Its `create` changes the floor (a gate that starts shut), so a mission creates it before anybody is placed:
+     * nobody is put where there is no floor. It ticks before the others.
+     */
+    readonly changesFloor?: true;
+    /** Initial runtime state from the mission config. Runs once, after the mission's units are spawned (see `changesFloor`). */
     create(config: C, ctx: DirectorContext): S;
     /** Once per simulation tick (skipped during a story pause), before the unit-component hooks. */
     tick(state: S, ctx: DirectorContext): DirectorTickStatus;

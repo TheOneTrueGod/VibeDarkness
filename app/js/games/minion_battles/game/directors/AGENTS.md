@@ -19,7 +19,7 @@ A director is a mission-declared, serialized, per-tick controller that coordinat
 
 ## Rules
 
-- **Lifecycle.** Missions declare `directors` (`MissionBattleConfig`); `BaseMissionDef.initializeGameState` creates them last, after units spawn, so they can claim existing units. A restored checkpoint carries them, so restore never re-creates them.
+- **Lifecycle.** Missions declare `directors` (`MissionBattleConfig`); `BaseMissionDef.initializeGameState` creates them last, after units spawn, so they can claim existing units; a type with `changesFloor` (gates) comes first instead, so nobody is placed where its cells are shut. A restored checkpoint carries them, so restore never re-creates them.
 - **Tick.** Once per simulation tick in `GameEngine.tickDirectors`: after orders, AI, units and projectiles, right before the unit-component hooks; skipped during a story pause. A director whose `tick` returns `'finished'` stays (and serializes) but is not ticked again.
 - **Claiming.** A director marks the units it drives (for board pieces, `boardPiece.directorId`); their fallback AI leaves claimed units alone.
 - **Determinism.** Seeded RNG only (`ctx.engine.generateRandomInteger`), world time (`ctx.gameTime`) for cadences, unit ids (never references) in state.

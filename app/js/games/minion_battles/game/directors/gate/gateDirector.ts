@@ -121,6 +121,7 @@ function unseal(state: GateDirectorState, { terrainManager }: EngineContext): vo
 
 export const GATE_DIRECTOR = defineDirectorType<GateDirectorConfig, GateDirectorState>({
     id: GATE_DIRECTOR_TYPE,
+    changesFloor: true,
     create(config, { engine }) {
         const state: GateDirectorState = {
             area: { ...config.area },

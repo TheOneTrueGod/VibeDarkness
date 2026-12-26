@@ -9,12 +9,15 @@ import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRun
 import { CELL_SIZE, TerrainGrid } from '../../../terrain/TerrainGrid';
 import { TerrainManager } from '../../../terrain/TerrainManager';
 import { TerrainType } from '../../../terrain/TerrainType';
+import { BaseMissionDef } from '../../../storylines/BaseMissionDef';
+import { LIGHT_NODE_CORE, LIGHT_NODE_WORD_COMMAND, LIGHT_TREE_ID } from '../../../../../researchTrees/trees/light';
 import { setBattleVariable } from '../../battleVariables';
 import { cellCentre } from '../../boardPieces/boardView';
 import { GameEngine } from '../../GameEngine';
+import { LANTERNITE_NEST_CHARACTER_ID } from '../../lanternite/lanternitePulse';
 import type { Unit } from '../../units/Unit';
 import { UnitTag } from '../../units/unitTag';
-import { GATE_DIRECTOR, type GateDirectorConfig, type GateDirectorState } from './gateDirector';
+import { GATE_DIRECTOR, touchesCellArea, type GateDirectorConfig, type GateDirectorState } from './gateDirector';
 
 const GRID = 14;
 const TICKS_PER_SEC = 60;
@@ -178,6 +181,43 @@ describe('gate: never on anybody', () => {
         Object.assign(engine.getCorpses()[0]!.unit, FAR);
         step(engine, 0.1);
         expect(floorOf(engine)).toEqual(SEALED);
+    });
+});
+
+describe('gate: when a mission starts', () => {
+    it('nobody is placed in a gate that is shut', () => {
+        const area = { col: 0, row: 4, cols: 1, rows: 3 };
+        class GateMission extends BaseMissionDef {
+            missionId = 'test_gate';
+            name = 'Test Gate';
+            missionType = 'battle' as const;
+            worldWidth = GRID * CELL_SIZE;
+            worldHeight = GRID * CELL_SIZE;
+            enemies = [];
+            playerSpawnPoints = [{ col: 3, row: 5 }];
+            directors = [{ type: 'gate' as const, id: ID, area }];
+            createTerrain = () => new TerrainGrid(GRID, GRID, CELL_SIZE, TerrainType.Grass);
+        }
+        const engine = new GameEngine();
+        engines.push(engine);
+        const mission = new GateMission();
+        const terrainManager = new TerrainManager(mission.createTerrain());
+        engine.prepareForNewGame({ localPlayerId: TINY_BATTLE_PLAYER_ID, randomSeed: 1, terrainManager });
+        // Their nest goes beside them, towards the edge the gate is in.
+        mission.initializeGameState(engine, {
+            playerUnits: [{ playerId: TINY_BATTLE_PLAYER_ID, name: 'Hero', portraitId: 'warrior' }],
+            localPlayerId: TINY_BATTLE_PLAYER_ID,
+            eventBus: engine.eventBus,
+            terrainManager,
+            equippedItemsByPlayer: { [TINY_BATTLE_PLAYER_ID]: ['004'] },
+            playerResearchTreesByPlayer: {
+                [TINY_BATTLE_PLAYER_ID]: { [LIGHT_TREE_ID]: [LIGHT_NODE_CORE, LIGHT_NODE_WORD_COMMAND] },
+            },
+        });
+        const nest = engine.units.find((u) => u.characterId === LANTERNITE_NEST_CHARACTER_ID)!;
+        expect(nest).toBeDefined();
+        expect(touchesCellArea(area, nest)).toBe(false);
+        expect(touchesCellArea({ ...area, col: area.col + 1 }, nest)).toBe(true);
     });
 });
 

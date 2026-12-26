@@ -24,6 +24,7 @@ import type {
 } from './types';
 import type { WorldModifierDef } from '../worldModifiers/types';
 import type { DirectorConfig } from '../game/directors/directorConfig';
+import { getDirectorType } from '../game/directors/directorTypes';
 import type { TriggerDef } from '../game/triggers/triggerTypes';
 import type { NinjutsuPoolConfig } from '../game/ninjutsu/ninjutsuConfig';
 import type { TerrainGrid } from '../terrain/TerrainGrid';
@@ -359,6 +360,11 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
             }
         }
 
+        // What changes the floor comes first, so that nobody is placed in a gate that is shut.
+        const directors = this.directors ?? [];
+        const changesFloor = ({ type }: DirectorConfig): boolean => getDirectorType(type)?.changesFloor === true;
+        for (const config of directors.filter(changesFloor)) engine.state.directorManager.add(config);
+
         // Add player units
         const playerCount = params.playerUnits.length;
         engine.enemyScalingPlayerCount = playerCount;
@@ -518,8 +524,10 @@ export abstract class BaseMissionDef implements IBaseMissionDef {
         this.placeHomeCampfiresFromLayout(engine, composed);
         for (const d of this.doodads ?? []) engine.state.doodadManager.addDoodad(d);
 
-        // Directors last: they claim the units spawned above (checkpointed, so restore needs no re-creation).
-        for (const config of this.directors ?? []) engine.state.directorManager.add(config);
+        // The other directors last: they claim the units spawned above (checkpointed, so restore needs no re-creation).
+        for (const config of directors) {
+            if (!changesFloor(config)) engine.state.directorManager.add(config);
+        }
 
         // Base implementation adds no projectiles or effects.
         // Subclasses may override to add initial projectiles/effects.
