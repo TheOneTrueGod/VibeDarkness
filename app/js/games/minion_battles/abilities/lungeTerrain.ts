@@ -37,6 +37,8 @@ export function clampLungeToTerrain(
         caster.y + dirY * distance,
         distance,
         {
+            // Every pixel: a wall's corner is easily thinner than the usual step.
+            step: 1,
             passable: (x, y) => tm.isPassable(x, y) && (radius <= 0 || tm.isPassable(x + dirX * radius, y + dirY * radius)),
         },
     );
