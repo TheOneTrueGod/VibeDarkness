@@ -422,7 +422,7 @@ export class UnitRenderer {
             if (playerRing) playerRing.visible = true;
             // Uninterruptible enemy cast: solid red band with a juggernaut-blue inner border (hides the glow).
             syncJuggernautRing(visual, unit, shouldShowJuggernautRing(unit, engine.gameTime, isEnemy));
-            // Acting / recovering / ready ring inside the body (`UnitDefEntry.castStateRing`).
+            // Acting / recovering ring (`UnitDefEntry.castStateRing`), or a real time player's cooldown ring.
             syncCastStateRing(visual, unit.radius, unit.isAlive() ? getCastStateRing(unit, engine) : null);
             // Stack-size ring (`STACK_OUTLINE_TIERS`), above the character sprite.
             syncStackOutline(visual, unit.radius, unit.stackSize);

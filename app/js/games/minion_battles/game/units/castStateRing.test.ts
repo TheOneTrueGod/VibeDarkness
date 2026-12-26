@@ -18,25 +18,28 @@ function dog(...startTimes: number[]): Unit {
     return u;
 }
 
+const TURNS = { battleRules: { realTime: false } };
+const REAL_TIME = { battleRules: { realTime: true } };
+
 describe('getCastStateRing', () => {
     it('is null with no cast (ready)', () => {
-        expect(getCastStateRing(dog(), { gameTime: 5 })).toBeNull();
+        expect(getCastStateRing(dog(), { gameTime: 5, ...TURNS })).toBeNull();
     });
 
     it('fills over windup + strike while acting', () => {
-        const r = getCastStateRing(dog(0), { gameTime: 0.525 });
+        const r = getCastStateRing(dog(0), { gameTime: 0.525, ...TURNS });
         expect(r?.kind).toBe('acting');
         expect(r?.fraction).toBeCloseTo(0.5);
     });
 
     it('drains over the cooldown while recovering', () => {
-        const r = getCastStateRing(dog(0), { gameTime: 1.35 });
+        const r = getCastStateRing(dog(0), { gameTime: 1.35, ...TURNS });
         expect(r?.kind).toBe('recovering');
         expect(r?.fraction).toBeCloseTo(0.5);
     });
 
     it('prefers acting over recovering when casts overlap', () => {
-        const r = getCastStateRing(dog(0, 1.0), { gameTime: 1.2 });
+        const r = getCastStateRing(dog(0, 1.0), { gameTime: 1.2, ...TURNS });
         expect(r?.kind).toBe('acting');
         expect(r?.fraction).toBeCloseTo(0.2 / 1.05);
     });
@@ -44,6 +47,32 @@ describe('getCastStateRing', () => {
     it('is null for units without the flag', () => {
         const u = dog(0);
         u.characterId = 'target_dummy';
-        expect(getCastStateRing(u, { gameTime: 0.5 })).toBeNull();
+        expect(getCastStateRing(u, { gameTime: 0.5, ...TURNS })).toBeNull();
+    });
+
+    describe('player units in real time', () => {
+        function player(...startTimes: number[]): Unit {
+            const u = dog(...startTimes);
+            u.characterId = 'player';
+            return u;
+        }
+
+        it('drains around the body over the cooldown, and is gone when the cast ends', () => {
+            const r = getCastStateRing(player(0), { gameTime: 1.35, ...REAL_TIME });
+            expect(r).toMatchObject({ kind: 'recovering', placement: 'around' });
+            expect(r?.fraction).toBeCloseTo(0.5);
+            expect(getCastStateRing(player(0), { gameTime: 1.65, ...REAL_TIME })).toBeNull();
+        });
+
+        it('shows nothing while winding up or striking', () => {
+            expect(getCastStateRing(player(0), { gameTime: 0.5, ...REAL_TIME })).toBeNull();
+        });
+
+        it('shows nothing in turns, or on an AI unit', () => {
+            expect(getCastStateRing(player(0), { gameTime: 1.35, ...TURNS })).toBeNull();
+            const ai = player(0);
+            ai.ownerId = 'ai';
+            expect(getCastStateRing(ai, { gameTime: 1.35, ...REAL_TIME })).toBeNull();
+        });
     });
 });

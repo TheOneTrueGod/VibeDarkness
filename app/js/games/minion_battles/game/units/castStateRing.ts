@@ -1,5 +1,7 @@
 /**
- * Cast-state ring (`UnitDefEntry.castStateRing`): what a unit's ring shows, from its running casts.
+ * Cast-state ring: what a unit's ring shows, from its running casts. Two kinds of unit have one:
+ * characters with `UnitDefEntry.castStateRing` (drawn inside the body), and player-controlled units in a real
+ * time battle (drawn around the body, only while recovering: how long until they can act again).
  *
  * - **Acting** (a cast is winding up or striking): `fraction` fills 0 → 1 over the cast up to its cooldown,
  *   so the ring is full exactly when the unit stops being busy (see `castPriority.ts`).
@@ -7,7 +9,7 @@
  * - **Ready** (no casts): `null`, no ring.
  *
  * Overlapping casts: acting wins over recovering; among acting casts the least-filled one shows, among
- * recovering casts the longest remaining. Elapsed time is the unit's local clock, so haste/slow apply.
+ * recovering casts the one that ends last. Elapsed time is the unit's local clock, so haste/slow apply.
  * Render-only: reads state, keeps none.
  */
 import type { ActiveAbility } from '../types';
@@ -25,6 +27,18 @@ export interface CastStateRing {
     kind: 'acting' | 'recovering';
     /** Acting: filled share (0 → 1). Recovering: cooldown remaining (1 → 0). */
     fraction: number;
+}
+
+/** Where a unit's ring is drawn: just inside the body edge, or around the body. */
+export type CastStateRingPlacement = 'inside' | 'around';
+
+export interface UnitCastStateRing extends CastStateRing {
+    placement: CastStateRingPlacement;
+}
+
+export interface CastStateRingEngine {
+    readonly gameTime: number;
+    readonly battleRules: { readonly realTime: boolean };
 }
 
 function isCooldown(phase: AbilityPhase | undefined): boolean {
@@ -51,11 +65,24 @@ export function getCastBusyWindow(unit: Unit, active: ActiveAbility, engine: { g
     return { elapsed: Math.max(0, getCastElapsed(unit, active, engine)), busyEnd, end };
 }
 
-/** The ring to show for `unit`, or `null` when it has none (no flag, or ready). */
-export function getCastStateRing(unit: Unit, engine: { gameTime: number }): CastStateRing | null {
-    if (!hasCastStateRing(unit.characterId)) return null;
+/** The ring to show for `unit`, or `null` when it has none (not a unit with a ring, or ready). */
+export function getCastStateRing(unit: Unit, engine: CastStateRingEngine): UnitCastStateRing | null {
+    if (hasCastStateRing(unit.characterId)) {
+        const state = getCastState(unit, engine);
+        return state && { ...state, placement: 'inside' };
+    }
+    if (engine.battleRules.realTime && unit.isPlayerControlled()) {
+        const state = getCastState(unit, engine);
+        return state?.kind === 'recovering' ? { ...state, placement: 'around' } : null;
+    }
+    return null;
+}
+
+/** Whether `unit` is acting or recovering, and how far along it is; `null` when it is ready. */
+export function getCastState(unit: Unit, engine: { gameTime: number }): CastStateRing | null {
     let acting: number | null = null;
     let recovering: number | null = null;
+    let recoveringSeconds = 0;
     for (const active of unit.activeAbilities) {
         const window = getCastBusyWindow(unit, active, engine);
         if (!window) continue;
@@ -64,8 +91,11 @@ export function getCastStateRing(unit: Unit, engine: { gameTime: number }): Cast
             const filled = busyEnd > 0 ? elapsed / busyEnd : 1;
             acting = acting === null ? filled : Math.min(acting, filled);
         } else if (end > busyEnd && elapsed < end) {
-            const remaining = (end - elapsed) / (end - busyEnd);
-            recovering = recovering === null ? remaining : Math.max(recovering, remaining);
+            const seconds = end - elapsed;
+            if (seconds > recoveringSeconds) {
+                recoveringSeconds = seconds;
+                recovering = seconds / (end - busyEnd);
+            }
         }
     }
     if (acting !== null) return { kind: 'acting', fraction: acting };

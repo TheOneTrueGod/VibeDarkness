@@ -33,6 +33,15 @@ describe('strokeClockwiseArc', () => {
         expect(calls[1].args.slice(0, 3)).toEqual([100, 50, 10]);
     });
 
+    it('starts at the given angle', () => {
+        const { g, calls } = fakeGraphics();
+        strokeClockwiseArc(g, 10, 0.25, { color: 0xffffff, width: 2 }, 0, 0, Math.PI / 2);
+        const [x, y] = calls[0].args as number[];
+        expect(x).toBeCloseTo(0);
+        expect(y).toBeCloseTo(10);
+        expect(calls[1].args.slice(3)).toEqual([Math.PI / 2, Math.PI]);
+    });
+
     it('draws nothing at ~0 and a plain circle at ~1', () => {
         const a = fakeGraphics();
         strokeClockwiseArc(a.g, 10, 0, { color: 0, width: 1 });

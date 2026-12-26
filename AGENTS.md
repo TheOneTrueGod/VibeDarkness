@@ -1,5 +1,9 @@
 # Project Notes for Claude
 
+## Minion Battles: turn based first, real time in parity
+
+Minion Battles also has an experimental real time mode (a lobby setting). **Turn based is the primary mode**: focus on making sure it works. Keep real time in parity with it, and if something you implement would behave differently in real time, **ask the user** how each mode should behave before building it. Read "Two modes" in `app/js/games/minion_battles/AGENTS.md`.
+
 ## Testing
 
 Tests use **Vitest**, not Jest. Never use `npx jest` — it will fail.

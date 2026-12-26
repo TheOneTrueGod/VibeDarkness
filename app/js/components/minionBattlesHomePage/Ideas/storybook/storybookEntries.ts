@@ -32,6 +32,7 @@ import { WIZARDS_TOWER_STORY } from './entries/wizardsTowerStory';
 import { MISSION_FURNISHINGS_STORY } from './entries/missionFurnishingsStory';
 import { END_SCREENS_STORY } from './entries/endScreensStory';
 import { REALTIME_HUD_STORY } from './entries/realtimeHudStory';
+import { REALTIME_COOLDOWN_RING_STORY } from './entries/realtimeCooldownRingStory';
 import { JAILOR_EFFECTS_STORY } from './entries/jailorEffectsStory';
 import { CHAPTER_3_STORIES, WING_IDEA_STORIES } from '../bossConcepts';
 
@@ -54,7 +55,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'battle-ui',
         label: 'Battle UI Components',
-        entries: [TURN_PLAQUE_STORY, TURN_PROMPTS_STORY, ABILITY_CARDS_STORY, ABILITY_TIMELINE_STORY, RESOURCES_STORY, BUFFS_STORY, OBJECTIVES_STORY, BATTLE_TIMELINE_STORY, COMBAT_LOG_STORY, TERRAIN_DETAILS_STORY, REALTIME_HUD_STORY],
+        entries: [TURN_PLAQUE_STORY, TURN_PROMPTS_STORY, ABILITY_CARDS_STORY, ABILITY_TIMELINE_STORY, RESOURCES_STORY, BUFFS_STORY, OBJECTIVES_STORY, BATTLE_TIMELINE_STORY, COMBAT_LOG_STORY, TERRAIN_DETAILS_STORY, REALTIME_HUD_STORY, REALTIME_COOLDOWN_RING_STORY],
     },
     {
         id: 'menu-ui',

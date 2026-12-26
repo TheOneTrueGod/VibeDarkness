@@ -18,6 +18,22 @@ Minion Battles is a game engine with content on top. Every gameplay request is a
 - **Cost-aware, not premature.** Prefer indexed lookups on hot paths, and instrument new systems with `tickPerformanceTracker` rather than guessing.
 - **When a request reads as a one-off,** propose the general version (and its extension points) before implementing; ask if the generalization is unclear.
 
+## Two modes: turn based (primary) and real time (experimental)
+
+Battles are turn based by default: they pause whenever a player has to give an order. A lobby setting, off by default, plays the same missions, abilities and units in **real time** instead (`battleRules.realTime`): no order pauses, solo or multiplayer.
+
+- **Turn based is the primary mode of the game.** Put your focus into making sure it works: design, balance and test for it first, and never make it worse to suit real time. With the rule off, nothing of real time may exist in a battle (`game/realtime/offModeGuard.test.ts`).
+- **Keep real time in parity.** A new or changed ability, unit, mission, objective or UI feature should also work in real time. Get this from shared engine code, not from a second implementation of the feature.
+- **Ask when the modes would behave differently.** If something you are implementing would behave differently in real time, do not pick the behaviour yourself. Ask the user what should happen in each mode, saying what turn based does and what the options for real time are. Differences the user has already decided are in `docs/plans/real-time-mode.md`.
+
+Signs that a change will differ between the modes:
+
+- It pauses for the player or needs an answer mid-battle: order pauses, Reactions (not offered in real time), Combo and conditional cancels (a short window in real time), picking targets during a cast.
+- It relies on planning while time stands still: move and cast previews, or anything measured in turns or rounds.
+- It adds a player input, order type or admin command. Real time has its own input handling, network layer and battle page, so a change to `BattleNet`, `PlayerInteractionManager` or `BattlePhase` does not reach it.
+
+Real time code: `game/realtime/` (simulation), `game/realtimenet/` (network), `game/realtimeInput/` (keys and clicks), `ui/pages/realtimeBattle/` and `ui/components/realtime/` (page and HUD).
+
 ## Folder structure
 
 - Frontend for this game: `app/js/games/minion_battles/*`
