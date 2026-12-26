@@ -1,13 +1,15 @@
 /**
- * Lights Out as the live game sets it up, played by bots from the door to the yard gate, and its ending on its own. It
- * guards how the parts work together (the bell, the Wardens, the winch, the gate), not numbers: how long the mission
- * takes and how much it hurts are free to change.
+ * Lights Out as the live game sets it up, played by bots from the door to the yard gate, and without a fight, with a
+ * hero who is put where something should happen: the first bell, the Listening Room, the ending. It guards how the
+ * parts work together (the bell, the Wardens, the winch, the gate), not numbers: how long the mission takes and how
+ * much it hurts are free to change.
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { HEAD_WARDEN_CHARACTER_ID, WARDEN_CHARACTER_ID } from '../../../../card_defs/12_enemy_warden/wardenConstants';
 import { JAILOR_ON_ROUNDS_CHARACTER_ID } from '../../../../card_defs/19_enemy_jailor/jailorConstants';
 import { ROCKS_KIT, SWORD_KIT } from '../../../../card_defs/19_enemy_jailor/jailorFightHarness';
+import { SHELTER_STRIKE_DIRECTOR } from '../../../../game/directors/shelterStrike/shelterStrikeDirector';
 import type { GameEngine } from '../../../../game/GameEngine';
 import type { Unit } from '../../../../game/units/Unit';
 import { hasUnitTag, UnitTag } from '../../../../game/units/unitTag';
@@ -16,6 +18,10 @@ import { ROYAL_CHAMBERS } from '../027_royal_chambers';
 import { CASTLE_EXIT_OBJECTIVE_ID } from './castleMission';
 import { cellCentre } from './castleSpawnPresets';
 import {
+    LIGHTS_OUT_BELL_RUNG,
+    LIGHTS_OUT_BELL_STARTED,
+    LIGHTS_OUT_FIRST_WINDOW_AREA,
+    LIGHTS_OUT_LANDED,
     LIGHTS_OUT_WARDEN_CELL,
     LIGHTS_OUT_WINCH_CELL,
     LIGHTS_OUT_WINCH_TURNED,
@@ -26,6 +32,7 @@ import {
     defeat,
     gateOpenness,
     goTo,
+    huntersOf,
     leaveBy,
     livingOf,
     playMission,
@@ -41,6 +48,7 @@ const SOLO = [ROCKS_KIT];
 const PAIR = [SWORD_KIT, ROCKS_KIT];
 
 const YARD_GATE_ID = 'lights_out_yard_gate';
+const BELL_ID = 'lights_out_bell';
 const EXIT_CELL = ROYAL_CHAMBERS.exitCell!;
 
 const ROUTE = [
@@ -79,29 +87,81 @@ describe('Lights Out, played by bots', () => {
                 );
             });
         }
+
+        it(`plays on the same from saves while the bell warns and while the bars are shut (${mode})`, () => {
+            // The second bell too: by then a husk is about.
+            const play = (restoreAt: number[], listen?: (engine: GameEngine) => void): MissionReport =>
+                playMission({ mission: ROYAL_CHAMBERS, route: ROUTE, kits: SOLO, style: 'careful', seed: 7, realTime, maxSeconds: 50, restoreAt, listen });
+            const straight = play([]);
+            const saves = straight.bells.slice(0, 2).flatMap(({ at, landedAt }) => [(at + landedAt) / 2, landedAt + 0.5]);
+            // Heard at the start as well, before any save.
+            const phases: string[] = [];
+            const report = play(saves, (engine) => phases.push(engine.directorManager.getState(BELL_ID, SHELTER_STRIKE_DIRECTOR)!.phase));
+            expect(phases.slice(1)).toEqual(['warning', 'locked', 'warning', 'locked']);
+            expect(report.fingerprint).toBe(straight.fingerprint);
+        });
     }
 });
 
-describe('Lights Out: the ending', () => {
+describe('Lights Out without a fight', () => {
     const engines: GameEngine[] = [];
     afterEach(() => {
         for (const engine of engines.splice(0)) engine.destroy();
     });
 
-    it('is over when the Jailor has opened the yard gate for them', () => {
-        // In real time the battle runs on without orders.
+    // In real time the battle runs on without orders.
+    function start() {
         const engine = startMission(ROYAL_CHAMBERS, SOLO, 1, true);
         engines.push(engine);
         const hero = engine.units.find((u) => u.isPlayerControlled())!;
-        const run = (seconds: number): void => engine.stepSimulationFixedTicks(Math.round(seconds * 60));
-        const runUntil = (holds: () => boolean, atMostSeconds: number): void => {
-            for (let i = 0; i < atMostSeconds * 60 && !holds(); i++) engine.stepSimulationFixedTicks(1);
-            expect(holds()).toBe(true);
+        return {
+            engine,
+            hero,
+            run: (seconds: number): void => engine.stepSimulationFixedTicks(Math.round(seconds * 60)),
+            runUntil: (holds: () => boolean, atMostSeconds: number): void => {
+                for (let i = 0; i < atMostSeconds * 60 && !holds(); i++) engine.stepSimulationFixedTicks(1);
+                expect(holds()).toBe(true);
+            },
+            standOn: (cell: { col: number; row: number }): void => {
+                hero.clearMovement();
+                Object.assign(hero, cellCentre(cell));
+            },
         };
-        const standOn = (cell: { col: number; row: number }): void => {
-            hero.clearMovement();
-            Object.assign(hero, cellCentre(cell));
-        };
+    }
+
+    it('rings for the first time when they are at the first window, with nobody awake to fight', () => {
+        const { engine, run, runUntil, standOn } = start();
+        run(5);
+        expect(variableIs(LIGHTS_OUT_BELL_STARTED)(engine)).toBe(false);
+        standOn(LIGHTS_OUT_FIRST_WINDOW_AREA);
+        const awake = new Set<string>();
+        runUntil(() => {
+            for (const unit of huntersOf(engine)) awake.add(unit.characterId);
+            return variableIs(LIGHTS_OUT_LANDED)(engine);
+        }, 30);
+        expect([...awake]).toEqual([]);
+    });
+
+    it('does not ring while all of them are in the Listening Room, only when they have left it', () => {
+        const { engine, run, runUntil, standOn } = start();
+        const bell = (): string => engine.directorManager.getState(BELL_ID, SHELTER_STRIKE_DIRECTOR)!.phase;
+        standOn(LIGHTS_OUT_FIRST_WINDOW_AREA);
+        runUntil(() => variableIs(LIGHTS_OUT_BELL_STARTED)(engine), 1);
+        standOn(LISTENING_CHAIR_CELL);
+        const phases = new Set<string>();
+        for (let i = 0; i < 60; i++) {
+            run(0.5);
+            phases.add(bell());
+        }
+        expect(phases).not.toContain('warning');
+        // He has his hand on the rope.
+        expect(variableIs(LIGHTS_OUT_BELL_RUNG)(engine)).toBe(true);
+        standOn(LIGHTS_OUT_FIRST_WINDOW_AREA);
+        runUntil(() => bell() === 'warning', 1);
+    });
+
+    it('is over when the Jailor has opened the yard gate for them', () => {
+        const { engine, hero, run, runUntil, standOn } = start();
         const outcome = (): string | undefined => engine.state.levelEventManager.getTerminalOutcome()?.kind;
         const headWarden = (): Unit | undefined => livingOf(engine, HEAD_WARDEN_CHARACTER_ID)[0];
 

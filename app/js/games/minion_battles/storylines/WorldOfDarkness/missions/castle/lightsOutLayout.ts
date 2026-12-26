@@ -329,7 +329,8 @@ export function lightsOutDirectors(): DirectorConfig[] {
             warnSeconds: 1.5,
             stopWhenVariable: LIGHTS_OUT_HUSKS_COME,
         },
-        // and from then on down the corridor from the northern half, now from the one end and now from the other.
+        // and from then on down the corridor from the northern half, now from the one end and now from the other. Never
+        // more than two for any party: they follow it into the light, and for more heroes each of them has more health.
         {
             type: 'packs',
             id: 'lights_out_husks',
@@ -337,7 +338,7 @@ export function lightsOutDirectors(): DirectorConfig[] {
             holes: HUSK_HOLES,
             from: 'inTurn',
             size: [{ minPlayers: 1, count: 1 }, { minPlayers: 3, count: 2 }],
-            maxAliveByPlayers: [{ minPlayers: 1, count: 2 }, { minPlayers: 2, count: 3 }, { minPlayers: 4, count: 4 }],
+            maxAliveByPlayers: [{ minPlayers: 1, count: 2 }],
             clock: { cueVariable: LIGHTS_OUT_LANDED, delaySeconds: 2 },
             warnSeconds: 1.5,
             startVariable: LIGHTS_OUT_HUSKS_COME,
@@ -350,7 +351,7 @@ export function lightsOutDirectors(): DirectorConfig[] {
             template: { ...ENEMY_HUSK, unitAITreeId: 'hunt' },
             holes: HUSK_HOLES,
             from: 'farthest',
-            size: [{ minPlayers: 1, count: 1 }, { minPlayers: 2, count: 2 }],
+            size: [{ minPlayers: 1, count: 1 }],
             clock: { cueVariable: WARDEN_CALL_VARIABLE, delaySeconds: 1.5 },
             warnSeconds: 1,
             stopWhenVariable: LIGHTS_OUT_OVER,

@@ -93,6 +93,7 @@ const BY_3 = { col: 27, row: 6 };
 const IN_QUIET = { col: 31, row: 6 };
 const IN_N0 = { col: 5, row: 1 };
 const IN_N0_DOORWAY = { col: 3, row: 4 };
+const IN_S0_DOORWAY = { col: 3, row: 9 };
 
 /** Every hit of the strike, in order. */
 const hits = new WeakMap<GameEngine, DamageTakenEvent[]>();
@@ -348,6 +349,20 @@ describe('shelter strike: which shelters are safe', () => {
         expect(safeIn(engine)).not.toContain('n0');
     });
 
+    it('are none with an enemy in the doorway, except for a hero who is in there already', () => {
+        const { engine, hero } = setup({}, { heroAt: BY_0 });
+        placeTargetDummy(engine, cellCentre(IN_N0_DOORWAY), 'in the way');
+        ring(engine);
+        expect(phaseOf(engine)).toBe('warning');
+        expect(safeIn(engine)).toContain('s0');
+        expect(safeIn(engine)).not.toContain('n0');
+        finish(engine);
+
+        put(hero, IN_N0);
+        ring(engine);
+        expect(safeIn(engine)).toContain('n0');
+    });
+
     it('are within the chain of a hero who is on one', () => {
         const { engine, hero } = setup({}, { heroAt: BETWEEN });
         const stake = placeTargetDummy(engine, cellCentre(BETWEEN), 'stake');
@@ -580,6 +595,28 @@ describe('shelter strike: waiting', () => {
         addHero(engine, BY_0, 'p2');
         ring(engine);
         expect(phaseOf(engine)).toBe('warning');
+    });
+
+    it('waits while enemies stand in every doorway that a hero could get to, no longer than it may', () => {
+        const { engine } = setup({}, { heroAt: BY_0 });
+        const [, southern] = [IN_N0_DOORWAY, IN_S0_DOORWAY].map((at, i) => placeTargetDummy(engine, cellCentre(at), `in the way ${i}`));
+        ring(engine);
+        step(engine, 1);
+        expect(phaseOf(engine)).toBe('waiting');
+        put(southern!, BETWEEN);
+        step(engine, SLACK);
+        expect(phaseOf(engine)).toBe('warning');
+        expect(safeIn(engine)).toContain('s0');
+        finish(engine);
+
+        put(southern!, IN_S0_DOORWAY);
+        ring(engine);
+        step(engine, MAX_WAIT - 2 * SLACK);
+        expect(phaseOf(engine)).toBe('waiting');
+        step(engine, 2 * SLACK);
+        // Then one of them will have to do.
+        expect(phaseOf(engine)).toBe('warning');
+        expect(safeIn(engine)).toContain('n0');
     });
 
     it('drops a cue that comes while one is under way', () => {
