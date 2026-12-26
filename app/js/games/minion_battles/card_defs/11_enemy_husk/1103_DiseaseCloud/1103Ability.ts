@@ -213,6 +213,8 @@ export const DiseaseCloudAbility: AbilityStatic = defineAbility({
         // Above Husk Grasp (default 0): at range the Husk fences the target in; up close it grasps.
         priority: 1,
     },
+    // It only slows. Whom a Husk goes for is up to its Grasp.
+    canStrike: false,
     getRange: (_caster: Unit) => ({ minRange: 0, maxRange: DISEASE_CLOUD_TARGETING_RANGE }),
 
     getTooltipText(): string[] {

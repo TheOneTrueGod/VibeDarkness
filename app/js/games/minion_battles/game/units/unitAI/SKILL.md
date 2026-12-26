@@ -142,7 +142,9 @@ game/units/unitAI/
 ├── hunt/                 # Hunt tree (migrated to use TacticalPlan)
 │   ├── context.ts        # HuntAITreeContext, HuntNodeId
 │   ├── hunt_seek.ts      # Checks tacticalPlan before scanning; writes chase_target plan on scan
-│   ├── hunt_pursue.ts    # Reads targetUnitId from tacticalPlan; clears plan when target gone
+│   ├── hunt_pursue.ts    # Reads targetUnitId from tacticalPlan; clears plan when target gone. Never checks shouldReplan,
+│   │                     # so a hunter stays on its first target until that one is gone
+│   ├── prey.ts           # Whom to chase. `prefersPrey` on the unit def (cell rats: chained heroes) also switches mid-chase
 │   └── index.ts
 ├── default/              # Default tree (idle, attack, siege, findLight, wander)
 ├── alphaWolfBoss/        # Alpha Wolf boss tree
@@ -210,6 +212,9 @@ counterpart to the player's final move, so a lunge that ends inside its target s
      actually enforce `minRange`/`maxRange` against the candidate pool instead of the legacy
      "valid whenever any candidate enemy exists" behavior. Needed for a tightly-ranged
      self-centered ability (e.g. a defensive stomp) to only fire when something is actually close.
+   Neither the target scan nor the pick considers somebody the attack cannot hit: `findEnemies` leaves out units that
+   none of the unit's attacks can hit, and `pickBestAbility` never aims an ability at one it cannot hit itself. Each
+   ability answers for itself with `canStrike` (`abilities/canStrike.ts`), so never filter targets by kind in a tree.
 5. `tryQueueAbilityOrder(..., filter)` takes `{ only?, exclude? }` ability-id lists to restrict the pick.
 6. **Scripted attack order (bosses):** `abilityRotation.ts`. An `AbilityRotationDef` splits each round into
    windows; each window replays `steps` (single abilities, or `anyOrder` groups shuffled with the engine RNG),

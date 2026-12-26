@@ -13,7 +13,7 @@ import type { EventBus } from '../../game/EventBus';
 import { Effect } from '../../game/effects/Effect';
 import { GrabbedBuff, GrabbingBuff } from '../../buffs/GrabBuffs';
 import { GRABBED_BUFF_TYPE, GRABBING_BUFF_TYPE, GRAB_IMMUNE_BUFF_TYPE } from '../../buffs/grabBuffTypes';
-import { isImmuneToForcedMovement } from '../../game/units/unitTag';
+import { isImmuneToForcedMovement, isImmuneToHardCc } from '../../game/units/unitTag';
 import { applyCcThroughArmourGate } from '../hardCcGate';
 import { GRAB_CONVERGE_PUFF_EFFECT_TYPE, UNIT_FLASH_EFFECT_TYPE, type GrabDef } from './grabTypes';
 import { findGrabbedBuff } from './grabRuntime';
@@ -41,6 +41,14 @@ export function isGrabImmune(unit: Unit): boolean {
         || unit.hasBuff(GRAB_IMMUNE_BUFF_TYPE)
         || isImmuneToForcedMovement(unit)
     );
+}
+
+/**
+ * True when no grab can ever take hold of `unit`, as opposed to {@link isGrabImmune}, which also covers units that
+ * cannot be grabbed for the moment.
+ */
+export function isUngrabbable(unit: Unit): boolean {
+    return isImmuneToForcedMovement(unit) || isImmuneToHardCc(unit);
 }
 
 export function tryApplyGrab(

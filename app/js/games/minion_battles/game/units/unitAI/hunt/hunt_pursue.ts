@@ -1,10 +1,9 @@
 /**
  * hunt_pursue - Move toward and attack the current target.
  *
- * Trusts the unit's tactical plan for target identity. The plan is set by
- * hunt_seek and held until it expires or an interrupt fires (e.g. target_died).
- * Does not rescan for a closer target mid-pursuit — if the plan expires,
- * the unit returns to hunt_seek which will acquire a fresh target.
+ * Takes its target from the unit's tactical plan, set by hunt_seek, and stays on it until it is dead or gone:
+ * a closer enemy does not draw it off, and the plan running out does not either. Only a unit with
+ * `prefersPrey` leaves its target early, for one it prefers (`prey.ts`).
  * Does not require line-of-sight to keep a target — pathfinds relentlessly.
  * Movement and the locked-target ability pool both use only the pursuit target; the full
  * `enemies` scan is passed through solely for `candidateScope: 'anyNearby'` abilities (e.g. a
@@ -15,6 +14,7 @@ import type { Unit } from '../../Unit';
 import type { AIContext, AINode } from '../types';
 import type { HuntAITreeContext, HuntNodeId } from './context';
 import { findEnemies, applyAIMovementToUnit, tryQueueAbilityOrder } from '../utils';
+import { pickBetterPrey, startChase } from './prey';
 
 export const hunt_pursue: AINode<'hunt', HuntNodeId> = {
     nodeId: 'hunt_pursue',
@@ -25,9 +25,9 @@ export const hunt_pursue: AINode<'hunt', HuntNodeId> = {
             // Resolve the current target from the tactical plan (primary) or ctx fallback.
             const planTargetId = unit.tacticalPlan?.data.targetUnitId ?? null;
             const targetId = planTargetId ?? ctx.targetUnitId ?? null;
-            const target = targetId ? context.getUnit(targetId) : null;
+            const current = targetId ? context.getUnit(targetId) : null;
 
-            if (!target?.isAlive()) {
+            if (!current?.isAlive()) {
                 // Target gone — clear plan and return to seek for a fresh scan.
                 unit.tacticalPlan = null;
                 ctx.aiState = 'hunt_seek';
@@ -36,11 +36,13 @@ export const hunt_pursue: AINode<'hunt', HuntNodeId> = {
             }
 
             // Keep ctx in sync with the plan so other callers see the right id.
-            ctx.targetUnitId = target.id;
-
-            applyAIMovementToUnit(unit, target, context);
+            ctx.targetUnitId = current.id;
 
             const enemies = findEnemies(unit, context.getUnits());
+            const better = pickBetterPrey(unit, current, enemies);
+            if (better) startChase(unit, better, context);
+
+            applyAIMovementToUnit(unit, better ?? current, context);
             const targetInEnemies = enemies.filter((e) => e.id === ctx.targetUnitId);
             if (tryQueueAbilityOrder(unit, context, targetInEnemies, enemies)) return;
 

@@ -34,9 +34,9 @@ import { LungeMovement, type LungeSegment, type LungeTarget } from '../behaviors
 import { ThickLineHitbox } from '../../hitboxes/ThickLineHitbox';
 import { tryDamageOrBlock } from '../blockingHelpers';
 import type { GrabDef } from '../../crowdControl/grab/grabTypes';
-import { isGrabImmune, tryApplyGrab } from '../../crowdControl/grab/tryApplyGrab';
+import { isGrabImmune, isUngrabbable, tryApplyGrab } from '../../crowdControl/grab/tryApplyGrab';
 import type { EngineContext } from '../../game/EngineContext';
-import type { HitRule } from '../../game/hitRule';
+import { canHit, type HitRule } from '../../game/hitRule';
 import { wakeTilesHitBy } from '../../game/specialTiles/specialTileImpacts';
 
 /** The slice of a charge note the behaviour reads and writes. Abilities may keep extra fields. */
@@ -255,6 +255,11 @@ export class ChargeBehaviour<TNote extends ChargeNoteLike = ChargeNoteLike> impl
     withOnEnd(cb: (ctx: CastBehaviourTickContext, note: TNote) => void): this {
         this._onEnd = cb;
         return this;
+    }
+
+    /** Whether this charge could ever do anything to `target` (see `AbilityStatic.canStrike`). A grab has to take hold. */
+    canStrike(caster: Unit, target: Unit): boolean {
+        return canHit(this._hitRule, caster.teamId, target) && !(this._grab && isUngrabbable(target));
     }
 
     onTick(ctx: CastBehaviourTickContext): void {

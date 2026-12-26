@@ -2,7 +2,7 @@
  * Hunt UnitAITree - Relentlessly pursue and attack the nearest enemy.
  *
  * Immediately picks a target (no LOS required) and chases it down.
- * Re-targets the nearest enemy every 0.5 rounds while pursuing.
+ * Stays on that target until it is gone, unless its def prefers some prey over others (`prey.ts`).
  */
 
 import type { UnitAITree } from '../types';

@@ -144,6 +144,7 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 	readonly interruptPolicy = { beforeCooldown: 'skipToCooldown' as const };
 
 	private readonly config: ChargeAttackConfig;
+	private readonly charge: ChargeBehaviour<ChargeNote>;
 	/** End of windup interval (exclusive); same as lunge phase start. */
 	private readonly windupEnd: number;
 	/** Cast seconds the telegraph widens until (`telegraphGrowth: 'trackThenLength'`); 0 for plain length growth. */
@@ -155,6 +156,7 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 		this.id = config.id;
 		this.name = config.name;
 		this.image = config.image;
+		this.charge = this.buildChargeBehaviour();
 		const w = config.windupTime;
 		const l = config.lungeDuration;
 		const cd = config.cooldownDuration;
@@ -200,7 +202,7 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 				castBehaviours: [
 					// Listed first so the stretch is in place before the lunge's first move.
 					...stretch((caster) => config.baseMaxRange + caster.radius),
-					{ timingStart: 'start', timingEnd: 'end', behaviour: this.buildChargeBehaviour() },
+					{ timingStart: 'start', timingEnd: 'end', behaviour: this.charge },
 				],
 			},
 			...(latch > 0
@@ -278,6 +280,10 @@ export class ChargeAttack extends AbilityBase<ChargeNote> {
 		if (config.hitRule) behaviour.withHitRule(config.hitRule);
 		if (config.stopOnFirstHit) behaviour.withStopOnFirstHit();
 		return config.grab ? behaviour.withGrab(config.grab) : behaviour;
+	}
+
+	canStrike(caster: Unit, target: Unit): boolean {
+		return this.charge.canStrike(caster, target);
 	}
 
 	/** Base damage per hit (before modifiers), including a grab's release damage; read by damage-per-round estimates. */

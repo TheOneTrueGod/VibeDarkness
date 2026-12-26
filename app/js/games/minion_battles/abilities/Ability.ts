@@ -643,6 +643,13 @@ export interface AbilityStatic {
     getTargets?(caster?: Unit, gameState?: unknown): TargetDef[];
     /** AI settings controlling when this ability is used (range check). */
     readonly aiSettings?: AbilityAISettings;
+    /**
+     * Whom this ability's attack can hit at all, leaving aside range, timing and passing states (a block, a dodge,
+     * being held already). Omitted: anybody. `false`: nobody, it only sets things up (a slowing cloud). A function when
+     * it depends on the target, by the rule the hit itself uses. The AI leaves units alone that none of its attacks can
+     * hit (`abilities/canStrike.ts`).
+     */
+    readonly canStrike?: false | ((caster: Unit, target: Unit) => boolean);
     /** Caster must have ALL of these unit tags for the AI to consider using this ability. */
     readonly requiredTags?: readonly UnitTag[];
     /** Caster must have NONE of these unit tags for the AI to consider using this ability. */

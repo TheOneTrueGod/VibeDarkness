@@ -16,6 +16,7 @@ import { getSelectTargetDefsFromTimings, buildAiSelectTargets } from '../../../a
 import { UnitTag, hasUnitTag } from '../unitTag';
 import { canUseAbilityNow, meetsTagRequirements } from '../../../abilities/abilityUses';
 import { hasCastTimeline } from '../../../abilities/abilityTimings';
+import { isWorthAimingAt, strikeableBy } from '../../../abilities/canStrike';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { ROUND_DURATION } from '../../gameConstants';
 import { consumeGrantedCast, getGrantedCasts, grantAiCasts } from './grantedCasts';
@@ -59,10 +60,16 @@ export function everyAITicks(gameTick: number, intervalTicks: number): boolean {
     return intervalTicks > 0 && gameTick % intervalTicks === 0;
 }
 
-/** Get all living units hostile to the given unit. Enemies cannot see crystal-protected or invincible units. */
+/**
+ * Get all living units hostile to the given unit that it may go for. Enemies cannot see crystal-protected or
+ * invincible units, and leave alone whoever none of their attacks can hit (`strikeableBy`).
+ */
 export function findEnemies(unit: Unit, units: Unit[]): Unit[] {
     const hostile = units.filter((u) => u.isAlive() && areEnemies(unit.teamId, u.teamId));
-    return hostile.filter((u) => !u.tags?.includes(UnitTag.ProtectedByCrystal) && !u.isInvincible() && !u.isUntargetable());
+    return strikeableBy(
+        unit,
+        hostile.filter((u) => !u.tags?.includes(UnitTag.ProtectedByCrystal) && !u.isInvincible() && !u.isUntargetable()),
+    );
 }
 
 /** Living hostile units tagged `UnitTag.Structure` (e.g. lanternite_nest, swarm_nest). The
@@ -335,7 +342,8 @@ export function pickBestAbility(
         if (ai?.requireAffordable && !canAffordAbility(unit, ability)) continue;
         if (ai?.canUse && !ai.canUse(unit, context)) continue;
 
-        const enemyPool = ai?.candidateScope === 'anyNearby' ? nearbyEnemies : candidateEnemies;
+        const scope = ai?.candidateScope === 'anyNearby' ? nearbyEnemies : candidateEnemies;
+        const enemyPool = scope.filter((enemy) => isWorthAimingAt(ability, unit, enemy));
 
         if (ability.targets.length === 0) {
             // No enemy needed: the caster stands in as the placeholder target (an untargeted cast never reads it).
