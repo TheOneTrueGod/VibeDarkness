@@ -1,6 +1,8 @@
 /**
  * The soak: the whole Jailor fight on the real mission, played by bots. It guards what the parts do to each other
  * (script, chains, bars, rats, bell), not numbers: how long the fight takes and how much it hurts are free to change.
+ *
+ * Slow, and for tuning: run only when the user asks (the mission-playthroughs skill), with `npm run test:playthrough`.
  */
 
 import { describe, expect, it } from 'vitest';

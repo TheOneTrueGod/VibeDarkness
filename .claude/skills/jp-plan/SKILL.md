@@ -61,6 +61,7 @@ Plans were taking too long because every step re-ran test suites. Follow this sp
 - **Per step:** write the step's test files, but **do not run Vitest**. Run only ESLint on the step's own files, plus `npx tsc --noEmit` when the step crosses interface boundaries (judging only errors in the step's files, since other workers may be mid-edit). Each step still ends with a `Verify:` line naming its test files; those are what the final step runs.
 - **Between waves:** the orchestrator runs `npm run lint:changed` and `npx tsc --noEmit` once all running workers have stopped.
 - **Final step:** one dedicated verification step at the end (depending on every other step) runs every test file the steps listed, once, then `npm run test:sim` when the plan needs a scenario run, and fixes failures (in the files of the step that owns them). Never `npm run test:all`. Include any manual browser checklist when needed.
+- **No bot playthroughs in a plan** unless the user asked for them: no step plays a mission with bots or tunes numbers from it. When the plan designs or reworks a level, say in the plan that the orchestrator offers a run at completion (see **mission-playthroughs**).
 - Say this in the plan's **Agent Instructions** so workers follow it.
 
 ## AbilityTest coverage

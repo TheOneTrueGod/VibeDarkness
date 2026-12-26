@@ -7,6 +7,14 @@ const SIM_INCLUDE = [
     'app/**/testing/runner/exposedDurationExtension.test.ts',
 ] as const;
 
+/**
+ * Bots playing whole missions, for tuning (the mission-playthroughs skill). Minutes long, so this project only exists
+ * when the command line names it: `npm run test:playthrough`. No other run picks these files up, not even one that
+ * names their folder, `vitest related` or `--changed`.
+ */
+const PLAYTHROUGH_INCLUDE = ['app/**/*.playthrough.test.ts'] as const;
+const isPlaythroughRun = process.argv.some((arg) => arg.includes('playthrough'));
+
 const SHARED_EXCLUDE = [
     '**/node_modules/**',
     '**/.claude/worktrees/**',
@@ -20,7 +28,7 @@ export default defineWorkspace([
         test: {
             name: 'unit',
             include: ['app/**/*.{test,spec}.{ts,tsx}'],
-            exclude: [...SHARED_EXCLUDE, ...SIM_INCLUDE],
+            exclude: [...SHARED_EXCLUDE, ...SIM_INCLUDE, ...PLAYTHROUGH_INCLUDE],
         },
     },
     {
@@ -31,4 +39,16 @@ export default defineWorkspace([
             exclude: [...SHARED_EXCLUDE],
         },
     },
+    ...(isPlaythroughRun
+        ? [
+              {
+                  extends: './vite.config.ts',
+                  test: {
+                      name: 'playthrough',
+                      include: [...PLAYTHROUGH_INCLUDE],
+                      exclude: [...SHARED_EXCLUDE],
+                  },
+              },
+          ]
+        : []),
 ]);

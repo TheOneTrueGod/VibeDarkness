@@ -18,6 +18,7 @@
     "test": "npx vitest run --project unit",
     "test:sim": "npx vitest run --project sim --minWorkers=1 --maxWorkers=50%",
     "test:all": "npx vitest run --minWorkers=1 --maxWorkers=50%",
+    "test:playthrough": "npx vitest run --project playthrough",
     "test:watch": "npx vitest --project unit",
     "test:e2e": "playwright test",
     "test:e2e:smoke": "playwright test e2e/smoke.spec.ts",

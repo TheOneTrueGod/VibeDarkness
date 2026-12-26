@@ -53,7 +53,7 @@ The upper left of the castle (columns 58 to 60, rows 44 to 46) is the Jailor's p
 | Husk pair timings, the rats, pen order, gate and cell positions, where the Wardens and husks stand | `intakeLayout.ts` |
 | Wall crystals (every tile of both fights has to be lit once its lights are on) | `intakeLayout.ts` |
 | Furniture | `intakeDoodads.ts` |
-| Measure it: bots play the whole mission and report time, damage, chains and quiet stretches | `playIntake` in `intakeMissionHarness.ts` |
+| Measure it, **only when the user asks** (**mission-playthroughs** skill): bots play the whole mission and report time, damage, chains and quiet stretches | `intakeMission.playthrough.test.ts`, `playIntake` in `intakeMissionHarness.ts` |
 | Terrain | the room files in `MapSegments/castle/` |
 
 **Where to tune missions 2 and 3:**
@@ -66,7 +66,7 @@ The upper left of the castle (columns 58 to 60, rows 44 to 46) is the Jailor's p
 | Arrows, plates, rings and the bell in numbers | `card_defs/20_castle_traps/` |
 | Both Wardens | `card_defs/12_enemy_warden/wardenConstants.ts` |
 | Furniture | `longWalkDoodads.ts`, `lightsOutDoodads.ts` |
-| Measure it: a mission as a route of steps, played by careful, greedy or running bots | `playMission` in `prisonMissionHarness.ts` (its header explains it; the bots are `testing/harness/heroBots.ts`) |
+| Measure it, **only when the user asks** (**mission-playthroughs** skill): a mission as a route of steps, played by careful, greedy or running bots | `*.playthrough.test.ts`, `playMission` in `prisonMissionHarness.ts` (its header explains it; the bots are `testing/harness/heroBots.ts`) |
 
 **Gaol yard (`gaolYardLayout.ts`, `028`):** a square yard in the middle of the cell block's four rooms, with everything outside its brick wall sealed. How big it is, how it closes, what its walls shoot and where the rats and posts come up are numbers in `card_defs/19_enemy_jailor/jailorConstants.ts`; the layout reads them, so tune the fight there.
 - **Directors:** `closingArea` first (the bars, and the lamps that are the fight's only light), then `arenaFire` and `slowSection`, which read the bars. There are no wall crystals and no waves (`castle_boss_alone`).
