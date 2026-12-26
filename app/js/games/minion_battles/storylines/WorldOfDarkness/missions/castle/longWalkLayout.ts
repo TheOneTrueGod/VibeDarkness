@@ -182,8 +182,13 @@ export const LONG_WALK_PLATES: readonly PlateTrap[] = [
     // Up the long lane. The slits are in the east wall and shoot through the open cells.
     { id: 'run_2', plate: { col: 17, row: 11 }, slits: slitsInRows(21, [7, 9, 11, 13], 'west', 10) },
     { id: 'run_3', plate: { col: 19, row: 7 }, slits: slitsInRows(21, [5, 7, 9, 11], 'west', 10) },
-    // In the doorway of the winch room, beside the chain. From behind the winch.
-    { id: 'top', plate: { col: 15, row: 4 }, slits: slitsInRows(10, [2, 4], 'east', 10) },
+    // In the doorway of the winch room, beside the chain. From behind the winch, and across the lane outside, where the
+    // rats come up: whoever steps on it as they come gets the ones behind as well.
+    {
+        id: 'top',
+        plate: { col: 15, row: 4 },
+        slits: [...slitsInRows(10, [2, 4], 'east', 10), ...slitsInRows(21, [5, 7], 'west', 10)],
+    },
 ];
 
 const plateVariable = (id: string): string => `long_walk_plate_${id}`;
