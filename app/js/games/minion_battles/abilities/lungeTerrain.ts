@@ -44,3 +44,14 @@ export function clampLungeToTerrain(
     );
     return safe;
 }
+
+/**
+ * Put a lunging caster on a point of its path. It stays where it is for a point inside a wall: the clamp looks at every
+ * pixel, and the very tip of a corner can lie between two of them.
+ */
+export function moveLungerTo(caster: { x: number; y: number }, engine: unknown, x: number, y: number): void {
+    const tm = (engine as LungeTerrainEngine | null | undefined)?.terrainManager;
+    if (tm && !tm.isPassable(x, y)) return;
+    caster.x = x;
+    caster.y = y;
+}
