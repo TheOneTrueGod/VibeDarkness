@@ -237,6 +237,7 @@ const bell = ({ warnSec, ...spec }: BellSpec): ShelterStrikeDirectorConfig => ({
     ...spec,
     shelters: SHELTERS,
     safeCount: 2,
+    neverTogether: SLEEPING_HUSK_CELLS.map(({ cellId }) => cellId),
     strike: { abilityId: LIGHTS_OUT_ID, damage: LIGHTS_OUT.damage, warnSec },
     lockSec: LIGHTS_OUT.lockSec,
     // Nobody is chained away from the light once it has rung. Being on a chain when it rings is another matter.

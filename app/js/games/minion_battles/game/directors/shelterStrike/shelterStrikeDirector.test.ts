@@ -235,14 +235,12 @@ function chain(engine: GameEngine, unit: Unit, stake: Unit, at: Cell, lengthPx: 
 }
 
 describe('shelter strike: whom it hits', () => {
-    it('hits everybody in the area but not in a safe shelter, once, and nobody else', () => {
+    it('hits every hero in the area but not in a safe shelter, once', () => {
         const { engine, hero: inside } = setup({ firstSafe: [['n0', 's0']] });
         const corridor = addHero(engine, { col: 15, row: 6 }, 'p2');
         const doorway = addHero(engine, { col: 15, row: 8 }, 'p3');
         const outside = addHero(engine, IN_QUIET, 'p4');
         const unsafeCell = addHero(engine, { col: 27, row: 2 }, 'p5');
-        const companion = placeTargetDummy(engine, cellCentre({ col: 21, row: 6 }), 'companion');
-        companion.teamId = 'allied';
         ring(engine);
         put(inside, IN_N0);
         put(doorway, IN_N0_DOORWAY);
@@ -250,11 +248,25 @@ describe('shelter strike: whom it hits', () => {
         expect(hitUnits(engine)).toEqual([]);
 
         step(engine, 2 * SLACK);
-        expect(hitUnits(engine).sort()).toEqual([corridor, doorway, unsafeCell, companion].map((u) => u.id).sort());
+        expect(hitUnits(engine).sort()).toEqual([corridor, doorway, unsafeCell].map((u) => u.id).sort());
         expect(hits.get(engine)!.every((h) => h.amount === DAMAGE)).toBe(true);
         expect(outside.hp).toBe(outside.maxHp);
         step(engine, LOCK + 1);
-        expect(hitUnits(engine)).toHaveLength(4);
+        expect(hitUnits(engine)).toHaveLength(3);
+    });
+
+    it('spares whoever is no hero, on any side', () => {
+        const { engine, hero } = setup({ firstSafe: [['n0', 's0']] });
+        const others = (['allied', 'nature', 'enemy'] as const).map((teamId, i) => {
+            const other = placeTargetDummy(engine, cellCentre({ col: 13 + 3 * i, row: 6 }), `other_${teamId}`);
+            other.teamId = teamId;
+            return other;
+        });
+        ring(engine);
+        put(hero, { col: 9, row: 6 });
+        finish(engine);
+        expect(hitUnits(engine)).toEqual([hero.id]);
+        for (const other of others) expect(other.hp).toBe(other.maxHp);
     });
 
     it('never touches an enemy, in a safe cell or out of one', () => {
@@ -376,8 +388,35 @@ describe('shelter strike: which shelters are safe', () => {
         expect(p2).toHaveLength(1);
     });
 
+    it('are never two of those that must not be safe together, however near they are', () => {
+        const pair = ['n0', 's0'];
+        const { engine } = setup({ neverTogether: pair }, { heroAt: BY_0 });
+        for (let i = 0; i < 3; i++) {
+            ring(engine);
+            expect(safeIn(engine)).toHaveLength(2);
+            expect(safeIn(engine).filter((id) => pair.includes(id))).toHaveLength(1);
+            finish(engine);
+        }
+    });
+
+    it('still leave each of two heroes a way out when the nearest two must not be safe together', () => {
+        const { engine } = setup({ neverTogether: ['n0', 'n3'] }, { heroAt: BY_0 });
+        addHero(engine, BY_3, 'p2');
+        ring(engine);
+        // One by each of them, on either side of the corridor.
+        expect(safeIn(engine).map((id) => id.slice(1)).sort()).toEqual(['0', '3']);
+        expect(safeIn(engine)).not.toEqual(['n0', 'n3']);
+    });
+
+    it('are as many as ever when there are not enough others', () => {
+        const { engine } = setup({ neverTogether: ALL_SHELTERS }, { heroAt: BY_0 });
+        ring(engine);
+        expect(safeIn(engine)).toEqual(['n0', 's0']);
+    });
+
     it('refuses a config that names a shelter it does not have', () => {
         expect(() => setup({ firstSafe: [['n0', 'nowhere']] })).toThrow(/nowhere/);
+        expect(() => setup({ neverTogether: ['n0', 'nowhere'] })).toThrow(/nowhere/);
     });
 });
 

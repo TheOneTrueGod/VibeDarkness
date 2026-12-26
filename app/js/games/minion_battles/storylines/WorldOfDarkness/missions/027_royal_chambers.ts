@@ -25,7 +25,7 @@ import { UnitTag } from '../../../game/units/unitTag';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { ObjectiveType } from '../../objectiveTypes';
 import { GAOL_LAMP_TILE_DEFAULTS, WINCH_TILE_DEFAULTS } from '../../specialTileDefs';
-import { MISSION_MAP_DISABLED, type VictoryCondition } from '../../types';
+import type { VictoryCondition } from '../../types';
 import { SEGMENT_59_45_CELL_BLOCK_SOUTHWEST } from '../MapSegments/castle/59_45_cell_block_southwest';
 import { SEGMENT_60_45_CELL_BLOCK_SOUTHEAST } from '../MapSegments/castle/60_45_cell_block_southeast';
 import { CASTLE_EXIT_OBJECTIVE_ID, castlePoi, defineCastleMission, type CastlePlacedEnemySpec } from './castle/castleMission';
@@ -202,7 +202,6 @@ const TRIGGERS: TriggerDef[] = [
 ];
 
 export const ROYAL_CHAMBERS = defineCastleMission({
-    disabled: MISSION_MAP_DISABLED,
     id: ROYAL_CHAMBERS_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

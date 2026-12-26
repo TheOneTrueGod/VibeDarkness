@@ -119,16 +119,25 @@ function compareRanks(a: readonly number[], b: readonly number[]): number {
  * Those that every hero gets to within `withinSec` come first; of them the ones with the fewest from `last`, then with
  * the shortest longest walk. When nothing fits everybody the longest walk alone decides. Ties go to the shorter walks
  * of all heroes together, then to the other shelters being near as well, so that there is something to choose from.
+ *
+ * Of `neverTogether` at most one is among them, whatever that costs, unless there are not enough others.
  */
 export function chooseShelters(
     walks: readonly (readonly number[])[],
     shelterCount: number,
-    { count, withinSec, last }: { count: number; withinSec: number; last: readonly number[] },
+    {
+        count,
+        withinSec,
+        last,
+        neverTogether = [],
+    }: { count: number; withinSec: number; last: readonly number[]; neverTogether?: readonly number[] },
 ): number[] {
     const capped = walks.map((hero) => hero.map((sec) => Math.min(sec, FAR_SEC)));
     const sum = (values: readonly number[]): number => values.reduce((total, value) => total + value, 0);
     let best: { shelters: number[]; rank: number[] } | null = null;
-    for (const shelters of combinations(shelterCount, Math.min(count, shelterCount))) {
+    const all = combinations(shelterCount, Math.min(count, shelterCount));
+    const allowed = all.filter((shelters) => shelters.filter((s) => neverTogether.includes(s)).length <= 1);
+    for (const shelters of allowed.length > 0 ? allowed : all) {
         const nearest = capped.map((hero) => nearestWalk(hero, shelters));
         const longest = Math.max(0, ...nearest);
         const fits = longest <= withinSec;

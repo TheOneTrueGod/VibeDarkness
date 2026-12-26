@@ -8,18 +8,20 @@
  *      `maxWaitSec` at most.
  *   2. *Warning*, `strike.warnSec` (half as long again in real time, `warningSeconds`): it picks `safeCount` shelters,
  *      puts out every lamp of `lampGroupIds` except the ones that belong to them, and marks the rest of the area.
- *   3. *The strike*: everyone it may hit whose middle is in the area and not in a safe shelter takes `strike.damage`,
- *      by the rules of a big attack: a dodge avoids it, and so does a block that faces the one who rings (without
+ *   3. *The strike*: every hero whose middle is in the area and not in a safe shelter takes `strike.damage`, by the
+ *      rules of a big attack: a dodge avoids it, and so does a block that faces the one who rings (without
  *      `clockOverCharacterId`, the middle of the area). Then the safe shelters' gates shut for `lockSec` (nobody gets
  *      out or in).
  *   4. The gates open and the lamps that it put out come back on.
  * - **Which ones are safe** (`shelterChoice.ts`): one every hero can walk to in time from where they stand, on their
  *   chain if they have one; the pair that keeps the longest walk short, and not the ones that were safe last time as
  *   long as others will do. Heroes outside the area are in no danger and do not count, unless all of them are.
- *   `firstSafe` settles the first ones by hand, unless nobody could get to them, or somebody's chain would not let them.
+ *   Of `neverTogether` it picks one at most. `firstSafe` settles the first ones by hand, unless nobody could get to
+ *   them, or somebody's chain would not let them.
  * - A cue that comes while one is under way is dropped. It stops for good when `stopWhenVariable` is 1 or more: a strike
  *   that has not landed never does, the lamps come back on and the gates open.
- * - It is an enemy's attack: enemies in the area are never touched, whoever stands in a safe shelter with them.
+ * - It hits heroes and nobody else: they are the ones who can walk to a shelter. Pets, illusions, companions and
+ *   structures are never touched, nor are enemies, whoever stands in a safe shelter with them.
  * - All times are world seconds. Drawn by `GameRenderer/renderers/ShelterRenderer.ts` from this state alone.
  */
 
@@ -28,7 +30,6 @@ import { filterCombatHitTargets } from '../../../abilities/combatTargetFilter';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { getBattleVariable, setBattleVariable } from '../../battleVariables';
 import type { EngineContext } from '../../EngineContext';
-import { canHit } from '../../hitRule';
 import { extinguishTile, wakeSpecialTile } from '../../specialTiles/wakeSpecialTile';
 import type { TeamId } from '../../teams';
 import { chainOn } from '../../units/components/chainBind';
@@ -70,6 +71,8 @@ export interface ShelterStrikeDirectorConfig {
     safeCount: number;
     /** The first strikes spare these (shelter ids), one entry each. After that it picks. */
     firstSafe?: readonly (readonly string[])[];
+    /** At most one of these (shelter ids) is among the ones it picks: say, the ones with somebody dangerous in them. */
+    neverTogether?: readonly string[];
     strike: {
         /** Whose picture and name a hit shows. */
         abilityId: string;
@@ -132,7 +135,7 @@ export function isStruckAt(state: ShelterStrikeState, at: { x: number; y: number
 
 // --- Who is where ------------------------------------------------------------------
 
-/** The living heroes: no pets, no illusions. They are hit as well, but nobody waits for them or looks out for them. */
+/** The living heroes: no pets, no illusions. Whom it looks out for, and whom it hits. */
 function livingHeroes(engine: EngineContext): Unit[] {
     return engine.units.filter(
         (u) => u.isAlive() && u.isPlayerControlled() && !isCloneUnit(u) && peekPetState(u)?.ownerUnitId === undefined,
@@ -199,7 +202,7 @@ function mayBegin(state: ShelterStrikeState, { engine, gameTime }: DirectorConte
 
 /** Ids of the shelters the next strike spares. */
 function pickSafe({ config, begun, safe }: ShelterStrikeState, engine: EngineContext): string[] {
-    const { shelters, safeCount, firstSafe = [] } = config;
+    const { shelters, safeCount, firstSafe = [], neverTogether = [] } = config;
     const heroes = heroesInDanger(config, livingHeroes(engine));
     const walks = walksToShelters(config, heroes, engine);
     const withinSec = longestFairWalk(config, engine);
@@ -210,9 +213,12 @@ function pickSafe({ config, begun, safe }: ShelterStrikeState, engine: EngineCon
         const inReach = walks.map((hero) => nearestWalk(hero, indexesOf(byHand)) <= withinSec);
         if (inReach.some(Boolean) && heroes.every((hero, i) => inReach[i] || !isOnChain(hero))) return [...byHand];
     }
-    return chooseShelters(walks, shelters.length, { count: safeCount, withinSec, last: indexesOf(safe) }).map(
-        (i) => shelters[i]!.id,
-    );
+    return chooseShelters(walks, shelters.length, {
+        count: safeCount,
+        withinSec,
+        last: indexesOf(safe),
+        neverTogether: indexesOf(neverTogether),
+    }).map((i) => shelters[i]!.id);
 }
 
 /** Put out every lamp but those of the safe shelters. One that was out already is not ours to light again. */
@@ -270,7 +276,7 @@ function land(state: ShelterStrikeState, { engine, gameTime }: DirectorContext):
     const { config } = state;
     const { abilityId, damage } = config.strike;
     const from = strikeOrigin(config, engine);
-    const struck = engine.units.filter((u) => canHit(undefined, STRIKE_TEAM, u) && isStruckAt(state, u));
+    const struck = livingHeroes(engine).filter((hero) => isStruckAt(state, hero));
     for (const unit of filterCombatHitTargets(struck, gameTime)) {
         tryDamageOrBlock(unit, {
             engine,
@@ -311,8 +317,9 @@ export const SHELTER_STRIKE_DIRECTOR = defineDirectorType<ShelterStrikeDirectorC
     id: SHELTER_STRIKE_DIRECTOR_TYPE,
     create(config, { engine }) {
         const ids = config.shelters.map((s) => s.id);
-        const unknown = (config.firstSafe ?? []).flat().find((id) => !ids.includes(id));
-        if (unknown !== undefined) throw new Error(`shelterStrike ${config.id}: firstSafe names no shelter "${unknown}"`);
+        const named = [...(config.firstSafe ?? []).flat(), ...(config.neverTogether ?? [])];
+        const unknown = named.find((id) => !ids.includes(id));
+        if (unknown !== undefined) throw new Error(`shelterStrike ${config.id}: there is no shelter "${unknown}"`);
         return {
             config: structuredClone(config),
             phase: 'idle',

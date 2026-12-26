@@ -72,9 +72,9 @@ export const WARDEN_CALL_VARIABLE = 'iron_warden_calls';
 export const WARDEN_NO_CHAINS_VARIABLE = 'wardens_throw_no_chains';
 
 // --- The Head Warden ---------------------------------------------------------------
-/** Less of it per hero than the Iron Warden's: his bell keeps sending a party apart, so two are not twice as fast. */
-export const HEAD_WARDEN_BASE_HP = 70;
-export const HEAD_WARDEN_HP_PER_PLAYER = 100;
+/** A bigger share than the Iron Warden's is not per hero: his bell keeps sending a party apart, so two are not twice as fast. */
+export const HEAD_WARDEN_BASE_HP = 40;
+export const HEAD_WARDEN_HP_PER_PLAYER = 85;
 export const HEAD_WARDEN_SPEED = 50;
 /**
  * One round is the shackle, then twice the strip, a slam and a walk. The second strip still lands on whoever has not
