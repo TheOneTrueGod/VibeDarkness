@@ -67,7 +67,8 @@ const huskGrasp = new ChargeAttack({
     cooldownDuration: 2.5,
     baseMaxRange: 90,
     aiMaxRange: 70,
-    capsuleRadiusMultiplier: 1.2,
+    // Narrower than the Husk itself, on purpose: a sidestep clears it. Sets the hitbox and the telegraph alike.
+    capsuleRadiusMultiplier: 0.9,
     // Red danger line: the lunge is the threat, the green is kept for the gas it leaves.
     preview: { color: TELEGRAPH_STYLES.danger.color, width: 14 },
     effectType: 'bite',

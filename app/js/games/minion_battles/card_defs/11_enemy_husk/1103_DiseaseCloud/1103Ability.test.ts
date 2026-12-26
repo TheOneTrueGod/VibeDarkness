@@ -1,6 +1,6 @@
 /**
  * Husk Disease Cloud: three lobs fired in a V (target, plus one either side landing behind it). Each landing
- * leaves a 2x2 patch of miasma and deals no damage. Windup and in-flight
+ * deals its damage and leaves a 2x2 patch of miasma. Windup and in-flight
  * previews telegraph the arcs and the exact gas tiles (Thornbinder Bramble pattern).
  */
 import { describe, expect, it } from 'vitest';
@@ -34,6 +34,7 @@ import {
     DISEASE_CLOUD_ANGLE_RAD,
     DISEASE_CLOUD_BEHIND_DISTANCE,
     DISEASE_CLOUD_COOLDOWN_SEC,
+    DISEASE_CLOUD_DAMAGE,
     DISEASE_CLOUD_DURATION_SEC,
     DISEASE_CLOUD_PROJECTILE_COUNT,
     DISEASE_CLOUD_WINDUP_SEC,
@@ -200,7 +201,7 @@ describe('Husk Disease Cloud (1103)', () => {
         expect(Math.atan2(right!.y - husk.y, right!.x - husk.x)).toBeCloseTo(DISEASE_CLOUD_ANGLE_RAD);
     });
 
-    it('on landing leaves a 2x2 miasma patch around the nearest grid corner and deals no damage', () => {
+    it('on landing leaves a 2x2 miasma patch around the nearest grid corner and damages only the enemies on it', () => {
         const husk = makeUnit('husk1', 'enemy', CELL_SIZE * 2.5, CELL_SIZE * 2.5);
         const victim = makeUnit('p1', 'player', CELL_SIZE * 10.5, CELL_SIZE * 10.5);
         const bystander = makeUnit('p2', 'player', CELL_SIZE * 13.5, CELL_SIZE * 10.5);
@@ -221,7 +222,7 @@ describe('Husk Disease Cloud (1103)', () => {
         });
         DiseaseCloudAbility.onProjectileExpired!(engine as unknown as EngineContext, husk, projectile);
 
-        expect(victim.hp).toBe(50);
+        expect(victim.hp).toBe(50 - DISEASE_CLOUD_DAMAGE);
         expect(bystander.hp).toBe(50);
         expect(ally.hp).toBe(50);
 
