@@ -1,13 +1,13 @@
 import type { Unit } from './Unit';
 import type { EngineContext } from '../EngineContext';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
+import type { TerrainManager } from '../../terrain/TerrainManager';
 import { findNearestPassableCell } from '../forceMove';
 import {
     applySlingshotLaunch,
     computeSlingshotDirection,
     CONTROLLED_SLINGSHOT_AIR_TIME,
     CONTROLLED_SLINGSHOT_SLIDE_TIME,
-    findNearestPassableDirection,
     GENERIC_SLINGSHOT_MAGNITUDE,
     GENERIC_SLINGSHOT_AIR_TIME,
     GENERIC_SLINGSHOT_SLIDE_TIME,
@@ -147,6 +147,40 @@ export function tickWallUnstick(unit: Unit, dt: number, engine: EngineContext): 
     }
 }
 
+const AXIS_DIRECTIONS = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }] as const;
+
+/** Bounces of one tile until a unit that sets off this way is on open ground; Infinity when it never is. */
+function bouncesToOpenGround({ x, y }: Unit, dir: { x: number; y: number }, tm: TerrainManager): number {
+    const { width, height, cellSize } = tm.getGridSize();
+    for (let n = 1; n <= Math.max(width, height); n++) {
+        if (tm.isPassable(x + dir.x * n * cellSize, y + dir.y * n * cellSize)) return n;
+    }
+    return Infinity;
+}
+
+/**
+ * The axis direction in which a unit is bounced out of a wall: back the way it came, so it does not come out on the
+ * other side. Two of them lead back when it went in at an angle, and the bigger part may run along the inside of the
+ * wall: the one that is out sooner. Any other direction only when neither gets out.
+ */
+function wayOutOfWall(unit: Unit, tm: TerrainManager): { x: number; y: number } {
+    const back = computeSlingshotDirection(unit.wallEntryPoint?.x, unit.wallEntryPoint?.y, unit.x, unit.y, tm);
+    const straightBack = back && snapToCardinal(back.x, back.y);
+    const backwards = straightBack
+        ? [straightBack, ...AXIS_DIRECTIONS.filter((dir) => dir.x * straightBack.x + dir.y * straightBack.y === 0 && dir.x * back.x + dir.y * back.y > 0)]
+        : [];
+    for (const directions of [backwards, AXIS_DIRECTIONS]) {
+        let best: { x: number; y: number } | null = null;
+        let fewest = Infinity;
+        for (const dir of directions) {
+            const bounces = bouncesToOpenGround(unit, dir, tm);
+            if (bounces < fewest) [best, fewest] = [dir, bounces];
+        }
+        if (best) return { x: best.x, y: best.y };
+    }
+    return straightBack ?? { x: 1, y: 0 };
+}
+
 /**
  * CONTROLLED_SLINGSHOT variant of wall ejection. Called from tickWallUnstick when the flag
  * is enabled. Bounces the unit one tile per 0.2 s in a cardinal direction, dealing 5 damage
@@ -168,19 +202,7 @@ export function tickControlledSlingshot(unit: Unit, engine: EngineContext): void
     }
 
     // Compute cardinal direction on first bounce of a new chain.
-    if (!unit.controlledSlingshotDir) {
-        const rawDir = computeSlingshotDirection(
-            unit.wallEntryPoint?.x, unit.wallEntryPoint?.y, unit.x, unit.y, tm,
-        );
-        if (rawDir) {
-            unit.controlledSlingshotDir = snapToCardinal(rawDir.x, rawDir.y);
-        } else {
-            const nearest = findNearestPassableDirection(tm, unit.x, unit.y);
-            unit.controlledSlingshotDir = nearest
-                ? snapToCardinal(nearest.x, nearest.y)
-                : { x: 1, y: 0 }; // absolute fallback
-        }
-    }
+    unit.controlledSlingshotDir ??= wayOutOfWall(unit, tm);
 
     let { x: dirX, y: dirY } = unit.controlledSlingshotDir;
 

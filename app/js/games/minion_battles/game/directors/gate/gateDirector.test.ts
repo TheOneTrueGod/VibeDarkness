@@ -1,5 +1,8 @@
 /** Gate director on full engine ticks: what it blocks and when, the floor under it, and whom it waits for. */
 import { afterEach, describe, expect, it } from 'vitest';
+// AbilityRegistry first (avoids the CastBehaviours import cycle).
+import '../../../abilities/AbilityRegistry';
+import { Movement } from '../../../resources/Movement';
 import {
     buildTinyBattleEngine,
     spawnTinyPlayerUnit,
@@ -29,6 +32,7 @@ const AREA = { col: 6, row: 5, cols: 1, rows: 2 };
 const FLOOR = [TerrainType.Dirt, TerrainType.Gravel];
 const SEALED = [TerrainType.SealedFloor, TerrainType.SealedFloor];
 const FAR = cellCentre({ col: 1, row: 1 });
+const DODGE_ID = '0101';
 /** Left edge of the doorway, half way down it. */
 const DOORSTEP = { x: AREA.col * CELL_SIZE, y: (AREA.row + 1) * CELL_SIZE };
 
@@ -37,11 +41,11 @@ afterEach(() => {
     for (const engine of engines.splice(0)) engine.destroy();
 });
 
-function setup(config: Partial<GateDirectorConfig> = {}, heroAt = FAR): { engine: GameEngine; hero: Unit } {
+function setup(config: Partial<GateDirectorConfig> = {}, heroAt = FAR, abilities: string[] = []): { engine: GameEngine; hero: Unit } {
     const engine = buildTinyBattleEngine({ gridW: GRID, gridH: GRID, localPlayerId: TINY_BATTLE_PLAYER_ID });
     engines.push(engine);
     FLOOR.forEach((floor, i) => engine.terrainManager!.replaceFloorTile(AREA.col, AREA.row + i, floor));
-    const hero = spawnTinyPlayerUnit(engine, { playerId: TINY_BATTLE_PLAYER_ID, ...heroAt, abilities: [] });
+    const hero = spawnTinyPlayerUnit(engine, { playerId: TINY_BATTLE_PLAYER_ID, ...heroAt, abilities });
     if (config.startsOpen) tell(engine, 1);
     engine.directorManager.add({
         type: 'gate',
@@ -180,6 +184,25 @@ describe('gate: never on anybody', () => {
 
         Object.assign(engine.getCorpses()[0]!.unit, FAR);
         step(engine, 0.1);
+        expect(floorOf(engine)).toEqual(SEALED);
+    });
+});
+
+describe('gate: somebody who is dashing through', () => {
+    it('waits until they are through', () => {
+        const before = { x: (AREA.col - 1.5) * CELL_SIZE, y: (AREA.row + 0.5) * CELL_SIZE };
+        const { engine, hero } = setup({ startsOpen: true }, before, [DODGE_ID]);
+        hero.attachResource(new Movement(), engine.eventBus);
+        const { hp } = hero;
+        const beyond = { x: (AREA.col + 2) * CELL_SIZE, y: hero.y };
+        engine.state.orderMgr.applyOrder({ unitId: hero.id, abilityId: DODGE_ID, targets: [{ type: 'pixel', position: beyond }] });
+        step(engine, 0.05);
+        // They are on their way, and not yet in the doorway.
+        expect(hero.x + hero.radius).toBeLessThan(AREA.col * CELL_SIZE);
+        tell(engine, 0);
+        step(engine, 1 + MOVE_SECONDS);
+        expect(hero.x).toBeGreaterThan((AREA.col + AREA.cols) * CELL_SIZE);
+        expect(hero.hp).toBe(hp);
         expect(floorOf(engine)).toEqual(SEALED);
     });
 });
