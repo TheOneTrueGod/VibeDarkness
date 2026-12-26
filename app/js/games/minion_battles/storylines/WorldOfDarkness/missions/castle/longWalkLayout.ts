@@ -7,7 +7,6 @@
  * the drain room, then up the long lane beside the open cells to the winch room and out east.
  */
 
-import { WARDEN_CALL_VARIABLE } from '../../../../card_defs/12_enemy_warden/wardenConstants';
 import { ENEMY_CELL_RAT, ENEMY_HUSK } from '../../../../constants/enemyConstants';
 import {
     IRON_RING,
@@ -40,7 +39,9 @@ export const LONG_WALK_LANE_OPEN = 'long_walk_lane_open';
 export const LONG_WALK_CELL_ENTERED = 'long_walk_cell_entered';
 /** 1 = the winch in the lowest cell has been turned: the bars across the lane go up. */
 export const LONG_WALK_LANE_CLEAR = 'long_walk_lane_clear';
-/** 1 = somebody is at the last winch: the open cells empty themselves as well. */
+/** 1 = the Warden has called, or somebody is at the last winch: rats come out of the open cells as well. */
+export const LONG_WALK_CELLS_STIR = 'long_walk_cells_stir';
+/** 1 = somebody is at the last winch: whoever is in the upper cell comes. */
 export const LONG_WALK_WINCH_ROOM_ENTERED = 'long_walk_winch_room_entered';
 /** 1 = the last winch has been turned: the way out opens and no more rats come. */
 export const LONG_WALK_WINCH_TURNED = 'long_walk_winch_turned';
@@ -79,8 +80,8 @@ export const LONG_WALK_LAST_HUSK_CELLS: readonly Cell[] = [
     { col: 13, row: 7 },
     { col: 13, row: 9 },
 ];
-/** His call at half health brings a pack out of the open cells beside the lane as well. */
-export const LONG_WALK_CALL_HOLES: readonly Cell[] = [
+/** The holes in the open cells beside the lane. The Warden's call at half health sets them off. */
+export const LONG_WALK_CELL_HOLES: readonly Cell[] = [
     { col: 11, row: 8 },
     { col: 11, row: 12 },
 ];
@@ -219,12 +220,14 @@ const FLOOR_TRIGGERS: readonly FloorTrigger[] = [
 /** Who comes, by how many play. */
 const byPlayers = (one: number, two: number, three: number, four: number) =>
     [one, two, three, four].map((count, i) => ({ minPlayers: i + 1, count }));
-const CROWD = byPlayers(5, 8, 10, 12);
-const DRAIN_PACK = byPlayers(3, 5, 6, 7);
-const LAST_PACK = byPlayers(3, 5, 6, 7);
-const CALLED_PACK = byPlayers(4, 6, 7, 8);
-const MOST_RATS = byPlayers(8, 14, 17, 20);
-const CELL_HUSKS = byPlayers(2, 3, 4, 4);
+const CROWD = byPlayers(5, 7, 8, 10);
+const DRAIN_PACK = byPlayers(3, 4, 5, 5);
+const CELL_PACK = byPlayers(3, 4, 4, 4);
+/** Never more alive of each than this: together 8, 10 for two and 12 for more. */
+const MOST_DRAIN_RATS = byPlayers(5, 6, 8, 8);
+const MOST_CELL_RATS = CELL_PACK;
+const CROWD_HUSKS = byPlayers(1, 1, 2, 2);
+const CELL_HUSKS = byPlayers(1, 2, 3, 4);
 const LANE_HUSKS = byPlayers(1, 2, 3, 3);
 
 export function longWalkDirectors(): DirectorConfig[] {
@@ -271,6 +274,16 @@ export function longWalkDirectors(): DirectorConfig[] {
             // Out of sight, and the first rat is warning enough.
             warnSeconds: 0,
         },
+        // Behind the crowd, slow and right over the stone: one volley does not stop it.
+        {
+            type: 'packs',
+            id: 'long_walk_crowd_husks',
+            template: ENEMY_HUSK,
+            holes: [LONG_WALK_CROWD_HOLE],
+            size: CROWD_HUSKS,
+            clock: { cueVariable: LONG_WALK_CROWD_COMES, delaySeconds: 2 },
+            warnSeconds: 0,
+        },
         // The drain does not shut: a pack every eight seconds, out of one grate and the other by turns, until the last winch is turned.
         {
             type: 'packs',
@@ -279,7 +292,7 @@ export function longWalkDirectors(): DirectorConfig[] {
             holes: LONG_WALK_DRAINS,
             from: 'inTurn',
             size: DRAIN_PACK,
-            maxAliveByPlayers: MOST_RATS,
+            maxAliveByPlayers: MOST_DRAIN_RATS,
             clock: { everySeconds: 8, firstDelaySeconds: 1.5 },
             warnSeconds: 1.5,
             startVariable: LONG_WALK_DRAIN_OPEN,
@@ -314,26 +327,17 @@ export function longWalkDirectors(): DirectorConfig[] {
             clock: { cueVariable: LONG_WALK_WINCH_ROOM_ENTERED, delaySeconds: 1.5 },
             warnSeconds: 1.5,
         },
+        // From the Warden's call on, or from when somebody is at the last winch, they come out of the open cells as well.
         {
             type: 'packs',
-            id: 'long_walk_called_rats',
+            id: 'long_walk_cell_rats',
             template: ENEMY_CELL_RAT,
-            holes: LONG_WALK_CALL_HOLES,
-            size: CALLED_PACK,
-            clock: { cueVariable: WARDEN_CALL_VARIABLE, delaySeconds: 1.5 },
-            warnSeconds: 1.5,
-        },
-        // While somebody is at the last winch they come out of the open cells as well, and in through its door.
-        {
-            type: 'packs',
-            id: 'long_walk_last_rats',
-            template: ENEMY_CELL_RAT,
-            holes: LONG_WALK_CALL_HOLES,
-            size: LAST_PACK,
-            maxAliveByPlayers: MOST_RATS,
+            holes: LONG_WALK_CELL_HOLES,
+            size: CELL_PACK,
+            maxAliveByPlayers: MOST_CELL_RATS,
             clock: { everySeconds: 8, firstDelaySeconds: 1.5 },
             warnSeconds: 1.5,
-            startVariable: LONG_WALK_WINCH_ROOM_ENTERED,
+            startVariable: LONG_WALK_CELLS_STIR,
             stopWhenVariable: LONG_WALK_WINCH_TURNED,
         },
     ];

@@ -16,7 +16,7 @@ export const IRON_RING_ID = '2002';
 
 /**
  * The arrows of the Jailor's yard, with more warning. They hurt whoever is no hero a good deal more: one is enough for a
- * rat, four or five for a husk, and a Warden who stops on a plate loses a tenth of his health when he is fought alone.
+ * rat, four or five for a husk, nine for the Iron Warden of a lone hero.
  */
 export const WALL_ARROW: Omit<WallTrapArrow, 'abilityId'> = {
     damage: YARD_ARROW.damage,
@@ -25,8 +25,8 @@ export const WALL_ARROW: Omit<WallTrapArrow, 'abilityId'> = {
     radius: YARD_ARROW.radius,
     warnSec: 1.5,
 };
-/** A plate is ready again this long after it went off. */
-export const PLATE_RESET_SEC = 3;
+/** A plate is ready again this long after it went off: when its arrows have crossed a lane, in real time as well. */
+export const PLATE_RESET_SEC = 4;
 
 /** The Warden's chain without the Warden. */
 export const IRON_RING: Extract<FloorTriggerEffect, { kind: 'chain' }> = {

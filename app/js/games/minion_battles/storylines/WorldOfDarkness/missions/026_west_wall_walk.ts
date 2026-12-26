@@ -15,11 +15,12 @@
  */
 
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
+import { WARDEN_CALL_VARIABLE } from '../../../card_defs/12_enemy_warden/wardenConstants';
 import { ENEMY_CELL_RAT, ENEMY_IRON_WARDEN } from '../../../constants/enemyConstants';
 import type { CellArea } from '../../../game/directors/gate/gateDirector';
 import type { TriggerDef, TriggerEvent } from '../../../game/triggers/triggerTypes';
 import { ObjectiveType } from '../../objectiveTypes';
-import { MISSION_MAP_DISABLED, type BattleObjectiveDef } from '../../types';
+import type { BattleObjectiveDef } from '../../types';
 import { SEGMENT_58_45_LONG_WALK_GALLERIES } from '../MapSegments/castle/58_45_long_walk_galleries';
 import { SEGMENT_58_46_WEST_SALLY_PORT } from '../MapSegments/castle/58_46_west_sally_port';
 import { castlePoi, defineCastleMission } from './castle/castleMission';
@@ -27,6 +28,7 @@ import { cellCentre } from './castle/castleSpawnPresets';
 import { longWalkDoodads } from './castle/longWalkDoodads';
 import {
     LONG_WALK_CELL_ENTERED,
+    LONG_WALK_CELLS_STIR,
     LONG_WALK_CROWD_COMES,
     LONG_WALK_DRAIN_OPEN,
     LONG_WALK_DRAIN_ROOM,
@@ -89,6 +91,12 @@ const TRIGGERS: TriggerDef[] = [
         events: heroEnters(LONG_WALK_WINCH_ROOM),
         actions: [{ type: 'setBattleVariable', variable: LONG_WALK_WINCH_ROOM_ENTERED, value: 1 }],
     },
+    ...[WARDEN_CALL_VARIABLE, LONG_WALK_WINCH_ROOM_ENTERED].map((variable): TriggerDef => ({
+        id: `long_walk_cells_${variable}`,
+        events: [{ type: 'everyTick' }],
+        conditions: [{ type: 'battleVariableAtLeast', variable, value: 1 }],
+        actions: [{ type: 'setBattleVariable', variable: LONG_WALK_CELLS_STIR, value: 1 }],
+    })),
     ...Object.values(LONG_WALK_WINCHES).map(({ id, turns }): TriggerDef => ({
         id,
         events: [{ type: 'everyTick' }],
@@ -112,7 +120,6 @@ const WINCH_OBJECTIVES: BattleObjectiveDef[] = [
 }));
 
 export const WEST_WALL_WALK = defineCastleMission({
-    disabled: MISSION_MAP_DISABLED,
     id: WEST_WALL_WALK_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

@@ -40,11 +40,12 @@ const STIR_SECONDS = 1.5;
 /** When in the loop each plate and ring is stepped on, by director trigger id. */
 const PRESSED_AT: Record<string, number> = {
     plate_lane: 0.8,
-    plate_drain: 1.4,
+    plate_drain_west: 1.4,
+    plate_drain_east: 3,
     plate_run_1: 0.8,
     plate_run_2: 2.4,
     plate_run_3: 4,
-    plate_run_4: 5.6,
+    plate_top: 5.6,
     ring_1: 1.2,
     ring_2: 3,
 };
