@@ -118,6 +118,31 @@ describe('LevelEventManager continuousSpawn startRound', () => {
     });
 });
 
+describe('LevelEventManager continuousSpawn maxAliveOfKind', () => {
+    it('fills up to the cap, counting only the living of that kind', () => {
+        const engine = setupEngine();
+        const spawns = (characterId: string, spawnCount: number) => [
+            { characterId, spawnCount, spawnBehaviour: 'anywhere' as const, unitAITreeId: 'hunt' as const },
+        ];
+        engine.registerLevelEvents([
+            { type: 'continuousSpawn', trigger: { intervalRounds: 100, startRound: 1 }, spawns: spawns('husk', 4) },
+            { type: 'continuousSpawn', trigger: { intervalRounds: 1, startRound: 1 }, maxAliveOfKind: 3, spawns: spawns('dark_wolf', 2) },
+        ]);
+        const livingWolves = () => engine.units.filter((u) => u.characterId === 'dark_wolf' && u.isAlive());
+        const counts = [0, 10, 20].map((time) => {
+            engine.gameTime = time;
+            engine.state.levelEventManager.processLevelEvents();
+            return livingWolves().length;
+        });
+        expect(counts).toEqual([2, 3, 3]);
+
+        livingWolves()[0]!.takeDamage(10_000, null, engine.eventBus);
+        engine.gameTime = 30;
+        engine.state.levelEventManager.processLevelEvents();
+        expect(livingWolves()).toHaveLength(3);
+    });
+});
+
 describe('LevelEventManager continuousSpawn darknessScaling', () => {
     /** 10x10 grid: the first `darkTiles` cells (row-major) are fully dark, the rest lit. */
     function darkenFirst(engine: GameEngine, darkTiles: number): void {

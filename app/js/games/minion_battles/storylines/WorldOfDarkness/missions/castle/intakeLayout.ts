@@ -153,14 +153,15 @@ const CALLED_HUSKS_ID = 'intake_called_husks';
 /** Husks come in pairs, and never a pair before the last one is dead. World seconds. */
 const HUSK_PAIRS = { warnSeconds: 2, delaySeconds: 12 } as const;
 
-/** Rats, for as long as the prison is shut: this many, this often. */
-const RATS = { count: 2, everyRounds: 0.5 } as const;
+/** Rats, for as long as the prison is shut: this many, this often, and never more than `maxAlive` of them at once. */
+const RATS = { count: 2, everyRounds: 0.5, maxAlive: 8 } as const;
 
 /** Rats out of the entrance from the moment `afterTrigger` fires until `untilTrigger` does. */
 export function intakeRats(gates: { afterTrigger: string; untilTrigger: string }): LevelEvent {
     return {
         type: 'continuousSpawn',
         trigger: { intervalRounds: RATS.everyRounds },
+        maxAliveOfKind: RATS.maxAlive,
         spawns: [
             {
                 characterId: ENEMY_CELL_RAT.characterId,

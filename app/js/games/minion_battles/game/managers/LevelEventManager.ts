@@ -449,6 +449,12 @@ export class LevelEventManager {
             const stats = resolveEnemySpawnStats({ ...base, ...entry });
             def.hp = Math.round(stats.hp * this.enemyHealthMultFor(base.teamId, entry.characterId));
             def.speed = stats.speed;
+            if (evt.maxAliveOfKind != null) {
+                const alive = this.ctx.units.filter((u) => u.isAlive() && u.characterId === entry.characterId).length;
+                const room = evt.maxAliveOfKind - alive;
+                if (room <= 0) continue;
+                def.count = Math.min(def.count ?? 1, room);
+            }
 
             if (maxUnits != null) {
                 // Per-unit cap check: a burst can partially fulfill under a cap, so this cannot

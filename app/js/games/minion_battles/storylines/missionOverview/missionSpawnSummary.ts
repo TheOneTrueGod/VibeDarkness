@@ -274,13 +274,14 @@ export function summarizeMissionSpawns(
                         ? `rounds ${formatRounds(startRound ?? intervalRounds)}–${endRound != null ? formatRounds(endRound) : 'end'}`
                         : undefined;
                 const cap = evt.maxUnits != null ? `cap ${evt.maxUnits} units` : undefined;
+                const kindCap = evt.maxAliveOfKind != null ? `at most ${evt.maxAliveOfKind} alive` : undefined;
                 const group = makeGroup(
                     `evt-${i}`,
                     gated ? 'triggered' : 'continuous',
                     `Every ${formatRounds(intervalRounds)} round${intervalRounds === 1 ? '' : 's'}`,
                     waveUnits(evt.spawns, undefined, perRound),
                     {
-                        detail: joinDetail('per-round rate', window, gates.opens, gates.closes, cap),
+                        detail: joinDetail('per-round rate', window, gates.opens, gates.closes, cap, kindCap),
                         placements: [placementOf(evt.spawns)],
                     },
                 );
