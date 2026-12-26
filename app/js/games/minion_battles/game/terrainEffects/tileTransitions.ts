@@ -31,22 +31,12 @@ export interface TileCell {
     row: number;
 }
 
-interface UnitTileTransitionState {
-    col: number;
-    row: number;
+/**
+ * Where a unit was at its last transition check (`Unit.lastTile`). Kept on the unit and saved with it, never in this
+ * module: engines share the module, so a preview or replay engine would overwrite the running battle's.
+ */
+export interface UnitLastTile extends TileCell {
     airborne: boolean;
-}
-
-/** Ephemeral per-unit last-cell / airborne bookkeeping — not checkpointed. */
-const unitTileState = new Map<string, UnitTileTransitionState>();
-
-/** Clear transition memory (e.g. after full engine restore). */
-export function clearUnitTileTransitionState(): void {
-    unitTileState.clear();
-}
-
-export function forgetUnitTileTransitionState(unitId: string): void {
-    unitTileState.delete(unitId);
 }
 
 /**
@@ -117,10 +107,10 @@ export function processUnitTileTransition(unit: Unit, engine: TileTransitionEngi
 
     const curr = cellOf(unit);
     const airborne = isUnitAirborne(unit);
-    const prev = unitTileState.get(unit.id);
+    const prev = unit.lastTile;
 
     if (!prev) {
-        unitTileState.set(unit.id, { col: curr.col, row: curr.row, airborne });
+        unit.lastTile = { ...curr, airborne };
         return false;
     }
 
@@ -138,6 +128,6 @@ export function processUnitTileTransition(unit: Unit, engine: TileTransitionEngi
         onEnter(curr, unit, engine);
     }
 
-    unitTileState.set(unit.id, { col: curr.col, row: curr.row, airborne });
+    unit.lastTile = { ...curr, airborne };
     return cellChanged;
 }

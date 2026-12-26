@@ -15,7 +15,6 @@ import {
     THORN_LAND_DAMAGE,
 } from './terrainEffectDefs';
 import {
-    clearUnitTileTransitionState,
     getOnLeaveInvocationCount,
     processUnitTileTransition,
     resetOnLeaveInvocationCount,
@@ -103,7 +102,6 @@ const CASES: ThornCase[] = [
 
 describe.each(CASES)('thorns: $effectType', (c) => {
     beforeEach(() => {
-        clearUnitTileTransitionState();
         resetOnLeaveInvocationCount();
     });
 
@@ -139,6 +137,21 @@ describe.each(CASES)('thorns: $effectType', (c) => {
 
         expect(unit.hp).toBe(100 - c.land);
         expect(terrainLayers.getGroundEffectAt(1, 0)).toBeNull();
+    });
+
+    it('still lands on it when saved in mid-air and restored on the ground', () => {
+        const terrainLayers = new TerrainLayerManager();
+        placeThorn(terrainLayers, c.effectType, 0, 0);
+        const unit = spawn(c.victim);
+        putAirborne(unit);
+        processUnitTileTransition(unit, makeEngine([unit], terrainLayers)); // seed airborne at col 0
+
+        const saved = JSON.parse(JSON.stringify(unit.toJSON())) as Record<string, unknown>;
+        const restored = Unit.fromJSON(saved, new EventBus());
+        restored.knockback!.knockbackElapsed = 0.6; // past airTime -> grounded, on the same tile
+        processUnitTileTransition(restored, makeEngine([restored], terrainLayers));
+
+        expect(restored.hp).toBe(100 - c.land);
     });
 
     it('ignores its immune class on enter and land, and is not consumed', () => {
