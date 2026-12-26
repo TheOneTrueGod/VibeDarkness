@@ -6,7 +6,6 @@
 
 import { describe, expect, it } from 'vitest';
 import { ROCKS_KIT, SWORD_KIT } from '../../../../card_defs/19_enemy_jailor/jailorFightHarness';
-import { ROUND_DURATION } from '../../../../game/gameConstants';
 import type { GameEngine } from '../../../../game/GameEngine';
 import type { Unit } from '../../../../game/units/Unit';
 import { CELL_SIZE } from '../../../../terrain/TerrainGrid';
@@ -20,6 +19,8 @@ import { gateOpenness, isAwake, playIntake, startIntake, wardensOf, type IntakeO
 const STUCK_SECONDS = 500;
 /** Longest stretch without an enemy attack once the first Warden is awake, the walk between the rooms included. */
 const LONGEST_QUIET_SECONDS = 15;
+/** Short enough to catch every enemy in the middle of things, and out of step with rounds. */
+const SAVE_EVERY_SECONDS = 1.7;
 const SOLO = [ROCKS_KIT];
 const PAIR = [SWORD_KIT, ROCKS_KIT];
 
@@ -28,15 +29,12 @@ const HALL_GATE = 'intake_hall_gate';
 const PORTCULLIS = 'intake_portcullis';
 const isPen = (id: string): boolean => id.startsWith('intake_pen_');
 
-/**
- * When to save during a fight: at the start of its first full round, with the Warden awake. Not later in a round: how
- * often an enemy has used an ability this round (`AbilityUseTracker`, e.g. a husk's Disease) is not part of a save, so
- * husks that have cast already would get their casts back and the fight would take another course (see the todo below).
- */
-function firstRoundStart({ wokeAt, diedAt }: IntakeReport['wardens'][0]): number {
-    const at = Math.ceil(wokeAt / ROUND_DURATION) * ROUND_DURATION;
-    expect(at).toBeLessThan(diedAt);
-    return at;
+/** Moments to save at, spread over the whole fight. */
+function savesDuring({ wokeAt, diedAt }: IntakeReport['wardens'][0]): number[] {
+    const saves: number[] = [];
+    for (let at = wokeAt + SAVE_EVERY_SECONDS; at < diedAt; at += SAVE_EVERY_SECONDS) saves.push(at);
+    expect(saves.length).toBeGreaterThan(0);
+    return saves;
 }
 
 const play = (options: Partial<IntakeOptions>): IntakeReport =>
@@ -84,12 +82,10 @@ describe('The Intake, played by bots', () => {
         });
     }
 
-    it('plays on the same from a save during each fight', () => {
+    it('plays on the same from saves all through each fight', () => {
         const report = play({});
-        expect(play({ restoreAt: report.wardens.map(firstRoundStart) }).fingerprint).toBe(report.fingerprint);
+        expect(play({ restoreAt: report.wardens.flatMap(savesDuring) }).fingerprint).toBe(report.fingerprint);
     });
-
-    it.todo('plays on the same from a save at any moment of a fight, once the uses of this round are saved');
 });
 
 describe('The Intake without a fight', () => {

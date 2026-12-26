@@ -217,7 +217,7 @@ Verify: `intakeMission.test.ts`
 - Wall crystals are placed by hand (the generated ones landed on pens and gates); every tile of both fights is lit.
 - Bots neither block nor heal, so their damage is an upper bound. Solo sword: careful 72 of 84 health in 186 s, greedy 78 in 141 s. Two swords: about 42 each careful, about 110 each greedy (they would die).
 - **Goals not met:** a rock thrower is through in 90 to 99 s in turn based and barely hurt when careful (12 of 70); sword and rocks together take 99 to 118 s. Being chained with husks about is as bad as being chained alone for a careful player, and worse only for a greedy one.
-- **Engine gaps found, not fixed here:** uses per round (`AbilityUseTracker`) and a unit's last tile (`tileTransitions.ts`) are not part of a save, so a battle restored in the middle of a round can take another course (the test saves at a round start, with a todo). Husks hunted a Lanternite nest they cannot hurt (fixed afterwards in the engine: the AI leaves units alone that none of its attacks can hit, `abilities/canStrike.ts`).
+- **Engine gaps found, fixed afterwards:** uses per round (`AbilityUseTracker`) and a unit's last tile (`tileTransitions.ts`) were not part of a save, so a battle restored in the middle of a round could take another course (the test now saves all through both fights). Husks hunted a Lanternite nest they cannot hurt (fixed afterwards in the engine: the AI leaves units alone that none of its attacks can hit, `abilities/canStrike.ts`).
 - Fixed by the orchestrator afterwards: gates no longer wait for structures (a nest in the entry kept that door open for good).
 
 ### Step 11: The plan page and the docs
