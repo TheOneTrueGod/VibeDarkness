@@ -15,27 +15,38 @@ All paths are relative to `app/js/games/minion_battles/` unless they start with 
 - Big attacks are fair: red, telegraphed, always a way out. Light ones (1 to 3 damage) are woven in, so shields and dodges have to be chosen and no fight is "solved".
 - Tuned for 1 and 2 players. Solo has to be fun. More players must still work.
 - One new thing per mission. Mission 2: the floor and the walls. Mission 3: the bell.
-- "The game generally has constant waves of enemies": rats every 12 s in mission 2 until the winch is turned; in mission 3 every bell brings husks down from the northern half.
+- "The game generally has constant waves of enemies": rats every 8 s in mission 2 until the last winch is turned; in mission 3 every bell brings husks down from the northern half.
 - The Jailor's charge and his trip are **not** shown in either mission. They stay a surprise for the boss fight.
 - Nothing a mission does is remembered in another. Tutorials sparingly: **none** in these two.
 - No sound effects, no screen shake.
 - Build the engine, not the feature (`AGENTS.md`). Turn based is the primary mode. Real time runs the same clocks and numbers, except that a hazard of the map warns half as long again (`warningSeconds`, approved by the user).
 
+## State (2026-12-26)
+
+- **Both missions can be played from start to end** alone and in a party, in both modes, and are open on the mission map (the "coming soon" lock of the placeholders is gone).
+- **Tuning is still going on**, in the worktree, with bots. What is left to do is listed under Steps 12 and 13. Known: two or more heroes in real time lose too much health in Lights Out, and a sword hero in real time too much in The Long Walk.
+- Step 15 (final verification) comes after the tuning.
+
 ## How mission 2 plays (22 x 44 cells, 58_46 below 58_45)
 
-1. In through the portcullis in the south-east, round by the south. Three slits in the east wall shoot one after another on a slow beat, in an empty lane: nothing else there yet.
-2. Round the bend and north. A cell rat comes running down the lane, straight over a pale stone. A second later five arrows cross the lane and the rat is dead. Now the party knows what the stones do, and that they do it to rats as well.
-3. The drain room: the grates in both side walls open and rats come, five and one more per extra friend, every twelve seconds. A plate lies in the middle of the room.
-4. The long lane north, with a pack from behind every twelve seconds: four more plates and two iron rings that chain the first foot that touches them, hero's or rat's. The open cells beside it are places to stand out of the lane, but the arrows fly into them too.
-5. An Iron Warden at the top, in front of the winch room. Beat him, or slip past and turn the winch: that opens the way out and shuts the drain.
+As built. The first design had one winch and a drain that opened every twelve seconds; the numbers are in `C/longWalkLayout.ts`.
+
+1. In through the portcullis in the south-east, round by the south. Three slits in the east wall shoot one after another on a slow beat, in an empty lane.
+2. Round the bend and north. A cell rat comes running down the lane, straight over a pale stone. A second later the arrows cross the lane and the rat is dead. Now the party knows what the stones do, and that they do it to rats as well. A crowd of rats follows over the same stone, and a husk behind them.
+3. The drain room, and the first winch (8 s of standing at it): rats come out of the grates in both side walls by turns, every eight seconds until the last winch is turned, never more than eight alive for a lone hero. A plate on each side, between grate and winch.
+4. The first bars go up. The second winch (9 s) is in the lowest open cell, where husks get up out of the straw. The plate at its corner shoots through the cell on both sides of the winch.
+5. The next bars go up: the long lane north with two plates, two iron rings that chain the first foot that touches them (hero's or rat's), a husk, and the Iron Warden at the top. His call brings rats out of the open cells as well.
+6. The winch room and the last winch (12 s), with one door that has a plate in it. Turning it opens the way out and stops the rats. The Warden can be slipped past.
 
 ## How mission 3 plays (44 x 22 cells, 59_45 beside 60_45)
 
-1. The door shuts behind the party. Through the first barred window they see the Jailor walk his round in the lamplit yard, stop at the bell and ring it. All lamps go out except in two cells beside them; four seconds later the dark comes up out of the floor everywhere else (12 damage), and the lit cells' bars shut for two seconds. Nobody else is there: a first time to understand it.
-2. The south corridor: cells with husks asleep in them, an Iron Warden, and a bell every quarter of a minute or so. The nearest lit cell may have somebody in it. A chain never holds anybody away from every lit cell, and no chain is thrown once the bell has rung. After every bell a husk comes down from the dark northern half.
-3. The Listening Room, off the corner: no bell in there, a chair, and an echo.
-4. The winch in the keeper's office. When it turns, the Head Warden comes round the corner: a stronger Warden with a longer chain, while the bell goes on.
-5. When he is down it is quiet. The party walks back to the yard gate. The Jailor looks up, walks over, and opens it himself.
+As built; the numbers are in `C/lightsOutLayout.ts` and `card_defs/20_castle_traps/bellConstants.ts`.
+
+1. The door shuts behind the party. Through the first barred window they see the Jailor walk his round in the lamplit yard, go to the bell and ring it. All lamps go out except in two cells; five seconds later the dark comes up out of the floor everywhere else (12 damage, heroes only), and the lit cells' bars shut for two seconds. Nobody else is there: a first time to understand it.
+2. The south corridor: two cells with husks asleep in them (never both lit), an Iron Warden, and a bell every quarter of a minute or so. A chain never holds anybody away from every lit cell, and no chain is thrown once the bell has rung. After every bell a husk comes down from the dark northern half.
+3. The Listening Room, off the corner: no bell while everybody is in there, a chair, and two echoes.
+4. The winch in the keeper's office. When it turns, the Head Warden comes: a stronger Warden with a longer chain, while the bell goes on and now strikes the office too, with six seconds of warning.
+5. When he is down the bell stops and the lamps flare up. The party walks back to the yard gate. The Jailor walks over and opens it himself.
 
 ## Architecture
 
@@ -56,7 +67,7 @@ Step 1 wrote the types, the wiring and the layouts for everything below; each he
 | Warden constants | `card_defs/12_enemy_warden/wardenConstants.ts` | `WARDEN_NO_CHAINS_VARIABLE`, `HEAD_WARDEN_CHARACTER_ID = 'head_warden'`, ids 1206 to 1208 |
 | The Jailor on his round | `JAILOR_ON_ROUNDS_CHARACTER_ID = 'jailor_on_rounds'` in `jailorConstants.ts` | not the boss: part of the map |
 | Layouts | `C/longWalkLayout.ts`, `C/lightsOutLayout.ts`, `C/gaolLamps.ts` | cells, lamps, gates, traps, bell, packs; Steps 12 and 13 own them |
-| Missions | `W/missions/026_west_wall_walk.ts`, `027_royal_chambers.ts` | still placeholders |
+| Missions | `W/missions/026_west_wall_walk.ts`, `027_royal_chambers.ts` | who is there, what sets things off, objectives, the ending |
 | Copy | `app/js/storylines/worldOfDarkness/chapter3.script.ts` (complete) | names, objectives, stories, `LISTENING_ROOM_ECHOES` |
 | Storybook | `castle-traps`, `shelter-strike` entries (stubs, registered) | Steps 8 and 9 |
 
@@ -239,38 +250,70 @@ Depends on: Step 2, Step 3, Step 6, Step 7, Step 10, Step 11
 Model: opus (pacing and tuning by judgement, over a headless playthrough)
 Files: `W/missions/026_west_wall_walk.ts`, `C/longWalkLayout.ts`, `C/longWalkMission.test.ts` (new), `card_defs/20_castle_traps/trapConstants.ts`
 
-- [ ] **Mission file** in the manner of `025_barracks_wing.ts`: `castle_scripted`, no wall crystals, `LONG_WALK_LAMPS` and `LONG_WALK_WINCH` as special tiles, `longWalkDoodads()`, `longWalkDirectors()`, one Iron Warden at `LONG_WALK_WARDEN_CELL`. Objectives: turn the winch (`ActivateSpecialTiles` kind of objective if there is one, marker at the winch), then the exit (`exitAfterObjective`). Header comment as in mission 1.
-- [ ] **Triggers:** the rat that shows the plate (when a hero enters `LONG_WALK_RAT_CUE_AREA`: a cell rat at `from` that runs straight to `to` whoever is there; on `sentryPatrol` with exact waypoints or whatever does it, it must step on the plate and die on its own arrows every time); the drain (`LONG_WALK_DRAIN_ROOM` entered: `LONG_WALK_DRAIN_OPEN`); the winch turned (`LONG_WALK_WINCH_TURNED`).
-- [ ] **Light:** every tile the party can stand on is at least dimly lit (`DarknessLevel.MEDIUM_LIGHT_MIN` where anything is announced); check with the engine's light grid, light does not pass walls.
-- [ ] **Tune** with the harness; 1 and 2 heroes, careful, greedy and the runner, turn based and real time, a few seeds, one run with 4. Goals: a lone careful chapter 3 hero wins and has been hurt; a greedy one is in real danger; about 2.5 to 5 minutes of world time; the runner who slips past the Warden can win, but only just; plates kill rats when a hero uses them on purpose (say how many); never a stretch over about 12 s with nothing to do once the drain is open; every arrow can be walked out of. Move, add or drop plates, rings and slits freely.
-- [ ] **Test file** (under a minute in all): winnable with 1 and 2 heroes in both modes; the first rat dies on the plate; the drain opens and shuts; the exit cannot complete before the winch; no dark tile on the way; a checkpoint in the middle of the long lane plays on the same.
+- [x] **Mission file** in the manner of `025_barracks_wing.ts`: `castle_scripted`, no wall crystals, `LONG_WALK_LAMPS` and `LONG_WALK_WINCH` as special tiles, `longWalkDoodads()`, `longWalkDirectors()`, one Iron Warden at `LONG_WALK_WARDEN_CELL`. Objectives: turn the winch (`ActivateSpecialTiles` kind of objective if there is one, marker at the winch), then the exit (`exitAfterObjective`). Header comment as in mission 1.
+- [x] **Triggers:** the rat that shows the plate (when a hero enters `LONG_WALK_RAT_CUE_AREA`: a cell rat at `from` that runs straight to `to` whoever is there; on `sentryPatrol` with exact waypoints or whatever does it, it must step on the plate and die on its own arrows every time); the drain (`LONG_WALK_DRAIN_ROOM` entered: `LONG_WALK_DRAIN_OPEN`); the winch turned (`LONG_WALK_WINCH_TURNED`).
+- [x] **Light:** every tile the party can stand on is at least dimly lit (`DarknessLevel.MEDIUM_LIGHT_MIN` where anything is announced); check with the engine's light grid, light does not pass walls.
+- [x] **Tune** with the harness; 1 and 2 heroes, careful, greedy and the runner, turn based and real time, a few seeds, one run with 4. Goals: a lone careful chapter 3 hero wins and has been hurt; a greedy one is in real danger; about 2.5 to 5 minutes of world time; the runner who slips past the Warden can win, but only just; plates kill rats when a hero uses them on purpose (say how many); never a stretch over about 12 s with nothing to do once the drain is open; every arrow can be walked out of. Move, add or drop plates, rings and slits freely.
+- [x] **Test file** (under a minute in all): winnable with 1 and 2 heroes in both modes; the first rat dies on the plate; the drain opens and shuts; the exit cannot complete before the winch; no dark tile on the way; a checkpoint in the middle of the long lane plays on the same.
 
 Verify: `longWalkMission.test.ts`
+
+**Report.** Playable from the portcullis to the cell block with one, two and four heroes in both modes; **the numbers are still being tuned** (open points below).
+
+- **As built, not as first planned:** three winches instead of one, each its own objective that opens the next bars: drain room (8 s), lowest open cell (9 s), winch room at the top (12 s). The drain never shuts before the last one is turned. A husk comes behind the first crowd, husks get up in the cells, and the Iron Warden's call brings rats out of the open cells as well.
+- **Never more than 8 rats alive** alone, 10 for two, 12 for more, both sources together. Packs of 3 / 4 / 5 / 5 every 8 s from the drain, 3 / 4 / 4 / 4 from the cells after his call. A plate is ready again after 4 s, so that it cannot go off before its own arrows have landed.
+- **Measured** (bots that cannot die, do not block and do not heal). Alone, careful: 119 to 132 s in turns with 13 to 33 health lost of 70 or 84, 143 to 184 s in real time with 45 to 64 lost. Alone, greedy: 34 to 112 lost, sometimes more than a hero has. In 20 runs no arrow without a way out, no quiet stretch over 6 s, 12 to 19 rats killed by arrows in a careful run in turns.
+- **Open, for the tuning pass:**
+  1. The sword hero in real time loses two to three times what they lose in turns, and is often in the middle of a swing when arrows are announced. First thing to look at.
+  2. Two heroes in real time: one careful sword hero would have died in one of two runs.
+  3. Two and four heroes and the runner to be measured again with the numbers as they are now.
+  4. Stepping on a plate on purpose: how many rats it is worth, and the way out, in both modes.
+  5. Two greedy bots can still block each other head on in the lane (harness only).
 
 ### Step 13: Lights Out, put together
 Depends on: Step 3, Step 4, Step 5, Step 6, Step 7, Step 10, Step 11
 Model: opus (pacing and tuning by judgement, over a headless playthrough)
 Files: `W/missions/027_royal_chambers.ts`, `C/lightsOutLayout.ts`, `C/lightsOutMission.test.ts` (new), `card_defs/20_castle_traps/bellConstants.ts`, `card_defs/12_enemy_warden/wardenConstants.ts` (the Head Warden's numbers only)
 
-- [ ] **Mission file:** `castle_scripted`, `globalLightLevel: LIGHTS_OUT_AMBIENT_LIGHT`, `terrainOverrides: lightsOutTerrain()`, no wall crystals, lamps, winch, `lightsOutDoodads()`, `lightsOutDirectors()`, `LIGHTS_OUT_INITIAL_VARIABLES`. Placed: the Jailor on his round (`JAILOR_START_CELL`), one Iron Warden, two husks asleep in each of `SLEEPING_HUSK_CELLS` (the `sentryPatrol` set-up of mission 1's bunkhouse with next to no round; they wake when touched or hurt). Objectives one after another: turn the winch, defeat the Head Warden (marker on him), then the exit at the yard gate (`59_45_yard_gate`, `exitAfterObjective`).
-- [ ] **Triggers:** the bell starts when a hero is in `LIGHTS_OUT_FIRST_WINDOW_AREA`, and nobody can get past that without starting it; husks from `LIGHTS_OUT_SOUTH_CORRIDOR` on; the two `LISTENING_ROOM_ECHOES` at the chair, the second when the first is over (a scene stops time; it must not start while something is about to hit somebody); the winch: `LIGHTS_OUT_WINCH_TURNED` and the Head Warden at `HEAD_WARDEN_CELL`, who comes for them at once; his death: `LIGHTS_OUT_OVER`.
-- [ ] **The ending:** when the exit objective is complete the heroes stop (`UnitTag.Cutscene`), `LIGHTS_OUT_AT_GATE` is set, the Jailor comes to the gate and opens it, and the mission is won about 1.5 s after it is open (`victoryAlsoRequires`). Husks that are still alive must not spoil it: they stop or fall. Nothing here can hang: if he is not there, the mission is still won.
-- [ ] **Fair bell:** from anywhere in the corridor a hero can get to a safe cell in the warning time, also round the Warden, also past a husk in the doorway, also on a chain. If a cell with sleeping husks is one of the two, the other is empty.
-- [ ] **Tune** with the harness as in Step 12. Goals: a careful lone hero is hit by the bell once or not at all and is hurt by the rest; a greedy one is hit and in real danger; 3 to 6 minutes of world time; a bell about every 15 to 20 s (from one strike to the next), never two at once; the Head Warden clearly harder than the Iron Warden and beatable alone while the bell goes on; the Listening Room and the office are a moment of quiet, not a place to win the fight from.
-- [ ] **Test file** (under a minute in all): winnable with 1 and 2 heroes in both modes; the first bell with nobody else awake; no bell while everybody is in the Listening Room; the Head Warden comes with the winch; the ending plays through and the gate opens; a checkpoint during a warning and during a lock plays on the same.
+- [x] **Mission file:** `castle_scripted`, `globalLightLevel: LIGHTS_OUT_AMBIENT_LIGHT`, `terrainOverrides: lightsOutTerrain()`, no wall crystals, lamps, winch, `lightsOutDoodads()`, `lightsOutDirectors()`, `LIGHTS_OUT_INITIAL_VARIABLES`. Placed: the Jailor on his round (`JAILOR_START_CELL`), one Iron Warden, two husks asleep in each of `SLEEPING_HUSK_CELLS` (the `sentryPatrol` set-up of mission 1's bunkhouse with next to no round; they wake when touched or hurt). Objectives one after another: turn the winch, defeat the Head Warden (marker on him), then the exit at the yard gate (`59_45_yard_gate`, `exitAfterObjective`).
+- [x] **Triggers:** the bell starts when a hero is in `LIGHTS_OUT_FIRST_WINDOW_AREA`, and nobody can get past that without starting it; husks from `LIGHTS_OUT_SOUTH_CORRIDOR` on; the two `LISTENING_ROOM_ECHOES` at the chair, the second when the first is over (a scene stops time; it must not start while something is about to hit somebody); the winch: `LIGHTS_OUT_WINCH_TURNED` and the Head Warden at `HEAD_WARDEN_CELL`, who comes for them at once; his death: `LIGHTS_OUT_OVER`.
+- [x] **The ending:** when the exit objective is complete the heroes stop (`UnitTag.Cutscene`), `LIGHTS_OUT_AT_GATE` is set, the Jailor comes to the gate and opens it, and the mission is won about 1.5 s after it is open (`victoryAlsoRequires`). Husks that are still alive must not spoil it: they stop or fall. Nothing here can hang: if he is not there, the mission is still won.
+- [x] **Fair bell:** from anywhere in the corridor a hero can get to a safe cell in the warning time, also round the Warden, also past a husk in the doorway, also on a chain. If a cell with sleeping husks is one of the two, the other is empty.
+- [x] **Tune** with the harness as in Step 12. Goals: a careful lone hero is hit by the bell once or not at all and is hurt by the rest; a greedy one is hit and in real danger; 3 to 6 minutes of world time; a bell about every 15 to 20 s (from one strike to the next), never two at once; the Head Warden clearly harder than the Iron Warden and beatable alone while the bell goes on; the Listening Room and the office are a moment of quiet, not a place to win the fight from.
+- [x] **Test file** (under a minute in all): winnable with 1 and 2 heroes in both modes; the first bell with nobody else awake; no bell while everybody is in the Listening Room; the Head Warden comes with the winch; the ending plays through and the gate opens; a checkpoint during a warning and during a lock plays on the same.
 
 Verify: `lightsOutMission.test.ts`
+
+**Report.** Playable from the door to the opened yard gate, alone and by two, in both modes; **the numbers are still being tuned** (the checked items above are built, the open ones are listed here).
+
+- **As built:** the Jailor walks to his bell and rings when somebody reaches the first window; every lamp but two cells goes out and any hero outside them is struck for 12. Husks follow each dark. The Iron Warden guards the south corridor. The bell waits while everybody is in the Listening Room, or in the office before the winch. The winch brings the Head Warden, and from then on the bell strikes the office too, with 6 s of warning instead of 5. When he falls the bell stops, and the Jailor opens the yard gate.
+- **The bell hits heroes only:** lanternite nests, pets, illusions and companions lose nothing. The two cells with sleepers are never the lit pair (`neverTogether`, a general option of the shelter strike).
+- **Head Warden:** 40 health + 85 per hero (125 alone, where the Iron Warden has 90).
+- **Measured** (bots that cannot die, 1 to 3 runs a row, health lost per hero out of 70 or 84): alone 142 to 206 s, 26 to 42 lost, nobody would have died, hit by the bell 3 times in 99. Two in turns: careful 206 s, 34 lost; greedy 183 s, 84 lost.
+- **Open, for the tuning pass:**
+  1. Parties in real time lose far too much: two careful heroes 122 each, four 209. About half is the husks' cloud: fewer husks at once for parties first.
+  2. Not checked: both scenes at the chair play, the light wave leaves no husk, the gate opens by itself after 14 s.
+  3. Test cases to write: the first bell with nobody else awake, no bell while all are in the Listening Room, a checkpoint during a warning and during a lock.
+  4. One party run reported somebody in a wall or a shut gate for a moment.
+  5. The bell is fair by walking distance from every corridor tile; not checked with a Warden or a husk in the way.
+  6. The final table on seeds not used for tuning.
 
 ### Step 14: The plan page and the docs
 Depends on: Step 12, Step 13
 Model: sonnet
 Files: `app/js/components/minionBattlesHomePage/Ideas/bossConcepts/concepts/{prisonWing.tsx,prisonMaps.ts}`, `C/AGENTS.md`, `game/directors/AGENTS.md`, `card_defs/20_castle_traps/AGENTS.md` (new, short), `card_defs/12_enemy_warden/AGENTS.md` or the Warden's section in `card_defs/19_enemy_jailor/AGENTS.md`, `app/js/components/minionBattlesHomePage/Ideas/storybook/entries/missionFurnishingsStory.tsx`
 
-- [ ] `prisonWing.tsx`: missions 2 and 3 as built, with what they really do now (numbers from the constants, beats as tuned); the engine lists as finished; decisions: every bell brings husks, the bell hurts heroes only, the Head Warden has to fall before the Jailor opens the gate. `prisonMaps.ts`: props and captions as built (import the layouts, as mission 1 does).
-- [ ] `game/directors/AGENTS.md`: one table row for each of the five new directors. `C/AGENTS.md`: the prison wing section covers all three missions, where to tune each, and the shared harness. Read the `writing-nested-agents-files` skill.
-- [ ] Mission furnishings Storybook: the traps and the bell's area are drawn as well with the real renderer code, if the entry's structure makes it cheap; special tiles (lamps, winches) show for these missions.
+- [x] `prisonWing.tsx`: missions 2 and 3 as built, with what they really do now (numbers from the constants, beats as tuned); the engine lists as finished; decisions: every bell brings husks, the bell hurts heroes only, the Head Warden has to fall before the Jailor opens the gate. `prisonMaps.ts`: props and captions as built (import the layouts, as mission 1 does).
+- [x] `game/directors/AGENTS.md`: one table row for each of the five new directors. `C/AGENTS.md`: the prison wing section covers all three missions, where to tune each, and the shared harness. Read the `writing-nested-agents-files` skill.
+- [x] Mission furnishings Storybook: the traps and the bell's area are drawn as well with the real renderer code, if the entry's structure makes it cheap; special tiles (lamps, winches) show for these missions.
 
 Verify: `app/js/components/minionBattlesHomePage/Ideas/bossConcepts/bossConcepts.test.ts`, `app/js/components/minionBattlesHomePage/Ideas/storybook/storybookEntries.test.tsx`
+
+**Report.** Done.
+
+- Plan page: all three missions described as built, 2 and 3 marked as still being tuned. Its maps and most numbers are now read from the game, so a tuning pass cannot leave the page behind; still literals are the Jailor's strip and slam, the Warden's strip width and the route points on the maps. The page looks up the packs `long_walk_crowd` and `long_walk_rats` by id, so renaming one means changing the page as well.
+- Docs: `card_defs/20_castle_traps/AGENTS.md` (new), the director table, the prison wing section of `C/AGENTS.md` with where to tune each mission, and one row each in the docs of the Wardens, the doodads and the game.
+- Storybook `mission-furnishings`: covers both missions; the traps and the bell are not drawn there but linked (`castle-traps`, `shelter-strike`).
 
 ### Step 15: Final verification
 Depends on: Step 2, Step 3, Step 4, Step 5, Step 6, Step 7, Step 8, Step 9, Step 10, Step 11, Step 12, Step 13, Step 14

@@ -1,14 +1,38 @@
 /**
- * The maps of the prison wing: the game's own rooms, with the page's furniture and markers on top. Mission 1's gates,
- * furniture and places are read from the mission, so its map cannot drift from it.
+ * The maps of the prison wing: the game's own rooms, with the page's furniture and markers on top. Gates, lamps, traps
+ * and places are read from the missions, so the maps cannot drift from them.
  */
 import { intakeDoodads } from '../../../../../games/minion_battles/storylines/WorldOfDarkness/missions/castle/intakeDoodads';
 import {
     BUNKHOUSE_HUSK_CELLS,
+    BUNKHOUSE_HUSK_ROUND_COLUMNS,
     FIRST_WARDEN_CELL,
+    INTAKE_CRYSTALS,
     SECOND_WARDEN_CELL,
     intakeDirectors,
 } from '../../../../../games/minion_battles/storylines/WorldOfDarkness/missions/castle/intakeLayout';
+import {
+    GAOL_BLOCK_CELLS,
+    HEAD_WARDEN_CELL,
+    LIGHTS_OUT_LAMPS,
+    LIGHTS_OUT_WARDEN_CELL,
+    LIGHTS_OUT_WINCH_CELL,
+    LISTENING_CHAIR_CELL,
+    SLEEPING_HUSK_CELLS,
+    YARD_BELL_CELL,
+    lightsOutDirectors,
+    lightsOutTerrain,
+} from '../../../../../games/minion_battles/storylines/WorldOfDarkness/missions/castle/lightsOutLayout';
+import {
+    LONG_WALK_DRAINS,
+    LONG_WALK_FIRST_RAT,
+    LONG_WALK_LAMPS,
+    LONG_WALK_PLATES,
+    LONG_WALK_RINGS,
+    LONG_WALK_WARDEN_CELL,
+    LONG_WALK_WINCHES,
+    longWalkDirectors,
+} from '../../../../../games/minion_battles/storylines/WorldOfDarkness/missions/castle/longWalkLayout';
 import type { ConceptMapView, MapProp } from '../conceptTypes';
 import { castleBlock } from '../castleBase';
 
@@ -29,28 +53,33 @@ const INTAKE_FURNITURE: Readonly<Record<string, Pick<MapProp, 'kind' | 'w' | 'h'
     PortcullisWinch: { kind: 'table', w: 3, h: 3 },
 };
 
-/** The furniture, and every gate as it looks shut. */
+/** Every gate a mission has, as it looks shut. Cell bars that start open are left out. */
+const gateProps = (directors: ReturnType<typeof intakeDirectors>): MapProp[] =>
+    directors.flatMap((d) =>
+        d.type === 'gate' && !d.startsOpen ? [{ kind: d.look === 'door' ? ('door' as const) : ('bars' as const), col: d.area.col, row: d.area.row, w: d.area.cols, h: d.area.rows }] : [],
+    );
+
+/** The furniture, the wall crystals and the gates. */
 const INTAKE_PROPS: readonly MapProp[] = [
     ...intakeDoodads().flatMap(({ defId, col, row }) => (INTAKE_FURNITURE[defId] ? [{ ...INTAKE_FURNITURE[defId], col, row }] : [])),
-    ...intakeDirectors().flatMap((d) =>
-        d.type === 'gate' ? [{ kind: d.look === 'door' ? ('door' as const) : ('bars' as const), col: d.area.col, row: d.area.row, w: d.area.cols, h: d.area.rows }] : [],
-    ),
+    ...INTAKE_CRYSTALS.map(({ col, row }): MapProp => ({ kind: 'candle', col, row })),
+    // The door they came in by starts open, and is drawn shut as well.
+    ...gateProps(intakeDirectors().map((d) => (d.type === 'gate' ? { ...d, startsOpen: false } : d))),
 ];
 
 // --- Mission 2: the long walk (galleries 58_45 above sally port 58_46), 22 x 44 --------------------------------------
 
-const WALK_PROPS: readonly MapProp[] = [
-    bars([21, 2, 0.8, 3]),
-    bars([21, 31, 0.8, 3]),
-    // Grates over the drain.
-    bars([10.2, 23, 0.8, 2]),
-    bars([21, 23, 0.8, 2]),
-    ...at('stake', [[18, 14], [17, 9]]),
-    ...at('lamp', [[16, 29], [20, 29], [11, 41], [11, 20], [20, 20], [20, 19], [11, 5]]),
-];
+/** The middle of a winch is its cell; it is 3 x 3. */
+const winchProp = ({ col, row }: { col: number; row: number }): MapProp => ({ kind: 'table', col: col - 1, row: row - 1, w: 3, h: 3 });
 
-/** Floor plates, and the wall slits that answer them. */
-const WALK_PLATES: readonly Box[] = [[12, 31, 1, 1], [16, 26, 1, 1], [18, 17, 1, 1], [17, 12, 1, 1], [19, 10, 1, 1], [18, 6, 1, 1]];
+const WALK_PROPS: readonly MapProp[] = [
+    ...gateProps(longWalkDirectors()),
+    // The drain grates, in the walls beside the holes.
+    ...LONG_WALK_DRAINS.map(({ col, row }) => bars([col < 16 ? col - 0.8 : col + 1, row, 0.8, 1])),
+    ...Object.values(LONG_WALK_WINCHES).map(({ cell }) => winchProp(cell)),
+    ...LONG_WALK_RINGS.map(({ col, row }): MapProp => ({ kind: 'stake', col, row })),
+    ...LONG_WALK_LAMPS.map(({ col, row }): MapProp => ({ kind: 'lamp', col, row })),
+];
 
 // --- Mission 3 and the boss: the cell block (59-60 x 44-45), 44 x 44 ---------------------------------------------------
 
@@ -65,6 +94,7 @@ const WINDOWS: readonly Box[] = [
     [10, 14, 2, 4], [32, 14, 2, 4], [13, 10, 4, 2], [27, 10, 4, 2],
 ];
 
+/** The yard's decorations for the whole block, the boss's part included. */
 const BLOCK_PROPS: readonly MapProp[] = [
     ...WINDOWS.map(bars),
     bars([20, 32.2, 4, 0.8]),
@@ -77,6 +107,23 @@ const BLOCK_PROPS: readonly MapProp[] = [
     ...at('lamp', [...LONG_CELLS.map((c) => [c + 1.5, 40] as const), ...SIDE_CELLS.slice(2).flatMap((r) => [[1, r + 1.5], [42, r + 1.5]] as const)]),
 ];
 
+const LIGHTS_PROPS: readonly MapProp[] = [
+    ...gateProps(lightsOutDirectors()),
+    { kind: 'bell', col: YARD_BELL_CELL.col + 0.5, row: YARD_BELL_CELL.row + 0.5 },
+    winchProp(LIGHTS_OUT_WINCH_CELL),
+    { kind: 'rug', col: LISTENING_CHAIR_CELL.col - 1, row: LISTENING_CHAIR_CELL.row - 1, w: 3, h: 3 },
+    ...LIGHTS_OUT_LAMPS.map(({ col, row }): MapProp => ({ kind: 'lamp', col, row })),
+];
+
+/** The mission cuts barred windows into the yard's wall, which the shared rooms do not have. */
+function lightsOutRooms() {
+    const terrain = castleBlock(59, 45, 2, 1).map((line) => [...line]);
+    for (const { col, row, terrain: type } of lightsOutTerrain()) terrain[row][col] = type;
+    return terrain;
+}
+
+const huskHoles = lightsOutDirectors().flatMap((d) => (d.type === 'packs' && d.id === 'lights_out_husks' ? d.holes : []));
+
 // --- The whole wing: castle columns 58 to 60, rows 43 to 46 --------------------------------------------------------------
 
 const plate = ([col, row, w, h]: Box) => ({ label: '', color: '#dbe4f0', fill: 0.75, shape: { kind: 'rect' as const, col, row, w, h } });
@@ -87,7 +134,13 @@ export const PRISON_MAPS: readonly ConceptMapView[] = [
         label: 'The prison, redrawn',
         caption: 'The rooms as they are in the game. Eight of the wing’s rooms have new floors. The doors to the rest of the castle stayed where they were, and so did the wall walks in the north. The yard is exactly where the boss fight has it.',
         terrain: () => castleBlock(58, 43, 3, 4),
-        props: [...shift(WALK_PROPS, 0, 44), ...shift(INTAKE_PROPS, 22, 66), ...shift(BLOCK_PROPS, 22, 22)],
+        props: [
+            ...shift(WALK_PROPS, 0, 44),
+            ...shift(INTAKE_PROPS, 22, 66),
+            // The north half is the boss's; the south half is mission 3's.
+            ...shift(BLOCK_PROPS.filter((p) => p.row < 22 && p.kind !== 'bell'), 22, 22),
+            ...shift(LIGHTS_PROPS, 22, 44),
+        ],
         routes: [
             { label: '1. The Intake', color: '#4ade80', points: [[55, 87], [55, 82], [49, 81], [49, 74], [40, 76.5], [23, 76.5]] },
             { label: '2. The Long Walk', color: '#60a5fa', points: [[21, 76.5], [18.5, 77], [18.5, 84], [13, 84], [13, 70], [18.5, 66], [18.5, 47.5], [21.5, 47.5]] },
@@ -106,14 +159,23 @@ export const PRISON_MAPS: readonly ConceptMapView[] = [
     {
         id: 'intake',
         label: '1. The Intake',
-        caption: 'Built. Two pieces side by side, 44 by 22 tiles, with the gates drawn shut. Both fights have room for a circle three tiles each way, with open floor left round it.',
+        caption: 'Built. Two pieces side by side, 44 by 22 tiles, with the gates drawn shut. The blue dots are wall crystals: all but two are dark until you walk into their room.',
         terrain: () => castleBlock(59, 46, 2, 1),
         props: INTAKE_PROPS,
-        routes: [{ label: 'The way through', color: '#4ade80', points: [[33, 21.5], [33, 16], [27, 16], [27, 11], [31, 10.5], [1.5, 10.5]] }],
+        routes: [
+            { label: 'The way through', color: '#4ade80', points: [[33, 21.5], [33, 16], [27, 16], [27, 11], [31, 10.5], [1.5, 10.5]] },
+            ...BUNKHOUSE_HUSK_CELLS.map(({ row }, i) => ({
+                label: i ? '' : 'The husks’ rounds',
+                color: '#f87171',
+                dashed: true,
+                plain: true,
+                points: BUNKHOUSE_HUSK_ROUND_COLUMNS.map((col) => [col + 0.5, row + 0.5] as const),
+            })),
+        ],
         markers: [
-            { n: 1, col: 33, row: 19.5, kind: 'start', title: 'The way in', text: 'Up from the barracks lane. The door shuts behind you.' },
-            { n: 2, col: BUNKHOUSE_HUSK_CELLS[0].col, row: BUNKHOUSE_HUSK_CELLS[0].row + 1.5, kind: 'enemy', title: 'The bunkhouse', text: 'Two husks stand by their beds. They only wake when hurt or bumped, and there is a way round them to the west doorway.' },
-            { n: 3, col: FIRST_WARDEN_CELL.col, row: FIRST_WARDEN_CELL.row, kind: 'big', title: 'The counting square', text: 'The first Iron Warden, alone. From half health, husks come in through both doorways from the bunkhouse.' },
+            { n: 1, col: 33, row: 19.5, kind: 'start', title: 'The way in', text: 'Up from the barracks lane. The door shuts once you are in the bunkhouse, and rats start to come in by it.' },
+            { n: 2, col: BUNKHOUSE_HUSK_CELLS[0].col, row: BUNKHOUSE_HUSK_CELLS[0].row + 1.5, kind: 'enemy', title: 'The bunkhouse', text: 'Two husks walk its whole length. They only wake when hurt or bumped.' },
+            { n: 3, col: FIRST_WARDEN_CELL.col, row: FIRST_WARDEN_CELL.row, kind: 'big', title: 'The counting square', text: 'Dark until you walk in. The first Iron Warden, alone. From half health, husks come in through both doorways from the bunkhouse.' },
             { n: 4, col: 36, row: 2, title: 'The ledger', text: 'On the counting table. Name. Crime. Door.' },
             { n: 5, col: SECOND_WARDEN_CELL.col, row: SECOND_WARDEN_CELL.row, kind: 'big', title: 'The intake hall', text: 'The bars open when the first Warden falls. The second stands at the winch, and four pillars stop his chain strip.' },
             { n: 6, col: 11, row: 2, kind: 'enemy', title: 'The pens', text: 'Six barred pens. Two open at a time, always on opposite sides of the hall.' },
@@ -123,40 +185,57 @@ export const PRISON_MAPS: readonly ConceptMapView[] = [
     {
         id: 'walk',
         label: '2. The Long Walk',
-        caption: 'A placeholder in the game: the map is final, the traps are not built. Two pieces one above the other, 22 by 44 tiles, walked from the bottom up. About 60 tiles on foot in lanes four and five wide. The pale squares are floor plates.',
+        caption: 'Built. Two pieces one above the other, 22 by 44 tiles, walked from the bottom up. The pale squares are floor plates, the iron circles in the lane are rings, and three sets of bars are each held by a winch.',
         terrain: () => castleBlock(58, 45, 1, 2),
         props: WALK_PROPS,
-        zones: WALK_PLATES.map(plate),
-        routes: [{ label: 'The way through', color: '#60a5fa', points: [[21, 32.5], [18.5, 32.5], [18.5, 40], [13, 40], [13, 24], [18.5, 21], [18.5, 3.5], [21.6, 3.5]] }],
+        zones: LONG_WALK_PLATES.map(({ plate: { col, row } }) => plate([col, row, 1, 1])),
+        routes: [
+            {
+                label: 'The way through',
+                color: '#60a5fa',
+                points: [[21, 32.5], [18.5, 32.5], [18.5, 40], [13, 40], [13, 24], [15.5, 22.5], [18.5, 21], [18.5, 16.5], [14.5, 16.5], [18.5, 16.5], [18.5, 4.5], [13.5, 4.5], [18.5, 4.5], [18.5, 3.5], [21.6, 3.5]],
+            },
+            { label: 'The first rat', color: '#f87171', dashed: true, points: [[LONG_WALK_FIRST_RAT.from.col + 0.5, LONG_WALK_FIRST_RAT.from.row], [LONG_WALK_FIRST_RAT.to.col + 0.5, LONG_WALK_FIRST_RAT.to.row]] },
+        ],
         markers: [
-            { n: 1, col: 18.5, row: 30.4, kind: 'start', title: 'The gate room', text: 'Quiet. The lane ahead is lit, and you can hear scratching in the walls.' },
+            { n: 1, col: 18.5, row: 30.4, kind: 'start', title: 'The gate room', text: 'You come in by the portcullis, which stays shut behind you.' },
             { n: 2, col: 15.5, row: 40, title: 'The first slits', text: 'Three slits on a slow beat, and nothing else.' },
-            { n: 3, col: 13, row: 34.4, title: 'The first plate', text: 'A rat runs over it as you come round the corner, and shows you what it does.' },
-            { n: 4, col: 12.8, row: 24, kind: 'enemy', title: 'The drain', text: 'The first swarm comes out of both grates, with a plate in the middle of the room.' },
-            { n: 5, col: 18.5, row: 14.5, kind: 'big', title: 'The long run', text: 'From here on the rats keep coming from behind. Plates and two iron rings ahead.' },
-            { n: 6, col: 13, row: 4, kind: 'big', title: 'The winch room', text: 'An Iron Warden stands in the lane in front of it. Turning the winch shuts the drain and opens the way out.' },
-            { n: 7, col: 14, row: 0.8, title: 'The stair', text: 'Up to the guard room and the walls campsite, as today.' },
+            { n: 3, col: LONG_WALK_PLATES[0].plate.col, row: LONG_WALK_PLATES[0].plate.row + 2, title: 'The first plate', text: 'A rat runs over it as you come round the corner, and a crowd after it.' },
+            { n: 4, col: LONG_WALK_WINCHES.drain.cell.col, row: LONG_WALK_WINCHES.drain.cell.row + 3, kind: 'enemy', title: 'The drain', text: 'Rats out of both grates by turns, a plate on each side, and the first winch.' },
+            { n: 5, col: LONG_WALK_WINCHES.cell.cell.col, row: LONG_WALK_WINCHES.cell.cell.row, kind: 'enemy', title: 'The lowest cell', text: 'The second winch, and husks in the straw behind it.' },
+            { n: 6, col: LONG_WALK_WARDEN_CELL.col, row: LONG_WALK_WARDEN_CELL.row, kind: 'big', title: 'The Warden', text: 'Stands at the top of the lane, in front of the winch room.' },
+            { n: 7, col: LONG_WALK_WINCHES.top.cell.col, row: LONG_WALK_WINCHES.top.cell.row, kind: 'big', title: 'The winch room', text: 'The last winch opens the way out and shuts the drain.' },
+            { n: 8, col: 14, row: 0.8, title: 'The stair', text: 'Up to the guard room. Shut in this mission.' },
         ],
     },
     {
         id: 'cells',
         label: '3. Lights Out',
-        caption: 'A placeholder in the game: the map is final, the bell is not built. The southern half of the cell block, 44 by 22 tiles. You walk round three sides of the yard and see him through the bars from each of them. The lamps are the cells that can stay lit.',
-        terrain: () => castleBlock(59, 45, 2, 1),
-        props: shift(BLOCK_PROPS.filter((p) => p.row >= 22), 0, -22),
-        zones: [{ label: 'The yard, and him in it', color: '#ffb44d', shape: { kind: 'rect', col: 12, row: 0, w: 20, h: 10 } }],
+        caption: 'Built. The southern half of the cell block, 44 by 22 tiles. You walk round three sides of the yard and see him through the bars from each of them. Every amber cell can be one of the two that stay lit.',
+        terrain: lightsOutRooms,
+        props: LIGHTS_PROPS,
+        zones: [
+            { label: 'The yard, and him in it', color: '#ffb44d', shape: { kind: 'rect', col: 12, row: 0, w: 20, h: 10 } },
+            ...GAOL_BLOCK_CELLS.map(({ id, floor }) => ({
+                label: id === 'south_3' ? 'Cells the bell can leave lit' : '',
+                color: '#ffd36b',
+                shape: { kind: 'rect' as const, col: floor.col, row: floor.row, w: floor.cols, h: floor.rows },
+            })),
+        ],
         routes: [
             { label: 'To the winch', color: '#c4b5fd', points: [[0.5, 3.5], [8, 3.5], [8, 14.5], [36, 14.5], [36, 3], [40, 3]] },
-            { label: 'And back to the gate', color: '#ffb44d', dashed: true, points: [[35, 4], [35, 13.4], [22, 13.4], [22, 9]] },
+            { label: 'And back to the gate', color: '#ffb44d', dashed: true, points: [[36, 4], [36, 13.4], [22, 13.4], [22, 12]] },
         ],
         markers: [
-            { n: 1, col: 2.5, row: 3.5, kind: 'start', title: 'The way in', text: 'From the long walk. A window onto the yard is the first thing you see.' },
-            { n: 2, col: 3, row: 13, title: 'The first bell', text: 'Nothing else is here. Two lit cells, four seconds, and time to learn it.' },
-            { n: 3, col: 14, row: 19.5, kind: 'enemy', title: 'Somebody is in there', text: 'The near lit cell has two husks in it. The far one is empty.' },
-            { n: 4, col: 39.5, row: 19.4, title: 'The Listening Room', text: 'A chair on a rug, where the pipes from every cell come together.' },
-            { n: 5, col: 40.7, row: 5.3, title: 'The office', text: 'The winch for the yard gate.' },
-            { n: 6, col: 29, row: 14.5, kind: 'big', title: 'The Head Warden', text: 'Comes round the corner behind you: a stronger Warden with a longer chain. The corridor is widest here.' },
-            { n: 7, col: 22, row: 11.2, kind: 'big', title: 'The yard gate', text: 'You pass it on the way and see it shut. When you come back, he opens it himself.' },
+            { n: 1, col: 2.5, row: 3.5, kind: 'start', title: 'The way in', text: 'From the long walk. The door shuts behind you.' },
+            { n: 2, col: 8, row: 6, title: 'The first window', text: 'You see him walk to his bell. The first bell leaves the two cells beside you lit.' },
+            { n: 3, col: SLEEPING_HUSK_CELLS[0].at[0].col, row: SLEEPING_HUSK_CELLS[0].at[0].row, kind: 'enemy', title: 'Somebody is in there', text: 'A husk asleep by a bed. There is another one in a cell on the east side.' },
+            { n: 4, col: LIGHTS_OUT_WARDEN_CELL.col, row: LIGHTS_OUT_WARDEN_CELL.row, kind: 'big', title: 'The Iron Warden', text: 'In the south corridor, with the bell going.' },
+            { n: 5, col: LISTENING_CHAIR_CELL.col, row: LISTENING_CHAIR_CELL.row, title: 'The Listening Room', text: 'A chair where the pipes from every cell come together. The bell never strikes in here.' },
+            { n: 6, col: LIGHTS_OUT_WINCH_CELL.col, row: LIGHTS_OUT_WINCH_CELL.row, title: 'The office', text: 'The winch. Until it turns, the bell spares this room.' },
+            { n: 7, col: HEAD_WARDEN_CELL.col, row: HEAD_WARDEN_CELL.row, kind: 'big', title: 'The Head Warden', text: 'Comes round the corner when the winch turns.' },
+            { n: 8, col: 22, row: 11, kind: 'big', title: 'The yard gate', text: 'You pass it on the way and see it shut. When you come back, he opens it himself.' },
+            ...huskHoles.map(({ col, row }, i) => ({ n: 9 + i, col, row, kind: 'enemy' as const, title: 'Out of the dark', text: 'The corridor goes on to the north half, shut off by bars. Husks come from here after a bell.' })),
         ],
     },
 ];

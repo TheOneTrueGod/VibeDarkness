@@ -1,4 +1,9 @@
-/** Playable sketches of the three missions before the Jailor. Each is a script over `PrisonWorld`. */
+/**
+ * Playable sketches of the three missions before the Jailor. Each is a script over `PrisonWorld`: it shows the idea, not
+ * the built mission's layout or timing.
+ */
+import { LIGHTS_OUT } from '../../../../../games/minion_battles/card_defs/20_castle_traps/bellConstants';
+import { WALL_ARROW } from '../../../../../games/minion_battles/card_defs/20_castle_traps/trapConstants';
 import { TerrainType } from '../../../../../games/minion_battles/terrain/TerrainType';
 import { CONCEPT_SPRITES } from '../conceptSprites';
 import { TILE, tile, type DemoDef, type DemoFoe, type DemoHero, type Rect } from '../demo/demoWorld';
@@ -309,8 +314,8 @@ export const PRISON_DEMOS: readonly DemoDef[] = [
     {
         id: 'walk',
         title: 'Mission 2: the long walk',
-        caption: 'A long lane that teaches its own rules. First a slow slit with nothing else around. Then a rat runs over a plate before you do. Then you use a plate against a swarm.',
-        notes: ['Arrows are light hits: 2 damage to a hero. One is enough for a rat.', 'A plate gives you one second to walk out of its row.', 'The iron ring uses the chain from mission 1, so it needs no tutorial.'],
+        caption: 'A sketch of the lane’s pieces, laid out in a straight line: a slow slit with nothing else around, a rat that runs over a plate before you do, then a plate used against a swarm. The mission’s lane is longer, with three winches to hold.',
+        notes: [`Arrows are light hits: ${WALL_ARROW.damage} damage to a hero, ${WALL_ARROW.creatureDamage} to anything else. One is enough for a rat.`, `A plate gives you ${WALL_ARROW.warnSec} seconds to step out of its row.`, 'The iron ring uses the chain from mission 1, so it needs no tutorial.'],
         cols: WALK.view,
         rows: WALK.rows,
         seconds: 46,
@@ -319,8 +324,8 @@ export const PRISON_DEMOS: readonly DemoDef[] = [
     {
         id: 'bell',
         title: 'Mission 3: the bell',
-        caption: 'The Jailor rings it from his yard, where you can see him. Every lamp goes out but two. Four seconds later the dark runs through the block, and only the lit cells are safe.',
-        notes: ['12 damage, as much as his own big attacks, but with four seconds of warning.', 'The nearest lit cell may have somebody in it.', 'A chain never keeps you from safety: one lit cell is always in reach.'],
+        caption: `A sketch on a small block. The Jailor rings it from his yard, where you can see him. Every lamp goes out but two, and only the lit cells are safe. In the mission the dark comes ${LIGHTS_OUT.warnSec} seconds after the bell, ${LIGHTS_OUT.lastWarnSec} once the winch is turned.`,
+        notes: [`${LIGHTS_OUT.damage} damage, as much as his own big attacks, with far more warning. Only heroes are hurt by it.`, 'The nearest lit cell may have somebody in it.', 'A chain never keeps you from safety: one lit cell is always in reach.'],
         ...BLOCK,
         seconds: 37,
         create: (players) => new BellDemo(players),

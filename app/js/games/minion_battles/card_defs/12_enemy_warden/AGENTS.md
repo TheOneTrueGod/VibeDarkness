@@ -15,4 +15,5 @@ The elites of the prison wing: the Jailor's chain, strip and slam a size smaller
 - **A Warden's stake** breaks at the third hit, however hard the hits are (`WARDEN_STAKE_HITS`), and so does the one of an iron ring in the floor; the Jailor's posts have health.
 - **What crosses the gap** to a slam or a strip is `WARDEN_SLAM_REACH` and `WARDEN_STRIP_REACH` (see `StrikeReach`): drawing only.
 - **No chains for now:** while the battle variable `WARDEN_NO_CHAINS_VARIABLE` is 1 or more, no Warden throws one (`unlessVariable` in the script). A mission sets it while everybody has to run.
+- **The Jailor on his rounds** (`jailor_on_rounds`, Lights Out) is not a Warden and not the boss: an intangible figure in the yard that nothing can aim at or hurt, moved by the `rounds` director (`game/directors/`).
 - No `aiSettings` on `ENEMY_IRON_WARDEN` or `ENEMY_HEAD_WARDEN`: they would make him step back while a cast recovers.

@@ -133,7 +133,7 @@ function FurnishedMap({ missionId, zoom, col, row, span, doodads, tiles, gates, 
 export const MISSION_FURNISHINGS_STORY: StorybookEntry = {
     id: 'mission-furnishings',
     name: 'Mission Furnishings',
-    description: "A mission's map at battle start with its doodads, special tiles and gates, fully lit and without units.",
+    description: "A mission's map at battle start with its doodads, special tiles and gates, fully lit and without units. The prison's traps and bell have their own entries: castle-traps and shelter-strike.",
     controls: [
         {
             kind: 'select',
