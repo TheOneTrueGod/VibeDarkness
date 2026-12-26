@@ -29,7 +29,7 @@ import {
 } from '../components/battleNotices';
 import { useBattleAbilityBarSlots } from './battlePhase/BattleAbilityBar';
 import BattleUISlotLayout from '../../../../components/battleUILayout/BattleUISlotLayout';
-import ColumnSlotLobbySidebar from '../../../../components/battleUILayout/ColumnSlotLobbySidebar';
+import { battleRightColumn } from '../../../../components/battleUILayout/battleRightColumn';
 import ColumnSlotPartyAndActions from '../components/battleUiSlots/ColumnSlotPartyAndActions';
 import CornerSlotBattleDetails from '../components/battleUiSlots/CornerSlotBattleDetails';
 import type { PlayerTileOrderContext } from '../components/playerTileIndicator';
@@ -139,26 +139,6 @@ function getCanvasTopRightRect(el: HTMLElement | null) {
     if (!el) return null;
     const r = el.getBoundingClientRect();
     return { left: r.right - 240, top: r.top + 8, width: 240, height: 80 };
-}
-
-/**
- * The battle's right column: GameScreen's lobby sidebar (header buttons + objectives) with the combat log
- * in its children area, filling the rest of the column. GameScreen builds the sidebar element, so the log
- * goes in by cloning it; anything else (no sidebar, a different element) stacks the log under it.
- */
-function renderBattleRightColumn(sidebarSlot: React.ReactNode, combatLog: React.ReactNode): React.ReactNode {
-    if (React.isValidElement<{ children?: React.ReactNode; childrenMinHeightPx?: number }>(sidebarSlot)
-        && sidebarSlot.type === ColumnSlotLobbySidebar) {
-        return React.cloneElement(sidebarSlot, { childrenMinHeightPx: COMBAT_LOG_MIN_HEIGHT_PX }, combatLog);
-    }
-    return (
-        <div className="flex h-full min-h-0 w-full flex-col">
-            {sidebarSlot}
-            <div className="flex min-h-0 flex-1 flex-col" style={{ minHeight: COMBAT_LOG_MIN_HEIGHT_PX }}>
-                {combatLog}
-            </div>
-        </div>
-    );
 }
 
 /** How long a non-host waits on the host before the loading screen says it is waiting for the party. */
@@ -718,6 +698,12 @@ export default function BattlePhase({
     const itsUnitId = itsActive && its ? its.unitId : null;
     const itsAbility = itsAbilityId ? getAbility(itsAbilityId) : null;
 
+    const { rightColumn, rightColumnCompact } = battleRightColumn(
+        sidebarSlot,
+        <CombatLogPanel getEngine={getBattleEngine} />,
+        COMBAT_LOG_MIN_HEIGHT_PX,
+    );
+
     return (
         <>
             <BattleUISlotLayout
@@ -746,7 +732,12 @@ export default function BattlePhase({
                         showWebRtcConnectionStatus={showWebRtcConnectionStatus}
                     />
                 }
-                rightColumn={renderBattleRightColumn(sidebarSlot, <CombatLogPanel getEngine={getBattleEngine} />)}
+                rightColumn={rightColumn}
+                collapsibleColumns={{
+                    leftLabel: 'party and actions',
+                    rightLabel: 'combat log',
+                    rightColumnCompact,
+                }}
                 center={
                     <div className="relative flex h-full min-h-0 w-full flex-col">
                         <div ref={battleCanvasAreaRef} className="relative flex min-h-0 flex-1 flex-col">
@@ -822,7 +813,7 @@ export default function BattlePhase({
                         {isAdmin && adminHasNoUnits && (
                             <button
                                 type="button"
-                                className="absolute right-3 top-3 z-20 rounded border border-amber-600/60 bg-amber-900/70 px-3 py-1.5 text-xs text-amber-200 hover:bg-amber-800/80"
+                                className="absolute right-[calc(var(--battle-overlay-right,0px)+0.75rem)] top-3 z-20 rounded border border-amber-600/60 bg-amber-900/70 px-3 py-1.5 text-xs text-amber-200 hover:bg-amber-800/80"
                                 onClick={() => requestDebugTab('admin')}
                             >
                                 Admin: join battle

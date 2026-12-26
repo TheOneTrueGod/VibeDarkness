@@ -3,9 +3,12 @@
  * pre/post-mission story phases so both look and behave consistently.
  *
  * Every region is always present and sized independently of its contents (fixed width/height,
- * clips at that size); an omitted slot still renders its container, just empty.
+ * clips at that size); an omitted slot still renders its container, just empty. The one exception: with
+ * `collapsibleColumns`, the player can hide either side column to widen the center.
  */
 import React from 'react';
+import ColumnCollapseButton from './ColumnCollapseButton';
+import { useColumnCollapsed } from './useColumnCollapsed';
 
 /** Height of the bottom band (corners + row); fixed regardless of what's slotted in. */
 export const BOTTOM_BAND_HEIGHT_PX = 238;
@@ -26,6 +29,13 @@ interface BattleUISlotLayoutProps {
     leftColumn?: React.ReactNode;
     center: React.ReactNode;
     rightColumn?: React.ReactNode;
+    /** Adds the double-chevron buttons that hide and bring back the side columns (the battle). */
+    collapsibleColumns?: {
+        leftLabel: string;
+        rightLabel: string;
+        /** Floats over the center's top right while the right column is hidden. */
+        rightColumnCompact?: React.ReactNode;
+    };
     bottomLeftCorner?: React.ReactNode;
     /** Set false to let bottomLeftCorner's content fill the corner edge-to-edge. Defaults to true. */
     bottomLeftCornerPadded?: boolean;
@@ -42,6 +52,7 @@ export default function BattleUISlotLayout({
     leftColumn,
     center,
     rightColumn,
+    collapsibleColumns,
     bottomLeftCorner,
     bottomLeftCornerPadded = true,
     bottomRow,
@@ -49,6 +60,14 @@ export default function BattleUISlotLayout({
     bottomRightCornerPadded = true,
     bottomRowClassName,
 }: BattleUISlotLayoutProps) {
+    const [leftCollapsedPref, toggleLeft] = useColumnCollapsed('left');
+    const [rightCollapsedPref, toggleRight] = useColumnCollapsed('right');
+    const leftCollapsed = collapsibleColumns != null && leftCollapsedPref;
+    const rightCollapsed = collapsibleColumns != null && rightCollapsedPref;
+    const floatingRight = rightCollapsed ? collapsibleColumns?.rightColumnCompact : null;
+    // Center overlays anchored to the right read `--battle-overlay-right` to stay clear of the floating panel.
+    const centerStyle = floatingRight ? ({ '--battle-overlay-right': '20rem' } as React.CSSProperties) : undefined;
+
     return (
         <div
             className="flex h-full min-h-0 w-full justify-center"
@@ -69,16 +88,46 @@ export default function BattleUISlotLayout({
                 </div>
 
                 <div className="flex min-h-0 flex-1 flex-row">
+                    {!leftCollapsed && (
+                        <div
+                            className="flex w-80 shrink-0 min-h-0 flex-col overflow-hidden border-l border-r border-border-custom"
+                            style={{ backgroundColor: GRADIENT_CENTER_COLOR }}
+                        >
+                            {leftColumn}
+                        </div>
+                    )}
                     <div
-                        className="flex w-80 shrink-0 min-h-0 flex-col overflow-hidden border-l border-r border-border-custom"
-                        style={{ backgroundColor: GRADIENT_CENTER_COLOR }}
+                        className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+                        style={centerStyle}
                     >
-                        {leftColumn}
+                        {center}
+                        {floatingRight ? (
+                            <div className="absolute right-0 top-0 z-20 max-h-full w-80 overflow-y-auto rounded-bl border-b border-l border-border-custom shadow-lg">
+                                {floatingRight}
+                            </div>
+                        ) : null}
+                        {collapsibleColumns && (
+                            <>
+                                <ColumnCollapseButton
+                                    side="left"
+                                    collapsed={leftCollapsed}
+                                    label={collapsibleColumns.leftLabel}
+                                    onToggle={toggleLeft}
+                                />
+                                <ColumnCollapseButton
+                                    side="right"
+                                    collapsed={rightCollapsed}
+                                    label={collapsibleColumns.rightLabel}
+                                    onToggle={toggleRight}
+                                />
+                            </>
+                        )}
                     </div>
-                    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{center}</div>
-                    <div className="flex w-80 shrink-0 min-h-0 flex-col overflow-hidden border-r border-border-custom">
-                        {rightColumn}
-                    </div>
+                    {!rightCollapsed && (
+                        <div className="flex w-80 shrink-0 min-h-0 flex-col overflow-hidden border-r border-border-custom">
+                            {rightColumn}
+                        </div>
+                    )}
                 </div>
 
                 <div

@@ -29,6 +29,13 @@ export function useHudEffectCanvasBridge(
             hudEffectCanvasRef.current?.setCanvasPageOffset(rect.left, rect.top);
         };
         window.addEventListener('resize', onResize);
-        return () => window.removeEventListener('resize', onResize);
-    }, [battleCanvasAreaRef, hudEffectCanvasRef]);
+        // The canvas also moves without the window changing size: hiding a side column.
+        const el = battleCanvasAreaRef.current;
+        const observer = el && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+        if (el) observer?.observe(el);
+        return () => {
+            window.removeEventListener('resize', onResize);
+            observer?.disconnect();
+        };
+    }, [battleInitPhase, battleCanvasAreaRef, hudEffectCanvasRef]);
 }

@@ -32,7 +32,7 @@ export default function CornerSlotBattleDetails({
 
     return (
         <div
-            className="pointer-events-auto absolute right-2 top-2 z-20 flex max-w-[min(16rem,calc(100%-1rem))] flex-col items-stretch gap-1.5 rounded-lg border border-border-custom bg-dark-900/80 p-1.5"
+            className="pointer-events-auto absolute right-[calc(var(--battle-overlay-right,0px)+0.5rem)] top-2 z-20 flex max-w-[min(16rem,calc(100%-1rem))] flex-col items-stretch gap-1.5 rounded-lg border border-border-custom bg-dark-900/80 p-1.5"
             data-testid={TestIds.battleDetails}
             aria-label="Battle details"
         >

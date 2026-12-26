@@ -7,7 +7,7 @@
  */
 import React, { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import BattleUISlotLayout from '../../../../../components/battleUILayout/BattleUISlotLayout';
-import ColumnSlotLobbySidebar from '../../../../../components/battleUILayout/ColumnSlotLobbySidebar';
+import { battleRightColumn } from '../../../../../components/battleUILayout/battleRightColumn';
 import { useDelayedFlag } from '../../../../../hooks/useDelayedFlag';
 import type { BattleSession, BattleSessionEvent } from '../../../game/BattleSession';
 import type { RealtimeInputUiState } from '../../../game/realtimeInput/RealtimeInputController';
@@ -63,24 +63,6 @@ function getCanvasTopRightRect(el: HTMLElement | null) {
     if (!el) return null;
     const r = el.getBoundingClientRect();
     return { left: r.right - 240, top: r.top + 8, width: 240, height: 80 };
-}
-
-/** GameScreen's lobby sidebar with the combat log in its children area; any other sidebar gets the log below it. */
-function renderRightColumn(sidebarSlot: React.ReactNode, combatLog: React.ReactNode): React.ReactNode {
-    if (
-        React.isValidElement<{ children?: React.ReactNode; childrenMinHeightPx?: number }>(sidebarSlot)
-        && sidebarSlot.type === ColumnSlotLobbySidebar
-    ) {
-        return React.cloneElement(sidebarSlot, { childrenMinHeightPx: COMBAT_LOG_MIN_HEIGHT_PX }, combatLog);
-    }
-    return (
-        <div className="flex h-full min-h-0 w-full flex-col">
-            {sidebarSlot}
-            <div className="flex min-h-0 flex-1 flex-col" style={{ minHeight: COMBAT_LOG_MIN_HEIGHT_PX }}>
-                {combatLog}
-            </div>
-        </div>
-    );
 }
 
 export default function RealtimeBattlePhase({
@@ -212,6 +194,12 @@ export default function RealtimeBattlePhase({
     const { net, input } = battle;
     const playerUnit = engine.getLocalPlayerUnit() ?? null;
 
+    const { rightColumn, rightColumnCompact } = battleRightColumn(
+        sidebarSlot,
+        <CombatLogPanel getEngine={getBattleEngine} />,
+        COMBAT_LOG_MIN_HEIGHT_PX,
+    );
+
     return (
         <>
             <BattleUISlotLayout
@@ -225,7 +213,12 @@ export default function RealtimeBattlePhase({
                         showWebRtcConnectionStatus={Object.keys(players).length > 1}
                     />
                 }
-                rightColumn={renderRightColumn(sidebarSlot, <CombatLogPanel getEngine={getBattleEngine} />)}
+                rightColumn={rightColumn}
+                collapsibleColumns={{
+                    leftLabel: 'party and actions',
+                    rightLabel: 'combat log',
+                    rightColumnCompact,
+                }}
                 center={
                     <div className="relative flex h-full min-h-0 w-full flex-col">
                         <div ref={battleCanvasAreaRef} className="relative flex min-h-0 flex-1 flex-col">

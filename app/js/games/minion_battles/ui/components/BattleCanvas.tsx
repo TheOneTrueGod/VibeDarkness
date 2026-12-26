@@ -11,6 +11,8 @@ import type { GameEngine } from '../../game/GameEngine';
 import type { Camera } from '../../game/Camera';
 import { canStartDragPan } from './canStartDragPan';
 
+/** A width change this big resizes even within one bucket (a side column hidden or shown). */
+const RESIZE_WIDTH_JUMP_PX = 200;
 /** Resize buckets — module scope so ResizeObserver effect deps stay stable. */
 const WIDTH_THRESHOLDS = [400, 560, 720, 880, 1040, 1200, 1600];
 const HEIGHT_THRESHOLDS = [300, 420, 540, 660, 780, 900, 1200];
@@ -205,7 +207,7 @@ export default function BattleCanvas({
     }, [engine, camera, renderer, targetingStateRef, clearResumeAutoFollowTimer, followLocalPlayer, isRealTime]);
 
     // Handle resize — only when size crosses a threshold to avoid flicker from small layout changes
-    const lastBucketRef = useRef({ wBucket: -1, hBucket: -1 });
+    const lastBucketRef = useRef({ wBucket: -1, hBucket: -1, width: 0 });
     useEffect(() => {
         const container = containerRef.current;
         if (!container) return;
@@ -223,8 +225,13 @@ export default function BattleCanvas({
                 if (w <= 0 || h <= 0) continue;
                 const wBucket = getBucket(w, WIDTH_THRESHOLDS);
                 const hBucket = getBucket(h, HEIGHT_THRESHOLDS);
-                if (wBucket !== lastBucketRef.current.wBucket || hBucket !== lastBucketRef.current.hBucket) {
-                    lastBucketRef.current = { wBucket, hBucket };
+                const last = lastBucketRef.current;
+                if (
+                    wBucket !== last.wBucket ||
+                    hBucket !== last.hBucket ||
+                    Math.abs(w - last.width) >= RESIZE_WIDTH_JUMP_PX
+                ) {
+                    lastBucketRef.current = { wBucket, hBucket, width: w };
                     renderer.resize(w, h);
                     camera.setViewportSize(w, h);
                 }
