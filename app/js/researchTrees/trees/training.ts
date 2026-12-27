@@ -10,7 +10,6 @@ import { LIGHT_TREE_ID } from './light';
 import { ARMORY_TREE_ID } from './armory';
 import { STORM_TREE_ID } from './storm';
 import { GRAVITY_NODE_CORE, GRAVITY_TREE_ID } from './gravity';
-import { ROUND_DURATION } from '../../games/minion_battles/game/gameConstants';
 import { WINDDANCER_TREE_ID, WINDDANCER_NODE_CORE, WINDDANCER_NODE_GALE_SPIN, WINDDANCER_NODE_WHIRLING_EDGE } from './winddancer';
 import {
     GALE_SPIN_ABILITY_ID,
@@ -479,7 +478,7 @@ export const trainingTree: ResearchTreeDef = {
         {
             id: TRAINING_NODE_DEEP_WELL,
             title: 'Deep Well',
-            description: `+{${DEEP_WELL_GRAVITY_MAX_ADD}} max Gravity. Gravity builds +{${DEEP_WELL_GRAVITY_MIN_PER_ROUND_ADD / ROUND_DURATION}}/s when alone, up to +{${DEEP_WELL_GRAVITY_MAX_PER_ROUND_ADD / ROUND_DURATION}}/s when grazing.`,
+            description: `+{${DEEP_WELL_GRAVITY_MAX_ADD}} max Gravity, and it builds faster.`,
             flavorText: 'Your pull runs deeper, and danger feeds it faster.',
             order: 89,
             tier: CORE_UPGRADE_TRAINING_TIER,

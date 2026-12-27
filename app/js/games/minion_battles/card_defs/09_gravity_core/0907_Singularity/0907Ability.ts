@@ -11,6 +11,7 @@
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
+import { TOOLTIP_BLANK_LINE } from '../../../abilities/tooltipLineSegments';
 import { nullHitbox } from '../../../hitboxes';
 import { resolveSelectStepAim } from '../../../abilities/targeting';
 import type { Unit } from '../../../game/units/Unit';
@@ -204,8 +205,9 @@ export const SingularityAbility_0907 = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Deal {${SINGULARITY_DAMAGE}} damage to the first {${SINGULARITY_MAX_HITS}} enemies, then {Knockback ${SINGULARITY_KNOCKBACK_TIER}}`,
-            `Nearby enemies are nudged toward it up to {${SINGULARITY_PULL_NUDGES.length}} times for {${SINGULARITY_PULL_DAMAGE}} damage, up to {${SINGULARITY_PULSE_MAX_TARGETS}} enemies`,
+            `Fire a projectile that deals {${SINGULARITY_DAMAGE}} damage`,
+            TOOLTIP_BLANK_LINE,
+            `As it travels, it pulses dealing {${SINGULARITY_PULL_DAMAGE}} damage and {pulling} enemies towards it`,
         ];
     },
 

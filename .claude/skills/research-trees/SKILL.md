@@ -150,6 +150,6 @@ Comfortable **ResearchNodeCard**s share one height: title, a reserved 3-line des
 Open the Storybook's Research Cards entry with the node in the URL: `/campaign/ideas/storybook/research-cards?node=<title, id or text>&pin=1` shows just the matching cards, each with its hover tooltip (flavour, before/after, stat reminder cards) pinned open beside it; add `&level=2` for a leveled node. No login needed. Do not build a preview page. See "Checking UI visually" in `CLAUDE.md`.
 
 ### Text formatting
-Node `description` and `flavorText` copy follows **Research nodes [Canon]** in `.claude/skills/narrative/writing-style-abilities/STYLE.md`: the description is mechanical, the flavour text tells the tree's fantasy.
+Node `description` and `flavorText` copy follows **Research nodes [Canon]** in `.claude/skills/narrative/writing-style-abilities/STYLE.md`: the description is a one-sentence, high-level summary, the flavour text tells the tree's fantasy.
 
 Use `{highlighted}` token syntax in node description strings to render magnitude words in yellow. Use `DescriptiveValue` enum values (`DescriptiveValue.Tiny`, etc.) from `researchTrees/descriptiveValue.ts` for consistent magnitude labels.

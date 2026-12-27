@@ -25,16 +25,18 @@ describe('Gravity Shield research', () => {
     });
 });
 
-describe('Gravity research copy and costs', () => {
-    it('describes Gravity Core without aimed Force Push, and states the starting Gravity', () => {
+describe('Gravity research grants and costs', () => {
+    it('grants the starting Gravity from Gravity Core', () => {
         const node = gravityTree.nodes.find((n) => n.id === GRAVITY_NODE_CORE);
-        expect(node?.description.includes('aimed')).toBe(false);
-        expect(node?.description).toContain(`{${GRAVITY_CORE_MISSION_START_AMOUNT}} Gravity`);
+        expect(node?.effects).toContainEqual({
+            type: 'grantMissionStartResource',
+            resourceId: 'gravity',
+            amount: GRAVITY_CORE_MISSION_START_AMOUNT,
+        });
     });
 
-    it('describes Gravity Locus as a slow push or pull in the field', () => {
+    it('prices Gravity Locus', () => {
         const node = gravityTree.nodes.find((n) => n.id === GRAVITY_NODE_GRAVITY_LOCUS);
-        expect(node?.description).toMatch(/drawing enemies in or driving them away/);
         expect(node?.cost).toEqual({
             attunement: GRAVITY_LOCUS_ATTUNEMENT_COST,
             vigor: GRAVITY_LOCUS_VIGOR_COST,

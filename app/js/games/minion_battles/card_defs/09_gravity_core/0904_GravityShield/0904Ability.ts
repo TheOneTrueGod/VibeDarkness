@@ -15,6 +15,7 @@ import { AbilityEventType } from '../../../abilities/Ability';
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import { defineAbility } from '../../../abilities/defineAbility';
+import { TOOLTIP_BLANK_LINE } from '../../../abilities/tooltipLineSegments';
 import { spawnCasterChargeUpEffect } from '../../../abilities/casterChargeUpVisual';
 import { getAbilityModifier } from '../../../abilities/abilityModifierHelpers';
 import { getCasterAbilityModifier, getShieldMaxHits, getShieldValue } from '../../../abilities/abilityModifierScales';
@@ -189,7 +190,9 @@ export const GravityShieldAbility = defineAbility({
         const refund = GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND + (mod.resourceGainFlat ?? 0);
         const refundBlocks = GRAVITY_SHIELD_REFUND_BLOCKS + (mod.triggerCapFlat ?? 0);
         return [
-            `Give an ally a {*${floor}} {Constant Shield}. It lasts for {${hits}} hits or {${GRAVITY_SHIELD_DURATION_SECONDS}} seconds, and the first {${refundBlocks}} hits grant {${refund}} Gravity each`,
+            `Give an ally a {*${floor}} {Constant Shield} for {${GRAVITY_SHIELD_DURATION_SECONDS}} seconds or {${hits}} hits`,
+            TOOLTIP_BLANK_LINE,
+            `The first {${refundBlocks}} hits grant you {${refund}} Gravity each`,
         ];
     },
 });

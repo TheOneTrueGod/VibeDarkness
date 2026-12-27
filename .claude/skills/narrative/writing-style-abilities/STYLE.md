@@ -11,8 +11,9 @@ Use **`[Canon]` / `[Draft]` / `[Open]`** on section headings per `narrative-hub`
 
 Card text is **card-game text**, as in Slay the Spire or Hearthstone: rules printed on a card, not prose that explains them. Write the fewest words that let someone play the card. A pill, a number or a keyword alone is a complete description.
 
-- **Length:** one clause for the action. Keywords sit in that clause. A second line only when there is a second action. Longer than that, the extra belongs on a reminder card or in flavour text.
+- **Length:** one clause for the action. Keywords sit in that clause. A second line only when there is a second action; set it apart with `TOOLTIP_BLANK_LINE` (`abilities/tooltipLineSegments.ts`). Longer than that, the extra belongs on a reminder card or in flavour text.
 - Lead with the verb and the numbers: what it deals, to how many, how often.
+- Say what the card does before its limits. Leave out caps and side rules a player does not need to use it (most targets per pulse, what happens to structures), unless research changes that number: then keep it, so the upgrade shows.
 - Numbers are `{dynamic stat}` tokens; stats and resources are pills (`statPillToken`, resource pills), never spelled out beside the pill.
 - No feelings, imagery or lore. That belongs in flavour text (below).
 
@@ -78,6 +79,8 @@ Real trims. Add a pair here whenever a description gets cut down in review.
 |--------|-------|
 | `{attack +2} per level. Each Attack adds {10%} damage.` | `{attack +2}`, with the Attack reminder card `{attack +1} = {+10%} damage` |
 | `Command the nearest pet to slam a bramble patch, dealing damage and leaving lanternite-style thorns that slow movement and damage shadow creatures.` | `Your spirit deals {7} damage and leaves {Brambles}`, with the Brambles reminder card |
+| `Deal {4} damage to the first {5} enemies, then {Knockback 3}` / `Nearby enemies are nudged toward it up to {4} times for {1} damage, up to {5} enemies` | `Fire a projectile that deals {4} damage` / blank line / `As it travels, it pulses dealing {1} damage and {pulling} enemies towards it` |
+| Gravity Core node: `You learn to feel the pull between things, and to grip it. Danger passing close strengthens your grip, and you can wrap an ally in it to shield them. Start each mission with {4} Gravity.` | `Use the power of gravity to control your opponents' movement.` |
 
 ### Card flavour text [Canon]
 
@@ -136,7 +139,7 @@ Another tense of a keyword opens its reminder only when that form is registered.
 
 ### Nudge, Stagger, and Gust [Canon]
 
-A non-interrupting nudge is not `{Knockback}`. Swords, wind attacks, and the singularity well nudge. Write "nudge". `{Knockback}` interrupts and pushes. `{Pull}` is the same mechanic toward the source.
+A non-interrupting nudge is not `{Knockback}`. Swords and wind attacks nudge. Write "nudge". Singularity's steady tug is `{pulling}`: highlighted, with no reminder card, because the Pull card says it interrupts. `{Knockback}` interrupts and pushes. `{Pull}` is the same mechanic toward the source.
 
 `{Stagger}` is the weak stun: the target cannot move or act, and armour absorbs it without spending a charge. Do not write "staggered" in plain words.
 
@@ -156,9 +159,9 @@ Slow movement during a windup is not shown. Only the `swift` preset adds `{Swift
 
 ## Research nodes [Canon]
 
-`description` follows the same card-game rules as card text (above): pills, keywords and numbers, one short line, the cut list applies. The tree's voice goes only in `flavorText`.
+`description` is a high-level summary: one short, flavourful sentence that says what the node lets you do and fits the card's 3 lines. It does not list every part of the node or its numbers; the abilities and before / after numbers are on the node's hover tooltip. No "You learn to".
 
-- A node that adds or changes a card names the card; the card's own tooltip on the node's hover gives the details, so do not repeat them.
+- A node that upgrades a card names the card (`Stretch Gravity Locus to catch more enemies in its grip.`).
 - A node that changes a stat or resource is just the pill: `{health +20}`, `{attack +2}`.
 
 `flavorText` leans into what the research tree is doing: the fantasy of that tree, told through this node.

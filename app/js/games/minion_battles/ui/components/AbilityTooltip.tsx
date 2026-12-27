@@ -107,6 +107,8 @@ const TOOLTIP_WIDTH = 180;
 const TOOLTIP_HEIGHT = 200;
 const KEYWORD_CARD_WIDTH = 150;
 const LINE_HEIGHT = 1.35;
+/** Gives an empty line (`TOOLTIP_BLANK_LINE`) height; with the gaps either side it is about one line of text. */
+const BLANK_LINE_CLASS = '[&>div:empty]:h-2';
 
 export default function AbilityTooltip({
     title,
@@ -147,7 +149,7 @@ export default function AbilityTooltip({
                         &times;
                     </button>
                 </div>
-                <div className="text-gray-200 text-xs leading-relaxed space-y-1">
+                <div className={`text-gray-200 text-xs leading-relaxed space-y-1 ${BLANK_LINE_CLASS}`}>
                     {displayLines.map((segs, i) => (
                         <div key={i} style={{ lineHeight: LINE_HEIGHT }}>
                             {renderSegmentSpans(segs, 'text-muted')}
@@ -271,7 +273,7 @@ export function AbilityTooltipCards({
                 style={{ width: TOOLTIP_WIDTH, minHeight: TOOLTIP_HEIGHT }}
             >
                 <h3 className="text-white font-bold text-xs mb-4 text-center">{title}</h3>
-                <div className="text-xs space-y-1" style={{ lineHeight: LINE_HEIGHT }}>
+                <div className={`text-xs space-y-1 ${BLANK_LINE_CLASS}`} style={{ lineHeight: LINE_HEIGHT }}>
                     {content}
                 </div>
                 {shownFlavor && <p className="mt-3 text-xs italic text-muted">{shownFlavor}</p>}

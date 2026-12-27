@@ -64,11 +64,10 @@ const LIFT_CAST_END = GRAVITY_INVERSION_PREFIRE_TIME + GRAVITY_INVERSION_ACTIVE_
 const HOWL_SHOCKWAVE_EFFECT_TYPE = 'HowlShockwave';
 
 const TOOLTIP_LINES = [
-    `Lift up to {{MAX_TARGETS}} enemies, then slam them for {{DAMAGE}} damage, {Knockback 1} and {Stun ${GRAVITY_INVERSION_LANDING_STUN_SECONDS}}`,
+    `Lift nearby enemies, then slam them down for {{DAMAGE}} damage and {Stun ${GRAVITY_INVERSION_LANDING_STUN_SECONDS}}`,
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
-    MAX_TARGETS: { kind: 'plain', value: GRAVITY_INVERSION_MAX_TARGETS },
     LIFT_DURATION: { kind: 'plain', value: GRAVITY_INVERSION_LIFT_DURATION, decimals: 1 },
     DAMAGE: { kind: 'damage', base: GRAVITY_INVERSION_SLAM_DAMAGE },
 };

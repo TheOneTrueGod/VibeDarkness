@@ -84,8 +84,7 @@ export const gravityTree: ResearchTreeDef = {
         {
             id: GRAVITY_NODE_CORE,
             title: 'Gravity Core',
-            description:
-                `You learn to feel the pull between things, and to grip it. Danger passing close strengthens your grip, and you can wrap an ally in it to shield them. Start each mission with {${GRAVITY_CORE_MISSION_START_AMOUNT}} Gravity.`,
+            description: "Use the power of gravity to control your opponents' movement.",
             flavorText: 'Everything leans on everything else. You learn to lean back.',
             order: 5,
             tier: 10,
@@ -116,8 +115,7 @@ export const gravityTree: ResearchTreeDef = {
         {
             id: GRAVITY_NODE_GRAVITY_LOCUS,
             title: 'Gravity Locus',
-            description:
-                'You learn to fix the pull to one spot, drawing enemies in or driving them away.',
+            description: 'Anchor gravity to one spot, drawing enemies in or driving them away.',
             flavorText: 'You tie a knot in the pull, and the ground bends around it.',
             order: 10,
             tier: 11,
@@ -140,8 +138,7 @@ export const gravityTree: ResearchTreeDef = {
         {
             id: GRAVITY_NODE_REPULSE,
             title: 'Repulse',
-            description:
-                "You learn to end Gravity Locus with one last, stronger pulse that throws enemies clear.",
+            description: 'Gravity Locus ends in a burst that throws enemies clear.',
             flavorText: 'What was pulled together does not stay together.',
             order: 11,
             tier: 12,
@@ -192,7 +189,7 @@ export const gravityTree: ResearchTreeDef = {
         {
             id: GRAVITY_NODE_EASE_BURDENS,
             title: 'Ease Burdens',
-            description: 'You learn to lift the weight from an ally, so they move faster than the world around them.',
+            description: 'Make an ally weightless, and faster than the world around them.',
             flavorText: 'Lift the weight from one pair of shoulders and the whole world feels heavier.',
             order: 15,
             tier: 12,
@@ -237,8 +234,7 @@ export const gravityTree: ResearchTreeDef = {
         {
             id: GRAVITY_NODE_LEADEN_SHIELD,
             title: 'Leaden Shield',
-            description:
-                'You learn to pull the air tighter. Gravity Shield absorbs more hits and returns more Gravity.',
+            description: 'Thicken Gravity Shield to absorb more hits and return more Gravity.',
             flavorText: 'Blades sink into it like stones into mud.',
             order: 14,
             tier: 12,
@@ -266,8 +262,7 @@ export const gravityTree: ResearchTreeDef = {
         {
             id: GRAVITY_NODE_LANDSLIDE,
             title: 'Landslide',
-            description:
-                'You learn to haul from farther away. Collapse reaches further, pulls more enemies and hits harder.',
+            description: 'Collapse reaches farther and drags in a bigger crowd.',
             flavorText: 'The whole slope comes down at once.',
             order: 16,
             tier: 12,
@@ -296,8 +291,7 @@ export const gravityTree: ResearchTreeDef = {
         {
             id: GRAVITY_NODE_WIDE_LOCUS,
             title: 'Wide Locus',
-            description:
-                'You learn to spread the hold. Pull reaches further, and Push runs twice as far ahead and wider.',
+            description: 'Stretch Gravity Locus to catch more enemies in its grip.',
             flavorText: 'The ground bends a little further every time.',
             order: 17,
             tier: 12,

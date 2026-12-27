@@ -68,6 +68,7 @@ import {
     formatTooltipLegacyLines,
     type TooltipTokenBindings,
 } from '../../../abilities/tooltipTokens';
+import { TOOLTIP_BLANK_LINE } from '../../../abilities/tooltipLineSegments';
 import {
     COLLISION_CLASH_EFFECT_TYPE,
     TERRAIN_IMPACT_EFFECT_TYPE,
@@ -99,13 +100,13 @@ const COOLDOWN_END = RELEASE_END + FORCE_PUSH_COOLDOWN_DURATION;
 const PUNCH_IMPACT_AT = 0.35;
 
 const TOOLTIP_LINES = [
-    'Fling an enemy. It deals {{ENEMY_DAMAGE}} damage to enemies it hits and takes {{FLUNG_DAMAGE}} damage',
-    'It takes {{WALL_DAMAGE}} damage from a wall and {{KNOCKBACK}}',
+    'Fling an enemy, dealing {{ENEMY_DAMAGE}} damage and {{KNOCKBACK}} to others it hits',
+    TOOLTIP_BLANK_LINE,
+    'If it hits a wall, it takes {{WALL_DAMAGE}} damage',
 ] as const;
 
 const TOOLTIP_BINDINGS: TooltipTokenBindings = {
     ENEMY_DAMAGE: { kind: 'damage', base: FORCE_PUSH_ENEMY_DAMAGE },
-    FLUNG_DAMAGE: { kind: 'damage', base: FORCE_PUSH_FLUNG_HIT_DAMAGE },
     WALL_DAMAGE: { kind: 'damage', base: FORCE_PUSH_WALL_UNIT_DAMAGE },
     KNOCKBACK: { kind: 'knockback', tier: FORCE_PUSH_KNOCKBACK_TIER },
 };

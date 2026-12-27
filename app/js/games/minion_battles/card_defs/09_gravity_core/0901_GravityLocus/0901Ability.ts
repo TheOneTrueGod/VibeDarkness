@@ -20,6 +20,7 @@ import { nullHitbox } from '../../../hitboxes';
 import { type CardDef } from '../../types';
 import { AbilityGroupId, formatGroupId } from '../../AbilityGroupId';
 import { defineAbility } from '../../../abilities/defineAbility';
+import { TOOLTIP_BLANK_LINE } from '../../../abilities/tooltipLineSegments';
 import type { Unit } from '../../../game/units/Unit';
 import type { ResolvedTarget } from '../../../game/types';
 import type { EngineContext } from '../../../game/EngineContext';
@@ -203,13 +204,16 @@ export const GravityLocusAbility = defineAbility({
         const mod = getAbilityModifier(gameState, undefined, CARD_ID);
         const duration = GRAVITY_LOCUS_FIELD_DURATION * (mod.durationMult ?? 1);
         const lines = [
-            `Pull: a field deals {${GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE}} damage over {${duration}} seconds and pulls enemies in`,
-            `Push: a field deals {${GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE}} damage over {${duration}} seconds and pushes enemies away`,
+            `Create a field that deals {${GRAVITY_LOCUS_FIELD_TOTAL_DAMAGE}} damage over {${duration}} seconds`,
+            TOOLTIP_BLANK_LINE,
+            'Pull: drags enemies to its center',
+            'Push: shoves enemies aside',
         ];
         if (mod.addTags?.includes('GravityRepulse')) {
             const knockbackTier = mod.knockbackTier ?? 1;
             lines.push(
-                `Repulse: it ends with a final pulse for {${mod.explosionDamageFlat ?? 0}} damage and {Knockback ${knockbackTier}}`,
+                TOOLTIP_BLANK_LINE,
+                `Ends in a burst that deals {${mod.explosionDamageFlat ?? 0}} damage and {Knockback ${knockbackTier}}`,
             );
         }
         return lines;

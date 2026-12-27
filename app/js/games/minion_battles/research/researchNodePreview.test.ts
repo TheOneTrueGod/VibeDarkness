@@ -234,8 +234,8 @@ describe('buildResearchNodePreview', () => {
         }]);
         const locus = getAbility(GRAVITY_LOCUS_ABILITY_ID);
         expect(locus).toBeDefined();
-        expect(locus!.getTooltipText(preview.beforeView).join(' ')).not.toContain('Repulse');
-        expect(locus!.getTooltipText(preview.afterView).join(' ')).toContain('Repulse');
+        expect(locus!.getTooltipText(preview.beforeView).join(' ')).not.toContain('{Knockback');
+        expect(locus!.getTooltipText(preview.afterView).join(' ')).toContain('{Knockback');
         expect(getAbilityModifier(preview.afterView, undefined, GRAVITY_LOCUS_ABILITY_ID).explosionDamageFlat)
             .toBe(GRAVITY_LOCUS_REPULSE_EXPLOSION_DAMAGE);
     });

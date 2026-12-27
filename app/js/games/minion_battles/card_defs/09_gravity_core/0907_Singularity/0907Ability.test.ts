@@ -25,7 +25,6 @@ import {
     SINGULARITY_DAMAGE,
     SINGULARITY_END_RADIUS,
     SINGULARITY_GRAVITY_COST,
-    SINGULARITY_KNOCKBACK_TIER,
     SINGULARITY_HELD_SHARE,
     SINGULARITY_LAUNCH_DURATION,
     SINGULARITY_LIFETIME,
@@ -96,8 +95,9 @@ describe('Singularity (0907)', () => {
         expect(CARD_DEF_MAP.get(SINGULARITY_ABILITY_ID)).toBeDefined();
         expect(SingularityAbility_0907.resourceCost).toEqual({ resourceId: 'gravity', amount: SINGULARITY_GRAVITY_COST });
         expect(SINGULARITY_GRAVITY_COST).toBe(4);
-        expect(SingularityAbility_0907.getTooltipText?.()[0]).toContain(`{${SINGULARITY_DAMAGE}}`);
-        expect(SingularityAbility_0907.getTooltipText?.()[0]).toContain(`{Knockback ${SINGULARITY_KNOCKBACK_TIER}}`);
+        const tooltip = SingularityAbility_0907.getTooltipText().join(' ');
+        expect(tooltip).toContain(`{${SINGULARITY_DAMAGE}} damage`);
+        expect(tooltip).toContain(`{${SINGULARITY_PULL_DAMAGE}} damage`);
 
         const node = gravityTree.nodes.find((n) => n.id === GRAVITY_NODE_SINGULARITY);
         expect(node?.title).toBe('Singularity');

@@ -305,7 +305,7 @@ registerGlossaryTerm({
 registerGlossaryTerm({
     title: 'Stagger',
     matches: ['stagger', 'staggers', 'staggered'],
-    description: 'Cannot move or act for that many seconds, and armour absorbs it without spending a charge.',
+    description: 'Briefly stops the target from moving or acting. Armour absorbs it without spending a charge.',
 });
 
 /** `{Gust}`: clears harmful ground and air effects (`ClearHostileTerrain`). */

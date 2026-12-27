@@ -3,6 +3,9 @@
  * the shape `AbilityTooltip` draws and the research inline diff compares.
  */
 
+/** A `getTooltipText` entry that draws as a blank line, to set a card's separate effects apart. */
+export const TOOLTIP_BLANK_LINE = '';
+
 /** One drawn span of a tooltip line. `dynamic` spans are the amber values; `color` overrides the colour. */
 export interface TooltipLineSegment {
     text: string;
