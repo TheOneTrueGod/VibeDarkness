@@ -1039,8 +1039,8 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         baseSpawn: ENEMY_COURT_MAGICIAN,
         characterSpriteKey: 'court_magician',
         hp: COURT_MAGICIAN_HP,
-        // Slow on foot on purpose: the party can catch him, and Blink is how he gets away.
-        speed: 55,
+        // Barely walks, on purpose: the party can catch him, and Blink is how he gets away.
+        speed: 22,
         size: 'Medium',
         stamina: 2,
         perceptionRange: 520,
