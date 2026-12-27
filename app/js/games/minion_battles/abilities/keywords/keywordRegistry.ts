@@ -301,7 +301,7 @@ registerGlossaryTerm({
     description: 'Cannot move or act for that many seconds.',
 });
 
-/** `{Stagger}` / `{Stagger 0.5}`: weak stun (`crowdControl/tryApplyStagger.ts`). The trailing number is stripped before matching. */
+/** `{Stagger}`: weak stun (`crowdControl/tryApplyStagger.ts`). Cards write it with no duration. */
 registerGlossaryTerm({
     title: 'Stagger',
     matches: ['stagger', 'staggers', 'staggered'],

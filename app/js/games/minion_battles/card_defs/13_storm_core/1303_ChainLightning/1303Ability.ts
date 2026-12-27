@@ -152,7 +152,7 @@ const strikeChain = CastBehaviours.Instant((ctx) => {
 
 const TOOLTIP_LINES = [
     'Deal {{DAMAGE}} damage. The lightning leaps to {{JUMPS}} more enemies',
-    `{Conductive} enemies are hit first, take {{BONUS}} extra damage, and {Stagger ${CHAIN_LIGHTNING_STAGGER_SECONDS}}`,
+    '{Conductive} enemies are hit first, take {{BONUS}} extra damage, and {Stagger}',
 ] as const;
 
 export const ChainLightningAbility_1303 = defineAbility({
