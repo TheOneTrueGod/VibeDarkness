@@ -14,7 +14,6 @@
 
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
 import { SEGMENT_59_44_CELL_BLOCK_NORTHWEST } from '../MapSegments/castle/59_44_cell_block_northwest';
-import { MISSION_MAP_DISABLED } from '../../types';
 import { jailorBossSetup } from './castle/castleBosses';
 import { defineCastleMission } from './castle/castleMission';
 import { gaolYardDoodads } from './castle/gaolYardDoodads';
@@ -34,7 +33,6 @@ const SCRIPT = chapter3Scripts.royal_bedchamber;
 const MAP_ROOM = SEGMENT_59_44_CELL_BLOCK_NORTHWEST.id;
 
 export const ROYAL_BEDCHAMBER = defineCastleMission({
-    disabled: MISSION_MAP_DISABLED,
     id: ROYAL_BEDCHAMBER_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,
