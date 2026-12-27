@@ -55,7 +55,6 @@ export const ResurrectAbility = defineAbility({
     maxUses: 1,
     prefireTime: RESURRECT_WINDUP,
     windupMovement: 'heavy',
-    clearMovementOnComplete: true,
     abilityTimings: [
         {
             id: 'windup',

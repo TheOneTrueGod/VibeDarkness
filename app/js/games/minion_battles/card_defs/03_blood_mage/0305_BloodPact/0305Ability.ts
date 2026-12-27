@@ -76,7 +76,6 @@ export const BloodPactAbility_0305 = defineAbility({
     prefireTime: WINDUP_DURATION,
     windupMovement: 'swift',
     aiSettings: { minRange: 0, maxRange: BLOOD_PACT_RANGE },
-    clearMovementOnComplete: true,
     abilityTimings: [
         {
             id: 'windup',

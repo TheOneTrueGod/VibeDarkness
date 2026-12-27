@@ -196,7 +196,6 @@ export const SingularityAbility_0907 = defineAbility({
     targets: [],
     windupMovement: 'heavy',
     windupMovementUntil: CAST_END,
-    clearMovementOnComplete: true,
     aiSettings: { minRange: 0, maxRange: SINGULARITY_RANGE },
 
     getRange(_caster: Unit): { minRange: number; maxRange: number } {

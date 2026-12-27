@@ -282,7 +282,6 @@ export const GravityInversionAbility = defineAbility({
     targets: [],
     windupMovement: 'heavy',
     windupMovementUntil: LIFT_CAST_END,
-    clearMovementOnComplete: true,
     aiSettings: { minRange: 0, maxRange: GRAVITY_INVERSION_AOE_RADIUS },
 
     getRange(_caster: Unit): { minRange: number; maxRange: number } {

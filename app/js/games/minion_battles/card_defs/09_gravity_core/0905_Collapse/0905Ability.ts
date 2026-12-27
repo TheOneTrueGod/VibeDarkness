@@ -409,7 +409,6 @@ export const CollapseAbility = defineAbility({
         return [];
     },
     targets: [],
-    clearMovementOnComplete: true,
     aiSettings: { minRange: 0, maxRange: COLLAPSE_CONE_LENGTH },
 
     getRange(caster: Unit): { minRange: number; maxRange: number } {

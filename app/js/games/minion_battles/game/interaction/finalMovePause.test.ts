@@ -26,7 +26,6 @@ import {
  */
 
 const ABILITY_ID = 'test_final_move_pause';
-const CLEAR_ON_COMPLETE_ID = 'test_final_move_clear_on_complete';
 const COOLDOWN_START = 0.4;
 const DASH_ID = 'test_final_move_dash';
 const DASH_END = 0.4;
@@ -42,7 +41,6 @@ const TIMINGS: AbilityTimingInterval[] = [
 
 function register(
     id: string,
-    clearMovementOnComplete: boolean,
     extra: { abilityTimings?: AbilityTimingInterval[]; innateCombo?: number; combosInto?: [] } = {},
 ): void {
     registerAbilityForTest(defineAbility({
@@ -56,7 +54,6 @@ function register(
         getRange: () => ({ minRange: 0, maxRange: 200 }),
         getTooltipText: () => [],
         abilityTimings: TIMINGS,
-        ...(clearMovementOnComplete ? { clearMovementOnComplete: true } : {}),
         ...extra,
     }));
 }
@@ -155,19 +152,18 @@ beforeAll(() => {
             clearTimeout(id as unknown as ReturnType<typeof setTimeout>),
         );
     }
-    register(ABILITY_ID, false);
-    register(CLEAR_ON_COMPLETE_ID, true);
+    register(ABILITY_ID);
     registerDash(DASH_ID);
-    register(SHORT_COOLDOWN_ID, false, {
+    register(SHORT_COOLDOWN_ID, {
         abilityTimings: [
             ...TIMINGS.slice(0, 2),
             { id: 'cooldown', start: COOLDOWN_START, end: COOLDOWN_START + 2 / 60, abilityPhase: AbilityPhase.Cooldown },
         ],
     });
     // Combo 1: any ability (itself included) may follow its first cast.
-    register(COMBO_ID, false, { innateCombo: 1 });
+    register(COMBO_ID, { innateCombo: 1 });
     // A Combo window nothing may follow (a finisher, like Gale Spin): its condition holds, no follow-up.
-    register(FINISHER_ID, false, { innateCombo: 1, combosInto: [] });
+    register(FINISHER_ID, { innateCombo: 1, combosInto: [] });
 });
 
 afterAll(() => {
@@ -304,17 +300,17 @@ describe('final move', () => {
         canon.engine.destroy();
     });
 
-    it('survives clearMovementOnComplete: the move is applied again after the cast ends', () => {
-        const { engine, player } = buildEngine(CLEAR_ON_COMPLETE_ID);
+    it('keeps the queued move after the cast ends', () => {
+        const { engine, player } = buildEngine(ABILITY_ID);
         engine.state.orderMgr.applyOrder({
             unitId: player.id,
-            abilityId: CLEAR_ON_COMPLETE_ID,
+            abilityId: ABILITY_ID,
             targets: [],
             endTurn: true,
             movementByLabel: { [FINAL_MOVE_LABEL]: { ...FINAL_MOVE } },
         });
-        runToEnd(engine, player, CLEAR_ON_COMPLETE_ID);
-        expect(castActive(player, CLEAR_ON_COMPLETE_ID)).toBe(false);
+        runToEnd(engine, player, ABILITY_ID);
+        expect(castActive(player, ABILITY_ID)).toBe(false);
         expect(player.movement).not.toBeNull();
         const last = player.movement!.path[player.movement!.path.length - 1];
         expect(last).toEqual(DEST);

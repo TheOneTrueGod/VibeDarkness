@@ -79,7 +79,6 @@ export const ThrowTorchAbility = defineAbility({
         },
     ],
     targets: [],
-    clearMovementOnComplete: true,
     aiSettings: { minRange: 0, maxRange: MAX_RANGE },
 
     onProjectileExpired(engine, caster, projectile): void {

@@ -488,7 +488,6 @@ export const ForcePushAbility = defineAbility({
     targets: [],
     windupMovement: 'heavy',
     windupMovementUntil: COOLDOWN_END,
-    clearMovementOnComplete: true,
     aiSettings: { minRange: 0, maxRange: FORCE_PUSH_MAX_RANGE },
 
     getRange(_caster: Unit): { minRange: number; maxRange: number } {

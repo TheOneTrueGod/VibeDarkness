@@ -134,7 +134,6 @@ export const ShieldOfLightAbility = defineDirectionalShield({
     resourceCost: { resourceId: 'light', amount: LIGHT_SHIELD_LIGHT_COST },
     rechargeTurns: 1,
     maxUses: MAX_USES,
-    clearMovementOnComplete: true,
 
     // No windup: the block (aimed at cast start) and the HP shield are up from the first frame.
     duration: LIGHT_SHIELD_BLOCK_DURATION,
@@ -160,8 +159,8 @@ export const ShieldOfLightAbility = defineDirectionalShield({
     fillColor: LIGHT_SHIELD_COLOR,
     strokeColor: LIGHT_SHIELD_COLOR_INNER,
     blockImpact: { sparkColor: LIGHT_SHIELD_COLOR },
-    movementPenalty: WINDUP_MOVEMENT_MULTIPLIERS.stopped,
-    windupMovement: 'stopped',
+    movementPenalty: WINDUP_MOVEMENT_MULTIPLIERS.medium,
+    windupMovement: 'medium',
 
     beginActiveCast(engine: unknown, caster: Unit, _targets: ResolvedTarget[], _active: ActiveAbility): void {
         spawnCasterChargeUpEffect(

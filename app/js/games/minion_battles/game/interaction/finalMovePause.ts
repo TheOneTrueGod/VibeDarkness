@@ -30,7 +30,6 @@ import {
     resolveAbilityTimingEntries,
     type AbilityTimingInterval,
 } from '../../abilities/abilityTimings';
-import type { AbilityStatic } from '../../abilities/Ability';
 import { getAbility } from '../../abilities/AbilityRegistry';
 import type { EngineContext } from '../EngineContext';
 import type { ActiveAbility } from '../types';
@@ -151,14 +150,10 @@ export function findImpendingFinalMoveNeed(engine: FinalMoveLookaheadEngine, dt:
 /**
  * Unit ability tick: apply the queued final move on the tick the cast crosses its pause point. The walk is
  * repathed from the caster's current cell (the cast may have displaced it).
- *
- * An ability with `clearMovementOnComplete` would wipe the walk when it ends, so the entry is kept and
- * applied again by {@link applyFinalMoveOnCompletion} after that clear.
  */
 export function applyFinalMoveOnCrossing(
     unit: Unit,
     active: ActiveAbility,
-    ability: AbilityStatic,
     intervals: readonly AbilityTimingInterval[],
     prevElapsed: number,
     currentElapsed: number,
@@ -169,10 +164,10 @@ export function applyFinalMoveOnCrossing(
     const p = findFinalMovePauseElapsed(intervals);
     if (p == null || !crosses(p, prevElapsed, currentElapsed)) return;
     applyMovementByLabelEntry(unit, mov, engine, { repathFromCurrent: true });
-    if (!ability.clearMovementOnComplete) delete active.movementByLabel![FINAL_MOVE_LABEL];
+    delete active.movementByLabel![FINAL_MOVE_LABEL];
 }
 
-/** Cast completion (after any `clearMovementOnComplete` clear): apply a final move still held on the cast. */
+/** Cast completion safety net: apply a final move the cast never crossed the pause point for. */
 export function applyFinalMoveOnCompletion(unit: Unit, active: ActiveAbility, engine: EngineContext): void {
     const mov = active.movementByLabel?.[FINAL_MOVE_LABEL];
     if (!mov) return;

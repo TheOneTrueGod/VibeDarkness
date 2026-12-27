@@ -56,6 +56,10 @@ How fast the caster may walk during the windup is a def field, `windupMovement` 
 - Archetype configs pass `windupMovement` / `windupMovementUntil` straight through.
 - **Swift look:** any unit moving inside the windup-movement window of a `swift` ability sheds breeze lines at low density (`BUFF_PARTICLE_AURA_PRESETS.swiftBreeze()`), in every tree's Swift abilities. `resolveCastParticleAura(unit, engine)` (`game/effects/castParticleAura.ts`, chained in `GameEngine` after the unit-def aura; a buff's aura still wins) returns it. Colours come from the Winddancer theme and `WIND_GRAY`.
 
+## Move target when a cast ends
+
+A finished cast never clears the walk, and there is no per-ability flag for it: the move target stays. Turn based, the order pause that follows stops the unit, and the next order screen starts from that target; real time, the unit walks on to it. The exception is a cast that moves its own caster (dash, leap, teleport), which ends a walk ordered before it (`endWalkQueuedBeforeCast`).
+
 ## Per-cast ability modes
 
 - `abilityModes` (`AbilityModesConfig` in `Ability.ts`) declares per-cast modes. Cards with modes show an always-visible `AbilityModeStrip` under the card (card shrinks so card + gap + strip = `ABILITY_SLOT_HEIGHT_PX`); `toggleStyle: 'segmentedAbove'` (Wait) is separate.

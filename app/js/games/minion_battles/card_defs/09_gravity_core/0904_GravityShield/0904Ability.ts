@@ -95,7 +95,6 @@ export const GravityShieldAbility = defineAbility({
     maxUses: MAX_USES,
     prefireTime: GRAVITY_SHIELD_PREFIRE_TIME,
     aiSettings: { minRange: 0, maxRange: GRAVITY_SHIELD_MAX_RANGE },
-    clearMovementOnComplete: true,
     abilityTimings: [
         {
             id: 'windup',

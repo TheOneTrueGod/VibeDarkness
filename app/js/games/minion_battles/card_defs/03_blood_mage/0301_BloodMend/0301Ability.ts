@@ -103,7 +103,6 @@ export const BloodMendAbility_0301 = defineAbility({
     prefireTime: WINDUP_DURATION,
     windupMovement: 'swift',
     aiSettings: { minRange: 0, maxRange: HEAL_RANGE },
-    clearMovementOnComplete: true,
     abilityTimings: [
         {
             id: 'windup',

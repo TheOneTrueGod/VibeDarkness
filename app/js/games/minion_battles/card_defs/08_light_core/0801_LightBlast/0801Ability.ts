@@ -199,7 +199,6 @@ export const LightBlastAbility = defineAbility({
     windupMovement: 'light',
     windupMovementUntil: PREFIRE_TIME + 0.05,
     targets: [],
-    clearMovementOnComplete: true,
     aiSettings: { minRange: 0, maxRange: MAX_RANGE },
 
     getRange(_caster: Unit): { minRange: number; maxRange: number } {

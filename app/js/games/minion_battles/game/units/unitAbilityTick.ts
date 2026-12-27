@@ -578,7 +578,7 @@ export function tickUnitActiveAbilities(
         }
 
         // ITS final-move pause: the move queued there starts when the cast crosses that point.
-        applyFinalMoveOnCrossing(unit, active, ability, intervals, prevTime, currentTime, engine);
+        applyFinalMoveOnCrossing(unit, active, intervals, prevTime, currentTime, engine);
 
         // castBehaviours whose own start time is crossed this tick (staggered one-shots, late windows).
         startDeferredCastBehaviours(intervals, active, unit, ability, engine, prevTime, currentTime);
@@ -919,9 +919,7 @@ export function tickUnitActiveAbilities(
         if (ability?.lunge != null && active.movementByLabel) {
             flushMovementByLabel(unit, active, engine, { repathFromCurrent: true });
         }
-        if (ability?.clearMovementOnComplete) {
-            unit.clearMovement();
-        }
+        // A finished cast never clears the walk: the move target stays for the next order (abilities/AGENTS.md).
         applyFinalMoveOnCompletion(unit, active, engine);
         onConjuredWeaponCastEnded(unit, active.abilityId, engine);
         onNaturalCompletion();

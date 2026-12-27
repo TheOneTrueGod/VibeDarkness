@@ -132,7 +132,6 @@ export const WordCommandAbility = defineAbility({
     maxUses: 1,
     prefireTime: WORD_COMMAND_WINDUP,
     windupMovement: 'heavy',
-    clearMovementOnComplete: true,
     abilityTimings: [
         {
             id: 'windup',

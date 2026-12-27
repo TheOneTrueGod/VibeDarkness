@@ -760,12 +760,6 @@ export interface AbilityStatic {
     readonly keywordUses?: readonly AbilityKeywordUse[];
 
     /**
-     * When true, the unit's movement path is cleared when this ability naturally completes.
-     * Use for abilities where continued movement after casting is unexpected (e.g. Throw Torch).
-     */
-    readonly clearMovementOnComplete?: boolean;
-
-    /**
      * CrowdSpacing mass resolver: while this ability is in an `AbilityPhase.Windup` interval the caster is
      * braced (acts as a wall, never pushed). Default `true`; set `false` for windups that should still be
      * jostled. See `game/crowdSpacing/mass/crowdBracing.ts`.

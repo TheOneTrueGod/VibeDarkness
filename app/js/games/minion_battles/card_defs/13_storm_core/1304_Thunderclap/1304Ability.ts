@@ -134,7 +134,6 @@ export const ThunderclapAbility_1304 = defineAbility({
     maxUses: 1,
     prefireTime: THUNDERCLAP_WINDUP,
     aiSettings: { minRange: 0, maxRange: THUNDERCLAP_RADIUS },
-    clearMovementOnComplete: true,
     abilityTimings: [
         {
             id: 'windup',

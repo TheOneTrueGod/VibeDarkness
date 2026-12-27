@@ -165,7 +165,6 @@ export const ChainLightningAbility_1303 = defineAbility({
     prefireTime: CHAIN_LIGHTNING_WINDUP,
     windupMovement: 'swift',
     aiSettings: { minRange: 0, maxRange: CHAIN_LIGHTNING_RANGE },
-    clearMovementOnComplete: true,
     abilityTimings: [
         {
             id: 'windup',

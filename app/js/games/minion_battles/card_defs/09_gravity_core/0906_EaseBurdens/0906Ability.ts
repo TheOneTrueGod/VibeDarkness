@@ -57,7 +57,6 @@ export const EaseBurdensAbility = defineAbility({
     prefireTime: EASE_BURDENS_PREFIRE_TIME,
     windupMovement: 'heavy',
     aiSettings: { minRange: 0, maxRange: EASE_BURDENS_MAX_RANGE },
-    clearMovementOnComplete: true,
     abilityTimings: [
         {
             id: 'windup',

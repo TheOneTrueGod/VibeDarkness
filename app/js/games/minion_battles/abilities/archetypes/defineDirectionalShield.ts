@@ -92,8 +92,6 @@ export interface DirectionalShieldConfig {
     blockCastBehaviours?: CastBehaviourEntry[];
     /** Tags put on every block window (e.g. `['juggernaut']`). */
     blockTags?: AbilityTimingInterval['tags'];
-    /** See `AbilityStatic.clearMovementOnComplete`. */
-    clearMovementOnComplete?: boolean;
 
     // ---- Movement ----
     /** Movement speed reduction while blocking (default: 0.1). */
@@ -404,10 +402,6 @@ export function defineDirectionalShield(config: DirectionalShieldConfig): Abilit
 
         getTooltipText: config.getTooltipText,
         flavorText: config.flavorText,
-
-        ...(config.clearMovementOnComplete !== undefined
-            ? { clearMovementOnComplete: config.clearMovementOnComplete }
-            : {}),
 
         getAbilityStates: createMovementPenaltyStates(movementPenalty, blockEnd),
 

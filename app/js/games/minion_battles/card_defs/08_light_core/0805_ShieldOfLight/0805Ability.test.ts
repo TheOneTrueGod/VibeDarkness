@@ -351,6 +351,50 @@ describe('Shield of Light directional block', () => {
         expect(casterShield(player)!.remainingHp).toBeLessThan(LIGHT_SHIELD_HP);
     });
 
+    it('lets the caster keep walking during the block, slower than usual', () => {
+        const { engine, player } = blockBattle();
+        executeUnitAbility(player, ShieldOfLightAbility, [AIM_RIGHT], engine);
+        player.setMovement(
+            [{ col: Math.floor(PLAYER.x / CELL_SIZE) + 8, row: Math.floor(PLAYER.y / CELL_SIZE) }],
+            undefined,
+            engine.gameTick,
+        );
+        const startX = player.x;
+        stepSeconds(engine, 0.5);
+        expect(player.activeAbilities.some((a) => a.abilityId === CARD_ID)).toBe(true);
+        expect(player.x).toBeGreaterThan(startX);
+        expect(player.getEffectiveSpeed(engine.gameTime)).toBeGreaterThan(0);
+        expect(player.getEffectiveSpeed(engine.gameTime)).toBeLessThan(player.speed);
+    });
+
+    it('stops at the order pause when the block ends, keeping the move target for the next order', () => {
+        const { engine, player } = blockBattle();
+        const dest = { col: Math.floor(PLAYER.x / CELL_SIZE) + 8, row: Math.floor(PLAYER.y / CELL_SIZE) };
+        const passOrder = { unitId: player.id, abilityId: 'wait', targets: [], endTurn: true };
+        const stepUntilPause = () => {
+            for (let i = 0; i < 600 && engine.waitingForOrders == null; i++) engine.stepSimulationFixedTicks(1);
+            expect(engine.waitingForOrders).not.toBeNull();
+        };
+        executeUnitAbility(player, ShieldOfLightAbility, [AIM_RIGHT], engine);
+        player.setMovement([dest], undefined, engine.gameTick);
+
+        // The break-off pause comes first; pass it so the block runs to its end.
+        stepUntilPause();
+        expect(player.activeAbilities).toHaveLength(1);
+        engine.state.orderMgr.applyOrder(passOrder);
+        stepUntilPause();
+        expect(player.activeAbilities).toHaveLength(0);
+        expect(player.walkIntent?.dest).toEqual(dest);
+
+        const stoppedAt = player.x;
+        engine.stepSimulationFixedTicks(30);
+        expect(player.x).toBe(stoppedAt);
+
+        engine.state.orderMgr.applyOrder(passOrder);
+        engine.stepSimulationFixedTicks(10);
+        expect(player.x).toBeGreaterThan(stoppedAt);
+    });
+
     it('using another ability at the break-off ends the block early and keeps the HP shield', () => {
         const { engine, player } = blockBattle();
         executeUnitAbility(player, ShieldOfLightAbility, [AIM_RIGHT], engine);

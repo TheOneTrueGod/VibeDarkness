@@ -182,7 +182,6 @@ export const GravityLocusAbility = defineAbility({
     targets: [],
     windupMovement: 'heavy',
     windupMovementUntil: LOCUS_CAST_END,
-    clearMovementOnComplete: true,
     aiSettings: { minRange: 0, maxRange: GRAVITY_LOCUS_MAX_RANGE },
 
     getRange(_caster: Unit): { minRange: number; maxRange: number } {
