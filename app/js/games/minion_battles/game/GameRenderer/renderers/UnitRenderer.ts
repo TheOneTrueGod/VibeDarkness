@@ -42,6 +42,7 @@ import { getSpawnRenderState } from '../../units/spawnVisuals';
 import { getDepartureRenderState } from '../../units/components/departure';
 import { getDrowningRenderState, type DrowningRenderState } from '../../terrainHazards/drowning';
 import { resolveCastTint } from '../../units/castTint';
+import { syncStepShield } from './stepShieldVisual';
 import { getUnitRenderOptions, resolveBurrowRender, resolvePlantAim } from '../../units/unitRenderOptions';
 import { syncAnchorChains, syncPlatedLook, syncTimerRing } from './unitRenderOptionsVisual';
 import { syncCastTint } from './castTintVisual';
@@ -444,6 +445,8 @@ export class UnitRenderer {
             syncAnchorChains(visual, unit, engine);
             // Colour of the attack it is making or about to make (`renderOptions.castTint`).
             if (getUnitRenderOptions(unit.characterId)?.castTint) syncCastTint(visual, unit.radius, resolveCastTint(unit, engine));
+            // Shimmer while an HP-step cast is armed (`renderOptions.stepShield`); wall time, so it moves while paused.
+            syncStepShield(visual, unit, nowMs / 1000);
             // Player units: timed buffs with a HUD presentation (e.g. Gravity Shield) above the health bar.
             syncBuffBadges(visual, unit, engine.gameTime, getHpBarTopY(unit));
 

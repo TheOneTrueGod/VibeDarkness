@@ -5,7 +5,7 @@
 
 import type { EnemySpawnDef } from '../storylines/types';
 import { UnitTag } from '../game/units/unitTag';
-import type { CastTintDef } from '../game/units/unitRenderOptions';
+import type { CastTintDef, StepShieldDef } from '../game/units/unitRenderOptions';
 import type { BoardLastStandDef, BoardMovesetId } from '../game/boardPieces/boardTypes';
 import { CROWD_SPACING_PLAYER_RADIUS_PADDING } from '../game/crowdSpacing/crowdSpacingConstants';
 import {
@@ -196,6 +196,8 @@ export const COURT_CRYSTAL_CONJURE_AT: readonly number[] = COURT_MAGICIAN_STRETC
 export const COURT_MAGICIAN_ENRAGE_THRESHOLD = COURT_CRYSTAL_CONJURE_AT[COURT_CRYSTAL_CONJURE_AT.length - 1]!;
 /** He casts Mirror Swap (1406) every time he loses this fraction of max HP. */
 export const COURT_MAGICIAN_SWAP_HP_STEP = 0.1;
+/** The shimmer that shows his next Mirror Swap is ready. */
+export const COURT_MAGICIAN_SWAP_SHIELD: StepShieldDef = { triggerId: 'mirrorSwap', color: 0xf0abfc, glintColor: 0xffffff };
 /** Crystals he starts with; Conjure Crystal (1407) adds one at each of `COURT_CRYSTAL_CONJURE_AT`. */
 export const COURT_CRYSTAL_START_COUNT = 2;
 

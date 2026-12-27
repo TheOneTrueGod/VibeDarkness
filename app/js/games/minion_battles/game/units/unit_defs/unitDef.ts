@@ -57,6 +57,7 @@ import {
     ENEMY_COURT_MAGICIAN,
     COURT_MAGICIAN_ENRAGE_THRESHOLD,
     COURT_MAGICIAN_SWAP_HP_STEP,
+    COURT_MAGICIAN_SWAP_SHIELD,
     COURT_CRYSTAL_CONJURE_AT,
     COURT_MAGICIAN_HP,
     SEALED_MAGICIAN_BROKEN_VARIABLE,
@@ -1070,8 +1071,10 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
                 ],
             }),
         ],
+        // The next Mirror Swap is armed; the film forms again after each one.
+        renderOptions: { stepShield: COURT_MAGICIAN_SWAP_SHIELD },
         uiDescription:
-            'The castle\'s last illusionist. Fights through his dark crystals, ordering one after another to leap at you, ram you or burst into shards, faster the closer he is to defeat, and blinks away when cornered. Every tenth of his health lost, he swaps places with a crystal.',
+            'The castle\'s last illusionist. Fights through his dark crystals, ordering one after another to leap at you, ram you or burst into shards, faster the closer he is to defeat, and blinks away when cornered. Every tenth of his health lost, he swaps places with a crystal; the shimmer around him shows the next swap is ready.',
     },
     /** The magician bound in his circle: scenery with a body. Keeps his crystals alive (`standsInFor`). */
     court_magician_sealed: {

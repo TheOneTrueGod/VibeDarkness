@@ -14,6 +14,8 @@
  * - `anchorChains`: taut chains from the unit to fixed points around it, one fewer for each point of a battle variable
  *   (`resolveAnchorChains`), e.g. a prisoner whose bonds break one by one.
  * - `castTint`: the unit takes a colour for the attack it is making or about to make (`castTint.ts`).
+ * - `stepShield`: a shimmering film over the body while an `hpStep` trigger still has a cast to come
+ *   (`resolveStepShield`), re-formed after each step, e.g. the Court Magician's Mirror Swap.
  * - fused bodies need no option: any unit with the `fusedBody` component gets a blast circle for its telegraph window
  *   (`resolveFusedBodyTelegraph`), coloured by `FusedBodyOptions.telegraphColor`.
  */
@@ -31,6 +33,7 @@ import { getBurrowVisual, type BurrowHolder, type BurrowVisual } from './compone
 import { peekBurrowHopState } from './components/burrowHop';
 import { peekBurrowEmergeState } from './components/burrowEmerge';
 import { peekRoundHopState } from './components/roundHop';
+import { hpStepCount, hpStepTriggersOf, peekHpStepState } from './components/hpStepComponent';
 import { getNodeRegrowthStatus } from './components/nodeRegrowth';
 import { fusedBodyOptionsOf, getFusedBodyStatus } from './components/fusedBodyComponent';
 
@@ -101,6 +104,16 @@ export interface CastTintDef {
     master?: Readonly<Record<string, number>>;
 }
 
+/** A film over the body that shows an `hpStep` trigger is armed: its next step will cast. */
+export interface StepShieldDef {
+    /** Id of the unit's `hpStep` trigger. */
+    triggerId: string;
+    /** Film and rim. */
+    color: number;
+    /** Light moving across it. */
+    glintColor: number;
+}
+
 export interface UnitRenderOptions {
     plated?: PlatedLookDef;
     burrow?: BurrowLookDef;
@@ -108,6 +121,7 @@ export interface UnitRenderOptions {
     plantForm?: PlantFormDef;
     anchorChains?: AnchorChainsDef;
     castTint?: CastTintDef;
+    stepShield?: StepShieldDef;
 }
 
 /** Red used for a blast telegraph when the fused body does not set its own. */
@@ -431,4 +445,29 @@ export function resolveAnchorChains(unit: Unit, battle: unknown): AnchorChain[] 
         chains.push({ dirX: Math.cos(angle), dirY: Math.sin(angle), lengthPx: def.radiusPx });
     }
     return chains;
+}
+
+// ---------------------------------------------------------------------------
+// Step shield
+// ---------------------------------------------------------------------------
+
+export interface StepShield {
+    def: StepShieldDef;
+    /** HP steps taken so far; the shield forms again when this grows. */
+    steps: number;
+    /** A step was taken but its cast is still held back (`deferWhileCasting`). */
+    castPending: boolean;
+}
+
+/** The shield of `unit`, or null when it has no `stepShield` option or its trigger has no cast left to come. */
+export function resolveStepShield(unit: Unit): StepShield | null {
+    const def = getUnitRenderOptions(unit.characterId)?.stepShield;
+    if (!def) return null;
+    const trigger = hpStepTriggersOf(unit).find((t) => t.id === def.triggerId);
+    if (!trigger) return null;
+    const state = peekHpStepState(unit);
+    const steps = state?.reached[def.triggerId] ?? 0;
+    const castPending = state?.pending.includes(def.triggerId) ?? false;
+    if (!castPending && steps >= hpStepCount(trigger)) return null;
+    return { def, steps, castPending };
 }

@@ -24,7 +24,7 @@ He keeps his distance and fights through dark crystals that cannot be hurt. They
 - **Rearrange** (`1401`): he sweeps a hand and every crystal glides into a new shape: a line pointing at a player, a line across him, a cage round a player, a guard ring round himself, or a wide ring round a player. Each crystal that lands shocks a small area for 3 damage, and the glide previews it.
 - **Shard Nova** (`1402`): every crystal flares and bursts a ring of 8 slow shards (12 enraged). Neighbouring crystals are offset by half a step, so the rings interleave into a field to walk through. Where Rearrange just put the crystals decides where the field is thick.
 - **Crystal Volley** (`1403`): the crystals nearest a player answer one by one, each doing Crystal Ram (`1404`) at where that player stands when its turn comes. Four crystals, six enraged.
-- **Blink** (`1405`) and **Mirror Swap** (`1406`): how he gets away. Swap is cast by the `hpStep` component every 10% lost, and waits while a Crystal Laser is being built, since the laser is made from the crystals.
+- **Blink** (`1405`) and **Mirror Swap** (`1406`): how he gets away. Swap is cast by the `hpStep` component every 10% lost, and waits while a Crystal Laser is being built, since the laser is made from the crystals. A shimmer over him (`renderOptions.stepShield`) shows the next swap is ready, and re-forms after each one.
 - **Conjure Crystal** (`1407`): adds a crystal at each of the first five 10% steps.
 
 The loop is that Rearrange decides the shape of the next Shard Nova or Volley, so the party reads the crystals to know what is coming.

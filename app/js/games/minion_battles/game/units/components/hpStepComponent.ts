@@ -74,6 +74,14 @@ export function hpStepsReached(hp: number, maxHp: number, trigger: HpStepTrigger
     return trigger.maxSteps === undefined ? steps : Math.min(steps, trigger.maxSteps);
 }
 
+/** How many steps `trigger` has above 0 HP. */
+export function hpStepCount(trigger: HpStepTriggerDef): number {
+    if (trigger.atHpFractions) return trigger.atHpFractions.length;
+    if (trigger.stepFraction <= 0) return 0;
+    const toZero = Math.ceil(1 / trigger.stepFraction - 1e-9) - 1;
+    return Math.min(trigger.maxSteps ?? toZero, toZero);
+}
+
 /** HP fractions (descending, 0-1) at which `showOnHpBar` triggers fire, for HP-bar tick marks. */
 export function hpStepBarMarks(triggers: readonly HpStepTriggerDef[] | undefined): number[] {
     const out = new Set<number>();

@@ -12,6 +12,13 @@ import {
     type TileLightLookup,
 } from '../../../../../games/minion_battles/game/GameRenderer/renderers/SpecialTileRenderer';
 import { syncAnchorChains } from '../../../../../games/minion_battles/game/GameRenderer/renderers/unitRenderOptionsVisual';
+import {
+    drawStepShield,
+    stepShieldGrowth,
+    STEP_SHIELD_GROW_SEC,
+    syncStepShield,
+} from '../../../../../games/minion_battles/game/GameRenderer/renderers/stepShieldVisual';
+import { peekHpStepState } from '../../../../../games/minion_battles/game/units/components/hpStepComponent';
 import type { SpecialTile } from '../../../../../games/minion_battles/game/specialTiles/SpecialTile';
 import { WALL_CRYSTAL_LIGHT_AMOUNT } from '../../../../../games/minion_battles/storylines/specialTileDefs';
 import { RUNE_GLYPH_COUNT } from '../../../../../games/minion_battles/game/runes/runeGlyphs';
@@ -31,7 +38,7 @@ import { UNIT_SIZE_MAP } from '../../../../../games/minion_battles/game/units/un
 import { UNIT_SPRITE_URLS } from '../../../../../games/minion_battles/game/units/unit_defs/unitSprites';
 import { reflectionOptionsOf } from '../../../../../games/minion_battles/game/units/components/reflection';
 import { shoutOnHitOptionsOf } from '../../../../../games/minion_battles/game/units/components/shoutOnHit';
-import { COURT_CRYSTAL_ATTACK_COLORS, SEALED_MAGICIAN_BROKEN_VARIABLE } from '../../../../../games/minion_battles/constants/enemyConstants';
+import { COURT_CRYSTAL_ATTACK_COLORS, COURT_MAGICIAN_SWAP_SHIELD, SEALED_MAGICIAN_BROKEN_VARIABLE } from '../../../../../games/minion_battles/constants/enemyConstants';
 import { createConvergingCopies } from '../../../../../games/minion_battles/game/effects/convergingCopies';
 import { syncCastTint } from '../../../../../games/minion_battles/game/GameRenderer/renderers/castTintVisual';
 import { CRYSTAL_AMBUSH_ARRIVAL_SECONDS } from '../../../../../games/minion_battles/game/directors/courtCrystals/crystalAmbushDirector';
@@ -541,6 +548,48 @@ function WizardPanel({ broken, size, zoom }: { broken: number; size: number; zoo
     );
 }
 
+const SHIELD_VIEW_PX = 170;
+const SHIELD_ZOOM = 2.2;
+/** Seconds between the live panel's HP steps. */
+const SHIELD_STEP_SECONDS = 2;
+const SHIELD_STAGES = [0.05, 0.25, 0.5, 1] as const;
+
+/** The magician's swap shield: live, losing an HP step every couple of seconds, or held `stage` of the way through forming. */
+function SwapShieldPanel({ stage }: { stage?: number }) {
+    return (
+        <PixiPanel
+            width={SHIELD_VIEW_PX}
+            height={SHIELD_VIEW_PX}
+            build={(root) => {
+                const textures: SpriteTextures = new Map();
+                loadSprites(['court_magician'], textures);
+                const world = new Container();
+                world.position.set(SHIELD_VIEW_PX / 2, SHIELD_VIEW_PX / 2);
+                world.scale.set(SHIELD_ZOOM);
+                root.addChild(world);
+                const mage = makeStageUnit('swap-mage', 'court_magician', 'ai', 'enemy');
+                const view = makeUnitVisual(mage, textures);
+                world.addChild(view.visual);
+                const held = new Graphics();
+                world.addChild(held);
+                let time = 0;
+                return (dt) => {
+                    time += dt;
+                    view.sync();
+                    if (stage !== undefined) {
+                        held.clear();
+                        drawStepShield(held, COURT_MAGICIAN_SWAP_SHIELD, mage.radius, stepShieldGrowth(stage * STEP_SHIELD_GROW_SEC), time);
+                        return;
+                    }
+                    const state = peekHpStepState(mage);
+                    if (state) state.reached[COURT_MAGICIAN_SWAP_SHIELD.triggerId] = Math.floor(time / SHIELD_STEP_SECONDS) % 9;
+                    syncStepShield(view.visual, mage, time);
+                };
+            }}
+        />
+    );
+}
+
 function Section({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
     return (
         <section className="flex flex-col gap-2">
@@ -612,6 +661,17 @@ function WizardsTowerPreview({ values }: { values: StorybookControlValues }) {
                 note={`How Rearrange and Crystal Glide throw a crystal, at ${arrivalSpeed}% speed (control: Arrival speed). The ring is the hit area.`}
             >
                 <CrystalSlamPreview speed={arrivalSpeed / 100} />
+            </Section>
+            <Section
+                title="Swap shield"
+                note={`Shows Mirror Swap is ready. First: live, with a swap every ${SHIELD_STEP_SECONDS} s. Then held at stages of its ${STEP_SHIELD_GROW_SEC} s forming.`}
+            >
+                <div className="flex flex-wrap gap-2">
+                    <SwapShieldPanel />
+                    {SHIELD_STAGES.map((stage) => (
+                        <SwapShieldPanel key={stage} stage={stage} />
+                    ))}
+                </div>
             </Section>
             <Section
                 title="Bound wizard"
