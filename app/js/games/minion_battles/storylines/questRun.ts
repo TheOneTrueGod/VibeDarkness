@@ -20,7 +20,6 @@ import type {
     QuestRunState,
 } from './questTypes';
 import type { TemporaryBuff } from './temporaryBuffs';
-import { QUEST_PREP_ABILITY_SLOT_COUNT } from './questPrepLoadout';
 
 /** Minimal Campaign Character shape needed to clone a Quest Character. */
 export type CampaignCharacterSheetSource = {
@@ -138,7 +137,7 @@ export type FinalizeQuestPrepLoadoutParams = {
     run: QuestRunState;
     /** Campaign Character equipment at freeze time. */
     equipment: readonly string[];
-    /** Primary Quest Prep slot picks (max QUEST_PREP_ABILITY_SLOT_COUNT). */
+    /** Primary Quest Prep picks, equipment abilities included (battle setup enforces the slot count). */
     selectedAbilityIds: readonly string[];
     partyRoster: readonly QuestPartyRosterEntry[];
 };
@@ -153,7 +152,7 @@ export function finalizeQuestPrepLoadout(params: FinalizeQuestPrepLoadoutParams)
             `Cannot finalize Quest Prep: quest run status is "${run.status}" (expected "prep" or "active")`,
         );
     }
-    const primaries = [...selectedAbilityIds].slice(0, QUEST_PREP_ABILITY_SLOT_COUNT);
+    const primaries = [...selectedAbilityIds];
     return {
         ...run,
         status: 'active',

@@ -33,7 +33,7 @@ class StarterCharacterFactory
         if ($campaignId === 'bunker_at_the_end') {
             return ['006', '007', '008', '009'];
         }
-        return ['004'];
+        return ['004', '005'];
     }
 
     public static function create(int $ownerAccountId): Character

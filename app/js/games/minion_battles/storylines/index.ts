@@ -134,7 +134,6 @@ export type {
 } from './questRun';
 export {
     PREP_ABILITY_SLOT_COUNT,
-    QUEST_PREP_ABILITY_SLOT_COUNT,
     buildAccessibleAbilityIds,
     getAttachedAbilityIds,
     isSecondaryAbility,

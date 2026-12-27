@@ -23,7 +23,7 @@ import {
     type TreePredicate,
 } from '../../../researchTrees/evaluator';
 import { hasVirtualRootNodes } from '../../../researchTrees/types';
-import { getItemDef } from './items';
+import { getItemDef, type EquipmentSlotType } from './items';
 
 /**
  * Active research for every player (see `getActiveResearchTrees`). Idempotent: applying it to
@@ -66,6 +66,11 @@ export interface CharacterLoadout {
      * only if they remain on the bar. Cards that non-weapon research adds are never weapon abilities.
      */
     weaponAbilityIds: string[];
+    /**
+     * Cards of the equipped weapon and utility items (after research removes/replaces them). Always brought
+     * to battle: the player can't unselect them in prep. Core cards are not included; those are picks.
+     */
+    equipmentAbilityIds: string[];
     /**
      * Cards a research `replaceCard` actually replaced (they were in the pool when replaced). A card
      * replaced more than once counts once. Used to tell which replaced cards the character once owned.
@@ -131,7 +136,7 @@ export function resolveCharacterLoadout(
 
     if (abilities.length === 0) abilities.push(...FALLBACK_ABILITY_IDS);
 
-    let weaponAbilities = weaponSeedAbilityIds(battleEquipmentIds);
+    let weaponAbilities = itemSeedAbilityIds(battleEquipmentIds, ['weapon']);
     weaponAbilities = applyCardEffectsPhase(weaponAbilities, activeResearchTrees, isWeaponTree);
     // Non-weapon research (cores, training) may remove or replace weapon cards, but the cards it adds are
     // not weapons: a Command Core card on the bar must not count as a weapon hit (pet reactions, conjuring).
@@ -139,20 +144,28 @@ export function resolveCharacterLoadout(
     const onBar = new Set(abilities);
     const weaponAbilityIds = weaponAbilities.filter((id) => onBar.has(id));
 
+    let equipmentAbilities = itemSeedAbilityIds(battleEquipmentIds, ['weapon', 'utility']);
+    for (const predicate of [isWeaponTree, isNonWeaponTree]) {
+        equipmentAbilities = applyCardEffectsPhase(equipmentAbilities, activeResearchTrees, predicate, { addCards: false });
+    }
+    const equipmentAbilityIds = equipmentAbilities.filter((id) => onBar.has(id));
+
     return {
         activeResearchTrees,
         battleEquipmentIds,
         abilityIds: abilities,
         weaponAbilityIds,
+        equipmentAbilityIds,
         replacedCardIds: [...replacedCardIds],
     };
 }
 
-function weaponSeedAbilityIds(equipmentIds: readonly string[]): string[] {
+/** Cards granted by the equipped items that fit any of `slots`. */
+function itemSeedAbilityIds(equipmentIds: readonly string[], slots: readonly EquipmentSlotType[]): string[] {
     const seeds: string[] = [];
     for (const itemId of equipmentIds) {
         const item = getItemDef(itemId);
-        if (!item?.slots.includes('weapon')) continue;
+        if (!item?.slots.some((slot) => slots.includes(slot))) continue;
         for (const cardId of item.cardsToAdd) {
             if (!seeds.includes(cardId)) seeds.push(cardId);
         }

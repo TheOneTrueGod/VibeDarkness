@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Lock } from 'lucide-react';
 import { getAbility } from '../../../../abilities/AbilityRegistry';
 import type { AbilityStatic } from '../../../../abilities/Ability';
 import type { CampaignCharacter } from '../../../../character_defs/CampaignCharacter';
@@ -18,6 +19,8 @@ import {
 interface PrepAbilitySlotBarProps {
     character: CampaignCharacter;
     selectedPrimaryIds: readonly string[];
+    /** Equipment abilities: marked with a lock, can be reordered but never removed or swapped out. */
+    grantedIds?: readonly string[];
     slotCount?: number;
     onRemove: (abilityId: string) => void;
     /** When true, occupied slots cannot be cleared (mission under/at ability cap). */
@@ -28,6 +31,8 @@ interface PrepAbilitySlotBarProps {
      */
     onReorder?: (fromIndex: number, insertIndex: number) => void;
 }
+
+const NO_GRANTED: readonly string[] = [];
 
 interface SlotDrag {
     fromIndex: number;
@@ -49,7 +54,8 @@ interface SlotDrag {
 export function PrepAbilitySlotBar({
     character,
     selectedPrimaryIds,
-    slotCount = PREP_ABILITY_SLOT_COUNT,
+    grantedIds = NO_GRANTED,
+    slotCount = PREP_ABILITY_SLOT_COUNT + grantedIds.length,
     onRemove,
     readOnly = false,
     onReorder,
@@ -96,14 +102,14 @@ export function PrepAbilitySlotBar({
     );
 
     /** Over the picker (and allowed to unequip): drop removes the card instead of reordering. */
-    const overPickerAt = (clientX: number, clientY: number) =>
-        !readOnly && prepDropTargetAt(clientX, clientY).overPicker;
+    const overPickerAt = (abilityId: string, clientX: number, clientY: number) =>
+        !readOnly && !grantedIds.includes(abilityId) && prepDropTargetAt(clientX, clientY).overPicker;
 
     const handlePointerDown = (index: number, ability: AbilityStatic) => (e: React.PointerEvent<HTMLDivElement>) => {
         if (!canDrag || !onReorder) return;
         begin(e, {
             onMove: (ev, point) => {
-                const overPicker = overPickerAt(ev.clientX, ev.clientY);
+                const overPicker = overPickerAt(ability.id, ev.clientX, ev.clientY);
                 setPickerDropActive(overPicker);
                 setDrag({
                     fromIndex: index,
@@ -112,7 +118,7 @@ export function PrepAbilitySlotBar({
                 });
             },
             onDrop: (ev) => {
-                if (overPickerAt(ev.clientX, ev.clientY)) {
+                if (overPickerAt(ability.id, ev.clientX, ev.clientY)) {
                     onRemove(ability.id);
                     return;
                 }
@@ -139,7 +145,9 @@ export function PrepAbilitySlotBar({
                     className={`mx-auto flex w-max items-start gap-2 ${drag ? 'select-none' : ''}`}
                     onClickCapture={onClickCapture}
                 >
-                    {slots.map((ability, index) => (
+                    {slots.map((ability, index) => {
+                        const granted = ability != null && grantedIds.includes(ability.id);
+                        return (
                         <div
                             key={`prep-slot-${index}`}
                             ref={(el) => {
@@ -151,7 +159,7 @@ export function PrepAbilitySlotBar({
                                 ability && canDrag ? 'cursor-grab' : '',
                                 drag?.fromIndex === index ? 'opacity-30' : '',
                             ].filter(Boolean).join(' ')}
-                            {...{ [PREP_SLOT_INDEX_ATTR]: index }}
+                            {...(granted ? {} : { [PREP_SLOT_INDEX_ATTR]: index })}
                             onPointerDown={ability ? handlePointerDown(index, ability) : undefined}
                             onDragStart={(e) => e.preventDefault()}
                         >
@@ -159,12 +167,20 @@ export function PrepAbilitySlotBar({
                             {drag?.insertIndex === occupiedCount && index === occupiedCount - 1 && (
                                 <SlotDropMarker side="right" />
                             )}
+                            {granted && (
+                                <span
+                                    className="absolute left-1 top-1 z-10 rounded bg-black/70 p-0.5"
+                                    title="From your equipment: always brought"
+                                >
+                                    <Lock className="h-3 w-3 text-white" aria-label="From your equipment" />
+                                </span>
+                            )}
                             {ability ? (
                                 <AbilitySlotPreview
                                     ability={ability}
                                     tooltipContext={tooltipContext}
                                     onSelect={
-                                        readOnly
+                                        readOnly || granted
                                             ? undefined
                                             : () => onRemove(ability.id)
                                     }
@@ -182,7 +198,8 @@ export function PrepAbilitySlotBar({
                                 </div>
                             )}
                         </div>
-                    ))}
+                        );
+                    })}
                 </div>
             </div>
             {drag && draggedAbility && createPortal(

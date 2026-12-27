@@ -275,14 +275,14 @@ export const loadoutEarthCoreNoBonusRockScenario: ScenarioDefinition = {
         const unit: Unit | undefined = e.getLocalPlayerUnit();
         return ids.includes('0103')
             // Earth Core's own cards are still there.
-            && ids.includes('0601')
+            && ids.includes('0120')
             && !ROCK_THROW_IDS.some((id) => ids.includes(id))
             && Boolean(unit?.getResource('rock'))
             && dummyLoss(e) > 0;
     },
     failureMessage(e) {
         const ids = resolvedAbilityIds[EARTH_STICK_ID] ?? [];
-        return `abilities=[${ids.join(',')}] (want 0103 + 0601, no rock throw); rock resource=${e.getLocalPlayerUnit()?.getResource('rock') ? 'yes' : 'no'}; dummy lost ${dummyLoss(e)} hp (want >0)`;
+        return `abilities=[${ids.join(',')}] (want 0103 + 0120, no rock throw); rock resource=${e.getLocalPlayerUnit()?.getResource('rock') ? 'yes' : 'no'}; dummy lost ${dummyLoss(e)} hp (want >0)`;
     },
 };
 

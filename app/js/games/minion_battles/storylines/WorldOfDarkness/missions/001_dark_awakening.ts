@@ -6,7 +6,9 @@
  * and one large irregular rock formation in the center.
  */
 
-import { BaseMissionDef } from '../../BaseMissionDef';
+import { BaseMissionDef, type InitializeGameStateParams } from '../../BaseMissionDef';
+import type { GameEngine } from '../../../game/GameEngine';
+import { throwTorchUtilityItem } from '../../../character_defs/items/utility/005_throw_torch';
 import {
 	EARLY_MISSION_STARTING_HUNGER_FRACTION,
 } from '../earlyMissionFood';
@@ -188,6 +190,11 @@ const SPECIAL_TILES: SpecialTilePlacement[] = [
 
 const DARK_AWAKENING_SCRIPT = chapter1Scripts.dark_awakening;
 
+/** Equipment that works in Dark Awakening: the Torch is disabled there (mission 2 introduces it). */
+export function darkAwakeningEquipment(equipment: readonly string[]): string[] {
+	return equipment.filter((id) => id !== throwTorchUtilityItem.id);
+}
+
 export class DarkAwakeningMission extends BaseMissionDef {
 	missionId = 'dark_awakening';
 	mapPosition = { x: WOD_CH1_MAP_X_COL0, y: WOD_CH1_MAP_Y_ROW0 };
@@ -226,6 +233,15 @@ export class DarkAwakeningMission extends BaseMissionDef {
 		{ col: 13, row: 11 },
 		{ col: 14, row: 11 },
 	];
+
+	initializeGameState(engine: GameEngine, params: InitializeGameStateParams): void {
+		super.initializeGameState(engine, {
+			...params,
+			equippedItemsByPlayer: Object.fromEntries(
+				Object.entries(params.equippedItemsByPlayer ?? {}).map(([id, items]) => [id, darkAwakeningEquipment(items)]),
+			),
+		});
+	}
 }
 
 /** Mission instance for use in MISSION_MAP and mission select. */

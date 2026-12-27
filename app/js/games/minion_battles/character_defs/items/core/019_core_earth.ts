@@ -10,7 +10,7 @@ export const coreEarthItem: ItemDef = {
     description: 'Channels the strength of stone into a stockpile of throwable rock.',
     slots: ['core'],
     slotLayout: { weaponSlots: 1, utilitySlots: 1 },
-    cardsToAdd: ['0101', '0120', '0601'],
+    cardsToAdd: ['0101', '0120'],
     resourcesToAdd: ['rock'],
     passiveBonus: {
         [PassiveStatKey.MaxMovementPoints]: { add: EARTH_CORE_MOVEMENT_ADD },

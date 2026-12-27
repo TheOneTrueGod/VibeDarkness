@@ -10,7 +10,7 @@ export const coreBloodMageItem: ItemDef = {
     description: 'Spends your own blood as power. Unlocks Blood Mend and Blood Shard when researched.',
     slots: ['core'],
     slotLayout: { weaponSlots: 1, utilitySlots: 1 },
-    cardsToAdd: ['0101', '0120', '0601'],
+    cardsToAdd: ['0101', '0120'],
     resourceGrants: [{ resourceId: 'water', max: BLOOD_CORE_WATER_MAX, startingAmount: BLOOD_CORE_WATER_START }],
     icon: '022_core_blood_mage.svg',
 };

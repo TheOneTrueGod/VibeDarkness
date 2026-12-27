@@ -16,8 +16,12 @@ class LobbyManager
 
     private const ACTIVE_LOBBY_TTL_SECONDS = 600; // 10 minutes
     private const ACTIVE_LOBBY_MAX = 5;
-    /** Must match `PREP_ABILITY_SLOT_COUNT` in questPrepLoadout.ts. */
-    private const PREP_ABILITY_SLOT_COUNT = 7;
+    /**
+     * Sanity cap on a stored loadout: the configurable slots (`PREP_ABILITY_SLOT_COUNT` in
+     * questPrepLoadout.ts) plus the equipment abilities, whose number depends on the items.
+     * Battle setup enforces the real slot count.
+     */
+    private const MAX_PREP_LOADOUT_IDS = 16;
 
     /**
      * Keys a lobby member may write for themselves without being the host.
@@ -1797,7 +1801,7 @@ class LobbyManager
                 continue;
             }
             $out[] = $id;
-            if (count($out) >= self::PREP_ABILITY_SLOT_COUNT) {
+            if (count($out) >= self::MAX_PREP_LOADOUT_IDS) {
                 break;
             }
         }
@@ -2012,7 +2016,7 @@ class LobbyManager
                 continue;
             }
             $out[] = $id;
-            if (count($out) >= self::PREP_ABILITY_SLOT_COUNT) {
+            if (count($out) >= self::MAX_PREP_LOADOUT_IDS) {
                 break;
             }
         }

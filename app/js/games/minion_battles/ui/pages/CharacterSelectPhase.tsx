@@ -57,7 +57,7 @@ import {
     buildPartyRosterFromLobby,
     freezeQuestPrepForCharacter,
 } from '../../storylines/questPrepFinalize';
-import { PREP_ABILITY_SLOT_COUNT } from '../../storylines/questPrepLoadout';
+import { DARK_AWAKENING, darkAwakeningEquipment } from '../../storylines/WorldOfDarkness/missions/001_dark_awakening';
 import { resolveCampaignInstanceId } from '../../../../resolveCampaignInstanceId';
 import { useDarknessModifiers } from './characterSelect/useDarknessModifiers';
 import { DarknessModifiersPanel } from './characterSelect/DarknessModifiersPanel';
@@ -139,7 +139,7 @@ function PrepCenter({
             onChangeCharacter={onChangeCharacter}
             useLayoutSlots={useLayoutSlots}
             selectionRequired={loadout.selectionRequired}
-            selectableIds={loadout.selectableIds}
+            selectableIds={loadout.configurableIds}
             selectedPrimaryIds={loadout.selectedPrimaryIds}
             slotsFull={loadout.slotsFull}
             onAdd={loadout.addAbility}
@@ -158,6 +158,7 @@ function PrepBottomRow() {
         <PrepAbilitySlotBar
             character={loadout.character}
             selectedPrimaryIds={loadout.selectedPrimaryIds}
+            grantedIds={loadout.grantedIds}
             slotCount={slotCount > 0 ? slotCount : loadout.slotCount}
             onRemove={loadout.removeAbility}
             onReorder={loadout.moveAbility}
@@ -247,6 +248,11 @@ export default function CharacterSelectPhase({
         character: characterToEdit ?? null,
         backgroundImage: prepConfig.backgroundImage,
     });
+    /** Dark Awakening disables the Torch, so prep doesn't offer it there. */
+    const prepEquipment = useMemo(() => {
+        const equipment = characterToEdit?.equipment ?? [];
+        return missionId === DARK_AWAKENING.missionId ? darkAwakeningEquipment(equipment) : equipment;
+    }, [missionId, characterToEdit?.equipment]);
     const prepLoadoutsByPlayer = inQuestPrep ? questPrepLoadoutsByPlayer : missionPrepLoadoutsByPlayer;
 
     const localPrimariesRef = useRef<string[]>(prepLoadoutsByPlayer[playerId] ?? []);
@@ -317,7 +323,7 @@ export default function CharacterSelectPhase({
             }
             : inMissionPrep && characterToEdit
               ? async () => {
-                    const primaries = localPrimariesRef.current.slice(0, PREP_ABILITY_SLOT_COUNT);
+                    const primaries = localPrimariesRef.current;
                     await api.updateGameState({
                         missionPrepLoadoutsByPlayer: {
                             ...missionPrepLoadoutsByPlayer,
@@ -515,6 +521,7 @@ export default function CharacterSelectPhase({
             api={api}
             playerId={playerId}
             character={character}
+            equipment={prepEquipment}
             config={prepConfig}
             loadoutsByPlayer={prepLoadoutsByPlayer}
             onSelectedPrimaryIdsChange={onSelectedPrimaryIdsChange}

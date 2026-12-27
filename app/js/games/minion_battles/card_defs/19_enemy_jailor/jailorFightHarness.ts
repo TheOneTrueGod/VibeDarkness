@@ -88,7 +88,7 @@ export interface HeroKit {
 /** A chapter 3 swordsman with the Light Core. */
 export const SWORD_KIT: HeroKit = {
     name: 'sword',
-    items: ['013', '017'],
+    items: ['013', '017', '005'],
     research: {
         training: ['core_training'],
         light_core: ['light_core', 'word_command', 'light_imbuement', 'shield_of_light', 'blinding_flare'],
@@ -103,7 +103,7 @@ export const SWORD_KIT: HeroKit = {
 /** A chapter 3 rock thrower with the Earth Core. */
 export const ROCKS_KIT: HeroKit = {
     name: 'rocks',
-    items: ['011', '019'],
+    items: ['011', '019', '005'],
     research: {
         training: ['core_training'],
         weapons: ['throw_rock'],

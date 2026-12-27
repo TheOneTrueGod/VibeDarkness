@@ -3,8 +3,8 @@ import type { CampaignCharacter } from '../../../../character_defs/CampaignChara
 import type { MinionBattlesApi } from '../../../../api/minionBattlesApi';
 import {
     addQuestPrepAbility,
-    buildAccessibleAbilityIds,
-    filterSelectableQuestPrepAbilityIds,
+    buildPrepAbilityPool,
+    fillEmptyPrepSlotsWithNewAbilities,
     isMissionPrepAbilityReady,
     isMissionPrepReadOnly,
     isQuestPrepSlotsFull,
@@ -23,6 +23,8 @@ interface UsePrepLoadoutParams {
     api: MinionBattlesApi;
     playerId: string;
     character: CampaignCharacter;
+    /** Equipment that counts in this mission (normally the character's own). */
+    equipment: readonly string[];
     config: PrepLoadoutConfig;
     /** Lobby-synced primary picks by player id (the map named by `config.lobbyField`). */
     loadoutsByPlayer: Record<string, string[]>;
@@ -30,6 +32,7 @@ interface UsePrepLoadoutParams {
 
 /**
  * Local + lobby sync for prep ability slots (Quest Prep and Prepare Carefully).
+ * Equipment abilities are always in the loadout and can only be reordered.
  * Under/at cap: read-only (every selectable primary brought; order is still the player's).
  * Over cap: the player picks up to PREP_ABILITY_SLOT_COUNT. Empty lobby → remembered picks, else
  * the first PREP_ABILITY_SLOT_COUNT selectable. Player picks and reorders are also saved as the
@@ -39,27 +42,23 @@ export function usePrepLoadout({
     api,
     playerId,
     character,
+    equipment,
     config,
     loadoutsByPlayer,
 }: UsePrepLoadoutParams) {
     const { lobbyField, rememberedAbilityIds, requireCompleteLoadout } = config;
 
-    const accessibleIds = useMemo(
-        () => buildAccessibleAbilityIds(character.equipment, character.researchTrees),
-        [character.equipment, character.researchTrees],
+    const { accessibleIds, selectableIds, grantedIds, configurableIds } = useMemo(
+        () => buildPrepAbilityPool(equipment, character.researchTrees),
+        [equipment, character.researchTrees],
     );
 
-    const selectableIds = useMemo(
-        () => filterSelectableQuestPrepAbilityIds(accessibleIds),
-        [accessibleIds],
-    );
-
-    const readOnly = isMissionPrepReadOnly(selectableIds.length);
-    const selectionRequired = needsMissionAbilitySelection(selectableIds.length);
+    const readOnly = isMissionPrepReadOnly(configurableIds.length);
+    const selectionRequired = needsMissionAbilitySelection(configurableIds.length);
 
     const defaultSelection = useMemo(
-        () => resolveInitialMissionSelection(selectableIds, rememberedAbilityIds),
-        [selectableIds, rememberedAbilityIds],
+        () => resolveInitialMissionSelection(selectableIds, rememberedAbilityIds, grantedIds),
+        [selectableIds, rememberedAbilityIds, grantedIds],
     );
 
     const serverPrimaries = loadoutsByPlayer[playerId];
@@ -124,21 +123,14 @@ export function usePrepLoadout({
         void pushLoadout(defaultSelection);
     }, [serverPrimaries, defaultSelection, pushLoadout]);
 
-    // When under/at cap, keep selection locked to the full selectable set (in the player's order).
+    // Equipment changes swap abilities: picks no longer selectable leave, and equipment abilities are
+    // always in (a new one takes the slot of the one it replaced). Under/at cap, everything is in.
     useEffect(() => {
-        if (!readOnly) return;
-        const locked = readOnlyPrepSelection(localPrimaries, selectableIds);
-        if (JSON.stringify(localPrimaries) === JSON.stringify(locked)) return;
-        void pushLoadout(locked);
-    }, [readOnly, selectableIds, localPrimaries, pushLoadout]);
-
-    // Equipment changes can take abilities away: drop picks that are no longer selectable.
-    useEffect(() => {
-        if (readOnly) return;
-        const kept = localPrimaries.filter((id) => selectableIds.includes(id));
-        if (kept.length === localPrimaries.length) return;
-        void pushLoadout(kept);
-    }, [readOnly, selectableIds, localPrimaries, pushLoadout]);
+        const kept = fillEmptyPrepSlotsWithNewAbilities(localPrimaries, selectableIds, selectableIds, grantedIds);
+        const next = readOnly ? readOnlyPrepSelection(kept, selectableIds) : kept;
+        if (JSON.stringify(localPrimaries) === JSON.stringify(next)) return;
+        void pushLoadout(next);
+    }, [readOnly, selectableIds, grantedIds, localPrimaries, pushLoadout]);
 
     // Pull remote updates when not mid-push.
     useEffect(() => {
@@ -153,38 +145,38 @@ export function usePrepLoadout({
         }
     }, [serverPrimaries, localPrimaries]);
 
-    const slotsFull = isQuestPrepSlotsFull(localPrimaries);
-    const abilityReady = !requireCompleteLoadout || isMissionPrepAbilityReady(localPrimaries, selectableIds);
+    const slotsFull = isQuestPrepSlotsFull(localPrimaries, grantedIds);
+    const abilityReady = !requireCompleteLoadout || isMissionPrepAbilityReady(localPrimaries, selectableIds, grantedIds);
 
     const addAbility = useCallback(
         (abilityId: string) => {
             if (readOnly) return;
-            const next = addQuestPrepAbility(localPrimaries, abilityId);
+            const next = addQuestPrepAbility(localPrimaries, abilityId, grantedIds);
             if (next.length === localPrimaries.length) return;
             void pushLoadout(next, { saveAsDefault: true });
         },
-        [localPrimaries, pushLoadout, readOnly],
+        [localPrimaries, pushLoadout, readOnly, grantedIds],
     );
 
     const removeAbility = useCallback(
         (abilityId: string) => {
             if (readOnly) return;
-            const next = removeQuestPrepAbility(localPrimaries, abilityId);
+            const next = removeQuestPrepAbility(localPrimaries, abilityId, grantedIds);
             if (next.length === localPrimaries.length) return;
             void pushLoadout(next, { saveAsDefault: true });
         },
-        [localPrimaries, pushLoadout, readOnly],
+        [localPrimaries, pushLoadout, readOnly, grantedIds],
     );
 
     // Drag from the picker onto a slot: swap out that slot's primary (or fill an empty slot).
     const placeAbility = useCallback(
         (slotIndex: number, abilityId: string) => {
             if (readOnly) return;
-            const next = placeQuestPrepAbilityAt(localPrimaries, slotIndex, abilityId);
+            const next = placeQuestPrepAbilityAt(localPrimaries, slotIndex, abilityId, grantedIds);
             if (JSON.stringify(next) === JSON.stringify(localPrimaries)) return;
             void pushLoadout(next, { saveAsDefault: true });
         },
-        [localPrimaries, pushLoadout, readOnly],
+        [localPrimaries, pushLoadout, readOnly, grantedIds],
     );
 
     // Reordering is allowed even when read-only: the set is locked, the order is the player's.
@@ -202,7 +194,9 @@ export function usePrepLoadout({
         selectableIds,
         accessibleIds,
         slotsFull,
-        slotCount: PREP_ABILITY_SLOT_COUNT,
+        grantedIds,
+        configurableIds,
+        slotCount: PREP_ABILITY_SLOT_COUNT + grantedIds.length,
         readOnly,
         selectionRequired,
         abilityReady,

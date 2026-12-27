@@ -48,6 +48,43 @@ function comparableJson(unit: Unit): Record<string, unknown> {
     return json;
 }
 
+describe('equipment abilities in battle', () => {
+    const TORCH = '005';
+    const STICK_CARD = '0103';
+    const TORCH_CARD = '0601';
+
+    function spawnWithPicks(prepPrimaries: string[]): string[] {
+        const { unit } = spawnPlayerCharacterUnit(
+            newEngine(),
+            { playerId: 'p1', name: 'P1', equippedItemIds: [BASIC_CORE, STICK, TORCH], prepPrimaries, knowsReactions: false },
+            { x: 100, y: 100 },
+            'initialGameSpawn',
+        );
+        return unit.abilities;
+    }
+
+    it('are granted even when the prep picks leave them out', () => {
+        expect(spawnWithPicks(['0120'])).toEqual(['0120', STICK_CARD, TORCH_CARD]);
+        expect(spawnWithPicks([TORCH_CARD, '0120', STICK_CARD])).toEqual([TORCH_CARD, '0120', STICK_CARD]);
+    });
+
+    it('drops picks of items no longer equipped', () => {
+        expect(spawnWithPicks(['0120', 'throw_rock'])).not.toContain('throw_rock');
+    });
+
+    it('Dark Awakening disables the Torch, even when it was picked', () => {
+        const engine = newEngine();
+        DARK_AWAKENING.initializeGameState(engine, {
+            playerUnits: [{ playerId: 'p1', name: 'P1', portraitId: 'warrior' }],
+            localPlayerId: 'p1',
+            eventBus: engine.eventBus,
+            equippedItemsByPlayer: { p1: [BASIC_CORE, STICK, TORCH] },
+            missionPrepLoadoutsByPlayer: { p1: ['0120', TORCH_CARD, STICK_CARD] },
+        });
+        expect(heroOf(engine).abilities).toEqual(['0120', STICK_CARD]);
+    });
+});
+
 describe('spawnPlayerCharacterUnit', () => {
     it('builds the same unit as mission start for the same player', () => {
         const missionEngine = newEngine();

@@ -285,9 +285,9 @@ function runSelfTest(): int
         $code = (new MigrationRunner($store, MigrationRegistry::all(), $quiet))->migrate();
         $charDisk = json_decode((string) file_get_contents($store . '/characters/char_t.json'), true);
         $campDisk = json_decode((string) file_get_contents($store . '/campaigns/camp1.json'), true);
-        $check('0001: applied', $code === 0 && MigrationLedger::load($store)->currentVersion() === CharacterMigrations::CURRENT_VERSION);
-        $check('0001: character migrated on disk', ($charDisk['equipment'] ?? null) === ['004', '001'] && ($charDisk['version'] ?? 0) === CharacterMigrations::CURRENT_VERSION);
-        $check('0001: campaign migrated on disk', ($campDisk['unlockedItemIds'] ?? null) === ['001'] && ($campDisk['version'] ?? 0) === CampaignMigrations::CURRENT_VERSION,
+        $check('0001: applied', $code === 0 && MigrationLedger::load($store)->currentVersion() === count(MigrationRegistry::all()));
+        $check('0001: character migrated on disk', ($charDisk['equipment'] ?? null) === ['004', '001', '005'] && ($charDisk['version'] ?? 0) === CharacterMigrations::CURRENT_VERSION);
+        $check('0001: campaign migrated on disk', ($campDisk['unlockedItemIds'] ?? null) === ['001', '005'] && ($campDisk['version'] ?? 0) === CampaignMigrations::CURRENT_VERSION,
             json_encode($campDisk['unlockedItemIds'] ?? null));
         $check('0001: storage override restored', StorageRoot::get() !== $store);
     } finally {
@@ -415,17 +415,17 @@ function runSelfTest(): int
         $cs = $readDisk('characters/c_shield.json');
         $cp = $readDisk('characters/c_plain.json');
         $cc = $readDisk('campaigns/camp3.json');
-        $check('0003+0004: applied', $code === 0 && MigrationLedger::load($store)->currentVersion() === 6);
+        $check('0003+0004: applied', $code === 0 && MigrationLedger::load($store)->currentVersion() === count(MigrationRegistry::all()));
         $check('0003+0004: Rocks character -> Charged Rocks + More Power in the Weapons tree',
-            $cr['equipment'] === ['004', '011'] && $cr['researchTrees'] === ['weapons' => ['throw_rock', 'more_power']]
-            && $cr['researchNodeLevels']['weapons']['more_power'] === 2 && $cr['version'] === 6,
+            $cr['equipment'] === ['004', '011', '005'] && $cr['researchTrees'] === ['weapons' => ['throw_rock', 'more_power']]
+            && $cr['researchNodeLevels']['weapons']['more_power'] === 2 && $cr['version'] === CharacterMigrations::CURRENT_VERSION,
             json_encode($cr));
-        $check('0003+0004: Shield character -> Charged Shield', $cs['equipment'] === ['004', '016'] && $cs['researchTrees']['weapons'] === ['raise_shield'], json_encode($cs));
-        $check('0003+0004: plain character keeps equipment, research moves to weapons', $cp['equipment'] === ['004', '002'] && $cp['researchTrees'] === ['weapons' => ['swing_stick']] && $cp['version'] === 6);
+        $check('0003+0004: Shield character -> Charged Shield', $cs['equipment'] === ['004', '016', '005'] && $cs['researchTrees']['weapons'] === ['raise_shield'], json_encode($cs));
+        $check('0003+0004: plain character keeps equipment, research moves to weapons', $cp['equipment'] === ['004', '002', '005'] && $cp['researchTrees'] === ['weapons' => ['swing_stick']] && $cp['version'] === CharacterMigrations::CURRENT_VERSION);
         $unlockedDisk = $cc['unlockedItemIds'] ?? [];
         sort($unlockedDisk);
         $check('0003: campaign unlocks tier 1-2 items plus equipped 016',
-            $unlockedDisk === ['001', '002', '003', '011', '012', '013', '014', '015', '016'] && ($cc['version'] ?? 0) === 5,
+            $unlockedDisk === ['001', '002', '003', '011', '012', '013', '014', '015', '016'] && ($cc['version'] ?? 0) === CampaignMigrations::CURRENT_VERSION,
             json_encode($cc['unlockedItemIds'] ?? null));
         // Re-running up() on migrated data changes nothing (idempotent).
         $before = [json_encode($cr), json_encode($cs), json_encode($cc)];
@@ -499,7 +499,7 @@ function runSelfTest(): int
         $check('0005: account knowledge renamed on disk', ($acct['knowledge'] ?? null) === ['ResourceAttunement' => ['acquiredAt' => 3]], json_encode($acct['knowledge'] ?? null));
         $check('0005: character and campaign renamed on disk',
             ($chr['missionResults']['camp'][0]['resourceDelta'] ?? null) === ['vigor' => 2] && ($cmp['resources']['attunement'] ?? null) === 4
-            && !isset($cmp['resources']['crystals']) && $chr['version'] === 6 && ($chr['activeQuestRuns'] ?? null) === [] && $cmp['version'] === 5);
+            && !isset($cmp['resources']['crystals']) && $chr['version'] === CharacterMigrations::CURRENT_VERSION && ($chr['activeQuestRuns'] ?? null) === [] && $cmp['version'] === CampaignMigrations::CURRENT_VERSION);
         $before = [json_encode($acct), json_encode($chr), json_encode($cmp)];
         (new M0005ResourceRename())->up($m5);
         $after = [
@@ -546,9 +546,9 @@ function runSelfTest(): int
         $none = json_decode((string) file_get_contents($store . '/characters/c_none.json'), true);
         $check('0006: character with run migrated on disk',
             ($withRun['activeQuestRuns']['q1']['status'] ?? null) === 'active'
-            && !isset($withRun['activeQuestRun']) && ($withRun['version'] ?? 0) === 6,
+            && !isset($withRun['activeQuestRun']) && ($withRun['version'] ?? 0) === CharacterMigrations::CURRENT_VERSION,
             json_encode($withRun));
-        $check('0006: character without run gets empty map', ($none['activeQuestRuns'] ?? null) === [] && ($none['version'] ?? 0) === 6);
+        $check('0006: character without run gets empty map', ($none['activeQuestRuns'] ?? null) === [] && ($none['version'] ?? 0) === CharacterMigrations::CURRENT_VERSION);
         $before = [json_encode($withRun), json_encode($none)];
         (new M0006ActiveQuestRuns())->up($m6);
         $after = [
@@ -593,6 +593,19 @@ function runSelfTest(): int
     $check('campaign v8: mission id renamed, others untouched',
         array_column($c8['missionResults'], 'missionId') === ['east_of_the_cave', 'displacer'] && $c8['version'] === 8,
         json_encode($c8['missionResults']));
+
+    // --- Character v10: the Torch becomes an equipped utility item -----------------------------------
+    $v10 = $charTo([
+        'id' => 't', 'version' => 9, 'equipment' => ['019', '011'],
+        'activeQuestRuns' => ['r' => ['questCharacter' => ['equipment' => ['019', '001']]]],
+    ], 10);
+    $check('character v10: torch equipped on the character and quest snapshot',
+        $v10['data']['equipment'] === ['019', '011', '005']
+        && $v10['data']['activeQuestRuns']['r']['questCharacter']['equipment'] === ['019', '001', '005'],
+        json_encode($v10['data']));
+    $check('character v10: idempotent', CharacterMigrations::v9ToV10($v10['data']) === $v10['data']);
+    $bunker = $charTo(['id' => 'b', 'version' => 9, 'equipment' => ['006', '007']], 10)['data'];
+    $check('character v10: a core without a utility slot gets no torch', $bunker['equipment'] === ['006', '007']);
 
     echo $fail === 0 ? "Self-test passed.\n" : "Self-test FAILED ({$fail}).\n";
     return $fail === 0 ? 0 : 1;

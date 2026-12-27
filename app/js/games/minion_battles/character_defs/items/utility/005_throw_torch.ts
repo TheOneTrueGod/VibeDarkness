@@ -1,6 +1,6 @@
 import type { ItemDef } from '../types';
 
-/** Throw Torch - utility item that adds one Throw Torch card (innate). Given at start of mission 2. */
+/** Torch - utility item every new character starts with (`getDefaultEquipmentForCampaign`). */
 export const throwTorchUtilityItem: ItemDef = {
     id: '005',
     name: 'Torch',

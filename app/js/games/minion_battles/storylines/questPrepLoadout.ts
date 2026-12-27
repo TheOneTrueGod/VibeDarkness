@@ -8,11 +8,11 @@ import { getAbility } from '../abilities/AbilityRegistry';
 import { resolveCharacterLoadout } from '../character_defs/characterLoadout';
 import { applyCardReplacements, getCardReplacementsFromResearch } from '../../../researchTrees/evaluator';
 
-/** Max primary ability slots a player may fill during Quest Prep / mission ability selection. */
-export const PREP_ABILITY_SLOT_COUNT = 7;
-
-/** @deprecated Prefer PREP_ABILITY_SLOT_COUNT — same value. */
-export const QUEST_PREP_ABILITY_SLOT_COUNT = PREP_ABILITY_SLOT_COUNT;
+/**
+ * Slots the player fills by choice during Quest Prep / mission ability selection. Equipment abilities
+ * (`CharacterLoadout.equipmentAbilityIds`) come on top: always brought, never removable, only reorderable.
+ */
+export const PREP_ABILITY_SLOT_COUNT = 5;
 
 /**
  * Ability IDs the Campaign Character currently has access to via equipment + research
@@ -23,6 +23,43 @@ export function buildAccessibleAbilityIds(
     researchTrees: Record<string, string[]> | undefined,
 ): string[] {
     return resolveCharacterLoadout(equipment, researchTrees).abilityIds;
+}
+
+/** What a character can bring, split for prep. All lists hold primaries only, except `accessibleIds`. */
+export interface PrepAbilityPool {
+    /** Everything equipment + research gives, companions included. */
+    accessibleIds: string[];
+    /** Every primary: equipment abilities plus the ones the player chooses between. */
+    selectableIds: string[];
+    /** Equipment primaries: always brought. */
+    grantedIds: string[];
+    /** Primaries competing for the {@link PREP_ABILITY_SLOT_COUNT} configurable slots. */
+    configurableIds: string[];
+}
+
+export function buildPrepAbilityPool(
+    equipment: readonly string[],
+    researchTrees: Record<string, string[]> | undefined,
+): PrepAbilityPool {
+    const { abilityIds, equipmentAbilityIds } = resolveCharacterLoadout(equipment, researchTrees);
+    const selectableIds = filterSelectableQuestPrepAbilityIds(abilityIds);
+    return {
+        accessibleIds: abilityIds,
+        selectableIds,
+        grantedIds: selectableIds.filter((id) => equipmentAbilityIds.includes(id)),
+        configurableIds: selectableIds.filter((id) => !equipmentAbilityIds.includes(id)),
+    };
+}
+
+/** Picks with every granted ability present and at most {@link PREP_ABILITY_SLOT_COUNT} others; order kept. */
+export function withGrantedAbilities(picks: readonly string[], grantedIds: readonly string[]): string[] {
+    const out: string[] = [];
+    let configurable = 0;
+    for (const id of new Set(picks)) {
+        if (!grantedIds.includes(id) && ++configurable > PREP_ABILITY_SLOT_COUNT) continue;
+        out.push(id);
+    }
+    return [...out, ...grantedIds.filter((id) => !out.includes(id))];
 }
 
 /**
@@ -107,9 +144,10 @@ export function expandAttachedAbilityIds(
 export function addQuestPrepAbility(
     selectedPrimaryIds: readonly string[],
     abilityId: string,
+    grantedIds: readonly string[] = [],
 ): string[] {
     if (selectedPrimaryIds.includes(abilityId)) return [...selectedPrimaryIds];
-    if (selectedPrimaryIds.length >= PREP_ABILITY_SLOT_COUNT) {
+    if (isQuestPrepSlotsFull(selectedPrimaryIds, grantedIds)) {
         return [...selectedPrimaryIds];
     }
     return [...selectedPrimaryIds, abilityId];
@@ -117,27 +155,32 @@ export function addQuestPrepAbility(
 
 /**
  * Put `abilityId` into slot `slotIndex`: an occupied slot swaps its primary out for it, an empty
- * slot (index past the last pick) fills the next open slot. Already-selected ids are unchanged.
+ * slot (index past the last pick) fills the next open slot. Already-selected ids are unchanged, and
+ * a slot holding a granted (equipment) ability can't be swapped out.
  */
 export function placeQuestPrepAbilityAt(
     selectedPrimaryIds: readonly string[],
     slotIndex: number,
     abilityId: string,
+    grantedIds: readonly string[] = [],
 ): string[] {
     if (selectedPrimaryIds.includes(abilityId) || slotIndex < 0) return [...selectedPrimaryIds];
     if (slotIndex < selectedPrimaryIds.length) {
+        if (grantedIds.includes(selectedPrimaryIds[slotIndex]!)) return [...selectedPrimaryIds];
         const next = [...selectedPrimaryIds];
         next[slotIndex] = abilityId;
         return next;
     }
-    return addQuestPrepAbility(selectedPrimaryIds, abilityId);
+    return addQuestPrepAbility(selectedPrimaryIds, abilityId, grantedIds);
 }
 
-/** Remove a primary (and its attached companions leave with it). */
+/** Remove a primary (and its attached companions leave with it). Granted abilities stay. */
 export function removeQuestPrepAbility(
     selectedPrimaryIds: readonly string[],
     abilityId: string,
+    grantedIds: readonly string[] = [],
 ): string[] {
+    if (grantedIds.includes(abilityId)) return [...selectedPrimaryIds];
     return selectedPrimaryIds.filter((id) => id !== abilityId);
 }
 
@@ -170,34 +213,42 @@ export function readOnlyPrepSelection(
     return [...kept, ...selectableIds.filter((id) => !kept.includes(id))];
 }
 
-export function isQuestPrepSlotsFull(selectedPrimaryIds: readonly string[]): boolean {
-    return selectedPrimaryIds.length >= PREP_ABILITY_SLOT_COUNT;
+/** Whether every configurable slot is filled (granted abilities don't count). */
+export function isQuestPrepSlotsFull(
+    selectedPrimaryIds: readonly string[],
+    grantedIds: readonly string[] = [],
+): boolean {
+    return selectedPrimaryIds.filter((id) => !grantedIds.includes(id)).length >= PREP_ABILITY_SLOT_COUNT;
 }
 
-/** Mission Prepare Carefully: selection UI only when over the primary slot cap. */
-export function needsMissionAbilitySelection(selectableCount: number): boolean {
-    return selectableCount > PREP_ABILITY_SLOT_COUNT;
+/** Selection UI only when there are more configurable abilities than slots for them. */
+export function needsMissionAbilitySelection(configurableCount: number): boolean {
+    return configurableCount > PREP_ABILITY_SLOT_COUNT;
 }
 
 /** Mission Prepare Carefully: all primaries auto-brought; picker hidden; unselect disabled. */
-export function isMissionPrepReadOnly(selectableCount: number): boolean {
-    return selectableCount <= PREP_ABILITY_SLOT_COUNT;
+export function isMissionPrepReadOnly(configurableCount: number): boolean {
+    return configurableCount <= PREP_ABILITY_SLOT_COUNT;
 }
 
 /**
  * Ready gate for mission ability loadout.
  * At/under cap: all selectable primaries must be selected (auto).
- * Over cap: exactly PREP_ABILITY_SLOT_COUNT primaries required.
+ * Over cap: every granted ability plus PREP_ABILITY_SLOT_COUNT others required.
  */
 export function isMissionPrepAbilityReady(
     selectedPrimaryIds: readonly string[],
     selectableIds: readonly string[],
+    grantedIds: readonly string[] = [],
 ): boolean {
-    if (selectableIds.length <= PREP_ABILITY_SLOT_COUNT) {
+    if (isMissionPrepReadOnly(selectableIds.length - grantedIds.length)) {
         if (selectedPrimaryIds.length !== selectableIds.length) return false;
         return selectableIds.every((id) => selectedPrimaryIds.includes(id));
     }
-    return selectedPrimaryIds.length >= PREP_ABILITY_SLOT_COUNT;
+    return (
+        grantedIds.every((id) => selectedPrimaryIds.includes(id))
+        && isQuestPrepSlotsFull(selectedPrimaryIds, grantedIds)
+    );
 }
 
 /**
@@ -205,31 +256,29 @@ export function isMissionPrepAbilityReady(
  * under/at cap → all selectable, in the remembered order (new ones appended);
  * over cap with remembered picks → remembered ids that are still selectable (up to slot count);
  * over cap with no previous loadout → first {@link PREP_ABILITY_SLOT_COUNT} selectable.
+ * Granted (equipment) abilities are always in.
  */
 export function resolveInitialMissionSelection(
     selectableIds: readonly string[],
     rememberedIds: readonly string[],
+    grantedIds: readonly string[] = [],
 ): string[] {
-    if (selectableIds.length <= PREP_ABILITY_SLOT_COUNT) {
+    if (isMissionPrepReadOnly(selectableIds.length - grantedIds.length)) {
         return readOnlyPrepSelection(rememberedIds, selectableIds);
     }
     const remembered = rememberedIds.filter((id) => selectableIds.includes(id));
-    if (remembered.length === 0) {
-        return selectableIds.slice(0, PREP_ABILITY_SLOT_COUNT);
-    }
-    return remembered.slice(0, PREP_ABILITY_SLOT_COUNT);
+    return withGrantedAbilities(remembered.length > 0 ? remembered : selectableIds, grantedIds);
 }
 
 /**
  * The character's default loadout (`lastMissionAbilityIds`) after the player picks or reorders
- * prep slots: the picks capped to {@link PREP_ABILITY_SLOT_COUNT}, or null when the stored default
- * already matches (nothing to save). Order is kept, since reordering alone changes the default.
+ * prep slots, or null when the stored default already matches (nothing to save). Order is kept, since reordering alone changes the default.
  */
 export function defaultLoadoutAfterPrepChange(
     storedDefault: readonly string[],
     selectedPrimaryIds: readonly string[],
 ): string[] | null {
-    const next = selectedPrimaryIds.slice(0, PREP_ABILITY_SLOT_COUNT);
+    const next = [...selectedPrimaryIds];
     if (next.length === 0) return null;
     if (next.length === storedDefault.length && next.every((id, i) => storedDefault[i] === id)) {
         return null;
@@ -256,24 +305,27 @@ export function researchTreesWithGrantedNode(
  * A pick that is no longer selectable (its item was replaced) hands its slot to the first new
  * ability, so an upgraded weapon keeps its place; remaining new abilities fill empty slots.
  * Does not backfill abilities the player already skipped when they built the loadout.
+ * Granted (equipment) abilities go in first and are always included.
  */
 export function fillEmptyPrepSlotsWithNewAbilities(
     selectedPrimaryIds: readonly string[],
     previousSelectableIds: readonly string[],
     nextSelectableIds: readonly string[],
+    grantedIds: readonly string[] = [],
 ): string[] {
     const nextSet = new Set(nextSelectableIds);
     const previousSet = new Set(previousSelectableIds);
-    const incoming = nextSelectableIds.filter((id) => !previousSet.has(id) && !selectedPrimaryIds.includes(id));
+    const isNew = (id: string) => !previousSet.has(id) && !selectedPrimaryIds.includes(id);
+    const incoming = [
+        ...grantedIds.filter((id) => !selectedPrimaryIds.includes(id)),
+        ...nextSelectableIds.filter((id) => isNew(id) && !grantedIds.includes(id)),
+    ];
     const filled: string[] = [];
     for (const id of selectedPrimaryIds) {
         if (nextSet.has(id)) filled.push(id);
         else if (incoming.length > 0) filled.push(incoming.shift()!);
     }
-    while (filled.length < PREP_ABILITY_SLOT_COUNT && incoming.length > 0) {
-        filled.push(incoming.shift()!);
-    }
-    return filled;
+    return withGrantedAbilities([...filled, ...incoming], grantedIds);
 }
 
 /** Equipment after equipping `itemId` and removing `replaceItemIds` (mirrors backend `CharacterManager::equipItem`). */
@@ -303,23 +355,24 @@ export type PrepLoadoutAfterStoryChoiceParams = StoryChoiceLoadoutChange & {
  * primaries are added (replacing abilities of an unequipped item in place).
  */
 export function prepLoadoutAfterStoryChoice(params: PrepLoadoutAfterStoryChoiceParams): string[] {
-    const previousSelectable = filterSelectableQuestPrepAbilityIds(
-        buildAccessibleAbilityIds(params.equipment, params.researchTrees),
-    );
+    const previous = buildPrepAbilityPool(params.equipment, params.researchTrees);
     const nextEquipment = params.equipItem
         ? equipmentWithEquippedItem(params.equipment, params.equipItem.itemId, params.equipItem.replaceItemIds)
         : params.equipment;
     const nextResearchTrees = params.researchGrant
         ? researchTreesWithGrantedNode(params.researchTrees, params.researchGrant.treeId, params.researchGrant.nodeId)
         : params.researchTrees;
-    const nextSelectable = filterSelectableQuestPrepAbilityIds(
-        buildAccessibleAbilityIds(nextEquipment, nextResearchTrees),
-    );
+    const next = buildPrepAbilityPool(nextEquipment, nextResearchTrees);
     const selected =
         params.selectedPrimaryIds.length > 0
             ? params.selectedPrimaryIds
-            : resolveInitialMissionSelection(previousSelectable, []);
-    return fillEmptyPrepSlotsWithNewAbilities(selected, previousSelectable, nextSelectable);
+            : resolveInitialMissionSelection(previous.selectableIds, [], previous.grantedIds);
+    return fillEmptyPrepSlotsWithNewAbilities(
+        selected,
+        previous.selectableIds,
+        next.selectableIds,
+        next.grantedIds,
+    );
 }
 
 export type PrepLoadoutAfterResearchGrantParams = {

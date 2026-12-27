@@ -17,6 +17,7 @@ import { coreBloodMageItem } from './core/022_core_blood_mage';
 import { coreArmoryItem } from './core/023_core_armory';
 import { coreStormItem } from './core/024_core_storm';
 import { coreWinddancerItem } from './core/025_core_winddancer';
+import { throwTorchUtilityItem } from './utility/005_throw_torch';
 import { pistolItem } from './weapons/007_pistol';
 import { smgItem } from './weapons/008_smg';
 import { shotgunItem } from './weapons/009_shotgun';
@@ -199,5 +200,5 @@ export function getDefaultEquipmentForCampaign(campaignId: string): string[] {
     if (campaignId === 'bunker_at_the_end') {
         return [coreWeaponsItem.id, pistolItem.id, smgItem.id, shotgunItem.id];
     }
-    return [coreBasicItem.id];
+    return [coreBasicItem.id, throwTorchUtilityItem.id];
 }

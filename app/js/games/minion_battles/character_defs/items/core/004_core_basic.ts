@@ -6,6 +6,6 @@ export const coreBasicItem: ItemDef = {
     name: 'BasicCore',
     slots: ['core'],
     slotLayout: { weaponSlots: 1, utilitySlots: 1 },
-    cardsToAdd: ['0120', '0101', '0601'],
+    cardsToAdd: ['0120', '0101'],
     icon: '004_core_basic.svg',
 };

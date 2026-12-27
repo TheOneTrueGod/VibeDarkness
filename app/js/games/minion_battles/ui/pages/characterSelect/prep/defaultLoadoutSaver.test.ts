@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { resolveInitialMissionSelection } from '../../../../storylines/questPrepLoadout';
 import { createDefaultLoadoutSaver } from './defaultLoadoutSaver';
 
-/** Nine selectable primaries for seven slots: the player must pick (mirrors lobby 53DBB4). */
+/** More selectable primaries than slots: the player must pick (mirrors lobby 53DBB4). */
 const SELECTABLE = ['0101', '0120', '0601', '0103', '1001', '1004', '1005', '1008', '1011'];
+/** Equipment abilities (Stick, Torch): always brought, on top of the slots. */
+const GRANTED = ['0601', '0103'];
 const STORED_DEFAULT = ['0101', '0120', '0601', '0103', '1001', '1004'];
 
 describe('createDefaultLoadoutSaver', () => {
@@ -19,7 +21,7 @@ describe('createDefaultLoadoutSaver', () => {
 
         expect(write).toHaveBeenCalledWith([...STORED_DEFAULT, '1011']);
         // Hosting a new mission seeds prep from the stored character.
-        expect(resolveInitialMissionSelection(SELECTABLE, stored.lastMissionAbilityIds)).toEqual([
+        expect(resolveInitialMissionSelection(SELECTABLE, stored.lastMissionAbilityIds, GRANTED)).toEqual([
             ...STORED_DEFAULT,
             '1011',
         ]);

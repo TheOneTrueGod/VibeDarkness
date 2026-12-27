@@ -21,10 +21,13 @@ namespace App\SaveData;
  *     on the character and every active quest snapshot; mission/quest `researchRewards` rows are re-pointed.
  * v8: Earth Attuned moves from `earth` to `training` and drops to one level (stored rank removed); the
  *     retired Earthen Stride (`training`) is removed. Same scope as v7.
+ * v9: Mission rename. `missionId` `the_lonely_castle` -> `east_of_the_cave`.
+ * v10: Torch is an equipped utility item (005) instead of a card on every core. Added to the character and
+ *     every active quest snapshot, except with the Weapons Core (006), which has no utility slot.
  */
 final class CharacterMigrations
 {
-    public const CURRENT_VERSION = 9;
+    public const CURRENT_VERSION = 10;
 
     /**
      * Frozen (v3): swap research node => [old tree, upgrade item, base item it replaces]. Within a base item
@@ -123,6 +126,7 @@ final class CharacterMigrations
             6 => [self::class, 'v6ToV7'],
             7 => [self::class, 'v7ToV8'],
             8 => [self::class, 'v8ToV9'],
+            9 => [self::class, 'v9ToV10'],
         ];
     }
 
@@ -289,6 +293,39 @@ final class CharacterMigrations
     public static function v8ToV9(array $data): array
     {
         return self::renameMissionIds($data);
+    }
+
+    /** Frozen (v10): the Torch utility item, and the core without a utility slot. */
+    public const V10_TORCH_ITEM_ID = '005';
+    public const V10_CORE_WITHOUT_UTILITY = '006';
+
+    /**
+     * Equip the Torch on one character-shaped array (the character or a quest snapshot). Idempotent.
+     *
+     * @param array<string, mixed> $c
+     * @return array<string, mixed>
+     */
+    public static function equipTorch(array $c): array
+    {
+        $equipment = is_array($c['equipment'] ?? null) ? array_values($c['equipment']) : [];
+        if (!in_array(self::V10_TORCH_ITEM_ID, $equipment, true)
+            && !in_array(self::V10_CORE_WITHOUT_UTILITY, $equipment, true)
+        ) {
+            $equipment[] = self::V10_TORCH_ITEM_ID;
+        }
+        $c['equipment'] = $equipment;
+        return $c;
+    }
+
+    public static function v9ToV10(array $data): array
+    {
+        $data = self::equipTorch($data);
+        foreach (is_array($data['activeQuestRuns'] ?? null) ? $data['activeQuestRuns'] : [] as $runId => $run) {
+            if (is_array($run) && is_array($run['questCharacter'] ?? null)) {
+                $data['activeQuestRuns'][$runId]['questCharacter'] = self::equipTorch($run['questCharacter']);
+            }
+        }
+        return $data;
     }
 
     public static function v1ToV2(array $data): array

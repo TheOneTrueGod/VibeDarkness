@@ -7,9 +7,9 @@ import { Unit } from '../game/units/Unit';
 import { getDefaultHp, getDefaultSpeed, PLAYER_CHARACTER_ID } from '../game/units/unit_defs/unitDef';
 import {
     PREP_ABILITY_SLOT_COUNT,
-    QUEST_PREP_ABILITY_SLOT_COUNT,
     addQuestPrepAbility,
     buildAccessibleAbilityIds,
+    buildPrepAbilityPool,
     equipmentWithEquippedItem,
     expandAttachedAbilityIds,
     fillEmptyPrepSlotsWithNewAbilities,
@@ -30,6 +30,7 @@ import {
     removeQuestPrepAbility,
     resolveInitialMissionSelection,
     defaultLoadoutAfterPrepChange,
+    withGrantedAbilities,
 } from './questPrepLoadout';
 import { coreEarthItem } from '../character_defs/items/core/019_core_earth';
 import { EARTH_NODE_EARTH_CORE, EARTH_NODE_GATHER_STONE, EARTH_TREE_ID } from '../../../researchTrees/trees/earth';
@@ -60,7 +61,7 @@ describe('Quest Prep slot helpers', () => {
         for (let i = 0; i < PREP_ABILITY_SLOT_COUNT; i++) {
             selected = addQuestPrepAbility(selected, `abil_${i}`);
         }
-        expect(selected).toHaveLength(QUEST_PREP_ABILITY_SLOT_COUNT);
+        expect(selected).toHaveLength(PREP_ABILITY_SLOT_COUNT);
         expect(isQuestPrepSlotsFull(selected)).toBe(true);
         expect(addQuestPrepAbility(selected, 'abil_extra')).toEqual(selected);
     });
@@ -77,8 +78,8 @@ describe('Quest Prep slot helpers', () => {
         expect(placeQuestPrepAbilityAt(['a', 'b'], 0, 'b')).toEqual(['a', 'b']);
         expect(placeQuestPrepAbilityAt(['a', 'b'], -1, 'x')).toEqual(['a', 'b']);
         // A full loadout only swaps; an "empty" index past the cap does nothing.
-        const full = ['1', '2', '3', '4', '5', '6', '7'];
-        expect(placeQuestPrepAbilityAt(full, 7, 'x')).toEqual(full);
+        const full = Array.from({ length: PREP_ABILITY_SLOT_COUNT }, (_, i) => `abil_${i}`);
+        expect(placeQuestPrepAbilityAt(full, full.length, 'x')).toEqual(full);
     });
 
     it('removeQuestPrepAbility drops the primary only', () => {
@@ -101,6 +102,51 @@ describe('Quest Prep slot helpers', () => {
         expect(readOnlyPrepSelection(['c', 'a', 'b'], ['a', 'b', 'c'])).toEqual(['c', 'a', 'b']);
         expect(readOnlyPrepSelection(['c', 'gone', 'c'], ['a', 'b', 'c'])).toEqual(['c', 'a', 'b']);
         expect(readOnlyPrepSelection([], ['a', 'b'])).toEqual(['a', 'b']);
+    });
+});
+
+describe('granted equipment abilities', () => {
+    const GRANTED = ['weapon', 'torch'];
+    const OTHERS = Array.from({ length: PREP_ABILITY_SLOT_COUNT + 1 }, (_, i) => `abil_${i}`);
+    const FULL = ['weapon', ...OTHERS.slice(0, PREP_ABILITY_SLOT_COUNT), 'torch'];
+
+    it('splits weapon and utility cards from the ones the player chooses between', () => {
+        const pool = buildPrepAbilityPool(['019', '013', '005'], {});
+        expect([...pool.grantedIds].sort()).toEqual(['0112', '0601']);
+        expect(pool.configurableIds).toEqual(['0101', '0120']);
+    });
+
+    it('grants the replacement when research swaps an equipment card', () => {
+        const pool = buildPrepAbilityPool(['019', '001'], EARTH_RESEARCH);
+        expect(pool.grantedIds).toEqual(['earth_core_throw_rock']);
+    });
+
+    it('do not take up configurable slots', () => {
+        expect(isQuestPrepSlotsFull(FULL.slice(0, -2), GRANTED)).toBe(false);
+        expect(isQuestPrepSlotsFull(FULL, GRANTED)).toBe(true);
+        expect(addQuestPrepAbility(['weapon', 'torch', ...OTHERS.slice(0, PREP_ABILITY_SLOT_COUNT - 1)], 'x', GRANTED)).toContain('x');
+        expect(addQuestPrepAbility(FULL, 'x', GRANTED)).toEqual(FULL);
+    });
+
+    it('cannot be removed or swapped out', () => {
+        expect(removeQuestPrepAbility(FULL, 'torch', GRANTED)).toEqual(FULL);
+        expect(placeQuestPrepAbilityAt(FULL, 0, 'x', GRANTED)).toEqual(FULL);
+        expect(placeQuestPrepAbilityAt(FULL, 1, 'x', GRANTED)[1]).toBe('x');
+    });
+
+    it('are added to loadouts saved without them, dropping only picks past the cap', () => {
+        expect(withGrantedAbilities(OTHERS, GRANTED)).toEqual([...OTHERS.slice(0, PREP_ABILITY_SLOT_COUNT), ...GRANTED]);
+        expect(withGrantedAbilities(FULL, GRANTED)).toEqual(FULL);
+        const selectable = [...OTHERS, ...GRANTED];
+        const initial = resolveInitialMissionSelection(selectable, ['abil_3'], GRANTED);
+        expect(initial).toEqual(['abil_3', ...GRANTED]);
+        expect(isMissionPrepAbilityReady(initial, selectable, GRANTED)).toBe(false);
+        expect(isMissionPrepAbilityReady(FULL, selectable, GRANTED)).toBe(true);
+    });
+
+    it('a swapped weapon takes the old one\'s slot in a full loadout', () => {
+        const next = [...OTHERS, 'sword', 'torch'];
+        expect(fillEmptyPrepSlotsWithNewAbilities(FULL, next, next, ['sword', 'torch'])).toEqual(['sword', ...FULL.slice(1)]);
     });
 });
 
@@ -384,10 +430,5 @@ describe('defaultLoadoutAfterPrepChange', () => {
     it('skips the save when the default already matches or the loadout is empty', () => {
         expect(defaultLoadoutAfterPrepChange(['a', 'b'], ['a', 'b'])).toBeNull();
         expect(defaultLoadoutAfterPrepChange(['a'], [])).toBeNull();
-    });
-
-    it('caps the saved default to the prep slot count', () => {
-        const picks = Array.from({ length: PREP_ABILITY_SLOT_COUNT + 2 }, (_, i) => `id${i}`);
-        expect(defaultLoadoutAfterPrepChange([], picks)).toEqual(picks.slice(0, PREP_ABILITY_SLOT_COUNT));
     });
 });

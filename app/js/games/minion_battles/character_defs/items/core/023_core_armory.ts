@@ -6,7 +6,7 @@ export const coreArmoryItem: ItemDef = {
     description: 'Conjure weapons and plant turrets. Unlocks Charge Sword, Throw Sword, Charge Mace and Whirl when researched.',
     slots: ['core'],
     slotLayout: { weaponSlots: 1, utilitySlots: 1 },
-    cardsToAdd: ['0101', '0120', '0601'],
+    cardsToAdd: ['0101', '0120'],
     resourcesToAdd: ['charge', 'heat'],
     icon: '023_core_armory.svg',
 };

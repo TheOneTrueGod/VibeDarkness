@@ -8,7 +8,7 @@ export const coreCommandItem: ItemDef = {
     description: 'Binds a companion to your will. Unlocks Loyal Companion when researched.',
     slots: ['core'],
     slotLayout: { weaponSlots: 1, utilitySlots: 1 },
-    cardsToAdd: ['0101', '0120', '0601'],
+    cardsToAdd: ['0101', '0120'],
     resourceGrants: [{ resourceId: ResourceId.Kinship, max: KINSHIP_MAX, startingAmount: KINSHIP_STARTING_AMOUNT }],
     icon: '020_core_command.svg',
 };

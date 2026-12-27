@@ -58,7 +58,7 @@ import {
     getKeywordsFromResearch,
 } from '../../../researchTrees/evaluator';
 import type { CharacterKeywordId } from '../research/characterKeywords';
-import { expandAttachedAbilityIds } from './questPrepLoadout';
+import { expandAttachedAbilityIds, filterSelectableQuestPrepAbilityIds, withGrantedAbilities } from './questPrepLoadout';
 import { getAbility } from '../abilities/AbilityRegistry';
 import { PassiveStatKey } from '../../../researchTrees/types';
 import { getPetDef } from '../game/units/pet_defs/petDef';
@@ -217,11 +217,15 @@ export function spawnPlayerCharacterUnit(
     const accessibleBeforePrep = [...abilities];
     const prepPrimaries = input.prepPrimaries;
     if (prepPrimaries) {
+        // Equipment abilities are always granted, whatever was picked; a pick the character no longer has
+        // access to (its item was swapped out) is dropped.
+        const granted = filterSelectableQuestPrepAbilityIds(accessibleBeforePrep).filter((id) =>
+            loadout.equipmentAbilityIds.includes(id),
+        );
+        const usable = prepPrimaries.filter((id) => accessibleBeforePrep.includes(id));
+        const picks = withGrantedAbilities(usable.length > 0 ? usable : ['0101', '0120'], granted);
         abilities.length = 0;
-        abilities.push(...expandAttachedAbilityIds(prepPrimaries, accessibleBeforePrep));
-        if (abilities.length === 0) {
-            abilities.push('0101', '0120');
-        }
+        abilities.push(...expandAttachedAbilityIds(picks, accessibleBeforePrep));
     }
 
     const spawnX = at.x;

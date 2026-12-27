@@ -14,6 +14,7 @@ export function PrepLoadoutProvider({
     api,
     playerId,
     character,
+    equipment,
     config,
     loadoutsByPlayer,
     onSelectedPrimaryIdsChange,
@@ -24,6 +25,8 @@ export function PrepLoadoutProvider({
     api: MinionBattlesApi;
     playerId: string;
     character: CampaignCharacter;
+    /** Equipment that counts in this mission (normally the character's own). */
+    equipment: readonly string[];
     config: PrepLoadoutConfig;
     loadoutsByPlayer: Record<string, string[]>;
     /** Mirror local primaries for Ready/freeze (avoids lobby sync race). */
@@ -37,6 +40,7 @@ export function PrepLoadoutProvider({
         api,
         playerId,
         character,
+        equipment,
         config,
         loadoutsByPlayer,
     });

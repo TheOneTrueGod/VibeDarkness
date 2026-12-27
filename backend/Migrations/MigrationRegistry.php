@@ -12,6 +12,7 @@ use App\Migrations\Versions\M0007TrainingResearchMoves;
 use App\Migrations\Versions\M0008EarthAttunedToTraining;
 use App\Migrations\Versions\M0009EastOfTheCaveRename;
 use App\Migrations\Versions\M0010SystemEquipmentKnowledge;
+use App\Migrations\Versions\M0011EquipTorch;
 
 /**
  * Ordered list of every deploy-time migration. Append new migrations at the end with the
@@ -33,6 +34,7 @@ final class MigrationRegistry
             new M0008EarthAttunedToTraining(),
             new M0009EastOfTheCaveRename(),
             new M0010SystemEquipmentKnowledge(),
+            new M0011EquipTorch(),
         ];
     }
 
