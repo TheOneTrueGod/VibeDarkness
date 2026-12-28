@@ -128,7 +128,7 @@ export const trainingTree: ResearchTreeDef = {
     theme: 'generic',
     icon: RESEARCH_TREE_ICON_GENERIC,
     tags: ['stat'],
-    // Punch comes from most cores; Training upgrades it whichever core is equipped.
+    // Punch comes with every weapon; Training upgrades it whichever one is equipped.
     ownedAbilityIds: ['0120'],
     accessRequirements: [
         { type: 'accountKnowledge', key: KNOWLEDGE_RESEARCH },

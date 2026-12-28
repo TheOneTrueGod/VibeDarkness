@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import AbilitySlot from '../../../../../games/minion_battles/ui/components/AbilitySlot';
 import RealtimeStatusPlaque from '../../../../../games/minion_battles/ui/components/realtime/RealtimeStatusPlaque';
+import RealtimeStatusBar from '../../../../../games/minion_battles/ui/pages/realtimeBattle/RealtimeStatusBar';
 import type { RealtimeStatusPlayers } from '../../../../../games/minion_battles/ui/components/realtime/realtimeStatusView';
 import type { RealtimeStatus } from '../../../../../games/minion_battles/game/realtimenet/realtimeNetTypes';
 import { REALTIME_CARD_KEY_LABELS } from '../../../../../games/minion_battles/game/realtimeInput/realtimeKeymap';
@@ -51,7 +52,7 @@ const CASES: readonly HudCase[] = [
     },
 ];
 
-/** Sample hand, in bar order. */
+/** Sample powers, in bar order. */
 const HAND = [WHIRLING_EDGE_ABILITY_ID, SWIFT_DASH_ABILITY_ID, WIND_BLADE_ABILITY_ID, WIND_SLASH_ABILITY_ID, GALE_SPIN_ABILITY_ID];
 
 function KeyedHand() {
@@ -80,7 +81,7 @@ function KeyedHand() {
                         showMobileDescription={false}
                         onMobileDescriptionToggle={() => {}}
                         onMobileDescriptionDismiss={() => {}}
-                        hotkeyLabel={REALTIME_CARD_KEY_LABELS[index]}
+                        hotkeyLabel={REALTIME_CARD_KEY_LABELS.power[index]}
                     />
                 );
             })}
@@ -93,8 +94,18 @@ export const REALTIME_HUD_STORY: StorybookEntry = {
     id: 'realtime-hud',
     name: 'Real Time HUD',
     description:
-        'RealtimeStatusPlaque (in the turn plaque\'s place) and AbilitySlot key badges. state picks the case, e.g. ?state=paused, ?state=waiting-two, ?state=no-host, ?state=resyncing. speed is the world speed; cards=0 hides the hand.',
+        'RealtimeStatusPlaque (in the turn plaque\'s place) and AbilitySlot key badges. state picks the case, e.g. ?state=paused, ?state=waiting-two, ?state=no-host, ?state=resyncing. speed is the world speed; cards=0 hides the hand. variant=strip is the panel header row with its gear.',
     controls: [
+        {
+            kind: 'select',
+            id: 'variant',
+            label: 'Variant',
+            options: [
+                { value: 'plaque', label: 'Plaque' },
+                { value: 'strip', label: 'Strip (panel header)' },
+            ],
+            defaultValue: 'plaque',
+        },
         {
             kind: 'select',
             id: 'state',
@@ -107,19 +118,30 @@ export const REALTIME_HUD_STORY: StorybookEntry = {
     ],
     render: (values) => {
         const hudCase = CASES.find((c) => c.value === controlString(values, 'state')) ?? CASES[0]!;
+        const plaqueProps = {
+            status: { phase: 'running' as const, pausedBy: null, waitingFor: [], absent: [], ...hudCase.status },
+            players: PLAYERS,
+            localPlayerId: hudCase.viewer ?? 'me',
+            basePace: controlNumber(values, 'speed') / 100,
+            roundNumber: 3,
+            onTogglePause: () => {},
+            onContinueWithout: () => {},
+        };
         return (
             // Room above the plaque for the Continue buttons.
             <div className="flex w-full max-w-4xl flex-col justify-end gap-2 rounded-lg border border-border-custom bg-dark-900/60 px-2 pb-6 pt-24">
-                <RealtimeStatusPlaque
-                    status={{ phase: 'running', pausedBy: null, waitingFor: [], absent: [], ...hudCase.status }}
-                    players={PLAYERS}
-                    localPlayerId={hudCase.viewer ?? 'me'}
-                    basePace={controlNumber(values, 'speed') / 100}
-                    roundNumber={3}
-                    onTogglePause={() => {}}
-                    onContinueWithout={() => {}}
-                    notice={hudCase.notice}
-                />
+                {controlString(values, 'variant') === 'strip' ? (
+                    <div className="w-[388px] self-center rounded-lg border border-border-custom bg-dark-800 p-3">
+                        {/* The bar takes a notice code, not free text. */}
+                        <RealtimeStatusBar
+                            {...plaqueProps}
+                            variant="strip"
+                            notice={hudCase.notice ? 'repeated-desync' : null}
+                        />
+                    </div>
+                ) : (
+                    <RealtimeStatusPlaque {...plaqueProps} notice={hudCase.notice} />
+                )}
                 {controlBoolean(values, 'cards') && <KeyedHand />}
             </div>
         );

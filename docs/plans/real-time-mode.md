@@ -10,7 +10,9 @@ Paths are under `app/js/games/minion_battles/` unless they start with `app/`, `b
 |---|---|
 | W / A / S / D | Walk in that direction. Cancels any move target. |
 | Right click | Set a move target (ground or unit). Ignored while a walk key is held. |
-| Q, 1, 2, 3, 4, E, R | Select ability card 1 to 7, in that order. Same key again, or Esc, deselects. |
+| Q (more weapons: Z, X, C) | Select a weapon, by its place on the left of the bottom bar. Same key again, or Esc, deselects. |
+| 1 to 5 (powers a core adds: 6 to 9) | Select a power, by its place in the middle. |
+| E, R | Select a utility item, on the right. |
 | Left click | Use the selected ability on the target. The card **stays selected**. |
 | Space | Pause or unpause the battle for everyone. |
 | Mouse wheel, T / F (in), G (out) | Zoom. R no longer zooms, because it is a card key. |
@@ -28,6 +30,8 @@ The camera stays on the player's own unit. The world runs at half speed by defau
 | After a cast | **The card stays selected.** Abilities with no target also wait for a left click. |
 | Multi-target abilities | **All picks first**, then the cast starts. |
 | No link, or link lost | **Pause and wait**, with a notice naming the player. Anyone can choose to continue without them. |
+| Card keys (changed 2026-12-27) | **Each section of the bottom bar has its own keys**, so what you carry in one never moves the keys of another. Before, Q 1 2 3 4 E R ran across the whole hand. |
+| Terrain details (added 2026-12-27) | Turn based has a Terrain tab beside the combat log, which a tile click opens. Real time **keeps only the log**. |
 | Mission start (added 2026-12-23) | The battle **waits until every player has clicked Start** on the objectives card, the host too. No way to skip someone who is still reading. |
 | Speed | **Lobby setting** (25 / 50 / 75 / 100 %, default 50) **plus a live admin control**. |
 

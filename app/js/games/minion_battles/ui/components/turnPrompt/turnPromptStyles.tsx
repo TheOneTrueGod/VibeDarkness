@@ -12,7 +12,7 @@
  * A style only renders while the player is idle or away (see `ui/attention/playerAttention.ts`), so an
  * attentive player sees nothing. Keyframes live in `app/js/app.css` (`turn-prompt-*`).
  */
-import React from 'react';
+import React, { createContext, useCallback, useContext, useLayoutEffect, useState } from 'react';
 
 export type TurnPromptStyleId = 'glow' | 'cards' | 'edges' | 'banner' | 'unit' | 'escalate';
 
@@ -227,16 +227,42 @@ export function turnPromptLayersAt(ladder: TurnPromptLadder, stage: number): Tur
     return out;
 }
 
+interface NearPlaqueHandoff {
+    node: React.ReactNode;
+    /** Takes over drawing the layer; returns the release. */
+    claim: () => () => void;
+}
+
+const NearPlaqueContext = createContext<NearPlaqueHandoff | null>(null);
+
+/**
+ * For a plaque that stacks things above itself (the turn strip): with `take`, the frame stops drawing
+ * `nearPlaque` and hands it over, so the chip joins that stack instead of covering it.
+ */
+export function useNearPlaqueHandoff(take: boolean): React.ReactNode {
+    const handoff = useContext(NearPlaqueContext);
+    const claim = handoff?.claim;
+    useLayoutEffect(() => (take ? claim?.() : undefined), [take, claim]);
+    return take ? handoff?.node : null;
+}
+
 /**
  * Wraps the turn plaque with the prompt's `behindPlaque` and `nearPlaque` layers. Always render it (with
  * empty layers when no prompt shows) so the plaque inside never remounts.
  */
 export function TurnPromptPlaqueFrame({ layers, children }: { layers: TurnPromptLayers; children: React.ReactNode }) {
+    const [claimed, setClaimed] = useState(false);
+    const claim = useCallback(() => {
+        setClaimed(true);
+        return () => setClaimed(false);
+    }, []);
     return (
         <div data-classname="TurnPromptPlaqueFrame" className="relative">
             {layers.behindPlaque}
-            <div className="relative">{children}</div>
-            <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0">{layers.nearPlaque}</div>
+            <div className="relative">
+                <NearPlaqueContext.Provider value={{ node: layers.nearPlaque, claim }}>{children}</NearPlaqueContext.Provider>
+            </div>
+            {!claimed && <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0">{layers.nearPlaque}</div>}
         </div>
     );
 }

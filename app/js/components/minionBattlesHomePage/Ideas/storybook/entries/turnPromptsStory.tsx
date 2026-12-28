@@ -49,7 +49,9 @@ function MockBattle({
     movePause,
     title,
     subtitle,
+    strip,
 }: {
+    strip: boolean;
     layers: TurnPromptLayers | null;
     movePause: boolean;
     title?: string;
@@ -83,8 +85,10 @@ function MockBattle({
                 </div>
                 {/* Bottom bar: plaque + hand */}
                 <div className="relative flex flex-col gap-1 border-t border-border-custom bg-dark-800/90 pb-3 pt-2">
+                    <div className={strip ? 'w-[388px] self-center rounded-lg border border-border-custom bg-dark-800 p-3' : ''}>
                     <TurnPromptPlaqueFrame layers={layers ?? {}}>
                             <TurnIndicator
+                                variant={strip ? 'strip' : 'plaque'}
                                 state="your_turn"
                                 allyName="Ally"
                                 sideControls={{
@@ -99,6 +103,7 @@ function MockBattle({
                                 }}
                             />
                     </TurnPromptPlaqueFrame>
+                    </div>
                     <div className="relative mx-3 flex flex-wrap justify-center gap-2 pt-3">
                         {HAND.map((id, i) => {
                             const ability = getAbility(id);
@@ -136,7 +141,7 @@ const LADDER_THRESHOLDS = turnPromptThresholds(BATTLE_TURN_PROMPT_LADDER);
 const FORCED_LADDER_STAGE: Record<string, number> = { attentive: 0, idle: 1, away: BATTLE_TURN_PROMPT_LADDER.length - 1 };
 
 /** The battle's turn prompt ladder, live (the real `useAttentionStage`) or at a forced step. */
-function LadderPreview({ attention, tab }: { attention: string; tab: boolean }) {
+function LadderPreview({ attention, tab, strip }: { attention: string; tab: boolean; strip: boolean }) {
     const [turnKey, setTurnKey] = useState(0);
     const live = attention === 'live';
     const tracked = useAttentionStage(live, LADDER_THRESHOLDS, { armKey: turnKey });
@@ -166,6 +171,7 @@ function LadderPreview({ attention, tab }: { attention: string; tab: boolean }) 
             </div>
             <MockBattle
                 key={`ladder-${turnKey}`}
+                strip={strip}
                 layers={turnPromptLayersAt(BATTLE_TURN_PROMPT_LADDER, stage)}
                 movePause={false}
                 title="Battle turn prompt"
@@ -187,6 +193,7 @@ function TurnPromptsPreview({ values }: { values: StorybookControlValues }) {
     const idleMs = controlNumber(values, 'idle') * 1000;
     const tab = controlBoolean(values, 'tab');
     const scene = controlString(values, 'scene');
+    const strip = controlString(values, 'variant') === 'strip';
     const [turnKey, setTurnKey] = useState(0);
     const live = usePlayerAttention(attention === 'live' && scene === 'turn' && option !== 'ladder', { idleMs, armKey: turnKey });
     const level: AttentionLevel = attention === 'live' ? live : (attention as AttentionLevel);
@@ -211,12 +218,12 @@ function TurnPromptsPreview({ values }: { values: StorybookControlValues }) {
                 >
                     Press Move (the next pause returns after 1.5s)
                 </button>
-                <MockBattle layers={null} movePause={movePause} title="Final-move pause" subtitle="Cards locked; overlay fades in, drops out fast on Move" />
+                <MockBattle strip={strip} layers={null} movePause={movePause} title="Final-move pause" subtitle="Cards locked; overlay fades in, drops out fast on Move" />
             </div>
         );
     }
 
-    if (option === 'ladder') return <LadderPreview attention={attention} tab={tab} />;
+    if (option === 'ladder') return <LadderPreview attention={attention} tab={tab} strip={strip} />;
 
     const active = level !== 'attentive';
     const shown: readonly TurnPromptStyle[] = option === 'all' ? TURN_PROMPT_STYLES : TURN_PROMPT_STYLES.filter((s) => s.id === option);
@@ -246,6 +253,7 @@ function TurnPromptsPreview({ values }: { values: StorybookControlValues }) {
             {shown.map((style, i) => (
                 <MockBattle
                     key={`${style.id}-${turnKey}-${active ? 'on' : 'off'}`}
+                    strip={strip}
                     layers={active ? style.layers() : null}
                     movePause={false}
                     title={`${i + 1}. ${style.name}  ${'●'.repeat(style.loudness)}${'○'.repeat(5 - style.loudness)}`}
@@ -264,8 +272,18 @@ export const TURN_PROMPTS_STORY: StorybookEntry = {
     id: 'turn-prompts',
     name: 'Turn Prompts',
     description:
-        'The battle turn prompt ladder (option=ladder: plaque glow, then Card Ripple after 4s idle, then Edge Glow after two ripples), and the samples it was picked from. Ways to tell an idle player it is their turn, on a mock battle with the real plaque and cards; each only shows once the player is idle or away. attention=live uses the real idle tracker (idle seconds), or force idle / away. scene=move shows the final-move pause overlay on the hand. E.g. ?option=cards&attention=idle, ?scene=move.',
+        'The battle turn prompt ladder (option=ladder: plaque glow, then Card Ripple after 4s idle, then Edge Glow after two ripples), and the samples it was picked from. Ways to tell an idle player it is their turn, on a mock battle with the real plaque and cards; each only shows once the player is idle or away. attention=live uses the real idle tracker (idle seconds), or force idle / away. scene=move shows the final-move pause overlay on the hand. E.g. ?option=cards&attention=idle, ?scene=move. variant=strip puts the panel header row in place of the plaque.',
     controls: [
+        {
+            kind: 'select',
+            id: 'variant',
+            label: 'Variant',
+            options: [
+                { value: 'plaque', label: 'Plaque' },
+                { value: 'strip', label: 'Strip (panel header)' },
+            ],
+            defaultValue: 'plaque',
+        },
         {
             kind: 'select',
             id: 'scene',

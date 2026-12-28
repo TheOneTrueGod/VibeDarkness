@@ -144,6 +144,14 @@ describe('diagram and details blocks', () => {
         ]);
     });
 
+    it('reads a liked card as its own block', () => {
+        const blocks = parsePlanMarkdown('> [!LIKED] The hero tile\n> - Health below\nAfter');
+        expect(blocks).toEqual([
+            { type: 'liked', summary: 'The hero tile', blocks: [{ type: 'list', items: [{ text: 'Health below', children: [] }] }] },
+            { type: 'paragraph', text: 'After' },
+        ]);
+    });
+
     it('ends a details block when another card starts', () => {
         const blocks = parsePlanMarkdown('> [!DETAILS] A\n> body\n> [!DECISION] Q?\n> why');
         expect(blocks.map((b) => b.type)).toEqual(['details', 'decision']);

@@ -9,7 +9,7 @@ export const coreWinddancerItem: ItemDef = {
     slots: ['core'],
     slotLayout: { weaponSlots: 1, utilitySlots: 1 },
     // Wind Blade (1701) and Wind Slash (1703) are granted by the Winddancer Core node; Swift Dash (1702) by its own node.
-    cardsToAdd: ['0101', '0120'],
+    cardsToAdd: ['0101'],
     resourceGrants: [{ resourceId: ResourceId.Momentum, max: MOMENTUM_MAX, startingAmount: MOMENTUM_STARTING_AMOUNT }],
     icon: '025_core_winddancer.svg',
 };

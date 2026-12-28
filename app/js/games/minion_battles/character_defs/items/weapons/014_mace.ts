@@ -8,6 +8,7 @@ export const maceItem: ItemDef = {
     slots: ['weapon'],
     attackRange: 'melee',
     cardsToAdd: ['0115'],
+    secondaryCardsToAdd: ['0120'],
     icon: '014_mace.svg',
     tier: 2,
     upgradesFrom: '002',

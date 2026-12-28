@@ -20,7 +20,7 @@ export const KNOWLEDGE_EQUIPMENT_SLOT_CUSTOMIZATION_CORE = 'EquipmentSlotCustomi
 export const KNOWLEDGE_SYSTEM_UPGRADES = 'SystemUpgrades';
 
 /**
- * Knowledge of System: Equipment — without it (and not an admin) the Prepare screen's equipment drawer is
+ * Knowledge of System: Equipment — without it (and not an admin) the Prepare screen's equipment list is
  * hidden and equipment cannot be swapped. Granted by finishing Chapter 1 (the alpha wolf mission); migration
  * M0010 grants it to existing accounts that already have.
  */

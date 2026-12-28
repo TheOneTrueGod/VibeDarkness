@@ -2,19 +2,22 @@
  * Camera - Viewport control for the battle canvas.
  *
  * The game world may be larger than the visible canvas. The camera
- * tracks an (x, y) offset representing the center of the viewport
- * and provides coordinate conversion methods.
+ * tracks an (x, y) offset representing the world point drawn at the middle
+ * of the clear area (the viewport less any inset covered by UI) and provides
+ * coordinate conversion methods.
  */
 
 export class Camera {
-    /** World-space X of the camera center. */
+    /** World-space X drawn at {@link screenCenterX}. */
     x: number = 0;
-    /** World-space Y of the camera center. */
+    /** World-space Y drawn at {@link screenCenterY}. */
     y: number = 0;
     /** Viewport width in pixels. */
     viewportWidth: number;
     /** Viewport height in pixels. */
     viewportHeight: number;
+    /** Pixels at the bottom of the viewport that UI covers. */
+    private insetBottom: number = 0;
     /** World bounds. */
     worldWidth: number;
     worldHeight: number;
@@ -39,13 +42,37 @@ export class Camera {
         this.y = worldHeight / 2;
     }
 
+    /** Height of the part of the viewport that no UI covers. */
+    get clearHeight(): number {
+        return Math.max(0, this.viewportHeight - this.insetBottom);
+    }
+
+    /** Screen X of the middle of the clear area. */
+    get screenCenterX(): number {
+        return this.viewportWidth / 2;
+    }
+
+    /** Screen Y of the middle of the clear area. */
+    get screenCenterY(): number {
+        return this.clearHeight / 2;
+    }
+
+    /**
+     * Tell the camera how much of the viewport's bottom UI covers. It only re-clamps, never re-centres,
+     * so a player on free look is not pulled back to their unit.
+     */
+    setViewportInsets({ bottom }: { bottom: number }): void {
+        this.insetBottom = Math.max(0, bottom);
+        this.clamp();
+    }
+
     /** Update the local focus target used for auto-follow. */
     setFocusTarget(targetX: number, targetY: number, _targetRadius: number = 0): void {
         this.clamp();
     }
 
     /**
-     * When the focused unit leaves the ideal area (center 1/4 of the screen), smoothly
+     * When the focused unit leaves the ideal area (middle half of the clear area), smoothly
      * animates the camera until that unit is centered again. If the unit is inside the
      * dead zone, the camera does not pan.
      */
@@ -54,8 +81,8 @@ export class Camera {
         const screen = this.worldToScreen(targetX, targetY);
         const deadZoneLeft = this.viewportWidth * 0.25;
         const deadZoneRight = this.viewportWidth * 0.75;
-        const deadZoneTop = this.viewportHeight * 0.25;
-        const deadZoneBottom = this.viewportHeight * 0.75;
+        const deadZoneTop = this.clearHeight * 0.25;
+        const deadZoneBottom = this.clearHeight * 0.75;
         const outsideDeadZone =
             screen.x < deadZoneLeft ||
             screen.x > deadZoneRight ||
@@ -67,10 +94,8 @@ export class Camera {
             this.clamp();
             // When we're close enough to centered, snap so the unit is exactly centered and the animation feels complete
             const screenAfter = this.worldToScreen(targetX, targetY);
-            const centerX = this.viewportWidth / 2;
-            const centerY = this.viewportHeight / 2;
-            const dx = Math.abs(screenAfter.x - centerX);
-            const dy = Math.abs(screenAfter.y - centerY);
+            const dx = Math.abs(screenAfter.x - this.screenCenterX);
+            const dy = Math.abs(screenAfter.y - this.screenCenterY);
             if (dx <= this.centerSnapThresholdPx && dy <= this.centerSnapThresholdPx) {
                 this.x = targetX;
                 this.y = targetY;
@@ -133,20 +158,20 @@ export class Camera {
     private _applyZoom(newZoom: number, pivotScreenX: number, pivotScreenY: number): void {
         const pivotWorld = this.screenToWorld(pivotScreenX, pivotScreenY);
         this.zoom = newZoom;
-        // Solve: (pivotWorld.x - camera.x) * newZoom + vw/2 = pivotScreenX
-        this.x = pivotWorld.x - (pivotScreenX - this.viewportWidth / 2) / newZoom;
-        this.y = pivotWorld.y - (pivotScreenY - this.viewportHeight / 2) / newZoom;
+        // Solve: (pivotWorld.x - camera.x) * newZoom + screenCenterX = pivotScreenX
+        this.x = pivotWorld.x - (pivotScreenX - this.screenCenterX) / newZoom;
+        this.y = pivotWorld.y - (pivotScreenY - this.screenCenterY) / newZoom;
         this.clamp();
     }
 
     /**
-     * Clamp camera so the visible area stays within the world bounds plus a 100px buffer.
-     * If the viewport (in world space) is larger than the map + buffer, center on the world.
+     * Clamp camera so the clear area stays within the world bounds plus a buffer.
+     * If the clear area (in world space) is larger than the map + buffer, center on the world.
      */
     private clamp(): void {
         const buffer = 300;
         const halfW = this.viewportWidth / (2 * this.zoom);
-        const halfH = this.viewportHeight / (2 * this.zoom);
+        const halfH = this.clearHeight / (2 * this.zoom);
 
         const minX = halfW - buffer;
         const maxX = this.worldWidth - halfW + buffer;
@@ -165,16 +190,16 @@ export class Camera {
     /** Convert a world-space coordinate to screen-space (zoom-aware). */
     worldToScreen(worldX: number, worldY: number): { x: number; y: number } {
         return {
-            x: (worldX - this.x) * this.zoom + this.viewportWidth / 2,
-            y: (worldY - this.y) * this.zoom + this.viewportHeight / 2,
+            x: (worldX - this.x) * this.zoom + this.screenCenterX,
+            y: (worldY - this.y) * this.zoom + this.screenCenterY,
         };
     }
 
     /** Convert a screen-space coordinate to world-space (zoom-aware). */
     screenToWorld(screenX: number, screenY: number): { x: number; y: number } {
         return {
-            x: (screenX - this.viewportWidth / 2) / this.zoom + this.x,
-            y: (screenY - this.viewportHeight / 2) / this.zoom + this.y,
+            x: (screenX - this.screenCenterX) / this.zoom + this.x,
+            y: (screenY - this.screenCenterY) / this.zoom + this.y,
         };
     }
 

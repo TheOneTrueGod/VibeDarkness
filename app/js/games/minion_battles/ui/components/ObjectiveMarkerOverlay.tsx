@@ -154,9 +154,10 @@ export default function ObjectiveMarkerOverlay({
                 finalX = screen.x - ICON_HALF_W;
                 finalY = screen.y - ICON_HALF_H;
             } else if (showOffscreen) {
-                // Clamp to viewport edge: project the ray from center through the target screen pos
-                const cx = vw / 2;
-                const cy = vh / 2;
+                // Clamp to the edge of the clear area, so no marker hides behind the bottom UI: project
+                // the ray from its middle through the target screen pos.
+                const cx = camera.screenCenterX;
+                const cy = camera.screenCenterY;
                 const dx = screen.x - cx;
                 const dy = screen.y - cy;
                 if (dx === 0 && dy === 0) {

@@ -5,6 +5,7 @@
  */
 import type { AbilityStatic } from '../../abilities/Ability';
 import { getAbility } from '../../abilities/AbilityRegistry';
+import { handBySection, type AbilityBarSection } from '../../abilities/abilitySources';
 import { resolveModeAbilityId, resolveSlotMode } from '../../abilities/resolveAbilityMode';
 import type { BattleTargetingState } from '../../ui/pages/battlePhase/battlePhaseTargetingState';
 import type { Camera } from '../Camera';
@@ -159,7 +160,7 @@ export class RealtimeInputController {
                 this.sendSteer();
                 break;
             case 'card':
-                this.selectCard(action.index);
+                this.selectCardInSection(action.section, action.place);
                 break;
             case 'pause':
                 this.options.net.togglePause();
@@ -207,11 +208,18 @@ export class RealtimeInputController {
     // -------------------------------------------------------------------------
     // Cards
 
-    /** Select the card at this place in the ability row; the same card again puts it away. */
+    private selectCardInSection(section: AbilityBarSection, place: number): void {
+        const unit = this.getUnit();
+        if (!unit) return;
+        const index = handBySection(unit, this.getHand(unit).map((card) => card.slotAbilityId))[section][place];
+        if (index !== undefined) this.selectCard(index);
+    }
+
+    /** Select the card at this place in the whole hand; the same card again puts it away. */
     selectCard(index: number): void {
         const unit = this.getUnit();
         if (!unit) return;
-        const ability = this.getHand(unit)[index];
+        const ability = this.getHand(unit)[index]?.ability;
         if (!ability) return;
         const same =
             this.selection?.cardIndex === index
@@ -238,9 +246,9 @@ export class RealtimeInputController {
         if (unit) this.options.net.sendInput({ kind: 'cancelCast', unitId: unit.id });
     }
 
-    /** The abilities the ability row shows, in its order (same filtering as `RowSlotAbilities`). */
-    private getHand(unit: Unit): AbilityStatic[] {
-        const hand: AbilityStatic[] = [];
+    /** The cards of the bottom bar in the hand's order (same filtering as `useAbilityHand`), with the ability each shows. */
+    private getHand(unit: Unit): { slotAbilityId: string; ability: AbilityStatic }[] {
+        const hand: { slotAbilityId: string; ability: AbilityStatic }[] = [];
         for (const slotId of unit.abilities) {
             if (unit.abilityRuntime[slotId]?.active === false) continue;
             const slotAbility = getAbility(slotId);
@@ -250,7 +258,7 @@ export class RealtimeInputController {
                 : undefined;
             const ability = getAbility(resolveModeAbilityId(slotAbility, mode)) ?? slotAbility;
             if (!(unit.abilityRuntime[ability.id] ?? unit.abilityRuntime[slotId])) continue;
-            hand.push(ability);
+            hand.push({ slotAbilityId: slotId, ability });
         }
         return hand;
     }
@@ -268,7 +276,7 @@ export class RealtimeInputController {
         const selection = this.selection;
         const unit = this.getUnit();
         if (!selection || !unit) return;
-        const ability = this.getHand(unit)[selection.cardIndex];
+        const ability = this.getHand(unit)[selection.cardIndex]?.ability;
         if (ability?.id === selection.tool.ability.id && unit.id === selection.tool.casterUnitId) return;
         this.setSelection(
             ability
@@ -472,6 +480,7 @@ export class RealtimeInputController {
                 mouseWorld: this.getTargetingState().mouseWorld,
                 previewOrderUnitId: tool.casterUnitId,
                 selectedTile: null,
+                tileInspectSeq: 0,
             }),
             updateNonconfirmedMovement: () => {},
             setAdminTargetPick: () => {},

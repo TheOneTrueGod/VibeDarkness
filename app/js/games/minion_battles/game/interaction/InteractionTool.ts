@@ -74,6 +74,8 @@ export type PlayerInteractionUIState = {
     previewOrderUnitId: string | null;
     /** Tile the player left-clicked to inspect (terrain details); see `selectTileAtScreen`. */
     selectedTile: { col: number; row: number } | null;
+    /** Rises on every click that inspects a tile, the selected one included (opens the Terrain tab). */
+    tileInspectSeq: number;
 };
 
 /** Minimal manager API that tools receive as a parameter — implemented by PlayerInteractionManager. */

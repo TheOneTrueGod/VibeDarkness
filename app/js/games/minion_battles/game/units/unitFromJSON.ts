@@ -1,5 +1,6 @@
 import { unitStatisticsFromJSON } from './unitStatistics';
 import type { Unit } from './Unit';
+import type { AbilitySource } from '../../abilities/abilitySources';
 import type { EventBus } from '../EventBus';
 import type { AbilityModifier } from '../../../../researchTrees/types';
 import type { ActiveAbility } from '../types';
@@ -249,6 +250,10 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
     unit.weaponAbilityIds = Array.isArray(data.weaponAbilityIds)
         ? (data.weaponAbilityIds as unknown[]).filter((id): id is string => typeof id === 'string')
         : [];
+    unit.abilitySources = parseAbilitySources(data.abilitySources);
+    unit.equippedItemIds = Array.isArray(data.equippedItemIds)
+        ? (data.equippedItemIds as unknown[]).filter((id): id is string => typeof id === 'string')
+        : [];
     unit.heldConjuredWeapons = parseHeldConjuredWeapons(data.heldConjuredWeapons, data.heldConjuredWeapon);
     if (data.controllable === false) {
         unit.controllable = false;
@@ -289,6 +294,21 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
     }
 
     // Resources are reattached by the unit subclass factory
+}
+
+/** Drops malformed entries. */
+function parseAbilitySources(raw: unknown): AbilitySource[] {
+    if (!Array.isArray(raw)) return [];
+    const out: AbilitySource[] = [];
+    for (const entry of raw as unknown[]) {
+        if (!entry || typeof entry !== 'object') continue;
+        const { abilityId, slot, itemId } = entry as Record<string, unknown>;
+        if (typeof abilityId !== 'string') continue;
+        if (slot !== 'weapon' && slot !== 'utility') continue;
+        if (itemId !== null && typeof itemId !== 'string') continue;
+        out.push({ abilityId, slot, itemId });
+    }
+    return out;
 }
 
 function parseSteer(raw: unknown): SteerDirection | null {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { getAbility, registerAbilityForTest } from '../../abilities/AbilityRegistry';
+import type { AbilitySource } from '../../abilities/abilitySources';
 import { CARD_ID as DOUBLE_PUNCH } from '../../card_defs/0116_DoublePunch/0116Ability';
 import { CARD_ID as PUNCH } from '../../card_defs/0120_PunchNEW/0120Ability';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
@@ -28,12 +29,18 @@ registerAbilityForTest({
 } as unknown as NonNullable<ReturnType<typeof getAbility>>);
 
 describe('realtimeKeymap', () => {
-    it('maps the card keys in ability-row order', () => {
-        const codes = ['KeyQ', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyE', 'KeyR'];
-        expect(codes.map((code) => getRealtimeKeyAction({ code }))).toEqual(
-            codes.map((_, index) => ({ kind: 'card', index })),
-        );
-        expect(REALTIME_CARD_KEY_LABELS).toHaveLength(codes.length);
+    it('gives each section of the bar its own keys, in the order of their badges', () => {
+        expect(getRealtimeKeyAction({ code: 'KeyQ' })).toEqual({ kind: 'card', section: 'weapon', place: 0 });
+        expect(getRealtimeKeyAction({ code: 'Digit5' })).toEqual({ kind: 'card', section: 'power', place: 4 });
+        expect(getRealtimeKeyAction({ code: 'KeyR' })).toEqual({ kind: 'card', section: 'utility', place: 1 });
+        const labels = Object.values(REALTIME_CARD_KEY_LABELS).flat();
+        expect(new Set(labels).size).toBe(labels.length);
+    });
+
+    it('keeps the walk keys when card keys are added', () => {
+        for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) {
+            expect(getRealtimeKeyAction({ code })?.kind).toBe('steer');
+        }
     });
 
     it('leaves modified keys to the browser', () => {
@@ -50,7 +57,9 @@ describe('RealtimeInputController', () => {
         for (const engine of engines.splice(0)) engine.destroy();
     });
 
-    function mount(abilities: string[] = [DOUBLE_PUNCH, SELF_CAST]) {
+    const WEAPON: AbilitySource = { abilityId: DOUBLE_PUNCH, slot: 'weapon', itemId: null };
+
+    function mount(abilities: string[] = [DOUBLE_PUNCH, SELF_CAST], abilitySources: AbilitySource[] = [WEAPON]) {
         const build = () => {
             const engine = buildTinyBattleEngine({
                 gridW: 10,
@@ -63,6 +72,7 @@ describe('RealtimeInputController', () => {
                 y: 4.5 * CELL_SIZE,
                 abilities,
             });
+            unit.abilitySources = abilitySources;
             engines.push(engine);
             return { engine, unit };
         };
@@ -166,6 +176,23 @@ describe('RealtimeInputController', () => {
         expect(sent).toEqual([]);
         down('Escape');
         expect(sent).toEqual([{ kind: 'cancelCast', unitId: unit.id }]);
+    });
+
+    it('finds the card of a key by its section, wherever it is in the hand', () => {
+        const { controller, down } = mount([SELF_CAST, DOUBLE_PUNCH, PUNCH], [
+            WEAPON,
+            { abilityId: PUNCH, slot: 'utility', itemId: null },
+        ]);
+        const pressed = (code: string) => {
+            down(code);
+            return controller.getTargetingState().selectedAbility?.id;
+        };
+        expect(pressed('KeyQ')).toBe(DOUBLE_PUNCH);
+        expect(pressed('Digit1')).toBe(SELF_CAST);
+        expect(pressed('KeyE')).toBe(PUNCH);
+        // No second item: the key does nothing.
+        expect(pressed('KeyR')).toBe(PUNCH);
+        expect(controller.getUiState().selectedCardIndex).toBe(2);
     });
 
     it('waits for a left click on an ability with no target, then keeps the card selected', () => {

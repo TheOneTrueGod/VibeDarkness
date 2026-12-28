@@ -16,12 +16,13 @@ import type { RealtimeStatus } from '../../../game/realtimenet/realtimeNetTypes'
 import { MISSION_MAP } from '../../../storylines';
 import type { VictorySnapshot } from '../../../storylines/victoryHealthConversion';
 import BattleCanvas from '../../components/BattleCanvas';
+import BattleDock from '../../components/battleDock/BattleDock';
+import { DOCK_INSET_PX } from '../../components/battleDock/battleDockLayout';
+import BattleInfoTabs from '../../components/battleRightTabs/BattleInfoTabs';
 import ColumnSlotPartyAndActions from '../../components/battleUiSlots/ColumnSlotPartyAndActions';
 import CornerSlotBattleDetails from '../../components/battleUiSlots/CornerSlotBattleDetails';
-import CornerSlotPlayerStats from '../../components/battleUiSlots/CornerSlotPlayerStats';
-import RowSlotAbilities from '../../components/battleUiSlots/RowSlotAbilities';
 import BossFightHud from '../../components/boss/BossFightHud';
-import CombatLogPanel, { COMBAT_LOG_MIN_HEIGHT_PX } from '../../components/combatLog/CombatLogPanel';
+import { COMBAT_LOG_MIN_HEIGHT_PX } from '../../components/combatLog/CombatLogPanel';
 import HudEffectCanvas, { type HudEffectCanvasHandle } from '../../components/HudEffectCanvas';
 import ObjectiveMarkerOverlay from '../../components/ObjectiveMarkerOverlay';
 import ObjectivesPopover from '../../components/objectivesPopover/ObjectivesPopover';
@@ -196,7 +197,7 @@ export default function RealtimeBattlePhase({
 
     const { rightColumn, rightColumnCompact } = battleRightColumn(
         sidebarSlot,
-        <CombatLogPanel getEngine={getBattleEngine} />,
+        <BattleInfoTabs getEngine={getBattleEngine} />,
         COMBAT_LOG_MIN_HEIGHT_PX,
     );
 
@@ -214,6 +215,7 @@ export default function RealtimeBattlePhase({
                     />
                 }
                 rightColumn={rightColumn}
+                showBottomBand={false}
                 collapsibleColumns={{
                     leftLabel: 'party and actions',
                     rightLabel: 'combat log',
@@ -240,6 +242,7 @@ export default function RealtimeBattlePhase({
                                 }
                                 onCanvasMouseMove={(x, y) => input.onCanvasMouseMove(x, y)}
                                 controlScheme="realTime"
+                                bottomInsetPx={DOCK_INSET_PX}
                             />
                             <ObjectiveMarkerOverlay
                                 engine={engine}
@@ -247,45 +250,40 @@ export default function RealtimeBattlePhase({
                                 battleObjectives={MISSION_MAP[missionId]?.battleObjectives ?? []}
                             />
                         </div>
-                        {centerOverlay}
+                        {/* These two and the HUD effect canvas share z-30, so the later one is on top. */}
+                        <div className="pointer-events-none absolute inset-0 z-30">
+                            <BattleDock
+                                abilityIds={myAbilityIds}
+                                playerUnit={playerUnit}
+                                isMyTurn
+                                gameTime={engine.gameTime}
+                                roundNumber={roundNumber}
+                                selectedCardIndex={selectedCardIndex}
+                                onSelectCard={(cardIndex) => input.selectCard(cardIndex)}
+                                gameState={engine}
+                                allUnits={engine.units}
+                                abilityModeByAbilityId={abilityModeByAbilityId}
+                                onSetAbilityMode={(abilityId, mode) => input.setAbilityMode(abilityId, mode)}
+                                onRegisterCardTarget={registerHudFlightTarget}
+                                hotkeyLabels={REALTIME_CARD_KEY_LABELS}
+                                turnIndicator={
+                                    <RealtimeStatusBar
+                                        variant="strip"
+                                        status={status}
+                                        notice={notice}
+                                        players={players}
+                                        localPlayerId={playerId}
+                                        basePace={engine.state.timeManager.basePace}
+                                        roundNumber={roundNumber}
+                                        onTogglePause={() => net.togglePause()}
+                                        onContinueWithout={(id) => net.continueWithout(id)}
+                                    />
+                                }
+                            />
+                        </div>
+                        {centerOverlay && <div className="absolute inset-0 z-30">{centerOverlay}</div>}
                     </div>
                 }
-                bottomLeftCorner={
-                    <CornerSlotPlayerStats
-                        unit={playerUnit}
-                        gameTime={engine.gameTime}
-                        roundNumber={engine.roundNumber}
-                    />
-                }
-                bottomRow={
-                    <RowSlotAbilities
-                        abilityIds={myAbilityIds}
-                        playerUnit={playerUnit}
-                        isMyTurn
-                        roundNumber={roundNumber}
-                        selectedCardIndex={selectedCardIndex}
-                        onSelectCard={(cardIndex) => input.selectCard(cardIndex)}
-                        gameState={engine}
-                        allUnits={engine.units}
-                        abilityModeByAbilityId={abilityModeByAbilityId}
-                        onSetAbilityMode={(abilityId, mode) => input.setAbilityMode(abilityId, mode)}
-                        onRegisterCardTarget={registerHudFlightTarget}
-                        hotkeyLabels={REALTIME_CARD_KEY_LABELS}
-                        turnIndicator={
-                            <RealtimeStatusBar
-                                status={status}
-                                notice={notice}
-                                players={players}
-                                localPlayerId={playerId}
-                                basePace={engine.state.timeManager.basePace}
-                                roundNumber={roundNumber}
-                                onTogglePause={() => net.togglePause()}
-                                onContinueWithout={(id) => net.continueWithout(id)}
-                            />
-                        }
-                    />
-                }
-                bottomRowClassName="px-3 py-0"
             />
             <HudEffectCanvas ref={hudEffectCanvasRef} engine={engine} />
             <ObjectivesPopover

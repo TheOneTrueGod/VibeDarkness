@@ -112,13 +112,13 @@ describe('granted equipment abilities', () => {
 
     it('splits weapon and utility cards from the ones the player chooses between', () => {
         const pool = buildPrepAbilityPool(['019', '013', '005'], {});
-        expect([...pool.grantedIds].sort()).toEqual(['0112', '0601']);
-        expect(pool.configurableIds).toEqual(['0101', '0120']);
+        expect(pool.grantedIds).toEqual(['0112', '0120', '0601']);
+        expect(pool.configurableIds).toEqual(['0101']);
     });
 
     it('grants the replacement when research swaps an equipment card', () => {
         const pool = buildPrepAbilityPool(['019', '001'], EARTH_RESEARCH);
-        expect(pool.grantedIds).toEqual(['earth_core_throw_rock']);
+        expect(pool.grantedIds).toEqual(['earth_core_throw_rock', '0120']);
     });
 
     it('do not take up configurable slots', () => {
@@ -142,6 +142,14 @@ describe('granted equipment abilities', () => {
         expect(initial).toEqual(['abil_3', ...GRANTED]);
         expect(isMissionPrepAbilityReady(initial, selectable, GRANTED)).toBe(false);
         expect(isMissionPrepAbilityReady(FULL, selectable, GRANTED)).toBe(true);
+    });
+
+    it('go right before the next one already there, so a first weapon lands ahead of the ability it shares', () => {
+        const granted = ['weapon', 'shared', 'torch'];
+        expect(withGrantedAbilities(['a', 'shared', 'b', 'torch'], granted)).toEqual(['a', 'weapon', 'shared', 'b', 'torch']);
+        const selectable = ['a', 'b', ...granted];
+        expect(resolveInitialMissionSelection(selectable, ['b', 'shared'], granted)).toEqual(['b', 'weapon', 'shared', 'torch', 'a']);
+        expect(fillEmptyPrepSlotsWithNewAbilities(['a', 'shared'], ['a', 'shared'], selectable, granted)).toEqual(['a', 'weapon', 'shared', 'b', 'torch']);
     });
 
     it('a swapped weapon takes the old one\'s slot in a full loadout', () => {
@@ -259,7 +267,7 @@ describe('mission Prepare Carefully helpers', () => {
 
 const EARTH_EQUIPMENT = [coreEarthItem.id];
 const EARTH_RESEARCH = { [EARTH_TREE_ID]: [EARTH_NODE_EARTH_CORE] };
-const EARTH_CARDS = [...coreEarthItem.cardsToAdd, '0111', '0537'];
+const EARTH_CARDS = [...coreEarthItem.cardsToAdd, '0120', '0111', '0537'];
 
 describe('fill empty prep slots after a research grant', () => {
     it('adds the granted card to an open slot', () => {
@@ -352,8 +360,10 @@ describe('prep loadout after a story choice equips an item', () => {
     it.each([
         ['001', 'Rocks'],
         ['002', 'Stick'],
-    ])('adds the %s (%s) ability to a stored loadout that predates the item', (itemId) => {
+    ])('adds the %s (%s) ability ahead of Punch in a stored loadout that predates the item', (itemId) => {
         const selected = filterSelectableQuestPrepAbilityIds(buildAccessibleAbilityIds(EARTH_EQUIPMENT, {}));
+        const punchAt = selected.indexOf('0120');
+        expect(punchAt).toBeGreaterThanOrEqual(0);
         const added = weaponAbilityIds(itemId);
         expect(added.length).toBeGreaterThan(0);
         expect(
@@ -365,7 +375,7 @@ describe('prep loadout after a story choice equips an item', () => {
                 equipItem: { itemId },
                 missionPrepLoadoutsByPlayer: { p1: selected },
             }),
-        ).toEqual([...selected, ...added]);
+        ).toEqual([...selected.slice(0, punchAt), ...added, ...selected.slice(punchAt)]);
     });
 
     it('swaps the old weapon ability for the upgrade in the same slot (Rocks to Charged Rocks)', () => {

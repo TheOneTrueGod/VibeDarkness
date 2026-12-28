@@ -37,6 +37,14 @@ Camera (game/Camera.ts)
     See skill: battle-camera (.cursor/skills/battle-camera/SKILL.md)
 ```
 
+## The dock over the battlefield
+
+The bottom bar (`ui/components/battleDock/`) floats over the foot of the canvas, in both `BattlePhase` and `RealtimeBattlePhase`; there is no bottom band. So the canvas is taller than what the player can see:
+
+- Both pages pass `DOCK_INSET_PX` to `BattleCanvas` as `bottomInsetPx`. The camera then centres on the part above the dock, and `camera.clearHeight` is the height of that part. Use it, not `viewportHeight`, for "can the player see or click this point".
+- The dock is drawn over the canvas and the rewind picture, and under the replay overlay, `centerOverlay` and dialogs. Its wrapper lets the pointer through beside the panel.
+- Short messages (notices, host catch-up) go in the turn row's `noticeSlot`, which stacks them above the panel. Do not pin anything else to the bottom of the canvas area.
+
 ## Camera and coordinate conversion
 
 `Camera` (`game/Camera.ts`) is the single source of truth for the viewport. Use its

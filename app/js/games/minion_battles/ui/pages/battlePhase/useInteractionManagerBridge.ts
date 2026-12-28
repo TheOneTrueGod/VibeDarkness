@@ -29,6 +29,8 @@ export function useInteractionManagerBridge({
     const [nonconfirmedOrder, setNonconfirmedOrder] = useState<BattleOrder | null>(null);
     /** Terrain tile the player left-clicked to inspect (terrain-details panel); null when none. */
     const [selectedTile, setSelectedTile] = useState<{ col: number; row: number } | null>(null);
+    /** Rises on every tile-inspecting click, so a repeat click on the selected tile is seen too. */
+    const [tileInspectSeq, setTileInspectSeq] = useState(0);
     /** Per-ability cast mode (push/pull) — persists for the battle; written into submitted orders. */
     const [abilityModeByAbilityId, setAbilityModeByAbilityId] = useState<Record<string, string>>({});
     const abilityModeByAbilityIdRef = useRef<Record<string, string>>({});
@@ -56,6 +58,7 @@ export function useInteractionManagerBridge({
             setSelectedTile((prev) =>
                 prev?.col === s.selectedTile?.col && prev?.row === s.selectedTile?.row ? prev : s.selectedTile,
             );
+            setTileInspectSeq(s.tileInspectSeq);
         };
         sync();
         return manager.subscribe(sync);
@@ -202,6 +205,7 @@ export function useInteractionManagerBridge({
         selectedAbility,
         nonconfirmedOrder,
         selectedTile,
+        tileInspectSeq,
         abilityModeByAbilityId,
         handleSetAbilityMode,
     };

@@ -4,6 +4,7 @@
  *
  * A compact cousin of the ComboMeter badge: the same black border layer under a coloured inner layer and
  * black monospace text, but as a notched banner sized to sit in the gap between the card's icon and name.
+ * `short` cuts it to its count ("0/1", "FIN") for the runes and gear slots, which are too narrow for the words.
  */
 
 import React from 'react';
@@ -20,10 +21,15 @@ const INNER_INSET = `${BANNER_BORDER_PX}px ${BANNER_BORDER_PX * 1.6}px`;
 
 export interface ComboLinkBadgeProps {
     status: ComboFollowUpStatus;
+    short?: boolean;
 }
 
-export function ComboLinkBadge({ status }: ComboLinkBadgeProps) {
-    const text = formatComboFollowUpStatus(status);
+function shortText(status: ComboFollowUpStatus): string {
+    return status.kind === 'finisher' ? 'FIN' : `${status.used}/${status.allowed ?? '∞'}`;
+}
+
+export function ComboLinkBadge({ status, short = false }: ComboLinkBadgeProps) {
+    const text = short ? shortText(status) : formatComboFollowUpStatus(status);
     const finisher = status.kind === 'finisher';
     const label = finisher
         ? 'Finisher: the combo ends after this ability'
@@ -45,7 +51,7 @@ export function ComboLinkBadge({ status }: ComboLinkBadgeProps) {
                 aria-hidden="true"
             />
             <span
-                className="relative whitespace-nowrap px-2.5 font-mono text-[9px] font-extrabold leading-[14px] tracking-wider text-black"
+                className={`relative whitespace-nowrap ${short ? 'px-1.5' : 'px-2.5'} font-mono text-[9px] font-extrabold leading-[14px] tracking-wider text-black`}
                 aria-hidden="true"
             >
                 {text}

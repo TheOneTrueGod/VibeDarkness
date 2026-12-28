@@ -55,6 +55,7 @@ const EMPTY_UI_STATE: PlayerInteractionUIState = {
     mouseWorld: { x: 0, y: 0 },
     previewOrderUnitId: null,
     selectedTile: null,
+    tileInspectSeq: 0,
 };
 
 export class PlayerInteractionManager implements IPlayerInteractionManager {
@@ -290,8 +291,12 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
         const x = Math.max(0, Math.min(world.x, engine.getWorldWidth()));
         const y = Math.max(0, Math.min(world.y, engine.getWorldHeight()));
         const { col, row } = engine.terrainManager.grid.worldToGrid(x, y);
+        this.uiState = { ...this.uiState, tileInspectSeq: this.uiState.tileInspectSeq + 1 };
         const prev = this.uiState.selectedTile;
-        if (prev && prev.col === col && prev.row === row) return true;
+        if (prev && prev.col === col && prev.row === row) {
+            this.emitChange();
+            return true;
+        }
         this.setSelectedTile({ col, row });
         return true;
     }

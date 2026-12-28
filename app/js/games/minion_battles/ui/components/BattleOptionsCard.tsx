@@ -6,7 +6,7 @@
  * enough for small screens; it also scrolls if the window is shorter still.
  */
 
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Settings } from 'lucide-react';
 import {
     isPauseForFinalMoveEnabled,
@@ -26,6 +26,25 @@ import { useLobbySettingsOptional } from '../../../../contexts/LobbySettingsCont
 
 /** Fly-up animation length (ms). */
 const FLY_MS = 180;
+/** Smallest gap to the edge that would cut the card off. */
+const EDGE_GAP_PX = 8;
+
+/** Sideways shift (in the card's own px) that keeps it inside the nearest ancestor that clips it. */
+function shiftIntoView(card: HTMLElement): number {
+    const parent = card.offsetParent as HTMLElement | null;
+    let clip: HTMLElement | null = parent;
+    while (clip && getComputedStyle(clip).overflowX === 'visible') clip = clip.parentElement;
+    if (!parent || !clip) return 0;
+    // From the layout sizes, not the card's own box: the card is mid-animation. `scale` is the bar's.
+    const anchor = parent.getBoundingClientRect();
+    const scale = anchor.width / parent.offsetWidth || 1;
+    const left = anchor.left + anchor.width / 2 - (card.offsetWidth * scale) / 2;
+    const right = left + card.offsetWidth * scale;
+    const bounds = clip.getBoundingClientRect();
+    const over = Math.max(0, right - (bounds.right - EDGE_GAP_PX));
+    const under = Math.max(0, bounds.left + EDGE_GAP_PX - (left - over));
+    return (under - over) / scale;
+}
 
 /** The card's contents (also usable on its own, e.g. in a Storybook entry). */
 export function BattleOptionsList() {
@@ -71,13 +90,14 @@ interface BattleOptionsCardProps {
 
 /**
  * The card itself. Render it inside a `relative` container centred on the plaque: it sits just above it
- * and animates up out of it. Closes on an outside click.
+ * (moved sideways when a narrow battlefield would cut it off) and animates up out of it. Closes on an outside click.
  */
 export function BattleOptionsCard({ open, onClose, anchorRef }: BattleOptionsCardProps) {
     const cardRef = useRef<HTMLDivElement | null>(null);
     // Mounted keeps the card in the DOM through the fly-down; shown drives the transition.
     const [mounted, setMounted] = useState(open);
     const [shown, setShown] = useState(false);
+    const [shiftPx, setShiftPx] = useState(0);
 
     useEffect(() => {
         if (open) {
@@ -103,17 +123,25 @@ export function BattleOptionsCard({ open, onClose, anchorRef }: BattleOptionsCar
 
     const hasLobbySettings = useLobbySettingsOptional() != null;
 
+    useLayoutEffect(() => {
+        if (!mounted) return;
+        const place = () => cardRef.current && setShiftPx(shiftIntoView(cardRef.current));
+        place();
+        window.addEventListener('resize', place);
+        return () => window.removeEventListener('resize', place);
+    }, [mounted, hasLobbySettings]);
+
     if (!mounted) return null;
     return (
         <div
             ref={cardRef}
             role="dialog"
             aria-label="Battle options"
-            className={`pointer-events-auto absolute bottom-full left-1/2 z-[80] mb-2 max-h-[calc(100dvh-7rem)] overflow-y-auto ${
+            className={`pointer-events-auto absolute bottom-full left-1/2 z-[80] mb-2 max-h-[calc(100dvh-15rem)] overflow-y-auto ${
                 hasLobbySettings ? 'w-[min(38rem,calc(100vw-1.5rem))]' : 'w-[min(20rem,calc(100vw-1.5rem))]'
             } rounded-lg border border-emerald-500/60 bg-dark-800/95 p-3 shadow-xl backdrop-blur-[2px]`}
             style={{
-                transform: `translateX(-50%) translateY(${shown ? 0 : 28}px) scale(${shown ? 1 : 0.85})`,
+                transform: `translateX(calc(-50% + ${shiftPx}px)) translateY(${shown ? 0 : 28}px) scale(${shown ? 1 : 0.85})`,
                 transformOrigin: 'bottom center',
                 opacity: shown ? 1 : 0,
                 transition: `transform ${FLY_MS}ms ease-out, opacity ${FLY_MS}ms ease-out`,

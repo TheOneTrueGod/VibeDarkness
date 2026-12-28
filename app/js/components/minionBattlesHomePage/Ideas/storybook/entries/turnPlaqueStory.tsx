@@ -1,4 +1,5 @@
 import React from 'react';
+import ITSTimelineControls from '../../../../../games/minion_battles/ui/components/ITSTimelineControls';
 import TurnIndicator, { type TurnIndicatorState } from '../../../../../games/minion_battles/ui/components/TurnIndicator';
 import { ComboMeterBadge } from '../../../../../games/minion_battles/ui/components/ComboMeter';
 import BattleNoticeSlot from '../../../../../games/minion_battles/ui/components/BattleNoticeSlot';
@@ -34,6 +35,10 @@ const TEAMMATE_CHIP_OPTIONS: readonly { value: 'none' | TeammateChipKind | 'mixe
     { value: 'mixed', label: 'Three teammates, mixed' },
 ];
 
+const NO_SESSION = { current: null };
+const AUTO_COMMIT_REF = { current: false };
+const sampleTicks = () => ({ savedLocalTick: 0, playaheadTick: 30 });
+
 /** Sample ability for the planning / previewing chips (name from the real registry). */
 const SAMPLE_ABILITY_ID = '0115';
 
@@ -61,13 +66,35 @@ function sampleTeammateChips(choice: string, thinkingSeconds: number): TeammateS
  * Combo meter sits above it with its End Combo button (enabled at a combo pause, disabled while playing).
  * A battle notice (e.g. Interrupted, with its Continue button) can be shown above the plaque too.
  * Teammate status chips (plan 0016 P1.2) sit on the left line against the plaque.
+ * The strip variant is shown in a box the width of the battle panel's middle section.
  */
 export const TURN_PLAQUE_STORY: StorybookEntry = {
     id: 'turn-plaque',
     name: 'Turn Plaque',
     description:
-        'TurnIndicator: round pill, Pass / Move, and the Options gear (its card flies up out of the plaque; the options are your real settings). E.g. ?options=1 opens the card, ?lobby=host (or guest) adds the Lobby Settings section to it, ?pass=move shows the final-move label, ?combo=3&comboPause=1 shows the Combo meter at a combo pause, ?notice=cast_interrupted shows Interrupted with Continue, ?notice=battle_defeated shows Defeated with Accept your fate, ?chips=previewing shows a teammate chip (planning, previewing, locked_in, thinking, mixed).',
+        'TurnIndicator: round pill, Pass / Move, and the Options gear (its card flies up out of the plaque; the options are your real settings). E.g. ?options=1 opens the card, ?lobby=host (or guest) adds the Lobby Settings section to it, ?pass=move shows the final-move label, ?combo=3&comboPause=1 shows the Combo meter at a combo pause, ?notice=cast_interrupted shows Interrupted with Continue, ?notice=battle_defeated shows Defeated with Accept your fate, ?chips=previewing shows a teammate chip (planning, previewing, locked_in, thinking, mixed). ?variant=strip is the panel header row; ?slot=preview shows the preview (Undo / steps / Done) controls, ?slot=waiting the spinner.',
     controls: [
+        {
+            kind: 'select',
+            id: 'variant',
+            label: 'Variant',
+            options: [
+                { value: 'plaque', label: 'Plaque' },
+                { value: 'strip', label: 'Strip (panel header)' },
+            ],
+            defaultValue: 'plaque',
+        },
+        {
+            kind: 'select',
+            id: 'slot',
+            label: 'Centre',
+            options: [
+                { value: 'text', label: 'Turn text' },
+                { value: 'preview', label: 'Preview controls' },
+                { value: 'waiting', label: 'Waiting for server' },
+            ],
+            defaultValue: 'text',
+        },
         {
             kind: 'select',
             id: 'state',
@@ -130,6 +157,13 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
         const optionsOpen = controlBoolean(values, 'options');
         const combo = controlNumber(values, 'combo');
         const noticeId = controlString(values, 'notice');
+        const strip = controlString(values, 'variant') === 'strip';
+        const slot = controlString(values, 'slot');
+        const atComboPause = combo > 0 && controlBoolean(values, 'comboPause');
+        // At a combo pause the plaque reads Combo instead of Your Turn.
+        const pauseLabel = atComboPause
+            ? { text: 'Combo', title: 'Combo: pick a Combo ability to chain, or End Combo to finish (Space)' }
+            : null;
         const notices = noticeId in BATTLE_NOTICE_PRESETS
             ? [buildPresetNotice(noticeId as BattleNoticePresetId, { abilityName: 'Fireball' })]
             : [];
@@ -153,10 +187,25 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
         return (
             <LobbySettingsStoryProvider role={controlString(values, 'lobby') as StoryLobbyRole}>
             {/* Room above for the options card, which sits over the plaque. */}
-            <div className="flex min-h-[340px] w-full max-w-4xl items-end rounded-lg border border-border-custom bg-dark-900/60 px-2 pb-6">
+            <div className="flex min-h-[340px] w-full max-w-4xl items-end justify-center rounded-lg border border-border-custom bg-dark-900/60 px-2 pb-6">
+                <div className={strip ? 'w-[388px] rounded-lg border border-border-custom bg-dark-800 p-3' : 'w-full'}>
                 <TurnIndicator
                     key={optionsOpen ? 'open' : 'closed'}
+                    variant={strip ? 'strip' : 'plaque'}
                     state={state}
+                    awaitingServerAfterSubmit={slot === 'waiting'}
+                    itsControls={
+                        slot === 'preview' ? (
+                            <ITSTimelineControls
+                                state="done"
+                                sessionRef={NO_SESSION}
+                                getItsPlayaheadTicks={sampleTicks}
+                                setOrderSubmitFailed={() => {}}
+                                autoCommitItsAttemptedRef={AUTO_COMMIT_REF}
+                                pauseLabel={pauseLabel}
+                            />
+                        ) : null
+                    }
                     allyName="Ally"
                     defaultOptionsOpen={optionsOpen}
                     teammateChips={sampleTeammateChips(controlString(values, 'chips'), controlNumber(values, 'thinking'))}
@@ -178,12 +227,10 @@ export const TURN_PLAQUE_STORY: StorybookEntry = {
                         roundInfo: { roundNumber: 3, progress: controlNumber(values, 'round') / 100, isPaused: true },
                         endComboAction: endCombo,
                         noticeActions,
-                        // At a combo pause the plaque reads Combo instead of Your Turn.
-                        pauseLabel: combo > 0 && !endCombo.disabled
-                            ? { text: 'Combo', title: 'Combo: pick a Combo ability to chain, or End Combo to finish (Space)' }
-                            : null,
+                        pauseLabel,
                     }}
                 />
+                </div>
             </div>
             </LobbySettingsStoryProvider>
         );

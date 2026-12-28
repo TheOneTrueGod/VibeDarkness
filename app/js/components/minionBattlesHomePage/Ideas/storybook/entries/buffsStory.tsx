@@ -36,7 +36,7 @@ const HP_COLUMN_PX = 100;
 const SLOW_FILL = numberToCssHex(MIASMA_SLOW_AURA_COLOR);
 const HASTE_FILL = numberToCssHex(GRAVITY_VIOLET);
 
-function clockIcon(key: string, polarity: BuffHudIconModel['polarity'], seconds: number): BuffHudIconModel {
+export function clockIcon(key: string, polarity: BuffHudIconModel['polarity'], seconds: number): BuffHudIconModel {
     const debuff = polarity === 'debuff';
     const fill = debuff ? MIASMA_SLOW_AURA_COLOR : GRAVITY_VIOLET;
     const template = debuff ? TIME_DILATION_HUD_DESCRIPTION : TIME_DILATION_FOCAL_HUD_DESCRIPTION;
@@ -54,7 +54,7 @@ function clockIcon(key: string, polarity: BuffHudIconModel['polarity'], seconds:
 }
 
 /** Gravity Shield's pair: the timed shield, then its absorbs-left counter. */
-function gravityShieldIcons(seconds: number, hits: number): BuffHudIconModel[] {
+export function gravityShieldIcons(seconds: number, hits: number): BuffHudIconModel[] {
     const hud = SHIELD_THEME_HUD.gravity!;
     const counter = hud.hitsCounter!;
     const base = { polarity: hud.polarity, icon: hud.icon, remainingSeconds: seconds };

@@ -12,7 +12,7 @@ export const coreGravityItem: ItemDef = {
     slots: ['core'],
     slotLayout: { weaponSlots: 1, utilitySlots: 1 },
     // Force Push (0902) and Gravity Shield (0904) are granted via Gravity Core research `addCard`.
-    cardsToAdd: ['0101', '0120'],
+    cardsToAdd: ['0101'],
     resourceGrants: [{ resourceId: ResourceId.Gravity, max: GRAVITY_CORE_MAX, startingAmount: GRAVITY_CORE_START }],
     icon: '018_core_gravity.svg',
 };

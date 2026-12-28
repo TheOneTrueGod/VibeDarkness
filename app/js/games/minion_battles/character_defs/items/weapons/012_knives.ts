@@ -8,6 +8,7 @@ export const knivesItem: ItemDef = {
     slots: ['weapon'],
     attackRange: 'ranged',
     cardsToAdd: ['throw_knife'],
+    secondaryCardsToAdd: ['0120'],
     icon: '012_knives.svg',
     tier: 2,
     upgradesFrom: '001',

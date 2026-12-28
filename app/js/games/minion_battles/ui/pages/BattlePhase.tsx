@@ -19,15 +19,17 @@ import ObjectiveMarkerOverlay from '../components/ObjectiveMarkerOverlay';
 import TurnIndicator, { type TurnIndicatorSideControls } from '../components/TurnIndicator';
 import BattleNoticeSlot from '../components/BattleNoticeSlot';
 import ComboMeter from '../components/ComboMeter';
-import CombatLogPanel, { COMBAT_LOG_MIN_HEIGHT_PX } from '../components/combatLog/CombatLogPanel';
+import { DOCK_INSET_PX } from '../components/battleDock/battleDockLayout';
+import BattleInfoTabs, { BATTLE_INFO_TABS_MIN_HEIGHT_PX } from '../components/battleRightTabs/BattleInfoTabs';
 import TerrainDetailsPanel from '../components/terrainDetails/TerrainDetailsPanel';
+import { TERRAIN_DETAILS_HEIGHT_PX } from '../components/terrainDetails/TerrainDetailsView';
 import ReactionClaimControls from '../components/ReactionClaimControls';
 import {
     createBattleNoticeStore,
     type BattleNotice,
     type BattleNoticeStore,
 } from '../components/battleNotices';
-import { useBattleAbilityBarSlots } from './battlePhase/BattleAbilityBar';
+import { useBattleDock } from './battlePhase/BattleAbilityBar';
 import BattleUISlotLayout from '../../../../components/battleUILayout/BattleUISlotLayout';
 import { battleRightColumn } from '../../../../components/battleUILayout/battleRightColumn';
 import ColumnSlotPartyAndActions from '../components/battleUiSlots/ColumnSlotPartyAndActions';
@@ -183,6 +185,8 @@ export default function BattlePhase({
     );
     const hudEffectCanvasRef = useRef<HudEffectCanvasHandle | null>(null);
     const battleCanvasAreaRef = useRef<HTMLDivElement>(null);
+    /** Same corner as the canvas area, but ends where the dock begins. */
+    const clearAreaRef = useRef<HTMLDivElement>(null);
     // One notice store per mount; useInteractiveTargetingProgress shows ended-early / missing-pick notices in it.
     const battleNoticeStoreRef = useRef<BattleNoticeStore | null>(null);
     if (battleNoticeStoreRef.current == null) {
@@ -445,6 +449,7 @@ export default function BattlePhase({
         abilityModeByAbilityId,
         handleSetAbilityMode,
         selectedTile,
+        tileInspectSeq,
     } = useInteractionManagerBridge({
         sessionRef,
         canUseOrderUi,
@@ -604,6 +609,7 @@ export default function BattlePhase({
     const renderTurnIndicator = (sideControls: TurnIndicatorSideControls) => (
         <TurnPromptPlaqueFrame layers={turnPromptLayers}>
             <TurnIndicator
+                variant="strip"
                 state={turnIndicatorState.state}
                 allyName={turnIndicatorState.allyName}
                 freezePresentation={rewindOverlay != null}
@@ -611,6 +617,12 @@ export default function BattlePhase({
                 teammateChips={storyPauseActive ? undefined : teammateChips}
                 noticeSlot={
                     <>
+                        {!isHost && hostAnchorWaitPhase !== 'idle' && (
+                            // The banner places itself 24px above the foot of this box.
+                            <div className="relative h-14 w-full shrink-0">
+                                <BattleHostAnchorBanner phase={hostAnchorWaitPhase} />
+                            </div>
+                        )}
                         <BattleNoticeSlot notices={battleNotices} actions={sideControls.noticeActions} />
                         <ComboMeter getEngine={getBattleEngine} endCombo={sideControls.endComboAction} />
                         <ReactionClaimControls
@@ -658,7 +670,7 @@ export default function BattlePhase({
         </TurnPromptPlaqueFrame>
     );
 
-    const abilityBarSlots = useBattleAbilityBarSlots({
+    const dock = useBattleDock({
         sessionRef,
         hudEffectCanvasRef,
         engine,
@@ -700,8 +712,13 @@ export default function BattlePhase({
 
     const { rightColumn, rightColumnCompact } = battleRightColumn(
         sidebarSlot,
-        <CombatLogPanel getEngine={getBattleEngine} />,
-        COMBAT_LOG_MIN_HEIGHT_PX,
+        <BattleInfoTabs getEngine={getBattleEngine} terrain={{ selectedTile, inspectSeq: tileInspectSeq }} />,
+        BATTLE_INFO_TABS_MIN_HEIGHT_PX,
+        selectedTile && (
+            <div className="box-content border-t border-border-custom" style={{ height: TERRAIN_DETAILS_HEIGHT_PX }}>
+                <TerrainDetailsPanel getEngine={getBattleEngine} selectedTile={selectedTile} />
+            </div>
+        ),
     );
 
     return (
@@ -733,9 +750,10 @@ export default function BattlePhase({
                     />
                 }
                 rightColumn={rightColumn}
+                showBottomBand={false}
                 collapsibleColumns={{
                     leftLabel: 'party and actions',
-                    rightLabel: 'combat log',
+                    rightLabel: 'combat log and terrain',
                     rightColumnCompact,
                 }}
                 center={
@@ -778,38 +796,49 @@ export default function BattlePhase({
                                 resyncInformAck={resyncInformAck}
                                 onDismissResyncInformAck={dismissResyncInformAck}
                             />
-                            <BattleCanvas
-                                engine={engine}
-                                camera={camera}
-                                renderer={renderer}
-                                targetingStateRef={targetingStateRef}
-                                onCanvasClick={handleCanvasClick}
-                                onCanvasRightClick={handleCanvasRightClick}
-                                onCanvasMouseMove={handleCanvasMouseMove}
-                            />
-                            <TurnPromptScreenLayer layers={turnPromptLayers} className="z-10" />
-                            <ObjectiveMarkerOverlay
-                                engine={engine}
-                                camera={camera}
-                                battleObjectives={MISSION_MAP[missionId]?.battleObjectives ?? []}
-                            />
-                            {!isHost && <BattleHostAnchorBanner phase={hostAnchorWaitPhase} />}
+                            {/* `isolate`: the rewind picture covers the battlefield, but not the dock over it. */}
+                            <div className="relative isolate flex min-h-0 flex-1 flex-col">
+                                <BattleCanvas
+                                    engine={engine}
+                                    camera={camera}
+                                    renderer={renderer}
+                                    targetingStateRef={targetingStateRef}
+                                    onCanvasClick={handleCanvasClick}
+                                    onCanvasRightClick={handleCanvasRightClick}
+                                    onCanvasMouseMove={handleCanvasMouseMove}
+                                    bottomInsetPx={DOCK_INSET_PX}
+                                />
+                                <TurnPromptScreenLayer layers={turnPromptLayers} className="z-10" />
+                                <ObjectiveMarkerOverlay
+                                    engine={engine}
+                                    camera={camera}
+                                    battleObjectives={MISSION_MAP[missionId]?.battleObjectives ?? []}
+                                />
+                                {rewindOverlay && (
+                                    <RewindOverlay overlay={rewindOverlay} opaque={rewindOverlayOpaque} />
+                                )}
+                            </div>
                             {orderSubmitFailed && (
                                 <OrderSubmitFailedBanner onDismiss={() => setOrderSubmitFailed(false)} />
                             )}
-                            {rewindOverlay && (
-                                <RewindOverlay overlay={rewindOverlay} opaque={rewindOverlayOpaque} />
-                            )}
-                            {battleReplay.view && (
-                                <BattleReplayOverlay
-                                    view={battleReplay.view}
-                                    progress={battleReplay.progress}
-                                    onExit={battleReplay.stop}
-                                />
-                            )}
                         </div>
+                        <div
+                            ref={clearAreaRef}
+                            aria-hidden
+                            className="pointer-events-none absolute inset-x-0 top-0"
+                            style={{ bottom: DOCK_INSET_PX }}
+                        />
 
-                        {centerOverlay}
+                        {/* These three and the HUD effect canvas share z-30, so the later one is on top. */}
+                        <div className="pointer-events-none absolute inset-0 z-30">{dock}</div>
+                        {battleReplay.view && (
+                            <BattleReplayOverlay
+                                view={battleReplay.view}
+                                progress={battleReplay.progress}
+                                onExit={battleReplay.stop}
+                            />
+                        )}
+                        {centerOverlay && <div className="absolute inset-0 z-30">{centerOverlay}</div>}
                         {isAdmin && adminHasNoUnits && (
                             <button
                                 type="button"
@@ -821,15 +850,6 @@ export default function BattlePhase({
                         )}
                     </div>
                 }
-                bottomLeftCorner={abilityBarSlots.bottomLeftCorner}
-                bottomRow={abilityBarSlots.bottomRow}
-                bottomRowClassName="px-3 py-0"
-                bottomRightCorner={
-                    <div className="flex h-full min-h-0 w-full flex-col">
-                        <TerrainDetailsPanel getEngine={getBattleEngine} selectedTile={selectedTile} />
-                    </div>
-                }
-                bottomRightCornerPadded={false}
             />
             <HudEffectCanvas ref={hudEffectCanvasRef} engine={engine} />
             {tutorial.active && (
@@ -837,7 +857,8 @@ export default function BattlePhase({
                     tutorial={tutorial.active}
                     engine={engine}
                     camera={camera}
-                    canvasAreaRef={battleCanvasAreaRef}
+                    // Keeps the panel, and the ring on a unit or tile, off the dock.
+                    canvasAreaRef={clearAreaRef}
                     onNext={tutorial.next}
                     onSkip={tutorial.skip}
                 />

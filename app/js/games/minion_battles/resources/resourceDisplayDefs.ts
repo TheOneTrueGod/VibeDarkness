@@ -19,7 +19,7 @@ import { WATER_BAR_DEEP_COLOR, WATER_BAR_STYLE, WATER_DEFAULT_MAX, WATER_RESOURC
 
 /** All known resource types with their display metadata, ordered for the debug panel. */
 export const ALL_RESOURCE_DISPLAY_DEFS: Array<Omit<ResourceDisplay, 'current'>> = [
-    // #f87171 matches Tailwind's red-400 — the colour UnitResourcePanel's bottom-left heart icon uses.
+    // #f87171 matches Tailwind's red-400 — the colour of the hero tile's heart icon.
     { id: 'hp',          name: 'Health',      color: '#f87171', iconName: 'Heart',      max: 100 },
     { id: 'shield',      name: 'Shield',      color: '#0ea5e9', iconName: 'Shield',     max: 100 },
     { id: 'light',       name: 'Light',       color: LIGHT_RESOURCE_COLOR, iconName: 'Sun',        max: LIGHT_STARTING_MAX },

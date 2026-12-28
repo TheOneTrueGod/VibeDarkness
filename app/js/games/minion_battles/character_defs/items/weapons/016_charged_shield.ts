@@ -8,6 +8,7 @@ export const chargedShieldItem: ItemDef = {
     slots: ['weapon'],
     attackRange: 'melee',
     cardsToAdd: ['0113', '0121'],
+    secondaryCardsToAdd: ['0120'],
     icon: '016_charged_shield.svg',
     tier: 3,
     upgradesFrom: '015',

@@ -1,6 +1,5 @@
 import React from 'react';
 import { Eclipse, Lamp, Moon, Mountain, Sparkles, Sun, Wind, type LucideIcon } from 'lucide-react';
-import { BOTTOM_BAND_HEIGHT_PX } from '../../../../../components/battleUILayout/BattleUISlotLayout';
 import type { LightIconId } from '../../../game/lighting/lightTypes';
 import type { SpecialTileHint } from '../../../storylines/specialTileHints';
 import TerrainTilePreview from './TerrainTilePreview';
@@ -11,14 +10,13 @@ import {
     type TerrainLightDetail,
 } from './terrainDetailsModel';
 
-/**
- * Height the panel is laid out for: the battle's bottom-right corner slot, which is the bottom band
- * (`BOTTOM_BAND_HEIGHT_PX`) less the band's 1px top border. The panel itself is `h-full`.
- */
-export const TERRAIN_DETAILS_HEIGHT_PX = BOTTOM_BAND_HEIGHT_PX - 1;
+/** The smallest height that shows everything. The panel is `h-full`; height beyond this stays empty at its foot. */
+export const TERRAIN_DETAILS_HEIGHT_PX = 237;
 /** Square preview; tall enough for the name plus the three-line description beside it. */
 const TILE_PREVIEW_PX = 64;
 const OBJECT_ICON_PX = 28;
+/** Room for one special tile (a second one scrolls): what is left at `TERRAIN_DETAILS_HEIGHT_PX`. */
+const OBJECTS_MAX_H_PX = 47;
 
 const HEADING_CLASS = 'text-[10px] font-semibold uppercase tracking-wide text-gray-500';
 
@@ -149,23 +147,25 @@ export interface TerrainDetailsViewProps {
     details: TerrainDetailsData | null;
     /** Admins also see the tile's "col, row". */
     isAdmin?: boolean;
+    /** Drop the "Terrain" title, where a tab already names the panel. The light bar and coordinates stay. */
+    hideHeader?: boolean;
 }
 
 /**
  * Terrain Details panel body: the selected tile's light bar (plus "col, row" for admins), terrain
  * (square preview with the name and what it does beside it), the special tiles on it (title right-aligned
  * by its icon, hint underneath; a second one scrolls) and its Air and Ground layers. A hidden tile shows "?" and no description. Borderless and
- * `h-full`: it fills the battle's bottom-right corner slot, which draws the borders. Every row is
+ * `h-full`: it fills whatever holds it, which draws the borders. Every row is
  * reserved, so it never jumps between tiles; laid out to fit {@link TERRAIN_DETAILS_HEIGHT_PX}.
  */
-export default function TerrainDetailsView({ details, isAdmin = false }: TerrainDetailsViewProps) {
+export default function TerrainDetailsView({ details, isAdmin = false, hideHeader = false }: TerrainDetailsViewProps) {
     return (
         <div
             className="flex h-full w-full flex-col gap-1.5 overflow-hidden bg-surface px-3 py-2"
             data-testid="terrain-details-panel"
         >
-            <div className="flex h-4 items-center justify-between">
-                <h3 className={HEADING_CLASS}>Terrain</h3>
+            <div className={`flex h-4 shrink-0 items-center ${hideHeader ? 'justify-end' : 'justify-between'}`}>
+                {!hideHeader && <h3 className={HEADING_CLASS}>Terrain</h3>}
                 {details && (
                     <div className="flex items-center gap-2">
                         {isAdmin && (
@@ -214,6 +214,7 @@ export default function TerrainDetailsView({ details, isAdmin = false }: Terrain
                         className={`flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto ${
                             details.objects.length > 1 ? 'pr-2.5' : ''
                         }`}
+                        style={{ maxHeight: OBJECTS_MAX_H_PX }}
                         data-testid="terrain-details-objects"
                     >
                         {details.objects.map((o) => (

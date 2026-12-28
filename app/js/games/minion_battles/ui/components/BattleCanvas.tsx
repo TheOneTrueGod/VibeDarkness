@@ -13,6 +13,8 @@ import { canStartDragPan } from './canStartDragPan';
 
 /** A width change this big resizes even within one bucket (a side column hidden or shown). */
 const RESIZE_WIDTH_JUMP_PX = 200;
+/** The same for height, but finer: the bottom bar is laid out from the real bottom edge, and `bottomInsetPx` from the canvas's. */
+const RESIZE_HEIGHT_JUMP_PX = 24;
 /** Resize buckets — module scope so ResizeObserver effect deps stay stable. */
 const WIDTH_THRESHOLDS = [400, 560, 720, 880, 1040, 1200, 1600];
 const HEIGHT_THRESHOLDS = [300, 420, 540, 660, 780, 900, 1200];
@@ -45,6 +47,8 @@ interface BattleCanvasProps {
      * key or drag panning, and keeps the camera locked on the local player's unit (zoom never pauses it).
      */
     controlScheme?: 'turnBased' | 'realTime';
+    /** Default 0. Pixels at the bottom of the canvas that UI covers; the camera keeps its subject above them. */
+    bottomInsetPx?: number;
 }
 
 export default function BattleCanvas({
@@ -57,6 +61,7 @@ export default function BattleCanvas({
     onCanvasMouseMove,
     followLocalPlayer = true,
     controlScheme = 'turnBased',
+    bottomInsetPx = 0,
 }: BattleCanvasProps) {
     const isRealTime = controlScheme === 'realTime';
     const containerRef = useRef<HTMLDivElement>(null);
@@ -108,6 +113,10 @@ export default function BattleCanvas({
             resumeAutoFollowTimerRef.current = null;
         }, 5000);
     }, [clearResumeAutoFollowTimer]);
+
+    useEffect(() => {
+        camera.setViewportInsets({ bottom: bottomInsetPx });
+    }, [camera, bottomInsetPx]);
 
     // Initialize PixiJS once per GameRenderer; resize + restart RAF when engine/camera/renderer change.
     useEffect(() => {
@@ -207,7 +216,7 @@ export default function BattleCanvas({
     }, [engine, camera, renderer, targetingStateRef, clearResumeAutoFollowTimer, followLocalPlayer, isRealTime]);
 
     // Handle resize — only when size crosses a threshold to avoid flicker from small layout changes
-    const lastBucketRef = useRef({ wBucket: -1, hBucket: -1, width: 0 });
+    const lastBucketRef = useRef({ wBucket: -1, hBucket: -1, width: 0, height: 0 });
     useEffect(() => {
         const container = containerRef.current;
         if (!container) return;
@@ -229,9 +238,10 @@ export default function BattleCanvas({
                 if (
                     wBucket !== last.wBucket ||
                     hBucket !== last.hBucket ||
-                    Math.abs(w - last.width) >= RESIZE_WIDTH_JUMP_PX
+                    Math.abs(w - last.width) >= RESIZE_WIDTH_JUMP_PX ||
+                    Math.abs(h - last.height) >= RESIZE_HEIGHT_JUMP_PX
                 ) {
-                    lastBucketRef.current = { wBucket, hBucket, width: w };
+                    lastBucketRef.current = { wBucket, hBucket, width: w, height: h };
                     renderer.resize(w, h);
                     camera.setViewportSize(w, h);
                 }
@@ -263,14 +273,14 @@ export default function BattleCanvas({
             if (e.code === 'KeyT' || (e.code === 'KeyF' && plainKey)) {
                 e.preventDefault();
                 const pu = followLocalPlayer ? engine.getLocalPlayerUnit() : null;
-                const piv = pu ? camera.worldToScreen(pu.x, pu.y) : { x: camera.viewportWidth / 2, y: camera.viewportHeight / 2 };
+                const piv = pu ? camera.worldToScreen(pu.x, pu.y) : { x: camera.screenCenterX, y: camera.screenCenterY };
                 camera.zoomIn(piv.x, piv.y);
                 if (!isRealTime) autoFollowPausedUntilRef.current = Date.now() + 5000;
             }
             if (e.code === 'KeyG' || (!isRealTime && e.code === 'KeyR' && plainKey)) {
                 e.preventDefault();
                 const pu = followLocalPlayer ? engine.getLocalPlayerUnit() : null;
-                const piv = pu ? camera.worldToScreen(pu.x, pu.y) : { x: camera.viewportWidth / 2, y: camera.viewportHeight / 2 };
+                const piv = pu ? camera.worldToScreen(pu.x, pu.y) : { x: camera.screenCenterX, y: camera.screenCenterY };
                 camera.zoomOut(piv.x, piv.y);
                 if (!isRealTime) autoFollowPausedUntilRef.current = Date.now() + 5000;
             }
@@ -303,7 +313,7 @@ export default function BattleCanvas({
         const handleWheel = (e: WheelEvent) => {
             e.preventDefault();
             const pu = followLocalPlayer ? engine.getLocalPlayerUnit() : null;
-            const piv = pu ? camera.worldToScreen(pu.x, pu.y) : { x: camera.viewportWidth / 2, y: camera.viewportHeight / 2 };
+            const piv = pu ? camera.worldToScreen(pu.x, pu.y) : { x: camera.screenCenterX, y: camera.screenCenterY };
             if (e.deltaY < 0) camera.zoomIn(piv.x, piv.y);
             else camera.zoomOut(piv.x, piv.y);
             if (!isRealTime) autoFollowPausedUntilRef.current = Date.now() + 5000;

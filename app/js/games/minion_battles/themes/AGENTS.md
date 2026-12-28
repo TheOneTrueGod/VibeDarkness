@@ -37,5 +37,6 @@ SVGs are painted by hand with the theme's hex values (primary, secondary, shade,
 | `abilityThemes.ts` | The theme data, and the group number to theme map |
 | `abilityTheme.ts` | Types, the resolver (fallbacks, shade, number forms) and the lookups |
 | `colorUtils.ts` | Shared hex / number / darken helpers |
+| `frameGlow.ts` | `FrameGlow`, the colours of a panel lit from below, derived from a theme (`frameGlowOf`, `dimFrameGlow`). The battle dock picks one by core in `ui/components/battleDock/coreFrame.ts` |
 | `svgPalette.test.ts` | The SVG palette guard |
 | `themeDefaults.test.ts` | Archetype, telegraph and resource defaults read from the theme |

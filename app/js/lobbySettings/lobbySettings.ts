@@ -82,7 +82,7 @@ export const LOBBY_SETTING_DEFS: readonly LobbySettingDef[] = [
         key: 'realTime',
         label: 'Real time (experimental)',
         description:
-            'The battle plays in real time instead of turns. Move with WASD, pick abilities with Q, 1-4, E and R, and press Space to pause. Players need a direct connection to the host.',
+            'The battle plays in real time instead of turns. Move with WASD, use your weapon with Q, powers with 1-5 and items with E and R, and press Space to pause. Players need a direct connection to the host.',
         defaultValue: false,
         lockedDuringBattle: true,
     },

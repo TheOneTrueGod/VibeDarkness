@@ -255,6 +255,8 @@ export function placePlayerFromLoadout(
     spawnCarriedLightsFromEquipment(engine, player, loadout.battleEquipmentIds);
     attachResourcesFromEquipment(loadout.battleEquipmentIds, player, engine.eventBus);
     player.weaponAbilityIds = loadout.weaponAbilityIds.filter((id) => player.abilities.includes(id));
+    player.abilitySources = loadout.abilitySources.filter((source) => player.abilities.includes(source.abilityId));
+    player.equippedItemIds = [...loadout.battleEquipmentIds];
     applyLockedAbilityModes(player, loadout);
     applyResearchResourceEffects(player, activeByPlayer[playerId]);
     return { player, abilityIds: loadout.abilityIds, activeResearchTrees: activeByPlayer[playerId] ?? {} };

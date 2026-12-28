@@ -57,6 +57,11 @@ export interface ItemDef {
     attackRange?: ItemAttackRange;
     /** Ability card IDs granted when this item is equipped. */
     cardsToAdd: string[];
+    /**
+     * Weapons only: abilities granted beside the weapon's own, such as Punch. Any number of weapons can share one:
+     * the hero gets it once, after every weapon's own cards, and it never stands for the item on the bar.
+     */
+    secondaryCardsToAdd?: string[];
     /** Resource IDs to attach to the unit when this item is equipped. */
     resourcesToAdd?: string[];
     /** Resources to attach when this item is equipped, with the item's own max and starting amount. */

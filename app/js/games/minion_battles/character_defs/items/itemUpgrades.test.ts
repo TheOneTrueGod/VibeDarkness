@@ -56,7 +56,7 @@ describe('new equipment registration', () => {
         expect(ITEMS['012'].cardsToAdd).toEqual(['throw_knife']);
         expect(ITEMS['013'].cardsToAdd).toEqual(['0112']);
         expect(ITEMS['014'].cardsToAdd).toEqual(['0115']);
-        expect(ITEMS['015'].cardsToAdd).toEqual(['0110']);
+        expect(ITEMS['015'].cardsToAdd).toEqual(['0104', '0110']);
         expect(ITEMS['016'].cardsToAdd).toEqual(['0113', '0121']);
         for (const id of ['011', '012', '013', '014', '015', '016']) {
             expect(ITEM_ICON_URLS[id]).toBeTruthy();

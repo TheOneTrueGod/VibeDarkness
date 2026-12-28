@@ -1,7 +1,7 @@
 /**
  * LobbySettingsButton - small "Settings" button that opens a "Lobby Settings" popover (opening upward) holding
  * the lobby settings list. Closes on an outside click or Escape. The popover is portalled with fixed
- * positioning so the bottom band's overflow cannot clip it. Renders nothing without a provider.
+ * positioning so nothing around the button can clip it. Renders nothing without a provider.
  */
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -32,7 +32,11 @@ export function LobbySettingsPanel({ style }: { style?: React.CSSProperties }) {
     );
 }
 
-export function LobbySettingsButton({ defaultOpen = false }: { defaultOpen?: boolean }) {
+export function LobbySettingsButton({ defaultOpen = false, variant = 'button' }: {
+    defaultOpen?: boolean;
+    /** `icon`: a round gear, as the battle's bar has. */
+    variant?: 'button' | 'icon';
+}) {
     const ctx = useLobbySettingsOptional();
     const [open, setOpen] = useState(defaultOpen);
     const buttonRef = useRef<HTMLButtonElement | null>(null);
@@ -83,10 +87,15 @@ export function LobbySettingsButton({ defaultOpen = false }: { defaultOpen?: boo
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 onClick={() => setOpen((o) => !o)}
-                className={`flex cursor-pointer items-center gap-1 rounded-md border border-border-custom bg-surface-light/90 px-2 py-0.5 text-xs leading-5 transition-colors hover:bg-border-custom hover:text-white ${open ? 'text-white' : 'text-muted'}`}
+                {...(variant === 'icon' ? { title: 'Lobby Settings', 'aria-label': 'Lobby Settings' } : {})}
+                className={variant === 'icon'
+                    ? `flex h-6 w-6 flex-none cursor-pointer items-center justify-center rounded-full border transition-colors ${
+                        open ? 'border-white bg-white/20 text-white' : 'border-gray-500/80 bg-black/40 text-gray-200 hover:border-gray-300 hover:text-white'
+                    }`
+                    : `flex cursor-pointer items-center gap-1 rounded-md border border-border-custom bg-surface-light/90 px-2 py-0.5 text-xs leading-5 transition-colors hover:bg-border-custom hover:text-white ${open ? 'text-white' : 'text-muted'}`}
             >
                 <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-                Settings
+                {variant === 'button' && 'Settings'}
             </button>
             {open && pos && typeof document !== 'undefined' &&
                 createPortal(

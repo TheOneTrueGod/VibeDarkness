@@ -53,7 +53,9 @@ export type PlanBlock =
      * `> [!DETAILS] summary`: technical detail that starts collapsed under a one-line summary. The `>` lines
      * are the body; nest other cards in it with `> >`.
      */
-    | { type: 'details'; summary: string; blocks: PlanBlock[] };
+    | { type: 'details'; summary: string; blocks: PlanBlock[] }
+    /** `> [!LIKED] summary`: something the user said they like, kept for the next step. The `>` lines are the body. */
+    | { type: 'liked'; summary: string; blocks: PlanBlock[] };
 
 export type PlanPaletteVariant = 'armory' | 'fx';
 
@@ -98,8 +100,8 @@ const RULE_RE = /^\s*(-{3,}|\*{3,})\s*$/;
 const DECISION_RE = /^>\s?\[!DECISION\]\s*(.*)$/i;
 const PALETTE_RE = /^>\s?\[!(FX_)?PALETTE\]\s*(.*)$/i;
 const FX_STUDIO_RE = /^>\s?\[!FX_STUDIO\]\s*(.*)$/i;
-/** `[!DIAGRAM]` and `[!DETAILS]`: a head line, then `>` lines parsed as plan blocks. */
-const QUOTED_BLOCK_RE = /^>\s?\[!(DIAGRAM|DETAILS)\]\s*(.*)$/i;
+/** `[!DIAGRAM]`, `[!DETAILS]` and `[!LIKED]`: a head line, then `>` lines parsed as plan blocks. */
+const QUOTED_BLOCK_RE = /^>\s?\[!(DIAGRAM|DETAILS|LIKED)\]\s*(.*)$/i;
 const PALETTE_COLOR_RE = /^(primary|secondary):\s*(#[0-9a-fA-F]{6})\s*(.*)$/i;
 const QUOTE_RE = /^>\s?(.*)$/;
 const FX_OPTION_RE = /^(styles|subject|palette|art|stage|intensity):\s*(.+)$/i;
@@ -131,7 +133,7 @@ function takeFxOptions(lines: string[]): { fx?: PlanFxOptions; body: string[] } 
 /**
  * Parses a plan body into blocks: `#` headings, paragraphs (consecutive lines joined), nested `-`
  * bullets (indent to nest; an indented non-bullet line continues the previous bullet), `---` rules,
- * `> [!DECISION]` cards, `> [!PALETTE]` cards, and `> [!DIAGRAM]` / `> [!DETAILS]` blocks (the following
+ * `> [!DECISION]` cards, `> [!PALETTE]` cards, and `> [!DIAGRAM]` / `> [!DETAILS]` / `> [!LIKED]` blocks (the following
  * `>` lines are the card body).
  */
 export function parsePlanMarkdown(markdown: string): PlanBlock[] {
@@ -141,7 +143,7 @@ export function parsePlanMarkdown(markdown: string): PlanBlock[] {
     let decision: { question: string; lines: string[] } | null = null;
     let palette: { name: string; variant: PlanPaletteVariant; lines: string[] } | null = null;
     let studio: { title: string; lines: string[] } | null = null;
-    let quoted: { kind: 'diagram' | 'details'; head: string; lines: string[] } | null = null;
+    let quoted: { kind: 'diagram' | 'details' | 'liked'; head: string; lines: string[] } | null = null;
 
     const flushParagraph = () => {
         if (paragraph.length > 0) blocks.push({ type: 'paragraph', text: paragraph.join(' ') });
@@ -198,7 +200,7 @@ export function parsePlanMarkdown(markdown: string): PlanBlock[] {
             blocks.push(
                 quoted.kind === 'diagram'
                     ? { type: 'diagram', id: quoted.head, blocks: body }
-                    : { type: 'details', summary: quoted.head, blocks: body },
+                    : { type: quoted.kind, summary: quoted.head, blocks: body },
             );
         }
         quoted = null;
@@ -222,7 +224,7 @@ export function parsePlanMarkdown(markdown: string): PlanBlock[] {
             if (decisionStart) decision = { question: decisionStart[1].trim(), lines: [] };
             if (studioStart) studio = { title: studioStart[1].trim(), lines: [] };
             if (quotedStart) {
-                const kind = quotedStart[1].toUpperCase() === 'DIAGRAM' ? 'diagram' : 'details';
+                const kind = quotedStart[1].toLowerCase() as 'diagram' | 'details' | 'liked';
                 quoted = { kind, head: quotedStart[2].trim(), lines: [] };
             }
             continue;

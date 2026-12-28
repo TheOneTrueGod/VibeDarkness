@@ -8,8 +8,9 @@ import {
     TERRAIN_EFFECT_DEFS,
 } from '../../../../../games/minion_battles/game/terrainEffects/terrainEffectDefs';
 import { LIGHT_TYPES, type LightType } from '../../../../../games/minion_battles/game/lighting/lightTypes';
-import TerrainDetailsView from '../../../../../games/minion_battles/ui/components/terrainDetails/TerrainDetailsView';
-import { BOTTOM_BAND_HEIGHT_PX } from '../../../../battleUILayout/BattleUISlotLayout';
+import TerrainDetailsView, {
+    TERRAIN_DETAILS_HEIGHT_PX,
+} from '../../../../../games/minion_battles/ui/components/terrainDetails/TerrainDetailsView';
 import type { SpecialTile } from '../../../../../games/minion_battles/game/specialTiles/SpecialTile';
 import type { SpecialTilePlacement } from '../../../../../games/minion_battles/storylines/types';
 import {
@@ -125,7 +126,7 @@ const LIGHT_TYPE_OPTIONS = [
     { value: 'off', label: 'Lighting off' },
 ];
 
-interface DetailsCase {
+export interface DetailsCase {
     label: string;
     terrain: TerrainType;
     ground: string;
@@ -140,7 +141,7 @@ interface DetailsCase {
     objects?: readonly string[];
 }
 
-const GALLERY: readonly DetailsCase[] = [
+export const GALLERY: readonly DetailsCase[] = [
     { label: 'Brambles, firelight 3', terrain: TerrainType.ThickGrass, ground: BRAMBLE_SLOW_EFFECT_TYPE, air: 'none', light: 3, lightType: 'FireLight' },
     { label: 'Miasma, dark light 1.5', terrain: TerrainType.ShallowWater, ground: 'none', air: MIASMA_EFFECT_TYPE, light: 1.5, lightType: 'DarkLight' },
     { label: 'Both layers, daylight 8', terrain: TerrainType.Flowers, ground: FROZEN_FIELD_EFFECT_TYPE, air: MIASMA_EFFECT_TYPE, light: 8, lightType: 'DayLight' },
@@ -155,7 +156,14 @@ const GALLERY: readonly DetailsCase[] = [
     { label: 'Corrupted + campfire, both layers', terrain: TerrainType.Dirt, ground: FROZEN_FIELD_EFFECT_TYPE, air: MIASMA_EFFECT_TYPE, light: 2.5, lightType: 'FireLight', objects: ['corrupted', 'campfire'] },
 ];
 
-function CasePanel({ c, timed, isAdmin }: { c: DetailsCase; timed: boolean; isAdmin: boolean }) {
+interface CasePanelProps {
+    c: DetailsCase;
+    timed: boolean;
+    isAdmin: boolean;
+    hideHeader?: boolean;
+}
+
+export function CasePanel({ c, timed, isAdmin, hideHeader }: CasePanelProps) {
     const details = useMemo(() => {
         const rows = NEIGHBOURS.map((r, ri) => r.map((t, ci) => (ri === CENTRE && ci === CENTRE ? c.terrain : t)));
         return buildTerrainDetails(
@@ -179,7 +187,7 @@ function CasePanel({ c, timed, isAdmin }: { c: DetailsCase; timed: boolean; isAd
             CENTRE,
         );
     }, [c.terrain, c.ground, c.air, c.light, c.lightType, c.unseen, c.objects, timed]);
-    return <TerrainDetailsView details={details} isAdmin={isAdmin} />;
+    return <TerrainDetailsView details={details} isAdmin={isAdmin} hideHeader={hideHeader} />;
 }
 
 function TerrainDetailsPreview({ values }: { values: StorybookControlValues }) {
@@ -198,10 +206,10 @@ function TerrainDetailsPreview({ values }: { values: StorybookControlValues }) {
     const section = (label: string, body: React.ReactNode, key?: string) => (
         <section key={key} className="flex w-80 flex-col gap-2">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">{label}</h3>
-            {/* The battle's bottom-right corner slot: band top border, slot side borders, unpadded. */}
+            {/* The right column's width at the panel's smallest height, plus the 1px top border. */}
             <div
                 className="flex w-80 flex-col overflow-hidden border-l border-r border-t border-border-custom bg-dark-900/80"
-                style={{ height: BOTTOM_BAND_HEIGHT_PX }}
+                style={{ height: TERRAIN_DETAILS_HEIGHT_PX + 1 }}
                 data-testid="terrain-details-slot"
             >
                 {body}
@@ -222,7 +230,7 @@ export const TERRAIN_DETAILS_STORY: StorybookEntry = {
     id: 'terrain-details',
     name: 'Terrain Details',
     description:
-        "The battle screen's Terrain Details panel, filling the bottom-right corner slot (320 x 238px) for a selected tile: the tile drawn by the real terrain renderers with its neighbours, the name and generated description beside it, the special tiles on it inline below (title right-aligned by its icon, a second one scrolls), the Air and Ground layer rows (muted icon when empty), and the tile light bar (sun or the special light type's icon, moon on the right). `terrain`, `ground`, `air`, `light` (tile light; the bar is empty at 0 and full at 5), `lightType` and `unseen` (outside team vision; with 0 light the tile shows as ?????) set the first panel; `admin=1` shows \"col, row\" left of the bar; `object` / `object2` put special tiles on the cell (cave, dim, dimProgress, lit, corrupted, purified, dark, campfire); `timed=1` gives the layers seconds left; `gallery=0` hides the preset cases.",
+        "The battle screen's Terrain Details panel, at its smallest full size (320 x 237px) for a selected tile: the tile drawn by the real terrain renderers with its neighbours, the name and generated description beside it, the special tiles on it inline below (title right-aligned by its icon, a second one scrolls), the Air and Ground layer rows (muted icon when empty), and the tile light bar (sun or the special light type's icon, moon on the right). `terrain`, `ground`, `air`, `light` (tile light; the bar is empty at 0 and full at 5), `lightType` and `unseen` (outside team vision; with 0 light the tile shows as ?????) set the first panel; `admin=1` shows \"col, row\" left of the bar; `object` / `object2` put special tiles on the cell (cave, dim, dimProgress, lit, corrupted, purified, dark, campfire); `timed=1` gives the layers seconds left; `gallery=0` hides the preset cases.",
     controls: [
         { kind: 'select', id: 'terrain', label: 'Terrain', options: TERRAIN_OPTIONS, defaultValue: String(TerrainType.ThickGrass) },
         { kind: 'select', id: 'ground', label: 'Ground', options: layerOptions('ground'), defaultValue: BRAMBLE_SLOW_EFFECT_TYPE },

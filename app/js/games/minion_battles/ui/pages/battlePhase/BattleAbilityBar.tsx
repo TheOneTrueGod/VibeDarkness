@@ -22,17 +22,16 @@ import { isLockMoveOnlyRelease } from '../../../game/activeFrameLock/lockPresent
 import { MOVE_PAUSE_PLAQUE_LABEL } from '../../components/battleUiSlots/MovePauseCardsOverlay';
 import { comboChainAfter } from '../../../abilities/comboCancel/comboFollowUpStatus';
 import { getCurrentCastAbilityId } from '../../components/battleUiSlots/abilityHandCardFlags';
-import CornerSlotPlayerStats from '../../components/battleUiSlots/CornerSlotPlayerStats';
-import RowSlotAbilities from '../../components/battleUiSlots/RowSlotAbilities';
+import BattleDock from '../../components/battleDock/BattleDock';
 import type { HudEffectCanvasHandle } from '../../components/HudEffectCanvas';
 import type { TurnIndicatorEndComboAction, TurnIndicatorPassAction, TurnIndicatorSideControls } from '../../components/TurnIndicator';
 import type { BattleNoticeActions } from '../../components/battleNotices';
 import type { TurnPromptLayers } from '../../components/turnPrompt/turnPromptStyles';
 
-interface BattleAbilityBarProps {
+interface UseBattleDockParams {
     sessionRef: RefObject<BattleSession | null>;
     hudEffectCanvasRef: RefObject<HudEffectCanvasHandle | null>;
-    /** Null before the battle session/engine finishes initializing; slots render empty until then. */
+    /** Null before the battle session/engine finishes initializing; there is no dock until then. */
     engine: GameEngine | null;
     myAbilityIds: string[];
     activeLocalWaiter: OrderWaiter | null;
@@ -49,21 +48,16 @@ interface BattleAbilityBarProps {
     handleSetAbilityMode: (abilityId: string, mode: string) => void;
     setHoveredAbility: (ability: AbilityStatic | null) => void;
     /**
-     * Renders the turn indicator plaque (and ITS playahead controls), pinned to the top of the
-     * ability row. Receives the plaque's round pill and Pass action (which mirrors the Wait button).
+     * Renders the dock's turn row (the turn indicator strip and ITS playahead controls). Receives its
+     * round pill and Pass action (which mirrors the Wait button).
      */
     renderTurnIndicator?: (sideControls: TurnIndicatorSideControls) => React.ReactNode;
     /** The idle turn prompt's per-card layer (Card Ripple), passed to the hand. */
     turnPromptLayers?: Pick<TurnPromptLayers, 'cardClassName' | 'cardStyle'>;
 }
 
-interface BattleAbilityBarSlots {
-    bottomLeftCorner: React.ReactNode;
-    bottomRow: React.ReactNode;
-}
-
-/** Computes the bottom-band slot content (player stats / ability hand). */
-export function useBattleAbilityBarSlots({
+/** The turn based battle's dock, or null without an engine: works out Pass, card swaps, combos and rewinds for it. */
+export function useBattleDock({
     sessionRef,
     hudEffectCanvasRef,
     engine,
@@ -82,11 +76,11 @@ export function useBattleAbilityBarSlots({
     setHoveredAbility,
     renderTurnIndicator,
     turnPromptLayers,
-}: BattleAbilityBarProps): BattleAbilityBarSlots {
+}: UseBattleDockParams): React.ReactNode {
     const autoEndTurn = useAutoEndTurn();
 
     if (!engine) {
-        return { bottomLeftCorner: null, bottomRow: null };
+        return null;
     }
 
     const its = sessionRef.current?.interactiveTargeting;
@@ -247,46 +241,38 @@ export function useBattleAbilityBarSlots({
           })
         : null;
 
-    return {
-        bottomLeftCorner: (
-            <CornerSlotPlayerStats
-                unit={playerUnit}
-                gameTime={engine.gameTime}
-                roundNumber={engine.roundNumber}
-            />
-        ),
-        bottomRow: (
-            <RowSlotAbilities
-                abilityIds={myAbilityIds}
-                playerUnit={playerUnit}
-                rewindContext={rewindContext}
-                isMyTurn={isMyTurn}
-                roundNumber={roundNumber}
-                selectedCardIndex={selectedCardIndex}
-                specialActionAbilityId={nonconfirmedOrder?.specialAction?.abilityId ?? null}
-                onSelectCard={(cardIndex, ability) =>
-                    sessionRef.current?.getInteractionManager()?.activateAbilityTargeting(cardIndex, ability)
-                }
-                gameState={engine}
-                allUnits={engine.units}
-                conditionalCancelContext={conditionalCancelContext}
-                abilityModeByAbilityId={abilityModeByAbilityId}
-                onSetAbilityMode={handleSetAbilityMode}
-                onRegisterCardTarget={(key, pageX, pageY) => {
-                    hudEffectCanvasRef.current?.registerHudFlightTarget(key, pageX, pageY);
-                }}
-                onHoverAbility={setHoveredAbility}
-                turnIndicator={renderTurnIndicator?.(sideControls)}
-                itsPreviewPhase={interactiveTargetingState}
-                canSwapToAbility={canSwapToAbility}
-                itsAbilityId={its?.isActive ? (its.abilityId ?? null) : null}
-                itsAtParallelPause={engine.waitingForOrders != null}
-                currentCastAbilityId={currentCastAbilityId}
-                isReactionPause={isReactionPause}
-                comboPauseChainIds={atComboPause && pausedAbility ? comboChainAfter(pausedAbility) : null}
-                atFinalMovePause={atMovePausePlane}
-                turnPromptLayers={turnPromptLayers}
-            />
-        ),
-    };
+    return (
+        <BattleDock
+            abilityIds={myAbilityIds}
+            playerUnit={playerUnit}
+            rewindContext={rewindContext}
+            isMyTurn={isMyTurn}
+            gameTime={engine.gameTime}
+            roundNumber={roundNumber}
+            selectedCardIndex={selectedCardIndex}
+            specialActionAbilityId={nonconfirmedOrder?.specialAction?.abilityId ?? null}
+            onSelectCard={(cardIndex, ability) =>
+                sessionRef.current?.getInteractionManager()?.activateAbilityTargeting(cardIndex, ability)
+            }
+            gameState={engine}
+            allUnits={engine.units}
+            conditionalCancelContext={conditionalCancelContext}
+            abilityModeByAbilityId={abilityModeByAbilityId}
+            onSetAbilityMode={handleSetAbilityMode}
+            onRegisterCardTarget={(key, pageX, pageY) => {
+                hudEffectCanvasRef.current?.registerHudFlightTarget(key, pageX, pageY);
+            }}
+            onHoverAbility={setHoveredAbility}
+            turnIndicator={renderTurnIndicator?.(sideControls)}
+            itsPreviewPhase={interactiveTargetingState}
+            canSwapToAbility={canSwapToAbility}
+            itsAbilityId={its?.isActive ? (its.abilityId ?? null) : null}
+            itsAtParallelPause={engine.waitingForOrders != null}
+            currentCastAbilityId={currentCastAbilityId}
+            isReactionPause={isReactionPause}
+            comboPauseChainIds={atComboPause && pausedAbility ? comboChainAfter(pausedAbility) : null}
+            atFinalMovePause={atMovePausePlane}
+            turnPromptLayers={turnPromptLayers}
+        />
+    );
 }

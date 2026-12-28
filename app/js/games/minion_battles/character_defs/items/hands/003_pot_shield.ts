@@ -7,6 +7,7 @@ export const potShieldItem: ItemDef = {
     slots: ['weapon'],
     attackRange: 'melee',
     cardsToAdd: ['0104'],
+    secondaryCardsToAdd: ['0120'],
     icon: '003_pot_shield.svg',
     tier: 1,
     campaignIds: ['world_of_darkness'],

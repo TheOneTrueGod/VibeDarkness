@@ -4,7 +4,8 @@
  *
  * Every region is always present and sized independently of its contents (fixed width/height,
  * clips at that size); an omitted slot still renders its container, just empty. The one exception: with
- * `collapsibleColumns`, the player can hide either side column to widen the center.
+ * `collapsibleColumns`, the player can hide either side column to widen the center. With `showBottomBand`
+ * off (the battle, whose bar floats over the center) there is no bottom band and the columns run to the floor.
  */
 import React from 'react';
 import ColumnCollapseButton from './ColumnCollapseButton';
@@ -45,6 +46,8 @@ interface BattleUISlotLayoutProps {
     bottomRightCornerPadded?: boolean;
     /** Optional className for the bottom-row content cell (default `px-3 py-4`). */
     bottomRowClassName?: string;
+    /** Set false to leave out the bottom band; its three slots are then ignored. Defaults to true. */
+    showBottomBand?: boolean;
 }
 
 export default function BattleUISlotLayout({
@@ -59,6 +62,7 @@ export default function BattleUISlotLayout({
     bottomRightCorner,
     bottomRightCornerPadded = true,
     bottomRowClassName,
+    showBottomBand = true,
 }: BattleUISlotLayoutProps) {
     const [leftCollapsedPref, toggleLeft] = useColumnCollapsed('left');
     const [rightCollapsedPref, toggleRight] = useColumnCollapsed('right');
@@ -130,32 +134,34 @@ export default function BattleUISlotLayout({
                     )}
                 </div>
 
-                <div
-                    className="flex w-full shrink-0 flex-row border-t border-border-custom bg-dark-900/80"
-                    style={{ height: BOTTOM_BAND_HEIGHT_PX }}
-                >
+                {showBottomBand && (
                     <div
-                        className={`flex h-full w-80 shrink-0 flex-col overflow-hidden border-l border-r border-border-custom ${
-                            bottomLeftCornerPadded ? 'p-4' : ''
-                        }`}
+                        className="flex w-full shrink-0 flex-row border-t border-border-custom bg-dark-900/80"
+                        style={{ height: BOTTOM_BAND_HEIGHT_PX }}
                     >
-                        {bottomLeftCorner}
+                        <div
+                            className={`flex h-full w-80 shrink-0 flex-col overflow-hidden border-l border-r border-border-custom ${
+                                bottomLeftCornerPadded ? 'p-4' : ''
+                            }`}
+                        >
+                            {bottomLeftCorner}
+                        </div>
+                        <div
+                            className={`flex h-full min-w-0 flex-1 flex-col ${
+                                bottomRowClassName ?? 'px-3 py-4'
+                            }`}
+                        >
+                            {bottomRow}
+                        </div>
+                        <div
+                            className={`flex h-full w-80 shrink-0 flex-col overflow-hidden border-l border-r border-border-custom ${
+                                bottomRightCornerPadded ? 'p-4' : ''
+                            }`}
+                        >
+                            {bottomRightCorner}
+                        </div>
                     </div>
-                    <div
-                        className={`flex h-full min-w-0 flex-1 flex-col ${
-                            bottomRowClassName ?? 'px-3 py-4'
-                        }`}
-                    >
-                        {bottomRow}
-                    </div>
-                    <div
-                        className={`flex h-full w-80 shrink-0 flex-col overflow-hidden border-l border-r border-border-custom ${
-                            bottomRightCornerPadded ? 'p-4' : ''
-                        }`}
-                    >
-                        {bottomRightCorner}
-                    </div>
-                </div>
+                )}
             </div>
         </div>
     );

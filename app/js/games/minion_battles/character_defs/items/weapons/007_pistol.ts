@@ -7,5 +7,6 @@ export const pistolItem: ItemDef = {
     slots: ['weapon'],
     attackRange: 'ranged',
     cardsToAdd: ['0203', '0101'],
+    secondaryCardsToAdd: ['0120'],
     icon: '007_pistol.svg',
 };

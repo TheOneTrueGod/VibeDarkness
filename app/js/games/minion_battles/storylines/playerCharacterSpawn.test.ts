@@ -52,6 +52,7 @@ describe('equipment abilities in battle', () => {
     const TORCH = '005';
     const STICK_CARD = '0103';
     const TORCH_CARD = '0601';
+    const PUNCH = '0120';
 
     function spawnWithPicks(prepPrimaries: string[]): string[] {
         const { unit } = spawnPlayerCharacterUnit(
@@ -64,12 +65,12 @@ describe('equipment abilities in battle', () => {
     }
 
     it('are granted even when the prep picks leave them out', () => {
-        expect(spawnWithPicks(['0120'])).toEqual(['0120', STICK_CARD, TORCH_CARD]);
-        expect(spawnWithPicks([TORCH_CARD, '0120', STICK_CARD])).toEqual([TORCH_CARD, '0120', STICK_CARD]);
+        expect(spawnWithPicks(['0101'])).toEqual(['0101', STICK_CARD, PUNCH, TORCH_CARD]);
+        expect(spawnWithPicks([TORCH_CARD, PUNCH, STICK_CARD])).toEqual([TORCH_CARD, PUNCH, STICK_CARD]);
     });
 
     it('drops picks of items no longer equipped', () => {
-        expect(spawnWithPicks(['0120', 'throw_rock'])).not.toContain('throw_rock');
+        expect(spawnWithPicks(['0101', 'throw_rock'])).not.toContain('throw_rock');
     });
 
     it('Dark Awakening disables the Torch, even when it was picked', () => {
@@ -79,9 +80,9 @@ describe('equipment abilities in battle', () => {
             localPlayerId: 'p1',
             eventBus: engine.eventBus,
             equippedItemsByPlayer: { p1: [BASIC_CORE, STICK, TORCH] },
-            missionPrepLoadoutsByPlayer: { p1: ['0120', TORCH_CARD, STICK_CARD] },
+            missionPrepLoadoutsByPlayer: { p1: ['0101', TORCH_CARD, STICK_CARD, PUNCH] },
         });
-        expect(heroOf(engine).abilities).toEqual(['0120', STICK_CARD]);
+        expect(heroOf(engine).abilities).toEqual(['0101', STICK_CARD, PUNCH]);
     });
 });
 

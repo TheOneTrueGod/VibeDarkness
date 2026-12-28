@@ -8,6 +8,7 @@ export const chargedRocksItem: ItemDef = {
     slots: ['weapon'],
     attackRange: 'ranged',
     cardsToAdd: ['throw_charged_rock'],
+    secondaryCardsToAdd: ['0120'],
     icon: '011_charged_rocks.svg',
     tier: 2,
     upgradesFrom: '001',

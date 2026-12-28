@@ -33,25 +33,24 @@ import { CharacterSelectHeader, getCharacterSelectPhaseTitle } from './character
 import { CharacterGrid } from './characterSelect/CharacterGrid';
 import { CharacterSelectFooter } from './characterSelect/CharacterSelectFooter';
 import { LobbySettingsButton } from '../components/lobbySettings/LobbySettingsButton';
-import CharacterSelectLayout from './characterSelect/CharacterSelectLayout';
-import { CharacterSelectCornerPortrait } from './characterSelect/CharacterSelectCornerPortrait';
+import CharacterSelectLayout, { CharacterSelectCenter } from './characterSelect/CharacterSelectLayout';
 import { CharacterSelectAdminTabsCorner } from './characterSelect/CharacterSelectAdminTabsCorner';
 import ColumnSlotPlayerStatuses from '../../../../components/battleUILayout/ColumnSlotPlayerStatuses';
 import HeaderSlotLobbyInfo from '../../../../components/battleUILayout/HeaderSlotLobbyInfo';
 import { useDebugConsole } from '../../../../contexts/DebugConsoleContext';
 import { useToast } from '../../../../contexts/ToastContext';
-import { PrepOverview } from './characterSelect/prep/PrepOverview';
-import { PrepAbilitySlotBar } from './characterSelect/prep/PrepAbilitySlotBar';
-import { PrepKnownAbilitiesTutorial } from './characterSelect/prep/PrepKnownAbilitiesTutorial';
-import { PrepLoadoutProvider, usePrepLoadoutContext } from './characterSelect/prep/PrepLoadoutContext';
+import { PrepActionRow } from './characterSelect/prep/PrepActionRow';
+import { PrepCenter } from './characterSelect/prep/PrepCenter';
+import { PrepDock } from './characterSelect/prep/PrepDock';
+import { PrepLoadoutProvider } from './characterSelect/prep/PrepLoadoutContext';
 import { PrepEquipmentProvider } from './characterSelect/prep/PrepEquipmentContext';
-import { PrepEquipmentSlots } from './characterSelect/prep/PrepEquipmentSlots';
-import { PrepEquipmentDrawer } from './characterSelect/prep/PrepEquipmentDrawer';
+import { PrepKnownAbilitiesTutorial } from './characterSelect/prep/PrepKnownAbilitiesTutorial';
+import { PrepNotice } from './characterSelect/prep/PrepNotice';
 import { PrepAbilityDragProvider } from './characterSelect/prep/PrepAbilityDrag';
 import { missionPrepConfig, questPrepConfig } from './characterSelect/prep/prepLoadoutConfig';
 import { getQuestDef } from '../../storylines/questRegistry';
 import { findRunById } from '../../storylines/index';
-import { hasEquipmentSystem, hasUpgradesSystem } from '../../../../accountKnowledge';
+import { hasUpgradesSystem } from '../../../../accountKnowledge';
 import type { CampaignCharacter } from '../../character_defs/CampaignCharacter';
 import {
     buildPartyRosterFromLobby,
@@ -119,52 +118,6 @@ function isQuestPrepMode(
         return true;
     }
     return false;
-}
-
-function PrepCenter({
-    api,
-    useLayoutSlots,
-    onChangeCharacter,
-}: {
-    api: MinionBattlesApi;
-    useLayoutSlots: boolean;
-    onChangeCharacter: () => void;
-}) {
-    const loadout = usePrepLoadoutContext();
-    return (
-        <>
-        <PrepKnownAbilitiesTutorial api={api} pickerShown={loadout.selectionRequired && !loadout.readOnly} />
-        <PrepOverview
-            character={loadout.character}
-            onChangeCharacter={onChangeCharacter}
-            useLayoutSlots={useLayoutSlots}
-            selectionRequired={loadout.selectionRequired}
-            selectableIds={loadout.configurableIds}
-            selectedPrimaryIds={loadout.selectedPrimaryIds}
-            slotsFull={loadout.slotsFull}
-            onAdd={loadout.addAbility}
-            onPlace={loadout.placeAbility}
-        />
-        </>
-    );
-}
-
-function PrepBottomRow() {
-    const loadout = usePrepLoadoutContext();
-    const slotCount = loadout.readOnly
-        ? Math.max(loadout.selectableIds.length, loadout.selectedPrimaryIds.length)
-        : loadout.slotCount;
-    return (
-        <PrepAbilitySlotBar
-            character={loadout.character}
-            selectedPrimaryIds={loadout.selectedPrimaryIds}
-            grantedIds={loadout.grantedIds}
-            slotCount={slotCount > 0 ? slotCount : loadout.slotCount}
-            onRemove={loadout.removeAbility}
-            onReorder={loadout.moveAbility}
-            readOnly={loadout.readOnly}
-        />
-    );
 }
 
 /** Longest the solo auto-advance may keep Character Select covered before showing it anyway. */
@@ -372,9 +325,6 @@ export default function CharacterSelectPhase({
         : modifiersViewOpen
           ? () => setModifiersOpen(false)
           : undefined;
-    /** Footer + ability strip in the bottom band (Prepare and its sub-views). */
-    const footerInBottomBand = useUnifiedSlotShell && hasSelectedCharacterLoadout;
-
     const phaseTitle = getCharacterSelectPhaseTitle({
         activeTab,
         isAdmin,
@@ -399,7 +349,6 @@ export default function CharacterSelectPhase({
     // Continue into the next mission (solo judged by the carried party, see isSoloHandoff), or for
     // every player on a mission that skips the Prepare screen (e.g. campsites). A Continue still shows
     // Prepare when more abilities are available than fit in the slots: choosing them is what it is for.
-    const footerAbilityReady = !hasSelectedCharacterLoadout || prepAbilityReady !== false;
     const autoReadyLoadoutReady = loadoutAllowsAutoReady(hasSelectedCharacterLoadout, prepAbilityReady);
     const footerModifiersBlockReason = hasSelectedCharacterLoadout ? modifiers.blockReason : null;
     const skipPrepareScreen = missionDef?.skipPrepareScreen === true;
@@ -457,62 +406,35 @@ export default function CharacterSelectPhase({
         myCharacterCount: state.myCharacters.length,
     });
 
-    const footerProps = {
-        activeTab,
-        view,
-        mySelection,
-        effectivelyReady,
-        setReadyLoading,
+    const statusProps = {
         allRequiredPlayersPresent,
         allSelected,
         allReady,
         atLeastOneCharacter,
         resolvedRequiredPlayers,
-        characterToEdit,
-        abilityLoadoutReady: footerAbilityReady,
-        onEditModifiers: isAdmin && hasSelectedCharacterLoadout && modifiers.available
-            ? () => { closeEditor(); setModifiersOpen(true); }
-            : undefined,
-        modifiersBlockReason: footerModifiersBlockReason,
-        onSetReady: phase.handleSetReady,
-        onOpenEditor: () => { setModifiersOpen(false); setEditorOpen(true); },
-        canEditCharacter: hasUpgradesSystem(user?.knowledge, isAdmin),
-        onBack: backToPrepare,
     } as const;
+    const openEditor = () => { setModifiersOpen(false); setEditorOpen(true); };
+    const canEditCharacter = hasUpgradesSystem(user?.knowledge, isAdmin);
 
-    const abilityBottomRow =
-        hasSelectedCharacterLoadout && characterToEdit ? <PrepBottomRow /> : null;
-
-    /** The equipment drawer sits on the Prepare view only, not in its Edit Character / Modifiers sub-views. */
-    const withEquipmentDrawer = (content: React.ReactNode) =>
-        hasSelectedCharacterLoadout && !backToPrepare && hasEquipmentSystem(user?.knowledge, isAdmin)
-            ? <PrepEquipmentDrawer>{content}</PrepEquipmentDrawer>
-            : content;
-
-    /** Lobby Settings button, pinned to the top right of the bottom band (renders nothing without a provider). */
-    const lobbySettingsCorner = (
-        <div className="absolute right-0 top-1 z-20">
-            <LobbySettingsButton />
-        </div>
-    );
-
-    const bottomRowWithActions = footerInBottomBand ? (
-        <div className="relative h-full w-full min-h-0">
-            {withEquipmentDrawer(
-        <div className="flex h-full w-full min-h-0 flex-col">
-            {/* Equal flex spacers: padding above buttons, between buttons/cards, and below cards */}
-            <div className="min-h-0 flex-1" aria-hidden />
-            <CharacterSelectFooter {...footerProps} compact />
-            <div className="min-h-0 flex-1" aria-hidden />
-            <div className="flex shrink-0 justify-center">
-                {abilityBottomRow}
-            </div>
-            <div className="min-h-0 flex-1" aria-hidden />
-        </div>,
+    /** The bar with the hero's loadout and the screen's buttons: up on Prepare and in the views opened from it. */
+    const prepDock = hasSelectedCharacterLoadout ? (
+        <PrepDock
+            onChangeCharacter={() => setView('grid')}
+            actions={(
+                <PrepActionRow
+                    ready={effectivelyReady}
+                    readyLoading={setReadyLoading}
+                    onReady={phase.handleSetReady}
+                    modifiersBlockReason={modifiers.blockReason}
+                    onEditCharacter={canEditCharacter ? openEditor : undefined}
+                    onEditModifiers={isAdmin && modifiers.available
+                        ? () => { closeEditor(); setModifiersOpen(true); }
+                        : undefined}
+                    onBack={backToPrepare}
+                />
             )}
-            {lobbySettingsCorner}
-        </div>
-    ) : abilityBottomRow;
+        />
+    ) : undefined;
 
     /** Prep loadout + equipment state shared by the center, corner and bottom row. */
     const withPrepProviders = (character: CampaignCharacter, content: React.ReactNode) => (
@@ -537,6 +459,7 @@ export default function CharacterSelectPhase({
                 knowledge={user?.knowledge}
                 isAdmin={isAdmin}
                 onSaved={chars.handleEditorSaved}
+                listDisabled={backToPrepare != null}
             >
                 <PrepAbilityDragProvider>{content}</PrepAbilityDragProvider>
             </PrepEquipmentProvider>
@@ -593,11 +516,10 @@ export default function CharacterSelectPhase({
             ) : modifiersViewOpen ? (
                 <DarknessModifiersPanel modifiers={modifiers} />
             ) : isLoadoutOverview && characterToEdit ? (
-                <PrepCenter
-                    api={api}
-                    useLayoutSlots={useUnifiedSlotShell}
-                    onChangeCharacter={() => setView('grid')}
-                />
+                <PrepCenter>
+                    <PrepKnownAbilitiesTutorial api={api} />
+                    <PrepNotice modifiersBlockReason={modifiers.blockReason} ready={effectivelyReady} status={statusProps} />
+                </PrepCenter>
             ) : awaitingAutoPick ? (
                 // The last-used character is about to be picked; show nothing rather than flash the grid.
                 <div className="flex-1 min-h-0" aria-busy="true" />
@@ -636,9 +558,21 @@ export default function CharacterSelectPhase({
                 />
             )}
 
-            {!footerInBottomBand && !awaitingAutoPick && (
+            {!prepDock && !awaitingAutoPick && (
                 <div className="relative shrink-0">
-                    <CharacterSelectFooter {...footerProps} />
+                    <CharacterSelectFooter
+                        {...statusProps}
+                        activeTab={activeTab}
+                        view={view}
+                        mySelection={mySelection}
+                        effectivelyReady={effectivelyReady}
+                        setReadyLoading={setReadyLoading}
+                        characterToEdit={characterToEdit}
+                        onSetReady={phase.handleSetReady}
+                        onOpenEditor={openEditor}
+                        canEditCharacter={canEditCharacter}
+                        onBack={backToPrepare}
+                    />
                     <div className="absolute right-3 top-1 z-20">
                         <LobbySettingsButton />
                     </div>
@@ -665,17 +599,8 @@ export default function CharacterSelectPhase({
                     readyPlayerIds={readyPlayerIdsForStatuses}
                 />
             ),
-            bottomLeftCorner:
-                hasSelectedCharacterLoadout && characterToEdit ? (
-                    <CharacterSelectCornerPortrait
-                        character={characterToEdit}
-                        onChangeCharacter={() => setView('grid')}
-                        equipmentSlots={<PrepEquipmentSlots />}
-                    />
-                ) : undefined,
-            bottomRow: bottomRowWithActions ?? undefined,
-            bottomRightCorner: adminTabsCorner,
-            compactBottomRow: footerInBottomBand,
+            leftColumnFoot: adminTabsCorner,
+            dock: prepDock,
         };
 
         if (hasSelectedCharacterLoadout && characterToEdit) {
@@ -695,15 +620,14 @@ export default function CharacterSelectPhase({
 
     const classic = (
         <div className="w-full h-full flex flex-col max-w-[1200px] mx-auto">
-            {body}
-            {hasSelectedCharacterLoadout && characterToEdit && (
-                <div className="shrink-0 px-5 pb-4" style={{ minHeight: 120 }}>
-                    {withEquipmentDrawer(<PrepBottomRow />)}
+            {prepDock ? (
+                <div className="flex min-h-[420px] flex-1 flex-col">
+                    <CharacterSelectCenter {...prepBackdrop} dock={prepDock}>{body}</CharacterSelectCenter>
                 </div>
-            )}
+            ) : body}
             {adminTabsCorner && (
                 <div className="shrink-0 px-5 pb-4 flex justify-end">
-                    <div className="w-full max-w-[200px]">
+                    <div className="w-full max-w-[260px]">
                         {adminTabsCorner}
                     </div>
                 </div>

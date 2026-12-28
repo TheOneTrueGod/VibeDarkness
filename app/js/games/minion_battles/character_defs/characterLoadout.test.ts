@@ -31,7 +31,7 @@ describe('resolveCharacterLoadout', () => {
         expect(withGuard.abilityIds).toContain('0712');
     });
 
-    it('core research cards are on the bar but are not weapon abilities (only weapon items and weapon research)', () => {
+    it('core research cards are on the bar but are not weapon abilities (only weapon items, weapon research and weapon skills)', () => {
         // Regression: Command Core cards (Spirit Storm etc.) counted as weapons, so their hits fired
         // the spirit's Spirit Strike reaction.
         const { abilityIds, weaponAbilityIds } = resolveCharacterLoadout([CORE_ITEM_IDS.CommandCore, STICK], {

@@ -10,6 +10,8 @@ import AbilitySlot, {
     ABILITY_MODE_STRIP_TOTAL_HEIGHT_PX,
     ABILITY_SLOT_PREP_HEIGHT_PX,
     usesHandModeStrip,
+    type AbilitySlotSize,
+    type GearSlotLook,
 } from './AbilitySlot';
 
 export interface AbilitySlotPreviewProps {
@@ -28,6 +30,9 @@ export interface AbilitySlotPreviewProps {
     isSelected?: boolean;
     /** Dim / non-interactive companion badge under a primary. */
     compact?: boolean;
+    /** The slot's form (default: the large card). `gear` also takes the item's look. */
+    size?: AbilitySlotSize;
+    gear?: GearSlotLook;
 }
 
 /**
@@ -42,6 +47,8 @@ export function AbilitySlotPreview({
     disabledTitle = null,
     isSelected = false,
     compact = false,
+    size = 'card',
+    gear,
 }: AbilitySlotPreviewProps) {
     const [hovered, setHovered] = useState(false);
     // Display-only mode: previews the mode's card/tooltip (with research upgrades from tooltipContext);
@@ -72,10 +79,13 @@ export function AbilitySlotPreview({
         <div
             data-classname="AbilitySlotPreview"
             className={className}
-            style={{ paddingBottom: ABILITY_USE_DIAMOND_SIZE_PX / 2 }}
+            // The card's use diamonds hang below it; the other forms carry their uses on their edge.
+            style={size === 'card' ? { paddingBottom: ABILITY_USE_DIAMOND_SIZE_PX / 2 } : undefined}
             title={disabled && disabledTitle ? disabledTitle : undefined}
         >
             <AbilitySlot
+                size={size}
+                gear={gear}
                 ability={shownAbility}
                 runtime={runtime}
                 isSelected={isSelected}

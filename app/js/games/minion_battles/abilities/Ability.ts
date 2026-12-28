@@ -400,6 +400,12 @@ export type AbilityTag =
      * Combo (Flurry) gives it to these too. Conjured weapon strikes, claws, Collapse.
      */
     | 'weaponCombo'
+    /**
+     * A weapon ability whatever grants it (a core, research), not only a weapon item: it is listed in the
+     * loadout's `weaponAbilityIds`, so it is always brought and takes no pick. Punch and the Training punches that
+     * replace it, Swing Mace (from the Light Core) and Laser Sword (from the Weapons Core).
+     */
+    | 'weaponSkill'
     /** Gravity Locus detonates its field on expiry instead of just fading (Repulse research). */
     | 'GravityRepulse'
     /** Shield of Light burst, when its block ends, that knocks back darkness creatures (Blinding Flare research). */

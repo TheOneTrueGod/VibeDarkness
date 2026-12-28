@@ -275,6 +275,8 @@ export function spawnPlayerCharacterUnit(
         engine,
     );
     unit.weaponAbilityIds = weaponAbilityIds;
+    unit.abilitySources = loadout.abilitySources.filter((source) => abilities.includes(source.abilityId));
+    unit.equippedItemIds = [...loadout.battleEquipmentIds];
     applyLockedAbilityModes(unit, loadout);
     const maxHunger = getCharacterMaxHunger(research, researchLevels);
     applyFightStartHunger(

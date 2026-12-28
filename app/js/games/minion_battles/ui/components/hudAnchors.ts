@@ -22,7 +22,7 @@ export type HudAnchorId =
     | 'prepAbilitySlotBar'
     /** A card in the local player's battle hand (see {@link abilityCardHudAnchorId}). */
     | `abilityCard:${string}`
-    /** A resource row on the local player's resource HUD (see {@link resourceBarHudAnchorId}). */
+    /** One of the local player's resources in the bottom bar (see {@link resourceBarHudAnchorId}). */
     | `resourceBar:${string}`;
 
 /** Anchor id of the local player's hand card for `abilityId`. */
@@ -30,7 +30,7 @@ export function abilityCardHudAnchorId(abilityId: string): HudAnchorId {
     return `abilityCard:${abilityId}`;
 }
 
-/** Anchor id of the local player's resource row for `resourceId` (bottom-left resource panel). */
+/** Anchor id of the local player's `resourceId` in the bottom bar's resource row. */
 export function resourceBarHudAnchorId(resourceId: string): HudAnchorId {
     return `resourceBar:${resourceId}`;
 }

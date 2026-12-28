@@ -36,7 +36,7 @@ export { WEAPONS_TREE_ID };
 /** Weapons-tree tiers 0-1 hold only the virtual roots: each weapon's basic ability. */
 export const WEAPON_BASIC_ABILITY_MAX_TIER = 1;
 
-/** Punch (`0120`), the core's unarmed attack; literal id to keep card defs out of the tree imports. */
+/** Punch (`0120`), every weapon's secondary attack; literal id to keep card defs out of the tree imports. */
 export const PUNCH_ABILITY_ID = '0120';
 
 /** Flurry grants `{Combo 2}`: each basic ability can appear 2 times in a chain and keep it going (3 casts). */

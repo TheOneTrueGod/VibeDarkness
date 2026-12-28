@@ -30,13 +30,13 @@ export function tutorialUnitView(unit: Unit, localTeamId: TeamId, gameTime: numb
 }
 
 /**
- * Whether the player can see the unit now: its centre is inside the camera's viewport and, for an enemy, the
- * local team sees or glimpses it (`getUnitDetection` + `isDetectionVisible`, the same rule `UnitRenderer`
- * uses). Heard, felt and hidden enemies do not count.
+ * Whether the player can see the unit now: its centre is inside the camera's clear area (the ability bar covers
+ * the rest of the viewport) and, for an enemy, the local team sees or glimpses it (`getUnitDetection` +
+ * `isDetectionVisible`, the same rule `UnitRenderer` uses). Heard, felt and hidden enemies do not count.
  */
 export function isUnitOnScreen(unit: Unit, camera: Camera, engine: GameEngine, localTeamId: TeamId): boolean {
     const s = camera.worldToScreen(unit.x, unit.y);
-    if (s.x < 0 || s.y < 0 || s.x > camera.viewportWidth || s.y > camera.viewportHeight) return false;
+    if (s.x < 0 || s.y < 0 || s.x > camera.viewportWidth || s.y > camera.clearHeight) return false;
     if (!areEnemies(localTeamId, unit.teamId)) return true;
     return isDetectionVisible(getUnitDetection(engine, localTeamId, unit));
 }

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleCheck, CircleQuestionMark } from 'lucide-react';
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleCheck, CircleQuestionMark, Heart } from 'lucide-react';
 import {
     DEFAULT_PLAN_FILTERS,
     filterPlanSections,
@@ -20,10 +20,11 @@ import PlanFilterBar from './PlanFilterBar';
 import PlanSizeChip from './PlanSizeChip';
 import { ideasPath } from '../../ability-tests/campaignTabPaths';
 
-const INLINE_RE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(plan:\d+\))/g;
-const PLAN_LINK_RE = /^\[([^\]]+)\]\(plan:(\d+)\)$/;
+const INLINE_RE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((?:plan:\d+|storybook:[^)\s]+)\))/g;
+/** `[text](plan:0007)` or `[text](storybook:entry-id?control=value)`. */
+const IDEAS_LINK_RE = /^\[([^\]]+)\]\((plan|storybook):([^)\s]+)\)$/;
 
-/** Renders inline `**bold**`, `` `code` `` and `[text](plan:0007)` links to other plans within a line of plan text. */
+/** Renders inline `**bold**`, `` `code` ``, and links to other plans and to Storybook pages within a line of plan text. */
 function InlineText({ text }: { text: string }) {
     return (
         <>
@@ -31,10 +32,10 @@ function InlineText({ text }: { text: string }) {
                 if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
                     return <strong key={i} className="font-semibold text-white"><InlineText text={part.slice(2, -2)} /></strong>;
                 }
-                const link = PLAN_LINK_RE.exec(part);
+                const link = IDEAS_LINK_RE.exec(part);
                 if (link) {
                     return (
-                        <Link key={i} to={ideasPath('plans', link[2])} className="text-primary underline underline-offset-2 hover:text-white">
+                        <Link key={i} to={ideasPath(link[2] === 'plan' ? 'plans' : 'storybook', link[3])} className="text-primary underline underline-offset-2 hover:text-white">
                             {link[1]}
                         </Link>
                     );
@@ -126,6 +127,8 @@ function Block({ block }: { block: PlanBlock }) {
                     {block.blocks.length > 0 ? block.blocks.map((child, i) => <Block key={i} block={child} />) : null}
                 </PlanDiagramCard>
             );
+        case 'liked':
+            return <LikedCard summary={block.summary} blocks={block.blocks} />;
         case 'details':
             return (
                 <PlanDetailsBlock summary={<InlineText text={block.summary} />}>
@@ -146,6 +149,26 @@ function collectFxPalettes(blocks: PlanBlock[], out: FxPalette[] = []): FxPalett
         if ('blocks' in block) collectFxPalettes(block.blocks, out);
     }
     return out;
+}
+
+/** Green card for something the user said they like: it is settled, so the next step keeps it. */
+function LikedCard({ summary, blocks }: { summary: string; blocks: PlanBlock[] }) {
+    return (
+        <div className="flex gap-3 rounded-md border border-emerald-500/60 bg-emerald-900/30 px-4 py-3">
+            <Heart className="mt-0.5 h-5 w-5 shrink-0 fill-emerald-400 text-emerald-400" aria-hidden />
+            <div className="flex min-w-0 flex-col gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-300">You liked</p>
+                {summary !== '' && (
+                    <p className="text-sm font-semibold text-emerald-50">
+                        <InlineText text={summary} />
+                    </p>
+                )}
+                {blocks.map((block, i) => (
+                    <Block key={i} block={block} />
+                ))}
+            </div>
+        </div>
+    );
 }
 
 /** Blue info card for a decision the user needs to make. */

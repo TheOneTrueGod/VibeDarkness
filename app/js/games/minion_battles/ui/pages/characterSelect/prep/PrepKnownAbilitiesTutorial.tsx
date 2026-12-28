@@ -3,12 +3,14 @@ import type { MinionBattlesApi } from '../../../../api/minionBattlesApi';
 import { useUserData } from '../../../../../../user/UserDataProvider';
 import ScreenTutorialOverlay from '../../../components/tutorial/ScreenTutorialOverlay';
 import { useScreenTutorial } from '../../../components/tutorial/useScreenTutorial';
+import { useKnownAbilitiesShown } from './PrepCenter';
 
 /**
  * The Prepare screen's `prepKnownAbilities` tutorial (swap from Known Abilities, reorder the prepared bar),
  * shown once per account while the Known Abilities picker is up.
  */
-export function PrepKnownAbilitiesTutorial({ api, pickerShown }: { api: MinionBattlesApi; pickerShown: boolean }) {
+export function PrepKnownAbilitiesTutorial({ api }: { api: MinionBattlesApi }) {
+    const pickerShown = useKnownAbilitiesShown();
     const { user, refetch } = useUserData();
     const tutorial = useScreenTutorial({
         api,

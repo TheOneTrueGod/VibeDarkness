@@ -8,6 +8,7 @@ import { ACTIVE_FRAME_LOCK_DIAGRAMS } from './activeFrameLockDiagrams';
 import { WIZARDS_TOWER_DIAGRAMS } from './wizardsTowerDiagrams';
 import { WIZARDS_TOWER_RUNE_DIAGRAMS } from './wizardsTowerRuneDiagrams';
 import { WIZARDS_TOWER_ENEMY_DIAGRAMS } from './wizardsTowerEnemyDiagrams';
+import { BOTTOM_BAR_DIAGRAMS } from './bottomBarDiagrams';
 
 export type { PlanDiagramDef } from './types';
 
@@ -17,6 +18,7 @@ const ALL_DIAGRAMS: PlanDiagramDef[] = [
     ...WIZARDS_TOWER_DIAGRAMS,
     ...WIZARDS_TOWER_RUNE_DIAGRAMS,
     ...WIZARDS_TOWER_ENEMY_DIAGRAMS,
+    ...BOTTOM_BAR_DIAGRAMS,
 ];
 
 const BY_ID: ReadonlyMap<string, PlanDiagramDef> = new Map(ALL_DIAGRAMS.map((d) => [d.id, d]));

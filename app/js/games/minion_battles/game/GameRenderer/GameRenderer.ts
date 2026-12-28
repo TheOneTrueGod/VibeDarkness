@@ -400,8 +400,8 @@ export class GameRenderer {
 
 			// Update game container offset and scale (camera + zoom)
 			this.gameContainer.scale.set(camera.zoom);
-			this.gameContainer.x = -camera.x * camera.zoom + camera.viewportWidth / 2;
-			this.gameContainer.y = -camera.y * camera.zoom + camera.viewportHeight / 2;
+			this.gameContainer.x = -camera.x * camera.zoom + camera.screenCenterX;
+			this.gameContainer.y = -camera.y * camera.zoom + camera.screenCenterY;
 
 			tickPerformanceTracker.measure([PERF_UI_CANVAS_TERRAIN], () => {
 				if (engine.terrainManager && isRenderLayerVisible('terrain')) {
@@ -441,13 +441,14 @@ export class GameRenderer {
 				const terrainEffectsVisible = isRenderLayerVisible('terrainEffects');
 				this.tileDarknessRenderer.setLayerVisible(terrainEffectsVisible);
 				if (terrainEffectsVisible) {
-					const halfW = camera.viewportWidth / (2 * camera.zoom);
-					const halfH = camera.viewportHeight / (2 * camera.zoom);
+					// The whole canvas, not just the clear area: tiles under the bottom panel are still drawn.
+					const topLeft = camera.screenToWorld(0, 0);
+					const bottomRight = camera.screenToWorld(camera.viewportWidth, camera.viewportHeight);
 					this.tileDarknessRenderer.render(engine, realDt ?? 0, {
-						minX: camera.x - halfW,
-						maxX: camera.x + halfW,
-						minY: camera.y - halfH,
-						maxY: camera.y + halfH,
+						minX: topLeft.x,
+						maxX: bottomRight.x,
+						minY: topLeft.y,
+						maxY: bottomRight.y,
 					});
 				}
 			}

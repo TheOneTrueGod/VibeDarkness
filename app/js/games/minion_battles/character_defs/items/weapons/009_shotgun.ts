@@ -7,5 +7,6 @@ export const shotgunItem: ItemDef = {
     slots: ['weapon'],
     attackRange: 'ranged',
     cardsToAdd: ['0205', '0106'],
+    secondaryCardsToAdd: ['0120'],
     icon: '009_shotgun.svg',
 };

@@ -1,6 +1,5 @@
 import { KNOWLEDGE_COMBOS } from '../accountKnowledge';
 import { describe, expect, it } from 'vitest';
-import { CORE_ITEM_IDS } from '../games/minion_battles/character_defs/items';
 import { coreBasicItem } from '../games/minion_battles/character_defs/items/core/004_core_basic';
 import { rocksItem } from '../games/minion_battles/character_defs/items/hands/001_rocks';
 import {
@@ -36,11 +35,9 @@ function lightCoreAbilityId(): string {
 
 describe('collectResearchTreeAbilityIds', () => {
     it('includes punch from Training via its owned abilities', () => {
-        expect(CORE_ITEM_IDS.BasicCore).toBe(coreBasicItem.id);
         const punchId = punchAbilityId();
         expect(punchId).toBeTruthy();
         expect(collectResearchTreeAbilityIds(trainingTree).has(punchId)).toBe(true);
-        expect(coreBasicItem.cardsToAdd).toContain(punchId);
     });
 
     it('includes throw_rock on Weapons, not on Earth', () => {

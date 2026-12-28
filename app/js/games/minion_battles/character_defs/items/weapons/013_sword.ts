@@ -8,6 +8,7 @@ export const swordItem: ItemDef = {
     slots: ['weapon'],
     attackRange: 'melee',
     cardsToAdd: ['0112'],
+    secondaryCardsToAdd: ['0120'],
     icon: '013_sword.svg',
     tier: 2,
     upgradesFrom: '002',

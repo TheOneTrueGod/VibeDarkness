@@ -139,7 +139,7 @@ const ABILITY_TIMINGS: AbilityTimingInterval[] = [
 
 export const SwingBatAbility_0115: AbilityStatic = {
     id: CARD_ID,
-    tags: ['melee'],
+    tags: ['melee', 'weaponSkill'],
     name: 'Swing Mace',
     image: SWING_BAT_IMAGE,
     resourceCost: null,

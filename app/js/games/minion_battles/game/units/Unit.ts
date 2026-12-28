@@ -14,6 +14,7 @@ import { GameObject, generateGameObjectId } from '../GameObject';
 import { type TeamId } from '../teams';
 import type { ActiveAbility } from '../types';
 import type { AbilityNote } from '../AbilityNote';
+import type { AbilitySource } from '../../abilities/abilitySources';
 import { linkReservedSlots, type Resource } from '../../resources/Resource';
 import type { DamageApplyOptions, EventBus } from '../EventBus';
 import { refundAbilityCost, spendAbilityCost, type AbilityStatic } from '../../abilities/Ability';
@@ -159,6 +160,10 @@ export class Unit extends GameObject {
      * A conjured weapon hides these and restores them, uses included.
      */
     weaponAbilityIds: string[] = [];
+    /** Which equipped item put each ability on the bar. See `abilities/abilitySources.ts`. */
+    abilitySources: AbilitySource[] = [];
+    /** Item ids equipped at battle start, core included. */
+    equippedItemIds: string[] = [];
     /**
      * Conjured weapons currently held ("reloaded"), at most one per weapon def. A weapon not listed is
      * "out of ammo": its conjure card shows instead. See `game/conjuredWeapons/AGENTS.md`.

@@ -7,5 +7,6 @@ export const smgItem: ItemDef = {
     slots: ['weapon'],
     attackRange: 'ranged',
     cardsToAdd: ['0204'],
+    secondaryCardsToAdd: ['0120'],
     icon: '008_smg.svg',
 };

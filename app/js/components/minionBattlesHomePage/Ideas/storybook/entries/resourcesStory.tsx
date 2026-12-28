@@ -4,6 +4,7 @@ import { ALL_RESOURCE_DISPLAY_DEFS } from '../../../../../games/minion_battles/r
 import { ResourceCostIcon } from '../../../../../games/minion_battles/ui/components/resources/ResourceCostIcon';
 import { ResourceBarRow } from '../../../../../games/minion_battles/ui/components/resources/ResourceBarRow';
 import { HealthSegmentBar } from '../../../../../games/minion_battles/ui/components/resources/HealthSegmentBar';
+import { ResourceRow } from '../../../../../games/minion_battles/ui/components/battleDock/ResourceRow';
 import {
     controlBoolean,
     controlNumber,
@@ -22,7 +23,7 @@ const FILL_COLUMNS: readonly (readonly number[])[] = [
 ];
 
 /** What a host bar shows for `count` points of the resource that reserves its slots (Heat in Charge's bar). */
-function reservedSlotsOf(reserver: ResourceDef, count: number): ReservedSlotsDisplay {
+export function reservedSlotsOf(reserver: ResourceDef, count: number): ReservedSlotsDisplay {
     return {
         id: reserver.id,
         name: reserver.name,
@@ -83,6 +84,32 @@ function ResourceBarAtFill({
     }
     const resource: ResourceDisplay = { ...def, current };
     return <ResourceBarRow resource={resource} tooltipOpen={pin} />;
+}
+
+/** Fills the dock row when the search names fewer resources than it shows. */
+const ROW_DEFAULT_IDS = ['light', 'reflex', 'water'];
+const ROW_RIM_COLOR = '#fbbf24';
+
+/** The battle dock's resource row with one, two and three resources, searched ones first. */
+function DockRows({ values }: { values: StorybookControlValues }) {
+    const search = controlString(values, 'resource').trim();
+    const fill = controlNumber(values, 'fill');
+    const width = controlNumber(values, 'rowWidth');
+    const chosen = controlString(values, 'row');
+    // HP, Shield and movement points draw on the hero, and a reserving resource draws in its host's bar.
+    const own = ALL_RESOURCE_DISPLAY_DEFS.filter((d) => !['hp', 'shield', 'movement_points'].includes(d.id) && !d.reservesSlotsOf);
+    const searched = search ? own.filter((d) => matchesSearch(search, d.name, d.id, d.barStyle ?? '')) : [];
+    const fallbacks = ROW_DEFAULT_IDS.flatMap((id) => own.filter((d) => d.id === id && !searched.includes(d)));
+    const resources = [...searched, ...fallbacks].map((d) => ({ ...d, current: Math.round((fill / 100) * d.max) }));
+    const counts = chosen === 'all' ? [1, 2, 3] : [Number(chosen)];
+    return (
+        <div className="flex flex-col items-start gap-2 rounded-lg border border-border-custom bg-dark-900 p-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">Battle dock row</span>
+            {counts.map((count) => (
+                <ResourceRow key={count} resources={resources.slice(0, count)} width={width} rimColor={ROW_RIM_COLOR} />
+            ))}
+        </div>
+    );
 }
 
 const TH_CLASS = 'px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-muted whitespace-nowrap';
@@ -168,7 +195,7 @@ export const RESOURCES_STORY: StorybookEntry = {
     id: 'resources',
     name: 'Resources',
     description:
-        'One row per ALL_RESOURCE_DISPLAY_DEFS entry: ResourceCostIcon at 1x / 3x, and the in-game bar at several fills (HealthSegmentBar for HP and Shield, ResourceBarRow otherwise). A resource that reserves the slots of another (Heat) draws inside that host bar; the Reserved slots control sets how many the host bar shows. Every control is a URL parameter, e.g. ?resource=water&fill=25 or ?resource=charge&reserved=2. pin holds the custom-fill bar hover tooltip open (?resource=charge&pin=1).',
+        'One row per ALL_RESOURCE_DISPLAY_DEFS entry: ResourceCostIcon at 1x / 3x, and the in-game bar at several fills (HealthSegmentBar for HP and Shield, ResourceBarRow otherwise). Above the table, the battle dock ResourceRow with one, two and three resources (row, rowWidth). A resource that reserves the slots of another (Heat) draws inside that host bar; the Reserved slots control sets how many the host bar shows. Every control is a URL parameter, e.g. ?resource=water&fill=25 or ?resource=charge&reserved=2. pin holds the custom-fill bar hover tooltip open (?resource=charge&pin=1).',
     controls: [
         {
             kind: 'search',
@@ -181,7 +208,25 @@ export const RESOURCES_STORY: StorybookEntry = {
         { kind: 'range', id: 'fill', label: 'Custom bar fill', min: 0, max: 100, defaultValue: 50, unit: '%' },
         { kind: 'range', id: 'cost', label: 'Custom cost', min: 1, max: 9, defaultValue: 2, unit: 'x' },
         { kind: 'range', id: 'reserved', label: 'Reserved slots (Heat in Charge)', min: 0, max: 4, defaultValue: 1 },
+        {
+            kind: 'select',
+            id: 'row',
+            label: 'Dock row resources',
+            options: [
+                { value: 'all', label: '1, 2 and 3' },
+                { value: '1', label: '1' },
+                { value: '2', label: '2' },
+                { value: '3', label: '3' },
+            ],
+            defaultValue: 'all',
+        },
+        { kind: 'range', id: 'rowWidth', label: 'Dock row width', min: 362, max: 584, defaultValue: 362, unit: 'px' },
         { kind: 'toggle', id: 'pin', label: 'Pin the custom-fill bar tooltips', defaultValue: false },
     ],
-    render: (values) => <ResourcesTable values={values} />,
+    render: (values) => (
+        <div className="flex flex-col gap-4">
+            <DockRows values={values} />
+            <ResourcesTable values={values} />
+        </div>
+    ),
 };

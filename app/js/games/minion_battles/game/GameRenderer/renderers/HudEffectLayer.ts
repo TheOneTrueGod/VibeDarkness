@@ -41,6 +41,8 @@ const BADGE_R = 12;                 // radius of the count badge circle
 const ICON_GAP = 12;
 const ICON_BASE_Y = 6; // y offset from banner container origin to icon circle centre-y
 const BANNER_Y_FRAC = 0.40; // canvas-fraction for banner vertical center
+/** How far down the clear part of the battlefield the Teamwork and Rewinding texts sit: over the notices above the dock. */
+const FOOT_TEXT_Y_FRAC = 0.82;
 
 // Action title (ActionTitleEffect).
 const ACTION_TITLE_FONT_PX = 96;
@@ -285,13 +287,7 @@ export class HudEffectLayer {
         const unit = engine.getUnit(data.unitId);
         if (!unit || !unit.isPlayerControlled()) return;
 
-        const screen = camera.worldToScreen(unit.x, unit.y);
-
-        // Clamp to game-canvas bounds first, then translate to HUD-canvas (page) coords.
-        const clampedX = Math.max(0, Math.min(camera.viewportWidth, screen.x));
-        const clampedY = Math.max(0, Math.min(camera.viewportHeight, screen.y));
-        const sourceX = clampedX + this.canvasPageOffset.x;
-        const sourceY = clampedY + this.canvasPageOffset.y;
+        const { x: sourceX, y: sourceY } = this.worldToPage(camera, unit);
 
         const cardTargets = data.abilityId
             ? [this.hudTargets.get(`card:${data.chargeType}:${data.abilityId}`)].filter(Boolean) as { x: number; y: number }[]
@@ -318,6 +314,27 @@ export class HudEffectLayer {
         }
     }
 
+    // ─── Page positions ──────────────────────────────────────────────────────
+
+    /** Page position of a world point. One off the canvas moves to the nearest edge of the part no UI covers. */
+    private worldToPage(camera: Camera, point: { x: number; y: number }): { x: number; y: number } {
+        const s = camera.worldToScreen(point.x, point.y);
+        const onCanvas = s.x >= 0 && s.y >= 0 && s.x <= camera.viewportWidth && s.y <= camera.viewportHeight;
+        const x = onCanvas ? s.x : Math.max(0, Math.min(camera.viewportWidth, s.x));
+        const y = onCanvas ? s.y : Math.max(0, Math.min(camera.clearHeight, s.y));
+        return { x: x + this.canvasPageOffset.x, y: y + this.canvasPageOffset.y };
+    }
+
+    /** Page position on the centre line of the clear part of the battlefield, `yFrac` of the way down it. */
+    private clearAreaPoint(yFrac: number, vw: number, vh: number): { x: number; y: number } {
+        const camera = this.camera;
+        if (!camera) return { x: vw / 2, y: vh * yFrac };
+        return {
+            x: this.canvasPageOffset.x + camera.screenCenterX,
+            y: this.canvasPageOffset.y + camera.clearHeight * yFrac,
+        };
+    }
+
     // ─── Flight spawning ─────────────────────────────────────────────────────
 
     private spawnBannerFlights(
@@ -342,10 +359,10 @@ export class HudEffectLayer {
                 })
                 .map(([, pos]) => pos);
 
-            // Fallback: fire to canvas bottom center if no matching cards are registered.
+            // Fallback: fire to the dock's top edge if no matching cards are registered.
             const targets = cardTargets.length > 0
                 ? cardTargets
-                : [{ x: vw / 2, y: vh + 10 }];
+                : [this.clearAreaPoint(1, vw, vh)];
 
             const sourceX = bannerCenterX - totalW / 2 + i * (ICON_W + ICON_GAP) + ICON_CIRCLE_R;
             const sourceY = bannerCenterY + ICON_BASE_Y + ICON_CIRCLE_R;
@@ -532,7 +549,7 @@ export class HudEffectLayer {
 
     private updateTeamworkText(visual: Container, effect: HudEffect, vw: number, vh: number): void {
         const p = effect.progress;
-        visual.x = vw / 2;
+        const at = this.clearAreaPoint(FOOT_TEXT_Y_FRAC, vw, vh);
 
         let scale: number;
         let alpha: number;
@@ -554,12 +571,12 @@ export class HudEffectLayer {
 
         visual.scale.set(scale);
         visual.alpha = alpha;
-        visual.y = vh * 0.82 + yOffset;
+        visual.x = at.x;
+        visual.y = at.y + yOffset;
     }
 
     // ─── RewindingText ────────────────────────────────────────────────────────
-    // Same full-viewport HudEffectCanvas layer as Round Start; Y matches Teamwork
-    // (over the TurnIndicator plaque).
+    // Same full-viewport HudEffectCanvas layer as Round Start; same place as Teamwork.
 
     private createRewindingText(effect: HudEffect): Container {
         const data = effect.effectData as { label?: string } | undefined;
@@ -580,6 +597,7 @@ export class HudEffectLayer {
 
     private updateRewindingText(visual: Container, effect: HudEffect, vw: number, vh: number): void {
         const p = effect.progress;
+        const at = this.clearAreaPoint(FOOT_TEXT_Y_FRAC, vw, vh);
 
         let scale: number;
         let alpha: number;
@@ -604,9 +622,8 @@ export class HudEffectLayer {
 
         visual.scale.set(scale);
         visual.alpha = alpha;
-        visual.x = vw / 2;
-        // Same band as TeamworkText — sits over the TurnIndicator plaque.
-        visual.y = vh * 0.82 + yOffset;
+        visual.x = at.x;
+        visual.y = at.y + yOffset;
     }
 
     // ─── ResourceFlight ───────────────────────────────────────────────────────
@@ -732,11 +749,7 @@ export class HudEffectLayer {
         const unit = engine.getUnit(data.unitId);
         if (!unit) return;
 
-        const screen = camera.worldToScreen(unit.x, unit.y);
-        const clampedX = Math.max(0, Math.min(camera.viewportWidth, screen.x));
-        const clampedY = Math.max(0, Math.min(camera.viewportHeight, screen.y));
-        const sourceX = clampedX + this.canvasPageOffset.x;
-        const sourceY = clampedY + this.canvasPageOffset.y;
+        const { x: sourceX, y: sourceY } = this.worldToPage(camera, unit);
 
         const dest = this.hudTargets.get('boss:cc_status');
         if (!dest) return;

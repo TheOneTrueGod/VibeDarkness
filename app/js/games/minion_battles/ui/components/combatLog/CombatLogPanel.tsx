@@ -187,10 +187,12 @@ export interface CombatLogViewProps {
     /** Oldest first; the newest is drawn at the bottom. */
     entries: readonly CombatLogEntry[];
     className?: string;
+    /** Drop the title row, where a tab already names the log. */
+    hideHeader?: boolean;
 }
 
 /** The log for a given list of entries. */
-export function CombatLogView({ entries, className = '' }: CombatLogViewProps) {
+export function CombatLogView({ entries, className = '', hideHeader = false }: CombatLogViewProps) {
     const scrollRef = useRef<HTMLDivElement | null>(null);
     const atBottomRef = useRef(true);
     const items = useMemo(() => buildCombatLogItems(entries), [entries]);
@@ -211,9 +213,11 @@ export function CombatLogView({ entries, className = '' }: CombatLogViewProps) {
             className={`flex h-full w-full min-h-0 flex-col overflow-hidden bg-surface ${className}`}
             aria-label="Combat Log"
         >
-            <header className="flex h-6 shrink-0 items-center border-b border-border-custom px-3">
-                <h3 className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">Combat Log</h3>
-            </header>
+            {!hideHeader && (
+                <header className="flex h-6 shrink-0 items-center border-b border-border-custom px-3">
+                    <h3 className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">Combat Log</h3>
+                </header>
+            )}
             <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto px-2 py-1">
                 {entries.length === 0 ? (
                     <p className="px-1 py-0.5 text-[11px] italic text-gray-500">No damage yet.</p>

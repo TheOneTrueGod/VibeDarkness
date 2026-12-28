@@ -33,15 +33,15 @@ export function resourceDisplayName(resourceId: string): string {
 /** Panel spot for a step pointing at a hand card: bottom centre, just above the card hand. */
 export const RESOURCE_COST_CARD_PANEL_POSITION: TutorialPanelPosition = 'bottomCenter';
 
-/** Panel spot for a step pointing at the resource HUD: bottom left, just above the resource rows. */
-export const RESOURCE_BAR_PANEL_POSITION: TutorialPanelPosition = 'bottomLeft';
+/** Panel spot for a step pointing at the resource HUD: bottom centre, just above the bottom bar's resource row. */
+export const RESOURCE_BAR_PANEL_POSITION: TutorialPanelPosition = 'bottomCenter';
 
 /** Points at the first hand card costing `resourceId`. */
 export function resourceCostCardTarget(resourceId: string): TutorialPointerTarget {
     return { type: 'abilityCardCosting', resourceId };
 }
 
-/** Points at `resourceId`'s row on the resource HUD (bottom left). */
+/** Points at `resourceId` in the bottom bar's resource row. */
 export function resourceBarTarget(resourceId: string): TutorialPointerTarget {
     return { type: 'hudAnchor', anchorId: resourceBarHudAnchorId(resourceId) };
 }

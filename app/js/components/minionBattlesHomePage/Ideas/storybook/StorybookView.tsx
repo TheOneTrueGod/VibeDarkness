@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ideasPath } from '../../../ability-tests/campaignTabPaths';
+import { PLANS } from '../plansData';
 import IdeasSidebarButton from '../IdeasSidebarButton';
 import StorybookControlPanel from './StorybookControlPanel';
 import {
@@ -51,6 +53,18 @@ export function StorybookEntryList({
     );
 }
 
+/** "From plan 0019: …" under an entry's description. */
+function PlanBackLink({ planId }: { planId: string }) {
+    const plan = PLANS.find((p) => p.id === planId);
+    return (
+        <p className="text-sm text-muted">
+            From plan {planId}
+            {plan && ': '}
+            {plan && <Link to={ideasPath('plans', planId)} className="text-primary underline underline-offset-2 hover:text-white">{plan.title}</Link>}
+        </p>
+    );
+}
+
 /**
  * Storybook right side: the selected entry's examples (scrolling) above a fixed-height control panel.
  * Control values live in the URL query (`?node=mighty&pin=1`, see `storybookValuesFromSearchParams`), so a link
@@ -85,6 +99,7 @@ export default function StorybookView({ entry }: { entry: StorybookEntry | null 
         },
         [entry, setSearchParams],
     );
+    const setValues = useCallback((patch: StorybookControlValues) => writeValues({ ...values, ...patch }), [values, writeValues]);
     const setValue = useCallback(
         (id: string, value: StorybookControlValue) => writeValues({ ...values, [id]: value }),
         [values, writeValues],
@@ -103,8 +118,9 @@ export default function StorybookView({ entry }: { entry: StorybookEntry | null 
                 <div className="mb-4">
                     <h3 className="text-lg font-semibold text-white">{entry.name}</h3>
                     {entry.description && <p className="text-sm text-muted">{entry.description}</p>}
+                    {entry.planId && <PlanBackLink planId={entry.planId} />}
                 </div>
-                {entry.render(values, setValue)}
+                {entry.render(values, setValue, setValues)}
             </div>
             <StorybookControlPanel controls={entry.controls} values={values} onChange={setValue} onReset={reset} />
         </div>

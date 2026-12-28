@@ -51,6 +51,7 @@ const SNEAKY_PUNCH_IMAGE = `<svg width="64" height="64" viewBox="0 0 64 64" xmln
 
 export const SneakyPunchAbility = defineMeleeStrike({
     id: CARD_ID,
+    tags: ['weaponSkill'],
     name: 'Sneaky Punch',
     image: SNEAKY_PUNCH_IMAGE,
     resourceCost: null,

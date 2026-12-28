@@ -13,9 +13,17 @@ Playable character data, portraits, the item registry, and the loadout resolver 
 
 Equipment grants abilities; research only modifies them (adds or replaces cards, modifiers, passives). Research never grants equipment, except core swaps. Weapon research trees are bound to their weapon item(s) and are ignored while none is equipped.
 
-### Always-granted equipment abilities
+### Always-granted weapon and item abilities
 
-Weapon and utility item cards (`CharacterLoadout.equipmentAbilityIds`, after research replacements) are always brought to battle. In prep they show locked: the player can reorder but not remove them, and they don't use up the `PREP_ABILITY_SLOT_COUNT` (5) configurable slots. Core cards and research cards are ordinary picks. `spawnPlayerCharacterUnit` enforces this at battle start, whatever the stored picks say.
+The rule for every weapon: all of its abilities sit in the bar's left section, are always brought, and take none of the `PREP_ABILITY_SLOT_COUNT` (5) picks. Utility items follow the same rule in the right section. Core cards and research cards are the picks, in the middle.
+
+- `ItemDef.cardsToAdd` is the weapon's own abilities (one or several: the Charged Shield has two).
+- `ItemDef.secondaryCardsToAdd` is what it grants beside them, which other weapons may grant too. Every weapon today has Punch (`0120`). The hero gets it once, after all the weapons' own cards; Training still replaces it. It never stands for the item: its `AbilitySource` has no `itemId`, so it keeps its own art and the item keeps its art.
+- A new weapon lists both. Do not put a weapon's ability on a core.
+- A hero with no weapon still has Punch (`UNARMED_ABILITY_IDS`): in Dark Awakening the Prepare screen comes before the weapon choice.
+- An ability tagged `weaponSkill` that a core or research grants (the Light Core's Swing Mace, the Weapons Core's Laser Sword) follows the weapon rule too.
+
+`CharacterLoadout.equipmentAbilityIds` holds them all, after research replacements. In prep the player can reorder but not remove them. `withGrantedAbilities` adds the ones a saved loadout lacks, and `spawnPlayerCharacterUnit` does so again at battle start, whatever the stored picks say.
 
 The Torch (`005`, utility) is default equipment for new characters. Dark Awakening alone disables it (`darkAwakeningEquipment`).
 

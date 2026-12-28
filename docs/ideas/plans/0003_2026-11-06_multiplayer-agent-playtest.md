@@ -222,7 +222,7 @@ Baseline: the read-only `window.__minionBattlesPlaytest` bridge (`ui/pages/battl
 ### P2.2 Equipment slots have no visible text
 **Complexity:** Low
 - On the Prepare screen, slots show only an icon. Both agents reported "empty Weapon and Core slots" while Rocks and the Storm Core were equipped. The aria-labels (`weapon: Rocks`, `core: Storm Core (locked)`) were right.
-- Proposal: have `__mbAgent` read the slots, or add a `data-item-id` on `PrepEquipmentSlots` cells.
+- Proposal: have `__mbAgent` read the slots, or add a `data-item-id` on the round slots of `PrepDock`.
 
 ## Run log
 - 2026-11-06: save files edited, servers started, sessions briefed.

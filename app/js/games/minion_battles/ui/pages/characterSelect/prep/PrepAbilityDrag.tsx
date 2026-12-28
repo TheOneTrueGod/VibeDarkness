@@ -1,15 +1,16 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 /**
- * Ability drag-and-drop on the Prepare screen, shared by the center picker and the bottom slot bar:
+ * Ability drag-and-drop on the Prepare screen, shared by the Known Abilities picker and the bar (`PrepDock`):
  * a pointer drag gesture (press, move past a threshold, release) plus the hover state each side
- * shows while the other side drags (a yellow-bordered slot, or the picker as an unequip target).
+ * shows while the other side drags (a lit slot, or the picker as an unequip target).
  */
 
 /** Pointer travel (px) before a press on a card becomes a drag instead of a click. */
 const DRAG_THRESHOLD_PX = 5;
 
-/** Marks a bottom-bar slot as a drop target; the value is the slot index. */
+/** Marks a slot in the bar as a drop target; the value is its place among the picks (past the last: an open slot). */
 export const PREP_SLOT_INDEX_ATTR = 'data-prep-slot-index';
 /** Marks the center ability picker as a drop target (drop a slot card here to unequip it). */
 export const PREP_PICKER_ATTR = 'data-prep-ability-picker';
@@ -31,6 +32,21 @@ export interface DragPoint {
     y: number;
     offsetX: number;
     offsetY: number;
+    /** Size of the pressed card on screen to its own size: the bar is drawn smaller where there is little room. */
+    scale: number;
+}
+
+/** The card under the pointer while it is dragged. */
+export function DragGhost({ point, children }: { point: DragPoint; children: React.ReactNode }) {
+    return createPortal(
+        <div
+            className="pointer-events-none fixed z-[1000] origin-top-left opacity-90 drop-shadow-2xl"
+            style={{ left: point.x - point.offsetX, top: point.y - point.offsetY, transform: `scale(${point.scale})` }}
+        >
+            {children}
+        </div>,
+        document.body,
+    );
 }
 
 interface DragHandlers {
@@ -58,6 +74,7 @@ export function usePointerDragGesture() {
         const startX = e.clientX;
         const startY = e.clientY;
         const rect = e.currentTarget.getBoundingClientRect();
+        const scale = rect.width / (e.currentTarget.offsetWidth || rect.width);
         let dragging = false;
 
         const onMove = (ev: PointerEvent) => {
@@ -71,6 +88,7 @@ export function usePointerDragGesture() {
                 y: ev.clientY,
                 offsetX: startX - rect.left,
                 offsetY: startY - rect.top,
+                scale,
             });
         };
         const finish = (ev: PointerEvent | null) => {
@@ -114,7 +132,7 @@ export function usePointerDragGesture() {
 }
 
 interface PrepAbilityDragValue {
-    /** Slot a picker card is being dragged over (gets a yellow border), or null. */
+    /** Slot a picker card is being dragged over (it lights up), or null. */
     hoverSlotIndex: number | null;
     setHoverSlotIndex: (index: number | null) => void;
     /** A slot card is being dragged over the picker (dropping there unequips it). */

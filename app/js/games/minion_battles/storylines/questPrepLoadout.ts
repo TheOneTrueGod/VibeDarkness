@@ -5,11 +5,12 @@
 
 import { abilityHasTag } from '../abilities/Ability';
 import { getAbility } from '../abilities/AbilityRegistry';
+import type { AbilitySource } from '../abilities/abilitySources';
 import { resolveCharacterLoadout } from '../character_defs/characterLoadout';
 import { applyCardReplacements, getCardReplacementsFromResearch } from '../../../researchTrees/evaluator';
 
 /**
- * Slots the player fills by choice during Quest Prep / mission ability selection. Equipment abilities
+ * Slots the player fills by choice during Quest Prep / mission ability selection. Weapon and item abilities
  * (`CharacterLoadout.equipmentAbilityIds`) come on top: always brought, never removable, only reorderable.
  */
 export const PREP_ABILITY_SLOT_COUNT = 5;
@@ -35,19 +36,22 @@ export interface PrepAbilityPool {
     grantedIds: string[];
     /** Primaries competing for the {@link PREP_ABILITY_SLOT_COUNT} configurable slots. */
     configurableIds: string[];
+    /** Which equipped item gives each ability: what puts it with the weapons or the items on the bar. */
+    abilitySources: AbilitySource[];
 }
 
 export function buildPrepAbilityPool(
     equipment: readonly string[],
     researchTrees: Record<string, string[]> | undefined,
 ): PrepAbilityPool {
-    const { abilityIds, equipmentAbilityIds } = resolveCharacterLoadout(equipment, researchTrees);
+    const { abilityIds, equipmentAbilityIds, abilitySources } = resolveCharacterLoadout(equipment, researchTrees);
     const selectableIds = filterSelectableQuestPrepAbilityIds(abilityIds);
     return {
         accessibleIds: abilityIds,
         selectableIds,
         grantedIds: selectableIds.filter((id) => equipmentAbilityIds.includes(id)),
         configurableIds: selectableIds.filter((id) => !equipmentAbilityIds.includes(id)),
+        abilitySources,
     };
 }
 
@@ -59,7 +63,13 @@ export function withGrantedAbilities(picks: readonly string[], grantedIds: reado
         if (!grantedIds.includes(id) && ++configurable > PREP_ABILITY_SLOT_COUNT) continue;
         out.push(id);
     }
-    return [...out, ...grantedIds.filter((id) => !out.includes(id))];
+    // A missing one goes right before the next granted one that is there: a hero's first weapon lands ahead of Punch.
+    grantedIds.forEach((id, i) => {
+        if (out.includes(id)) return;
+        const nextThere = grantedIds.slice(i + 1).find((later) => out.includes(later));
+        out.splice(nextThere === undefined ? out.length : out.indexOf(nextThere), 0, id);
+    });
+    return out;
 }
 
 /**
@@ -263,10 +273,12 @@ export function resolveInitialMissionSelection(
     rememberedIds: readonly string[],
     grantedIds: readonly string[] = [],
 ): string[] {
-    if (isMissionPrepReadOnly(selectableIds.length - grantedIds.length)) {
-        return readOnlyPrepSelection(rememberedIds, selectableIds);
-    }
     const remembered = rememberedIds.filter((id) => selectableIds.includes(id));
+    if (isMissionPrepReadOnly(selectableIds.length - grantedIds.length)) {
+        return remembered.length > 0
+            ? readOnlyPrepSelection(withGrantedAbilities(remembered, grantedIds), selectableIds)
+            : [...selectableIds];
+    }
     return withGrantedAbilities(remembered.length > 0 ? remembered : selectableIds, grantedIds);
 }
 
@@ -325,7 +337,7 @@ export function fillEmptyPrepSlotsWithNewAbilities(
         if (nextSet.has(id)) filled.push(id);
         else if (incoming.length > 0) filled.push(incoming.shift()!);
     }
-    return withGrantedAbilities([...filled, ...incoming], grantedIds);
+    return withGrantedAbilities([...filled, ...incoming.filter((id) => !grantedIds.includes(id))], grantedIds);
 }
 
 /** Equipment after equipping `itemId` and removing `replaceItemIds` (mirrors backend `CharacterManager::equipItem`). */

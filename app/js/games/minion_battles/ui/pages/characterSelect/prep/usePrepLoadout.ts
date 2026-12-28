@@ -12,7 +12,6 @@ import {
     needsMissionAbilitySelection,
     placeQuestPrepAbilityAt,
     readOnlyPrepSelection,
-    PREP_ABILITY_SLOT_COUNT,
     removeQuestPrepAbility,
     resolveInitialMissionSelection,
 } from '../../../../storylines/questPrepLoadout';
@@ -48,7 +47,7 @@ export function usePrepLoadout({
 }: UsePrepLoadoutParams) {
     const { lobbyField, rememberedAbilityIds, requireCompleteLoadout } = config;
 
-    const { accessibleIds, selectableIds, grantedIds, configurableIds } = useMemo(
+    const { accessibleIds, selectableIds, grantedIds, configurableIds, abilitySources } = useMemo(
         () => buildPrepAbilityPool(equipment, character.researchTrees),
         [equipment, character.researchTrees],
     );
@@ -196,7 +195,7 @@ export function usePrepLoadout({
         slotsFull,
         grantedIds,
         configurableIds,
-        slotCount: PREP_ABILITY_SLOT_COUNT + grantedIds.length,
+        abilitySources,
         readOnly,
         selectionRequired,
         abilityReady,

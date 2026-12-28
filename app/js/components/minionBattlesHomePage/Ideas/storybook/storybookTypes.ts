@@ -30,6 +30,8 @@ export type StorybookControlValue = string | number | boolean;
 export type StorybookControlValues = Readonly<Record<string, StorybookControlValue>>;
 /** Sets one control by `id` (and so the URL). */
 export type StorybookSetValue = (id: string, value: StorybookControlValue) => void;
+/** Sets several controls in one step. Two `setValue` calls in a row would each start from the old values. */
+export type StorybookSetValues = (patch: StorybookControlValues) => void;
 
 /**
  * One entry in the admin Ideas tab's Storybook view. Add an entry to `STORYBOOK_ENTRIES`
@@ -44,11 +46,13 @@ export interface StorybookEntry {
     /** Superseded, kept for reference: the left list greys the name and adds a "deprecated" badge. The page itself is unchanged. */
     deprecated?: boolean;
     controls: readonly StorybookControl[];
+    /** The browser plan (its 4-digit id) this entry was made for: the header links to it. The plan links back with `[text](storybook:<entry id>)`. */
+    planId?: string;
     /**
      * Renders the examples for the current control values. `setValue` changes a control from inside the preview
-     * (e.g. a "focus this tree" button), the same as editing it in the control panel.
+     * (e.g. a "focus this tree" button), the same as editing it in the control panel; `setValues` changes several.
      */
-    render: (values: StorybookControlValues, setValue: StorybookSetValue) => ReactNode;
+    render: (values: StorybookControlValues, setValue: StorybookSetValue, setValues: StorybookSetValues) => ReactNode;
 }
 
 /** A titled group of entries in the Storybook's left list (`STORYBOOK_SECTIONS`). */

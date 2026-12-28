@@ -14,10 +14,13 @@
  *
  * The plaque keeps one width in every state, so the round pill and gear never move. On state
  * change the text fades out, the border fades to the new colour, then the new text fades in.
+ *
+ * `variant="strip"` draws the same controls as a 32px header row for a panel: no plaque or side lines,
+ * a line under it in the state's colour, and one column above it for chips, sync and notices.
  */
 
 import type { BattleNoticeActions } from './battleNotices';
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import React, { createContext, useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { Clock } from 'lucide-react';
 import SyncStatusCard from './SyncStatusCard';
 import TeammateStatusChips from './TeammateStatusChips';
@@ -33,8 +36,14 @@ import {
     PLAQUE_INNER_PADDING_Y_PX,
     PLAQUE_MIN_HEIGHT_PX,
 } from './battleUiSlots/battleBottomBarLayout';
+import { useNearPlaqueHandoff } from './turnPrompt/turnPromptStyles';
 
 export type TurnIndicatorState = 'your_turn' | 'ally_turn' | 'playing';
+
+export type TurnIndicatorVariant = 'plaque' | 'strip';
+
+/** True for controls drawn inside the strip, which has no room for button text (see `ITSTimelineControls`). */
+export const TurnStripContext = createContext(false);
 
 /** Plaque "Pass" button — same action as the Wait / Continue / End Turn button and Space. */
 export interface TurnIndicatorPassAction {
@@ -92,6 +101,8 @@ export interface HostCatchupPopoverProps {
 }
 
 interface TurnIndicatorProps {
+    /** Default 'plaque'. */
+    variant?: TurnIndicatorVariant;
     /** Current turn state. */
     state: TurnIndicatorState;
     /** Ally player name when state is 'ally_turn'. */
@@ -158,6 +169,7 @@ const LEFT_PLAQUE_CLIP = 'polygon(0% 50%, 18% 0%, 100% 0%, 100% 100%, 18% 100%)'
 const RIGHT_PLAQUE_CLIP = 'polygon(0% 0%, 82% 0%, 100% 50%, 82% 100%, 0% 100%)';
 
 export default function TurnIndicator({
+    variant = 'plaque',
     state,
     allyName = 'Player',
     hostCatchupPopover = null,
@@ -416,61 +428,135 @@ export default function TurnIndicator({
         </div>
     );
 
+    const textToneClass =
+        displayState === 'your_turn'
+            ? 'text-emerald-300'
+            : displayState === 'ally_turn'
+              ? 'text-amber-200'
+              : 'text-gray-400';
+    const textStyle = {
+        opacity: isExpanded && text ? 1 : 0,
+        transition: `opacity ${BLINK_DURATION_MS}ms ease-out`,
+    } as const;
+    const hostCatchupCard = hostCatchupPopover ? (
+        <div
+            className="pointer-events-auto w-[min(17rem,calc(100vw-1.5rem))] backdrop-blur-[2px]"
+            role="status"
+        >
+            <div className="flex items-start gap-2">
+                <div
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-amber-400/90 border-t-transparent"
+                    aria-hidden
+                />
+                <SyncStatusCard
+                    className="min-w-0 flex-1"
+                    title="Waiting for host"
+                    tone="warning"
+                    summary={`Server tick ${hostCatchupPopover.hostTick} (last completed)${
+                        hostCatchupPopover.targetTick != null
+                            ? ` · deferred order batch ${hostCatchupPopover.targetTick}`
+                            : ''
+                    }${hostCatchupPopover.stuckHeartbeats > 0 ? ` · ${hostCatchupPopover.stuckHeartbeats} hb` : ''}`}
+                    actions={
+                        <button
+                            type="button"
+                            onClick={hostCatchupPopover.onForceResync}
+                            className="w-full rounded border border-amber-600/70 bg-amber-900/80 px-2 py-1 text-[10px] font-medium text-amber-100 hover:bg-amber-800/90"
+                        >
+                            Force Resync
+                        </button>
+                    }
+                />
+            </div>
+        </div>
+    ) : null;
+    const queuedBadge =
+        orderPipeline != null && orderPipeline.queued > 0 ? (
+            <span
+                className="rounded border border-slate-500/50 bg-slate-900/90 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-300"
+                title="Queued on device until the host timeline allows POST"
+            >
+                Queued {orderPipeline.queued}
+            </span>
+        ) : null;
+    const nearPrompt = useNearPlaqueHandoff(variant === 'strip');
+
+    if (variant === 'strip') {
+        const lineClass =
+            effectiveColorState === 'your_turn'
+                ? 'border-emerald-500/80'
+                : effectiveColorState === 'ally_turn'
+                  ? 'border-amber-400/80'
+                  : 'border-border-custom';
+        const itsSlot = awaitingServerAfterSubmit ? (
+            awaitingServerSpinner
+        ) : itsControls ? (
+            <div className="min-w-0 flex-1" style={{ opacity: isExpanded ? 1 : 0 }}>
+                <TurnStripContext.Provider value={true}>{itsControls}</TurnStripContext.Provider>
+            </div>
+        ) : null;
+        return (
+            <div data-classname="TurnStrip" className="relative w-full shrink-0">
+                {roundTooltip}
+                <BattleOptionsCard open={optionsOpen} onClose={closeOptions} anchorRef={optionsButtonRef} />
+                {/* Clear of the panel's top edge. One column, so nothing in it can overlap. */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-[calc(100%+14px)] z-[70] flex flex-col items-center gap-1">
+                    {noticeSlot}
+                    {hostCatchupCard}
+                    {queuedBadge}
+                    {teammateChips.length > 0 && (
+                        <div className="pointer-events-auto max-w-full">
+                            <TeammateStatusChips chips={teammateChips} />
+                        </div>
+                    )}
+                    {nearPrompt && <div className="relative h-8 w-full">{nearPrompt}</div>}
+                </div>
+                <div
+                    className={`relative flex h-8 w-full items-center justify-between gap-2 border-b-2 pb-1 transition-colors duration-[220ms] ease-out ${lineClass}`}
+                >
+                    {roundPill ?? <span />}
+                    {itsSlot ?? (
+                        // Inset past Pass and the gear on both sides, so the text stays centred.
+                        <span
+                            className={`absolute inset-x-[100px] truncate text-center text-sm font-bold uppercase leading-5 tracking-wide ${textToneClass}`}
+                            style={textStyle}
+                            title={displayState === 'your_turn' ? pauseLabel?.title : text}
+                        >
+                            {text}
+                        </span>
+                    )}
+                    {sides ? (
+                        <span className="flex flex-none items-center gap-2">
+                            {canPass ? passButton : passPlaceholder}
+                            {optionsButton}
+                        </span>
+                    ) : (
+                        <span />
+                    )}
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="relative w-full shrink-0">
             {roundTooltip}
             <BattleOptionsCard open={optionsOpen} onClose={closeOptions} anchorRef={optionsButtonRef} />
-            {(hostCatchupPopover || noticeSlot) && (
-                // One absolute column (not an in-flow row: the bottom band has a fixed height) so
+            {(hostCatchupCard || noticeSlot) && (
+                // One absolute column (not an in-flow row, which would change the plaque's height) so
                 // the notice slot and the host catch-up popover stack instead of overlapping.
                 <div className="pointer-events-none absolute left-1/2 bottom-full z-[70] mb-1 flex -translate-x-1/2 flex-col items-center gap-1">
                     {noticeSlot}
-                    {hostCatchupPopover && (
-                <div
-                    className="pointer-events-auto w-[min(17rem,calc(100vw-1.5rem))] backdrop-blur-[2px]"
-                    role="status"
-                >
-                    <div className="flex items-start gap-2">
-                        <div
-                            className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-amber-400/90 border-t-transparent"
-                            aria-hidden
-                        />
-                        <SyncStatusCard
-                            className="min-w-0 flex-1"
-                            title="Waiting for host"
-                            tone="warning"
-                            summary={`Server tick ${hostCatchupPopover.hostTick} (last completed)${
-                                hostCatchupPopover.targetTick != null
-                                    ? ` · deferred order batch ${hostCatchupPopover.targetTick}`
-                                    : ''
-                            }${hostCatchupPopover.stuckHeartbeats > 0 ? ` · ${hostCatchupPopover.stuckHeartbeats} hb` : ''}`}
-                            actions={
-                                <button
-                                    type="button"
-                                    onClick={hostCatchupPopover.onForceResync}
-                                    className="w-full rounded border border-amber-600/70 bg-amber-900/80 px-2 py-1 text-[10px] font-medium text-amber-100 hover:bg-amber-800/90"
-                                >
-                                    Force Resync
-                                </button>
-                            }
-                        />
-                    </div>
-                </div>
-                    )}
+                    {hostCatchupCard}
                 </div>
             )}
-            {orderPipeline != null && orderPipeline.queued > 0 && (
+            {queuedBadge && (
                 <div
-                    // Absolutely positioned: an in-flow row exceeds the bottom band's height slack and makes the hand scroll.
+                    // Absolutely positioned, so it never changes the plaque's height.
                     className="pointer-events-none absolute bottom-full right-0 flex justify-end gap-1.5 px-2 pb-0.5"
                     aria-label="Order sync status"
                 >
-                    <span
-                        className="rounded border border-slate-500/50 bg-slate-900/90 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-300"
-                        title="Queued on device until the host timeline allows POST"
-                    >
-                        Queued {orderPipeline.queued}
-                    </span>
+                    {queuedBadge}
                 </div>
             )}
             <div className="flex w-full items-center justify-center gap-0">
@@ -566,13 +652,8 @@ export default function TurnIndicator({
                                     </div>
                                 )}
                                 <span
-                                    className={`
-                                        block max-w-full text-sm font-bold tracking-wide uppercase leading-5 whitespace-pre-wrap break-words
-                                        ${displayState === 'your_turn' ? 'text-emerald-300' : ''}
-                                        ${displayState === 'ally_turn' ? 'text-amber-200' : ''}
-                                        ${displayState === 'playing' ? 'text-gray-400' : ''}
-                                    `}
-                                    style={{ opacity: isExpanded && text ? 1 : 0, transition: `opacity ${BLINK_DURATION_MS}ms ease-out` }}
+                                    className={`block max-w-full text-sm font-bold tracking-wide uppercase leading-5 whitespace-pre-wrap break-words ${textToneClass}`}
+                                    style={textStyle}
                                     title={displayState === 'your_turn' ? pauseLabel?.title : undefined}
                                 >
                                     {text}

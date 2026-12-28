@@ -22,7 +22,10 @@ import { VICTORY_MAP_PICKER_STORY } from './entries/victoryMapPickerStory';
 import { BATTLE_TIMELINE_STORY } from './entries/battleTimelineStory';
 import { STORY_BACKDROPS_STORY } from './entries/storyBackdropsStory';
 import { TERRAIN_DETAILS_STORY } from './entries/terrainDetailsStory';
+import { BATTLE_DOCK_STORY } from './entries/battleDockStory';
 import { BATTLE_LAYOUT_STORY } from './entries/battleLayoutStory';
+import { BOTTOM_BAR_STORY } from './entries/bottomBarStory';
+import { ISLAND_BAR_STORY } from './entries/islandBarStory';
 import { COMBAT_LOG_STORY } from './entries/combatLogStory';
 import { FISHING_MINIGAME_STORY } from './entries/fishingMinigameStory';
 import { LOBBY_SETTINGS_STORY } from './entries/lobbySettingsStory';
@@ -58,7 +61,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'battle-ui',
         label: 'Battle UI Components',
-        entries: [TURN_PLAQUE_STORY, TURN_PROMPTS_STORY, ABILITY_CARDS_STORY, ABILITY_TIMELINE_STORY, RESOURCES_STORY, BUFFS_STORY, OBJECTIVES_STORY, BATTLE_TIMELINE_STORY, BATTLE_LAYOUT_STORY, COMBAT_LOG_STORY, TERRAIN_DETAILS_STORY, REALTIME_HUD_STORY, REALTIME_COOLDOWN_RING_STORY],
+        entries: [TURN_PLAQUE_STORY, TURN_PROMPTS_STORY, ABILITY_CARDS_STORY, ABILITY_TIMELINE_STORY, RESOURCES_STORY, BUFFS_STORY, OBJECTIVES_STORY, BATTLE_TIMELINE_STORY, BATTLE_DOCK_STORY, BATTLE_LAYOUT_STORY, BOTTOM_BAR_STORY, ISLAND_BAR_STORY, COMBAT_LOG_STORY, TERRAIN_DETAILS_STORY, REALTIME_HUD_STORY, REALTIME_COOLDOWN_RING_STORY],
     },
     {
         id: 'menu-ui',

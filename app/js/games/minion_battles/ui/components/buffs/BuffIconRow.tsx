@@ -45,7 +45,11 @@ export function BuffIconRow({ icons, align }: BuffIconRowProps) {
     );
 }
 
-/** The icons for one unit. Remaining time uses the unit's own local clock when a buff asks for it. */
+/** The buffs to show for one unit. Remaining time uses the unit's own local clock when a buff asks for it. */
+export function unitBuffHudIcons(unit: Unit, gameTime: number, roundNumber: number): BuffHudIconModel[] {
+    return buffHudIcons(unit.buffs, { gameTime, roundNumber, ownerLocalTime: unit.localTime });
+}
+
 export function UnitBuffIconRow({
     unit,
     gameTime,
@@ -57,10 +61,5 @@ export function UnitBuffIconRow({
     roundNumber: number;
     align: BuffIconRowAlign;
 }) {
-    return (
-        <BuffIconRow
-            align={align}
-            icons={buffHudIcons(unit.buffs, { gameTime, roundNumber, ownerLocalTime: unit.localTime })}
-        />
-    );
+    return <BuffIconRow align={align} icons={unitBuffHudIcons(unit, gameTime, roundNumber)} />;
 }

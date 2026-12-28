@@ -30,6 +30,7 @@ describe('buildOutboundGhostPlan', () => {
                 mouseWorld: { x: 50, y: 60 },
                 previewOrderUnitId: null,
                 selectedTile: null,
+                tileInspectSeq: 0,
             },
         });
         expect(plan).toEqual({
@@ -68,6 +69,7 @@ describe('buildOutboundGhostPlan', () => {
                 mouseWorld: { x: 3, y: 4 },
                 previewOrderUnitId: 'u1',
                 selectedTile: null,
+                tileInspectSeq: 0,
             },
         });
         expect(plan?.abilityId).toBe('0120');

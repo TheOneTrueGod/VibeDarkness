@@ -7,6 +7,7 @@ export const torchItem: ItemDef = {
     slots: ['weapon'],
     attackRange: 'melee',
     cardsToAdd: ['0103'],
+    secondaryCardsToAdd: ['0120'],
     icon: '002_torch.svg',
     tier: 1,
     campaignIds: ['world_of_darkness'],

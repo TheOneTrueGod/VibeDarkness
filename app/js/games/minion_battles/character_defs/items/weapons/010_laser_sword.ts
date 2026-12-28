@@ -7,5 +7,6 @@ export const laserSwordItem: ItemDef = {
     slots: ['weapon'],
     attackRange: 'melee',
     cardsToAdd: ['0105'],
+    secondaryCardsToAdd: ['0120'],
     icon: '010_laser_sword.svg',
 };

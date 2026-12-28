@@ -139,7 +139,7 @@ export function filterItemIdsByName(itemIds: readonly string[], query: string): 
     return itemIds.filter((id) => (getItemDef(id)?.name ?? '').toLowerCase().includes(q));
 }
 
-/** Equipment list filters (the Prepare drawer's filter buttons). */
+/** Equipment list filters (the filter buttons on the Prepare screen). */
 export type EquipmentFilterId = 'melee' | 'ranged' | 'utility' | 'core';
 
 /** `slotType` filters match items by slot; the rest match weapons by `attackRange`. */

@@ -1,4 +1,4 @@
-import React, { useEffect, useReducer, useRef, useState } from 'react';
+import React, { useContext, useEffect, useReducer, useRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Undo2, Check } from 'lucide-react';
 import type { BattleSession } from '../../game/BattleSession';
@@ -8,7 +8,7 @@ import { getAbility } from '../../abilities/AbilityRegistry';
 import { getTotalAbilityDurationForCast } from '../../abilities/abilityTimings';
 import { getActorStepRate } from '../../game/time/actorClock';
 import type { ItsPlayaheadTicks } from './GameTickPill';
-import type { TurnIndicatorPauseLabel } from './TurnIndicator';
+import { TurnStripContext, type TurnIndicatorPauseLabel } from './TurnIndicator';
 import ITSTimelineFrameStepper from './ITSTimelineFrameStepper';
 import { useAutoEndTurn } from './useAutoEndTurn';
 import { MOVE_PAUSE_PLAQUE_LABEL } from './battleUiSlots/MovePauseCardsOverlay';
@@ -142,6 +142,8 @@ export interface ITSTimelineControlsProps {
     rewindDurationMs?: number;
     /** Named pause (e.g. "Combo") shown in place of the frame stepper; the final-move pause takes precedence. */
     pauseLabel?: TurnIndicatorPauseLabel | null;
+    /** Icon-only Undo and Done. Defaults to on inside the turn strip. */
+    compact?: boolean;
 }
 
 function readAbilityTimelineMeta(sessionRef: React.RefObject<BattleSession | null>): {
@@ -189,7 +191,10 @@ export default function ITSTimelineControls({
     rewindSeed = null,
     rewindDurationMs = DEFAULT_REWIND_SCRUB_MS,
     pauseLabel = null,
+    compact,
 }: ITSTimelineControlsProps) {
+    const inStrip = useContext(TurnStripContext);
+    const showButtonText = !(compact ?? inStrip);
     const [, forceRerender] = useReducer((x: number) => x + 1, 0);
     const highWaterRef = useRef(0);
     const displayTickRef = useRef(0);
@@ -376,7 +381,7 @@ export default function ITSTimelineControls({
                 tooltip="Undo (Esc)"
                 ariaKeyShortcuts="Escape"
                 icon={Undo2}
-                showText
+                showText={showButtonText}
                 className="border-red-700 bg-red-900/60"
                 iconClassName="text-red-300"
                 disabled={undoDisabled}
@@ -384,7 +389,7 @@ export default function ITSTimelineControls({
             />
             {statusLabel ? (
                 <span
-                    className="min-w-0 flex-1 text-center text-sm font-bold uppercase leading-5 tracking-wide text-emerald-300"
+                    className="min-w-0 flex-1 truncate text-center text-sm font-bold uppercase leading-5 tracking-wide text-emerald-300"
                     role="status"
                     title={statusLabel.title}
                 >
@@ -403,7 +408,7 @@ export default function ITSTimelineControls({
                 <ItsIconButton
                     label="Done"
                     icon={Check}
-                    showText
+                    showText={showButtonText}
                     disabled={doneDisabled}
                     className={
                         !doneDisabled

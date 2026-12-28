@@ -46,6 +46,7 @@ const PUNCH_IMAGE = `<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http
 
 export const PunchNEWAbility = defineMeleeStrike({
     id: CARD_ID,
+    tags: ['weaponSkill'],
     name: 'Punch',
     image: PUNCH_IMAGE,
     resourceCost: null,

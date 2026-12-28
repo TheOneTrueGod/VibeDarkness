@@ -30,6 +30,7 @@ const MAX_SPINNER_SPANS = 500;
 
 export interface PlaytestBridge {
     snapshot(): Record<string, unknown> | null;
+    /** `inView`: on the canvas and above the ability bar, so a click there reaches the ground. */
     worldToScreen(x: number, y: number): { x: number; y: number; inView: boolean } | null;
     gridToWorld(col: number, row: number): { x: number; y: number } | null;
     /** Centre the camera on a world point and hold auto-follow off for `holdMs`. */
@@ -45,7 +46,8 @@ export interface PlaytestBridge {
  * mouse produces on the `<canvas>` (pointermove → pointerdown → pointerup → click, or
  * contextmenu for right-click), at the screen point the camera maps the world point to. So
  * orders still flow through BattleCanvas → targeting tools / ITS → `submitPlayerOrder` →
- * `BattleNet.submitOrder`. Off-screen points are brought into view with `focus` first.
+ * `BattleNet.submitOrder`. Points off screen or behind the ability bar are brought into view with
+ * `focus` first.
  */
 export interface PlaytestCanvasInput {
     help(): string;
@@ -134,8 +136,9 @@ export function usePlaytestBridge({
             const canvas = findBattleCanvas();
             if (!camera || !canvas) throw new Error('playtest input: no battle camera/canvas');
             let s = camera.worldToScreen(x, y);
+            // Below the clear area the ability bar may cover the point.
             const inView = (p: { x: number; y: number }) =>
-                p.x >= 8 && p.y >= 8 && p.x <= camera.viewportWidth - 8 && p.y <= camera.viewportHeight - 8;
+                p.x >= 8 && p.y >= 8 && p.x <= camera.viewportWidth - 8 && p.y <= camera.clearHeight - 8;
             if (!inView(s)) {
                 camera.snapTo(x, y);
                 window.__minionBattlesDebugAutoFollowPausedUntil = Date.now() + 3000;
@@ -310,7 +313,7 @@ export function usePlaytestBridge({
                 const camera = sessionRef.current?.getCamera();
                 if (!camera) return null;
                 const s = camera.worldToScreen(x, y);
-                const inView = s.x >= 0 && s.y >= 0 && s.x <= camera.viewportWidth && s.y <= camera.viewportHeight;
+                const inView = s.x >= 0 && s.y >= 0 && s.x <= camera.viewportWidth && s.y <= camera.clearHeight;
                 return { x: s.x, y: s.y, inView };
             },
             gridToWorld: (col, row) => sessionRef.current?.getEngine()?.terrainManager?.grid.gridToWorld(col, row) ?? null,

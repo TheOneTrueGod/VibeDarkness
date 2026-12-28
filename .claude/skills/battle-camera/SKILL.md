@@ -14,10 +14,20 @@ description: Camera, viewport, and zoom for the Minion Battles battle view. Use 
 
 | Property | Description |
 |----------|-------------|
-| `x`, `y` | Camera center in world space |
+| `x`, `y` | World point drawn at the middle of the clear area |
 | `zoom` | Current zoom multiplier (always one of `ZOOM_LEVELS`) |
 | `viewportWidth`, `viewportHeight` | Canvas dimensions in CSS pixels |
+| `clearHeight` | `viewportHeight` less the bottom inset |
+| `screenCenterX`, `screenCenterY` | Screen position of the middle of the clear area |
 | `worldWidth`, `worldHeight` | Map bounds in world pixels |
+
+## Viewport inset
+
+UI that floats over the bottom of the canvas is declared with `setViewportInsets({ bottom })` (default 0); `BattleCanvas` passes its `bottomInsetPx` prop through. The camera treats the area above the inset as the screen: conversions, zoom, dead zone, snap, follow and clamp all use it. Changing the inset only re-clamps.
+
+- Never write `viewportHeight / 2` for "the middle": use `screenCenterY`.
+- The canvas is still drawn in full. Anything asking "what is drawn?" (visible-tile bounds) uses `viewportHeight`, e.g. `screenToWorld(viewportWidth, viewportHeight)`.
+- `ObjectiveMarkerOverlay` clamps off-screen markers to the clear area.
 
 ## Zoom
 
@@ -27,52 +37,52 @@ Discrete steps only: `Camera.ZOOM_LEVELS = [0.5, 0.75, 1.0, 1.5, 2.0]`.
 - `zoomOut(pivotScreenX, pivotScreenY)` — step down one level.
 - `setZoomLevel(level)` — set zoom to an exact level and re-clamp; use when camera position is already correct (e.g. after `snapTo`).
 
-**All zoom input** uses the player unit's current screen position as the pivot so the character stays in place on screen. Falls back to viewport center if no player unit exists.
+**All zoom input** uses the player unit's current screen position as the pivot so the character stays in place on screen. Falls back to the clear area's middle if no player unit exists.
 
 ## Coordinate Conversions
 
 Both methods are zoom-aware:
 
 ```
-worldToScreen:  screenX = (worldX - camera.x) * zoom + viewportWidth / 2
-screenToWorld:  worldX  = (screenX - viewportWidth / 2) / zoom + camera.x
+worldToScreen:  screenX = (worldX - camera.x) * zoom + camera.screenCenterX
+screenToWorld:  worldX  = (screenX - camera.screenCenterX) / zoom + camera.x
 ```
 
 Always use these methods when converting player input (clicks, drags) to world positions.
 
 ## Camera Bounds (Clamp)
 
-The camera clamp enforces a 100 px buffer outside the map:
+The camera clamp enforces a 300 px buffer outside the map (around the clear area):
 
 ```
-halfW  = viewportWidth  / (2 * zoom)   // half-width of visible world area
-minX   = halfW  - 100                  // left edge of visible area ≥ -100
-maxX   = worldWidth - halfW + 100      // right edge ≤ worldWidth + 100
+halfW  = viewportWidth  / (2 * zoom)   // half-width of visible world area (halfH uses clearHeight)
+minX   = halfW  - 300                  // left edge of visible area ≥ -300
+maxX   = worldWidth - halfW + 300      // right edge ≤ worldWidth + 300
 ```
 
 If `minX > maxX` (viewport wider than map + buffer), the camera is centered on `worldWidth / 2`.
 
 ## Applying the Camera in GameRenderer
 
-`GameRenderer.render` (around lines 556–560 in `GameRenderer.ts`) positions the Pixi `gameContainer`:
+`GameRenderer.render` (in `GameRenderer.ts`) positions the Pixi `gameContainer`:
 
 ```typescript
 this.gameContainer.scale.set(camera.zoom);
-this.gameContainer.x = -camera.x * camera.zoom + camera.viewportWidth / 2;
-this.gameContainer.y = -camera.y * camera.zoom + camera.viewportHeight / 2;
+this.gameContainer.x = -camera.x * camera.zoom + camera.screenCenterX;
+this.gameContainer.y = -camera.y * camera.zoom + camera.screenCenterY;
 ```
 
 ## Pan and Follow
 
 - `panBy(dx, dy)` — move camera by a **world-space** delta, then clamp.
-- `centerOn(wx, wy)` — auto-follow with dead zone (centre 50% of viewport); smooth lerp.
+- `centerOn(wx, wy)` — auto-follow with dead zone (centre 50% of the clear area); smooth lerp.
 - `snapTo(wx, wy)` — instant snap.
 
 **Drag pan:** screen-space pixel delta must be divided by `zoom` before calling `panBy` so the map moves naturally under the cursor.
 
 **WASD/arrow keys:** use world-space speed directly; no zoom division needed.
 
-**Free look:** `BattleCanvas` `followLocalPlayer={false}` turns off auto-follow and pivots zoom on the viewport centre instead of the player (Mission Overview uses it).
+**Free look:** `BattleCanvas` `followLocalPlayer={false}` turns off auto-follow and pivots zoom on the clear area's middle instead of the player (Mission Overview uses it).
 
 ## Input Wiring (BattleCanvas)
 

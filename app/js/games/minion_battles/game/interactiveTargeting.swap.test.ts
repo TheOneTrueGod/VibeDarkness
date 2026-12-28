@@ -205,7 +205,7 @@ describe('ITS swap to another ability during a preview', () => {
         await flush();
         expect(its.abilityId).toBe(THROW_ROCK_ID);
 
-        // The strip's Charged segment calls this (RowSlotAbilities `modeSwapTarget`).
+        // The strip's Charged segment calls this (`useAbilityHand`'s `modeSwapTarget`).
         const cur = s.getInteractionManager() ?? mgr;
         cur.setAbilityModeResolver(() => 'charged');
         expect(cur.swapItsPreviewAbility(0, getAbility('throw_charged_rock')!)).toBe(true);

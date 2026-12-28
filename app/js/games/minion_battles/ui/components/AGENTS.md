@@ -7,10 +7,13 @@ Reusable React widgets for battle and lobby-adjacent Minion Battles UI. Paths be
 | Area | Purpose |
 |------|---------|
 | Root (`*.tsx`) | Shared battle/lobby widgets (ability slots, tooltips, timeline, portraits). **MusicPlayer** is the compact cassette-style transport (campaign header; lobby overlay). |
-| `battleUiSlots/` | Fixed shell regions for the battle HUD (ability bar, canvas top-right details). |
+| `battleDock/` | The battle's bottom bar, `BattleDock`, for both modes: hero, weapons, powers, utility items, resources and the turn row. See `battleDock/AGENTS.md`. |
+| `abilitySlot/` | How one ability is drawn, in the three sizes of `AbilitySlot`. |
+| `battleRightTabs/` | `BattleInfoTabs`: the Combat Log and Terrain tabs of the battle's right column (real time has the log alone). |
+| `battleUiSlots/` | Other fixed regions of the battle HUD (party column, canvas top-right details, dialogue row) and the large card's sizes. |
 | `CharacterEditor/` | Campaign character editor tabs and panels. |
 | `characters/` | Campaign-home Characters tab: list pull-out, character cards, campaign data. |
-| `resources/` | Resource / cost icons and unit resource panel. |
+| `resources/` | Resource / cost icons and bars. `unitVitals.ts` (`useUnitVitals`) says what a unit's health and resource bars show. |
 | `buffs/` | Battle HUD buff and debuff icons (`BuffIcon`, `BuffIconRow`). |
 | `boss/` | Boss fight HUD pieces. |
 | `objectivesPopover/` | Mission objectives popover (see below). |
@@ -28,8 +31,8 @@ For hover help elsewhere, prefer **AnchoredPortalTooltip** (or **AbilityTooltip*
 
 | Component | Role |
 |-----------|------|
-| **AbilitySlot** | Full ability bar card (uses, costs, hover tooltip via AbilityTooltip). |
-| **AbilityModeStrip** | Mode buttons under a hand card (see `abilityModes` in `abilities/AGENTS.md`); rendered by AbilitySlot when `onSetAbilityMode` is passed. |
+| **AbilitySlot** | One ability with its uses, costs, states and hover tooltip (AbilityTooltip). `size` is `card` (large), `rune` (the dock's powers) or `gear` (the dock's round weapons and items). |
+| **AbilityModeStrip** | Mode buttons under an ability (see `abilityModes` in `abilities/AGENTS.md`); rendered by AbilitySlot when `onSetAbilityMode` is passed. |
 | **AbilitySlotPreview** | Character-select / Quest Prep / research-hover wrapper around AbilitySlot with fake full uses; pass `tooltipContext` for research-aware tooltips. |
 | **ResearchAbilityPreview** | Research-node hover body: stat before/after, Unlocks row, and ability upgrade pairs from `buildResearchNodePreview`. |
 

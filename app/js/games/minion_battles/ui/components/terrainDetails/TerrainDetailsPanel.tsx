@@ -11,6 +11,8 @@ export const TERRAIN_DETAILS_POLL_MS = 250;
 export interface TerrainDetailsPanelProps {
     getEngine: () => GameEngine | null;
     selectedTile: { col: number; row: number } | null;
+    /** See `TerrainDetailsViewProps.hideHeader`. */
+    hideHeader?: boolean;
 }
 
 /** Adapts a live engine to the panel's terrain source, or null before terrain is loaded. */
@@ -52,7 +54,7 @@ function readDetails(
  * tile is selected and shows it with {@link TerrainDetailsView}. Re-renders only when what it shows
  * changes (`TerrainDetailsData.signature`).
  */
-export default function TerrainDetailsPanel({ getEngine, selectedTile }: TerrainDetailsPanelProps) {
+export default function TerrainDetailsPanel({ getEngine, selectedTile, hideHeader }: TerrainDetailsPanelProps) {
     const { isAdmin } = useCurrentUser();
     const [details, setDetails] = useState<TerrainDetailsData | null>(null);
     const col = selectedTile?.col;
@@ -73,5 +75,5 @@ export default function TerrainDetailsPanel({ getEngine, selectedTile }: Terrain
         return () => window.clearInterval(timer);
     }, [getEngine, col, row]);
 
-    return <TerrainDetailsView details={details} isAdmin={isAdmin} />;
+    return <TerrainDetailsView details={details} isAdmin={isAdmin} hideHeader={hideHeader} />;
 }

@@ -274,7 +274,7 @@ export const loadoutEarthCoreNoBonusRockScenario: ScenarioDefinition = {
         const ids = resolvedAbilityIds[EARTH_STICK_ID] ?? [];
         const unit: Unit | undefined = e.getLocalPlayerUnit();
         return ids.includes('0103')
-            // Earth Core's own cards are still there.
+            // The Stick brings Punch too.
             && ids.includes('0120')
             && !ROCK_THROW_IDS.some((id) => ids.includes(id))
             && Boolean(unit?.getResource('rock'))
@@ -297,7 +297,7 @@ const ITEM_CARD_EXPECTATIONS: { itemId: string; has: string[]; hasNot: string[] 
     { itemId: WEAPON_ITEM_KNIVES, has: ['throw_knife'], hasNot: ['throw_rock'] },
     { itemId: WEAPON_ITEM_SWORD, has: ['0112'], hasNot: ['0103'] },
     { itemId: WEAPON_ITEM_MACE, has: ['0115'], hasNot: ['0103'] },
-    { itemId: WEAPON_ITEM_CRYSTAL_SHIELD, has: ['0110'], hasNot: ['0104'] },
+    { itemId: WEAPON_ITEM_CRYSTAL_SHIELD, has: ['0104', '0110'], hasNot: ['0113'] },
     { itemId: WEAPON_ITEM_CHARGED_SHIELD, has: ['0113', '0121'], hasNot: ['0104', '0110'] },
 ];
 

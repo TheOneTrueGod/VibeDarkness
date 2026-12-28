@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { getPortraitIds } from '../../../../../games/minion_battles/character_defs/portraits';
 import type {
     CombatLogEntry,
@@ -9,10 +9,16 @@ import {
     COMBAT_LOG_MIN_HEIGHT_PX,
     CombatLogView,
 } from '../../../../../games/minion_battles/ui/components/combatLog/CombatLogPanel';
+import {
+    BATTLE_INFO_TABS_MIN_HEIGHT_PX,
+    BattleInfoTabsView,
+    type BattleInfoTab,
+} from '../../../../../games/minion_battles/ui/components/battleRightTabs/BattleInfoTabs';
 import { ROUND_DURATION } from '../../../../../games/minion_battles/game/gameConstants';
 import ObjectivePanel, { type ObjectivePanelRow } from '../../../../../games/minion_battles/ui/components/ObjectivePanel';
 import ColumnSlotLobbySidebar from '../../../../battleUILayout/ColumnSlotLobbySidebar';
-import { controlNumber, type StorybookEntry } from '../storybookTypes';
+import { controlNumber, controlString, type StorybookEntry } from '../storybookTypes';
+import { CasePanel, GALLERY } from './terrainDetailsStory';
 
 /** Throw Knife. */
 const THROW_KNIFE_ABILITY_ID = 'throw_knife';
@@ -73,7 +79,7 @@ const SCRIPT: readonly (readonly [Template, number])[] = [
 
 const TICKS_PER_SECOND = 60;
 
-function demoEntries(count: number): CombatLogEntry[] {
+export function demoEntries(count: number): CombatLogEntry[] {
     let gameTime = 0;
     return Array.from({ length: count }, (_, i) => {
         const [t, gap] = SCRIPT[i % SCRIPT.length]!;
@@ -110,23 +116,59 @@ function demoObjectives(count: number): ObjectivePanelRow[] {
     }));
 }
 
-function CombatLogPreview({ count, objectives, height }: { count: number; objectives: number; height: number }) {
+interface CombatLogPreviewProps {
+    count: number;
+    objectives: number;
+    height: number;
+    /** `none` draws the log alone (real time). */
+    tabs: BattleInfoTab | 'none';
+    unseen: number;
+}
+
+/** The tabs as the battle shows them, opening on `initial`; reading the log clears the badge. */
+function TabsPreview({ initial, unseen, entries }: { initial: BattleInfoTab; unseen: number; entries: CombatLogEntry[] }) {
+    const [tab, setTab] = useState(initial);
+    const [read, setRead] = useState(initial === 'log');
+    return (
+        <BattleInfoTabsView
+            tab={tab}
+            onTab={(next) => {
+                setTab(next);
+                if (next === 'log') setRead(true);
+            }}
+            unseen={read ? 0 : unseen}
+        >
+            {tab === 'log' ? (
+                <CombatLogView entries={entries} hideHeader />
+            ) : (
+                <CasePanel c={GALLERY[0]!} timed={false} isAdmin={false} hideHeader />
+            )}
+        </BattleInfoTabsView>
+    );
+}
+
+function CombatLogPreview({ count, objectives, height, tabs, unseen }: CombatLogPreviewProps) {
     const entries = useMemo(() => demoEntries(count), [count]);
     const rows = useMemo(() => demoObjectives(objectives), [objectives]);
+    const minHeight = tabs === 'none' ? COMBAT_LOG_MIN_HEIGHT_PX : BATTLE_INFO_TABS_MIN_HEIGHT_PX;
     return (
         <div className="flex flex-col gap-2 text-gray-200">
             <p className="text-xs text-gray-400">
                 The battle&apos;s right column, {COLUMN_WIDTH_PX}x{height}: objectives at natural height, the log
-                fills the rest and never drops under {COMBAT_LOG_MIN_HEIGHT_PX}px (the objectives scroll first).
+                fills the rest and never drops under {minHeight}px (the objectives scroll first).
                 Hover a row for its tooltip.
             </p>
             <div className="flex flex-col border-r border-border-custom" style={{ width: COLUMN_WIDTH_PX, height }}>
                 <ColumnSlotLobbySidebar
                     headerButtons={<span className="text-xs text-gray-500">Header buttons</span>}
                     topContent={<ObjectivePanel objectives={rows} />}
-                    childrenMinHeightPx={COMBAT_LOG_MIN_HEIGHT_PX}
+                    childrenMinHeightPx={minHeight}
                 >
-                    <CombatLogView entries={entries} />
+                    {tabs === 'none' ? (
+                        <CombatLogView entries={entries} />
+                    ) : (
+                        <TabsPreview key={`${tabs}-${unseen}`} initial={tabs} unseen={unseen} entries={entries} />
+                    )}
                 </ColumnSlotLobbySidebar>
             </div>
         </div>
@@ -137,17 +179,31 @@ export const COMBAT_LOG_STORY: StorybookEntry = {
     id: 'combat-log',
     name: 'Combat Log',
     description:
-        'CombatLogView in the battle right column (under the objectives) with fake entries: abilities, an unknown ability, bleeding, terrain and hazard hits with no attacker, a fully armoured hit, and one with no source. Repeats in the same quarter round group as "xN"; quarter-round dividers skip empty quarters. E.g. ?count=0 for the empty state, ?count=40 to scroll, ?objectives=8&height=300 to see the objectives shrink and scroll above the log\'s minimum height.',
+        'CombatLogView in the battle right column (under the objectives) with fake entries: abilities, an unknown ability, bleeding, terrain and hazard hits with no attacker, a fully armoured hit, and one with no source. Repeats in the same quarter round group as "xN"; quarter-round dividers skip empty quarters. E.g. ?count=0 for the empty state, ?count=40 to scroll, ?objectives=8&height=300 to see the objectives shrink and scroll above the log\'s minimum height. `tabs` draws the log beside the Terrain tab (`none` is the log alone, as in real time), and `unseen` sets the badge on the Combat Log tab while Terrain is open.',
     controls: [
         { kind: 'range', id: 'count', label: 'Entries', min: 0, max: 60, defaultValue: 15 },
         { kind: 'range', id: 'objectives', label: 'Objectives', min: 0, max: 8, defaultValue: 2 },
         { kind: 'range', id: 'height', label: 'Column height', min: 200, max: 900, defaultValue: 560 },
+        {
+            kind: 'select',
+            id: 'tabs',
+            label: 'Tabs',
+            options: [
+                { value: 'log', label: 'Combat Log open' },
+                { value: 'terrain', label: 'Terrain open' },
+                { value: 'none', label: 'No tabs' },
+            ],
+            defaultValue: 'terrain',
+        },
+        { kind: 'range', id: 'unseen', label: 'Unseen lines', min: 0, max: 120, defaultValue: 3 },
     ],
     render: (values) => (
         <CombatLogPreview
             count={controlNumber(values, 'count')}
             objectives={controlNumber(values, 'objectives')}
             height={controlNumber(values, 'height')}
+            tabs={controlString(values, 'tabs') as BattleInfoTab | 'none'}
+            unseen={controlNumber(values, 'unseen')}
         />
     ),
 };
