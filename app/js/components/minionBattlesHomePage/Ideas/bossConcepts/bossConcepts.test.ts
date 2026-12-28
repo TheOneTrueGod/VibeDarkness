@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BOSS_CONCEPTS } from '.';
 import { TerrainType } from '../../../../games/minion_battles/terrain/TerrainType';
-import { DEMO_STEP, DemoWorld, NO_INPUT } from './demo/demoWorld';
-import { depthInside, type Shape } from './demo/shapes';
+import { DEMO_STEP, DemoWorld, NO_INPUT, TILE } from './demo/demoWorld';
+import { depthInside, tileShape, type Shape } from './demo/shapes';
 import { readPicks, writePicks } from './ConceptMechanics';
 
 /** Every demo, with one hero and with two where the concept has both. */
@@ -89,6 +89,69 @@ describe('the end of a strike', () => {
     });
 });
 
+describe('an attack that lasts', () => {
+    const at = { x: 240, y: 240 };
+    /** A hero who cannot walk out of it, so only the timer decides how often they are hit. */
+    function stage(terrain = Array.from({ length: 12 }, () => Array.from({ length: 12 }, () => TerrainType.Dirt))) {
+        const world = new DemoWorld(terrain);
+        const hero = world.addHero(at, 'warrior');
+        hero.held = true;
+        return { world, hero, run: (seconds: number) => { for (let t = 0; t < seconds; t += DEMO_STEP) world.step(DEMO_STEP, NO_INPUT); } };
+    }
+    const pool = { kind: 'circle', ...at, r: 60 } as const;
+
+    it('hits the same hero again only once their time is up', () => {
+        const { world, run } = stage();
+        world.strike(pool, 0.1, { active: 0.5, again: { every: 0.2, last: new Map() } });
+        run(1);
+        expect(world.hits).toBe(3);
+    });
+
+    it('can do less with every hit after the first, for each hero apart', () => {
+        const { world, hero, run } = stage();
+        const other = world.addHero(at, 'ranger');
+        other.held = true;
+        world.strike(pool, 0.1, { damage: 6, active: 0.5, again: { every: 0.2, last: new Map(), damage: 3 } });
+        run(1);
+        expect([hero, other].map((h) => h.maxHp - h.hp)).toEqual([12, 12]);
+    });
+
+    it('times every hero apart from the others', () => {
+        const { world, run } = stage();
+        const late = world.addHero({ x: 440, y: 240 }, 'ranger');
+        late.held = true;
+        const last = new Map<string, number>();
+        world.strike(pool, 0.1, { active: 0.5, again: { every: 0.2, last } });
+        run(0.2);
+        // Walks in while the first one is still safe, and is hit at once.
+        Object.assign(late, at);
+        run(0.05);
+        expect(world.hits).toBe(2);
+        expect(last.get(late.id)).toBeGreaterThan(last.get(world.hero.id)!);
+    });
+
+    it('counts strikes that share a timer as one', () => {
+        const { world, run } = stage();
+        const again = { every: 0.2, last: new Map<string, number>() };
+        for (let i = 0; i < 3; i++) world.strike(pool, 0.1, { again });
+        run(0.5);
+        expect(world.hits).toBe(1);
+    });
+
+    it('a throw carries a hero out, and a wall stops it', () => {
+        const open = stage();
+        open.world.knock(open.hero, { x: 90, y: 0 });
+        open.run(0.5);
+        expect(open.hero.x).toBeCloseTo(330, 0);
+
+        const walled = stage(Array.from({ length: 12 }, () => Array.from({ length: 12 }, (_, col) => (col === 7 ? TerrainType.Rock : TerrainType.Dirt))));
+        walled.world.knock(walled.hero, { x: 90, y: 0 });
+        walled.run(0.5);
+        expect(walled.hero.x).toBeGreaterThan(240);
+        expect(walled.hero.x).toBeLessThan(7 * TILE);
+    });
+});
+
 describe('demo shapes', () => {
     it.each<[string, Shape, [number, number], [number, number]]>([
         ['circle', { kind: 'circle', x: 0, y: 0, r: 50 }, [30, 0], [60, 0]],
@@ -96,6 +159,7 @@ describe('demo shapes', () => {
         ['cone', { kind: 'cone', x: 0, y: 0, angle: 0, half: 0.4, range: 100 }, [60, 0], [0, 60]],
         ['slice of a ring (near is safe)', { kind: 'cone', x: 0, y: 0, angle: 0, half: 0.4, range: 100, from: 50 }, [60, 0], [30, 0]],
         ['lane', { kind: 'lane', x0: 0, y0: 0, x1: 100, y1: 0, w: 20 }, [50, 5], [50, 15]],
+        ['set of tiles (the gap in it is safe)', tileShape([[0, 0], [2, 0]], 40), [100, 20], [60, 20]],
     ])('%s', (_name, shape, inside, outside) => {
         expect(depthInside(shape, ...inside)).toBeGreaterThan(0);
         expect(depthInside(shape, ...outside)).toBeLessThanOrEqual(0);

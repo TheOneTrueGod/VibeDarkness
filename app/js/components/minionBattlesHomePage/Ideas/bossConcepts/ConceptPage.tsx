@@ -242,7 +242,7 @@ function Timeline({ timeline, accent, corner = 'His health' }: { timeline: Fight
             <table className="w-full min-w-[820px] border-separate border-spacing-1 text-sm">
                 <thead>
                     <tr>
-                        <th className="w-40 px-2 py-1 text-left text-xs font-semibold text-muted">{corner}</th>
+                        <th className="w-40 px-2 py-1 text-left text-xs font-semibold text-muted">{timeline.corner ?? corner}</th>
                         {timeline.columns.map((c) => (
                             <th key={c} className="px-2 py-1 text-left text-xs font-semibold" style={{ color: accent }}>
                                 {c}
@@ -296,6 +296,7 @@ function PartyTable({ rows }: { rows: readonly PartyRow[] }) {
 
 function BossFight({ concept }: { concept: BossConcept }) {
     const { boss } = concept;
+    const fade = Math.min(0.22, 0.66 / boss.phases.length);
     return (
         <div className="flex flex-col gap-6">
             <div className="flex items-center gap-4">
@@ -324,22 +325,22 @@ function BossFight({ concept }: { concept: BossConcept }) {
                         <div
                             key={p.name}
                             className="flex items-center justify-center border-r border-black text-xs font-bold text-black last:border-r-0"
-                            style={{ width: `${p.from - p.to}%`, background: concept.accent, opacity: 1 - i * 0.22 }}
+                            style={{ width: `${p.from - p.to}%`, background: concept.accent, opacity: 1 - i * fade }}
                         >
-                            {p.name}
+                            <span className="truncate px-1">{p.name}</span>
                         </div>
                     ))}
                 </div>
                 <div className="mt-1 flex justify-between text-xs text-muted">
-                    <span>100% health</span>
-                    <span>0%</span>
+                    <span>{boss.clock?.start ?? '100% health'}</span>
+                    <span>{boss.clock?.end ?? '0%'}</span>
                 </div>
             </div>
             <div className="grid gap-3 md:grid-cols-3">
                 {boss.phases.map((p, i) => (
                     <article key={p.name} className="rounded-lg border border-border-custom bg-surface p-3 text-sm">
                         <p className="text-xs text-muted">
-                            Phase {i + 1}, {p.from}% to {p.to}%
+                            Phase {i + 1}, {p.when ?? `${p.from}% to ${p.to}%`}
                         </p>
                         <h5 className="mb-1 font-semibold text-white">{p.name}</h5>
                         <p className="text-gray-200">{p.text}</p>

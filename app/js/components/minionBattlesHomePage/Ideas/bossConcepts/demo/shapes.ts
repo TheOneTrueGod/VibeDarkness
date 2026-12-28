@@ -12,7 +12,64 @@ export type Shape =
     /** `from` leaves the part nearer than that safe: a slice of a ring. */
     | { kind: 'cone'; x: number; y: number; angle: number; half: number; range: number; from?: number }
     /** A straight strip `w` wide from one point to another. */
-    | { kind: 'lane'; x0: number; y0: number; x1: number; y1: number; w: number };
+    | { kind: 'lane'; x0: number; y0: number; x1: number; y1: number; w: number }
+    /** Any set of floor tiles, `size` px across. Make one with {@link tileShape}. */
+    | TileShape;
+
+export interface TileShape {
+    kind: 'tiles';
+    /** The middle of it, for labels. */
+    x: number;
+    y: number;
+    size: number;
+    cells: readonly TileCell[];
+    keys: ReadonlySet<number>;
+}
+
+/** Column and row of a floor tile. */
+export type TileCell = readonly [col: number, row: number];
+
+/** One number per tile, for sets and maps of them. */
+export function tileKey(col: number, row: number): number {
+    return row * 4096 + col;
+}
+
+/** An attack on exactly these tiles, whatever shape they make. */
+export function tileShape(cells: readonly TileCell[], size: number): TileShape {
+    const n = Math.max(1, cells.length);
+    return {
+        kind: 'tiles',
+        x: (cells.reduce((sum, [c]) => sum + c + 0.5, 0) / n) * size,
+        y: (cells.reduce((sum, [, r]) => sum + r + 0.5, 0) / n) * size,
+        size,
+        cells,
+        keys: new Set(cells.map(([c, r]) => tileKey(c, r))),
+    };
+}
+
+/** Inside: how far to the nearest way out along a row or column. Outside: minus the distance to the nearest tile. */
+function depthInTiles({ size, keys }: TileShape, x: number, y: number, pad: number): number {
+    const col = Math.floor(x / size);
+    const row = Math.floor(y / size);
+    if (keys.has(tileKey(col, row))) {
+        const run = (dc: number, dr: number) => {
+            let n = 0;
+            while (keys.has(tileKey(col + dc * (n + 1), row + dr * (n + 1)))) n++;
+            return n * size;
+        };
+        return pad + Math.min(run(-1, 0) + x - col * size, run(1, 0) + (col + 1) * size - x, run(0, -1) + y - row * size, run(0, 1) + (row + 1) * size - y);
+    }
+    let gap = size * 2;
+    for (let dc = -1; dc <= 1; dc++) {
+        for (let dr = -1; dr <= 1; dr++) {
+            if (!keys.has(tileKey(col + dc, row + dr))) continue;
+            const left = (col + dc) * size;
+            const top = (row + dr) * size;
+            gap = Math.min(gap, Math.hypot(Math.max(0, left - x, x - left - size), Math.max(0, top - y, y - top - size)));
+        }
+    }
+    return pad - gap;
+}
 
 export function dist(a: Vec, b: Vec): number {
     return Math.hypot(a.x - b.x, a.y - b.y);
@@ -58,5 +115,7 @@ export function depthInside(shape: Shape, x: number, y: number, pad = 0): number
             const p = nearestOnSegment(x, y, shape.x0, shape.y0, shape.x1, shape.y1);
             return shape.w / 2 + pad - Math.hypot(x - p.x, y - p.y);
         }
+        case 'tiles':
+            return depthInTiles(shape, x, y, pad);
     }
 }

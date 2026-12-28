@@ -101,6 +101,23 @@ export const CONCEPT_SPRITES = {
         <path d="M150 434 C150 300 190 262 256 262 C322 262 362 300 362 434 Z" fill="#fff"/>
         <path d="M256 62 L356 250 H156 Z" fill="${G}" stroke="#fff" stroke-width="12" stroke-linejoin="round"/><path d="M196 250 C210 286 302 286 316 250 Z" fill="#000"/>
         <circle cx="236" cy="260" r="8" fill="#c9b3ff"/><circle cx="276" cy="260" r="8" fill="#c9b3ff"/><path d="M196 330 C216 350 296 350 316 330 M190 384 C220 402 292 402 322 384" fill="none" stroke="${G}" stroke-width="12"/>`),
+    // The Fallen King
+    straw: icon(`
+        <path d="M256 210 V446 M196 446 H316" stroke="${G}" stroke-width="22" stroke-linecap="round"/>
+        <path d="M112 236 H400" stroke="#fff" stroke-width="44" stroke-linecap="round"/>
+        <path d="M196 206 H316 L330 366 H182 Z" fill="#fff"/><path d="M190 300 H322 M224 212 L214 360 M288 212 L298 360" stroke="#000" stroke-opacity=".4" stroke-width="10"/>
+        <circle cx="256" cy="138" r="62" fill="#fff"/><path d="M200 172 C232 192 280 192 312 172" fill="none" stroke="#d8b46a" stroke-width="16"/>
+        <path d="M222 118 L242 138 M242 118 L222 138 M270 118 L290 138 M290 118 L270 138" stroke="#000" stroke-width="9" stroke-linecap="round"/>`),
+    fallenKing: icon(`
+        <path d="M92 446 C96 340 130 268 196 246 H316 C382 268 416 340 420 446 Z" fill="${G}"/>
+        <path d="M176 446 C176 356 196 296 256 280 C316 296 336 356 336 446 Z" fill="#fff"/>
+        <path d="M150 262 C184 300 328 300 362 262 L346 330 C306 312 206 312 166 330 Z" fill="#fff" stroke="#000" stroke-width="8"/>
+        <path d="M190 152 C190 238 220 268 256 268 C292 268 322 238 322 152 Z" fill="#fff"/>
+        <path d="M206 218 C222 300 290 300 306 218 C292 236 220 236 206 218 Z" fill="${G}"/>
+        <path d="M176 164 L160 60 L212 112 L256 40 L300 112 L352 60 L336 164 Z" fill="#fff" stroke="#000" stroke-width="9" stroke-linejoin="round"/>
+        <circle cx="256" cy="128" r="13" fill="#a78bfa"/><path d="M186 146 H326" stroke="#000" stroke-width="7"/>
+        <circle cx="232" cy="194" r="12" fill="#000"/><circle cx="280" cy="194" r="12" fill="#000"/><circle cx="232" cy="194" r="5" fill="#a78bfa"/><circle cx="280" cy="194" r="5" fill="#a78bfa"/>
+        <path d="M256 330 V430 M230 366 H282" stroke="#000" stroke-opacity=".5" stroke-width="13" stroke-linecap="round"/>`),
 } as const;
 
 export type ConceptSpriteKey = keyof typeof CONCEPT_SPRITES;

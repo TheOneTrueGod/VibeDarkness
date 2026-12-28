@@ -3,7 +3,7 @@ import { TerrainType, TERRAIN_PROPERTIES } from '../../../../../games/minion_bat
 import { LAYER_ORDER } from '../../../../../games/minion_battles/terrain/terrainLayerOrder';
 import { getSharedTerrainLayerRenderer } from '../../../../../games/minion_battles/terrain/terrainCellPaint';
 import type { TerrainArray } from '../../../../../games/minion_battles/terrain/mapTools';
-import type { Shape, Vec } from './shapes';
+import { tileKey, type Shape, type TileShape, type Vec } from './shapes';
 import { TILE, type DemoFoe, type DemoHero, type DemoWorld, type Shot, type Strike } from './demoWorld';
 import { heroLook, sprite } from './sprites';
 
@@ -89,6 +89,28 @@ export class Painter {
                 ctx.closePath();
                 break;
             }
+            case 'tiles':
+                for (const [c, r] of shape.cells) ctx.rect(c * shape.size, r * shape.size, shape.size, shape.size);
+                break;
+        }
+    }
+
+    /** Starts a path round the outside of a set of tiles, without the lines between them. */
+    outline({ cells, keys, size }: TileShape): void {
+        const { ctx } = this;
+        ctx.beginPath();
+        for (const [c, r] of cells) {
+            const [x, y] = [c * size, r * size];
+            for (const [dc, dr, x0, y0, x1, y1] of [
+                [0, -1, x, y, x + size, y],
+                [0, 1, x, y + size, x + size, y + size],
+                [-1, 0, x, y, x, y + size],
+                [1, 0, x + size, y, x + size, y + size],
+            ]) {
+                if (keys.has(tileKey(c + dc, r + dr))) continue;
+                ctx.moveTo(x0, y0);
+                ctx.lineTo(x1, y1);
+            }
         }
     }
 
@@ -120,8 +142,10 @@ export class Painter {
         ctx.lineWidth = s.light ? 1.5 : 2;
         ctx.strokeStyle = s.color;
         if (s.light) ctx.setLineDash([5, 5]);
+        if (s.shape.kind === 'tiles') this.outline(s.shape);
         ctx.stroke();
         ctx.setLineDash([]);
+        if (s.shape.kind === 'tiles') this.trace(s.shape);
         // The filling part shows how long is left.
         ctx.clip();
         ctx.globalAlpha = 0.3;
@@ -132,6 +156,11 @@ export class Painter {
             this.trace({ ...shape, r1: shape.r0 + (shape.r1 - shape.r0) * k });
         } else if (shape.kind === 'cone' && shape.from) {
             this.trace({ ...shape, range: shape.from + (shape.range - shape.from) * k });
+        } else if (shape.kind === 'tiles') {
+            // Every tile fills from its own middle, so the whole pattern comes due together.
+            const inset = (shape.size * (1 - k)) / 2;
+            ctx.beginPath();
+            for (const [c, r] of shape.cells) ctx.rect(c * shape.size + inset, r * shape.size + inset, shape.size * k, shape.size * k);
         } else {
             ctx.beginPath();
             ctx.arc(shape.x, shape.y, (shape.kind === 'circle' ? shape.r : shape.range) * k, 0, Math.PI * 2);

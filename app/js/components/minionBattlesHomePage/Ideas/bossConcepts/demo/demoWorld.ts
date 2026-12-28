@@ -147,7 +147,15 @@ export interface Strike {
     label?: string;
     landed: boolean;
     hit: Set<string>;
+    /**
+     * For an attack that lasts: it hits the same unit again, but not within `every` seconds of the last time. `last` is
+     * when each unit was hit; strikes that share one take turns. `damage` is what every hit after the first does, when
+     * that is not the same.
+     */
+    again?: { every: number; last: Map<string, number>; damage?: number };
     onHit?: (hero: DemoHero) => void;
+    /** Runs for everyone it reaches, also behind a shield. */
+    onTouch?: (hero: DemoHero) => void;
     onLand?: () => void;
     /** Re-aim while winding up. */
     track?: (strike: Strike, dt: number) => void;
@@ -264,6 +272,8 @@ export class DemoWorld {
     readonly height: number;
     private readonly timers: { at: number; run: () => void }[] = [];
     private releaseIn = 0;
+    /** Units being thrown: px a second, and seconds left. */
+    private readonly knocks = new Map<DemoHero | DemoFoe, { vx: number; vy: number; left: number }>();
 
     constructor(
         public terrain: TerrainArray,
@@ -463,6 +473,20 @@ export class DemoWorld {
         hero.roll = { x: dir.x / d, y: dir.y / d, left: DODGE_SECONDS };
     }
 
+    /** Throw a unit this far. It has no say in where it goes until it lands, and walls stop it. */
+    knock(unit: DemoHero | DemoFoe, by: Vec, seconds = 0.18): void {
+        this.knocks.set(unit, { vx: by.x / seconds, vy: by.y / seconds, left: seconds });
+    }
+
+    private stepKnocks(dt: number): void {
+        for (const [unit, k] of this.knocks) {
+            const go = Math.min(dt, k.left);
+            if (!this.blocked(unit.x + k.vx * go, unit.y)) unit.x += k.vx * go;
+            if (!this.blocked(unit.x, unit.y + k.vy * go)) unit.y += k.vy * go;
+            if ((k.left -= dt) <= 1e-6) this.knocks.delete(unit);
+        }
+    }
+
     hurtFoe(foe: DemoFoe, damage: number, text = `-${damage}`, color = '#ffe08a'): void {
         foe.hp = Math.max(0, foe.hp - damage);
         foe.flash = 0.18;
@@ -536,6 +560,7 @@ export class DemoWorld {
             t.run();
         }
         this.update(dt, input);
+        this.stepKnocks(dt);
         this.stepHeroes(dt, input);
         this.stepStrikes(dt);
         this.stepShots(dt);
@@ -561,7 +586,7 @@ export class DemoWorld {
                 hero.vy = (hero.y - before.y) / dt;
                 return;
             }
-            if (hero.held) {
+            if (hero.held || this.knocks.has(hero)) {
                 dir = { x: 0, y: 0 };
             } else if (hero.drift) {
                 dir = hero.drift;
@@ -749,6 +774,20 @@ export class DemoWorld {
         return cost;
     }
 
+    /** Whether a strike can hit this unit now: once, or once every so often for one that lasts. */
+    protected mayHit({ hit, again }: Pick<Strike, 'hit' | 'again'>, id: string): boolean {
+        if (!again) return !hit.has(id);
+        return this.time - (again.last.get(id) ?? -Infinity) > again.every - 1e-6;
+    }
+
+    /** Notes that a strike reaches this unit now, and says how hard. */
+    protected markHit({ hit, again, damage }: Pick<Strike, 'hit' | 'again' | 'damage'>, id: string): number {
+        const repeat = hit.has(id);
+        hit.add(id);
+        again?.last.set(id, this.time);
+        return repeat ? (again?.damage ?? damage) : damage;
+    }
+
     private stepStrikes(dt: number): void {
         for (let i = this.strikes.length - 1; i >= 0; i--) {
             const s = this.strikes[i];
@@ -760,13 +799,14 @@ export class DemoWorld {
                 s.onLand?.();
             }
             for (const hero of this.heroes) {
-                if (hero.ghost || s.hit.has(hero.id) || depthInside(s.shape, hero.x, hero.y, HIT_PAD) <= 0) continue;
+                if (hero.ghost || !this.mayHit(s, hero.id) || depthInside(s.shape, hero.x, hero.y, HIT_PAD) <= 0) continue;
                 const save = s.damage > 0 ? this.saved(hero, s.from) : null;
                 if (save === 'rolled') continue;
-                s.hit.add(hero.id);
+                const damage = this.markHit(s, hero.id);
                 s.touched = true;
+                s.onTouch?.(hero);
                 if (save) continue;
-                if (s.damage > 0) this.hurtHero(hero, s.damage, true, s.light);
+                if (damage > 0) this.hurtHero(hero, damage, true, s.light);
                 s.onHit?.(hero);
             }
             if (s.age < s.windup + s.active) continue;

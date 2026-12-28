@@ -79,9 +79,11 @@ export interface ConceptEnemy {
 
 export interface BossPhase {
     name: string;
-    /** Boss health at the start and end of the phase, 100 to 0. */
+    /** Boss health at the start and end of the phase, 100 to 0. With `boss.clock`, how much of the fight is left. */
     from: number;
     to: number;
+    /** What starts it, when that is not his health. */
+    when?: string;
     text: string;
     uses: readonly string[];
     /** What players should be doing. */
@@ -170,6 +172,8 @@ export type ConceptSectionId = 'overview' | 'demos' | 'story' | 'missions' | 'ma
 
 /** What changes as the boss loses health: a column for each step, a row for each part of the fight. Blank is "not yet". */
 export interface FightTimeline {
+    /** What the columns are. His health when left out. */
+    corner?: string;
     columns: readonly string[];
     rows: readonly { label: string; cells: readonly string[] }[];
 }
@@ -205,6 +209,8 @@ export interface BossConcept {
         /** The fight in one sentence. */
         line: string;
         phases: readonly BossPhase[];
+        /** Set when phases follow something other than his health: what the two ends of the phase bar say. */
+        clock?: { start: string; end: string };
         /** What every part of the fight has to respect. */
         rules?: readonly { title: string; text: string }[];
         timeline?: FightTimeline;
