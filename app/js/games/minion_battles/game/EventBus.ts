@@ -571,7 +571,7 @@ export interface UnitDepartureEvent {
 export interface TileDarknessChangedEvent {
     col: number;
     row: number;
-    /** Darkness added by this change. */
+    /** Darkness added by this change; negative when some was taken away. */
     amount: number;
     /** New total darkness on the tile. */
     total: number;

@@ -82,7 +82,8 @@ export function drawTileDarknessPuffs(
     const count = getTileDarknessPuffCount(darkness);
     if (count === 0) return;
     const rand = seededRandom(seed);
-    const alphaCap = Math.min(PUFF_MAX_ALPHA, PUFF_BASE_ALPHA + PUFF_ALPHA_PER_DARKNESS * Math.max(0, darkness - 1));
+    // Below 1 they thin out, so a tile DayLight is clearing fades instead of vanishing at the end.
+    const alphaCap = Math.min(1, darkness) * Math.min(PUFF_MAX_ALPHA, PUFF_BASE_ALPHA + PUFF_ALPHA_PER_DARKNESS * Math.max(0, darkness - 1));
     const homeSpan = CELL_SIZE * 0.5;
 
     for (let i = 0; i < count; i++) {

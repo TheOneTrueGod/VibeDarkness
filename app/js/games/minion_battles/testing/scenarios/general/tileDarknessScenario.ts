@@ -95,4 +95,52 @@ export const tileDarknessShadowScenario: ScenarioDefinition = {
     },
 };
 
-export const TILE_DARKNESS_SCENARIOS: ScenarioDefinition[] = [tileDarknessShadowScenario];
+const CLEAR_ROUND_MS = 10_000;
+/** Two darkened tiles the same distance from two lights, far apart from each other. */
+const DAY_TILE = { col: 3, row: 1 };
+const FIRE_TILE = { col: 3, row: 7 };
+
+/**
+ * Scenario B - tile_darkness_daylight: DayLight clears a darkened tile over one round, and FireLight does not.
+ * Runs the real round clock.
+ */
+export const tileDarknessDayLightScenario: ScenarioDefinition = {
+    id: 'tile_darkness_daylight',
+    title: 'Tile darkness: a round of DayLight clears a darkened tile, FireLight does not',
+    category: 'general',
+    generalSection: SECTION,
+    renderLighting: true,
+    maxDurationMs: CLEAR_ROUND_MS + 2000,
+
+    buildEngine() {
+        const engine = buildTinyBattleEngine({ gridW: GRID_W, gridH: 9, localPlayerId: P });
+        spawnTinyPlayerUnit(engine, { playerId: P, ...worldCenter(10, 4), abilities: [] });
+        for (const [tile, lightType] of [[DAY_TILE, 'DayLight'], [FIRE_TILE, 'FireLight']] as const) {
+            engine.addLightSource(new LightSource({
+                ...worldCenter(tile.col - 2, tile.row),
+                lightAmount: 3,
+                radius: 3,
+                lightType,
+                decay: { roundCreated: 0, initialLightAmount: 3, initialRadius: 3, roundsTotal: 999 },
+            }));
+        }
+        engine.setMissionLightConfig(true, 0);
+        for (const tile of [DAY_TILE, FIRE_TILE]) engine.addTileDarkness(tile.col, tile.row, 1);
+        engine.applyInstantLightingPass();
+        return engine;
+    },
+
+    getInitialOrders(engine) {
+        return [{ unitId: engine.getLocalPlayerUnit()!.id, abilityId: 'wait', targets: [] }];
+    },
+
+    assertPass(engine) {
+        return engine.getTileDarkness(DAY_TILE.col, DAY_TILE.row) === 0 && engine.getTileDarkness(FIRE_TILE.col, FIRE_TILE.row) === 1;
+    },
+
+    failureMessage(engine) {
+        return `in DayLight ${engine.getTileDarkness(DAY_TILE.col, DAY_TILE.row)} (expected 0), in FireLight ${engine.getTileDarkness(FIRE_TILE.col, FIRE_TILE.row)} (expected 1)`;
+    },
+};
+
+export const TILE_DARKNESS_SCENARIOS: ScenarioDefinition[] = [tileDarknessShadowScenario, tileDarknessDayLightScenario];

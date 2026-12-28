@@ -32,11 +32,12 @@ Beyond `radius`: linear falloff contributes to **FireLight** only (same falloff 
 
 ## Tile darkness
 
-A per-tile light-absorption field (`tileDarkness.ts`, `GameState.tileDarkness`). Darkness N on a tile means light entering it is N dimmer. It is additive, lasts the whole battle, and is serialized (`tileDarkness` on the checkpoint, omitted when empty).
+A per-tile light-absorption field (`tileDarkness.ts`, `GameState.tileDarkness`). Darkness N on a tile means light entering it is N dimmer. It is additive, stays until DayLight clears it, and is serialized (`tileDarkness` on the checkpoint, omitted when empty).
 
 - **Rule:** each positive source's contribution to a tile drops by the total darkness on the tile line from the source to that tile (source tile skipped, destination counted), never below 0. Ambient light (`globalLightLevel` above 0) at a tile drops by that tile's own darkness, never below 0. Void darkness (negative sources) is unaffected.
 - **Where it applies:** through `LightOcclusionCache` (`getAttenuation`, cached on the darkness epoch; masks stay valid), so every caller that passes `engine.getLightOcclusion()` to `computeLightChannelGrid` sees it, including the animated grid. No occlusion object means no darkness, as with walls.
-- **One entry point:** `engine.addTileDarkness(col, row, amount, { unitId?, abilityId? })` (also on `EngineContext`). It skips out-of-bounds tiles and `amount <= 0`, and emits `tile_darkness_changed` `{ col, row, amount, total, unitId?, abilityId? }`. Read with `engine.getTileDarkness(col, row)`. Never mutate the field directly.
+- **One entry point:** `engine.addTileDarkness(col, row, amount, { unitId?, abilityId? })` (also on `EngineContext`). It skips out-of-bounds tiles and `amount <= 0`, and emits `tile_darkness_changed` `{ col, row, amount, total, unitId?, abilityId? }`. Take it away with `engine.removeTileDarkness` (same event, negative `amount`). Read with `engine.getTileDarkness(col, row)`. Never mutate the field directly.
+- **DayLight clears it** (`dayLightClearsDarkness.ts`, every DoT milestone): a darkened tile DayLight reaches is clear after one round of it, however dark it was. FireLight, LanternLight and DarkLight never clear it. Reach is measured at the tile's edge from the current sources (not the animated grid, which can only show what gets past the darkness), so a tile too dark to show any DayLight still clears, and a deep patch is eaten from the lit side inwards.
 
 ## Timed light fades
 
@@ -71,6 +72,7 @@ The code currently lives in `GameEngine.ts` and related files; this folder is th
 |------|------|
 | `game/lighting/lightTypes.ts` | `LightType`, render priority, tints, visibility helper |
 | `game/lighting/dayLightDamage.ts` | DayLight DoT constants + tick |
+| `game/lighting/dayLightClearsDarkness.ts` | DayLight wearing tile darkness away |
 | `game/lighting/dayLightVfx.ts` | DayLight combat VFX constants, disk-pulse envelope, tile collect |
 | `game/LightGrid.ts` | Stateless multi-channel math: flat zone + FireLight falloff, overlap methods, void pool |
 | `game/lightTileGrid/LightTileGrid.ts` | Persistent animated channels + void; checkpoint migrate from legacy single-channel |

@@ -1,7 +1,7 @@
 /**
  * Gather Light — the caster marks a 3x3 patch up to three tiles away (modelled on Gather Stone).
- * Every lit tile in the patch gets Darkness 1 (light entering it is 1 dimmer, for the rest of the
- * battle; see `engine.addTileDarkness`) and gives the caster {@link GATHER_LIGHT_LIGHT_PER_TILE}
+ * Every lit tile in the patch gets Darkness 1 (light entering it is 1 dimmer, until a round of DayLight
+ * clears it; see `engine.addTileDarkness`) and gives the caster {@link GATHER_LIGHT_LIGHT_PER_TILE}
  * Light. The patch can only be picked when at least one of its tiles is lit, and a patch with no lit
  * tile left when the cast resolves does nothing. Yellow orbs fly in from each darkened tile.
  *

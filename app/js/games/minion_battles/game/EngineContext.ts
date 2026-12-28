@@ -220,7 +220,7 @@ export interface EngineContext {
     getDominantLightType(col: number, row: number): LightType | null;
 
     /**
-     * Adds darkness to a tile for the rest of the battle: light entering it is that much dimmer
+     * Adds darkness to a tile: light entering it is that much dimmer, until DayLight wears it away
      * (see `game/lighting/AGENTS.md`). Out-of-bounds tiles and `amount <= 0` are ignored. Fires
      * `tile_darkness_changed`.
      */

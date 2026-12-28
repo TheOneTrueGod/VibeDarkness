@@ -75,6 +75,7 @@ import {
 } from './performance/tickPerformanceTracker';
 import { tickAllDots, DOT_TICKS_PER_ROUND } from './dotTick';
 import { tickDayLightDamage } from './lighting/dayLightDamage';
+import { tickDayLightOnDarkness } from './lighting/dayLightClearsDarkness';
 import { CantDieBuff } from '../buffs/CantDieBuff';
 import {
     runUnitComponentRoundMilestone,
@@ -852,6 +853,13 @@ export class GameEngine implements EngineContext {
             ...(source?.unitId !== undefined ? { unitId: source.unitId } : {}),
             ...(source?.abilityId !== undefined ? { abilityId: source.abilityId } : {}),
         });
+    }
+
+    /** Takes darkness off a tile (DayLight does this: `lighting/dayLightClearsDarkness.ts`). Fires `tile_darkness_changed`. */
+    removeTileDarkness(col: number, row: number, amount: number): void {
+        const before = this.state.tileDarkness.get(col, row);
+        const total = this.state.tileDarkness.remove(col, row, amount);
+        if (total !== before) this.eventBus.emit('tile_darkness_changed', { col, row, amount: total - before, total });
     }
 
     getTileDarkness(col: number, row: number): number {
@@ -2051,6 +2059,7 @@ export class GameEngine implements EngineContext {
         while (this.appliedDotTicks < DOT_TICKS_PER_ROUND && roundTime >= this.appliedDotTicks * dotTickInterval) {
             tickAllDots(this.units, this.terrainLayers, this.eventBus, bleedFx, this.appliedDotTicks);
             tickDayLightDamage(this.units, this, this.appliedDotTicks);
+            tickDayLightOnDarkness(this);
             this.appliedDotTicks++;
         }
     }

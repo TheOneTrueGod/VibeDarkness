@@ -2,15 +2,21 @@
  * Tile darkness: a per-tile light-absorption field owned by `GameState`.
  *
  * Darkness N on a tile means light entering that tile is N dimmer (see `LightOcclusionCache
- * .getAttenuation` and `computeLightChannelGrid`). It is additive, never decays, and is serialized
- * with the checkpoint. Add it through `engine.addTileDarkness`, not by mutating the field directly.
+ * .getAttenuation` and `computeLightChannelGrid`). It is additive and is serialized with the checkpoint.
+ * It stays until DayLight wears it away (`dayLightClearsDarkness.ts`). Change it through
+ * `engine.addTileDarkness` / `removeTileDarkness`, not by mutating the field directly.
  */
 
 export interface SerializedTileDarknessEntry {
     col: number;
     row: number;
     amount: number;
+    /** How dark it was when darkness was last added. Left out while the tile is still that dark. */
+    full?: number;
 }
+
+/** What is left below this is rounding, not darkness. */
+const CLEAR_BELOW = 1e-6;
 
 export class TileDarknessField {
     private readonly amounts = new Map<string, SerializedTileDarknessEntry>();
@@ -28,11 +34,25 @@ export class TileDarknessField {
         const entry = this.amounts.get(key);
         if (entry) {
             entry.amount += amount;
+            delete entry.full;
         } else {
             this.amounts.set(key, { col, row, amount });
         }
         this._epoch++;
         return this.amounts.get(key)!.amount;
+    }
+
+    /** Takes darkness off a tile and returns what is left. Ignores `amount <= 0`. */
+    remove(col: number, row: number, amount: number): number {
+        const key = `${col},${row}`;
+        const entry = this.amounts.get(key);
+        if (!entry || !(amount > 0)) return entry?.amount ?? 0;
+        entry.full ??= entry.amount;
+        entry.amount -= amount;
+        this._epoch++;
+        if (entry.amount > CLEAR_BELOW) return entry.amount;
+        this.amounts.delete(key);
+        return 0;
     }
 
     /** Darkness on a tile; 0 when none. */
@@ -47,7 +67,7 @@ export class TileDarknessField {
     /** Every darkened tile in a stable order (row, then col) so iteration is deterministic. */
     entries(): SerializedTileDarknessEntry[] {
         return [...this.amounts.values()]
-            .map((e) => ({ col: e.col, row: e.row, amount: e.amount }))
+            .map((e) => ({ ...e }))
             .sort((a, b) => a.row - b.row || a.col - b.col);
     }
 
@@ -57,7 +77,7 @@ export class TileDarknessField {
 
     static fromJSON(data: SerializedTileDarknessEntry[] | undefined): TileDarknessField {
         const field = new TileDarknessField();
-        for (const e of data ?? []) field.add(e.col, e.row, e.amount);
+        for (const e of data ?? []) if (e.amount > 0) field.amounts.set(`${e.col},${e.row}`, { ...e });
         return field;
     }
 }

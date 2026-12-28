@@ -265,7 +265,7 @@ registerGlossaryTerm({
 registerGlossaryTerm({
     title: 'Darkness',
     matches: ['darkness'],
-    description: 'Light entering this tile is that much dimmer.',
+    description: 'Light entering this tile is that much dimmer. Daylight clears it over a round.',
 });
 
 registerGlossaryTerm({
