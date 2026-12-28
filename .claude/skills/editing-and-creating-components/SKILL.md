@@ -25,6 +25,21 @@ Use this skill whenever you:
   - Keep vertical and horizontal padding consistent with nearby elements.
   - Align new controls with existing ones (e.g. card bars, headers).
 
+## Nothing moves when something appears
+
+Content that comes and goes must not push the rest of the screen around. A button that shifts as the player reaches for it gets misclicked, and a panel that jumps reads as a glitch. **Reserve the space**, also while it is empty:
+
+- **Keep the container, change what is in it.** Always render the row at a fixed height (or `min-h-*`) and put the message inside it, instead of rendering `{message && <p>…</p>}` straight into a flex column. Examples: `PrepNotice`, the "Pick 1 more ability to continue" line over the Prepare screen's bar, and `CharacterSelectStatus` under the character list.
+- **Don't put a passing message beside centred buttons.** The row re-centres and the buttons slide. Give the message its own line.
+- **An empty slot is as big as a full one**, its label included. Example: `PowerCell` in `PrepDock`, where an open slot keeps the room for a name.
+- **Text that varies in length** gets a fixed number of lines (`AbilityNameLabel`) or `truncate` with a `title`. Numbers that tick get `tabular-nums` or a fixed width.
+- **Buttons that change label or state** keep their width (Ready is `w-[76px]` in every state). Hide with `invisible`, not by unmounting, when the size is only known from the content.
+- **If reserving would leave a hole**, take the element out of the flow (`absolute`, a portal, a toast) so it covers instead of pushes.
+
+This is for things that come and go while the player is on the screen. Content they open themselves (an accordion, a tab, a drawer) may move what is around it.
+
+To check: step through every state, empty and full included, and compare `getBoundingClientRect()` of the neighbours. Small shifts are easy to miss by eye.
+
 ## Checking a component visually
 
 Check visual changes in the **Storybook** (Ideas → Storybook), not a throwaway preview page. Controls are URL parameters, so link to the exact case (`/campaign/ideas/storybook/research-cards?node=mighty&pin=1`). If no entry shows your component or case, add a control or entry under `app/js/components/minionBattlesHomePage/Ideas/storybook/` (see its `AGENTS.md`). It needs no login; see "Checking UI visually" in `CLAUDE.md`.

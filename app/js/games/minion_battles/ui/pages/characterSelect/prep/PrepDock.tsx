@@ -215,18 +215,18 @@ export function PrepDock({ actions, onChangeCharacter }: {
                     <div className="shrink-0" style={{ height: DOCK_TURN_ROW_H_PX }}>{actions}</div>
                     <div className="flex shrink-0 justify-center" style={{ gap: RUNE_GAP_PX }}>
                         {powers.map((pickIndex) => (
-                            <div key={pickIds[pickIndex]} className="flex flex-col items-center">
+                            <PowerCell key={pickIds[pickIndex]} name={getAbility(pickIds[pickIndex]!)?.name}>
                                 {pickCell(pickIndex, powers, { size: 'rune' }, false)}
-                                <AbilityNameLabel name={getAbility(pickIds[pickIndex]!)?.name ?? ''} widthPx={RUNE_W_PX + RUNE_GAP_PX - 2} />
-                            </div>
+                            </PowerCell>
                         ))}
                         {Array.from({ length: openPicks }, (_, i) => (
-                            <EmptyRune
-                                key={`open-${i}`}
-                                number={PREP_ABILITY_SLOT_COUNT - openPicks + i + 1}
-                                // Whichever open slot it is dropped on, a card fills the first.
-                                highlight={i === 0 && hoverSlotIndex === pickIds.length}
-                            />
+                            <PowerCell key={`open-${i}`}>
+                                <EmptyRune
+                                    number={PREP_ABILITY_SLOT_COUNT - openPicks + i + 1}
+                                    // Whichever open slot it is dropped on, a card fills the first.
+                                    highlight={i === 0 && hoverSlotIndex === pickIds.length}
+                                />
+                            </PowerCell>
                         ))}
                     </div>
                 </div>
@@ -310,6 +310,16 @@ function EquipmentSlotCell({ gear: { slot, itemId }, diameterPx, showLabel, onOp
             <DropRing state={state} diameterPx={diameterPx} />
             {showLabel && <AbilityNameLabel name={name ?? slot.label} widthPx={diameterPx} muted={!name} />}
         </button>
+    );
+}
+
+/** A rune and the name under it. An empty one keeps the name's room, so runes don't move as slots fill and empty. */
+function PowerCell({ name = '', children }: { name?: string; children: React.ReactNode }) {
+    return (
+        <div className="flex flex-col items-center">
+            {children}
+            <AbilityNameLabel name={name} widthPx={RUNE_W_PX + RUNE_GAP_PX - 2} />
+        </div>
     );
 }
 

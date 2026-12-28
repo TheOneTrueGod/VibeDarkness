@@ -16,6 +16,7 @@ import { ABILITY_CARDS_STORY } from './entries/abilityCardsStory';
 import { ABILITY_TIMELINE_STORY } from './entries/abilityTimelineStory';
 import { STORY_BUTTONS_STORY } from './entries/storyButtonsStory';
 import { PREP_ABILITIES_STORY } from './entries/prepAbilitiesStory';
+import { CHARACTER_SELECT_STORY } from './entries/characterSelectStory';
 import { STORY_CHOICES_STORY } from './entries/storyChoicesStory';
 import { MISSION_MAP_STORY } from './entries/missionMapStory';
 import { VICTORY_MAP_PICKER_STORY } from './entries/victoryMapPickerStory';
@@ -66,7 +67,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'menu-ui',
         label: 'Menu UI Components',
-        entries: [LOBBY_SETTINGS_STORY, RESEARCH_CARDS_STORY, MISSION_MAP_STORY, PREP_ABILITIES_STORY, STORY_BUTTONS_STORY, STORY_CHOICES_STORY, STORY_BACKDROPS_STORY, FISHING_MINIGAME_STORY, VICTORY_MAP_PICKER_STORY, END_SCREENS_STORY],
+        entries: [LOBBY_SETTINGS_STORY, RESEARCH_CARDS_STORY, MISSION_MAP_STORY, CHARACTER_SELECT_STORY, PREP_ABILITIES_STORY, STORY_BUTTONS_STORY, STORY_CHOICES_STORY, STORY_BACKDROPS_STORY, FISHING_MINIGAME_STORY, VICTORY_MAP_PICKER_STORY, END_SCREENS_STORY],
     },
     {
         id: 'other',

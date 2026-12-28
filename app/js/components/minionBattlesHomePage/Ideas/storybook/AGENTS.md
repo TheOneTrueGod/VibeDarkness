@@ -32,6 +32,8 @@ Current entries: **Resources** (cost badges and in-game bars at several fills; `
 
 **Battle Dock** (`entries/battleDockStory.tsx`, under Battle UI Components: the battle's real bottom bar, `BattleDock`, over a drawn battlefield, with a real hero built from equipment. `core` is a core's id (`light`, `storm`, `winddancer`, ...), `weapons` 0-4, `utilities` 0-3, `powers` 1-8, `resources` 0-3; `mode` is `turns` or `realtime`; `state` is `turn`, `preview`, `waiting`, `reaction`, `combo` or `move` (in real time only `waiting` differs); `notices=1` adds a notice and teammate chips, `hurt=1` damage, an injury and a shield, `buffs` 0-8; `width` 280-1400 px is the battlefield's width, and the panel scales down when it is narrow. Link: `/campaign/ideas/storybook/battle-dock?state=reaction&notices=1`).
 
+**Character List** (`entries/characterSelectStory.tsx`, under Menu UI Components: `CharacterGrid` with the buttons and party status under it. `status` is `none`, `waiting`, `ready` or `nobody`, and nothing may move as it changes; `spectating` shows the big Ready button, `heroes` 1-8 the cards).
+
 **Battle Layout** (`entries/battleLayoutStory.tsx`, under Battle UI Components: `BattleUISlotLayout` with its side-column collapse chevrons and the real right column; `band=0` leaves out the bottom band, as in a battle).
 
 **Combat Log** (`entries/combatLogStory.tsx`, under Battle UI Components: the battle's right column. `tabs` is `log` or `terrain` (the open tab) or `none` (the log alone, as in real time), `unseen` 0-120 the badge on the Combat Log tab, `count` the lines, `objectives` and `height` the space around it).

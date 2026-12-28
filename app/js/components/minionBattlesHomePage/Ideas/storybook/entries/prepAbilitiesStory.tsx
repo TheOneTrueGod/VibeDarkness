@@ -31,6 +31,8 @@ const DEFAULT_WIDTH = 896;
 const KNOWLEDGE = { [KNOWLEDGE_EQUIPMENT_SLOT_CUSTOMIZATION_CORE]: {}, [KNOWLEDGE_EQUIPMENT_SLOT_UTILITY_1]: {} };
 /** One player, who has chosen a hero. */
 const PARTY = { allRequiredPlayersPresent: true, allSelected: true, atLeastOneCharacter: true, resolvedRequiredPlayers: [] };
+/** Another player the mission needs has not joined. */
+const PARTY_WAITING = { ...PARTY, allRequiredPlayersPresent: false, resolvedRequiredPlayers: [{ playerName: 'Ember', connectedPlayer: null }] };
 const TORCH = '005';
 
 /** `value` is the core's name in the URL, e.g. `light` or `bloodmage`. */
@@ -87,11 +89,13 @@ function useStorybookPrep(equipment: string[], known: number) {
     return { character: useMemo(() => fromCampaignCharacterData(data), [data]), loadouts, api };
 }
 
-function PrepPreview({ equipment, known, editing, tutorialStep, setTutorialStep }: {
+function PrepPreview({ equipment, known, editing, waiting, tutorialStep, setTutorialStep }: {
     equipment: string[];
     known: number;
     /** The view that has Back, as Edit Character does. */
     editing: boolean;
+    /** The party is waiting for a player to join. */
+    waiting: boolean;
     /** 0-based step shown, or null for no tutorial. */
     tutorialStep: number | null;
     setTutorialStep: (step: number | null) => void;
@@ -124,7 +128,7 @@ function PrepPreview({ equipment, known, editing, tutorialStep, setTutorialStep 
                     >
                         {!editing && (
                             <PrepCenter>
-                                <PrepNotice modifiersBlockReason={null} ready={ready} status={{ ...PARTY, allReady: ready }} />
+                                <PrepNotice modifiersBlockReason={null} ready={ready} status={{ ...(waiting ? PARTY_WAITING : PARTY), allReady: ready }} />
                             </PrepCenter>
                         )}
                     </CharacterSelectCenter>
@@ -157,6 +161,7 @@ function PrepStory({ values, setValue }: { values: StorybookControlValues; setVa
                     equipment={equipment}
                     known={known}
                     editing={controlBoolean(values, 'editing')}
+                    waiting={controlBoolean(values, 'waiting')}
                     tutorialStep={tutorial === 'off' ? null : Number(tutorial) - 1}
                     setTutorialStep={(step) => setValue('tutorial', step === null ? 'off' : String(step + 1))}
                 />
@@ -184,6 +189,7 @@ export const PREP_ABILITIES_STORY: StorybookEntry = {
         },
         { kind: 'toggle', id: 'torch', label: 'Torch equipped', defaultValue: true },
         { kind: 'toggle', id: 'editing', label: 'In Edit Character', defaultValue: false },
+        { kind: 'toggle', id: 'waiting', label: 'Waiting for a player', defaultValue: false },
         {
             kind: 'select',
             id: 'tutorial',

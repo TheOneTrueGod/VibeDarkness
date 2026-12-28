@@ -26,7 +26,16 @@ export function characterSelectStatus({
         : { text: 'At least one player must choose a character to start.', warns: false };
 }
 
+/** Always one line tall, also with nothing to say, so what is around it stays where it is as the status changes. */
 export function CharacterSelectStatus(props: CharacterSelectStatusProps) {
     const status = characterSelectStatus(props);
-    return status && <p className={`py-1 text-sm ${status.warns ? 'text-yellow-400/80' : 'text-muted'}`}>{status.text}</p>;
+    return (
+        <p
+            role="status"
+            title={status?.text}
+            className={`h-7 max-w-full truncate text-xs leading-7 sm:text-sm sm:leading-7 ${status?.warns ? 'text-yellow-400/80' : 'text-muted'}`}
+        >
+            {status?.text}
+        </p>
+    );
 }

@@ -64,17 +64,20 @@ export function CharacterSelectFooter({
     );
 
     return (
-        <div className="flex shrink-0 flex-wrap items-center justify-center gap-4 px-5 py-4">
-            {onBack ? (
-                <button type="button" className={SECONDARY_BUTTON} onClick={onBack}>
-                    Back
-                </button>
-            ) : showEditCharacter && (
-                <button type="button" className={SECONDARY_BUTTON} onClick={onOpenEditor}>
-                    Edit Character
-                </button>
-            )}
-            {readyBtn}
+        <div className="flex shrink-0 flex-col items-center px-5 pt-4">
+            <div className="flex flex-wrap items-center justify-center gap-4">
+                {onBack ? (
+                    <button type="button" className={SECONDARY_BUTTON} onClick={onBack}>
+                        Back
+                    </button>
+                ) : showEditCharacter && (
+                    <button type="button" className={SECONDARY_BUTTON} onClick={onOpenEditor}>
+                        Edit Character
+                    </button>
+                )}
+                {readyBtn}
+            </div>
+            {/* On its own line: beside the buttons it would push them aside whenever it came or went. */}
             {!onBack && <CharacterSelectStatus {...status} />}
         </div>
     );
