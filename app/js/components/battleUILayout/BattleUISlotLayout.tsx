@@ -6,6 +6,7 @@
  * clips at that size); an omitted slot still renders its container, just empty. The one exception: with
  * `collapsibleColumns`, the player can hide either side column to widen the center. With `showBottomBand`
  * off (the battle, whose bar floats over the center) there is no bottom band and the columns run to the floor.
+ * With `showRightColumn` off (character select) there is no right column and the center takes its width.
  */
 import React from 'react';
 import ColumnCollapseButton from './ColumnCollapseButton';
@@ -30,6 +31,8 @@ interface BattleUISlotLayoutProps {
     leftColumn?: React.ReactNode;
     center: React.ReactNode;
     rightColumn?: React.ReactNode;
+    /** Set false to leave out the right column; its slot is then ignored. Defaults to true. */
+    showRightColumn?: boolean;
     /** Adds the double-chevron buttons that hide and bring back the side columns (the battle). */
     collapsibleColumns?: {
         leftLabel: string;
@@ -55,6 +58,7 @@ export default function BattleUISlotLayout({
     leftColumn,
     center,
     rightColumn,
+    showRightColumn = true,
     collapsibleColumns,
     bottomLeftCorner,
     bottomLeftCornerPadded = true,
@@ -67,7 +71,7 @@ export default function BattleUISlotLayout({
     const [leftCollapsedPref, toggleLeft] = useColumnCollapsed('left');
     const [rightCollapsedPref, toggleRight] = useColumnCollapsed('right');
     const leftCollapsed = collapsibleColumns != null && leftCollapsedPref;
-    const rightCollapsed = collapsibleColumns != null && rightCollapsedPref;
+    const rightCollapsed = showRightColumn && collapsibleColumns != null && rightCollapsedPref;
     const floatingRight = rightCollapsed ? collapsibleColumns?.rightColumnCompact : null;
     // Center overlays anchored to the right read `--battle-overlay-right` to stay clear of the floating panel.
     const centerStyle = floatingRight ? ({ '--battle-overlay-right': '20rem' } as React.CSSProperties) : undefined;
@@ -118,16 +122,18 @@ export default function BattleUISlotLayout({
                                     label={collapsibleColumns.leftLabel}
                                     onToggle={toggleLeft}
                                 />
-                                <ColumnCollapseButton
-                                    side="right"
-                                    collapsed={rightCollapsed}
-                                    label={collapsibleColumns.rightLabel}
-                                    onToggle={toggleRight}
-                                />
+                                {showRightColumn && (
+                                    <ColumnCollapseButton
+                                        side="right"
+                                        collapsed={rightCollapsed}
+                                        label={collapsibleColumns.rightLabel}
+                                        onToggle={toggleRight}
+                                    />
+                                )}
                             </>
                         )}
                     </div>
-                    {!rightCollapsed && (
+                    {showRightColumn && !rightCollapsed && (
                         <div className="flex w-80 shrink-0 min-h-0 flex-col overflow-hidden border-r border-border-custom">
                             {rightColumn}
                         </div>

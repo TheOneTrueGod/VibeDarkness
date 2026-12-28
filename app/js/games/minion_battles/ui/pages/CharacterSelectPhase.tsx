@@ -94,7 +94,7 @@ interface CharacterSelectPhaseProps {
     lobbyId?: string;
     /** Header slot content, forwarded from GameScreen via Game.tsx. */
     headerSlot?: React.ReactNode;
-    /** Right column slot content (lobby sidebar), forwarded from GameScreen via Game.tsx. */
+    /** Lobby sidebar (Ping / Leave), forwarded from GameScreen via Game.tsx. */
     sidebarSlot?: React.ReactNode;
     /** Loading/resync overlay, forwarded from GameScreen via Game.tsx. */
     centerOverlay?: React.ReactNode;

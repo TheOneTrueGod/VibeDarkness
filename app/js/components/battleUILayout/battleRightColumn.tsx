@@ -10,6 +10,21 @@
 import React from 'react';
 import ColumnSlotLobbySidebar from './ColumnSlotLobbySidebar';
 
+type LobbySidebarElement = React.ReactElement<{
+    children?: React.ReactNode;
+    childrenMinHeightPx?: number;
+    inline?: boolean;
+}>;
+
+function isLobbySidebar(node: React.ReactNode): node is LobbySidebarElement {
+    return React.isValidElement(node) && node.type === ColumnSlotLobbySidebar;
+}
+
+/** GameScreen's lobby sidebar at its natural height, to place inside another region instead of its own column. */
+export function inlineLobbySidebar(sidebarSlot: React.ReactNode): React.ReactNode {
+    return isLobbySidebar(sidebarSlot) ? React.cloneElement(sidebarSlot, { inline: true }) : sidebarSlot;
+}
+
 export function battleRightColumn(
     sidebarSlot: React.ReactNode,
     combatLog: React.ReactNode,
@@ -25,13 +40,10 @@ export function battleRightColumn(
         ) : (
             sidebar
         );
-    if (
-        React.isValidElement<{ children?: React.ReactNode; childrenMinHeightPx?: number; inline?: boolean }>(sidebarSlot)
-        && sidebarSlot.type === ColumnSlotLobbySidebar
-    ) {
+    if (isLobbySidebar(sidebarSlot)) {
         return {
             rightColumn: React.cloneElement(sidebarSlot, { childrenMinHeightPx: combatLogMinHeightPx }, combatLog),
-            rightColumnCompact: withExtra(React.cloneElement(sidebarSlot, { inline: true })),
+            rightColumnCompact: withExtra(inlineLobbySidebar(sidebarSlot)),
         };
     }
     return {

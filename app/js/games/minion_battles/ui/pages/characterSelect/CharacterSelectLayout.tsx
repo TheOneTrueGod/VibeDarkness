@@ -1,5 +1,6 @@
 import React from 'react';
 import BattleUISlotLayout from '../../../../../components/battleUILayout/BattleUISlotLayout';
+import { inlineLobbySidebar } from '../../../../../components/battleUILayout/battleRightColumn';
 import { PREP_ABILITY_SLOT_COUNT } from '../../../storylines/questPrepLoadout';
 import { dockClearance, dockWidth } from '../../components/battleDock/battleDockLayout';
 import { useDockPlacement } from '../../components/battleDock/DockShell';
@@ -10,7 +11,7 @@ const DOCK_WIDTH_PX = dockWidth(PREP_ABILITY_SLOT_COUNT, true);
 export interface CharacterSelectLayoutProps {
     /** Header slot content, forwarded from GameScreen via Game.tsx. */
     headerSlot?: React.ReactNode;
-    /** Right column slot content (lobby sidebar), forwarded from GameScreen via Game.tsx. */
+    /** Lobby sidebar (Ping / Leave), shown at the foot of the left column; forwarded from GameScreen via Game.tsx. */
     sidebarSlot?: React.ReactNode;
     /** Left column slot content (player statuses). */
     leftColumn?: React.ReactNode;
@@ -22,7 +23,7 @@ export interface CharacterSelectLayoutProps {
     centerOverlay?: React.ReactNode;
     /**
      * Full-bleed center background (same cover treatment as pre-mission story).
-     * Overlay content stays in the padded max-width column.
+     * Overlay content stays in the padded column.
      */
     backgroundImage?: string;
     /** Drawn behind the center in place of an image (e.g. the mission map). */
@@ -46,7 +47,7 @@ export function CharacterSelectCenter({ backgroundImage, backdrop, dock, centerO
                 />
             )}
             <div
-                className="relative z-10 mx-auto flex h-full w-full max-w-[1200px] min-h-0 flex-col px-3 sm:px-6"
+                className="relative z-10 flex h-full w-full min-h-0 flex-col px-3 sm:px-6"
                 style={dock ? { paddingBottom: dockClearance(DOCK_WIDTH_PX, placement?.width ?? DOCK_WIDTH_PX * 2) } : undefined}
             >
                 {children}
@@ -58,8 +59,8 @@ export function CharacterSelectCenter({ backgroundImage, backdrop, dock, centerO
 }
 
 /**
- * Character-select shell: the regions the battle has (header, left column, center, right sidebar, no bottom band), so
- * the Prepare screen's bar is where the battle's will be.
+ * Character-select shell: the battle's header, left column and center. There is no right column (it would hold only
+ * Ping / Leave, which sit at the foot of the left column), so the map and the character editor get its width.
  */
 export default function CharacterSelectLayout({
     headerSlot,
@@ -79,9 +80,10 @@ export default function CharacterSelectLayout({
                 <>
                     <div className="min-h-0 flex-1">{leftColumn}</div>
                     {leftColumnFoot && <div className="shrink-0 border-t border-border-custom p-3">{leftColumnFoot}</div>}
+                    {sidebarSlot && <div className="shrink-0">{inlineLobbySidebar(sidebarSlot)}</div>}
                 </>
             )}
-            rightColumn={sidebarSlot}
+            showRightColumn={false}
             showBottomBand={false}
             center={(
                 <CharacterSelectCenter backgroundImage={backgroundImage} backdrop={backdrop} dock={dock} centerOverlay={centerOverlay}>
