@@ -607,6 +607,20 @@ function runSelfTest(): int
     $bunker = $charTo(['id' => 'b', 'version' => 9, 'equipment' => ['006', '007']], 10)['data'];
     $check('character v10: a core without a utility slot gets no torch', $bunker['equipment'] === ['006', '007']);
 
+    // --- Character v11: Punch after the weapons in the saved order -----------------------------------
+    $v11 = $charTo([
+        'id' => 'p', 'version' => 10, 'lastMissionAbilityIds' => ['0120', '0101', '0112', '0601'],
+        'activeQuestRuns' => ['r' => ['questCharacter' => ['selectedAbilityIds' => ['0101', '0117', 'throw_rock']]]],
+    ], 11);
+    $check('character v11: Punch last on the character, a Training punch last on the quest snapshot',
+        $v11['data']['lastMissionAbilityIds'] === ['0101', '0112', '0601', '0120']
+        && $v11['data']['activeQuestRuns']['r']['questCharacter']['selectedAbilityIds'] === ['0101', 'throw_rock', '0117'],
+        json_encode($v11['data']));
+    $plain = ['id' => 'n', 'version' => 11, 'lastMissionAbilityIds' => ['0120', '0112']];
+    $check('character v11: an order chosen afterwards is kept', $charTo($plain, 11) === ['data' => $plain, 'changed' => false]);
+    $none = $charTo(['id' => 'e', 'version' => 10], 11)['data'];
+    $check('character v11: nothing saved, nothing added', $none === ['id' => 'e', 'version' => 11], json_encode($none));
+
     echo $fail === 0 ? "Self-test passed.\n" : "Self-test FAILED ({$fail}).\n";
     return $fail === 0 ? 0 : 1;
 }

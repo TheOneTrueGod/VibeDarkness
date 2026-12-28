@@ -24,10 +24,12 @@ namespace App\SaveData;
  * v9: Mission rename. `missionId` `the_lonely_castle` -> `east_of_the_cave`.
  * v10: Torch is an equipped utility item (005) instead of a card on every core. Added to the character and
  *     every active quest snapshot, except with the Weapons Core (006), which has no utility slot.
+ * v11: Punch comes with every weapon as its secondary ability instead of with the core, so it goes after the
+ *     weapon's own abilities: last in the saved ability order, here and on every active quest snapshot.
  */
 final class CharacterMigrations
 {
-    public const CURRENT_VERSION = 10;
+    public const CURRENT_VERSION = 11;
 
     /**
      * Frozen (v3): swap research node => [old tree, upgrade item, base item it replaces]. Within a base item
@@ -127,6 +129,7 @@ final class CharacterMigrations
             7 => [self::class, 'v7ToV8'],
             8 => [self::class, 'v8ToV9'],
             9 => [self::class, 'v9ToV10'],
+            10 => [self::class, 'v10ToV11'],
         ];
     }
 
@@ -323,6 +326,38 @@ final class CharacterMigrations
         foreach (is_array($data['activeQuestRuns'] ?? null) ? $data['activeQuestRuns'] : [] as $runId => $run) {
             if (is_array($run) && is_array($run['questCharacter'] ?? null)) {
                 $data['activeQuestRuns'][$runId]['questCharacter'] = self::equipTorch($run['questCharacter']);
+            }
+        }
+        return $data;
+    }
+
+    /** Frozen (v11): Punch and the Training punches that replace it. */
+    public const V11_PUNCH_ABILITY_IDS = ['0120', '0116', '0117', '0118', '0119'];
+
+    /**
+     * Saved ability order with Punch last. Each section of the bar keeps its own order, so this puts Punch
+     * after the weapons and moves nothing else.
+     *
+     * @return list<mixed>
+     */
+    public static function punchLast(array $abilityIds): array
+    {
+        $isPunch = static fn (mixed $id): bool => in_array($id, self::V11_PUNCH_ABILITY_IDS, true);
+        return [
+            ...array_filter(array_values($abilityIds), static fn (mixed $id): bool => !$isPunch($id)),
+            ...array_filter(array_values($abilityIds), $isPunch),
+        ];
+    }
+
+    public static function v10ToV11(array $data): array
+    {
+        if (is_array($data['lastMissionAbilityIds'] ?? null)) {
+            $data['lastMissionAbilityIds'] = self::punchLast($data['lastMissionAbilityIds']);
+        }
+        foreach (is_array($data['activeQuestRuns'] ?? null) ? $data['activeQuestRuns'] : [] as $runId => $run) {
+            if (is_array($run) && is_array($run['questCharacter']['selectedAbilityIds'] ?? null)) {
+                $data['activeQuestRuns'][$runId]['questCharacter']['selectedAbilityIds']
+                    = self::punchLast($run['questCharacter']['selectedAbilityIds']);
             }
         }
         return $data;
