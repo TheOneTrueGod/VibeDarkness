@@ -95,6 +95,7 @@ function parseTestResults() {
         'run',
         'test:all',
         '--',
+        '--really-run-full',
         '--reporter=json',
         `--outputFile=${outputFile}`,
     ]);

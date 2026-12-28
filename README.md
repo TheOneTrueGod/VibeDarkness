@@ -55,7 +55,8 @@ npm run dev    # Vite dev server on localhost:5173 (proxies API calls)
 ## Testing
 
 ```bash
-npm test
+npx vitest run path/to/File.test.ts    # the tests you need
+npm run test:all -- --really-run-full  # everything (many minutes)
 ```
 
 ## Production Build

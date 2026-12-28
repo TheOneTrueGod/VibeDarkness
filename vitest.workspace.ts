@@ -1,4 +1,7 @@
 import { defineWorkspace } from 'vitest/config';
+import { guardFullSuite } from './scripts/fullSuiteGuard';
+
+guardFullSuite();
 
 /** Sim-only files: keep out of the unit project via matching exclude globs. */
 const SIM_INCLUDE = [

@@ -16,6 +16,8 @@ Scripts:
 - **`npm run test:sim`** — headless AbilityTest / sim project
 - **`npm run test:all`** — both projects (full suite; CI / when the user asks)
 
+A whole `test` or `test:all` run (or a bare `npx vitest run`) stops with an error unless you pass `-- --really-run-full`; the check is `scripts/fullSuiteGuard.ts`. If you hit it, name your test files instead; confirm only when the user asked for the full suite.
+
 Vitest discovery lives in `vitest.workspace.ts` (unit + sim). Root `vite.config.ts` keeps shared `globals` / `environment` / `setupFiles` only.
 
 ## Committing

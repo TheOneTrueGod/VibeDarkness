@@ -7,6 +7,8 @@ description: How to pick the smallest Vitest run for a change. Use after code ed
 
 **Vitest, not Jest.** Scripts: **`npm run test`** = unit project; **`npm run test:sim`** = headless AbilityTest / sim project; **`npm run test:all`** = both. **`npm run test:playthrough`** = bots playing whole missions; slow, **only when the user asks** (see **mission-playthroughs**), and in none of the other scripts. Full-suite backstop: **`npm run ci`** (30-minute loop: lint, `test:all`, `tsc`).
 
+A whole `test` or `test:all` run (or a bare `npx vitest run`) stops with an error unless you pass `-- --really-run-full`; the check is `scripts/fullSuiteGuard.ts`. If you hit it, name your test files instead; confirm only when the user asked for the full suite.
+
 After a code change, run the **smallest** set that still covers what you changed. For small and medium changes that set is **explicit test files** (`npx vitest run path/to/A.test.ts`). `npx vitest run --changed` and `npm run test` (unit project) stay available for deliberate broader **unit** checks; they are not the default when a smaller file list exists.
 
 ## Picking the minimal set (in order)

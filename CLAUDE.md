@@ -25,6 +25,8 @@ Scripts:
 
 **Test functionality, not content.** Don't write tests that pin authored content: story text, the number of narrator pages or phrases, a mission's `preMissionStory` shape. Content changes as it is written, so those tests break on every edit without catching bugs. When wiring story content into a mission, rely on the type-check and existing tests; add tests only for mechanics (helpers, engine behaviour, objectives, spawns).
 
+A whole `test` or `test:all` run (or a bare `npx vitest run`) stops with an error unless you pass `-- --really-run-full`; the check is `scripts/fullSuiteGuard.ts`. If you hit it, name your test files instead; confirm only when the user asked for the full suite.
+
 Vitest discovery lives in `vitest.workspace.ts` (unit + sim, plus playthrough when named). Root `vite.config.ts` keeps shared `globals` / `environment` / `setupFiles` only.
 
 ## Committing
