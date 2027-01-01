@@ -9,6 +9,8 @@ import React, { useRef, useEffect, useCallback } from 'react';
 import { GameRenderer } from '../../game/GameRenderer';
 import type { GameEngine } from '../../game/GameEngine';
 import type { Camera } from '../../game/Camera';
+import { SceneCamera } from '../../game/SceneCamera';
+import { findSpeakingUnitId } from '../../game/effect_defs/speechEffects';
 import { canStartDragPan } from './canStartDragPan';
 
 /** A width change this big resizes even within one bucket (a side column hidden or shown). */
@@ -96,6 +98,7 @@ export default function BattleCanvas({
     const autoFollowPausedUntilRef = useRef(0);
     const resumeAutoFollowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const keysHeldRef = useRef<Set<string>>(new Set());
+    const sceneCameraRef = useRef(new SceneCamera());
 
     const PAN_SPEED = 10;
 
@@ -158,8 +161,17 @@ export default function BattleCanvas({
                     }
                 }
 
+                // A scene shows whoever is speaking, then gives the view back.
+                const speakerId = followLocalPlayer && engine.isSceneActive ? findSpeakingUnitId(engine.effects) : null;
+                const sceneMovesCamera = sceneCameraRef.current.update(
+                    camera,
+                    speakerId ? (engine.getUnit(speakerId) ?? null) : null,
+                    dragStateRef.current?.dragging === true || Date.now() < autoFollowPausedUntilRef.current,
+                    realDt,
+                );
+
                 // Follow local player's unit
-                const playerUnit = followLocalPlayer ? engine.getLocalPlayerUnit() : null;
+                const playerUnit = followLocalPlayer && !sceneMovesCamera ? engine.getLocalPlayerUnit() : null;
                 if (playerUnit) {
                     camera.setFocusTarget(playerUnit.x, playerUnit.y, playerUnit.radius);
                     const debugPauseUntil = (window as unknown as { __minionBattlesDebugAutoFollowPausedUntil?: number })

@@ -5,6 +5,7 @@
 import { BASE_PACE_MAX, BASE_PACE_MIN } from '../battleRules';
 import { FIXED_DT } from '../gameConstants';
 import {
+    MAX_SCENE_TICK_SECONDS,
     MAX_TIME_STOP_TICK_SECONDS,
     WORLD_PACE_MIN,
     type FrozenHitPolicy,
@@ -22,6 +23,8 @@ export interface TimeStop {
     exemptRate: number;
     /** The Time Stop def's own policy. Undefined = not specified (per-hit option, then the engine default decide). */
     frozenHitPolicy?: FrozenHitPolicy;
+    /** An authored scene plays during the stop: see {@link StartTimeStopSpec.scene}. Omitted unless true. */
+    scene?: true;
 }
 
 export interface StartTimeStopSpec {
@@ -31,6 +34,12 @@ export interface StartTimeStopSpec {
     exemptActorIds?: readonly string[];
     exemptRate?: number;
     frozenHitPolicy?: FrozenHitPolicy;
+    /**
+     * The battle stands still while an authored scene plays (spoken lines, an echo). Nobody is asked for orders
+     * from the tick it starts on, it may last up to `MAX_SCENE_TICK_SECONDS`, and base pace does not stretch it:
+     * what it shows runs on wall time.
+     */
+    scene?: boolean;
 }
 
 export interface SerializedTimeManager {
@@ -106,17 +115,20 @@ export class TimeManager {
 
     /** Single entry point to start a Time Stop (duration clamped). `currentTick` = `engine.gameTick`. */
     startTimeStop(spec: StartTimeStopSpec, currentTick: number): TimeStop {
-        const seconds = Math.min(MAX_TIME_STOP_TICK_SECONDS, Math.max(0, spec.durationTickSeconds));
+        const scene = spec.scene === true;
+        const longest = scene ? MAX_SCENE_TICK_SECONDS : MAX_TIME_STOP_TICK_SECONDS;
+        const seconds = Math.min(longest, Math.max(0, spec.durationTickSeconds));
         const ticks = seconds / FIXED_DT;
         const stop: TimeStop = {
             id: `timestop_${this.nextTimeStopSeq++}`,
             sourceActorId: spec.sourceActorId ?? null,
             startTick: currentTick,
             // Exempt actors step at base pace, so a slower battle needs more ticks for the same action.
-            durationTicks: Math.max(1, Math.round(this._basePace === 1 ? ticks : ticks / this._basePace)),
+            durationTicks: Math.max(1, Math.round(this._basePace === 1 || scene ? ticks : ticks / this._basePace)),
             exemptActorIds: [...(spec.exemptActorIds ?? [])],
             exemptRate: spec.exemptRate ?? 1,
             ...(spec.frozenHitPolicy !== undefined ? { frozenHitPolicy: spec.frozenHitPolicy } : {}),
+            ...(scene ? { scene } : {}),
         };
         this.timeStops.push(stop);
         return stop;
@@ -159,6 +171,11 @@ export class TimeManager {
 
     get isTimeStopActive(): boolean {
         return this.timeStops.length > 0;
+    }
+
+    /** An authored scene is playing (a `scene` stop), from the tick that starts it on. */
+    get isSceneActive(): boolean {
+        return this.timeStops.some((s) => s.scene === true);
     }
 
     /** Remove stops that have run their tick-time duration before `tickToRun`. Returns the ended stops. */

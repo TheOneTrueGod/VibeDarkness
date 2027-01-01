@@ -472,7 +472,7 @@ export function deserializeEngine(
     engine.registerCoreEventListeners();
 
     // Infer parallel waiters for legacy checkpoints that omit the field.
-    if (!engine.waitingForOrders && opts?.inferMissingOrderPause !== false) {
+    if (!engine.waitingForOrders && !engine.isSceneActive && opts?.inferMissingOrderPause !== false) {
         const inferredWaiters: OrderWaiter[] = [];
         for (const unit of engine.units) {
             if (!unit.active) continue;

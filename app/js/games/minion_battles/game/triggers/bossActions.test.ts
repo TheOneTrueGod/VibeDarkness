@@ -5,7 +5,7 @@ import { TerrainManager } from '../../terrain/TerrainManager';
 import { TerrainType } from '../../terrain/TerrainType';
 import { setBattleVariable } from '../battleVariables';
 import { getEffectDef } from '../effect_defs';
-import { SPEECH_EFFECT_TYPE, speechSeconds } from '../effect_defs/speechEffects';
+import { findSpeakingUnitId, SPEECH_EFFECT_TYPE, speechSeconds } from '../effect_defs/speechEffects';
 import { FIXED_DT } from '../gameConstants';
 import { GameEngine } from '../GameEngine';
 import { resetGameObjectIdCounter } from '../GameObject';
@@ -118,16 +118,52 @@ describe('speak', () => {
         expect(engine.storyPauseActive).toBe(false);
     });
 
+    /** One tick with nobody giving orders. */
+    const stepUnanswered = (engine: GameEngine) =>
+        (engine as unknown as { fixedUpdate(dt: number): void }).fixedUpdate(FIXED_DT);
+
     it('holds the battle for all of them, past what a Time Stop allows, then lets go', () => {
         expect(total).toBeGreaterThan(MAX_TIME_STOP_TICK_SECONDS);
         const engine = setup(true);
         const from = engine.gameTime;
-        expect(engine.storyPauseActive).toBe(true);
-        const ticks = Math.ceil(total / FIXED_DT);
-        for (let i = 0; i < ticks && engine.gameTime < from + total - 2 * FIXED_DT; i++) step(engine);
-        expect(engine.storyPauseActive).toBe(true);
-        for (let i = 0; i < 4; i++) step(engine);
-        expect(engine.storyPauseActive).toBe(false);
+        const ticks = Math.round(total / FIXED_DT);
+        for (let i = 0; i < ticks; i++) stepUnanswered(engine);
+        // The battle stood still: no round time, no cast and no cooldown went by.
+        expect(engine.gameTime).toBe(from);
+        expect(engine.isSceneActive).toBe(true);
+        stepUnanswered(engine);
+        expect(engine.isSceneActive).toBe(false);
+        expect(engine.gameTime).toBeGreaterThan(from);
+    });
+
+    it('plays on with a free hero and nobody giving orders, and asks for them when it is over', () => {
+        const engine = setup(true);
+        expect(engine.waitingForOrders).toBeNull();
+        expect(engine.isSimulationHalted).toBe(false);
+        expect(findSpeakingUnitId(engine.effects)).toBe('boss');
+        for (let i = 0; i < Math.round(total / FIXED_DT); i++) {
+            stepUnanswered(engine);
+            expect(engine.waitingForOrders).toBeNull();
+        }
+        stepUnanswered(engine);
+        expect(engine.waitingForOrders?.waiters.map((w) => w.unitId)).toEqual(['hero']);
+    });
+
+    it('is as long as its lines at any battle speed', () => {
+        const engine = makeEngine([{ type: 'speak', lines: LINES, holdBattle: true }]);
+        engine.timeManager.setBasePace(0.5);
+        addUnit(engine, 'hero', 2, 'hero');
+        addUnit(engine, 'boss', 8, 'boss');
+        fire(engine);
+        expect(engine.timeManager.timeStops.map((s) => s.durationTicks)).toEqual([Math.round(total / FIXED_DT)]);
+    });
+
+    it('a battle restored in the middle of it does not ask for orders either', () => {
+        const engine = setup(true);
+        const restored = GameEngine.fromJSON(engine.toJSON(), 'p1', engine.terrainManager);
+        engines.push(restored);
+        expect(restored.isSceneActive).toBe(true);
+        expect(restored.waitingForOrders).toBeNull();
     });
 });
 

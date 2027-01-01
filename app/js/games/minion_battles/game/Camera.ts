@@ -106,10 +106,10 @@ export class Camera {
 
     /**
      * Keep the target centred: no dead zone, and the same motion at any frame rate. `dt` is the frame
-     * time in seconds. The map bounds still apply.
+     * time in seconds, `rate` how fast the gap closes per second. The map bounds still apply.
      */
-    followLocked(targetX: number, targetY: number, dt: number): void {
-        const blend = 1 - Math.exp(-this.lockedFollowRate * Math.max(0, dt));
+    followLocked(targetX: number, targetY: number, dt: number, rate: number = this.lockedFollowRate): void {
+        const blend = 1 - Math.exp(-rate * Math.max(0, dt));
         this.x += (targetX - this.x) * blend;
         this.y += (targetY - this.y) * blend;
         this.clamp();

@@ -346,6 +346,11 @@ export class GameEngine implements EngineContext {
     get gameTime(): number { return this.state.gameTime; }
     set gameTime(v: number) { this.state.gameTime = v; }
 
+    /** An authored scene (spoken lines, an echo) plays while the battle stands still. */
+    get isSceneActive(): boolean {
+        return this.state.timeManager.isSceneActive;
+    }
+
     /** World seconds per tick / FIXED_DT, base pace included (1 normal, 0 Time Stop). Resolved at the start of each tick. */
     get worldPace(): number {
         return this.state.timeManager.worldPace;

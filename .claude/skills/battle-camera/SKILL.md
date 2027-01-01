@@ -78,6 +78,8 @@ this.gameContainer.y = -camera.y * camera.zoom + camera.screenCenterY;
 - `centerOn(wx, wy)` — auto-follow with dead zone (centre 50% of the clear area); smooth lerp.
 - `snapTo(wx, wy)` — instant snap.
 
+**Scenes:** while a scene plays (`engine.isSceneActive`, see `game/triggers/AGENTS.md`), `SceneCamera` (`game/SceneCamera.ts`) glides to whoever is speaking if they are not well in view, and back afterwards. Panning by hand wins, for the same 5 s as auto-follow.
+
 **Drag pan:** screen-space pixel delta must be divided by `zoom` before calling `panBy` so the map moves naturally under the cursor.
 
 **WASD/arrow keys:** use world-space speed directly; no zoom division needed.

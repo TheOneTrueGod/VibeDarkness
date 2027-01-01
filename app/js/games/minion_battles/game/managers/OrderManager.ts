@@ -198,6 +198,9 @@ export class OrderManager {
         if (!unit.isPlayerControlled() || !unit.canAct() || !unit.isAlive()) return false;
         // A frozen unit (tempo 0) cannot act, so it never owes an order (see game/time/AGENTS.md).
         if (unit.localFrozen) return false;
+        // Units only freeze on the tick after a stop starts, so a scene has to be asked itself: a pause formed on
+        // its first tick would hold its lines until somebody gave an order.
+        if (this.ctx.timeManager?.isSceneActive) return false;
         // A held unit's order pauses wait for whoever holds them (the Active Frame Time Lock holds its casters
         // until it releases them with one pause of its own).
         if (this.ctx.isUnitOrderPauseHeld?.(unit.id)) return false;

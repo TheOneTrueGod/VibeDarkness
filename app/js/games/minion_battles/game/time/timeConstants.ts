@@ -14,6 +14,8 @@ export const WORLD_PACE_MIN = 0.01;
 
 /** Hard cap (tick-time seconds) on any Time Stop; nothing can freeze the world indefinitely. */
 export const MAX_TIME_STOP_TICK_SECONDS = 5;
+/** The same cap for a `scene` stop, which plays authored lines and takes as long as they do. */
+export const MAX_SCENE_TICK_SECONDS = 60;
 
 /** Per-actor per-tick budget of step pieces; leftover local time is carried as `timeDebt`. */
 export const MAX_STEP_PIECES_PER_TICK = 64;

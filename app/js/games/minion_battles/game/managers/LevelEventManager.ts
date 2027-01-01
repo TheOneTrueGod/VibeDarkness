@@ -109,6 +109,9 @@ export class LevelEventManager {
             startTimeStop: (seconds) => {
                 this.ctx.startTimeStop({ durationTickSeconds: seconds });
             },
+            startScene: (seconds) => {
+                this.ctx.startTimeStop({ durationTickSeconds: seconds, scene: true });
+            },
         };
     }
 

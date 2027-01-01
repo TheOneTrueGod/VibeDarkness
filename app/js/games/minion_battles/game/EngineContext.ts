@@ -37,7 +37,7 @@ export interface EngineContext {
      */
     readonly worldPace: number;
     /** Per-actor step rates and the base pace (see `game/time`). Optional so lightweight test contexts can omit it. */
-    readonly timeManager?: Pick<import('./time/TimeManager').TimeManager, 'getStepRate' | 'basePace'>;
+    readonly timeManager?: Pick<import('./time/TimeManager').TimeManager, 'getStepRate' | 'basePace' | 'isSceneActive'>;
     /** `gameTick * FIXED_DT`. Always advances, even during Time Stop. */
     readonly tickTime: number;
     roundNumber: number;

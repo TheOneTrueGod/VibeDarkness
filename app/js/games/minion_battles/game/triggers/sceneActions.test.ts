@@ -291,24 +291,21 @@ describe('playEcho', () => {
         const engine = makeEngine([when('go', [play])]);
         const hero = addUnit(engine, 'hero', 5, 5, 'hero');
         go(engine);
-        step(engine); // The hero is free on this same tick, so the order pause and the stop start together.
-        expect(engine.waitingForOrders?.waiters.map((w) => w.unitId)).toEqual([hero.id]);
-        expect(engine.timeManager.isTimeStopActive).toBe(true);
+        step(engine); // The hero is free on this same tick, and is still not asked for an order.
+        expect(engine.waitingForOrders).toBeNull();
+        expect(engine.isSceneActive).toBe(true);
 
         const worldTime = engine.gameTime;
         const startTick = engine.gameTick;
-        answerOrders(engine);
-        // No more answers: nothing may ask for one until time resumes.
+        // No answers: nothing may ask for one until time resumes.
         for (let i = 0; i < ticksFor(1); i++) step(engine);
         expect(engine.gameTick).toBe(startTick + ticksFor(1));
         expect(engine.waitingForOrders).toBeNull();
         expect(engine.gameTime).toBe(worldTime);
-        expect(engine.state.orderMgr.hasAnyPendingOrderForUnit(hero.id)).toBe(true);
 
         step(engine);
         expect(engine.worldPace).toBe(1);
-        expect(engine.waitingForOrders).toBeNull(); // The kept order ran, so the hero does not owe another.
-        expect(engine.state.orderMgr.hasAnyPendingOrderForUnit(hero.id)).toBe(false);
+        expect(engine.waitingForOrders?.waiters.map((w) => w.unitId)).toEqual([hero.id]);
         runTicks(engine, 300);
         expect(engine.gameTime).toBeCloseTo(worldTime + 301 * FIXED_DT, 6);
         engine.destroy();

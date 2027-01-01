@@ -75,6 +75,7 @@ import { useBattleSessionLifecycle } from './battlePhase/useBattleSessionLifecyc
 import { useLobbyHostChangeLog } from './battlePhase/useLobbyHostChangeLog';
 import ObjectivesPopover from '../components/objectivesPopover/ObjectivesPopover';
 import { useObjectivesPresenter } from './battlePhase/useObjectivesPresenter';
+import { useSceneWaitsForCard } from './battlePhase/useSceneWaitsForCard';
 import { useBattleSidebarPolling } from './battlePhase/useBattleSidebarPolling';
 import { useBattleHudPanelsPolling } from './battlePhase/useBattleHudPanelsPolling';
 import type { VictorySnapshot } from '../../storylines/victoryHealthConversion';
@@ -459,6 +460,7 @@ export default function BattlePhase({
     });
 
     const objectivesPhase = objectivesPresenter.state.phase;
+    useSceneWaitsForCard(sessionRef, objectivesPhase === 'intro');
     const objectivesIntroSettled =
         (MISSION_MAP[missionId]?.battleObjectives?.length ?? 0) === 0 ||
         (objectivesPhase !== 'hidden' && objectivesPhase !== 'intro' && objectivesPhase !== 'docking');

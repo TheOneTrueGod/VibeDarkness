@@ -76,6 +76,17 @@ export function createSpeechEffects(
     return { effects, seconds };
 }
 
+/** Id of the unit whose line is up right now, if any: who a scene's camera shows. */
+export function findSpeakingUnitId(effects: readonly Effect[]): string | null {
+    for (const effect of effects) {
+        if (effect.effectType !== SPEECH_EFFECT_TYPE) continue;
+        const from = effect.delay ?? 0;
+        if (effect.elapsed < from || effect.elapsed >= from + effect.duration) continue;
+        return (effect.effectData as unknown as SpeechData).unitId;
+    }
+    return null;
+}
+
 export const speechEffectDef: IEffectDef = {
     createVisual(effect: Effect): Container {
         const data = effect.effectData as unknown as SpeechData;

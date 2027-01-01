@@ -62,6 +62,8 @@ export interface TriggerActionHost {
     paintTerrain?(cells: readonly { col: number; row: number }[], terrain: TerrainType): void;
     /** Stop time for `seconds` of tick time with nobody exempt. */
     startTimeStop?(seconds: number): void;
+    /** Hold the battle for `seconds` while a scene plays; nobody is asked for orders (`StartTimeStopSpec.scene`). */
+    startScene?(seconds: number): void;
 }
 
 /**
@@ -188,14 +190,9 @@ function spawnsNearUnit(spawns: SpawnWaveEntry[], unit: Unit, radiusTiles: numbe
     }));
 }
 
-/** The story pause reason of a `speak` that holds the battle. */
-export const SPEECH_PAUSE_REASON = 'speech';
-
 /** The least the manager reads; the rest of the engine is there in a battle and missing in bare tests. */
 type TriggerContext = MissionConditionContext &
-    Partial<Pick<EngineContext, 'gameTick' | 'timeManager' | 'startStoryPause' | 'storyPauseActive'>> & {
-        readonly storyPauseEndsAt?: number | null;
-    };
+    Partial<Pick<EngineContext, 'gameTick' | 'timeManager'>>;
 
 export class TriggerManager {
     private triggers: TriggerDef[] = [];
@@ -511,16 +508,13 @@ export class TriggerManager {
         }
     }
 
-    /** Show the lines over their speakers; with `holdBattle`, a story pause as long as all of them together. */
+    /** Show the lines over their speakers; with `holdBattle`, as a scene the battle stands still for. */
     private speak(action: TriggerActionSpeak, host: TriggerActionHost): void {
         const { effects, seconds } = createSpeechEffects(action.lines, (characterId) =>
             this.ctx.units.find((u) => u.characterId === characterId && u.isAlive()),
         );
         for (const effect of effects) host.addEffect(effect);
-        if (!action.holdBattle || seconds <= 0) return;
-        // Not a Time Stop, which is capped. A hold already running is never cut short.
-        const left = this.ctx.storyPauseActive ? (this.ctx.storyPauseEndsAt ?? 0) - this.now() : 0;
-        this.ctx.startStoryPause?.(SPEECH_PAUSE_REASON, Math.max(seconds, left));
+        if (action.holdBattle && seconds > 0) host.startScene?.(seconds);
     }
 
     private playEcho(action: TriggerActionPlayEcho, host: TriggerActionHost): void {
@@ -528,7 +522,7 @@ export class TriggerManager {
         const echo = action.echoes[index];
         if (!echo) return;
         setBattleVariable(this.ctx, action.counterVariable, index + 1);
-        host.startTimeStop?.(echo.seconds);
+        host.startScene?.(echo.seconds);
         for (const effect of createEchoEffects(echo, action.at)) host.addEffect(effect);
     }
 

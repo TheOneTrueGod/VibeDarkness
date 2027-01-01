@@ -450,7 +450,7 @@ export function runKingFight(options: KingFightOptions): KingFightReport {
     function watch(on: GameEngine): void {
         const king = kingOf(on);
         const room = read(on, KING_ROOM_VARIABLE);
-        if (!on.storyPauseActive) report.roomSeconds[room] = (report.roomSeconds[room] ?? 0) + FIXED_DT;
+        if (!on.isSceneActive) report.roomSeconds[room] = (report.roomSeconds[room] ?? 0) + FIXED_DT;
         const isOpen = (unit: Unit): boolean => on.terrainManager!.isPassable(unit.x, unit.y);
 
         for (const hero of heroesOf(on)) {
@@ -482,7 +482,7 @@ export function runKingFight(options: KingFightOptions): KingFightReport {
         report.pulses = read(on, ALTAR_PULSES_VARIABLE);
 
         const casts = king !== undefined && king.activeAbilities.length > 0;
-        const isFighting = king !== undefined && !isBetween && !on.storyPauseActive && read(on, KING_BOARD_DARK_VARIABLE) < 1
+        const isFighting = king !== undefined && !isBetween && !on.isSceneActive && read(on, KING_BOARD_DARK_VARIABLE) < 1
             && !(options.mission === 'lastLight' && room === KING_ROOMS_TWO.yard);
         withoutCast = casts || !isFighting ? 0 : withoutCast + FIXED_DT;
         report.longestWithoutCast = Math.max(report.longestWithoutCast, withoutCast);

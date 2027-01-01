@@ -86,9 +86,10 @@ function wait(engine: GameEngine, seconds: number): void {
 
 /** To the end of his first words: the battle waits for them. */
 function hearHimOut(engine: GameEngine): void {
-    while (!engine.storyPauseActive && engine.gameTime < 1) tick(engine);
-    expect(engine.storyPauseActive).toBe(true);
-    while (engine.storyPauseActive && engine.gameTime < MOST_SECONDS) tick(engine);
+    while (!engine.isSceneActive && engine.gameTime < 1) tick(engine);
+    expect(engine.isSceneActive).toBe(true);
+    // The battle clock stands still meanwhile, and the scene has a longest length of its own.
+    while (engine.isSceneActive) tick(engine);
 }
 
 /** Down the middle, and out through the gate once it is open. */

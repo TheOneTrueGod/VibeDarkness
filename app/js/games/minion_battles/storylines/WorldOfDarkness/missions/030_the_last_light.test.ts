@@ -110,9 +110,9 @@ function run(engine: GameEngine, seconds: number, goal?: Goal, done?: () => bool
 
 /** Until the words that are about to come are over. */
 function hearHimOut(engine: GameEngine): void {
-    run(engine, 1, undefined, () => engine.storyPauseActive);
-    expect(engine.storyPauseActive).toBe(true);
-    run(engine, WORDS_SECONDS, undefined, () => !engine.storyPauseActive);
+    run(engine, 1, undefined, () => engine.isSceneActive);
+    expect(engine.isSceneActive).toBe(true);
+    run(engine, WORDS_SECONDS, undefined, () => !engine.isSceneActive);
 }
 
 describe('The Last Light, for a party that walks in the light', () => {
@@ -261,7 +261,8 @@ describe('The Last Light', () => {
         setBattleVariable(engine, KING_SHADOWS_OUT_VARIABLE, out);
         setBattleVariable(engine, KING_SHADOWS_HOME_VARIABLE, home);
         setBattleVariable(engine, KING_SHADOWS_EATEN_VARIABLE, eaten);
-        run(engine, 0.1);
+        // The clock stands still while he speaks, so stop there or the words are over before this returns.
+        run(engine, 0.1, undefined, () => engine.isSceneActive);
     }
 
     it('does not pulse while a shadow is loose, nor when all of them are eaten', () => {
