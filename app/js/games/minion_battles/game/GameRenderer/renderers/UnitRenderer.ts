@@ -45,6 +45,7 @@ import { resolveCastTint } from '../../units/castTint';
 import { syncStepShield } from './stepShieldVisual';
 import { getUnitRenderOptions, resolveBurrowRender, resolvePlantAim } from '../../units/unitRenderOptions';
 import { syncAnchorChains, syncPlatedLook, syncTimerRing } from './unitRenderOptionsVisual';
+import { syncLongShadow } from './longShadowVisual';
 import { syncCastTint } from './castTintVisual';
 import { DisplayWiggle } from '../displayWiggle';
 import { shouldShowJuggernautRing, syncJuggernautRing } from './juggernautRing';
@@ -443,6 +444,8 @@ export class UnitRenderer {
             syncTimerRing(visual, unit, engine.gameTime);
             // Chains to points around the body (`renderOptions.anchorChains`), one fewer per point of a battle variable.
             syncAnchorChains(visual, unit, engine);
+            // A long shadow on the floor pointing at the dark (`UnitDefEntry.longShadow`).
+            syncLongShadow(visual, unit, engine, drowning?.progress ?? 0, nowMs / 1000);
             // Colour of the attack it is making or about to make (`renderOptions.castTint`).
             if (getUnitRenderOptions(unit.characterId)?.castTint) syncCastTint(visual, unit.radius, resolveCastTint(unit, engine));
             // Shimmer while an HP-step cast is armed (`renderOptions.stepShield`); wall time, so it moves while paused.
@@ -783,7 +786,8 @@ export class UnitRenderer {
      */
     private getBurrowSinkState(unit: Unit, tickTime: number): DrowningRenderState | null {
         const burrow = resolveBurrowRender(unit, tickTime);
-        if (!burrow) return null;
+        // Still on top of the ground (the `close` stage): nothing to clip, and a long shadow would lose its edge.
+        if (!burrow || burrow.visual.depth === 0) return null;
         return { progress: burrow.visual.depth, sinkY: burrow.sinkY, waterLineY: burrow.groundLineY };
     }
 

@@ -16,8 +16,12 @@
  * - **Last stands:** while one of its pieces is in its last stand (fleeing, then calling reinforcements) it activates
  *   nothing, so that piece's moves come in a row; the beat resumes once the stand is over.
  * - **Finished** once it has had pieces and none are left alive.
+ * - **Keeps going:** with `keepsGoing` an empty board waits for more pieces and losses never change the tempo. It
+ *   finishes when the variable is set, and the pieces still standing die then. A piece that only ever steps forward
+ *   dies on the first beat after its last square, so it does not keep the place of one that could still move.
  */
 
+import { getBattleVariable } from '../../battleVariables';
 import type { EngineContext } from '../../EngineContext';
 import type { Unit } from '../../units/Unit';
 import { TERRAIN_PROPERTIES } from '../../../terrain/TerrainType';
@@ -57,6 +61,11 @@ export interface ChessBoardDirectorConfig {
     armyAtTop?: boolean;
     /** Tempo changes as the army falls, in order of `clearedFraction`. */
     escalation?: readonly ChessBoardEscalationStage[];
+    /**
+     * An empty board is not the end: it waits for more pieces, and losses never change its tempo. It ends when this
+     * battle variable is 1 or more, and the pieces still standing go with it. Pawns that have crossed the board go too.
+     */
+    keepsGoing?: { stopWhenVariable: string };
 }
 
 /**
@@ -93,6 +102,7 @@ export interface ChessBoardDirectorState extends ChessBoardTempo {
     /** Escalation stages (from the config) and how many have been entered. */
     escalation: ChessBoardEscalationStage[];
     stagesEntered: number;
+    keepsGoing?: { stopWhenVariable: string };
 }
 
 function positiveOr(value: number | undefined, fallback: number): number {
@@ -191,6 +201,22 @@ function applyTempo(state: ChessBoardDirectorState, tempo: Partial<ChessBoardTem
     }
 }
 
+/** A pawn on the last square of its way, with nothing left to do there. */
+function hasCrossed(unit: Unit, board: BoardBounds): boolean {
+    const piece = boardPieceSnapshot(unit);
+    if (!piece?.moveset.pawn || !piece.forward || isBoardPieceBusy(unit)) return false;
+    return !inBounds(board, { col: piece.cell.col + piece.forward.dc, row: piece.cell.row + piece.forward.dr });
+}
+
+/** These pieces are done for, and die the usual way. */
+function removePieces(pieces: readonly Unit[], engine: EngineContext): void {
+    for (const unit of pieces) {
+        unit.hp = 0;
+        unit.active = false;
+        engine.eventBus.emit('unit_died', { unitId: unit.id, killerUnitId: null });
+    }
+}
+
 function activate(state: ChessBoardDirectorState, pieces: readonly Unit[], ctx: DirectorContext): boolean {
     const candidates: BoardActivationCandidate[] = [];
     for (const unit of pieces) {
@@ -247,6 +273,7 @@ export const CHESS_BOARD_DIRECTOR = defineDirectorType<ChessBoardDirectorConfig,
                 .sort((a, b) => a.clearedFraction - b.clearedFraction)
                 .map((s) => ({ ...s })),
             stagesEntered: 0,
+            ...(config.keepsGoing ? { keepsGoing: { ...config.keepsGoing } } : {}),
         };
         const opening = pickOpening(config, ctx.engine);
         if (opening) state.opening = { name: opening, next: 0 };
@@ -255,13 +282,28 @@ export const CHESS_BOARD_DIRECTOR = defineDirectorType<ChessBoardDirectorConfig,
     },
     tick(state, ctx) {
         const pieces = claimAndListPieces(state, ctx);
-        if (pieces.length === 0) return state.hadPieces ? 'finished' : undefined;
-        escalate(state, pieces.length);
+        if (state.keepsGoing) {
+            if (getBattleVariable(ctx.engine, state.keepsGoing.stopWhenVariable) >= 1) {
+                removePieces(pieces, ctx.engine);
+                return 'finished';
+            }
+            if (pieces.length === 0) {
+                // Whoever comes next gets a full beat before its first move.
+                state.lastActivationAt = ctx.gameTime;
+                state.nextActivationAt = ctx.gameTime + state.moveIntervalSec;
+                return;
+            }
+        } else {
+            if (pieces.length === 0) return state.hadPieces ? 'finished' : undefined;
+            escalate(state, pieces.length);
+        }
         // A piece's last stand plays its moves in a row: hold the board (the beat is taken once it is over).
         if (pieces.some(isInBoardLastStand)) return;
         if (ctx.gameTime < state.nextActivationAt) return;
+        const crossed = state.keepsGoing ? pieces.filter((unit) => hasCrossed(unit, state.board)) : [];
+        removePieces(crossed, ctx.engine);
         // All pieces busy (a long lead): try again next tick rather than skip the beat.
-        if (!activate(state, pieces, ctx)) return;
+        if (!activate(state, pieces.filter((unit) => !crossed.includes(unit)), ctx)) return;
         state.lastActivationAt = ctx.gameTime;
         state.nextActivationAt = ctx.gameTime + state.moveIntervalSec;
     },
@@ -279,6 +321,7 @@ export const CHESS_BOARD_DIRECTOR = defineDirectorType<ChessBoardDirectorConfig,
         hadPieces: s.hadPieces,
         claimedCount: s.claimedCount,
         ...(s.escalation.length > 0 ? { escalation: s.escalation.map((e) => ({ ...e })), stagesEntered: s.stagesEntered } : {}),
+        ...(s.keepsGoing ? { keepsGoing: { ...s.keepsGoing } } : {}),
     }),
     fromJSON: (d) => {
         const board = d.board as BoardBounds;
@@ -298,6 +341,7 @@ export const CHESS_BOARD_DIRECTOR = defineDirectorType<ChessBoardDirectorConfig,
             claimedCount: Number(d.claimedCount ?? 0),
             escalation: Array.isArray(d.escalation) ? (d.escalation as ChessBoardEscalationStage[]).map((e) => ({ ...e })) : [],
             stagesEntered: Number(d.stagesEntered ?? 0),
+            ...(d.keepsGoing ? { keepsGoing: { ...(d.keepsGoing as { stopWhenVariable: string }) } } : {}),
         };
     },
 });

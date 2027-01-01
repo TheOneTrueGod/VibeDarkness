@@ -11,15 +11,20 @@
  * - **Hurry:** when `hurryVariable` rises, a running wait drops to `hurrySeconds` (never gets longer). With every slot
  *   taken there is no wait to shorten, and the rise is not saved up.
  * - **Place:** the open tile nearest `at` (`nearestOpenTo`). With none open it tries again a second later.
+ * - **Out of the dark:** with `aheadOfDark` it rises instead on an open tile of `area`, on the nearest line of tiles at
+ *   least `tiles` ahead of the dark edge. None open, or no edge: it tries again a second later.
+ * - **In turn:** with `templatesInTurn` each spawn is the next of the list.
+ * - **Start:** with `startVariable` nothing happens until it is 1 or more; `firstDelayRounds` counts from then.
  * - **Summoner:** with `summonerCharacterId` it rises beside that unit instead, wherever it stands. While no such unit is
  *   alive nothing comes; a spawn that fell due meanwhile comes as soon as one is.
  * - **Finished** once `stopWhenVariable` is 1 or more. Units already alive stay.
  */
 
 import { getBattleVariable } from '../../battleVariables';
-import { cellCentre } from '../../boardPieces/boardView';
+import { cellCentre, unitCell } from '../../boardPieces/boardView';
 import { Effect } from '../../effects/Effect';
 import { ROUND_DURATION } from '../../gameConstants';
+import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import {
     countForParty,
     isStillInPlay,
@@ -29,6 +34,7 @@ import {
 import type { Unit } from '../../units/Unit';
 import type { EnemySpawnDef } from '../../../storylines/types';
 import { defineDirectorType, type DirectorContext } from '../directorTypes';
+import type { CellArea } from '../gate/gateDirector';
 
 export const RESPAWNER_DIRECTOR_TYPE = 'respawner' as const;
 
@@ -43,7 +49,7 @@ export interface RespawnerDirectorConfig {
     id: string;
     /** The enemy to spawn. Its `position` and `unitId` are ignored: it rises at `at`, each time with a new id. */
     template: EnemySpawnDef;
-    /** Mission-global cell it rises at, or the open tile nearest it. Needed unless `summonerCharacterId` is set. */
+    /** Mission-global cell it rises at, or the open tile nearest it. Needed unless `summonerCharacterId` or `aheadOfDark` is set. */
     at?: { col: number; row: number };
     /** The unit that summons it: it rises beside the first living one, and none come without one. Wins over `at`. */
     summonerCharacterId?: string;
@@ -64,6 +70,16 @@ export interface RespawnerDirectorConfig {
     hurrySeconds?: number;
     /** Battle variable: no more spawns once it is 1 or more. */
     stopWhenVariable?: string;
+    /** Battle variable: nothing happens, and no wait runs, before it is 1 or more. */
+    startVariable?: string;
+    /** Spawn these in turn instead of `template`, from the top again after the last. */
+    templatesInTurn?: readonly EnemySpawnDef[];
+    /**
+     * It comes out of the dark instead of at `at`: on an open cell of `area` this many tiles ahead of the dark edge
+     * (`engine.getDarkEdge`), or the nearest further line of them. None open, or no edge: it waits. A summoner wins
+     * over it.
+     */
+    aheadOfDark?: { area: CellArea; tiles: number };
 }
 
 export interface RespawnerDirectorState {
@@ -78,6 +94,14 @@ export interface RespawnerDirectorState {
     /** `hurryVariable` when last read, so only a rise counts. */
     hurrySeen: number;
     stopWhenVariable?: string;
+    /** Set until the director has started. */
+    startVariable?: string;
+    /** Rounds before the first spawn; kept only while `startVariable` is. */
+    firstDelayRounds?: number;
+    templatesInTurn?: readonly EnemySpawnDef[];
+    /** Spawns made from `templatesInTurn` so far. */
+    turn?: number;
+    aheadOfDark?: { area: CellArea; tiles: number };
     /** Ids of its units still in play. */
     unitIds: string[];
     /** World time of the next spawn; null while no wait is running. */
@@ -112,9 +136,54 @@ function spawnPoint(state: RespawnerDirectorState, ctx: DirectorContext): { x: n
     return summoner ? { x: summoner.x, y: summoner.y } : null;
 }
 
-function spawnNext(state: RespawnerDirectorState, ctx: DirectorContext, at: { x: number; y: number }): Unit | undefined {
-    const unit = spawnScaledEnemy(ctx.engine, state.template, at);
+/**
+ * A random open tile of the area, on the nearest line across it that is far enough ahead of the dark edge. Null when
+ * there is no edge or no such tile.
+ */
+function aheadOfDarkPoint(
+    { area, tiles }: { area: CellArea; tiles: number },
+    ctx: DirectorContext,
+): { x: number; y: number } | null {
+    const edge = ctx.engine.getDarkEdge();
+    const terrain = ctx.engine.terrainManager;
+    if (!edge || !terrain) return null;
+    const minPx = edge.atPx + tiles * CELL_SIZE;
+    const taken = new Set(
+        ctx.engine.units.filter((u) => u.isAlive()).map((u) => {
+            const { col, row } = unitCell(u);
+            return `${col},${row}`;
+        }),
+    );
+    let nearest = Infinity;
+    let points: { x: number; y: number }[] = [];
+    for (let row = area.row; row < area.row + area.rows; row++) {
+        for (let col = area.col; col < area.col + area.cols; col++) {
+            const point = cellCentre({ col, row });
+            const along = edge.axis === 'x' ? point.x : point.y;
+            if (along < minPx || along > nearest) continue;
+            if (taken.has(`${col},${row}`) || !terrain.isPassable(point.x, point.y)) continue;
+            if (along < nearest) {
+                nearest = along;
+                points = [];
+            }
+            points.push(point);
+        }
+    }
+    if (points.length === 0) return null;
+    return points[ctx.engine.generateRandomInteger(0, points.length - 1)]!;
+}
+
+/** Raise one: at `at`, or out of the dark. Undefined when there is nowhere for it. */
+function spawnNext(state: RespawnerDirectorState, ctx: DirectorContext, at: { x: number; y: number } | null): Unit | undefined {
+    const dark = state.summonerCharacterId === undefined ? state.aheadOfDark : undefined;
+    const point = dark ? aheadOfDarkPoint(dark, ctx) : at;
+    if (!point) return undefined;
+    const list = state.templatesInTurn;
+    const template = list?.[(state.turn ?? 0) % list.length] ?? state.template;
+    // Out of the dark it takes the picked tile or none: a neighbour could be in the dark again.
+    const unit = spawnScaledEnemy(ctx.engine, template, point, dark ? { maxRadiusTiles: 0 } : {});
     if (!unit) return undefined;
+    if (list) state.turn = (state.turn ?? 0) + 1;
     ctx.engine.addEffect(
         new Effect({
             x: unit.x,
@@ -136,9 +205,11 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
     id: RESPAWNER_DIRECTOR_TYPE,
     create(config, ctx) {
         const { hurryVariable, stopWhenVariable, summonerCharacterId, timing = 'delay' } = config;
-        if (!config.at && summonerCharacterId === undefined) {
-            throw new Error(`respawner ${config.id}: needs \`at\` or \`summonerCharacterId\``);
+        if (!config.at && summonerCharacterId === undefined && !config.aheadOfDark) {
+            throw new Error(`respawner ${config.id}: needs \`at\`, \`summonerCharacterId\` or \`aheadOfDark\``);
         }
+        const { startVariable, templatesInTurn, aheadOfDark } = config;
+        const firstDelayRounds = config.firstDelayRounds ?? config.delayRounds;
         return {
             template: structuredClone(config.template),
             ...(config.at ? { at: { col: config.at.col, row: config.at.row } } : {}),
@@ -150,13 +221,24 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
             hurrySeconds: config.hurrySeconds ?? RESPAWNER_DEFAULT_HURRY_SECONDS,
             hurrySeen: hurryVariable !== undefined ? getBattleVariable(ctx.engine, hurryVariable) : 0,
             ...(stopWhenVariable !== undefined ? { stopWhenVariable } : {}),
+            ...(startVariable !== undefined ? { startVariable, firstDelayRounds } : {}),
+            ...(templatesInTurn?.length ? { templatesInTurn: structuredClone(templatesInTurn), turn: 0 } : {}),
+            ...(aheadOfDark ? { aheadOfDark: structuredClone(aheadOfDark) } : {}),
             unitIds: [],
-            nextSpawnAt: spawnTimeAfter(ctx.gameTime, config.firstDelayRounds ?? config.delayRounds, timing),
+            nextSpawnAt: startVariable !== undefined ? null : spawnTimeAfter(ctx.gameTime, firstDelayRounds, timing),
         };
     },
     tick(state, ctx) {
         if (state.stopWhenVariable !== undefined && getBattleVariable(ctx.engine, state.stopWhenVariable) >= 1) {
             return 'finished';
+        }
+        if (state.startVariable !== undefined) {
+            if (getBattleVariable(ctx.engine, state.startVariable) < 1) return;
+            state.nextSpawnAt = spawnTimeAfter(ctx.gameTime, state.firstDelayRounds ?? state.delayRounds, state.timing);
+            delete state.startVariable;
+            delete state.firstDelayRounds;
+            // A rise from before the start is not saved up.
+            hurryRose(state, ctx);
         }
         const hurry = hurryRose(state, ctx);
         state.unitIds = state.unitIds.filter((id) => isStillInPlay(ctx.engine, id));
@@ -168,7 +250,7 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
         if (hurry) state.nextSpawnAt = Math.min(state.nextSpawnAt, ctx.gameTime + state.hurrySeconds);
         if (ctx.gameTime < state.nextSpawnAt) return;
         const at = spawnPoint(state, ctx);
-        if (!at) return;
+        if (!at && (state.summonerCharacterId !== undefined || !state.aheadOfDark)) return;
 
         const free = state.maxAlive - state.unitIds.length;
         const count = state.timing === 'roundStart' ? free : 1;
@@ -193,6 +275,11 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
             ? { hurryVariable: s.hurryVariable, hurrySeconds: s.hurrySeconds, hurrySeen: s.hurrySeen }
             : {}),
         ...(s.stopWhenVariable !== undefined ? { stopWhenVariable: s.stopWhenVariable } : {}),
+        ...(s.startVariable !== undefined
+            ? { startVariable: s.startVariable, firstDelayRounds: s.firstDelayRounds }
+            : {}),
+        ...(s.templatesInTurn ? { templatesInTurn: structuredClone(s.templatesInTurn), turn: s.turn ?? 0 } : {}),
+        ...(s.aheadOfDark ? { aheadOfDark: structuredClone(s.aheadOfDark) } : {}),
         unitIds: [...s.unitIds],
         ...(s.nextSpawnAt !== null ? { nextSpawnAt: s.nextSpawnAt } : {}),
     }),
@@ -207,6 +294,15 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
         hurrySeconds: Number(d.hurrySeconds ?? RESPAWNER_DEFAULT_HURRY_SECONDS),
         hurrySeen: Number(d.hurrySeen ?? 0),
         ...(typeof d.stopWhenVariable === 'string' ? { stopWhenVariable: d.stopWhenVariable } : {}),
+        ...(typeof d.startVariable === 'string'
+            ? { startVariable: d.startVariable, firstDelayRounds: Number(d.firstDelayRounds ?? 0) }
+            : {}),
+        ...(Array.isArray(d.templatesInTurn)
+            ? { templatesInTurn: structuredClone(d.templatesInTurn as EnemySpawnDef[]), turn: Number(d.turn ?? 0) }
+            : {}),
+        ...(d.aheadOfDark
+            ? { aheadOfDark: structuredClone(d.aheadOfDark as { area: CellArea; tiles: number }) }
+            : {}),
         unitIds: [...((d.unitIds as string[] | undefined) ?? [])],
         nextSpawnAt: typeof d.nextSpawnAt === 'number' ? d.nextSpawnAt : null,
     }),

@@ -68,6 +68,8 @@ import { CHAIN_BIND_HOOKS } from './chainBindHooks';
 import { PROXIMITY_CAST_COMPONENT } from './proximityCast';
 import { PROXIMITY_CAST_HOOKS } from './proximityCastHooks';
 import { BOARD_PIECE_COMPONENT } from './boardPiece';
+import { TORN_SHADOW_COMPONENT } from './tornShadow';
+import { TORN_SHADOW_HOOKS } from './tornShadowHooks';
 import { DEPARTURE_COMPONENT } from './departure';
 import { DEPARTURE_HOOKS } from './departureHooks';
 import { BOARD_PIECE_HOOKS } from '../../boardPieces/boardPieceHooks';
@@ -147,6 +149,8 @@ const HOOK_ENTRIES: HookEntry[] = [
     { type: SHOUT_ON_HIT_COMPONENT, hooks: SHOUT_ON_HIT_HOOKS },
     // Proximity casts: after phases, so a unit stunned or in a transition this tick does not cast.
     { type: PROXIMITY_CAST_COMPONENT, hooks: PROXIMITY_CAST_HOOKS },
+    // Torn shadows: after everything that moves a unit, so they see where their owners stand at the end of the tick.
+    { type: TORN_SHADOW_COMPONENT, hooks: TORN_SHADOW_HOOKS },
     // Chains last: whatever moved a chained unit this tick, it ends the tick inside its length.
     { type: CHAIN_BIND_COMPONENT, hooks: CHAIN_BIND_HOOKS },
 ];

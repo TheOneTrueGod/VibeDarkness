@@ -12,7 +12,7 @@ import { resetGameObjectIdCounter } from '../../../game/GameObject';
 import { TerrainManager } from '../../../terrain/TerrainManager';
 import { CELL_SIZE, type TerrainGrid } from '../../../terrain/TerrainGrid';
 import { TERRAIN_PROPERTIES, TerrainType } from '../../../terrain/TerrainType';
-import { ENEMY_ALPHA_WOLF, ENEMY_COURT_CRYSTAL, ENEMY_COURT_MAGICIAN, ENEMY_DARK_WOLF, ENEMY_FAMILIAR_RAVEN, ENEMY_HUSK } from '../../../constants/enemyConstants';
+import { ENEMY_COURT_CRYSTAL, ENEMY_COURT_MAGICIAN, ENEMY_DARK_WOLF, ENEMY_FAMILIAR_RAVEN, ENEMY_HUSK } from '../../../constants/enemyConstants';
 import { ROUND_DURATION } from '../../../game/gameConstants';
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
 import { MISSION_MAP } from '../../index';
@@ -65,6 +65,7 @@ import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRun
 import { CASTLE_CROSSROADS, CASTLE_CROSSROADS_MISSION_ID } from './014_castle_crossroads';
 import { GREAT_HALL, GREAT_HALL_MISSION_ID } from './015_great_hall';
 import { THE_KINGS_COURT, THE_KINGS_COURT_MISSION_ID } from './016_the_kings_court';
+import { THE_LAST_LIGHT, THE_LAST_LIGHT_MISSION_ID } from './030_the_last_light';
 import {
     TRAINING_GROUNDS,
     TRAINING_GROUNDS_CRYSTAL_CELLS,
@@ -109,15 +110,10 @@ const WALKS: { mission: CastleMission; script: { objectives: { reach_exit: strin
     { mission: WEST_WALL_WALK, script: chapter3Scripts.west_wall_walk },
     { mission: ROYAL_CHAMBERS, script: chapter3Scripts.royal_chambers },
 ];
-/**
- * Placeholder-boss missions (an Alpha Wolf on the boss POI). The Garden Heart and the Royal Bedchamber have their own
- * fights (`castle/gardenHeartMission.test.ts`, `castle/gaolYard.test.ts`).
- */
-const PLACEHOLDER_BOSSES: { mission: CastleMission; script: { objectives: { defeat_boss: string } } }[] = [
-    { mission: THE_KINGS_COURT, script: chapter3Scripts.the_kings_court },
-];
+/** The Fallen King's two missions. Their fights are in their own test files. */
+const KING_MISSIONS: CastleMission[] = [THE_KINGS_COURT, THE_LAST_LIGHT];
 const CASTLE_MISSIONS: CastleMission[] = [
-    CASTLE_CROSSROADS, GREAT_HALL, THE_KINGS_COURT, TRAINING_GROUNDS, KENNELS_AND_RANGE,
+    CASTLE_CROSSROADS, GREAT_HALL, THE_KINGS_COURT, THE_LAST_LIGHT, TRAINING_GROUNDS, KENNELS_AND_RANGE,
     OVERGROWN_GARDEN, GARDEN_HEART, CHAPEL_WING, EAST_WALL_WALK, WIZARDS_TOWER, WIZARDS_TOWER_WEST, COURT_MAGICIAN_TOWER,
     BARRACKS_WING, WEST_WALL_WALK, ROYAL_CHAMBERS, ROYAL_BEDCHAMBER,
 ];
@@ -191,11 +187,6 @@ describe('chapter 3 castle main path', () => {
         for (const { mission, script } of WALKS) {
             expect(mission.battleObjectives.find((o) => o.id === CASTLE_EXIT_OBJECTIVE_ID)?.label).toBe(script.objectives.reach_exit);
         }
-        for (const { mission, script } of PLACEHOLDER_BOSSES) {
-            expect(mission.battleObjectives.map((o) => [o.id, o.label]), mission.missionId).toEqual([
-                [PLACEHOLDER_BOSS_OBJECTIVE_ID, script.objectives.defeat_boss],
-            ]);
-        }
         expect(GARDEN_HEART.battleObjectives.map((o) => [o.id, o.label])).toEqual([
             [PLACEHOLDER_BOSS_OBJECTIVE_ID, chapter3Scripts.garden_heart.objectives.defeat_boss],
         ]);
@@ -224,22 +215,8 @@ describe('chapter 3 castle main path', () => {
         }
     });
 
-    it("the king's court is a placeholder Alpha Wolf on the boss spot, reachable from the entry", () => {
-        for (const { mission } of PLACEHOLDER_BOSSES) {
-            const id = mission.missionId;
-            expect(mission.missionType, id).toBe('boss');
-            expect(mission.exitCell, id).toBeNull();
-            expect(walkable(mission.createTerrain(), mission.entryCell, mission.bossCell!), id).toBe(true);
-            const engine = initMission(mission);
-            const bosses = engine.units.filter((u) => u.characterId === ENEMY_ALPHA_WOLF.characterId);
-            expect(bosses, id).toHaveLength(1);
-            const b = bosses[0]!;
-            expect({ col: Math.floor(b.x / CELL_SIZE), row: Math.floor(b.y / CELL_SIZE) }, id).toEqual(mission.bossCell);
-            // castle_boss: the opening escort, and no waves.
-            expect(engine.units.filter((u) => u.characterId === 'dark_wolf'), id).toHaveLength(CASTLE_SPAWN_PRESETS.castle_boss.openingMax);
-            expect(mission.levelEvents.some((e) => e.type === 'continuousSpawn'), id).toBe(false);
-            engine.destroy();
-        }
+    it("both of the Fallen King's missions are boss fights", () => {
+        for (const mission of KING_MISSIONS) expect(mission.missionType, mission.missionId).toBe('boss');
     });
 
     it('nodes sit on their castle tiles on the Mission Map', () => {
@@ -286,6 +263,15 @@ describe('chapter 3 castle main path', () => {
         for (const mission of [KENNELS_AND_RANGE, TRAINING_GROUNDS, CAMPSITE_CH3_TRAINING, CHAPEL_WING, WIZARDS_TOWER, WIZARDS_TOWER_WEST]) {
             expect(mission.disabled, mission.missionId).toBeFalsy();
         }
+    });
+
+    it('unlocks the second half of the king fight after the first', () => {
+        const toKing = [...THROUGH_COURTYARD, victory(CASTLE_CROSSROADS_MISSION_ID), victory(GREAT_HALL_MISSION_ID)];
+        const unlockedAfter = (results: MissionResult[]) => getUnlockedMissionIds(WorldOfDarknessStoryline, results);
+
+        expect(unlockedAfter(toKing).has(THE_LAST_LIGHT_MISSION_ID)).toBe(false);
+        expect(unlockedAfter([...toKing, victory(THE_KINGS_COURT_MISSION_ID)]).has(THE_LAST_LIGHT_MISSION_ID)).toBe(true);
+        expect(getNextVictoryMissionId(THE_KINGS_COURT_MISSION_ID, [WorldOfDarknessStoryline])).toBe(THE_LAST_LIGHT_MISSION_ID);
     });
 
     it('unlocks crossroads -> great hall -> king in order, with no campsite after the crossroads', () => {

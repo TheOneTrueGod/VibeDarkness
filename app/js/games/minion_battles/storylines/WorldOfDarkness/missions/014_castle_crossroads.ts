@@ -22,10 +22,6 @@
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
 import { ENEMY_DARK_WOLF, ENEMY_HUSK, ENEMY_SWARMLING, ENEMY_THORNBINDER } from '../../../constants/enemyConstants';
 import { SNAPJAW_ID } from '../../../card_defs/16_enemy_garden_heart/gardenHeartConstants';
-import { doodadLine } from '../../../game/doodads/doodadLine';
-import { doodadRun, type DoodadRunPieces } from '../../../game/doodads/doodadRun';
-import { DOODAD_RUNS, HALL_RUNNER_DOODAD_ID, WALL_BANNER_DOODAD_ID } from '../../../game/doodads/doodadDefs';
-import type { DoodadPlacement } from '../../../game/managers/DoodadManager';
 import { ObjectiveType } from '../../objectiveTypes';
 import { PARTY_RING_OFFSETS } from '../../missionSpawnHelpers';
 import { WALL_CRYSTAL_TILE_DEFAULTS } from '../../specialTileDefs';
@@ -43,6 +39,7 @@ import {
     type CastlePoiRef,
 } from './castle/castleMission';
 import { darknessSpawn, SEGMENT_SIZE, SWARMLING_STACK_SIZE, WOLF_STACK_SIZE } from './castle/castleSpawnPresets';
+import { greatHallDoodads } from './castle/roomDoodads';
 import type { TriggerDef } from '../../../game/triggers/triggerTypes';
 import { ROUND_DURATION } from '../../../game/gameConstants';
 
@@ -205,30 +202,6 @@ export const CROSSROADS_HORDE = spawnSequence({
     ),
 });
 
-// --- Decoration -----------------------------------------------------------
-/** The great hall's furnishings (mission-global). Tables sit on the segment's Brick table runs. */
-function hallDoodads(): DoodadPlacement[] {
-    const line = (defId: string, from: Cell, to: Cell, step?: number) =>
-        doodadLine(defId, inHall(from.col, from.row), inHall(to.col, to.row), step);
-    const table = (pieces: DoodadRunPieces, from: Cell, to: Cell) =>
-        doodadRun(pieces, inHall(from.col, from.row), inHall(to.col, to.row));
-    const tables = [4, 7, 14, 17].flatMap((col) => [
-        ...table(DOODAD_RUNS.feastTable, { col, row: 4 }, { col, row: 9 }),
-        ...table(DOODAD_RUNS.feastTable, { col, row: 12 }, { col, row: 17 }),
-    ]);
-    return [
-        // The carpet runner up the aisle, from the south door to the high table.
-        ...line(HALL_RUNNER_DOODAD_ID, { col: 10, row: 3 }, { col: 10, row: 20 }),
-        ...tables,
-        // The split high table at the north end.
-        ...table(DOODAD_RUNS.highTable, { col: 6, row: 2 }, { col: 8, row: 2 }),
-        ...table(DOODAD_RUNS.highTable, { col: 13, row: 2 }, { col: 15, row: 2 }),
-        // Banners along the north and south walls.
-        ...[2, 5, 16, 19].map((col) => ({ defId: WALL_BANNER_DOODAD_ID, ...inHall(col, 0) })),
-        ...[3, 6, 15, 18].map((col) => ({ defId: WALL_BANNER_DOODAD_ID, ...inHall(col, 21) })),
-    ];
-}
-
 export const CASTLE_CROSSROADS = defineCastleMission({
     id: CASTLE_CROSSROADS_MISSION_ID,
     name: SCRIPT.name,
@@ -247,7 +220,7 @@ export const CASTLE_CROSSROADS = defineCastleMission({
     ],
     placedEnemies: CROSSROADS_PLACED_ENEMIES,
     groundedNodeTrees: CROSSROADS_SNAPJAWS,
-    doodads: hallDoodads(),
+    doodads: greatHallDoodads(HALL_TOP_LEFT),
     objectives: [
         {
             id: CROSSROADS_ENTER_HALL_OBJECTIVE_ID,

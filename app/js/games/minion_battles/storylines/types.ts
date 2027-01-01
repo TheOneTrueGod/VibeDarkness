@@ -401,10 +401,19 @@ export interface ObjectiveUnitsWithTagKilledProgress {
     total?: number;
 }
 
+/** Live tally of a battle variable (`game/battleVariables.ts`), e.g. "Bring your shadows home (1/3)". */
+export interface ObjectiveBattleVariableProgress {
+    type: 'battleVariable';
+    variable: string;
+    /** Denominator. The numerator is capped at this. */
+    total: number;
+}
+
 export type ObjectiveProgress =
     | ObjectiveUnitsKilledProgress
     | ObjectiveSpecialTilesActiveProgress
-    | ObjectiveUnitsWithTagKilledProgress;
+    | ObjectiveUnitsWithTagKilledProgress
+    | ObjectiveBattleVariableProgress;
 
 /** In-battle objective shown in ObjectivePanel; evaluated each tick on the host sim. */
 export interface BattleObjectiveDef {

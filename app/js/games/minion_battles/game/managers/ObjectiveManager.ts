@@ -3,6 +3,7 @@
  * Evaluated on the host tick; state is serialized in checkpoints.
  */
 
+import { getBattleVariable } from '../battleVariables';
 import type { EngineContext } from '../EngineContext';
 import { getNearPositionAreaTiles } from '../../storylines/nearPositionArea';
 import {
@@ -227,6 +228,10 @@ export class ObjectiveManager {
             const killed = this.killedUnitIds.get(def.id)?.size ?? 0;
             const total = progress.total ?? Math.max(this.taggedUnitsSeenOrPresent(def.id, progress.tag), killed);
             return { current: Math.min(killed, total), total };
+        }
+        if (progress.type === 'battleVariable') {
+            const value = getBattleVariable(this.ctx, progress.variable);
+            return { current: Math.max(0, Math.min(value, progress.total)), total: progress.total };
         }
         const { active, total: standing } = countActiveSpecialTiles(this.ctx.specialTiles, progress.defId);
         const total = progress.total ?? standing;

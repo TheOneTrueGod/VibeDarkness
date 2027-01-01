@@ -7,7 +7,8 @@
 
 import type { MissionScript } from '../missionScript';
 import type { PreMissionStoryDef } from '../../games/minion_battles/storylines/storyTypes';
-import type { EchoDef } from '../../games/minion_battles/game/triggers/triggerTypes';
+import type { EchoDef, SpokenLine } from '../../games/minion_battles/game/triggers/triggerTypes';
+import { KING_CHARACTER_ID, KING_LAST_CHARACTER_ID } from '../../games/minion_battles/card_defs/21_enemy_king/kingConstants';
 import { STORY_BACKGROUNDS } from '../../games/minion_battles/assets/story';
 import { chapter2Scripts } from './chapter2.script';
 
@@ -38,6 +39,38 @@ const coreUpgradeScript: MissionScript = {
     name: 'Core Upgrade',
     description: 'Pause to reflect.  To grow stronger.',
 };
+
+// --- The Fallen King -------------------------------------------------------
+// Said over his head during the fight (the `speak` trigger action). `'shadow'`: his shadow talking through him.
+// The two narrator lines have nobody to say them, so the missions show them as messages.
+
+/** Part one, as the battle opens. */
+export const KING_OPENING_LINES: readonly SpokenLine[] = [
+    { characterId: KING_CHARACTER_ID, text: 'You kept to the light all the way here. So did I, for eleven years.' },
+    { characterId: KING_CHARACTER_ID, text: 'I locked up my cooks, my guards and my wizard. The traitor is still behind me.' },
+    { characterId: KING_CHARACTER_ID, text: 'He is tired. I will do the talking now.', voice: 'shadow' },
+];
+/** The end of part one, as the gate goes up. */
+export const KING_GATE_LINES: readonly SpokenLine[] = [
+    { characterId: KING_CHARACTER_ID, text: 'Not the great hall. There are four hundred candles in there.' },
+    { characterId: KING_CHARACTER_ID, text: 'I know. We counted them together, every night.', voice: 'shadow' },
+];
+/** Part two, as the last crystal of the great hall goes out. */
+export const KING_BREAK_LINES: readonly SpokenLine[] = [
+    { characterId: KING_LAST_CHARACTER_ID, text: 'Leave me one. Please. Leave me one.' },
+    { characterId: KING_LAST_CHARACTER_ID, text: 'You had four hundred. You never slept once.', voice: 'shadow' },
+];
+export const KING_BREAK_NARRATION = 'The chandelier comes down, stands on its rim, and starts to roll.';
+/** The nave goes dark. */
+export const KING_ALTAR_LINES: readonly SpokenLine[] = [
+    { characterId: KING_LAST_CHARACTER_ID, text: 'One left. Put it out and we can both sleep.', voice: 'shadow' },
+    { characterId: KING_LAST_CHARACTER_ID, text: 'I tried. It will not go out.' },
+];
+/** The third pulse: the narration first, then his last line, before he is defeated. */
+export const KING_END_NARRATION = 'He kneels in front of the altar. Behind him, for the first time, a shadow lies flat on the floor.';
+export const KING_END_LINES: readonly SpokenLine[] = [
+    { characterId: KING_LAST_CHARACTER_ID, text: 'Oh. There you are.' },
+];
 
 /** Narrator lines before the battle, one dialogue phrase per line. */
 function preMissionLine(...lines: string[]): PreMissionStoryDef {
@@ -321,10 +354,26 @@ export const chapter3Scripts = {
     },
     the_kings_court: {
         name: "The King's Court",
-        description: 'Something waits on the throne at the end of the bridge.',
+        description: 'Every light in the throne room is burning. The king’s shadow means to put them out.',
         objectives: {
-            defeat_boss: 'Defeat the beast on the throne',
+            board_dark: 'Last until the board is dark',
+            reach_exit: 'Leave through the gate',
         },
-        preMissionStory: preMissionLine('The throne room doors stand open. Something large is breathing in the dark.'),
+        preMissionStory: preMissionLine(
+            'The throne room doors stand open. Every crystal inside is lit.',
+            'The king sits on his throne and watches you walk in. His shadow is already getting up.',
+        ),
+    },
+    the_last_light: {
+        name: 'The Last Light',
+        description: 'The dark is coming for the rest of the castle. Follow the light to the chapel, where the king can be ended.',
+        objectives: {
+            follow_light: 'Follow the light',
+            shadows_home: 'Bring your shadows home',
+        },
+        preMissionStory: preMissionLine(
+            'The great hall is still bright. Over the middle of it a chandelier swings, and nobody has touched it.',
+            'Along the west wall the crystals flicker. The king steps out from between them.',
+        ),
     },
 } satisfies Record<string, MissionScript>;

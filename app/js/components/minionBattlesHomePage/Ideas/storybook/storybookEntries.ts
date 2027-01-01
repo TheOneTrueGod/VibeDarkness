@@ -38,6 +38,7 @@ import { MISSION_FURNISHINGS_STORY } from './entries/missionFurnishingsStory';
 import { END_SCREENS_STORY } from './entries/endScreensStory';
 import { REALTIME_HUD_STORY } from './entries/realtimeHudStory';
 import { REALTIME_COOLDOWN_RING_STORY } from './entries/realtimeCooldownRingStory';
+import { FALLEN_KING_STORY } from './entries/fallenKingStory';
 import { JAILOR_EFFECTS_STORY } from './entries/jailorEffectsStory';
 import { CASTLE_TRAPS_STORY } from './entries/castleTrapsStory';
 import { SHELTER_STRIKE_STORY } from './entries/shelterStrikeStory';
@@ -57,7 +58,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'ability-effects',
         label: 'Ability effects',
-        entries: [GRAVITY_CIRCLES_STORY, LIGHT_CIRCLES_STORY, WINDDANCER_STORY, SINGULARITY_STORY, EFFECTS_STORY, CORPSES_STORY, ACTIVE_FRAME_LOCK_AUDIT_STORY, WIZARDS_TOWER_STORY, JAILOR_EFFECTS_STORY, CASTLE_TRAPS_STORY, SHELTER_STRIKE_STORY],
+        entries: [GRAVITY_CIRCLES_STORY, LIGHT_CIRCLES_STORY, WINDDANCER_STORY, SINGULARITY_STORY, EFFECTS_STORY, CORPSES_STORY, ACTIVE_FRAME_LOCK_AUDIT_STORY, WIZARDS_TOWER_STORY, FALLEN_KING_STORY, JAILOR_EFFECTS_STORY, CASTLE_TRAPS_STORY, SHELTER_STRIKE_STORY],
     },
     {
         id: 'battle-ui',

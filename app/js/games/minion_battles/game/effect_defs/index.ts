@@ -26,6 +26,8 @@ import {
 import { LAYERED_SPELL_CIRCLE_EFFECT_TYPE, layeredSpellCircleEffectDef } from './layeredSpellCircle';
 import { IRON_REACH_EFFECT_TYPE, ironReachEffectDef } from './ironReachEffects';
 import { JAILOR_EFFECT_DEFS } from './jailorEffects';
+import { KING_EFFECT_DEFS } from './kingEffects';
+import { SPEECH_EFFECT_DEFS } from './speechEffects';
 import { grabConvergePuffEffectDef, unitFlashEffectDef } from './grabEffects';
 import { alertMarkEffectDef } from './alertMarkEffects';
 import { GRAB_CONVERGE_PUFF_EFFECT_TYPE, UNIT_FLASH_EFFECT_TYPE } from '../../crowdControl/grab/grabTypes';
@@ -248,6 +250,8 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     [ECHO_LINE_EFFECT_TYPE]: echoLineEffectDef,
     [CONVERGING_COPIES_EFFECT_TYPE]: convergingCopiesEffectDef,
     ...JAILOR_EFFECT_DEFS,
+    ...KING_EFFECT_DEFS,
+    ...SPEECH_EFFECT_DEFS,
 };
 
 /** Get the effect def for an effect type. Falls back to default. */

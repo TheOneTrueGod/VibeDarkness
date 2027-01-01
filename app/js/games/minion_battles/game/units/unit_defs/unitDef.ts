@@ -89,6 +89,8 @@ import {
     ENEMY_JAILOR,
     ENEMY_GAOL_STAKE,
     ENEMY_CELL_RAT,
+    ENEMY_FALLEN_KING,
+    ENEMY_FALLEN_KING_LAST,
 } from '../../../constants/enemyConstants';
 import {
     CELL_RAT_BITE_ID,
@@ -118,6 +120,22 @@ import {
     JAILOR_TWIN_LANES_ID,
 } from '../../../card_defs/19_enemy_jailor/jailorConstants';
 import { JAILOR_ATTACK_SCRIPT } from '../../../card_defs/19_enemy_jailor/jailorScript';
+import {
+    ALTAR_PULSES_TO_WIN,
+    ALTAR_PULSES_VARIABLE,
+    ENEMY_KING_GHOST,
+    GHOST_BITE_ID,
+    KING_GHOST_HP,
+    KING_GHOST_RADIUS,
+    KING_GHOST_SPEED,
+    KING_LIGHTS_ONE,
+    KING_LIGHTS_OUT_VARIABLE,
+    KING_RADIUS,
+    KING_SPEED,
+    KING_VOID,
+    TORN_SHADOW_RADIUS,
+} from '../../../card_defs/21_enemy_king/kingConstants';
+import { KING_LAST_PHASES, KING_LAST_SCRIPT, KING_PHASES, KING_SCRIPT } from '../../../card_defs/21_enemy_king/kingScripts';
 import {
     HEAD_WARDEN_BASE_HP,
     HEAD_WARDEN_HP_PER_PLAYER,
@@ -299,7 +317,11 @@ export type EnemyUnitId =
     | 'jailor'
     | 'jailor_on_rounds'
     | 'gaol_stake'
-    | 'cell_rat';
+    | 'cell_rat'
+    | 'fallen_king'
+    | 'fallen_king_last'
+    | 'king_ghost'
+    | 'torn_shadow';
 export type UnitDefId = PlayerUnitDefId | EnemyUnitId;
 
 /**
@@ -333,6 +355,32 @@ export interface SpectralSpriteDef {
 export function themedSpectralSprite(themeId: string, bodyAlpha = 0.55): SpectralSpriteDef {
     const { light, dark } = themeGlowPair(getThemeById(themeId));
     return { tint: light, bodyColor: dark, bodyAlpha };
+}
+
+/**
+ * How far a boss fight has got, for a boss whose health says nothing about it (nobody can hurt it): the boss bar shows
+ * a light for each step instead of health. Read by `useBossHudPolling`.
+ */
+export interface BossProgressDef {
+    /** Battle variable (`game/battleVariables.ts`) that counts the steps done. */
+    variable: string;
+    /** Steps in all. */
+    of: number;
+    /** What a light stands for: a step that is done, or one that is still to come (they go out one by one). */
+    lit: 'done' | 'left';
+    /** What is being counted, for screen readers, e.g. "Lights still burning". */
+    label: string;
+}
+
+/**
+ * A long shadow on the floor in the shape of a crowned figure, drawn beneath the body. It points at the dark edge
+ * (`engine.getDarkEdge`), or straight down while there is none. See `GameRenderer/renderers/longShadowVisual.ts`.
+ */
+export interface LongShadowDef {
+    /** From the unit's centre to the tips of the crown. */
+    lengthPx: number;
+    color: number;
+    rimColor: number;
 }
 
 export interface UnitDefEntry {
@@ -521,11 +569,16 @@ export interface UnitDefEntry {
     healthPerPlayer?: number;
     /**
      * Who a hunting unit goes for first: enemies with a chain on them (`chainBind`), then the nearest. It leaves
-     * whoever it is chasing the moment somebody is chained. Default: the nearest, until that one is gone.
+     * whoever it is chasing the moment somebody is chained. `'tornShadow'`: shadows cut loose (`game/tornShadows/`),
+     * which it bites instead of fighting. Default: the nearest, until that one is gone.
      */
-    prefersPrey?: 'chained';
+    prefersPrey?: 'chained' | 'tornShadow';
     /** Attacks a unit on the `scriptedBoss` AI tree works through, per phase. See `unitAI/scriptedBoss/attackScript.ts`. */
     attackScript?: AttackScriptDef;
+    /** Lights on the boss bar in place of health and crowd-control armour. See {@link BossProgressDef}. */
+    bossProgress?: BossProgressDef;
+    /** Display-only long shadow. See {@link LongShadowDef}. */
+    longShadow?: LongShadowDef;
 }
 
 
@@ -660,6 +713,54 @@ const JAILOR_DEATH_SEQUENCE: DeathSequenceDef = {
     },
     visualEffects: [{ type: 'effect', effectType: 'ChainBreak', duration: 0.7 }],
 };
+
+/** He comes apart from the crown down, like a shadow when the light comes on. */
+const FALLEN_KING_DEATH_SEQUENCE: DeathSequenceDef = {
+    pauseSeconds: 3.4,
+    pauseReason: 'king_death',
+    remnant: {
+        duration: 2.8,
+        shakeFrequencyHz: 5,
+        shakeAmplitudePx: 1.5,
+        shakeAmplitudeEndPx: 0,
+        dissolve: 'wipe',
+        sizePx: KING_RADIUS * 2,
+        corruptionTint: false,
+    },
+};
+
+/** The Fallen King, in both halves of his fight. Without `hp`: nobody can target him, and only his mission ends him. */
+function fallenKingDef(
+    { bestiary, baseSpawn, attackScript, phases, bossProgress }: Required<
+        Pick<UnitDefEntry, 'bestiary' | 'baseSpawn' | 'attackScript' | 'phases' | 'bossProgress'>
+    >,
+): UnitDefEntry {
+    return {
+        bodyColor: KING_VOID,
+        displayName: 'The Fallen King',
+        sprite: UNIT_SPRITE_URLS.fallen_king,
+        bestiary,
+        baseSpawn,
+        characterSpriteKey: 'fallen_king',
+        fixedHealth: true,
+        speed: KING_SPEED,
+        radius: KING_RADIUS,
+        stamina: 2,
+        perceptionRange: 900,
+        intangible: true,
+        // He stands at the edge of the dark, and nobody should have to look for him.
+        visibleInDarkness: true,
+        tags: [UnitTag.Boss],
+        attackScript,
+        phases,
+        bossProgress,
+        longShadow: { lengthPx: 120, color: KING_VOID, rimColor: 0xc9b3ff },
+        renderOptions: { burrow: { leavesNoMarks: true } },
+        deathSequence: FALLEN_KING_DEATH_SEQUENCE,
+        uiDescription:
+            'He keeps to the edge of the dark and drinks the light in front of him. Blades and spells pass through him. Only the altar can end him, and it answers to shadows that come home.',
+    };
+}
 
 /** Court magic's lighter and darker colours, for the familiar's shouts and its reflection's pulse. */
 const COURT_GLOW = themeGlowPair(getThemeById('court_magic'));
@@ -1624,6 +1725,58 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         }],
         uiDescription: 'A rat from under the cells. Small, quick, and fond of anyone who cannot get away.',
     },
+    // ---- The Fallen King (`card_defs/21_enemy_king/`). He is no creature of the dark: it is the other way round. ----
+    fallen_king: fallenKingDef({
+        bestiary: { abilityIds: [...new Set([...ENEMY_FALLEN_KING.abilities, ...ENEMY_FALLEN_KING_LAST.abilities])].sort() },
+        baseSpawn: ENEMY_FALLEN_KING,
+        attackScript: KING_SCRIPT,
+        phases: KING_PHASES,
+        bossProgress: { variable: KING_LIGHTS_OUT_VARIABLE, of: KING_LIGHTS_ONE, lit: 'left', label: 'Lights still burning' },
+    }),
+    fallen_king_last: fallenKingDef({
+        bestiary: { abilityIds: [], hidden: true },
+        baseSpawn: ENEMY_FALLEN_KING_LAST,
+        attackScript: KING_LAST_SCRIPT,
+        phases: KING_LAST_PHASES,
+        bossProgress: { variable: ALTAR_PULSES_VARIABLE, of: ALTAR_PULSES_TO_WIN, lit: 'done', label: 'Pulses of the altar' },
+    }),
+    king_ghost: {
+        bodyColor: 0x17131f,
+        displayName: 'Ghost',
+        sprite: UNIT_SPRITE_URLS.kings_ghost,
+        bestiary: { abilityIds: [GHOST_BITE_ID] },
+        baseSpawn: ENEMY_KING_GHOST,
+        characterSpriteKey: 'kings_ghost',
+        hp: KING_GHOST_HP,
+        fixedHealth: true,
+        speed: KING_GHOST_SPEED,
+        radius: KING_GHOST_RADIUS,
+        stamina: 1,
+        perceptionRange: 900,
+        creatureType: 'dark_creature',
+        prefersPrey: 'tornShadow',
+        maxPerTile: 3,
+        onDeathVisualEffects: darkCreatureIconFlashVFX(4),
+        uiDescription: 'What is left of somebody whose shadow was taken. It goes for a loose shadow before anything else.',
+    },
+    /** A hero's shadow, cut loose (`game/tornShadows/`). Nothing but a place to stand by: `TornShadowRenderer` draws it. */
+    torn_shadow: {
+        bodyColor: KING_VOID,
+        displayName: 'Torn Shadow',
+        sprite: UNIT_SPRITE_URLS.kings_ghost,
+        bestiary: { abilityIds: [], hidden: true },
+        characterSpriteKey: 'kings_ghost',
+        hp: 1,
+        fixedHealth: true,
+        speed: 0,
+        radius: TORN_SHADOW_RADIUS,
+        stamina: 1,
+        perceptionRange: 0,
+        intangible: true,
+        noSummoningSickness: true,
+        displayAlpha: 0,
+        uiDescription: 'A shadow without its owner. Keep the ghosts off it, then stand by it to take it back.',
+    },
 };
 
 /** Enemy def ids (every def except the player), in registry order. */
@@ -1682,6 +1835,16 @@ export function getUnitAppearFadeInMs(characterId: string): number {
 /** Display-only opacity the unit is drawn at (`UnitDefEntry.displayAlpha`); 1 = opaque. */
 export function getUnitDisplayAlpha(characterId: string): number {
     return UNIT_DEFS[characterId as UnitDefId]?.displayAlpha ?? 1;
+}
+
+/** How the boss bar counts a fight that health says nothing about (`UnitDefEntry.bossProgress`); undefined = health. */
+export function getBossProgressDef(characterId: string): BossProgressDef | undefined {
+    return UNIT_DEFS[characterId as UnitDefId]?.bossProgress;
+}
+
+/** Display-only long shadow (`UnitDefEntry.longShadow`), undefined when none. */
+export function getUnitLongShadow(characterId: string): LongShadowDef | undefined {
+    return UNIT_DEFS[characterId as UnitDefId]?.longShadow;
 }
 
 /** Whether this character is always seen and never fades in the dark (`UnitDefEntry.visibleInDarkness`). */

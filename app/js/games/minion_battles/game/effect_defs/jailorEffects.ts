@@ -163,7 +163,7 @@ const chainBreakDef = graphicsDef((g, effect, p) => {
 // --- Iron on the floor -------------------------------------------------------
 
 /** A spot in a shape from two numbers in [0, 1): `a` picks the way round (or along), `b` how far out (or across). */
-function spotIn(shape: StrikeShape, a: number, b: number): Point {
+function spotIn(shape: Exclude<StrikeShape, { kind: 'tiles' }>, a: number, b: number): Point {
     if (shape.kind === 'lane') {
         const dx = shape.x1 - shape.x0;
         const dy = shape.y1 - shape.y0;
@@ -201,6 +201,9 @@ function cracksOf(shape: StrikeShape, seed: number): Point[][] {
                 const lane = i < 2 ? 0.38 : 0.66;
                 return line((t, s) => spotIn(shape, 0.5 + (end - 0.5) * t, clamp01(lane + jitter(i * 11.3 + s) * 0.35)));
             });
+        case 'tiles':
+            // Iron never lands on single tiles.
+            return [];
         default: {
             const spread = shape.kind === 'sector' ? shape.to - shape.from : TAU;
             const length = spread * ((shape.r0 + shape.r1) / 2);
@@ -275,6 +278,7 @@ const ironStrikeDef = graphicsDef((g, effect, p) => {
             }
         }
 
+        if (shape.kind === 'tiles') return;
         // Flagstone chips hop up and settle; a few sparks jump and die early.
         for (let i = 0; i < 9; i++) {
             const spot = spotIn(shape, hash01(own + i * 17.7), 0.1 + hash01(own + i * 23.9) * 0.8);

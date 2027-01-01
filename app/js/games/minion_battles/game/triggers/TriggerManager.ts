@@ -15,6 +15,8 @@ import type { Unit } from '../units/Unit';
 import { Effect } from '../effects/Effect';
 import { LIGHT_WAVE_EFFECT_TYPE } from '../effect_defs/dayLightEffects';
 import { createEchoEffects } from '../effect_defs/echoEffects';
+import { createSpeechEffects } from '../effect_defs/speechEffects';
+import { pushDarkEdge } from '../directors/nightfall/nightfallOps';
 import { isDarkCreatureCharacterId } from '../units/unit_defs/unitDef';
 import type { EnemySpawnDef, SpawnWaveEntry } from '../../storylines/types';
 import { evaluateTriggerCondition, type MissionConditionContext } from './missionConditions';
@@ -25,6 +27,7 @@ import type {
     TriggerActionLightWave,
     TriggerActionPlayEcho,
     TriggerActionSpawnWave,
+    TriggerActionSpeak,
     TriggerActionSwapUnits,
     TriggerActionWakeSpecialTiles,
     TriggerDef,
@@ -185,6 +188,15 @@ function spawnsNearUnit(spawns: SpawnWaveEntry[], unit: Unit, radiusTiles: numbe
     }));
 }
 
+/** The story pause reason of a `speak` that holds the battle. */
+export const SPEECH_PAUSE_REASON = 'speech';
+
+/** The least the manager reads; the rest of the engine is there in a battle and missing in bare tests. */
+type TriggerContext = MissionConditionContext &
+    Partial<Pick<EngineContext, 'gameTick' | 'timeManager' | 'startStoryPause' | 'storyPauseActive'>> & {
+        readonly storyPauseEndsAt?: number | null;
+    };
+
 export class TriggerManager {
     private triggers: TriggerDef[] = [];
     private fireCounts: Record<string, number> = {};
@@ -195,7 +207,7 @@ export class TriggerManager {
     private tileFlickers: PendingTileFlicker[] = [];
     private unitSwaps: PendingUnitSwap[] = [];
 
-    constructor(private readonly ctx: MissionConditionContext & Partial<Pick<EngineContext, 'gameTick' | 'timeManager'>>) {}
+    constructor(private readonly ctx: TriggerContext) {}
 
     /** Fresh battle: set definitions and clear all runtime state. */
     registerTriggers(triggers: TriggerDef[]): void {
@@ -347,6 +359,19 @@ export class TriggerManager {
             case 'extinguishSpecialTiles':
                 this.extinguishSpecialTiles(action, host);
                 return;
+            case 'speak':
+                this.speak(action, host);
+                return;
+            case 'defeatUnits':
+                // Listed first: what a death raises in its place is not part of it.
+                for (const unit of this.ctx.units.filter((u) => u.isAlive() && u.characterId === action.characterId)) {
+                    host.killUnit(unit);
+                }
+                return;
+            case 'pushDarkEdge':
+                // The op needs the battle's directors; without them (a bare test context) it does nothing.
+                pushDarkEdge(this.ctx as unknown as EngineContext, action.tiles * CELL_SIZE, action.seconds);
+                return;
             case 'victory':
                 host.declareVictory(action.missionResult ?? 'victory');
                 return;
@@ -484,6 +509,18 @@ export class TriggerManager {
                 }));
             }
         }
+    }
+
+    /** Show the lines over their speakers; with `holdBattle`, a story pause as long as all of them together. */
+    private speak(action: TriggerActionSpeak, host: TriggerActionHost): void {
+        const { effects, seconds } = createSpeechEffects(action.lines, (characterId) =>
+            this.ctx.units.find((u) => u.characterId === characterId && u.isAlive()),
+        );
+        for (const effect of effects) host.addEffect(effect);
+        if (!action.holdBattle || seconds <= 0) return;
+        // Not a Time Stop, which is capped. A hold already running is never cut short.
+        const left = this.ctx.storyPauseActive ? (this.ctx.storyPauseEndsAt ?? 0) - this.now() : 0;
+        this.ctx.startStoryPause?.(SPEECH_PAUSE_REASON, Math.max(seconds, left));
     }
 
     private playEcho(action: TriggerActionPlayEcho, host: TriggerActionHost): void {

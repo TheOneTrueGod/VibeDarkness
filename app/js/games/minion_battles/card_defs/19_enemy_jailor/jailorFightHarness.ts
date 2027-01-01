@@ -771,7 +771,7 @@ function isClearStandingStill(hero: Unit, threat: Threat): boolean {
 }
 
 /** World seconds until the hero may give an order again: the rest of a cast or a wait. */
-function busySeconds(engine: GameEngine, hero: Unit): number {
+export function busySeconds(engine: GameEngine, hero: Unit): number {
     const active = hero.activeAbilities[0];
     const tempo = Math.max(0.05, getActorTempo(hero, engine));
     if (active) {

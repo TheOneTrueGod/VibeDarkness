@@ -34,6 +34,8 @@ export type PhaseCondition =
     | { kind: 'units_alive_below'; count: number; characterId?: string; teamId?: TeamId }
     /** A world-modifier counter (see `worldModifiers/`) has reached `count`. */
     | { kind: 'counter_at_least'; modifierId: string; counterId: string; count: number }
+    /** A battle variable (`game/battleVariables.ts`) is `value` or more: phases that follow the mission, not health. */
+    | { kind: 'battle_variable_at_least'; variable: string; value: number }
     | { kind: 'all'; conditions: PhaseCondition[] }
     | { kind: 'any'; conditions: PhaseCondition[] };
 
@@ -59,6 +61,14 @@ export interface PhaseTransitionDef {
 /** Point rule id: the candidate closest to the party, no closer than `minDistanceFromParty` (see `phaseBurrow.ts`). */
 export const NEAREST_TO_PARTY_RULE = 'nearestToParty';
 
+/**
+ * Point rule id: for a unit that keeps its place in front of the dark edge (`AttackScriptPhase.aheadOfDark` of the
+ * phase it enters), the candidate nearest that place. It picks once the unit is under, and as long as every candidate
+ * is more than the band's `maxPx` ahead of the edge, the unit waits down there. So list one that near to where the
+ * edge comes to rest, or it stays under until the edge moves on. Without an edge or a band: `nearestToParty`.
+ */
+export const AHEAD_OF_DARK_RULE = 'aheadOfDark';
+
 /** Stages of a burrow transition, in order. */
 export const BURROW_STAGES = ['close', 'sink', 'travel', 'rise'] as const;
 export type BurrowStage = (typeof BURROW_STAGES)[number];
@@ -74,7 +84,8 @@ export interface SproutExclusionZone {
  * Burrow transition: `close` (a callback closes the unit up, e.g. a Shell), `sink` (the unit goes under; the renderer
  * masks it at ground level), `travel` (it moves along a burrow trail to the chosen point), `rise`. The unit cannot be
  * targeted, damaged or act for the whole transition. All durations are tick-time seconds; the point is chosen once, at
- * the start, so the choice is deterministic and serialized with the transition.
+ * the start, so the choice is deterministic and serialized with the transition. (`AHEAD_OF_DARK_RULE` chooses after the
+ * sink instead, and may keep the unit under for a while. Terraform of the stages before that lies where it sank.)
  * Callbacks, point rules and exclusion sources are named in registries (`phaseBurrow.ts`) so defs stay serializable.
  */
 export interface BurrowTransitionDef {
@@ -84,7 +95,10 @@ export interface BurrowTransitionDef {
     riseSeconds: number;
     /** Authored world-pixel positions the unit may resurface at (usually one or more per arena segment). */
     sproutPoints: { x: number; y: number }[];
-    /** Registered point rule id. Default `'farthestFromParty'`; `'nearestToParty'` keeps the move short. */
+    /**
+     * Registered point rule id. Default `'farthestFromParty'`; `'nearestToParty'` keeps the move short, `'aheadOfDark'`
+     * takes the unit to its place in front of the dark edge.
+     */
     pointRule?: string;
     /** `nearestToParty`: never resurface closer than this to a party member (world px), when any candidate allows. Default 0. */
     minDistanceFromParty?: number;

@@ -22,7 +22,7 @@ export const Z_GROUND_MARKS = 9;
  * Resolvers are in `units/unitRenderOptions.ts`:
  *
  * - **Burrow:** the dark hole and dirt lip where a unit sinks or rises (the clip that hides the sunk body is in
- *   `UnitRenderer`), and the churned trail from where it went under to where it will come up.
+ *   `UnitRenderer`), and the churned trail from where it went under to where it will come up. Not for a unit whose look `leavesNoMarks`.
  * - **Fused body telegraph:** the red blast circle for the last stretch of the fuse, with an inner fill growing to
  *   the burst edge.
  */
@@ -64,6 +64,7 @@ export class UnitGroundMarkRenderer {
 
         // Resprout eruption: the same red circle as a fuse telegraph, filling over the rise.
         if (b.eruption) this.drawTelegraph(g, b.eruption, performance.now() / 1000);
+        if (b.leavesNoMarks) return;
 
         // The trail: a faint run of churned earth from the sink point to the rise point, so the party can see where
         // it is going. Brightest while travelling.

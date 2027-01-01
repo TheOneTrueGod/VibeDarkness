@@ -13,6 +13,7 @@ import {
     ENEMY_ALPHA_WOLF,
     ENEMY_COURT_CRYSTAL,
     ENEMY_COURT_MAGICIAN,
+    ENEMY_FALLEN_KING,
     ENEMY_GARDEN_HEART,
     ENEMY_JAILOR,
 } from '../../../../constants/enemyConstants';
@@ -147,4 +148,14 @@ export function jailorBossSetup(at: GridCell, objectiveLabel: string): CastleBos
             },
         ],
     };
+}
+
+// --- The Fallen King -----------------------------------------------------------
+
+/**
+ * The Fallen King at `at`: him and nothing else. Nobody can hurt him, so the mission brings the objectives, and its
+ * lights and directors are in `kingLayout.ts`. `template` picks the part: part one's king, or `ENEMY_FALLEN_KING_LAST`.
+ */
+export function fallenKingBossSetup(at: GridCell, template: EnemySpawnDef = ENEMY_FALLEN_KING): CastleBossSetup {
+    return { enemies: [{ ...template, position: cellCentre(at) }], objectives: [] };
 }

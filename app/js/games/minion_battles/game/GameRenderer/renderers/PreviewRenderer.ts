@@ -772,18 +772,17 @@ export class PreviewRenderer {
             if (!unit.isAlive()) continue;
             // Enemy telegraphs are clipped to their lit portions rather than hidden outright —
             // an enemy stomping in darkness but aiming at a lit patch of ground should still show
-            // the parts of its arc/circle that fall in the light.
+            // the parts of its arc/circle that fall in the light. An ability can ask to be seen anyway.
             const clipToLight =
                 debugSettingsSnapshot.darkOverlayEnabled &&
                 areEnemies(localTeamId, unit.teamId) &&
                 this.overlayRenderer.isLightSystemActive();
             const rawGr = this.abilityPreviewGraphics as unknown as IAbilityPreviewGraphics;
-            const gr: IAbilityPreviewGraphics = clipToLight
-                ? new LitClippingPreviewGraphics(rawGr, (x, y) => this.isWorldPointLit(x, y))
-                : rawGr;
+            const clipped = clipToLight ? new LitClippingPreviewGraphics(rawGr, (x, y) => this.isWorldPointLit(x, y)) : rawGr;
             for (const active of unit.activeAbilities) {
                 const ability = getAbility(active.abilityId);
                 if (!ability) continue;
+                const gr = ability.warningSeenInDark ? rawGr : clipped;
                 if (ability.renderActivePreview) {
                     ability.renderActivePreview(gr, unit, active, localNow(unit, engine.gameTime), engine);
                 } else if (ability.telegraph) {

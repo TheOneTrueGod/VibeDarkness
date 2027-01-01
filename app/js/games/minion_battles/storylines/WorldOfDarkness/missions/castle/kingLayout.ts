@@ -1,0 +1,406 @@
+/**
+ * Where things are in the Fallen King's two missions: The King's Court (`016_the_kings_court`, the throne room with the
+ * board south of it) and The Last Light (`030_the_last_light`, the great hall, the churchyard and the chapel). Also the
+ * directors of both: the lights and the dark behind them, and the shots out of it; in the first the pieces, the slits
+ * and the gate, and in the second the chandelier and the ghosts of the churchyard.
+ *
+ * All cells are mission-global, and the two missions have different maps: each part below says how its rooms lie. The
+ * fight's own numbers (health, timings, counts) are in `card_defs/21_enemy_king/kingConstants.ts`, what the king does
+ * in `kingScripts.ts` beside it.
+ *
+ * Nobody has to hurt the king: what moves either mission on is lights that die.
+ */
+
+import { WALL_ARROW, WALL_ARROW_ID } from '../../../../card_defs/20_castle_traps/trapConstants';
+import {
+    ALTAR_PULSES_TO_WIN,
+    ALTAR_PULSES_VARIABLE,
+    DARK_EDGE_SHOT_ID,
+    DARK_SHOT,
+    ENEMY_KING_GHOST,
+    FALLING_CHANDELIER_ID,
+    KING_ALTAR,
+    KING_ALTAR_AWAKE_VARIABLE,
+    KING_BOARD_DARK_VARIABLE,
+    KING_BOARD_PIECE_HEALTH,
+    KING_BOARD_PIECES,
+    KING_BOARD_SLITS,
+    KING_CALL_VARIABLE,
+    KING_CHANDELIER,
+    KING_CHANDELIER_DOWN_VARIABLE,
+    KING_CHANDELIER_ID,
+    KING_EDGE,
+    KING_EDGE_VOLLEYS_ID,
+    KING_EDGE_WAVE,
+    KING_HALL_DARK_VARIABLE,
+    KING_LIGHTS,
+    KING_LIGHTS_OUT_VARIABLE,
+    KING_NAVE_DARK_VARIABLE,
+    KING_NIGHTFALL_ID,
+    KING_ROOM_VARIABLE,
+    KING_ROOMS_ONE,
+    KING_ROOMS_TWO,
+    KING_THRONE_DARK_VARIABLE,
+    KING_YARD_GHOSTS,
+} from '../../../../card_defs/21_enemy_king/kingConstants';
+import { CHESS_PIECE_TEMPLATES } from '../../../../constants/enemyConstants';
+import type { BoardBounds, BoardMovesetId } from '../../../../game/boardPieces/boardTypes';
+import type { ChessBoardTempo } from '../../../../game/directors/chessBoard/chessBoardDirector';
+import type { DirectorConfig } from '../../../../game/directors/directorConfig';
+import type { EdgeVolleyPatternId } from '../../../../game/directors/edgeVolleys/edgeVolleyPatterns';
+import type { EdgeVolleyCue } from '../../../../game/directors/edgeVolleys/edgeVolleysDirector';
+import type { CellArea } from '../../../../game/directors/gate/gateDirector';
+import type { LightPathDirectorConfig, PathPoint } from '../../../../game/directors/lightPath/lightPathDirector';
+import type { SlitFacing, WallTrapVolley } from '../../../../game/directors/wallTraps/wallTrapsDirector';
+import { resolveEnemySpawnStats } from '../../../../game/units/unit_defs/unitDef';
+import { CELL_SIZE } from '../../../../terrain/TerrainGrid';
+import { GAOL_LAMP_TILE_DEFAULTS, WALL_CRYSTAL_TILE_DEFAULTS } from '../../../specialTileDefs';
+import type { EnemySpawnDef, SpecialTilePlacement } from '../../../types';
+import { SEGMENT_SIZE } from './castleSpawnPresets';
+
+type Cell = { col: number; row: number };
+
+const cells = (spots: readonly (readonly [col: number, row: number])[]): Cell[] => spots.map(([col, row]) => ({ col, row }));
+
+/** Wall crystals on these cells: burning from the start, or dormant until somebody wakes them. */
+export function kingCrystals(at: readonly Cell[], burning: boolean): SpecialTilePlacement[] {
+    return at.map(({ col, row }) => ({ ...WALL_CRYSTAL_TILE_DEFAULTS, col, row, dormant: !burning }));
+}
+
+// ===========================================================================
+// Part one, The King's Court: 61_44 (rows 0 to 21) above 61_45 (rows 22 to 43). The dark comes from the north.
+// ===========================================================================
+
+/** In the order they die: from the throne to the south door. */
+export const KING_THRONE_CRYSTALS: readonly Cell[] = cells([
+    [3, 0], [15, 0], [21, 2], [10, 3], [4, 6], [17, 6],
+    [0, 12], [21, 12], [4, 16], [17, 16], [0, 20], [9, 21],
+]);
+/** Along the edge of the board, from the north to the gate. */
+export const KING_BOARD_CRYSTALS: readonly Cell[] = cells([[9, 28], [15, 31], [6, 33], [15, 35], [9, 37]]);
+
+/** The floor inside the throne room's walls. */
+const THRONE_FLOOR: CellArea = { col: 1, row: 1, cols: 20, rows: 20 };
+/** The corridor and the board: everything south of the throne room's door. */
+export const KING_BOARD_ROOM: CellArea = { col: 0, row: SEGMENT_SIZE, cols: SEGMENT_SIZE, rows: SEGMENT_SIZE };
+/** The board's squares. Its top-left one is a light square, as in the Great Hall mission. */
+export const KING_BOARD: BoardBounds = { col: 7, row: 29, files: 8, ranks: 8 };
+const BOARD_FLOOR: CellArea = { col: KING_BOARD.col, row: KING_BOARD.row, cols: KING_BOARD.files, rows: KING_BOARD.ranks };
+
+/** The way out, right behind the board. */
+export const KING_GATE: CellArea = { col: 10, row: 37, cols: 2, rows: 1 };
+export const KING_GATE_ID = 'king_gate';
+/** Past the gate, at the end of the corridor to the great hall. */
+export const KING_COURT_EXIT: CellArea = { col: 10, row: 40, cols: 2, rows: 4 };
+
+/**
+ * Light from the great hall once the gate goes up: one lamp beside it, which reaches the last three ranks of the board,
+ * and one further down the corridor.
+ */
+export const KING_GATE_LAMPS_GROUP = 'king_gate_lamps';
+const GATE_LAMPS: readonly Cell[] = cells([[12, 37], [9, 40]]);
+
+/** 1 once the party has come to the board. The lights there wait for it, and so do the pieces and the slits. */
+export const KING_BOARD_ENTERED_VARIABLE = 'king_board_entered';
+/** With the throne room dark, the board waits this long for whoever is still on the way. Then the dark goes on. */
+export const KING_WAITS_FOR_PARTY_SEC = 10;
+
+/**
+ * The dark has the wall behind the throne from the start. The edge lies just past it, so there is open floor in front
+ * of it for its first shots to start on.
+ */
+const DARK_STARTS_AT_PX = 1.1 * CELL_SIZE;
+/** The first light dies by itself, right after his words. All others in the throne room wait for a Decree. */
+const OPENING_LIGHT = { lights: 1, afterSec: 1 } as const;
+
+/** The crystals of both rooms, lit, and the lamps behind the gate, which are not. */
+export function kingsCourtLights(): SpecialTilePlacement[] {
+    return [
+        ...kingCrystals([...KING_THRONE_CRYSTALS, ...KING_BOARD_CRYSTALS], true),
+        ...GATE_LAMPS.map((cell) => ({ ...GAOL_LAMP_TILE_DEFAULTS, ...cell, groupId: KING_GATE_LAMPS_GROUP, dormant: true })),
+    ];
+}
+
+// --- Shots out of the dark ------------------------------------------------------
+
+/** Shots when a light dies and when he calls for them. */
+function volleysIn(room: number, area: CellArea, patterns: readonly EdgeVolleyPatternId[], wave?: EdgeVolleyCue['wave']): EdgeVolleyCue[] {
+    const whileVariable = { name: KING_ROOM_VARIABLE, is: room };
+    return [
+        { variable: KING_LIGHTS_OUT_VARIABLE, whileVariable, area, patterns, ...(wave ? { wave } : {}) },
+        { variable: KING_CALL_VARIABLE, whileVariable, area, patterns },
+    ];
+}
+
+// --- The pieces -------------------------------------------------------------------
+
+/** The Great Hall mission's first, easy pace: one piece a second, and a second to see where it goes. */
+const PIECE_TEMPO: ChessBoardTempo = { moveIntervalSec: 1, activationLeadSec: 1, piecesPerActivation: 1 };
+/** Who comes out of the dark, in turn. */
+const PIECES_IN_TURN: readonly BoardMovesetId[] = ['knight', 'pawn', 'rook', 'pawn', 'bishop', 'pawn'];
+/** From a place coming free to the next piece: two seconds. */
+const NEXT_PIECE_ROUNDS = 0.2;
+
+function weakPiece(moveset: BoardMovesetId): EnemySpawnDef {
+    const template = CHESS_PIECE_TEMPLATES[moveset];
+    return { ...template, hp: Math.round(resolveEnemySpawnStats(template).hp * KING_BOARD_PIECE_HEALTH) };
+}
+
+// --- The slits --------------------------------------------------------------------
+
+const LEFT_WALL_COL = KING_BOARD.col - 1;
+const RIGHT_WALL_COL = KING_BOARD.col + KING_BOARD.files;
+/** The party gets this long to look at the board before the first arrow is announced. */
+const FIRST_ARROW_SEC = 4;
+/** None at the first rank, where the party comes in. */
+const SLIT_ROWS = Array.from({ length: KING_BOARD.ranks - 1 }, (_, i) => KING_BOARD.row + 1 + i);
+
+/** The slits of one side wall, one after another for ever, in a new order each time. None where a crystal hangs. */
+function slitsIn(id: string, col: number, facing: SlitFacing, firstSec: number): WallTrapVolley {
+    const slits = SLIT_ROWS
+        .filter((row) => !KING_BOARD_CRYSTALS.some((crystal) => crystal.col === col && crystal.row === row))
+        .map((row) => ({ col, row, facing }));
+    // The two walls take turns, so each shoots at every other beat.
+    const staggerSec = 2 * KING_BOARD_SLITS.everySec;
+    return { id, slits, staggerSec, shuffled: true, cue: { kind: 'beat', everySec: slits.length * staggerSec, firstSec } };
+}
+
+/** The lights and the dark of both rooms, and what the board brings. The dark first: the rest read it. */
+export function kingsCourtDirectors(): DirectorConfig[] {
+    return [
+        {
+            type: 'nightfall',
+            id: KING_NIGHTFALL_ID,
+            axis: 'y',
+            startAtPx: DARK_STARTS_AT_PX,
+            ...KING_EDGE,
+            stages: [
+                {
+                    id: 'throne',
+                    lights: KING_THRONE_CRYSTALS,
+                    ...KING_LIGHTS,
+                    by: 'rush',
+                    opening: OPENING_LIGHT,
+                    doneVariable: KING_THRONE_DARK_VARIABLE,
+                },
+                {
+                    id: 'board',
+                    lights: KING_BOARD_CRYSTALS,
+                    startVariable: KING_BOARD_ENTERED_VARIABLE,
+                    ...KING_LIGHTS,
+                    by: 'clock',
+                    doneVariable: KING_BOARD_DARK_VARIABLE,
+                },
+            ],
+            stageVariable: KING_ROOM_VARIABLE,
+            deadLightsVariable: KING_LIGHTS_OUT_VARIABLE,
+        },
+        {
+            type: 'edgeVolleys',
+            id: KING_EDGE_VOLLEYS_ID,
+            cues: [
+                ...volleysIn(KING_ROOMS_ONE.throne, THRONE_FLOOR, ['rows'], { ...KING_EDGE_WAVE, template: ENEMY_KING_GHOST }),
+                ...volleysIn(KING_ROOMS_ONE.board, BOARD_FLOOR, ['rows', 'cross']),
+            ],
+            shot: { ...DARK_SHOT, abilityId: DARK_EDGE_SHOT_ID },
+        },
+        // The next piece before the board's beat, so it is claimed in the tick it rises.
+        {
+            type: 'respawner',
+            id: 'king_board_pieces',
+            template: weakPiece(PIECES_IN_TURN[0]!),
+            templatesInTurn: PIECES_IN_TURN.map(weakPiece),
+            aheadOfDark: { area: BOARD_FLOOR, tiles: 0.5 },
+            maxAliveByPlayers: KING_BOARD_PIECES,
+            delayRounds: NEXT_PIECE_ROUNDS,
+            startVariable: KING_BOARD_ENTERED_VARIABLE,
+            stopWhenVariable: KING_BOARD_DARK_VARIABLE,
+        },
+        {
+            type: 'chessBoard',
+            id: 'king_board',
+            board: KING_BOARD,
+            ...PIECE_TEMPO,
+            // No army in its ranks here, so no opening to play.
+            openings: [],
+            keepsGoing: { stopWhenVariable: KING_BOARD_DARK_VARIABLE },
+        },
+        {
+            type: 'wallTraps',
+            id: 'king_board_slits',
+            arrow: { ...WALL_ARROW, abilityId: WALL_ARROW_ID },
+            volleys: [
+                slitsIn('left', LEFT_WALL_COL, 'east', FIRST_ARROW_SEC),
+                slitsIn('right', RIGHT_WALL_COL, 'west', FIRST_ARROW_SEC + KING_BOARD_SLITS.everySec),
+            ],
+            startVariable: KING_BOARD_ENTERED_VARIABLE,
+            stopWhenVariable: KING_BOARD_DARK_VARIABLE,
+        },
+        { type: 'gate', id: KING_GATE_ID, look: 'portcullis', area: KING_GATE, openVariable: KING_BOARD_DARK_VARIABLE },
+    ];
+}
+
+// ===========================================================================
+// Part two, The Last Light: 61_46 (cols 0 to 21), 62_46 (22 to 43) and 63_46 (44 to 65). The dark comes from the west.
+// ===========================================================================
+
+/** In the order they die: from west to east. */
+export const KING_HALL_CRYSTALS: readonly Cell[] = cells([[0, 12], [4, 4], [7, 9], [9, 0], [14, 9], [14, 17], [17, 4]]);
+/**
+ * Nave and chancel. Dark until the altar wakes, and then they die in this order. The one beside the altar goes before
+ * the two in the transept: the dark stops short of those, and would run on to the altar without them.
+ */
+export const KING_CHAPEL_CRYSTALS: readonly Cell[] = cells([[33, 12], [41, 8], [47, 12], [62, 8], [53, 3], [53, 17]]);
+/** Dead for good. They hang in the churchyard and along the chapel, and nobody can wake them. */
+export const KING_DEAD_CRYSTALS: readonly Cell[] = cells([
+    [22, 12], [22, 18], [24, 0], [27, 21], [28, 8], [28, 15], [30, 2], [39, 2], [39, 18],
+    [45, 2], [45, 18], [58, 21], [59, 3], [62, 16], [65, 2],
+]);
+/** The altar stands on open floor, just in front of the brick of the east wall's shrine. */
+export const KING_ALTAR_CELL: Cell = { col: 59, row: 10 };
+/** A plain crystal tile, and the only one of its kind here: light waves go out from tiles of a kind. */
+export const KING_ALTAR_TILE = 'Crystal';
+/** Roots of the Snapjaws on either side of the churchyard path. */
+export const KING_YARD_SNAPJAWS: readonly Cell[] = cells([[23, 5], [27, 6], [27, 13], [23, 14]]);
+/** Just inside the great hall's north door, where the party comes in from the board. */
+export const KING_HALL_ENTRY: Cell = { col: 10, row: 1 };
+/** He comes out of the west wall, in front of its door. */
+export const KING_HALL_START: Cell = { col: 2, row: 10 };
+
+/** The floor inside the walls. */
+const HALL_FLOOR: CellArea = { col: 1, row: 1, cols: 20, rows: 20 };
+const YARD_FLOOR: CellArea = { col: 22, row: 3, cols: 6, rows: 15 };
+/** With the aisle in the middle. */
+const NAVE_FLOOR: CellArea = { col: 29, row: 6, cols: 21, rows: 9 };
+/** The crossing and the chancel, up to the altar. */
+const ALTAR_FLOOR: CellArea = { col: 49, row: 4, cols: 12, rows: 13 };
+
+const middleOf = ({ col, row }: Cell): PathPoint => ({ col: col + 0.5, row: row + 0.5 });
+const firstChapelLightPx = (KING_CHAPEL_CRYSTALS[0]!.col + 0.5) * CELL_SIZE;
+const altarPx = (KING_ALTAR_CELL.col + 0.5) * CELL_SIZE;
+
+// --- The way of the chandelier ---------------------------------------------------
+
+/** The middle of the hall. */
+const CHANDELIER_HOOK: PathPoint = { col: 11, row: 10.5 };
+/**
+ * From wherever it came down into the lane between the tables (rows 10 and 11, open from wall to wall), out of the east
+ * door, along the yard's path, where it sticks between the Snapjaws, through the chapel's door and up the aisle. Stone
+ * in the chapel, so it is quick again there. It stops against the altar.
+ */
+const CHANDELIER_WAY: LightPathDirectorConfig['roll'] = [
+    { to: { col: 12.5, row: 11 }, pxPerSec: KING_CHANDELIER.hallPxPerSec },
+    { to: { col: 22, row: 10.5 }, pxPerSec: KING_CHANDELIER.hallPxPerSec },
+    { to: { col: 25, row: 10.5 }, pxPerSec: KING_CHANDELIER.yardPxPerSec, waitSec: KING_CHANDELIER.stuckSec },
+    { to: { col: 29, row: 10.5 }, pxPerSec: KING_CHANDELIER.yardPxPerSec },
+    { to: { col: KING_ALTAR_CELL.col - 0.5, row: 10.5 }, pxPerSec: KING_CHANDELIER.hallPxPerSec },
+];
+/** Behind it the dark is as quick as it is, and a bit: it came down a long way ahead of the edge. */
+const EDGE_BEHIND_CHANDELIER_PX_PER_SEC = KING_CHANDELIER.hallPxPerSec + 10;
+/** The dark keeps off the floor the chandelier swings over, so there is always some light to stand in. */
+const HALL_EDGE_STOPS_AT_PX = 5 * CELL_SIZE;
+/** The dark waits here for the chapel's lights to catch fire. */
+const CHAPEL_EDGE_STOPS_AT_PX = firstChapelLightPx - KING_EDGE.holdBackPx;
+/** One round of guarding at the altar, about as long as the king's loop there (`kingScripts.ts`). */
+const ALTAR_CYCLE_SEC = 30;
+
+/** Every crystal and the altar. Only the great hall's burn. Nobody can wake the others by standing near them. */
+export function lastLightLights(): SpecialTilePlacement[] {
+    const { amount, radius } = KING_ALTAR.light;
+    return [
+        ...kingCrystals(KING_HALL_CRYSTALS, true),
+        ...kingCrystals([...KING_CHAPEL_CRYSTALS, ...KING_DEAD_CRYSTALS], false).map((tile) => ({ ...tile, activationLocked: true })),
+        {
+            defId: KING_ALTAR_TILE,
+            ...KING_ALTAR_CELL,
+            hp: 1,
+            maxHp: 1,
+            emitsLight: { lightAmount: amount, radius, lightType: 'FireLight' },
+            dormant: true,
+            activationLocked: true,
+            lightDrainImmune: true,
+        },
+    ];
+}
+
+/** The chandelier, the lights and the dark of all three rooms, and what comes out of the dark. The chandelier first: the dark follows it. */
+export function lastLightDirectors(): DirectorConfig[] {
+    const { light, swing, fall, quickens } = KING_CHANDELIER;
+    return [
+        {
+            type: 'lightPath',
+            id: KING_CHANDELIER_ID,
+            light: { ...light, lightType: 'FireLight' },
+            look: 'chandelier',
+            swing: { ...swing, hook: CHANDELIER_HOOK },
+            fall: { ...fall, whenVariable: KING_HALL_DARK_VARIABLE, abilityId: FALLING_CHANDELIER_ID },
+            roll: CHANDELIER_WAY,
+            quickens,
+            fallenVariable: KING_CHANDELIER_DOWN_VARIABLE,
+            arrivedVariable: KING_ALTAR_AWAKE_VARIABLE,
+            goalPips: { at: middleOf(KING_ALTAR_CELL), variable: ALTAR_PULSES_VARIABLE, of: ALTAR_PULSES_TO_WIN },
+        },
+        {
+            type: 'nightfall',
+            id: KING_NIGHTFALL_ID,
+            axis: 'x',
+            startAtPx: DARK_STARTS_AT_PX,
+            ...KING_EDGE,
+            stages: [
+                {
+                    id: 'hall',
+                    lights: KING_HALL_CRYSTALS,
+                    ...KING_LIGHTS,
+                    by: 'clock',
+                    notPastPx: HALL_EDGE_STOPS_AT_PX,
+                    doneVariable: KING_HALL_DARK_VARIABLE,
+                },
+                // Nothing dies in the yard. The stage is the way of the chandelier, up to the altar.
+                {
+                    id: 'yard',
+                    lights: [],
+                    startVariable: KING_CHANDELIER_DOWN_VARIABLE,
+                    ...KING_LIGHTS,
+                    by: 'clock',
+                    behindLightPath: KING_CHANDELIER_ID,
+                    edgePxPerSec: EDGE_BEHIND_CHANDELIER_PX_PER_SEC,
+                    notPastPx: CHAPEL_EDGE_STOPS_AT_PX,
+                },
+                // Its pause is the time the crystals have to catch fire from the altar.
+                { id: 'nave', lights: KING_CHAPEL_CRYSTALS, ...KING_LIGHTS, by: 'clock', doneVariable: KING_NAVE_DARK_VARIABLE },
+                {
+                    id: 'altar',
+                    lights: [],
+                    ...KING_LIGHTS,
+                    by: 'clock',
+                    pressesTo: {
+                        px: altarPx - KING_ALTAR.keepsOffTiles * CELL_SIZE,
+                        perSec: (KING_ALTAR.pressTilesPerCycle * CELL_SIZE) / ALTAR_CYCLE_SEC,
+                    },
+                },
+            ],
+            stageVariable: KING_ROOM_VARIABLE,
+            deadLightsVariable: KING_LIGHTS_OUT_VARIABLE,
+        },
+        {
+            type: 'edgeVolleys',
+            id: KING_EDGE_VOLLEYS_ID,
+            cues: [
+                ...volleysIn(KING_ROOMS_TWO.hall, HALL_FLOOR, ['shatter'], { ...KING_EDGE_WAVE, template: ENEMY_KING_GHOST }),
+                ...volleysIn(KING_ROOMS_TWO.nave, NAVE_FLOOR, ['slant', 'fans']),
+                ...volleysIn(KING_ROOMS_TWO.altar, ALTAR_FLOOR, ['run']),
+            ],
+            shot: { ...DARK_SHOT, abilityId: DARK_EDGE_SHOT_ID },
+        },
+        {
+            type: 'respawner',
+            id: 'king_yard_ghosts',
+            template: ENEMY_KING_GHOST,
+            aheadOfDark: { area: YARD_FLOOR, tiles: 0.5 },
+            maxAliveByPlayers: KING_YARD_GHOSTS.count,
+            delayRounds: KING_YARD_GHOSTS.delayRounds,
+            startVariable: KING_CHANDELIER_DOWN_VARIABLE,
+            stopWhenVariable: KING_ALTAR_AWAKE_VARIABLE,
+        },
+    ];
+}

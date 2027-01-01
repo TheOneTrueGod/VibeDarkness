@@ -43,6 +43,6 @@ export function tickDayLightOnDarkness(engine: LitEngine): void {
     if (sources.length === 0) return;
     const share = 1 / (DOT_TICKS_PER_ROUND * DAYLIGHT_CLEARS_DARKNESS_ROUNDS);
     // Look at them all before changing any, so the order of the tiles makes no difference.
-    const reached = field.entries().filter(({ col, row }) => reaches(engine, sources, col, row));
+    const reached = field.entries().filter(({ col, row }) => !engine.state.pitchDark?.isDark(col, row) && reaches(engine, sources, col, row));
     for (const { col, row, amount, full = amount } of reached) engine.removeTileDarkness(col, row, full * share);
 }

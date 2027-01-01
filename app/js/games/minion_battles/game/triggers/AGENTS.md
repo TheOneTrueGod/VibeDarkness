@@ -40,6 +40,12 @@ Mission triggers in the Warcraft III style: a mission lists `TriggerDef`s (plain
 - **Orders:** a hero who becomes free on the very tick a scene starts still gets that one order pause (units freeze from the next tick). The scene holds until it is answered, the order is kept until time resumes, and frozen heroes never owe orders, so nothing stalls. The Crystal Laser behaves the same way.
 - `paintTerrain` repaints cells through `TerrainManager.replaceFloorTile`, blocked ground included (not `Impassable` void). `addBattleVariable` adds to a battle variable. `pulse` draws spreading rings at a world point (render-only).
 
+### Boss moments
+
+- `defeatUnits` kills every living unit of a character the usual way (`unit_died`, corpse, kill objectives), also one that is intangible. It is how a fight ends for a boss nobody can hit.
+- `speak` shows lines over units' heads one after the other (`effect_defs/speechEffects.ts`), each up for 1.5 s plus 0.036 s a letter. `voice: 'shadow'` is violet. A line whose speaker is not alive is left out, so speak before `defeatUnits`. With `holdBattle` a **story pause** lasts as long as all the lines (a Time Stop is capped at `MAX_TIME_STOP_TICK_SECONDS`). Triggers do not run during a story pause, but world time does: to follow the lines, chain on `triggerFired` with a small `afterSeconds`, which then fires as soon as the pause ends. The actions after `speak` in the same trigger run at once. The effects are not in checkpoints: a client that rejoins mid-scene sees only the rest of the pause.
+- `pushDarkEdge` throws the dark edge back by some tiles (`directors/nightfall`). It does nothing without a nightfall director, or while the dark is rolling out.
+
 ## Adding to the system
 
 - **Event:** add a member to `TriggerEvent` and a `case` in `TriggerManager.collectEventFirings`. Any per-event memory goes in serialized state, keyed `${triggerId}#${eventIndex}`.

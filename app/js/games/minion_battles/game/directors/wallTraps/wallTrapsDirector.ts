@@ -1,7 +1,8 @@
 /**
  * Wall Traps director: arrow slits in the walls of a map, in volleys that go off on a beat or on a cue.
  *
- * - **Volley:** one or more slits that belong together. All at once, or one after another with `staggerSec`.
+ * - **Volley:** one or more slits that belong together. All at once, or one after another with `staggerSec`; in the
+ *   order they are listed, or with `shuffled` in a new random one each time.
  * - **Warned:** a slit lights up and its line shows on the floor for `arrow.warnSec` (half as long again in real time,
  *   `warningSeconds`), then an arrow flies down that line. It goes straight and stops at the first wall; sealed floor
  *   and shut gates let it through, so `reachTiles` ends a slit that faces one.
@@ -62,6 +63,8 @@ export interface WallTrapVolley {
     cue: VolleyCue;
     /** World seconds from one slit's announcement to the next one's, in the order of `slits`. Default 0: all at once. */
     staggerSec?: number;
+    /** With `staggerSec`: the slits take their turns in a random order, drawn anew each time. */
+    shuffled?: boolean;
 }
 
 export interface WallTrapArrow {
@@ -184,6 +187,20 @@ function announce(state: WallTrapsState, volleyId: string, slit: ArrowSlit, { en
     });
 }
 
+/** Draw span (2^30): the high bits of the engine's generator are well mixed, the low ones cycle with a short period. */
+const RNG_SPAN = 0x40000000;
+
+/** The turns a volley's slits take: their indexes, as listed or shuffled. */
+function slitOrder({ slits, shuffled }: WallTrapVolley, engine: EngineContext): number[] {
+    const order = slits.map((_, i) => i);
+    if (!shuffled) return order;
+    for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor((engine.generateRandomInteger(0, RNG_SPAN - 1) / RNG_SPAN) * (i + 1));
+        [order[i], order[j]] = [order[j]!, order[i]!];
+    }
+    return order;
+}
+
 function announceWaiting(state: WallTrapsState, ctx: DirectorContext): void {
     const isTurn = ({ at }: { at: number }): boolean => ctx.gameTime + TIME_EPSILON >= at;
     const turns = state.waiting.filter(isTurn);
@@ -246,8 +263,10 @@ function tick(state: WallTrapsState, ctx: DirectorContext): DirectorTickStatus {
     }
     for (const volley of config.volleys) {
         if (!isDue(state, volley, risen, now)) continue;
-        const { id, slits, staggerSec = 0 } = volley;
-        slits.forEach((_, slit) => state.waiting.push({ volleyId: id, slit, at: now + slit * staggerSec }));
+        const { id, staggerSec = 0 } = volley;
+        slitOrder(volley, engine).forEach((slit, turn) => {
+            state.waiting.push({ volleyId: id, slit, at: now + turn * staggerSec });
+        });
     }
     announceWaiting(state, ctx);
 }

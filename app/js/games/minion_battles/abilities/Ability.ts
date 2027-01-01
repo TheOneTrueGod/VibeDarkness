@@ -623,6 +623,11 @@ export interface AbilityStatic {
      */
     readonly telegraph?: AbilityTelegraph;
     /**
+     * The warning of an enemy's cast shows on unlit floor too. Without it players only see the part that is in the
+     * light, like the enemy itself. For fights that take place in the dark, where a big attack has to be readable.
+     */
+    readonly warningSeenInDark?: boolean;
+    /**
      * Optional passive definition. When present, the engine's `processUnitPassives` fires this
      * automatically each tick — no cast order is needed. The unit must have this ability's ID in
      * its `abilities` list but never needs to cast it. See `abilities/passiveDef.ts` for the

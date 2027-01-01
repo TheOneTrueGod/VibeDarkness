@@ -13,8 +13,8 @@
 import type { Unit } from '../../Unit';
 import type { AIContext, AINode } from '../types';
 import type { HuntAITreeContext, HuntNodeId } from './context';
-import { findEnemies, applyAIMovementToUnit, tryQueueAbilityOrder } from '../utils';
-import { pickBetterPrey, startChase } from './prey';
+import { findEnemies, tryQueueAbilityOrder } from '../utils';
+import { closeIn, pickBetterPrey, startChase } from './prey';
 
 export const hunt_pursue: AINode<'hunt', HuntNodeId> = {
     nodeId: 'hunt_pursue',
@@ -39,10 +39,11 @@ export const hunt_pursue: AINode<'hunt', HuntNodeId> = {
             ctx.targetUnitId = current.id;
 
             const enemies = findEnemies(unit, context.getUnits());
-            const better = pickBetterPrey(unit, current, enemies);
+            const better = pickBetterPrey(unit, current, enemies, context);
             if (better) startChase(unit, better, context);
 
-            applyAIMovementToUnit(unit, better ?? current, context);
+            closeIn(unit, better ?? current, context);
+            // A torn shadow is never among the enemies: nothing is cast at it.
             const targetInEnemies = enemies.filter((e) => e.id === ctx.targetUnitId);
             if (tryQueueAbilityOrder(unit, context, targetInEnemies, enemies)) return;
 

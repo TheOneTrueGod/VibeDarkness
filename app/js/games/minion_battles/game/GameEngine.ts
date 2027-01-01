@@ -31,6 +31,8 @@ import { isTileDefendPoint } from './specialTiles/SpecialTile';
 import type { AIContext, AILightSource } from './units/unitAI';
 import type { LightSource as GridLightInput } from './LightGrid';
 import type { LightType } from './lighting/lightTypes';
+import type { DarkEdge } from './lighting/pitchDark';
+import type { GridCell } from '../terrain/playerMovePath';
 import { LightSource } from './lightSources/LightSource';
 import type { Deployable, DeployableQuery } from './deployables/Deployable';
 import type { EngineContext } from './EngineContext';
@@ -866,6 +868,22 @@ export class GameEngine implements EngineContext {
         return this.state.tileDarkness.get(col, row);
     }
 
+    addPitchDark(cells: readonly GridCell[], seconds: number): void {
+        if (seconds > 0) this.state.pitchDark.addCells(cells, this.gameTime + seconds);
+    }
+
+    setDarkEdge(edge: DarkEdge | null): void {
+        this.state.pitchDark.setEdge(edge);
+    }
+
+    getDarkEdge(): DarkEdge | null {
+        return this.state.pitchDark.getEdge();
+    }
+
+    isPitchDark(col: number, row: number): boolean {
+        return this.state.pitchDark.isDark(col, row);
+    }
+
     setOnEmitMessage(cb: (text: string, npcId?: string) => void): void {
         this.state.levelEventManager.setOnEmitMessage(cb);
         this.state.objectiveManager.setOnEmitMessage(cb);
@@ -1656,6 +1674,7 @@ export class GameEngine implements EngineContext {
             this.state.fieldObjects.tick(this);
             this.tickProjectiles();
             this.tickEffects(dt);
+            this.state.pitchDark.expire(this.gameTime);
             this.tickLighting(worldDt);
             this.tickDirectors(worldDt);
             this.tickUnitComponents(worldDt);
@@ -2007,6 +2026,7 @@ export class GameEngine implements EngineContext {
             getAbilityUsesThisRound: (unitId, abilityId) =>
                 this.state.abilityUseTracker.getAbilityUsesThisRound(unitId, abilityId),
             battleVariables: this.battleVariables,
+            getDarkEdge: () => this.getDarkEdge(),
             activateBoardPiece: (unit, plan, leadSec) => activateBoardPiece(this, unit, plan, leadSec),
             WORLD_WIDTH: this.getWorldWidth(),
             WORLD_HEIGHT: this.getWorldHeight(),

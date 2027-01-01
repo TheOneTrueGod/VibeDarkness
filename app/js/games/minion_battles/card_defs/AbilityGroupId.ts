@@ -16,6 +16,7 @@
  * **18 = Chess** enemy family: the Great Hall's board pieces (see `card_defs/18_enemy_chess/AGENTS.md`).
  * **19 = Jailor** enemy family: the chained yard boss, his rats and the yard's own fire (see `card_defs/19_enemy_jailor/`).
  * **20 = Castle traps**: slits in the walls, rings in the floor, the bell; nobody casts them (see `card_defs/20_castle_traps/`).
+ * **21 = Fallen King** enemy family: the last boss, his ghosts and the dark itself (see `card_defs/21_enemy_king/`).
  * **03 = Mage** is the Blood Mage tree (`card_defs/03_blood_mage/`, see its `AGENTS.md`).
  *
  * Convention for new groups (full rules in `card_defs/SKILL.md`, **Folder and id convention**): one group per
@@ -45,6 +46,7 @@ export enum AbilityGroupId {
     EnemyChess = 18,
     EnemyJailor = 19,
     CastleTraps = 20,
+    EnemyKing = 21,
 }
 
 export function formatGroupId(group: AbilityGroupId): string {

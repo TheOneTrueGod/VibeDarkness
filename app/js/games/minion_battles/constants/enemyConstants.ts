@@ -42,6 +42,10 @@ import {
     WARDEN_STRIP_ID,
 } from '../card_defs/12_enemy_warden/wardenConstants';
 
+import { attackScriptAbilityIds } from '../game/units/unitAI/scriptedBoss/attackScript';
+import { KING_CHARACTER_ID, KING_LAST_CHARACTER_ID } from '../card_defs/21_enemy_king/kingConstants';
+import { KING_LAST_SCRIPT, KING_SCRIPT } from '../card_defs/21_enemy_king/kingScripts';
+
 /** Enemy health multiplier by player count (2–6 players). 1 player uses 1.0. */
 export const ENEMY_HEALTH_MULTIPLIER_BY_PLAYER_COUNT: Readonly<Record<number, number>> = {
     2: 2,
@@ -506,4 +510,25 @@ export const ENEMY_CELL_RAT: EnemySpawnDef = {
     // Units give a hero more room than its body takes up; the reach counts that in.
     aiSettings: { maxRange: CELL_RAT_BITE.reachPx + CROWD_SPACING_PLAYER_RADIUS_PADDING },
     unitAITreeId: 'hunt',
+};
+
+/**
+ * The Fallen King. Nobody can target or hurt him; the battle variables his mission sets move him from room to room
+ * (`card_defs/21_enemy_king/kingScripts.ts`). This one has the throne room and the board.
+ */
+export const ENEMY_FALLEN_KING: EnemySpawnDef = {
+    characterId: KING_CHARACTER_ID,
+    name: 'The Fallen King',
+    position: { x: 0, y: 0 },
+    teamId: 'enemy',
+    abilities: attackScriptAbilityIds(KING_SCRIPT),
+    unitTags: [UnitTag.Boss],
+    unitAITreeId: 'scriptedBoss',
+};
+
+/** The king from the great hall to the altar, where three pulses end him. */
+export const ENEMY_FALLEN_KING_LAST: EnemySpawnDef = {
+    ...ENEMY_FALLEN_KING,
+    characterId: KING_LAST_CHARACTER_ID,
+    abilities: attackScriptAbilityIds(KING_LAST_SCRIPT),
 };

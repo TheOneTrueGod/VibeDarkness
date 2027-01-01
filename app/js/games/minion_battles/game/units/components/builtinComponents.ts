@@ -16,3 +16,4 @@ import './forcedCast';
 import './chainBind';
 import './proximityCast';
 import './departure';
+import './tornShadow';

@@ -10,8 +10,31 @@ import { LightTileGrid } from '../lightTileGrid/LightTileGrid';
 import type { AILightSource } from '../units/unitAI';
 import type { GameEngine } from '../GameEngine';
 import { LIGHT_TYPES, type LightType } from './lightTypes';
-import { LightOcclusionCache } from './lightOcclusion';
+import { LightOcclusionCache, type TileDarknessReader } from './lightOcclusion';
+import type { PitchDarkField } from './pitchDark';
 import type { TerrainManager } from '../../terrain/TerrainManager';
+import type { TileBlocksFn } from '../../terrain/tileLine';
+
+/**
+ * Everything in a battle that keeps light away. Pitch dark is read live and is in none of the cached masks, so floor
+ * that turns dark (or an edge that takes a whole row) rebuilds nothing.
+ */
+class BattleLightOcclusion extends LightOcclusionCache {
+    constructor(
+        width: number,
+        height: number,
+        blocksLight: TileBlocksFn,
+        darkness: TileDarknessReader,
+        private readonly readPitchDark: () => PitchDarkField | undefined,
+    ) {
+        super(width, height, blocksLight, darkness);
+    }
+
+    /** Read by `computeLightChannelGrid`. */
+    get pitchDark(): PitchDarkField | undefined {
+        return this.readPitchDark();
+    }
+}
 
 export class LightingSystem {
     /** Engine-scoped wall-occlusion masks (derived from terrain, never serialized). */
@@ -39,7 +62,7 @@ export class LightingSystem {
             this.occlusion.width !== grid.width ||
             this.occlusion.height !== grid.height
         ) {
-            this.occlusion = new LightOcclusionCache(
+            this.occlusion = new BattleLightOcclusion(
                 grid.width,
                 grid.height,
                 (col, row) => terrain.blocksLightAt(col, row),
@@ -48,6 +71,7 @@ export class LightingSystem {
                     darknessEpoch: () => this.engine.state.tileDarkness?.epoch ?? 0,
                     hasDarkness: () => !(this.engine.state.tileDarkness?.isEmpty() ?? true),
                 },
+                () => this.engine.state.pitchDark,
             );
             this.occlusionTerrain = terrain;
             this.occlusionGrid = grid;
@@ -65,15 +89,25 @@ export class LightingSystem {
         const { col, row } = this.engine.terrainManager.grid.worldToGrid(x, y);
         const r = Math.max(0, Math.min(grid.gridHeight - 1, row));
         const c = Math.max(0, Math.min(grid.gridWidth - 1, col));
+        if (this.isPitchDark(c, r)) return 0;
         return grid.getVisibility(r, c, this.ambientAt(c, r));
     }
 
     getLightAt(col: number, row: number): number | null {
         if (!this.engine.state.lightLevelEnabled) return null;
         const grid = this.engine.state.lightTileGrid;
-        if (!grid) return this.engine.state.globalLightLevel;
+        if (!grid) return this.isPitchDark(col, row) ? 0 : this.engine.state.globalLightLevel;
         if (row < 0 || row >= grid.gridHeight || col < 0 || col >= grid.gridWidth) return null;
+        if (this.isPitchDark(col, row)) return 0;
         return grid.getVisibility(row, col, this.ambientAt(col, row));
+    }
+
+    /**
+     * Pitch dark floor answers 0 to every query from the moment it falls; the grid itself is cleared there on the next
+     * light tick, and brightens from 0 once the dark is gone. (Engine stubs in tests may have no field.)
+     */
+    private isPitchDark(col: number, row: number): boolean {
+        return this.engine.state.pitchDark?.isDark(col, row) ?? false;
     }
 
     /** Ambient light at a tile: the global level dimmed by the tile's own darkness (never below 0). */
@@ -86,8 +120,9 @@ export class LightingSystem {
     getLightIntensity(col: number, row: number, type: LightType): number | null {
         if (!this.engine.state.lightLevelEnabled) return null;
         const grid = this.engine.state.lightTileGrid;
-        if (!grid) return type === 'FireLight' ? this.engine.state.globalLightLevel : 0;
+        if (!grid) return type === 'FireLight' && !this.isPitchDark(col, row) ? this.engine.state.globalLightLevel : 0;
         if (row < 0 || row >= grid.gridHeight || col < 0 || col >= grid.gridWidth) return null;
+        if (this.isPitchDark(col, row)) return 0;
         return grid.getChannel(row, col, type);
     }
 
@@ -96,6 +131,7 @@ export class LightingSystem {
         const grid = this.engine.state.lightTileGrid;
         if (!grid) return null;
         if (row < 0 || row >= grid.gridHeight || col < 0 || col >= grid.gridWidth) return null;
+        if (this.isPitchDark(col, row)) return null;
         return grid.getDominantType(row, col);
     }
 
@@ -145,8 +181,13 @@ export class LightingSystem {
             if (delta !== 0) return cur + step;
             return cur;
         };
+        const pitchDark = this.engine.state.pitchDark?.isEmpty() === false ? this.engine.state.pitchDark : null;
         for (let row = 0; row < height; row++) {
             for (let col = 0; col < width; col++) {
+                if (pitchDark?.isDark(col, row)) {
+                    grid.clearTile(row, col); // no fade on the way down
+                    continue;
+                }
                 for (const type of LIGHT_TYPES) {
                     const cur = grid.getChannel(row, col, type);
                     grid.setChannel(row, col, type, animateToward(cur, target.channels[type][row]![col]!));

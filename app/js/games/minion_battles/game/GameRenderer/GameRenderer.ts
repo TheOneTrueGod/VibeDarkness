@@ -43,6 +43,10 @@ import { ChainRenderer } from './renderers/ChainRenderer';
 import { ArenaRenderer } from './renderers/ArenaRenderer';
 import { GateRenderer } from './renderers/GateRenderer';
 import { ShelterRenderer } from './renderers/ShelterRenderer';
+import { NightfallRenderer } from './renderers/NightfallRenderer';
+import { EdgeVolleysRenderer } from './renderers/EdgeVolleysRenderer';
+import { LightPathRenderer } from './renderers/LightPathRenderer';
+import { TornShadowRenderer } from './renderers/TornShadowRenderer';
 import { TrapRenderer } from './renderers/TrapRenderer';
 import { UnitGroundMarkRenderer } from './renderers/UnitGroundMarkRenderer';
 import { SelectedTileRenderer } from './renderers/SelectedTileRenderer';
@@ -103,6 +107,10 @@ export class GameRenderer {
 	private gateRenderer!: GateRenderer;
 	private trapRenderer!: TrapRenderer;
 	private shelterRenderer!: ShelterRenderer;
+	private nightfallRenderer!: NightfallRenderer;
+	private edgeVolleysRenderer!: EdgeVolleysRenderer;
+	private lightPathRenderer!: LightPathRenderer;
+	private tornShadowRenderer!: TornShadowRenderer;
 	private unitGroundMarkRenderer!: UnitGroundMarkRenderer;
 	private selectedTileRenderer!: SelectedTileRenderer;
 
@@ -291,6 +299,10 @@ export class GameRenderer {
 		this.gateRenderer = new GateRenderer(this.gameContainer);
 		this.trapRenderer = new TrapRenderer(this.gameContainer);
 		this.shelterRenderer = new ShelterRenderer(this.gameContainer);
+		this.nightfallRenderer = new NightfallRenderer(this.gameContainer);
+		this.edgeVolleysRenderer = new EdgeVolleysRenderer(this.gameContainer);
+		this.lightPathRenderer = new LightPathRenderer(this.gameContainer);
+		this.tornShadowRenderer = new TornShadowRenderer(this.gameContainer);
 		this.unitGroundMarkRenderer = new UnitGroundMarkRenderer(this.gameContainer);
 		this.selectedTileRenderer = new SelectedTileRenderer(this.gameContainer);
 
@@ -483,6 +495,10 @@ export class GameRenderer {
 			this.gateRenderer.render(engine);
 			this.trapRenderer.render(engine);
 			this.shelterRenderer.render(engine);
+			this.nightfallRenderer.render(engine);
+			this.edgeVolleysRenderer.render(engine);
+			this.lightPathRenderer.render(engine);
+			this.tornShadowRenderer.render(engine);
 			this.objectiveTileRenderer.render(engine);
 			this.selectedTileRenderer.render(this.selectedTile);
 
@@ -606,6 +622,10 @@ export class GameRenderer {
 		this.gateRenderer.destroy();
 		this.trapRenderer.destroy();
 		this.shelterRenderer.destroy();
+		this.nightfallRenderer.destroy();
+		this.edgeVolleysRenderer.destroy();
+		this.lightPathRenderer.destroy();
+		this.tornShadowRenderer.destroy();
 		this.unitGroundMarkRenderer.destroy();
 		this.selectedTileRenderer.destroy();
 		this.gameContainer.destroy();

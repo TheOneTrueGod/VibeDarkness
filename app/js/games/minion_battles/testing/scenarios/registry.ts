@@ -189,6 +189,8 @@ import { GARDEN_SNAPJAW_SCENARIOS } from './general/gardenSnapjaw';
 import { jailorBellScenario } from './general/jailor_bell';
 import { jailorChainScenario } from './general/jailor_chain';
 import { jailorTripScenario } from './general/jailor_trip';
+import { kingNightfallScenario } from './general/king_nightfall';
+import { kingShadowScenario } from './general/king_shadow';
 import { TILE_DARKNESS_SCENARIOS } from './general/tileDarknessScenario';
 import { RUNE_PUZZLE_SCENARIOS } from './general/runePuzzle';
 
@@ -365,6 +367,8 @@ export const ALL_ABILITY_TEST_SCENARIOS: ScenarioDefinition[] = [
     jailorChainScenario,
     jailorTripScenario,
     jailorBellScenario,
+    kingNightfallScenario,
+    kingShadowScenario,
     ...TILE_DARKNESS_SCENARIOS,
     ...RUNE_PUZZLE_SCENARIOS,
 ];
@@ -437,6 +441,7 @@ const GENERAL_GROUP_ORDER: { slug: string; section: string }[] = [
     { slug: 'garden-heart', section: 'Garden Heart' },
     { slug: 'garden-nodes', section: 'Garden Nodes' },
     { slug: 'jailor', section: 'Jailor' },
+    { slug: 'fallen-king', section: 'Fallen King' },
     { slug: 'puzzles', section: 'Puzzles' },
     { slug: 'admin-commands', section: 'Admin Commands' },
 ];

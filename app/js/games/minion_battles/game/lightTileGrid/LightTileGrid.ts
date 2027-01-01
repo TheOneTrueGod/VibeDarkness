@@ -106,6 +106,12 @@ export class LightTileGrid {
         if (q) q[idx.local] = value;
     }
 
+    /** Takes all light (and void darkness) off a tile at once. */
+    clearTile(row: number, col: number): void {
+        for (const type of LIGHT_TYPES) this.setChannel(row, col, type, 0);
+        this.setVoid(row, col, 0);
+    }
+
     getIntensities(row: number, col: number): LightTypeIntensities {
         const out = emptyLightTypeIntensities();
         for (const type of LIGHT_TYPES) {

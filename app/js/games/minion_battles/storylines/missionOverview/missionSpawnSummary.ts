@@ -10,7 +10,7 @@ import { estimateUnitDamagePerRound } from '../../abilities/abilityDamagePerRoun
 import { enemyHealthMultiplierFor } from '../../game/units/enemyHealthScaling';
 import { ROUND_DURATION } from '../../game/gameConstants';
 import type { TeamId } from '../../game/teams';
-import type { TriggerDef, TriggerRegion, TriggerUnitFilter } from '../../game/triggers/triggerTypes';
+import type { SpokenLine, TriggerDef, TriggerRegion, TriggerUnitFilter } from '../../game/triggers/triggerTypes';
 import { getBaseSpawnDefs, getUnitDefEntry, resolveEnemySpawnStats, type UnitDefId } from '../../game/units/unit_defs/unitDef';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { TERRAIN_PROPERTIES } from '../../terrain/TerrainType';
@@ -86,7 +86,7 @@ type MissionSpawnSource = Pick<MissionBattleConfig, 'levelEvents' | 'triggers' |
 
 const BASE_SPAWN_DEFS = getBaseSpawnDefs();
 
-function unitName(characterId: string, fallback?: string): string {
+export function unitName(characterId: string, fallback?: string): string {
     return fallback ?? getUnitDefEntry(characterId as UnitDefId)?.displayName ?? characterId;
 }
 
@@ -361,6 +361,12 @@ export function describeTriggerEvents(trigger: TriggerDef): string {
         .join(' or ');
 }
 
+/** Who says a `speak` line: the unit, marked when something else talks through it. */
+export function speakerName(line: SpokenLine): string {
+    const name = unitName(line.characterId);
+    return line.voice === 'shadow' ? `${name} (shadow voice)` : name;
+}
+
 /** A unit filter in words, from its set fields ("any unit" when empty). */
 function describeUnitFilter(filter: TriggerUnitFilter): string {
     const owner = filter.owner === 'anyPlayer' ? 'heroes' : filter.owner === 'ai' ? 'AI units' : undefined;
@@ -427,6 +433,18 @@ function summarizeTrigger(
                 break;
             case 'playEcho':
                 otherEffects.push(`Trigger "${trigger.id}": plays the next of ${action.echoes.length} echoes`);
+                break;
+            case 'speak':
+                otherEffects.push(
+                    `Trigger "${trigger.id}": lines over heads${action.holdBattle ? ' (the battle waits)' : ''} — `
+                    + action.lines.map((line) => `${speakerName(line)}: "${line.text}"`).join(' / '),
+                );
+                break;
+            case 'defeatUnits':
+                otherEffects.push(`Trigger "${trigger.id}": defeats every ${unitName(action.characterId)}`);
+                break;
+            case 'pushDarkEdge':
+                otherEffects.push(`Trigger "${trigger.id}": throws the dark edge back ${action.tiles} tiles over ${action.seconds}s`);
                 break;
         }
     }

@@ -37,6 +37,7 @@ import { THE_CASTLE_COURTYARD_MISSION_ID } from './missions/012_the_castle_court
 import { CASTLE_CROSSROADS_MISSION_ID } from './missions/014_castle_crossroads';
 import { GREAT_HALL_MISSION_ID } from './missions/015_great_hall';
 import { THE_KINGS_COURT_MISSION_ID } from './missions/016_the_kings_court';
+import { THE_LAST_LIGHT_MISSION_ID } from './missions/030_the_last_light';
 import { TRAINING_GROUNDS_MISSION_ID } from './missions/017_training_grounds';
 import { KENNELS_AND_RANGE_MISSION_ID } from './missions/018_kennels_and_range';
 import { OVERGROWN_GARDEN_MISSION_ID } from './missions/019_overgrown_garden';
@@ -258,10 +259,11 @@ export const WorldOfDarknessStoryline: StorylineDef = {
         // Grounds (where Combos unlock) and a campsite on the archery green's campfires.
         // Listed first, so Continue after the courtyard goes to Kennels and Range.
         { fromMissionId: THE_CASTLE_COURTYARD_MISSION_ID, result: 'victory', toMissionId: KENNELS_AND_RANGE_MISSION_ID },
-        // Castle main path: crossroads -> great hall -> the king (no gate on it yet).
+        // Castle main path: crossroads -> great hall -> the king, in two parts (no gate on it yet).
         { fromMissionId: THE_CASTLE_COURTYARD_MISSION_ID, result: 'victory', toMissionId: CASTLE_CROSSROADS_MISSION_ID },
         { fromMissionId: CASTLE_CROSSROADS_MISSION_ID, result: 'victory', toMissionId: GREAT_HALL_MISSION_ID },
         { fromMissionId: GREAT_HALL_MISSION_ID, result: 'victory', toMissionId: THE_KINGS_COURT_MISSION_ID },
+        { fromMissionId: THE_KINGS_COURT_MISSION_ID, result: 'victory', toMissionId: THE_LAST_LIGHT_MISSION_ID },
         // Training Grounds first, so Continue after the kennels goes on into the training ring.
         { fromMissionId: KENNELS_AND_RANGE_MISSION_ID, result: 'victory', toMissionId: TRAINING_GROUNDS_MISSION_ID },
         { fromMissionId: KENNELS_AND_RANGE_MISSION_ID, result: 'victory', toMissionId: CAMPSITE_CH3_TRAINING_MISSION_ID },
@@ -350,7 +352,7 @@ export const WorldOfDarknessStoryline: StorylineDef = {
                 WIZARDS_TOWER_MISSION_ID, WIZARDS_TOWER_WEST_MISSION_ID, COURT_MAGICIAN_TOWER_MISSION_ID,
                 CORE_UPGRADE_CH3_TOWER_MISSION_ID,
                 BARRACKS_WING_MISSION_ID, WEST_WALL_WALK_MISSION_ID, ROYAL_CHAMBERS_MISSION_ID, ROYAL_BEDCHAMBER_MISSION_ID,
-                GREAT_HALL_MISSION_ID, THE_KINGS_COURT_MISSION_ID,
+                GREAT_HALL_MISSION_ID, THE_KINGS_COURT_MISSION_ID, THE_LAST_LIGHT_MISSION_ID,
             ],
             mapBackground: WOD_CH3_MAP_BACKGROUND,
             mapScale: WOD_CH3_MAP_SCALE,

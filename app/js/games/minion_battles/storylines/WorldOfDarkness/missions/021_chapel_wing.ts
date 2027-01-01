@@ -26,14 +26,6 @@
 
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
 import { ENEMY_DARK_WOLF, ENEMY_HUSK, ENEMY_SWARMLING, SLIME } from '../../../constants/enemyConstants';
-import {
-    ALTAR_DOODAD_ID,
-    CANDLE_STAND_DOODAD_ID,
-    CHAPEL_EMBLEM_DOODAD_ID,
-    HALL_RUNNER_DOODAD_ID,
-} from '../../../game/doodads/doodadDefs';
-import { pewDoodads } from '../../../game/doodads/pew';
-import type { DoodadPlacement } from '../../../game/managers/DoodadManager';
 import type { TriggerDef } from '../../../game/triggers/triggerTypes';
 import { UnitTag } from '../../../game/units/unitTag';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
@@ -62,6 +54,16 @@ import {
     type CastlePlacedEnemySpec,
 } from './castle/castleMission';
 import { cellCentre, darknessSpawn, SWARMLING_STACK_SIZE, WOLF_STACK_SIZE } from './castle/castleSpawnPresets';
+import {
+    CHAPEL_ALTAR_BLOCK,
+    CHAPEL_AXIS_ROW,
+    CHAPEL_CROSS_CORNERS,
+    CHAPEL_CROSS_MIDDLE,
+    chapelDoodads,
+    chapelPewCells,
+} from './castle/roomDoodads';
+
+export { CHAPEL_AXIS_ROW };
 
 export const CHAPEL_WING_MISSION_ID = 'chapel_wing';
 
@@ -79,8 +81,10 @@ const inNave = (col: number, row: number): Cell =>
 const inAltarRoom = (col: number, row: number): Cell =>
     castlePoiCell(LAYOUT, { id: 'altar', col, row, room: SEGMENT_63_46_CHAPEL_ALTAR.id });
 
-/** The chapel's centre line: the aisle's middle row, which everything in the chapel mirrors across. */
-export const CHAPEL_AXIS_ROW = 10;
+/** Where the two chapel rooms start on this mission's map. */
+const NAVE_TOP_LEFT = inNave(0, 0);
+const ALTAR_ROOM_TOP_LEFT = inAltarRoom(0, 0);
+
 /** A cell and its mirror across the aisle (the cell itself when it is on the axis). */
 const mirrored = (cells: readonly Cell[]): Cell[] =>
     cells.flatMap((c) => (c.row === CHAPEL_AXIS_ROW ? [c] : [c, { col: c.col, row: 2 * CHAPEL_AXIS_ROW - c.row }]));
@@ -104,10 +108,7 @@ export const CHAPEL_PEW_CRYSTAL_CELLS: readonly Cell[] = mirrored(
 );
 
 /** The four corners of the chapel's cross: a candle stand on each, with a dormant crystal set in it. */
-export const CHAPEL_CROSS_CORNER_CELLS: readonly Cell[] = mirrored([
-    inAltarRoom(6, CHAPEL_AXIS_ROW - 2),
-    inAltarRoom(9, CHAPEL_AXIS_ROW - 2),
-]);
+export const CHAPEL_CROSS_CORNER_CELLS: readonly Cell[] = CHAPEL_CROSS_CORNERS.map((c) => inAltarRoom(c.col, c.row));
 
 /** The Corrupted Crystal before the altar; purifying it starts the ambush. */
 export const CHAPEL_ALTAR_CRYSTAL_CELL: Cell = inAltarRoom(15, CHAPEL_AXIS_ROW);
@@ -116,7 +117,7 @@ export const CHAPEL_ALTAR_CRYSTAL_CELL: Cell = inAltarRoom(15, CHAPEL_AXIS_ROW);
 export const CHAPEL_PURIFY_MARKER_CELL: Cell = { col: CHAPEL_ALTAR_CRYSTAL_CELL.col + 1, row: CHAPEL_ALTAR_CRYSTAL_CELL.row };
 
 /** Top-left cell of the 3x3 Brick altar block. */
-export const CHAPEL_ALTAR_TOP_LEFT: Cell = inAltarRoom(16, CHAPEL_AXIS_ROW - 1);
+export const CHAPEL_ALTAR_TOP_LEFT: Cell = inAltarRoom(CHAPEL_ALTAR_BLOCK.col, CHAPEL_ALTAR_BLOCK.row);
 
 /** Crystals either side of the altar: locked dark until the ambush, then lit with a wide FireLight. */
 export const CHAPEL_ALTAR_FLANK_CELLS: readonly Cell[] = mirrored([inAltarRoom(17, CHAPEL_AXIS_ROW - 2)]);
@@ -299,68 +300,16 @@ export const CHAPEL_ONSLAUGHT = spawnSequence({
 });
 
 // --- Decoration -----------------------------------------------------------
-/** Pew columns (mission-global): six in the nave and two in the altar room, each 3 tiles deep either side of the aisle. */
-const PEW_COLS = [9, 11, 13, 15, 17, 19].map((c) => inNave(c, 0).col).concat([1, 3].map((c) => inAltarRoom(c, 0).col));
-const PEW_ROWS = [6, 7, 8, 12, 13, 14];
-export const CHAPEL_PEW_CELLS: readonly Cell[] = PEW_COLS.flatMap((col) => PEW_ROWS.map((row) => ({ col, row })));
-/** Each pew backs onto the chapel wall and is capped at its end facing the aisle. */
-const chapelPews = (): DoodadPlacement[] =>
-    PEW_COLS.flatMap((col) => [...pewDoodads(col, 6, 8, { south: true }), ...pewDoodads(col, 12, 14, { north: true })]);
+/** The furniture itself is `castle/roomDoodads.ts`: The Last Light is set in the same chapel. */
+export const CHAPEL_PEW_CELLS: readonly Cell[] = chapelPewCells(NAVE_TOP_LEFT, ALTAR_ROOM_TOP_LEFT);
 
-/** Centre of the cross: the rose inlay's top-left (2x2, shifted half a row to sit on the aisle's middle). */
-export const CHAPEL_CROSS_CENTRE: Cell = inAltarRoom(7, CHAPEL_AXIS_ROW - 1);
+/** Centre of the cross (the rose inlay). */
+export const CHAPEL_CROSS_CENTRE: Cell = inAltarRoom(CHAPEL_CROSS_MIDDLE.col, CHAPEL_CROSS_MIDDLE.row);
 /** Where the onslaught objective's exclamation mark stands: the middle of the rose inlay, the heart of the open cross. */
 export const CHAPEL_ONSLAUGHT_MARKER_POINT = {
     x: cellCentre({ col: CHAPEL_CROSS_CENTRE.col, row: CHAPEL_AXIS_ROW }).x + CELL_SIZE / 2,
     y: cellCentre({ col: CHAPEL_CROSS_CENTRE.col, row: CHAPEL_AXIS_ROW }).y,
 };
-
-/** Aisle carpet: from inside the west door to the foot of the dais, round the inlay; these columns are worn through. */
-const AISLE_FIRST_COL = inNave(7, 0).col;
-const AISLE_LAST_COL = inAltarRoom(13, 0).col;
-export const CHAPEL_AISLE_CARPET_GAPS: readonly number[] = [8, 12, 13, 18, 24, 33];
-/** Transept carpet rows (cols of the cross centre, top-left col); these rows are worn through. */
-const TRANSEPT_ROWS = [4, 5, 6, 7, 8, 12, 13, 14, 15, 16];
-export const CHAPEL_TRANSEPT_CARPET_GAPS: readonly number[] = [6, 13, 16];
-/** Dais carpet: a 2-wide strip across the dais before the altar. */
-const DAIS_COL = inAltarRoom(14, 0).col;
-const DAIS_ROWS = [8, 9, 10, 11, 12];
-export const CHAPEL_DAIS_CARPET_GAPS: readonly number[] = [12];
-
-/** Candle stands at the four corners of the cross and either side of the dais. */
-export const CHAPEL_CANDLE_STAND_CELLS: readonly Cell[] = [
-    ...CHAPEL_CROSS_CORNER_CELLS,
-    ...mirrored([inAltarRoom(14, CHAPEL_AXIS_ROW - 3)]),
-];
-
-function chapelDoodads(): DoodadPlacement[] {
-    const inlayCols = new Set([CHAPEL_CROSS_CENTRE.col, CHAPEL_CROSS_CENTRE.col + 1]);
-    const aisle: DoodadPlacement[] = [];
-    for (let col = AISLE_FIRST_COL; col <= AISLE_LAST_COL; col++) {
-        if (inlayCols.has(col) || CHAPEL_AISLE_CARPET_GAPS.includes(col)) continue;
-        // Turned to run along the aisle (1 col x 2 rows), shifted half a row to sit centred on the middle row.
-        aisle.push({ defId: HALL_RUNNER_DOODAD_ID, col, row: CHAPEL_AXIS_ROW - 1, rotation: 90, offset: { cols: 0, rows: 0.5 } });
-    }
-    const transept = TRANSEPT_ROWS.filter((row) => !CHAPEL_TRANSEPT_CARPET_GAPS.includes(row)).map((row) => ({
-        defId: HALL_RUNNER_DOODAD_ID,
-        col: CHAPEL_CROSS_CENTRE.col,
-        row,
-    }));
-    const dais = DAIS_ROWS.filter((row) => !CHAPEL_DAIS_CARPET_GAPS.includes(row)).map((row) => ({
-        defId: HALL_RUNNER_DOODAD_ID,
-        col: DAIS_COL,
-        row,
-    }));
-    return [
-        ...chapelPews(),
-        { defId: ALTAR_DOODAD_ID, ...CHAPEL_ALTAR_TOP_LEFT },
-        ...aisle,
-        ...transept,
-        ...dais,
-        { defId: CHAPEL_EMBLEM_DOODAD_ID, ...CHAPEL_CROSS_CENTRE, offset: { cols: 0, rows: 0.5 } },
-        ...CHAPEL_CANDLE_STAND_CELLS.map((c) => ({ defId: CANDLE_STAND_DOODAD_ID, ...c })),
-    ];
-}
 
 export const CHAPEL_WING = defineCastleMission({
     id: CHAPEL_WING_MISSION_ID,
@@ -376,7 +325,7 @@ export const CHAPEL_WING = defineCastleMission({
     spawnPreset: 'castle_scripted',
     wallCrystals: false,
     specialTiles: CHAPEL_SPECIAL_TILES,
-    doodads: chapelDoodads(),
+    doodads: chapelDoodads(NAVE_TOP_LEFT, ALTAR_ROOM_TOP_LEFT),
     placedEnemies: CHAPEL_PEW_WOLVES,
     objectives: [
         {

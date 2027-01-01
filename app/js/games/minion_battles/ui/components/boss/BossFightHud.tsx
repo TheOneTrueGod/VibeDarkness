@@ -3,6 +3,7 @@ import { useHudAnchorRef } from '../hudAnchors';
 import { BossArcadeHpBar, type BossArcadeHpBarProps } from './BossArcadeHpBar';
 import { AlphaWolfHpBar } from './AlphaWolfHpBar';
 import { BossCcArmourRow } from './BossCcArmourRow';
+import { BossLightsBar } from './BossLightsBar';
 import { BossExposedTimerBar } from './BossExposedTimerBar';
 import { BossSpecialMoveChargesBar } from './BossSpecialMoveCharges';
 import type { BossSpecialMoveCharges } from './bossSignatureHud';
@@ -29,6 +30,8 @@ export type BossHudSlice = {
     exposedTotalDuration: number | null;
     isEnraged: boolean;
     characterId: string;
+    /** Lights shown in place of health and CC armour, for a boss nobody can hurt (`UnitDefEntry.bossProgress`). */
+    progress: { lit: number; of: number; label: string } | null;
     /** On-demand banner text (`showUnitBanner`); a running phase-transition banner wins over it. */
     banner: string | null;
     /** Phase progress for a unit with `phases` (null otherwise). Thresholds are HP fractions for bar tick marks. */
@@ -89,15 +92,19 @@ export default function BossFightHud({ boss, onRegisterCcStatusTarget }: BossFig
             ) : null}
             <div className="px-2 pt-1 pb-4">
                 <div className="relative w-full">
-                    <HpBar
-                        name={boss.name}
-                        hp={boss.hp}
-                        maxHp={boss.maxHp}
-                        hpInjury={boss.hpInjury}
-                        isEnraged={boss.isEnraged}
-                        phaseLabel={boss.phase?.label ?? null}
-                        phaseThresholds={boss.phase?.hpThresholds}
-                    />
+                    {boss.progress ? (
+                        <BossLightsBar name={boss.name} phaseLabel={boss.phase?.label ?? null} {...boss.progress} />
+                    ) : (
+                        <HpBar
+                            name={boss.name}
+                            hp={boss.hp}
+                            maxHp={boss.maxHp}
+                            hpInjury={boss.hpInjury}
+                            isEnraged={boss.isEnraged}
+                            phaseLabel={boss.phase?.label ?? null}
+                            phaseThresholds={boss.phase?.hpThresholds}
+                        />
+                    )}
 
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-[55%] flex-row items-center justify-between gap-2">
                         <div className="flex min-w-0 flex-1 justify-start">
@@ -115,7 +122,7 @@ export default function BossFightHud({ boss, onRegisterCcStatusTarget }: BossFig
                                     secondsRemaining={boss.exposedSecondsRemaining}
                                     totalDuration={boss.exposedTotalDuration}
                                 />
-                            ) : (
+                            ) : boss.progress ? null : (
                                 <BossCcArmourRow
                                     placement="overlay"
                                     effectiveHardCcThreshold={boss.effectiveHardCcThreshold}

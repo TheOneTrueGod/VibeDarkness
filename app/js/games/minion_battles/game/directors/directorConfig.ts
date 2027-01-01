@@ -10,8 +10,11 @@ import { CLOSING_AREA_DIRECTOR, type ClosingAreaDirectorConfig } from './closing
 import { CRYSTAL_AMBUSH_DIRECTOR, type CrystalAmbushDirectorConfig } from './courtCrystals/crystalAmbushDirector';
 import { CRYSTAL_PATTERN_DIRECTOR, type CrystalPatternDirectorConfig } from './courtCrystals/crystalPatternDirector';
 import type { DirectorDef } from './directorTypes';
+import { EDGE_VOLLEYS_DIRECTOR, type EdgeVolleysDirectorConfig } from './edgeVolleys/edgeVolleysDirector';
 import { FLOOR_TRIGGERS_DIRECTOR, type FloorTriggersDirectorConfig } from './floorTriggers/floorTriggersDirector';
 import { GATE_DIRECTOR, type GateDirectorConfig } from './gate/gateDirector';
+import { LIGHT_PATH_DIRECTOR, type LightPathDirectorConfig } from './lightPath/lightPathDirector';
+import { NIGHTFALL_DIRECTOR, type NightfallDirectorConfig } from './nightfall/nightfallDirector';
 import {
     ORDERED_ACTIVATION_DIRECTOR,
     type OrderedActivationDirectorConfig,
@@ -38,7 +41,10 @@ export type DirectorConfig =
     | WallTrapsDirectorConfig
     | PacksDirectorConfig
     | ShelterStrikeDirectorConfig
-    | RoundsDirectorConfig;
+    | RoundsDirectorConfig
+    | NightfallDirectorConfig
+    | EdgeVolleysDirectorConfig
+    | LightPathDirectorConfig;
 
 /** Importing this list is what registers the built-in types (`defineDirectorType` runs at module load). */
 export const BUILTIN_DIRECTOR_TYPES: readonly DirectorDef<any, any>[] = [
@@ -57,4 +63,7 @@ export const BUILTIN_DIRECTOR_TYPES: readonly DirectorDef<any, any>[] = [
     PACKS_DIRECTOR,
     SHELTER_STRIKE_DIRECTOR,
     ROUNDS_DIRECTOR,
+    NIGHTFALL_DIRECTOR,
+    EDGE_VOLLEYS_DIRECTOR,
+    LIGHT_PATH_DIRECTOR,
 ];

@@ -212,6 +212,23 @@ export interface TriggerActionPlayEcho {
     at: { x: number; y: number };
 }
 
+/** One thing somebody says over their head. */
+export interface SpokenLine {
+    /** The living unit that says it (the first one with this character id). */
+    characterId: string;
+    text: string;
+    /** `'shadow'`: something else speaking through them. Default `'plain'`. */
+    voice?: 'plain' | 'shadow';
+}
+
+/** Lines over units' heads, one after the other, each long enough to read. Render-only, apart from the pause. */
+export interface TriggerActionSpeak {
+    type: 'speak';
+    lines: readonly SpokenLine[];
+    /** The battle waits until the last line is over. */
+    holdBattle?: boolean;
+}
+
 export type TriggerAction =
     | TriggerActionSpawnWave
     | TriggerActionLightWave
@@ -220,6 +237,11 @@ export type TriggerAction =
     | TriggerActionPaintTerrain
     | TriggerActionSwapUnits
     | TriggerActionPlayEcho
+    | TriggerActionSpeak
+    /** Every living unit of this character dies the usual way (events, corpse, objectives), also one nobody can hit. */
+    | { type: 'defeatUnits'; characterId: string }
+    /** Throw the dark edge back (`directors/nightfall`). It comes on again by itself. */
+    | { type: 'pushDarkEdge'; tiles: number; seconds: number }
     | { type: 'message'; text: string; npcId?: string }
     | { type: 'revealObjectives'; objectiveIds: string[] }
     | { type: 'setTriggerEnabled'; triggerId: string; enabled: boolean }

@@ -6,6 +6,7 @@
 import type { Unit } from '../Unit';
 import type { Effect } from '../../effects/Effect';
 import type { SpecialTile } from '../../specialTiles/SpecialTile';
+import type { DarkEdge } from '../../lighting/pitchDark';
 import type { BattleOrder } from '../../types';
 import type { MapSegmentPOI } from '../../../terrain/segmentSchema';
 import type { NinjutsuManager } from '../../ninjutsu/NinjutsuManager';
@@ -62,6 +63,8 @@ export interface AIContext {
     getAbilityUsesThisRound?(unitId: string, abilityId: string): number;
     /** Named battle-wide numbers; read them with `getBattleVariable(context, id)`. Omitted by most test stubs. */
     battleVariables?: Record<string, number>;
+    /** Where the pitch dark ends, or null without a dark edge (`engine.getDarkEdge`). Omitted by most test stubs. */
+    getDarkEdge?(): DarkEdge | null;
     /**
      * Activate a board piece with a planned move (`game/boardPieces/boardPieceActivation.ts`): telegraph now, play
      * it `leadSec` world seconds later. False when the piece is busy or not a living board piece. Omitted in

@@ -20,6 +20,7 @@ import { THE_CASTLE_COURTYARD_MISSION_ID } from './missions/012_the_castle_court
 import { CASTLE_CROSSROADS_MISSION_ID } from './missions/014_castle_crossroads';
 import { GREAT_HALL_MISSION_ID } from './missions/015_great_hall';
 import { THE_KINGS_COURT_MISSION_ID } from './missions/016_the_kings_court';
+import { THE_LAST_LIGHT_MISSION_ID } from './missions/030_the_last_light';
 import { TRAINING_GROUNDS_MISSION_ID } from './missions/017_training_grounds';
 import { KENNELS_AND_RANGE_MISSION_ID } from './missions/018_kennels_and_range';
 import { OVERGROWN_GARDEN_MISSION_ID } from './missions/019_overgrown_garden';
@@ -76,6 +77,8 @@ export function chapter3MapFog(): CampaignMapFogDef {
             [ROYAL_BEDCHAMBER_MISSION_ID]: [tiles(59, 44, 2, 1)],
             [GREAT_HALL_MISSION_ID]: [tiles(61, 45, 1, 2)],
             [THE_KINGS_COURT_MISSION_ID]: [tiles(61, 43, 1, 2)],
+            // The great hall, the churchyard and the chapel, and the node east of the throne room.
+            [THE_LAST_LIGHT_MISSION_ID]: [tiles(61, 46, 3, 1), tiles(62, 44)],
         },
     };
 }

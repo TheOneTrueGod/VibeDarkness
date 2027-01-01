@@ -222,6 +222,15 @@ describe('scriptedBoss plays its script', () => {
         expect(idsOf(casts)).toEqual([B, A]);
     });
 
+    it('goes for a hero who stands on a crystal too', () => {
+        const { engine, heroes, casts } = fight([{ loop: steps(A) }]);
+        const { col, row } = engine.terrainManager!.grid.worldToGrid(heroes[0]!.x, heroes[0]!.y);
+        engine.addSpecialTile({ defId: 'Crystal', id: 'crystal', col, row, hp: 1, maxHp: 1 });
+        run(engine, 1);
+        expect(heroes[0]!.tags).toContain(UnitTag.ProtectedByCrystal);
+        expect(casts.length).toBeGreaterThan(1);
+    });
+
     it('drops the rest of its script on a new phase and starts that one, its opener once', () => {
         const { engine, boss, casts } = fight(
             [{ loop: [{ cast: A }, { stalk: 0.5 }] }, { opener: steps(B), loop: steps(C) }],

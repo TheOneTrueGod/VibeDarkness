@@ -26,6 +26,7 @@ import { initializeAbilityRuntimeForUnit } from '../../../abilities/abilityUses'
 import { TimeDilationBuff, applyTimeDilationBuff } from '../../../buffs/TimeDilationBuff';
 import { getUnitAITree, isNodeInTree, setCurrentNodeId } from '../unitAI';
 import { grantAiCasts } from '../unitAI/grantedCasts';
+import { getBattleVariable } from '../../battleVariables';
 import { getPhaseEntryHpThreshold, type PhaseCondition, type UnitPhaseDef } from './phaseDef';
 import { burrowTotalSeconds, cancelBurrow, startBurrow } from './phaseBurrow';
 import { peekPhaseState, phasesOf, type UnitPhaseState } from './phaseComponent';
@@ -72,6 +73,8 @@ export function evaluatePhaseCondition(
         }
         case 'counter_at_least':
             return engine.worldModifierManager.getCounter(cond.modifierId, cond.counterId) >= cond.count;
+        case 'battle_variable_at_least':
+            return getBattleVariable(engine, cond.variable) >= cond.value;
         case 'all':
             return cond.conditions.length > 0 && cond.conditions.every((c) => evaluatePhaseCondition(c, unit, state, engine, trigger));
         case 'any':
@@ -144,6 +147,9 @@ function enterPhase(unit: Unit, state: UnitPhaseState, phase: UnitPhaseDef, engi
         if (!hasUnitTag(unit, tag)) {
             addUnitTag(unit, tag);
             tagsAdded.push(tag);
+        } else if (state.transition?.addedTag === tag) {
+            // An earlier transition still running lent it: from now on it belongs to this phase.
+            state.transition.addedTag = null;
         }
     }
     for (const tag of phase.tags?.remove ?? []) removeUnitTag(unit, tag);

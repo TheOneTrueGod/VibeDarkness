@@ -16,6 +16,10 @@ import {
     visibilityFromChannels,
 } from './lighting/lightTypes';
 import type { LightOcclusionCache } from './lighting/lightOcclusion';
+import type { PitchDarkField } from './lighting/pitchDark';
+
+/** What stands in the way of light: walls and tile darkness, and in a battle (`engine.getLightOcclusion()`) also pitch dark floor. */
+export type LightObstacles = LightOcclusionCache & { readonly pitchDark?: Pick<PitchDarkField, 'isEmpty' | 'isDark'> };
 
 /**
  * Controls how a light source's contribution combines with other sources on the same tile.
@@ -167,14 +171,15 @@ function emptyGrid(width: number, height: number, fill = 0): number[][] {
  * With `occlusion`, a source (positive or void) only contributes to tiles its occlusion mask marks
  * reachable, so walls cast shadows; the wall tile itself is still lit. Tile darkness (also read
  * through `occlusion`) dims positive light by the darkness along its line and ambient light by the
- * tile's own darkness. Without it, light ignores terrain and darkness (map tools, previews).
+ * tile's own darkness. A pitch dark tile gets nothing at all, and light passes over it to the tiles behind.
+ * Without it, light ignores terrain and darkness (map tools, previews).
  */
 export function computeLightChannelGrid(
     globalLightLevel: number,
     width: number,
     height: number,
     sources: LightSource[],
-    occlusion?: LightOcclusionCache,
+    occlusion?: LightObstacles,
 ): LightChannelGridResult {
     const channels: Record<LightType, number[][]> = {
         FireLight: emptyGrid(width, height),
@@ -197,8 +202,11 @@ export function computeLightChannelGrid(
         return { s, emission, radius, range, mask, atten };
     });
 
+    const pitchDark = occlusion?.pitchDark?.isEmpty() === false ? occlusion.pitchDark : null;
+
     for (let row = 0; row < height; row++) {
         for (let col = 0; col < width; col++) {
+            if (pitchDark?.isDark(col, row)) continue; // stays 0 in every grid
             const channelContribs: Record<LightType, TileContrib[]> = {
                 FireLight: [],
                 DayLight: [],
@@ -257,7 +265,7 @@ export function computeLightGrid(
     width: number,
     height: number,
     sources: LightSource[],
-    occlusion?: LightOcclusionCache,
+    occlusion?: LightObstacles,
 ): number[][] {
     return computeLightChannelGrid(globalLightLevel, width, height, sources, occlusion).visibility;
 }
@@ -270,7 +278,7 @@ export function getLightGrid(
     width: number,
     height: number,
     sources: LightSource[],
-    occlusion?: LightOcclusionCache,
+    occlusion?: LightObstacles,
 ): number[][] {
     return computeLightGrid(globalLightLevel, width, height, sources, occlusion);
 }

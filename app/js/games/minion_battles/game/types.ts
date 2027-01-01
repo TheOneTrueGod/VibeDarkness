@@ -218,6 +218,8 @@ export interface SerializedGameState {
     lightTileGrid?: LightTileGridJSON | null;
     /** Per-tile light absorption (omitted when empty; missing = none). */
     tileDarkness?: { col: number; row: number; amount: number; full?: number }[];
+    /** Floor where no light reaches (omitted when there is none). */
+    pitchDark?: import('./lighting/pitchDark').SerializedPitchDark;
     /** Ground/air terrain effect overlays (bramble, etc.). Legacy rock floor effects migrate on load. */
     terrainEffects?: Record<string, unknown>[];
     /** Sparse authoritative floor tile overrides (rock damage, rubble, summoned rock). */

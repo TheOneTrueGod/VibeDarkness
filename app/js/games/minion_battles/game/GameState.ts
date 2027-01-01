@@ -22,6 +22,7 @@ import { DeployableRegistry } from './deployables/DeployableRegistry';
 import type { MapSegmentPOI, MapSegmentZone } from '../terrain/segmentSchema';
 import { OrderManager } from './managers/OrderManager';
 import type { LightTileGrid } from './lightTileGrid/LightTileGrid';
+import { PitchDarkField } from './lighting/pitchDark';
 import { TileDarknessField } from './lighting/tileDarkness';
 import { GroupManager } from './units/unitAI/groups/GroupManager';
 import { InterruptSystem } from './units/unitAI/plans/InterruptSystem';
@@ -96,6 +97,9 @@ export class GameState {
 
     /** Per-tile light absorption (Gather Light, shrouds). Serialized; see `game/lighting/AGENTS.md`. */
     tileDarkness = new TileDarknessField();
+
+    /** Floor where no light reaches: for a while, or behind the dark edge. Serialized; see `game/lighting/AGENTS.md`. */
+    pitchDark = new PitchDarkField();
 
     /** Layered terrain effects: floor (rock modifications), ground (bramble, ice), air (future). */
     terrainLayers = new TerrainLayerManager();

@@ -8,7 +8,7 @@ The final Chapter 3 boss, fought in the throne room. His kit asks for all three 
 
 ### Placeholder
 
-**Status:** not started. He is fought in the throne room (`the_kings_court`, `61_44_throne`), the last room of the chapter, and today stands in as an Alpha Wolf with the `castle_boss` escort.
+**Status:** superseded. The fight was built from `docs/plans/fallen-king-boss-fight.md` as two missions, `the_kings_court` and `the_last_light` (see `card_defs/21_enemy_king/AGENTS.md`). The notes below are the old ideas, kept for reference; he was a stand-in Alpha Wolf when they were written.
 
 His kit asks for each mechanic. Notes only, nothing decided:
 

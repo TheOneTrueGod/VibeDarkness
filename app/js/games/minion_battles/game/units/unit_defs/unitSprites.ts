@@ -28,6 +28,8 @@ import courtCrystal from '../../../assets/characters/court_crystal.svg';
 import jailor from '../../../assets/characters/jailor.svg';
 import cellRat from '../../../assets/characters/cell_rat.svg';
 import gaolStake from '../../../assets/characters/gaol_stake.svg';
+import fallenKing from '../../../assets/characters/fallen_king.svg';
+import kingsGhost from '../../../assets/characters/kings_ghost.svg';
 import chessPawn from '../../../assets/characters/chess/pawn.svg';
 import chessKnight from '../../../assets/characters/chess/knight.svg';
 import chessBishop from '../../../assets/characters/chess/bishop.svg';
@@ -57,6 +59,8 @@ export const UNIT_SPRITE_URLS = {
     jailor,
     cell_rat: cellRat,
     gaol_stake: gaolStake,
+    fallen_king: fallenKing,
+    kings_ghost: kingsGhost,
     chess_pawn: chessPawn,
     chess_knight: chessKnight,
     chess_bishop: chessBishop,

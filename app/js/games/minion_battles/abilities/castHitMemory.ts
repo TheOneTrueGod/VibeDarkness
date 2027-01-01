@@ -31,3 +31,26 @@ export function recordCastHits(caster: Unit, abilityId: string, unitIds: Iterabl
     if (!active.castBehaviourPayloads) active.castBehaviourPayloads = {};
     active.castBehaviourPayloads[KEY_PREFIX + group] = [...merged];
 }
+
+const TIME_KEY_PREFIX = 'hitTimes:';
+
+/** World time (`engine.gameTime`) at which this cast last hit `unitId` in `group`; undefined when it has not. */
+export function getCastHitTime(caster: Unit, abilityId: string, unitId: string, group = 'default'): number | undefined {
+    const times = activeCast(caster, abilityId)?.castBehaviourPayloads?.[TIME_KEY_PREFIX + group];
+    return (times as Record<string, number> | undefined)?.[unitId];
+}
+
+/**
+ * Records that this cast hit `unitId` at `worldTime`, for a cast that hits the same unit again and again ("at most
+ * every so many seconds"). No-op when the caster has no active cast of `abilityId`.
+ */
+export function recordCastHitTime(caster: Unit, abilityId: string, unitId: string, worldTime: number, group = 'default'): void {
+    const active = activeCast(caster, abilityId);
+    if (!active) return;
+    const key = TIME_KEY_PREFIX + group;
+    active.castBehaviourPayloads ??= {};
+    active.castBehaviourPayloads[key] = {
+        ...(active.castBehaviourPayloads[key] as Record<string, number> | undefined),
+        [unitId]: worldTime,
+    };
+}

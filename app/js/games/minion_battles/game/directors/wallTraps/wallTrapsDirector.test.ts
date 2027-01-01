@@ -216,6 +216,24 @@ describe('wall traps: on a cue', () => {
         expect(advance(engine, 1)).toHaveLength(3);
     });
 
+    it('shuffles its slits anew each time, every one of them once', () => {
+        const rows = [2, 3, 4, 5, 6, 7];
+        const staggerSec = 0.1;
+        const playedBy = (shuffled: boolean): number[][] => {
+            const { engine } = setup([{ ...ON_CUE, slits: slitsInRows(rows), staggerSec, shuffled }]);
+            return [1, 2, 3, 4].map((value) => {
+                setBattleVariable(engine, CUE, value);
+                return advance(engine, 3).map((s) => Math.floor(s.y / CELL_SIZE));
+            });
+        };
+        expect(playedBy(false)).toEqual([rows, rows, rows, rows]);
+        const played = playedBy(true);
+        for (const turns of played) expect([...turns].sort((a, b) => a - b)).toEqual(rows);
+        expect(new Set(played.map((turns) => turns.join())).size).toBeGreaterThan(1);
+        // Out of the battle's own seed.
+        expect(playedBy(true)).toEqual(played);
+    });
+
     it('hears a floor plate in the very tick somebody steps on it, when the floor comes first', () => {
         const engine = makeRoom();
         const hero = spawnTinyPlayerUnit(engine, { playerId: TINY_BATTLE_PLAYER_ID, ...FAR, abilities: [] });

@@ -8,6 +8,7 @@
 
 import type { IAbilityPreviewGraphics } from './Ability';
 import { distanceToSegment } from '../game/tethers/tether';
+import { CELL_SIZE } from '../terrain/TerrainGrid';
 
 export interface Point {
     x: number;
@@ -29,7 +30,21 @@ export type StrikeShape =
     /** A straight strip with flat ends. */
     | { kind: 'lane'; x0: number; y0: number; x1: number; y1: number; width: number }
     /** A slice of a ring: between two distances and two angles (radians, `from` < `to`). `r0: 0` is a full wedge. */
-    | { kind: 'sector'; x: number; y: number; r0: number; r1: number; from: number; to: number };
+    | { kind: 'sector'; x: number; y: number; r0: number; r1: number; from: number; to: number }
+    /** Any set of map tiles, as runs along a row: `len` cells from (`col`, `row`). Made by `tilePatterns.ts`. */
+    | { kind: 'tiles'; runs: readonly TileRun[] };
+
+/** `len` tiles side by side, the first at (`col`, `row`). */
+export interface TileRun {
+    col: number;
+    row: number;
+    len: number;
+}
+
+/** A run as a rectangle in world px. */
+function runRect({ col, row, len }: TileRun): WorldRect {
+    return { x: col * CELL_SIZE, y: row * CELL_SIZE, w: len * CELL_SIZE, h: CELL_SIZE };
+}
 
 const TAU = Math.PI * 2;
 
@@ -73,6 +88,11 @@ export function isInStrikeShape(shape: StrikeShape, x: number, y: number, pad = 
                 ) <= pad;
             });
         }
+        case 'tiles':
+            return shape.runs.some((run) => {
+                const r = runRect(run);
+                return Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h)) <= pad;
+            });
     }
 }
 
@@ -88,6 +108,13 @@ export function strikeShapesTouch(
 /** The middle of a shape: where its impact effect goes. */
 export function strikeShapeCentre(shape: StrikeShape): Point {
     if (shape.kind === 'lane') return { x: (shape.x0 + shape.x1) / 2, y: (shape.y0 + shape.y1) / 2 };
+    if (shape.kind === 'tiles') {
+        const cells = shape.runs.reduce((n, r) => n + r.len, 0) || 1;
+        return {
+            x: (shape.runs.reduce((sum, r) => sum + (r.col + r.len / 2) * r.len, 0) / cells) * CELL_SIZE,
+            y: (shape.runs.reduce((sum, r) => sum + (r.row + 0.5) * r.len, 0) / cells) * CELL_SIZE,
+        };
+    }
     if (shape.kind === 'sector') {
         const a = (shape.from + shape.to) / 2;
         const r = (shape.r0 + shape.r1) / 2;
@@ -104,7 +131,10 @@ function arc(cx: number, cy: number, r: number, from: number, to: number): Point
     });
 }
 
-/** The shape as one polygon (a ring is cut open along a seam). */
+/**
+ * The shape as one polygon (a ring is cut open along a seam). Tiles can be several pieces with holes, so they have
+ * none here: use `strikeShapeOutlines`, which answers for every kind.
+ */
 export function strikeShapeOutline(shape: StrikeShape): Point[] {
     switch (shape.kind) {
         case 'circle':
@@ -127,10 +157,134 @@ export function strikeShapeOutline(shape: StrikeShape): Point[] {
                 ...arc(shape.x, shape.y, shape.r1, shape.from, shape.to),
                 ...(shape.r0 > 0 ? arc(shape.x, shape.y, shape.r0, shape.to, shape.from) : [{ x: shape.x, y: shape.y }]),
             ];
+        case 'tiles':
+            return [];
     }
 }
 
-/** The part of the shape already filled in at `progress` (0-1): it grows outwards, or along a lane. */
+/** Every edge of the shape as closed loops: one for most kinds, for tiles one round each piece and each hole. */
+export function strikeShapeOutlines(shape: StrikeShape): Point[][] {
+    return shape.kind === 'tiles' ? tileGeometry(shape).loops : [strikeShapeOutline(shape)];
+}
+
+type TilesShape = Extract<StrikeShape, { kind: 'tiles' }>;
+
+interface TileGeometry {
+    /** The area as few rectangles that do not overlap (world px). */
+    rects: WorldRect[];
+    /** Its edges, corners only (world px). */
+    loops: Point[][];
+    centre: Point;
+    /** Half the side of the square round `centre` that holds the whole area. */
+    reach: number;
+}
+
+/** Worked out once per shape: a warning is redrawn every frame, and shapes are never changed after they are made. */
+const tileCache = new WeakMap<TilesShape, TileGeometry>();
+
+function tileGeometry(shape: TilesShape): TileGeometry {
+    let geometry = tileCache.get(shape);
+    if (geometry) return geometry;
+    const rects = mergeRuns(shape.runs);
+    const centre = strikeShapeCentre(shape);
+    const reach = rects.reduce(
+        (most, r) => Math.max(most, centre.x - r.x, r.x + r.w - centre.x, centre.y - r.y, r.y + r.h - centre.y),
+        0,
+    );
+    geometry = { rects, loops: tileLoops(shape.runs), centre, reach };
+    tileCache.set(shape, geometry);
+    return geometry;
+}
+
+/** Runs of the same width on rows that follow each other become one rectangle. */
+function mergeRuns(runs: readonly TileRun[]): WorldRect[] {
+    const rects: WorldRect[] = [];
+    /** The rectangle last started for a column and width. */
+    const open = new Map<string, WorldRect>();
+    for (const run of [...runs].sort((a, b) => a.row - b.row)) {
+        const rect = runRect(run);
+        const key = `${run.col},${run.len}`;
+        const above = open.get(key);
+        if (above && above.y + above.h === rect.y) above.h += rect.h;
+        else {
+            open.set(key, rect);
+            rects.push(rect);
+        }
+    }
+    return rects;
+}
+
+/** East, south, west, north: the next one along is a right turn on the screen. */
+const HEADINGS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+
+/** One side of a cell with nothing beyond it, walked with the cell on the right. In cells. */
+interface TileEdge {
+    col: number;
+    row: number;
+    heading: number;
+    used: boolean;
+}
+
+/** Join the outside sides of the cells into loops. */
+function tileLoops(runs: readonly TileRun[]): Point[][] {
+    const cells = new Set<string>();
+    for (const { col, row, len } of runs) for (let i = 0; i < len; i++) cells.add(`${col + i},${row}`);
+    const edges: TileEdge[] = [];
+    const from = new Map<string, TileEdge[]>();
+    const add = (col: number, row: number, heading: number) => {
+        const edge = { col, row, heading, used: false };
+        edges.push(edge);
+        const key = `${col},${row}`;
+        const there = from.get(key);
+        if (there) there.push(edge);
+        else from.set(key, [edge]);
+    };
+    for (const cell of cells) {
+        const [col, row] = cell.split(',').map(Number) as [number, number];
+        if (!cells.has(`${col},${row - 1}`)) add(col, row, 0);
+        if (!cells.has(`${col + 1},${row}`)) add(col + 1, row, 1);
+        if (!cells.has(`${col},${row + 1}`)) add(col + 1, row + 1, 2);
+        if (!cells.has(`${col - 1},${row}`)) add(col, row + 1, 3);
+    }
+
+    const loops: Point[][] = [];
+    for (const start of edges) {
+        if (start.used) continue;
+        const loop: TileEdge[] = [];
+        let edge: TileEdge | undefined = start;
+        while (edge && !edge.used) {
+            edge.used = true;
+            loop.push(edge);
+            const [dx, dy] = HEADINGS[edge.heading]!;
+            const next: TileEdge[] = from.get(`${edge.col + dx},${edge.row + dy}`) ?? [];
+            // Right turn first, so that two cells touching at a corner stay two loops.
+            const heading: number = edge.heading;
+            edge = [1, 0, 3]
+                .map((turn) => next.find((e) => e.heading === (heading + turn) % 4))
+                .find((e) => e && (!e.used || e === start));
+        }
+        loops.push(
+            loop
+                .filter((e, i) => e.heading !== loop[(i + loop.length - 1) % loop.length]!.heading)
+                .map((e) => ({ x: e.col * CELL_SIZE, y: e.row * CELL_SIZE })),
+        );
+    }
+    return loops;
+}
+
+/** The part two rectangles share, or null. */
+function overlap(a: WorldRect, b: WorldRect): WorldRect | null {
+    const x = Math.max(a.x, b.x);
+    const y = Math.max(a.y, b.y);
+    const w = Math.min(a.x + a.w, b.x + b.w) - x;
+    const h = Math.min(a.y + a.h, b.y + b.h) - y;
+    return w > 0 && h > 0 ? { x, y, w, h } : null;
+}
+
+/**
+ * The part of the shape already filled in at `progress` (0-1): it grows outwards, or along a lane. Tiles fill in a
+ * square that grows from their middle; here by whole cells, drawn with a smooth edge.
+ */
 export function strikeShapeAt(shape: StrikeShape, progress: number): StrikeShape {
     const k = Math.max(0, Math.min(1, progress));
     switch (shape.kind) {
@@ -138,9 +292,25 @@ export function strikeShapeAt(shape: StrikeShape, progress: number): StrikeShape
             return { ...shape, r: shape.r * k };
         case 'lane':
             return { ...shape, x1: shape.x0 + (shape.x1 - shape.x0) * k, y1: shape.y0 + (shape.y1 - shape.y0) * k };
+        case 'tiles':
+            return k >= 1 ? shape : tilesWithin(shape, k);
         default:
             return { ...shape, r1: shape.r0 + (shape.r1 - shape.r0) * k };
     }
+}
+
+/** The cells whose middle is in the square that has grown `k` of the way out from the middle of the tiles. */
+function tilesWithin(shape: TilesShape, k: number): StrikeShape {
+    const { centre, reach } = tileGeometry(shape);
+    const half = reach * k;
+    const runs: TileRun[] = [];
+    for (const { col, row, len } of shape.runs) {
+        if (Math.abs((row + 0.5) * CELL_SIZE - centre.y) > half) continue;
+        const first = Math.max(col, Math.ceil((centre.x - half) / CELL_SIZE - 0.5));
+        const last = Math.min(col + len - 1, Math.floor((centre.x + half) / CELL_SIZE - 0.5));
+        if (last >= first) runs.push({ col: first, row, len: last - first + 1 });
+    }
+    return { kind: 'tiles', runs };
 }
 
 /** A polygon trimmed to a rectangle (Sutherland-Hodgman). */
@@ -218,6 +388,10 @@ export function drawStrikeShapes(gr: IAbilityPreviewGraphics, shapes: readonly S
     const { progress, color, clip, alpha = 1 } = options;
     const trim = (points: Point[]) => (clip ? clipToRect(points, clip) : points);
     for (const shape of shapes) {
+        if (shape.kind === 'tiles') {
+            drawTiles(gr, shape, options);
+            continue;
+        }
         const outline = trim(strikeShapeOutline(shape));
         if (tracePolygon(gr, outline)) gr.fill({ color, alpha: 0.13 * alpha });
         if (progress > 0 && tracePolygon(gr, trim(strikeShapeOutline(strikeShapeAt(shape, progress))))) {
@@ -225,4 +399,33 @@ export function drawStrikeShapes(gr: IAbilityPreviewGraphics, shapes: readonly S
         }
         if (tracePolygon(gr, outline)) gr.stroke({ color, width: 2, alpha: (0.45 + 0.5 * progress) * alpha });
     }
+}
+
+/**
+ * Tiles as a warning, with the same opacities as any shape: filled as merged rectangles (no grid shows) and edged
+ * only round the outside. One fill per layer and one stroke, however many cells.
+ */
+function drawTiles(gr: IAbilityPreviewGraphics, shape: TilesShape, options: StrikeShapeDrawOptions): void {
+    const { progress, color, clip, alpha = 1 } = options;
+    const { rects, loops, centre, reach } = tileGeometry(shape);
+    const fill = (within: WorldRect | undefined, opacity: number) => {
+        let traced = false;
+        for (const rect of rects) {
+            const part = within ? overlap(rect, within) : rect;
+            if (!part) continue;
+            const { x, y, w, h } = part;
+            traced = tracePolygon(gr, [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }]) || traced;
+        }
+        if (traced) gr.fill({ color, alpha: opacity * alpha });
+    };
+    fill(clip, 0.13);
+    if (progress > 0) {
+        const half = reach * Math.min(1, progress);
+        const grown = { x: centre.x - half, y: centre.y - half, w: half * 2, h: half * 2 };
+        const within = clip ? overlap(grown, clip) : grown;
+        if (within) fill(within, 0.16 + 0.14 * progress);
+    }
+    let traced = false;
+    for (const loop of loops) traced = tracePolygon(gr, clip ? clipToRect(loop, clip) : loop) || traced;
+    if (traced) gr.stroke({ color, width: 2, alpha: (0.45 + 0.5 * progress) * alpha });
 }

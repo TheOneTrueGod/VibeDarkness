@@ -8,6 +8,7 @@ import {
 import type { ResearchNodeLevels } from '../../../researchTrees/types';
 import type { TooltipResolveContext } from './tooltipTokens';
 import { getStackDamageMultiplier } from '../game/units/stackRules';
+import { ShadowlessBuff } from '../buffs/ShadowlessBuff';
 
 export const DEFAULT_DAMAGE_MODIFIER_MULTIPLIER = 1;
 
@@ -42,8 +43,21 @@ export function applyDamageModifier(
 }
 
 /**
+ * What the buffs on `attacker` do to its damage right now. Kept out of `Unit.getDamageModifier`, whose value phases
+ * and pets read and write back.
+ */
+function getBuffDamageMultiplier(attacker: Pick<Unit, 'buffs'>): number {
+    let multiplier = 1;
+    // Tooltip and test stand-ins for a unit may have no buff list.
+    for (const buff of attacker.buffs ?? []) {
+        if (buff instanceof ShadowlessBuff) multiplier *= buff.damageMultiplier;
+    }
+    return multiplier;
+}
+
+/**
  * Applies the attacker's damage modifier to base damage for a specific ability.
- * Uses {@link applyDamageModifier} then integer `Math.round` for `Unit.takeDamage`.
+ * Uses {@link applyDamageModifier}, times what its buffs do, then integer `Math.round` for `Unit.takeDamage`.
  * When `multiplier === 1`, this matches the historical flat Training bonus behaviour.
  */
 export function getModifiedAbilityDamage(
@@ -60,7 +74,7 @@ export function getModifiedAbilityDamage(
                 attacker.getDamageModifier(),
                 attacker.stackSize,
                 abilityDamageModifierMultiplier,
-            ),
+            ) * getBuffDamageMultiplier(attacker),
         ),
     );
 }
@@ -74,12 +88,13 @@ export function getModifiedAbilityDamage(
 export function getAbilityDamageForDisplay(base: number, ctx: TooltipResolveContext): number {
     const abilityFlatScale = ctx.abilityFlatScale ?? DEFAULT_DAMAGE_MODIFIER_MULTIPLIER;
     if (ctx.attacker) {
-        return applyDamageModifier(
+        const damage = applyDamageModifier(
             base,
             ctx.attacker.getDamageModifier(),
             ctx.attacker.stackSize,
             abilityFlatScale,
         );
+        return damage * getBuffDamageMultiplier(ctx.attacker);
     }
     if (ctx.damageModifier) {
         return applyDamageModifier(

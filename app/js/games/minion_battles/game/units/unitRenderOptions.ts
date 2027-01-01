@@ -8,7 +8,7 @@
  * - `plated`: a closed plated look while any of the unit's flat damage reductions is active (the Garden Heart Shell,
  *   but any armoured unit can opt in), and an open core look once none is.
  * - `burrow`: colours for the ground mask, hole and trail drawn while the unit is mid `burrow` phase transition
- *   (`getBurrowVisual`). Any unit that burrows is drawn sinking; this only restyles it.
+ *   (`getBurrowVisual`). Any unit that burrows is drawn sinking; this only restyles it, or leaves the marks out.
  * - `timerRing`: a thin ring just outside the body draining over a status window (`resolveTimerRing`); `source` names a
  *   registered status reader (`registerTimerRingSource`), e.g. `nodeRegrowth` for the Garden Heart's Bared window.
  * - `anchorChains`: taut chains from the unit to fixed points around it, one fewer for each point of a battle variable
@@ -47,8 +47,10 @@ export interface PlatedLookDef {
 }
 
 export interface BurrowLookDef {
-    /** Churned earth: the lip round the hole and the trail. */
-    dirtColor: number;
+    /** Churned earth: the lip round the hole and the trail. Default `DEFAULT_BURROW_DIRT_COLOR`. */
+    dirtColor?: number;
+    /** It leaves the floor whole: no hole, lip, mound or trail (a unit that sinks into its own shadow). */
+    leavesNoMarks?: boolean;
 }
 
 /** What drives a timer ring. Add a name here and register its reader with `registerTimerRingSource`. */
@@ -305,6 +307,8 @@ export const BURROW_GROUND_LINE_RADII = 0.95;
 export interface BurrowRender {
     visual: BurrowVisual;
     dirtColor: number;
+    /** No hole, lip, mound or trail (`BurrowLookDef.leavesNoMarks`). An eruption's warning still shows. */
+    leavesNoMarks: boolean;
     /** Pixels to move the unit visual down. */
     sinkY: number;
     /** World y the unit visual is clipped below (the ground line). */
@@ -350,11 +354,13 @@ export function resolveBurrowRender(unit: Unit, tickTime: number): BurrowRender 
         burrow && burrow.windupShakePx !== undefined
             ? { shakePx: burrow.stage === 'close' ? burrow.windupShakePx * (0.35 + 0.65 * visual.stageProgress) : 0 }
             : null;
+    const look = getUnitRenderOptions(unit.characterId)?.burrow;
     return {
         visual,
         eruption,
         windup,
-        dirtColor: getUnitRenderOptions(unit.characterId)?.burrow?.dirtColor ?? DEFAULT_BURROW_DIRT_COLOR,
+        dirtColor: look?.dirtColor ?? DEFAULT_BURROW_DIRT_COLOR,
+        leavesNoMarks: look?.leavesNoMarks === true,
         sinkY: visual.depth * unit.radius * BURROW_SINK_RADII,
         groundLineY: unit.y + unit.radius * BURROW_GROUND_LINE_RADII,
     };

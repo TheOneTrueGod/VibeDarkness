@@ -11,7 +11,7 @@ import type { AIContext, AINode } from '../types';
 import type { ScriptedBossAITreeContext, ScriptedBossNodeId } from './context';
 import type { BattleOrder } from '../../../types';
 import type { AbilityStatic } from '../../../../abilities/Ability';
-import type { AttackScriptCondition, AttackScriptDef, AttackScriptPhase, AttackScriptStep, AttackScriptTarget } from './attackScript';
+import type { AheadOfDark, AttackScriptCondition, AttackScriptDef, AttackScriptPhase, AttackScriptStep, AttackScriptTarget } from './attackScript';
 import { canAffordAbility } from '../../../../abilities/Ability';
 import { getAbility } from '../../../../abilities/AbilityRegistry';
 import { hasCastTimeline } from '../../../../abilities/abilityTimings';
@@ -25,18 +25,26 @@ import { areEnemies } from '../../../teams';
 import { UnitTag, hasUnitTag, isCloneUnit } from '../../unitTag';
 import { getUnitDefEntry, type UnitDefId } from '../../unit_defs/unitDef';
 import { buildResolvedTargets, distance, findEnemies } from '../utils';
-import { lastCastOf, shuffleAttackGroup } from './attackScript';
+import { CELL_SIZE } from '../../../../terrain/TerrainGrid';
+import { lastCastOf, placeAheadOfDark, scriptPhaseAt, shuffleAttackGroup } from './attackScript';
 
 type CastStep = Extract<AttackScriptStep, { cast: string }>;
 
 /** World seconds a cast may stay impossible before the script moves on. */
 const STEP_PATIENCE_SEC = 2;
+/** World seconds a cast waits at most for him to walk out of the dark. */
+const OUT_OF_DARK_PATIENCE_SEC = 4;
+/** His place in front of the dark moves all the time: he walks to a new spot once it is this far from the last one. */
+const PLACE_SLACK_PX = 12;
 /** Slack for world times built up from many small steps. */
 const TIME_EPSILON = 1e-6;
 
-/** Who the script fights: living enemies, without what only stands in for one (pets, illusions) or stands around. */
+/**
+ * Who the script fights: living enemies, without what only stands in for one (pets, illusions) or stands around. Also
+ * who stands on a crystal: nobody can turn a boss off that way.
+ */
 function scriptEnemies(unit: Unit, context: AIContext): Unit[] {
-    return findEnemies(unit, context.getUnits()).filter(
+    return findEnemies(unit, context.getUnits(), { seesProtected: true }).filter(
         (u) =>
             !isCloneUnit(u) &&
             !hasUnitTag(u, UnitTag.Structure) &&
@@ -67,8 +75,9 @@ function isDisturbed(unit: Unit, enemies: readonly Unit[], noticePx: number, con
 
 /** The script of the unit's current phase. Entering a phase drops what was left of the old one. */
 function enterCurrentPhase(unit: Unit, ctx: ScriptedBossAITreeContext, script: AttackScriptDef): AttackScriptPhase | undefined {
-    const index = Math.min(peekPhaseState(unit)?.index ?? 0, script.phases.length - 1);
-    const phase = script.phases[index];
+    const unitPhase = peekPhaseState(unit)?.index ?? 0;
+    const index = Math.min(unitPhase, script.phases.length - 1);
+    const phase = scriptPhaseAt(script, unitPhase);
     if (phase && ctx.scriptPhase !== index) {
         ctx.scriptPhase = index;
         ctx.scriptQueue = [...(phase.opener ?? []), ...phase.loop];
@@ -182,8 +191,105 @@ function tryCastStep(
     return true;
 }
 
-/** Walk after the nearest enemy, up to `stalkStopPx` from it. */
-function stalk(unit: Unit, enemies: readonly Unit[], script: AttackScriptDef, ctx: ScriptedBossAITreeContext, context: AIContext): void {
+type Point = { x: number; y: number };
+
+/** The middle of the nearest cell he can walk to that lies `fromPx` or more along `axis`. Null when there is none. */
+function nearestFloor(
+    at: Point,
+    axis: 'x' | 'y',
+    fromPx: number,
+    canStandOn: (col: number, row: number) => boolean,
+    context: AIContext,
+): Point | null {
+    const cols = Math.ceil(context.WORLD_WIDTH / CELL_SIZE);
+    const rows = Math.ceil(context.WORLD_HEIGHT / CELL_SIZE);
+    let best: Point | null = null;
+    let bestPx = Infinity;
+    for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+            const middle = { x: (col + 0.5) * CELL_SIZE, y: (row + 0.5) * CELL_SIZE };
+            const px = distance(at.x, at.y, middle.x, middle.y);
+            if (px >= bestPx || middle[axis] < fromPx || !canStandOn(col, row)) continue;
+            best = middle;
+            bestPx = px;
+        }
+    }
+    return best;
+}
+
+/**
+ * Where he belongs in front of the dark edge, on floor he can walk to. `overtaken`: the edge has gone past him, and his
+ * place is straight ahead of it until he is out. Null without a dark edge or a band, or when all floor is dark.
+ */
+function findPlaceAheadOfDark(
+    unit: Unit,
+    band: AheadOfDark | undefined,
+    enemies: readonly Unit[],
+    context: AIContext,
+): { at: Point; overtaken: boolean } | null {
+    const edge = context.getDarkEdge?.();
+    if (!band || !edge) return null;
+    const { axis, atPx } = edge;
+    const overtaken = unit[axis] < atPx;
+    const prey = enemies.length > 0 ? lowest(enemies, (u) => distance(unit.x, unit.y, u.x, u.y)) : null;
+    // With nobody to face he only keeps in front of the dark, where he is.
+    const at = prey ? placeAheadOfDark(band, edge, prey) : placeAheadOfDark({ ...band, stopShortPx: 0 }, edge, unit);
+    if (overtaken) at[axis === 'x' ? 'y' : 'x'] = axis === 'x' ? unit.y : unit.x;
+
+    const { nav, terrainManager } = context;
+    const cellOf = (px: number): number => Math.floor(px / CELL_SIZE);
+    // From inside something solid nothing counts as reachable; the walk itself gets him out of there.
+    const onFloor = nav.isReachable(unit, cellOf(unit.x), cellOf(unit.y));
+    const canStandOn = (col: number, row: number): boolean =>
+        onFloor
+            ? nav.isReachable(unit, col, row)
+            : (terrainManager?.isPassable?.((col + 0.5) * CELL_SIZE, (row + 0.5) * CELL_SIZE) ?? true);
+    if (canStandOn(cellOf(at.x), cellOf(at.y))) return { at, overtaken };
+    const floor =
+        nearestFloor(at, axis, atPx + band.minPx, canStandOn, context) ??
+        nearestFloor(at, axis, atPx, canStandOn, context);
+    return floor && { at: floor, overtaken };
+}
+
+/** Walk to his place in front of the dark, or stand there. False when he has none: then he moves as usual. */
+function keepAheadOfDark(
+    unit: Unit,
+    band: AheadOfDark | undefined,
+    enemies: readonly Unit[],
+    ctx: ScriptedBossAITreeContext,
+    context: AIContext,
+): boolean {
+    if (!band || !context.getDarkEdge?.()) return false;
+    // No combat target: stepping back from it while a cast recovers could take him into the dark.
+    delete ctx.targetUnitId;
+    const place = findPlaceAheadOfDark(unit, band, enemies, context);
+    if (!place) {
+        context.nav.stop(unit);
+        return true;
+    }
+    const { at, overtaken } = place;
+    const goal = context.nav.isWalking(unit) ? unit.walkIntent?.targetPixel : undefined;
+    if (goal) {
+        // On his way: he goes on to where he set off for, unless his place has moved on.
+        if (distance(goal.x, goal.y, at.x, at.y) <= PLACE_SLACK_PX) return true;
+    } else if (!overtaken && distance(unit.x, unit.y, at.x, at.y) <= band.settlePx) {
+        context.nav.stop(unit);
+        return true;
+    }
+    context.nav.moveToPoint(unit, Math.round(at.x), Math.round(at.y), { exact: true });
+    return true;
+}
+
+/** Walk after the nearest enemy, up to `stalkStopPx` from it, or keep his place in front of the dark. */
+function stalk(
+    unit: Unit,
+    enemies: readonly Unit[],
+    script: AttackScriptDef,
+    phase: AttackScriptPhase,
+    ctx: ScriptedBossAITreeContext,
+    context: AIContext,
+): void {
+    if (keepAheadOfDark(unit, phase.aheadOfDark, enemies, ctx, context)) return;
     const prey = pickTarget('nearest', unit, enemies, ctx);
     ctx.targetUnitId = prey.id;
     if (distance(unit.x, unit.y, prey.x, prey.y) > script.stalkStopPx) {
@@ -214,7 +320,7 @@ function playScript(unit: Unit, ctx: ScriptedBossAITreeContext, context: AIConte
     }
     if (enemies.length === 0) {
         delete ctx.scriptStepSince;
-        stand(unit, ctx, context);
+        if (!keepAheadOfDark(unit, phase.aheadOfDark, enemies, ctx, context)) stand(unit, ctx, context);
         return;
     }
 
@@ -244,14 +350,20 @@ function playScript(unit: Unit, ctx: ScriptedBossAITreeContext, context: AIConte
         } else if ('stalk' in step) {
             const arrived = step.untilSeenPx !== undefined && seesOneWithin(unit, enemies, step.untilSeenPx, context);
             if (waited < step.stalk && !arrived) {
-                stalk(unit, enemies, script, ctx, context);
+                stalk(unit, enemies, script, phase, ctx, context);
                 return;
             }
             finishStep(ctx);
         } else if (!unit.canStartAbilities()) {
             // Not allowed to cast anything for now (summoning sickness): that is no reason to lose the step.
             ctx.scriptStepSince = context.gameTime;
-            stalk(unit, enemies, script, ctx, context);
+            stalk(unit, enemies, script, phase, ctx, context);
+            return;
+        } else if (
+            waited < OUT_OF_DARK_PATIENCE_SEC &&
+            findPlaceAheadOfDark(unit, phase.aheadOfDark, enemies, context)?.overtaken
+        ) {
+            keepAheadOfDark(unit, phase.aheadOfDark, enemies, ctx, context);
             return;
         } else {
             stand(unit, ctx, context);
@@ -259,11 +371,14 @@ function playScript(unit: Unit, ctx: ScriptedBossAITreeContext, context: AIConte
                 finishStep(ctx);
                 return;
             }
-            if (waited < STEP_PATIENCE_SEC) return;
+            if (waited < STEP_PATIENCE_SEC) {
+                keepAheadOfDark(unit, phase.aheadOfDark, enemies, ctx, context);
+                return;
+            }
             finishStep(ctx);
         }
     }
-    stalk(unit, enemies, script, ctx, context);
+    stalk(unit, enemies, script, phase, ctx, context);
 }
 
 export const scriptedBoss_run: AINode<'scriptedBoss', ScriptedBossNodeId> = {

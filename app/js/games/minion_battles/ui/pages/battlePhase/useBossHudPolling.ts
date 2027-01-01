@@ -10,6 +10,8 @@ import { peekPhaseState, phasesOf } from '../../../game/units/components/phaseCo
 import { getPhaseHpThresholds } from '../../../game/units/components/phaseDef';
 import { hpStepBarMarks, hpStepTriggersOf } from '../../../game/units/components/hpStepComponent';
 import type { Unit } from '../../../game/units/Unit';
+import { getBattleVariable } from '../../../game/battleVariables';
+import { getBossProgressDef } from '../../../game/units/unit_defs/unitDef';
 import { getActiveUnitBanner } from '../../../game/unitBanner';
 
 /** Phase HUD data for a phased unit (null when the unit has no phases). */
@@ -27,6 +29,14 @@ function buildPhaseHud(b: Unit): NonNullable<BossHudSlice>['phase'] {
         ].sort((a, b2) => b2 - a),
         banner: state?.transition?.banner ?? null,
     };
+}
+
+/** Lights on the boss bar for a boss whose health says nothing about the fight (`UnitDefEntry.bossProgress`). */
+export function buildBossProgress(characterId: string, battle: unknown): NonNullable<BossHudSlice>['progress'] {
+    const def = getBossProgressDef(characterId);
+    if (!def) return null;
+    const done = Math.min(def.of, Math.max(0, getBattleVariable(battle, def.variable)));
+    return { lit: def.lit === 'done' ? done : def.of - done, of: def.of, label: def.label };
 }
 
 function buildBossHudSlice(engine: GameEngine): BossHudSlice {
@@ -56,6 +66,7 @@ function buildBossHudSlice(engine: GameEngine): BossHudSlice {
         exposedTotalDuration,
         isEnraged: b.tags.includes(UnitTag.Enraged),
         characterId: b.characterId,
+        progress: buildBossProgress(b.characterId, engine),
         phase: buildPhaseHud(b),
         banner: getActiveUnitBanner(engine, b.id),
     };
@@ -102,6 +113,8 @@ function bossHudSlicesEqual(prev: BossHudSlice, next: BossHudSlice): boolean {
         prev.isEnraged === next.isEnraged &&
         prev.characterId === next.characterId &&
         prev.banner === next.banner &&
+        prev.progress?.lit === next.progress?.lit &&
+        prev.progress?.of === next.progress?.of &&
         phaseHudEqual(prev.phase, next.phase) &&
         smEqual
     );

@@ -75,6 +75,37 @@ describe('summarizeMissionSpawns', () => {
         expect(summary.otherEffects).toContain('Trigger "gate": message "Ambush!"');
     });
 
+    it('describes lines over heads, defeating units and throwing the dark back', () => {
+        const summary = summarizeMissionSpawns(
+            {
+                levelEvents: [],
+                battleObjectives: [],
+                triggers: [
+                    {
+                        id: 'end',
+                        events: [{ type: 'everyTick' as const }],
+                        actions: [
+                            {
+                                type: 'speak' as const,
+                                holdBattle: true,
+                                lines: [{ characterId: 'dark_wolf', text: 'First' }, { characterId: 'dark_wolf', text: 'Second' }],
+                            },
+                            { type: 'defeatUnits' as const, characterId: 'dark_wolf' },
+                            { type: 'pushDarkEdge' as const, tiles: 2, seconds: 1 },
+                        ],
+                    },
+                ],
+            },
+            { startingUnits: [], playerCount: 1 },
+        );
+        const [speak, defeat, push, ...rest] = summary.otherEffects;
+        expect(rest).toEqual([]);
+        expect(speak).toContain('First');
+        expect(speak).toContain('Second');
+        expect(defeat).toContain('defeats');
+        expect(push).toContain('dark edge');
+    });
+
     it('scales enemy HP by player count', () => {
         const one = summarizeMissionSpawns(mission, { startingUnits: [], playerCount: 1 });
         const three = summarizeMissionSpawns(mission, { startingUnits: [], playerCount: 3 });
@@ -208,6 +239,7 @@ describe('groupMissionsByChapter', () => {
     it('tags boss fights and side missions', () => {
         expect(missionCategory('monster')).toBe('boss');
         expect(missionCategory('the_kings_court')).toBe('boss');
+        expect(missionCategory('the_last_light')).toBe('boss');
         expect(missionCategory('training_grounds')).toBe('sideQuest'); // isSideMission
         expect(missionCategory('dark_awakening')).toBe('main');
     });

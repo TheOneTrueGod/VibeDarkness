@@ -39,6 +39,10 @@ A per-tile light-absorption field (`tileDarkness.ts`, `GameState.tileDarkness`).
 - **One entry point:** `engine.addTileDarkness(col, row, amount, { unitId?, abilityId? })` (also on `EngineContext`). It skips out-of-bounds tiles and `amount <= 0`, and emits `tile_darkness_changed` `{ col, row, amount, total, unitId?, abilityId? }`. Take it away with `engine.removeTileDarkness` (same event, negative `amount`). Read with `engine.getTileDarkness(col, row)`. Never mutate the field directly.
 - **DayLight clears it** (`dayLightClearsDarkness.ts`, every DoT milestone): a darkened tile DayLight reaches is clear after one round of it, however dark it was. FireLight, LanternLight and DarkLight never clear it. Reach is measured at the tile's edge from the current sources (not the animated grid, which can only show what gets past the darkness), so a tile too dark to show any DayLight still clears, and a deep patch is eaten from the lit side inwards.
 
+## Pitch dark
+
+Floor where no light reaches, whatever shines on it, DayLight included (`pitchDark.ts`, `GameState.pitchDark`). Every light query answers 0 there; it is not a wall, so light passes over it. Two kinds: cells for some seconds (`engine.addPitchDark`), and everything behind a straight line, the dark edge (`engine.setDarkEdge`, moved by the `nightfall` director). Unlike tile darkness it ends by itself and does not dim light.
+
 ## Timed light fades
 
 A `LightSource` with `decay.holdThenFade` (`{ startTime, holdSeconds, fadeSeconds }`, world time) holds `initialLightAmount`, then fades linearly to 0 and goes out; `LightSourceManager.processDecays` drives it every tick and round ends ignore it. Bright lights use it (`abilities/brightKeyword.ts`): Bright N is brightness N at radius 2, full for 1 round, fading over the next.
@@ -71,6 +75,7 @@ The code currently lives in `GameEngine.ts` and related files; this folder is th
 | File | Owns |
 |------|------|
 | `game/lighting/lightTypes.ts` | `LightType`, render priority, tints, visibility helper |
+| `game/lighting/pitchDark.ts` | Floor no light reaches: timed cells and the dark edge |
 | `game/lighting/dayLightDamage.ts` | DayLight DoT constants + tick |
 | `game/lighting/dayLightClearsDarkness.ts` | DayLight wearing tile darkness away |
 | `game/lighting/dayLightVfx.ts` | DayLight combat VFX constants, disk-pulse envelope, tile collect |

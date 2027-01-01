@@ -126,9 +126,9 @@ export function isWalkable(engine: GameEngine, hero: Unit, floor: WorldRect, fro
     if (!terrain || !onFloor(floor, hero, to) || !terrain.isPassable(to.x, to.y)) return false;
     const held = clampWalkToChain(engine, hero, to.x, to.y);
     if (distance(held, to) > 1) return false;
-    // Pressed against a wall there is no room beside any line along it. The game walks them on from there all the same.
+    // Pressed against a wall or its corner there is no room beside any line along it. The game walks them on from there all the same.
     const room = NAV_AGENT_HALF_WIDTH;
-    const isAtWall = [[room, 0], [-room, 0], [0, room], [0, -room]].some(([dx, dy]) => !terrain.isPassable(from.x + dx!, from.y + dy!));
+    const isAtWall = [-room, 0, room].some((dx) => [-room, 0, room].some((dy) => !terrain.isPassable(from.x + dx, from.y + dy)));
     return hasLineOfWalk(terrain.nav, 'default', from.x, from.y, to.x, to.y, isAtWall ? 0 : room);
 }
 

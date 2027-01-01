@@ -1,0 +1,80 @@
+# The Fallen King fight (`card_defs/21_enemy_king/`)
+
+The last boss of Chapter 3, in two missions: The King's Court (throne room, board) and The Last Light (great hall, churchyard, nave, altar). He cannot be hurt: lights that die move the fight on, and three pulses of the altar end him. This folder owns his abilities, numbers and attack order; everything else is a reusable engine piece. **Tune in `kingConstants.ts` first.**
+
+## Where things are
+
+| Path (from `minion_battles/`) | Owns |
+|---|---|
+| `kingConstants.ts` (here) | Ids, numbers, battle variable names, torn shadow presets, his bands ahead of the dark. Unit defs import it, so it stays dependency-light. |
+| `kingScripts.ts` | What he casts in each room, his unit phases, and where he comes up (`KING_SPROUT_POINTS`). |
+| `2101_*` to `2132_*` | His blows, listed in `kingStrikeAbilities.ts`: sweep, shadow waves, Devoured Light, Falling Dark. |
+| `2140_*` to `2172_*` | What belongs to one room, listed in `kingRoomAbilities.ts`: Sever, Decree, Eclipse, Crown of Shots, Call the Dark. |
+| `2180_*` to `2191_*` | Damage of the edge, bursts, ghosts and chandelier, listed in `kingDarkAbilities.ts` (`kingDamageOwner.ts`). |
+| `kingAbilities.ts`, `kingMarks.ts` | What `AbilityRegistry` registers; cracked floor where a blow lands. |
+| `game/units/unit_defs/unitDef.ts` | `fallen_king`, `fallen_king_last` (`bossProgress` instead of a health bar, `longShadow`), `king_ghost`, `torn_shadow`. |
+| `storylines/WorldOfDarkness/missions/016_the_kings_court.ts`, `030_the_last_light.ts` | The missions: triggers and objectives. `castle/kingLayout.ts` has every cell and director of both, `castle/castleBosses.ts` the boss setup. |
+| `storylines/worldOfDarkness/chapter3.script.ts` (from `app/js/`) | His lines. |
+
+Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md`), pitch dark (`game/lighting/AGENTS.md`), torn shadows (`game/tornShadows/AGENTS.md`), lane surge, shot arcs and tile shapes (`abilities/AGENTS.md`). The drawn design is the Storybook entry `chapter3-king` (the game never imports from it); effects are in `fallen-king-effects`.
+
+## Rooms
+
+`king_room` is set by the nightfall director: the number of its running stage.
+
+| `king_room` | Room | What moves the fight on |
+|---|---|---|
+| Part one, 1 | Throne room | His Decree takes the crystals (one dies by itself first). |
+| Part one, 2 | Board | Crystals die on the clock among chess pieces and slits; then the gate opens. |
+| Part two, 1 | Great hall | Crystals die; then the chandelier comes down. |
+| Part two, 2 | Churchyard | The chandelier rolls to the altar. |
+| Part two, 3 | Nave | The chapel crystals, lit from the altar, die. |
+| Part two, 4 | Altar | Three pulses. |
+
+## Battle variables
+
+| Variable | Written by | Read by |
+|---|---|---|
+| `king_lights_out` | nightfall, per light that dies | edge volleys, the boss bar of part one |
+| `king_throne_dark` | nightfall, throne stage done | his script (no more Decree or Sever), the trigger that lets the board start |
+| `king_board_entered` (`kingLayout.ts`) | a trigger in `016` | board stage, piece respawner, slits |
+| `king_board_dark` | nightfall, board stage done | gate, pieces, slits, his phase, gate lamps and lines, objective |
+| `king_hall_dark` | nightfall, hall stage done | chandelier falls, his script (no more Sever or Eclipse), his lines |
+| `king_chandelier_down` | light path, when it lands | yard stage, yard ghosts, narration |
+| `king_altar_awake` | light path, when it arrives | altar and chapel crystals catch, yard ghosts stop, objective |
+| `king_nave_dark` | nightfall, nave stage done | altar lines, the pulse trigger |
+| `king_shadows_out`, `_home`, `_eaten` | torn shadow ops; Sever and `030` triggers zero home and eaten | the pulse trigger, his script |
+| `king_run_cue` | Call the Dark (2172) | edge volleys |
+| `altar_pulses` | the pulse trigger in `030` | his phases, the boss bar, the altar's pips, objective |
+| `king_decrees` | Decree | which line he says next |
+| `king_last_light_over` (`030`) | the last trigger | victory |
+
+## Traps
+
+- A new room where he casts Call the Dark needs an edge volley cue on `king_run_cue`, or the call does nothing.
+- He waits under the floor while no sprout point is within his band of the dark edge. After moving a crystal or changing `KING_EDGE.holdBackPx`, check `KING_SPROUT_POINTS`.
+- `KING_LIGHTS_ONE` has to equal the crystals of part one, or the boss bar is wrong.
+- The chapel crystals die in the order `KING_CHAPEL_CRYSTALS` lists them, and the dark stops short of the nearest one still burning: a changed order can run it to the altar.
+- Sever and Decree cannot be cast while a shadow is loose, and Eclipse only when every hero can reach light: a script needs something else to do.
+- Every attack of his sets `warningSeenInDark`: most of the fight is on dark floor.
+- The altar is a `Crystal`, and a hero on a crystal's own tile is out of sight for every enemy but a scripted boss (`findEnemies`, `seesProtected`). His ghosts leave them alone.
+- He is not a `dark_creature` and the altar burns with FireLight until the end, or light would kill him. Ghosts and pieces are.
+- The dark is deadly from far behind the edge. Nobody is locked out of it.
+
+## Decisions taken as defaults (the user can still change them)
+
+1. Two missions, split at the gate before the great hall.
+2. One pulse per cut, not per shadow: none is loose and at least one came home. All eaten: he cuts again.
+3. Guarding takes 5 s in the throne room and great hall, 10 s in the nave and at the altar. One shadow per hero.
+4. While your shadow is gone you deal half damage. If it is eaten, until the next room or until he cuts again, whichever comes first (`weakUntilRises: king_room`). A shadow still loose when the room changes keeps its rules.
+5. The altar lights the six chapel crystals when it wakes.
+6. A shield stops the damage of the shadow waves but not the push: the only exception to the game's rule.
+7. Real time: crystals, the guard clock and ghosts run on world seconds, and his casts are as long as turn based. Shots out of the edge, slits and the falling chandelier are warned with `warningSeconds` (longer).
+
+Only a shadow's owner can win it back, or any hero while the owner is down (`isAttended` in `tornShadowHooks.ts`); in the drawn design anybody could.
+
+## Tests
+
+`kingStrikes.test.ts`, `kingRoom.test.ts` and `kingUnits.test.ts` here; `016_the_kings_court.test.ts` and `030_the_last_light.test.ts` beside the missions; each engine piece has its own beside it.
+
+`kingFight.test.ts` and `kingFightAgain.test.ts` play both missions whole with bots (about a minute each): run them after a change to his script, the rooms or the dark. `kingFightHarness.ts` also measures: damage by source, room lengths, marks with no way out, shadows lost. Scenarios for the Ability Test page: `testing/scenarios/general/king_shadow.ts`, `king_nightfall.ts`.

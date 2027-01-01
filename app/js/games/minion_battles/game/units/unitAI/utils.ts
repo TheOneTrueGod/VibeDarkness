@@ -62,13 +62,16 @@ export function everyAITicks(gameTick: number, intervalTicks: number): boolean {
 
 /**
  * Get all living units hostile to the given unit that it may go for. Enemies cannot see crystal-protected or
- * invincible units, and leave alone whoever none of their attacks can hit (`strikeableBy`).
+ * invincible units, and leave alone whoever none of their attacks can hit (`strikeableBy`). With `seesProtected` a
+ * crystal hides nobody.
  */
-export function findEnemies(unit: Unit, units: Unit[]): Unit[] {
+export function findEnemies(unit: Unit, units: Unit[], { seesProtected = false } = {}): Unit[] {
     const hostile = units.filter((u) => u.isAlive() && areEnemies(unit.teamId, u.teamId));
     return strikeableBy(
         unit,
-        hostile.filter((u) => !u.tags?.includes(UnitTag.ProtectedByCrystal) && !u.isInvincible() && !u.isUntargetable()),
+        hostile.filter(
+            (u) => (seesProtected || !u.tags?.includes(UnitTag.ProtectedByCrystal)) && !u.isInvincible() && !u.isUntargetable(),
+        ),
     );
 }
 

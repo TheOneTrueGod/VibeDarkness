@@ -310,7 +310,7 @@ const areaRect = ({ col, row, cols, rows }: CellArea): WorldRect => ({
 });
 
 /** The whole map: walls and shut gates are the terrain's business. */
-function wholeMap(engine: GameEngine): WorldRect {
+export function wholeMap(engine: GameEngine): WorldRect {
     const { width, height } = engine.terrainManager!.nav;
     return areaRect({ col: 0, row: 0, cols: width, rows: height });
 }
@@ -320,7 +320,7 @@ const paceAt = (engine: GameEngine, x: number, y: number): number =>
     engine.terrainManager!.getSpeedMultiplier(x, y) * engine.state.terrainLayers.getGroundMovementMultiplier(x, y);
 
 /** Walking speed, slow floor and all. The freeze of a hit (a few hundredths of a second at no speed) does not count. */
-const walkSpeedOf = (engine: GameEngine): SpeedAt => (hero, x, y) => (heroWalkSpeed(engine, hero) || hero.speed) * (paceAt(engine, x, y) || 1);
+export const walkSpeedOf = (engine: GameEngine): SpeedAt => (hero, x, y) => (heroWalkSpeed(engine, hero) || hero.speed) * (paceAt(engine, x, y) || 1);
 
 // --- What is coming ---------------------------------------------------------------------
 
@@ -443,7 +443,7 @@ interface ArrowFlight {
 
 const NO_ROOM = { px: 0, sec: 0 };
 
-function arrowThreat({ abilityId, damage, from: { x: ax, y: ay }, angle, length, speed, radius, leavesAt }: ArrowFlight, room = NO_ROOM): Threat {
+export function arrowThreat({ abilityId, damage, from: { x: ax, y: ay }, angle, length, speed, radius, leavesAt }: ArrowFlight, room = NO_ROOM): Threat {
     const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
     return {
         abilityId,
@@ -545,7 +545,7 @@ function crosses({ x, y, w, h }: WorldRect, from: Point, to: Point): boolean {
  * How far it is to a place along the floor, from anywhere on the map: px of good floor, slow floor counted as longer
  * and `detours` as `DETOUR_PX` more. Without `at` the place is all of `goals`.
  */
-class WayTo {
+export class WayTo {
     private readonly dist: Int32Array;
     private readonly nav: TerrainManager['nav'];
 
@@ -874,7 +874,7 @@ class Party {
 }
 
 /** The same order as a player's clicks in real time: the ability, then where to walk. */
-function sendInputs(engine: GameEngine, hero: Unit, order: BattleOrder): void {
+export function sendInputs(engine: GameEngine, hero: Unit, order: BattleOrder): void {
     const last = order.movePath?.[order.movePath.length - 1];
     const at = order.moveTargetPixel ?? (last ? cellCentre(last) : null);
     const isCast = order.abilityId !== 'wait';

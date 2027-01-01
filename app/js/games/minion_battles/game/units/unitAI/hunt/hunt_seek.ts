@@ -39,7 +39,7 @@ export const hunt_seek: AINode<'hunt', HuntNodeId> = {
             }
 
             // No valid plan — scan for prey and create one.
-            const prey = pickPrey(unit, findEnemies(unit, context.getUnits()));
+            const prey = pickPrey(unit, findEnemies(unit, context.getUnits()), context);
             if (prey) {
                 startChase(unit, prey, context);
                 ctx.aiState = 'hunt_pursue';

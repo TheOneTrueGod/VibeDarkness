@@ -6,8 +6,9 @@
  * tick from the phase tick hook. State is serialized (`ActiveBurrow`), all clocks are tick time, nothing is random.
  *
  * Pluggable pieces are NAMED in registries so defs stay plain data:
- *  - point rules (`registerSproutPointRule`): pick the resurfacing point from the candidates. Ships `farthestFromParty`
- *    and `nearestToParty`.
+ *  - point rules (`registerSproutPointRule`): pick the resurfacing point from the candidates. Ships `farthestFromParty`,
+ *    `nearestToParty` and `aheadOfDark`. A rule may be asked once the unit is under (`fromBelow`), and may then keep it
+ *    waiting there (`WAIT_UNDERGROUND`); the phase's transition lasts that much longer.
  *
  * `windup` (plain data on the def) turns the `close` stage into a tell: the unit shakes (renderer), rock chips arc out
  * from under it (`throwWindupDebris`, here) and the hole opens beneath it (renderer).
@@ -28,7 +29,10 @@ import { canHit } from '../../hitRule';
 import { requestReactionFrame } from '../../reactions/reactionFrame';
 import { Effect } from '../../effects/Effect';
 import { interruptUnitAbilities } from '../unitAbilityLifecycle';
+import { getUnitDefEntry, type UnitDefId } from '../unit_defs/unitDef';
+import { placeAheadOfDark, scriptPhaseAt, type AheadOfDark } from '../unitAI/scriptedBoss/attackScript';
 import {
+    AHEAD_OF_DARK_RULE,
     BURROW_STAGES,
     NEAREST_TO_PARTY_RULE,
     type BurrowEruptionDef,
@@ -39,7 +43,7 @@ import {
 } from './phaseDef';
 import { TERRAIN_PROPERTIES } from '../../../terrain/TerrainType';
 import { peekForcedCastState } from './forcedCast';
-import { phasesOf, type ActiveBurrow, type UnitPhaseState } from './phaseComponent';
+import { peekPhaseState, phasesOf, type ActiveBurrow, type UnitPhaseState } from './phaseComponent';
 
 // ---------------------------------------------------------------------------
 // Registries
@@ -58,23 +62,30 @@ export interface SproutPointContext {
     canRiseAt(p: { x: number; y: number }): boolean;
 }
 
+/** A `fromBelow` rule's answer when there is no point yet: the unit stays under and is asked again next tick. */
+export const WAIT_UNDERGROUND = 'wait';
+
 export type SproutPointRule = (
     candidates: readonly { x: number; y: number }[],
     ctx: SproutPointContext,
-) => { x: number; y: number } | null;
+) => { x: number; y: number } | typeof WAIT_UNDERGROUND | null;
 
 export type SproutExclusionSource = (unit: Unit, engine: EngineContext) => SproutExclusionZone[];
 export type BurrowCallback = (unit: Unit, engine: EngineContext, stage: BurrowStage) => void;
 
 const POINT_RULES = new Map<string, SproutPointRule>();
+/** Rules asked when the unit has sunk, not when the burrow starts. */
+const FROM_BELOW_RULES = new Set<string>();
 const EXCLUSION_SOURCES = new Map<string, SproutExclusionSource>();
 const CALLBACKS = new Map<string, BurrowCallback>();
 
 export const FARTHEST_FROM_PARTY_RULE = 'farthestFromParty';
-export { NEAREST_TO_PARTY_RULE };
+export { AHEAD_OF_DARK_RULE, NEAREST_TO_PARTY_RULE };
 
-export function registerSproutPointRule(id: string, rule: SproutPointRule): void {
+export function registerSproutPointRule(id: string, rule: SproutPointRule, opts: { fromBelow?: boolean } = {}): void {
     POINT_RULES.set(id, rule);
+    if (opts.fromBelow) FROM_BELOW_RULES.add(id);
+    else FROM_BELOW_RULES.delete(id);
 }
 export function registerSproutExclusionSource(id: string, source: SproutExclusionSource): void {
     EXCLUSION_SOURCES.set(id, source);
@@ -144,6 +155,39 @@ const nearestToParty: SproutPointRule = (candidates, ctx) => {
     return best ?? farthestFromParty(pool, ctx);
 };
 registerSproutPointRule(NEAREST_TO_PARTY_RULE, nearestToParty);
+
+/** The first of `list` with the lowest score, or null when it is empty. */
+function lowestOf<T>(list: readonly T[], score: (item: T) => number): T | null {
+    return list.reduce<T | null>((best, item) => (best === null || score(item) < score(best) ? item : best), null);
+}
+
+/** The place in front of the dark edge that the attack script of the unit's current phase asks for. */
+function darkBandOf(unit: Unit): AheadOfDark | undefined {
+    const script = getUnitDefEntry(unit.characterId as UnitDefId)?.attackScript;
+    return script && scriptPhaseAt(script, peekPhaseState(unit)?.index ?? 0)?.aheadOfDark;
+}
+
+/** See `AHEAD_OF_DARK_RULE`. A candidate the edge has come too close to is used only when there is no other. */
+const aheadOfDark: SproutPointRule = (candidates, ctx) => {
+    const { unit, engine, party } = ctx;
+    const edge = engine.getDarkEdge();
+    const band = darkBandOf(unit);
+    if (!edge || !band) return nearestToParty(candidates, ctx);
+
+    const pool = usableCandidates(candidates, ctx);
+    if (pool.length === 0) return null;
+    const { axis, atPx } = edge;
+    if (pool.every((c) => c[axis] > atPx + band.maxPx)) return WAIT_UNDERGROUND;
+
+    const clear = pool.filter((c) => c[axis] >= atPx + band.minPx);
+    const prey = lowestOf(
+        party.filter((u) => !u.isUntargetable()),
+        (u) => Math.hypot(u.x - unit.x, u.y - unit.y),
+    );
+    const place = placeAheadOfDark(band, edge, prey ?? unit);
+    return lowestOf(clear.length > 0 ? clear : pool, (c) => Math.hypot(c.x - place.x, c.y - place.y));
+};
+registerSproutPointRule(AHEAD_OF_DARK_RULE, aheadOfDark, { fromBelow: true });
 
 /** Tiles a terraform `shape` covers around world point (x, y), on a grid of `cellSize` px tiles. */
 export function terraformTiles(
@@ -219,7 +263,15 @@ function findBurrowDef(unit: Unit, phaseId: string): BurrowTransitionDef | undef
     return phasesOf(unit).find((p) => p.id === phaseId)?.transition?.burrow;
 }
 
-function chooseSproutPoint(unit: Unit, def: BurrowTransitionDef, engine: EngineContext): { x: number; y: number } {
+function choosesFromBelow(def: BurrowTransitionDef): boolean {
+    return def.pointRule !== undefined && FROM_BELOW_RULES.has(def.pointRule);
+}
+
+function chooseSproutPoint(
+    unit: Unit,
+    def: BurrowTransitionDef,
+    engine: EngineContext,
+): { x: number; y: number } | typeof WAIT_UNDERGROUND {
     const zones: SproutExclusionZone[] = [...(def.exclusionZones ?? [])];
     for (const id of def.exclusionSources ?? []) zones.push(...(EXCLUSION_SOURCES.get(id)?.(unit, engine) ?? []));
     const party = engine.units.filter((u) => u.id !== unit.id && u.isAlive() && areEnemies(unit.teamId, u.teamId));
@@ -254,9 +306,36 @@ export interface BurrowHolder {
     burrow: ActiveBurrow | null;
 }
 
-/** Begin a phase's burrow: pick the sprout point, then `beginBurrow`. */
+/** Begin a phase's burrow: pick the sprout point (a `fromBelow` rule does so later), then `beginBurrow`. */
 export function startBurrow(unit: Unit, state: UnitPhaseState, phaseId: string, def: BurrowTransitionDef, engine: EngineContext): void {
-    beginBurrow(unit, state, phaseId, def, chooseSproutPoint(unit, def, engine), engine);
+    const point = choosesFromBelow(def) ? WAIT_UNDERGROUND : chooseSproutPoint(unit, def, engine);
+    beginBurrow(unit, state, phaseId, def, point === WAIT_UNDERGROUND ? { x: unit.x, y: unit.y } : point, engine);
+}
+
+/**
+ * The sink is over: a `fromBelow` rule picks the point now. False while it has the unit wait. The sink stage then ends
+ * this tick again, so the unit stays all the way under and is asked again on the next one.
+ */
+function settleSproutPoint(unit: Unit, b: ActiveBurrow, def: BurrowTransitionDef, engine: EngineContext): boolean {
+    if (!choosesFromBelow(def)) return true;
+    const point = chooseSproutPoint(unit, def, engine);
+    if (point === WAIT_UNDERGROUND) {
+        b.stageEndsAtTickTime = engine.tickTime;
+        return false;
+    }
+    b.toX = point.x;
+    b.toY = point.y;
+    return true;
+}
+
+/** The phase's transition was measured without the wait: while the unit waits, its end moves along. */
+function prolongTransitionWhileWaiting(state: UnitPhaseState, def: BurrowTransitionDef, engine: EngineContext): void {
+    const { burrow, transition } = state;
+    // A sink that is over and still the current stage: only a wait does that.
+    if (!transition || burrow?.stage !== 'sink' || engine.tickTime < burrow.stageEndsAtTickTime) return;
+    const endsAt = engine.tickTime + remainingSeconds(burrow, def, engine);
+    transition.endsAtTickTime = endsAt;
+    if (transition.invulnerableUntilTickTime !== null) transition.invulnerableUntilTickTime = endsAt;
 }
 
 /**
@@ -361,6 +440,7 @@ export function tickBurrow(unit: Unit, state: UnitPhaseState, engine: EngineCont
         return;
     }
     advanceBurrow(unit, state, def, engine);
+    prolongTransitionWhileWaiting(state, def, engine);
 }
 
 /** Once per tick: advance stages, move the unit along the trail, keep it from acting. Clears `holder.burrow` on landing. */
@@ -388,6 +468,7 @@ function advanceStages(unit: Unit, state: BurrowHolder, def: BurrowTransitionDef
             releaseUnit(unit);
             return;
         }
+        if (next === 'travel' && !settleSproutPoint(unit, b, def, engine)) return;
         b.stage = next;
         b.stageStartsAtTickTime = b.stageEndsAtTickTime;
         b.stageEndsAtTickTime += stageSeconds(def, next);

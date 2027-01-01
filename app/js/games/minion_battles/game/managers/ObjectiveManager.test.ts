@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { GameEngine } from '../GameEngine';
 import { resetGameObjectIdCounter } from '../GameObject';
+import { setBattleVariable } from '../battleVariables';
 import { ENEMY_BOAR } from '../../constants/enemyConstants';
 import { createUnitFromSpawnConfig } from '../units';
 import { TerrainGrid, CELL_SIZE } from '../../terrain/TerrainGrid';
@@ -75,6 +76,32 @@ describe('ObjectiveManager', () => {
         engine.state.objectiveManager.processObjectives();
         rows = engine.getBattleObjectiveRows();
         expect(rows.find((r) => r.id === 'mop_up')?.completed).toBe(true);
+    });
+
+    it('shows a battle variable as progress, never past its total', () => {
+        const engine = new GameEngine();
+        engine.prepareForNewGame({ localPlayerId: 'p1', randomSeed: 1 });
+        engine.registerBattleObjectives([
+            {
+                id: 'bells',
+                objectiveType: ObjectiveType.Activate,
+                label: 'Ring the bells',
+                progress: { type: 'battleVariable', variable: 'bells_rung', total: 3 },
+                progressDisplay: 'bar',
+                toComplete: { type: 'battleVariableAtLeast', variable: 'bells_rung', value: 3 },
+            },
+        ]);
+        const row = () => engine.getBattleObjectiveRows()[0];
+        expect(row()).toMatchObject({ label: 'Ring the bells (0/3)', completed: false, progressBar: { current: 0, total: 3 } });
+
+        setBattleVariable(engine, 'bells_rung', 2);
+        engine.state.objectiveManager.processObjectives();
+        expect(row()).toMatchObject({ label: 'Ring the bells (2/3)', completed: false, progressBar: { current: 2, total: 3 } });
+
+        setBattleVariable(engine, 'bells_rung', 5);
+        engine.state.objectiveManager.processObjectives();
+        expect(row()).toMatchObject({ label: 'Ring the bells (3/3)', completed: true });
+        engine.destroy();
     });
 
     it('counts killed targets in the label and keeps the count after the bodies are removed', () => {

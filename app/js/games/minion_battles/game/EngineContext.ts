@@ -16,6 +16,8 @@ import type { LightSource as GridLightSource } from './LightGrid';
 import type { LightSource } from './lightSources/LightSource';
 import type { Deployable, DeployableQuery } from './deployables/Deployable';
 import type { LightType } from './lighting/lightTypes';
+import type { DarkEdge } from './lighting/pitchDark';
+import type { GridCell } from '../terrain/playerMovePath';
 import type { EffectEmitter } from './effects/EffectEmitter';
 import type { TerrainLayerManager } from './TerrainLayerManager';
 import type { MapSegmentPOI, MapSegmentZone } from '../terrain/segmentSchema';
@@ -228,6 +230,14 @@ export interface EngineContext {
 
     /** Darkness on a tile (0 when none). */
     getTileDarkness(col: number, row: number): number;
+
+    /** No light reaches these cells for this many world seconds, whatever shines on them (`game/lighting/pitchDark.ts`). */
+    addPitchDark(cells: readonly GridCell[], seconds: number): void;
+
+    /** Everything behind this line is pitch dark; null for none. The `nightfall` director moves it. */
+    setDarkEdge(edge: DarkEdge | null): void;
+    getDarkEdge(): DarkEdge | null;
+    isPitchDark(col: number, row: number): boolean;
 
     /**
      * Allocate a unique id for a game entity (unit, projectile, special tile) owned by this

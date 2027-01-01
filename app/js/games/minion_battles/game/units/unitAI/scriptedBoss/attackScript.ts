@@ -11,14 +11,19 @@
  * - A step whose `onlyIf` does not hold when it comes up is passed over until the next time round, and so is a cast
  *   whose `unlessVariable` is set before it has started. While a loop has nothing to play at all, he walks after the
  *   nearest enemy.
+ * - With `aheadOfDark` on a phase and a dark edge in the battle, he keeps his place in front of the edge wherever he
+ *   would otherwise follow the nearest enemy or stand about. A cast waits (4 seconds at most) while the edge has
+ *   overtaken him: he walks out of the dark first.
  * - The script decides when an ability is cast: its uses, and the schedule and range in its `aiSettings`, do not count.
  *   Its `canUse`, tags and cost do. A cast that is not possible for 2 seconds is dropped, so a script never hangs.
- * - Enemies are living fighters of a hostile team: no pets, illusions, structures or stand-ins. While there is none,
- *   the script waits.
+ * - Enemies are living fighters of a hostile team: no pets, illusions, structures or stand-ins. A crystal hides nobody
+ *   from him. While there is none, the script waits.
  * - Durations are world seconds. State is plain JSON on the unit's AI context.
  *
  * Different from an ability rotation (`abilityRotation.ts`), which replays a queue in fixed windows of the round.
  */
+
+import type { DarkEdge } from '../../../lighting/pitchDark';
 
 /**
  * Who a scripted cast is aimed at. Every pick breaks ties by unit order, so all clients agree. One that fits nobody
@@ -48,6 +53,22 @@ export type AttackScriptStep =
 export interface AttackScriptPhase {
     opener?: readonly AttackScriptStep[];
     loop: readonly AttackScriptStep[];
+    /** While the battle has a dark edge (`engine.getDarkEdge`), he keeps his place in front of it instead of following. */
+    aheadOfDark?: AheadOfDark;
+}
+
+/**
+ * A place just ahead of the dark edge, across from the nearest enemy. All px, centre to centre. Where that is a wall, he
+ * takes the nearest floor he can walk to instead.
+ */
+export interface AheadOfDark {
+    /** How far ahead of the edge he stands: at least and at most. Goes before `stopShortPx`. */
+    minPx: number;
+    maxPx: number;
+    /** He comes no closer than this to the enemy, measured along the way the dark moves. */
+    stopShortPx: number;
+    /** Within this of his place he stands still. Once he is further off he walks all the way there. */
+    settlePx: number;
 }
 
 export interface AttackScriptDef {
@@ -59,6 +80,21 @@ export interface AttackScriptDef {
      * (centre to centre), or he has lost health. Once awake he stays awake. None: he starts at once.
      */
     guard?: { noticePx: number };
+}
+
+/** The script played in unit phase `phaseIndex` (0 before the first one is entered). The last one carries on. */
+export function scriptPhaseAt(script: AttackScriptDef, phaseIndex: number): AttackScriptPhase | undefined {
+    return script.phases[Math.min(phaseIndex, script.phases.length - 1)];
+}
+
+/** His place in front of `edge`, across from `prey`, whatever is there on the map. */
+export function placeAheadOfDark(
+    { minPx, maxPx, stopShortPx }: AheadOfDark,
+    { axis, atPx }: DarkEdge,
+    prey: { x: number; y: number },
+): { x: number; y: number } {
+    const along = Math.max(atPx + minPx, Math.min(atPx + maxPx, prey[axis] - stopShortPx));
+    return axis === 'x' ? { x: along, y: prey.y } : { x: prey.x, y: along };
 }
 
 /** Every ability id a script can cast. */

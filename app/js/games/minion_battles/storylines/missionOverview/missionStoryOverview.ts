@@ -19,6 +19,7 @@ import type {
     ResearchRewardSlot,
     StoryChoiceAction,
 } from '../storyTypes';
+import type { SpokenLine } from '../../game/triggers/triggerTypes';
 import type { LevelEvent, MissionBattleConfig, StorylineFlowEdge } from '../types';
 import {
     describeGates,
@@ -28,6 +29,7 @@ import {
     roundOfTrigger,
     describeRegion,
     formatRounds,
+    speakerName,
 } from './missionSpawnSummary';
 
 /** One option row of a choice or vote, with what picking it does. */
@@ -66,7 +68,7 @@ export interface MidBattleStoryEntry {
     trigger: string;
     /** Where it is defined (level event, objective, mission trigger, in-battle story). */
     source: string;
-    /** In-battle story and echoes run as a story; the rest are chat lines. */
+    /** In-battle story, echoes and lines over heads run as a story; the rest are chat lines. */
     channel: 'story' | 'chat';
     steps: StoryStepView[];
 }
@@ -281,6 +283,19 @@ function chatLine(text: string, npcId: string | undefined): StoryStepView[] {
     return buildStorySteps([phrase]);
 }
 
+/** A `speak` action's lines, said by units on the field rather than by an NPC. */
+function spokenLineSteps(lines: readonly SpokenLine[]): StoryStepView[] {
+    return lines.map((line, index) => ({
+        kind: 'dialogue',
+        index,
+        speakerId: line.characterId,
+        speakerName: speakerName(line),
+        text: line.text,
+        continuesPrevious: false,
+        continuesNext: false,
+    }));
+}
+
 /** An echo's line. No one on the battlefield says it, so it has no NPC speaker. */
 function echoLineStep(text: string): StoryStepView {
     return {
@@ -388,6 +403,16 @@ export function collectMidBattleStory(mission: MissionStorySource): MidBattleSto
                         channel: 'story',
                         steps: [echoLineStep(echo.line)],
                     });
+                });
+                return;
+            }
+            if (action.type === 'speak') {
+                entries.push({
+                    key: `trigger-${trigger.id}-${i}`,
+                    trigger: when,
+                    source: `Trigger "${trigger.id}", lines over heads${action.holdBattle ? ' (the battle waits)' : ''}`,
+                    channel: 'story',
+                    steps: spokenLineSteps(action.lines),
                 });
                 return;
             }

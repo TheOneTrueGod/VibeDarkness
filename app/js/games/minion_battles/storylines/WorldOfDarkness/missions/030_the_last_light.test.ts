@@ -1,0 +1,327 @@
+/**
+ * The Last Light on full engine ticks: from room to room behind the chandelier, the chapel's crystals catching fire
+ * from the altar, what makes the altar pulse and what does not, and the end. How well heroes dodge is not the question
+ * here, so they have health to spare.
+ */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import '../../../abilities/AbilityRegistry';
+import { ROCKS_KIT } from '../../../card_defs/19_enemy_jailor/jailorFightHarness';
+import {
+    ALTAR_PULSES_TO_WIN,
+    ALTAR_PULSES_VARIABLE,
+    KING_ALTAR,
+    KING_ALTAR_AWAKE_VARIABLE,
+    KING_BANDS,
+    KING_CHANDELIER_DOWN_VARIABLE,
+    KING_EDGE,
+    KING_GHOST_CHARACTER_ID,
+    KING_HALL_DARK_VARIABLE,
+    KING_LAST_CHARACTER_ID,
+    KING_NAVE_DARK_VARIABLE,
+    KING_ROOM_VARIABLE,
+    KING_ROOMS_TWO,
+    KING_SHADOWS_EATEN_VARIABLE,
+    KING_SHADOWS_HOME_VARIABLE,
+    KING_SHADOWS_OUT_VARIABLE,
+} from '../../../card_defs/21_enemy_king/kingConstants';
+import { getLightPaths } from '../../../game/arenas/lightPathView';
+import { findNightfallState, listBurningLights } from '../../../game/arenas/nightfallView';
+import { getBattleVariable, setBattleVariable } from '../../../game/battleVariables';
+import { cellCentre } from '../../../game/boardPieces/boardView';
+import type { GameEngine } from '../../../game/GameEngine';
+import { isSpecialTileShining } from '../../../game/specialTiles/SpecialTile';
+import { listTornShadows } from '../../../game/tornShadows/tornShadowOps';
+import { peekPhaseState } from '../../../game/units/components/phaseComponent';
+import type { Unit } from '../../../game/units/Unit';
+import { buildPlayerPixelMove, type GridCell } from '../../../terrain/playerMovePath';
+import { CELL_SIZE } from '../../../terrain/TerrainGrid';
+import { THE_LAST_LIGHT } from './030_the_last_light';
+import { KING_ALTAR_CELL, KING_CHAPEL_CRYSTALS, KING_HALL_CRYSTALS } from './castle/kingLayout';
+import { startMission } from './castle/prisonMissionHarness';
+
+interface Spot {
+    x: number;
+    y: number;
+}
+type Room = keyof typeof KING_ROOMS_TWO;
+type Goal = (hero: Unit) => Spot | null;
+
+const SEED = 7;
+/** More than anything here can take from somebody who never dodges. */
+const SPARE_HEALTH = 100_000;
+const MOST_SECONDS = 240;
+const RUN_TIMEOUT_MS = 120_000;
+/** A hero guarding a shadow takes a swing this often, at whatever ghost is this near. */
+const SWING = { everySec: 0.8, reachPx: 90 };
+/** Near enough to where somebody was going. */
+const THERE_PX = 24;
+/** Longer than any of his speeches. */
+const WORDS_SECONDS = 12;
+
+const ALTAR = cellCentre(KING_ALTAR_CELL);
+/** In its light, a little to one side. */
+const byTheAltar = (side: number): Spot => ({ x: ALTAR.x - 2 * CELL_SIZE, y: ALTAR.y + side * CELL_SIZE });
+
+const read = (engine: GameEngine, variable: string): number => getBattleVariable(engine, variable);
+const isSet = (engine: GameEngine, variable: string): boolean => read(engine, variable) >= 1;
+const heroesOf = (engine: GameEngine): Unit[] => engine.units.filter((u) => u.isPlayerControlled());
+const kingOf = (engine: GameEngine): Unit | undefined =>
+    engine.units.find((u) => u.characterId === KING_LAST_CHARACTER_ID && u.isAlive());
+const edgeOf = (engine: GameEngine): number => findNightfallState(engine)!.edgePx;
+const chandelierOf = (engine: GameEngine) => getLightPaths(engine)[0]!;
+const altarOf = (engine: GameEngine) =>
+    engine.specialTiles.find((t) => t.col === KING_ALTAR_CELL.col && t.row === KING_ALTAR_CELL.row && t.hp > 0)!;
+const far = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+function start(heroes = 1, realTime = false): GameEngine {
+    const engine = startMission(THE_LAST_LIGHT, Array.from({ length: heroes }, () => ROCKS_KIT), SEED, realTime);
+    for (const hero of heroesOf(engine)) {
+        hero.maxHp += SPARE_HEALTH;
+        hero.hp += SPARE_HEALTH;
+    }
+    return engine;
+}
+
+/** One tick. Every hero the battle waits for walks to where `goal` says, or stands still without one. */
+function tick(engine: GameEngine, goal?: Goal): void {
+    for (const { unitId } of engine.waitingForOrders?.waiters ?? []) {
+        const hero = engine.getUnit(unitId)!;
+        const to = hero.canAct() ? goal?.(hero) : null;
+        const move = to && far(hero, to) > THERE_PX ? buildPlayerPixelMove(engine.terrainManager!, hero.x, hero.y, to) : null;
+        engine.state.orderMgr.applyOrder({
+            unitId,
+            abilityId: 'wait',
+            targets: [],
+            endTurn: true,
+            abilityMode: 'short',
+            ...(move && move.path.length > 0
+                ? { movePath: move.path, ...(move.targetPixel ? { moveTargetPixel: move.targetPixel } : {}) }
+                : {}),
+        });
+    }
+    if (engine.waitingForOrders) engine.tryResumeParallel();
+    engine.stepSimulationFixedTicks(1);
+}
+
+function run(engine: GameEngine, seconds: number, goal?: Goal, done?: () => boolean): void {
+    const until = engine.gameTime + seconds;
+    while (engine.gameTime < until && !done?.() && !engine.state.levelEventManager.isTerminal) tick(engine, goal);
+}
+
+/** Until the words that are about to come are over. */
+function hearHimOut(engine: GameEngine): void {
+    run(engine, 1, undefined, () => engine.storyPauseActive);
+    expect(engine.storyPauseActive).toBe(true);
+    run(engine, WORDS_SECONDS, undefined, () => !engine.storyPauseActive);
+}
+
+describe('The Last Light, for a party that walks in the light', () => {
+    const seen = {
+        rooms: [] as number[],
+        /** The furthest he stood ahead of the dark in each room. */
+        kingAhead: {} as Record<number, number>,
+        kingHurt: false,
+        /** How near the dark ever came to the chandelier, and whether that ever went through something solid. */
+        darkToChandelier: Infinity,
+        throughWalls: false,
+        edgeMax: 0,
+        /** Where the heroes were, and what burned, once the altar was awake. */
+        heroesAtTheChapel: [] as number[],
+        burningBefore: [] as GridCell[],
+        burningAfter: [] as GridCell[],
+        died: [] as GridCell[],
+        /** As the altar sent out its first light. */
+        pulse: null as null | { home: number; eaten: number; edgeBefore: number },
+    };
+    let engine: GameEngine;
+
+    beforeAll(() => {
+        engine = start(2);
+        const [guard] = heroesOf(engine);
+        let nextSwingAt = 0;
+        let home = 0;
+        let edgeBefore = 0;
+
+        // Both keep to the chandelier, and then to the altar. Only the first one cares for the own shadow, and lets the
+        // ghosts have the other.
+        const ownShadow = () => listTornShadows(engine).find(({ state }) => state.ownerId === guard!.id);
+        const goal: Goal = (hero) => {
+            const side = hero === guard ? -1 : 1;
+            const shadow = ownShadow();
+            if (hero === guard && shadow) return { x: shadow.unit.x - 20, y: shadow.unit.y };
+            if (isSet(engine, KING_ALTAR_AWAKE_VARIABLE)) return byTheAltar(side);
+            const { x, y } = chandelierOf(engine);
+            return { x, y: y + side * CELL_SIZE };
+        };
+
+        while (engine.gameTime < MOST_SECONDS && read(engine, ALTAR_PULSES_VARIABLE) < 1) {
+            home = read(engine, KING_SHADOWS_HOME_VARIABLE);
+            edgeBefore = edgeOf(engine);
+            tick(engine, goal);
+            if (engine.gameTime >= nextSwingAt && ownShadow()) {
+                nextSwingAt = engine.gameTime + SWING.everySec;
+                const ghost = engine.units.find(
+                    (u) => u.characterId === KING_GHOST_CHARACTER_ID && u.isAlive() && far(u, guard!) <= SWING.reachPx,
+                );
+                ghost?.takeDamage(ghost.hp, guard!.id, engine.eventBus);
+            }
+
+            const room = read(engine, KING_ROOM_VARIABLE);
+            if (seen.rooms[seen.rooms.length - 1] !== room) seen.rooms.push(room);
+            const king = kingOf(engine)!;
+            seen.kingHurt ||= king.hp < king.maxHp;
+            const edge = edgeOf(engine);
+            const phase = peekPhaseState(king)!;
+            // His phases count from 0 and the rooms from 1. Not while he is on his way from one to the next.
+            if (phase.index === room - 1 && !phase.burrow) {
+                seen.kingAhead[room] = Math.max(seen.kingAhead[room] ?? -Infinity, king.x - edge);
+            }
+            seen.edgeMax = Math.max(seen.edgeMax, edge);
+            const chandelier = chandelierOf(engine);
+            seen.darkToChandelier = Math.min(seen.darkToChandelier, chandelier.x - edge);
+            seen.throughWalls ||= !engine.terrainManager!.isPassable(chandelier.x, chandelier.y);
+
+            const inChapel = listBurningLights(engine).filter((c) => c.col >= KING_CHAPEL_CRYSTALS[0]!.col);
+            if (!isSet(engine, KING_ALTAR_AWAKE_VARIABLE)) seen.burningBefore = inChapel;
+            else if (seen.heroesAtTheChapel.length === 0) seen.heroesAtTheChapel = heroesOf(engine).map((h) => h.x);
+            if (inChapel.length > seen.burningAfter.length) seen.burningAfter = inChapel;
+        }
+        seen.died = [...findNightfallState(engine)!.dead];
+        if (read(engine, ALTAR_PULSES_VARIABLE) >= 1) {
+            seen.pulse = { home, eaten: read(engine, KING_SHADOWS_EATEN_VARIABLE), edgeBefore };
+        }
+    }, RUN_TIMEOUT_MS);
+
+    afterAll(() => engine.destroy());
+
+    it('goes from the hall through the yard and the nave to the altar', () => {
+        const { hall, yard, nave, altar } = KING_ROOMS_TWO;
+        expect(seen.rooms.filter((room) => room > 0)).toEqual([hall, yard, nave, altar]);
+        expect(seen.died).toEqual([...KING_HALL_CRYSTALS, ...KING_CHAPEL_CRYSTALS]);
+    });
+
+    it('never lets the dark near the chandelier, nor the chandelier into a wall', () => {
+        expect(seen.darkToChandelier).toBeGreaterThanOrEqual(KING_EDGE.holdBackPx - 1);
+        expect(seen.throughWalls).toBe(false);
+    });
+
+    it('brings whoever stays with the chandelier into the chapel', () => {
+        const door = (KING_CHAPEL_CRYSTALS[0]!.col + 0.5) * CELL_SIZE;
+        expect(seen.heroesAtTheChapel).toHaveLength(2);
+        for (const x of seen.heroesAtTheChapel) expect(x).toBeGreaterThan(door);
+    });
+
+    it('lights the chapel from the altar, and not before', () => {
+        expect(seen.burningBefore).toEqual([]);
+        expect(seen.burningAfter).toHaveLength(KING_CHAPEL_CRYSTALS.length);
+        expect(isSpecialTileShining(altarOf(engine))).toBe(true);
+    });
+
+    it('brings the king up in front of the dark in every room, and nothing hurts him', () => {
+        for (const room of Object.keys(KING_ROOMS_TWO) as Room[]) {
+            expect(seen.kingAhead[KING_ROOMS_TWO[room]], room).toBeGreaterThanOrEqual(KING_BANDS[room].minPx - 1);
+        }
+        expect(seen.kingHurt).toBe(false);
+    });
+
+    it('keeps the dark off the altar', () => {
+        expect(seen.edgeMax).toBeLessThanOrEqual(ALTAR.x - KING_ALTAR.keepsOffTiles * CELL_SIZE);
+    });
+
+    it('pulses when one shadow is home, though the other one was eaten, and throws the dark back', () => {
+        expect(seen.pulse).not.toBeNull();
+        expect(seen.pulse!.home).toBe(1);
+        expect(seen.pulse!.eaten).toBe(1);
+        run(engine, KING_ALTAR.pushSec);
+        expect(edgeOf(engine)).toBeLessThan(seen.pulse!.edgeBefore - (KING_ALTAR.pushBackTiles - 0.5) * CELL_SIZE);
+    });
+});
+
+describe('The Last Light', () => {
+    const engines: GameEngine[] = [];
+    afterEach(() => {
+        for (const engine of engines.splice(0)) engine.destroy();
+    });
+    const begin = (heroes?: number, realTime?: boolean): GameEngine => {
+        const engine = start(heroes, realTime);
+        engines.push(engine);
+        return engine;
+    };
+    /** The altar burns, the nave is dark, and he has said what he had to say. */
+    function beginAtTheAltar(realTime = false): GameEngine {
+        const engine = begin(1, realTime);
+        setBattleVariable(engine, KING_ALTAR_AWAKE_VARIABLE, 1);
+        setBattleVariable(engine, KING_NAVE_DARK_VARIABLE, 1);
+        hearHimOut(engine);
+        return engine;
+    }
+    const pulses = (engine: GameEngine): number => read(engine, ALTAR_PULSES_VARIABLE);
+    /** How the shadows of one cut ended up. */
+    function settle(engine: GameEngine, { out = 0, home = 0, eaten = 0 }): void {
+        setBattleVariable(engine, KING_SHADOWS_OUT_VARIABLE, out);
+        setBattleVariable(engine, KING_SHADOWS_HOME_VARIABLE, home);
+        setBattleVariable(engine, KING_SHADOWS_EATEN_VARIABLE, eaten);
+        run(engine, 0.1);
+    }
+
+    it('does not pulse while a shadow is loose, nor when all of them are eaten', () => {
+        const engine = beginAtTheAltar();
+        settle(engine, { eaten: 2 });
+        expect(pulses(engine)).toBe(0);
+        settle(engine, { out: 1, home: 1 });
+        expect(pulses(engine)).toBe(0);
+        settle(engine, { home: 1, eaten: 1 });
+        expect(pulses(engine)).toBe(1);
+        // Once for each cut.
+        run(engine, 1);
+        expect(pulses(engine)).toBe(1);
+    }, RUN_TIMEOUT_MS);
+
+    it('does not count what came home before the altar was all that is left', () => {
+        const engine = begin();
+        setBattleVariable(engine, KING_SHADOWS_HOME_VARIABLE, 1);
+        run(engine, 0.5);
+        expect(pulses(engine)).toBe(0);
+        setBattleVariable(engine, KING_NAVE_DARK_VARIABLE, 1);
+        hearHimOut(engine);
+        run(engine, 0.5);
+        expect(pulses(engine)).toBe(0);
+    }, RUN_TIMEOUT_MS);
+
+    it.each([['turn based', false], ['real time', true]])('ends with the third pulse, and only with that (%s)', (_name, realTime) => {
+        const engine = beginAtTheAltar(realTime);
+        const king = kingOf(engine)!;
+        const hero = heroesOf(engine)[0]!;
+        for (let i = 1; i < ALTAR_PULSES_TO_WIN; i++) {
+            settle(engine, { home: 1 });
+            expect(pulses(engine)).toBe(i);
+            expect(king.takeDamage(king.maxHp * 2, hero.id, engine.eventBus)).toBe(0);
+        }
+        run(engine, 5);
+        expect(king.isAlive()).toBe(true);
+        expect(engine.state.levelEventManager.isTerminal).toBe(false);
+
+        settle(engine, { home: 1 });
+        hearHimOut(engine);
+        expect(king.isAlive()).toBe(true);
+        run(engine, 1);
+        // The altar burns as bright as day before he falls.
+        expect(altarOf(engine).emitsLight?.lightType).toBe('DayLight');
+        run(engine, 20);
+        expect(king.isAlive()).toBe(false);
+        expect(engine.state.levelEventManager.getTerminalOutcome()?.kind).toBe('victory');
+    }, RUN_TIMEOUT_MS);
+
+    it('lets somebody the dark has gone over walk out of it again', () => {
+        const engine = begin();
+        const hero = heroesOf(engine)[0]!;
+        setBattleVariable(engine, KING_HALL_DARK_VARIABLE, 1);
+        hearHimOut(engine);
+        run(engine, 5, undefined, () => isSet(engine, KING_CHANDELIER_DOWN_VARIABLE));
+        Object.assign(hero, cellCentre({ col: 2, row: 2 }));
+        run(engine, 30, undefined, () => edgeOf(engine) > cellCentre({ col: 20, row: 10 }).x);
+        expect(hero.x).toBeLessThan(edgeOf(engine));
+        run(engine, 60, () => ALTAR, () => far(hero, ALTAR) < CELL_SIZE);
+        expect(far(hero, ALTAR)).toBeLessThan(CELL_SIZE);
+    }, RUN_TIMEOUT_MS);
+});

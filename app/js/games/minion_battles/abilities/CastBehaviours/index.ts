@@ -17,6 +17,8 @@ import { GroundTrail, GroundTrailPlanner, type GroundTrailConfig, type GroundTra
 import { terrainStrike, type TerrainStrikeBehaviour } from './TerrainStrikeBehaviour';
 import { pulse, type PulseConfig, type PulseBehaviour } from './PulseBehaviour';
 import { shapeStrike, type ShapeStrikeConfig, type ShapeStrikeBehaviour } from './ShapeStrikeBehaviour';
+import { laneSurge, type LaneSurgeConfig, type LaneSurgeBehaviour } from './LaneSurgeBehaviour';
+import { shotArcs, type ShotArcsConfig, type ShotArcsBehaviour } from './ShotArcsBehaviour';
 import { arcSweep, type ArcSweepConfig, type ArcSweepBehaviour } from './ArcSweepBehaviour';
 import { SpinProjectileBlockBehaviour, type SpinProjectileBlockConfig } from './SpinProjectileBlockBehaviour';
 import { Arrange, type ArrangeConfig, type ArrangeBehaviour } from './ArrangeBehaviour';
@@ -76,10 +78,14 @@ export const CastBehaviours = {
     /** Repeated pulses through its window; the damage function receives the pulse number. */
     Pulse: (config: PulseConfig): PulseBehaviour => pulse(config),
     /**
-     * A warned area made of shapes (circles, rings, lanes, sectors) that hits everyone inside once when its window
+     * A warned area made of shapes (circles, rings, lanes, sectors, tiles) that hits everyone inside once when its window
      * closes. Put it on a windup interval and set `renderActivePreview: renderShapeStrikeTelegraph` on the ability.
      */
     ShapeStrike: (config: ShapeStrikeConfig): ShapeStrikeBehaviour => shapeStrike(config),
+    /** A strike that runs down lanes, front first and tail after: hits again and again, and throws units out sideways. */
+    LaneSurge: (config: LaneSurgeConfig): LaneSurgeBehaviour => laneSurge(config),
+    /** Broad arcs of projectiles, one after another, each in the gaps of the one before and told by its lines first. */
+    ShotArcs: (config: ShotArcsConfig): ShotArcsBehaviour => shotArcs(config),
     /** A whirlwind: arc segments laid around the caster one after another, each a fading effect and a hitbox. Supports Echo. */
     ArcSweep: (config: ArcSweepConfig): ArcSweepBehaviour => arcSweep(config),
     /** A blade head spinning round the caster that blocks the enemy projectiles it passes over. */

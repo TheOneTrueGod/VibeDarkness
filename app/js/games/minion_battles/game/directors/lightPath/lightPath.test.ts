@@ -1,0 +1,170 @@
+/** Light path director, ticked by hand on a real engine: its phases, the crush, its light, the quickening and saving. */
+import { afterEach, describe, expect, it } from 'vitest';
+// AbilityRegistry first (avoids the CastBehaviours import cycle).
+import '../../../abilities/AbilityRegistry';
+import {
+    buildTinyBattleEngine,
+    spawnTinyPlayerUnit,
+    TINY_BATTLE_PLAYER_ID,
+} from '../../../testing/harness/buildTinyBattleEngine';
+import { getLightPaths, type LightPathView } from '../../arenas/lightPathView';
+import { getBattleVariable, setBattleVariable } from '../../battleVariables';
+import type { GameEngine } from '../../GameEngine';
+import type { Unit } from '../../units/Unit';
+import type { LightPathDirectorConfig, LightPathPhase } from './lightPathDirector';
+
+const DT = 0.1;
+const ID = 'lamp';
+/** The hook at (200, 200) px, then right to (400, 200) where it sticks, then down to (400, 400). */
+const CONFIG: LightPathDirectorConfig = {
+    type: 'lightPath',
+    id: ID,
+    light: { amount: 6, radius: 2.5, lightType: 'FireLight' },
+    look: 'chandelier',
+    swing: { hook: { col: 5, row: 5 }, reachPx: { x: 40, y: 80 }, periodSec: 4 },
+    fall: { whenVariable: 'down', warnSec: 1, fallSec: 0.5, crushRadiusPx: 50, damage: 5, abilityId: '2191', waitSec: 1 },
+    roll: [
+        { to: { col: 10, row: 5 }, pxPerSec: 100, waitSec: 1 },
+        { to: { col: 10, row: 10 }, pxPerSec: 200 },
+    ],
+    quickens: { radiusPx: 60, speed: 1.25 },
+    fallenVariable: 'fallen',
+    arrivedVariable: 'arrived',
+    goalPips: { at: { col: 10, row: 9 }, variable: 'pulses', of: 3 },
+};
+const AWAY = { x: 40, y: 600 };
+
+const engines: GameEngine[] = [];
+afterEach(() => {
+    for (const engine of engines.splice(0)) engine.destroy();
+});
+
+function setup(battleRules?: { realTime: boolean }): GameEngine {
+    const engine = buildTinyBattleEngine({ gridW: 16, gridH: 16, localPlayerId: TINY_BATTLE_PLAYER_ID, battleRules });
+    engines.push(engine);
+    engine.directorManager.add(CONFIG);
+    return engine;
+}
+
+function hero(engine: GameEngine, at: { x: number; y: number }): Unit {
+    return spawnTinyPlayerUnit(engine, { playerId: TINY_BATTLE_PLAYER_ID, ...at, abilities: [] });
+}
+
+const view = (engine: GameEngine): LightPathView => getLightPaths(engine)[0]!;
+const tick = (engine: GameEngine): void => engine.directorManager.tick(DT);
+const save = (engine: GameEngine): void =>
+    engine.directorManager.restoreFromJSON(JSON.parse(JSON.stringify(engine.directorManager.toJSON())));
+
+/** Tick until it is in `phase`; returns the ticks that took. */
+function runUntil(engine: GameEngine, phase: LightPathPhase): number {
+    for (let ticks = 0; ticks < 200; ticks++) {
+        if (view(engine).phase === phase) return ticks;
+        tick(engine);
+    }
+    throw new Error(`never reached ${phase}`);
+}
+
+describe('lightPath director', () => {
+    it('swings round its hook until the variable rises', () => {
+        const engine = setup();
+        expect(view(engine)).toMatchObject({ phase: 'swing', x: 200, y: 200, crush: null });
+        for (let i = 0; i < 10; i++) tick(engine);
+        // A quarter of the period: at the top of the eight.
+        expect(view(engine).x).toBeCloseTo(200);
+        expect(view(engine).y).toBeCloseTo(120);
+        expect(view(engine).phase).toBe('swing');
+    });
+
+    it('goes through its phases in order and sets its variables', () => {
+        const engine = setup();
+        setBattleVariable(engine, 'down', 1);
+        const phases: LightPathPhase[] = [view(engine).phase];
+        for (let i = 0; i < 100; i++) {
+            tick(engine);
+            const { phase } = view(engine);
+            if (phase !== phases[phases.length - 1]) phases.push(phase);
+            if (phase === 'fall') expect(getBattleVariable(engine, 'fallen')).toBe(0);
+            if (phase !== 'arrived') expect(getBattleVariable(engine, 'arrived')).toBe(0);
+        }
+        expect(phases).toEqual(['swing', 'warn', 'fall', 'wait', 'roll', 'stuck', 'roll', 'arrived']);
+        expect(getBattleVariable(engine, 'fallen')).toBe(1);
+        expect(getBattleVariable(engine, 'arrived')).toBe(1);
+        expect(view(engine)).toMatchObject({ x: 400, y: 400 });
+    });
+
+    it('warns half as long again in real time', () => {
+        for (const [realTime, ticks] of [[false, 10], [true, 15]] as const) {
+            const engine = setup({ realTime });
+            setBattleVariable(engine, 'down', 1);
+            runUntil(engine, 'warn');
+            expect(runUntil(engine, 'fall')).toBe(ticks);
+        }
+    });
+
+    it('falls where it was when the variable rose, and hurts whoever is under it once', () => {
+        const engine = setup();
+        for (let i = 0; i < 5; i++) tick(engine);
+        setBattleVariable(engine, 'down', 1);
+        tick(engine);
+        const spot = view(engine).crush!;
+        expect(spot.radiusPx).toBe(50);
+        const under = hero(engine, { x: spot.x, y: spot.y });
+        const clear = hero(engine, AWAY);
+        const [underHp, clearHp] = [under.hp, clear.hp];
+        runUntil(engine, 'wait');
+        expect(view(engine)).toMatchObject({ x: spot.x, y: spot.y, crush: null });
+        runUntil(engine, 'arrived');
+        expect(under.hp).toBe(underHp - 5);
+        expect(clear.hp).toBe(clearHp);
+    });
+
+    it('carries one light with it', () => {
+        const engine = setup();
+        setBattleVariable(engine, 'down', 1);
+        for (let i = 0; i < 100; i++) {
+            tick(engine);
+            const lights = engine.lightSources.filter((ls) => ls.id === `${ID}:light`);
+            expect(lights).toHaveLength(1);
+            expect(lights[0]).toMatchObject({ x: view(engine).x, y: view(engine).y, active: true, lightAmount: 6 });
+        }
+    });
+
+    it('quickens a hero near it, once, and no longer outside', () => {
+        const engine = setup();
+        const near = hero(engine, { x: 200, y: 200 });
+        const far = hero(engine, AWAY);
+        const speed = near.speed;
+        tick(engine);
+        tick(engine);
+        expect(near.speed).toBe(speed * 1.25);
+        expect(far.speed).toBe(speed);
+        save(engine);
+        tick(engine);
+        expect(near.speed).toBe(speed * 1.25);
+        Object.assign(near, AWAY);
+        tick(engine);
+        expect(near.speed).toBe(speed);
+    });
+
+    it('shows the goal pips once it has arrived', () => {
+        const engine = setup();
+        setBattleVariable(engine, 'pulses', 2);
+        setBattleVariable(engine, 'down', 1);
+        expect(view(engine).goalPips).toBeNull();
+        runUntil(engine, 'arrived');
+        expect(view(engine).goalPips).toEqual({ x: 400, y: 360, lit: 2, of: 3 });
+    });
+
+    it('carries on the same after being saved in every phase', () => {
+        const plain = setup();
+        const saved = setup();
+        for (const engine of [plain, saved]) setBattleVariable(engine, 'down', 1);
+        for (let i = 0; i < 100; i++) {
+            tick(plain);
+            tick(saved);
+            save(saved);
+            expect(view(saved)).toEqual(view(plain));
+        }
+        expect(view(saved).phase).toBe('arrived');
+    });
+});

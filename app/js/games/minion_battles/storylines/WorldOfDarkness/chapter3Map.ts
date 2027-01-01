@@ -93,6 +93,12 @@ export const WOD_CH3_MAP_BACKGROUND: SegmentGridMapBackgroundDef = {
 };
 
 /**
+ * The Last Light: east of The King's Court, which leads to it. Its rooms (the great hall to the chapel altar) are
+ * crowded with nodes and edges already, so the node does not sit on them.
+ */
+export const WOD_CH3_THE_LAST_LIGHT_TILE = { col: 62, row: 44 } as const;
+
+/**
  * Pick the Orchard: on the orchard (63_48), right of The Overgrown Garden (centre of the herb garden, 62_48),
  * which unlocks it.
  */
