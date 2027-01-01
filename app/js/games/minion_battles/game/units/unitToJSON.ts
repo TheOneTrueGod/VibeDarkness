@@ -52,6 +52,7 @@ export function serializeUnit(unit: Unit, currentGameTick: number): Record<strin
                         ? { stopRange: unit.walkIntent.stopRange }
                         : {}),
                     ...(unit.walkIntent.managed ? { managed: true } : {}),
+                    ...(unit.walkIntent.pace !== undefined ? { pace: unit.walkIntent.pace } : {}),
                 },
             }
             : {}),

@@ -20,7 +20,6 @@ import {
     KING_NAVE_DARK_VARIABLE,
     KING_ROOM_VARIABLE,
     KING_ROOMS_TWO,
-    KING_SHADOWS_EATEN_VARIABLE,
     KING_SHADOWS_HOME_VARIABLE,
     KING_SHADOWS_OUT_VARIABLE,
 } from '../../../card_defs/21_enemy_king/kingConstants';
@@ -131,24 +130,22 @@ describe('The Last Light, for a party that walks in the light', () => {
         burningAfter: [] as GridCell[],
         died: [] as GridCell[],
         /** As the altar sent out its first light. */
-        pulse: null as null | { home: number; eaten: number; edgeBefore: number },
+        pulse: null as null | { home: number; edgeBefore: number },
     };
     let engine: GameEngine;
 
     beforeAll(() => {
         engine = start(2);
-        const [guard] = heroesOf(engine);
         let nextSwingAt = 0;
         let home = 0;
         let edgeBefore = 0;
 
-        // Both keep to the chandelier, and then to the altar. Only the first one cares for the own shadow, and lets the
-        // ghosts have the other.
-        const ownShadow = () => listTornShadows(engine).find(({ state }) => state.ownerId === guard!.id);
+        // Both keep to the chandelier, and then to the altar, and go after their own shadow while it is loose.
+        const shadowOf = (hero: Unit) => listTornShadows(engine).find(({ state }) => state.ownerId === hero.id);
         const goal: Goal = (hero) => {
-            const side = hero === guard ? -1 : 1;
-            const shadow = ownShadow();
-            if (hero === guard && shadow) return { x: shadow.unit.x - 20, y: shadow.unit.y };
+            const side = hero === heroesOf(engine)[0] ? -1 : 1;
+            const shadow = shadowOf(hero);
+            if (shadow) return { x: shadow.unit.x - 20, y: shadow.unit.y };
             if (isSet(engine, KING_ALTAR_AWAKE_VARIABLE)) return byTheAltar(side);
             const { x, y } = chandelierOf(engine);
             return { x, y: y + side * CELL_SIZE };
@@ -158,12 +155,14 @@ describe('The Last Light, for a party that walks in the light', () => {
             home = read(engine, KING_SHADOWS_HOME_VARIABLE);
             edgeBefore = edgeOf(engine);
             tick(engine, goal);
-            if (engine.gameTime >= nextSwingAt && ownShadow()) {
+            if (engine.gameTime >= nextSwingAt) {
                 nextSwingAt = engine.gameTime + SWING.everySec;
-                const ghost = engine.units.find(
-                    (u) => u.characterId === KING_GHOST_CHARACTER_ID && u.isAlive() && far(u, guard!) <= SWING.reachPx,
-                );
-                ghost?.takeDamage(ghost.hp, guard!.id, engine.eventBus);
+                for (const hero of heroesOf(engine).filter(shadowOf)) {
+                    const ghost = engine.units.find(
+                        (u) => u.characterId === KING_GHOST_CHARACTER_ID && u.isAlive() && far(u, hero) <= SWING.reachPx,
+                    );
+                    ghost?.takeDamage(ghost.hp, hero.id, engine.eventBus);
+                }
             }
 
             const room = read(engine, KING_ROOM_VARIABLE);
@@ -188,7 +187,7 @@ describe('The Last Light, for a party that walks in the light', () => {
         }
         seen.died = [...findNightfallState(engine)!.dead];
         if (read(engine, ALTAR_PULSES_VARIABLE) >= 1) {
-            seen.pulse = { home, eaten: read(engine, KING_SHADOWS_EATEN_VARIABLE), edgeBefore };
+            seen.pulse = { home, edgeBefore };
         }
     }, RUN_TIMEOUT_MS);
 
@@ -228,10 +227,10 @@ describe('The Last Light, for a party that walks in the light', () => {
         expect(seen.edgeMax).toBeLessThanOrEqual(ALTAR.x - KING_ALTAR.keepsOffTiles * CELL_SIZE);
     });
 
-    it('pulses when one shadow is home, though the other one was eaten, and throws the dark back', () => {
+    it('pulses once for the whole cut, when the last shadow comes home, and throws the dark back', () => {
         expect(seen.pulse).not.toBeNull();
-        expect(seen.pulse!.home).toBe(1);
-        expect(seen.pulse!.eaten).toBe(1);
+        // Both of them, not one pulse each.
+        expect(seen.pulse!.home).toBe(2);
         run(engine, KING_ALTAR.pushSec);
         expect(edgeOf(engine)).toBeLessThan(seen.pulse!.edgeBefore - (KING_ALTAR.pushBackTiles - 0.5) * CELL_SIZE);
     });
@@ -257,21 +256,20 @@ describe('The Last Light', () => {
     }
     const pulses = (engine: GameEngine): number => read(engine, ALTAR_PULSES_VARIABLE);
     /** How the shadows of one cut ended up. */
-    function settle(engine: GameEngine, { out = 0, home = 0, eaten = 0 }): void {
+    function settle(engine: GameEngine, { out = 0, home = 0 }): void {
         setBattleVariable(engine, KING_SHADOWS_OUT_VARIABLE, out);
         setBattleVariable(engine, KING_SHADOWS_HOME_VARIABLE, home);
-        setBattleVariable(engine, KING_SHADOWS_EATEN_VARIABLE, eaten);
         // The clock stands still while he speaks, so stop there or the words are over before this returns.
         run(engine, 0.1, undefined, () => engine.isSceneActive);
     }
 
-    it('does not pulse while a shadow is loose, nor when all of them are eaten', () => {
+    it('does not pulse while a shadow is loose, nor when none came home', () => {
         const engine = beginAtTheAltar();
-        settle(engine, { eaten: 2 });
+        settle(engine, {});
         expect(pulses(engine)).toBe(0);
         settle(engine, { out: 1, home: 1 });
         expect(pulses(engine)).toBe(0);
-        settle(engine, { home: 1, eaten: 1 });
+        settle(engine, { home: 2 });
         expect(pulses(engine)).toBe(1);
         // Once for each cut.
         run(engine, 1);

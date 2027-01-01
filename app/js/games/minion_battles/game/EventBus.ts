@@ -13,6 +13,7 @@ import type { ClearedTerrainEffect } from './TerrainLayerManager';
 
 export type GameEventType =
     | 'damage_taken'
+    | 'life_lost'
     | 'unit_healed'
     | 'damage_redirected'
     | 'round_start'
@@ -165,6 +166,17 @@ export interface DamageTakenEvent {
     /** Renderer-only hint (e.g. DayLight gold numbers). */
     visualKind?: DamageVisualKind;
     /** What dealt this hit, from `DamageApplyOptions.source`. Observer-only (combat log). */
+    source?: DamageSource;
+}
+
+/** HP taken by `loseLife` (`units/lifeLoss.ts`). Not damage: nothing that answers damage should listen to it. Not serialized. */
+export interface LifeLostEvent {
+    unitId: string;
+    /** HP the unit lost. */
+    amount: number;
+    hpBefore: number;
+    sourceUnitId: string | null;
+    /** Observer-only (combat log). */
     source?: DamageSource;
 }
 
@@ -581,6 +593,7 @@ export interface TileDarknessChangedEvent {
 
 export type GameEventDataMap = {
     damage_taken: DamageTakenEvent;
+    life_lost: LifeLostEvent;
     unit_healed: UnitHealedEvent;
     damage_redirected: DamageRedirectedEvent;
     round_start: RoundStartEvent;

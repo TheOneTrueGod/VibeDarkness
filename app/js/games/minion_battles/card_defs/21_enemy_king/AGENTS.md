@@ -7,7 +7,7 @@ The last boss of Chapter 3, in two missions: The King's Court (throne room, boar
 | Path (from `minion_battles/`) | Owns |
 |---|---|
 | `kingConstants.ts` (here) | Ids, numbers, battle variable names, torn shadow presets, his bands ahead of the dark. Unit defs import it, so it stays dependency-light. |
-| `kingScripts.ts` | What he casts in each room, his unit phases, and where he comes up (`KING_SPROUT_POINTS`). |
+| `kingScripts.ts` | What he casts in each room, and his unit phases. |
 | `2101_*` to `2132_*` | His blows, listed in `kingStrikeAbilities.ts`: sweep, shadow waves, Devoured Light, Falling Dark. |
 | `2140_*` to `2172_*` | What belongs to one room, listed in `kingRoomAbilities.ts`: Sever, Decree, Eclipse, Crown of Shots, Call the Dark. |
 | `2180_*` to `2191_*` | Damage of the edge, bursts, ghosts and chandelier, listed in `kingDarkAbilities.ts` (`kingDamageOwner.ts`). |
@@ -44,7 +44,7 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 | `king_chandelier_down` | light path, when it lands | yard stage, yard ghosts, narration |
 | `king_altar_awake` | light path, when it arrives | altar and chapel crystals catch, yard ghosts stop, objective |
 | `king_nave_dark` | nightfall, nave stage done | altar lines, the pulse trigger |
-| `king_shadows_out`, `_home`, `_eaten` | torn shadow ops; Sever and `030` triggers zero home and eaten | the pulse trigger, his script |
+| `king_shadows_out`, `_home` | torn shadow ops; Sever and `030` triggers zero home | the pulse trigger, his script |
 | `king_run_cue` | Call the Dark (2172) | edge volleys |
 | `altar_pulses` | the pulse trigger in `030` | his phases, the altar's pips, objective |
 | `king_decrees` | Decree | which line he says next |
@@ -53,13 +53,14 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 ## Traps
 
 - A new room where he casts Call the Dark needs an edge volley cue on `king_run_cue`, or the call does nothing.
-- He waits under the floor while no sprout point is within his band of the dark edge. After moving a crystal or changing `KING_EDGE.holdBackPx`, check `KING_SPROUT_POINTS`.
+- He is always to be seen: no burrows that go under, and no hiding. He walks from room to room in front of the dark, and hurries (`hurry` in `KING_BANDS`) once it has overtaken him. To the board he goes ahead of it and waits there (`waitsAtPx`): change that when the dark comes to rest somewhere else. A dark edge quicker than `KING_SPEED` times that leaves him behind, and so does a way he cannot walk.
 - The boss bar shows every light of the nightfall's stages, in the order they are listed. A light that is in no stage is not on it.
 - In the throne room the dark stops short of crystals nobody has lit, too. Lighting one gives light to stand in; it neither holds the dark up nor hurries it.
 - If everybody leaves the throne room early, the board begins at once and the dark takes what they left burning. Crystals lost that way set off no shots and no ghosts.
 - With every crystal out and the door still shut the party stands in the dark. It can still turn the winches.
 - The chapel crystals die in the order `KING_CHAPEL_CRYSTALS` lists them, and the dark stops short of the nearest one still burning: a changed order can run it to the altar.
-- Sever and Decree cannot be cast while a shadow is loose, and Eclipse only when every hero can reach light: a script needs something else to do.
+- Sever and Decree cannot be cast while a shadow is loose, so he does not go on to the next room until every shadow is won back. Ghosts keep coming meanwhile. Eclipse is only cast when every hero can reach light: a script needs something else to do.
+- The slits beside the board are the dark's (`side` of the `wallTraps` director): no piece is hurt by them. Those of the prison wing still hit everybody.
 - Every attack of his sets `warningSeenInDark`: most of the fight is on dark floor.
 - The altar is a `Crystal`, and a hero on a crystal's own tile is out of sight for every enemy but a scripted boss (`findEnemies`, `seesProtected`). His ghosts leave them alone.
 - He is not a `dark_creature` and the altar burns with FireLight until the end, or light would kill him. Ghosts and pieces are.
@@ -68,9 +69,9 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 ## Decisions taken as defaults (the user can still change them)
 
 1. Two missions, split at the gate before the great hall.
-2. One pulse per cut, not per shadow: none is loose and at least one came home. All eaten: he cuts again.
+2. One pulse per cut, not per shadow: none is loose any more, and they came home. Until then he does not cut again.
 3. Guarding takes 5 s in the throne room and great hall, 10 s in the nave and at the altar. One shadow per hero.
-4. While your shadow is gone you deal half damage. If it is eaten, until the next room or until he cuts again, whichever comes first (`weakUntilRises: king_room`). A shadow still loose when the room changes keeps its rules.
+4. Every ghost that reaches your shadow takes 3 life and then 3 max health from you (`biteTakes`); no shield or block helps. They never eat it: it stays loose until you win it back. While it is gone you deal half damage. One still loose when the room changes goes back to its owner, and does not count as come home (`freeWhenRises: king_room`), or it would be left behind in the deadly dark.
 5. The altar lights the six chapel crystals when it wakes.
 6. A shield stops the damage of the shadow waves but not the push: the only exception to the game's rule.
 7. Real time: crystals, the guard clock and ghosts run on world seconds, and his casts are as long as turn based. Shots out of the edge, slits and the falling chandelier are warned with `warningSeconds` (longer).

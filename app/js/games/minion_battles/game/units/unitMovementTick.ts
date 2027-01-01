@@ -111,10 +111,10 @@ export function slideAlongWalls(
 
 /**
  * Walking speed (px per local second) where the unit stands: base x ability penalties x ground effects x
- * terrain. The one formula for every kind of walking (path, steering) and for step planning.
+ * terrain x the pace of its walk goal. The one formula for every kind of walking (path, steering) and for step planning.
  */
 export function getUnitWalkSpeedPx(unit: Unit, engine: EngineContext): number {
-    let speed = unit.getEffectiveSpeed(engine.gameTime);
+    let speed = unit.getEffectiveSpeed(engine.gameTime) * (unit.walkIntent?.pace ?? 1);
     const layers = (engine as { terrainLayers?: TerrainLayerManager }).terrainLayers;
     if (layers) {
         speed *= layers.getGroundMovementMultiplier(unit.x, unit.y);
@@ -668,7 +668,9 @@ export function setUnitWalkGoal(unit: Unit, goal: UnitWalkGoal): void {
             unit.walkIntent.dest.row === goal.row &&
             samePixel
         ) {
-            // SAME goal: no-op
+            // SAME goal: at most another pace
+            if (goal.pace !== undefined) unit.walkIntent.pace = goal.pace;
+            else delete unit.walkIntent.pace;
             return;
         }
         // NEW goal: set intent and invalidate path
@@ -676,6 +678,7 @@ export function setUnitWalkGoal(unit: Unit, goal: UnitWalkGoal): void {
             dest: { col: goal.col, row: goal.row },
             managed: true,
             ...(goal.targetPixel ? { targetPixel: { ...goal.targetPixel } } : {}),
+            ...(goal.pace !== undefined ? { pace: goal.pace } : {}),
         };
         unit.movement = null;
         unit.pathInvalidated = true;

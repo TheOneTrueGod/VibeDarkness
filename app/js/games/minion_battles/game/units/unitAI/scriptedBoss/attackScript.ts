@@ -69,6 +69,16 @@ export interface AheadOfDark {
     stopShortPx: number;
     /** Within this of his place he stands still. Once he is further off he walks all the way there. */
     settlePx: number;
+    /**
+     * Once the edge has overtaken him he walks this many times as fast, until he stands in his place again. For a dark
+     * that is quicker than he is, as on the way from one room to the next. Default 1.
+     */
+    hurry?: number;
+    /**
+     * World px along the way the dark moves. He goes there at once (at `hurry`), however far back the edge still is, and
+     * waits for it. From there on he keeps ahead of it as usual.
+     */
+    waitsAtPx?: number;
 }
 
 export interface AttackScriptDef {
@@ -89,11 +99,11 @@ export function scriptPhaseAt(script: AttackScriptDef, phaseIndex: number): Atta
 
 /** His place in front of `edge`, across from `prey`, whatever is there on the map. */
 export function placeAheadOfDark(
-    { minPx, maxPx, stopShortPx }: AheadOfDark,
+    { minPx, maxPx, stopShortPx, waitsAtPx = -Infinity }: AheadOfDark,
     { axis, atPx }: DarkEdge,
     prey: { x: number; y: number },
 ): { x: number; y: number } {
-    const along = Math.max(atPx + minPx, Math.min(atPx + maxPx, prey[axis] - stopShortPx));
+    const along = Math.max(waitsAtPx, atPx + minPx, Math.min(atPx + maxPx, prey[axis] - stopShortPx));
     return axis === 'x' ? { x: along, y: prey.y } : { x: prey.x, y: along };
 }
 

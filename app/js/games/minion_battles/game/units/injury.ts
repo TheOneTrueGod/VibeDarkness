@@ -5,6 +5,8 @@
  * The ratio for a hit is the attack's (`injuryRatio` on the ability or damage options, else
  * `DEFAULT_DAMAGE_INJURY_RATIO`), then the defender's `PassiveStatKey.InjuryPct` bonus from upgrades
  * and cores: `add` in percentage points, then `mult`. Applied by `applyDamageToUnitDetailed`.
+ *
+ * Something that is not damage can injure by a fixed amount (`addInjury`; `loseLife` in `lifeLoss.ts` does).
  */
 import { PassiveStatKey } from '../../../../researchTrees/types';
 import type { DamageApplyOptions } from '../EventBus';
@@ -42,14 +44,17 @@ export function ensureEffectiveMaxHp(unit: Unit, hp: number): void {
     unit.hpInjury = Math.max(0, Math.min(unit.hpInjury, unit.maxHp - hp));
 }
 
-/**
- * Bank injury for `hpLost` HP of damage. Only player-controlled units are injured. HP is clamped to the new
- * effective max, which matters only for ratios above 1.
- */
+/** Bank injury for `hpLost` HP of damage. */
 export function applyDamageInjury(unit: Unit, hpLost: number, attackRatio?: number): void {
-    if (hpLost <= 0 || !unit.isPlayerControlled()) return;
-    const added = hpLost * resolveInjuryRatio(unit, attackRatio);
-    if (added <= 0) return;
+    if (hpLost > 0) addInjury(unit, hpLost * resolveInjuryRatio(unit, attackRatio));
+}
+
+/**
+ * Bank exactly this much injury, down to the floor (`MIN_EFFECTIVE_MAX_HP_PCT`). Only player-controlled units are
+ * injured. HP is clamped to the new effective max.
+ */
+export function addInjury(unit: Unit, added: number): void {
+    if (added <= 0 || !unit.isPlayerControlled()) return;
     const cap = Math.max(0, unit.maxHp) * (1 - MIN_EFFECTIVE_MAX_HP_PCT);
     unit.hpInjury = Math.min(cap, unit.hpInjury + added);
     unit.hp = Math.min(unit.hp, unit.getEffectiveMaxHp());

@@ -8,7 +8,7 @@
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { areAllies } from '../../teams';
 import { driftShadow } from '../../tornShadows/tornShadowLanding';
-import { biteTornShadow, bringShadowHome, endShadowlessOnRise, keepShadowless, loseShadow } from '../../tornShadows/tornShadowOps';
+import { biteTornShadow, bringShadowHome, freeShadow, isFreeAgain, keepShadowless } from '../../tornShadows/tornShadowOps';
 import { isUnitPastEphemeralTime } from '../ephemeralExpiry';
 import { isStillInPlay, spawnScaledEnemy } from '../spawning/spawnScaledEnemy';
 import type { Unit } from '../Unit';
@@ -17,7 +17,6 @@ import {
     isShadowPrey,
     listTornShadows,
     TORN_SHADOW_BITE_REACH_PX,
-    tornShadowOf,
     type LooseShadow,
     type TornShadowState,
 } from './tornShadow';
@@ -70,13 +69,11 @@ function canBite(unit: Unit, shadow: LooseShadow, gameTime: number): boolean {
     );
 }
 
-/** Every hunter that has got to it bites once. False when that was the end of it. */
-function surviveBites(shadow: LooseShadow, ctx: UnitComponentContext): boolean {
+/** Every hunter that has got to it bites once. */
+function takeBites(shadow: LooseShadow, ctx: UnitComponentContext): void {
     for (const biter of ctx.units.filter((u) => canBite(u, shadow, ctx.gameTime))) {
         biteTornShadow(ctx.engine, shadow.unit, biter);
-        if (!tornShadowOf(shadow.unit)) return false;
     }
-    return true;
 }
 
 /** Open floor from which a hunter can walk to the shadow. */
@@ -132,13 +129,17 @@ function winBack(shadow: Unit, torn: TornShadowState, ctx: UnitComponentContext)
 
 function tickShadow(shadow: LooseShadow, ctx: UnitComponentContext): void {
     const { unit, state: torn } = shadow;
+    if (isFreeAgain(ctx.engine, torn)) {
+        freeShadow(ctx.engine, unit);
+        return;
+    }
     keepShadowless(ctx.engine, torn);
     if (torn.phase === 'fling') {
         fly(unit, torn, ctx.gameTime);
         return;
     }
     drift(unit, torn, ctx);
-    if (!surviveBites(shadow, ctx)) return;
+    takeBites(shadow, ctx);
     haunt(unit, torn, ctx);
     winBack(unit, torn, ctx);
 }
@@ -147,7 +148,6 @@ export const TORN_SHADOW_HOOKS: UnitComponentHooks = {
     tick(ctx) {
         // A Time Stop: nothing moves and no time passes.
         if (ctx.dt <= 0) return;
-        endShadowlessOnRise(ctx.engine, ctx.units);
         for (const shadow of listTornShadows(ctx)) {
             if (ctx.engine.storyPauseActive) {
                 shadow.state.bornAt += ctx.dt;
@@ -156,8 +156,8 @@ export const TORN_SHADOW_HOOKS: UnitComponentHooks = {
             } else tickShadow(shadow, ctx);
         }
     },
-    /** Whatever else ends it (nothing in the game does so by itself) counts as eaten, or its cut would never be over. */
+    /** Whatever else ends it (nothing in the game does so by itself) frees its owner, or its cut would never be over. */
     onDeath(unit, ctx) {
-        loseShadow(ctx.engine, unit);
+        freeShadow(ctx.engine, unit);
     },
 };

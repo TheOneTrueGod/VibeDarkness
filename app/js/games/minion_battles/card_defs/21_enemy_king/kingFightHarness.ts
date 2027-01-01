@@ -52,6 +52,7 @@ import {
 import type { GridCell } from '../../terrain/playerMovePath';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { canWalkClear, HeroBot, hurtsStandingStill, type HeroBotStyle, type Threat } from '../../testing/harness/heroBots';
+import type { DamageTakenEvent, LifeLostEvent } from '../../game/EventBus';
 import { BOARD_MOVE_TRAVEL_END, CHESS_STRIKE_DAMAGE } from '../18_enemy_chess/chessConstants';
 import { busySeconds, heroesOf, type HeroKit } from '../19_enemy_jailor/jailorFightHarness';
 import { WALL_ARROW, WALL_ARROW_ID } from '../20_castle_traps/trapConstants';
@@ -71,7 +72,6 @@ import {
     KING_LAST_CHARACTER_ID,
     KING_ROOM_VARIABLE,
     KING_ROOMS_TWO,
-    KING_SHADOWS_EATEN_VARIABLE,
     KING_SHADOWS_OUT_VARIABLE,
     KING_WAVE,
 } from './kingConstants';
@@ -146,7 +146,7 @@ export interface KingFightReport {
     marks: Record<string, MarkLine>;
     /** Every time a hero had no way out of a mark on foot, in words. */
     noWayOut: string[];
-    shadows: { cut: number; home: number; eaten: number };
+    shadows: { cut: number; loose: number };
     pulses: number;
     ghosts: { sent: number; mostAlive: number };
     /** Most shots that were announced at one time. */
@@ -404,7 +404,7 @@ export function runKingFight(options: KingFightOptions): KingFightReport {
     let engine = startMission(mission, kits, seed, realTime);
     const report: KingFightReport = {
         won: false, seconds: 0, fingerprint: '', roomSeconds: {}, hits: [], heroHealth: {}, diedAt: {}, marks: {}, noWayOut: [],
-        shadows: { cut: 0, home: 0, eaten: 0 }, pulses: 0, ghosts: { sent: 0, mostAlive: 0 }, mostShotsAnnounced: 0, inTheDark: {},
+        shadows: { cut: 0, loose: 0 }, pulses: 0, ghosts: { sent: 0, mostAlive: 0 }, mostShotsAnnounced: 0, inTheDark: {},
         longestWithoutCast: 0, stillBurning: 0, problems: [],
     };
     for (const hero of heroesOf(engine)) {
@@ -420,23 +420,24 @@ export function runKingFight(options: KingFightOptions): KingFightReport {
     const seenMarks = new Set<string>();
     const seenGhosts = new Set<string>();
     const seenShadows = new Set<string>();
-    let lastEaten = 0;
     let withoutCast = 0;
     let stalled = 0;
 
     const listen = (on: GameEngine): void => {
-        on.eventBus.on('damage_taken', (event) => {
+        const recordLoss = (event: DamageTakenEvent | LifeLostEvent): void => {
             const hero = on.getUnit(event.unitId);
-            const amount = event.hpDamage ?? event.amount;
+            const amount = ('hpDamage' in event ? event.hpDamage : undefined) ?? event.amount;
             if (!hero?.isPlayerControlled() || amount <= 0) return;
-            const source = event.source?.abilityId ?? (event.visualKind === 'darkness' ? 'darkness' : event.source?.kind ?? '?');
+            const source = event.source?.abilityId ?? ('visualKind' in event && event.visualKind === 'darkness' ? 'darkness' : event.source?.kind ?? '?');
             report.hits.push({ at: on.gameTime, player: hero.ownerId, room: read(on, KING_ROOM_VARIABLE), source, amount });
             if (report.marks[source]) report.marks[source]!.hits++;
             log?.(`${on.gameTime.toFixed(2)}s ${hero.ownerId} HIT by ${source} for ${amount} at ${at(hero)}`);
             if (report.diedAt[hero.ownerId] === undefined && damageOf(report, hero.ownerId) >= report.heroHealth[hero.ownerId]!) {
                 report.diedAt[hero.ownerId] = on.gameTime;
             }
-        });
+        };
+        on.eventBus.on('damage_taken', recordLoss);
+        on.eventBus.on('life_lost', recordLoss);
     };
     listen(engine);
 
@@ -499,13 +500,8 @@ export function runKingFight(options: KingFightOptions): KingFightReport {
         }
         const out = read(on, KING_SHADOWS_OUT_VARIABLE);
         if (out !== listTornShadows(on).length) problem(on, 'loose shadows are counted wrong');
-        const eaten = read(on, KING_SHADOWS_EATEN_VARIABLE);
-        if (eaten > lastEaten) report.shadows.eaten += eaten - lastEaten;
-        // A new cut puts it back to zero.
-        lastEaten = eaten;
         report.shadows.cut = seenShadows.size;
-        // Not from its variable: a pulse takes those out of it in the same tick.
-        report.shadows.home = seenShadows.size - out - report.shadows.eaten;
+        report.shadows.loose = out;
         report.pulses = read(on, ALTAR_PULSES_VARIABLE);
 
         const casts = king !== undefined && king.activeAbilities.length > 0;

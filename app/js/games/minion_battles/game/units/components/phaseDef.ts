@@ -52,6 +52,8 @@ export interface PhaseTransitionDef {
     durationSeconds?: number;
     /** Unit takes no damage for this long after entering (`UnitTag.Invincible`). A burrow is Intangible throughout instead. */
     invulnerableSeconds?: number;
+    /** Break off whatever the unit is casting. A burrow always does. */
+    interruptsCasts?: boolean;
     /** Text for the boss HUD banner while the transition lasts. */
     banner?: string;
     /** Required for `kind: 'burrow'`: the stages and where the unit resurfaces. See `burrowPreset`. */

@@ -166,17 +166,14 @@ function rush(t: number, axis: 'x' | 'y'): Pose {
     };
 }
 
-const { guardSec, reclaimSec, flingSec, driftPxPerSec, bites } = KING_TORN_SHADOW;
+const { guardSec, reclaimSec, flingSec, driftPxPerSec } = KING_TORN_SHADOW;
 const TORN_SECONDS = flingSec + guardSec + reclaimSec;
 
-/** Two shadows: the first is guarded well and won back, the second is bitten three times. */
+/** One shadow each, guarded and then won back. */
 function torn(t: number, axis: 'x' | 'y'): Pose {
     const heroes = axis === 'y' ? [at(7, 5), at(14, 5)] : [at(7, 4), at(7, 10)];
     const drift = axis === 'y' ? { x: 0, y: 1 } : { x: 1, y: 0 };
-    const shadows = heroes.map((hero, i): TornShadowScene | null => {
-        const biteTimes = i === 1 ? [flingSec + 1.5, flingSec + 3, flingSec + 4.5] : [flingSec + 2.5];
-        const bitten = biteTimes.filter((when) => t >= when).length;
-        if (bitten >= bites) return null;
+    const shadows = heroes.map((hero, i): TornShadowScene => {
         const to = { x: hero.x + drift.x * KING_TORN_SHADOW.flingPx, y: hero.y + drift.y * KING_TORN_SHADOW.flingPx };
         const flown = 1 - (1 - clamp01(t / flingSec)) ** 3;
         const drifted = Math.max(0, t - flingSec) * driftPxPerSec;
@@ -194,8 +191,6 @@ function torn(t: number, axis: 'x' | 'y'): Pose {
             guardLeft: clamp01(-sinceReady / guardSec),
             reclaim: clamp01(sinceReady / reclaimSec),
             reachPx: KING_TORN_SHADOW.reclaimReachPx,
-            bites,
-            bitesLeft: bites - bitten,
         };
     });
     function owners(time: number): Point[] {
@@ -209,7 +204,7 @@ function torn(t: number, axis: 'x' | 'y'): Pose {
         king: axis === 'y' ? at(10.5, 3.4) : at(3.4, 8),
         heroes: owners(t),
         nightfall: { edge: edgeAt(axis, 2 * CELL_SIZE) },
-        torn: shadows.filter((s) => s !== null),
+        torn: shadows,
     };
 }
 
@@ -281,7 +276,7 @@ const PIECES: readonly Piece[] = [
     { id: 'edge', name: 'The dark edge', note: 'At rest. The rim moves slowly.', seconds: 6, pose: (t, axis) => ({ king: axis === 'y' ? at(10.5, 7) : at(7, 8), heroes: [at(13, 11)], nightfall: { edge: edgeAt(axis, (4.5 + t * 0.1) * CELL_SIZE) } }) },
     { id: 'rush', name: 'The dark rolls out', note: 'A wave while it runs. Its warning is drawn by Decree, not here.', seconds: RUSH_AT + RUSH_SECONDS + 1.4, pose: rush },
     { id: 'floor', name: 'Devoured floor', note: 'Pitch dark for five seconds. The outline thins over the last one.', seconds: KING_DEVOUR.darkSec + 0.8, pose: () => ({ king: at(10, 2.4), heroes: [HERO], dark: { cells: DEVOURED, until: KING_DEVOUR.darkSec } }) },
-    { id: 'torn', name: 'Torn shadows', note: 'The left one is guarded, then won back. The right one is bitten three times.', seconds: TORN_SECONDS + 0.5, pose: torn },
+    { id: 'torn', name: 'Torn shadows', note: 'The clock empties while they are guarded, and fills while they are won back.', seconds: TORN_SECONDS + 0.5, pose: torn },
     { id: 'lamp', name: 'The chandelier', note: 'It swings, warns, falls, lies still, rolls, sticks and arrives.', seconds: LAMP_SECONDS, pose: lamp },
     { id: 'altar', name: "The altar's lights", note: 'One more is lit with every pulse.', seconds: ALTAR_PULSES_TO_WIN + 1, pose: altar },
     {

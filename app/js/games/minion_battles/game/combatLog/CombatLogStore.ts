@@ -11,6 +11,8 @@
  * entries newer than that engine's `gameTick`: those hits were undone. Hits recorded while the same engine's
  * tick has gone backwards are trimmed the same way.
  *
+ * Loss of life (`life_lost`) is logged as its own kind of row.
+ *
  * Which hits are logged: every `damage_taken` with `amount > 0`, plus hits fully soaked by armour or shields
  * (`amount === 0` but `incomingDamage > 0`), which read as "did 0 damage" with the absorbed numbers in the
  * tooltip. Events with no damage at all are ignored.
@@ -19,7 +21,7 @@
  * replaced on every change).
  */
 
-import type { DamageSource, DamageTakenEvent, EventBus, UnitAlertedEvent } from '../EventBus';
+import type { DamageSource, DamageTakenEvent, EventBus, LifeLostEvent, UnitAlertedEvent } from '../EventBus';
 import { areAllies, areEnemies, type TeamId } from '../teams';
 
 /** Default most entries kept; the oldest are dropped first. */
@@ -32,7 +34,7 @@ export const COMBAT_LOG_DEFAULT_MAX_ENTRIES = 200;
 export const COMBAT_LOG_DEFAULT_LIFETIME_ROUNDS = 2;
 
 /** What a log entry records. Absent `kind` means 'damage'. */
-export type CombatLogEntryKind = 'damage' | 'alert';
+export type CombatLogEntryKind = 'damage' | 'lifeLoss' | 'alert';
 
 /** How a unit relates to the local player, for colouring and wording (never names). */
 export type CombatLogAllegiance = 'self' | 'ally' | 'enemy' | 'neutral';
@@ -51,7 +53,7 @@ export interface CombatLogEntry {
     /** Unique within a store (monotonic). */
     id: number;
     /**
-     * 'damage' (default) is a hit. 'alert' is `target` becoming alerted: `attacker` and `source` are null,
+     * 'damage' (default) is a hit. 'lifeLoss' is life taken without one (`life_lost`). 'alert' is `target` becoming alerted: `attacker` and `source` are null,
      * the damage numbers 0.
      */
     kind?: CombatLogEntryKind;
@@ -133,6 +135,8 @@ export class CombatLogStore {
 
     private readonly onDamageTaken = (event: DamageTakenEvent): void => this.record(event);
 
+    private readonly onLifeLost = (event: LifeLostEvent): void => this.record(event, 'lifeLoss');
+
     private readonly onUnitAlerted = (event: UnitAlertedEvent): void => this.recordAlert(event);
 
     constructor(options: CombatLogStoreOptions = {}) {
@@ -152,11 +156,13 @@ export class CombatLogStore {
         }
         if (this.engine) {
             this.engine.eventBus.off('damage_taken', this.onDamageTaken);
+            this.engine.eventBus.off('life_lost', this.onLifeLost);
             this.engine.eventBus.off('unit_alerted', this.onUnitAlerted);
         }
         this.engine = engine;
         if (!engine) return;
         engine.eventBus.on('damage_taken', this.onDamageTaken);
+        engine.eventBus.on('life_lost', this.onLifeLost);
         engine.eventBus.on('unit_alerted', this.onUnitAlerted);
         this.trimAfter(engine.gameTick);
         this.prune(engine);
@@ -188,7 +194,7 @@ export class CombatLogStore {
         this.listeners.clear();
     }
 
-    private record(event: DamageTakenEvent): void {
+    private record(event: DamageTakenEvent, kind?: 'lifeLoss'): void {
         const engine = this.engine;
         if (!engine) return;
         const amount = Math.max(0, event.amount);
@@ -202,6 +208,7 @@ export class CombatLogStore {
 
         const entry: CombatLogEntry = {
             id: this.nextId++,
+            ...(kind ? { kind } : {}),
             roundNumber: engine.roundNumber,
             gameTick: tick,
             gameTime: engine.gameTime,

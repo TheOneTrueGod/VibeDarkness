@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 // AbilityRegistry first (avoids the CastBehaviours import cycle).
 import '../../abilities/AbilityRegistry';
 import { getModifiedAbilityDamage } from '../../abilities/damageModifiers';
+import { ShieldBuff } from '../../buffs/ShieldBuff';
 import { TerrainType } from '../../terrain/TerrainType';
 import {
     buildTinyBattleEngine,
@@ -21,7 +22,7 @@ import { createUnitFromSpawnConfig } from '../units/index';
 import type { Unit } from '../units/Unit';
 import { findEnemies } from '../units/unitAI/utils';
 import { getUnitDefEntry } from '../units/unit_defs/unitDef';
-import { biteTornShadow, forgetEatenShadows, listTornShadows, tearShadow } from './tornShadowOps';
+import { biteTornShadow, listTornShadows, startShadowCount, tearShadow } from './tornShadowOps';
 
 const GRID = { gridW: 30, gridH: 14 };
 /** Any harmless body will do: what makes it a torn shadow is the component. */
@@ -37,7 +38,6 @@ const SETTINGS: TornShadowSettings = {
     guardSec: 2,
     reclaimSec: 1,
     reclaimReachPx: 66,
-    bites: 3,
     flingPx: 220,
     flingSec: 0.5,
     driftPxPerSec: 10,
@@ -57,7 +57,6 @@ const SETTINGS: TornShadowSettings = {
     },
     outVariable: 'test_out',
     homeVariable: 'test_home',
-    eatenVariable: 'test_eaten',
     weakness: 0.5,
 };
 
@@ -101,10 +100,8 @@ function addHunter(engine: GameEngine, at: { x: number; y: number }): Unit {
     return hunter;
 }
 
-/** Bite until there is nothing left to bite. */
-function eat(engine: GameEngine, shadow: Unit): void {
-    for (let i = 0; i < SETTINGS.bites; i++) biteTornShadow(engine, shadow, addHunter(engine, FAR_OFF));
-}
+/** More bites than anybody would let it take. */
+const MANY_BITES = 12;
 
 /** A shadow is not bitten while it is in the air. */
 function cutAndLanded(engine: GameEngine, cut: () => Unit): Unit {
@@ -122,7 +119,6 @@ const damageOf = (unit: Unit): number => getModifiedAbilityDamage(unit, 10);
 const counts = (engine: GameEngine) => ({
     out: getBattleVariable(engine, SETTINGS.outVariable),
     home: getBattleVariable(engine, SETTINGS.homeVariable),
-    eaten: getBattleVariable(engine, SETTINGS.eatenVariable),
 });
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -130,7 +126,7 @@ describe('a shadow cut loose', () => {
     it('flies the way the dark moves, drifts on, and comes home to its owner', () => {
         const { engine, hero, cut } = battle();
         const shadow = cut(hero);
-        expect(counts(engine)).toEqual({ out: 1, home: 0, eaten: 0 });
+        expect(counts(engine)).toEqual({ out: 1, home: 0 });
         expect(damageOf(hero)).toBe(5);
 
         step(engine, SETTINGS.flingSec + 0.1);
@@ -147,11 +143,11 @@ describe('a shadow cut loose', () => {
         step(engine, SETTINGS.reclaimSec + 0.5, standOn(hero, shadow));
         expect(listTornShadows(engine)).toEqual([]);
         expect(engine.getUnit(shadow.id)).toBeUndefined();
-        expect(counts(engine)).toEqual({ out: 0, home: 1, eaten: 0 });
+        expect(counts(engine)).toEqual({ out: 0, home: 1 });
         expect(damageOf(hero)).toBe(10);
     });
 
-    it('is one per owner: a second cut replaces the first and counts as neither home nor eaten', () => {
+    it('is one per owner: a second cut replaces the first and does not count as home', () => {
         const { engine, hero, cut } = battle();
         const first = cut(hero);
         step(engine, 1);
@@ -159,7 +155,7 @@ describe('a shadow cut loose', () => {
         step(engine, 0.1);
         expect(listTornShadows(engine).map(({ unit }) => unit.id)).toEqual([second.id]);
         expect(engine.getUnit(first.id)).toBeUndefined();
-        expect(counts(engine)).toEqual({ out: 1, home: 0, eaten: 0 });
+        expect(counts(engine)).toEqual({ out: 1, home: 0 });
         expect(damageOf(hero)).toBe(5);
     });
 
@@ -263,7 +259,7 @@ describe('winning it back', () => {
         expect(owner.isAlive()).toBe(false);
         const total = SETTINGS.flingSec + SETTINGS.guardSec + SETTINGS.reclaimSec;
         step(engine, total + 0.2, standOn(friend, shadow));
-        expect(counts(engine)).toEqual({ out: 0, home: 1, eaten: 0 });
+        expect(counts(engine)).toEqual({ out: 0, home: 1 });
     });
 
     it('an owner who is brought back is still weak while it is loose', () => {
@@ -280,95 +276,107 @@ describe('winning it back', () => {
 });
 
 describe('bites', () => {
-    it('eat it in the end, and its owner stays weak until that is forgotten', () => {
+    it('use up the biter and never end the shadow, which can still be won back', () => {
         const { engine, hero, cut } = battle();
-        const shadow = cut(hero);
-        step(engine, 1);
-        for (let bite = 1; bite < SETTINGS.bites; bite++) {
+        const shadow = cutAndLanded(engine, () => cut(hero));
+        for (let bite = 0; bite < MANY_BITES; bite++) biteTornShadow(engine, shadow, addHunter(engine, FAR_OFF));
+        step(engine, 0.1);
+        expect(engine.units.filter((u) => u.characterId === HUNTER_CHARACTER)).toEqual([]);
+        expect(listTornShadows(engine).map(({ unit }) => unit.id)).toEqual([shadow.id]);
+        expect(counts(engine)).toEqual({ out: 1, home: 0 });
+        expect(damageOf(hero)).toBe(5);
+
+        step(engine, SETTINGS.guardSec + SETTINGS.reclaimSec, standOn(hero, shadow));
+        expect(counts(engine)).toEqual({ out: 0, home: 1 });
+        expect(damageOf(hero)).toBe(10);
+    });
+
+    it('each take life and max health from its owner only, past a shield', () => {
+        const { engine, heroes, cut } = battle([HERO_AT, { x: 300, y: 440 }]);
+        const [owner, friend] = heroes as [Unit, Unit];
+        const full = owner.hp;
+        const shadow = cutAndLanded(engine, () => cut(owner, { biteTakes: { life: 3, injury: 2 } }));
+        owner.addBuff(new ShieldBuff(50, 0), engine.gameTime, engine.roundNumber);
+        for (let bite = 1; bite <= 4; bite++) {
             biteTornShadow(engine, shadow, addHunter(engine, FAR_OFF));
-            expect(stateOf(shadow).bitesLeft).toBe(SETTINGS.bites - bite);
+            expect(owner.hp).toBe(full - 3 * bite);
+            expect(owner.getEffectiveMaxHp()).toBe(full - 2 * bite);
         }
+        expect(friend.hp).toBe(friend.maxHp);
+    });
+
+    it('can kill its owner', () => {
+        const { engine, heroes, cut } = battle([HERO_AT, { x: 300, y: 440 }]);
+        const owner = heroes[0]!;
+        const shadow = cutAndLanded(engine, () => cut(owner, { biteTakes: { life: 3 } }));
+        owner.hp = 2;
+        biteTornShadow(engine, shadow, addHunter(engine, FAR_OFF));
+        expect(owner.isAlive()).toBe(false);
         biteTornShadow(engine, shadow, addHunter(engine, FAR_OFF));
         step(engine, 0.1);
-        expect(engine.getUnit(shadow.id)).toBeUndefined();
-        expect(counts(engine)).toEqual({ out: 0, home: 0, eaten: 1 });
-        // The biters are used up.
-        expect(engine.units.filter((u) => u.characterId === HUNTER_CHARACTER)).toEqual([]);
-
-        step(engine, 2);
-        expect(damageOf(hero)).toBe(5);
-        forgetEatenShadows(engine, SETTINGS);
-        expect(damageOf(hero)).toBe(10);
-        expect(counts(engine)).toEqual({ out: 0, home: 0, eaten: 0 });
-    });
-
-    it('one eaten and one home are counted apart', () => {
-        const { engine, heroes, cut } = battle([HERO_AT, { x: 300, y: 440 }]);
-        const [lucky, unlucky] = heroes as [Unit, Unit];
-        const saved = cut(lucky);
-        const lost = cut(unlucky);
-        expect(counts(engine).out).toBe(2);
-        step(engine, 1);
-        eat(engine, lost);
-        expect(counts(engine)).toEqual({ out: 1, home: 0, eaten: 1 });
-        step(engine, 3, standOn(lucky, saved));
-        expect(counts(engine)).toEqual({ out: 0, home: 1, eaten: 1 });
-        expect([damageOf(lucky), damageOf(unlucky)]).toEqual([10, 5]);
-    });
-
-    it('forgetting leaves the owner of a shadow that is still loose weak', () => {
-        const { engine, hero, cut } = battle();
-        cut(hero);
-        forgetEatenShadows(engine, SETTINGS);
-        expect(damageOf(hero)).toBe(5);
         expect(counts(engine).out).toBe(1);
+    });
+
+    it('do nothing to one that is still in the air, nor to the biter', () => {
+        const { engine, hero, cut } = battle();
+        const shadow = cut(hero, { biteTakes: { life: 3 } });
+        const hunter = addHunter(engine, FAR_OFF);
+        biteTornShadow(engine, shadow, hunter);
+        step(engine, 0.1);
+        expect(hero.hp).toBe(hero.maxHp);
+        expect(engine.getUnit(hunter.id)).toBeDefined();
     });
 });
 
-describe('weakness that ends when a variable rises', () => {
+it('a new count starts at none home, and leaves one that is loose alone', () => {
+    const { engine, heroes, cut } = battle([HERO_AT, { x: 300, y: 440 }]);
+    const [first, second] = heroes as [Unit, Unit];
+    const saved = cut(first);
+    cut(second);
+    step(engine, 4, standOn(first, saved));
+    expect(counts(engine)).toEqual({ out: 1, home: 1 });
+    startShadowCount(engine, SETTINGS);
+    expect(counts(engine)).toEqual({ out: 1, home: 0 });
+    expect([damageOf(first), damageOf(second)]).toEqual([10, 5]);
+});
+
+describe('a shadow that is free when a variable rises', () => {
     const ROOM = 'test_room';
     const inRoom = (engine: GameEngine, room: number): void => {
         setBattleVariable(engine, ROOM, room);
         step(engine, 0.1);
     };
 
-    it('ends for a shadow that was eaten with the next rise, and the counts stay', () => {
+    it('goes back to its owner with the next rise, and does not count as home', () => {
         const { engine, hero, cut } = battle();
         setBattleVariable(engine, ROOM, 2);
-        const shadow = cut(hero, { weakUntilRises: ROOM });
-        step(engine, 1);
-        eat(engine, shadow);
-        step(engine, 1);
+        const shadow = cutAndLanded(engine, () => cut(hero, { freeWhenRises: ROOM }));
+        expect(counts(engine).out).toBe(1);
         expect(damageOf(hero)).toBe(5);
         inRoom(engine, 3);
+        expect(engine.getUnit(shadow.id)).toBeUndefined();
+        expect(counts(engine)).toEqual({ out: 0, home: 0 });
         expect(damageOf(hero)).toBe(10);
-        expect(counts(engine)).toEqual({ out: 0, home: 0, eaten: 1 });
     });
 
-    it('goes on for one that is still loose, and for one eaten after the rise', () => {
+    it('stays loose without the setting', () => {
         const { engine, hero, cut } = battle();
-        const shadow = cut(hero, { weakUntilRises: ROOM });
-        step(engine, 1);
+        cutAndLanded(engine, () => cut(hero));
         inRoom(engine, 1);
-        expect(damageOf(hero)).toBe(5);
         expect(counts(engine).out).toBe(1);
-        eat(engine, shadow);
-        step(engine, 1);
-        expect(damageOf(hero)).toBe(5);
-        inRoom(engine, 2);
-        expect(damageOf(hero)).toBe(10);
     });
 
     it('survives toJSON / fromJSON', () => {
         const { engine, hero, cut } = battle();
-        eat(engine, cutAndLanded(engine, () => cut(hero, { weakUntilRises: ROOM })));
+        setBattleVariable(engine, ROOM, 2);
+        cutAndLanded(engine, () => cut(hero, { freeWhenRises: ROOM }));
         const loaded = GameEngine.fromJSON(JSON.parse(JSON.stringify(engine.toJSON())), TINY_BATTLE_PLAYER_ID, engine.terrainManager);
         engines.push(loaded);
-        const loadedHero = loaded.getUnit(hero.id)!;
         step(loaded, 0.5);
-        expect(damageOf(loadedHero)).toBe(5);
-        inRoom(loaded, 1);
-        expect(damageOf(loadedHero)).toBe(10);
+        expect(counts(loaded).out).toBe(1);
+        inRoom(loaded, 3);
+        expect(counts(loaded).out).toBe(0);
+        expect(damageOf(loaded.getUnit(hero.id)!)).toBe(10);
     });
 });
 
@@ -376,16 +384,15 @@ describe('hunters', () => {
     it('one that prefers shadows passes a hero, bites once, and is gone', () => {
         HUNTER_DEF.prefersPrey = 'tornShadow';
         const { engine, hero, cut } = battle();
-        const shadow = cut(hero, { guardSec: 60 });
+        const shadow = cut(hero, { guardSec: 60, biteTakes: { life: 3 } });
         step(engine, 1);
         const health = hero.hp;
         const hunter = addHunter(engine, { x: 200, y: 380 });
         step(engine, 0.1);
         expect(hunter.aiContext.targetUnitId).toBe(shadow.id);
         step(engine, 6);
-        expect(stateOf(shadow).bitesLeft).toBe(SETTINGS.bites - 1);
         expect(engine.getUnit(hunter.id)).toBeUndefined();
-        expect(hero.hp).toBe(health);
+        expect(hero.hp).toBe(health - 3);
     });
 
     it('it goes for heroes when no shadow is loose, and leaves them for one', () => {
@@ -452,7 +459,7 @@ describe('snapshots', () => {
         expect(damageOf(loadedHero)).toBe(5);
 
         step(loaded, 4, standOn(loadedHero, loadedShadow));
-        expect(counts(loaded)).toEqual({ out: 0, home: 1, eaten: 0 });
+        expect(counts(loaded)).toEqual({ out: 0, home: 1 });
         expect(damageOf(loadedHero)).toBe(10);
     });
 });

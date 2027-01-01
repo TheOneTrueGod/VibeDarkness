@@ -28,6 +28,7 @@ import { getUnitAITree, isNodeInTree, setCurrentNodeId } from '../unitAI';
 import { grantAiCasts } from '../unitAI/grantedCasts';
 import { getBattleVariable } from '../../battleVariables';
 import { getPhaseEntryHpThreshold, type PhaseCondition, type UnitPhaseDef } from './phaseDef';
+import { interruptUnitAbilities } from '../unitAbilityLifecycle';
 import { burrowTotalSeconds, cancelBurrow, startBurrow } from './phaseBurrow';
 import { peekPhaseState, phasesOf, type UnitPhaseState } from './phaseComponent';
 
@@ -252,6 +253,7 @@ function startTransition(unit: Unit, state: UnitPhaseState, phase: UnitPhaseDef,
     // A later phase's transition (several thresholds in one hit) supersedes the earlier one.
     clearTransition(unit, state);
     cancelBurrow(unit, state);
+    if (t.interruptsCasts) interruptUnitAbilities(unit, engine);
 
     let timeStopId: string | null = null;
     if (t.kind === 'timeStop' && duration > 0) {

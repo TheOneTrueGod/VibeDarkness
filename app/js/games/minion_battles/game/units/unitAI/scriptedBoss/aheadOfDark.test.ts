@@ -68,9 +68,13 @@ function fight(opts: {
     /** Where the edge is at the start (it comes from the west); none: no dark edge. */
     edgePx?: number;
     loop?: AttackScriptStep[];
+    /** `AheadOfDark.hurry`. */
+    hurry?: number;
+    /** `AheadOfDark.waitsAtPx`. */
+    waitsAtPx?: number;
     intangible?: boolean;
 }) {
-    DEF.attackScript = { stalkStopPx: STOP_PX, phases: [{ loop: opts.loop ?? STALK, aheadOfDark: BAND }] };
+    DEF.attackScript = { stalkStopPx: STOP_PX, phases: [{ loop: opts.loop ?? STALK, aheadOfDark: { ...BAND, hurry: opts.hurry, waitsAtPx: opts.waitsAtPx } }] };
     if (opts.intangible) DEF.intangible = true;
     const engine = buildTinyBattleEngine({ gridW: COLS, gridH: ROWS, localPlayerId: TINY_BATTLE_PLAYER_ID });
     engines.push(engine);
@@ -196,6 +200,60 @@ describe('overtaken by the edge', () => {
         expect(casts[0]!.from.x).toBeGreaterThanOrEqual(240);
         expect(casts[0]!.from.y).toBeCloseTo(240, 3);
         expect(casts[0]!.targetId).toBe(hero.id);
+    });
+
+    /** An edge much quicker than he is, for five seconds. After that it stands still. */
+    const rush = (e: GameEngine) => () => setEdge(e, 200 + 120 * Math.min(e.gameTime, 5));
+    const SLOW_BOSS = { boss: { x: 220, y: 240, speed: 46 }, hero: { x: 1150, y: 240 }, edgePx: 200 };
+
+    it('he falls behind a dark that is quicker than he is, unless he can hurry', () => {
+        const slow = fight(SLOW_BOSS);
+        run(slow.engine, 5, rush(slow.engine));
+        expect(800 - slow.boss.x).toBeGreaterThan(300);
+
+        const quick = fight({ ...SLOW_BOSS, hurry: 3.5 });
+        const follow = rush(quick.engine);
+        run(quick.engine, 5, () => {
+            follow();
+            expect(quick.engine.getDarkEdge()!.atPx - quick.boss.x).toBeLessThan(60);
+        });
+        run(quick.engine, 2);
+        expect(quick.boss.x).toBeGreaterThanOrEqual(800 + BAND.minPx - 2);
+    });
+
+    it('he is as slow as ever again once he is back in his place', () => {
+        const { engine, boss, hero } = fight({ ...SLOW_BOSS, hurry: 3.5 });
+        run(engine, 7, rush(engine));
+        hero.y += 400;
+        run(engine, 0.5);
+        const y = boss.y;
+        run(engine, 1);
+        expect(boss.y - y).toBeGreaterThan(40);
+        expect(boss.y - y).toBeLessThan(50);
+    });
+
+    it('he goes ahead to where he waits for the dark, past a wall, and moves on with it from there', () => {
+        const { engine, boss } = fight({ ...SLOW_BOSS, hurry: 3.5, waitsAtPx: 620 });
+        buildWall(engine, [4, 5]);
+        run(engine, 4);
+        expectAt(boss, 620, 240);
+        run(engine, 2);
+        expectAt(boss, 620, 240);
+        setEdge(engine, 700);
+        run(engine, 3);
+        expect(boss.x).toBeGreaterThanOrEqual(700 + BAND.minPx - 2);
+    });
+
+    it('a battle saved while he hurries goes on exactly as if it had not been', () => {
+        const { engine, boss } = fight({ ...SLOW_BOSS, hurry: 3.5 });
+        run(engine, 2, rush(engine));
+        expect(boss.walkIntent?.pace).toBe(3.5);
+        const json = JSON.parse(JSON.stringify(engine.toJSON()));
+        const restored = GameEngine.fromJSON(json, TINY_BATTLE_PLAYER_ID, engine.terrainManager, { inferMissingOrderPause: false });
+        engines.push(restored);
+        run(engine, 2, rush(engine));
+        run(restored, 2, rush(restored));
+        expect(restored.getUnit(boss.id)!.x).toBeCloseTo(boss.x, 3);
     });
 
     it('he casts all the same when he does not get out in time, or when there is no way out', () => {

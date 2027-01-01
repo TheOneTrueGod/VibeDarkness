@@ -50,6 +50,12 @@ See `minion_battles/AGENTS.md` for the overall architecture (tick loop, data flo
 - Rank candidates through `units/hitPriority.ts` (`byHitPriority`, `isBetterHitPick`, `invincibleLast`) wherever only some are kept, so an Invincible unit never takes a slot from one that can be hurt.
 - "Cannot be moved" is a separate property, `UnitTag.Structure`. The court crystals have both tags.
 
+## Damage, injury and loss of life
+
+- **Damage** (`units/unitDamage.ts`): everything that hits. Shields, armour, links and bonuses work on it, and it fires `damage_taken`.
+- **Injury** (`units/injury.ts`): max HP a player has lost for this battle. A share of damage by default; `addInjury` banks a fixed amount.
+- **Loss of life** (`loseLife`, `units/lifeLoss.ts`): HP, and maybe injury, that is simply taken. Nothing that works on damage sees it; it fires `life_lost`. HP goes first, so a full-health unit that loses 3 of both ends 3 lower.
+
 ## Corpses (`units/corpses.ts`)
 
 A unit whose def sets `leavesCorpse` (players, the boar, lanternites; never a darkness creature) moves from `units` to `UnitManager.corpses` at the end of the tick it dies on. Like an exiled unit it is in no list that ticks, AI, collision, AoEs or targeting read, so nothing needs a corpse check. Clones, ephemeral despawns and units tagged `UnitTag.NoCorpse` (a lanternite scout used up by its errand) leave none.

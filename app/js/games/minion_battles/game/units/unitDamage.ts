@@ -193,22 +193,25 @@ export function applyDamageToUnitDetailed(
         ...(opts?.source !== undefined ? { source: opts.source } : {}),
     });
 
-    if (unit.hp <= 0) {
-        if (unit.hasBuff('cant_die') || LETHAL_DAMAGE_GUARDS.some((guard) => guard(unit, sourceUnitId))) {
-            unit.hp = 1;
-            return breakdown;
-        }
+    settleLethalHp(unit, sourceUnitId, eventBus);
+    return breakdown;
+}
 
-        unit.hp = 0;
-        unit.active = false;
-
-        eventBus.emit('unit_died', {
-            unitId: unit.id,
-            killerUnitId: sourceUnitId,
-        });
+/** After HP was taken: a unit with none left dies, unless something keeps it alive at 1. */
+export function settleLethalHp(unit: Unit, sourceUnitId: string | null, eventBus: EventBus): void {
+    if (unit.hp > 0) return;
+    if (unit.hasBuff('cant_die') || LETHAL_DAMAGE_GUARDS.some((guard) => guard(unit, sourceUnitId))) {
+        unit.hp = 1;
+        return;
     }
 
-    return breakdown;
+    unit.hp = 0;
+    unit.active = false;
+
+    eventBus.emit('unit_died', {
+        unitId: unit.id,
+        killerUnitId: sourceUnitId,
+    });
 }
 
 /** Apply damage to a unit. Returns actual hp damage dealt (thin wrapper — see `applyDamageToUnitDetailed`). */

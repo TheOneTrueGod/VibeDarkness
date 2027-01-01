@@ -1,6 +1,6 @@
 /**
  * The Fallen King, his ghosts and a torn shadow as units, on full engine ticks: he can cast all his scripts name,
- * nothing hurts him, he comes up in front of the dark in every room, and a round at the altar can be won.
+ * nothing hurts him, he walks from room to room in plain sight, and a round at the altar can be won.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 // AbilityRegistry first (avoids the CastBehaviours import cycle).
@@ -8,7 +8,7 @@ import { getAbility } from '../../abilities/AbilityRegistry';
 import { ENEMY_FALLEN_KING, ENEMY_FALLEN_KING_LAST } from '../../constants/enemyConstants';
 import { getBattleVariable, setBattleVariable } from '../../game/battleVariables';
 import type { GameEngine } from '../../game/GameEngine';
-import type { DarkEdge } from '../../game/lighting/pitchDark';
+import { isUnitBurrowing } from '../../game/units/components/burrowingNow';
 import { LightSource } from '../../game/lightSources/LightSource';
 import { listTornShadows, tearShadow } from '../../game/tornShadows/tornShadowOps';
 import { createUnitFromSpawnConfig } from '../../game/units';
@@ -40,13 +40,12 @@ import {
     KING_ROOM_VARIABLE,
     KING_ROOMS_ONE,
     KING_ROOMS_TWO,
-    KING_SHADOWS_EATEN_VARIABLE,
     KING_SHADOWS_HOME_VARIABLE,
     KING_SHADOWS_OUT_VARIABLE,
     KING_TORN_SHADOW,
     TORN_SHADOW_CHARACTER_ID,
 } from './kingConstants';
-import { KING_LAST_SCRIPT, KING_SCRIPT, KING_SPROUT_POINTS } from './kingScripts';
+import { KING_LAST_SCRIPT, KING_SCRIPT } from './kingScripts';
 
 interface Spot {
     x: number;
@@ -169,32 +168,38 @@ describe('nobody can hurt him', () => {
 });
 
 describe('from room to room', () => {
-    it.each(Object.entries({ board: PART_ONE, yard: PART_TWO, nave: PART_TWO, altar: PART_TWO }))(
-        'there is floor wherever he may come up: %s',
-        (room, map) => {
-            const spawn = map === PART_ONE ? ENEMY_FALLEN_KING : ENEMY_FALLEN_KING_LAST;
-            const { engine } = battle(spawn, { kingAt: { x: 420, y: 420 }, heroSpots: [], map });
-            for (const { x, y } of KING_SPROUT_POINTS[room as keyof typeof KING_SPROUT_POINTS]) {
-                expect(engine.terrainManager!.isPassable(x, y), `${x}, ${y}`).toBe(true);
-            }
-        },
-    );
-
-    /** The edge where it waits before the room's first light dies. */
-    it.each<[keyof typeof KING_SPROUT_POINTS, EnemySpawnDef, typeof PART_ONE, number, DarkEdge, Spot]>([
-        ['board', ENEMY_FALLEN_KING, PART_ONE, KING_ROOMS_ONE.board, { axis: 'y', atPx: 1000 }, { x: 440, y: 1300 }],
-        ['yard', ENEMY_FALLEN_KING_LAST, PART_TWO, KING_ROOMS_TWO.yard, { axis: 'x', atPx: 860 }, { x: 1100, y: 420 }],
-        ['nave', ENEMY_FALLEN_KING_LAST, PART_TWO, KING_ROOMS_TWO.nave, { axis: 'x', atPx: 1200 }, { x: 1500, y: 420 }],
-        ['altar', ENEMY_FALLEN_KING_LAST, PART_TWO, KING_ROOMS_TWO.altar, { axis: 'x', atPx: 1800 }, { x: 2100, y: 420 }],
-    ])('he sinks, and comes up at his place in front of the dark: %s', (room, spawn, map, number, edge, heroAt) => {
-        const { engine, king } = battle(spawn, { kingAt: { x: 420, y: 420 }, heroSpots: [heroAt], map });
-        engine.setDarkEdge(edge);
+    /** `from`, `to`: where the edge is when the party leaves, and where it waits before the next room's first light dies. */
+    it.each([
+        { room: 'board', spawn: ENEMY_FALLEN_KING, map: PART_ONE, number: KING_ROOMS_ONE.board, axis: 'y', from: 160, to: 1000, kingAt: { x: 420, y: 240 }, heroAt: { x: 440, y: 1300 } },
+        { room: 'yard', spawn: ENEMY_FALLEN_KING_LAST, map: PART_TWO, number: KING_ROOMS_TWO.yard, axis: 'x', from: 200, to: 860, kingAt: { x: 280, y: 420 }, heroAt: { x: 1100, y: 420 } },
+        { room: 'nave', spawn: ENEMY_FALLEN_KING_LAST, map: PART_TWO, number: KING_ROOMS_TWO.nave, axis: 'x', from: 1000, to: 1200, kingAt: { x: 1080, y: 420 }, heroAt: { x: 1500, y: 420 } },
+        { room: 'altar', spawn: ENEMY_FALLEN_KING_LAST, map: PART_TWO, number: KING_ROOMS_TWO.altar, axis: 'x', from: 1600, to: 1800, kingAt: { x: 1680, y: 420 }, heroAt: { x: 2100, y: 420 } },
+    ] as const)('he walks there with the dark, in plain sight all the way: $room', ({ room, spawn, map, number, axis, from, to, kingAt, heroAt }) => {
+        const { engine, king } = battle(spawn, { kingAt, heroSpots: [heroAt], map });
+        engine.setDarkEdge({ axis, atPx: from });
         run(engine, 0.2);
         setBattleVariable(engine, KING_ROOM_VARIABLE, number);
-        run(engine, 2);
-        const ahead = king[edge.axis] - edge.atPx;
-        expect(ahead).toBeGreaterThanOrEqual(KING_BANDS[room].minPx - 1);
+        // As fast as the dark ever follows a party that runs ahead of it.
+        const rushSec = (to - from) / 120;
+        const startedAt = engine.gameTime;
+        run(engine, rushSec + 3, () => {
+            const atPx = Math.min(to, from + 120 * (engine.gameTime - startedAt));
+            engine.setDarkEdge({ axis, atPx });
+            expect(isUnitBurrowing(king)).toBe(false);
+            expect(atPx - king[axis]).toBeLessThan(100);
+        });
+        const ahead = king[axis] - to;
+        expect(ahead).toBeGreaterThanOrEqual(KING_BANDS[room].minPx - 20);
         expect(ahead).toBeLessThanOrEqual(KING_BANDS[room].maxPx + 1);
+    });
+
+    it('he drops what he is casting when the party has moved on', () => {
+        const { engine, king } = battle(ENEMY_FALLEN_KING, { kingAt: { x: 500, y: 420 }, heroSpots: [{ x: 700, y: 420 }] });
+        run(engine, 10, undefined, () => king.activeAbilities.length > 0);
+        expect(king.activeAbilities.length).toBeGreaterThan(0);
+        setBattleVariable(engine, KING_ROOM_VARIABLE, KING_ROOMS_ONE.board);
+        run(engine, 0.1);
+        expect(king.activeAbilities).toHaveLength(0);
     });
 });
 
@@ -245,7 +250,6 @@ describe('at the altar', () => {
 
         expect(loose()).toBe(0);
         expect(getBattleVariable(engine, KING_SHADOWS_HOME_VARIABLE)).toBe(count);
-        expect(getBattleVariable(engine, KING_SHADOWS_EATEN_VARIABLE)).toBe(0);
     });
 
     it('a pulse breaks off what he is doing and holds him a while', () => {

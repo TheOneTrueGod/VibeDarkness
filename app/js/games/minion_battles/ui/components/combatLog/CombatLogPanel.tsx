@@ -159,9 +159,9 @@ function CombatLogRow({ item }: { item: CombatLogRowItem }) {
             data-combat-log-entry={entry.id}
         >
             <UnitIcon unit={entry.attacker} />
-            <span>did</span>
+            <span>{entry.kind === 'lifeLoss' ? 'took' : 'did'}</span>
             <span className={`font-mono font-bold ${hurtsUs ? 'text-red-400' : 'text-amber-200'}`}>{entry.amount}</span>
-            <span>damage to</span>
+            <span>{entry.kind === 'lifeLoss' ? 'life from' : 'damage to'}</span>
             <UnitIcon unit={entry.target} />
             {entry.source ? (
                 <>

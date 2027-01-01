@@ -5,7 +5,7 @@
  * The king cannot be hurt, and the dark still drives the party on. Once the hall's crystals are out, its chandelier
  * comes down and rolls to the altar, and the party walks in its light. The altar catches fire from it, and the chapel's
  * crystals from the altar. When those are out too the altar is all that burns. The king keeps cutting the heroes'
- * shadows off: with each cut of which at least one comes home, the altar sends out a pulse of light. The third ends him.
+ * shadows off: each time all that are cut have come home, the altar sends out a pulse of light. The third ends him.
  *
  * Cells, lights and directors: `castle/kingLayout.ts`. His attacks: `card_defs/21_enemy_king/`.
  */
@@ -28,7 +28,6 @@ import {
     KING_HALL_DARK_VARIABLE,
     KING_LAST_CHARACTER_ID,
     KING_NAVE_DARK_VARIABLE,
-    KING_SHADOWS_EATEN_VARIABLE,
     KING_SHADOWS_HOME_VARIABLE,
     KING_SHADOWS_OUT_VARIABLE,
 } from '../../../card_defs/21_enemy_king/kingConstants';
@@ -148,13 +147,12 @@ const TRIGGERS: readonly TriggerDef[] = [
         events: everyTick,
         conditions: [isSet(KING_NAVE_DARK_VARIABLE)],
         actions: [
-            // What came home in the nave does not count here. A shadow that is still loose does, once it is home.
+            // What came home in the nave does not count here. One that is still loose goes back to its owner.
             set(KING_SHADOWS_HOME_VARIABLE, 0),
-            set(KING_SHADOWS_EATEN_VARIABLE, 0),
             { type: 'speak', lines: KING_ALTAR_LINES, holdBattle: true },
         ],
     },
-    // Every shadow of this cut is settled, and at least one of them is home. With all of them eaten he cuts again.
+    // None of this cut is loose any more, and they came home.
     {
         id: 'king_altar_pulse',
         fireOnce: false,

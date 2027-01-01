@@ -97,9 +97,10 @@ export function combatLogTooltipLines(entry: CombatLogEntry, group?: CombatLogTo
     const object = combatLogObject(entry.target?.allegiance ?? null);
     const via = combatLogSourcePhrase(entry.source);
     const repeated = group && group.count > 1 ? group : null;
-    const sentence = `${subject} did ${entry.amount} damage to ${object}${via ? ` with ${via}` : ''}`;
+    const [did, unitOfLoss] = entry.kind === 'lifeLoss' ? [`took ${entry.amount} life from`, 'life'] : [`did ${entry.amount} damage to`, 'damage'];
+    const sentence = `${subject} ${did} ${object}${via ? ` with ${via}` : ''}`;
     const lines = [
-        repeated ? `${sentence}, ${repeated.count} times, ${repeated.totalAmount} damage total.` : `${sentence}.`,
+        repeated ? `${sentence}, ${repeated.count} times, ${repeated.totalAmount} ${unitOfLoss} total.` : `${sentence}.`,
     ];
     const amount = repeated ? repeated.totalAmount : entry.amount;
     const incoming = repeated ? repeated.totalIncomingDamage : entry.incomingDamage;

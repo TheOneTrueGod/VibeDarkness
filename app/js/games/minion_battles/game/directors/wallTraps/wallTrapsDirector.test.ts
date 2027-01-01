@@ -390,6 +390,16 @@ describe('wall traps: the arrow', () => {
         expect(engine.projectiles).toHaveLength(0);
     });
 
+    it('flies past everybody on the side its slits are on, and hits their enemies behind them', () => {
+        const { engine, hero } = setup([ON_CUE], { side: 'enemy' }, inLane(5));
+        const creature = placeTargetDummy(engine, inLane(9));
+        expect(creature.teamId).toBe('enemy');
+        shoot(engine);
+        step(engine, 2);
+        expect(lost(creature)).toBe(0);
+        expect(lost(hero)).toBe(ARROW.damage);
+    });
+
     it('is blocked by a shield held towards the slit, with nobody to answer it', () => {
         const blocked: AttackBlockedInfo[] = [];
         registerAbilityForTest(

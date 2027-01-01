@@ -13,7 +13,6 @@ import {
     KING_GHOST_CHARACTER_ID,
     KING_LAST_CHARACTER_ID,
     KING_LONG_SEVER_ID,
-    KING_SHADOWS_EATEN_VARIABLE,
     KING_SHADOWS_HOME_VARIABLE,
     KING_SHADOWS_OUT_VARIABLE,
     KING_TORN_SHADOW_LONG,
@@ -95,7 +94,6 @@ export const kingShadowScenario: ScenarioDefinition = {
         return run.wasCut
             && run.mostGhosts > 0
             && listTornShadows(engine).length === 0
-            && getBattleVariable(engine, KING_SHADOWS_EATEN_VARIABLE) === 0
             && getBattleVariable(engine, ALTAR_PULSES_VARIABLE) === 1
             && ghostsIn(engine) === 0;
     },
@@ -103,9 +101,9 @@ export const kingShadowScenario: ScenarioDefinition = {
         const run = runs.get(engine)!;
         const [shadow] = listTornShadows(engine);
         const hero = engine.units.find((u) => u.isPlayerControlled());
-        return `cut=${run.wasCut} ghosts=${ghostsIn(engine)} (most ${run.mostGhosts}) eaten=${getBattleVariable(engine, KING_SHADOWS_EATEN_VARIABLE)}`
+        return `cut=${run.wasCut} ghosts=${ghostsIn(engine)} (most ${run.mostGhosts})`
             + ` pulses=${getBattleVariable(engine, ALTAR_PULSES_VARIABLE)}`
-            + ` shadow=${shadow ? `${shadow.state.phase} at ${shadow.unit.x.toFixed(0)}, ${shadow.state.bitesLeft} bites left` : 'none'}`
+            + ` shadow=${shadow ? `${shadow.state.phase} at ${shadow.unit.x.toFixed(0)}` : 'none'}`
             + ` hero at ${hero?.x.toFixed(0)}, ${engine.gameTime.toFixed(1)}s`;
     },
 };

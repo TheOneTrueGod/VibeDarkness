@@ -16,7 +16,7 @@ import { SHADOW_REACH_EFFECT_TYPE, shadowReachSeconds, type ShadowReachEffectDat
 import { Effect } from '../../../game/effects/Effect';
 import type { EngineContext } from '../../../game/EngineContext';
 import { getCastElapsedAt } from '../../../game/time/actorClock';
-import { forgetEatenShadows, tearShadow } from '../../../game/tornShadows/tornShadowOps';
+import { startShadowCount, tearShadow } from '../../../game/tornShadows/tornShadowOps';
 import type { TornShadowSettings } from '../../../game/units/components/tornShadow';
 import type { Unit } from '../../../game/units/Unit';
 import { livingHeroes, SCRIPT_REACH_PX, SCRIPTED_CAST, STRIKE_SEC } from '../../gaolerAttacks/aim';
@@ -49,10 +49,10 @@ function reachForShadows({ caster, engine }: CastBehaviourTickContext): void {
     }
 }
 
-/** A new cut: what was eaten is forgotten, and every living hero loses their shadow (if there is room for it to land). */
+/** A new cut: every living hero loses their shadow (if there is room for it to land). */
 function cutShadows({ caster, engine, abilityId }: CastBehaviourTickContext, settings: TornShadowSettings): void {
     const battle = engine as EngineContext;
-    forgetEatenShadows(battle, settings);
+    startShadowCount(battle, settings);
     for (const hero of livingHeroes(engine, caster)) {
         if (tearShadow(battle, hero, caster, settings, abilityId)) ringOut(engine, hero, TORN_SHADOW_COLD, CUT_RING_PX);
     }
@@ -113,6 +113,7 @@ export function defineSever({ id, name, image, shadow }: SeverDef): AbilityStati
         },
         getTooltipText: () => [
             'Cuts the shadow off every hero. Without it they deal less damage.',
+            ...(shadow.biteTakes ? [`Every ghost that reaches it takes {${shadow.biteTakes.life}} life and {${shadow.biteTakes.injury ?? 0}} max health from its owner. No shield or block helps.`] : []),
             `Guard it for {${shadow.guardSec}} seconds, then stand with it for {${shadow.reclaimSec}} to win it back.`,
         ],
     });

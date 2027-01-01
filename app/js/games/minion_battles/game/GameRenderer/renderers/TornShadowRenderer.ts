@@ -27,8 +27,6 @@ const DEEP_VIOLET = 0x8b5cf6;
 const COLD = 0xd9ccff;
 const GLOW = 0xa78bfa;
 const WHITE = 0xffffff;
-const PIP_LEFT = 0xf5f3ff;
-const PIP_GONE = 0x3b1d1d;
 const FALLBACK_BODY = 0x8b0000;
 
 const FACE_PX = 96;
@@ -48,8 +46,6 @@ export interface TornShadowScene extends Point {
     guardLeft: number;
     reclaim: number;
     reachPx: number;
-    bites: number;
-    bitesLeft: number;
 }
 
 interface ShadowVisual {
@@ -59,18 +55,14 @@ interface ShadowVisual {
     body: Container;
     wisps: Graphics;
     face: Sprite;
-    /** Ring and pips, redrawn on a bite. */
-    clock: Container;
-    ring: Graphics;
-    ringKey: string;
-    pips: Graphics;
-    pipsKey: string;
+    clock: Graphics;
+    clockKey: string;
 }
 
 /**
  * Draws torn shadows (`game/tornShadows/`), read live: the picture of the hero each belongs to as a cold negative, a
  * thin line to that hero, and round it a clock. The clock empties while the shadow must be guarded; then the circle to
- * stand in turns teal and the clock fills white. Under it one pip for every bite it can still take.
+ * stand in turns teal and the clock fills white.
  *
  * Clocks go by world time, the way it floats and trails by wall time.
  */
@@ -136,14 +128,10 @@ export class TornShadowRenderer {
             body: new Container(),
             wisps: new Graphics(),
             face: new Sprite({ anchor: 0.5 }),
-            clock: new Container(),
-            ring: new Graphics(),
-            ringKey: '',
-            pips: new Graphics(),
-            pipsKey: '',
+            clock: new Graphics(),
+            clockKey: '',
         };
         visual.body.addChild(visual.wisps, visual.face, edge);
-        visual.clock.addChild(visual.ring, visual.pips);
         this.floor.addChild(visual.tether, visual.reach);
         this.bodies.addChild(visual.body);
         this.clocks.addChild(visual.clock);
@@ -170,8 +158,6 @@ function tornShadowScene({ unit, state }: LooseShadow, engine: GameEngine): Torn
         guardLeft: settings.guardSec > 0 ? Math.max(0, Math.min(1, (readyAt - engine.gameTime) / settings.guardSec)) : 0,
         reclaim: state.reclaim,
         reachPx: settings.reclaimReachPx,
-        bites: settings.bites,
-        bitesLeft: state.bitesLeft,
     };
 }
 
@@ -219,36 +205,24 @@ function drawWisps(g: Graphics, heading: number, time: number): void {
     g.fill({ color: GLOW, alpha: 0.28 + 0.1 * Math.sin(time * 4) });
 }
 
-function placeClock(visual: ShadowVisual, { x, y, phase, guardLeft, reclaim, bites, bitesLeft }: TornShadowScene): void {
-    const { clock, ring, pips } = visual;
+function placeClock(visual: ShadowVisual, { x, y, phase, guardLeft, reclaim }: TornShadowScene): void {
+    const { clock } = visual;
     clock.visible = phase !== 'fling';
     if (!clock.visible) return;
     clock.position.set(x, y);
     const winning = phase === 'reclaim';
     const step = Math.ceil((winning ? reclaim : guardLeft) * CLOCK_STEPS);
-    const ringKey = `${winning}${step}`;
-    if (ringKey !== visual.ringKey) {
-        visual.ringKey = ringKey;
-        ring.clear();
-        ring.circle(0, 0, CLOCK_RADIUS);
-        ring.stroke({ color: 0x000000, width: CLOCK_WIDTH + 2, alpha: 0.6 });
-        if (step > 0) {
-            const from = -Math.PI / 2;
-            const share = step / CLOCK_STEPS;
-            ring.moveTo(0, -CLOCK_RADIUS);
-            ring.arc(0, 0, CLOCK_RADIUS, from, from + Math.PI * 2 * share);
-            ring.stroke({ color: winning ? WHITE : GLOW, width: CLOCK_WIDTH });
-        }
-    }
-    const pipsKey = `${bitesLeft}/${bites}`;
-    if (pipsKey === visual.pipsKey) return;
-    visual.pipsKey = pipsKey;
-    pips.clear();
-    for (let i = 0; i < bites; i++) {
-        pips.circle((i - (bites - 1) / 2) * 11, CLOCK_RADIUS + 11, 3.8);
-        pips.fill({ color: i < bitesLeft ? PIP_LEFT : PIP_GONE });
-        pips.stroke({ color: 0x000000, width: 1.2 });
-    }
+    const key = `${winning}${step}`;
+    if (key === visual.clockKey) return;
+    visual.clockKey = key;
+    clock.clear();
+    clock.circle(0, 0, CLOCK_RADIUS);
+    clock.stroke({ color: 0x000000, width: CLOCK_WIDTH + 2, alpha: 0.6 });
+    if (step <= 0) return;
+    const from = -Math.PI / 2;
+    clock.moveTo(0, -CLOCK_RADIUS);
+    clock.arc(0, 0, CLOCK_RADIUS, from, from + (Math.PI * 2 * step) / CLOCK_STEPS);
+    clock.stroke({ color: winning ? WHITE : GLOW, width: CLOCK_WIDTH });
 }
 
 // --- Faces ------------------------------------------------------------------------------------

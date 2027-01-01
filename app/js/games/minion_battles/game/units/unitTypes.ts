@@ -75,12 +75,14 @@ export interface UnitWalkIntent {
     stopRange?: number;
     /** True when the goal was set through `setWalkGoal` (the PathfindingManager owns the path and keeps a chase goal on its target). Absent for intents derived from an explicit path. */
     managed?: boolean;
+    /** Times the unit's walking speed while it walks to this goal. Default 1. Only on goals set through `setWalkGoal`. */
+    pace?: number;
 }
 
 /** Walk goal for {@link Unit.setWalkGoal}. */
 export type UnitWalkGoal =
     | { kind: 'unit'; unitId: string; col: number; row: number; stopRange?: number }   // col/row = the target's current cell
-    | { kind: 'cell'; col: number; row: number; targetPixel?: { x: number; y: number } };
+    | { kind: 'cell'; col: number; row: number; targetPixel?: { x: number; y: number }; pace?: number };
 
 /** Source of knockback (for callbacks). Serializable. */
 export interface KnockbackSource {

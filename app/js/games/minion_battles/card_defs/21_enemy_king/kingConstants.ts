@@ -89,10 +89,9 @@ export const KING_HALL_DARK_VARIABLE = 'king_hall_dark';
 export const KING_CHANDELIER_DOWN_VARIABLE = 'king_chandelier_down';
 export const KING_ALTAR_AWAKE_VARIABLE = 'king_altar_awake';
 export const KING_NAVE_DARK_VARIABLE = 'king_nave_dark';
-/** Torn shadows: loose now; come home, and eaten, since he last cut. */
+/** Torn shadows: loose now; come home since he last cut. */
 export const KING_SHADOWS_OUT_VARIABLE = 'king_shadows_out';
 export const KING_SHADOWS_HOME_VARIABLE = 'king_shadows_home';
-export const KING_SHADOWS_EATEN_VARIABLE = 'king_shadows_eaten';
 /** Rises when he calls shots out of the edge. */
 export const KING_CALL_VARIABLE = 'king_run_cue';
 export const ALTAR_PULSES_VARIABLE = 'altar_pulses';
@@ -211,16 +210,15 @@ export const KING_TORN_SHADOW: TornShadowSettings = {
     guardSec: 5,
     reclaimSec: 2,
     reclaimReachPx: 66,
-    bites: 3,
+    biteTakes: { life: 3, injury: 3 },
     flingPx: 5.5 * CELL_SIZE,
     flingSec: 0.7,
     driftPxPerSec: 13,
     haunt: { template: ENEMY_KING_GHOST, firstSec: 0.3, everySec: 1.5, distancePx: 205, maxAlive: 8 },
     outVariable: KING_SHADOWS_OUT_VARIABLE,
     homeVariable: KING_SHADOWS_HOME_VARIABLE,
-    eatenVariable: KING_SHADOWS_EATEN_VARIABLE,
     weakness: 0.5,
-    weakUntilRises: KING_ROOM_VARIABLE,
+    freeWhenRises: KING_ROOM_VARIABLE,
 };
 /** So close to the altar the dark holds on twice as long, and its ghosts come a little slower. */
 export const KING_TORN_SHADOW_LONG: TornShadowSettings = {
@@ -231,17 +229,18 @@ export const KING_TORN_SHADOW_LONG: TornShadowSettings = {
 
 // --- His place in front of the dark ----------------------------------------------------
 const BAND: AheadOfDark = { minPx: 62, maxPx: 150, stopShortPx: 105, settlePx: 38 };
+/** In a room the party has just come to. The dark rushes after it, and he walks there with the dark, in plain sight. */
+const NEXT_ROOM_BAND: AheadOfDark = { ...BAND, hurry: 3.5 };
 export const KING_BANDS = {
     throne: BAND,
-    board: { ...BAND, maxPx: 70 },
+    // The top of the board: in the corridor, where he stands once the dark has come to rest there (y 1000). He does not
+    // wait for it, so he is in his place while the party still looks at the board.
+    board: { ...NEXT_ROOM_BAND, maxPx: 70, waitsAtPx: 1060 },
     hall: BAND,
-    yard: { ...BAND, maxPx: 90 },
-    nave: BAND,
-    altar: { ...BAND, maxPx: 170 },
+    yard: { ...NEXT_ROOM_BAND, maxPx: 90 },
+    nave: NEXT_ROOM_BAND,
+    altar: { ...NEXT_ROOM_BAND, maxPx: 170 },
 } as const satisfies Record<string, AheadOfDark>;
-
-/** From one room to the next he sinks into his shadow and rises out of it again (seconds). */
-export const KING_SHADOW_STEP = { sinkSec: 0.6, travelSec: 0.3, riseSec: 0.7 } as const;
 
 // --- The dark edge and the lights ----------------------------------------------------------
 export const KING_EDGE = { speedPxPerSec: 34, holdBackPx: 3.5 * CELL_SIZE } as const;

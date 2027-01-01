@@ -6,8 +6,9 @@
  * - **Warned:** a slit lights up and its line shows on the floor for `arrow.warnSec` (half as long again in real time,
  *   `warningSeconds`), then an arrow flies down that line. It goes straight and stops at the first wall; sealed floor
  *   and shut gates let it through, so `reachTiles` ends a slit that faces one.
- * - **Whoever is there:** the walls do not care who they hit. An arrow hits heroes and creatures alike and is spent on
- *   the first body. Heroes can block or dodge it; it deals `creatureDamage` to everybody no player controls. Nobody
+ * - **Whoever is there:** the walls do not care who they hit, unless the config says whose they are (`side`): then an
+ *   arrow flies past everybody on that side. Otherwise it hits heroes and creatures alike. It is spent on the first
+ *   body it hits. Heroes can block or dodge it; it deals `creatureDamage` to everybody no player controls. Nobody
  *   shot it, so nobody gets the credit for it (`NOBODY_UNIT_ID`).
  * - **Beat:** `everySec` from one announcement to the next, for ever. **Cue:** one volley each time the battle variable
  *   rises (a floor plate, a trigger). A cue that comes before the last arrow of its volley is off is dropped.
@@ -20,9 +21,10 @@ import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { getBattleVariable } from '../../battleVariables';
 import { cellCentre } from '../../boardPieces/boardView';
 import type { EngineContext } from '../../EngineContext';
-import { ANYONE_HIT_RULE } from '../../hitRule';
+import { ANYONE_HIT_RULE, HOSTILE_HIT_RULE } from '../../hitRule';
 import { NOBODY_UNIT_ID, Projectile } from '../../projectiles/Projectile';
 import { IRON_BOLT_PROJECTILE_TYPE } from '../../projectiles/projectile_defs/ironBoltDef';
+import type { TeamId } from '../../teams';
 import { warningSeconds } from '../../warningTime';
 import { defineDirectorType, type DirectorContext, type DirectorTickStatus } from '../directorTypes';
 
@@ -85,6 +87,8 @@ export interface WallTrapsDirectorConfig {
     id: string;
     arrow: WallTrapArrow;
     volleys: readonly WallTrapVolley[];
+    /** Whose slits these are: their arrows hurt only the enemies of that team. Default: nobody's, they hit everyone. */
+    side?: TeamId;
     startVariable?: string;
     stopWhenVariable?: string;
 }
@@ -214,7 +218,7 @@ function announceWaiting(state: WallTrapsState, ctx: DirectorContext): void {
 
 // --- Shooting ---------------------------------------------------------------------
 
-function shoot({ arrow }: WallTrapsDirectorConfig, shot: WallTrapShot, engine: EngineContext): void {
+function shoot({ arrow, side }: WallTrapsDirectorConfig, shot: WallTrapShot, engine: EngineContext): void {
     const bolt = new Projectile({
         x: shot.x,
         y: shot.y,
@@ -222,9 +226,9 @@ function shoot({ arrow }: WallTrapsDirectorConfig, shot: WallTrapShot, engine: E
         velocityY: Math.sin(shot.angle) * arrow.speed,
         damage: arrow.damage,
         ...(arrow.creatureDamage !== undefined ? { creatureDamage: arrow.creatureDamage } : {}),
-        // An enemy's arrow to whatever stops or shows those. Whom it hits is up to the rule alone.
-        sourceTeamId: 'enemy',
-        hitRule: ANYONE_HIT_RULE,
+        // Nobody's arrow is an enemy's to whatever stops or shows those. Whom it hits is up to the rule alone.
+        sourceTeamId: side ?? 'enemy',
+        hitRule: side ? HOSTILE_HIT_RULE : ANYONE_HIT_RULE,
         sourceUnitId: NOBODY_UNIT_ID,
         sourceAbilityId: arrow.abilityId,
         maxDistance: shot.length,

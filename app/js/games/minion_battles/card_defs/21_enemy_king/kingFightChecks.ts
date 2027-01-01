@@ -20,7 +20,7 @@ export function expectSoundFight(report: KingFightReport, rooms: Record<string, 
     for (const room of Object.values(rooms)) expect(report.roomSeconds[room], `room ${room}`).toBeGreaterThan(0);
     expect(report.stillBurning).toBe(0);
     expect(report.longestWithoutCast).toBeLessThan(LONGEST_PAUSE_SECONDS);
-    // Shadows were cut, and every one of them was settled.
+    // Shadows were cut, and none was still loose in the end.
     expect(report.shadows.cut).toBeGreaterThan(0);
-    expect(report.shadows.home + report.shadows.eaten).toBe(report.shadows.cut);
+    expect(report.shadows.loose).toBe(0);
 }

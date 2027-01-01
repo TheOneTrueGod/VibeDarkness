@@ -7,7 +7,7 @@
 import { WAIT_ABILITY_MODE_FAR } from '../abilities/WaitAbility';
 import { isWithinEarthCoreNearbyStoneDamagedRange } from '../abilities/earthCoreHelpers';
 import type { DamageTakenEvent } from './EventBus';
-import { createDamageTakenEffect, createHealEffect } from './createDamageTakenEffect';
+import { createDamageTakenEffect, createHealEffect, createLifeLostEffect } from './createDamageTakenEffect';
 import { applyDeathSequence } from './deathSequences/applyDeathSequence';
 import { Effect } from './effects/Effect';
 import { createRevivePulse } from './effects/revivePulse';
@@ -116,6 +116,18 @@ export function wireCoreEventListeners(engine: GameEngine): void {
 
     engine.eventBus.on('damage_taken', (data: DamageTakenEvent) => {
         createDamageTakenEffect(
+            {
+                addEffect: (e) => engine.addEffect(e),
+                generateRandomInteger: (min, max) => engine.generateRandomInteger(min, max),
+                getUnit: (id) => engine.getUnit(id),
+            },
+            data,
+        );
+    });
+
+    engine.eventBus.on('life_lost', (data) => {
+        engine.mixRuntimeFingerprint(FingerprintEvent.DAMAGE, engine.hashString32(data.unitId), Math.floor(data.amount));
+        createLifeLostEffect(
             {
                 addEffect: (e) => engine.addEffect(e),
                 generateRandomInteger: (min, max) => engine.generateRandomInteger(min, max),

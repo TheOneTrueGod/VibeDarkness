@@ -44,7 +44,6 @@ import {
     KING_ECLIPSE,
     KING_ECLIPSE_ID,
     KING_SEVER,
-    KING_SHADOWS_EATEN_VARIABLE,
     KING_SHADOWS_HOME_VARIABLE,
     KING_SHADOWS_OUT_VARIABLE,
     KING_SHORT_CROWN_ID,
@@ -92,7 +91,7 @@ function step(engine: GameEngine, seconds: number, eachTick?: () => void): void 
 describe('Sever', () => {
     const TEST_SEVER = 'test_sever';
 
-    it.each([1, 2])('cuts one shadow off each of %i heroes, unhurt, and starts the counts again', (count) => {
+    it.each([1, 2])('cuts one shadow off each of %i heroes, unhurt, and starts the count again', (count) => {
         registerAbilityForTest(defineSever({
             id: TEST_SEVER,
             name: 'Sever',
@@ -102,7 +101,6 @@ describe('Sever', () => {
         }));
         const { engine, king, heroes } = scene({ x: 100, y: 480 }, [{ x: 400, y: 300 }, { x: 400, y: 640 }].slice(0, count));
         setBattleVariable(engine, KING_SHADOWS_HOME_VARIABLE, 1);
-        setBattleVariable(engine, KING_SHADOWS_EATEN_VARIABLE, 2);
         cast(engine, king, TEST_SEVER);
         step(engine, KING_SEVER.windupSec - A_MOMENT);
         expect(listTornShadows(engine)).toHaveLength(0);
@@ -111,7 +109,6 @@ describe('Sever', () => {
         expect(listTornShadows(engine).map(({ state }) => state.ownerId).sort()).toEqual(heroes.map((h) => h.id).sort());
         expect(getBattleVariable(engine, KING_SHADOWS_OUT_VARIABLE)).toBe(count);
         expect(getBattleVariable(engine, KING_SHADOWS_HOME_VARIABLE)).toBe(0);
-        expect(getBattleVariable(engine, KING_SHADOWS_EATEN_VARIABLE)).toBe(0);
         for (const hero of heroes) {
             expect(hero.hp).toBe(hero.maxHp);
             expect(hero.hasBuff(SHADOWLESS_BUFF_TYPE)).toBe(true);

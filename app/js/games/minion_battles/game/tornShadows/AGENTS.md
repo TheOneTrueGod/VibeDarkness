@@ -4,7 +4,7 @@ Something of a hero's that is cut loose, has to be guarded, and is won back. Whi
 
 | File (from `minion_battles/`) | Owns |
 |---|---|
-| `tornShadowOps.ts` | The only way a shadow is cut, bitten, comes home or is eaten, so the owner's weakness and the three count variables always fit. |
+| `tornShadowOps.ts` | The only way a shadow is cut, bitten, comes home or is given back, so the owner's weakness and the two count variables always fit. |
 | `tornShadowLanding.ts` | Where a cut shadow comes down (never across a wall, always walkable for its owner) and where it may drift. |
 | `game/units/components/tornShadow.ts`, `tornShadowHooks.ts` | The settings and state, and the per-tick rules: fly, drift, call hunters, be won back. |
 | `buffs/ShadowlessBuff.ts` | The owner's weakness. |
@@ -13,7 +13,9 @@ Something of a hero's that is cut loose, has to be guarded, and is won back. Whi
 
 ## Rules
 
-- For a new cut, call `forgetEatenShadows` once and then `tearShadow` for each hero. An eaten shadow's weakness lasts until then, or until the battle variable named in `TornShadowSettings.weakUntilRises` rises (a room number, say). That ends only the weakness: the counts go on until the next cut, and a shadow that is still loose keeps its rules.
+- For a new cut, call `startShadowCount` once and then `tearShadow` for each hero.
+- A shadow is never eaten: it stays loose, and its owner weak, until it is won back. Two things end that early and do not count as come home: a new cut, and a rise of the battle variable named in `TornShadowSettings.freeWhenRises` (a room number, say), so nobody has to go back for it.
 - `tearShadow` can return null (owner down, no room): read the out variable, never expect one per hero.
-- One per owner: a second cut replaces the first, which counts as neither home nor eaten.
+- One per owner: a second cut replaces the first, which does not count as home.
+- A bite uses up the biter and does no harm to the shadow. It can cost the owner life and max health (`TornShadowSettings.biteTakes`), wherever they stand. That is loss of life (`game/units/lifeLoss.ts`), not damage, and it can kill.
 - A unit used as a shadow has to be intangible, so it cannot be hit and does not keep a party from being defeated.

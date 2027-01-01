@@ -10,5 +10,5 @@ What the prison wing's walls, floors and bell do to people: Slit Arrow, Iron Rin
 
 - The directors are `wallTraps`, `floorTriggers` and `shelterStrike` (`game/directors/`); a mission's layout file says where.
 - The warnings in the constants are the turn based ones; real time makes a map's hazards warn longer (`game/warningTime.ts`).
-- Arrows hit anybody (`HitRule` `anyone`) and have no owner. The bell is an enemy's attack: heroes only.
+- Arrows hit anybody (`HitRule` `anyone`) and have no owner, unless the director's `side` says whose slits they are (the king's board: the enemy's). The bell is an enemy's attack: heroes only.
 - A ring borrows the Wardens' chain and stake (`game/chains/chainStake.ts`).

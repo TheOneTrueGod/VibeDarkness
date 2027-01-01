@@ -98,6 +98,14 @@ describe('CombatLogStore', () => {
         expect(store.getSnapshot()[0]!.target).toMatchObject({ unitId: 'friend', allegiance: 'ally' });
     });
 
+    it('logs loss of life as a row of its own kind', () => {
+        const engine = fakeEngine();
+        const store = new CombatLogStore();
+        store.attach(engine);
+        engine.eventBus.emit('life_lost', { unitId: 'hero', amount: 3, hpBefore: 50, sourceUnitId: 'wolf' });
+        expect(store.getSnapshot()).toMatchObject([{ kind: 'lifeLoss', amount: 3, targetUnitId: 'hero', sourceUnitId: 'wolf' }]);
+    });
+
     it('logs environment hits with no attacker and no source', () => {
         const engine = fakeEngine();
         const store = new CombatLogStore();

@@ -246,7 +246,7 @@ function findPlaceAheadOfDark(
             : (terrainManager?.isPassable?.((col + 0.5) * CELL_SIZE, (row + 0.5) * CELL_SIZE) ?? true);
     if (canStandOn(cellOf(at.x), cellOf(at.y))) return { at, overtaken };
     const floor =
-        nearestFloor(at, axis, atPx + band.minPx, canStandOn, context) ??
+        nearestFloor(at, axis, Math.max(atPx + band.minPx, band.waitsAtPx ?? -Infinity), canStandOn, context) ??
         nearestFloor(at, axis, atPx, canStandOn, context);
     return floor && { at: floor, overtaken };
 }
@@ -259,7 +259,8 @@ function keepAheadOfDark(
     ctx: ScriptedBossAITreeContext,
     context: AIContext,
 ): boolean {
-    if (!band || !context.getDarkEdge?.()) return false;
+    const edge = context.getDarkEdge?.();
+    if (!band || !edge) return false;
     // No combat target: stepping back from it while a cast recovers could take him into the dark.
     delete ctx.targetUnitId;
     const place = findPlaceAheadOfDark(unit, band, enemies, context);
@@ -268,15 +269,19 @@ function keepAheadOfDark(
         return true;
     }
     const { at, overtaken } = place;
-    const goal = context.nav.isWalking(unit) ? unit.walkIntent?.targetPixel : undefined;
+    const walk = context.nav.isWalking(unit) ? unit.walkIntent : null;
+    const goal = walk?.targetPixel;
+    // Whoever hurries does so all the way, or he would fall behind again with every other step.
+    const lagsBehind = overtaken || unit[edge.axis] < (band.waitsAtPx ?? -Infinity) - band.settlePx;
+    const pace = lagsBehind || walk?.pace !== undefined ? band.hurry : undefined;
     if (goal) {
         // On his way: he goes on to where he set off for, unless his place has moved on.
-        if (distance(goal.x, goal.y, at.x, at.y) <= PLACE_SLACK_PX) return true;
+        if (distance(goal.x, goal.y, at.x, at.y) <= PLACE_SLACK_PX && walk?.pace === pace) return true;
     } else if (!overtaken && distance(unit.x, unit.y, at.x, at.y) <= band.settlePx) {
         context.nav.stop(unit);
         return true;
     }
-    context.nav.moveToPoint(unit, Math.round(at.x), Math.round(at.y), { exact: true });
+    context.nav.moveToPoint(unit, Math.round(at.x), Math.round(at.y), { exact: true, pace });
     return true;
 }
 

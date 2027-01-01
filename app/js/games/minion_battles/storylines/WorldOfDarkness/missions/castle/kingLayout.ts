@@ -260,6 +260,8 @@ export function kingsCourtDirectors(): DirectorConfig[] {
         {
             type: 'wallTraps',
             id: 'king_board_slits',
+            // The dark's own: the pieces walk through their lines unharmed.
+            side: 'enemy',
             arrow: { ...WALL_ARROW, abilityId: WALL_ARROW_ID },
             volleys: [
                 slitsIn('left', LEFT_WALL_COL, 'east', FIRST_ARROW_SEC),

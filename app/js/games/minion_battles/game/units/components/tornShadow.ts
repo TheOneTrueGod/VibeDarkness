@@ -5,6 +5,7 @@
  *
  * - The unit cannot be targeted or hit. What wants to harm it hunts it (`UnitDefEntry.prefersPrey: 'tornShadow'`) and
  *   bites it (`biteTornShadow`).
+ * - Nothing ends it but being won back (or `freeWhenRises`, or a new cut): bites cost its owner, never the shadow.
  * - One per owner. While it is gone the owner has the `shadowless` buff (`buffs/ShadowlessBuff.ts`).
  * - Its owner wins it back by standing beside it. While the owner is down, any player of the team can.
  * - Times are world seconds, so a Time Stop holds everything.
@@ -12,6 +13,7 @@
 
 import type { EnemySpawnDef } from '../../../storylines/types';
 import { areEnemies } from '../../teams';
+import type { LifeLoss } from '../lifeLoss';
 import type { Unit } from '../Unit';
 import { defineUnitComponent, findComponentState, getComponentState } from './unitComponent';
 
@@ -27,25 +29,24 @@ export interface TornShadowSettings {
      */
     reclaimSec: number;
     reclaimReachPx: number;
-    /** Bites it can take; the last one eats it. */
-    bites: number;
+    /** What every bite takes from its owner, wherever they are. Default: nothing. */
+    biteTakes?: LifeLoss;
     flingPx: number;
     flingSec: number;
     /** Once it is down it drifts on, the way the dark edge moves. */
     driftPxPerSec: number;
     /** Hunters that keep coming for it until it is home. */
     haunt: { template: EnemySpawnDef; firstSec: number; everySec: number; distancePx: number; maxAlive: number };
-    /** Battle variables: shadows loose now; come home, and eaten, since the last cut. */
+    /** Battle variables: shadows loose now; come home since the last cut. */
     outVariable: string;
     homeVariable: string;
-    eatenVariable: string;
-    /** What the owner's damage is multiplied by while it is gone, and after it is eaten. */
+    /** What the owner's damage is multiplied by while it is gone. */
     weakness: number;
     /**
-     * A battle variable whose next rise (the number of a room, say) also ends the weakness for a shadow that was eaten.
-     * One that is still loose keeps its rules. Default: only a new cut ends it (`forgetEatenShadows`).
+     * A battle variable whose next rise (the number of a room, say) gives a loose shadow back to its owner, so nobody
+     * has to go back for it. It does not count as come home. Default: it stays loose until it is won back.
      */
-    weakUntilRises?: string;
+    freeWhenRises?: string;
 }
 
 export interface TornShadowState {
@@ -62,7 +63,8 @@ export interface TornShadowState {
     to: { x: number; y: number };
     /** The way it drifts (unit vector). */
     drift: { x: number; y: number };
-    bitesLeft: number;
+    /** What `freeWhenRises` stood at when it was cut. */
+    freeAbove?: number;
     /** 0 to 1. */
     reclaim: number;
     nextHauntAt: number;

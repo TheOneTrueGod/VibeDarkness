@@ -3,7 +3,7 @@
  * "+N" numbers for heals that report through `applyHeal`'s feedback.
  */
 
-import type { DamageTakenEvent, UnitHealedEvent } from './EventBus';
+import type { DamageTakenEvent, LifeLostEvent, UnitHealedEvent } from './EventBus';
 import type { Unit } from './units/Unit';
 import { Effect } from './effects/Effect';
 import { buildDamageNumberMotionFields, type DamageNumberMotionData } from './effects/damageNumberMotion';
@@ -21,6 +21,8 @@ export interface DamageTakenEffectContext {
 const DAMAGE_NUMBER_COLOR_DARK = 0xc084fc;
 const DAMAGE_NUMBER_COLOR_NATURE = 0x4ade80; // green-400
 const DAMAGE_NUMBER_COLOR_STANDARD = 0xff3344;
+/** Loss of life: no other number has this colour, as no shield helps against it. */
+export const LIFE_LOST_NUMBER_COLOR = 0xe879f9;
 /** Heals read as green with a "+" so they never look like nature-creature damage. */
 export const HEAL_NUMBER_COLOR = 0x4ade80;
 export const HEAL_NUMBER_PREFIX = '+';
@@ -111,6 +113,13 @@ export function createDamageTakenEffect(ctx: DamageTakenEffectContext, ev: Damag
             }),
         );
     }
+}
+
+/** Spawn a number in the loss-of-life colour at the unit that lost it (none when it rounds to 0). */
+export function createLifeLostEffect(ctx: DamageTakenEffectContext, ev: LifeLostEvent): void {
+    const shown = shownDamageAmount(ev);
+    const unit = ctx.getUnit(ev.unitId);
+    if (unit && shown > 0) spawnDamageNumberEffect(ctx, unit, shown, LIFE_LOST_NUMBER_COLOR, null);
 }
 
 /**

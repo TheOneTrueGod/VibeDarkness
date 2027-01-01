@@ -95,6 +95,7 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
         targetPixel?: { x: number; y: number };
         stopRange?: number;
         managed?: boolean;
+        pace?: number;
     } | null | undefined;
     if (walkIntentData?.dest) {
         unit.walkIntent = {
@@ -104,6 +105,7 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
             ...(walkIntentData.targetPixel ? { targetPixel: { ...walkIntentData.targetPixel } } : {}),
             ...(walkIntentData.stopRange !== undefined ? { stopRange: walkIntentData.stopRange } : {}),
             ...(walkIntentData.managed ? { managed: true } : {}),
+            ...(walkIntentData.pace !== undefined ? { pace: walkIntentData.pace } : {}),
         };
     } else if (unit.movement && unit.movement.path.length > 0) {
         // Legacy checkpoints: derive intent from live path.

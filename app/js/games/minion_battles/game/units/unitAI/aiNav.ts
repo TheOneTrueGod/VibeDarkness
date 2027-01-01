@@ -20,9 +20,9 @@ export interface AINav {
     /**
      * Walk to the cell containing a world position. With `exact`, finish on that exact pixel
      * rather than anywhere in the cell (only for fixed destinations: a point that changes every
-     * turn would re-plan every turn).
+     * turn would re-plan every turn). `pace`: times its walking speed on the way there.
      */
-    moveToPoint(unit: Unit, x: number, y: number, opts?: { exact?: boolean }): void;
+    moveToPoint(unit: Unit, x: number, y: number, opts?: { exact?: boolean; pace?: number }): void;
     /** Stop walking and drop the goal. */
     stop(unit: Unit): void;
     /** True when the unit can walk from where it stands to that cell. Cheap (no search). */
@@ -58,6 +58,7 @@ export function createAINav(getTerrainManager: () => TerrainManager | null): AIN
                 col: Math.floor(x / CELL_SIZE),
                 row: Math.floor(y / CELL_SIZE),
                 ...(opts?.exact ? { targetPixel: { x, y } } : {}),
+                ...(opts?.pace !== undefined ? { pace: opts.pace } : {}),
             });
         },
         stop(unit) {

@@ -1,7 +1,7 @@
 /**
- * The Fallen King room by room: what he casts and in which order, his place in front of the dark, and the step through
- * his own shadow into the next room. One script per unit phase; the first is the room the mission starts in. Run by
- * the `scriptedBoss` AI tree (`attackScript.ts`).
+ * The Fallen King room by room: what he casts and in which order, and his place in front of the dark. He walks from one
+ * room to the next with the dark, so he is always there to be seen. One script per unit phase; the first is the room
+ * the mission starts in. Run by the `scriptedBoss` AI tree (`attackScript.ts`).
  *
  * - Nobody can touch him, so his phases follow battle variables the mission sets: the room, and the altar's pulses.
  * - While a room's lights hold he shows its own attack, then he uses everything. His big (red) attacks never overlap: the
@@ -13,9 +13,8 @@
  * Unit defs import this file, so it must only import types, constants and plain data helpers.
  */
 
-import { AHEAD_OF_DARK_RULE, burrowPreset, type PhaseTransitionDef, type UnitPhaseDef } from '../../game/units/components/phaseDef';
+import { burrowPreset, type PhaseTransitionDef, type UnitPhaseDef } from '../../game/units/components/phaseDef';
 import type { AttackScriptDef, AttackScriptStep } from '../../game/units/unitAI/scriptedBoss/attackScript';
-import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import {
     ALTAR_PULSES_TO_WIN,
     ALTAR_PULSES_VARIABLE,
@@ -40,7 +39,6 @@ import {
     KING_ROOMS_ONE,
     KING_ROOMS_TWO,
     KING_SEVER_ID,
-    KING_SHADOW_STEP,
     KING_SHADOWS_OUT_VARIABLE,
     KING_SHORT_CROWN_ID,
     KING_SWEEP_ID,
@@ -120,7 +118,7 @@ const ALTAR_LOOP: readonly AttackScriptStep[] = [
     { stalk: 1.25 },
     { cast: KING_DEVOUR_ALTAR_ID },
     { stalk: 2.5 },
-    // Every shadow settled and no pulse: they were all eaten. With one still out there is nowhere to run to.
+    // With a shadow still out there is nowhere to run to.
     { cast: KING_ECLIPSE_ID, unlessVariable: KING_SHADOWS_OUT_VARIABLE },
     call,
     wave,
@@ -188,46 +186,10 @@ export const KING_LAST_SCRIPT: AttackScriptDef = {
     ],
 };
 
-// --- Where he comes up ----------------------------------------------------------------------------------
-
-interface Point {
-    x: number;
-    y: number;
-}
-
-/** Middles of these mission cells. */
-const cells = (cols: readonly number[], rows: readonly number[]): Point[] =>
-    cols.flatMap((col) => rows.map((row) => ({ x: (col + 0.5) * CELL_SIZE, y: (row + 0.5) * CELL_SIZE })));
-
-/**
- * World px in the map of his mission (part one: 61_44 above 61_45; part two: 61_46, 62_46, 63_46 in a row). He takes
- * the one nearest his place in front of the edge, and waits below while none is within the band. So the first of each
- * room has to be within the band's `maxPx` of where the edge rests before that room's first light dies, which is
- * `KING_EDGE.holdBackPx` short of that light. The rest are for an edge that has come further.
- */
-export const KING_SPROUT_POINTS = {
-    /** The edge rests at y 1000, so only the doorway (cols 10 and 11) is near enough. He follows it out of there. */
-    board: [{ x: 440, y: 1066 }, ...cells([7, 10, 11, 14], [29, 31, 33, 35])],
-    /** The edge comes through the east door behind the chandelier and waits at about x 860 while that is stuck. */
-    yard: [{ x: 900, y: 420 }, ...cells([23, 25, 27], [8, 10, 12])],
-    /** The edge rests at x 1200, just short of the chapel's first pair of crystals. */
-    nave: [...cells([32], [9, 10, 11]), ...cells([36, 40, 44], [10])],
-    altar: cells([48, 50, 52, 54, 56], [7, 10, 13]),
-} as const satisfies Record<string, readonly Point[]>;
-
 // --- Phases -------------------------------------------------------------------------------------------------
 
-/** He sinks where he stands and comes up in front of the dark in the next room. */
-function shadowStep(sproutPoints: readonly Point[]): PhaseTransitionDef {
-    return burrowPreset({
-        closeSeconds: 0,
-        sinkSeconds: KING_SHADOW_STEP.sinkSec,
-        travelSeconds: KING_SHADOW_STEP.travelSec,
-        riseSeconds: KING_SHADOW_STEP.riseSec,
-        sproutPoints: [...sproutPoints],
-        pointRule: AHEAD_OF_DARK_RULE,
-    });
-}
+/** Into the next room: he drops what he is casting and goes. */
+const MOVES_ON: PhaseTransitionDef = { kind: 'none', interruptsCasts: true };
 
 /** A burrow that never goes under: it stops what he is casting and holds him where he is, shaking. */
 const stagger = (): PhaseTransitionDef => burrowPreset(
@@ -255,7 +217,7 @@ const afterPulse = (pulses: number): UnitPhaseDef['enterWhen'] => ({
 
 /** The script after the first belongs to the first of these, and so on. */
 export const KING_PHASES: UnitPhaseDef[] = [
-    { id: 'board', label: 'The Board', enterWhen: fromRoom(KING_ROOMS_ONE.board), transition: shadowStep(KING_SPROUT_POINTS.board) },
+    { id: 'board', label: 'The Board', enterWhen: fromRoom(KING_ROOMS_ONE.board), transition: MOVES_ON },
     {
         id: 'board_dark',
         label: 'The Board',
@@ -264,9 +226,9 @@ export const KING_PHASES: UnitPhaseDef[] = [
 ];
 
 export const KING_LAST_PHASES: UnitPhaseDef[] = [
-    { id: 'yard', label: 'The Churchyard', enterWhen: fromRoom(KING_ROOMS_TWO.yard), transition: shadowStep(KING_SPROUT_POINTS.yard) },
-    { id: 'nave', label: 'The Nave', enterWhen: fromRoom(KING_ROOMS_TWO.nave), transition: shadowStep(KING_SPROUT_POINTS.nave) },
-    { id: 'altar', label: 'The Altar', enterWhen: fromRoom(KING_ROOMS_TWO.altar), transition: shadowStep(KING_SPROUT_POINTS.altar) },
+    { id: 'yard', label: 'The Churchyard', enterWhen: fromRoom(KING_ROOMS_TWO.yard), transition: MOVES_ON },
+    { id: 'nave', label: 'The Nave', enterWhen: fromRoom(KING_ROOMS_TWO.nave), transition: MOVES_ON },
+    { id: 'altar', label: 'The Altar', enterWhen: fromRoom(KING_ROOMS_TWO.altar), transition: MOVES_ON },
     { id: 'first_pulse', label: 'The Altar', enterWhen: afterPulse(1), transition: stagger() },
     { id: 'second_pulse', label: 'The Altar', enterWhen: afterPulse(2), transition: stagger() },
     // Long enough for his last words: after this one the mission ends him.

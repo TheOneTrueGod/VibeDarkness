@@ -18,6 +18,7 @@ import { getBattleVariable, setBattleVariable } from '../../../game/battleVariab
 import { cellCentre } from '../../../game/boardPieces/boardView';
 import type { GameEngine } from '../../../game/GameEngine';
 import { isBoardPiece } from '../../../game/units/components/boardPiece';
+import { listTornShadows } from '../../../game/tornShadows/tornShadowOps';
 import type { Unit } from '../../../game/units/Unit';
 import { buildPlayerPixelMove, type GridCell } from '../../../terrain/playerMovePath';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
@@ -109,6 +110,12 @@ function hold(engine: GameEngine, hero: Unit, cell: GridCell, seconds: number): 
 const isTurned = (engine: GameEngine, { groupId }: { groupId: string }): boolean =>
     engine.specialTiles.some((t) => t.groupId === groupId && !t.dormant);
 
+/** Their own shadow comes first: he does not go on while one is loose. Otherwise `southward`. */
+function shadowThenSouth(engine: GameEngine, hero: Unit): { x: number; y: number } {
+    const own = listTornShadows(engine).find(({ state }) => state.ownerId === hero.id);
+    return own ? { x: own.unit.x, y: own.unit.y } : southward(engine);
+}
+
 /** Both winches, without lighting a crystal; then down the middle as the lights go, and out through the gate. */
 function southward(engine: GameEngine): { x: number; y: number } {
     const winch = Object.values(KING_WINCHES).find((w) => !isTurned(engine, w));
@@ -136,7 +143,7 @@ describe("The King's Court, for a hero who only walks", () => {
     beforeAll(() => {
         engine = start();
         while (engine.gameTime < MOST_SECONDS && !engine.state.levelEventManager.isTerminal) {
-            tick(engine, () => southward(engine));
+            tick(engine, (hero) => shadowThenSouth(engine, hero));
             const lightsOut = getBattleVariable(engine, KING_LIGHTS_OUT_VARIABLE);
             if (gateOpenness(engine, KING_GATE_ID) > 0) seen.gateMovedWithLightsOut ??= lightsOut;
             if (getBattleVariable(engine, KING_ROOM_VARIABLE) === KING_ROOMS_ONE.board) seen.lightsOutAtTheBoard ??= lightsOut;
