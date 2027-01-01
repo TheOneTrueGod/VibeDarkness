@@ -143,6 +143,8 @@ const STATE_CASES: readonly StateCase[] = [
     { label: 'Costs 1', abilityId: LIGHT_BLAST },
     { label: 'Cannot pay', abilityId: LIGHT_BLAST, props: { disabledReason: { reason_id: 'cannot_afford', resourceId: 'light' } } },
     { label: 'Costs 3 HP', abilityId: '0306' },
+    { label: 'Costs 4', abilityId: '0907' },
+    { label: 'Cannot pay 4', abilityId: '0907', props: { disabledReason: { reason_id: 'cannot_afford', resourceId: 'gravity' } } },
     { label: 'Costs 25', abilityId: '0525' },
     { label: 'Long name', abilityId: 'throw_knife', itemId: '012' },
     { label: 'Modes', ...CHARGED_ROCKS },

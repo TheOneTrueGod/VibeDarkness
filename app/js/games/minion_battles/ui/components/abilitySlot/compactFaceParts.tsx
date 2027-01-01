@@ -6,7 +6,7 @@ import type { UseDiamondState } from '../abilityUseDiamondStates';
 import { ComboLinkBadge } from '../ComboLinkBadge';
 import { ResourceIcon } from '../resources/ResourceIcon';
 import { RecoveryChargeRows } from './RecoveryChargeRows';
-import { costRows, type CostChip } from './costRows';
+import { costDiscs, type SlotCost } from './costArc';
 import type { AbilitySlotModel } from './slotTypes';
 
 /** A use on a rune's edge or a gear slot's ring. */
@@ -40,37 +40,49 @@ export function liftTransform({ tone, liftOnHover }: AbilitySlotModel, selectedP
 }
 
 const DISC_PX = 15;
-const DISC_OVERLAP_PX = 5;
-/** Rows after the first move in from the edge, so the uses on it stay in sight. */
-const WRAPPED_ROW_INSET_PX = 8;
+/** Between the centres of two cost discs. */
+const DISC_STEP_PX = 13;
 
-function CostChipView({ chip, overlaps, zIndex }: { chip: CostChip; overlaps: boolean; zIndex: number }) {
-    const ring = chip.missing ? { borderColor: MISSING_COLOR, boxShadow: `0 0 0 1px ${MISSING_COLOR}` } : undefined;
-    if (chip.amount === undefined) {
-        return <ResourceIcon resourceId={chip.resourceId} size={DISC_PX} style={{ marginLeft: overlaps ? -DISC_OVERLAP_PX : 0, zIndex, ...ring }} />;
-    }
-    const def = ALL_RESOURCE_DISPLAY_DEFS.find((d) => d.id === chip.resourceId);
+const missingRing = (missing: boolean): React.CSSProperties | undefined =>
+    missing ? { borderColor: MISSING_COLOR, boxShadow: `0 0 0 1px ${MISSING_COLOR}` } : undefined;
+
+/** A whole cost as a number and its icon, e.g. "6x" and the Gravity icon. */
+function CostPill({ cost: { resourceId, amount, missing } }: { cost: SlotCost }) {
+    const def = ALL_RESOURCE_DISPLAY_DEFS.find((d) => d.id === resourceId);
     return (
         <span
-            className="flex items-center gap-px rounded-full border bg-neutral-900 pl-1 text-[10px] font-bold leading-none tabular-nums"
-            style={{ height: DISC_PX, borderColor: def?.color, color: def?.color, ...ring }}
+            className="flex items-center gap-px rounded-full border bg-neutral-900 pl-1.5 text-[10px] font-bold leading-none tabular-nums"
+            style={{ height: DISC_PX + 1, borderColor: def?.color, color: def?.color, ...missingRing(missing) }}
         >
-            {chip.amount}
-            <ResourceIcon resourceId={chip.resourceId} size={DISC_PX - 2} style={{ borderColor: 'transparent' }} />
+            {amount}x
+            <ResourceIcon resourceId={resourceId} size={DISC_PX - 1} bgClass="" style={{ borderColor: 'transparent' }} />
         </span>
     );
 }
 
-/** Cost discs for the top right corner, wrapping down toward the middle. A cost the hero cannot pay has a red ring. */
-export function CompactCosts({ model }: { model: AbilitySlotModel }) {
+/**
+ * The slot's cost: discs along its top edge from the right corner to the left, `arcRadiusPx` from its centre, or
+ * pills in the top right corner once there are too many. A cost the hero cannot pay has a red ring.
+ */
+export function CompactCosts({ model, arcRadiusPx }: { model: AbilitySlotModel; arcRadiusPx: number }) {
+    const discs = costDiscs(model.costs, arcRadiusPx, DISC_STEP_PX);
+    if (!discs) {
+        return (
+            <div className="absolute -right-1 -top-0.5 z-10 flex flex-col items-end">
+                {model.costs.map((cost) => <CostPill key={cost.resourceId} cost={cost} />)}
+            </div>
+        );
+    }
     return (
-        <div className="flex flex-col items-end">
-            {costRows(model.costs).map((row, r) => (
-                <div key={r} className="flex" style={r === 0 ? undefined : { marginTop: -DISC_OVERLAP_PX, marginRight: WRAPPED_ROW_INSET_PX }}>
-                    {row.map((chip, i) => (
-                        <CostChipView key={i} chip={chip} overlaps={i > 0 && row[i - 1]!.resourceId === chip.resourceId} zIndex={row.length - i} />
-                    ))}
-                </div>
+        <div className="absolute left-1/2 top-1/2 z-10">
+            {discs.map(({ resourceId, missing, x, y }, i) => (
+                <ResourceIcon
+                    key={i}
+                    resourceId={resourceId}
+                    size={DISC_PX}
+                    className="absolute"
+                    style={{ left: x - DISC_PX / 2, top: y - DISC_PX / 2, zIndex: discs.length - i, ...missingRing(missing) }}
+                />
             ))}
         </div>
     );
@@ -97,11 +109,15 @@ export function CompactCorner({ model }: { model: AbilitySlotModel }) {
     );
 }
 
-/** The combo badge, cut to its count, centred on the top edge. */
+/** More cost than this reaches the middle of the top edge, where the combo badge goes. */
+const COST_CLEAR_OF_MIDDLE = 2;
+
+/** The combo badge, cut to its count, centred on the top edge, or left of the middle when the cost reaches it. */
 export function CompactCombo({ model, topPx }: { model: AbilitySlotModel; topPx: number }) {
     if (!model.comboLink) return null;
+    const costInTheWay = model.costs.reduce((sum, cost) => sum + cost.amount, 0) > COST_CLEAR_OF_MIDDLE;
     return (
-        <div className="absolute left-1/2 z-20 flex -translate-x-1/2" style={{ top: topPx }}>
+        <div className={`absolute z-20 flex ${costInTheWay ? 'right-1/2' : 'left-1/2 -translate-x-1/2'}`} style={{ top: topPx }}>
             <ComboLinkBadge status={model.comboLink} short />
         </div>
     );

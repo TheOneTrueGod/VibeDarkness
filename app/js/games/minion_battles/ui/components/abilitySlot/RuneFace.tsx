@@ -33,6 +33,9 @@ const STRIP_BOTTOM_PX = 15;
 /** How far the art moves up to clear most of the strip. */
 const STRIP_ART_SHIFT_PX = 5;
 
+/** The cost discs' centres: along the rune's two upper sides. */
+const COST_ARC_RADIUS_PX = 33;
+
 const OUTLINE_PATH = runeHexPath(1);
 const EDGE_PATH = runeHexPath(EDGE_INSET_PX);
 
@@ -75,7 +78,7 @@ export function RuneFace({ model, faceRef }: SlotFaceProps) {
                     <AbilityIconBox html={ability.image} className="h-full w-full" />
                 </div>
             </div>
-            <div className="absolute right-0 top-1.5 z-10"><CompactCosts model={model} /></div>
+            <CompactCosts model={model} arcRadiusPx={COST_ARC_RADIUS_PX} />
             <CompactCorner model={model} />
             <CompactCombo model={model} topPx={0} />
             <RecoverySeconds model={model} bottomPx={modeStrip ? STRIP_BOTTOM_PX + COMPACT_MODE_STRIP_HEIGHT_PX + 1 : SECONDS_BOTTOM_PX} />

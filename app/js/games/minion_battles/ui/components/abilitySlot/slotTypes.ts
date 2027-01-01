@@ -7,7 +7,7 @@ import type { AbilityModeStripProps } from '../AbilityModeStrip';
 import type { AbilityTooltipProps } from '../AbilityTooltip';
 import type { DisabledReason } from '../abilityDisabledReason';
 import type { UseDiamondState } from '../abilityUseDiamondStates';
-import type { SlotCost } from './costRows';
+import type { SlotCost } from './costArc';
 
 /** `card`: the large card with the name. `rune`: the dock's Hex Rune for powers. `gear`: a round slot for a weapon or item. */
 export type AbilitySlotSize = 'card' | 'rune' | 'gear';

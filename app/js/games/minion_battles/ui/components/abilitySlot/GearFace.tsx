@@ -78,7 +78,7 @@ export function GearFace({ model, faceRef, gear }: SlotFaceProps & { gear: GearS
                         ? <img src={iconUrl} alt="" className="h-full w-full object-contain" draggable={false} />
                         : <AbilityIconBox html={ability.image} className="h-full w-full" />}
                 </div>
-                <div className="absolute -right-1 -top-1 z-10"><CompactCosts model={model} /></div>
+                <CompactCosts model={model} arcRadiusPx={size / 2} />
                 <CompactCorner model={model} />
                 <CompactCombo model={model} topPx={-5} />
                 <RecoverySeconds model={model} bottomPx={-3} />

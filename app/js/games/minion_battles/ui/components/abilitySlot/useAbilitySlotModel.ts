@@ -14,7 +14,7 @@ import {
 } from '../../abilityUseChargeAnimation';
 import { getUseDiamondStates } from '../abilityUseDiamondStates';
 import { RECOVERY_CHARGE_DEFINITIONS } from '../recoveryChargeDefinitions';
-import type { SlotCost } from './costRows';
+import type { SlotCost } from './costArc';
 import { usesHandModeStrip } from './slotSizes';
 import type { AbilitySlotModel, AbilitySlotStateProps, ChargeRow, SlotTone } from './slotTypes';
 

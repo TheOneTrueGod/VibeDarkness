@@ -286,15 +286,15 @@ function useRecoveryParticles(
 const REACTION_CARD_COST_LABEL = '1 Reflex';
 
 /** What acting at a reaction pause costs, on the card's top edge. Runes and gear are too narrow for the word. */
-function ReflexCostBadge({ size, aboveCombo }: { size: AbilitySlotSize; aboveCombo: boolean }) {
+function ReflexCostBadge({ size }: { size: AbilitySlotSize }) {
     const compact = size !== 'card';
     return (
         <span
             data-testid="reaction-reflex-cost"
             aria-label={REACTION_CARD_COST_LABEL}
             className={`pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 items-center whitespace-nowrap rounded-full border border-violet-200/70 bg-violet-950/90 px-1.5 text-[10px] font-semibold leading-4 text-violet-200 ${
-                // A rune's and a gear slot's Combo badge has the same spot.
-                aboveCombo && compact ? '-top-5' : '-top-2'
+                // A rune's and a gear slot's Combo badge and cost discs reach the middle of the top edge.
+                compact ? '-top-5' : '-top-2'
             }`}
         >
             {compact ? (
@@ -543,7 +543,7 @@ export function useAbilityHand(
                     comboLink={comboLink}
                     hotkeyLabel={hotkeyLabel}
                 />
-                {isReactionPause && <ReflexCostBadge size={size} aboveCombo={comboLink != null} />}
+                {isReactionPause && <ReflexCostBadge size={size} />}
             </div>
         );
     };
