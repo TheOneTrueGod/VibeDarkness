@@ -10,7 +10,7 @@ import { peekPhaseState, phasesOf } from '../../../game/units/components/phaseCo
 import { getPhaseHpThresholds } from '../../../game/units/components/phaseDef';
 import { hpStepBarMarks, hpStepTriggersOf } from '../../../game/units/components/hpStepComponent';
 import type { Unit } from '../../../game/units/Unit';
-import { getBattleVariable } from '../../../game/battleVariables';
+import { listNightfallLights } from '../../../game/arenas/nightfallView';
 import { getBossProgressDef } from '../../../game/units/unit_defs/unitDef';
 import { getActiveUnitBanner } from '../../../game/unitBanner';
 
@@ -31,12 +31,11 @@ function buildPhaseHud(b: Unit): NonNullable<BossHudSlice>['phase'] {
     };
 }
 
-/** Lights on the boss bar for a boss whose health says nothing about the fight (`UnitDefEntry.bossProgress`). */
+/** What the boss bar shows for a boss whose health says nothing about the fight (`UnitDefEntry.bossProgress`). */
 export function buildBossProgress(characterId: string, battle: unknown): NonNullable<BossHudSlice>['progress'] {
     const def = getBossProgressDef(characterId);
     if (!def) return null;
-    const done = Math.min(def.of, Math.max(0, getBattleVariable(battle, def.variable)));
-    return { lit: def.lit === 'done' ? done : def.of - done, of: def.of, label: def.label };
+    return { lights: listNightfallLights(battle), label: def.label };
 }
 
 function buildBossHudSlice(engine: GameEngine): BossHudSlice {
@@ -113,8 +112,7 @@ function bossHudSlicesEqual(prev: BossHudSlice, next: BossHudSlice): boolean {
         prev.isEnraged === next.isEnraged &&
         prev.characterId === next.characterId &&
         prev.banner === next.banner &&
-        prev.progress?.lit === next.progress?.lit &&
-        prev.progress?.of === next.progress?.of &&
+        prev.progress?.lights.join() === next.progress?.lights.join() &&
         phaseHudEqual(prev.phase, next.phase) &&
         smEqual
     );

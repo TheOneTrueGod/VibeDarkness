@@ -175,12 +175,12 @@ describe('Decree', () => {
         const circles = circlesDrawn(engine, king);
         const isDrawnAt = (at: Spot) => circles.some((c) => Math.hypot(c.x - at.x, c.y - at.y) < 1);
         const marked = ROOM.filter((cell) => isDrawnAt(cellCentre(cell)));
-        // Two rows of the three.
-        expect(marked).toEqual(ROOM.slice(0, 3));
+        // The first row of the three.
+        expect(marked).toEqual(ROOM.slice(0, 2));
         expect(listBurningLights(engine)).toHaveLength(ROOM.length + NEXT_ROOM.length);
 
         step(engine, KING_DECREE.windupSec / 2 + KING_DECREE.rushSec + A_MOMENT);
-        expect(listBurningLights(engine)).toEqual([...ROOM.slice(3), ...NEXT_ROOM]);
+        expect(listBurningLights(engine)).toEqual([...ROOM.slice(2), ...NEXT_ROOM]);
         expect(isDrawnAt(free)).toBe(true);
         expect(isDrawnAt(blocked)).toBe(true);
         expect(free.y).toBeGreaterThan(200);

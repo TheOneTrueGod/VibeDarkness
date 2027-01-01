@@ -55,7 +55,7 @@ A "light emitter" that abilities can target (Devour Light, Lay Hands) is a deplo
 
 A special tile def with `proximityActivation` (`storylines/specialTileDefs.ts`) starts `dormant`: it emits no light, is not an AI light, defend point or active emitter. `SpecialTileManager.tickProximityActivations` fills `activationProgress` (world time) while a living player-controlled unit is within `radiusTiles` (Chebyshev) and drains it otherwise; at full the tile wakes for good, its `emitsLight` takes over and `special_tile_activated` fires. `SpecialTileRenderer` draws the progress ring for any such tile. A def with `visibleInDarkness` (wall crystals) is drawn above the darkness and fog overlays, so unlit crystals still show in the dark. A def with `litWhileDormant` (seals) is a beacon: its `emitsLight` shines while dormant too. Ask `isSpecialTileShining` whether a tile gives light, never `dormant`. Rune glyphs show only in FireLight (`runeRevealingLight`).
 
-`WallCrystal` is the first user: FireLight (lights the way, no DayLight damage), 2 s within 2 tiles. Castle missions spread them along walls with `terrain/mapTools/wallLightSpots.ts` (see `missions/castle/AGENTS.md`).
+`WallCrystal` is the first user (`CourtCrystal` is the same in a grander look): FireLight (lights the way, no DayLight damage), 2 s within 2 tiles. Castle missions spread them along walls with `terrain/mapTools/wallLightSpots.ts` (see `missions/castle/AGENTS.md`).
 
 ## Two-grid design — critical distinction
 

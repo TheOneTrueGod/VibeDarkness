@@ -7,6 +7,16 @@
 
 import { JAILOR_IRON } from '../../card_defs/19_enemy_jailor/jailorConstants';
 import {
+    COURT_CRYSTAL_COLD_ICON_SVG,
+    COURT_CRYSTAL_COLD_SVG,
+    COURT_CRYSTAL_FACET,
+    COURT_CRYSTAL_HALO_SVG,
+    COURT_CRYSTAL_LIT_ICON_SVG,
+    COURT_CRYSTAL_LIT_SVG,
+    COURT_CRYSTAL_MOUNT_SVG,
+    COURT_CRYSTAL_STONES,
+} from './courtCrystalArt';
+import {
     GAOL_LAMP_LIT_SVG,
     GAOL_LAMP_OUT_SVG,
     WINCH_IDLE_SVG,
@@ -50,6 +60,17 @@ export const CORRUPTED_CRYSTAL_LOOK = {
     corruptTint: 0x4a2470,
 } as const;
 
+type Points = readonly (readonly [number, number])[];
+
+/**
+ * The stones of each crystal the dark can get into, in px around the tile's centre: `NightfallRenderer` fills them with
+ * dark violet once the dark has the crystal.
+ */
+export const DARKENED_CRYSTALS: Partial<Record<string, { bodies: readonly Points[]; facet: Points }>> = {
+    WallCrystal: { bodies: [CORRUPTED_CRYSTAL_LOOK.body], facet: CORRUPTED_CRYSTAL_LOOK.facet },
+    CourtCrystal: { bodies: COURT_CRYSTAL_STONES, facet: COURT_CRYSTAL_FACET },
+};
+
 /** Apple (`Apple`): red fruit with a brown stem, a green leaf and a pale highlight. Drawn only until picked. */
 export const APPLE_LOOK = {
     body: { cx: 0, cy: 2, r: 7 },
@@ -64,8 +85,6 @@ export const APPLE_LOOK = {
     leafFill: 0x5fae3c,
 } as const;
 
-type Points = readonly (readonly [number, number])[];
-
 /** One picture of a sprite look, filling the look's drawn size. Layers draw in order. */
 export interface SpecialTileSpriteLayer {
     svg: string;
@@ -73,6 +92,8 @@ export interface SpecialTileSpriteLayer {
     state?: 'dormant' | 'active';
     /** Turns about the tile centre with `activationProgress`, up to this many degrees, and stays there once active. */
     spinDegrees?: number;
+    /** Fades slowly down to `floor` of its opacity and back, once every `seconds` (wall clock, looks only). */
+    pulse?: { seconds: number; floor: number };
 }
 
 /** A special tile drawn from SVG art. */
@@ -96,6 +117,18 @@ export const SPECIAL_TILE_SPRITES: Partial<Record<string, SpecialTileSpriteLook>
             { svg: GAOL_LAMP_LIT_SVG, state: 'active' },
         ],
         icon: { dormant: GAOL_LAMP_OUT_SVG, active: GAOL_LAMP_LIT_SVG },
+    },
+    /** A crystal of the king's court: a cluster of cut stones in a gilt sunburst, with a halo that breathes while it burns. */
+    CourtCrystal: {
+        sizeTiles: 1.5,
+        layers: [
+            { svg: COURT_CRYSTAL_HALO_SVG, state: 'active', pulse: { seconds: 3.2, floor: 0.55 } },
+            { svg: COURT_CRYSTAL_MOUNT_SVG },
+            { svg: COURT_CRYSTAL_COLD_SVG, state: 'dormant' },
+            { svg: COURT_CRYSTAL_LIT_SVG, state: 'active' },
+        ],
+        icon: { dormant: COURT_CRYSTAL_COLD_ICON_SVG, active: COURT_CRYSTAL_LIT_ICON_SVG },
+        ring: { radius: 27, width: 4, trackColor: 0x3a3226 },
     },
     /** 3 x 3 winch: the spokes go round while it is turned; turned, its chain is wound on the drum. */
     Winch: {

@@ -65,8 +65,8 @@ const eclipse: AttackScriptStep = { cast: KING_ECLIPSE_ID };
 export const KING_SCRIPT: AttackScriptDef = {
     stalkStopPx: STALK_STOP_PX,
     phases: [
-        // Throne room. His plain attacks first, while the lights hold; then every round or two a Decree takes two rows
-        // of them. With the last light out he neither rolls the dark on into the next room nor cuts a shadow.
+        // Throne room. His plain attacks first, while the lights hold; then every loop a Decree takes the next row
+        // of them, lit or not. With the last light out he neither rolls the dark on into the next room nor cuts a shadow.
         {
             aheadOfDark: KING_BANDS.throne,
             opener: [

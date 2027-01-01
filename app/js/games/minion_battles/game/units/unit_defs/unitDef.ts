@@ -121,15 +121,12 @@ import {
 } from '../../../card_defs/19_enemy_jailor/jailorConstants';
 import { JAILOR_ATTACK_SCRIPT } from '../../../card_defs/19_enemy_jailor/jailorScript';
 import {
-    ALTAR_PULSES_TO_WIN,
-    ALTAR_PULSES_VARIABLE,
     ENEMY_KING_GHOST,
     GHOST_BITE_ID,
+    KING_GHOST_ARC,
     KING_GHOST_HP,
     KING_GHOST_RADIUS,
     KING_GHOST_SPEED,
-    KING_LIGHTS_ONE,
-    KING_LIGHTS_OUT_VARIABLE,
     KING_RADIUS,
     KING_SPEED,
     KING_VOID,
@@ -162,6 +159,7 @@ import { LOOP_SEQUENCE_SHOUT_PROVIDER, SHOUT_ON_HIT_COMPONENT } from '../compone
 import type { BoardLastStandDef, BoardMovesetId } from '../../boardPieces/boardTypes';
 import { ONE_DAMAGE_PER_HIT, type DamageTakenMultiplier, type FlatDamageReduction } from '../flatDamageReduction';
 import type { UnitRenderOptions } from '../unitRenderOptions';
+import type { ApproachArc } from '../approachArc';
 import type { AttackScriptDef } from '../unitAI/scriptedBoss/attackScript';
 import {
     HIVE_GOURD_INTERVAL_SEC,
@@ -358,17 +356,13 @@ export function themedSpectralSprite(themeId: string, bodyAlpha = 0.55): Spectra
 }
 
 /**
- * How far a boss fight has got, for a boss whose health says nothing about it (nobody can hurt it): the boss bar shows
- * a light for each step instead of health. Read by `useBossHudPolling`.
+ * How far a boss fight has got, for a boss whose health says nothing about it (nobody can hurt it): what the boss bar
+ * shows instead of health. Read by `useBossHudPolling`.
  */
 export interface BossProgressDef {
-    /** Battle variable (`game/battleVariables.ts`) that counts the steps done. */
-    variable: string;
-    /** Steps in all. */
-    of: number;
-    /** What a light stands for: a step that is done, or one that is still to come (they go out one by one). */
-    lit: 'done' | 'left';
-    /** What is being counted, for screen readers, e.g. "Lights still burning". */
+    /** A crystal for every light of the battle's nightfall director: not lit yet, burning, or taken by the dark. */
+    source: 'nightfallLights';
+    /** What they are, for screen readers, e.g. "Crystals". */
     label: string;
 }
 
@@ -495,6 +489,8 @@ export interface UnitDefEntry {
     /** Max unit objects of this type that can share one tile (tile-space share = 1/maxPerTile per object).
      *  undefined = exempt from the occupancy system entirely. */
     maxPerTile?: number;
+    /** It comes at whoever it chases in a curve instead of a straight line. See `units/approachArc.ts`. */
+    approachArc?: ApproachArc;
     /** Z-index-like shove priority. A unit can enter cells occupied by units with strictly lower priority,
      *  displacing them reactively. undefined = cannot shove. */
     shovePriority?: number;
@@ -731,8 +727,8 @@ const FALLEN_KING_DEATH_SEQUENCE: DeathSequenceDef = {
 
 /** The Fallen King, in both halves of his fight. Without `hp`: nobody can target him, and only his mission ends him. */
 function fallenKingDef(
-    { bestiary, baseSpawn, attackScript, phases, bossProgress }: Required<
-        Pick<UnitDefEntry, 'bestiary' | 'baseSpawn' | 'attackScript' | 'phases' | 'bossProgress'>
+    { bestiary, baseSpawn, attackScript, phases }: Required<
+        Pick<UnitDefEntry, 'bestiary' | 'baseSpawn' | 'attackScript' | 'phases'>
     >,
 ): UnitDefEntry {
     return {
@@ -753,7 +749,7 @@ function fallenKingDef(
         tags: [UnitTag.Boss],
         attackScript,
         phases,
-        bossProgress,
+        bossProgress: { source: 'nightfallLights', label: 'Crystals' },
         longShadow: { lengthPx: 120, color: KING_VOID, rimColor: 0xc9b3ff },
         renderOptions: { burrow: { leavesNoMarks: true } },
         deathSequence: FALLEN_KING_DEATH_SEQUENCE,
@@ -1731,14 +1727,12 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         baseSpawn: ENEMY_FALLEN_KING,
         attackScript: KING_SCRIPT,
         phases: KING_PHASES,
-        bossProgress: { variable: KING_LIGHTS_OUT_VARIABLE, of: KING_LIGHTS_ONE, lit: 'left', label: 'Lights still burning' },
     }),
     fallen_king_last: fallenKingDef({
         bestiary: { abilityIds: [], hidden: true },
         baseSpawn: ENEMY_FALLEN_KING_LAST,
         attackScript: KING_LAST_SCRIPT,
         phases: KING_LAST_PHASES,
-        bossProgress: { variable: ALTAR_PULSES_VARIABLE, of: ALTAR_PULSES_TO_WIN, lit: 'done', label: 'Pulses of the altar' },
     }),
     king_ghost: {
         bodyColor: 0x17131f,
@@ -1756,6 +1750,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         creatureType: 'dark_creature',
         prefersPrey: 'tornShadow',
         maxPerTile: 3,
+        approachArc: KING_GHOST_ARC,
         onDeathVisualEffects: darkCreatureIconFlashVFX(4),
         uiDescription: 'What is left of somebody whose shadow was taken. It goes for a loose shadow before anything else.',
     },
@@ -2176,6 +2171,11 @@ export function getSentryWakeOn(characterId: string): readonly SentryWakeTrigger
 /** Max unit objects of this type that can share one tile. undefined = exempt from occupancy system. */
 export function getUnitMaxPerTile(characterId: string): number | undefined {
     return UNIT_DEFS[characterId as UnitDefId]?.maxPerTile;
+}
+
+/** How a unit of this type bends its way to whoever it chases. undefined = it walks straight. */
+export function getUnitApproachArc(characterId: string): ApproachArc | undefined {
+    return UNIT_DEFS[characterId as UnitDefId]?.approachArc;
 }
 
 /** Whether this character type opts into `MapNetworkManager` node-membership tracking. Defaults to false. */

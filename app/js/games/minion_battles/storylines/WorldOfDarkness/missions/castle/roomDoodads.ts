@@ -1,5 +1,5 @@
 /**
- * How the rooms that more than one mission is set in are furnished (map doodads, pure decoration): the great hall
+ * How the king's own rooms are furnished (map doodads, pure decoration): the throne room (61_44), the great hall
  * (61_46), which The Crossroads and The Last Light share, and the chapel (62_46 nave, 63_46 altar room), which The
  * Chapel Wing and The Last Light share.
  *
@@ -41,6 +41,39 @@ function stretches(from: Cell, to: Cell, isCleared: (cell: Cell) => boolean): Ce
         }
     }
     return found.filter((stretch) => stretch.length > 0);
+}
+
+// --- The throne room ---------------------------------------------------------------
+
+/** Room-local cells of the slim pillars either side of the aisle, north to south. */
+export const THRONE_ROOM_PILLARS: readonly Cell[] = [7, 11, 15].flatMap((row) => [{ col: 7, row }, { col: 14, row }]);
+
+/** The throne room's furnishings. The throne and the pillars stand on the segment's Brick. */
+export function throneRoomDoodads(origin: Cell): DoodadPlacement[] {
+    const place = (defId: string, col: number, row: number, rotation?: DoodadPlacement['rotation']): DoodadPlacement => ({
+        defId,
+        ...shifted(origin, col, row),
+        ...(rotation !== undefined ? { rotation } : {}),
+    });
+    const sideWalls = (defId: string, rows: readonly number[]): DoodadPlacement[] =>
+        rows.flatMap((row) => [place(defId, 0, row, 270), place(defId, 21, row, 90)]);
+    return [
+        place('CourtFloor', 1, 1),
+        // The hidden door behind the throne, and the south door.
+        ...([[10, 0], [10, 21], [11, 21]] as const).map(([col, row]) => place('CourtThreshold', col, row)),
+        place('Dais', 7, 1),
+        place('CourtRing', 8, 10),
+        // From the throne down the aisle to the south door.
+        ...doodadLine(HALL_RUNNER_DOODAD_ID, shifted(origin, 10, 4), shifted(origin, 10, 20)),
+        place('DarkThrone', 9, 1),
+        ...THRONE_ROOM_PILLARS.map(({ col, row }) => place('PillarTop', col, row)),
+        // The kings before him look on, with his colours between them.
+        ...[3, 18].map((col) => place('WallStatue', col, 0)),
+        ...[1, 5, 16, 20].map((col) => place(WALL_BANNER_DOODAD_ID, col, 0)),
+        ...sideWalls('WallStatue', [5, 9, 13]),
+        ...sideWalls(WALL_BANNER_DOODAD_ID, [3, 7, 11, 15]),
+        ...[6, 15].map((col) => place(WALL_BANNER_DOODAD_ID, col, 21)),
+    ];
 }
 
 // --- The great hall ----------------------------------------------------------------

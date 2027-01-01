@@ -95,6 +95,13 @@ export const SPECIAL_TILE_HINTS: Partial<Record<string, SpecialTileHintDef>> = {
                 ? 'You have not attuned to this crystal yet. Stay near it to attune to it.'
                 : (describeEmittedLight(tile, ctx) ?? 'It gives no light right now.'),
     },
+    CourtCrystal: {
+        name: (state) => (state === 'dormant' ? 'Cold Crystal' : 'Court Crystal'),
+        text: (tile, ctx, state) => {
+            if (state !== 'dormant') return describeEmittedLight(tile, ctx) ?? 'It gives no light right now.';
+            return tile.activationLocked ? 'The dark has got into it. Nobody can light it now.' : 'Stay near it to light it.';
+        },
+    },
     Apple: {
         name: 'Apple',
         text: () => 'Stay near it to pick it.',

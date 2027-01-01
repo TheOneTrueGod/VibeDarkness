@@ -12,6 +12,7 @@ import { debugSettingsSnapshot } from '../../../../debug/debugSettingsStore';
 import { PLAYER_WAIT_ENDS_ON_MOVEMENT_COMPLETE } from '../../../../gameConstants';
 import { MIN_FOLLOW_RADIUS } from '../gameConstants';
 import { WAIT_ABILITY_MODE_FAR } from '../../abilities/WaitAbility';
+import { stepAlongArc } from './approachArc';
 import { checkCellCrossingOccupancy } from './unitCellSlide';
 import { updateUnitKnockback } from './unitKnockback';
 import { updateHoverFlight } from './hoverFlight';
@@ -454,8 +455,9 @@ export function updateUnit(unit: Unit, dt: number, engine: unknown, opts?: UnitM
         nextX = targetX;
         nextY = targetY;
     } else if (dist > 0) {
-        nextX += (dx / dist) * step;
-        nextY += (dy / dist) * step;
+        const arc = isLastCell && unit.movement.targetUnitId ? stepAlongArc(unit, targetX, targetY, step, terrainManager) : null;
+        nextX = arc?.x ?? unit.x + (dx / dist) * step;
+        nextY = arc?.y ?? unit.y + (dy / dist) * step;
     }
 
     const heldByChain = isStepHeldByChain(engine as EngineContext, unit, nextX, nextY);

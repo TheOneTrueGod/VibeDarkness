@@ -32,6 +32,7 @@ import {
     WALL_BANNER_SVG,
 } from './hallFurnishingsSvg';
 import type { DoodadRunPieces } from './doodadRun';
+import { COURT_FLOOR_SVG, COURT_RING_SVG, COURT_THRESHOLD_SVG, DAIS_SVG, DARK_THRONE_SVG, PILLAR_TOP_SVG, WALL_STATUE_SVG } from './throneRoomSvg';
 import {
     BOOTS_SVG,
     CELL_BARS_CAPS,
@@ -168,6 +169,22 @@ export const DOODAD_DEFS: Readonly<Record<string, DoodadDef>> = {
     ChapelEmblem: { id: 'ChapelEmblem', image: svgDataUrl(CHAPEL_EMBLEM_SVG), cols: 2, rows: 2, tiedToTerrain: true },
     /** A standing candelabrum, for either side of the cross centre or the dais. */
     CandleStand: { id: 'CandleStand', image: svgDataUrl(CANDLE_STAND_SVG), cols: 1, rows: 1, tiedToTerrain: true },
+
+    // The throne room (`throneRoomSvg.ts`).
+    /** A black throne with a back of spikes. Its two lower rows go on 4x2 Brick; only the spikes reach over the floor behind. */
+    DarkThrone: furnishing('DarkThrone', DARK_THRONE_SVG, 4, 3),
+    /** Flagstones for a room 20 cells square. Lay everything else over it. */
+    CourtFloor: inlay('CourtFloor', COURT_FLOOR_SVG, 20, 20),
+    /** The floor of a doorway that leads out of it. */
+    CourtThreshold: inlay('CourtThreshold', COURT_THRESHOLD_SVG, 1, 1),
+    /** A pale slab with gilt steps round its sides and its front; open to the north. */
+    Dais: inlay('Dais', DAIS_SVG, 8, 5),
+    /** The top of a slim pillar, on one Brick cell. */
+    PillarTop: furnishing('PillarTop', PILLAR_TOP_SVG, 1, 1),
+    /** A king in a niche, on a wall cell; drawn for a north wall. */
+    WallStatue: furnishing('WallStatue', WALL_STATUE_SVG, 1, 1),
+    /** A worn ring let into the floor. Lay a carpet over it. */
+    CourtRing: inlay('CourtRing', COURT_RING_SVG, 6, 6),
 
     // Library and study (`studyFurnishingsSvg.ts`). Shelves, desks and tables go on Brick cells.
     /** A double-sided library stack. Lay it, and every piece here with caps, as a run: `doodadRun(DOODAD_RUNS.bookshelf, ...)`. */

@@ -6,6 +6,9 @@
  *   puts out its `lights` in the order they are listed.
  * - **The dark edge** (`engine.setDarkEdge`) follows: it stops `holdBackPx` short of the nearest light that still burns,
  *   those of the next stage included, so it comes through a corridor by itself. By itself it only moves forward.
+ * - **Lights nobody has lit yet** (dormant ones heroes can wake) may be listed in a `'rush'` stage. The dark stops short
+ *   of them as of any other, a rush takes them as it takes the rest, and after that nobody can light them. So lighting
+ *   them changes how much light there is to stand in, and not how fast the stage goes.
  * - **An edge rush** (`nightfallOps.ts`, `edgeRush.ts`) rolls it out at once, puts out what it passes and carries units.
  * - Others read it through `game/arenas/nightfallView.ts`, and through the battle variables it raises.
  *
@@ -29,10 +32,10 @@ import {
 import { getBattleVariable, setBattleVariable } from '../../battleVariables';
 import type { EngineContext } from '../../EngineContext';
 import { ROUND_DURATION } from '../../gameConstants';
-import { isSpecialTileShining } from '../../specialTiles/SpecialTile';
+import { canStillBeLit, isSpecialTileShining } from '../../specialTiles/SpecialTile';
 import { extinguishTile } from '../../specialTiles/wakeSpecialTile';
 import { defineDirectorType } from '../directorTypes';
-import { carryWithEdge, lightsInRushReach } from './edgeRush';
+import { carryWithEdge, isInRushReach } from './edgeRush';
 
 export const NIGHTFALL_DIRECTOR_TYPE = 'nightfall' as const;
 
@@ -44,6 +47,11 @@ export interface NightfallStage {
     startVariable?: string;
     /** Nothing dies for this long after the stage starts. */
     pauseRounds: number;
+    /**
+     * The edge moves this fast up to `px` (on the axis) while the stage runs, before its usual speed: for the way from
+     * the room before, when the party has gone ahead.
+     */
+    hurriesTo?: { px: number; perSec: number };
     /** From one light starting to go out to the next, and how long one takes. */
     everySec: number;
     drainSec: number;
@@ -84,7 +92,7 @@ export interface NightfallDirectorConfig {
     stages: readonly NightfallStage[];
     /** Number of the running stage: 1 for the first. */
     stageVariable: string;
-    /** Rises by one with every light that dies. */
+    /** Rises by one with every light it takes, lit or not. Not for those it only creeps past, nor for what was lost already. */
     deadLightsVariable: string;
 }
 
@@ -137,14 +145,19 @@ function startStage(state: NightfallState, engine: EngineContext, index: number)
     setBattleVariable(engine, state.config.stageVariable, index + 1);
 }
 
-/** All its lights are out. One that is out without having died may still be lit during the pause, so that is waited for. */
+/**
+ * All its lights are out. One that is out without having died may still be lit during the pause, so that is waited for;
+ * in a stage only a rush moves on, for as long as somebody could light it.
+ */
 function isStageOver(state: NightfallState, engine: EngineContext, stage: NightfallStage): boolean {
     const { lights, behindLightPath } = stage;
     const pauseOver = isNightfallPauseOver(state);
-    const isOut = (cell: GridCell): boolean =>
-        isDeadLight(state, cell)
-        || lightTileAt(engine, cell) === undefined
-        || (pauseOver && !isBurningLight(state, engine, cell));
+    const isOut = (cell: GridCell): boolean => {
+        if (isDeadLight(state, cell)) return true;
+        const tile = lightTileAt(engine, cell);
+        if (!tile) return true;
+        return pauseOver && !isSpecialTileShining(tile) && !(stage.by === 'rush' && canStillBeLit(tile));
+    };
     if (!lights.every(isOut)) return false;
     return behindLightPath === undefined || lightPathOf(engine, behindLightPath)?.phase === 'arrived';
 }
@@ -165,15 +178,21 @@ function startNextStage(state: NightfallState, engine: EngineContext): void {
 
 // --- Lights ----------------------------------------------------------------------------
 
-/** A light goes out for good. One that somebody else put out meanwhile is not counted. */
-function killLight(state: NightfallState, engine: EngineContext, cell: GridCell): void {
-    const { feeding, config } = state;
+/** The dark has this light for good. Returns false when there was nothing left to take: somebody else had put it out. */
+function takeLight(state: NightfallState, engine: EngineContext, cell: GridCell): boolean {
+    const { feeding } = state;
     if (feeding && feeding.col === cell.col && feeding.row === cell.row) state.feeding = null;
-    if (isDeadLight(state, cell)) return;
+    if (isDeadLight(state, cell)) return false;
     state.dead.push({ col: cell.col, row: cell.row });
     const tile = lightTileAt(engine, cell);
-    if (!tile || !isSpecialTileShining(tile)) return;
+    if (!tile || !(isSpecialTileShining(tile) || canStillBeLit(tile))) return false;
     extinguishTile(tile, true);
+    return true;
+}
+
+function killLight(state: NightfallState, engine: EngineContext, cell: GridCell): void {
+    const { config } = state;
+    if (!takeLight(state, engine, cell)) return;
     setBattleVariable(engine, config.deadLightsVariable, getBattleVariable(engine, config.deadLightsVariable) + 1);
 }
 
@@ -201,10 +220,24 @@ function stepLights(state: NightfallState, engine: EngineContext): void {
 
 // --- The edge --------------------------------------------------------------------------
 
+/** Every light of every stage that the dark has not had yet. */
+function lightsLeft(state: NightfallState): GridCell[] {
+    return state.config.stages.flatMap((stage) => stage.lights.filter((cell) => !isDeadLight(state, cell)));
+}
+
 function moveEdge(state: NightfallState, engine: EngineContext, toPx: number): void {
-    if (toPx === state.edgePx) return;
+    const beforePx = state.edgePx;
+    if (toPx === beforePx) return;
     state.edgePx = toPx;
     engine.setDarkEdge({ axis: state.config.axis, atPx: toPx });
+    if (toPx < beforePx) return;
+    // What it passes is lost, and so is what a stage that is over left burning anywhere behind it.
+    state.config.stages.forEach(({ lights }, i) => {
+        for (const cell of lights) {
+            const along = cellAlongAxis(state.config.axis, cell);
+            if (along <= toPx && (along > beforePx || i < state.stage)) takeLight(state, engine, cell);
+        }
+    });
 }
 
 function lightPathOf(engine: EngineContext, id: string): ReturnType<typeof getLightPaths>[number] | undefined {
@@ -221,8 +254,9 @@ function edgeGoal(state: NightfallState, engine: EngineContext): { px: number; p
     });
     const path = stage?.behindLightPath !== undefined ? lightPathOf(engine, stage.behindLightPath) : undefined;
     if (path) nearest = Math.min(nearest, alongAxis(axis, path));
+    const hurry = stage?.hurriesTo && state.edgePx < stage.hurriesTo.px ? stage.hurriesTo.perSec : undefined;
     const goal = nearest < Infinity
-        ? { px: nearest - holdBackPx, perSec: stage?.edgePxPerSec ?? speedPxPerSec }
+        ? { px: nearest - holdBackPx, perSec: hurry ?? stage?.edgePxPerSec ?? speedPxPerSec }
         : stage?.pressesTo;
     return goal ? { ...goal, px: Math.min(goal.px, stage?.notPastPx ?? Infinity) } : null;
 }
@@ -241,8 +275,10 @@ function stepEdge(state: NightfallState, engine: EngineContext, dt: number): voi
 function stepRush(state: NightfallState, rush: EdgeRushState, engine: EngineContext, dt: number): void {
     const { axis } = state.config;
     const beforePx = state.edgePx;
-    moveEdge(state, engine, Math.min(rush.toPx, beforePx + rush.pxPerSec * dt));
-    for (const cell of lightsInRushReach(engine, axis, state.edgePx)) killLight(state, engine, cell);
+    const nowPx = Math.min(rush.toPx, beforePx + rush.pxPerSec * dt);
+    // Before the edge passes them, so that they are counted.
+    for (const cell of lightsLeft(state)) if (isInRushReach(axis, cell, nowPx)) killLight(state, engine, cell);
+    moveEdge(state, engine, nowPx);
     carryWithEdge(engine, axis, rush, beforePx, state.edgePx);
     if (state.edgePx >= rush.toPx) state.rush = null;
 }

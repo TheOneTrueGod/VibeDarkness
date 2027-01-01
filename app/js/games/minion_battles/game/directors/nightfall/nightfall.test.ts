@@ -4,13 +4,13 @@ import { buildTinyBattleEngine, TINY_BATTLE_PLAYER_ID } from '../../../testing/h
 import type { GridCell } from '../../../terrain/playerMovePath';
 import { WALL_CRYSTAL_TILE_DEFAULTS } from '../../../storylines/specialTileDefs';
 import type { LightPathView } from '../../arenas/lightPathView';
-import { getNightfall, listBurningLights } from '../../arenas/nightfallView';
+import { getNightfall, listBurningLights, listNightfallLights } from '../../arenas/nightfallView';
 import { getBattleVariable, setBattleVariable } from '../../battleVariables';
 import type { GameEngine } from '../../GameEngine';
 import { ROUND_DURATION } from '../../gameConstants';
 import { wakeSpecialTile } from '../../specialTiles/wakeSpecialTile';
 import type { NightfallDirectorConfig, NightfallStage } from './nightfallDirector';
-import { pushDarkEdge } from './nightfallOps';
+import { pushDarkEdge, startEdgeRush } from './nightfallOps';
 
 /** Where the light of the path is: the light path director has tests of its own. */
 const paths = vi.hoisted(() => ({ list: [] as unknown[] }));
@@ -129,6 +129,26 @@ describe('nightfall: lights', () => {
         expect(getBattleVariable(engine, 'done')).toBe(0);
     });
 
+    it('of a rush stage that nobody has lit yet keep the dark back as well, and the stage going', () => {
+        const engine = setup([{ ...STAGE, by: 'rush', doneVariable: 'done' }], [FAR]);
+        for (const cell of [NEAR, MIDDLE]) addLight(engine, cell, false);
+        run(engine, ROUND_DURATION + 20);
+        expect(edge(engine)).toBeCloseTo(220 - HOLD);
+        expect(listNightfallLights(engine)).toEqual(['unlit', 'unlit', 'lit']);
+        wakeSpecialTile(engine.eventBus, tileOf(engine, FAR));
+        // Over the first two.
+        startEdgeRush(engine, { tiles: 7, pxPerSec: 400, carryAheadPx: 0, rideAheadPx: 0, sourceUnitId: '', abilityId: '', blockedDamage: 0 });
+        run(engine, 2);
+        expect(listNightfallLights(engine)).toEqual(['taken', 'taken', 'lit']);
+        expect(dead(engine)).toBe(2);
+        // Nobody can light them any more.
+        for (const cell of [NEAR, MIDDLE]) expect(tileOf(engine, cell)).toMatchObject({ dormant: true, activationLocked: true });
+        expect(getBattleVariable(engine, 'done')).toBe(0);
+        startEdgeRush(engine, { tiles: 7, pxPerSec: 400, carryAheadPx: 0, rideAheadPx: 0, sourceUnitId: '', abilityId: '', blockedDamage: 0 });
+        run(engine, 2);
+        expect(getBattleVariable(engine, 'done')).toBe(1);
+    });
+
     it('that are only lit as their stage starts die like the others', () => {
         const engine = setup([{ ...STAGE, lights: [NEAR, FAR], doneVariable: 'done' }], []);
         for (const cell of [NEAR, FAR]) addLight(engine, cell, false);
@@ -178,6 +198,23 @@ describe('nightfall: stages', () => {
 });
 
 describe('nightfall: the edge', () => {
+    it('hurries after a party that has gone ahead, and has what it left burning', () => {
+        const engine = setup([
+            { ...STAGE, lights: [NEAR], by: 'rush' },
+            { ...STAGE, id: 'second', lights: [FAR], startVariable: 'go', hurriesTo: { px: 400, perSec: 200 } },
+        ]);
+        run(engine, 3);
+        expect(edge(engine)).toBeCloseTo(220 - HOLD);
+        setBattleVariable(engine, 'go', 1);
+        run(engine, 1.5);
+        expect(edge(engine)).toBeGreaterThan(220 - HOLD + 1.2 * 200);
+        expect(listNightfallLights(engine)).toEqual(['taken', 'lit']);
+        // Nobody drank it: no cue for what answers a light going out.
+        expect(dead(engine)).toBe(0);
+        run(engine, 2);
+        expect(edge(engine)).toBeLessThan(620 - HOLD + 1);
+    });
+
     it('goes no further than its stage lets it, until the next stage', () => {
         const capped = { ...STAGE, lights: [NEAR], notPastPx: 90, doneVariable: 'done' };
         const engine = setup([capped, { ...STAGE, id: 'second', lights: [FAR], startVariable: 'go' }]);

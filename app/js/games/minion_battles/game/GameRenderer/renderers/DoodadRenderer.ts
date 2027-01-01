@@ -9,7 +9,8 @@ const Z_DOODADS = 3;
 
 /** Map doodads: one sprite per doodad, stretched over its cells; removed as the doodad goes. */
 export class DoodadRenderer {
-    private container = new Container();
+    /** Sorted: a sprite is made once its picture has loaded, and has to end up in its place in the list all the same. */
+    private container = new Container({ sortableChildren: true });
     private sprites = new Map<string, Sprite>();
 
     constructor(gameContainer: Container, private readonly assets: AssetRegistry) {
@@ -25,11 +26,12 @@ export class DoodadRenderer {
     render(doodads: readonly Doodad[]): void {
         const live = new Set<string>();
         const nowSeconds = performance.now() / 1000;
-        for (const d of doodads) {
+        for (const [order, d] of doodads.entries()) {
             live.add(d.id);
             const def = getDoodadDef(d.defId);
             const drawn = this.sprites.get(d.id);
             if (drawn) {
+                if (drawn.zIndex !== order) drawn.zIndex = order;
                 if (def?.pulseSeconds) drawn.alpha = doodadAlphaAt(def, nowSeconds);
                 continue;
             }
@@ -45,6 +47,7 @@ export class DoodadRenderer {
             sprite.width = def.cols * CELL_SIZE;
             sprite.height = def.rows * CELL_SIZE;
             sprite.alpha = doodadAlphaAt(def, nowSeconds);
+            sprite.zIndex = order;
             this.sprites.set(d.id, sprite);
             this.container.addChild(sprite);
         }

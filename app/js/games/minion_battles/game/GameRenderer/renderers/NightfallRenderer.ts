@@ -14,7 +14,7 @@ import {
 } from '../../effect_defs/ribbonPainter';
 import type { GameEngine } from '../../GameEngine';
 import type { PitchDarkField } from '../../lighting/pitchDark';
-import { CORRUPTED_CRYSTAL_LOOK } from '../../specialTiles/specialTileLook';
+import { CORRUPTED_CRYSTAL_LOOK, DARKENED_CRYSTALS } from '../../specialTiles/specialTileLook';
 import type { Unit } from '../../units/Unit';
 import { getUnitDefEntry, type UnitDefId } from '../../units/unit_defs/unitDef';
 import { computeRegionOutlineLoops } from '../regionOutline';
@@ -64,14 +64,21 @@ export interface DarkEdgeScene {
     rush: number;
 }
 
+export interface DeadCrystal extends Point {
+    defId: string;
+}
+
 export interface NightfallScene {
     edge: DarkEdgeScene | null;
-    /** The light going out right now. `from`: whose shadow drinks it; null when there is nobody. */
-    feeding: { from: Point | null; at: Point; progress: number; isCrystal: boolean } | null;
+    /**
+     * The light going out right now. `from`: whose shadow drinks it; null when there is nobody. `crystal`: def id of the
+     * tile when it is a crystal the dark gets into (`DARKENED_CRYSTALS`).
+     */
+    feeding: { from: Point | null; at: Point; progress: number; crystal: string | null } | null;
     /** Lights that went out a moment ago (`age` in seconds), and where the ribbons that did it came from. */
     breaks: readonly { at: Point; from: Point | null; age: number }[];
     /** Crystals the dark has put out. */
-    deadCrystals: readonly Point[];
+    deadCrystals: readonly DeadCrystal[];
     surges: readonly LaneSurgeLive[];
 }
 
@@ -180,8 +187,8 @@ export class NightfallRenderer {
         }
         const { feeding } = view;
         const dead = findNightfallState(engine)?.dead ?? [];
-        const isCrystal = ({ col, row }: { col: number; row: number }): boolean =>
-            engine.specialTiles.some((t) => t.col === col && t.row === row && t.defId === 'WallCrystal' && t.hp > 0);
+        const crystalAt = ({ col, row }: { col: number; row: number }) =>
+            engine.specialTiles.find((t) => t.col === col && t.row === row && t.hp > 0 && DARKENED_CRYSTALS[t.defId]);
         this.noticeBreaks(dead, engine);
         const from = feeding ? shadowSource(engine, view.edgePx, view.axis) : null;
         this.lastFeeding = feeding && { col: feeding.col, row: feeding.row, from };
@@ -194,12 +201,13 @@ export class NightfallRenderer {
                 acrossPx: grid ? (view.axis === 'x' ? grid.height : grid.width) * CELL_SIZE : 0,
                 rush: rushHeight(view.rush),
             },
-            feeding: feeding && { from, at: middleOf(feeding), progress: feeding.progress, isCrystal: isCrystal(feeding) },
+            feeding: feeding && { from, at: middleOf(feeding), progress: feeding.progress, crystal: crystalAt(feeding)?.defId ?? null },
             breaks: this.breaks.map(({ at, from: source, since }) => ({ at, from: source, age: engine.gameTime - since })),
             // One that has been lit again since is no longer dead.
-            deadCrystals: dead
-                .filter((cell) => isCrystal(cell) && !engine.specialTiles.some((t) => t.col === cell.col && t.row === cell.row && !t.dormant))
-                .map(middleOf),
+            deadCrystals: dead.flatMap((cell) => {
+                const tile = crystalAt(cell);
+                return tile?.dormant ? [{ ...middleOf(cell), defId: tile.defId }] : [];
+            }),
             surges,
         };
     }
@@ -254,7 +262,7 @@ export class NightfallRenderer {
         if (deadKey !== this.deadKey) {
             this.deadKey = deadKey;
             this.deadCrystals.clear();
-            for (const at of deadCrystals) drawCorruption(this.deadCrystals, at, 1);
+            for (const dead of deadCrystals) drawCorruption(this.deadCrystals, dead, dead.defId, 1);
         }
         const some = feeding !== null || breaks.length > 0;
         if (!some && !this.dyingDrawn) return;
@@ -269,7 +277,7 @@ export class NightfallRenderer {
                 const k = Math.max(0, Math.min(1, drunk + flicker));
                 g.circle(feeding.at.x, feeding.at.y, 24 - 12 * k);
                 g.stroke({ color: LIP, width: 1.5, alpha: 0.3 + 0.5 * k });
-                if (feeding.isCrystal) drawCorruption(g, feeding.at, k);
+                if (feeding.crystal) drawCorruption(g, feeding.at, feeding.crystal, k);
             }
         }
         for (const { at, age } of breaks) drawShadowBurst(g, at, BREAK_RADIUS_PX, age / BREAK_SECONDS, at.x + at.y);
@@ -341,13 +349,16 @@ function drawDarkEdge(g: Graphics, { axis, edgePx, acrossPx, rush }: DarkEdgeSce
     }
 }
 
-/** A wall crystal the dark has got into: dark violet over the amber, `k` of the way. */
-function drawCorruption(g: Graphics, { x, y }: Point, k: number): void {
-    const { body, facet, corruptTint } = CORRUPTED_CRYSTAL_LOOK;
+/** A crystal the dark has got into: dark violet over the amber, `k` of the way. */
+function drawCorruption(g: Graphics, { x, y }: Point, defId: string, k: number): void {
+    const shape = DARKENED_CRYSTALS[defId];
+    if (!shape) return;
     const place = (points: readonly (readonly [number, number])[]): number[] => points.flatMap(([dx, dy]) => [x + dx, y + dy]);
-    g.poly(place(body), true);
-    g.fill({ color: corruptTint, alpha: k });
-    g.stroke({ color: LIP, width: 1.5, alpha: k });
-    g.poly(place(facet), true);
+    for (const body of shape.bodies) {
+        g.poly(place(body), true);
+        g.fill({ color: CORRUPTED_CRYSTAL_LOOK.corruptTint, alpha: k });
+        g.stroke({ color: LIP, width: 1.5, alpha: k });
+    }
+    g.poly(place(shape.facet), true);
     g.fill({ color: 0x8f5bd8, alpha: 0.45 * k });
 }

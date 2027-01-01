@@ -180,6 +180,12 @@ export function isSpecialTileShining(tile: SpecialTile): boolean {
     return !tile.dormant || getSpecialTileDef(tile.defId)?.litWhileDormant === true;
 }
 
+/** Could heroes still light this one by standing at it? */
+export function canStillBeLit(tile: SpecialTile): boolean {
+    return tile.dormant === true && !tile.activationLocked && tile.hp > 0 && tile.emitsLight !== undefined
+        && getSpecialTileDef(tile.defId)?.proximityActivation !== undefined;
+}
+
 /**
  * Light a tile emits right now (its light source's `emission`): `emitsLight.lightAmount` scaled from
  * half at 1 HP to full at max HP. 0 when it is not shining (`isSpecialTileShining`).

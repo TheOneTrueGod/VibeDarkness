@@ -23,11 +23,11 @@ import { SEGMENT_61_45_CHASM_BRIDGE } from '../../storylines/WorldOfDarkness/Map
 import { SEGMENT_61_46_GREAT_HALL } from '../../storylines/WorldOfDarkness/MapSegments/castle/61_46_great_hall';
 import { SEGMENT_62_46_CHAPEL_NAVE } from '../../storylines/WorldOfDarkness/MapSegments/castle/62_46_chapel_nave';
 import { SEGMENT_63_46_CHAPEL_ALTAR } from '../../storylines/WorldOfDarkness/MapSegments/castle/63_46_chapel_altar';
+import { WALL_CRYSTAL_TILE_DEFAULTS } from '../../storylines/specialTileDefs';
 import { buildTinyBattleEngine, spawnTinyPlayerUnit, TINY_BATTLE_PLAYER_ID } from '../../testing/harness/buildTinyBattleEngine';
 import { resolveParallelOrderPause } from '../../testing/runner/SimulationRunner';
 import { buildBossProgress } from '../../ui/pages/battlePhase/useBossHudPolling';
 import {
-    ALTAR_PULSES_TO_WIN,
     ALTAR_PULSES_VARIABLE,
     KING_ALTAR,
     KING_BANDS,
@@ -36,8 +36,6 @@ import {
     KING_GHOST_CHARACTER_ID,
     KING_GHOST_HP,
     KING_LAST_CHARACTER_ID,
-    KING_LIGHTS_ONE,
-    KING_LIGHTS_OUT_VARIABLE,
     KING_LONG_SEVER_ID,
     KING_ROOM_VARIABLE,
     KING_ROOMS_ONE,
@@ -281,13 +279,18 @@ describe('a torn shadow', () => {
 });
 
 describe('the boss bar', () => {
-    it('counts the lights he has left in part one, and the pulses in part two', () => {
-        const at = (id: string, value: number) => ({ battleVariables: { [id]: value } });
-        const lit = (characterId: string, battleState: unknown) => buildBossProgress(characterId, battleState)?.lit;
-        expect(lit(KING_CHARACTER_ID, at(KING_LIGHTS_OUT_VARIABLE, 0))).toBe(KING_LIGHTS_ONE);
-        expect(lit(KING_CHARACTER_ID, at(KING_LIGHTS_OUT_VARIABLE, KING_LIGHTS_ONE))).toBe(0);
-        expect(lit(KING_LAST_CHARACTER_ID, at(ALTAR_PULSES_VARIABLE, 0))).toBe(0);
-        expect(lit(KING_LAST_CHARACTER_ID, at(ALTAR_PULSES_VARIABLE, ALTAR_PULSES_TO_WIN))).toBe(ALTAR_PULSES_TO_WIN);
-        expect(buildBossProgress('jailor', at(ALTAR_PULSES_VARIABLE, 1))).toBeNull();
+    it.each([KING_CHARACTER_ID, KING_LAST_CHARACTER_ID])('shows every crystal as it is: %s', (characterId) => {
+        const { engine } = battle(ENEMY_FALLEN_KING, { kingAt: { x: 500, y: 420 }, heroSpots: [{ x: 700, y: 420 }] });
+        const cells = [0, 1, 2].map((i) => ({ col: 4 * i + 1, row: 2 + 4 * i }));
+        cells.forEach((cell, i) =>
+            engine.addSpecialTile({ ...WALL_CRYSTAL_TILE_DEFAULTS, id: `light${i}`, ...cell, hp: 1, maxHp: 1, dormant: i === 2 }),
+        );
+        engine.directorManager.add({
+            type: 'nightfall', id: 'night', axis: 'y', startAtPx: 0, holdBackPx: 0, speedPxPerSec: 0, stageVariable: 'stage', deadLightsVariable: 'dead',
+            stages: [{ id: 'room', lights: cells, pauseRounds: 0, everySec: 99, drainSec: 0.1, by: 'rush', opening: { lights: 1, afterSec: 0 } }],
+        });
+        for (let i = 0; i < 20; i++) engine.directorManager.tick(0.1);
+        expect(buildBossProgress(characterId, engine)?.lights).toEqual(['taken', 'lit', 'unlit']);
+        expect(buildBossProgress('jailor', engine)).toBeNull();
     });
 });

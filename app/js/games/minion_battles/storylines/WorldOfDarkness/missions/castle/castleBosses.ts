@@ -17,6 +17,7 @@ import {
     ENEMY_GARDEN_HEART,
     ENEMY_JAILOR,
 } from '../../../../constants/enemyConstants';
+import { CELL_SIZE } from '../../../../terrain/TerrainGrid';
 import { cellCentre } from './castleSpawnPresets';
 
 type GridCell = { col: number; row: number };
@@ -155,7 +156,12 @@ export function jailorBossSetup(at: GridCell, objectiveLabel: string): CastleBos
 /**
  * The Fallen King at `at`: him and nothing else. Nobody can hurt him, so the mission brings the objectives, and its
  * lights and directors are in `kingLayout.ts`. `template` picks the part: part one's king, or `ENEMY_FALLEN_KING_LAST`.
+ * `eastTiles` moves him off the middle of the cell: 0.5 puts him on the line between it and the next one.
  */
-export function fallenKingBossSetup(at: GridCell, template: EnemySpawnDef = ENEMY_FALLEN_KING): CastleBossSetup {
-    return { enemies: [{ ...template, position: cellCentre(at) }], objectives: [] };
+export function fallenKingBossSetup(
+    at: GridCell,
+    { template = ENEMY_FALLEN_KING, eastTiles = 0 }: { template?: EnemySpawnDef; eastTiles?: number } = {},
+): CastleBossSetup {
+    const { x, y } = cellCentre(at);
+    return { enemies: [{ ...template, position: { x: x + eastTiles * CELL_SIZE, y } }], objectives: [] };
 }

@@ -5,6 +5,7 @@
 
 import { CROWD_SPACING_PLAYER_RADIUS_PADDING } from '../../game/crowdSpacing/crowdSpacingConstants';
 import type { NightfallStage } from '../../game/directors/nightfall/nightfallDirector';
+import type { ApproachArc } from '../../game/units/approachArc';
 import type { TornShadowSettings } from '../../game/units/components/tornShadow';
 import type { AheadOfDark } from '../../game/units/unitAI/scriptedBoss/attackScript';
 import type { EnemySpawnDef } from '../../storylines/types';
@@ -55,6 +56,8 @@ export const KING_SPEED = 46;
 export const KING_GHOST_HP = 4;
 export const KING_GHOST_SPEED = 64;
 export const KING_GHOST_RADIUS = 16;
+/** Ghosts come in a curve, from both sides. */
+export const KING_GHOST_ARC: ApproachArc = { minDeg: 20, maxDeg: 40 };
 
 export const TORN_SHADOW_RADIUS = 16;
 
@@ -77,7 +80,7 @@ export const ENEMY_KING_GHOST: EnemySpawnDef = {
 export const KING_ROOM_VARIABLE = 'king_room';
 export const KING_ROOMS_ONE = { throne: 1, board: 2 } as const;
 export const KING_ROOMS_TWO = { hall: 1, yard: 2, nave: 3, altar: 4 } as const;
-/** Lights that have died, all rooms together. */
+/** Lights the dark has taken, all rooms together. */
 export const KING_LIGHTS_OUT_VARIABLE = 'king_lights_out';
 /** 1 once every light of the room is out. */
 export const KING_THRONE_DARK_VARIABLE = 'king_throne_dark';
@@ -167,7 +170,7 @@ export const KING_DECREE = {
     /** He stands this long while the dark rolls: enough for the longest way it goes. */
     rushSec: 1.1,
     /** It rolls to just short of the last light of this row ahead (lights within a tile of each other are one row). */
-    rows: 2,
+    rows: 1,
     stopShortTiles: 0.6,
     atLeastTiles: 3.6,
 } as const;
@@ -244,8 +247,6 @@ export const KING_SHADOW_STEP = { sinkSec: 0.6, travelSec: 0.3, riseSec: 0.7 } a
 export const KING_EDGE = { speedPxPerSec: 34, holdBackPx: 3.5 * CELL_SIZE } as const;
 /** Nothing dies for two rounds, then a light every half round. */
 export const KING_LIGHTS: Pick<NightfallStage, 'pauseRounds' | 'everySec' | 'drainSec'> = { pauseRounds: 2, everySec: 5, drainSec: 2.8 };
-/** Lights of part one: the throne room's twelve and the board's five. */
-export const KING_LIGHTS_ONE = 12 + 5;
 /** Ghosts out of the edge: with every second light. */
 export const KING_EDGE_WAVE = {
     every: 2,

@@ -1,5 +1,5 @@
 /**
- * Decree - on the king's word the dark rolls out over two rows of lights at once, puts them out and carries everybody in
+ * Decree - on the king's word the dark rolls out over the next row of lights, puts them out and carries everybody in
  * front of it (`game/directors/nightfall`). He raises his hand and a gold line shows where it will stop, with a circle
  * where each hero ends up: red for one who is going to be driven into something solid, which hurts. The way out is to
  * step aside until the own circle is gold.
@@ -12,7 +12,7 @@ import type { AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import type { CastBehaviour } from '../../../abilities/castBehaviourTypes';
 import { defineAbility } from '../../../abilities/defineAbility';
-import { cellAlongAxis, findNightfallState, isBurningLight } from '../../../game/arenas/nightfallView';
+import { cellAlongAxis, findNightfallState, listLightsToTake } from '../../../game/arenas/nightfallView';
 import { getBattleVariable, setBattleVariable } from '../../../game/battleVariables';
 import { cellCentre } from '../../../game/boardPieces/boardView';
 import { planEdgeRush, type EdgeRushSpec } from '../../../game/directors/nightfall/edgeRush';
@@ -48,15 +48,14 @@ const IMAGE = `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
 </svg>`;
 
 /**
- * Where the dark stops (world px along its way): just short of the last light of the second row ahead. Only the lights
- * of the running stage count, so it does not roll on into the next room. Null without a nightfall.
+ * Where the dark stops (world px along its way): just short of the last light of the row ahead, lit or still to be lit.
+ * Only the lights of the running stage count, so it does not roll on into the next room. Null without a nightfall.
  */
 export function decreeEnd(engine: EngineContext): number | null {
     const state = findNightfallState(engine);
     if (!state) return null;
-    const { config, edgePx, stage } = state;
-    const ahead = (config.stages[stage]?.lights ?? [])
-        .filter((cell) => isBurningLight(state, engine, cell))
+    const { config, edgePx } = state;
+    const ahead = listLightsToTake(state, engine, 'running stage')
         .map((cell) => cellAlongAxis(config.axis, cell))
         .filter((along) => along > edgePx)
         .sort((a, b) => a - b);
@@ -183,7 +182,7 @@ export const DecreeAbility_2150: AbilityStatic = defineAbility({
         if (engine && progress < 1) drawDecree(gr, engine as unknown as EngineContext, caster.id, active, progress);
     },
     getTooltipText: () => [
-        'The dark rolls over the next two rows of lights and carries everybody in front of it.',
+        'The dark rolls over the next row of lights and carries everybody in front of it.',
         `Deals {${KING_DECREE.blockedDamage}} damage to whoever it drives into something solid.`,
     ],
 });

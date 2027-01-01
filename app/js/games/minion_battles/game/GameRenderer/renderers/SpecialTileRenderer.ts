@@ -267,6 +267,11 @@ function syncSpriteLook(visual: Container, tile: SpecialTile): void {
         const sprite = visual.children.find((c) => c.label === `${SPRITE_LAYER_LABEL}${i}`);
         if (!sprite) return;
         sprite.visible = layer.state === undefined || layer.state === (dormant ? 'dormant' : 'active');
+        if (layer.pulse) {
+            const { seconds, floor } = layer.pulse;
+            const swing = (1 + Math.cos((performance.now() / 1000 / seconds) * Math.PI * 2)) / 2;
+            sprite.alpha = floor + (1 - floor) * swing;
+        }
         if (layer.spinDegrees !== undefined) {
             const turned = dormant ? (tile.activationProgress ?? 0) : 1;
             sprite.angle = turned * layer.spinDegrees;

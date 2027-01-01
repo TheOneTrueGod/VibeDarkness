@@ -14,7 +14,7 @@ import type {
 } from '../directors/nightfall/nightfallDirector';
 import type { EngineContext } from '../EngineContext';
 import { ROUND_DURATION } from '../gameConstants';
-import { isSpecialTileShining, type SpecialTile } from '../specialTiles/SpecialTile';
+import { canStillBeLit, isSpecialTileShining, type SpecialTile } from '../specialTiles/SpecialTile';
 
 export interface NightfallView {
     axis: 'x' | 'y';
@@ -83,16 +83,28 @@ export function isStageWaiting({ startVariable }: NightfallStage, host: unknown)
 
 /**
  * Does this light of stage `index` keep the dark back? It does while it burns. During the pause of the running stage
- * one that is out counts too: it may only be lit now (crystals that catch fire as the stage starts).
+ * one that is out counts too: it may only be lit now (crystals that catch fire as the stage starts). Where only a rush
+ * moves the dark on, so does every light that heroes can still light.
  */
 function holdsDarkBack(state: NightfallState, engine: TileHost, index: number, cell: GridCell): boolean {
     if (isBurningLight(state, engine, cell)) return true;
-    return (
-        index === state.stage
-        && !isNightfallPauseOver(state)
-        && !isDeadLight(state, cell)
-        && lightTileAt(engine, cell) !== undefined
-    );
+    if (index !== state.stage || isDeadLight(state, cell)) return false;
+    const tile = lightTileAt(engine, cell);
+    if (!tile) return false;
+    return !isNightfallPauseOver(state) || (state.config.stages[index]!.by === 'rush' && canStillBeLit(tile));
+}
+
+/** Something for the dark to take: it has not had this light yet, and it burns or somebody could still light it. */
+function isLightToTake(state: NightfallState, engine: TileHost, cell: GridCell): boolean {
+    if (isDeadLight(state, cell)) return false;
+    const tile = lightTileAt(engine, cell);
+    return tile !== undefined && (isSpecialTileShining(tile) || canStillBeLit(tile));
+}
+
+/** What the dark can still take, in the order the lights die: of every stage, or only of the running one. */
+export function listLightsToTake(state: NightfallState, engine: TileHost, of: 'every stage' | 'running stage'): GridCell[] {
+    const stages = of === 'every stage' ? state.config.stages : state.config.stages.slice(Math.max(0, state.stage), state.stage + 1);
+    return stages.flatMap(({ lights }) => lights.filter((cell) => isLightToTake(state, engine, cell)));
 }
 
 /**
@@ -115,6 +127,19 @@ export function listBurningLights(host: TileHost): GridCell[] {
     const state = findNightfallState(host);
     if (!state) return [];
     return state.config.stages.flatMap((stage) => stage.lights.filter((cell) => isBurningLight(state, host, cell)));
+}
+
+/** `unlit`: nobody has lit it yet. `taken`: the dark has put it out, or passed it, for good. */
+export type NightfallLightState = 'unlit' | 'lit' | 'taken';
+
+/** Every light of the nightfall, all stages together, in the order they die. */
+export function listNightfallLights(host: unknown): NightfallLightState[] {
+    const state = findNightfallState(host);
+    if (!state) return [];
+    return state.config.stages.flatMap(({ lights }) => lights).map((cell) => {
+        if (isDeadLight(state, cell)) return 'taken';
+        return isBurningLight(state, host as TileHost, cell) ? 'lit' : 'unlit';
+    });
 }
 
 function share(from: number, to: number, at: number): number {

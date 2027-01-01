@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
+import type { NightfallLightState } from '../../../game/arenas/nightfallView';
 import { useHudAnchorRef } from '../hudAnchors';
 import { BossArcadeHpBar, type BossArcadeHpBarProps } from './BossArcadeHpBar';
 import { AlphaWolfHpBar } from './AlphaWolfHpBar';
@@ -30,8 +31,8 @@ export type BossHudSlice = {
     exposedTotalDuration: number | null;
     isEnraged: boolean;
     characterId: string;
-    /** Lights shown in place of health and CC armour, for a boss nobody can hurt (`UnitDefEntry.bossProgress`). */
-    progress: { lit: number; of: number; label: string } | null;
+    /** Crystals shown in place of health and CC armour, for a boss nobody can hurt (`UnitDefEntry.bossProgress`). */
+    progress: { lights: NightfallLightState[]; label: string } | null;
     /** On-demand banner text (`showUnitBanner`); a running phase-transition banner wins over it. */
     banner: string | null;
     /** Phase progress for a unit with `phases` (null otherwise). Thresholds are HP fractions for bar tick marks. */

@@ -54,28 +54,41 @@ import type { LightPathDirectorConfig, PathPoint } from '../../../../game/direct
 import type { SlitFacing, WallTrapVolley } from '../../../../game/directors/wallTraps/wallTrapsDirector';
 import { resolveEnemySpawnStats } from '../../../../game/units/unit_defs/unitDef';
 import { CELL_SIZE } from '../../../../terrain/TerrainGrid';
-import { GAOL_LAMP_TILE_DEFAULTS, WALL_CRYSTAL_TILE_DEFAULTS } from '../../../specialTileDefs';
+import {
+    COURT_CRYSTAL_TILE_DEFAULTS,
+    GAOL_LAMP_TILE_DEFAULTS,
+    WALL_CRYSTAL_TILE_DEFAULTS,
+    WINCH_TILE_DEFAULTS,
+} from '../../../specialTileDefs';
 import type { EnemySpawnDef, SpecialTilePlacement } from '../../../types';
 import { SEGMENT_SIZE } from './castleSpawnPresets';
+import { THRONE_ROOM_PILLARS } from './roomDoodads';
 
 type Cell = { col: number; row: number };
 
 const cells = (spots: readonly (readonly [col: number, row: number])[]): Cell[] => spots.map(([col, row]) => ({ col, row }));
 
-/** Wall crystals on these cells: burning from the start, or dormant until somebody wakes them. */
-export function kingCrystals(at: readonly Cell[], burning: boolean): SpecialTilePlacement[] {
-    return at.map(({ col, row }) => ({ ...WALL_CRYSTAL_TILE_DEFAULTS, col, row, dormant: !burning }));
+/** Crystals on these wall cells: burning from the start, or dormant until somebody wakes them. */
+export function kingCrystals(
+    at: readonly Cell[],
+    burning: boolean,
+    kind: Omit<SpecialTilePlacement, 'col' | 'row'> = WALL_CRYSTAL_TILE_DEFAULTS,
+): SpecialTilePlacement[] {
+    return at.map(({ col, row }) => ({ ...kind, col, row, dormant: !burning }));
 }
 
 // ===========================================================================
 // Part one, The King's Court: 61_44 (rows 0 to 21) above 61_45 (rows 22 to 43). The dark comes from the north.
 // ===========================================================================
 
-/** In the order they die: from the throne to the south door. */
-export const KING_THRONE_CRYSTALS: readonly Cell[] = cells([
-    [3, 0], [15, 0], [21, 2], [10, 3], [4, 6], [17, 6],
-    [0, 12], [21, 12], [4, 16], [17, 16], [0, 20], [9, 21],
-]);
+/** On the wall behind the throne. They burn from the start, and are the first to go. */
+const BEHIND_THE_THRONE = cells([[8, 0], [13, 0]]);
+/** One on each pillar, and one on either side of the south door. */
+const DOWN_THE_AISLE: readonly Cell[] = [...THRONE_ROOM_PILLARS, ...cells([[9, 21], [12, 21]])];
+/** Of those, the pair in front of the throne burns too. The party has to light the rest. */
+const LIT_DOWN_THE_AISLE = 2;
+/** In the order they die: pair by pair from the throne to the south door. */
+export const KING_THRONE_CRYSTALS: readonly Cell[] = [...BEHIND_THE_THRONE, ...DOWN_THE_AISLE];
 /** Along the edge of the board, from the north to the gate. */
 export const KING_BOARD_CRYSTALS: readonly Cell[] = cells([[9, 28], [15, 31], [6, 33], [15, 35], [9, 37]]);
 
@@ -86,6 +99,19 @@ export const KING_BOARD_ROOM: CellArea = { col: 0, row: SEGMENT_SIZE, cols: SEGM
 /** The board's squares. Its top-left one is a light square, as in the Great Hall mission. */
 export const KING_BOARD: BoardBounds = { col: 7, row: 29, files: 8, ranks: 8 };
 const BOARD_FLOOR: CellArea = { col: KING_BOARD.col, row: KING_BOARD.row, cols: KING_BOARD.files, rows: KING_BOARD.ranks };
+
+/** The south door of the throne room. Both winches have to be turned before its portcullis goes up. */
+export const KING_DOOR: CellArea = { col: 10, row: 21, cols: 2, rows: 1 };
+export const KING_DOOR_ID = 'king_door';
+/** 1 once both winches are turned. */
+export const KING_DOOR_OPEN_VARIABLE = 'king_door_open';
+/** In the two corners beside the door. `cell` is the middle of the winch, 3 x 3 on the floor. */
+export const KING_WINCHES = {
+    west: { groupId: 'king_winch_west', cell: { col: 2, row: 19 } },
+    east: { groupId: 'king_winch_east', cell: { col: 19, row: 19 } },
+} as const satisfies Record<string, { groupId: string; cell: Cell }>;
+/** Six seconds each, and it slips back slowly: whoever has to step out of a blow does not start over. */
+const WINCH_TURNS = { durationSeconds: 6, drainPerSecond: 0.05 } as const;
 
 /** The way out, right behind the board. */
 export const KING_GATE: CellArea = { col: 10, row: 37, cols: 2, rows: 1 };
@@ -102,7 +128,7 @@ const GATE_LAMPS: readonly Cell[] = cells([[12, 37], [9, 40]]);
 
 /** 1 once the party has come to the board. The lights there wait for it, and so do the pieces and the slits. */
 export const KING_BOARD_ENTERED_VARIABLE = 'king_board_entered';
-/** With the throne room dark, the board waits this long for whoever is still on the way. Then the dark goes on. */
+/** With the throne room dark and its door open, the board waits this long for whoever is still on the way. */
 export const KING_WAITS_FOR_PARTY_SEC = 10;
 
 /**
@@ -110,13 +136,18 @@ export const KING_WAITS_FOR_PARTY_SEC = 10;
  * of it for its first shots to start on.
  */
 const DARK_STARTS_AT_PX = 1.1 * CELL_SIZE;
-/** The first light dies by itself, right after his words. All others in the throne room wait for a Decree. */
-const OPENING_LIGHT = { lights: 1, afterSec: 1 } as const;
+/** Those behind the throne die by themselves, right after his words. All others in the throne room wait for a Decree. */
+const OPENING_LIGHTS = { lights: BEHIND_THE_THRONE.length, afterSec: 1 } as const;
+/** When the party leaves early, the dark follows this fast to the south door, and then at its usual pace. */
+const FOLLOWS_TO_THE_DOOR = { px: KING_DOOR.row * CELL_SIZE, perSec: 120 } as const;
 
-/** The crystals of both rooms, lit, and the lamps behind the gate, which are not. */
-export function kingsCourtLights(): SpecialTilePlacement[] {
+/** The crystals of both rooms, the winches, and the lamps behind the gate, which are out. */
+export function kingsCourtTiles(): SpecialTilePlacement[] {
     return [
-        ...kingCrystals([...KING_THRONE_CRYSTALS, ...KING_BOARD_CRYSTALS], true),
+        ...kingCrystals([...BEHIND_THE_THRONE, ...DOWN_THE_AISLE.slice(0, LIT_DOWN_THE_AISLE)], true, COURT_CRYSTAL_TILE_DEFAULTS),
+        ...kingCrystals(DOWN_THE_AISLE.slice(LIT_DOWN_THE_AISLE), false, COURT_CRYSTAL_TILE_DEFAULTS),
+        ...kingCrystals(KING_BOARD_CRYSTALS, true),
+        ...Object.values(KING_WINCHES).map(({ groupId, cell }) => ({ ...WINCH_TILE_DEFAULTS, ...cell, groupId, activation: WINCH_TURNS })),
         ...GATE_LAMPS.map((cell) => ({ ...GAOL_LAMP_TILE_DEFAULTS, ...cell, groupId: KING_GATE_LAMPS_GROUP, dormant: true })),
     ];
 }
@@ -180,13 +211,14 @@ export function kingsCourtDirectors(): DirectorConfig[] {
                     lights: KING_THRONE_CRYSTALS,
                     ...KING_LIGHTS,
                     by: 'rush',
-                    opening: OPENING_LIGHT,
+                    opening: OPENING_LIGHTS,
                     doneVariable: KING_THRONE_DARK_VARIABLE,
                 },
                 {
                     id: 'board',
                     lights: KING_BOARD_CRYSTALS,
                     startVariable: KING_BOARD_ENTERED_VARIABLE,
+                    hurriesTo: FOLLOWS_TO_THE_DOOR,
                     ...KING_LIGHTS,
                     by: 'clock',
                     doneVariable: KING_BOARD_DARK_VARIABLE,
@@ -236,6 +268,7 @@ export function kingsCourtDirectors(): DirectorConfig[] {
             startVariable: KING_BOARD_ENTERED_VARIABLE,
             stopWhenVariable: KING_BOARD_DARK_VARIABLE,
         },
+        { type: 'gate', id: KING_DOOR_ID, look: 'portcullis', area: KING_DOOR, openVariable: KING_DOOR_OPEN_VARIABLE },
         { type: 'gate', id: KING_GATE_ID, look: 'portcullis', area: KING_GATE, openVariable: KING_BOARD_DARK_VARIABLE },
     ];
 }

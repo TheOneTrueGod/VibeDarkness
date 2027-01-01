@@ -1,6 +1,6 @@
 /**
  * The dark comes down the throne room. Two lights die one after the other, and the edge follows. Then the king says his
- * Decree: the dark rolls over the next two rows and carries the heroes along, until a pillar stops one of them.
+ * Decree: the dark rolls over the next row of lights and carries the heroes along, until a pillar stops one of them.
  */
 // First: the ability files need the registry to be loaded before them.
 import '../../../abilities/AbilityRegistry';
@@ -17,10 +17,10 @@ import { buildTinyBattleEngine, spawnTinyPlayerUnit, TINY_BATTLE_PLAYER_ID } fro
 import { KING_SCENARIO_SECTION, orderKing, spawnKing } from './king_stage';
 
 const GRID = { gridW: 16, gridH: 22 };
-/** In the order they die: two by the clock, then two rows the Decree takes, and one that is left. */
+/** In the order they die: two by the clock, then the row the Decree takes, and one that is left. */
 const BY_THE_CLOCK = [{ col: 2, row: 4 }, { col: 13, row: 6 }];
-const BY_DECREE = [{ col: 2, row: 9 }, { col: 13, row: 9 }, { col: 2, row: 12 }];
-const LEFT = { col: 13, row: 17 };
+const BY_DECREE = [{ col: 2, row: 9 }, { col: 13, row: 9 }];
+const LEFT = { col: 13, row: 12 };
 const LIGHTS = [...BY_THE_CLOCK, ...BY_DECREE, LEFT];
 const EVERY_SEC = 1;
 const DECREE_AT = 3.2;

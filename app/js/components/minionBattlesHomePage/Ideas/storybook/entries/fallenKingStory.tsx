@@ -39,7 +39,7 @@ import type { GameEngine } from '../../../../../games/minion_battles/game/GameEn
 import { AssetRegistry } from '../../../../../games/minion_battles/game/GameRenderer/AssetRegistry';
 import { LabelledPreviewGraphics } from '../../../../../games/minion_battles/game/GameRenderer/renderers/labelledPreviewGraphics';
 import { LightPathRenderer } from '../../../../../games/minion_battles/game/GameRenderer/renderers/LightPathRenderer';
-import { NightfallRenderer, rushHeight, type NightfallScene } from '../../../../../games/minion_battles/game/GameRenderer/renderers/NightfallRenderer';
+import { NightfallRenderer, rushHeight, type DeadCrystal, type NightfallScene } from '../../../../../games/minion_battles/game/GameRenderer/renderers/NightfallRenderer';
 import { SpecialTileRenderer } from '../../../../../games/minion_battles/game/GameRenderer/renderers/SpecialTileRenderer';
 import { TileDarknessRenderer } from '../../../../../games/minion_battles/game/GameRenderer/renderers/TileDarknessRenderer';
 import { TornShadowRenderer, type TornShadowScene } from '../../../../../games/minion_battles/game/GameRenderer/renderers/TornShadowRenderer';
@@ -68,6 +68,9 @@ const between = (a: Point, b: Point, k: number): Point => ({ x: a.x + (b.x - a.x
 const clamp01 = (k: number): number => Math.max(0, Math.min(1, k));
 
 const CRYSTALS = [[3, 1], [18, 1], [4, 6], [17, 6], [4, 12], [17, 12]] as const;
+/** The throne room's. */
+const CRYSTAL_KIND = 'CourtCrystal';
+const deadCrystal = (p: Point): DeadCrystal => ({ ...p, defId: CRYSTAL_KIND });
 const LAMP_LIGHT: LightPathView['radiusPx'] = KING_CHANDELIER.light.radius * CELL_SIZE;
 
 // --- The pieces -------------------------------------------------------------------------
@@ -135,9 +138,9 @@ function feed(t: number, axis: 'x' | 'y'): Pose {
     const base: Pose = { king: from, heroes: [HERO, at(12, 11)] };
     const age = t - 0.4;
     if (age < 0) return { ...base, nightfall: { edge } };
-    if (age < DRAIN) return { ...base, nightfall: { edge, feeding: { from, at: light, progress: age / DRAIN, isCrystal: true } } };
+    if (age < DRAIN) return { ...base, nightfall: { edge, feeding: { from, at: light, progress: age / DRAIN, crystal: CRYSTAL_KIND } } };
     const since = age - DRAIN;
-    return { ...base, nightfall: { edge, breaks: since < BREAK ? [{ at: light, from, age: since }] : [], deadCrystals: [light] } };
+    return { ...base, nightfall: { edge, breaks: since < BREAK ? [{ at: light, from, age: since }] : [], deadCrystals: [deadCrystal(light)] } };
 }
 
 const RUSH_FROM = 1.6 * CELL_SIZE;
@@ -157,7 +160,7 @@ function rush(t: number, axis: 'x' | 'y'): Pose {
         heroes: (axis === 'y' ? [at(8, 5), at(13, 10)] : [at(5, 5), at(11, 10)]).map((p) => ahead(p, KING_DECREE.carryAheadPx)),
         nightfall: {
             edge: edgeAt(axis, edgePx, going ? rushHeight({ fromPx: RUSH_FROM, toPx: RUSH_TO, progress }) : 0),
-            deadCrystals: passed,
+            deadCrystals: passed.map(deadCrystal),
             breaks: passed.map((p) => ({ at: p, from: null, age: t - diesAt(p) })).filter(({ age }) => age < BREAK),
         },
     };
@@ -331,7 +334,7 @@ function crystalTiles(dead: readonly Point[]): SpecialTile[] {
     return CRYSTALS.map(([col, row]) => {
         const { x, y } = at(col, row);
         const isOut = dead.some((d) => d.x === x && d.y === y);
-        return { id: `crystal${col},${row}`, defId: 'WallCrystal', col, row, hp: 1, maxHp: 1, dormant: isOut } as SpecialTile;
+        return { id: `crystal${col},${row}`, defId: CRYSTAL_KIND, col, row, hp: 1, maxHp: 1, dormant: isOut } as SpecialTile;
     });
 }
 
@@ -423,7 +426,7 @@ function KingStage({ piece, zoom, look }: { piece: Piece; zoom: number; look: Lo
                     const { edge } = scene;
                     // What the dark has passed is out, as in the mission.
                     const passed = edge ? CRYSTALS.map(([c, r]) => at(c, r)).filter((p) => p[edge.axis] < edge.edgePx) : [];
-                    scene.deadCrystals = [...scene.deadCrystals, ...passed.filter((p) => !scene.deadCrystals.some((d) => d.x === p.x && d.y === p.y))];
+                    scene.deadCrystals = [...scene.deadCrystals, ...passed.filter((p) => !scene.deadCrystals.some((d) => d.x === p.x && d.y === p.y)).map(deadCrystal)];
 
                     king.visible = pose.king !== undefined;
                     if (pose.king) {

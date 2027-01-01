@@ -66,6 +66,7 @@ Units with different `moveJitter` (0..1) values spread naturally:
 1. **Tie-breaking (A\* and GoalField)**: side parameter (0 or 1) chooses opposite neighbor order for equal-cost cells. Derived from `moveJitter < 0.5 ? 0 : 1`.
 2. **Corner widening**: during smoothing, interior waypoints can shift outward (away from the corner obstacle) by up to `floor(moveJitter * (freeCellsOutward + 1))` cells (max `CORNER_WIDEN_MAX_CELLS`). Shifts are accepted only if line of walk is maintained.
 3. **In-cell offset**: the movement tick aims each waypoint at the cell centre offset by `0.15 × CELL_SIZE` at angle `moveJitter × 2π` (deterministic), so units sharing a cell stand on different pixels.
+4. **Coming in a curve** (`UnitDef.approachArc`, `game/units/approachArc.ts`): on the last straight stretch of a chase the unit walks some degrees off the line to its target, `moveJitter` picks the side and the angle. It straightens out near the target, and goes straight wherever the curve would put something in its way.
 
 ## Constants
 

@@ -4,7 +4,7 @@
  *
  * Test only. Heroes cannot die in here: they are given spare health, and the report says when they would have died.
  *
- * The bots know the rules a player has to learn: keep ahead of the dark, leave what is marked, walk in the light of the
+ * The bots know the rules a player has to learn: light the crystals and turn the winches, keep ahead of the dark, leave what is marked, walk in the light of the
  * chandelier, stand by your own shadow and strike at what comes for it. They do not know how to use a shield, or that
  * it pays to stand where a Decree carries nobody into a wall.
  */
@@ -17,13 +17,14 @@ import { LANE_SURGE_PAYLOAD_PREFIX, type LaneSurgeState } from '../../abilities/
 import { ShapeStrikeBehaviour } from '../../abilities/CastBehaviours/ShapeStrikeBehaviour';
 import { strikeShapesTouch, type Point, type StrikeShape } from '../../abilities/strikeShapes';
 import { getLightPaths } from '../../game/arenas/lightPathView';
-import { findNightfallState, listBurningLights } from '../../game/arenas/nightfallView';
+import { findNightfallState, lightTileAt, listBurningLights } from '../../game/arenas/nightfallView';
 import { getBattleVariable } from '../../game/battleVariables';
 import { cellCentre, unitCell } from '../../game/boardPieces/boardView';
 import { DarknessLevel } from '../../game/darknessLevels';
 import { EDGE_VOLLEYS_DIRECTOR } from '../../game/directors/edgeVolleys/edgeVolleysDirector';
 import { WALL_TRAPS_DIRECTOR } from '../../game/directors/wallTraps/wallTrapsDirector';
 import type { GameEngine } from '../../game/GameEngine';
+import { canStillBeLit } from '../../game/specialTiles/SpecialTile';
 import { getCastElapsedAt, localNow } from '../../game/time/actorClock';
 import { listTornShadows } from '../../game/tornShadows/tornShadowOps';
 import { boardPieceStateOf } from '../../game/units/components/boardPiece';
@@ -31,7 +32,14 @@ import { peekPhaseState } from '../../game/units/components/phaseComponent';
 import type { Unit } from '../../game/units/Unit';
 import { THE_KINGS_COURT } from '../../storylines/WorldOfDarkness/missions/016_the_kings_court';
 import { THE_LAST_LIGHT } from '../../storylines/WorldOfDarkness/missions/030_the_last_light';
-import { KING_ALTAR_CELL, KING_BOARD_ENTERED_VARIABLE, KING_COURT_EXIT } from '../../storylines/WorldOfDarkness/missions/castle/kingLayout';
+import {
+    KING_ALTAR_CELL,
+    KING_BOARD_ENTERED_VARIABLE,
+    KING_COURT_EXIT,
+    KING_DOOR_OPEN_VARIABLE,
+    KING_THRONE_CRYSTALS,
+    KING_WINCHES,
+} from '../../storylines/WorldOfDarkness/missions/castle/kingLayout';
 import {
     arrowThreat,
     restoreMission,
@@ -41,6 +49,7 @@ import {
     WayTo,
     wholeMap,
 } from '../../storylines/WorldOfDarkness/missions/castle/prisonMissionHarness';
+import type { GridCell } from '../../terrain/playerMovePath';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { canWalkClear, HeroBot, hurtsStandingStill, type HeroBotStyle, type Threat } from '../../testing/harness/heroBots';
 import { BOARD_MOVE_TRAVEL_END, CHESS_STRIKE_DAMAGE } from '../18_enemy_chess/chessConstants';
@@ -64,7 +73,6 @@ import {
     KING_ROOMS_TWO,
     KING_SHADOWS_EATEN_VARIABLE,
     KING_SHADOWS_OUT_VARIABLE,
-    KING_THRONE_DARK_VARIABLE,
     KING_WAVE,
 } from './kingConstants';
 
@@ -323,6 +331,24 @@ function smallThreats(engine: GameEngine): Threat[] {
 /** Heroes beside each other, not on top of each other. */
 const besideOthers = (hero: Unit): number => (Number(hero.ownerId.slice(1)) % 2 === 0 ? 1 : -1) * 40;
 
+/** In the throne room: the next crystal to light, and once there is none, a winch. Two heroes take a side each. */
+function throneRoomJob(engine: GameEngine, hero: Unit): Point | null {
+    const night = findNightfallState(engine)!;
+    const mine = ({ col }: GridCell): number => Number(besideOthers(hero) > 0 !== col > 10);
+    const crystal = KING_THRONE_CRYSTALS
+        .filter((cell) => {
+            const tile = lightTileAt(engine, cell);
+            return tile !== undefined && canStillBeLit(tile) && cell.row * CELL_SIZE > night.edgePx;
+        })
+        .sort((a, b) => a.row - b.row || mine(a) - mine(b))[0];
+    // On the aisle beside it: it hangs on a pillar or on the wall.
+    if (crystal) return cellCentre({ col: crystal.col < 11 ? crystal.col + 1 : crystal.col - 1, row: Math.min(crystal.row, 19) });
+    const winch = Object.values(KING_WINCHES)
+        .filter(({ groupId }) => engine.specialTiles.some((t) => t.groupId === groupId && t.dormant))
+        .sort((a, b) => mine(a.cell) - mine(b.cell))[0];
+    return winch ? cellCentre(winch.cell) : null;
+}
+
 /** Where the fight wants a hero to be: ahead of the dark, in the light, on the way on. */
 function placeFor(engine: GameEngine, hero: Unit, mission: KingFightOptions['mission']): Point {
     const edge = findNightfallState(engine)!.edgePx;
@@ -333,7 +359,7 @@ function placeFor(engine: GameEngine, hero: Unit, mission: KingFightOptions['mis
             const { col, row, cols, rows } = KING_COURT_EXIT;
             return { x: (col + cols / 2) * CELL_SIZE, y: (row + rows / 2) * CELL_SIZE };
         }
-        if (read(engine, KING_THRONE_DARK_VARIABLE) < 1) return { x: middle, y: Math.min(820, edge + 260) };
+        if (read(engine, KING_DOOR_OPEN_VARIABLE) < 1) return throneRoomJob(engine, hero) ?? { x: middle, y: Math.min(820, edge + 260) };
         const isIn = read(engine, KING_BOARD_ENTERED_VARIABLE) >= 1;
         return { x: isIn ? 11 * CELL_SIZE + aside : middle, y: Math.min(1400, Math.max(edge + 200, 1260)) };
     }
@@ -350,7 +376,8 @@ function orderFor(engine: GameEngine, hero: Unit, kit: HeroKit, { mission, style
     const own = listTornShadows(engine).find(({ state }) => state.ownerId === hero.id)?.unit;
     const place = own ?? placeFor(engine, hero, mission);
     const way = new WayTo(engine, [unitCell(place)], { x: place.x, y: place.y }, []);
-    const room = own ? BY_SHADOW_PX : ROOM_TO_MOVE_PX;
+    const atWork = mission === 'court' && read(engine, KING_DOOR_OPEN_VARIABLE) < 1;
+    const room = own || atWork ? BY_SHADOW_PX : ROOM_TO_MOVE_PX;
     const prey = engine.units
         .filter((u) => u.teamId === 'enemy' && u.active && u.isAlive() && !u.isUntargetable() && u !== king)
         .sort((a, b) => far(a, hero) - far(b, hero));

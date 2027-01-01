@@ -16,7 +16,7 @@ import {
     DARK_CRYSTAL_TILE_DEFAULTS,
 } from '../WorldOfDarkness/MapSegments/50_50_crystal_cave';
 
-const CRYSTAL_DEF_IDS = new Set(['Crystal', 'WallCrystal', 'DarkCrystal']);
+const CRYSTAL_DEF_IDS = new Set(['Crystal', 'WallCrystal', 'CourtCrystal', 'DarkCrystal']);
 
 export interface PreviewMapClickResult {
     /** Selection after the click. Unchanged when the click lights a crystal or misses. */

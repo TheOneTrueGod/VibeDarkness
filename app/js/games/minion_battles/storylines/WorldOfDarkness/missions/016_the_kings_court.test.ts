@@ -1,6 +1,6 @@
 /**
  * The King's Court on its real map, with heroes who only ever walk: the lights carry the mission from the throne to the
- * gate, whoever is playing and however well.
+ * gate, whoever is playing and however well, once somebody has turned the winches.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import '../../../abilities/AbilityRegistry';
@@ -8,13 +8,12 @@ import { ROCKS_KIT } from '../../../card_defs/19_enemy_jailor/jailorFightHarness
 import {
     KING_BOARD_DARK_VARIABLE,
     KING_CHARACTER_ID,
-    KING_LIGHTS_ONE,
     KING_LIGHTS_OUT_VARIABLE,
     KING_ROOM_VARIABLE,
     KING_ROOMS_ONE,
     KING_THRONE_DARK_VARIABLE,
 } from '../../../card_defs/21_enemy_king/kingConstants';
-import { findNightfallState } from '../../../game/arenas/nightfallView';
+import { findNightfallState, listNightfallLights } from '../../../game/arenas/nightfallView';
 import { getBattleVariable, setBattleVariable } from '../../../game/battleVariables';
 import { cellCentre } from '../../../game/boardPieces/boardView';
 import type { GameEngine } from '../../../game/GameEngine';
@@ -28,9 +27,13 @@ import {
     KING_BOARD_CRYSTALS,
     KING_BOARD_ENTERED_VARIABLE,
     KING_COURT_EXIT,
+    KING_DOOR,
+    KING_DOOR_ID,
+    KING_DOOR_OPEN_VARIABLE,
     KING_GATE_ID,
     KING_THRONE_CRYSTALS,
     KING_WAITS_FOR_PARTY_SEC,
+    KING_WINCHES,
 } from './castle/kingLayout';
 import { gateOpenness, startMission } from './castle/prisonMissionHarness';
 
@@ -42,6 +45,8 @@ const AHEAD_PX = 4 * CELL_SIZE;
 const MOST_SECONDS = 240;
 const PIECE_LASTS_SECONDS = 3;
 const RUN_TIMEOUT_MS = 60_000;
+/** Longer than a winch takes. */
+const WINCH_SECONDS = 8;
 /** From the last light to the gate standing open. */
 const GATE_SECONDS = 2;
 
@@ -92,8 +97,23 @@ function hearHimOut(engine: GameEngine): void {
     while (engine.isSceneActive) tick(engine);
 }
 
-/** Down the middle, and out through the gate once it is open. */
+/** Keeps a hero on this cell, whatever pushes them. */
+function hold(engine: GameEngine, hero: Unit, cell: GridCell, seconds: number): void {
+    const until = engine.gameTime + seconds;
+    while (engine.gameTime < until) {
+        Object.assign(hero, cellCentre(cell));
+        tick(engine);
+    }
+}
+
+const isTurned = (engine: GameEngine, { groupId }: { groupId: string }): boolean =>
+    engine.specialTiles.some((t) => t.groupId === groupId && !t.dormant);
+
+/** Both winches, without lighting a crystal; then down the middle as the lights go, and out through the gate. */
 function southward(engine: GameEngine): { x: number; y: number } {
+    const winch = Object.values(KING_WINCHES).find((w) => !isTurned(engine, w));
+    if (winch) return cellCentre(winch.cell);
+    if (!isSet(engine, KING_THRONE_DARK_VARIABLE)) return cellCentre({ col: 10, row: KING_DOOR.row - 1 });
     const x = (KING_COURT_EXIT.col + KING_COURT_EXIT.cols / 2) * CELL_SIZE;
     if (isSet(engine, KING_BOARD_DARK_VARIABLE)) return { x, y: (KING_COURT_EXIT.row + 1.5) * CELL_SIZE };
     const lastRow = (KING_BOARD.row + KING_BOARD.ranks - 1.5) * CELL_SIZE;
@@ -139,12 +159,11 @@ describe("The King's Court, for a hero who only walks", () => {
 
     it('puts out every light in order, and the throne room only its own', () => {
         expect(seen.died).toEqual([...KING_THRONE_CRYSTALS, ...KING_BOARD_CRYSTALS]);
-        expect(seen.died).toHaveLength(KING_LIGHTS_ONE);
         expect(seen.lightsOutAtTheBoard).toBe(KING_THRONE_CRYSTALS.length);
     });
 
     it('keeps the gate shut until the last light is out', () => {
-        expect(seen.gateMovedWithLightsOut).toBe(KING_LIGHTS_ONE);
+        expect(seen.gateMovedWithLightsOut).toBe(KING_THRONE_CRYSTALS.length + KING_BOARD_CRYSTALS.length);
         expect(gateOpenness(engine, KING_GATE_ID)).toBe(1);
     });
 
@@ -182,9 +201,37 @@ describe("The King's Court", () => {
         expect(gateOpenness(engine, KING_GATE_ID)).toBe(0);
     }, RUN_TIMEOUT_MS);
 
+    it('keeps them in until both winches are turned', () => {
+        const engine = begin();
+        hearHimOut(engine);
+        const [hero] = heroesOf(engine);
+        const door = cellCentre(KING_DOOR);
+        const isOpen = () => engine.terrainManager!.isPassable(door.x, door.y);
+        hold(engine, hero!, KING_WINCHES.west.cell, WINCH_SECONDS);
+        expect(isTurned(engine, KING_WINCHES.west)).toBe(true);
+        expect(isOpen()).toBe(false);
+        hold(engine, hero!, KING_WINCHES.east.cell, WINCH_SECONDS + GATE_SECONDS);
+        expect(gateOpenness(engine, KING_DOOR_ID)).toBe(1);
+        expect(isOpen()).toBe(true);
+    }, RUN_TIMEOUT_MS);
+
+    it('goes on to the board with whoever gets out early, and the dark takes what they left burning', () => {
+        const engine = begin();
+        hearHimOut(engine);
+        const [hero] = heroesOf(engine);
+        setBattleVariable(engine, KING_DOOR_OPEN_VARIABLE, 1);
+        wait(engine, 1);
+        expect(isSet(engine, KING_BOARD_ENTERED_VARIABLE)).toBe(false);
+        hold(engine, hero!, { col: 10, row: KING_BOARD.row + 4 }, 9);
+        expect(getBattleVariable(engine, KING_ROOM_VARIABLE)).toBe(KING_ROOMS_ONE.board);
+        expect(listNightfallLights(engine).slice(0, KING_THRONE_CRYSTALS.length)).not.toContain('lit');
+        expect(listNightfallLights(engine).slice(KING_THRONE_CRYSTALS.length)).not.toContain('taken');
+    }, RUN_TIMEOUT_MS);
+
     it('waits at the board for a hero who is far behind, but not for ever', () => {
         const engine = begin(2);
         hearHimOut(engine);
+        setBattleVariable(engine, KING_DOOR_OPEN_VARIABLE, 1);
         const [first, second] = heroesOf(engine);
         Object.assign(first!, cellCentre({ col: 10, row: KING_BOARD.row + 4 }));
         Object.assign(second!, cellCentre({ col: 2, row: 9 }));
@@ -199,7 +246,7 @@ describe("The King's Court", () => {
         const engine = begin(2);
         hearHimOut(engine);
         heroesOf(engine).forEach((hero, i) => Object.assign(hero, cellCentre({ col: 10 + i, row: KING_BOARD.row + 4 })));
-        setBattleVariable(engine, KING_THRONE_DARK_VARIABLE, 1);
+        setBattleVariable(engine, KING_DOOR_OPEN_VARIABLE, 1);
         wait(engine, 0.5);
         expect(isSet(engine, KING_BOARD_ENTERED_VARIABLE)).toBe(true);
     }, RUN_TIMEOUT_MS);

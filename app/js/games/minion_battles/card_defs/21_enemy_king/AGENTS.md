@@ -24,7 +24,7 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 
 | `king_room` | Room | What moves the fight on |
 |---|---|---|
-| Part one, 1 | Throne room | His Decree takes the crystals (one dies by itself first). |
+| Part one, 1 | Throne room | The party: lights crystals, turns both winches and leaves by the south door. His Decree takes one pair of crystals at a time (the pair behind the throne dies by itself first). |
 | Part one, 2 | Board | Crystals die on the clock among chess pieces and slits; then the gate opens. |
 | Part two, 1 | Great hall | Crystals die; then the chandelier comes down. |
 | Part two, 2 | Churchyard | The chandelier rolls to the altar. |
@@ -35,8 +35,9 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 
 | Variable | Written by | Read by |
 |---|---|---|
-| `king_lights_out` | nightfall, per light that dies | edge volleys, the boss bar of part one |
-| `king_throne_dark` | nightfall, throne stage done | his script (no more Decree or Sever), the trigger that lets the board start |
+| `king_lights_out` | nightfall, per light it takes, lit or not | edge volleys |
+| `king_throne_dark` | nightfall, throne stage done | his script (no more Decree or Sever), the trigger that lets the board start without everybody there |
+| `king_door_open` (`kingLayout.ts`) | a trigger in `016`: both winches turned | the throne room's portcullis, the triggers that start the board |
 | `king_board_entered` (`kingLayout.ts`) | a trigger in `016` | board stage, piece respawner, slits |
 | `king_board_dark` | nightfall, board stage done | gate, pieces, slits, his phase, gate lamps and lines, objective |
 | `king_hall_dark` | nightfall, hall stage done | chandelier falls, his script (no more Sever or Eclipse), his lines |
@@ -45,7 +46,7 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 | `king_nave_dark` | nightfall, nave stage done | altar lines, the pulse trigger |
 | `king_shadows_out`, `_home`, `_eaten` | torn shadow ops; Sever and `030` triggers zero home and eaten | the pulse trigger, his script |
 | `king_run_cue` | Call the Dark (2172) | edge volleys |
-| `altar_pulses` | the pulse trigger in `030` | his phases, the boss bar, the altar's pips, objective |
+| `altar_pulses` | the pulse trigger in `030` | his phases, the altar's pips, objective |
 | `king_decrees` | Decree | which line he says next |
 | `king_last_light_over` (`030`) | the last trigger | victory |
 
@@ -53,7 +54,10 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 
 - A new room where he casts Call the Dark needs an edge volley cue on `king_run_cue`, or the call does nothing.
 - He waits under the floor while no sprout point is within his band of the dark edge. After moving a crystal or changing `KING_EDGE.holdBackPx`, check `KING_SPROUT_POINTS`.
-- `KING_LIGHTS_ONE` has to equal the crystals of part one, or the boss bar is wrong.
+- The boss bar shows every light of the nightfall's stages, in the order they are listed. A light that is in no stage is not on it.
+- In the throne room the dark stops short of crystals nobody has lit, too. Lighting one gives light to stand in; it neither holds the dark up nor hurries it.
+- If everybody leaves the throne room early, the board begins at once and the dark takes what they left burning. Crystals lost that way set off no shots and no ghosts.
+- With every crystal out and the door still shut the party stands in the dark. It can still turn the winches.
 - The chapel crystals die in the order `KING_CHAPEL_CRYSTALS` lists them, and the dark stops short of the nearest one still burning: a changed order can run it to the altar.
 - Sever and Decree cannot be cast while a shadow is loose, and Eclipse only when every hero can reach light: a script needs something else to do.
 - Every attack of his sets `warningSeenInDark`: most of the fight is on dark floor.

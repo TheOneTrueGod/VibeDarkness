@@ -354,14 +354,16 @@ export const chapter3Scripts = {
     },
     the_kings_court: {
         name: "The King's Court",
-        description: 'Every light in the throne room is burning. The king’s shadow means to put them out.',
+        description: 'Only the crystals by the throne are burning. The king’s shadow means to put them out.',
         objectives: {
-            board_dark: 'Last until the board is dark',
+            board_dark: 'Survive',
+            turn_west_winch: 'Turn the west winch',
+            turn_east_winch: 'Turn the east winch',
             reach_exit: 'Leave through the gate',
         },
         preMissionStory: preMissionLine(
-            'The throne room doors stand open. Every crystal inside is lit.',
-            'The king sits on his throne and watches you walk in. His shadow is already getting up.',
+            'The throne room doors stand open. Only the crystals by the throne are lit.',
+            'The king sits on his throne and watches you walk up to him. Behind you the portcullis comes down. His shadow is already getting up.',
         ),
     },
     the_last_light: {

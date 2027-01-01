@@ -9,7 +9,7 @@
 
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import type { GridCell } from '../../../terrain/playerMovePath';
-import { alongAxis, cellAlongAxis, findNightfallState, listBurningLights } from '../../arenas/nightfallView';
+import { alongAxis, cellAlongAxis, findNightfallState, listLightsToTake } from '../../arenas/nightfallView';
 import { cellCentre } from '../../boardPieces/boardView';
 import { liveChainOn } from '../../chains/chainGeometry';
 import type { EngineContext } from '../../EngineContext';
@@ -42,7 +42,7 @@ export interface EdgeRushLanding {
 export interface EdgeRushPlan {
     fromPx: number;
     toPx: number;
-    /** Lights it puts out. */
+    /** Lights it takes: those that burn, and those nobody has lit yet. */
     lights: GridCell[];
     /** Where each unit it reaches ends up. */
     landings: EdgeRushLanding[];
@@ -76,16 +76,16 @@ export function planEdgeRush(engine: EngineContext, spec: EdgeRushSpec): EdgeRus
             stopped: end === 'solid',
         });
     }
-    return { fromPx, toPx, lights: lightsInRushReach(engine, axis, toPx), landings };
+    return { fromPx, toPx, lights: listLightsToTake(state, engine, 'every stage').filter((cell) => isInRushReach(axis, cell, toPx)), landings };
 }
 
 export function edgeRushEnd(fromPx: number, spec: Pick<EdgeRushSpec, 'tiles'>): number {
     return fromPx + spec.tiles * CELL_SIZE;
 }
 
-/** The lights that go out by the time the edge is at `edgePx`. */
-export function lightsInRushReach(engine: EngineContext, axis: Axis, edgePx: number): GridCell[] {
-    return listBurningLights(engine).filter((cell) => cellAlongAxis(axis, cell) < edgePx + LIGHT_REACH_PX);
+/** Is this light gone by the time the edge is at `edgePx`? */
+export function isInRushReach(axis: Axis, cell: GridCell, edgePx: number): boolean {
+    return cellAlongAxis(axis, cell) < edgePx + LIGHT_REACH_PX;
 }
 
 /** One tick of the rush: the edge has moved from `beforePx` to `edgePx`. */

@@ -82,6 +82,11 @@ export interface WallCrystalDef extends SpecialTileDefBase {
     id: 'WallCrystal';
 }
 
+/** Court Crystal: the throne room's wall crystal, grander to look at. The same light, and heroes light it the same way. */
+export interface CourtCrystalDef extends SpecialTileDefBase {
+    id: 'CourtCrystal';
+}
+
 /**
  * Corrupted Crystal: a dark crystal the party purifies by standing near it (proximity activation).
  * It gives no light either way; purifying it is the point (pair it with the
@@ -132,6 +137,7 @@ export type SpecialTileDef =
     | CrystalDef
     | DarkCrystalDef
     | WallCrystalDef
+    | CourtCrystalDef
     | CorruptedCrystalDef
     | AppleDef
     | SealDef
@@ -209,6 +215,12 @@ export const WALL_CRYSTAL_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row
     },
 };
 
+/** Placement fields for a court crystal (add `col` / `row`). */
+export const COURT_CRYSTAL_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row'> = {
+    ...WALL_CRYSTAL_TILE_DEFAULTS,
+    defId: 'CourtCrystal',
+};
+
 /** Purifying a corrupted crystal: one round within 2 tiles. Progress keeps when the party steps away. */
 export const CORRUPTED_CRYSTAL_ACTIVATION: ProximityActivationSpec = {
     radiusTiles: 2,
@@ -261,6 +273,7 @@ export const APPLE_TILE_DEFAULTS: Omit<SpecialTilePlacement, 'col' | 'row'> = {
 
 const APPLE_DATA_URL = `data:image/svg+xml;base64,${btoa(specialTileIconSvg('Apple', 'dormant')!)}`;
 const GAOL_LAMP_DATA_URL = `data:image/svg+xml;base64,${btoa(specialTileIconSvg('GaolLamp', 'active')!)}`;
+const COURT_CRYSTAL_DATA_URL = `data:image/svg+xml;base64,${btoa(specialTileIconSvg('CourtCrystal', 'active')!)}`;
 const WINCH_DATA_URL = `data:image/svg+xml;base64,${btoa(specialTileIconSvg('Winch', 'dormant')!)}`;
 
 /** Breaking a seal: one round within 2 tiles. Progress keeps when the party steps away. */
@@ -330,6 +343,12 @@ export const SPECIAL_TILE_DEFS: Record<string, SpecialTileDef> = {
     WallCrystal: {
         id: 'WallCrystal',
         image: WALL_CRYSTAL_DATA_URL,
+        proximityActivation: WALL_CRYSTAL_ACTIVATION,
+        visibleInDarkness: true,
+    },
+    CourtCrystal: {
+        id: 'CourtCrystal',
+        image: COURT_CRYSTAL_DATA_URL,
         proximityActivation: WALL_CRYSTAL_ACTIVATION,
         visibleInDarkness: true,
     },

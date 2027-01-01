@@ -259,7 +259,7 @@ export const THE_LAST_LIGHT = defineCastleMission({
     boss: {
         kind: 'custom',
         poi: { id: 'west_wall', ...KING_HALL_START, room: SEGMENT_61_46_GREAT_HALL.id },
-        setup: (at) => fallenKingBossSetup(at, ENEMY_FALLEN_KING_LAST),
+        setup: (at) => fallenKingBossSetup(at, { template: ENEMY_FALLEN_KING_LAST }),
     },
     groundedNodeTrees: YARD_SNAPJAWS,
     directors: lastLightDirectors(),
