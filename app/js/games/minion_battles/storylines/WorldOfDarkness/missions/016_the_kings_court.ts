@@ -24,7 +24,7 @@ import type { TriggerDef } from '../../../game/triggers/triggerTypes';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { ObjectiveType } from '../../objectiveTypes';
 import { GAOL_LAMP_TILE_DEFAULTS, WINCH_TILE_DEFAULTS } from '../../specialTileDefs';
-import { MISSION_MAP_DISABLED, type BattleObjectiveDef, type VictoryCondition } from '../../types';
+import type { BattleObjectiveDef, VictoryCondition } from '../../types';
 import { SEGMENT_61_44_THRONE_ROOM } from '../MapSegments/castle/61_44_throne_room';
 import { SEGMENT_61_45_CHASM_BRIDGE } from '../MapSegments/castle/61_45_chasm_bridge';
 import { WOD_CH3_THE_KINGS_COURT_TILE } from '../chapter3Map';
@@ -148,7 +148,6 @@ const WINCH_CHAINS = [
 ];
 
 export const THE_KINGS_COURT = defineCastleMission({
-    disabled: MISSION_MAP_DISABLED,
     id: THE_KINGS_COURT_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

@@ -28,6 +28,7 @@ import { spawnUnit } from '../units/spawning/spawnUnit';
 import type { Unit } from '../units/Unit';
 import { UnitTag } from '../units/unitTag';
 import { findShadowLanding } from './tornShadowLanding';
+import { shadowBiteEffects } from './tornShadowVfx';
 
 export { listTornShadows, type LooseShadow } from '../units/components/tornShadow';
 
@@ -188,12 +189,14 @@ export function startShadowCount(engine: EngineContext, { homeVariable }: TornSh
     setBattleVariable(engine, homeVariable, 0);
 }
 
-/** What a bite takes from the owner (`biteTakes`), while they are in play. They see where it comes from: both flash. */
-function hurtOwner(engine: EngineContext, biter: Unit, { ownerId, abilityId, settings }: TornShadowState): void {
+/** What a bite takes from the owner (`biteTakes`), while they are in play. They see where it comes from. */
+function hurtOwner(engine: EngineContext, shadow: Unit, biter: Unit, { ownerId, abilityId, settings }: TornShadowState): void {
     const owner = engine.getUnit(ownerId);
-    if (!settings.biteTakes || !owner?.isAlive()) return;
-    pulse(engine, owner, BITE_COLORS, BITE_PULSE_RADIUS_PX, BITE_PULSE_SEC);
-    loseLife(owner, settings.biteTakes, engine.eventBus, { sourceUnitId: biter.id, source: { kind: 'ability', abilityId } });
+    const pays = settings.biteTakes && owner?.isAlive() ? owner : null;
+    for (const effect of shadowBiteEffects(shadow, pays)) engine.addEffect(effect);
+    if (!settings.biteTakes || !pays) return;
+    pulse(engine, pays, BITE_COLORS, BITE_PULSE_RADIUS_PX, BITE_PULSE_SEC);
+    loseLife(pays, settings.biteTakes, engine.eventBus, { sourceUnitId: biter.id, source: { kind: 'ability', abilityId } });
 }
 
 /**
@@ -204,6 +207,5 @@ export function biteTornShadow(engine: EngineContext, shadow: Unit, biter: Unit)
     const torn = tornShadowOf(shadow);
     if (!torn || torn.phase === 'fling') return;
     despawn(engine, biter);
-    hurtOwner(engine, biter, torn);
-    pulse(engine, shadow, BITE_COLORS, BITE_PULSE_RADIUS_PX, BITE_PULSE_SEC);
+    hurtOwner(engine, shadow, biter, torn);
 }

@@ -223,8 +223,8 @@ describe('chapter 3 castle main path', () => {
         }
     });
 
-    it("the kennels, the training grounds, the training campsite, the chapel wing and both halves of the wizard's tower are playable from the Mission Map", () => {
-        for (const mission of [KENNELS_AND_RANGE, TRAINING_GROUNDS, CAMPSITE_CH3_TRAINING, CHAPEL_WING, WIZARDS_TOWER, WIZARDS_TOWER_WEST]) {
+    it("the kennels, the training grounds, the training campsite, the chapel wing, both halves of the wizard's tower and the king's fight are playable from the Mission Map", () => {
+        for (const mission of [KENNELS_AND_RANGE, TRAINING_GROUNDS, CAMPSITE_CH3_TRAINING, CHAPEL_WING, WIZARDS_TOWER, WIZARDS_TOWER_WEST, ...KING_MISSIONS]) {
             expect(mission.disabled, mission.missionId).toBeFalsy();
         }
     });

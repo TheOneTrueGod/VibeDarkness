@@ -39,7 +39,7 @@ import { UnitTag } from '../../../game/units/unitTag';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { ObjectiveType } from '../../objectiveTypes';
 import { WALL_CRYSTAL_TILE_DEFAULTS } from '../../specialTileDefs';
-import { MISSION_MAP_DISABLED, type BattleObjectiveDef, type LevelEventConvertSpecialTile, type VictoryCondition } from '../../types';
+import type { BattleObjectiveDef, LevelEventConvertSpecialTile, VictoryCondition } from '../../types';
 import { WOD_CH3_THE_LAST_LIGHT_TILE } from '../chapter3Map';
 import { SEGMENT_61_46_GREAT_HALL } from '../MapSegments/castle/61_46_great_hall';
 import { SEGMENT_62_46_CHAPEL_NAVE } from '../MapSegments/castle/62_46_chapel_nave';
@@ -241,7 +241,6 @@ function lastLightDoodads(): DoodadPlacement[] {
 }
 
 export const THE_LAST_LIGHT = defineCastleMission({
-    disabled: MISSION_MAP_DISABLED,
     id: THE_LAST_LIGHT_MISSION_ID,
     name: SCRIPT.name,
     description: SCRIPT.description,

@@ -17,6 +17,7 @@ import {
 import { getBattleVariable, setBattleVariable } from '../battleVariables';
 import { FIXED_DT } from '../gameConstants';
 import { GameEngine } from '../GameEngine';
+import { SHADOW_REACH_EFFECT_TYPE } from '../effect_defs/kingEffects';
 import { tornShadowOf, type TornShadowSettings, type TornShadowState } from '../units/components/tornShadow';
 import { createUnitFromSpawnConfig } from '../units/index';
 import type { Unit } from '../units/Unit';
@@ -303,6 +304,18 @@ describe('bites', () => {
             expect(owner.getEffectiveMaxHp()).toBe(full - 2 * bite);
         }
         expect(friend.hp).toBe(friend.maxHp);
+    });
+
+    it('show ribbons from the shadow to whoever pays for it, and none when nobody does', () => {
+        const { engine, hero, cut } = battle();
+        const ribbons = () => engine.effects.filter((e) => e.effectType === SHADOW_REACH_EFFECT_TYPE);
+        const free = cutAndLanded(engine, () => cut(hero));
+        biteTornShadow(engine, free, addHunter(engine, FAR_OFF));
+        expect(ribbons()).toEqual([]);
+
+        const shadow = cutAndLanded(engine, () => cut(hero, { biteTakes: { life: 3 } }));
+        biteTornShadow(engine, shadow, addHunter(engine, FAR_OFF));
+        expect(ribbons().map((e) => e.effectData)).toEqual([expect.objectContaining({ fromUnitId: shadow.id, toUnitId: hero.id })]);
     });
 
     it('can kill its owner', () => {

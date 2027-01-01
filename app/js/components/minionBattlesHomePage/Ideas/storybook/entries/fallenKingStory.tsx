@@ -16,6 +16,7 @@ import {
     KING_CHANDELIER,
     KING_DECREE,
     KING_DEVOUR,
+    KING_GHOST_CHARACTER_ID,
     KING_LIGHTS,
     KING_RADIUS,
     KING_RED,
@@ -43,6 +44,7 @@ import { NightfallRenderer, rushHeight, type DeadCrystal, type NightfallScene } 
 import { SpecialTileRenderer } from '../../../../../games/minion_battles/game/GameRenderer/renderers/SpecialTileRenderer';
 import { TileDarknessRenderer } from '../../../../../games/minion_battles/game/GameRenderer/renderers/TileDarknessRenderer';
 import { TornShadowRenderer, type TornShadowScene } from '../../../../../games/minion_battles/game/GameRenderer/renderers/TornShadowRenderer';
+import { shadowBiteEffects } from '../../../../../games/minion_battles/game/tornShadows/tornShadowVfx';
 import { PitchDarkField } from '../../../../../games/minion_battles/game/lighting/pitchDark';
 import { TileDarknessField } from '../../../../../games/minion_battles/game/lighting/tileDarkness';
 import type { SpecialTile } from '../../../../../games/minion_battles/game/specialTiles/SpecialTile';
@@ -81,6 +83,7 @@ interface Pose {
     heroes?: readonly Point[];
     nightfall?: Partial<NightfallScene>;
     torn?: readonly TornShadowScene[];
+    ghost?: Point;
     lamps?: readonly LightPathView[];
     /** Floor that is pitch dark until then (on the loop's clock). */
     dark?: { cells: readonly { col: number; row: number }[]; until: number };
@@ -94,7 +97,8 @@ interface Piece {
     /** Length of one loop. */
     seconds: number;
     pose: (t: number, axis: 'x' | 'y') => Pose;
-    effect?: () => { effect: Effect; at: number };
+    /** Effects, and when each comes. */
+    effects?: () => { effect: Effect; at: number }[];
 }
 
 const KING = at(10.5, 3);
@@ -208,6 +212,30 @@ function torn(t: number, axis: 'x' | 'y'): Pose {
     };
 }
 
+const BITE_AT = 0.9;
+const BITTEN = at(15, 6);
+
+/** A ghost comes for a shadow that lies still, and is used up by the bite. */
+function bite(t: number): Pose {
+    return {
+        king: KING,
+        heroes: [HERO],
+        ghost: t < BITE_AT ? between(at(20, 4), BITTEN, t / BITE_AT) : undefined,
+        torn: [{
+            id: 'shadow0',
+            ...BITTEN,
+            owner: HERO,
+            portraitId: PORTRAITS[0],
+            bodyColor: getPortrait(PORTRAITS[0])?.battleModel.bodyColor ?? 0x8b0000,
+            phase: 'guard',
+            heading: 0,
+            guardLeft: 0.6,
+            reclaim: 0,
+            reachPx: KING_TORN_SHADOW.reclaimReachPx,
+        }],
+    };
+}
+
 const SWING = { hook: { col: 10.5, row: 8 }, reachPx: { x: 84, y: 60 }, periodSec: KING_CHANDELIER.swing.periodSec };
 const { warnSec, fallSec, waitSec, crushRadiusPx } = KING_CHANDELIER.fall;
 /** The chandelier's whole way, shortened: seconds of each phase in turn. */
@@ -277,6 +305,14 @@ const PIECES: readonly Piece[] = [
     { id: 'rush', name: 'The dark rolls out', note: 'A wave while it runs. Its warning is drawn by Decree, not here.', seconds: RUSH_AT + RUSH_SECONDS + 1.4, pose: rush },
     { id: 'floor', name: 'Devoured floor', note: 'Pitch dark for five seconds. The outline thins over the last one.', seconds: KING_DEVOUR.darkSec + 0.8, pose: () => ({ king: at(10, 2.4), heroes: [HERO], dark: { cells: DEVOURED, until: KING_DEVOUR.darkSec } }) },
     { id: 'torn', name: 'Torn shadows', note: 'The clock empties while they are guarded, and fills while they are won back.', seconds: TORN_SECONDS + 0.5, pose: torn },
+    {
+        id: 'bite',
+        name: 'A ghost reaches a torn shadow',
+        note: 'The shadow bursts, and what its owner loses runs to them in ribbons.',
+        seconds: BITE_AT + 1.6,
+        pose: bite,
+        effects: () => shadowBiteEffects({ id: 'shadow0', ...BITTEN }, { id: 'hero0', ...HERO }).map((effect) => ({ at: BITE_AT, effect })),
+    },
     { id: 'lamp', name: 'The chandelier', note: 'It swings, warns, falls, lies still, rolls, sticks and arrives.', seconds: LAMP_SECONDS, pose: lamp },
     { id: 'altar', name: "The altar's lights", note: 'One more is lit with every pulse.', seconds: ALTAR_PULSES_TO_WIN + 1, pose: altar },
     {
@@ -285,9 +321,9 @@ const PIECES: readonly Piece[] = [
         note: 'From him to a hero, for as long as the windup of Sever.',
         seconds: KING_SEVER.windupSec + 1.4,
         pose: () => ({ king: KING, heroes: [HERO] }),
-        effect: () => {
+        effects: () => {
             const data: ShadowReachEffectData = { fromUnitId: 'king', toUnitId: 'hero0', toX: HERO.x, toY: HERO.y, reachSec: 1, holdSec: KING_SEVER.windupSec };
-            return { at: 0.1, effect: new Effect({ ...KING, duration: shadowReachSeconds(data), effectType: SHADOW_REACH_EFFECT_TYPE, effectData: { ...data } }) };
+            return [{ at: 0.1, effect: new Effect({ ...KING, duration: shadowReachSeconds(data), effectType: SHADOW_REACH_EFFECT_TYPE, effectData: { ...data } }) }];
         },
     },
     {
@@ -296,7 +332,7 @@ const PIECES: readonly Piece[] = [
         note: 'Shadow bursting apart.',
         seconds: 1.2,
         pose: () => ({ heroes: [HERO] }),
-        effect: () => ({ at: 0.1, effect: new Effect({ ...at(12, 7), duration: 0.7, effectType: SHADOW_BURST_EFFECT_TYPE, effectRadius: 70 }) }),
+        effects: () => [{ at: 0.1, effect: new Effect({ ...at(12, 7), duration: 0.7, effectType: SHADOW_BURST_EFFECT_TYPE, effectRadius: 70 }) }],
     },
 ];
 
@@ -389,6 +425,9 @@ function KingStage({ piece, zoom, look }: { piece: Piece; zoom: number; look: Lo
                     world.addChild(visual);
                     return { unit, visual };
                 });
+                const ghost = renderUnit(makeStageUnit('ghost', KING_GHOST_CHARACTER_ID, 'ai', 'enemy'), unitContext);
+                ghost.zIndex = 10;
+                world.addChild(ghost);
                 const king = new Container({ zIndex: 10 });
                 king.addChild(new Graphics().circle(0, 0, KING_RADIUS + 3).stroke({ color: 0xc9b3ff, width: 2, alpha: 0.7 }));
                 world.addChild(king);
@@ -401,13 +440,14 @@ function KingStage({ piece, zoom, look }: { piece: Piece; zoom: number; look: Lo
 
                 const spots = new Map<string, Point>();
                 const effectContext: IEffectRenderContext = { getEffectTexture: () => null, getUnitPosition: (id) => spots.get(id) };
-                const cue = piece.effect?.();
-                const cueVisual = cue && createEffectVisual(cue.effect, effectContext);
-                if (cue && cueVisual) {
-                    cueVisual.zIndex = effectDrawsUnderUnits(cue.effect.effectType) ? 9.5 : 12;
-                    cueVisual.position.set(cue.effect.x, cue.effect.y);
-                    world.addChild(cueVisual);
-                }
+                const cues = (piece.effects?.() ?? []).flatMap(({ effect, at: from }) => {
+                    const visual = createEffectVisual(effect, effectContext);
+                    if (!visual) return [];
+                    visual.zIndex = effectDrawsUnderUnits(effect.effectType) ? 9.5 : 12;
+                    visual.position.set(effect.x, effect.y);
+                    world.addChild(visual);
+                    return [{ effect, from, visual }];
+                });
 
                 const started = performance.now();
                 let before = started;
@@ -423,6 +463,8 @@ function KingStage({ piece, zoom, look }: { piece: Piece; zoom: number; look: Lo
                     const passed = edge ? CRYSTALS.map(([c, r]) => at(c, r)).filter((p) => p[edge.axis] < edge.edgePx) : [];
                     scene.deadCrystals = [...scene.deadCrystals, ...passed.filter((p) => !scene.deadCrystals.some((d) => d.x === p.x && d.y === p.y)).map(deadCrystal)];
 
+                    ghost.visible = pose.ghost !== undefined;
+                    if (pose.ghost) ghost.position.copyFrom(pose.ghost);
                     king.visible = pose.king !== undefined;
                     if (pose.king) {
                         king.position.copyFrom(pose.king);
@@ -461,13 +503,12 @@ function KingStage({ piece, zoom, look }: { piece: Piece; zoom: number; look: Lo
                     torn.renderScenes(pose.torn ?? [], now / 1000);
                     pen.clear();
                     pose.warn?.(pen);
-                    if (cue && cueVisual) {
-                        const elapsed = t - cue.at;
-                        cueVisual.visible = elapsed >= 0 && elapsed < cue.effect.duration;
-                        if (cueVisual.visible) {
-                            cue.effect.elapsed = elapsed;
-                            updateEffectVisual(cueVisual, cue.effect, effectContext);
-                        }
+                    for (const { effect, from, visual } of cues) {
+                        const elapsed = t - from;
+                        visual.visible = elapsed >= 0 && elapsed < effect.duration;
+                        if (!visual.visible) continue;
+                        effect.elapsed = elapsed;
+                        updateEffectVisual(visual, effect, effectContext);
                     }
                     app.render();
                     rafId = requestAnimationFrame(draw);
