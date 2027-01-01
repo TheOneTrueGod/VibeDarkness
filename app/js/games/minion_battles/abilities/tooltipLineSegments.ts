@@ -18,6 +18,16 @@ export interface TooltipLineSegment {
     magnitude?: boolean;
 }
 
+/** Light red for a health figure, written `{24:${TOOLTIP_HEALTH_COLOR}}`. */
+export const TOOLTIP_HEALTH_COLOR = '#fca5a5';
+
+/** Splits the inside of a `{text:#hex}` token into its text and colour (no colour: the text as it is). */
+export function splitTooltipColor(content: string): { text: string; color?: string } {
+    const colonIdx = content.indexOf(':');
+    if (colonIdx === -1 || content[colonIdx + 1] !== '#') return { text: content };
+    return { text: content.slice(0, colonIdx), color: content.slice(colonIdx + 1) };
+}
+
 /**
  * Splits a line into static and dynamic segments. Dynamic parts are inside {}.
  * Supports optional colour override: {text:#RRGGBB} renders that segment in the given hex colour
@@ -33,23 +43,11 @@ export function parseTooltipLine(line: string): TooltipLineSegment[] {
         if (m.index > lastIndex) {
             segments.push({ text: line.slice(lastIndex, m.index), dynamic: false });
         }
-        const content = m[1];
-        const colonIdx = content.indexOf(':');
-        const colored = colonIdx !== -1 && content[colonIdx + 1] === '#';
-        const body = colored ? content.slice(0, colonIdx) : content;
+        const { text: body, color } = splitTooltipColor(m[1]);
         // `{*4}` is a strength (shield value, heal). The star is not drawn; verbal tooltips say a word.
         const magnitude = body.startsWith('*') && /^-?\d+(?:\.\d+)?$/.test(body.slice(1));
         const text = magnitude ? body.slice(1) : body;
-        if (colored) {
-            segments.push({
-                text,
-                dynamic: true,
-                ...(magnitude ? { magnitude } : {}),
-                color: content.slice(colonIdx + 1),
-            });
-        } else {
-            segments.push({ text, dynamic: true, ...(magnitude ? { magnitude } : {}) });
-        }
+        segments.push({ text, dynamic: true, ...(magnitude ? { magnitude } : {}), ...(color ? { color } : {}) });
         lastIndex = m.index + m[0].length;
     }
     if (lastIndex < line.length) {

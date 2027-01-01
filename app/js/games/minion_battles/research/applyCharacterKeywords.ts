@@ -1,6 +1,6 @@
 /** Runs the mission-start behaviour of character keywords (data in `characterKeywords.ts`). */
 
-import { summonPetForOwner, type PetSummonEngine } from '../game/units/petSpawn';
+import { summonPetForOwner, type PetSpawnEngine } from '../game/units/petSpawn';
 import { resolveSpawnPlacementPositions, type SpawnUnitContext } from '../game/units/spawning/spawnUnit';
 import type { Unit } from '../game/units/Unit';
 import { getCharacterKeyword, type CharacterKeywordId } from './characterKeywords';
@@ -10,7 +10,7 @@ import { getCharacterKeyword, type CharacterKeywordId } from './characterKeyword
  * units are on the map, so placements avoid every player's tile.
  */
 export function applyCharacterKeywordsAtMissionStart(
-    engine: PetSummonEngine & SpawnUnitContext,
+    engine: PetSpawnEngine & SpawnUnitContext,
     owners: readonly { unit: Unit; keywords: readonly CharacterKeywordId[] }[],
 ): Unit[] {
     const spawned: Unit[] = [];

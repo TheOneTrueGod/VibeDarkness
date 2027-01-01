@@ -11,6 +11,7 @@ import StatPill from '../../../../components/StatPill';
 import { formatStatPillText, parseStatPillToken, statRemindersInText, type CharacterStatKey } from '../../../../characterStats';
 import ResearchAbilityPreview from './ResearchAbilityPreview';
 import { KeywordCard } from './AbilityTooltip';
+import { splitTooltipColor } from '../../abilities/tooltipLineSegments';
 import { keywordGlossaryEntries } from '../../abilities/keywords/keywordRegistry';
 import { buildResearchNodePreview, researchPreviewIsEmpty } from '../../research/researchNodePreview';
 import { AnchoredPortalTooltip, PORTAL_TOOLTIP_SURFACE_CLASS } from './AnchoredPortalTooltip';
@@ -28,6 +29,8 @@ interface DescriptionSegment {
     /** Plain text of the segment (a stat pill's is e.g. "+20 Max Health"). */
     text: string;
     highlighted: boolean;
+    /** Overrides the highlight's amber (`{24:#fca5a5}`). */
+    color?: string;
     /** Set for `{stat:<key>:<amount>}` tokens, drawn as a `StatPill`. */
     statPill?: { key: CharacterStatKey; amount: string };
 }
@@ -45,7 +48,7 @@ export function parseResearchDescriptionSegments(text: string): DescriptionSegme
         const statPill = parseStatPillToken(match[1]);
         segments.push(statPill
             ? { text: formatStatPillText(statPill.key, statPill.amount), highlighted: false, statPill }
-            : { text: match[1], highlighted: true });
+            : { ...splitTooltipColor(match[1]), highlighted: true });
         lastIndex = match.index + match[0].length;
     }
     if (lastIndex < text.length) {
@@ -59,7 +62,7 @@ export function researchDescriptionPlainText(text: string): string {
     return parseResearchDescriptionSegments(text).map((segment) => segment.text).join('');
 }
 
-/** Description text with `{highlights}` in amber and `{stat:...}` tokens as stat pills. */
+/** Description text with `{highlights}` in amber (or their own `{text:#hex}` colour) and `{stat:...}` tokens as stat pills. */
 export function ResearchDescriptionText({ text, keyPrefix, textClass }: { text: string; keyPrefix: string; textClass: string }) {
     return (
         <>
@@ -71,7 +74,11 @@ export function ResearchDescriptionText({ text, keyPrefix, textClass }: { text: 
                     size={RESOURCE_PILL_SIZE_SMALL}
                 />
             ) : (
-                <span key={`${keyPrefix}-${idx}`} className={segment.highlighted ? 'text-amber-300' : textClass}>
+                <span
+                    key={`${keyPrefix}-${idx}`}
+                    className={segment.highlighted ? 'text-amber-300' : textClass}
+                    style={segment.color ? { color: segment.color } : undefined}
+                >
                     {segment.text}
                 </span>
             ))}

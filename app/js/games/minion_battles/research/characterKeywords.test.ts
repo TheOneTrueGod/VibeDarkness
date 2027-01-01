@@ -5,8 +5,7 @@ import {
     TINY_BATTLE_PLAYER_ID,
 } from '../testing/harness/buildTinyBattleEngine';
 import { TerrainType } from '../terrain/TerrainType';
-import { SHIELD_BUFF_TYPE, type ShieldBuff } from '../buffs/ShieldBuff';
-import { WORD_COMMAND_PET_DEF_ID, WORD_COMMAND_SHIELD_HP } from '../card_defs/08_light_core/0807_WordCommand/0807Constants';
+import { WORD_COMMAND_PET_DEF_ID, WORD_COMMAND_PET_HP } from '../card_defs/08_light_core/0807_WordCommand/0807Constants';
 import { peekPetState } from '../game/units/components/petComponent';
 import { nearestEdgeDirection, pickTileTowardNearestEdge } from '../game/units/spawning/towardNearestEdge';
 import { getKeywordsFromResearch } from '../../../researchTrees/evaluator';
@@ -84,7 +83,7 @@ describe('Lanternite Affinity', () => {
         expect(entry?.title).toBe(CHARACTER_KEYWORDS.lanterniteAffinity.displayName);
     });
 
-    it('starts the owner with shielded bound Lanternites on opposite sides of them', () => {
+    it('starts the owner with bound Lanternites on opposite sides of them', () => {
         const engine = tinyEngine();
         const player = playerAt(engine, 10, 10);
         applyCharacterKeywordsAtMissionStart(engine, [{ unit: player, keywords: ['lanterniteAffinity'] }]);
@@ -93,8 +92,8 @@ describe('Lanternite Affinity', () => {
         for (const pet of pets) {
             expect(pet.teamId).toBe(player.teamId);
             expect(Math.hypot(pet.x - player.x, pet.y - player.y)).toBeCloseTo(LANTERNITE_AFFINITY_RING_RADIUS_PX);
-            const shield = pet.buffs.find((b) => b._type === SHIELD_BUFF_TYPE) as ShieldBuff | undefined;
-            expect(shield?.remainingHp).toBe(WORD_COMMAND_SHIELD_HP);
+            expect(pet.hp).toBe(WORD_COMMAND_PET_HP);
+            expect(pet.maxHp).toBe(WORD_COMMAND_PET_HP);
         }
         expect(pets.reduce((sum, p) => sum + p.x - player.x, 0)).toBeCloseTo(0);
         expect(pets.reduce((sum, p) => sum + p.y - player.y, 0)).toBeCloseTo(0);

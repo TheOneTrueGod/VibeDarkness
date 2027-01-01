@@ -13,13 +13,13 @@ export const WORD_COMMAND_TARGET_LABEL = 'Nest or ground';
 export const WORD_COMMAND_PET_COUNT = 3;
 /** Lanternites one cast on the ground summons (never past `WORD_COMMAND_PET_COUNT` in all). */
 export const WORD_COMMAND_GROUND_PET_COUNT = 1;
-/** Shield of Light each new Lanternite gets (no drain: it lasts until broken). */
-export const WORD_COMMAND_SHIELD_HP = 20;
+/** Health each new Lanternite arrives with, in place of the unit def's own. */
+export const WORD_COMMAND_PET_HP = 24;
 
 /** The friend Word: Command calls, also given at mission start by Lanternite Affinity (`research/characterKeywords.ts`). */
 export const WORD_COMMAND_SUMMON: PetSummonSpec = {
     petDefId: WORD_COMMAND_PET_DEF_ID,
-    shield: { hp: WORD_COMMAND_SHIELD_HP, theme: 'light', abilityId: WORD_COMMAND_ABILITY_ID },
+    maxHp: WORD_COMMAND_PET_HP,
 };
 
 /** Max distance (px) from the caster to the nest's centre or the ground point. */

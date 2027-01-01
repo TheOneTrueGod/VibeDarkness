@@ -5,7 +5,7 @@ export type BossLightsBarProps = {
     name: string;
     /** Label of the current phase (shown after the name). */
     phaseLabel: string | null;
-    /** One crystal each, in the order the dark takes them. */
+    /** One crystal each, in any order: the bar groups them by state. */
     lights: readonly NightfallLightState[];
     /** What the crystals are, for screen readers. */
     label: string;
@@ -17,6 +17,14 @@ const LOOKS: Record<NightfallLightState, { stone: string; facet: string; edge: s
     lit: { stone: '#f5a524', facet: '#fff3c9', edge: '#ffe08a', className: 'drop-shadow-[0_0_4px_rgba(252,196,77,0.95)]' },
     taken: { stone: '#5b21b6', facet: '#a06bff', edge: '#c4a5ff', className: 'drop-shadow-[0_0_3px_rgba(139,92,246,0.7)]' },
 };
+
+/** Left to right: what is still to light, what burns, what the dark has taken. */
+const STATE_ORDER: readonly NightfallLightState[] = ['unlit', 'lit', 'taken'];
+
+/** The crystals grouped by state, in the order the bar draws them. */
+export function groupLightsByState(lights: readonly NightfallLightState[]): NightfallLightState[] {
+    return STATE_ORDER.flatMap((state) => lights.filter((light) => light === state));
+}
 
 /** The state is part of the shape too, for whoever cannot tell the colours apart: a taken crystal is cracked. */
 function LightCrystal({ state }: { state: NightfallLightState }) {
@@ -49,7 +57,7 @@ export function BossLightsBar({ name, phaseLabel, lights, label }: BossLightsBar
                 ) : null}
             </div>
             <div className="flex items-center justify-center gap-1">
-                {lights.map((state, i) => <LightCrystal key={i} state={state} />)}
+                {groupLightsByState(lights).map((state, i) => <LightCrystal key={i} state={state} />)}
             </div>
         </div>
     );

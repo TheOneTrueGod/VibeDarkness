@@ -3,6 +3,7 @@ import { MISSION_REWARD_REQUIREMENT, PassiveStatKey, type ResearchTreeDef } from
 import { CORE_ITEM_IDS } from '../../games/minion_battles/character_defs/items';
 import { RESEARCH_TREE_ICON_LIGHT } from '../researchTreeChrome';
 import { DescriptiveValue } from '../descriptiveValue';
+import { TOOLTIP_HEALTH_COLOR } from '../../games/minion_battles/abilities/tooltipLineSegments';
 import { LIGHT_BLAST_ABILITY_ID } from '../../games/minion_battles/card_defs/08_light_core/0801_LightBlast/0801Constants';
 import { GATHER_LIGHT_ABILITY_ID, GATHER_LIGHT_WIDE_TAG } from '../../games/minion_battles/card_defs/08_light_core/0804_GatherLight/0804Constants';
 import { IMBUED_BAT_ABILITY_ID } from '../../games/minion_battles/card_defs/08_light_core/0803_ImbuedBat/0803Constants';
@@ -21,7 +22,7 @@ import { LAY_HANDS_ABILITY_ID } from '../../games/minion_battles/card_defs/08_li
 import {
     WORD_COMMAND_ABILITY_ID,
     WORD_COMMAND_PET_COUNT,
-    WORD_COMMAND_SHIELD_HP,
+    WORD_COMMAND_PET_HP,
 } from '../../games/minion_battles/card_defs/08_light_core/0807_WordCommand/0807Constants';
 
 export const LIGHT_TREE_ID = 'light_core';
@@ -369,7 +370,7 @@ export const lightTree: ResearchTreeDef = {
             id: LIGHT_NODE_WORD_COMMAND,
             title: 'Word: Command',
             description:
-                `Summon {${WORD_COMMAND_PET_COUNT}} leafy friends from a nest or one from the spores in the ground, each with a {${WORD_COMMAND_SHIELD_HP}} health shield. {Lanternite Affinity}`,
+                `Summon {${WORD_COMMAND_PET_COUNT}} leafy friends with {${WORD_COMMAND_PET_HP}:${TOOLTIP_HEALTH_COLOR}} health from a nest or one from the spores in the ground. {Lanternite Affinity}`,
             flavorText: 'Light has a voice. The small lights listen.',
             order: 18,
             tier: LIGHT_WORD_COMMAND_TIER,

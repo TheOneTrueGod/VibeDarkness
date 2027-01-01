@@ -1,5 +1,5 @@
 /**
- * Word: Command (0807) through the real order path: the caster speaks at a Lanternite Nest, three shielded bound
+ * Word: Command (0807) through the real order path: the caster speaks at a Lanternite Nest, three bound
  * Lanternites appear, the caster walks right and they trail behind (to the left), and they strike an enemy in
  * reach no more than once each quarter round within the first round.
  */
@@ -14,7 +14,6 @@ import {
 import { createTargetDummyAtWorld } from '../../fixtures/targetDummies';
 import { createUnitFromSpawnConfig } from '../../../game/units/index';
 import { peekPetState } from '../../../game/units/components/petComponent';
-import { SHIELD_BUFF_TYPE } from '../../../buffs/ShieldBuff';
 import { Light } from '../../../resources/Light';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { ROUND_DURATION } from '../../../game/gameConstants';
@@ -29,6 +28,7 @@ import {
     WORD_COMMAND_NEST_CHARACTER_ID,
     WORD_COMMAND_PET_COUNT,
     WORD_COMMAND_PET_DEF_ID,
+    WORD_COMMAND_PET_HP,
     WORD_COMMAND_WINDUP,
 } from '../../../card_defs/08_light_core/0807_WordCommand/0807Constants';
 
@@ -67,17 +67,17 @@ function boundLanternites(engine: GameEngine): Unit[] {
     });
 }
 
-let sawShieldedBatch = false;
+let sawFullBatch = false;
 let firstRoundDamage = 0;
 
 export const wordCommandScenario: ScenarioDefinition = {
     id: 'word_command_bind_follow_strike',
-    title: 'Word: Command (0807): binds three shielded Lanternites that trail behind and strike once each quarter round',
+    title: 'Word: Command (0807): binds three Lanternites that trail behind and strike once each quarter round',
     category: 'ability',
     maxDurationMs: Math.ceil((KEEP_ALIVE_AT + 1) * 1000),
 
     buildEngine() {
-        sawShieldedBatch = false;
+        sawFullBatch = false;
         firstRoundDamage = 0;
         const engine = buildTinyBattleEngine({ gridW: GRID_W, gridH: GRID_H, localPlayerId: P, grass: true });
 
@@ -125,9 +125,9 @@ export const wordCommandScenario: ScenarioDefinition = {
         const pets = boundLanternites(engine);
         if (
             pets.length === WORD_COMMAND_PET_COUNT
-            && pets.every((p) => p.buffs.some((b) => b._type === SHIELD_BUFF_TYPE))
+            && pets.every((p) => p.maxHp === WORD_COMMAND_PET_HP)
         ) {
-            sawShieldedBatch = true;
+            sawFullBatch = true;
         }
         const dummy = engine.getUnit(DUMMY_ID);
         if (dummy && engine.gameTime < ROUND_DURATION) firstRoundDamage = DUMMY_HP - dummy.hp;
@@ -136,7 +136,7 @@ export const wordCommandScenario: ScenarioDefinition = {
         const player = engine.getLocalPlayerUnit();
         if (!player) return false;
         const maxFirstRound = WORD_COMMAND_PET_COUNT * LANTERNITE_STRIKE_ATTACKS_PER_ROUND * STRIKE_DAMAGE;
-        return sawShieldedBatch
+        return sawFullBatch
             && pets.length === WORD_COMMAND_PET_COUNT
             && pets.every((p) => p.x < player.x)
             && firstRoundDamage > 0
@@ -148,7 +148,7 @@ export const wordCommandScenario: ScenarioDefinition = {
         const pets = boundLanternites(engine);
         return [
             `t=${engine.gameTime.toFixed(2)}s`,
-            `shieldedBatch=${sawShieldedBatch}`,
+            `fullBatch=${sawFullBatch}`,
             `pets=${pets.length}`,
             `player=(${player?.x.toFixed(0)},${player?.y.toFixed(0)})`,
             `petXs=[${pets.map((p) => p.x.toFixed(0)).join(',')}]`,

@@ -1,6 +1,6 @@
 /**
  * Word: Command (0807): the cast takes a Lanternite Nest or open ground. At a nest it tops the caster up to three bound
- * Lanternites, on the ground it adds one (pets of def `lanternite`), each in a 20 health Shield of Light, striking once each quarter round.
+ * Lanternites, on the ground it adds one (pets of def `lanternite`), each with `WORD_COMMAND_PET_HP` health, striking once each quarter round.
  */
 import { describe, expect, it } from 'vitest';
 import '../../../abilities/AbilityRegistry';
@@ -9,7 +9,7 @@ import { filterSelectTargetCandidates, getInteractiveTargetDefsFromTimings, reso
 import { isSelectTargetDef, type SelectTargetDef } from '../../../abilities/timingTargetDef';
 import type { CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
 import type { AbilityTimingInterval } from '../../../abilities/abilityTimings';
-import { SHIELD_BUFF_TYPE, type ShieldBuff } from '../../../buffs/ShieldBuff';
+import { SHIELD_BUFF_TYPE } from '../../../buffs/ShieldBuff';
 import { createUnitFromSpawnConfig } from '../../../game/units/index';
 import { peekPetState } from '../../../game/units/components/petComponent';
 import { isPetRevivable } from '../../../game/units/petHelpers';
@@ -28,8 +28,8 @@ import {
     WORD_COMMAND_NEST_CHARACTER_ID,
     WORD_COMMAND_PET_COUNT,
     WORD_COMMAND_PET_DEF_ID,
+    WORD_COMMAND_PET_HP,
     WORD_COMMAND_RANGE,
-    WORD_COMMAND_SHIELD_HP,
 } from './0807Constants';
 
 function setup(): { engine: GameEngine; player: Unit; nest: Unit } {
@@ -115,7 +115,7 @@ describe('Word: Command 0807', () => {
         expect(valid({ type: 'pixel', position: at })).toBe(false);
     });
 
-    it('a ground cast summons one shielded Lanternite there, never past the cap', () => {
+    it('a ground cast summons one Lanternite there, never past the cap', () => {
         const { engine, player } = setup();
         const position = { x: 180, y: 120 };
         for (let cast = 1; cast <= WORD_COMMAND_PET_COUNT + 1; cast++) {
@@ -124,12 +124,12 @@ describe('Word: Command 0807', () => {
             expect(pets).toHaveLength(Math.min(cast * WORD_COMMAND_GROUND_PET_COUNT, WORD_COMMAND_PET_COUNT));
             if (cast === 1) {
                 expect({ x: pets[0]!.x, y: pets[0]!.y }).toEqual(position);
-                expect(pets[0]!.buffs.some((b) => b._type === SHIELD_BUFF_TYPE)).toBe(true);
+                expect(pets[0]!.maxHp).toBe(WORD_COMMAND_PET_HP);
             }
         }
     });
 
-    it('binds three shielded Lanternites, and a recast only replaces the fallen', () => {
+    it('binds three Lanternites, and a recast only replaces the fallen', () => {
         const { engine, player, nest } = setup();
         bind(engine, player, nest);
         const first = boundLanternites(engine, player);
@@ -137,9 +137,9 @@ describe('Word: Command 0807', () => {
         for (const pet of first) {
             expect(pet.teamId).toBe(player.teamId);
             expect(pet.isUntargetable()).toBe(false);
-            const shield = pet.buffs.find((b) => b._type === SHIELD_BUFF_TYPE) as ShieldBuff | undefined;
-            expect(shield?.theme).toBe('light');
-            expect(shield?.remainingHp).toBe(WORD_COMMAND_SHIELD_HP);
+            expect(pet.maxHp).toBe(WORD_COMMAND_PET_HP);
+            expect(pet.hp).toBe(WORD_COMMAND_PET_HP);
+            expect(pet.buffs.some((b) => b._type === SHIELD_BUFF_TYPE)).toBe(false);
             // Same pacing as a wild Lanternite: one strike held, back each quarter round.
             expect(pet.abilityRuntime[LANTERNITE_STRIKE_ID]?.maxUses).toBe(1);
             expect(isPetRevivable(pet)).toBe(false);

@@ -2,7 +2,7 @@
  * Word: Command - the caster speaks a word of light at a Lanternite Nest, and three Lanternites answer, or at
  * open ground, and one answers. They
  * trail behind the caster in an arc (pet def `lanternite`, `followFormation`), each firing Lanternite Strike once
- * each quarter round at enemies in reach, wrapped in a 20 health Shield of Light. The darkness can still hunt them down;
+ * each quarter round at enemies in reach. The darkness can still hunt them down;
  * a recast at any nest only replaces the fallen, and a ground cast adds one, so the caster never walks with
  * more than three.
  */
@@ -11,6 +11,7 @@ import { unitOrOpenGroundValidator } from '../../../abilities/archetypes/deploya
 import { AbilityPhase } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import type { CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
+import { TOOLTIP_HEALTH_COLOR } from '../../../abilities/tooltipLineSegments';
 import { defineAbility } from '../../../abilities/defineAbility';
 import { spawnCasterChargeUpEffect } from '../../../abilities/casterChargeUpVisual';
 import { pickCloneSpawnPositions } from '../../../game/displacer/clonePlacement';
@@ -18,7 +19,7 @@ import { Effect } from '../../../game/effects/Effect';
 import type { EngineContext } from '../../../game/EngineContext';
 import type { ActiveAbility, ResolvedTarget } from '../../../game/types';
 import type { Unit } from '../../../game/units/Unit';
-import { countLivingPetsOfDef, summonPetForOwner, type PetSummonEngine } from '../../../game/units/petSpawn';
+import { countLivingPetsOfDef, summonPetForOwner, type PetSpawnEngine } from '../../../game/units/petSpawn';
 import { LANTERNITE_STRIKE_ATTACKS_PER_ROUND } from '../../0010_LanterniteStrike/0010Constants';
 import { unitRangeHitbox } from '../../../hitboxes';
 import { type CardDef } from '../../types';
@@ -36,8 +37,8 @@ import {
     WORD_COMMAND_NEST_CHARACTER_ID,
     WORD_COMMAND_PET_COUNT,
     WORD_COMMAND_PET_DEF_ID,
+    WORD_COMMAND_PET_HP,
     WORD_COMMAND_RANGE,
-    WORD_COMMAND_SHIELD_HP,
     WORD_COMMAND_SPAWN_MIN_SPACING,
     WORD_COMMAND_SPAWN_RING_INNER,
     WORD_COMMAND_SPAWN_RING_OUTER,
@@ -91,7 +92,7 @@ function targetGround(ctx: CastBehaviourTickContext): { x: number; y: number } |
     return ctx.target?.type === 'pixel' ? ctx.target.position ?? null : null;
 }
 
-/** Spawns the Lanternites the caster is missing round the nest, or just one at a ground point, each in its own Shield of Light. */
+/** Spawns the Lanternites the caster is missing round the nest, or just one at a ground point. */
 const bindLanternites = CastBehaviours.SpawnUnits({
     positions: (ctx) => {
         const eng = ctx.engine as EngineContext;
@@ -112,7 +113,7 @@ const bindLanternites = CastBehaviours.SpawnUnits({
         });
     },
     spawnOne: (ctx, at) =>
-        summonPetForOwner(ctx.engine as EngineContext & PetSummonEngine, ctx.caster, WORD_COMMAND_SUMMON, at, 'abilitySpawn'),
+        summonPetForOwner(ctx.engine as EngineContext & PetSpawnEngine, ctx.caster, WORD_COMMAND_SUMMON, at, 'abilitySpawn'),
     onSpawned: (ctx, _pet, _index, at) => {
         (ctx.engine as EngineContext).addEffect(lightPulse(at.x, at.y));
     },
@@ -188,9 +189,8 @@ export const WordCommandAbility = defineAbility({
 
     getTooltipText(): string[] {
         return [
-            `Summon {${WORD_COMMAND_PET_COUNT}} leafy friends from a nest or one from the spores in the ground`,
+            `Summon {${WORD_COMMAND_PET_COUNT}} leafy friends with {${WORD_COMMAND_PET_HP}:${TOOLTIP_HEALTH_COLOR}} health from a nest or one from the spores in the ground`,
             `They strike {${LANTERNITE_STRIKE_ATTACKS_PER_ROUND}} times a round`,
-            `Each gains a {*${WORD_COMMAND_SHIELD_HP}} shield`,
         ];
     },
 });
