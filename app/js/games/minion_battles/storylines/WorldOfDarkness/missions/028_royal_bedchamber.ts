@@ -9,7 +9,7 @@
  * Light comes from the lamps on the bars, which move in with them, so there are no wall crystals.
  *
  * The mission id is from before this fight existed. The Mission Map node sits on the cell block's eastern column,
- * clear of the line from the Long Walk to the walls campsite (which crosses the western one).
+ * with the Core Upgrade it unlocks north of it.
  */
 
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';

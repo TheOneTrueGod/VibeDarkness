@@ -20,7 +20,7 @@ import { getUnlockedMissionIds, getNextVictoryMissionId, getSideMissionIds } fro
 import { registerWorldOfDarknessSegments } from '../registerSegments';
 import { WorldOfDarknessStoryline } from '../WorldOfDarkness';
 import { TUTORIAL_COMBOS } from '../tutorials';
-import { castleMapPosition, sideBySideMapPositions, WOD_CH3_MIN_NODE_GAP_PX } from '../chapter3Map';
+import { castleMapPosition, WOD_CH3_TILE_PX, sideBySideMapPositions, WOD_CH3_MIN_NODE_GAP_PX } from '../chapter3Map';
 import { KENNEL_YARD_HUTS, SEGMENT_59_48_KENNEL_YARD } from '../MapSegments/castle/59_48_kennel_yard';
 import { SEGMENT_60_48_SPARRING_PIT } from '../MapSegments/castle/60_48_sparring_pit';
 import { SEGMENT_59_47_ARCHERY_GREEN } from '../MapSegments/castle/59_47_archery_green';
@@ -33,14 +33,9 @@ import { SEGMENT_60_44_CELL_BLOCK_NORTHEAST } from '../MapSegments/castle/60_44_
 import { SEGMENT_60_45_CELL_BLOCK_SOUTHEAST } from '../MapSegments/castle/60_45_cell_block_southeast';
 import { SEGMENT_60_46_COUNTING_SQUARE } from '../MapSegments/castle/60_46_counting_square';
 import {
-    CAMPSITE_CH3_CROSSROADS,
     CAMPSITE_CH3_CROSSROADS_MISSION_ID,
-    CAMPSITE_CH3_RESEARCH_MAX_TIER,
-    CAMPSITE_CH3_RESEARCH_MIN_TIER,
     CAMPSITE_CH3_TRAINING,
     CAMPSITE_CH3_TRAINING_MISSION_ID,
-    CAMPSITE_CH3_WALLS,
-    CAMPSITE_CH3_WALLS_MISSION_ID,
     type CampsiteMission,
     CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY,
     CAMPSITE_CH3_TRAINING_UPGRADE_OFFERS,
@@ -83,7 +78,11 @@ import {
 } from './018_kennels_and_range';
 import { OVERGROWN_GARDEN, OVERGROWN_GARDEN_MISSION_ID } from './019_overgrown_garden';
 import { GARDEN_HEART, GARDEN_HEART_MISSION_ID } from './020_garden_heart';
-import { CORE_UPGRADE_CH3_GARDEN_MISSION_ID, CORE_UPGRADE_CH3_TOWER_MISSION_ID } from '../questMissions/coreUpgrade';
+import {
+    CORE_UPGRADE_CH3_GARDEN_MISSION_ID,
+    CORE_UPGRADE_CH3_PRISON_MISSION_ID,
+    CORE_UPGRADE_CH3_TOWER_MISSION_ID,
+} from '../questMissions/coreUpgrade';
 import { CHAPEL_WING, CHAPEL_WING_MISSION_ID } from './021_chapel_wing';
 import { EAST_WALL_WALK, EAST_WALL_WALK_MISSION_ID } from './022_east_wall_walk';
 import { WIZARDS_TOWER, WIZARDS_TOWER_MISSION_ID } from './023_wizards_tower';
@@ -117,7 +116,7 @@ const CASTLE_MISSIONS: CastleMission[] = [
     OVERGROWN_GARDEN, GARDEN_HEART, CHAPEL_WING, EAST_WALL_WALK, WIZARDS_TOWER, WIZARDS_TOWER_WEST, COURT_MAGICIAN_TOWER,
     BARRACKS_WING, WEST_WALL_WALK, ROYAL_CHAMBERS, ROYAL_BEDCHAMBER,
 ];
-const CH3_CAMPSITES: CampsiteMission[] = [CAMPSITE_CH3_TRAINING, CAMPSITE_CH3_WALLS];
+const CH3_CAMPSITES: CampsiteMission[] = [CAMPSITE_CH3_TRAINING];
 
 function initMission(mission: CastleMission): GameEngine {
     resetGameObjectIdCounter(1);
@@ -222,23 +221,17 @@ describe('chapter 3 castle main path', () => {
     it('nodes sit on their castle tiles on the Mission Map', () => {
         expect(CASTLE_CROSSROADS.mapPosition).toEqual(castleMapPosition(61, 46));
         expect(GREAT_HALL.mapPosition).toEqual(castleMapPosition(61, 45));
-        expect(THE_KINGS_COURT.mapPosition).toEqual(castleMapPosition(61, 44));
+        // The King's Court and The Last Light run north from the great hall, evenly spaced and under a tile apart.
+        const [hall, court, last] = [GREAT_HALL, THE_KINGS_COURT, THE_LAST_LIGHT].map((m) => m.mapPosition!);
+        expect([court!.x, last!.x]).toEqual([hall!.x, hall!.x]);
+        expect(hall!.y - court!.y).toBeCloseTo(court!.y - last!.y);
+        expect(hall!.y - court!.y).toBeLessThan(WOD_CH3_TILE_PX);
         const ch3 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch3')!;
         expect(ch3.missionIds).toEqual(expect.arrayContaining([
             CASTLE_CROSSROADS_MISSION_ID, GREAT_HALL_MISSION_ID, THE_KINGS_COURT_MISSION_ID,
         ]));
         // The rest spot after the crossroads was taken off the map.
         expect(ch3.missionIds).not.toContain(CAMPSITE_CH3_CROSSROADS_MISSION_ID);
-    });
-
-    it('every chapter 3 castle campsite but the training one grants rank 11-12 core research', () => {
-        for (const campsite of CH3_CAMPSITES.filter((c) => c !== CAMPSITE_CH3_TRAINING)) {
-            const slots = campsite.postMissionStory.phrases.flatMap((p) => (p.type === 'choice' ? p.researchRewardSlots ?? [] : []));
-            expect(slots.length, campsite.missionId).toBeGreaterThan(0);
-            for (const slot of slots) {
-                expect(slot).toMatchObject({ tag: 'core', minTier: CAMPSITE_CH3_RESEARCH_MIN_TIER, maxTier: CAMPSITE_CH3_RESEARCH_MAX_TIER });
-            }
-        }
     });
 
     it('the training campsite recovers Hunger, then offers up to six Training upgrades to pick one from', () => {
@@ -598,9 +591,6 @@ describe('chapter 3 castle main path', () => {
         expect(magicianAfter(WIZARDS_TOWER_WEST_MISSION_ID)).toBe(false);
         expect(magicianAfter(WIZARDS_TOWER_MISSION_ID, WIZARDS_TOWER_WEST_MISSION_ID)).toBe(true);
 
-        // The east wall walk does not open the walls campsite.
-        expect(unlockedAfter([...throughChapel, victory(EAST_WALL_WALK_MISSION_ID)]).has(CAMPSITE_CH3_WALLS_MISSION_ID)).toBe(false);
-
         // Continue stays on the main path after the crossroads, and through both tower halves after the chapel.
         expect(getNextVictoryMissionId(CASTLE_CROSSROADS_MISSION_ID, [WorldOfDarknessStoryline])).toBe(GREAT_HALL_MISSION_ID);
         expect(getNextVictoryMissionId(CHAPEL_WING_MISSION_ID, [WorldOfDarknessStoryline])).toBe(WIZARDS_TOWER_MISSION_ID);
@@ -716,10 +706,11 @@ describe('chapter 3 castle main path', () => {
         engine.destroy();
     });
 
-    it('a Core Upgrade opens after the garden heart, and another after the court magician', () => {
+    it('a Core Upgrade opens after the garden heart, the court magician and the jailor', () => {
         for (const [boss, upgrade] of [
             [GARDEN_HEART_MISSION_ID, CORE_UPGRADE_CH3_GARDEN_MISSION_ID],
             [COURT_MAGICIAN_TOWER_MISSION_ID, CORE_UPGRADE_CH3_TOWER_MISSION_ID],
+            [ROYAL_BEDCHAMBER_MISSION_ID, CORE_UPGRADE_CH3_PRISON_MISSION_ID],
         ] as const) {
             expect(MISSION_MAP[upgrade]?.missionType, upgrade).toBe('coreUpgrade');
             expect(getUnlockedMissionIds(WorldOfDarknessStoryline, THROUGH_COURTYARD).has(upgrade), upgrade).toBe(false);
@@ -731,7 +722,7 @@ describe('chapter 3 castle main path', () => {
         const ch3 = WorldOfDarknessStoryline.chapters!.find((c) => c.id === 'wod_ch3')!;
         expect(ch3.missionIds).toEqual(expect.arrayContaining([
             OVERGROWN_GARDEN_MISSION_ID, GARDEN_HEART_MISSION_ID, CHAPEL_WING_MISSION_ID, EAST_WALL_WALK_MISSION_ID,
-            CAMPSITE_CH3_WALLS_MISSION_ID, WIZARDS_TOWER_MISSION_ID, WIZARDS_TOWER_WEST_MISSION_ID,
+            WIZARDS_TOWER_MISSION_ID, WIZARDS_TOWER_WEST_MISSION_ID,
             COURT_MAGICIAN_TOWER_MISSION_ID,
             BARRACKS_WING_MISSION_ID, WEST_WALL_WALK_MISSION_ID, ROYAL_CHAMBERS_MISSION_ID, ROYAL_BEDCHAMBER_MISSION_ID,
         ]));
@@ -776,10 +767,9 @@ describe('chapter 3 castle main path', () => {
         expect(WIZARDS_TOWER.mapPosition).toEqual(castleMapPosition(63, 45));
         expect(WIZARDS_TOWER_WEST.mapPosition).toEqual(castleMapPosition(62, 45));
         expect(COURT_MAGICIAN_TOWER.mapPosition).toEqual(castleMapPosition(62.5, 44.5));
-        expect(CAMPSITE_CH3_WALLS.mapPosition).toEqual(castleMapPosition(61, 43));
     });
 
-    it('the prison branch: crossroads -> the intake -> the long walk -> lights out -> the jailor, with the walls campsite after the long walk', () => {
+    it('the prison branch: crossroads -> the intake -> the long walk -> lights out -> the jailor', () => {
         const unlockedAfter = (results: MissionResult[]) => getUnlockedMissionIds(WorldOfDarknessStoryline, results);
         const chain = [BARRACKS_WING_MISSION_ID, WEST_WALL_WALK_MISSION_ID, ROYAL_CHAMBERS_MISSION_ID, ROYAL_BEDCHAMBER_MISSION_ID];
 
@@ -788,8 +778,6 @@ describe('chapter 3 castle main path', () => {
             const unlocked = unlockedAfter(results);
             expect(unlocked.has(chain[i]!), chain[i]).toBe(true);
             for (const later of chain.slice(i + 1)) expect(unlocked.has(later), `${later} after ${chain[i]}`).toBe(false);
-            // The Long Walk (chain[1]) opens the walls campsite.
-            expect(unlocked.has(CAMPSITE_CH3_WALLS_MISSION_ID), `walls campsite at ${chain[i]}`).toBe(i >= 2);
             results = [...results, victory(chain[i]!)];
         }
         // The prison branch does not open the tower branch past the chapel.

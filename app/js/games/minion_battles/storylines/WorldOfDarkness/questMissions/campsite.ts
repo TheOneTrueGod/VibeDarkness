@@ -62,8 +62,6 @@ export const CAMPSITE_CH3_CROSSROADS_MISSION_ID = 'campsite_ch3_crossroads';
  * old `_a` suffix (there used to be two) so saved results still match.
  */
 export const CAMPSITE_CH3_TRAINING_MISSION_ID = 'campsite_ch3_training_a';
-/** Chapter 3 campsite on the north wall, after the winding west wall walk. */
-export const CAMPSITE_CH3_WALLS_MISSION_ID = 'campsite_ch3_walls';
 /** Chapter 3 campsites grant rank 11 or 12 research: new first abilities or upgrades to them. */
 export const CAMPSITE_CH3_RESEARCH_MIN_TIER = 11;
 export const CAMPSITE_CH3_RESEARCH_MAX_TIER = 12;
@@ -244,15 +242,4 @@ export const CAMPSITE_CH3_TRAINING = new CampsiteMission(
         hungerRecovery: CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY,
         description: trainingCampsiteDescription(CAMPSITE_CH3_TRAINING_HUNGER_RECOVERY),
     },
-);
-
-/**
- * On the north wall, above the throne room: the west wall walk unlocks it. The line to it runs up and
- * inward from the wall walk, so keep the royal-chamber nodes below it.
- */
-export const CAMPSITE_CH3_WALLS = new CampsiteMission(
-    CAMPSITE_CH3_WALLS_MISSION_ID,
-    castleMapPosition(61, 43),
-    campsiteResearchSlots(CAMPSITE_CH3_RESEARCH_MIN_TIER, CAMPSITE_CH3_RESEARCH_MAX_TIER, CH3_REST_SPOT_ALLOW_TAGS),
-    { disabled: MISSION_MAP_DISABLED },
 );

@@ -177,3 +177,12 @@ export const CORE_UPGRADE_CH3_TOWER = new CoreUpgradeMission(
     castleMapPosition(62.5, 43.5),
     { picks: 1 },
 );
+
+/** After The Last Name: north of its node, above the prison yard. */
+export const CORE_UPGRADE_CH3_PRISON_MISSION_ID = 'core_upgrade_ch3_prison';
+
+export const CORE_UPGRADE_CH3_PRISON = new CoreUpgradeMission(
+    CORE_UPGRADE_CH3_PRISON_MISSION_ID,
+    castleMapPosition(60, 43.5),
+    { picks: 1 },
+);

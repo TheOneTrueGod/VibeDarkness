@@ -93,10 +93,20 @@ export const WOD_CH3_MAP_BACKGROUND: SegmentGridMapBackgroundDef = {
 };
 
 /**
- * The Last Light: east of The King's Court, which leads to it. Its rooms (the great hall to the chapel altar) are
+ * How much less than a tile (map px) separates the main path's last nodes, The Great Hall (61_45) -> The King's Court
+ * -> The Last Light: enough that the last node's circle stays inside the north moat.
+ */
+const KING_NODE_GAP_TRIM_PX = 14;
+const KING_NODE_GAP_ROWS = 1 - KING_NODE_GAP_TRIM_PX / WOD_CH3_TILE_PX;
+
+/** The King's Court: on the throne room, north of The Great Hall. */
+export const WOD_CH3_THE_KINGS_COURT_TILE = { col: 61, row: 45 - KING_NODE_GAP_ROWS } as const;
+
+/**
+ * The Last Light: north of The King's Court, which leads to it. Its rooms (the great hall to the chapel altar) are
  * crowded with nodes and edges already, so the node does not sit on them.
  */
-export const WOD_CH3_THE_LAST_LIGHT_TILE = { col: 62, row: 44 } as const;
+export const WOD_CH3_THE_LAST_LIGHT_TILE = { col: 61, row: 45 - 2 * KING_NODE_GAP_ROWS } as const;
 
 /**
  * Pick the Orchard: on the orchard (63_48), right of The Overgrown Garden (centre of the herb garden, 62_48),

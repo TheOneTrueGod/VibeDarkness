@@ -1,7 +1,6 @@
 /**
  * The Long Walk - Chapter 3, second mission of the prison wing. From the portcullis (58_46) round by the south, through
  * the drain room and up the long lane beside the open cells (58_45) to the winch room and the door into the cell block.
- * The walls campsite unlocks after it (as after the east wall walk).
  *
  * Its one new thing: the floor and the walls. Arrow slits, pale stones that set them off and iron rings do what they do
  * to anybody, so the party can turn them on the rats that keep coming, on the husks and on the Warden. Three sets of bars

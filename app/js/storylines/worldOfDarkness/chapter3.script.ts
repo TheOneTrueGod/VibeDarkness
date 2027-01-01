@@ -141,6 +141,7 @@ export const chapter3Scripts = {
     campsite_ch3: coreUpgradeScript,
     core_upgrade_ch3_garden: coreUpgradeScript,
     core_upgrade_ch3_tower: coreUpgradeScript,
+    core_upgrade_ch3_prison: coreUpgradeScript,
     east_of_the_cave: {
         name: 'East of the Cave',
         description:
@@ -245,7 +246,6 @@ export const chapter3Scripts = {
         },
         preMissionStory: preMissionLine('Stairs climb from the breach onto the wall. Far along it, a tower door glows faintly.'),
     },
-    campsite_ch3_walls: campsiteScript,
     // TODO(story): placeholder copy for the two halves of the wizard's tower.
     wizards_tower: {
         name: "The Wizard's Tower",
@@ -283,23 +283,22 @@ export const chapter3Scripts = {
     // The prison wing: The Intake, The Long Walk, Lights Out, then the Jailor.
     barracks_wing: {
         name: 'The Intake',
-        description: 'The barracks were turned into the way into a prison. Somebody in there is still counting.',
+        description: 'The barracks and the prison lie before you',
         objectives: {
             defeat_warden_square: 'Defeat the Iron Warden in the counting square',
             defeat_warden_winch: 'Defeat the Iron Warden at the winch',
             reach_exit: 'Leave through the portcullis',
         },
         preMissionStory: preMissionLine(
-            'The barracks door is barred. The bar is on the outside.',
-            'Inside, the bunks are made. On each pillow lies a belt, folded, with the buckle cut off.',
-            'A ledger lies open on the table. Name. Crime. Door.',
-            'The first page is thieves. The second page is cooks, and a stable boy. Under crime, someone has written: looked at me.',
-            'Above you, something heavy drags across the floor. It stops. It starts to count.',
+            'The barracks door is barred from the outside.  Inside, the bunks are made.\n' +
+            'A ledger lies open on the table. Name. Crime. Cell Number.\n' +
+            'The first page is thieves. The second page is cooks, and a stable boy.  The third page is guards.\n' +
+						'Under crime, someone has written: looked at me.  In the distance, you hear chains dragging across the floor.',
         ),
     },
     west_wall_walk: {
         name: 'The Long Walk',
-        description: 'Past the portcullis a long lane climbs beside the open cells to the door of the cell block.',
+        description: 'You wind your way through the prison, past the former inmates.',
         objectives: {
             turn_drain_winch: 'Turn the winch in the drain room',
             turn_cell_winch: 'Turn the winch in the open cell',
@@ -307,14 +306,13 @@ export const chapter3Scripts = {
             reach_exit: 'Go through the cell block door',
         },
         preMissionStory: preMissionLine(
-            'Past the portcullis the lane is long, and every lamp in it is lit.',
-            'There are pale stones in the floor. Somebody has scrubbed around them for years, and never on them.',
-            'Something small runs behind the wall. Then something else. Then a great many.',
+            'Past the portcullis the lane is long, and every lamp in it is lit.\n' +
+            'The shadows scurry, and the sound becomes louder and louder as you progress.',
         ),
     },
     royal_chambers: {
         name: 'Lights Out',
-        description: "The king's own rooms are a cell block now. The winch for the yard gate is in the keeper's office.",
+        description: "The guest rooms are a cell block now, and the shadows of the wardens continue their vigil.",
         objectives: {
             turn_winch: "Turn the winch in the keeper's office",
             defeat_head_warden: 'Defeat the Head Warden',

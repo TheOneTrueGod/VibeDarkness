@@ -18,11 +18,11 @@ import {
     CAMPSITE_MISSION_ID,
     CAMPSITE_2_MISSION_ID,
     CAMPSITE_CH3_TRAINING_MISSION_ID,
-    CAMPSITE_CH3_WALLS_MISSION_ID,
 } from './questMissions/campsite';
 import {
     CORE_UPGRADE_CH3_GARDEN_MISSION_ID,
     CORE_UPGRADE_CH3_MISSION_ID,
+    CORE_UPGRADE_CH3_PRISON_MISSION_ID,
     CORE_UPGRADE_CH3_TOWER_MISSION_ID,
 } from './questMissions/coreUpgrade';
 import {
@@ -291,9 +291,7 @@ export const WorldOfDarknessStoryline: StorylineDef = {
         { fromMissionId: BARRACKS_WING_MISSION_ID, result: 'victory', toMissionId: WEST_WALL_WALK_MISSION_ID },
         { fromMissionId: WEST_WALL_WALK_MISSION_ID, result: 'victory', toMissionId: ROYAL_CHAMBERS_MISSION_ID },
         { fromMissionId: ROYAL_CHAMBERS_MISSION_ID, result: 'victory', toMissionId: ROYAL_BEDCHAMBER_MISSION_ID },
-        // The west wall walk unlocks the walls campsite. Listed after the royal chambers edge,
-        // so Continue after the wall walk goes into the royal chambers.
-        { fromMissionId: WEST_WALL_WALK_MISSION_ID, result: 'victory', toMissionId: CAMPSITE_CH3_WALLS_MISSION_ID },
+        { fromMissionId: ROYAL_BEDCHAMBER_MISSION_ID, result: 'victory', toMissionId: CORE_UPGRADE_CH3_PRISON_MISSION_ID },
     ],
     questSlotBanks: [
         WOD_CRYSTAL_CORRUPTION_BANK,
@@ -348,10 +346,11 @@ export const WorldOfDarknessStoryline: StorylineDef = {
                 KENNELS_AND_RANGE_MISSION_ID, TRAINING_GROUNDS_MISSION_ID, CAMPSITE_CH3_TRAINING_MISSION_ID,
                 OVERGROWN_GARDEN_MISSION_ID, GARDEN_HEART_MISSION_ID, CORE_UPGRADE_CH3_GARDEN_MISSION_ID,
                 CASTLE_CROSSROADS_MISSION_ID,
-                CHAPEL_WING_MISSION_ID, EAST_WALL_WALK_MISSION_ID, CAMPSITE_CH3_WALLS_MISSION_ID,
+                CHAPEL_WING_MISSION_ID, EAST_WALL_WALK_MISSION_ID,
                 WIZARDS_TOWER_MISSION_ID, WIZARDS_TOWER_WEST_MISSION_ID, COURT_MAGICIAN_TOWER_MISSION_ID,
                 CORE_UPGRADE_CH3_TOWER_MISSION_ID,
                 BARRACKS_WING_MISSION_ID, WEST_WALL_WALK_MISSION_ID, ROYAL_CHAMBERS_MISSION_ID, ROYAL_BEDCHAMBER_MISSION_ID,
+                CORE_UPGRADE_CH3_PRISON_MISSION_ID,
                 GREAT_HALL_MISSION_ID, THE_KINGS_COURT_MISSION_ID, THE_LAST_LIGHT_MISSION_ID,
             ],
             mapBackground: WOD_CH3_MAP_BACKGROUND,

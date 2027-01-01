@@ -27,6 +27,7 @@ import { GAOL_LAMP_TILE_DEFAULTS, WINCH_TILE_DEFAULTS } from '../../specialTileD
 import { MISSION_MAP_DISABLED, type BattleObjectiveDef, type VictoryCondition } from '../../types';
 import { SEGMENT_61_44_THRONE_ROOM } from '../MapSegments/castle/61_44_throne_room';
 import { SEGMENT_61_45_CHASM_BRIDGE } from '../MapSegments/castle/61_45_chasm_bridge';
+import { WOD_CH3_THE_KINGS_COURT_TILE } from '../chapter3Map';
 import { fallenKingBossSetup } from './castle/castleBosses';
 import { CASTLE_EXIT_OBJECTIVE_ID, castlePoi, defineCastleMission } from './castle/castleMission';
 import { cellCentre } from './castle/castleSpawnPresets';
@@ -154,7 +155,7 @@ export const THE_KINGS_COURT = defineCastleMission({
     preMissionStory: SCRIPT.preMissionStory,
     rooms: [SEGMENT_61_44_THRONE_ROOM.id, SEGMENT_61_45_CHASM_BRIDGE.id],
     // On the throne room, as the board has the Great Hall's node.
-    mapNode: { col: SEGMENT_61_44_THRONE_ROOM.gridCol, row: SEGMENT_61_44_THRONE_ROOM.gridRow },
+    mapNode: WOD_CH3_THE_KINGS_COURT_TILE,
     entry: castlePoi(SEGMENT_61_44_THRONE_ROOM, '61_44_audience'),
     spawnPreset: 'castle_scripted',
     wallCrystals: false,
