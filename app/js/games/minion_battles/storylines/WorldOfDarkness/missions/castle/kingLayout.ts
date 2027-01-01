@@ -165,8 +165,8 @@ function volleysIn(room: number, area: CellArea, patterns: readonly EdgeVolleyPa
 
 // --- The pieces -------------------------------------------------------------------
 
-/** The Great Hall mission's first, easy pace: one piece a second, and a second to see where it goes. */
-const PIECE_TEMPO: ChessBoardTempo = { moveIntervalSec: 1, activationLeadSec: 1, piecesPerActivation: 1 };
+/** The Great Hall mission's first, easy pace: one piece a second. */
+const PIECE_TEMPO: Partial<ChessBoardTempo> = { moveIntervalSec: 1, piecesPerActivation: 1 };
 /** Who comes out of the dark, in turn. */
 const PIECES_IN_TURN: readonly BoardMovesetId[] = ['knight', 'pawn', 'rook', 'pawn', 'bishop', 'pawn'];
 /** From a place coming free to the next piece: two seconds. */

@@ -8,7 +8,8 @@ import { getAbility } from '../abilities/AbilityRegistry';
 import { Buff, type BuffExpireContext, type BuffSerialized } from './Buff';
 import { applyUnitHitPause, resolveHitImpactSeconds } from './hitPause';
 import type { Unit } from '../game/units/Unit';
-import { isImmuneToForcedMovement } from '../game/units/unitTag';
+import { isGridBound, isImmuneToForcedMovement } from '../game/units/unitTag';
+import { settleOnGrid } from '../game/units/gridBound';
 import { computeForcedDisplacement } from '../game/forceMove';
 import { knockbackCtxFromEngine, tryApplyKnockbackByTier } from '../crowdControl/knockbackKeywords';
 import { LIFTED_BUFF_TYPE } from './liftedBuffType';
@@ -100,7 +101,9 @@ export class LiftedBuff extends Buff {
     }
 
     override onBeforeExpire(unit: Unit, ctx: BuffExpireContext): void {
-        if (this.horizontalTarget && !isImmuneToForcedMovement(unit)) {
+        if (this.horizontalTarget && isGridBound(unit)) {
+            settleOnGrid(unit, ctx, this.horizontalTarget);
+        } else if (this.horizontalTarget && !isImmuneToForcedMovement(unit)) {
             const tm = ctx.terrainManager;
             const grid = tm?.grid ?? null;
             const towardX = this.horizontalTarget.x;

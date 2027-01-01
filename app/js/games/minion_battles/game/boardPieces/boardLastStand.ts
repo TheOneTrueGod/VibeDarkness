@@ -3,7 +3,7 @@
  *
  * 1. **Guard.** A hit that would kill the piece leaves it at 1 HP (`registerLethalDamageGuard`); the next tick answers.
  * 2. **Castle**, while another board piece of its side lives: they trade squares, it heals and the other pays for it.
- *    The partner is the one standing furthest from the enemy. Pieces playing a move are waited for.
+ *    The partner is the one standing furthest from the enemy. Pieces on the move are waited for.
  *    `board_piece_castled` is emitted and the stand is over, ready for the next killing blow.
  * 3. **Leave**, once it is the last: it departs by air over the far end of its board (`units/departure.ts`).
  */
@@ -16,7 +16,7 @@ import { registerLethalDamageGuard, applyDamageToUnitDetailed } from '../units/u
 import { startDeparture } from '../units/departure';
 import { areEnemies } from '../teams';
 import type { BoardCastleDef, BoardLastStandDef } from './boardTypes';
-import { isPlayingBoardMove } from './boardPieceActivation';
+import { cancelBoardPieceActivation, isPlayingBoardMove } from './boardPieceActivation';
 import { spawnBoardLandingVfx, spawnBoardNotationVfx } from './boardPieceVfx';
 
 registerLethalDamageGuard((unit) => {
@@ -25,6 +25,11 @@ registerLethalDamageGuard((unit) => {
     state.lastStand ??= { stage: 'triggered' };
     return true;
 });
+
+/** Between two squares: playing a move, pushed or flung. */
+function isOnTheWay(unit: Unit): boolean {
+    return isPlayingBoardMove(unit) || unit.isInKnockback() || unit.isInHoverFlight();
+}
 
 /** The other living board pieces of its side. */
 function fellowPieces(unit: Unit, units: readonly Unit[]): Unit[] {
@@ -41,8 +46,7 @@ function safest(unit: Unit, pieces: readonly Unit[], units: readonly Unit[]): Un
 function castle(unit: Unit, partner: Unit, def: BoardCastleDef, ctx: UnitComponentContext): void {
     // Telegraphed moves were planned from the old squares.
     for (const piece of [unit, partner]) {
-        const state = boardPieceStateOf(piece);
-        if (state) state.pending = null;
+        cancelBoardPieceActivation(ctx.engine, piece);
         piece.clearMovement();
     }
     const from = { x: unit.x, y: unit.y };
@@ -73,16 +77,16 @@ export function tickBoardLastStand(unit: Unit, ctx: UnitComponentContext): void 
     const state = boardPieceStateOf(unit);
     const def = boardPieceOptionsOf(unit)?.lastStand;
     if (!state || !def || state.lastStand?.stage !== 'triggered') return;
-    if (!unit.isAlive() || isPlayingBoardMove(unit)) return;
+    if (!unit.isAlive() || isOnTheWay(unit)) return;
 
     const fellows = fellowPieces(unit, ctx.units);
     if (fellows.length === 0) {
-        state.pending = null;
+        cancelBoardPieceActivation(ctx.engine, unit);
         state.lastStand = { stage: 'departing' };
         startDeparture(ctx.engine, unit, def.exit, exitPoint(unit, state, def));
         return;
     }
-    const still = fellows.filter((u) => !isPlayingBoardMove(u));
+    const still = fellows.filter((u) => !isOnTheWay(u));
     const partner = safest(unit, still, ctx.units);
     if (!partner) return;
     state.lastStand = null;

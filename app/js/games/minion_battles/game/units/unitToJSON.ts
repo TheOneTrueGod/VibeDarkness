@@ -143,6 +143,7 @@ export function serializeUnit(unit: Unit, currentGameTick: number): Record<strin
             ...(unit.knockback.collideWithUnits ? { collideWithUnits: true } : {}),
             ...(unit.knockback.bounceOffTerrain ? { bounceOffTerrain: true } : {}),
             ...(unit.knockback.iFramesWhileAirborne ? { iFramesWhileAirborne: true } : {}),
+            ...(unit.knockback.gridPush ? { gridPush: { ...unit.knockback.gridPush } } : {}),
             ...(unit.knockback.unitCollisionStartFraction != null && unit.knockback.unitCollisionStartFraction > 0
                 ? { unitCollisionStartFraction: unit.knockback.unitCollisionStartFraction }
                 : {}),

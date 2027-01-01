@@ -2,18 +2,17 @@
  * BoardView: what a board piece sees when it plans a move. Which cells are squares it may stand on, which are
  * strike-only cells it may hit but not enter (the moat round a chessboard), and who stands where.
  *
- * Occupancy is read from unit positions: a unit stands on the cell its centre is in, and a piece playing its move on
- * the cell it will land on. A hostile is something to
+ * Occupancy is read from unit positions: a unit stands on the cell its centre is in, and a piece on the move
+ * (its own, or pushed) on the cell it will land on (`claimedCell`). A hostile is something to
  * capture; anything else that is not Intangible (other pieces, allied enemies, neutral units) blocks like a piece.
  * Squares reserved by other pieces' pending moves block too, so two activations never pick the same square.
  */
 
 import type { Unit } from '../units/Unit';
 import { areEnemies } from '../teams';
-import { boardPieceStateOf } from '../units/components/boardPiece';
-import { CELL_SIZE } from '../../terrain/TerrainGrid';
+import { claimedCell } from '../units/gridBound';
 import type { BoardBounds, BoardCell } from './boardTypes';
-import { cellKey } from './boardTypes';
+import { cellKey, inBounds } from './boardTypes';
 
 export type BoardOccupant = { kind: 'hostile'; unit: Unit } | { kind: 'blocker' } | null;
 
@@ -30,31 +29,12 @@ export interface BoardView {
     readonly bounds?: BoardBounds;
 }
 
-export function unitCell(unit: { x: number; y: number }): BoardCell {
-    return { col: Math.floor(unit.x / CELL_SIZE), row: Math.floor(unit.y / CELL_SIZE) };
-}
-
-export function cellCentre(cell: BoardCell): { x: number; y: number } {
-    return { x: cell.col * CELL_SIZE + CELL_SIZE / 2, y: cell.row * CELL_SIZE + CELL_SIZE / 2 };
-}
-
-export function inBounds(bounds: BoardBounds, cell: BoardCell, margin = 0): boolean {
-    return (
-        cell.col >= bounds.col - margin &&
-        cell.col < bounds.col + bounds.files + margin &&
-        cell.row >= bounds.row - margin &&
-        cell.row < bounds.row + bounds.ranks + margin
-    );
-}
+export { cellOf as unitCell, centreOfCell as cellCentre } from '../units/gridBound';
+export { inBounds };
 
 /** Units that take part in occupancy: alive, in play and not Intangible. */
 function standsOnBoard(unit: Unit): boolean {
     return unit.isAlive() && !unit.isUntargetable();
-}
-
-/** The cell a unit takes up: where it lands for a piece playing its move, else the one its centre is in. */
-function occupiedCell(unit: Unit): BoardCell {
-    return boardPieceStateOf(unit)?.activeMove?.to ?? unitCell(unit);
 }
 
 export interface BuildBoardViewOptions {
@@ -76,7 +56,8 @@ export function buildBoardView(opts: BuildBoardViewOptions): BoardView {
     const hostiles: { unit: Unit; cell: BoardCell }[] = [];
     for (const u of opts.units) {
         if (u === mover || !standsOnBoard(u)) continue;
-        const cell = occupiedCell(u);
+        const cell = claimedCell(u);
+        if (!cell) continue;
         const key = cellKey(cell);
         if (areEnemies(mover.teamId, u.teamId) && !u.isInvincible()) {
             // A hostile and a blocker on one cell: the hostile wins (it is what a capture would hit).

@@ -46,6 +46,7 @@ export type GameEventType =
     | 'control_released'
     | 'forced_movement_unit_collision'
     | 'forced_movement_terrain_collision'
+    | 'grid_bump'
     | 'unit_slam_landed'
     | 'unit_grabbed'
     | 'unit_grab_released'
@@ -66,7 +67,8 @@ export type GameEventType =
     | 'board_piece_moved'
     | 'board_piece_castled'
     | 'unit_departing'
-    | 'unit_departed';
+    | 'unit_departed'
+    | 'unit_transformed';
 
 /** Optional combat VFX hint — does not change damage rules. */
 export const DAMAGE_VISUAL_KIND_DAYLIGHT = 'daylight' as const;
@@ -394,6 +396,14 @@ export interface ForcedMovementUnitCollisionEvent {
     source: KnockbackSource;
 }
 
+/** A grid-bound unit was pushed into something (`units/gridBound.ts`): `blockerId`, or the end of its squares. */
+export interface GridBumpEvent {
+    unitId: string;
+    blockerId?: string;
+    impact: { x: number; y: number };
+    source: KnockbackSource;
+}
+
 export interface ForcedMovementTerrainCollisionEvent {
     unitId: string;
     impact: { x: number; y: number };
@@ -580,6 +590,13 @@ export interface UnitDepartureEvent {
     unitId: string;
 }
 
+/** A unit became another kind of unit (`units/transformUnit.ts`). */
+export interface UnitTransformedEvent {
+    unitId: string;
+    fromCharacterId: string;
+    characterId: string;
+}
+
 export interface TileDarknessChangedEvent {
     col: number;
     row: number;
@@ -626,6 +643,7 @@ export type GameEventDataMap = {
     control_released: ControlChangedEvent;
     forced_movement_unit_collision: ForcedMovementUnitCollisionEvent;
     forced_movement_terrain_collision: ForcedMovementTerrainCollisionEvent;
+    grid_bump: GridBumpEvent;
     unit_slam_landed: UnitSlamLandedEvent;
     unit_grabbed: UnitGrabbedEvent;
     unit_grab_released: UnitGrabReleasedEvent;
@@ -648,6 +666,7 @@ export type GameEventDataMap = {
     board_piece_castled: BoardPieceCastledEvent;
     unit_departing: UnitDepartureEvent;
     unit_departed: UnitDepartureEvent;
+    unit_transformed: UnitTransformedEvent;
 };
 
 type EventCallback<T extends GameEventType> = (data: GameEventDataMap[T]) => void;

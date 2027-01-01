@@ -1,5 +1,5 @@
 import type { Unit } from './Unit';
-import { isImmuneToForcedMovement } from './unitTag';
+import { isGridBound, isImmuneToForcedMovement } from './unitTag';
 import { resistsNudge } from '../../crowdControl/ccArmourState';
 import type { TerrainGrid } from '../../terrain/TerrainGrid';
 import type { TerrainManager } from '../../terrain/TerrainManager';
@@ -36,7 +36,7 @@ export function clampNudgeVectorToTerrain(
 
 /**
  * Apply a non-interrupting nudge to a unit. Does not clear movement path or active abilities;
- * no tier gate and no armour spent. Units immune to forced movement, units inside a juggernaut window at
+ * no tier gate and no armour spent. Units immune to forced movement, grid-bound units, units inside a juggernaut window at
  * `gameTime`, and bosses whose CC armour is up (or CcImmune; `resistsNudge`) are not nudged; an Exposed boss is.
  * Returns true if the nudge was applied.
  */
@@ -46,7 +46,7 @@ export function applyNudgeToUnit(
     durationSeconds: number,
     gameTime: number,
 ): boolean {
-    if (isImmuneToForcedMovement(unit) || unit.isInJuggernautWindow(gameTime) || resistsNudge(unit)) {
+    if (isImmuneToForcedMovement(unit) || isGridBound(unit) || unit.isInJuggernautWindow(gameTime) || resistsNudge(unit)) {
         return false;
     }
     unit.nudge = {

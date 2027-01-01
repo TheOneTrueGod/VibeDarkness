@@ -18,10 +18,11 @@ export const CHESS_STRIKE_DAMAGE = 4;
 export const CHESS_STRIKE_KNOCKBACK_TIER = 2;
 
 // ---- Board Move timeline (seconds on the piece's local clock) ----
+// It lands, and strikes, 0.3 s after it sets off. With the forecast before it (`BOARD_PIECE_ACTIVATION_LEAD_SEC`) that is 0.6 s.
 /** The piece wakes and leaves its square. */
-export const BOARD_MOVE_LIFT_SEC = 0.15;
+export const BOARD_MOVE_LIFT_SEC = 0.05;
 /** Square to square. */
-export const BOARD_MOVE_TRAVEL_SEC = 0.35;
+export const BOARD_MOVE_TRAVEL_SEC = 0.25;
 /** Landing settle (and the lunge of a strike from the board's edge). */
 export const BOARD_MOVE_SETTLE_SEC = 0.2;
 export const BOARD_MOVE_TRAVEL_START = BOARD_MOVE_LIFT_SEC;

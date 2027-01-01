@@ -3,6 +3,7 @@ import { isCcImmune, isImmuneToForcedMovement } from '../game/units/unitTag';
 import { ExposedBuff } from '../buffs/ExposedBuff';
 import { getDirectionFromTo } from '../abilities/targetHelpers';
 import { getEffectiveHardCcThreshold, onSuccessfulHardCcLand, recordHardCcArmourEvent } from './ccArmourState';
+import { KNOCKBACK_SLIDE_DISPLACEMENT_FRACTION, KNOCKBACK_TOTAL_DISPLACEMENT_FACTOR } from './ccConstants';
 import type { ApplyKnockbackParams } from '../game/units/unitTypes';
 
 export type ForcedMovementCollisionOpts = Pick<
@@ -38,10 +39,7 @@ export function getKnockbackTierDef(tier: number): KnockbackTierDef | null {
     return KNOCKBACK_TIER_DEFS[tier] ?? null;
 }
 
-/** Slide phase applies half the air vector; total displacement = air + slide = (1 + this) × vector magnitude. */
-export const KNOCKBACK_SLIDE_DISPLACEMENT_FRACTION = 0.5;
-
-export const KNOCKBACK_TOTAL_DISPLACEMENT_FACTOR = 1 + KNOCKBACK_SLIDE_DISPLACEMENT_FRACTION;
+export { KNOCKBACK_SLIDE_DISPLACEMENT_FRACTION, KNOCKBACK_TOTAL_DISPLACEMENT_FACTOR };
 
 // ---- Result type ----
 

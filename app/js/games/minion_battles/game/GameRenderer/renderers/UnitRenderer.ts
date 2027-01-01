@@ -71,6 +71,8 @@ const Z_HIDDEN_HIT_FLASH = Z_UNITS + 0.2;
 
 export class UnitRenderer {
     private unitVisuals: Map<string, Container> = new Map();
+    /** The kind each visual was drawn for: a unit that turns into another kind is drawn anew (`transformUnit`). */
+    private unitVisualKinds: Map<string, string> = new Map();
     /** Local-only display wiggle per unit (defs with `displayWiggleRadius`); never serialized or synced. */
     private unitWiggles: Map<string, DisplayWiggle> = new Map();
     /** Running wall-time fade-ins, by unit id (`unitFadeIn.ts`). */
@@ -239,10 +241,16 @@ export class UnitRenderer {
 
         for (const unit of units) {
             let visual = this.unitVisuals.get(unit.id);
+            if (visual && this.unitVisualKinds.get(unit.id) !== unit.characterId) {
+                this.gameContainer.removeChild(visual);
+                visual.destroy();
+                visual = undefined;
+            }
             if (!visual) {
                 visual = renderUnit(unit, context);
                 visual.zIndex = Z_UNITS;
                 this.unitVisuals.set(unit.id, visual);
+                this.unitVisualKinds.set(unit.id, unit.characterId);
                 this.gameContainer.addChild(visual);
                 const appearFadeMs = getUnitAppearFadeInMs(unit.characterId);
                 if (appearFadeMs > 0 && !this.unitFadeIns.has(unit.id)) {
@@ -688,6 +696,7 @@ export class UnitRenderer {
                 this.gameContainer.removeChild(visual);
                 visual.destroy();
                 this.unitVisuals.delete(id);
+                this.unitVisualKinds.delete(id);
             }
         }
 
@@ -830,6 +839,7 @@ export class UnitRenderer {
         this.clearHitFlashes();
         for (const visual of this.unitVisuals.values()) visual.destroy();
         this.unitVisuals.clear();
+        this.unitVisualKinds.clear();
         for (const shadow of this.knockbackShadowVisuals.values()) shadow.destroy();
         this.knockbackShadowVisuals.clear();
         for (const juice of this.hoverFlightVisuals.values()) juice.destroy();

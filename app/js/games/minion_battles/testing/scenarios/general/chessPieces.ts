@@ -84,7 +84,7 @@ export const chessPiecesFallbackScenario: ScenarioDefinition = {
             spawnPiece(engine, 'pawn', 6, 10),
             spawnPiece(engine, 'king', 15, 10),
         ];
-        // The rook plays first (0.5 s in, then its 1 s telegraph); the rest keep their jittered start.
+        // The rook plays first (0.5 s in, then its telegraph); the rest keep their jittered start.
         boardPieceStateOf(rook)!.nextSoloAt = 0.5;
 
         const run: ChessRun = { hero, rook, pieces, rookStrike: null, movedIds: new Set(), offCentre: [] };

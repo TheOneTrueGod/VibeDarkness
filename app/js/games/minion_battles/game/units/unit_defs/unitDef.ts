@@ -153,7 +153,7 @@ import { SPAWNER_COMPONENT } from '../components/spawnerComponent';
 import { BURROW_HOP_COMPONENT } from '../components/burrowHop';
 import { ROUND_HOP_COMPONENT } from '../components/roundHop';
 import { CADENCE_CAST_COMPONENT } from '../components/cadenceCast';
-import { BOARD_PIECE_COMPONENT } from '../components/boardPiece';
+import { BOARD_PIECE_COMPONENT, type BoardPieceOptions } from '../components/boardPiece';
 import { REFLECTION_COMPONENT } from '../components/reflection';
 import { LOOP_SEQUENCE_SHOUT_PROVIDER, SHOUT_ON_HIT_COMPONENT } from '../components/shoutOnHit';
 import type { BoardLastStandDef, BoardMovesetId } from '../../boardPieces/boardTypes';
@@ -585,15 +585,19 @@ const CHESS_PIECE_DEATH_VFX: VisualEffectDef[] = [
     { type: 'particleRing', imageKey: 'darkBlob', count: 3 },
 ];
 
+/** The heavy pieces: a light shove only shakes them. */
+const HEAVY_CHESS_PIECE: Pick<UnitDefEntry, 'combatCc'> = { combatCc: { knockbackResistance: 1 } };
+
 /**
  * Shared shape of the chess army's defs (`game/boardPieces/`): animated obsidian pieces that never walk (`speed: 0`)
- * and move only square to square through the `boardPiece` component. `Structure` keeps them from being pushed,
- * nudged, knocked back or lifted, so they always stand on a cell centre; every radius stays under half a cell.
+ * and move only square to square through the `boardPiece` component. `GridBound`: a push moves them
+ * whole squares, so they always stand on a cell centre; every radius stays under half a cell. Walking units go round them
+ * (`CrowdSpacingAnchor`). The heavy ones (rook, queen, king) take `knockbackResistance`.
  */
 function chessPieceDef(
     moveset: BoardMovesetId,
-    def: Pick<UnitDefEntry, 'displayName' | 'baseSpawn' | 'hp' | 'uiDescription'> & { size?: UnitSize; radius?: number },
-    lastStand?: BoardLastStandDef,
+    def: Pick<UnitDefEntry, 'displayName' | 'baseSpawn' | 'hp' | 'uiDescription' | 'combatCc'> & { size?: UnitSize; radius?: number },
+    special?: Pick<BoardPieceOptions, 'lastStand' | 'promotesTo'>,
 ): UnitDefEntry {
     const spriteKey = `chess_${moveset}` as const;
     return {
@@ -605,12 +609,12 @@ function chessPieceDef(
         stamina: 1,
         perceptionRange: 520,
         creatureType: 'dark_creature',
-        tags: [UnitTag.Structure, UnitTag.BoardPiece],
+        tags: [UnitTag.GridBound, UnitTag.CrowdSpacingAnchor, UnitTag.BoardPiece],
         components: [
             componentSpec(BOARD_PIECE_COMPONENT, {
                 moveset,
                 moveAbilityId: BOARD_MOVE_ABILITY_ID,
-                ...(lastStand ? { lastStand } : {}),
+                ...special,
             }),
         ],
         onDeathVisualEffects: CHESS_PIECE_DEATH_VFX,
@@ -1542,8 +1546,8 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         hp: CHESS_PAWN_HP,
         size: 'Extra Small',
         uiDescription:
-            'A stone pawn that only ever steps forward, and strikes only on the diagonal ahead of it. Stand straight in front of one and it cannot touch you.',
-    }),
+            'A stone pawn that only ever steps forward, and strikes only on the diagonal ahead of it. Stand straight in front of one and it cannot touch you. One that gets all the way across becomes a queen.',
+    }, { promotesTo: 'chess_queen' }),
     chess_knight: chessPieceDef('knight', {
         displayName: 'Knight',
         baseSpawn: ENEMY_CHESS_KNIGHT,
@@ -1564,6 +1568,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         displayName: 'Rook',
         baseSpawn: ENEMY_CHESS_ROOK,
         hp: CHESS_ROOK_HP,
+        ...HEAVY_CHESS_PIECE,
         size: 'Small',
         uiDescription:
             'A stone tower that grinds any distance along a row or column and rams the first thing in its way. Never share its line.',
@@ -1572,6 +1577,7 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         displayName: 'Queen',
         baseSpawn: ENEMY_CHESS_QUEEN,
         hp: CHESS_QUEEN_HP,
+        ...HEAVY_CHESS_PIECE,
         radius: 19,
         uiDescription:
             'A stone queen that glides any distance in any straight line, row, column or diagonal. Only the squares a knight would use are safe from her.',
@@ -1580,10 +1586,11 @@ const UNIT_DEFS: Record<UnitDefId, UnitDefEntry> = {
         displayName: 'King',
         baseSpawn: ENEMY_CHESS_KING,
         hp: CHESS_KING_HP,
+        ...HEAVY_CHESS_PIECE,
         radius: 19,
         uiDescription:
             'A stone king that keeps to the back of its army and moves one square at a time. Whatever comes next to it, it strikes. The blow that should fell it does not: it flees five squares, untouchable, and calls in rooks, pawns and a queen round itself.',
-    }, CHESS_KING_LAST_STAND),
+    }, { lastStand: CHESS_KING_LAST_STAND }),
     // ---- The Jailor's yard (`card_defs/19_enemy_jailor/`). Only the rat has a `creatureType`: none of them is a creature of the dark. ----
     jailor: {
         bodyColor: 0x3b3f46,

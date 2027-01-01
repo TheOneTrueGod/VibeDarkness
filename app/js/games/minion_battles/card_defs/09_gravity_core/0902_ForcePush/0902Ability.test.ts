@@ -9,6 +9,7 @@ import { tickUnitActiveAbilities } from '../../../game/units/unitAbilityTick';
 import { updateUnit } from '../../../game/units/unitMovementTick';
 import { DEFAULT_UNIT_RADIUS } from '../../../game/units/unit_defs/unitConstants';
 import { UnitTag } from '../../../game/units/unitTag';
+import { getUnitStaticTags } from '../../../game/units/unit_defs/unitDef';
 import { TerrainGrid, CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { TerrainManager } from '../../../terrain/TerrainManager';
 import { TerrainType } from '../../../terrain/TerrainType';
@@ -231,6 +232,18 @@ describe('ForcePushAbility', () => {
         advanceSimulation([caster, nest], engine, FULL_FLING, [caster]);
         expect(nest.hoverFlight).toBeNull();
         expect(nest.x).toBe(nestStart);
+    });
+
+    it.each(['chess_pawn', 'chess_queen'] as const)('flings a %s, which comes down on a square', (characterId) => {
+        const caster = makeCaster(GRAVITY_DEFAULT_MAX);
+        const flung = makeUnit('flung', MOVER_START_X, SHARED_Y, 'enemy');
+        flung.tags.push(...getUnitStaticTags(characterId));
+        const engine = makeEngine([caster, flung], makeTerrainManager(20, 6));
+
+        castAt(caster, flung, engine);
+        advanceSimulation([caster, flung], engine, FULL_FLING, [caster]);
+        expect(flung.hoverFlight).toBeNull();
+        expect({ x: flung.x, y: flung.y }).toEqual({ x: MOVER_START_X + FORCE_PUSH_FLIGHT_DISTANCE, y: SHARED_Y });
     });
 
     it('passes through an enemy, damaging both, and hit-stops them on contact', () => {

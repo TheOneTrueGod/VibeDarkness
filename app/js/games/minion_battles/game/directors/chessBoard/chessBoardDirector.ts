@@ -17,15 +17,14 @@
  *   nothing, so that piece's moves come in a row; the beat resumes once the stand is over.
  * - **Finished** once it has had pieces and none are left alive.
  * - **Keeps going:** with `keepsGoing` an empty board waits for more pieces and losses never change the tempo. It
- *   finishes when the variable is set, and the pieces still standing die then. A piece that only ever steps forward
- *   dies on the first beat after its last square, so it does not keep the place of one that could still move.
+ *   finishes when the variable is set, and the pieces still standing die then.
  */
 
 import { getBattleVariable } from '../../battleVariables';
 import type { EngineContext } from '../../EngineContext';
 import type { Unit } from '../../units/Unit';
 import { TERRAIN_PROPERTIES } from '../../../terrain/TerrainType';
-import { boardPieceStateOf, isBoardPiece, isInBoardLastStand } from '../../units/components/boardPiece';
+import { BOARD_PIECE_ACTIVATION_LEAD_SEC, boardPieceStateOf, isBoardPiece, isInBoardLastStand } from '../../units/components/boardPiece';
 import type { BoardBounds, BoardCell } from '../../boardPieces/boardTypes';
 import { boundedBoardRules, buildBoardView, inBounds, unitCell } from '../../boardPieces/boardView';
 import { pickBoardActivations, type BoardActivationCandidate, type BoardOpeningCursor } from '../../boardPieces/boardMoveChoice';
@@ -37,7 +36,6 @@ import { defineDirectorType, type DirectorContext } from '../directorTypes';
 export const CHESS_BOARD_DIRECTOR_TYPE = 'chessBoard' as const;
 
 export const CHESS_BOARD_DEFAULT_MOVE_INTERVAL_SEC = 1;
-export const CHESS_BOARD_DEFAULT_ACTIVATION_LEAD_SEC = 1;
 export const CHESS_BOARD_DEFAULT_PIECES_PER_ACTIVATION = 1;
 /** Default strike ring round the board (the moat): pieces hit heroes standing there but never enter it. */
 export const CHESS_BOARD_DEFAULT_STRIKE_MARGIN = 1;
@@ -51,7 +49,7 @@ export interface ChessBoardDirectorConfig {
     strikeMargin?: number;
     /** World seconds between activations. Default 1. */
     moveIntervalSec?: number;
-    /** World seconds from activation (telegraph) to the move. Default 1. */
+    /** World seconds from activation (telegraph) to the move. Default `BOARD_PIECE_ACTIVATION_LEAD_SEC`. */
     activationLeadSec?: number;
     /** Pieces activated each time. Default 1. */
     piecesPerActivation?: number;
@@ -63,7 +61,7 @@ export interface ChessBoardDirectorConfig {
     escalation?: readonly ChessBoardEscalationStage[];
     /**
      * An empty board is not the end: it waits for more pieces, and losses never change its tempo. It ends when this
-     * battle variable is 1 or more, and the pieces still standing go with it. Pawns that have crossed the board go too.
+     * battle variable is 1 or more, and the pieces still standing go with it.
      */
     keepsGoing?: { stopWhenVariable: string };
 }
@@ -201,13 +199,6 @@ function applyTempo(state: ChessBoardDirectorState, tempo: Partial<ChessBoardTem
     }
 }
 
-/** A pawn on the last square of its way, with nothing left to do there. */
-function hasCrossed(unit: Unit, board: BoardBounds): boolean {
-    const piece = boardPieceSnapshot(unit);
-    if (!piece?.moveset.pawn || !piece.forward || isBoardPieceBusy(unit)) return false;
-    return !inBounds(board, { col: piece.cell.col + piece.forward.dc, row: piece.cell.row + piece.forward.dr });
-}
-
 /** These pieces are done for, and die the usual way. */
 function removePieces(pieces: readonly Unit[], engine: EngineContext): void {
     for (const unit of pieces) {
@@ -220,7 +211,7 @@ function removePieces(pieces: readonly Unit[], engine: EngineContext): void {
 function activate(state: ChessBoardDirectorState, pieces: readonly Unit[], ctx: DirectorContext): boolean {
     const candidates: BoardActivationCandidate[] = [];
     for (const unit of pieces) {
-        if (unit.controlled || isBoardPieceBusy(unit)) continue;
+        if (isBoardPieceBusy(unit)) continue;
         const snapshot = boardPieceSnapshot(unit);
         if (snapshot) candidates.push({ unit, snapshot });
     }
@@ -260,7 +251,7 @@ export const CHESS_BOARD_DIRECTOR = defineDirectorType<ChessBoardDirectorConfig,
             strikeMargin: Math.max(0, Math.floor(config.strikeMargin ?? CHESS_BOARD_DEFAULT_STRIKE_MARGIN)),
             armyAtTop: config.armyAtTop ?? true,
             moveIntervalSec,
-            activationLeadSec: nonNegativeOr(config.activationLeadSec, CHESS_BOARD_DEFAULT_ACTIVATION_LEAD_SEC),
+            activationLeadSec: nonNegativeOr(config.activationLeadSec, BOARD_PIECE_ACTIVATION_LEAD_SEC),
             piecesPerActivation: wholeAtLeastOne(config.piecesPerActivation, CHESS_BOARD_DEFAULT_PIECES_PER_ACTIVATION),
             lastActivationAt: ctx.gameTime,
             nextActivationAt: ctx.gameTime + moveIntervalSec,
@@ -300,10 +291,8 @@ export const CHESS_BOARD_DIRECTOR = defineDirectorType<ChessBoardDirectorConfig,
         // A piece's last stand plays its moves in a row: hold the board (the beat is taken once it is over).
         if (pieces.some(isInBoardLastStand)) return;
         if (ctx.gameTime < state.nextActivationAt) return;
-        const crossed = state.keepsGoing ? pieces.filter((unit) => hasCrossed(unit, state.board)) : [];
-        removePieces(crossed, ctx.engine);
         // All pieces busy (a long lead): try again next tick rather than skip the beat.
-        if (!activate(state, pieces.filter((unit) => !crossed.includes(unit)), ctx)) return;
+        if (!activate(state, pieces, ctx)) return;
         state.lastActivationAt = ctx.gameTime;
         state.nextActivationAt = ctx.gameTime + state.moveIntervalSec;
     },
@@ -331,7 +320,7 @@ export const CHESS_BOARD_DIRECTOR = defineDirectorType<ChessBoardDirectorConfig,
             strikeMargin: Number(d.strikeMargin ?? CHESS_BOARD_DEFAULT_STRIKE_MARGIN),
             armyAtTop: d.armyAtTop !== false,
             moveIntervalSec: Number(d.moveIntervalSec ?? CHESS_BOARD_DEFAULT_MOVE_INTERVAL_SEC),
-            activationLeadSec: Number(d.activationLeadSec ?? CHESS_BOARD_DEFAULT_ACTIVATION_LEAD_SEC),
+            activationLeadSec: Number(d.activationLeadSec ?? BOARD_PIECE_ACTIVATION_LEAD_SEC),
             piecesPerActivation: Number(d.piecesPerActivation ?? CHESS_BOARD_DEFAULT_PIECES_PER_ACTIVATION),
             lastActivationAt: Number(d.lastActivationAt ?? 0),
             nextActivationAt: Number(d.nextActivationAt ?? 0),

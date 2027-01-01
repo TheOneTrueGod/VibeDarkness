@@ -1,5 +1,5 @@
 /**
- * Board Move (1801) on a tiny engine: a Structure-tagged rook piece plays its `activeMove`. A capture lands on the
+ * Board Move (1801) on a tiny engine: a grid-bound rook piece plays its `activeMove`. A capture lands on the
  * struck square, deals 4 and knocks the hero back along the move; a strike from the board's edge hits a hero it does
  * not land on; a quiet move hits nothing. The battle runs on while a piece moves, so a
  * hero can step off the square in time, and two pieces under way never land on one square.
@@ -40,7 +40,7 @@ function scene(heroCol: number): { engine: GameEngine; piece: Unit; hero: Unit }
     engine = eng;
     const start = cellCentre(cell(2));
     const piece = createTargetDummyAtWorld(eng, start.x, start.y, { id: 'rook' });
-    addUnitTag(piece, UnitTag.Structure);
+    addUnitTag(piece, UnitTag.GridBound);
     attachComponent(piece, componentSpec(BOARD_PIECE_COMPONENT, { moveset: 'rook', moveAbilityId: BOARD_MOVE_ABILITY_ID }));
     initializeAbilityRuntimeForUnit(piece);
     eng.addUnit(piece, 'initialGameSpawn');
@@ -94,7 +94,7 @@ describe('Board Move (1801)', () => {
         play(eng, piece, plan);
         expect(readBoardMovePayload(piece.activeAbilities[0])).toEqual({ plan, travel: 'slide' });
 
-        tick(eng, 15);
+        tick(eng, 10);
         // Lifted: its notation rose over it, in the capture style.
         expect(eng.effects.some((e) => e.effectType === 'Shout' && (e.effectData as { emphasis: boolean }).emphasis)).toBe(true);
         const worldAt = eng.gameTime;
@@ -142,7 +142,7 @@ describe('Board Move (1801)', () => {
         const hp = hero.hp;
         const path = [cell(3), cell(4), cell(5), cell(6)];
         play(eng, piece, { from: cell(2), to: cell(6), strike: cell(6), path, notation: '' });
-        tick(eng, 15);
+        tick(eng, 10);
         hero.y = cellCentre(cell(6, ROW + 2)).y;
         tick(eng, CAST_TICKS);
         expect({ x: piece.x, y: piece.y }).toEqual(cellCentre(cell(6)));
@@ -153,7 +153,7 @@ describe('Board Move (1801)', () => {
         const { engine: eng, piece } = scene(12);
         const start = cellCentre(cell(6, 1));
         const other = createTargetDummyAtWorld(eng, start.x, start.y, { id: 'other_rook' });
-        addUnitTag(other, UnitTag.Structure);
+        addUnitTag(other, UnitTag.GridBound);
         attachComponent(other, componentSpec(BOARD_PIECE_COMPONENT, { moveset: 'rook', moveAbilityId: BOARD_MOVE_ABILITY_ID }));
         initializeAbilityRuntimeForUnit(other);
         eng.addUnit(other, 'initialGameSpawn');

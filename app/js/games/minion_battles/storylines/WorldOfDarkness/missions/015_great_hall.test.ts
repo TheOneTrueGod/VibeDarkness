@@ -331,7 +331,7 @@ describe('The Great Hall', () => {
                 expect(at.get(`${sq(`${f}7`).col},${sq(`${f}7`).row}`)).toBe('pawn');
             });
             for (const u of army) {
-                expect(u.tags).toContain(UnitTag.Structure);
+                expect(u.tags).toContain(UnitTag.GridBound);
                 expect(boardPieceStateOf(u)?.directorId).toBe(GREAT_HALL_BOARD_DIRECTOR_ID);
                 expect(boardPieceStateOf(u)?.forward).toEqual({ dc: 0, dr: 1 });
             }
@@ -351,11 +351,9 @@ describe('The Great Hall', () => {
                 moved.push(e.plan.notation);
                 movers.push({ unitId: e.unitId, to: e.plan.to });
             });
-            runTicks(engine, Math.round(4 / FIXED_DT), () => {
-                if (h.hp < hpBefore) return;
-                // Hold the hero on its square until it is struck.
-                placeAt(h, sq('c6'));
-            });
+            // Hold the hero on its square until it is struck, then let the knockback play out (before the next move lands).
+            for (let i = 0; i < 4 / FIXED_DT && h.hp === hpBefore; i++) runTicks(engine, 1, () => placeAt(h, sq('c6')));
+            runTicks(engine, Math.round(0.4 / FIXED_DT));
             expect(moved[0]).toMatch(/^[bd]xc6$/);
             expect(hpBefore - h.hp).toBe(CHESS_STRIKE_DAMAGE);
             const taker = engine.getUnit(movers[0]!.unitId)!;

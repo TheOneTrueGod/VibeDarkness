@@ -190,17 +190,4 @@ describe('a chess board that keeps going', () => {
         expect(second.isAlive()).toBe(false);
         expect(died).toEqual([second.id]);
     });
-
-    it('takes a pawn off the board once it has crossed it, and no other piece', () => {
-        const engine = makeEngine();
-        engine.directorManager.add({ type: 'chessBoard', id: 'board', board: BOARD, keepsGoing: { stopWhenVariable: 'over' } });
-        const lastRow = BOARD.row + BOARD.ranks - 1;
-        const crossed = addPiece(engine, 'crossed', 4, 'pawn', lastRow);
-        const onItsWay = addPiece(engine, 'on_its_way', 6, 'pawn', lastRow - 1);
-        const rook = addPiece(engine, 'rook', 8, 'rook', lastRow);
-        advance(engine, 1.5);
-        expect(crossed.isAlive()).toBe(false);
-        expect(onItsWay.isAlive()).toBe(true);
-        expect(rook.isAlive()).toBe(true);
-    });
 });

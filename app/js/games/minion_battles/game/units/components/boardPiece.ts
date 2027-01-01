@@ -11,7 +11,9 @@
  */
 
 import type { Unit } from '../Unit';
-import type { BoardBounds, BoardLastStandDef, BoardMovePlan, BoardMovesetId, BoardVector } from '../../boardPieces/boardTypes';
+import type { UnitDefId } from '../unit_defs/unitDef';
+import { inBounds, type BoardBounds, type BoardLastStandDef, type BoardMovePlan, type BoardMovesetId, type BoardVector } from '../../boardPieces/boardTypes';
+import { registerGridRules } from '../gridBound';
 import { defineUnitComponent, findComponentState, getComponentOptions } from './unitComponent';
 
 export interface BoardPieceOptions {
@@ -24,6 +26,8 @@ export interface BoardPieceOptions {
     activationLeadSec?: number;
     /** Survive killing blows by castling, then leave by air (see `BoardLastStandDef`). */
     lastStand?: BoardLastStandDef;
+    /** What it becomes on the last row of its board (a pawn: a queen). See `boardPieces/boardPromotion.ts`. */
+    promotesTo?: UnitDefId;
 }
 
 /** A last stand in progress (null between them: castling can happen any number of times). */
@@ -63,7 +67,7 @@ export interface BoardPieceState {
 /** Fallback cadence when no director controls a piece. */
 export const BOARD_PIECE_SOLO_INTERVAL_SEC = 3;
 /** Default activation lead (telegraph) before a move plays. */
-export const BOARD_PIECE_ACTIVATION_LEAD_SEC = 1;
+export const BOARD_PIECE_ACTIVATION_LEAD_SEC = 0.3;
 
 export const BOARD_PIECE_COMPONENT = defineUnitComponent<BoardPieceState, BoardPieceOptions>({
     id: 'boardPiece',
@@ -115,6 +119,21 @@ export function boardPieceOptionsOf(unit: Unit): BoardPieceOptions | undefined {
 export function isInBoardLastStand(unit: Unit): boolean {
     return boardPieceStateOf(unit)?.lastStand != null;
 }
+
+/** Its move ability is casting. */
+export function isPlayingBoardMove(unit: Unit): boolean {
+    const abilityId = boardPieceOptionsOf(unit)?.moveAbilityId;
+    return abilityId != null && unit.activeAbilities.some((a) => a.abilityId === abilityId);
+}
+
+// A piece keeps to its board, and has the square it is moving to.
+registerGridRules({
+    isSquare: (unit, cell) => {
+        const bounds = boardPieceStateOf(unit)?.bounds;
+        return !bounds || inBounds(bounds, cell);
+    },
+    claimedCell: (unit) => (isPlayingBoardMove(unit) ? (boardPieceStateOf(unit)?.activeMove?.to ?? null) : null),
+});
 
 export function isBoardPiece(unit: Unit): boolean {
     return unit.components.has(BOARD_PIECE_COMPONENT.id);

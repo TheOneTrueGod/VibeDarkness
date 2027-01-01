@@ -1,12 +1,13 @@
 import type { Unit } from './Unit';
-import { isCcImmune, isImmuneToForcedMovement } from './unitTag';
+import { isCcImmune, isGridBound, isImmuneToForcedMovement } from './unitTag';
+import { gridPushSquares, tickGridPush } from './gridBound';
 import type { ApplyKnockbackParams, KnockbackSource, KnockbackState } from './unitTypes';
 import type { EventBus } from '../EventBus';
 import type { TerrainGrid } from '../../terrain/TerrainGrid';
 import type { TerrainManager } from '../../terrain/TerrainManager';
 import { computeForcedDisplacement, forcedMovePassableFn } from '../forceMove';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
-import { KNOCKBACK_TOTAL_DISPLACEMENT_FACTOR } from '../../crowdControl/knockbackKeywords';
+import { KNOCKBACK_SLIDE_DISPLACEMENT_FRACTION, KNOCKBACK_TOTAL_DISPLACEMENT_FACTOR } from '../../crowdControl/knockbackKeywords';
 
 /** Optional context for opt-in forced-movement collision events during knockback ticks. */
 export interface KnockbackUpdateContext {
@@ -27,7 +28,7 @@ type PassableFn = (x: number, y: number) => boolean;
 
 /**
  * Apply a knockback vector to a unit, clearing its movement path.
- * Returns true if the knockback was applied.
+ * Returns true if the knockback was applied. A grid-bound unit shrugs off one that is not worth a square.
  */
 export function applyKnockbackToUnit(
     unit: Unit,
@@ -38,6 +39,7 @@ export function applyKnockbackToUnit(
     if (isImmuneToForcedMovement(unit) || isCcImmune(unit)) {
         return false;
     }
+    if (isGridBound(unit) && gridPushSquares(params.knockbackVector) < 1) return false;
     unit.knockback = {
         knockbackVector: { ...params.knockbackVector },
         knockbackAirTime: params.knockbackAirTime,
@@ -61,6 +63,7 @@ export function applyKnockbackToUnit(
  * When opt-in collision flags are set, emits typed events and may reflect off terrain.
  * A segment that starts inside a wall ignores terrain, so a knockback can carry a unit out of rock
  * raised under it; see the wall-escape note in the body.
+ * A grid-bound unit goes whole squares instead (`gridBound.ts`); the collision flags do not apply to it.
  */
 export function updateUnitKnockback(
     unit: Unit,
@@ -87,6 +90,15 @@ export function updateUnitKnockback(
 
     const prevElapsed = k.knockbackElapsed;
     k.knockbackElapsed = Math.min(k.knockbackElapsed + dt, totalTime);
+
+    if (isGridBound(unit)) {
+        const flown = Math.min(1, airTime > 0 ? k.knockbackElapsed / airTime : 1);
+        const slid = slideTime > 0 ? Math.max(0, k.knockbackElapsed - airTime) / slideTime : 0;
+        const travelled = (flown + KNOCKBACK_SLIDE_DISPLACEMENT_FRACTION * slid) / KNOCKBACK_TOTAL_DISPLACEMENT_FACTOR;
+        const over = k.knockbackElapsed >= totalTime;
+        tickGridPush(unit, k, over ? 1 : travelled, over, { ...ctx, terrainManager });
+        return;
+    }
 
     const prevD = displacementAt(prevElapsed);
     const newD = displacementAt(k.knockbackElapsed);

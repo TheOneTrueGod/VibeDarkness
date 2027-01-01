@@ -3,6 +3,9 @@
  * line until its distance runs out or it hits something solid. Force Push is the first user.
  * The body stays serializable; hit reactions are registered by ability id so a checkpoint
  * mid-flight still damages and bounces.
+ *
+ * A grid-bound unit (`gridBound.ts`) flies like the rest, except that the end of its squares (a board's edge) is a wall
+ * to it, and it always comes down on a free square instead of bouncing.
  */
 
 import type { EventBus } from '../EventBus';
@@ -12,7 +15,8 @@ import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import { computeForcedDisplacement } from '../forceMove';
 import { areAllies, type TeamId } from '../teams';
 import type { Unit } from './Unit';
-import { hasUnitTag, isImmuneToForcedMovement, UnitTag } from './unitTag';
+import { hasUnitTag, isGridBound, isImmuneToForcedMovement, UnitTag } from './unitTag';
+import { cellOf, centreOfCell, isGridSquare, nearestFreeCell } from './gridBound';
 import type { KnockbackSource } from './unitTypes';
 import { reflectVectorOffTerrain, sweepCircleSegmentAgainstCircle } from './unitKnockback';
 
@@ -48,6 +52,8 @@ export interface HoverFlightState {
      * `source.unitId`. Omit for flights that leave walls unharmed.
      */
     wallImpactDamage?: number;
+    /** A grid-bound unit's fall: the square it comes down on, and where it started to fall. */
+    landing?: { col: number; row: number; fromX: number; fromY: number };
 }
 
 export interface HoverFlightEngine {
@@ -180,6 +186,7 @@ export function serializeHoverFlight(state: HoverFlightState): HoverFlightState 
         ...state,
         source: { ...state.source },
         passedUnitIds: [...state.passedUnitIds],
+        ...(state.landing ? { landing: { ...state.landing } } : {}),
     };
 }
 
@@ -214,6 +221,7 @@ export function hoverFlightFromJSON(raw: unknown): HoverFlightState | null {
         ...(typeof data.wallImpactDamage === 'number' && data.wallImpactDamage > 0
             ? { wallImpactDamage: data.wallImpactDamage }
             : {}),
+        ...(data.landing ? { landing: { ...data.landing } } : {}),
     };
 }
 
@@ -233,6 +241,7 @@ export function updateHoverFlight(unit: Unit, dt: number, engine: HoverFlightEng
 
     if (state.phase === 'fall') {
         state.phaseElapsed += dt;
+        if (isGridBound(unit)) fallOntoSquare(unit, state, engine);
         if (state.phaseElapsed >= state.fallDuration) unit.hoverFlight = null;
         return;
     }
@@ -263,6 +272,12 @@ export function updateHoverFlight(unit: Unit, dt: number, engine: HoverFlightEng
         // Match the probe to this tick's step. The default 4px probe reports a short
         // move on open ground and was read as a wall hit.
         step,
+        ...(isGridBound(unit)
+            ? {
+                  passable: (x: number, y: number) =>
+                      isGridSquare(unit, cellOf({ x, y })) && (terrainManager?.isForcedMovementPassable(x, y) ?? true),
+              }
+            : {}),
     });
     const blocked = disp.distance < step - 1e-3;
     const endX = startX + ux * disp.distance;
@@ -371,7 +386,23 @@ function finishOnSolid(
     contact: Omit<HoverFlightWallContact, 'mover'>,
 ): void {
     handlers.get(state.source.abilityId)?.onWall({ mover: unit, ...contact }, engine);
-    if (unit.hoverFlight === state) unit.hoverFlight = null;
+    if (unit.hoverFlight !== state) return;
+    if (isGridBound(unit)) {
+        unit.knockback = null;
+        beginFall(state);
+        return;
+    }
+    unit.hoverFlight = null;
+}
+
+/** The fall of a grid-bound unit: it picks the nearest free square when it starts to fall and glides down onto it. */
+function fallOntoSquare(unit: Unit, state: HoverFlightState, engine: HoverFlightEngine): void {
+    state.landing ??= { ...nearestFreeCell(unit, unit, engine), fromX: unit.x, fromY: unit.y };
+    const { fromX, fromY } = state.landing;
+    const to = centreOfCell(state.landing);
+    const share = state.fallDuration > 0 ? Math.min(1, state.phaseElapsed / state.fallDuration) : 1;
+    unit.x = fromX + (to.x - fromX) * share;
+    unit.y = fromY + (to.y - fromY) * share;
 }
 
 interface UnitContact {

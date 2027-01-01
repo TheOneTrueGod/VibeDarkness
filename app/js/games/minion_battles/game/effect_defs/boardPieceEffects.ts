@@ -43,9 +43,9 @@ function liveSeconds(effect: Effect): number {
 // ---------------------------------------------------------------------------
 
 /** Settle seconds for a target square's brackets to close onto it. */
-const BOARD_TARGET_LOCK_SEC = 0.35;
+const BOARD_TARGET_LOCK_SEC = 0.2;
 /** Settle seconds for a strike crosshair to tighten to its locked gap. */
-const BOARD_CROSSHAIR_LOCK_SEC = 0.6;
+const BOARD_CROSSHAIR_LOCK_SEC = 0.35;
 
 export type BoardSquareGlowStyle = 'wake' | 'path' | 'destination' | 'strike' | 'lift';
 

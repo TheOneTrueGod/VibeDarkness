@@ -12,6 +12,7 @@ import { applyDeathSequence } from './deathSequences/applyDeathSequence';
 import { Effect } from './effects/Effect';
 import { createRevivePulse } from './effects/revivePulse';
 import { applyVisualEffectDefs } from './effects/applyVisualEffectDefs';
+import { COLLISION_CLASH_EFFECT_TYPE } from './effect_defs/impactEffects';
 import { STACK_GHOST_DURATION } from './effect_defs/movementEffects';
 import { FingerprintEvent } from './Fingerprint';
 import { areAllies, areEnemies } from './teams';
@@ -135,6 +136,16 @@ export function wireCoreEventListeners(engine: GameEngine): void {
             },
             data,
         );
+    });
+
+    engine.eventBus.on('grid_bump', (data) => {
+        engine.addEffect(new Effect({
+            x: data.impact.x,
+            y: data.impact.y,
+            duration: 0.35,
+            effectType: COLLISION_CLASH_EFFECT_TYPE,
+            effectData: { color: 0xffd59a },
+        }));
     });
 
     engine.eventBus.on('unit_healed', (data) => {

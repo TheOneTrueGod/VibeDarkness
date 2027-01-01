@@ -116,10 +116,10 @@ export const GREAT_HALL_ARMY: readonly CastlePlacedEnemySpec[] = BACK_RANK.flatM
 });
 
 /**
- * The board's beat: a piece wakes every `moveIntervalSec`, shows its move for `activationLeadSec`, then plays
+ * The board's beat: a piece wakes every `moveIntervalSec`, shows its move for the board's default time, then plays
  * it; `piecesPerActivation` pieces wake per beat. World seconds.
  */
-export const GREAT_HALL_BOARD_TEMPO = { moveIntervalSec: 1, activationLeadSec: 1, piecesPerActivation: 1 } as const;
+export const GREAT_HALL_BOARD_TEMPO = { moveIntervalSec: 1, piecesPerActivation: 1 } as const;
 
 /**
  * The board speeds up as it falls: two pieces a beat once half the army is gone, and a 0.7 s beat once three

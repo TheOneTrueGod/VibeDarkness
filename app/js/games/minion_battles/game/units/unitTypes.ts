@@ -5,6 +5,7 @@ import type { ActiveAbility } from '../types';
 import type { VisualEffectDef } from '../effects/visualEffectDef';
 import type { TeamId } from '../teams';
 import type { Unit } from './Unit';
+import type { GridPush } from './gridBound';
 import type { ItemRoundStartRecoveryCharge } from '../../character_defs/items/types';
 import type { PassiveBonuses } from '../../../../researchTrees/types';
 
@@ -120,6 +121,8 @@ export interface KnockbackState {
      * the slide after landing is hittable again. Used by grab release throws.
      */
     iFramesWhileAirborne?: boolean;
+    /** The push in whole squares, on a grid-bound unit (`gridBound.ts`); set on its first tick. */
+    gridPush?: GridPush;
 }
 
 /** Parameters for applying knockback to a unit. */

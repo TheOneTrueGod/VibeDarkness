@@ -398,7 +398,7 @@ export const ENEMY_GLOAM_LILY: EnemySpawnDef = {
 /**
  * Chess army: animated obsidian chess pieces (`game/boardPieces/`). Each carries the `boardPiece` component, which
  * plays its moves with Board Move (1801); nothing picks abilities for them. A director (the Chess Board) activates
- * them; without one, their own `boardPiece` AI tree does. Structures: never pushed, and always on a cell centre.
+ * them; without one, their own `boardPiece` AI tree does. Grid-bound: pushed whole squares, and always on a cell centre.
  */
 export const CHESS_PAWN_HP = 24;
 export const CHESS_KNIGHT_HP = 32;

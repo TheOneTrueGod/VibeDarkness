@@ -1,6 +1,6 @@
 # crowdControl/
 
-Hard CC application, duration resists, knockback keywords, and boss CC armour. Stun/launch/knockback entry points share the hard-CC armour gate so bosses absorb hits before a stun lands. Every stun that lands (or breaks armour) interrupts the target inside `tryApplyHardCcStun`, so callers pass the engine and never interrupt separately. Units tagged `UnitTag.Structure` (nests, Garden Heart nodes) fully resist knockback, pull, nudge, lift, and every armour-gated hard CC: stun, stagger and grab (`isImmuneToHardCc`, checked at the top of `applyCcThroughArmourGate`; no armour consumed, never Exposed). Plain CC interrupts still reach them.
+Hard CC application, duration resists, knockback keywords, and boss CC armour. Stun/launch/knockback entry points share the hard-CC armour gate so bosses absorb hits before a stun lands. Every stun that lands (or breaks armour) interrupts the target inside `tryApplyHardCcStun`, so callers pass the engine and never interrupt separately. Units tagged `UnitTag.Structure` (nests, Garden Heart nodes) fully resist knockback, pull, nudge, lift, and every armour-gated hard CC: stun, stagger and grab (`isImmuneToHardCc`, checked at the top of `applyCcThroughArmourGate`; no armour consumed, never Exposed). Plain CC interrupts still reach them. Units tagged `UnitTag.GridBound` (chess pieces) take every CC, but are only ever moved whole squares: see `game/units/gridBound.ts`.
 
 ## Folder map
 
@@ -18,7 +18,7 @@ Hard CC application, duration resists, knockback keywords, and boss CC armour. S
 
 ## Nudge is not CC
 
-A nudge (`applyNudgeToUnit`, `game/units/unitNudge.ts`; ability effect `nudgePrimaryTarget`) is a short gentle slide with no interrupt, no duration and no armour spent. Use it to reposition (Winddancer), and use knockback when the push should interrupt or break armour. Structures and units immune to forced movement ignore it, and so do bosses while their CC armour is up or they are `CcImmune` (`resistsNudge` in `ccArmourState.ts`): a Displacer Spirit stands in a Gravity Locus field until it is Exposed, then gets pulled like anyone else.
+A nudge (`applyNudgeToUnit`, `game/units/unitNudge.ts`; ability effect `nudgePrimaryTarget`) is a short gentle slide with no interrupt, no duration and no armour spent. Use it to reposition (Winddancer), and use knockback when the push should interrupt or break armour. Structures, grid-bound units and units immune to forced movement ignore it, and so do bosses while their CC armour is up or they are `CcImmune` (`resistsNudge` in `ccArmourState.ts`): a Displacer Spirit stands in a Gravity Locus field until it is Exposed, then gets pulled like anyone else.
 
 ## Grab
 

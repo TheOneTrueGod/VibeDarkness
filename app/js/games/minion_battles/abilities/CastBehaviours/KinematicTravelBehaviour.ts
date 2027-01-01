@@ -4,7 +4,7 @@
  * a step's hop per segment, a glide's hover) and hooks for each waypoint passed, each tick moved and the landing.
  *
  * Unlike `Leap` (which flies through the knockback mechanism), this never uses forced movement, so it also moves
- * units that refuse knockback (`UnitTag.Structure`: board pieces, crystals). It does not collide with terrain:
+ * units that refuse knockback (`UnitTag.Structure`: crystals) and board pieces. It does not collide with terrain:
  * the caller picks waypoints that make sense (grid cells, formation slots).
  *
  * Payload (plain JSON, survives snapshots): the start point and the waypoints, resolved once when the window opens,

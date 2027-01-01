@@ -101,6 +101,16 @@ export interface BoardLastStandDef {
     exitRows: number;
 }
 
+/** Whether `cell` is on the board, or within `margin` cells of it. */
+export function inBounds(bounds: BoardBounds, cell: BoardCell, margin = 0): boolean {
+    return (
+        cell.col >= bounds.col - margin &&
+        cell.col < bounds.col + bounds.files + margin &&
+        cell.row >= bounds.row - margin &&
+        cell.row < bounds.row + bounds.ranks + margin
+    );
+}
+
 export function sameCell(a: BoardCell, b: BoardCell): boolean {
     return a.col === b.col && a.row === b.row;
 }

@@ -22,3 +22,8 @@ export const STAGGER_DEFAULT_DURATION_SEC = 0.6;
 
 /** Stagger attempts below this resolved duration do nothing (lower than hard CC: Stagger is brief by design). */
 export const STAGGER_MIN_POTENCY_SEC = 0.1;
+
+/** Slide phase applies half the air vector; total displacement = air + slide = (1 + this) × vector magnitude. */
+export const KNOCKBACK_SLIDE_DISPLACEMENT_FRACTION = 0.5;
+
+export const KNOCKBACK_TOTAL_DISPLACEMENT_FACTOR = 1 + KNOCKBACK_SLIDE_DISPLACEMENT_FRACTION;

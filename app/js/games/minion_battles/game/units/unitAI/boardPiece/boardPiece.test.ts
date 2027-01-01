@@ -188,9 +188,9 @@ describe('boardPiece fallback tree', () => {
 });
 
 describe('chess piece defs', () => {
-    it.each(Object.entries(CHESS_PIECE_TEMPLATES))('%s is an unpushable board piece inside one cell', (moveset, spawn) => {
+    it.each(Object.entries(CHESS_PIECE_TEMPLATES))('%s is a grid-bound board piece inside one cell', (moveset, spawn) => {
         const def = getUnitDefEntry(spawn.characterId as UnitDefId)!;
-        expect(def.tags).toEqual(expect.arrayContaining([UnitTag.Structure, UnitTag.BoardPiece]));
+        expect(def.tags).toEqual(expect.arrayContaining([UnitTag.GridBound, UnitTag.BoardPiece]));
         expect(def.speed).toBe(0);
         expect(spawn.unitAITreeId).toBe('boardPiece');
         expect(getDefaultRadius(spawn.characterId, 99)).toBeLessThan(CELL_SIZE / 2);

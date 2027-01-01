@@ -138,7 +138,15 @@ const TARGET_HANDOVER_SEC = 0.05;
  */
 export function spawnBoardPieceActivationVfx(engine: EngineContext, unit: Unit, plan: BoardMovePlan, leadSec: number): void {
     const isLeap = getBoardMoveset(boardPieceOptionsOf(unit)?.moveset)?.travel === 'leap';
-    const eng = engine as VfxEngine;
+    // Every mark carries the piece's id, so a move that is called off takes them along.
+    const eng: VfxEngine = {
+        ...(engine as VfxEngine),
+        gameTime: engine.gameTime,
+        addEffect: (effect) => {
+            effect.effectData.announcedBy = unit.id;
+            add(engine, effect);
+        },
+    };
     const lead = Math.max(0.2, leadSec);
     const world = { world: true };
     add(eng, squareGlow(plan.from, 'wake', lead, world));
@@ -174,6 +182,11 @@ export function spawnBoardPieceActivationVfx(engine: EngineContext, unit: Unit, 
             }),
         );
     }
+}
+
+/** Take down the marks of a move that was called off. */
+export function clearBoardPieceActivationVfx(engine: Partial<Pick<EngineContext, 'effects'>>, unit: Unit): void {
+    for (const effect of engine.effects ?? []) if (effect.effectData.announcedBy === unit.id) effect.active = false;
 }
 
 // ---------------------------------------------------------------------------

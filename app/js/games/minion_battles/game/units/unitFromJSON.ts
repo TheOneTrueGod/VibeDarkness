@@ -177,6 +177,7 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
             ...(kb.collideWithUnits ? { collideWithUnits: true } : {}),
             ...(kb.bounceOffTerrain ? { bounceOffTerrain: true } : {}),
             ...(kb.iFramesWhileAirborne ? { iFramesWhileAirborne: true } : {}),
+            ...(kb.gridPush ? { gridPush: { ...kb.gridPush } } : {}),
             ...(typeof kb.unitCollisionStartFraction === 'number' && kb.unitCollisionStartFraction > 0
                 ? { unitCollisionStartFraction: kb.unitCollisionStartFraction }
                 : {}),

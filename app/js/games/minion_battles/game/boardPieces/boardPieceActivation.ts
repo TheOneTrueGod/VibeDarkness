@@ -10,15 +10,17 @@
 
 import type { EngineContext } from '../EngineContext';
 import type { Unit } from '../units/Unit';
-import { boardPieceOptionsOf, boardPieceStateOf, isInBoardLastStand } from '../units/components/boardPiece';
+import { boardPieceStateOf, isInBoardLastStand, isPlayingBoardMove } from '../units/components/boardPiece';
 import type { BoardBounds, BoardMovePlan } from './boardTypes';
-import { spawnBoardPieceActivationVfx } from './boardPieceVfx';
+import { clearBoardPieceActivationVfx, spawnBoardPieceActivationVfx } from './boardPieceVfx';
+
+export { isPlayingBoardMove };
 
 type ActivationEngine = Pick<EngineContext, 'gameTime' | 'eventBus'>;
 
 /**
- * Activate `unit` with `plan`. False (and nothing happens) when it is not a living board piece or already has a
- * move waiting or playing.
+ * Activate `unit` with `plan`. False (and nothing happens) when it is not a living board piece or is held or already has
+ * a move waiting or playing.
  */
 export function activateBoardPiece(
     engine: ActivationEngine,
@@ -28,7 +30,7 @@ export function activateBoardPiece(
     bounds?: BoardBounds,
 ): boolean {
     const state = boardPieceStateOf(unit);
-    if (!state || !unit.isAlive() || isBoardPieceMoving(unit)) return false;
+    if (!state || !unit.isFreeToAct() || isBoardPieceMoving(unit)) return false;
     const lead = Math.max(0, leadSec);
     const executeAt = engine.gameTime + lead;
     state.pending = { plan, activatedAt: engine.gameTime, executeAt, ...(bounds ? { bounds } : {}) };
@@ -37,24 +39,26 @@ export function activateBoardPiece(
     return true;
 }
 
+/** Call off the move a piece is showing, marks and all. */
+export function cancelBoardPieceActivation(engine: Pick<EngineContext, 'effects'>, unit: Unit): void {
+    const state = boardPieceStateOf(unit);
+    if (!state?.pending) return;
+    state.pending = null;
+    clearBoardPieceActivationVfx(engine, unit);
+}
+
 /**
- * A move is waiting (telegraphed) or playing (its Board Move cast is running), or the piece is in its last stand
- * (which plays its own moves). Directors and the fallback AI leave a busy piece alone.
+ * A move is waiting (telegraphed) or playing (its Board Move cast is running), the piece is held (stunned, pushed,
+ * flung: `Unit.isFreeToAct`) or in its last stand. Directors and the fallback AI leave a busy piece alone.
  */
 export function isBoardPieceBusy(unit: Unit): boolean {
     const state = boardPieceStateOf(unit);
     if (!state) return false;
-    return isBoardPieceMoving(unit) || isInBoardLastStand(unit);
+    return isBoardPieceMoving(unit) || !unit.isFreeToAct() || isInBoardLastStand(unit);
 }
 
 /** A move is waiting (telegraphed) or playing. */
 export function isBoardPieceMoving(unit: Unit): boolean {
     const state = boardPieceStateOf(unit);
     return state != null && (state.pending != null || isPlayingBoardMove(unit));
-}
-
-/** Its move ability is casting. */
-export function isPlayingBoardMove(unit: Unit): boolean {
-    const abilityId = boardPieceOptionsOf(unit)?.moveAbilityId;
-    return abilityId != null && unit.activeAbilities.some((a) => a.abilityId === abilityId);
 }

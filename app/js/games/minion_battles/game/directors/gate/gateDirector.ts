@@ -19,7 +19,7 @@ import { getBattleVariable } from '../../battleVariables';
 import type { EngineContext } from '../../EngineContext';
 import { isPlayerCorpse } from '../../units/corpses';
 import type { Unit } from '../../units/Unit';
-import { hasUnitTag, UnitTag } from '../../units/unitTag';
+import { neverWalks } from '../../units/unitTag';
 import { PLAYER_CHARACTER_ID } from '../../units/unit_defs/unitDef';
 import { defineDirectorType } from '../directorTypes';
 
@@ -79,13 +79,13 @@ export function touchesCellArea(area: CellArea, { x, y }: { x: number; y: number
 
 /**
  * Whoever a gate must not shut on: the living, and the bodies of fallen heroes, who can still be revived. Not
- * structures (a Lanternite nest): one would hold it open for good.
+ * what never walks out again (a Lanternite nest): one would hold it open for good.
  */
 export function bodiesInTheWay(engine: EngineContext): Unit[] {
     return [
         // A hero who fell this very tick is no corpse yet.
         ...engine.units.filter(
-            (u) => (u.isAlive() || u.characterId === PLAYER_CHARACTER_ID) && !hasUnitTag(u, UnitTag.Structure),
+            (u) => (u.isAlive() || u.characterId === PLAYER_CHARACTER_ID) && !neverWalks(u),
         ),
         ...engine.getCorpses().filter(isPlayerCorpse).map((c) => c.unit),
     ];

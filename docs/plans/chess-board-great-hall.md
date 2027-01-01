@@ -4,10 +4,11 @@ Set-piece battle for mission `015_great_hall`: the party enters a walled checker
 
 ## Rules
 
-- Every `moveIntervalSec` (default 1 s, world time) the **Chess Board director** activates `piecesPerActivation` (default 1) pieces. An activated piece telegraphs its move for `activationLeadSec` (default 1 s, world time), then plays it.
+- Every `moveIntervalSec` (default 1 s, world time) the **Chess Board director** activates `piecesPerActivation` (default 1) pieces. An activated piece telegraphs its move for `activationLeadSec` (default 0.3 s, world time), then plays it: it lands and strikes 0.3 s later.
 - A move is chess-legal for the piece. If a piece has a line onto a hostile (a hero), it captures: it moves onto the hero's square and **strikes** it (4 damage, knockback). Otherwise it repositions: opening-book moves first (Sicilian Dragon, King's Indian, ...), then "closer to the heroes" heuristics.
 - The battle runs on while a piece plays its move. (Until 2027-01-01 time stopped for everything except that piece; removed because the constant pauses got in the way.)
-- Pieces are `UnitTag.Structure` (never pushed, nudged, knocked back or lifted) and always stand on a cell centre.
+- A pawn that reaches the last row becomes a queen with full health (`boardPromotion.ts`).
+- Pieces always stand on a cell centre (`UnitTag.GridBound`). A push moves them whole squares, and a blocked one stops short while both take bump damage; Force Push drops them on the nearest free square; a stun or push cancels the move they are showing. Rook, queen and king resist one tier of knockback. (First version: `UnitTag.Structure`, never moved by force.)
 - Without a director (a piece placed in any other mission), each piece's own `boardPiece` AI tree activates it every few seconds with the same move rules on the open map.
 
 ## Engine pieces (reusable)

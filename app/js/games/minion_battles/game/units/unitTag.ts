@@ -75,6 +75,11 @@ export enum UnitTag {
      * See {@link isInCutscene}. Applied by the `addUnitTag` trigger action.
      */
     Cutscene = 'cutscene',
+    /**
+     * Only ever stands on cell centres (chess pieces): a push moves it whole squares and a fall lands it on a free one.
+     * Unlike a structure it can be knocked back, flung and stunned. Rules in `units/gridBound.ts`.
+     */
+    GridBound = 'gridBound',
     /** Leaves no corpse even when its def says it does: it was used up, not killed (e.g. a scout that became a nest). */
     NoCorpse = 'noCorpse',
     /** Units an objective counts, e.g. the tokens of a kill-count onslaught (`unitsWithTagKilled`). */
@@ -115,6 +120,16 @@ export function hasUnitTag(unit: Unit, tag: UnitTag): boolean {
 /** Structures and Intangible units cannot be knockbacked, pulled, nudged, lifted, or otherwise forcibly displaced. */
 export function isImmuneToForcedMovement(unit: Unit): boolean {
     return hasUnitTag(unit, UnitTag.Structure) || unit.isIntangible();
+}
+
+/** See {@link UnitTag.GridBound}. */
+export function isGridBound(unit: Unit): boolean {
+    return hasUnitTag(unit, UnitTag.GridBound);
+}
+
+/** A unit that never walks anywhere: a structure, or one that only moves square to square. */
+export function neverWalks(unit: Unit): boolean {
+    return hasUnitTag(unit, UnitTag.Structure) || isGridBound(unit);
 }
 
 /** Units that ignore all crowd control ({@link UnitTag.CcImmune}); checked at the top of every shared CC gate. */

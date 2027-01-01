@@ -25,7 +25,7 @@ import type { TriggerUnitFilter } from '../../triggers/triggerTypes';
 import { chainOn } from '../../units/components/chainBind';
 import { spawnUnit } from '../../units/spawning/spawnUnit';
 import type { Unit } from '../../units/Unit';
-import { hasUnitTag, isCcImmune, UnitTag } from '../../units/unitTag';
+import { isCcImmune, neverWalks } from '../../units/unitTag';
 import type { CellArea } from '../gate/gateDirector';
 import { defineDirectorType, type DirectorContext, type DirectorTickStatus } from '../directorTypes';
 
@@ -102,7 +102,7 @@ function isTreading(unit: Unit, gameTime: number): boolean {
         unit.active &&
         unit.isAlive() &&
         !unit.isUntargetable() &&
-        !hasUnitTag(unit, UnitTag.Structure) &&
+        !neverWalks(unit) &&
         !unit.inFlightThisTick &&
         !isUnitAirborne(unit) &&
         !unit.hasIFrames(gameTime)
