@@ -9,8 +9,7 @@ import React, { useRef, useEffect, useCallback } from 'react';
 import { GameRenderer } from '../../game/GameRenderer';
 import type { GameEngine } from '../../game/GameEngine';
 import type { Camera } from '../../game/Camera';
-import { SceneCamera } from '../../game/SceneCamera';
-import { findSpeakingUnitId } from '../../game/effect_defs/speechEffects';
+import { SceneCamera, sceneViewOf } from '../../game/SceneCamera';
 import { canStartDragPan } from './canStartDragPan';
 
 /** A width change this big resizes even within one bucket (a side column hidden or shown). */
@@ -102,6 +101,9 @@ export default function BattleCanvas({
 
     const PAN_SPEED = 10;
 
+    /** A scene has the camera: nobody pans or zooms until it is over. */
+    const isSceneLocked = useCallback(() => followLocalPlayer && engine.isSceneActive, [engine, followLocalPlayer]);
+
     const clearResumeAutoFollowTimer = useCallback(() => {
         if (resumeAutoFollowTimerRef.current) {
             clearTimeout(resumeAutoFollowTimerRef.current);
@@ -148,7 +150,11 @@ export default function BattleCanvas({
 
                 // WASD / arrow key camera pan
                 const keys = keysHeldRef.current;
-                if (keys.size > 0) {
+                const scene = followLocalPlayer ? sceneViewOf(engine) : null;
+                if (scene) {
+                    // A pan from just before does not count against the way back.
+                    autoFollowPausedUntilRef.current = 0;
+                } else if (keys.size > 0) {
                     let dx = 0;
                     let dy = 0;
                     if (keys.has('KeyW') || keys.has('ArrowUp')) dy -= PAN_SPEED;
@@ -162,10 +168,9 @@ export default function BattleCanvas({
                 }
 
                 // A scene shows whoever is speaking, then gives the view back.
-                const speakerId = followLocalPlayer && engine.isSceneActive ? findSpeakingUnitId(engine.effects) : null;
                 const sceneMovesCamera = sceneCameraRef.current.update(
                     camera,
-                    speakerId ? (engine.getUnit(speakerId) ?? null) : null,
+                    scene,
                     dragStateRef.current?.dragging === true || Date.now() < autoFollowPausedUntilRef.current,
                     realDt,
                 );
@@ -280,6 +285,7 @@ export default function BattleCanvas({
                 e.preventDefault();
                 keysHeldRef.current.add(e.code);
             }
+            if (isSceneLocked()) return;
             // F / R are plain hotkeys: leave Ctrl/Cmd/Alt combos (e.g. Ctrl+R reload) to the browser.
             const plainKey = !e.ctrlKey && !e.metaKey && !e.altKey;
             if (e.code === 'KeyT' || (e.code === 'KeyF' && plainKey)) {
@@ -316,7 +322,7 @@ export default function BattleCanvas({
             window.removeEventListener('keydown', handleKeyDown);
             window.removeEventListener('keyup', handleKeyUp);
         };
-    }, [camera, engine, followLocalPlayer, isRealTime]);
+    }, [camera, engine, followLocalPlayer, isRealTime, isSceneLocked]);
 
     // Scroll-wheel zoom — must be a native listener with passive:false to call preventDefault
     useEffect(() => {
@@ -324,6 +330,7 @@ export default function BattleCanvas({
         if (!canvas) return;
         const handleWheel = (e: WheelEvent) => {
             e.preventDefault();
+            if (isSceneLocked()) return;
             const pu = followLocalPlayer ? engine.getLocalPlayerUnit() : null;
             const piv = pu ? camera.worldToScreen(pu.x, pu.y) : { x: camera.screenCenterX, y: camera.screenCenterY };
             if (e.deltaY < 0) camera.zoomIn(piv.x, piv.y);
@@ -332,7 +339,7 @@ export default function BattleCanvas({
         };
         canvas.addEventListener('wheel', handleWheel, { passive: false });
         return () => canvas.removeEventListener('wheel', handleWheel);
-    }, [camera, engine, followLocalPlayer, isRealTime]);
+    }, [camera, engine, followLocalPlayer, isRealTime, isSceneLocked]);
 
     // Holding the right button keeps the move PREVIEW at the cursor (no order submitted). The interval
     // (not just pointermove) also covers a stationary cursor while the camera scrolls under it. Shift is
@@ -462,7 +469,7 @@ export default function BattleCanvas({
             clearResumeAutoFollowTimer();
         }
 
-        if (state.dragging) {
+        if (state.dragging && !isSceneLocked()) {
             camera.panBy(-dx / camera.zoom, -dy / camera.zoom);
             if (playerUnit) {
                 camera.setFocusTarget(playerUnit.x, playerUnit.y, playerUnit.radius);
@@ -472,7 +479,7 @@ export default function BattleCanvas({
 
         state.lastX = x;
         state.lastY = y;
-    }, [camera, clearResumeAutoFollowTimer, engine, onCanvasMouseMove]);
+    }, [camera, clearResumeAutoFollowTimer, engine, isSceneLocked, onCanvasMouseMove]);
 
     const endPointerInteraction = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
         const state = dragStateRef.current;

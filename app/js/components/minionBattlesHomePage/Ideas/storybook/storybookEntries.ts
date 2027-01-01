@@ -38,6 +38,7 @@ import { MISSION_FURNISHINGS_STORY } from './entries/missionFurnishingsStory';
 import { END_SCREENS_STORY } from './entries/endScreensStory';
 import { REALTIME_HUD_STORY } from './entries/realtimeHudStory';
 import { REALTIME_COOLDOWN_RING_STORY } from './entries/realtimeCooldownRingStory';
+import { SCENE_CAMERA_STORY } from './entries/sceneCameraStory';
 import { FALLEN_KING_STORY } from './entries/fallenKingStory';
 import { JAILOR_EFFECTS_STORY } from './entries/jailorEffectsStory';
 import { CASTLE_TRAPS_STORY } from './entries/castleTrapsStory';
@@ -63,7 +64,7 @@ export const STORYBOOK_SECTIONS: readonly StorybookSection[] = ([
     {
         id: 'battle-ui',
         label: 'Battle UI Components',
-        entries: [TURN_PLAQUE_STORY, TURN_PROMPTS_STORY, ABILITY_CARDS_STORY, ABILITY_TIMELINE_STORY, RESOURCES_STORY, BUFFS_STORY, OBJECTIVES_STORY, BATTLE_TIMELINE_STORY, BATTLE_DOCK_STORY, BATTLE_LAYOUT_STORY, BOTTOM_BAR_STORY, ISLAND_BAR_STORY, COMBAT_LOG_STORY, TERRAIN_DETAILS_STORY, REALTIME_HUD_STORY, REALTIME_COOLDOWN_RING_STORY],
+        entries: [TURN_PLAQUE_STORY, TURN_PROMPTS_STORY, ABILITY_CARDS_STORY, ABILITY_TIMELINE_STORY, RESOURCES_STORY, BUFFS_STORY, OBJECTIVES_STORY, BATTLE_TIMELINE_STORY, BATTLE_DOCK_STORY, BATTLE_LAYOUT_STORY, BOTTOM_BAR_STORY, ISLAND_BAR_STORY, COMBAT_LOG_STORY, TERRAIN_DETAILS_STORY, REALTIME_HUD_STORY, REALTIME_COOLDOWN_RING_STORY, SCENE_CAMERA_STORY],
     },
     {
         id: 'menu-ui',

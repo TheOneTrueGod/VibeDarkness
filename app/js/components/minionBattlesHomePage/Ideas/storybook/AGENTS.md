@@ -48,6 +48,8 @@ Current entries: **Resources** (cost badges and in-game bars at several fills; `
 
 **Fallen King Effects** (`entries/fallenKingStory.tsx`, under Ability effects: what the last boss and his dark look like, on the battle's own renderers over the throne room's floor; only the moments are made up. `piece` shows one (`wave`, `waves`, `feed`, `edge`, `rush`, `floor`, `torn`, `lamp`, `altar`, `reach`, `burst`), `axis` is `y` or `x` (where the dark comes from), `night` 0-100 how dark unlit floor is, `zoom` 0.5-2, `paused=1` + `at` (percent of each loop) to freeze. Link: `/campaign/ideas/storybook/fallen-king-effects?piece=wave&zoom=1&paused=1&at=62`).
 
+**Scene Camera** (`entries/sceneCameraStory.tsx`, under Battle UI Components: a scene on the real engine, renderer and `BattleCanvas`; buttons play spoken lines or an echo, and a readout shows where the camera is. `speaker` `fallen_king` / `jailor`, `realtime` 0/1).
+
 **Real Time Cooldown Ring** (`entries/realtimeCooldownRingStory.tsx`, under Battle UI Components: a player on the real engine and renderer with `battleRules.realTime` on, casting over and over; the ring around them drains over each cooldown. `at` holds the cooldown at that percent left, 0 plays it live; `zoom` 0.5-2).
 
 **Mission Furnishings** (`entries/missionFurnishingsStory.tsx`, under Other: a mission's opening map with its doodads and special tiles, fully lit and without units; `mission` lists every mission with doodads, `zoom` 0.25-2, `col` / `row` / `span` pick the cells shown, `doodads=0` and `tiles=0` hide a layer).

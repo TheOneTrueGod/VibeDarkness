@@ -71,6 +71,12 @@ export function createEchoEffects(echo: EchoDef, at: { x: number; y: number }): 
     return effects;
 }
 
+/** Where an echo is playing right now, if one is: what a scene's camera shows. */
+export function findEchoSpot(effects: readonly Effect[]): { x: number; y: number } | null {
+    const echo = effects.find(({ effectType }) => effectType === ECHO_LINE_EFFECT_TYPE || effectType === ECHO_FIGURE_EFFECT_TYPE);
+    return echo ? { x: echo.x, y: echo.y } : null;
+}
+
 /** 0 before the effect's delay, up to 1 over the fade-in, and back to 0 at its end. */
 function echoFade(effect: Effect): number {
     const age = effect.elapsed - (effect.delay ?? 0);
