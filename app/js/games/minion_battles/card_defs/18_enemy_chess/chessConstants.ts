@@ -17,7 +17,7 @@ export const CHESS_STRIKE_DAMAGE = 4;
 /** Knockback tier of a strike, away along the move. */
 export const CHESS_STRIKE_KNOCKBACK_TIER = 2;
 
-// ---- Board Move timeline (seconds on the piece's local clock; it is exempt from its own Time Stop) ----
+// ---- Board Move timeline (seconds on the piece's local clock) ----
 /** The piece wakes and leaves its square. */
 export const BOARD_MOVE_LIFT_SEC = 0.15;
 /** Square to square. */
@@ -26,7 +26,7 @@ export const BOARD_MOVE_TRAVEL_SEC = 0.35;
 export const BOARD_MOVE_SETTLE_SEC = 0.2;
 export const BOARD_MOVE_TRAVEL_START = BOARD_MOVE_LIFT_SEC;
 export const BOARD_MOVE_TRAVEL_END = BOARD_MOVE_LIFT_SEC + BOARD_MOVE_TRAVEL_SEC;
-/** Whole cast; time is stopped (piece exempt) for all of it. */
+/** Whole cast. */
 export const BOARD_MOVE_TOTAL_SEC = BOARD_MOVE_TRAVEL_END + BOARD_MOVE_SETTLE_SEC;
 
 /** Render-only lunge (px) toward a struck cell the piece does not land on (a hero in the moat). */

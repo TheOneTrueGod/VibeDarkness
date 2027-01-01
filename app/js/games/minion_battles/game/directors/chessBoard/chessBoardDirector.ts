@@ -9,7 +9,7 @@
  *   `forward` (down the board when the army is at the top).
  * - **Tempo** (`moveIntervalSec`, `activationLeadSec`, `piecesPerActivation`) is runtime state with a setter
  *   (`setChessBoardTempo`), so a phase, trigger or debug tool can speed the board up mid-battle.
- * - **Clocks:** cadence and lead are world time, so a Time Stop (another piece's move) holds them.
+ * - **Clocks:** cadence and lead are world time, so a Time Stop holds them.
  * - **Escalation:** `escalation` stages change the tempo as the army falls. Each is entered once, in order, when the
  *   share of the pieces it has claimed that are gone reaches the stage's `clearedFraction` (pieces that join later
  *   count too, but a stage is never left).

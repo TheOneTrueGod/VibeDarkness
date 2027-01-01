@@ -20,6 +20,7 @@ function fakeUnit(cell: BoardCell, teamId: 'enemy' | 'player'): Unit {
         isAlive: () => true,
         isUntargetable: () => false,
         isInvincible: () => false,
+        components: new Map(),
     } as unknown as Unit;
 }
 

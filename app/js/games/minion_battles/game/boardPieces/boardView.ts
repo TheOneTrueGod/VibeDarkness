@@ -2,13 +2,15 @@
  * BoardView: what a board piece sees when it plans a move. Which cells are squares it may stand on, which are
  * strike-only cells it may hit but not enter (the moat round a chessboard), and who stands where.
  *
- * Occupancy is read from unit positions: a unit stands on the cell its centre is in. A hostile is something to
+ * Occupancy is read from unit positions: a unit stands on the cell its centre is in, and a piece playing its move on
+ * the cell it will land on. A hostile is something to
  * capture; anything else that is not Intangible (other pieces, allied enemies, neutral units) blocks like a piece.
  * Squares reserved by other pieces' pending moves block too, so two activations never pick the same square.
  */
 
 import type { Unit } from '../units/Unit';
 import { areEnemies } from '../teams';
+import { boardPieceStateOf } from '../units/components/boardPiece';
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import type { BoardBounds, BoardCell } from './boardTypes';
 import { cellKey } from './boardTypes';
@@ -50,6 +52,11 @@ function standsOnBoard(unit: Unit): boolean {
     return unit.isAlive() && !unit.isUntargetable();
 }
 
+/** The cell a unit takes up: where it lands for a piece playing its move, else the one its centre is in. */
+function occupiedCell(unit: Unit): BoardCell {
+    return boardPieceStateOf(unit)?.activeMove?.to ?? unitCell(unit);
+}
+
 export interface BuildBoardViewOptions {
     mover: Unit;
     units: readonly Unit[];
@@ -69,7 +76,7 @@ export function buildBoardView(opts: BuildBoardViewOptions): BoardView {
     const hostiles: { unit: Unit; cell: BoardCell }[] = [];
     for (const u of opts.units) {
         if (u === mover || !standsOnBoard(u)) continue;
-        const cell = unitCell(u);
+        const cell = occupiedCell(u);
         const key = cellKey(cell);
         if (areEnemies(mover.teamId, u.teamId) && !u.isInvincible()) {
             // A hostile and a blocker on one cell: the hostile wins (it is what a capture would hit).

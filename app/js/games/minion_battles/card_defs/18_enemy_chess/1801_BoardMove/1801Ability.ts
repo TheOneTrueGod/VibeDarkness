@@ -1,8 +1,9 @@
 /**
- * Board Move - how every chess piece moves. Time stops for everyone but the piece: it rocks back, leaves its square
+ * Board Move - how every chess piece moves. It rocks back, leaves its square
  * (its notation rising over it), travels like its kind (a pawn's heavy hops, a rook's grinding slide, a knight's
  * spinning leap, a bishop's or queen's glide), and lands dead on a square. Landing on a hero, or lunging at one just
- * off the board, strikes for 4 and knocks them back along the move; then time resumes.
+ * off the board, strikes for 4 and knocks them back along the move. The battle runs on meanwhile, so whoever leaves
+ * the square before it lands is not hit.
  *
  * Never chosen by AI: the `boardPiece` component casts it with the move in `activeMove` (`game/boardPieces/`).
  */
@@ -27,6 +28,7 @@ import {
     spawnBoardLandingVfx,
     spawnBoardLiftVfx,
     spawnBoardStrikeVfx,
+    spawnBoardTargetVfx,
     spawnBoardTravelStartVfx,
     spawnBoardTravelTickVfx,
     spawnBoardWaypointVfx,
@@ -109,7 +111,9 @@ function waypoints(ctx: CastBehaviourBaseContext): TravelPoint[] | null {
 
 function lift(ctx: CastBehaviourTickContext): void {
     const payload = payloadOf(ctx);
-    if (payload) spawnBoardLiftVfx(ctx.engine, ctx.caster, payload.plan);
+    if (!payload) return;
+    spawnBoardLiftVfx(ctx.engine, ctx.caster, payload.plan);
+    spawnBoardTargetVfx(ctx.engine, ctx.caster, payload.plan, BOARD_MOVE_TRAVEL_END);
 }
 
 function travelStart(ctx: CastBehaviourTickContext): void {
@@ -217,7 +221,6 @@ const _base: AbilityStatic = defineAbility({
             start: 0,
             end: BOARD_MOVE_LIFT_SEC,
             abilityPhase: AbilityPhase.Windup,
-            timelineLabel: 'Time Stop',
             castBehaviours: [
                 { timingStart: 'start', behaviour: CastBehaviours.Instant(lift) },
                 {
@@ -290,15 +293,6 @@ const _base: AbilityStatic = defineAbility({
                 },
             ],
         },
-        // Overlay across the whole cast (listed last, so the phases shown are the ones above): time stands still
-        // for everyone but the piece while it moves.
-        {
-            id: 'timeStop',
-            start: 0,
-            end: BOARD_MOVE_TOTAL_SEC,
-            abilityPhase: AbilityPhase.Windup,
-            castBehaviours: [{ timingStart: 'start', timingEnd: 'end', behaviour: CastBehaviours.TimeStopWindow() }],
-        },
     ],
     targets: [
         { type: 'pixel', label: 'Landing' },
@@ -310,7 +304,7 @@ const _base: AbilityStatic = defineAbility({
     getDamage: () => CHESS_STRIKE_DAMAGE,
     getTooltipText(): string[] {
         return [
-            'Move like its chess piece, from square to square. Time stops for everyone else while it moves',
+            'Move like its chess piece, from square to square',
             `Land on an enemy, or strike one just off the board, to deal {${CHESS_STRIKE_DAMAGE}} damage`,
             `{Knockback ${CHESS_STRIKE_KNOCKBACK_TIER}}`,
         ];

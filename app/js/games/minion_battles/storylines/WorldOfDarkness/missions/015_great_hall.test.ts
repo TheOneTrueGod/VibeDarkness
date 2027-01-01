@@ -338,15 +338,13 @@ describe('The Great Hall', () => {
             engine.destroy();
         });
 
-        it("takes a hero standing in a piece's line: the world stops, the piece lands on its square and strikes", () => {
+        it("takes a hero standing in a piece's line: the piece lands on its square and strikes", () => {
             const engine = startBattle();
             engine.isPaused = false;
             // c6 is in reach of b8's knight and the b7 and d7 pawns; a pawn (the cheaper piece) takes.
             const h = hero(engine);
             placeAt(h, sq('c6'));
             const hpBefore = h.hp;
-            let sawTimeStop = false;
-            engine.eventBus.on('time_stop_started', () => (sawTimeStop = true));
             const moved: string[] = [];
             const movers: { unitId: string; to: Cell }[] = [];
             engine.eventBus.on('board_piece_moved', (e) => {
@@ -359,7 +357,6 @@ describe('The Great Hall', () => {
                 placeAt(h, sq('c6'));
             });
             expect(moved[0]).toMatch(/^[bd]xc6$/);
-            expect(sawTimeStop).toBe(true);
             expect(hpBefore - h.hp).toBe(CHESS_STRIKE_DAMAGE);
             const taker = engine.getUnit(movers[0]!.unitId)!;
             expect(boardPieceOptionsOf(taker)?.moveset).toBe('pawn');

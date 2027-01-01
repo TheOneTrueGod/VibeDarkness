@@ -56,6 +56,11 @@ export interface BoardSquareGlowData {
     color: number;
     /** Highlight colour (bright edge, crosshair). */
     accent: number;
+    /**
+     * A target square's mark is shown in two parts that read as one: `announced` ends without fading out, and
+     * `landing` goes on from there, locked on from its first frame, until the piece lands. Unset: a mark of its own.
+     */
+    part?: 'announced' | 'landing';
 }
 
 /** Corner brackets round a square of half-side `h`, each arm `arm` px long. */
@@ -81,18 +86,21 @@ export const boardSquareGlowEffectDef: IEffectDef = {
         const g = visual as Graphics;
         g.clear();
         // Intros (fade-in, flare, brackets closing, crosshair locking) run on the settle clock, so a telegraph
-        // finishes locking on while the game is paused or another piece's Time Stop holds world time.
-        const settle = effect.settleSeconds;
-        if (settle < 0) return;
+        // finishes locking on while the game is paused or a Time Stop holds world time.
+        if (effect.settleSeconds < 0) return;
         const live = Math.max(0, liveSeconds(effect));
         const d = effect.effectData as unknown as BoardSquareGlowData;
+        const isLanding = d.part === 'landing';
+        const settle = isLanding ? Infinity : effect.settleSeconds;
         const size = d.size ?? 40;
         const h = size / 2;
         const p = effect.progress;
         // Fade in fast, out over the last 12%.
         const fadeIn = Math.min(1, settle / 0.12);
-        const fadeOut = p > 0.88 ? Math.max(0, (1 - p) / 0.12) : 1;
+        const fadeOut = p > 0.88 && d.part !== 'announced' ? Math.max(0, (1 - p) / 0.12) : 1;
         const a = fadeIn * fadeOut;
+        // How near the move is: target squares pulse faster toward it, and fastest while the piece is on its way.
+        const nearness = isLanding ? 1 : p;
         switch (d.style) {
             case 'wake': {
                 // The piece's base flares, then glows with a slow breath.
@@ -124,7 +132,7 @@ export const boardSquareGlowEffectDef: IEffectDef = {
             case 'destination': {
                 // Brackets close in on the square; the border pulses faster as the move nears.
                 const close = 1 - Math.min(1, settle / BOARD_TARGET_LOCK_SEC);
-                const pulse = 0.5 + 0.5 * Math.sin(live * (6 + 10 * p));
+                const pulse = 0.5 + 0.5 * Math.sin(live * (6 + 10 * nearness));
                 g.rect(-h, -h, size, size);
                 g.fill({ color: d.color, alpha: a * (0.18 + 0.12 * pulse) });
                 g.rect(-h + 1, -h + 1, size - 2, size - 2);
@@ -136,7 +144,7 @@ export const boardSquareGlowEffectDef: IEffectDef = {
             case 'strike': {
                 // Red square, brackets closing, and a crosshair whose gap tightens until it locks on.
                 const close = 1 - Math.min(1, settle / BOARD_TARGET_LOCK_SEC);
-                const pulse = 0.5 + 0.5 * Math.sin(live * (8 + 16 * p));
+                const pulse = 0.5 + 0.5 * Math.sin(live * (8 + 16 * nearness));
                 g.rect(-h, -h, size, size);
                 g.fill({ color: d.color, alpha: a * (0.2 + 0.18 * pulse) });
                 g.rect(-h + 1, -h + 1, size - 2, size - 2);

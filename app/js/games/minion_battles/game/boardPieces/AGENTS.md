@@ -21,7 +21,7 @@ State lives on the unit: the `boardPiece` component (`game/units/components/boar
 ## Rules
 
 - **Two steps.** Activate (pick a move, telegraph it, `board_piece_activated`), then play it `leadSec` later (`board_piece_moved`, the move ability casts). Whoever activates (a director, or the piece's own `boardPiece` AI tree) only picks the move.
-- **Occupancy** is read from unit centres. A hostile on a cell can be captured; anything else blocks. Pending destinations of other pieces are reserved so two activations never pick one square.
+- **Occupancy** is read from unit centres. A hostile on a cell can be captured; anything else blocks. Pending destinations of other pieces are reserved so two activations never pick one square. A piece playing its move counts as standing on the square it is on its way to.
 - **Strike-only cells** (a ring round a bounded board) can be struck but not entered: a slider strikes from the last square before them, a leaper or pawn from where it stands (`to !== strike`).
 - **Play-time re-check:** a slide stops on the first hostile that stepped into its path and strikes it, or short of anything else now in the way; a leap onto a now-taken square is called off. A piece that died or is held (`controlled`) when its move is due loses it.
 - **Clocks:** activation lead and every cadence are world time (`gameTime`), so a Time Stop holds them. The move cast is the piece's own clock.

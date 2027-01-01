@@ -4,9 +4,9 @@
  * `game/effect_defs/boardPieceEffects.ts`.
  *
  * Render-only (`Effect`s): no engine RNG, no game-state changes; scatter comes from a hash of the unit id and tick.
- * Clocks: the telegraph runs on WORLD time (`timeDomain: 'world'`), so it holds while another piece's Time Stop
- * freezes the world, and ends when the move plays. Travel visuals tied to the piece's flight run on the piece's own
- * clock (`'owner'`); short bursts (dust, chips, sparks, notation) run on wall time and hold at a pause plane.
+ * Clocks: the telegraph runs on WORLD time (`timeDomain: 'world'`), so it holds while a Time Stop freezes the world,
+ * and ends when the move plays. What belongs to the piece's flight (its travel, and the marks of the squares it is on
+ * its way to) runs on the piece's own clock (`'owner'`); short bursts (dust, chips, sparks, notation) run on wall time and hold at a pause plane.
  */
 
 import type { EngineContext } from '../EngineContext';
@@ -72,11 +72,21 @@ function hash01(n: number): number {
     return s - Math.floor(s);
 }
 
+interface SquareGlowOptions {
+    delay?: number;
+    red?: boolean;
+    /** Runs on world time. */
+    world?: boolean;
+    /** Runs on this unit's own clock. */
+    ownerId?: string;
+    part?: BoardSquareGlowData['part'];
+}
+
 function squareGlow(
     at: BoardCell,
     style: BoardSquareGlowStyle,
     duration: number,
-    opts: { delay?: number; red?: boolean; world?: boolean } = {},
+    opts: SquareGlowOptions = {},
 ): Effect {
     const c = cellCentre(at);
     const data: BoardSquareGlowData = {
@@ -84,6 +94,7 @@ function squareGlow(
         size: CELL_SIZE,
         color: opts.red ? BOARD_PIECE_VFX_COLORS.red : BOARD_PIECE_VFX_COLORS.violet,
         accent: opts.red ? BOARD_PIECE_VFX_COLORS.redBright : BOARD_PIECE_VFX_COLORS.violetBright,
+        ...(opts.part ? { part: opts.part } : {}),
     };
     return new Effect({
         x: c.x,
@@ -92,8 +103,22 @@ function squareGlow(
         ...(opts.delay ? { delay: opts.delay } : {}),
         effectType: BOARD_SQUARE_GLOW_EFFECT_TYPE,
         effectData: { ...data },
-        ...(opts.world ? { timeDomain: 'world' as const } : { pauseBehaviour: 'hold' as const }),
+        ...(opts.ownerId
+            ? { timeDomain: 'owner' as const, ownerActorId: opts.ownerId }
+            : opts.world
+              ? { timeDomain: 'world' as const }
+              : { pauseBehaviour: 'hold' as const }),
     });
+}
+
+/** The marks of the squares a move ends on: violet where it lands, red where it strikes (one red mark when both). */
+function targetGlows(plan: BoardMovePlan, duration: number, opts: Omit<SquareGlowOptions, 'red'>): Effect[] {
+    const { from, to, strike } = plan;
+    const landsElsewhere = !sameCell(to, from) && !(strike && sameCell(strike, to));
+    return [
+        ...(landsElsewhere ? [squareGlow(to, 'destination', duration, opts)] : []),
+        ...(strike ? [squareGlow(strike, 'strike', duration, { ...opts, red: true })] : []),
+    ];
 }
 
 // ---------------------------------------------------------------------------
@@ -102,11 +127,14 @@ function squareGlow(
 
 /** Share of the lead over which the path squares light one after another. */
 const PATH_LIGHT_SHARE = 0.45;
+/** The announced marks outlast the lead by this, so there is no dark frame before the move's own marks are up. */
+const TARGET_HANDOVER_SEC = 0.05;
 
 /**
  * Telegraph an activated move for `leadSec` (world seconds): the piece's square flares violet, the squares it will
  * pass light up one after another toward the destination, a dotted line (an arc for a leap) runs to it, and the
- * destination pulses; a capture's struck square is red with a closing crosshair.
+ * destination pulses; a capture's struck square is red with a closing crosshair. Those last two stay lit until the piece
+ * lands (`spawnBoardTargetVfx` goes on with them once it sets off).
  */
 export function spawnBoardPieceActivationVfx(engine: EngineContext, unit: Unit, plan: BoardMovePlan, leadSec: number): void {
     const isLeap = getBoardMoveset(boardPieceOptionsOf(unit)?.moveset)?.travel === 'leap';
@@ -122,10 +150,8 @@ export function spawnBoardPieceActivationVfx(engine: EngineContext, unit: Unit, 
         add(eng, squareGlow(cell, 'path', lead - delay, { ...world, delay }));
     });
     const destDelay = lead * PATH_LIGHT_SHARE;
-    if (!sameCell(plan.to, plan.from) && !(strike && sameCell(strike, plan.to))) {
-        add(eng, squareGlow(plan.to, 'destination', lead - destDelay, { ...world, delay: destDelay }));
-    }
-    if (strike) add(eng, squareGlow(strike, 'strike', lead - destDelay, { ...world, delay: destDelay, red: true }));
+    const handover = lead - destDelay + TARGET_HANDOVER_SEC;
+    for (const glow of targetGlows(plan, handover, { ...world, delay: destDelay, part: 'announced' })) add(eng, glow);
 
     const from = cellCentre(plan.from);
     const end = cellCentre(strike ?? plan.to);
@@ -153,6 +179,11 @@ export function spawnBoardPieceActivationVfx(engine: EngineContext, unit: Unit, 
 // ---------------------------------------------------------------------------
 // Move visuals (played by a move ability)
 // ---------------------------------------------------------------------------
+
+/** The piece is on its way: the squares it lands on and strikes stay lit for the `landsInSec` (its own clock) that takes. */
+export function spawnBoardTargetVfx(engine: VfxEngine, unit: Unit, plan: BoardMovePlan, landsInSec: number): void {
+    for (const glow of targetGlows(plan, landsInSec, { ownerId: unit.id, part: 'landing' })) add(engine, glow);
+}
 
 /** The piece leaves its square: a flash of the square and the move's notation rising above it. */
 export function spawnBoardLiftVfx(engine: VfxEngine, unit: Unit, plan: Pick<BoardMovePlan, 'from' | 'strike' | 'notation'>): void {

@@ -9,7 +9,7 @@
  *
  * The enemy is the board itself: a black chess army of 16 board pieces on the north two ranks, driven by
  * the Chess Board director (`game/directors/chessBoard/`). Each beat (`GREAT_HALL_BOARD_TEMPO`) it wakes a
- * piece, telegraphs a chess move, then plays it with the world stopped around the piece; a piece with a
+ * piece, telegraphs a chess move, then plays it; a piece with a
  * line onto a hero captures it (4 damage and knockback). The king castles out of killing blows while any piece
  * stands and flies off north when he is the last (`CHESS_KING_LAST_STAND`). Then the board is clear
  * (`UnitTag.BoardPiece`), the north gate opens, and the party wins by walking out after him.
@@ -117,7 +117,7 @@ export const GREAT_HALL_ARMY: readonly CastlePlacedEnemySpec[] = BACK_RANK.flatM
 
 /**
  * The board's beat: a piece wakes every `moveIntervalSec`, shows its move for `activationLeadSec`, then plays
- * it; `piecesPerActivation` pieces wake per beat. World seconds (a piece's Time Stop holds them).
+ * it; `piecesPerActivation` pieces wake per beat. World seconds.
  */
 export const GREAT_HALL_BOARD_TEMPO = { moveIntervalSec: 1, activationLeadSec: 1, piecesPerActivation: 1 } as const;
 

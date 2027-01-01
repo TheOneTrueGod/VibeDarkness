@@ -4,7 +4,7 @@
  * fallback `boardPiece` AI tree both come through here, so the telegraph, the event and the timing are the same
  * whoever is in charge.
  *
- * World time: a Time Stop (another piece's move) or a world slow holds the countdown, so a telegraph never runs
+ * World time: a Time Stop or a world slow holds the countdown, so a telegraph never runs
  * out while the world is frozen.
  */
 
