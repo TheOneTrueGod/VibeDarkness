@@ -453,9 +453,23 @@ describe('GravityShieldAbility', () => {
             expect(allyShield(ally)?.isExpired(engine.gameTime, engine.roundNumber)).toBe(true);
         });
 
+        it('makes the shield last 6 seconds', () => {
+            const caster = upgradedCaster();
+            const ally = makeAlly('ally');
+            const engine = makeEngine([caster, ally]);
+
+            executeUnitAbility(caster, GravityShieldAbility, targetsFor(ally), engine);
+            advanceSimulation([caster, ally], engine, ACTIVE_TICK_ADVANCE);
+            const shield = allyShield(ally)!;
+            const landedAt = engine.gameTime;
+            expect(shield.isExpired(landedAt + 5.8, engine.roundNumber)).toBe(false);
+            expect(shield.isExpired(landedAt + 6, engine.roundNumber)).toBe(true);
+        });
+
         it('shows the upgraded numbers in the tooltip', () => {
             const caster = upgradedCaster();
             const text = GravityShieldAbility.getTooltipText({ getLocalPlayerUnit: () => caster }).join(' ');
+            expect(text).toContain('{6} seconds');
             expect(text).toContain('{7} hits');
             expect(text).toContain('first {4} hits');
             expect(text).toContain(`{${GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND}} Gravity each`);

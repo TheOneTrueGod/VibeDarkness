@@ -124,11 +124,13 @@ export const GRAVITY_SHIELD_TARGET_LABEL = 'Ally';
 export const GRAVITY_SHIELD_IMPACT_SHOCKWAVE_SCALE = 0.55;
 
 /**
- * Leaden Shield (Gravity Shield upgrade research node): hits 5 -> 7, and the
+ * Leaden Shield (Gravity Shield upgrade research node): hits 5 -> 7, lasts 4 -> 6 seconds, and the
  * {@link GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND} refund pays out on the first 4 absorbed hits instead of the first 2.
  * The shield itself stays at {@link GRAVITY_SHIELD_FLOOR}.
  */
 export const GRAVITY_SHIELD_UPGRADE_HITS_FLAT = 2;
+/** Duration factor (`durationMult`): {@link GRAVITY_SHIELD_DURATION_SECONDS} (4) -> 6 seconds. */
+export const GRAVITY_SHIELD_UPGRADE_DURATION_MULT = 1.5;
 /** Extra refunding blocks (`triggerCapFlat`): {@link GRAVITY_SHIELD_REFUND_BLOCKS} (2) -> 4. */
 export const GRAVITY_SHIELD_UPGRADE_REFUND_BLOCKS_FLAT = 2;
 

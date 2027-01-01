@@ -7,7 +7,7 @@
  * Each of the first `GRAVITY_SHIELD_REFUND_BLOCKS` attacks the shield absorbs returns some Gravity to the caster (ON_BLOCK_SUCCESS fired
  * by the sourced ShieldBuff), with a faint Gravity spell circle flashed on the caster.
  *
- * Research: `shieldFlat` raises the floor, `shieldHitsFlat` the hit limit, `resourceGainFlat` the refund
+ * Research: `shieldFlat` raises the floor, `shieldHitsFlat` the hit limit, `durationMult` how long it lasts, `resourceGainFlat` the refund
  * (added by the `grantResource` effect itself), and `triggerCapFlat` how many blocks refund (the event's `maxTriggers`).
  */
 
@@ -129,7 +129,7 @@ export const GravityShieldAbility = defineAbility({
                 targetUnit.addBuff(
                     createConstantShield({
                         floor: getShieldValue(GRAVITY_SHIELD_FLOOR, mod),
-                        seconds: GRAVITY_SHIELD_DURATION_SECONDS,
+                        seconds: GRAVITY_SHIELD_DURATION_SECONDS * (mod?.durationMult ?? 1),
                         maxHits: getShieldMaxHits(GRAVITY_SHIELD_MAX_HITS, mod),
                         gameTime: eng.gameTime,
                         theme: 'gravity',
@@ -186,10 +186,11 @@ export const GravityShieldAbility = defineAbility({
         const mod = getAbilityModifier(gameState, undefined, CARD_ID);
         const floor = getShieldValue(GRAVITY_SHIELD_FLOOR, mod);
         const hits = getShieldMaxHits(GRAVITY_SHIELD_MAX_HITS, mod);
+        const seconds = GRAVITY_SHIELD_DURATION_SECONDS * (mod.durationMult ?? 1);
         const refund = GRAVITY_SHIELD_BLOCK_GRAVITY_REFUND + (mod.resourceGainFlat ?? 0);
         const refundBlocks = GRAVITY_SHIELD_REFUND_BLOCKS + (mod.triggerCapFlat ?? 0);
         return [
-            `Give an ally a {*${floor}} {Constant Shield} for {${GRAVITY_SHIELD_DURATION_SECONDS}} seconds or {${hits}} hits`,
+            `Give an ally a {*${floor}} {Constant Shield} for {${seconds}} seconds or {${hits}} hits`,
             TOOLTIP_BLANK_LINE,
             `The first {${refundBlocks}} hits grant you {${refund}} Gravity each`,
         ];

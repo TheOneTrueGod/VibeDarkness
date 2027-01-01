@@ -13,6 +13,7 @@ import {
     GRAVITY_LOCUS_REPULSE_KNOCKBACK_TIER,
     GRAVITY_LOCUS_WIDE_LENGTH_MULT,
     GRAVITY_LOCUS_WIDE_WIDTH_MULT,
+    GRAVITY_SHIELD_UPGRADE_DURATION_MULT,
     GRAVITY_SHIELD_UPGRADE_HITS_FLAT,
     GRAVITY_SHIELD_UPGRADE_REFUND_BLOCKS_FLAT,
     SINGULARITY_ABILITY_ID,
@@ -234,7 +235,7 @@ export const gravityTree: ResearchTreeDef = {
         {
             id: GRAVITY_NODE_LEADEN_SHIELD,
             title: 'Leaden Shield',
-            description: 'Thicken Gravity Shield to absorb more hits and return more Gravity.',
+            description: 'Thicken Gravity Shield to last longer, absorb more hits and return more Gravity.',
             flavorText: 'Blades sink into it like stones into mud.',
             order: 14,
             tier: 12,
@@ -254,6 +255,7 @@ export const gravityTree: ResearchTreeDef = {
                 {
                     abilitySpecification: { type: 'abilityId', abilityId: GRAVITY_SHIELD_ABILITY_ID },
                     shieldHitsFlat: GRAVITY_SHIELD_UPGRADE_HITS_FLAT,
+                    durationMult: GRAVITY_SHIELD_UPGRADE_DURATION_MULT,
                     triggerCapFlat: GRAVITY_SHIELD_UPGRADE_REFUND_BLOCKS_FLAT,
                 },
             ],
