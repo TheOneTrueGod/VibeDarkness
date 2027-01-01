@@ -7,6 +7,7 @@
  */
 
 import type { IAbilityPreviewGraphics } from './Ability';
+import { placeInLane, stripAt } from './laneCover';
 import { distanceToSegment } from '../game/tethers/tether';
 import { CELL_SIZE } from '../terrain/TerrainGrid';
 
@@ -27,8 +28,8 @@ export type StrikeShape =
     | { kind: 'circle'; x: number; y: number; r: number }
     /** Everything between two distances from a point. */
     | { kind: 'ring'; x: number; y: number; r0: number; r1: number }
-    /** A straight strip with flat ends. */
-    | { kind: 'lane'; x0: number; y0: number; x1: number; y1: number; width: number }
+    /** A straight strip with flat ends. `reaches`: how far each part across it comes, where there is cover (`laneCover.ts`). */
+    | { kind: 'lane'; x0: number; y0: number; x1: number; y1: number; width: number; reaches?: readonly number[] }
     /** A slice of a ring: between two distances and two angles (radians, `from` < `to`). `r0: 0` is a full wedge. */
     | { kind: 'sector'; x: number; y: number; r0: number; r1: number; from: number; to: number }
     /** Any set of map tiles, as runs along a row: `len` cells from (`col`, `row`). Made by `tilePatterns.ts`. */
@@ -63,13 +64,13 @@ export function isInStrikeShape(shape: StrikeShape, x: number, y: number, pad = 
             return d >= shape.r0 - pad && d <= shape.r1 + pad;
         }
         case 'lane': {
-            const dx = shape.x1 - shape.x0;
-            const dy = shape.y1 - shape.y0;
-            const len = Math.hypot(dx, dy);
-            if (len < 1e-6) return Math.hypot(x - shape.x0, y - shape.y0) <= shape.width / 2 + pad;
-            const along = ((x - shape.x0) * dx + (y - shape.y0) * dy) / len;
-            const across = Math.abs((x - shape.x0) * dy - (y - shape.y0) * dx) / len;
-            return along >= -pad && along <= len + pad && across <= shape.width / 2 + pad;
+            const { along, aside, length } = placeInLane(shape, x, y);
+            if (length < 1e-6) return Math.hypot(x - shape.x0, y - shape.y0) <= shape.width / 2 + pad;
+            if (along < -pad || along > length + pad || Math.abs(aside) > shape.width / 2 + pad) return false;
+            if (!shape.reaches) return true;
+            // The middle of a body decides which part of the lane it stands in, so cover as wide as the body is enough.
+            const reach = shape.reaches[stripAt(aside, shape.width, shape.reaches.length)]!;
+            return reach > 0 && along <= reach + pad;
         }
         case 'sector': {
             const d = Math.hypot(x - shape.x, y - shape.y);
@@ -145,6 +146,7 @@ export function strikeShapeOutline(shape: StrikeShape): Point[] {
             const len = Math.hypot(shape.x1 - shape.x0, shape.y1 - shape.y0) || 1;
             const nx = (-(shape.y1 - shape.y0) / len) * (shape.width / 2);
             const ny = ((shape.x1 - shape.x0) / len) * (shape.width / 2);
+            if (shape.reaches) return steppedLane(shape, shape.reaches, len, { x: nx, y: ny });
             return [
                 { x: shape.x0 + nx, y: shape.y0 + ny },
                 { x: shape.x1 + nx, y: shape.y1 + ny },
@@ -160,6 +162,27 @@ export function strikeShapeOutline(shape: StrikeShape): Point[] {
         case 'tiles':
             return [];
     }
+}
+
+/** A lane whose parts end at different places. `half`: from its middle to its edge. */
+function steppedLane(
+    { x0, y0, x1, y1 }: Extract<StrikeShape, { kind: 'lane' }>,
+    reaches: readonly number[],
+    length: number,
+    half: Point,
+): Point[] {
+    const put = (along: number, aside: number): Point => ({
+        x: x0 + ((x1 - x0) * along) / length + half.x * aside,
+        y: y0 + ((y1 - y0) * along) / length + half.y * aside,
+    });
+    return [
+        put(0, -1),
+        ...reaches.flatMap((reach, i) => {
+            const end = Math.max(0, Math.min(length, reach));
+            return [put(end, (2 * i) / reaches.length - 1), put(end, (2 * (i + 1)) / reaches.length - 1)];
+        }),
+        put(0, 1),
+    ];
 }
 
 /** Every edge of the shape as closed loops: one for most kinds, for tiles one round each piece and each hole. */

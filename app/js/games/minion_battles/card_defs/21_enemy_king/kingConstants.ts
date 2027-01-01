@@ -126,12 +126,14 @@ export const KING_BIG_DAMAGE = 12;
 export const KING_BODY_SHARE = 0.5;
 /** Half the opening angle, in radians. */
 export const KING_SWEEP = { halfAngle: 0.8, reachPx: 165, windupSec: 1.25, recoverSec: 0.3 } as const;
-/** The ribbons. A shield stops the damage, never the push: the one exception to the game's rule. */
+/** The ribbons. Walls, pillars and raised shields are cover. */
 export const KING_WAVE = {
     widthPx: 104,
-    rangePx: 12 * CELL_SIZE,
     windupSec: 1.3,
-    runOutSec: 0.45,
+    /** To the edge of the map. He stands until it is there. */
+    runOutSec: 0.8,
+    /** Then it lies there by itself while he goes on: every spot of the lane is covered for about 5 seconds. */
+    lingerSec: 4.5,
     flowSec: 0.6,
     damage: { first: 6, next: 3 },
     againEverySec: 0.2,

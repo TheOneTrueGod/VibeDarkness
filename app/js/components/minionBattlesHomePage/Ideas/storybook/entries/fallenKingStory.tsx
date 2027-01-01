@@ -8,7 +8,8 @@
  */
 import { useEffect, useRef } from 'react';
 import { Application, Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
-import { laneSurgeSeconds, laneSurgeSpan, type LaneSurgeLive } from '../../../../../games/minion_battles/abilities/CastBehaviours/LaneSurgeBehaviour';
+import { reachesBefore } from '../../../../../games/minion_battles/abilities/laneCover';
+import { laneSurgeLifeSeconds, laneSurgeSpan, type LaneSurgeLive } from '../../../../../games/minion_battles/abilities/CastBehaviours/LaneSurgeBehaviour';
 import { drawStrikeShapes, type Point } from '../../../../../games/minion_battles/abilities/strikeShapes';
 import { tilePattern } from '../../../../../games/minion_battles/abilities/tilePatterns';
 import {
@@ -103,22 +104,25 @@ interface Piece {
 
 const KING = at(10.5, 3);
 const HERO = at(9, 10);
+const HERO_RADIUS = 20;
 const ACROSS = { x: 22 * CELL_SIZE, y: 22 * CELL_SIZE };
 
-function wave(turns: readonly number[]): Piece['pose'] {
+/** With `shielded`, the hero holds a shield up, and a friend stands behind it. */
+function wave(turns: readonly number[], shielded = false): Piece['pose'] {
     const aim = Math.atan2(HERO.y - KING.y, HERO.x - KING.x);
     const lanes = turns.map((turn) => {
-        // To about where the walls end it in the mission.
-        const reach = Math.min(KING_WAVE.rangePx, 11 * CELL_SIZE);
-        return { x0: KING.x, y0: KING.y, x1: KING.x + Math.cos(aim + turn) * reach, y1: KING.y + Math.sin(aim + turn) * reach };
+        // In a mission it runs on to the edge of the map.
+        const reach = 11 * CELL_SIZE;
+        const lane = { x0: KING.x, y0: KING.y, x1: KING.x + Math.cos(aim + turn) * reach, y1: KING.y + Math.sin(aim + turn) * reach };
+        return shielded ? { ...lane, reaches: reachesBefore(undefined, lane, KING_WAVE.widthPx, { ...HERO, radius: HERO_RADIUS }) } : lane;
     });
     return (t) => {
         const age = t - KING_WAVE.windupSec;
         const surge: LaneSurgeLive = { widthPx: KING_WAVE.widthPx, lanes: lanes.map((lane) => ({ ...lane, ...laneSurgeSpan(KING_WAVE, age) })) };
         return {
             king: KING,
-            heroes: [HERO],
-            nightfall: { edge: edgeAt('y', 1.2 * CELL_SIZE), surges: age >= 0 && age <= laneSurgeSeconds(KING_WAVE) ? [surge] : [] },
+            heroes: shielded ? [HERO, { x: HERO.x + Math.cos(aim) * 70, y: HERO.y + Math.sin(aim) * 70 }] : [HERO],
+            nightfall: { edge: edgeAt('y', 1.2 * CELL_SIZE), surges: age >= 0 && age <= laneSurgeLifeSeconds(KING_WAVE) ? [surge] : [] },
             warn: (pen) => {
                 if (age >= 0) return;
                 const shapes = lanes.map((lane) => ({ kind: 'lane' as const, ...lane, width: KING_WAVE.widthPx }));
@@ -297,9 +301,12 @@ const DEVOURED = tilePattern('rays', { col: 10, row: 4 }, 1).filter(
     ({ col, row }) => col >= 3 && col <= 18 && row >= 2 && row <= 13,
 );
 
+const WAVE_SECONDS = KING_WAVE.windupSec + laneSurgeLifeSeconds(KING_WAVE) + 0.6;
+
 const PIECES: readonly Piece[] = [
-    { id: 'wave', name: 'Shadow Wave', note: 'The lane is the warning. Then the ribbons run out, let go of him and flow into the far end.', seconds: 3, pose: wave([0]) },
-    { id: 'waves', name: 'Three Shadows', note: 'Three lanes at once.', seconds: 3, pose: wave([-KING_WAVE.fanRad, 0, KING_WAVE.fanRad]) },
+    { id: 'wave', name: 'Shadow Wave', note: 'The lane is the warning. Then the ribbons run out, lie there for about five seconds, let go of him and flow into the far end.', seconds: WAVE_SECONDS, pose: wave([0]) },
+    { id: 'cover', name: 'Behind a shield', note: 'A raised shield ends the ribbons in front of it, as a pillar does, and covers whoever stands behind.', seconds: WAVE_SECONDS, pose: wave([0], true) },
+    { id: 'waves', name: 'Three Shadows', note: 'Three lanes at once.', seconds: WAVE_SECONDS, pose: wave([-KING_WAVE.fanRad, 0, KING_WAVE.fanRad]) },
     { id: 'feed', name: 'A light is drunk', note: 'Thin ribbons reach for the crystal at the right, drink it, and flow on into it once it has broken.', seconds: DRAIN + 1.8, pose: feed },
     { id: 'edge', name: 'The dark edge', note: 'At rest. The rim moves slowly.', seconds: 6, pose: (t, axis) => ({ king: axis === 'y' ? at(10.5, 7) : at(7, 8), heroes: [at(13, 11)], nightfall: { edge: edgeAt(axis, (4.5 + t * 0.1) * CELL_SIZE) } }) },
     { id: 'rush', name: 'The dark rolls out', note: 'A wave while it runs. Its warning is drawn by Decree, not here.', seconds: RUSH_AT + RUSH_SECONDS + 1.4, pose: rush },

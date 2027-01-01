@@ -13,6 +13,7 @@ import { getMissionSegmentNetwork, getMissionSegmentPlacements } from '../terrai
 import type { TerrainManager } from '../terrain/TerrainManager';
 import { NinjutsuManager } from './ninjutsu/NinjutsuManager';
 import { LightTileGrid } from './lightTileGrid/LightTileGrid';
+import { LaneSurgeField } from './laneSurges/laneSurgeField';
 import { PitchDarkField } from './lighting/pitchDark';
 import { TileDarknessField } from './lighting/tileDarkness';
 import { TerrainLayerManager } from './TerrainLayerManager';
@@ -172,6 +173,7 @@ export function serializeEngine(engine: GameEngine): SerializedGameState {
         lightTileGrid: engine.state.lightTileGrid?.toJSON() ?? null,
         ...(engine.state.tileDarkness.isEmpty() ? {} : { tileDarkness: engine.state.tileDarkness.toJSON() }),
         ...(engine.state.pitchDark.isEmpty() ? {} : { pitchDark: engine.state.pitchDark.toJSON() }),
+        ...(engine.state.laneSurges.isEmpty() ? {} : { laneSurges: engine.state.laneSurges.toJSON() }),
         nextObjectId: engine.objectIdSeq,
         mapPOIs: engine.mapPOIs,
         mapZones: engine.mapZones,
@@ -416,6 +418,7 @@ export function deserializeEngine(
     // Restore tile darkness and pitch dark (missing = none)
     engine.state.tileDarkness = TileDarknessField.fromJSON(data.tileDarkness);
     engine.state.pitchDark = PitchDarkField.fromJSON(data.pitchDark);
+    engine.state.laneSurges = LaneSurgeField.fromJSON(data.laneSurges);
 
     // Restore map POIs (needed for networked lanternite nest spawning)
     engine.registerMapPOIs((data.mapPOIs ?? []) as import('../terrain/segmentSchema').MapSegmentPOI[]);

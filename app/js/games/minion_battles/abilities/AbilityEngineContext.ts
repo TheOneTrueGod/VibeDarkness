@@ -9,6 +9,7 @@ import type { Deployable, DeployableQuery } from '../game/deployables/Deployable
 import type { SpawnSource, ResolvedTarget } from '../game/types';
 import type { PassiveBonuses } from '../../../researchTrees/types';
 import type { FieldObjectManager } from '../game/fieldObjects/FieldObjectManager';
+import type { LaneSurgeField } from '../game/laneSurges/laneSurgeField';
 import type { SpawnDefinition } from '../game/units/spawning/spawnDefinition';
 
 /**
@@ -68,5 +69,6 @@ export interface AbilityEngineContext {
             dropPendingOrdersForUnit?(unitId: string): number;
         };
         fieldObjects?: FieldObjectManager;
+        laneSurges?: LaneSurgeField;
     };
 }

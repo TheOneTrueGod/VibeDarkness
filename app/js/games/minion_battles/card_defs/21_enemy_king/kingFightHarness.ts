@@ -13,9 +13,10 @@ import { getAbility } from '../../abilities/AbilityRegistry';
 import { getEffectiveCastBehaviours, normalizeAbilityTimingsToIntervals, resolveAbilityTimingEntries } from '../../abilities/abilityTimings';
 import { resolveBehaviourTimingRef } from '../../abilities/castBehaviourTypes';
 import { LaneSurgeBehaviour, laneSurgeSpan } from '../../abilities/CastBehaviours/LaneSurgeBehaviour';
-import { LANE_SURGE_PAYLOAD_PREFIX, type LaneSurgeState } from '../../abilities/CastBehaviours/laneSurgeLive';
+import { LANE_SURGE_PAYLOAD_PREFIX, laneSurgeLifeSeconds, type LaneSurgeState, type SurgeLane } from '../../abilities/CastBehaviours/laneSurgeLive';
 import { ShapeStrikeBehaviour } from '../../abilities/CastBehaviours/ShapeStrikeBehaviour';
-import { strikeShapesTouch, type Point, type StrikeShape } from '../../abilities/strikeShapes';
+import { coveredPart } from '../../abilities/laneSurgeHits';
+import { isInStrikeShape, strikeShapesTouch, type Point, type StrikeShape } from '../../abilities/strikeShapes';
 import { getLightPaths } from '../../game/arenas/lightPathView';
 import { findNightfallState, lightTileAt, listBurningLights } from '../../game/arenas/nightfallView';
 import { getBattleVariable } from '../../game/battleVariables';
@@ -203,33 +204,35 @@ function marksOf(engine: GameEngine, king: Unit): Mark[] {
                     const state = active.castBehaviourPayloads?.[LANE_SURGE_PAYLOAD_PREFIX + name] as LaneSurgeState | undefined;
                     if (!state || state.done) return;
                     const runsAt = castAt + interval.start;
-                    const until = castAt + interval.end;
-                    if (until <= engine.gameTime) return;
-                    out.push({
-                        key: `${key}:${name}`,
-                        abilityId,
-                        damage: KING_WAVE.damage.first,
-                        big: true,
-                        from: runsAt,
-                        until,
-                        touches: (hero, x, y, at) =>
-                            state.lanes.some(({ x0, y0, x1, y1, delaySec = 0 }) => {
-                                const { front, tail } = laneSurgeSpan(KING_WAVE, at - runsAt - delaySec);
-                                if (front <= tail) return false;
-                                const length = Math.max(1, Math.hypot(x1 - x0, y1 - y0));
-                                const [dx, dy] = [(x1 - x0) / length, (y1 - y0) / length];
-                                const along = (x - x0) * dx + (y - y0) * dy;
-                                const across = Math.abs((x - x0) * dy - (y - y0) * dx);
-                                return across <= KING_WAVE.widthPx / 2 + hero.radius
-                                    && along >= tail * length - hero.radius && along <= front * length + hero.radius;
-                            }),
-                    });
+                    // From here on it lies on the floor by itself: see `lyingShadows`.
+                    if (runsAt <= engine.gameTime) return;
+                    out.push({ key: `${key}:${name}`, ...waveThreat(abilityId, state.lanes, runsAt) });
                 }
             });
         }
     }
     return out;
 }
+
+/** Lanes his shadow runs down from `runsAt` on, until it has flowed away. */
+function waveThreat(abilityId: string, lanes: readonly SurgeLane[], runsAt: number): Threat {
+    return {
+        abilityId,
+        damage: KING_WAVE.damage.first,
+        big: true,
+        from: runsAt,
+        until: runsAt + laneSurgeLifeSeconds(KING_WAVE),
+        touches: (hero, x, y, at) =>
+            lanes.some((lane) => {
+                const { front, tail } = laneSurgeSpan(KING_WAVE, at - runsAt);
+                return front > tail && isInStrikeShape(coveredPart({ ...lane, front, tail }, KING_WAVE.widthPx), x, y, hero.radius);
+            }),
+    };
+}
+
+/** His waves that already lie on the floor. */
+const lyingShadows = (engine: GameEngine): Threat[] =>
+    engine.state.laneSurges.list().map(({ abilityId, lanes, startedAt }) => waveThreat(abilityId, lanes, startedAt));
 
 /** Where the chandelier is about to come down. */
 function crushOf(engine: GameEngine): Mark[] {
@@ -384,7 +387,7 @@ function orderFor(engine: GameEngine, hero: Unit, kit: HeroKit, { mission, style
         .sort((a, b) => far(a, hero) - far(b, hero));
     const nearShadow = own ? prey.filter((u) => far(u, own) < NEAR_PX) : [];
     return new HeroBot(engine, style, kit.attacks).order(hero, {
-        threats: [...(king ? marksOf(engine, king) : []), ...crushOf(engine), ...shotsIn(engine, king), ...smallThreats(engine)],
+        threats: [...(king ? marksOf(engine, king) : []), ...lyingShadows(engine), ...crushOf(engine), ...shotsIn(engine, king), ...smallThreats(engine)],
         prey: [...nearShadow, ...prey.filter((u) => !nearShadow.includes(u))],
         foe: null,
         floor: wholeMap(engine),

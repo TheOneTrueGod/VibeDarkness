@@ -22,6 +22,7 @@ import { DeployableRegistry } from './deployables/DeployableRegistry';
 import type { MapSegmentPOI, MapSegmentZone } from '../terrain/segmentSchema';
 import { OrderManager } from './managers/OrderManager';
 import type { LightTileGrid } from './lightTileGrid/LightTileGrid';
+import { LaneSurgeField } from './laneSurges/laneSurgeField';
 import { PitchDarkField } from './lighting/pitchDark';
 import { TileDarknessField } from './lighting/tileDarkness';
 import { GroupManager } from './units/unitAI/groups/GroupManager';
@@ -100,6 +101,9 @@ export class GameState {
 
     /** Floor where no light reaches: for a while, or behind the dark edge. Serialized; see `game/lighting/AGENTS.md`. */
     pitchDark = new PitchDarkField();
+
+    /** Lane surges that lie on the floor by themselves. Serialized. */
+    laneSurges = new LaneSurgeField();
 
     /** Layered terrain effects: floor (rock modifications), ground (bramble, ice), air (future). */
     terrainLayers = new TerrainLayerManager();

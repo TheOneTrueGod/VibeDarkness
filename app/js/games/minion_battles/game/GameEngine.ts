@@ -31,6 +31,7 @@ import { isTileDefendPoint } from './specialTiles/SpecialTile';
 import type { AIContext, AILightSource } from './units/unitAI';
 import type { LightSource as GridLightInput } from './LightGrid';
 import type { LightType } from './lighting/lightTypes';
+import { tickLaneSurges } from './laneSurges/tickLaneSurges';
 import type { DarkEdge } from './lighting/pitchDark';
 import type { GridCell } from '../terrain/playerMovePath';
 import { LightSource } from './lightSources/LightSource';
@@ -1677,6 +1678,7 @@ export class GameEngine implements EngineContext {
             this.tickLevelEventsAndUnits(worldDt);
             this.state.unitManager.tickDarknessCorruption(worldDt, this);
             this.state.fieldObjects.tick(this);
+            tickLaneSurges(this, this.state.laneSurges);
             this.tickProjectiles();
             this.tickEffects(dt);
             this.state.pitchDark.expire(this.gameTime);

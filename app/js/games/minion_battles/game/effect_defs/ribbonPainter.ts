@@ -10,6 +10,7 @@
 import type { Graphics } from 'pixi.js';
 import type { ActiveAbility } from '../types';
 import { getLaneSurges, type LaneSurgeLive } from '../../abilities/CastBehaviours/laneSurgeLive';
+import { LANE_FAN_PX, LANE_STRIPS } from '../../abilities/laneCover';
 
 interface Point {
     x: number;
@@ -25,6 +26,8 @@ export interface RibbonRun {
     tail?: number;
     /** Across, at its widest (px). */
     width: number;
+    /** Wide ones only: how far each of them comes before something stops it (px along the way, `laneCover.ts`). */
+    reaches?: readonly number[];
     /** Seconds; the silk moves with it. */
     time: number;
 }
@@ -43,9 +46,19 @@ const PALE_VIOLET = 0xc9b3ff;
 
 /** Length of one piece of a ribbon (px). */
 const STEP_PX = 9;
+/**
+ * ... and of one in the long middle of a wide ribbon. It is as thick everywhere, so it is drawn as two lines there and not
+ * as an outline to be filled: a lane can cross the whole map, and filling those takes longer than a frame.
+ */
+const MIDDLE_STEP_PX = 18;
+/** A ribbon gets thinner over this much of its front, and of its end once it has let go. */
+const FRONT_TIP_PX = 34;
+const LOOSE_TIP_PX = 60;
+/** The middle reaches this far into the tips, so no seam shows. */
+const TIP_OVERLAP_PX = 2;
 /** Wider than this they fill a lane: more of them, each in its own part of it. */
 const WIDE_PX = 60;
-const WIDE_COUNT = 9;
+const WIDE_COUNT = LANE_STRIPS;
 const THIN_COUNT = 4;
 /** They do not let go all at once: the last one leaves this much later, as a share of the way. */
 const STAGGER = 0.22;
@@ -70,7 +83,7 @@ export function ribbonFlowTail(seconds: number): number {
     return Math.max(0, seconds / RIBBON_FLOW_SECONDS) ** FLOW_EASE;
 }
 
-export function drawRibbons(g: Graphics, { from, to, head, tail = 0, width, time }: RibbonRun): void {
+export function drawRibbons(g: Graphics, { from, to, head, tail = 0, width, reaches, time }: RibbonRun): void {
     const full = Math.hypot(to.x - from.x, to.y - from.y);
     const loose = clamp(tail, 0, 1);
     const front = full * clamp(head, 0, 1);
@@ -84,31 +97,30 @@ export function drawRibbons(g: Graphics, { from, to, head, tail = 0, width, time
     const wide = width > WIDE_PX;
     const count = wide ? WIDE_COUNT : THIN_COUNT;
     // Under the wide ones a shade, because everything between the ribbons hits as well.
-    if (wide) drawShade(g, put, back, front, width / 2);
+    if (wide) drawShade(g, put, back, front, width / 2, reaches);
 
     // The silk itself moves along with its ends, so it runs through the lane and does not just wave in it.
     const run = time * 5 + (front + back) * 0.019;
     for (let i = 0; i < count; i++) {
         const start = full * clamp(loose * (1 + STAGGER) - STAGGER * grain(i, 11), 0, 1);
-        const end = front * (1 - grain(i, 3) * (wide ? 0.08 : 0.03) * (1 - loose));
+        const end = Math.min(front * (1 - grain(i, 3) * (wide ? 0.08 : 0.03) * (1 - loose)), (wide ? reaches?.[i] : undefined) ?? Infinity);
         const length = end - start;
         if (length < MIN_RIBBON_PX) continue;
         const lane = wide ? (i / (count - 1) - 0.5) * width * 0.8 : 0;
         const y = (x: number): number => {
             const weave = Math.sin(x * 0.026 + i * 1.9 - run);
             // Wide, they fan out from the sender and keep to their part of the lane. Thin, they meet at both ends.
-            if (wide) return (lane + weave * width * 0.12) * Math.min(1, x / 110);
+            if (wide) return (lane + weave * width * 0.12) * Math.min(1, x / LANE_FAN_PX);
             return weave * width * 0.62 * Math.sin(clamp((x - start) / length, 0, 1) * Math.PI) ** 0.7 * Math.min(1, length / 120);
         };
         const thick = wide ? 4.6 - (i % 3) * 0.6 : 3 - (i % 3) * 0.5;
-        const half = (x: number): number => thick * clamp(Math.min((end - x) / 34, loose > 0 ? (x - start) / 60 : 1), 0.1, 1);
-        const steps = Math.max(4, Math.ceil(length / STEP_PX));
-        const outline: number[] = [];
-        for (let n = 0; n <= steps; n++) putEdge(-1, start + (length * n) / steps);
-        for (let n = steps; n >= 0; n--) putEdge(1, start + (length * n) / steps);
-        g.poly(outline, true);
-        g.fill({ color: SILK });
-        g.stroke({ color: RIM, width: 2, join: 'round' });
+        const half = (x: number): number => thick * clamp(Math.min((end - x) / FRONT_TIP_PX, loose > 0 ? (x - start) / LOOSE_TIP_PX : 1), 0.1, 1);
+        const middle = { from: loose > 0 ? start + LOOSE_TIP_PX : start, to: end - FRONT_TIP_PX };
+        if (wide && middle.to - middle.from > MIDDLE_STEP_PX) {
+            if (loose > 0) drawOutlined(start, middle.from);
+            drawOutlined(middle.to, end);
+            drawMiddle(loose > 0 ? middle.from - TIP_OVERLAP_PX : start, middle.to + TIP_OVERLAP_PX);
+        } else drawOutlined(start, end);
 
         // A glint that runs along it, away from the sender.
         const at = (time * 1.5 + grain(i, 7)) % 1;
@@ -120,19 +132,62 @@ export function drawRibbons(g: Graphics, { from, to, head, tail = 0, width, time
         g.poly(glint, false);
         g.stroke({ color: GLINT, width: wide ? 2.2 : 1.6, alpha: 0.85 * Math.sin(at * Math.PI), cap: 'round', join: 'round' });
 
+        /** A stretch of it with its rim all round. */
+        function drawOutlined(from: number, to: number): void {
+            const steps = Math.max(4, Math.ceil((to - from) / STEP_PX));
+            const outline: number[] = [];
+            for (let n = 0; n <= steps; n++) putEdge(outline, -1, from + ((to - from) * n) / steps);
+            for (let n = steps; n >= 0; n--) putEdge(outline, 1, from + ((to - from) * n) / steps);
+            g.poly(outline, true);
+            g.fill({ color: SILK });
+            g.stroke({ color: RIM, width: 2, join: 'round' });
+        }
+
+        /** The same for a stretch that is as thick everywhere: the rim as a thick line, the silk as a thinner one on it. */
+        function drawMiddle(from: number, to: number): void {
+            const steps = Math.ceil((to - from) / MIDDLE_STEP_PX);
+            const line: number[] = [];
+            for (let n = 0; n <= steps; n++) {
+                const x = from + ((to - from) * n) / steps;
+                put(line, x, y(x));
+            }
+            g.poly(line, false);
+            g.stroke({ color: RIM, width: 2 * thick + 2, join: 'miter' });
+            g.poly(line, false);
+            g.stroke({ color: SILK, width: 2 * thick - 2, join: 'miter' });
+        }
+
         /** One point of the upper (-1) or lower (1) edge. */
-        function putEdge(side: -1 | 1, x: number): void {
+        function putEdge(into: number[], side: -1 | 1, x: number): void {
             const slope = (y(x + 1) - y(x - 1)) / 2;
             const h = (side * half(x)) / Math.hypot(1, slope);
-            put(outline, x - slope * h, y(x) + h);
+            put(into, x - slope * h, y(x) + h);
         }
     }
 }
 
-/** The lane between the ribbons, from `back` to `front`, with round corners. */
-function drawShade(g: Graphics, put: (into: number[], x: number, y: number) => void, back: number, front: number, half: number): void {
+/** The lane between the ribbons, from `back` to `front`, with round corners, or in steps where something is in its way. */
+function drawShade(
+    g: Graphics,
+    put: (into: number[], x: number, y: number) => void,
+    back: number,
+    front: number,
+    half: number,
+    reaches?: readonly number[],
+): void {
     const r = Math.min(22, (front - back) / 2, half);
     const outline: number[] = [];
+    if (reaches?.some((reach) => reach < front)) {
+        put(outline, back, -half);
+        reaches.forEach((reach, i) => {
+            const end = Math.max(back, Math.min(front, reach));
+            put(outline, end, ((2 * i) / reaches.length - 1) * half);
+            put(outline, end, ((2 * (i + 1)) / reaches.length - 1) * half);
+        });
+        put(outline, back, half);
+        fillShade(g, outline, front - back);
+        return;
+    }
     const corners = [
         [front - r, -half + r, -Math.PI / 2],
         [front - r, half - r, 0],
@@ -145,8 +200,12 @@ function drawShade(g: Graphics, put: (into: number[], x: number, y: number) => v
             put(outline, x + Math.cos(a) * r, y + Math.sin(a) * r);
         }
     }
+    fillShade(g, outline, front - back);
+}
+
+function fillShade(g: Graphics, outline: number[], length: number): void {
     // It thins out with the last of the ribbons.
-    const fade = Math.min(1, (front - back) / SHADE_FADE_PX);
+    const fade = Math.min(1, length / SHADE_FADE_PX);
     g.poly(outline, true);
     g.fill({ color: SHADE, alpha: 0.42 * fade });
     g.stroke({ color: RIM, width: 1.5, alpha: 0.4 * fade });
@@ -154,12 +213,12 @@ function drawShade(g: Graphics, put: (into: number[], x: number, y: number) => v
 
 /** The run of a `LaneSurge`, every lane of it. Its warning is the ability's own business. */
 export function drawLaneSurge(g: Graphics, { lanes, widthPx }: LaneSurgeLive, time: number): void {
-    for (const { x0, y0, x1, y1, front, tail } of lanes) {
-        drawRibbons(g, { from: { x: x0, y: y0 }, to: { x: x1, y: y1 }, head: front, tail, width: widthPx, time });
+    for (const { x0, y0, x1, y1, front, tail, reaches } of lanes) {
+        drawRibbons(g, { from: { x: x0, y: y0 }, to: { x: x1, y: y1 }, head: front, tail, width: widthPx, reaches, time });
     }
 }
 
-/** Every `LaneSurge` that runs right now, whoever sends it. */
+/** Every `LaneSurge` that runs on a cast right now, whoever sends it. Those that linger: `LaneSurgeField.listLive`. */
 export function listLaneSurges(units: readonly { activeAbilities: readonly ActiveAbility[] }[]): LaneSurgeLive[] {
     const running: LaneSurgeLive[] = [];
     for (const { activeAbilities } of units) {

@@ -326,19 +326,35 @@ describe('the waves of his shadow', () => {
         return across > KING_WAVE.widthPx / 2 + HERO_RADIUS;
     };
 
-    it.each([['unprotected', KING_WAVE.damage.first], ['shielded', 0]])(
-        'throw an %s hero out of the lane, for %i damage',
-        (how, damage) => {
-            const { engine, boss, hero } = scene();
-            if (how === 'shielded') holdShield(engine, hero);
-            cast(engine, boss, KING_WAVE_ID, hero);
-            step(engine, KING_WAVE.windupSec);
-            expect(lost(hero)).toBe(0);
-            step(engine, castSeconds(KING_WAVE_ID) - KING_WAVE.windupSec);
-            expect(lost(hero)).toBe(damage);
-            expect(clearOfLane(hero, HERO_AT)).toBe(true);
-        },
-    );
+    it.each(['unprotected', 'shielded'])('throw an %s hero out of the lane, unless a shield holds them off', (how) => {
+        const { engine, boss, hero } = scene();
+        const shielded = how === 'shielded';
+        if (shielded) holdShield(engine, hero);
+        cast(engine, boss, KING_WAVE_ID, hero);
+        step(engine, KING_WAVE.windupSec);
+        expect(lost(hero)).toBe(0);
+        step(engine, castSeconds(KING_WAVE_ID) - KING_WAVE.windupSec);
+        expect(lost(hero)).toBe(shielded ? 0 : KING_WAVE.damage.first);
+        expect(clearOfLane(hero, HERO_AT)).toBe(!shielded);
+    });
+
+    it('reach the edge of the map, and lie there while he is free to do something else', () => {
+        const { engine, boss, hero } = scene();
+        cast(engine, boss, KING_WAVE_ID, hero);
+        step(engine, castSeconds(KING_WAVE_ID) + A_MOMENT);
+        expect(boss.activeAbilities).toEqual([]);
+        const [lane] = engine.state.laneSurges.list()[0]!.lanes;
+        const { worldWidth, worldHeight } = engine.terrainManager!.grid;
+        expect(Math.min(lane!.x1, lane!.y1, worldWidth - lane!.x1, worldHeight - lane!.y1)).toBeCloseTo(0, 5);
+
+        // Back into it, seconds later: hit and thrown out again.
+        step(engine, KING_WAVE.lingerSec - 1);
+        const before = lost(hero);
+        moveTo(hero, HERO_AT);
+        step(engine, 0.5);
+        expect(lost(hero)).toBeGreaterThan(before);
+        expect(clearOfLane(hero, HERO_AT)).toBe(true);
+    });
 
     it('are not for a hero in a passage too narrow to step out of them', () => {
         const { engine, boss } = scene();

@@ -6,7 +6,8 @@
  * - Nobody can touch him, so his phases follow battle variables the mission sets: the room, and the altar's pulses.
  * - While a room's lights hold he shows its own attack, then he uses everything. His big (red) attacks never overlap: the
  *   warning of one starts when the one before is over, mostly after a walk, or a call for light shots out of the edge.
- * - Lengths of the casts in seconds, for tuning: sweep 1.6, wave 2.7 (in turn 5), devour 2, falling dark 1.9, sever
+ *   Only his waves lie on the floor for 5 seconds more, beside whatever comes next.
+ * - Lengths of the casts in seconds, for tuning: sweep 1.6, wave 2.4 (in turn 4.6), devour 2, falling dark 1.9, sever
  *   2.2, decree 3.5, eclipse 2.9, crown 3.5 and 0.8 more with every pulse, short crown 2.5, call 0.5. From the cut to
  *   the first shadow home it takes 7.7 seconds, and 12.7 with the long guard.
  *

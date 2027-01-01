@@ -26,11 +26,6 @@ type Floor = Partial<Pick<TerrainManager, 'isPassable'>>;
 
 export type ThrowEngine = Pick<EngineContext, 'gameTime' | 'eventBus'> & { terrainManager?: TerrainManager | null };
 
-export interface ThrowOptions {
-    /** A juggernaut stance does not hold it: for a push that goes through shields, some of which are one. */
-    throughJuggernaut?: boolean;
-}
-
 /**
  * Throw `unit` out of `lane` over `seconds` (its own time): to the side it stands on, or to the other when that one is
  * walled, along open floor only. False when there is no room on either side, or nothing can push it (a structure, a
@@ -45,10 +40,9 @@ export function throwOutOfLane(
     lane: ThrowLane,
     seconds: number,
     source: KnockbackSource,
-    { throughJuggernaut = false }: ThrowOptions = {},
 ): boolean {
     if (resistsNudge(unit)) return false;
-    if (!throughJuggernaut && unit.isInJuggernautWindow(engine.gameTime)) return false;
+    if (unit.isInJuggernautWindow(engine.gameTime)) return false;
     const way = wayOutOfLane(engine.terrainManager, unit, lane);
     return (
         way !== null &&

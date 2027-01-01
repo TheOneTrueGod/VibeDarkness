@@ -177,7 +177,7 @@ export class NightfallRenderer {
     // --- Reading the game --------------------------------------------------------------------
 
     private readScene(engine: GameEngine): NightfallScene {
-        const surges = listLaneSurges(engine.units);
+        const surges = [...listLaneSurges(engine.units), ...engine.state.laneSurges.listLive()];
         const view = getNightfall(engine);
         if (!view) {
             this.breaks = [];

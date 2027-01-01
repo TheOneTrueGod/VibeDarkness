@@ -1,8 +1,8 @@
 /**
- * Shadow Wave (2110 to 2112) - his shadow runs out along the floor in ribbons, to the end of a lane, and flows after
- * itself. Whoever stands in it is hit, thrown out to the side, and hit again if they are still in it a moment later. A
- * shield stops the damage but not the push (the one exception in the game), so nobody has to hold it up until the
- * whole wave has passed. A pillar in the middle of the lane stops it.
+ * Shadow Wave (2110 to 2112) - his shadow runs out along the floor in ribbons, as far as the map goes, and lies there for
+ * about 5 seconds while he goes on fighting. Whoever stands in it or walks into it is hit, thrown out to the side, and
+ * hit again if they are still in it a moment later. Walls, pillars and raised shields are cover: it runs on past them,
+ * but not over what is behind them.
  *
  * - 2110: one lane, at the target.
  * - 2111: three lanes, one after the other, each at where the target stands as it is marked. The first way out is not
@@ -14,6 +14,7 @@ import type { AbilityStatic } from '../../../abilities/Ability';
 import { AbilityPhase, type AbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { CastBehaviours } from '../../../abilities/CastBehaviours';
 import {
+    laneAcrossMap,
     laneSurgeSeconds,
     renderLaneSurgeTelegraph,
     type SurgeLane,
@@ -45,12 +46,7 @@ function lanesAt(turns: readonly number[]): (ctx: CastBehaviourBaseContext) => S
         const { x, y } = ctx.caster;
         const at = castTargetSpot(ctx);
         const aim = Math.atan2(at.y - y, at.x - x);
-        return turns.map((turn) => ({
-            x0: x,
-            y0: y,
-            x1: x + Math.cos(aim + turn) * KING_WAVE.rangePx,
-            y1: y + Math.sin(aim + turn) * KING_WAVE.rangePx,
-        }));
+        return turns.map((turn) => laneAcrossMap(ctx.engine, { x, y }, aim + turn));
     };
 }
 
@@ -74,7 +70,7 @@ interface WaveText {
 
 /** `waves` waves, each marked `turnDelaySec` after the one before and aimed at that moment. */
 function defineShadowWave({ windupLabel, tooltip, ...text }: WaveText, waves: number, turns: readonly number[]): AbilityStatic {
-    const { widthPx, windupSec, runOutSec, flowSec, damage, againEverySec, throwSec, recoverSec, turnDelaySec } = KING_WAVE;
+    const { widthPx, windupSec, runOutSec, lingerSec, flowSec, damage, againEverySec, throwSec, recoverSec, turnDelaySec } = KING_WAVE;
     const abilityTimings: AbilityTimingInterval[] = [];
     let end = 0;
     for (let wave = 0; wave < waves; wave++) {
@@ -83,11 +79,11 @@ function defineShadowWave({ windupLabel, tooltip, ...text }: WaveText, waves: nu
             lanes: lanesAt(turns),
             widthPx,
             runOutSec,
+            lingerSec,
             flowSec,
             damage,
             againEverySec,
             throwSec,
-            pushesThroughBlock: true,
             color: KING_RED,
         });
         const start = wave * turnDelaySec;
@@ -128,7 +124,8 @@ function defineShadowWave({ windupLabel, tooltip, ...text }: WaveText, waves: nu
         warningSeenInDark: true,
         getTooltipText: () => [
             tooltip,
-            `{${damage.first}} damage, then {${damage.next}} for as long as you stay in it, and it throws you out to the side. A shield stops the damage, not the push`,
+            `{${damage.first}} damage, then {${damage.next}} for as long as you stay in it, and it throws you out to the side`,
+            'A wall, a pillar or a raised shield covers whoever is behind it',
         ],
     });
 }
@@ -139,7 +136,7 @@ export const ShadowWaveAbility_2110: AbilityStatic = defineShadowWave(
         name: 'Shadow Wave',
         image: image(turnedLane(0)),
         windupLabel: 'His shadow stretches',
-        tooltip: 'His shadow runs out along a lane and flows after itself to the far end',
+        tooltip: 'His shadow runs out along a lane as far as the map goes, and lies there for 5 seconds',
     },
     1,
     [0],
@@ -151,7 +148,7 @@ export const ShadowWavesInTurnAbility_2111: AbilityStatic = defineShadowWave(
         name: 'Following Shadow',
         image: image(turnedLane(-24, 0.85) + turnedLane(14, 0.85)),
         windupLabel: 'His shadow follows you',
-        tooltip: 'His shadow runs out along three lanes, one after the other, each at where you stand by then',
+        tooltip: 'His shadow runs out along three lanes, one after the other, each at where you stand by then, and lies there for 5 seconds',
     },
     LANES_IN_TURN,
     [0],
@@ -163,7 +160,7 @@ export const ShadowWavesAtOnceAbility_2112: AbilityStatic = defineShadowWave(
         name: 'Three Shadows',
         image: image([-50, 0, 50].map((turn) => turnedLane(turn, 0.8)).join('')),
         windupLabel: 'His shadow splits',
-        tooltip: 'His shadow runs out along three lanes at once. There is room to stand between them',
+        tooltip: 'His shadow runs out along three lanes at once, and lies there for 5 seconds. There is room to stand between them',
     },
     1,
     [-KING_WAVE.fanRad, 0, KING_WAVE.fanRad],

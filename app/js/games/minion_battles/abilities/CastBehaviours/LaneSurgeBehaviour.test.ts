@@ -12,6 +12,8 @@ import { defineAbility, type AbilityDefInput } from '../defineAbility';
 import { CastBehaviours } from './index';
 import {
     getLaneSurges,
+    laneAcrossMap,
+    laneSurgeLifeSeconds,
     laneSurgeSeconds,
     renderLaneSurgeTelegraph,
     type LaneSurgeConfig,
@@ -236,17 +238,26 @@ describe('CastBehaviours.LaneSurge', () => {
         expect(starts[1]! - starts[0]!).toBeCloseTo(delaySec, 1);
     });
 
-    it('is stopped by a block, and with pushesThroughBlock only its damage is', () => {
+    it('is stopped by a block, damage and throw', () => {
         for (const how of ['block', 'braced block'] as const) {
-            for (const pushesThroughBlock of [false, true]) {
+            const { eng, caster, hero } = scene();
+            defend(eng, hero, how);
+            executeUnitAbility(caster, surgeAbility(), [], eng);
+            expect(hitsOn(eng, hero.id, WARN + RUN + 0.2)).toEqual([]);
+            expect(hero.activeAbilities).toHaveLength(1);
+            expect(hero.y).toBeCloseTo(HERO.y, 3);
+        }
+    });
+
+    it('does not reach whoever is behind a raised shield, only who is beside them', () => {
+        // Behind the bearer, and in the same lane on the other side of its middle.
+        for (const [y, covered] of [[HERO.y, true], [LANE_Y - 30, false]] as const) {
+            for (const shield of [true, false]) {
                 const { eng, caster, hero } = scene();
-                defend(eng, hero, how);
-                executeUnitAbility(caster, surgeAbility({ pushesThroughBlock }), [], eng);
-                expect(hitsOn(eng, hero.id, WARN + RUN + 0.2)).toEqual([]);
-                // The push does not take the shield down.
-                expect(hero.activeAbilities).toHaveLength(1);
-                if (pushesThroughBlock) expect(isOutOfLane(hero, 1)).toBe(true);
-                else expect(hero.y).toBeCloseTo(HERO.y, 3);
+                if (shield) defend(eng, hero, 'block');
+                const friend = spawnTinyPlayerUnit(eng, { playerId: 'friend', x: HERO.x + 100, y, abilities: [] });
+                executeUnitAbility(caster, surgeAbility(), [], eng);
+                expect(hitsOn(eng, friend.id, WARN + RUN + 0.2).length === 0).toBe(shield && covered);
             }
         }
     });
@@ -254,7 +265,7 @@ describe('CastBehaviours.LaneSurge', () => {
     it('does not touch a dodging unit', () => {
         const { eng, caster, hero } = scene();
         defend(eng, hero, 'dodge');
-        executeUnitAbility(caster, surgeAbility({ pushesThroughBlock: true }), [], eng);
+        executeUnitAbility(caster, surgeAbility(), [], eng);
         expect(hitsOn(eng, hero.id, WARN + RUN + 0.2)).toEqual([]);
         expect(hero.y).toBeCloseTo(HERO.y, 3);
     });
@@ -275,11 +286,18 @@ describe('CastBehaviours.LaneSurge', () => {
         expect(hero.y).toBeCloseTo(HERO.y, 3);
     });
 
-    it('ends at a wall in the middle of the lane', () => {
+    it('does not reach whoever is behind a pillar', () => {
         const { eng, caster, hero } = scene((e) => setRow(e, 6, 11, 11));
         hero.x = 560;
         executeUnitAbility(caster, surgeAbility(), [], eng);
         expect(hitsOn(eng, hero.id, WARN + RUN + 0.2)).toEqual([]);
+    });
+
+    it('runs on past a pillar, and hits who is not behind it', () => {
+        const { eng, caster, hero } = scene((e) => setRow(e, 6, 11, 11));
+        Object.assign(hero, { x: 560, y: LANE_Y + 35 });
+        executeUnitAbility(caster, surgeAbility(), [], eng);
+        expect(damages(hitsOn(eng, hero.id, WARN + RUN + 0.2))[0]).toBe(6);
     });
 
     it('stops with its cast', () => {
@@ -314,6 +332,76 @@ describe('CastBehaviours.LaneSurge', () => {
     });
 });
 
+describe('a LaneSurge that lingers', () => {
+    const LINGER = 1;
+    const LIFE = laneSurgeLifeSeconds({ ...NUMBERS, lingerSec: LINGER });
+    const lingering = (config: Partial<LaneSurgeConfig> = {}) =>
+        probe(SURGE_ID, surgeIntervals({ lingerSec: LINGER, ...config }, 0, laneSurgeSeconds({ ...NUMBERS, lingerSec: LINGER })));
+
+    it('sets the caster free once its front has run out, and lies there by itself', () => {
+        const { eng, caster, hero } = scene(boxIn);
+        executeUnitAbility(caster, lingering(), [], eng);
+        seconds(eng, WARN + NUMBERS.runOutSec + 0.05);
+        expect(caster.activeAbilities).toEqual([]);
+        const hits = hitsOn(eng, hero.id, LIFE);
+        expect(damages(hits).every((d) => d === NUMBERS.damage.next)).toBe(true);
+        expect(smallestGap(hits)).toBeGreaterThanOrEqual(NUMBERS.againEverySec - 1e-6);
+        // To the end of its stay, and not for ever.
+        expect(hits[hits.length - 1]!.at).toBeGreaterThan(WARN + NUMBERS.runOutSec + LINGER - NUMBERS.againEverySec);
+        expect(eng.state.laneSurges.isEmpty()).toBe(true);
+    });
+
+    it('hits whoever walks into it later, hard at first, and throws them out again', () => {
+        const { eng, caster, hero } = scene();
+        hero.y = LANE_Y + 150;
+        executeUnitAbility(caster, lingering(), [], eng);
+        expect(hitsOn(eng, hero.id, WARN + NUMBERS.runOutSec + 0.3)).toEqual([]);
+        hero.y = HERO.y;
+        expect(damages(hitsOn(eng, hero.id, LIFE))).toEqual([NUMBERS.damage.first]);
+        expect(hero.y - LANE_Y).toBeGreaterThan(NUMBERS.widthPx / 2 + hero.radius);
+    });
+
+    it('stays when its caster is interrupted after it has started, and never comes when that happens before', () => {
+        for (const [at, hurts] of [[WARN / 2, false], [WARN + 0.05, true]] as const) {
+            const { eng, caster, hero } = scene();
+            executeUnitAbility(caster, lingering(), [], eng);
+            seconds(eng, at);
+            interruptUnitAbilities(caster, eng);
+            expect(hitsOn(eng, hero.id, WARN + LIFE).length > 0).toBe(hurts);
+        }
+    });
+
+    it('goes on the same after a checkpoint', () => {
+        const play = (restore: boolean) => {
+            const { eng, caster, hero } = scene(boxIn);
+            executeUnitAbility(caster, lingering(), [], eng);
+            const before = hitsOn(eng, hero.id, WARN + 0.9);
+            if (!restore) return [...before, ...hitsOn(eng, hero.id, LIFE)];
+            const json = JSON.parse(JSON.stringify(eng.toJSON()));
+            const restored = GameEngine.fromJSON(json, TINY_BATTLE_PLAYER_ID, eng.terrainManager, { inferMissingOrderPause: false });
+            const after = hitsOn(restored, hero.id, LIFE);
+            restored.destroy();
+            return [...before, ...after];
+        };
+        const [whole, restored] = [play(false), play(true)];
+        expect(whole.length).toBeGreaterThan(5);
+        expect(damages(restored)).toEqual(damages(whole));
+        restored.forEach((hit, i) => expect(hit.at).toBeCloseTo(whole[i]!.at, 5));
+    });
+});
+
+describe('laneAcrossMap', () => {
+    it('ends at the edge of the map in every direction', () => {
+        const { eng } = scene();
+        const { worldWidth, worldHeight } = eng.terrainManager!.grid;
+        for (let i = 0; i < 8; i++) {
+            const { x1, y1 } = laneAcrossMap(eng, { x: 200, y: 260 }, (i * Math.PI) / 4);
+            const gaps = [x1, y1, worldWidth - x1, worldHeight - y1];
+            expect(Math.min(...gaps)).toBeCloseTo(0, 5);
+        }
+    });
+});
+
 describe('drawing a LaneSurge', () => {
     function warningOf(eng: GameEngine, caster: Unit): { x: number; y: number }[] {
         const points: { x: number; y: number }[] = [];
@@ -331,14 +419,17 @@ describe('drawing a LaneSurge', () => {
         return points;
     }
 
-    it('warns of the whole lane, up to the first wall, until it runs', () => {
+    it('warns of the whole lane, but not of what is behind a pillar, until it runs', () => {
         const { eng, caster } = scene((e) => setRow(e, 6, 11, 11));
         executeUnitAbility(caster, surgeAbility(), [], eng);
         seconds(eng, WARN / 2);
-        const xs = warningOf(eng, caster).map((p) => p.x);
+        const warning = warningOf(eng, caster);
+        const xs = warning.map((p) => p.x);
         expect(Math.min(...xs)).toBeCloseTo(LANE.x0, 3);
-        expect(Math.max(...xs)).toBeLessThanOrEqual(440);
-        expect(Math.max(...xs)).toBeGreaterThan(430);
+        expect(Math.max(...xs)).toBeCloseTo(LANE.x1, 3);
+        const atPillar = Math.max(...warning.filter((p) => Math.abs(p.y - LANE_Y) < 12).map((p) => p.x));
+        expect(atPillar).toBeLessThanOrEqual(440);
+        expect(atPillar).toBeGreaterThan(430);
         seconds(eng, WARN / 2 + 0.1);
         expect(warningOf(eng, caster)).toEqual([]);
     });
