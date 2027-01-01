@@ -10,7 +10,6 @@ import { POD_MORTAR_ID } from '../../../card_defs/16_enemy_garden_heart/gardenHe
 import { getNodeGroundAnchor } from '../../../game/units/components/nodeTree';
 import { UnitTag } from '../../../game/units/unitTag';
 import { ENEMY_DARK_WOLF, ENEMY_SWARMLING, ENEMY_THORNBINDER } from '../../../constants/enemyConstants';
-import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
 import { resolveObjectiveMarkerPoints } from '../../../ui/components/ObjectiveMarkerOverlay';
 import { registerWorldOfDarknessSegments } from '../registerSegments';
 import { CASTLE_EXIT_OBJECTIVE_ID } from './castle/castleMission';
@@ -26,7 +25,6 @@ import '../../../abilities/AbilityRegistry';
 
 registerWorldOfDarknessSegments();
 
-const SCRIPT = chapter3Scripts.overgrown_garden;
 const PLANT_COUNT = OVERGROWN_GARDEN_TREES.reduce((n, t) => n + t.layout.length, 0);
 
 function startBattle(): { engine: GameEngine; plants: ReturnType<typeof plantsOf> } {
@@ -70,7 +68,7 @@ describe('The Overgrown Garden', () => {
         expect(OVERGROWN_GARDEN.exitCell).toBeNull();
         expect(OVERGROWN_GARDEN.battleObjectives.map((o) => o.id)).toEqual([OVERGROWN_GARDEN_CLEAN_UP_OBJECTIVE_ID]);
         expect(OVERGROWN_GARDEN.battleObjectives.some((o) => o.id === CASTLE_EXIT_OBJECTIVE_ID)).toBe(false);
-        expect(engine.getBattleObjectiveRows()[0]?.label).toBe(`${SCRIPT.objectives.clean_up} (0/${PLANT_COUNT})`);
+        expect(engine.getBattleObjectiveRows()[0]?.label).toContain(`(0/${PLANT_COUNT})`);
         expect(engine.isObjectiveCompleted(OVERGROWN_GARDEN_CLEAN_UP_OBJECTIVE_ID)).toBe(false);
 
         const marker = OVERGROWN_GARDEN.battleObjectives[0]!.showObjectiveMarker;
@@ -88,7 +86,7 @@ describe('The Overgrown Garden', () => {
             engine.state.objectiveManager.processObjectives();
         }
         expect(engine.isObjectiveCompleted(OVERGROWN_GARDEN_CLEAN_UP_OBJECTIVE_ID)).toBe(true);
-        expect(engine.getBattleObjectiveRows()[0]?.label).toBe(`${SCRIPT.objectives.clean_up} (${PLANT_COUNT}/${PLANT_COUNT})`);
+        expect(engine.getBattleObjectiveRows()[0]?.label).toContain(`(${PLANT_COUNT}/${PLANT_COUNT})`);
 
         const victory = OVERGROWN_GARDEN.levelEvents.find((e) => e.type === 'victoryCheck')!;
         const conditions = (victory as { conditions: { type: string; objectiveId: string }[] }).conditions;

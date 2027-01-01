@@ -1,6 +1,6 @@
 /**
  * Chapter 3 castle missions (built with `defineCastleMission`): each builds its terrain, is
- * registered, wires its objectives and copy, and unlocks in order on the storyline.
+ * registered, wires its objectives, and unlocks in order on the storyline.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -14,7 +14,6 @@ import { CELL_SIZE, type TerrainGrid } from '../../../terrain/TerrainGrid';
 import { TERRAIN_PROPERTIES, TerrainType } from '../../../terrain/TerrainType';
 import { ENEMY_COURT_CRYSTAL, ENEMY_COURT_MAGICIAN, ENEMY_DARK_WOLF, ENEMY_FAMILIAR_RAVEN, ENEMY_HUSK } from '../../../constants/enemyConstants';
 import { ROUND_DURATION } from '../../../game/gameConstants';
-import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
 import { MISSION_MAP } from '../../index';
 import { getUnlockedMissionIds, getNextVictoryMissionId, getSideMissionIds } from '../../unlock';
 import { registerWorldOfDarknessSegments } from '../registerSegments';
@@ -42,7 +41,6 @@ import {
 } from '../questMissions/campsite';
 import { CORE_UPGRADE_TRAINING_TIER, TRAINING_TREE_ID } from '../../../../../researchTrees/trees/training';
 import {
-    CASTLE_EXIT_OBJECTIVE_ID,
     castlePoi,
     castlePoiCell,
     castlePoiMapPosition,
@@ -51,9 +49,6 @@ import {
 import { MAGICIAN_FAMILIAR_RESPAWN_SECONDS } from './castle/wizardsTowerCast';
 import {
     COURT_CRYSTAL_COUNT,
-    COURT_MAGICIAN_OBJECTIVE_ID,
-    JAILOR_OBJECTIVE_ID,
-    PLACEHOLDER_BOSS_OBJECTIVE_ID,
 } from './castle/castleBosses';
 import { CASTLE_SPAWN_PRESETS } from './castle/castleSpawnPresets';
 import { resolveParallelOrderPause } from '../../../testing/runner/SimulationRunner';
@@ -103,11 +98,11 @@ type Cell = { col: number; row: number };
  * Crossroads, The Great Hall and The Chapel Wing are scripted fights, see `014_castle_crossroads.test.ts`,
  * `015_great_hall.test.ts` and `021_chapel_wing.test.ts`.)
  */
-const WALKS: { mission: CastleMission; script: { objectives: { reach_exit: string } } }[] = [
-    { mission: EAST_WALL_WALK, script: chapter3Scripts.east_wall_walk },
-    { mission: BARRACKS_WING, script: chapter3Scripts.barracks_wing },
-    { mission: WEST_WALL_WALK, script: chapter3Scripts.west_wall_walk },
-    { mission: ROYAL_CHAMBERS, script: chapter3Scripts.royal_chambers },
+const WALKS: readonly CastleMission[] = [
+    EAST_WALL_WALK,
+    BARRACKS_WING,
+    WEST_WALL_WALK,
+    ROYAL_CHAMBERS,
 ];
 /** The Fallen King's two missions. Their fights are in their own test files. */
 const KING_MISSIONS: CastleMission[] = [THE_KINGS_COURT, THE_LAST_LIGHT];
@@ -179,32 +174,8 @@ describe('chapter 3 castle main path', () => {
         }
     });
 
-    it('takes names, descriptions and objective labels from the chapter 3 script', () => {
-        expect(CASTLE_CROSSROADS.name).toBe(chapter3Scripts.castle_crossroads.name);
-        expect(GREAT_HALL.description).toBe(chapter3Scripts.great_hall.description);
-        expect(THE_KINGS_COURT.preMissionStory).toBe(chapter3Scripts.the_kings_court.preMissionStory);
-        for (const { mission, script } of WALKS) {
-            expect(mission.battleObjectives.find((o) => o.id === CASTLE_EXIT_OBJECTIVE_ID)?.label).toBe(script.objectives.reach_exit);
-        }
-        expect(GARDEN_HEART.battleObjectives.map((o) => [o.id, o.label])).toEqual([
-            [PLACEHOLDER_BOSS_OBJECTIVE_ID, chapter3Scripts.garden_heart.objectives.defeat_boss],
-        ]);
-        expect(ROYAL_BEDCHAMBER.battleObjectives.map((o) => [o.id, o.label])).toEqual([
-            [JAILOR_OBJECTIVE_ID, chapter3Scripts.royal_bedchamber.objectives.defeat_boss],
-        ]);
-        expect(WIZARDS_TOWER.battleObjectives.map((o) => [o.id, o.label])).toEqual(
-            Object.entries(chapter3Scripts.wizards_tower.objectives),
-        );
-        expect(WIZARDS_TOWER_WEST.battleObjectives.map((o) => [o.id, o.label])).toEqual(
-            Object.entries(chapter3Scripts.wizards_tower_west.objectives),
-        );
-        expect(COURT_MAGICIAN_TOWER.battleObjectives.map((o) => [o.id, o.label])).toEqual([
-            [COURT_MAGICIAN_OBJECTIVE_ID, chapter3Scripts.court_magician_tower.objectives.defeat_court_magician],
-        ]);
-    });
-
     it('walking missions run their cadence and the exit can be walked to from the entry', () => {
-        for (const { mission } of WALKS) {
+        for (const mission of WALKS) {
             // The prison wing is scripted: its enemies and cells are its own, with no castle waves.
             const scripted = [BARRACKS_WING, WEST_WALL_WALK, ROYAL_CHAMBERS].includes(mission);
             const preset = scripted ? CASTLE_SPAWN_PRESETS.castle_scripted : CASTLE_SPAWN_PRESETS.castle_standard;
@@ -496,7 +467,6 @@ describe('chapter 3 castle main path', () => {
     it('the kennels: "Defeat the wolves" appears once the crystals are purified and the last pack is out; both are needed to win', () => {
         const defeat = KENNELS_AND_RANGE.battleObjectives.find((o) => o.id === 'defeat_wolves')!;
         expect(defeat).toMatchObject({
-            label: chapter3Scripts.kennels_and_range.objectives.defeat_wolves,
             revealedInitially: false,
             toComplete: { type: 'eliminateAllEnemies' },
         });

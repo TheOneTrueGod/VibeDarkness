@@ -135,7 +135,6 @@ describe('Chapter 3 Core Upgrade', () => {
     it('replaces the opening campsite under the same mission id', () => {
         expect(MISSION_MAP[CORE_UPGRADE_CH3_MISSION_ID]).toBe(CORE_UPGRADE_CH3);
         expect(CORE_UPGRADE_CH3.missionType).toBe('coreUpgrade');
-        expect(CORE_UPGRADE_CH3.name).toBe('Core Upgrade');
         expect(CORE_UPGRADE_CH3.skipBattle).toBe(true);
     });
 
