@@ -1,0 +1,12 @@
+{
+  "id": "paladin",
+  "name": "Paladin",
+  "battleModel": {
+    "type": "procedural",
+    "bodyColor": "#1f4fb0",
+    "size": "Medium",
+    "showNameLetter": true,
+    "innerCircle": null,
+    "modelImage": "portrait.svg"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "berserker",
+  "name": "Berserker",
+  "battleModel": {
+    "type": "procedural",
+    "bodyColor": "#d9661a",
+    "size": "Medium",
+    "showNameLetter": true,
+    "innerCircle": null,
+    "modelImage": "portrait.svg"
+  }
+}

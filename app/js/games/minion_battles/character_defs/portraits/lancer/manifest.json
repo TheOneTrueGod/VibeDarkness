@@ -1,0 +1,12 @@
+{
+  "id": "lancer",
+  "name": "Lancer",
+  "battleModel": {
+    "type": "procedural",
+    "bodyColor": "#12929c",
+    "size": "Medium",
+    "showNameLetter": true,
+    "innerCircle": null,
+    "modelImage": "portrait.svg"
+  }
+}

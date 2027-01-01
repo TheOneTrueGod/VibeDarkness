@@ -1,0 +1,42 @@
+<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+        <linearGradient id="duelist-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" style="stop-color:#b81d68;stop-opacity:1"/>
+            <stop offset="100%" style="stop-color:#3d0622;stop-opacity:1"/>
+        </linearGradient>
+    </defs>
+    <rect width="200" height="200" fill="url(#duelist-bg)"/>
+    <!-- Cape over one shoulder -->
+    <path d="M80 100 Q52 104 46 152 Q62 146 76 152 Z" fill="#3a0a2a"/>
+    <!-- Doublet -->
+    <rect x="75" y="100" width="50" height="52" rx="5" fill="#dc3a86"/>
+    <rect x="97" y="106" width="6" height="34" fill="#f6e7ee"/>
+    <circle cx="100" cy="114" r="2" fill="#e5b84b"/>
+    <circle cx="100" cy="123" r="2" fill="#e5b84b"/>
+    <circle cx="100" cy="132" r="2" fill="#e5b84b"/>
+    <rect x="75" y="140" width="50" height="5" fill="#e5b84b"/>
+    <rect x="55" y="105" width="20" height="10" rx="3" fill="#dc3a86"/>
+    <rect x="125" y="105" width="17" height="10" rx="3" fill="#dc3a86"/>
+    <rect x="133" y="104" width="6" height="12" rx="2" fill="#f6e7ee"/>
+    <!-- Head and ruff -->
+    <circle cx="100" cy="76" r="25" fill="#ecc9a4"/>
+    <ellipse cx="100" cy="102" rx="22" ry="6" fill="#f6e7ee"/>
+    <!-- Feathered hat -->
+    <path d="M78 58 Q48 52 40 26 Q66 24 86 46 Z" fill="#f6e7ee"/>
+    <path d="M44 30 Q62 36 82 54" stroke="#d9a8bf" stroke-width="1.5" fill="none"/>
+    <path d="M76 60 Q78 34 100 34 Q122 34 124 60 Z" fill="#3a0a2a"/>
+    <rect x="76" y="52" width="48" height="7" fill="#e5b84b"/>
+    <ellipse cx="100" cy="61" rx="40" ry="7" fill="#3a0a2a"/>
+    <!-- Rapier -->
+    <path d="M145 34 L147.5 104 H142.5 Z" fill="#dfe3e8"/>
+    <rect x="143" y="104" width="4" height="20" fill="#3a0a2a"/>
+    <path d="M132 106 Q145 92 158 106 Z" fill="#e5b84b"/>
+    <path d="M156 106 Q158 120 147 124" stroke="#e5b84b" stroke-width="2.5" fill="none"/>
+    <circle cx="145" cy="126" r="3.5" fill="#e5b84b"/>
+    <circle cx="144" cy="113" r="6" fill="#ecc9a4"/>
+    <!-- Face -->
+    <circle cx="92" cy="75" r="3" fill="#1a1a1a"/>
+    <circle cx="108" cy="75" r="3" fill="#1a1a1a"/>
+    <path d="M100 85 Q94 82 90 87 Q86 89 84 84 M100 85 Q106 82 110 87 Q114 89 116 84" stroke="#3a1a10" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M100 91 V96" stroke="#3a1a10" stroke-width="3" stroke-linecap="round"/>
+</svg>

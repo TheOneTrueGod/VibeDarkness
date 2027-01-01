@@ -1,0 +1,35 @@
+<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+        <linearGradient id="lancer-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" style="stop-color:#12929c;stop-opacity:1"/>
+            <stop offset="100%" style="stop-color:#04323a;stop-opacity:1"/>
+        </linearGradient>
+    </defs>
+    <rect width="200" height="200" fill="url(#lancer-bg)"/>
+    <!-- Ponytail and headband tails, behind the head -->
+    <path d="M80 56 Q52 50 46 92 Q58 84 66 88 Q66 72 82 70 Z" fill="#2b1a12"/>
+    <path d="M78 64 L48 70 L54 75 L50 82 L78 70 Z" fill="#f4f1de"/>
+    <!-- Body -->
+    <rect x="75" y="100" width="50" height="52" rx="5" fill="#25b3b0"/>
+    <path d="M75 126 L125 108 V118 L75 136 Z" fill="#f4f1de"/>
+    <rect x="75" y="140" width="50" height="5" fill="#d98e3f"/>
+    <rect x="55" y="105" width="20" height="10" rx="3" fill="#25b3b0"/>
+    <rect x="125" y="105" width="20" height="10" rx="3" fill="#25b3b0"/>
+    <circle cx="57" cy="110" r="6" fill="#a8704a"/>
+    <!-- Head, hair and headband -->
+    <circle cx="100" cy="75" r="25" fill="#a8704a"/>
+    <path d="M74 74 A26 26 0 0 1 126 74 L120 64 H80 Z" fill="#2b1a12"/>
+    <rect x="75" y="60" width="50" height="7" rx="2" fill="#f4f1de"/>
+    <!-- Scarf -->
+    <rect x="76" y="95" width="48" height="11" rx="5" fill="#d98e3f"/>
+    <!-- Spear -->
+    <rect x="141" y="60" width="4" height="100" fill="#8B4513"/>
+    <path d="M143 26 L151 48 L143 64 L135 48 Z" fill="#d5dade"/>
+    <path d="M143 26 L151 48 L143 64 Z" fill="#a3abb2"/>
+    <path d="M138 64 H148 L151 80 L146 76 L143 83 L140 76 L135 80 Z" fill="#d98e3f"/>
+    <circle cx="143" cy="110" r="6" fill="#a8704a"/>
+    <!-- Face -->
+    <circle cx="92" cy="75" r="3" fill="#1a1a1a"/>
+    <circle cx="108" cy="75" r="3" fill="#1a1a1a"/>
+    <path d="M94 86 Q101 89 107 84" stroke="#1a1a1a" stroke-width="1.5" fill="none"/>
+</svg>

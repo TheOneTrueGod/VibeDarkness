@@ -1,0 +1,12 @@
+{
+  "id": "duelist",
+  "name": "Duelist",
+  "battleModel": {
+    "type": "procedural",
+    "bodyColor": "#b81d68",
+    "size": "Medium",
+    "showNameLetter": true,
+    "innerCircle": null,
+    "modelImage": "portrait.svg"
+  }
+}
