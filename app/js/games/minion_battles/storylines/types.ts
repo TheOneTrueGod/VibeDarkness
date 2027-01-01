@@ -333,7 +333,11 @@ export type ObjectiveMarkerTarget =
      * The first of `targets` that has anything to mark right now, e.g. a spawner while it lives, then the last
      * enemies standing. Use it when an objective outlives its main target.
      */
-    | { type: 'firstOf'; targets: ObjectiveMarkerTarget[] };
+    | { type: 'firstOf'; targets: ObjectiveMarkerTarget[] }
+    /** One marker on every special tile of `defId` that is not active yet, e.g. each winch still to be turned. */
+    | { type: 'dormantSpecialTiles'; defId: string }
+    /** `target` while `condition` holds, nothing before, e.g. the way out once its gate is open. */
+    | { type: 'when'; condition: VictoryCondition; target: ObjectiveMarkerTarget };
 
 /** Configuration for an in-world exclamation-mark marker shown above an objective target. */
 export interface ShowObjectiveMarker {

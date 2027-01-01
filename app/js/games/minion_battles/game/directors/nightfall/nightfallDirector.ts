@@ -78,6 +78,8 @@ export interface NightfallStage {
     pressesTo?: { px: number; perSec: number };
     /** Set to 1 once the stage is over: its last light is out. */
     doneVariable?: string;
+    /** Sets a battle variable to 1 as soon as no more than `count` of the stage's lights are left. */
+    fewLeft?: { count: number; variable: string };
 }
 
 export interface NightfallDirectorConfig {
@@ -146,11 +148,10 @@ function startStage(state: NightfallState, engine: EngineContext, index: number)
 }
 
 /**
- * All its lights are out. One that is out without having died may still be lit during the pause, so that is waited for;
- * in a stage only a rush moves on, for as long as somebody could light it.
+ * How many of its lights are not out yet. One that is out without having died may still be lit during the pause, so it
+ * counts until then; in a stage only a rush moves on, for as long as somebody could light it.
  */
-function isStageOver(state: NightfallState, engine: EngineContext, stage: NightfallStage): boolean {
-    const { lights, behindLightPath } = stage;
+function countLightsLeft(state: NightfallState, engine: EngineContext, stage: NightfallStage): number {
     const pauseOver = isNightfallPauseOver(state);
     const isOut = (cell: GridCell): boolean => {
         if (isDeadLight(state, cell)) return true;
@@ -158,13 +159,23 @@ function isStageOver(state: NightfallState, engine: EngineContext, stage: Nightf
         if (!tile) return true;
         return pauseOver && !isSpecialTileShining(tile) && !(stage.by === 'rush' && canStillBeLit(tile));
     };
-    if (!lights.every(isOut)) return false;
+    return stage.lights.filter((cell) => !isOut(cell)).length;
+}
+
+function isStageOver({ behindLightPath }: NightfallStage, left: number, engine: EngineContext): boolean {
+    if (left > 0) return false;
     return behindLightPath === undefined || lightPathOf(engine, behindLightPath)?.phase === 'arrived';
 }
 
 function finishStage(state: NightfallState, engine: EngineContext): void {
     const stage = state.config.stages[state.stage];
-    if (!stage || state.stageDone || !isStageOver(state, engine, stage)) return;
+    if (!stage || state.stageDone) return;
+    const left = countLightsLeft(state, engine, stage);
+    const { fewLeft } = stage;
+    if (fewLeft && left <= fewLeft.count && getBattleVariable(engine, fewLeft.variable) < 1) {
+        setBattleVariable(engine, fewLeft.variable, 1);
+    }
+    if (!isStageOver(stage, left, engine)) return;
     state.stageDone = true;
     if (stage.doneVariable !== undefined) setBattleVariable(engine, stage.doneVariable, 1);
 }

@@ -63,11 +63,12 @@ import {
     GHOST_BITE,
     GHOST_BITE_ID,
     KING_BIG_DAMAGE,
-    KING_BOARD_DARK_VARIABLE,
+    KING_BOARD_LEFT_VARIABLE,
     KING_BODY_SHARE,
     KING_CHANDELIER,
     KING_CHARACTER_ID,
     KING_ECLIPSE_ID,
+    KING_GATE_OPEN_VARIABLE,
     KING_GHOST_CHARACTER_ID,
     KING_LAST_CHARACTER_ID,
     KING_ROOM_VARIABLE,
@@ -355,7 +356,7 @@ function placeFor(engine: GameEngine, hero: Unit, mission: KingFightOptions['mis
     const aside = besideOthers(hero);
     if (mission === 'court') {
         const middle = 11 * CELL_SIZE + aside / 2;
-        if (read(engine, KING_BOARD_DARK_VARIABLE) >= 1) {
+        if (read(engine, KING_GATE_OPEN_VARIABLE) >= 1) {
             const { col, row, cols, rows } = KING_COURT_EXIT;
             return { x: (col + cols / 2) * CELL_SIZE, y: (row + rows / 2) * CELL_SIZE };
         }
@@ -505,7 +506,7 @@ export function runKingFight(options: KingFightOptions): KingFightReport {
         report.pulses = read(on, ALTAR_PULSES_VARIABLE);
 
         const casts = king !== undefined && king.activeAbilities.length > 0;
-        const isFighting = king !== undefined && !isBetween && !on.isSceneActive && read(on, KING_BOARD_DARK_VARIABLE) < 1
+        const isFighting = king !== undefined && !isBetween && !on.isSceneActive && read(on, KING_BOARD_LEFT_VARIABLE) < 1
             && !(options.mission === 'lastLight' && room === KING_ROOMS_TWO.yard);
         withoutCast = casts || !isFighting ? 0 : withoutCast + FIXED_DT;
         report.longestWithoutCast = Math.max(report.longestWithoutCast, withoutCast);

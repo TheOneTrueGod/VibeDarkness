@@ -21,7 +21,7 @@ import {
     FALLING_CHANDELIER_ID,
     KING_ALTAR,
     KING_ALTAR_AWAKE_VARIABLE,
-    KING_BOARD_DARK_VARIABLE,
+    KING_BOARD_LEFT_VARIABLE,
     KING_BOARD_PIECE_HEALTH,
     KING_BOARD_PIECES,
     KING_BOARD_SLITS,
@@ -32,6 +32,8 @@ import {
     KING_EDGE,
     KING_EDGE_VOLLEYS_ID,
     KING_EDGE_WAVE,
+    KING_ESCAPE,
+    KING_GATE_OPEN_VARIABLE,
     KING_HALL_DARK_VARIABLE,
     KING_LIGHTS,
     KING_LIGHTS_OUT_VARIABLE,
@@ -113,9 +115,11 @@ export const KING_WINCHES = {
 /** Six seconds each, and it slips back slowly: whoever has to step out of a blow does not start over. */
 const WINCH_TURNS = { durationSeconds: 6, drainPerSecond: 0.05 } as const;
 
-/** The way out, right behind the board. */
+/** The way out, right behind the board. It goes up while the last crystals still burn (`KING_ESCAPE`). */
 export const KING_GATE: CellArea = { col: 10, row: 37, cols: 2, rows: 1 };
 export const KING_GATE_ID = 'king_gate';
+/** From the gate on to the south, as wide as the map: a hero in here has left the board. */
+export const KING_BEHIND_THE_GATE: CellArea = { col: 0, row: KING_GATE.row, cols: SEGMENT_SIZE, rows: 2 * SEGMENT_SIZE - KING_GATE.row };
 /** Past the gate, at the end of the corridor to the great hall. */
 export const KING_COURT_EXIT: CellArea = { col: 10, row: 40, cols: 2, rows: 4 };
 
@@ -187,13 +191,33 @@ const FIRST_ARROW_SEC = 4;
 const SLIT_ROWS = Array.from({ length: KING_BOARD.ranks - 1 }, (_, i) => KING_BOARD.row + 1 + i);
 
 /** The slits of one side wall, one after another for ever, in a new order each time. None where a crystal hangs. */
-function slitsIn(id: string, col: number, facing: SlitFacing, firstSec: number): WallTrapVolley {
+function slitsIn(id: string, col: number, facing: SlitFacing, firstSec: number, everySec: number): WallTrapVolley {
     const slits = SLIT_ROWS
         .filter((row) => !KING_BOARD_CRYSTALS.some((crystal) => crystal.col === col && crystal.row === row))
         .map((row) => ({ col, row, facing }));
     // The two walls take turns, so each shoots at every other beat.
-    const staggerSec = 2 * KING_BOARD_SLITS.everySec;
+    const staggerSec = 2 * everySec;
     return { id, slits, staggerSec, shuffled: true, cue: { kind: 'beat', everySec: slits.length * staggerSec, firstSec } };
+}
+
+/** Both walls, an arrow every `everySec`, from one battle variable to another. */
+function boardSlits(
+    id: string,
+    { everySec, firstSec, from, until }: { everySec: number; firstSec: number; from: string; until: string },
+): DirectorConfig {
+    return {
+        type: 'wallTraps',
+        id,
+        // The dark's own: the pieces walk through their lines unharmed.
+        side: 'enemy',
+        arrow: { ...WALL_ARROW, abilityId: WALL_ARROW_ID },
+        volleys: [
+            slitsIn('left', LEFT_WALL_COL, 'east', firstSec, everySec),
+            slitsIn('right', RIGHT_WALL_COL, 'west', firstSec + everySec, everySec),
+        ],
+        startVariable: from,
+        stopWhenVariable: until,
+    };
 }
 
 /** The lights and the dark of both rooms, and what the board brings. The dark first: the rest read it. */
@@ -221,7 +245,7 @@ export function kingsCourtDirectors(): DirectorConfig[] {
                     hurriesTo: FOLLOWS_TO_THE_DOOR,
                     ...KING_LIGHTS,
                     by: 'clock',
-                    doneVariable: KING_BOARD_DARK_VARIABLE,
+                    fewLeft: { count: KING_ESCAPE.crystalsLeft, variable: KING_GATE_OPEN_VARIABLE },
                 },
             ],
             stageVariable: KING_ROOM_VARIABLE,
@@ -245,8 +269,13 @@ export function kingsCourtDirectors(): DirectorConfig[] {
             aheadOfDark: { area: BOARD_FLOOR, tiles: 0.5 },
             maxAliveByPlayers: KING_BOARD_PIECES,
             delayRounds: NEXT_PIECE_ROUNDS,
+            quickens: {
+                whenVariable: KING_GATE_OPEN_VARIABLE,
+                delayRounds: KING_ESCAPE.nextPieceRounds,
+                maxAliveByPlayers: KING_ESCAPE.pieces,
+            },
             startVariable: KING_BOARD_ENTERED_VARIABLE,
-            stopWhenVariable: KING_BOARD_DARK_VARIABLE,
+            stopWhenVariable: KING_BOARD_LEFT_VARIABLE,
         },
         {
             type: 'chessBoard',
@@ -255,23 +284,23 @@ export function kingsCourtDirectors(): DirectorConfig[] {
             ...PIECE_TEMPO,
             // No army in its ranks here, so no opening to play.
             openings: [],
-            keepsGoing: { stopWhenVariable: KING_BOARD_DARK_VARIABLE },
+            keepsGoing: { stopWhenVariable: KING_BOARD_LEFT_VARIABLE },
+            quickens: { whenVariable: KING_GATE_OPEN_VARIABLE, ...KING_ESCAPE.pieceTempo },
         },
-        {
-            type: 'wallTraps',
-            id: 'king_board_slits',
-            // The dark's own: the pieces walk through their lines unharmed.
-            side: 'enemy',
-            arrow: { ...WALL_ARROW, abilityId: WALL_ARROW_ID },
-            volleys: [
-                slitsIn('left', LEFT_WALL_COL, 'east', FIRST_ARROW_SEC),
-                slitsIn('right', RIGHT_WALL_COL, 'west', FIRST_ARROW_SEC + KING_BOARD_SLITS.everySec),
-            ],
-            startVariable: KING_BOARD_ENTERED_VARIABLE,
-            stopWhenVariable: KING_BOARD_DARK_VARIABLE,
-        },
+        boardSlits('king_board_slits', {
+            everySec: KING_BOARD_SLITS.everySec,
+            firstSec: FIRST_ARROW_SEC,
+            from: KING_BOARD_ENTERED_VARIABLE,
+            until: KING_GATE_OPEN_VARIABLE,
+        }),
+        boardSlits('king_escape_slits', {
+            everySec: KING_ESCAPE.slitsEverySec,
+            firstSec: 0,
+            from: KING_GATE_OPEN_VARIABLE,
+            until: KING_BOARD_LEFT_VARIABLE,
+        }),
         { type: 'gate', id: KING_DOOR_ID, look: 'portcullis', area: KING_DOOR, openVariable: KING_DOOR_OPEN_VARIABLE },
-        { type: 'gate', id: KING_GATE_ID, look: 'portcullis', area: KING_GATE, openVariable: KING_BOARD_DARK_VARIABLE },
+        { type: 'gate', id: KING_GATE_ID, look: 'portcullis', area: KING_GATE, openVariable: KING_GATE_OPEN_VARIABLE },
     ];
 }
 

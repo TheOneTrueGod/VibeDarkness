@@ -3,7 +3,8 @@ import type { GameEngine } from '../../game/GameEngine';
 import type { Camera } from '../../game/Camera';
 import type { BattleObjectiveDef, ObjectiveMarkerTarget, ShowObjectiveMarker } from '../../storylines/types';
 import { objectiveMarkerOf, REMAINING_ENEMIES_MARKER_MAX } from '../../storylines/objectiveTypes';
-import { isEliminationTarget } from '../../game/triggers/missionConditions';
+import { evaluateVictoryCondition, isEliminationTarget } from '../../game/triggers/missionConditions';
+import { CELL_SIZE } from '../../terrain/TerrainGrid';
 
 interface ObjectiveMarkerOverlayProps {
     engine: GameEngine;
@@ -21,7 +22,7 @@ const EDGE_PADDING = 44;
 const ARROW_RADIUS = 26;
 const ARROW_SIZE = 12;
 const MARKER_COLOR = '#facc15';
-/** Most markers one objective can draw (`unitCharacterId` / `remainingEnemies` targets mark every match). */
+/** Most markers one objective can draw (`unitCharacterId`, `remainingEnemies` and `dormantSpecialTiles` targets mark every match). */
 const MAX_MARKERS_PER_OBJECTIVE = 8;
 
 interface MarkerPoint {
@@ -33,7 +34,8 @@ interface MarkerPoint {
 }
 
 function markerSlots(target: ObjectiveMarkerTarget): number {
-    if (target.type === 'unitCharacterId') return MAX_MARKERS_PER_OBJECTIVE;
+    if (target.type === 'unitCharacterId' || target.type === 'dormantSpecialTiles') return MAX_MARKERS_PER_OBJECTIVE;
+    if (target.type === 'when') return markerSlots(target.target);
     if (target.type === 'remainingEnemies') {
         return Math.min(target.maxCount ?? REMAINING_ENEMIES_MARKER_MAX, MAX_MARKERS_PER_OBJECTIVE);
     }
@@ -54,6 +56,18 @@ export function resolveObjectiveMarkerPoints(engine: GameEngine, target: Objecti
             if (points.length > 0) return points;
         }
         return [];
+    }
+    if (target.type === 'when') {
+        return evaluateVictoryCondition(engine, target.condition) ? resolveObjectiveMarkerPoints(engine, target.target) : [];
+    }
+    if (target.type === 'dormantSpecialTiles') {
+        return engine.specialTiles
+            .filter((t) => t.defId === target.defId && t.dormant === true && t.hp > 0)
+            .slice(0, MAX_MARKERS_PER_OBJECTIVE)
+            .map(({ col, row }) => {
+                const y = (row + 0.5) * CELL_SIZE;
+                return { x: (col + 0.5) * CELL_SIZE, y, displayY: y };
+            });
     }
     if (target.type === 'remainingEnemies') {
         const left = engine.units.filter(isEliminationTarget);

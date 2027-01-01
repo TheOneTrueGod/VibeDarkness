@@ -17,6 +17,8 @@
  * - **Start:** with `startVariable` nothing happens until it is 1 or more; `firstDelayRounds` counts from then.
  * - **Summoner:** with `summonerCharacterId` it rises beside that unit instead, wherever it stands. While no such unit is
  *   alive nothing comes; a spawn that fell due meanwhile comes as soon as one is.
+ * - **Quickens:** once `quickens.whenVariable` is 1 or more, its delay and its slots replace the usual ones for good. A
+ *   running wait is cut to the new delay.
  * - **Finished** once `stopWhenVariable` is 1 or more. Units already alive stay.
  */
 
@@ -80,6 +82,8 @@ export interface RespawnerDirectorConfig {
      * over it.
      */
     aheadOfDark?: { area: CellArea; tiles: number };
+    /** From the moment this battle variable is 1 or more: a shorter delay, more slots, or both. */
+    quickens?: { whenVariable: string; delayRounds?: number; maxAliveByPlayers?: CountByPlayers };
 }
 
 export interface RespawnerDirectorState {
@@ -102,10 +106,18 @@ export interface RespawnerDirectorState {
     /** Spawns made from `templatesInTurn` so far. */
     turn?: number;
     aheadOfDark?: { area: CellArea; tiles: number };
+    /** Kept until it has happened. `maxAlive` is for this party. */
+    quickens?: RespawnerQuickening;
     /** Ids of its units still in play. */
     unitIds: string[];
     /** World time of the next spawn; null while no wait is running. */
     nextSpawnAt: number | null;
+}
+
+interface RespawnerQuickening {
+    whenVariable: string;
+    delayRounds: number;
+    maxAlive: number;
 }
 
 const SPAWN_PULSE_COLORS = [0xc4b5fd, 0x7c3aed, 0x2e1065] as const;
@@ -127,6 +139,18 @@ function hurryRose(state: RespawnerDirectorState, ctx: DirectorContext): boolean
     const rose = value > state.hurrySeen;
     state.hurrySeen = value;
     return rose;
+}
+
+/** The faster pace, once its variable is set. */
+function quicken(state: RespawnerDirectorState, { engine, gameTime }: DirectorContext): void {
+    const { quickens } = state;
+    if (!quickens || getBattleVariable(engine, quickens.whenVariable) < 1) return;
+    state.delayRounds = quickens.delayRounds;
+    state.maxAlive = quickens.maxAlive;
+    if (state.nextSpawnAt !== null) {
+        state.nextSpawnAt = Math.min(state.nextSpawnAt, spawnTimeAfter(gameTime, state.delayRounds, state.timing));
+    }
+    delete state.quickens;
 }
 
 /** World point the next one rises at, or null while its summoner is gone. */
@@ -208,15 +232,18 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
         if (!config.at && summonerCharacterId === undefined && !config.aheadOfDark) {
             throw new Error(`respawner ${config.id}: needs \`at\`, \`summonerCharacterId\` or \`aheadOfDark\``);
         }
-        const { startVariable, templatesInTurn, aheadOfDark } = config;
+        const { startVariable, templatesInTurn, aheadOfDark, quickens } = config;
         const firstDelayRounds = config.firstDelayRounds ?? config.delayRounds;
+        const slots = (byPlayers: CountByPlayers | undefined): number | undefined =>
+            countForParty(byPlayers, ctx.engine.enemyScalingPlayerCount);
+        const maxAlive = slots(config.maxAliveByPlayers) ?? 1;
         return {
             template: structuredClone(config.template),
             ...(config.at ? { at: { col: config.at.col, row: config.at.row } } : {}),
             ...(summonerCharacterId !== undefined ? { summonerCharacterId } : {}),
             delayRounds: config.delayRounds,
             timing,
-            maxAlive: countForParty(config.maxAliveByPlayers, ctx.engine.enemyScalingPlayerCount) ?? 1,
+            maxAlive,
             ...(hurryVariable !== undefined ? { hurryVariable } : {}),
             hurrySeconds: config.hurrySeconds ?? RESPAWNER_DEFAULT_HURRY_SECONDS,
             hurrySeen: hurryVariable !== undefined ? getBattleVariable(ctx.engine, hurryVariable) : 0,
@@ -224,6 +251,15 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
             ...(startVariable !== undefined ? { startVariable, firstDelayRounds } : {}),
             ...(templatesInTurn?.length ? { templatesInTurn: structuredClone(templatesInTurn), turn: 0 } : {}),
             ...(aheadOfDark ? { aheadOfDark: structuredClone(aheadOfDark) } : {}),
+            ...(quickens
+                ? {
+                    quickens: {
+                        whenVariable: quickens.whenVariable,
+                        delayRounds: quickens.delayRounds ?? config.delayRounds,
+                        maxAlive: slots(quickens.maxAliveByPlayers) ?? maxAlive,
+                    },
+                }
+                : {}),
             unitIds: [],
             nextSpawnAt: startVariable !== undefined ? null : spawnTimeAfter(ctx.gameTime, firstDelayRounds, timing),
         };
@@ -240,6 +276,7 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
             // A rise from before the start is not saved up.
             hurryRose(state, ctx);
         }
+        quicken(state, ctx);
         const hurry = hurryRose(state, ctx);
         state.unitIds = state.unitIds.filter((id) => isStillInPlay(ctx.engine, id));
         if (state.unitIds.length >= state.maxAlive) {
@@ -280,6 +317,7 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
             : {}),
         ...(s.templatesInTurn ? { templatesInTurn: structuredClone(s.templatesInTurn), turn: s.turn ?? 0 } : {}),
         ...(s.aheadOfDark ? { aheadOfDark: structuredClone(s.aheadOfDark) } : {}),
+        ...(s.quickens ? { quickens: { ...s.quickens } } : {}),
         unitIds: [...s.unitIds],
         ...(s.nextSpawnAt !== null ? { nextSpawnAt: s.nextSpawnAt } : {}),
     }),
@@ -303,6 +341,7 @@ export const RESPAWNER_DIRECTOR = defineDirectorType<RespawnerDirectorConfig, Re
         ...(d.aheadOfDark
             ? { aheadOfDark: structuredClone(d.aheadOfDark as { area: CellArea; tiles: number }) }
             : {}),
+        ...(d.quickens ? { quickens: { ...(d.quickens as RespawnerQuickening) } } : {}),
         unitIds: [...((d.unitIds as string[] | undefined) ?? [])],
         nextSpawnAt: typeof d.nextSpawnAt === 'number' ? d.nextSpawnAt : null,
     }),

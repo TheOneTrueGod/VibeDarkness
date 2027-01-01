@@ -51,7 +51,7 @@ The user was told these stand unless they say otherwise. Each is one constant or
 | This room's attack | Decree | chess pieces, slits | Eclipse | biting vines | long guard | waves of shots |
 | He holds still for | 2 rounds | 2 rounds | 2 rounds | while the chandelier is stuck | 2 rounds | - |
 | Lights | 12, by Decree (3 of them) | 5, one every half round | 7, one every half round | none | 6, one every half round | the altar, never |
-| Way on | corridor | gate, when all are out | the chandelier | the chandelier | the dark behind you | - |
+| Way on | corridor | gate, when two are left | the chandelier | the chandelier | the dark behind you | - |
 | Shadow wave | one lane | - | one after the other | - | three at once | one, with shots beside it |
 | Devoured light | rays, crown | squares | spiral | - | crescent, maw | rays, maw |
 | Falling dark | plain | - | bursts into shots | - | bursts | bursts |
@@ -222,7 +222,7 @@ RespawnerDirectorConfig.templatesInTurn?: readonly EnemySpawnDef[]; .aheadOfDark
 ChessBoardDirectorConfig.keepsGoing?: { stopWhenVariable: string };
 ```
 
-**Battle variables of the fight** (names in `kingConstants.ts`): `king_room` (1 throne, 2 board; part two 1 hall, 2 yard, 3 nave, 4 altar), `king_lights_out`, `king_board_dark`, `king_hall_dark`, `king_chandelier_down`, `king_altar_awake`, `king_nave_dark`, `king_shadows_out`, `king_shadows_home`, `king_shadows_eaten`, `king_run_cue`, `altar_pulses`.
+**Battle variables of the fight** (names in `kingConstants.ts`): `king_room` (1 throne, 2 board; part two 1 hall, 2 yard, 3 nave, 4 altar), `king_lights_out`, `king_gate_open`, `king_board_left`, `king_hall_dark`, `king_chandelier_down`, `king_altar_awake`, `king_nave_dark`, `king_shadows_out`, `king_shadows_home`, `king_shadows_eaten`, `king_run_cue`, `altar_pulses`.
 
 **Clocks.** World seconds (`gameTime`) for everything except a hero's own cast time. Randomness only through `generateRandomInteger` on the engine. State holds ids and plain data and survives `toJSON` / `fromJSON`.
 
@@ -530,7 +530,7 @@ Verify: `card_defs/21_enemy_king/kingUnits.test.ts`
 
 **Report:** Done; lint and types clean, tests written and not run, nothing seen in a browser.
 - Def options new: `bossProgress` (name, room and a row of lights instead of a health bar: lights still burning in part one, pulses in part two; `BossLightsBar.tsx`) and `longShadow` (`longShadowVisual.ts`, called from `UnitRenderer.ts`). `UnitRenderer` no longer clips any burrowing unit at the ground line before it starts to sink. Decree's words are a gold shout for its windup, three lines in turn.
-- Phases follow `king_room`, `king_board_dark` and `altar_pulses`. In the churchyard and once the board is dark he only keeps his place. After a pulse the next phase opens with Eclipse, the call and a wave.
+- Phases follow `king_room`, `king_gate_open`, `king_board_left` and `altar_pulses`. During the escape he calls for shots again and again. In the churchyard and once the party has left the board he only keeps his place. After a pulse the next phase opens with Eclipse, the call and a wave.
 - Step 16: set `doneVariable: KING_THRONE_DARK_VARIABLE` on the throne nightfall stage, or he keeps casting Decree and puts out the board's first crystals. `king_lights_out` has to count all 17 lights (`KING_LIGHTS_ONE`), or the bar is wrong.
 - Steps 16 and 17: edge volleys need cues on `KING_CALL_VARIABLE` too, in every room where he casts 2172 (throne, board, nave, altar), or the call does nothing. Sprout points are `KING_SPROUT_POINTS` in `kingScripts.ts` (px of each mission's own map); the board's only one near enough is the north doorway (440, 1066), with the edge resting at y 1000.
 - Step 17, from reading the code: (a) sprout points assume the edge rests at about x 860 in the yard while the chandelier is stuck, and at x 1200 in the nave; further back he stays under until it moves on. (b) Hall: with 140 px held back, the edge reaches about x 440 to 560 on the last crystals, over the chandelier's hook at about x 440, before it falls. (c) Nave: an edge that follows the chandelier to the altar overruns the chapel crystals; start the nave stage while the chandelier is at the chapel door, so its pause holds the edge near x 1200. (d) Nave: with (62,8) dying last the edge goes to about x 2360, past the limit of 7 tiles from the altar (x 2100); that crystal should die earlier, or the edge be held.
@@ -562,17 +562,17 @@ Files: `storylines/WorldOfDarkness/missions/016_the_kings_court.ts`, `storylines
 
 - [x] Rooms `61_44` and `61_45`, all 17 crystals burning, `wallCrystals: false`, `spawnPreset: 'castle_scripted'`, the king on his throne (custom boss setup), the checkerboard and doodads as in `015_great_hall.ts`
 - [x] Opening: `speak` with `holdBattle`, then the first crystal is drunk
-- [x] Nightfall along y: throne stage `by: 'rush'` with one opening light and 2 rounds of pause, board stage by the clock, 2 rounds, 5 s, ending `king_board_dark`. Edge volleys: rows in the throne room, rows and cross on the board; every second dead light 2 ghosts (3 for three or more) in the throne room
+- [x] Nightfall along y: throne stage `by: 'rush'` with one opening light and 2 rounds of pause, board stage by the clock, 2 rounds, 5 s, raising `king_gate_open` when two crystals are left. Edge volleys: rows in the throne room, rows and cross on the board; every second dead light 2 ghosts (3 for three or more) in the throne room
 - [x] Board: chess director with `keepsGoing` on the easy timer (one move each second), pieces at half health from a respawner in turn knight, pawn, rook, pawn, bishop, pawn, out of the dark on the north side, up to 2 + players; slits left and right (`wallTraps`, alternating sides about every 1.15 s, ranks in random order) from `king_room` 2 on
-- [x] Gate over cols 10-11, row 37, opens on `king_board_dark`; then the arrows, the pieces and he stop, the gate lines, and the exit objective. Objectives: "Last until the board is dark", "Leave through the gate"
-- [x] Tests: the lights die in order and the gate opens after the last; pieces keep coming and stop; both modes start the mission; nobody has to hit the king to finish
+- [x] Gate over cols 10-11, row 37, opens on `king_gate_open`; then the gate lines, and the escape (`KING_ESCAPE`): more and faster pieces, arrows and calls until everybody is through the gate (`king_board_left`). Objectives: "Last until the board is dark", "Leave through the gate" (since then one: "Escape the court")
+- [x] Tests: the lights die in order and the gate opens while two still burn; pieces keep coming and stop; both modes start the mission; nobody has to hit the king to finish
 
 Verify: `storylines/WorldOfDarkness/missions/016_the_kings_court.test.ts`
 
 **Report:** Done; lint and types clean, test files not run. The real mission was run headless by walking bots in both modes and can be won without hitting him.
 - Edge at rest (y): start 44, after the three Decrees 236, 636 and 836, board 1000, then 1120, 1200, 1280, 1360. One opening light, then exactly three Decrees (5, 4, 2 lights); no board crystal is touched. Board dark at about 115 to 125 s, won at 125 to 135 s.
 - A hero who stands still is never locked in. The board starts at once when every living hero is south of the throne room door, else 10 s after the throne room goes dark; the exit waits for everybody.
-- Pieces and slits start on `king_board_entered`, because those directors test for 1 or more and `king_room` is 1 already. Two lamps wake at the gate once the board is dark.
+- Pieces and slits start on `king_board_entered`, because those directors test for 1 or more and `king_room` is 1 already. Two lamps wake at the gate once it is open.
 - Engine, small: `edgeVolleysDirector` waits for a rush to end and fires one volley for all lights it took (ghosts for every light), and an edge that has not reached an area yet shoots over its near side; `wallTrapsDirector` volley option `shuffled`; with `keepsGoing` a pawn that has crossed the board dies on the next beat (since replaced: it becomes a queen, `boardPromotion.ts`).
 - Step 17: cells for part two are in `castle/kingLayout.ts`; `fallenKingBossSetup(at, ENEMY_FALLEN_KING_LAST)`; dead crystals need `activationLocked: true` besides `kingCrystals(..., false)`; directors stand still during `holdBattle`, so let a gate finish opening before he speaks; nightfall before edge volleys in the director list.
 - Step 18: `castle/AGENTS.md` lacks `kingLayout.ts` and his boss setup; `game/directors/AGENTS.md` lacks edge volleys, `shuffled` and the pawn rule.

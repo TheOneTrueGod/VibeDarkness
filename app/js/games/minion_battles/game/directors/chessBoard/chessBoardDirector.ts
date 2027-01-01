@@ -18,6 +18,7 @@
  * - **Finished** once it has had pieces and none are left alive.
  * - **Keeps going:** with `keepsGoing` an empty board waits for more pieces and losses never change the tempo. It
  *   finishes when the variable is set, and the pieces still standing die then.
+ * - **Quickens:** `quickens` changes the tempo once, for good, when a battle variable is set.
  */
 
 import { getBattleVariable } from '../../battleVariables';
@@ -64,6 +65,8 @@ export interface ChessBoardDirectorConfig {
      * battle variable is 1 or more, and the pieces still standing go with it.
      */
     keepsGoing?: { stopWhenVariable: string };
+    /** Once this battle variable is 1 or more, the listed tempo values replace the current ones, for good. */
+    quickens?: Partial<ChessBoardTempo> & { whenVariable: string };
 }
 
 /**
@@ -101,6 +104,8 @@ export interface ChessBoardDirectorState extends ChessBoardTempo {
     escalation: ChessBoardEscalationStage[];
     stagesEntered: number;
     keepsGoing?: { stopWhenVariable: string };
+    /** Kept until it has happened. */
+    quickens?: Partial<ChessBoardTempo> & { whenVariable: string };
 }
 
 function positiveOr(value: number | undefined, fallback: number): number {
@@ -265,6 +270,7 @@ export const CHESS_BOARD_DIRECTOR = defineDirectorType<ChessBoardDirectorConfig,
                 .map((s) => ({ ...s })),
             stagesEntered: 0,
             ...(config.keepsGoing ? { keepsGoing: { ...config.keepsGoing } } : {}),
+            ...(config.quickens ? { quickens: { ...config.quickens } } : {}),
         };
         const opening = pickOpening(config, ctx.engine);
         if (opening) state.opening = { name: opening, next: 0 };
@@ -273,6 +279,10 @@ export const CHESS_BOARD_DIRECTOR = defineDirectorType<ChessBoardDirectorConfig,
     },
     tick(state, ctx) {
         const pieces = claimAndListPieces(state, ctx);
+        if (state.quickens && getBattleVariable(ctx.engine, state.quickens.whenVariable) >= 1) {
+            applyTempo(state, state.quickens);
+            delete state.quickens;
+        }
         if (state.keepsGoing) {
             if (getBattleVariable(ctx.engine, state.keepsGoing.stopWhenVariable) >= 1) {
                 removePieces(pieces, ctx.engine);
@@ -311,6 +321,7 @@ export const CHESS_BOARD_DIRECTOR = defineDirectorType<ChessBoardDirectorConfig,
         claimedCount: s.claimedCount,
         ...(s.escalation.length > 0 ? { escalation: s.escalation.map((e) => ({ ...e })), stagesEntered: s.stagesEntered } : {}),
         ...(s.keepsGoing ? { keepsGoing: { ...s.keepsGoing } } : {}),
+        ...(s.quickens ? { quickens: { ...s.quickens } } : {}),
     }),
     fromJSON: (d) => {
         const board = d.board as BoardBounds;
@@ -331,6 +342,9 @@ export const CHESS_BOARD_DIRECTOR = defineDirectorType<ChessBoardDirectorConfig,
             escalation: Array.isArray(d.escalation) ? (d.escalation as ChessBoardEscalationStage[]).map((e) => ({ ...e })) : [],
             stagesEntered: Number(d.stagesEntered ?? 0),
             ...(d.keepsGoing ? { keepsGoing: { ...(d.keepsGoing as { stopWhenVariable: string }) } } : {}),
+            ...(d.quickens
+                ? { quickens: { ...(d.quickens as NonNullable<ChessBoardDirectorState['quickens']>) } }
+                : {}),
         };
     },
 });

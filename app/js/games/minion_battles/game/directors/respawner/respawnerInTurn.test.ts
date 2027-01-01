@@ -107,6 +107,38 @@ describe('startVariable', () => {
     });
 });
 
+describe('quickens', () => {
+    const quickens = { whenVariable: 'hurry', delayRounds: 0.1, maxAliveByPlayers: [{ minPlayers: 1, count: 3 }] };
+
+    it('fills more slots, faster, once its variable is set, also after a checkpoint', () => {
+        const engine = makeEngine();
+        addRespawner(engine, { quickens });
+        advance(engine, ROUND_DURATION * 2);
+        expect(alive(engine)).toHaveLength(1);
+        const restored = restore(engine);
+        setBattleVariable(restored, 'hurry', 1);
+        advance(restored, ROUND_DURATION * 0.3);
+        expect(alive(restored)).toHaveLength(3);
+        // For good, also when it is saved again.
+        setBattleVariable(restored, 'hurry', 0);
+        const later = restore(restored);
+        killAll(later);
+        advance(later, ROUND_DURATION * 0.4);
+        expect(alive(later)).toHaveLength(3);
+    });
+
+    it('cuts a wait that is running, and keeps what it does not name', () => {
+        const engine = makeEngine();
+        addRespawner(engine, { firstDelayRounds: 5, quickens: { whenVariable: 'hurry', delayRounds: 0.1 } });
+        advance(engine, 1);
+        setBattleVariable(engine, 'hurry', 1);
+        advance(engine, ROUND_DURATION * 0.1 + 0.2);
+        expect(alive(engine)).toHaveLength(1);
+        advance(engine, ROUND_DURATION);
+        expect(alive(engine)).toHaveLength(1);
+    });
+});
+
 describe('aheadOfDark', () => {
     const spec = { at: undefined, aheadOfDark: { area: AREA, tiles: 2 } };
     const EDGE_ROW = 6;

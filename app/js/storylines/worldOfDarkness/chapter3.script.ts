@@ -139,9 +139,6 @@ export const LISTENING_ROOM_ECHOES: readonly EchoDef[] = [
 
 export const chapter3Scripts = {
     campsite_ch3: coreUpgradeScript,
-    core_upgrade_ch3_garden: coreUpgradeScript,
-    core_upgrade_ch3_tower: coreUpgradeScript,
-    core_upgrade_ch3_prison: coreUpgradeScript,
     east_of_the_cave: {
         name: 'East of the Cave',
         description:
@@ -216,6 +213,7 @@ export const chapter3Scripts = {
         },
         preMissionStory: preMissionLine('The fountain still runs. Beyond it, among the hedges, something large is waiting.'),
     },
+    core_upgrade_ch3_garden: coreUpgradeScript,
     // TODO(story): placeholder copy for the castle's main path.
     castle_crossroads: {
         name: 'The Crossroads',
@@ -280,6 +278,7 @@ export const chapter3Scripts = {
         },
         preMissionStory: preMissionLine('Crystals hang in the air over the great circle. In the middle of them, a figure turns to look.'),
     },
+    core_upgrade_ch3_tower: coreUpgradeScript,
     // The prison wing: The Intake, The Long Walk, Lights Out, then the Jailor.
     barracks_wing: {
         name: 'The Intake',
@@ -339,6 +338,7 @@ export const chapter3Scripts = {
             'He looks at you for a long time. Then he takes out his pen.',
         ),
     },
+    core_upgrade_ch3_prison: coreUpgradeScript,
     great_hall: {
         name: 'The Great Hall',
         description: 'The hall before the throne room has been laid out as a chessboard, and its black pieces are awake.',
@@ -354,10 +354,7 @@ export const chapter3Scripts = {
         name: "The King's Court",
         description: 'Only the crystals by the throne are burning. The king’s shadow means to put them out.',
         objectives: {
-            board_dark: 'Survive',
-            turn_west_winch: 'Turn the west winch',
-            turn_east_winch: 'Turn the east winch',
-            reach_exit: 'Leave through the gate',
+            escape: 'Escape the court',
         },
         preMissionStory: preMissionLine(
             'The throne room doors stand open. Only the crystals by the throne are lit.',

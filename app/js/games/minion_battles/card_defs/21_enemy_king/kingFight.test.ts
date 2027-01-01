@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { ROCKS_KIT, SWORD_KIT } from '../19_enemy_jailor/jailorFightHarness';
 import { ALTAR_PULSES_TO_WIN, KING_ROOMS_ONE, KING_ROOMS_TWO } from './kingConstants';
-import { expectSoundFight, KING_FIGHT_TIMEOUT_MS, playKing } from './kingFightChecks';
+import { COURT_MAY_BURN, expectSoundFight, KING_FIGHT_TIMEOUT_MS, playKing } from './kingFightChecks';
 
 const PARTIES = [
     { heroes: 1, kits: [SWORD_KIT] },
@@ -15,8 +15,8 @@ const PARTIES = [
 ];
 
 describe.each(PARTIES)('the Fallen King, played by $heroes hero(es)', ({ kits }) => {
-    it('The King’s Court ends at the gate, with every light out', () => {
-        expectSoundFight(playKing({ mission: 'court', kits }), KING_ROOMS_ONE);
+    it('The King’s Court ends past the gate', () => {
+        expectSoundFight(playKing({ mission: 'court', kits }), KING_ROOMS_ONE, COURT_MAY_BURN);
     }, KING_FIGHT_TIMEOUT_MS);
 
     it('The Last Light ends with the third pulse', () => {

@@ -120,6 +120,20 @@ describe('nightfall: lights', () => {
         expect(getBattleVariable(engine, 'done')).toBe(1);
     });
 
+    it('raise a variable as soon as only a few are left, in a rush stage too', () => {
+        const fewLeft = { count: 1, variable: 'few' };
+        const engine = setup([{ ...STAGE, fewLeft }]);
+        const seen: [number, number][] = [];
+        run(engine, ROUND_DURATION + 15, () => seen.push([dead(engine), getBattleVariable(engine, 'few')]));
+        for (const [out, few] of seen) expect(few, `${out} out`).toBe(out >= 2 ? 1 : 0);
+        expect(dead(engine)).toBe(3);
+
+        const rushed = setup([{ ...STAGE, by: 'rush', opening: { lights: 2, afterSec: 1 }, fewLeft }]);
+        run(rushed, 10);
+        expect(getBattleVariable(rushed, 'few')).toBe(1);
+        expect(listBurningLights(rushed)).toEqual([FAR]);
+    });
+
     it('of a rush stage stay lit, but for the opening', () => {
         const engine = setup([{ ...STAGE, by: 'rush', opening: { lights: 1, afterSec: 3 }, doneVariable: 'done' }]);
         const times = deathTimes(engine, 40);

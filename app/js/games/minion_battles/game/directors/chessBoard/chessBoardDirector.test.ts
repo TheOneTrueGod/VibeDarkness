@@ -16,7 +16,8 @@ import { TerrainGrid, CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { TerrainManager } from '../../../terrain/TerrainManager';
 import { TerrainType } from '../../../terrain/TerrainType';
 import { CHESS_KING_LAST_STAND } from '../../../constants/enemyConstants';
-import { getChessBoardDirectorState, setChessBoardTempo, type ChessBoardDirectorConfig } from './chessBoardDirector';
+import { setBattleVariable } from '../../battleVariables';
+import { CHESS_BOARD_DIRECTOR, getChessBoardDirectorState, setChessBoardTempo, type ChessBoardDirectorConfig } from './chessBoardDirector';
 
 const BOARD: BoardBounds = { col: 4, row: 4, files: 8, ranks: 8 };
 const DIRECTOR_ID = 'board';
@@ -226,6 +227,32 @@ describe('Chess Board director', () => {
         expect(pending).toBeTruthy();
         expect(pending!.executeAt - pending!.activatedAt).toBeCloseTo(0.25, 6);
         expect(setChessBoardTempo(engine, 'missing', { moveIntervalSec: 1 })).toBe(false);
+    });
+
+    it('quickens for good once its variable is set, also after a checkpoint', () => {
+        const engine = makeEngine();
+        addHero(engine);
+        addPiece(engine, 'r1', 'rook', 'a8');
+        addDirector(engine, {
+            moveIntervalSec: 5,
+            activationLeadSec: 0.4,
+            openings: [],
+            quickens: { whenVariable: 'hurry', moveIntervalSec: 0.5, piecesPerActivation: 2 },
+        });
+        runTicks(engine, 2);
+        const saved = CHESS_BOARD_DIRECTOR.toJSON(getChessBoardDirectorState(engine, DIRECTOR_ID)!);
+        expect(CHESS_BOARD_DIRECTOR.fromJSON(saved)).toEqual(getChessBoardDirectorState(engine, DIRECTOR_ID));
+        const tempo = () => {
+            const { moveIntervalSec, activationLeadSec, piecesPerActivation } = getChessBoardDirectorState(engine, DIRECTOR_ID)!;
+            return { moveIntervalSec, activationLeadSec, piecesPerActivation };
+        };
+        expect(tempo()).toEqual({ moveIntervalSec: 5, activationLeadSec: 0.4, piecesPerActivation: 1 });
+        setBattleVariable(engine, 'hurry', 1);
+        runTicks(engine, 2);
+        expect(tempo()).toEqual({ moveIntervalSec: 0.5, activationLeadSec: 0.4, piecesPerActivation: 2 });
+        setBattleVariable(engine, 'hurry', 0);
+        runTicks(engine, 2);
+        expect(tempo().moveIntervalSec).toBe(0.5);
     });
 
     it('escalates its tempo as the army falls, entering each stage once', () => {

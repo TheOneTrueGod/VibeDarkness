@@ -20,7 +20,7 @@ import {
     ALTAR_PULSES_VARIABLE,
     KING_ALTAR,
     KING_BANDS,
-    KING_BOARD_DARK_VARIABLE,
+    KING_BOARD_LEFT_VARIABLE,
     KING_BURSTING_DARK_ID,
     KING_CALL_ID,
     KING_CROWN_ID,
@@ -31,7 +31,9 @@ import {
     KING_DEVOUR_NAVE_ID,
     KING_DEVOUR_THRONE_ID,
     KING_ECLIPSE_ID,
+    KING_ESCAPE,
     KING_FALLING_DARK_ID,
+    KING_GATE_OPEN_VARIABLE,
     KING_HALL_DARK_VARIABLE,
     KING_LATE_FALLING_DARK_ID,
     KING_LONG_SEVER_ID,
@@ -99,7 +101,9 @@ export const KING_SCRIPT: AttackScriptDef = {
             opener: [{ stalk: 15 }],
             loop: [{ cast: KING_DEVOUR_BOARD_ID }, { stalk: 3.5 }, call, { stalk: 4 }],
         },
-        // The board is dark and the gate is open: he lets them go.
+        // The gate is up and they run for it: one call after another.
+        { aheadOfDark: KING_BANDS.board, loop: [call, { stalk: KING_ESCAPE.callPauseSec }] },
+        // They are through: he lets them go.
         { aheadOfDark: KING_BANDS.board, loop: KEEPS_HIS_PLACE },
     ],
 };
@@ -209,6 +213,7 @@ const fromRoom = (room: number): UnitPhaseDef['enterWhen'] => ({
     variable: KING_ROOM_VARIABLE,
     value: room,
 });
+const isSet = (variable: string): UnitPhaseDef['enterWhen'] => ({ kind: 'battle_variable_at_least', variable, value: 1 });
 const afterPulse = (pulses: number): UnitPhaseDef['enterWhen'] => ({
     kind: 'battle_variable_at_least',
     variable: ALTAR_PULSES_VARIABLE,
@@ -218,11 +223,8 @@ const afterPulse = (pulses: number): UnitPhaseDef['enterWhen'] => ({
 /** The script after the first belongs to the first of these, and so on. */
 export const KING_PHASES: UnitPhaseDef[] = [
     { id: 'board', label: 'The Board', enterWhen: fromRoom(KING_ROOMS_ONE.board), transition: MOVES_ON },
-    {
-        id: 'board_dark',
-        label: 'The Board',
-        enterWhen: { kind: 'battle_variable_at_least', variable: KING_BOARD_DARK_VARIABLE, value: 1 },
-    },
+    { id: 'escape', label: 'The Board', enterWhen: isSet(KING_GATE_OPEN_VARIABLE) },
+    { id: 'board_left', label: 'The Board', enterWhen: isSet(KING_BOARD_LEFT_VARIABLE) },
 ];
 
 export const KING_LAST_PHASES: UnitPhaseDef[] = [

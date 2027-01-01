@@ -5,8 +5,10 @@
  * The king cannot be hurt. His shadow puts out the lights, and the dark moves up behind them: it is the clock of the
  * fight, and the party is always driven on. The party starts in front of his throne with a shut portcullis at the
  * other end of the room. It lights the crystals on the way there, to have light to stand in, and turns the two winches
- * that open it. In this room only his Decree takes lights, pair by pair. The board's die by themselves while chess pieces come out of the dark and slits shoot across it; with the last one the gate opens, and
- * the party leaves for the great hall.
+ * that open it. In this room only his Decree takes lights, pair by pair. The board's die by themselves while chess
+ * pieces come out of the dark and slits shoot across it. With the third-last one the gate opens, and the rest is an
+ * escape: more pieces, more arrows and shot after shot out of the dark, until the party is through the gate and off to
+ * the great hall.
  *
  * Cells, lights and directors: `castle/kingLayout.ts`. His attacks: `card_defs/21_enemy_king/`.
  */
@@ -16,10 +18,15 @@ import {
     KING_GATE_LINES,
     KING_OPENING_LINES,
 } from '../../../../../storylines/worldOfDarkness/chapter3.script';
-import { KING_BOARD_DARK_VARIABLE, KING_THRONE_DARK_VARIABLE } from '../../../card_defs/21_enemy_king/kingConstants';
+import {
+    KING_BOARD_LEFT_VARIABLE,
+    KING_GATE_OPEN_VARIABLE,
+    KING_THRONE_DARK_VARIABLE,
+} from '../../../card_defs/21_enemy_king/kingConstants';
 import { checkerboardDoodads } from '../../../game/doodads/checkerboard';
 import { DOODAD_RUNS } from '../../../game/doodads/doodadDefs';
 import { doodadRun } from '../../../game/doodads/doodadRun';
+import type { CellArea } from '../../../game/directors/gate/gateDirector';
 import type { TriggerDef } from '../../../game/triggers/triggerTypes';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { ObjectiveType } from '../../objectiveTypes';
@@ -30,8 +37,8 @@ import { SEGMENT_61_45_CHASM_BRIDGE } from '../MapSegments/castle/61_45_chasm_br
 import { WOD_CH3_THE_KINGS_COURT_TILE } from '../chapter3Map';
 import { fallenKingBossSetup } from './castle/castleBosses';
 import { CASTLE_EXIT_OBJECTIVE_ID, castlePoi, defineCastleMission } from './castle/castleMission';
-import { cellCentre } from './castle/castleSpawnPresets';
 import {
+    KING_BEHIND_THE_GATE,
     KING_BOARD,
     KING_BOARD_ENTERED_VARIABLE,
     KING_BOARD_ROOM,
@@ -47,7 +54,6 @@ import {
 import { throneRoomDoodads } from './castle/roomDoodads';
 
 export const THE_KINGS_COURT_MISSION_ID = 'the_kings_court';
-export const KINGS_COURT_BOARD_OBJECTIVE_ID = 'board_dark';
 
 const SCRIPT = chapter3Scripts.the_kings_court;
 
@@ -60,6 +66,13 @@ const isTurned = ({ groupId }: { groupId: string }): VictoryCondition => ({
     defId: WINCH_TILE_DEFAULTS.defId,
     groupId,
     count: 1,
+});
+const isEverybodyIn = ({ col, row, cols, rows }: CellArea): VictoryCondition => ({
+    type: 'allUnitsNearPosition',
+    col,
+    row,
+    width: cols,
+    height: rows,
 });
 const everyTick: TriggerDef['events'] = [{ type: 'everyTick' }];
 
@@ -91,13 +104,7 @@ const TRIGGERS: readonly TriggerDef[] = [
             {
                 type: 'or',
                 conditions: [
-                    {
-                        type: 'allUnitsNearPosition',
-                        col: KING_BOARD_ROOM.col,
-                        row: KING_BOARD_ROOM.row,
-                        width: KING_BOARD_ROOM.cols,
-                        height: KING_BOARD_ROOM.rows,
-                    },
+                    isEverybodyIn(KING_BOARD_ROOM),
                     { type: 'triggerFired', triggerId: 'king_nothing_keeps_them', afterSeconds: KING_WAITS_FOR_PARTY_SEC },
                 ],
             },
@@ -107,7 +114,7 @@ const TRIGGERS: readonly TriggerDef[] = [
     {
         id: 'king_gate_up',
         events: everyTick,
-        conditions: [isSet(KING_BOARD_DARK_VARIABLE)],
+        conditions: [isSet(KING_GATE_OPEN_VARIABLE)],
         actions: [{ type: 'wakeSpecialTiles', defId: GAOL_LAMP_TILE_DEFAULTS.defId, groupId: KING_GATE_LAMPS_GROUP }],
     },
     // The battle holds, or whoever runs for the gate would cut him off.
@@ -117,19 +124,40 @@ const TRIGGERS: readonly TriggerDef[] = [
         conditions: [{ type: 'triggerFired', triggerId: 'king_gate_up', afterSeconds: GATE_LINES_AFTER_SEC }],
         actions: [{ type: 'speak', lines: KING_GATE_LINES, holdBattle: true }],
     },
+    {
+        id: 'king_board_left',
+        events: everyTick,
+        conditions: [isSet(KING_GATE_OPEN_VARIABLE), isEverybodyIn(KING_BEHIND_THE_GATE)],
+        actions: [{ type: 'setBattleVariable', variable: KING_BOARD_LEFT_VARIABLE, value: 1 }],
+    },
 ];
 
-/** Both at once, in any order, each with its marker until it is turned. */
-const WINCH_OBJECTIVES: BattleObjectiveDef[] = [
-    { label: SCRIPT.objectives.turn_west_winch, winch: KING_WINCHES.west },
-    { label: SCRIPT.objectives.turn_east_winch, winch: KING_WINCHES.east },
-].map(({ label, winch }) => ({
-    id: winch.groupId,
-    objectiveType: ObjectiveType.Activate,
-    label,
-    toComplete: isTurned(winch),
-    showObjectiveMarker: { enable: true, target: { type: 'position', ...cellCentre(winch.cell) }, showOffscreen: true },
-}));
+/** The only objective. It points at the winches still to be turned, and at the way out once the gate is open. */
+const ESCAPE: BattleObjectiveDef = {
+    id: CASTLE_EXIT_OBJECTIVE_ID,
+    objectiveType: ObjectiveType.ReachLocation,
+    label: SCRIPT.objectives.escape,
+    toComplete: isEverybodyIn(KING_COURT_EXIT),
+    showObjectiveMarker: {
+        enable: true,
+        target: {
+            type: 'firstOf',
+            targets: [
+                { type: 'dormantSpecialTiles', defId: WINCH_TILE_DEFAULTS.defId },
+                {
+                    type: 'when',
+                    condition: isSet(KING_GATE_OPEN_VARIABLE),
+                    target: {
+                        type: 'position',
+                        x: (KING_COURT_EXIT.col + KING_COURT_EXIT.cols / 2) * CELL_SIZE,
+                        y: (KING_COURT_EXIT.row + KING_COURT_EXIT.rows / 2) * CELL_SIZE,
+                    },
+                },
+            ],
+        },
+        showOffscreen: true,
+    },
+};
 
 /** From each winch along the floor to the portcullis it holds. Open at the winch's end: the chain comes out of it. */
 const WINCH_CHAINS = [
@@ -172,35 +200,7 @@ export const THE_KINGS_COURT = defineCastleMission({
     },
     directors: kingsCourtDirectors(),
     triggers: TRIGGERS,
-    objectives: [
-        {
-            id: KINGS_COURT_BOARD_OBJECTIVE_ID,
-            objectiveType: ObjectiveType.Survive,
-            label: SCRIPT.objectives.board_dark,
-            toComplete: isSet(KING_BOARD_DARK_VARIABLE),
-        },
-        ...WINCH_OBJECTIVES,
-        {
-            id: CASTLE_EXIT_OBJECTIVE_ID,
-            objectiveType: ObjectiveType.ReachLocation,
-            label: SCRIPT.objectives.reach_exit,
-            requiresCompletedId: KINGS_COURT_BOARD_OBJECTIVE_ID,
-            toComplete: {
-                type: 'allUnitsNearPosition',
-                col: KING_COURT_EXIT.col,
-                row: KING_COURT_EXIT.row,
-                width: KING_COURT_EXIT.cols,
-                height: KING_COURT_EXIT.rows,
-            },
-            showObjectiveMarker: {
-                enable: true,
-                target: {
-                    type: 'position',
-                    x: (KING_COURT_EXIT.col + KING_COURT_EXIT.cols / 2) * CELL_SIZE,
-                    y: (KING_COURT_EXIT.row + KING_COURT_EXIT.rows / 2) * CELL_SIZE,
-                },
-                showOffscreen: true,
-            },
-        },
-    ],
+    objectives: [ESCAPE],
+    // The gate is the only way there, and it opens with this.
+    victoryAlsoRequires: [isSet(KING_GATE_OPEN_VARIABLE)],
 });

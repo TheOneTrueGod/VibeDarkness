@@ -84,7 +84,10 @@ export const KING_ROOMS_TWO = { hall: 1, yard: 2, nave: 3, altar: 4 } as const;
 export const KING_LIGHTS_OUT_VARIABLE = 'king_lights_out';
 /** 1 once every light of the room is out. */
 export const KING_THRONE_DARK_VARIABLE = 'king_throne_dark';
-export const KING_BOARD_DARK_VARIABLE = 'king_board_dark';
+/** 1 once only a few crystals burn at the board: its gate goes up, and the escape begins. */
+export const KING_GATE_OPEN_VARIABLE = 'king_gate_open';
+/** 1 once the whole party is through that gate. */
+export const KING_BOARD_LEFT_VARIABLE = 'king_board_left';
 export const KING_HALL_DARK_VARIABLE = 'king_hall_dark';
 export const KING_CHANDELIER_DOWN_VARIABLE = 'king_chandelier_down';
 export const KING_ALTAR_AWAKE_VARIABLE = 'king_altar_awake';
@@ -259,6 +262,17 @@ export const KING_BOARD_SLITS = { everySec: 1.15 } as const;
 export const KING_BOARD_PIECE_HEALTH = 0.5;
 /** Pieces on the board at a time: two, and one for each hero. */
 export const KING_BOARD_PIECES = [1, 2, 3, 4, 5, 6].map((n) => ({ minPlayers: n, count: 2 + n }));
+/** The gate is up, and everything comes at once until the party is through it. Against the same things above. */
+export const KING_ESCAPE = {
+    /** The gate goes up when this many crystals still burn. They go on dying at their usual pace. */
+    crystalsLeft: 2,
+    pieces: [1, 2, 3, 4, 5, 6].map((n) => ({ minPlayers: n, count: 4 + n })),
+    nextPieceRounds: 0.08,
+    pieceTempo: { moveIntervalSec: 0.7, piecesPerActivation: 2 },
+    slitsEverySec: 0.7,
+    /** From one call for shots out of the edge to the next. A call itself takes half a second. */
+    callPauseSec: 1.6,
+} as const;
 
 // --- The chandelier ----------------------------------------------------------------------------
 export const KING_CHANDELIER = {
