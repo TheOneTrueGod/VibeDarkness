@@ -6,6 +6,7 @@
  * Subclasses define per-character defaults.
  */
 
+import type { PathCell } from '../../terrain/pathCell';
 import { PassiveStatKey, type AbilityModifier, type PassiveBonuses } from '../../../../researchTrees/types';
 import type { ItemRoundStartRecoveryCharge } from '../../character_defs/items/types';
 import { applyPassiveBonusToBase } from '../../../../researchTrees/passiveBonuses';
@@ -590,7 +591,7 @@ export class Unit extends GameObject {
     }
 
     /** Set movement state with a grid-cell path. Clears movement if path is empty. Sets walkIntent; clears pathInvalidated. */
-    setMovement(path: { col: number; row: number }[], targetUnitId: string | undefined, pathfindingTick: number, targetPixel?: { x: number; y: number }, stopRange?: number): void { setUnitMovement(this, path, targetUnitId, pathfindingTick, targetPixel, stopRange); }
+    setMovement(path: PathCell[], targetUnitId: string | undefined, pathfindingTick: number, targetPixel?: { x: number; y: number }, stopRange?: number): void { setUnitMovement(this, path, targetUnitId, pathfindingTick, targetPixel, stopRange); }
 
     /** Clear live path and durable walk intent. */
     clearMovement(): void { clearUnitMovement(this); }

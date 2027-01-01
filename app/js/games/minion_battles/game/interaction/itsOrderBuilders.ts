@@ -2,6 +2,7 @@
  * Pure order-building helpers for InteractiveTargetingSession (labels + collected targets -> BattleOrder).
  */
 
+import type { PathCell } from '../../terrain/pathCell';
 import type { ActiveAbility, BattleOrder, ResolvedTarget, SerializedGameState } from '../types';
 
 /** Map frozen select labels to positional targets collected so far (commit + preview orders). */
@@ -16,7 +17,7 @@ export function buildPositionalTargetsFromLabels(
 
 /** Payload for a movement re-input collected during interactive preview. */
 export interface MovementReInput {
-    movePath: { col: number; row: number }[];
+    movePath: PathCell[];
     moveTargetUnitId?: string;
     moveTargetPixel?: { x: number; y: number };
 }

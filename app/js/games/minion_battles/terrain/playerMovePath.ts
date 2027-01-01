@@ -5,12 +5,13 @@
 import type { TerrainManager } from './TerrainManager';
 import { hasLineOfWalk, hasLineOfWalkCells } from '../pathfinding/lineOfWalk';
 import { CELL_SIZE } from './TerrainGrid';
+import { isExactPathCell, pathCellAt, pathCellPoint, type GridCell, type PathCell } from './pathCell';
 
 const PLAYER_MOVE_WAYPOINT_MAX = 5;
 
 export { PLAYER_MOVE_WAYPOINT_MAX };
 
-export type GridCell = { col: number; row: number };
+export type { GridCell, PathCell };
 
 /**
  * All grid cells on the integer Bresenham line between endpoints (inclusive), in traversal order.
@@ -111,23 +112,60 @@ export function buildPlayerPixelMove(
     unitX: number,
     unitY: number,
     pixel: { x: number; y: number },
-): { path: GridCell[]; targetPixel: { x: number; y: number } | undefined } | null {
-    const unitCol = Math.floor(unitX / CELL_SIZE);
-    const unitRow = Math.floor(unitY / CELL_SIZE);
-    const dest = { col: Math.floor(pixel.x / CELL_SIZE), row: Math.floor(pixel.y / CELL_SIZE) };
-    let path = buildPlayerMovePathThroughWaypoints(terrain, unitCol, unitRow, [dest]);
-    if (path === null) return null;
-    if (path.length === 0) path = [{ col: unitCol, row: unitRow }];
-    const targetPixel = resolvePlayerMoveTargetPixel(terrain, path, pixel, unitX, unitY);
-    if (!targetPixel && path.length === 1 && path[0]!.col === unitCol && path[0]!.row === unitRow) {
-        return { path: [], targetPixel: undefined };
+): { path: PathCell[]; targetPixel: { x: number; y: number } | undefined } | null {
+    return buildPlayerWaypointMove(terrain, unitX, unitY, [pathCellAt(pixel)]);
+}
+
+/**
+ * A move through each waypoint in order. A waypoint with an exact point (`pathCellAt`) is walked through at that
+ * point, under the same rule as the end of a plain move ({@link resolvePlayerMoveTargetPixel}: else its cell's
+ * centre); the last one's point comes back as `targetPixel`. Null when a waypoint cannot be reached.
+ */
+export function buildPlayerWaypointMove(
+    terrain: TerrainManager,
+    unitX: number,
+    unitY: number,
+    waypoints: readonly PathCell[],
+): { path: PathCell[]; targetPixel: { x: number; y: number } | undefined } | null {
+    const path: PathCell[] = [];
+    let from = { x: unitX, y: unitY };
+    let fromCell: GridCell = { col: Math.floor(unitX / CELL_SIZE), row: Math.floor(unitY / CELL_SIZE) };
+
+    for (const waypoint of waypoints) {
+        let leg = resolvePlayerMoveSegment(terrain, fromCell.col, fromCell.row, waypoint.col, waypoint.row);
+        if (leg === null) return null;
+        // Within the cell the walk is already in, only an exact point gives it somewhere to go.
+        const staysInCell = leg.length === 0;
+        if (staysInCell) leg = [{ ...fromCell }];
+
+        const exactEnd = (): { x: number; y: number } | undefined =>
+            isExactPathCell(waypoint) ? resolvePlayerMoveTargetPixel(terrain, leg!, waypoint, from.x, from.y) : undefined;
+        let end = exactEnd();
+        if (staysInCell && !end) continue;
+
+        // Legs are planned between cell centres, so one may be blocked from an off-centre waypoint: leave by its centre.
+        const firstStop = leg.length === 1 && end ? end : pathCellPoint(leg[0]!);
+        if (path.length > 0 && !hasLineOfWalk(terrain.nav, 'default', from.x, from.y, firstStop.x, firstStop.y, 0)) {
+            path.push({ ...fromCell });
+            from = pathCellPoint(fromCell);
+            end = exactEnd();
+        }
+
+        const last = leg[leg.length - 1]!;
+        path.push(...leg.slice(0, -1).map((cell) => ({ ...cell })), { ...last, ...end });
+        fromCell = { col: last.col, row: last.row };
+        from = end ?? pathCellPoint(last);
     }
-    return { path, targetPixel };
+
+    const last = path[path.length - 1];
+    if (!last || !isExactPathCell(last)) return { path, targetPixel: undefined };
+    path[path.length - 1] = { col: last.col, row: last.row };
+    return { path, targetPixel: { x: last.x, y: last.y } };
 }
 
 /** A walk as it was ordered: the cells to go through and, optionally, the exact pixel to stop on in the last one. */
 export interface PlannedMove {
-    path: GridCell[];
+    path: PathCell[];
     targetPixel?: { x: number; y: number };
 }
 

@@ -2,17 +2,18 @@ import type { InteractionTool, PlayerInteractionContext, IPlayerInteractionManag
 import {
     PLAYER_MOVE_WAYPOINT_MAX,
     buildPlayerMovePathThroughWaypoints,
-    buildPlayerPixelMove,
+    buildPlayerWaypointMove,
 } from '../../../terrain/playerMovePath';
+import { pathCellAt, type PathCell } from '../../../terrain/pathCell';
 import { clampWalkToChain } from '../../chains/chainGeometry';
 import type { Unit } from '../../units/Unit';
 
 const UNIT_HIT_RADIUS = 20;
 
-/** Handles right-click movement (exact clicked pixel), shift waypoints, ctrl tile-centre snap, and unit pursuit. */
+/** Handles right-click movement (exact clicked pixel), shift waypoints (exact too), ctrl tile-centre snap, and unit pursuit. */
 export class DefaultTool implements InteractionTool {
-    pendingMovePath: { col: number; row: number }[] | null = null;
-    pendingMoveWaypoints: { col: number; row: number }[] = [];
+    pendingMovePath: PathCell[] | null = null;
+    pendingMoveWaypoints: PathCell[] = [];
     pendingMoveTargetUnitId: string | null = null;
     pendingMoveTargetPixel: { x: number; y: number } | null = null;
 
@@ -31,7 +32,7 @@ export class DefaultTool implements InteractionTool {
             this.pendingMoveTargetPixel = unit.movement.targetPixel
                 ? { ...unit.movement.targetPixel }
                 : null;
-            this.pendingMoveWaypoints = [{ ...existingPath[existingPath.length - 1]! }];
+            this.pendingMoveWaypoints = [{ ...existingPath[existingPath.length - 1]!, ...unit.movement.targetPixel }];
             return;
         }
         if (unit.walkIntent) {
@@ -41,7 +42,7 @@ export class DefaultTool implements InteractionTool {
             this.pendingMoveTargetPixel = unit.walkIntent.targetPixel
                 ? { ...unit.walkIntent.targetPixel }
                 : null;
-            this.pendingMoveWaypoints = [{ ...dest }];
+            this.pendingMoveWaypoints = [{ ...dest, ...unit.walkIntent.targetPixel }];
             return;
         }
         this.reset();
@@ -71,7 +72,7 @@ export class DefaultTool implements InteractionTool {
         // move stays local here; Pass or the combo card's order picks up `pendingMovePath` (submitOrder).
         const atConditionalCancelDecision = unit.activeAbilities.some((a) => a.conditionalCancelPaused);
         const publishMovement = (
-            path: { col: number; row: number }[],
+            path: PathCell[],
             targetUnitId: string | undefined,
             targetPixel: { x: number; y: number } | undefined,
         ): void => {
@@ -139,31 +140,13 @@ export class DefaultTool implements InteractionTool {
             return true;
         }
 
-        // Shift path: append waypoint
-        if (shiftKey) {
-            if (this.pendingMoveWaypoints.length >= PLAYER_MOVE_WAYPOINT_MAX) return true;
-            const nextWaypoints = [...this.pendingMoveWaypoints, { ...destGrid }];
-            const fullPath = buildPlayerMovePathThroughWaypoints(
-                engine.terrainManager,
-                unitGrid.col,
-                unitGrid.row,
-                nextWaypoints,
-            );
-            if (fullPath === null) return true;
-            this.pendingMoveWaypoints = nextWaypoints;
-            this.pendingMovePath = fullPath;
-            this.pendingMoveTargetUnitId = null;
-            this.pendingMoveTargetPixel = null;
-            unit.setMovement(fullPath, undefined, issuedTick);
-            publishMovement(fullPath, undefined, undefined);
-            return true;
-        }
-
-        // Default path: single-waypoint move to the exact clicked pixel (own cell included).
-        const move = buildPlayerPixelMove(engine.terrainManager, unit.x, unit.y, reachable);
+        // To the exact clicked pixel (own cell included). Shift adds it to the waypoints already queued.
+        const queued = shiftKey ? this.pendingMoveWaypoints : [];
+        if (queued.length >= PLAYER_MOVE_WAYPOINT_MAX) return true;
+        const waypoints = [...queued, pathCellAt(reachable)];
+        const move = buildPlayerWaypointMove(engine.terrainManager, unit.x, unit.y, waypoints);
         if (move === null || move.path.length === 0) return true;
         const { path: fullPath, targetPixel } = move;
-        const waypoints = [{ ...destGrid }];
         this.pendingMoveWaypoints = waypoints;
         this.pendingMovePath = fullPath;
         this.pendingMoveTargetUnitId = null;

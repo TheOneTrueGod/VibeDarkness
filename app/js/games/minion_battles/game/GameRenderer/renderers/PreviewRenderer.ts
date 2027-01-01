@@ -33,6 +33,7 @@ import type { TeamId } from '../../teams';
 import { clampToChain, clampWalkToChain } from '../../chains/chainGeometry';
 import { chainOn } from '../../units/components/chainBind';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
+import { pathCellPoint, type PathCell } from '../../../terrain/pathCell';
 import { cutMoveToReach } from '../../../terrain/playerMovePath';
 import type { AssetRegistry } from '../AssetRegistry';
 import type { OverlayRenderer } from './OverlayRenderer';
@@ -465,7 +466,7 @@ export class PreviewRenderer {
         g: Graphics,
         engine: GameEngine,
         unit: Unit,
-        path: { col: number; row: number }[],
+        path: PathCell[],
         pursuitTarget?: { x: number; y: number; circleRadius: number },
         pixelTarget?: { x: number; y: number },
     ): void {
@@ -486,7 +487,7 @@ export class PreviewRenderer {
         g: Graphics,
         originX: number,
         originY: number,
-        path: { col: number; row: number }[],
+        path: PathCell[],
         pursuitTarget?: { x: number; y: number; circleRadius: number },
         pixelTarget?: { x: number; y: number },
     ): void {
@@ -506,14 +507,9 @@ export class PreviewRenderer {
         let lineEndX = destX;
         let lineEndY = destY;
         if (pursuitTarget) {
-            const prevX = innerPath.length > 0
-                ? innerPath[innerPath.length - 1]!.col * CELL_SIZE + CELL_SIZE / 2
-                : originX;
-            const prevY = innerPath.length > 0
-                ? innerPath[innerPath.length - 1]!.row * CELL_SIZE + CELL_SIZE / 2
-                : originY;
-            const ldx = destX - prevX;
-            const ldy = destY - prevY;
+            const prev = innerPath.length > 0 ? pathCellPoint(innerPath[innerPath.length - 1]!) : { x: originX, y: originY };
+            const ldx = destX - prev.x;
+            const ldy = destY - prev.y;
             const ldist = Math.sqrt(ldx * ldx + ldy * ldy);
             if (ldist > pursuitTarget.circleRadius) {
                 lineEndX = destX - (ldx / ldist) * pursuitTarget.circleRadius;
@@ -530,7 +526,8 @@ export class PreviewRenderer {
         ] as [number, number, number][]) {
             g.moveTo(originX, originY);
             for (const cell of innerPath) {
-                g.lineTo(cell.col * CELL_SIZE + CELL_SIZE / 2, cell.row * CELL_SIZE + CELL_SIZE / 2);
+                const through = pathCellPoint(cell);
+                g.lineTo(through.x, through.y);
             }
             g.lineTo(lineEndX, lineEndY);
             g.stroke({ color, width, alpha });
@@ -634,14 +631,12 @@ export class PreviewRenderer {
         g: Graphics,
         originX: number,
         originY: number,
-        path: { col: number; row: number }[],
+        path: PathCell[],
     ): void {
         if (path.length === 0) return;
-        const cs = CELL_SIZE;
-
-        // Polyline in world px: origin followed by each path cell centre.
+        // Polyline in world px: origin followed by the point the walk goes through in each path cell.
         let pts: { x: number; y: number }[] = [{ x: originX, y: originY }];
-        for (const cell of path) pts.push({ x: cell.col * cs + cs / 2, y: cell.row * cs + cs / 2 });
+        for (const cell of path) pts.push(pathCellPoint(cell));
 
         let fullLen = 0;
         for (let i = 0; i < pts.length - 1; i++) {

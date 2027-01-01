@@ -6,6 +6,7 @@
  * from the mark and keep their movement as a per-label re-input only.
  */
 
+import type { PathCell } from '../../terrain/pathCell';
 import type { BattleOrder, SerializedGameState } from '../types';
 import type { MovementReInput } from './itsOrderBuilders';
 
@@ -53,7 +54,7 @@ export function propagateFrameZeroMovement(args: {
     mark: SerializedGameState;
     unitId: string;
     payload: MovementReInput;
-    liveMovement: { path: { col: number; row: number }[]; targetUnitId?: string; targetPixel?: { x: number; y: number }; pathfindingTick: number } | null;
+    liveMovement: { path: PathCell[]; targetUnitId?: string; targetPixel?: { x: number; y: number }; pathfindingTick: number } | null;
     liveWalkIntent: {
         dest: { col: number; row: number };
         issuedTick?: number;

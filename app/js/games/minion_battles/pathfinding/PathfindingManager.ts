@@ -10,6 +10,7 @@ import type { EngineContext } from '../game/EngineContext';
 import type { NavGrid } from './NavGrid';
 import type { NavProfileId } from './navProfile';
 import { CELL_SIZE } from '../terrain/TerrainGrid';
+import { pathCellPoint, type PathCell } from '../terrain/pathCell';
 import { getNavProfileForUnit } from './navProfile';
 import { clearUnitMovement } from '../game/units/unitMovementTick';
 import { hasLineOfWalk } from './lineOfWalk';
@@ -20,20 +21,19 @@ export const CHASE_REPATH_JITTER_TICKS = 12;
 export const CHASE_GOAL_SLACK_DIVISOR = 8;
 
 /**
- * True when every remaining segment (unit position → path[0] centre → path[1] centre → …) is walkable.
+ * True when every remaining segment (unit position → path[0] → path[1] → …, each at its `pathCellPoint`) is walkable.
  * Uses the centre line only (halfWidth 0): only a real blockage should trigger a re-plan.
  */
 function isPathClear(
     nav: NavGrid,
     profile: NavProfileId,
     unit: Unit,
-    path: Array<{ col: number; row: number }>,
+    path: PathCell[],
 ): boolean {
     let x = unit.x;
     let y = unit.y;
     for (const wp of path) {
-        const cx = wp.col * CELL_SIZE + CELL_SIZE / 2;
-        const cy = wp.row * CELL_SIZE + CELL_SIZE / 2;
+        const { x: cx, y: cy } = pathCellPoint(wp);
         if (!hasLineOfWalk(nav, profile, x, y, cx, cy, 0)) {
             return false;
         }
@@ -52,16 +52,12 @@ function trimPath(
     nav: NavGrid,
     profile: NavProfileId,
     unit: Unit,
-    path: Array<{ col: number; row: number }>,
+    path: PathCell[],
 ): number {
     let trimmedCount = 0;
     while (path.length >= 2) {
-        const next = path[1]!;
-        const nextCx = next.col * CELL_SIZE + CELL_SIZE / 2;
-        const nextCy = next.row * CELL_SIZE + CELL_SIZE / 2;
-        const first = path[0]!;
-        const firstCx = first.col * CELL_SIZE + CELL_SIZE / 2;
-        const firstCy = first.row * CELL_SIZE + CELL_SIZE / 2;
+        const { x: nextCx, y: nextCy } = pathCellPoint(path[1]!);
+        const { x: firstCx, y: firstCy } = pathCellPoint(path[0]!);
         const passed = (unit.x - firstCx) * (nextCx - firstCx) + (unit.y - firstCy) * (nextCy - firstCy) >= 0;
         if (!passed || !hasLineOfWalk(nav, profile, unit.x, unit.y, nextCx, nextCy)) {
             break;

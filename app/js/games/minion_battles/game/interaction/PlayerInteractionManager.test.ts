@@ -69,7 +69,7 @@ describe('PlayerInteractionManager wait confirms client-side move', () => {
         manager: PlayerInteractionManager;
         submitted: BattleOrder[];
         rightClickToward: (col: number, row: number) => void;
-        rightClickWorld: (x: number, y: number, ctrlKey?: boolean) => void;
+        rightClickWorld: (x: number, y: number, ctrlKey?: boolean, shiftKey?: boolean) => void;
         leftClickToward: (col: number, row: number) => void;
         setSelectedTile: ReturnType<typeof vi.fn>;
         defaultTool: DefaultTool;
@@ -151,9 +151,9 @@ describe('PlayerInteractionManager wait confirms client-side move', () => {
                 const screen = camera.worldToScreen(dest.x, dest.y);
                 manager.onCanvasRightClick(screen.x, screen.y, false, false);
             },
-            rightClickWorld(x: number, y: number, ctrlKey = false) {
+            rightClickWorld(x: number, y: number, ctrlKey = false, shiftKey = false) {
                 const screen = camera.worldToScreen(x, y);
-                manager.onCanvasRightClick(screen.x, screen.y, false, ctrlKey);
+                manager.onCanvasRightClick(screen.x, screen.y, shiftKey, ctrlKey);
             },
         };
     }
@@ -166,6 +166,27 @@ describe('PlayerInteractionManager wait confirms client-side move', () => {
         expect(movement?.path[movement.path.length - 1]).toEqual({ col: 6, row: 4 });
         expect(movement?.targetPixel?.x).toBeCloseTo(px.x, 3);
         expect(movement?.targetPixel?.y).toBeCloseTo(px.y, 3);
+    });
+
+    it('shift-right-click walks through each exact clicked pixel', () => {
+        const { engine, unitId, submitted, rightClickWorld } = mountPausedManager();
+        const a = { x: 4 * CELL_SIZE + 5, y: 4 * CELL_SIZE + CELL_SIZE - 6 };
+        const b = { x: 4 * CELL_SIZE + 31, y: 2 * CELL_SIZE + 4 };
+        rightClickWorld(a.x, a.y);
+        rightClickWorld(b.x, b.y, false, true);
+
+        const unit = engine.getUnit(unitId)!;
+        expect(submitted[submitted.length - 1]!.movePath).toEqual(unit.movement!.path);
+        expect(unit.movement!.path).toHaveLength(2);
+        expect(engine.state.orderMgr.pendingOrders.slice(-1)[0]?.order.movePath).toEqual(unit.movement!.path);
+
+        let nearestToA = Infinity;
+        for (let i = 0; i < 600 && unit.movement != null; i++) {
+            unit.update(1 / 60, engine);
+            nearestToA = Math.min(nearestToA, Math.hypot(unit.x - a.x, unit.y - a.y));
+        }
+        expect(nearestToA).toBeLessThanOrEqual(1);
+        expect(Math.hypot(unit.x - b.x, unit.y - b.y)).toBeLessThanOrEqual(1);
     });
 
     it("right-click inside the unit's own cell still sets a pixel move target", () => {

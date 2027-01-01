@@ -7,11 +7,14 @@ import {
     bresenhamGridLine,
     buildPlayerMovePathThroughWaypoints,
     buildPlayerPixelMove,
+    buildPlayerWaypointMove,
     concatGridMoveSegments,
     isDirectGridLineTraversable,
     resolvePlayerMoveSegment,
     resolvePlayerMoveTargetPixel,
 } from './playerMovePath';
+import { pathCellAt, pathCellPoint } from './pathCell';
+import { hasLineOfWalk } from '../pathfinding/lineOfWalk';
 
 function managerFromTypes(rows: TerrainType[][]): TerrainManager {
     const grid = TerrainGrid.fromArray(rows, 40);
@@ -174,5 +177,60 @@ describe('buildPlayerPixelMove', () => {
         const move = buildPlayerPixelMove(tm, 20, 60, { x: 60, y: 60 });
         expect(move?.path.length).toBeGreaterThan(0);
         expect(move?.targetPixel).toBeUndefined();
+    });
+});
+
+describe('buildPlayerWaypointMove', () => {
+    const grass = TerrainType.Grass;
+    const rock = TerrainType.Rock;
+    const open = [[grass, grass, grass], [grass, grass, grass], [grass, grass, grass]];
+
+    it('goes through the exact point of every waypoint', () => {
+        const a = { x: 2 * 40 + 7, y: 33 };
+        const b = { x: 2 * 40 + 31, y: 2 * 40 + 4 };
+        expect(buildPlayerWaypointMove(managerFromTypes(open), 20, 20, [pathCellAt(a), pathCellAt(b)])).toEqual({
+            path: [{ col: 2, row: 0, ...a }, { col: 2, row: 2 }],
+            targetPixel: b,
+        });
+    });
+
+    it('takes several waypoints inside one cell', () => {
+        const a = { x: 5, y: 5 };
+        const b = { x: 35, y: 30 };
+        expect(buildPlayerWaypointMove(managerFromTypes(open), 20, 20, [pathCellAt(a), pathCellAt(b)])).toEqual({
+            path: [{ col: 0, row: 0, ...a }, { col: 0, row: 0 }],
+            targetPixel: b,
+        });
+    });
+
+    it('goes through the centre of a waypoint without an exact point', () => {
+        const b = { x: 2 * 40 + 31, y: 2 * 40 + 4 };
+        expect(buildPlayerWaypointMove(managerFromTypes(open), 20, 20, [{ col: 2, row: 0 }, pathCellAt(b)])).toEqual({
+            path: [{ col: 2, row: 0 }, { col: 2, row: 2 }],
+            targetPixel: b,
+        });
+    });
+
+    it('never cuts through rock on the way from one off-centre waypoint to the next', () => {
+        const tm = managerFromTypes([
+            [grass, grass, grass, grass],
+            [grass, rock, grass, grass],
+            [grass, grass, grass, grass],
+            [grass, grass, rock, grass],
+        ]);
+        const spots = [3, 20, 37].flatMap((x) => [3, 20, 37].map((y) => ({ x, y })));
+        const cells = [[0, 0], [2, 0], [0, 2], [3, 1], [3, 3], [1, 2]];
+        const points = cells.flatMap(([c, r]) => spots.map((s) => ({ x: c! * 40 + s.x, y: r! * 40 + s.y })));
+        for (const a of points) {
+            for (const b of points) {
+                const move = buildPlayerWaypointMove(tm, 20, 20, [pathCellAt(a), pathCellAt(b)])!;
+                const stops = move.path.map(pathCellPoint);
+                if (move.targetPixel) stops[stops.length - 1] = move.targetPixel;
+                for (let i = 1; i < stops.length; i++) {
+                    const [p, q] = [stops[i - 1]!, stops[i]!];
+                    expect(hasLineOfWalk(tm.nav, 'default', p.x, p.y, q.x, q.y, 0), JSON.stringify({ a, b, stops })).toBe(true);
+                }
+            }
+        }
     });
 });

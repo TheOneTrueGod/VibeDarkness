@@ -7,6 +7,7 @@ import type { TeamId } from '../teams';
 import type { Unit } from './Unit';
 import type { GridPush } from './gridBound';
 import type { ItemRoundStartRecoveryCharge } from '../../character_defs/items/types';
+import type { PathCell } from '../../terrain/pathCell';
 import type { PassiveBonuses } from '../../../../researchTrees/types';
 
 /**
@@ -42,7 +43,7 @@ export interface UnitCombatSettings {
 /** Movement state for a unit. */
 export interface UnitMovement {
     /** Grid cells to traverse, each exactly 1 cell (cardinal or diagonal) from the previous. */
-    path: { col: number; row: number }[];
+    path: PathCell[];
     /** ID of the unit being pursued (undefined for ground-move orders). */
     targetUnitId: string | undefined;
     /** Exact world-pixel destination for the final step (overrides jittered tile centre). */

@@ -23,6 +23,7 @@ import { shouldEphemeralUnitExpire } from './ephemeralExpiry';
 import { slideAlongTethers, type TetherUnitLookup } from '../tethers/tether';
 import { clampWalkToChain, holdStepOnChain, isStepHeldByChain } from '../chains/chainGeometry';
 import { chainOn } from './components/chainBind';
+import { isExactPathCell, pathCellPoint, type PathCell } from '../../terrain/pathCell';
 import { cutMoveToReach } from '../../terrain/playerMovePath';
 import { stepUnitSteering } from './unitSteering';
 
@@ -52,9 +53,9 @@ function isValidAdjacentPathStep(
     terrainManager: TerrainManager,
     fromX: number,
     fromY: number,
-    toCol: number,
-    toRow: number,
+    next: PathCell,
 ): boolean {
+    const { col: toCol, row: toRow } = next;
     const fromCol = Math.floor(fromX / CELL_SIZE);
     const fromRow = Math.floor(fromY / CELL_SIZE);
     const dc = toCol - fromCol;
@@ -66,9 +67,8 @@ function isValidAdjacentPathStep(
     if (dc === 0 || dr === 0) return true;
     // Both side cells open: every line across the corner is clear.
     if (nav.isPassable('default', toCol, fromRow) && nav.isPassable('default', fromCol, toRow)) return true;
-    const toX = toCol * CELL_SIZE + CELL_SIZE / 2;
-    const toY = toRow * CELL_SIZE + CELL_SIZE / 2;
-    return hasLineOfWalk(nav, 'default', fromX, fromY, toX, toY, 0);
+    const to = pathCellPoint(next);
+    return hasLineOfWalk(nav, 'default', fromX, fromY, to.x, to.y, 0);
 }
 
 /**
@@ -398,27 +398,27 @@ export function updateUnit(unit: Unit, dt: number, engine: unknown, opts?: UnitM
     // Defensive: reject a corner-cutting adjacent step before interpolating toward it (see
     // isValidAdjacentPathStep). Discard the path and let the AI recompute a safe one next tick
     // rather than walking the unit through a wall.
-    if (terrainManager && !isValidAdjacentPathStep(terrainManager, unit.x, unit.y, nextCell.col, nextCell.row)) {
+    if (terrainManager && !isValidAdjacentPathStep(terrainManager, unit.x, unit.y, nextCell)) {
         unit.invalidateMovementPath();
         return;
     }
 
     const effectiveSpeed = getUnitWalkSpeedPx(unit, engine as EngineContext);
 
-    const centerX = nextCell.col * CELL_SIZE + CELL_SIZE / 2;
-    const centerY = nextCell.row * CELL_SIZE + CELL_SIZE / 2;
+    const through = pathCellPoint(nextCell);
 
     // Movement jitter: deterministic per-unit offset so multiple units in the same tile stand on different pixels.
     const jitterAngle = (unit.moveJitter ?? 0) * Math.PI * 2;
-    const jitterRadius = CELL_SIZE * 0.15;
+    // An exact point on the path is walked through as it is.
+    const jitterRadius = isExactPathCell(nextCell) ? 0 : CELL_SIZE * 0.15;
     const jitterX = Math.cos(jitterAngle) * jitterRadius;
     const jitterY = Math.sin(jitterAngle) * jitterRadius;
 
     // On the last path cell, an exact pixel target overrides the jittered tile centre.
     // For pursuit with one waypoint, use the target unit's live position if it's within adjacent cell.
     const isLastCell = unit.movement.path.length === 1;
-    let targetX = centerX + jitterX;
-    let targetY = centerY + jitterY;
+    let targetX = through.x + jitterX;
+    let targetY = through.y + jitterY;
 
     if (isLastCell) {
         if (unit.movement.targetPixel) {
@@ -534,7 +534,7 @@ export function getUnitTravelSpeedPx(unit: Unit, engine: EngineContext): number 
 
 /** Build walkIntent from a non-empty path's last cell (+ chase/pixel/stopRange). */
 export function walkIntentFromPath(
-    path: { col: number; row: number }[],
+    path: PathCell[],
     targetUnitId: string | undefined,
     targetPixel?: { x: number; y: number },
     stopRange?: number,
@@ -552,7 +552,7 @@ export function walkIntentFromPath(
 /** Set movement state with a grid-cell path. Clears movement if path is empty. Clears pathInvalidated. */
 export function setUnitMovement(
     unit: Unit,
-    path: { col: number; row: number }[],
+    path: PathCell[],
     targetUnitId: string | undefined,
     pathfindingTick: number,
     targetPixel?: { x: number; y: number },

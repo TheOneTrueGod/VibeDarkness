@@ -466,18 +466,23 @@ describe('handleItsCanvasRightClick', () => {
     it('shift adds a waypoint to the move already queued at this pause (as on a normal turn)', () => {
         const { engine, resolveMovement, rightClickWorld } = mountItsPausePlane();
         const cell = (col: number, row: number) => ({ x: col * CELL_SIZE + CELL_SIZE / 2, y: row * CELL_SIZE + CELL_SIZE / 2 });
-        rightClickWorld(cell(6, 4).x, cell(6, 4).y);
-        rightClickWorld(cell(6, 1).x, cell(6, 1).y, false, true);
+        const first = { x: 6 * CELL_SIZE + 5, y: 4 * CELL_SIZE + 33 };
+        const second = { x: 6 * CELL_SIZE + 30, y: 1 * CELL_SIZE + 6 };
+        rightClickWorld(first.x, first.y);
+        rightClickWorld(second.x, second.y, false, true);
         expect(resolveMovement).toHaveBeenCalledTimes(2);
         const path = resolveMovement.mock.calls[1]![1].movePath;
         // Through the first destination, then on to the shift-clicked one.
-        expect(path).toContainEqual({ col: 6, row: 4 });
+        expect(path[0]).toMatchObject({ col: 6, row: 4 });
+        expect(path[0]!.x).toBeCloseTo(first.x, 3);
+        expect(path[0]!.y).toBeCloseTo(first.y, 3);
         expect(path[path.length - 1]).toEqual({ col: 6, row: 1 });
-        expect(resolveMovement.mock.calls[1]![1].moveTargetPixel).toBeUndefined();
+        expect(resolveMovement.mock.calls[1]![1].moveTargetPixel?.x).toBeCloseTo(second.x, 3);
+        expect(resolveMovement.mock.calls[1]![1].moveTargetPixel?.y).toBeCloseTo(second.y, 3);
         // A third shift-click keeps extending the same move.
         rightClickWorld(cell(9, 1).x, cell(9, 1).y, false, true);
         const longer = resolveMovement.mock.calls[2]![1].movePath;
-        expect(longer.slice(0, path.length)).toEqual(path);
+        expect(longer.slice(0, path.length)).toMatchObject(path);
         expect(longer[longer.length - 1]).toEqual({ col: 9, row: 1 });
         engine.destroy();
     });

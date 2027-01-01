@@ -1,3 +1,4 @@
+import type { PathCell } from '../../terrain/pathCell';
 import type { GameEngine } from '../GameEngine';
 import type { BattleSession } from '../BattleSession';
 import type { Camera } from '../Camera';
@@ -95,7 +96,7 @@ export interface IPlayerInteractionManager {
      * and resubmits it without ending the turn.
      */
     updateNonconfirmedMovement(
-        movePath: { col: number; row: number }[],
+        movePath: PathCell[],
         moveTargetUnitId: string | undefined,
         moveTargetPixel: { x: number; y: number } | undefined,
     ): void;

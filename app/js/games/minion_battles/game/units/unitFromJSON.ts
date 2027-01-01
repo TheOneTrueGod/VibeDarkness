@@ -70,7 +70,7 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
 
     // Restore movement
     const movementData = data.movement as {
-        path: { col: number; row: number }[];
+        path: NonNullable<Unit['movement']>['path'];
         targetUnitId: string | undefined;
         targetPixel?: { x: number; y: number };
         pathfindingTick: number;

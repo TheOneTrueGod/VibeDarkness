@@ -10,10 +10,9 @@ import type { InteractiveTargetDef, SelectTargetDef } from '../../abilities/timi
 import { isConfirmRadiusTargetDef, isSelectTargetDef } from '../../abilities/timingTargetDef';
 import {
     PLAYER_MOVE_WAYPOINT_MAX,
-    buildPlayerMovePathThroughWaypoints,
-    buildPlayerPixelMove,
-    type GridCell,
+    buildPlayerWaypointMove,
 } from '../../terrain/playerMovePath';
+import { pathCellAt, type PathCell } from '../../terrain/pathCell';
 import type { TerrainManager } from '../../terrain/TerrainManager';
 import type { MovementReInput } from './itsOrderBuilders';
 import type { Unit } from '../units/Unit';
@@ -171,13 +170,13 @@ export function handleItsCanvasClick(
 /** A right-click move at an ITS pause, and the waypoints it ran through (kept for a later shift-click). */
 export interface ItsRightClickMove {
     payload: MovementReInput;
-    waypoints: GridCell[];
+    waypoints: PathCell[];
 }
 
 /**
  * The move a right-click at an ITS pause queues, with the same rules as `DefaultTool` on a normal turn:
- * a plain click walks to the exact pixel, ctrl snaps to the clicked tile's centre, and shift appends a
- * waypoint to the move already queued at this pause (`priorWaypoints`, up to `PLAYER_MOVE_WAYPOINT_MAX`).
+ * a plain click walks to the exact pixel, ctrl snaps to the clicked tile's centre, and shift appends the
+ * exact pixel as a waypoint to the move already queued at this pause (`priorWaypoints`, up to `PLAYER_MOVE_WAYPOINT_MAX`).
  * Null when the click queues nothing (no path, or the waypoint cap is reached).
  */
 export function resolveItsRightClickMove(
@@ -185,22 +184,16 @@ export function resolveItsRightClickMove(
     caster: { x: number; y: number },
     click: { x: number; y: number },
     keys: { shiftKey: boolean; ctrlKey: boolean },
-    priorWaypoints: readonly GridCell[],
+    priorWaypoints: readonly PathCell[],
 ): ItsRightClickMove | null {
-    const grid = terrain.grid;
-    const unitGrid = grid.worldToGrid(caster.x, caster.y);
-    const destGrid = grid.worldToGrid(click.x, click.y);
-    if (keys.ctrlKey || keys.shiftKey) {
-        const waypoints = keys.shiftKey ? [...priorWaypoints, { ...destGrid }] : [{ ...destGrid }];
-        if (waypoints.length > PLAYER_MOVE_WAYPOINT_MAX) return null;
-        const path = buildPlayerMovePathThroughWaypoints(terrain, unitGrid.col, unitGrid.row, waypoints);
-        return path !== null && path.length > 0 ? { payload: { movePath: path }, waypoints } : null;
-    }
-    const move = buildPlayerPixelMove(terrain, caster.x, caster.y, click);
+    const clicked = keys.ctrlKey ? terrain.grid.worldToGrid(click.x, click.y) : pathCellAt(click);
+    const waypoints = [...(keys.shiftKey ? priorWaypoints : []), clicked];
+    if (waypoints.length > PLAYER_MOVE_WAYPOINT_MAX) return null;
+    const move = buildPlayerWaypointMove(terrain, caster.x, caster.y, waypoints);
     if (move === null || move.path.length === 0) return null;
     return {
         payload: { movePath: move.path, ...(move.targetPixel ? { moveTargetPixel: move.targetPixel } : {}) },
-        waypoints: [{ ...destGrid }],
+        waypoints,
     };
 }
 

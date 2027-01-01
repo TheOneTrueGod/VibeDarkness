@@ -2,6 +2,7 @@
  * Engine-level types for the battle system.
  */
 
+import type { PathCell } from '../terrain/pathCell';
 import type { EnemySpawnDef } from '../storylines/types';
 import type { LightTileGridJSON } from './lightTileGrid/LightTileGrid';
 import type { ResolvedNetworkNode, ResolvedSegmentPlacement } from '../terrain/segmentRegistry';
@@ -332,7 +333,7 @@ export interface BattleOrder {
      */
     adminCommand?: AdminCommandPayload;
     /** Grid-cell path for movement (from pathfinding). Null clears movement. */
-    movePath?: { col: number; row: number }[] | null;
+    movePath?: PathCell[] | null;
     /** Unit ID to pursue; the unit will re-pathfind toward this target as it moves. */
     moveTargetUnitId?: string;
     /** Exact world-pixel destination (CTRL+right-click); unit stops here instead of the tile centre. */
@@ -364,7 +365,7 @@ export interface BattleOrder {
      * NOT serialized into checkpoints — runtime only.
      */
     movementByLabel?: Record<string, {
-        movePath: { col: number; row: number }[];
+        movePath: PathCell[];
         moveTargetUnitId?: string;
         moveTargetPixel?: { x: number; y: number };
     }>;
@@ -540,7 +541,7 @@ export interface ActiveAbility {
      * Lunge: applied (repathed) when cooldown begins. Serialized for mid-cast checkpoints.
      */
     movementByLabel?: Record<string, {
-        movePath: { col: number; row: number }[];
+        movePath: PathCell[];
         moveTargetUnitId?: string;
         moveTargetPixel?: { x: number; y: number };
     }>;

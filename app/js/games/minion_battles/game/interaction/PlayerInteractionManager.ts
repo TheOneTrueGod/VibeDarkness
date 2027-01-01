@@ -1,3 +1,4 @@
+import type { PathCell } from '../../terrain/pathCell';
 import type { AbilityStatic } from '../../abilities/Ability';
 import type { Unit } from '../units/Unit';
 import { getAbilityTargets } from '../../abilities/Ability';
@@ -927,7 +928,7 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
      * {@link DefaultTool} was reset (e.g. a waitingForOrders seed) before the keyup.
      */
     private snapshotPendingMovement(unit: Unit | undefined): {
-        movePath?: { col: number; row: number }[];
+        movePath?: PathCell[];
         moveTargetUnitId?: string;
         moveTargetPixel?: { x: number; y: number };
     } {
@@ -1004,7 +1005,7 @@ export class PlayerInteractionManager implements IPlayerInteractionManager {
     }
 
     updateNonconfirmedMovement(
-        movePath: { col: number; row: number }[],
+        movePath: PathCell[],
         moveTargetUnitId: string | undefined,
         moveTargetPixel: { x: number; y: number } | undefined,
     ): void {

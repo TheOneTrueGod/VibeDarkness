@@ -16,7 +16,7 @@
  * (Math.random is not used in game/). State is derived from buffs every frame, so it is reconnect-safe.
  */
 
-import { CELL_SIZE } from '../../terrain/TerrainGrid';
+import { pathCellPoint } from '../../terrain/pathCell';
 import { Effect } from './Effect';
 import { createMote, MOTE_PRESETS, type MoteSpec } from './motes';
 import { BREEZE_LINE_PRESETS, createBreezeLine, type BreezeLineStyle } from './breezeLines';
@@ -212,11 +212,9 @@ export function resolveAuraMotion(
         for (let i = 0; i < path.length; i++) {
             const cell = path[i]!;
             const isLast = i === path.length - 1;
-            const tp = isLast ? unit.movement?.targetPixel : undefined;
-            const tx = tp ? tp.x : cell.col * CELL_SIZE + CELL_SIZE / 2;
-            const ty = tp ? tp.y : cell.row * CELL_SIZE + CELL_SIZE / 2;
-            const dx = tx - unit.x;
-            const dy = ty - unit.y;
+            const to = (isLast && unit.movement?.targetPixel) || pathCellPoint(cell);
+            const dx = to.x - unit.x;
+            const dy = to.y - unit.y;
             const d = Math.hypot(dx, dy);
             if (d > WAYPOINT_MIN_DIST_PX) return { moving: true, dirX: dx / d, dirY: dy / d };
         }

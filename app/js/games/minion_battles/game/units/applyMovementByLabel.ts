@@ -10,6 +10,7 @@
  * the cast ends when the cast first displaces its caster (`endWalkQueuedBeforeCast`).
  */
 
+import type { PathCell } from '../../terrain/pathCell';
 import type { EngineContext } from '../EngineContext';
 import type { Unit } from './Unit';
 import { buildPlayerMovePathThroughWaypoints } from '../../terrain/playerMovePath';
@@ -21,7 +22,7 @@ import { buildPlayerMovePathThroughWaypoints } from '../../terrain/playerMovePat
 export const FINAL_MOVE_LABEL = '__final_move__';
 
 export type MovementByLabelEntry = {
-    movePath: { col: number; row: number }[];
+    movePath: PathCell[];
     moveTargetUnitId?: string;
     moveTargetPixel?: { x: number; y: number };
 };
