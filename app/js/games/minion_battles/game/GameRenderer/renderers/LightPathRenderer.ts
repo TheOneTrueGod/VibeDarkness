@@ -36,6 +36,8 @@ const WHEEL_PX = 34;
 const WHEEL_CANDLES = 6;
 /** Dust as it lands: this share of the time it then lies there. */
 const DUST_SHARE = 0.35;
+/** What flies when it is broken: bits of the rim, and its candles. They come to lie this far out. */
+const SHARDS = { rim: 9, candles: 6, outPx: 66, hopPx: 34 } as const;
 const PIP = { radius: 7, apart: 20, abovePx: 46 } as const;
 
 interface LampVisual {
@@ -133,7 +135,8 @@ function isHanging({ phase }: LightPathView): boolean {
 }
 
 /** Warm light on the floor, as far as it is full light. */
-function placePool(visual: LampVisual, { x, y, radiusPx }: LightPathView, wallTime: number): void {
+function placePool(visual: LampVisual, view: LightPathView, wallTime: number): void {
+    const { x, y, radiusPx } = view;
     const { pool } = visual;
     if (visual.poolRadius !== radiusPx) {
         visual.poolRadius = radiusPx;
@@ -146,6 +149,7 @@ function placePool(visual: LampVisual, { x, y, radiusPx }: LightPathView, wallTi
         pool.stroke({ color: GOLD, width: 2, alpha: 0.85 });
     }
     pool.position.set(x, y);
+    pool.visible = view.phase !== 'shattered';
     pool.alpha = 0.92 + 0.08 * Math.sin(wallTime * 5.1) * Math.sin(wallTime * 2.3);
 }
 
@@ -199,7 +203,7 @@ function placeBody({ hung, standing, dust }: LampVisual, view: LightPathView, wa
     const { x, y, tilt, phase, progress } = view;
     const hanging = isHanging(view);
     hung.visible = hanging;
-    standing.visible = !hanging;
+    standing.visible = !hanging && phase !== 'shattered';
     const body = hanging ? hung : standing;
     // Stuck, it strains against what holds it.
     const strain = phase === 'stuck' ? Math.sin(wallTime * 21) * Math.max(0, Math.sin(wallTime * 2.4)) : 0;
@@ -209,6 +213,10 @@ function placeBody({ hung, standing, dust }: LampVisual, view: LightPathView, wa
     if (flames) flames.alpha = 0.88 + 0.12 * Math.sin(wallTime * 9.7) * Math.sin(wallTime * 3.9);
 
     dust.clear();
+    if (phase === 'shattered') {
+        drawShards(dust, x, y, progress);
+        return;
+    }
     const k = phase === 'wait' ? progress / DUST_SHARE : 1;
     if (k >= 1) return;
     dust.circle(x, y, WHEEL_PX + 34 * k);
@@ -219,6 +227,39 @@ function placeBody({ hung, standing, dust }: LampVisual, view: LightPathView, wa
         dust.circle(x + Math.cos(a) * out, y + Math.sin(a) * out, 5 + 5 * k);
     }
     dust.fill({ color: DUST, alpha: 0.35 * (1 - k) });
+}
+
+/** It bursts: a flash, bits of brass that hop over the floor and stay there, and candles that go out as they land. */
+function drawShards(g: Graphics, x: number, y: number, progress: number): void {
+    const out = 1 - (1 - progress) ** 3;
+    const hop = SHARDS.hopPx * 4 * progress * (1 - progress);
+    if (progress < 1) {
+        g.circle(x, y, WHEEL_PX + 90 * out);
+        g.stroke({ color: CANDLE_GLOW, width: 8 * (1 - progress), alpha: 0.7 * (1 - progress) });
+        g.circle(x, y, WHEEL_PX + 24 * out);
+        g.fill({ color: 0xfff6dc, alpha: 0.5 * (1 - progress) ** 2 });
+    }
+    for (let i = 0; i < SHARDS.rim; i++) {
+        const a = (i / SHARDS.rim) * Math.PI * 2 + (i % 3) * 0.17;
+        const far = WHEEL_PX + (SHARDS.outPx - WHEEL_PX) * out * (0.5 + 0.25 * (i % 3));
+        const turn = a + Math.PI / 2 + out * (2 + (i % 4));
+        const [px, py] = [x + Math.cos(a) * far, y + Math.sin(a) * far - hop * (0.6 + 0.2 * (i % 3))];
+        const [dx, dy] = [Math.cos(turn) * 9, Math.sin(turn) * 9];
+        for (const [color, width] of [[EDGE, 9], [BRASS, 5]] as const) {
+            g.moveTo(px - dx, py - dy);
+            g.lineTo(px + dx, py + dy);
+            g.stroke({ color, width, alpha: 0.9 });
+        }
+    }
+    for (let i = 0; i < SHARDS.candles; i++) {
+        const a = (i / SHARDS.candles) * Math.PI * 2 + 0.3;
+        const far = WHEEL_PX + SHARDS.outPx * 0.8 * out;
+        const [px, py] = [x + Math.cos(a) * far, y + Math.sin(a) * far - hop * 1.3];
+        g.circle(px, py, 9);
+        g.fill({ color: CANDLE_GLOW, alpha: 0.38 * (1 - progress) });
+        g.circle(px, py, 4);
+        g.fill({ color: progress < 1 ? GOLD : BRASS_DARK });
+    }
 }
 
 /** One small light for every count that is needed, lit for every one there is. */

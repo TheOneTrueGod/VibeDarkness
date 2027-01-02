@@ -1,11 +1,14 @@
 /**
- * Falling Dark (2130 to 2132) - lumps of darkness thrown high. They land hard and leave the floor dark.
+ * Falling Dark (2130 to 2133) - lumps of darkness thrown high. They land hard and leave the floor dark.
  * - 2130: one onto every living hero, and one more where somebody is walking to.
  * - 2131 and the smaller 2132 burst into light shots. One goes over the head of every hero and one more over his target's,
  *   and they come down a few tiles behind them, well apart. One shot of each is aimed, so it is the shots that matter.
+ * - 2133 is a barrage of plain ones all round the chandelier. Each shakes sparks out of it, and the last one lands on it
+ *   and breaks it.
  */
 
 import type { AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
+import { barrageMarks, defineMarkedBarrage, type BarrageBlow } from '../../../abilities/archetypes/defineMarkedBarrage';
 import { defineMarkedStrike } from '../../../abilities/archetypes/defineMarkedStrike';
 import type { CastBehaviourBaseContext, CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
 import type { ShapeStrikeResult } from '../../../abilities/CastBehaviours/ShapeStrikeBehaviour';
@@ -13,6 +16,8 @@ import { fireShotRing } from '../../../abilities/shotRing';
 import { spotBeyond } from '../../../abilities/spotBeyond';
 import { strikeShapeCentre, type Point, type StrikeShape } from '../../../abilities/strikeShapes';
 import { walkAheadSpot } from '../../../abilities/walkAhead';
+import { getLightPaths } from '../../../game/arenas/lightPathView';
+import { getBattleVariable, setBattleVariable } from '../../../game/battleVariables';
 import type { EngineContext } from '../../../game/EngineContext';
 import { DARK_SHARD_PROJECTILE_TYPE } from '../../../game/projectiles/projectile_defs/darkShardDef';
 import { GATHER_LIGHT_TILE_DARKNESS } from '../../08_light_core/0804_GatherLight/0804Constants';
@@ -20,9 +25,14 @@ import { castTargetUnit, livingHeroes, SCRIPTED_CAST } from '../../gaolerAttacks
 import {
     DARK_BURST,
     DARK_BURST_ID,
+    KING_ALTAR_AWAKE_VARIABLE,
+    KING_BARRAGE,
+    KING_BARRAGE_ID,
     KING_BIG_DAMAGE,
     KING_BODY_SHARE,
     KING_BURSTING_DARK_ID,
+    KING_CHANDELIER_HITS_VARIABLE,
+    KING_CHANDELIER_ID,
     KING_FALLING_DARK,
     KING_FALLING_DARK_ID,
     KING_LATE_FALLING_DARK_ID,
@@ -94,7 +104,7 @@ function marksBeyond(r: number): (ctx: CastBehaviourBaseContext) => StrikeShape[
 }
 
 /** Every lump on its way from him to its mark, landing as the warning ends. */
-function drawLumps(gr: IAbilityPreviewGraphics, from: Point, shapes: readonly StrikeShape[], progress: number): void {
+export function drawLumps(gr: IAbilityPreviewGraphics, from: Point, shapes: readonly StrikeShape[], progress: number): void {
     for (const shape of shapes) {
         const to = strikeShapeCentre(shape);
         const height = Math.max(ARC.atLeastPx, Math.hypot(to.x - from.x, to.y - from.y) * ARC.share);
@@ -156,3 +166,80 @@ const { radius, burst: SHOTS, late } = KING_FALLING_DARK;
 export const FallingDarkAbility_2130 = defineFallingDark(KING_FALLING_DARK_ID, 'Falling Dark', radius);
 export const BurstingDarkAbility_2131 = defineFallingDark(KING_BURSTING_DARK_ID, 'Bursting Dark', radius, SHOTS);
 export const LateFallingDarkAbility_2132 = defineFallingDark(KING_LATE_FALLING_DARK_ID, 'Bursting Dark', late.radius, late.burst);
+
+// --- The barrage ---------------------------------------------------------------------------
+
+/** Every lump shakes sparks out of it (`directors/lightPath`, `sparks`). */
+function shakeChandelier(ctx: CastBehaviourTickContext, result: ShapeStrikeResult): void {
+    crackFloor(ctx, result);
+    setBattleVariable(ctx.engine, KING_CHANDELIER_HITS_VARIABLE, getBattleVariable(ctx.engine, KING_CHANDELIER_HITS_VARIABLE) + 1);
+}
+
+/** The chandelier. Without one, whoever he is nearest to. */
+function barrageCentre({ engine, caster }: CastBehaviourBaseContext): Point {
+    const away = (at: Point): number => Math.hypot(at.x - caster.x, at.y - caster.y);
+    return (
+        getLightPaths(engine).find(({ id }) => id === KING_CHANDELIER_ID) ??
+        [...livingHeroes(engine, caster)].sort((a, b) => away(a) - away(b))[0] ??
+        caster
+    );
+}
+
+/** Lump `index`, so many places on from the first one. That one comes down on any side. */
+function barrageLump(index: number): (ctx: CastBehaviourBaseContext) => StrikeShape[] {
+    const { lumps, step, awayPx, radius: r } = KING_BARRAGE;
+    return (ctx) => {
+        const centre = barrageCentre(ctx);
+        const [first] = barrageMarks(ctx.caster.activeAbilities.find((a) => a.abilityId === ctx.abilityId), 0);
+        const from = index > 0 && first ? strikeShapeCentre(first) : null;
+        const start = from ? Math.atan2(from.y - centre.y, from.x - centre.x) : draw(ctx.engine) * Math.PI * 2;
+        const angle = start + ((index * step) / lumps) * Math.PI * 2;
+        const away = awayPx[index % awayPx.length]!;
+        return [{ kind: 'circle', x: centre.x + Math.cos(angle) * away, y: centre.y + Math.sin(angle) * away, r }];
+    };
+}
+
+const BARRAGE_DARK = { pitchDarkSec: KING_BARRAGE.darkSec, tileDarkness: GATHER_LIGHT_TILE_DARKNESS, rimPx: KING_FALLING_DARK.darkRimPx };
+const BARRAGE_LOOK = { color: KING_RED, bodyShare: KING_BODY_SHARE };
+const LAST_LUMP_AT = (KING_BARRAGE.lumps - 1) * KING_BARRAGE.everySec + KING_BARRAGE.last.afterSec;
+const BARRAGE_BLOWS: readonly BarrageBlow[] = [
+    ...Array.from({ length: KING_BARRAGE.lumps }, (_, i): BarrageBlow => ({
+        atSec: i * KING_BARRAGE.everySec,
+        strike: { ...BARRAGE_LOOK, damage: KING_BARRAGE.damage, shapes: barrageLump(i) },
+        leavesDark: BARRAGE_DARK,
+        onLand: shakeChandelier,
+    })),
+    {
+        atSec: LAST_LUMP_AT,
+        strike: {
+            ...BARRAGE_LOOK,
+            damage: KING_BARRAGE.last.damage,
+            shapes: (ctx) => {
+                const { x, y } = barrageCentre(ctx);
+                return [{ kind: 'circle', x, y, r: KING_BARRAGE.last.radius }];
+            },
+        },
+        leavesDark: BARRAGE_DARK,
+        onLand: (ctx, result) => {
+            shakeChandelier(ctx, result);
+            setBattleVariable(ctx.engine, KING_ALTAR_AWAKE_VARIABLE, 1);
+        },
+    },
+];
+
+export const DarkBarrageAbility_2133 = defineMarkedBarrage({
+    id: KING_BARRAGE_ID,
+    name: 'Dark Barrage',
+    image: image('<path d="M12 22 l0 10 M52 22 l0 10 M22 52 l0 -7 M42 52 l0 -7" stroke="#b18cff" stroke-width="4" stroke-linecap="round"/>'),
+    tooltip: [
+        `Throws lump after lump of darkness all round the light, {${KING_BARRAGE.damage}} damage where each lands`,
+        `The last one comes down on the light itself: {${KING_BARRAGE.last.damage}} damage, and it breaks`,
+    ],
+    windupLabel: 'Darkness, over and over',
+    blows: BARRAGE_BLOWS,
+    warnSec: KING_BARRAGE.warnSec,
+    recoverSec: KING_BARRAGE.recoverSec,
+    aiSettings: SCRIPTED_CAST,
+    drawOver: drawLumps,
+    warningSeenInDark: true,
+});

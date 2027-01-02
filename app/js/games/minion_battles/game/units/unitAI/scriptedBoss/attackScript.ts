@@ -15,7 +15,8 @@
  *   would otherwise follow the nearest enemy or stand about. A cast waits (4 seconds at most) while the edge has
  *   overtaken him: he walks out of the dark first.
  * - The script decides when an ability is cast: its uses, and the schedule and range in its `aiSettings`, do not count.
- *   Its `canUse`, tags and cost do. A cast that is not possible for 2 seconds is dropped, so a script never hangs.
+ *   Its `canUse`, tags and cost do. A cast that is not possible for 2 seconds (`patienceSec`) is dropped, so a script
+ *   never hangs.
  * - Enemies are living fighters of a hostile team: no pets, illusions, structures or stand-ins. A crystal hides nobody
  *   from him. While there is none, the script waits.
  * - Durations are world seconds. State is plain JSON on the unit's AI context.
@@ -44,8 +45,11 @@ export type AttackScriptTarget =
 export type AttackScriptCondition = 'someoneChained' | 'nobodyChained' | 'someoneUnchained' | 'atLeastTwoEnemies';
 
 export type AttackScriptStep =
-    /** `unlessVariable`: passed over while that battle variable (`game/battleVariables.ts`) is 1 or more. */
-    | { cast: string; at?: AttackScriptTarget; onlyIf?: AttackScriptCondition; unlessVariable?: string }
+    /**
+     * `unlessVariable`: passed over while that battle variable (`game/battleVariables.ts`) is 1 or more. `patienceSec`:
+     * he waits this long for it to become possible before he drops it. Default 2.
+     */
+    | { cast: string; at?: AttackScriptTarget; onlyIf?: AttackScriptCondition; unlessVariable?: string; patienceSec?: number }
     /** `untilSeenPx`: over sooner, the moment an enemy in his line of sight is this close (px, centre to centre). */
     | { stalk: number; untilSeenPx?: number; onlyIf?: AttackScriptCondition }
     | { anyOrder: readonly AttackScriptStep[]; onlyIf?: AttackScriptCondition };

@@ -11,6 +11,7 @@ import { defineAbility } from '../../abilities/defineAbility';
 import { strikeShapeCentre, strikeShapesTouch, type Point, type StrikeShape } from '../../abilities/strikeShapes';
 import { tileCentre, worldToTile } from '../../abilities/tileAreaHelpers';
 import { tilesToCells } from '../../abilities/tilePatterns';
+import { getBattleVariable } from '../../game/battleVariables';
 import type { GameEngine } from '../../game/GameEngine';
 import { resetGameObjectIdCounter } from '../../game/GameObject';
 import type { Unit } from '../../game/units/Unit';
@@ -34,9 +35,13 @@ import {
     DARK_BURST_ID,
     GHOST_BITE,
     GHOST_BITE_ID,
+    KING_ALTAR_AWAKE_VARIABLE,
+    KING_BARRAGE,
+    KING_BARRAGE_ID,
     KING_BIG_DAMAGE,
     KING_BODY_SHARE,
     KING_BURSTING_DARK_ID,
+    KING_CHANDELIER_HITS_VARIABLE,
     KING_DEVOUR,
     KING_DEVOUR_ALTAR_ID,
     KING_DEVOUR_BOARD_ID,
@@ -398,6 +403,52 @@ describe('falling dark', () => {
             step(engine, farPx / DARK_BURST.speed);
             expect(lost(hero)).toBe(2 * DARK_BURST.damage);
         });
+    });
+});
+
+describe('the barrage', () => {
+    /** Marks that have not landed yet. */
+    const coming = (boss: Unit): StrikeShape[] =>
+        boss.activeAbilities.flatMap((active) =>
+            Object.values(active.castBehaviourPayloads ?? {}).flatMap((payload) => {
+                const { shapes = [], done } = (payload ?? {}) as { shapes?: StrikeShape[]; done?: boolean };
+                return done ? [] : shapes;
+            }),
+        );
+
+    it('comes down all round what it is after, and breaks it with the last one only', () => {
+        const { engine, boss, hero } = scene();
+        cast(engine, boss, KING_BARRAGE_ID, hero);
+        const spots = new Map<string, Point>();
+        step(engine, castSeconds(KING_BARRAGE_ID) - KING_BARRAGE.recoverSec - 0.1, () => {
+            for (const mark of coming(boss)) {
+                const at = strikeShapeCentre(mark);
+                spots.set(`${Math.round(at.x)},${Math.round(at.y)}`, at);
+            }
+            expect(getBattleVariable(engine, KING_ALTAR_AWAKE_VARIABLE)).toBe(0);
+        });
+        step(engine, 0.2);
+        expect(getBattleVariable(engine, KING_ALTAR_AWAKE_VARIABLE)).toBe(1);
+        expect(getBattleVariable(engine, KING_CHANDELIER_HITS_VARIABLE)).toBe(KING_BARRAGE.lumps + 1);
+        expect(spots.size).toBe(KING_BARRAGE.lumps + 1);
+        const around = [...spots.values()].filter((at) => apart(at, hero) > 1);
+        expect(around).toHaveLength(KING_BARRAGE.lumps);
+        for (const side of [(p: Point) => p.x - hero.x, (p: Point) => hero.x - p.x, (p: Point) => p.y - hero.y, (p: Point) => hero.y - p.y]) {
+            expect(Math.max(...around.map(side))).toBeGreaterThan(KING_BARRAGE.radius);
+        }
+        expect(engine.projectiles.filter((p) => p.active)).toHaveLength(0);
+    });
+
+    it('costs a hero who starts right beside it and keeps walking out of the marks one lump at most', () => {
+        for (const [dx, dy] of [[40, 0], [0, 40], [60, 60], [0, -90]] as const) {
+            const { engine, boss, hero } = scene();
+            const walker = addHero(engine, { x: hero.x + dx, y: hero.y + dy }, 'tiny_p2');
+            cast(engine, boss, KING_BARRAGE_ID, hero);
+            step(engine, castSeconds(KING_BARRAGE_ID), () => walkTowards(walker, wayOut(coming(boss), walker)));
+            expect(getBattleVariable(engine, KING_ALTAR_AWAKE_VARIABLE)).toBe(1);
+            expect(lost(walker), `from ${dx},${dy}`).toBeLessThanOrEqual(KING_BARRAGE.damage);
+            expect(lost(hero)).toBeGreaterThanOrEqual(KING_BARRAGE.last.damage);
+        }
     });
 });
 

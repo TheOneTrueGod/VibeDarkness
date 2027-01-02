@@ -63,6 +63,7 @@ import {
     FALLING_CHANDELIER_ID,
     GHOST_BITE,
     GHOST_BITE_ID,
+    KING_BARRAGE_ID,
     KING_BIG_DAMAGE,
     KING_BOARD_LEFT_VARIABLE,
     KING_BODY_SHARE,
@@ -192,7 +193,8 @@ function marksOf(engine: GameEngine, king: Unit): Mark[] {
                     const landsAt = Math.max(engine.gameTime, castAt + resolveBehaviourTimingRef(timingEnd ?? 'end', interval.start, interval.end));
                     const bodyShare = abilityId === KING_ECLIPSE_ID ? 0 : KING_BODY_SHARE;
                     out.push({
-                        key,
+                        // Every blow of a barrage is a mark of its own.
+                        key: abilityId === KING_BARRAGE_ID ? `${key}:${i}` : key,
                         abilityId,
                         damage: abilityId === KING_SWEEP_ID ? KING_SWEEP.damage : KING_BIG_DAMAGE,
                         big: true,
@@ -373,7 +375,10 @@ function placeFor(engine: GameEngine, hero: Unit, mission: KingFightOptions['mis
     const room = read(engine, KING_ROOM_VARIABLE);
     const lamp = getLightPaths(engine)[0]!;
     if (room >= KING_ROOMS_TWO.altar) return { x: altar.x - 60, y: altar.y + aside };
-    if (room >= KING_ROOMS_TWO.nave || lamp.phase === 'arrived') return { x: Math.min(altar.x - 60, Math.max(edge + 220, 1700)), y: altar.y + aside };
+    if (room >= KING_ROOMS_TWO.nave) return { x: Math.min(altar.x - 60, Math.max(edge + 220, 1700)), y: altar.y + aside };
+    // The chandelier is done for: on into the chapel, as far as the sparks have lit it.
+    const litUpTo = Math.max(0, ...listBurningLights(engine).map(({ col }) => (col + 0.5) * CELL_SIZE).filter((x) => x > lamp.x));
+    if (lamp.phase === 'arrived' && litUpTo > 0) return { x: litUpTo, y: altar.y + aside };
     return { x: lamp.x + 20, y: Math.min(740, Math.max(200, lamp.y + aside)) };
 }
 

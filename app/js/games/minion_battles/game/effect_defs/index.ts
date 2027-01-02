@@ -40,6 +40,8 @@ import { bulletTrailEffectDef, slashTrailEffectDef } from './trailEffects';
 import { afterimageEffectDef, stackGhostEffectDef, nudgeArrowEffectDef } from './movementEffects';
 import { stemWitherEffectDef } from './stemEffects';
 import { lightStreamEffectDef } from './lightStreamEffects';
+import { sparkFlightEffectDef } from './sparkFlightEffects';
+import { SPARK_FLIGHT_EFFECT_TYPE } from '../effects/sparkFlight';
 import { LIGHT_STREAM_EFFECT_TYPE } from '../effects/lightStream';
 import { STEM_WITHER_EFFECT_TYPE } from '../tethers/tether';
 import { explosionEffectDef } from './explosionEffects';
@@ -160,6 +162,7 @@ export const effectDefRegistry: Record<string, IEffectDef> = {
     StackGhost: stackGhostEffectDef,
     [STEM_WITHER_EFFECT_TYPE]: stemWitherEffectDef,
     [LIGHT_STREAM_EFFECT_TYPE]: lightStreamEffectDef,
+    [SPARK_FLIGHT_EFFECT_TYPE]: sparkFlightEffectDef,
     [SPRITE_AFTERIMAGE_EFFECT_TYPE]: spriteAfterimageEffectDef,
     punch: punchEffectDef,
     ConeFlash: coneFlashEffectDef,

@@ -1,7 +1,7 @@
 /**
- * The Last Light on full engine ticks: from room to room behind the chandelier, the chapel's crystals catching fire
- * from the altar, what makes the altar pulse and what does not, and the end. How well heroes dodge is not the question
- * here, so they have health to spare.
+ * The Last Light on full engine ticks: from room to room behind the chandelier, the barrage that breaks it, the
+ * chapel's crystals catching fire, what makes the altar pulse and what does not, and the end. How well heroes dodge is
+ * not the question here, so they have health to spare.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import '../../../abilities/AbilityRegistry';
@@ -12,7 +12,10 @@ import {
     KING_ALTAR,
     KING_ALTAR_AWAKE_VARIABLE,
     KING_BANDS,
+    KING_CALL_ID,
     KING_CHANDELIER_DOWN_VARIABLE,
+    KING_CHANDELIER_STUCK_VARIABLE,
+    KING_ECLIPSE_ID,
     KING_EDGE,
     KING_GHOST_CHARACTER_ID,
     KING_HALL_DARK_VARIABLE,
@@ -23,6 +26,7 @@ import {
     KING_SHADOWS_HOME_VARIABLE,
     KING_SHADOWS_OUT_VARIABLE,
 } from '../../../card_defs/21_enemy_king/kingConstants';
+import { KING_LAST_PHASES } from '../../../card_defs/21_enemy_king/kingScripts';
 import { getLightPaths } from '../../../game/arenas/lightPathView';
 import { findNightfallState, listBurningLights } from '../../../game/arenas/nightfallView';
 import { getBattleVariable, setBattleVariable } from '../../../game/battleVariables';
@@ -125,9 +129,15 @@ describe('The Last Light, for a party that walks in the light', () => {
         darkToChandelier: Infinity,
         throughWalls: false,
         edgeMax: 0,
-        /** Where the heroes were, and what burned, once the altar was awake. */
-        heroesAtTheChapel: [] as number[],
+        /** Where the chandelier was as it broke, and whether it gave any light after that. */
+        brokeAt: null as null | Spot,
+        litAfterwards: false,
+        /** What came at the heroes between the pews. */
+        outOfThePews: new Set<string>(),
+        /** What he cast at the altar, in order. */
+        castsAtTheAltar: [] as string[],
         burningBefore: [] as GridCell[],
+        burningAsItBroke: [] as GridCell[],
         burningAfter: [] as GridCell[],
         died: [] as GridCell[],
         /** As the altar sent out its first light. */
@@ -172,18 +182,31 @@ describe('The Last Light, for a party that walks in the light', () => {
             seen.kingHurt ||= king.hp < king.maxHp;
             const edge = edgeOf(engine);
             const phase = peekPhaseState(king)!;
-            // His phases count from 0 and the rooms from 1. Not while he is on his way from one to the next.
-            if (phase.index === room - 1 && !phase.burrow) {
+            // Not while he is on his way from one to the next.
+            const roomOfPhase = KING_LAST_PHASES[phase.index - 1]?.id ?? 'hall';
+            if (KING_ROOMS_TWO[roomOfPhase as Room] === room && !phase.burrow) {
                 seen.kingAhead[room] = Math.max(seen.kingAhead[room] ?? -Infinity, king.x - edge);
             }
             seen.edgeMax = Math.max(seen.edgeMax, edge);
             const chandelier = chandelierOf(engine);
-            seen.darkToChandelier = Math.min(seen.darkToChandelier, chandelier.x - edge);
+            const isBroken = chandelier.phase === 'shattered';
+            if (isBroken) {
+                seen.brokeAt ??= { x: chandelier.x, y: chandelier.y };
+                seen.litAfterwards ||= engine.lightSources.some((ls) => ls.active && far(ls, chandelier) < 1 && ls.lightAmount > 0);
+                for (const u of engine.units) if (u.characterId === 'dark_wolf') seen.outOfThePews.add(u.id);
+            } else {
+                seen.darkToChandelier = Math.min(seen.darkToChandelier, chandelier.x - edge);
+            }
+            if (room === KING_ROOMS_TWO.altar) {
+                for (const { abilityId } of king.activeAbilities) {
+                    if (seen.castsAtTheAltar[seen.castsAtTheAltar.length - 1] !== abilityId) seen.castsAtTheAltar.push(abilityId);
+                }
+            }
             seen.throughWalls ||= !engine.terrainManager!.isPassable(chandelier.x, chandelier.y);
 
             const inChapel = listBurningLights(engine).filter((c) => c.col >= KING_CHAPEL_CRYSTALS[0]!.col);
-            if (!isSet(engine, KING_ALTAR_AWAKE_VARIABLE)) seen.burningBefore = inChapel;
-            else if (seen.heroesAtTheChapel.length === 0) seen.heroesAtTheChapel = heroesOf(engine).map((h) => h.x);
+            if (!isSet(engine, KING_CHANDELIER_STUCK_VARIABLE)) seen.burningBefore = inChapel;
+            else if (!isBroken) seen.burningAsItBroke = inChapel;
             if (inChapel.length > seen.burningAfter.length) seen.burningAfter = inChapel;
         }
         seen.died = [...findNightfallState(engine)!.dead];
@@ -205,14 +228,25 @@ describe('The Last Light, for a party that walks in the light', () => {
         expect(seen.throughWalls).toBe(false);
     });
 
-    it('brings whoever stays with the chandelier into the chapel', () => {
-        const door = (KING_CHAPEL_CRYSTALS[0]!.col + 0.5) * CELL_SIZE;
-        expect(seen.heroesAtTheChapel).toHaveLength(2);
-        for (const x of seen.heroesAtTheChapel) expect(x).toBeGreaterThan(door);
+    it('breaks the chandelier in front of the chapel, for good', () => {
+        expect(seen.brokeAt).not.toBeNull();
+        expect(seen.brokeAt!.x).toBeLessThan(KING_CHAPEL_CRYSTALS[0]!.col * CELL_SIZE);
+        expect(seen.litAfterwards).toBe(false);
     });
 
-    it('lights the chapel from the altar, and not before', () => {
+    it('sends wolves out of the pews at whoever passes', () => {
+        expect(seen.outOfThePews.size).toBeGreaterThan(0);
+    });
+
+    it('opens the altar fight with the Eclipse', () => {
+        expect(seen.castsAtTheAltar.find((id) => id !== KING_CALL_ID)).toBe(KING_ECLIPSE_ID);
+    });
+
+    it('lights the chapel from the door on while the chandelier is under fire, and not before', () => {
         expect(seen.burningBefore).toEqual([]);
+        const early = seen.burningAsItBroke;
+        expect(early.length).toBeGreaterThan(KING_CHAPEL_CRYSTALS.length / 2);
+        expect(early).toEqual(KING_CHAPEL_CRYSTALS.slice(0, early.length));
         expect(seen.burningAfter).toHaveLength(KING_CHAPEL_CRYSTALS.length);
         expect(isSpecialTileShining(altarOf(engine))).toBe(true);
     });
@@ -270,6 +304,19 @@ describe('The Last Light', () => {
         const heroes = heroesOf(engine);
         expect(new Set(heroes.map(({ x, y }) => `${x},${y}`)).size).toBe(8);
         for (const hero of heroes) expect(far(hero, chandelier)).toBeLessThan(chandelier.radiusPx);
+    });
+
+    it('hangs the chapel lights in pairs, one on either side of the aisle, all of them out', () => {
+        const engine = start();
+        const middle = KING_ALTAR_CELL.row;
+        const keys = new Set(KING_CHAPEL_CRYSTALS.map(({ col, row }) => `${col},${row}`));
+        for (const { col, row } of KING_CHAPEL_CRYSTALS) {
+            expect(keys.has(`${col},${2 * middle - row}`), `${col},${row}`).toBe(true);
+            const tile = engine.specialTiles.find((t) => t.col === col && t.row === row)!;
+            expect(isSpecialTileShining(tile)).toBe(false);
+        }
+        const others = engine.specialTiles.filter(({ defId, col }) => defId === 'WallCrystal' && col > 20 && !keys.has(`${col},`));
+        expect(others).toHaveLength(KING_CHAPEL_CRYSTALS.length);
     });
 
     it('has a way out of the chapel through its doors only, even with all of its stone broken', () => {

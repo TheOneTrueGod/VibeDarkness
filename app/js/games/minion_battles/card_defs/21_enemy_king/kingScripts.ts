@@ -8,7 +8,7 @@
  *   warning of one starts when the one before is over, mostly after a walk, or a call for light shots out of the edge.
  *   Only his waves lie on the floor for 5 seconds more, beside whatever comes next.
  * - Lengths of the casts in seconds, for tuning: sweep 2.4, wave 2.4 (in turn 4.6), devour 2, falling dark 1.9, sever
- *   2.2, decree 3.5, eclipse 2.9, crown 3.5 and 0.8 more with every pulse, short crown 2.5, call 0.5. From the cut to
+ *   2.2, barrage 6.8, decree 3.5, eclipse 2.9, crown 3.5 and 0.8 more with every pulse, short crown 2.5, call 0.5. From the cut to
  *   the first shadow home it takes 13.7 seconds, and 18.7 with the long guard.
  *
  * Unit defs import this file, so it must only import types, constants and plain data helpers.
@@ -20,16 +20,18 @@ import {
     ALTAR_PULSES_TO_WIN,
     ALTAR_PULSES_VARIABLE,
     KING_ALTAR,
+    KING_ALTAR_AWAKE_VARIABLE,
     KING_BANDS,
+    KING_BARRAGE_ID,
     KING_BOARD_LEFT_VARIABLE,
     KING_BURSTING_DARK_ID,
     KING_CALL_ID,
+    KING_CHANDELIER_STUCK_VARIABLE,
     KING_CROWN_ID,
     KING_DECREE_ID,
     KING_DEVOUR_ALTAR_ID,
     KING_DEVOUR_BOARD_ID,
     KING_DEVOUR_HALL_ID,
-    KING_DEVOUR_NAVE_ID,
     KING_DEVOUR_THRONE_ID,
     KING_ECLIPSE_ID,
     KING_ESCAPE,
@@ -38,6 +40,7 @@ import {
     KING_HALL_DARK_VARIABLE,
     KING_LATE_FALLING_DARK_ID,
     KING_LONG_SEVER_ID,
+    KING_NAVE,
     KING_ROOM_VARIABLE,
     KING_ROOMS_ONE,
     KING_ROOMS_TWO,
@@ -47,7 +50,6 @@ import {
     KING_SWEEP_ID,
     KING_THRONE_DARK_VARIABLE,
     KING_WAVE_ID,
-    KING_WAVES_AT_ONCE_ID,
     KING_WAVES_IN_TURN_ID,
 } from './kingConstants';
 
@@ -133,6 +135,8 @@ const ALTAR_LOOP: readonly AttackScriptStep[] = [
     wave,
     { stalk: 1 },
 ];
+/** The Eclipse that opens the altar fight waits this long for heroes who are still on their way there. */
+const ALTAR_ECLIPSE_PATIENCE_SEC = 10;
 /** A pulse starts a phase of its own, so the end of the round comes here, once he stands straight again. */
 const AFTER_PULSE: readonly AttackScriptStep[] = [eclipse, { stalk: 0.8 }, call, wave, { stalk: 1.2 }];
 
@@ -159,37 +163,17 @@ export const KING_LAST_SCRIPT: AttackScriptDef = {
         },
         // Churchyard: the vines and the ghosts have it. He only comes along.
         { aheadOfDark: KING_BANDS.yard, loop: KEEPS_HIS_PLACE },
-        // Nave: first the long guard by itself, with shots out of the edge to walk between.
+        // The chandelier is stuck for good: he breaks it, and nothing else until he has.
+        { aheadOfDark: KING_BANDS.yard, loop: [{ cast: KING_BARRAGE_ID, unlessVariable: KING_ALTAR_AWAKE_VARIABLE }, { stalk: 1 }] },
+        // Nave: the lights die fast and the dark comes on behind the party. He brings it, and calls shots out of it.
+        { aheadOfDark: KING_BANDS.nave, opener: [{ stalk: 2 }], loop: [call, { stalk: KING_NAVE.callPauseSec }] },
+        // Altar: he stops outside its light and puts out everything else, as soon as all of them can be in it. And his
+        // round again after the first and the second pulse.
         {
-            aheadOfDark: KING_BANDS.nave,
-            opener: [
-                { stalk: 2 },
-                { cast: KING_LONG_SEVER_ID },
-                { stalk: 2.6 },
-                call,
-                { stalk: 3.4 },
-                call,
-                { stalk: 3.4 },
-                call,
-                { stalk: 3.5 },
-                sweep,
-                { stalk: 2 },
-            ],
-            loop: [
-                { cast: KING_LONG_SEVER_ID },
-                { stalk: 2 },
-                { cast: KING_WAVES_AT_ONCE_ID },
-                { stalk: 1.6 },
-                call,
-                { stalk: 1.6 },
-                { cast: KING_LATE_FALLING_DARK_ID },
-                { stalk: 1.6 },
-                { anyOrder: [{ cast: KING_DEVOUR_NAVE_ID }, { stalk: 1.6 }, sweep] },
-                { stalk: 1.4 },
-            ],
+            aheadOfDark: KING_BANDS.altar,
+            opener: [{ stalk: 0.8 }, { cast: KING_ECLIPSE_ID, patienceSec: ALTAR_ECLIPSE_PATIENCE_SEC }, { stalk: 1 }],
+            loop: ALTAR_LOOP,
         },
-        // Altar, and the same again after the first and the second pulse.
-        { aheadOfDark: KING_BANDS.altar, opener: [{ stalk: 1.4 }], loop: ALTAR_LOOP },
         { aheadOfDark: KING_BANDS.altar, opener: AFTER_PULSE, loop: ALTAR_LOOP },
         { aheadOfDark: KING_BANDS.altar, opener: AFTER_PULSE, loop: ALTAR_LOOP },
         // The third pulse is the end of him, and the mission does the rest.
@@ -236,6 +220,12 @@ export const KING_PHASES: UnitPhaseDef[] = [
 
 export const KING_LAST_PHASES: UnitPhaseDef[] = [
     { id: 'yard', label: 'The Churchyard', enterWhen: fromRoom(KING_ROOMS_TWO.yard), transition: MOVES_ON },
+    // Phases come one after another, so this one must not hold up the next if the party is there already.
+    {
+        id: 'barrage',
+        label: 'The Churchyard',
+        enterWhen: { kind: 'any', conditions: [isSet(KING_CHANDELIER_STUCK_VARIABLE), fromRoom(KING_ROOMS_TWO.nave)] },
+    },
     { id: 'nave', label: 'The Nave', enterWhen: fromRoom(KING_ROOMS_TWO.nave), transition: MOVES_ON },
     { id: 'altar', label: 'The Altar', enterWhen: fromRoom(KING_ROOMS_TWO.altar), transition: MOVES_ON },
     { id: 'first_pulse', label: 'The Altar', enterWhen: afterPulse(1), transition: stagger() },

@@ -1,4 +1,4 @@
-/** His blows: the sweep, the waves of his shadow and the light he devours (2101 to 2132). */
+/** His blows: the sweep, the waves of his shadow and the light he devours (2101 to 2133). */
 
 import type { AbilityStatic } from '../../abilities/Ability';
 import { SceptreSweepAbility_2101 } from './2101_SceptreSweep/2101Ability';
@@ -10,7 +10,7 @@ import {
     DevourNaveAbility_2123,
     DevourThroneAbility_2120,
 } from './2120_DevouredLight/2120Ability';
-import { BurstingDarkAbility_2131, FallingDarkAbility_2130, LateFallingDarkAbility_2132 } from './2130_FallingDark/2130Ability';
+import { BurstingDarkAbility_2131, DarkBarrageAbility_2133, FallingDarkAbility_2130, LateFallingDarkAbility_2132 } from './2130_FallingDark/2130Ability';
 
 export const KING_STRIKE_ABILITIES: readonly AbilityStatic[] = [
     SceptreSweepAbility_2101,
@@ -25,4 +25,5 @@ export const KING_STRIKE_ABILITIES: readonly AbilityStatic[] = [
     FallingDarkAbility_2130,
     BurstingDarkAbility_2131,
     LateFallingDarkAbility_2132,
+    DarkBarrageAbility_2133,
 ];

@@ -114,6 +114,32 @@ describe('Packs director', () => {
         expect(enemies(engine)).toHaveLength(expected);
     });
 
+    it('lies in wait in some of the holes, and comes out of each once, when a hero is near', () => {
+        const engine = makeEngine({ clock: { whenNearPx: 2 * CELL_SIZE, ambushes: 2 }, size: [{ minPlayers: 1, count: 1 }] });
+        advance(engine, 20);
+        expect(enemies(engine)).toHaveLength(0);
+        const lurking = stateOf(engine).lurking!.map(({ col }) => HOLES.findIndex((h) => h.col === col));
+        expect(new Set(lurking).size).toBe(2);
+
+        const restored = restore(engine);
+        const hero = addHero(restored, { col: 1, row: 20 });
+        const visit = (hole: number): void => {
+            Object.assign(hero, cellCentre({ col: HOLES[hole]!.col, row: HOLES[hole]!.row + 1 }));
+        };
+        const empty = [0, 1, 2].find((i) => !lurking.includes(i))!;
+        visit(empty);
+        advance(restored, 5);
+        expect(enemies(restored)).toHaveLength(0);
+
+        visit(lurking[0]!);
+        advance(restored, WARN - 0.5);
+        expect(enemies(restored)).toHaveLength(0);
+        advance(restored, 1);
+        expect(enemies(restored).map(holeOf)).toEqual([lurking[0]]);
+        advance(restored, 20);
+        expect(enemies(restored)).toHaveLength(1);
+    });
+
     it('cuts a pack to the room under the limit, skips one with none, and keeps the beat', () => {
         const engine = makeEngine({ maxAliveByPlayers: [{ minPlayers: 1, count: 4 }] });
         advance(engine, EVERY + 0.5);

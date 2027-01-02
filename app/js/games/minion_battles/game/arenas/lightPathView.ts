@@ -13,7 +13,7 @@ export interface LightPathView {
     x: number;
     y: number;
     phase: LightPathPhase;
-    /** 0 to 1 through the phase; 0 while it swings and once it has arrived. */
+    /** 0 to 1 through the phase; 0 while it swings and once it has arrived. Once it is broken: how far its pieces have flown. */
     progress: number;
     /** How far its full light reaches. */
     radiusPx: number;
@@ -29,6 +29,8 @@ export interface LightPathView {
 const LIGHT_PATH_TYPE: LightPathDirectorConfig['type'] = 'lightPath';
 /** Rolling on its rim: how far it goes for one radian of turn. */
 const ROLL_PX_PER_RADIAN = 34;
+/** So long its pieces fly. */
+export const LIGHT_SHATTER_SEC = 0.9;
 /** Hanging, it rocks this far to either side (radians), this fast. */
 const ROCK = { angle: 0.12, speed: 9 };
 
@@ -55,6 +57,8 @@ function progressOf(state: LightPathState, host: { battleRules?: BattleRules }):
             const whole = Math.hypot(to.x - state.from.x, to.y - state.from.y);
             return whole > 0 ? Math.min(1, 1 - Math.hypot(to.x - state.x, to.y - state.y) / whole) : 1;
         }
+        case 'shattered':
+            return share(LIGHT_SHATTER_SEC);
         case 'swing':
         case 'arrived':
             return 0;
@@ -81,7 +85,7 @@ function viewOf(id: string, state: LightPathState, host: { battleRules?: BattleR
         hook: pointPx(config.swing.hook),
         crush: phase === 'warn' || phase === 'fall' ? { x, y, radiusPx: config.fall.crushRadiusPx } : null,
         goalPips:
-            goalPips && phase === 'arrived'
+            goalPips && (phase === 'shattered' || (phase === 'arrived' && !config.shatters))
                 ? {
                       ...pointPx(goalPips.at),
                       lit: Math.max(0, Math.min(goalPips.of, Math.floor(getBattleVariable(host, goalPips.variable)))),

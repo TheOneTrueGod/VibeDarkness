@@ -15,6 +15,7 @@ import {
     KING_ALTAR_LINES,
     KING_BREAK_LINES,
     KING_BREAK_NARRATION,
+    KING_SHATTER_NARRATION,
     KING_END_LINES,
     KING_END_NARRATION,
 } from '../../../../../storylines/worldOfDarkness/chapter3.script';
@@ -30,6 +31,7 @@ import {
     KING_NAVE_DARK_VARIABLE,
     KING_SHADOWS_HOME_VARIABLE,
     KING_SHADOWS_OUT_VARIABLE,
+    KING_SPARKS_LANDED_VARIABLE,
 } from '../../../card_defs/21_enemy_king/kingConstants';
 import { ENEMY_FALLEN_KING_LAST } from '../../../constants/enemyConstants';
 import { ALTAR_DOODAD_ID } from '../../../game/doodads/doodadDefs';
@@ -56,9 +58,9 @@ import {
     KING_ALTAR_CELL,
     KING_ALTAR_TILE,
     KING_CHAPEL_CRYSTALS,
-    KING_DEAD_CRYSTALS,
     KING_HALL_ENTRY,
     KING_HALL_START,
+    KING_SPARKS_LIGHT,
     KING_YARD_SNAPJAWS,
     lastLightDirectors,
     lastLightLights,
@@ -77,9 +79,8 @@ const LAYOUT = castleRoomLayout(ROOMS);
 /** Mission-global cell of a room's top-left corner. */
 const topLeftOf = (room: string) => castlePoiCell(LAYOUT, { id: 'top_left', col: 0, row: 0, room });
 
-/** The chapel's crystals catch fire from the altar, one this long after another, each with a short flicker. */
-const CRYSTAL_CATCHES_EVERY_SEC = 0.6;
-const CRYSTAL_FLICKER_SEC = 0.4;
+/** A crystal flickers this long as its sparks arrive, before it burns steadily. */
+const CRYSTAL_FLICKER_SEC = 0.6;
 /** Light out of the altar with every pulse: through the whole chancel and well into the nave. */
 const PULSE_WAVE = { radiusPx: 14 * CELL_SIZE, durationSeconds: 1.2, color: 0xffe2a0 } as const;
 /** At the end the altar burns as bright as day, as far as the chapel's door, and the dark goes back to where it came from. */
@@ -100,13 +101,11 @@ const after = (triggerId: string, afterSeconds: number): TriggerCondition => ({ 
 const set = (variable: string, value = 1): TriggerAction => ({ type: 'setBattleVariable', variable, value });
 const everyTick: TriggerDef['events'] = [{ type: 'everyTick' }];
 
-const ALTAR_CATCHES = 'king_altar_catches';
 const LAST_PULSE = 'king_last_pulse';
 const DAY_BREAKS = 'king_day_breaks';
 const KING_FALLS = 'king_falls';
 
-/** From the altar westwards: the ones nearest it first. */
-const CRYSTALS_FROM_ALTAR = [...KING_CHAPEL_CRYSTALS].sort((a, b) => b.col - a.col || a.row - b.row);
+const isAltar = ({ col, row }: { col: number; row: number }): boolean => col === KING_ALTAR_CELL.col && row === KING_ALTAR_CELL.row;
 
 const TRIGGERS: readonly TriggerDef[] = [
     // --- The way there ---
@@ -124,23 +123,22 @@ const TRIGGERS: readonly TriggerDef[] = [
         actions: [{ type: 'message', text: KING_BREAK_NARRATION }],
     },
     {
-        id: ALTAR_CATCHES,
+        id: 'king_chandelier_breaks',
         events: everyTick,
         conditions: [isSet(KING_ALTAR_AWAKE_VARIABLE)],
-        actions: [{ type: 'wakeSpecialTiles', defId: KING_ALTAR_TILE }],
+        actions: [{ type: 'message', text: KING_SHATTER_NARRATION }],
     },
-    ...CRYSTALS_FROM_ALTAR.map(({ col, row }, i): TriggerDef => ({
-        id: `king_crystal_catches_${i + 1}`,
+    // His barrage knocks sparks out of the chandelier, and they light the way to the altar before it breaks.
+    ...KING_SPARKS_LIGHT.map((cells, i): TriggerDef => ({
+        id: `king_sparks_light_${i + 1}`,
         events: everyTick,
-        conditions: [after(ALTAR_CATCHES, (i + 1) * CRYSTAL_CATCHES_EVERY_SEC)],
-        actions: [
-            {
-                type: 'wakeSpecialTiles',
-                defId: WALL_CRYSTAL_TILE_DEFAULTS.defId,
-                region: { type: 'rect', col, row, width: 1, height: 1 },
-                flickerSeconds: CRYSTAL_FLICKER_SEC,
-            },
-        ],
+        conditions: [isSet(KING_SPARKS_LANDED_VARIABLE, i + 1)],
+        actions: cells.map(({ col, row }) => ({
+            type: 'wakeSpecialTiles' as const,
+            defId: isAltar({ col, row }) ? KING_ALTAR_TILE : WALL_CRYSTAL_TILE_DEFAULTS.defId,
+            region: { type: 'rect' as const, col, row, width: 1, height: 1 },
+            flickerSeconds: CRYSTAL_FLICKER_SEC,
+        })),
     })),
 
     // --- At the altar ---
@@ -236,7 +234,7 @@ const HALL_TOP_LEFT = topLeftOf(SEGMENT_61_46_GREAT_HALL.id);
  */
 const CHAPEL_BRICK = [
     ...chapelBrickWalls(topLeftOf(SEGMENT_62_46_CHAPEL_NAVE.id), topLeftOf(SEGMENT_63_46_CHAPEL_ALTAR.id)),
-    ...[...KING_CHAPEL_CRYSTALS, ...KING_DEAD_CRYSTALS].map(({ col, row }) => ({ col, row, terrain: TerrainType.Brick })),
+    ...KING_CHAPEL_CRYSTALS.map(({ col, row }) => ({ col, row, terrain: TerrainType.Brick })),
 ];
 
 /**
@@ -282,7 +280,7 @@ export const THE_LAST_LIGHT = defineCastleMission({
             id: LAST_LIGHT_FOLLOW_OBJECTIVE_ID,
             objectiveType: ObjectiveType.Survive,
             label: SCRIPT.objectives.follow_light,
-            toComplete: isSet(KING_ALTAR_AWAKE_VARIABLE),
+            toComplete: isSet(KING_NAVE_DARK_VARIABLE),
             showObjectiveMarker: AT_THE_ALTAR,
         },
         {

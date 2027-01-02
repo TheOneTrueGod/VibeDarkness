@@ -376,7 +376,7 @@ function playScript(unit: Unit, ctx: ScriptedBossAITreeContext, context: AIConte
                 finishStep(ctx);
                 return;
             }
-            if (waited < STEP_PATIENCE_SEC) {
+            if (waited < (step.patienceSec ?? STEP_PATIENCE_SEC)) {
                 keepAheadOfDark(unit, phase.aheadOfDark, enemies, ctx, context);
                 return;
             }

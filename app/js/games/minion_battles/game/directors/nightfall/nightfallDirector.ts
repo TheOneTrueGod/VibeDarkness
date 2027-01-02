@@ -164,7 +164,9 @@ function countLightsLeft(state: NightfallState, engine: EngineContext, stage: Ni
 
 function isStageOver({ behindLightPath }: NightfallStage, left: number, engine: EngineContext): boolean {
     if (left > 0) return false;
-    return behindLightPath === undefined || lightPathOf(engine, behindLightPath)?.phase === 'arrived';
+    if (behindLightPath === undefined) return true;
+    const phase = lightPathOf(engine, behindLightPath)?.phase;
+    return phase === 'arrived' || phase === 'shattered';
 }
 
 function finishStage(state: NightfallState, engine: EngineContext): void {

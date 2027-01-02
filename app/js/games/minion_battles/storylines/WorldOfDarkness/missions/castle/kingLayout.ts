@@ -21,6 +21,7 @@ import {
     FALLING_CHANDELIER_ID,
     KING_ALTAR,
     KING_ALTAR_AWAKE_VARIABLE,
+    KING_BARRAGE,
     KING_BOARD_LEFT_VARIABLE,
     KING_BOARD_PIECE_HEALTH,
     KING_BOARD_PIECES,
@@ -28,7 +29,9 @@ import {
     KING_CALL_VARIABLE,
     KING_CHANDELIER,
     KING_CHANDELIER_DOWN_VARIABLE,
+    KING_CHANDELIER_HITS_VARIABLE,
     KING_CHANDELIER_ID,
+    KING_CHANDELIER_STUCK_VARIABLE,
     KING_EDGE,
     KING_EDGE_VOLLEYS_ID,
     KING_EDGE_WAVE,
@@ -38,15 +41,17 @@ import {
     KING_HALL_SHOTS,
     KING_LIGHTS,
     KING_LIGHTS_OUT_VARIABLE,
+    KING_NAVE,
     KING_NAVE_DARK_VARIABLE,
     KING_NIGHTFALL_ID,
     KING_ROOM_VARIABLE,
     KING_ROOMS_ONE,
     KING_ROOMS_TWO,
+    KING_SPARKS_LANDED_VARIABLE,
     KING_STEADY_GHOSTS,
     KING_THRONE_DARK_VARIABLE,
 } from '../../../../card_defs/21_enemy_king/kingConstants';
-import { CHESS_PIECE_TEMPLATES } from '../../../../constants/enemyConstants';
+import { CHESS_PIECE_TEMPLATES, ENEMY_DARK_WOLF } from '../../../../constants/enemyConstants';
 import type { BoardBounds, BoardMovesetId } from '../../../../game/boardPieces/boardTypes';
 import type { ChessBoardTempo } from '../../../../game/directors/chessBoard/chessBoardDirector';
 import type { DirectorConfig } from '../../../../game/directors/directorConfig';
@@ -313,17 +318,22 @@ export function kingsCourtDirectors(): DirectorConfig[] {
 /** In the order they die: from west to east. */
 export const KING_HALL_CRYSTALS: readonly Cell[] = cells([[0, 12], [4, 4], [7, 9], [9, 0], [14, 9], [14, 17], [17, 4]]);
 /**
- * Nave and chancel. Dark until the altar wakes, and then they die in this order. The one beside the altar goes before
- * the two in the transept: the dark stops short of those, and would run on to the altar without them.
+ * In pairs, one on either side: on the columns at the ends of the pews, along the aisle, and the last pair in the
+ * transept. Dark until the sparks of his barrage light them, in this order, and then they die in the same one. The dark
+ * stops short of the next pair every time, and with the last one it has come to rest outside the altar's light.
  */
-export const KING_CHAPEL_CRYSTALS: readonly Cell[] = cells([[33, 12], [41, 8], [47, 12], [62, 8], [53, 3], [53, 17]]);
-/** Dead for good. They hang in the churchyard and along the chapel, and nobody can wake them. */
-export const KING_DEAD_CRYSTALS: readonly Cell[] = cells([
-    [22, 12], [22, 18], [24, 0], [27, 21], [28, 8], [28, 15], [30, 2], [39, 2], [39, 18],
-    [45, 2], [45, 18], [58, 21], [59, 3], [62, 16], [65, 2],
+export const KING_CHAPEL_CRYSTALS: readonly Cell[] = cells([
+    [33, 8], [33, 12], [37, 12], [37, 8], [41, 8], [41, 12], [45, 12], [45, 8], [53, 3], [53, 17],
 ]);
 /** The altar stands on open floor, just in front of the brick of the east wall's shrine. */
 export const KING_ALTAR_CELL: Cell = { col: 59, row: 10 };
+/**
+ * What the sparks light that his barrage knocks out of the chandelier, blow by blow: one crystal after another up the
+ * aisle, so the party sees where to go while he is at it. The altar comes on with the last one.
+ */
+export const KING_SPARKS_LIGHT: readonly (readonly Cell[])[] = KING_CHAPEL_CRYSTALS.map((crystal, i) =>
+    i === KING_CHAPEL_CRYSTALS.length - 1 ? [crystal, KING_ALTAR_CELL] : [crystal],
+);
 /** A plain crystal tile, and the only one of its kind here: light waves go out from tiles of a kind. */
 export const KING_ALTAR_TILE = 'Crystal';
 /** Roots of the Snapjaws on either side of the churchyard path. */
@@ -351,15 +361,12 @@ const altarPx = (KING_ALTAR_CELL.col + 0.5) * CELL_SIZE;
 const CHANDELIER_HOOK: PathPoint = { col: 11, row: 10.5 };
 /**
  * From wherever it came down into the lane between the tables (rows 10 and 11, open from wall to wall), out of the east
- * door, along the yard's path, where it sticks between the Snapjaws, through the chapel's door and up the aisle. Stone
- * in the chapel, so it is quick again there. It stops against the altar.
+ * door and along the yard's path, where it sticks between the Snapjaws. That is as far as it gets: he breaks it there.
  */
 const CHANDELIER_WAY: LightPathDirectorConfig['roll'] = [
     { to: { col: 12.5, row: 11 }, pxPerSec: KING_CHANDELIER.hallPxPerSec },
     { to: { col: 22, row: 10.5 }, pxPerSec: KING_CHANDELIER.hallPxPerSec },
     { to: { col: 25, row: 10.5 }, pxPerSec: KING_CHANDELIER.yardPxPerSec, waitSec: KING_CHANDELIER.stuckSec },
-    { to: { col: 29, row: 10.5 }, pxPerSec: KING_CHANDELIER.yardPxPerSec },
-    { to: { col: KING_ALTAR_CELL.col - 0.5, row: 10.5 }, pxPerSec: KING_CHANDELIER.hallPxPerSec },
 ];
 /** Behind it the dark is as quick as it is, and a bit: it came down a long way ahead of the edge. */
 const EDGE_BEHIND_CHANDELIER_PX_PER_SEC = KING_CHANDELIER.hallPxPerSec + 10;
@@ -375,7 +382,7 @@ export function lastLightLights(): SpecialTilePlacement[] {
     const { amount, radius } = KING_ALTAR.light;
     return [
         ...kingCrystals(KING_HALL_CRYSTALS, true),
-        ...kingCrystals([...KING_CHAPEL_CRYSTALS, ...KING_DEAD_CRYSTALS], false).map((tile) => ({ ...tile, activationLocked: true })),
+        ...kingCrystals(KING_CHAPEL_CRYSTALS, false).map((tile) => ({ ...tile, activationLocked: true })),
         {
             defId: KING_ALTAR_TILE,
             ...KING_ALTAR_CELL,
@@ -409,6 +416,27 @@ function steadyGhosts(
     };
 }
 
+/** Between the pews, and where there are none. Each side has as many as the other, and no hole is on both lists. */
+const GHOSTS_IN_THE_PEWS: readonly Cell[] = cells([[32, 13], [34, 7], [36, 13], [38, 7], [40, 13], [43, 7], [46, 13], [46, 7]]);
+const WOLVES_IN_THE_PEWS: readonly Cell[] = cells([[34, 13], [36, 7], [38, 13], [40, 7], [43, 13], [49, 6]]);
+
+/** They wait in the dark between the pews, and come out as a hero passes on the way to the altar. */
+function pewAmbush(id: string, template: EnemySpawnDef, ambushes: number, holes: readonly Cell[]): DirectorConfig {
+    const { nearPx, warnSec, size } = KING_NAVE.ambush;
+    return {
+        type: 'packs',
+        id,
+        template,
+        holes,
+        size,
+        clock: { whenNearPx: nearPx, ambushes },
+        warnSeconds: warnSec,
+        // As soon as the lights call the party up the aisle.
+        startVariable: KING_CHANDELIER_STUCK_VARIABLE,
+        stopWhenVariable: KING_NAVE_DARK_VARIABLE,
+    };
+}
+
 /** The chandelier, the lights and the dark of all three rooms, and what comes out of the dark. The chandelier first: the dark follows it. */
 export function lastLightDirectors(): DirectorConfig[] {
     const { light, swing, fall, quickens, heals, liftsDark } = KING_CHANDELIER;
@@ -425,7 +453,14 @@ export function lastLightDirectors(): DirectorConfig[] {
             quickens,
             heals,
             fallenVariable: KING_CHANDELIER_DOWN_VARIABLE,
-            arrivedVariable: KING_ALTAR_AWAKE_VARIABLE,
+            arrivedVariable: KING_CHANDELIER_STUCK_VARIABLE,
+            shatters: { whenVariable: KING_ALTAR_AWAKE_VARIABLE },
+            sparks: {
+                countVariable: KING_CHANDELIER_HITS_VARIABLE,
+                to: KING_SPARKS_LIGHT.map((lights) => lights.map(middleOf)),
+                flySec: KING_BARRAGE.sparksFlySec,
+                landedVariable: KING_SPARKS_LANDED_VARIABLE,
+            },
             goalPips: { at: middleOf(KING_ALTAR_CELL), variable: ALTAR_PULSES_VARIABLE, of: ALTAR_PULSES_TO_WIN },
         },
         {
@@ -443,7 +478,7 @@ export function lastLightDirectors(): DirectorConfig[] {
                     notPastPx: HALL_EDGE_STOPS_AT_PX,
                     doneVariable: KING_HALL_DARK_VARIABLE,
                 },
-                // Nothing dies in the yard. The stage is the way of the chandelier, up to the altar.
+                // Nothing dies in the yard. The stage is the way of the chandelier, and the barrage that breaks it.
                 {
                     id: 'yard',
                     lights: [],
@@ -454,8 +489,16 @@ export function lastLightDirectors(): DirectorConfig[] {
                     edgePxPerSec: EDGE_BEHIND_CHANDELIER_PX_PER_SEC,
                     notPastPx: CHAPEL_EDGE_STOPS_AT_PX,
                 },
-                // Its pause is the time the crystals have to catch fire from the altar.
-                { id: 'nave', lights: KING_CHAPEL_CRYSTALS, ...KING_LIGHTS, by: 'clock', doneVariable: KING_NAVE_DARK_VARIABLE },
+                // Its pause is the start the party gets. He is quick now, and the dark follows him up the aisle.
+                {
+                    id: 'nave',
+                    lights: KING_CHAPEL_CRYSTALS,
+                    startVariable: KING_ALTAR_AWAKE_VARIABLE,
+                    ...KING_NAVE.lights,
+                    by: 'clock',
+                    edgePxPerSec: KING_NAVE.edgePxPerSec,
+                    doneVariable: KING_NAVE_DARK_VARIABLE,
+                },
                 {
                     id: 'altar',
                     lights: [],
@@ -500,5 +543,7 @@ export function lastLightDirectors(): DirectorConfig[] {
             startVariable: KING_CHANDELIER_DOWN_VARIABLE,
             stopWhenVariable: KING_ALTAR_AWAKE_VARIABLE,
         }),
+        pewAmbush('king_pew_ghosts', ENEMY_KING_GHOST, KING_NAVE.ambush.ghosts, GHOSTS_IN_THE_PEWS),
+        pewAmbush('king_pew_wolves', ENEMY_DARK_WOLF, KING_NAVE.ambush.wolves, WOLVES_IN_THE_PEWS),
     ];
 }

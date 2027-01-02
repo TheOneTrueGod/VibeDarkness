@@ -212,6 +212,8 @@ describe('at the altar', () => {
     function altar(heroSpots: readonly Spot[]) {
         const fight = battle(ENEMY_FALLEN_KING_LAST, { kingAt: { x: 1940, y: 420 }, heroSpots, cols: 66, rows: 22 });
         fight.engine.setDarkEdge({ axis: 'x', atPx: 1800 });
+        // The altar: he opens with the Eclipse, which needs a light to run to.
+        burnLightAt(fight.engine, { x: 2200, y: 420 });
         setBattleVariable(fight.engine, KING_ROOM_VARIABLE, KING_ROOMS_TWO.altar);
         return fight;
     }
@@ -266,7 +268,7 @@ describe('at the altar', () => {
         const before = { casts: casts.length, x: king.x, y: king.y };
         run(engine, KING_ALTAR.staggerSec - 0.3, tick);
         expect({ casts: casts.length, x: king.x, y: king.y }).toEqual(before);
-        // There is no light to run to, so he leaves out Eclipse, and goes on.
+        // Then he goes on.
         run(engine, 6, tick);
         expect(casts.length).toBeGreaterThan(before.casts);
     });

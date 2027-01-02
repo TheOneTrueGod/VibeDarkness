@@ -61,6 +61,8 @@ export const KING_BREAK_LINES: readonly SpokenLine[] = [
     { characterId: KING_LAST_CHARACTER_ID, text: 'You had four hundred. You never slept once.', voice: 'shadow' },
 ];
 export const KING_BREAK_NARRATION = 'The chandelier comes down, stands on its rim, and starts to roll.';
+/** He has broken the chandelier. The sparks of it have lit the chapel, and the last ones are on their way to the altar. */
+export const KING_SHATTER_NARRATION = 'The chandelier bursts. The last of its light flies to the altar.';
 /** The nave goes dark. */
 export const KING_ALTAR_LINES: readonly SpokenLine[] = [
     { characterId: KING_LAST_CHARACTER_ID, text: 'One left. Put it out and we can both sleep.', voice: 'shadow' },

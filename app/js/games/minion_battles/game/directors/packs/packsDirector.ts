@@ -4,6 +4,8 @@
  * - **Clock or cue:** a pack every `everySeconds`, or one each time a battle variable rises. Packs do not wait for each
  *   other: `maxAliveByPlayers` is what keeps them from piling up. A pack is cut to the room left under it, and one with
  *   no room is skipped.
+ * - **Ambush:** or each hole lets one pack out, once, when a hero comes near it. Which holes have somebody lurking in
+ *   them is drawn at the start, so the same place is not always the one to watch.
  * - **Seen coming:** `warnSeconds` before a pack comes out, its holes stir. Where they come out is settled then. No
  *   pack comes unwarned: a first delay or a cue delay shorter than `warnSeconds` is stretched to it. The same in turn
  *   based and real time: a pack is not a hazard of the map.
@@ -40,7 +42,9 @@ export type PacksClock =
     /** `firstDelaySeconds`: from the start to the first pack coming out. Default `everySeconds`. */
     | { everySeconds: number; firstDelaySeconds?: number }
     /** A pack comes out `delaySeconds` (at least `warnSeconds`) after the battle variable rises. */
-    | { cueVariable: string; delaySeconds?: number };
+    | { cueVariable: string; delaySeconds?: number }
+    /** `ambushes` of the holes have a pack in them. It comes out once a living hero is this near to its hole. */
+    | { whenNearPx: number; ambushes: number };
 
 export interface PacksDirectorConfig {
     type: typeof PACKS_DIRECTOR_TYPE;
@@ -49,7 +53,7 @@ export interface PacksDirectorConfig {
     template: EnemySpawnDef;
     /** Mission-global open cells. */
     holes: readonly { col: number; row: number }[];
-    /** Default `'all'`. */
+    /** Default `'all'`. An ambush comes out of its own hole. */
     from?: 'all' | 'inTurn' | 'farthest';
     /** How many come in a pack: the entry with the highest `minPlayers` the party reaches. */
     size: CountByPlayers;
@@ -79,6 +83,8 @@ export interface PacksState {
     alive: string[];
     /** The hole `'inTurn'` takes next. */
     turn: number;
+    /** Holes with an ambush in them that nobody has come near yet. */
+    lurking?: { col: number; row: number }[];
 }
 
 type Cell = { col: number; row: number };
@@ -114,6 +120,35 @@ function pickHoles(state: PacksState, engine: EngineContext): Cell[] {
     }
     // No more holes stir than somebody can come out of.
     return holes.slice(0, state.size).map((hole) => ({ ...hole }));
+}
+
+/** Draw with a wide span: the engine generator's low bits repeat, so a small range would cycle. */
+const RNG_SPAN = 0x40000000;
+
+/** `count` of the holes, picked at random. */
+function pickLurking(holes: readonly Cell[], count: number, engine: EngineContext): Cell[] {
+    const left = holes.map((hole) => ({ ...hole }));
+    const picked: Cell[] = [];
+    while (picked.length < count && left.length > 0) {
+        const at = Math.floor((engine.generateRandomInteger(0, RNG_SPAN - 1) / RNG_SPAN) * left.length);
+        picked.push(...left.splice(at, 1));
+    }
+    return picked;
+}
+
+/** The ambushes a hero has walked into: their holes start to stir. */
+function springAmbushes(state: PacksState, { engine, gameTime }: DirectorContext): void {
+    const { clock, warnSeconds } = state.config;
+    if (!('whenNearPx' in clock) || !state.lurking?.length) return;
+    const heroes = engine.units.filter((u) => u.isPlayerControlled() && u.isAlive());
+    const isNear = (hole: Cell): boolean => {
+        const { x, y } = cellCentre(hole);
+        return heroes.some((h) => Math.hypot(h.x - x, h.y - y) <= clock.whenNearPx);
+    };
+    const sprung = state.lurking.filter(isNear);
+    if (sprung.length === 0) return;
+    state.lurking = state.lurking.filter((hole) => !sprung.includes(hole));
+    for (const hole of sprung) state.stirring.push({ holes: [hole], since: gameTime, at: gameTime + warnSeconds });
 }
 
 /** Let a pack out, as much of it as there is room for. */
@@ -193,11 +228,13 @@ export const PACKS_DIRECTOR = defineDirectorType<PacksDirectorConfig, PacksState
             if ('everySeconds' in clock) {
                 state.nextAt = gameTime + Math.max(clock.firstDelaySeconds ?? clock.everySeconds, warnSeconds);
             }
+            if ('whenNearPx' in clock) state.lurking = pickLurking(config.holes, clock.ambushes, engine);
         }
         // Read while it waits to start as well, so that only later rises count.
         readCue(state, ctx);
         if (state.startedAt === null) return;
         stirDuePacks(state, ctx);
+        springAmbushes(state, ctx);
         for (const pack of state.stirring.filter((p) => gameTime >= p.at)) letOut(state, pack.holes, ctx);
         state.stirring = state.stirring.filter((p) => gameTime < p.at);
     },

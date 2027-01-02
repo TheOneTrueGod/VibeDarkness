@@ -7,6 +7,7 @@ import {
     spawnTinyPlayerUnit,
     TINY_BATTLE_PLAYER_ID,
 } from '../../../testing/harness/buildTinyBattleEngine';
+import { SPARK_FLIGHT_EFFECT_TYPE } from '../../effects/sparkFlight';
 import { getLightPaths, type LightPathView } from '../../arenas/lightPathView';
 import { getBattleVariable, setBattleVariable } from '../../battleVariables';
 import type { GameEngine } from '../../GameEngine';
@@ -117,6 +118,59 @@ describe('lightPath director', () => {
         runUntil(engine, 'arrived');
         expect(under.hp).toBe(underHp - 5);
         expect(clear.hp).toBe(clearHp);
+    });
+
+    it('waits at its last point until it is broken, and is gone then', () => {
+        const engine = setup(undefined, { ...CONFIG, liftsDark: true, shatters: { whenVariable: 'broken' } });
+        const there: GridCell = { col: 10, row: 10 };
+        setBattleVariable(engine, 'down', 1);
+        runUntil(engine, 'arrived');
+        engine.addPitchDark([there], 1000);
+        tick(engine);
+        expect(view(engine).phase).toBe('arrived');
+        expect(engine.isPitchDark(there.col, there.row)).toBe(false);
+        const near = hero(engine, { x: 400, y: 400 });
+        tick(engine);
+        const quick = near.speed;
+
+        setBattleVariable(engine, 'broken', 1);
+        tick(engine);
+        tick(engine);
+        expect(view(engine).phase).toBe('shattered');
+        const shines = () => engine.lightSources.some((ls) => ls.id === `${ID}:light` && ls.active);
+        expect(shines()).toBe(false);
+        expect(engine.isPitchDark(there.col, there.row)).toBe(true);
+        expect(near.speed).toBeLessThan(quick);
+        save(engine);
+        tick(engine);
+        expect(view(engine).phase).toBe('shattered');
+        expect(shines()).toBe(false);
+    });
+
+    it('sends sparks out for every blow, which arrive later, and all that are left as it breaks', () => {
+        const to = [1, 2, 3, 4].map((col) => [{ col, row: 2 }]);
+        to[3]!.push({ col: 6, row: 2 });
+        const sparks = { countVariable: 'blows', to, flySec: 0.5, landedVariable: 'landed' };
+        const engine = setup(undefined, { ...CONFIG, shatters: { whenVariable: 'broken' }, sparks });
+        const landed = () => getBattleVariable(engine, 'landed');
+        const flights = () => engine.effects.filter((e) => e.effectType === SPARK_FLIGHT_EFFECT_TYPE).length;
+        setBattleVariable(engine, 'down', 1);
+        runUntil(engine, 'arrived');
+        expect(flights()).toBe(0);
+
+        setBattleVariable(engine, 'blows', 2);
+        tick(engine);
+        expect(flights()).toBe(2);
+        expect(landed()).toBe(0);
+        save(engine);
+        for (let i = 0; i < 6; i++) tick(engine);
+        expect(landed()).toBe(2);
+
+        setBattleVariable(engine, 'broken', 1);
+        for (let i = 0; i < 20; i++) tick(engine);
+        // One flight to each place, one landing for each entry of the list.
+        expect(flights()).toBe(5);
+        expect(landed()).toBe(4);
     });
 
     it('carries one light with it', () => {

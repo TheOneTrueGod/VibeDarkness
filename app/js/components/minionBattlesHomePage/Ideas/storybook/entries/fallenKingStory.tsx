@@ -15,8 +15,10 @@ import { applyKinematicEase } from '../../../../../games/minion_battles/abilitie
 import { spotBeside } from '../../../../../games/minion_battles/abilities/standBeside';
 import { drawStrikeShapes, type Point } from '../../../../../games/minion_battles/abilities/strikeShapes';
 import { tilePattern } from '../../../../../games/minion_battles/abilities/tilePatterns';
+import { drawLumps } from '../../../../../games/minion_battles/card_defs/21_enemy_king/2130_FallingDark/2130Ability';
 import {
     ALTAR_PULSES_TO_WIN,
+    KING_BARRAGE,
     KING_CHANDELIER,
     KING_DECREE,
     KING_DEVOUR,
@@ -31,7 +33,7 @@ import {
 } from '../../../../../games/minion_battles/card_defs/21_enemy_king/kingConstants';
 import { shadowLeftBehind, tendrilsGather, tendrilsLash } from '../../../../../games/minion_battles/card_defs/21_enemy_king/2101_SceptreSweep/sweepVfx';
 import { getPortrait } from '../../../../../games/minion_battles/character_defs/portraits';
-import type { LightPathView } from '../../../../../games/minion_battles/game/arenas/lightPathView';
+import { LIGHT_SHATTER_SEC, type LightPathView } from '../../../../../games/minion_battles/game/arenas/lightPathView';
 import { lightPathSwingAt } from '../../../../../games/minion_battles/game/directors/lightPath/lightPathDirector';
 import { createEffectVisual, effectDrawsUnderUnits, updateEffectVisual } from '../../../../../games/minion_battles/game/effect_defs';
 import {
@@ -42,6 +44,7 @@ import {
 } from '../../../../../games/minion_battles/game/effect_defs/kingEffects';
 import type { IEffectRenderContext } from '../../../../../games/minion_battles/game/effect_defs/types';
 import { Effect } from '../../../../../games/minion_battles/game/effects/Effect';
+import { sparkFlight } from '../../../../../games/minion_battles/game/effects/sparkFlight';
 import type { GameEngine } from '../../../../../games/minion_battles/game/GameEngine';
 import { AssetRegistry } from '../../../../../games/minion_battles/game/GameRenderer/AssetRegistry';
 import { LabelledPreviewGraphics } from '../../../../../games/minion_battles/game/GameRenderer/renderers/labelledPreviewGraphics';
@@ -313,6 +316,61 @@ function lamp(t: number): Pose {
     };
 }
 
+const BROKEN_AT = at(11, 8);
+/** Every lump of the barrage: where, and when its mark comes up. The last one is for the chandelier itself. */
+const LUMPS = [
+    ...Array.from({ length: KING_BARRAGE.lumps }, (_, i) => {
+        const angle = 0.7 + ((i * KING_BARRAGE.step) / KING_BARRAGE.lumps) * Math.PI * 2;
+        const away = KING_BARRAGE.awayPx[i % KING_BARRAGE.awayPx.length]!;
+        return {
+            shape: { kind: 'circle' as const, x: BROKEN_AT.x + Math.cos(angle) * away, y: BROKEN_AT.y + Math.sin(angle) * away, r: KING_BARRAGE.radius },
+            from: i * KING_BARRAGE.everySec,
+        };
+    }),
+    {
+        shape: { kind: 'circle' as const, ...BROKEN_AT, r: KING_BARRAGE.last.radius },
+        from: (KING_BARRAGE.lumps - 1) * KING_BARRAGE.everySec + KING_BARRAGE.last.afterSec,
+    },
+];
+const BREAKS_AT = LUMPS[LUMPS.length - 1]!.from + KING_BARRAGE.warnSec;
+
+function barrage(t: number): Pose {
+    const king = at(4, 8);
+    const since = t - BREAKS_AT;
+    const isBroken = since >= 0;
+    return {
+        king,
+        nightfall: { edge: edgeAt('x', 2.2 * CELL_SIZE) },
+        warn: (pen) => {
+            for (const { shape, from } of LUMPS) {
+                const progress = (t - from) / KING_BARRAGE.warnSec;
+                if (progress < 0 || progress >= 1) continue;
+                drawStrikeShapes(pen, [shape], { progress, color: KING_RED });
+                drawLumps(pen, king, [shape], progress);
+            }
+        },
+        lamps: [{
+            id: 'lamp',
+            look: 'chandelier',
+            ...BROKEN_AT,
+            phase: isBroken ? 'shattered' : 'arrived',
+            progress: isBroken ? clamp01(since / LIGHT_SHATTER_SEC) : 0,
+            radiusPx: LAMP_LIGHT,
+            tilt: 0.4,
+            hook: BROKEN_AT,
+            crush: null,
+            goalPips: null,
+        }],
+    };
+}
+
+/** Every lump knocks sparks out of it. They light the way: here, one spot after another to the right. */
+const barrageSparks = (): { effect: Effect; at: number }[] =>
+    LUMPS.map(({ from }, i) => ({
+        at: from + KING_BARRAGE.warnSec,
+        effect: sparkFlight(BROKEN_AT, at(14 + 0.7 * i, i % 2 ? 11 : 5), KING_BARRAGE.sparksFlySec, i * 7),
+    }));
+
 const ALTAR = at(13, 8);
 
 function altar(t: number): Pose {
@@ -398,6 +456,7 @@ const PIECES: readonly Piece[] = [
         effects: () => shadowBiteEffects({ id: 'shadow0', ...BITTEN }, { id: 'hero0', ...HERO }).map((effect) => ({ at: BITE_AT, effect })),
     },
     { id: 'lamp', name: 'The chandelier', note: 'It swings, warns, falls, lies still, rolls, sticks and arrives.', seconds: LAMP_SECONDS, pose: lamp },
+    { id: 'barrage', name: 'The barrage', note: 'Lump after lump all round the chandelier. Each sends sparks to the next crystal, and the last one breaks it.', seconds: BREAKS_AT + 2, pose: barrage, effects: barrageSparks },
     { id: 'lift', name: 'The chandelier over dark floor', note: 'The dark his blows left on the floor is gone while its light is over it, and comes back behind it.', seconds: LIFT_SECONDS, pose: lift },
     { id: 'altar', name: "The altar's lights", note: 'One more is lit with every pulse.', seconds: ALTAR_PULSES_TO_WIN + 1, pose: altar },
     {

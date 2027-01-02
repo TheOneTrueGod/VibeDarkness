@@ -7,6 +7,8 @@
  * - It rolls in straight lines and through anything: a leg across a solid tile is a mistake of the mission.
  * - The light is an ordinary one: it shows nothing on pitch dark floor (`game/lighting/pitchDark.ts`). With
  *   `liftsDark` such floor is lit under it until it has arrived, and dark again behind it.
+ * - With `shatters` it waits at its last point until it is broken. Then it is gone, and so is all it did.
+ * - With `sparks` every blow it takes sends sparks to the next place on a list. What they do there is up to the mission.
  */
 
 import { tryDamageOrBlock } from '../../../abilities/blockingHelpers';
@@ -15,6 +17,7 @@ import { cellsUnderShape } from '../../../abilities/darkenFloor';
 import { strikeShapesTouch } from '../../../abilities/strikeShapes';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { getBattleVariable, setBattleVariable } from '../../battleVariables';
+import { sparkFlight } from '../../effects/sparkFlight';
 import type { EngineContext } from '../../EngineContext';
 import type { LightType } from '../../lighting/lightTypes';
 import { LightSource } from '../../lightSources/LightSource';
@@ -52,8 +55,8 @@ export interface LightPathDirectorConfig {
     /** Then from here to there. `waitSec`: stuck for a while once it gets there. */
     roll: readonly { to: PathPoint; pxPerSec: number; waitSec?: number }[];
     /**
-     * Until it has arrived, dark that an attack left on the floor does nothing while its full light is over it, and is
-     * back once it has moved on (`engine.liftDarkFloor`).
+     * Until it has arrived (or with `shatters`, until it is broken), dark that an attack left on the floor does nothing
+     * while its full light is over it, and is back once it has moved on (`engine.liftDarkFloor`).
      */
     liftsDark?: boolean;
     /** Heroes this near it walk this much faster (casting does not change). */
@@ -63,11 +66,19 @@ export interface LightPathDirectorConfig {
     /** Set to 1 when it has landed, and when it has reached the last point. */
     fallenVariable?: string;
     arrivedVariable?: string;
-    /** Small lights over the place it is headed for, one lit for each count of the variable. Drawn once it has arrived. */
+    /** Once it has arrived it goes to pieces when `whenVariable` is 1 or more. Its light goes out, and nothing of it is left. */
+    shatters?: { whenVariable: string };
+    /**
+     * For every count of `countVariable` sparks fly out of it to the next entry of `to` (one flight to each place in it).
+     * `landedVariable` rises by one as they arrive, `flySec` later: a trigger can light something there. When it shatters,
+     * the sparks for every entry that is left fly out at once.
+     */
+    sparks?: { countVariable: string; to: readonly (readonly PathPoint[])[]; flySec: number; landedVariable: string };
+    /** Small lights over some place, one lit for each count of the variable. Drawn once it has arrived, or is broken. */
     goalPips?: { at: PathPoint; variable: string; of: number };
 }
 
-export type LightPathPhase = 'swing' | 'warn' | 'fall' | 'wait' | 'roll' | 'stuck' | 'arrived';
+export type LightPathPhase = 'swing' | 'warn' | 'fall' | 'wait' | 'roll' | 'stuck' | 'arrived' | 'shattered';
 
 export interface LightPathState {
     config: LightPathDirectorConfig;
@@ -86,6 +97,9 @@ export interface LightPathState {
     quickened: Record<string, { from: number; to: number }>;
     /** By unit id, the world seconds in its light that have not healed yet. Missing: none. */
     warmedSec?: Record<string, number>;
+    /** How many entries of `sparks.to` sparks have left for, and the world seconds until those in the air arrive. Missing: none. */
+    sparksSent?: number;
+    sparksInAir?: number[];
 }
 
 /** Slack for comparing times and distances built up from many small steps. */
@@ -167,7 +181,7 @@ function land(state: LightPathState, ctx: DirectorContext): void {
 /** One tick of where the body is and what it is doing. */
 function moveBody(state: LightPathState, ctx: DirectorContext): void {
     const { engine, dt } = ctx;
-    const { swing, fall, roll } = state.config;
+    const { swing, fall, roll, shatters } = state.config;
     state.phaseSec += dt;
     const lasted = (seconds: number): boolean => state.phaseSec + EPSILON >= seconds;
 
@@ -195,6 +209,9 @@ function moveBody(state: LightPathState, ctx: DirectorContext): void {
             if (lasted(roll[state.leg]!.waitSec ?? 0)) startLeg(state, engine, state.leg + 1);
             return;
         case 'arrived':
+            if (shatters && getBattleVariable(engine, shatters.whenVariable) >= 1) enter(state, 'shattered');
+            return;
+        case 'shattered':
     }
 }
 
@@ -207,6 +224,10 @@ function carryLight(state: LightPathState, engine: EngineContext): void {
     const lightId = `${id}:light`;
     const { x, y } = state;
     const source = engine.lightSources.find((ls) => ls.id === lightId);
+    if (state.phase === 'shattered') {
+        if (source) source.active = false;
+        return;
+    }
     if (source) {
         Object.assign(source, { x, y, active: true, lightAmount: light.amount });
         return;
@@ -232,10 +253,11 @@ function carryLight(state: LightPathState, engine: EngineContext): void {
     );
 }
 
-function liftDark({ config: { id, liftsDark, light }, phase, x, y }: LightPathState, engine: EngineContext): void {
+function liftDark({ config: { id, liftsDark, light, shatters }, phase, x, y }: LightPathState, engine: EngineContext): void {
     if (!liftsDark) return;
+    const isOver = phase === 'shattered' || (phase === 'arrived' && !shatters);
     const circle = { kind: 'circle' as const, x, y, r: light.radius * CELL_SIZE };
-    engine.liftDarkFloor(id, phase === 'arrived' ? [] : cellsUnderShape(circle));
+    engine.liftDarkFloor(id, isOver ? [] : cellsUnderShape(circle));
 }
 
 /**
@@ -246,7 +268,7 @@ function quickenHeroes(state: LightPathState, engine: EngineContext): void {
     const { quickens } = state.config;
     if (!quickens) return;
     const near = (unit: Unit): boolean =>
-        unit.isAlive() && unit.isPlayerControlled() && Math.hypot(unit.x - state.x, unit.y - state.y) <= quickens.radiusPx;
+        state.phase !== 'shattered' && unit.isAlive() && unit.isPlayerControlled() && Math.hypot(unit.x - state.x, unit.y - state.y) <= quickens.radiusPx;
 
     for (const [unitId, { from, to }] of Object.entries(state.quickened)) {
         const unit = engine.getUnit(unitId) ?? engine.getCorpses().find((c) => c.unit.id === unitId)?.unit;
@@ -267,7 +289,7 @@ function quickenHeroes(state: LightPathState, engine: EngineContext): void {
 /** Time in the light counts for each hero by itself, and what they have of it is kept while they are out of it. */
 function healHeroes(state: LightPathState, { engine, dt }: DirectorContext): void {
     const { heals, light, id } = state.config;
-    if (!heals || dt <= 0) return;
+    if (!heals || dt <= 0 || state.phase === 'shattered') return;
     const warmed = (state.warmedSec ??= {});
     for (const unit of engine.units) {
         if (!unit.isAlive() || !unit.isPlayerControlled()) continue;
@@ -277,6 +299,24 @@ function healHeroes(state: LightPathState, { engine, dt }: DirectorContext): voi
         warmed[unit.id] = Math.max(0, sec - times * heals.everySec);
         if (times > 0) applyHeal(unit, times * heals.health, { eventBus: engine.eventBus, sourceUnitId: id });
     }
+}
+
+/** Sparks for every blow since the last tick, and the ones that arrive in this one. */
+function sendSparks(state: LightPathState, { engine, dt }: DirectorContext): void {
+    const { sparks } = state.config;
+    if (!sparks) return;
+    const { countVariable, landedVariable, to, flySec } = sparks;
+    const inAir = (state.sparksInAir ?? []).map((left) => left - dt);
+    const landed = inAir.filter((left) => left <= EPSILON).length;
+    if (landed > 0) setBattleVariable(engine, landedVariable, getBattleVariable(engine, landedVariable) + landed);
+    state.sparksInAir = inAir.filter((left) => left > EPSILON);
+
+    const due = state.phase === 'shattered' ? to.length : Math.min(to.length, Math.floor(getBattleVariable(engine, countVariable)));
+    for (let i = state.sparksSent ?? 0; i < due; i++) {
+        to[i]!.forEach((place, j) => engine.addEffect(sparkFlight(state, lightPathPointPx(place), flySec, i * 7 + j)));
+        state.sparksInAir.push(flySec);
+    }
+    state.sparksSent = Math.max(state.sparksSent ?? 0, due);
 }
 
 export const LIGHT_PATH_DIRECTOR = defineDirectorType<LightPathDirectorConfig, LightPathState>({
@@ -304,6 +344,7 @@ export const LIGHT_PATH_DIRECTOR = defineDirectorType<LightPathDirectorConfig, L
         liftDark(state, ctx.engine);
         quickenHeroes(state, ctx.engine);
         healHeroes(state, ctx);
+        sendSparks(state, ctx);
     },
     toJSON: (state) => structuredClone(state) as unknown as Record<string, unknown>,
     fromJSON: (data) => structuredClone(data) as unknown as LightPathState,
