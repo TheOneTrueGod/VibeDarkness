@@ -6,7 +6,7 @@
  * - Its clocks add up the ticks' own world time, so it stands still through a story pause.
  * - It rolls in straight lines and through anything: a leg across a solid tile is a mistake of the mission.
  * - The light is an ordinary one: it shows nothing on pitch dark floor (`game/lighting/pitchDark.ts`). With
- *   `clearsDark` it sweeps such floor clean until it has arrived.
+ *   `liftsDark` such floor is lit under it until it has arrived, and dark again behind it.
  */
 
 import { tryDamageOrBlock } from '../../../abilities/blockingHelpers';
@@ -51,10 +51,10 @@ export interface LightPathDirectorConfig {
     /** Then from here to there. `waitSec`: stuck for a while once it gets there. */
     roll: readonly { to: PathPoint; pxPerSec: number; waitSec?: number }[];
     /**
-     * Until it has arrived, dark that an attack left on the floor is gone wherever its full light passes
-     * (`engine.clearDarkFloor`).
+     * Until it has arrived, dark that an attack left on the floor does nothing while its full light is over it, and is
+     * back once it has moved on (`engine.liftDarkFloor`).
      */
-    clearsDark?: boolean;
+    liftsDark?: boolean;
     /** Heroes this near it walk this much faster (casting does not change). */
     quickens?: { radiusPx: number; speed: number };
     /** Set to 1 when it has landed, and when it has reached the last point. */
@@ -227,9 +227,10 @@ function carryLight(state: LightPathState, engine: EngineContext): void {
     );
 }
 
-function sweepDarkAway({ config: { clearsDark, light }, phase, x, y }: LightPathState, engine: EngineContext): void {
-    if (!clearsDark || phase === 'arrived') return;
-    engine.clearDarkFloor(cellsUnderShape({ kind: 'circle', x, y, r: light.radius * CELL_SIZE }));
+function liftDark({ config: { id, liftsDark, light }, phase, x, y }: LightPathState, engine: EngineContext): void {
+    if (!liftsDark) return;
+    const circle = { kind: 'circle' as const, x, y, r: light.radius * CELL_SIZE };
+    engine.liftDarkFloor(id, phase === 'arrived' ? [] : cellsUnderShape(circle));
 }
 
 /**
@@ -280,7 +281,7 @@ export const LIGHT_PATH_DIRECTOR = defineDirectorType<LightPathDirectorConfig, L
     tick(state, ctx) {
         moveBody(state, ctx);
         carryLight(state, ctx.engine);
-        sweepDarkAway(state, ctx.engine);
+        liftDark(state, ctx.engine);
         quickenHeroes(state, ctx.engine);
     },
     toJSON: (state) => structuredClone(state) as unknown as Record<string, unknown>,

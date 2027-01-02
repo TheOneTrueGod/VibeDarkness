@@ -23,6 +23,7 @@ import type { MapSegmentPOI, MapSegmentZone } from '../terrain/segmentSchema';
 import { OrderManager } from './managers/OrderManager';
 import type { LightTileGrid } from './lightTileGrid/LightTileGrid';
 import { LaneSurgeField } from './laneSurges/laneSurgeField';
+import { LiftedDark } from './lighting/liftedDark';
 import { PitchDarkField } from './lighting/pitchDark';
 import { TileDarknessField } from './lighting/tileDarkness';
 import { GroupManager } from './units/unitAI/groups/GroupManager';
@@ -96,11 +97,14 @@ export class GameState {
     /** Stored per-tile light levels, updated every LIGHT_TICK_INTERVAL engine ticks. */
     lightTileGrid: LightTileGrid | null = null;
 
+    /** Cells whose dark does nothing for now (not that of the edge). Serialized. The two fields below read it. */
+    liftedDark = new LiftedDark();
+
     /** Per-tile light absorption (Gather Light, shrouds). Serialized; see `game/lighting/AGENTS.md`. */
-    tileDarkness = new TileDarknessField();
+    tileDarkness = new TileDarknessField(this.liftedDark);
 
     /** Floor where no light reaches: for a while, or behind the dark edge. Serialized; see `game/lighting/AGENTS.md`. */
-    pitchDark = new PitchDarkField();
+    pitchDark = new PitchDarkField(this.liftedDark);
 
     /** Lane surges that lie on the floor by themselves. Serialized. */
     laneSurges = new LaneSurgeField();

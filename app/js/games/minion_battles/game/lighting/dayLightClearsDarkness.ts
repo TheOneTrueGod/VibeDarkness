@@ -19,7 +19,7 @@ type LitEngine = Pick<GameEngine, 'state' | 'lightLevelEnabled' | 'getAllLightSo
 /** Whether any of these DayLight sources gets as far as this tile, whatever the tile's own darkness then does to it. */
 function reaches(engine: LitEngine, sources: readonly LightSource[], col: number, row: number): boolean {
     const occlusion = engine.getLightOcclusion();
-    const own = engine.state.tileDarkness.get(col, row);
+    const own = engine.state.tileDarkness.dimmingAt(col, row);
     return sources.some((source) => {
         // Beyond its radius a source gives FireLight, unless it keeps its own type to the edge.
         const range = source.radius + source.emission;

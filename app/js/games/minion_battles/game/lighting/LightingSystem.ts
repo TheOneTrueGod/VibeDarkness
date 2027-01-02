@@ -67,7 +67,7 @@ export class LightingSystem {
                 grid.height,
                 (col, row) => terrain.blocksLightAt(col, row),
                 {
-                    darknessAt: (col, row) => this.engine.state.tileDarkness?.get(col, row) ?? 0,
+                    darknessAt: (col, row) => this.engine.state.tileDarkness?.dimmingAt(col, row) ?? 0,
                     darknessEpoch: () => this.engine.state.tileDarkness?.epoch ?? 0,
                     hasDarkness: () => !(this.engine.state.tileDarkness?.isEmpty() ?? true),
                 },
@@ -114,7 +114,7 @@ export class LightingSystem {
     private ambientAt(col: number, row: number): number {
         const ambient = this.engine.globalLightLevel;
         if (ambient <= 0) return ambient;
-        return Math.max(0, ambient - (this.engine.state.tileDarkness?.get(col, row) ?? 0));
+        return Math.max(0, ambient - (this.engine.state.tileDarkness?.dimmingAt(col, row) ?? 0));
     }
 
     getLightIntensity(col: number, row: number, type: LightType): number | null {

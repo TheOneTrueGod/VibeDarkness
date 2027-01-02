@@ -64,7 +64,7 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 - The slits beside the board are the dark's (`side` of the `wallTraps` director): no piece is hurt by them. Those of the prison wing still hit everybody.
 - Every attack of his sets `warningSeenInDark`: most of the fight is on dark floor.
 - The sweep takes him to a hero and back (`approach` in `defineMarkedStrike`), through walls and whatever stands between. An interrupted one leaves him where he is then. The marks are made when he has arrived: a walk out of them counts from there, so `KING_SWEEP.windupSec` is all the time a hero has. It has its own damage, less than `KING_BIG_DAMAGE`.
-- The chandelier sweeps the floor his blows darkened (Devoured Light, Falling Dark) clean while it swings and all the way to the altar (`KING_CHANDELIER.clearsDark`). Once it is there it no longer does, or the altar fight would have a spot he cannot darken. The dark behind the edge stays.
+- The floor his blows darkened (Devoured Light, Falling Dark) is not dark while the chandelier's light is over it, and is again once it has moved on, all the way to the altar (`KING_CHANDELIER.liftsDark`). The dark's time runs on meanwhile. Once the chandelier is there it no longer does this, or the altar fight would have a spot he cannot darken. The dark behind the edge stays.
 - His dark shots (edge, bursts, crown) wear stone down: `DARK_SHOT.rockHitsToBreak` of them break a tile, and never Brick. The great hall's tables are stone, here and in The Crossroads (`greatHallStoneTables`), so they are cover that gives way; the cells of its crystals stay Brick.
 - A shadow wave crosses the whole map, up to the walls, and lies there for about 5 seconds (`KING_WAVE`) while he goes on with his script. So whatever he casts next has to leave room beside it, and a change of room or a stagger does not take it away.
 - The altar is a `Crystal`, and a hero on a crystal's own tile is out of sight for every enemy but a scripted boss (`findEnemies`, `seesProtected`). His ghosts leave them alone.
@@ -75,7 +75,7 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 
 1. Two missions, split at the gate before the great hall.
 2. One pulse per cut, not per shadow: none is loose any more, and they came home. Until then he does not cut again.
-3. Guarding takes 5 s in the throne room and great hall, 10 s in the nave and at the altar. One shadow per hero.
+3. Guarding takes 9 s in the throne room and great hall, 14 s in the nave and at the altar, and then 4 s beside the shadow. One shadow per hero.
 4. Every ghost that reaches your shadow takes 3 life and then 3 max health from you (`biteTakes`); no shield or block helps. Ribbons run from the shadow to you when it happens (`game/tornShadows/tornShadowVfx.ts`). They never eat it: it stays loose until you win it back. It drifts slowly to its owner once it is down, so one in the dark or under his shadow comes out by itself. It is slower than the dark edge while that moves (`driftPxPerSec`), and gets out when it rests. While it is gone you deal half damage. One still loose when the room changes goes back to its owner, and does not count as come home (`freeWhenRises: king_room`), or it would be left behind in the deadly dark.
 5. The altar lights the six chapel crystals when it wakes.
 6. Walls, pillars and raised shields are cover from the shadow waves, for whoever is behind them (`abilities/laneCover.ts`). A shield stops the push as well as the damage, as everywhere in the game.

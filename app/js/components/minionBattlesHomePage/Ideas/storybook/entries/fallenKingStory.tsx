@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { Application, Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { cellsUnderShape } from '../../../../../games/minion_battles/abilities/darkenFloor';
 import { reachesBefore } from '../../../../../games/minion_battles/abilities/laneCover';
 import { laneSurgeLifeSeconds, laneSurgeSpan, type LaneSurgeLive } from '../../../../../games/minion_battles/abilities/CastBehaviours/LaneSurgeBehaviour';
 import { applyKinematicEase } from '../../../../../games/minion_battles/abilities/CastBehaviours/kinematicTravelMath';
@@ -50,6 +51,7 @@ import { SpecialTileRenderer } from '../../../../../games/minion_battles/game/Ga
 import { TileDarknessRenderer } from '../../../../../games/minion_battles/game/GameRenderer/renderers/TileDarknessRenderer';
 import { TornShadowRenderer, type TornShadowScene } from '../../../../../games/minion_battles/game/GameRenderer/renderers/TornShadowRenderer';
 import { shadowBiteEffects } from '../../../../../games/minion_battles/game/tornShadows/tornShadowVfx';
+import { LiftedDark } from '../../../../../games/minion_battles/game/lighting/liftedDark';
 import { PitchDarkField } from '../../../../../games/minion_battles/game/lighting/pitchDark';
 import { TileDarknessField } from '../../../../../games/minion_battles/game/lighting/tileDarkness';
 import type { SpecialTile } from '../../../../../games/minion_battles/game/specialTiles/SpecialTile';
@@ -91,7 +93,7 @@ interface Pose {
     ghost?: Point;
     lamps?: readonly LightPathView[];
     /** Floor that is pitch dark until then (on the loop's clock). */
-    dark?: { cells: readonly { col: number; row: number }[]; until: number };
+    dark?: { cells: readonly { col: number; row: number }[]; until: number; lifted?: readonly { col: number; row: number }[] };
     warn?: (pen: LabelledPreviewGraphics) => void;
 }
 
@@ -338,33 +340,30 @@ const DEVOURED = tilePattern('rays', { col: 10, row: 4 }, 1).filter(
     ({ col, row }) => col >= 3 && col <= 18 && row >= 2 && row <= 13,
 );
 
-/** Dark floor under the chandelier's whole swing. What its light has passed over is clean. */
-const WIPE_SECONDS = KING_CHANDELIER.swing.periodSec;
-const WIPE_SWING = { ...KING_CHANDELIER.swing, hook: { col: 10.5, row: 8 } };
-const WIPED = tilePattern('rays', { col: 10, row: 8 }, 1).filter(({ col, row }) => col >= 3 && col <= 18 && row >= 2 && row <= 13);
-const wipedAt = WIPED.map((cell) => {
-    const { x, y } = at(cell.col, cell.row);
-    for (let t = 0; t < WIPE_SECONDS; t += 0.05) {
-        const lit = lightPathSwingAt(WIPE_SWING, t);
-        if (Math.hypot(lit.x - x, lit.y - y) <= LAMP_LIGHT) return t;
-    }
-    return Infinity;
-});
+/** Dark floor under the chandelier's whole swing. None of it shows while its light is over it. */
+const LIFT_SECONDS = KING_CHANDELIER.swing.periodSec;
+const LIFT_SWING = { ...KING_CHANDELIER.swing, hook: { col: 10.5, row: 8 } };
+const LIFT_FLOOR = tilePattern('rays', { col: 10, row: 8 }, 1).filter(({ col, row }) => col >= 3 && col <= 18 && row >= 2 && row <= 13);
 
-function wipe(t: number): Pose {
+function lift(t: number): Pose {
+    const lit = lightPathSwingAt(LIFT_SWING, t);
     return {
         king: at(10.5, 2.4),
         heroes: [at(6, 11)],
-        dark: { cells: WIPED.filter((_, i) => wipedAt[i]! > t), until: WIPE_SECONDS + 2 },
+        dark: {
+            cells: LIFT_FLOOR,
+            until: LIFT_SECONDS + 2,
+            lifted: cellsUnderShape({ kind: 'circle', ...lit, r: LAMP_LIGHT }),
+        },
         lamps: [{
             id: 'lamp',
             look: 'chandelier',
-            ...lightPathSwingAt(WIPE_SWING, t),
+            ...lit,
             phase: 'swing',
             progress: 0,
             radiusPx: LAMP_LIGHT,
             tilt: Math.sin(t * 9) * 0.12,
-            hook: { x: WIPE_SWING.hook.col * CELL_SIZE, y: WIPE_SWING.hook.row * CELL_SIZE },
+            hook: { x: LIFT_SWING.hook.col * CELL_SIZE, y: LIFT_SWING.hook.row * CELL_SIZE },
             crush: null,
             goalPips: null,
         }],
@@ -399,7 +398,7 @@ const PIECES: readonly Piece[] = [
         effects: () => shadowBiteEffects({ id: 'shadow0', ...BITTEN }, { id: 'hero0', ...HERO }).map((effect) => ({ at: BITE_AT, effect })),
     },
     { id: 'lamp', name: 'The chandelier', note: 'It swings, warns, falls, lies still, rolls, sticks and arrives.', seconds: LAMP_SECONDS, pose: lamp },
-    { id: 'wipe', name: 'The chandelier over dark floor', note: 'Until it has reached the altar, it takes the dark his blows left off the floor its light passes over.', seconds: WIPE_SECONDS, pose: wipe },
+    { id: 'lift', name: 'The chandelier over dark floor', note: 'The dark his blows left on the floor is gone while its light is over it, and comes back behind it.', seconds: LIFT_SECONDS, pose: lift },
     { id: 'altar', name: "The altar's lights", note: 'One more is lit with every pulse.', seconds: ALTAR_PULSES_TO_WIN + 1, pose: altar },
     {
         id: 'reach',
@@ -576,7 +575,9 @@ function KingStage({ piece, zoom, look }: { piece: Piece; zoom: number; look: Lo
                         paintNight(night, depth, lights, scene.edge ?? undefined);
                     }
 
-                    const pitchDark = new PitchDarkField();
+                    const liftedDark = new LiftedDark();
+                    liftedDark.hold('lamp', pose.dark?.lifted ?? []);
+                    const pitchDark = new PitchDarkField(liftedDark);
                     if (pose.dark && t < pose.dark.until) pitchDark.addCells(pose.dark.cells, pose.dark.until);
                     const stand = { state: { pitchDark, tileDarkness: new TileDarknessField() }, gameTime: t } as unknown as GameEngine;
                     floorDark.render(stand, (now - before) / 1000);

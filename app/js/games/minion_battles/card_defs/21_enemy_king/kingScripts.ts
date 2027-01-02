@@ -9,7 +9,7 @@
  *   Only his waves lie on the floor for 5 seconds more, beside whatever comes next.
  * - Lengths of the casts in seconds, for tuning: sweep 2.4, wave 2.4 (in turn 4.6), devour 2, falling dark 1.9, sever
  *   2.2, decree 3.5, eclipse 2.9, crown 3.5 and 0.8 more with every pulse, short crown 2.5, call 0.5. From the cut to
- *   the first shadow home it takes 7.7 seconds, and 12.7 with the long guard.
+ *   the first shadow home it takes 13.7 seconds, and 18.7 with the long guard.
  *
  * Unit defs import this file, so it must only import types, constants and plain data helpers.
  */
@@ -111,7 +111,7 @@ export const KING_SCRIPT: AttackScriptDef = {
 
 // --- Part two: from the great hall to the altar ------------------------------------------------------
 
-/** One round of guarding at the altar, about 30 seconds. All he does during the guard leaves room to stand by a shadow. */
+/** One round of guarding at the altar, about 36 seconds. All he does during the guard leaves room to stand by a shadow. */
 const ALTAR_LOOP: readonly AttackScriptStep[] = [
     { cast: KING_CROWN_ID },
     { stalk: 1 },
@@ -121,7 +121,11 @@ const ALTAR_LOOP: readonly AttackScriptStep[] = [
     { stalk: 1.25 },
     { cast: KING_SHORT_CROWN_ID },
     { stalk: 1.25 },
+    call,
+    { stalk: 2.5 },
     { cast: KING_DEVOUR_ALTAR_ID },
+    { stalk: 2.5 },
+    call,
     { stalk: 2.5 },
     // With a shadow still out there is nowhere to run to.
     { cast: KING_ECLIPSE_ID, unlessVariable: KING_SHADOWS_OUT_VARIABLE },
@@ -162,6 +166,8 @@ export const KING_LAST_SCRIPT: AttackScriptDef = {
                 { stalk: 2 },
                 { cast: KING_LONG_SEVER_ID },
                 { stalk: 2.6 },
+                call,
+                { stalk: 3.4 },
                 call,
                 { stalk: 3.4 },
                 call,

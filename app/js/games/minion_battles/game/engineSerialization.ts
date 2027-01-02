@@ -14,6 +14,7 @@ import type { TerrainManager } from '../terrain/TerrainManager';
 import { NinjutsuManager } from './ninjutsu/NinjutsuManager';
 import { LightTileGrid } from './lightTileGrid/LightTileGrid';
 import { LaneSurgeField } from './laneSurges/laneSurgeField';
+import { LiftedDark } from './lighting/liftedDark';
 import { PitchDarkField } from './lighting/pitchDark';
 import { TileDarknessField } from './lighting/tileDarkness';
 import { TerrainLayerManager } from './TerrainLayerManager';
@@ -173,6 +174,7 @@ export function serializeEngine(engine: GameEngine): SerializedGameState {
         lightTileGrid: engine.state.lightTileGrid?.toJSON() ?? null,
         ...(engine.state.tileDarkness.isEmpty() ? {} : { tileDarkness: engine.state.tileDarkness.toJSON() }),
         ...(engine.state.pitchDark.isEmpty() ? {} : { pitchDark: engine.state.pitchDark.toJSON() }),
+        ...(engine.state.liftedDark.isEmpty() ? {} : { liftedDark: engine.state.liftedDark.toJSON() }),
         ...(engine.state.laneSurges.isEmpty() ? {} : { laneSurges: engine.state.laneSurges.toJSON() }),
         nextObjectId: engine.objectIdSeq,
         mapPOIs: engine.mapPOIs,
@@ -416,8 +418,10 @@ export function deserializeEngine(
     engine.state.lightTileGrid = data.lightTileGrid ? LightTileGrid.fromJSON(data.lightTileGrid) : null;
 
     // Restore tile darkness and pitch dark (missing = none)
-    engine.state.tileDarkness = TileDarknessField.fromJSON(data.tileDarkness);
-    engine.state.pitchDark = PitchDarkField.fromJSON(data.pitchDark);
+    const liftedDark = LiftedDark.fromJSON(data.liftedDark);
+    engine.state.liftedDark = liftedDark;
+    engine.state.tileDarkness = TileDarknessField.fromJSON(data.tileDarkness, liftedDark);
+    engine.state.pitchDark = PitchDarkField.fromJSON(data.pitchDark, liftedDark);
     engine.state.laneSurges = LaneSurgeField.fromJSON(data.laneSurges);
 
     // Restore map POIs (needed for networked lanternite nest spawning)

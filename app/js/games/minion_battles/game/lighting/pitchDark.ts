@@ -7,8 +7,9 @@
  *   `nightfall` director moves it.
  *
  * Not the same as tile darkness (`tileDarkness.ts`), which dims the light that enters a tile and stays until DayLight
- * wears it away. Pitch dark ignores every light, also DayLight, and ends by itself, or when `engine.clearDarkFloor`
- * takes it away. Light passes over it: it is no wall.
+ * wears it away. Pitch dark ignores every light, also DayLight, and ends by itself. Light passes over it: it is no wall.
+ *
+ * Cells that are dark for a while can be lifted for now (`liftedDark.ts`): then they are not dark, until they are let go.
  *
  * Change it through `engine.addPitchDark` / `engine.setDarkEdge`. Read it through `engine.isPitchDark`, or just ask for
  * the light: `LightingSystem` answers 0 on these cells.
@@ -16,6 +17,7 @@
 
 import { CELL_SIZE } from '../../terrain/TerrainGrid';
 import type { GridCell } from '../../terrain/playerMovePath';
+import { LiftedDark } from './liftedDark';
 
 /** Everything below `atPx` (world px) on `axis` is dark: the dark comes from the west (`x`) or from the north (`y`). */
 export interface DarkEdge {
@@ -39,6 +41,8 @@ export class PitchDarkField {
     private edge: DarkEdge | null = null;
     private _epoch = 0;
 
+    constructor(private readonly lifted = new LiftedDark()) {}
+
     /**
      * Bumped whenever a cell turns dark or light again (not for every px the edge moves); caches key on it. The light
      * itself needs no cache here: walls' masks and tile darkness do not depend on pitch dark, so a moving edge
@@ -60,9 +64,9 @@ export class PitchDarkField {
         }
     }
 
-    /** These cells are no longer dark for a while. What lies behind the edge stays dark. */
-    removeCells(cells: readonly GridCell[]): void {
-        for (const { col, row } of cells) if (this.cells.delete(`${col},${row}`)) this._epoch++;
+    /** These cells were lifted or let go. */
+    onLiftChanged(cells: readonly GridCell[]): void {
+        if (cells.some(({ col, row }) => this.cells.has(`${col},${row}`))) this._epoch++;
     }
 
     setEdge(edge: DarkEdge | null): void {
@@ -87,16 +91,16 @@ export class PitchDarkField {
 
     isDark(col: number, row: number): boolean {
         if (this.edge && (this.edge.axis === 'x' ? col : row) < coveredBy(this.edge)) return true;
-        return this.cells.size > 0 && this.cells.has(`${col},${row}`);
+        return this.cells.size > 0 && this.cells.has(`${col},${row}`) && !this.lifted.has(col, row);
     }
 
     isEmpty(): boolean {
         return this.edge === null && this.cells.size === 0;
     }
 
-    /** Cells that are dark for a while, and until when (not those behind the edge). For drawing. */
-    timedCells(): Iterable<{ col: number; row: number; until: number }> {
-        return this.cells.values();
+    /** Cells that are dark for a while, and until when: not those behind the edge, nor any that are lifted. For drawing. */
+    timedCells(): { col: number; row: number; until: number }[] {
+        return [...this.cells.values()].filter(({ col, row }) => !this.lifted.has(col, row));
     }
 
     toJSON(): SerializedPitchDark {
@@ -106,8 +110,8 @@ export class PitchDarkField {
         };
     }
 
-    static fromJSON(data: SerializedPitchDark | undefined): PitchDarkField {
-        const field = new PitchDarkField();
+    static fromJSON(data: SerializedPitchDark | undefined, lifted?: LiftedDark): PitchDarkField {
+        const field = new PitchDarkField(lifted);
         for (const { col, row, until } of data?.cells ?? []) field.addCells([{ col, row }], until);
         field.setEdge(data?.edge ?? null);
         return field;

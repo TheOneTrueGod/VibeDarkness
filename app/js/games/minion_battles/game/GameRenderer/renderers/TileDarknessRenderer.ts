@@ -54,7 +54,7 @@ interface PitchDarkCell {
 /**
  * Draws dark puffs on every tile with Darkness (`engine.state.tileDarkness`), and near-black floor with puffs along
  * its rim where it is pitch dark for a while (`engine.state.pitchDark`; what is behind the dark edge is not drawn
- * here). Reads game state only; the puffs' motion is wall-clock and never feeds back into the simulation. The lists
+ * here). Dark that is lifted for now (`game/lighting/liftedDark.ts`) is not drawn. Reads game state only; the puffs' motion is wall-clock and never feeds back into the simulation. The lists
  * are rebuilt when their field's `epoch` changes; the Graphics is redrawn each frame for tiles on screen (the puffs
  * drift).
  */
@@ -94,7 +94,7 @@ export class TileDarknessRenderer {
         if (field !== this.builtForField || field.epoch !== this.builtForEpoch) {
             this.builtForField = field;
             this.builtForEpoch = field.epoch;
-            this.tiles = field.entries().map((e) => ({ ...e, seed: tileDarknessSeed(e.col, e.row) }));
+            this.tiles = field.shownEntries().map((e) => ({ ...e, seed: tileDarknessSeed(e.col, e.row) }));
         }
 
         for (const tile of this.tiles) {
@@ -110,7 +110,7 @@ export class TileDarknessRenderer {
         if (field !== this.pitchDarkField || field.epoch !== this.pitchDarkEpoch) {
             this.pitchDarkField = field;
             this.pitchDarkEpoch = field.epoch;
-            this.pitchDarkCells = Array.from(field.timedCells(), (timed) => ({ timed, rim: rimOf(field, timed.col, timed.row) }));
+            this.pitchDarkCells = field.timedCells().map((timed) => ({ timed, rim: rimOf(field, timed.col, timed.row) }));
         }
         if (this.pitchDarkCells.length === 0) return;
 

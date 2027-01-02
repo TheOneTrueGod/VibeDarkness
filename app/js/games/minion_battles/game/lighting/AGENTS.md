@@ -41,7 +41,7 @@ A per-tile light-absorption field (`tileDarkness.ts`, `GameState.tileDarkness`).
 
 ## Pitch dark
 
-Floor where no light reaches, whatever shines on it, DayLight included (`pitchDark.ts`, `GameState.pitchDark`). Every light query answers 0 there; it is not a wall, so light passes over it. Two kinds: cells for some seconds (`engine.addPitchDark`), and everything behind a straight line, the dark edge (`engine.setDarkEdge`, moved by the `nightfall` director). Unlike tile darkness it ends by itself and does not dim light. `engine.clearDarkFloor(cells)` takes both kinds of dark off cells at once (not what the edge covers): a moving light with `clearsDark` does (`directors/lightPath`).
+Floor where no light reaches, whatever shines on it, DayLight included (`pitchDark.ts`, `GameState.pitchDark`). Every light query answers 0 there; it is not a wall, so light passes over it. Two kinds: cells for some seconds (`engine.addPitchDark`), and everything behind a straight line, the dark edge (`engine.setDarkEdge`, moved by the `nightfall` director). Unlike tile darkness it ends by itself and does not dim light.
 
 ## Timed light fades
 
@@ -56,6 +56,12 @@ A "light emitter" that abilities can target (Devour Light, Lay Hands) is a deplo
 A special tile def with `proximityActivation` (`storylines/specialTileDefs.ts`) starts `dormant`: it emits no light, is not an AI light, defend point or active emitter. `SpecialTileManager.tickProximityActivations` fills `activationProgress` (world time) while a living player-controlled unit is within `radiusTiles` (Chebyshev) and drains it otherwise; at full the tile wakes for good, its `emitsLight` takes over and `special_tile_activated` fires. `SpecialTileRenderer` draws the progress ring for any such tile. A def with `visibleInDarkness` (wall crystals) is drawn above the darkness and fog overlays, so unlit crystals still show in the dark. A def with `litWhileDormant` (seals) is a beacon: its `emitsLight` shines while dormant too. Ask `isSpecialTileShining` whether a tile gives light, never `dormant`. Rune glyphs show only in FireLight (`runeRevealingLight`).
 
 `WallCrystal` is the first user (`CourtCrystal` is the same in a grander look): FireLight (lights the way, no DayLight damage), 2 s within 2 tiles. Castle missions spread them along walls with `terrain/mapTools/wallLightSpots.ts` (see `missions/castle/AGENTS.md`).
+
+## Lifted dark
+
+`engine.liftDarkFloor(sourceId, cells)`: tile darkness and timed pitch dark on those cells do nothing and are not drawn, until the source holds other cells (`liftedDark.ts`, `GameState.liftedDark`). Nothing is removed and its time runs on, so what is left comes back. The dark behind the edge cannot be lifted. A moving light with `liftsDark` does it (`directors/lightPath`).
+
+`getTileDarkness` still answers the darkness that is there; what dims light is `TileDarknessField.dimmingAt`. Draw from `timedCells()` and `shownEntries()`, which leave lifted cells out.
 
 ## Two-grid design — critical distinction
 
@@ -76,6 +82,7 @@ The code currently lives in `GameEngine.ts` and related files; this folder is th
 |------|------|
 | `game/lighting/lightTypes.ts` | `LightType`, render priority, tints, visibility helper |
 | `game/lighting/pitchDark.ts` | Floor no light reaches: timed cells and the dark edge |
+| `game/lighting/liftedDark.ts` | Cells whose dark does nothing for now |
 | `game/lighting/dayLightDamage.ts` | DayLight DoT constants + tick |
 | `game/lighting/dayLightClearsDarkness.ts` | DayLight wearing tile darkness away |
 | `game/lighting/dayLightVfx.ts` | DayLight combat VFX constants, disk-pulse envelope, tile collect |

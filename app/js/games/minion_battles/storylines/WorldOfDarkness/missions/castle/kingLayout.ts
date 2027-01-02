@@ -368,7 +368,7 @@ const HALL_EDGE_STOPS_AT_PX = 5 * CELL_SIZE;
 /** The dark waits here for the chapel's lights to catch fire. */
 const CHAPEL_EDGE_STOPS_AT_PX = firstChapelLightPx - KING_EDGE.holdBackPx;
 /** One round of guarding at the altar, about as long as the king's loop there (`kingScripts.ts`). */
-const ALTAR_CYCLE_SEC = 30;
+const ALTAR_CYCLE_SEC = 36;
 
 /** Every crystal and the altar. Only the great hall's burn. Nobody can wake the others by standing near them. */
 export function lastLightLights(): SpecialTilePlacement[] {
@@ -411,7 +411,7 @@ function steadyGhosts(
 
 /** The chandelier, the lights and the dark of all three rooms, and what comes out of the dark. The chandelier first: the dark follows it. */
 export function lastLightDirectors(): DirectorConfig[] {
-    const { light, swing, fall, quickens, clearsDark } = KING_CHANDELIER;
+    const { light, swing, fall, quickens, liftsDark } = KING_CHANDELIER;
     return [
         {
             type: 'lightPath',
@@ -421,7 +421,7 @@ export function lastLightDirectors(): DirectorConfig[] {
             swing: { ...swing, hook: CHANDELIER_HOOK },
             fall: { ...fall, whenVariable: KING_HALL_DARK_VARIABLE, abilityId: FALLING_CHANDELIER_ID },
             roll: CHANDELIER_WAY,
-            clearsDark,
+            liftsDark,
             quickens,
             fallenVariable: KING_CHANDELIER_DOWN_VARIABLE,
             arrivedVariable: KING_ALTAR_AWAKE_VARIABLE,

@@ -228,14 +228,17 @@ export interface EngineContext {
      */
     addTileDarkness(col: number, row: number, amount: number, source?: { unitId?: string; abilityId?: string }): void;
 
-    /** Darkness on a tile (0 when none). */
+    /** Darkness on a tile, also while it is lifted (0 when none). */
     getTileDarkness(col: number, row: number): number;
 
     /** No light reaches these cells for this many world seconds, whatever shines on them (`game/lighting/pitchDark.ts`). */
     addPitchDark(cells: readonly GridCell[], seconds: number): void;
 
-    /** Takes away all dark that was left on these cells: pitch dark for a while, and Darkness. Not what lies behind the dark edge. */
-    clearDarkFloor(cells: readonly GridCell[]): void;
+    /**
+     * From now on this source holds these cells and no others: pitch dark for a while and Darkness on them do nothing and
+     * are not drawn, until it lets go (`game/lighting/liftedDark.ts`). Not what lies behind the dark edge.
+     */
+    liftDarkFloor(sourceId: string, cells: readonly GridCell[]): void;
 
     /** Everything behind this line is pitch dark; null for none. The `nightfall` director moves it. */
     setDarkEdge(edge: DarkEdge | null): void;

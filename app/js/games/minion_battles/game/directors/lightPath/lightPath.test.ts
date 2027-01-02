@@ -130,32 +130,32 @@ describe('lightPath director', () => {
         }
     });
 
-    it('sweeps dark off the floor its light passes over until it has arrived, if it is told to', () => {
+    it('lifts dark off the floor while its light is over it, until it has arrived, if it is told to', () => {
         /** At the top of its swing, and so only reached on the way. */
         const TOP: GridCell = { col: 5, row: 1 };
         const FAR: GridCell = { col: 2, row: 14 };
         const GOAL: GridCell = { col: 10, row: 10 };
         /** On its way once it rolls. */
         const AHEAD: GridCell = { col: 9, row: 5 };
-        const isDark = (engine: GameEngine, { col, row }: GridCell) => engine.isPitchDark(col, row) || engine.getTileDarkness(col, row) > 0;
-        for (const clearsDark of [true, false]) {
-            const engine = setup(undefined, { ...CONFIG, clearsDark });
-            for (const cell of [TOP, FAR, AHEAD]) {
-                engine.addPitchDark([cell], 1000);
-                engine.addTileDarkness(cell.col, cell.row, 3);
-            }
+        const isDark = (engine: GameEngine, { col, row }: GridCell) => engine.isPitchDark(col, row);
+        for (const liftsDark of [true, false]) {
+            const engine = setup(undefined, { ...CONFIG, liftsDark });
+            engine.addPitchDark([TOP, FAR, AHEAD], 1000);
             tick(engine);
             expect(isDark(engine, TOP)).toBe(true);
             for (let i = 0; i < 10; i++) tick(engine);
-            expect(isDark(engine, TOP)).toBe(!clearsDark);
+            expect(isDark(engine, TOP)).toBe(!liftsDark);
+            save(engine);
+            expect(isDark(engine, TOP)).toBe(!liftsDark);
             expect(isDark(engine, FAR)).toBe(true);
             setBattleVariable(engine, 'down', 1);
             runUntil(engine, 'roll');
             expect(isDark(engine, AHEAD)).toBe(true);
             runUntil(engine, 'stuck');
-            expect(isDark(engine, AHEAD)).toBe(!clearsDark);
-            // Once it is there, dark that falls round it stays.
+            expect(isDark(engine, AHEAD)).toBe(!liftsDark);
+            // It has moved on from both. Once it is there, dark that falls round it is dark.
             runUntil(engine, 'arrived');
+            for (const cell of [TOP, AHEAD]) expect(isDark(engine, cell)).toBe(true);
             engine.addPitchDark([GOAL], 1000);
             tick(engine);
             expect(isDark(engine, GOAL)).toBe(true);

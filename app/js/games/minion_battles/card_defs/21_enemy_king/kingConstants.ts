@@ -224,11 +224,11 @@ export const KING_CALL = { windupSec: 0.3, recoverSec: 0.2 } as const;
 // --- Torn shadows -----------------------------------------------------------------
 export const KING_SEVER = { windupSec: 1.5, recoverSec: 0.7, radius: 40 } as const;
 
-/** Five seconds of guarding. */
+/** Nine seconds of guarding, then four beside it. His script is timed around both (`kingScripts.ts`). */
 export const KING_TORN_SHADOW: TornShadowSettings = {
     characterId: TORN_SHADOW_CHARACTER_ID,
-    guardSec: 5,
-    reclaimSec: 2,
+    guardSec: 9,
+    reclaimSec: 4,
     reclaimReachPx: 66,
     biteTakes: { life: 3, injury: 3 },
     flingPx: 5.5 * CELL_SIZE,
@@ -242,10 +242,10 @@ export const KING_TORN_SHADOW: TornShadowSettings = {
     weakness: 0.5,
     freeWhenRises: KING_ROOM_VARIABLE,
 };
-/** So close to the altar the dark holds on twice as long, and its ghosts come a little slower. */
+/** So close to the altar the dark holds on five seconds longer, and its ghosts come a little slower. */
 export const KING_TORN_SHADOW_LONG: TornShadowSettings = {
     ...KING_TORN_SHADOW,
-    guardSec: 2 * KING_TORN_SHADOW.guardSec,
+    guardSec: KING_TORN_SHADOW.guardSec + 5,
     haunt: { ...KING_TORN_SHADOW.haunt, everySec: 1.9 },
 };
 
@@ -297,8 +297,8 @@ export const KING_ESCAPE = {
 export const KING_CHANDELIER = {
     light: { amount: 6, radius: 2.5 },
     swing: { reachPx: { x: 84, y: 150 }, periodSec: 15 },
-    /** It sweeps the dark his blows leave off the floor, all the way to the altar. Once there it no longer does. */
-    clearsDark: true,
+    /** The dark his blows leave on the floor does nothing under it, all the way to the altar. Once there it no longer helps. */
+    liftsDark: true,
     fall: { warnSec: 1.6, fallSec: 0.6, crushRadiusPx: 54, damage: KING_BIG_DAMAGE, waitSec: 1.5 },
     hallPxPerSec: 80,
     yardPxPerSec: 34,

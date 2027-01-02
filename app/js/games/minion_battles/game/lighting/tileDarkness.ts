@@ -5,7 +5,12 @@
  * .getAttenuation` and `computeLightChannelGrid`). It is additive and is serialized with the checkpoint.
  * It stays until DayLight wears it away (`dayLightClearsDarkness.ts`). Change it through
  * `engine.addTileDarkness` / `removeTileDarkness`, not by mutating the field directly.
+ *
+ * While a tile is lifted (`liftedDark.ts`) its darkness is still there, but dims nothing and is not drawn.
  */
+
+import type { GridCell } from '../../terrain/playerMovePath';
+import { LiftedDark } from './liftedDark';
 
 export interface SerializedTileDarknessEntry {
     col: number;
@@ -21,6 +26,8 @@ const CLEAR_BELOW = 1e-6;
 export class TileDarknessField {
     private readonly amounts = new Map<string, SerializedTileDarknessEntry>();
     private _epoch = 0;
+
+    constructor(private readonly lifted = new LiftedDark()) {}
 
     /** Bumped on every change; caches key on it. */
     get epoch(): number {
@@ -55,9 +62,19 @@ export class TileDarknessField {
         return 0;
     }
 
-    /** Darkness on a tile; 0 when none. */
+    /** Darkness on a tile, lifted or not; 0 when none. */
     get(col: number, row: number): number {
         return this.amounts.get(`${col},${row}`)?.amount ?? 0;
+    }
+
+    /** How much a tile dims light right now: its darkness, or 0 while it is lifted. */
+    dimmingAt(col: number, row: number): number {
+        return this.lifted.has(col, row) ? 0 : this.get(col, row);
+    }
+
+    /** These tiles were lifted or let go. */
+    onLiftChanged(cells: readonly GridCell[]): void {
+        if (cells.some(({ col, row }) => this.amounts.has(`${col},${row}`))) this._epoch++;
     }
 
     isEmpty(): boolean {
@@ -71,12 +88,17 @@ export class TileDarknessField {
             .sort((a, b) => a.row - b.row || a.col - b.col);
     }
 
+    /** The tiles that dim light right now. For drawing. */
+    shownEntries(): SerializedTileDarknessEntry[] {
+        return this.entries().filter(({ col, row }) => !this.lifted.has(col, row));
+    }
+
     toJSON(): SerializedTileDarknessEntry[] {
         return this.entries();
     }
 
-    static fromJSON(data: SerializedTileDarknessEntry[] | undefined): TileDarknessField {
-        const field = new TileDarknessField();
+    static fromJSON(data: SerializedTileDarknessEntry[] | undefined, lifted?: LiftedDark): TileDarknessField {
+        const field = new TileDarknessField(lifted);
         for (const e of data ?? []) if (e.amount > 0) field.amounts.set(`${e.col},${e.row}`, { ...e });
         return field;
     }

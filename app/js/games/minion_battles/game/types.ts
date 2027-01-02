@@ -221,6 +221,8 @@ export interface SerializedGameState {
     tileDarkness?: { col: number; row: number; amount: number; full?: number }[];
     /** Floor where no light reaches (omitted when there is none). */
     pitchDark?: import('./lighting/pitchDark').SerializedPitchDark;
+    /** Cells whose dark does nothing for now (omitted when there are none). */
+    liftedDark?: import('./lighting/liftedDark').SerializedLiftedDark;
     /** Lane surges lying on the floor (omitted when there are none). */
     laneSurges?: import('./laneSurges/laneSurgeField').SerializedLaneSurges;
     /** Ground/air terrain effect overlays (bramble, etc.). Legacy rock floor effects migrate on load. */
