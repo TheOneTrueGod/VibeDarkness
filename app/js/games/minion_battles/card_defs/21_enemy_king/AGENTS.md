@@ -26,7 +26,7 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 |---|---|---|
 | Part one, 1 | Throne room | The party: lights crystals, turns both winches and leaves by the south door. His Decree takes one pair of crystals at a time (the pair behind the throne dies by itself first). |
 | Part one, 2 | Board | Crystals die on the clock among chess pieces and slits. With the third-last the gate opens, and it is an escape: more of everything until the party is through. |
-| Part two, 1 | Great hall | Crystals die; then the chandelier comes down. Ghosts and shots come out of the edge from the start (`KING_STEADY_GHOSTS`, `KING_HALL_SHOTS`). |
+| Part two, 1 | Great hall | Crystals die, and the chandelier's hook moves east as the dark comes in; then it comes down. Ghosts and shots come out of the edge from the start (`KING_STEADY_GHOSTS`, `KING_HALL_SHOTS`). |
 | Part two, 2 | Churchyard | The chandelier rolls out and sticks between the plants in front of the chapel. His barrage (`KING_BARRAGE`) comes down round it. Each lump knocks sparks out of it that light the next chapel crystal (`KING_SPARKS_LIGHT`), to call the party on, and the last one breaks it. |
 | Part two, 3 | Nave | The chapel crystals die one after another (`KING_NAVE`). The dark follows, and ghosts and wolves wait between the pews. |
 | Part two, 4 | Altar | Three pulses. He stops outside the altar's light and opens with Eclipse. |

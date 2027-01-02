@@ -13,6 +13,7 @@ import {
     KING_ALTAR_AWAKE_VARIABLE,
     KING_BANDS,
     KING_CALL_ID,
+    KING_CHANDELIER,
     KING_CHANDELIER_DOWN_VARIABLE,
     KING_CHANDELIER_STUCK_VARIABLE,
     KING_ECLIPSE_ID,
@@ -125,7 +126,7 @@ describe('The Last Light, for a party that walks in the light', () => {
         /** The furthest he stood ahead of the dark in each room. */
         kingAhead: {} as Record<number, number>,
         kingHurt: false,
-        /** How near the dark ever came to the chandelier, and whether that ever went through something solid. */
+        /** How near the dark ever came to the chandelier, and whether that, once down, ever went through something solid. */
         darkToChandelier: Infinity,
         throughWalls: false,
         edgeMax: 0,
@@ -202,7 +203,8 @@ describe('The Last Light, for a party that walks in the light', () => {
                     if (seen.castsAtTheAltar[seen.castsAtTheAltar.length - 1] !== abilityId) seen.castsAtTheAltar.push(abilityId);
                 }
             }
-            seen.throughWalls ||= !engine.terrainManager!.isPassable(chandelier.x, chandelier.y);
+            // While it hangs it is over whatever stands there.
+            seen.throughWalls ||= chandelier.phase !== 'swing' && !engine.terrainManager!.isPassable(chandelier.x, chandelier.y);
 
             const inChapel = listBurningLights(engine).filter((c) => c.col >= KING_CHAPEL_CRYSTALS[0]!.col);
             if (!isSet(engine, KING_CHANDELIER_STUCK_VARIABLE)) seen.burningBefore = inChapel;
@@ -305,6 +307,27 @@ describe('The Last Light', () => {
         expect(new Set(heroes.map(({ x, y }) => `${x},${y}`)).size).toBe(8);
         for (const hero of heroes) expect(far(hero, chandelier)).toBeLessThan(chandelier.radiusPx);
     });
+
+    it('moves the chandelier east with the dark, and lands it where it can roll out from', () => {
+        const engine = begin();
+        const from = { hook: chandelierOf(engine).hook.x, edge: edgeOf(engine) };
+        run(engine, 90, undefined, () => isSet(engine, KING_HALL_DARK_VARIABLE));
+        const { hook } = chandelierOf(engine);
+        expect(edgeOf(engine)).toBeGreaterThan(from.edge);
+        expect(hook.x - from.hook).toBeGreaterThanOrEqual(edgeOf(engine) - from.edge);
+        // It may come down anywhere in its swing, and rolls straight into the lane from there.
+        const { reachPx } = KING_CHANDELIER.swing;
+        const open = (x: number, y: number) => engine.terrainManager!.isPassable(x, y);
+        const lane = 11 * CELL_SIZE;
+        for (let x = hook.x - 0.85 * CELL_SIZE; x <= hook.x + 0.85 * CELL_SIZE; x += 4) {
+            for (let y = hook.y - reachPx.y; y <= hook.y + reachPx.y; y += 10) {
+                for (let share = 0; share <= 1; share += 0.05) {
+                    const at = { x: x + (hook.x - x) * share, y: y + (lane - y) * share };
+                    expect(open(at.x, at.y), `${at.x},${at.y}`).toBe(true);
+                }
+            }
+        }
+    }, RUN_TIMEOUT_MS);
 
     it('hangs the chapel lights in pairs, one on either side of the aisle, all of them out', () => {
         const engine = start();

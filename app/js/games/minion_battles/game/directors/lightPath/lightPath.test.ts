@@ -77,6 +77,26 @@ describe('lightPath director', () => {
         expect(view(engine).phase).toBe('swing');
     });
 
+    it('moves its hook on with the dark edge, and no further than told', () => {
+        const withDark = { edgeFromPx: 40, edgeToPx: 140, to: { col: 10, row: 5 }, reachPx: { x: 0, y: 0 } };
+        const engine = setup(undefined, { ...CONFIG, swing: { ...CONFIG.swing, withDark } });
+        const at = (atPx: number): LightPathView => {
+            engine.setDarkEdge({ axis: 'x', atPx });
+            tick(engine);
+            return view(engine);
+        };
+        expect(at(20).hook).toEqual({ x: 200, y: 200 });
+        expect(at(90).hook).toEqual({ x: 300, y: 200 });
+        save(engine);
+        expect(view(engine).hook).toEqual({ x: 300, y: 200 });
+        // There, with no reach left, it hangs still.
+        expect(at(500)).toMatchObject({ x: 400, y: 200, hook: { x: 400, y: 200 } });
+        // Once it is coming down the dark no longer moves it.
+        setBattleVariable(engine, 'down', 1);
+        tick(engine);
+        expect(at(20)).toMatchObject({ phase: 'warn', x: 400, hook: { x: 400 } });
+    });
+
     it('goes through its phases in order and sets its variables', () => {
         const engine = setup();
         setBattleVariable(engine, 'down', 1);
