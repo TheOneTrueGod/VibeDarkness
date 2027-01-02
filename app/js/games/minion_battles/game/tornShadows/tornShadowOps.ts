@@ -75,8 +75,8 @@ export function keepShadowless(engine: EngineContext, torn: TornShadowState): vo
     if (owner?.isAlive() && !owner.hasBuff(SHADOWLESS_BUFF_TYPE)) makeShadowless(engine, owner, torn.settings);
 }
 
-/** The way a shadow flies and drifts: with the dark edge. Without one, away from whoever cut it. */
-function driftFrom(engine: EngineContext, owner: Unit, source: Unit): { x: number; y: number } {
+/** The way a shadow flies: with the dark edge. Without one, away from whoever cut it. */
+function awayFrom(engine: EngineContext, owner: Unit, source: Unit): { x: number; y: number } {
     const edge = engine.getDarkEdge();
     if (edge) return edge.axis === 'x' ? { x: 1, y: 0 } : { x: 0, y: 1 };
     const dx = owner.x - source.x;
@@ -104,9 +104,9 @@ export function tearShadow(
     abilityId: string,
 ): Unit | null {
     if (!owner.isAlive()) return null;
-    const drift = driftFrom(engine, owner, source);
+    const away = awayFrom(engine, owner, source);
     const from = { x: owner.x, y: owner.y };
-    const to = findShadowLanding(engine.terrainManager, from, drift, settings.flingPx, getNavProfileForUnit(owner));
+    const to = findShadowLanding(engine.terrainManager, from, away, settings.flingPx, getNavProfileForUnit(owner));
     if (!to) return null;
 
     const [shadow] = spawnUnit(
@@ -143,7 +143,7 @@ export function tearShadow(
         readyAt: downAt + settings.guardSec,
         from,
         to,
-        drift,
+        away,
         reclaim: 0,
         nextHauntAt: downAt + settings.haunt.firstSec,
         hauntIds,

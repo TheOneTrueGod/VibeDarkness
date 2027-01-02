@@ -142,15 +142,16 @@ export class TornShadowRenderer {
 
 /** One shadow and its state as a scene. */
 function tornShadowScene({ unit, state }: LooseShadow, engine: GameEngine): TornShadowScene {
-    const { settings, phase, from, to, drift, readyAt, ownerId } = state;
+    const { settings, phase, from, to, away, readyAt, ownerId } = state;
     const onField = engine.getUnit(ownerId);
     const owner = onField ?? engine.getExiledUnit(ownerId) ?? engine.getCorpse(ownerId);
-    const way = phase === 'fling' ? { x: to.x - from.x, y: to.y - from.y } : drift;
+    const home = onField?.isAlive() ? onField : null;
+    const way = phase === 'fling' ? { x: to.x - from.x, y: to.y - from.y } : home ? { x: home.x - unit.x, y: home.y - unit.y } : away;
     return {
         id: unit.id,
         x: unit.x,
         y: unit.y,
-        owner: onField?.isAlive() ? { x: onField.x, y: onField.y } : null,
+        owner: home && { x: home.x, y: home.y },
         portraitId: owner?.portraitId,
         bodyColor: owner ? getBodyColorForUnit(owner) : FALLBACK_BODY,
         phase,

@@ -218,43 +218,36 @@ function rush(t: number, axis: 'x' | 'y'): Pose {
     };
 }
 
-const { guardSec, reclaimSec, flingSec, driftPxPerSec } = KING_TORN_SHADOW;
-const TORN_SECONDS = flingSec + guardSec + reclaimSec;
+const { guardSec, reclaimSec, flingSec, driftPxPerSec, reclaimReachPx, flingPx } = KING_TORN_SHADOW;
+/** Until its owner can win it back from where they stand. */
+const TORN_IN_REACH = flingSec + Math.max(guardSec, (flingPx - reclaimReachPx) / driftPxPerSec);
+const TORN_SECONDS = TORN_IN_REACH + reclaimSec;
 
-/** One shadow each, guarded and then won back. */
+/** One shadow each, guarded and then won back. They drift to their owners, who stay where they are. */
 function torn(t: number, axis: 'x' | 'y'): Pose {
-    const heroes = axis === 'y' ? [at(7, 5), at(14, 5)] : [at(7, 4), at(7, 10)];
-    const drift = axis === 'y' ? { x: 0, y: 1 } : { x: 1, y: 0 };
+    const heroes = axis === 'y' ? [at(8, 5), at(13, 5)] : [at(7, 4), at(7, 10)];
+    const away = axis === 'y' ? { x: 0, y: 1 } : { x: 1, y: 0 };
     const shadows = heroes.map((hero, i): TornShadowScene => {
-        const to = { x: hero.x + drift.x * KING_TORN_SHADOW.flingPx, y: hero.y + drift.y * KING_TORN_SHADOW.flingPx };
-        const flown = 1 - (1 - clamp01(t / flingSec)) ** 3;
-        const drifted = Math.max(0, t - flingSec) * driftPxPerSec;
-        const { x, y } = between(hero, to, flown);
+        const flown = flingPx * (1 - (1 - clamp01(t / flingSec)) ** 3);
+        const back = Math.min(flingPx - reclaimReachPx / 2, Math.max(0, t - flingSec) * driftPxPerSec);
         const sinceReady = t - flingSec - guardSec;
         return {
             id: `shadow${i}`,
-            x: x + drift.x * drifted,
-            y: y + drift.y * drifted,
-            owner: owners(t)[i]!,
+            x: hero.x + away.x * (flown - back),
+            y: hero.y + away.y * (flown - back),
+            owner: hero,
             portraitId: PORTRAITS[i],
             bodyColor: getPortrait(PORTRAITS[i]!)?.battleModel.bodyColor ?? 0x8b0000,
             phase: t < flingSec ? 'fling' : sinceReady < 0 ? 'guard' : 'reclaim',
-            heading: Math.atan2(drift.y, drift.x),
+            heading: Math.atan2(away.y, away.x) + (t < flingSec ? 0 : Math.PI),
             guardLeft: clamp01(-sinceReady / guardSec),
-            reclaim: clamp01(sinceReady / reclaimSec),
+            reclaim: clamp01((t - TORN_IN_REACH) / reclaimSec),
             reachPx: KING_TORN_SHADOW.reclaimReachPx,
         };
     });
-    function owners(time: number): Point[] {
-        // They walk after their shadows.
-        return heroes.map((hero) => {
-            const walked = Math.min(KING_TORN_SHADOW.flingPx + Math.max(0, time - flingSec) * driftPxPerSec, Math.max(0, time - 1) * 90);
-            return { x: hero.x + drift.x * walked + drift.y * 44, y: hero.y + drift.y * walked + drift.x * 44 };
-        });
-    }
     return {
         king: axis === 'y' ? at(10.5, 3.4) : at(3.4, 8),
-        heroes: owners(t),
+        heroes,
         nightfall: { edge: edgeAt(axis, 2 * CELL_SIZE) },
         torn: shadows,
     };
@@ -363,7 +356,7 @@ const PIECES: readonly Piece[] = [
     { id: 'edge', name: 'The dark edge', note: 'At rest. The rim moves slowly.', seconds: 6, pose: (t, axis) => ({ king: axis === 'y' ? at(10.5, 7) : at(7, 8), heroes: [at(13, 11)], nightfall: { edge: edgeAt(axis, (4.5 + t * 0.1) * CELL_SIZE) } }) },
     { id: 'rush', name: 'The dark rolls out', note: 'A wave while it runs. Its warning is drawn by Decree, not here.', seconds: RUSH_AT + RUSH_SECONDS + 1.4, pose: rush },
     { id: 'floor', name: 'Devoured floor', note: 'Pitch dark for five seconds. The outline thins over the last one.', seconds: KING_DEVOUR.darkSec + 0.8, pose: () => ({ king: at(10, 2.4), heroes: [HERO], dark: { cells: DEVOURED, until: KING_DEVOUR.darkSec } }) },
-    { id: 'torn', name: 'Torn shadows', note: 'The clock empties while they are guarded, and fills while they are won back.', seconds: TORN_SECONDS + 0.5, pose: torn },
+    { id: 'torn', name: 'Torn shadows', note: 'They drift slowly back to their owners. The clock empties while they are guarded, and fills while they are won back.', seconds: TORN_SECONDS + 0.5, pose: torn },
     {
         id: 'bite',
         name: 'A ghost reaches a torn shadow',

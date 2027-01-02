@@ -124,7 +124,7 @@ const counts = (engine: GameEngine) => ({
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
 describe('a shadow cut loose', () => {
-    it('flies the way the dark moves, drifts on, and comes home to its owner', () => {
+    it('flies the way the dark moves, and comes home to its owner', () => {
         const { engine, hero, cut } = battle();
         const shadow = cut(hero);
         expect(counts(engine)).toEqual({ out: 1, home: 0 });
@@ -134,12 +134,10 @@ describe('a shadow cut loose', () => {
         expect(stateOf(shadow).phase).toBe('guard');
         expect(shadow.x).toBeGreaterThan(HERO_AT.x + SETTINGS.flingPx - 1);
         expect(shadow.y).toBeCloseTo(HERO_AT.y);
-        const landedAt = shadow.x;
 
         // Standing there early does not help.
         step(engine, SETTINGS.guardSec - 0.3, standOn(hero, shadow));
         expect(stateOf(shadow).reclaim).toBe(0);
-        expect(shadow.x).toBeGreaterThan(landedAt + 10);
 
         step(engine, SETTINGS.reclaimSec + 0.5, standOn(hero, shadow));
         expect(listTornShadows(engine)).toEqual([]);
@@ -218,15 +216,59 @@ describe('where it comes down', () => {
         expect(distance(to, hero)).toBeGreaterThan(90);
     });
 
-    it('drifting stops at a wall', () => {
+});
+
+describe('drifting', () => {
+    const SPEED = 60;
+    /** Long enough from where it comes down, with a way round something too. */
+    const ARRIVES_SEC = 8;
+    const drifting = { driftPxPerSec: SPEED, guardSec: 60 };
+
+    it('goes slowly to an owner who stays where they are, until it is well within reach', () => {
         const { engine, hero, cut } = battle();
-        const shadow = cut(hero, { driftPxPerSec: 100, guardSec: 60 });
-        for (let row = 0; row < GRID.gridH; row++) {
-            engine.terrainManager!.replaceFloorTile(16, row, TerrainType.Brick);
-        }
-        step(engine, 4);
-        expect(shadow.x).toBeGreaterThan(560);
-        expect(shadow.x).toBeLessThan(16 * 40);
+        const shadow = cutAndLanded(engine, () => cut(hero, drifting));
+        const far = distance(shadow, hero);
+        step(engine, 1);
+        expect(far - distance(shadow, hero)).toBeCloseTo(SPEED);
+        step(engine, ARRIVES_SEC);
+        expect(distance(shadow, hero)).toBeLessThan(SETTINGS.reclaimReachPx);
+        const at = { x: shadow.x, y: shadow.y };
+        step(engine, 1);
+        expect({ x: shadow.x, y: shadow.y }).toEqual(at);
+    });
+
+    it('is won back by an owner who never moves', () => {
+        const { engine, hero, cut } = battle();
+        cut(hero, { driftPxPerSec: SPEED });
+        step(engine, ARRIVES_SEC);
+        expect(counts(engine)).toEqual({ out: 0, home: 1 });
+        expect({ x: hero.x, y: hero.y }).toEqual(HERO_AT);
+    });
+
+    it('goes round a wall, and never through it', () => {
+        const { engine, hero, cut } = battle();
+        const shadow = cutAndLanded(engine, () => cut(hero, drifting));
+        for (const row of [5, 6, 7, 8]) engine.terrainManager!.replaceFloorTile(10, row, TerrainType.Brick);
+        step(engine, ARRIVES_SEC, () => expect(engine.terrainManager!.isPassable(shadow.x, shadow.y)).toBe(true));
+        expect(distance(shadow, hero)).toBeLessThan(SETTINGS.reclaimReachPx);
+    });
+
+    it('stays put when there is no way', () => {
+        const { engine, hero, cut } = battle();
+        const shadow = cutAndLanded(engine, () => cut(hero, drifting));
+        for (let row = 0; row < GRID.gridH; row++) engine.terrainManager!.replaceFloorTile(10, row, TerrainType.Brick);
+        const at = { x: shadow.x, y: shadow.y };
+        step(engine, 1);
+        expect({ x: shadow.x, y: shadow.y }).toEqual(at);
+    });
+
+    it('goes to the nearest friend while the owner is down', () => {
+        const { engine, heroes, cut } = battle([HERO_AT, { x: 300, y: 480 }, { x: 660, y: 480 }]);
+        const [owner, , near] = heroes as [Unit, Unit, Unit];
+        const shadow = cut(owner, drifting);
+        owner.takeDamage(100000, null, engine.eventBus);
+        step(engine, ARRIVES_SEC);
+        expect(distance(shadow, near)).toBeLessThan(SETTINGS.reclaimReachPx);
     });
 });
 

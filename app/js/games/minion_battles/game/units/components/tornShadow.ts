@@ -1,6 +1,6 @@
 /**
- * `tornShadow` component: this unit is somebody's shadow, cut loose. It flies off, drifts, and has to be guarded until
- * it can be won back. State only; the rules are in `tornShadowHooks.ts`, what others may do in
+ * `tornShadow` component: this unit is somebody's shadow, cut loose. It flies off, drifts back to its owner, and has to
+ * be guarded until it can be won back. State only; the rules are in `tornShadowHooks.ts`, what others may do in
  * `game/tornShadows/tornShadowOps.ts`.
  *
  * - The unit cannot be targeted or hit. What wants to harm it hunts it (`UnitDefEntry.prefersPrey: 'tornShadow'`) and
@@ -33,7 +33,10 @@ export interface TornShadowSettings {
     biteTakes?: LifeLoss;
     flingPx: number;
     flingSec: number;
-    /** Once it is down it drifts on, the way the dark edge moves. */
+    /**
+     * Once it is down it drifts to whoever can win it back (the nearest, while that is the team), round walls, until
+     * it is well within their reach. So one that came down in the dark, or under an attack, comes out by itself.
+     */
     driftPxPerSec: number;
     /** Hunters that keep coming for it until it is home. */
     haunt: { template: EnemySpawnDef; firstSec: number; everySec: number; distancePx: number; maxAlive: number };
@@ -61,8 +64,8 @@ export interface TornShadowState {
     readyAt: number;
     from: { x: number; y: number };
     to: { x: number; y: number };
-    /** The way it drifts (unit vector). */
-    drift: { x: number; y: number };
+    /** The way the dark moves, which it flew (unit vector). Its hunters come from behind that. */
+    away: { x: number; y: number };
     /** What `freeWhenRises` stood at when it was cut. */
     freeAbove?: number;
     /** 0 to 1. */

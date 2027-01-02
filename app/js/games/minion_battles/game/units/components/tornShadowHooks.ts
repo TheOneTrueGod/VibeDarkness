@@ -7,7 +7,8 @@
 
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { areAllies } from '../../teams';
-import { driftShadow } from '../../tornShadows/tornShadowLanding';
+import { getNavProfileForUnit } from '../../../pathfinding/navProfile';
+import { driftTowards } from '../../tornShadows/tornShadowLanding';
 import { biteTornShadow, bringShadowHome, freeShadow, isFreeAgain, keepShadowless } from '../../tornShadows/tornShadowOps';
 import { isUnitPastEphemeralTime } from '../ephemeralExpiry';
 import { isStillInPlay, spawnScaledEnemy } from '../spawning/spawnScaledEnemy';
@@ -26,6 +27,8 @@ import type { UnitComponentContext, UnitComponentHooks } from './unitComponentHo
 const EPSILON = 1e-6;
 /** While nobody stands beside it, what was won back slips away at this share of the speed. */
 const SLIP_SHARE = 0.5;
+/** It drifts up to this share of its reach from whoever it goes to, so it does not lie under them. */
+const DRIFT_STOPS_AT = 0.5;
 /** Hunters come from the dark side, up to this far (radians) to either side of it. */
 const HAUNT_SPREAD_RAD = 1.2;
 /** No room there: turn on, further and further round. */
@@ -47,9 +50,25 @@ function fly(shadow: Unit, torn: TornShadowState, gameTime: number): void {
     if (share >= 1) torn.phase = 'guard';
 }
 
+/** Who may win it back: its owner, or any player of the team while the owner is down. The nearest first. */
+function whoCanWinIt(shadow: Unit, torn: TornShadowState, ctx: UnitComponentContext): Unit[] {
+    if (isStillInPlay(ctx.engine, torn.ownerId)) {
+        const owner = ctx.engine.getUnit(torn.ownerId);
+        return owner?.isAlive() ? [owner] : [];
+    }
+    return ctx.units
+        .filter((u) => u.isAlive() && u.isPlayerControlled() && areAllies(u.teamId, shadow.teamId))
+        .sort((a, b) => distance(a, shadow) - distance(b, shadow));
+}
+
 function drift(shadow: Unit, torn: TornShadowState, ctx: UnitComponentContext): void {
-    const px = torn.settings.driftPxPerSec * ctx.dt;
-    const { x, y } = driftShadow(ctx.engine.terrainManager, shadow, torn.drift, px);
+    const { driftPxPerSec, reclaimReachPx } = torn.settings;
+    const [goal] = whoCanWinIt(shadow, torn, ctx);
+    if (!goal) return;
+    const left = distance(goal, shadow) - reclaimReachPx * DRIFT_STOPS_AT;
+    if (left <= 0) return;
+    const px = Math.min(left, driftPxPerSec * ctx.dt);
+    const { x, y } = driftTowards(ctx.engine.terrainManager, getNavProfileForUnit(goal), shadow, goal, px);
     shadow.x = x;
     shadow.y = y;
 }
@@ -92,7 +111,7 @@ function haunt(shadow: Unit, torn: TornShadowState, ctx: UnitComponentContext): 
     torn.hauntIds = torn.hauntIds.filter((id) => isStillInPlay(ctx.engine, id));
     if (torn.hauntIds.length >= maxAlive) return;
 
-    const darkSide = Math.atan2(-torn.drift.y, -torn.drift.x);
+    const darkSide = Math.atan2(-torn.away.y, -torn.away.x);
     const aside = (ctx.generateRandomInteger(-RANDOM_STEPS, RANDOM_STEPS) / RANDOM_STEPS) * HAUNT_SPREAD_RAD;
     for (const turn of HAUNT_TURNS) {
         const angle = darkSide + aside + turn;
@@ -104,15 +123,10 @@ function haunt(shadow: Unit, torn: TornShadowState, ctx: UnitComponentContext): 
     }
 }
 
-/** Whether somebody who may win it back stands beside it: its owner, or any player of the team while the owner is down. */
+/** Whether somebody who may win it back stands beside it. */
 function isAttended(shadow: Unit, torn: TornShadowState, ctx: UnitComponentContext): boolean {
-    const isBeside = (unit: Unit): boolean =>
-        unit.isAlive() && distance(unit, shadow) <= torn.settings.reclaimReachPx;
-    if (isStillInPlay(ctx.engine, torn.ownerId)) {
-        const owner = ctx.engine.getUnit(torn.ownerId);
-        return owner !== undefined && isBeside(owner);
-    }
-    return ctx.units.some((u) => u.isPlayerControlled() && areAllies(u.teamId, shadow.teamId) && isBeside(u));
+    const [nearest] = whoCanWinIt(shadow, torn, ctx);
+    return nearest !== undefined && distance(nearest, shadow) <= torn.settings.reclaimReachPx;
 }
 
 function winBack(shadow: Unit, torn: TornShadowState, ctx: UnitComponentContext): void {

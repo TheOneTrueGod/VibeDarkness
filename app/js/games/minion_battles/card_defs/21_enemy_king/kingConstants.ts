@@ -228,7 +228,9 @@ export const KING_TORN_SHADOW: TornShadowSettings = {
     biteTakes: { life: 3, injury: 3 },
     flingPx: 5.5 * CELL_SIZE,
     flingSec: 0.7,
-    driftPxPerSec: 13,
+    // Slow beside a hero's 90: fetching it is quicker, but one that is out of reach comes by itself, a few seconds after
+    // the guarding is over. The dark edge is quicker too (`KING_EDGE`), so out of the dark it comes once that rests.
+    driftPxPerSec: 20,
     haunt: { template: ENEMY_KING_GHOST, firstSec: 0.3, everySec: 1.5, distancePx: 205, maxAlive: 8 },
     outVariable: KING_SHADOWS_OUT_VARIABLE,
     homeVariable: KING_SHADOWS_HOME_VARIABLE,

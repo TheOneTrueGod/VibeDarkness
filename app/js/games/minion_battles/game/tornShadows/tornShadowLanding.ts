@@ -1,8 +1,8 @@
 /**
- * Where a shadow comes down when it is cut loose, and which floor it may drift over. Pure: reads the terrain, moves
+ * Where a shadow comes down when it is cut loose, and how it drifts back to its owner. Pure: reads the terrain, moves
  * nothing.
  *
- * It flies the way it will drift. When there is no place that way it goes a little to either side, then not so far, and
+ * It flies the way the dark moves. When there is no place that way it goes a little to either side, then not so far, and
  * only at last sideways or back. It never flies over a wall, and it comes down only where its owner can walk to it
  * without a long way round.
  */
@@ -17,7 +17,7 @@ interface Point {
     y: number;
 }
 
-/** Turns away from the drift (radians), in the order they are tried at every length. */
+/** Turns away from the way the dark moves (radians), in the order they are tried at every length. */
 const TURNS = [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1];
 /** Only when none of those has room at any length, for an owner with a wall in front: nobody keeps a shadow by that. */
 const LAST_TURNS = [1.6, -1.6, 2.2, -2.2, 2.8, -2.8];
@@ -72,11 +72,11 @@ function canWalkThere(terrain: TerrainManager, profile: NavProfileId, from: Poin
 export function findShadowLanding(
     terrain: TerrainManager | null,
     from: Point,
-    drift: Point,
+    away: Point,
     flingPx: number,
     profile: NavProfileId,
 ): Point | null {
-    const ahead = Math.atan2(drift.y, drift.x);
+    const ahead = Math.atan2(away.y, away.x);
     const spotAt = (turn: number, px: number): Point => ({
         x: from.x + Math.cos(ahead + turn) * px,
         y: from.y + Math.sin(ahead + turn) * px,
@@ -98,12 +98,34 @@ export function findShadowLanding(
     return null;
 }
 
-/** Where a shadow at `at` is after drifting `px` along `drift`: over open floor only, so it stays put before a wall. */
-export function driftShadow(terrain: TerrainManager | null, at: Point, drift: Point, px: number): Point {
-    const next = { x: at.x + drift.x * px, y: at.y + drift.y * px };
-    if (!terrain) return next;
-    const open =
-        terrain.isPassable(next.x, next.y) &&
-        terrain.isPassable(next.x + drift.x * CLEARANCE_PX, next.y + drift.y * CLEARANCE_PX);
-    return open ? next : { x: at.x, y: at.y };
+function stepTowards(from: Point, to: Point, px: number): Point {
+    const far = Math.hypot(to.x - from.x, to.y - from.y);
+    if (far <= px) return { x: to.x, y: to.y };
+    return { x: from.x + ((to.x - from.x) / far) * px, y: from.y + ((to.y - from.y) / far) * px };
+}
+
+/**
+ * Where a shadow at `at` is after drifting `px` towards `goal`: over floor somebody of `profile` can walk, so it goes
+ * round walls and pillars. It stays put when there is no way.
+ */
+export function driftTowards(terrain: TerrainManager | null, profile: NavProfileId, at: Point, goal: Point, px: number): Point {
+    if (!terrain) return stepTowards(at, goal, px);
+    const path = terrain.pathQuery.findPath(
+        at.x,
+        at.y,
+        Math.floor(goal.x / CELL_SIZE),
+        Math.floor(goal.y / CELL_SIZE),
+        profile,
+        0,
+    );
+    if (!path) return { x: at.x, y: at.y };
+    const [corner] = path;
+    const middle = corner && { x: (corner.col + 0.5) * CELL_SIZE, y: (corner.row + 0.5) * CELL_SIZE };
+    // With nothing in between, to the goal itself; the middle of its tile when that cuts a corner.
+    const ways = path.length <= 1 ? [goal, middle] : [middle];
+    for (const way of ways) {
+        const next = way && stepTowards(at, way, px);
+        if (next && terrain.isPassable(next.x, next.y)) return next;
+    }
+    return { x: at.x, y: at.y };
 }
