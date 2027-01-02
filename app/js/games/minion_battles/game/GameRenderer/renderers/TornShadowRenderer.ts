@@ -172,7 +172,7 @@ function drawTether(g: Graphics, { x, y, owner }: TornShadowScene): void {
     g.stroke({ color: HERO_TEAL, width: 1.5, alpha: 0.5 });
 }
 
-/** Where its owner has to stand: violet and dashed while that is no use yet, then solid in the owner's colour. */
+/** Where its owner has to stand: violet and dashed while it has to be guarded, then solid in the owner's colour. */
 function placeReach(visual: ShadowVisual, { x, y, phase, reachPx }: TornShadowScene): void {
     const { reach } = visual;
     reach.position.set(x, y);

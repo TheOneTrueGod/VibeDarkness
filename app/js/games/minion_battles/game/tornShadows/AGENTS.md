@@ -17,6 +17,7 @@ Something of a hero's that is cut loose, has to be guarded, and is won back. Whi
 - A shadow is never eaten: it stays loose, and its owner weak, until it is won back. Two things end that early and do not count as come home: a new cut, and a rise of the battle variable named in `TornShadowSettings.freeWhenRises` (a room number, say), so nobody has to go back for it.
 - `tearShadow` can return null (owner down, no room): read the out variable, never expect one per hero.
 - Once it is down it drifts to its owner, round walls and pillars, until they can reach it where they stand. While the owner is down it goes to the nearest player of the team. With no way to them it stays put.
+- It has to be guarded before it can be won back. With `guardSpeedNear` that goes quicker while any player of the team stands beside it, not only its owner.
 - One per owner: a second cut replaces the first, which does not count as home.
 - A bite uses up the biter and does no harm to the shadow. It can cost the owner life and max health (`TornShadowSettings.biteTakes`), wherever they stand. That is loss of life (`game/units/lifeLoss.ts`), not damage, and it can kill.
 - A unit used as a shadow has to be intangible, so it cannot be hit and does not keep a party from being defeated.

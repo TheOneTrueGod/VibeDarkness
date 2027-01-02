@@ -115,6 +115,7 @@ export function defineSever({ id, name, image, shadow }: SeverDef): AbilityStati
             'Cuts the shadow off every hero. Without it they deal less damage.',
             ...(shadow.biteTakes ? [`Every ghost that reaches it takes {${shadow.biteTakes.life}} life and {${shadow.biteTakes.injury ?? 0}} max health from its owner. No shield or block helps.`] : []),
             `Guard it for {${shadow.guardSec}} seconds, then stand with it for {${shadow.reclaimSec}} to win it back.`,
+            ...(shadow.guardSpeedNear ? [`The guarding goes {${Math.round((shadow.guardSpeedNear - 1) * 100)}%} faster while a hero stands beside it.`] : []),
         ],
     });
 }

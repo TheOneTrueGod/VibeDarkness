@@ -5,6 +5,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { getAbility, registerAbilityForTest } from '../../abilities/AbilityRegistry';
+import type { IAbilityPreviewGraphics } from '../../abilities/Ability';
 import { AbilityPhase } from '../../abilities/abilityTimings';
 import { grantAbilityUses } from '../../abilities/abilityUses';
 import { defineAbility } from '../../abilities/defineAbility';
@@ -139,6 +140,25 @@ const keys = (cells: readonly GridCell[]): string[] => cells.map((c) => `${c.col
 
 const isHitAt = (marks: readonly StrikeShape[], { x, y }: Point): boolean =>
     strikeShapesTouch(marks, { x, y, radius: HERO_RADIUS }, KING_BODY_SHARE);
+
+/** The lines the running cast draws right now. */
+function drawnLines(engine: GameEngine, boss: Unit): { from: Point; to: Point }[] {
+    const lines: { from: Point; to: Point }[] = [];
+    let pen: Point = { x: 0, y: 0 };
+    const nothing = (): void => {};
+    const gr: IAbilityPreviewGraphics = {
+        clear: nothing,
+        circle: nothing,
+        fill: nothing,
+        stroke: nothing,
+        moveTo: (x, y) => { pen = { x, y }; },
+        lineTo: (x, y) => { lines.push({ from: pen, to: (pen = { x, y }) }); },
+    };
+    for (const active of boss.activeAbilities) {
+        getAbility(active.abilityId)!.renderActivePreview!(gr, boss, active, engine.gameTime, engine);
+    }
+    return lines;
+}
 
 /** The nearest spot the marks leave alone. */
 function wayOut(marks: readonly StrikeShape[], from: Point): Point {
@@ -392,6 +412,29 @@ describe('falling dark', () => {
                 expect(apart(one!, two!)).toBeGreaterThanOrEqual(apartPx - 1);
                 expect(isHitAt(marked(boss), hero)).toBe(false);
                 step(engine, castSeconds(id) + A_MOMENT);
+            }
+        });
+
+        it('shows where its shots will fly as its marks appear, and a hero who walks does not change it', () => {
+            const { engine, boss, hero } = scene();
+            cast(engine, boss, id, hero);
+            const aside = tileCentre({ col: 12, row: 18 });
+            step(engine, 1 / TICKS_PER_SEC);
+            const marks = marked(boss);
+            const isOutside = ({ from }: { from: Point }): boolean =>
+                marks.every((m) => m.kind === 'circle' && apart(from, m) > m.r + 1);
+            const lines = drawnLines(engine, boss).filter(isOutside);
+            step(engine, KING_FALLING_DARK.windupSec + A_MOMENT, () => walkTowards(hero, aside));
+            const shots = engine.projectiles.filter((p) => p.active && p.sourceAbilityId === DARK_BURST_ID);
+            expect(shots.length).toBeGreaterThan(0);
+            expect(lines).toHaveLength(shots.length);
+            const wayOf = (x: number, y: number): number => (Math.atan2(y, x) * 180) / Math.PI;
+            for (const { velocityX, velocityY, x, y } of shots) {
+                const fits = lines.some(({ from, to }) => {
+                    const turn = Math.abs(wayOf(to.x - from.x, to.y - from.y) - wayOf(velocityX, velocityY)) % 360;
+                    return Math.min(turn, 360 - turn) < 1 && apart(from, { x, y }) < 100;
+                });
+                expect(fits).toBe(true);
             }
         });
 

@@ -81,7 +81,7 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 
 1. Two missions, split at the gate before the great hall.
 2. One pulse per cut, not per shadow: none is loose any more, and they came home. Until then he does not cut again.
-3. Guarding takes 9 s in the throne room and great hall, 14 s at the altar, and then 4 s beside the shadow. One shadow per hero.
+3. Guarding takes 9 s in the throne room and great hall, 14 s at the altar, half as fast again while any hero stands beside the shadow (`guardSpeedNear`), and then 4 s beside it. One shadow per hero.
 4. Every ghost that reaches your shadow takes 3 life and then 3 max health from you (`biteTakes`); no shield or block helps. Ribbons run from the shadow to you when it happens (`game/tornShadows/tornShadowVfx.ts`). They never eat it: it stays loose until you win it back. It drifts slowly to its owner once it is down, so one in the dark or under his shadow comes out by itself. It is slower than the dark edge while that moves (`driftPxPerSec`), and gets out when it rests. While it is gone you deal half damage. One still loose when the room changes goes back to its owner, and does not count as come home (`freeWhenRises: king_room`), or it would be left behind in the deadly dark.
 5. The chapel crystals hang in pairs on the ends of the pews and in the transept, and light up one by one from the door to the altar, one for each lump of the barrage.
 6. Walls, pillars and raised shields are cover from the shadow waves, for whoever is behind them (`abilities/laneCover.ts`). Stone is worn down while the wave lies against it and gone when the wave is (`KING_WAVE.breaksRock`); Brick stays. A shield stops the push as well as the damage, as everywhere in the game.

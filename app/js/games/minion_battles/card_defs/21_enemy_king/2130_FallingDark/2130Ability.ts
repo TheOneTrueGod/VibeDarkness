@@ -3,18 +3,19 @@
  * - 2130: one onto every living hero, and one more where somebody is walking to.
  * - 2131 and the smaller 2132 burst into light shots. One goes over the head of every hero and one more over his target's,
  *   and they come down a few tiles behind them, well apart. One shot of each is aimed, so it is the shots that matter.
+ *   Small lines round each mark show where they will fly, from the moment it appears.
  * - 2133 is a barrage of plain ones all round the chandelier. Each shakes sparks out of it, and the last one lands on it
  *   and breaks it.
  */
 
 import type { AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
 import { barrageMarks, defineMarkedBarrage, type BarrageBlow } from '../../../abilities/archetypes/defineMarkedBarrage';
-import { defineMarkedStrike } from '../../../abilities/archetypes/defineMarkedStrike';
+import { defineMarkedStrike, type MarkedStrikeDef } from '../../../abilities/archetypes/defineMarkedStrike';
 import type { CastBehaviourBaseContext, CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
 import type { ShapeStrikeResult } from '../../../abilities/CastBehaviours/ShapeStrikeBehaviour';
-import { fireShotRing } from '../../../abilities/shotRing';
+import { drawShotRingAims, fireShotRing } from '../../../abilities/shotRing';
 import { spotBeyond } from '../../../abilities/spotBeyond';
-import { strikeShapeCentre, type Point, type StrikeShape } from '../../../abilities/strikeShapes';
+import { strikeShapeCentre, strikeShapesTouch, type Point, type StrikeShape } from '../../../abilities/strikeShapes';
 import { walkAheadSpot } from '../../../abilities/walkAhead';
 import { getLightPaths } from '../../../game/arenas/lightPathView';
 import { getBattleVariable, setBattleVariable } from '../../../game/battleVariables';
@@ -47,6 +48,8 @@ const RNG_SPAN = 0x40000000;
 /** How high a lump flies, as a share of how far, and at least (px). Drawing only. */
 const ARC = { share: 0.45, atLeastPx: 90 } as const;
 const LUMP_RADIUS_PX = 11;
+/** The small lines round the mark of a lump that bursts: from a little outside it. */
+const AIM = { color: KING_VIOLET, width: 3, gapPx: 6, lengthPx: 24 } as const;
 
 const image = (sparks: string): string => `<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
   <circle cx="32" cy="32" r="30" fill="#0d0719"/>
@@ -118,23 +121,55 @@ export function drawLumps(gr: IAbilityPreviewGraphics, from: Point, shapes: read
 }
 
 /**
- * Each lump bursts into a ring of shots, one of them straight at the nearest hero. They fly past whoever the lumps
- * struck: the blow is enough, and they would all start inside that hero.
+ * The way the shots of every lump will fly: one of them straight at where the nearest hero stands as the mark appears
+ * (of those the lumps would not strike), or on past the caster where there is none. Settled then, so a party sees the
+ * gaps while it plans.
  */
-function burst({ engine, caster }: CastBehaviourTickContext, { shapes, touched }: ShapeStrikeResult, count: number): void {
-    if (count === 0) return;
-    const heroes = livingHeroes(engine, caster).filter((hero) => !touched.includes(hero));
-    for (const shape of shapes) {
+export function burstAims(shapes: readonly StrikeShape[], heroes: readonly (Point & { radius: number })[], caster: Point): number[] {
+    const inTheOpen = heroes.filter((hero) => !strikeShapesTouch(shapes, hero, KING_BODY_SHARE));
+    return shapes.map((shape) => {
         const from = strikeShapeCentre(shape);
         const far = (hero: Point): number => Math.hypot(hero.x - from.x, hero.y - from.y);
-        const [near] = [...heroes].sort((a, b) => far(a) - far(b));
-        const rotation = near ? Math.atan2(near.y - from.y, near.x - from.x) : draw(engine) * Math.PI * 2;
-        fireShotRing(engine, caster, from, { count, rotation }, {
+        const [near] = [...inTheOpen].sort((a, b) => far(a) - far(b));
+        return near ? Math.atan2(near.y - from.y, near.x - from.x) : Math.atan2(from.y - caster.y, from.x - caster.x);
+    });
+}
+
+/** Small lines round every mark, the way its shots will fly. */
+export function drawBurstAims(
+    gr: IAbilityPreviewGraphics,
+    shapes: readonly StrikeShape[],
+    aims: readonly number[],
+    count: number,
+    progress: number,
+): void {
+    const { gapPx, ...look } = AIM;
+    shapes.forEach((shape, i) => {
+        const fromPx = (shape.kind === 'circle' ? shape.r : 0) + gapPx;
+        drawShotRingAims(gr, strikeShapeCentre(shape), { count, rotation: aims[i] }, { ...look, fromPx, alpha: 0.6 + 0.4 * progress });
+    });
+}
+
+const aimBurst = ({ engine, caster }: CastBehaviourBaseContext, shapes: readonly StrikeShape[]): number[] =>
+    burstAims(shapes, livingHeroes(engine, caster), caster);
+
+/** Each lump bursts. The shots fly past whoever the lumps struck: the blow is enough, and they would start inside that hero. */
+function burst({ engine, caster }: CastBehaviourTickContext, { shapes, aims, touched }: ShapeStrikeResult, count: number): void {
+    shapes.forEach((shape, i) => {
+        fireShotRing(engine, caster, strikeShapeCentre(shape), { count, rotation: aims[i] }, {
             type: DARK_SHARD_PROJECTILE_TYPE,
             abilityId: DARK_BURST_ID,
             ...DARK_BURST,
         }, touched);
-    }
+    });
+}
+
+/** What is drawn over its marks: the lumps in the air, and round each mark the way of its shots. */
+function drawFalling(shots: number): NonNullable<MarkedStrikeDef['drawOver']> {
+    return (gr, caster, marks, progress, aims) => {
+        drawBurstAims(gr, marks, aims, shots, progress);
+        drawLumps(gr, caster, marks, progress);
+    };
 }
 
 function defineFallingDark(id: string, name: string, radius: number, shots = 0): AbilityStatic {
@@ -146,18 +181,18 @@ function defineFallingDark(id: string, name: string, radius: number, shots = 0):
         tooltip: [
             `Throws darkness high ${shots > 0 ? 'over every hero, to land behind them' : 'at every hero, and at where somebody is walking to'}: {${KING_BIG_DAMAGE}} damage where it lands`,
             `No light reaches that floor for {${darkSec}} seconds, and a thin dark stays behind`,
-            ...(shots > 0 ? [`Each one bursts into ${shots} shots, one of them aimed: {${DARK_BURST.damage}} damage to whoever they hit`] : []),
+            ...(shots > 0 ? [`Each one bursts into ${shots} shots, one of them aimed at where a hero stood: {${DARK_BURST.damage}} damage to whoever they hit`] : []),
         ],
         windupLabel: 'Darkness thrown high',
         timing: { windupSec, recoverSec },
-        strike: { damage: KING_BIG_DAMAGE, color: KING_RED, bodyShare: KING_BODY_SHARE, shapes: shots > 0 ? marksBeyond(radius) : marksOn(radius) },
+        strike: { damage: KING_BIG_DAMAGE, color: KING_RED, bodyShare: KING_BODY_SHARE, shapes: shots > 0 ? marksBeyond(radius) : marksOn(radius), ...(shots > 0 ? { aims: aimBurst } : {}) },
         aiSettings: SCRIPTED_CAST,
         leavesDark: { pitchDarkSec: darkSec, tileDarkness: GATHER_LIGHT_TILE_DARKNESS, rimPx: darkRimPx },
         onLand: (ctx, result) => {
             crackFloor(ctx, result);
             burst(ctx, result, shots);
         },
-        drawOver: drawLumps,
+        drawOver: drawFalling(shots),
         warningSeenInDark: true,
     });
 }

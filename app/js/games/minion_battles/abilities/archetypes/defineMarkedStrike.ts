@@ -67,8 +67,14 @@ export interface MarkedStrikeDef {
     leavesDark?: DarkFloor;
     /** After the hits, and after the floor went dark. Also when it touched nobody. */
     onLand?: (ctx: CastBehaviourTickContext, result: ShapeStrikeResult) => void;
-    /** Drawn over the marks while they show. `progress` runs from 0 to 1. */
-    drawOver?: (gr: IAbilityPreviewGraphics, caster: Unit, marks: readonly StrikeShape[], progress: number) => void;
+    /** Drawn over the marks while they show. `progress` runs from 0 to 1, `aims` are those of the strike (`ShapeStrikeConfig.aims`). */
+    drawOver?: (
+        gr: IAbilityPreviewGraphics,
+        caster: Unit,
+        marks: readonly StrikeShape[],
+        progress: number,
+        aims: readonly number[],
+    ) => void;
     /** The marks show on unlit floor too (`AbilityStatic.warningSeenInDark`). */
     warningSeenInDark?: boolean;
 }
@@ -117,8 +123,8 @@ export function defineMarkedStrike(def: MarkedStrikeDef): AbilityStatic {
         renderShapeStrikeTelegraph(gr, caster, active, gameTime, engine);
         const elapsed = getCastElapsedAt(active, gameTime) - markAt;
         if (!drawOver || elapsed < 0 || elapsed >= windupSec) return;
-        const payload = active.castBehaviourPayloads?.[STRIKE_PAYLOAD_KEY] as { shapes?: StrikeShape[] } | undefined;
-        if (payload?.shapes?.length) drawOver(gr, caster, payload.shapes, elapsed / windupSec);
+        const payload = active.castBehaviourPayloads?.[STRIKE_PAYLOAD_KEY] as { shapes?: StrikeShape[]; aims?: number[] } | undefined;
+        if (payload?.shapes?.length) drawOver(gr, caster, payload.shapes, elapsed / windupSec, payload.aims ?? []);
     }
 
     return defineAbility({

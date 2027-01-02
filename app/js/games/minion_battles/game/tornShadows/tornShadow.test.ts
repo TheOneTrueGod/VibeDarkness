@@ -272,6 +272,44 @@ describe('drifting', () => {
     });
 });
 
+describe('guarding it', () => {
+    const quick = { guardSec: 6, guardSpeedNear: 1.5, driftPxPerSec: 0 };
+    const guardLeft = (engine: GameEngine, shadow: Unit) => stateOf(shadow).readyAt - engine.gameTime;
+
+    it.each([
+        ['its owner', 0],
+        ['a friend', 1],
+    ])('goes quicker while %s stands beside it, and only then', (_who, index) => {
+        const { engine, heroes, cut } = battle([HERO_AT, { x: 300, y: 480 }]);
+        const shadow = cutAndLanded(engine, () => cut(heroes[0]!, quick));
+        const atFirst = guardLeft(engine, shadow);
+        step(engine, 1);
+        expect(atFirst - guardLeft(engine, shadow)).toBeCloseTo(1);
+
+        const near = heroes[index]!;
+        standOn(near, shadow)();
+        const before = guardLeft(engine, shadow);
+        step(engine, 2, standOn(near, shadow));
+        expect(before - guardLeft(engine, shadow)).toBeCloseTo(3);
+        expect(stateOf(shadow).phase).toBe('guard');
+
+        Object.assign(near, FAR_OFF);
+        const after = guardLeft(engine, shadow);
+        step(engine, 1);
+        expect(after - guardLeft(engine, shadow)).toBeCloseTo(1);
+    });
+
+    it('does not go quicker for two than for one', () => {
+        const { engine, heroes, cut } = battle([HERO_AT, { x: 300, y: 480 }]);
+        const shadow = cutAndLanded(engine, () => cut(heroes[0]!, quick));
+        const both = () => heroes.forEach((hero) => standOn(hero, shadow)());
+        both();
+        const before = guardLeft(engine, shadow);
+        step(engine, 2, both);
+        expect(before - guardLeft(engine, shadow)).toBeCloseTo(3);
+    });
+});
+
 describe('winning it back', () => {
     it('takes its owner: a friend beside it does nothing', () => {
         const { engine, heroes, cut } = battle([HERO_AT, { x: 300, y: 480 }]);

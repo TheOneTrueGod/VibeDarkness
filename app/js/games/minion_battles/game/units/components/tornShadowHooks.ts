@@ -129,8 +129,17 @@ function isAttended(shadow: Unit, torn: TornShadowState, ctx: UnitComponentConte
     return nearest !== undefined && distance(nearest, shadow) <= torn.settings.reclaimReachPx;
 }
 
+/** Whether any player of the team stands beside it: enough to shorten the guarding, not to win it back. */
+function hasCompany(shadow: Unit, { settings }: TornShadowState, ctx: UnitComponentContext): boolean {
+    return ctx.units.some(
+        (u) => u.isAlive() && u.isPlayerControlled() && areAllies(u.teamId, shadow.teamId) && distance(u, shadow) <= settings.reclaimReachPx,
+    );
+}
+
 function winBack(shadow: Unit, torn: TornShadowState, ctx: UnitComponentContext): void {
     if (torn.phase === 'guard') {
+        const { guardSpeedNear = 1 } = torn.settings;
+        if (guardSpeedNear !== 1 && hasCompany(shadow, torn, ctx)) torn.readyAt -= ctx.dt * (guardSpeedNear - 1);
         if (ctx.gameTime + EPSILON < torn.readyAt) return;
         torn.phase = 'reclaim';
     }

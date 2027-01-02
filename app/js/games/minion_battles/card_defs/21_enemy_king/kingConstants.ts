@@ -261,10 +261,11 @@ export const KING_CALL = { windupSec: 0.3, recoverSec: 0.2 } as const;
 // --- Torn shadows -----------------------------------------------------------------
 export const KING_SEVER = { windupSec: 1.5, recoverSec: 0.7, radius: 40 } as const;
 
-/** Nine seconds of guarding, then four beside it. His script is timed around both (`kingScripts.ts`). */
+/** Nine seconds of guarding, or six with a hero beside it all the time, then four beside it. His script is timed around both (`kingScripts.ts`). */
 export const KING_TORN_SHADOW: TornShadowSettings = {
     characterId: TORN_SHADOW_CHARACTER_ID,
     guardSec: 9,
+    guardSpeedNear: 1.5,
     reclaimSec: 4,
     reclaimReachPx: 66,
     biteTakes: { life: 3, injury: 3 },

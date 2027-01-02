@@ -23,6 +23,8 @@ export interface TornShadowSettings {
     characterId: string;
     /** It cannot be won back for this long after it has come down. */
     guardSec: number;
+    /** That time passes this many times as fast while any player of the team stands within `reclaimReachPx`. Default 1. */
+    guardSpeedNear?: number;
     /**
      * Then its owner has to stand within `reclaimReachPx` for this long; any player of the team while the owner is
      * down. It slips back at half that speed while nobody does.
@@ -59,7 +61,7 @@ export interface TornShadowState {
     abilityId: string;
     settings: TornShadowSettings;
     phase: 'fling' | 'guard' | 'reclaim';
-    /** World time it was cut, and from when it can be won back. */
+    /** World time it was cut, and from when it can be won back (sooner with every moment of `guardSpeedNear`). */
     bornAt: number;
     readyAt: number;
     from: { x: number; y: number };

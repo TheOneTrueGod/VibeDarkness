@@ -54,6 +54,11 @@ export interface ShapeStrikeConfig {
     /** Where it lands. Asked once when the window opens; every tick until the end with `tracking`. Empty = no strike. */
     shapes: (ctx: CastBehaviourBaseContext) => readonly StrikeShape[];
     tracking?: boolean;
+    /**
+     * An angle (radians) for every shape, for what flies out of it as it lands. Settled together with `shapes` and kept
+     * with them, so what the warning shows is what `withOnLand` gets.
+     */
+    aims?: (ctx: CastBehaviourBaseContext, shapes: readonly StrikeShape[]) => readonly number[];
     /** Telegraph colour. Default big-attack red. */
     color?: number;
     /** Drawn thinner and fainter. */
@@ -72,6 +77,8 @@ export interface ShapeStrikeConfig {
 
 export interface ShapeStrikeResult {
     shapes: readonly StrikeShape[];
+    /** What `ShapeStrikeConfig.aims` said, one for every shape. Empty without it. */
+    aims: readonly number[];
     /** Units that took it. */
     hit: Unit[];
     /** Units it touched, blocked hits included. */
@@ -81,6 +88,7 @@ export interface ShapeStrikeResult {
 /** JSON-safe: a battle restored mid-windup shows and lands the same area. */
 interface ShapeStrikePayload {
     shapes: StrikeShape[];
+    aims?: number[];
     /** The strike came down, or its cast was cut short: nothing more to land or draw. */
     done: boolean;
 }
@@ -107,7 +115,7 @@ export class ShapeStrikeBehaviour implements CastBehaviour {
         if (!ctx.isLastTick) return;
         // Before the hits: a block can end the cast from inside the loop.
         ctx.setBehaviourPayload({ shapes: payload.shapes, done: true } satisfies ShapeStrikePayload);
-        if (payload.shapes.length > 0) this.land(ctx, payload.shapes);
+        if (payload.shapes.length > 0) this.land(ctx, payload.shapes, payload.aims ?? []);
     }
 
     onInterrupt(ctx: CastBehaviourInterruptContext): void {
@@ -129,12 +137,14 @@ export class ShapeStrikeBehaviour implements CastBehaviour {
     }
 
     private plan(ctx: CastBehaviourBaseContext): ShapeStrikePayload {
-        const payload: ShapeStrikePayload = { shapes: this.config.shapes(ctx).map((s) => ({ ...s })), done: false };
+        const shapes = this.config.shapes(ctx).map((s) => ({ ...s }));
+        const aims = this.config.aims?.(ctx, shapes);
+        const payload: ShapeStrikePayload = { shapes, ...(aims ? { aims: [...aims] } : {}), done: false };
         ctx.setBehaviourPayload(payload);
         return payload;
     }
 
-    private land(ctx: CastBehaviourTickContext, shapes: readonly StrikeShape[]): void {
+    private land(ctx: CastBehaviourTickContext, shapes: readonly StrikeShape[], aims: readonly number[]): void {
         const { damage, bodyShare = 1, shovePx, blockFrom = 'caster', beatsBlocks = false } = this.config;
         const { caster, engine } = ctx;
         const targets = filterCombatHitTargets(
@@ -165,7 +175,7 @@ export class ShapeStrikeBehaviour implements CastBehaviour {
             hit.push(unit);
             if (shovePx !== undefined && unit.isAlive()) nudgeUnitAwayFrom(unit, caster, shovePx, SHOVE_SECONDS, engine);
         }
-        this._onLand?.(ctx, { shapes, hit, touched });
+        this._onLand?.(ctx, { shapes, aims, hit, touched });
     }
 }
 

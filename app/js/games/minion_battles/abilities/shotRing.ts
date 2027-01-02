@@ -1,9 +1,10 @@
-/** A ring of plain shots out of one spot: what a burst throws round itself. */
+/** A ring of plain shots out of one spot: what a burst throws round itself. And small lines to show where they will fly. */
 
 import { Projectile } from '../game/projectiles/Projectile';
 import type { Unit } from '../game/units/Unit';
+import type { IAbilityPreviewGraphics } from './Ability';
 import type { AbilityEngineContext } from './AbilityEngineContext';
-import { fireProjectileRing, type ProjectileRingSpec } from './projectileRing';
+import { fireProjectileRing, projectileRingDirections, type ProjectileRingSpec } from './projectileRing';
 import type { Point } from './strikeShapes';
 
 export interface RingShot {
@@ -18,6 +19,29 @@ export interface RingShot {
     rangePx: number;
     /** Stone it hits breaks after this many of them. Omit for shots that leave it alone. */
     rockHitsToBreak?: number;
+}
+
+export interface RingAimLook {
+    color: number;
+    alpha: number;
+    width: number;
+    /** From the middle of the ring to where its lines start, and how long they are. */
+    fromPx: number;
+    lengthPx: number;
+}
+
+/** One small line for every shot of the ring, the way it will fly. Give it the same `ring` as {@link fireShotRing}. */
+export function drawShotRingAims(
+    gr: IAbilityPreviewGraphics,
+    from: Point,
+    ring: ProjectileRingSpec,
+    { color, alpha, width, fromPx, lengthPx }: RingAimLook,
+): void {
+    for (const { x, y } of projectileRingDirections(ring)) {
+        gr.moveTo(from.x + x * fromPx, from.y + y * fromPx);
+        gr.lineTo(from.x + x * (fromPx + lengthPx), from.y + y * (fromPx + lengthPx));
+        gr.stroke({ color, width, alpha });
+    }
 }
 
 /**

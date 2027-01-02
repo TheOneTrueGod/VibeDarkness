@@ -176,7 +176,7 @@ function castScene(
             collect(resolveBehaviourTimingRef(entry.timingStart, interval.start, interval.end) - from);
         }
     }
-    behaviour['_onLand']?.(ctx, { shapes, hit: [hero], touched: [hero] });
+    behaviour['_onLand']?.(ctx, { shapes, aims: [], hit: [hero], touched: [hero] });
     collect(at);
     caster.activeAbilities = [];
     return {

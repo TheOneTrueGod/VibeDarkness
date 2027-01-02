@@ -9,7 +9,8 @@
  *   Only his waves lie on the floor for 5 seconds more, beside whatever comes next.
  * - Lengths of the casts in seconds, for tuning: sweep 2.4, wave 2.4 (in turn 4.6), devour 2, falling dark 1.9, sever
  *   2.2, barrage 6.8, decree 3.5, eclipse 2.9, crown 3.5 and 0.8 more with every pulse, short crown 2.5, call 0.5. From the cut to
- *   the first shadow home it takes 13.7 seconds, and 18.7 with the long guard.
+ *   the first shadow home it takes 13.7 seconds, and 18.7 with the long guard; with a hero beside it all the time
+ *   10.7 and 14.
  *
  * Unit defs import this file, so it must only import types, constants and plain data helpers.
  */

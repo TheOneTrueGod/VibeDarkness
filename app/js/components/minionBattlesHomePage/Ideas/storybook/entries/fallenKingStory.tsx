@@ -15,13 +15,14 @@ import { applyKinematicEase } from '../../../../../games/minion_battles/abilitie
 import { spotBeside } from '../../../../../games/minion_battles/abilities/standBeside';
 import { drawStrikeShapes, type Point } from '../../../../../games/minion_battles/abilities/strikeShapes';
 import { tilePattern } from '../../../../../games/minion_battles/abilities/tilePatterns';
-import { drawLumps } from '../../../../../games/minion_battles/card_defs/21_enemy_king/2130_FallingDark/2130Ability';
+import { burstAims, drawBurstAims, drawLumps } from '../../../../../games/minion_battles/card_defs/21_enemy_king/2130_FallingDark/2130Ability';
 import {
     ALTAR_PULSES_TO_WIN,
     KING_BARRAGE,
     KING_CHANDELIER,
     KING_DECREE,
     KING_DEVOUR,
+    KING_FALLING_DARK,
     KING_GHOST_CHARACTER_ID,
     KING_LIGHTS,
     KING_RADIUS,
@@ -317,6 +318,29 @@ function lamp(t: number): Pose {
 }
 
 const BROKEN_AT = at(11, 8);
+const BURSTS = [at(9.5, 11.5), at(14.5, 9)].map((p) => ({ kind: 'circle' as const, ...p, r: KING_FALLING_DARK.radius }));
+
+const BURST_HERO = at(9, 7);
+const BURST_AIMS = burstAims(BURSTS, [{ ...BURST_HERO, radius: HERO_RADIUS }], KING);
+
+/** Two lumps come down behind a hero who walks. One line of each points at where the hero was as the marks appeared. */
+function bursting(t: number): Pose {
+    const walked = Math.min(t, KING_FALLING_DARK.windupSec);
+    const hero = between(BURST_HERO, at(12.5, 7), walked / KING_FALLING_DARK.windupSec);
+    return {
+        king: KING,
+        heroes: [hero],
+        nightfall: { edge: edgeAt('y', 1.2 * CELL_SIZE) },
+        warn: (pen) => {
+            const progress = t / KING_FALLING_DARK.windupSec;
+            if (progress >= 1) return;
+            drawStrikeShapes(pen, BURSTS, { progress, color: KING_RED });
+            drawBurstAims(pen, BURSTS, BURST_AIMS, KING_FALLING_DARK.burst, progress);
+            drawLumps(pen, KING, BURSTS, progress);
+        },
+    };
+}
+
 /** Every lump of the barrage: where, and when its mark comes up. The last one is for the chandelier itself. */
 const LUMPS = [
     ...Array.from({ length: KING_BARRAGE.lumps }, (_, i) => {
@@ -456,6 +480,7 @@ const PIECES: readonly Piece[] = [
         effects: () => shadowBiteEffects({ id: 'shadow0', ...BITTEN }, { id: 'hero0', ...HERO }).map((effect) => ({ at: BITE_AT, effect })),
     },
     { id: 'lamp', name: 'The chandelier', note: 'It swings, warns, falls, lies still, rolls, sticks and arrives.', seconds: LAMP_SECONDS, pose: lamp },
+    { id: 'bursting', name: 'Bursting Dark', note: 'The small lines round each mark show where its shots will fly. One of them points at where the nearest hero stood as the mark appeared.', seconds: KING_FALLING_DARK.windupSec + 0.4, pose: bursting },
     { id: 'barrage', name: 'The barrage', note: 'Lump after lump all round the chandelier. Each sends sparks to the next crystal, and the last one breaks it.', seconds: BREAKS_AT + 2, pose: barrage, effects: barrageSparks },
     { id: 'lift', name: 'The chandelier over dark floor', note: 'The dark his blows left on the floor is gone while its light is over it, and comes back behind it.', seconds: LIFT_SECONDS, pose: lift },
     { id: 'altar', name: "The altar's lights", note: 'One more is lit with every pulse.', seconds: ALTAR_PULSES_TO_WIN + 1, pose: altar },
