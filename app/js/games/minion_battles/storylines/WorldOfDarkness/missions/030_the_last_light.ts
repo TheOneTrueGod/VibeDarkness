@@ -251,7 +251,7 @@ export const THE_LAST_LIGHT = defineCastleMission({
     rooms: ROOMS,
     // The rooms have nodes of their own (the crossroads and the chapel wing).
     mapNode: WOD_CH3_THE_LAST_LIGHT_TILE,
-    entry: { id: 'from_the_board', ...KING_HALL_ENTRY, room: SEGMENT_61_46_GREAT_HALL.id },
+    entry: { id: 'under_the_chandelier', ...KING_HALL_ENTRY, room: SEGMENT_61_46_GREAT_HALL.id },
     spawnPreset: 'castle_scripted',
     wallCrystals: false,
     specialTiles: lastLightLights(),

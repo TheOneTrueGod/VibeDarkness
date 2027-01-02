@@ -264,6 +264,14 @@ describe('The Last Light', () => {
         run(engine, 0.1, undefined, () => engine.isSceneActive);
     }
 
+    it('starts a whole party in the light of the chandelier', () => {
+        const engine = start(8);
+        const chandelier = chandelierOf(engine);
+        const heroes = heroesOf(engine);
+        expect(new Set(heroes.map(({ x, y }) => `${x},${y}`)).size).toBe(8);
+        for (const hero of heroes) expect(far(hero, chandelier)).toBeLessThan(chandelier.radiusPx);
+    });
+
     it('has tables of stone in the hall, and every crystal on something that cannot break', () => {
         const engine = start();
         const terrain = engine.terrainManager!;

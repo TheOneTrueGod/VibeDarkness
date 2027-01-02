@@ -328,8 +328,8 @@ export const KING_ALTAR_CELL: Cell = { col: 59, row: 10 };
 export const KING_ALTAR_TILE = 'Crystal';
 /** Roots of the Snapjaws on either side of the churchyard path. */
 export const KING_YARD_SNAPJAWS: readonly Cell[] = cells([[23, 5], [27, 6], [27, 13], [23, 14]]);
-/** Just inside the great hall's north door, where the party comes in from the board. */
-export const KING_HALL_ENTRY: Cell = { col: 10, row: 1 };
+/** The party starts round here, in the middle of the great hall: in the light of the chandelier (`CHANDELIER_HOOK`). */
+export const KING_HALL_ENTRY: Cell = { col: 10, row: 10 };
 /** He comes out of the west wall, in front of its door. */
 export const KING_HALL_START: Cell = { col: 2, row: 10 };
 
