@@ -2,7 +2,7 @@
  * Shadow Wave (2110 to 2112) - his shadow runs out along the floor in ribbons, as far as the map goes, and lies there for
  * about 5 seconds while he goes on fighting. Whoever stands in it or walks into it is hit, thrown out to the side, and
  * hit again if they are still in it a moment later. Walls, pillars and raised shields are cover: it runs on past them,
- * but not over what is behind them.
+ * but not over what is behind them. Stone in its way is gone by the time it is.
  *
  * - 2110: one lane, at the target.
  * - 2111: three lanes, one after the other, each at where the target stands as it is marked. The first way out is not
@@ -70,7 +70,7 @@ interface WaveText {
 
 /** `waves` waves, each marked `turnDelaySec` after the one before and aimed at that moment. */
 function defineShadowWave({ windupLabel, tooltip, ...text }: WaveText, waves: number, turns: readonly number[]): AbilityStatic {
-    const { widthPx, windupSec, runOutSec, lingerSec, flowSec, damage, againEverySec, throwSec, recoverSec, turnDelaySec } = KING_WAVE;
+    const { widthPx, windupSec, runOutSec, lingerSec, flowSec, damage, againEverySec, throwSec, breaksRock, recoverSec, turnDelaySec } = KING_WAVE;
     const abilityTimings: AbilityTimingInterval[] = [];
     let end = 0;
     for (let wave = 0; wave < waves; wave++) {
@@ -84,6 +84,7 @@ function defineShadowWave({ windupLabel, tooltip, ...text }: WaveText, waves: nu
             damage,
             againEverySec,
             throwSec,
+            breaksRock,
             color: KING_RED,
         });
         const start = wave * turnDelaySec;
@@ -125,7 +126,7 @@ function defineShadowWave({ windupLabel, tooltip, ...text }: WaveText, waves: nu
         getTooltipText: () => [
             tooltip,
             `{${damage.first}} damage, then {${damage.next}} for as long as you stay in it, and it throws you out to the side`,
-            'A wall, a pillar or a raised shield covers whoever is behind it',
+            'A wall, a pillar or a raised shield covers whoever is behind it. Stone in its way breaks while it lies there',
         ],
     });
 }

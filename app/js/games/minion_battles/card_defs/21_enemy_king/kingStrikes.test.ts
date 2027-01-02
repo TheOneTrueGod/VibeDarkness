@@ -400,6 +400,18 @@ describe('the waves of his shadow', () => {
         expect(clearOfLane(hero, HERO_AT)).toBe(true);
     });
 
+    it('break a stone pillar in their way by the time they are gone', () => {
+        const { engine, boss, hero } = scene();
+        const terrain = engine.terrainManager!;
+        const { col, row } = worldToTile((BOSS_AT.x + HERO_AT.x) / 2, (BOSS_AT.y + HERO_AT.y) / 2);
+        terrain.grid.set(col, row, TerrainType.Rock);
+        cast(engine, boss, KING_WAVE_ID, hero);
+        step(engine, castSeconds(KING_WAVE_ID) + KING_WAVE.lingerSec / 2);
+        expect(terrain.getRockHealth(col, row)).toBeGreaterThan(0);
+        step(engine, KING_WAVE.lingerSec / 2 + KING_WAVE.flowSec);
+        expect(terrain.getRockHealth(col, row)).toBe(0);
+    });
+
     it('are not for a hero in a passage too narrow to step out of them', () => {
         const { engine, boss } = scene();
         const terrain = engine.terrainManager!;

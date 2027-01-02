@@ -390,6 +390,63 @@ describe('a LaneSurge that lingers', () => {
     });
 });
 
+describe('a LaneSurge that breaks rock', () => {
+    const ROW = 6;
+    const PILLAR = 12;
+    /** Right behind the pillar, and beside the lane. */
+    const SPARED = [[PILLAR + 1, ROW], [PILLAR, ROW + 3]] as const;
+    const LINGER = 1;
+
+    /** Health of the pillar, and whether all that is not in the way still stands. */
+    function play({ type = TerrainType.Rock, lingers = true, breaksRock = true, restoreAt }: { type?: TerrainType; lingers?: boolean; breaksRock?: boolean; restoreAt?: number } = {}) {
+        const { eng, caster } = scene((e) => {
+            e.terrainManager!.grid.set(PILLAR, ROW, type);
+            for (const [col, row] of SPARED) e.terrainManager!.grid.set(col, row, TerrainType.Rock);
+        });
+        const course = { ...NUMBERS, lingerSec: lingers ? LINGER : 0 };
+        executeUnitAbility(caster, probe(SURGE_ID, surgeIntervals({ ...course, breaksRock }, 0, laneSurgeSeconds(course))), [], eng);
+        let now = eng;
+        const total = Math.ceil((WARN + laneSurgeLifeSeconds(course) + 0.1) * 60);
+        const health: number[] = [];
+        for (let i = 0; i < total; i++) {
+            if (restoreAt !== undefined && i === Math.round(restoreAt * 60)) {
+                now = GameEngine.fromJSON(JSON.parse(JSON.stringify(eng.toJSON())), TINY_BATTLE_PLAYER_ID, eng.terrainManager, { inferMissingOrderPause: false });
+            }
+            seconds(now, 1 / 60);
+            health.push(now.terrainManager!.getRockHealth(PILLAR, ROW));
+        }
+        const spared = SPARED.every(([col, row]) => now.terrainManager!.getRockHealth(col, row) === now.terrainManager!.getRockMaxHealth(col, row) && !now.terrainManager!.isPassable((col + 0.5) * 40, (row + 0.5) * 40));
+        if (now !== eng) now.destroy();
+        return { health, spared };
+    }
+
+    it.each([true, false])('wears down what is in its way bit by bit, and nothing else (lingers: %s)', (lingers) => {
+        const { health, spared } = play({ lingers });
+        const full = health[0]!;
+        expect(full).toBeGreaterThan(0);
+        // It is there until the surge is about to go, and loses a little at a time.
+        const lay = health.filter((h) => h < full && h > 0);
+        expect(lay.length / 60).toBeGreaterThan(lingers ? LINGER : 0.2);
+        health.slice(1).forEach((h, i) => expect(h).toBeLessThanOrEqual(health[i]!));
+        expect(health[Math.floor(health.length / 2)]).toBeGreaterThan(0);
+        expect(health[health.length - 1]).toBe(0);
+        expect(spared).toBe(true);
+    });
+
+    it('leaves Brick alone, and everything when it is not told to', () => {
+        for (const setup of [{ type: TerrainType.Brick }, { breaksRock: false }]) {
+            const { health } = play(setup);
+            expect(health[0]).toBeGreaterThan(0);
+            expect(new Set(health).size).toBe(1);
+        }
+    });
+
+    it('goes on the same after a checkpoint', () => {
+        const whole = play().health;
+        play({ restoreAt: WARN + 0.9 }).health.forEach((h, i) => expect(h).toBeCloseTo(whole[i]!, 5));
+    });
+});
+
 describe('laneAcrossMap', () => {
     it('ends at the edge of the map in every direction', () => {
         const { eng } = scene();

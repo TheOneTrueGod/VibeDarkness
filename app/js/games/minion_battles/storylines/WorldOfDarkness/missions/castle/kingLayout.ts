@@ -347,15 +347,27 @@ const altarPx = (KING_ALTAR_CELL.col + 0.5) * CELL_SIZE;
 
 // --- The way of the chandelier ---------------------------------------------------
 
+/** The dark comes no further into the hall than this by itself. */
+const HALL_EDGE_STOPS_AT_PX = 5 * CELL_SIZE;
 /** The middle of the hall. */
 const CHANDELIER_HOOK: PathPoint = { col: 11, row: 10.5 };
+/**
+ * As the dark comes in, the hook moves east, about as far. It ends over the aisle between the tables (cols 15 and 16)
+ * and swings no wider than that, so it comes down on open floor.
+ */
+const CHANDELIER_BEFORE_THE_DARK: LightPathDirectorConfig['swing']['withDark'] = {
+    edgeFromPx: DARK_STARTS_AT_PX,
+    edgeToPx: HALL_EDGE_STOPS_AT_PX,
+    to: { col: 16, row: 10.5 },
+    reachPx: { x: 0.85 * CELL_SIZE, y: KING_CHANDELIER.swing.reachPx.y },
+};
 /**
  * From wherever it came down into the lane between the tables (rows 10 and 11, open from wall to wall), out of the east
  * door, along the yard's path, where it sticks between the Snapjaws, through the chapel's door and up the aisle. Stone
  * in the chapel, so it is quick again there. It stops against the altar.
  */
 const CHANDELIER_WAY: LightPathDirectorConfig['roll'] = [
-    { to: { col: 12.5, row: 11 }, pxPerSec: KING_CHANDELIER.hallPxPerSec },
+    { to: { col: 16, row: 11 }, pxPerSec: KING_CHANDELIER.hallPxPerSec },
     { to: { col: 22, row: 10.5 }, pxPerSec: KING_CHANDELIER.hallPxPerSec },
     { to: { col: 25, row: 10.5 }, pxPerSec: KING_CHANDELIER.yardPxPerSec, waitSec: KING_CHANDELIER.stuckSec },
     { to: { col: 29, row: 10.5 }, pxPerSec: KING_CHANDELIER.yardPxPerSec },
@@ -363,8 +375,6 @@ const CHANDELIER_WAY: LightPathDirectorConfig['roll'] = [
 ];
 /** Behind it the dark is as quick as it is, and a bit: it came down a long way ahead of the edge. */
 const EDGE_BEHIND_CHANDELIER_PX_PER_SEC = KING_CHANDELIER.hallPxPerSec + 10;
-/** The dark keeps off the floor the chandelier swings over, so there is always some light to stand in. */
-const HALL_EDGE_STOPS_AT_PX = 5 * CELL_SIZE;
 /** The dark waits here for the chapel's lights to catch fire. */
 const CHAPEL_EDGE_STOPS_AT_PX = firstChapelLightPx - KING_EDGE.holdBackPx;
 /** One round of guarding at the altar, about as long as the king's loop there (`kingScripts.ts`). */
@@ -418,7 +428,7 @@ export function lastLightDirectors(): DirectorConfig[] {
             id: KING_CHANDELIER_ID,
             light: { ...light, lightType: 'FireLight' },
             look: 'chandelier',
-            swing: { ...swing, hook: CHANDELIER_HOOK },
+            swing: { ...swing, hook: CHANDELIER_HOOK, withDark: CHANDELIER_BEFORE_THE_DARK },
             fall: { ...fall, whenVariable: KING_HALL_DARK_VARIABLE, abilityId: FALLING_CHANDELIER_ID },
             roll: CHANDELIER_WAY,
             liftsDark,

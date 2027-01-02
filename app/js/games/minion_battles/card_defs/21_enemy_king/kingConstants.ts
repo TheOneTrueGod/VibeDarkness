@@ -141,7 +141,7 @@ export const KING_SWEEP = {
     /** Back to where he was. */
     returnSec: 0.45,
 } as const;
-/** The ribbons. Walls, pillars and raised shields are cover. */
+/** The ribbons. Walls, pillars and raised shields are cover, but stone does not outlast the wave. */
 export const KING_WAVE = {
     widthPx: 104,
     windupSec: 1.3,
@@ -153,6 +153,7 @@ export const KING_WAVE = {
     damage: { first: 6, next: 3 },
     againEverySec: 0.2,
     throwSec: 0.18,
+    breaksRock: true,
     recoverSec: 0.3,
     /**
      * From one lane to the next when they come in turn. Out of a lane is 72 px (half of it and a hero's body), 0.8
@@ -177,7 +178,7 @@ export const KING_FALLING_DARK = {
     late: { radius: 50, burst: 6 },
 } as const;
 /** Shots out of the edge, out of a burst, and his own. Stone breaks after this many of them; Brick never does. */
-export const DARK_SHOT = { damage: 2, speed: 150, radius: 7, warnSec: 0.9, rockHitsToBreak: 4 } as const;
+export const DARK_SHOT = { damage: 2, speed: 150, radius: 7, warnSec: 0.9, rockHitsToBreak: 8 } as const;
 export const DARK_BURST = { ...DARK_SHOT, speed: 130, rangePx: 16 * CELL_SIZE } as const;
 export const KING_DECREE = {
     windupSec: 2,

@@ -26,7 +26,7 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 |---|---|---|
 | Part one, 1 | Throne room | The party: lights crystals, turns both winches and leaves by the south door. His Decree takes one pair of crystals at a time (the pair behind the throne dies by itself first). |
 | Part one, 2 | Board | Crystals die on the clock among chess pieces and slits. With the third-last the gate opens, and it is an escape: more of everything until the party is through. |
-| Part two, 1 | Great hall | Crystals die; then the chandelier comes down. Ghosts and shots come out of the edge from the start (`KING_STEADY_GHOSTS`, `KING_HALL_SHOTS`). |
+| Part two, 1 | Great hall | Crystals die, and the chandelier's hook moves east as the dark comes in; then it comes down. Ghosts and shots come out of the edge from the start (`KING_STEADY_GHOSTS`, `KING_HALL_SHOTS`). |
 | Part two, 2 | Churchyard | The chandelier rolls to the altar. |
 | Part two, 3 | Nave | The chapel crystals, lit from the altar, die. |
 | Part two, 4 | Altar | Three pulses. |
@@ -78,7 +78,7 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 3. Guarding takes 9 s in the throne room and great hall, 14 s in the nave and at the altar, and then 4 s beside the shadow. One shadow per hero.
 4. Every ghost that reaches your shadow takes 3 life and then 3 max health from you (`biteTakes`); no shield or block helps. Ribbons run from the shadow to you when it happens (`game/tornShadows/tornShadowVfx.ts`). They never eat it: it stays loose until you win it back. It drifts slowly to its owner once it is down, so one in the dark or under his shadow comes out by itself. It is slower than the dark edge while that moves (`driftPxPerSec`), and gets out when it rests. While it is gone you deal half damage. One still loose when the room changes goes back to its owner, and does not count as come home (`freeWhenRises: king_room`), or it would be left behind in the deadly dark.
 5. The altar lights the six chapel crystals when it wakes.
-6. Walls, pillars and raised shields are cover from the shadow waves, for whoever is behind them (`abilities/laneCover.ts`). A shield stops the push as well as the damage, as everywhere in the game.
+6. Walls, pillars and raised shields are cover from the shadow waves, for whoever is behind them (`abilities/laneCover.ts`). Stone is worn down while the wave lies against it and gone when the wave is (`KING_WAVE.breaksRock`); Brick stays. A shield stops the push as well as the damage, as everywhere in the game.
 7. Real time: crystals, the guard clock and ghosts run on world seconds, and his casts are as long as turn based. Shots out of the edge, slits and the falling chandelier are warned with `warningSeconds` (longer).
 
 Only a shadow's owner can win it back, or any hero while the owner is down (`isAttended` in `tornShadowHooks.ts`); in the drawn design anybody could.

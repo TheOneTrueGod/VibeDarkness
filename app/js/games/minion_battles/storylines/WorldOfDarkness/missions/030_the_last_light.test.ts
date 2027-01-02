@@ -12,6 +12,7 @@ import {
     KING_ALTAR,
     KING_ALTAR_AWAKE_VARIABLE,
     KING_BANDS,
+    KING_CHANDELIER,
     KING_CHANDELIER_DOWN_VARIABLE,
     KING_EDGE,
     KING_GHOST_CHARACTER_ID,
@@ -121,7 +122,7 @@ describe('The Last Light, for a party that walks in the light', () => {
         /** The furthest he stood ahead of the dark in each room. */
         kingAhead: {} as Record<number, number>,
         kingHurt: false,
-        /** How near the dark ever came to the chandelier, and whether that ever went through something solid. */
+        /** How near the dark ever came to the chandelier, and whether that, once down, ever went through something solid. */
         darkToChandelier: Infinity,
         throughWalls: false,
         edgeMax: 0,
@@ -179,7 +180,8 @@ describe('The Last Light, for a party that walks in the light', () => {
             seen.edgeMax = Math.max(seen.edgeMax, edge);
             const chandelier = chandelierOf(engine);
             seen.darkToChandelier = Math.min(seen.darkToChandelier, chandelier.x - edge);
-            seen.throughWalls ||= !engine.terrainManager!.isPassable(chandelier.x, chandelier.y);
+            // While it hangs it is over whatever stands there.
+            seen.throughWalls ||= chandelier.phase !== 'swing' && !engine.terrainManager!.isPassable(chandelier.x, chandelier.y);
 
             const inChapel = listBurningLights(engine).filter((c) => c.col >= KING_CHAPEL_CRYSTALS[0]!.col);
             if (!isSet(engine, KING_ALTAR_AWAKE_VARIABLE)) seen.burningBefore = inChapel;
@@ -272,13 +274,57 @@ describe('The Last Light', () => {
         for (const hero of heroes) expect(far(hero, chandelier)).toBeLessThan(chandelier.radiusPx);
     });
 
+    it('moves the chandelier east with the dark, and lands it where it can roll out from', () => {
+        const engine = begin();
+        const from = { hook: chandelierOf(engine).hook.x, edge: edgeOf(engine) };
+        run(engine, 90, undefined, () => isSet(engine, KING_HALL_DARK_VARIABLE));
+        const { hook } = chandelierOf(engine);
+        expect(edgeOf(engine)).toBeGreaterThan(from.edge);
+        expect(hook.x - from.hook).toBeGreaterThanOrEqual(edgeOf(engine) - from.edge);
+        // It may come down anywhere in its swing, and rolls straight into the lane from there.
+        const { reachPx } = KING_CHANDELIER.swing;
+        const open = (x: number, y: number) => engine.terrainManager!.isPassable(x, y);
+        const lane = 11 * CELL_SIZE;
+        for (let x = hook.x - 0.85 * CELL_SIZE; x <= hook.x + 0.85 * CELL_SIZE; x += 4) {
+            for (let y = hook.y - reachPx.y; y <= hook.y + reachPx.y; y += 10) {
+                for (let share = 0; share <= 1; share += 0.05) {
+                    const at = { x: x + (hook.x - x) * share, y: y + (lane - y) * share };
+                    expect(open(at.x, at.y), `${at.x},${at.y}`).toBe(true);
+                }
+            }
+        }
+    }, RUN_TIMEOUT_MS);
+
+    it('has a way out of the chapel through its doors only, even with all of its stone broken', () => {
+        const terrain = start().terrainManager!;
+        const typeAt = (col: number, row: number) => terrain.getEffectiveTerrainType(col, row);
+        /** West, and the transept's two: they are the gaps in the walls. */
+        const DOORS = ['28,9', '28,10', '28,11', '51,3', '52,3', '51,17', '52,17'];
+        const inside = new Set([`${KING_ALTAR_CELL.col},${KING_ALTAR_CELL.row}`]);
+        for (const at of inside) {
+            const [col, row] = at.split(',').map(Number) as [number, number];
+            for (let dc = -1; dc <= 1; dc++) {
+                for (let dr = -1; dr <= 1; dr++) {
+                    const key = `${col + dc},${row + dr}`;
+                    if (!DOORS.includes(key) && typeAt(col + dc, row + dr) !== TerrainType.Brick) inside.add(key);
+                }
+            }
+        }
+        // The pews are in here, and can be broken. Nothing of the churchyard is.
+        expect([...inside].some((at) => typeAt(...(at.split(',').map(Number) as [number, number])) === TerrainType.Rock)).toBe(true);
+        expect([...inside].filter((at) => typeAt(...(at.split(',').map(Number) as [number, number])) === TerrainType.Grass)).toEqual([]);
+        for (const door of DOORS) expect(terrain.grid.get(...(door.split(',').map(Number) as [number, number]))).toBe(TerrainType.Dirt);
+    });
+
     it('has tables of stone in the hall, and every crystal on something that cannot break', () => {
         const engine = start();
         const terrain = engine.terrainManager!;
         const tables = engine.doodads.filter(({ defId }) => /^(Feast|High)Table/.test(defId));
         expect(tables.length).toBeGreaterThan(0);
         for (const { col, row } of tables) expect(terrain.getEffectiveTerrainType(col, row)).toBe(TerrainType.Rock);
-        for (const { col, row } of KING_HALL_CRYSTALS) expect(terrain.getEffectiveTerrainType(col, row)).toBe(TerrainType.Brick);
+        const crystals = engine.specialTiles.filter(({ defId }) => defId === 'WallCrystal');
+        expect(crystals.length).toBeGreaterThan(KING_HALL_CRYSTALS.length);
+        for (const { col, row } of crystals) expect(terrain.getEffectiveTerrainType(col, row), `${col},${row}`).toBe(TerrainType.Brick);
         // A broken one takes its piece of the table with it.
         const [table] = tables;
         terrain.damageRock(table!.col, table!.row, terrain.getRockHealth(table!.col, table!.row));

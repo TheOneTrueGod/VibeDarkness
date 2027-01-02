@@ -37,6 +37,7 @@ import type { DoodadPlacement } from '../../../game/managers/DoodadManager';
 import type { TriggerAction, TriggerCondition, TriggerDef } from '../../../game/triggers/triggerTypes';
 import { UnitTag } from '../../../game/units/unitTag';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
+import { TerrainType } from '../../../terrain/TerrainType';
 import { ObjectiveType } from '../../objectiveTypes';
 import { WALL_CRYSTAL_TILE_DEFAULTS } from '../../specialTileDefs';
 import type { BattleObjectiveDef, LevelEventConvertSpecialTile, VictoryCondition } from '../../types';
@@ -55,6 +56,7 @@ import {
     KING_ALTAR_CELL,
     KING_ALTAR_TILE,
     KING_CHAPEL_CRYSTALS,
+    KING_DEAD_CRYSTALS,
     KING_HALL_ENTRY,
     KING_HALL_START,
     KING_YARD_SNAPJAWS,
@@ -62,7 +64,7 @@ import {
     lastLightLights,
 } from './castle/kingLayout';
 import { cellCentre, SEGMENT_SIZE } from './castle/castleSpawnPresets';
-import { chapelDoodads, greatHallDoodads, greatHallStoneTables } from './castle/roomDoodads';
+import { chapelBrickWalls, chapelDoodads, greatHallDoodads, greatHallStoneTables } from './castle/roomDoodads';
 
 export const THE_LAST_LIGHT_MISSION_ID = 'the_last_light';
 export const LAST_LIGHT_FOLLOW_OBJECTIVE_ID = 'follow_light';
@@ -228,6 +230,14 @@ const AT_THE_ALTAR: BattleObjectiveDef['showObjectiveMarker'] = {
 /** Nothing is furnished where a crystal or a Snapjaw is. */
 const KEEP_CLEAR = [...lastLightLights(), ...KING_YARD_SNAPJAWS];
 const HALL_TOP_LEFT = topLeftOf(SEGMENT_61_46_GREAT_HALL.id);
+/**
+ * His waves and shots break stone, and the chapel is built of it. Its outer walls are Brick here, so nobody gets out
+ * through them, and so is what a crystal hangs on, so none is left in the air.
+ */
+const CHAPEL_BRICK = [
+    ...chapelBrickWalls(topLeftOf(SEGMENT_62_46_CHAPEL_NAVE.id), topLeftOf(SEGMENT_63_46_CHAPEL_ALTAR.id)),
+    ...[...KING_CHAPEL_CRYSTALS, ...KING_DEAD_CRYSTALS].map(({ col, row }) => ({ col, row, terrain: TerrainType.Brick })),
+];
 
 /**
  * The hall and the chapel as the party knows them. The chandelier's way is already open floor in both. The chapel's
@@ -256,7 +266,7 @@ export const THE_LAST_LIGHT = defineCastleMission({
     wallCrystals: false,
     specialTiles: lastLightLights(),
     // Cover from the shots out of the dark, until those have broken it.
-    terrainOverrides: greatHallStoneTables(HALL_TOP_LEFT, KEEP_CLEAR),
+    terrainOverrides: [...greatHallStoneTables(HALL_TOP_LEFT, KEEP_CLEAR), ...CHAPEL_BRICK],
     doodads: lastLightDoodads(),
     boss: {
         kind: 'custom',

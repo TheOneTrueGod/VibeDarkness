@@ -24,6 +24,8 @@ export interface LyingLaneSurge extends LaneSurgeNumbers {
     lanes: SurgeLane[];
     /** World time its front set off. */
     startedAt: number;
+    /** How much of its time has worn stone down already (seconds). Missing: none. */
+    wornSec?: number;
     /** Units it has hit at least once. */
     struckIds: string[];
     /** What it covers, as of the last tick. Null before its first one. */

@@ -64,6 +64,21 @@ export function wallReaches(
     return reaches.some((reach) => reach < length) ? reaches : undefined;
 }
 
+/** What ends each strip that a wall cuts short: a spot just inside it, and how far down the lane that is (0 to 1). */
+export function wallSpots(lane: Ends & { reaches?: readonly number[] }, width: number): { x: number; y: number; share: number }[] {
+    const { length } = placeInLane(lane, lane.x0, lane.y0);
+    if (!lane.reaches || length < 1) return [];
+    const [dx, dy] = [(lane.x1 - lane.x0) / length, (lane.y1 - lane.y0) / length];
+    // `wallReaches` stops one step short of the wall.
+    const step = length / Math.ceil(length / PROBE_PX);
+    return lane.reaches.flatMap((reach, strip, { length: strips }) => {
+        if (reach >= length) return [];
+        const along = reach + step;
+        const off = middleOfStrip(strip, width, strips) * Math.min(1, along / LANE_FAN_PX);
+        return [{ x: lane.x0 + dx * along - dy * off, y: lane.y0 + dy * along + dx * off, share: Math.min(1, along / length) }];
+    });
+}
+
 /** `reaches` once `body` stands in the way as well: the strips it covers end in front of it. */
 export function reachesBefore(
     reaches: readonly number[] | undefined,

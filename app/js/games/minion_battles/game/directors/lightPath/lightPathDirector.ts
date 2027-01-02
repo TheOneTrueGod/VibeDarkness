@@ -3,6 +3,7 @@
  * and rolls from point to point. It owns its light source. Others ask `game/arenas/lightPathView.ts` where it is.
  * World seconds; the warning of the fall is a hazard's (`warningSeconds`: longer in real time).
  *
+ * - With `swing.withDark` the hook moves on as the dark edge does.
  * - Its clocks add up the ticks' own world time, so it stands still through a story pause.
  * - It rolls in straight lines and through anything: a leg across a solid tile is a mistake of the mission.
  * - The light is an ordinary one: it shows nothing on pitch dark floor (`game/lighting/pitchDark.ts`). With
@@ -37,7 +38,17 @@ export interface LightPathDirectorConfig {
     /** What `LightPathRenderer` draws. */
     look: 'chandelier';
     /** A figure of eight round the hook, `reachPx` to either side. */
-    swing: { hook: PathPoint; reachPx: { x: number; y: number }; periodSec: number };
+    swing: {
+        hook: PathPoint;
+        reachPx: { x: number; y: number };
+        periodSec: number;
+        /**
+         * The hook moves on with the dark edge: it sets off as the edge passes `edgeFromPx` (world px on the edge's axis)
+         * and is at `to`, swinging `reachPx` wide, when the edge is at `edgeToPx`. It falls inside that swing, so the
+         * first leg of `roll` has to be open floor from all of it.
+         */
+        withDark?: { edgeFromPx: number; edgeToPx: number; to: PathPoint; reachPx: { x: number; y: number } };
+    };
     /** Comes down where it is when `whenVariable` rises to 1 or more, and lies there for `waitSec`. */
     fall: {
         whenVariable: string;
@@ -73,6 +84,8 @@ export interface LightPathState {
     phaseSec: number;
     x: number;
     y: number;
+    /** Where its chain hangs from right now. */
+    hook: { x: number; y: number };
     /** Index of the leg it is on, while it rolls or is stuck. */
     leg: number;
     /** Where the leg began. */
@@ -93,11 +106,29 @@ export function lightPathPointPx(point: PathPoint): { x: number; y: number } {
     return { x: point.col * CELL_SIZE, y: point.row * CELL_SIZE };
 }
 
-/** Where it is `seconds` into its swing: a figure of eight round the hook. */
-export function lightPathSwingAt(swing: LightPathDirectorConfig['swing'], seconds: number): { x: number; y: number } {
+/** The hook, and how wide it swings round it, with the dark edge at `edgePx` (null: there is none). */
+function swingRound(swing: LightPathDirectorConfig['swing'], edgePx: number | null) {
     const hook = lightPathPointPx(swing.hook);
+    const { withDark, reachPx } = swing;
+    if (!withDark || edgePx === null) return { hook, reachPx };
+    const { edgeFromPx, edgeToPx } = withDark;
+    const share = Math.max(0, Math.min(1, (edgePx - edgeFromPx) / (edgeToPx - edgeFromPx)));
+    const between = (a: { x: number; y: number }, b: { x: number; y: number }) => ({
+        x: a.x + (b.x - a.x) * share,
+        y: a.y + (b.y - a.y) * share,
+    });
+    return { hook: between(hook, lightPathPointPx(withDark.to)), reachPx: between(reachPx, withDark.reachPx) };
+}
+
+/** Where it is `seconds` into its swing: a figure of eight round the hook. */
+export function lightPathSwingAt(
+    swing: LightPathDirectorConfig['swing'],
+    seconds: number,
+    edgePx: number | null = null,
+): { x: number; y: number } {
+    const { hook, reachPx } = swingRound(swing, edgePx);
     const a = (seconds / swing.periodSec) * Math.PI * 2;
-    return { x: hook.x + Math.sin(a * 2) * swing.reachPx.x, y: hook.y - Math.sin(a) * swing.reachPx.y };
+    return { x: hook.x + Math.sin(a * 2) * reachPx.x, y: hook.y - Math.sin(a) * reachPx.y };
 }
 
 function enter(state: LightPathState, phase: LightPathPhase): void {
@@ -167,11 +198,14 @@ function moveBody(state: LightPathState, ctx: DirectorContext): void {
     const lasted = (seconds: number): boolean => state.phaseSec + EPSILON >= seconds;
 
     switch (state.phase) {
-        case 'swing':
-            Object.assign(state, lightPathSwingAt(swing, state.phaseSec));
+        case 'swing': {
+            const edgePx = engine.getDarkEdge()?.atPx ?? null;
+            state.hook = swingRound(swing, edgePx).hook;
+            Object.assign(state, lightPathSwingAt(swing, state.phaseSec, edgePx));
             // The floor under it, right now, is where it will come down.
             if (getBattleVariable(engine, fall.whenVariable) >= 1) enter(state, 'warn');
             return;
+        }
         case 'warn':
             if (lasted(warningSeconds(engine, fall.warnSec))) enter(state, 'fall');
             return;
@@ -269,6 +303,7 @@ export const LIGHT_PATH_DIRECTOR = defineDirectorType<LightPathDirectorConfig, L
             phaseSec: 0,
             x: start.x,
             y: start.y,
+            hook: lightPathPointPx(config.swing.hook),
             leg: 0,
             from: { ...start },
             rolledPx: 0,
@@ -285,5 +320,10 @@ export const LIGHT_PATH_DIRECTOR = defineDirectorType<LightPathDirectorConfig, L
         quickenHeroes(state, ctx.engine);
     },
     toJSON: (state) => structuredClone(state) as unknown as Record<string, unknown>,
-    fromJSON: (data) => structuredClone(data) as unknown as LightPathState,
+    fromJSON(data) {
+        const state = structuredClone(data) as unknown as LightPathState;
+        // A battle saved before the hook could move.
+        state.hook ??= lightPathPointPx(state.config.swing.hook);
+        return state;
+    },
 });

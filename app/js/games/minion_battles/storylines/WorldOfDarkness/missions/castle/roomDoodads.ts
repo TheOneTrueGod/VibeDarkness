@@ -24,6 +24,7 @@ import { pewDoodads } from '../../../../game/doodads/pew';
 import type { DoodadPlacement } from '../../../../game/managers/DoodadManager';
 import { TerrainType } from '../../../../terrain/TerrainType';
 import type { MissionTerrainOverride } from '../../../BaseMissionDef';
+import { SEGMENT_SIZE } from './castleSpawnPresets';
 
 type Cell = { col: number; row: number };
 
@@ -106,6 +107,38 @@ function greatHallTables(origin: Cell, keepClear: readonly Cell[]): DoodadPlacem
  */
 export function greatHallStoneTables(origin: Cell, keepClear: readonly Cell[] = []): MissionTerrainOverride[] {
     return greatHallTables(origin, keepClear).map(({ col, row }) => ({ col, row, terrain: TerrainType.Rock }));
+}
+
+/**
+ * The north half of the chapel's outer wall, corner to corner: from the west door to the transept's north door, and from
+ * there round the chancel to the altar's brick. Cols run on from the nave into the altar room. The south half mirrors it.
+ */
+const CHAPEL_WALL_RUNS: readonly (readonly Cell[])[] = [
+    [{ col: 6, row: 8 }, { col: 6, row: 5 }, { col: 26, row: 5 }, { col: 26, row: 3 }, { col: 28, row: 3 }],
+    [{ col: 31, row: 3 }, { col: 34, row: 3 }, { col: 34, row: 6 }, { col: 40, row: 6 }, { col: 40, row: 8 }],
+];
+
+/**
+ * The chapel's outer walls as Brick instead of stone: terrain overrides for a mission where stone breaks but nobody
+ * should get out through the walls. Pews and headstones stay stone, and the doors stay open.
+ */
+export function chapelBrickWalls(nave: Cell, altarRoom: Cell): MissionTerrainOverride[] {
+    const walls = new Map<string, MissionTerrainOverride>();
+    for (const run of CHAPEL_WALL_RUNS) {
+        run.slice(1).forEach((to, i) => {
+            const from = run[i]!;
+            const steps = Math.abs(to.col - from.col) + Math.abs(to.row - from.row);
+            for (let step = 0; step <= steps; step++) {
+                const col = from.col + Math.sign(to.col - from.col) * step;
+                const north = from.row + Math.sign(to.row - from.row) * step;
+                for (const row of [north, 2 * CHAPEL_AXIS_ROW - north]) {
+                    const cell = col < SEGMENT_SIZE ? shifted(nave, col, row) : shifted(altarRoom, col - SEGMENT_SIZE, row);
+                    walls.set(`${cell.col},${cell.row}`, { ...cell, terrain: TerrainType.Brick });
+                }
+            }
+        });
+    }
+    return [...walls.values()];
 }
 
 /** The great hall's furnishings. */

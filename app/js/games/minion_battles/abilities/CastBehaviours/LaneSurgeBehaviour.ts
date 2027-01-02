@@ -29,6 +29,7 @@
  *   is still throwing them. Throwing does not interrupt what they cast (see `laneThrow.ts`).
  * - Walls and pillars are cover: a lane is made of strips, and each ends at the first wall in its way (`laneCover.ts`),
  *   so it runs on past a pillar but not behind it. The warning shows it.
+ * - With `breaksRock` the stone in its way is worn down meanwhile, and gone when the surge is (`laneSurgeRock.ts`).
  * - A raised shield is cover too, for its bearer and for whoever stands behind them: no damage and no throw. It has to
  *   face the start of the lane.
  *
@@ -59,6 +60,7 @@ import {
 import { getCastHitIds, getCastHitTime, recordCastHits, recordCastHitTime } from '../castHitMemory';
 import { wallReaches } from '../laneCover';
 import { hitWithLaneSurge, laneShape } from '../laneSurgeHits';
+import { wearRockInLanes } from '../laneSurgeRock';
 import { drawStrikeShapes } from '../strikeShapes';
 import { TELEGRAPH_STYLES } from '../telegraphStyles';
 import {
@@ -143,6 +145,9 @@ export class LaneSurgeBehaviour implements CastBehaviour {
         if (!this.config.lingerSec) {
             state.live = liveLanes({ ...this.config, lanes: state.lanes }, ctx.windowProgress * state.runSec);
             this.hitUnits(ctx, state, state.live);
+            const ranSec = ctx.windowProgress * state.runSec;
+            wearRockInLanes(ctx.engine, ctx.caster.id, { ...this.config, lanes: state.lanes }, state.wornSec ?? 0, ranSec);
+            state.wornSec = ranSec;
         }
         if (ctx.isLastTick) this.stop(ctx);
     }
@@ -184,9 +189,10 @@ export class LaneSurgeBehaviour implements CastBehaviour {
 
     /** From here on it is the battle's, not the cast's. */
     private leaveOnFloor({ caster, engine, abilityId }: CastBehaviourBaseContext, { lanes }: LaneSurgeState): void {
-        const { widthPx, runOutSec, lingerSec, flowSec, damage, againEverySec, throwSec } = this.config;
+        const { widthPx, runOutSec, lingerSec, flowSec, damage, againEverySec, throwSec, breaksRock } = this.config;
         engine.state?.laneSurges?.add({
             widthPx, runOutSec, lingerSec, flowSec, againEverySec, throwSec,
+            ...(breaksRock ? { breaksRock } : {}),
             damage: { ...damage },
             casterId: caster.id,
             teamId: caster.teamId,

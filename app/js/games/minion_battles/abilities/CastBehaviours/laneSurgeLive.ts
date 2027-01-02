@@ -39,6 +39,8 @@ export interface LaneSurgeNumbers {
     againEverySec: number;
     /** How long being thrown out of the lane takes. Keep it under `againEverySec`. */
     throwSec: number;
+    /** Stone that stops it is worn down for as long as it lies there, and is gone at the end (`laneSurgeRock.ts`). */
+    breaksRock?: boolean;
 }
 
 /** The tail lets go slowly and then flows faster. */
@@ -57,6 +59,11 @@ export function laneSurgeSpan({ runOutSec, lingerSec = 0, flowSec }: Course, age
     return { front: share(age, runOutSec), tail: share(age - runOutSec - lingerSec, flowSec) ** TAIL_EASE };
 }
 
+/** From when to when it covers a spot `share` (0 to 1) down its lane, in seconds after it started. */
+export function laneSurgeStay({ runOutSec, lingerSec = 0, flowSec }: Course, share: number): { from: number; to: number } {
+    return { from: runOutSec * share, to: runOutSec + lingerSec + flowSec * share ** (1 / TAIL_EASE) };
+}
+
 /**
  * What a renderer reads off the cast payload. `front` and `tail` run from 0 (start) to 1 (end). `reaches` counts whoever
  * holds a shield up in the lane, too.
@@ -72,6 +79,8 @@ export interface LaneSurgeState {
     lanes: SurgeLane[];
     /** How long the run's window is (the caster's seconds). 0 until it opens. */
     runSec: number;
+    /** How much of it has worn stone down already (seconds of its run). Missing: none. */
+    wornSec?: number;
     /** Set while it runs. A surge that lingers is not the cast's any more by then, and this stays null. */
     live: LaneSurgeLive | null;
     /** It has run, or its cast was cut short: nothing more to hit or draw. */

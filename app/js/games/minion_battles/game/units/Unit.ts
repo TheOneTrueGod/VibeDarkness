@@ -60,6 +60,7 @@ import {
     unitRoundStart,
 } from './unitAbilityLifecycle';
 import type { HoverFlightState } from './hoverFlight';
+import type { PendingDeath } from './pendingDeath';
 import type { HeldConjuredWeaponState } from '../conjuredWeapons/registry';
 import type {
     ActiveCastBehaviourRecord,
@@ -386,6 +387,9 @@ export class Unit extends GameObject {
      * While set, the unit cannot walk or take orders.
      */
     hoverFlight: HoverFlightState | null = null;
+
+    /** Killed at 0 HP while being carried; dies when the carry ends (`pendingDeath.ts`). Omitted from checkpoints while null. */
+    pendingDeath: PendingDeath | null = null;
 
     /** Active non-interrupting nudge displacement. Serialized. */
     nudge: NudgeState | null = null;
