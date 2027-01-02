@@ -17,7 +17,6 @@ import { areAllies, type TeamId } from '../teams';
 import type { Unit } from './Unit';
 import { hasUnitTag, isGridBound, isImmuneToForcedMovement, UnitTag } from './unitTag';
 import { cellOf, centreOfCell, isGridSquare, nearestFreeCell } from './gridBound';
-import { isUnitInPlay } from './pendingDeath';
 import type { KnockbackSource } from './unitTypes';
 import { reflectVectorOffTerrain, sweepCircleSegmentAgainstCircle } from './unitKnockback';
 
@@ -53,8 +52,6 @@ export interface HoverFlightState {
      * `source.unitId`. Omit for flights that leave walls unharmed.
      */
     wallImpactDamage?: number;
-    /** A unit killed once launched is carried on at 0 HP and dies when the carry ends. See `pendingDeath.ts`. */
-    carriesDead?: boolean;
     /** A grid-bound unit's fall: the square it comes down on, and where it started to fall. */
     landing?: { col: number; row: number; fromX: number; fromY: number };
 }
@@ -114,8 +111,6 @@ export interface BeginHoverLiftParams {
     structureImpactDamage?: number;
     /** See `HoverFlightState.wallImpactDamage`. */
     wallImpactDamage?: number;
-    /** See `HoverFlightState.carriesDead`. */
-    carriesDead?: boolean;
 }
 
 /** Start the rise. Structures and Intangible units never leave the ground. Replaces any flight already on the unit. */
@@ -140,7 +135,6 @@ export function beginHoverLift(unit: Unit, params: BeginHoverLiftParams): boolea
         passedUnitIds: [],
         ...(params.structureImpactDamage ? { structureImpactDamage: params.structureImpactDamage } : {}),
         ...(params.wallImpactDamage ? { wallImpactDamage: params.wallImpactDamage } : {}),
-        ...(params.carriesDead ? { carriesDead: true } : {}),
     };
     unit.invalidateMovementPath();
     return true;
@@ -227,7 +221,6 @@ export function hoverFlightFromJSON(raw: unknown): HoverFlightState | null {
         ...(typeof data.wallImpactDamage === 'number' && data.wallImpactDamage > 0
             ? { wallImpactDamage: data.wallImpactDamage }
             : {}),
-        ...(data.carriesDead === true ? { carriesDead: true } : {}),
         ...(data.landing ? { landing: { ...data.landing } } : {}),
     };
 }
@@ -236,7 +229,7 @@ export function hoverFlightFromJSON(raw: unknown): HoverFlightState | null {
 export function updateHoverFlight(unit: Unit, dt: number, engine: HoverFlightEngine): void {
     const state = unit.hoverFlight;
     if (!state) return;
-    if (!isUnitInPlay(unit) || dt <= 0) {
+    if (!unit.isAlive() || dt <= 0) {
         unit.hoverFlight = null;
         return;
     }

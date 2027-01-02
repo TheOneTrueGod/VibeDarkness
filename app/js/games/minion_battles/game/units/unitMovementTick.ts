@@ -16,7 +16,6 @@ import { stepAlongArc } from './approachArc';
 import { checkCellCrossingOccupancy } from './unitCellSlide';
 import { updateUnitKnockback } from './unitKnockback';
 import { updateHoverFlight } from './hoverFlight';
-import { settlePendingDeath } from './pendingDeath';
 import { updateUnitNudge } from './unitNudge';
 import { tickWallUnstick } from './unitWallUnstick';
 import { localNow } from '../time/actorClock';
@@ -322,7 +321,6 @@ export function updateUnit(unit: Unit, dt: number, engine: unknown, opts?: UnitM
             units: eng.units,
             gameTime: eng.gameTime,
         });
-        settlePendingDeath(unit, eng.eventBus);
         return;
     }
 
@@ -330,12 +328,8 @@ export function updateUnit(unit: Unit, dt: number, engine: unknown, opts?: UnitM
     if (unit.hoverFlight) {
         const eng = engine as EngineContext;
         updateHoverFlight(unit, dt, eng);
-        settlePendingDeath(unit, eng.eventBus);
         return;
     }
-
-    // Killed mid-carry, and something other than the steps above ended the carry.
-    if (settlePendingDeath(unit, (engine as EngineContext).eventBus)) return;
 
     // Nudge: non-interrupting displacement; when it ends, invalidate path so walkIntent repaths.
     if (unit.nudge) {

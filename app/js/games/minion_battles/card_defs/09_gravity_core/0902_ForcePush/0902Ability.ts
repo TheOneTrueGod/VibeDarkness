@@ -150,7 +150,6 @@ const liftCarry: CastBehaviour = {
             casterTeamId: ctx.caster.teamId,
             structureImpactDamage: FORCE_PUSH_WALL_STRUCTURE_DAMAGE,
             wallImpactDamage: FORCE_PUSH_WALL_TERRAIN_DAMAGE,
-            carriesDead: true,
         });
         if (!started) return;
         eng.interruptUnitAndRefundAbilities?.(target);

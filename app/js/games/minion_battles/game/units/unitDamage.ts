@@ -8,7 +8,6 @@ import { applyUnitDamageTakenMultipliers, applyUnitFlatReductions } from './flat
 import type { ShieldBuff } from '../../buffs/ShieldBuff';
 import { applyDamageLinks } from './unitDamageLinks';
 import { applyDamageInjury } from './injury';
-import { killUnit } from './pendingDeath';
 import { isInCutscene } from './unitTag';
 import {
     DARKNESS_CORRUPTION_DRAIN_RATE,
@@ -198,7 +197,7 @@ export function applyDamageToUnitDetailed(
     return breakdown;
 }
 
-/** After HP was taken: a unit with none left dies (see `killUnit`), unless something keeps it alive at 1. */
+/** After HP was taken: a unit with none left dies, unless something keeps it alive at 1. */
 export function settleLethalHp(unit: Unit, sourceUnitId: string | null, eventBus: EventBus): void {
     if (unit.hp > 0) return;
     if (unit.hasBuff('cant_die') || LETHAL_DAMAGE_GUARDS.some((guard) => guard(unit, sourceUnitId))) {
@@ -206,7 +205,13 @@ export function settleLethalHp(unit: Unit, sourceUnitId: string | null, eventBus
         return;
     }
 
-    killUnit(unit, sourceUnitId, eventBus);
+    unit.hp = 0;
+    unit.active = false;
+
+    eventBus.emit('unit_died', {
+        unitId: unit.id,
+        killerUnitId: sourceUnitId,
+    });
 }
 
 /** Apply damage to a unit. Returns actual hp damage dealt (thin wrapper — see `applyDamageToUnitDetailed`). */

@@ -78,7 +78,7 @@ function viewOf(id: string, state: LightPathState, host: { battleRules?: BattleR
         progress: progressOf(state, host),
         radiusPx: config.light.radius * CELL_SIZE,
         tilt: tiltOf(state),
-        hook: { ...state.hook },
+        hook: pointPx(config.swing.hook),
         crush: phase === 'warn' || phase === 'fall' ? { x, y, radiusPx: config.fall.crushRadiusPx } : null,
         goalPips:
             goalPips && phase === 'arrived'

@@ -177,7 +177,6 @@ function clearCombatState(unit: Unit): void {
     unit.knockback = null;
     unit.nudge = null;
     unit.hoverFlight = null;
-    unit.pendingDeath = null;
     unit.controlled = false;
     unit.controlledUntilTime = null;
     unit.controlledSlingshotDir = null;

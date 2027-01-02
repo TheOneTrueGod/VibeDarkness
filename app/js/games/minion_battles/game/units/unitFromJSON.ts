@@ -16,7 +16,6 @@ import type { UnitAIContext } from './unitAI/contextTypes';
 import { applyUnitComponentsFromJSON } from './components/unitComponent';
 import { applyCcArmourStateFromJSON } from '../../crowdControl/ccArmourState';
 import { hoverFlightFromJSON } from './hoverFlight';
-import type { PendingDeath } from './pendingDeath';
 import { deserializeCastBehaviourPayloads, deserializeSetupFiredBehaviourKeys } from './castBehaviourStateSerialization';
 import type { PendingFrozenHit } from './unitDamage';
 import type { DamageTakenMultiplier, FlatDamageReduction } from './flatDamageReduction';
@@ -185,8 +184,6 @@ export function applySerializedUnitState(unit: Unit, data: Record<string, unknow
         };
     }
     unit.hoverFlight = hoverFlightFromJSON(data.hoverFlight);
-    const pendingDeath = data.pendingDeath as PendingDeath | undefined;
-    unit.pendingDeath = pendingDeath ? { killerUnitId: pendingDeath.killerUnitId ?? null } : null;
     const ng = data.nudge as NudgeState | null;
     if (ng && typeof ng.nudgeElapsed === 'number') {
         unit.nudge = {
