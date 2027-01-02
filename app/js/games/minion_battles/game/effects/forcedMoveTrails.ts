@@ -12,6 +12,7 @@
 import type { Effect } from './Effect';
 import { createSpeck, type SpeckStyle } from './specks';
 import type { Unit } from '../units/Unit';
+import { isUnitInPlay } from '../units/pendingDeath';
 
 export interface ForcedMoveTrailSpec {
     /** Specks per px travelled. */
@@ -74,7 +75,7 @@ export class ForcedMoveTrailSystem {
     update(units: readonly Unit[], emit: (fx: Effect) => void): void {
         this.frame++;
         for (const unit of units) {
-            if (!unit.active || !unit.isAlive()) continue;
+            if (!isUnitInPlay(unit)) continue;
             const abilityId = forcedMoveSourceAbilityId(unit);
             const spec = abilityId ? TRAILS.get(abilityId) : undefined;
             if (!spec) continue;

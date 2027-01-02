@@ -320,7 +320,7 @@ Do not conflate these — they have different sources of truth, different persis
 | Event | Payload type | Emitted by |
 |-------|-------------|------------|
 | `damage_taken` | `DamageTakenEvent` | `Unit.takeDamage` |
-| `unit_died` | `UnitDiedEvent` | Unit death logic |
+| `unit_died` | `UnitDiedEvent` | Unit death logic (`killUnit` in `game/units/pendingDeath.ts`: a unit killed in a `carriesDead` hover flight stays at 0 HP and dies when the carry ends) |
 | `round_end` | `RoundEndEvent` | `GameEngine` fixed update |
 | `turn_end` | `TurnEndEvent` | `GameEngine` (resume after orders) |
 | `turn_start` | `TurnStartEvent` | *(declared but not yet emitted)* |

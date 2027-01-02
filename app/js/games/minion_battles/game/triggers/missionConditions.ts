@@ -12,6 +12,7 @@ import { getBattleVariable } from '../battleVariables';
 import type { TriggerCondition } from './triggerTypes';
 import type { SpecialTile } from '../specialTiles/SpecialTile';
 import type { Unit } from '../units/Unit';
+import { isUnitInPlay } from '../units/pendingDeath';
 
 export type MissionConditionContext = Pick<
     EngineContext,
@@ -48,7 +49,7 @@ export function isProgressAtLeast(progress: { current: number; total: number } |
  */
 export function isEliminationTarget(u: Unit): boolean {
     return (
-        u.isAlive() && u.teamId === 'enemy' && !u.tags.includes(UnitTag.Clone) && !isIntangibleCharacter(u.characterId)
+        isUnitInPlay(u) && u.teamId === 'enemy' && !u.tags.includes(UnitTag.Clone) && !isIntangibleCharacter(u.characterId)
     );
 }
 
@@ -68,12 +69,12 @@ export function evaluateVictoryCondition(ctx: MissionConditionContext, cond: Vic
     }
     if (cond.type === 'unitDead') {
         const hasTargetAlive = ctx.units.some(
-            (u) => u.isAlive() && u.characterId === cond.unitCharacterId,
+            (u) => isUnitInPlay(u) && u.characterId === cond.unitCharacterId,
         );
         return !hasTargetAlive;
     }
     if (cond.type === 'noLivingUnitWithTag') {
-        return !ctx.units.some((u) => u.isAlive() && u.tags.includes(cond.tag));
+        return !ctx.units.some((u) => isUnitInPlay(u) && u.tags.includes(cond.tag));
     }
     if (cond.type === 'allSpecialTilesActive') {
         const { active, total } = countActiveSpecialTiles(ctx.specialTiles, cond.defId);

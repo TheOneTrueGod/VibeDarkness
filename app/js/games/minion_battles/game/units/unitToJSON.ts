@@ -149,6 +149,7 @@ export function serializeUnit(unit: Unit, currentGameTick: number): Record<strin
                 : {}),
         } : null,
         ...(unit.hoverFlight ? { hoverFlight: serializeHoverFlight(unit.hoverFlight) } : {}),
+        ...(unit.pendingDeath ? { pendingDeath: { ...unit.pendingDeath } } : {}),
         nudge: unit.nudge ? {
             nudgeVector: { ...unit.nudge.nudgeVector },
             nudgeDuration: unit.nudge.nudgeDuration,

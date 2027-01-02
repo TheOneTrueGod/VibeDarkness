@@ -15,6 +15,7 @@ import {
 import { getObjectiveTypeDef } from '../../storylines/objectiveTypes';
 import type { EffectImageKey } from '../effectImages';
 import type { UnitTag } from '../units/unitTag';
+import { isUnitInPlay } from '../units/pendingDeath';
 import { countActiveSpecialTiles, evaluateVictoryCondition, isProgressAtLeast } from '../triggers/missionConditions';
 import type { ProgressMilestone } from '../units/spawning/spawnReductions';
 
@@ -295,7 +296,7 @@ export class ObjectiveManager {
             if (progress.type === 'unitsKilled') {
                 const ids = this.idSetFor(this.killedUnitIds, d.id);
                 for (const u of this.ctx.units) {
-                    if (u.characterId === progress.unitCharacterId && !u.isAlive()) ids.add(u.id);
+                    if (u.characterId === progress.unitCharacterId && !isUnitInPlay(u)) ids.add(u.id);
                 }
             } else if (progress.type === 'unitsWithTagKilled') {
                 const killed = this.idSetFor(this.killedUnitIds, d.id);
@@ -303,7 +304,7 @@ export class ObjectiveManager {
                 for (const u of this.ctx.units) {
                     if (!u.tags.includes(progress.tag)) continue;
                     seen.add(u.id);
-                    if (!u.isAlive()) killed.add(u.id);
+                    if (!isUnitInPlay(u)) killed.add(u.id);
                 }
             }
         }

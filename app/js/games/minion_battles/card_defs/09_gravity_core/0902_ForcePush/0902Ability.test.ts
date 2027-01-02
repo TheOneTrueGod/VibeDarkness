@@ -4,6 +4,7 @@ import { isAbilityTimingInterval } from '../../../abilities/abilityTimings';
 import { EventBus } from '../../../game/EventBus';
 import { Unit } from '../../../game/units/Unit';
 import type { EngineContext } from '../../../game/EngineContext';
+import { evaluateVictoryCondition } from '../../../game/triggers/missionConditions';
 import { executeUnitAbility } from '../../../game/units/unitAbilityLifecycle';
 import { tickUnitActiveAbilities } from '../../../game/units/unitAbilityTick';
 import { updateUnit } from '../../../game/units/unitMovementTick';
@@ -268,6 +269,86 @@ describe('ForcePushAbility', () => {
         expect(flung.hp).toBe(100 - FORCE_PUSH_FLUNG_HIT_DAMAGE);
         expect(struck.hp).toBe(100 - FORCE_PUSH_ENEMY_DAMAGE);
         expect(flung.x).toBeGreaterThan(STRUCK_CENTER_X);
+    });
+
+    describe('a hit that kills the flung unit', () => {
+        function trackDeaths(engine: EngineContext, flung: Unit) {
+            const deaths: { killerUnitId: string | null; x: number }[] = [];
+            engine.eventBus.on('unit_died', (e) => {
+                if (e.unitId === flung.id) deaths.push({ killerUnitId: e.killerUnitId ?? null, x: flung.x });
+            });
+            return deaths;
+        }
+
+        it('leaves it at 0 health, still hitting others, until the throw ends', () => {
+            const caster = makeCaster(GRAVITY_DEFAULT_MAX);
+            const flung = makeUnit('flung', MOVER_START_X, SHARED_Y, 'enemy');
+            flung.hp = 1;
+            const first = makeUnit('first', 180, SHARED_Y, 'enemy');
+            const second = makeUnit('second', 250, SHARED_Y, 'enemy');
+            const units = [caster, flung, first, second];
+            const engine = makeEngine(units);
+            const deaths = trackDeaths(engine, flung);
+            castAt(caster, flung, engine);
+
+            for (let i = 0; i < Math.ceil(FULL_FLING / TICK_DT) && first.hp === 100; i++) {
+                advanceSimulation(units, engine, TICK_DT, [caster]);
+            }
+            expect(flung.hp).toBe(0);
+            expect(flung.active).toBe(true);
+            expect(flung.isAlive()).toBe(false);
+            expect(deaths).toHaveLength(0);
+            expect(evaluateVictoryCondition(
+                { ...engine, units: [caster, flung] },
+                { type: 'eliminateAllEnemies' },
+            )).toBe(false);
+
+            advanceSimulation(units, engine, FULL_FLING, [caster]);
+            expect(second.hp).toBe(100 - FORCE_PUSH_ENEMY_DAMAGE);
+            expect(deaths).toHaveLength(1);
+            expect(deaths[0]!.killerUnitId).toBe(caster.id);
+            expect(deaths[0]!.x).toBeCloseTo(MOVER_START_X + FORCE_PUSH_FLIGHT_DISTANCE, 0);
+            expect(flung.active).toBe(false);
+        });
+
+        it('dies after the bounce when a wall kills it', () => {
+            const terrainManager = makeTerrainManager(16, 6);
+            terrainManager.grid.set(4, Math.floor(SHARED_Y / CELL_SIZE), TerrainType.Rock);
+            const caster = makeCaster(GRAVITY_DEFAULT_MAX);
+            const flung = makeUnit('flung', MOVER_START_X, SHARED_Y, 'enemy');
+            flung.hp = 1;
+            const engine = makeEngine([caster, flung], terrainManager);
+            const deaths = trackDeaths(engine, flung);
+            castAt(caster, flung, engine);
+
+            for (let i = 0; i < Math.ceil(FULL_FLING / TICK_DT) && flung.hp > 0; i++) {
+                advanceSimulation([caster, flung], engine, TICK_DT, [caster]);
+            }
+            const wallX = flung.x;
+            expect(flung.knockback).not.toBeNull();
+            expect(deaths).toHaveLength(0);
+
+            advanceSimulation([caster, flung], engine, 2, [caster]);
+            expect(deaths).toHaveLength(1);
+            expect(deaths[0]!.x).toBeLessThan(wallX);
+        });
+
+        it('still dies at the end when saved and restored mid-throw', () => {
+            const caster = makeCaster(GRAVITY_DEFAULT_MAX);
+            const flung = makeUnit('flung', MOVER_START_X, SHARED_Y, 'enemy');
+            const engine = makeEngine([caster, flung]);
+            castAt(caster, flung, engine);
+            advanceSimulation([caster, flung], engine, LAUNCH_AT + 0.05, [caster]);
+            flung.takeDamage(1000, caster.id, engine.eventBus);
+
+            const restored = Unit.fromJSON(JSON.parse(JSON.stringify(flung.toJSON())), new EventBus());
+            const after = makeEngine([restored]);
+            const deaths = trackDeaths(after, restored);
+            advanceSimulation([restored], after, FULL_FLING);
+            expect(deaths).toHaveLength(1);
+            expect(deaths[0]!.killerUnitId).toBe(caster.id);
+            expect(deaths[0]!.x).toBeGreaterThan(flung.x);
+        });
     });
 
     it('passes through an iFrame blocker without damaging either unit', () => {
