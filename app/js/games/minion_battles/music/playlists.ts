@@ -1,10 +1,10 @@
-import aVeryBradySpecialUrl from '../assets/music/incompetech/A Very Brady Special.mp3';
-import theBritonsUrl from '../assets/music/incompetech/The Britons.mp3';
-import midnightTaleUrl from '../assets/music/incompetech/Midnight Tale.mp3';
-import stayTheCourseUrl from '../assets/music/incompetech/Stay the Course.mp3';
-import fantasiaFantasiaUrl from '../assets/music/incompetech/Fantasia Fantasia.mp3';
-import dentaneosuchusHuntUrl from '../assets/music/incompetech/Dentaneosuchus Hunt.mp3';
-import sauropodSpottingUrl from '../assets/music/incompetech/Sauropod Spotting.mp3';
+import aVeryBradySpecialUrl from '../assets/music/incompetech/A Very Brady Special.ogg';
+import theBritonsUrl from '../assets/music/incompetech/The Britons.ogg';
+import midnightTaleUrl from '../assets/music/incompetech/Midnight Tale.ogg';
+import stayTheCourseUrl from '../assets/music/incompetech/Stay the Course.ogg';
+import fantasiaFantasiaUrl from '../assets/music/incompetech/Fantasia Fantasia.ogg';
+import dentaneosuchusHuntUrl from '../assets/music/incompetech/Dentaneosuchus Hunt.ogg';
+import sauropodSpottingUrl from '../assets/music/incompetech/Sauropod Spotting.ogg';
 import {
     MUSIC_PLAYLIST_BATTLE,
     MUSIC_PLAYLIST_BOSS,
