@@ -5,7 +5,8 @@
  *
  * Unlike `Leap` (which flies through the knockback mechanism), this never uses forced movement, so it also moves
  * units that refuse knockback (`UnitTag.Structure`: crystals) and board pieces. It does not collide with terrain:
- * the caller picks waypoints that make sense (grid cells, formation slots).
+ * the caller picks waypoints that make sense (grid cells, formation slots). A way that leads through a wall needs
+ * `overWalls`, or the engine's wall recovery throws the caster out and ends its cast.
  *
  * Payload (plain JSON, survives snapshots): the start point and the waypoints, resolved once when the window opens,
  * plus the cumulative lengths and progress markers. While it moves the caster it claims movement for the tick
@@ -51,6 +52,8 @@ export interface KinematicTravelConfig {
     ease?: ResolvedAtSetup<KinematicEase>;
     /** Render-only height over the travel. Omitted or null: stays on the ground. */
     hop?: ResolvedAtSetup<KinematicTravelHop | null>;
+    /** Over rock and walls, not in them (`Unit.claimFlight`). The last waypoint has to be on open ground. */
+    overWalls?: boolean;
     /** Each tick the caster moved, after the move (VFX: sparks, afterimages). `heading` is a unit vector. */
     onMove?: (ctx: CastBehaviourTickContext, heading: TravelPoint, travelShare: number) => void;
     /** Once per waypoint reached (index into the waypoints, not counting the start), before `onLand` for the last. */
@@ -117,7 +120,8 @@ export class KinematicTravelBehaviour implements CastBehaviour {
             const dy = pos.y - caster.y;
             const step = Math.hypot(dx, dy);
             // Own the tick while sliding (ends a walk queued before the cast; see abilities/AGENTS.md).
-            caster.claimAbilityMovement();
+            if (this.config.overWalls && !ctx.isLastTick) caster.claimFlight();
+            else caster.claimAbilityMovement();
             if (step > 0) {
                 caster.invalidateMovementPath();
                 caster.moveUnit(pos.x, pos.y, step);

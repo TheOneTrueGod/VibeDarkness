@@ -10,6 +10,8 @@ import { useEffect, useRef } from 'react';
 import { Application, Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { reachesBefore } from '../../../../../games/minion_battles/abilities/laneCover';
 import { laneSurgeLifeSeconds, laneSurgeSpan, type LaneSurgeLive } from '../../../../../games/minion_battles/abilities/CastBehaviours/LaneSurgeBehaviour';
+import { applyKinematicEase } from '../../../../../games/minion_battles/abilities/CastBehaviours/kinematicTravelMath';
+import { spotBeside } from '../../../../../games/minion_battles/abilities/standBeside';
 import { drawStrikeShapes, type Point } from '../../../../../games/minion_battles/abilities/strikeShapes';
 import { tilePattern } from '../../../../../games/minion_battles/abilities/tilePatterns';
 import {
@@ -22,9 +24,11 @@ import {
     KING_RADIUS,
     KING_RED,
     KING_SEVER,
+    KING_SWEEP,
     KING_TORN_SHADOW,
     KING_WAVE,
 } from '../../../../../games/minion_battles/card_defs/21_enemy_king/kingConstants';
+import { shadowLeftBehind, tendrilsGather, tendrilsLash } from '../../../../../games/minion_battles/card_defs/21_enemy_king/2101_SceptreSweep/sweepVfx';
 import { getPortrait } from '../../../../../games/minion_battles/character_defs/portraits';
 import type { LightPathView } from '../../../../../games/minion_battles/game/arenas/lightPathView';
 import { lightPathSwingAt } from '../../../../../games/minion_battles/game/directors/lightPath/lightPathDirector';
@@ -130,6 +134,46 @@ function wave(turns: readonly number[], shielded = false): Piece['pose'] {
             },
         };
     };
+}
+
+const SWEPT = at(13, 9);
+const SWEEPS_FROM = spotBeside(null, { ...KING, radius: KING_RADIUS }, SWEPT, KING_SWEEP.standOffPx);
+const SWEEP_AIM = Math.atan2(SWEPT.y - SWEEPS_FROM.y, SWEPT.x - SWEEPS_FROM.x);
+const SWEEP = {
+    kind: 'sector' as const,
+    ...SWEEPS_FROM,
+    r0: 0,
+    r1: KING_SWEEP.reachPx,
+    from: SWEEP_AIM - KING_SWEEP.halfAngle,
+    to: SWEEP_AIM + KING_SWEEP.halfAngle,
+};
+/** He sets off, marks the floor, strikes, and turns back at these times. */
+const SWEEP_DASH_AT = 0.5;
+const SWEEP_MARK_AT = SWEEP_DASH_AT + KING_SWEEP.dashSec;
+const SWEEP_LANDS_AT = SWEEP_MARK_AT + KING_SWEEP.windupSec;
+const SWEEP_BACK_AT = SWEEP_LANDS_AT + KING_SWEEP.recoverSec;
+
+function sweep(t: number): Pose {
+    const gone = applyKinematicEase('easeInOutCubic', (t - SWEEP_DASH_AT) / KING_SWEEP.dashSec);
+    const back = applyKinematicEase('easeInOutCubic', (t - SWEEP_BACK_AT) / KING_SWEEP.returnSec);
+    return {
+        king: between(KING, SWEEPS_FROM, gone - back),
+        heroes: [SWEPT],
+        nightfall: { edge: edgeAt('y', 1.2 * CELL_SIZE) },
+        warn: (pen) => {
+            if (t < SWEEP_MARK_AT || t >= SWEEP_LANDS_AT) return;
+            drawStrikeShapes(pen, [SWEEP], { progress: (t - SWEEP_MARK_AT) / KING_SWEEP.windupSec, color: KING_RED });
+        },
+    };
+}
+
+function sweepEffects(): { effect: Effect; at: number }[] {
+    const king = { id: 'king', ...KING };
+    return [
+        { at: SWEEP_DASH_AT, effect: shadowLeftBehind(king, SWEEP_BACK_AT + KING_SWEEP.returnSec - SWEEP_DASH_AT) },
+        { at: SWEEP_MARK_AT, effect: tendrilsGather(king, SWEEP, KING_SWEEP.windupSec, 7) },
+        ...tendrilsLash(king, SWEEP, 7).map((effect) => ({ at: SWEEP_LANDS_AT, effect })),
+    ];
 }
 
 function edgeAt(axis: 'x' | 'y', edgePx: number, rush = 0): NightfallScene['edge'] {
@@ -304,6 +348,14 @@ const DEVOURED = tilePattern('rays', { col: 10, row: 4 }, 1).filter(
 const WAVE_SECONDS = KING_WAVE.windupSec + laneSurgeLifeSeconds(KING_WAVE) + 0.6;
 
 const PIECES: readonly Piece[] = [
+    {
+        id: 'sweep',
+        name: 'Sceptre Sweep',
+        note: 'He dashes up to a hero, lashes out with tendrils of shadow, and goes back to where he was.',
+        seconds: SWEEP_BACK_AT + KING_SWEEP.returnSec + 0.9,
+        pose: sweep,
+        effects: sweepEffects,
+    },
     { id: 'wave', name: 'Shadow Wave', note: 'The lane is the warning. Then the ribbons run out, lie there for about five seconds, let go of him and flow into the far end.', seconds: WAVE_SECONDS, pose: wave([0]) },
     { id: 'cover', name: 'Behind a shield', note: 'A raised shield ends the ribbons in front of it, as a pillar does, and covers whoever stands behind.', seconds: WAVE_SECONDS, pose: wave([0], true) },
     { id: 'waves', name: 'Three Shadows', note: 'Three lanes at once.', seconds: WAVE_SECONDS, pose: wave([-KING_WAVE.fanRad, 0, KING_WAVE.fanRad]) },

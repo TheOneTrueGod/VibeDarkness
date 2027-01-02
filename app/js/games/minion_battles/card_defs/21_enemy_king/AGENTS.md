@@ -63,6 +63,7 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 - Sever and Decree cannot be cast while a shadow is loose, so he does not go on to the next room until every shadow is won back. Ghosts keep coming meanwhile. Eclipse is only cast when every hero can reach light: a script needs something else to do.
 - The slits beside the board are the dark's (`side` of the `wallTraps` director): no piece is hurt by them. Those of the prison wing still hit everybody.
 - Every attack of his sets `warningSeenInDark`: most of the fight is on dark floor.
+- The sweep takes him to a hero and back (`approach` in `defineMarkedStrike`), through walls and whatever stands between. An interrupted one leaves him where he is then. The marks are made when he has arrived: a walk out of them counts from there, so `KING_SWEEP.windupSec` is all the time a hero has.
 - A shadow wave crosses the whole map, up to the walls, and lies there for about 5 seconds (`KING_WAVE`) while he goes on with his script. So whatever he casts next has to leave room beside it, and a change of room or a stagger does not take it away.
 - The altar is a `Crystal`, and a hero on a crystal's own tile is out of sight for every enemy but a scripted boss (`findEnemies`, `seesProtected`). His ghosts leave them alone.
 - He is not a `dark_creature` and the altar burns with FireLight until the end, or light would kill him. Ghosts and pieces are.

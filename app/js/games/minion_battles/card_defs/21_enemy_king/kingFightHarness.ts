@@ -491,7 +491,8 @@ export function runKingFight(options: KingFightOptions): KingFightReport {
         }
         // On his way through his shadow he is nowhere.
         const isBetween = king !== undefined && !!peekPhaseState(king)?.transition;
-        if (king && !isBetween && !isOpen(king)) problem(on, `the king in a wall at ${at(king)}`);
+        // His sweep takes him over pillars, and has to set him down beside them.
+        if (king && !isBetween && !king.inFlightThisTick && !isOpen(king)) problem(on, `the king in a wall at ${at(king)}`);
 
         const ghosts = on.units.filter((u) => u.characterId === KING_GHOST_CHARACTER_ID && u.isAlive());
         for (const ghost of ghosts) seenGhosts.add(ghost.id);

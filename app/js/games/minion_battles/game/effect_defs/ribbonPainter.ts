@@ -211,6 +211,42 @@ function fillShade(g: Graphics, outline: number[], length: number): void {
     g.stroke({ color: RIM, width: 1.5, alpha: 0.4 * fade });
 }
 
+/** Tendrils that stand out from one spot like the fingers of a hand. */
+export interface TendrilFan {
+    at: Point;
+    /** Between these angles (radians). */
+    from: number;
+    to: number;
+    /** To their tips. Some are a little shorter. */
+    reachPx: number;
+    count: number;
+    seed: number;
+}
+
+/** Across, a tendril at its widest (px). */
+const TENDRIL_PX = 30;
+
+/** `pose` tells how far tendril `i` has come, and the end it has let go with (both 0 to 1). */
+export function drawTendrils(
+    g: Graphics,
+    { at, from, to, reachPx, count, seed }: TendrilFan,
+    time: number,
+    pose: (i: number) => { head: number; tail?: number },
+): void {
+    for (let i = 0; i < count; i++) {
+        const angle = from + ((i + 0.3 + 0.4 * grain(i, seed)) / count) * (to - from);
+        const length = reachPx * (0.84 + 0.16 * grain(i, seed + 3));
+        // Each at its own time, or they would all wave the same way.
+        drawRibbons(g, {
+            from: at,
+            to: { x: at.x + Math.cos(angle) * length, y: at.y + Math.sin(angle) * length },
+            ...pose(i),
+            width: TENDRIL_PX,
+            time: time + 7 * grain(i, seed + 9),
+        });
+    }
+}
+
 /** The run of a `LaneSurge`, every lane of it. Its warning is the ability's own business. */
 export function drawLaneSurge(g: Graphics, { lanes, widthPx }: LaneSurgeLive, time: number): void {
     for (const { x0, y0, x1, y1, front, tail, reaches } of lanes) {

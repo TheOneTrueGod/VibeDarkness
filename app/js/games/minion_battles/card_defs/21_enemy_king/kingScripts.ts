@@ -7,7 +7,7 @@
  * - While a room's lights hold he shows its own attack, then he uses everything. His big (red) attacks never overlap: the
  *   warning of one starts when the one before is over, mostly after a walk, or a call for light shots out of the edge.
  *   Only his waves lie on the floor for 5 seconds more, beside whatever comes next.
- * - Lengths of the casts in seconds, for tuning: sweep 1.6, wave 2.4 (in turn 4.6), devour 2, falling dark 1.9, sever
+ * - Lengths of the casts in seconds, for tuning: sweep 2.4, wave 2.4 (in turn 4.6), devour 2, falling dark 1.9, sever
  *   2.2, decree 3.5, eclipse 2.9, crown 3.5 and 0.8 more with every pulse, short crown 2.5, call 0.5. From the cut to
  *   the first shadow home it takes 7.7 seconds, and 12.7 with the long guard.
  *
@@ -56,7 +56,7 @@ const STALK_STOP_PX = 130;
 /** In a room where he only keeps his place in front of the dark. */
 const KEEPS_HIS_PLACE: readonly AttackScriptStep[] = [{ stalk: 5 }];
 
-const sweep: AttackScriptStep = { cast: KING_SWEEP_ID, at: 'nearest' };
+const sweep: AttackScriptStep = { cast: KING_SWEEP_ID };
 const wave: AttackScriptStep = { cast: KING_WAVE_ID };
 const call: AttackScriptStep = { cast: KING_CALL_ID };
 const eclipse: AttackScriptStep = { cast: KING_ECLIPSE_ID };

@@ -177,17 +177,19 @@ function holdShield(engine: GameEngine, hero: Unit): void {
 
 const DEVOURS = [KING_DEVOUR_THRONE_ID, KING_DEVOUR_BOARD_ID, KING_DEVOUR_HALL_ID, KING_DEVOUR_NAVE_ID, KING_DEVOUR_ALTAR_ID];
 const FALLING = [KING_FALLING_DARK_ID, KING_BURSTING_DARK_ID, KING_LATE_FALLING_DARK_ID];
-const WINDUPS: [string, number][] = [
-    [KING_SWEEP_ID, KING_SWEEP.windupSec],
-    ...DEVOURS.map((id): [string, number] => [id, KING_DEVOUR.windupSec]),
-    ...FALLING.map((id): [string, number] => [id, KING_FALLING_DARK.windupSec]),
+/** How long he marks the floor, and how long it takes him to get there first. */
+const WINDUPS: [string, number, number][] = [
+    [KING_SWEEP_ID, KING_SWEEP.windupSec, KING_SWEEP.dashSec + 2 / TICKS_PER_SEC],
+    ...DEVOURS.map((id): [string, number, number] => [id, KING_DEVOUR.windupSec, 0]),
+    ...FALLING.map((id): [string, number, number] => [id, KING_FALLING_DARK.windupSec, 0]),
 ];
 
 describe('his big attacks', () => {
-    it.each(WINDUPS)('%s hits inside its marks and not beside them', (id, windupSec) => {
+    it.each(WINDUPS)('%s hits inside its marks and not beside them', (id, windupSec, marksAt) => {
         for (const inside of [true, false]) {
             const { engine, boss, hero } = scene();
             cast(engine, boss, id, hero);
+            step(engine, marksAt);
             step(engine, REACT_SEC);
             const marks = marked(boss);
             expect(marks.length).toBeGreaterThan(0);
@@ -203,23 +205,64 @@ describe('his big attacks', () => {
         }
     });
 
-    it.each(WINDUPS)('%s leaves a walking hero the time to get out, each of its patterns', (id, windupSec) => {
+    it.each(WINDUPS)('%s leaves a walking hero the time to get out, each of its patterns', (id, windupSec, marksAt) => {
         const { engine, boss, hero } = scene();
         for (let i = 0; i < 2; i++) {
             moveTo(hero, HERO_AT);
             cast(engine, boss, id, hero);
-            step(engine, REACT_SEC);
+            step(engine, marksAt + REACT_SEC);
             const out = wayOut(marked(boss), hero);
             step(engine, windupSec - REACT_SEC + A_MOMENT, () => walkTowards(hero, out));
             expect(lost(hero)).toBe(0);
             // The shots of a burst are not what this is about.
             for (const shot of engine.projectiles) shot.active = false;
-            step(engine, castSeconds(id) - windupSec + A_MOMENT);
+            step(engine, castSeconds(id) - marksAt - windupSec + A_MOMENT);
         }
     });
 
     it('are all to be seen on dark floor', () => {
         expect(KING_STRIKE_ABILITIES.filter((a) => !a.warningSeenInDark)).toEqual([]);
+    });
+});
+
+describe('the sweep', () => {
+    /** From the cast until the floor is marked. */
+    const MARKED_AT = KING_SWEEP.dashSec + A_MOMENT;
+    const FAR = tileCentre({ col: 20, row: 4 });
+
+    it('comes to a hero however far off, has them in the middle of it, and goes back to where he was', () => {
+        const { engine, boss, hero } = scene(FAR);
+        cast(engine, boss, KING_SWEEP_ID, hero);
+        step(engine, MARKED_AT);
+        const [sector] = marked(boss);
+        if (sector?.kind !== 'sector') throw new Error('no sweep');
+        expect(apart(sector, boss)).toBeLessThan(0.01);
+        expect(Math.atan2(hero.y - sector.y, hero.x - sector.x)).toBeCloseTo((sector.from + sector.to) / 2);
+        expect(Math.abs(apart(sector, hero) - sector.r1 / 2)).toBeLessThan(HERO_RADIUS);
+        step(engine, castSeconds(KING_SWEEP_ID) - MARKED_AT + A_MOMENT);
+        expect(lost(hero)).toBe(KING_BIG_DAMAGE);
+        expect(boss.activeAbilities).toEqual([]);
+        expect(apart(boss, BOSS_AT)).toBeLessThan(0.01);
+    });
+
+    it('has a hero who keeps walking in the middle of it as he marks it', () => {
+        const { engine, boss, hero } = scene(FAR);
+        const to = tileCentre({ col: 20, row: 20 });
+        cast(engine, boss, KING_SWEEP_ID, hero);
+        step(engine, MARKED_AT, () => walkTowards(hero, to));
+        expect(isHitAt(marked(boss), hero)).toBe(true);
+    });
+
+    it('is never struck from inside a wall', () => {
+        const { engine, boss, hero } = scene(FAR);
+        // Rock all along the side he comes from.
+        for (let row = 0; row < GRID; row++) engine.terrainManager!.grid.set(18, row, TerrainType.Rock);
+        cast(engine, boss, KING_SWEEP_ID, hero);
+        step(engine, MARKED_AT);
+        expect(worldToTile(boss.x, boss.y).col).toBeGreaterThan(18);
+        expect(isHitAt(marked(boss), hero)).toBe(true);
+        step(engine, castSeconds(KING_SWEEP_ID) - MARKED_AT + A_MOMENT);
+        expect(apart(boss, BOSS_AT)).toBeLessThan(0.01);
     });
 });
 

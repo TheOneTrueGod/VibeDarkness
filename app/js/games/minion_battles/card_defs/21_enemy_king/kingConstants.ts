@@ -124,8 +124,18 @@ export const KING_VOID = 0x0d0719;
 export const KING_BIG_DAMAGE = 12;
 /** How much of a hero's body has to be in one of his big attacks (the ribbons take any part of it). As with the Jailor. */
 export const KING_BODY_SHARE = 0.5;
-/** Half the opening angle, in radians. */
-export const KING_SWEEP = { halfAngle: 0.8, reachPx: 165, windupSec: 1.25, recoverSec: 0.3 } as const;
+export const KING_SWEEP = {
+    /** Half the opening angle, in radians. */
+    halfAngle: 0.8,
+    reachPx: 165,
+    /** He dashes to this far from a hero (middle to middle), who is in the middle of the sweep then. */
+    standOffPx: 92,
+    dashSec: 0.35,
+    windupSec: 1.25,
+    recoverSec: 0.3,
+    /** Back to where he was. */
+    returnSec: 0.45,
+} as const;
 /** The ribbons. Walls, pillars and raised shields are cover. */
 export const KING_WAVE = {
     widthPx: 104,

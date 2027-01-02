@@ -25,6 +25,7 @@ import {
 import { createTargetDummyAtWorld } from '../../testing/fixtures/targetDummies';
 import { resolveParallelOrderPause } from '../../testing/runner/SimulationRunner';
 import { addUnitTag, UnitTag } from '../../game/units/unitTag';
+import { TerrainType } from '../../terrain/TerrainType';
 import type { GameEngine } from '../../game/GameEngine';
 import type { Unit } from '../../game/units/Unit';
 
@@ -38,8 +39,8 @@ const WAYPOINTS = [
 
 const log: string[] = [];
 
-const TravelAbility = defineAbility({
-    id: TRAVEL_ID,
+const travelAbility = (id: string, overWalls = false) => defineAbility({
+    id,
     name: 'Kinematic Travel Probe',
     image: '',
     resourceCost: null,
@@ -58,6 +59,7 @@ const TravelAbility = defineAbility({
                     timingEnd: 'end',
                     behaviour: CastBehaviours.KinematicTravel({
                         waypoints: () => WAYPOINTS,
+                        overWalls,
                         ease: 'easeInOutCubic',
                         hop: { heightPx: 30, profile: 'arc' },
                         onWaypoint: (_ctx, i) => log.push(`waypoint ${i}`),
@@ -70,6 +72,8 @@ const TravelAbility = defineAbility({
     getTooltipText: () => ['Travel probe'],
     getRange: () => ({ minRange: 0, maxRange: 1000 }),
 });
+const TravelAbility = travelAbility(TRAVEL_ID);
+const OverWallsAbility = travelAbility('test_kinematic_travel_over_walls', true);
 
 let engine: GameEngine | null = null;
 
@@ -99,7 +103,10 @@ const travelPayload = (piece: Unit) => {
 };
 
 describe('CastBehaviours.KinematicTravel', () => {
-    beforeAll(() => registerAbilityForTest(TravelAbility));
+    beforeAll(() => {
+        registerAbilityForTest(TravelAbility);
+        registerAbilityForTest(OverWallsAbility);
+    });
     afterEach(() => {
         engine?.destroy();
         engine = null;
@@ -116,6 +123,21 @@ describe('CastBehaviours.KinematicTravel', () => {
         expect(piece.x).toBe(140);
         expect(piece.y).toBe(140);
         expect(log).toEqual(['waypoint 0', 'waypoint 1', 'land 140,140']);
+    });
+
+    it('goes over a wall in its way when told to', () => {
+        const { engine: eng } = scene();
+        // Not a Structure: those are not thrown out of walls.
+        const walker = createTargetDummyAtWorld(eng, START.x, START.y, { id: 'walker' });
+        initializeAbilityRuntimeForUnit(walker);
+        eng.addUnit(walker, 'initialGameSpawn');
+        for (const row of [1, 2]) eng.terrainManager!.grid.set(2, row, TerrainType.Rock);
+        const { hp } = walker;
+        executeUnitAbility(walker, OverWallsAbility, [], eng);
+        tick(eng, Math.round(WINDOW * 60) + 5);
+        expect([walker.x, walker.y]).toEqual([140, 140]);
+        expect(log).toContain('land 140,140');
+        expect(walker.hp).toBe(hp);
     });
 
     it('keeps a JSON round trip of its payload mid-window and still lands exactly', () => {
