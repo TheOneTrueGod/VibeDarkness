@@ -19,6 +19,7 @@ import type { EngineContext } from '../../EngineContext';
 import type { LightType } from '../../lighting/lightTypes';
 import { LightSource } from '../../lightSources/LightSource';
 import type { Unit } from '../../units/Unit';
+import { applyHeal } from '../../units/unitHeal';
 import { warningSeconds } from '../../warningTime';
 import { defineDirectorType, type DirectorContext } from '../directorTypes';
 
@@ -57,6 +58,8 @@ export interface LightPathDirectorConfig {
     liftsDark?: boolean;
     /** Heroes this near it walk this much faster (casting does not change). */
     quickens?: { radiusPx: number; speed: number };
+    /** Heroes in its full light get this much health back for every so many world seconds they spend there. */
+    heals?: { health: number; everySec: number };
     /** Set to 1 when it has landed, and when it has reached the last point. */
     fallenVariable?: string;
     arrivedVariable?: string;
@@ -81,6 +84,8 @@ export interface LightPathState {
     rolledPx: number;
     /** By unit id, the walking speed of everyone it has quickened: before, and while quick. */
     quickened: Record<string, { from: number; to: number }>;
+    /** By unit id, the world seconds in its light that have not healed yet. Missing: none. */
+    warmedSec?: Record<string, number>;
 }
 
 /** Slack for comparing times and distances built up from many small steps. */
@@ -259,6 +264,21 @@ function quickenHeroes(state: LightPathState, engine: EngineContext): void {
     }
 }
 
+/** Time in the light counts for each hero by itself, and what they have of it is kept while they are out of it. */
+function healHeroes(state: LightPathState, { engine, dt }: DirectorContext): void {
+    const { heals, light, id } = state.config;
+    if (!heals || dt <= 0) return;
+    const warmed = (state.warmedSec ??= {});
+    for (const unit of engine.units) {
+        if (!unit.isAlive() || !unit.isPlayerControlled()) continue;
+        if (Math.hypot(unit.x - state.x, unit.y - state.y) > light.radius * CELL_SIZE) continue;
+        const sec = (warmed[unit.id] ?? 0) + dt;
+        const times = Math.floor((sec + EPSILON) / heals.everySec);
+        warmed[unit.id] = Math.max(0, sec - times * heals.everySec);
+        if (times > 0) applyHeal(unit, times * heals.health, { eventBus: engine.eventBus, sourceUnitId: id });
+    }
+}
+
 export const LIGHT_PATH_DIRECTOR = defineDirectorType<LightPathDirectorConfig, LightPathState>({
     id: LIGHT_PATH_DIRECTOR_TYPE,
     create(config, ctx) {
@@ -283,6 +303,7 @@ export const LIGHT_PATH_DIRECTOR = defineDirectorType<LightPathDirectorConfig, L
         carryLight(state, ctx.engine);
         liftDark(state, ctx.engine);
         quickenHeroes(state, ctx.engine);
+        healHeroes(state, ctx);
     },
     toJSON: (state) => structuredClone(state) as unknown as Record<string, unknown>,
     fromJSON: (data) => structuredClone(data) as unknown as LightPathState,

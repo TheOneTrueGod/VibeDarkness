@@ -180,6 +180,31 @@ describe('lightPath director', () => {
         expect(near.speed).toBe(speed);
     });
 
+    it('heals a hero for the time they spend in its light, and nobody outside', () => {
+        const engine = setup(undefined, { ...CONFIG, swing: { ...CONFIG.swing, reachPx: { x: 0, y: 0 } }, heals: { health: 1, everySec: 1 } });
+        const near = hero(engine, { x: 260, y: 200 });
+        const far = hero(engine, AWAY);
+        for (const unit of [near, far]) unit.hp = unit.maxHp - 5;
+        const healed = (unit: Unit) => unit.hp - (unit.maxHp - 5);
+        const wait = (sec: number): void => { for (let i = 0; i < Math.round(sec / DT); i++) tick(engine); };
+        wait(0.5);
+        save(engine);
+        expect(healed(near)).toBe(0);
+        // Out of it no time passes for them, and none is lost.
+        const spot = { x: near.x, y: near.y };
+        Object.assign(near, AWAY);
+        wait(2);
+        expect(healed(near)).toBe(0);
+        Object.assign(near, spot);
+        wait(0.5);
+        expect(healed(near)).toBe(1);
+        wait(2);
+        expect([healed(near), healed(far)]).toEqual([3, 0]);
+        // Never above full.
+        wait(5);
+        expect(near.hp).toBe(near.maxHp);
+    });
+
     it('shows the goal pips once it has arrived', () => {
         const engine = setup();
         setBattleVariable(engine, 'pulses', 2);

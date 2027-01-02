@@ -305,6 +305,8 @@ export const KING_CHANDELIER = {
     yardPxPerSec: 34,
     stuckSec: 5,
     quickens: { radiusPx: 128, speed: 1.25 },
+    /** For every hero in its light, also once it is at the altar. */
+    heals: { health: 1, everySec: 1 },
 } as const;
 /**
  * Ghosts out of the edge all the time, in the great hall and in the churchyard: this many at a time, and the next one
