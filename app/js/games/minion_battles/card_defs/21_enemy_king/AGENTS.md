@@ -26,7 +26,7 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 |---|---|---|
 | Part one, 1 | Throne room | The party: lights crystals, turns both winches and leaves by the south door. His Decree takes one pair of crystals at a time (the pair behind the throne dies by itself first). |
 | Part one, 2 | Board | Crystals die on the clock among chess pieces and slits. With the third-last the gate opens, and it is an escape: more of everything until the party is through. |
-| Part two, 1 | Great hall | Crystals die; then the chandelier comes down. |
+| Part two, 1 | Great hall | Crystals die; then the chandelier comes down. Ghosts and shots come out of the edge from the start (`KING_STEADY_GHOSTS`, `KING_HALL_SHOTS`). |
 | Part two, 2 | Churchyard | The chandelier rolls to the altar. |
 | Part two, 3 | Nave | The chapel crystals, lit from the altar, die. |
 | Part two, 4 | Altar | Three pulses. |
@@ -35,7 +35,7 @@ Engine pieces: nightfall, edge volleys and light path (`game/directors/AGENTS.md
 
 | Variable | Written by | Read by |
 |---|---|---|
-| `king_lights_out` | nightfall, per light it takes, lit or not | edge volleys |
+| `king_lights_out` | nightfall, per light it takes, lit or not | edge volleys (each rise, and which of the hall's two beats runs) |
 | `king_throne_dark` | nightfall, throne stage done | his script (no more Decree or Sever), the trigger that lets the board start without everybody there |
 | `king_door_open` (`kingLayout.ts`) | a trigger in `016`: both winches turned | the throne room's portcullis, the triggers that start the board |
 | `king_board_entered` (`kingLayout.ts`) | a trigger in `016` | board stage, piece respawner, slits |

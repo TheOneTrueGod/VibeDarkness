@@ -35,6 +35,7 @@ import {
     KING_ESCAPE,
     KING_GATE_OPEN_VARIABLE,
     KING_HALL_DARK_VARIABLE,
+    KING_HALL_SHOTS,
     KING_LIGHTS,
     KING_LIGHTS_OUT_VARIABLE,
     KING_NAVE_DARK_VARIABLE,
@@ -42,8 +43,8 @@ import {
     KING_ROOM_VARIABLE,
     KING_ROOMS_ONE,
     KING_ROOMS_TWO,
+    KING_STEADY_GHOSTS,
     KING_THRONE_DARK_VARIABLE,
-    KING_YARD_GHOSTS,
 } from '../../../../card_defs/21_enemy_king/kingConstants';
 import { CHESS_PIECE_TEMPLATES } from '../../../../constants/enemyConstants';
 import type { BoardBounds, BoardMovesetId } from '../../../../game/boardPieces/boardTypes';
@@ -53,6 +54,7 @@ import type { EdgeVolleyPatternId } from '../../../../game/directors/edgeVolleys
 import type { EdgeVolleyCue } from '../../../../game/directors/edgeVolleys/edgeVolleysDirector';
 import type { CellArea } from '../../../../game/directors/gate/gateDirector';
 import type { LightPathDirectorConfig, PathPoint } from '../../../../game/directors/lightPath/lightPathDirector';
+import type { RespawnerDirectorConfig } from '../../../../game/directors/respawner/respawnerDirector';
 import type { SlitFacing, WallTrapVolley } from '../../../../game/directors/wallTraps/wallTrapsDirector';
 import { resolveEnemySpawnStats } from '../../../../game/units/unit_defs/unitDef';
 import { CELL_SIZE } from '../../../../terrain/TerrainGrid';
@@ -387,6 +389,26 @@ export function lastLightLights(): SpecialTilePlacement[] {
     ];
 }
 
+/** Shots out of the edge in the hall, in turn. */
+const HALL_PATTERNS: readonly EdgeVolleyPatternId[] = ['run', 'slant', 'fans'];
+
+/** Ghosts out of the edge, one after another, for as long as `when` says. */
+function steadyGhosts(
+    id: string,
+    area: CellArea,
+    when: Pick<RespawnerDirectorConfig, 'firstDelayRounds' | 'startVariable' | 'stopWhenVariable'>,
+): DirectorConfig {
+    return {
+        type: 'respawner',
+        id,
+        template: ENEMY_KING_GHOST,
+        aheadOfDark: { area, tiles: 0.5 },
+        maxAliveByPlayers: KING_STEADY_GHOSTS.count,
+        delayRounds: KING_STEADY_GHOSTS.delayRounds,
+        ...when,
+    };
+}
+
 /** The chandelier, the lights and the dark of all three rooms, and what comes out of the dark. The chandelier first: the dark follows it. */
 export function lastLightDirectors(): DirectorConfig[] {
     const { light, swing, fall, quickens } = KING_CHANDELIER;
@@ -450,21 +472,31 @@ export function lastLightDirectors(): DirectorConfig[] {
             type: 'edgeVolleys',
             id: KING_EDGE_VOLLEYS_ID,
             cues: [
+                {
+                    beat: KING_HALL_SHOTS.opening,
+                    whileVariable: { name: KING_LIGHTS_OUT_VARIABLE, is: 0 },
+                    area: HALL_FLOOR,
+                    patterns: HALL_PATTERNS,
+                },
+                {
+                    beat: KING_HALL_SHOTS.between,
+                    whileVariable: { name: KING_LIGHTS_OUT_VARIABLE, from: 1, to: KING_HALL_CRYSTALS.length - 1 },
+                    area: HALL_FLOOR,
+                    patterns: HALL_PATTERNS,
+                },
                 ...volleysIn(KING_ROOMS_TWO.hall, HALL_FLOOR, ['shatter'], { ...KING_EDGE_WAVE, template: ENEMY_KING_GHOST }),
                 ...volleysIn(KING_ROOMS_TWO.nave, NAVE_FLOOR, ['slant', 'fans']),
                 ...volleysIn(KING_ROOMS_TWO.altar, ALTAR_FLOOR, ['run']),
             ],
             shot: { ...DARK_SHOT, abilityId: DARK_EDGE_SHOT_ID },
         },
-        {
-            type: 'respawner',
-            id: 'king_yard_ghosts',
-            template: ENEMY_KING_GHOST,
-            aheadOfDark: { area: YARD_FLOOR, tiles: 0.5 },
-            maxAliveByPlayers: KING_YARD_GHOSTS.count,
-            delayRounds: KING_YARD_GHOSTS.delayRounds,
+        steadyGhosts('king_hall_ghosts', HALL_FLOOR, {
+            firstDelayRounds: KING_STEADY_GHOSTS.firstInHallRounds,
+            stopWhenVariable: KING_CHANDELIER_DOWN_VARIABLE,
+        }),
+        steadyGhosts('king_yard_ghosts', YARD_FLOOR, {
             startVariable: KING_CHANDELIER_DOWN_VARIABLE,
             stopWhenVariable: KING_ALTAR_AWAKE_VARIABLE,
-        },
+        }),
     ];
 }

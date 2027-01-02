@@ -106,7 +106,7 @@ afterEach(() => {
     for (const engine of engines.splice(0)) engine.destroy();
 });
 
-const cue = (over: Partial<EdgeVolleyCue> = {}): EdgeVolleyCue => ({
+const cue = (over: Partial<Omit<EdgeVolleyCue, 'variable' | 'beat'>> = {}): EdgeVolleyCue => ({
     variable: CUE,
     area: { col: 0, row: 0, cols: TILES, rows: TILES },
     patterns: ['rows'],
@@ -196,6 +196,45 @@ describe('edge volleys director', () => {
         advance(engine, SHOT.warnSec + 0.75);
         expect(engine.projectiles).toHaveLength(announced);
         expect(stateOf(engine).shots).toHaveLength(0);
+    });
+
+    it('keeps a beat only in its room, and starts it over there', () => {
+        const beat = { everySec: 4, firstSec: 2 };
+        const { area, patterns } = cue();
+        const engine = make({ cues: [{ beat, area, patterns, whileVariable: { name: ROOM, is: 1 } }] });
+        const played = () => stateOf(engine).cues[0]!.played;
+        advance(engine, 5);
+        expect(played()).toBe(0);
+        setBattleVariable(engine, ROOM, 1);
+        advance(engine, 1.9);
+        expect(played()).toBe(0);
+        advance(engine, 0.2);
+        expect(played()).toBe(1);
+        expect(stateOf(engine).shots.length).toBeGreaterThan(0);
+        // The count goes on through a save.
+        engine.directorManager.restoreFromJSON(JSON.parse(JSON.stringify(engine.directorManager.toJSON())));
+        advance(engine, 3.8);
+        expect(played()).toBe(1);
+        advance(engine, 0.2);
+        expect(played()).toBe(2);
+        setBattleVariable(engine, ROOM, 2);
+        advance(engine, 9);
+        expect(played()).toBe(2);
+        setBattleVariable(engine, ROOM, 1);
+        advance(engine, 1.9);
+        expect(played()).toBe(2);
+        advance(engine, 0.2);
+        expect(played()).toBe(3);
+    });
+
+    it('plays a cue with a range from its first value to its last', () => {
+        const engine = make({ cues: [cue({ whileVariable: { name: ROOM, from: 1, to: 2 } })] });
+        const playedIn = [0, 1, 2, 3].map((room) => {
+            setBattleVariable(engine, ROOM, room);
+            raise(engine, room + 1);
+            return stateOf(engine).cues[0]!.played;
+        });
+        expect(playedIn).toEqual([0, 1, 2, 2]);
     });
 
     it('plans the same shots twice', () => {

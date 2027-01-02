@@ -1,9 +1,10 @@
 /**
  * Edge Volleys director: shots in patterns, and small waves of creatures, out of the dark edge (`engine.getDarkEdge`)
- * each time a battle variable rises (a light has died, a boss calls for it). Every shot is announced by its line first
- * (`warningSeconds`: longer in real time). World seconds.
+ * each time a battle variable rises (a light has died, a boss calls for it), or on a beat of their own. Every shot is
+ * announced by its line first (`warningSeconds`: longer in real time). World seconds.
  *
  * - A rise while `whileVariable` does not hold is dropped, as is one while there is no dark edge.
+ * - A beat counts from when `whileVariable` first holds, stops when it no longer does, and then starts over.
  * - While the edge rushes, rises wait until it stands still, and then bring one volley together and the creatures of
  *   every one of them.
  * - An edge that has not come as far as the area yet shoots over its near side.
@@ -38,18 +39,21 @@ const FLIGHT_STEP_PX = 4;
 /** How finely, and how often at most, `shatter` steps out of the wall its light hangs in. */
 const OUT_OF_WALL = { stepPx: 10, steps: 12 };
 
-export interface EdgeVolleyCue {
-    /** Battle variable: each rise is one cue. */
-    variable: string;
-    /** Only while this variable has exactly this value (say, the room the fight is in). */
-    whileVariable?: { name: string; is: number };
+/** What sets a cue off: each rise of a battle variable, or a beat (the first one `firstSec` after it starts, default at once). */
+export type EdgeVolleySignal =
+    | { variable: string; beat?: undefined }
+    | { beat: { everySec: number; firstSec?: number }; variable?: undefined };
+
+export type EdgeVolleyCue = EdgeVolleySignal & {
+    /** Only while this variable has exactly this value (say, the room the fight is in), or is in this range, ends included. */
+    whileVariable?: { name: string; is: number } | { name: string; from: number; to: number };
     /** The floor its shots and creatures belong to (mission-global cells). */
     area: CellArea;
     /** Taken in turn. */
     patterns?: readonly EdgeVolleyPatternId[];
     /** Every `every`th cue also lets creatures out, just ahead of the edge. */
     wave?: { every: number; template: EnemySpawnDef; count: CountByPlayers };
-}
+};
 
 export interface EdgeVolleysDirectorConfig {
     type: typeof EDGE_VOLLEYS_DIRECTOR_TYPE;
@@ -72,8 +76,11 @@ export interface EdgeVolleyShot {
 
 export interface EdgeVolleysState {
     config: EdgeVolleysDirectorConfig;
-    /** Per cue: the variable's value when last read, how many rises have been played, and how many wait for a rush to end. */
-    cues: { seen: number; played: number; waiting: number }[];
+    /**
+     * Per cue: the variable's value when last read, how many rises or beats have been played, and how many wait for a
+     * rush to end. `nextAt`: world time of the next beat, while one is counting.
+     */
+    cues: { seen: number; played: number; waiting: number; nextAt?: number }[];
     /** Announced shots, until they fly. */
     shots: EdgeVolleyShot[];
 }
@@ -160,7 +167,31 @@ function letOut(
     }
 }
 
-/** Play all the rises of a cue that wait. */
+function isCueOn({ whileVariable }: EdgeVolleyCue, engine: EngineContext): boolean {
+    if (!whileVariable) return true;
+    const value = getBattleVariable(engine, whileVariable.name);
+    return 'is' in whileVariable ? value === whileVariable.is : value >= whileVariable.from && value <= whileVariable.to;
+}
+
+/** Rises or beats of this cue since the last tick, while it `isOn`. What comes while it is off is dropped. */
+function newSignals(cue: EdgeVolleyCue, record: EdgeVolleysState['cues'][number], isOn: boolean, { engine, gameTime }: DirectorContext): number {
+    if (cue.beat) {
+        if (!isOn) {
+            delete record.nextAt;
+            return 0;
+        }
+        record.nextAt ??= gameTime + (cue.beat.firstSec ?? 0);
+        if (gameTime + TIME_EPSILON < record.nextAt) return 0;
+        record.nextAt += cue.beat.everySec;
+        return 1;
+    }
+    const value = getBattleVariable(engine, cue.variable);
+    const rises = value - record.seen;
+    record.seen = value;
+    return isOn ? Math.max(0, rises) : 0;
+}
+
+/** Play all the rises and beats of a cue that wait. */
 function playCue(state: EdgeVolleysState, index: number, ctx: DirectorContext): void {
     const cue = state.config.cues[index]!;
     const record = state.cues[index]!;
@@ -217,7 +248,7 @@ export const EDGE_VOLLEYS_DIRECTOR = defineDirectorType<EdgeVolleysDirectorConfi
     create: (config, { engine }) => ({
         config: structuredClone(config),
         // What a variable stands at now is no rise.
-        cues: config.cues.map(({ variable }) => ({ seen: getBattleVariable(engine, variable), played: 0, waiting: 0 })),
+        cues: config.cues.map(({ variable }) => ({ seen: variable === undefined ? 0 : getBattleVariable(engine, variable), played: 0, waiting: 0 })),
         shots: [],
     }),
     tick(state, ctx) {
@@ -225,14 +256,9 @@ export const EDGE_VOLLEYS_DIRECTOR = defineDirectorType<EdgeVolleysDirectorConfi
         if (ctx.dt <= 0) return;
         shootDue(state, ctx);
         const rushing = findNightfallState(ctx.engine)?.rush != null;
-        state.config.cues.forEach(({ variable, whileVariable }, index) => {
+        state.config.cues.forEach((cue, index) => {
             const record = state.cues[index]!;
-            const value = getBattleVariable(ctx.engine, variable);
-            const rises = value - record.seen;
-            record.seen = value;
-            if (rises > 0 && (!whileVariable || getBattleVariable(ctx.engine, whileVariable.name) === whileVariable.is)) {
-                record.waiting += rises;
-            }
+            record.waiting += newSignals(cue, record, isCueOn(cue, ctx.engine), ctx);
             if (record.waiting > 0 && !rushing) playCue(state, index, ctx);
         });
     },

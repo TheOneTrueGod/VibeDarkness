@@ -296,10 +296,23 @@ export const KING_CHANDELIER = {
     stuckSec: 5,
     quickens: { radiusPx: 128, speed: 1.25 },
 } as const;
-/** Ghosts out of the edge in the churchyard: this many at a time, and the next one this long after one is gone. */
-export const KING_YARD_GHOSTS = {
+/**
+ * Ghosts out of the edge all the time, in the great hall and in the churchyard: this many at a time, and the next one
+ * this long after one is gone. In the hall the waves that come with dying crystals (`KING_EDGE_WAVE`) are on top.
+ */
+export const KING_STEADY_GHOSTS = {
     count: [{ minPlayers: 1, count: 1 }, { minPlayers: 2, count: 2 }, { minPlayers: 4, count: 3 }],
     delayRounds: 0.6,
+    /** In the hall the first one comes this soon. */
+    firstInHallRounds: 0.3,
+} as const;
+/**
+ * Shots out of the edge in the great hall. Brisk from the start, while no crystal has died; after that midway between
+ * two dying ones (`KING_LIGHTS.everySec`), which burst into shots themselves, until the last one is out.
+ */
+export const KING_HALL_SHOTS = {
+    opening: { firstSec: 2, everySec: 3 },
+    between: { firstSec: KING_LIGHTS.everySec / 2, everySec: KING_LIGHTS.everySec },
 } as const;
 
 // --- The altar ------------------------------------------------------------------------------------
