@@ -8,7 +8,7 @@ import { getAbility, registerAbilityForTest } from '../../abilities/AbilityRegis
 import { AbilityPhase } from '../../abilities/abilityTimings';
 import { grantAbilityUses } from '../../abilities/abilityUses';
 import { defineAbility } from '../../abilities/defineAbility';
-import { strikeShapesTouch, type Point, type StrikeShape } from '../../abilities/strikeShapes';
+import { strikeShapeCentre, strikeShapesTouch, type Point, type StrikeShape } from '../../abilities/strikeShapes';
 import { tileCentre, worldToTile } from '../../abilities/tileAreaHelpers';
 import { tilesToCells } from '../../abilities/tilePatterns';
 import type { GameEngine } from '../../game/GameEngine';
@@ -30,6 +30,7 @@ import {
 import { resolveParallelOrderPause } from '../../testing/runner/SimulationRunner';
 import { GATHER_LIGHT_TILE_DARKNESS } from '../08_light_core/0804_GatherLight/0804Constants';
 import {
+    DARK_BURST,
     DARK_BURST_ID,
     GHOST_BITE,
     GHOST_BITE_ID,
@@ -196,7 +197,8 @@ describe('his big attacks', () => {
             expect(marks.length).toBeGreaterThan(0);
             // The marked spot nearest the hero: a tile of a pattern, or right where they stand.
             const [tile] = markedCells(boss).map(tileCentre).sort((a, b) => apart(a, HERO_AT) - apart(b, HERO_AT));
-            const hit = tile ?? HERO_AT;
+            const [circle] = marks.filter((m) => m.kind === 'circle');
+            const hit = tile ?? (circle && !isHitAt(marks, HERO_AT) ? strikeShapeCentre(circle) : HERO_AT);
             expect(isHitAt(marks, hit)).toBe(true);
             moveTo(hero, inside ? hit : wayOut(marks, hit));
             step(engine, windupSec - REACT_SEC - A_MOMENT);
@@ -352,13 +354,50 @@ describe('falling dark', () => {
         const { engine, boss, hero } = scene();
         cast(engine, boss, id, hero);
         step(engine, REACT_SEC);
-        moveTo(hero, { x: HERO_AT.x, y: HERO_AT.y + 200 });
+        moveTo(hero, { x: BOSS_AT.x - 200, y: HERO_AT.y });
+        const spots = marked(boss).map(strikeShapeCentre);
         step(engine, KING_FALLING_DARK.windupSec - REACT_SEC + A_MOMENT);
-        expect(engine.isPitchDark(12, 12)).toBe(true);
-        expect(engine.getTileDarkness(12, 12)).toBe(GATHER_LIGHT_TILE_DARKNESS);
-        expect(engine.isPitchDark(14, 12)).toBe(false);
+        for (const spot of spots) {
+            const { col, row } = worldToTile(spot.x, spot.y);
+            expect(engine.isPitchDark(col, row)).toBe(true);
+            expect(engine.getTileDarkness(col, row)).toBe(GATHER_LIGHT_TILE_DARKNESS);
+        }
+        expect(engine.isPitchDark(8, 12)).toBe(false);
         const burst = engine.projectiles.filter((p) => p.active && p.sourceAbilityId === DARK_BURST_ID);
-        expect(burst).toHaveLength(shots);
+        expect(burst).toHaveLength(shots * spots.length);
+    });
+
+    describe.each([KING_BURSTING_DARK_ID, KING_LATE_FALLING_DARK_ID])('%s', (id) => {
+        const { nearPx, farPx, apartPx } = KING_FALLING_DARK.beyond;
+
+        it('comes down behind every hero, twice behind its target, and well apart', () => {
+            const { engine, boss, hero } = scene();
+            const other = addHero(engine, tileCentre({ col: 8, row: 6 }), 'tiny_p2');
+            for (let i = 0; i < 12; i++) {
+                cast(engine, boss, id, hero);
+                step(engine, 1 / TICKS_PER_SEC);
+                const spots = marked(boss).map(strikeShapeCentre);
+                const [one, two, third] = spots;
+                expect(spots).toHaveLength(3);
+                for (const [spot, of] of [[one!, hero], [two!, hero], [third!, other]] as const) {
+                    expect(apart(spot, of)).toBeGreaterThanOrEqual(nearPx - 1);
+                    expect(apart(spot, of)).toBeLessThanOrEqual(farPx + 1);
+                    expect(apart(spot, boss)).toBeGreaterThan(apart(of, boss));
+                }
+                expect(apart(one!, two!)).toBeGreaterThanOrEqual(apartPx - 1);
+                expect(isHitAt(marked(boss), hero)).toBe(false);
+                step(engine, castSeconds(id) + A_MOMENT);
+            }
+        });
+
+        it('hits a hero who stands still with its shots only', () => {
+            const { engine, boss, hero } = scene();
+            cast(engine, boss, id, hero);
+            step(engine, castSeconds(id));
+            expect(lost(hero)).toBe(0);
+            step(engine, farPx / DARK_BURST.speed);
+            expect(lost(hero)).toBe(2 * DARK_BURST.damage);
+        });
     });
 });
 

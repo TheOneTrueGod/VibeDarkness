@@ -27,7 +27,8 @@ export function spotBeside(
     return at(turn ?? 0);
 }
 
-function hasRoom(terrain: Pick<TerrainManager, 'isPassable'>, { x, y }: Point, radius: number): boolean {
+/** Open floor for a whole body of that radius. */
+export function hasRoom(terrain: Pick<TerrainManager, 'isPassable'>, { x, y }: Point, radius: number): boolean {
     if (!terrain.isPassable(x, y)) return false;
     for (let i = 0; i < 8; i++) {
         const angle = (i / 8) * Math.PI * 2;
@@ -36,7 +37,8 @@ function hasRoom(terrain: Pick<TerrainManager, 'isPassable'>, { x, y }: Point, r
     return true;
 }
 
-function isClear(terrain: Pick<TerrainManager, 'isPassable'>, from: Point, to: Point): boolean {
+/** No wall between the two. */
+export function isClear(terrain: Pick<TerrainManager, 'isPassable'>, from: Point, to: Point): boolean {
     const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / PROBE_PX);
     for (let i = 1; i < steps; i++) {
         if (!terrain.isPassable(from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps)) return false;

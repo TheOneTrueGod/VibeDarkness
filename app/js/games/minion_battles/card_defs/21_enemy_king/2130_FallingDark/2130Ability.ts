@@ -1,7 +1,8 @@
 /**
- * Falling Dark (2130 to 2132) - lumps of darkness thrown high: one onto every living hero, and one more where somebody
- * is walking to. They land hard and leave the floor dark. 2131 and the smaller 2132 also burst into light shots, so
- * stopping right beside a mark is not far enough.
+ * Falling Dark (2130 to 2132) - lumps of darkness thrown high. They land hard and leave the floor dark.
+ * - 2130: one onto every living hero, and one more where somebody is walking to.
+ * - 2131 and the smaller 2132 burst into light shots. One goes over the head of every hero and one more over his target's,
+ *   and they come down a few tiles behind them, well apart. One shot of each is aimed, so it is the shots that matter.
  */
 
 import type { AbilityStatic, IAbilityPreviewGraphics } from '../../../abilities/Ability';
@@ -9,6 +10,7 @@ import { defineMarkedStrike } from '../../../abilities/archetypes/defineMarkedSt
 import type { CastBehaviourBaseContext, CastBehaviourTickContext } from '../../../abilities/castBehaviourTypes';
 import type { ShapeStrikeResult } from '../../../abilities/CastBehaviours/ShapeStrikeBehaviour';
 import { fireShotRing } from '../../../abilities/shotRing';
+import { spotBeyond } from '../../../abilities/spotBeyond';
 import { strikeShapeCentre, type Point, type StrikeShape } from '../../../abilities/strikeShapes';
 import { walkAheadSpot } from '../../../abilities/walkAhead';
 import type { EngineContext } from '../../../game/EngineContext';
@@ -55,11 +57,39 @@ function leadSpot(ctx: CastBehaviourBaseContext, heroes: ReturnType<typeof livin
     return null;
 }
 
-function marks(r: number): (ctx: CastBehaviourBaseContext) => StrikeShape[] {
+/** 0 up to 1. */
+const draw = (engine: Pick<EngineContext, 'generateRandomInteger'>): number => engine.generateRandomInteger(0, RNG_SPAN - 1) / RNG_SPAN;
+
+/** On the heroes, and ahead of one who walks. */
+function marksOn(r: number): (ctx: CastBehaviourBaseContext) => StrikeShape[] {
     return (ctx) => {
         const heroes = livingHeroes(ctx.engine, ctx.caster);
         const lead = leadSpot(ctx, heroes);
         return [...heroes, ...(lead ? [lead] : [])].map(({ x, y }) => ({ kind: 'circle', x, y, r }));
+    };
+}
+
+/** Behind every hero as he sees them, and a second one behind his target, on its other side. */
+function marksBeyond(r: number): (ctx: CastBehaviourBaseContext) => StrikeShape[] {
+    const { turn, ...beyond } = KING_FALLING_DARK.beyond;
+    return (ctx) => {
+        const engine = ctx.engine as EngineContext;
+        const heroes = livingHeroes(engine, ctx.caster);
+        const target = heroes.find((hero) => hero === castTargetUnit(ctx)) ?? heroes[0];
+        if (!target) return [];
+        const spots: Point[] = [];
+        const throwOver = (hero: Point, side: number): void => {
+            const want = {
+                turn: side * (turn.from + (turn.to - turn.from) * draw(engine)),
+                distancePx: beyond.nearPx + (beyond.farPx - beyond.nearPx) * draw(engine),
+            };
+            spots.push(spotBeyond(engine.terrainManager, ctx.caster, hero, want, beyond, spots));
+        };
+        const side = draw(engine) < 0.5 ? 1 : -1;
+        throwOver(target, side);
+        throwOver(target, -side);
+        for (const hero of heroes) if (hero !== target) throwOver(hero, draw(engine) < 0.5 ? 1 : -1);
+        return spots.map(({ x, y }) => ({ kind: 'circle', x, y, r }));
     };
 }
 
@@ -78,14 +108,18 @@ function drawLumps(gr: IAbilityPreviewGraphics, from: Point, shapes: readonly St
 }
 
 /**
- * Each lump bursts into a ring of shots, every ring turned its own way. They fly past whoever the lumps struck: the
- * blow is enough, and they would all start inside that hero.
+ * Each lump bursts into a ring of shots, one of them straight at the nearest hero. They fly past whoever the lumps
+ * struck: the blow is enough, and they would all start inside that hero.
  */
 function burst({ engine, caster }: CastBehaviourTickContext, { shapes, touched }: ShapeStrikeResult, count: number): void {
     if (count === 0) return;
+    const heroes = livingHeroes(engine, caster).filter((hero) => !touched.includes(hero));
     for (const shape of shapes) {
-        const rotation = (engine.generateRandomInteger(0, RNG_SPAN - 1) / RNG_SPAN) * Math.PI * 2;
-        fireShotRing(engine, caster, strikeShapeCentre(shape), { count, rotation }, {
+        const from = strikeShapeCentre(shape);
+        const far = (hero: Point): number => Math.hypot(hero.x - from.x, hero.y - from.y);
+        const [near] = [...heroes].sort((a, b) => far(a) - far(b));
+        const rotation = near ? Math.atan2(near.y - from.y, near.x - from.x) : draw(engine) * Math.PI * 2;
+        fireShotRing(engine, caster, from, { count, rotation }, {
             type: DARK_SHARD_PROJECTILE_TYPE,
             abilityId: DARK_BURST_ID,
             ...DARK_BURST,
@@ -100,13 +134,13 @@ function defineFallingDark(id: string, name: string, radius: number, shots = 0):
         name,
         image: image(shots > 0 ? SPARKS : ''),
         tooltip: [
-            `Throws darkness high at every hero, and at where somebody is walking to: {${KING_BIG_DAMAGE}} damage where it lands`,
+            `Throws darkness high ${shots > 0 ? 'over every hero, to land behind them' : 'at every hero, and at where somebody is walking to'}: {${KING_BIG_DAMAGE}} damage where it lands`,
             `No light reaches that floor for {${darkSec}} seconds, and a thin dark stays behind`,
-            ...(shots > 0 ? [`Each one bursts into ${shots} shots, {${DARK_BURST.damage}} damage to whoever they hit`] : []),
+            ...(shots > 0 ? [`Each one bursts into ${shots} shots, one of them aimed: {${DARK_BURST.damage}} damage to whoever they hit`] : []),
         ],
         windupLabel: 'Darkness thrown high',
         timing: { windupSec, recoverSec },
-        strike: { damage: KING_BIG_DAMAGE, color: KING_RED, bodyShare: KING_BODY_SHARE, shapes: marks(radius) },
+        strike: { damage: KING_BIG_DAMAGE, color: KING_RED, bodyShare: KING_BODY_SHARE, shapes: shots > 0 ? marksBeyond(radius) : marksOn(radius) },
         aiSettings: SCRIPTED_CAST,
         leavesDark: { pitchDarkSec: darkSec, tileDarkness: GATHER_LIGHT_TILE_DARKNESS, rimPx: darkRimPx },
         onLand: (ctx, result) => {

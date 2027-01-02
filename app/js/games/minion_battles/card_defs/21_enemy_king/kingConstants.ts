@@ -176,6 +176,11 @@ export const KING_FALLING_DARK = {
     radius: 58,
     burst: 8,
     late: { radius: 50, burst: 6 },
+    /**
+     * The ones that burst come down behind their hero as he sees them, this far off and turned to one side or the other
+     * by up to this much (radians), so it is their shots that matter.
+     */
+    beyond: { nearPx: 3 * CELL_SIZE, farPx: 6 * CELL_SIZE, turn: { from: 0.3, to: 0.7 }, apartPx: 3 * CELL_SIZE, roomPx: 15 },
 } as const;
 /** Shots out of the edge, out of a burst, and his own. Stone breaks after this many of them; Brick never does. */
 export const DARK_SHOT = { damage: 2, speed: 150, radius: 7, warnSec: 0.9, rockHitsToBreak: 8 } as const;
