@@ -33,6 +33,7 @@ import { listTornShadows } from '../../../game/tornShadows/tornShadowOps';
 import { peekPhaseState } from '../../../game/units/components/phaseComponent';
 import type { Unit } from '../../../game/units/Unit';
 import { buildPlayerPixelMove, type GridCell } from '../../../terrain/playerMovePath';
+import { TerrainType } from '../../../terrain/TerrainType';
 import { CELL_SIZE } from '../../../terrain/TerrainGrid';
 import { THE_LAST_LIGHT } from './030_the_last_light';
 import { KING_ALTAR_CELL, KING_CHAPEL_CRYSTALS, KING_HALL_CRYSTALS } from './castle/kingLayout';
@@ -262,6 +263,21 @@ describe('The Last Light', () => {
         // The clock stands still while he speaks, so stop there or the words are over before this returns.
         run(engine, 0.1, undefined, () => engine.isSceneActive);
     }
+
+    it('has tables of stone in the hall, and every crystal on something that cannot break', () => {
+        const engine = start();
+        const terrain = engine.terrainManager!;
+        const tables = engine.doodads.filter(({ defId }) => /^(Feast|High)Table/.test(defId));
+        expect(tables.length).toBeGreaterThan(0);
+        for (const { col, row } of tables) expect(terrain.getEffectiveTerrainType(col, row)).toBe(TerrainType.Rock);
+        for (const { col, row } of KING_HALL_CRYSTALS) expect(terrain.getEffectiveTerrainType(col, row)).toBe(TerrainType.Brick);
+        // A broken one takes its piece of the table with it.
+        const [table] = tables;
+        terrain.damageRock(table!.col, table!.row, terrain.getRockHealth(table!.col, table!.row));
+        engine.state.doodadManager.tick();
+        expect(engine.doodads).not.toContain(table);
+        expect(engine.doodads.length).toBeGreaterThan(0);
+    });
 
     it('does not pulse while a shadow is loose, nor when none came home', () => {
         const engine = beginAtTheAltar();

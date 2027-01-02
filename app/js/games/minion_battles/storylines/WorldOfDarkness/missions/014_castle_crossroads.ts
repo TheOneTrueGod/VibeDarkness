@@ -16,7 +16,7 @@
  * 3. Eliminate them: kill every enemy left on the map, and that wins.
  *
  * The great hall is furnished with doodads: feast tables on its long tables, the high table, a carpet runner
- * up the aisle and banners on the end walls.
+ * up the aisle and banners on the end walls. The tables are stone, so they can be broken.
  */
 
 import { chapter3Scripts } from '../../../../../storylines/worldOfDarkness/chapter3.script';
@@ -39,7 +39,7 @@ import {
     type CastlePoiRef,
 } from './castle/castleMission';
 import { darknessSpawn, SEGMENT_SIZE, SWARMLING_STACK_SIZE, WOLF_STACK_SIZE } from './castle/castleSpawnPresets';
-import { greatHallDoodads } from './castle/roomDoodads';
+import { greatHallDoodads, greatHallStoneTables } from './castle/roomDoodads';
 import type { TriggerDef } from '../../../game/triggers/triggerTypes';
 import { ROUND_DURATION } from '../../../game/gameConstants';
 
@@ -92,6 +92,9 @@ export const CROSSROADS_TREE_CRYSTAL_CELLS: readonly Cell[] = [
 
 /** Dormant crystals in the wall either side of the doorway between the crossroads and the great hall. */
 export const CROSSROADS_DOOR_CRYSTAL_CELLS: readonly Cell[] = [inHall(8, 21), inHall(13, 21)];
+
+/** Where the castle's own wall crystals hang on the hall's tables. These cells stay Brick while the tables are stone. */
+const TABLE_CRYSTAL_CELLS: readonly Cell[] = [inHall(4, 4), inHall(17, 4), inHall(7, 9), inHall(14, 9), inHall(4, 17), inHall(17, 17)];
 
 // --- Waiting enemies ------------------------------------------------------
 /** The doorway between the crossroads and the great hall (the hall's south door). */
@@ -220,6 +223,7 @@ export const CASTLE_CROSSROADS = defineCastleMission({
     ],
     placedEnemies: CROSSROADS_PLACED_ENEMIES,
     groundedNodeTrees: CROSSROADS_SNAPJAWS,
+    terrainOverrides: greatHallStoneTables(HALL_TOP_LEFT, TABLE_CRYSTAL_CELLS),
     doodads: greatHallDoodads(HALL_TOP_LEFT),
     objectives: [
         {

@@ -35,10 +35,10 @@ export interface CrownOfShotsDef {
 
 export function defineCrownOfShots({ id, name, image, shots, waves }: CrownOfShotsDef): AbilityStatic {
     const { spreadRad, everySec, recoverSec } = KING_CROWN;
-    const { damage, speed, radius, warnSec } = DARK_SHOT;
+    const { damage, speed, radius, warnSec, rockHitsToBreak } = DARK_SHOT;
     const arcs = CastBehaviours.ShotArcs({
         arcs: ({ engine }) => ({ shots, spreadRad, waves: waves(engine), everySec }),
-        projectile: { type: DARK_SHARD_PROJECTILE_TYPE, damage, speed, radius },
+        projectile: { type: DARK_SHARD_PROJECTILE_TYPE, damage, speed, radius, rockHitsToBreak },
         warnSec,
         color: KING_VIOLET,
     });

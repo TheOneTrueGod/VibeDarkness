@@ -116,14 +116,16 @@ const cue = (over: Partial<Omit<EdgeVolleyCue, 'variable' | 'beat'>> = {}): Edge
 interface Setup {
     cues?: EdgeVolleyCue[];
     walls?: readonly { col: number; row: number }[];
+    wallType?: TerrainType;
+    shot?: EdgeVolleysDirectorConfig['shot'];
 }
 
-function make({ cues = [cue()], walls = [] }: Setup = {}): GameEngine {
+function make({ cues = [cue()], walls = [], wallType = TerrainType.Rock, shot = SHOT }: Setup = {}): GameEngine {
     resetGameObjectIdCounter(1);
     const engine = new GameEngine();
     engines.push(engine);
     const grid = new TerrainGrid(TILES, TILES, CELL_SIZE, TerrainType.Grass);
-    for (const { col, row } of walls) grid.set(col, row, TerrainType.Rock);
+    for (const { col, row } of walls) grid.set(col, row, wallType);
     engine.prepareForNewGame({
         localPlayerId: 'p1',
         randomSeed: 7,
@@ -136,7 +138,7 @@ function make({ cues = [cue()], walls = [] }: Setup = {}): GameEngine {
         type: 'edgeVolleys',
         id: DIRECTOR_ID,
         cues,
-        shot: SHOT,
+        shot,
     } satisfies EdgeVolleysDirectorConfig);
     return engine;
 }
@@ -255,6 +257,37 @@ describe('edge volleys director', () => {
         const walled = make({ walls: [{ col: Math.floor(first.x / CELL_SIZE), row: Math.floor(first.y / CELL_SIZE) }] });
         raise(walled, 1);
         expect(stateOf(walled).shots.length).toBeLessThan(all.length);
+    });
+
+    it('breaks stone with as many shots as it says, and never Brick, nor stone with plain shots', () => {
+        const wall = Array.from({ length: TILES }, (_, col) => ({ col, row: 10 }));
+        const HITS = 4;
+        const wearing = { ...SHOT, rockHitsToBreak: HITS };
+        /** Volley after volley against the wall: the shots that hit each tile of it, and whether it still stands. */
+        const batter = (setup: Setup) => {
+            const engine = make({ ...setup, walls: wall });
+            const hits = new Map<number, number>();
+            const stands = (col: number) => !engine.terrainManager!.isPassable((col + 0.5) * CELL_SIZE, 10.5 * CELL_SIZE);
+            for (let volley = 1; volley <= HITS; volley++) {
+                raise(engine, volley);
+                advance(engine, SHOT.warnSec + 1);
+                for (const shot of engine.projectiles) {
+                    for (let i = 0; i < 10 / FIXED_DT && shot.active; i++) shot.update(FIXED_DT, engine);
+                    const col = shot.stoppedAtTerrain?.col;
+                    if (col !== undefined) hits.set(col, (hits.get(col) ?? 0) + 1);
+                }
+                engine.projectiles.length = 0;
+            }
+            return [...hits].map(([col, count]) => ({ count, stands: stands(col) }));
+        };
+        const worn = batter({ shot: wearing });
+        expect(worn.some(({ count }) => count >= HITS)).toBe(true);
+        for (const { count, stands } of worn) expect(stands).toBe(count < HITS);
+        for (const setup of [{ shot: wearing, wallType: TerrainType.Brick }, {}]) {
+            const unhurt = batter(setup);
+            expect(unhurt.some(({ count }) => count >= HITS)).toBe(true);
+            expect(unhurt.every(({ stands }) => stands)).toBe(true);
+        }
     });
 
     it('shoots over the near side of an area the edge has not come to', () => {

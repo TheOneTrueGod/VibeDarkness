@@ -16,6 +16,8 @@ export interface RingShot {
     radius: number;
     /** How far it flies when no wall stops it. */
     rangePx: number;
+    /** Stone it hits breaks after this many of them. Omit for shots that leave it alone. */
+    rockHitsToBreak?: number;
 }
 
 /**
@@ -27,7 +29,7 @@ export function fireShotRing(
     caster: Unit,
     from: Point,
     ring: ProjectileRingSpec,
-    { type, abilityId, damage, speed, radius, rangePx }: RingShot,
+    { type, abilityId, damage, speed, radius, rangePx, rockHitsToBreak }: RingShot,
     spare: readonly Unit[] = [],
 ): void {
     // The ring is one hit group, named after its first shot.
@@ -45,6 +47,7 @@ export function fireShotRing(
             maxDistance: rangePx,
             projectileType: type,
             modifiers: ['stopsAtWalls'],
+            rockHitsToBreak,
         });
         shot.radius = radius;
         shot.hitGroupId = hitGroupId ??= shot.id;

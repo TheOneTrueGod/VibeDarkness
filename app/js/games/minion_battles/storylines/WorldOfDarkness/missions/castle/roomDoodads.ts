@@ -22,6 +22,8 @@ import {
 } from '../../../../game/doodads/doodadDefs';
 import { pewDoodads } from '../../../../game/doodads/pew';
 import type { DoodadPlacement } from '../../../../game/managers/DoodadManager';
+import { TerrainType } from '../../../../terrain/TerrainType';
+import type { MissionTerrainOverride } from '../../../BaseMissionDef';
 
 type Cell = { col: number; row: number };
 
@@ -78,8 +80,8 @@ export function throneRoomDoodads(origin: Cell): DoodadPlacement[] {
 
 // --- The great hall ----------------------------------------------------------------
 
-/** The great hall's furnishings. Tables sit on the segment's Brick table runs. */
-export function greatHallDoodads(origin: Cell, keepClear: readonly Cell[] = []): DoodadPlacement[] {
+/** The great hall's long tables and the split high table, on the segment's Brick table runs. */
+function greatHallTables(origin: Cell, keepClear: readonly Cell[]): DoodadPlacement[] {
     const isCleared = isAmong(keepClear);
     const at = (col: number, row: number): Cell => shifted(origin, col, row);
     // A single cell left over is dropped: a run needs one for each of its caps.
@@ -87,22 +89,38 @@ export function greatHallDoodads(origin: Cell, keepClear: readonly Cell[] = []):
         stretches(at(from.col, from.row), at(to.col, to.row), isCleared)
             .filter((stretch) => stretch.length > 1)
             .flatMap((stretch) => doodadRun(pieces, stretch[0]!, stretch[stretch.length - 1]!));
+    return [
+        ...[4, 7, 14, 17].flatMap((col) => [
+            ...table(DOODAD_RUNS.feastTable, { col, row: 4 }, { col, row: 9 }),
+            ...table(DOODAD_RUNS.feastTable, { col, row: 12 }, { col, row: 17 }),
+        ]),
+        // The split high table at the north end.
+        ...table(DOODAD_RUNS.highTable, { col: 6, row: 2 }, { col: 8, row: 2 }),
+        ...table(DOODAD_RUNS.highTable, { col: 13, row: 2 }, { col: 15, row: 2 }),
+    ];
+}
+
+/**
+ * The great hall's tables as stone instead of Brick, so they can be broken: terrain overrides for a mission. The
+ * cells of `keepClear` stay Brick: pass those of its crystals, so none is left without its wall.
+ */
+export function greatHallStoneTables(origin: Cell, keepClear: readonly Cell[] = []): MissionTerrainOverride[] {
+    return greatHallTables(origin, keepClear).map(({ col, row }) => ({ col, row, terrain: TerrainType.Rock }));
+}
+
+/** The great hall's furnishings. */
+export function greatHallDoodads(origin: Cell, keepClear: readonly Cell[] = []): DoodadPlacement[] {
+    const isCleared = isAmong(keepClear);
+    const at = (col: number, row: number): Cell => shifted(origin, col, row);
     const banners = (cols: readonly number[], row: number): DoodadPlacement[] =>
         cols
             .map((col) => at(col, row))
             .filter((cell) => !isCleared(cell))
             .map((cell) => ({ defId: WALL_BANNER_DOODAD_ID, ...cell }));
-    const tables = [4, 7, 14, 17].flatMap((col) => [
-        ...table(DOODAD_RUNS.feastTable, { col, row: 4 }, { col, row: 9 }),
-        ...table(DOODAD_RUNS.feastTable, { col, row: 12 }, { col, row: 17 }),
-    ]);
     return [
         // The carpet runner up the aisle, from the south door to the high table.
         ...doodadLine(HALL_RUNNER_DOODAD_ID, at(10, 3), at(10, 20)),
-        ...tables,
-        // The split high table at the north end.
-        ...table(DOODAD_RUNS.highTable, { col: 6, row: 2 }, { col: 8, row: 2 }),
-        ...table(DOODAD_RUNS.highTable, { col: 13, row: 2 }, { col: 15, row: 2 }),
+        ...greatHallTables(origin, keepClear),
         // Banners along the north and south walls.
         ...banners([2, 5, 16, 19], 0),
         ...banners([3, 6, 15, 18], 21),

@@ -190,10 +190,21 @@ describe('The Crossroads', () => {
         for (const d of engine.doodads) {
             expect(getDoodadDef(d.defId), d.defId).toBeDefined();
             expect(d.row).toBeLessThan(22);
-            // Tables and banners sit on Brick; the runner on the aisle's floor.
-            const onBrick = grid.get(d.col, d.row) === TerrainType.Brick;
-            expect(onBrick, `${d.defId} ${d.col},${d.row}`).toBe(d.defId !== 'HallRunner');
+            // Tables and banners sit on walls; the runner on the aisle's floor.
+            expect(passable(grid, d), `${d.defId} ${d.col},${d.row}`).toBe(d.defId === 'HallRunner');
         }
+    });
+
+    it('has tables of stone in the hall, but Brick under every crystal there', () => {
+        const engine = startBattle();
+        const terrain = engine.terrainManager!;
+        const typeAt = ({ col, row }: Cell) => terrain.getEffectiveTerrainType(col, row);
+        const crystals = engine.specialTiles.filter((t) => t.defId === 'WallCrystal' && t.row < 22);
+        const isCrystal = (cell: Cell) => crystals.some((c) => c.col === cell.col && c.row === cell.row);
+        const tables = engine.doodads.filter((d) => /^(Feast|High)Table/.test(d.defId) && !isCrystal(d));
+        expect(tables.length).toBeGreaterThan(0);
+        for (const table of tables) expect(typeAt(table), `${table.col},${table.row}`).toBe(TerrainType.Rock);
+        for (const crystal of crystals) expect(typeAt(crystal), `${crystal.col},${crystal.row}`).toBe(TerrainType.Brick);
     });
 
     it('can walk from the campfire to the middle of the hall and to every horde door', () => {

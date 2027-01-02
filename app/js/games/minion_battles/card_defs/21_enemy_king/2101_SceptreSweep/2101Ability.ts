@@ -12,7 +12,7 @@ import type { Point, StrikeShape } from '../../../abilities/strikeShapes';
 import { walkAheadSpot } from '../../../abilities/walkAhead';
 import type { EngineContext } from '../../../game/EngineContext';
 import { castTargetSpot, castTargetUnit, SCRIPTED_CAST } from '../../gaolerAttacks/aim';
-import { KING_BIG_DAMAGE, KING_BODY_SHARE, KING_RED, KING_SWEEP, KING_SWEEP_ID } from '../kingConstants';
+import { KING_BODY_SHARE, KING_RED, KING_SWEEP, KING_SWEEP_ID } from '../kingConstants';
 import { crackFloor } from '../kingMarks';
 import { shadowLeftBehind, tendrilsGather, tendrilsLash } from './sweepVfx';
 
@@ -44,10 +44,10 @@ export const SceptreSweepAbility_2101: AbilityStatic = defineMarkedStrike({
     id: KING_SWEEP_ID,
     name: 'Sceptre Sweep',
     image: IMAGE,
-    tooltip: [`Dashes up to a hero and lashes out with his shadow, in a wide arc in front of him: {${KING_BIG_DAMAGE}} damage. Then he goes back`],
+    tooltip: [`Dashes up to a hero and lashes out with his shadow, in a wide arc in front of him: {${KING_SWEEP.damage}} damage. Then he goes back`],
     windupLabel: 'Sceptre raised',
     timing: KING_SWEEP,
-    strike: { damage: KING_BIG_DAMAGE, color: KING_RED, bodyShare: KING_BODY_SHARE, shapes: sweep },
+    strike: { damage: KING_SWEEP.damage, color: KING_RED, bodyShare: KING_BODY_SHARE, shapes: sweep },
     aiSettings: SCRIPTED_CAST,
     approach: {
         dashSec: KING_SWEEP.dashSec,

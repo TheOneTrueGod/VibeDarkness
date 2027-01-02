@@ -62,7 +62,7 @@ import {
     lastLightLights,
 } from './castle/kingLayout';
 import { cellCentre, SEGMENT_SIZE } from './castle/castleSpawnPresets';
-import { chapelDoodads, greatHallDoodads } from './castle/roomDoodads';
+import { chapelDoodads, greatHallDoodads, greatHallStoneTables } from './castle/roomDoodads';
 
 export const THE_LAST_LIGHT_MISSION_ID = 'the_last_light';
 export const LAST_LIGHT_FOLLOW_OBJECTIVE_ID = 'follow_light';
@@ -225,15 +225,18 @@ const AT_THE_ALTAR: BattleObjectiveDef['showObjectiveMarker'] = {
     showOffscreen: true,
 };
 
+/** Nothing is furnished where a crystal or a Snapjaw is. */
+const KEEP_CLEAR = [...lastLightLights(), ...KING_YARD_SNAPJAWS];
+const HALL_TOP_LEFT = topLeftOf(SEGMENT_61_46_GREAT_HALL.id);
+
 /**
- * The hall and the chapel as the party knows them, less what would stand on a crystal or a Snapjaw. The chandelier's
- * way is already open floor in both. The chapel's altar is left to the mission, which sets it behind its own flame.
+ * The hall and the chapel as the party knows them. The chandelier's way is already open floor in both. The chapel's
+ * altar is left to the mission, which sets it behind its own flame.
  */
 function lastLightDoodads(): DoodadPlacement[] {
-    const keepClear = [...lastLightLights(), ...KING_YARD_SNAPJAWS];
-    const chapel = chapelDoodads(topLeftOf(SEGMENT_62_46_CHAPEL_NAVE.id), topLeftOf(SEGMENT_63_46_CHAPEL_ALTAR.id), keepClear);
+    const chapel = chapelDoodads(topLeftOf(SEGMENT_62_46_CHAPEL_NAVE.id), topLeftOf(SEGMENT_63_46_CHAPEL_ALTAR.id), KEEP_CLEAR);
     return [
-        ...greatHallDoodads(topLeftOf(SEGMENT_61_46_GREAT_HALL.id), keepClear),
+        ...greatHallDoodads(HALL_TOP_LEFT, KEEP_CLEAR),
         ...chapel.filter((doodad) => doodad.defId !== ALTAR_DOODAD_ID),
         // On the brick block behind the altar's flame, as in the chapel wing.
         { defId: ALTAR_DOODAD_ID, col: KING_ALTAR_CELL.col + 1, row: KING_ALTAR_CELL.row - 1 },
@@ -252,6 +255,8 @@ export const THE_LAST_LIGHT = defineCastleMission({
     spawnPreset: 'castle_scripted',
     wallCrystals: false,
     specialTiles: lastLightLights(),
+    // Cover from the shots out of the dark, until those have broken it.
+    terrainOverrides: greatHallStoneTables(HALL_TOP_LEFT, KEEP_CLEAR),
     doodads: lastLightDoodads(),
     boss: {
         kind: 'custom',

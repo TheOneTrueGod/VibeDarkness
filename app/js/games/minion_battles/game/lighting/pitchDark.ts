@@ -7,7 +7,8 @@
  *   `nightfall` director moves it.
  *
  * Not the same as tile darkness (`tileDarkness.ts`), which dims the light that enters a tile and stays until DayLight
- * wears it away. Pitch dark ignores every light, also DayLight, and ends by itself. Light passes over it: it is no wall.
+ * wears it away. Pitch dark ignores every light, also DayLight, and ends by itself, or when `engine.clearDarkFloor`
+ * takes it away. Light passes over it: it is no wall.
  *
  * Change it through `engine.addPitchDark` / `engine.setDarkEdge`. Read it through `engine.isPitchDark`, or just ask for
  * the light: `LightingSystem` answers 0 on these cells.
@@ -57,6 +58,11 @@ export class PitchDarkField {
                 this._epoch++;
             } else if (untilTime > entry.until) entry.until = untilTime;
         }
+    }
+
+    /** These cells are no longer dark for a while. What lies behind the edge stays dark. */
+    removeCells(cells: readonly GridCell[]): void {
+        for (const { col, row } of cells) if (this.cells.delete(`${col},${row}`)) this._epoch++;
     }
 
     setEdge(edge: DarkEdge | null): void {

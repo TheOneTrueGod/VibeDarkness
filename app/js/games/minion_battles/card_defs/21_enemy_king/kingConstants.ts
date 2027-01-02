@@ -125,11 +125,16 @@ export const KING_BIG_DAMAGE = 12;
 /** How much of a hero's body has to be in one of his big attacks (the ribbons take any part of it). As with the Jailor. */
 export const KING_BODY_SHARE = 0.5;
 export const KING_SWEEP = {
+    /** Less than his other big attacks: he brings it to wherever a hero is. */
+    damage: 5,
     /** Half the opening angle, in radians. */
-    halfAngle: 0.8,
-    reachPx: 165,
-    /** He dashes to this far from a hero (middle to middle), who is in the middle of the sweep then. */
-    standOffPx: 92,
+    halfAngle: 0.68,
+    reachPx: 192,
+    /**
+     * He dashes to this far from a hero (middle to middle), who is in the middle of the sweep then. Change it together
+     * with the reach and the angle: out to the side and out at the back are both about 75 px from there.
+     */
+    standOffPx: 115,
     dashSec: 0.35,
     windupSec: 1.25,
     recoverSec: 0.3,
@@ -171,8 +176,8 @@ export const KING_FALLING_DARK = {
     burst: 8,
     late: { radius: 50, burst: 6 },
 } as const;
-/** Shots out of the edge, out of a burst, and his own. */
-export const DARK_SHOT = { damage: 2, speed: 150, radius: 7, warnSec: 0.9 } as const;
+/** Shots out of the edge, out of a burst, and his own. Stone breaks after this many of them; Brick never does. */
+export const DARK_SHOT = { damage: 2, speed: 150, radius: 7, warnSec: 0.9, rockHitsToBreak: 4 } as const;
 export const DARK_BURST = { ...DARK_SHOT, speed: 130, rangePx: 16 * CELL_SIZE } as const;
 export const KING_DECREE = {
     windupSec: 2,
@@ -292,6 +297,8 @@ export const KING_ESCAPE = {
 export const KING_CHANDELIER = {
     light: { amount: 6, radius: 2.5 },
     swing: { reachPx: { x: 84, y: 150 }, periodSec: 15 },
+    /** It sweeps the dark his blows leave off the floor, all the way to the altar. Once there it no longer does. */
+    clearsDark: true,
     fall: { warnSec: 1.6, fallSec: 0.6, crushRadiusPx: 54, damage: KING_BIG_DAMAGE, waitSec: 1.5 },
     hallPxPerSec: 80,
     yardPxPerSec: 34,

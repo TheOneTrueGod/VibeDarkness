@@ -53,8 +53,11 @@ export interface ShotArcsPlan {
 export interface ShotArcsConfig {
     /** Asked once, when the window opens. */
     arcs: (ctx: CastBehaviourBaseContext) => ShotArcsPlan;
-    /** `rangePx`: how far a shot flies when no wall stops it. Default far across any room. */
-    projectile: { type: string; damage: number; speed: number; radius: number; rangePx?: number };
+    /**
+     * `rangePx`: how far a shot flies when no wall stops it. Default far across any room.
+     * `rockHitsToBreak`: stone they hit breaks after this many of them. Omit for shots that leave it alone.
+     */
+    projectile: { type: string; damage: number; speed: number; radius: number; rangePx?: number; rockHitsToBreak?: number };
     /** How long the lines of an arc show before it flies. */
     warnSec: number;
     /** Colour of the lines. Default big-attack red. */
@@ -150,7 +153,7 @@ export class ShotArcsBehaviour implements CastBehaviour {
     }
 
     private shoot({ caster, engine, abilityId }: CastBehaviourTickContext, { x, y, shots }: ToldArc): void {
-        const { type, damage, speed, radius, rangePx = DEFAULT_RANGE_PX } = this.config.projectile;
+        const { type, damage, speed, radius, rangePx = DEFAULT_RANGE_PX, rockHitsToBreak } = this.config.projectile;
         for (const { angle } of shots) {
             const shot = new Projectile({
                 x,
@@ -164,6 +167,7 @@ export class ShotArcsBehaviour implements CastBehaviour {
                 maxDistance: rangePx,
                 projectileType: type,
                 modifiers: ['stopsAtWalls'],
+                rockHitsToBreak,
             });
             shot.radius = radius;
             engine.addProjectile(shot);

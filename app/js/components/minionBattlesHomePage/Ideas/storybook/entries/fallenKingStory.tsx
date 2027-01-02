@@ -338,6 +338,39 @@ const DEVOURED = tilePattern('rays', { col: 10, row: 4 }, 1).filter(
     ({ col, row }) => col >= 3 && col <= 18 && row >= 2 && row <= 13,
 );
 
+/** Dark floor under the chandelier's whole swing. What its light has passed over is clean. */
+const WIPE_SECONDS = KING_CHANDELIER.swing.periodSec;
+const WIPE_SWING = { ...KING_CHANDELIER.swing, hook: { col: 10.5, row: 8 } };
+const WIPED = tilePattern('rays', { col: 10, row: 8 }, 1).filter(({ col, row }) => col >= 3 && col <= 18 && row >= 2 && row <= 13);
+const wipedAt = WIPED.map((cell) => {
+    const { x, y } = at(cell.col, cell.row);
+    for (let t = 0; t < WIPE_SECONDS; t += 0.05) {
+        const lit = lightPathSwingAt(WIPE_SWING, t);
+        if (Math.hypot(lit.x - x, lit.y - y) <= LAMP_LIGHT) return t;
+    }
+    return Infinity;
+});
+
+function wipe(t: number): Pose {
+    return {
+        king: at(10.5, 2.4),
+        heroes: [at(6, 11)],
+        dark: { cells: WIPED.filter((_, i) => wipedAt[i]! > t), until: WIPE_SECONDS + 2 },
+        lamps: [{
+            id: 'lamp',
+            look: 'chandelier',
+            ...lightPathSwingAt(WIPE_SWING, t),
+            phase: 'swing',
+            progress: 0,
+            radiusPx: LAMP_LIGHT,
+            tilt: Math.sin(t * 9) * 0.12,
+            hook: { x: WIPE_SWING.hook.col * CELL_SIZE, y: WIPE_SWING.hook.row * CELL_SIZE },
+            crush: null,
+            goalPips: null,
+        }],
+    };
+}
+
 const WAVE_SECONDS = KING_WAVE.windupSec + laneSurgeLifeSeconds(KING_WAVE) + 0.6;
 
 const PIECES: readonly Piece[] = [
@@ -366,6 +399,7 @@ const PIECES: readonly Piece[] = [
         effects: () => shadowBiteEffects({ id: 'shadow0', ...BITTEN }, { id: 'hero0', ...HERO }).map((effect) => ({ at: BITE_AT, effect })),
     },
     { id: 'lamp', name: 'The chandelier', note: 'It swings, warns, falls, lies still, rolls, sticks and arrives.', seconds: LAMP_SECONDS, pose: lamp },
+    { id: 'wipe', name: 'The chandelier over dark floor', note: 'Until it has reached the altar, it takes the dark his blows left off the floor its light passes over.', seconds: WIPE_SECONDS, pose: wipe },
     { id: 'altar', name: "The altar's lights", note: 'One more is lit with every pulse.', seconds: ALTAR_PULSES_TO_WIN + 1, pose: altar },
     {
         id: 'reach',

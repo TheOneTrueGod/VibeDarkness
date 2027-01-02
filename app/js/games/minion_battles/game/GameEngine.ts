@@ -878,6 +878,11 @@ export class GameEngine implements EngineContext {
         if (seconds > 0) this.state.pitchDark.addCells(cells, this.gameTime + seconds);
     }
 
+    clearDarkFloor(cells: readonly GridCell[]): void {
+        this.state.pitchDark.removeCells(cells);
+        for (const { col, row } of cells) this.removeTileDarkness(col, row, this.getTileDarkness(col, row));
+    }
+
     setDarkEdge(edge: DarkEdge | null): void {
         this.state.pitchDark.setEdge(edge);
     }

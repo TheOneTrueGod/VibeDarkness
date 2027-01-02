@@ -234,6 +234,9 @@ export interface EngineContext {
     /** No light reaches these cells for this many world seconds, whatever shines on them (`game/lighting/pitchDark.ts`). */
     addPitchDark(cells: readonly GridCell[], seconds: number): void;
 
+    /** Takes away all dark that was left on these cells: pitch dark for a while, and Darkness. Not what lies behind the dark edge. */
+    clearDarkFloor(cells: readonly GridCell[]): void;
+
     /** Everything behind this line is pitch dark; null for none. The `nightfall` director moves it. */
     setDarkEdge(edge: DarkEdge | null): void;
     getDarkEdge(): DarkEdge | null;

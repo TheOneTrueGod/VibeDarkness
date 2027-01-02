@@ -41,7 +41,7 @@ A per-tile light-absorption field (`tileDarkness.ts`, `GameState.tileDarkness`).
 
 ## Pitch dark
 
-Floor where no light reaches, whatever shines on it, DayLight included (`pitchDark.ts`, `GameState.pitchDark`). Every light query answers 0 there; it is not a wall, so light passes over it. Two kinds: cells for some seconds (`engine.addPitchDark`), and everything behind a straight line, the dark edge (`engine.setDarkEdge`, moved by the `nightfall` director). Unlike tile darkness it ends by itself and does not dim light.
+Floor where no light reaches, whatever shines on it, DayLight included (`pitchDark.ts`, `GameState.pitchDark`). Every light query answers 0 there; it is not a wall, so light passes over it. Two kinds: cells for some seconds (`engine.addPitchDark`), and everything behind a straight line, the dark edge (`engine.setDarkEdge`, moved by the `nightfall` director). Unlike tile darkness it ends by itself and does not dim light. `engine.clearDarkFloor(cells)` takes both kinds of dark off cells at once (not what the edge covers): a moving light with `clearsDark` does (`directors/lightPath`).
 
 ## Timed light fades
 

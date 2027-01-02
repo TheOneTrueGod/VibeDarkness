@@ -10,6 +10,7 @@ import {
 import { getLightPaths, type LightPathView } from '../../arenas/lightPathView';
 import { getBattleVariable, setBattleVariable } from '../../battleVariables';
 import type { GameEngine } from '../../GameEngine';
+import type { GridCell } from '../../../terrain/playerMovePath';
 import type { Unit } from '../../units/Unit';
 import type { LightPathDirectorConfig, LightPathPhase } from './lightPathDirector';
 
@@ -39,10 +40,10 @@ afterEach(() => {
     for (const engine of engines.splice(0)) engine.destroy();
 });
 
-function setup(battleRules?: { realTime: boolean }): GameEngine {
+function setup(battleRules?: { realTime: boolean }, config = CONFIG): GameEngine {
     const engine = buildTinyBattleEngine({ gridW: 16, gridH: 16, localPlayerId: TINY_BATTLE_PLAYER_ID, battleRules });
     engines.push(engine);
-    engine.directorManager.add(CONFIG);
+    engine.directorManager.add(config);
     return engine;
 }
 
@@ -126,6 +127,39 @@ describe('lightPath director', () => {
             const lights = engine.lightSources.filter((ls) => ls.id === `${ID}:light`);
             expect(lights).toHaveLength(1);
             expect(lights[0]).toMatchObject({ x: view(engine).x, y: view(engine).y, active: true, lightAmount: 6 });
+        }
+    });
+
+    it('sweeps dark off the floor its light passes over until it has arrived, if it is told to', () => {
+        /** At the top of its swing, and so only reached on the way. */
+        const TOP: GridCell = { col: 5, row: 1 };
+        const FAR: GridCell = { col: 2, row: 14 };
+        const GOAL: GridCell = { col: 10, row: 10 };
+        /** On its way once it rolls. */
+        const AHEAD: GridCell = { col: 9, row: 5 };
+        const isDark = (engine: GameEngine, { col, row }: GridCell) => engine.isPitchDark(col, row) || engine.getTileDarkness(col, row) > 0;
+        for (const clearsDark of [true, false]) {
+            const engine = setup(undefined, { ...CONFIG, clearsDark });
+            for (const cell of [TOP, FAR, AHEAD]) {
+                engine.addPitchDark([cell], 1000);
+                engine.addTileDarkness(cell.col, cell.row, 3);
+            }
+            tick(engine);
+            expect(isDark(engine, TOP)).toBe(true);
+            for (let i = 0; i < 10; i++) tick(engine);
+            expect(isDark(engine, TOP)).toBe(!clearsDark);
+            expect(isDark(engine, FAR)).toBe(true);
+            setBattleVariable(engine, 'down', 1);
+            runUntil(engine, 'roll');
+            expect(isDark(engine, AHEAD)).toBe(true);
+            runUntil(engine, 'stuck');
+            expect(isDark(engine, AHEAD)).toBe(!clearsDark);
+            // Once it is there, dark that falls round it stays.
+            runUntil(engine, 'arrived');
+            engine.addPitchDark([GOAL], 1000);
+            tick(engine);
+            expect(isDark(engine, GOAL)).toBe(true);
+            expect(isDark(engine, FAR)).toBe(true);
         }
     });
 

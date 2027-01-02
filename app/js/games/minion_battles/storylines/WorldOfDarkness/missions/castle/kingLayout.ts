@@ -411,7 +411,7 @@ function steadyGhosts(
 
 /** The chandelier, the lights and the dark of all three rooms, and what comes out of the dark. The chandelier first: the dark follows it. */
 export function lastLightDirectors(): DirectorConfig[] {
-    const { light, swing, fall, quickens } = KING_CHANDELIER;
+    const { light, swing, fall, quickens, clearsDark } = KING_CHANDELIER;
     return [
         {
             type: 'lightPath',
@@ -421,6 +421,7 @@ export function lastLightDirectors(): DirectorConfig[] {
             swing: { ...swing, hook: CHANDELIER_HOOK },
             fall: { ...fall, whenVariable: KING_HALL_DARK_VARIABLE, abilityId: FALLING_CHANDELIER_ID },
             roll: CHANDELIER_WAY,
+            clearsDark,
             quickens,
             fallenVariable: KING_CHANDELIER_DOWN_VARIABLE,
             arrivedVariable: KING_ALTAR_AWAKE_VARIABLE,

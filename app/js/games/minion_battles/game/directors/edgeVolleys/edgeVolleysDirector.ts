@@ -10,7 +10,8 @@
  * - An edge that has not come as far as the area yet shoots over its near side.
  * - A shot that would start anywhere but on open floor is left out.
  * - `shatter` comes out of the light the battle's nightfall put out last; without one it shoots nothing.
- * - Nobody shoots the shots: they hit the heroes, can be blocked or dodged, and stop at anything solid.
+ * - Nobody shoots the shots: they hit the heroes, can be blocked or dodged, and stop at anything solid. With
+ *   `shot.rockHitsToBreak` they wear stone down.
  * - Drawn by `GameRenderer/renderers/EdgeVolleysRenderer.ts` from this state alone.
  */
 
@@ -36,6 +37,8 @@ export const EDGE_VOLLEYS_DIRECTOR_TYPE = 'edgeVolleys' as const;
 const TIME_EPSILON = 1e-9;
 /** How finely a shot's way is looked along for the first thing that stops it. */
 const FLIGHT_STEP_PX = 4;
+/** A shot flies this much further than its line, or it would end just short of the wall instead of hitting it. */
+const INTO_WALL_PX = 2 * FLIGHT_STEP_PX;
 /** How finely, and how often at most, `shatter` steps out of the wall its light hangs in. */
 const OUT_OF_WALL = { stepPx: 10, steps: 12 };
 
@@ -59,7 +62,8 @@ export interface EdgeVolleysDirectorConfig {
     type: typeof EDGE_VOLLEYS_DIRECTOR_TYPE;
     id: string;
     cues: readonly EdgeVolleyCue[];
-    shot: { abilityId: string; damage: number; speed: number; radius: number; warnSec: number };
+    /** `rockHitsToBreak`: stone they hit breaks after this many of them. Omit for shots that leave it alone. */
+    shot: { abilityId: string; damage: number; speed: number; radius: number; warnSec: number; rockHitsToBreak?: number };
 }
 
 /** A shot that has been planned and has not flown yet. World px and world time. */
@@ -224,10 +228,11 @@ function shoot({ shot }: EdgeVolleysDirectorConfig, at: EdgeVolleyShot, engine: 
         sourceTeamId: 'enemy',
         sourceUnitId: NOBODY_UNIT_ID,
         sourceAbilityId: shot.abilityId,
-        maxDistance: at.length,
+        maxDistance: at.length + INTO_WALL_PX,
         projectileType: DARK_SHARD_PROJECTILE_TYPE,
         // A wall that has come up since it was announced is cover.
         modifiers: ['stopsAtWalls'],
+        rockHitsToBreak: shot.rockHitsToBreak,
     });
     projectile.radius = shot.radius;
     engine.addProjectile(projectile);

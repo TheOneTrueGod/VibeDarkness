@@ -75,6 +75,8 @@ import {
     KING_ROOM_VARIABLE,
     KING_ROOMS_TWO,
     KING_SHADOWS_OUT_VARIABLE,
+    KING_SWEEP,
+    KING_SWEEP_ID,
     KING_WAVE,
 } from './kingConstants';
 
@@ -192,7 +194,7 @@ function marksOf(engine: GameEngine, king: Unit): Mark[] {
                     out.push({
                         key,
                         abilityId,
-                        damage: KING_BIG_DAMAGE,
+                        damage: abilityId === KING_SWEEP_ID ? KING_SWEEP.damage : KING_BIG_DAMAGE,
                         big: true,
                         from: landsAt,
                         until: landsAt,

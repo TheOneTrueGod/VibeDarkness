@@ -177,6 +177,7 @@ function holdShield(engine: GameEngine, hero: Unit): void {
 
 const DEVOURS = [KING_DEVOUR_THRONE_ID, KING_DEVOUR_BOARD_ID, KING_DEVOUR_HALL_ID, KING_DEVOUR_NAVE_ID, KING_DEVOUR_ALTAR_ID];
 const FALLING = [KING_FALLING_DARK_ID, KING_BURSTING_DARK_ID, KING_LATE_FALLING_DARK_ID];
+const damageOf = (id: string): number => (id === KING_SWEEP_ID ? KING_SWEEP.damage : KING_BIG_DAMAGE);
 /** How long he marks the floor, and how long it takes him to get there first. */
 const WINDUPS: [string, number, number][] = [
     [KING_SWEEP_ID, KING_SWEEP.windupSec, KING_SWEEP.dashSec + 2 / TICKS_PER_SEC],
@@ -201,7 +202,7 @@ describe('his big attacks', () => {
             step(engine, windupSec - REACT_SEC - A_MOMENT);
             expect(lost(hero)).toBe(0);
             step(engine, A_MOMENT * 2);
-            expect(lost(hero)).toBe(inside ? KING_BIG_DAMAGE : 0);
+            expect(lost(hero)).toBe(inside ? damageOf(id) : 0);
         }
     });
 
@@ -240,7 +241,7 @@ describe('the sweep', () => {
         expect(Math.atan2(hero.y - sector.y, hero.x - sector.x)).toBeCloseTo((sector.from + sector.to) / 2);
         expect(Math.abs(apart(sector, hero) - sector.r1 / 2)).toBeLessThan(HERO_RADIUS);
         step(engine, castSeconds(KING_SWEEP_ID) - MARKED_AT + A_MOMENT);
-        expect(lost(hero)).toBe(KING_BIG_DAMAGE);
+        expect(lost(hero)).toBe(KING_SWEEP.damage);
         expect(boss.activeAbilities).toEqual([]);
         expect(apart(boss, BOSS_AT)).toBeLessThan(0.01);
     });
